@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+#MISE description="Automatically discover nested controller subdirectories and scaffold missing kustomization assets"
+#MISE alias="scaffold"
+
+set -euo pipefail
+
+# Safely anchor the execution context to the specific root of the active worktree
+TARGET_ROOT="${MISE_CONFIG_ROOT}/infrastructure/controllers"
+
+if [ ! -d "$TARGET_ROOT" ]; then
+  echo "⚠️  [MISE] Target path not found in this worktree context: $TARGET_ROOT"
+  exit 0
+fi
+
+find "$TARGET_ROOT" -type d \( -name "network" -o -name "security" -o -name "storage" -o -name "observability" \) | while read -r dir; do
+  if [ ! -f "$dir/kustomization.yaml" ]; then
+    echo "⚙️  Scaffolding boilerplate kustomization for: $dir"
+    cat <<EOF >"$dir/kustomization.yaml"
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+EOF
+
+    # Pull standard and SOPS manifests while excluding the kustomization itself
+    find "$dir" -maxdepth 1 \( -name "*.yaml" -o -name "*.enc.yaml" \) ! -name "kustomization.yaml" -exec basename {} \; | while read -r file; do
+      echo "  - $file" >>"$dir/kustomization.yaml"
+    done
+  fi
+done

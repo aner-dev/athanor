@@ -1,9 +1,23 @@
 secrets.yaml
-infrastructure/controllers/external-secrets/base/charts
 vault-keys.txt
 *-keys.txt
 *.tfvars
 *.tfstate
 *.tfstate.backup
 *.tfplan
-docs/prompts.md
+# Kubernetes local secrets
+kubeconfig.yaml
+.kube/
+*.kubeconfig
+
+# Age/Sops keys
+age.agekey
+.sops.yaml
+
+# Local Mise overrides
+.mise.local.toml
+.env
+.kubeconfig
+mise.local.toml
+/temp
+charts/**

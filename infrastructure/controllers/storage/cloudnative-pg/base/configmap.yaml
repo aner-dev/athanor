@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: cnpg-controller-manager-config
+  namespace: cnpg-system
+data:
+  # 1. Core Node Storage Mapping Bridge
+  INHERITED_LOGICAL_LABELS: "athanor.io/storage-tier"
+  # 2. Manifest Metadata Inheritance (CRITICAL: Stripped spaces to ensure correct parsing)
+  INHERITED_LABELS: "app,workload,environment,athanor.io/*,app.kubernetes.io/*"
+  INHERITED_ANNOTATIONS: "athanor.io/*"
+  # 3. Homelab Single-Node Optimizations
+  ENABLE_INSTANCE_MANAGER_INPLACE_UPDATES: "true"
+  # 4. Networking Domain Baseline (leave the cnpg default value) <- cnpg docs ###operator configuration
+  KUBERNETES_CLUSTER_DOMAIN: "cluster.local"

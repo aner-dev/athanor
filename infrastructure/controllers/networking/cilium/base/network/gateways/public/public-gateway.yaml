@@ -6,6 +6,11 @@ metadata:
   labels:
     athanor.io/role: gateway
     athanor.io/network-zone: public
+  annotations:
+    # stakater reloaeder annotation for certificate renewals
+    # use '|' so YAML treats the entire JSON block as a clean string literal
+    gateway.cilium.io/pod-annotations: |
+      {"reloader.stakater.com/auto": "true"}
 spec:
   gatewayClassName: cilium
   listeners:

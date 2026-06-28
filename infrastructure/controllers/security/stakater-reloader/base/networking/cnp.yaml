@@ -1,0 +1,22 @@
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: reloader-perimeter
+  namespace: flux-system # Align with your Reloader namespace
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: reloader
+  egress:
+    # Allow Reloader to connect securely to the K8s API Control Plane
+    - toEntities:
+        - kube-apiserver
+  ingress:
+    # Allow VictoriaMetrics Agent to pull internal telemetry metrics
+    - fromEndpoints:
+        - matchLabels:
+            athanor.io/network-zone: observability
+      toPorts:
+        - ports:
+            - port: "9090"
+              protocol: TCP

@@ -1,11 +1,13 @@
 # infrastructure/tofu/openbao/base/outputs.tf
-# export the map of roles created in base/variables.tf
-output "app_role_names" {
-  description = "Map of all generated OpenBao Kubernetes auth roles"
-  value       = { for k, v in vault_kubernetes_auth_backend_role.app_roles : k => v.role_name }
+
+output "external_secrets_auth_role_name" {
+  description = "The explicit role name authorized for the External Secrets Operator"
+
+  # Fix: Changed external_secrets_policy to external_secrets to match kv_apps.tf
+  value = vault_kubernetes_auth_backend_role.external_secrets.role_name
 }
 
-output "app_policy_names" {
-  description = "Map of all generated OpenBao policies"
-  value       = { for k, v in vault_policy.app_policies : k => v.name }
+output "external_secrets_policy_name" {
+  description = "The explicit OpenBao policy name granted to the External Secrets Operator"
+  value       = vault_policy.external_secrets_policy.name
 }

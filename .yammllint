@@ -1,0 +1,17 @@
+---
+extends: default
+
+rules:
+  # 100-character comment boundary
+  line-length: 
+    max: 100
+    level: warning
+
+  # Permits arbitrary spacing around # so you can add margin documentation safely
+  comments:
+    level: warning
+    require-starting-space: false
+    min-spaces-from-content: 1
+
+  # Silences warnings when splitting small inline files without document boundaries
+  document-start: disable

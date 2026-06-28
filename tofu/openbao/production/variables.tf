@@ -1,9 +1,3 @@
-variable "apps_config" {
-  type = map(object({
-    ns   = string
-    envs = list(string)
-  }))
-}
 variable "openbao_addr" {
   type        = string
   description = "The URL for the OpenBao server"

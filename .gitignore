@@ -21,3 +21,4 @@ age.agekey
 mise.local.toml
 /temp
 charts/**
+*.db

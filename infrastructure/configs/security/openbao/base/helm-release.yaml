@@ -10,10 +10,6 @@ spec:
     namespace: flux-system
   interval: 30m
   values:
-    service:
-      enabled: true
-      type: ClusterIP
-      port: 8200
     server:
       dev:
         enabled: false # Senior tip: never use dev mode in a athanor you care about

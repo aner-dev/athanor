@@ -1,0 +1,33 @@
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: athanor-internal-wildcard
+  namespace: cilium # design decision: `kind: Certificate` always go into the same `kind: Gateway` namespace
+spec:
+  secretName: athanor-internal-wildcard-tls
+  duration: 2160h
+  renewBeforePercentage: 33
+
+  secretTemplate:
+    annotations:
+      reloader.stakater.com/match: "true"
+    labels:
+      networking.athanor.io/type: internal-wildcard-tls
+
+  issuerRef:
+    name: mkcert-local-ca # Your internal mkcert ClusterIssuer
+    kind: ClusterIssuer
+    group: cert-manager.io
+
+  dnsNames:
+    - "athanor.local"
+    - "*.athanor.local"
+
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+    rotationPolicy: Always
+
+  usages:
+    - server auth
+    - client auth

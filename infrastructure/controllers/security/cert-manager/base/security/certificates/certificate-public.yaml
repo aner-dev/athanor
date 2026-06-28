@@ -1,0 +1,34 @@
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: athanor-public-wildcard
+  namespace: cilium # Crucial: Secret will be generated inside the cilium namespace
+spec:
+  secretName: athanor-public-wildcard-tls
+  duration: 2160h # 90 days
+  renewBefore: 360h # 15 days
+
+  secretTemplate:
+    annotations:
+      reloader.stakater.com/match: "true"
+    labels:
+      networking.athanor.io/type: internal-wildcard-tls
+
+  issuerRef:
+    name: mkcert-local-ca # References your local cluster-scoped mkcert CA engine
+    kind: ClusterIssuer
+    group: cert-manager.io
+
+  # Using dnsNames exclusively to match modern TLS standards
+  dnsNames:
+    - "athanor.local"
+    - "*.athanor.local"
+
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+    rotationPolicy: Always
+
+  usages:
+    - server auth
+    - client auth

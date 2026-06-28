@@ -4,5 +4,5 @@ namespace: openbao
 resources:
   - namespace.yaml
   - ocirepository.yaml
-  - httproute.yaml
+  - route-http.yaml
   - helm-release.yaml

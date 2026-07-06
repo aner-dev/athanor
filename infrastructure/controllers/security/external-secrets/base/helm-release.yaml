@@ -8,9 +8,202 @@ spec:
   chart:
     spec:
       chart: external-secrets
-      version: "2.2.0"
+      version: "2.7.0"
       sourceRef:
         kind: HelmRepository
         name: external-secrets
         namespace: flux-system
   values:
+    # =========================================================================
+    # 1. Core Controller Engine Configuration
+    # =========================================================================
+
+    # =========================================================================
+    # CRD Lifecycle & Footprint Management
+    # =========================================================================
+    installCRDs: false
+    crds:
+      createClusterExternalSecret: false # Matches processClusterExternalSecret: false
+      createPushSecret: false # Matches processPushSecret: false
+      createClusterPushSecret: false # Matches processClusterPushSecret: false
+      createClusterGenerator: false # Matches processClusterGenerator: false
+      createSecretStore: true
+      createClusterSecretStore: true
+
+    # =========================================================================
+    # RBAC & Platform Hardening
+    # =========================================================================
+    rbac:
+      create: true
+      serviceAccountTokenCreate: false # Hardening: Disable if I don't need ESO generating tokens for other workloads
+    openshiftFinalizers: false # Strips RedHat OpenShift-specific extensions
+
+    createNamespace: false
+    replicaCount: 1
+
+    resources:
+      requests:
+        cpu: "10m"
+        memory: "32Mi"
+      limits:
+        cpu: "100m"
+        memory: "64Mi"
+
+    # -- Core Engine Selectors ---
+    # Disable Unused Sub-Controllers (Attack Surface Reduction)
+    # to prune the operator's ClusterRole RBAC footprint.
+    # & disable features I don't use to save cpu/memory cycles.
+    processSecretStore: true
+    processClusterStore: true
+    processClusterExternalSecret: false
+    processPushSecret: false
+    processClusterPushSecret: false
+    processClusterGenerator: false
+
+    # -- Vault token cache configuration
+    vault:
+      # -- Enable Vault token cache. External secrets will reuse the Vault token without creating a new one on each request.
+      enableTokenCache: true
+
+    # -- Service Account Configuration ---
+    # required for authentication on Openbao
+
+    serviceAccount:
+      create: true
+      name: "external-secrets"
+      # -- Automounts the service account token in all containers of the pod
+      automount: true # Required: ESO needs its token to authenticate against the k8s API server
+      # -- Annotations to add to the service account.
+      annotations: {}
+      # -- Extra Labels to add to the service account.
+      extraLabels: {}
+
+    # --- Pods / Workload Configuration ---
+    podLabels:
+    #TODO: configure the 'eso' cilium endpoints
+    athanor.io/micro-zone: external-secrets-controller
+    athanor.io/component: operator
+
+    podAnnotations:
+      # Promtail / Vector log parsing hints or localized security context documentation
+      athanor.io/logs-pipeline: json-structured
+
+    # Workload Hardening Security Contexts
+    podSecurityContext:
+      enabled: true
+
+    securityContext:
+      allowPrivilegeEscalation: false
+      capabilities:
+        drop:
+          - ALL
+      enabled: true
+      readOnlyRootFilesystem: true
+      runAsNonRoot: true
+      runAsUser: 1000
+      seccompProfile:
+        type: RuntimeDefault
+
+    # =========================================================================
+    # Observability & Metrics Stripping (Decoupled to Native VM CRDs)
+    # =========================================================================
+    serviceMonitor:
+      enabled: false # Disables the automatic creation of Prometheus ServiceMonitors
+
+    # create the `metrics` server for scraping (`VMServiceScrape`)
+    metrics:
+      service:
+        enabled: true
+        port: 8080
+
+    grafanaDashboard:
+      enabled: false
+
+    # =========================================================================
+    # Application Lifecycle & Self-Healing Probes
+    # =========================================================================
+    livenessProbe:
+      enabled: true # Allows kubelet to auto-restart the container if it freezes
+
+    readinessProbe:
+      enabled: true # Prevents the pod from accepting work until the engine is fully initialized
+
+    # =========================================================================
+    # Scheduling Priority Allocation
+    # =========================================================================
+    priorityClassName: "infra-foundation"
+
+    # -- Run the controller on the host network --
+    hostNetwork: false # I'm not using `host network mode` on cilium; it should be disabled.
+
+    # Disable the native, redundant certificate workload
+    certController: # cert-manager deployment bypasses this
+      enabled: false
+
+    # =========================================================================
+    # Webhook Configuration (Root Key)
+    # =========================================================================
+    #TODO: task B: hanlding webhook deadlocks
+    webhook:
+      create: true
+      replicaCount: 1
+      failurePolicy: Ignore
+      priorityClassName: "infra-operations"
+
+      # Webhook Component Micro-Perimeter Identity
+      podLabels:
+        athanor.io/micro-zone: external-secrets-webhook
+        athanor.io/component: admission-webhook
+
+      podAnnotations:
+        athanor.io/logs-pipeline: json-structured
+
+      # Enforce matching locked-down runtime characteristics
+      podSecurityContext:
+        enabled: true
+
+      securityContext:
+        allowPrivilegeEscalation: false
+        capabilities:
+          drop:
+            - ALL
+        enabled: true
+        readOnlyRootFilesystem: true
+        runAsNonRoot: true
+        runAsUser: 1000
+        seccompProfile:
+          type: RuntimeDefault
+
+      # Localized Liveness/Readiness probes for the webhook container
+      livenessProbe:
+        enabled: true
+        port: 8081
+      readinessProbe:
+        enabled: true
+        port: 8081
+
+      # Webhook Metrics Scrape Endpoint
+      metrics:
+        service:
+          enabled: true
+          port: 8080
+
+      # --- TLS certificate injection ---
+      certManager:
+        enabled: true
+        addInjectorAnnotations: true # Automatically add the `cert-manager.io/inject-ca-from` annotation to the webhooks and CRDs.
+        cert:
+          create: true
+          issuerRef:
+            group: cert-manager.io
+            kind: ClusterIssuer
+            name: local-mkcert-ca-issuer
+
+      # -- Resource Management --
+      resources:
+        requests:
+          cpu: "10m"
+          memory: "32Mi"
+        limits:
+          cpu: "50m"
+          memory: "64Mi"

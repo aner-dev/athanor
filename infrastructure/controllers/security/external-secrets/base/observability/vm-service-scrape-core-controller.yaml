@@ -1,0 +1,17 @@
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMServiceScrape
+metadata:
+  name: external-secrets
+  namespace: security
+  labels:
+    athanor.io/scrape-target: service
+spec:
+  selector:
+    matchLabels:
+      # Targets the metrics service exposed by the ESO Helm chart
+      app.kubernetes.io/name: external-secrets
+  endpoints:
+    - port: metrics
+      interval: 30s
+      scrapeTimeout: 25s
+      path: /metrics

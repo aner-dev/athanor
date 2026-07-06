@@ -27,3 +27,15 @@ spec:
     annotations:
       athanor.io/owner: "aner"
       athanor.io/description: "Core operators and binaries that manage cluster functionality."
+
+  #TODO: include more controllers in `healthChecks` block
+  # Ensure Flux specifically evaluates the readiness of the webhook server
+  healthChecks:
+    - apiVersion: apps/v1
+      kind: Deployment
+      name: external-secrets-webhook
+      namespace: external-secrets # Double check your actual target namespace here
+    - apiVersion: apps/v1
+      kind: Deployment
+      name: external-secrets
+      namespace: external-secrets

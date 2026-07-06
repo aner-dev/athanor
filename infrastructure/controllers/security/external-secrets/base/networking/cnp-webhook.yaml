@@ -1,0 +1,30 @@
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: external-secrets-webhook
+  namespace: external-secrets
+spec:
+  endpointSelector:
+    matchLabels:
+      athanor.io/micro-zone: external-secrets-webhook
+  ingress:
+    # 1. Allow inbound validation requests originating from the API Server
+    - fromEntities:
+        - kube-apiserver
+      toPorts:
+        - ports:
+            - port: "10250"
+              protocol: TCP
+  egress:
+    # 1. CoreDNS Access for Name Resolution (Essential for API discovery)
+    - toEndpoints:
+        - matchLabels:
+            k8s-app: kube-dns
+            io.kubernetes.pod.namespace: kube-system
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: UDP
+    # 2. Outbound communication back to the API server
+    - toEntities:
+        - kube-apiserver

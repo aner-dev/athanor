@@ -1,5 +1,8 @@
 # athanor homelab - Roadmap & Tasks
-
+# refactors 
+- #TODO: [ ] eliminate the outdated `secret.athanor.io` label selector
+  - `blocky` has it
+    - and `blocky` also needs a lot of refactoring & review 
 # tofu & openbao (infrastructure as code)
 - refactor `tofu` code to use a single `kubernetes_service_role` for eso 
   - instead of the current `service_role-per-app` model (over-engineering for a single-node homelab).

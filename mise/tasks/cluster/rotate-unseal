@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+#MISE description="Rotate the OpenBao auto-unseal cryptographic key and encrypt the manifest via SOPS"
+#MISE alias="rotate-key"
+#MISE tools={ sops="latest", age="latest", kubectl="latest" }
+
+set -euo pipefail
+
+# Pull your local admin key string dynamically
+ANER_KEY=$(rage -y ~/.config/sops/age/keys.txt)
+# Replace this with your actual method for fetching your Flux operator public key string
+FLUX_KEY="age1_YOUR_FLUX_OPERATOR_ATHANOR_PUBLIC_KEY" 
+
+echo "Generating raw 32-byte cryptographic material..."
+openssl rand -out unseal.key 32
+
+echo "Generating unencrypted manifest template..."
+kubectl create secret generic openbao-auto-unseal \
+  --namespace openbao \
+  --from-file=unseal-key=./unseal.key \
+  --dry-run=client -o yaml > temp-secret.yaml
+
+echo "Encrypting manifest via SOPS..."
+sops --encrypt \
+  --age "$ANER_KEY,$FLUX_KEY" \
+  --encrypted-regex '^(data|stringData)$' \
+  temp-secret.yaml > infrastructure/configs/security/openbao/base/security/secret-unseal-key.yaml
+
+echo "Scrubbing local plaintext artifacts..."
+shred -u unseal.key temp-secret.yaml
+
+echo "✓ Key successfully rotated. Run lazygit to verify changes."

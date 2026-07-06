@@ -1,0 +1,31 @@
+apiVersion: v1
+data:
+    unseal-key: ENC[AES256_GCM,data:xKBr+fYg/WQk0E3FKMf91hiIUQParEct5xxx2EEnFWBpHSD0MMXUkQzZ9/4=,iv:MeIRlEFHkdECB8BgP4/2cmFIaTY1kWYiIEYME6CHL7s=,tag:gSMU6fuN2iYVnAAIEmpesg==,type:str]
+kind: Secret
+metadata:
+    name: openbao-auto-unseal
+    namespace: openbao
+sops:
+    age:
+        - recipient: age1q7jd7racnk2j9jpktgkvlvgyz2mdll424dd0prlzzc65q97lzsvqv9q74l
+          enc: |
+            -----BEGIN AGE ENCRYPTED FILE-----
+            YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSBMN1NPanFYbHVoQXE3V3h4
+            VnpUQ242bTFWeWpiSU9Pa1VPbkNabDk0Ymc4Cm9Pa2p0ZW9QOUdBb1hyM0Zza3ll
+            MURnMGtyaENVQzFOY1lJYTZQbEF6dDgKLS0tIFdJN1Y5dGxkTmF0cUJBM3FRcjV1
+            cW9NOHVnZDRzK0hyN2FaY1pOWmtiSGsK+c0d5TuzqL0amh8ym1Sidliye7hwLJui
+            v6OavmMxgZkgtibBJz+WpAWgS+MPofClclGsP7NuMcrT/4OvKt7VOg==
+            -----END AGE ENCRYPTED FILE-----
+        - recipient: age1mcrulh7q9sgx8kpp8fqv8ktmgarffp8rmre4t5f3cck7at29evnsskat65
+          enc: |
+            -----BEGIN AGE ENCRYPTED FILE-----
+            YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSBXcnFMNTVkOUpvOEJBMHZR
+            enZuSmNLSjdxNjdhc1dlTGdVRU5TUVUxUEg4ClhVVFpYK2k5cjhwdFJUUDZVUW55
+            RG5jenNpdU1pN2Q3MEJIa2lWM3NOUnMKLS0tIFZoRkhXYllPdnlxbTUxY29PakJ6
+            djRBanowNlAyN01Zc1pDQS9ocFlVTmcKq3mZ6SZC3pJ10V88uCARq3R5wAwWryHQ
+            xexRUrEO7lnj3ykhvuURQmZNOsqR+n7yjaD7GeQut9AY5izCOmwkTQ==
+            -----END AGE ENCRYPTED FILE-----
+    lastmodified: "2026-07-05T19:59:15Z"
+    mac: ENC[AES256_GCM,data:jQ/Y3RLBKcycOrT0UFhx0Ht/839gR8nYXxIUU3YYGimUi2VATjDlP6Uoq4uOzJV04wDhbyzFcLQN/niRSbWgZtYqlXE3WgySMVEhlaE8ODnF1llpXD8VQHcWa13pnP05x0KO/o7vIsCLKjQl63QD+AoyNya59EOXTVapM24tt2g=,iv:G7M4YYMB4GGrKCuszm1F95hSyIw29U2gGavRdQnn8eM=,tag:m/d9toWJghzUiai2FsgTtQ==,type:str]
+    encrypted_regex: ^(data|stringData)$
+    version: 3.12.2

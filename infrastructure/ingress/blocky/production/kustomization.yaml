@@ -8,7 +8,6 @@ resources:
 labels:
   - pairs:
       environment: production
-      secret.athanor.io/openbao: "true"
     includeSelectors: false # Optional: Keeps Kustomize from breaking the existing Deployment selectors
 
 patches:

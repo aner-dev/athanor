@@ -2,25 +2,43 @@ apiVersion: scheduling.k8s.io/v1
 kind: PriorityClass
 metadata:
   name: infra-foundation
-value: 900000000
+value: 1000000000 # 1 Billion
 preemptionPolicy: PreemptLowerPriority
 globalDefault: false
-description: "Core cluster services. These pods are the last to be evicted."
+description: "Absolute core cluster services (Cilium, CoreDNS). Last to be evicted."
+---
+apiVersion: scheduling.k8s.io/v1
+kind: PriorityClass
+metadata:
+  name: longhorn-critical
+value: 950000000 # 950 Million - Securely locked above all apps and operations
+preemptionPolicy: PreemptLowerPriority
+globalDefault: false
+description: "Priority class for Longhorn storage engine to guarantee data-path availability."
+---
+apiVersion: scheduling.k8s.io/v1
+kind: PriorityClass
+metadata:
+  name: infra-operations
+value: 750000000 # 750 Million - Ideal tier for ESO
+preemptionPolicy: PreemptLowerPriority
+globalDefault: false
+description: "Cluster management tools like External Secrets, FluxCD, and VictoriaMetrics."
 ---
 apiVersion: scheduling.k8s.io/v1
 kind: PriorityClass
 metadata:
   name: app-stateful
-value: 500000000
+value: 500000000 # 500 Million
 preemptionPolicy: PreemptLowerPriority
 globalDefault: false
-description: "Stateful applications like Databases and Forgejo."
+description: "Stateful workloads like Databases and Forgejo."
 ---
 apiVersion: scheduling.k8s.io/v1
 kind: PriorityClass
 metadata:
   name: app-ephemeral
-value: 100000000
-preemptionPolicy: Never # These pods will wait for a 'gap' in resources
+value: 100000000 # 100 Million
+preemptionPolicy: Never
 globalDefault: false
-description: "Stateless or non-critical apps that can be safely restarted."
+description: "Stateless or non-critical apps that can safely wait for resource capacity."

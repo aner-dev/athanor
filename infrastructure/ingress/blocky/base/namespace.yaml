@@ -3,7 +3,6 @@ kind: Namespace
 metadata:
   name: blocky # placeholder
   labels:
-    secret.athanor.io/openbao: true # ClusterSecretStore key
     # Infrastructure Tiers: they're excelent for "Group By" logic in monitoring dashboards (grafana)
     tier: infrastructure
     component: dns

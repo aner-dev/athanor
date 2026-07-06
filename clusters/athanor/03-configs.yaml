@@ -4,12 +4,11 @@ metadata:
   name: layer-03-configs
   namespace: flux-system
 spec:
-  # --- THE DEPENDENCY CHAIN ---
   dependsOn:
     - name: layer-02-controllers
 
   interval: 15m
-  retryInterval: 2m
+  retryInterval: 30s
   path: ./infrastructure/configs
   prune: true
   wait: true
@@ -17,6 +16,11 @@ spec:
   sourceRef:
     kind: GitRepository
     name: flux-system
+  # trigger automated in-memory decryption of sops+rage files
+  decryption:
+    provider: sops
+    secretRef:
+      name: sops-age
 
   commonMetadata:
     labels:

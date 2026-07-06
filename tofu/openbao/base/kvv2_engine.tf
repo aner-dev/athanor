@@ -17,12 +17,12 @@ EOT
 }
 
 
-# single entrypoint for the cluster's ESO instance
+# single cluster's entrypoint to openbao (through ESO pod)
 resource "vault_kubernetes_auth_backend_role" "external_secrets" {
   backend   = vault_auth_backend.kubernetes.path
   role_name = "external-secrets-operator-role"
 
-  # Tailor these to match the exact namespace and SA where you deploy ESO via FluxCD
+  # Tailor these to match the exact namespace and SA where I deployed ESO 
   bound_service_account_names      = ["external-secrets"]
   bound_service_account_namespaces = ["external-secrets"]
 

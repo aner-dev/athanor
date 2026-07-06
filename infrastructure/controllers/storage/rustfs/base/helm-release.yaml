@@ -1,5 +1,3 @@
-#NOTE: check 'podAffinity:' option and theory (k8s documentation topic)
-#NOTE: 'kms:' could be over-engineering to athanor <- [ ] research "encryption at rest" as concept
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:

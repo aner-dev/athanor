@@ -10,13 +10,15 @@ spec:
   # TARGETS (Label Selectors)
   nodeScrapeSelector:
     matchLabels:
-      metrics.athanor.io/scraped-by: vmagent
+      athanor.io/scrape-target: node
+
   serviceScrapeSelector:
     matchLabels:
-      metrics.athanor.local/agent: vmagent
+      athanor.io/scrape-target: service
+
   podScrapeSelector:
     matchLabels:
-      metrics.athanor.local/agent: vmagent
+      athanor.io/scrape-target: pod
 
   disableAutomountServiceAccountToken: true
 
@@ -29,30 +31,27 @@ spec:
   # --- SCRAPE BEHAVIOR ---
   # Global interval to prevent "over-scraping"
   scrapeInterval: 30s
-  # These are added to the 'args' of the vmagent container by the operator
+
   extraArgs:
-    promscrape.dropOriginalLabels: "true" # Saves RAM in K8s environments
-    # memory.allowedBytes is handled automatically by the 'resources' limits below
-    reloadAuthKey: "athanor-secret-key-123"
+    # Explicitly supported flag optimizing Kubernetes metadata memory footprint
+    promscrape.dropOriginalLabels: "true"
 
   # DESTINATION
   remoteWrite:
-    # this 'feds' the `metrics-db` declared on the `VMSingle` manifest
-    - url: "http://vmsingle-athanor-metrics-db.observability.svc:8428/api/v1/write" # k8s service discovery
+    - url: "http://vmsingle-athanor-metrics-db.observability.svc:8428/api/v1/write"
       send_labels: true
       maxSamplesPerSend: 10000
       queues: 2
 
   # STORAGE
-  # BUFFERING temporal storage (connection looses events)
   statefulStorage:
     volumeClaimTemplate:
       spec:
-        storageClassName: "longhorn"
+        storageClassName: "local-path"
         accessModes: ["ReadWriteOnce"]
         resources:
           requests:
-            storage: 2Gi # Small buffer is enough for homelab
+            storage: 2Gi
 
   # VERSIONING
   image:

@@ -1,3 +1,8 @@
+# TODO 
+- [ ] observability (0%)
+- [ ] networking
+- 
+# `cnpg-operator`
 - the `cnpg-operator` applies a lot of labels to the resource it creates & manages by default 
   - check the `cnpg operator docs page` to see them.
 

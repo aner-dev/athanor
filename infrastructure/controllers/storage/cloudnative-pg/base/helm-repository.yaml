@@ -1,3 +1,4 @@
+#TODO: change `type: oci` to `OCIRepository` resource.
 apiVersion: source.toolkit.fluxcd.io/v1
 kind: HelmRepository
 metadata:

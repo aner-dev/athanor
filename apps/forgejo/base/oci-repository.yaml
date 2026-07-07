@@ -1,0 +1,14 @@
+apiVersion: source.toolkit.fluxcd.io/v1beta2
+kind: OCIRepository
+metadata:
+  name: forgejo-chart
+  namespace: flux-system
+spec:
+  interval: 12h
+  url: oci://code.forgejo.org/forgejo-helm/forgejo
+  ref:
+    semver: "17.1.1" # Keeps minor updates automated without breaking major APIs
+  layerSelector:
+    mediaType: "application/vnd.cncf.helm.chart.content.v1.tar+gzip"
+    operation: copy
+  provider: generic

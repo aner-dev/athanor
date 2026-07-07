@@ -1,4 +1,5 @@
 # infrastructure/controllers/victoriametrics/helm-repository.yaml
+#TODO: change `type: oci` to `OCIRepository` resource.
 apiVersion: source.toolkit.fluxcd.io/v1beta2
 kind: HelmRepository
 metadata:

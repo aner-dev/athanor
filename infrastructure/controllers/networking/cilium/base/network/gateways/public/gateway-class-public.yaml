@@ -1,7 +1,7 @@
 apiVersion: gateway.networking.k8s.io/v1
 kind: GatewayClass
 metadata:
-  name: cilium-internal
+  name: cilium-public
 spec:
   controllerName: io.cilium/gateway-controller
-  description: "Cilium GatewayClass for public and internal traffic in athanor cluster"
+  description: "Cilium GatewayClass for public and public traffic in athanor cluster"

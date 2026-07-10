@@ -1,33 +1,7 @@
-kind: Gateway
+apiVersion: gateway.networking.k8s.io/v1
+kind: GatewayClass
 metadata:
-  name: internal-gateway
-  namespace: kube-system
-  labels:
-    athanor.io/role: gateway
-    athanor.io/network-zone: internal
+  name: cilium-internal
 spec:
-  gatewayClassName: cilium
-  listeners:
-    - name: http
-      protocol: HTTP
-      port: 80
-      allowedRoutes:
-        namespaces:
-          from: Selector
-          selector:
-            matchLabels:
-              athanor.io/gateway-scope: "internal"
-    - name: websecure
-      protocol: HTTPS
-      port: 443
-      allowedRoutes:
-        namespaces:
-          from: Selector
-          selector:
-            matchLabels:
-              athanor.io/gateway-scope: "internal"
-
-      tls:
-        mode: Terminate
-        certificateRefs:
-          - name: athanor-wildcard-cert
+  controllerName: io.cilium/gateway-controller
+  description: "Cilium GatewayClass for internal and internal traffic in athanor cluster"

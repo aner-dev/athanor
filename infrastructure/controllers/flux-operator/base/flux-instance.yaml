@@ -1,0 +1,46 @@
+#TODO: `pullSecrets:` key needs to reference the flux's ssh key
+apiVersion: fluxcd.controlplane.io/v1
+kind: FluxInstance
+metadata:
+  name: flux
+  namespace: flux-system
+  annotations:
+    fluxcd.controlplane.io/reconcile: "enabled"
+    fluxcd.controlplane.io/reconcileEvery: "5m"
+    fluxcd.controlplane.io/reconcileArtifactEvery: "1m"
+    fluxcd.controlplane.io/reconcileTimeout: "2m"
+spec:
+  distribution:
+    version: "2.9.1"
+    registry: "ghcr.io/fluxcd"
+  components:
+    - source-controller
+    - kustomize-controller
+    - helm-controller
+    - notification-controller
+    - image-reflector-controller
+    - image-automation-controller
+    - source-watcher
+  cluster:
+    type: kubernetes
+    size: small
+    multitenant: false
+    networkPolicy: false # handled through `cnp.yaml`
+    domain: "cluster.local"
+  storage:
+    class: "local-path"
+    size: "5Gi" # 5 Gigabytes is more than enough for a homelab cache envelope
+  migrateResources: true # Explicitly enabled to ensure smooth API upgrades
+  commonMetadata:
+    labels:
+      # Identity Layer
+      app.kubernetes.io/part-of: "flux"
+      # Functional Layer (Cilium eBPF Network Identities Intended)
+      athanor.io/network-zone: "infra"
+    annotations:
+      # Documentation & Visibility
+      kubernetes.io/description: "Managed by Flux Operator - Day-2 GitOps Engine"
+      # Lifecycle & Runtime Protection
+      cluster-autoscaler.kubernetes.io/safe-to-evict: "false"
+      # Structured Log Parsing Hint
+      co.elastic.logs/json.keys-under-root: "true"

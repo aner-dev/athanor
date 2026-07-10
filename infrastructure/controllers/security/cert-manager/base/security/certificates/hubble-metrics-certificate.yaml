@@ -1,0 +1,22 @@
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: hubble-metrics-certs
+  namespace: kube-system
+spec:
+  secretName: hubble-metrics-server-certs
+  duration: 2160h # 90 days
+  renewBefore: 360h # 15 days
+  subject:
+    organizations:
+      - homelab
+  commonName: "hubble-metrics.kube-system.svc.cluster.local"
+  dnsNames:
+    - "hubble-metrics"
+    - "hubble-metrics.kube-system"
+    - "hubble-metrics.kube-system.svc"
+    - "hubble-metrics.kube-system.svc.cluster.local"
+  issuerRef:
+    group: cert-manager.io
+    kind: ClusterIssuer
+    name: local-mkcert-ca-issuer

@@ -20,19 +20,19 @@ provider "registry.opentofu.org/hashicorp/kubernetes" {
 }
 
 provider "registry.opentofu.org/hashicorp/vault" {
-  version     = "3.24.0"
-  constraints = "~> 3.24.0"
+  version     = "4.8.0"
+  constraints = "~> 4.0"
   hashes = [
-    "h1:LNUn4CtwwGOABs+WcRlfV3Lndmczzm/tHiugD6Dyw2c=",
-    "zh:15dece4f862b44deb1273929e0fcbd64f7eaa4a2fb79b3b2080ec3f7b72a7a17",
-    "zh:1b0af54026774825ae5b6bef911838a51f5e7c434c13e0dfdbf3628770befa21",
-    "zh:5107ba70a234ad13a4977bc168a59111c890e07dc287a0b1795db2e51bbbce3a",
-    "zh:59693457ee527cdd9ea747010961881693c082d0f41ea6adb814d070befefe3d",
-    "zh:605b3065a9e7a85252d8ae53c9b13ec5a68e1ee90db6ec539fda043d258790b2",
-    "zh:90f119cd7242aa1c820d246531d9e412c82960681d8ce33c573ec81099fcd634",
-    "zh:b37655595f64bfa1af2ec034e818eb555de4ae261b99571a1f861aaac80c09e9",
-    "zh:b472c6e8c54b7d48430224086819c9d1d66c4c403d7d287502f1485e320d4a1b",
-    "zh:c288e870f7e1ff45dbafe1b58d59f4a94af5c623a5cd908827fdffe93fb178c6",
-    "zh:c9c9c708e9b2be09409ac0a989cbfaf4362c916f3302542729bd59a35135adc4",
+    "h1:SQkjClJDo6SETUnq912GO8BdEExhU1ko8IG2mr4X/2A=",
+    "zh:0c07ef884c03083b08a54c2cf782f3ff7e124b05e7a4438a0b90a86e60c8d080",
+    "zh:13dcf2ed494c79e893b447249716d96b665616a868ffaf8f2c5abef07c7eee6f",
+    "zh:6f15a29fae3a6178e5904e3c95ba22b20f362d8ee491da816048c89f30e6b2de",
+    "zh:94b92a4bf7a2d250d9698a021f1ab60d1957d01b5bab81f7d9c00c2d6a9b3747",
+    "zh:a9e207540ef12cd2402e37b3b7567e08de14061a0a2635fd2f4fd09e0a3382aa",
+    "zh:b41667938ba541e8492036415b3f51fbd1758e456f6d5f0b63e26f4ad5728b21",
+    "zh:df0b73aff5f4b51e08fc0c273db7f677994db29a81deda66d91acfcfe3f1a370",
+    "zh:df904b217dc79b71a8b5f5f3ab2e52316d0f890810383721349cc10a72f7265b",
+    "zh:f0e0b3e6782e0126c40f05cf87ec80978c7291d90f52d7741300b5de1d9c01ba",
+    "zh:f8e599718b0ea22658eaa3e590671d3873aa723e7ce7d00daf3460ab41d3af14",
   ]
 }

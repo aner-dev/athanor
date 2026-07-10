@@ -1,0 +1,116 @@
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: flux-operator
+  namespace: flux-system
+spec:
+  interval: 1h
+  # -- Helm Chart --
+  chart:
+    spec:
+      chart: flux-operator
+      version: "0.54.1"
+      sourceRef:
+        kind: HelmRepository
+        name: flux-operator
+        namespace: flux-system
+
+  # -- CRDs management --
+  install:
+    crds: CreateReplace
+  upgrade:
+    crds: CreateReplace
+  # -- Helm Values --
+  values:
+    multitenancy:
+      enabled: false
+      defaultServiceAccount: "flux-operator"
+      defaultWorkloadIdentityServiceAccount: "flux-operator"
+    reporting:
+      interval: 30s
+
+    # -- Labels & Annotations --
+    commonAnnotations: {}
+    commonLabels:
+      # --- Identity & Governance ---
+      app.kubernetes.io/part-of: "flux"
+      athanor.io/role: "operator"
+      athanor.io/environment: "production"
+      athanor.io/criticality: "tier-1"
+      athanor.io/owner: "aner"
+      # --- Functional Layer ---
+      athanor.io/network-zone: "infra"
+
+    # -- Web Dashboard UI --
+    web:
+      enabled: true
+      networkPolicy:
+        create: false # Handled via native CiliumNetworkPolicy
+      httpRoute:
+        enabled: false # Managed via external route manifest
+      ingress:
+        enabled: false
+      serverReplicas: 1 # 1 replica is enough
+      userActions:
+        # -- Access mode for GitOps actions. When set to `FineGrained`, actions are performed using the web server's own privileges instead of impersonating the user, and the web ClusterRole is extended with the native Kubernetes permissions required by the actions (only effective in `web.serverOnly` mode; otherwise the operator already runs as cluster-admin). Either `Impersonated` (default) or `FineGrained`.
+        access: Impersonated # @schema enum:["Impersonated", "FineGrained"]; default: "Impersonated"
+      # web config
+      config:
+        apiVersion: web.fluxcd.controlplane.io/v1
+        kind: Config
+        spec:
+          search:
+            cached: true
+
+      # -- Web Dashboard RBAC --
+      rbac:
+        createRoles: true
+        createAggregation: false
+      serverOnly: false
+
+    # -- CRDs --
+    installCRDs: true
+
+    # -- RBAC --
+    rbac:
+      # -- Grant the cluster-admin role to the flux-operator service account (required for the Flux Instance deployment).
+      create: true
+      # -- Grant the Kubernetes view, edit and admin roles access to ResourceSet APIs.
+      createAggregation: true
+
+    # -- Priority Class --
+    priorityClassName: "infra-operations"
+
+    # -- Pod Security Context (PSC) --
+    podSecurityContext:
+      fsGroup: 1337
+
+    hostNetwork: false
+
+    # -- Container security context settings --
+    # The default is compliant with the pod security restricted profile.
+    securityContext:
+      runAsNonRoot: true
+      readOnlyRootFilesystem: true
+      allowPrivilegeEscalation: false
+      capabilities:
+        drop:
+          - "ALL"
+      seccompProfile:
+        type: "RuntimeDefault"
+
+    # -- Resource Management --
+    resources:
+      limits:
+        cpu: 500m
+        memory: 1Gi
+      requests:
+        cpu: 100m
+        memory: 64Mi
+    apiPriority: # @schema default: {"enabled":false,"level":"workload-high","extraServiceAccounts":[]}
+      enabled: false
+
+    # -- Logging Level --
+    logLevel: "info"
+    serviceMonitor:
+      create: false

@@ -37,9 +37,7 @@ spec:
     # Enabling specific Feature Gates using structured fields
     featureGates: "AdditionalCertificateOutputFormats=true,ServerSideApply=true"
 
-    # Enabling specific Feature Gates
-    featureGates: "AdditionalCertificateOutputFormats=true,ServerSideApply=true"
-
+    #TODO: check `disableAutoApproval` (https://cert-manager.io/docs/policy/approval/approver-policy/installation/)
     # Resource management
     resources:
       requests:

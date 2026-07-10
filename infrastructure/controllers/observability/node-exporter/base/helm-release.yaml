@@ -26,9 +26,10 @@ spec:
     # --- Networking (Host Access) ---
     hostNetwork: true
     hostPID: true
+    dnsPolicy: ClusterFirstWithHostNet # Ensures in-cluster DNS resolution over host network
     service:
       port: 9100
-      listenOnAllInterfaces: true # Senior choice: explicit binding
+      listenOnAllInterfaces: true # explicit binding
 
     # --- Security & Documentation ---
     rbac:
@@ -46,6 +47,7 @@ spec:
     hostRootFsMount:
       enabled: true
       mountPropagation: HostToContainer
+
     # --- Collectors Configuration & Flags ---
     extraArgs:
       # check https://github.com/prometheus/node_exporter for the default enable list

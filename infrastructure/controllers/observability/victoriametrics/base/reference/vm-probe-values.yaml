@@ -1,0 +1,98 @@
+# yaml-values.reference.md
+# Reference configuration architecture matching VictoriaMetrics VMProbeSpec parameters.
+# Treat this as a comprehensive values blueprint for custom Helm charts or local configurations.
+
+vmProbeSpec:
+  # -- (Required) The job name assigned to scraped metrics by default.
+  jobName: "blackbox-probe-standard"
+
+  # -- (Required) The module to use for probing specifying how to probe the target.
+  # Example: http_2xx, tcp_connect, dns_udp, etc.
+  module: "http_2xx"
+
+  # -- (Required) Specification for the prober to use for probing targets.
+  # The prober.URL parameter is required. Targets cannot be probed if left empty.
+  vmProberSpec:
+    url: "blackbox-exporter.observability.svc.cluster.local:9115"
+    scheme: "http"
+    path: "/probe"
+
+  # -- (Required) Targets defines a set of static and/or dynamically discovered targets to be probed using the prober.
+  targets:
+    staticConfig:
+      targets: []
+    kubernetes: []
+
+  # -- (Optional) Interval at which metrics should be scraped.
+  interval: "30s"
+
+  # -- (Optional) ScrapeInterval is the same as Interval and has priority over it. One of scrape_interval or interval can be used.
+  scrape_interval: "30s"
+
+  # -- (Optional) Timeout after which the scrape is ended.
+  scrapeTimeout: "5s"
+
+  # -- (Optional) HTTP scheme to use for scraping.
+  scheme: "http"
+
+  # -- (Optional) HTTP path to scrape for metrics.
+  path: "/metrics"
+
+  # -- (Optional) Optional HTTP URL parameters as key-value arrays.
+  params: {}
+    # target: ["https://codeberg.org"]
+
+  # -- (Optional) ProxyURL eg http://proxyserver:2195 Directs scrapes to proxy through this endpoint.
+  proxyURL: ""
+
+  # -- (Optional) FollowRedirects controls redirects for scraping.
+  follow_redirects: false
+
+  # -- (Optional) HonorLabels chooses the metric’s labels on collisions with target labels.
+  honorLabels: false
+
+  # -- (Optional) HonorTimestamps controls whether vmagent or vmsingle respects the timestamps present in scraped data.
+  honorTimestamps: true
+
+  # -- (Optional) MaxScrapeSize defines a maximum size of scraped data for a job.
+  max_scrape_size: ""
+
+  # -- (Optional) SampleLimit defines per-scrape limit on number of scraped samples that will be accepted.
+  sampleLimit: 0
+
+  # -- (Optional) SeriesLimit defines per-scrape limit on number of unique time series a single target can expose during all the scrapes on the time window of 24h.
+  seriesLimit: 0
+
+  # -- (Optional) ScrapeClass defined scrape class to apply.
+  scrapeClass: ""
+
+  # -- (Optional) Authorization with http header Authorization.
+  authorization: {}
+    # type: "Bearer"
+    # credentials: ""
+
+  # -- (Optional) BasicAuth allow an endpoint to authenticate over basic authentication.
+  basicAuth: {}
+    # username: ""
+    # password: ""
+
+  # -- (Optional) File to read bearer token for scraping targets.
+  bearerTokenFile: ""
+
+  # -- (Optional) Secret to mount to read bearer token for scraping targets. Must be in the same namespace as the scrape object and accessible by the operator.
+  bearerTokenSecret: {}
+    # name: ""
+    # key: ""
+
+  # -- (Optional) OAuth2 defines auth configuration.
+  oauth2: {}
+
+  # -- (Optional) TLSConfig configuration to use when scraping the endpoint.
+  tlsConfig: {}
+    # insecureSkipVerify: false
+
+  # -- (Optional) MetricRelabelConfigs to apply to samples after scrapping.
+  metricRelabelConfigs: []
+
+  # -- (Optional) VMScrapeParams defines VictoriaMetrics specific scrape parameters.
+  vm_scrape_params: {}

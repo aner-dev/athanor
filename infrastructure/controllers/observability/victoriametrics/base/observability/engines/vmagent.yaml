@@ -7,7 +7,7 @@ commonMetadata:
   labels:
     athanor.io/network-zone: observability
 spec:
-  # TARGETS (Label Selectors)
+  # SCRAPE Label Selectors (TARGETS)
   nodeScrapeSelector:
     matchLabels:
       athanor.io/scrape-target: node
@@ -19,6 +19,8 @@ spec:
   podScrapeSelector:
     matchLabels:
       athanor.io/scrape-target: pod
+
+  # PROBE Label Selectors (VMProbe)
 
   disableAutomountServiceAccountToken: true
 

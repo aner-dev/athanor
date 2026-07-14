@@ -1,3 +1,5 @@
+# crds 
+- [ ] vendor `victoria-metrics-operator` crds
 # athanor homelab - Roadmap & Tasks
 #TODO: `cert-manager` needs review on `HelmRelease` manifest.
 # tofu & openbao (infrastructure as code)

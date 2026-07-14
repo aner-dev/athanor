@@ -11,5 +11,9 @@ terraform {
       source  = "hashicorp/kubernetes"
       version = "~> 2.25.0"
     }
+    gitea = {
+      source  = "go-gitea/gitea"
+      version = "0.7.0"
+    }
   }
 }

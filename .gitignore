@@ -1,24 +1,63 @@
+# ==============================================================================
+# OpenTofu / Terraform
+# ==============================================================================
+# Ignore local working directories (where provider binaries are cached)
+**/.terraform/*
+**/.terraform/
+
+# Ignore OpenTofu plan files
+*.tfplan
+*tfplan*
+
+# Ignore state files (may contain secrets in plain text)
+*.tfstate
+*.tfstate.*
+
+# Exclude all variable definition files (protects secrets)
+*.tfvars
+*.tfvars.json
+
+# Ignore override files
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+
+# CLI Configuration and local lock transient files
+.terraformrc
+terraform.rc
+.terraform.tfstate.lock.info
+
+# ==============================================================================
+# Secrets, Keys, and Sops
+# ==============================================================================
+# Local plain text files & general keys
 secrets.yaml
 vault-keys.txt
 *-keys.txt
-*.tfvars
-*.tfstate
-*.tfstate.backup
-*.tfplan
-# Kubernetes local secrets
+
+# Kubernetes local secrets & configs
 kubeconfig.yaml
-.kube/
 *.kubeconfig
-
-# Age/Sops keys
-age.agekey
-.sops.yaml
-
-# Local Mise overrides
-.mise.local.toml
-.env
+.kube/
 .kubeconfig
+
+# Age & Sops keys (NEVER commit your raw decryption keys)
+age.agekey
+# NOTE: .sops.yaml IS safely committed to Git because it contains public keys 
+# and path rules, not private keys. Keep .sops.yaml tracked, but ignore private keys.
+
+# ==============================================================================
+# Environment & Developer Toolchain (Mise-in-place)
+# ==============================================================================
+.env
+.mise.local.toml
 mise.local.toml
-/temp
+
+# ==============================================================================
+# Temporary Files, Databases, and Helm Charts
+# ==============================================================================
+/temp/
 charts/**
 *.db
+*.log

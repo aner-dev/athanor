@@ -13,6 +13,9 @@ spec:
   distribution:
     version: "2.9.1"
     registry: "ghcr.io/fluxcd"
+  # This points directly to the native Kubernetes secret deployed by OpenTofu during Execution Phase 1
+  pullSecrets:
+    - name: flux-gitops-key
   components:
     - source-controller
     - kustomize-controller

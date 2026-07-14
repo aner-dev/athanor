@@ -1,0 +1,378 @@
+# reference/victoriametrics/vmalertmanager-spec.yaml
+# Reference schema for VMAlertmanagerSpec configuration.
+# Derived from official VictoriaMetrics Operator API definitions.
+
+# -- HIGH AVAILABILITY & NETWORK CLUSTERING --
+
+# AdditionalPeers allows injecting a set of additional Alertmanagers to peer with to form a highly available cluster.
+# Required | string array
+additionalPeers: []
+  # - "vmalertmanager-peer-0.vmalertmanager-peers.monitoring.svc.cluster.local:9094"
+
+# ClusterAdvertiseAddress is the explicit address to advertise in cluster.
+# Needs to be provided for non RFC1918 (public) addresses.
+# Optional | string
+clusterAdvertiseAddress: ""
+
+# ClusterDomainName defines domain name suffix for in-cluster dns addresses (e.g. .cluster.local)
+# Used to build pod peer addresses for in-cluster communication.
+# Optional | string
+clusterDomainName: "cluster.local"
+
+# -- CONFIGURATION MANAGEMENT & ROUTING SELECTION --
+
+# ConfigRawYaml is the raw configuration for alertmanager. It helps it to start without a secret.
+# Priority: hardcoded ConfigRaw -> ConfigRaw provided by user -> ConfigSecret.
+# Optional | string
+configRawYaml: ""
+
+# ConfigSecret is the name of a Kubernetes Secret in the same namespace as the VMAlertmanager object.
+# Configuration must be inside secret key: alertmanager.yaml. Mounted into /etc/alertmanager/config.
+# Optional | string
+configSecret: ""
+
+# ConfigNamespaceSelector defines namespace selector for VMAlertmanagerConfig. Works in combination with Selector.
+# NamespaceSelector nil - only objects at VMAlertmanager namespace.
+# Selector nil - only objects at NamespaceSelector namespaces. If both nil - behavior controlled by selectAllByDefault.
+# Optional | LabelSelector object
+configNamespaceSelector: {}
+  # matchLabels:
+  #   tier: production
+
+# ConfigSelector defines selector for VMAlertmanagerConfig, result config will be merged with Raw or Secret config.
+# Optional | LabelSelector object
+configSelector: {}
+  # matchLabels:
+  #   release: athanor-monitoring
+
+# SelectAllByDefault changes default behavior for empty CRD selectors, such as ConfigSelector.
+# true: selects all existing alertManagerConfigs; false: selects nothing.
+# Optional | boolean
+selectAllByDefault: true
+
+# -- NAMESPACE MATCHING & ROUTING POLICIES --
+
+# DisableNamespaceMatcher disables adding top route label matcher "namespace = <VMAlertmanagerConfig.namespace>"
+# Useful if incoming alerts do not possess a namespace label for some reason.
+# Optional | boolean
+disableNamespaceMatcher: false
+
+# DisableRouteContinueEnforce cancels the behavior for VMAlertmanagerConfig that always enforces first-level route continue to true.
+# Optional | boolean
+disableRouteContinueEnforce: false
+
+# EnforcedNamespaceLabel defines the namespace label key for top route matcher for VMAlertmanagerConfig.
+# Optional | string
+enforcedNamespaceLabel: "namespace"
+
+# EnforcedTopRouteMatchers defines label matchers to be added for the top route of VMAlertmanagerConfig.
+# It allows making some set of labels required for alerts.
+# Required | string array
+enforcedTopRouteMatchers: []
+
+# -- RELOADER CONFIGURATION --
+
+# ConfigReloadAuthKeySecret defines optional secret reference authKey for /-/reload API requests.
+# Given secret reference will be added to the application and vm-config-reloader as volume.
+# Optional | SecretKeySelector object
+configReloadAuthKeySecret: {}
+
+# ConfigReloaderExtraArgs are key/value arguments passed to the config-reloader container.
+# Optional | object (keys:string, values:string)
+configReloaderExtraArgs: {}
+  # resync-interval: "30s"
+
+# ConfigReloaderImage defines image:tag for the config-reloader container.
+# Optional | string
+configReloaderImage: ""
+
+# ConfigReloaderResources handles config-reloader container resource requests and limits.
+# Optional | ResourceRequirements object
+configReloaderResources: {}
+
+# -- APPLICATION WORKLOAD & INFRASTRUCTURE --
+
+# ReplicaCount is the expected size of the VMAlertmanager Application instance cluster.
+# Optional | integer
+replicaCount: 1
+
+# ComponentVersion defines default images tag for all components. Can be overwritten via image.tag.
+# Optional | string
+componentVersion: ""
+
+# Image configuration for the VMAlertmanager Docker container.
+# Optional | Image settings object
+image:
+  # repository: victoriametrics/alertmanager
+  # tag: v0.27.0
+  # pullPolicy: IfNotPresent
+  {}
+
+# ImagePullSecrets is an optional list of references to secrets in the same namespace to use for pulling images.
+# Optional | LocalObjectReference array
+imagePullSecrets: []
+
+# Port listen address for the web user interface.
+# Optional | string
+port: "9093"
+
+# PortName used for the pods and governing service. Defaults to 'web'.
+# Optional | string
+portName: "web"
+
+# Retention time duration VMAlertmanager shall retain data for. Default is '120h'.
+# Must match the regular expression [0-9]+(ms|s|m|h).
+# Optional | string
+retention: "120h"
+
+# ExternalURL the VMAlertmanager instances will be available under. Necessary to generate correct relative URLs.
+# Optional | string
+externalURL: ""
+
+# RoutePrefix VMAlertmanager registers HTTP handlers for. Useful if proxy is rewriting HTTP routes of a request.
+# Optional | string
+routePrefix: ""
+
+# LogFormat for VMAlertmanager execution output logs to be configured with.
+# Optional | string
+logFormat: "default"
+
+# LogLevel for VMAlertmanager execution output logs (e.g. info, debug, warn, error).
+# Optional | string
+logLevel: "info"
+
+# ManagedMetadata defines metadata that will be added to all objects created by the operator for this CustomResource.
+# Required | ManagedObjectsMetadata object
+managedMetadata: {}
+
+# Paused stops all actions on the underlying managed objects if set to true, except for delete actions.
+# Optional | boolean
+paused: false
+
+# -- LIFECYCLE, PROBES, & NETWORK TOPOLOGY --
+
+# PreStopSleepSeconds defines the number of seconds to sleep in the preStop lifecycle hook.
+# Gives time for load balancers to remove the pod from rotation before termination. Defaults to 15.
+# Optional | integer
+preStopSleepSeconds: 15
+
+# TerminationGracePeriodSeconds period for container graceful termination sequence.
+# Optional | integer
+terminationGracePeriodSeconds: 30
+
+# MinReadySeconds defines a minimum number of seconds to wait before starting update on the next pod.
+# Optional | integer
+minReadySeconds: 0
+
+# RevisionHistoryLimitCount is the number of old ReplicaSets/StatefulSet revisions to retain to allow rollbacks. Defaults to 10.
+# Optional | integer
+revisionHistoryLimitCount: 10
+
+# RollingUpdateStrategy defines strategy for application updates. Default is OnDelete, operator handles process.
+# Optional | StatefulSetUpdateStrategyType
+rollingUpdateStrategy: "OnDelete"
+
+# HostNetwork controls whether the pod may use the node network namespace.
+# Optional | boolean
+hostNetwork: false
+
+# ListenLocal makes the VMAlertmanager server listen on loopback, so that it does not bind against the Pod IP.
+# Note: this is only for the VMAlertmanager UI, not the gossip communication.
+# Optional | boolean
+listenLocal: false
+
+# EnableServiceLinks indicates whether information about services should be injected into pod environment variables.
+# Optional | boolean
+enableServiceLinks: true
+
+# DisableAutomountServiceAccountToken controls whether to disable serviceAccount auto mount by Kubernetes.
+# Optional | boolean
+disableAutomountServiceAccountToken: false
+
+# LivenessProbe definition block added to CR pod.
+# Optional | Probe object
+livenessProbe: {}
+
+# ReadinessProbe definition block added to CR pod.
+# Optional | Probe object
+readinessProbe: {}
+
+# StartupProbe definition block added to CR pod.
+# Optional | Probe object
+startupProbe: {}
+
+# ReadinessGates defines pod readiness gates configurations.
+# Required | PodReadinessGate array
+readinessGates: []
+
+# -- RESOURCE ALLOCATION & PERSISTENCE --
+
+# Resources container resource request and limits.
+# Optional | ResourceRequirements object
+resources: {}
+  # requests:
+  #   cpu: 100m
+  #   memory: 64Mi
+  # limits:
+  #   cpu: 200m
+  #   memory: 128Mi
+
+# Storage is the definition of how storage will be used by the VMAlertmanager instances.
+# Optional | StorageSpec object
+storage: {}
+  # volumeClaimTemplate:
+  #   spec:
+  #     storageClassName: local-path
+  #     resources:
+  #       requests:
+  #         storage: 2Gi
+
+# PersistentVolumeClaimRetentionPolicy allows configuration of PVC retention policy upon StatefulSet scale-down or deletion.
+# Optional | StatefulSetPersistentVolumeClaimRetentionPolicy object
+persistentVolumeClaimRetentionPolicy: {}
+
+# -- KUBERNETES POD & SCHEDULING INTERNALS --
+
+# Affinity rules if specified, controls the pod's scheduling constraints.
+# Optional | Affinity object
+affinity: {}
+
+# NodeSelector defines which Nodes the Pods are scheduled on.
+# Optional | object (keys:string, values:string)
+nodeSelector: {}
+
+# Tolerations lists the pod's tolerations for node taints.
+# Optional | Toleration array
+tolerations: []
+
+# TopologySpreadConstraints controls how pods are spread across your cluster among failure-domains.
+# Optional | TopologySpreadConstraint array
+topologySpreadConstraints: []
+
+# PriorityClassName class assigned to the Pods to influence preemption and scheduling priority.
+# Optional | string
+priorityClassName: ""
+
+# RuntimeClassName defines runtime class for kubernetes pod.
+# Optional | string
+runtimeClassName: ""
+
+# SchedulerName defines kubernetes custom scheduler name allocation.
+# Optional | string
+schedulerName: ""
+
+# SecurityContext holds pod-level security attributes and common container settings.
+# Optional | SecurityContext object
+securityContext: {}
+
+# PodMetadata configures Labels and Annotations which are propagated to the alertmanager pods.
+# Optional | EmbeddedObjectMetadata object
+podMetadata: {}
+
+# PodDNSConfig specifies the DNS parameters of a pod.
+# Optional | PodDNSConfig object
+dnsConfig: {}
+
+# DNSPolicy sets DNS policy for the generated pod.
+# Optional | DNSPolicy object
+dnsPolicy: "ClusterFirst"
+
+# -- KUBERNETES COMPONENT EXTENSIONS & MOUNTS --
+
+# ConfigMaps is a list of ConfigMaps in the same namespace as the Application object, mounted at /etc/vm/configs/CONFIGMAP_NAME.
+# Optional | string array
+configMaps: []
+
+# Secrets is a list of Secrets in the same namespace as the Application object, mounted at /etc/vm/secrets/SECRET_NAME.
+# Optional | string array
+secrets: []
+
+# Templates is a list of ConfigMap key references for ConfigMaps in the same namespace, mounted into /etc/vm/templates//.
+# Optional | ConfigMapKeyReference array
+templates: []
+
+# Volumes allows configuration of additional volumes on the output Deployment/StatefulSet definition.
+# Optional | Volume array
+volumes: []
+
+# VolumeMounts allows configuration of additional VolumeMounts on the output Deployment/StatefulSet definition.
+# Optional | VolumeMount array
+volumeMounts: []
+
+# Containers property allows injecting additional sidecars or patching existing containers (proxies, backups).
+# Optional | Container array
+containers: []
+
+# InitContainers allows adding initContainers to the pod definition.
+# Optional | Container array
+initContainers: []
+
+# -- OPERATOR EXTENSIONS & INTEGRATIONS --
+
+# ExtraArgs are key/value strings passed directly to the application container execution binary.
+# Optional | object (keys:string, values:string)
+extraArgs: {}
+
+# ExtraEnvs environment variables passed to the application container.
+# Optional | EnvVar array
+extraEnvs: []
+
+# ExtraEnvsFrom defines source of env variables for the application container (secrets or configmaps).
+# Optional | EnvFromSource array
+extraEnvsFrom: []
+
+# DisableSelfServiceScrape controls creation of a VMServiceScrape resource by the operator for metrics collection on itself.
+# Optional | boolean
+disableSelfServiceScrape: false
+
+# ServiceScrapeSpec configuration added directly to vmalertmanager VMServiceScrape spec block.
+# Optional | VMServiceScrapeSpec object
+serviceScrapeSpec: {}
+
+# ServiceSpec configuration blocks added to the managed vmalertmanager service spec definition.
+# Optional | AdditionalServiceSpec object
+serviceSpec: {}
+
+# PodDisruptionBudget specifications managed by the operator for clustering safety.
+# Optional | EmbeddedPodDisruptionBudgetSpec object
+podDisruptionBudget: {}
+
+# Vpa configures vertical pod autoscaling metrics parameters for the resource.
+# Optional | EmbeddedVPA object
+vpa: {}
+
+# TracingConfig defines tracing cluster destinations configurations for Alertmanager.
+# Optional | VMAlertmanagerTracingConfig object
+tracingConfig: {}
+
+# GossipConfig defines gossip mesh network TLS configuration for Alertmanager cluster communication.
+# Optional | VMAlertmanagerGossipConfig object
+gossipConfig: {}
+
+# WebConfig defines configuration parameters for webserver (TLS, HTTP settings).
+# Optional | VMAlertmanagerWebConfig object
+webConfig: {}
+
+# UseDefaultResources controls resource settings. True applies built-in resource defaults from operator.
+# Optional | boolean
+useDefaultResources: true
+
+# UseLegacyNaming uses standalone Helm chart naming rules for managed resources: CR name used directly instead of default hyphen.
+# Optional | boolean
+useLegacyNaming: false
+
+# UseStrictSecurity enables strict security mode for component (restricts disk writes, drops permissions, non-root run).
+# Optional | boolean
+useStrictSecurity: false
+
+# ArbitraryFSAccessThroughSMs configures whether configuration can contain paths to arbitrary files on the filesystem.
+# Optional | ArbitraryFSAccessThroughSMsConfig object
+arbitraryFSAccessThroughSMs: {}
+
+# HostAliases provides mapping for ip and hostname, propagated to pod. Cannot be used with HostNetwork.
+# Optional | HostAlias array
+hostAliases: []
+
+# HostAliasesUnderScore provides mapping for ip and hostname. Has Priority over hostAliases field.
+# Optional | HostAlias array
+host_aliases: []

@@ -3,7 +3,20 @@ kind: VMSingle
 metadata:
   name: athanor-metrics-db
   namespace: observability
+  labels:
+    # Governance & Lifecycle (Resource Level)
+    app.kubernetes.io/part-of: athanor-core
+    app.kubernetes.io/managed-by: flux
+    athanor.io/environment: production
+    athanor.io/owner: aner
+    athanor.io/criticality: tier-1
 spec:
+  podMetadata:
+    labels:
+      app.kubernetes.io/part-of: athanor-core
+      athanor.io/role: database
+      athanor.io/network-zone: infra
+
   image:
     repository: victoriametrics/victoria-metrics
     tag: v1.139.0
@@ -12,14 +25,14 @@ spec:
   retentionPeriod: "3"
   ingestOnlyMode: false
 
-  # STORAGE MANAGEMENT
+  # -- STORAGE MANAGEMENT --
   storage:
     accessModes:
       - ReadWriteOnce
     resources:
       requests:
         storage: 20Gi
-    storageClassName: longhorn
+    storageClassName: local-path
 
   extraArgs:
     snapshotAuthKey: "your-secret-key-here"

@@ -1,0 +1,133 @@
+# infrastructure/controllers/observability/victoriametrics/base/observability/scrapes/control-plane/cluster-services-scrape.yaml
+# NOTE: [ARCHITECTURAL CONTEXT - K3S CONTROL PLANE METRICS AGGREGATION]
+# K3s runs the API Server, Controller Manager, and Scheduler bundled inline
+# within a single monolithic process. Because Go runtimes share a single metric
+# registry per process, hitting port 6443 exposes metrics for ALL embedded
+# components simultaneously. Individual scrapes for ports 10257/10259 are omitted
+# here to prevent significant metric duplication and discovery failures.
+#
+# [MIGRATION-TARGET: TALOS LINUX]
+# Upon migrating to Talos, these components will split into isolated static pods.
+# This file must then be refactored into distinct VMServiceScrape manifests
+# targeting independent endpoints (kube-scheduler on 10259, controller-manager on 10257).
+
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMServiceScrape
+metadata:
+  name: kube-apiserver
+  namespace: victoriametrics
+  labels:
+    app.kubernetes.io/part-of: athanor-core
+    athanor.io/environment: production
+    athanor.io/owner: aner
+    athanor.io/criticality: tier-1
+    app.kubernetes.io/managed-by: flux
+    athanor.io/network-zone: infra
+spec:
+  jobLabel: component
+  namespaceSelector:
+    matchNames:
+      - default
+  selector:
+    matchLabels:
+      component: apiserver
+      provider: kubernetes
+  endpoints:
+    - port: https
+      scheme: https
+      bearerTokenFile: /var/run/secrets/kubernetes.io/serviceaccount/token
+      tlsConfig:
+        caFile: /var/run/secrets/kubernetes.io/serviceaccount/ca.crt
+        serverName: kubernetes
+---
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMServiceScrape
+metadata:
+  name: coredns-scrape
+  namespace: victoriametrics
+  labels:
+    app.kubernetes.io/part-of: athanor-core
+    athanor.io/environment: production
+    athanor.io/owner: aner
+    athanor.io/criticality: tier-1
+    app.kubernetes.io/managed-by: flux
+    athanor.io/network-zone: infra
+spec:
+  jobLabel: app.kubernetes.io/component
+  namespaceSelector:
+    matchNames:
+      - kube-system
+  selector:
+    matchLabels:
+      k8s-app: kube-dns
+  endpoints:
+    - port: http-metrics
+      interval: 30s
+      honorLabels: true
+---
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMServiceScrape
+metadata:
+  name: kube-state-metrics
+  namespace: victoriametrics
+  labels:
+    app.kubernetes.io/part-of: athanor-core
+    athanor.io/environment: production
+    athanor.io/owner: aner
+    athanor.io/criticality: tier-1
+    app.kubernetes.io/managed-by: flux
+    athanor.io/network-zone: infra
+spec:
+  jobLabel: app.kubernetes.io/name
+  namespaceSelector:
+    any: true
+    #TODO: check if this follow the `VMAgent` logic.
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: kube-state-metrics
+  endpoints:
+    - port: http
+      honorLabels: true
+      metricRelabelConfigs:
+        - action: labeldrop
+          regex: (uid|container_id|image_id)
+---
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMServiceScrape
+metadata:
+  name: kube-metrics-server
+  namespace: victoriametrics
+  labels:
+    app.kubernetes.io/part-of: athanor-core
+    athanor.io/environment: production
+    athanor.io/owner: aner
+    athanor.io/criticality: tier-1
+    app.kubernetes.io/managed-by: flux
+    athanor.io/network-zone: infra
+spec:
+  jobLabel: k8s-app
+  namespaceSelector:
+    matchNames:
+      - kube-system
+  selector:
+    matchLabels:
+      k8s-app: metrics-server
+  endpoints:
+    - port: https
+      scheme: https
+      interval: 30s
+      honorLabels: true
+      tlsConfig:
+        insecureSkipVerify: true
+      bearerTokenFile: /var/run/secrets/kubernetes.io/serviceaccount/token
+
+# NOTE: [ENGINEERING CONTEXT - K3S MONOLITHIC METRICS]
+# K3s exposes all embedded component metrics (Scheduler, Controller-Manager,
+# API Server) over the single supervisor port 6443. Individual scrapes are
+# disabled to avoid severe metric duplication.
+#
+# [MIGRATION-TARGET: TALOS LINUX]
+# When migrating to Talos Linux, this single aggregate configuration must be
+# replaced by dedicated VMServiceScrape manifests targeting the explicit
+# static control plane pods deployed under the kube-system namespace.
+

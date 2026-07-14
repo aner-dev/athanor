@@ -1,0 +1,172 @@
+# infrastructure/configs/observability/node/kubelet-scrapes.yaml
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMNodeScrape
+metadata:
+  name: kubelet-core
+  namespace: victoriametrics
+  labels:
+    app.kubernetes.io/part-of: athanor-core
+    athanor.io/environment: production
+    athanor.io/owner: aner
+    athanor.io/criticality: tier-1
+    app.kubernetes.io/managed-by: flux
+    athanor.io/network-zone: infra
+spec:
+  scheme: "https"
+  honorLabels: true
+  honorTimestamps: false
+  tlsConfig:
+    caFile: "/var/run/secrets/kubernetes.io/serviceaccount/ca.crt"
+    insecureSkipVerify: true
+  bearerTokenFile: "/var/run/secrets/kubernetes.io/serviceaccount/token"
+  path: /metrics
+  port: "10250"
+  interval: 30s
+  scrapeTimeout: 5s
+  selector:
+    matchLabels:
+      kubernetes.io/os: linux
+  metricRelabelConfigs:
+    - action: drop
+      sourceLabels: [__name__]
+      regex: (rest_client_request_duration_seconds_bucket|rest_client_request_duration_seconds_sum|rest_client_request_duration_seconds_count)
+  relabelConfigs:
+    - action: labelmap
+      regex: __meta_kubernetes_node_label_(.+)
+    - sourceLabels: [__meta_kubernetes_node_name]
+      targetLabel: instance
+      action: replace
+    - targetLabel: job
+      replacement: kubelet
+---
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMNodeScrape
+metadata:
+  name: kubelet-cadvisor
+  namespace: victoriametrics
+  labels:
+    app.kubernetes.io/part-of: athanor-core
+    athanor.io/environment: production
+    athanor.io/owner: aner
+    athanor.io/criticality: tier-1
+    app.kubernetes.io/managed-by: flux
+    athanor.io/network-zone: infra
+spec:
+  scheme: "https"
+  honorLabels: true
+  honorTimestamps: false
+  tlsConfig:
+    caFile: "/var/run/secrets/kubernetes.io/serviceaccount/ca.crt"
+    insecureSkipVerify: true
+  bearerTokenFile: "/var/run/secrets/kubernetes.io/serviceaccount/token"
+  path: /metrics/cadvisor
+  port: "10250"
+  interval: 30s
+  scrapeTimeout: 5s
+  selector:
+    matchLabels:
+      kubernetes.io/os: linux
+  metricRelabelConfigs:
+    - action: labeldrop
+      regex: (uid)
+    - action: labeldrop
+      regex: (id|name)
+    - action: drop
+      sourceLabels: [__name__]
+      regex: (rest_client_request_duration_seconds_bucket|rest_client_request_duration_seconds_sum|rest_client_request_duration_seconds_count)
+  relabelConfigs:
+    - action: labelmap
+      regex: __meta_kubernetes_node_label_(.+)
+    - sourceLabels: [__meta_kubernetes_node_name]
+      targetLabel: instance
+      action: replace
+    - targetLabel: job
+      replacement: kubelet-cadvisor
+---
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMNodeScrape
+metadata:
+  name: kubelet-resource
+  namespace: victoriametrics
+  labels:
+    app.kubernetes.io/part-of: athanor-core
+    athanor.io/environment: production
+    athanor.io/owner: aner
+    athanor.io/criticality: tier-1
+    app.kubernetes.io/managed-by: flux
+    athanor.io/network-zone: infra
+spec:
+  scheme: "https"
+  honorLabels: true
+  honorTimestamps: false
+  tlsConfig:
+    caFile: "/var/run/secrets/kubernetes.io/serviceaccount/ca.crt"
+    insecureSkipVerify: true
+  bearerTokenFile: "/var/run/secrets/kubernetes.io/serviceaccount/token"
+  path: /metrics/resource
+  port: "10250"
+  interval: 30s
+  scrapeTimeout: 5s
+  selector:
+    matchLabels:
+      kubernetes.io/os: linux
+  metricRelabelConfigs:
+    - action: drop
+      sourceLabels: [__name__]
+      regex: (rest_client_request_duration_seconds_bucket|rest_client_request_duration_seconds_sum|rest_client_request_duration_seconds_count)
+  relabelConfigs:
+    - action: labelmap
+      regex: __meta_kubernetes_node_label_(.+)
+    - sourceLabels: [__meta_kubernetes_node_name]
+      targetLabel: instance
+      action: replace
+    - targetLabel: job
+      replacement: kubelet-resource
+---
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMNodeScrape
+metadata:
+  name: kubelet-probes
+  namespace: victoriametrics
+  labels:
+    app.kubernetes.io/part-of: athanor-core
+    athanor.io/environment: production
+    athanor.io/owner: aner
+    athanor.io/criticality: tier-1
+    app.kubernetes.io/managed-by: flux
+    athanor.io/network-zone: infra
+spec:
+  scheme: "https"
+  honorLabels: true
+  honorTimestamps: false
+  tlsConfig:
+    caFile: "/var/run/secrets/kubernetes.io/serviceaccount/ca.crt"
+    insecureSkipVerify: true
+  bearerTokenFile: "/var/run/secrets/kubernetes.io/serviceaccount/token"
+  path: /metrics/probes
+  port: "10250"
+  interval: 30s
+  scrapeTimeout: 5s
+  selector:
+    matchLabels:
+      kubernetes.io/os: linux
+  metricRelabelConfigs:
+    - action: drop
+      sourceLabels: [__name__]
+      regex: (rest_client_request_duration_seconds_bucket|rest_client_request_duration_seconds_sum|rest_client_request_duration_seconds_count)
+  relabelConfigs:
+    - action: labelmap
+      regex: __meta_kubernetes_node_label_(.+)
+    - sourceLabels: [__meta_kubernetes_node_name]
+      targetLabel: instance
+      action: replace
+    - targetLabel: job
+      replacement: kubelet-probes
+
+# NOTE: [MIGRATION-TARGET: TALOS LINUX]
+# When migrating from K3s to Talos Linux, uncomment or provision additional
+# VMServiceScrape resources for the explicit control plane static pods.
+# Talos distributes these components natively with the following selectors:
+#   - kube-controller-manager (Namespace: kube-system, Selector: component=kube-controller-manager)
+#   - kube-scheduler          (Namespace: kube-system, Selector: component=kube-scheduler)
+#   - etcd                    (Namespace: kube-system, Selector: component=etcd)

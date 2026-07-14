@@ -11,3 +11,12 @@ output "external_secrets_policy_name" {
   description = "The explicit OpenBao policy name granted to the External Secrets Operator"
   value       = vault_policy.external_secrets_policy.name
 }
+
+
+#NOTE: code for pulumi 
+
+output "openbao_endpoint" {
+  value       = var.openbao_addr
+  description = "The target API address for the homelab OpenBao instance."
+}
+

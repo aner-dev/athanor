@@ -1,18 +1,23 @@
-# infrastructure/configs/observability/node-scrape.yaml
+# infrastructure/controllers/observability/victoriametrics/base/observability/scrapes/node/node-exporter-scrape.yaml
 apiVersion: operator.victoriametrics.com/v1beta1
 kind: VMNodeScrape
 metadata:
   name: node-exporter
-  namespace: observability
+  namespace: victoriametrics
   labels:
-    metrics.athanor.local/agent: vmagent
+    #TODO: [ ] append the `VMAgent` label selector
+    app.kubernetes.io/part-of: athanor-core
+    athanor.io/environment: production
+    athanor.io/owner: aner
+    athanor.io/criticality: tier-1
+    app.kubernetes.io/managed-by: flux
+    athanor.io/network-zone: infra
 spec:
-  # This tells VMAgent to find nodes that are "Ready"
   selector:
     matchLabels:
       kubernetes.io/os: linux
   path: /metrics
-  port: "9100" # defined in HelmRelease
+  port: "9100"
   interval: 30s
   relabelConfigs:
     - sourceLabels: [__meta_kubernetes_node_name]

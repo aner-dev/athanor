@@ -1,17 +1,25 @@
+# infrastructure/controllers/observability/victoriametrics/base/observability/vmalert.yaml
 apiVersion: operator.victoriametrics.com/v1beta1
 kind: VMAlert
 metadata:
   name: central-vmalert
   namespace: observability
 spec:
-  # 1. Look into ALL namespaces for VMRule manifests
+  port: "8080"
+  evaluationInterval: 20s
+  selectAllByDefault: true
   ruleNamespaceSelector: {}
-
-  # 2. But only process VMRules that have this specific label
   ruleSelector:
     matchLabels:
       monitoring: central-vmalert
-
-  # 3. Point VMAlert to your central VictoriaMetrics storage engine
+  # 1. Where to query metrics from
   datasource:
-    url: "http://vmsingle-observability.observability.svc:8428"
+    url: "http://vmsingle-athanor-metrics-db.observability.svc:8428"
+
+  # 2. Where to write back compiled recording rules (Required by docs)
+  remoteWrite:
+    url: "http://vmsingle-athanor-metrics-db.observability.svc:8428/api/v1/write"
+
+  # 3. Where to dispatch active alerts for routing/deduplication
+  notifier:
+    url: "http://vmalertmanager-observability.observability.svc:9093"

@@ -21,6 +21,12 @@ spec:
       athanor.io/scrape-target: pod
 
   # PROBE Label Selectors (VMProbe)
+  # This targets all namespaces and matches objects with the 'athanor.io/scrape-target: probe' label
+  probeNamespaceSelector: {}
+
+  probeSelector:
+    matchLabels:
+      athanor.io/scrape-target: probe
 
   disableAutomountServiceAccountToken: true
 

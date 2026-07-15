@@ -1,3 +1,4 @@
+#TODO: [ ] deploy the `rustfs-operator` though it requires CI & therefore finish forgejo deployment first.
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:
@@ -8,10 +9,10 @@ spec:
   chart:
     spec:
       chart: rustfs
-      version: ">=1.0.0-alpha.0" # version pinning pending ?
+      version: "0.9.5"
       sourceRef:
-        kind: HelmRepository
-        name: rustfs
+        kind: OCIRepository
+        name: rustfs-oci-cloudpirates
         namespace: flux-system
   install:
     createNamespace: false
@@ -21,7 +22,7 @@ spec:
     remediation:
       retries: 3
 
-    # --- Helm Values ---
+  # --- Helm Values ---
   values:
     # --- Mode Selection ---
     mode:
@@ -32,8 +33,10 @@ spec:
 
     # --- Image Pinning ---
     image:
-      rustfs:
-        tag: "1.0.0-alpha.5" #NOTE: PENDING: Replace with the actual stable version
+      registry: docker.io
+      repository: rustfs/rustfs
+      tag: "1.0.0-alpha.5"
+      pullPolicy: IfNotPresent
 
     # PROBE TUNING: Accounting for EC startup time
     livenessProbe:
@@ -41,10 +44,9 @@ spec:
     readinessProbe:
       initialDelaySeconds: 20
 
-    # MAINTENANCE SAFETY: Prevent accidental eviction
+    # Pod Disruption Budget (PDB)
     pdb:
-      create: true
-      maxUnavailable: 1
+      create: false
 
     # CLEAN ENVIRONMENT: Disable legacy K8s feature
     enableServiceLinks: false
@@ -58,14 +60,16 @@ spec:
           # Prevent log storage from filling up Longhorn
           size: 100
           keep_files: 5
-        ec:
-          storage_class_standard: "EC:4" # data recovery strategy (based on parity)
+        # ec:
+        #   storage_class_standard: "EC:4" # Disabled: Erasure Coding requires Distributed mode.
         scanner:
           speed: "default"
-        # OBSERVABILITY: Day 0 readiness for OTLP
-        obs_endpoint:
-          enabled: false # Set to true once deployed an Otel Collector
-          base_endpoint: "http://otel-collector.monitoring:4318"
+        #NOTE: OTel collector future deployment addition
+        #  obs_endpoint:
+        #    enabled: false # Set to true once deployed an Otel Collector
+        #    base_endpoint: "http://otel-collector.monitoring:4318"
+
+    # Secret Management
     secret:
       existingSecret: "rustfs-credentials" # references the external-secret.yaml
 
@@ -89,7 +93,7 @@ spec:
       readOnlyRootFilesystem: true
       allowPrivilegeEscalation: false
       runAsNonRoot: true
-      seccopmProfile:
+      seccompProfile:
         type: RuntimeDefault
 
     # --- Persistence & Resources ---

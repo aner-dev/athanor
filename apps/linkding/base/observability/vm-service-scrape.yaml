@@ -33,5 +33,5 @@ spec:
       metricRelabelConfigs:
         # Drop high-cardinality Go/Prometheus internal metrics
         - sourceLabels: [__name__]
-          regex: "^(go_|promhttp_).*"
+          regex: "^(go|promhttp|net_http_).*$"
           action: drop

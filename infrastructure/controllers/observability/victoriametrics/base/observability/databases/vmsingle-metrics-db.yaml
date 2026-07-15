@@ -4,13 +4,16 @@ metadata:
   name: athanor-metrics-db
   namespace: observability
   labels:
-    # Governance & Lifecycle (Resource Level)
     app.kubernetes.io/part-of: athanor-core
     app.kubernetes.io/managed-by: flux
     athanor.io/environment: production
     athanor.io/owner: aner
     athanor.io/criticality: tier-1
 spec:
+  # --- TARGET ACQUISITION & GOVERNANCE ---
+  # Ensures this instance automatically discovers all scrapes without manual selectors
+  selectAllByDefault: true
+
   podMetadata:
     labels:
       app.kubernetes.io/part-of: athanor-core
@@ -20,12 +23,11 @@ spec:
   image:
     repository: victoriametrics/victoria-metrics
     tag: v1.139.0
-  # imagePullSecrets:              # Uncomment once Harbor is operational
-  #   - name: harbor-pull-secret   # Created via: kubectl create secret docker-registry...
-  retentionPeriod: "3"
+
+  retentionPeriod: "3m"
   ingestOnlyMode: false
 
-  # -- STORAGE MANAGEMENT --
+  # --- STORAGE MANAGEMENT ---
   storage:
     accessModes:
       - ReadWriteOnce
@@ -34,23 +36,25 @@ spec:
         storage: 20Gi
     storageClassName: local-path
 
+  # --- RUNTIME PARAMETERS & ENGINE TUNING ---
   extraArgs:
-    snapshotAuthKey: "your-secret-key-here"
+    # Safely reference the environment variable injected below
+    snapshotAuthKey: "$(VM_SNAPSHOT_AUTH_KEY)"
     dedup.minScrapeInterval: 30s
 
-  # CREDENTIALS (secrets)
-  vmConfigs:
+  # --- SECURE CREDENTIALS INJECTION ---
+  # Replaced invalid 'vmConfigs' with the official API field
+  extraEnvs:
     - name: VM_SNAPSHOT_AUTH_KEY
       valueFrom:
         secretKeyRef:
           name: vm-auth-credentials
           key: VM_SNAPSHOT_AUTH_KEY
 
-  # RESOURCES MANAGEMENT
+  # --- RESOURCE MANAGEMENT ---
   resources:
     requests:
       cpu: "250m"
       memory: "64Mi"
     limits:
       memory: "128Mi"
-      cpu: "500m"

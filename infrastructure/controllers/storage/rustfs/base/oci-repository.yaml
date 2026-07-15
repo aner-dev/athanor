@@ -1,0 +1,12 @@
+apiVersion: source.toolkit.fluxcd.io/v1beta2
+kind: OCIRepository
+metadata:
+  name: rustfs-oci-cloudpirates
+  namespace: flux-system
+spec:
+  interval: 24h
+  type: oci
+  url: oci://registry-1.docker.io/cloudpirates
+  ref:
+    tag: 0.9.5
+    digest: sha256-44595c481ea2ea4dd32f7628d2ef866a7536636750248b83cdee94f241d3268e.sig

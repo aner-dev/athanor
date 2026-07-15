@@ -1,0 +1,346 @@
+# ==============================================================================
+# VictoriaMetrics Single Server (VMSingleSpec) Configuration Reference
+# ==============================================================================
+# This block defines the desired state of your standalone VictoriaMetrics single
+# instance.
+# ==============================================================================
+
+spec:
+  # --- SCRAPING & SERVICE DISCOVERY ---
+
+  # SecretKeySelector (Optional) - Raw scrape configs to append.
+  # Be careful: updating VM might cause validation breakage if schema changes.
+  additionalScrapeConfigs: {}
+    # name: ""
+    # key: ""
+
+  # string (Optional) - Global scrape interval for all discovered targets.
+  scrapeInterval: "30s"
+
+  # string (Optional) - Global scrape timeout for targets.
+  scrapeTimeout: "10s"
+
+  # string (Required) - Enforces minimum scraping intervals for dynamic configurations.
+  minScrapeInterval: "5s"
+
+  # string (Required) - Enforces maximum scraping intervals for dynamic configurations.
+  maxScrapeInterval: "5m"
+
+  # boolean (Optional) - Enable label selectors for Kubernetes API requests.
+  # Highly recommended for small namespaces to decrease API resource footprint.
+  enableKubernetesAPISelectors: false
+
+  # boolean (Optional) - Ignore selectors on scrape CRDs and enforce local namespace discovery.
+  ignoreNamespaceSelectors: false
+
+  # boolean (Optional) - Change behavior of empty selectors to match everything.
+  selectAllByDefault: false
+
+  # boolean (Optional) - Disable automatic creation of Self-Scraping rules by the operator.
+  disableSelfServiceScrape: false
+
+  # boolean (Optional) - Override all user-defined honorLabels to false across all targets.
+  overrideHonorLabels: false
+
+  # boolean (Optional) - Force-override and honor timestamps across all scrape setups.
+  overrideHonorTimestamps: false
+
+  # --- CRD SELECTORS FOR TARGET DISCOVERY ---
+
+  # LabelSelector (Optional) - Target service scraper resources.
+  serviceScrapeSelector: {}
+    # matchLabels:
+    #   release: prometheus-stack
+
+  # LabelSelector (Optional) - Select namespaces for VMServiceScrapes.
+  serviceScrapeNamespaceSelector: {}
+
+  # RelabelConfig array (Optional) - Relabel templates globally added to all ServiceScrapes.
+  serviceScrapeRelabelTemplate: []
+
+  # LabelSelector (Optional) - Discover Pod scrape setups.
+  podScrapeSelector: {}
+  podScrapeNamespaceSelector: {}
+  podScrapeRelabelTemplate: []
+
+  # LabelSelector (Optional) - Discover Node metrics configurations.
+  nodeScrapeSelector: {}
+  nodeScrapeNamespaceSelector: {}
+  nodeScrapeRelabelTemplate: []
+
+  # LabelSelector (Optional) - Discover Blackbox-style Probes.
+  probeSelector: {}
+  probeNamespaceSelector: {}
+  probeScrapeRelabelTemplate: []
+
+  # LabelSelector (Optional) - Match generic raw ScrapeConfigs.
+  scrapeConfigSelector: {}
+  scrapeConfigNamespaceSelector: {}
+  scrapeConfigRelabelTemplate: []
+
+  # LabelSelector (Optional) - Match static target configurations.
+  staticScrapeSelector: {}
+  staticScrapeNamespaceSelector: {}
+  staticScrapeRelabelTemplate: []
+
+  # --- INGESTION PORTS ---
+
+  # InsertPorts (Required) - Configure extra operational protocols/ports.
+  insertPorts:
+    # graphitePort: "2003"
+    # opentsdbPort: "4242"
+    # influxPort: "8089"
+
+  # --- RELABELINGS & FILTERS ---
+
+  # string (Optional) - Custom namespace label injected on all ingested data.
+  enforcedNamespaceLabel: ""
+
+  # string (Optional) - Label name representing the scraper agent instance (Defaults to "prometheus").
+  externalLabelName: "prometheus"
+
+  # object (keys:string, values:string) (Optional) - Global labels appended on all scraped series.
+  externalLabels: {}
+    # environment: "homelab"
+
+  # RelabelConfig array (Optional) - Global relabel configuration executed on SD.
+  globalScrapeRelabelConfigs: []
+
+  # RelabelConfig array (Optional) - Global metric relabel configuration executed on scrapings.
+  globalScrapeMetricRelabelConfigs: []
+
+  # ConfigMapKeySelector (Optional) - Global relabeling ConfigMap applied before sending to storage.
+  relabelConfig: {}
+
+  # RelabelConfig array (Optional) - Custom inline global relabel rule directly on CRD level.
+  inlineRelabelConfig: []
+
+  # string (Optional) - Raw multi-line Prometheus scrape configuration block.
+  inlineScrapeConfig: |
+    # - job_name: "prometheus"
+    #   static_configs:
+    #     - targets: ["localhost:9090"]
+
+  # --- STORAGE CONFIGURATION ---
+
+  # string (Optional) - Total duration to persist metrics in database (e.g., "1d", "1w", "1m").
+  retentionPeriod: "1"
+
+  # PersistentVolumeClaimSpec (Optional) - Configures backing PVC for database engine.
+  # If left unconfigured, fallback is emptyDir.
+  storage:
+    resources:
+      requests:
+        storage: 10Gi
+    # storageClassName: "longhorn"
+
+  # string (Optional) - Absolute path mount override for VictoriaMetrics binary block writes.
+  storageDataPath: ""
+
+  # EmbeddedObjectMetadata (Optional) - Metadata annotations/labels bound to managed PVC.
+  storageMetadata: {}
+
+  # boolean (Optional) - Garbage collect PVC when parent VMSingle resource gets removed.
+  removePvcAfterDelete: false
+
+  # --- IMAGE, SYSTEM & UPGRADE UTILS ---
+
+  # Image (Optional) - Image configuration mapping.
+  image:
+    # repository: victoriametrics/victoria-metrics
+    # tag: v1.94.0
+    # pullPolicy: IfNotPresent
+
+  # string (Optional) - Catch-all base tag for managed operator components.
+  componentVersion: ""
+
+  # LocalObjectReference array (Optional) - Registry authentication keys.
+  imagePullSecrets: []
+
+  # integer (Optional) - Desired size of VictoriaMetrics engine deployment (Typically 1).
+  replicaCount: 1
+
+  # boolean (Optional) - Pause operator reconciliation (except deletions).
+  paused: false
+
+  # boolean (Optional) - Revert back to standalone Helm chart object names.
+  useLegacyNaming: false
+
+  # --- INTEGRATIONS & PLUGINS ---
+
+  # StreamAggrConfig (Required) - Define stream-level data reduction rules.
+  streamAggrConfig: {}
+
+  # License (Optional) - Enterprise license configurations.
+  license: {}
+    # key: "YOUR-LICENSE-KEY"
+
+  # DownsamplingConfig (Optional) - Downsampling configuration rules (Enterprise Feature).
+  downsampling: {}
+
+  # RetentionFiltersConfig (Optional) - Target specific filters to drop series earlier (Enterprise Feature).
+  retentionFilters: {}
+
+  # VMBackup (Optional) - Automated database backup schedules and endpoints.
+  vmBackup: {}
+
+  # --- SECURITY, RUNTIME & NETWORKING ---
+
+  # boolean (Optional) - Restrict disk write permissions and drop core OS capabilities.
+  useStrictSecurity: false
+
+  # SecurityContext (Optional) - Pod security boundaries.
+  securityContext: {}
+    # runAsUser: 1000
+    # runAsGroup: 3000
+    # fsGroup: 2000
+
+  # boolean (Optional) - Access host's network namespace directly inside the containers.
+  hostNetwork: false
+
+  # HostAlias array (Optional) - Direct mappings for /etc/hosts resolution.
+  hostAliases: []
+
+  # HostAlias array (Optional) - Direct mappings for /etc/hosts (Takes priority).
+  host_aliases: []
+
+  # string (Optional) - Explicit listen port for internal processes.
+  port: "8429"
+
+  # APIServerConfig (Optional) - Credentials configuration to reach local k8s API server.
+  apiServerConfig: {}
+
+  # ArbitraryFSAccessThroughSMsConfig (Optional) - Allow file system token reads.
+  arbitraryFSAccessThroughSMs: {}
+
+  # --- DEPLOYMENT & SCHEDULING SPECIFICS ---
+
+  # ResourceRequirements (Optional) - Container engine requests and limits.
+  resources: {}
+    # limits:
+    #   cpu: "2"
+    #   memory: 2Gi
+    # requests:
+    #   cpu: "500m"
+    #   memory: 512Mi
+
+  # Affinity (Optional) - Scheduling limits/pinning configs.
+  affinity: {}
+
+  # object (keys:string, values:string) (Optional) - Run targeting selectors.
+  nodeSelector: {}
+
+  # Toleration array (Optional) - Toleration bindings for node taints.
+  tolerations: []
+
+  # TopologySpreadConstraint array (Optional) - Failure-domain load patterns.
+  topologySpreadConstraints: []
+
+  # string (Optional) - Alternative scheduling system pointer.
+  schedulerName: ""
+
+  # string (Optional) - Alternative Kubernetes engine Runtime pointer.
+  runtimeClassName: ""
+
+  # string (Optional) - Custom priority identifier.
+  priorityClassName: ""
+
+  # EmbeddedVPA (Optional) - Configure dynamic vertical container tuning.
+  vpa: {}
+
+  # PodDNSConfig (Optional) - Custom DNS values.
+  dnsConfig: {}
+
+  # DNSPolicy (Optional) - Kubernetes pod DNS mode.
+  dnsPolicy: ClusterFirst
+
+  # boolean (Optional) - Expose cluster service indicators down into environments.
+  enableServiceLinks: true
+
+  # boolean (Optional) - Prevent Kube-API serviceAccount tokens from automounting.
+  disableAutomountServiceAccountToken: false
+
+  # string (Optional) - Namespace-bound service account mapping.
+  serviceAccountName: ""
+
+  # --- METADATA SEEDING ---
+
+  # ManagedObjectsMetadata (Required) - Enforce metadata labels on operator-controlled targets.
+  managedMetadata: {}
+
+  # EmbeddedObjectMetadata (Optional) - Injected labels and annotations mapped onto running Pods.
+  podMetadata: {}
+
+  # --- EXTRA INJECTIONS (SIDECARS/MOUNTS) ---
+
+  # Container array (Optional) - Injected sidecars.
+  containers: []
+
+  # Container array (Optional) - Initialization containers.
+  initContainers: []
+
+  # string array (Optional) - Mounted config maps located inside the namespace.
+  configMaps: []
+
+  # string array (Optional) - Mounted secrets located inside the namespace.
+  secrets: []
+
+  # Volume array (Optional) - Dynamic volume structures.
+  volumes: []
+
+  # VolumeMount array (Optional) - Dynamic container volume mounts.
+  volumeMounts: []
+
+  # EnvVar array (Optional) - Direct system key variables.
+  extraEnvs: []
+
+  # EnvFromSource array (Optional) - Load values directly from secret or configmaps keys.
+  extraEnvsFrom: []
+
+  # object (keys:string, values:string) (Optional) - Direct runtime flags passed to VictoriaMetrics.
+  extraArgs: {}
+
+  # --- PROBES & HEALTH CHECKS ---
+
+  # Probe (Optional) - Custom liveness evaluation configurations.
+  livenessProbe: {}
+
+  # Probe (Optional) - Custom readiness evaluation configurations.
+  readinessProbe: {}
+
+  # Probe (Optional) - Custom start execution safety evaluations.
+  startupProbe: {}
+
+  # PodReadinessGate array (Required) - Health gating dependencies.
+  readinessGates: []
+
+  # integer (Optional) - Life hooks waiting grace during graceful termination.
+  preStopSleepSeconds: 15
+
+  # integer (Optional) - Active system termination allowance window.
+  terminationGracePeriodSeconds: 30
+
+  # integer (Optional) - Minimum execution health delay window before moving to next Pod.
+  minReadySeconds: 0
+
+  # --- CONFIG RELOADER CONFIGS ---
+
+  # SecretKeySelector (Optional) - Key for configuration reload auth actions.
+  configReloadAuthKeySecret: {}
+
+  # string (Optional) - Target image for config reloader containers.
+  configReloaderImage: ""
+
+  # ResourceRequirements (Optional) - Resource profiles for the reloader engine.
+  configReloaderResources: {}
+
+  # object (keys:string, values:string) (Optional) - System flags for auth reload actions.
+  configReloaderExtraArgs: {}
+
+  # --- LOGGING & OBSERVABILITY ---
+
+  # string (Optional) - Format styling of logs (e.g., "json" or "plain").
+  logFormat: "json"
+
+  # string (Optional) - Logging verbosity (e.g., "INFO", "WARN", "DEBUG").
+  logLevel: "INFO"

@@ -1,0 +1,30 @@
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMProbe
+metadata:
+  name: internal-linkding-probe
+  namespace: blackbox-exporter
+  labels:
+    app.kubernetes.io/managed-by: victoriametrics-operator
+    athanor.io/scrape-target: probe
+spec:
+  jobName: "discovered-linkding"
+  module: http_2xx
+  vmProberSpec:
+    url: blackbox-exporter.blackbox-exporter.svc.cluster.local:9115
+    scheme: http
+    path: /probe
+  interval: 30s
+  scrapeTimeout: 6s
+  honorTimestamps: true
+  targets:
+    kubernetes:
+      - role: service
+        namespaceSelector:
+          matchNames:
+            - "linkding"
+        selector:
+          matchLabels:
+            app.kubernetes.io/name: "linkding"
+  targetLabels:
+    - instance
+  # metricRelabelConfigs: []

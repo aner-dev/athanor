@@ -1,0 +1,23 @@
+apiVersion: "cilium.io/v2"
+kind: CiliumNetworkPolicy
+metadata:
+  name: forgejo-ingress-isolation
+  namespace: forgejo
+spec:
+  description: "Allow unified Gateway API ingress for HTTP (L7) and SSH (L4) traffic paths."
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: forgejo
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: internal-gateway
+          namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+      toPorts:
+        - ports:
+            - port: "3000"
+              protocol: TCP
+            - port: "22"
+              protocol: TCP

@@ -1,0 +1,60 @@
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMSingle
+metadata:
+  name: athanor-metrics-db
+  namespace: victoriametrics
+  labels:
+    app.kubernetes.io/part-of: athanor-core
+    app.kubernetes.io/managed-by: flux
+    athanor.io/environment: production
+    athanor.io/owner: aner
+    athanor.io/criticality: tier-1
+spec:
+  # --- TARGET ACQUISITION & GOVERNANCE ---
+  # Ensures this instance automatically discovers all scrapes without manual selectors
+  selectAllByDefault: true
+
+  podMetadata:
+    labels:
+      app.kubernetes.io/part-of: athanor-core
+      athanor.io/role: database
+      athanor.io/network-zone: infra
+
+  image:
+    repository: victoriametrics/victoria-metrics
+    tag: v1.139.0
+
+  retentionPeriod: "3m"
+  ingestOnlyMode: false
+
+  # --- STORAGE MANAGEMENT ---
+  storage:
+    accessModes:
+      - ReadWriteOnce
+    resources:
+      requests:
+        storage: 20Gi
+    storageClassName: local-path
+
+  # --- RUNTIME PARAMETERS & ENGINE TUNING ---
+  extraArgs:
+    # Safely reference the environment variable injected below
+    snapshotAuthKey: "$(VM_SNAPSHOT_AUTH_KEY)"
+    dedup.minScrapeInterval: 30s
+
+  # --- SECURE CREDENTIALS INJECTION ---
+  # Replaced invalid 'vmConfigs' with the official API field
+  extraEnvs:
+    - name: VM_SNAPSHOT_AUTH_KEY
+      valueFrom:
+        secretKeyRef:
+          name: vm-auth-credentials
+          key: VM_SNAPSHOT_AUTH_KEY
+
+  # --- RESOURCE MANAGEMENT ---
+  resources:
+    requests:
+      cpu: "250m"
+      memory: "64Mi"
+    limits:
+      memory: "128Mi"

@@ -1,0 +1,35 @@
+# apps/forgejo-runner/base/rbac.yaml
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: forgejo-runner-sa
+  namespace: forgejo-runners
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: forgejo-runner-role
+  namespace: forgejo-runners
+rules:
+  # The runner must be able to spin up, monitor, and clean up its transient job pods
+  - apiGroups: [""]
+    resources: ["pods", "pods/log", "pods/exec"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+  # If workflows use native K8s batch jobs, grant permissions for job tracking
+  - apiGroups: ["batch"]
+    resources: ["jobs"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: forgejo-runner-rolebinding
+  namespace: forgejo-runners
+subjects:
+  - kind: ServiceAccount
+    name: forgejo-runner-sa
+    namespace: forgejo-runners
+roleRef:
+  kind: Role
+  name: forgejo-runner-role
+  apiGroup: rbac.authorization.k8s.io

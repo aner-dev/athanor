@@ -1,12 +1,16 @@
-# crds 
-- [ ] vendor `victoria-metrics-operator` crds
 # athanor homelab - Roadmap & Tasks
-#TODO: `cert-manager` needs review on `HelmRelease` manifest.
+- [ ] read `ai-prompts.md` for continuing with `label strategy`
+# ADR: namespace topology refactoring
+- create `storage`, `observability`, `network` & `security` namespaces.
+# `type: oci` refactor & switching
+- `cnpg` & `vm`
 # tofu & openbao (infrastructure as code)
 - refactor `tofu` code to use a single `kubernetes_service_role` for eso 
   - instead of the current `service_role-per-app` model (over-engineering for a single-node homelab).
 # cilium 
 - #TODO: create `kind: GatewayClass` manifest & read `cilium & gateway API integration` cilium's docs page
+# rustfs
+- #TODO: rustfs `k-scaffold` and directory organization
 ## In Progress
 - [x] Configure dedicated Longhorn StorageClass for CNPG
 #TODO: read longhorn's docs `data locality` page & cloudnativepg docs 

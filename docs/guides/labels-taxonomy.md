@@ -1,51 +1,62 @@
-# Athanor Cluster: Label & Metadata Taxonomy (v2.1)
+# Athanor Cluster: Label & Metadata Taxonomy (v3.0)
+
+This document establishes the Standard Operating Procedure (SOP) for metadata propagation across the `athanor` GitOps cluster.
+
+---
 
 ## 1. Identity Layer (Native Kustomize Engine)
-*Defined in: `apps/<APP>/base/kustomization.yaml`* *Purpose: Persistent "Who am I?" labels used for core service discovery, tracking, and local workload selectors.*
 
-| Key | Example | Logic |
+* **Defined in:** `apps/<APP>/base/kustomization.yaml` (using `commonLabels` or `labels`)
+* **Purpose:** Persistent "Who am I?" labels used for core service discovery, inventory tracking, and local workload selection.
+* **Pod Propagation:** 
+  * **Native Workloads:** Automatically injected into Pod templates by Kustomize.
+  * **CRDs / Operators:** **Manually declared** inside the CRD's pod template/metadata inheritance specs (e.g., CNPG's `inheritedMetadata`).
+
+| Key | Example | Logic / Rules |
 | :--- | :--- | :--- |
-| `app.kubernetes.io/name` | `linkding` | The primary identifier for the application stack. |
-| `app.kubernetes.io/component` | `database` | Distinguishes application architectural tiers (`web`, `db`, `redis`). |
-| `app.kubernetes.io/part-of` | `athanor-core` | Groups individual applications into larger logical suites. |
+| `app.kubernetes.io/name` | `forgejo` | The primary identifier for the application stack. |
+| `app.kubernetes.io/component` | `database` | Distinguishes architectural tiers (`web`, `db`, `cache`, `worker`). |
+| `app.kubernetes.io/part-of` | `platform-foundation` | Groups individual applications into larger logical suites. |
 | `athanor.io/role` | `app` | Functional system categorization (`gateway`, `app`, `operator`, `exporter`). |
 
 ---
 
-## 2. Governance Layer (Flux Kustomization Orchestrator)
-*Defined in: `infrastructure/<APP>.yaml` or `apps/<APP>-sync.yaml` (kind: Kustomization)* *Purpose: "Where am I?" parameters applied dynamically at the cluster root level for policy enforcement and multi-tenancy tracking.*
+## 2. Governance Layer (Flux Orchestrator)
 
-| Key | Example | Logic |
+* **Defined in:** `clusters/athanor/04-applications.yaml` or `02-controllers.yaml` (using `commonMetadata`)
+* **Purpose:** Dynamic "Where am I?" parameters applied at the cluster root level for policy enforcement, ownership, and GitOps tracking.
+* **Boundary Warning:** This metadata **only** stamps the outer resource JSON envelope in etcd. It **never** propagates down to running pods.
+
+| Key | Example | Logic / Rules |
 | :--- | :--- | :--- |
 | `athanor.io/environment` | `production` | Isolates environments (`production`, `staging`, `lab`). |
 | `athanor.io/owner` | `aner` | Engineering accountability attribute. |
 | `athanor.io/criticality` | `tier-1` | Controls alert severity escalation pathways and priority routing. |
-| `app.kubernetes.io/managed-by` | `flux` | In-cluster identification for the automated pruning engine. |
+| `app.kubernetes.io/managed-by` | `flux` | Automatically applied to track resources managed by the GitOps delivery engine. |
 
 ---
 
-## 3. Functional & Capability Layer (Individual Manifests)
-*Defined in: `namespace.yaml`, `database.yaml`, `http-route.yaml`, etc.* *Purpose: Strict operational selectors that trigger eBPF security states, storage hooks, or monitoring engines.*
+## 3. Functional & Capability Layer (Target Manifests)
 
-### A. Networking & Ingress (Cilium & Traefik)
-| Key | Example Values | Strategic Purpose |
+* **Defined in:** Individual resource manifests (e.g., `service.yaml`, `gateway.yaml`, `cnpg-cluster.yaml`).
+* **Rule:** **NEVER** place these in a base `kustomization.yaml`. They must be applied directly to the specific resources they configure to avoid mutating selectors globally.
+
+### A. Networking & Security (Cilium & Gateway API)
+| Key | Example | Strategic Purpose |
 | :--- | :--- | :--- |
-| `athanor.io/network-zone` | `ingress`, `apps`, `observability`, `secure` | Enforces your global zero-trust eBPF perimeter firewalls via Cilium. |
-| `athanor.io/gateway-scope` | `public`, `private` | Mediates explicit Gateway API route attachment boundaries inside Traefik. |
+| `athanor.io/network-zone` | `secure` | Enforces zero-trust eBPF firewalls via CiliumNetworkPolicies. |
+| `athanor.io/gateway-scope` | `internal` | Limits Gateway API route attachment boundaries within your ingress controllers. |
 
-### B. Storage & Lifecycle (Longhorn & CNPG)
-| Key | Example Values | Strategic Purpose |
+### B. Storage & Lifecycle (Longhorn & Operator Backups)
+| Key | Example | Strategic Purpose |
 | :--- | :--- | :--- |
-| `athanor.io/backup-policy` | `daily`, `weekly`, `disabled` | Hooks directly into backup automation storage crons. |
+| `athanor.io/backup-policy` | `daily` | Hooks into backup scheduler crons for VolumeSnapshotting. |
 
-### C. Telemetry & Observability (VictoriaMetrics & Grafana Stack)
-| Key | Example Values | Strategic Purpose |
+### C. Telemetry & Observability (VictoriaMetrics Stack)
+| Key | Example | Strategic Purpose |
 | :--- | :--- | :--- |
-| `athanor.io/scrape` | `"true"`, `"false"` | Global target discoverability indicator for `VMAgent`. |
-| `athanor.io/scrape-port` | `"9090"` | Overrides target port definitions for non-standard exporters. |
-| `athanor.io/telemetry-path` | `"/stats"` | Instructs `VMAgent` to seek alternative endpoint targets. |
-| `athanor.io/log-format` | `"json"`, `"text"` | Instructs `Loki` parsing pipelines on processing formats. |
-| `athanor.io/log-retention` | `"14d"` | Implements custom TTL overrides for intensive logging endpoints. |
-| `grafana_dashboard` | `"1"` | Intercepted by Grafana sidecars to auto-provision JSON configmaps. |
-
----
+| `athanor.io/scrape` | `"true"` | Global target discoverability indicator for `VMAgent`. |
+| `athanor.io/scrape-port` | `"9090"` | Overrides scrape port definitions for non-standard exporters. |
+| `athanor.io/telemetry-path` | `"/metrics"` | Instructs `VMAgent` to seek alternative endpoint targets. |
+| `athanor.io/log-format` | `"json"` | Instructs Loki parsing pipelines on parsing rules. |
+| `grafana_dashboard` | `"1"` | Intercepted by Grafana sidecars to auto-import dashboard JSON configmaps. |

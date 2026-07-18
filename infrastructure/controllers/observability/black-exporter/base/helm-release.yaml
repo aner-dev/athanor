@@ -10,9 +10,10 @@ spec:
       chart: prometheus-blackbox-exporter
       version: "11.15.1"
       sourceRef:
-        kind: OCI
+        kind: OCIRepository
         name: prometheus-black-exporter
         namespace: flux-system
+  # -- Helm Values --
   values:
     installCRDs: false
     createNamespace: false

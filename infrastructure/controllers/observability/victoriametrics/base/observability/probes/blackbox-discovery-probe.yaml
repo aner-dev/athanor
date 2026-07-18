@@ -3,7 +3,7 @@ apiVersion: operator.victoriametrics.com/v1beta1
 kind: VMProbe
 metadata:
   name: general-http-prober
-  namespace: observability
+  namespace: victoriametrics
 spec:
   # 1. The Logic: Which apps to probe?
   jobName: "blackbox-dynamic-discovery"

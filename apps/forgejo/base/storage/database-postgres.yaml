@@ -1,0 +1,30 @@
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: forgejo-db
+  namespace: forgejo
+  labels:
+    # --- 1. Governance & Resource Inventory ---
+    athanor.io/environment: "production"
+    athanor.io/criticality: "tier-1"
+    athanor.io/owner: "aner"
+    app.kubernetes.io/managed-by: "flux"
+    # --- 2. Micro-Perimeter Architecture ---
+    athanor.io/network-zone: "apps"
+    athanor.io/workload-type: "database"
+    # --- 3. Isolated Backup Retention Selectors ---
+    athanor.io/velero-backup: "snapshot-daily"
+    athanor.io/rustfs-backup: "bucket-sync"
+
+  annotations:
+    athanor.io/docs-reference: "check -> homelab/docs/label-taxonomy.md"
+spec:
+  instances: 1
+  storage:
+    size: 60Gi
+    storageClass: local-path
+  bootstrap:
+    initdb:
+      database: forgejo_db
+      owner: aner
+      #TODO: add priorityclass to `kind: Cluster` snippet

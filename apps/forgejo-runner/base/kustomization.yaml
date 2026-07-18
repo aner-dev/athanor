@@ -1,0 +1,22 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - namespace.yaml
+  - deployment.yaml
+  - configmap.yaml
+  - networking # Gateway API / HTTPRoutes (Application Developer Persona)
+  - security # CiliumNetworkPolicies (Security Admin Persona)
+  - observability # VMScrapes & Alerts (Cluster Operator Persona)
+  - storage # Backups & VolSnapshots (Cluster Operator Persona)
+
+labels:
+  - includeSelectors: false
+    pairs:
+      app.kubernetes.io/name: forgejo-runner
+      app.kubernetes.io/component: forgejo-ci
+      app.kubernetes.io/part-of: forgejo
+      app.kubernetes.io/instance: forgejo-runner-production
+      app.kubernetes.io/managed-by: flux
+      athanor.io/role: engine
+      athanor.io/delivery-method: gitops

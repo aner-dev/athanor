@@ -1,0 +1,87 @@
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMAgent
+metadata:
+  name: vmagent
+  namespace: victoriametrics
+spec:
+  # METADATA PROPAGATION
+  managedMetadata:
+    labels:
+      athanor.io/network-zone: observability
+
+  # POD TEMPLATE PROPAGATION (Passes through the Operator boundary)
+  podMetadata:
+    labels:
+      app.kubernetes.io/name: "victoriametrics"
+      app.kubernetes.io/component: "vmagent"
+      app.kubernetes.io/part-of: "platform-foundation"
+      athanor.io/role: "observability engine"
+      athanor.io/environment: "production"
+      athanor.io/criticality: "tier-1"
+      athanor.io/owner: "aner"
+      athanor.io/network-zone: "observability" # Overrides the global 'infra' zone specifically for this pod
+
+  # TARGET DISCOVERY (Allows cross-namespace scanning)
+  podScrapeNamespaceSelector: {}
+  podScrapeSelector:
+    matchLabels:
+      athanor.io/scrape-target: pod
+
+  serviceScrapeNamespaceSelector: {}
+  serviceScrapeSelector:
+    matchLabels:
+      athanor.io/scrape-target: service
+
+  nodeScrapeNamespaceSelector: {}
+  nodeScrapeSelector:
+    matchLabels:
+      athanor.io/scrape-target: node
+
+  probeNamespaceSelector: {}
+  probeSelector:
+    matchLabels:
+      athanor.io/scrape-target: probe
+
+  disableAutomountServiceAccountToken: true
+
+  # GLOBAL METRIC SIGNATURE
+  externalLabels:
+    cluster: athanor
+    datacenter: homelab
+
+  scrapeInterval: 30s
+
+  extraArgs:
+    promscrape.dropOriginalLabels: "true"
+
+  # DESTINATION PIPELINE
+  remoteWrite:
+    - url: "http://vmsingle-athanor-metrics-db.observability.svc:8428/api/v1/write"
+
+  # REQUISITE FOR PERSISTENT QUEUES
+  statefulMode: true
+  # STORAGE ENGINE
+  statefulStorage:
+    volumeClaimTemplate:
+      spec:
+        storageClassName: "local-path"
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: 2Gi
+
+  # VERSIONING
+  image:
+    repository: victoriametrics/vmagent
+    tag: v1.139.0
+
+  # COMPUTE PROVISIONING
+  resources:
+    limits:
+      cpu: "1"
+      memory: "512Mi"
+    requests:
+      cpu: "200m"
+      memory: "256Mi"
+
+  replicaCount: 1

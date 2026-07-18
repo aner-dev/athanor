@@ -3,14 +3,10 @@ kind: Namespace
 metadata:
   name: victoriametrics
   labels:
-    # --- 1. Governance Metadata Labels ---
-    athanor.io/environment: "production"
-    athanor.io/criticality: "tier-1"
+    # --- Governance Metadata Labels ---
     athanor.io/owner: "aner"
-    app.kubernetes.io/managed-by: "flux"
-    # --- 2. Architectural Micro/Macro Perimeter ---
     athanor.io/network-zone: "infra"
-    # --- 3. Pod Security Standards Admission (PSS) ---
+    # --- Pod Security Standards Admission (PSS) ---
     pod-security.kubernetes.io/enforce: "baseline"
     pod-security.kubernetes.io/enforce-version: "latest"
     pod-security.kubernetes.io/warn: "baseline"

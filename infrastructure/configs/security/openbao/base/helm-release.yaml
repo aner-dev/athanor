@@ -41,10 +41,6 @@ spec:
         pullPolicy: "IfNotPresent"
 
       # --- STORAGE BACKEND (local-path) ---
-      # Kubernetes reads this template and dynamically provisions the required PersistentVolumeClaim (PVC)
-      # using local-path storage class.
-      # StatefulSet generates independent PV directory paths per replica
-      # on my single NVMe node, perfectly simulating Raft multi-node consensus.
       dataStorage:
         enabled: true
         size: 10Gi
@@ -53,7 +49,6 @@ spec:
         accessMode: ReadWriteOnce
 
       # --- CRITICAL GITOPS SAFETY LAYER ---
-      # Prevents Kubernetes from deleting the database disks when a pod is upgraded or scaled
       persistentVolumeClaimRetentionPolicy:
         whenDeleted: Retain
         whenScaled: Retain
@@ -67,9 +62,6 @@ spec:
 
       # Enhances structured log parsing for VictoriaMetrics Logs / Loki
       logFormat: "json"
-      # Configure the logging format for the OpenBao server.
-      # Supported log formats include: standard, json
-      # logFormat: "" #NOTE: maybe I need to change this on debugging scenarios.
 
       # Platform resource limits to safeguard our 32GB single-node instance
       resources:
@@ -88,7 +80,6 @@ spec:
         enabled: false
 
       # --- SINGLE-NODE SCHEDULING BYPASS ---
-      # Nullifying affinity prevents pods from blocking each other on a single node
       affinity: null
 
       networkPolicy:
@@ -97,20 +88,12 @@ spec:
       # --- Automated Safe Configuration Checksums for GitOps ---
       configAnnotation: true
 
-      # --- 1. Identity Layer Alignment ---
+      # --- 1. Identity Layer Alignment (Specialized Pod Specifics) ---
       extraLabels:
-        app.kubernetes.io/name: "openbao"
         app.kubernetes.io/component: "secrets-manager"
         # Dynamically injects OpenBao's underlying application binary version
         app.kubernetes.io/version: "{{ .Chart.AppVersion }}"
-        app.kubernetes.io/managed-by: flux
         athanor.io/role: "vault"
-
-        # --- 2. Governance Layer Mirroring ---
-        athanor.io/environment: "production"
-        athanor.io/owner: "aner"
-        athanor.io/criticality: "tier-1"
-
         # --- 3. Functional & Capability Layer ---
         athanor.io/network-zone: "infra"
         athanor.io/log-format: "json"
@@ -127,49 +110,27 @@ spec:
 
         # --- 1. Main `openbao` Service Labeling (`openbao-active`)---
         extraLabels:
-          app.kubernetes.io/name: "openbao"
           app.kubernetes.io/component: "secrets-manager-service"
-          app.kubernetes.io/version: "{{ .Chart.AppVersion }}"
-          app.kubernetes.io/managed-by: "flux"
           athanor.io/role: "vault-active-router"
-          athanor.io/environment: "production"
-          athanor.io/owner: "aner"
-          athanor.io/criticality: "tier-1"
-          athanor.io/network-zone: "infra"
 
         active:
           enabled: true
           extraLabels:
-            app.kubernetes.io/name: "openbao"
             app.kubernetes.io/component: "secrets-manager-routing"
-            app.kubernetes.io/version: "{{ .Chart.AppVersion }}"
-            app.kubernetes.io/managed-by: "flux"
             athanor.io/role: "vault-active-router"
-            athanor.io/environment: "production"
-            athanor.io/owner: "aner"
-            athanor.io/criticality: "tier-1"
             athanor.io/network-zone: "infra"
 
         standby:
           enabled: true
           extraLabels:
-            app.kubernetes.io/name: "openbao"
             app.kubernetes.io/component: "secrets-manager-routing"
-            app.kubernetes.io/version: "{{ .Chart.AppVersion }}"
-            app.kubernetes.io/managed-by: "flux"
             athanor.io/role: "vault-standby-router"
-            athanor.io/environment: "production"
-            athanor.io/owner: "aner"
-            athanor.io/criticality: "tier-1"
             athanor.io/network-zone: "infra"
 
         # Internal cluster discovery backbone service (Raft peering)
         headless:
           annotations:
             athanor.io/role: "vault-internal-backbone"
-            athanor.io/environment: "production"
-            athanor.io/owner: "aner"
-            athanor.io/criticality: "tier-1"
             athanor.io/network-zone: "infra"
 
         extraEnvironmentVars:
@@ -211,14 +172,11 @@ spec:
             service_registration "kubernetes" {}
 
             # --- TOKEN SYSTEM SECURITY TUNING ---
-            # Defends your 512Mi single-node instance against memory leaks and token storms
             token_lookup_max_concurrency = 100
 
             # Enforces a hard boundary on token lifespans across the whole cluster
             default_max_token_ttl = "720h" # 30 days maximum life for any non-root token
 
-            # Without these `telemetry` lines, the `/v1/sys/metrics` endpoint would be dead
-            # and my `VMServiceScrape` resource would have zero data to scrape.
             telemetry {
               prometheus_retention_time = "30s" # activate internal prometheus aggregation agent
               disable_hostname = true
@@ -227,9 +185,6 @@ spec:
             # =========================================================================
             # AUDIT ENGINE LAYERING
             # =========================================================================
-
-            # Streams logs cleanly to stdout for external collectors (Vector/Loki).
-            # We omit local file stanzas to prevent file-system exhaustion from freezing the API.
             audit "file" "file_stdout" {
               description = "Production stdout audit log for cloud-native telemetry"
               options = {
@@ -247,18 +202,10 @@ spec:
         createSecret: false
 
         extraLabels:
-          app.kubernetes.io/name: "openbao"
           app.kubernetes.io/component: "security-identity"
-          app.kubernetes.io/managed-by: "flux"
           athanor.io/role: "vault-identity-layer"
-          athanor.io/environment: "production"
-          athanor.io/owner: "aner"
-          athanor.io/criticality: "tier-1"
           athanor.io/network-zone: "infra"
 
-        # Enable or disable a service account role binding with the permissions required for
-        # OpenBao's Kubernetes service_registration config option.
-        # See https://openbao.org/docs/configuration/service-registration/kubernetes
         serviceDiscovery:
           enabled: true
     csi: # `external-secrets operator` replaces this.

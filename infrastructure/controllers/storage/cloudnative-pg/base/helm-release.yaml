@@ -12,7 +12,7 @@ spec:
       chart: cloudnative-pg
       version: "0.29.0"
       sourceRef:
-        kind: HelmRepository
+        kind: OCIRepository
         name: cnpg-oci
 
   install:
@@ -65,7 +65,7 @@ spec:
         failureThreshold: 6
         periodSeconds: 5
 
-        # Operator configuration.
+    # -- `cnpg-controller-manager` configuration (Cloudnative-pg Operator) --
     config:
       # -- Create the `ConfigMap` --
       create: true
@@ -90,10 +90,9 @@ spec:
         # 4. Networking Domain Baseline
         KUBERNETES_CLUSTER_DOMAIN: "cluster.local"
 
-      maxConcurrentReconciles:
-        10
+      maxConcurrentReconciles: 10
 
-        # --- Operator Controller Deployment Annotations ---
+    # --- Operator Controller Deployment Annotations ---
     # Instructs `Stakater Reloader` to instantly cycle the operator manager pod if its backing ConfigMap updates
     deploymentAnnotations:
       reloader.stakater.com/auto: "true"

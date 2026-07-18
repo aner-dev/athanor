@@ -2,7 +2,7 @@
 # OpenTofu / Terraform
 # ==============================================================================
 # Ignore local working directories (where provider binaries are cached)
-**/.terraform/*
+.terraform/
 **/.terraform/
 
 # Ignore OpenTofu plan files
@@ -61,3 +61,4 @@ mise.local.toml
 charts/**
 *.db
 *.log
+*ai*

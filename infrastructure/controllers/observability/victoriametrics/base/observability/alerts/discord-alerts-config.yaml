@@ -3,7 +3,7 @@ apiVersion: operator.victoriametrics.com/v1beta1
 kind: VMAlertmanagerConfig
 metadata:
   name: discord-notifications
-  namespace: observability
+  namespace: victoriametrics
   labels:
     project: athanor
 spec:

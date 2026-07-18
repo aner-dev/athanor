@@ -26,8 +26,9 @@ spec:
       enabled: false
       defaultServiceAccount: "flux-operator"
       defaultWorkloadIdentityServiceAccount: "flux-operator"
+
     reporting:
-      interval: 30s
+      interval: 3m
 
     # -- Labels & Annotations --
     commonAnnotations: {}
@@ -81,23 +82,11 @@ spec:
     # -- Priority Class --
     priorityClassName: "infra-operations"
 
-    # -- Pod Security Context (PSC) --
-    podSecurityContext:
-      fsGroup: 1337
+    # Crucial single-node upgrade protection mechanism
+    strategy:
+      type: Recreate
 
     hostNetwork: false
-
-    # -- Container security context settings --
-    # The default is compliant with the pod security restricted profile.
-    securityContext:
-      runAsNonRoot: true
-      readOnlyRootFilesystem: true
-      allowPrivilegeEscalation: false
-      capabilities:
-        drop:
-          - "ALL"
-      seccompProfile:
-        type: "RuntimeDefault"
 
     # -- Resource Management --
     resources:
@@ -107,10 +96,13 @@ spec:
       requests:
         cpu: 100m
         memory: 64Mi
+
     apiPriority: # @schema default: {"enabled":false,"level":"workload-high","extraServiceAccounts":[]}
       enabled: false
 
     # -- Logging Level --
     logLevel: "info"
+
+    # avoid prometheus CRD creation
     serviceMonitor:
       create: false

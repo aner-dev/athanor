@@ -1,0 +1,49 @@
+#!/usr/bin/env bash
+#MISE description="Generate workspace-local .yamlls.json mapping from the central Neovim schema store"
+#MISE alias="schemas-sync"
+
+set -euo pipefail
+
+SCHEMA_MODULE_PATH="$HOME/.config/nvim/lua/config/schemas.lua"
+OUTPUT_FILE=".yamlls.json"
+
+# 1. Pre-flight checks
+if ! command -v nvim &> /dev/null; then
+  echo "Error: Neovim is not installed on your system or not present in your PATH." >&2
+  exit 1
+fi
+
+if [ ! -f "$SCHEMA_MODULE_PATH" ]; then
+  echo "Error: Central schema declaration not found at $SCHEMA_MODULE_PATH" >&2
+  exit 1
+fi
+
+echo "Mapping schema array from your system Neovim configuration..."
+
+# 2. Extract mappings using system Neovim
+nvim --headless -l - <<EOF
+local schemas = require("config.schemas").k8s_crds
+local out_schemas = {}
+
+for schema_path, file_patterns in pairs(schemas) do
+  local match_patterns = type(file_patterns) == "table" and file_patterns or { file_patterns }
+  local url = "file://" .. schema_path
+
+  table.insert(out_schemas, {
+    fileMatch = match_patterns,
+    url = url
+  })
+end
+
+local f = io.open("$OUTPUT_FILE", "w")
+if f then
+  f:write(vim.json.encode({ schemas = out_schemas }))
+  f:close()
+end
+EOF
+
+# 3. Accurate count extraction (safely counts array elements even on a single line)
+SCHEMA_COUNT=$(jq '.schemas | length' "$OUTPUT_FILE" 2>/dev/null \
+  || grep -o '"url"' "$OUTPUT_FILE" | wc -l)
+
+echo "✓ Generated $OUTPUT_FILE successfully containing $SCHEMA_COUNT schema bindings."

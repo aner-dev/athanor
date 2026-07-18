@@ -1,0 +1,29 @@
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: forgejo-http
+  namespace: forgejo
+  labels:
+    # --- IDENTITY & GOVERNANCE ---
+    app.kubernetes.io/name: "forgejo-http"
+    app.kubernetes.io/part-of: "athanor-apps"
+    athanor.io/role: "gateway"
+    athanor.io/environment: "production"
+    athanor.io/criticality: "tier-1"
+    app.kubernetes.io/managed-by: "flux"
+    # -- Gateway Attachment --
+    athanor.io/gateway-scope: "internal"
+spec:
+  parentRefs:
+    - name: internal-gateway # Change to 'public-gateway' if public
+      namespace: kube-system
+  hostnames:
+    - "forgejo.homelab.local"
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      backendRefs:
+        - name: forgejo-http
+          port: 80

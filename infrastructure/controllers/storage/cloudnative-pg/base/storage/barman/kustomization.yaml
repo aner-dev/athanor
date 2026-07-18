@@ -1,7 +1,0 @@
-apiVersion: kustomize.config.k8s.io/v1beta1
-kind: Kustomization
-resources:
-  # reference the GitRepository resource defined above
-  - gitrepository.yaml
-  # tell Kustomize to look inside the cloned upstream repo for the manifest
-  - https://github.com/cloudnative-pg/plugin-barman-cloud/releases/download/v0.13.0/manifest.yaml

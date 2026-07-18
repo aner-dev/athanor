@@ -2,7 +2,7 @@ apiVersion: "cilium.io/v2"
 kind: CiliumNetworkPolicy
 metadata:
   name: egress-vmagent-to-db
-  namespace: observability
+  namespace: victoriametrics
 spec:
   endpointSelector:
     matchLabels:

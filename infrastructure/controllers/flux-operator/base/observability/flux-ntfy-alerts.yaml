@@ -5,7 +5,10 @@ metadata:
   namespace: flux-system
 spec:
   type: generic
-  address: http://ntfy.your-namespace.svc.cluster.local/your-topic-name
+  address: http://ntfy.ntfy.svc.cluster.local/flux-alerts
+  # Optional: Uncomment if ntfy requires authentication
+  # secretRef:
+  #   name: ntfy-auth
 ---
 apiVersion: notification.toolkit.fluxcd.io/v1
 kind: Alert
@@ -15,9 +18,19 @@ metadata:
 spec:
   providerRef:
     name: ntfy
-  eventSeverity: error
+  eventSeverity: error # Strictly alerts on failures
   eventSources:
+    # 1. Deployment Errors (Kustomize Controller)
+    - kind: Kustomization
+      name: "*"
+    # 2. Helm Application Errors (Helm Controller)
     - kind: HelmRelease
       name: "*"
-    - kind: Kustomization
+    # 3. Git Sync Errors (Source Controller)
+    - kind: GitRepository
+      name: "*"
+    # 4. Helm Chart / OCI Pull Errors (Source Controller)
+    - kind: HelmRepository
+      name: "*"
+    - kind: OCIRepository
       name: "*"

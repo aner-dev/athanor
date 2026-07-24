@@ -1,3 +1,5 @@
+# tofu/openbao/base/variables.tf
+
 variable "apps_config" {
   description = "Map of apps and their environments. Overridden by environment-specific module calls."
   type = map(object({
@@ -5,7 +7,6 @@ variable "apps_config" {
     envs = list(string)
   }))
 
-  # Standard 'Safe-by-Default' values
   default = {
     "external-secrets" = {
       ns   = "external-secrets",
@@ -20,23 +21,7 @@ variable "openbao_addr" {
 }
 
 
-
-variable "linkding_admin_password" {
-  type      = string
-  sensitive = true
-}
-
-variable "forgejo_admin_password" {
-  type      = string
-  sensitive = true
-}
-
-
-#NOTE: ask AI where this should go 
-# Example configuration inside your base module (e.g., base/secrets.tf)
-resource "openbao_generic_secret" "linkding" {
-  path = "secret/data/linkding"
-  data_json = jsonencode({
-    admin_password = var.linkding_admin_password
-  })
+variable "gitea_repository_name" {
+  type        = string
+  description = "The name of the target GitOps bootstrap repository."
 }

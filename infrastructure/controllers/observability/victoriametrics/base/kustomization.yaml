@@ -25,3 +25,4 @@ labels:
       athanor.io/owner: "aner"
       athanor.io/network-zone: "infra" # Enables eBPF micro-segmentation inside Cilium
 
+- ./alertmanager-ntfy

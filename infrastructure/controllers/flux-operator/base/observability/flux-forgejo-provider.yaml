@@ -1,15 +1,9 @@
-apiVersion: v1
-kind: Secret
-metadata:
-  name: forgejo-token
-  namespace: flux-system
-type: Opaque
-stringData:
-  # Generate this token in your Forgejo UI under Settings > Applications
-  # Requires Repository: Write and Issue: Write scopes
-  token: your_forgejo_api_token
----
-# 1. Commit Status Provider (Pushes green checkmarks / red crosses to commits)
+#NOTE: this manifest splits the `Provider`'s logic into 2 distinct resources
+# not because Flux forces a 1-to-1 ratio,
+# but because Gitea/Forgejo handles commit statuses and PR comments via completely different API behaviors.
+
+# --- PROVIDERS ---
+# Commit Status Provider (Pushes green checkmarks / red crosses to commits)
 apiVersion: notification.toolkit.fluxcd.io/v1
 kind: Provider
 metadata:
@@ -19,9 +13,9 @@ spec:
   type: gitea
   address: http://forgejo.your-namespace.svc.cluster.local/your-org/your-repo
   secretRef:
-    name: forgejo-token
+    name: forgejo-pat
 ---
-# 2. PR Comment Provider (Updates a single persistent comment inside Open Pull Requests)
+# PR Comment Provider (Updates a single persistent comment inside Open Pull Requests)
 apiVersion: notification.toolkit.fluxcd.io/v1
 kind: Provider
 metadata:
@@ -33,7 +27,7 @@ spec:
   secretRef:
     name: forgejo-token
 ---
-# 3. Alert Routing for Commit Status
+# Alert Routing for Commit Status (Pushes checkmarks/crosses to all commits)
 apiVersion: notification.toolkit.fluxcd.io/v1
 kind: Alert
 metadata:
@@ -42,12 +36,20 @@ metadata:
 spec:
   providerRef:
     name: forgejo-commit-status
-  eventSeverity: info # Must be info to capture successful applies, not just errors
+  eventSeverity: info
   eventSources:
     - kind: Kustomization
       name: "*"
+    - kind: HelmRelease
+      name: "*"
+    - kind: GitRepository
+      name: "*"
+    - kind: HelmRepository
+      name: "*"
+    - kind: OCIRepository
+      name: "*"
 ---
-# 4. Alert Routing for PR Comments
+# Alert Routing for PR Comments (Comments strictly inside PRs)
 apiVersion: notification.toolkit.fluxcd.io/v1
 kind: Alert
 metadata:
@@ -58,7 +60,6 @@ spec:
     name: forgejo-pr-comments
   eventSeverity: info
   eventSources:
+    # Kustomization is the only event source carrying PR/branch metadata
     - kind: Kustomization
-      name: "*"
-    - kind: HelmRelease
       name: "*"

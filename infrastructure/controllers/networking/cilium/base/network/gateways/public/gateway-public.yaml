@@ -7,13 +7,10 @@ metadata:
     athanor.io/role: gateway
     athanor.io/network-zone: public
   annotations:
-    # stakater reloaeder annotation for certificate renewals
-    # use '|' so YAML treats the entire JSON block as a clean string literal
-    gateway.cilium.io/pod-annotations: |
-      {"reloader.stakater.com/auto": "true"}
 spec:
   gatewayClassName: cilium
   listeners:
+    # HTTP plain text
     - name: http
       protocol: HTTP
       port: 80
@@ -23,6 +20,8 @@ spec:
           selector:
             matchLabels:
               athanor.io/gateway-scope: "public"
+
+    # HTTPS
     - name: websecure
       protocol: HTTPS
       port: 443
@@ -36,4 +35,6 @@ spec:
       tls:
         mode: Terminate
         certificateRefs:
-          - name: athanor-wildcard-cert
+          - group: ""
+            kind: Secret
+            name: athanor-public-wildcard-tls

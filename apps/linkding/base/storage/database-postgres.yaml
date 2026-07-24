@@ -7,6 +7,7 @@ spec:
   description: Postgres cluster for linkding application
   imageName: ghcr.io/cloudnative-pg/postgresql:16.1
   instances: 1
+  priorityClassName: "app-stateful"
   inheritedMetadata:
     labels:
       # --- Standard Identity ---
@@ -28,11 +29,11 @@ spec:
   primaryUpdateStrategy: unsupervised
 
   storage:
-    size: 2gi
+    size: 5Gi
     storageClass: longhorn
 
   walStorage:
-    size: 1Gi
+    size: 3Gi
     storageClass: longhorn
 
   bootstrap:
@@ -44,6 +45,7 @@ spec:
 
   backup:
     barmanObjectStore:
+      retentionPolicy: "30d"
       destinationPath: "s3://backups/linkding/" # Unique path
       endpointURL: "http://rustfs.storage.svc.cluster.local:9000"
       s3Credentials:

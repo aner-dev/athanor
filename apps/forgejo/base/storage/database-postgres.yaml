@@ -20,11 +20,77 @@ metadata:
     athanor.io/docs-reference: "check -> homelab/docs/label-taxonomy.md"
 spec:
   instances: 1
+  imageName: ghcr.io/cloudnative-pg/postgresql:16.1
+  priorityClassName: "app-stateful"
+
+  # --- Metadata Propagation to Operator-Managed Pods & Services ---
+  inheritedMetadata:
+    labels:
+      # Micro-segmentation & eBPF Cilium Routing Context
+      app.kubernetes.io/name: "forgejo-db"
+      app.kubernetes.io/instance: "forgejo-db"
+      athanor.io/role: "database"
+      athanor.io/network-zone: "apps"
+      athanor.io/environment: "production"
+      athanor.io/criticality: "tier-1"
+      athanor.io/owner: "aner"
+
+  # Supported levels: error, warning, info, debug, trace
+  logLevel: info
+
+  # Disable PDB to prevent drain deadlocks on single-node topologies
+  enablePDB: false
+
+  # Disable multi-node enforcement for your single-node lab topology
+  affinity:
+    enablePodAntiAffinity: false
+
   storage:
     size: 60Gi
-    storageClass: local-path
+    storageClass: longhorn-postgres
+
+  # --- Separate Dedicated Volume for WAL Logs ---
+  walStorage:
+    size: 10Gi
+    storageClass: longhorn-postgres
+
   bootstrap:
     initdb:
       database: forgejo_db
       owner: aner
-      #TODO: add priorityclass to `kind: Cluster` snippet
+      secret:
+        name: forgejo-db-creds
+      # Catch silent data corruption on disk early
+      dataChecksums: true
+
+  # Application-specific database engine overrides
+  postgresql:
+    parameters:
+      max_connections: "100"
+    extensions:
+      - name: uuid-ossp
+
+  # Backups managed by CNPG / Velero snapshot policy
+  backup:
+    retentionPolicy: "30d"
+    barmanObjectStore:
+      destinationPath: "s3://backups/forgejo/" # Isolated bucket path for Forgejo
+      endpointURL: "http://rustfs.storage.svc.cluster.local:9000"
+      s3Credentials:
+        accessKeyId:
+          name: forgejo-backup-secret
+          key: S3_ACCESS_KEY
+        secretAccessKey:
+          name: forgejo-backup-secret
+          key: S3_SECRET_KEY
+      wal:
+        compression: gzip
+        maxParallel: 2
+
+  resources:
+    requests:
+      memory: "256Mi"
+      cpu: "100m"
+    limits:
+      memory: "1Gi"
+      cpu: "1000m"

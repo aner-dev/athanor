@@ -80,9 +80,9 @@ spec:
 
     # --- Pods / Workload Configuration ---
     podLabels:
-    #TODO: configure the 'eso' cilium endpoints
-    athanor.io/micro-zone: external-secrets-controller
-    athanor.io/component: operator
+      #TODO: configure the 'eso' cilium endpoints
+      athanor.io/micro-zone: external-secrets-controller
+      athanor.io/component: operator
 
     podAnnotations:
       # Promtail / Vector log parsing hints or localized security context documentation

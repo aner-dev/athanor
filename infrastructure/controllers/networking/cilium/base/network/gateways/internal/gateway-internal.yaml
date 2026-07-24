@@ -1,4 +1,3 @@
-#TODO: add the `skatater-reloader` annotation to this manifest (or the external one)
 apiVersion: gateway.networking.k8s.io/v1
 kind: Gateway
 metadata:
@@ -27,8 +26,9 @@ spec:
       tls:
         mode: Terminate
         certificateRefs:
-          #TODO: refine this `tls` block with `secret & kind` fields
-          - name: athanor-wildcard-cert
+          - group: "" # Core API Group (for Secrets)
+            kind: Secret # Explicitly defining kind
+            name: athanor-internal-wildcard-tls
 
     # SSH Listener configuration
     - name: ssh

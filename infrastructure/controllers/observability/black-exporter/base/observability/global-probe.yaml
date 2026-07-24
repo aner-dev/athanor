@@ -1,0 +1,29 @@
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMProbe
+metadata:
+  name: global-internal-http-probe
+  namespace: blackbox-exporter
+  labels:
+    app.kubernetes.io/managed-by: flux
+    app.kubernetes.io/part-of: platform-foundation
+    athanor.io/environment: production
+spec:
+  jobName: "blackbox-global-http-2xx"
+  module: "http_2xx"
+  vmProberSpec:
+    url: "blackbox-exporter.blackbox-exporter.svc.cluster.local:9115"
+    scheme: "http"
+    path: "/probe"
+  interval: "30s"
+  scrapeTimeout: "5s"
+  honorTimestamps: true
+  targets:
+    kubernetes:
+      - role: service
+        namespaceSelector:
+          any: true
+        selector:
+          matchLabels:
+            athanor.io/probe: "blackbox"
+  targetLabels:
+    - instance

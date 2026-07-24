@@ -1,27 +1,51 @@
 apiVersion: "cilium.io/v2"
 kind: CiliumNetworkPolicy
 metadata:
-  name: ingress-rustfs-internal
+  name: ingress-rustfs
   namespace: rustfs
 spec:
-  description: "App-specific isolation for rustfs"
   endpointSelector:
     matchLabels:
       app.kubernetes.io/name: rustfs
   ingress:
+    # Allow Gateway API (internal-gateway in kube-system) to S3 API & Web Console
     - fromEndpoints:
         - matchLabels:
-            "k8s:io.kubernetes.pod.namespace": traefik
-            app.kubernetes.io/name: traefik
+            io.kubernetes.pod.namespace: kube-system
+            app.kubernetes.io/name: internal-gateway
       toPorts:
         - ports:
-            - port: "1:6H20|"
+            - port: "9000"
               protocol: TCP
-  egress:
-    - toEndpoints:
+            - port: "9001"
+              protocol: TCP
+
+    # Allow In-Cluster S3 Clients (e.g., Forgejo) to S3 API
+    - fromEndpoints:
         - matchLabels:
-            app.kubernetes.io/name: rustfs-db
+            athanor.io/s3-client: "true"
       toPorts:
         - ports:
-            - port: "5432"
+            - port: "9000"
+              protocol: TCP
+
+    # Allow Kubelet / Health Probes (Node Entities)
+    - fromEntities:
+        - host
+        - remote-node
+      toPorts:
+        - ports:
+            - port: "9000"
+              protocol: TCP
+
+    # Agnostic Ingress Pattern: Allow Blackbox Exporter to probe app
+    - fromEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: blackbox-exporter
+          namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: victoriametrics
+      toPorts:
+        - ports:
+            - port: 9000
               protocol: TCP

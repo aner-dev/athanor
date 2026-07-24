@@ -1,5 +1,4 @@
 # infrastructure/controllers/cert-manager/base/cluster-issuer-desec-io.yaml
-# THE EXTERNAL DOOR (ACME/Let's Encrypt)
 apiVersion: cert-manager.io/v1
 kind: ClusterIssuer
 metadata:
@@ -11,9 +10,10 @@ spec:
     privateKeySecretRef:
       name: letsencrypt-desec-account-key
     solvers:
-      - selectors:
-          matchLabels:
-            use-dns01-solver: "true"
+      # RULE 1: DNS-01 for all deSEC domains (Handles wildcards automatically)
+      - selector:
+          dnsZones:
+            - "dedyn.io"
         dns01:
           webhook:
             groupName: acme.desec.io
@@ -22,8 +22,9 @@ spec:
               apiTokenSecretRef:
                 name: desec-api-token
                 key: api-token
-      # FALLBACK/GENERIC: HTTP-01 for everything else
-      - selectors:
+
+      # RULE 2: HTTP-01 Gateway API solver for any explicitly non-wildcard HTTP routes
+      - selector:
           matchLabels:
             use-http01-solver: "true"
         http01:

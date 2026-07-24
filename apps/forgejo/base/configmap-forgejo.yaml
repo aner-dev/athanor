@@ -1,0 +1,376 @@
+apiVersion: v1
+
+kind: ConfigMap
+metadata:
+  name: forgejo-config
+  namespace: git
+  labels:
+    app.kubernetes.io/name: forgejo
+data:
+  # -----------------------------------------------------------------------
+  # OAuth2 / OIDC / JWT Token Signing Configuration (Automated Asymmetric)
+  # -----------------------------------------------------------------------
+  FORGEJO__oauth2__JWT_SIGNING_ALGORITHM: "RS256" # Define the asymmetric algorithm
+  FORGEJO__oauth2_client__ENABLE_AUTO_REGISTRATION: "true"
+  FORGEJO__oauth2_client__ACCOUNT_LINKING: "auto"
+  FORGEJO__oauth2_client__USERNAME: "preferred_username"
+  FORGEJO__oauth2_client__REGISTER_EMAIL_CONFIRM: "false"
+  FORGEJO__oauth2_client__UPDATE_AVATAR: "true"
+  FORGEJO__oauth2_client__OPENID_CONNECT_SCOPES: "profile email"
+
+  # Set the path relative to APP_DATA_PATH inside the local-path volume
+  # Forgejo will automatically generate a secure PKCS8 private key here on boot.
+  FORGEJO__oauth2__JWT_SIGNING_PRIVATE_KEY_FILE: "jwt/oauth2_private.pem"
+
+  # Global Runtime Precedence
+  FORGEJO__DEFAULT__APP_NAME: "Athanor Forge"
+  FORGEJO__DEFAULT__APP_SLOGAN: ""
+  FORGEJO__DEFAULT__RUN_USER: "git"
+  FORGEJO__DEFAULT__RUN_MODE: "prod"
+
+  # Repository Strategy
+  FORGEJO__repository__DEFAULT_PRIVATE: "private"
+  FORGEJO__repository__DEFAULT_PUSH_CREATE_PRIVATE: "true"
+  FORGEJO__repository__PREFERRED_LICENSES: "MIT, Apache-2.0"
+  FORGEJO__repository__USE_COMPAT_SSH_URI: "true"
+  FORGEJO__repository__ENABLE_PUSH_CREATE_USER: "true"
+  FORGEJO__repository__ENABLE_PUSH_CREATE_ORG: "true"
+  FORGEJO__repository__DEFAULT_BRANCH: "main"
+
+  # Editor Preferences (Optimized for Kubernetes YAML workflows)
+  FORGEJO__repository_editor__LINE_WRAP_EXTENSIONS: ".txt,.md,.markdown,.mdown,.mkd,.livemd,.yaml,.yml"
+
+  # Pull Request Ergonomics
+  FORGEJO__repository_pull_request__WORK_IN_PROGRESS_PREFIXES: "WIP:,[WIP]:,Draft:,[Draft]:"
+  FORGEJO__repository_pull_request__DEFAULT_MERGE_STYLE: "merge"
+
+  # Repository Upload Tuning (Optimized for DevOps Debug Bundles)
+  FORGEJO__repository_upload__FILE_MAX_SIZE: "100"
+  FORGEJO__repository_upload__MAX_FILES: "10"
+
+  # Forgejo UI
+
+  # UI Optimizations (Expanded display limits for large manifests)
+  FORGEJO__ui__MAX_DISPLAY_FILE_SIZE: "16777216"
+  FORGEJO__ui__DEFAULT_THEME: "forgejo-dark"
+
+  # Instance Homepage Metadata (Customized for Athanor Forge)
+  FORGEJO__ui_meta__AUTHOR: "Athanor Homelab"
+  FORGEJO__ui_meta__DESCRIPTION: "Athanor Forge - Self-Hosted GitOps Code Repository"
+  FORGEJO__ui_meta__KEYWORDS: "git,forgejo,homelab,gitops,kubernetes"
+
+  # Forgejo Server Configuration
+  #PERF: the most dense, large & relevant configuration
+
+  # -----------------------------------------------------------------------
+  # Network Routing & Domain Specification
+  # -----------------------------------------------------------------------
+  FORGEJO__server__ROOT_URL: "https://git.yourdomain.dev/" #TODO: pending URL
+  FORGEJO__server__DOMAIN: "git.yourdomain.dev" #TODO: pending URL
+  FORGEJO__server__HTTP_PORT: "3000"
+  FORGEJO__server__DISABLE_SSH: "false"
+  FORGEJO__server__SSH_PORT: "2222"
+  FORGEJO__server__SSH_LISTEN_PORT: "22"
+  FORGEJO__server__OFFLINE_MODE: "true"
+  FORGEJO__server__LANDING_PAGE: "login"
+  # Git LFS Engine Activation
+  FORGEJO__server__LFS_START_SERVER: "true"
+  FORGEJO__server__LFS_JWT_SIGNING_ALGORITHM: "RS256"
+  FORGEJO__server__LFS_JWT_SIGNING_PRIVATE_KEY_FILE: "jwt/lfs_private.pem"
+
+  # -----------------------------------------------------------------------
+  # Service Configuration (Access Control & Hardening Policies)
+  # -----------------------------------------------------------------------
+  FORGEJO__service__DISABLE_REGISTRATION: "true"
+  FORGEJO__service__REQUIRE_SIGNIN_VIEW: "true"
+  FORGEJO__service__ENABLE_CAPTCHA: "false"
+  FORGEJO__service__REQUIRE_EXTERNAL_REGISTRATION_PASSWORD: "false"
+  FORGEJO__service__ENABLE_INTERNAL_SIGNIN: "false" # Enforce central SSO by disabling local username/password forms
+  FORGEJO__service__SHOW_REGISTRATION_BUTTON: "false" # Remove register button from UI
+  FORGEJO__service__DEFAULT_KEEP_EMAIL_PRIVATE: "true" # Hide real email on commit authors
+  FORGEJO__service__DEFAULT_ALLOW_CREATE_ORGANIZATION: "false" # Strict organization creation control
+  FORGEJO__service__NO_REPLY_ADDRESS: "noreply.git.yourdomain.dev" # Ghost address for hidden email commits
+
+  # -----------------------------------------------------------------------
+  # Service - Explore Section Hardening
+  # -----------------------------------------------------------------------
+  FORGEJO__service_explore__REQUIRE_SIGNIN_VIEW: "true" # Require login to view explore pages
+
+  # -----------------------------------------------------------------------
+  # Webhook Delivery Engine (Internal Service Communication)
+  # -----------------------------------------------------------------------
+  # Allow webhooks to reach internal K8s cluster services (ntfy, forgejo-actions, etc.)
+  FORGEJO__webhook__ALLOWED_HOST_LIST: "external,loopback,private"
+  FORGEJO__webhook__DELIVER_TIMEOUT: "5"
+  FORGEJO__webhook__SKIP_TLS_VERIFY: "false"
+
+  # -----------------------------------------------------------------------
+  # Web Session Engine (Persisted via PostgreSQL, ready for Valkey later)
+  # -----------------------------------------------------------------------
+  FORGEJO__session__PROVIDER: "db" # Persist sessions in Postgres so pod restarts don't log me out
+  FORGEJO__session__COOKIE_SECURE: "true" # Enforce HTTPS transmission
+  FORGEJO__session__SAME_SITE: "lax" # MUST be lax to prevent breaking OIDC SSO redirects
+  FORGEJO__session__SESSION_LIFE_TIME: "86400" # 24-hour active session lifetime
+
+  # -----------------------------------------------------------------------
+  # Picture & Avatar Policy (Privacy Hardening & Storage Defaults)
+  # -----------------------------------------------------------------------
+  FORGEJO__picture__ENABLE_FEDERATED_AVATAR: "false" # Block outbound Gravatar lookups for privacy
+  FORGEJO__picture__AVATAR_MAX_FILE_SIZE: "2097152" # 2 MiB limit for uploaded avatars
+  FORGEJO__picture__REPOSITORY_AVATAR_FALLBACK: "random" # Generate procedural avatars for repos without icons
+
+  # -----------------------------------------------------------------------
+  # Issue & PR Attachment Limits (Protecting Local Longhorn Storage)
+  # -----------------------------------------------------------------------
+  FORGEJO__attachment__ENABLED: "true"
+  FORGEJO__attachment__MAX_SIZE: "20" # Restrict issue uploads to 20 MB max
+  FORGEJO__attachment__MAX_FILES: "5"
+
+  # -----------------------------------------------------------------------
+  # Logging Strategy (Vector / GreptimeDB Stdout Ingestion)
+  # -----------------------------------------------------------------------
+  FORGEJO__log__MODE: "console" # Output directly to stdout for container log collection
+  FORGEJO__log__LEVEL: "Info"
+  FORGEJO__log__LOGGER_XORM_MODE: "console" # Database query logs to console
+  FORGEJO__log__LOGGER_ROUTER_MODE: "console" # Router/HTTP request logs to console
+  FORGEJO__log__LOGGER_ACCESS_MODE: "console" # Explicit HTTP access logger to console
+  FORGEJO__log__REQUEST_ID_HEADERS: "X-Request-ID,X-Correlation-ID" # Capture ingress correlation IDs for distributed tracing
+  FORGEJO__log_console__COLORIZE: "false" # Disable ANSI escape colors to keep logs clean for GreptimeDB parsing
+
+  # -----------------------------------------------------------------------
+  #NOTE: Mailer Engine (Disabled pending Stalwart deployment)
+  # -----------------------------------------------------------------------
+  FORGEJO__mailer__ENABLED: "false"
+  FORGEJO__email_incoming__ENABLED: "false"
+
+  # -----------------------------------------------------------------------
+  # Cron Engine (Internal Housekeeping & Maintenance Scheduler)
+  # -----------------------------------------------------------------------
+  FORGEJO__cron__ENABLED: "true"
+  FORGEJO__cron_update_checker__ENABLED: "false" # Disable outbound release checking (aligns with OFFLINE_MODE)
+  FORGEJO__cron_sync_external_users__ENABLED: "false" # Disable background user directory sync (unnecessary for standard OIDC)
+  # # Keep host NVMe storage optimized via scheduled Git Garbage Collection
+  FORGEJO__cron_git_gc_repos__ENABLED: "true"
+  FORGEJO__cron_git_gc_repos__SCHEDULE: "@every 72h"
+
+  # Automatically purge offline/ephemeral Forgejo Action runners after 24h
+  FORGEJO__cron_cleanup_offline_runners__ENABLED: "true"
+  FORGEJO__cron_cleanup_offline_runners__SCHEDULE: "@midnight"
+  FORGEJO__cron_cleanup_offline_runners__OLDER_THAN: "24h"
+
+  # -----------------------------------------------------------------------
+  # Git Binary & UI Diff Viewer Configuration
+  # -----------------------------------------------------------------------
+  # Enable handy PR creation link output when pushing non-main branches over SSH
+  FORGEJO__git__PULL_REQUEST_PUSH_MESSAGE: "true"
+
+  # -----------------------------------------------------------------------
+  # Git Process Timeouts
+  # -----------------------------------------------------------------------
+  # Default limits are usually fine, but you can bump CLONE/MIGRATE if importing large repos over slow connections
+  FORGEJO__git_timeout__CLONE: "300"
+  FORGEJO__git_timeout__GC: "60"
+
+  # -----------------------------------------------------------------------
+  # Internal .gitconfig Overrides
+  # -----------------------------------------------------------------------
+  # Uses histogram algorithm for cleaner, more readable code diffs in Web UI
+  FORGEJO__git_config__diff_algorithm: "histogram"
+  # Ensures Git CLI commands never fail due to safe directory container UID mismatches
+  FORGEJO__git_config__safe_directory: "*"
+  # Enables reflog updates for internal tracking
+  FORGEJO__git_config__core_logAllRefUpdates: "true"
+
+  # -----------------------------------------------------------------------
+  # Observability (VictoriaMetrics Telemetry Endpoint)
+  # -----------------------------------------------------------------------
+  FORGEJO__metrics__ENABLED: "true"
+
+  #TODO: Secure the /metrics endpoint using a Bearer Token (should be referenced in VMAgent scrape job)
+  FORGEJO__metrics__TOKEN: "your-secure-metrics-token-here"
+
+  # Keep false to prevent metric high-cardinality label explosion
+  FORGEJO__metrics__ENABLED_ISSUE_BY_LABEL: "false"
+  FORGEJO__metrics__ENABLED_ISSUE_BY_REPOSITORY: "false"
+
+  #NOTE: OTel collector deployment
+  # Optional: Format logs as structured JSON for easy parsing by OTel Collector / Vector in the future
+  # FORGEJO__log__MODE: "console"
+  # FORGEJO__log_console__LEVEL: "info"
+  # FORGEJO__log_console__JSON_STDOUT: "true"
+
+  # -----------------------------------------------------------------------
+  # REST API & OpenAPI Documentation Settings
+  # -----------------------------------------------------------------------
+  # Keeps the built-in Swagger UI enabled for testing API endpoints in browser
+  FORGEJO__api__ENABLE_SWAGGER: "true"
+
+  # Default pagination sizes for API queries
+  FORGEJO__api__DEFAULT_PAGING_NUM: "30"
+  FORGEJO__api__MAX_RESPONSE_ITEMS: "50"
+
+  # Max payload limits for Git blob API responses (10MB default)
+  FORGEJO__api__DEFAULT_MAX_BLOB_SIZE: "10485760"
+
+  #NOTE: this `OAuth2` settings are temporal due to my pending `authelia deployment`
+  # -----------------------------------------------------------------------
+  # Internal OAuth2 Provider Settings
+  # -----------------------------------------------------------------------
+  # Enable so CLI tools (like git-credential-oauth) and internal apps can authenticate
+  FORGEJO__oauth2__ENABLED: "true"
+
+  # Standard token expiration windows
+  FORGEJO__oauth2__ACCESS_TOKEN_EXPIRATION_TIME: "3600"
+  FORGEJO__oauth2__REFRESH_TOKEN_EXPIRATION_TIME: "730"
+
+  # Security best practice: Revoke re-used refresh tokens
+  FORGEJO__oauth2__INVALIDATE_REFRESH_TOKENS: "true"
+
+  # Default registered OAuth applications for developer CLI workflows
+  FORGEJO__oauth2__DEFAULT_APPLICATIONS: "git-credential-oauth, git-credential-manager"
+
+  # -----------------------------------------------------------------------
+  # Database Connectivity Engine (CloudNativePG Integration)
+  # -----------------------------------------------------------------------
+  FORGEJO__database__DB_TYPE: "postgres"
+  FORGEJO__database__HOST: "forgejo-db-rw.forgejo.svc.cluster.local:5432"
+  FORGEJO__database__NAME: "forgejo_db"
+  FORGEJO__database__USER: "aner"
+  FORGEJO__database__PASSWD_URI: "file:/etc/forgejo/secrets/db_password" # Injected path for CNPG Secret mount
+  FORGEJO__database__SSL_MODE: "disable" # CNPG internal pod traffic within same namespace; change to 'require' if enforcing in-cluster TLS
+  # Startup Resilience
+  FORGEJO__database__DB_RETRIES: "15"
+  FORGEJO__database__DB_RETRY_BACKOFF: "3s"
+  # Connection Pool Optimization (Tuned for Go + PostgreSQL)
+  FORGEJO__database__MAX_OPEN_CONNS: "50"
+  FORGEJO__database__MAX_IDLE_CONNS: "10"
+  FORGEJO__database__CONN_MAX_LIFETIME: "30m"
+  FORGEJO__database__CONN_MAX_IDLETIME: "5m"
+  # Performance Diagnostics
+  FORGEJO__database__SLOW_QUERY_THRESHOLD: "3s"
+  # Diagnostic Toggles (Uncomment only for deep troubleshooting)
+  # FORGEJO__database__LOG_SQL: "true"
+
+  # -----------------------------------------------------------------------
+  # Global Indexing & Code Search Strategy
+  # -----------------------------------------------------------------------
+  # Keeps disk utilization low by disabling cross-repository code searching
+  FORGEJO__indexer__REPO_INDEXER_ENABLED: "false"
+
+  # -----------------------------------------------------------------------
+  # Asynchronous Task Queue System
+  # -----------------------------------------------------------------------
+  #NOTE: cache database
+  # Defaults to embedded 'level' (LevelDB).
+  # Future optimization: Toggle to 'redis' once the Valkey instance is live.
+  # FORGEJO__queue__TYPE: "redis"
+  # FORGEJO__queue__CONN_STR: "redis://valkey-cluster-primary.caching.svc.cluster.local:6379/0"
+
+  # -----------------------------------------------------------------------
+  # Instance Administration & User Policy Control
+  # -----------------------------------------------------------------------
+  # Enforces strict organizational control on a single-tenant instance
+  FORGEJO__admin__DISABLE_REGULAR_ORG_CREATION: "true"
+
+  # -----------------------------------------------------------------------
+  # Instance Hardening & Cryptographic Security
+  # -----------------------------------------------------------------------
+  # Disables interactive install wizard
+  FORGEJO__security__INSTALL_LOCK: "true"
+  # Cryptographic keys injected from Kubernetes Secret mount
+  FORGEJO__security__SECRET_KEY_URI: "file:/etc/forgejo/secrets/secret_key"
+  FORGEJO__security__INTERNAL_TOKEN_URI: "file:/etc/forgejo/secrets/internal_token"
+  # Reverse Proxy IP resolution within Cilium / K8s pod network
+  FORGEJO__security__REVERSE_PROXY_LIMIT: "1"
+  FORGEJO__security__REVERSE_PROXY_TRUSTED_PROXIES: "10.42.0.0/16,10.43.0.0/16"
+  # Enforce Authorization Header only (blocks token leakage in query strings)
+  FORGEJO__security__DISABLE_QUERY_AUTH_TOKEN: "true"
+  # Prevent RCE / local filesystem manipulation
+  FORGEJO__security__DISABLE_GIT_HOOKS: "true"
+  FORGEJO__security__IMPORT_LOCAL_PATHS: "false"
+  # Credential Hashing & Password Strength
+  FORGEJO__security__PASSWORD_HASH_ALGO: "pbkdf2_hi"
+  FORGEJO__security__MIN_PASSWORD_LENGTH: "12"
+  FORGEJO__security__PASSWORD_COMPLEXITY: "lower,upper,digit,spec"
+  FORGEJO__security__CSRF_COOKIE_HTTP_ONLY: "true"
+
+  # -----------------------------------------------------------------------
+  # Storage Topologies & Internal Object Mapping
+  # -----------------------------------------------------------------------
+  FORGEJO__repository__ROOT: "/data/git/repositories"
+  FORGEJO__storage__STORAGE_TYPE: "local"
+  FORGEJO__storage__LOCAL_PATH: "/data/forgejo-storage"
+
+  # -----------------------------------------------------------------------
+  # Markup & Rendering Engine Options
+  # -----------------------------------------------------------------------
+  # Limits Mermaid source characters to prevent browser UI freezing
+  FORGEJO__markup__MERMAID_MAX_SOURCE_CHARACTERS: "5000"
+  FORGEJO__markup__FILEPREVIEW_MAX_LINES: "50"
+
+  # -----------------------------------------------------------------------
+  # Syntax Highlighting Overrides
+  # -----------------------------------------------------------------------
+  # Custom extension-to-language mappings (Uncomment if adding custom extensions)
+  # FORGEJO__highlight_mapping__toml: "ini"
+
+  # -----------------------------------------------------------------------
+  # Localization & Timezone Defaults
+  # -----------------------------------------------------------------------
+  # Syncs UI default timestamps with your actual local timezone
+  FORGEJO__time__DEFAULT_UI_LOCATION: "America/Argentina/Buenos_Aires"
+
+  # -----------------------------------------------------------------------
+  # Repository Migration & Network Policy
+  # -----------------------------------------------------------------------
+  # Migration request retry policy
+  FORGEJO__migrations__MAX_ATTEMPTS: "3"
+  FORGEJO__migrations__RETRY_BACKOFF: "3"
+  FORGEJO__migrations__ALLOW_LOCALNETWORKS: "true" # enable migrate/mirror repos across internal K8s cluster services or local IPs
+  FORGEJO__migrations__SKIP_TLS_VERIFY: "false"
+
+  # -----------------------------------------------------------------------
+  # Federation (Disabled for security and simplicity)
+  # -----------------------------------------------------------------------
+  FORGEJO__federation__ENABLED: "false"
+
+  # -----------------------------------------------------------------------
+  # Egress Forward Proxy & Anonymization Engine
+  # -----------------------------------------------------------------------
+  # NOTE: PROXY injection
+  # Keep set to "false" during initial setup. Enable ONLY after the
+  # downstream egress proxy workload (Tor/SOCKS5 daemon) and Cilium NetworkPolicies
+  # are deployed in cluster. If set to "true" without a running proxy daemon,
+  # all external mirror syncs and webhooks will fail (DNS/Connection Refused).
+  FORGEJO__proxy__PROXY_ENABLED: "false"
+  # Target local proxy service (e.g., SOCKS5/HTTP daemon running inside cluster)
+  # TODO: Update FQDN once proxy daemon namespace/service is finalized in FluxCD
+  FORGEJO__proxy__PROXY_URL: "socks5://egress-proxy.privacy.svc.cluster.local:9050"
+  # Explicitly scope proxying to external git platforms to avoid intercepting internal pod traffic
+  FORGEJO__proxy__PROXY_HOSTS: "github.com,*.github.com,codeberg.org,*.codeberg.org"
+
+  # -----------------------------------------------------------------------
+  # Forgejo Actions & CI/CD Engine
+  # -----------------------------------------------------------------------
+  FORGEJO__actions__ENABLED: "true"
+  # Default marketplace for downloading public actions (e.g., actions/checkout@v4)
+  FORGEJO__actions__DEFAULT_ACTIONS_URL: "https://data.forgejo.org"
+  # Storage retention (Artifacts: 30 days to optimize Longhorn capacity; Logs: 90 days)
+  FORGEJO__actions__ARTIFACT_RETENTION_DAYS: "30"
+  FORGEJO__actions__LOG_RETENTION_DAYS: "90"
+  # High-performance log compression for local disk storage
+  FORGEJO__actions__LOG_COMPRESSION: "zstd"
+  # Worker/Runner safety timeouts
+  FORGEJO__actions__ZOMBIE_TASK_TIMEOUT: "10m"
+  FORGEJO__actions__ENDLESS_TASK_TIMEOUT: "3h"
+  FORGEJO__actions__ABANDONED_JOB_TIMEOUT: "24h"
+  # standard CI skip strings in commit messages
+  FORGEJO__actions__SKIP_WORKFLOW_STRINGS: "[skip ci],[ci skip],[no ci],[skip actions],[actions skip]"
+  # OIDC ID Token settings for secure authentication (e.g., Vault, OpenBao, or cloud provider keyless auth)
+  FORGEJO__actions__ID_TOKEN_SIGNING_ALGORITHM: "RS256"
+  FORGEJO__actions__ID_TOKEN_EXPIRATION_TIME: "3600"
+  # -----------------------------------------------------------------------
+  # Other & Site Map Policy (Optimized for Private Instance)
+  # -----------------------------------------------------------------------
+  FORGEJO__other__ENABLE_SITEMAP: "false"
+  FORGEJO__other__ENABLE_FEED: "false"

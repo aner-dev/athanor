@@ -11,6 +11,7 @@ metadata:
     athanor.io/criticality: tier-1
 spec:
   # --- TARGET ACQUISITION & GOVERNANCE ---
+  # scan EVERY cluster namespace for any victoriametrics CRDs
   # Ensures this instance automatically discovers all scrapes without manual selectors
   selectAllByDefault: true
 

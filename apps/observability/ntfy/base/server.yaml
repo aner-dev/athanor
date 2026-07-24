@@ -1,0 +1,120 @@
+# Base URL MUST match the internal hostname routed to this Gateway
+base-url: "https://ntfy.athanor.internal" # Adjust to your actual homelab domain
+listen-http: ":8080" # HTTP listen address inside the container (port 80 or 8080)
+web-root: "/" # Root path for the web application UI
+
+# -- PROXY & NETWORKING --
+# Extracts the real client IP from headers injected by Cilium Gateway (Envoy)
+behind-proxy: true
+proxy-forwarded-header: "X-Forwarded-For"
+
+# NOTE: Optional for multi-hop setups (e.g., Cloudflare/Tor -> Cilium -> ntfy).
+# List IP ranges of TRUSTED PROXIES to strip from X-Forwarded-For so ntfy correctly identifies the end client.
+# proxy-trusted-hosts: "10.0.0.0/8,172.16.0.0/12,192.168.0.0/16"
+
+# -- CACHE --
+
+# Enable local SQLite file for caching messages
+cache-file: "/var/cache/ntfy/cache.db"
+
+# How long messages remain in the database before auto-pruning (default is 12h)
+cache-duration: "12h"
+
+# -- AUTH --
+# Path to the user/auth database (Stored on your local-path PVC)
+auth-file: "/var/lib/ntfy/user.db" # Enforce granular ACLs via local SQLite DB
+auth-default-access: "deny-all" # Deny ALL anonymous reads and writes by default
+auth-access-cache: true # Optional: Enable in-memory caching of permissions to reduce disk reads
+#NOTE: Ensure subscriber/UnifiedPush clients have read-write access to their 'up*' topics!
+
+# ==============================================================================
+# AUTHENTICATION & FEATURE FLAGS
+# ==============================================================================
+enable-signup: false
+enable-login: true
+require-login: true
+enable-reservations: false
+
+# ==============================================================================
+# OBSERVABILITY
+# ==============================================================================
+
+# -- METRICS --
+enable-metrics: true # Exposes Prometheus-compatible metrics on http://:8080/metrics
+
+# ==============================================================================
+# PROFILING (GO PPROF) - DISABLED
+# ==============================================================================
+# It exposes Go runtime profiling at /debug/pprof/ for deep stack-trace analysis.
+# Leave disabled unless actively debugging CPU/memory bottlenecks.
+# profile-listen-http: ":6060"
+
+# ==============================================================================
+# LOGGING (GREPTIMEDB / CONTAINERD INTEGRATION)
+# ==============================================================================
+# Log level: info, warn, error (use debug/trace only for troubleshooting)
+log-level: "info"
+
+# Structured JSON logging for seamless GreptimeDB parsing & querying
+log-format: "json"
+
+# Unset log-file so logs output directly to stdout/stderr
+# log-file: ""
+
+# Granular debugging overrides (Disabled due to performance overhead)
+# log-level-overrides:
+#   - "tag=manager -> trace"
+
+# Attachment Settings via S3 (RustFS)
+attachment-cache-dir: "s3://<ACCESS_KEY>:<SECRET_KEY>@<BUCKET_NAME>/attachments?region=us-east-1&endpoint=http://rustfs.rustfs.svc.cluster.local:9000&s3ForcePathStyle=true&disable-ssl=true"
+attachment-total-size-limit: "10G"
+attachment-file-size-limit: "25M"
+attachment-expiry-duration: "24h"
+
+# -- Message Templates --
+template-dir: "/etc/ntfy/templates"
+#WARN: this require creating .yaml files in the `template-dir` to instruct how to work with the external JSON Payloads
+
+keepalive-interval: "45s"
+manager-interval: "1m"
+
+# ==============================================================================
+# RATE LIMITING (HOMELAB PROFILE)
+# ==============================================================================
+# Leave default limits active, but exempt local cluster pod traffic
+# visitor-request-limit-burst: 60
+# visitor-request-limit-replenish: "5s"
+visitor-request-limit-exempt-hosts: "10.42.0.0/16,127.0.0.1" # K3s pod CIDR
+visitor-message-daily-limit: 0
+visitor-subscriber-rate-limiting: false # `UnifiedPush` rate visitor tracking (Disabled for single-tenant homelab)
+
+# ==============================================================================
+# MESSAGE LIMITS
+# ==============================================================================
+# Keeps messages under the FCM/APNs 4KB push transport ceiling
+message-size-limit: "4k"
+
+# Restricts maximum schedule-ahead delay (e.g., "30m", "12h", "3d")
+message-delay-limit: "3d"
+
+# -- TOPICS --
+# Default built-ins (app, account, settings, etc.) are automatically protected.
+# disallowed-topics: []
+
+# ==============================================================================
+# SMTP CONFIGURATION (STALWART INTEGRATION - MILESTONE 3)
+# ==============================================================================
+# Status: Disabled until Stalwart mail server is deployed in the cluster.
+# Architectural note: Keep commented out to prevent execution timeouts on notification dispatches.
+
+# -- Outgoing Mail Relay (Dispatch push alerts as emails via Stalwart) --
+# smtp-sender-addr: "stalwart.mail.svc.cluster.local:587"
+# smtp-sender-from: "ntfy-alerts@yourdomain.com"
+# smtp-sender-user: "ntfy-mailer"
+# smtp-sender-pass: "REDACTED_USE_EXTERNAL_SECRET"
+# smtp-sender-verify: false
+
+# -- Incoming Mail Bridge (Convert incoming emails into ntfy push notifications) --
+# smtp-server-listen: ":25"
+# smtp-server-domain: "alerts.yourdomain.com"
+# smtp-server-addr-prefix: "ntfy-"

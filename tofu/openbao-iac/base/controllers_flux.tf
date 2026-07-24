@@ -8,10 +8,9 @@ resource "tls_private_key" "flux_gitops_key" {
 # 2. Automatically register the Public Key as a Deploy Key on Codeberg
 resource "gitea_repository_key" "flux_codeberg_deploy_key" {
   title      = "athanor-flux-operator-bootstrap"
-  repository = "athanor"
-  username   = "aner"
-  key        = tls_private_key.flux_gitops_key.public_key_openssh
   read_only  = true
+  key        = tls_private_key.flux_gitops_key.public_key_openssh
+  repository = var.gitea_repository_name
 }
 
 # 3. Create the Native Kubernetes Secret inside the cluster for the Operator

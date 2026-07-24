@@ -4,12 +4,20 @@ metadata:
   name: forgejo-egress-restrictions
   namespace: forgejo
 spec:
-  description: "Strict zero-trust egress allowing CoreDNS resolution and explicitly whitelisted Codeberg/GitHub mirroring paths."
+  description: "Unified zero-trust egress for Forgejo: DNS, strict Git FQDN whitelists, and internal database connectivity."
   endpointSelector:
     matchLabels:
       app.kubernetes.io/name: forgejo
   egress:
-    # 1. Core DNS Resolution
+    # Permit local egress to the forgejo's proxy service
+    - toEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: tor-proxy
+      toPorts:
+        - ports:
+            - port: "9050"
+              protocol: TCP
+    # Core DNS Resolution
     - toEndpoints:
         - matchLabels:
             k8s-app: kube-dns
@@ -24,7 +32,7 @@ spec:
             dns:
               - matchPattern: "*"
 
-    # 2. External Mirroring Engines (HTTPS & SSH paths)
+    # External Mirroring Engines (HTTPS & SSH paths)
     - toFQDNs:
         - matchName: "codeberg.org"
         - matchName: "github.com"

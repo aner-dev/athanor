@@ -33,7 +33,7 @@ spec:
     additionalEnv: []
 
     # --- Registry & Naming Overrides ---
-    imagePullSecrets: [] #TODO: fil when `harbor` be deployed
+    imagePullSecrets: []
     nameOverride: ""
     fullnameOverride: ""
     namespaceOverride: ""

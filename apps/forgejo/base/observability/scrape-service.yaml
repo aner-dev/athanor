@@ -1,0 +1,36 @@
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMServiceScrape
+metadata:
+  name: forgejo-metrics
+  namespace: forgejo
+  labels:
+    athanor.io/scrape-target: service
+spec:
+  selector:
+    matchLabels:
+      #NOTE: this label selector needs to match the one of the forgejo's `kind: Service` resource!
+      app.kubernetes.io/name: forgejo
+      app.kubernetes.io/component: web
+  endpoints:
+    - port: http
+      path: /metrics
+      interval: 30s
+      honorLabels: true
+      bearerTokenSecret:
+        name: forgejo-metrics-token
+        key: token
+      relabelConfigs:
+        - targetLabel: job
+          replacement: forgejo
+          action: replace
+        - sourceLabels: [__meta_kubernetes_pod_name]
+          targetLabel: instance
+          action: replace
+        - sourceLabels: [__meta_kubernetes_namespace]
+          targetLabel: kubernetes_namespace
+          action: replace
+      metricRelabelConfigs:
+        # Drops high-cardinality Go metrics to conserve storage on athanor
+        - sourceLabels: [__name__]
+          regex: "^(go|promhttp|net_http_).*$"
+          action: drop

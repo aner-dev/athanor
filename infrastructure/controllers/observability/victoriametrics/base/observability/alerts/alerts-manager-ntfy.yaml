@@ -1,0 +1,63 @@
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMAlertmanagerConfig
+metadata:
+  name: ntfy-channel-routing
+  namespace: victoriametrics
+spec:
+  route:
+    receiver: "ntfy-system" # Default fallback
+    groupBy: ["alertname", "namespace", "job"]
+    groupWait: 30s
+    groupInterval: 5m
+    repeatInterval: 12h
+    routes:
+      # Route 1: Critical System & Storage Failures
+      - receiver: "ntfy-critical"
+        matchers:
+          - severity = critical
+
+      # Route 2: Core Infrastructure Controllers
+      - receiver: "ntfy-system"
+        matchers:
+          - alertgroup =~ "infrastructure|security|networking|storage"
+
+      # Route 3: User Applications (Forgejo, Miniflux, etc.)
+      - receiver: "ntfy-services"
+        matchers:
+          - alertgroup = apps
+
+  receivers:
+    - name: "ntfy-critical"
+      webhookConfigs:
+        - url: "http://ntfy.ntfy.svc.cluster.local:8080/athanor-critical"
+          sendResolved: true
+          httpConfig:
+            headers:
+              - key: "Priority"
+                value: "5"
+              - key: "Tags"
+                value: "rotating_light,fire"
+              - key: "Title"
+                value: "CRITICAL: Athanor System Alert"
+
+    - name: "ntfy-system"
+      webhookConfigs:
+        - url: "http://ntfy.ntfy.svc.cluster.local:8080/athanor-system"
+          sendResolved: true
+          httpConfig:
+            headers:
+              - key: "Priority"
+                value: "3"
+              - key: "Tags"
+                value: "gear,kubernetes"
+
+    - name: "ntfy-services"
+      webhookConfigs:
+        - url: "http://ntfy.ntfy.svc.cluster.local:8080/athanor-services"
+          sendResolved: true
+          httpConfig:
+            headers:
+              - key: "Priority"
+                value: "2"
+              - key: "Tags"
+                value: "package"

@@ -17,3 +17,4 @@ spec:
     !/Chart.yaml
     !/values.yaml
   provider: generic
+  #TODO: review that weird & verbose logic

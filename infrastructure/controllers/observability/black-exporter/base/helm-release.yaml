@@ -17,9 +17,9 @@ spec:
   values:
     installCRDs: false
     createNamespace: false
-    replicas: 1
     automountServiceAccountToken: false
     hostNetwork: false
+    replicas: 1
 
     # -- Deployment Strategy --
     strategy:

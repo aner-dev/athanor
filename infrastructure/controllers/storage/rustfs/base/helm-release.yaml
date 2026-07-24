@@ -31,6 +31,14 @@ spec:
       distributed:
         enabled: false
 
+    #NOTE: rustfs doesn't need to talk to the k8s API server
+    # though the `rustfs-controller` deployment will do, its deploying is pending
+    serviceAccount:
+      create: true
+      automount: false
+
+    #TODO: fill this `podLabels`
+    podLabels: {}
     # --- Image Pinning ---
     image:
       registry: docker.io
@@ -54,16 +62,33 @@ spec:
     config:
       rustfs:
         volumes: "/data" # Standard persistence path
-        region: "homelab-brazil" # Essential for S3/SDK compatibility
+        address: ":9000"
+        console_enable: "true"
+        console_address: ":9001"
         log_level: "info"
+        region: "us-east-1" # Universal standard for S3-compatible self-hosted storage
+        # --- Observability Disabled Until OTel Collector Exists ---
+        obs_endpoint:
+          enabled: false
+          base_endpoint: "http://otel-collector.monitoring.svc.cluster.local:4318"
+          metrics:
+            enabled: false
+          trace:
+            enabled: false
+          logs:
+            enabled: false
+
         log_rotation:
-          # Prevent log storage from filling up Longhorn
+          # Prevent log storage from filling up local-path
           size: 100
           keep_files: 5
+
         # ec:
         #   storage_class_standard: "EC:4" # Disabled: Erasure Coding requires Distributed mode.
         scanner:
           speed: "default"
+          start_delay_secs: "300" # Wait 5 minutes after boot before running first pass
+
         #NOTE: OTel collector future deployment addition
         #  obs_endpoint:
         #    enabled: false # Set to true once deployed an Otel Collector
@@ -78,6 +103,10 @@ spec:
       enabled: false # disabled chart-controller generation
     ingress:
       enabled: false # disable auto-generation of ingress resources
+
+    # mTLS is handled through cilium
+    mtls:
+      enabled: false
 
     # --- SECURITY: Hardening the Container (Pod Template Configuration) ---
 
@@ -98,13 +127,13 @@ spec:
 
     # --- Persistence & Resources ---
     storageclass:
-      name: "longhorn"
+      name: "local-path"
       dataStorageSize: "100Gi"
       logStorageSize: "1Gi"
-      #TODO: regarding the pending new strategy of `StorageClass` resources, this will need to be modified or reviewed.
 
     # --- Replica Count (Application Instances) ---
     replicaCount: 1
+    priorityClassName: "infra-operations"
 
     # Recommended Resource Limits for a 32GB RAM host
     resources:

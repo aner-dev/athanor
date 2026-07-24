@@ -1,9 +1,12 @@
 # ==============================================================================
-# OpenTofu / Terraform
+# OpenTofu / Terraform (Infrastructure as Code)
 # ==============================================================================
 # Ignore local working directories (where provider binaries are cached)
 .terraform/
 **/.terraform/
+# OpenTofu lock transient files
+.tofu.lock.info
+*.tfstate.lock.info
 
 # Ignore OpenTofu plan files
 *.tfplan

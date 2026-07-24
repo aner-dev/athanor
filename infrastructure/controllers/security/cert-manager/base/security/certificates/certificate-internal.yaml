@@ -2,7 +2,7 @@ apiVersion: cert-manager.io/v1
 kind: Certificate
 metadata:
   name: athanor-internal-wildcard
-  namespace: cilium # design decision: `kind: Certificate` always go into the same `kind: Gateway` namespace
+  namespace: kube-system
 spec:
   secretName: athanor-internal-wildcard-tls
   duration: 2160h
@@ -15,7 +15,7 @@ spec:
       networking.athanor.io/type: internal-wildcard-tls
 
   issuerRef:
-    name: mkcert-local-ca # Your internal mkcert ClusterIssuer
+    name: mkcert-local-ca
     kind: ClusterIssuer
     group: cert-manager.io
 

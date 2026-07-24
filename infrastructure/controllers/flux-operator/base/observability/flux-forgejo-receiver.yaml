@@ -1,15 +1,3 @@
-# TODO: [ ] forgejo deployment
-apiVersion: v1
-kind: Secret
-metadata:
-  name: forgejo-receiver-token
-  namespace: flux-system
-type: Opaque
-stringData:
-  # Generate a random secure token (e.g., `openssl rand -hex 16`)
-  # Copy this token value into your Forgejo Repository Webhook "Secret" configuration field
-  token: your_secure_webhook_shared_secret
----
 apiVersion: notification.toolkit.fluxcd.io/v1
 kind: Receiver
 metadata:
@@ -17,6 +5,8 @@ metadata:
   namespace: flux-system
 spec:
   type: gitea
+  events:
+    - "push"
   secretRef:
     name: forgejo-receiver-token
   resources:

@@ -17,6 +17,7 @@ spec:
   parentRefs:
     - name: internal-gateway # Links to the internal gateway
       namespace: kube-system
+      sectionName: ssh
   rules:
     - backendRefs:
         - name: forgejo # links to forgejo ssh ClusterIP service

@@ -1,3 +1,4 @@
+# TODO: fill mise with both `github` & `codeberg` tokens.
 # 1. Global Settings
 redactions = ["*_TOKEN"]
 
@@ -43,7 +44,7 @@ VAULT_ADDR = "http://vault.vault.svc.cluster.local:8200"
 
 # IaC environment variables
 TF_VAR_openbao_addr = "http://localhost:8200"
-# TF_VAR_codeberg_token = "{{env.CODEBERG_TOKEN}}"
+# TF_VAR_codeberg_token = { env = "CODEBERG_TOKEN" }
 
 # tasks config
 [task_config]

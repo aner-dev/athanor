@@ -12,3 +12,4 @@ variable "codeberg_token" {
   sensitive   = true
   description = "Personal access token generated via Codeberg settings."
 }
+

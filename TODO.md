@@ -1,27 +1,12 @@
-# mise & CLI environment
-- deploy openbao & enable `transit engine` for secrets & put github & codeberg TOKENS on it 
-- then fetching them with & through `mise` in the project `mise.toml`
-# athanor homelab - Roadmap & Tasks
-- [ ] read `ai-prompts.md` for continuing with `label strategy`
-# ADR: namespace topology refactoring
-- create `storage`, `observability`, `network` & `security` namespaces.
-# `type: oci` refactor & switching
-- `cnpg` & `vm`
-# tofu & openbao (infrastructure as code)
-- refactor `tofu` code to use a single `kubernetes_service_role` for eso 
-  - instead of the current `service_role-per-app` model (over-engineering for a single-node homelab).
-# cilium 
-- #TODO: create `kind: GatewayClass` manifest & read `cilium & gateway API integration` cilium's docs page
-# rustfs
-- #TODO: rustfs `k-scaffold` and directory organization
+# backup (velero)
+- set up `kopia` on `velero`
+- `restic` was discarded; I'll use `kopia` in `velero`
+# automation (`renovate bot` & `flux image automation controller`)
+- check these 
 ## In Progress
 - [x] Configure dedicated Longhorn StorageClass for CNPG
 #TODO: read longhorn's docs `data locality` page & cloudnativepg docs 
   - this because of the customized `StorageClass` resource created for CloudNativePG
-
-## Backlog
-- [ ] Implement network policies for Forgejo
-- [ ] Enable S3 backup for PostgreSQL
 
 # bash scripts 
 - all the `<app>/base/kustomization.yaml` manifests should have the `recommended labels`

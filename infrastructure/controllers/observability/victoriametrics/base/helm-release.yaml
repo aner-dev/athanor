@@ -167,7 +167,7 @@ spec:
     # -- Observability --
 
     # -- Grafana dependency chart configuration. For possible values refer [here](https://github.com/grafana-community/helm-charts/tree/main/charts/grafana#configuration)
-    #TODO: disabled until deploying grafana
+    #NOTE: disabled until deploying grafana
     grafana:
       enabled: false
 

@@ -51,17 +51,24 @@ spec:
       rootless: true
       fullOverride: ""
 
+    #TODO: check the `webhook` key
     # -- Service Configuration --
     service:
       http:
         type: ClusterIP
         port: 3000
+        labels:
+          app.kubernetes.io/name: forgejo
+          app.kubernetes.io/component: web
       ssh: # ClusterIP service for the forgejo's built-in ssh daemon (git access)
         type: ClusterIP
-        # Note: Keep the port as 22 internally.
+        labels:
+          app.kubernetes.io/name: forgejo
+          app.kubernetes.io/component: ssh
+        port: 22
+        #NOTE: Keep the port as 22 internally.
         # When exposing SSH via your Gateway/TCPRoute, you can translate an external port
         # (e.g. 2222) to this internal container port 22 to avoid host-level port conflicts.
-        port: 22
 
     # -- Disable legacy ingress --
     ingress:
@@ -116,6 +123,13 @@ spec:
     # -- Forgejo Server Configuration --
     #WARN: this is the most relevant configuration section of the manifest.
     gitea:
+      # Instruct the chart's init containers to look up and inject these files
+      additionalConfigFromEnvs:
+        - configMapRef:
+            name: forgejo-config
+        - secretRef:
+            name: forgejo-sensitive-env
+
       #NOTE: future `vaultwarden` deployment configuration
       admin:
       existingSecret: "gitea-admin-secret"
@@ -123,6 +137,10 @@ spec:
       password: ""
       email: "gitea@local.domain"
       passwordMode: "keepUpdated"
+
+      #NOTE: stalwart deployment will require to change this key (see -> `reference/future-improvements.md`)
+      mailer:
+        ENABLED: false
 
       #NOTE: future `authelia` deployment configuration
       # oauth:

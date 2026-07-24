@@ -1,0 +1,33 @@
+# apps/rustfs/base/httproute.yaml
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: rustfs
+  namespace: rustfs
+  labels:
+    # --- 1. IDENTITY LAYER (Manifest Level) ---
+    app.kubernetes.io/name: "rustfs"
+    app.kubernetes.io/part-of: "athanor-storage"
+    athanor.io/role: "gateway"
+
+    # --- 2. FUNCTIONAL & CAPABILITY LAYER ---
+    athanor.io/gateway-scope: "internal"
+
+    # --- 3. GOVERNANCE LAYER ---
+    athanor.io/environment: "production"
+    athanor.io/criticality: "tier-2"
+    app.kubernetes.io/managed-by: "flux"
+spec:
+  parentRefs:
+    - name: internal-gateway
+      namespace: kube-system
+  hostnames:
+    - "rustfs.athanor.internal"
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      backendRefs:
+        - name: rustfs
+          port: 8080

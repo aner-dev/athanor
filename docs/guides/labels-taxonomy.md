@@ -1,4 +1,4 @@
-# Athanor Cluster: Label & Metadata Taxonomy (v3.0)
+# Athanor Cluster: Label & Metadata Taxonomy (v3.1)
 
 This document establishes the Standard Operating Procedure (SOP) for metadata propagation across the `athanor` GitOps cluster.
 
@@ -41,22 +41,26 @@ This document establishes the Standard Operating Procedure (SOP) for metadata pr
 * **Defined in:** Individual resource manifests (e.g., `service.yaml`, `gateway.yaml`, `cnpg-cluster.yaml`).
 * **Rule:** **NEVER** place these in a base `kustomization.yaml`. They must be applied directly to the specific resources they configure to avoid mutating selectors globally.
 
-### A. Networking & Security (Cilium & Gateway API)
+### A. Networking & Security (Cilium, Gateway API & PKI)
 | Key | Example | Strategic Purpose |
 | :--- | :--- | :--- |
 | `athanor.io/network-zone` | `secure` | Enforces zero-trust eBPF firewalls via CiliumNetworkPolicies. |
 | `athanor.io/gateway-scope` | `internal` | Limits Gateway API route attachment boundaries within your ingress controllers. |
+| `athanor.io/cert-scope` | `public` | Categorizes generated TLS secrets for ingress controllers and secret-reloader sidecars (`internal`, `public`). |
 
 ### B. Storage & Lifecycle (Longhorn & Operator Backups)
 | Key | Example | Strategic Purpose |
 | :--- | :--- | :--- |
 | `athanor.io/backup-policy` | `daily` | Hooks into backup scheduler crons for VolumeSnapshotting. |
 
+
 ### C. Telemetry & Observability (VictoriaMetrics Stack)
-| Key | Example | Strategic Purpose |
-| :--- | :--- | :--- |
-| `athanor.io/scrape` | `"true"` | Global target discoverability indicator for `VMAgent`. |
-| `athanor.io/scrape-port` | `"9090"` | Overrides scrape port definitions for non-standard exporters. |
-| `athanor.io/telemetry-path` | `"/metrics"` | Instructs `VMAgent` to seek alternative endpoint targets. |
-| `athanor.io/log-format` | `"json"` | Instructs Loki parsing pipelines on parsing rules. |
-| `grafana_dashboard` | `"1"` | Intercepted by Grafana sidecars to auto-import dashboard JSON configmaps. |
+|**Key**|**Example**|**Strategic Purpose**|
+|---|---|---|
+|`athanor.io/scrape`|`"true"`|Global target discoverability indicator for `VMAgent` (`VMServiceScrape`).|
+|`athanor.io/probe`|`"blackbox"`|Target discoverability key for synthetic uptime checks via `VMProbe`.|
+|`athanor.io/scrape-port`|`"9000"`|Overrides scrape/probe port definitions for non-standard exporters.|
+|`athanor.io/telemetry-path`|`"/metrics"`|Instructs `VMAgent` to seek alternative endpoint targets.|
+|`athanor.io/log-format`|`"json"`|Instructs Loki parsing pipelines on parsing rules.|
+|`grafana_dashboard`|`"1"`|Intercepted by Grafana sidecars to auto-import dashboard JSON configmaps.|
+

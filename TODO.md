@@ -1,3 +1,6 @@
+# mise & CLI environment
+- deploy openbao & enable `transit engine` for secrets & put github & codeberg TOKENS on it 
+- then fetching them with & through `mise` in the project `mise.toml`
 # athanor homelab - Roadmap & Tasks
 - [ ] read `ai-prompts.md` for continuing with `label strategy`
 # ADR: namespace topology refactoring

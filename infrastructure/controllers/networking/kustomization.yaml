@@ -1,0 +1,10 @@
+# ==============================================================================
+# Domain: Networking Subsystem (Layer 02 Controllers)
+# Target: cilium, headscale-operator
+# ==============================================================================
+apiVersion: kustomize.config.k8s.io/v1
+kind: Kustomization
+
+resources:
+  - cilium/production
+#  - headscale-operator <- deployment not-finished

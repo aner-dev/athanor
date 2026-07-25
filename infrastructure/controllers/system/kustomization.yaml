@@ -1,0 +1,8 @@
+# ==============================================================================
+# Domain: System & Core Cluster Operators
+# ==============================================================================
+apiVersion: kustomize.config.k8s.io/v1
+kind: Kustomization
+
+resources:
+  - flux-operator/production

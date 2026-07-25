@@ -1,0 +1,10 @@
+# ==============================================================================
+# Domain: Security Subsystem (Layer 02 Controllers) Target: cert-manager, external-secrets, stakater reloader
+# ==============================================================================
+apiVersion: kustomize.config.k8s.io/v1
+kind: Kustomization
+
+resources:
+  - cert-manager/production
+  - external-secrets/production
+  - stakater-reloader/production

@@ -1,0 +1,11 @@
+# ==============================================================================
+# Domain: Observability Subsystem (Layer 02 Controllers)
+# Target: victoriametrics, blackbox-exporter, node-exporter
+# ==============================================================================
+apiVersion: kustomize.config.k8s.io/v1
+kind: Kustomization
+
+resources:
+  - black-exporter/production
+  - node-exporter/production
+  - victoriametrics/base

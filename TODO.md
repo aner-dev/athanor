@@ -1,3 +1,6 @@
+# homelab future improvements & ideas 
+- nvim autocompletion but with `images` for pkm system 
+- anki & flashcards system deployment
 # backup (velero)
 - set up `kopia` on `velero`
 - `restic` was discarded; I'll use `kopia` in `velero`

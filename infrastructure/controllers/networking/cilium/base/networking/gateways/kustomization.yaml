@@ -1,0 +1,9 @@
+# infrastructure/controllers/cilium/gateways/kustomization.yaml
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - ./internal/gateway-class-internal.yaml
+  - ./internal/gateway-internal.yaml
+  - ./public/gateway-class-public.yaml
+  - ./public/gateway-public.yaml

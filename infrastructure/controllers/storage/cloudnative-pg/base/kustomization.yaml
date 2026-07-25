@@ -2,11 +2,25 @@ apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
   - namespace.yaml
-  - helm-repository.yaml
+  - repository-oci.yaml
   - helm-release.yaml
-  - configmap.yaml
-  - cluster.yaml
   - storage/
   - observability/
   - security/
   - networking/
+
+# --- Global Label Inheritance ---
+labels:
+  - includeSelectors: false # Crucial! Prevents mutating immutable selectors (e.g., matchLabels)
+    pairs:
+      # Identity Layer
+      app.kubernetes.io/name: "cloudnative-pg"
+      app.kubernetes.io/part-of: "platform-foundation"
+      athanor.io/role: "app"
+
+      # Governance & Runtime Context
+      # (Promoted from Namespace metadata so running pods carry them)
+      athanor.io/environment: "production"
+      athanor.io/criticality: "tier-1"
+      athanor.io/owner: "aner"
+      athanor.io/network-zone: "infra" # Enables eBPF micro-segmentation inside Cilium

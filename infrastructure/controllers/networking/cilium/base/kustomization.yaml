@@ -3,12 +3,28 @@ kind: Kustomization
 
 resources:
   - namespace.yaml
-  - helm-repository.yaml
+  - repository-helm.yaml
   - helm-release.yaml
+  - networking/cidr-group.yaml
+  - networking/gateways # This one has its own kustomization.yaml, so directory form is fine
+  - security/rbac.yaml
+  - observability/alerts-cilium.yaml
+  - observability/probe-cilium.yaml
+  - observability/scrape-service.yaml
+  - observability/scrape-service-operator.yaml
 
-# This ensures all Cilium resources are labeled for IaC tracking
+# --- Global Label Inheritance ---
 labels:
-  - pairs:
-      managed-by: kustomize
-      app.kubernetes.io/part-of: cilium-infrastructure
-      env: base
+  - includeSelectors: false # Crucial! Prevents mutating immutable selectors (e.g., matchLabels)
+    pairs:
+      # Identity Layer
+      app.kubernetes.io/name: "cilium"
+      app.kubernetes.io/part-of: "platform-foundation"
+      app.kubernetes.io/instance: "cilium-production"
+      athanor.io/role: "cni"
+
+      # Governance & Runtime Context
+      athanor.io/environment: "production"
+      athanor.io/criticality: "tier-1"
+      athanor.io/owner: "aner"
+      athanor.io/network-zone: "infra"

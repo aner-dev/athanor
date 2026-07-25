@@ -6,9 +6,9 @@ resources:
   - namespace.yaml
   - repository-oci.yaml
   - helm-release.yaml
-  - network/
+  - networking/
   - security/
-  - storage/       <-- Uncomment these as soon as you add a kustomization.yaml inside them
+  - storage/
   - observability/
 
 # --- Global Label Inheritance ---

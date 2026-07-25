@@ -19,3 +19,5 @@ labels:
       athanor.io/role: "app"
       athanor.io/environment: "production"
       athanor.io/criticality: "tier-2"
+      athanor.io/owner: "aner"
+      athanor.io/network-zone: "infra"

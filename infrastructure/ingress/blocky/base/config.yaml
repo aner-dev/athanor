@@ -64,19 +64,24 @@ bootstrapDns:
   - https://1.1.1.1/dns-query # Use a reliable, fast Anycast IP to find the privacy upstreams
   - 8.8.8.8
 
+# --- INTERNAL CLUSTER FORWARDING ---
 conditional:
   fallbackUpstream: false # Tight security: don't ask Google for internal names
   mapping:
+    # TODO: Update this mapping if CoreDNS handles internal pod/service discovery for your custom domain
     cluster.local: 10.96.0.10
     athanor.local: 10.96.0.10
     # Reverse DNS for Pods (Important for clientLookup)
     42.10.in-addr.arpa: 10.96.0.10
 
+# --- STATIC LOCAL RESOLUTION ---
 customDNS:
   customTTL: 1h
   mapping:
-    # this point to the Cilium LoadBalancer IP (*.athanor.local FQDNs convention)
+    # TODO: Replace 'athanor.local' with your personalized domain/TLD (e.g., athanor.home.arpa or cypherpunk.station)
+    # Note: Blocky automatically resolves all subdomains (e.g., *.athanor.local) to this IP.
     athanor.local: 192.168.1.192
+    # this point to the Cilium LoadBalancer IP (*.athanor.local FQDNs convention)
 
 # =========================================================
 # GLOBAL POLICIES (Security & Observability)

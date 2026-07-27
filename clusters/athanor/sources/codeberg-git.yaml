@@ -6,6 +6,6 @@ metadata:
   namespace: flux-system
 spec:
   interval: 10m
-  url: https://codeberg.org/aner/homelab.git
+  url: ssh://git@codeberg.org/aner/homelab.git
   ref:
     branch: main

@@ -19,7 +19,7 @@ variable "git_ssh_private_key_path" {
 
 variable "bootstrap_revision" {
   type        = number
-  default     = 1
+  default     = 2
   description = "Bump this number to force re-execution of the bootstrap job."
 }
 
@@ -29,3 +29,18 @@ variable "known_hosts" {
   default     = "codeberg.org ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIIVIC02vnjFyL+I4RHfvIGNtOgJMe769VTF1VR4EB3ZB"
   description = "Public SSH host key fingerprint for codeberg.org to prevent MITM attacks."
 }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

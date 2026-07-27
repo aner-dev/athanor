@@ -8,4 +8,4 @@ stringData:
   identity: |
 ${indent(4, identity)}
   known_hosts: |
-    ${known_hosts}
+${indent(4, known_hosts)}

@@ -11,18 +11,11 @@ variable "kubeconfig_context" {
   description = "Kubeconfig context name for athanor."
 }
 
-variable "git_ssh_private_key_path" {
-  type        = string
-  default     = "~/.ssh/flux_athanor"
-  description = "Path to the dedicated SSH private key used by Flux to pull from Codeberg/GitHub."
-}
-
 variable "bootstrap_revision" {
   type        = number
   default     = 2
   description = "Bump this number to force re-execution of the bootstrap job."
 }
-
 
 variable "known_hosts" {
   type        = string
@@ -30,17 +23,21 @@ variable "known_hosts" {
   description = "Public SSH host key fingerprint for codeberg.org to prevent MITM attacks."
 }
 
+variable "codeberg_owner" {
+  type        = string
+  default     = "aner" # Change this to your Codeberg username/org
+  description = "Codeberg user or organization that owns the target repository."
+}
 
+variable "codeberg_repo" {
+  type        = string
+  default     = "athanor"
+  description = "Target repository name for the homelab cluster."
+}
 
-
-
-
-
-
-
-
-
-
-
-
+variable "codeberg_token" {
+  type        = string
+  sensitive   = true
+  description = "Codeberg Personal Access Token with repository write access."
+}
 

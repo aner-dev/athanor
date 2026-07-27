@@ -11,3 +11,8 @@ provider "helm" {
   }
 }
 
+provider "gitea" {
+  base_url = "https://codeberg.org"
+  token    = var.codeberg_token
+}
+

@@ -85,4 +85,3 @@ ESO + OpenBao will remain the standard secret engine for general application wor
 * [FluxCD SOPS Integration Documentation](https://fluxcd.io/flux/guides/mozilla-sops/)
 * [VictoriaMetrics Operator VMAlertmanager CRD Docs](https://docs.victoriametrics.com/operator/resources/vmalertmanager/)
 * [ADR 024: Omission of cert-manager disableAutoApproval](#)
-EOF

@@ -29,7 +29,7 @@ spec:
     size: small
     multitenant: false
     networkPolicy: false # handled through `cnp.yaml`
-    domain: "cluster.local"
+    domain: "cluster.local" #WARN: do not change to `athanor.local/cypherpunk.station`
   storage:
     class: "local-path"
     size: "5Gi" # 5 Gigabytes is more than enough for a homelab cache envelope

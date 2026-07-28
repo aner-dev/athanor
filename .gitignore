@@ -1,22 +1,28 @@
 # ==============================================================================
 # OpenTofu / Terraform (Infrastructure as Code)
 # ==============================================================================
-# Ignore local working directories (where provider binaries are cached)
+# Ignore local working directories (cached providers and state)
 .terraform/
 **/.terraform/
-# OpenTofu lock transient files
+
+# OpenTofu transient lock/info files (NOT dependency lock files)
 .tofu.lock.info
+.terraform.tfstate.lock.info
 *.tfstate.lock.info
 
-# Ignore OpenTofu plan files
+# Explicitly ensure dependency lock files are TRACKED (never ignored)
+!**/.terraform.lock.hcl
+!**/.tofu.lock.hcl
+
+# Ignore plan files
 *.tfplan
 *tfplan*
 
-# Ignore state files (may contain secrets in plain text)
+# Ignore state files (contain plain-text secrets and state history)
 *.tfstate
 *.tfstate.*
 
-# Exclude all variable definition files (protects secrets)
+# Exclude variable definition files (protects local secrets)
 *.tfvars
 *.tfvars.json
 
@@ -26,13 +32,12 @@ override.tf.json
 *_override.tf
 *_override.tf.json
 
-# CLI Configuration and local lock transient files
+# CLI configuration files
 .terraformrc
 terraform.rc
-.terraform.tfstate.lock.info
 
 # ==============================================================================
-# Secrets, Keys, and Sops
+# Secrets, Keys, and SOPS
 # ==============================================================================
 # Local plain text files & general keys
 secrets.yaml
@@ -45,23 +50,30 @@ kubeconfig.yaml
 .kube/
 .kubeconfig
 
-# Age & Sops keys (NEVER commit your raw decryption keys)
+# Age & SOPS keys (NEVER commit raw private keys)
 age.agekey
-# NOTE: .sops.yaml IS safely committed to Git because it contains public keys 
-# and path rules, not private keys. Keep .sops.yaml tracked, but ignore private keys.
+# NOTE: .sops.yaml IS safely committed to Git (contains public keys and path rules).
 
 # ==============================================================================
 # Environment & Developer Toolchain (Mise-in-place)
 # ==============================================================================
 .env
+.env.*
+!.env.example
 .mise.local.toml
 mise.local.toml
 
 # ==============================================================================
-# Temporary Files, Databases, and Helm Charts
+# Temporary Files, Databases, and Logs
 # ==============================================================================
 /temp/
-charts/**
 *.db
 *.log
-*ai*
+
+# Helm dependency archives (ignores fetched tarballs, keeps source directory)
+charts/*.tgz
+
+# Neovim & OS artifacts
+.DS_Store
+*.swp
+*.swo

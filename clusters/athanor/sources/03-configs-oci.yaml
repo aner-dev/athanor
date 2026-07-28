@@ -1,0 +1,10 @@
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: OCIRepository
+metadata:
+  name: platform-configs-oci
+  namespace: flux-system
+spec:
+  interval: 10m
+  url: oci://forgejo.homelab.internal/athanor/configs
+  ref:
+    tag: latest

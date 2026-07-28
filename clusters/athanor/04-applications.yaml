@@ -1,1 +1,34 @@
-# Future Manager for `apps/` `
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: layer-04-apps
+  namespace: flux-system
+spec:
+  interval: 15m
+  retryInterval: 2m
+  prune: true
+  wait: true
+  timeout: 5m
+  path: ./
+  dependsOn:
+    - name: layer-03-configs
+  sourceRef:
+    kind: OCIRepository
+    name: platform-apps-oci
+  # SOPS+AGE: trigger automated in-memory decryption of encrypted files
+  decryption:
+    provider: sops
+    secretRef:
+      name: sops-age
+      namespace: flux-system
+
+  commonMetadata:
+    labels:
+      app.kubernetes.io/part-of: platform-foundation
+      app.kubernetes.io/component: applications
+      app.kubernetes.io/managed-by: flux
+      athanor.io/environment: production
+      athanor.io/criticality: tier-2
+    annotations:
+      athanor.io/owner: "aner"
+      athanor.io/description: "User-facing workloads and tenant applications"

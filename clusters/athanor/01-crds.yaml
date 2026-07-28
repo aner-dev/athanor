@@ -10,19 +10,21 @@ spec:
   wait: true
   force: false
   timeout: 3m
-  path: ./infrastructure/crds
+  path: ./
   sourceRef:
-    kind: GitRepository
-    name: flux-system
+    kind: OCIRepository
+    name: platform-crds-oci
 
   commonMetadata:
     labels:
       app.kubernetes.io/part-of: platform-foundation
       app.kubernetes.io/component: api-schemas
       app.kubernetes.io/managed-by: flux
+      athanor.io/environment: production
+      athanor.io/criticality: tier-1
     annotations:
       athanor.io/owner: "aner"
-      athanor.io/description: "base custom resource definitions for controllers & operators"
+      athanor.io/description: "Base custom resource definitions for platform controllers"
 
   healthChecks:
     # Cilium

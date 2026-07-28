@@ -4,28 +4,31 @@ metadata:
   name: layer-03-configs
   namespace: flux-system
 spec:
-  dependsOn:
-    - name: layer-02-controllers
-
   interval: 15m
-  retryInterval: 30s
-  path: ./infrastructure/configs
+  retryInterval: 2m
   prune: true
   wait: true
-  timeout: 10m
+  timeout: 5m
+  path: ./
+  dependsOn:
+    - name: layer-02-controllers
   sourceRef:
-    kind: GitRepository
-    name: flux-system
-  # trigger automated in-memory decryption of sops+rage files
+    kind: OCIRepository
+    name: platform-configs-oci
+  # SOPS+AGE: trigger automated in-memory decryption of encrypted files
   decryption:
     provider: sops
     secretRef:
       name: sops-age
+      namespace: flux-system
 
   commonMetadata:
     labels:
       app.kubernetes.io/part-of: platform-foundation
-      app.kubernetes.io/component: state-and-secrets
+      app.kubernetes.io/component: configs
+      app.kubernetes.io/managed-by: flux
+      athanor.io/environment: production
+      athanor.io/criticality: tier-2
     annotations:
       athanor.io/owner: "aner"
-      athanor.io/description: "Manages persistent storage (Postgres) and sensitive data (OpenBao/ESO)."
+      athanor.io/description: "Global cluster configurations, secrets, and policy bindings"

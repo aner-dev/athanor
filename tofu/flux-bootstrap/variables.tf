@@ -31,8 +31,14 @@ variable "codeberg_owner" {
 
 variable "codeberg_repo" {
   type        = string
-  default     = "athanor"
+  default     = "homelab"
   description = "Target repository name for the homelab cluster."
+}
+
+variable "codeberg_repo_id" {
+  type        = number
+  default     = 1192539
+  description = "Numeric internal ID of the Codeberg repository."
 }
 
 variable "codeberg_token" {

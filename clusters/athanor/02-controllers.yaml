@@ -5,18 +5,17 @@ metadata:
   name: layer-02-controllers
   namespace: flux-system
 spec:
-  dependsOn:
-    - name: layer-01-crds
-
   interval: 15m
   retryInterval: 2m
-  path: ./infrastructure/controllers
   prune: true
   wait: true
   timeout: 5m
+  path: ./
+  dependsOn:
+    - name: layer-01-crds
   sourceRef:
-    kind: GitRepository
-    name: flux-system
+    kind: OCIRepository
+    name: platform-controllers-oci
 
   # --- PRODUCTION METADATA ---
   commonMetadata:
@@ -24,18 +23,29 @@ spec:
       app.kubernetes.io/part-of: platform-foundation
       app.kubernetes.io/component: controllers
       app.kubernetes.io/managed-by: flux
+      athanor.io/environment: production
+      athanor.io/criticality: tier-1
     annotations:
       athanor.io/owner: "aner"
-      athanor.io/description: "Core operators and binaries that manage cluster functionality."
+      athanor.io/description: "Core operators and binaries managing cluster functionality"
 
-  #TODO: include more controllers in `healthChecks` block
-  # Ensure Flux specifically evaluates the readiness of the webhook server
   healthChecks:
+    # External Secrets Operator & Webhook
     - apiVersion: apps/v1
       kind: Deployment
       name: external-secrets-webhook
-      namespace: external-secrets # Double check your actual target namespace here
+      namespace: external-secrets
     - apiVersion: apps/v1
       kind: Deployment
       name: external-secrets
       namespace: external-secrets
+    # Cert-Manager Webhook
+    - apiVersion: apps/v1
+      kind: Deployment
+      name: cert-manager-webhook
+      namespace: cert-manager
+    # Cilium Operator
+    - apiVersion: apps/v1
+      kind: Deployment
+      name: cilium-operator
+      namespace: kube-system

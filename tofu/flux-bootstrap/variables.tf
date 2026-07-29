@@ -13,7 +13,7 @@ variable "kubeconfig_context" {
 
 variable "bootstrap_revision" {
   type        = number
-  default     = 2
+  default     = 3
   description = "Bump this number to force re-execution of the bootstrap job."
 }
 

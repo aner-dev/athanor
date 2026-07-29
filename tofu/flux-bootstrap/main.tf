@@ -19,19 +19,10 @@ module "flux_operator_bootstrap" {
   revision = var.bootstrap_revision
 
   managed_resources = {
-    secrets_yaml = <<-YAML
-      apiVersion: v1
-      kind: Secret
-      metadata:
-        name: flux-system
-        namespace: flux-system
-      type: Opaque
-      stringData:
-        identity: |
-          ${indent(10, tls_private_key.flux_key.private_key_openssh)}
-        known_hosts: |
-          ${indent(10, var.known_hosts)}
-    YAML
+    secrets_yaml = templatefile("${path.module}/templates/secret.yaml.tpl", {
+      private_key = tls_private_key.flux_key.private_key_openssh
+      known_hosts = var.known_hosts
+    })
   }
 
   gitops_resources = {
@@ -40,6 +31,3 @@ module "flux_operator_bootstrap" {
 
   depends_on = [gitea_repository_key.flux_deploy_key]
 }
-
-
-

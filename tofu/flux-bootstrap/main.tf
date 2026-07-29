@@ -18,8 +18,6 @@ module "flux_operator_bootstrap" {
 
   revision = var.bootstrap_revision
 
-  #NOTE: replaced `yamlencode()` with `Heredoc` block due to unknown data at plan time -> see README.md
-  # Reconcile the Git pull Secret into flux-system namespace
   managed_resources = {
     secrets_yaml = <<-YAML
       apiVersion: v1
@@ -29,8 +27,10 @@ module "flux_operator_bootstrap" {
         namespace: flux-system
       type: Opaque
       stringData:
-        identity: ${jsonencode(tls_private_key.flux_key.private_key_openssh)}
-        known_hosts: ${jsonencode(var.known_hosts)}
+        identity: |
+          ${indent(10, tls_private_key.flux_key.private_key_openssh)}
+        known_hosts: |
+          ${indent(10, var.known_hosts)}
     YAML
   }
 
@@ -40,3 +40,6 @@ module "flux_operator_bootstrap" {
 
   depends_on = [gitea_repository_key.flux_deploy_key]
 }
+
+
+

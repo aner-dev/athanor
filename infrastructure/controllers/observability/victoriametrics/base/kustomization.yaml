@@ -23,7 +23,7 @@ labels:
     pairs:
       app.kubernetes.io/name: "victoriametrics"
       app.kubernetes.io/part-of: "platform-foundation"
-      athanor.io/role: "observability engine"
+      athanor.io/role: "observability-engine"
       athanor.io/environment: "production"
       athanor.io/criticality: "tier-1"
       athanor.io/owner: "aner"

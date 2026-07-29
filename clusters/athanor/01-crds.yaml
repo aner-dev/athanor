@@ -10,11 +10,10 @@ spec:
   wait: true
   force: false
   timeout: 3m
-  path: ./
+  path: ./infrastructure/crds
   sourceRef:
     kind: GitRepository
     name: flux-system
-
   commonMetadata:
     labels:
       app.kubernetes.io/part-of: platform-foundation
@@ -25,7 +24,6 @@ spec:
     annotations:
       athanor.io/owner: "aner"
       athanor.io/description: "Base custom resource definitions for platform controllers"
-
   healthChecks:
     # Cilium
     - apiVersion: apiextensions.k8s.io/v1

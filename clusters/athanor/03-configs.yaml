@@ -9,7 +9,7 @@ spec:
   prune: true
   wait: true
   timeout: 5m
-  path: ./
+  path: ./infrastructure/configs
   dependsOn:
     - name: layer-02-controllers
   sourceRef:
@@ -20,7 +20,6 @@ spec:
     provider: sops
     secretRef:
       name: sops-age
-
   commonMetadata:
     labels:
       app.kubernetes.io/part-of: platform-foundation

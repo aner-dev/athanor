@@ -9,7 +9,7 @@ spec:
   prune: true
   wait: true
   timeout: 5m
-  path: ./
+  path: ./apps
   dependsOn:
     - name: layer-03-configs
   sourceRef:
@@ -20,7 +20,6 @@ spec:
     provider: sops
     secretRef:
       name: sops-age
-
   commonMetadata:
     labels:
       app.kubernetes.io/part-of: platform-foundation

@@ -10,13 +10,12 @@ spec:
   prune: true
   wait: true
   timeout: 5m
-  path: ./
+  path: ./infrastructure/controllers
   dependsOn:
     - name: layer-01-crds
   sourceRef:
     kind: GitRepository
     name: flux-system
-
   # --- PRODUCTION METADATA ---
   commonMetadata:
     labels:
@@ -28,7 +27,6 @@ spec:
     annotations:
       athanor.io/owner: "aner"
       athanor.io/description: "Core operators and binaries managing cluster functionality"
-
   healthChecks:
     # External Secrets Operator & Webhook
     - apiVersion: apps/v1

@@ -1,28 +1,30 @@
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
+
 resources:
+  # Base Infrastructure
   - namespace.yaml
-  - helm-repository.yaml
+  - repository-oci.yaml
   - helm-release.yaml
+
+  # Functional Domains
   - networking
   - security
-  - observability
   - storage
+  - observability
+
+  # Sub-applications (referencing their production overlay or base)
+  #- alertmanager-ntfy/production
+  #NOTE: commented until finish deployment configuration
 
 # --- Global Label Inheritance ---
 labels:
-  - includeSelectors: false # Crucial! Prevents mutating immutable selectors (e.g., matchLabels)
+  - includeSelectors: false
     pairs:
-      # Identity Layer
       app.kubernetes.io/name: "victoriametrics"
       app.kubernetes.io/part-of: "platform-foundation"
       athanor.io/role: "observability engine"
-
-      # Governance & Runtime Context
-      # (Promoted from Namespace metadata so running pods carry them)
       athanor.io/environment: "production"
       athanor.io/criticality: "tier-1"
       athanor.io/owner: "aner"
-      athanor.io/network-zone: "infra" # Enables eBPF micro-segmentation inside Cilium
-
-- ./alertmanager-ntfy
+      athanor.io/network-zone: "infra"

@@ -1,0 +1,18 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  # Alerts
+  - alerts/alerts-manager-ntfy.yaml
+  - alerts/alerts-manager.yaml
+  - alerts/alerts-rules-vmalert.yaml
+  - alerts/discord-alerts-config.yaml
+  # Databases
+  - databases/metrics-db-vmsingle.yaml
+  # Engines
+  - engines/metrics-collector-vmagent.yaml
+  # Probes
+  - probes/blackbox-discovery-probe.yaml
+  - probes/codeberg-probe.yaml
+  # Scrapes
+  - scrapes/node-exporter-scrape.yaml
+  - scrapes/scrape-pod.yaml

@@ -3,7 +3,7 @@ kind: Kustomization
 
 resources:
   - namespace.yaml
-  - helm-repository.yaml
+  - repository-oci.yaml
   - helm-release.yaml
   - networking
   - security

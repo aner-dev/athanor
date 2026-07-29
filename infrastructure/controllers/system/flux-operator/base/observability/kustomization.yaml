@@ -1,10 +1,10 @@
-apiVersion: kustomize.config.k8s.io/v1
+apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 
 resources:
   - alerts-rules.yaml
-  - flux-forgejo-provider.yaml
-  - flux-forgejo-receiver.yaml
-  - flux-ntfy-alerts.yaml
   - probe.yaml
   - scrape-service.yaml
+  - ./provider-api/flux-ntfy-alerts.yaml
+  - ./provider-api/flux-forgejo-receiver.yaml
+  - ./provider-api/flux-forgejo-provider.yaml

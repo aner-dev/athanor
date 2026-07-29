@@ -10,7 +10,7 @@ spec:
       chart: external-secrets
       version: "2.7.0"
       sourceRef:
-        kind: HelmRepository
+        kind: OCIRepository
         name: external-secrets
         namespace: flux-system
   values:

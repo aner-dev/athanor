@@ -1,5 +1,5 @@
 # infrastructure/controllers/node-exporter/helm-release.yaml
-apiVersion: helm.toolkit.fluxcd.io/v2beta1
+apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:
   name: node-exporter
@@ -19,20 +19,18 @@ spec:
       enabled: false
     tlsSecret:
       enabled: false
-    
-    prometheus: # Prometheus CRD creation; I'll use vm ones.
+
+    prometheus: # Prometheus CRD creation; using VMNodeScrape instead
       monitor:
         enabled: false
-    permissionInitContainer: # wattage measurmenet, unnecessary for now.
+    permissionInitContainer: # wattage measurement, unnecessary for now.
       fixes:
         rapl: false
         slabinfo: false
 
- 
     # -- Pod & Deployment Configuration --
     restartPolicy: always
     releaseLabel: false
-
 
     # --- Pod Security Settings ---
     securityContext:
@@ -46,13 +44,11 @@ spec:
       readOnlyRootFilesystem: true
       capabilities:
         add:
-          - SYS_TIME # Required for the host timex (clock drift) collector
+          - SYS_TIME # Required for host timex (clock drift) collector
         drop:
           - ALL
 
-    # -- Overall Label and Annotation Strategy -- 
-
-    # --- Governance Layer (Applied to ALL resources: DaemonSet, Service, ServiceAccount, etc.) ---
+    # --- Governance Layer ---
     commonLabels:
       athanor.io/environment: "lab"
       athanor.io/criticality: "tier-1"
@@ -61,22 +57,15 @@ spec:
       app.kubernetes.io/part-of: "monitoring"
       app.kubernetes.io/name: "prometheus-node-exporter"
 
-    # --- Functional & Capability Layer (Applied strictly to Pods) ---
+    # --- Functional & Capability Layer ---
     podLabels:
-      # Standard Identifiers (Used by Cilium selectors & Services)
       app.kubernetes.io/name: "prometheus-node-exporter"
       app.kubernetes.io/component: "exporter"
-      
-      # Homelab Platform Engineering Labels
       athanor.io/role: "exporter"
       athanor.io/network-zone: "infra" # Enforces Cilium zero-trust eBPF firewalling
-      athanor.io/scrape: "true"         # Discovered by VictoriaMetrics agent
+      athanor.io/scrape: "true" # Discovered by VictoriaMetrics agent
 
     daemonsetAnnotations: {}
-
-    # -- Image & Container Registry (Zot) --
-    #NOTE: future zot deployment
-    #imagePullSecrets: []
 
     # --- Performance & Safety ---
     resources:
@@ -90,7 +79,6 @@ spec:
     # --- Networking (Host Access) ---
     hostNetwork: true
     hostUsers: ~
-    # --- Namespace Sharing ---
     hostPID: true
     hostIPC: false
 
@@ -105,7 +93,7 @@ spec:
     hostSysFsMount:
       mountPropagation: HostToContainer
 
-    dnsPolicy: ClusterFirstWithHostNet 
+    dnsPolicy: ClusterFirstWithHostNet
     priorityClassName: "infra-operations"
 
     service:
@@ -114,47 +102,26 @@ spec:
       port: 9100
       targetPort: 9100
       listenOnAllInterfaces: true
-      # Disable legacy annotations to avoid scraping conflicts with VictoriaMetrics
       annotations: {}
       internalTrafficPolicy: Local
-
 
     # --- Security & Documentation ---
     rbac:
       create: true
     serviceAccount:
       create: true
-      automountServiceAccountToken: false # K8S API communication isn't necessary (it just needs kernel communication)
-
-    # --- Observability Meta ---
-    releaseLabel: true
-    prometheus:
-      monitor:
-        enabled: false # Explicitly disabled: using VMNodeScrape instead
-
-    hostRootFsMount:
-      enabled: true
-      mountPropagation: HostToContainer
+      automountServiceAccountToken: false
 
     # --- Collectors Configuration & Flags ---
     extraArgs:
-      # Use /host/root as mapped by the Helm chart's hostRootFsMount
       - --path.rootfs=/host/root
-
-      # Hardware and Storage Collectors
       - --collector.nvme
       - --collector.hwmon
       - --collector.drm # Monitor integrated Radeon Graphics
       - --collector.processes # Monitor process count and states
-
-      # Artix / OpenRC Compatibility
       - --no-collector.systemd # Explicitly disabled for OpenRC
-      - --collector.osrelease.path=/host/root/etc/os-release # Point to host Artix OS metadata via the mount
-
-      # Desktop/Server Build Exclusions
+      - --collector.osrelease.path=/host/root/etc/os-release # Point to host Artix OS metadata
       - --no-collector.wifi
       - --no-collector.zfs
-
-      # Disk Filtering: Exclude noisy virtual/k8s loop mounts
       - --collector.filesystem.mount-points-exclude=^/(dev|proc|sys|var/lib/docker/.+|var/lib/kubelet/pods/.+)($|/)
       - --collector.filesystem.fs-types-exclude=^(autofs|binfmt_misc|bpf|cgroup2?|configfs|debugfs|devpts|devtmpfs|fusectl|hugetlbfs|iso9660|mqueue|nsfs|overlay|proc|procfs|pstore|securityfs|selinuxfs|shm|sysfs|tmpfs|tracefs)$

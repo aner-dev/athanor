@@ -3,12 +3,10 @@ kind: Kustomization
 
 resources:
   - namespace.yaml
-  - repository-<kind>.yaml
+  - repository-oci.yaml
   - helm-release.yaml
-  - ./networking # Gateway API / HTTPRoutes (Application Developer Persona)
-  - ./security # CiliumNetworkPolicies (Security Admin Persona)
-  - ./observability # VMScrapes & Alerts (Cluster Operator Persona)
-  - ./storage # Backups & VolSnapshots (Cluster Operator Persona)
+  - networking # Gateway API / HTTPRoutes (Application Developer Persona)
+  - observability # VMScrapes & Alerts (Cluster Operator Persona)
 
 labels:
   - includeSelectors: false

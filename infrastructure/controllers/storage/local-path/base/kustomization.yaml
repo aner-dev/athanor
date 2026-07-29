@@ -4,21 +4,6 @@ kind: Kustomization
 resources:
   - namespace.yaml
   - networking
-  - security
   - observability
+  - security
   - storage
-
-# --- Global Label Inheritance ---
-labels:
-  - includeSelectors: false # Crucial! Prevents mutating immutable selectors (e.g., matchLabels)
-    pairs:
-      # Identity Layer
-      app.kubernetes.io/name: "local-path"
-      app.kubernetes.io/part-of: "platform-foundation"
-      athanor.io/role: "app"
-
-      # Governance & Runtime Context
-      athanor.io/environment: "production"
-      athanor.io/criticality: "tier-1"
-      athanor.io/owner: "aner"
-      athanor.io/network-zone: "infra"

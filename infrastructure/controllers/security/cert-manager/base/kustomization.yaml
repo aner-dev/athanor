@@ -6,10 +6,9 @@ resources:
   - namespace.yaml
   - repository-oci.yaml
   - helm-release.yaml
-  - networking/
-  - security/
-  - storage/
-  - observability/
+  - networking
+  - security
+  - observability
 
 # --- Global Label Inheritance ---
 labels:

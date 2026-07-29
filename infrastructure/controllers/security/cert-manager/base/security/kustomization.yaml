@@ -3,7 +3,12 @@ kind: Kustomization
 
 resources:
   - externalsecret.yaml
-  - secretstore.yaml
-  - issuers/cluster-issuer-mkcert.yaml
+  - secrets/mkcert-root-ca-secret.yaml
+  - issuers/cluster-issuer-cloudfare.yaml
   - issuers/cluster-issuer-desec-io.yaml
-  # Note: Add certificates or secrets folder paths here as you build them out!
+  - issuers/cluster-issuer-mkcert.yaml
+  - issuers/cluster-issuer-openbao-pki.yaml
+  - issuers/cluster-issuer-vault-internal.yaml
+  - certificates/certificate-internal.yaml
+  - certificates/certificate-public.yaml
+  - certificates/hubble-metrics-certificate.yaml

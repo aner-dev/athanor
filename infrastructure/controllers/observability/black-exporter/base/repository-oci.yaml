@@ -7,4 +7,4 @@ spec:
   interval: 12h
   url: oci://ghcr.io/prometheus-community/charts/prometheus-blackbox-exporter
   ref:
-    tag: 11.15.1
+    tag: 11.16.0

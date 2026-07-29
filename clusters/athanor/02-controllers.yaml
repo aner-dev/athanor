@@ -14,8 +14,8 @@ spec:
   dependsOn:
     - name: layer-01-crds
   sourceRef:
-    kind: OCIRepository
-    name: platform-controllers-oci
+    kind: GitRepository
+    name: flux-system
 
   # --- PRODUCTION METADATA ---
   commonMetadata:

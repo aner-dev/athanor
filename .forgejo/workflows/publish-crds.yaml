@@ -1,0 +1,26 @@
+name: Publish CRDs OCI Artifact
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "infrastructure/crds/**"
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Flux CLI
+        uses: fluxcd/flux2/action@main
+
+      - name: Log in to Forgejo Container Registry
+        run: echo "${{ secrets.REGISTRY_TOKEN }}" | flux run login oci://forgejo.home.ar --username aner --password-stdin
+
+      - name: Push CRD OCI Artifact
+        run: |
+          flux push artifact oci://forgejo.home.ar/aner/charts/platform-crds:latest \
+            --path="./infrastructure/crds" \
+            --source="${{ github.server_url }}/${{ github.repository }}" \
+            --revision="${{ github.sha }}"

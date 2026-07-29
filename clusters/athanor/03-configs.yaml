@@ -13,8 +13,8 @@ spec:
   dependsOn:
     - name: layer-02-controllers
   sourceRef:
-    kind: OCIRepository
-    name: platform-configs-oci
+    kind: GitRepository
+    name: flux-system
   # SOPS+AGE: trigger automated in-memory decryption of encrypted files
   decryption:
     provider: sops

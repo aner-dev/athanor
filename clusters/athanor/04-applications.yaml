@@ -13,8 +13,8 @@ spec:
   dependsOn:
     - name: layer-03-configs
   sourceRef:
-    kind: OCIRepository
-    name: platform-apps-oci
+    kind: GitRepository
+    name: flux-system
   # SOPS+AGE: trigger automated in-memory decryption of encrypted files
   decryption:
     provider: sops

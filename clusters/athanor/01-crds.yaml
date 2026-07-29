@@ -12,8 +12,8 @@ spec:
   timeout: 3m
   path: ./
   sourceRef:
-    kind: OCIRepository
-    name: platform-crds-oci
+    kind: GitRepository
+    name: flux-system
 
   commonMetadata:
     labels:

@@ -7,6 +7,6 @@ resources:
   - cilium
   - cloudnative-pg
   - external-secrets
-  - gateway
+  - gateway-api
   - longhorn
   - victoriametrics

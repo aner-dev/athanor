@@ -15,7 +15,7 @@ metadata:
     athanor.io/gateway-scope: "internal"
 spec:
   parentRefs:
-    - name: internal-gateway # Change to 'public-gateway' if public
+    - name: internal-gateway # Change to 'external-gateway' if public
       namespace: kube-system
   hostnames:
     - "forgejo.homelab.local"

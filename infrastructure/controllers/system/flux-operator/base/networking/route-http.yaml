@@ -13,7 +13,7 @@ metadata:
     app.kubernetes.io/managed-by: "flux"
 spec:
   parentRefs:
-    - name: internal-gateway # Change to 'public-gateway' if public
+    - name: internal-gateway # Change to 'external-gateway' if public
       namespace: kube-system
   hostnames:
     - "athanor.homelab.flux-ui"

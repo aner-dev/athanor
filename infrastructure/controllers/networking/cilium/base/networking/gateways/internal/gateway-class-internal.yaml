@@ -4,4 +4,4 @@ metadata:
   name: cilium-internal
 spec:
   controllerName: io.cilium/gateway-controller
-  description: "Cilium GatewayClass for internal and internal traffic in athanor cluster"
+  description: "Cilium internal GatewayClass"

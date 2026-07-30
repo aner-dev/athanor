@@ -5,5 +5,5 @@ kind: Kustomization
 resources:
   - ./internal/gateway-class-internal.yaml
   - ./internal/gateway-internal.yaml
-  - ./public/gateway-class-public.yaml
-  - ./public/gateway-public.yaml
+  - ./external/gateway-class-external.yaml
+  - ./external/gateway-external.yaml

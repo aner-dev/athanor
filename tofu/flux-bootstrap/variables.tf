@@ -46,4 +46,3 @@ variable "codeberg_token" {
   sensitive   = true
   description = "Codeberg Personal Access Token with repository write access."
 }
-

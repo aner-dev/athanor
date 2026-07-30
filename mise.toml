@@ -48,6 +48,11 @@ TF_VAR_openbao_addr = "http://localhost:8200"
 GITEA_TOKEN = { default = "{{env.CODEBERG_TOKEN}}" }
 TF_VAR_codeberg_token = { default = "{{env.CODEBERG_TOKEN}}" }
 
+# mise tasks
+[tasks.apply]
+description = "Apply OpenTofu configuration"
+run = "tofu apply"
+
 # tasks config
 [task_config]
 dir = "{{config_root}}"

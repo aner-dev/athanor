@@ -16,7 +16,13 @@ spec:
   sourceRef:
     kind: GitRepository
     name: flux-system
-  # --- PRODUCTION METADATA ---
+  # SOPS+AGE: trigger automated in-memory decryption of encrypted files
+  decryption:
+    provider: sops
+    secretRef:
+      name: sops-age
+
+  # --- PRODUCTION METADATA & LABELING ---
   commonMetadata:
     labels:
       app.kubernetes.io/part-of: platform-foundation

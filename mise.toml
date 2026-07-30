@@ -1,8 +1,13 @@
 # TODO: fill mise with both `github` & `codeberg` tokens.
-# 1. Global Security Settings
+
+# Global Security Settings
 redactions = ["*_TOKEN", "*_SECRET", "*_KEY"]
 
-# 2. Tools
+[settings]
+[settings.sops]
+age_key_file = "~/.config/sops/age/keys.txt"
+
+# Tools
 [tools]
 helm = "3.16.4"
 jq = "1.8.1"
@@ -38,15 +43,16 @@ _.file = { path = ".env", redact = true }
 KUBECONFIG = "{{env.HOME}}/.kube/config"
 
 # OpenBao / Vault endpoints
+# NOTE: Removed TF_VAR_git_ssh_private_key_path since we now generate ephemeral SSH keys!
 BAO_ADDR = "http://vault.vault.svc.cluster.local:8200"
 VAULT_ADDR = "http://vault.vault.svc.cluster.local:8200"
 TF_VAR_openbao_addr = "http://localhost:8200"
 
-# NOTE: Removed TF_VAR_git_ssh_private_key_path since we now generate ephemeral SSH keys!
-
-# Codeberg / Gitea Provider Mappings (safely inherits from CODEBERG_TOKEN in .env)
-GITEA_TOKEN = { default = "{{env.CODEBERG_TOKEN}}" }
+# OpenTofu Local Secrets Injection
+TF_VAR_age_private_key = "{{ read_file(path=xdg_config_home ~ '/sops/age/keys.txt') }}"
 TF_VAR_codeberg_token = { default = "{{env.CODEBERG_TOKEN}}" }
+GITEA_TOKEN = { default = "{{env.CODEBERG_TOKEN}}" }
+# Codeberg / Gitea Provider Mappings (safely inherits from CODEBERG_TOKEN in homelab/.env)
 
 # mise tasks
 [tasks.apply]
@@ -56,6 +62,3 @@ run = "tofu apply"
 # tasks config
 [task_config]
 dir = "{{config_root}}"
-
-[settings.sops]
-age_key_file = "~/.config/sops/age/keys.txt"

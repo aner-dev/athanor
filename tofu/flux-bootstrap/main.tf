@@ -19,11 +19,17 @@ module "flux_operator_bootstrap" {
   revision = var.bootstrap_revision
 
   managed_resources = {
-    secrets_yaml = templatefile("${path.module}/templates/secret.yaml.tpl", {
-      private_key = tls_private_key.flux_key.private_key_openssh
-      known_hosts = var.known_hosts
-    })
+    secrets_yaml = join("\n---\n", [
+      templatefile("${path.module}/templates/secret.yaml.tpl", {
+        private_key = tls_private_key.flux_key.private_key_openssh
+        known_hosts = var.known_hosts
+      }),
+      templatefile("${path.module}/templates/sops-secret.yaml.tpl", {
+        age_private_key = var.age_private_key
+      })
+    ])
   }
+
 
   gitops_resources = {
     instance_yaml = file("${path.module}/../../clusters/athanor/flux-system/flux-instance.yaml")

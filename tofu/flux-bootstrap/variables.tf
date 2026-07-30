@@ -46,3 +46,9 @@ variable "codeberg_token" {
   sensitive   = true
   description = "Codeberg Personal Access Token with repository write access."
 }
+
+variable "age_private_key" {
+  type        = string
+  sensitive   = true
+  description = "The SOPS Age private key used for decrypting secrets in the cluster."
+}

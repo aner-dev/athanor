@@ -8,7 +8,7 @@ spec:
   chart:
     spec:
       chart: external-secrets
-      version: "2.7.0"
+      version: "2.8.0"
       sourceRef:
         kind: OCIRepository
         name: external-secrets
@@ -20,15 +20,16 @@ spec:
 
     # =========================================================================
     # CRD Lifecycle & Footprint Management
+    # Handled upstream in layer-01-crds (infrastructure/crds/external-secrets)
     # =========================================================================
     installCRDs: false
     crds:
-      createClusterExternalSecret: false # Matches processClusterExternalSecret: false
-      createPushSecret: false # Matches processPushSecret: false
-      createClusterPushSecret: false # Matches processClusterPushSecret: false
-      createClusterGenerator: false # Matches processClusterGenerator: false
-      createSecretStore: true
-      createClusterSecretStore: true
+      createClusterExternalSecret: false
+      createPushSecret: false
+      createClusterPushSecret: false
+      createClusterGenerator: false
+      createSecretStore: false
+      createClusterSecretStore: false
 
     # =========================================================================
     # RBAC & Platform Hardening
@@ -191,7 +192,7 @@ spec:
       # --- TLS certificate injection ---
       certManager:
         enabled: true
-        addInjectorAnnotations: true # Automatically add the `cert-manager.io/inject-ca-from` annotation to the webhooks and CRDs.
+        addInjectorAnnotations: false # Hardening: Prevents Helm from attempting to mutate layer-01 CRDs
         cert:
           create: true
           issuerRef:

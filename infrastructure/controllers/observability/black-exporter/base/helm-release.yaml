@@ -11,7 +11,7 @@ spec:
       version: "11.15.1"
       sourceRef:
         kind: OCIRepository
-        name: prometheus-black-exporter
+        name: black-exporter
         namespace: flux-system
   # -- Helm Values --
   values:

@@ -25,5 +25,8 @@ spec:
         selector:
           matchLabels:
             athanor.io/probe: "blackbox"
-  targetLabels:
-    - instance
+        # NOTE: Top-level 'targetLabels' is unsupported in VMProbe CRD spec.
+        # To preserve or map Kubernetes Service labels to target metrics, use relabelingConfigs:
+        # relabelingConfigs:
+        #   - sourceLabels: [__meta_kubernetes_service_label_instance]
+        #     targetLabel: instance

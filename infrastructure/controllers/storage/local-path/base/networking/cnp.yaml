@@ -2,7 +2,7 @@ apiVersion: "cilium.io/v2"
 kind: CiliumNetworkPolicy
 metadata:
   name: ingress-localpath-internal
-  namespace: localpath
+  namespace: local-path
 spec:
   endpointSelector: {} # Applies to all pods in the namespace
   egress:

@@ -5,14 +5,11 @@ metadata:
   namespace: blackbox-exporter
 spec:
   interval: 15m
-  chart:
-    spec:
-      chart: prometheus-blackbox-exporter
-      version: "11.15.1"
-      sourceRef:
-        kind: OCIRepository
-        name: black-exporter
-        namespace: flux-system
+  chartRef: # <-- Modern API (Replaces spec.chart)
+    kind: OCIRepository
+    name: blackbox-exporter
+    namespace: flux-system
+
   # -- Helm Values --
   values:
     installCRDs: false

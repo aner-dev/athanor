@@ -2,7 +2,7 @@ apiVersion: "cilium.io/v2"
 kind: CiliumNetworkPolicy
 metadata:
   name: ingress-longhorn-internal
-  namespace: longhorn
+  namespace: longhorn-system
 spec:
   endpointSelector:
     matchLabels:
@@ -14,8 +14,8 @@ spec:
         - remote-node # Required for data plane replication between nodes
     - toEndpoints:
         - matchLabels:
-            "k8s:io.kubernetes.pod.namespace": longhorn
+            "k8s:io.kubernetes.pod.namespace": longhorn-system
   ingress:
     - fromEndpoints:
         - matchLabels:
-            "k8s:io.kubernetes.pod.namespace": longhorn
+            "k8s:io.kubernetes.pod.namespace": longhorn-system

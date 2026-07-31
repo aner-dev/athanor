@@ -3,32 +3,34 @@
 # but because Gitea/Forgejo handles commit statuses and PR comments via completely different API behaviors.
 
 # --- PROVIDERS ---
-# Commit Status Provider (Pushes green checkmarks / red crosses to commits)
-apiVersion: notification.toolkit.fluxcd.io/v1
+# Commit Status Provider (Pushes checkmarks/crosses to commits)
+apiVersion: notification.toolkit.fluxcd.io/v1beta3
 kind: Provider
 metadata:
   name: forgejo-commit-status
   namespace: flux-system
 spec:
   type: gitea
-  address: http://forgejo.your-namespace.svc.cluster.local/your-org/your-repo
+  # Requires full path to repo (or org/repo)
+  address: http://forgejo.forgejo.svc.cluster.local:3000/athanor/homelab
   secretRef:
     name: forgejo-pat
 ---
-# PR Comment Provider (Updates a single persistent comment inside Open Pull Requests)
-apiVersion: notification.toolkit.fluxcd.io/v1
+# PR Comment Provider (Updates persistent status comment inside Open Pull Requests)
+apiVersion: notification.toolkit.fluxcd.io/v1beta3
 kind: Provider
 metadata:
   name: forgejo-pr-comments
   namespace: flux-system
 spec:
   type: giteapullrequestcomment
-  address: http://forgejo.your-namespace.svc.cluster.local/your-org/your-repo
+  # Base URL of the Forgejo instance (no path)
+  address: http://forgejo.forgejo.svc.cluster.local:3000
   secretRef:
     name: forgejo-token
 ---
-# Alert Routing for Commit Status (Pushes checkmarks/crosses to all commits)
-apiVersion: notification.toolkit.fluxcd.io/v1
+# Alert Routing for Commit Status
+apiVersion: notification.toolkit.fluxcd.io/v1beta3
 kind: Alert
 metadata:
   name: forgejo-status-alerts
@@ -49,8 +51,8 @@ spec:
     - kind: OCIRepository
       name: "*"
 ---
-# Alert Routing for PR Comments (Comments strictly inside PRs)
-apiVersion: notification.toolkit.fluxcd.io/v1
+# Alert Routing for PR Comments
+apiVersion: notification.toolkit.fluxcd.io/v1beta3
 kind: Alert
 metadata:
   name: forgejo-comment-alerts
@@ -60,6 +62,5 @@ spec:
     name: forgejo-pr-comments
   eventSeverity: info
   eventSources:
-    # Kustomization is the only event source carrying PR/branch metadata
     - kind: Kustomization
       name: "*"

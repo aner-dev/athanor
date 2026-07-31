@@ -247,7 +247,7 @@ spec:
       userActions:
         access: Impersonated
 ---
-apiVersion: notification.toolkit.fluxcd.io/v1
+apiVersion: notification.toolkit.fluxcd.io/v1beta3
 kind: Alert
 metadata:
   labels:
@@ -277,7 +277,7 @@ spec:
   providerRef:
     name: ntfy
 ---
-apiVersion: notification.toolkit.fluxcd.io/v1
+apiVersion: notification.toolkit.fluxcd.io/v1beta3
 kind: Alert
 metadata:
   labels:
@@ -299,7 +299,7 @@ spec:
   providerRef:
     name: forgejo-pr-comments
 ---
-apiVersion: notification.toolkit.fluxcd.io/v1
+apiVersion: notification.toolkit.fluxcd.io/v1beta3
 kind: Alert
 metadata:
   labels:
@@ -329,7 +329,7 @@ spec:
   providerRef:
     name: forgejo-commit-status
 ---
-apiVersion: notification.toolkit.fluxcd.io/v1
+apiVersion: notification.toolkit.fluxcd.io/v1beta3
 kind: Provider
 metadata:
   labels:
@@ -349,7 +349,7 @@ spec:
     name: forgejo-pat
   type: gitea
 ---
-apiVersion: notification.toolkit.fluxcd.io/v1
+apiVersion: notification.toolkit.fluxcd.io/v1beta3
 kind: Provider
 metadata:
   labels:
@@ -369,7 +369,7 @@ spec:
     name: forgejo-token
   type: giteapullrequestcomment
 ---
-apiVersion: notification.toolkit.fluxcd.io/v1
+apiVersion: notification.toolkit.fluxcd.io/v1beta3
 kind: Provider
 metadata:
   labels:
@@ -387,7 +387,7 @@ spec:
   address: http://ntfy.ntfy.svc.cluster.local/flux-alerts
   type: generic
 ---
-apiVersion: notification.toolkit.fluxcd.io/v1
+apiVersion: notification.toolkit.fluxcd.io/v1beta3
 kind: Receiver
 metadata:
   labels:

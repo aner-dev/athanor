@@ -23,16 +23,17 @@ spec:
       name: sops-age
 
   # --- PRODUCTION METADATA & LABELING ---
-  commonMetadata:
-    labels:
-      app.kubernetes.io/part-of: platform-foundation
-      app.kubernetes.io/component: controllers
-      app.kubernetes.io/managed-by: flux
-      athanor.io/environment: production
-      athanor.io/criticality: tier-1
-    annotations:
-      athanor.io/owner: "aner"
-      athanor.io/description: "Core operators and binaries managing cluster functionality"
+  #NOTE: temporarily comment out for debugging
+  #  commonMetadata:
+  #    labels:
+  #      app.kubernetes.io/part-of: platform-foundation
+  #      app.kubernetes.io/component: controllers
+  #      app.kubernetes.io/managed-by: flux
+  #      athanor.io/environment: production
+  #      athanor.io/criticality: tier-1
+  #    annotations:
+  #      athanor.io/owner: "aner"
+  #      athanor.io/description: "Core operators and binaries managing cluster functionality"
   healthChecks:
     # External Secrets Operator & Webhook
     - apiVersion: apps/v1

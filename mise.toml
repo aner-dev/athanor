@@ -1,5 +1,3 @@
-# TODO: fill mise with both `github` & `codeberg` tokens.
-
 # Global Security Settings
 redactions = ["*_TOKEN", "*_SECRET", "*_KEY"]
 
@@ -33,9 +31,7 @@ atuin = "18.13.5"
 "aqua:go-task/task" = "latest"
 "aqua:charmbracelet/glow" = "latest"
 
-# This globally masks any variable ending in _TOKEN in mise output
-
-# Environment (always last or separated)
+# Environment
 [env]
 _.file = { path = ".env", redact = true }
 
@@ -43,22 +39,69 @@ _.file = { path = ".env", redact = true }
 KUBECONFIG = "{{env.HOME}}/.kube/config"
 
 # OpenBao / Vault endpoints
-# NOTE: Removed TF_VAR_git_ssh_private_key_path since we now generate ephemeral SSH keys!
 BAO_ADDR = "http://vault.vault.svc.cluster.local:8200"
 VAULT_ADDR = "http://vault.vault.svc.cluster.local:8200"
 TF_VAR_openbao_addr = "http://localhost:8200"
 
-# OpenTofu Local Secrets Injection
-TF_VAR_age_private_key = "{{ read_file(path=xdg_config_home ~ '/sops/age/keys.txt') }}"
-TF_VAR_codeberg_token = { default = "{{env.CODEBERG_TOKEN}}" }
-GITEA_TOKEN = { default = "{{env.CODEBERG_TOKEN}}" }
-# Codeberg / Gitea Provider Mappings (safely inherits from CODEBERG_TOKEN in homelab/.env)
+# OpenTofu Local Secrets Injection - SCOPED TO FLUX AGE KEY
+TF_VAR_age_private_key = "{{ read_file(path=xdg_config_home ~ '/sops/age/flux-operator-athanor.txt') }}"
+# NOTE: removed `get_env`, it's unnecessary
 
-# mise tasks
-[tasks.apply]
-description = "Apply OpenTofu configuration"
-run = "tofu apply"
+# Mise loads `homelab/.env` automatically via `_.file` above!
+# Simply pass or alias them directly:
+TF_VAR_codeberg_token = "{{env.CODEBERG_TOKEN}}"
+GITEA_TOKEN = "{{env.CODEBERG_TOKEN}}"
 
-# tasks config
+# ------------------------------------------------------------------------------
+# OpenTofu Task Cookbook (Explicit Sub-Tasks)
+# ------------------------------------------------------------------------------
+
+# --- Flux Bootstrap Module ---
+[tasks."tofu:flux:init"]
+description = "Initialize Flux Bootstrap OpenTofu module"
+run = "tofu -chdir=tofu/flux-bootstrap init"
+
+[tasks."tofu:flux:plan"]
+description = "Plan Flux Bootstrap OpenTofu module"
+run = "tofu -chdir=tofu/flux-bootstrap plan"
+
+[tasks."tofu:flux:apply"]
+description = "Apply Flux Bootstrap OpenTofu module"
+run = "tofu -chdir=tofu/flux-bootstrap apply -auto-approve"
+
+# --- OpenBao IaC Module ---
+[tasks."tofu:bao:init"]
+description = "Initialize OpenBao Production OpenTofu module"
+run = "tofu -chdir=tofu/openbao-iac/production init"
+
+[tasks."tofu:bao:plan"]
+description = "Plan OpenBao Production OpenTofu module"
+run = "tofu -chdir=tofu/openbao-iac/production plan"
+
+[tasks."tofu:bao:apply"]
+description = "Apply OpenBao Production OpenTofu module"
+run = "tofu -chdir=tofu/openbao-iac/production apply -auto-approve"
+
+# --- Global Code Hygiene ---
+[tasks."tofu:fmt"]
+description = "Format all OpenTofu files recursively"
+run = "tofu -chdir=tofu fmt -recursive"
+
+# ------------------------------------------------------------------------------
+# Shell Aliases (Shortcuts for Interactive Shells)
+# ------------------------------------------------------------------------------
+
+[shell_alias]
+# Flux shortcuts
+tfi = "mise run tofu:flux:init"
+tfp = "mise run tofu:flux:plan"
+tfa = "mise run tofu:flux:apply"
+
+# OpenBao shortcuts
+tbi = "mise run tofu:bao:init"
+tbp = "mise run tofu:bao:plan"
+tba = "mise run tofu:bao:apply"
+
+# Tasks Configuration
 [task_config]
 dir = "{{config_root}}"

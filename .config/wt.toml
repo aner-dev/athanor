@@ -1,11 +1,15 @@
 # # Project Configuration
+# .config/worktrunk.toml
+
+[hooks]
+pre-start = "cp {{ primary_worktree }}/.env {{ worktree }}/"
+
 #
 # Project configuration lets teams share repository-specific settings — hooks, dev server URLs, and other defaults. The file lives in `.config/wt.toml` and is typically checked into version control.
 #
 # To create a starter file with commented-out examples, run `wt config create --project`.
 #
 # ## Hooks
-#
 # Project hooks apply to this repository only. See `wt hook` (https://worktrunk.dev/hook/) for hook types, execution order, and examples.
 #
 # pre-start = "npm ci"

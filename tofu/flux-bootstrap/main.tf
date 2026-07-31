@@ -27,7 +27,7 @@ module "flux_operator_bootstrap" {
         private_key = tls_private_key.flux_key.private_key_openssh
         known_hosts = var.known_hosts
       }),
-      templatefile("${path.module}/templates/sops-secret.yaml.tpl", {
+      templatefile("${path.module}/templates/sops-age-secret.yaml.tpl", {
         age_private_key = var.age_private_key
       })
     ])

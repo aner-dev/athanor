@@ -5,5 +5,4 @@ metadata:
   namespace: flux-system
 type: Opaque
 stringData:
-  age.agekey: |
-    ${age_private_key}
+  age.agekey: "${age_private_key}"

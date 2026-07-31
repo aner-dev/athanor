@@ -1,5 +1,5 @@
 # infrastructure/controllers/victoriametrics/helm-repository.yaml
-apiVersion: source.toolkit.fluxcd.io/v1beta2
+apiVersion: source.toolkit.fluxcd.io/v1
 kind: OCIRepository
 metadata:
   name: victoriametrics-oci

@@ -15,7 +15,6 @@ spec:
     # 2. Talk to the pods it manages (The DBs)
     - toEndpoints:
         - matchLabels:
-            "k8s:io.kubernetes.pod.namespace": "*" # Or specific app namespaces
             app.kubernetes.io/managed-by: cloudnative-pg
   ingress:
     # 3. Forthcoming: Allow VictoriaMetrics to scrape metrics

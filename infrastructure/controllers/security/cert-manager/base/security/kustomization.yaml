@@ -3,7 +3,6 @@ kind: Kustomization
 
 resources:
   - externalsecret.yaml
-  - secrets/mkcert-root-ca-secret.yaml
   - issuers/cluster-issuer-cloudfare.yaml
   - issuers/cluster-issuer-desec-io.yaml
   - issuers/cluster-issuer-mkcert.yaml

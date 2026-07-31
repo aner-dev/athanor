@@ -52,6 +52,16 @@ TF_VAR_age_private_key = "{{ read_file(path=xdg_config_home ~ '/sops/age/flux-op
 TF_VAR_codeberg_token = "{{env.CODEBERG_TOKEN}}"
 GITEA_TOKEN = "{{env.CODEBERG_TOKEN}}"
 
+# mise tasks
+
+# ------------------------------------------------------------------------------
+# flux CLI
+# ------------------------------------------------------------------------------
+
+[tasks."flux:logs"]
+description = "Stream live Flux kustomize-controller logs for errors"
+run = "kubectl -n flux-system logs -f deployment/kustomize-controller --tail=50 | jq"
+
 # ------------------------------------------------------------------------------
 # OpenTofu Task Cookbook (Explicit Sub-Tasks)
 # ------------------------------------------------------------------------------
@@ -59,27 +69,33 @@ GITEA_TOKEN = "{{env.CODEBERG_TOKEN}}"
 # --- Flux Bootstrap Module ---
 [tasks."tofu:flux:init"]
 description = "Initialize Flux Bootstrap OpenTofu module"
+alias = "tfi"
 run = "tofu -chdir=tofu/flux-bootstrap init"
 
 [tasks."tofu:flux:plan"]
 description = "Plan Flux Bootstrap OpenTofu module"
+alias = "tfp"
 run = "tofu -chdir=tofu/flux-bootstrap plan"
 
 [tasks."tofu:flux:apply"]
 description = "Apply Flux Bootstrap OpenTofu module"
+alias = "tfa"
 run = "tofu -chdir=tofu/flux-bootstrap apply -auto-approve"
 
 # --- OpenBao IaC Module ---
 [tasks."tofu:bao:init"]
 description = "Initialize OpenBao Production OpenTofu module"
+alias = "tbi"
 run = "tofu -chdir=tofu/openbao-iac/production init"
 
 [tasks."tofu:bao:plan"]
 description = "Plan OpenBao Production OpenTofu module"
+alias = "tbp"
 run = "tofu -chdir=tofu/openbao-iac/production plan"
 
 [tasks."tofu:bao:apply"]
 description = "Apply OpenBao Production OpenTofu module"
+alias = "tba"
 run = "tofu -chdir=tofu/openbao-iac/production apply -auto-approve"
 
 # --- Global Code Hygiene ---

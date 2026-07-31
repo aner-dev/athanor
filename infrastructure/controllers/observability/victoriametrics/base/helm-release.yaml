@@ -5,14 +5,6 @@ metadata:
   namespace: victoriametrics
 spec:
   interval: 15m
-  chart:
-    spec:
-      chart: victoria-metrics-k8s-stack
-      version: "0.86"
-      sourceRef:
-        kind: OCIRepository
-        name: victoriametrics-oci
-        namespace: flux-system
   values:
     # 1. Global Block Configuration
     global:
@@ -29,11 +21,9 @@ spec:
         app.kubernetes.io/managed-by: flux
         # Functional Layer (Macro-segmentation for Cilium network security)
         athanor.io/network-zone: infra
-
     # Disable Upstream Alerting Rules (Incompatible with K3s Monolithic Layout)
     defaultRules:
       enabled: false
-
     # -- VM Operator Configuration --
     victoria-metrics-operator:
       enabled: true
@@ -56,25 +46,21 @@ spec:
         app.kubernetes.io/managed-by: flux
         # Functional / Capability Layer (Cilium eBPF Perimeter Isolation)
         athanor.io/network-zone: infra
-
       # Labels applied specifically to the Operator Pods themselves
       # (Ensures Cilium picks up the precise identity for endpoint routing policies)
       podLabels:
         app.kubernetes.io/part-of: athanor-core
         athanor.io/role: operator
         athanor.io/network-zone: infra
-
       # - VM operator RBAC --
       rbac:
         create: true # default `true`, explicitly declared just for clarity.
-
       # -- Pod's security context. Details are [here](https://kubernetes.io/docs/tasks/configure-pod-container/security-context/)
       podSecurityContext:
         enabled: true
         fsGroup: 2000
         runAsNonRoot: true
         runAsUser: 1000
-
       # -- Security context to be added to server pods
       securityContext:
         enabled: true
@@ -83,28 +69,23 @@ spec:
           drop:
             - ALL
         readOnlyRootFilesystem: true
-
       # -- VM Operator Deployment Strategy --
       strategy:
         type: RollingUpdate
         rollingUpdate:
           maxSurge: 1
           maxUnavailable: 0
-
       # Disable Helm-managed CRD injections since Flux handles them
       crds:
         enabled: false
-
       serviceMonitor:
         enabled: true
-
       # -- Admission Webhooks --
       admissionWebhooks:
         enabled: true
         annotations: {}
         policy: Ignore # Prevents cluster-wide deadlocks during cold cluster boot-ups
         keepTLSSecret: true
-
         # This block nests cleanly inside admissionWebhooks
         certManager:
           enabled: true
@@ -112,14 +93,12 @@ spec:
             group: cert-manager.io
             kind: ClusterIssuer
             name: local-mkcert-ca-issuer
-
       # Native Ecosystem Interoperability
       operator:
         # Keep this FALSE. It enables the VictoriaMetrics Operator to watch standard
         # Prometheus-Operator CRDs (like PrometheusRule or ServiceMonitor) and
         # automatically translate them into VictoriaMetrics custom objects.
         disable_prometheus_converter: false
-
         # Performance tuning for single-node Ryzen limits
         resources:
           requests:
@@ -128,9 +107,7 @@ spec:
           limits:
             cpu: "150m"
             memory: "128Mi"
-
       dnsPolicy: "" # `ClusterFirst` by default. the VM operator doesn't need to talk with the host.
-
       # NOTE: future `zot` container registry configuration (air-gapped)
       # configReloader:
       #   image:
@@ -138,7 +115,6 @@ spec:
       #     repository: victoriametrics/operator
       #     tag: config-reloader-v0.73.1 # Match your current operator version
       # NOTE: I'll use the built-in vm code for that (it's an analogous `stakater reloader` engine)
-
     # -- VM Grafana Dashboards --
     #TODO: both configs disabled until deploying grafana
     defaultDashboards:
@@ -149,11 +125,9 @@ spec:
       # Creates ConfigMaps (for Grafana sidecar) or GrafanaDashboard CRDs and VMRules directly in the cluster.
       # A new Job runs automatically whenever this config changes.
       enabled: true
-
     installCRDs: false
     createNamespace: false
     replicaCount: 1
-
     # -- DISABLED ENGINES & CRDs --
 
     # -- VMAlertmanager CR --
@@ -163,21 +137,18 @@ spec:
       labels: {}
       # -- VMAlertmanager annotations
       annotations: {}
-
     # -- Observability --
 
     # -- Grafana dependency chart configuration. For possible values refer [here](https://github.com/grafana-community/helm-charts/tree/main/charts/grafana#configuration)
     #NOTE: disabled until deploying grafana
     grafana:
       enabled: false
-
     # -- Disable Prometheus ServiceMonitor creation --
     serviceMonitor:
       enabled: false
     # -- prometheus node exporter --
     prometheus-node-exporter:
       enabled: false # handled through `infrastructure/controllers/observability/node-exporter/`
-
     # -- Kubelet & Node Scraping --
 
     # Keep the deployment active, but disable the implicit scraper
@@ -185,7 +156,6 @@ spec:
       enabled: true
       vmScrape:
         enabled: false
-
     # Disable all automatic scraping configurations
     # handled in `kubelet-scrapes.yaml`
     kubelet:
@@ -198,7 +168,6 @@ spec:
       enabled: false
     kubeProxy:
       enabled: false
-
     # -- Resource Management of the <X> --
     resources:
       requests:
@@ -207,14 +176,12 @@ spec:
       limits:
         cpu: "100m"
         memory: "64Mi"
-
     podSecurityContext:
       enabled: true
       runAsNonRoot: true
       runAsUser: 1000
       seccompProfile:
         type: RuntimeDefault
-
     securityContext:
       enabled: true
       allowPrivilegeEscalation: false
@@ -222,10 +189,12 @@ spec:
       capabilities:
         drop:
           - ALL
-
     livenessProbe:
       enabled: true
     readinessProbe:
       enabled: true
-
     priorityClassName: "infra-foundation"
+  chartRef:
+    kind: OCIRepository
+    name: victoriametrics-oci
+    namespace: flux-system

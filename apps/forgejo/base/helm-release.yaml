@@ -5,14 +5,10 @@ metadata:
   namespace: forgejo
 spec:
   interval: 15m
-  chart:
-    spec:
-      chart: forgejo
-      version: "17.1.3"
-      sourceRef:
-        kind: OCIRepository
-        name: forgejo-oci-chart
-        namespace: flux-system
+  chartRef:
+    kind: OCIRepository
+    name: forgejo-oci-chart
+    namespace: flux-system
   values:
     installCRDs: false
     createNamespace: false

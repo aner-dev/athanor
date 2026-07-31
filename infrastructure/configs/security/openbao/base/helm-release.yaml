@@ -4,7 +4,6 @@ metadata:
   name: openbao
   namespace: openbao
 spec:
-  # -- Helm Chart --
   chartRef:
     kind: OCIRepository
     name: openbao-chart

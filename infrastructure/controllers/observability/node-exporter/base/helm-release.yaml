@@ -6,20 +6,12 @@ metadata:
   namespace: node-exporter
 spec:
   interval: 1h
-  chart:
-    spec:
-      sourceRef:
-        kind: OCIRepository
-        name: prometheus-node-exporter
-        namespace: flux-system
-
   values:
     # -- Disabled Engines & Configuration --
     kubeRBACProxy:
       enabled: false
     tlsSecret:
       enabled: false
-
     prometheus: # Prometheus CRD creation; using VMNodeScrape instead
       monitor:
         enabled: false
@@ -27,18 +19,15 @@ spec:
       fixes:
         rapl: false
         slabinfo: false
-
     # -- Pod & Deployment Configuration --
     restartPolicy: always
     releaseLabel: false
-
     # --- Pod Security Settings ---
     securityContext:
       fsGroup: 65534
       runAsGroup: 65534
       runAsNonRoot: true
       runAsUser: 65534
-
     # --- Container-Specific Hardening ---
     containerSecurityContext:
       readOnlyRootFilesystem: true
@@ -47,7 +36,6 @@ spec:
           - SYS_TIME # Required for host timex (clock drift) collector
         drop:
           - ALL
-
     # --- Governance Layer ---
     commonLabels:
       athanor.io/environment: "lab"
@@ -56,7 +44,6 @@ spec:
       app.kubernetes.io/managed-by: "flux"
       app.kubernetes.io/part-of: "monitoring"
       app.kubernetes.io/name: "prometheus-node-exporter"
-
     # --- Functional & Capability Layer ---
     podLabels:
       app.kubernetes.io/name: "prometheus-node-exporter"
@@ -64,9 +51,7 @@ spec:
       athanor.io/role: "exporter"
       athanor.io/network-zone: "infra" # Enforces Cilium zero-trust eBPF firewalling
       athanor.io/scrape: "true" # Discovered by VictoriaMetrics agent
-
     daemonsetAnnotations: {}
-
     # --- Performance & Safety ---
     resources:
       limits:
@@ -75,27 +60,21 @@ spec:
       requests:
         cpu: 10m
         memory: 32Mi
-
     # --- Networking (Host Access) ---
     hostNetwork: true
     hostUsers: ~
     hostPID: true
     hostIPC: false
-
     # --- Host Mounts & Propagation ---
     hostRootFsMount:
       enabled: true
       mountPropagation: HostToContainer
-
     hostProcFsMount:
       mountPropagation: HostToContainer
-
     hostSysFsMount:
       mountPropagation: HostToContainer
-
     dnsPolicy: ClusterFirstWithHostNet
     priorityClassName: "infra-operations"
-
     service:
       enabled: true
       type: ClusterIP
@@ -104,14 +83,12 @@ spec:
       listenOnAllInterfaces: true
       annotations: {}
       internalTrafficPolicy: Local
-
     # --- Security & Documentation ---
     rbac:
       create: true
     serviceAccount:
       create: true
       automountServiceAccountToken: false
-
     # --- Collectors Configuration & Flags ---
     extraArgs:
       - --path.rootfs=/host/root
@@ -125,3 +102,7 @@ spec:
       - --no-collector.zfs
       - --collector.filesystem.mount-points-exclude=^/(dev|proc|sys|var/lib/docker/.+|var/lib/kubelet/pods/.+)($|/)
       - --collector.filesystem.fs-types-exclude=^(autofs|binfmt_misc|bpf|cgroup2?|configfs|debugfs|devpts|devtmpfs|fusectl|hugetlbfs|iso9660|mqueue|nsfs|overlay|proc|procfs|pstore|securityfs|selinuxfs|shm|sysfs|tmpfs|tracefs)$
+  chartRef:
+    kind: OCIRepository
+    name: prometheus-node-exporter
+    namespace: flux-system

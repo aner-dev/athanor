@@ -6,14 +6,10 @@ metadata:
 spec:
   releaseName: cnpg
   interval: 1h
-  # -- Helm Chart Configuration ---
-  chart:
-    spec:
-      chart: cloudnative-pg
-      version: "0.29.0"
-      sourceRef:
-        kind: OCIRepository
-        name: cnpg-oci
+  chartRef:
+    kind: OCIRepository
+    name: cnpg-oci-chart
+    namespace: flux-system
 
   install:
     createNamespace: false

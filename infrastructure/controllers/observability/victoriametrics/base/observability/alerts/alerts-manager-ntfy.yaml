@@ -29,28 +29,15 @@ spec:
   receivers:
     - name: "ntfy-critical"
       webhook_configs:
-        - url: "http://ntfy.ntfy.svc.cluster.local:8080/athanor-critical"
+        - url: "http://ntfy.ntfy.svc.cluster.local:8080/athanor-critical?priority=5&tags=rotating_light,fire&title=CRITICAL:%20Athanor%20System%20Alert"
           send_resolved: true
-          http_config:
-            headers:
-              Priority: "5"
-              Tags: "rotating_light,fire"
-              Title: "CRITICAL: Athanor System Alert"
 
     - name: "ntfy-system"
       webhook_configs:
-        - url: "http://ntfy.ntfy.svc.cluster.local:8080/athanor-system"
+        - url: "http://ntfy.ntfy.svc.cluster.local:8080/athanor-system?priority=3&tags=gear,kubernetes"
           send_resolved: true
-          http_config:
-            headers:
-              Priority: "3"
-              Tags: "gear,kubernetes"
 
     - name: "ntfy-services"
       webhook_configs:
-        - url: "http://ntfy.ntfy.svc.cluster.local:8080/athanor-services"
+        - url: "http://ntfy.ntfy.svc.cluster.local:8080/athanor-services?priority=2&tags=package"
           send_resolved: true
-          http_config:
-            headers:
-              Priority: "2"
-              Tags: "package"

@@ -9,6 +9,9 @@ resource "gitea_repository_key" "flux_deploy_key" {
   title      = "flux-bootstrap-athanor-cluster"
   key        = tls_private_key.flux_key.public_key_openssh
   read_only  = false
+  lifecycle {
+    ignore_changes = [key]
+  }
 }
 
 # 3. Flux Operator Bootstrap Module

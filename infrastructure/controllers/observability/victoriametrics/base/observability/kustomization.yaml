@@ -5,7 +5,6 @@ resources:
   - alerts/alerts-manager-ntfy.yaml
   - alerts/alerts-manager.yaml
   - alerts/alerts-rules-vmalert.yaml
-  - alerts/discord-alerts-config.yaml
   # Databases
   - databases/metrics-db-vmsingle.yaml
   # Engines

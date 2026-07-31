@@ -1,12 +1,10 @@
 # infrastructure/apps/linkding/alerts-config.yaml
+# apps/linkding/staging/alertmanager-config.yaml
 apiVersion: operator.victoriametrics.com/v1beta1
 kind: VMAlertmanagerConfig
 metadata:
-  name: linkding-alerts
+  name: linkding-alert-config
   namespace: linkding
 spec:
   route:
-    receiver: "discord-notifications" # Using the cluster-scoped receiver for now
-    matchers:
-      - app="linkding"
-    group_by: ["instance"]
+    receiver: "ntfy-notifications" # Updated from discord-notifications

@@ -4,7 +4,7 @@
 
 # --- PROVIDERS ---
 # Commit Status Provider (Pushes checkmarks/crosses to commits)
-apiVersion: notification.toolkit.fluxcd.io/v1beta3
+apiVersion: notification.toolkit.fluxcd.io/v1
 kind: Provider
 metadata:
   name: forgejo-commit-status
@@ -17,7 +17,7 @@ spec:
     name: forgejo-pat
 ---
 # PR Comment Provider (Updates persistent status comment inside Open Pull Requests)
-apiVersion: notification.toolkit.fluxcd.io/v1beta3
+apiVersion: notification.toolkit.fluxcd.io/v1
 kind: Provider
 metadata:
   name: forgejo-pr-comments
@@ -30,7 +30,7 @@ spec:
     name: forgejo-token
 ---
 # Alert Routing for Commit Status
-apiVersion: notification.toolkit.fluxcd.io/v1beta3
+apiVersion: notification.toolkit.fluxcd.io/v1
 kind: Alert
 metadata:
   name: forgejo-status-alerts
@@ -52,7 +52,7 @@ spec:
       name: "*"
 ---
 # Alert Routing for PR Comments
-apiVersion: notification.toolkit.fluxcd.io/v1beta3
+apiVersion: notification.toolkit.fluxcd.io/v1
 kind: Alert
 metadata:
   name: forgejo-comment-alerts

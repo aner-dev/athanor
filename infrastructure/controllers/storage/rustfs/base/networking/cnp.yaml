@@ -42,9 +42,7 @@ spec:
     - fromEndpoints:
         - matchLabels:
             app.kubernetes.io/name: blackbox-exporter
-          namespaceSelector:
-            matchLabels:
-              kubernetes.io/metadata.name: victoriametrics
+            io.kubernetes.pod.namespace: victoriametrics
       toPorts:
         - ports:
             - port: "9000"

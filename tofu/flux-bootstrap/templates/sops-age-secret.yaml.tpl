@@ -4,5 +4,5 @@ metadata:
   name: sops-age
   namespace: flux-system
 type: Opaque
-stringData:
-  keys.agekey: "${age_private_key}"
+data:
+  age.agekey: ${base64encode(trimspace(age_private_key))}

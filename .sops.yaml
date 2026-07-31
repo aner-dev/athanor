@@ -3,6 +3,4 @@ creation_rules:
   - path_regex: .*\.yaml$
     encrypted_regex: ^(data|stringData)$
     age: >-
-      age1q7jd7racnk2j9jpktgkvlvgyz2mdll424dd0prlzzc65q97lzsvqv9q74l,
-      age1mcrulh7q9sgx8kpp8fqv8ktmgarffp8rmre4t5f3cck7at29evnsskat65,
-      age1awc8zzu0u554z632ksf5cynrgtd2xhndagv7jzvlq4xv9nnxfucqw97j22
+      age1q7jd7racnk2j9jpktgkvlvgyz2mdll424dd0prlzzc65q97lzsvqv9q74l,age1mcrulh7q9sgx8kpp8fqv8ktmgarffp8rmre4t5f3cck7at29evnsskat65,age1awc8zzu0u554z632ksf5cynrgtd2xhndagv7jzvlq4xv9nnxfucqw97j22

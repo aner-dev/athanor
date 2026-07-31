@@ -33,12 +33,9 @@ spec:
           send_resolved: true
           http_config:
             headers:
-              - key: "Priority"
-                value: "5"
-              - key: "Tags"
-                value: "rotating_light,fire"
-              - key: "Title"
-                value: "CRITICAL: Athanor System Alert"
+              Priority: "5"
+              Tags: "rotating_light,fire"
+              Title: "CRITICAL: Athanor System Alert"
 
     - name: "ntfy-system"
       webhook_configs:
@@ -46,10 +43,8 @@ spec:
           send_resolved: true
           http_config:
             headers:
-              - key: "Priority"
-                value: "3"
-              - key: "Tags"
-                value: "gear,kubernetes"
+              Priority: "3"
+              Tags: "gear,kubernetes"
 
     - name: "ntfy-services"
       webhook_configs:
@@ -57,7 +52,5 @@ spec:
           send_resolved: true
           http_config:
             headers:
-              - key: "Priority"
-                value: "2"
-              - key: "Tags"
-                value: "package"
+              Priority: "2"
+              Tags: "package"

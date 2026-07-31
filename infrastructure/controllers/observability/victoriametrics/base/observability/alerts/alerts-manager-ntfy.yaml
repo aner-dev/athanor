@@ -6,10 +6,10 @@ metadata:
 spec:
   route:
     receiver: "ntfy-system" # Default fallback
-    groupBy: ["alertname", "namespace", "job"]
-    groupWait: "30s"
-    groupInterval: "5m"
-    repeatInterval: "12h"
+    group_by: ["alertname", "namespace", "job"]
+    group_wait: "30s"
+    group_interval: "5m"
+    repeat_interval: "12h"
     routes:
       # Route 1: Critical System & Storage Failures
       - receiver: "ntfy-critical"

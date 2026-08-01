@@ -1,9 +1,10 @@
 apiVersion: source.toolkit.fluxcd.io/v1
-kind: HelmRepository
+kind: OCIRepository
 metadata:
   name: headscale-operator
   namespace: flux-system
 spec:
   interval: 2h
-  type: oci
-  url: oci://ghcr.io/infradohq/headscale-operator/charts
+  url: oci://ghcr.io/infradohq/headscale-operator/charts/headscale-operator
+  ref:
+    tag: 0.5.0

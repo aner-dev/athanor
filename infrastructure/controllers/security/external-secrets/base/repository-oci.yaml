@@ -6,4 +6,5 @@ metadata:
 spec:
   interval: 2h
   url: oci://ghcr.io/external-secrets/charts/external-secrets
-  tag: 2.8.0
+  ref:
+    tag: 2.8.0

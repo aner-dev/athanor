@@ -16,17 +16,16 @@ spec:
     # 1. Core Infrastructure includes the local host API server endpoint for K3s (L3/L4)
     - toEntities: [host, remote-node, health]
 
-    # 2. Internal K8s DNS (service discovery)
+    # 2. Internal K8s DNS (Target CoreDNS by exact pod label in kube-system)
     - toEndpoints:
         - matchLabels:
             "k8s:io.kubernetes.pod.namespace": kube-system
-            "k8s:k8s-app": kube-dns
       toPorts:
         - ports:
             - port: "53"
               protocol: ANY
 
-    # 3. External DNS / Blocky (external resolution)
+    # 3. External DNS / Blocky
     - toEndpoints:
         - matchLabels:
             athanor.io/role: dns

@@ -1,0 +1,46 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: rustfs-bucket-bootstrap
+  namespace: rustfs
+  annotations:
+    # Optional: If using Helm hooks, run this right after RustFS installs
+    helm.sh/hook: post-install,post-upgrade
+    helm.sh/hook-delete-policy: hook-succeeded
+spec:
+  ttlSecondsAfterFinished: 300 # Cleans up the job pod automatically after 5 minutes
+  template:
+    metadata:
+      name: rustfs-bucket-bootstrap
+    spec:
+      restartPolicy: OnFailure
+      containers:
+        - name: aws-cli
+          image: amazon/aws-cli:2.15.0
+          command:
+            - /bin/sh
+            - -c
+            - |
+              ENDPOINT="http://rustfs.rustfs.svc.cluster.local:9000"
+
+              echo "Provisioning baseline S3 buckets according to ADR 0004..."
+              aws --endpoint-url $ENDPOINT s3 mb s3://backup-openbao-athanor || true
+              aws --endpoint-url $ENDPOINT s3 mb s3://backup-forgejo-athanor || true
+              aws --endpoint-url $ENDPOINT s3 mb s3://backup-longhorn-athanor || true
+
+              echo "Verification:"
+              aws --endpoint-url $ENDPOINT s3 ls
+          env:
+            # Inject credentials from your existing external secret
+            - name: AWS_ACCESS_KEY_ID
+              valueFrom:
+                secretKeyRef:
+                  name: rustfs-credentials
+                  key: access_key
+            - name: AWS_SECRET_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: rustfs-credentials
+                  key: secret_key
+            - name: AWS_DEFAULT_REGION
+              value: "us-east-1"

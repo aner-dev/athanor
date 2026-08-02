@@ -39,10 +39,10 @@ _.file = { path = ".env", redact = true }
 KUBECONFIG = "{{env.HOME}}/.kube/config"
 
 # OpenBao / Vault endpoints
+
 BAO_ADDR = "http://vault.vault.svc.cluster.local:8200"
 VAULT_ADDR = "http://vault.vault.svc.cluster.local:8200"
 TF_VAR_openbao_addr = "http://localhost:8200"
-
 # OpenTofu Local Secrets Injection - SCOPED TO FLUX AGE KEY
 TF_VAR_age_private_key = "{{ read_file(path=xdg_config_home ~ '/sops/age/flux-operator-athanor.txt') }}"
 # NOTE: removed `get_env`, it's unnecessary

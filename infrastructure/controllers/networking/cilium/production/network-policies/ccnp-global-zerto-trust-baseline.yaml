@@ -34,3 +34,12 @@ spec:
         - ports:
             - port: "53"
               protocol: ANY
+
+    # 4. CoreDNS Upstream Egress -> External Internet / World
+    # Required for CoreDNS to resolve external queries (e.g. 8.8.8.8, 1.1.1.1, Git repos)
+    - toEntities:
+        - world
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: ANY

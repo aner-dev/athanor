@@ -1,45 +1,41 @@
-apiVersion: "cilium.io/v2"
+apiVersion: cilium.io/v2
 kind: CiliumClusterwideNetworkPolicy
 metadata:
-  name: "global-zero-trust-baseline"
+  name: global-zero-trust-baseline
 spec:
-  description: "Universal Deny-All with Infrastructure Essentials (DNS & API)."
+  description: Universal Deny-All with Infrastructure Essentials (DNS & API).
   endpointSelector: {}
-
   ingress:
     - fromEntities:
         - host
         - remote-node
         - health
-
   egress:
-    # 1. Core Infrastructure includes the local host API server endpoint for K3s (L3/L4)
-    - toEntities: [host, remote-node, health]
-
-    # 2. Internal K8s DNS (Target CoreDNS by exact pod label in kube-system)
+    - toEntities:
+        - host
+        - remote-node
+        - health
+    # Rule 1: Allow DNS Egress to CoreDNS in kube-system
     - toEndpoints:
         - matchLabels:
-            "k8s:io.kubernetes.pod.namespace": kube-system
+            io.kubernetes.pod.namespace: kube-system
+            k8s-app: kube-dns
       toPorts:
         - ports:
             - port: "53"
               protocol: ANY
-    # 3. Allow intra-namespace & inter-controller traffic for Flux System
+          rules:
+            dns:
+              - matchPattern: "*"
+    # Rule 2: Custom DNS Role Matcher (if applicable)
     - toEndpoints:
         - matchLabels:
-            "k8s:io.kubernetes.pod.namespace": flux-system
-
-    # 3. External DNS / Blocky
-    - toEndpoints:
-        - matchLabels:
-            "k8s:athanor.io/role": dns
+            athanor.io/role: dns
       toPorts:
         - ports:
             - port: "53"
               protocol: ANY
-
-    # 4. CoreDNS Upstream Egress -> External Internet / World
-    # Required for CoreDNS to resolve external queries (e.g. 8.8.8.8, 1.1.1.1, Git repos)
+    # Rule 3: Allow upstream DNS to External (World)
     - toEntities:
         - world
       toPorts:

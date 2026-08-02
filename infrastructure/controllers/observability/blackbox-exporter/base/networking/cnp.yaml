@@ -1,0 +1,35 @@
+apiVersion: "cilium.io/v2"
+kind: CiliumNetworkPolicy
+metadata:
+  name: blackbox-exporter-isolation
+  namespace: observability
+spec:
+  description: "Enforce ingress scrape isolation from vmagent and egress probe capabilities across cluster and world"
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: blackbox-exporter
+  ingress:
+    # Allow vmagent to scrape metrics from blackbox-exporter on port 9115
+    - fromEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: vmagent
+          namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: observability
+              athanor.io/network-zone: management
+      toPorts:
+        - ports:
+            - port: "9115"
+              protocol: TCP
+
+      # NOTE: Uncomment only for pods with SPIRE identity. Host-network or external sources will fail.
+      # authentication:
+      #   mode: "required"
+  egress:
+    # 1. Probe ONLY internal workloads that explicitly opt-in via taxonomy label
+    - toEndpoints:
+        - matchLabels:
+            athanor.io/probe: "blackbox"
+    # 2. Probe external endpoints on the public internet (HTTP/HTTPS checks)
+    - toEntities:
+        - world

@@ -3,23 +3,3 @@ kind: Kustomization
 
 resources:
   - ../base
-  - external-secret.yaml
-
-labels:
-  - pairs:
-      environment: production
-    includeSelectors: false # Optional: Keeps Kustomize from breaking the existing Deployment selectors
-
-patches:
-  - target:
-      kind: Namespace
-      name: blocky
-    patch: |-
-      - op: add
-        path: /metadata/labels/pod-security.kubernetes.io~1enforce
-        value: restricted
-
-images:
-  - name: blocky
-    newName: ghcr.io/0xerr0r/blocky
-    newTag: v0.28.2

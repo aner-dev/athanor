@@ -24,6 +24,10 @@ spec:
         - ports:
             - port: "53"
               protocol: ANY
+    # 3. Allow intra-namespace & inter-controller traffic for Flux System
+    - toEndpoints:
+        - matchLabels:
+            "k8s:io.kubernetes.pod.namespace": flux-system
 
     # 3. External DNS / Blocky
     - toEndpoints:

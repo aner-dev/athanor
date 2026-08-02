@@ -3,7 +3,7 @@ kind: CiliumClusterwideNetworkPolicy
 metadata:
   name: global-zero-trust-baseline
 spec:
-  description: Universal Deny-All with Infrastructure Essentials (DNS & API).
+  description: Universal baseline allowing CoreDNS, K8s API, and Host communication.
   endpointSelector: {}
   ingress:
     - fromEntities:
@@ -15,7 +15,7 @@ spec:
         - host
         - remote-node
         - health
-    # Rule 1: Allow DNS Egress to CoreDNS in kube-system
+    # 1. Pure L3/L4 DNS Egress to CoreDNS (No L7 rules here!)
     - toEndpoints:
         - matchLabels:
             io.kubernetes.pod.namespace: kube-system
@@ -24,21 +24,6 @@ spec:
         - ports:
             - port: "53"
               protocol: ANY
-          rules:
-            dns:
-              - matchPattern: "*"
-    # Rule 2: Custom DNS Role Matcher (if applicable)
-    - toEndpoints:
-        - matchLabels:
-            athanor.io/role: dns
-      toPorts:
-        - ports:
-            - port: "53"
-              protocol: ANY
-    # Rule 3: Allow upstream DNS to External (World)
+    # 2. Universal K8s API Server Egress (Required for all cluster controllers)
     - toEntities:
-        - world
-      toPorts:
-        - ports:
-            - port: "53"
-              protocol: ANY
+        - kube-apiserver

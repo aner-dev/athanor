@@ -1,0 +1,22 @@
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: flux-system-perimeter
+  namespace: flux-system
+spec:
+  description: Allow Flux controllers to fetch Git repositories and OCI images over HTTPS.
+  endpointSelector:
+    matchExpressions:
+      - key: app.kubernetes.io/part-of
+        operator: In
+        values: ["flux"]
+  egress:
+    # Allow outbound HTTPS/HTTP to external Git (Codeberg) and Container Registries
+    - toEntities:
+        - world
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
+            - port: "80"
+              protocol: TCP

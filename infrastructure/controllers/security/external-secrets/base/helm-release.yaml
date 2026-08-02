@@ -113,6 +113,7 @@ spec:
     # Disable the native, redundant certificate workload
     certController: # cert-manager deployment bypasses this
       enabled: false
+    #TODO: the certController has a pod! shouldn't 'eso' workload have just 2 pods? it has 3 currently!
     # =========================================================================
     # Webhook Configuration (Root Key)
     # =========================================================================

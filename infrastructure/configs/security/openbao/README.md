@@ -1,3 +1,25 @@
+# OpenBao Security Architecture (`athanor` cluster)
+
+## Overview & Storage Architecture
+OpenBao is deployed using **Integrated Raft Storage** backed by Longhorn CSI PVCs. This eliminates external database bootstrap circularities while ensuring state consensus across cluster replicas.
+
+> 💡 **Architectural Decision Record:** For detailed rationale on integrated Raft consensus, non-downgradable schema protection, and disaster recovery topology, see [ADR 033: OpenBao Integrated Raft Storage and Pre-Upgrade Lifecycle Gate Strategy](../../../docs/adr/033-openbao-raft-storage-and-pre-upgrade-hook-strategy.md).
+
+## Backup & Upgrade Protection Matrix
+
+| Manifest Path | Purpose | Execution Trigger | Action |
+| :--- | :--- | :--- | :--- |
+| `base/storage/cronjob-scheduled-backup.yaml` | Routine Disaster Recovery | Daily at 3:00 AM (`0 3 * * *`) | Saves Raft snapshot and uploads to RustFS S3. |
+| `base/storage/job-pre-upgrade-hook.yaml` | Unskippable Deployment Gate | Helm `pre-upgrade` lifecycle hook | Executes pre-upgrade snapshot before pod rotation. Aborts Flux deployment on failure. |
+
+## Operational Commands
+
+### Manual Snapshot Verification
+To trigger a manual snapshot outside of automated schedules:
+```bash
+kubectl exec -n openbao openbao-0 -- bao operator raft snapshot save /tmp/manual-backup.snap
+```
+
 # Architectural Rule of Thumb for Openbao Athanor setup
 
 > **Platform Infrastructure (Engine, Storage, Listener, Audit Stdout)** $\longrightarrow$ **HelmRelease HCL**

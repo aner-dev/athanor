@@ -1,10 +1,11 @@
-resource "vault_auth_backend" "kubernetes" {
-  type = "kubernetes"
-  path = "kubernetes"
-}
+# tofu/openbao-iac/base/auth_kubernetes.tf
 
-resource "vault_kubernetes_auth_backend_config" "main" {
-  backend                = vault_auth_backend.kubernetes.path
-  kubernetes_host        = "https://kubernetes.default.svc.cluster.local:443"
-  disable_iss_validation = true
+# OpenBao Backup CronJob Role
+resource "vault_kubernetes_auth_backend_role" "backup_executor" {
+  backend                          = vault_auth_backend.kubernetes.path
+  role_name                        = "backup-executor"
+  bound_service_account_names      = ["openbao-backup-sa"]
+  bound_service_account_namespaces = ["openbao"]
+  token_policies                   = [vault_policy.backup_executor.name]
+  token_ttl                        = 3600
 }

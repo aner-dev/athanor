@@ -1,19 +1,6 @@
-# Enable JWT Auth Engine
-resource "vault_auth_backend" "jwt" {
-  type = "jwt"
-  path = "jwt"
-}
+# tofu/openbao-iac/base/auth_jwt_oidc.tf
 
-# Human Admin Policy & Authelia Role
-resource "vault_policy" "homelab_admin" {
-  name   = "homelab-admin"
-  policy = <<EOT
-path "*" {
-  capabilities = ["create", "read", "update", "delete", "list", "sudo"]
-}
-EOT
-}
-
+# Authelia Human OIDC Role
 resource "vault_jwt_auth_backend_role" "authelia_human" {
   backend               = vault_auth_backend.jwt.path
   role_name             = "authelia-human"
@@ -26,16 +13,7 @@ resource "vault_jwt_auth_backend_role" "authelia_human" {
   token_ttl             = 28800
 }
 
-# Forgejo CI Policy & Pipeline Role
-resource "vault_policy" "ci_deployer" {
-  name   = "ci-deployer"
-  policy = <<EOT
-path "secret/data/ci/*" {
-  capabilities = ["read", "list"]
-}
-EOT
-}
-
+# Forgejo CI JWT Role
 resource "vault_jwt_auth_backend_role" "forgejo_ci" {
   backend           = vault_auth_backend.jwt.path
   role_name         = "forgejo-ci"

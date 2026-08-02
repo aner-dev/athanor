@@ -15,11 +15,11 @@ spec:
           volumes:
             - name: snapshot-share
               emptyDir: {}
-          # Step 1 runs FIRST to completion
+
+          # Step 1: Export OpenBao Raft Snapshot
           initContainers:
             - name: snapshotter
               image: oci.openbao.org/openbao/openbao:latest
-              # Cleanly separate platform configurations from your script logic
               env:
                 - name: BAO_ADDR
                   value: "http://openbao-internal.openbao.svc.cluster.local:8200"
@@ -32,7 +32,7 @@ spec:
                 - name: snapshot-share
                   mountPath: /share
 
-          # Step 2 runs ONLY after Step 1 finishes cleanly
+          # Step 2: Upload Snapshot to Standardized S3 Path
           containers:
             - name: s3-uploader
               image: amazon/aws-cli:2.27.33
@@ -50,7 +50,7 @@ spec:
               command: ["/bin/sh", "-c"]
               args:
                 - >
-                  aws s3 cp /share/openbao-$(date +%F).snap s3://my-openbao-backups/ --endpoint-url http://rustfs.storage.svc.cluster.local:9000
+                  aws s3 cp /share/openbao-$(date +%F).snap s3://backup-openbao/snapshots/openbao-$(date +%F).snap --endpoint-url http://rustfs.storage.svc.cluster.local:9000
               volumeMounts:
                 - name: snapshot-share
                   mountPath: /share

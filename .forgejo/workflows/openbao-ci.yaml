@@ -1,0 +1,63 @@
+name: OpenBao Version Upgrade Guardrail
+
+on:
+  pull_request:
+    paths:
+      - "configs/security/openbao/**"
+
+jobs:
+  version-guardrail-check:
+    runs-on: docker
+    steps:
+      - name: Checkout Source Code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # Full history required to diff against main
+
+      - name: Detect OpenBao Image or Chart Bump
+        id: check_version
+        run: |
+          # Compare HelmRelease image tags between PR branch and main branch
+          OLD_TAG=$(git show origin/main:configs/security/openbao/base/helm-release.yaml | grep 'tag:' | awk '{print $2}' || true)
+          NEW_TAG=$(grep 'tag:' configs/security/openbao/base/helm-release.yaml | awk '{print $2}' || true)
+
+          echo "Old Version: $OLD_TAG"
+          echo "New Version: $NEW_TAG"
+
+          if [ "$OLD_TAG" != "$NEW_TAG" ] && [ -n "$OLD_TAG" ]; then
+            echo "version_bump=true" >> $GITHUB_OUTPUT
+            echo "old_version=$OLD_TAG" >> $GITHUB_OUTPUT
+            echo "new_version=$NEW_TAG" >> $GITHUB_OUTPUT
+          else
+            echo "version_bump=false" >> $GITHUB_OUTPUT
+          fi
+
+      - name: Verify Kustomize Manifests
+        run: |
+          # Ensure kustomize renders correctly without syntax or path errors
+          kustomize build configs/security/openbao/production/ > /dev/null
+
+      - name: Assert Pre-Upgrade Hook Job Exists
+        if: steps.check_version.outputs.version_bump == 'true'
+        run: |
+          # Guarantee that the pre-upgrade hook manifest is included in the build output
+          if ! kustomize build configs/security/openbao/production/ | grep -q "helm.sh/hook: pre-upgrade"; then
+            echo "::error::CRITICAL: OpenBao version bump detected, but job-pre-upgrade-hook.yaml is missing from Kustomize output!"
+            exit 1
+          fi
+          echo "::notice::Pre-upgrade snapshot hook verified in rendered manifest."
+
+      - name: Alert via ntfy (Pre-Merge Warning)
+        if: steps.check_version.outputs.version_bump == 'true'
+        env:
+          NTFY_URL: "http://ntfy.observability.svc.cluster.local:80/openbao-deployments"
+        run: |
+          OLD_V="${{ steps.check_version.outputs.old_version }}"
+          NEW_V="${{ steps.check_version.outputs.new_version }}"
+
+          curl -s \
+            -H "Title: OpenBao Version Upgrade Incoming" \
+            -H "Priority: high" \
+            -H "Tags: warning,openbao,gitops" \
+            -d "PR includes an OpenBao upgrade from ${OLD_V} to ${NEW_V}. Flux pre-upgrade Raft snapshot hook is active." \
+            $NTFY_URL || true

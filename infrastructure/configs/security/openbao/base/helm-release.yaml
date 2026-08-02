@@ -33,6 +33,13 @@ spec:
     server:
       enabled: true
 
+      # --- AUTOMATED UNSEAL ENVIRONMENT BINDING ---
+      # Placed at `server.extraEnvironmentVars` as required by the Helm chart
+      extraSecretEnvironmentVars:
+        - envName: BAO_UNSEAL_KEY
+          secretName: openbao-auto-unseal
+          secretKey: unseal-key
+
       # -- Image Version Pinning --
       image:
         repository: "ghcr.io/openbao/openbao"
@@ -42,10 +49,11 @@ spec:
       # --- STORAGE BACKEND (local-path) ---
       dataStorage:
         enabled: true
-        size: 10Gi
+        size: 15Gi
         storageClass: local-path
-        mountPath: "/openbao/data"
         accessMode: ReadWriteOnce
+        mountPath: "/openbao/data"
+        #TODO: establish & standardize `mountPath` pattern
 
       # --- CRITICAL GITOPS SAFETY LAYER ---
       persistentVolumeClaimRetentionPolicy:
@@ -62,7 +70,7 @@ spec:
       # Enhances structured log parsing for VictoriaMetrics Logs / Loki
       logFormat: "json"
 
-      # Platform resource limits to safeguard our 32GB single-node instance
+      # Platform resource limits focused on a 32GB single-node instance
       resources:
         requests:
           memory: "256Mi"
@@ -82,7 +90,7 @@ spec:
       affinity: null
 
       networkPolicy:
-        enabled: false # deactivate automatic creation of `NetworkPolicy` resource (Use `CiliumNetworkPolicy` instead)
+        enabled: false # deactivate automatic creation of `NetworkPolicy` resource (Cilium)
 
       # --- Automated Safe Configuration Checksums for GitOps ---
       configAnnotation: true
@@ -103,8 +111,7 @@ spec:
         type: ClusterIP
         port: 8200
         targetPort: 8200
-        # allow the active service to instantly map targets before long readiness checks finish:
-        publishNotReadyAddresses: true
+        publishNotReadyAddresses: false
         instanceSelector: true
 
         # --- 1. Main `openbao` Service Labeling (`openbao-active`)---
@@ -132,16 +139,10 @@ spec:
             athanor.io/role: "vault-internal-backbone"
             athanor.io/network-zone: "infra"
 
-        extraEnvironmentVars:
-          - name: BAO_UNSEAL_KEY
-            valueFrom:
-              secretKeyRef:
-                name: openbao-auto-unseal
-                key: unseal-key
       # --- High Availability (HA) server mode ---
       ha:
         enabled: true
-        replicas: 3 # 3 pod replicas is the standard minimum declared by openbao
+        replicas: 1
         disruptionBudget: # disable PDB: single-node homelab focused
           enabled: false
         apiAddr: null
@@ -149,9 +150,8 @@ spec:
         raft:
           enabled: true
           setNodeId: true
-          # --- STRUCTURAL HCL ENGINE CONFIGURATION ---
           config: |
-            ui = true
+            ui = true  # Enables internal UI engine on port 8200 for HTTPRoute
 
             listener "tcp" {
               address = "[::]:8200"
@@ -163,33 +163,29 @@ spec:
               }
             }
 
-            # Engine changed from "file" to "raft" to support 3 replicas safely
             storage "raft" {
               path = "/openbao/data"
+
+              # Automated discovery across K8s StatefulSet replicas via headless service
+              retry_join {
+                leader_api_addr = "http://openbao-0.openbao-internal:8200"
+              }
+              retry_join {
+                leader_api_addr = "http://openbao-1.openbao-internal:8200"
+              }
+              retry_join {
+                leader_api_addr = "http://openbao-2.openbao-internal:8200"
+              }
             }
 
             service_registration "kubernetes" {}
 
-            # --- TOKEN SYSTEM SECURITY TUNING ---
             token_lookup_max_concurrency = 100
-
-            # Enforces a hard boundary on token lifespans across the whole cluster
-            default_max_token_ttl = "720h" # 30 days maximum life for any non-root token
+            default_max_token_ttl = "720h"
 
             telemetry {
-              prometheus_retention_time = "30s" # activate internal prometheus aggregation agent
+              prometheus_retention_time = "30s"
               disable_hostname = true
-            }
-
-            # =========================================================================
-            # AUDIT ENGINE LAYERING
-            # =========================================================================
-            audit "file" "file_stdout" {
-              description = "Production stdout audit log for cloud-native telemetry"
-              options = {
-                file_path            = "/dev/stdout"
-                elide_list_responses = "true"
-              }
             }
 
       # =========================================================================
@@ -211,3 +207,4 @@ spec:
       enabled: false
     ui:
       enabled: false # I've declared on the HCL code block above
+

@@ -1,58 +1,51 @@
-# tofu/openbao/base/apps_user_creds.tf
-
-# --- Forgejo Unique Secret Generators ---
-resource "random_password" "forgejo_admin" {
-  length  = 24
-  special = false
+# Enable JWT Auth Engine
+resource "vault_auth_backend" "jwt" {
+  type        = "jwt"
+  path        = "jwt"
+  description = "JWT/OIDC authentication engine for humans and CI pipelines"
 }
 
-resource "random_password" "forgejo_db" {
-  length           = 32
-  special          = true
-  override_special = "!#%*()-_=+[]{}:?"
+# Human Admin Policy & Authelia Role
+resource "vault_policy" "homelab_admin" {
+  name   = "homelab-admin"
+  policy = <<EOT
+path "*" {
+  capabilities = ["create", "read", "update", "delete", "list", "sudo"]
+}
+EOT
 }
 
-resource "random_password" "forgejo_token" {
-  length  = 48
-  special = false
+resource "vault_jwt_auth_backend_role" "authelia_human" {
+  backend               = vault_auth_backend.jwt.path
+  role_name             = "authelia-human"
+  role_type             = "oidc"
+  oidc_scopes           = ["openid", "profile", "email", "groups"]
+  bound_audiences       = ["openbao-client-id"]
+  user_claim            = "preferred_username"
+  allowed_redirect_uris = ["https://openbao.yourdomain.com/ui/vault/auth/oidc/oidc/callback"]
+  token_policies        = [vault_policy.homelab_admin.name]
+  token_ttl             = 28800
 }
 
-resource "random_password" "forgejo_key" {
-  length  = 64
-  special = false
+resource "vault_policy" "ci_deployer" {
+  name   = "ci-deployer"
+  policy = <<EOT
+path "secret/data/ci/*" {
+  capabilities = ["read", "list"]
+}
+EOT
 }
 
-resource "vault_kv_secret_v2" "forgejo" {
-  mount               = vault_mount.kvv2.path
-  name                = "apps/forgejo/production"
-  delete_all_versions = true
-
-  data_json = jsonencode({
-    "admin_password" = random_password.forgejo_admin.result
-    "db_password"    = random_password.forgejo_db.result
-    "internal_token" = random_password.forgejo_token.result
-    "secret_key"     = random_password.forgejo_key.result
+resource "vault_jwt_auth_backend_role" "forgejo_ci" {
+  backend           = vault_auth_backend.jwt.path
+  role_name         = "forgejo-ci"
+  role_type         = "jwt"
+  bound_audiences   = ["https://openbao.yourdomain.com"]
+  user_claim        = "sub"
+  bound_claims_type = "string"
+  bound_claims = jsonencode({
+    repository = "athanor/homelab"
   })
-}
-
-# --- Linkding Unique Secret Generators ---
-resource "random_password" "linkding_admin" {
-  length  = 24
-  special = false
-}
-
-resource "random_password" "linkding_db" {
-  length  = 32
-  special = false
-}
-
-resource "vault_kv_secret_v2" "linkding" {
-  mount               = vault_mount.kvv2.path
-  name                = "apps/linkding/production"
-  delete_all_versions = true
-
-  data_json = jsonencode({
-    "admin_password" = random_password.linkding_admin.result
-    "db_password"    = random_password.linkding_db.result
-  })
+  token_policies = [vault_policy.ci_deployer.name]
+  token_ttl      = 3600
 }

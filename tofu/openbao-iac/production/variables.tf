@@ -1,11 +1,8 @@
-# tofu/openbao/production/variables.tf
 variable "openbao_addr" {
   type        = string
   description = "The URL for the OpenBao server"
-  # You can keep the default in base, but declaring it here allows 
-  # you to override it in production/terraform.tfvars if needed.
+  default     = "http://openbao.openbao.svc.cluster.local:8200"
 }
-
 
 variable "codeberg_token" {
   type        = string
@@ -13,3 +10,9 @@ variable "codeberg_token" {
   description = "Personal access token generated via Codeberg settings."
 }
 
+variable "app_secrets" {
+  type        = map(map(string))
+  sensitive   = true
+  description = "Map of secret paths and payloads to populate OpenBao KV v2 dynamically."
+  default     = {}
+}

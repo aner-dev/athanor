@@ -1,0 +1,53 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: openbao-pre-upgrade-snapshot
+  namespace: openbao
+  annotations:
+    "helm.sh/hook": pre-upgrade
+    "helm.sh/hook-delete-policy": hook-succeeded
+    "helm.sh/hook-weight": "-5"
+spec:
+  template:
+    spec:
+      serviceAccountName: openbao-backup-sa
+      restartPolicy: Never
+      volumes:
+        - name: snapshot-share
+          emptyDir: {}
+      initContainers:
+        - name: snapshotter
+          image: oci.openbao.org/openbao/openbao:latest
+          env:
+            - name: BAO_ADDR
+              value: "http://openbao-internal.openbao.svc.cluster.local:8200"
+          command: ["/bin/sh", "-c"]
+          args:
+            - >
+              export BAO_TOKEN=$(bao write -field=token auth/kubernetes/login jwt=$(cat /var/run/secrets/kubernetes.io/serviceaccount/token) role=backup-executor);
+              bao operator raft snapshot save /share/openbao-pre-upgrade-$(date +%F_%H%M%S).snap;
+          volumeMounts:
+            - name: snapshot-share
+              mountPath: /share
+
+      containers:
+        - name: s3-uploader
+          image: amazon/aws-cli:2.27.33
+          env:
+            - name: AWS_ACCESS_KEY_ID
+              valueFrom:
+                secretKeyRef:
+                  name: rustfs-credentials
+                  key: access-key
+            - name: AWS_SECRET_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: rustfs-credentials
+                  key: secret-key
+          command: ["/bin/sh", "-c"]
+          args:
+            - >
+              aws s3 cp /share/openbao-pre-upgrade-*.snap s3://my-openbao-backups/pre-upgrades/ --endpoint-url http://rustfs.storage.svc.cluster.local:9000
+          volumeMounts:
+            - name: snapshot-share
+              mountPath: /share

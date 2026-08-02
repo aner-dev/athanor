@@ -28,7 +28,7 @@ spec:
     # 3. External DNS / Blocky
     - toEndpoints:
         - matchLabels:
-            athanor.io/role: dns
+            "k8s:athanor.io/role": dns
       toPorts:
         - ports:
             - port: "53"

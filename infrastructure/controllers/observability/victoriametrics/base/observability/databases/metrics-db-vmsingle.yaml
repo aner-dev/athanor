@@ -4,22 +4,26 @@ metadata:
   name: athanor-metrics-db
   namespace: victoriametrics
   labels:
-    app.kubernetes.io/part-of: athanor-core
+    app.kubernetes.io/name: vmsingle
+    app.kubernetes.io/part-of: victoriametrics
     app.kubernetes.io/managed-by: flux
     athanor.io/environment: production
     athanor.io/owner: aner
     athanor.io/criticality: tier-1
 spec:
   # --- TARGET ACQUISITION & GOVERNANCE ---
-  # scan EVERY cluster namespace for any victoriametrics CRDs
-  # Ensures this instance automatically discovers all scrapes without manual selectors
   selectAllByDefault: true
 
   podMetadata:
     labels:
-      app.kubernetes.io/part-of: athanor-core
-      athanor.io/role: database
-      athanor.io/network-zone: infra
+      app.kubernetes.io/name: "vmsingle"
+      app.kubernetes.io/component: "database"
+      app.kubernetes.io/part-of: "victoriametrics"
+      athanor.io/role: "database"
+      athanor.io/environment: "production"
+      athanor.io/criticality: "tier-1"
+      athanor.io/owner: "aner"
+      athanor.io/network-zone: "observability"
 
   image:
     repository: victoriametrics/victoria-metrics
@@ -37,20 +41,33 @@ spec:
         storage: 20Gi
     storageClassName: local-path
 
+  # --- DECLARATIVE FOSS BACKUP CONFIGURATION ---
+  vmBackup:
+    acceptInsecureS3: true # Set to true if local RustFS uses HTTP/self-signed certs
+    destination: "s3://victoriametrics-backups/vmsingle"
+
+    # Backup Schedule (Cron Syntax: e.g., Daily at 2 AM)
+    concurrency: 1
+    snapshotCreateURL: "http://localhost:8428/snapshot/create"
+
+    # Credentials injected via ESO Secret
+    credentialsSecret:
+      name: vmbackup-s3-credentials
+      key: RUSTFS_S3_CONFIG # Contains AWS_ACCESS_KEY_ID & AWS_SECRET_ACCESS_KEY block
+
   # --- RUNTIME PARAMETERS & ENGINE TUNING ---
   extraArgs:
-    # Safely reference the environment variable injected below
     snapshotAuthKey: "$(VM_SNAPSHOT_AUTH_KEY)"
     dedup.minScrapeInterval: 30s
 
   # --- SECURE CREDENTIALS INJECTION ---
-  # Replaced invalid 'vmConfigs' with the official API field
   extraEnvs:
     - name: VM_SNAPSHOT_AUTH_KEY
       valueFrom:
         secretKeyRef:
           name: vm-auth-credentials
           key: VM_SNAPSHOT_AUTH_KEY
+  #TODO: recap & study this snapshot logic
 
   # --- RESOURCE MANAGEMENT ---
   resources:

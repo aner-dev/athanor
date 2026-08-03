@@ -9,13 +9,18 @@ spec:
     matchLabels:
       app.kubernetes.io/name: openbao
   ingress:
-    # 1. Allow internal clients across cluster zones to reach OpenBao API
+    # 1. Allow internal client apps and ESO to query OpenBao API
     - fromEndpoints:
         - matchLabels:
             athanor.io/network-zone: "apps"
           namespaceSelector:
             matchLabels:
               athanor.io/network-zone: "apps"
+        - matchLabels:
+            app.kubernetes.io/name: external-secrets
+          namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: "external-secrets"
       toPorts:
         - ports:
             - port: "8200"
@@ -32,7 +37,14 @@ spec:
             - port: "8201"
               protocol: TCP
   egress:
-    # Dedicated internal egress: Allow CoreDNS resolution only (Zero external internet egress)
+    # 1. Allow OpenBao to reach K8s API server for auth token reviews
+    - toEntities:
+        - kube-apiserver
+      toPorts:
+        - ports:
+            - port: "6443"
+              protocol: TCP
+    # 2. Allow CoreDNS resolution
     - toEndpoints:
         - matchLabels:
             k8s-app: kube-dns
@@ -43,3 +55,6 @@ spec:
         - ports:
             - port: "53"
               protocol: UDP
+          rules:
+            dns:
+              - matchPattern: "*"

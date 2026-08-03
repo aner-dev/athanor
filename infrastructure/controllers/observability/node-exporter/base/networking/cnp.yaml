@@ -1,0 +1,27 @@
+apiVersion: "cilium.io/v2"
+kind: CiliumNetworkPolicy
+metadata:
+  name: node-exporter-isolation
+  namespace: observability
+spec:
+  description: "Enforce custom isolation, ingress, and dedicated egress for node-exporter"
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: node-exporter
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: "vmagent"
+          namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: "victoriametrics"
+              athanor.io/network-zone: "observability"
+      toPorts:
+        - ports:
+            - port: "9100"
+              protocol: TCP
+
+      # NOTE: mTLS: Uncomment only for pods with SPIRE identity. Host-network or external sources will fail.
+      # authentication:
+      #   mode: "required"
+  egress: []

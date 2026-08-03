@@ -1,0 +1,45 @@
+apiVersion: "cilium.io/v2"
+kind: CiliumNetworkPolicy
+metadata:
+  name: openbao-isolation
+  namespace: openbao
+spec:
+  description: "Enforce custom isolation, ingress, and dedicated egress for openbao"
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: openbao
+  ingress:
+    # 1. Allow internal clients across cluster zones to reach OpenBao API
+    - fromEndpoints:
+        - matchLabels:
+            athanor.io/network-zone: "apps"
+          namespaceSelector:
+            matchLabels:
+              athanor.io/network-zone: "apps"
+      toPorts:
+        - ports:
+            - port: "8200"
+              protocol: TCP
+    # 2. Allow Raft peer cluster synchronization within openbao namespace
+    - fromEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: openbao
+          namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: "openbao"
+      toPorts:
+        - ports:
+            - port: "8201"
+              protocol: TCP
+  egress:
+    # Dedicated internal egress: Allow CoreDNS resolution only (Zero external internet egress)
+    - toEndpoints:
+        - matchLabels:
+            k8s-app: kube-dns
+          namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: "kube-system"
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: UDP

@@ -6,14 +6,10 @@ metadata:
 spec:
   # --- Helm Chart Spec ---
   interval: 1h
-  chart:
-    spec:
-      chart: cilium
-      version: "1.19.*"
-      sourceRef:
-        kind: HelmRepository
-        name: cilium
-        namespace: flux-system
+  chartRef:
+    kind: OCIRepository
+    name: cilium-oci-chart
+    namespace: flux-system
 
   install:
     createNamespace: false
@@ -40,6 +36,14 @@ spec:
     podLabels:
       athanor.io/role: "agent"
       athanor.io/network-zone: "infra"
+
+    # --- Cilium Agent Observability ---
+    prometheus:
+      enabled: true
+      port: 9962 # enable metrics/ port for VM scraping
+      serviceMonitor:
+        enabled: false
+
     # -- Cilium Agent Resource Management --
     resources:
       limits:
@@ -65,12 +69,12 @@ spec:
     debug:
       enabled: false # switch to "true" in debugging workflows.
 
-    # --- Load Balancer Class ---
+    # --- Load Balancer Configuration ---
     loadBalancer:
-      enabled: true
-      # Tells Cilium to assume control of LoadBalancer type Services.
-      # When leaved empty, it defaults to managing all LB services.
-      # I think that declaring it explicitly is safer for GitOps though.
+      acceleration: disabled
+      serviceTopology: false
+      l7:
+        backend: disabled
 
     # --- Security Relevant Labels ---
     # Signalling the eBPF agent which prefixes to use for identity hashing.
@@ -100,6 +104,10 @@ spec:
       mode: "cluster-pool" # default kubernetes host-scope mode but controlled by cilium
       operator:
         clusterPoolIPv4PodCIDRList: ["10.42.0.0/16"]
+        clusterPoolIPv4MaskSize:
+          16
+          # This Allocates the entire /16 CIDR (65,534 available pod IPs) to the single node
+          # instead of capping it at a default /24 (254 IPs per node allocation block).
     routingMode: native # non-UDP encapsulation for pod-to-pod connectivity on `eth0`
     autoDirectNodeRoutes: true # make all the nodes of the cluster network of pods and its CIDRs
     ipv4NativeRoutingCIDR: "10.42.0.0/16"
@@ -182,7 +190,7 @@ spec:
       prometheus:
         enabled: true
         port: 9963
-        metricsService: true # <-- CRITICAL: Creates the K8s Service required by VMServiceScrape
+        metricsService: true # Creates the K8s Service required by VMServiceScrape
         serviceMonitor:
           enabled: false # Kept false to avoid creating unused Prometheus CRDs
 
@@ -219,15 +227,23 @@ spec:
     # --- Service Mesh ---
     l7Proxy: true
 
-    # Envoy proxy
+    # Envoy proxy (Gateway API kind: Gateway resource)
     envoy:
       enabled: true
       log:
         format: "[%Y-%m-%d %T.%e][%t][%l][%n] [%g:%#] %v"
+      prometheus:
+        enabled: true
+        port: 9964
+        serviceMonitor:
+          enabled: false
 
     # Hubble (Observability)
     hubble:
       enabled: true
+      #NOTE: `arr stack`
+      # Expanded ring buffer capacity for P2P/torrent traffic spikes
+      eventBufferCapacity: "16383"
       # -- TLS configuration for Hubble --
       tls:
         enabled: true
@@ -238,6 +254,20 @@ spec:
             group: cert-manager.io
             kind: ClusterIssuer
             name: local-mkcert-ca-issuer
+
+      # --- Tactical Control-Plane Debugging ---
+      # Emits K8s v1.Events directly onto Pod objects when network policies or auth drop packets.
+      # UTILITY: Allows instant 'kubectl describe pod <name>' debugging without needing external log tools.
+      dropEventEmitter:
+        enabled: false
+        # --- Minimum time between emitting same events.
+        interval: 2m
+        # --- Drop reasons to emit events for.
+        # ref: https://docs.cilium.io/en/stable/_api/v1/flow/README/#dropreason
+        reasons:
+          - auth_required
+          - policy_denied
+
       # -- Hubble Observability & Metrics --
       metrics:
         enabled:
@@ -259,6 +289,9 @@ spec:
         serviceMonitor:
           enabled: false
 
+      # Hubble is listening on port 4244.
+      listenAddress: ":4244"
+
       # -- Hubble Peer Service --
       peerservice:
         targetport: 4244
@@ -267,6 +300,7 @@ spec:
       # -- Hubble Relay Service --
       relay:
         enabled: true
+        replicas: 1
         rollOutPods: true
         resources:
           limits:
@@ -311,36 +345,158 @@ spec:
           type: ClusterIP
         listenHost: ""
         listenPort: "4245"
+
         # -- Relay TLS --
         tls:
           # Let Cilium handle the internal back-end mTLS automatically
           # via the global hubble.tls.auto.enabled: true flag.
           # I leave these empty to avoid manual secret management.
           client:
-            existingSecret: ""
+            existingSecret: "" # Left empty; auto-provisioned by cert-manager
           server:
             enabled: false # Let Traefik/Gateway handle public TLS
-            mtls: false
-          # -- Hubble Relay Service Observability --
-          prometheus:
-            enabled: true
-            port: 9966
-            serviceMonitor:
-              enabled: true # Required for VictoriaMetrics to auto-discover the target
-          # -- Hubble Relay Service Debugging Tools --
-          gops:
-            enabled: true
-            port: 9893
-          pprof:
-            enabled: false # Keep off for security and performance
-          # -- Hubble Relay Service Logs --
-          logOptions:
-            format: "json"
-            level: "info"
+
+        # -- Hubble Relay Service Observability --
+        prometheus:
+          enabled: true
+          port: 9966
+          serviceMonitor:
+            enabled: true # Required for VictoriaMetrics to auto-discover the target
+
+        # -- Hubble Relay Service Debugging Tools --
+        gops:
+          enabled: true
+          port: 9893
+        pprof:
+          enabled: false # Keep off for security and performance
+
+        # -- Hubble Relay Service Logs --
+        logOptions:
+          format: "json"
+          level: "info"
 
       # -- Hubble UI --
       ui:
         enabled: true
+        standalone: false # deploy hubble UI in `integrated mode`
+
+        # Top-level Deployment labels
+        labels:
+          app.kubernetes.io/name: "hubble-ui"
+          app.kubernetes.io/instance: "cilium-production"
+          app.kubernetes.io/part-of: "cilium"
+          athanor.io/role: "observability"
+          athanor.io/environment: "production"
+          athanor.io/criticality: "tier-1"
+          athanor.io/owner: "aner"
+
+        # Pod-level labels (Crucial for Cilium Endpoint Identity & CNP targeting!)
+        podLabels:
+          # Identity Layer
+          app.kubernetes.io/name: "hubble-ui"
+          app.kubernetes.io/component: "ui"
+          app.kubernetes.io/part-of: "cilium"
+          athanor.io/role: "observability"
+
+          # Security & Governance Layer
+          athanor.io/environment: "production"
+          athanor.io/criticality: "tier-1"
+          athanor.io/owner: "aner"
+          athanor.io/network-zone: "infra"
+
+        # PodDisruptionBudget: Disabled for single-node cluster (athanor)
+        podDisruptionBudget:
+          enabled: false
+
+        rollOutPods: false # Roll out Hubble-ui pods automatically when configmap is updated.
+        replicas: 1
+        baseUrl: "/"
+        tls:
+          client:
+            existingSecret: "" # Left empty; auto-provisioned by cert-manager
+
+        # -- Node Configuration --
+        affinity: {}
+        topologySpreadConstraints: []
+        nodeSelector:
+          kubernetes.io/os: linux
+        tolerations: []
+
+        # -- hubble UI priority class --
+        priorityClassName: "infra-operations"
+
+        # -- Hubble UI Service --
+        service:
+          type: ClusterIP
+          annotations: {}
+          labels:
+            app.kubernetes.io/name: "hubble-ui"
+            app.kubernetes.io/component: "ui-service"
+            app.kubernetes.io/part-of: "cilium"
+            athanor.io/environment: "production"
+            athanor.io/criticality: "tier-1"
+            athanor.io/role: "observability"
+            athanor.io/network-zone: "infra"
+            athanor.io/owner: "aner"
+
+        # -- Hubble UI Backend Container --
+        backend:
+          securityContext:
+            allowPrivilegeEscalation: false
+
+          # Enable health checking for pod lifecycle reliability
+          livenessProbe:
+            enabled: true
+          readinessProbe:
+            enabled: true
+
+          # Explicit resource boundaries for athanor single-node cluster
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
+
+        # -- Hubble UI Frontend Container --
+        #
+        frontend:
+          securityContext:
+            allowPrivilegeEscalation: false
+
+          # -- Resource Management --
+          resources:
+            requests:
+              cpu: 20m
+              memory: 32Mi
+            limits:
+              cpu: 200m
+              memory: 128Mi
+
+          server:
+            ipv6:
+              enabled: false
+
+        # -- write logs on disk to vector/greptimedb logging observability setup --
+        #TODO: future (& powerful) Long-Term Telemetry Pipeline (Vector + GreptimeDB)
+        #NOTE: `dynamic` mode over `static` seems to be better & the way to go
+        #  export:
+        #    static:
+        #      enabled: false
+        #  dynamic:
+        #    enabled: true
+        #    config:
+        #      createConfigMap: true
+        #      configMapName: cilium-flowlog-config
+        #      content:
+        #        - name: vector-flow-exporter
+        #          filePath: "/var/run/cilium/hubble/events.log"
+        #          fileMaxSizeMb: 20
+        #          fileMaxBackups: 3
+        #          fileCompress: false
+        # -- Emit v1.Events related to pods on detection of packet drops.
+        #    This feature is alpha, please provide feedback at https://github.com/cilium/cilium/issues/33975.
 
     # Wireguard
     encryption:

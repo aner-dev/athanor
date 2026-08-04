@@ -1,8 +1,8 @@
 apiVersion: "cilium.io/v2"
 kind: CiliumNetworkPolicy
 metadata:
-  name: node-exporter-isolation
-  namespace: observability
+  name: node-cnp
+  namespace: node-exporter
 spec:
   description: "Enforce custom isolation, ingress, and dedicated egress for node-exporter"
   endpointSelector:
@@ -20,8 +20,7 @@ spec:
         - ports:
             - port: "9100"
               protocol: TCP
-
-      # NOTE: mTLS: Uncomment only for pods with SPIRE identity. Host-network or external sources will fail.
-      # authentication:
-      #   mode: "required"
+              # NOTE: mTLS: Uncomment only for pods with SPIRE identity. Host-network or external sources will fail.
+              # authentication:
+              #   mode: "required"
   egress: []

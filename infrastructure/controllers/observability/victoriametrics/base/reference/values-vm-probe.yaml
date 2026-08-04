@@ -1,98 +1,188 @@
-# yaml-values.reference.md
-# Reference configuration architecture matching VictoriaMetrics VMProbeSpec parameters.
-# Treat this as a comprehensive values blueprint for custom Helm charts or local configurations.
+# ==============================================================================
+# VictoriaMetrics VMProbe Reference Configuration
+# API Version: operator.victoriametrics.com/v1beta1
+# Kind: VMProbe
+# Description: Defines probing targets (HTTP, TCP, DNS, ICMP) to be executed
+#              via a prober (e.g., Blackbox Exporter).
+# ==============================================================================
 
-vmProbeSpec:
-  # -- (Required) The job name assigned to scraped metrics by default.
-  jobName: "blackbox-probe-standard"
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMProbe
 
-  # -- (Required) The module to use for probing specifying how to probe the target.
-  # Example: http_2xx, tcp_connect, dns_udp, etc.
-  module: "http_2xx"
+metadata:
+  # (Required) Unique name for the VMProbe instance
+  name: app-probe
+  # (Optional) K8s namespace where the CRD is deployed
+  namespace: default
+  # (Optional) Metadata labels following cluster taxonomy
+  labels:
+    app.kubernetes.io/name: app
+    app.kubernetes.io/managed-by: flux
+    athanor.io/role: app
+    athanor.io/probe: "blackbox"
 
-  # -- (Required) Specification for the prober to use for probing targets.
-  # The prober.URL parameter is required. Targets cannot be probed if left empty.
+spec:
+  # ============================================================================
+  # 1. CORE PROBE PARAMETERS
+  # ============================================================================
+
+  # (Required) Job name assigned to scraped metrics by default
+  jobName: "blackbox-app"
+
+  # (Required) Probing module configured in the Blackbox Exporter (e.g., http_2xx, tcp_connect, dns_udp, icmp)
+  module: http_2xx
+
+  # (Required) Specification for the prober endpoint (Blackbox Exporter)
   vmProberSpec:
-    url: "blackbox-exporter.observability.svc.cluster.local:9115"
-    scheme: "http"
-    path: "/probe"
+    # (Required) URL of the Blackbox Exporter endpoint
+    url: blackbox-exporter.blackbox-exporter.svc.cluster.local:9115
+    # (Optional) Scheme to connect to the prober (default: http)
+    scheme: http
+    # (Optional) Path on the prober to trigger checks (default: /probe)
+    path: /probe
 
-  # -- (Required) Targets defines a set of static and/or dynamically discovered targets to be probed using the prober.
-  targets:
-    staticConfig:
-      targets: []
-    kubernetes: []
+  # (Optional) Interval between probe checks (e.g., 30s, 1m)
+  interval: 30s
 
-  # -- (Optional) Interval at which metrics should be scraped.
-  interval: "30s"
+  # (Optional) Timeout after which the probe scrape is ended
+  scrapeTimeout: 5s
 
-  # -- (Optional) ScrapeInterval is the same as Interval and has priority over it. One of scrape_interval or interval can be used.
-  scrape_interval: "30s"
+  # (Optional) Same as interval; takes priority if both are specified
+  # scrape_interval: 30s
 
-  # -- (Optional) Timeout after which the scrape is ended.
-  scrapeTimeout: "5s"
-
-  # -- (Optional) HTTP scheme to use for scraping.
-  scheme: "http"
-
-  # -- (Optional) HTTP path to scrape for metrics.
-  path: "/metrics"
-
-  # -- (Optional) Optional HTTP URL parameters as key-value arrays.
-  params: {}
-    # target: ["https://codeberg.org"]
-
-  # -- (Optional) ProxyURL eg http://proxyserver:2195 Directs scrapes to proxy through this endpoint.
-  proxyURL: ""
-
-  # -- (Optional) FollowRedirects controls redirects for scraping.
-  follow_redirects: false
-
-  # -- (Optional) HonorLabels chooses the metric’s labels on collisions with target labels.
-  honorLabels: false
-
-  # -- (Optional) HonorTimestamps controls whether vmagent or vmsingle respects the timestamps present in scraped data.
+  # (Optional) Respect timestamps present in scraped data (default: true)
   honorTimestamps: true
 
-  # -- (Optional) MaxScrapeSize defines a maximum size of scraped data for a job.
-  max_scrape_size: ""
+  # (Optional) Choose metric's labels on collisions with target labels
+  honorLabels: false
 
-  # -- (Optional) SampleLimit defines per-scrape limit on number of scraped samples that will be accepted.
-  sampleLimit: 0
+  # ============================================================================
+  # 2. TARGET DEFINITIONS
+  # ============================================================================
 
-  # -- (Optional) SeriesLimit defines per-scrape limit on number of unique time series a single target can expose during all the scrapes on the time window of 24h.
-  seriesLimit: 0
+  # (Required) Defines static and/or dynamically discovered targets to probe
+  targets:
+    # --------------------------------------------------------------------------
+    # Dynamic Kubernetes Targets (Recommended)
+    # --------------------------------------------------------------------------
+    kubernetes:
+      - # (Required) K8s role for service discovery: service, ingress, pod, node
+        role: service
 
-  # -- (Optional) ScrapeClass defined scrape class to apply.
-  scrapeClass: ""
+        # (Required) Selector for target K8s namespaces
+        namespaceSelector:
+          matchNames:
+            - "default"
 
-  # -- (Optional) Authorization with http header Authorization.
-  authorization: {}
-    # type: "Bearer"
-    # credentials: ""
+        # (Required) Label selector to target specific K8s resources
+        selector:
+          matchLabels:
+            app.kubernetes.io/name: "app"
+            athanor.io/probe: "blackbox"
 
-  # -- (Optional) BasicAuth allow an endpoint to authenticate over basic authentication.
-  basicAuth: {}
-    # username: ""
-    # password: ""
+        # (Required) Relabeling rules applied during service discovery
+        relabelingConfigs: []
+          # - action: replace
+          #   sourceLabels: [__meta_kubernetes_service_name]
+          #   targetLabel: service
 
-  # -- (Optional) File to read bearer token for scraping targets.
-  bearerTokenFile: ""
+    # --------------------------------------------------------------------------
+    # Static Targets
+    # --------------------------------------------------------------------------
+    # static:
+    #   # (Required) Explicit list of target URLs or hosts to probe
+    #   targets:
+    #     - "https://example.com"
+    #     - "1.1.1.1:53"
+    #   # (Required) Labels assigned to all metrics generated from these targets
+    #   labels:
+    #     environment: production
+    #   # (Required) Relabeling rules applied to static target samples
+    #   relabelingConfigs: []
 
-  # -- (Optional) Secret to mount to read bearer token for scraping targets. Must be in the same namespace as the scrape object and accessible by the operator.
-  bearerTokenSecret: {}
-    # name: ""
-    # key: ""
+    # DEPRECATED TARGETS (v0.68.0+ -> Removed in v0.71.0):
+    # ingress: {}       # Use 'targets.kubernetes' with role: ingress instead
+    # staticConfig: {}  # Use 'targets.static' instead
 
-  # -- (Optional) OAuth2 defines auth configuration.
-  oauth2: {}
+  # ============================================================================
+  # 3. ADVANCED PROBE OPTIONS & LIMITS
+  # ============================================================================
 
-  # -- (Optional) TLSConfig configuration to use when scraping the endpoint.
-  tlsConfig: {}
-    # insecureSkipVerify: false
+  # (Optional) Additional HTTP URL parameters to append to the probe request
+  # params:
+  #   target: ["example.com"]
 
-  # -- (Optional) MetricRelabelConfigs to apply to samples after scrapping.
+  # (Optional) Target labels to keep on metrics
+  targetLabels:
+    - instance
+
+  # (Optional) Relabeling configurations to apply to samples after scraping
   metricRelabelConfigs: []
 
-  # -- (Optional) VMScrapeParams defines VictoriaMetrics specific scrape parameters.
-  vm_scrape_params: {}
+  # (Optional) Maximum size of scraped data allowed for a job
+  # max_scrape_size: "10MB"
+
+  # (Optional) Limit on number of scraped samples accepted per scrape
+  # sampleLimit: 1000
+
+  # (Optional) Limit on number of unique time series exposed within 24h
+  # seriesLimit: 5000
+
+  # (Optional) Scrape class name to apply to this probe
+  # scrapeClass: "default"
+
+  # ============================================================================
+  # 4. AUTHENTICATION & TLS CONFIGURATION
+  # ============================================================================
+
+  # (Optional) Controls HTTP redirects for scrapes
+  follow_redirects: true
+
+  # (Optional) HTTP Proxy URL to route scrapes through
+  # proxyURL: "http://proxyserver:2195"
+
+  # (Optional) Basic Authentication configuration
+  # basicAuth:
+  #   username:
+  #     name: probe-auth-secret
+  #     key: username
+  #   password:
+  #     name: probe-auth-secret
+  #     key: password
+
+  # (Optional) Bearer Token file path
+  # bearerTokenFile: "/var/run/secrets/kubernetes.io/serviceaccount/token"
+
+  # (Optional) Bearer Token Secret reference (Must be in same namespace)
+  # bearerTokenSecret:
+  #   name: probe-token-secret
+  #   key: token
+
+  # (Optional) HTTP Authorization Header configuration
+  # authorization:
+  #   type: Bearer
+  #   credentials:
+  #     name: auth-secret
+  #     key: token
+
+  # (Optional) OAuth2 authentication configuration
+  # oauth2:
+  #   clientId:
+  #     secretKeyRef:
+  #       name: oauth-secret
+  #       key: client_id
+  #   clientSecret:
+  #     name: oauth-secret
+  #     key: client_secret
+  #   tokenUrl: "https://auth.example.com/oauth/token"
+
+  # (Optional) TLS settings when communicating with prober or targets
+  # tlsConfig:
+  #   insecureSkipVerify: false
+  #   ca:
+  #     secretKeyRef:
+  #       name: tls-secret
+  #       key: ca.crt
+
+  # (Optional) VictoriaMetrics-specific scrape parameters
+  # vm_scrape_params: {}

@@ -1,0 +1,28 @@
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMServiceScrape
+metadata:
+  name: hubble-metrics-scrape
+  namespace: cilium
+  labels:
+    athanor.io/scrape-target: service
+spec:
+  selector:
+    matchLabels:
+      k8s-app: hubble-metrics
+  endpoints:
+    - port: hubble-metrics
+      path: /metrics
+      interval: 30s
+      honorLabels: true
+      relabelConfigs:
+        - targetLabel: job
+          replacement: hubble-metrics
+          action: replace
+        - sourceLabels: [__meta_kubernetes_pod_name]
+          targetLabel: instance
+          action: replace
+        - sourceLabels: [__meta_kubernetes_namespace]
+          targetLabel: kubernetes_namespace
+          action: replace
+      # NOTE: metricRelabelConfigs drop rule intentionally omitted here
+      # to keep flow drops/DNS metrics intact without accidental filtering

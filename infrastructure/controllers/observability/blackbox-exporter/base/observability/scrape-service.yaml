@@ -1,0 +1,28 @@
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMServiceScrape
+metadata:
+  name: blackbox-exporter-scrape
+  namespace: blackbox-exporter
+  labels:
+    athanor.io/scrape-target: service
+    athanor.io/role: exporter
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: blackbox-exporter
+  endpoints:
+    - port: http
+      path: /metrics
+      interval: 30s
+      scrapeTimeout: 10s
+      honorLabels: true
+      relabelConfigs:
+        - targetLabel: job
+          replacement: blackbox-exporter
+          action: replace
+        - sourceLabels: [__meta_kubernetes_pod_name]
+          targetLabel: instance
+          action: replace
+        - sourceLabels: [__meta_kubernetes_namespace]
+          targetLabel: kubernetes_namespace
+          action: replace

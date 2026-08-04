@@ -1,0 +1,30 @@
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMProbe
+metadata:
+  name: reloader-probe
+  namespace: kube-system
+  labels:
+    app.kubernetes.io/name: reloader
+    app.kubernetes.io/managed-by: flux
+    athanor.io/role: system
+spec:
+  jobName: "blackbox-reloader"
+  module: tcp_connect
+  vmProberSpec:
+    url: blackbox-exporter.observability.svc.cluster.local:9115
+    scheme: http
+    path: /probe
+  interval: 30s
+  scrapeTimeout: 5s
+  honorTimestamps: true
+  targets:
+    kubernetes:
+      - role: service
+        namespaceSelector:
+          matchNames:
+            - "kube-system"
+        selector:
+          matchLabels:
+            app.kubernetes.io/name: "reloader"
+  targetLabels:
+    - instance

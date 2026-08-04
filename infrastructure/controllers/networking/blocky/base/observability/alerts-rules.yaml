@@ -1,0 +1,37 @@
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMRule
+metadata:
+  name: blocky-rules
+  namespace: blocky
+  labels:
+    app.kubernetes.io/name: blocky
+    app.kubernetes.io/managed-by: flux
+    athanor.io/rule: "true"
+spec:
+  groups:
+    - name: blocky.alerts
+      interval: 30s
+      labels:
+        alertgroup: networking
+      rules:
+        # 1. DNS Service Liveness
+        - alert: BlockyDown
+          expr: |
+            up{job="blocky"} == 0
+          for: 2m
+          labels:
+            severity: critical
+          annotations:
+            summary: "Blocky DNS Resolver is offline"
+            description: "Blocky instance in namespace blocky is unreachable. Cluster DNS resolution may be degraded."
+
+        # 2. Blackbox DNS UDP Probe Failure
+        - alert: BlockyDNSProbeFailed
+          expr: |
+            probe_success{job="blackbox-blocky"} == 0
+          for: 1m
+          labels:
+            severity: critical
+          annotations:
+            summary: "Blocky DNS UDP synthetic probe failing"
+            description: "Blackbox exporter failed to execute UDP DNS queries against Blocky service for over 1 minute."

@@ -13,7 +13,6 @@ labels:
     pairs:
       app.kubernetes.io/name: node-exporter
       app.kubernetes.io/component: node-exporter
-      app.kubernetes.io/part-of: platform-foundation
       app.kubernetes.io/instance: node-exporter-production
       app.kubernetes.io/managed-by: flux
       athanor.io/role: infra

@@ -18,5 +18,6 @@ labels:
       app.kubernetes.io/part-of: "platform-security"
       app.kubernetes.io/instance: "openbao-production"
       app.kubernetes.io/managed-by: "flux"
-      athanor.io/role: "vault"
+      athanor.io/role: "secret-management"
       athanor.io/delivery-method: "gitops"
+      athanor.io/protocol: "vault-api"

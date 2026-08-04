@@ -1,7 +1,7 @@
 apiVersion: "cilium.io/v2"
 kind: CiliumNetworkPolicy
 metadata:
-  name: ${CONTROLLER_NAME}-internal-policy
+  name: ${CONTROLLER_NAME}-cnp
   namespace: ${NAMESPACE}
 spec:
   endpointSelector: {} # Applies to all pods in the namespace

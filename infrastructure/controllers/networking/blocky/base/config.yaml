@@ -1,25 +1,18 @@
-# Prioritizing modern TLS and explicit IP versioning
-minTlsServeVersion: 1.3
 connectIPVersion: v4
 
 # --- Ports & Addresses ---
-# relying on the Gateway API persona model:
-# The Infrastructure Provider defines where the 'river' starts.
+# Relying on Gateway API & Headscale for transport security:
+# Blocky handles unencrypted internal DNS (:53) and HTTP metrics (:4000).
 ports:
   dns: 53
-  tls: 853
   http: 4000 # Used for Prometheus metrics & REST API
-  https: 443 # Used for DoH (DNS over HTTPS)
-certFile: /etc/blocky/certs/tls.crt
-keyFile: /etc/blocky/certs/tls.key
 
 # --- Logging Configuration ---
-# JSON/Structured logging
 log:
   level: info
-  format: json # pipe logs to Loki/Grafana
+  format: json # Pipe logs to Loki/Grafana
   timestamp: true
-  privacy: false # Set to 'true' only if I need to hide the DNS history from logs
+  privacy: false # Set to 'true' only if hiding DNS history from logs is required
 
 clientLookup:
   upstream: 10.96.0.10 # CoreDNS Service IP
@@ -44,31 +37,30 @@ upstreams:
       - velocity
 
     velocity:
-      - https://1.1.1.1/dns-query # cloudflare
-      - https://9.9.9.9/dns-query # quad9
+      - https://1.1.1.1/dns-query # Cloudflare
+      - https://9.9.9.9/dns-query # Quad9
     privacy:
-      - https://all.dns.mullvad.net/dns-query # [sweden, gothenburg]
-      - https://dns.quad9.net/dns-query # [switzerland]
-      - https://doh.libredns.gr/dns-query # [greek]
-      - https://protected.canadianshield.cira.ca/dns-query # [canada]
+      - https://all.dns.mullvad.net/dns-query # [Sweden, Gothenburg]
+      - https://dns.quad9.net/dns-query # [Switzerland]
+      - https://doh.libredns.gr/dns-query # [Greece]
+      - https://protected.canadianshield.cira.ca/dns-query # [Canada]
     default:
       - https://base.dns.mullvad.net/dns-query
       - https://adblock.dns.mullvad.net/dns-query
-      - https://doh.libredns.gr/noads #
+      - https://doh.libredns.gr/noads
       - https://desec.io/dns-query
 
   strategy: random
 
 # BOOTSTRAP: Solves the "Chicken & Egg" loop for DoH.
 bootstrapDns:
-  - https://1.1.1.1/dns-query # Use a reliable, fast Anycast IP to find the privacy upstreams
+  - https://1.1.1.1/dns-query # Use a reliable, fast Anycast IP to find privacy upstreams
   - 8.8.8.8
 
 # --- INTERNAL CLUSTER FORWARDING ---
 conditional:
   fallbackUpstream: false # Tight security: don't ask Google for internal names
   mapping:
-    # TODO: Update this mapping if CoreDNS handles internal pod/service discovery for your custom domain
     cluster.local: 10.96.0.10
     athanor.local: 10.96.0.10
     # Reverse DNS for Pods (Important for clientLookup)
@@ -78,10 +70,8 @@ conditional:
 customDNS:
   customTTL: 1h
   mapping:
-    # TODO: Replace 'athanor.local' with your personalized domain/TLD (e.g., athanor.home.arpa or cypherpunk.station)
-    # Note: Blocky automatically resolves all subdomains (e.g., *.athanor.local) to this IP.
-    athanor.local: 192.168.1.192
-    # this point to the Cilium LoadBalancer IP (*.athanor.local FQDNs convention)
+    # Matches the Cilium LoadBalancer IP set in the HelmRelease
+    athanor.local: 192.168.1.195
 
 # =========================================================
 # GLOBAL POLICIES (Security & Observability)
@@ -91,6 +81,7 @@ blocking:
   blackLists:
     ads:
       - https://raw.githubusercontent.com/StevenBlack/hosts/master/hosts
+      #TODO: check if adding more blackLists is a good idea
   clientGroupsBlock:
     default:
       - ads
@@ -100,25 +91,20 @@ blocking:
 caching:
   minTime: 5m
   maxTime: 30m
-  prefetching: true # Senior choice: keeps your favorite sites "warm"
+  prefetching: true # Keeps frequent domains fresh in cache
   prefetchThreshold: 5
   prefetchExpires: 2h
 
 # --- OBSERVABILITY LAYER ---
-# Note: Ensure your 'ports' section has an 'http' port defined (usually 4000)
 prometheus:
   enable: true
   path: /metrics
 
-# --- STATEFUL LAYER ---
-# cache database
-# Skip Redis for now to keep the architecture lean.
-
 # --- QUERY LOGGING ---
 queryLog:
-  type: console # Keep it lean: logs go to stdout for 'kubectl logs'
+  type: console # Logs go to stdout for 'kubectl logs' / Loki
   fields:
-    - clientName # Since we set up clientLookup, this is very useful!
+    - clientName
     - question
     - responseReason
     - duration

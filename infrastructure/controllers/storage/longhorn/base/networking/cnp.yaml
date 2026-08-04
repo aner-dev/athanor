@@ -1,7 +1,7 @@
 apiVersion: "cilium.io/v2"
 kind: CiliumNetworkPolicy
 metadata:
-  name: ingress-longhorn-internal
+  name: longhorn-cnp
   namespace: longhorn-system
 spec:
   endpointSelector:

@@ -1,17 +1,6 @@
-# Empty CNP Manifest Templates
-
-| Target File Path | Primary Ingress / Egress Rules |
-| :--- | :--- |
-| `infrastructure/ingress/blocky/base/cnp.yaml` | Ingress: DNS (53/UDP+TCP) from cluster. Egress: Upstream DNS to World. |
-| `apps/forgejo-runner/base/networking/cnp.yaml` | Egress: Forgejo instance, K8s API server, and World (for job fetching/deps). |
-| `infrastructure/controllers/observability/node-exporter/base/networking/cnp.yaml` | Ingress: Scrape port (9100/TCP) from `victoriametrics`. |
-| `infrastructure/controllers/observability/black-exporter/base/networking/cnp.yaml` | Ingress: Probe port (9115/TCP) from `victoriametrics`. Egress: Cluster & World. |
-| `infrastructure/configs/security/openbao/base/networking/cnp.yaml` | Ingress: Vault API (8200/TCP) from `external-secrets` & App pods. |
-| `infrastructure/controllers/system/atlas/base/networking/cnp.yaml` | Egress: Postgres database endpoints & K8s API server. |
-| `apps/observability/ntfy/base/networking/cnp.yaml` | Ingress: Alertmanager / HTTP (80/TCP) from cluster. Egress: Push providers (World). |
-
----
-
+#TODO:
+- k3s debugging:
+  - `traefik LoadBalancer service` is active on `k3s`
 # homelab future improvements & ideas 
 - nvim autocompletion but with `images` for pkm system 
 - anki & flashcards system deployment

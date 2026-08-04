@@ -1,7 +1,7 @@
 apiVersion: "cilium.io/v2"
 kind: CiliumNetworkPolicy
 metadata:
-  name: ingress-cnpg-from-apps
+  name: cloudnative-pg-cnp
   namespace: cnpg-system
 spec:
   description: "Allow CNPG operator to manage clusters and expose metrics."

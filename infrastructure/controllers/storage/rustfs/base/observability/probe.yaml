@@ -1,0 +1,30 @@
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMProbe
+metadata:
+  name: rustfs-probe
+  namespace: rustfs
+  labels:
+    app.kubernetes.io/name: rustfs
+    app.kubernetes.io/managed-by: flux
+    athanor.io/role: storage
+spec:
+  jobName: "blackbox-rustfs"
+  module: http_2xx
+  vmProberSpec:
+    url: blackbox-exporter.observability.svc.cluster.local:9115
+    scheme: http
+    path: /probe
+  interval: 30s
+  scrapeTimeout: 5s
+  honorTimestamps: true
+  targets:
+    kubernetes:
+      - role: service
+        namespaceSelector:
+          matchNames:
+            - "rustfs"
+        selector:
+          matchLabels:
+            app.kubernetes.io/name: "rustfs"
+  targetLabels:
+    - instance

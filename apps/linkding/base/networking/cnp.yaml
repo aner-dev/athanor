@@ -1,7 +1,7 @@
 apiVersion: "cilium.io/v2"
 kind: CiliumNetworkPolicy
 metadata:
-  name: ingress-linkding-from-traefik
+  name: linkding-cnp
   namespace: linkding
 spec:
   description: "App-specific networking isolation and mTLS enforcement for linkding"
@@ -12,16 +12,19 @@ spec:
     # 1. Allow the Gateway (User Traffic)
     - fromEndpoints:
         - matchLabels:
-            athanor.io/gateway-zone: internal
+            app.kubernetes.io/name: cilium-envoy
+          namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+              athanor.io/network-zone: internal
       toPorts:
         - ports: [{ port: "9090", protocol: TCP }]
-    # 2. Allow VictoriaMetrics (Scraping Traffic)
+    # 2. Allow VictoriaMetrics / Observability Scraping
     - fromEndpoints:
         - matchLabels:
             athanor.io/network-zone: observability
       toPorts:
         - ports: [{ port: "9090", protocol: TCP }]
-
   egress:
     # 1. Allow Database access
     - toEndpoints:
@@ -31,7 +34,7 @@ spec:
         - ports:
             - port: "5432"
               protocol: TCP
-    # 2. Allow Inbound Web Scraping (DNS is inherited from CCNP automatically)
+    # 2. Allow Outbound Web Scraping (DNS inherited via CCNP)
     - toEntities:
         - world
       toPorts:

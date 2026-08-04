@@ -1,0 +1,29 @@
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMProbe
+metadata:
+  name: cert-manager-probe
+  namespace: cert-manager
+  labels:
+    athanor.io/role: security # Taxonomy v3.2 for security infrastructure
+spec:
+  jobName: "blackbox-cert-manager"
+  module: tcp_connect # Probes TCP connectivity on cert-manager service
+  vmProberSpec:
+    url: blackbox-exporter.observability.svc.cluster.local:9115
+    scheme: http
+    path: /probe
+  interval: 30s
+  scrapeTimeout: 5s
+  honorTimestamps: true
+  targets:
+    kubernetes:
+      - role: service
+        namespaceSelector:
+          matchNames:
+            - "cert-manager"
+        selector:
+          matchLabels:
+            app.kubernetes.io/name: "cert-manager"
+            app.kubernetes.io/component: "controller"
+  targetLabels:
+    - instance

@@ -1,8 +1,10 @@
 apiVersion: operator.victoriametrics.com/v1beta1
 kind: VMServiceScrape
 metadata:
-  name: cert-manager
+  name: cert-manager-scrape
   namespace: cert-manager
+  labels:
+    athanor.io/scrape-target: service # VMAgent serviceScrapeSelector to discover this CRD
 spec:
   selector:
     matchLabels:
@@ -11,3 +13,15 @@ spec:
     - port: metrics
       path: /metrics
       interval: 30s
+      honorLabels: true
+      relabelConfigs:
+        - targetLabel: job
+          replacement: cert-manager
+          action: replace
+        - sourceLabels: [__meta_kubernetes_pod_name]
+          targetLabel: instance
+          action: replace
+        - sourceLabels: [__meta_kubernetes_namespace]
+          targetLabel: kubernetes_namespace
+          action: replace
+      # NOTE: metricRelabelConfigs omitted to retain Go runtime metrics for security controller debugging

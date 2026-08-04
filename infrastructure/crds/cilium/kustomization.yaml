@@ -33,7 +33,6 @@ resources:
 
 labels:
   - pairs:
-      app.kubernetes.io/part-of: platform-foundation
       app.kubernetes.io/component: api-schemas
       app.kubernetes.io/managed-by: flux
       app.kubernetes.io/name: cilium

@@ -1,0 +1,26 @@
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMRule
+metadata:
+  name: reloader-rules
+  namespace: kube-system
+  labels:
+    app.kubernetes.io/name: reloader
+    app.kubernetes.io/managed-by: flux
+    athanor.io/rule: "true"
+spec:
+  groups:
+    - name: reloader.alerts
+      interval: 30s
+      labels:
+        alertgroup: system
+      rules:
+        # Controller Availability Alert
+        - alert: ReloaderDown
+          expr: |
+            up{job="reloader"} == 0
+          for: 3m
+          labels:
+            severity: critical
+          annotations:
+            summary: "Stakater Reloader is unreachable"
+            description: "The Stakater Reloader controller pod has been down or unreachable for over 3 minutes. ConfigMap/Secret reloads will not trigger."

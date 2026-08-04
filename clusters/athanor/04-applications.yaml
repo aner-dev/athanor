@@ -22,7 +22,6 @@ spec:
       name: sops-age
   commonMetadata:
     labels:
-      app.kubernetes.io/part-of: platform-foundation
       app.kubernetes.io/component: applications
       app.kubernetes.io/managed-by: flux
       athanor.io/environment: production

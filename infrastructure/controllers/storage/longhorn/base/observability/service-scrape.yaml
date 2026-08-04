@@ -1,0 +1,28 @@
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMServiceScrape
+metadata:
+  name: longhorn-backend-scrape
+  namespace: longhorn-system
+  labels:
+    # Matched by VMAgent's serviceScrapeSelector
+    athanor.io/scrape-target: service
+spec:
+  selector:
+    matchLabels:
+      app: longhorn-manager # Matches Longhorn's internal backend service label
+  endpoints:
+    - port: manager # Correct port name matching longhorn-backend service
+      path: /v1/metrics
+      interval: 30s
+      honorLabels: true
+      relabelConfigs:
+        - targetLabel: job
+          replacement: longhorn-backend
+          action: replace
+        - sourceLabels: [__meta_kubernetes_pod_name]
+          targetLabel: instance
+          action: replace
+        - sourceLabels: [__meta_kubernetes_namespace]
+          targetLabel: kubernetes_namespace
+          action: replace
+      # NOTE: metricRelabelConfigs dropped here to retain Go runtime metrics for storage engine debugging

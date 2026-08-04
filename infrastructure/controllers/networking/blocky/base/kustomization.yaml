@@ -1,10 +1,13 @@
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 
+namespace: blocky
+
 resources:
   - namespace.yaml
   - helm-release.yaml
-  - helm-repository.yaml
+  - networking/cnp.yaml
+  - networking/route-http.yaml
 
 configMapGenerator:
   - name: blocky-config
@@ -12,10 +15,17 @@ configMapGenerator:
       - config.yaml
 
 generatorOptions:
-  disableNameSuffixHash: false
+  disableNameSuffixHash: true
 
-# Apply common metadata
 labels:
-  - pairs:
+  - includeSelectors: false
+    pairs:
+      # Kubernetes Recommended Labels
       app.kubernetes.io/name: blocky
-      app.kubernetes.io/part-of: athanor-infrastructure
+      app.kubernetes.io/component: dns-resolver
+      app.kubernetes.io/part-of: athanor-dns
+      app.kubernetes.io/instance: blocky-production
+      app.kubernetes.io/managed-by: flux
+      # Custom Athanor Cluster Domain Labels
+      athanor.io/role: proxy
+      athanor.io/delivery-method: gitops

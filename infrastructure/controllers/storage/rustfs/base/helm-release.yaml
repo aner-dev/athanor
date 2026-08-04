@@ -26,8 +26,13 @@ spec:
     serviceAccount:
       create: true
       automount: false
-    #TODO: fill this `podLabels`
-    podLabels: {}
+    podLabels:
+      app.kubernetes.io/name: rustfs
+      app.kubernetes.io/instance: rustfs
+      app.kubernetes.io/component: storage-engine
+      athanor.io/role: storage
+      athanor.io/network-zone: storage
+
     # --- Image Pinning ---
     image:
       registry: docker.io

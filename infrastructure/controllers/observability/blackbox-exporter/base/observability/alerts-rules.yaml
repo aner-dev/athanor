@@ -1,0 +1,26 @@
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMRule
+metadata:
+  name: blackbox-exporter-rules
+  namespace: blackbox-exporter
+  labels:
+    app.kubernetes.io/name: blackbox-exporter
+    app.kubernetes.io/managed-by: flux
+    athanor.io/rule: "true"
+spec:
+  groups:
+    - name: blackbox-exporter.alerts
+      interval: 30s
+      labels:
+        alertgroup: observability
+      rules:
+        # Exporter Exectution Liveness
+        - alert: BlackboxExporterDown
+          expr: |
+            up{job="blackbox-exporter"} == 0
+          for: 2m
+          labels:
+            severity: critical
+          annotations:
+            summary: "Blackbox Exporter instance is down"
+            description: "The blackbox-exporter service in namespace {{ $labels.namespace }} has been unreachable for over 2 minutes. All active synthetic probes are blind."

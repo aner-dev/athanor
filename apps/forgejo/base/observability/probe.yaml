@@ -1,0 +1,31 @@
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMProbe
+metadata:
+  name: forgejo-probe
+  namespace: forgejo
+  labels:
+    app.kubernetes.io/name: forgejo
+    app.kubernetes.io/managed-by: flux
+    athanor.io/role: app
+spec:
+  jobName: "blackbox-forgejo"
+  module: http_2xx
+  vmProberSpec:
+    url: blackbox-exporter.blackbox-exporter.svc.cluster.local:9115
+    scheme: http
+    path: /probe
+  interval: 30s
+  scrapeTimeout: 5s
+  honorTimestamps: true
+  targets:
+    kubernetes:
+      - role: service
+        namespaceSelector:
+          matchNames:
+            - "forgejo"
+        selector:
+          matchLabels:
+            app.kubernetes.io/name: "forgejo"
+            athanor.io/probe: "blackbox"
+  targetLabels:
+    - instance

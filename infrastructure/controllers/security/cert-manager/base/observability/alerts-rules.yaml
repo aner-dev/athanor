@@ -1,32 +1,46 @@
 apiVersion: operator.victoriametrics.com/v1beta1
 kind: VMRule
 metadata:
-  name: cert-manager-alerts
+  name: cert-manager-rules
   namespace: cert-manager
   labels:
-    role: alert-rules
-    # Ensure this label matches the ruleSelector configured in your central VMAlert instance
-    monitoring: central-vmalert
+    athanor.io/rule: "true"
 spec:
   groups:
-    - name: cert-manager.rules
+    - name: cert-manager.alerts
+      interval: 30s
+      labels:
+        alertgroup: security
       rules:
+        # Baseline Check: Controller Health
+        - alert: CertManagerControllerDown
+          expr: |
+            up{job="cert-manager"} == 0
+          for: 2m
+          labels:
+            severity: critical
+          annotations:
+            summary: "cert-manager controller is unreachable"
+            description: "cert-manager controller on {{ $labels.instance }} is down. Certificate renewals are stalled."
+
+        # Certificate Expiry (< 7 days)
         - alert: CertManagerCertExpirySoon
-          expr: certmanager_certificate_expiration_timestamp_seconds - time() < 604800
+          expr: |
+            certmanager_certificate_expiration_timestamp_seconds - time() < 604800
           for: 1h
           labels:
             severity: warning
-            cluster: athanor
           annotations:
-            summary: "Certificate expiring soon for {{ $labels.name }}"
-            description: "The certificate {{ $labels.name }} in namespace {{ $labels.namespace }} will expire in less than 7 days."
+            summary: "Certificate expiring soon: {{ $labels.name }}"
+            description: "The certificate {{ $labels.name }} in namespace {{ $labels.namespace }} expires in less than 7 days."
 
+        # Certificate Renewal Failure / Unready
         - alert: CertManagerCertificateNotReady
-          expr: certmanager_certificate_ready_status{status!="True"} == 1
+          expr: |
+            certmanager_certificate_ready_status{status!="True"} == 1
           for: 15m
           labels:
             severity: critical
-            cluster: athanor
           annotations:
             summary: "Certificate {{ $labels.name }} is not ready"
-            description: "The certificate {{ $labels.name }} in namespace {{ $labels.namespace }} has been in a non-ready state for more than 15 minutes."
+            description: "The certificate {{ $labels.name }} in namespace {{ $labels.namespace }} has been in a non-ready state for over 15 minutes."

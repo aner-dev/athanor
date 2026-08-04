@@ -1,16 +1,16 @@
 apiVersion: operator.victoriametrics.com/v1beta1
 kind: VMServiceScrape
 metadata:
-  name: forgejo-metrics
+  name: forgejo-scrape
   namespace: forgejo
   labels:
+    # Matched by VMAgent's serviceScrapeSelector to discover this CRD
     athanor.io/scrape-target: service
 spec:
   selector:
     matchLabels:
-      #NOTE: this label selector needs to match the one of the forgejo's `kind: Service` resource!
+      # Matched against target K8s Service metadata.labels
       app.kubernetes.io/name: forgejo
-      app.kubernetes.io/component: web
   endpoints:
     - port: http
       path: /metrics
@@ -29,8 +29,8 @@ spec:
         - sourceLabels: [__meta_kubernetes_namespace]
           targetLabel: kubernetes_namespace
           action: replace
+      # Drops high-cardinality Go/Prometheus metrics to save disk space
       metricRelabelConfigs:
-        # Drops high-cardinality Go metrics to conserve storage on athanor
         - sourceLabels: [__name__]
           regex: "^(go|promhttp|net_http_).*$"
           action: drop

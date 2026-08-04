@@ -1,0 +1,30 @@
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMServiceScrape
+metadata:
+  name: hubble-relay-scrape
+  namespace: cilium
+  labels:
+    athanor.io/scrape-target: service
+spec:
+  selector:
+    matchLabels:
+      k8s-app: hubble-relay
+  endpoints:
+    - port: prometheus
+      path: /metrics
+      interval: 30s
+      honorLabels: true
+      relabelConfigs:
+        - targetLabel: job
+          replacement: hubble-relay
+          action: replace
+        - sourceLabels: [__meta_kubernetes_pod_name]
+          targetLabel: instance
+          action: replace
+        - sourceLabels: [__meta_kubernetes_namespace]
+          targetLabel: kubernetes_namespace
+          action: replace
+      metricRelabelConfigs:
+        - sourceLabels: [__name__]
+          regex: "^(go|promhttp|net_http_).*$"
+          action: drop

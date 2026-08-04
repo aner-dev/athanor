@@ -6,3 +6,4 @@ kind: Kustomization
 
 resources:
   - flux-operator/production
+  - app-template

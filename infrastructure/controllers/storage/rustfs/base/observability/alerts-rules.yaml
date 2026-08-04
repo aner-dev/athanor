@@ -1,0 +1,26 @@
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMRule
+metadata:
+  name: rustfs-rules
+  namespace: rustfs
+  labels:
+    app.kubernetes.io/name: rustfs
+    app.kubernetes.io/managed-by: flux
+    athanor.io/rule: "true"
+spec:
+  groups:
+    - name: rustfs.alerts
+      interval: 30s
+      labels:
+        alertgroup: storage
+      rules:
+        # 1. Object Storage Process Liveness
+        - alert: RustFSDown
+          expr: |
+            up{job="rustfs"} == 0
+          for: 2m
+          labels:
+            severity: critical
+          annotations:
+            summary: "RustFS Object Storage instance is unreachable"
+            description: "The RustFS pod in namespace rustfs has been down or unreachable for longer than 2 minutes. Persistent storage access is degraded."

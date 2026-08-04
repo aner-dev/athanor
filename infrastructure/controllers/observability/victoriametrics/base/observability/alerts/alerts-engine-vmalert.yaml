@@ -1,0 +1,20 @@
+# infrastructure/controllers/observability/victoriametrics/base/observability/vmalert.yaml
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMAlert
+metadata:
+  name: central-vmalert
+  namespace: victoriametrics
+spec:
+  port: "8080"
+  evaluationInterval: 20s
+  selectAllByDefault: true
+  ruleNamespaceSelector: {}
+  ruleSelector:
+    matchLabels:
+      athanor.io/rule: "true" # <--- Updated to match your Taxonomy v3.2
+  datasource:
+    url: "http://vmsingle-athanor-metrics-db.observability.svc:8428"
+  remoteWrite:
+    url: "http://vmsingle-athanor-metrics-db.observability.svc:8428/api/v1/write"
+  notifier:
+    url: "http://vmalertmanager-observability.observability.svc:9093"

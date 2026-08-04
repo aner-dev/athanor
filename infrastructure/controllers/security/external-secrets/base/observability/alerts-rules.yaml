@@ -1,0 +1,37 @@
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMRule
+metadata:
+  name: external-secrets-rules
+  namespace: external-secrets
+  labels:
+    app.kubernetes.io/name: external-secrets
+    app.kubernetes.io/managed-by: flux
+    athanor.io/rule: "true"
+spec:
+  groups:
+    - name: external-secrets.alerts
+      interval: 30s
+      labels:
+        alertgroup: security
+      rules:
+        # 1. Controller process reachability
+        - alert: ExternalSecretsControllerDown
+          expr: |
+            up{job="external-secrets"} == 0
+          for: 2m
+          labels:
+            severity: critical
+          annotations:
+            summary: "External Secrets Operator is unreachable"
+            description: "The ESO controller pod has been down or unreachable by VMAgent for longer than 2 minutes."
+
+        # 2. Secret sync failure alert
+        - alert: ExternalSecretSyncFailed
+          expr: |
+            external_secret_status_condition{status="False", condition="Ready"} == 1
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: "ExternalSecret synchronization is failing"
+            description: "ExternalSecret {{ $labels.resource_namespace }}/{{ $labels.name }} failed to sync with its provider for over 5 minutes."

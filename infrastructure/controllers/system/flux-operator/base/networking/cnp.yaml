@@ -1,7 +1,7 @@
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:
-  name: flux-system-perimeter
+  name: flux-cnp
   namespace: flux-system
 spec:
   description: Allow Flux controllers to fetch Git repositories and OCI images over HTTPS.

@@ -1,7 +1,7 @@
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:
-  name: reloader-perimeter
+  name: reloader-cnp
   namespace: flux-system # Align with your Reloader namespace
 spec:
   endpointSelector:

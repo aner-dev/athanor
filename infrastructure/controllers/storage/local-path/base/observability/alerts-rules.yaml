@@ -1,0 +1,26 @@
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMRule
+metadata:
+  name: local-path-provisioner-rules
+  namespace: local-path-storage
+  labels:
+    app.kubernetes.io/name: local-path-provisioner
+    app.kubernetes.io/managed-by: flux
+    athanor.io/rule: "true"
+spec:
+  groups:
+    - name: local-path-provisioner.alerts
+      interval: 30s
+      labels:
+        alertgroup: storage
+      rules:
+        # Controller Liveness
+        - alert: LocalPathProvisionerDown
+          expr: |
+            up{job="local-path-provisioner"} == 0
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Local Path Provisioner instance is down"
+            description: "The local-path-provisioner deployment in namespace local-path-storage has been offline for 5 minutes. Dynamic local storage allocation will fail."

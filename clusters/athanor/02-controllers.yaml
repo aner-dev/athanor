@@ -26,7 +26,6 @@ spec:
   #NOTE: temporarily comment out for debugging
   #  commonMetadata:
   #    labels:
-  #      app.kubernetes.io/part-of: platform-foundation
   #      app.kubernetes.io/component: controllers
   #      app.kubernetes.io/managed-by: flux
   #      athanor.io/environment: production

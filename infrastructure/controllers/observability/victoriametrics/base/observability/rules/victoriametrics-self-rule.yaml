@@ -1,0 +1,104 @@
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMRule
+metadata:
+  name: victoriametrics-rules
+  namespace: victoriametrics
+  labels:
+    app.kubernetes.io/name: victoriametrics
+    app.kubernetes.io/managed-by: flux
+    athanor.io/rule: "true"
+spec:
+  groups:
+    # --------------------------------------------------------------------------
+    # GROUP 1: Core Engine & Storage Health (VMSingle)
+    # --------------------------------------------------------------------------
+    - name: victoriametrics.vmsingle.alerts
+      interval: 30s
+      labels:
+        alertgroup: infrastructure
+      rules:
+        - alert: VictoriaMetricsVMSingleDown
+          expr: |
+            up{job="vmsingle"} == 0
+          for: 2m
+          labels:
+            severity: critical
+          annotations:
+            summary: "VMSingle TSDB engine is unreachable"
+            description: "VictoriaMetrics TSDB instance on {{ $labels.instance }} is down. Primary metric ingestion and querying are halted."
+
+        - alert: VictoriaMetricsVMSingleStorageSlow
+          expr: |
+            vm_rows_added_to_storage_total > 0 and rate(vm_slow_row_inserts_total[5m]) > 0
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: "VMSingle row inserts are throttled"
+            description: "VMSingle on {{ $labels.instance }} is experiencing slow inserts. Disk I/O pressure or Longhorn storage limits may be bottle-necking ingestion."
+
+    # --------------------------------------------------------------------------
+    # GROUP 2: Ingestion & Collection Pipeline (VMAgent)
+    # --------------------------------------------------------------------------
+    - name: victoriametrics.vmagent.alerts
+      interval: 30s
+      labels:
+        alertgroup: infrastructure
+      rules:
+        - alert: VictoriaMetricsVMAgentDown
+          expr: |
+            up{job="vmagent"} == 0
+          for: 2m
+          labels:
+            severity: critical
+          annotations:
+            summary: "VMAgent metrics collector is unreachable"
+            description: "VMAgent on {{ $labels.instance }} is down. Telemetry collection across the cluster is stopped."
+
+        - alert: VictoriaMetricsVMAgentPersistentQueueDroppedRows
+          expr: |
+            rate(vm_persistentqueue_bytes_dropped_total[5m]) > 0
+          for: 2m
+          labels:
+            severity: critical
+          annotations:
+            summary: "VMAgent persistent queue is dropping data"
+            description: "VMAgent on {{ $labels.instance }} is dropping metrics due to persistent queue storage saturation."
+
+    # --------------------------------------------------------------------------
+    # GROUP 3: Alert Evaluation & Dispatch (VMAlert & VMAlertmanager)
+    # --------------------------------------------------------------------------
+    - name: victoriametrics.vmalert.alerts
+      interval: 30s
+      labels:
+        alertgroup: infrastructure
+      rules:
+        - alert: VictoriaMetricsVMAlertDown
+          expr: |
+            up{job="vmalert"} == 0
+          for: 2m
+          labels:
+            severity: critical
+          annotations:
+            summary: "VMAlert rule engine is unreachable"
+            description: "VMAlert on {{ $labels.instance }} is down. Prometheus rule evaluations and alert firing are completely suspended."
+
+        - alert: VictoriaMetricsVMAlertExecutionFailed
+          expr: |
+            rate(vmalert_execution_errors_total[5m]) > 0
+          for: 3m
+          labels:
+            severity: warning
+          annotations:
+            summary: "VMAlert rule evaluation errors detected"
+            description: "VMAlert on {{ $labels.instance }} failed to evaluate {{ $value }} rules per second."
+
+        - alert: VictoriaMetricsVMAlertmanagerDown
+          expr: |
+            up{job="vmalertmanager"} == 0
+          for: 2m
+          labels:
+            severity: critical
+          annotations:
+            summary: "VMAlertmanager dispatch engine is unreachable"
+            description: "VMAlertmanager on {{ $labels.instance }} is down. Active alerts cannot be routed, grouped, or dispatched."

@@ -1,0 +1,39 @@
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMServiceScrape
+metadata:
+  name: victoriametrics-self-scrape
+  namespace: victoriametrics
+  labels:
+    # Matched by VMAgent's serviceScrapeSelector
+    athanor.io/scrape-target: service
+    app.kubernetes.io/managed-by: flux
+spec:
+  jobLabel: app.kubernetes.io/name
+  namespaceSelector:
+    matchNames:
+      - victoriametrics
+  selector:
+    matchExpressions:
+      - key: app.kubernetes.io/name
+        operator: In
+        values:
+          - vmsingle
+          - vmagent
+          - vmalert
+          - vmalertmanager
+  endpoints:
+    - port: http
+      path: /metrics
+      interval: 30s
+      scrapeTimeout: 10s
+      honorLabels: true
+      relabelConfigs:
+        - sourceLabels: [app_kubernetes_io_name]
+          targetLabel: job
+          action: replace
+        - sourceLabels: [__meta_kubernetes_pod_name]
+          targetLabel: instance
+          action: replace
+        - sourceLabels: [__meta_kubernetes_namespace]
+          targetLabel: kubernetes_namespace
+          action: replace

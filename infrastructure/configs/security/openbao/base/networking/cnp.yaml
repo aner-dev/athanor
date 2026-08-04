@@ -1,7 +1,7 @@
 apiVersion: "cilium.io/v2"
 kind: CiliumNetworkPolicy
 metadata:
-  name: openbao-isolation
+  name: openbao-cnp
   namespace: openbao
 spec:
   description: "Enforce custom isolation, ingress, and dedicated egress for openbao"

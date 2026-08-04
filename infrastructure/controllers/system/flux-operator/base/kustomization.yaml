@@ -16,7 +16,6 @@ labels:
     pairs:
       # Identity Layer
       app.kubernetes.io/name: "flux-operator"
-      app.kubernetes.io/part-of: "platform-foundation"
       app.kubernetes.io/instance: "flux-operator-production"
       athanor.io/role: "app"
 

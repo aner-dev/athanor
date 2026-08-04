@@ -1,0 +1,31 @@
+# infrastructure/controllers/networking/blocky/base/observability/probe.yaml
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMProbe
+metadata:
+  name: blocky-probe
+  namespace: blocky
+  labels:
+    app.kubernetes.io/name: blocky
+    app.kubernetes.io/managed-by: flux
+    athanor.io/role: networking
+spec:
+  jobName: "blackbox-blocky"
+  module: dns_udp
+  vmProberSpec:
+    url: blackbox-exporter.blackbox-exporter.svc.cluster.local:9115
+    scheme: http
+    path: /probe
+  interval: 30s
+  scrapeTimeout: 5s
+  honorTimestamps: true
+  targets:
+    kubernetes:
+      - role: service
+        namespaceSelector:
+          matchNames:
+            - "blocky"
+        selector:
+          matchLabels:
+            app.kubernetes.io/name: "blocky"
+  targetLabels:
+    - instance

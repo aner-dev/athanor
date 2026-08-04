@@ -1,0 +1,26 @@
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMServiceScrape
+metadata:
+  name: flux-operator-scrape
+  namespace: flux-system
+  labels:
+    athanor.io/scrape-target: service
+    athanor.io/role: gitops
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/part-of: flux
+      athanor.io/role: operator
+  endpoints:
+    - port: http
+      path: /metrics
+      interval: 30s
+      scrapeTimeout: 10s
+      honorLabels: true
+      relabelConfigs:
+        - targetLabel: job
+          replacement: flux-operator
+          action: replace
+        - sourceLabels: [__meta_kubernetes_pod_name]
+          targetLabel: instance
+          action: replace

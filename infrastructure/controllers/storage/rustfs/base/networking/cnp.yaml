@@ -1,25 +1,24 @@
 apiVersion: "cilium.io/v2"
 kind: CiliumNetworkPolicy
 metadata:
-  name: ingress-rustfs
+  name: rustfs-cnp
   namespace: rustfs
 spec:
   endpointSelector:
     matchLabels:
       app.kubernetes.io/name: rustfs
   ingress:
-    # Allow Gateway API (internal-gateway in kube-system) to S3 API & Web Console
+    # Allow Gateway API (cilium-envoy in kube-system) to S3 API & Web Console
     - fromEndpoints:
         - matchLabels:
             io.kubernetes.pod.namespace: kube-system
-            app.kubernetes.io/name: internal-gateway
+            app.kubernetes.io/name: cilium-envoy
       toPorts:
         - ports:
             - port: "9000"
               protocol: TCP
             - port: "9001"
               protocol: TCP
-
     # Allow In-Cluster S3 Clients (e.g., Forgejo) to S3 API
     - fromEndpoints:
         - matchLabels:
@@ -28,7 +27,6 @@ spec:
         - ports:
             - port: "9000"
               protocol: TCP
-
     # Allow Kubelet / Health Probes (Node Entities)
     - fromEntities:
         - host
@@ -37,7 +35,6 @@ spec:
         - ports:
             - port: "9000"
               protocol: TCP
-
     # Agnostic Ingress Pattern: Allow Blackbox Exporter to probe app
     - fromEndpoints:
         - matchLabels:

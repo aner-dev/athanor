@@ -1,17 +1,32 @@
 apiVersion: operator.victoriametrics.com/v1beta1
 kind: VMServiceScrape
 metadata:
-  name: external-secrets
+  name: external-secrets-scrape
   namespace: external-secrets
   labels:
     athanor.io/scrape-target: service
 spec:
   selector:
     matchLabels:
-      # Targets the metrics service exposed by the ESO Helm chart
-      app.kubernetes.io/name: external-secrets
+      # Common label shared by both the controller service and webhook service
+      app.kubernetes.io/instance: external-secrets
   endpoints:
     - port: metrics
-      interval: 30s
-      scrapeTimeout: 25s
       path: /metrics
+      interval: 30s
+      scrapeTimeout: 10s
+      honorLabels: true
+      relabelConfigs:
+        # 1. Dynamically set 'job' based on the Kubernetes service name
+        #    (Result: 'job="external-secrets"' or 'job="external-secrets-webhook"')
+        - sourceLabels: [__meta_kubernetes_service_name]
+          targetLabel: job
+          action: replace
+        # 2. Set instance label to the pod name
+        - sourceLabels: [__meta_kubernetes_pod_name]
+          targetLabel: instance
+          action: replace
+        # 3. Preserve the service namespace
+        - sourceLabels: [__meta_kubernetes_namespace]
+          targetLabel: kubernetes_namespace
+          action: replace

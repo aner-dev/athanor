@@ -1,4 +1,4 @@
-# Athanor Cluster: Label & Metadata Taxonomy (v3.1)
+# Athanor Cluster: Label & Metadata Taxonomy (v3.3)
 
 This document establishes the Standard Operating Procedure (SOP) for metadata propagation across the `athanor` GitOps cluster.
 
@@ -15,9 +15,9 @@ This document establishes the Standard Operating Procedure (SOP) for metadata pr
 | Key | Example | Logic / Rules |
 | :--- | :--- | :--- |
 | `app.kubernetes.io/name` | `forgejo` | The primary identifier for the application stack. |
-| `app.kubernetes.io/component` | `database` | Distinguishes architectural tiers (`web`, `db`, `cache`, `worker`). |
-| `app.kubernetes.io/part-of` | `platform-foundation` | Groups individual applications into larger logical suites. |
-| `athanor.io/role` | `app` | Functional system categorization (`gateway`, `app`, `operator`, `exporter`). |
+| `app.kubernetes.io/component` | `database` | Distinguishes architectural tiers (`web`, `db`, `cache`, `worker`, `exporter`). |
+| `app.kubernetes.io/part-of` | `<composite-app-name>` | Identifies multi-component application suites (e.g., `forgejo`, `flux`). Omitted on independent infrastructure components. |
+| `athanor.io/role` | `app` | Functional system categorization (`gateway`, `app`, `operator`, `exporter`, `observability`, `gitops`, `networking`). |
 
 ---
 
@@ -38,13 +38,13 @@ This document establishes the Standard Operating Procedure (SOP) for metadata pr
 
 ## 3. Functional & Capability Layer (Target Manifests)
 
-* **Defined in:** Individual resource manifests (e.g., `service.yaml`, `gateway.yaml`, `cnpg-cluster.yaml`).
+* **Defined in:** Individual resource manifests (e.g., `service.yaml`, `gateway.yaml`, `cnpg-cluster.yaml`, `vmrule.yaml`).
 * **Rule:** **NEVER** place these in a base `kustomization.yaml`. They must be applied directly to the specific resources they configure to avoid mutating selectors globally.
 
 ### A. Networking & Security (Cilium, Gateway API & PKI)
 | Key | Example | Strategic Purpose |
 | :--- | :--- | :--- |
-| `athanor.io/network-zone` | `secure` | Enforces zero-trust eBPF firewalls via CiliumNetworkPolicies. |
+| `athanor.io/network-zone` | `observability` | Enforces zero-trust eBPF firewalls via CiliumNetworkPolicies. Enum: [`edge`, `infra`, `observability`, `workloads`]. |
 | `athanor.io/gateway-scope` | `internal` | Limits Gateway API route attachment boundaries within your ingress controllers. |
 | `athanor.io/cert-scope` | `public` | Categorizes generated TLS secrets for ingress controllers and secret-reloader sidecars (`internal`, `public`). |
 
@@ -53,14 +53,13 @@ This document establishes the Standard Operating Procedure (SOP) for metadata pr
 | :--- | :--- | :--- |
 | `athanor.io/backup-policy` | `daily` | Hooks into backup scheduler crons for VolumeSnapshotting. |
 
-
 ### C. Telemetry & Observability (VictoriaMetrics Stack)
-|**Key**|**Example**|**Strategic Purpose**|
-|---|---|---|
-|`athanor.io/scrape`|`"true"`|Global target discoverability indicator for `VMAgent` (`VMServiceScrape`).|
-|`athanor.io/probe`|`"blackbox"`|Target discoverability key for synthetic uptime checks via `VMProbe`.|
-|`athanor.io/scrape-port`|`"9000"`|Overrides scrape/probe port definitions for non-standard exporters.|
-|`athanor.io/telemetry-path`|`"/metrics"`|Instructs `VMAgent` to seek alternative endpoint targets.|
-|`athanor.io/log-format`|`"json"`|Instructs Loki parsing pipelines on parsing rules.|
-|`grafana_dashboard`|`"1"`|Intercepted by Grafana sidecars to auto-import dashboard JSON configmaps.|
-
+| Key | Example | Strategic Purpose |
+| :--- | :--- | :--- |
+| `athanor.io/scrape-target` | `service` | Target discoverability key matched by `VMAgent` selectors. Enum: [`service`, `pod`, `node`]. |
+| `athanor.io/probe` | `blackbox` | Target discoverability key matched by `VMAgent` (`probeSelector`). |
+| `athanor.io/rule` | `"true"` | Target discoverability key for `VMAlert` operator to discover and evaluate `VMRule` CRDs. |
+| `athanor.io/scrape-port` | `"9000"` | Overrides scrape/probe port definitions for non-standard exporters. |
+| `athanor.io/telemetry-path` | `"/metrics"` | Instructs `VMAgent` to seek alternative endpoint targets. |
+| `athanor.io/log-format` | `"json"` | Instructs Loki/Vector parsing pipelines on log structure parsing rules. |
+| `grafana_dashboard` | `"1"` | Intercepted by Grafana sidecars to auto-import dashboard JSON ConfigMaps. |

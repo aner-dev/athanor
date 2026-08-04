@@ -1,0 +1,31 @@
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMProbe
+metadata:
+  name: victoriametrics-probe
+  namespace: victoriametrics
+  labels:
+    app.kubernetes.io/name: victoriametrics
+    app.kubernetes.io/managed-by: flux
+    athanor.io/role: observability
+    athanor.io/probe: blackbox
+spec:
+  jobName: blackbox-victoriametrics
+  module: http_2xx
+  vmProberSpec:
+    url: blackbox-exporter.observability.svc.cluster.local:9115
+    scheme: http
+    path: /probe
+  interval: 30s
+  scrapeTimeout: 5s
+  honorTimestamps: true
+  targets:
+    kubernetes:
+      - role: service
+        namespaceSelector:
+          matchNames:
+            - victoriametrics
+        selector:
+          matchLabels:
+            athanor.io/probe: blackbox
+  targetLabels:
+    - instance

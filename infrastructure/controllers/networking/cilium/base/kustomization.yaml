@@ -3,7 +3,7 @@ kind: Kustomization
 
 resources:
   - namespace.yaml
-  - repository-helm.yaml
+  - repository-oci.yaml
   - helm-release.yaml
   - networking/cidr-group.yaml
   - networking/gateways # This one has its own kustomization.yaml, so directory form is fine
@@ -19,7 +19,6 @@ labels:
     pairs:
       # Identity Layer
       app.kubernetes.io/name: "cilium"
-      app.kubernetes.io/part-of: "platform-foundation"
       app.kubernetes.io/instance: "cilium-production"
       athanor.io/role: "cni"
 

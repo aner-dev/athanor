@@ -3,5 +3,4 @@ kind: Kustomization
 
 resources:
   - alerts-rules.yaml
-  - probe.yaml
   - scrape-node.yaml

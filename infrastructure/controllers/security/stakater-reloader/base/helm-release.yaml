@@ -2,7 +2,7 @@ apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:
   name: reloader
-  namespace: cilium # Match your Gateway namespace per your core design symmetry
+  namespace: kube-system # Match Gateway namespace per the core design symmetry
 spec:
   interval: 1h
   chart:
@@ -29,6 +29,12 @@ spec:
       isPromeMonsterEnabled: false # Skip extra Prometheus/Grafana service monitor allocations
       watchGlobally: true # Allow one small instance to monitor secrets across the cluster
       reloadStrategy: annotations # added for fluxcd integration
+      service:
+        metric:
+          enabled: true
+          port: 9090
+      serviceMonitor:
+        enabled: false # Disabled in favor of VMServiceScrape
       # pod template
       deployment:
         labels:

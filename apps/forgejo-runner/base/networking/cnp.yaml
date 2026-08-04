@@ -1,2 +1,54 @@
-#TODO: use `FQDNs` L7 logic
-# e.g. only connect with `codeberg.org`
+apiVersion: "cilium.io/v2"
+kind: CiliumNetworkPolicy
+metadata:
+  name: forgejo-cnp
+  namespace: forgejo-runner
+spec:
+  description: "Egress-only policy for Forgejo runner to poll Forgejo, access registries, and resolve DNS"
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: forgejo-runner
+  egress:
+    # 1. Allow CoreDNS resolution
+    - toEndpoints:
+        - matchLabels:
+            k8s-app: kube-dns
+          namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: "kube-system"
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: UDP
+          rules:
+            dns:
+              - matchPattern: "*"
+    # 2. Allow reaching Forgejo instance across namespaces
+    - toEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: forgejo
+          namespaceSelector:
+            matchLabels:
+              athanor.io/network-zone: "apps"
+      toPorts:
+        - ports:
+            - port: "3000"
+              protocol: TCP
+            - port: "22"
+              protocol: TCP
+    # 3. Allow outbound HTTP/HTTPS for images, packages, and external action fetching
+    - toEntities:
+        - world
+      toPorts:
+        - ports:
+            - port: "80"
+              protocol: TCP
+            - port: "443"
+              protocol: TCP
+    # 4. Allow hitting K8s API server for cluster-bound CI tasks
+    - toEntities:
+        - kube-apiserver
+      toPorts:
+        - ports:
+            - port: "6443"
+              protocol: TCP

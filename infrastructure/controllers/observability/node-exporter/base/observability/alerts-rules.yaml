@@ -1,0 +1,37 @@
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMRule
+metadata:
+  name: node-exporter-rules
+  namespace: kube-system
+  labels:
+    app.kubernetes.io/name: node-exporter
+    app.kubernetes.io/managed-by: flux
+    athanor.io/rule: "true"
+spec:
+  groups:
+    - name: node-exporter.alerts
+      interval: 30s
+      labels:
+        alertgroup: system
+      rules:
+        # Host Disk Space Warning (< 15% remaining)
+        - alert: NodeDiskSpaceFilling
+          expr: |
+            (node_filesystem_avail_bytes{fstype=~"ext4|xfs|btrfs"} / node_filesystem_size_bytes{fstype=~"ext4|xfs|btrfs"}) * 100 < 15
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Disk space running low on {{ $labels.instance }}"
+            description: "Filesystem {{ $labels.mountpoint }} on node {{ $labels.instance }} has less than 15% free space remaining."
+
+        # Host Node Exporter Down
+        - alert: NodeExporterDown
+          expr: |
+            up{job="node-exporter"} == 0
+          for: 3m
+          labels:
+            severity: critical
+          annotations:
+            summary: "node-exporter collector on {{ $labels.instance }} is down"
+            description: "Host metrics collection for node {{ $labels.instance }} has stopped."

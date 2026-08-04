@@ -7,7 +7,7 @@ spec:
   # Scrape all namespaces that might have 'athanor.io/scrape' pods
   namespaceSelector:
     matchNames:
-      - observability
+      - victoriametrics
   podMetricsEndpoints:
     - port: http
       path: /metrics

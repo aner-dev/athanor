@@ -1,55 +1,88 @@
-apiVersion: helm.toolkit.fluxcd.io/v2beta1
+apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:
   name: blocky
-  namespace: dns-system
+  namespace: blocky
 spec:
   interval: 1h
-  chart:
-    spec:
-      chart: blocky
-      version: "11.0.0"
-      sourceRef:
-        kind: HelmRepository
-        name: k8s-home-lab
-        namespace: flux-system
-  values:
-    controller:
-      replicas: 1
+  chartRef:
+    kind: OCIRepository
+    name: app-template
+    namespace: flux-system
 
-      service:
-      main: # The 'bjw-s' library usually calls the primary service 'main'
-        enabled: true
+  values:
+    # Top-level pod options applied to all pods created by this chart
+    defaultPodOptions:
+      automountServiceAccountToken: false
+
+    # Explicit ServiceAccount configuration (creates 'blocky' SA automatically)
+    serviceAccount:
+      create: true
+      name: blocky
+
+    controllers:
+      blocky:
+        type: deployment
+        replicas: 1
+        annotations:
+          reloader.stakater.com/auto: "true"
+        containers:
+          main:
+            image:
+              repository: ghcr.io/0xerr0r/blocky
+              tag: v0.34.0
+            securityContext:
+              capabilities:
+                add: ["NET_BIND_SERVICE"]
+                drop: ["ALL"]
+              readOnlyRootFilesystem: false
+              runAsNonRoot: true
+              runAsUser: 100
+              runAsGroup: 100
+            probes:
+              liveness:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /metrics
+                    port: 4000
+                  initialDelaySeconds: 10
+                  periodSeconds: 10
+              readiness:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /metrics
+                    port: 4000
+                  initialDelaySeconds: 5
+                  periodSeconds: 5
+
+    service:
+      main:
+        controller: blocky
         type: LoadBalancer
+        labels:
+          athanor.io/l2-announced: "true"
         annotations:
           lbipam.cilium.io/ips: "192.168.1.195"
         ports:
           dns-udp:
-            enabled: true
             port: 53
             protocol: UDP
           dns-tcp:
-            enabled: true
             port: 53
             protocol: TCP
           http:
-            enabled: true
             port: 4000
-      persistence:
-        # This name (certs) is the identifier for the volume
-        certs:
-          enabled: true
-          type: secret
-          name: blocky-tls-secret # Matches the secretName in your Certificate manifest
-          mountPath: /etc/blocky/certs
-          readOnly: true
+            protocol: TCP
 
-      # Ensure the config file is also mounted correctly
-      # Usually provided via ConfigMap or Secret
+    persistence:
       config:
-        enabled: true
         type: configMap
         name: blocky-config
-        mountPath: /etc/blocky/config.yaml
-        subPath: config.yaml
-        readOnly: true
+        globalMounts:
+          - path: /app/config.yml
+            subPath: config.yaml
+            readOnly: true

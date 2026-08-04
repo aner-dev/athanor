@@ -1,0 +1,106 @@
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMRule
+metadata:
+  name: longhorn-rules
+  namespace: longhorn-system
+  labels:
+    athanor.io/rule: "true"
+spec:
+  groups:
+    # --------------------------------------------------------------------------
+    # GROUP 1: Longhorn Control Plane & Manager
+    # --------------------------------------------------------------------------
+    - name: longhorn.manager.alerts
+      interval: 30s
+      labels:
+        alertgroup: storage
+      rules:
+        # Baseline Check
+        - alert: LonghornManagerDown
+          expr: |
+            up{job="longhorn-backend"} == 0
+          for: 2m
+          labels:
+            severity: critical
+          annotations:
+            summary: "Longhorn Manager engine is unreachable"
+            description: "Longhorn control plane on {{ $labels.instance }} is down. Volume orchestration is suspended."
+
+    # --------------------------------------------------------------------------
+    # GROUP 2: Volume Health & State
+    # --------------------------------------------------------------------------
+    - name: longhorn.volume.alerts
+      interval: 30s
+      labels:
+        alertgroup: storage
+      rules:
+        # Faulted Volume Check (Data loss risk)
+        - alert: LonghornVolumeFaulted
+          expr: |
+            longhorn_volume_robustness{robustness="faulted"} == 1
+          for: 0m
+          labels:
+            severity: critical
+          annotations:
+            summary: "Longhorn volume {{ $labels.volume }} is FAULTED"
+            description: "Volume {{ $labels.volume }} on node {{ $labels.node }} has lost all replicas and cannot serve I/O."
+
+        # Degraded Volume Check (Single-node or replica sync issue)
+        - alert: LonghornVolumeDegraded
+          expr: |
+            longhorn_volume_robustness{robustness="degraded"} == 1
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Longhorn volume {{ $labels.volume }} is degraded"
+            description: "Volume {{ $labels.volume }} is running with degraded robustness."
+
+        # Volume Actual Used Space vs Capacity
+        - alert: LonghornVolumeStorageFillingUp
+          expr: |
+            (longhorn_volume_actual_size_bytes / longhorn_volume_capacity_bytes) > 0.85
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Longhorn volume {{ $labels.volume }} is over 85% full"
+            description: "Actual disk usage for volume {{ $labels.volume }} has reached {{ $value | humanizePercentage }}."
+
+    # --------------------------------------------------------------------------
+    # GROUP 3: Host Storage Disk Space & Thresholds
+    # --------------------------------------------------------------------------
+    - name: longhorn.storage.alerts
+      interval: 1m
+      labels:
+        alertgroup: storage
+      rules:
+        # Storage Pool Approaching Minimum Reserved Cutoff (10% limit in Helm values)
+        - alert: LonghornNodeDiskCapacityCritical
+          expr: |
+            (longhorn_node_storage_available_bytes / longhorn_node_storage_capacity_bytes) < 0.15
+          for: 2m
+          labels:
+            severity: critical
+          annotations:
+            summary: "Longhorn node storage available < 15%"
+            description: "Host disk space on node {{ $labels.node }} is approaching the 10% minimal available threshold."
+
+    # --------------------------------------------------------------------------
+    # GROUP 4: Backup Operations
+    # --------------------------------------------------------------------------
+    - name: longhorn.backup.alerts
+      interval: 5m
+      labels:
+        alertgroup: storage
+      rules:
+        # Backup Target S3 Connection Failure
+        - alert: LonghornBackupTargetStoreDown
+          expr: |
+            longhorn_backup_target_available == 0
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Longhorn Backup Target unreachable"
+            description: "Longhorn cannot connect to Garage S3 target ({{ $labels.backup_target }})."

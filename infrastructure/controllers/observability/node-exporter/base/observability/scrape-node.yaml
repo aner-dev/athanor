@@ -2,16 +2,15 @@
 apiVersion: operator.victoriametrics.com/v1beta1
 kind: VMNodeScrape
 metadata:
-  name: node-exporter
-  namespace: victoriametrics
+  name: node-exporter-scrape
+  namespace: kube-system # Co-located in the target component namespace
   labels:
-    #TODO: [ ] append the `VMAgent` label selector
-    app.kubernetes.io/part-of: athanor-core
-    athanor.io/environment: production
-    athanor.io/owner: aner
-    athanor.io/criticality: tier-1
+    # --- Taxonomy v3.2 Discovery & Role Labels ---
+    athanor.io/scrape-target: node # <-- Fixes VMAgent selector discovery
+    athanor.io/role: system # <-- Standard taxonomy role classification
+    # --- Standard Component Labels ---
+    app.kubernetes.io/name: node-exporter
     app.kubernetes.io/managed-by: flux
-    athanor.io/network-zone: infra
 spec:
   selector:
     matchLabels:
@@ -19,9 +18,15 @@ spec:
   path: /metrics
   port: "9100"
   interval: 30s
+  scrapeTimeout: 10s
+  honorLabels: true # Preserves device, fstype, and mountpoint labels
   relabelConfigs:
     - sourceLabels: [__meta_kubernetes_node_name]
       targetLabel: instance
       action: replace
+    - sourceLabels: [__meta_kubernetes_node_name]
+      targetLabel: node
+      action: replace
     - targetLabel: job
       replacement: node-exporter
+      action: replace

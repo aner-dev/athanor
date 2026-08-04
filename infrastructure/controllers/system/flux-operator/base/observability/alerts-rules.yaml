@@ -1,0 +1,26 @@
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMRule
+metadata:
+  name: flux-operator-rules
+  namespace: flux-system
+  labels:
+    app.kubernetes.io/name: flux-operator
+    app.kubernetes.io/managed-by: flux
+    athanor.io/rule: "true"
+spec:
+  groups:
+    - name: flux-operator.alerts
+      interval: 30s
+      labels:
+        alertgroup: gitops
+      rules:
+        # Operator Liveness Alert
+        - alert: FluxOperatorDown
+          expr: |
+            up{job="flux-operator"} == 0
+          for: 5m
+          labels:
+            severity: critical
+          annotations:
+            summary: "Flux Operator instance is down"
+            description: "The Flux Operator manager in namespace flux-system has been unreachable for 5 minutes. GitOps instance reconcile automation is stalled."

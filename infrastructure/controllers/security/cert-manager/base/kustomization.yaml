@@ -16,7 +16,6 @@ labels:
     pairs:
       # Identity Layer
       app.kubernetes.io/name: "cert-manager"
-      app.kubernetes.io/part-of: "platform-foundation"
       athanor.io/role: "app"
 
       # Governance & Runtime Context

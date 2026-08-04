@@ -1,0 +1,66 @@
+apiVersion: "cilium.io/v2"
+kind: CiliumNetworkPolicy
+metadata:
+  name: ntfy-cnp
+  namespace: ntfy
+spec:
+  description: "Enforce zero-trust ingress and egress isolation for ntfy notification broker"
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: ntfy
+  ingress:
+    # 1. Ingress from Cilium Gateway API / Envoy Proxy (kube-system)
+    - fromEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: cilium-envoy
+          namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+              athanor.io/network-zone: internal
+      toPorts:
+        - ports:
+            - port: "80"
+              protocol: TCP
+    # 2. Metrics scrape ingress from VictoriaMetrics Agent
+    - fromEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: vmagent
+          namespaceSelector:
+            matchLabels:
+              athanor.io/network-zone: observability
+      toPorts:
+        - ports:
+            - port: "80"
+              protocol: TCP
+    # 3. Direct alert forwarding from VictoriaMetrics Alertmanager / VMAlert
+    - fromEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: vmalert
+          namespaceSelector:
+            matchLabels:
+              athanor.io/network-zone: observability
+      toPorts:
+        - ports:
+            - port: "80"
+              protocol: TCP
+  egress:
+    # 1. DNS Resolution via CoreDNS
+    - toEndpoints:
+        - matchLabels:
+            k8s-app: kube-dns
+          namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: UDP
+            - port: "53"
+              protocol: TCP
+    # 2. Outbound WAN access for WebPush / External Push Services
+    - toEntities:
+        - world
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP

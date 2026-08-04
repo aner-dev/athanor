@@ -2,27 +2,19 @@ apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 
 resources:
-  # Base Infrastructure
   - namespace.yaml
   - repository-oci.yaml
   - helm-release.yaml
-
-  # Functional Domains
   - networking
+  - observability
   - security
   - storage
-  - observability
-
-  # Sub-applications (referencing their production overlay or base)
-  #- alertmanager-ntfy/production
-  #NOTE: commented until finish deployment configuration
 
 # --- Global Label Inheritance ---
 labels:
   - includeSelectors: false
     pairs:
       app.kubernetes.io/name: "victoriametrics"
-      app.kubernetes.io/part-of: "platform-foundation"
       athanor.io/role: "observability-engine"
       athanor.io/environment: "production"
       athanor.io/criticality: "tier-1"

@@ -1,16 +1,23 @@
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
+
 resources:
-  # Alerts
+  # ALERTS & ENGINES
+  - alerts/alerts-engine-vmalert.yaml
   - alerts/alerts-manager-ntfy.yaml
   - alerts/alerts-manager.yaml
-  - alerts/alerts-rules-vmalert.yaml
-  # Databases
+  - alerts/metrics-collector-vmagent.yaml
+
+  # DATABASES
   - databases/metrics-db-vmsingle.yaml
-  # Engines
-  - engines/metrics-collector-vmagent.yaml
-  # Probes
+
+  # PROBES
   - probes/blackbox-discovery-probe.yaml
-  # Scrapes
-  - scrapes/node-exporter-scrape.yaml
+  - probes/victoriametrics-self-probe.yaml
+
+  # RULES
+  - rules/victoriametrics-self-rule.yaml
+
+  # SCRAPES
   - scrapes/scrape-pod.yaml
+  - scrapes/victoriametrics-self-service-scrape.yaml

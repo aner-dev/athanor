@@ -1,0 +1,70 @@
+apiVersion: "cilium.io/v2"
+kind: CiliumNetworkPolicy
+metadata:
+  name: atuin-policy
+  namespace: atuin
+spec:
+  description: "Enforce zero-trust ingress and egress isolation for Atuin app and CNPG database"
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: atuin
+  ingress:
+    # 1. Ingress from Gateway API Proxy (cilium-envoy in kube-system)
+    - fromEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: "cilium-envoy"
+          namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: "kube-system"
+              athanor.io/network-zone: "internal"
+      toPorts:
+        - ports:
+            - port: "8888"
+              protocol: TCP
+    # 2. Ingress from VictoriaMetrics Scraper
+    - fromEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: "vmagent"
+          namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: "monitoring"
+      toPorts:
+        - ports:
+            - port: "8888"
+              protocol: TCP
+    # 3. Ingress from Blackbox Exporter Probe
+    - fromEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: "blackbox-exporter"
+          namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: "monitoring"
+      toPorts:
+        - ports:
+            - port: "8888"
+              protocol: TCP
+  egress:
+    # 1. Standard DNS Resolution via CoreDNS
+    - toEndpoints:
+        - matchLabels:
+            k8s-app: "kube-dns"
+          namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: "kube-system"
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: UDP
+            - port: "53"
+              protocol: TCP
+    # 2. Local CNPG PostgreSQL Database Egress
+    - toEndpoints:
+        - matchLabels:
+            cnpg.io/cluster: "atuin-db"
+          namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: "atuin"
+      toPorts:
+        - ports:
+            - port: "5432"
+              protocol: TCP

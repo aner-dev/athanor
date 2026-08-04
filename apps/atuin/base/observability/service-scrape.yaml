@@ -1,0 +1,32 @@
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMServiceScrape
+metadata:
+  name: atuin-scrape
+  namespace: atuin
+  labels:
+    athanor.io/scrape-target: service
+    athanor.io/role: app
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: atuin
+  endpoints:
+    - port: http
+      path: /metrics
+      interval: 30s
+      scrapeTimeout: 10s
+      honorLabels: true
+      relabelConfigs:
+        - targetLabel: job
+          replacement: atuin
+          action: replace
+        - sourceLabels: [__meta_kubernetes_pod_name]
+          targetLabel: instance
+          action: replace
+        - sourceLabels: [__meta_kubernetes_namespace]
+          targetLabel: kubernetes_namespace
+          action: replace
+      metricRelabelConfigs:
+        - sourceLabels: [__name__]
+          regex: "^(go|promhttp|net_http_).*$"
+          action: drop

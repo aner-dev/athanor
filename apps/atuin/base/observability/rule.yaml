@@ -1,0 +1,37 @@
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMRule
+metadata:
+  name: atuin-rules
+  namespace: atuin
+  labels:
+    app.kubernetes.io/name: atuin
+    app.kubernetes.io/managed-by: flux
+    athanor.io/rule: "true"
+spec:
+  groups:
+    - name: atuin.alerts
+      interval: 30s
+      labels:
+        alertgroup: apps
+      rules:
+        # Atuin Application Pod Reachability
+        - alert: AtuinDown
+          expr: |
+            up{job="atuin"} == 0
+          for: 2m
+          labels:
+            severity: critical
+          annotations:
+            summary: "Atuin service is unreachable"
+            description: "Atuin instance {{ $labels.instance }} has been unresponsive for more than 2 minutes."
+
+        # Synthetic Probing Failure (Blackbox)
+        - alert: AtuinProbeFailed
+          expr: |
+            probe_success{job="blackbox-atuin"} == 0
+          for: 2m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Blackbox HTTP probe failed for Atuin"
+            description: "Atuin endpoint check failed from Blackbox exporter for target {{ $labels.instance }}."

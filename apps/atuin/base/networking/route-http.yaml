@@ -1,0 +1,29 @@
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: atuin-http
+  namespace: atuin
+  labels:
+    # --- IDENTITY & GOVERNANCE ---
+    app.kubernetes.io/name: "atuin-http"
+    app.kubernetes.io/part-of: "athanor-apps"
+    athanor.io/role: "gateway"
+    athanor.io/environment: "production"
+    athanor.io/criticality: "tier-3"
+    app.kubernetes.io/managed-by: "flux"
+    # -- Gateway Attachment --
+    athanor.io/gateway-scope: "internal"
+spec:
+  parentRefs:
+    - name: internal-gateway
+      namespace: kube-system
+  hostnames:
+    - "atuin.homelab.local"
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      backendRefs:
+        - name: atuin
+          port: 8888

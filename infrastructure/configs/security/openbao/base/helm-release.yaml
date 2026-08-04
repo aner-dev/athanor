@@ -52,8 +52,7 @@ spec:
         size: 15Gi
         storageClass: local-path
         accessMode: ReadWriteOnce
-        mountPath: "/openbao/data"
-        #TODO: establish & standardize `mountPath` pattern
+        mountPath: "/vault/data" # Standard default upstream mount path for OpenBao / Vault storage engines
 
       # --- CRITICAL GITOPS SAFETY LAYER ---
       persistentVolumeClaimRetentionPolicy:

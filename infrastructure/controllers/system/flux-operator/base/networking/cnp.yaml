@@ -1,4 +1,4 @@
-apiVersion: "cilium.io/v2"
+apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:
   name: flux-system-cnp
@@ -10,13 +10,11 @@ spec:
       app.kubernetes.io/part-of: flux
   # --- EGRESS RULES ---
   egress:
-    # 1. Standard CoreDNS Resolution
+    # 1. Standard CoreDNS Resolution (cross-namespace label matching)
     - toEndpoints:
         - matchLabels:
-            k8s-app: "kube-dns"
-          namespaceSelector:
-            matchLabels:
-              kubernetes.io/metadata.name: "kube-system"
+            io.kubernetes.pod.namespace: kube-system
+            k8s-app: kube-dns
       toPorts:
         - ports:
             - port: "53"
@@ -42,10 +40,8 @@ spec:
     # 4. In-cluster Egress to Self-Hosted Forgejo Container Registry / Git
     - toEndpoints:
         - matchLabels:
+            io.kubernetes.pod.namespace: forgejo
             app.kubernetes.io/name: forgejo
-          namespaceSelector:
-            matchLabels:
-              kubernetes.io/metadata.name: forgejo
       toPorts:
         - ports:
             - port: "3000"

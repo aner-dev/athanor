@@ -2,7 +2,7 @@ apiVersion: operator.victoriametrics.com/v1beta1
 kind: VMRule
 metadata:
   name: local-path-provisioner-rules
-  namespace: local-path-storage
+  namespace: local-path
   labels:
     app.kubernetes.io/name: local-path-provisioner
     app.kubernetes.io/managed-by: flux

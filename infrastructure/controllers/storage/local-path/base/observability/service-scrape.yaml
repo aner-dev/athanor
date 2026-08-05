@@ -2,7 +2,7 @@ apiVersion: operator.victoriametrics.com/v1beta1
 kind: VMServiceScrape
 metadata:
   name: local-path-provisioner-scrape
-  namespace: local-path-storage
+  namespace: local-path
   labels:
     athanor.io/scrape-target: service
     athanor.io/role: storage

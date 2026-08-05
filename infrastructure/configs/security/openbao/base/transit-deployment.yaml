@@ -1,0 +1,41 @@
+# openbao-transit-deployment.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: openbao-transit
+  namespace: openbao
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: openbao-transit
+  template:
+    metadata:
+      labels:
+        app: openbao-transit
+    spec:
+      containers:
+        - name: openbao
+          image: quay.io/openbao/openbao:2.6.1
+          args:
+            [
+              "server",
+              "-dev",
+              "-dev-root-token-id=transit-root-token",
+              "-dev-listen-address=0.0.0.0:8200",
+            ]
+          ports:
+            - containerPort: 8200
+              name: http
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: openbao-transit
+  namespace: openbao
+spec:
+  ports:
+    - port: 8200
+      targetPort: 8200
+  selector:
+    app: openbao-transit

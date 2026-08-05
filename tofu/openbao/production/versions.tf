@@ -15,5 +15,13 @@ terraform {
       source  = "go-gitea/gitea"
       version = "~> 0.7.0"
     }
+    random = {
+      source  = "hashicorp/random"
+      version = "~> 3.6"
+    }
+    helm = {
+      source  = "opentofu/helm"
+      version = "3.2.0"
+    }
   }
 }

@@ -1,5 +1,16 @@
 # tofu/openbao-iac/base/auth_kubernetes.tf
 
+# OpenBao External Secrets Operator Role
+resource "vault_kubernetes_auth_backend_role" "external_secrets" {
+  backend                          = vault_auth_backend.kubernetes.path
+  role_name                        = "external-secrets"
+  bound_service_account_names      = ["external-secrets"]
+  bound_service_account_namespaces = ["external-secrets"]
+  token_policies                   = [vault_policy.external_secrets.name]
+  token_ttl                        = 3600
+}
+
+
 # OpenBao Backup CronJob Role
 resource "vault_kubernetes_auth_backend_role" "backup_executor" {
   backend                          = vault_auth_backend.kubernetes.path
@@ -9,3 +20,5 @@ resource "vault_kubernetes_auth_backend_role" "backup_executor" {
   token_policies                   = [vault_policy.backup_executor.name]
   token_ttl                        = 3600
 }
+
+

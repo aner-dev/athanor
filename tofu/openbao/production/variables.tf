@@ -16,3 +16,16 @@ variable "app_secrets" {
   description = "Map of secret paths and payloads to populate OpenBao KV v2 dynamically."
   default     = {}
 }
+
+variable "transit_openbao_addr" {
+  type        = string
+  description = "Cluster-internal URL for secondary OpenBao Transit server."
+  default     = "http://openbao-transit.openbao.svc.cluster.local:8200"
+}
+
+variable "transit_root_token" {
+  type        = string
+  sensitive   = true
+  description = "Root token for secondary OpenBao Transit server."
+  default     = "transit-root-token"
+}

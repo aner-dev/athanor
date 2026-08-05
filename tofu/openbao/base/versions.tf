@@ -4,8 +4,9 @@ terraform {
 
   required_providers {
     vault = {
-      source  = "hashicorp/vault"
-      version = "~> 4.0"
+      source                = "hashicorp/vault"
+      version               = "~> 4.0"
+      configuration_aliases = [vault.transit_server]
     }
     kubernetes = {
       source  = "hashicorp/kubernetes"
@@ -13,7 +14,7 @@ terraform {
     }
     gitea = {
       source  = "go-gitea/gitea"
-      version = "0.7.0"
+      version = "~> 0.7.0"
     }
     random = {
       source  = "hashicorp/random"

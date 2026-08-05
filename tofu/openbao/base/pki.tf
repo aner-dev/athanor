@@ -28,8 +28,8 @@ resource "vault_pki_secret_backend_root_cert" "root_ca" {
   common_name          = "Athanor Homelab Root CA"
   ttl                  = "315360000" # 10 Years
   format               = "pem"
-  key_type             = "rsa"
-  key_bits             = 4096
+  key_type             = "ec"
+  key_bits             = 256
   exclude_cn_from_sans = true
 }
 
@@ -39,9 +39,10 @@ resource "vault_pki_secret_backend_intermediate_cert_request" "int_csr" {
   backend     = vault_mount.pki_int.path
   type        = "internal"
   common_name = "Athanor Homelab Intermediate CA"
-  key_type    = "rsa"
-  key_bits    = 4096
+  key_type    = "ec"
+  key_bits    = 256
 }
+
 
 # ── 4. Sign Intermediate CSR & Import Signed Cert Chain ────────────────
 
@@ -54,9 +55,9 @@ resource "vault_pki_secret_backend_root_sign_intermediate" "signed_int_cert" {
   exclude_cn_from_sans = true
 }
 
-resource "vault_pki_secret_backend_set_signed" "int_signed" {
+resource "vault_pki_secret_backend_intermediate_set_signed" "int_signed" {
   backend     = vault_mount.pki_int.path
-  certificate = "${vault_pki_secret_backend_root_sign_intermediate.signed_int_cert.certificate}\n${vault_pki_secret_backend_root_sign_intermediate.signed_int_cert.issuing_ca}"
+  certificate = format("%s\n%s", trimspace(vault_pki_secret_backend_root_sign_intermediate.signed_int_cert.certificate), trimspace(vault_pki_secret_backend_root_sign_intermediate.signed_int_cert.issuing_ca))
 }
 
 # ── 5. Configure Distribution URLs & Issuance Roles ───────────────────
@@ -66,7 +67,7 @@ resource "vault_pki_secret_backend_config_urls" "config_urls" {
   issuing_certificates    = ["${var.openbao_addr}/v1/${vault_mount.pki_int.path}/ca"]
   crl_distribution_points = ["${var.openbao_addr}/v1/${vault_mount.pki_int.path}/crl"]
 
-  depends_on = [vault_pki_secret_backend_set_signed.int_signed]
+  depends_on = [vault_pki_secret_backend_intermediate_set_signed.int_signed]
 }
 
 resource "vault_pki_secret_backend_role" "athanor_domain" {
@@ -74,12 +75,15 @@ resource "vault_pki_secret_backend_role" "athanor_domain" {
   name               = "athanor-dot-local"
   ttl                = "86400"   # 24 Hours
   max_ttl            = "2592000" # 30 Days
+  key_type           = "ec"
+  key_bits           = 256
   allow_subdomains   = true
   allowed_domains    = ["athanor.local", "svc.cluster.local"]
   allow_bare_domains = false
   allow_glob_domains = false
+  no_store           = true # Prevents Raft storage bloat
 
-  depends_on = [vault_pki_secret_backend_set_signed.int_signed]
+  depends_on = [vault_pki_secret_backend_intermediate_set_signed.int_signed]
 }
 
 # ── 6. Bind K8s Policy & Auth Role for cert-manager ──────────────────
@@ -91,6 +95,9 @@ locals {
     }
     path "${vault_mount.pki_int.path}/sign/${vault_pki_secret_backend_role.athanor_domain.name}" {
       capabilities = ["create", "update"]
+    }
+    path "${vault_mount.pki_int.path}/issuer/*" {
+      capabilities = ["read"]
     }
     path "${vault_mount.pki_int.path}/ca" {
       capabilities = ["read"]
@@ -106,6 +113,7 @@ locals {
     }
   EOT
 }
+
 
 resource "vault_policy" "cert_manager" {
   name   = "cert-manager-pki"

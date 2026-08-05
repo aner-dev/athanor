@@ -3,12 +3,13 @@ resource "tls_private_key" "flux_key" {
   algorithm = "ED25519"
 }
 
-# 2. Register Deploy Key using the numeric repository ID directly
+# 2. Register Deploy Key using the numeric repository ID
 resource "gitea_repository_key" "flux_deploy_key" {
-  repository = var.codeberg_repo_id # e.g., 12345 (Numeric Gitea/Codeberg Repo ID)
-  title      = "flux-bootstrap-athanor-cluster"
+  repository = var.codeberg_repo_id
+  title      = "flux-bootstrap-${var.environment}-cluster"
   key        = tls_private_key.flux_key.public_key_openssh
   read_only  = false
+
   lifecycle {
     ignore_changes = [key]
   }
@@ -33,9 +34,8 @@ module "flux_operator_bootstrap" {
     ])
   }
 
-
   gitops_resources = {
-    instance_yaml = file("${path.module}/../../clusters/athanor/flux-system/flux-instance.yaml")
+    instance_yaml = file(var.instance_yaml_path)
   }
 
   depends_on = [gitea_repository_key.flux_deploy_key]

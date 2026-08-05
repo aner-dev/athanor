@@ -1,3 +1,4 @@
+#TODO: I'm not sure about this policy; it may needs refining
 apiVersion: "cilium.io/v2"
 kind: CiliumNetworkPolicy
 metadata:

@@ -21,9 +21,11 @@ resource "vault_jwt_auth_backend_role" "forgejo_ci" {
   bound_audiences   = ["https://openbao.yourdomain.com"]
   user_claim        = "sub"
   bound_claims_type = "string"
-  bound_claims = jsonencode({
-    repository = "athanor/homelab"
-  })
+  bound_claims = {
+    repository = "aner/homelab"
+  }
   token_policies = [vault_policy.ci_deployer.name]
   token_ttl      = 3600
 }
+
+

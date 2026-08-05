@@ -6,8 +6,8 @@ resources:
   - helm-release.yaml
   - repository-oci.yaml
   - namespace.yaml
+  - transit-deployment.yaml
   - networking # Gateway API / HTTPRoutes (Application Developer Persona)
-  - security # CiliumNetworkPolicies (Security Admin Persona)
   - observability # VMScrapes & Alerts (Cluster Operator Persona)
   - storage # Backups & VolSnapshots (Cluster Operator Persona)
 

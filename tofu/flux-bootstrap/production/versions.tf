@@ -1,4 +1,4 @@
-# tofu/flux-bootstrap/versions.tf
+# tofu/flux-bootstrap/production/versions.tf
 terraform {
   required_version = ">= 1.6.0"
 

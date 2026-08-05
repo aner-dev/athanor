@@ -7,7 +7,7 @@ variable "kubeconfig_path" {
 
 variable "kubeconfig_context" {
   type        = string
-  default     = "default"
+  default     = "athanor"
   description = "Kubeconfig context name for athanor."
 }
 

@@ -6,7 +6,7 @@ metadata:
 spec:
   chartRef:
     kind: OCIRepository
-    name: openbao-chart
+    name: openbao-oci-chart
     namespace: flux-system
   interval: 30m
 
@@ -175,6 +175,20 @@ spec:
               retry_join {
                 leader_api_addr = "http://openbao-2.openbao-internal:8200"
               }
+            }
+
+            # ── Auto-Unseal via Local Transit ─────────────────────────────────────
+
+            seal "transit" {
+              address         = "http://openbao-transit.openbao.svc.cluster.local:8200"
+              mount_path      = "transit/"
+              key_name        = "autounseal-key"
+              tls_skip_verify = "true"
+              # Required: Token for OpenBao to authenticate with Transit
+              token           = "s.xxxxxxxxxxxx" 
+              # Alternatively, read the token from a mounted file path:
+              # token_file    = "/vault/userconfig/openbao-transit-token/token"
+              #
             }
 
             service_registration "kubernetes" {}

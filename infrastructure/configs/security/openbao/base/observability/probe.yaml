@@ -1,0 +1,31 @@
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMProbe
+metadata:
+  name: openbao-probe
+  namespace: openbao
+  labels:
+    app.kubernetes.io/name: openbao
+    app.kubernetes.io/managed-by: flux
+    athanor.io/role: security
+spec:
+  jobName: "blackbox-openbao"
+  module: http_2xx
+  vmProberSpec:
+    url: blackbox-exporter.observability.svc.cluster.local:9115
+    scheme: http
+    path: /probe
+  interval: 30s
+  scrapeTimeout: 5s
+  honorTimestamps: true
+  targets:
+    kubernetes:
+      - role: service
+        namespaceSelector:
+          matchNames:
+            - "openbao"
+        selector:
+          matchLabels:
+            app.kubernetes.io/name: openbao
+            athanor.io/role: "vault-active-router" # Aligns with service.active.extraLabels
+  targetLabels:
+    - instance

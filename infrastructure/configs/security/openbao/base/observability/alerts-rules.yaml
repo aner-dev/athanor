@@ -1,0 +1,35 @@
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMRule
+metadata:
+  name: openbao-rules
+  namespace: openbao
+  labels:
+    app.kubernetes.io/name: openbao
+    app.kubernetes.io/managed-by: flux
+    athanor.io/rule: "true"
+spec:
+  groups:
+    - name: openbao.alerts
+      interval: 30s
+      labels:
+        alertgroup: security
+      rules:
+        - alert: OpenBaoDown
+          expr: |
+            up{job="openbao"} == 0
+          for: 2m
+          labels:
+            severity: critical
+          annotations:
+            summary: "OpenBao instance unreachable"
+            description: "OpenBao service endpoint has been unreachable for longer than 2m."
+
+        - alert: OpenBaoSealed
+          expr: |
+            vault_core_unsealed{job="openbao"} == 0
+          for: 1m
+          labels:
+            severity: critical
+          annotations:
+            summary: "OpenBao core is sealed"
+            description: "OpenBao core is currently sealed and unable to process secret requests."

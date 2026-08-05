@@ -1,0 +1,122 @@
+# tofu/openbao-iac/base/pki.tf
+
+# ── 1. Enable PKI Engine Mounts ────────────────────────────────────────
+
+resource "vault_mount" "pki_root" {
+  path        = "pki_root"
+  type        = "pki"
+  description = "Athanor Root Certificate Authority"
+
+  default_lease_ttl_seconds = 315360000 # 10 Years
+  max_lease_ttl_seconds     = 315360000
+}
+
+resource "vault_mount" "pki_int" {
+  path        = "pki_int"
+  type        = "pki"
+  description = "Athanor Intermediate Certificate Authority"
+
+  default_lease_ttl_seconds = 78840000 # ~2.5 Years
+  max_lease_ttl_seconds     = 78840000
+}
+
+# ── 2. Generate Self-Signed Root CA ────────────────────────────────────
+
+resource "vault_pki_secret_backend_root_cert" "root_ca" {
+  backend              = vault_mount.pki_root.path
+  type                 = "internal"
+  common_name          = "Athanor Homelab Root CA"
+  ttl                  = "315360000" # 10 Years
+  format               = "pem"
+  key_type             = "rsa"
+  key_bits             = 4096
+  exclude_cn_from_sans = true
+}
+
+# ── 3. Generate Intermediate CA CSR ───────────────────────────────────
+
+resource "vault_pki_secret_backend_intermediate_cert_request" "int_csr" {
+  backend     = vault_mount.pki_int.path
+  type        = "internal"
+  common_name = "Athanor Homelab Intermediate CA"
+  key_type    = "rsa"
+  key_bits    = 4096
+}
+
+# ── 4. Sign Intermediate CSR & Import Signed Cert Chain ────────────────
+
+resource "vault_pki_secret_backend_root_sign_intermediate" "signed_int_cert" {
+  backend              = vault_mount.pki_root.path
+  csr                  = vault_pki_secret_backend_intermediate_cert_request.int_csr.csr
+  common_name          = "Athanor Homelab Intermediate CA"
+  ttl                  = "78840000" # ~2.5 Years
+  format               = "pem_bundle"
+  exclude_cn_from_sans = true
+}
+
+resource "vault_pki_secret_backend_set_signed" "int_signed" {
+  backend     = vault_mount.pki_int.path
+  certificate = "${vault_pki_secret_backend_root_sign_intermediate.signed_int_cert.certificate}\n${vault_pki_secret_backend_root_sign_intermediate.signed_int_cert.issuing_ca}"
+}
+
+# ── 5. Configure Distribution URLs & Issuance Roles ───────────────────
+
+resource "vault_pki_secret_backend_config_urls" "config_urls" {
+  backend                 = vault_mount.pki_int.path
+  issuing_certificates    = ["${var.openbao_addr}/v1/${vault_mount.pki_int.path}/ca"]
+  crl_distribution_points = ["${var.openbao_addr}/v1/${vault_mount.pki_int.path}/crl"]
+
+  depends_on = [vault_pki_secret_backend_set_signed.int_signed]
+}
+
+resource "vault_pki_secret_backend_role" "athanor_domain" {
+  backend            = vault_mount.pki_int.path
+  name               = "athanor-dot-local"
+  ttl                = "86400"   # 24 Hours
+  max_ttl            = "2592000" # 30 Days
+  allow_subdomains   = true
+  allowed_domains    = ["athanor.local", "svc.cluster.local"]
+  allow_bare_domains = false
+  allow_glob_domains = false
+
+  depends_on = [vault_pki_secret_backend_set_signed.int_signed]
+}
+
+# ── 6. Bind K8s Policy & Auth Role for cert-manager ──────────────────
+
+locals {
+  pki_policy_hcl = <<-EOT
+    path "${vault_mount.pki_int.path}/issue/${vault_pki_secret_backend_role.athanor_domain.name}" {
+      capabilities = ["create", "update"]
+    }
+    path "${vault_mount.pki_int.path}/sign/${vault_pki_secret_backend_role.athanor_domain.name}" {
+      capabilities = ["create", "update"]
+    }
+    path "${vault_mount.pki_int.path}/ca" {
+      capabilities = ["read"]
+    }
+    path "${vault_mount.pki_int.path}/ca_chain" {
+      capabilities = ["read"]
+    }
+    path "${vault_mount.pki_int.path}/certs" {
+      capabilities = ["list"]
+    }
+    path "${vault_mount.pki_int.path}/cert/*" {
+      capabilities = ["read"]
+    }
+  EOT
+}
+
+resource "vault_policy" "cert_manager" {
+  name   = "cert-manager-pki"
+  policy = local.pki_policy_hcl
+}
+
+resource "vault_kubernetes_auth_backend_role" "cert_manager" {
+  backend                          = vault_auth_backend.kubernetes.path
+  role_name                        = "cert-manager"
+  bound_service_account_names      = ["cert-manager"]
+  bound_service_account_namespaces = ["cert-manager"]
+  token_policies                   = [vault_policy.cert_manager.name]
+  token_ttl                        = 3600
+}

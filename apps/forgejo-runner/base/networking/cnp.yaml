@@ -1,15 +1,15 @@
 apiVersion: "cilium.io/v2"
 kind: CiliumNetworkPolicy
 metadata:
-  name: forgejo-cnp
+  name: forgejo-runner-cnp
   namespace: forgejo-runner
 spec:
-  description: "Egress-only policy for Forgejo runner to poll Forgejo, access registries, and resolve DNS"
+  description: "Egress-only policy for Forgejo runner: DNS, Forgejo instance, world HTTPS, and K8s API server."
   endpointSelector:
     matchLabels:
       app.kubernetes.io/name: forgejo-runner
   egress:
-    # 1. Allow CoreDNS resolution
+    # 1. CoreDNS Resolution
     - toEndpoints:
         - matchLabels:
             k8s-app: kube-dns
@@ -20,23 +20,20 @@ spec:
         - ports:
             - port: "53"
               protocol: UDP
-          rules:
-            dns:
-              - matchPattern: "*"
-    # 2. Allow reaching Forgejo instance across namespaces
+            - port: "53"
+              protocol: TCP
+    # 2. Target Forgejo Core instance
     - toEndpoints:
         - matchLabels:
             app.kubernetes.io/name: forgejo
           namespaceSelector:
             matchLabels:
-              athanor.io/network-zone: "apps"
+              kubernetes.io/metadata.name: "forgejo"
       toPorts:
         - ports:
             - port: "3000"
               protocol: TCP
-            - port: "22"
-              protocol: TCP
-    # 3. Allow outbound HTTP/HTTPS for images, packages, and external action fetching
+    # 3. External HTTP/HTTPS (Public dependencies, OCI actions, external registries)
     - toEntities:
         - world
       toPorts:
@@ -45,7 +42,7 @@ spec:
               protocol: TCP
             - port: "443"
               protocol: TCP
-    # 4. Allow hitting K8s API server for cluster-bound CI tasks
+    # 4. K8s API Server (Required for provisioning dynamic pod workers)
     - toEntities:
         - kube-apiserver
       toPorts:

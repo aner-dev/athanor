@@ -1,7 +1,7 @@
 apiVersion: "cilium.io/v2"
 kind: CiliumNetworkPolicy
 metadata:
-  name: cert-cnp
+  name: cert-manager-cnp
   namespace: cert-manager
 spec:
   description: "Enforce zero-trust isolation, ingress from Cilium Gateway, and egress to DNS, K8s API, and external ACME providers for cert-manager"
@@ -13,11 +13,12 @@ spec:
     # 1. Allow Cilium Gateway (kube-system / ingress zone) for ACME HTTP-01 challenge solvers & webhooks
     - fromEndpoints:
         - matchLabels:
+            #TODO: this `cilium-operator` label matching is weird; this is the only manifest when it's used
             app.kubernetes.io/name: "cilium-operator"
           namespaceSelector:
             matchLabels:
               kubernetes.io/metadata.name: "kube-system"
-              athanor.io/network-zone: "ingress"
+              athanor.io/network-zone: "infra"
       toPorts:
         - ports:
             - port: "9402"

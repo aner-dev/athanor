@@ -1,17 +1,36 @@
-apiVersion: cilium.io/v2
+apiVersion: "cilium.io/v2"
 kind: CiliumNetworkPolicy
 metadata:
-  name: flux-cnp
+  name: flux-system-cnp
   namespace: flux-system
 spec:
-  description: Allow Flux controllers to fetch Git repositories and OCI images over HTTPS.
+  description: "Enforce zero-trust isolation for Flux: allow DNS, K8s API server, external HTTPS, and internal Forgejo OCI registry access."
   endpointSelector:
-    matchExpressions:
-      - key: app.kubernetes.io/part-of
-        operator: In
-        values: ["flux"]
+    matchLabels:
+      app.kubernetes.io/part-of: flux
+  # --- EGRESS RULES ---
   egress:
-    # Allow outbound HTTPS/HTTP to external Git (Codeberg) and Container Registries
+    # 1. Standard CoreDNS Resolution
+    - toEndpoints:
+        - matchLabels:
+            k8s-app: "kube-dns"
+          namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: "kube-system"
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: UDP
+            - port: "53"
+              protocol: TCP
+    # 2. Kubernetes API Server access
+    - toEntities:
+        - kube-apiserver
+      toPorts:
+        - ports:
+            - port: "6443"
+              protocol: TCP
+    # 3. External HTTPS/HTTP to Git host (Codeberg/GitHub) and public OCI Registries
     - toEntities:
         - world
       toPorts:
@@ -19,4 +38,15 @@ spec:
             - port: "443"
               protocol: TCP
             - port: "80"
+              protocol: TCP
+    # 4. In-cluster Egress to Self-Hosted Forgejo Container Registry / Git
+    - toEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: forgejo
+          namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: forgejo
+      toPorts:
+        - ports:
+            - port: "3000"
               protocol: TCP

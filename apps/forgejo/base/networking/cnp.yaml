@@ -1,0 +1,84 @@
+apiVersion: "cilium.io/v2"
+kind: CiliumNetworkPolicy
+metadata:
+  name: forgejo-cnp
+  namespace: forgejo
+spec:
+  description: "Unified policy for Forgejo: Gateway API, Flux, and Forgejo-Runner ingress."
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: forgejo
+
+  # --- INGRESS RULES ---
+  ingress:
+    # 1. Gateway API Ingress (HTTP L7 & SSH L4)
+    - fromEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: internal-gateway
+          namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+      toPorts:
+        - ports:
+            - port: "3000"
+              protocol: TCP
+            - port: "22"
+              protocol: TCP
+    # 2. In-Cluster Ingress from Flux Controllers
+    - fromEndpoints:
+        - matchLabels:
+            app.kubernetes.io/part-of: flux
+          namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: flux-system
+      toPorts:
+        - ports:
+            - port: "3000"
+              protocol: TCP
+    # 3. In-Cluster Ingress from Forgejo Runner (Polling & artifact pushing)
+    - fromEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: forgejo-runner
+          namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: forgejo-runner
+      toPorts:
+        - ports:
+            - port: "3000"
+              protocol: TCP
+
+  # --- EGRESS RULES ---
+  egress:
+    # 1. Local Tor Proxy
+    - toEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: tor-proxy
+      toPorts:
+        - ports:
+            - port: "9050"
+              protocol: TCP
+    # 2. CoreDNS Resolution
+    - toEndpoints:
+        - matchLabels:
+            k8s-app: kube-dns
+          namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: ANY
+          rules:
+            dns:
+              - matchPattern: "*"
+    # 3. External Mirroring
+    - toFQDNs:
+        - matchName: "codeberg.org"
+        - matchName: "github.com"
+        - matchPattern: "*.github.com"
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
+            - port: "22"
+              protocol: TCP

@@ -3,19 +3,15 @@ kind: CiliumClusterwideNetworkPolicy
 metadata:
   name: global-zero-trust-baseline
 spec:
-  description: Universal baseline allowing CoreDNS, K8s API, and Host communication.
+  description: Universal baseline allowing CoreDNS, Host, and Node health communication only.
   endpointSelector: {}
-  ingress:
-    - fromEntities:
-        - host
-        - remote-node
-        - health
   egress:
+    # 1. Allow communication to underlying host and cluster nodes
     - toEntities:
         - host
         - remote-node
         - health
-    # 1. Pure L3/L4 DNS Egress to CoreDNS (No L7 rules here!)
+    # 2. Allow DNS resolution to CoreDNS for all workloads
     - toEndpoints:
         - matchLabels:
             io.kubernetes.pod.namespace: kube-system
@@ -24,6 +20,18 @@ spec:
         - ports:
             - port: "53"
               protocol: ANY
-    # 2. Universal K8s API Server Egress (Required for all cluster controllers)
-    - toEntities:
-        - kube-apiserver
+  ingress:
+    # Allow host and node health checks
+    - fromEntities:
+        - host
+        - remote-node
+        - health
+    # Allow all cluster workloads to hit CoreDNS on port 53
+    - toEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: kube-system
+            k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: ANY

@@ -9,7 +9,8 @@ spec:
     # Allow all cluster workloads egress to CoreDNS on port 53 ONLY
     - toEndpoints:
         - matchLabels:
-            k8s:k8s-app: kube-dns
+            k8s-app: kube-dns
+            io.kubernetes.pod.namespace: kube-system
       toPorts:
         - ports:
             - port: "53"

@@ -1,13 +1,15 @@
 apiVersion: cilium.io/v2
-kind: CiliumClusterwideNetworkPolicy
+kind: CiliumNetworkPolicy
 metadata:
   name: coredns-allow-ingress-egress
+  namespace: kube-system
 spec:
-  description: Allow CoreDNS to accept queries on 53 and egress to external upstream DNS.
+  description: Allow CoreDNS to accept queries on 53, talk to API server on 443, and egress to upstream DNS.
   endpointSelector:
     matchLabels:
-      k8s:k8s-app: kube-dns
+      k8s-app: kube-dns
   ingress:
+    # Accept DNS queries from any pod in the cluster
     - fromEndpoints:
         - {}
       toPorts:
@@ -15,9 +17,22 @@ spec:
             - port: "53"
               protocol: ANY
   egress:
+    # 1. Egress to upstream DNS servers (world)
     - toEntities:
         - world
       toPorts:
         - ports:
             - port: "53"
               protocol: ANY
+    # 2. Egress to Kubernetes API server (including k3s host loopback)
+    - toEntities:
+        - kube-apiserver
+        - host
+        - remote-node
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
+    # 3. Egress for ICMP health / network diagnostics
+    - toEntities:
+        - health

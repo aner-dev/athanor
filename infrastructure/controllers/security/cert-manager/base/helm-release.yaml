@@ -7,16 +7,19 @@ spec:
   targetNamespace: cert-manager
   releaseName: cert-manager
   interval: 1h
-  driftDetection:
-    mode: enabled
   chartRef:
     kind: OCIRepository
-    name: cert-manager-oci-chart
+    name: flux-operator-oci-chart
     namespace: flux-system
+
+  driftDetection:
+    mode: enabled
+
   install:
     crds: Skip
   upgrade:
     crds: Skip
+
   values:
     installCRDs: false
     # monitoring (victoriametrics)

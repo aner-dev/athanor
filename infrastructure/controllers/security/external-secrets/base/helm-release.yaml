@@ -29,9 +29,13 @@ spec:
     rbac:
       create: true
       serviceAccountTokenCreate: false # Hardening: Disable if I don't need ESO generating tokens for other workloads
+
     openshiftFinalizers: false # Strips RedHat OpenShift-specific extensions
     createNamespace: false
+
     replicaCount: 1
+
+    # -- Resource Management --
     resources:
       requests:
         cpu: "10m"
@@ -39,7 +43,9 @@ spec:
       limits:
         cpu: "100m"
         memory: "64Mi"
+
     # -- Core Engine Selectors ---
+
     # Disable Unused Sub-Controllers (Attack Surface Reduction)
     # to prune the operator's ClusterRole RBAC footprint.
     # & disable features I don't use to save cpu/memory cycles.
@@ -49,13 +55,14 @@ spec:
     processPushSecret: false
     processClusterPushSecret: false
     processClusterGenerator: false
+
     # -- Vault token cache configuration
     vault:
       # -- Enable Vault token cache. External secrets will reuse the Vault token without creating a new one on each request.
       enableTokenCache: true
+
     # -- Service Account Configuration ---
-    # required for authentication on Openbao
-    serviceAccount:
+    serviceAccount: # required for authentication in Openbao
       create: true
       name: "external-secrets"
       # -- Automounts the service account token in all containers of the pod
@@ -64,11 +71,12 @@ spec:
       annotations: {}
       # -- Extra Labels to add to the service account.
       extraLabels: {}
+
     # --- Pods / Workload Configuration ---
     podLabels:
-      #TODO: configure the 'eso' cilium endpoints
       athanor.io/micro-zone: external-secrets-controller
       athanor.io/component: operator
+      athanor.io/allow-apiserver: "true" # grant acccess to the k8s api server
     podAnnotations:
       # Promtail / Vector log parsing hints or localized security context documentation
       athanor.io/logs-pipeline: json-structured
@@ -114,11 +122,9 @@ spec:
     # Disable the native, redundant certificate workload
     certController: # cert-manager deployment bypasses this
       enabled: false
-    #TODO: the certController has a pod! shouldn't 'eso' workload have just 2 pods? it has 3 currently!
     # =========================================================================
     # Webhook Configuration (Root Key)
     # =========================================================================
-    #TODO: task B: hanlding webhook deadlocks
     webhook:
       create: true
       replicaCount: 1
@@ -128,8 +134,11 @@ spec:
       podLabels:
         athanor.io/micro-zone: external-secrets-webhook
         athanor.io/component: admission-webhook
+        athanor.io/allow-apiserver: "true" # grant acccess to the k8s api server
+
       podAnnotations:
         athanor.io/logs-pipeline: json-structured
+
       # Enforce matching locked-down runtime characteristics
       podSecurityContext:
         enabled: true

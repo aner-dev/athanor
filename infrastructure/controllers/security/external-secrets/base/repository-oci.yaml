@@ -1,7 +1,7 @@
 apiVersion: source.toolkit.fluxcd.io/v1
 kind: OCIRepository
 metadata:
-  name: external-secrets
+  name: external-secrets-oci-chart
   namespace: flux-system
 spec:
   interval: 2h

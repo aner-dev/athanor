@@ -1,9 +1,11 @@
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
+
 resources:
-  - alerts-cilium.yaml
-  - cilium-rules.yaml
-  - probe-cilium.yaml
+  - alerts-rules/cilium-rules.yaml
+  - probes/probe-cilium-operator.yaml
+  - probes/probe-hubble-ui.yaml
+  - probes/proble-hubble-relay.yaml
   - scrapes/scrape-agent.yaml
   - scrapes/scrape-hubble-relay.yaml
   - scrapes/scrape-hubble.yaml

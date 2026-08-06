@@ -73,7 +73,7 @@ spec:
     # Signalling the eBPF agent which prefixes to use for identity hashing.
     # Inclusive whitelist: Only these prefixes are used for identity hashing.
     # Periods must be escaped (\\.) to match literal domain dots in regex.
-    labels: "io\\.kubernetes\\.pod\\.namespace app\\.kubernetes\\.io/name app\\.kubernetes\\.io/part-of athanor\\.io/network-zone athanor\\.io/role"
+    labels: "io\\.kubernetes\\.pod\\.namespace app\\.kubernetes\\.io/name app\\.kubernetes\\.io/part-of athanor\\.io/network-zone athanor\\.io/role athanor\\.io/allow-apiserver"
     # --- Policy Logic  ---
     kubeProxyReplacement: true
     # NOTE: (Migration Guard) When migrating this cluster to Talos Linux,
@@ -131,7 +131,8 @@ spec:
         app.kubernetes.io/name: "cilium-operator"
         app.kubernetes.io/component: "operator"
         app.kubernetes.io/part-of: "cilium"
-        athanor.io/role: "operator"
+        athanor.io/role: "cni-operator"
+        athanor.io/allow-apiserver: "true"
       # -- Cilium Operator Priority Class --
       priorityClassName: "infra-foundation"
       # -- Cilium Operator Dns Policy --

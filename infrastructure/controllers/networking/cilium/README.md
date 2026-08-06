@@ -1,5 +1,49 @@
-# TO-DO list 
-- #TODO: check the `GatewayClass` manifest (external is lacking)
+# Cilium Component Architecture & Network Policy Rationale
+
+This document details the egress requirements for Cilium sub-components operating within the `kube-system` namespace on the `athanor` cluster, specifically regarding egress access to the Kubernetes API server (`athanor.io/allow-apiserver: "true"`).
+
+---
+
+## Architectural Breakdown
+
+| Sub-Component | Workload Type | Network Scope | Requires API Egress Label? | Core Rationale |
+| :--- | :--- | :--- | :--- | :--- |
+| **`cilium-agent`** | `DaemonSet` | Host (`hostNetwork: true`) | **No** | Bypasses eBPF policy engine by running directly on the host network stack. |
+| **`cilium-operator`** | `Deployment` | Pod Overlay | **Yes** | Standard Pod network endpoint that performs continuous CRUD operations against K8s API & CRDs. |
+| **`hubble-relay`** | `Deployment` | Pod Overlay | **No** | In-cluster gRPC aggregator fetching flow telemetry exclusively from local Cilium agent sockets. |
+| **`hubble-ui`** | `Deployment` | Pod Overlay | **No** | Frontend/Backend web application querying `hubble-relay` strictly over internal cluster IP. |
+
+---
+
+## Detailed Component Analysis
+
+### 1. Cilium Agent (`ds/cilium`) — **No Label Needed**
+* **Execution Context:** `hostNetwork: true`, `privileged: true`.
+* **Rationale:** The Cilium agent hooks eBPF programs directly into physical host network interfaces (e.g., `eth0`). Because it operates within the host's root network namespace, its outbound traffic to the K8s API server does not pass through container veth pairs or eBPF `endpointSelector` network policy checks. Attaching container-level egress labels to `cilium-agent` is redundant.
+
+### 2. Cilium Operator (`deploy/cilium-operator`) — **Requires Egress Label**
+* **Execution Context:** Standard Pod Network (`hostNetwork: false`).
+* **Rationale:** The operator handles garbage collection, IPAM allocations, node allocations, and syncs custom resources (`CiliumNode`, `CiliumEndpoint`, `CiliumIdentity`). Because it resides within the Pod overlay network, its outbound HTTPS traffic to `10.96.0.1:443` (or direct control-plane IP) is subject to default-deny egress `CiliumClusterwideNetworkPolicy` rules.
+* **Implementation:** Inject `athanor.io/allow-apiserver: "true"` under `operator.podLabels` in the `HelmRelease`.
+
+### 3. Hubble Relay (`deploy/hubble-relay`) — **No Label Needed**
+* **Execution Context:** Standard Pod Network.
+* **Rationale:** Hubble Relay acts as a centralized telemetry collector. It queries the local Cilium agents over internal gRPC streams (`4244`) to aggregate flow data. It has no operational requirement to query the Kubernetes API server.
+
+### 4. Hubble UI (`deploy/hubble-ui`) — **No Label Needed**
+* **Execution Context:** Standard Pod Network (Frontend + NGINX/Node backend).
+* **Rationale:** The UI queries `hubble-relay` via `hubble-relay.kube-system.svc.cluster.local:4245` to draw network topology graphs. It does not interface with the Kubernetes API server directly.
+
+---
+
+## Security Identity Whitelist Prerequisite
+
+Cilium optimizes eBPF memory maps by filtering which labels are used to construct security identities. To ensure `athanor.io/allow-apiserver: "true"` is recognized on `cilium-operator`, the key prefix must be included in the chart's `values.labels` whitelist string:
+
+```yaml
+labels: "io\\.kubernetes\\.pod\\.namespace app\\.kubernetes\\.io/name app\\.kubernetes\\.io/part-of athanor\\.io/network-zone athanor\\.io/role athanor\\.io/allow-apiserver"
+```
+
 # Cilium Ingress & Gateway API Infrastructure Baseline
 
 This directory manages the core networking data plane, advanced eBPF routing mechanisms, and Layer 7 Ingress infrastructure for the `athanor` cluster.

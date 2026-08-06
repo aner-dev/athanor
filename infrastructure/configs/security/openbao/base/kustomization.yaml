@@ -21,3 +21,5 @@ labels:
       athanor.io/role: "secret-management"
       athanor.io/delivery-method: "gitops"
       athanor.io/protocol: "vault-api"
+      # CCNP-k8s-apiserver attachment
+      athanor.io/allow-apiserver: "true" # Injected into OpenBao `StatefulSet` Pod Template

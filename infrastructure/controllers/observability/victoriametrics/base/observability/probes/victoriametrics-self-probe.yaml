@@ -12,7 +12,7 @@ spec:
   jobName: blackbox-victoriametrics
   module: http_2xx
   vmProberSpec:
-    url: blackbox-exporter.observability.svc.cluster.local:9115
+    url: blackbox-exporter.blackbox-exporter.svc.cluster.local:9115
     scheme: http
     path: /probe
   interval: 30s

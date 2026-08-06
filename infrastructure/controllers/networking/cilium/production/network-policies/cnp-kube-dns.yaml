@@ -29,10 +29,10 @@ spec:
         - kube-apiserver
         - host
         - remote-node
+        - health
       toPorts:
         - ports:
             - port: "443"
               protocol: TCP
-    # 3. Egress for ICMP health / network diagnostics
-    - toEntities:
-        - health
+            - port: "6443"
+              protocol: TCP

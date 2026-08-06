@@ -4,46 +4,40 @@ metadata:
   name: cloudnative-pg
   namespace: cnpg-system
 spec:
+  targetNamespace: cnpg-system
   releaseName: cnpg
   interval: 1h
   chartRef:
     kind: OCIRepository
     name: cnpg-oci-chart
     namespace: flux-system
-
   install:
     createNamespace: false
     # --- Helm Values Configuration ---
   values:
     # controller instances
     replicaCount: 1
-
     # -- CRDs management ---
     crds:
       create: false
-
     # --- Deployment Lifecycle ---
     # Leave empty to inherit the safe, pre-tested upstream Deployment defaults
     updateStrategy: {}
     additionalArgs: []
     additionalEnv: []
-
     # --- Registry & Naming Overrides ---
     imagePullSecrets: []
     nameOverride: ""
     fullnameOverride: ""
     namespaceOverride: ""
-
     # --- Network & DNS Topology ---
     hostNetwork: false # avoid operator's direct binding to the `host network interface`
     dnsPolicy: "" # default to `ClusterFirst`, allowing the operator to properly resolve internal Kubernetes service names.
-
     image:
       repository: ghcr.io/cloudnative-pg/cloudnative-pg
       pullPolicy: IfNotPresent
       # -- Overrides the image tag whose default is the chart appVersion.
       tag: "" # I let the Helm Chart controll it & I pin only the Chart version for it
-
     # -- Webhook Configuration --
     webhook:
       port: 9443
@@ -60,7 +54,6 @@ spec:
       startupProbe:
         failureThreshold: 6
         periodSeconds: 5
-
     # -- `cnpg-controller-manager` configuration (Cloudnative-pg Operator) --
     config:
       # -- Create the `ConfigMap` --
@@ -68,38 +61,30 @@ spec:
       name: cnpg-controller-manager-config
       secret: false
       clusterWide: true # listen to the entire cluster's API stream for any namespace containing a `Cluster` CRD.
-
       # -- Controller's ConfigMap content --
       data:
         # 1. Core Node Storage Mapping Bridge
         INHERITED_LOGICAL_LABELS: "athanor.io/storage-tier"
-
         # 2. Manifest Metadata Inheritance (CRITICAL: Stripped spaces to ensure correct parsing)
         INHERITED_LABELS: "app,workload,environment,athanor.io/*,app.kubernetes.io/*"
         INHERITED_ANNOTATIONS: "athanor.io/*"
-
         # 3. Homelab Single-Node Optimizations
         ENABLE_INSTANCE_MANAGER_INPLACE_UPDATES: "true"
         INSTANCES_ROLLOUT_DELAY: "15"
         DRAIN_TAINTS: "node.kubernetes.io/unschedulable,home.zone/maintenance"
-
         # 4. Networking Domain Baseline
         KUBERNETES_CLUSTER_DOMAIN: "cluster.local"
-
       maxConcurrentReconciles: 10
-
     # --- Operator Controller Deployment Annotations ---
     # Instructs `Stakater Reloader` to instantly cycle the operator manager pod if its backing ConfigMap updates
     deploymentAnnotations:
       reloader.stakater.com/auto: "true"
-
     # -- SECURITY --
 
     # -- RBAC --
     rbac:
       create: true #  Specifies whether ClusterRole and ClusterRoleBinding should be created.
       aggregateClusterRoles: false # giving `ClusterRole` permissions to other HUMANS in the cluster
-
     # -- Container Security Context --
     containerSecurityContext:
       allowPrivilegeEscalation: false
@@ -116,23 +101,19 @@ spec:
       runAsNonRoot: true
       seccompProfile:
         type: RuntimeDefault
-
     # --- Pod Identity & RBAC ---
     serviceAccount:
       create: true
       name: "" # Leave empty to inherit the safe, dynamically computed chart name
-
     # -- Cnpg Operator Labels & Annotations --
     podLabels:
       component: operator-manager
     podAnnotations: {}
     # -- Annotations to all the resources created by this `HelmRelease`.
     commonAnnotations: {}
-
     # --- Scheduling Priority ---
     # Aligns the controller with critical cluster management infrastructure tools
     priorityClassName: "infra-operations"
-
     # --- Webhook Control Plane ClusterIP Service ---
     # Bound tightly to the operator's automated TLS certificate generation engine
     service:
@@ -141,7 +122,6 @@ spec:
       port: 443
       ipFamilyPolicy: ""
       ipFamilies: []
-
     # --- Node Placement Scheduling ---
     # Unnecessary on single-node environments; default scheduler handles routing natively
     nodeSelector: {}
@@ -150,7 +130,6 @@ spec:
     topologySpreadConstraints: []
     tolerations: []
     affinity: {}
-
     # --- Monitoring & Observability ---
     # Disabled here; scraped natively using VictoriaMetrics Custom Resources
     monitoring:
@@ -158,7 +137,6 @@ spec:
       podMonitorMetricRelabelings: []
       podMonitorRelabelings: []
       podMonitorAdditionalLabels: {}
-
     # Managed directly via infrastructure-as-code rather than inline sidecars
     grafanaDashboard:
       create: false
@@ -168,13 +146,11 @@ spec:
       sidecarLabelValue: "1"
       labels: {}
       annotations: {}
-
     # --- Core Database Metrics Collection Schema ---
     # DO NOT OMIT: These SQL injection queries provide the out-of-the-box telemetry metrics
     monitoringQueriesConfigMap:
       name: cnpg-default-monitoring
       # Keep the full block intact here to allow the operator to compile defaults
-
     # --- Compute Resource Constraints ---
     # Guarantees a Burstable QoS tier to safeguard the Artix desktop environment
     resources:

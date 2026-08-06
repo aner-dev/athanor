@@ -5,6 +5,7 @@ metadata:
   name: rustfs
   namespace: rustfs
 spec:
+  targetNamespace: rustfs
   interval: 1h
   install:
     createNamespace: false
@@ -32,7 +33,6 @@ spec:
       app.kubernetes.io/component: storage-engine
       athanor.io/role: storage
       athanor.io/network-zone: storage
-
     # --- Image Pinning ---
     image:
       registry: docker.io

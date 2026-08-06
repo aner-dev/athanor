@@ -4,6 +4,7 @@ metadata:
   name: forgejo
   namespace: forgejo
 spec:
+  targetNamespace: forgejo
   interval: 15m
   chartRef:
     kind: OCIRepository
@@ -19,7 +20,6 @@ spec:
       #NOTE: zot deployment container registry
       imageRegistry: ""
       imagePullSecrets: []
-
     # -- Disk Storage & PVC (/data) --
     persistence:
       enabled: true
@@ -32,7 +32,6 @@ spec:
       storageClass: "local-path"
       annotations:
         helm.sh/resource-policy: keep # IMPORTANT: Prevents accidental repo's data deletion during `helm uninstall`
-
     clusterDomain: cluster.local
     # deployment strategy
     strategy:
@@ -46,7 +45,6 @@ spec:
       pullPolicy: IfNotPresent
       rootless: true
       fullOverride: ""
-
     #TODO: check the `webhook` key
     # -- Service Configuration --
     service:
@@ -65,11 +63,9 @@ spec:
         #NOTE: Keep the port as 22 internally.
         # When exposing SSH via your Gateway/TCPRoute, you can translate an external port
         # (e.g. 2222) to this internal container port 22 to avoid host-level port conflicts.
-
     # -- Disable legacy ingress --
     ingress:
       enabled: false
-
     # -- Resource Management --
     resources:
       limits:
@@ -78,12 +74,10 @@ spec:
       requests:
         cpu: "50m"
         memory: "128Mi"
-
     #NOTE: check the `extra<config>` options for future `vector/fluentd` deployment & logs logic.
     priorityClassName: "app-stateful"
     dnsPolicy: "ClusterFirst"
     dnsConfig: {}
-
     # -- Deployment Configuration --
     deployment:
       # Crucial: This ensures Flux restarts the pod if your associated Secret/ConfigMap changes
@@ -91,9 +85,7 @@ spec:
         reloader.stakater.com/auto: "true" # Optional, if you have stakater/reloader installed
         # Alternatively, use this generic pattern for Flux:
         fluxcd.io/reconcile: "enabled"
-
       terminationGracePeriodSeconds: 60
-
       # Recommended environment variables for Forgejo
       env:
         - name: FORGEJO__log__LEVEL
@@ -102,20 +94,17 @@ spec:
           value: git.yourdomain.com # Update to your actual external domain
         - name: FORGEJO__database__DB_TYPE
           value: postgres # Assuming you are using your CNPG cluster
-
     serviceAccount:
       create: true
       name: "forgejo-sa"
       # Keep this false until implementing Forgejo Actions/Runners
       # that need to create resources in the cluster.
       automountServiceAccountToken: false
-
     #NOTE: this is relevant for forgejo actions deployment: check them in the values.yaml reference
     # it is for CI/CD workflows that commit changes back to the repo.
     signing:
       enabled: false
       # existingSecret: forgejo-signing-keys # Placeholder for future implementation
-
     # -- Forgejo Server Configuration --
     #WARN: this is the most relevant configuration section of the manifest.
     gitea:
@@ -125,7 +114,6 @@ spec:
             name: forgejo-config
         - secretRef:
             name: forgejo-sensitive-env
-
       #NOTE: future `vaultwarden` deployment configuration
       admin:
       existingSecret: "gitea-admin-secret"
@@ -133,11 +121,9 @@ spec:
       password: ""
       email: "gitea@local.domain"
       passwordMode: "keepUpdated"
-
       #NOTE: stalwart deployment will require to change this key (see -> `reference/future-improvements.md`)
       mailer:
         ENABLED: false
-
       #NOTE: future `authelia` deployment configuration
       # oauth:
       #   - name: "Authelia"
@@ -147,33 +133,27 @@ spec:
 
       ## @param gitea.podAnnotations Annotations for the Forgejo pod
       podAnnotations: {}
-
       # -- Logging (greptimedb) --
       ## @param gitea.ssh.logLevel Configure OpenSSH's log level. Only available for root-based Forgejo image.
       ssh:
         logLevel: "INFO"
-
       # -- Deployment update strategy. Set `{"type":"Recreate"}` for single-replica installs whose web UI is fronted by a load balancer health check, where a rolling update would otherwise deadlock.
       strategy: Recreate
-
       # -- Probes --
       livenessProbe:
         enabled: true
         initialDelaySeconds: 10 # Dropped from 200 because startupProbe handles boot
         periodSeconds: 10
         failureThreshold: 3
-
       readinessProbe:
         enabled: true
         initialDelaySeconds: 5
         periodSeconds: 10
-
       startupProbe:
         enabled: true # Enabled to protect database migration runtime
         initialDelaySeconds: 5
         periodSeconds: 5 # Checks quickly during boot
         failureThreshold: 30 # 5s * 30 = gives it up to 150s to finish migrations
-
       # -- Observability & Metrics --
       metrics:
         enabled: false
@@ -181,7 +161,6 @@ spec:
           enabled: false
           namespace: ""
           #  additionalLabels:
-
     # -- Probe Strategy --
     livenessProbe:
       enabled: true
@@ -189,7 +168,6 @@ spec:
         port: http
       initialDelaySeconds: 200 # Leave high; this is the safety net
       periodSeconds: 20 # Reduce frequency to save overhead
-
     readinessProbe:
       enabled: true
       httpGet:
@@ -197,7 +175,6 @@ spec:
         port: http
       initialDelaySeconds: 30 # Increased from 5s to 30s to allow for startup
       periodSeconds: 15
-
     startupProbe: # ENABLE THIS (`false` by default)
       enabled: true
       tcpSocket:
@@ -205,13 +182,11 @@ spec:
       initialDelaySeconds: 10 # Start checking early
       failureThreshold: 30 # 30 * 10s = 300s (5 minutes) total grace period
       periodSeconds: 10
-
     checkDeprecation: true # with this, if I try to use an old key, Helm will throw an error instead of silently failing.
     test: # test pod to test if the forgejo server is reachable
       enabled: true
       image:
         name: busybox
         tag: latest
-
     serviceMonitor:
       enabled: false

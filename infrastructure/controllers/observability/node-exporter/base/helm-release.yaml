@@ -5,6 +5,7 @@ metadata:
   name: node-exporter
   namespace: node-exporter
 spec:
+  targetNamespace: node-exporter
   interval: 1h
   values:
     # -- Disabled Engines & Configuration --

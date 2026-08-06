@@ -4,6 +4,7 @@ metadata:
   name: cert-manager
   namespace: cert-manager
 spec:
+  targetNamespace: cert-manager
   releaseName: cert-manager
   interval: 1h
   driftDetection:
@@ -12,7 +13,6 @@ spec:
     kind: OCIRepository
     name: cert-manager-oci-chart
     namespace: flux-system
-
   install:
     crds: Skip
   upgrade:
@@ -27,13 +27,11 @@ spec:
         # Explicitly align the endpoint configuration to prevent discovery drops
         interval: 30s
         scrapeTimeout: 10s
-
     replicaCount: 1 # Production usually uses 3
     config:
       enableGatewayAPI: true
     # Enabling specific Feature Gates using structured fields
     featureGates: "AdditionalCertificateOutputFormats=true,ServerSideApply=true"
-
     #TODO: check `disableAutoApproval` (https://cert-manager.io/docs/policy/approval/approver-policy/installation/)
     # Resource management
     resources:

@@ -4,6 +4,7 @@ metadata:
   name: victoriametrics
   namespace: victoriametrics
 spec:
+  targetNamespace: victoriametrics
   interval: 15m
   values:
     # 1. Global Block Configuration

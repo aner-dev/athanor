@@ -4,6 +4,7 @@ metadata:
   name: external-secrets
   namespace: external-secrets
 spec:
+  targetNamespace: external-secrets
   interval: 15m
   values:
     # =========================================================================

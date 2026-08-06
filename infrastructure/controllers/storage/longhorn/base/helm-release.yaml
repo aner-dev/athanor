@@ -6,6 +6,7 @@ metadata:
   labels:
     pod-security.kubernetes.io/enforce: privileged
 spec:
+  targetNamespace: longhorn-system
   dependsOn:
     - name: longhorn-crds
       namespace: flux-system
@@ -26,7 +27,6 @@ spec:
         kind: HelmRepository
         name: longhorn
         namespace: flux-system
-
   # --- Helm Values ---
   values:
     # 1. Top-level key: Controls Managers, UI, Drivers
@@ -34,7 +34,6 @@ spec:
     priorityClass: infra-foundation #TODO: check `priority-class.yaml` cluster-scoped manifest
     allowCollectingLonghornUsageMetrics: false
     installCRDs: false # CRD management
-
     defaultSettings:
       # --- Scheduling & Single-Node Optimization ---
       defaultReplicaCount: 1
@@ -43,34 +42,28 @@ spec:
       allowScalingReplica0: true # Allows volumes to scale to 0 when not in use
       v2DataEngine: "false" # # Single-node optimization: disable V2 engine to conserve host CPU resources
       allowCreationWithDegradatedAvailability: "true" # storage provisioning: continue & apply the scheduling loop anyways if one cluster node isn't available
-
       # --- Storage & Pathing ---
       defaultDataPath: /var/lib/longhorn
       storageMinimalAvailablePercentage: 10 # If the actual free disk space falls below 10%, that disk is immediately disqualified.
       storageReservedPercentageForDefaultDisk: 15 # Protects /home partition
       storageOverProvisioningPercentage: 200
       nfsExportOptions: "rw,no_root_squash,no_subtree_check"
-
       # --- Maintenance & Reliability ---
       concurrentAutomaticEngineUpgradePerNodeLimit: 1
       nodeDrainPolicy: block-if-contains-last-replica
       orphanReplicaDirectoryCheckInterval: 1440 # Check once a day (saves CPU)
       autoSalvage: true
-
       # --- Snapshot & Backup Management ---
 
       # Automatically cleans up old system snapshots to save space on your 810GB drive
       snapshotDataIntegrity: "fast-check"
       autoCleanupSystemGeneratedSnapshot: true
-
       # --- Backup Target (Future Garage S3 storage Deployment) ---
       #TODO: update with the rustfs URL
       backupTarget: "s3://linkding-backups@garage.internal:9000/" # Your Garage URL
       backupTargetCredentialSecret: "garage-s3-auth" # Matches the target.name above
-
     persistence:
       createStorageClass: false
-
     # --- Observability & monitoring (victoriametrics) ---
     metrics:
       enabled: true

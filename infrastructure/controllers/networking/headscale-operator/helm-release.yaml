@@ -5,6 +5,7 @@ metadata:
   name: headscale-operator
   namespace: flux-system
 spec:
+  targetNamespace: flux-system
   interval: 1h
   releaseName: headscale-operator
   chart:

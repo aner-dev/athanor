@@ -4,6 +4,7 @@ metadata:
   name: reloader
   namespace: kube-system # Match Gateway namespace per the core design symmetry
 spec:
+  targetNamespace: kube-system
   interval: 1h
   chart:
     spec:
@@ -13,7 +14,6 @@ spec:
         kind: HelmRepository
         name: stakater
         namespace: flux-system
-
   install:
     createNamespace: false # Manifest targets the existing gateway/cilium namespace
     remediation:
@@ -21,7 +21,6 @@ spec:
   upgrade:
     remediation:
       retries: 3
-
   # --- Helm Values ---
   values:
     reloader:

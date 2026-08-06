@@ -4,22 +4,20 @@ metadata:
   name: blocky
   namespace: blocky
 spec:
+  targetNamespace: blocky
   interval: 1h
   chartRef:
     kind: OCIRepository
     name: app-template
     namespace: flux-system
-
   values:
     # Top-level pod options applied to all pods created by this chart
     defaultPodOptions:
       automountServiceAccountToken: false
-
     # Explicit ServiceAccount configuration (creates 'blocky' SA automatically)
     serviceAccount:
       create: true
       name: blocky
-
     controllers:
       blocky:
         type: deployment
@@ -58,7 +56,6 @@ spec:
                     port: 4000
                   initialDelaySeconds: 5
                   periodSeconds: 5
-
     service:
       main:
         controller: blocky
@@ -77,7 +74,6 @@ spec:
           http:
             port: 4000
             protocol: TCP
-
     persistence:
       config:
         type: configMap

@@ -4,6 +4,7 @@ metadata:
   name: atuin
   namespace: atuin
 spec:
+  targetNamespace: atuin
   interval: 30m
   chart:
     spec:
@@ -64,21 +65,18 @@ spec:
               capabilities:
                 drop:
                   - ALL
-
     defaultPodOptions:
       securityContext:
         runAsNonRoot: true
         runAsUser: 1000
         runAsGroup: 1000
         fsGroup: 1000
-
     service:
       app:
         controller: atuin
         ports:
           http:
             port: *port
-
     persistence:
       config:
         type: persistentVolumeClaim

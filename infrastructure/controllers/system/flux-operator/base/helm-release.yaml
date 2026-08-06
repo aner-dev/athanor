@@ -6,21 +6,17 @@ metadata:
 spec:
   targetNamespace: flux-system
   interval: 1h
-  # -- Helm Chart --
-  chart:
-    spec:
-      chart: flux-operator
-      version: "0.54.1"
-      sourceRef:
-        kind: HelmRepository
-        name: flux-operator
-        namespace: flux-system
+  chartRef:
+    kind: OCIRepository
+    name: cert-manager-oci-chart
+    namespace: flux-system
+
   # -- CRDs management --
-  #TODO: shoulnd't I disable the crds creation?!
   install:
-    crds: CreateReplace
+    crds: skip # management decoupled through `infrastructure/crds`
   upgrade:
-    crds: CreateReplace
+    crds: skip
+
   # -- Helm Values --
   values:
     multitenancy:
@@ -38,8 +34,9 @@ spec:
       athanor.io/environment: "production"
       athanor.io/criticality: "tier-1"
       athanor.io/owner: "aner"
-      # --- Functional Layer ---
+      # --- Functional & Policy Layer ---
       athanor.io/network-zone: "infra"
+      athanor.io/allow-apiserver: "true" # Enables CCNP egress to K8s API server
     # -- Web Dashboard UI --
     web:
       enabled: true
@@ -66,7 +63,7 @@ spec:
         createAggregation: false
       serverOnly: false
     # -- CRDs --
-    installCRDs: true
+    installCRDs: false
     # -- RBAC --
     rbac:
       # -- Grant the cluster-admin role to the flux-operator service account (required for the Flux Instance deployment).

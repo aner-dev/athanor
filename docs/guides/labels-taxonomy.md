@@ -47,6 +47,7 @@ This document establishes the Standard Operating Procedure (SOP) for metadata pr
 | `athanor.io/network-zone` | `observability` | Enforces zero-trust eBPF firewalls via CiliumNetworkPolicies. Enum: [`edge`, `infra`, `observability`, `workloads`]. |
 | `athanor.io/gateway-scope` | `internal` | Limits Gateway API route attachment boundaries within your ingress controllers. |
 | `athanor.io/cert-scope` | `public` | Categorizes generated TLS secrets for ingress controllers and secret-reloader sidecars (`internal`, `public`). |
+| `athanor.io/allow-apiserver` | `"true"` | Opt-in toggle to permit workload pods egress access to the Kubernetes API server via CCNP. |
 
 ### B. Storage & Lifecycle (Longhorn & Operator Backups)
 | Key | Example | Strategic Purpose |

@@ -1,68 +1,80 @@
+# cilium/base/observability/vmrule-cilium-alerts.yaml
 apiVersion: operator.victoriametrics.com/v1beta1
 kind: VMRule
 metadata:
-  name: cilium-rules
+  name: cilium-alerts
   namespace: kube-system
   labels:
-    athanor.io/rule: "true" # VMAlert label selector
+    athanor.io/environment: "production"
+    athanor.io/criticality: "tier-1"
+    athanor.io/network-zone: "infra"
+    athanor.io/rule: "true"
 spec:
   groups:
-    - name: cilium.agent.alerts
+    - name: cilium.agent.rules
       interval: 30s
       labels:
         alertgroup: networking
       rules:
         - alert: CiliumAgentDown
-          expr: |
-            up{job="cilium-agent"} == 0
+          expr: up{job="cilium-agent"} == 0
           for: 2m
           labels:
             severity: critical
           annotations:
             summary: "Cilium eBPF agent on {{ $labels.instance }} is down"
-            description: "Cilium agent has stopped reporting. eBPF datapath updating is stalled."
-
+            description: "Cilium agent has stopped reporting metrics. eBPF datapath updates are stalled."
         - alert: CiliumBPFMapPressureHigh
-          expr: |
-            cilium_bpf_map_pressure > 0.85
+          expr: cilium_bpf_map_pressure > 0.85
           for: 5m
           labels:
             severity: warning
           annotations:
             summary: "Cilium BPF map pressure > 85% on {{ $labels.instance }}"
-            description: "eBPF map {{ $labels.map_name }} is filling up. Drop rates may follow."
-
+            description: "eBPF map {{ $labels.map_name }} is approaching capacity limits."
         - alert: CiliumDropRateHigh
-          expr: |
-            sum(rate(cilium_drop_count_total[5m])) by (reason) > 20
+          expr: sum(rate(cilium_drop_count_total[5m])) by (reason) > 20
           for: 3m
           labels:
             severity: critical
           annotations:
             summary: "Cilium eBPF engine is dropping network packets"
-            description: "Packet drops detected. Dominant drop reason: {{ $labels.reason }}."
-
-    - name: cilium.operator.alerts
+            description: "Elevated packet drops detected. Dominant reason: {{ $labels.reason }}."
+        - alert: CiliumUnmanagedEndpoints
+          expr: cilium_unmanaged_endpoints > 0
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Unmanaged endpoints detected on {{ $labels.instance }}"
+            description: "Pods exist on node without applied Cilium network policy/eBPF tracking."
+    - name: cilium.operator.rules
       interval: 30s
       labels:
         alertgroup: networking
       rules:
         - alert: CiliumOperatorDown
-          expr: |
-            up{job="cilium-operator"} == 0
+          expr: up{job="cilium-operator"} == 0
           for: 5m
           labels:
             severity: critical
           annotations:
             summary: "Cilium Operator is unreachable"
-            description: "IPAM allocation and Garbage Collection loops are suspended."
-
-    - name: cilium.envoy.alerts
+            description: "IPAM allocation and cluster-wide garbage collection are suspended."
+        - alert: CiliumIPAMAllocatedIPsHigh
+          expr: (cilium_ipam_allocated_ips / cilium_ipam_capacity) > 0.90
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Cilium IPAM capacity critical"
+            description: "Cluster IP allocation is over 90% capacity."
+    - name: cilium.envoy.rules
       interval: 30s
       labels:
         alertgroup: networking
       rules:
-        - alert: CiliumEnvoyIngressHigh5xx
+        - alert: CiliumEnvoy5xxRateHigh
           expr: |
             sum(rate(envoy_http_downstream_rq_xx{envoy_response_code_class="5"}[5m]))
             /
@@ -71,20 +83,26 @@ spec:
           labels:
             severity: critical
           annotations:
-            summary: "Cilium Envoy Ingress returning 5xx errors (> 5%)"
-            description: "Gateway API ingress route is failing downstream requests."
-
-    - name: cilium.hubble.alerts
+            summary: "Cilium Envoy Ingress high HTTP 5xx error rate"
+            description: "Over 5% of downstream HTTP traffic through Cilium Envoy is failing."
+    - name: cilium.hubble.rules
       interval: 1m
       labels:
         alertgroup: networking
       rules:
-        - alert: HubbleRelayUnreachable
-          expr: |
-            up{job="hubble-relay"} == 0
+        - alert: HubbleRelayDown
+          expr: up{job="hubble-relay"} == 0
           for: 5m
           labels:
             severity: warning
           annotations:
-            summary: "Hubble Relay service is down"
-            description: "Network visibility and flow aggregation are currently unavailable."
+            summary: "Hubble Relay service is unreachable"
+            description: "Flow observability data collection is interrupted."
+        - alert: HubbleFlowsLostHigh
+          expr: rate(hubble_drop_total[5m]) > 10
+          for: 3m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Hubble ring buffer dropping network flows"
+            description: "Hubble ring buffer is full and dropping flow records before scraping."

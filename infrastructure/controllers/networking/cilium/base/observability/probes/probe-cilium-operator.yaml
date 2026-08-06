@@ -1,0 +1,31 @@
+# cilium/base/observability/probes/probe-cilium-operator.yaml
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMProbe
+metadata:
+  name: cilium-operator-probe
+  namespace: kube-system
+  labels:
+    app.kubernetes.io/name: cilium-operator
+    app.kubernetes.io/managed-by: flux
+    athanor.io/role: networking
+spec:
+  jobName: "blackbox-cilium-operator"
+  module: http_2xx
+  vmProberSpec:
+    url: blackbox-exporter.blackbox-exporter.svc.cluster.local:9115
+    scheme: http
+    path: /probe
+  interval: 30s
+  scrapeTimeout: 5s
+  honorTimestamps: true
+  targets:
+    kubernetes:
+      - role: service
+        namespaceSelector:
+          matchNames:
+            - "kube-system"
+        selector:
+          matchLabels:
+            io.cilium/app: operator
+  targetLabels:
+    - instance

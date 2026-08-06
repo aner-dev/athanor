@@ -1,0 +1,31 @@
+# cilium/base/observability/probes/probe-hubble-relay.yaml
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMProbe
+metadata:
+  name: hubble-relay-probe
+  namespace: kube-system
+  labels:
+    app.kubernetes.io/name: hubble-relay
+    app.kubernetes.io/managed-by: flux
+    athanor.io/role: networking
+spec:
+  jobName: "blackbox-hubble-relay"
+  module: tcp_connect
+  vmProberSpec:
+    url: blackbox-exporter.blackbox-exporter.svc.cluster.local:9115
+    scheme: http
+    path: /probe
+  interval: 30s
+  scrapeTimeout: 5s
+  honorTimestamps: true
+  targets:
+    kubernetes:
+      - role: service
+        namespaceSelector:
+          matchNames:
+            - "kube-system"
+        selector:
+          matchLabels:
+            k8s-app: hubble-relay
+  targetLabels:
+    - instance

@@ -20,8 +20,9 @@ spec:
       athanor.io/criticality: "tier-1"
       athanor.io/owner: "aner"
       athanor.io/network-zone: "observability"
+      athanor.io/allow-apiserver: "true" # grant api-server communication (REQUIRED FOR K8S SERVICE DISCOVERY)
 
-  # TARGET DISCOVERY (Aligned with label_taxonomy.md)
+  # TARGET DISCOVERY
   podScrapeNamespaceSelector: {}
   podScrapeSelector:
     matchLabels:

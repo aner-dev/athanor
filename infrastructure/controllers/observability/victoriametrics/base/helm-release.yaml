@@ -47,12 +47,14 @@ spec:
         app.kubernetes.io/managed-by: flux
         # Functional / Capability Layer (Cilium eBPF Perimeter Isolation)
         athanor.io/network-zone: infra
+
       # Labels applied specifically to the Operator Pods themselves
       # (Ensures Cilium picks up the precise identity for endpoint routing policies)
       podLabels:
         app.kubernetes.io/part-of: athanor-core
         athanor.io/role: operator
         athanor.io/network-zone: infra
+        athanor.io/allow-apiserver: "true" # grant acces to the k8s-apiserver through `ccnp` attachment
       # - VM operator RBAC --
       rbac:
         create: true # default `true`, explicitly declared just for clarity.

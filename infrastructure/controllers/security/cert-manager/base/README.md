@@ -1,3 +1,48 @@
+## `enableCertificateOwnerRef: true`
+### Rationale
+
+When cert-manager issues a certificate, it creates a Kubernetes `Secret` containing the TLS keypair (`tls.crt` and `tls.key`).
+
+1. **Default Behavior (`false`):** When you delete or remove a `Certificate` manifest from your Git repository, cert-manager deletes the `Certificate` resource, but the generated TLS `Secret` **remains orphaned in your cluster forever** until manually deleted with `kubectl`.
+    
+2. **Enabled Behavior (`true`):** cert-manager adds a Kubernetes `ownerReference` metadata block to the target `Secret`. When Flux deletes the `Certificate` CRD (e.g., when you clean up a deployment or namespace), Kubernetes garbage collection **automatically deletes the orphaned TLS `Secret`**.
+## `automountServiceAccountToken`
+#### Why cert-manager MUST Have Token Automounting Enabled:
+
+1. **API Server Interaction:** cert-manager is a cluster-level operator. The controller, cainjector, and webhook pods must constantly talk to the Kubernetes API server to watch Custom Resources (`Certificate`, `Issuer`), create `Secret` objects, and run self-checks.
+    
+2. **Kubernetes Authentication:** Disabling `automountServiceAccountToken` stops Kubernetes from injecting the JWT API token (`/var/run/secrets/kubernetes.io/serviceaccount/token`) into the pods. If you set this to `false`, **cert-manager will crash-loop** because it loses permissions to interact with the API server.
+
+## RBAC
+- decision: *override `aggregateClusterRoles`* 
+### Rationale
+
+#### 1. Explicit `rbac.create: true` (GitOps Best Practice)
+
+While `true` is the chart default, **explicit declaration in GitOps is always superior to implicit reliance**.
+
+- **Self-Documentation:** Anyone auditing your repository (or you, six months from now in Neovim) can immediately see that RBAC creation is owned and managed by Flux without having to vendor or inspect the chart's upstream `values.yaml`.
+    
+- **Upstream Protection:** If an upstream Helm chart release ever changes a default value, explicit configuration prevents silent drift or unexpected permission loss during automated Flux upgrades.
+    
+
+#### 2. Set `rbac.aggregateClusterRoles: false` (Zero-Trust Principle)
+
+When `aggregateClusterRoles` is `true`, cert-manager automatically binds its custom `ClusterRoles` to standard Kubernetes user-facing roles like `admin`, `edit`, and `view` using `rbac.authorization.k8s.io/aggregate-to-admin: "true"`.
+
+In a zero-trust, security-focused homelab running OpenBao PKI:
+
+- **Principle of Least Privilege:** You do not want every user or ServiceAccount with `edit` permissions in a random namespace to automatically inherit permissions to manipulate cert-manager `ClusterIssuers` or internal PKI secrets across the entire cluster.
+    
+- **Controlled Access:** Standard workloads should only interact with local `Certificate` or `Issuer` resources in their own namespaces, not global cluster-scoped issuers.
+
+
+## priority class
+- **Selected PriorityClass:** `infra-operations` (Value: `750000000`)
+    
+- **Rationale:** cert-manager operates at the exact same infrastructure tier as **External Secrets Operator (ESO)** and **FluxCD**. It is an operational dependency for applications (they need certificates to start or terminate TLS), but it is not part of the physical networking/storage datapath (`infra-foundation` / `longhorn-critical`). If resource pressure occurs, ephemeral workloads should be preempted long before cert-manager dies.
+- 
+
 # DNS & TLS Convention (Athanor Cluster)
 
 ## Wildcard Strategy

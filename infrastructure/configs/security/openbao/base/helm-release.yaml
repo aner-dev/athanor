@@ -10,6 +10,7 @@ spec:
     name: openbao-oci-chart
     namespace: flux-system
   interval: 30m
+
   # --- Helm Values ---
   values:
     global:
@@ -20,46 +21,61 @@ spec:
         enable: false # Bypasses deprecated PodSecurityPolicy generation
       serverTelemetry:
         prometheusOperator: false # Opts out of rigid Prometheus Operator manifests
+
     # =========================================================================
     # Root Component Overrides
     # =========================================================================
     injector:
       enabled: false
+
     # =========================================================================
     # Core Server Workload Configuration
     # =========================================================================
     server:
       enabled: true
+      priorityClassName: "infra-operations"
+      # --- Identity Layer Alignment (Specialized Pod Specifics) ---
+      extraLabels:
+        app.kubernetes.io/component: "secrets-manager"
+        app.kubernetes.io/version: "{{ .Chart.AppVersion }}"
+        athanor.io/role: "vault"
+        athanor.io/network-zone: "infra"
+        athanor.io/log-format: "json"
+        athanor.io/allow-metrics-scrape: "true"
+        athanor.io/allow-apiserver-egress: "true"
+
       # --- AUTOMATED UNSEAL ENVIRONMENT BINDING ---
-      # Placed at `server.extraEnvironmentVars` as required by the Helm chart
       extraSecretEnvironmentVars:
         - envName: BAO_UNSEAL_KEY
           secretName: openbao-auto-unseal
           secretKey: unseal-key
+
       # -- Image Version Pinning --
       image:
         repository: "ghcr.io/openbao/openbao"
         tag: "2.5.5"
         pullPolicy: "IfNotPresent"
-      # --- STORAGE BACKEND (local-path) ---
+
+      # --- STORAGE BACKEND (Aligned Mount Path) ---
       dataStorage:
         enabled: true
         size: 15Gi
         storageClass: local-path
         accessMode: ReadWriteOnce
-        mountPath: "/vault/data" # Standard default upstream mount path for OpenBao / Vault storage engines
+        mountPath: "/openbao/data" # Aligned with storage "raft" HCL path
+
       # --- CRITICAL GITOPS SAFETY LAYER ---
       persistentVolumeClaimRetentionPolicy:
         whenDeleted: Retain
         whenScaled: Retain
       auditStorage:
-        enabled: false # only enable if have a log rotation strategy
-      # Ensures FluxCD changes apply automatically to our single-node cluster
+        enabled: false
+
       updateStrategyType: "RollingUpdate"
       podManagementPolicy: "OrderedReady"
-      # Enhances structured log parsing for VictoriaMetrics Logs / Loki
       logFormat: "json"
-      # Platform resource limits focused on a 32GB single-node instance
+
+      # -- Resource Management --
       resources:
         requests:
           memory: "256Mi"
@@ -67,27 +83,20 @@ spec:
         limits:
           memory: "512Mi"
           cpu: "500m"
-      authDelegator: # grants RBAC permission to openbao through a `ClusterRoleBinding` (`TokenReview`)
+
+      authDelegator:
         enabled: true
-      # Retain disabled state; communication is routed internally via Service meshes
+
       ingress:
         enabled: false
-      # --- SINGLE-NODE SCHEDULING BYPASS ---
+
       affinity: null
       networkPolicy:
-        enabled: false # deactivate automatic creation of `NetworkPolicy` resource (Cilium)
-      # --- Automated Safe Configuration Checksums for GitOps ---
+        enabled: false
+
       configAnnotation: true
-      # --- 1. Identity Layer Alignment (Specialized Pod Specifics) ---
-      extraLabels:
-        app.kubernetes.io/component: "secrets-manager"
-        # Dynamically injects OpenBao's underlying application binary version
-        app.kubernetes.io/version: "{{ .Chart.AppVersion }}"
-        athanor.io/role: "vault"
-        # --- 3. Functional & Capability Layer ---
-        athanor.io/network-zone: "infra"
-        athanor.io/log-format: "json"
-      # --- 3 services configuration ---
+
+      # --- Services Configuration --
       service:
         enabled: true
         type: ClusterIP
@@ -95,42 +104,87 @@ spec:
         targetPort: 8200
         publishNotReadyAddresses: false
         instanceSelector: true
-        # --- 1. Main `openbao` Service Labeling (`openbao-active`)---
+
+        # -- Services Labeling --
+
         extraLabels:
           app.kubernetes.io/component: "secrets-manager-service"
-          athanor.io/role: "vault-active-router"
+          athanor.io/role: "vault-default-endpoint"
+          athanor.io/network-zone: "infra"
+
+        # Active Pod Routing Service (Primary entrypoint for HTTPRoute)
         active:
           enabled: true
           extraLabels:
             app.kubernetes.io/component: "secrets-manager-routing"
             athanor.io/role: "vault-active-router"
             athanor.io/network-zone: "infra"
+
+        # Standby Pod Routing Service (Disabled: Irrelevant for 1 replica)
         standby:
-          enabled: true
-          extraLabels:
-            app.kubernetes.io/component: "secrets-manager-routing"
-            athanor.io/role: "vault-standby-router"
-            athanor.io/network-zone: "infra"
-        # Internal cluster discovery backbone service (Raft peering)
+          enabled: false # Correctly disabled: no standby pod exists in 1-replica setup
+
+        # Headless Backbone Service
         headless:
-          annotations:
-            athanor.io/role: "vault-internal-backbone"
-            athanor.io/network-zone: "infra"
-      # --- High Availability (HA) server mode ---
+          # Used exclusively for CoreDNS Pod hostname resolution (openbao-0.openbao-internal)
+          annotations: {}
+
+      # --- HA MODE CONFIGURATION (Single Replica Raft) ---
       ha:
         enabled: true
         replicas: 1
-        disruptionBudget: # disable PDB: single-node homelab focused
+
+        disruptionBudget:
           enabled: false
         apiAddr: null
         clusterAddr: null
+
         raft:
           enabled: true
           setNodeId: true
-          config: "ui = true  # Enables internal UI engine on port 8200 for HTTPRoute\n\nlistener \"tcp\" {\n  address = \"[::]:8200\"\n  cluster_address = \"[::]:8201\"\n  tls_disable = true\n\n  telemetry {\n    unauthenticated_metrics_access = \"true\"\n  }\n}\n\nstorage \"raft\" {\n  path = \"/openbao/data\"\n\n  # Automated discovery across K8s StatefulSet replicas via headless service\n  retry_join {\n    leader_api_addr = \"http://openbao-0.openbao-internal:8200\"\n  }\n  retry_join {\n    leader_api_addr = \"http://openbao-1.openbao-internal:8200\"\n  }\n  retry_join {\n    leader_api_addr = \"http://openbao-2.openbao-internal:8200\"\n  }\n}\n\n# ── Auto-Unseal via Local Transit ─────────────────────────────────────\n\nseal \"transit\" {\n  address         = \"http://openbao-transit.openbao.svc.cluster.local:8200\"\n  mount_path      = \"transit/\"\n  key_name        = \"autounseal-key\"\n  tls_skip_verify = \"true\"\n  # Required: Token for OpenBao to authenticate with Transit\n  token           = \"s.xxxxxxxxxxxx\" \n  # Alternatively, read the token from a mounted file path:\n  # token_file    = \"/vault/userconfig/openbao-transit-token/token\"\n  #\n}\n\nservice_registration \"kubernetes\" {}\n\ntoken_lookup_max_concurrency = 100\ndefault_max_token_ttl = \"720h\"\n\ntelemetry {\n  prometheus_retention_time = \"30s\"\n  disable_hostname = true\n}\n"
-      # =========================================================================
-      # Identity & Control Plane Authentication Layer
-      # =========================================================================
+          # -- HCL configuration --
+          config: |
+            ui = true
+
+            listener "tcp" {
+              address = "[::]:8200"
+              cluster_address = "[::]:8201"
+              tls_disable = true
+
+              telemetry {
+                unauthenticated_metrics_access = "true"
+              }
+            }
+
+            storage "raft" {
+              path = "/openbao/data"
+
+              # Single self-referential endpoint for node initialization
+              retry_join {
+                leader_api_addr = "http://openbao-0.openbao-internal:8200"
+              }
+            }
+
+            # ── Auto-Unseal via Local Transit ─────────────────────────────────────
+            seal "transit" {
+              address         = "http://openbao-transit.openbao.svc.cluster.local:8200"
+              mount_path      = "transit/"
+              key_name        = "autounseal-key"
+              tls_skip_verify = "true"
+              token           = "s.xxxxxxxxxxxx"
+            }
+
+            service_registration "kubernetes" {}
+
+            token_lookup_max_concurrency = 100
+            default_max_token_ttl = "720h"
+
+            telemetry {
+              prometheus_retention_time = "30s"
+              disable_hostname = true
+            }
+
+      # --- IDENTITY & CONTROL PLANE ---
       serviceAccount:
         create: true
         name: "openbao"
@@ -141,7 +195,8 @@ spec:
           athanor.io/network-zone: "infra"
         serviceDiscovery:
           enabled: true
-    csi: # `external-secrets operator` replaces this.
+
+    csi:
       enabled: false
     ui:
-      enabled: false # I've declared on the HCL code block above
+      enabled: false

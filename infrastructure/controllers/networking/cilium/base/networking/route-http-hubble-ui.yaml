@@ -14,7 +14,7 @@ metadata:
     athanor.io/owner: "aner"
 spec:
   parentRefs:
-    - name: cilium-gateway
+    - name: internal-gateway
       namespace: kube-system
       kind: Gateway
   hostnames:

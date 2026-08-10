@@ -1,10 +1,10 @@
+#TODO: this manifest is incomplete. The values reference shows a lot of relevant & current missing keys (`longhornManager` e.g.)
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:
   name: longhorn
   namespace: longhorn-system
   labels:
-    pod-security.kubernetes.io/enforce: privileged
 spec:
   targetNamespace: longhorn-system
   dependsOn:
@@ -31,7 +31,7 @@ spec:
   values:
     # 1. Top-level key: Controls Managers, UI, Drivers
     kubeletRootDirectory: /var/lib/rancher/k3s/agent/kubelet
-    priorityClass: infra-foundation #TODO: check `priority-class.yaml` cluster-scoped manifest
+    priorityClass: infra-foundation
     allowCollectingLonghornUsageMetrics: false
     installCRDs: false # CRD management
     defaultSettings:

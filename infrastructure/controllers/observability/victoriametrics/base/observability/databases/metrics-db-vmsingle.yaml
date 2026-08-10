@@ -44,7 +44,7 @@ spec:
   # --- DECLARATIVE FOSS BACKUP CONFIGURATION ---
   vmBackup:
     acceptInsecureS3: true # Set to true if local RustFS uses HTTP/self-signed certs
-    destination: "s3://victoriametrics-backups/vmsingle"
+    destination: "s3://athanor-backups/victoriametrics/vmsingle"
 
     # Backup Schedule (Cron Syntax: e.g., Daily at 2 AM)
     concurrency: 1

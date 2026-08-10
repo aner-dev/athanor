@@ -1,5 +1,5 @@
-#NOTE: this manifest splits the `Provider`'s logic into 2 distinct resources
-# not because Flux forces a 1-to-1 ratio,
+#NOTE: this manifest splits the `Provider`'s logic into 2 distinct `Provider` resources
+# NOT because Flux forces a 1-to-1 ratio,
 # but because Gitea/Forgejo handles commit statuses and PR comments via completely different API behaviors.
 
 # --- PROVIDERS ---
@@ -38,7 +38,7 @@ metadata:
 spec:
   providerRef:
     name: forgejo-commit-status
-  eventSeverity: info
+  eventSeverity: error
   eventSources:
     - kind: Kustomization
       name: "*"
@@ -64,3 +64,20 @@ spec:
   eventSources:
     - kind: Kustomization
       name: "*"
+---
+apiVersion: notification.toolkit.fluxcd.io/v1
+kind: Receiver
+metadata:
+  name: forgejo-receiver
+  namespace: flux-system
+spec:
+  type: github
+  events:
+    - "push"
+  secretRef:
+    name: forgejo-receiver-token
+  resources:
+    - apiVersion: source.toolkit.fluxcd.io/v1
+      kind: GitRepository
+      name: flux-system
+      namespace: flux-system

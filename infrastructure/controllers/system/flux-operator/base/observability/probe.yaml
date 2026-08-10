@@ -1,0 +1,50 @@
+# ==============================================================================
+# VICTORIAMETRICS BLACKBOX PROBE: FLUX CONTROL PLANE
+# ==============================================================================
+# Unified Blackbox Probe targeting:
+# 1. notification-controller (Receiver API webhook listener)
+# 2. flux-operator-web (Flux Operator Web UI/API Dashboard)
+# ==============================================================================
+
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMProbe
+metadata:
+  name: flux-control-plane-probe
+  namespace: flux-system
+  labels:
+    app.kubernetes.io/name: flux-control-plane
+    app.kubernetes.io/part-of: flux
+    app.kubernetes.io/managed-by: flux
+    athanor.io/role: infra
+    athanor.io/probe: "blackbox"
+spec:
+  jobName: "blackbox-flux"
+  module: http_2xx
+  vmProberSpec:
+    url: blackbox-exporter.blackbox-exporter.svc.cluster.local:9115
+    scheme: http
+    path: /probe
+  interval: 30s
+  scrapeTimeout: 5s
+  honorTimestamps: true
+  targets:
+    kubernetes:
+      # Target 1: notification-controller
+      - role: service
+        namespaceSelector:
+          matchNames:
+            - "flux-system"
+        selector:
+          matchLabels:
+            app.kubernetes.io/name: notification-controller
+
+      # Target 2: flux-operator-web
+      - role: service
+        namespaceSelector:
+          matchNames:
+            - "flux-system"
+        selector:
+          matchLabels:
+            app.kubernetes.io/name: flux-operator-web
+  targetLabels:
+    - instance

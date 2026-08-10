@@ -1,3 +1,4 @@
+#TODO: configure networkin logic for VMBackup resource
 apiVersion: batch/v1
 kind: CronJob
 metadata:

@@ -6,11 +6,13 @@ metadata:
 spec:
   targetNamespace: external-secrets
   interval: 15m
-  values:
-    # =========================================================================
-    # 1. Core Controller Engine Configuration
-    # =========================================================================
+  chartRef:
+    kind: OCIRepository
+    name: external-secrets-oci-chart
+    namespace: flux-system
 
+  # -- Helm Values --
+  values:
     # =========================================================================
     # CRD Lifecycle & Footprint Management
     # Handled upstream in layer-01-crds (infrastructure/crds/external-secrets)
@@ -23,6 +25,7 @@ spec:
       createClusterGenerator: false
       createSecretStore: false
       createClusterSecretStore: false
+
     # =========================================================================
     # RBAC & Platform Hardening
     # =========================================================================
@@ -33,6 +36,7 @@ spec:
     openshiftFinalizers: false # Strips RedHat OpenShift-specific extensions
     createNamespace: false
 
+    # -- Replicas --
     replicaCount: 1
 
     # -- Resource Management --
@@ -73,13 +77,17 @@ spec:
       extraLabels: {}
 
     # --- Pods / Workload Configuration ---
+    # --- Pods / Workload Configuration ---
     podLabels:
       athanor.io/micro-zone: external-secrets-controller
       athanor.io/component: operator
-      athanor.io/allow-apiserver: "true" # grant acccess to the k8s api server
+      athanor.io/allow-apiserver-egress: "true" # Grants API Server egress via ccnp-k8s-apiserver-egress
+      athanor.io/allow-metrics-scrape: "true" # Grants VMAgent ingress via ccnp-metrics-scrape-ingress
+
     podAnnotations:
       # Promtail / Vector log parsing hints or localized security context documentation
       athanor.io/logs-pipeline: json-structured
+
     # Workload Hardening Security Contexts
     podSecurityContext:
       enabled: true
@@ -130,11 +138,12 @@ spec:
       replicaCount: 1
       failurePolicy: Ignore
       priorityClassName: "infra-operations"
-      # Webhook Component Micro-Perimeter Identity
+
       podLabels:
         athanor.io/micro-zone: external-secrets-webhook
         athanor.io/component: admission-webhook
-        athanor.io/allow-apiserver: "true" # grant acccess to the k8s api server
+        athanor.io/allow-apiserver-egress: "true"
+        athanor.io/allow-metrics-scrape: "true" # Grants VMAgent ingress for metrics/
 
       podAnnotations:
         athanor.io/logs-pipeline: json-structured
@@ -183,7 +192,3 @@ spec:
         limits:
           cpu: "50m"
           memory: "64Mi"
-  chartRef:
-    kind: OCIRepository
-    name: external-secrets
-    namespace: flux-system

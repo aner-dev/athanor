@@ -8,16 +8,16 @@ metadata:
     athanor.io/criticality: "tier-1"
     athanor.io/owner: "aner"
     app.kubernetes.io/managed-by: "flux"
-
     # --- 2. Architectural Micro/Macro Perimeter ---
     athanor.io/network-zone: "infra"
+    # athanor.io/metrics-scrape: "true"
     athanor.io/component: "operator-factory"
-
     # --- 3. Hardened Pod Security Standards Admission (PSS) ---
     # The CNPG controller manager fully supports the restricted profile natively.
     pod-security.kubernetes.io/enforce: "restricted"
     pod-security.kubernetes.io/enforce-version: "latest"
     pod-security.kubernetes.io/warn: "restricted"
     pod-security.kubernetes.io/warn-version: "latest"
+    athanor.io/s3-client: "true"
   annotations:
     athanor.io/docs-reference: "check -> homelab/docs/label-taxonomy.md for architectural principles"

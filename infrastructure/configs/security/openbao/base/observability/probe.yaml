@@ -5,8 +5,11 @@ metadata:
   namespace: openbao
   labels:
     app.kubernetes.io/name: openbao
+    app.kubernetes.io/component: "secrets-manager-routing"
     app.kubernetes.io/managed-by: flux
     athanor.io/role: security
+    athanor.io/probe: "blackbox"
+
 spec:
   jobName: "blackbox-openbao"
   module: http_2xx
@@ -26,6 +29,7 @@ spec:
         selector:
           matchLabels:
             app.kubernetes.io/name: openbao
-            athanor.io/role: "vault-active-router" # Aligns with service.active.extraLabels
+            app.kubernetes.io/component: "secrets-manager-routing"
+            athanor.io/role: "vault-active-router"
   targetLabels:
     - instance

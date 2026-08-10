@@ -7,6 +7,12 @@ metadata:
 spec:
   targetNamespace: node-exporter
   interval: 1h
+  chartRef:
+    kind: OCIRepository
+    name: prometheus-node-exporter
+    namespace: flux-system
+
+  # -- Helm Values --
   values:
     # -- Disabled Engines & Configuration --
     kubeRBACProxy:
@@ -29,12 +35,13 @@ spec:
       runAsGroup: 65534
       runAsNonRoot: true
       runAsUser: 65534
+
     # --- Container-Specific Hardening ---
+    #NOTE: this key is specially relevant for security!
+    # in difference with other deployment where it's let with the defaults
     containerSecurityContext:
       readOnlyRootFilesystem: true
       capabilities:
-        add:
-          - SYS_TIME # Required for host timex (clock drift) collector
         drop:
           - ALL
     # --- Governance Layer ---
@@ -92,18 +99,28 @@ spec:
       automountServiceAccountToken: false
     # --- Collectors Configuration & Flags ---
     extraArgs:
+      # --- Explicit Host Path Mappings ---
       - --path.rootfs=/host/root
+      - --path.procfs=/host/proc
+      - --path.sysfs=/host/sys
+      - --collector.osrelease.path=/host/root/etc/os-release
+
+      # --- Hardware & GPU Telemetry (Ryzen 5 5600GT + NVMe) ---
+      - --collector.cpu.info
       - --collector.nvme
       - --collector.hwmon
-      - --collector.drm # Monitor integrated Radeon Graphics
-      - --collector.processes # Monitor process count and states
-      - --no-collector.systemd # Explicitly disabled for OpenRC
-      - --collector.osrelease.path=/host/root/etc/os-release # Point to host Artix OS metadata
+      - --collector.drm # Monitors integrated Radeon Graphics (RDNA/Vega)
+      - --collector.udev # Provides hardware IDs for NVMe and DRM
+
+      # --- Kernel & Host Process Monitoring ---
+      - --collector.processes # Monitor process counts and states
+      - --collector.ksmd # Kernel Samepage Merging (RAM efficiency stats)
+
+      # --- Disabled Incompatible/Unused Collectors ---
+      - --no-collector.systemd # Explicitly disabled for Artix OpenRC
       - --no-collector.wifi
       - --no-collector.zfs
-      - --collector.filesystem.mount-points-exclude=^/(dev|proc|sys|var/lib/docker/.+|var/lib/kubelet/pods/.+)($|/)
+
+      # --- Filesystem Filtering (Prevents Longhorn & K8s Mount Bloat) ---
+      - --collector.filesystem.mount-points-exclude=^/(dev|proc|sys|var/lib/docker/.+|var/lib/kubelet/.+|var/lib/longhorn/.+)($|/)
       - --collector.filesystem.fs-types-exclude=^(autofs|binfmt_misc|bpf|cgroup2?|configfs|debugfs|devpts|devtmpfs|fusectl|hugetlbfs|iso9660|mqueue|nsfs|overlay|proc|procfs|pstore|securityfs|selinuxfs|shm|sysfs|tmpfs|tracefs)$
-  chartRef:
-    kind: OCIRepository
-    name: prometheus-node-exporter
-    namespace: flux-system

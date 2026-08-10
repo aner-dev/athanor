@@ -5,7 +5,9 @@ metadata:
   namespace: openbao
   labels:
     app.kubernetes.io/name: openbao
+    app.kubernetes.io/component: "observability-rules"
     app.kubernetes.io/managed-by: flux
+    athanor.io/role: security
     athanor.io/rule: "true"
 spec:
   groups:
@@ -13,23 +15,26 @@ spec:
       interval: 30s
       labels:
         alertgroup: security
+        athanor.io/network-zone: "infra"
       rules:
+        # Alert 1: Pod unreachable or failing scrape
         - alert: OpenBaoDown
           expr: |
-            up{job="openbao"} == 0
+            up{app_kubernetes_io_name="openbao"} == 0 or absent(up{app_kubernetes_io_name="openbao"})
           for: 2m
           labels:
             severity: critical
           annotations:
             summary: "OpenBao instance unreachable"
-            description: "OpenBao service endpoint has been unreachable for longer than 2m."
+            description: "OpenBao pod {{ $labels.pod }} in namespace {{ $labels.namespace }} has been unreachable for longer than 2m."
 
+        # Alert 2: Vault/OpenBao core is sealed
         - alert: OpenBaoSealed
           expr: |
-            vault_core_unsealed{job="openbao"} == 0
+            vault_core_unsealed{app_kubernetes_io_name="openbao"} == 0
           for: 1m
           labels:
             severity: critical
           annotations:
             summary: "OpenBao core is sealed"
-            description: "OpenBao core is currently sealed and unable to process secret requests."
+            description: "OpenBao instance {{ $labels.pod }} is currently sealed and unable to decrypt or serve secrets."

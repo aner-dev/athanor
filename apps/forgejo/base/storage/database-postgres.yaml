@@ -74,7 +74,7 @@ spec:
   backup:
     retentionPolicy: "30d"
     barmanObjectStore:
-      destinationPath: "s3://backups/forgejo/" # Isolated bucket path for Forgejo
+      destinationPath: "s3://athanor-backups/forgejo/"
       endpointURL: "http://rustfs.storage.svc.cluster.local:9000"
       s3Credentials:
         accessKeyId:

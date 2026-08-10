@@ -3,26 +3,28 @@ kind: HTTPRoute
 metadata:
   name: openbao
   namespace: openbao
+  labels:
+    app.kubernetes.io/name: openbao
+    app.kubernetes.io/component: "ingress-routing"
+    athanor.io/network-zone: "infra"
 spec:
   parentRefs:
     - name: internal-gateway
       namespace: kube-system
-      sectionName: websecure # Enforces HTTPS-only at the Gateway
+      sectionName: websecure # Enforces attachment strictly to the HTTPS listener
+
   hostnames:
-    - "bao.athanor.io"
+    - "bao.athanor.local"
+
   rules:
     - matches:
         - path:
             type: PathPrefix
             value: /
       timeouts:
-        request: 60s # Increasing request timeout for large payload/backup operations
-      filters:
-        - type: RequestHeaderModifier
-          requestHeaderModifier:
-            add:
-              - name: X-Forwarded-Proto
-                value: https
+        request: 60s # Extended timeout for snapshot/backup operations and heavy API payloads
       backendRefs:
-        - name: openbao-active
+        - group: ""
+          kind: Service
+          name: openbao
           port: 8200

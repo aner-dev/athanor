@@ -1,0 +1,24 @@
+apiVersion: cilium.io/v2
+kind: CiliumClusterwideNetworkPolicy
+metadata:
+  name: ccnp-global-dns-egress
+  labels:
+    app.kubernetes.io/name: coredns
+    app.kubernetes.io/component: "networking-core"
+    athanor.io/network-zone: "infra"
+spec:
+  description: "Global egress rule permitting all cluster workloads to initiate outbound DNS queries."
+  # ------------------------------------------------------------------
+  # ClusterWide Outbound DNS
+  # ------------------------------------------------------------------
+  endpointSelector: {} # target all cluster workloads/pods
+
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            k8s-app: kube-dns
+            io.kubernetes.pod.namespace: kube-system
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: ANY

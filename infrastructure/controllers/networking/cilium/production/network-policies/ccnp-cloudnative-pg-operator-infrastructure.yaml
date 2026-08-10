@@ -1,0 +1,25 @@
+apiVersion: cilium.io/v2
+kind: CiliumClusterwideNetworkPolicy
+metadata:
+  name: ccnp-cnpg-operator-reconciliation
+  labels:
+    app.kubernetes.io/component: "security-policy"
+    athanor.io/network-zone: "database"
+spec:
+  description: "Authorizes CNPG operator in cnpg-system to manage CNPG-controlled Postgres pods across all namespaces."
+  endpointSelector:
+    matchLabels:
+      # Target all operator-managed pods regardless of namespace
+      cnpg.io/cluster: ""
+      athanor.io/role: "database"
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: cloudnative-pg
+            io.cilium.k8s.namespace.labels.kubernetes.io/metadata.name: cnpg-system
+      toPorts:
+        - ports:
+            - port: "8000" # Instance Manager Webhook/API
+              protocol: TCP
+            - port: "5432" # Liveness/Readiness probes & SQL reconciliation
+              protocol: TCP

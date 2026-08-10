@@ -1,0 +1,44 @@
+apiVersion: cilium.io/v2
+kind: CiliumClusterwideNetworkPolicy
+metadata:
+  name: ccnp-rustfs-s3-egress-contract
+  labels:
+    app.kubernetes.io/component: "security-policy"
+    athanor.io/network-zone: "storage"
+spec:
+  description: "Egress Contract: Grants designated storage client namespaces outbound access to RustFS on port 9000."
+  endpointSelector:
+    matchLabels:
+      io.cilium.k8s.namespace.labels.athanor.io/s3-client: "true"
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: rustfs
+            athanor.io/role: storage
+      toPorts:
+        - ports:
+            - port: "9000"
+              protocol: TCP
+
+---
+apiVersion: cilium.io/v2
+kind: CiliumClusterwideNetworkPolicy
+metadata:
+  name: ccnp-rustfs-s3-ingress-contract
+  labels:
+    app.kubernetes.io/component: "security-policy"
+    athanor.io/network-zone: "storage"
+spec:
+  description: "Ingress Contract: Authorizes RustFS to accept inbound S3 traffic on port 9000 from storage client namespaces."
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: rustfs
+      athanor.io/role: storage
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            io.cilium.k8s.namespace.labels.athanor.io/s3-client: "true"
+      toPorts:
+        - ports:
+            - port: "9000"
+              protocol: TCP

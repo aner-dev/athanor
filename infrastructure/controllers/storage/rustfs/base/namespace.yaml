@@ -9,11 +9,14 @@ metadata:
     athanor.io/owner: "aner"
     app.kubernetes.io/managed-by: "flux"
     # --- 2. Architectural Micro/Macro Perimeter ---
-    athanor.io/network-zone: "infra"
+    athanor.io/network-zone: "storage" # Set to 'storage' to match HelmRelease values
+    athanor.io/domain: "storage" # Identifies the macro-subsystem domain
     # --- 3. Pod Security Standards Admission (PSS) ---
     pod-security.kubernetes.io/enforce: "restricted"
     pod-security.kubernetes.io/enforce-version: "latest"
     pod-security.kubernetes.io/warn: "restricted"
     pod-security.kubernetes.io/warn-version: "latest"
+    athanor.io/s3-client: "true"
+    athanor.io/ingress-gateway: internal
   annotations:
     athanor.io/docs-reference: "check -> homelab/docs/label-taxonomy.md for architectural principles"

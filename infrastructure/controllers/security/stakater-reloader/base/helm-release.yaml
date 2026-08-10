@@ -39,3 +39,7 @@ spec:
         labels:
           athanor.io/scrape: "true"
           athanor.io/scrape-port: "9090"
+        pod:
+          labels:
+            athanor.io/allow-apiserver-egress: "true"
+            #TODO: I'm not sure about this, vendor the values and comprove it!

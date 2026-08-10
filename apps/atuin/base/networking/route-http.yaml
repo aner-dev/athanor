@@ -7,16 +7,15 @@ metadata:
     # --- IDENTITY & GOVERNANCE ---
     app.kubernetes.io/name: "atuin-http"
     app.kubernetes.io/part-of: "athanor-apps"
-    athanor.io/role: "gateway"
     athanor.io/environment: "production"
     athanor.io/criticality: "tier-3"
     app.kubernetes.io/managed-by: "flux"
-    # -- Gateway Attachment --
-    athanor.io/gateway-scope: "internal"
+
 spec:
   parentRefs:
     - name: internal-gateway
       namespace: kube-system
+
   hostnames:
     - "atuin.homelab.local"
   rules:

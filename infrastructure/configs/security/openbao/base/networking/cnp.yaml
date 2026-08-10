@@ -1,21 +1,21 @@
-apiVersion: "cilium.io/v2"
+apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:
-  name: openbao-cnp
+  name: openbao-policy
   namespace: openbao
+  labels:
+    app.kubernetes.io/name: openbao
+    app.kubernetes.io/component: "security-policy"
+    athanor.io/network-zone: "infra"
 spec:
-  description: "Enforce custom isolation, ingress, and dedicated egress for openbao"
+  description: "Enforce zero-trust ingress and restricted egress for OpenBao core server"
   endpointSelector:
     matchLabels:
       app.kubernetes.io/name: openbao
+
   ingress:
-    # 1. Allow internal client apps and ESO to query OpenBao API
+    # 1. Allow External Secrets Operator to reach OpenBao API (Port 8200)
     - fromEndpoints:
-        - matchLabels:
-            athanor.io/network-zone: "apps"
-          namespaceSelector:
-            matchLabels:
-              athanor.io/network-zone: "apps"
         - matchLabels:
             app.kubernetes.io/name: external-secrets
           namespaceSelector:
@@ -25,36 +25,45 @@ spec:
         - ports:
             - port: "8200"
               protocol: TCP
-    # 2. Allow Raft peer cluster synchronization within openbao namespace
+
+    # 2. Allow Cilium Envoy Gateway / Gateway API traffic (Port 8200)
+    - fromEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: cilium-gateway
+          namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: "kube-system"
+      toPorts:
+        - ports:
+            - port: "8200"
+              protocol: TCP
+
+    # 3. Allow VictoriaMetrics scraping (Port 8200)
+    - fromEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: victoria-metrics
+          namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: "observability"
+      toPorts:
+        - ports:
+            - port: "8200"
+              protocol: TCP
+
+    # 4. Allow Raft Peer Consensus Synchronization within openbao namespace (Port 8201)
     - fromEndpoints:
         - matchLabels:
             app.kubernetes.io/name: openbao
-          namespaceSelector:
-            matchLabels:
-              kubernetes.io/metadata.name: "openbao"
       toPorts:
         - ports:
             - port: "8201"
               protocol: TCP
+
   egress:
-    # 1. Allow OpenBao to reach K8s API server for auth token reviews
+    # 1. Allow OpenBao to contact K8s API Server for TokenReview / Auth delegation
     - toEntities:
         - kube-apiserver
       toPorts:
         - ports:
             - port: "6443"
               protocol: TCP
-    # 2. Allow CoreDNS resolution
-    - toEndpoints:
-        - matchLabels:
-            k8s-app: kube-dns
-          namespaceSelector:
-            matchLabels:
-              kubernetes.io/metadata.name: "kube-system"
-      toPorts:
-        - ports:
-            - port: "53"
-              protocol: UDP
-          rules:
-            dns:
-              - matchPattern: "*"

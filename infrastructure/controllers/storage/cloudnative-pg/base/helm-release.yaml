@@ -54,13 +54,16 @@ spec:
       startupProbe:
         failureThreshold: 6
         periodSeconds: 5
-    # -- `cnpg-controller-manager` configuration (Cloudnative-pg Operator) --
+
+    # -- (Cloudnative-pg Operator) configuration (`cnpg-controller-manager`) --
+
     config:
-      # -- Create the `ConfigMap` --
+      # -- create a ConfigMap for the operator config itself --
       create: true
       name: cnpg-controller-manager-config
       secret: false
       clusterWide: true # listen to the entire cluster's API stream for any namespace containing a `Cluster` CRD.
+
       # -- Controller's ConfigMap content --
       data:
         # 1. Core Node Storage Mapping Bridge
@@ -75,10 +78,27 @@ spec:
         # 4. Networking Domain Baseline
         KUBERNETES_CLUSTER_DOMAIN: "cluster.local"
       maxConcurrentReconciles: 10
-    # --- Operator Controller Deployment Annotations ---
+
+    # -- Cnpg Operator Labels & Annotations --
+    podLabels:
+      # --- Standard K8s Identity Layer ---
+      app.kubernetes.io/name: cloudnative-pg
+      app.kubernetes.io/component: operator
+      app.kubernetes.io/instance: cnpg
+
+      # --- Athanor Identity & Capability Layer ---
+      athanor.io/role: operator
+      athanor.io/network-zone: infra
+
+    podAnnotations: {}
+    commonAnnotations: {}
+
+    # --- Cnpg Operator Controller Deployment Annotations ---
+
     # Instructs `Stakater Reloader` to instantly cycle the operator manager pod if its backing ConfigMap updates
     deploymentAnnotations:
       reloader.stakater.com/auto: "true"
+
     # -- SECURITY --
 
     # -- RBAC --
@@ -105,12 +125,7 @@ spec:
     serviceAccount:
       create: true
       name: "" # Leave empty to inherit the safe, dynamically computed chart name
-    # -- Cnpg Operator Labels & Annotations --
-    podLabels:
-      component: operator-manager
-    podAnnotations: {}
-    # -- Annotations to all the resources created by this `HelmRelease`.
-    commonAnnotations: {}
+
     # --- Scheduling Priority ---
     # Aligns the controller with critical cluster management infrastructure tools
     priorityClassName: "infra-operations"
@@ -122,6 +137,7 @@ spec:
       port: 443
       ipFamilyPolicy: ""
       ipFamilies: []
+
     # --- Node Placement Scheduling ---
     # Unnecessary on single-node environments; default scheduler handles routing natively
     nodeSelector: {}
@@ -146,13 +162,14 @@ spec:
       sidecarLabelValue: "1"
       labels: {}
       annotations: {}
+
     # --- Core Database Metrics Collection Schema ---
     # DO NOT OMIT: These SQL injection queries provide the out-of-the-box telemetry metrics
     monitoringQueriesConfigMap:
       name: cnpg-default-monitoring
       # Keep the full block intact here to allow the operator to compile defaults
-    # --- Compute Resource Constraints ---
-    # Guarantees a Burstable QoS tier to safeguard the Artix desktop environment
+
+    # -- Resource Management --
     resources:
       requests:
         cpu: 100m

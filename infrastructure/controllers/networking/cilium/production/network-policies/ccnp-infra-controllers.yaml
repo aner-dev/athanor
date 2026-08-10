@@ -1,0 +1,56 @@
+apiVersion: cilium.io/v2
+kind: CiliumClusterwideNetworkPolicy
+metadata:
+  name: ccnp-infra-controllers
+  labels:
+    app.kubernetes.io/component: "security-policy"
+    athanor.io/network-zone: "infra"
+spec:
+  description: "Global baseline governing health probes, API server access, and webhook ingress across infrastructure controllers."
+
+  # Target ALL infrastructure namespaces using built-in K8s metadata
+  endpointSelector:
+    matchExpressions:
+      - key: io.kubernetes.pod.namespace
+        operator: In
+        values:
+          - kube-system
+          - cert-manager
+          - external-secrets
+          - flux-system
+          - cnpg-system
+          - longhorn-system
+          - velero
+          - stakater-reloader
+          - headscale-operator
+          - blocky
+          - victoriametrics
+          - blackbox-exporter
+          - node-exporter
+      - key: k8s-app
+        operator: NotIn
+        values:
+          - cilium
+          - cilium-operator
+
+  ingress:
+    # Allow Kubelet health/readiness probes from host stack
+    - fromEntities:
+        - host
+        - health
+
+    # Allow K8s API Server to reach webhooks & metrics endpoints on any port
+    - fromEntities:
+        - kube-apiserver
+
+  egress:
+    # Allow all infra controllers to reach the K8s API Server
+    - toEntities:
+        - kube-apiserver
+        - host
+      toPorts:
+        - ports:
+            - port: "6443"
+              protocol: TCP
+            - port: "443"
+              protocol: TCP

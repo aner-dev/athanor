@@ -6,5 +6,4 @@ resources:
   - probe.yaml
   - scrape-service.yaml
   - ./provider-api/flux-ntfy-alerts.yaml
-  - ./provider-api/flux-forgejo-receiver.yaml
-  - ./provider-api/flux-forgejo-provider.yaml
+  - ./provider-api/flux-notification-forgejo.yaml

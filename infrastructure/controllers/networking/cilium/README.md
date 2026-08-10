@@ -1,6 +1,10 @@
+#TODO:
+- does `external-secrets` operator require a `ccnp`?
+- does `longhorn` operator require a `ccnp`?
+
 # Cilium Component Architecture & Network Policy Rationale
 
-This document details the egress requirements for Cilium sub-components operating within the `kube-system` namespace on the `athanor` cluster, specifically regarding egress access to the Kubernetes API server (`athanor.io/allow-apiserver: "true"`).
+This document details the egress requirements for Cilium sub-components operating within the `kube-system` namespace on the `athanor` cluster, specifically regarding egress access to the Kubernetes API server (`athanor.io/allow-apiserver-egress: "true"`).
 
 ---
 
@@ -24,7 +28,7 @@ This document details the egress requirements for Cilium sub-components operatin
 ### 2. Cilium Operator (`deploy/cilium-operator`) — **Requires Egress Label**
 * **Execution Context:** Standard Pod Network (`hostNetwork: false`).
 * **Rationale:** The operator handles garbage collection, IPAM allocations, node allocations, and syncs custom resources (`CiliumNode`, `CiliumEndpoint`, `CiliumIdentity`). Because it resides within the Pod overlay network, its outbound HTTPS traffic to `10.96.0.1:443` (or direct control-plane IP) is subject to default-deny egress `CiliumClusterwideNetworkPolicy` rules.
-* **Implementation:** Inject `athanor.io/allow-apiserver: "true"` under `operator.podLabels` in the `HelmRelease`.
+* **Implementation:** Inject `athanor.io/allow-apiserver-egress: "true"` under `operator.podLabels` in the `HelmRelease`.
 
 ### 3. Hubble Relay (`deploy/hubble-relay`) — **No Label Needed**
 * **Execution Context:** Standard Pod Network.
@@ -38,7 +42,7 @@ This document details the egress requirements for Cilium sub-components operatin
 
 ## Security Identity Whitelist Prerequisite
 
-Cilium optimizes eBPF memory maps by filtering which labels are used to construct security identities. To ensure `athanor.io/allow-apiserver: "true"` is recognized on `cilium-operator`, the key prefix must be included in the chart's `values.labels` whitelist string:
+Cilium optimizes eBPF memory maps by filtering which labels are used to construct security identities. To ensure `athanor.io/allow-apiserver-egress: "true"` is recognized on `cilium-operator`, the key prefix must be included in the chart's `values.labels` whitelist string:
 
 ```yaml
 labels: "io\\.kubernetes\\.pod\\.namespace app\\.kubernetes\\.io/name app\\.kubernetes\\.io/part-of athanor\\.io/network-zone athanor\\.io/role athanor\\.io/allow-apiserver"

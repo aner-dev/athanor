@@ -4,31 +4,22 @@ metadata:
   name: flux-system-cnp
   namespace: flux-system
 spec:
-  description: "Enforce zero-trust isolation for Flux: allow DNS, K8s API server, external HTTPS, and internal Forgejo OCI registry access."
-  endpointSelector:
-    matchLabels:
-      app.kubernetes.io/part-of: flux
+  description: "Enforce zero-trust isolation for Flux: allow intra-namespace IPC, DNS, K8s API server, external HTTPS, and internal Forgejo access."
+  # --- SELECT ALL PODS IN THE NAMESPACE ---
+  endpointSelector: {} # Empty selector inside a CiliumNetworkPolicy targets ALL pods in `flux-system`
+  # --- INGRESS RULES ---
+  ingress:
+    # Allow full intra-namespace controller-to-controller traffic (IPC, artifact serving on 80/8080/9090)
+    - fromEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: flux-system
   # --- EGRESS RULES ---
   egress:
-    # 1. Standard CoreDNS Resolution (cross-namespace label matching)
+    # Allow full intra-namespace communication (e.g. kustomize-controller -> source-controller)
     - toEndpoints:
         - matchLabels:
-            io.kubernetes.pod.namespace: kube-system
-            k8s-app: kube-dns
-      toPorts:
-        - ports:
-            - port: "53"
-              protocol: UDP
-            - port: "53"
-              protocol: TCP
-    # 2. Kubernetes API Server access
-    - toEntities:
-        - kube-apiserver
-      toPorts:
-        - ports:
-            - port: "6443"
-              protocol: TCP
-    # 3. External HTTPS/HTTP to Git host (Codeberg/GitHub) and public OCI Registries
+            io.kubernetes.pod.namespace: flux-system
+    # External HTTPS/HTTP to Git hosts (Codeberg/GitHub) and public OCI Registries
     - toEntities:
         - world
       toPorts:
@@ -37,7 +28,7 @@ spec:
               protocol: TCP
             - port: "80"
               protocol: TCP
-    # 4. In-cluster Egress to Self-Hosted Forgejo Container Registry / Git
+    # In-cluster Egress to Self-Hosted Forgejo Container Registry / Git Server
     - toEndpoints:
         - matchLabels:
             io.kubernetes.pod.namespace: forgejo

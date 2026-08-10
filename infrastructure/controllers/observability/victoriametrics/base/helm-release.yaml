@@ -54,7 +54,7 @@ spec:
         app.kubernetes.io/part-of: athanor-core
         athanor.io/role: operator
         athanor.io/network-zone: infra
-        athanor.io/allow-apiserver: "true" # grant acces to the k8s-apiserver through `ccnp` attachment
+        athanor.io/allow-apiserver-egress: "true" # grant acces to the k8s-apiserver through `ccnp` attachment
       # - VM operator RBAC --
       rbac:
         create: true # default `true`, explicitly declared just for clarity.

@@ -10,27 +10,15 @@ spec:
     privateKeySecretRef:
       name: letsencrypt-desec-account-key
     solvers:
-      # RULE 1: DNS-01 for all deSEC domains (Handles wildcards automatically)
+      # DNS-01 for all deSEC domains (Handles wildcards & apex/subdomains)
       - selector:
           dnsZones:
             - "dedyn.io"
         dns01:
           webhook:
-            groupName: acme.desec.io
+            groupName: acme.desec.io # Ensure this matches your deployed deSEC webhook CRD/APIService group
             solverName: desec
             config:
               apiTokenSecretRef:
                 name: desec-api-token
                 key: api-token
-
-      # RULE 2: HTTP-01 Gateway API solver for any explicitly non-wildcard HTTP routes
-      - selector:
-          matchLabels:
-            use-http01-solver: "true"
-        http01:
-          gatewayHTTPRoute:
-            parentRefs:
-              - name: external-gateway
-                namespace: kube-system
-                kind: Gateway
-            serviceType: ClusterIP

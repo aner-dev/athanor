@@ -24,6 +24,8 @@ spec:
       kind: Cluster
       name: linkding-db
       namespace: linkding
+
+  # -- Helm Values --
   values:
     # 1. Controller Logic (Replicas & Resources)
     controller:

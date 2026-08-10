@@ -46,7 +46,7 @@ spec:
   backup:
     barmanObjectStore:
       retentionPolicy: "30d"
-      destinationPath: "s3://backups/linkding/" # Unique path
+      destinationPath: "s3://athanor-backups/linkding/"
       endpointURL: "http://rustfs.storage.svc.cluster.local:9000"
       s3Credentials:
         accessKeyId:

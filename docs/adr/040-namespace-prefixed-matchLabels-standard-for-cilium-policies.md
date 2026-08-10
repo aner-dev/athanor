@@ -1,4 +1,4 @@
-# ADR-0013: Namespace-Prefixed `matchLabels` Standard for Cilium Policies
+# ADR-040: Namespace-Prefixed `matchLabels` Standard for Cilium Policies
 
 ## Status
 Accepted

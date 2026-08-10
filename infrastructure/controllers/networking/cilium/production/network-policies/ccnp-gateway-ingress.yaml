@@ -7,16 +7,20 @@ metadata:
     athanor.io/network-zone: "infra"
 spec:
   description: "Allow Cilium Gateway API proxies to forward traffic to opted-in workloads"
+
+  # Target backend pods whose parent Namespace has opted into Gateway ingress (ADR-0013 compliant)
   endpointSelector:
     matchExpressions:
-      - key: athanor.io/ingress-gateway
+      - key: io.cilium.k8s.namespace.labels.athanor.io/ingress-gateway
         operator: In
         values: ["true", "internal", "external"]
 
   ingress:
+    # Allow traffic originating from either Cilium Gateway Envoy proxy pod
     - fromEndpoints:
         - matchLabels:
-            app.kubernetes.io/name: cilium-gateway
-          namespaceSelector:
-            matchLabels:
-              kubernetes.io/metadata.name: "kube-system"
+            io.kubernetes.pod.namespace: kube-system
+            cilium.io/gateway-name: internal-gateway
+        - matchLabels:
+            io.kubernetes.pod.namespace: kube-system
+            cilium.io/gateway-name: external-gateway

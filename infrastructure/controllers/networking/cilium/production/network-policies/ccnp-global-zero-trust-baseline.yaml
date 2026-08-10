@@ -5,9 +5,6 @@ metadata:
   name: ccnp-global-zero-trust-baseline
 spec:
   description: "Enforces default-deny ingress and egress across all pods cluster-wide."
-  endpointSelector:
-    matchExpressions: [] # Targets ALL pods ({})
-  ingress:
-    - {} # Drop all inbound unless explicitly allowed elsewhere
-  egress:
-    - {} # Drop all outbound unless explicitly allowed elsewhere
+  endpointSelector: {}
+  ingress: []
+  egress: []

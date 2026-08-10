@@ -6,7 +6,7 @@ resources:
   - alerts/alerts-engine-vmalert.yaml
   - alerts/alerts-manager-ntfy.yaml
   - alerts/alerts-manager.yaml
-  - alerts/metrics-collector-vmagent.yaml
+  - alerts/vmagent-metrics-collector.yaml
 
   # DATABASES
   - databases/metrics-db-vmsingle.yaml

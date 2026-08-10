@@ -11,8 +11,6 @@ metadata:
     athanor.io/environment: "production"
     athanor.io/criticality: "tier-1"
     app.kubernetes.io/managed-by: "flux"
-    # --- Gateway Attachment (NETWORK) ---
-    athanor.io/gateway-scope: "internal"
 spec:
   parentRefs:
     - name: internal-gateway # Links to the internal gateway

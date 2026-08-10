@@ -2,7 +2,7 @@ apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:
   name: reloader-cnp
-  namespace: flux-system # Align with your Reloader namespace
+  namespace: stakater-reloader
 spec:
   endpointSelector:
     matchLabels:

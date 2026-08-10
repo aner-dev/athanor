@@ -36,7 +36,7 @@ spec:
       athanor.io/owner: "aner"
       # --- Functional & Policy Layer ---
       athanor.io/network-zone: "infra"
-      athanor.io/allow-apiserver: "true" # Enables CCNP egress to K8s API server
+      athanor.io/allow-apiserver-egress: "true" # Enables CCNP egress to K8s API server
     # -- Web Dashboard UI --
     web:
       enabled: true

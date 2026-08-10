@@ -3,7 +3,7 @@ apiVersion: operator.victoriametrics.com/v1beta1
 kind: VMNodeScrape
 metadata:
   name: node-exporter-scrape
-  namespace: kube-system # Co-located in the target component namespace
+  namespace: node-exporter
   labels:
     # --- Taxonomy v3.2 Discovery & Role Labels ---
     athanor.io/scrape-target: node # <-- Fixes VMAgent selector discovery

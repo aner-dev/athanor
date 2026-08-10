@@ -5,6 +5,11 @@ metadata:
   name: rustfs
   namespace: rustfs
 spec:
+  chartRef:
+    kind: OCIRepository
+    name: rustfs-oci-chart-cloudpirates
+    namespace: flux-system
+
   targetNamespace: rustfs
   interval: 1h
   install:
@@ -14,6 +19,7 @@ spec:
   upgrade:
     remediation:
       retries: 3
+
   # --- Helm Values ---
   values:
     # --- Mode Selection ---
@@ -22,17 +28,21 @@ spec:
         enabled: true
       distributed:
         enabled: false
+
     #NOTE: rustfs doesn't need to talk to the k8s API server
     # though the `rustfs-controller` deployment will do, its deploying is pending
     serviceAccount:
       create: true
       automount: false
+
+    # -- Pod Labels --
     podLabels:
       app.kubernetes.io/name: rustfs
       app.kubernetes.io/instance: rustfs
       app.kubernetes.io/component: storage-engine
       athanor.io/role: storage
       athanor.io/network-zone: storage
+
     # --- Image Pinning ---
     image:
       registry: docker.io
@@ -121,7 +131,3 @@ spec:
       requests:
         cpu: "200m"
         memory: "512Mi"
-  chartRef:
-    kind: OCIRepository
-    name: rustfs-oci-cloudpirates
-    namespace: flux-system

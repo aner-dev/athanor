@@ -1,0 +1,24 @@
+apiVersion: cilium.io/v2
+kind: CiliumClusterwideNetworkPolicy
+metadata:
+  name: ccnp-metrics-scraping
+  labels:
+    app.kubernetes.io/component: "security-policy"
+    athanor.io/network-zone: "observability"
+spec:
+  description: "Global contract allowing VMAgent and Blackbox Exporter to inspect labeled target workloads."
+  # Match either labeled namespaces OR explicitly labeled target pods
+  endpointSelector:
+    matchLabels:
+      io.cilium.k8s.namespace.labels.athanor.io/monitoring-target: "true"
+  ingress:
+    # 1. Direct Scrapes executed by VMAgent
+    - fromEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: "vmagent"
+            io.kubernetes.pod.namespace: "victoriametrics"
+    # 2. Synthetic Probes executed by Blackbox Exporter
+    - fromEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: "blackbox-exporter"
+            io.kubernetes.pod.namespace: "blackbox-exporter"

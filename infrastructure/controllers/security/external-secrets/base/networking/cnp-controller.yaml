@@ -1,7 +1,7 @@
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:
-  name: external-secrets-controller
+  name: external-secrets-controller-policy
   namespace: external-secrets
 spec:
   endpointSelector:

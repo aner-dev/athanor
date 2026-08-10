@@ -1,34 +1,32 @@
-apiVersion: "cilium.io/v2"
+apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:
   name: blackbox-cnp
   namespace: blackbox-exporter
 spec:
-  description: "Enforce ingress scrape isolation from vmagent and egress probe capabilities across cluster and world"
+  description: "Governs ingress scraping by vmagent and egress blackbox probing across internal and external targets."
   endpointSelector:
     matchLabels:
       app.kubernetes.io/name: blackbox-exporter
   ingress:
-    # Allow vmagent to scrape metrics from blackbox-exporter on port 9115
+    # 1. Ingress from VMAgent to initiate probes and scrape metrics
     - fromEndpoints:
         - matchLabels:
             app.kubernetes.io/name: vmagent
-          namespaceSelector:
-            matchLabels:
-              kubernetes.io/metadata.name: observability
-              athanor.io/network-zone: observability
+            io.kubernetes.pod.namespace: victoriametrics
       toPorts:
         - ports:
             - port: "9115"
               protocol: TCP
-              # NOTE: Uncomment only for pods with SPIRE identity. Host-network or external sources will fail.
-              # authentication:
-              #   mode: "required"
   egress:
-    # 1. Probe ONLY internal workloads that explicitly opt-in via taxonomy label
+    # 1. Internal Probing: Reach workloads with the unified scrape label
+    - toEndpoints:
+        - matchLabels:
+            io.cilium.k8s.namespace.labels.athanor.io/monitoring-target: "true"
+    # 2. Internal Probing: Reach workloads explicitly opted-in via pod label
     - toEndpoints:
         - matchLabels:
             athanor.io/probe: "blackbox"
-    # 2. Probe external endpoints on the public internet (HTTP/HTTPS checks)
+    # 3. External Probing: HTTP/HTTPS checks against public endpoints
     - toEntities:
         - world

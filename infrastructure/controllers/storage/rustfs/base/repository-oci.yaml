@@ -1,7 +1,7 @@
 apiVersion: source.toolkit.fluxcd.io/v1
 kind: OCIRepository
 metadata:
-  name: rustfs-oci-cloudpirates
+  name: rustfs-oci-chart-cloudpirates
   namespace: flux-system
 spec:
   interval: 24h

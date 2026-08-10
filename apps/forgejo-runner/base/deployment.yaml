@@ -1,35 +1,34 @@
 # apps/forgejo-runner/base/deployment.yaml
+# apps/forgejo-runner/base/deployment.yaml
 apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: forgejo-runner
   namespace: forgejo-runners
   labels:
-    app: forgejo-runner
+    app.kubernetes.io/name: forgejo-runner
+    app.kubernetes.io/component: runner
+    athanor.io/allow-apiserver-egress: "true"
 spec:
   replicas: 1
   selector:
     matchLabels:
-      # These MUST match the base selectors Kustomize uses to bind the deployment resource
       app.kubernetes.io/name: forgejo-runner
       app.kubernetes.io/component: runner
   template:
     metadata:
       labels:
-        # The pod template must match the selector keys above to pass API validation
         app.kubernetes.io/name: forgejo-runner
         app.kubernetes.io/component: runner
-        # Kustomize will automatically append the remaining metadata tags (like roles) right here
+        athanor.io/allow-apiserver-egress: "true"
     spec:
+      serviceAccountName: forgejo-runner-sa
       containers:
-        # --- Container 1: The Forgejo Runner Daemon (act_runner) ---
+        # --- Single Container: The Forgejo Runner Daemon ---
         - name: runner
-          image: code.forgejo.org/forgejo/act_runner:0.5.2 # Keep this pinned for stability
+          image: code.forgejo.org/forgejo/act_runner:0.5.2
           command:
             ["forgejo-runner", "daemon", "--config", "/config/config.yaml"]
-          env:
-            - name: DOCKER_HOST
-              value: "unix:///var/run/docker.sock"
           volumeMounts:
             - name: config
               mountPath: /config
@@ -38,38 +37,13 @@ spec:
               mountPath: /secrets
             - name: cache
               mountPath: /cache
-            - name: docker-socket
-              mountPath: /var/run
           resources:
             limits:
-              cpu: "1"
-              memory: 1Gi
-            requests:
-              cpu: "200m"
-              memory: 256Mi
-
-        # --- Container 2: The Rootless Docker-in-Docker Sidecar Engine ---
-        - name: dind
-          image: docker:27.0-dind-rootless
-          securityContext:
-            privileged: false # Avoids breaking the host isolation boundary
-            capabilities:
-              add: ["SYS_ADMIN"] # Required for rootless storage loopback mounts
-          env:
-            - name: DOCKER_TLS_CERTDIR
-              value: "" # Disabled TLS; communication remains bound to the local IPC socket
-          volumeMounts:
-            - name: docker-socket
-              mountPath: /var/run
-            - name: cache
-              mountPath: /cache # Shares cache directory with the runner for fast evaluation
-          resources:
-            limits:
-              cpu: "2"
-              memory: 4Gi
-            requests:
               cpu: "500m"
-              memory: 1Gi
+              memory: "512Mi"
+            requests:
+              cpu: "100m"
+              memory: "128Mi"
 
       volumes:
         - name: config
@@ -80,9 +54,7 @@ spec:
                 path: config.yaml
         - name: secrets
           secretRef:
-            name: forgejo-runner-secret # Must contain the '.runner' token registration file
+            name: forgejo-runner-secret
         - name: cache
           persistentVolumeClaim:
-            name: forgejo-runner-cache-pvc # Maps directly to the 20GiB local-path pool
-        - name: docker-socket
-          emptyDir: {} # Shared memory space linking the act_runner client to the DinD daemon
+            name: forgejo-runner-cache-pvc

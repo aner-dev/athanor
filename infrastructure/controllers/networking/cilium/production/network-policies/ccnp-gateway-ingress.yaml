@@ -1,0 +1,22 @@
+apiVersion: cilium.io/v2
+kind: CiliumClusterwideNetworkPolicy
+metadata:
+  name: ccnp-gateway-ingress
+  labels:
+    app.kubernetes.io/component: "security-policy"
+    athanor.io/network-zone: "infra"
+spec:
+  description: "Allow Cilium Gateway API proxies to forward traffic to opted-in workloads"
+  endpointSelector:
+    matchExpressions:
+      - key: athanor.io/ingress-gateway
+        operator: In
+        values: ["true", "internal", "external"]
+
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: cilium-gateway
+          namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: "kube-system"

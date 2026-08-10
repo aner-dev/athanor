@@ -5,10 +5,12 @@ metadata:
   labels:
     # --- Architectural Micro/Macro Perimeter ---
     athanor.io/network-zone: "apps"
+    # athanor.io/metrics-scrape: "true"
     # --- Pod Security Standards Admission (PSS) ---
     pod-security.kubernetes.io/enforce: "restricted"
     pod-security.kubernetes.io/enforce-version: "latest"
     pod-security.kubernetes.io/warn: "restricted"
     pod-security.kubernetes.io/warn-version: "latest"
+    athanor.io/storage-client: "true"
   annotations:
     athanor.io/docs-reference: "check -> homelab/docs/label-taxonomy.md for architectural principles"

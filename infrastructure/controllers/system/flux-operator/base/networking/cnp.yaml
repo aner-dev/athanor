@@ -10,25 +10,7 @@ spec:
       app.kubernetes.io/part-of: flux
   # --- EGRESS RULES ---
   egress:
-    # 1. Standard CoreDNS Resolution (cross-namespace label matching)
-    - toEndpoints:
-        - matchLabels:
-            io.kubernetes.pod.namespace: kube-system
-            k8s-app: kube-dns
-      toPorts:
-        - ports:
-            - port: "53"
-              protocol: UDP
-            - port: "53"
-              protocol: TCP
-    # 2. Kubernetes API Server access
-    - toEntities:
-        - kube-apiserver
-      toPorts:
-        - ports:
-            - port: "6443"
-              protocol: TCP
-    # 3. External HTTPS/HTTP to Git host (Codeberg/GitHub) and public OCI Registries
+    # External HTTPS/HTTP to Git host (Codeberg/GitHub) and public OCI Registries
     - toEntities:
         - world
       toPorts:
@@ -37,7 +19,7 @@ spec:
               protocol: TCP
             - port: "80"
               protocol: TCP
-    # 4. In-cluster Egress to Self-Hosted Forgejo Container Registry / Git
+    # In-cluster Egress to Self-Hosted Forgejo Container Registry / Git Server
     - toEndpoints:
         - matchLabels:
             io.kubernetes.pod.namespace: forgejo

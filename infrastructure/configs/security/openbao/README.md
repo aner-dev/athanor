@@ -1,3 +1,22 @@
+# PriorityClass Placement Rationale
+
+1. Platform Infrastructure Tiering: OpenBao acts as a core operational dependency alongside ESO and FluxCD, making infra-operations (750M) the natural architectural tier.
+2. Foundation Isolation: Reserving infra-foundation (1B) exclusively for Cilium and CoreDNS prevents non-critical operator churn from interfering with essential CNI/DNS scheduling.
+3. Node Eviction Safeguard: Standardizes preemption hierarchy so tenant workloads are evicted prior to essential security management components.
+
+# OpenBao Service Architecture Summary
+
+1. openbao-internal (Headless): Mandatory for local Raft storage engine initialization and CoreDNS hostname lookup.
+2. openbao-active (ClusterIP): Recommended routing endpoint for Gateway API / HTTPRoute resources.
+3. openbao-standby (Disabled): Decommissioned as standby states are impossible with a single replica.
+4. Observability Target: Scraped at the Pod level (openbao-0:8200), never through load-balanced Service IPs.
+
+# OpenBao UI Architecture
+
+1. Embedded Execution: The UI is built directly into the core OpenBao binary and served from port 8200 alongside the API.
+2. Pod Footprint: No sidecar containers or extra UI deployments are required in your StatefulSet pod.
+3. Ingress Routing: HTTPRoute resources route directly to `openbao-active:8200` to serve both API clients and browser UI traffic.
+
 # storage 
 #TODO: 
 - to-do list for the s3/rustfs openbao backup 

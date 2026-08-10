@@ -104,6 +104,45 @@ description = "Format all OpenTofu files recursively"
 run = "tofu -chdir=tofu fmt -recursive"
 
 # ------------------------------------------------------------------------------
+# Kustomize Tasks (CLI)
+# ------------------------------------------------------------------------------
+
+[tasks."k8s:build"]
+description = "Build Kustomize overlays using substring matches, context, or fuzzy search"
+alias = "kb"
+run = """
+QUERY="{{ arg(name="target", optional=true) }}"
+
+if [ -n "$QUERY" ]; then
+  # 1. Search for directories containing kustomization.yaml that match the query string
+  MATCHES=$(fd -t f 'kustomization.yam?l' infrastructure/ apps/ | xargs dirname | grep -i "$QUERY")
+  
+  NUM_MATCHES=$(echo "" | grep -c .)
+
+  if [ -z "$MATCHES" ]; then
+    echo "x No Kustomize targets found matching '$QUERY'"
+    exit 1
+  elif [ "$NUM_MATCHES" -eq 1 ]; then
+    TARGET="$MATCHES"
+  else
+    # Multiple matches found (e.g., 'base' and 'production'); pick via tv/fzf filtered by query
+    TARGET=$(echo "$MATCHES" | tv || echo "$MATCHES" | fzf --query="$QUERY")
+  fi
+else
+  # 2. No argument passed: launch television / fzf across all kustomization dirs
+  TARGET=$(fd -t f 'kustomization.yam?l' infrastructure/ apps/ | xargs dirname | tv || fd -t f 'kustomization.yam?l' infrastructure/ apps/ | xargs dirname | fzf)
+fi
+
+if [ -z "$TARGET" ]; then
+  echo "Cancelled."
+  exit 0
+fi
+
+echo "==> Building: $TARGET"
+kubectl kustomize "$TARGET"
+"""
+
+# ------------------------------------------------------------------------------
 # Shell Aliases (Shortcuts for Interactive Shells)
 # ------------------------------------------------------------------------------
 

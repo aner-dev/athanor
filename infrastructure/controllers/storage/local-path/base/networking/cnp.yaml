@@ -2,13 +2,15 @@ apiVersion: "cilium.io/v2"
 kind: CiliumNetworkPolicy
 metadata:
   name: local-path-cnp
-  namespace: local-path
+  namespace: kube-system
 spec:
-  endpointSelector: {} # Applies to all pods in the namespace
-  egress:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: local-path-provisioner
+  egress: # Applies to all pods in the namespace
     - toEntities:
         - kube-apiserver
     - toEndpoints:
         - matchLabels:
-            "k8s:io.kubernetes.pod.namespace": localpath
+            "k8s:io.kubernetes.pod.namespace": kube-system
   # Note: Ingress is usually not needed unless they expose a service (like the webhook)

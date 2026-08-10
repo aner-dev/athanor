@@ -2,7 +2,7 @@ apiVersion: operator.victoriametrics.com/v1beta1
 kind: VMRule
 metadata:
   name: local-path-provisioner-rules
-  namespace: local-path
+  namespace: kube-system
   labels:
     app.kubernetes.io/name: local-path-provisioner
     app.kubernetes.io/managed-by: flux
@@ -16,11 +16,11 @@ spec:
       rules:
         # Controller Liveness
         - alert: LocalPathProvisionerDown
-          expr: |
-            up{job="local-path-provisioner"} == 0
+          expr: |-
+            kube_deployment_status_replicas_available{namespace="kube-system", deployment="local-path-provisioner"} == 0
           for: 5m
           labels:
             severity: warning
           annotations:
             summary: "Local Path Provisioner instance is down"
-            description: "The local-path-provisioner deployment in namespace local-path-storage has been offline for 5 minutes. Dynamic local storage allocation will fail."
+            description: "The local-path-provisioner deployment in namespace kube-system has been offline for 5 minutes. Dynamic local storage allocation will fail."

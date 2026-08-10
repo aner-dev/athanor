@@ -1,49 +1,25 @@
-apiVersion: "cilium.io/v2"
+apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:
-  name: openbao-transit-cnp
+  name: openbao-transit
   namespace: openbao
+  labels:
+    app.kubernetes.io/name: openbao-transit
+    app.kubernetes.io/component: "security-policy"
+    athanor.io/network-zone: "infra"
 spec:
-  description: "Enforce ultra-strict zero-trust isolation for the OpenBao auto-unseal transit helper"
+  description: "Ultra-strict zero-trust isolation for OpenBao auto-unseal transit helper"
   endpointSelector:
     matchLabels:
       app.kubernetes.io/name: openbao-transit
 
   ingress:
-    # 1. Allow Main OpenBao & OpenTofu runner to reach Transit API
+    # 1. Direct ingress permission exclusively for the main OpenBao server
     - fromEndpoints:
         - matchLabels:
             app.kubernetes.io/name: openbao
-        - matchLabels:
-            app.kubernetes.io/name: opentofu
+            app.kubernetes.io/component: "secrets-manager"
       toPorts:
         - ports:
             - port: "8200"
-              protocol: TCP
-
-    # 2. Allow VictoriaMetrics to scrape metrics from /v1/sys/metrics
-    - fromEndpoints:
-        - matchLabels:
-            app.kubernetes.io/name: victoria-metrics
-          namespaceSelector:
-            matchLabels:
-              kubernetes.io/metadata.name: "observability"
-      toPorts:
-        - ports:
-            - port: "8200"
-              protocol: TCP
-
-  egress:
-    # 1. Minimal CoreDNS resolution (UDP/TCP 53)
-    - toEndpoints:
-        - matchLabels:
-            k8s-app: kube-dns
-          namespaceSelector:
-            matchLabels:
-              kubernetes.io/metadata.name: "kube-system"
-      toPorts:
-        - ports:
-            - port: "53"
-              protocol: UDP
-            - port: "53"
               protocol: TCP

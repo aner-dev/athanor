@@ -1,0 +1,23 @@
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: cert-manager-webhook-policy
+  namespace: cert-manager
+  labels:
+    app.kubernetes.io/name: cert-manager-webhook
+    app.kubernetes.io/component: "security-policy"
+    athanor.io/network-zone: "infra"
+spec:
+  description: "Allows K3s control plane ingress to cert-manager admission webhook on port 10250"
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: cert-manager-webhook
+      app.kubernetes.io/component: webhook
+  ingress:
+    - fromEntities:
+        - kube-apiserver
+        - host
+      toPorts:
+        - ports:
+            - port: "10250" # Change to 9443 if securePort is modified in Helm values
+              protocol: TCP

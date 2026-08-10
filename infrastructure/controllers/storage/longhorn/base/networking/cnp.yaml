@@ -1,22 +1,48 @@
-#TODO: I'm not sure about this policy; it may needs refining
-apiVersion: "cilium.io/v2"
-kind: CiliumNetworkPolicy
+apiVersion: cilium.io/v2
+kind: CiliumClusterwideNetworkPolicy
 metadata:
-  name: longhorn-cnp
-  namespace: longhorn-system
+  name: longhorn-infrastructure-baseline
 spec:
+  description: "Global eBPF policy securing Longhorn storage engine and replication"
   endpointSelector:
     matchLabels:
-      # Targets all 3 Longhorn components (manager, CSI driver, controller/engine)
-      app.kubernetes.io/instance: longhorn
+      io.cilium.k8s.namespace.labels/kubernetes.io/metadata.name: longhorn-system
+
+  # --- INGRESS RULES ---
+  ingress:
+    # 1. Allow full intra-namespace communication within longhorn-system
+    - fromEndpoints:
+        - matchExpressions:
+            - key: io.kubernetes.pod.namespace
+              operator: In
+              values: ["longhorn-system"]
+
+    # 2. Allow Host/Node (Kubelet & iSCSI Initiator) to reach Instance Managers
+    - fromEntities:
+        - host
+        - remote-node
+
+    # 3. Allow Storage Consumer Namespaces (labeled with athanor.io/storage-consumer: "true")
+    - fromEndpoints:
+        - matchExpressions:
+            - key: io.cilium.k8s.namespace.labels/athanor.io/storage-consumer
+              operator: In
+              values: ["true"]
+
+  # --- EGRESS RULES ---
   egress:
+    # 1. Allow full intra-namespace communication within longhorn-system
+    - toEndpoints:
+        - matchExpressions:
+            - key: io.kubernetes.pod.namespace
+              operator: In
+              values: ["longhorn-system"]
+
+    # 2. Allow communication to Host / Node entities for block device mounting
+    - toEntities:
+        - host
+        - remote-node
+
+    # 3. Allow K8s API Server for CSI volume controller operations
     - toEntities:
         - kube-apiserver
-        - remote-node # Required for data plane replication between nodes
-    - toEndpoints:
-        - matchLabels:
-            "k8s:io.kubernetes.pod.namespace": longhorn-system
-  ingress:
-    - fromEndpoints:
-        - matchLabels:
-            "k8s:io.kubernetes.pod.namespace": longhorn-system

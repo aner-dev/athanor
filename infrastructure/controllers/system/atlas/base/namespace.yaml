@@ -1,4 +1,4 @@
 metadata:
   labels:
-    athanor.io/storage-client: "true"
+    athanor.io/s3-client: "true"
     athanor.io/ingress-gateway: internal

@@ -9,7 +9,7 @@ spec:
   description: "Egress Contract: Grants designated storage client namespaces outbound access to RustFS on port 9000."
   endpointSelector:
     matchLabels:
-      io.cilium.k8s.namespace.labels.athanor.io/storage-client: "true"
+      io.cilium.k8s.namespace.labels.athanor.io/s3-client: "true"
   egress:
     - toEndpoints:
         - matchLabels:
@@ -37,7 +37,7 @@ spec:
   ingress:
     - fromEndpoints:
         - matchLabels:
-            io.cilium.k8s.namespace.labels.athanor.io/storage-client: "true"
+            io.cilium.k8s.namespace.labels.athanor.io/s3-client: "true"
       toPorts:
         - ports:
             - port: "9000"

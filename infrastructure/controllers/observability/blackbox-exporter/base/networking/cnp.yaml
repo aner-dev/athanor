@@ -22,7 +22,8 @@ spec:
     # 1. Internal Probing: Reach workloads with the unified scrape label
     - toEndpoints:
         - matchLabels:
-            io.cilium.k8s.namespace.labels.athanor.io/monitoring-target: "true"
+            io.cilium.k8s.namespace.labels.athanor.io/metrics-scrape: "true"
+
     # 2. Internal Probing: Reach workloads explicitly opted-in via pod label
     - toEndpoints:
         - matchLabels:

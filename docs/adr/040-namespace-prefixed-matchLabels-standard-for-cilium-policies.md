@@ -4,7 +4,7 @@
 Accepted
 
 ## Context
-When declaring `CiliumClusterwideNetworkPolicy` (`CCNP`) and `CiliumNetworkPolicy` (`CNP`) manifests across the `athanor` cluster, policies frequently need to target workloads based on labels inherited from their parent `Namespace` (e.g., `athanor.io/storage-client: "true"`). 
+When declaring `CiliumClusterwideNetworkPolicy` (`CCNP`) and `CiliumNetworkPolicy` (`CNP`) manifests across the `athanor` cluster, policies frequently need to target workloads based on labels inherited from their parent `Namespace` (e.g., `athanor.io/s3-client: "true"`). 
 
 Previously, selectors across network policies mixed `namespaceSelector` blocks, verbose `matchExpressions`, and bare `matchLabels`. Bare `matchLabels` failed to match namespace-level labels because Cilium automatically prefixes inherited namespace labels with `io.cilium.k8s.namespace.labels.`. Furthermore, using `matchExpressions` solely for single boolean flags introduced unnecessary YAML verbosity and parsing overhead.
 
@@ -16,7 +16,7 @@ I adopt **explicit namespace-prefixed `matchLabels`** as the canonical cluster s
 ```yaml
    endpointSelector:
      matchLabels:
-       io.cilium.k8s.namespace.labels.athanor.io/storage-client: "true"
+       io.cilium.k8s.namespace.labels.athanor.io/s3-client: "true"
 ```
 
 2. **Restriction on `matchExpressions`:** `matchExpressions` is restricted exclusively to scenarios requiring multi-value set matching (`In` with multiple values) or exclusion filters (`NotIn`). It must not be used for single exact-value matches.

@@ -39,10 +39,12 @@ spec:
   migrateResources: true # Explicitly enabled to ensure smooth API upgrades
   commonMetadata:
     labels:
-      # Identity Layer
-      app.kubernetes.io/part-of: "flux"
-      # Functional Layer (Cilium eBPF Network Identities Intended)
+      athanor.io/environment: "production"
+      athanor.io/criticality: "tier-1"
+      athanor.io/owner: "aner"
       athanor.io/network-zone: "infra"
+      athanor.io/allow-apiserver-egress: "true"
+
     annotations:
       # Documentation & Visibility
       kubernetes.io/description: "Managed by Flux Operator - Day-2 GitOps Engine"

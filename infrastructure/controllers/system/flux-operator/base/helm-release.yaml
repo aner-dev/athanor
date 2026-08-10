@@ -8,7 +8,7 @@ spec:
   interval: 1h
   chartRef:
     kind: OCIRepository
-    name: cert-manager-oci-chart
+    name: flux-operator-oci-chart
     namespace: flux-system
 
   # -- CRDs management --
@@ -29,14 +29,18 @@ spec:
     commonAnnotations: {}
     commonLabels:
       # --- Identity & Governance ---
-      app.kubernetes.io/part-of: "flux"
+      app.kubernetes.io/name: "flux-operator"
+      app.kubernetes.io/instance: "flux-operator"
+      app.kubernetes.io/part-of: "flux-system"
+      app.kubernetes.io/component: "operator"
       athanor.io/role: "operator"
       athanor.io/environment: "production"
       athanor.io/criticality: "tier-1"
       athanor.io/owner: "aner"
       # --- Functional & Policy Layer ---
       athanor.io/network-zone: "infra"
-      athanor.io/allow-apiserver-egress: "true" # Enables CCNP egress to K8s API server
+      athanor.io/allow-apiserver-egress: "true"
+
     # -- Web Dashboard UI --
     web:
       enabled: true

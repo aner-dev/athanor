@@ -10,7 +10,7 @@ spec:
   # Match either labeled namespaces OR explicitly labeled target pods
   endpointSelector:
     matchLabels:
-      io.cilium.k8s.namespace.labels.athanor.io/monitoring-target: "true"
+      io.cilium.k8s.namespace.labels.athanor.io/metrics-scrape: "true"
   ingress:
     # 1. Direct Scrapes executed by VMAgent
     - fromEndpoints:

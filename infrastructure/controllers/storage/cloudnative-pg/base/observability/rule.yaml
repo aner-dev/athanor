@@ -1,0 +1,40 @@
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMRule
+metadata:
+  name: cnpg-operator-rules
+  namespace: cnpg-system
+  labels:
+    app.kubernetes.io/name: cloudnative-pg
+    app.kubernetes.io/component: "observability-rules"
+    app.kubernetes.io/managed-by: flux
+    athanor.io/role: storage
+    athanor.io/rule: "true"
+spec:
+  groups:
+    - name: cnpg-operator.alerts
+      interval: 30s
+      labels:
+        alertgroup: storage
+        athanor.io/network-zone: "infra"
+      rules:
+        # Alert 1: CNPG Controller Manager Down
+        - alert: CNPGControllerDown
+          expr: |
+            up{job="cnpg-controller-manager"} == 0 or absent(up{job="cnpg-controller-manager"})
+          for: 2m
+          labels:
+            severity: critical
+          annotations:
+            summary: "CloudNativePG controller manager is down"
+            description: "The CNPG operator pod in namespace {{ $labels.namespace }} has been unreachable or failing metrics collection for longer than 2 minutes."
+
+        # Alert 2: High Reconciliation Failures
+        - alert: CNPGReconciliationErrors
+          expr: |
+            rate(controller_runtime_reconcile_errors_total{controller="cluster"}[5m]) > 0
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: "CloudNativePG cluster reconciliation failing"
+            description: "The CNPG operator is encountering errors while reconciling PostgreSQL cluster instances."

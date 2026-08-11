@@ -13,9 +13,9 @@ spec:
 
   # -- CRDs management --
   install:
-    crds: skip # management decoupled through `infrastructure/crds`
+    crds: Skip # management decoupled through `infrastructure/crds`
   upgrade:
-    crds: skip
+    crds: Skip
 
   # -- Helm Values --
   values:
@@ -29,8 +29,6 @@ spec:
     commonAnnotations: {}
     commonLabels:
       # --- Identity & Governance ---
-      app.kubernetes.io/name: "flux-operator"
-      app.kubernetes.io/instance: "flux-operator"
       app.kubernetes.io/part-of: "flux-system"
       app.kubernetes.io/component: "operator"
       athanor.io/role: "operator"

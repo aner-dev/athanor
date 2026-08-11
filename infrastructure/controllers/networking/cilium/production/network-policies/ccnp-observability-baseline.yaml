@@ -1,0 +1,85 @@
+apiVersion: cilium.io/v2
+kind: CiliumClusterwideNetworkPolicy
+metadata:
+  name: ccnp-vmagent-egress
+  labels:
+    app.kubernetes.io/component: "security-policy"
+    athanor.io/network-zone: "observability"
+spec:
+  description: "Allows VMAgent outbound access to pod/service targets, node-exporter, blackbox-exporter, and VMSingle storage."
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: "vmagent"
+      io.kubernetes.pod.namespace: "victoriametrics"
+
+  egress:
+    # 1a. In-Cluster Pod Scrapes
+    - toEndpoints:
+        - matchLabels:
+            athanor.io/scrape-target: "pod"
+
+    # 1b. In-Cluster Service Scrapes
+    - toEndpoints:
+        - matchLabels:
+            athanor.io/scrape-target: "service"
+
+    # 2. Blackbox Exporter Scrape Trigger Endpoint
+    - toEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: "blackbox-exporter"
+            io.kubernetes.pod.namespace: "blackbox-exporter"
+      toPorts:
+        - ports:
+            - port: "9115"
+              protocol: TCP
+
+    # 3. Host & Node Scrapes (Node-Exporter)
+    - toEntities:
+        - host
+        - remote-node
+      toPorts:
+        - ports:
+            - port: "9100"
+              protocol: TCP
+
+    # 4. Remote Write Storage Pipeline (VMSingle)
+    - toEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: "vmsingle"
+            io.kubernetes.pod.namespace: "victoriametrics"
+      toPorts:
+        - ports:
+            - port: "8428"
+              protocol: TCP
+---
+apiVersion: cilium.io/v2
+kind: CiliumClusterwideNetworkPolicy
+metadata:
+  name: ccnp-metrics-target-ingress
+  labels:
+    app.kubernetes.io/component: "security-policy"
+    athanor.io/network-zone: "observability"
+spec:
+  description: "Baseline ingress permission for in-cluster workloads to receive scrapes from VMAgent or probes from Blackbox Exporter."
+  endpointSelector:
+    matchExpressions:
+      # Option 1: Pod-level label
+      - key: athanor.io/scrape-target
+        operator: In
+        values: ["pod"]
+      # Option 2: Namespace-level inherited label
+      - key: io.kubernetes.pod.namespace.labels.athanor.io/metrics-scrape
+        operator: In
+        values: ["true"]
+  ingress:
+    # 1. Direct metric scrapes from VMAgent
+    - fromEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: "vmagent"
+            io.kubernetes.pod.namespace: "victoriametrics"
+
+    # 2. Synthetic probes from Blackbox Exporter (for VMProbe execution)
+    - fromEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: "blackbox-exporter"
+            io.kubernetes.pod.namespace: "blackbox-exporter"

@@ -33,15 +33,15 @@ spec:
     matchLabels:
       athanor.io/scrape-target: service
 
+  probeNamespaceSelector: {}
+  probeSelector:
+    matchLabels:
+      athanor.io/scrape-target: service
+
   nodeScrapeNamespaceSelector: {}
   nodeScrapeSelector:
     matchLabels:
       athanor.io/scrape-target: node
-
-  probeNamespaceSelector: {}
-  probeSelector:
-    matchLabels:
-      athanor.io/probe: blackbox
 
   disableAutomountServiceAccountToken: true
 

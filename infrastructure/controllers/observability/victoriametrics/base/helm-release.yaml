@@ -13,64 +13,59 @@ spec:
 
   # -- Helm Values --
   values:
-    # 1. Global Block Configuration
+    priorityClassName: "infra-foundation"
+
+    # 1. Global Block Configuration (Inherited by ALL chart resources)
     global:
-      clusterLabel: athanor # Name of your specific homelab cluster
+      clusterLabel: athanor
       cluster:
         dnsDomain: cluster.local.
       extraLabels:
         # Identity Layer
-        app.kubernetes.io/part-of: athanor-core
+        app.kubernetes.io/part-of: "victoriametrics"
+        app.kubernetes.io/managed-by: "flux"
         # Governance Layer
-        athanor.io/environment: production
-        athanor.io/owner: aner
-        athanor.io/criticality: tier-1
-        app.kubernetes.io/managed-by: flux
-        # Functional Layer (Macro-segmentation for Cilium network security)
-        athanor.io/network-zone: infra
-    # Disable Upstream Alerting Rules (Incompatible with K3s Monolithic Layout)
+        athanor.io/environment: "production"
+        athanor.io/owner: "aner"
+        athanor.io/criticality: "tier-1"
+        # Functional Layer
+        athanor.io/network-zone: "observability"
+
+    # Disable Upstream Alerting Rules
     defaultRules:
       enabled: false
+
     # -- VM Operator Configuration --
     victoria-metrics-operator:
       enabled: true
       replicaCount: 1
       priorityClassName: "infra-foundation"
-      #NOTE: future `zot` container registry
-      # imagePullSecrets: []
 
-      # -- Annotations to be added to the all resources
       annotations: {}
-      # Labels applied to ALL objects created by the operator's Helm chart
-      extraLabels:
-        # Identity Layer
-        app.kubernetes.io/part-of: athanor-core
-        athanor.io/role: operator
-        # Governance Layer
-        athanor.io/environment: production
-        athanor.io/owner: aner
-        athanor.io/criticality: tier-1
-        app.kubernetes.io/managed-by: flux
-        # Functional / Capability Layer (Cilium eBPF Perimeter Isolation)
-        athanor.io/network-zone: infra
 
-      # Labels applied specifically to the Operator Pods themselves
-      # (Ensures Cilium picks up the precise identity for endpoint routing policies)
+      # Operator Resource Metadata (Deployments, Services, CRDs rendered by sub-chart)
+      extraLabels:
+        app.kubernetes.io/name: "victoria-metrics-operator"
+        app.kubernetes.io/component: "operator"
+        athanor.io/role: "operator"
+
+      # Operator Pod Identity (Targeted by Cilium eBPF network policies)
       podLabels:
-        app.kubernetes.io/part-of: athanor-core
-        athanor.io/role: operator
-        athanor.io/network-zone: infra
-        athanor.io/allow-apiserver-egress: "true" # grant acces to the k8s-apiserver through `ccnp` attachment
-      # - VM operator RBAC --
+        app.kubernetes.io/name: "victoria-metrics-operator"
+        app.kubernetes.io/component: "operator"
+        athanor.io/role: "operator"
+        athanor.io/network-zone: "observability"
+        athanor.io/allow-apiserver-egress: "true" # Triggers CCNP API server egress rule
+
       rbac:
-        create: true # default `true`, explicitly declared just for clarity.
-      # -- Pod's security context. Details are [here](https://kubernetes.io/docs/tasks/configure-pod-container/security-context/)
+        create: true
+
       podSecurityContext:
         enabled: true
         fsGroup: 2000
         runAsNonRoot: true
         runAsUser: 1000
-      # -- Security context to be added to server pods
+
       securityContext:
         enabled: true
         allowPrivilegeEscalation: false
@@ -78,37 +73,35 @@ spec:
           drop:
             - ALL
         readOnlyRootFilesystem: true
-      # -- VM Operator Deployment Strategy --
+
       strategy:
         type: RollingUpdate
         rollingUpdate:
           maxSurge: 1
           maxUnavailable: 0
-      # Disable Helm-managed CRD injections since Flux handles them
+
       crds:
         enabled: false
+
       serviceMonitor:
         enabled: true
-      # -- Admission Webhooks --
-      admissionWebhooks:
-        enabled: true
-        annotations: {}
-        policy: Ignore # Prevents cluster-wide deadlocks during cold cluster boot-ups
-        keepTLSSecret: true
-        # This block nests cleanly inside admissionWebhooks
-        certManager:
+
+        admissionWebhooks:
           enabled: true
-          issuer:
-            group: cert-manager.io
-            kind: ClusterIssuer
-            name: local-mkcert-ca-issuer
-      # Native Ecosystem Interoperability
+          policy: Ignore # Prevents cluster-wide deadlocks during cold boots
+          keepTLSSecret: true
+
+          # 1. Enable cert-manager integration
+          certManager:
+            enabled: true
+            # 2. Point directly to your OpenBao ClusterIssuer
+            issuer:
+              group: cert-manager.io
+              kind: ClusterIssuer
+              name: openbao-pki-issuer # Replace with your actual OpenBao ClusterIssuer name
+
       operator:
-        # Keep this FALSE. It enables the VictoriaMetrics Operator to watch standard
-        # Prometheus-Operator CRDs (like PrometheusRule or ServiceMonitor) and
-        # automatically translate them into VictoriaMetrics custom objects.
         disable_prometheus_converter: false
-        # Performance tuning for single-node Ryzen limits
         resources:
           requests:
             cpu: "30m"
@@ -116,60 +109,38 @@ spec:
           limits:
             cpu: "150m"
             memory: "128Mi"
-      dnsPolicy: "" # `ClusterFirst` by default. the VM operator doesn't need to talk with the host.
-      # NOTE: future `zot` container registry configuration (air-gapped)
-      # configReloader:
-      #   image:
-      #     registry: zot.homelab.internal
-      #     repository: victoriametrics/operator
-      #     tag: config-reloader-v0.73.1 # Match your current operator version
-      # NOTE: I'll use the built-in vm code for that (it's an analogous `stakater reloader` engine)
-    # -- VM Grafana Dashboards --
-    #TODO: both configs disabled until deploying grafana
+
+      dnsPolicy: ""
+
     defaultDashboards:
-      # -- Enable dashboard sync via sync-job
       enabled: false
+
     syncJob:
-      # -- Fetch dashboards and rules from upstream sources at deploy time.
-      # Creates ConfigMaps (for Grafana sidecar) or GrafanaDashboard CRDs and VMRules directly in the cluster.
-      # A new Job runs automatically whenever this config changes.
       enabled: true
+
     installCRDs: false
     createNamespace: false
     replicaCount: 1
-    # -- DISABLED ENGINES & CRDs --
 
-    # -- Disable VMAlertmanager Creation --
     alertmanager:
-      enabled: false # managed explicitly in `vm-alertmanager.yaml`
-      # -- VMAlertmanager labels
+      enabled: false
       labels: {}
-      # -- VMAlertmanager annotations
       annotations: {}
 
-    # -- Grafana --
-
-    # -- Grafana dependency chart configuration. For possible values refer [here](https://github.com/grafana-community/helm-charts/tree/main/charts/grafana#configuration)
-    #NOTE: disabled until deploying grafana
     grafana:
       enabled: false
-    # -- Disable Prometheus ServiceMonitor creation --
+
     serviceMonitor:
       enabled: false
-    # -- prometheus node exporter --
+
     prometheus-node-exporter:
-      enabled: false # handled through `infrastructure/controllers/observability/node-exporter/`
+      enabled: false
 
-    # -- Kubelet & Node Scraping --
-
-    # Keep the deployment active, but disable the implicit scraper
     kube-state-metrics:
       enabled: true
       vmScrape:
         enabled: false
 
-    # DISABLE all automatic scraping configurations
-    # handled in `kubelet-scrapes.yaml`
     kubelet:
       enabled: false
     kubeApiServer:
@@ -181,8 +152,6 @@ spec:
     kubeProxy:
       enabled: false
 
-    # -- Resource Management <X> --
-    #TODO: what X?
     resources:
       requests:
         cpu: "10m"
@@ -190,12 +159,14 @@ spec:
       limits:
         cpu: "100m"
         memory: "64Mi"
+
     podSecurityContext:
       enabled: true
       runAsNonRoot: true
       runAsUser: 1000
       seccompProfile:
         type: RuntimeDefault
+
     securityContext:
       enabled: true
       allowPrivilegeEscalation: false
@@ -203,8 +174,8 @@ spec:
       capabilities:
         drop:
           - ALL
+
     livenessProbe:
       enabled: true
     readinessProbe:
       enabled: true
-    priorityClassName: "infra-foundation"

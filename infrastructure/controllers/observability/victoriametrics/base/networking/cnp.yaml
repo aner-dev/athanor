@@ -4,48 +4,60 @@ kind: CiliumNetworkPolicy
 metadata:
   name: cnp-victoriametrics-pipeline
   namespace: victoriametrics
+  labels:
+    app.kubernetes.io/name: "victoriametrics-stack"
+    app.kubernetes.io/component: "security-policy"
+    athanor.io/network-zone: "observability"
 spec:
-  description: "Zero-trust ingress & stack security for VictoriaMetrics pipeline components."
-  endpointSelector: {} # Applies to all pods in the victoriametrics namespace
+  description: "Unified zero-trust ingress and egress contract for VictoriaMetrics pipeline components."
+
+  # Target all pods within the victoriametrics namespace
+  endpointSelector: {}
 
   ingress:
     # 1. Intra-namespace mesh (VMAgent -> VMSingle, VMAlert -> Alertmanager, etc.)
     - fromEndpoints:
         - matchLabels:
-            io.kubernetes.pod.namespace: victoriametrics
+            io.kubernetes.pod.namespace: "victoriametrics"
       toPorts:
         - ports:
-            - port: "8428" # VMSingle HTTP/Ingest/PromQL
+            - port: "8428" # VMSingle HTTP / Ingest / PromQL API
               protocol: TCP
-            - port: "8429" # VMAgent HTTP/Metrics
+            - port: "8429" # VMAgent HTTP / Metrics
               protocol: TCP
-            - port: "8880" # VMAlert HTTP/Metrics
+            - port: "8880" # VMAlert HTTP / Metrics
               protocol: TCP
             - port: "9093" # VMAlertmanager HTTP API
               protocol: TCP
-            - port: "9094" # VMAlertmanager Mesh Gossip
+            - port: "9094" # VMAlertmanager Mesh Gossip (TCP)
               protocol: TCP
-            - port: "9094"
+            - port: "9094" # VMAlertmanager Mesh Gossip (UDP)
               protocol: UDP
 
-    # 2. Cross-namespace Ingress: Allow Grafana to query VMSingle & VMAlert
+    # 2. Host & Kubelet Probes (Liveness/Readiness for all components)
+    - fromEntities:
+        - host
+        - health
+
+    # 3. Cross-Namespace Ingress: Grafana querying VMSingle & VMAlert
     - fromEndpoints:
         - matchLabels:
-            app.kubernetes.io/name: grafana
+            app.kubernetes.io/name: "grafana"
+            io.cilium.k8s.namespace.labels.athanor.io/network-zone: "observability"
       toPorts:
         - ports:
-            - port: "8428"
+            - port: "8428" # VMSingle Querying
               protocol: TCP
-            - port: "8880"
+            - port: "8880" # VMAlert Status / Metrics
               protocol: TCP
 
   egress:
     # 1. Intra-namespace Egress: Full mesh communication within victoriametrics namespace
     - toEndpoints:
         - matchLabels:
-            io.kubernetes.pod.namespace: victoriametrics
+            io.kubernetes.pod.namespace: "victoriametrics"
 
-    # 2. External Webhook / Notification Egress (VMAlert / VMAlertmanager -> Webhooks, Slack, ntfy)
+    # 2. Alert Notifications: VMAlert / VMAlertmanager -> External Webhooks, Slack, ntfy
     - toEntities:
         - world
       toPorts:

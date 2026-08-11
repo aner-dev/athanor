@@ -4,29 +4,44 @@ metadata:
   name: blackbox-cnp
   namespace: blackbox-exporter
 spec:
-  description: "Governs ingress scraping by vmagent and egress blackbox probing across internal and external targets."
+  description: "Allows VMAgent ingress scrapes and grants Blackbox Exporter egress for DNS, internal pod probing, and external world probing."
+
   endpointSelector:
     matchLabels:
       app.kubernetes.io/name: blackbox-exporter
+
+  # 1. INGRESS: Allow VMAgent to initiate probes and scrape metrics on 9115
   ingress:
-    # 1. Ingress from VMAgent to initiate probes and scrape metrics
     - fromEndpoints:
         - matchLabels:
             app.kubernetes.io/name: vmagent
-            io.kubernetes.pod.namespace: victoriametrics
+            k8s:io.kubernetes.pod.namespace: victoriametrics
       toPorts:
         - ports:
             - port: "9115"
               protocol: TCP
-  egress:
-    # 1. Internal Probing: Reach workloads with the unified scrape label
-    - toEndpoints:
-        - matchLabels:
 
-    # 2. Internal Probing: Reach workloads explicitly opted-in via pod label
+  # 2. EGRESS: What Blackbox Exporter needs to reach out to
+  egress:
+    # In-Cluster Probing: Allow probing labeled pods in ANY namespace
     - toEndpoints:
         - matchLabels:
             athanor.io/probe: "blackbox"
-    # 3. External Probing: HTTP/HTTPS checks against public endpoints
+            # Matching all namespaces by omitting specific namespace filter
+            # or selecting namespaces with labels:
+            # io.cilium.k8s.namespace.labels.athanor.io/environment: "production"
+      toPorts:
+        - ports:
+            - port: "80"
+              protocol: TCP
+            - port: "443"
+              protocol: TCP
+
+    # External Probing: HTTP/HTTPS checks against public internet / external IPs
     - toEntities:
         - world
+      toPorts:
+        - ports:
+            - port: "80"
+              protocol: TCP
+            - port: "443"

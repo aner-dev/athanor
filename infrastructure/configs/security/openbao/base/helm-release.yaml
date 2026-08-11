@@ -60,7 +60,7 @@ spec:
       dataStorage:
         enabled: true
         size: 15Gi
-        storageClass: local-path
+        storageClass: longhorn-strict-local
         accessMode: ReadWriteOnce
         mountPath: "/openbao/data" # Aligned with storage "raft" HCL path
 

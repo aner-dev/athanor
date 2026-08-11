@@ -1,3 +1,11 @@
+# refactoring `StorageClass`
+## A Word of Caution when Refactoring StorageClasses
+
+When you update a StorageClass manifest in Kubernetes, **existing PersistentVolumes (PVs) and PersistentVolumeClaims (PVCs) created before the edit will not break**, but they will keep the old configuration parameters under which they were originally provisioned.
+
+Because `StorageClass` objects are mostly immutable, FluxCD will seamlessly apply updates to modified fields (like `parameters` or `mountOptions`), and any **new** PVC assigned to `longhorn-strict-local` (such as OpenBao) will instantly pick up the updated parameters.
+
+
 # Cluster Priority Hierarchy (Athanor)
 
 ## Rationale

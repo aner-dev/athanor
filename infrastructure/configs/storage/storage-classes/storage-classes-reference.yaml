@@ -1,0 +1,54 @@
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: longhorn-complete-reference
+  annotations:
+    storageclass.kubernetes.io/is-default-class: "false"
+  labels:
+    app.kubernetes.io/managed-by: Flux
+provisioner: driver.longhorn.io
+reclaimPolicy: Retain # Options: Delete, Retain
+volumeBindingMode: WaitForFirstConsumer # Options: Immediate, WaitForFirstConsumer
+allowVolumeExpansion: true
+mountOptions: # Linux mount options passed to the node filesystem
+  - discard # Enables TRIM for NVMe SSDs
+  - noatime
+
+# --- Kubernetes Native Volume Plugin Overrides ---
+allowedTopologies: # Restricts volume provisioning to specific node zones/labels
+  - matchLabelExpressions:
+      - key: kubernetes.io/hostname
+        values:
+          - athanor
+
+# --- Longhorn CSI Driver Parameters (CSI Driver Key-Value Store) ---
+parameters:
+  # 1. Core Replica & Storage Layout
+  numberOfReplicas: "1" # Number of volume replicas (1 for single-node athanor)
+  staleReplicaTimeout: "2880" # Time in minutes before Longhorn cleans up a stale replica (default 2880)
+  dataLocality: "strict-local" # Options: disabled, best-effort, strict-local
+  fsType: "ext4" # Options: ext4, xfs
+
+  # 2. Encryption (CSI / LUKS Integration)
+  encrypted: "false" # Options: "true", "false"
+  # cryptoSecret: "longhorn-crypto"      # Kubernetes Secret holding LUKS passphrase if encrypted="true"
+  # cryptoSecretNamespace: "longhorn-system"
+
+  # 3. Scheduling & Node Targeting Controls
+  nodeSelector: "storage-node:true" # Comma-separated Longhorn node tags for scheduling
+  diskSelector: "nvme-pool" # Comma-separated Longhorn disk tags for scheduling
+
+  # 4. Storage Overhead & Thin Provisioning Limits
+  overProvisioningPercentage: "200" # Longhorn storage overcommit limit (default set in Longhorn settings)
+
+  # 5. Native Automated Snapshots & Backups
+  recurringJobSelector: '[{"name":"daily-s3-backup","isGroup":true}]' # JSON array of Longhorn RecurringJobs
+
+  # 6. Multi-Node / High Availability Advanced Parameters
+  migratable: "false" # Set to "true" for Live Migration across nodes (RWX/Virtualization)
+  unmapMarkSnapChainRemoved: "disabled" # Options: enabled, disabled, ignored (Trims unmapped blocks)
+  disableRevisionCounter: "true" # Disables revision counter files to boost IOPS on fast NVMe/SSDs
+
+
+  # 7. RWX NFS Specific Configuration (Only evaluated when accessMode is RWX)
+  # nfsOptions: "vers=4.1,noresvport,soft"

@@ -1,3 +1,21 @@
+# networking
+## How `cert-manager` Pods Communicate
+
+The three `cert-manager` pods (**Controller**, **Webhook**, **Cainjector**) **do not talk to each other directly over the network**.
+
+They communicate exclusively using **decoupled, event-driven state in the Kubernetes API Server**:
+
+- **Controller $\leftrightarrow$ Cainjector:** The controller writes/watches CRDs and Secrets. Cainjector watches those same Secrets/CRDs and updates CA bundles in API objects. All traffic goes through `kube-apiserver:6443` (which your CCNP covers).
+    
+- **Kube-API Server $\rightarrow$ Webhook:** When `kubectl` or Flux applies a resource, `kube-apiserver` makes an outbound API call to the `webhook` service on `10250/TCP` (covered by your CCNP's `fromEntities: [kube-apiserver]`).
+    
+- **Controller $\rightarrow$ Webhook:** The controller does **not** call the webhook directly; it submits resources to `kube-apiserver`, which then invokes the webhook callback.
+    
+
+Because there is **zero direct pod-to-pod network traffic** between these three workloads, allowing intra-namespace traffic adds no functional value and breaks the principle of least privilege.
+
+
+
 ## `enableCertificateOwnerRef: true`
 ### Rationale
 

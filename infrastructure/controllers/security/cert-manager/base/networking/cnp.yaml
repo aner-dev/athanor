@@ -1,53 +1,15 @@
-apiVersion: "cilium.io/v2"
+apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:
-  name: cert-manager-cnp
+  name: cert-manager-controller-cnp
   namespace: cert-manager
 spec:
-  description: "Enforce zero-trust isolation, ingress from Cilium Gateway, and egress to DNS, K8s API, and external ACME providers for cert-manager"
+  description: "Allow cert-manager controller to reach external ACME CAs and DNS-01 APIs"
   endpointSelector:
     matchLabels:
-      app.kubernetes.io/instance: cert-manager
-  # --- INGRESS RULES ---
-  ingress:
-    # 1. Allow Cilium Gateway (kube-system / ingress zone) for ACME HTTP-01 challenge solvers & webhooks
-    - fromEndpoints:
-        - matchLabels:
-            #TODO: this `cilium-operator` label matching is weird; this is the only manifest when it's used
-            app.kubernetes.io/name: "cilium-operator"
-          namespaceSelector:
-            matchLabels:
-              kubernetes.io/metadata.name: "kube-system"
-              athanor.io/network-zone: "infra"
-      toPorts:
-        - ports:
-            - port: "9402"
-              protocol: TCP
-            - port: "10250"
-              protocol: TCP
-  # --- EGRESS RULES ---
+      app.kubernetes.io/name: cert-manager
+      app.kubernetes.io/component: controller
   egress:
-    # 1. Allow CoreDNS egress for domain resolution
-    - toEndpoints:
-        - matchLabels:
-            k8s-app: kube-dns
-          namespaceSelector:
-            matchLabels:
-              kubernetes.io/metadata.name: kube-system
-      toPorts:
-        - ports:
-            - port: "53"
-              protocol: UDP
-            - port: "53"
-              protocol: TCP
-    # 2. Allow Kubernetes API Server access (Required for controllers & webhooks)
-    - toEntities:
-        - kube-apiserver
-      toPorts:
-        - ports:
-            - port: "6443"
-              protocol: TCP
-    # 3. Allow Public HTTPS access for ACME / DeSEC / Cloudflare APIs
     - toEntities:
         - world
       toPorts:

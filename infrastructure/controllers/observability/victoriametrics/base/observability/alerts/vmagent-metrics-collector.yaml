@@ -26,22 +26,22 @@ spec:
   podScrapeNamespaceSelector: {}
   podScrapeSelector:
     matchLabels:
-      athanor.io/scrape-target: "pod"
+      athanor.io/scrape-target: pod
 
   serviceScrapeNamespaceSelector: {}
   serviceScrapeSelector:
     matchLabels:
-      athanor.io/scrape-target: "service"
+      athanor.io/scrape-target: service
 
   nodeScrapeNamespaceSelector: {}
   nodeScrapeSelector:
     matchLabels:
-      athanor.io/scrape-target: "node"
+      athanor.io/scrape-target: node
 
   probeNamespaceSelector: {}
   probeSelector:
     matchLabels:
-      athanor.io/probe: "blackbox"
+      athanor.io/probe: blackbox
 
   disableAutomountServiceAccountToken: true
 

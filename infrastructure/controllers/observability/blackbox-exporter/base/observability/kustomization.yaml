@@ -4,5 +4,4 @@ kind: Kustomization
 resources:
   - alerts-rules.yaml
   - global-probe.yaml
-  - probe.yaml
   - scrape-service.yaml

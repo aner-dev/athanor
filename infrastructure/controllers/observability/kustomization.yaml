@@ -6,6 +6,6 @@ apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 
 resources:
-  - black-exporter/production
+  - blackbox-exporter/production
   - node-exporter/production
   - victoriametrics/base

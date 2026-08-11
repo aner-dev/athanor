@@ -18,5 +18,6 @@ metadata:
     pod-security.kubernetes.io/warn-version: "latest"
     athanor.io/s3-client: "true"
     athanor.io/ingress-gateway: internal
+    athanor.io/metrics-scrape: "true"
   annotations:
     athanor.io/docs-reference: "check -> homelab/docs/label-taxonomy.md for architectural principles"

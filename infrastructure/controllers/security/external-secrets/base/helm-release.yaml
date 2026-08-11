@@ -10,7 +10,6 @@ spec:
     kind: OCIRepository
     name: external-secrets-oci-chart
     namespace: flux-system
-
   # -- Helm Values --
   values:
     # =========================================================================
@@ -25,20 +24,16 @@ spec:
       createClusterGenerator: false
       createSecretStore: false
       createClusterSecretStore: false
-
     # =========================================================================
     # RBAC & Platform Hardening
     # =========================================================================
     rbac:
       create: true
       serviceAccountTokenCreate: false # Hardening: Disable if I don't need ESO generating tokens for other workloads
-
     openshiftFinalizers: false # Strips RedHat OpenShift-specific extensions
     createNamespace: false
-
     # -- Replicas --
     replicaCount: 1
-
     # -- Resource Management --
     resources:
       requests:
@@ -47,7 +42,6 @@ spec:
       limits:
         cpu: "100m"
         memory: "64Mi"
-
     # -- Core Engine Selectors ---
 
     # Disable Unused Sub-Controllers (Attack Surface Reduction)
@@ -59,12 +53,10 @@ spec:
     processPushSecret: false
     processClusterPushSecret: false
     processClusterGenerator: false
-
     # -- Vault token cache configuration
     vault:
       # -- Enable Vault token cache. External secrets will reuse the Vault token without creating a new one on each request.
       enableTokenCache: true
-
     # -- Service Account Configuration ---
     serviceAccount: # required for authentication in Openbao
       create: true
@@ -75,19 +67,15 @@ spec:
       annotations: {}
       # -- Extra Labels to add to the service account.
       extraLabels: {}
-
     # --- Pods / Workload Configuration ---
     # --- Pods / Workload Configuration ---
     podLabels:
       athanor.io/micro-zone: external-secrets-controller
       athanor.io/component: operator
       athanor.io/allow-apiserver-egress: "true" # Grants API Server egress via ccnp-k8s-apiserver-egress
-      athanor.io/allow-metrics-scrape: "true" # Grants VMAgent ingress via ccnp-metrics-scrape-ingress
-
     podAnnotations:
       # Promtail / Vector log parsing hints or localized security context documentation
       athanor.io/logs-pipeline: json-structured
-
     # Workload Hardening Security Contexts
     podSecurityContext:
       enabled: true
@@ -138,16 +126,12 @@ spec:
       replicaCount: 1
       failurePolicy: Ignore
       priorityClassName: "infra-operations"
-
       podLabels:
         athanor.io/micro-zone: external-secrets-webhook
         athanor.io/component: admission-webhook
         athanor.io/allow-apiserver-egress: "true"
-        athanor.io/allow-metrics-scrape: "true" # Grants VMAgent ingress for metrics/
-
       podAnnotations:
         athanor.io/logs-pipeline: json-structured
-
       # Enforce matching locked-down runtime characteristics
       podSecurityContext:
         enabled: true

@@ -2,7 +2,7 @@
 apiVersion: source.toolkit.fluxcd.io/v1
 kind: OCIRepository
 metadata:
-  name: victoriametrics-oci
+  name: victoriametrics-oci-chart
   namespace: flux-system
 spec:
   interval: 24h
@@ -10,3 +10,4 @@ spec:
   ref:
     tag: "0.86"
     digest: sha256-558b1b8d2fe7b2010cb9059969c4e2c6302f60d902b4d80339b3428d4e271c4d
+  #TODO: review vm docs about the oci chart, it's a bit confusing.

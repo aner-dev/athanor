@@ -4,22 +4,21 @@ metadata:
   name: flux-system-cnp
   namespace: flux-system
 spec:
-  description: "Enforce zero-trust isolation for Flux: allow intra-namespace IPC, DNS, K8s API server, external HTTPS, and internal Forgejo access."
-  # --- SELECT ALL PODS IN THE NAMESPACE ---
-  endpointSelector: {} # Empty selector inside a CiliumNetworkPolicy targets ALL pods in `flux-system`
-  # --- INGRESS RULES ---
+  description: "Enforce zero-trust isolation for Flux: allow intra-namespace IPC, DNS, K8s API server, external HTTPS/SSH, and internal Forgejo access."
+  # Target ALL pods in flux-system (because `CiliumNetworkPolicy` resources are namespaced-scoped by design)
+  endpointSelector: {}
+
   ingress:
-    # Allow full intra-namespace controller-to-controller traffic (IPC, artifact serving on 80/8080/9090)
+    # Allow ALL pods inside flux-system to send traffic to each other
     - fromEndpoints:
-        - matchLabels:
-            io.kubernetes.pod.namespace: flux-system
-  # --- EGRESS RULES ---
+        - {}
+
   egress:
-    # Allow full intra-namespace communication (e.g. kustomize-controller -> source-controller)
+    # Allow egress to ALL pods inside flux-system
     - toEndpoints:
-        - matchLabels:
-            io.kubernetes.pod.namespace: flux-system
-    # External HTTPS/HTTP to Git hosts (Codeberg/GitHub) and public OCI Registries
+        - {}
+
+    # External HTTPS/HTTP/SSH to Git hosts (Codeberg/GitHub) and OCI Registries
     - toEntities:
         - world
       toPorts:
@@ -28,12 +27,25 @@ spec:
               protocol: TCP
             - port: "80"
               protocol: TCP
-    # In-cluster Egress to Self-Hosted Forgejo Container Registry / Git Server
+            - port: "22"
+              protocol: TCP
+
+    # In-cluster Egress to Self-Hosted Forgejo Git Server / Registry
     - toEndpoints:
         - matchLabels:
-            io.kubernetes.pod.namespace: forgejo
+            io.cilium.k8s.namespace.labels.kubernetes.io/metadata.name: forgejo
             app.kubernetes.io/name: forgejo
       toPorts:
         - ports:
             - port: "3000"
+              protocol: TCP
+
+    # Egress to ntfy notification service
+    - toEndpoints:
+        - matchLabels:
+            io.cilium.k8s.namespace.labels.kubernetes.io/metadata.name: ntfy
+            app.kubernetes.io/name: ntfy
+      toPorts:
+        - ports:
+            - port: "8080"
               protocol: TCP

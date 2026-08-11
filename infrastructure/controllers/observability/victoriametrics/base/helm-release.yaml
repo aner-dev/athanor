@@ -6,6 +6,12 @@ metadata:
 spec:
   targetNamespace: victoriametrics
   interval: 15m
+  chartRef:
+    kind: OCIRepository
+    name: victoriametrics-oci-chart
+    namespace: flux-system
+
+  # -- Helm Values --
   values:
     # 1. Global Block Configuration
     global:
@@ -133,14 +139,15 @@ spec:
     replicaCount: 1
     # -- DISABLED ENGINES & CRDs --
 
-    # -- VMAlertmanager CR --
+    # -- Disable VMAlertmanager Creation --
     alertmanager:
       enabled: false # managed explicitly in `vm-alertmanager.yaml`
       # -- VMAlertmanager labels
       labels: {}
       # -- VMAlertmanager annotations
       annotations: {}
-    # -- Observability --
+
+    # -- Grafana --
 
     # -- Grafana dependency chart configuration. For possible values refer [here](https://github.com/grafana-community/helm-charts/tree/main/charts/grafana#configuration)
     #NOTE: disabled until deploying grafana
@@ -152,6 +159,7 @@ spec:
     # -- prometheus node exporter --
     prometheus-node-exporter:
       enabled: false # handled through `infrastructure/controllers/observability/node-exporter/`
+
     # -- Kubelet & Node Scraping --
 
     # Keep the deployment active, but disable the implicit scraper
@@ -159,7 +167,8 @@ spec:
       enabled: true
       vmScrape:
         enabled: false
-    # Disable all automatic scraping configurations
+
+    # DISABLE all automatic scraping configurations
     # handled in `kubelet-scrapes.yaml`
     kubelet:
       enabled: false
@@ -171,7 +180,9 @@ spec:
       enabled: false
     kubeProxy:
       enabled: false
-    # -- Resource Management of the <X> --
+
+    # -- Resource Management <X> --
+    #TODO: what X?
     resources:
       requests:
         cpu: "10m"
@@ -197,7 +208,3 @@ spec:
     readinessProbe:
       enabled: true
     priorityClassName: "infra-foundation"
-  chartRef:
-    kind: OCIRepository
-    name: victoriametrics-oci
-    namespace: flux-system

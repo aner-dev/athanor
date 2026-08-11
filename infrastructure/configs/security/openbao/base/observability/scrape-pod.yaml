@@ -14,7 +14,6 @@ spec:
       app.kubernetes.io/name: openbao
       app.kubernetes.io/component: "secrets-manager"
       athanor.io/role: "vault"
-      athanor.io/allow-metrics-scrape: "true"
   podMetricsEndpoints:
     - port: http
       path: /v1/sys/metrics

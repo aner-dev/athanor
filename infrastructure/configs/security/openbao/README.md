@@ -18,6 +18,17 @@
 3. Ingress Routing: HTTPRoute resources route directly to `openbao-active:8200` to serve both API clients and browser UI traffic.
 
 # storage 
+## backup strategy
+- why am I not using the helm values key `snapshotAgent`? 
+- why my custom, two-container (initContainer snapshotter + AWS CLI uploader) Job/CronJob pattern is superior?
+
+|**Feature**|**Your Custom Setup**|**Helm snapshotAgent**|
+|---|---|---|
+|**Pre-Upgrade Helm Hooks**|**Supported** (Pre-upgrade snapshot before breaking changes)|**Not Supported** (CronJob schedule only)|
+|**S3 Endpoint Customization**|**Fully Configurable** (`--endpoint-url http://rustfs...`)|**Restricted** (Tightly coupled to AWS S3 endpoints; hard to map custom S3 protocols like RustFS)|
+|**Container Footprint**|Official `openbao` CLI + Official `aws-cli`|Unofficial/Third-party helper image (`openbao-snapshot-agent`)|
+
+## code & TODO list
 #TODO: 
 - to-do list for the s3/rustfs openbao backup 
 ## rustfs setup: create the bucket

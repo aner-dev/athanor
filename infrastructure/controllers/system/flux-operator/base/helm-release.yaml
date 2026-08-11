@@ -39,7 +39,6 @@ spec:
       athanor.io/owner: "aner"
       # --- Functional & Policy Layer ---
       athanor.io/network-zone: "infra"
-      athanor.io/allow-apiserver-egress: "true"
 
     # -- Web Dashboard UI --
     web:

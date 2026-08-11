@@ -2,3 +2,4 @@ metadata:
   labels:
     athanor.io/s3-client: "true"
     athanor.io/ingress-gateway: internal
+    athanor.io/metrics-scrape: "true"

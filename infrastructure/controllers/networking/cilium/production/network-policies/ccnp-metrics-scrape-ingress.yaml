@@ -1,24 +1,71 @@
 apiVersion: cilium.io/v2
 kind: CiliumClusterwideNetworkPolicy
 metadata:
-  name: ccnp-metrics-scraping
+  name: ccnp-metrics-target-ingress
   labels:
     app.kubernetes.io/component: "security-policy"
     athanor.io/network-zone: "observability"
 spec:
-  description: "Global contract allowing VMAgent and Blackbox Exporter to inspect labeled target workloads."
-  # Match either labeled namespaces OR explicitly labeled target pods
+  description: "Global ingress allowance for target workloads scraped by VMAgent or probed by Blackbox Exporter."
   endpointSelector:
     matchLabels:
-      io.cilium.k8s.namespace.labels.athanor.io/metrics-scrape: "true"
   ingress:
-    # 1. Direct Scrapes executed by VMAgent
+    # 1. Direct metric scrapes from `VMAgent`
     - fromEndpoints:
         - matchLabels:
             app.kubernetes.io/name: "vmagent"
             io.kubernetes.pod.namespace: "victoriametrics"
-    # 2. Synthetic Probes executed by Blackbox Exporter
+    # 2. Synthetic probes executed by `Blackbox Exporter`
     - fromEndpoints:
         - matchLabels:
             app.kubernetes.io/name: "blackbox-exporter"
             io.kubernetes.pod.namespace: "blackbox-exporter"
+---
+apiVersion: cilium.io/v2
+kind: CiliumClusterwideNetworkPolicy
+metadata:
+  name: ccnp-vmagent-egress
+  labels:
+    app.kubernetes.io/component: "security-policy"
+    athanor.io/network-zone: "observability"
+spec:
+  description: "Allows VMAgent outbound access to scrape any labeled target workload, node-exporter, or Blackbox Exporter."
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: "vmagent"
+      io.kubernetes.pod.namespace: "victoriametrics"
+  egress:
+    # 1. Outbound scrapes to all workloads in labeled namespaces
+    - toEndpoints:
+        - matchLabels:
+    # 2. Outbound scrapes to Blackbox Exporter pod
+    - toEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: "blackbox-exporter"
+            io.kubernetes.pod.namespace: "blackbox-exporter"
+    # 3. Host-network scrapes (node-exporter on host/remote-node)
+    - toEntities:
+        - host
+        - remote-node
+      toPorts:
+        - ports:
+            - port: "9100"
+              protocol: TCP
+---
+apiVersion: cilium.io/v2
+kind: CiliumClusterwideNetworkPolicy
+metadata:
+  name: ccnp-blackbox-exporter-egress
+  labels:
+    app.kubernetes.io/component: "security-policy"
+    athanor.io/network-zone: "observability"
+spec:
+  description: "Allows Blackbox Exporter outbound HTTP/HTTPS access to perform synthetic probes against labeled target workloads."
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: "blackbox-exporter"
+      io.kubernetes.pod.namespace: "blackbox-exporter"
+  egress:
+    # Allows Blackbox Exporter to hit target pods in namespaces opted into scraping/probing
+    - toEndpoints:
+        - matchLabels:

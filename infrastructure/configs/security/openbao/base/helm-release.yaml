@@ -10,7 +10,6 @@ spec:
     name: openbao-oci-chart
     namespace: flux-system
   interval: 30m
-
   # --- Helm Values ---
   values:
     global:
@@ -21,13 +20,11 @@ spec:
         enable: false # Bypasses deprecated PodSecurityPolicy generation
       serverTelemetry:
         prometheusOperator: false # Opts out of rigid Prometheus Operator manifests
-
     # =========================================================================
     # Root Component Overrides
     # =========================================================================
     injector:
       enabled: false
-
     # =========================================================================
     # Core Server Workload Configuration
     # =========================================================================
@@ -41,21 +38,17 @@ spec:
         athanor.io/role: "vault"
         athanor.io/network-zone: "infra"
         athanor.io/log-format: "json"
-        athanor.io/allow-metrics-scrape: "true"
         athanor.io/allow-apiserver-egress: "true"
-
       # --- AUTOMATED UNSEAL ENVIRONMENT BINDING ---
       extraSecretEnvironmentVars:
         - envName: BAO_UNSEAL_KEY
           secretName: openbao-auto-unseal
           secretKey: unseal-key
-
       # -- Image Version Pinning --
       image:
         repository: "ghcr.io/openbao/openbao"
         tag: "2.5.5"
         pullPolicy: "IfNotPresent"
-
       # --- STORAGE BACKEND (Aligned Mount Path) ---
       dataStorage:
         enabled: true
@@ -63,18 +56,15 @@ spec:
         storageClass: longhorn-strict-local
         accessMode: ReadWriteOnce
         mountPath: "/openbao/data" # Aligned with storage "raft" HCL path
-
       # --- CRITICAL GITOPS SAFETY LAYER ---
       persistentVolumeClaimRetentionPolicy:
         whenDeleted: Retain
         whenScaled: Retain
       auditStorage:
         enabled: false
-
       updateStrategyType: "RollingUpdate"
       podManagementPolicy: "OrderedReady"
       logFormat: "json"
-
       # -- Resource Management --
       resources:
         requests:
@@ -83,19 +73,14 @@ spec:
         limits:
           memory: "512Mi"
           cpu: "500m"
-
       authDelegator:
         enabled: true
-
       ingress:
         enabled: false
-
       affinity: null
       networkPolicy:
         enabled: false
-
       configAnnotation: true
-
       # --- Services Configuration --
       service:
         enabled: true
@@ -104,14 +89,11 @@ spec:
         targetPort: 8200
         publishNotReadyAddresses: false
         instanceSelector: true
-
         # -- Services Labeling --
-
         extraLabels:
           app.kubernetes.io/component: "secrets-manager-service"
           athanor.io/role: "vault-default-endpoint"
           athanor.io/network-zone: "infra"
-
         # Active Pod Routing Service (Primary entrypoint for HTTPRoute)
         active:
           enabled: true
@@ -119,26 +101,21 @@ spec:
             app.kubernetes.io/component: "secrets-manager-routing"
             athanor.io/role: "vault-active-router"
             athanor.io/network-zone: "infra"
-
         # Standby Pod Routing Service (Disabled: Irrelevant for 1 replica)
         standby:
           enabled: false # Correctly disabled: no standby pod exists in 1-replica setup
-
         # Headless Backbone Service
         headless:
           # Used exclusively for CoreDNS Pod hostname resolution (openbao-0.openbao-internal)
           annotations: {}
-
       # --- HA MODE CONFIGURATION (Single Replica Raft) ---
       ha:
         enabled: true
         replicas: 1
-
         disruptionBudget:
           enabled: false
         apiAddr: null
         clusterAddr: null
-
         raft:
           enabled: true
           setNodeId: true
@@ -183,8 +160,7 @@ spec:
               prometheus_retention_time = "30s"
               disable_hostname = true
             }
-
-      # --- IDENTITY & CONTROL PLANE ---
+      # --- IDENTITY & CONTROL PLANE (ServiceAccount) ---
       serviceAccount:
         create: true
         name: "openbao"
@@ -195,7 +171,6 @@ spec:
           athanor.io/network-zone: "infra"
         serviceDiscovery:
           enabled: true
-
     csi:
       enabled: false
     ui:

@@ -1,69 +1,43 @@
+#TODO: external-secrets policy!
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:
-  name: openbao-policy
+  name: cnp-openbao-baseline
   namespace: openbao
   labels:
-    app.kubernetes.io/name: openbao
-    app.kubernetes.io/component: "security-policy"
-    athanor.io/network-zone: "infra"
+    app.kubernetes.io/managed-by: Flux
 spec:
-  description: "Enforce zero-trust ingress and restricted egress for OpenBao core server"
-  endpointSelector:
-    matchLabels:
-      app.kubernetes.io/name: openbao
+  description: "Allow full intra-namespace communication within openbao, restricted egress for backups and DNS."
+  endpointSelector: {} # Selects all endpoints inside the openbao namespace
 
   ingress:
-    # 1. Allow External Secrets Operator to reach OpenBao API (Port 8200)
+    # 1. Allow any pod inside the openbao namespace to talk to any other pod in openbao
     - fromEndpoints:
         - matchLabels:
-            app.kubernetes.io/name: external-secrets
-          namespaceSelector:
-            matchLabels:
-              kubernetes.io/metadata.name: "external-secrets"
-      toPorts:
-        - ports:
-            - port: "8200"
-              protocol: TCP
-
-    # 2. Allow Cilium Envoy Gateway / Gateway API traffic (Port 8200)
-    - fromEndpoints:
-        - matchLabels:
-            app.kubernetes.io/name: cilium-gateway
-          namespaceSelector:
-            matchLabels:
-              kubernetes.io/metadata.name: "kube-system"
-      toPorts:
-        - ports:
-            - port: "8200"
-              protocol: TCP
-
-    # 3. Allow VictoriaMetrics scraping (Port 8200)
-    - fromEndpoints:
-        - matchLabels:
-            app.kubernetes.io/name: victoria-metrics
-          namespaceSelector:
-            matchLabels:
-              kubernetes.io/metadata.name: "observability"
-      toPorts:
-        - ports:
-            - port: "8200"
-              protocol: TCP
-
-    # 4. Allow Raft Peer Consensus Synchronization within openbao namespace (Port 8201)
-    - fromEndpoints:
-        - matchLabels:
-            app.kubernetes.io/name: openbao
-      toPorts:
-        - ports:
-            - port: "8201"
-              protocol: TCP
+            io.kubernetes.pod.namespace: "openbao"
 
   egress:
-    # 1. Allow OpenBao to contact K8s API Server for TokenReview / Auth delegation
-    - toEntities:
-        - kube-apiserver
+    # 1. Allow intra-namespace egress
+    - toEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: "openbao"
+
+    # 2. Allow DNS resolution to CoreDNS in kube-system
+    - toEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: "kube-system"
+            k8s-app: "kube-dns"
       toPorts:
         - ports:
-            - port: "6443"
+            - port: "53"
+              protocol: UDP
+
+    # 3. Allow S3 Egress to RustFS for Raft Snapshots
+    - toEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: "storage"
+            app.kubernetes.io/name: "rustfs"
+      toPorts:
+        - ports:
+            - port: "9000"
               protocol: TCP

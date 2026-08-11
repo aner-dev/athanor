@@ -1,3 +1,4 @@
 metadata:
   labels:
     athanor.io/s3-client: "true"
+    athanor.io/metrics-scrape: "true"

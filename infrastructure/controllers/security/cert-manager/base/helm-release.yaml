@@ -11,51 +11,40 @@ spec:
     kind: OCIRepository
     name: flux-operator-oci-chart
     namespace: flux-system
-
   driftDetection:
     mode: enabled
-
   install:
     crds: Skip
   upgrade:
     crds: Skip
-
   values:
     # -- CRDs Management --
     crds:
       enabled: false
-
     serviceAccount:
       create: true
     replicaCount: 1
-
     # Pod Disruption Budget is unnecessary for single-node / replicaCount: 1
     podDisruptionBudget:
       enabled: false
-
     # Deployment update strategy (Left empty to inherit k8s RollingUpdate defaults)
     strategy: {}
-
     enableCertificateOwnerRef: true # Automatically clean up generated TLS Secrets when Certificate CRDs are deleted
-
     # Controller Structured Configuration
     config:
       apiVersion: controller.config.cert-manager.io/v1alpha1
       kind: ControllerConfiguration
-
       # Enable Gateway API controller integration
       # this doesn't create any gateway API resource automatically or under the hood
       # it just signals cert-manager to look for relevant Gateway API configuration keys/options.
       gatewayAPI:
         enabled: true
-
     # NOTE: Explicit recursive nameservers configured using privacy-focused, non-Big-Tech providers.
     # cert-manager requires standard UDP/TCP DNS on port 53 (DoH URLs are not supported here).
     # I use Quad9 and Mullvad directly over port 53 to bypass local Blocky caching/overrides
     # while adhering to privacy-oriented DNS routing.
     dns01RecursiveNameservers: "9.9.9.9:53,149.112.112.112:53,194.242.2.4:53"
     dns01RecursiveNameserversOnly: true
-
     #TODO: do a brief recap about this. Though `false` seems optimal.
     disableAutoApproval: false
     global:
@@ -63,9 +52,7 @@ spec:
       rbac:
         create: true
         aggregateClusterRoles: false # Disable auto-binding to default k8s admin/edit roles
-
       priorityClassName: "infra-operations"
-
       # Governance / Global Labels (Applied to all created resources)
       commonLabels:
         athanor.io/environment: "lab"
@@ -73,7 +60,6 @@ spec:
         athanor.io/owner: "aner"
         app.kubernetes.io/managed-by: "flux"
         app.kubernetes.io/part-of: "cert-manager"
-
     # -- Core Controller (Layer 1 + Layer 3A Labels) --
     podLabels:
       app.kubernetes.io/name: "cert-manager"
@@ -81,7 +67,6 @@ spec:
       app.kubernetes.io/part-of: "cert-manager"
       athanor.io/role: "operator"
       athanor.io/network-zone: "infra"
-      athanor.io/allow-metrics-scrape: "true"
       athanor.io/allow-apiserver-egress: "true"
       #NOTE: the controller pod DOESN'T require `ingress` traffic for the k8s-apiserver
 
@@ -89,13 +74,11 @@ spec:
     #NOTE: (Troubleshooting & Debugging): Default is 2 (Info). Increase to 6 (Trace/Debug) when diagnosing
     # OpenBao PKI authentication failures, webhook timeout drops, or renewal reconciliation errors.
     logLevel: 2
-
     # Pod-level Security Context
     securityContext:
       runAsNonRoot: true
       seccompProfile:
         type: RuntimeDefault
-
     # Container-level Security Context (Restricted PSS)
     containerSecurityContext:
       allowPrivilegeEscalation: false
@@ -103,7 +86,6 @@ spec:
         drop:
           - ALL
       readOnlyRootFilesystem: true
-
     # Resource management
     resources:
       requests:
@@ -112,23 +94,18 @@ spec:
       limits:
         cpu: 100m
         memory: 128Mi
-
     # -- Webhook Component --
     webhook:
       replicaCount: 1
-
       serviceAccount:
         create: true
         automountServiceAccountToken: true
-
       podLabels:
         app.kubernetes.io/name: "cert-manager-webhook"
         app.kubernetes.io/component: "webhook"
         app.kubernetes.io/part-of: "cert-manager"
         athanor.io/role: "operator"
         athanor.io/network-zone: "infra"
-        athanor.io/allow-metrics-scrape: "true"
-
       resources:
         requests:
           cpu: 10m
@@ -136,20 +113,17 @@ spec:
         limits:
           cpu: 50m
           memory: 64Mi
-
       # Hardening: Enforce Restricted PSS
       securityContext:
         runAsNonRoot: true
         seccompProfile:
           type: RuntimeDefault
-
       containerSecurityContext:
         allowPrivilegeEscalation: false
         capabilities:
           drop:
             - ALL
         readOnlyRootFilesystem: true
-
     # -- CA Injector Component --
     cainjector:
       replicaCount: 1
@@ -160,11 +134,9 @@ spec:
         athanor.io/role: "operator"
         athanor.io/network-zone: "infra"
         athanor.io/allow-apiserver-egress: "true" # it only needs egress, not ingress
-
       serviceAccount:
         create: true
         automountServiceAccountToken: true
-
       resources:
         requests:
           cpu: 10m
@@ -172,25 +144,20 @@ spec:
         limits:
           cpu: 50m
           memory: 64Mi
-
       # HARDENING: Explicitly apply security context
       securityContext:
         runAsNonRoot: true
         seccompProfile:
           type: RuntimeDefault
-
       containerSecurityContext:
         allowPrivilegeEscalation: false
         capabilities:
           drop:
             - ALL
         readOnlyRootFilesystem: true
-
     startupapicheck:
       enabled: false
-
     featureGates: "AdditionalCertificateOutputFormats=true,ServerSideApply=true"
-
     # -- Observability --
     prometheus:
       enabled: true

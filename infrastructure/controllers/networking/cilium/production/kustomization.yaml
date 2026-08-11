@@ -11,5 +11,5 @@ resources:
   - ./network-policies/ccnp-global-dns-egress.yaml
   - ./network-policies/ccnp-global-zero-trust-baseline.yaml
   - ./network-policies/ccnp-infra-controllers.yaml
-  - ./network-policies/ccnp-metrics-scrape-ingress.yaml
   - ./network-policies/ccnp-rustfs-s3-access.yaml
+  - ./network-policies/ccnp-observability-baseline.yaml

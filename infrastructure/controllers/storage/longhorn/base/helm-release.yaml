@@ -29,41 +29,35 @@ spec:
 
   # --- Helm Values ---
   values:
-    # 1. Top-level key: Controls Managers, UI, Drivers
-    kubeletRootDirectory: /var/lib/rancher/k3s/agent/kubelet
-    priorityClass: infra-foundation
-    allowCollectingLonghornUsageMetrics: false
-    installCRDs: false # CRD management
-    defaultSettings:
-      # --- Scheduling & Single-Node Optimization ---
-      defaultReplicaCount: 1
-      replicaSoftAntiAffinity: true
-      replicaAutoBalance: "disabled" # global default
-      allowScalingReplica0: true # Allows volumes to scale to 0 when not in use
-      v2DataEngine: "false" # # Single-node optimization: disable V2 engine to conserve host CPU resources
-      allowCreationWithDegradatedAvailability: "true" # storage provisioning: continue & apply the scheduling loop anyways if one cluster node isn't available
-      # --- Storage & Pathing ---
-      defaultDataPath: /var/lib/longhorn
-      storageMinimalAvailablePercentage: 10 # If the actual free disk space falls below 10%, that disk is immediately disqualified.
-      storageReservedPercentageForDefaultDisk: 15 # Protects /home partition
-      storageOverProvisioningPercentage: 200
-      nfsExportOptions: "rw,no_root_squash,no_subtree_check"
-      # --- Maintenance & Reliability ---
-      concurrentAutomaticEngineUpgradePerNodeLimit: 1
-      nodeDrainPolicy: block-if-contains-last-replica
-      orphanReplicaDirectoryCheckInterval: 1440 # Check once a day (saves CPU)
-      autoSalvage: true
-      # --- Snapshot & Backup Management ---
+    networkPolicies:
+      enabled: false
 
-      # Automatically cleans up old system snapshots to save space on your 810GB drive
-      snapshotDataIntegrity: "fast-check"
-      autoCleanupSystemGeneratedSnapshot: true
-      # --- Backup Target (Future Garage S3 storage Deployment) ---
-      #TODO: update with the rustfs URL
-      backupTarget: "s3://linkding-backups@garage.internal:9000/" # Your Garage URL
-      backupTargetCredentialSecret: "garage-s3-auth" # Matches the target.name above
+    # -- Storage Class Configuration --
     persistence:
       createStorageClass: false
-    # --- Observability & monitoring (victoriametrics) ---
-    metrics:
-      enabled: true
+      defaultClass: false
+
+    # -- Disable Helm Job --
+    preUpgradeChecker:
+      jobEnabled: false
+
+    # -- CSI --
+    csi:
+      attacherReplicaCount: 1
+      provisionerReplicaCount: 1
+      resizerReplicaCount: 1
+      snapshotterReplicaCount: 1
+
+    defaultSettings:
+      priorityClass: "longhorn-critical"
+      defaultReplicaCount: "1"
+      replicaSoftAntiAffinity: "true"
+
+    longhornManager:
+      log:
+        format: json
+    longhornDriver:
+      log:
+        format: json
+    longhornUI:
+      replicas: 1

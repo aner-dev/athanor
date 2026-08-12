@@ -689,3 +689,4 @@ openshift:
 enableGoCoverDir: false
 # -- Add extra objects manifests
 extraObjects: []
+

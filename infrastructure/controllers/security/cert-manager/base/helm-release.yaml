@@ -9,7 +9,7 @@ spec:
   interval: 1h
   chartRef:
     kind: OCIRepository
-    name: flux-operator-oci-chart
+    name: cert-manager-oci-chart
     namespace: flux-system
   driftDetection:
     mode: enabled

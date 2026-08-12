@@ -57,16 +57,12 @@ spec:
       serverReplicas: 1
 
       userActions:
-        # -- Access mode for GitOps actions. When set to `FineGrained`, actions are performed using the web server's own privileges instead of impersonating the user, and the web ClusterRole is extended with the native Kubernetes permissions required by the actions (only effective in `web.serverOnly` mode; otherwise the operator already runs as cluster-admin). Either `Impersonated` (default) or `FineGrained`.
-        access: Impersonated # @schema enum:["Impersonated", "FineGrained"]; default: "Impersonated"
+        access: Impersonated
 
       # -- Web config --
       config:
-        apiVersion: web.fluxcd.controlplane.io/v1
-        kind: Config
-        spec:
-          search:
-            cached: true
+        search:
+          cached: true
 
       # -- Web Dashboard RBAC --
       rbac:

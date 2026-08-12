@@ -10,27 +10,40 @@ spec:
   # secretRef:
   #   name: ntfy-auth
 ---
+# 1. High-Priority Error Alerts (Strictly Failures)
 apiVersion: notification.toolkit.fluxcd.io/v1beta3
 kind: Alert
 metadata:
-  name: flux-alerts
+  name: flux-error-alerts
   namespace: flux-system
 spec:
   providerRef:
     name: ntfy
-  eventSeverity: error # Strictly alerts on failures
+  eventSeverity: error
   eventSources:
-    # 1. Deployment Errors (Kustomize Controller)
     - kind: Kustomization
       name: "*"
-    # 2. Helm Application Errors (Helm Controller)
     - kind: HelmRelease
       name: "*"
-    # 3. Git Sync Errors (Source Controller)
     - kind: GitRepository
       name: "*"
-    # 4. Helm Chart / OCI Pull Errors (Source Controller)
     - kind: HelmRepository
       name: "*"
     - kind: OCIRepository
+      name: "*"
+---
+# 2. Informational Alerts (Reconciliations & Reloader Workload Restarts)
+apiVersion: notification.toolkit.fluxcd.io/v1beta3
+kind: Alert
+metadata:
+  name: flux-info-alerts
+  namespace: flux-system
+spec:
+  providerRef:
+    name: ntfy
+  eventSeverity: info
+  eventSources:
+    - kind: Kustomization
+      name: "*"
+    - kind: HelmRelease
       name: "*"

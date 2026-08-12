@@ -1,8 +1,8 @@
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:
-  name: reloader
-  namespace: kube-system # Match Gateway namespace per the core design symmetry
+  name: stakater-reloader-hr
+  namespace: kube-system
 spec:
   targetNamespace: kube-system
   interval: 1h
@@ -14,32 +14,34 @@ spec:
         kind: HelmRepository
         name: stakater
         namespace: flux-system
+
   install:
-    createNamespace: false # Manifest targets the existing gateway/cilium namespace
+    createNamespace: false
     remediation:
       retries: 3
   upgrade:
     remediation:
       retries: 3
-  # --- Helm Values ---
+
   values:
     reloader:
       isArgoRollouts: false
-      isPromeMonsterEnabled: false # Skip extra Prometheus/Grafana service monitor allocations
-      watchGlobally: true # Allow one small instance to monitor secrets across the cluster
-      reloadStrategy: annotations # added for fluxcd integration
+      watchGlobally: true
+      reloadStrategy: annotations # `reloader.stakater.com/auto: "true"`
+
+      ignoreJobs: true
+      ignoreCronJobs: true
+      readOnlyRootFileSystem: true
       service:
-        metric:
-          enabled: true
-          port: 9090
+        port: 9090
       serviceMonitor:
-        enabled: false # Disabled in favor of VMServiceScrape
-      # pod template
+        enabled: false
       deployment:
+        replicas: 1
+        priorityClassName: "infra-operations"
         labels:
-          athanor.io/scrape: "true"
-          athanor.io/scrape-port: "9090"
-        pod:
-          labels:
-            athanor.io/allow-apiserver-egress: "true"
-            #TODO: I'm not sure about this, vendor the values and comprove it!
+          # Identity Layer
+          app.kubernetes.io/name: "reloader"
+          app.kubernetes.io/component: "operator"
+          app.kubernetes.io/part-of: "stakater"
+          athanor.io/role: "operator"

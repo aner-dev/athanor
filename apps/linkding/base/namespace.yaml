@@ -6,13 +6,14 @@ metadata:
     # --- 1. Architectural Perimeter (Cilium Namespace Selectors) ---
     athanor.io/network-zone: "apps"
     athanor.io/metrics-scrape: "true"
+    athanor.io/s3-client: "true"
+    athanor.io/ingress-gateway: internal
+    reloader.stakater.com/auto: "true"
     # --- 2. Pod Security Standards Admission (PSS) ---
     pod-security.kubernetes.io/enforce: "restricted"
     pod-security.kubernetes.io/enforce-version: "latest"
     pod-security.kubernetes.io/warn: "restricted"
     pod-security.kubernetes.io/warn-version: "latest"
-    athanor.io/s3-client: "true"
-    athanor.io/ingress-gateway: internal
   annotations:
     # --- 3. Governance Metadata (Non-workload) ---
     athanor.io/owner: "aner"

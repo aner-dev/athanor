@@ -8,13 +8,12 @@ spec:
   endpointSelector:
     matchLabels:
       app.kubernetes.io/name: node-exporter
-
   ingress:
-    # ONLY the missing piece: allow vmagent to scrape port 9100
     - fromEndpoints:
         - matchLabels:
             app.kubernetes.io/name: "vmagent"
             app.kubernetes.io/component: "metrics-collector"
+            io.kubernetes.pod.namespace: "victoriametrics"
       toPorts:
         - ports:
             - port: "9100"

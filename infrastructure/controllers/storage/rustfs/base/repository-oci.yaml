@@ -5,7 +5,11 @@ metadata:
   namespace: flux-system
 spec:
   interval: 24h
-  url: oci://registry-1.docker.io/cloudpirates
+  url: oci://registry-1.docker.io/cloudpirates/rustfs
+  provider: generic
+  layerSelector:
+    mediaType: "application/vnd.cncf.helm.chart.content.v1.tar+gzip"
+    operation: copy
   ref:
-    tag: 0.9.5
-    digest: sha256-44595c481ea2ea4dd32f7628d2ef866a7536636750248b83cdee94f241d3268e.sig
+    tag: "0.9.5"
+    digest: "sha256:44595c481ea2ea4dd32f7628d2ef866a7536636750248b83cdee94f241d3268e"

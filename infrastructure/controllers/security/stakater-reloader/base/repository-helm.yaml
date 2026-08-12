@@ -1,8 +1,9 @@
+# infrastructure/controllers/system/stakater-reloader/base/repository-helm.yaml
 apiVersion: source.toolkit.fluxcd.io/v1
 kind: HelmRepository
 metadata:
-  name: stakater
+  name: stakater-reloader-helm-chart
   namespace: flux-system
 spec:
-  interval: 2h
+  interval: 12h
   url: https://stakater.github.io/stakater-charts

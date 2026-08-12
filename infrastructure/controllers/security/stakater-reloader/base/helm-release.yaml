@@ -1,3 +1,4 @@
+# infrastructure/controllers/system/stakater-reloader/base/helm-release.yaml
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:
@@ -12,7 +13,7 @@ spec:
       version: "2.2.12"
       sourceRef:
         kind: HelmRepository
-        name: stakater
+        name: stakater-reloader-helm-chart
         namespace: flux-system
 
   install:

@@ -99,28 +99,19 @@ spec:
       automountServiceAccountToken: false
     # --- Collectors Configuration & Flags ---
     extraArgs:
-      # --- Explicit Host Path Mappings ---
       - --path.rootfs=/host/root
       - --path.procfs=/host/proc
       - --path.sysfs=/host/sys
       - --collector.osrelease.path=/host/root/etc/os-release
-
-      # --- Hardware & GPU Telemetry (Ryzen 5 5600GT + NVMe) ---
       - --collector.cpu.info
       - --collector.nvme
       - --collector.hwmon
-      - --collector.drm # Monitors integrated Radeon Graphics (RDNA/Vega)
-      - --collector.udev # Provides hardware IDs for NVMe and DRM
-
-      # --- Kernel & Host Process Monitoring ---
-      - --collector.processes # Monitor process counts and states
-      - --collector.ksmd # Kernel Samepage Merging (RAM efficiency stats)
-
-      # --- Disabled Incompatible/Unused Collectors ---
-      - --no-collector.systemd # Explicitly disabled for Artix OpenRC
+      - --collector.drm
+      - --collector.udev
+      - --collector.processes
+      - --collector.ksmd
+      - --no-collector.systemd
       - --no-collector.wifi
       - --no-collector.zfs
-
-      # --- Filesystem Filtering (Prevents Longhorn & K8s Mount Bloat) ---
-      - --collector.filesystem.mount-points-exclude=^/(dev|proc|sys|var/lib/docker/.+|var/lib/kubelet/.+|var/lib/longhorn/.+)($|/)
-      - --collector.filesystem.fs-types-exclude=^(autofs|binfmt_misc|bpf|cgroup2?|configfs|debugfs|devpts|devtmpfs|fusectl|hugetlbfs|iso9660|mqueue|nsfs|overlay|proc|procfs|pstore|securityfs|selinuxfs|shm|sysfs|tmpfs|tracefs)$
+      - "--collector.filesystem.mount-points-exclude=^/(dev|proc|sys|var/lib/docker/.+|var/lib/kubelet/.+|var/lib/longhorn/.+)($|/)"
+      - "--collector.filesystem.fs-types-exclude=^(autofs|binfmt_misc|bpf|cgroup2?|configfs|debugfs|devpts|devtmpfs|fusectl|hugetlbfs|iso9660|mqueue|nsfs|overlay|proc|procfs|pstore|securityfs|selinuxfs|shm|sysfs|tmpfs|tracefs)$"

@@ -6,10 +6,12 @@ metadata:
 spec:
   targetNamespace: blackbox-exporter
   interval: 15m
-  chartRef: # <-- Modern API (Replaces spec.chart)
+
+  chartRef:
     kind: OCIRepository
-    name: blackbox-exporter
+    name: blackbox-exporter-oci-chart
     namespace: flux-system
+
   # -- Helm Values --
   values:
     installCRDs: false

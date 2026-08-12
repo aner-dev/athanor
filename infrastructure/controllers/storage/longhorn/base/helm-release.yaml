@@ -7,26 +7,26 @@ metadata:
   labels:
 spec:
   targetNamespace: longhorn-system
-  dependsOn:
-    - name: longhorn-crds
-      namespace: flux-system
-  releaseName: longhorn
-  interval: 1h
-  driftDetection:
-    mode: enabled
-  install:
-    createNamespace: false
-    crds: Skip
-  upgrade:
-    crds: Skip
   chart:
     spec:
       chart: longhorn
       version: "1.12.0" # chart's version pinning
       sourceRef:
         kind: HelmRepository
-        name: longhorn
+        name: longhorn-helm-chart
         namespace: flux-system
+
+  interval: 1h
+
+  driftDetection:
+    mode: enabled
+
+  install:
+    createNamespace: false
+    crds: Skip
+  upgrade:
+    crds: Skip
+
   # --- Helm Values ---
   values:
     # 1. Top-level key: Controls Managers, UI, Drivers

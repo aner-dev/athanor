@@ -11,12 +11,15 @@ spec:
     kind: OCIRepository
     name: cert-manager-oci-chart
     namespace: flux-system
+
   driftDetection:
     mode: enabled
   install:
     crds: Skip
   upgrade:
     crds: Skip
+
+  # -- Helm Values --
   values:
     # -- CRDs Management --
     crds:
@@ -24,12 +27,13 @@ spec:
     serviceAccount:
       create: true
     replicaCount: 1
-    # Pod Disruption Budget is unnecessary for single-node / replicaCount: 1
-    podDisruptionBudget:
+    podDisruptionBudget: # Pod Disruption Budget is unnecessary for single-node / replicaCount: 1
       enabled: false
     # Deployment update strategy (Left empty to inherit k8s RollingUpdate defaults)
     strategy: {}
+
     enableCertificateOwnerRef: true # Automatically clean up generated TLS Secrets when Certificate CRDs are deleted
+
     # Controller Structured Configuration
     config:
       apiVersion: controller.config.cert-manager.io/v1alpha1
@@ -39,14 +43,20 @@ spec:
       # it just signals cert-manager to look for relevant Gateway API configuration keys/options.
       gatewayAPI:
         enabled: true
+      featureGates:
+        ServerSideApply: true
+
     # NOTE: Explicit recursive nameservers configured using privacy-focused, non-Big-Tech providers.
     # cert-manager requires standard UDP/TCP DNS on port 53 (DoH URLs are not supported here).
     # I use Quad9 and Mullvad directly over port 53 to bypass local Blocky caching/overrides
     # while adhering to privacy-oriented DNS routing.
+    # ✅ CORRECT (YAML List)
     dns01RecursiveNameservers: "9.9.9.9:53,149.112.112.112:53,194.242.2.4:53"
     dns01RecursiveNameserversOnly: true
     #TODO: do a brief recap about this. Though `false` seems optimal.
+
     disableAutoApproval: false
+
     global:
       # -- RBAC & Security Boundaries --
       rbac:
@@ -157,7 +167,6 @@ spec:
         readOnlyRootFilesystem: true
     startupapicheck:
       enabled: false
-    featureGates: "AdditionalCertificateOutputFormats=true,ServerSideApply=true"
     # -- Observability --
     prometheus:
       enabled: true

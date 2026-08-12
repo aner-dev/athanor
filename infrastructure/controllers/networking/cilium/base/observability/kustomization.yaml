@@ -5,7 +5,7 @@ resources:
   - alerts-rules/cilium-rules.yaml
   - probes/probe-cilium-operator.yaml
   - probes/probe-hubble-ui.yaml
-  - probes/proble-hubble-relay.yaml
+  - probes/probe-hubble-relay.yaml
   - scrapes/scrape-agent.yaml
   - scrapes/scrape-hubble-relay.yaml
   - scrapes/scrape-hubble.yaml

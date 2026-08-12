@@ -9,7 +9,7 @@ spec:
   interval: 1h
   chartRef:
     kind: OCIRepository
-    name: prometheus-node-exporter
+    name: prometheus-node-exporter-oci-chart
     namespace: flux-system
 
   # -- Helm Values --

@@ -4,23 +4,18 @@ metadata:
   name: node-cnp
   namespace: node-exporter
 spec:
-  description: "Enforce custom isolation, ingress, and dedicated egress for node-exporter"
+  description: "Allow VMAgent metrics scraping for node-exporter"
   endpointSelector:
     matchLabels:
       app.kubernetes.io/name: node-exporter
+
   ingress:
+    # ONLY the missing piece: allow vmagent to scrape port 9100
     - fromEndpoints:
         - matchLabels:
             app.kubernetes.io/name: "vmagent"
-          namespaceSelector:
-            matchLabels:
-              kubernetes.io/metadata.name: "victoriametrics"
-              athanor.io/network-zone: "observability"
+            app.kubernetes.io/component: "metrics-collector"
       toPorts:
         - ports:
             - port: "9100"
               protocol: TCP
-              # NOTE: mTLS: Uncomment only for pods with SPIRE identity. Host-network or external sources will fail.
-              # authentication:
-              #   mode: "required"
-  egress: []

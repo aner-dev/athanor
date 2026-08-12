@@ -5,7 +5,6 @@ resources:
   - ./ipam/l2-announcement.yaml
   - ./ipam/ip-pool-lan.yaml
   - ./network-policies/ccnp-cloudnative-pg-operator-infrastructure.yaml
-  - ./network-policies/ccnp-cnpg-postgres-database.yaml
   - ./network-policies/ccnp-coredns-server.yaml
   - ./network-policies/ccnp-gateway-ingress.yaml
   - ./network-policies/ccnp-global-dns-egress.yaml

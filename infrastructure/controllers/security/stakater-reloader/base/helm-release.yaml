@@ -27,8 +27,7 @@ spec:
     reloader:
       isArgoRollouts: false
       watchGlobally: true
-      reloadStrategy: annotations # `reloader.stakater.com/auto: "true"`
-
+      reloadStrategy: annotations
       ignoreJobs: true
       ignoreCronJobs: true
       readOnlyRootFileSystem: true
@@ -39,6 +38,24 @@ spec:
       deployment:
         replicas: 1
         priorityClassName: "infra-operations"
+
+        # --- Pod-Level Security Context ---
+        securityContext:
+          runAsNonRoot: true
+          runAsUser: 65534
+          runAsGroup: 65534
+          fsGroup: 65534
+          seccompProfile:
+            type: RuntimeDefault
+
+        # --- Container-Level Security Context (Hardening to Restricted PSS) ---
+        containerSecurityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop:
+              - ALL
+
         labels:
           # Identity Layer
           app.kubernetes.io/name: "reloader"

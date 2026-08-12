@@ -1,0 +1,33 @@
+apiVersion: cilium.io/v2
+kind: CiliumClusterwideNetworkPolicy
+metadata:
+  name: ccnp-host-baseline-firewall
+spec:
+  description: "Secure host ingress perimeter for Artix node while deferring egress filtering"
+  nodeSelector:
+    matchLabels:
+      kubernetes.io/hostname: athanor
+
+  # --- INBOUND RULES (Strict Defensive Perimeter) ---
+  ingress:
+    # Allow local LAN access to critical node management ports (SSH & K8s API)
+    - fromCIDR:
+        - "192.168.1.0/24" # Adjust to match your local subnet
+      toPorts:
+        - ports:
+            - port: "22"
+              protocol: TCP
+            - port: "6443"
+              protocol: TCP
+    # Allow essential local health checks and Cilium inter-node communication
+    - fromEntities:
+        - health
+        - host
+        - remote-node
+
+  # --- OUTBOUND RULES (Egress Strategy) ---
+  # NOTE: Egress filtering is intentionally omitted for this host policy.
+  # Omitting the 'egress' section keeps outbound traffic in 'default-allow' mode.
+  # This guarantees that host-native applications (e.g., qutebrowser, git, mise, system updates)
+  # retain unconstrained outbound network access without requiring complex L4/DNS white-listing.
+  # Egress lockdown is deferred to a future phase once ingress posture is fully validated.

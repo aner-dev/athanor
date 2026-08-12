@@ -173,6 +173,11 @@ spec:
         metricsService: true # Creates the K8s Service required by VMServiceScrape
         serviceMonitor:
           enabled: false # Kept false to avoid creating unused Prometheus CRDs
+
+    # -- Host Firewall --
+    # hostFirewall:
+    #   enabled: true
+
     # --- eBPF Config (datapath rules) ---
     bpf:
       preallocateMaps: true
@@ -195,11 +200,14 @@ spec:
       operator:
         qps: 50 # Cilium Operator baseline requests/sec to K8s API
         burst: 100 # Cilium Operator burst threshold
+
     # Optional: Setting extra daemon configurations explicitly as a top-level block helper
     extraConfig:
       bpf-fragments-map-max: "8192" # <-- Protects heavy P2P/DHT scaling overhead
+
     # --- Service Mesh ---
     l7Proxy: true
+
     # Envoy proxy (Gateway API kind: Gateway resource)
     envoy:
       enabled: true

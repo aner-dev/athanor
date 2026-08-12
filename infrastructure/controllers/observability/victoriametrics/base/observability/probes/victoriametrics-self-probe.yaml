@@ -27,5 +27,3 @@ spec:
         selector:
           matchLabels:
             athanor.io/probe: blackbox
-  targetLabels:
-    - instance

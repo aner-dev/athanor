@@ -27,5 +27,3 @@ spec:
         selector:
           matchLabels:
             io.cilium/app: operator
-  targetLabels:
-    - instance

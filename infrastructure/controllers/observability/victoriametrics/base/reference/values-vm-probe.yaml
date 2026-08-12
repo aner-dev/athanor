@@ -8,7 +8,6 @@
 
 apiVersion: operator.victoriametrics.com/v1beta1
 kind: VMProbe
-
 metadata:
   # (Required) Unique name for the VMProbe instance
   name: app-probe
@@ -20,7 +19,6 @@ metadata:
     app.kubernetes.io/managed-by: flux
     athanor.io/role: app
     athanor.io/probe: "blackbox"
-
 spec:
   # ============================================================================
   # 1. CORE PROBE PARAMETERS
@@ -28,10 +26,8 @@ spec:
 
   # (Required) Job name assigned to scraped metrics by default
   jobName: "blackbox-app"
-
   # (Required) Probing module configured in the Blackbox Exporter (e.g., http_2xx, tcp_connect, dns_udp, icmp)
   module: http_2xx
-
   # (Required) Specification for the prober endpoint (Blackbox Exporter)
   vmProberSpec:
     # (Required) URL of the Blackbox Exporter endpoint
@@ -40,22 +36,17 @@ spec:
     scheme: http
     # (Optional) Path on the prober to trigger checks (default: /probe)
     path: /probe
-
   # (Optional) Interval between probe checks (e.g., 30s, 1m)
   interval: 30s
-
   # (Optional) Timeout after which the probe scrape is ended
   scrapeTimeout: 5s
-
   # (Optional) Same as interval; takes priority if both are specified
   # scrape_interval: 30s
 
   # (Optional) Respect timestamps present in scraped data (default: true)
   honorTimestamps: true
-
   # (Optional) Choose metric's labels on collisions with target labels
   honorLabels: false
-
   # ============================================================================
   # 2. TARGET DEFINITIONS
   # ============================================================================
@@ -68,24 +59,20 @@ spec:
     kubernetes:
       - # (Required) K8s role for service discovery: service, ingress, pod, node
         role: service
-
         # (Required) Selector for target K8s namespaces
         namespaceSelector:
           matchNames:
             - "default"
-
         # (Required) Label selector to target specific K8s resources
         selector:
           matchLabels:
             app.kubernetes.io/name: "app"
             athanor.io/probe: "blackbox"
-
         # (Required) Relabeling rules applied during service discovery
         relabelingConfigs: []
-          # - action: replace
-          #   sourceLabels: [__meta_kubernetes_service_name]
-          #   targetLabel: service
-
+        # - action: replace
+        #   sourceLabels: [__meta_kubernetes_service_name]
+        #   targetLabel: service
     # --------------------------------------------------------------------------
     # Static Targets
     # --------------------------------------------------------------------------
@@ -103,22 +90,8 @@ spec:
     # DEPRECATED TARGETS (v0.68.0+ -> Removed in v0.71.0):
     # ingress: {}       # Use 'targets.kubernetes' with role: ingress instead
     # staticConfig: {}  # Use 'targets.static' instead
-
-  # ============================================================================
-  # 3. ADVANCED PROBE OPTIONS & LIMITS
-  # ============================================================================
-
-  # (Optional) Additional HTTP URL parameters to append to the probe request
-  # params:
-  #   target: ["example.com"]
-
-  # (Optional) Target labels to keep on metrics
-  targetLabels:
-    - instance
-
   # (Optional) Relabeling configurations to apply to samples after scraping
   metricRelabelConfigs: []
-
   # (Optional) Maximum size of scraped data allowed for a job
   # max_scrape_size: "10MB"
 
@@ -137,52 +110,51 @@ spec:
 
   # (Optional) Controls HTTP redirects for scrapes
   follow_redirects: true
+# (Optional) HTTP Proxy URL to route scrapes through
+# proxyURL: "http://proxyserver:2195"
 
-  # (Optional) HTTP Proxy URL to route scrapes through
-  # proxyURL: "http://proxyserver:2195"
+# (Optional) Basic Authentication configuration
+# basicAuth:
+#   username:
+#     name: probe-auth-secret
+#     key: username
+#   password:
+#     name: probe-auth-secret
+#     key: password
 
-  # (Optional) Basic Authentication configuration
-  # basicAuth:
-  #   username:
-  #     name: probe-auth-secret
-  #     key: username
-  #   password:
-  #     name: probe-auth-secret
-  #     key: password
+# (Optional) Bearer Token file path
+# bearerTokenFile: "/var/run/secrets/kubernetes.io/serviceaccount/token"
 
-  # (Optional) Bearer Token file path
-  # bearerTokenFile: "/var/run/secrets/kubernetes.io/serviceaccount/token"
+# (Optional) Bearer Token Secret reference (Must be in same namespace)
+# bearerTokenSecret:
+#   name: probe-token-secret
+#   key: token
 
-  # (Optional) Bearer Token Secret reference (Must be in same namespace)
-  # bearerTokenSecret:
-  #   name: probe-token-secret
-  #   key: token
+# (Optional) HTTP Authorization Header configuration
+# authorization:
+#   type: Bearer
+#   credentials:
+#     name: auth-secret
+#     key: token
 
-  # (Optional) HTTP Authorization Header configuration
-  # authorization:
-  #   type: Bearer
-  #   credentials:
-  #     name: auth-secret
-  #     key: token
+# (Optional) OAuth2 authentication configuration
+# oauth2:
+#   clientId:
+#     secretKeyRef:
+#       name: oauth-secret
+#       key: client_id
+#   clientSecret:
+#     name: oauth-secret
+#     key: client_secret
+#   tokenUrl: "https://auth.example.com/oauth/token"
 
-  # (Optional) OAuth2 authentication configuration
-  # oauth2:
-  #   clientId:
-  #     secretKeyRef:
-  #       name: oauth-secret
-  #       key: client_id
-  #   clientSecret:
-  #     name: oauth-secret
-  #     key: client_secret
-  #   tokenUrl: "https://auth.example.com/oauth/token"
+# (Optional) TLS settings when communicating with prober or targets
+# tlsConfig:
+#   insecureSkipVerify: false
+#   ca:
+#     secretKeyRef:
+#       name: tls-secret
+#       key: ca.crt
 
-  # (Optional) TLS settings when communicating with prober or targets
-  # tlsConfig:
-  #   insecureSkipVerify: false
-  #   ca:
-  #     secretKeyRef:
-  #       name: tls-secret
-  #       key: ca.crt
-
-  # (Optional) VictoriaMetrics-specific scrape parameters
-  # vm_scrape_params: {}
+# (Optional) VictoriaMetrics-specific scrape parameters
+# vm_scrape_params: {}

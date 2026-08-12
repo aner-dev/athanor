@@ -25,6 +25,3 @@ spec:
         selector:
           matchLabels:
             app.kubernetes.io/name: "linkding"
-  targetLabels:
-    - instance
-  # metricRelabelConfigs: []

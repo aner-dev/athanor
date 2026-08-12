@@ -24,5 +24,3 @@ spec:
         selector:
           matchLabels:
             app: longhorn-ui # Selects longhorn-frontend ClusterIP service
-  targetLabels:
-    - instance

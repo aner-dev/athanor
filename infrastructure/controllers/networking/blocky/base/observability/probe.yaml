@@ -27,5 +27,3 @@ spec:
         selector:
           matchLabels:
             app.kubernetes.io/name: "blocky"
-  targetLabels:
-    - instance

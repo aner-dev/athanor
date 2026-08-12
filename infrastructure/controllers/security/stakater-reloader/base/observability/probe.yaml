@@ -26,5 +26,3 @@ spec:
         selector:
           matchLabels:
             app.kubernetes.io/name: "reloader"
-  targetLabels:
-    - instance

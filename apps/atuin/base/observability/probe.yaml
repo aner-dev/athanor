@@ -27,5 +27,3 @@ spec:
           matchLabels:
             app.kubernetes.io/name: "atuin"
             athanor.io/probe: "blackbox"
-  targetLabels:
-    - instance

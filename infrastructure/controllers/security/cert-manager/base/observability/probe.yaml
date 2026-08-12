@@ -25,5 +25,3 @@ spec:
           matchLabels:
             app.kubernetes.io/name: "cert-manager"
             app.kubernetes.io/component: "controller"
-  targetLabels:
-    - instance

@@ -6,13 +6,11 @@ metadata:
 spec:
   jobName: "blackbox-probe-standard"
   module: "http_2xx"
-
   # Prober location matching your vendored spec
   vmProberSpec:
     url: "blackbox-exporter.blackbox-exporter.svc.cluster.local:9115"
     scheme: "http"
     path: "/probe"
-
   # Target discovery using the verified 'targets.kubernetes' key
   targets:
     kubernetes:
@@ -22,7 +20,6 @@ spec:
         selector:
           matchLabels:
             athanor.io/probe: "blackbox" # Strictly aligned with Athanor Taxonomy v3.0
-
   interval: "30s"
   scrapeTimeout: "5s"
   honorTimestamps: true

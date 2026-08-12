@@ -37,7 +37,6 @@ spec:
         selector:
           matchLabels:
             app.kubernetes.io/name: notification-controller
-
       # Target 2: flux-operator-web
       - role: service
         namespaceSelector:
@@ -46,5 +45,3 @@ spec:
         selector:
           matchLabels:
             app.kubernetes.io/name: flux-operator-web
-  targetLabels:
-    - instance

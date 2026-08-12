@@ -9,7 +9,6 @@ metadata:
     app.kubernetes.io/managed-by: flux
     athanor.io/role: security
     athanor.io/probe: "blackbox"
-
 spec:
   jobName: "blackbox-openbao"
   module: http_2xx
@@ -31,5 +30,3 @@ spec:
             app.kubernetes.io/name: openbao
             app.kubernetes.io/component: "secrets-manager-routing"
             athanor.io/role: "vault-active-router"
-  targetLabels:
-    - instance

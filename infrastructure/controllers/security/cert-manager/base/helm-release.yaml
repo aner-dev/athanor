@@ -134,6 +134,7 @@ spec:
           drop:
             - ALL
         readOnlyRootFilesystem: true
+
     # -- CA Injector Component --
     cainjector:
       replicaCount: 1
@@ -165,6 +166,7 @@ spec:
           drop:
             - ALL
         readOnlyRootFilesystem: true
+
     startupapicheck:
       enabled: false
     # -- Observability --

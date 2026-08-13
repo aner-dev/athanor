@@ -1,3 +1,23 @@
+# backups
+## `VolumeSnapshot` over `Backup`
+### Why Use `VolumeSnapshot` (`type: bak`) Over Raw Longhorn CRDs?
+
+1. **GitOps & Tooling Standardization (Velero / FluxCD):** Ecosystem tools like **Velero** do not know what a Longhorn `Backup` CRD is, but they **do** know standard Kubernetes `VolumeSnapshot` CRDs. Using standard CSI snapshots allows Velero to orchestrate your application backups natively.
+    
+2. **Portability:** If you ever migrate from Longhorn to another CSI driver (like Rook-Ceph or TopoLVM), your application manifests (`VolumeSnapshot`) stay identical—only the underlying `VolumeSnapshotClass` changes.
+    
+3. **Automated Cleanup:** Deleting the `VolumeSnapshot` in Kubernetes automatically instructs Longhorn to prune and clean up the incremental blocks stored in your S3 bucket (if `deletionPolicy: Delete`).
+    
+
+### The Recommended Model for Your `athanor` Cluster
+
+- **For On-Demand / Pre-Upgrade Snapshots:** Use standard `VolumeSnapshot` with `type: snap` (fast local NVMe snapshot).
+    
+- **For On-Demand Manual Offsite Backups:** Use standard `VolumeSnapshot` with `type: bak` (sends incremental blocks to S3).
+    
+- **For Automated Daily Offsite Backups:** Use Longhorn `RecurringJob` (`longhorn.io/v1beta2`) attached via PVC annotations. This gives you cron schedules and retention rules without creating hundreds of manual `VolumeSnapshot` manifests in Git.
+
+
 # preupgradeJob
 **I do not need to create a `Job` resource yourself.**
 

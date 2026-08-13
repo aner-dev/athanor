@@ -1,16 +1,14 @@
-#TODO: this manifest is incomplete. The values reference shows a lot of relevant & current missing keys (`longhornManager` e.g.)
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:
   name: longhorn
   namespace: longhorn-system
-  labels:
 spec:
   targetNamespace: longhorn-system
   chart:
     spec:
       chart: longhorn
-      version: "1.12.0" # chart's version pinning
+      version: "1.12.0"
       sourceRef:
         kind: HelmRepository
         name: longhorn-helm-chart
@@ -27,21 +25,17 @@ spec:
   upgrade:
     crds: Skip
 
-  # --- Helm Values ---
   values:
     networkPolicies:
       enabled: false
 
-    # -- Storage Class Configuration --
     persistence:
       createStorageClass: false
       defaultClass: false
 
-    # -- Disable Helm Job --
     preUpgradeChecker:
       jobEnabled: false
 
-    # -- CSI --
     csi:
       attacherReplicaCount: 1
       provisionerReplicaCount: 1
@@ -50,8 +44,14 @@ spec:
 
     defaultSettings:
       priorityClass: "longhorn-critical"
-      defaultReplicaCount: "1"
+      defaultReplicaCount: '{"v1":"1","v2":"1"}'
       replicaSoftAntiAffinity: "true"
+
+    # --- TOP-LEVEL BACKUPSTORE CONFIGURATION ---
+    defaultBackupStore:
+      backupTarget: "s3://athanor-backups@us-east-1/"
+      backupTargetCredentialSecret: "longhorn-s3-secret"
+      pollInterval: 300
 
     longhornManager:
       log:

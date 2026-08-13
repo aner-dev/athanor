@@ -1,6 +1,20 @@
-#TODO:
-- does `external-secrets` operator require a `ccnp`?
-- does `longhorn` operator require a `ccnp`?
+# mTLS 
+## storage
+### In-Memory vs. Volume for Daily Single-Node Shutdowns
+
+By setting `authentication.mutual.spire.install.server.dataStorage.enabled: false`, SPIRE uses an in-memory datastore (e.g., SQLite in RAM) to store its registered entries and key material.
+
+- **What happens when you turn off your PC daily?** When your single node shuts down, the SPIRE Server's in-memory datastore vanishes. Upon boot, Flux brings up the Cilium HelmRelease, which restarts the SPIRE Server as a fresh entity. SPIRE automatically re-initializes, re-attests the Cilium agents, and re-issues SVIDs on demand.
+    
+- **Should you allocate a PVC (Longhorn/local-path) for SPIRE?** **No.** For your single-node `athanor` homelab, keeping SPIRE **in-memory is actually the optimal configuration**.
+    
+
+#### Rationale for Single-Node Homelab:
+
+- **Storage Dependency Deadlock:** If SPIRE requires a Longhorn PVC to boot, but Longhorn requires networking/CNI (Cilium) to initialize its storage volumes, you introduce a **circular boot dependency**.
+    
+- **Zero Overhead:** Short-lived SVIDs are intended to rotate continuously (often hourly). Storing registration entries in memory adds negligible boot latency during your daily shutdown routine and avoids unnecessary NVMe write cycles or Longhorn volume attaches during initial system bring-up.
+-
 
 # Cilium Component Architecture & Network Policy Rationale
 

@@ -455,6 +455,7 @@ spec:
     encryption:
       enabled: true
       type: wireguard
+
     # --- Mutual Authentication (mTLS SPIFFE/SPIRE based) ---
     authentication:
       enabled: true
@@ -464,9 +465,108 @@ spec:
           enabled: true
           install:
             enabled: true
+            namespace: cilium-spire
+            existingNamespace: false
+
+            # -- Spire Agent Configuration --
+            agent:
+              priorityClassName: "infra-foundation" # Tied to the highest priority so the network data plane doesn't break
+              serviceAccount: # Explicitly declared for GitOps readability and RBAC auditing
+                create: true
+                name: spire-agent
+              labels:
+                # Identity Layer
+                app.kubernetes.io/name: "spire-agent"
+                app.kubernetes.io/component: "identity-agent"
+                app.kubernetes.io/part-of: "cilium"
+                athanor.io/role: "networking"
+
+                # Governance Layer
+                athanor.io/environment: "production"
+                athanor.io/owner: "aner"
+                athanor.io/criticality: "tier-1"
+
+                # Functional & Capability Layer
+                athanor.io/network-zone: "infra"
+                athanor.io/scrape-target: "pod" # Matches VMAgent podScrapeSelector
+                #TODO: create a `VMPodScrape` on `cilium/` for the SPIRE agent
+
+              # -- Resource Management --
+              resources:
+                requests:
+                  cpu: 50m
+                  memory: 64Mi
+                limits:
+                  cpu: 500m
+                  memory: 256Mi
+
             server:
+              priorityClassName: "infra-foundation"
+              labels:
+                # Identity Layer
+                app.kubernetes.io/name: "spire-server"
+                app.kubernetes.io/component: "identity-server"
+                app.kubernetes.io/part-of: "cilium"
+                athanor.io/role: "networking"
+
+                # Governance Layer
+                athanor.io/environment: "production"
+                athanor.io/owner: "aner"
+                athanor.io/criticality: "tier-1"
+
+                # Functional & Capability Layer
+                athanor.io/network-zone: "infra"
+                athanor.io/allow-apiserver-egress: "true" # Enables k8s API attestation
+                athanor.io/scrape-target: "service" # Matches VMAgent serviceScrapeSelector
+                #TODO: create a `VMServiceScrape` for the SPIRE server
+
+              resources:
+                requests:
+                  cpu: 100m
+                  memory: 128Mi
+                limits:
+                  cpu: 1000m
+                  memory: 512Mi
+
+              # -- SPIRE server service account --
+              serviceAccount:
+                create: true
+                name: spire-server
+              service:
+                type: ClusterIP
+                labels:
+                  # Identity Layer
+                  app.kubernetes.io/name: "spire-server"
+                  app.kubernetes.io/component: "identity-server"
+                  app.kubernetes.io/part-of: "cilium"
+                  athanor.io/role: "networking"
+
+                  # Governance Layer
+                  athanor.io/environment: "production"
+                  athanor.io/owner: "aner"
+                  athanor.io/criticality: "tier-1"
+
+                  # Functional Layer
+                  athanor.io/network-zone: "infra"
+                  athanor.io/scrape-target: "service" # Trigger key for VMAgent serviceScrapeSelector
+              ca:
+                # Switch from RSA to EC for faster signing and lower CPU usage
+                keyType: "ec-p256"
+
+                subject:
+                  country: "AR" # Your country code or preferred location
+                  organization: "Athanor" # Your homelab umbrella organization
+                  commonName: "Athanor Cilium SPIRE CA"
+
               dataStorage:
                 enabled: false # Switched to in-memory storage for local dev lab
+              # Set explicit SPIRE server address for Cilium Operator
+              serverAddress: "spire-server.cilium-spire.svc:8081"
+              trustDomain: spiffe.cilium
+              adminSocketPath: /run/spire/sockets/admin.sock
+              agentSocketPath: /run/spire/sockets/agent/agent.sock
+              connectionTimeout: 30s
+
     # -- Extra Engines & Features --
 
     # --- Network Optimization ---

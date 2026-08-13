@@ -10,9 +10,32 @@ spec:
       app.kubernetes.io/name: cert-manager
       app.kubernetes.io/component: controller
   egress:
+    # 1. Egress to OpenBao PKI (In-Cluster)
+    - toEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: openbao # Matches your OpenBao pod labels
+            io.kubernetes.pod.namespace: openbao-system
+      toPorts:
+        - ports:
+            - port: "8200"
+              protocol: TCP
+
+    # 2. Egress to ACME / Let's Encrypt (External World)
     - toEntities:
         - world
       toPorts:
         - ports:
             - port: "443"
               protocol: TCP
+
+  #NOTE: this is interesting, but I need to refine & restudy `ToFQDNs` logic/theory before
+  #    # 3. External API Egress (deSec + Let's Encrypt)
+  #  - toFQDNs:
+  #      - matchName: "desec.io"
+  #      - matchPattern: "*.desec.io"
+  #      - matchName: "acme-v02.api.letsencrypt.org"
+  #      - matchName: "acme-staging-v02.api.letsencrypt.org"
+  #    toPorts:
+  #      - ports:
+  #          - port: "443"
+  #            protocol: TCP

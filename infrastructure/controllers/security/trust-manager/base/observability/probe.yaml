@@ -1,0 +1,27 @@
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMProbe
+metadata:
+  name: trust-manager-probe
+  namespace: cert-manager
+  labels:
+    athanor.io/probe: blackbox
+    athanor.io/role: operator
+spec:
+  jobName: "blackbox-trust-manager"
+  module: tcp_connect # Probes TCP connectivity to trust-manager service
+  vmProberSpec:
+    url: blackbox-exporter.blackbox-exporter.svc.cluster.local:9115
+    scheme: http
+    path: /probe
+  interval: 30s
+  scrapeTimeout: 5s
+  honorTimestamps: true
+  targets:
+    kubernetes:
+      - role: service
+        namespaceSelector:
+          matchNames:
+            - "cert-manager"
+        selector:
+          matchLabels:
+            app.kubernetes.io/name: "trust-manager"

@@ -1,0 +1,35 @@
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMRule
+metadata:
+  name: trust-manager-rules
+  namespace: cert-manager
+  labels:
+    athanor.io/rule: "true"
+spec:
+  groups:
+    - name: trust-manager.alerts
+      interval: 30s
+      labels:
+        alertgroup: security
+      rules:
+        # Controller Health Check
+        - alert: TrustManagerDown
+          expr: |
+            up{job="trust-manager"} == 0
+          for: 2m
+          labels:
+            severity: critical
+          annotations:
+            summary: "trust-manager controller is unreachable"
+            description: "trust-manager instance {{ $labels.instance }} is down. Trust bundle propagation across namespaces is halted."
+
+        # Bundle Reconciliation Failures
+        - alert: TrustManagerBundleSyncError
+          expr: |
+            rate(trust_manager_reconcile_errors_total[5m]) > 0
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: "trust-manager reconciliation errors detected"
+            description: "trust-manager on {{ $labels.instance }} is encountering errors while syncing CA bundles into target ConfigMaps."

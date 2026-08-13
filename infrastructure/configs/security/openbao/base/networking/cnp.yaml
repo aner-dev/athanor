@@ -1,4 +1,4 @@
-#TODO: external-secrets policy!
+#TODO: external-secrets & cert-manager logic are pending
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:

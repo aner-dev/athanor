@@ -1,0 +1,23 @@
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMServiceScrape
+metadata:
+  name: trust-manager-scrape
+  namespace: cert-manager
+  labels:
+    athanor.io/scrape-target: service # VMAgent serviceScrapeSelector
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: trust-manager
+  endpoints:
+    - port: metrics # Matches port 9402 on trust-manager metrics service
+      path: /metrics
+      interval: 30s
+      honorLabels: true
+      relabelConfigs:
+        - targetLabel: job
+          replacement: trust-manager
+          action: replace
+        - sourceLabels: [__meta_kubernetes_pod_name]
+          targetLabel: instance
+          action: replace

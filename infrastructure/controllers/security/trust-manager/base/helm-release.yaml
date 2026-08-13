@@ -1,0 +1,116 @@
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: trust-manager-hr
+  namespace: cert-manager
+spec:
+  interval: 15m
+  chart:
+    spec:
+      chart: trust-manager-oci-chart
+      version: "0.24.0"
+      sourceRef:
+        kind: OCIRepository
+        name: trust-manager
+        namespace: flux-system
+  values:
+    app:
+      logFormat: json
+      logLevel: 1
+      leaderElection:
+        enabled: false
+      readinessProbe:
+        port: 6060
+        path: "/readyz"
+      trust:
+        namespace: cert-manager
+
+      # labels
+      podLabels:
+        app.kubernetes.io/name: trust-manager
+        app.kubernetes.io/component: operator
+        athanor.io/role: operator
+        athanor.io/network-zone: infra
+
+      # -- Webhook Server --
+      webhook:
+        service:
+          type: ClusterIP
+        tls:
+          helmCert:
+            enabled: false
+        hostNetwork: false
+
+      metrics:
+        port: 9402
+        service:
+          enabled: true
+          type: ClusterIP
+          servicemonitor:
+            enabled: false
+
+    replicaCount: 1
+    priorityClassName: "infra-operations"
+    global:
+      rbac:
+        create: true
+        aggregateClusterRoles: true
+    crds:
+      enabled: false # Managed via infrastructure/crds/ in GitOps
+      keep: true
+
+    # NOTE: Enforces non-root execution and kernel-level seccomp profile
+    podSecurityContext:
+      runAsNonRoot: true
+      runAsUser: 10001
+      runAsGroup: 10001
+      fsGroup: 10001
+      seccompProfile:
+        type: RuntimeDefault
+
+    # revisionHistoryLimit: 3 keeps K8s metadata clean by pruning old ReplicaSets
+    # preventing unnecessary clutter in k9s or kubectl queries.
+    revisionHistoryLimit: 3
+
+    # disabled to prevent maintenance lockups on a single-node cluster
+    podDisruptionBudget:
+      enabled: false
+    # -- Filtering Configuration (Garbage Collection / GC)--
+    # Prevents expired certs from cluttering trust bundles; non-CA filtering kept disabled to support leaf cert scenarios
+    filterExpiredCertificates:
+      enabled: true
+    filterNonCACerts:
+      enabled: false
+
+    # NOTE: Enables Debian's public CA bundle via an init container.
+    # Allows stitching default CAs with internal/private CAs in Bundle CRDs.
+    defaultPackage:
+      enabled: true
+      resources:
+        requests:
+          cpu: 10m
+          memory: 16Mi
+        limits:
+          cpu: 50m
+          memory: 32Mi
+
+    automountServiceAccountToken: true
+    # -- ServiceAccount --
+    serviceAccount:
+      create: true
+      automountServiceAccountToken: true
+
+    # NOTE: Kept disabled to enforce least-privilege RBAC.
+    # ConfigMaps are used as target trust stores instead of Secrets.
+    secretTargets:
+      enabled: false
+
+    # -- Resource Management --
+    # Lightweight limits tailored for single-node athanor cluster
+    resources:
+      requests:
+        cpu: 10m
+        memory: 32Mi
+      limits:
+        cpu: 100m
+        memory: 128Mi

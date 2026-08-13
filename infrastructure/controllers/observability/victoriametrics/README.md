@@ -1,3 +1,13 @@
+# storage class
+## Why `longhorn-strict-local` is the sweet spot for `vmsingle` (`storage-classes.yaml`):
+
+1. **`numberOfReplicas: "1"` & `dataLocality: "strict-local"`**: Forces Longhorn to bypass cross-node network engines and pin the volume directly to the host NVMe.
+    
+2. **`disableRevisionCounter: "true"`**: Disables Longhorn's per-write revision file update on disk. For a high-frequency append-heavy time series engine like VictoriaMetrics, this eliminates millions of metadata write calls per day.
+    
+3. **Unlocks Backups & Operations**: You bypass the broken `spec.vmBackup` CRD block inside VictoriaMetrics Operator while retaining native CSI snapshot capabilities and programmatic backup shipping directly to your local S3 bucket via Longhorn!
+
+
 # `VMAlertmanager`
 - cluster-scoped resource
 - it will act as **the central notification hub** for the "Athanor" cluster.

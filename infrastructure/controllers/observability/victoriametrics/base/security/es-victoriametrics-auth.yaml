@@ -1,3 +1,4 @@
+#TODO: add the s3 credentials secret
 apiVersion: external-secrets.io/v1
 kind: ExternalSecret
 metadata:

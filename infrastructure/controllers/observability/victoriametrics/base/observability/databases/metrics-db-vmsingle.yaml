@@ -39,21 +39,7 @@ spec:
     resources:
       requests:
         storage: 20Gi
-    storageClassName: local-path
-
-  # --- DECLARATIVE FOSS BACKUP CONFIGURATION ---
-  vmBackup:
-    acceptInsecureS3: true # Set to true if local RustFS uses HTTP/self-signed certs
-    destination: "s3://athanor-backups/victoriametrics/vmsingle"
-
-    # Backup Schedule (Cron Syntax: e.g., Daily at 2 AM)
-    concurrency: 1
-    snapshotCreateURL: "http://localhost:8428/snapshot/create"
-
-    # Credentials injected via ESO Secret
-    credentialsSecret:
-      name: vmbackup-s3-credentials
-      key: RUSTFS_S3_CONFIG # Contains AWS_ACCESS_KEY_ID & AWS_SECRET_ACCESS_KEY block
+    storageClassName: longhorn-strict-local
 
   # --- RUNTIME PARAMETERS & ENGINE TUNING ---
   extraArgs:
@@ -68,6 +54,17 @@ spec:
           name: vm-auth-credentials
           key: VM_SNAPSHOT_AUTH_KEY
   #TODO: recap & study this snapshot logic
+
+  # --- VMBACKUP CONFIGURATION ---
+  vmBackup:
+    destination: "s3://athanor-backups/victoriametrics"
+    credentialsSecret:
+      name: victoria-metrics-s3-credentials # Reference the `ExternalSecret` containing AWS_ACCESS_KEY_ID & AWS_SECRET_ACCESS_KEY
+    snapshotPath: "http://localhost:8428" # Snapshot endpoint local to the pod
+    extraArgs: # Pass S3 overrides via extraArgs to avoid schema validation errors
+      s3.insecureSkipVerify: "true"
+      # If using an internal endpoint (e.g. MinIO/Garage/Ceph without public TLS):
+      # s3.customEndpoint: "http://s3.athanor.internal:9000"
 
   # --- RESOURCE MANAGEMENT ---
   resources:

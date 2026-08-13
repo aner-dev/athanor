@@ -5,6 +5,9 @@
 .terraform/
 **/.terraform/
 
+# Ignore local reference/documentation values
+**/reference/
+
 # OpenTofu transient lock/info files (NOT dependency lock files)
 .tofu.lock.info
 .terraform.tfstate.lock.info

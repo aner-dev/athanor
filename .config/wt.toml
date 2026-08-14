@@ -2,11 +2,10 @@
 
 [post-start]
 copy-env = 'if [ -f "{{ primary_worktree_path }}/.env" ]; then cp "{{ primary_worktree_path }}/.env" "{{ worktree_path }}/.env"; fi'
-flux-sync = 'mise run cluster:flux-sync switch "{{ branch }}"'
+flux-sync = 'mise -C "{{ worktree_path }}" run cluster:flux-sync switch "{{ branch }}"'
 
 [post-switch]
 tmux = '[ -n "$TMUX" ] && tmux rename-window "{{ branch | sanitize }}"'
-flux-sync = 'mise run cluster:flux-sync switch "{{ branch }}"'
 
 [post-merge]
 flux-reset = "mise run cluster:flux-sync reset"

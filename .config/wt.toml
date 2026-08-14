@@ -1,7 +1,8 @@
-# Project Configuration: .config/wt.toml
+# .config/wt.toml
 
 [post-start]
 copy-env = 'if [ -f "{{ primary_worktree_path }}/.env" ]; then cp "{{ primary_worktree_path }}/.env" "{{ worktree_path }}/.env"; fi'
+push-branch = 'git -C "{{ worktree_path }}" push -u origin "{{ branch }}"'
 flux-sync = 'mise -C "{{ worktree_path }}" run cluster:flux-sync switch "{{ branch }}"'
 
 [post-switch]

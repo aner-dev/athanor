@@ -4,16 +4,18 @@
 set -euo pipefail
 
 ACTION="${1:-switch}"
-BRANCH_NAME="${2:-$(git rev-parse --abbrev-ref HEAD 2>/dev/null || echo "main")}"
+# If action is reset, force main. Otherwise, check $2, then fallback to current HEAD
+if [ "$ACTION" = "reset" ]; then
+  TARGET_BRANCH="main"
+else
+  EXPLICIT_BRANCH="${2:-}"
+  CURRENT_GIT_BRANCH="$(git rev-parse --abbrev-ref HEAD 2>/dev/null || echo "main")"
+  TARGET_BRANCH="${EXPLICIT_BRANCH:-$CURRENT_GIT_BRANCH}"
+fi
 
 if ! kubectl cluster-info >/dev/null 2>&1; then
   echo "❌ [Error] Cannot reach Kubernetes cluster. Skipping Flux patch."
   exit 1
-fi
-
-TARGET_BRANCH="main"
-if [ "$ACTION" = "switch" ] && [ "$BRANCH_NAME" != "HEAD" ]; then
-  TARGET_BRANCH="$BRANCH_NAME"
 fi
 
 # Step 1: Ensure upstream tracking branch exists remotely

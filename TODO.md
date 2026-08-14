@@ -1,6 +1,5 @@
-#TODO:
-- k3s debugging:
-  - `traefik LoadBalancer service` is active on `k3s`
+# longhorn backup logic & `VolumeSnapshot` for stateful workloads
+- [ ] pending 
 # homelab future improvements & ideas 
 - nvim autocompletion but with `images` for pkm system 
 - anki & flashcards system deployment

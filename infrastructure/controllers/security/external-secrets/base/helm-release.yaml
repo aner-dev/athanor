@@ -10,8 +10,17 @@ spec:
     kind: OCIRepository
     name: external-secrets-oci-chart
     namespace: flux-system
+
+  install:
+    crds: CreateReplace
+  upgrade:
+    crds: CreateReplace
+
   # -- Helm Values --
   values:
+    replicaCount: 1
+    priorityClassName: "infra-foundation"
+
     # =========================================================================
     # CRD Lifecycle & Footprint Management
     # Handled upstream in layer-01-crds (infrastructure/crds/external-secrets)
@@ -24,6 +33,7 @@ spec:
       createClusterGenerator: false
       createSecretStore: false
       createClusterSecretStore: false
+
     # =========================================================================
     # RBAC & Platform Hardening
     # =========================================================================
@@ -32,8 +42,7 @@ spec:
       serviceAccountTokenCreate: false # Hardening: Disable if I don't need ESO generating tokens for other workloads
     openshiftFinalizers: false # Strips RedHat OpenShift-specific extensions
     createNamespace: false
-    # -- Replicas --
-    replicaCount: 1
+
     # -- Resource Management --
     resources:
       requests:
@@ -42,6 +51,7 @@ spec:
       limits:
         cpu: "100m"
         memory: "64Mi"
+
     # -- Core Engine Selectors ---
 
     # Disable Unused Sub-Controllers (Attack Surface Reduction)
@@ -109,10 +119,6 @@ spec:
       enabled: true # Allows kubelet to auto-restart the container if it freezes
     readinessProbe:
       enabled: true # Prevents the pod from accepting work until the engine is fully initialized
-    # =========================================================================
-    # Scheduling Priority Allocation
-    # =========================================================================
-    priorityClassName: "infra-foundation"
     # -- Run the controller on the host network --
     hostNetwork: false # I'm not using `host network mode` on cilium; it should be disabled.
     # Disable the native, redundant certificate workload

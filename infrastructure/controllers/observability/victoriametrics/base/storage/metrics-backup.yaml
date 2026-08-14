@@ -1,4 +1,4 @@
-#TODO: configure networkin logic for VMBackup resource
+#TODO: the rationale of this is pending
 apiVersion: batch/v1
 kind: CronJob
 metadata:
@@ -15,13 +15,11 @@ spec:
             - name: vmbackup
               image: victoriametrics/vmbackup:v1.139.0
               env:
-                # 1. Auth key for the snapshot API
                 - name: SNAPSHOT_KEY
                   valueFrom:
                     secretKeyRef:
                       name: vm-auth-credentials
                       key: VM_SNAPSHOT_AUTH_KEY
-                # 2. S3 Credentials for RustFS
                 - name: AWS_ACCESS_KEY_ID
                   valueFrom:
                     secretKeyRef:
@@ -33,8 +31,11 @@ spec:
                       name: vm-auth-credentials
                       key: S3_SECRET_KEY
               args:
-                # The ?secret= parameter is required when snapshotAuthKey is set on the server
+                # 1. Instructs VM to take an instant snapshot
                 - -snapshot.createURL=http://athanor-metrics-db.observability.svc.cluster.local:8429/snapshot/create?secret=$(SNAPSHOT_KEY)
+                # 2. CRITICAL: Cleans up the local snapshot after S3 upload completes
+                - -snapshot.deleteURL=http://athanor-metrics-db.observability.svc.cluster.local:8429/snapshot/delete?secret=$(SNAPSHOT_KEY)
+                # 3. S3 Destination and RustFS configurations
                 - -dst=s3://backups/athanor-metrics
                 - -s3.endpoint=http://rustfs-service.rustfs-namespace.svc.cluster.local:9000
                 - -s3.forcePathStyle=true

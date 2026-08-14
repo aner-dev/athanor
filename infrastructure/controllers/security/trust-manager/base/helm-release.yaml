@@ -13,6 +13,12 @@ spec:
         kind: OCIRepository
         name: trust-manager
         namespace: flux-system
+  install:
+    crds: CreateReplace
+  upgrade:
+    crds: CreateReplace
+
+  # -- Helm Values --
   values:
     app:
       logFormat: json

@@ -55,17 +55,6 @@ spec:
           key: VM_SNAPSHOT_AUTH_KEY
   #TODO: recap & study this snapshot logic
 
-  # --- VMBACKUP CONFIGURATION ---
-  vmBackup:
-    destination: "s3://athanor-backups/victoriametrics"
-    credentialsSecret:
-      name: victoria-metrics-s3-credentials # Reference the `ExternalSecret` containing AWS_ACCESS_KEY_ID & AWS_SECRET_ACCESS_KEY
-    snapshotPath: "http://localhost:8428" # Snapshot endpoint local to the pod
-    extraArgs: # Pass S3 overrides via extraArgs to avoid schema validation errors
-      s3.insecureSkipVerify: "true"
-      # If using an internal endpoint (e.g. MinIO/Garage/Ceph without public TLS):
-      # s3.customEndpoint: "http://s3.athanor.internal:9000"
-
   # --- RESOURCE MANAGEMENT ---
   resources:
     requests:

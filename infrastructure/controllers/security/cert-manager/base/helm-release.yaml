@@ -15,9 +15,9 @@ spec:
   driftDetection:
     mode: enabled
   install:
-    crds: Skip
+    crds: CreateReplace
   upgrade:
-    crds: Skip
+    crds: CreateReplace
 
   # -- Helm Values --
   values:
@@ -70,6 +70,12 @@ spec:
         athanor.io/owner: "aner"
         app.kubernetes.io/managed-by: "flux"
         app.kubernetes.io/part-of: "cert-manager"
+
+      # Logging Configuration
+      #NOTE: (Troubleshooting & Debugging): Default is 2 (Info). Increase to 6 (Trace/Debug) when diagnosing
+      # OpenBao PKI authentication failures, webhook timeout drops, or renewal reconciliation errors.
+      logLevel: 2
+
     # -- Core Controller (Layer 1 + Layer 3A Labels) --
     podLabels:
       app.kubernetes.io/name: "cert-manager"
@@ -80,15 +86,14 @@ spec:
       athanor.io/allow-apiserver-egress: "true"
       #NOTE: the controller pod DOESN'T require `ingress` traffic for the k8s-apiserver
 
-    # Logging Configuration
-    #NOTE: (Troubleshooting & Debugging): Default is 2 (Info). Increase to 6 (Trace/Debug) when diagnosing
-    # OpenBao PKI authentication failures, webhook timeout drops, or renewal reconciliation errors.
-    logLevel: 2
+    # -- Security --
+
     # Pod-level Security Context
     securityContext:
       runAsNonRoot: true
       seccompProfile:
         type: RuntimeDefault
+
     # Container-level Security Context (Restricted PSS)
     containerSecurityContext:
       allowPrivilegeEscalation: false
@@ -96,6 +101,7 @@ spec:
         drop:
           - ALL
       readOnlyRootFilesystem: true
+
     # Resource management
     resources:
       requests:
@@ -104,18 +110,21 @@ spec:
       limits:
         cpu: 100m
         memory: 128Mi
+
     # -- Webhook Component --
     webhook:
       replicaCount: 1
       serviceAccount:
         create: true
         automountServiceAccountToken: true
+
       podLabels:
         app.kubernetes.io/name: "cert-manager-webhook"
         app.kubernetes.io/component: "webhook"
         app.kubernetes.io/part-of: "cert-manager"
         athanor.io/role: "operator"
         athanor.io/network-zone: "infra"
+
       resources:
         requests:
           cpu: 10m
@@ -123,6 +132,7 @@ spec:
         limits:
           cpu: 50m
           memory: 64Mi
+
       # Hardening: Enforce Restricted PSS
       securityContext:
         runAsNonRoot: true
@@ -169,6 +179,7 @@ spec:
 
     startupapicheck:
       enabled: false
+
     # -- Observability --
     prometheus:
       enabled: true

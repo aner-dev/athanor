@@ -12,7 +12,11 @@ spec:
     name: cnpg-oci-chart
     namespace: flux-system
   install:
+    crds: CreateReplace
     createNamespace: false
+  upgrade:
+    crds: CreateReplace
+
     # --- Helm Values Configuration ---
   values:
     # controller instances

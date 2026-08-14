@@ -1,0 +1,51 @@
+#!/usr/bin/env bash
+#MISE description="Sync Flux GitRepository target with current worktree branch or reset to main"
+
+set -euo pipefail
+
+ACTION="${1:-switch}"
+BRANCH_NAME="${2:-$(git rev-parse --abbrev-ref HEAD 2>/dev/null || echo "main")}"
+
+if ! kubectl cluster-info >/dev/null 2>&1; then
+  echo "❌ [Error] Cannot reach Kubernetes cluster. Skipping Flux patch."
+  exit 1
+fi
+
+TARGET_BRANCH="main"
+if [ "$ACTION" = "switch" ] && [ "$BRANCH_NAME" != "HEAD" ]; then
+  TARGET_BRANCH="$BRANCH_NAME"
+fi
+
+# Step 1: Ensure upstream tracking branch exists remotely
+if ! git ls-remote --exit-code --heads origin "$TARGET_BRANCH" >/dev/null 2>&1; then
+  echo "↻ [Mise] Publishing '$TARGET_BRANCH' to origin..."
+  git push -u origin "$TARGET_BRANCH"
+fi
+
+echo "↻ [Mise] Patching Flux GitRepository target to '$TARGET_BRANCH'..."
+
+# Step 2: Cleanly patch spec.ref in Kubernetes
+if kubectl patch gitrepository flux-system -n flux-system \
+  --type=merge \
+  -p "{\"spec\":{\"ref\":{\"branch\":\"${TARGET_BRANCH}\",\"name\":null}}}" >/dev/null; then
+  echo "✔ [Mise] GitRepository patched successfully."
+else
+  echo "❌ [Error] Failed to patch GitRepository resource."
+  exit 1
+fi
+
+# Step 3: Reconcile Source Git and Cascade to Root Kustomization
+echo "↻ [Mise] Triggering Flux source reconciliation..."
+if flux reconcile source git flux-system --timeout=45s; then
+  ACTIVE_REF=$(kubectl get gitrepository flux-system -n flux-system -o jsonpath='{.spec.ref.branch}')
+  ACTIVE_SHA=$(kubectl get gitrepository flux-system -n flux-system -o jsonpath='{.status.artifact.revision}')
+  echo "✔ [Mise] Flux Source synced!"
+  echo "  └─ Branch: '$ACTIVE_REF'"
+  echo "  └─ Revision: '$ACTIVE_SHA'"
+
+  echo "↻ [Mise] Triggering downstream Kustomization sync..."
+  flux reconcile kustomization flux-system -n flux-system --timeout=1m || true
+else
+  echo "⚠️ [Warning] Flux reconciliation timed out or returned non-zero status."
+  exit 1
+fi

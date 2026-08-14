@@ -11,11 +11,14 @@ spec:
     kind: OCIRepository
     name: cilium-oci-chart
     namespace: flux-system
+
   install:
+    crds: CreateReplace
     createNamespace: false
     remediation:
       retries: 3
   upgrade:
+    crds: CreateReplace
     remediation:
       retries: 3
   # --- Helm Values ---

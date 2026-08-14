@@ -13,18 +13,17 @@ spec:
         kind: HelmRepository
         name: longhorn-helm-chart
         namespace: flux-system
-
+  install:
+    crds: CreateReplace
+    createNamespace: false
+  upgrade:
+    crds: CreateReplace
   interval: 1h
 
   driftDetection:
     mode: enabled
 
-  install:
-    createNamespace: false
-    crds: Skip
-  upgrade:
-    crds: Skip
-
+  # -- Helm Values --
   values:
     networkPolicies:
       enabled: false

@@ -6,7 +6,7 @@ metadata:
 spec:
   secretName: athanor-internal-wildcard-tls
   duration: 2160h
-  renewBeforePercentage: 33
+  renewBefore: 720h
 
   secretTemplate:
     annotations:
@@ -15,9 +15,9 @@ spec:
       networking.athanor.io/type: internal-wildcard-tls
 
   issuerRef:
-    name: mkcert-local-ca
-    kind: ClusterIssuer
     group: cert-manager.io
+    kind: ClusterIssuer
+    name: local-mkcert-ca-issuer
 
   dnsNames:
     - "athanor.local"

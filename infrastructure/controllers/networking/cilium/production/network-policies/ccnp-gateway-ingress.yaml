@@ -8,7 +8,7 @@ metadata:
 spec:
   description: "Allow Cilium Gateway API proxies to forward traffic to opted-in workloads"
 
-  # Target backend pods whose parent Namespace has opted into Gateway ingress (ADR-0013 compliant)
+  # Target backend pods whose parent Namespace has opted into Gateway ingress
   endpointSelector:
     matchExpressions:
       - key: io.cilium.k8s.namespace.labels.athanor.io/ingress-gateway

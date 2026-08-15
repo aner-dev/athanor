@@ -18,6 +18,8 @@ spec:
 
   # -- Helm Values --
   values:
+    replicaCount: 1
+
     priorityClassName: "infra-foundation"
 
     # 1. Global Block Configuration (Inherited by ALL chart resources)
@@ -43,6 +45,9 @@ spec:
     # -- VM Operator Configuration --
     victoria-metrics-operator:
       enabled: true
+      crds:
+        enabled: true
+        plain: false # <--- Critical: Renders CRDs as templates so Flux/Helm handles them directly
       replicaCount: 1
       priorityClassName: "infra-foundation"
 
@@ -85,9 +90,6 @@ spec:
           maxSurge: 1
           maxUnavailable: 0
 
-      crds:
-        enabled: false
-
       serviceMonitor:
         enabled: true
 
@@ -122,10 +124,6 @@ spec:
 
     syncJob:
       enabled: true
-
-    installCRDs: false
-    createNamespace: false
-    replicaCount: 1
 
     alertmanager:
       enabled: false

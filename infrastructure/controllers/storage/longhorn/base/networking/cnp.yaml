@@ -1,48 +1,45 @@
 apiVersion: cilium.io/v2
-kind: CiliumClusterwideNetworkPolicy
+kind: CiliumNetworkPolicy
 metadata:
-  name: longhorn-infrastructure-baseline
+  name: cnp-longhorn-intra
+  namespace: longhorn-system
+  labels:
+    app.kubernetes.io/component: "security-policy"
+    athanor.io/network-zone: "infra"
 spec:
-  description: "Global eBPF policy securing Longhorn storage engine and replication"
-  endpointSelector:
-    matchLabels:
-      io.cilium.k8s.namespace.labels/kubernetes.io/metadata.name: longhorn-system
-
-  # --- INGRESS RULES ---
+  description: "Baseline policy permitting unrestricted intra-namespace traffic within longhorn-system."
+  endpointSelector: {}
   ingress:
-    # 1. Allow full intra-namespace communication within longhorn-system
     - fromEndpoints:
-        - matchExpressions:
-            - key: io.kubernetes.pod.namespace
-              operator: In
-              values: ["longhorn-system"]
-
-    # 2. Allow Host/Node (Kubelet & iSCSI Initiator) to reach Instance Managers
-    - fromEntities:
-        - host
-        - remote-node
-
-    # 3. Allow Storage Consumer Namespaces (labeled with athanor.io/storage-consumer: "true")
-    - fromEndpoints:
-        - matchExpressions:
-            - key: io.cilium.k8s.namespace.labels/athanor.io/storage-consumer
-              operator: In
-              values: ["true"]
-
-  # --- EGRESS RULES ---
+        - {} # Allows ingress from all endpoints in longhorn-system
   egress:
-    # 1. Allow full intra-namespace communication within longhorn-system
     - toEndpoints:
-        - matchExpressions:
-            - key: io.kubernetes.pod.namespace
-              operator: In
-              values: ["longhorn-system"]
+        - {} # Allows egress to all endpoints in longhorn-system
 
-    # 2. Allow communication to Host / Node entities for block device mounting
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: cnp-longhorn-external
+  namespace: longhorn-system
+  labels:
+    app.kubernetes.io/component: "security-policy"
+    athanor.io/network-zone: "infra"
+spec:
+  description: "Egress rules for Host iSCSI socket access and RustFS S3 backupstore."
+  endpointSelector: {}
+  egress:
+    # Host entities (Required for host-level iSCSI target communication)
     - toEntities:
         - host
-        - remote-node
 
-    # 3. Allow K8s API Server for CSI volume controller operations
-    - toEntities:
-        - kube-apiserver
+    # RustFS Cross-Namespace Backup Egress
+    - toEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: rustfs
+      toPorts:
+        - ports:
+            - port: "9000"
+              protocol: TCP
+            - port: "443"
+              protocol: TCP

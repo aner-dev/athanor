@@ -13,8 +13,9 @@ spec:
     # 1. Egress to OpenBao PKI (In-Cluster)
     - toEndpoints:
         - matchLabels:
-            app.kubernetes.io/name: openbao # Matches your OpenBao pod labels
-            io.kubernetes.pod.namespace: openbao-system
+            app.kubernetes.io/name: openbao
+            io.kubernetes.pod.namespace: openbao
+            athanor.io/role: "vault"
       toPorts:
         - ports:
             - port: "8200"

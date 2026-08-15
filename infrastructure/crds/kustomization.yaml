@@ -2,13 +2,8 @@
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
-  - cert-manager
-  - cilium
-  - cloudnative-pg
-  - external-secrets
   - external-snapshotter
   - gateway-api
-  - longhorn
-  - victoriametrics
   - flux-operator
   - ./system/priority-classes.yaml
+  - ./system/namespace-kube-system.yaml

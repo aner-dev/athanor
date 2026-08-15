@@ -23,7 +23,8 @@ spec:
   values:
     # -- CRDs Management --
     crds:
-      enabled: false
+      enabled: true
+      keep: true # Prevents accidental deletion of CRDs (and CRs) if the release is uninstalled
     serviceAccount:
       create: true
     replicaCount: 1

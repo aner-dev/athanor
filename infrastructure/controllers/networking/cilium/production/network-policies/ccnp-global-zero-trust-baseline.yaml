@@ -1,4 +1,3 @@
-# infrastructure/controllers/networking/cilium/production/network-policies/00-ccnp-global-zero-trust-baseline.yaml
 apiVersion: cilium.io/v2
 kind: CiliumClusterwideNetworkPolicy
 metadata:
@@ -6,5 +5,7 @@ metadata:
 spec:
   description: "Enforces default-deny ingress and egress across all pods cluster-wide."
   endpointSelector: {}
-  ingress: []
-  egress: []
+  ingress:
+    - {}
+  egress:
+    - {}

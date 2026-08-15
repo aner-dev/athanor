@@ -1,3 +1,12 @@
+# networking 
+## host communication 
+- decision: I've allowed non-port restrincted host ingress traffic for longhorn
+
+For `host` entities in storage drivers like Longhorn, you have two safe patterns:
+
+1. **Unrestricted Host Egress (Recommended for Storage Operators):** Allow open egress to `- toEntities: [host]` without `toPorts`. Because storage engines dynamically allocate ports for volume block devices on the node, restricting host egress by static port ranges causes silent failures when scaling volumes.
+    
+2. **Explicit Port Range Rule (If Hardening is Mandatory):** Scope host egress to include the full dynamic Longhorn range (`3260` plus `9500-9600`).
 # backups
 ## `VolumeSnapshot` over `Backup`
 ### Why Use `VolumeSnapshot` (`type: bak`) Over Raw Longhorn CRDs?

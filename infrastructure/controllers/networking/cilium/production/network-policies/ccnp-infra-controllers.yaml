@@ -22,11 +22,12 @@ spec:
           - longhorn-system
           - velero
           - stakater-reloader
-          - headscale-operator
-          - blocky
           - victoriametrics
           - blackbox-exporter
           - node-exporter
+          - rustfs
+          #TODO: - blocky? <- ?
+          #- headscale-operator
       - key: k8s-app
         operator: NotIn
         values:

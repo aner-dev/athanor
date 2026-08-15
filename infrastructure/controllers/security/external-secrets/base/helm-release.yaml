@@ -174,11 +174,12 @@ spec:
             group: cert-manager.io
             kind: ClusterIssuer
             name: local-mkcert-ca-issuer
+            #
       # -- Resource Management --
       resources:
-        requests:
-          cpu: "10m"
-          memory: "32Mi"
         limits:
-          cpu: "50m"
-          memory: "64Mi"
+          cpu: 100m
+          memory: 128Mi
+        requests:
+          cpu: 10m
+          memory: 32Mi

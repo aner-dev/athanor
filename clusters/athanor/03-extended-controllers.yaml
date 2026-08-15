@@ -1,0 +1,26 @@
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: layer-03-extended-controllers
+  namespace: flux-system
+spec:
+  interval: 15m
+  retryInterval: 2m
+  prune: true
+  wait: true
+  timeout: 5m
+  path: ./infrastructure/controllers/extended
+  dependsOn:
+    - name: layer-02-core-system
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+  decryption:
+    provider: sops
+    secretRef:
+      name: sops-age
+  healthChecks:
+    - apiVersion: apps/v1
+      kind: Deployment
+      name: external-secrets-webhook
+      namespace: external-secrets

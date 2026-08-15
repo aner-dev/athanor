@@ -5,6 +5,7 @@ resources:
   - ./sources/codeberg-git.yaml
   - flux-system
   - 01-crds.yaml
-  - 02-controllers.yaml
-  - 03-configs.yaml
-  - 04-applications.yaml
+  - 02-controllers-core.yaml
+  - 03-controllers-extended.yaml
+  - 04-configs.yaml
+  - 05-applications.yaml

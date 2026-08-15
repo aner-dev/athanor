@@ -11,7 +11,7 @@ spec:
   timeout: 5m
   path: ./infrastructure/controllers/extended
   dependsOn:
-    - name: layer-02-core-system
+    - name: layer-02-controllers-core
   sourceRef:
     kind: GitRepository
     name: flux-system

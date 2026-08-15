@@ -1,7 +1,7 @@
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
 metadata:
-  name: layer-04-apps
+  name: layer-05-apps
   namespace: flux-system
 spec:
   interval: 15m
@@ -11,7 +11,7 @@ spec:
   timeout: 5m
   path: ./apps
   dependsOn:
-    - name: layer-03-configs
+    - name: layer-04-configs
   sourceRef:
     kind: GitRepository
     name: flux-system

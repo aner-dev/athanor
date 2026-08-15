@@ -1,7 +1,7 @@
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
 metadata:
-  name: layer-02-core-system
+  name: layer-02-controllers-core
   namespace: flux-system
 spec:
   interval: 15m

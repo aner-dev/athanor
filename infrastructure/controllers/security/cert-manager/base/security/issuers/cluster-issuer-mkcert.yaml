@@ -4,5 +4,4 @@ metadata:
   name: local-mkcert-ca-issuer
 spec:
   ca:
-    # This must match exactly the name of the secret you just encrypted
     secretName: mkcert-root-ca-secret

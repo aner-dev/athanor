@@ -6,12 +6,10 @@ metadata:
 spec:
   targetNamespace: blackbox-exporter
   interval: 15m
-
   chartRef:
     kind: OCIRepository
     name: blackbox-exporter-oci-chart
     namespace: flux-system
-
   # -- Helm Values --
   values:
     installCRDs: false
@@ -80,8 +78,6 @@ spec:
       enabled: false # Handled via Stakater controller loop
     # --- Agnostic Global Layer (Applies to all resources: Deployments, Services, ConfigMaps, Pods) ---
     commonLabels:
-      # --- 1. Identity Layer ---
-      app.kubernetes.io/name: blackbox-exporter
       app.kubernetes.io/instance: blackbox-exporter
       app.kubernetes.io/component: exporter
       app.kubernetes.io/part-of: athanor-core

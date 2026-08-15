@@ -1,7 +1,7 @@
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:
-  name: cert-manager
+  name: cert-manager-hr
   namespace: cert-manager
 spec:
   targetNamespace: cert-manager
@@ -19,83 +19,55 @@ spec:
   upgrade:
     crds: CreateReplace
 
-  # -- Helm Values --
   values:
-    # -- CRDs Management --
     crds:
       enabled: true
-      keep: true # Prevents accidental deletion of CRDs (and CRs) if the release is uninstalled
+      keep: true
     serviceAccount:
       create: true
     replicaCount: 1
-    podDisruptionBudget: # Pod Disruption Budget is unnecessary for single-node / replicaCount: 1
+    podDisruptionBudget:
       enabled: false
-    # Deployment update strategy (Left empty to inherit k8s RollingUpdate defaults)
     strategy: {}
 
-    enableCertificateOwnerRef: true # Automatically clean up generated TLS Secrets when Certificate CRDs are deleted
+    enableCertificateOwnerRef: true
 
-    # Controller Structured Configuration
     config:
       apiVersion: controller.config.cert-manager.io/v1alpha1
       kind: ControllerConfiguration
-      # Enable Gateway API controller integration
-      # this doesn't create any gateway API resource automatically or under the hood
-      # it just signals cert-manager to look for relevant Gateway API configuration keys/options.
       gatewayAPI:
         enabled: true
       featureGates:
         ServerSideApply: true
 
-    # NOTE: Explicit recursive nameservers configured using privacy-focused, non-Big-Tech providers.
-    # cert-manager requires standard UDP/TCP DNS on port 53 (DoH URLs are not supported here).
-    # I use Quad9 and Mullvad directly over port 53 to bypass local Blocky caching/overrides
-    # while adhering to privacy-oriented DNS routing.
-    # ✅ CORRECT (YAML List)
     dns01RecursiveNameservers: "9.9.9.9:53,149.112.112.112:53,194.242.2.4:53"
     dns01RecursiveNameserversOnly: true
-    #TODO: do a brief recap about this. Though `false` seems optimal.
-
     disableAutoApproval: false
 
     global:
-      # -- RBAC & Security Boundaries --
       rbac:
         create: true
-        aggregateClusterRoles: false # Disable auto-binding to default k8s admin/edit roles
+        aggregateClusterRoles: false
       priorityClassName: "infra-operations"
-      # Governance / Global Labels (Applied to all created resources)
+      # Cleaned up: Only pass custom organizational metadata to internal rendered pods/services
       commonLabels:
-        athanor.io/environment: "lab"
+        athanor.io/environment: "production"
         athanor.io/criticality: "tier-1"
         athanor.io/owner: "aner"
-        app.kubernetes.io/managed-by: "flux"
-        app.kubernetes.io/part-of: "cert-manager"
 
-      # Logging Configuration
-      #NOTE: (Troubleshooting & Debugging): Default is 2 (Info). Increase to 6 (Trace/Debug) when diagnosing
-      # OpenBao PKI authentication failures, webhook timeout drops, or renewal reconciliation errors.
       logLevel: 2
 
-    # -- Core Controller (Layer 1 + Layer 3A Labels) --
+    # -- Core Controller --
     podLabels:
-      app.kubernetes.io/name: "cert-manager"
       app.kubernetes.io/component: "controller"
-      app.kubernetes.io/part-of: "cert-manager"
       athanor.io/role: "operator"
       athanor.io/network-zone: "infra"
-      athanor.io/allow-apiserver-egress: "true"
-      #NOTE: the controller pod DOESN'T require `ingress` traffic for the k8s-apiserver
 
-    # -- Security --
-
-    # Pod-level Security Context
     securityContext:
       runAsNonRoot: true
       seccompProfile:
         type: RuntimeDefault
 
-    # Container-level Security Context (Restricted PSS)
     containerSecurityContext:
       allowPrivilegeEscalation: false
       capabilities:
@@ -103,7 +75,6 @@ spec:
           - ALL
       readOnlyRootFilesystem: true
 
-    # Resource management
     resources:
       requests:
         cpu: 10m
@@ -112,7 +83,7 @@ spec:
         cpu: 100m
         memory: 128Mi
 
-    # -- Webhook Component --
+    # -- Webhook --
     webhook:
       replicaCount: 1
       serviceAccount:
@@ -120,9 +91,7 @@ spec:
         automountServiceAccountToken: true
 
       podLabels:
-        app.kubernetes.io/name: "cert-manager-webhook"
         app.kubernetes.io/component: "webhook"
-        app.kubernetes.io/part-of: "cert-manager"
         athanor.io/role: "operator"
         athanor.io/network-zone: "infra"
 
@@ -134,7 +103,6 @@ spec:
           cpu: 50m
           memory: 64Mi
 
-      # Hardening: Enforce Restricted PSS
       securityContext:
         runAsNonRoot: true
         seccompProfile:
@@ -146,16 +114,13 @@ spec:
             - ALL
         readOnlyRootFilesystem: true
 
-    # -- CA Injector Component --
+    # -- CA Injector --
     cainjector:
       replicaCount: 1
       podLabels:
-        app.kubernetes.io/name: "cert-manager-cainjector"
         app.kubernetes.io/component: "cainjector"
-        app.kubernetes.io/part-of: "cert-manager"
         athanor.io/role: "operator"
         athanor.io/network-zone: "infra"
-        athanor.io/allow-apiserver-egress: "true" # it only needs egress, not ingress
       serviceAccount:
         create: true
         automountServiceAccountToken: true
@@ -166,7 +131,6 @@ spec:
         limits:
           cpu: 50m
           memory: 64Mi
-      # HARDENING: Explicitly apply security context
       securityContext:
         runAsNonRoot: true
         seccompProfile:
@@ -181,7 +145,6 @@ spec:
     startupapicheck:
       enabled: false
 
-    # -- Observability --
     prometheus:
       enabled: true
       podmonitor:

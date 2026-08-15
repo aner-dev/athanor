@@ -19,12 +19,3 @@ spec:
     provider: sops
     secretRef:
       name: sops-age
-  healthChecks:
-    - apiVersion: apps/v1
-      kind: Deployment
-      name: cert-manager-webhook
-      namespace: cert-manager
-    - apiVersion: apps/v1
-      kind: Deployment
-      name: cilium-operator
-      namespace: kube-system

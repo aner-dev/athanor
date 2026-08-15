@@ -4,6 +4,7 @@ kind: Kustomization
 resources:
   - repository-oci.yaml
   - helm-release.yaml
+  - namespace.yaml
   - networking
   - observability
 

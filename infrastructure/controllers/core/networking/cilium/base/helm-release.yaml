@@ -118,7 +118,7 @@ spec:
       # -- SecretsNamespace is the namespace in which envoy SDS will retrieve TLS secrets from.
       # enabled by default, but explicitly declared here to remember this relevant feature.
       secretsNamespace:
-        create: true
+        create: false
         name: cilium-secrets
         sync: true
     # --- L2 announcements ---
@@ -218,7 +218,7 @@ spec:
         format: "[%Y-%m-%d %T.%e][%t][%l][%n] [%g:%#] %v"
       prometheus:
         enabled: true
-        port: 9964
+        port: "9964"
         serviceMonitor:
           enabled: false
     # Hubble (Observability)
@@ -350,7 +350,8 @@ spec:
       # -- Hubble UI --
       ui:
         enabled: true
-        standalone: false # deploy hubble UI in `integrated mode`
+        standalone:
+          enabled: false # deploy hubble UI in `integrated mode`
         # Top-level Deployment labels
         labels:
           app.kubernetes.io/name: "hubble-ui"
@@ -469,7 +470,7 @@ spec:
           install:
             enabled: true
             namespace: cilium-spire
-            existingNamespace: false
+            existingNamespace: true
 
             # -- Spire Agent Configuration --
             agent:
@@ -563,6 +564,7 @@ spec:
 
               dataStorage:
                 enabled: false # Switched to in-memory storage for local dev lab
+
               # Set explicit SPIRE server address for Cilium Operator
               serverAddress: "spire-server.cilium-spire.svc:8081"
               trustDomain: spiffe.cilium

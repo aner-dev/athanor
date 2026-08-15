@@ -15,6 +15,13 @@ By setting `authentication.mutual.spire.install.server.dataStorage.enabled: fals
     
 - **Zero Overhead:** Short-lived SVIDs are intended to rotate continuously (often hourly). Storing registration entries in memory adds negligible boot latency during your daily shutdown routine and avoids unnecessary NVMe write cycles or Longhorn volume attaches during initial system bring-up.
 -
+### re-rationale about this to confirm the decision 
+- **The Dependency Loop is Real:** If SPIRE depends on Longhorn for persistent storage (`ReadWriteOnce` / `ReadWriteMany`), and Longhorn pods require Cilium eBPF CNI and SPIRE mTLS identities to communicate across the pod network, your cluster will fail to bootstrap from a cold reboot.
+    
+- **Why In-Memory is Superior Here:** SPIRE SVIDs (X.509 certificates) are ephemeral by design (often expiring in 1–12 hours). On a daily single-node shutdown, all workload pods restart anyway. When the node boots, SPIRE re-attests the Cilium Agent via the local node/K8s API, generates a new CA root in RAM, and issues fresh SVIDs immediately.
+    
+- **Is Persistent Storage "More Powerful"?** No. In enterprise multi-node clusters, external storage (or a distributed HA database like MySQL/PostgreSQL) is only used so that when _one_ SPIRE server pod dies, the secondary replica doesn't lose the registration database. In a single-node setup (`athanor`), if the node goes down, everything goes down. Adding storage adds NVMe write churn and boot complexity with zero operational gain.
+
 
 # Cilium Component Architecture & Network Policy Rationale
 

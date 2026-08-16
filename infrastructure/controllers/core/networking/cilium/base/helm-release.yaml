@@ -333,10 +333,10 @@ spec:
             enabled: false # Let Traefik/Gateway handle public TLS
         # -- Hubble Relay Service Observability --
         prometheus:
-          enabled: true
+          enabled: true # expose `metrics/` HTTP server
           port: 9966
           serviceMonitor:
-            enabled: true # Required for VictoriaMetrics to auto-discover the target
+            enabled: false # not required, I just need the `metrics/` exposed.
         # -- Hubble Relay Service Debugging Tools --
         gops:
           enabled: true

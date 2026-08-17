@@ -111,11 +111,8 @@ spec:
     operator:
       replicas: 1
       podLabels:
-        app.kubernetes.io/name: "cilium-operator"
         app.kubernetes.io/component: "operator"
-        app.kubernetes.io/part-of: "cilium"
         athanor.io/role: "cni-operator"
-        athanor.io/allow-apiserver-egress: "true"
       priorityClassName: "infra-foundation"
       dnsPolicy: ClusterFirstWithHostNet
       updateStrategy:
@@ -214,9 +211,7 @@ spec:
             cpu: 50m
             memory: 64Mi
         podLabels:
-          app.kubernetes.io/name: "hubble-relay"
           app.kubernetes.io/component: "relay-server"
-          app.kubernetes.io/part-of: "cilium"
           athanor.io/role: "operator"
         podDisruptionBudget:
           enabled: true
@@ -269,15 +264,11 @@ spec:
         standalone:
           enabled: false
         labels:
-          app.kubernetes.io/name: "hubble-ui"
           app.kubernetes.io/instance: "cilium-production"
-          app.kubernetes.io/part-of: "cilium"
           athanor.io/role: "observability"
           athanor.io/owner: "aner"
         podLabels:
-          app.kubernetes.io/name: "hubble-ui"
           app.kubernetes.io/component: "ui"
-          app.kubernetes.io/part-of: "cilium"
           athanor.io/role: "observability"
           athanor.io/owner: "aner"
         podDisruptionBudget:
@@ -298,9 +289,7 @@ spec:
           type: ClusterIP
           annotations: {}
           labels:
-            app.kubernetes.io/name: "hubble-ui"
             app.kubernetes.io/component: "ui-service"
-            app.kubernetes.io/part-of: "cilium"
             athanor.io/role: "observability"
             athanor.io/owner: "aner"
         backend:
@@ -351,9 +340,7 @@ spec:
                 create: true
                 name: spire-agent
               labels:
-                app.kubernetes.io/name: "spire-agent"
                 app.kubernetes.io/component: "identity-agent"
-                app.kubernetes.io/part-of: "cilium"
                 athanor.io/role: "networking"
                 athanor.io/owner: "aner"
                 athanor.io/scrape-target: "pod"
@@ -368,9 +355,7 @@ spec:
             server:
               priorityClassName: "infra-foundation"
               labels:
-                app.kubernetes.io/name: "spire-server"
                 app.kubernetes.io/component: "identity-server"
-                app.kubernetes.io/part-of: "cilium"
                 athanor.io/role: "networking"
                 athanor.io/owner: "aner"
                 athanor.io/allow-apiserver-egress: "true"
@@ -388,9 +373,7 @@ spec:
               service:
                 type: ClusterIP
                 labels:
-                  app.kubernetes.io/name: "spire-server"
                   app.kubernetes.io/component: "identity-server"
-                  app.kubernetes.io/part-of: "cilium"
                   athanor.io/role: "networking"
                   athanor.io/owner: "aner"
                   athanor.io/scrape-target: "service"

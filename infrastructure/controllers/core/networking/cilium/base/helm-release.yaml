@@ -21,6 +21,7 @@ spec:
     crds: CreateReplace
     remediation:
       retries: 3
+
   # --- Helm Values ---
   values:
     # --- Cluster name ---
@@ -37,7 +38,6 @@ spec:
     # -- Cilium Agent Labeling --
     podLabels:
       athanor.io/role: "agent"
-      athanor.io/network-zone: "infra"
     # --- Cilium Agent Observability ---
     prometheus:
       enabled: true
@@ -73,25 +73,13 @@ spec:
       l7:
         backend: disabled
     # --- Security Relevant Labels ---
-    # Signalling the eBPF agent which prefixes to use for identity hashing.
-    # Inclusive whitelist: Only these prefixes are used for identity hashing.
-    # Periods must be escaped (\\.) to match literal domain dots in regex.
     labels: "io\\.kubernetes\\.pod\\.namespace app\\.kubernetes\\.io/name app\\.kubernetes\\.io/part-of athanor\\.io/network-zone athanor\\.io/role athanor\\.io/allow-apiserver-egress"
     # --- Policy Logic  ---
     kubeProxyReplacement: true
-    # NOTE: (Migration Guard) When migrating this cluster to Talos Linux,
-    # auto-lookup will fail due to the way Talos handles internal routing layers.
-    # You must explicitly uncomment and define the KubePrism endpoints below:
-    # k8sServiceHost: "localhost"
-    # k8sServicePort: "7445"
     policyEnforcementMode: "default" # temporal, "always" mode is the ideal state
     policyDenyResponse: "icmp" # avoid dropping packets silently; communication feedback loop logic
-    #NOTE: cilium's docs wars about having ICMP traffic enabled in the cluster (test & inspect this when running cilium)
     enablePolicy: "default"
     # --- Lifecycle Tuning ---
-    # Overriding the aggressive upstream default of 1s.
-    # Gives the agent enough time to dump its connection tracking tables
-    # to host storage, ensuring zero packet drops on our single node during upgrades.
     terminationGracePeriodSeconds: 15
     # --- IPAM / Networking ---
     ipam:
@@ -99,8 +87,6 @@ spec:
       operator:
         clusterPoolIPv4PodCIDRList: ["10.42.0.0/16"]
         clusterPoolIPv4MaskSize: 16
-        # This Allocates the entire /16 CIDR (65,534 available pod IPs) to the single node
-        # instead of capping it at a default /24 (254 IPs per node allocation block).
     routingMode: native # non-UDP encapsulation for pod-to-pod connectivity on `eth0`
     autoDirectNodeRoutes: true # make all the nodes of the cluster network of pods and its CIDRs
     ipv4NativeRoutingCIDR: "10.42.0.0/16"
@@ -115,8 +101,6 @@ spec:
         enabled: true # Directly binds Envoy ingress listeners to the host PC's network stack
         nodes:
           matchLabels: {}
-      # -- SecretsNamespace is the namespace in which envoy SDS will retrieve TLS secrets from.
-      # enabled by default, but explicitly declared here to remember this relevant feature.
       secretsNamespace:
         create: false
         name: cilium-secrets
@@ -149,7 +133,6 @@ spec:
       # --- Overriding Multi-Node Anti-Affinity Rules ---
       affinity: {} # <-- CRITICAL: Nullifying this prevents upgrade deadlocks on a single node
       topologySpreadConstraints: []
-      # required so the operator can always bind to the control plane node
       nodeSelector:
         kubernetes.io/os: linux
       tolerations:
@@ -161,15 +144,7 @@ spec:
           operator: Exists
         - key: "node.cloudprovider.kubernetes.io/uninitialized"
           operator: Exists
-      # -- cilium-operator resource limits & requests
-      # ref: https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/
       resources: {}
-      #   limits:
-      #     cpu: 1000m
-      #     memory: 1Gi
-      #   requests:
-      #     cpu: 100m
-      #     memory: 128Mi
       prometheus:
         enabled: true
         port: 9963
@@ -177,41 +152,32 @@ spec:
         serviceMonitor:
           enabled: false # Kept false to avoid creating unused Prometheus CRDs
 
-    # -- Host Firewall --
-    # hostFirewall:
-    #   enabled: true
-
     # --- eBPF Config (datapath rules) ---
     bpf:
       preallocateMaps: true
       masquerade: true # Tells Cilium HOW to masquerade (using native eBPF)
       hostLegacyRouting: false # Bypasses netfilter/iptables host stack for raw eBPF speed
       tproxy: true # Optimizes L7 proxy rules via native eBPF routing
-      # NOTE: Set to 'maximum' to mitigate high CPU overhead from heavy 'arr' torrent workloads.
-      # DEBUG: If troubleshooting dropped packets or network policies in Hubble, temporarily
-      # lower this to 'medium' to restore granular flow telemetry.
       monitorAggregation: maximum
     # --- Global Masquerade Switch ---
     enableIPv4Masquerade: true # Tells Cilium WHAT to masquerade (turns on IPv4 SNAT globally)
     # --- Fragment Handling & Torrent Optimizations ---
-    # Self-documenting flags protecting high-concurrency UDP workloads (Arr Stack/DHT)
     fragmentTracking: true # <-- Global root variable to lock in tracing
     # --- Performance Tuning ---
     k8sClientRateLimit:
-      qps: 20 # queries (requests) per second done by the cilium agent to the K8s API server
-      burst: 40 # Burst: maximum number of requests allowed in a sudden spike
+      qps: 20
+      burst: 40
       operator:
-        qps: 50 # Cilium Operator baseline requests/sec to K8s API
-        burst: 100 # Cilium Operator burst threshold
+        qps: 50
+        burst: 100
 
-    # Optional: Setting extra daemon configurations explicitly as a top-level block helper
     extraConfig:
-      bpf-fragments-map-max: "8192" # <-- Protects heavy P2P/DHT scaling overhead
+      bpf-fragments-map-max: "8192"
 
     # --- Service Mesh ---
     l7Proxy: true
 
-    # Envoy proxy (Gateway API kind: Gateway resource)
+    # Envoy proxy
     envoy:
       enabled: true
       log:
@@ -224,10 +190,7 @@ spec:
     # Hubble (Observability)
     hubble:
       enabled: true
-      #NOTE: `arr stack`
-      # Expanded ring buffer capacity for P2P/torrent traffic spikes
       eventBufferCapacity: "16383"
-      # -- TLS configuration for Hubble --
       tls:
         enabled: true
         auto:
@@ -237,15 +200,9 @@ spec:
             group: cert-manager.io
             kind: ClusterIssuer
             name: local-mkcert-ca-issuer
-      # --- Tactical Control-Plane Debugging ---
-      # Emits K8s v1.Events directly onto Pod objects when network policies or auth drop packets.
-      # UTILITY: Allows instant 'kubectl describe pod <name>' debugging without needing external log tools.
       dropEventEmitter:
         enabled: false
-        # --- Minimum time between emitting same events.
         interval: 2m
-        # --- Drop reasons to emit events for.
-        # ref: https://docs.cilium.io/en/stable/_api/v1/flow/README/#dropreason
         reasons:
           - auth_required
           - policy_denied
@@ -258,24 +215,19 @@ spec:
           - flow
           - icmp
           - http
-        enableOpenMetrics: true # Highly recommended for modern Prometheus/VM configurations
+        enableOpenMetrics: true
         port: 9965
         tls:
           enabled: true
-          # mtls is left disabled to keep monitoring scrapes straightforward
           mtls:
             enabled: false
-        # -- Annotations to be added to hubble-metrics service.
-        serviceAnnotations: {} #TODO: pending
+        serviceAnnotations: {}
         serviceMonitor:
           enabled: false
-      # Hubble is listening on port 4244.
       listenAddress: ":4244"
-      # -- Hubble Peer Service --
       peerservice:
         targetport: 4244
         clusterdomain: cluster.local
-      # -- Hubble Relay Service --
       relay:
         enabled: true
         replicas: 1
@@ -292,17 +244,15 @@ spec:
           app.kubernetes.io/component: "relay-server"
           app.kubernetes.io/part-of: "cilium"
           athanor.io/role: "operator"
-          athanor.io/network-zone: "infra"
         podDisruptionBudget:
           enabled: true
-          maxUnavailable: 1 # Because I only have 1 replica, this allows maintenance without blocking node drains permanently.
+          maxUnavailable: 1
         priorityClassName: "infra-foundation"
         terminationGracePeriodSeconds: 30
         updateStrategy:
           type: RollingUpdate
           rollingUpdate:
             maxUnavailable: 1
-        # -- Relay Pod Security --
         podSecurityContext:
           fsGroup: 65532
           seccompProfile:
@@ -322,37 +272,28 @@ spec:
           type: ClusterIP
         listenHost: ""
         listenPort: "4245"
-        # -- Relay TLS --
         tls:
-          # Let Cilium handle the internal back-end mTLS automatically
-          # via the global hubble.tls.auto.enabled: true flag.
-          # I leave these empty to avoid manual secret management.
           client:
-            existingSecret: "" # Left empty; auto-provisioned by cert-manager
+            existingSecret: ""
           server:
-            enabled: false # Let Traefik/Gateway handle public TLS
-        # -- Hubble Relay Service Observability --
+            enabled: false
         prometheus:
-          enabled: true # expose `metrics/` HTTP server
+          enabled: true
           port: 9966
           serviceMonitor:
-            enabled: false # not required, I just need the `metrics/` exposed.
-        # -- Hubble Relay Service Debugging Tools --
+            enabled: false
         gops:
           enabled: true
           port: 9893
         pprof:
-          enabled: false # Keep off for security and performance
-        # -- Hubble Relay Service Logs --
+          enabled: false
         logOptions:
           format: "json"
           level: "info"
-      # -- Hubble UI --
       ui:
         enabled: true
         standalone:
-          enabled: false # deploy hubble UI in `integrated mode`
-        # Top-level Deployment labels
+          enabled: false
         labels:
           app.kubernetes.io/name: "hubble-ui"
           app.kubernetes.io/instance: "cilium-production"
@@ -361,36 +302,28 @@ spec:
           athanor.io/environment: "production"
           athanor.io/criticality: "tier-1"
           athanor.io/owner: "aner"
-        # Pod-level labels (Crucial for Cilium Endpoint Identity & CNP targeting!)
         podLabels:
-          # Identity Layer
           app.kubernetes.io/name: "hubble-ui"
           app.kubernetes.io/component: "ui"
           app.kubernetes.io/part-of: "cilium"
           athanor.io/role: "observability"
-          # Security & Governance Layer
           athanor.io/environment: "production"
           athanor.io/criticality: "tier-1"
           athanor.io/owner: "aner"
-          athanor.io/network-zone: "infra"
-        # PodDisruptionBudget: Disabled for single-node cluster (athanor)
         podDisruptionBudget:
           enabled: false
-        rollOutPods: false # Roll out Hubble-ui pods automatically when configmap is updated.
+        rollOutPods: false
         replicas: 1
         baseUrl: "/"
         tls:
           client:
-            existingSecret: "" # Left empty; auto-provisioned by cert-manager
-        # -- Node Configuration --
+            existingSecret: ""
         affinity: {}
         topologySpreadConstraints: []
         nodeSelector:
           kubernetes.io/os: linux
         tolerations: []
-        # -- hubble UI priority class --
         priorityClassName: "infra-operations"
-        # -- Hubble UI Service --
         service:
           type: ClusterIP
           annotations: {}
@@ -401,18 +334,14 @@ spec:
             athanor.io/environment: "production"
             athanor.io/criticality: "tier-1"
             athanor.io/role: "observability"
-            athanor.io/network-zone: "infra"
             athanor.io/owner: "aner"
-        # -- Hubble UI Backend Container --
         backend:
           securityContext:
             allowPrivilegeEscalation: false
-          # Enable health checking for pod lifecycle reliability
           livenessProbe:
             enabled: true
           readinessProbe:
             enabled: true
-          # Explicit resource boundaries for athanor single-node cluster
           resources:
             requests:
               cpu: 50m
@@ -420,12 +349,9 @@ spec:
             limits:
               cpu: 500m
               memory: 256Mi
-        # -- Hubble UI Frontend Container --
-        #
         frontend:
           securityContext:
             allowPrivilegeEscalation: false
-          # -- Resource Management --
           resources:
             requests:
               cpu: 20m
@@ -436,25 +362,7 @@ spec:
           server:
             ipv6:
               enabled: false
-              # -- write logs on disk to vector/greptimedb logging observability setup --
-              #TODO: future (& powerful) Long-Term Telemetry Pipeline (Vector + GreptimeDB)
-              #NOTE: `dynamic` mode over `static` seems to be better & the way to go
-              #  export:
-              #    static:
-              #      enabled: false
-              #  dynamic:
-              #    enabled: true
-              #    config:
-              #      createConfigMap: true
-              #      configMapName: cilium-flowlog-config
-              #      content:
-              #        - name: vector-flow-exporter
-              #          filePath: "/var/run/cilium/hubble/events.log"
-              #          fileMaxSizeMb: 20
-              #          fileMaxBackups: 3
-              #          fileCompress: false
-              # -- Emit v1.Events related to pods on detection of packet drops.
-              #    This feature is alpha, please provide feedback at https://github.com/cilium/cilium/issues/33975.
+
     # Wireguard
     encryption:
       enabled: true
@@ -464,7 +372,6 @@ spec:
     authentication:
       enabled: true
       mutual:
-        # This installs the SPIRE server and agents automatically
         spire:
           enabled: true
           install:
@@ -472,30 +379,20 @@ spec:
             namespace: cilium-spire
             existingNamespace: true
 
-            # -- Spire Agent Configuration --
             agent:
-              priorityClassName: "infra-foundation" # Tied to the highest priority so the network data plane doesn't break
-              serviceAccount: # Explicitly declared for GitOps readability and RBAC auditing
+              priorityClassName: "infra-foundation"
+              serviceAccount:
                 create: true
                 name: spire-agent
               labels:
-                # Identity Layer
                 app.kubernetes.io/name: "spire-agent"
                 app.kubernetes.io/component: "identity-agent"
                 app.kubernetes.io/part-of: "cilium"
                 athanor.io/role: "networking"
-
-                # Governance Layer
                 athanor.io/environment: "production"
                 athanor.io/owner: "aner"
                 athanor.io/criticality: "tier-1"
-
-                # Functional & Capability Layer
-                athanor.io/network-zone: "infra"
-                athanor.io/scrape-target: "pod" # Matches VMAgent podScrapeSelector
-                #TODO: create a `VMPodScrape` on `cilium/` for the SPIRE agent
-
-              # -- Resource Management --
+                athanor.io/scrape-target: "pod"
               resources:
                 requests:
                   cpu: 50m
@@ -507,23 +404,15 @@ spec:
             server:
               priorityClassName: "infra-foundation"
               labels:
-                # Identity Layer
                 app.kubernetes.io/name: "spire-server"
                 app.kubernetes.io/component: "identity-server"
                 app.kubernetes.io/part-of: "cilium"
                 athanor.io/role: "networking"
-
-                # Governance Layer
                 athanor.io/environment: "production"
                 athanor.io/owner: "aner"
                 athanor.io/criticality: "tier-1"
-
-                # Functional & Capability Layer
-                athanor.io/network-zone: "infra"
-                athanor.io/allow-apiserver-egress: "true" # Enables k8s API attestation
-                athanor.io/scrape-target: "service" # Matches VMAgent serviceScrapeSelector
-                #TODO: create a `VMServiceScrape` for the SPIRE server
-
+                athanor.io/allow-apiserver-egress: "true"
+                athanor.io/scrape-target: "service"
               resources:
                 requests:
                   cpu: 100m
@@ -531,62 +420,40 @@ spec:
                 limits:
                   cpu: 1000m
                   memory: 512Mi
-
-              # -- SPIRE server service account --
               serviceAccount:
                 create: true
                 name: spire-server
               service:
                 type: ClusterIP
                 labels:
-                  # Identity Layer
                   app.kubernetes.io/name: "spire-server"
                   app.kubernetes.io/component: "identity-server"
                   app.kubernetes.io/part-of: "cilium"
                   athanor.io/role: "networking"
-
-                  # Governance Layer
                   athanor.io/environment: "production"
                   athanor.io/owner: "aner"
                   athanor.io/criticality: "tier-1"
-
-                  # Functional Layer
-                  athanor.io/network-zone: "infra"
-                  athanor.io/scrape-target: "service" # Trigger key for VMAgent serviceScrapeSelector
+                  athanor.io/scrape-target: "service"
               ca:
-                # Switch from RSA to EC for faster signing and lower CPU usage
                 keyType: "ec-p256"
-
                 subject:
-                  country: "AR" # Your country code or preferred location
-                  organization: "Athanor" # Your homelab umbrella organization
+                  country: "AR"
+                  organization: "Athanor"
                   commonName: "Athanor Cilium SPIRE CA"
-
               dataStorage:
-                enabled: false # Switched to in-memory storage for local dev lab
-
-              # Set explicit SPIRE server address for Cilium Operator
+                enabled: false
               serverAddress: "spire-server.cilium-spire.svc:8081"
               trustDomain: spiffe.cilium
               adminSocketPath: /run/spire/sockets/admin.sock
               agentSocketPath: /run/spire/sockets/agent/agent.sock
               connectionTimeout: 30s
 
-    # -- Extra Engines & Features --
-
     # --- Network Optimization ---
-    # TODO: Verify live enforcement after rollout via:
-    # kubectl exec -n kube-system ds/cilium -c cilium-agent -- sysctl net.ipv4.tcp_congestion_control
-    # Enabling EDT queuing and BBR for high-throughput
-    # torrent and media workloads. (`arr stack` deployment)
     bandwidthManager:
       enabled: true
       bbr: true
       bbrHostNamespaceOnly: false
-    # -- Disabled Engines & Components --
     nodeinit:
-      # -- Enable the node initialization DaemonSet
       enabled: false
     preflight:
-      # -- Enable Cilium pre-flight resources (required for upgrade)
       enabled: false

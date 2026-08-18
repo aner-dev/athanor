@@ -1,0 +1,72 @@
+#TODO: this script is wrong, I need to fix it; but manually & learning bash the hard way
+# I think the 'AI copy-paste loop' isn't optimal, this is a pretty simple script man..
+#!/usr/bin/env bash
+#MISE description="Verify kernel, cgroup, and system requirements for Cilium eBPF mode"
+
+set -euo pipefail
+
+echo "↻ [Mise] Auditing host system for Cilium eBPF requirements..."
+
+# 1. Check kernel version
+MIN_KERNEL="5.4"
+CURRENT_KERNEL=$(uname -r | cut -d'-' -f1)
+if printf '%s\n%s' "$MIN_KERNEL" "$CURRENT_KERNEL" | sort -V -C; then
+  echo "✔ [Kernel] Version $CURRENT_KERNEL satisfies >= $MIN_KERNEL"
+else
+  echo "❌ [Error] Kernel $CURRENT_KERNEL is older than minimum requirement $MIN_KERNEL"
+  exit 1
+fi
+
+# 2. Check eBPF mount
+if findmnt -q -t bpf /sys/fs/bpf; then
+  echo "✔ [BPFFS] eBPF filesystem mounted at /sys/fs/bpf"
+else
+  echo "❌ [Error] /sys/fs/bpf is not mounted as type bpf"
+  exit 1
+fi
+
+# 3. Check cgroup v2 mount
+if findmnt -q -t cgroup2 /sys/fs/cgroup; then
+  echo "✔ [cgroups] cgroup v2 mounted at /sys/fs/cgroup"
+else
+  echo "❌ [Error] cgroup v2 is not active on /sys/fs/cgroup"
+  exit 1
+fi
+
+# 4. Validate Kernel Config Flags
+echo "↻ [Mise] Checking kernel compilation flags..."
+REQUIRED_CONFIGS=(
+  "CONFIG_BPF=y"
+  "CONFIG_BPF_SYSCALL=y"
+  "CONFIG_BPF_JIT=y"
+  "CONFIG_CGROUP_BPF=y"
+  "CONFIG_NET_CLS_BPF"
+  "CONFIG_DEBUG_INFO_BTF=y"
+)
+
+CONFIG_SRC="/proc/config.gz"
+if [ ! -f "$CONFIG_SRC" ]; then
+  CONFIG_SRC="/boot/config-$(uname -r)"
+fi
+
+if [ -f "$CONFIG_SRC" ]; then
+  for cfg in "${REQUIRED_CONFIGS[@]}"; do
+    if zgrep -q "$cfg" "$CONFIG_SRC" 2>/dev/null || grep -q "$cfg" "$CONFIG_SRC" 2>/dev/null; then
+      echo "  └─ ✔ $cfg"
+    else
+      echo "  └─ ❌ [Error] Missing required config: $cfg"
+      exit 1
+    fi
+  done
+else
+  echo "⚠️ [Warning] Could not find kernel config file to parse compilation flags."
+fi
+
+# 5. Check K3s flags running state
+if ps aux | grep -q "[k]3s.*--flannel-backend=none"; then
+  echo "✔ [K3s] Running with --flannel-backend=none"
+else
+  echo "⚠️ [Warning] K3s is not running or lacks required Cilium flags (--flannel-backend=none)."
+fi
+
+echo "✔ [Mise] All Cilium preconditions satisfied successfully!"

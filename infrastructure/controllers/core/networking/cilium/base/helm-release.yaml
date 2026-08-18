@@ -33,7 +33,7 @@ spec:
       enabled: false
     # -- Cilium Agent Priority Class --
     priorityClassName: "infra-foundation"
-    # -- Cilium Operator Dns Policy --
+    # -- Cilium Agent Dns Policy --
     dnsPolicy: ClusterFirstWithHostNet # required for pods running with `hostNetwork`
     # -- Cilium Agent Labeling --
     podLabels:
@@ -47,11 +47,12 @@ spec:
     # -- Cilium Agent Resource Management --
     resources:
       limits:
-        cpu: "2000m" # Cap it at 2 full vCPUs max during extreme P2P churn
-        memory: "1.5Gi" # Cap memory leak risks safely under your 32GB baseline
+        cpu: 4000m
+        memory: 4Gi
       requests:
-        cpu: "100m" # Low baseline footprint when idle
-        memory: "512Mi" # Enough memory for the internal eBPF maps to sit stably
+        cpu: 100m
+        memory: 512Mi
+
     # -- Cilium agent update strategy --
     updateStrategy:
       type: RollingUpdate # tells Kubernetes: "Do not delete the old pod until the new pod is fully compiled, scheduled, initialized, and reporting Ready."
@@ -158,6 +159,10 @@ spec:
         metricsService: true # Creates the K8s Service required by VMServiceScrape
         serviceMonitor:
           enabled: false # Kept false to avoid creating unused Prometheus CRDs
+
+    cni:
+      install: true
+      exclusive: true
 
     # --- eBPF Config (datapath rules) ---
     bpf:

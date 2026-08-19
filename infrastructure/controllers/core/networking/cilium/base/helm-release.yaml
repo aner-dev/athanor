@@ -327,8 +327,6 @@ spec:
         podLabels:
           app.kubernetes.io/component: "ui"
           athanor.io/role: "observability"
-          athanor.io/environment: "production"
-          athanor.io/criticality: "tier-1"
           athanor.io/owner: "aner"
         podDisruptionBudget:
           enabled: false
@@ -344,8 +342,6 @@ spec:
           annotations: {}
           labels:
             app.kubernetes.io/component: "ui-service"
-            athanor.io/environment: "production"
-            athanor.io/criticality: "tier-1"
             athanor.io/role: "observability"
             athanor.io/owner: "aner"
         backend:
@@ -400,9 +396,7 @@ spec:
               labels:
                 app.kubernetes.io/component: "identity-agent"
                 athanor.io/role: "networking"
-                athanor.io/environment: "production"
                 athanor.io/owner: "aner"
-                athanor.io/criticality: "tier-1"
                 athanor.io/scrape-target: "pod"
 
               resources:
@@ -419,9 +413,7 @@ spec:
               labels:
                 app.kubernetes.io/component: "identity-server"
                 athanor.io/role: "networking"
-                athanor.io/environment: "production"
                 athanor.io/owner: "aner"
-                athanor.io/criticality: "tier-1"
                 athanor.io/allow-apiserver-egress: "true"
                 athanor.io/scrape-target: "service"
 
@@ -442,9 +434,7 @@ spec:
                 labels:
                   app.kubernetes.io/component: "identity-server"
                   athanor.io/role: "networking"
-                  athanor.io/environment: "production"
                   athanor.io/owner: "aner"
-                  athanor.io/criticality: "tier-1"
                   athanor.io/scrape-target: "service"
 
               ca:

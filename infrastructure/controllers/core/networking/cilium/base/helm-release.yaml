@@ -74,18 +74,8 @@ spec:
       l7:
         backend: disabled
     # --- Security Relevant Labels ---
-    labels: >-
-      k8s:io.kubernetes.pod.namespace
-      k8s:k8s-app
-      k8s:app
-      k8s:app.kubernetes.io/name
-      k8s:app.kubernetes.io/instance
-      k8s:app.kubernetes.io/component
-      k8s:app.kubernetes.io/part-of
-      k8s:gateway.networking.k8s.io/gateway-name
-      k8s:athanor.io/network-zone
-      k8s:athanor.io/role
-      k8s:athanor.io/allow-apiserver-egress
+    labels: "k8s:io.kubernetes.pod.namespace k8s:k8s-app k8s:app k8s:app.kubernetes.io/name k8s:app.kubernetes.io/instance k8s:app.kubernetes.io/component k8s:app.kubernetes.io/part-of k8s:gateway.networking.k8s.io/gateway-name k8s:athanor.io/network-zone k8s:athanor.io/role k8s:athanor.io/allow-apiserver-egress"
+
     #NOTE: This setting (labels) acts as a strict whitelist for Cilium's security identity evaluation engine.
     # Cilium strips away all pod labels and only keeps the ones matching this regex to build its internal eBPF Security Identities (ciliumidentity).
 

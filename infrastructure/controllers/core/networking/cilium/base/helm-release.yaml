@@ -81,7 +81,6 @@ spec:
       - "k8s:app.kubernetes.io/name"
       - "k8s:app.kubernetes.io/instance"
       - "k8s:app.kubernetes.io/component"
-      - "k8s:app.kubernetes.io/part-of"
       - "k8s:gateway.networking.k8s.io/gateway-name"
       - "k8s:athanor.io/network-zone"
       - "k8s:athanor.io/role"
@@ -325,16 +324,16 @@ spec:
           enabled: false # handled through httproute
         labels:
           app.kubernetes.io/name: "hubble-ui"
-          app.kubernetes.io/instance: "cilium-production"
           app.kubernetes.io/part-of: "cilium"
+          app.kubernetes.io/instance: "cilium-production"
           athanor.io/role: "observability"
           athanor.io/environment: "production"
           athanor.io/criticality: "tier-1"
           athanor.io/owner: "aner"
         podLabels:
           app.kubernetes.io/name: "hubble-ui"
-          app.kubernetes.io/component: "ui"
           app.kubernetes.io/part-of: "cilium"
+          app.kubernetes.io/component: "ui"
           athanor.io/role: "observability"
           athanor.io/environment: "production"
           athanor.io/criticality: "tier-1"

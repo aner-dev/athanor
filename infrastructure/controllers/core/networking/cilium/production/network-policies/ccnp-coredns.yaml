@@ -7,26 +7,9 @@ metadata:
     app.kubernetes.io/component: "networking-core"
     athanor.io/network-zone: "infra"
 spec:
-  description: "Global egress rule permitting all cluster workloads to initiate outbound DNS queries."
+  description: "Global egress rule permitting all cluster workloads to reach CoreDNS via Service VIP."
   endpointSelector: {}
-
   egress:
-    # 1. Direct pod endpoint egress rule with DNS proxy interception
-    - toEndpoints:
-        - matchLabels:
-            k8s-app: kube-dns
-            io.kubernetes.pod.namespace: kube-system
-      toPorts:
-        - ports:
-            - port: "53"
-              protocol: UDP
-            - port: "53"
-              protocol: TCP
-          rules:
-            dns:
-              - matchPattern: "*"
-
-    # 2. Service IP egress rule (handles 10.43.0.10 eBPF translation directly)
     - toServices:
         - k8sService:
             serviceName: kube-dns
@@ -47,15 +30,14 @@ metadata:
     app.kubernetes.io/component: "networking-core"
     athanor.io/network-zone: "infra"
 spec:
-  description: "Unified cluster-wide policy governing CoreDNS server ingress, upstream DNS forwarding, and API watching."
+  description: "Unified policy governing CoreDNS ingress and upstream egress."
 
   endpointSelector:
     matchLabels:
       k8s-app: kube-dns
-      io.kubernetes.pod.namespace: kube-system
 
   ingress:
-    # 1. Accept DNS queries on port 53 from ANY endpoint in the cluster
+    # Accept DNS queries on port 53 from ANY endpoint in the cluster
     - fromEndpoints:
         - {}
       toPorts:
@@ -65,7 +47,7 @@ spec:
             - port: "53"
               protocol: TCP
 
-    # 2. Allow Kubelet host health checks and Prometheus metrics scraping
+    # Kubelet health checks and Prometheus metrics
     - fromEntities:
         - host
         - health
@@ -77,9 +59,7 @@ spec:
               protocol: TCP
 
   egress:
-    #NOTE: coredns NEVER open connections to pods, thus it has no egress rules for cluster pods
-
-    # 1. Forward unresolved queries upstream to Public Internet AND Local Gateway/Host DNS
+    # Forward unresolved queries upstream to Public Internet AND Local Host
     - toEntities:
         - world
         - host
@@ -90,7 +70,7 @@ spec:
             - port: "53"
               protocol: TCP
 
-    # 2. Communicate with K8s API server for Service and Endpoint watching
+    # Communicate with K8s API server
     - toEntities:
         - kube-apiserver
         - host

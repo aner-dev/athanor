@@ -3,7 +3,7 @@ kind: CiliumClusterwideNetworkPolicy
 metadata:
   name: ccnp-global-zero-trust-baseline
 spec:
-  description: "Enforces default-deny ingress and egress across all pods cluster-wide."
+  description: Enforces default-deny ingress and egress across all pods cluster-wide.
   endpointSelector: {}
   ingress:
     - {}

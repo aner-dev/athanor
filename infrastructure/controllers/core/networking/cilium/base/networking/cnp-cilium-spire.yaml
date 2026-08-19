@@ -1,0 +1,47 @@
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: cilium-spire-control-plane-cnp
+  namespace: cilium-spire
+spec:
+  endpointSelector: {}
+
+  ingress:
+    # 1. Allow spire-agent to reach spire-server on port 8081
+    - fromEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: spire-agent
+      toPorts:
+        - ports:
+            - port: "8081"
+              protocol: TCP
+  egress:
+    # 2. Allow DNS resolution across the cluster
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+            k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: ANY
+          rules:
+            dns:
+              - matchPattern: "*"
+
+    # 3. Allow spire-agent -> spire-server endpoint traffic
+    - toEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: spire-server
+      toPorts:
+        - ports:
+            - port: "8081"
+              protocol: TCP
+
+    # 4. Allow spire-server to talk to Kubernetes API Server for PSAT Attestation
+    - toEntities:
+        - kube-apiserver
+      toPorts:
+        - ports:
+            - port: "6443"
+              protocol: TCP

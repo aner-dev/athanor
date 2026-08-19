@@ -75,7 +75,10 @@ spec:
         backend: disabled
     # --- Security Relevant Labels ---
     labels: "io\\.kubernetes\\.pod\\.namespace app\\.kubernetes\\.io/name app\\.kubernetes\\.io/part-of athanor\\.io/network-zone athanor\\.io/role athanor\\.io/allow-apiserver-egress"
-    # --- Policy Logic  ---
+    #NOTE: This setting (labels) acts as a strict whitelist for Cilium's security identity evaluation engine.
+    # Cilium strips away all pod labels and only keeps the ones matching this regex to build its internal eBPF Security Identities (ciliumidentity).
+
+    # --- Policy ---
     kubeProxyReplacement: "true"
     policyEnforcementMode: "default" # temporal, "always" mode is the ideal state
     policyDenyResponse: "icmp" # avoid dropping packets silently; communication feedback loop logic
@@ -306,6 +309,8 @@ spec:
         enabled: true
         standalone:
           enabled: false
+        ingress:
+          enabled: false # handled through httproute
         labels:
           app.kubernetes.io/name: "hubble-ui"
           app.kubernetes.io/instance: "cilium-production"
@@ -330,11 +335,6 @@ spec:
         tls:
           client:
             existingSecret: ""
-        affinity: {}
-        topologySpreadConstraints: []
-        nodeSelector:
-          kubernetes.io/os: linux
-        tolerations: []
         priorityClassName: "infra-operations"
         service:
           type: ClusterIP
@@ -405,6 +405,7 @@ spec:
                 athanor.io/owner: "aner"
                 athanor.io/criticality: "tier-1"
                 athanor.io/scrape-target: "pod"
+
               resources:
                 requests:
                   cpu: 50m
@@ -415,6 +416,7 @@ spec:
 
             server:
               priorityClassName: "infra-foundation"
+
               labels:
                 app.kubernetes.io/name: "spire-server"
                 app.kubernetes.io/component: "identity-server"
@@ -425,6 +427,7 @@ spec:
                 athanor.io/criticality: "tier-1"
                 athanor.io/allow-apiserver-egress: "true"
                 athanor.io/scrape-target: "service"
+
               resources:
                 requests:
                   cpu: 100m
@@ -432,9 +435,11 @@ spec:
                 limits:
                   cpu: 1000m
                   memory: 512Mi
+
               serviceAccount:
                 create: true
                 name: spire-server
+
               service:
                 type: ClusterIP
                 labels:
@@ -446,14 +451,17 @@ spec:
                   athanor.io/owner: "aner"
                   athanor.io/criticality: "tier-1"
                   athanor.io/scrape-target: "service"
+
               ca:
                 keyType: "ec-p256"
                 subject:
                   country: "AR"
                   organization: "Athanor"
                   commonName: "Athanor Cilium SPIRE CA"
+
               dataStorage:
                 enabled: false
+
               serverAddress: "spire-server.cilium-spire.svc:8081"
               trustDomain: spiffe.cilium
               adminSocketPath: /run/spire/sockets/admin.sock

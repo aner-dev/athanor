@@ -8,15 +8,12 @@ metadata:
 spec:
   description: "Global baseline governing health probes, API server access, and webhook ingress across infrastructure controllers."
 
-  # Target ALL infrastructure namespaces using built-in K8s metadata
   endpointSelector:
     matchExpressions:
       - key: io.kubernetes.pod.namespace
         operator: In
         values:
-          - kube-system
-          - cilium-secrets
-          - cilium-spire
+          # cilium & kube-system namespaces are handled specifically in `cilium/`
           - cert-manager
           - external-secrets
           - flux-system
@@ -28,27 +25,57 @@ spec:
           - blackbox-exporter
           - node-exporter
           - rustfs
-          #TODO: - blocky? <- ?
-          #- headscale-operator
 
   ingress:
-    # Allow Kubelet health/readiness probes from host stack
+    # 1. Inbound Kubelet Probes & Health Checks (Reconciled from stdout)
     - fromEntities:
         - host
         - health
-
-    # Allow K8s API Server to reach webhooks & metrics endpoints on any port
-    - fromEntities:
-        - kube-apiserver
-
-  egress:
-    # Allow all infra controllers to reach the K8s API Server
-    - toEntities:
-        - kube-apiserver
-        - host
       toPorts:
         - ports:
-            - port: "6443"
+            - port: "6060" # trust-manager
               protocol: TCP
-            - port: "443"
+            - port: "6080" # cert-manager-webhook
+              protocol: TCP
+            - port: "8000" # longhorn csi sidecars (attacher, provisioner, resizer, snapshotter)
+              protocol: TCP
+            - port: "8080" # vmalert / spire-server / coredns
+              protocol: TCP
+            - port: "8081" # flux-operator / hubble-ui
+              protocol: TCP
+            - port: "8181" # coredns
+              protocol: TCP
+            - port: "8429" # vmagent / vmsingle http probe
+              protocol: TCP
+            - port: "8435" # victoriametrics config-reloader
+              protocol: TCP
+            - port: "9234" # cilium-operator health
+              protocol: TCP
+            - port: "9403" # cert-manager-controller
+              protocol: TCP
+            - port: "9440" # flux controllers
+              protocol: TCP
+            - port: "9443" # cnpg manager
+              protocol: TCP
+            - port: "9502" # longhorn-manager
+              protocol: TCP
+            - port: "9808" # longhorn-csi-plugin
+              protocol: TCP
+            - port: "9879" # cilium-agent health
+              protocol: TCP
+            - port: "10250" # cert-manager-webhook / metrics-server https probe
+              protocol: TCP
+
+  egress:
+    # 2. Outbound from Workloads to Host Services (Kubelet API & Control Plane)
+    - toEntities:
+        - host
+        - kube-apiserver
+      toPorts:
+        - ports:
+            - port: "10250" # Target Port ON HOST for Kubelet API
+              protocol: TCP
+            - port: "6443" # Target Port ON HOST for k3s Control Plane
+              protocol: TCP
+            - port: "443" # Target Port for external/HTTPS APIs
               protocol: TCP

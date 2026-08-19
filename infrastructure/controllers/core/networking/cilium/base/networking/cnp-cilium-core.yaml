@@ -1,0 +1,171 @@
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: cnp-kube-system-infra
+  namespace: kube-system
+  labels:
+    app.kubernetes.io/component: "security-policy"
+    athanor.io/network-zone: "infra"
+spec:
+  description: "Governs overlay workloads in kube-system including Hubble & Metrics Server"
+  endpointSelector:
+    matchExpressions:
+      - key: k8s-app
+        operator: In
+        values:
+          - hubble-relay
+          - hubble-ui
+          - metrics-server
+
+  ingress:
+    # Hubble UI -> Hubble Relay gRPC
+    - fromEndpoints:
+        - matchLabels:
+            k8s-app: hubble-ui
+      toPorts:
+        - ports:
+            - port: "4245"
+              protocol: TCP
+
+    # Allow VictoriaMetrics to scrape metrics from overlay workloads
+    - fromEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: vmagent
+      toPorts:
+        - ports:
+            - port: "9090" # Hubble Relay metrics
+              protocol: TCP
+            - port: "9965" # Hubble metrics
+              protocol: TCP
+            - port: "4443" # Metrics Server API / metrics port
+              protocol: TCP
+
+    # Allow VMAgent cross-namespace scraping
+    - fromEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: vmagent
+            io.kubernetes.pod.namespace: victoriametrics
+      toPorts:
+        - ports:
+            - port: "9090" # hubble-relay
+              protocol: TCP
+            - port: "9965" # hubble-metrics
+              protocol: TCP
+            - port: "4443" # metrics-server
+              protocol: TCP
+
+    # Kubelet / API Server aggregation layer -> Metrics Server
+    - fromEntities:
+        - host
+        - kube-apiserver
+      toPorts:
+        - ports:
+            - port: "4443"
+              protocol: TCP
+
+  egress:
+    # 1. Hubble Relay -> Local Cilium Agent (Host)
+    - toEntities:
+        - host
+      toPorts:
+        - ports:
+            - port: "4244" # Hubble Agent gRPC
+              protocol: TCP
+            - port: "10250" # Metrics-server -> Kubelet Summary API
+              protocol: TCP
+
+    # 2. Control plane access to Kube API Server
+    - toEntities:
+        - kube-apiserver
+      toPorts:
+        - ports:
+            - port: "6443"
+              protocol: TCP
+            - port: "443"
+              protocol: TCP
+
+
+# hubble
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: cnp-hubble-relay
+  namespace: kube-system
+  labels:
+    app.kubernetes.io/component: "security-policy"
+    athanor.io/network-zone: "infra"
+spec:
+  description: "Allow Hubble UI ingress to Relay, and Relay egress to Host (Cilium Agent gRPC) and API Server."
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: hubble-relay
+      athanor.io/role: operator
+
+  ingress:
+    # Allow gRPC queries from Hubble UI
+    - fromEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: kube-system
+            app.kubernetes.io/name: hubble-ui
+            athanor.io/role: observability
+      toPorts:
+        - ports:
+            - port: "4245"
+              protocol: TCP
+
+  egress:
+    # 1. Reach Hubble Engine running on host Network (cilium-agent)
+    - toEntities:
+        - host
+      toPorts:
+        - ports:
+            - port: "4244"
+              protocol: TCP
+
+    # 2. Reach API Server for node/pod metadata lookup
+    - toEntities:
+        - kube-apiserver
+      toPorts:
+        - ports:
+            - port: "6443"
+              protocol: TCP
+            - port: "443"
+              protocol: TCP
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: cnp-hubble-ui
+  namespace: kube-system
+  labels:
+    app.kubernetes.io/component: "security-policy"
+    athanor.io/network-zone: "infra"
+spec:
+  description: "Allow ingress for UI web server and egress to Hubble Relay."
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: hubble-ui
+      athanor.io/role: observability
+
+  ingress:
+    # Kubelet health checks & ingress controller access
+    - fromEntities:
+        - host
+        - health
+      toPorts:
+        - ports:
+            - port: "8081"
+              protocol: TCP
+
+  egress:
+    # Egress to Hubble Relay aggregator
+    - toEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: kube-system
+            app.kubernetes.io/name: hubble-relay
+            athanor.io/role: operator
+      toPorts:
+        - ports:
+            - port: "4245"
+              protocol: TCP

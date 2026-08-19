@@ -43,3 +43,12 @@ spec:
               protocol: TCP
             - port: "443"
               protocol: TCP
+
+  # iSCSI Initiator (host) -> Longhorn Target Engine
+  ingress:
+    - fromEntities:
+        - host
+      toPorts:
+        - ports:
+            - port: "3260"
+              protocol: TCP

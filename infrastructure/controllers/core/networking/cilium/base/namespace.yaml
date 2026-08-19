@@ -7,6 +7,7 @@ metadata:
     athanor.io/network-zone: "infra"
     athanor.io/environment: "production"
     app.kubernetes.io/managed-by: "flux"
+    athanor.io/metrics-scrape: "true"
     # --- 2. Pod Security Standards (Privileged required for host attestation) ---
     pod-security.kubernetes.io/enforce: "privileged"
     pod-security.kubernetes.io/enforce-version: "latest"

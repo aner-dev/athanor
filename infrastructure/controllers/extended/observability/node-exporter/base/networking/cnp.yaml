@@ -5,15 +5,13 @@ metadata:
   namespace: node-exporter
 spec:
   description: "Allow VMAgent metrics scraping for node-exporter"
-  endpointSelector:
-    matchLabels:
-      app.kubernetes.io/name: node-exporter
+  endpointSelector: {}
+
   ingress:
     - fromEndpoints:
         - matchLabels:
-            app.kubernetes.io/name: "vmagent"
-            app.kubernetes.io/component: "metrics-collector"
             io.kubernetes.pod.namespace: "victoriametrics"
+            app.kubernetes.io/name: "vmagent"
       toPorts:
         - ports:
             - port: "9100"

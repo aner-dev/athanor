@@ -9,55 +9,55 @@ metadata:
     app.kubernetes.io/component: "security-policy"
     athanor.io/network-zone: "observability"
 spec:
-  description: "Unified zero-trust ingress and egress contract for VictoriaMetrics pipeline components."
+  description: "Unified zero-trust policy for VMSingle, VMAlert, and Alertmanager."
 
-  # Target all pods within the victoriametrics namespace
-  endpointSelector: {}
+  # Exclude vmagent from this base policy to avoid over-privileged rules
+  endpointSelector:
+    matchExpressions:
+      - key: app.kubernetes.io/name
+        operator: NotIn
+        values:
+          - "vmagent"
 
   ingress:
-    # 1. Intra-namespace mesh (VMAgent -> VMSingle, VMAlert -> Alertmanager, etc.)
+    # 1. Intra-namespace mesh
     - fromEndpoints:
         - matchLabels:
             io.kubernetes.pod.namespace: "victoriametrics"
       toPorts:
         - ports:
-            - port: "8428" # VMSingle HTTP / Ingest / PromQL API
+            - port: "8428"
               protocol: TCP
-            - port: "8429" # VMAgent HTTP / Metrics
+            - port: "8429"
               protocol: TCP
-            - port: "8880" # VMAlert HTTP / Metrics
+            - port: "8880"
               protocol: TCP
-            - port: "9093" # VMAlertmanager HTTP API
+            - port: "9093"
               protocol: TCP
-            - port: "9094" # VMAlertmanager Mesh Gossip (TCP)
+            - port: "9094"
               protocol: TCP
-            - port: "9094" # VMAlertmanager Mesh Gossip (UDP)
+            - port: "9094"
               protocol: UDP
 
-    # 2. Host & Kubelet Probes (Liveness/Readiness for all components)
-    - fromEntities:
-        - host
-        - health
-
-    # 3. Cross-Namespace Ingress: Grafana querying VMSingle & VMAlert
+    # Cross-Namespace Ingress: Grafana querying VMSingle & VMAlert
     - fromEndpoints:
         - matchLabels:
             app.kubernetes.io/name: "grafana"
             io.cilium.k8s.namespace.labels.athanor.io/network-zone: "observability"
       toPorts:
         - ports:
-            - port: "8428" # VMSingle Querying
+            - port: "8428"
               protocol: TCP
-            - port: "8880" # VMAlert Status / Metrics
+            - port: "8880"
               protocol: TCP
 
   egress:
-    # 1. Intra-namespace Egress: Full mesh communication within victoriametrics namespace
+    # 1. Intra-namespace Egress
     - toEndpoints:
         - matchLabels:
             io.kubernetes.pod.namespace: "victoriametrics"
 
-    # 2. Alert Notifications: VMAlert / VMAlertmanager -> External Webhooks, Slack, ntfy
+    # 2. Alert Notifications
     - toEntities:
         - world
       toPorts:
@@ -65,4 +65,83 @@ spec:
             - port: "80"
               protocol: TCP
             - port: "443"
+              protocol: TCP
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: cnp-vmagent-scraper
+  namespace: victoriametrics
+  labels:
+    app.kubernetes.io/name: "vmagent"
+    app.kubernetes.io/component: "security-policy"
+    athanor.io/network-zone: "observability"
+spec:
+  description: "Dedicated egress and scraping permissions for VMAgent."
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: "vmagent"
+
+  egress:
+    # 1. Host-network metrics (Cilium Agent :9962, Operator :9963, Kubelet :10250)
+    - toEntities:
+        - host
+        - remote-node
+      toPorts:
+        - ports:
+            - port: "9962"
+              protocol: TCP
+            - port: "9963"
+              protocol: TCP
+            - port: "10250"
+              protocol: TCP
+
+    # 2. Cross-namespace overlay workloads (Hubble, CoreDNS, Metrics-Server)
+    - toEndpoints:
+        - matchExpressions:
+            - key: k8s-app
+              operator: In
+              values:
+                - hubble-relay
+                - hubble-metrics
+                - kube-dns
+                - metrics-server
+      toPorts:
+        - ports:
+            - port: "9090"
+              protocol: TCP
+            - port: "9965"
+              protocol: TCP
+            - port: "53"
+              protocol: ANY
+            - port: "4443"
+              protocol: TCP
+
+    # 3. Node Exporter scraping
+    - toEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: "node-exporter"
+            io.kubernetes.pod.namespace: "node-exporter"
+      toPorts:
+        - ports:
+            - port: "9100"
+              protocol: TCP
+
+    # 4. Write remote storage data to VMSingle (Intra-namespace)
+    - toEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: "victoriametrics"
+      toPorts:
+        - ports:
+            - port: "8428"
+              protocol: TCP
+
+    # 5. Blackbox Exporter probing engine egress
+    - toEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: "blackbox-exporter"
+            io.kubernetes.pod.namespace: "blackbox-exporter"
+      toPorts:
+        - ports:
+            - port: "9115"
               protocol: TCP

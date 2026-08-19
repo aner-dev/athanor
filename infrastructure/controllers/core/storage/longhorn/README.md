@@ -1,3 +1,4 @@
+
 # networking 
 ## host communication 
 - decision: I've allowed non-port restrincted host ingress traffic for longhorn
@@ -7,6 +8,42 @@ For `host` entities in storage drivers like Longhorn, you have two safe patterns
 1. **Unrestricted Host Egress (Recommended for Storage Operators):** Allow open egress to `- toEntities: [host]` without `toPorts`. Because storage engines dynamically allocate ports for volume block devices on the node, restricting host egress by static port ranges causes silent failures when scaling volumes.
     
 2. **Explicit Port Range Rule (If Hardening is Mandatory):** Scope host egress to include the full dynamic Longhorn range (`3260` plus `9500-9600`).
+## `iscsid` host daemon
+Since `iscsid` runs as a daemon on the host node (the iSCSI initiator), it initiates TCP connections into Longhorn’s Instance Manager / Engine Pods (acting as the iSCSI target).
+
+Because your `ccnp-infra-controllers` manifest specifies:
+
+YAML
+
+```
+ingress:
+  - fromEntities:
+      - host
+      - health
+```
+
+This permits **any incoming TCP connection originated from the host entity on any destination port** into the pods governed by that selector. The incoming connection from `iscsid` to port `3260` is completely covered by this rule.
+
+### Connection Initiation & Egress Requirements
+
+**No, Longhorn does not initiate TCP connections to `iscsid` over the network.** You do **not** need to enable an egress rule for `iscsid <-> longhorn` network traffic.
+
+#### Why Network Egress Is Not Needed for `iscsid`:
+
+1. **IPC/Container Escape Strategy:** Longhorn manages host daemons like `iscsiadm` and `iscsid` locally by mounting the host’s `/proc`, `/sys`, and control sockets into the `longhorn-manager` pod. It uses Linux namespace switching (`nsenter`) to invoke host binaries directly on the host stack.
+    
+2. **Data Path Direction:** In the network layer, the data path strictly flows **Host (`iscsid` / block kernel layer) $\rightarrow$ Longhorn Pod (Target)**. Longhorn acts strictly as a server listening on port `3260`.
+    
+
+#### The Only Longhorn Egress Traffic to Keep in Mind:
+
+- **Storage Replica Traffic:** Engine pods talking to Instance Manager replicas on other nodes (Pod IP to Pod IP within `longhorn-system`).
+    
+- **Backup Targets:** Egress to S3 or NFS (outside the cluster or on external subnets) if you configure backups.
+    
+- **Kubernetes API Server:** Egress to `kube-apiserver` on `6443` (already allowed in your baseline).
+
+
 # backups
 ## `VolumeSnapshot` over `Backup`
 ### Why Use `VolumeSnapshot` (`type: bak`) Over Raw Longhorn CRDs?

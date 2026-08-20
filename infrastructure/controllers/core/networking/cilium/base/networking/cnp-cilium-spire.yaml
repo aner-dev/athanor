@@ -20,8 +20,8 @@ spec:
     # 2. Allow spire-agent -> spire-server mTLS endpoint (8081)
     - fromEndpoints:
         - matchLabels:
-            app: spire-agent
-            k8s:io.kubernetes.pod.namespace: cilium-spire
+            app.kubernetes.io/component: identity-agent
+            io.kubernetes.pod.namespace: cilium-spire
       toPorts:
         - ports:
             - port: "8081"
@@ -31,8 +31,8 @@ spec:
     # 1. Allow DNS resolution
     - toEndpoints:
         - matchLabels:
-            k8s:io.kubernetes.pod.namespace: kube-system
             k8s-app: kube-dns
+            io.kubernetes.pod.namespace: kube-system
       toPorts:
         - ports:
             - port: "53"
@@ -44,8 +44,8 @@ spec:
     # 2. Allow spire-agent -> spire-server (8081)
     - toEndpoints:
         - matchLabels:
-            app: spire-server
-            k8s:io.kubernetes.pod.namespace: cilium-spire
+            app.kubernetes.io/component: identity-server
+            io.kubernetes.pod.namespace: cilium-spire
       toPorts:
         - ports:
             - port: "8081"
@@ -59,6 +59,7 @@ spec:
             - port: "6443"
               protocol: TCP
 
-    # 4. Allow spire-server -> Kubelet / Host Node API for PSAT verification
+    # 4. Allow host & node access (Kubelet PSAT verification & unix socket interactions)
     - toEntities:
         - host
+        - remote-node

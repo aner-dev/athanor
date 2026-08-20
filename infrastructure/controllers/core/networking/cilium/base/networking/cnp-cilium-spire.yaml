@@ -9,7 +9,7 @@ spec:
       app.kubernetes.io/component: identity-server
 
   ingress:
-    # 1. Health Probes
+    # 1. Allow Kubelet / Host Probes
     - fromEntities:
         - host
         - health
@@ -18,8 +18,10 @@ spec:
         - ports:
             - port: "8080"
               protocol: TCP
+            - port: "8081"
+              protocol: TCP
 
-    # 2. Ingress from spire-agent & cilium-operator
+    # 2. Allow Ingress from Agent and Operator
     - fromEndpoints:
         - matchLabels:
             app.kubernetes.io/component: identity-agent
@@ -33,20 +35,17 @@ spec:
               protocol: TCP
 
   egress:
-    # 1. Kubernetes API Server (K3s 6443 & SVC 443)
+    # 3. Allow Kube API Server and Host Egress
     - toEntities:
         - kube-apiserver
+        - host
+        - remote-node
       toPorts:
         - ports:
             - port: "6443"
               protocol: TCP
             - port: "443"
               protocol: TCP
-
-    # 2. PSAT Verification (Kubelet / Host Node)
-    - toEntities:
-        - host
-        - remote-node
 
 ---
 apiVersion: cilium.io/v2

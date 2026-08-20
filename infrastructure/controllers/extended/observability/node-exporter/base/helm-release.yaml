@@ -44,14 +44,7 @@ spec:
       capabilities:
         drop:
           - ALL
-    # --- Governance Layer ---
-    commonLabels:
-      athanor.io/environment: "lab"
-      athanor.io/criticality: "tier-1"
-      athanor.io/owner: "aner"
-      app.kubernetes.io/managed-by: "flux"
-      app.kubernetes.io/part-of: "monitoring"
-      app.kubernetes.io/name: "prometheus-node-exporter"
+
     # --- Functional & Capability Layer ---
     podLabels:
       app.kubernetes.io/name: "prometheus-node-exporter"

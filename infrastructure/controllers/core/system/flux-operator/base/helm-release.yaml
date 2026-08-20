@@ -32,16 +32,6 @@ spec:
 
     # -- Labels & Annotations --
     commonAnnotations: {}
-    commonLabels:
-      # --- Identity & Governance ---
-      app.kubernetes.io/part-of: "flux-system"
-      app.kubernetes.io/component: "operator"
-      athanor.io/role: "operator"
-      athanor.io/environment: "production"
-      athanor.io/criticality: "tier-1"
-      athanor.io/owner: "aner"
-      # --- Functional & Policy Layer ---
-      athanor.io/network-zone: "infra"
 
     # -- Web Dashboard UI --
     web:

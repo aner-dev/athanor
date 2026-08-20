@@ -48,12 +48,8 @@ spec:
       rbac:
         create: true
         aggregateClusterRoles: false
+
       priorityClassName: "infra-operations"
-      # Cleaned up: Only pass custom organizational metadata to internal rendered pods/services
-      commonLabels:
-        athanor.io/environment: "production"
-        athanor.io/criticality: "tier-1"
-        athanor.io/owner: "aner"
 
       logLevel: 2
 

@@ -58,13 +58,7 @@ spec:
       type: RollingUpdate # tells Kubernetes: "Do not delete the old pod until the new pod is fully compiled, scheduled, initialized, and reporting Ready."
       rollingUpdate:
         maxUnavailable: 1
-    # -- Overall Cilium Resources Labeling --
-    commonLabels:
-      # ONLY apply environment, criticality, and management engine globally.
-      athanor.io/environment: "production"
-      athanor.io/criticality: "tier-1"
-      app.kubernetes.io/managed-by: "flux"
-      athanor.io/network-zone: "infra" # Every Cilium resource lives in the infrastructure zone
+
     debug:
       enabled: false # switch to "true" in debugging workflows.
     # --- Load Balancer Configuration ---

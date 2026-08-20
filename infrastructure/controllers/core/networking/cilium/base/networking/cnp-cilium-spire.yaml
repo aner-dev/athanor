@@ -7,7 +7,7 @@ spec:
   endpointSelector: {}
 
   ingress:
-    # Allow Kubelet / local health & readiness probes
+    # 1. Allow Kubelet / host health & readiness probes (8080)
     - fromEntities:
         - host
         - health
@@ -17,7 +17,7 @@ spec:
             - port: "8080"
               protocol: TCP
 
-    # Allow spire-agent to reach spire-server on port 8081
+    # 2. Allow spire-agent -> spire-server mTLS endpoint (8081)
     - fromEndpoints:
         - matchLabels:
             app: spire-agent
@@ -28,7 +28,7 @@ spec:
               protocol: TCP
 
   egress:
-    # Allow DNS resolution across the cluster
+    # 1. Allow DNS resolution
     - toEndpoints:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: kube-system
@@ -41,7 +41,7 @@ spec:
             dns:
               - matchPattern: "*"
 
-    # 3. Allow spire-agent -> spire-server endpoint traffic
+    # 2. Allow spire-agent -> spire-server (8081)
     - toEndpoints:
         - matchLabels:
             app: spire-server
@@ -51,10 +51,14 @@ spec:
             - port: "8081"
               protocol: TCP
 
-    # 4. Allow spire-server to talk to Kubernetes API Server for PSAT Attestation
+    # 3. Allow spire-server -> Kubernetes API Server (6443)
     - toEntities:
         - kube-apiserver
       toPorts:
         - ports:
             - port: "6443"
               protocol: TCP
+
+    # 4. Allow spire-server -> Kubelet / Host Node API for PSAT verification
+    - toEntities:
+        - host

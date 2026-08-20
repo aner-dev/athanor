@@ -209,6 +209,7 @@ spec:
     hubble:
       enabled: true
       eventBufferCapacity: "16383"
+
       tls:
         enabled: true
         auto:
@@ -218,12 +219,14 @@ spec:
             group: cert-manager.io
             kind: ClusterIssuer
             name: local-mkcert-ca-issuer
+
       dropEventEmitter:
         enabled: false
         interval: 2m
         reasons:
           - auth_required
           - policy_denied
+
       # -- Hubble Observability & Metrics --
       metrics:
         enabled:
@@ -242,14 +245,17 @@ spec:
         serviceAnnotations: {}
         serviceMonitor:
           enabled: false
+
       listenAddress: ":4244"
       peerservice:
         targetport: 4244
         clusterdomain: cluster.local
+
       relay:
         enabled: true
         replicas: 1
         rollOutPods: true
+
         resources:
           limits:
             cpu: 200m
@@ -257,13 +263,17 @@ spec:
           requests:
             cpu: 50m
             memory: 64Mi
+
         podLabels:
           app.kubernetes.io/component: "relay-server"
           athanor.io/role: "operator"
+
         podDisruptionBudget:
           enabled: true
           maxUnavailable: 1
+
         priorityClassName: "infra-foundation"
+
         terminationGracePeriodSeconds: 30
         updateStrategy:
           type: RollingUpdate

@@ -447,7 +447,9 @@ spec:
                   commonName: "Athanor Cilium SPIRE CA"
 
               dataStorage:
-                enabled: false
+                enabled: true
+                size: 1Gi
+                storageClass: "local-path"
 
               serverAddress: "spire-server.cilium-spire.svc:8081"
               trustDomain: spiffe.cilium

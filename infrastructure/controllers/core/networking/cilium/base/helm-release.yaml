@@ -22,27 +22,6 @@ spec:
     remediation:
       retries: 3
 
-  postRenderers:
-    - kustomize:
-        patches:
-          - target:
-              kind: StatefulSet
-              name: spire-server
-              namespace: cilium-spire
-            patch: |
-              - op: replace
-                path: /spec/template/spec/containers/0/livenessProbe/initialDelaySeconds
-                value: 60
-              - op: replace
-                path: /spec/template/spec/containers/0/livenessProbe/failureThreshold
-                value: 10
-              - op: replace
-                path: /spec/template/spec/containers/0/readinessProbe/initialDelaySeconds
-                value: 30
-              - op: replace
-                path: /spec/template/spec/containers/0/readinessProbe/failureThreshold
-                value: 10
-
   # --- Helm Values ---
   values:
     # --- Cluster name ---
@@ -401,84 +380,90 @@ spec:
       type: wireguard
 
     # --- Mutual Authentication (mTLS SPIFFE/SPIRE based) ---
-    authentication:
-      enabled: true
-      mutual:
-        port: 4250
+    # NOTE: SPIRE mutual authentication auto-installation is explicitly disabled.
+    # The bundled SPIRE sub-chart hardcodes liveness/readiness probes without exposing
+    # value keys in Cilium's values.yaml schema. On cold boots (e.g., Longhorn volume mounts),
+    # Kubelet probes fail on port 8080 during SQLite initialization, triggering a SIGKILL
+    # (Exit Code 137) every ~2 minutes.
+    # To re-enable SPIRE in the future, implement a Kustomize 'op: add' JSON patch inside
+    # the HelmRelease postRenderers block to extend the probe thresholds on StatefulSet/spire-server.
 
+    authentication:
+      enabled: false
+      mutual:
         spire:
-          enabled: true
-          serverAddress: "spire-server.cilium-spire.svc:8081"
-          trustDomain: spiffe.cilium
-          adminSocketPath: /run/spire/sockets/admin.sock
-          agentSocketPath: /run/spire/sockets/agent/agent.sock
-          connectionTimeout: 30s
+          enabled: false
+          # serverAddress: "spire-server.cilium-spire.svc:8081"
+          # trustDomain: spiffe.cilium
+          # adminSocketPath: /run/spire/sockets/admin.sock
+          # agentSocketPath: /run/spire/sockets/agent/agent.sock
+          # connectionTimeout: 30s
 
           install:
-            enabled: true
-            namespace: cilium-spire
-            existingNamespace: true
+            enabled: false
+          #   namespace: cilium-spire
+          #   existingNamespace: true
 
-            agent:
-              priorityClassName: "infra-foundation"
-              serviceAccount:
-                create: true
-                name: spire-agent
-              labels:
-                app.kubernetes.io/component: "identity-agent"
-                athanor.io/role: "networking"
-                athanor.io/owner: "aner"
-                athanor.io/scrape-target: "pod"
+          #   agent:
+          #     priorityClassName: "infra-foundation"
+          #     serviceAccount:
+          #       create: true
+          #       name: spire-agent
+          #     labels:
+          #       app.kubernetes.io/component: "identity-agent"
+          #       athanor.io/role: "networking"
+          #       athanor.io/owner: "aner"
+          #       athanor.io/scrape-target: "pod"
 
-              resources:
-                requests:
-                  cpu: 50m
-                  memory: 128Mi
-                limits:
-                  cpu: 500m
-                  memory: 512Mi
+          #     resources:
+          #       requests:
+          #         cpu: 50m
+          #         memory: 128Mi
+          #       limits:
+          #         cpu: 500m
+          #         memory: 512Mi
 
-            server:
-              priorityClassName: "infra-foundation"
+          #   server:
+          #     priorityClassName: "infra-foundation"
 
-              labels:
-                app.kubernetes.io/component: "identity-server"
-                athanor.io/role: "networking"
-                athanor.io/owner: "aner"
-                athanor.io/allow-apiserver-egress: "true"
-                athanor.io/scrape-target: "service"
+          #     labels:
+          #       app.kubernetes.io/component: "identity-server"
+          #       athanor.io/role: "networking"
+          #       athanor.io/owner: "aner"
+          #       athanor.io/allow-apiserver-egress: "true"
+          #       athanor.io/scrape-target: "service"
 
-              resources:
-                requests:
-                  cpu: 100m
-                  memory: 256Mi
-                limits:
-                  cpu: 1000m
-                  memory: 2Gi # Raised from 512Mi to prevent Exit Code 137 OOMs
+          #     resources:
+          #       requests:
+          #         cpu: 100m
+          #         memory: 256Mi
+          #       limits:
+          #         cpu: 1000m
+          #         memory: 2Gi # Raised from 512Mi to prevent Exit Code 137 OOMs
 
-              serviceAccount:
-                create: true
-                name: spire-server
+          #     serviceAccount:
+          #       create: true
+          #       name: spire-server
 
-              service:
-                type: ClusterIP
-                labels:
-                  app.kubernetes.io/component: "identity-server"
-                  athanor.io/role: "networking"
-                  athanor.io/owner: "aner"
-                  athanor.io/scrape-target: "service"
+          #     service:
+          #       type: ClusterIP
+          #       labels:
+          #         app.kubernetes.io/component: "identity-server"
+          #         athanor.io/role: "networking"
+          #         athanor.io/owner: "aner"
+          #         athanor.io/scrape-target: "service"
 
-              ca:
-                keyType: "ec-p256"
-                subject:
-                  country: "AR"
-                  organization: "Athanor"
-                  commonName: "Athanor Cilium SPIRE CA"
+          #     ca:
+          #       keyType: "ec-p256"
+          #       subject:
+          #         country: "AR"
+          #         organization: "Athanor"
+          #         commonName: "Athanor Cilium SPIRE CA"
 
-              dataStorage:
-                enabled: true
-                size: 1Gi
-                storageClass: "local-path"
+          #     dataStorage:
+          #       enabled: true
+          #       size: 1Gi
+          #       storageClass: "local-path"
 
     # --- Network Optimization ---
     bandwidthManager:

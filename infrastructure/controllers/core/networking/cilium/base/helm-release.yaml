@@ -383,6 +383,13 @@ spec:
     authentication:
       enabled: true
       mutual:
+        port: 4250
+        serverAddress: "spire-server.cilium-spire.svc:8081"
+        trustDomain: spiffe.cilium
+        adminSocketPath: /run/spire/sockets/admin.sock
+        agentSocketPath: /run/spire/sockets/agent/agent.sock
+        connectionTimeout: 30s
+
         spire:
           enabled: true
           install:
@@ -450,12 +457,6 @@ spec:
                 enabled: true
                 size: 1Gi
                 storageClass: "local-path"
-
-              serverAddress: "spire-server.cilium-spire.svc:8081"
-              trustDomain: spiffe.cilium
-              adminSocketPath: /run/spire/sockets/admin.sock
-              agentSocketPath: /run/spire/sockets/agent/agent.sock
-              connectionTimeout: 30s
 
     # --- Network Optimization ---
     bandwidthManager:

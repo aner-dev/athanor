@@ -384,14 +384,15 @@ spec:
       enabled: true
       mutual:
         port: 4250
-        serverAddress: "spire-server.cilium-spire.svc:8081"
-        trustDomain: spiffe.cilium
-        adminSocketPath: /run/spire/sockets/admin.sock
-        agentSocketPath: /run/spire/sockets/agent/agent.sock
-        connectionTimeout: 30s
 
         spire:
           enabled: true
+          serverAddress: "spire-server.cilium-spire.svc:8081"
+          trustDomain: spiffe.cilium
+          adminSocketPath: /run/spire/sockets/admin.sock
+          agentSocketPath: /run/spire/sockets/agent/agent.sock
+          connectionTimeout: 30s
+
           install:
             enabled: true
             namespace: cilium-spire

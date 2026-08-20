@@ -415,7 +415,7 @@ spec:
                   memory: 128Mi
                 limits:
                   cpu: 1000m
-                  memory: 512Mi
+                  memory: 2Gi # Raised from 512Mi to prevent Exit Code 137 OOMs
 
               serviceAccount:
                 create: true

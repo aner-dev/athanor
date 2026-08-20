@@ -1,3 +1,12 @@
+# spire server networking (mTLS)
+|**Source / Target**|**Direction**|**Port / Protocol**|**Rationale**|
+|---|---|---|---|
+|**Kubelet (`host`)** $\rightarrow$ `spire-*`|Ingress|TCP `8080`|Liveness & Readiness probes|
+|**`spire-agent`** $\rightarrow$ `spire-server`|Ingress|TCP `8081`|Node attestation & SVID issuance|
+|**`cilium-operator`** $\rightarrow$ `spire-server`|Ingress|TCP `8081`|Automatic SPIFFE ID registration|
+|`spire-*` $\rightarrow$ **`kube-dns`**|Egress|UDP/TCP `53`|Domain resolution|
+|`spire-server` $\rightarrow$ **`kube-apiserver`**|Egress|TCP `6443`|Kubernetes API token verification|
+|`spire-server` $\rightarrow$ **`host` / Kubelet**|Egress|TCP `10250`|PSAT node attestation against Kubelet|
 # mTLS 
 ## storage
 ### In-Memory vs. Volume for Daily Single-Node Shutdowns

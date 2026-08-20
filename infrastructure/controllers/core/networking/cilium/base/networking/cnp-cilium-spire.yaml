@@ -1,13 +1,15 @@
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:
-  name: cilium-spire-cnp
+  name: cilium-spire-server-cnp
   namespace: cilium-spire
 spec:
-  endpointSelector: {}
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/component: identity-server
 
   ingress:
-    # 1. Allow Kubelet / host health & readiness probes (8080)
+    # 1. Kubelet Probes
     - fromEntities:
         - host
         - health
@@ -17,7 +19,7 @@ spec:
             - port: "8080"
               protocol: TCP
 
-    # 2. Allow spire-agent -> spire-server mTLS endpoint (8081)
+    # 2. Ingress from spire-agent
     - fromEndpoints:
         - matchLabels:
             app.kubernetes.io/component: identity-agent
@@ -27,8 +29,18 @@ spec:
             - port: "8081"
               protocol: TCP
 
+    # 3. Ingress from cilium-operator
+    - fromEndpoints:
+        - matchLabels:
+            io.cilium.k8s.app: operator
+            io.kubernetes.pod.namespace: kube-system
+      toPorts:
+        - ports:
+            - port: "8081"
+              protocol: TCP
+
   egress:
-    # 1. Allow DNS resolution
+    # 1. DNS Resolution
     - toEndpoints:
         - matchLabels:
             k8s-app: kube-dns
@@ -41,7 +53,55 @@ spec:
             dns:
               - matchPattern: "*"
 
-    # 2. Allow spire-agent -> spire-server (8081)
+    # 2. Kubernetes API Server
+    - toEntities:
+        - kube-apiserver
+      toPorts:
+        - ports:
+            - port: "6443"
+              protocol: TCP
+
+    # 3. Kubelet / Host Node API (PSAT Verification)
+    - toEntities:
+        - host
+        - remote-node
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: cilium-spire-agent-cnp
+  namespace: cilium-spire
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/component: identity-agent
+
+  ingress:
+    # 1. Kubelet Health Probes
+    - fromEntities:
+        - host
+        - health
+        - remote-node
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
+
+  egress:
+    # 1. DNS Resolution
+    - toEndpoints:
+        - matchLabels:
+            k8s-app: kube-dns
+            io.kubernetes.pod.namespace: kube-system
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: ANY
+          rules:
+            dns:
+              - matchPattern: "*"
+
+    # 2. Egress to spire-server
     - toEndpoints:
         - matchLabels:
             app.kubernetes.io/component: identity-server
@@ -51,15 +111,7 @@ spec:
             - port: "8081"
               protocol: TCP
 
-    # 3. Allow spire-server -> Kubernetes API Server (6443)
-    - toEntities:
-        - kube-apiserver
-      toPorts:
-        - ports:
-            - port: "6443"
-              protocol: TCP
-
-    # 4. Allow host & node access (Kubelet PSAT verification & unix socket interactions)
+    # 3. Host / Container Runtime UNIX Sockets
     - toEntities:
         - host
         - remote-node

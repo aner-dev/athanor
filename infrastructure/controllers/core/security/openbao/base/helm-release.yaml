@@ -31,6 +31,14 @@ spec:
     server:
       enabled: true
       priorityClassName: "infra-operations"
+
+      #NOTE: required due to
+      image:
+        registry: "ghcr.io"
+        repository: "openbao/openbao"
+        tag: "2.5.5"
+        pullPolicy: "IfNotPresent"
+
       # --- Identity Layer Alignment (Specialized Pod Specifics) ---
       extraLabels:
         app.kubernetes.io/component: "secrets-manager"

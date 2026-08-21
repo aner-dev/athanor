@@ -12,8 +12,14 @@ spec:
 
   install:
     crds: CreateReplace
+    remediation:
+      retries: 3
   upgrade:
     crds: CreateReplace
+    remediation:
+      retries: 3
+      remediateLastFailure: true # Roll back if all 3 retries fail
+      strategy: rollback
 
   # -- Helm Values --
   values:

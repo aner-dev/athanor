@@ -88,7 +88,8 @@ spec:
         port: 8200
         targetPort: 8200
         publishNotReadyAddresses: false
-        instanceSelector: true
+        instanceSelector:
+          enabled: true
         # -- Services Labeling --
         extraLabels:
           app.kubernetes.io/component: "secrets-manager-service"

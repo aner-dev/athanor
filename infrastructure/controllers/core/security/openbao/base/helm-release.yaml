@@ -36,7 +36,7 @@ spec:
       # which causes 'repository: ghcr.io/openbao/openbao' to produce a invalid image URI
       # (quay.io/ghcr.io/openbao/openbao:2.5.5). Splitting registry and repository avoids this.
       image:
-        registry: "ghcr.io"
+        registry: ""
         repository: "openbao/openbao"
         tag: "2.5.5"
         pullPolicy: "IfNotPresent"

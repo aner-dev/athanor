@@ -32,7 +32,9 @@ spec:
       enabled: true
       priorityClassName: "infra-operations"
 
-      #NOTE: required due to
+      # NOTE: Required due to the upstream chart defaulting 'registry' to quay.io,
+      # which causes 'repository: ghcr.io/openbao/openbao' to produce a invalid image URI
+      # (quay.io/ghcr.io/openbao/openbao:2.5.5). Splitting registry and repository avoids this.
       image:
         registry: "ghcr.io"
         repository: "openbao/openbao"

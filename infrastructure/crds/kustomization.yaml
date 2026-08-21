@@ -7,3 +7,4 @@ resources:
   - flux-operator
   - ./system/priority-classes.yaml
   - ./system/namespace-kube-system.yaml
+  - ./system/storage-classes

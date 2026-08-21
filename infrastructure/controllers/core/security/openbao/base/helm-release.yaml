@@ -153,13 +153,10 @@ spec:
               mount_path      = "transit/"
               key_name        = "autounseal-key"
               tls_skip_verify = "true"
-              token           = "s.xxxxxxxxxxxx"
+              token           = "transit-root-token"
             }
 
             service_registration "kubernetes" {}
-
-            token_lookup_max_concurrency = 100
-            default_max_token_ttl = "720h"
 
             telemetry {
               prometheus_retention_time = "30s"

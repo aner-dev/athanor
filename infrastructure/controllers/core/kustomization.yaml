@@ -4,6 +4,7 @@ kind: Kustomization
 resources:
   - ./networking/cilium/production/
   - ./security/cert-manager/production/
+  - ./security/openbao/production/
   - ./storage/local-path/production/
   - ./storage/longhorn/production/
   - ./system/flux-operator/production/

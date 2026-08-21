@@ -29,11 +29,3 @@ spec:
           - group: "" # Core API Group (for Secrets)
             kind: Secret # Explicitly defining kind
             name: athanor-internal-wildcard-tls
-
-    # SSH Listener configuration
-    - name: ssh
-      protocol: TCP
-      port: 2222 # Standard practice is to use 2222 on the gateway to avoid privilege issues
-      allowedRoutes:
-        namespaces:
-          from: All

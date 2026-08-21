@@ -29,8 +29,8 @@ spec:
         aggregateClusterRoles: true
 
     crds:
-      enabled: false # Managed directly by FluxCD (crds: CreateReplace)
-      keep: true
+      enabled: true
+      keep: true # Adds helm.sh/resource-policy: keep annotation to prevent accidental deletion
 
     # --- Container & Pod Configurations ---
     podSecurityContext:

@@ -59,19 +59,20 @@ bootstrapDns:
 
 # --- INTERNAL CLUSTER FORWARDING ---
 conditional:
-  fallbackUpstream: false # Tight security: don't ask Google for internal names
+  fallbackUpstream: false
   mapping:
-    cluster.local: 10.96.0.10
-    athanor.local: 10.96.0.10
-    # Reverse DNS for Pods (Important for clientLookup)
-    42.10.in-addr.arpa: 10.96.0.10
+    cluster.local: 10.43.0.10 # Verify IP (k3s default is 10.43.0.10)
+    # REMOVED: athanor.local (Handled strictly by customDNS below)
+    42.10.in-addr.arpa: 10.43.0.10
 
 # --- STATIC LOCAL RESOLUTION ---
 customDNS:
   customTTL: 1h
+  filterUnmapped: false
   mapping:
-    # Matches the Cilium LoadBalancer IP set in the HelmRelease
-    athanor.local: 192.168.1.195
+    # Match both the apex domain and all subdomains (*.athanor.local)
+    athanor.local: 192.168.100.239
+    "*.athanor.local": 192.168.100.239
 
 # =========================================================
 # GLOBAL POLICIES (Security & Observability)

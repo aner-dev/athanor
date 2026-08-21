@@ -53,11 +53,7 @@ spec:
         - envName: BAO_UNSEAL_KEY
           secretName: openbao-auto-unseal
           secretKey: unseal-key
-      # -- Image Version Pinning --
-      image:
-        repository: "ghcr.io/openbao/openbao"
-        tag: "2.5.5"
-        pullPolicy: "IfNotPresent"
+
       # --- STORAGE BACKEND (Aligned Mount Path) ---
       dataStorage:
         enabled: true

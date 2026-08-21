@@ -1,4 +1,3 @@
-# openbao-transit-deployment.yaml
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -17,13 +16,25 @@ spec:
       containers:
         - name: openbao
           image: quay.io/openbao/openbao:2.6.1
+          command: ["/bin/sh", "-c"]
           args:
-            [
-              "server",
-              "-dev",
-              "-dev-root-token-id=transit-root-token",
-              "-dev-listen-address=0.0.0.0:8200",
-            ]
+            - |
+              openbao server -dev -dev-root-token-id=transit-root-token -dev-listen-address=0.0.0.0:8200 &
+              PID=$!
+
+              export BAO_ADDR="http://127.0.0.1:8200"
+              export BAO_TOKEN="transit-root-token"
+
+              # Wait until server is healthy
+              until bao status > /dev/null 2>&1; do 
+                sleep 1
+              done
+
+              # Idempotently bootstrap transit engine and key
+              bao secrets enable transit || true
+              bao write -f transit/keys/autounseal-key || true
+
+              wait $PID
           ports:
             - containerPort: 8200
               name: http

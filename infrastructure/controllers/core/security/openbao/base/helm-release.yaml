@@ -143,7 +143,7 @@ spec:
 
               # Single self-referential endpoint for node initialization
               retry_join {
-                leader_api_addr = "http://openbao-0.openbao-internal:8200"
+                leader_api_addr = "http://openbao-openbao-0.openbao-openbao-internal:8200"
               }
             }
 

@@ -1,38 +1,83 @@
-#TODO: external-secrets & cert-manager logic are pending
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:
-  name: cnp-openbao-baseline
+  name: cnp-openbao-core
   namespace: openbao
   labels:
     app.kubernetes.io/managed-by: Flux
+    app.kubernetes.io/component: "security-policy"
+    athanor.io/network-zone: "infra"
 spec:
-  description: "Allow full intra-namespace communication within openbao, restricted egress for backups and DNS."
-  endpointSelector: {} # Selects all endpoints inside the openbao namespace
+  description: "Strict isolation for primary OpenBao secrets manager core"
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: openbao
 
   ingress:
-    # 1. Allow any pod inside the openbao namespace to talk to any other pod in openbao
-    - fromEndpoints:
-        - matchLabels:
-            io.kubernetes.pod.namespace: "openbao"
-
-  egress:
-    # 1. Allow intra-namespace egress
-    - toEndpoints:
-        - matchLabels:
-            io.kubernetes.pod.namespace: "openbao"
-
-    # 2. Allow DNS resolution to CoreDNS in kube-system
-    - toEndpoints:
-        - matchLabels:
-            io.kubernetes.pod.namespace: "kube-system"
-            k8s-app: "kube-dns"
+    # 1. Allow Kubelet Health Probes
+    - fromEntities:
+        - host
+        - health
       toPorts:
         - ports:
-            - port: "53"
-              protocol: UDP
+            - port: "8200"
+              protocol: TCP
 
-    # 3. Allow S3 Egress to RustFS for Raft Snapshots
+    # 2. Allow Raft Peer Communication
+    - fromEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: openbao
+      toPorts:
+        - ports:
+            - port: "8200"
+              protocol: TCP
+            - port: "8201"
+              protocol: TCP
+
+    # 3. Allow External Secrets Operator Ingress
+    - fromEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: "external-secrets"
+            app.kubernetes.io/name: "external-secrets"
+      toPorts:
+        - ports:
+            - port: "8200"
+              protocol: TCP
+
+    # 4. Allow Cert-Manager Ingress
+    - fromEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: "cert-manager"
+            app.kubernetes.io/name: "cert-manager"
+      toPorts:
+        - ports:
+            - port: "8200"
+              protocol: TCP
+
+  egress:
+    # 1. Allow Raft Peer Communication & Auto-Unseal Egress to Transit Engine
+    - toEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: "openbao"
+      toPorts:
+        - ports:
+            - port: "8200"
+              protocol: TCP
+            - port: "8201"
+              protocol: TCP
+
+    # 2. Allow K8s API Server Access
+    - toEntities:
+        - kube-apiserver
+        - host
+      toPorts:
+        - ports:
+            - port: "6443"
+              protocol: TCP
+            - port: "443"
+              protocol: TCP
+
+    # 3. Allow S3 Backup Egress to RustFS
     - toEndpoints:
         - matchLabels:
             io.kubernetes.pod.namespace: "storage"
@@ -40,4 +85,39 @@ spec:
       toPorts:
         - ports:
             - port: "9000"
+              protocol: TCP
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: cnp-openbao-transit
+  namespace: openbao
+  labels:
+    app.kubernetes.io/managed-by: Flux
+    app.kubernetes.io/component: "security-policy"
+    athanor.io/network-zone: "infra"
+spec:
+  description: "Ultra-strict zero-trust sandbox for OpenBao auto-unseal transit helper"
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: openbao-transit
+
+  ingress:
+    # 1. Allow Health Probes
+    - fromEntities:
+        - host
+        - health
+      toPorts:
+        - ports:
+            - port: "8200"
+              protocol: TCP
+
+    # 2. Allow Requests EXCLUSIVELY from OpenBao Core
+    - fromEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: "openbao"
+            app.kubernetes.io/name: "openbao"
+      toPorts:
+        - ports:
+            - port: "8200"
               protocol: TCP

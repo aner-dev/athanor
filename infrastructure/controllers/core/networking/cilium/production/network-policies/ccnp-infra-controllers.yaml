@@ -17,6 +17,7 @@ spec:
           - cert-manager
           - external-secrets
           - flux-system
+          - openbao
           - cnpg-system
           - longhorn-system
           - velero

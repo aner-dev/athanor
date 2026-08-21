@@ -1,7 +1,7 @@
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:
-  name: openbao-transit
+  name: openbao-transit-cnp
   namespace: openbao
   labels:
     app.kubernetes.io/name: openbao-transit

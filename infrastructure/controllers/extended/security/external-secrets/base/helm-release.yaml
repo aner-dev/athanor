@@ -80,7 +80,6 @@ spec:
     # --- Pods / Workload Configuration ---
     # --- Pods / Workload Configuration ---
     podLabels:
-      athanor.io/micro-zone: external-secrets-controller
       athanor.io/component: operator
       athanor.io/allow-apiserver-egress: "true" # Grants API Server egress via ccnp-k8s-apiserver-egress
     podAnnotations:
@@ -133,7 +132,6 @@ spec:
       failurePolicy: Ignore
       priorityClassName: "infra-operations"
       podLabels:
-        athanor.io/micro-zone: external-secrets-webhook
         athanor.io/component: admission-webhook
         athanor.io/allow-apiserver-egress: "true"
       podAnnotations:

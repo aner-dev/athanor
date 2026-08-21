@@ -38,7 +38,7 @@ spec:
       image:
         registry: "ghcr.io"
         repository: "openbao/openbao"
-        tag: "2.5.5"
+        tag: "2.6.2"
 
       # --- Identity Layer Alignment (Specialized Pod Specifics) ---
       extraLabels:

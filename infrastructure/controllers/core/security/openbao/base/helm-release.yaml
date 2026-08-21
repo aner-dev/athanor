@@ -34,7 +34,6 @@ spec:
       # --- Identity Layer Alignment (Specialized Pod Specifics) ---
       extraLabels:
         app.kubernetes.io/component: "secrets-manager"
-        app.kubernetes.io/version: "{{ .Chart.AppVersion }}"
         athanor.io/role: "vault"
         athanor.io/network-zone: "infra"
         athanor.io/log-format: "json"

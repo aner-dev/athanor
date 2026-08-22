@@ -1,14 +1,16 @@
 # tofu/openbao-iac/production/providers.tf
+
+# tofu/openbao-iac/production/providers.tf
 provider "vault" {
   address = var.openbao_addr
-  # Uses VAULT_TOKEN / OPENBAO_TOKEN env var, or token set via TF_VAR_
+  token   = var.openbao_token
 }
 
 # Provider Alias for Transit Server
 provider "vault" {
   alias   = "transit_server"
   address = var.transit_openbao_addr
-  token   = var.transit_root_token
+  token   = var.transit_openbao_token
 }
 
 provider "kubernetes" {
@@ -25,6 +27,5 @@ provider "helm" {
 
 provider "gitea" {
   base_url = "https://codeberg.org"
-  token    = var.codeberg_token # Automatically populated via TF_VAR_codeberg_token in mise.toml
+  token    = var.codeberg_token
 }
-

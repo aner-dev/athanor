@@ -1,7 +1,25 @@
 variable "openbao_addr" {
   type        = string
   description = "The URL for the OpenBao server"
-  default     = "http://openbao.openbao.svc.cluster.local:8200"
+  default     = "http://127.0.0.1:8200"
+}
+
+variable "openbao_token" {
+  type        = string
+  sensitive   = true
+  description = "Root token for Main OpenBao server"
+}
+
+variable "transit_openbao_addr" {
+  type        = string
+  description = "URL for secondary OpenBao Transit server."
+  default     = "http://127.0.0.1:8201"
+}
+
+variable "transit_openbao_token" {
+  type        = string
+  sensitive   = true
+  description = "Root token for Transit OpenBao instance"
 }
 
 variable "codeberg_token" {
@@ -15,17 +33,4 @@ variable "app_secrets" {
   sensitive   = true
   description = "Map of secret paths and payloads to populate OpenBao KV v2 dynamically."
   default     = {}
-}
-
-variable "transit_openbao_addr" {
-  type        = string
-  description = "Cluster-internal URL for secondary OpenBao Transit server."
-  default     = "http://openbao-transit.openbao.svc.cluster.local:8200"
-}
-
-variable "transit_root_token" {
-  type        = string
-  sensitive   = true
-  description = "Root token for secondary OpenBao Transit server."
-  default     = "transit-root-token"
 }

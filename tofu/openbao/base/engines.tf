@@ -10,13 +10,6 @@ resource "vault_mount" "kvv2" {
   description = "Main key-value secret engine for applications and infrastructure"
 }
 
-# 2. Transit Engine (Encryption-as-a-Service)
-resource "vault_mount" "transit" {
-  path        = "transit"
-  type        = "transit"
-  description = "Transit encryption engine for on-the-fly crypto operations"
-}
-
 
 # ── Auth Engines ──────────────────────────────────────────────────────
 

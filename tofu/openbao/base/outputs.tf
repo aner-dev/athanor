@@ -54,14 +54,4 @@ output "backup_executor_role_name" {
   value       = vault_kubernetes_auth_backend_role.backup_executor.role_name
 }
 
-# ── Transit Auto-Unseal Outputs ───────────────────────────────────────
 
-output "transit_unseal_engine_path" {
-  description = "Mount path for the Transit auto-unseal secret engine."
-  value       = vault_mount.transit_unseal.path
-}
-
-output "transit_unseal_key_name" {
-  description = "Name of the Transit key used by Main OpenBao for auto-unseal."
-  value       = vault_transit_secret_backend_key.autounseal_key.name
-}

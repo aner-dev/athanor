@@ -10,18 +10,6 @@ variable "openbao_token" {
   description = "Root token for Main OpenBao server"
 }
 
-variable "transit_openbao_addr" {
-  type        = string
-  description = "URL for secondary OpenBao Transit server."
-  default     = "http://127.0.0.1:8201"
-}
-
-variable "transit_openbao_token" {
-  type        = string
-  sensitive   = true
-  description = "Root token for Transit OpenBao instance"
-}
-
 variable "codeberg_token" {
   type        = string
   sensitive   = true

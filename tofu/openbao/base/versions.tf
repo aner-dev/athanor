@@ -4,9 +4,8 @@ terraform {
 
   required_providers {
     vault = {
-      source                = "hashicorp/vault"
-      version               = "~> 4.0"
-      configuration_aliases = [vault.transit_server]
+      source  = "hashicorp/vault"
+      version = "~> 4.0"
     }
     kubernetes = {
       source  = "hashicorp/kubernetes"

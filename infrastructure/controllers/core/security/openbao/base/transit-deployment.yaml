@@ -21,7 +21,7 @@ spec:
           command: ["/bin/sh", "-c"]
           args:
             - |
-              openbao server -dev -dev-root-token-id=transit-root-token -dev-listen-address=0.0.0.0:8200 &
+              bao server -dev -dev-root-token-id=transit-root-token -dev-listen-address=0.0.0.0:8200 &
               PID=$!
 
               export BAO_ADDR="http://127.0.0.1:8200"

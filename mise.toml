@@ -38,9 +38,11 @@ _.file = { path = ".env", redact = true }
 KUBECONFIG = "{{env.HOME}}/.kube/config"
 
 # OpenBao / Vault Endpoints (Local host access for OpenTofu)
-VAULT_ADDR = "http://localhost:8200"
-BAO_ADDR = "http://localhost:8200"
-TF_VAR_openbao_addr = "http://localhost:8200"
+VAULT_ADDR = "http://127.0.0.1:8200"
+BAO_ADDR = "http://127.0.0.1:8200"
+TF_VAR_openbao_addr = "http://127.0.0.1:8200"
+TF_VAR_transit_openbao_addr = "http://127.0.0.1:8200"
+
 # OpenBao Token (Sourced from local .env file)
 # VAULT_TOKEN = "{{env.OPENBAO_ROOT_TOKEN}}"
 # OpenBao / Vault Authentication

@@ -12,7 +12,7 @@ spec:
   selector:
     matchLabels:
       app.kubernetes.io/name: openbao
-      app.kubernetes.io/component: "secrets-manager"
+      app.kubernetes.io/component: "openbao"
       athanor.io/role: "vault"
   podMetricsEndpoints:
     - port: http

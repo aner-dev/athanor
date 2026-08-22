@@ -5,7 +5,7 @@ metadata:
   namespace: openbao
   labels:
     app.kubernetes.io/name: openbao
-    app.kubernetes.io/component: "secrets-manager-routing"
+    app.kubernetes.io/component: "openbao-routing"
     app.kubernetes.io/managed-by: flux
     athanor.io/role: security
     athanor.io/probe: "blackbox"
@@ -28,5 +28,5 @@ spec:
         selector:
           matchLabels:
             app.kubernetes.io/name: openbao
-            app.kubernetes.io/component: "secrets-manager-routing"
+            app.kubernetes.io/component: "openbao-routing"
             athanor.io/role: "vault-active-router"

@@ -42,11 +42,9 @@ spec:
 
       # --- Identity Layer Alignment (Specialized Pod Specifics) ---
       extraLabels:
-        app.kubernetes.io/component: "secrets-manager"
-        athanor.io/role: "vault"
-        athanor.io/network-zone: "infra"
+        app.kubernetes.io/component: "openbao"
+        athanor.io/role: "openbao"
         athanor.io/log-format: "json"
-        athanor.io/allow-apiserver-egress: "true"
       # --- AUTOMATED UNSEAL ENVIRONMENT BINDING ---
       extraSecretEnvironmentVars:
         - envName: BAO_UNSEAL_KEY
@@ -96,16 +94,14 @@ spec:
           enabled: true
         # -- Services Labeling --
         extraLabels:
-          app.kubernetes.io/component: "secrets-manager-service"
+          app.kubernetes.io/component: "openbao-service"
           athanor.io/role: "vault-default-endpoint"
-          athanor.io/network-zone: "infra"
         # Active Pod Routing Service (Primary entrypoint for HTTPRoute)
         active:
           enabled: true
           extraLabels:
-            app.kubernetes.io/component: "secrets-manager-routing"
+            app.kubernetes.io/component: "openbao-routing"
             athanor.io/role: "vault-active-router"
-            athanor.io/network-zone: "infra"
         # Standby Pod Routing Service (Disabled: Irrelevant for 1 replica)
         standby:
           enabled: false # Correctly disabled: no standby pod exists in 1-replica setup
@@ -170,7 +166,6 @@ spec:
         extraLabels:
           app.kubernetes.io/component: "security-identity"
           athanor.io/role: "vault-identity-layer"
-          athanor.io/network-zone: "infra"
         serviceDiscovery:
           enabled: true
     csi:

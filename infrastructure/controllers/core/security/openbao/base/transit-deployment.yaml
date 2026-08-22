@@ -7,7 +7,7 @@ spec:
   replicas: 1
   selector:
     matchLabels:
-      app: openbao-transit
+      app.kubernetes.io/component: transit-helper
   template:
     metadata:
       labels:

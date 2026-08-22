@@ -4,13 +4,3 @@ kind: Kustomization
 
 resources:
   - ../base
-
-# Production-specific adjustments (The "Flesh")
-commonLabels:
-  athanor.io/environment: production
-  athanor.io/criticality: tier-1
-
-# This is where I would put replicas or high-perf patches
-# patches:
-#   - path: scale-up-db.yaml
-#

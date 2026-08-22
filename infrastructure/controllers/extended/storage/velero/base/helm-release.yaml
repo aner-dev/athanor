@@ -16,7 +16,6 @@ spec:
         namespace: flux-system
   values:
     podLabels:
-      athanor.io/allow-apiserver-egress: "true" # grant k8s-api-server communication through `ccnp` attachemnt
 
     #TODO: configure & set up kopia for velero
     # Use the Kopia uploader

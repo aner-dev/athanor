@@ -14,10 +14,11 @@ resources:
 labels:
   - includeSelectors: false # Crucial! Prevents mutating immutable selectors (e.g., matchLabels)
     pairs:
-      # Identity Layer
+      # Kubernetes Standard Common Labels
       app.kubernetes.io/name: "external-secrets"
-      app.kubernetes.io/instance: "external-secrets-production"
-      athanor.io/role: "secrets-operator"
+      app.kubernetes.io/instance: "external-secrets"
+      app.kubernetes.io/part-of: "athanor-platform"
+      app.kubernetes.io/managed-by: "flux"
 
       # Governance & Runtime Context
       athanor.io/environment: "production"

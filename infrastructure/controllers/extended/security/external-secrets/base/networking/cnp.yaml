@@ -1,20 +1,40 @@
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:
-  name: external-secrets-controller-policy
+  name: external-secrets-policy
   namespace: external-secrets
 spec:
-  # Select ESO controller pods via Helm default labels or custom micro-zone
+  # 1. Controller Pod Specific Rules
   endpointSelector:
     matchLabels:
       app.kubernetes.io/name: external-secrets
+      app.kubernetes.io/component: controller
   egress:
-    # Dedicated Egress path to OpenBao on Port 8200
     - toEndpoints:
         - matchLabels:
             io.kubernetes.pod.namespace: openbao
-            athanor.io/role: "secrets-manager"
+            athanor.io/role: "openbao"
       toPorts:
         - ports:
             - port: "8200"
+              protocol: TCP
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: external-secrets-webhook-policy
+  namespace: external-secrets
+spec:
+  # 2. Webhook Ingress from Kube API Server
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: external-secrets-webhook
+  ingress:
+    - fromEntities:
+        - kube-apiserver
+      toPorts:
+        - ports:
+            - port: "10250"
+              protocol: TCP
+            - port: "9443"
               protocol: TCP

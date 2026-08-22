@@ -65,7 +65,6 @@ spec:
         app.kubernetes.io/component: "operator"
         athanor.io/role: "operator"
         athanor.io/network-zone: "observability"
-        athanor.io/allow-apiserver-egress: "true" # Triggers CCNP API server egress rule
 
       rbac:
         create: true

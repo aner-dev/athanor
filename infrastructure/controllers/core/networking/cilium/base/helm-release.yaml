@@ -78,7 +78,6 @@ spec:
       - "k8s:gateway.networking.k8s.io/gateway-name"
       - "k8s:athanor.io/network-zone"
       - "k8s:athanor.io/role"
-      - "k8s:athanor.io/allow-apiserver-egress"
 
     #NOTE: This setting (labels) acts as a strict whitelist for Cilium's security identity evaluation engine.
     # Cilium strips away all pod labels and only keeps the ones matching this regex to build its internal eBPF Security Identities (ciliumidentity).
@@ -130,7 +129,6 @@ spec:
       podLabels:
         app.kubernetes.io/component: "operator"
         athanor.io/role: "cni-operator"
-        athanor.io/allow-apiserver-egress: "true"
       # -- Cilium Operator Priority Class --
       priorityClassName: "infra-foundation"
       # -- Cilium Operator Dns Policy --
@@ -430,7 +428,6 @@ spec:
           #       app.kubernetes.io/component: "identity-server"
           #       athanor.io/role: "networking"
           #       athanor.io/owner: "aner"
-          #       athanor.io/allow-apiserver-egress: "true"
           #       athanor.io/scrape-target: "service"
 
           #     resources:

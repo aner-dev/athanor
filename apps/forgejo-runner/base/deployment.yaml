@@ -8,7 +8,6 @@ metadata:
   labels:
     app.kubernetes.io/name: forgejo-runner
     app.kubernetes.io/component: runner
-    athanor.io/allow-apiserver-egress: "true"
 spec:
   replicas: 1
   selector:
@@ -20,7 +19,6 @@ spec:
       labels:
         app.kubernetes.io/name: forgejo-runner
         app.kubernetes.io/component: runner
-        athanor.io/allow-apiserver-egress: "true"
     spec:
       serviceAccountName: forgejo-runner-sa
       containers:

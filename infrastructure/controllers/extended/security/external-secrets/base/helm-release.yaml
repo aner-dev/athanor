@@ -54,6 +54,7 @@ spec:
 
     # -- Core Engine Selectors ---
 
+    #NOTE:
     # Disable Unused Sub-Controllers (Attack Surface Reduction)
     # to prune the operator's ClusterRole RBAC footprint.
     # & disable features I don't use to save cpu/memory cycles.
@@ -63,10 +64,12 @@ spec:
     processPushSecret: false
     processClusterPushSecret: false
     processClusterGenerator: false
+
     # -- Vault token cache configuration
     vault:
       # -- Enable Vault token cache. External secrets will reuse the Vault token without creating a new one on each request.
       enableTokenCache: true
+
     # -- Service Account Configuration ---
     serviceAccount: # required for authentication in Openbao
       create: true
@@ -77,14 +80,16 @@ spec:
       annotations: {}
       # -- Extra Labels to add to the service account.
       extraLabels: {}
-    # --- Pods / Workload Configuration ---
-    # --- Pods / Workload Configuration ---
+
+    # --- Pods / Workload Label & Annotations ---
     podLabels:
-      athanor.io/component: operator
-      athanor.io/allow-apiserver-egress: "true" # Grants API Server egress via ccnp-k8s-apiserver-egress
+      app.kubernetes.io/component: "controller"
+      athanor.io/component: "controller"
+      athanor.io/role: "secrets-operator"
     podAnnotations:
       # Promtail / Vector log parsing hints or localized security context documentation
       athanor.io/logs-pipeline: json-structured
+
     # Workload Hardening Security Contexts
     podSecurityContext:
       enabled: true
@@ -99,6 +104,7 @@ spec:
       runAsUser: 1000
       seccompProfile:
         type: RuntimeDefault
+
     # =========================================================================
     # Observability & Metrics Stripping (Decoupled to Native VM CRDs)
     # =========================================================================
@@ -111,6 +117,7 @@ spec:
         port: 8080
     grafanaDashboard:
       enabled: false
+
     # =========================================================================
     # Application Lifecycle & Self-Healing Probes
     # =========================================================================
@@ -120,22 +127,30 @@ spec:
       enabled: true # Prevents the pod from accepting work until the engine is fully initialized
     # -- Run the controller on the host network --
     hostNetwork: false # I'm not using `host network mode` on cilium; it should be disabled.
+
     # Disable the native, redundant certificate workload
     certController: # cert-manager deployment bypasses this
       enabled: false
+
     # =========================================================================
     # Webhook Configuration (Root Key)
     # =========================================================================
     webhook:
       create: true
       replicaCount: 1
-      failurePolicy: Ignore
       priorityClassName: "infra-operations"
+      failurePolicy: Ignore
+
       podLabels:
-        athanor.io/component: admission-webhook
-        athanor.io/allow-apiserver-egress: "true"
+        app.kubernetes.io/component: "webhook"
+        athanor.io/component: "admission-webhook"
+        athanor.io/role: "mutating-webhook"
+
       podAnnotations:
         athanor.io/logs-pipeline: json-structured
+
+      # -- Security & Probes --
+
       # Enforce matching locked-down runtime characteristics
       podSecurityContext:
         enabled: true
@@ -150,6 +165,7 @@ spec:
         runAsUser: 1000
         seccompProfile:
           type: RuntimeDefault
+
       # Localized Liveness/Readiness probes for the webhook container
       livenessProbe:
         enabled: true
@@ -157,11 +173,13 @@ spec:
       readinessProbe:
         enabled: true
         port: 8081
+
       # Webhook Metrics Scrape Endpoint
       metrics:
         service:
           enabled: true
           port: 8080
+
       # --- TLS certificate injection ---
       certManager:
         enabled: true
@@ -172,7 +190,7 @@ spec:
             group: cert-manager.io
             kind: ClusterIssuer
             name: local-mkcert-ca-issuer
-            #
+
       # -- Resource Management --
       resources:
         limits:

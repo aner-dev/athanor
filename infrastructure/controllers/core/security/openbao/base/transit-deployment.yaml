@@ -11,7 +11,9 @@ spec:
   template:
     metadata:
       labels:
-        app: openbao-transit
+        app.kubernetes.io/name: openbao
+        app.kubernetes.io/component: transit-helper
+        athanor.io/role: "vault-auto-unseal"
     spec:
       containers:
         - name: openbao

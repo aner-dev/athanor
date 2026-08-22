@@ -101,7 +101,8 @@ spec:
   description: "Ultra-strict zero-trust sandbox for OpenBao auto-unseal transit helper"
   endpointSelector:
     matchLabels:
-      app.kubernetes.io/name: openbao-transit
+      app.kubernetes.io/name: "openbao"
+      app.kubernetes.io/component: "transit-helper"
 
   ingress:
     # 1. Allow Health Probes
@@ -118,6 +119,7 @@ spec:
         - matchLabels:
             io.kubernetes.pod.namespace: "openbao"
             app.kubernetes.io/name: "openbao"
+            app.kubernetes.io/component: "server"
       toPorts:
         - ports:
             - port: "8200"

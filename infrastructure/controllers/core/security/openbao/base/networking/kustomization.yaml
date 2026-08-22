@@ -4,5 +4,4 @@ kind: Kustomization
 
 resources:
   - cnp.yaml
-  - cnp-transit.yaml
   - route-http.yaml

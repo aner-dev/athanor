@@ -40,11 +40,12 @@ spec:
         repository: "openbao/openbao"
         tag: "2.6.2"
 
-      # --- Identity Layer Alignment (Specialized Pod Specifics) ---
+      # --- Core Server Pod Labels --
       extraLabels:
-        app.kubernetes.io/component: "openbao"
-        athanor.io/role: "openbao"
+        app.kubernetes.io/component: "server"
+        athanor.io/role: "vault"
         athanor.io/log-format: "json"
+
       # --- AUTOMATED UNSEAL ENVIRONMENT BINDING ---
       extraSecretEnvironmentVars:
         - envName: BAO_UNSEAL_KEY
@@ -83,7 +84,7 @@ spec:
       networkPolicy:
         enabled: false
       configAnnotation: true
-      # --- Services Configuration --
+      # --- Services Configuration ---
       service:
         enabled: true
         type: ClusterIP
@@ -92,16 +93,42 @@ spec:
         publishNotReadyAddresses: false
         instanceSelector:
           enabled: true
+
         # -- Services Labeling --
+        # Standardize the component to "server" so network controllers recognize it
         extraLabels:
-          app.kubernetes.io/component: "openbao-service"
+          app.kubernetes.io/component: "server"
           athanor.io/role: "vault-default-endpoint"
-        # Active Pod Routing Service (Primary entrypoint for HTTPRoute)
+
+        # Active Pod Routing Service (Primary entrypoint for Gateway API HTTPRoute)
         active:
           enabled: true
           extraLabels:
-            app.kubernetes.io/component: "openbao-routing"
+            app.kubernetes.io/component: "server"
             athanor.io/role: "vault-active-router"
+
+        # Standby Pod Routing Service (Disabled: Irrelevant for 1 replica)
+        standby:
+          enabled: false
+
+        # Headless Backbone Service
+        headless:
+          extraLabels:
+            app.kubernetes.io/component: "server"
+            athanor.io/role: "vault-internal-raft"
+          annotations: {}
+
+      # --- IDENTITY & CONTROL PLANE (ServiceAccount) ---
+      serviceAccount:
+        create: true
+        name: "openbao"
+        createSecret: false
+        extraLabels:
+          app.kubernetes.io/component: "server"
+          athanor.io/role: "vault-workload-identity"
+        serviceDiscovery:
+          enabled: true
+
         # Standby Pod Routing Service (Disabled: Irrelevant for 1 replica)
         standby:
           enabled: false # Correctly disabled: no standby pod exists in 1-replica setup
@@ -158,16 +185,6 @@ spec:
               prometheus_retention_time = "30s"
               disable_hostname = true
             }
-      # --- IDENTITY & CONTROL PLANE (ServiceAccount) ---
-      serviceAccount:
-        create: true
-        name: "openbao"
-        createSecret: false
-        extraLabels:
-          app.kubernetes.io/component: "security-identity"
-          athanor.io/role: "vault-identity-layer"
-        serviceDiscovery:
-          enabled: true
     csi:
       enabled: false
     ui:

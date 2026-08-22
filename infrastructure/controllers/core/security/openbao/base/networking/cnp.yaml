@@ -69,6 +69,7 @@ spec:
     # 2. Allow K8s API Server Access
     - toEntities:
         - kube-apiserver
+    - toEntities:
         - host
       toPorts:
         - ports:

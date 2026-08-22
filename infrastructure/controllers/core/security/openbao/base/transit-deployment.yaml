@@ -51,4 +51,7 @@ spec:
     - port: 8200
       targetPort: 8200
   selector:
-    app: openbao-transit
+    app.kubernetes.io/component: transit-helper
+    # NOTE: Scoping the selector strictly to 'component: transit-helper' is sufficient
+    # to uniquely identify these pods. Avoiding over-specification (like adding role
+    # or name labels) keeps the service definition resilient to minor metadata refactors.

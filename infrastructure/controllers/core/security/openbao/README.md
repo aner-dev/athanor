@@ -1,3 +1,11 @@
+# `transit-deployment.yaml`
+## `Service.spec.selector`
+### Why standardizing on `app.kubernetes.io/component` is better
+
+- **Deployment `spec.selector.matchLabels` Rule:** Kubernetes forbids changing `spec.selector` on an existing `apps/v1` Deployment without recreating it. Changing the selector on the Service side avoids modifying or re-creating the Deployment.
+    
+- **K8s Recommended Labels:** Standard `app.kubernetes.io/*` keys are better practice than non-standard `app: openbao-transit` labels.
+-
 # PriorityClass Placement Rationale
 
 1. Platform Infrastructure Tiering: OpenBao acts as a core operational dependency alongside ESO and FluxCD, making infra-operations (750M) the natural architectural tier.

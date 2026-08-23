@@ -1,23 +1,23 @@
-apiVersion: v1
-kind: Namespace
-metadata:
-  name: cilium-spire
-  labels:
-    # --- 1. Architectural Perimeter ---
-    athanor.io/network-zone: "infra"
-    athanor.io/environment: "production"
-    app.kubernetes.io/managed-by: "flux"
-    athanor.io/metrics-scrape: "true"
-    # --- 2. Pod Security Standards (Privileged required for host attestation) ---
-    pod-security.kubernetes.io/enforce: "privileged"
-    pod-security.kubernetes.io/enforce-version: "latest"
-    pod-security.kubernetes.io/warn: "privileged"
-    pod-security.kubernetes.io/warn-version: "latest"
-  annotations:
-    # --- 3. Governance Metadata ---
-    athanor.io/owner: "aner"
-    athanor.io/docs-reference: "check -> homelab/docs/label-taxonomy.md for architectural principles"
----
+#NOTE: cilium mTLS was put in standby
+# apiVersion: v1
+# kind: Namespace
+# metadata:
+#   name: cilium-spire
+#   labels:
+#     # --- 1. Architectural Perimeter ---
+#     athanor.io/network-zone: "infra"
+#     athanor.io/environment: "production"
+#     app.kubernetes.io/managed-by: "flux"
+#     athanor.io/metrics-scrape: "true"
+#     # --- 2. Pod Security Standards (Privileged required for host attestation) ---
+#     pod-security.kubernetes.io/enforce: "privileged"
+#     pod-security.kubernetes.io/enforce-version: "latest"
+#     pod-security.kubernetes.io/warn: "privileged"
+#     pod-security.kubernetes.io/warn-version: "latest"
+#   annotations:
+#     # --- 3. Governance Metadata ---
+#     athanor.io/owner: "aner"
+#     athanor.io/docs-reference: "check -> homelab/docs/label-taxonomy.md for architectural principles"
 apiVersion: v1
 kind: Namespace
 metadata:

@@ -1,38 +1,45 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: openbao-backup-sa
+  namespace: openbao
+---
 apiVersion: batch/v1
 kind: CronJob
 metadata:
   name: openbao-snapshot-backup
   namespace: openbao
 spec:
-  schedule: "0 3 * * *" # Every day at 3:00 AM
+  schedule: "0 10 * * *" # Every day at 10:00 AM
   concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
   jobTemplate:
     spec:
       template:
         spec:
           serviceAccountName: openbao-backup-sa
+          automountServiceAccountToken: true
           restartPolicy: OnFailure
           volumes:
             - name: snapshot-share
               emptyDir: {}
 
-          # Step 1: Export OpenBao Raft Snapshot
           initContainers:
             - name: snapshotter
               image: oci.openbao.org/openbao/openbao:latest
               env:
                 - name: BAO_ADDR
-                  value: "http://openbao-internal.openbao.svc.cluster.local:8200"
+                  value: "http://openbao-openbao-internal.openbao.svc.cluster.local:8200"
               command: ["/bin/sh", "-c"]
               args:
                 - >
-                  export BAO_TOKEN=$(bao write -field=token auth/kubernetes/login jwt=$(cat /var/run/secrets/kubernetes.io/serviceaccount/token) role=backup-executor);
-                  bao operator raft snapshot save /share/openbao-$(date +%F).snap;
+                  export BAO_TOKEN=$(bao write -field=token auth/kubernetes/login jwt=$(cat /var/run/secrets/kubernetes.io/serviceaccount/token) role=backup-executor) &&
+                  bao operator raft snapshot save /share/openbao-$(date +%F).snap
               volumeMounts:
                 - name: snapshot-share
                   mountPath: /share
 
-          # Step 2: Upload Snapshot to Standardized S3 Path
           containers:
             - name: s3-uploader
               image: amazon/aws-cli:2.27.33
@@ -50,7 +57,7 @@ spec:
               command: ["/bin/sh", "-c"]
               args:
                 - >
-                  aws s3 cp /share/openbao-$(date +%F).snap s3://backup-openbao/snapshots/openbao-$(date +%F).snap --endpoint-url http://rustfs.storage.svc.cluster.local:9000
+                  aws s3 cp /share/openbao-$(date +%F).snap s3://athanor-backups/openbao/openbao-$(date +%F).snap --endpoint-url http://rustfs.storage.svc.cluster.local:9000
               volumeMounts:
                 - name: snapshot-share
                   mountPath: /share

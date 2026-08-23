@@ -15,11 +15,11 @@ spec:
     createNamespace: false
     replicaCount: 1
     global:
-      storageClass: "local-path" # write-heavy applications use `local-path`
+      storageClassName: "longhorn-strict-local"
       hostAliases: []
-      #NOTE: zot deployment container registry
       imageRegistry: ""
       imagePullSecrets: []
+
     # -- Disk Storage & PVC (/data) --
     persistence:
       enabled: true
@@ -29,7 +29,7 @@ spec:
       size: 50Gi
       accessModes:
         - ReadWriteOnce
-      storageClass: "local-path"
+      storageClassName: "longhorn-strict-local"
       annotations:
         helm.sh/resource-policy: keep # IMPORTANT: Prevents accidental repo's data deletion during `helm uninstall`
     clusterDomain: cluster.local

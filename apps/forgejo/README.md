@@ -8,6 +8,27 @@
 > - **Testing Plan:** Latency impacts on background mirror syncs and SSH transport behaviors are slated for benchmarking post-deployment.
 
 # storage 
+## `storageClass: longhorn-strict-local`
+### 1. `longhorn-strict-local` is built for heavy I/O
+
+When you set `dataLocality: strict-local` on a single-node cluster like `athanor`:
+
+- **Zero Network Overhead:** Longhorn bypasses the virtual network engine (TGT/iscsi) and writes directly to your local NVMe drive.
+    
+- **Revision Counter Disabled:** `disableRevisionCounter: "true"` removes the continuous metadata sync overhead, eliminating unnecessary NVMe write amplification.
+    
+- **Performance Match:** Its I/O throughput is virtually identical to raw `local-path`, making it more than capable of handling Git's packfile creation, garbage collection (`git gc`), and object hashing.
+    
+
+### 2. `Retain` is mandatory because source code is primary data
+
+Git repository data is **stateful, primary data**. Unlike metrics or build caches:
+
+- **No Re-creation Path:** If a `local-path` PVC with `reclaimPolicy: Delete` gets removed, Rancher's helper pod immediately executes `rm -rf` on the host path `/var/lib/rancher/k3s/storage/...`. Your local Git history, branches, and LFS pointers are permanently gone.
+    
+- **Safety Net:** `reclaimPolicy: Retain` ensures that even if you wipe the Forgejo deployment or namespace, your physical `.git` folder structures stay untouched on disk.
+
+
 ## backup
 - [ ] implement a simple `CronJob` or use Forgejo’s built-in `forgejo dump` utility to periodically back up the `/data/git` repositories folder directly to an external or offsite location.
 

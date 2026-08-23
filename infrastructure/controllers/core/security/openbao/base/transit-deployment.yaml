@@ -58,7 +58,7 @@ spec:
 
               export BAO_ADDR="http://127.0.0.1:8200"
 
-              # Poll until OpenBao API responds (Status 0 = unsealed, 2 = sealed)
+              # Poll until OpenBao API responds (0 = unsealed, 2 = sealed)
               while true; do
                 bao status >/dev/null 2>&1
                 STATUS=$?
@@ -98,6 +98,7 @@ spec:
               fi
 
               wait $PID
+
           ports:
             - containerPort: 8200
               name: http

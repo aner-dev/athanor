@@ -196,13 +196,36 @@ spec:
     # Envoy proxy
     envoy:
       enabled: true
+
+      # Restrict Envoy concurrency to save resources on multi-core host CPUs
+      extraArgs:
+        - "--concurrency 2"
+
+      priorityClassName: "infra-foundation"
+      # Resource constraints suited for a single-node homelab setup
+      resources:
+        requests:
+          cpu: 100m
+          memory: 256Mi
+        limits:
+          memory: 1Gi
+
       log:
         format: "[%Y-%m-%d %T.%e][%t][%l][%n] [%g:%#] %v"
+        defaultLevel: info
+
+      # Enable the admin interface on 127.0.0.1:9901 for debugging (e.g. k port-forward)
+      debug:
+        admin:
+          enabled: true
+          port: 9901
+
       prometheus:
         enabled: true
         port: "9964"
         serviceMonitor:
           enabled: false
+
     # Hubble (Observability)
     hubble:
       enabled: true

@@ -76,8 +76,8 @@ spec:
                 bao secrets enable transit || true
                 bao write -f transit/keys/autounseal-key || true
 
-                echo 'path "transit/encrypt/autounseal-key" { capabilities = ["update"] }' > /tmp/autounseal.hcl
-                echo 'path "transit/decrypt/autounseal-key" { capabilities = ["update"] }' >> /tmp/autounseal.hcl
+                echo 'path "transit/encrypt/autounseal-key" { capabilities = ["update", "read"] }' > /tmp/autounseal.hcl
+                echo 'path "transit/decrypt/autounseal-key" { capabilities = ["update", "read"] }' >> /tmp/autounseal.hcl
 
                 bao policy write autounseal /tmp/autounseal.hcl
                 bao token create -id="transit-root-token" -policy=autounseal -orphan || true

@@ -239,7 +239,7 @@ spec:
           certManagerIssuerRef:
             group: cert-manager.io
             kind: ClusterIssuer
-            name: local-mkcert-ca-issuer
+            name: openbao-pki-issuer
 
       dropEventEmitter:
         enabled: false

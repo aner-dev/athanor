@@ -1,3 +1,18 @@
+# hubble 
+## mTLS 
+**In your single-node `athanor` homelab, enabling full mTLS for Hubble metrics provides zero extra security and adds unnecessary operational overhead.**
+
+Here is why:
+
+### Why mTLS is Overkill for Your Homelab
+
+1. **Traffic Never Leaves Kernel Memory:** Because all your pods (`cilium-agent`, `hubble-relay`, `victoria-metrics`) reside on the same single physical host (`Ryzen 5 5600GT`), packet flows between pods bypass external networks entirely. They pass directly through the Linux kernel's loopback and `veth` interfaces via eBPF.
+    
+2. **Standard TLS is Already Protecting You:** With `tls.enabled: true` via OpenBao, the connection over port `9965` is encrypted, and VictoriaMetrics authenticates the Hubble metrics server using your cluster's CA.
+    
+3. **What mTLS Adds:** Mutual TLS (mTLS) forces Hubble to verify _VictoriaMetrics's_ identity by demanding a valid client certificate. Since no unauthenticated third party can route into your private pod network, enforcing client certs on internal metrics scrapers adds certificate rotation risk with no real threat reduction.
+
+
 # spire server networking (mTLS)
 |**Source / Target**|**Direction**|**Port / Protocol**|**Rationale**|
 |---|---|---|---|

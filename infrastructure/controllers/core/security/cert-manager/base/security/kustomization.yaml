@@ -2,11 +2,11 @@ apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 
 resources:
-  - external-secret.yaml
+  - ./external-secret.yaml
   - certificates/certificate-internal.yaml
-  - certificates/certificate-public.yaml
-  - certificates/hubble-metrics-certificate.yaml
   - issuers/cluster-issuer-openbao-pki.yaml
+  - ./rbac-token-creator-openbao.yaml
+#- certificates/certificate-public.yaml
 #   - issuers/cluster-issuer-cloudfare.yaml
 #   - issuers/cluster-issuer-desec-io.yaml
 #   - issuers/cluster-issuer-mkcert.yaml

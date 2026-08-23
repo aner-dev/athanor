@@ -14,8 +14,9 @@ spec:
     - toEndpoints:
         - matchLabels:
             app.kubernetes.io/name: openbao
+            app.kubernetes.io/component: server
             io.kubernetes.pod.namespace: openbao
-            athanor.io/role: "vault"
+
       toPorts:
         - ports:
             - port: "8200"

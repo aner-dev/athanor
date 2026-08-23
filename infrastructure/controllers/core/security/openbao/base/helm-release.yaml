@@ -59,7 +59,13 @@ spec:
         storageClass: longhorn-strict-local
         accessMode: ReadWriteOnce
         mountPath: "/openbao/data" # Aligned with storage "raft" HCL path
+        annotations:
+          kustomize.toolkit.fluxcd.io/prune: disabled
+
       # --- CRITICAL GITOPS SAFETY LAYER ---
+      #NOTE: this targets the `kuberenetes StatefulSet controller`
+      # it blocks it of deleting the PVC when the `StatefulSet` is scaled to 0
+      # operation that I've done quite a few times with openbao!
       persistentVolumeClaimRetentionPolicy:
         whenDeleted: Retain
         whenScaled: Retain
@@ -67,7 +73,10 @@ spec:
         enabled: false
       updateStrategyType: "RollingUpdate"
       podManagementPolicy: "OrderedReady"
+
+      # -- Logs --
       logFormat: "json"
+
       # -- Resource Management --
       resources:
         requests:

@@ -46,12 +46,7 @@ spec:
           command: ["/bin/sh", "-c"]
           args:
             - |
-              cat <<EOF > /tmp/config.json
-              {
-                "storage": {"file": {"path": "/openbao/data"}},
-                "listener": {"tcp": {"address": "0.0.0.0:8200", "tls_disable": 1}}
-              }
-              EOF
+              echo '{"storage":{"file":{"path":"/openbao/data"}},"listener":{"tcp":{"address":"0.0.0.0:8200","tls_disable":1}}}' > /tmp/config.json
 
               bao server -config=/tmp/config.json &
               PID=$!
@@ -81,20 +76,19 @@ spec:
                 bao secrets enable transit || true
                 bao write -f transit/keys/autounseal-key || true
 
-                cat <<EOF > /tmp/autounseal.hcl
-                path "transit/encrypt/autounseal-key" {
-                  capabilities = ["update"]
-                }
-                path "transit/decrypt/autounseal-key" {
-                  capabilities = ["update"]
-                }
-                EOF
+                echo 'path "transit/encrypt/autounseal-key" { capabilities = ["update"] }' > /tmp/autounseal.hcl
+                echo 'path "transit/decrypt/autounseal-key" { capabilities = ["update"] }' >> /tmp/autounseal.hcl
 
                 bao policy write autounseal /tmp/autounseal.hcl
                 bao token create -id="transit-root-token" -policy=autounseal -orphan || true
               elif [ $STATUS -eq 2 ]; then
-                UNSEAL_KEY=$(cat /openbao/data/unseal.key)
-                bao operator unseal "$UNSEAL_KEY"
+                if [ -f /openbao/data/unseal.key ]; then
+                  UNSEAL_KEY=$(cat /openbao/data/unseal.key)
+                  bao operator unseal "$UNSEAL_KEY"
+                else
+                  echo "Error: Unseal key missing on initialized volume" >&2
+                  exit 1
+                fi
               fi
 
               wait $PID

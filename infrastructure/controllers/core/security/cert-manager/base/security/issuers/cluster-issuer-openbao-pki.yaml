@@ -4,7 +4,7 @@ metadata:
   name: openbao-pki-issuer
 spec:
   vault:
-    server: "http://openbao.openbao.svc.cluster.local:8200" # Update to your OpenBao service endpoint
+    server: http://openbao-openbao.openbao.svc.cluster.local:8200
     path: pki_int/issue/athanor-dot-local # Matches path & role in pki.tf
     auth:
       kubernetes:

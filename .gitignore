@@ -13,6 +13,7 @@
 .terraform.tfstate.lock.info
 *.tfstate.lock.info
 
+.openbao_unseal_keys
 # Explicitly ensure dependency lock files are TRACKED (never ignored)
 !**/.terraform.lock.hcl
 !**/.tofu.lock.hcl

@@ -1,3 +1,16 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: openbao-transit-pvc
+  namespace: openbao
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: longhorn
+  resources:
+    requests:
+      storage: 256Mi
+---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -21,30 +34,59 @@ spec:
           command: ["/bin/sh", "-c"]
           args:
             - |
-              bao server -dev -dev-root-token-id=transit-root-token -dev-listen-address=0.0.0.0:8200 &
+              # Configure file storage inline without ConfigMaps
+              export BAO_LOCAL_CONFIG='{
+                "storage": {"file": {"path": "/openbao/data"}},
+                "listener": {"tcp": {"address": "0.0.0.0:8200", "tls_disable": 1}},
+                "disable_mlock": true
+              }'
+
+              bao server &
               PID=$!
 
               export BAO_ADDR="http://127.0.0.1:8200"
-              export BAO_TOKEN="transit-root-token"
 
-              # Wait until server is healthy
-              until bao status > /dev/null 2>&1; do 
+              # Wait until server is listening
+              until bao status > /dev/null 2>&1 || [ $? -eq 2 ]; do
                 sleep 1
               done
 
-              # Idempotently bootstrap transit engine and key
-              bao secrets enable transit || true
-              bao write -f transit/keys/autounseal-key || true
+              # Initialize on first boot, or unseal on reboot
+              if ! bao status | grep -q "Initialized.*true"; then
+                INIT_OUT=$(bao operator init -key-shares=1 -key-threshold=1 -format=json)
+                UNSEAL_KEY=$(echo "$INIT_OUT" | jq -r '.unseal_keys_b64[0]')
+                ROOT_TOKEN=$(echo "$INIT_OUT" | jq -r '.root_token')
+
+                # Persist keys to Longhorn volume
+                echo "$UNSEAL_KEY" > /openbao/data/unseal.key
+                echo "$ROOT_TOKEN" > /openbao/data/root.token
+
+                bao operator unseal "$UNSEAL_KEY"
+                export BAO_TOKEN="$ROOT_TOKEN"
+
+                bao secrets enable transit || true
+                bao write -f transit/keys/autounseal-key || true
+              else
+                UNSEAL_KEY=$(cat /openbao/data/unseal.key)
+                bao operator unseal "$UNSEAL_KEY"
+              fi
 
               wait $PID
           ports:
             - containerPort: 8200
               name: http
+          volumeMounts:
+            - name: transit-storage
+              mountPath: /openbao/data
+      volumes:
+        - name: transit-storage
+          persistentVolumeClaim:
+            claimName: openbao-transit-pvc
 ---
 apiVersion: v1
 kind: Service
 metadata:
-  name: openbao-transit
+  name: openbao-transit-svc
   namespace: openbao
 spec:
   ports:
@@ -52,6 +94,3 @@ spec:
       targetPort: 8200
   selector:
     app.kubernetes.io/component: transit-helper
-    # NOTE: Scoping the selector strictly to 'component: transit-helper' is sufficient
-    # to uniquely identify these pods. Avoiding over-specification (like adding role
-    # or name labels) keeps the service definition resilient to minor metadata refactors.

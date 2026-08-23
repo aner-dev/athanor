@@ -28,9 +28,23 @@ spec:
         app.kubernetes.io/component: transit-helper
         athanor.io/role: "vault-auto-unseal"
     spec:
+      # --- Fix Longhorn volume permissions before main container boots ---
+      initContainers:
+        - name: volume-permissions
+          image: busybox:1.36
+          command: ["sh", "-c", "chown -R 100:100 /openbao/data"]
+          securityContext:
+            runAsUser: 0
+          volumeMounts:
+            - name: transit-storage
+              mountPath: /openbao/data
       containers:
         - name: openbao
           image: quay.io/openbao/openbao:2.6.1
+          # --- Explicitly run non-root as UID 100 (matching image default) ---
+          securityContext:
+            runAsUser: 100
+            runAsGroup: 100
           command: ["/bin/sh", "-c"]
           args:
             - |

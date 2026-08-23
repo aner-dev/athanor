@@ -181,7 +181,7 @@ spec:
 
             # ── Auto-Unseal via Local Transit ─────────────────────────────────────
             seal "transit" {
-              address         = "http://openbao-transit.openbao.svc.cluster.local:8200"
+              address         = "http://openbao-transit-svc.openbao.svc.cluster.local:8200"
               mount_path      = "transit/"
               key_name        = "autounseal-key"
               tls_skip_verify = "true"

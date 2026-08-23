@@ -53,11 +53,11 @@ spec:
 
               # Initialize on first boot, or unseal on reboot
               if ! bao status | grep -q "Initialized.*true"; then
-                INIT_OUT=$(bao operator init -key-shares=1 -key-threshold=1 -format=json)
+                # Explicitly set root-token-id to match HCL configuration
+                INIT_OUT=$(bao operator init -key-shares=1 -key-threshold=1 -root-token-id="transit-root-token" -format=json)
                 UNSEAL_KEY=$(echo "$INIT_OUT" | jq -r '.unseal_keys_b64[0]')
-                ROOT_TOKEN=$(echo "$INIT_OUT" | jq -r '.root_token')
+                ROOT_TOKEN="transit-root-token"
 
-                # Persist keys to Longhorn volume
                 echo "$UNSEAL_KEY" > /openbao/data/unseal.key
                 echo "$ROOT_TOKEN" > /openbao/data/root.token
 

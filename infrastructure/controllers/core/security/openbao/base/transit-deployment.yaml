@@ -34,35 +34,35 @@ spec:
           command: ["/bin/sh", "-c"]
           args:
             - |
-              # Configure file storage inline without ConfigMaps
-              export BAO_LOCAL_CONFIG='{
+              # Write temporary config file to bypass CLI flag parser requirement
+              cat <<EOF > /tmp/config.json
+              {
                 "storage": {"file": {"path": "/openbao/data"}},
                 "listener": {"tcp": {"address": "0.0.0.0:8200", "tls_disable": 1}},
                 "disable_mlock": true
-              }'
+              }
+              EOF
 
-              bao server &
+              # Start server explicitly passing the config path
+              bao server -config=/tmp/config.json &
               PID=$!
 
               export BAO_ADDR="http://127.0.0.1:8200"
 
-              # Wait until server is listening
+              # Wait until server TCP port responds
               until bao status > /dev/null 2>&1 || [ $? -eq 2 ]; do
                 sleep 1
               done
 
               # Initialize on first boot, or unseal on reboot
               if ! bao status | grep -q "Initialized.*true"; then
-                # Explicitly set root-token-id to match HCL configuration
                 INIT_OUT=$(bao operator init -key-shares=1 -key-threshold=1 -root-token-id="transit-root-token" -format=json)
                 UNSEAL_KEY=$(echo "$INIT_OUT" | jq -r '.unseal_keys_b64[0]')
-                ROOT_TOKEN="transit-root-token"
 
                 echo "$UNSEAL_KEY" > /openbao/data/unseal.key
-                echo "$ROOT_TOKEN" > /openbao/data/root.token
 
                 bao operator unseal "$UNSEAL_KEY"
-                export BAO_TOKEN="$ROOT_TOKEN"
+                export BAO_TOKEN="transit-root-token"
 
                 bao secrets enable transit || true
                 bao write -f transit/keys/autounseal-key || true

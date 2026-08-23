@@ -58,12 +58,17 @@ spec:
 
               export BAO_ADDR="http://127.0.0.1:8200"
 
-              until bao status > /dev/null 2>&1 || [ $? -eq 2 ]; do
+              # Poll until OpenBao API responds (Status 0 = unsealed, 2 = sealed)
+              while true; do
+                bao status >/dev/null 2>&1
+                STATUS=$?
+                if [ $STATUS -eq 0 ] || [ $STATUS -eq 2 ]; then
+                  break
+                fi
                 sleep 1
               done
 
-              if ! bao status | grep -q "Initialized.*true"; then
-                # Parse key without jq using grep/sed
+              if [ $STATUS -eq 2 ] && ! bao status | grep -q "Initialized.*true"; then
                 INIT_OUT=$(bao operator init -key-shares=1 -key-threshold=1)
                 UNSEAL_KEY=$(echo "$INIT_OUT" | grep "Unseal Key 1:" | awk '{print $NF}')
                 ROOT_TOKEN=$(echo "$INIT_OUT" | grep "Initial Root Token:" | awk '{print $NF}')
@@ -76,7 +81,6 @@ spec:
                 bao secrets enable transit || true
                 bao write -f transit/keys/autounseal-key || true
 
-                # Create policy allowing auto-unseal capabilities
                 cat <<EOF > /tmp/autounseal.hcl
                 path "transit/encrypt/autounseal-key" {
                   capabilities = ["update"]
@@ -87,10 +91,8 @@ spec:
                 EOF
 
                 bao policy write autounseal /tmp/autounseal.hcl
-
-                # Create orphan token matching the token configured in primary OpenBao HelmRelease
                 bao token create -id="transit-root-token" -policy=autounseal -orphan || true
-              else
+              elif [ $STATUS -eq 2 ]; then
                 UNSEAL_KEY=$(cat /openbao/data/unseal.key)
                 bao operator unseal "$UNSEAL_KEY"
               fi
@@ -99,6 +101,12 @@ spec:
           ports:
             - containerPort: 8200
               name: http
+          readinessProbe:
+            httpGet:
+              path: /v1/sys/health
+              port: 8200
+            initialDelaySeconds: 2
+            periodSeconds: 3
           volumeMounts:
             - name: transit-storage
               mountPath: /openbao/data

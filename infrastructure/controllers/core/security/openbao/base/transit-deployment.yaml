@@ -28,7 +28,6 @@ spec:
         app.kubernetes.io/component: transit-helper
         athanor.io/role: "vault-auto-unseal"
     spec:
-      # --- Fix Longhorn volume permissions before main container boots ---
       initContainers:
         - name: volume-permissions
           image: busybox:1.36
@@ -41,45 +40,56 @@ spec:
       containers:
         - name: openbao
           image: quay.io/openbao/openbao:2.6.1
-          # --- Explicitly run non-root as UID 100 (matching image default) ---
           securityContext:
             runAsUser: 100
             runAsGroup: 100
           command: ["/bin/sh", "-c"]
           args:
             - |
-              # Write temporary config file to bypass CLI flag parser requirement
               cat <<EOF > /tmp/config.json
               {
                 "storage": {"file": {"path": "/openbao/data"}},
-                "listener": {"tcp": {"address": "0.0.0.0:8200", "tls_disable": 1}},
-                "disable_mlock": true
+                "listener": {"tcp": {"address": "0.0.0.0:8200", "tls_disable": 1}}
               }
               EOF
 
-              # Start server explicitly passing the config path
               bao server -config=/tmp/config.json &
               PID=$!
 
               export BAO_ADDR="http://127.0.0.1:8200"
 
-              # Wait until server TCP port responds
               until bao status > /dev/null 2>&1 || [ $? -eq 2 ]; do
                 sleep 1
               done
 
-              # Initialize on first boot, or unseal on reboot
               if ! bao status | grep -q "Initialized.*true"; then
-                INIT_OUT=$(bao operator init -key-shares=1 -key-threshold=1 -root-token-id="transit-root-token" -format=json)
-                UNSEAL_KEY=$(echo "$INIT_OUT" | jq -r '.unseal_keys_b64[0]')
+                # Parse key without jq using grep/sed
+                INIT_OUT=$(bao operator init -key-shares=1 -key-threshold=1)
+                UNSEAL_KEY=$(echo "$INIT_OUT" | grep "Unseal Key 1:" | awk '{print $NF}')
+                ROOT_TOKEN=$(echo "$INIT_OUT" | grep "Initial Root Token:" | awk '{print $NF}')
 
                 echo "$UNSEAL_KEY" > /openbao/data/unseal.key
 
                 bao operator unseal "$UNSEAL_KEY"
-                export BAO_TOKEN="transit-root-token"
+                export BAO_TOKEN="$ROOT_TOKEN"
 
                 bao secrets enable transit || true
                 bao write -f transit/keys/autounseal-key || true
+
+                # Create policy allowing auto-unseal capabilities
+                cat <<EOF > /tmp/autounseal.hcl
+                path "transit/encrypt/autounseal-key" {
+                  capabilities = ["update"]
+                }
+                path "transit/decrypt/autounseal-key" {
+                  capabilities = ["update"]
+                }
+                EOF
+
+                bao policy write autounseal /tmp/autounseal.hcl
+
+                # Create orphan token matching the token configured in primary OpenBao HelmRelease
+                bao token create -id="transit-root-token" -policy=autounseal -orphan || true
               else
                 UNSEAL_KEY=$(cat /openbao/data/unseal.key)
                 bao operator unseal "$UNSEAL_KEY"

@@ -137,4 +137,5 @@ resource "vault_kubernetes_auth_backend_role" "cert_manager" {
   bound_service_account_namespaces = ["cert-manager"]
   token_policies                   = [vault_policy.cert_manager.name]
   token_ttl                        = 3600
+  alias_name_source                = "serviceaccount_name"
 }

@@ -8,7 +8,7 @@ spec:
     path: pki_int/issue/athanor-dot-local # Matches path & role in pki.tf
     auth:
       kubernetes:
-        mountPath: /v1/auth/kubernetes
+        mountPath: auth/kubernetes
         role: cert-manager # Matches role_name in pki.tf
         secretRef:
           name: cert-manager-token

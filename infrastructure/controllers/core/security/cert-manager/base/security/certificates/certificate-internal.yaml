@@ -5,23 +5,25 @@ metadata:
   namespace: kube-system
 spec:
   secretName: athanor-internal-wildcard-tls
+  commonName: "athanor.local"
+  dnsNames:
+    - "athanor.local"
+    - "*.athanor.local"
+
   duration: 2160h
   renewBefore: 720h
-
-  secretTemplate:
-    annotations:
-      reloader.stakater.com/match: "true"
-    labels:
-      networking.athanor.io/type: internal-wildcard-tls
 
   issuerRef:
     group: cert-manager.io
     kind: ClusterIssuer
     name: openbao-pki-issuer
 
-  dnsNames:
-    - "athanor.local"
-    - "*.athanor.local"
+  secretTemplate:
+    annotations:
+      reloader.stakater.com/match: "true"
+      #TODO: reloader.stakater label shows discrepances, check all its implementations (code lines)
+    labels:
+      networking.athanor.io/type: internal-wildcard-tls
 
   privateKey:
     algorithm: ECDSA

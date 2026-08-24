@@ -79,20 +79,23 @@ resource "vault_pki_secret_backend_config_urls" "config_urls" {
 }
 
 resource "vault_pki_secret_backend_role" "athanor_domain" {
-  backend            = vault_mount.pki_int.path
-  name               = "athanor-dot-local"
-  ttl                = "86400"   # 24 Hours
-  max_ttl            = "2592000" # 30 Days
-  key_type           = "ec"
-  key_bits           = 256
-  allow_subdomains   = true
-  allowed_domains    = ["athanor.local", "svc.cluster.local"]
-  allow_bare_domains = false
-  allow_glob_domains = false
-  no_store           = true # Prevents Raft storage bloat
+  backend             = vault_mount.pki_int.path
+  name                = "athanor-dot-local"
+  ttl                 = "86400"   # 24 Hours
+  max_ttl             = "2592000" # 30 Days
+  key_type            = "ec"
+  key_bits            = 256
+  allow_subdomains    = true
+  allowed_domains     = ["athanor.local", "svc.cluster.local"]
+  allow_bare_domains  = true  # Allows "athanor.local" apex domain
+  allow_glob_domains  = true  # Required for "*.athanor.local" wildcards
+  require_cn          = false # Allows SAN-only cert requests without CN
+  use_csr_common_name = false
+  no_store            = true # Prevents Raft storage bloat
 
   depends_on = [vault_pki_secret_backend_intermediate_set_signed.int_signed]
 }
+
 
 # ── 6. Bind K8s Policy & Auth Role for cert-manager ──────────────────
 

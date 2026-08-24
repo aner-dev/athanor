@@ -47,7 +47,7 @@ spec:
     global:
       rbac:
         create: true
-        aggregateClusterRoles: false
+        aggregateClusterRoles: true
 
       priorityClassName: "infra-operations"
 

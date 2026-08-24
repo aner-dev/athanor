@@ -5,11 +5,11 @@ metadata:
 spec:
   vault:
     server: http://openbao-openbao.openbao.svc.cluster.local:8200
-    path: pki_int/issue/athanor-dot-local # Matches path & role in pki.tf
+    path: pki_int/issue/athanor-dot-local
     auth:
       kubernetes:
-        mountPath: auth/kubernetes
-        role: cert-manager # Matches role_name in pki.tf
+        mountPath: /v1/auth/kubernetes
+        role: cert-manager
         secretRef:
           name: cert-manager-token
           key: token

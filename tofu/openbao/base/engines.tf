@@ -23,8 +23,11 @@ resource "vault_auth_backend" "kubernetes" {
 resource "vault_kubernetes_auth_backend_config" "main" {
   backend                = vault_auth_backend.kubernetes.path
   kubernetes_host        = "https://kubernetes.default.svc.cluster.local:443"
+  kubernetes_ca_cert     = "@var/run/secrets/kubernetes.io/serviceaccount/ca.crt"
+  token_reviewer_jwt     = "@var/run/secrets/kubernetes.io/serviceaccount/token"
   disable_iss_validation = true
 }
+
 
 # 2. JWT / OIDC Auth Engine (For Authelia humans & Forgejo CI)
 resource "vault_auth_backend" "jwt" {

@@ -43,7 +43,6 @@ resource "vault_pki_secret_backend_intermediate_cert_request" "int_csr" {
   key_bits    = 256
 }
 
-
 # ── 4. Sign Intermediate CSR & Import Signed Cert Chain ────────────────
 
 resource "vault_pki_secret_backend_root_sign_intermediate" "signed_int_cert" {
@@ -60,25 +59,14 @@ resource "vault_pki_secret_backend_intermediate_set_signed" "int_signed" {
   certificate = format("%s\n%s", trimspace(vault_pki_secret_backend_root_sign_intermediate.signed_int_cert.certificate), trimspace(vault_pki_secret_backend_root_sign_intermediate.signed_int_cert.issuing_ca))
 }
 
-# ── 4.1. Set Default Issuer for Intermediate CA ──────────────────────
+# ── 4.1. Name the Imported Issuer for Operational Clarity ─────────────
 
 resource "vault_pki_secret_backend_issuer" "int_issuer" {
   backend     = vault_mount.pki_int.path
   issuer_ref  = vault_pki_secret_backend_intermediate_set_signed.int_signed.imported_issuers[0]
-  issuer_name = "athanor-intermediate"
-  usage       = "read,sign"
-
-  depends_on = [vault_pki_secret_backend_intermediate_set_signed.int_signed]
+  issuer_name = "athanor-intermediate-ca"
 }
 
-# ── 4.2. Set Default Issuer for Intermediate PKI Engine ────────────────
-
-resource "vault_pki_secret_backend_config_issuers" "int_config" {
-  backend = vault_mount.pki_int.path
-  default = vault_pki_secret_backend_issuer.int_issuer.issuer_id
-
-  depends_on = [vault_pki_secret_backend_issuer.int_issuer]
-}
 
 # ── 5. Configure Distribution URLs & Issuance Roles ───────────────────
 
@@ -87,7 +75,7 @@ resource "vault_pki_secret_backend_config_urls" "config_urls" {
   issuing_certificates    = ["${var.openbao_addr}/v1/${vault_mount.pki_int.path}/ca"]
   crl_distribution_points = ["${var.openbao_addr}/v1/${vault_mount.pki_int.path}/crl"]
 
-  depends_on = [vault_pki_secret_backend_config_issuers.int_config]
+  depends_on = [vault_pki_secret_backend_intermediate_set_signed.int_signed]
 }
 
 resource "vault_pki_secret_backend_role" "athanor_domain" {
@@ -103,7 +91,7 @@ resource "vault_pki_secret_backend_role" "athanor_domain" {
   allow_glob_domains = false
   no_store           = true # Prevents Raft storage bloat
 
-  depends_on = [vault_pki_secret_backend_config_issuers.int_config]
+  depends_on = [vault_pki_secret_backend_intermediate_set_signed.int_signed]
 }
 
 # ── 6. Bind K8s Policy & Auth Role for cert-manager ──────────────────
@@ -136,7 +124,6 @@ locals {
     }
   EOT
 }
-
 
 resource "vault_policy" "cert_manager" {
   name   = "cert-manager-pki"

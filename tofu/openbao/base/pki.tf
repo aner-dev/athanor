@@ -83,7 +83,7 @@ resource "vault_pki_secret_backend_role" "athanor_domain" {
   name                = "athanor-dot-local"
   ttl                 = "86400"   # 24 Hours
   max_ttl             = "2592000" # 30 Days
-  key_type            = "any"
+  key_type            = "ec"
   key_bits            = 256
   allow_subdomains    = true
   allowed_domains     = ["athanor.local", "svc.cluster.local"]
@@ -91,6 +91,7 @@ resource "vault_pki_secret_backend_role" "athanor_domain" {
   allow_glob_domains  = true  # Required for "*.athanor.local" wildcards
   require_cn          = false # Allows SAN-only cert requests without CN
   use_csr_common_name = true
+  use_csr_sans        = true
   no_store            = true # Prevents Raft storage bloat
 
   depends_on = [vault_pki_secret_backend_intermediate_set_signed.int_signed]

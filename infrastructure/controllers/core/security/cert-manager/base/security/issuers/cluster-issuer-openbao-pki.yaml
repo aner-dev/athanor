@@ -5,7 +5,7 @@ metadata:
 spec:
   vault:
     server: http://openbao-openbao.openbao.svc.cluster.local:8200
-    path: pki_int/issue/athanor-dot-local
+    path: pki_int/sign/athanor-dot-local
     auth:
       kubernetes:
         mountPath: /v1/auth/kubernetes

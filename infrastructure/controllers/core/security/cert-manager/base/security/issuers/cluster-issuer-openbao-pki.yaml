@@ -10,6 +10,5 @@ spec:
       kubernetes:
         mountPath: /v1/auth/kubernetes
         role: cert-manager
-        secretRef:
-          name: cert-manager-token
-          key: token
+        serviceAccountRef:
+          name: cert-manager

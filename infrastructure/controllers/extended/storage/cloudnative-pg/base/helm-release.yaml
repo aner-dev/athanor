@@ -21,36 +21,47 @@ spec:
   values:
     # controller instances
     replicaCount: 1
+    priorityClassName: "infra-operations" # --- Scheduling Priority ---
+
     # -- CRDs management ---
     crds:
       create: false
+      # TODO: maybe I need to set this to `true`
+
     # --- Deployment Lifecycle ---
     # Leave empty to inherit the safe, pre-tested upstream Deployment defaults
     updateStrategy: {}
     additionalArgs: []
     additionalEnv: []
+
     # --- Registry & Naming Overrides ---
     imagePullSecrets: []
     nameOverride: ""
     fullnameOverride: ""
     namespaceOverride: ""
+
     # --- Network & DNS Topology ---
     hostNetwork: false # avoid operator's direct binding to the `host network interface`
     dnsPolicy: "" # default to `ClusterFirst`, allowing the operator to properly resolve internal Kubernetes service names.
+
     image:
       repository: ghcr.io/cloudnative-pg/cloudnative-pg
       pullPolicy: IfNotPresent
       # -- Overrides the image tag whose default is the chart appVersion.
       tag: "" # I let the Helm Chart controll it & I pin only the Chart version for it
+
     # -- Webhook Configuration --
     webhook:
       port: 9443
+
       mutating:
         create: true
         failurePolicy: Fail
+
       validating:
         create: true
         failurePolicy: Fail
+
       livenessProbe:
         initialDelaySeconds: 3
       readinessProbe:
@@ -60,7 +71,6 @@ spec:
         periodSeconds: 5
 
     # -- (Cloudnative-pg Operator) configuration (`cnpg-controller-manager`) --
-
     config:
       # -- create a ConfigMap for the operator config itself --
       create: true
@@ -86,29 +96,23 @@ spec:
     # -- Cnpg Operator Labels & Annotations --
     podLabels:
       # --- Standard K8s Identity Layer ---
-      app.kubernetes.io/name: cloudnative-pg
       app.kubernetes.io/component: operator
-      app.kubernetes.io/instance: cnpg
 
       # --- Athanor Identity & Capability Layer ---
       athanor.io/role: operator
-      athanor.io/network-zone: infra
 
     podAnnotations: {}
     commonAnnotations: {}
 
-    # --- Cnpg Operator Controller Deployment Annotations ---
-
-    # Instructs `Stakater Reloader` to instantly cycle the operator manager pod if its backing ConfigMap updates
+    # Stakater Reloader` annotation for operator's ConfigMap updates
     deploymentAnnotations:
       reloader.stakater.com/auto: "true"
-
-    # -- SECURITY --
 
     # -- RBAC --
     rbac:
       create: true #  Specifies whether ClusterRole and ClusterRoleBinding should be created.
       aggregateClusterRoles: false # giving `ClusterRole` permissions to other HUMANS in the cluster
+
     # -- Container Security Context --
     containerSecurityContext:
       allowPrivilegeEscalation: false
@@ -120,19 +124,18 @@ spec:
       capabilities:
         drop:
           - "ALL"
+
     # -- Pod Security Context --
     podSecurityContext:
       runAsNonRoot: true
       seccompProfile:
         type: RuntimeDefault
-    # --- Pod Identity & RBAC ---
+
+    # --- Pod Identity & RBAC (SA) ---
     serviceAccount:
       create: true
       name: "" # Leave empty to inherit the safe, dynamically computed chart name
 
-    # --- Scheduling Priority ---
-    # Aligns the controller with critical cluster management infrastructure tools
-    priorityClassName: "infra-operations"
     # --- Webhook Control Plane ClusterIP Service ---
     # Bound tightly to the operator's automated TLS certificate generation engine
     service:
@@ -150,13 +153,15 @@ spec:
     topologySpreadConstraints: []
     tolerations: []
     affinity: {}
-    # --- Monitoring & Observability ---
+
+    # --- Observability ---
     # Disabled here; scraped natively using VictoriaMetrics Custom Resources
     monitoring:
       podMonitorEnabled: false
       podMonitorMetricRelabelings: []
       podMonitorRelabelings: []
       podMonitorAdditionalLabels: {}
+
     # Managed directly via infrastructure-as-code rather than inline sidecars
     grafanaDashboard:
       create: false

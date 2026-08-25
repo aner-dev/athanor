@@ -8,4 +8,4 @@ kind: Kustomization
 resources:
   - blackbox-exporter/production
   - node-exporter/production
-  - victoriametrics/base
+  - victoriametrics/production

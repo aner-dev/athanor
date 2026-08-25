@@ -240,7 +240,7 @@ spec:
           certManagerIssuerRef:
             group: cert-manager.io
             kind: ClusterIssuer
-            name: openbao-pki-issuer
+            name: cilium-openbao-issuer
 
       dropEventEmitter:
         enabled: false
@@ -285,7 +285,7 @@ spec:
             certManagerIssuerRef:
               group: cert-manager.io
               kind: ClusterIssuer
-              name: openbao-pki-issuer
+              name: cilium-openbao-issuer
           server:
             enabled: false # Kept false for internal-only relay gRPC access
 

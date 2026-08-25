@@ -86,7 +86,7 @@ resource "vault_pki_secret_backend_role" "athanor_domain" {
   key_type            = "ec"
   key_bits            = 256
   allow_subdomains    = true
-  allowed_domains     = ["athanor.local", "svc.cluster.local", "hubble-grpc.cilium.io"]
+  allowed_domains     = ["athanor.local", "svc.cluster.local"]
   allow_bare_domains  = true  # Allows "athanor.local" apex domain
   allow_glob_domains  = true  # Required for "*.athanor.local" wildcards
   require_cn          = false # Allows SAN-only cert requests without CN
@@ -96,6 +96,25 @@ resource "vault_pki_secret_backend_role" "athanor_domain" {
 
   depends_on = [vault_pki_secret_backend_intermediate_set_signed.int_signed]
 }
+
+resource "vault_pki_secret_backend_role" "cilium_subsystem" {
+  backend             = vault_mount.pki_int.path
+  name                = "cilium-hubble-pki"
+  ttl                 = "86400"   # 24 Hours
+  max_ttl             = "2592000" # 30 Days
+  key_type            = "any"     # Allows RSA for Cilium's default templates & ECDSA if updated upstream
+  allow_subdomains    = true
+  allowed_domains     = ["cilium.io"]
+  allow_bare_domains  = true
+  allow_glob_domains  = true
+  require_cn          = false
+  use_csr_common_name = true
+  use_csr_sans        = true
+  no_store            = true
+
+  depends_on = [vault_pki_secret_backend_intermediate_set_signed.int_signed]
+}
+
 
 
 # ── 6. Bind K8s Policy & Auth Role for cert-manager ──────────────────
@@ -125,6 +144,9 @@ locals {
     }
     path "${vault_mount.pki_int.path}/issuer/default" {
       capabilities = ["read"]
+    }
+    path "pki_int/sign/cilium-hubble-pki" {
+      capabilities = ["create", "update"]
     }
   EOT
 }

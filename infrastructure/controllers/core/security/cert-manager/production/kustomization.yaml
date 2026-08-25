@@ -3,4 +3,4 @@ kind: Kustomization
 
 resources:
   - ../base
-  - security/secrets/mkcert-root-ca-secret.enc.yaml
+#  - security/secrets/mkcert-root-ca-secret.enc.yaml

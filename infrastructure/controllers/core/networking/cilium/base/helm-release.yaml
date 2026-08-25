@@ -268,14 +268,20 @@ spec:
           enabled: false
 
       listenAddress: ":4244"
-      peerservice:
-        targetport: 4244
-        clusterdomain: cluster.local
+      peerService:
+        targetPort: 4244
+        clusterDomain: cluster.local
 
       relay:
         enabled: true
         replicas: 1
         rollOutPods: true
+
+        tls:
+          client:
+            existingSecret: ""
+          server:
+            enabled: true
 
         resources:
           limits:
@@ -319,11 +325,7 @@ spec:
           type: ClusterIP
         listenHost: ""
         listenPort: "4245"
-        tls:
-          client:
-            existingSecret: ""
-          server:
-            enabled: false
+
         prometheus:
           enabled: true
           port: 9966

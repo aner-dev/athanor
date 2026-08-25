@@ -1,45 +1,32 @@
-# apps/dns-system/blocky/base/cnp.yaml
-apiVersion: "cilium.io/v2"
+apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:
   name: blocky-cnp
   namespace: blocky
 spec:
-  description: "Zero-trust isolation policy for Blocky DNS, DoH, and metrics ingress/egress"
-  endpointSelector:
-    matchLabels:
-      app.kubernetes.io/name: blocky
+  endpointSelector: {}
+
   ingress:
-    # 1. Allow HTTP/DoH traffic coming from the Gateway Controller
-    - fromEndpoints:
-        - matchLabels:
-            app.kubernetes.io/name: "cilium-envoy"
-          namespaceSelector:
-            matchLabels:
-              kubernetes.io/metadata.name: "kube-system"
-              athanor.io/network-zone: "ingress"
-      toPorts:
-        - ports:
-            - port: "4000"
-              protocol: TCP
-    # 2. Allow Standard DNS (UDP/TCP 53) from within the cluster
-    - fromEndpoints:
-        - matchLabels: {} # Allows pods from permitted network zones
-          namespaceSelector:
-            matchLabels:
-              athanor.io/network-zone: "internal"
+    # Allow DNS queries from LAN, VPN nodes, and cluster pods
+    - fromEntities:
+        - host
+        - remote-node
+        - world
+        - cluster
       toPorts:
         - ports:
             - port: "53"
               protocol: ANY
   egress:
-    # 1. Upstream External DoH / Encrypted DNS Egress (Cloudflare / Quad9 / Tor Proxy)
-    - toFQDNs:
-        - matchName: "one.one.one.one"
-        - matchName: "dns.quad9.net"
+    # Outbound DNS & Adlist retrieval (Upstream public DNS + CoreDNS internal)
+    - toEntities:
+        - world
+        - cluster
       toPorts:
         - ports:
-            - port: "443"
-              protocol: TCP
+            - port: "53"
+              protocol: ANY
             - port: "853"
+              protocol: TCP
+            - port: "443"
               protocol: TCP

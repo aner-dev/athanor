@@ -86,7 +86,7 @@ resource "vault_pki_secret_backend_role" "athanor_domain" {
   key_type            = "ec"
   key_bits            = 256
   allow_subdomains    = true
-  allowed_domains     = ["athanor.local", "svc.cluster.local"]
+  allowed_domains     = ["athanor.local", "svc.cluster.local", "hubble-grpc.cilium.io"]
   allow_bare_domains  = true  # Allows "athanor.local" apex domain
   allow_glob_domains  = true  # Required for "*.athanor.local" wildcards
   require_cn          = false # Allows SAN-only cert requests without CN

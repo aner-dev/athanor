@@ -122,9 +122,10 @@ spec:
       enabled: true
     # Network Device Mapping (L2 requirement)
     devices: "eth0" # Binds eBPF engine (native eBPF hooks) directly onto eth0 (my network interface).
-    # --- Cilium Operator Config ---
+
+    # --- Cilium Operator ---
     operator:
-      replicas: 1
+      replicas: 1 # override `replicas: 2` default value
       # -- Cilium Operator labeling (identity) --
       podLabels:
         app.kubernetes.io/component: "operator"
@@ -272,16 +273,21 @@ spec:
         targetPort: 4244
         clusterDomain: cluster.local
 
+      # -- Hubble Relay --
       relay:
         enabled: true
         replicas: 1
         rollOutPods: true
 
+        # -- Hubble Relay TLS --
         tls:
           client:
-            existingSecret: ""
+            certManagerIssuerRef:
+              group: cert-manager.io
+              kind: ClusterIssuer
+              name: openbao-pki-issuer
           server:
-            enabled: true
+            enabled: false # Kept false for internal-only relay gRPC access
 
         resources:
           limits:
@@ -341,27 +347,34 @@ spec:
           level: "info"
       ui:
         enabled: true
+        replicas: 1
+        priorityClassName: "infra-operations"
         standalone:
           enabled: false
+
         ingress:
           enabled: false # handled through httproute
+
         labels:
           app.kubernetes.io/instance: "cilium-production"
           athanor.io/role: "observability"
           athanor.io/owner: "aner"
+
         podLabels:
           app.kubernetes.io/component: "ui"
           athanor.io/role: "observability"
           athanor.io/owner: "aner"
+
         podDisruptionBudget:
           enabled: false
+
         rollOutPods: false
-        replicas: 1
         baseUrl: "/"
+
         tls:
           client:
             existingSecret: ""
-        priorityClassName: "infra-operations"
+
         service:
           type: ClusterIP
           annotations: {}
@@ -369,13 +382,16 @@ spec:
             app.kubernetes.io/component: "ui-service"
             athanor.io/role: "observability"
             athanor.io/owner: "aner"
+
         backend:
           securityContext:
             allowPrivilegeEscalation: false
+
           livenessProbe:
             enabled: true
           readinessProbe:
             enabled: true
+
           resources:
             requests:
               cpu: 50m
@@ -383,9 +399,11 @@ spec:
             limits:
               cpu: 500m
               memory: 256Mi
+
         frontend:
           securityContext:
             allowPrivilegeEscalation: false
+
           resources:
             requests:
               cpu: 20m
@@ -393,6 +411,7 @@ spec:
             limits:
               cpu: 200m
               memory: 128Mi
+
           server:
             ipv6:
               enabled: false

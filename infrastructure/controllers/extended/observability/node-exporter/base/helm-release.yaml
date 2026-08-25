@@ -46,12 +46,7 @@ spec:
           - ALL
 
     # --- Functional & Capability Layer ---
-    podLabels:
-      app.kubernetes.io/name: "prometheus-node-exporter"
-      app.kubernetes.io/component: "exporter"
-      athanor.io/role: "exporter"
-      athanor.io/network-zone: "infra" # Enforces Cilium zero-trust eBPF firewalling
-      athanor.io/scrape: "true" # Discovered by VictoriaMetrics agent
+    podLabels: {}
     daemonsetAnnotations: {}
     # --- Performance & Safety ---
     resources:

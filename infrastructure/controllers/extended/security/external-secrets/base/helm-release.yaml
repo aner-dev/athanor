@@ -190,6 +190,10 @@ spec:
             group: cert-manager.io
             kind: ClusterIssuer
             name: openbao-pki-issuer
+          privateKey:
+            algorithm: ECDSA
+            size: 256
+            rotationPolicy: Always
 
       # -- Resource Management --
       resources:

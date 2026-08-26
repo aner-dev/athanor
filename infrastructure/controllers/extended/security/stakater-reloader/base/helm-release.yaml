@@ -29,6 +29,19 @@ spec:
       deployment:
         replicas: 1
         priorityClassName: "infra-operations"
+        securityContext:
+          runAsNonRoot: true
+          runAsUser: 65534
+          runAsGroup: 65534
+          fsGroup: 65534
+          seccompProfile:
+            type: RuntimeDefault
+        containerSecurityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop:
+              - ALL
 
       isArgoRollouts: false
       watchGlobally: true
@@ -42,22 +55,5 @@ spec:
 
       serviceMonitor:
         enabled: false
-
-        # --- Pod-Level Security Context ---
-        securityContext:
-          runAsNonRoot: true
-          runAsUser: 65534
-          runAsGroup: 65534
-          fsGroup: 65534
-          seccompProfile:
-            type: RuntimeDefault
-
-        # --- Container-Level Security Context (Hardening to Restricted PSS) ---
-        containerSecurityContext:
-          allowPrivilegeEscalation: false
-          readOnlyRootFilesystem: true
-          capabilities:
-            drop:
-              - ALL
 
         labels: {}

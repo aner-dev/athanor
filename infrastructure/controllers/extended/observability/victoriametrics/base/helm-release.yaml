@@ -120,6 +120,8 @@ spec:
       enabled: false
       spec:
         notifiers: []
+    vmagent:
+      enabled: false
     alertmanager:
       enabled: false
 

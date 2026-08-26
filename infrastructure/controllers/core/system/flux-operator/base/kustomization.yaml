@@ -6,7 +6,7 @@ resources:
   - repository-oci.yaml
   - helm-release.yaml
   - networking
-  - security
+  #  - security
   - observability
   - storage
 

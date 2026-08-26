@@ -120,26 +120,26 @@ run = "tofu -chdir=tofu fmt -recursive"
 [tasks."k8s:build"]
 description = "Build Kustomize overlays using substring matches, context, or fuzzy search"
 alias = "kb"
+# Modern mise CLI argument definition (replaces Tera arg() call)
+usage = '''
+arg [target] "Target directory or substring match"
+'''
 run = """
-QUERY="{{ arg(name="target", optional=true) }}"
-
-if [ -n "$QUERY" ]; then
-  # 1. Search for directories containing kustomization.yaml that match the query string
-  MATCHES=$(fd -t f 'kustomization.yam?l' infrastructure/ apps/ | xargs dirname | grep -i "$QUERY")
+if [ -n "${usage_target:-}" ]; then
+  # 1. Search for directories containing kustomization.yaml matching the target argument
+  MATCHES=$(fd -t f 'kustomization.yam?l' infrastructure/ apps/ | xargs dirname | grep -i "$usage_target")
   
-  NUM_MATCHES=$(echo "" | grep -c .)
-
   if [ -z "$MATCHES" ]; then
-    echo "x No Kustomize targets found matching '$QUERY'"
+    echo "x No Kustomize targets found matching '$usage_target'"
     exit 1
-  elif [ "$NUM_MATCHES" -eq 1 ]; then
+  elif [ $(echo "$MATCHES" | wc -l) -eq 1 ]; then
     TARGET="$MATCHES"
   else
-    # Multiple matches found (e.g., 'base' and 'production'); pick via tv/fzf filtered by query
-    TARGET=$(echo "$MATCHES" | tv || echo "$MATCHES" | fzf --query="$QUERY")
+    # Multiple matches found; pick via television / fzf
+    TARGET=$(echo "$MATCHES" | tv || echo "$MATCHES" | fzf --query="$usage_target")
   fi
 else
-  # 2. No argument passed: launch television / fzf across all kustomization dirs
+  # 2. No argument passed: launch interactive selector
   TARGET=$(fd -t f 'kustomization.yam?l' infrastructure/ apps/ | xargs dirname | tv || fd -t f 'kustomization.yam?l' infrastructure/ apps/ | xargs dirname | fzf)
 fi
 
@@ -149,24 +149,18 @@ if [ -z "$TARGET" ]; then
 fi
 
 echo "==> Building: $TARGET"
-kubectl kustomize "$TARGET"
+k kustomize "$TARGET"
 """
 
 # ------------------------------------------------------------------------------
 # Shell Aliases (Shortcuts for Interactive Shells)
 # ------------------------------------------------------------------------------
 
+# NOTE: Remove redundant 'tfi', 'tfp', 'tba' aliases here because they are
+# already defined as native `alias = "..."` keys inside your [tasks] declarations!
 [shell_alias]
-# Flux shortcuts
-tfi = "mise run tofu:flux:init"
-tfp = "mise run tofu:flux:plan"
-tfa = "mise run tofu:flux:apply"
 
-# OpenBao shortcuts
-tbi = "mise run tofu:bao:init"
-tbp = "mise run tofu:bao:plan"
-tba = "mise run tofu:bao:apply"
-
+# Keep only non-task terminal aliases here if needed.
 # Tasks Configuration
 [task_config]
 dir = "{{config_root}}"

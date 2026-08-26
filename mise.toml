@@ -96,61 +96,22 @@ run = "tofu -chdir=tofu/flux-bootstrap apply -auto-approve"
 [tasks."tofu:bao:init"]
 description = "Initialize OpenBao Production OpenTofu module"
 alias = "tbi"
-run = "tofu -chdir=tofu/openbao-iac/production init"
+run = "tofu -chdir=tofu/openbao/production init"
 
 [tasks."tofu:bao:plan"]
 description = "Plan OpenBao Production OpenTofu module"
 alias = "tbp"
-run = "tofu -chdir=tofu/openbao-iac/production plan"
+run = "tofu -chdir=tofu/openbao/production plan"
 
 [tasks."tofu:bao:apply"]
 description = "Apply OpenBao Production OpenTofu module"
 alias = "tba"
-run = "tofu -chdir=tofu/openbao-iac/production apply -auto-approve"
+run = "tofu -chdir=tofu/openbao/production apply -auto-approve"
 
 # --- Global Code Hygiene ---
 [tasks."tofu:fmt"]
 description = "Format all OpenTofu files recursively"
 run = "tofu -chdir=tofu fmt -recursive"
-
-# ------------------------------------------------------------------------------
-# Kustomize Tasks (CLI)
-# ------------------------------------------------------------------------------
-
-[tasks."k8s:build"]
-description = "Build Kustomize overlays using substring matches, context, or fuzzy search"
-alias = "kb"
-# Modern mise CLI argument definition (replaces Tera arg() call)
-usage = '''
-arg [target] "Target directory or substring match"
-'''
-run = """
-if [ -n "${usage_target:-}" ]; then
-  # 1. Search for directories containing kustomization.yaml matching the target argument
-  MATCHES=$(fd -t f 'kustomization.yam?l' infrastructure/ apps/ | xargs dirname | grep -i "$usage_target")
-  
-  if [ -z "$MATCHES" ]; then
-    echo "x No Kustomize targets found matching '$usage_target'"
-    exit 1
-  elif [ $(echo "$MATCHES" | wc -l) -eq 1 ]; then
-    TARGET="$MATCHES"
-  else
-    # Multiple matches found; pick via television / fzf
-    TARGET=$(echo "$MATCHES" | tv || echo "$MATCHES" | fzf --query="$usage_target")
-  fi
-else
-  # 2. No argument passed: launch interactive selector
-  TARGET=$(fd -t f 'kustomization.yam?l' infrastructure/ apps/ | xargs dirname | tv || fd -t f 'kustomization.yam?l' infrastructure/ apps/ | xargs dirname | fzf)
-fi
-
-if [ -z "$TARGET" ]; then
-  echo "Cancelled."
-  exit 0
-fi
-
-echo "==> Building: $TARGET"
-k kustomize "$TARGET"
-"""
 
 # ------------------------------------------------------------------------------
 # Shell Aliases (Shortcuts for Interactive Shells)

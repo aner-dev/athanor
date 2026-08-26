@@ -5,6 +5,7 @@ resources:
   - ./networking/cilium/production/
   - ./security/cert-manager/production/
   - ./security/openbao/production/
+  - ./security/external-secrets/production/
   - ./storage/local-path/production/
   - ./storage/longhorn/production/
   - ./system/flux-operator/production/

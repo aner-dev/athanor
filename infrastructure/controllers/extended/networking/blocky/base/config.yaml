@@ -15,7 +15,7 @@ log:
   privacy: false # Set to 'true' only if hiding DNS history from logs is required
 
 clientLookup:
-  upstream: 10.96.0.10 # CoreDNS Service IP
+  upstream: 10.43.0.10
   singleNameOrder:
     - 1 # Take the first name returned (usually the FQDN)
 
@@ -68,7 +68,8 @@ conditional:
 # --- STATIC LOCAL RESOLUTION ---
 customDNS:
   customTTL: 1h
-  filterUnmapped: false
+  filterUnmappedTypes: true
+
   mapping:
     # Match both the apex domain and all subdomains (*.athanor.local)
     athanor.local: 192.168.100.239
@@ -93,7 +94,7 @@ caching:
   minTime: 5m
   maxTime: 30m
   prefetching: true # Keeps frequent domains fresh in cache
-  prefetchThreshold: 5
+  prefetchThreshold: 2
   prefetchExpires: 2h
 
 # --- OBSERVABILITY LAYER ---
@@ -109,9 +110,6 @@ queryLog:
     - question
     - responseReason
     - duration
-
-dnssec:
-  validate: true
 
 ede:
   enable: true

@@ -15,7 +15,6 @@ spec:
       app.kubernetes.io/instance: linkding-db
       app.kubernetes.io/component: database
       app.kubernetes.io/part-of: athanor-core
-      app.kubernetes.io/managed-by: flux
 
       # --- Functional / Infrastructure ---
       athanor.io/network-zone: internal

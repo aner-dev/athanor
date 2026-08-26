@@ -5,7 +5,6 @@ metadata:
   namespace: cnpg-system
   labels:
     app.kubernetes.io/name: cloudnative-pg
-    app.kubernetes.io/managed-by: flux
     athanor.io/role: storage
     athanor.io/probe: "blackbox"
 spec:

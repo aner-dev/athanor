@@ -5,7 +5,6 @@ metadata:
   namespace: forgejo
   labels:
     app.kubernetes.io/name: forgejo
-    app.kubernetes.io/managed-by: flux
     athanor.io/role: app
 spec:
   jobName: "blackbox-forgejo"

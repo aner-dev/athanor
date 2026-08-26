@@ -10,7 +10,6 @@ metadata:
     athanor.io/role: system # <-- Standard taxonomy role classification
     # --- Standard Component Labels ---
     app.kubernetes.io/name: node-exporter
-    app.kubernetes.io/managed-by: flux
 spec:
   selector:
     matchLabels:

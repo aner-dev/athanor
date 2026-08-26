@@ -14,6 +14,5 @@ labels:
       app.kubernetes.io/name: blackbox-exporter
       app.kubernetes.io/component: blackbox-exporter
       app.kubernetes.io/instance: blackbox-exporter-production
-      app.kubernetes.io/managed-by: flux
       athanor.io/network-zone: infra
       athanor.io/delivery-method: gitops

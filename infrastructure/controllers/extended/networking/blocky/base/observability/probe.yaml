@@ -6,7 +6,6 @@ metadata:
   namespace: blocky
   labels:
     app.kubernetes.io/name: blocky
-    app.kubernetes.io/managed-by: flux
     athanor.io/role: networking
 spec:
   jobName: "blackbox-blocky"

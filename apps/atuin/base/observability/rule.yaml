@@ -5,7 +5,6 @@ metadata:
   namespace: atuin
   labels:
     app.kubernetes.io/name: atuin
-    app.kubernetes.io/managed-by: flux
     athanor.io/rule: "true"
 spec:
   groups:

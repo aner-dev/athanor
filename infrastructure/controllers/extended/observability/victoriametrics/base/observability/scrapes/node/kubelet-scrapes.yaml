@@ -9,7 +9,6 @@ metadata:
     athanor.io/environment: production
     athanor.io/owner: aner
     athanor.io/criticality: tier-1
-    app.kubernetes.io/managed-by: flux
     athanor.io/network-zone: infra
 spec:
   scheme: "https"
@@ -49,7 +48,6 @@ metadata:
     athanor.io/environment: production
     athanor.io/owner: aner
     athanor.io/criticality: tier-1
-    app.kubernetes.io/managed-by: flux
     athanor.io/network-zone: infra
 spec:
   scheme: "https"
@@ -93,7 +91,6 @@ metadata:
     athanor.io/environment: production
     athanor.io/owner: aner
     athanor.io/criticality: tier-1
-    app.kubernetes.io/managed-by: flux
     athanor.io/network-zone: infra
 spec:
   scheme: "https"
@@ -133,7 +130,6 @@ metadata:
     athanor.io/environment: production
     athanor.io/owner: aner
     athanor.io/criticality: tier-1
-    app.kubernetes.io/managed-by: flux
     athanor.io/network-zone: infra
 spec:
   scheme: "https"

@@ -14,7 +14,6 @@ labels:
       app.kubernetes.io/name: node-exporter
       app.kubernetes.io/component: node-exporter
       app.kubernetes.io/instance: node-exporter-production
-      app.kubernetes.io/managed-by: flux
       athanor.io/network-zone: infra
       athanor.io/delivery-method: gitops
       # athanor.io/role: PENDING

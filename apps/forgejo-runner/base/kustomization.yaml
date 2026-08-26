@@ -17,6 +17,5 @@ labels:
       app.kubernetes.io/component: forgejo-ci
       app.kubernetes.io/part-of: forgejo
       app.kubernetes.io/instance: forgejo-runner-production
-      app.kubernetes.io/managed-by: flux
       athanor.io/role: engine
       athanor.io/delivery-method: gitops

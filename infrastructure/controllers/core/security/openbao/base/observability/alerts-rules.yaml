@@ -6,7 +6,6 @@ metadata:
   labels:
     app.kubernetes.io/name: openbao
     app.kubernetes.io/component: "observability-rules"
-    app.kubernetes.io/managed-by: flux
     athanor.io/role: security
     athanor.io/rule: "true"
 spec:

@@ -25,7 +25,6 @@ labels:
       app.kubernetes.io/component: dns-resolver
       app.kubernetes.io/part-of: athanor-dns
       app.kubernetes.io/instance: blocky-production
-      app.kubernetes.io/managed-by: flux
 
       # Custom Athanor Cluster Domain Labels
       athanor.io/role: proxy

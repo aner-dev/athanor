@@ -14,7 +14,6 @@ metadata:
   labels:
     app.kubernetes.io/name: flux-control-plane
     app.kubernetes.io/part-of: flux
-    app.kubernetes.io/managed-by: flux
     athanor.io/role: infra
     athanor.io/probe: "blackbox"
 spec:

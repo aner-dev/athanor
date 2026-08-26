@@ -6,7 +6,6 @@ metadata:
   labels:
     # Matched by VMAgent's serviceScrapeSelector
     athanor.io/scrape-target: service
-    app.kubernetes.io/managed-by: flux
 spec:
   jobLabel: app.kubernetes.io/name
   namespaceSelector:

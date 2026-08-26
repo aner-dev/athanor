@@ -6,7 +6,6 @@ metadata:
   namespace: kube-system
   labels:
     app.kubernetes.io/name: hubble-relay
-    app.kubernetes.io/managed-by: flux
     athanor.io/role: networking
 spec:
   jobName: "blackbox-hubble-relay"

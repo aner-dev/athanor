@@ -3,7 +3,16 @@ kind: Kustomization
 metadata:
   name: layer-02-controllers-core
   namespace: flux-system
+  labels:
+    athanor.io/layer: layer-02-controllers-core
+    athanor.io/tier: infrastructure
+    athanor.io/role: gitops-layer # Distinguishes the controller manifest
+    app.kubernetes.io/managed-by: flux
 spec:
+  commonMetadata:
+    labels:
+      athanor.io/layer: layer-02-controllers-core
+      athanor.io/tier: infrastructure
   interval: 15m
   retryInterval: 1m
   path: ./infrastructure/controllers/core

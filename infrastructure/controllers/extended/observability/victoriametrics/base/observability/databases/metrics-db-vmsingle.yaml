@@ -6,7 +6,6 @@ metadata:
   labels:
     app.kubernetes.io/name: vmsingle
     app.kubernetes.io/part-of: victoriametrics
-    app.kubernetes.io/managed-by: flux
     athanor.io/environment: production
     athanor.io/owner: aner
     athanor.io/criticality: tier-1

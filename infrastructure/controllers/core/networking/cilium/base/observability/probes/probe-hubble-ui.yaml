@@ -6,7 +6,6 @@ metadata:
   namespace: kube-system
   labels:
     app.kubernetes.io/name: hubble-ui
-    app.kubernetes.io/managed-by: flux
     athanor.io/role: cilium-observability-engine-ui
 spec:
   jobName: "blackbox-hubble-ui"

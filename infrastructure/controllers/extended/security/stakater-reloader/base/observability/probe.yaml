@@ -5,7 +5,6 @@ metadata:
   namespace: kube-system
   labels:
     app.kubernetes.io/name: reloader
-    app.kubernetes.io/managed-by: flux
     athanor.io/role: system
 spec:
   jobName: "blackbox-reloader"

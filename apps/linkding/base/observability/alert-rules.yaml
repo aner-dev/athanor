@@ -6,7 +6,6 @@ metadata:
   labels:
     # This label must match the 'ruleSelector' in your VMAlert engine
     role: alert-rules
-    athanor.io/managed-by: flux
 spec:
   groups:
     - name: linkding-health

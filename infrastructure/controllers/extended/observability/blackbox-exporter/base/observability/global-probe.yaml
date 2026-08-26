@@ -4,7 +4,6 @@ metadata:
   name: global-internal-http-probe
   namespace: blackbox-exporter
   labels:
-    app.kubernetes.io/managed-by: flux
     athanor.io/environment: production
 spec:
   jobName: "blackbox-global-http-2xx"

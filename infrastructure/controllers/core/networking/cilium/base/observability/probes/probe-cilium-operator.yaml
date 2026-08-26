@@ -6,7 +6,6 @@ metadata:
   namespace: kube-system
   labels:
     app.kubernetes.io/name: cilium-operator
-    app.kubernetes.io/managed-by: flux
     athanor.io/role: networking
 spec:
   jobName: "blackbox-cilium-operator"

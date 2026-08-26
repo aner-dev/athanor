@@ -5,7 +5,6 @@ metadata:
   namespace: external-secrets
   labels:
     app.kubernetes.io/name: external-secrets
-    app.kubernetes.io/managed-by: flux
     athanor.io/role: security
 spec:
   jobName: "blackbox-external-secrets"

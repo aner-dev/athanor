@@ -3,6 +3,11 @@ kind: Kustomization
 metadata:
   name: layer-01-crds
   namespace: flux-system
+  labels:
+    athanor.io/layer: layer-01-crds
+    athanor.io/tier: infrastructure
+    athanor.io/role: gitops-layer # Distinguishes the controller manifest
+    app.kubernetes.io/managed-by: flux
 spec:
   interval: 15m
   retryInterval: 2m
@@ -20,6 +25,7 @@ spec:
       app.kubernetes.io/managed-by: flux
       athanor.io/environment: production
       athanor.io/criticality: tier-1
+      athanor.io/layer: layer-01-crds
     annotations:
       athanor.io/owner: "aner"
       athanor.io/description: "Base custom resource definitions for platform controllers"

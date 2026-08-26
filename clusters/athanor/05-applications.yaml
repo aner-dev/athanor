@@ -3,7 +3,17 @@ kind: Kustomization
 metadata:
   name: layer-05-apps
   namespace: flux-system
+  labels:
+    athanor.io/layer: layer-05-applications
+    athanor.io/tier: infrastructure
+    athanor.io/role: gitops-layer # Distinguishes the controller manifest
+    app.kubernetes.io/managed-by: flux
+
 spec:
+  commonMetadata:
+    labels:
+      athanor.io/layer: layer-05-applications
+
   interval: 15m
   retryInterval: 2m
   prune: true

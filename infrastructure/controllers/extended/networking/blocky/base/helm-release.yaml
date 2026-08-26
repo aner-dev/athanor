@@ -10,70 +10,61 @@ spec:
     kind: OCIRepository
     name: app-template
     namespace: flux-system
+
+  # -- Helm Values (app-template) --
   values:
-    # Top-level pod options applied to all pods created by this chart
-    defaultPodOptions:
-      automountServiceAccountToken: false
-    # Explicit ServiceAccount configuration (creates 'blocky' SA automatically)
-    serviceAccount:
-      create: true
-      name: blocky
     controllers:
       blocky:
         type: deployment
         replicas: 1
         annotations:
           reloader.stakater.com/auto: "true"
+
         containers:
           main:
             image:
               repository: ghcr.io/0xerr0r/blocky
               tag: v0.34.0
+
             securityContext:
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
               capabilities:
                 add: ["NET_BIND_SERVICE"]
                 drop: ["ALL"]
-              readOnlyRootFilesystem: false
-              runAsNonRoot: true
-              runAsUser: 100
-              runAsGroup: 100
-            probes:
-              liveness:
-                enabled: true
-                custom: true
-                spec:
-                  httpGet:
-                    path: /metrics
-                    port: 4000
-                  initialDelaySeconds: 10
-                  periodSeconds: 10
-              readiness:
-                enabled: true
-                custom: true
-                spec:
-                  httpGet:
-                    path: /metrics
-                    port: 4000
-                  initialDelaySeconds: 5
-                  periodSeconds: 5
+
+            # -- Resource Management --
+            resources:
+              requests:
+                cpu: 10m
+                memory: 64Mi
+              limits:
+                memory: 512Mi
+
+    # Enable DNS over TCP and UDP under Cilium LoadBalancer
     service:
       main:
         controller: blocky
         type: LoadBalancer
-        labels:
-          athanor.io/l2-announced: "true"
         annotations:
           lbipam.cilium.io/ips: "192.168.1.195"
+        labels:
+          athanor.io/l2-announced: "true"
+
         ports:
           dns-udp:
             port: 53
             protocol: UDP
+            targetPort: 53
           dns-tcp:
             port: 53
             protocol: TCP
+            targetPort: 53
           http:
             port: 4000
             protocol: TCP
+
+    # Memory / Cache storage persistence (optional for local caching)
     persistence:
       config:
         type: configMap
@@ -82,3 +73,22 @@ spec:
           - path: /app/config.yml
             subPath: config.yaml
             readOnly: true
+      tmp:
+        type: emptyDir
+        globalMounts:
+          - path: /tmp
+
+    defaultPodOptions:
+      # Security Hardening
+      automountServiceAccountToken: false # Blocky doesn't talk to the Kubernetes API
+      enableServiceLinks: false # Disables K8s environment variables injection for every Service
+
+      # Pod-Level Security Context
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 100
+        runAsGroup: 100
+        fsGroup: 100
+        fsGroupChangePolicy: Always
+        seccompProfile:
+          type: RuntimeDefault

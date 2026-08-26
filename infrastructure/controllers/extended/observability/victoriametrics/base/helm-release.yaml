@@ -118,6 +118,8 @@ spec:
       enabled: false
     vmalert:
       enabled: false
+      spec:
+        notifiers: []
     alertmanager:
       enabled: false
 

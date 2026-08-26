@@ -2,10 +2,11 @@ apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 
 resources:
-  - ./external-secret.yaml
   - certificates/certificate-internal.yaml
   - issuers/cluster-issuer-openbao-pki.yaml
   - ./rbac.yaml
+  #- ./external-secret.yaml
+  # TODO: pending: is the `desec-api-credentials` secret
 #- certificates/certificate-public.yaml
 #   - issuers/cluster-issuer-cloudfare.yaml
 #   - issuers/cluster-issuer-desec-io.yaml

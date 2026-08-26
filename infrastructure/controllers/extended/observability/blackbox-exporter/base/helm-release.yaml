@@ -10,20 +10,20 @@ spec:
     kind: OCIRepository
     name: blackbox-exporter-oci-chart
     namespace: flux-system
+
   # -- Helm Values --
   values:
-    installCRDs: false
-    createNamespace: false
+    replicas: 1
+    priorityClassName: "infra-operations"
     automountServiceAccountToken: false
     hostNetwork: false
-    replicas: 1
-    # -- Deployment Strategy --
+
     strategy:
       rollingUpdate:
         maxSurge: 1
         maxUnavailable: 0
       type: RollingUpdate
-    # --- Security & Health ---
+
     podSecurityContext:
       fsGroup: 1000
       runAsNonRoot: true
@@ -36,18 +36,18 @@ spec:
       runAsGroup: 1000
       capabilities:
         drop: ["ALL"]
-        add: ["NET_RAW"] # Required for ICMP/Ping checks
+
     livenessProbe:
-      enabled: true
       httpGet:
         path: /-/healthy
         port: http
       failureThreshold: 3
     readinessProbe:
-      enabled: true
       httpGet:
         path: /-/healthy
         port: http
+
+    # -- Resource Management --
     resources:
       requests:
         cpu: "10m"
@@ -55,9 +55,12 @@ spec:
       limits:
         cpu: "100m"
         memory: "64Mi"
+
     secretConfig: false
+
     deploymentAnnotations:
-      reloader.stakater.com/auto: "true" # Stakater Reloader watches the ConfigMap
+      reloader.stakater.com/auto: "true"
+
     config:
       modules:
         http_2xx:
@@ -67,16 +70,15 @@ spec:
             valid_http_versions: ["HTTP/1.1", "HTTP/2.0"]
             follow_redirects: true
             preferred_ip_protocol: "ip4"
-    priorityClassName: "infra-operations"
+
     serviceMonitor:
       enabled: false
     podMonitoring:
       enabled: false
     networkPolicy:
-      enabled: false # Managed explicitly via dedicated cnp.yaml
+      enabled: false
     configReloader:
-      enabled: false # Handled via Stakater controller loop
+      enabled: false
 
-    # --- Granular Pod-Specific Layer ---
     pod:
       labels: {}

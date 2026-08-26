@@ -285,7 +285,7 @@ spec:
             certManagerIssuerRef:
               group: cert-manager.io
               kind: ClusterIssuer
-              name: cilium-openbao-issuer
+              name: openbao-issuer-cilium
           server:
             enabled: false # Kept false for internal-only relay gRPC access
 

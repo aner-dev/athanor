@@ -1,7 +1,7 @@
 apiVersion: cert-manager.io/v1
 kind: ClusterIssuer
 metadata:
-  name: k8s-webhooks-openbao-issuer
+  name: openbao-issuer-k8s-webhooks
 spec:
   vault:
     server: http://openbao-openbao.openbao.svc.cluster.local:8200

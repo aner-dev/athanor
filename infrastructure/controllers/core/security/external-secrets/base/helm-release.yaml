@@ -143,7 +143,6 @@ spec:
 
       podLabels:
         app.kubernetes.io/component: "webhook"
-        athanor.io/component: "admission-webhook"
         athanor.io/role: "mutating-webhook"
 
       podAnnotations:

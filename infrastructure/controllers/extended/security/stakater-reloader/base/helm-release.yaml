@@ -26,19 +26,22 @@ spec:
 
   values:
     reloader:
+      deployment:
+        replicas: 1
+        priorityClassName: "infra-operations"
+
       isArgoRollouts: false
       watchGlobally: true
       reloadStrategy: annotations
       ignoreJobs: true
       ignoreCronJobs: true
       readOnlyRootFileSystem: true
+
       service:
         port: 9090
+
       serviceMonitor:
         enabled: false
-      deployment:
-        replicas: 1
-        priorityClassName: "infra-operations"
 
         # --- Pod-Level Security Context ---
         securityContext:
@@ -57,9 +60,4 @@ spec:
             drop:
               - ALL
 
-        labels:
-          # Identity Layer
-          app.kubernetes.io/name: "reloader"
-          app.kubernetes.io/component: "operator"
-          app.kubernetes.io/part-of: "stakater"
-          athanor.io/role: "operator"
+        labels: {}

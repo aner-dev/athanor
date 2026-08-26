@@ -15,4 +15,3 @@ labels:
       app.kubernetes.io/component: blackbox-exporter
       app.kubernetes.io/instance: blackbox-exporter-production
       athanor.io/network-zone: infra
-      athanor.io/delivery-method: gitops

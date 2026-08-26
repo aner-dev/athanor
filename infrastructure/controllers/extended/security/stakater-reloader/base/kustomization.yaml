@@ -12,5 +12,7 @@ labels:
       app.kubernetes.io/part-of: "platform-security"
       app.kubernetes.io/instance: "stakater-reloader-production"
       app.kubernetes.io/managed-by: "flux"
+      app.kubernetes.io/component: "operator"
       athanor.io/role: "configmap-secrets-reloader"
+
       athanor.io/delivery-method: "gitops"

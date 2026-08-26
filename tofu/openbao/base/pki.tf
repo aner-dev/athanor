@@ -115,19 +115,54 @@ resource "vault_pki_secret_backend_role" "cilium_subsystem" {
   depends_on = [vault_pki_secret_backend_intermediate_set_signed.int_signed]
 }
 
+resource "vault_pki_secret_backend_role" "k8s_webhooks" {
+  backend             = vault_mount.pki_int.path
+  name                = "k8s-webhooks"
+  ttl                 = "86400"   # 24 Hours
+  max_ttl             = "2592000" # 30 Days
+  key_type            = "any"     # Allows both RSA and ECDSA key types
+  allow_subdomains    = true
+  allow_any_name      = true
+  allowed_domains     = ["svc", "svc.cluster.local", "external-secrets"]
+  allow_bare_domains  = true
+  require_cn          = false
+  use_csr_common_name = true
+  use_csr_sans        = true
+  no_store            = true
+
+  depends_on = [vault_pki_secret_backend_intermediate_set_signed.int_signed]
+}
 
 
 # ── 6. Bind K8s Policy & Auth Role for cert-manager ──────────────────
 
 locals {
   pki_policy_hcl = <<-EOT
+    # ── Signing & Issuance Paths ──
     path "${vault_mount.pki_int.path}/issue/${vault_pki_secret_backend_role.athanor_domain.name}" {
       capabilities = ["create", "update"]
     }
     path "${vault_mount.pki_int.path}/sign/${vault_pki_secret_backend_role.athanor_domain.name}" {
       capabilities = ["create", "update"]
     }
+    path "${vault_mount.pki_int.path}/issue/${vault_pki_secret_backend_role.cilium_subsystem.name}" {
+      capabilities = ["create", "update"]
+    }
+    path "${vault_mount.pki_int.path}/sign/${vault_pki_secret_backend_role.cilium_subsystem.name}" {
+      capabilities = ["create", "update"]
+    }
+    path "${vault_mount.pki_int.path}/issue/${vault_pki_secret_backend_role.k8s_webhooks.name}" {
+      capabilities = ["create", "update"]
+    }
+    path "${vault_mount.pki_int.path}/sign/${vault_pki_secret_backend_role.k8s_webhooks.name}" {
+      capabilities = ["create", "update"]
+    }
+
+    # ── Metadata & CA Discovery Paths ──
     path "${vault_mount.pki_int.path}/issuer/*" {
+      capabilities = ["read"]
+    }
+    path "${vault_mount.pki_int.path}/issuer/default" {
       capabilities = ["read"]
     }
     path "${vault_mount.pki_int.path}/ca" {
@@ -142,14 +177,9 @@ locals {
     path "${vault_mount.pki_int.path}/cert/*" {
       capabilities = ["read"]
     }
-    path "${vault_mount.pki_int.path}/issuer/default" {
-      capabilities = ["read"]
-    }
-    path "pki_int/sign/cilium-hubble-pki" {
-      capabilities = ["create", "update"]
-    }
   EOT
 }
+
 
 resource "vault_policy" "cert_manager" {
   name   = "cert-manager-pki"

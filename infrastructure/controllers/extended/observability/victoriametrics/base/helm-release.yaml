@@ -18,131 +18,120 @@ spec:
 
   # -- Helm Values --
   values:
-    replicaCount: 1
-
-    priorityClassName: "infra-foundation"
-
-    # 1. Global Block Configuration (Inherited by ALL chart resources)
-    global:
-      clusterLabel: athanor
-      cluster:
-        dnsDomain: cluster.local.
-      extraLabels:
-        # Identity Layer
-        app.kubernetes.io/part-of: "victoriametrics"
-        app.kubernetes.io/managed-by: "flux"
-        # Governance Layer
-        athanor.io/environment: "production"
-        athanor.io/owner: "aner"
-        athanor.io/criticality: "tier-1"
-        # Functional Layer
-        athanor.io/network-zone: "observability"
-
-    # Disable Upstream Alerting Rules
+    # Disable Upstream Default Assets & Scraping Infrastructure
     defaultRules:
       enabled: false
+    defaultDashboards:
+      enabled: false
+    defaultScrapeService:
+      enabled: false
+    defaultDatasources:
+      enabled: false
 
-    # -- VM Operator Configuration --
+    # -- VictoriaMetrics Operator (Managed Core Component) --
     victoria-metrics-operator:
       enabled: true
+
+      # CRD Management Strategy
       crds:
         enabled: true
-        plain: false # <--- Critical: Renders CRDs as templates so Flux/Helm handles them directly
+        plain: false
+        upgrade:
+          enabled: true # Keep CRDs in sync automatically during Helm upgrades
+
       replicaCount: 1
       priorityClassName: "infra-foundation"
 
-      annotations: {}
+      # Core Resource Allocation (Fixed placement: top-level under subchart)
+      resources:
+        requests:
+          cpu: "30m"
+          memory: "64Mi"
+        limits:
+          cpu: "150m"
+          memory: "128Mi"
 
-      # Operator Resource Metadata (Deployments, Services, CRDs rendered by sub-chart)
-      extraLabels:
-        app.kubernetes.io/name: "victoria-metrics-operator"
-        app.kubernetes.io/component: "operator"
-        athanor.io/role: "operator"
-
-      # Operator Pod Identity (Targeted by Cilium eBPF network policies)
-      podLabels:
-        app.kubernetes.io/name: "victoria-metrics-operator"
-        app.kubernetes.io/component: "operator"
-        athanor.io/role: "operator"
-        athanor.io/network-zone: "observability"
-
-      rbac:
-        create: true
-
-      podSecurityContext:
-        enabled: true
-        fsGroup: 2000
-        runAsNonRoot: true
-        runAsUser: 1000
-
-      securityContext:
-        enabled: true
-        allowPrivilegeEscalation: false
-        capabilities:
-          drop:
-            - ALL
-        readOnlyRootFilesystem: true
-
+      # Single-Node Safe Rolling Strategy
       strategy:
         type: RollingUpdate
         rollingUpdate:
           maxSurge: 1
           maxUnavailable: 0
 
+      # Security & Privilege Hardening
+      podSecurityContext:
+        enabled: true
+        fsGroup: 65534
+        runAsGroup: 65534
+        runAsNonRoot: true
+        runAsUser: 65534
+        seccompProfile:
+          type: RuntimeDefault
+
+      securityContext:
+        enabled: true
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        capabilities:
+          drop:
+            - ALL
+
+      # RBAC Governance
+      rbac:
+        create: true
+
+      # Internal Operator Telemetry & Admission
       serviceMonitor:
         enabled: true
 
-        admissionWebhooks:
+      admissionWebhooks:
+        enabled: true
+        policy: Ignore
+        keepTLSSecret: true
+        certManager:
           enabled: true
-          policy: Ignore # Prevents cluster-wide deadlocks during cold boots
-          keepTLSSecret: true
+          issuer:
+            group: cert-manager.io
+            kind: ClusterIssuer
+            name: openbao-issuer-k8s-webhooks
 
-          # 1. Enable cert-manager integration
-          certManager:
-            enabled: true
-            # 2. Point directly to your OpenBao ClusterIssuer
-            issuer:
-              group: cert-manager.io
-              kind: ClusterIssuer
-              name: openbao-pki-issuer # Replace with your actual OpenBao ClusterIssuer name
-
-      operator:
-        disable_prometheus_converter: false
-        resources:
-          requests:
-            cpu: "30m"
-            memory: "64Mi"
-          limits:
-            cpu: "150m"
-            memory: "128Mi"
-
-      dnsPolicy: ""
-
-    defaultDashboards:
+    # Disable Storage, Log, and Auth Sub-charts (Managed via manual CRDs)
+    vmsingle:
+      enabled: false
+    vmdistributed:
+      enabled: false
+    vmcluster:
+      enabled: false
+    vlagent:
+      enabled: false
+    vlsingle:
+      enabled: false
+    vlcluster:
+      enabled: false
+    vtsingle:
+      enabled: false
+    vtcluster:
       enabled: false
 
-    syncJob:
-      enabled: true
-
+    # Disable Routing & Alerting Engines
+    vmauth:
+      enabled: false
+    vmalert:
+      enabled: false
     alertmanager:
       enabled: false
-      labels: {}
-      annotations: {}
 
+    # Disable UI & Sync Jobs
     grafana:
       enabled: false
-
-    serviceMonitor:
+    syncJob:
       enabled: false
 
+    # Disable Exporter Sub-charts & Built-in Targets
     prometheus-node-exporter:
       enabled: false
-
     kube-state-metrics:
-      enabled: true
-      vmScrape:
-        enabled: false
-
+      enabled: false
     kubelet:
       enabled: false
     kubeApiServer:
@@ -153,31 +142,9 @@ spec:
       enabled: false
     kubeProxy:
       enabled: false
-
-    resources:
-      requests:
-        cpu: "10m"
-        memory: "32Mi"
-      limits:
-        cpu: "100m"
-        memory: "64Mi"
-
-    podSecurityContext:
-      enabled: true
-      runAsNonRoot: true
-      runAsUser: 1000
-      seccompProfile:
-        type: RuntimeDefault
-
-    securityContext:
-      enabled: true
-      allowPrivilegeEscalation: false
-      readOnlyRootFilesystem: true
-      capabilities:
-        drop:
-          - ALL
-
-    livenessProbe:
-      enabled: true
-    readinessProbe:
-      enabled: true
+    coreDns:
+      enabled: false
+    kubeDns:
+      enabled: false
+    kubeEtcd:
+      enabled: false

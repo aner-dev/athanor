@@ -22,6 +22,23 @@ spec:
 
   # --- Helm Values ---
   values:
+    replicaCount: 1
+    priorityClassName: "infra-operations"
+
+    # -- Storage --
+    storageclass:
+      name: "local-path"
+      dataStorageSize: "100Gi"
+      logStorageSize: "1Gi"
+
+    # Recommended Resource Limits for a 32GB RAM host
+    resources:
+      limits:
+        cpu: "1000m"
+        memory: "2Gi"
+      requests:
+        cpu: "200m"
+        memory: "512Mi"
     # --- Mode Selection ---
     mode:
       standalone:
@@ -40,20 +57,24 @@ spec:
 
     # --- Image Pinning ---
     image:
-      registry: docker.io
-      repository: rustfs/rustfs
-      tag: "1.0.0-alpha.5"
-      pullPolicy: IfNotPresent
+      rustfs:
+        repository: rustfs/rustfs
+        tag: "1.0.0-alpha.5"
+        pullPolicy: IfNotPresent
+
     # PROBE TUNING: Accounting for EC startup time
     livenessProbe:
       initialDelaySeconds: 60
     readinessProbe:
       initialDelaySeconds: 20
-    # Pod Disruption Budget (PDB)
+
     pdb:
       create: false
+
     # CLEAN ENVIRONMENT: Disable legacy K8s feature
     enableServiceLinks: false
+
+    # -- Engine Config --
     config:
       rustfs:
         volumes: "/data" # Standard persistence path
@@ -62,6 +83,7 @@ spec:
         console_address: ":9001"
         log_level: "info"
         region: "us-east-1" # Universal standard for S3-compatible self-hosted storage
+
         # --- Observability Disabled Until OTel Collector Exists ---
         obs_endpoint:
           enabled: false
@@ -76,6 +98,7 @@ spec:
           # Prevent log storage from filling up local-path
           size: 100
           keep_files: 5
+
         # ec:
         #   storage_class_standard: "EC:4" # Disabled: Erasure Coding requires Distributed mode.
         scanner:
@@ -85,17 +108,24 @@ spec:
           #  obs_endpoint:
           #    enabled: false # Set to true once deployed an Otel Collector
           #    base_endpoint: "http://otel-collector.monitoring:4318"
-    # Secret Management
+          #
     secret:
       existingSecret: "rustfs-credentials" # references the external-secret.yaml
-    # --- NETWORKING: Gateway API & Traefik Stickiness ---
+
+    # --- Network --
     gatewayApi:
       enabled: false # disabled chart-controller generation
     ingress:
       enabled: false # disable auto-generation of ingress resources
-    # mTLS is handled through cilium
+      hosts:
+        - host: rustfs-console.athanor.local
+          paths:
+            - path: /
+              pathType: Prefix
+
     mtls:
       enabled: false
+
     # --- SECURITY: Hardening the Container (Pod Template Configuration) ---
     podSecurityContext:
       fsGroup: 10001
@@ -110,19 +140,3 @@ spec:
       runAsNonRoot: true
       seccompProfile:
         type: RuntimeDefault
-    # --- Persistence & Resources ---
-    storageclass:
-      name: "local-path"
-      dataStorageSize: "100Gi"
-      logStorageSize: "1Gi"
-    # --- Replica Count (Application Instances) ---
-    replicaCount: 1
-    priorityClassName: "infra-operations"
-    # Recommended Resource Limits for a 32GB RAM host
-    resources:
-      limits:
-        cpu: "1000m"
-        memory: "2Gi"
-      requests:
-        cpu: "200m"
-        memory: "512Mi"

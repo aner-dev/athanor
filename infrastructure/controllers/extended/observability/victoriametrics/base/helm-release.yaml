@@ -122,6 +122,8 @@ spec:
         notifiers: []
     vmagent:
       enabled: false
+      spec:
+        remoteWrite: []
     alertmanager:
       enabled: false
 

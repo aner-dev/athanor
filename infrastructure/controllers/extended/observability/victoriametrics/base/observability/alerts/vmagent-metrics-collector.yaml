@@ -56,7 +56,7 @@ spec:
 
   # DESTINATION PIPELINE
   remoteWrite:
-    - url: "http://vmsingle-athanor-metrics-db.observability.svc:8428/api/v1/write"
+    - url: "http://vmsingle-athanor-metrics-db.victoriametrics.svc:8428/api/v1/write"
 
   # REQUISITE FOR PERSISTENT QUEUES
   statefulMode: true

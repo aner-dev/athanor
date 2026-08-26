@@ -15,20 +15,10 @@ spec:
   # -- Helm Values --
   values:
     # -- Disabled Engines & Configuration --
-    kubeRBACProxy:
-      enabled: false
-    tlsSecret:
-      enabled: false
     prometheus: # Prometheus CRD creation; using VMNodeScrape instead
       monitor:
         enabled: false
-    permissionInitContainer: # wattage measurement, unnecessary for now.
-      fixes:
-        rapl: false
-        slabinfo: false
-    # -- Pod & Deployment Configuration --
-    restartPolicy: always
-    releaseLabel: false
+
     # --- Pod Security Settings ---
     securityContext:
       fsGroup: 65534
@@ -58,7 +48,6 @@ spec:
         memory: 32Mi
     # --- Networking (Host Access) ---
     hostNetwork: true
-    hostUsers: ~
     hostPID: true
     hostIPC: false
     # --- Host Mounts & Propagation ---
@@ -90,7 +79,6 @@ spec:
       - --path.rootfs=/host/root
       - --path.procfs=/host/proc
       - --path.sysfs=/host/sys
-      - --collector.osrelease.path=/host/root/etc/os-release
       - --collector.cpu.info
       - --collector.nvme
       - --collector.hwmon

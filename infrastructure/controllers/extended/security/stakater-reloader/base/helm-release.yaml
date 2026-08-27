@@ -26,6 +26,8 @@ spec:
 
   values:
     reloader:
+      logFormat: "" # json
+      logLevel: info
       deployment:
         replicas: 1
         priorityClassName: "infra-operations"
@@ -38,11 +40,16 @@ spec:
             type: RuntimeDefault
         containerSecurityContext:
           allowPrivilegeEscalation: false
-          readOnlyRootFilesystem: true
+          readOnlyRootFileSystem: true
           capabilities:
             drop:
               - ALL
-
+        volumeMounts:
+          - name: tmp
+            mountPath: /tmp
+        volumes:
+          - name: tmp
+            emptyDir: {}
       isArgoRollouts: false
       watchGlobally: true
       reloadStrategy: annotations

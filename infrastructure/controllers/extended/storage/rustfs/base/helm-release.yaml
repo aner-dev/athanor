@@ -27,7 +27,7 @@ spec:
 
     # -- Storage --
     storageclass:
-      name: "local-path"
+      name: "local-path-retain"
       dataStorageSize: "100Gi"
       logStorageSize: "1Gi"
 
@@ -51,6 +51,14 @@ spec:
     serviceAccount:
       create: true
       automount: false
+
+    # --- Mount writable /tmp for telemetry/temp state ---
+    extraVolumes:
+      - name: tmp
+        emptyDir: {}
+    extraVolumeMounts:
+      - name: tmp
+        mountPath: /tmp
 
     # -- Pod Labels --
     podLabels: {}
@@ -117,11 +125,6 @@ spec:
       enabled: false # disabled chart-controller generation
     ingress:
       enabled: false # disable auto-generation of ingress resources
-      hosts:
-        - host: rustfs-console.athanor.local
-          paths:
-            - path: /
-              pathType: Prefix
 
     mtls:
       enabled: false

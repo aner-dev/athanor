@@ -17,6 +17,8 @@ spec:
         - ports:
             - port: "53"
               protocol: ANY
+            - port: "4000"
+              protocol: TCP
   egress:
     # Outbound DNS & Adlist retrieval (Upstream public DNS + CoreDNS internal)
     - toEntities:

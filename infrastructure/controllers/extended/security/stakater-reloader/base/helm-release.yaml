@@ -26,8 +26,6 @@ spec:
 
   values:
     reloader:
-      logFormat: "" # json
-      logLevel: info
       deployment:
         replicas: 1
         priorityClassName: "infra-operations"
@@ -58,7 +56,7 @@ spec:
       readOnlyRootFileSystem: true
 
       service:
-        port: 9090
+        port: 8080
 
       serviceMonitor:
         enabled: false

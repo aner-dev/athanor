@@ -59,7 +59,7 @@ spec:
             type: RuntimeDefault
         containerSecurityContext:
           allowPrivilegeEscalation: false
-          readOnlyFilesystem: true
+          readOnlyRootFilesystem: true
           capabilities:
             drop:
               - ALL

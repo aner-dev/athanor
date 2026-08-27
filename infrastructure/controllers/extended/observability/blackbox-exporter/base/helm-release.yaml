@@ -28,12 +28,17 @@ spec:
       fsGroup: 1000
       runAsNonRoot: true
       runAsUser: 1000
+      seccompProfile:
+        type: RuntimeDefault
+
     securityContext:
-      readOnlyRootFilesystem: true
-      allowPrivilegeEscalation: false
-      runAsNonRoot: true
       runAsUser: 1000
       runAsGroup: 1000
+      readOnlyRootFilesystem: true
+      runAsNonRoot: true
+      allowPrivilegeEscalation: false
+      seccompProfile:
+        type: RuntimeDefault
       capabilities:
         drop: ["ALL"]
 

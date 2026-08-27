@@ -52,6 +52,7 @@ spec:
       reloadStrategy: annotations
       ignoreJobs: true
       ignoreCronJobs: true
+      readOnlyFilesystem: true
 
       service:
         port: 9090

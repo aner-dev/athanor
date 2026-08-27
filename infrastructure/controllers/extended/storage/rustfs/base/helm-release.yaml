@@ -31,7 +31,6 @@ spec:
       dataStorageSize: "100Gi"
       logStorageSize: "1Gi"
 
-    # Recommended Resource Limits for a 32GB RAM host
     resources:
       limits:
         cpu: "1000m"
@@ -39,20 +38,18 @@ spec:
       requests:
         cpu: "200m"
         memory: "512Mi"
-    # --- Mode Selection ---
+
     mode:
       standalone:
         enabled: true
       distributed:
         enabled: false
 
-    #NOTE: rustfs doesn't need to talk to the k8s API server
-    # though the `rustfs-controller` deployment will do, its deploying is pending
     serviceAccount:
       create: true
       automount: false
 
-    # --- Mount writable /tmp for telemetry/temp state ---
+    # --- Ephemeral Writable Space ---
     extraVolumes:
       - name: tmp
         emptyDir: {}
@@ -60,39 +57,56 @@ spec:
       - name: tmp
         mountPath: /tmp
 
-    # -- Pod Labels --
-    podLabels: {}
-
-    # --- Image Pinning ---
     image:
       rustfs:
         repository: rustfs/rustfs
         tag: "1.0.0-alpha.5"
         pullPolicy: IfNotPresent
 
-    # PROBE TUNING: Accounting for EC startup time
+    # --- Probe Optimization ---
     livenessProbe:
+      enabled: true
+      httpGet:
+        path: /health
+        port: 9000
+        scheme: HTTP
       initialDelaySeconds: 60
+      periodSeconds: 10
     readinessProbe:
+      enabled: true
+      httpGet:
+        path: /health/ready
+        port: 9000
+        scheme: HTTP
       initialDelaySeconds: 20
+      periodSeconds: 5
 
     pdb:
       create: false
 
-    # CLEAN ENVIRONMENT: Disable legacy K8s feature
     enableServiceLinks: false
+
+    # --- Service Configuration (Traefik Purged) ---
+    service:
+      type: ClusterIP
+      annotations: {}
+      traefikAnnotations: {}
+      endpoint:
+        port: 9000
+      console:
+        port: 9001
 
     # -- Engine Config --
     config:
       rustfs:
-        volumes: "/data" # Standard persistence path
+        volumes: "/data"
         address: ":9000"
         console_enable: "true"
         console_address: ":9001"
         log_level: "info"
-        region: "us-east-1" # Universal standard for S3-compatible self-hosted storage
+        region: "us-east-1"
+        obs_log_directory: "/tmp"
 
-        # --- Observability Disabled Until OTel Collector Exists ---
         obs_endpoint:
           enabled: false
           base_endpoint: "http://otel-collector.monitoring.svc.cluster.local:4318"
@@ -102,34 +116,32 @@ spec:
             enabled: false
           logs:
             enabled: false
+
         log_rotation:
-          # Prevent log storage from filling up local-path
           size: 100
           keep_files: 5
 
-        # ec:
-        #   storage_class_standard: "EC:4" # Disabled: Erasure Coding requires Distributed mode.
         scanner:
           speed: "default"
-          start_delay_secs: "300" # Wait 5 minutes after boot before running first pass
-          #NOTE: OTel collector future deployment addition
-          #  obs_endpoint:
-          #    enabled: false # Set to true once deployed an Otel Collector
-          #    base_endpoint: "http://otel-collector.monitoring:4318"
-          #
-    secret:
-      existingSecret: "rustfs-credentials" # references the external-secret.yaml
+          start_delay_secs: "300"
 
-    # --- Network --
-    gatewayApi:
-      enabled: false # disabled chart-controller generation
+    secret:
+      existingSecret: "rustfs-credentials"
+
+    # --- Networking (Explicitly Suppressed for Gateway API / Cilium) ---
     ingress:
-      enabled: false # disable auto-generation of ingress resources
+      enabled: false
+      traefikAnnotations: {}
+      nginxAnnotations: {}
+
+    gatewayApi:
+      enabled: false
+      gatewayClass: "cilium"
 
     mtls:
       enabled: false
 
-    # --- SECURITY: Hardening the Container (Pod Template Configuration) ---
+    # --- Security Hardening ---
     podSecurityContext:
       fsGroup: 10001
       runAsUser: 10001

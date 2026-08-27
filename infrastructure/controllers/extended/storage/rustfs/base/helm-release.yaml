@@ -25,133 +25,43 @@ spec:
     replicaCount: 1
     priorityClassName: "infra-operations"
 
-    # -- Storage --
-    storageclass:
-      name: "local-path-retain"
-      dataStorageSize: "100Gi"
-      logStorageSize: "1Gi"
+    clusterDomain: cluster.local
 
     resources:
+      requests:
+        cpu: "100m"
+        memory: "256Mi"
       limits:
         cpu: "1000m"
-        memory: "2Gi"
-      requests:
-        cpu: "200m"
-        memory: "512Mi"
+        memory: "1Gi"
 
-    mode:
-      standalone:
-        enabled: true
-      distributed:
-        enabled: false
+    dataPersistence:
+      enabled: true
+      storageClass: "local-path-retain"
+      size: "100Gi"
+      mountPath: /data
+
+    logsPersistence:
+      enabled: false
 
     serviceAccount:
       create: true
-      automount: false
-
-    # --- Ephemeral Writable Space ---
-    extraVolumes:
-      - name: tmp
-        emptyDir: {}
-    extraVolumeMounts:
-      - name: tmp
-        mountPath: /tmp
-
-    image:
-      rustfs:
-        repository: rustfs/rustfs
-        tag: "1.0.0-alpha.5"
-        pullPolicy: IfNotPresent
-
-    # --- Probe Optimization ---
-    livenessProbe:
-      enabled: true
-      httpGet:
-        path: /health
-        port: 9000
-        scheme: HTTP
-      initialDelaySeconds: 60
-      periodSeconds: 10
-    readinessProbe:
-      enabled: true
-      httpGet:
-        path: /health/ready
-        port: 9000
-        scheme: HTTP
-      initialDelaySeconds: 20
-      periodSeconds: 5
-
-    pdb:
-      create: false
-
-    enableServiceLinks: false
-
-    # --- Service Configuration (Traefik Purged) ---
-    service:
-      type: ClusterIP
+      name: "rustfs"
+      automountServiceAccountToken: false
       annotations: {}
-      traefikAnnotations: {}
-      endpoint:
-        port: 9000
-      console:
-        port: 9001
 
-    # -- Engine Config --
-    config:
-      rustfs:
-        volumes: "/data"
-        address: ":9000"
-        console_enable: "true"
-        console_address: ":9001"
-        log_level: "info"
-        region: "us-east-1"
-        obs_log_directory: "/tmp"
-
-        obs_endpoint:
-          enabled: false
-          base_endpoint: "http://otel-collector.monitoring.svc.cluster.local:4318"
-          metrics:
-            enabled: false
-          trace:
-            enabled: false
-          logs:
-            enabled: false
-
-        log_rotation:
-          size: 100
-          keep_files: 5
-
-        scanner:
-          speed: "default"
-          start_delay_secs: "300"
-
-    secret:
+    deploymentType: "deployment"
+    auth:
       existingSecret: "rustfs-credentials"
 
     # --- Networking (Explicitly Suppressed for Gateway API / Cilium) ---
     ingress:
       enabled: false
-      traefikAnnotations: {}
-      nginxAnnotations: {}
-
-    gatewayApi:
-      enabled: false
-      gatewayClass: "cilium"
-
-    mtls:
+    consoleIngress:
       enabled: false
 
-    # --- Security Hardening ---
-    podSecurityContext:
-      fsGroup: 10001
-      runAsUser: 10001
-      runAsGroup: 10001
-    containerSecurityContext:
-      capabilities:
-        drop:
-          - ALL
-      readOnlyRootFilesystem: true
-      allowPrivilegeEscalation: false
-      runAsNonRoot: true
-      seccompProfile:
-        type: RuntimeDefault
+    gatewayAPI:
+      httpRoute:
+        enabled: false
+      consoleHttpRoute:
+        enabled: false

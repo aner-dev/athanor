@@ -24,9 +24,3 @@ spec:
   sourceRef:
     kind: GitRepository
     name: flux-system
-
-  # SOPS+AGE: trigger automated in-memory decryption of encrypted files
-  decryption:
-    provider: sops
-    secretRef:
-      name: sops-age

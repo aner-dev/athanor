@@ -50,6 +50,18 @@ spec:
       automountServiceAccountToken: false
       annotations: {}
 
+    containerSecurityContext:
+      allowPrivilegeEscalation: false
+      runAsNonRoot: true
+      runAsUser: 1001
+      runAsGroup: 1001
+      readOnlyRootFilesystem: false
+      capabilities:
+        drop:
+          - ALL
+      seccompProfile:
+        type: RuntimeDefault
+
     deploymentType: "deployment"
     auth:
       existingSecret: "rustfs-credentials"

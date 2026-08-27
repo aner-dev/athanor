@@ -30,6 +30,3 @@ spec:
     provider: sops
     secretRef:
       name: sops-age
-      annotations:
-      athanor.io/owner: "aner"
-      athanor.io/description: "Global cluster configurations, secrets, and policy bindings"

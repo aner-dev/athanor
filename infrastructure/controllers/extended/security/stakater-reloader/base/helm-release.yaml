@@ -29,6 +29,20 @@ spec:
       deployment:
         replicas: 1
         priorityClassName: "infra-operations"
+        rbac:
+          enabled: true
+        serviceAccount:
+          create: true
+          # The name of the ServiceAccount to use.
+          # If not set and create is true, a name is generated using the fullname template
+          name:
+        # Optional flags to pass to the Reloader entrypoint
+        # Example:
+        #   custom_annotations:
+        #     configmap: "my.company.com/configmap"
+        #     secret: "my.company.com/secret"
+        custom_annotations: {}
+
         securityContext:
           runAsNonRoot: true
           runAsUser: 65534
@@ -52,7 +66,20 @@ spec:
       watchGlobally: true
       reloadStrategy: annotations
       ignoreJobs: true
-      ignoreCronJobs: true
+      ignoreCronJobs:
+        true
+
+        # Liveness and readiness probe timeout values.
+      livenessProbe:
+        timeoutSeconds: 30
+        failureThreshold: 25
+        periodSeconds: 20
+        successThreshold: 2
+      readinessProbe:
+        timeoutSeconds: 40
+        failureThreshold: 10
+        periodSeconds: 25
+        successThreshold: 2
 
       service:
         port: 9090

@@ -23,7 +23,7 @@ This document establishes the Standard Operating Procedure (SOP) for metadata pr
 
 ## 2. Governance Layer (Flux Orchestrator)
 
-* **Defined in:** `clusters/athanor/04-applications.yaml` or `02-controllers.yaml` (using `commonMetadata`)
+* **Defined in:** `clusters/athanor/05-applications.yaml` or `02-controllers-core.yaml` (using `commonMetadata`)
 * **Purpose:** Dynamic "Where am I?" parameters applied at the cluster root level for policy enforcement, ownership, and GitOps tracking.
 * **Boundary Warning:** This metadata **only** stamps the outer resource JSON envelope in etcd. It **never** propagates down to running pods.
 

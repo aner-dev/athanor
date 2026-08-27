@@ -30,12 +30,3 @@ spec:
     provider: sops
     secretRef:
       name: sops-age
-  commonMetadata:
-    labels:
-      app.kubernetes.io/component: applications
-      app.kubernetes.io/managed-by: flux
-      athanor.io/environment: production
-      athanor.io/criticality: tier-2
-    annotations:
-      athanor.io/owner: "aner"
-      athanor.io/description: "User-facing workloads and tenant applications"

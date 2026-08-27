@@ -48,11 +48,3 @@ spec:
       athanor.io/owner: "aner"
       # --- Functional & Policy Layer ---
       athanor.io/network-zone: "infra"
-
-    annotations:
-      # Documentation & Visibility
-      kubernetes.io/description: "Managed by Flux Operator - Day-2 GitOps Engine"
-      # Lifecycle & Runtime Protection
-      cluster-autoscaler.kubernetes.io/safe-to-evict: "false"
-      # Structured Log Parsing Hint
-      co.elastic.logs/json.keys-under-root: "true"

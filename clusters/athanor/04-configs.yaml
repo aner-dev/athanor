@@ -12,6 +12,7 @@ spec:
   commonMetadata:
     labels:
       athanor.io/layer: layer-04-configs
+      app.kubernetes.io/managed-by: flux
   interval: 15m
   retryInterval: 2m
   prune: true
@@ -23,17 +24,12 @@ spec:
   sourceRef:
     kind: GitRepository
     name: flux-system
+
   # SOPS+AGE: trigger automated in-memory decryption of encrypted files
   decryption:
     provider: sops
     secretRef:
       name: sops-age
-  commonMetadata:
-    labels:
-      app.kubernetes.io/component: configs
-      app.kubernetes.io/managed-by: flux
-      athanor.io/environment: production
-      athanor.io/criticality: tier-2
-    annotations:
+      annotations:
       athanor.io/owner: "aner"
       athanor.io/description: "Global cluster configurations, secrets, and policy bindings"

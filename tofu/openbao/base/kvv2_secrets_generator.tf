@@ -9,3 +9,4 @@ resource "vault_kv_secret_v2" "dynamic_secrets" {
 
   data_json = jsonencode(each.value)
 }
+

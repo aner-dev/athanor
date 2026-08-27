@@ -34,8 +34,8 @@ spec:
     networkPolicy: false # handled through `cnp.yaml`
     domain: "cluster.local" #WARN: do not change to `athanor.local/cypherpunk.station`
   storage:
-    class: "local-path"
-    #TODO: shoulnd't I use longhorn for it?
+    class: "local-path-"
+    #TODO: [ ] local-path class would NOT work! check this!
     size: "5Gi" # 5 Gigabytes is more than enough for a homelab cache envelope
   migrateResources: true # Explicitly enabled to ensure smooth API upgrades
   commonMetadata:

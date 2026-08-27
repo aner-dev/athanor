@@ -38,6 +38,7 @@ spec:
             type: RuntimeDefault
         containerSecurityContext:
           allowPrivilegeEscalation: false
+          readOnlyFilesystem: true
           capabilities:
             drop:
               - ALL
@@ -52,7 +53,6 @@ spec:
       reloadStrategy: annotations
       ignoreJobs: true
       ignoreCronJobs: true
-      readOnlyFilesystem: true
 
       service:
         port: 9090

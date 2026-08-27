@@ -1,10 +1,10 @@
-# apps/forgejo-runner/base/deployment.yaml
+#TODO: use `app-template` helm chart for this deplyoment
 # apps/forgejo-runner/base/deployment.yaml
 apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: forgejo-runner
-  namespace: forgejo-runners
+  namespace: forgejo-runner
   labels:
     app.kubernetes.io/name: forgejo-runner
     app.kubernetes.io/component: runner

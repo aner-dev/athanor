@@ -1,3 +1,4 @@
+#TODO: use `app-template` helm chart for ntfy, replace this `kind: Deployment` manifest
 apiVersion: apps/v1
 kind: Deployment
 metadata:

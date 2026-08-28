@@ -20,7 +20,6 @@ spec:
           - cnpg-system
           - longhorn-system
           - velero
-          - stakater-reloader
           - victoriametrics
           - blackbox-exporter
           - node-exporter

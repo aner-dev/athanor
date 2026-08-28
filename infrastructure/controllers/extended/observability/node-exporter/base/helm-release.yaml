@@ -79,11 +79,11 @@ spec:
       - --path.rootfs=/host/root
       - --path.procfs=/host/proc
       - --path.sysfs=/host/sys
+      - --path.udev.data=/host/root/run/udev/data
       - --collector.cpu.info
       - --collector.nvme
       - --collector.hwmon
       - --collector.drm
-      - --collector.udev
       - --collector.processes
       - --collector.ksmd
       - --no-collector.systemd

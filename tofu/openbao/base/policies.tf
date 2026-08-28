@@ -1,6 +1,5 @@
 # tofu/openbao-iac/base/policies.tf
 
-# ── Local Policy Templates ────────────────────────────────────────────
 locals {
   homelab_admin_policy_hcl = <<-EOT
     path "*" {
@@ -14,11 +13,12 @@ locals {
     }
   EOT
 
+  # Refined ESO policy restricted to k8s path
   eso_policy_hcl = <<-EOT
-    path "${vault_mount.kvv2.path}/data/*" {
+    path "${vault_mount.kvv2.path}/data/k8s/*" {
       capabilities = ["read"]
     }
-    path "${vault_mount.kvv2.path}/metadata/*" {
+    path "${vault_mount.kvv2.path}/metadata/k8s/*" {
       capabilities = ["list", "read"]
     }
   EOT
@@ -43,7 +43,7 @@ resource "vault_policy" "ci_deployer" {
 }
 
 resource "vault_policy" "external_secrets" {
-  name   = "external-secrets-policy"
+  name   = "external-secrets-read"
   policy = local.eso_policy_hcl
 }
 

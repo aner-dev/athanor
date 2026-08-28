@@ -1,6 +1,8 @@
 # tofu/openbao-iac/base/auth_kubernetes.tf
 
-# OpenBao External Secrets Operator Role
+# ------------------------------------------------------------------------------
+# 1. External Secrets Operator Role
+# ------------------------------------------------------------------------------
 resource "vault_kubernetes_auth_backend_role" "external_secrets" {
   backend                          = vault_auth_backend.kubernetes.path
   role_name                        = "external-secrets"
@@ -10,13 +12,11 @@ resource "vault_kubernetes_auth_backend_role" "external_secrets" {
   token_ttl                        = 3600
   token_max_ttl                    = 86400
   alias_name_source                = "serviceaccount_name"
-
-
-  # Ensure token audience matches your Kubernetes auth config in OpenBao
-  # audience                       = "https://kubernetes.default.svc"
 }
 
-# OpenBao Backup CronJob Role
+# ------------------------------------------------------------------------------
+# 2. OpenBao Backup CronJob Role
+# ------------------------------------------------------------------------------
 resource "vault_kubernetes_auth_backend_role" "backup_executor" {
   backend                          = vault_auth_backend.kubernetes.path
   role_name                        = "backup-executor"

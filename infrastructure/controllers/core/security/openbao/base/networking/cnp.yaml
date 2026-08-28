@@ -39,6 +39,8 @@ spec:
         - matchLabels:
             io.kubernetes.pod.namespace: "external-secrets"
             app.kubernetes.io/name: "external-secrets"
+            app.kubernetes.io/component: "controller"
+
       toPorts:
         - ports:
             - port: "8200"

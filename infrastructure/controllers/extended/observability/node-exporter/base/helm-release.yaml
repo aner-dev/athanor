@@ -82,6 +82,8 @@ spec:
       - --collector.drm
       - --collector.processes
       - --collector.ksmd
+      - --collector.pressure
+      - --collector.interrupts
       - --no-collector.systemd
       - --no-collector.wifi
       - --no-collector.zfs

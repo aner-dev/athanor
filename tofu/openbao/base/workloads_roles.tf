@@ -2,7 +2,7 @@
 
 locals {
   # Raw application map:
-  # - Empty block `{}` uses sensible defaults: namespace = app, SA = app, secret_path = "secret/data/<namespace>/*"
+  # - Empty block `{}` uses sensible defaults: namespace = app, SA = app, secret_path = "secret/data/k8s/<namespace>/*"
   # - Override specific attributes only when a workload diverges from standard naming conventions.
   apps = {
     # Apps Layer
@@ -19,7 +19,8 @@ locals {
       service_account = ["flux-operator", "flux-system-flux-operator", "kustomize-controller"]
       # Covers flux-operator, receiver-api, provider-api, and ntfy secrets in flux-system
     }
-    cloudnative-pg = { namespace = "cnpg-system" }
+    cloudnative-pg    = { namespace = "cnpg-system" }
+    stakater-reloader = { namespace = "kube-system", service_account = "stakater-reloader" }
 
     # Extended Infrastructure
     victoriametrics = {}
@@ -28,11 +29,11 @@ locals {
   }
 
   # Generator logic: normalizes inputs and computes fallback values dynamically
-  workload = {
+  workloads = {
     for name, config in local.apps : name => {
       namespace        = lookup(config, "namespace", name)
       service_accounts = flatten([lookup(config, "service_account", name)])
-      secret_path      = lookup(config, "secret_path", "secret/data/${lookup(config, "namespace", name)}/*")
+      secret_path      = lookup(config, "secret_path", "secret/data/k8s/${lookup(config, "namespace", name)}/*")
     }
   }
 }
@@ -61,4 +62,3 @@ resource "vault_kubernetes_auth_backend_role" "workload_role" {
   token_policies                   = [vault_policy.workload_policy[each.key].name]
   token_ttl                        = 3600
 }
-

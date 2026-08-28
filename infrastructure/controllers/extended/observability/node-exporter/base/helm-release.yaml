@@ -76,7 +76,6 @@ spec:
       automountServiceAccountToken: false
     # --- Collectors Configuration & Flags ---
     extraArgs:
-      - --path.rootfs=/host/root
       - --path.procfs=/host/proc
       - --path.sysfs=/host/sys
       - --path.udev.data=/host/root/run/udev/data

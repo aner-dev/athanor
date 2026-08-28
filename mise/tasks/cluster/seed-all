@@ -1,0 +1,61 @@
+#!/usr/bin/env bash
+#MISE description="Seed all initial high-entropy secrets into OpenBao for Kubernetes ExternalSecrets"
+
+set -euo pipefail
+
+gen_secret() {
+  tr -dc 'A-Za-z0-9' </dev/urandom | head -c 32
+}
+
+echo "==> Seeding OpenBao KV Engine at secret/k8s/..."
+
+# 1. Applications
+bao kv put secret/k8s/atuin/atuin \
+  uri="postgres://atuin:$(gen_secret)@atuin-postgres:5432/atuin"
+
+bao kv put secret/k8s/forgejo/forgejo \
+  db_password="$(gen_secret)" \
+  internal_token="$(openssl rand -hex 32)" \
+  secret_key="$(openssl rand -base64 32)"
+
+bao kv put secret/k8s/linkding/linkding \
+  admin_password="$(gen_secret)" \
+  db_password="$(gen_secret)"
+
+bao kv put secret/k8s/ntfy/ntfy \
+  admin_password="$(gen_secret)"
+
+# 2. Core Infrastructure
+bao kv put secret/k8s/flux-system/gitops \
+  private_key="$(gen_secret)"
+
+bao kv put secret/k8s/flux-system/flux \
+  webhook_token="$(gen_secret)"
+
+bao kv put secret/k8s/flux-system/receiver \
+  token="$(gen_secret)"
+
+bao kv put secret/k8s/flux-system/forgejo \
+  token="$(gen_secret)"
+
+# Note: Update desec api_token manually or via env var if already generated
+bao kv put secret/k8s/cert-manager/desec \
+  api_token="${DESEC_API_TOKEN:-placeholder-token}"
+
+# 3. Extended Infrastructure
+bao kv put secret/k8s/victoriametrics/victoriametrics \
+  snapshot_key="$(gen_secret)" \
+  reload_key="$(gen_secret)" \
+  blackbox_token="$(gen_secret)"
+
+bao kv put secret/k8s/victoriametrics/rustfs \
+  s3_config_file="$(gen_secret)"
+
+bao kv put secret/k8s/rustfs/rustfs \
+  access_key="admin" \
+  secret_key="$(gen_secret)"
+
+bao kv put secret/k8s/velero/velero \
+  token="$(gen_secret)"
+
+echo "==> All cluster secrets seeded successfully."

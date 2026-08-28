@@ -114,6 +114,14 @@ description = "Format all OpenTofu files recursively"
 run = "tofu -chdir=tofu fmt -recursive"
 
 # ------------------------------------------------------------------------------
+# Security & OpenBao Management
+# ------------------------------------------------------------------------------
+
+[tasks."bao:seed-all"]
+description = "Seed all initial high-entropy secrets into OpenBao for Kubernetes ExternalSecrets"
+file = "mise/tasks/cluster/seed-all"
+
+# ------------------------------------------------------------------------------
 # Shell Aliases (Shortcuts for Interactive Shells)
 # ------------------------------------------------------------------------------
 

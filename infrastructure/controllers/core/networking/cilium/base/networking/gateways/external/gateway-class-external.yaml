@@ -4,4 +4,9 @@ metadata:
   name: cilium-external
 spec:
   controllerName: io.cilium/gateway-controller
-  description: "Cilium external GatewayClass"
+  description: Cilium external GatewayClass
+  parametersRef:
+    group: cilium.io
+    kind: CiliumGatewayClassConfig
+    name: cilium-external-config
+    namespace: kube-system

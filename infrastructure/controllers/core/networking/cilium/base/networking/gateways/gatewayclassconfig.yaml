@@ -1,0 +1,17 @@
+apiVersion: cilium.io/v2alpha1
+kind: CiliumGatewayClassConfig
+metadata:
+  name: cilium-internal-config
+  namespace: kube-system
+spec:
+  service:
+    type: LoadBalancer
+---
+apiVersion: cilium.io/v2alpha1
+kind: CiliumGatewayClassConfig
+metadata:
+  name: cilium-external-config
+  namespace: kube-system
+spec:
+  service:
+    type: LoadBalancer

@@ -67,14 +67,14 @@ spec:
       serviceTopology: false
       l7:
         backend: disabled
-    # --- Security Relevant Labels ---
 
+    # --- Security Relevant Labels ---
     labels:
       - "k8s:io.kubernetes.pod.namespace"
-      - "k8s:app.kubernetes.io/*" # <--- Wildcard captures name, instance, component, etc.
-      - "k8s:athanor.io/*" # <--- Wildcard captures role, network-zone, delivery-method
+      - "k8s:app.kubernetes.io"
+      - "k8s:athanor.io"
       - "k8s:k8s-app"
-      - "k8s:gateway.networking.k8s.io/*"
+      - "k8s:gateway.networking.k8s.io"
 
     #NOTE: This setting (labels) acts as a strict whitelist for Cilium's security identity evaluation engine.
     # Cilium strips away all pod labels and only keeps the ones matching this regex to build its internal eBPF Security Identities (ciliumidentity).

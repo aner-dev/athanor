@@ -102,6 +102,8 @@ spec:
     routingMode: native # non-UDP encapsulation for pod-to-pod connectivity on `eth0`
     autoDirectNodeRoutes: true # make all the nodes of the cluster network of pods and its CIDRs
     ipv4NativeRoutingCIDR: "10.42.0.0/16"
+    enableLBIPAM: true
+
     # --- Gateway API  ---
     gatewayAPI:
       enabled: true
@@ -110,7 +112,7 @@ spec:
       enableAlpn: true # external: Essential optimization for HTTP/2 & gRPC routing
       enableAppProtocol: true # internal: Required to map backend protocols correctly via appProtocol keys
       hostNetwork:
-        enabled: true # Directly binds Envoy ingress listeners to the host PC's network stack
+        enabled: false
       secretsNamespace:
         create: true
         name: cilium-secrets

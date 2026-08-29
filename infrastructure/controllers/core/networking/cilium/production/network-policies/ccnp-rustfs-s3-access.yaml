@@ -13,8 +13,8 @@ spec:
   egress:
     - toEndpoints:
         - matchLabels:
-            app.kubernetes.io/name: rustfs
-            athanor.io/role: storage
+            app.kubernetes.io/name: "rustfs"
+            athanor.io/role: "storage"
       toPorts:
         - ports:
             - port: "9000"
@@ -32,8 +32,8 @@ spec:
   description: "Ingress Contract: Authorizes RustFS to accept inbound S3 traffic on port 9000 from storage client namespaces."
   endpointSelector:
     matchLabels:
-      app.kubernetes.io/name: rustfs
-      athanor.io/role: storage
+      app.kubernetes.io/name: "rustfs"
+      athanor.io/role: "storage"
   ingress:
     - fromEndpoints:
         - matchLabels:

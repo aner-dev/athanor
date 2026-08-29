@@ -7,17 +7,17 @@ spec:
   description: "Unified policy for Forgejo: Gateway API, Flux, and Forgejo-Runner ingress."
   endpointSelector:
     matchLabels:
-      app.kubernetes.io/name: forgejo
+      app.kubernetes.io/name: "forgejo"
 
   # --- INGRESS RULES ---
   ingress:
     # 1. Gateway API Ingress (HTTP L7 & SSH L4)
     - fromEndpoints:
         - matchLabels:
-            app.kubernetes.io/name: internal-gateway
+            app.kubernetes.io/name: "internal-gateway"
           namespaceSelector:
             matchLabels:
-              kubernetes.io/metadata.name: kube-system
+              kubernetes.io/metadata.name: "kube-system"
       toPorts:
         - ports:
             - port: "3000"
@@ -27,10 +27,10 @@ spec:
     # 2. In-Cluster Ingress from Flux Controllers
     - fromEndpoints:
         - matchLabels:
-            app.kubernetes.io/part-of: flux
+            app.kubernetes.io/part-of: "flux"
           namespaceSelector:
             matchLabels:
-              kubernetes.io/metadata.name: flux-system
+              kubernetes.io/metadata.name: "flux-system"
       toPorts:
         - ports:
             - port: "3000"
@@ -38,10 +38,10 @@ spec:
     # 3. In-Cluster Ingress from Forgejo Runner (Polling & artifact pushing)
     - fromEndpoints:
         - matchLabels:
-            app.kubernetes.io/name: forgejo-runner
+            app.kubernetes.io/name: "forgejo-runner"
           namespaceSelector:
             matchLabels:
-              kubernetes.io/metadata.name: forgejo-runner
+              kubernetes.io/metadata.name: "forgejo-runner"
       toPorts:
         - ports:
             - port: "3000"
@@ -52,7 +52,7 @@ spec:
     # 1. Local Tor Proxy
     - toEndpoints:
         - matchLabels:
-            app.kubernetes.io/name: tor-proxy
+            app.kubernetes.io/name: "tor-proxy"
       toPorts:
         - ports:
             - port: "9050"
@@ -60,10 +60,10 @@ spec:
     # 2. CoreDNS Resolution
     - toEndpoints:
         - matchLabels:
-            k8s-app: kube-dns
+            k8s-app: "kube-dns"
           namespaceSelector:
             matchLabels:
-              kubernetes.io/metadata.name: kube-system
+              kubernetes.io/metadata.name: "kube-system"
       toPorts:
         - ports:
             - port: "53"

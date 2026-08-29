@@ -6,7 +6,7 @@ spec:
   description: "Secure host ingress perimeter for Artix node while deferring egress filtering"
   nodeSelector:
     matchLabels:
-      kubernetes.io/hostname: athanor
+      kubernetes.io/hostname: "athanor"
 
   # --- INBOUND RULES (Strict Defensive Perimeter) ---
   ingress:

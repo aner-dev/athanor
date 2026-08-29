@@ -7,14 +7,14 @@ spec:
   description: "Allows VMAgent ingress scrapes and grants Blackbox Exporter egress for DNS, internal pod probing, and external world probing."
   endpointSelector:
     matchLabels:
-      app.kubernetes.io/name: blackbox-exporter
+      app.kubernetes.io/name: "blackbox-exporter"
 
   # 1. INGRESS: Allow VMAgent to initiate probes and scrape metrics on 9115
   ingress:
     - fromEndpoints:
         - matchLabels:
-            app.kubernetes.io/name: vmagent
-            io.kubernetes.pod.namespace: victoriametrics
+            app.kubernetes.io/name: "vmagent"
+            io.kubernetes.pod.namespace: "victoriametrics"
       toPorts:
         - ports:
             - port: "9115"

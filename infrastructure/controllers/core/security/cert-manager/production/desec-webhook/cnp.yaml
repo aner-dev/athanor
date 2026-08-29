@@ -10,5 +10,5 @@ spec:
         - kube-apiserver
     - toEndpoints:
         - matchLabels:
-            "k8s:io.kubernetes.pod.namespace": ${NAMESPACE}
+            "k8s:io.kubernetes.pod.namespace": "${NAMESPACE}"
   # Note: Ingress is usually not needed unless they expose a service (like the webhook)

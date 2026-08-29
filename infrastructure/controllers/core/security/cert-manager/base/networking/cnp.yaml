@@ -7,15 +7,15 @@ spec:
   description: "Allow cert-manager controller to reach external ACME CAs and DNS-01 APIs"
   endpointSelector:
     matchLabels:
-      app.kubernetes.io/name: cert-manager
-      app.kubernetes.io/component: controller
+      app.kubernetes.io/name: "cert-manager"
+      app.kubernetes.io/component: "controller"
   egress:
     # 1. Egress to OpenBao PKI (In-Cluster)
     - toEndpoints:
         - matchLabels:
-            app.kubernetes.io/name: openbao
-            app.kubernetes.io/component: server
-            io.kubernetes.pod.namespace: openbao
+            app.kubernetes.io/name: "openbao"
+            app.kubernetes.io/component: "server"
+            io.kubernetes.pod.namespace: "openbao"
 
       toPorts:
         - ports:

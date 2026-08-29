@@ -20,7 +20,7 @@ spec:
     # 3. Forthcoming: Allow VictoriaMetrics to scrape metrics
     - fromEndpoints:
         - matchLabels:
-            "k8s:io.kubernetes.pod.namespace": monitoring
+            "k8s:io.kubernetes.pod.namespace": "monitoring"
       toPorts:
         - ports:
             - port: "8080"

@@ -7,7 +7,7 @@ spec:
   description: "Allows Stakater Reloader to accept health probes and communicate with the API server."
   endpointSelector:
     matchLabels:
-      app.kubernetes.io/name: reloader
+      app.kubernetes.io/name: "reloader"
   ingress:
     # Kubelet Liveness / Readiness Probes
     - fromEntities:

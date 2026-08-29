@@ -7,7 +7,7 @@ spec:
   description: "Allows local-path-provisioner to communicate strictly with the API server."
   endpointSelector:
     matchLabels:
-      app: local-path-provisioner
+      app: "local-path-provisioner"
   ingress:
     - fromEntities:
         - host

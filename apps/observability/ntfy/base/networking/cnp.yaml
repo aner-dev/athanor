@@ -7,16 +7,16 @@ spec:
   description: "Enforce zero-trust ingress and egress isolation for ntfy notification broker"
   endpointSelector:
     matchLabels:
-      app.kubernetes.io/name: ntfy
+      app.kubernetes.io/name: "ntfy"
   ingress:
     # 1. Ingress from Cilium Gateway API / Envoy Proxy (kube-system)
     - fromEndpoints:
         - matchLabels:
-            app.kubernetes.io/name: cilium-envoy
+            app.kubernetes.io/name: "cilium-envoy"
           namespaceSelector:
             matchLabels:
-              kubernetes.io/metadata.name: kube-system
-              athanor.io/network-zone: internal
+              kubernetes.io/metadata.name: "kube-system"
+              athanor.io/network-zone: "internal"
       toPorts:
         - ports:
             - port: "80"
@@ -24,10 +24,10 @@ spec:
     # 2. Metrics scrape ingress from VictoriaMetrics Agent
     - fromEndpoints:
         - matchLabels:
-            app.kubernetes.io/name: vmagent
+            app.kubernetes.io/name: "vmagent"
           namespaceSelector:
             matchLabels:
-              athanor.io/network-zone: observability
+              athanor.io/network-zone: "observability"
       toPorts:
         - ports:
             - port: "80"
@@ -35,10 +35,10 @@ spec:
     # 3. Direct alert forwarding from VictoriaMetrics Alertmanager / VMAlert
     - fromEndpoints:
         - matchLabels:
-            app.kubernetes.io/name: vmalert
+            app.kubernetes.io/name: "vmalert"
           namespaceSelector:
             matchLabels:
-              athanor.io/network-zone: observability
+              athanor.io/network-zone: "observability"
       toPorts:
         - ports:
             - port: "80"
@@ -47,10 +47,10 @@ spec:
     # 1. DNS Resolution via CoreDNS
     - toEndpoints:
         - matchLabels:
-            k8s-app: kube-dns
+            k8s-app: "kube-dns"
           namespaceSelector:
             matchLabels:
-              kubernetes.io/metadata.name: kube-system
+              kubernetes.io/metadata.name: "kube-system"
       toPorts:
         - ports:
             - port: "53"

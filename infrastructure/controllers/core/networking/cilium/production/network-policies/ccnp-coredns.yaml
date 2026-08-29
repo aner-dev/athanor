@@ -34,7 +34,7 @@ spec:
 
   endpointSelector:
     matchLabels:
-      k8s-app: kube-dns
+      k8s-app: "kube-dns"
 
   ingress:
     # Accept DNS queries on port 53 from ANY endpoint in the cluster

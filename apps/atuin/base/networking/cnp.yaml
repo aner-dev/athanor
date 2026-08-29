@@ -7,7 +7,7 @@ spec:
   description: "Enforce zero-trust ingress and egress isolation for Atuin app and CNPG database"
   endpointSelector:
     matchLabels:
-      app.kubernetes.io/name: atuin
+      app.kubernetes.io/name: "atuin"
   ingress:
     # 1. Ingress from Gateway API Proxy (cilium-envoy in kube-system)
     - fromEndpoints:

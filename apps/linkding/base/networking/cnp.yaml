@@ -7,29 +7,29 @@ spec:
   description: "App-specific networking isolation and mTLS enforcement for linkding"
   endpointSelector:
     matchLabels:
-      app.kubernetes.io/name: linkding
+      app.kubernetes.io/name: "linkding"
   ingress:
     # 1. Allow the Gateway (User Traffic)
     - fromEndpoints:
         - matchLabels:
-            app.kubernetes.io/name: cilium-envoy
+            app.kubernetes.io/name: "cilium-envoy"
           namespaceSelector:
             matchLabels:
-              kubernetes.io/metadata.name: kube-system
-              athanor.io/network-zone: internal
+              kubernetes.io/metadata.name: "kube-system"
+              athanor.io/network-zone: "internal"
       toPorts:
         - ports: [{ port: "9090", protocol: TCP }]
     # 2. Allow VictoriaMetrics / Observability Scraping
     - fromEndpoints:
         - matchLabels:
-            athanor.io/network-zone: observability
+            athanor.io/network-zone: "observability"
       toPorts:
         - ports: [{ port: "9090", protocol: TCP }]
   egress:
     # 1. Allow Database access
     - toEndpoints:
         - matchLabels:
-            app.kubernetes.io/name: linkding-db
+            app.kubernetes.io/name: "linkding-db"
       toPorts:
         - ports:
             - port: "5432"

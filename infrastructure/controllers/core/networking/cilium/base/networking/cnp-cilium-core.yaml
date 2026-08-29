@@ -21,7 +21,7 @@ spec:
     # Hubble UI -> Hubble Relay gRPC
     - fromEndpoints:
         - matchLabels:
-            k8s-app: hubble-ui
+            k8s-app: "hubble-ui"
       toPorts:
         - ports:
             - port: "4245"
@@ -30,7 +30,7 @@ spec:
     # Allow VictoriaMetrics to scrape metrics from overlay workloads
     - fromEndpoints:
         - matchLabels:
-            app.kubernetes.io/name: vmagent
+            app.kubernetes.io/name: "vmagent"
       toPorts:
         - ports:
             - port: "9090" # Hubble Relay metrics
@@ -43,8 +43,8 @@ spec:
     # Allow VMAgent cross-namespace scraping
     - fromEndpoints:
         - matchLabels:
-            app.kubernetes.io/name: vmagent
-            io.kubernetes.pod.namespace: victoriametrics
+            app.kubernetes.io/name: "vmagent"
+            io.kubernetes.pod.namespace: "victoriametrics"
       toPorts:
         - ports:
             - port: "9090" # hubble-relay
@@ -99,16 +99,16 @@ spec:
   description: "Allow Hubble UI ingress to Relay, and Relay egress to Host (Cilium Agent gRPC) and API Server."
   endpointSelector:
     matchLabels:
-      app.kubernetes.io/name: hubble-relay
-      athanor.io/role: operator
+      app.kubernetes.io/name: "hubble-relay"
+      athanor.io/role: "operator"
 
   ingress:
     # Allow gRPC queries from Hubble UI
     - fromEndpoints:
         - matchLabels:
-            io.kubernetes.pod.namespace: kube-system
-            app.kubernetes.io/name: hubble-ui
-            athanor.io/role: observability
+            io.kubernetes.pod.namespace: "kube-system"
+            app.kubernetes.io/name: "hubble-ui"
+            athanor.io/role: "observability"
       toPorts:
         - ports:
             - port: "4245"
@@ -145,8 +145,8 @@ spec:
   description: "Allow ingress for UI web server and egress to Hubble Relay."
   endpointSelector:
     matchLabels:
-      app.kubernetes.io/name: hubble-ui
-      athanor.io/role: observability
+      app.kubernetes.io/name: "hubble-ui"
+      athanor.io/role: "observability"
 
   ingress:
     # Kubelet health checks & ingress controller access
@@ -162,9 +162,9 @@ spec:
     # Egress to Hubble Relay aggregator
     - toEndpoints:
         - matchLabels:
-            io.kubernetes.pod.namespace: kube-system
-            app.kubernetes.io/name: hubble-relay
-            athanor.io/role: operator
+            io.kubernetes.pod.namespace: "kube-system"
+            app.kubernetes.io/name: "hubble-relay"
+            athanor.io/role: "operator"
       toPorts:
         - ports:
             - port: "4245"

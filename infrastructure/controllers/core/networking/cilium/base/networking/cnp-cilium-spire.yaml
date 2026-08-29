@@ -6,7 +6,7 @@ metadata:
 spec:
   endpointSelector:
     matchLabels:
-      app.kubernetes.io/component: identity-server
+      app.kubernetes.io/component: "identity-server"
 
   ingress:
     # 1. Allow Kubelet / Host Probes
@@ -24,11 +24,11 @@ spec:
     # 2. Allow Ingress from Agent and Operator
     - fromEndpoints:
         - matchLabels:
-            app.kubernetes.io/component: identity-agent
-            io.kubernetes.pod.namespace: cilium-spire
+            app.kubernetes.io/component: "identity-agent"
+            io.kubernetes.pod.namespace: "cilium-spire"
         - matchLabels:
-            io.cilium.k8s.app: operator
-            io.kubernetes.pod.namespace: kube-system
+            io.cilium.k8s.app: "operator"
+            io.kubernetes.pod.namespace: "kube-system"
       toPorts:
         - ports:
             - port: "8081"
@@ -56,7 +56,7 @@ metadata:
 spec:
   endpointSelector:
     matchLabels:
-      app.kubernetes.io/component: identity-agent
+      app.kubernetes.io/component: "identity-agent"
 
   ingress:
     # 1. Probes
@@ -73,8 +73,8 @@ spec:
     # 1. Direct Pod Endpoint access
     - toEndpoints:
         - matchLabels:
-            app.kubernetes.io/component: identity-server
-            io.kubernetes.pod.namespace: cilium-spire
+            app.kubernetes.io/component: "identity-server"
+            io.kubernetes.pod.namespace: "cilium-spire"
       toPorts:
         - ports:
             - port: "8081"

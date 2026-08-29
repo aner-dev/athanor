@@ -15,8 +15,8 @@ spec:
   ingress:
     - fromEndpoints:
         - matchLabels:
-            app.kubernetes.io/name: cloudnative-pg
-            io.cilium.k8s.namespace.labels.kubernetes.io/metadata.name: cnpg-system
+            app.kubernetes.io/name: "cloudnative-pg"
+            io.cilium.k8s.namespace.labels.kubernetes.io/metadata.name: "cnpg-system"
       toPorts:
         - ports:
             - port: "8000" # Instance Manager Webhook/API

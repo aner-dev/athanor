@@ -2,8 +2,17 @@ apiVersion: cilium.io/v2
 kind: CiliumClusterwideNetworkPolicy
 metadata:
   name: ccnp-global-zero-trust-baseline
+  labels:
+    athanor.io/layer: layer-02-controllers-core
+    athanor.io/tier: infrastructure
 spec:
-  description: Enforces default-deny ingress and egress across all pods cluster-wide.
+  description: "Enforces default-deny ingress and egress across all pods cluster-wide."
   endpointSelector: {}
-  ingress: []
-  egress: []
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            "reserved:none": ""
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            "reserved:none": ""

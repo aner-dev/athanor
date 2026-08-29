@@ -9,6 +9,11 @@ metadata:
   annotations:
 spec:
   gatewayClassName: cilium-external
+
+  infrastructure:
+    labels:
+      athanor.io/l2-announced: "true"
+
   listeners:
     # HTTP plain text
     - name: http

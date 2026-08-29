@@ -9,6 +9,11 @@ metadata:
     #NOTE: add the ip-pool/l2 label to this gateway (ingress controller)
 spec:
   gatewayClassName: cilium-internal
+
+  infrastructure:
+    labels:
+      athanor.io/l2-announced: "true"
+
   listeners:
     - name: http
       protocol: HTTP

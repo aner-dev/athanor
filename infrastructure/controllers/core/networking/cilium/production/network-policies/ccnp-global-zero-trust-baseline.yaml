@@ -5,7 +5,5 @@ metadata:
 spec:
   description: Enforces default-deny ingress and egress across all pods cluster-wide.
   endpointSelector: {}
-  ingress:
-    - {}
-  egress:
-    - {}
+  ingress: []
+  egress: []

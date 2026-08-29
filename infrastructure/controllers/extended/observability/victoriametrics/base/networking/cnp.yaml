@@ -96,7 +96,7 @@ spec:
             - port: "10250"
               protocol: TCP
 
-    # 2. Cross-namespace overlay workloads (Hubble, CoreDNS, Metrics-Server)
+    # 2. Cross-namespace overlay workloads
     - toEndpoints:
         - matchExpressions:
             - key: k8s-app
@@ -117,7 +117,7 @@ spec:
             - port: "4443"
               protocol: TCP
 
-    # 3. Node Exporter scraping
+    # 3. Node Exporter scraping (BASELINE WORKING RULE)
     - toEndpoints:
         - matchLabels:
             app.kubernetes.io/name: "node-exporter"
@@ -127,7 +127,16 @@ spec:
             - port: "9100"
               protocol: TCP
 
-    # 4. Write remote storage data to VMSingle (Intra-namespace)
+    # 4. Longhorn Storage scraping
+    - toEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: "longhorn-system"
+      toPorts:
+        - ports:
+            - port: "9500"
+              protocol: TCP
+
+    # 5. Intra-namespace egress (VMSingle DB, VMAlert, Alertmanager)
     - toEndpoints:
         - matchLabels:
             io.kubernetes.pod.namespace: "victoriametrics"
@@ -135,8 +144,14 @@ spec:
         - ports:
             - port: "8428"
               protocol: TCP
+            - port: "8429"
+              protocol: TCP
+            - port: "8080"
+              protocol: TCP
+            - port: "9093"
+              protocol: TCP
 
-    # 5. Blackbox Exporter probing engine egress
+    # 6. Blackbox Exporter probing engine egress
     - toEndpoints:
         - matchLabels:
             app.kubernetes.io/name: "blackbox-exporter"

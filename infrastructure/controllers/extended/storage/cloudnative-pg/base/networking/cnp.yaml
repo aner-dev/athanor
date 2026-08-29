@@ -21,6 +21,7 @@ spec:
     - fromEndpoints:
         - matchLabels:
             "k8s:io.kubernetes.pod.namespace": "monitoring"
+        #TODO: fix this, monitoring namespace doesn't exist!
       toPorts:
         - ports:
             - port: "8080"

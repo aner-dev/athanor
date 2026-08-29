@@ -15,6 +15,7 @@ spec:
             io.kubernetes.pod.namespace: "openbao"
             app.kubernetes.io/name: "openbao"
             app.kubernetes.io/component: "server"
+            athanor.io/role: "vault"
       toPorts:
         - ports:
             - port: "8200"

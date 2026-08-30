@@ -19,5 +19,5 @@ spec:
             type: PathPrefix
             value: /
       backendRefs:
-        - name: blocky-blocky
+        - name: blocky
           port: 4000

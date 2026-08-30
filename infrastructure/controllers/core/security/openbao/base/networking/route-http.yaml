@@ -26,5 +26,5 @@ spec:
       backendRefs:
         - group: ""
           kind: Service
-          name: openbao
+          name: openbao-openbao
           port: 8200

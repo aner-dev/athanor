@@ -13,6 +13,9 @@ spec:
 
   # -- Helm Values (app-template) --
   values:
+    global:
+      nameOverride: blocky # avoid duplicated `blocky-blocky` svc name
+
     controllers:
       blocky:
         type: deployment

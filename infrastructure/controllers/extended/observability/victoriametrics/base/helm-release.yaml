@@ -33,6 +33,7 @@ spec:
     # -- VictoriaMetrics Operator (Managed Core Component) --
     victoria-metrics-operator:
       enabled: true
+      fullnameOverride: "victoriametrics" # avoid duplicated `victoriametrics-victoriametrics` svc name created by helm
 
       # CRD Management Strategy
       crds:

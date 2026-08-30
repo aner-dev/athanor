@@ -18,7 +18,7 @@ spec:
 
   # -- Helm Values --
   values:
-    nameOverride: "victoriametrics" # avoid duplicated `blocky-blocky` svc name created by helm
+    fullnameOverride: "victoriametrics" # avoid duplicated `blocky-blocky` svc name created by helm
 
     # Disable Upstream Default Assets & Scraping Infrastructure
     defaultRules:

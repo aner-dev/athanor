@@ -24,7 +24,7 @@ spec:
   values:
     replicaCount: 1
     priorityClassName: "infra-operations"
-    nameOverride: "rustfs" # avoid duplicated `rustfs-rustfs` svc name created by helm
+    fullnameOverride: "rustfs" # avoid duplicated `rustfs-rustfs` svc name created by helm
 
     clusterDomain: cluster.local
 

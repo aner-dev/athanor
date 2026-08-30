@@ -16,7 +16,7 @@ spec:
           - internal
           - external
   ingress:
-    fromEndpoints:
-      - matchLabels:
-          io.kubernetes.pod.namespace: kube-system
-          k8s-app: cilium-envoy
+    - fromEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: kube-system
+            k8s-app: cilium-envoy

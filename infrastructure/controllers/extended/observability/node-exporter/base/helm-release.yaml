@@ -14,6 +14,8 @@ spec:
 
   # -- Helm Values --
   values:
+    nameOverride: "node-exporter"
+
     # -- Disabled Engines & Configuration --
     prometheus: # Prometheus CRD creation; using VMNodeScrape instead
       monitor:

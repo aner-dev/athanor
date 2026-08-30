@@ -50,7 +50,7 @@ spec:
         controller: blocky
         type: LoadBalancer
         annotations:
-          lbipam.cilium.io/ips: "192.168.1.195"
+          lbipam.cilium.io/ips: "192.168.100.242"
         labels:
           athanor.io/l2-announced: "true"
 

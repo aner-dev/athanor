@@ -10,7 +10,6 @@ spec:
     # Allow DNS queries from LAN, VPN nodes, and cluster pods
     - fromEntities:
         - host
-        - ingress
         - remote-node
         - world
         - cluster

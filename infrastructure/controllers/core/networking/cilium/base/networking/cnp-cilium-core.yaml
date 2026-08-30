@@ -169,3 +169,39 @@ spec:
         - ports:
             - port: "4245"
               protocol: TCP
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: cnp-cilium-envoy
+  namespace: kube-system
+  labels:
+    app.kubernetes.io/component: "security-policy"
+    athanor.io/network-zone: "infra"
+spec:
+  description: "Allow inbound traffic from host/world to Cilium Envoy and egress to cluster workloads."
+  endpointSelector:
+    matchLabels:
+      k8s-app: cilium-envoy
+
+  ingress:
+    # Accept HTTP/HTTPS from external network & host interface
+    - fromEntities:
+        - world
+        - host
+      toPorts:
+        - ports:
+            - port: "80"
+              protocol: TCP
+            - port: "443"
+              protocol: TCP
+
+  egress:
+    # Allow Envoy to forward traffic ONLY to opted-in workloads across namespaces
+    - toEndpoints:
+        - matchExpressions:
+            - key: io.cilium.k8s.namespace.labels.athanor.io/ingress-gateway
+              operator: In
+              values:
+                - internal
+                - external

@@ -10,7 +10,7 @@ spec:
   parentRefs:
     - name: internal-gateway
       namespace: kube-system
-      sectionName: https # Explicitly target the HTTPS listener on the Gateway
+      sectionName: websecure
   hostnames:
     - "blocky.athanor.local"
   rules:

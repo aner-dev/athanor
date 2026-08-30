@@ -15,6 +15,7 @@ spec:
   parentRefs:
     - name: internal-gateway # Change to 'external-gateway' if public
       namespace: kube-system
+      sectionName: websecure
   hostnames:
     - "athanor.homelab.flux-ui"
   rules:

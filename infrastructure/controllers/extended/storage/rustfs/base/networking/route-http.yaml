@@ -16,6 +16,8 @@ spec:
   parentRefs:
     - name: internal-gateway
       namespace: kube-system
+      sectionName: websecure
+
   hostnames:
     - "rustfs.athanor.local"
   rules:

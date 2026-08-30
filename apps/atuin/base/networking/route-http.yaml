@@ -15,6 +15,7 @@ spec:
   parentRefs:
     - name: internal-gateway
       namespace: kube-system
+      sectionName: websecure
 
   hostnames:
     - "atuin.homelab.local"

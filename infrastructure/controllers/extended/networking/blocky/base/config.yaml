@@ -73,7 +73,7 @@ customDNS:
   mapping:
     # Match both the apex domain and all subdomains (*.athanor.local)
     athanor.local: 192.168.100.240
-    "*.athanor.local": 192.168.100.240
+    "*.athanor.local": 192.168.100.240 # 240 is `internal-gateway` & 241 `external-gateway`
 
 # =========================================================
 # GLOBAL POLICIES (Security & Observability)

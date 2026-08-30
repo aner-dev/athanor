@@ -6,12 +6,15 @@ metadata:
     app.kubernetes.io/component: "security-policy"
     athanor.io/network-zone: "infra"
 spec:
-  description: "Allow ingress from host-network proxies (Cilium Envoy) to opted-in workloads"
+  description: "Allow Cilium Envoy Gateway to reach opted-in workloads"
+
   endpointSelector:
     matchExpressions:
       - key: io.cilium.k8s.namespace.labels.athanor.io/ingress-gateway
         operator: In
-        values: ["true", "internal", "external"]
+        values:
+          - internal
+          - external
   ingress:
     - fromEntities:
-        - host
+        - ingress

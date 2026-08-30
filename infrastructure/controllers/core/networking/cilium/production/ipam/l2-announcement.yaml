@@ -14,5 +14,4 @@ spec:
       kubernetes.io/os: linux
   serviceSelector:
     matchLabels:
-      athanor.io/ipam-pool: "lan-expose"
       athanor.io/l2-announced: "true"

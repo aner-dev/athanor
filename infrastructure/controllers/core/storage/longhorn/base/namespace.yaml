@@ -5,7 +5,7 @@ metadata:
   labels:
     # --- Architectural Perimeter ---
     athanor.io/s3-client: "true"
-    athanor.io/ingress-gateway: internal
+    athanor.io/gateway: internal
     athanor.io/metrics-scrape: "true"
     # --- 3. Pod Security Standards Admission (PSS) ---
     pod-security.kubernetes.io/enforce: "privileged"

@@ -24,7 +24,7 @@ spec:
           from: Selector # Strict administrative perimeter guardrail
           selector:
             matchLabels:
-              athanor.io/gateway-scope: "external"
+              athanor.io/gateway: "external"
 
     # HTTPS
     - name: websecure
@@ -35,7 +35,7 @@ spec:
           from: Selector
           selector:
             matchLabels:
-              athanor.io/gateway-scope: "external"
+              athanor.io/gateway: "external"
 
       tls:
         mode: Terminate

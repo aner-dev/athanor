@@ -354,15 +354,11 @@ spec:
         ingress:
           enabled: false # handled through httproute
 
-        labels:
-          app.kubernetes.io/instance: "cilium-production"
-          athanor.io/role: "observability"
-          athanor.io/owner: "aner"
+        labels: {} # labels on the `kind: Deployment` object itself
 
-        podLabels:
+        podLabels: # labels in the `spec.template.spec.labels` pod template key.
           app.kubernetes.io/component: "ui"
-          athanor.io/role: "observability"
-          athanor.io/owner: "aner"
+          athanor.io/gateway: "ingress"
 
         podDisruptionBudget:
           enabled: false

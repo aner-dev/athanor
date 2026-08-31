@@ -10,7 +10,7 @@ metadata:
     app.kubernetes.io/managed-by: "flux"
     # --- 2. Architectural Micro/Macro Perimeter ---
     athanor.io/network-zone: "infra"
-    athanor.io/ingress-gateway: internal
+    athanor.io/gateway: internal
     athanor.io/s3-client: "true"
     # --- 3. Pod Security Standards Admission (PSS) ---
     pod-security.kubernetes.io/enforce: "privileged"

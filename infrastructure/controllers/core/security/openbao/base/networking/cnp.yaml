@@ -126,3 +126,29 @@ spec:
         - ports:
             - port: "8200"
               protocol: TCP
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: cnp-openbao-ui-gateway-ingress
+  namespace: openbao
+  labels:
+    app.kubernetes.io/managed-by: Flux
+    app.kubernetes.io/component: "security-policy"
+    athanor.io/network-zone: "infra"
+spec:
+  description: "Allow Gateway API Envoy ingress to OpenBao core"
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: "openbao"
+      app.kubernetes.io/component: "server"
+  ingress:
+    # Allow Gateway API / Cilium Envoy traffic on API & UI port
+    - fromEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: "kube-system"
+            k8s-app: "cilium-envoy"
+      toPorts:
+        - ports:
+            - port: "8200"
+              protocol: TCP

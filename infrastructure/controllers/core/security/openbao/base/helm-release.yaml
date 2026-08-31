@@ -45,6 +45,7 @@ spec:
         app.kubernetes.io/component: "server"
         athanor.io/role: "vault"
         athanor.io/log-format: "json"
+        athanor.io/gateway: "ingress" # Attached directly to the Pod template metadata (required for the openbao UI)
 
       # --- AUTOMATED UNSEAL ENVIRONMENT BINDING ---
       extraSecretEnvironmentVars:

@@ -1,17 +1,27 @@
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:
-  name: flux-system-cnp
+  name: flux-operator-cnp
   namespace: flux-system
 spec:
   description: "Enforce zero-trust isolation for Flux: allow intra-namespace IPC, DNS, K8s API server, external HTTPS/SSH, and internal Forgejo access."
-  # Target ALL pods in flux-system (because `CiliumNetworkPolicy` resources are namespaced-scoped by design)
   endpointSelector: {}
 
   ingress:
-    # Allow ALL pods inside flux-system to send traffic to each other
+    # 1. Allow internal pod-to-pod traffic within flux-system ONLY
     - fromEndpoints:
-        - {}
+        - matchLabels:
+            io.kubernetes.pod.namespace: "flux-system"
+
+    # 2. Allow Gateway API (Envoy) ingress from kube-system on Port 8200
+    - fromEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: "kube-system"
+            k8s-app: "cilium-envoy"
+      toPorts:
+        - ports:
+            - port: "8200"
+              protocol: TCP
 
   egress:
     # Allow egress to ALL pods inside flux-system

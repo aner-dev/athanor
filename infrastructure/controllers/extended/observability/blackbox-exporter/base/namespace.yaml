@@ -4,7 +4,7 @@ metadata:
   name: blackbox-exporter
   labels:
     # --- Cluster Wide Label Selectors ---
-    athanor.io/ingress-gateway: internal
+    athanor.io/gateway: internal
     athanor.io/metrics-scrape: "true"
     # --- Pod Security Standards Admission (PSS) ---
     pod-security.kubernetes.io/enforce: "restricted"

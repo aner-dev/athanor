@@ -25,6 +25,8 @@ spec:
     replicaCount: 1
     priorityClassName: "infra-operations"
     fullnameOverride: "rustfs" # avoid duplicated `rustfs-rustfs` svc name created by helm
+    podLabels:
+      athanor.io/gateway: "ingress"
 
     clusterDomain: cluster.local
 
@@ -41,6 +43,9 @@ spec:
       storageClass: "local-path-retain"
       size: "100Gi"
       mountPath: /data
+      #TODO: future possible improvement
+    #       labels:
+    #         athanor.io/backup-tier: "s3-daily" # Labels the PVC, not the pod!
 
     logsPersistence:
       enabled: false

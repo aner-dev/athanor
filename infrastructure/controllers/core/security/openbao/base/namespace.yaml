@@ -6,7 +6,7 @@ metadata:
     athanor.io/network-zone: "infra"
     athanor.io/owner: "aner"
     athanor.io/s3-client: "true" # rustfs s3 endpoint permission for backups
-    athanor.io/ingress-gateway: internal # `internal-gateway` management for UI's HTTPRoute
+    athanor.io/gateway: internal # `internal-gateway` management for UI's HTTPRoute
     athanor.io/metrics-scrape: "true"
     # --- 3. Pod Security Standards Admission (PSS) ---
     pod-security.kubernetes.io/enforce: "baseline"

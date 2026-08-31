@@ -21,6 +21,8 @@ spec:
   values:
     # -- CRDs --
     installCRDs: false
+    commonLabels:
+      athanor.io/gateway: "internal" # required for web UI dashboard
 
     multitenancy:
       enabled: false

@@ -19,6 +19,16 @@ clientLookup:
   singleNameOrder:
     - 1 # Take the first name returned (usually the FQDN)
 
+# --- STATIC LOCAL RESOLUTION ---
+customDNS:
+  customTTL: 1h
+  filterUnmappedTypes: true
+
+  mapping:
+    # Match both the apex domain and all subdomains (*.athanor.local)
+    athanor.local: 192.168.100.240
+    "*.athanor.local": 192.168.100.240 # 240 is `internal-gateway` & 241 `external-gateway`
+
 upstreams:
   groups:
     # High-Privacy Apps (Wildcard match for Pod names)
@@ -64,16 +74,6 @@ conditional:
     cluster.local: 10.43.0.10 # Verify IP (k3s default is 10.43.0.10)
     # REMOVED: athanor.local (Handled strictly by customDNS below)
     42.10.in-addr.arpa: 10.43.0.10
-
-# --- STATIC LOCAL RESOLUTION ---
-customDNS:
-  customTTL: 1h
-  filterUnmappedTypes: true
-
-  mapping:
-    # Match both the apex domain and all subdomains (*.athanor.local)
-    athanor.local: 192.168.100.240
-    "*.athanor.local": 192.168.100.240 # 240 is `internal-gateway` & 241 `external-gateway`
 
 # =========================================================
 # GLOBAL POLICIES (Security & Observability)

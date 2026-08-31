@@ -197,9 +197,6 @@ spec:
               protocol: TCP
             - port: "443"
               protocol: TCP
-          rules:
-            http:
-              - {} # Instructs Envoy to pass all HTTP requests to Gateway API HTTPRoutes
 
   egress:
     # Allow Envoy to forward traffic ONLY to opted-in workloads across namespaces

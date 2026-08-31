@@ -216,7 +216,7 @@ spec:
     # 2. Granular exceptions for rigid upstream charts
     - toEndpoints:
         - matchLabels:
-            app: longhorn-ui
+            app.kubernetes.io/name: longhorn
       toPorts:
         - ports:
             - port: "8000"

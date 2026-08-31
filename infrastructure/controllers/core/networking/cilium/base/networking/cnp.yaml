@@ -221,6 +221,10 @@ spec:
         - matchLabels:
             io.kubernetes.pod.namespace: longhorn-system
             app: longhorn-ui
+      toPorts:
+        - ports:
+            - port: "8000"
+              protocol: TCP
 
     # 3. Internet Exposed workloads: forgejo & quartz-website
     #TODO: study `NAT hairpin`. I don't know what it is & it's a security risk!

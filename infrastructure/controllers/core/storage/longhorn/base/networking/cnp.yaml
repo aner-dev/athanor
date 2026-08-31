@@ -66,12 +66,10 @@ spec:
   description: "Allow Cilium Envoy ingress to Longhorn UI"
   endpointSelector:
     matchLabels:
-      app.kubernetes.io/name: longhorn
+      app: longhorn-ui
   ingress:
-    - fromEndpoints:
-        - matchLabels:
-            io.kubernetes.pod.namespace: kube-system
-            k8s-app: cilium-envoy
+    - fromEntities:
+        - ingress
       toPorts:
         - ports:
             - port: "8000"

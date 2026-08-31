@@ -4,7 +4,8 @@ metadata:
   name: ccnp-allow-ingress-to-cluster
 spec:
   endpointSelector:
-    matchLabels: reserved:ingress
+    matchLabels:
+      reserved: ingress
   egress:
     - toEntities:
         - cluster

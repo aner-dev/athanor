@@ -1,7 +1,7 @@
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:
-  name: blocky-cnp
+  name: blocky-ui-cnp
   namespace: blocky
 spec:
   endpointSelector: {}

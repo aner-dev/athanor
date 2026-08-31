@@ -26,7 +26,7 @@ spec:
         containers:
           main:
             image:
-              repository: ghcr.io/0xerr0r/blocky
+              image: ghcr.io/gabeduartem/blocky-ui:latest # or for example `blocky-ui:1.5.0` if you prefer pinned versions
               tag: v0.34.0
 
             securityContext:

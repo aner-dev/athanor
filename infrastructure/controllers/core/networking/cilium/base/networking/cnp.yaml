@@ -1,3 +1,5 @@
+#TODO: `local-path` is runnin here (`kube-system`) and I haven't created a CNP for it!
+# that's because it's in a failed state.
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:
@@ -195,6 +197,9 @@ spec:
               protocol: TCP
             - port: "443"
               protocol: TCP
+          rules:
+            http:
+              - {} # Instructs Envoy to pass all HTTP requests to Gateway API HTTPRoutes
 
   egress:
     # Allow Envoy to forward traffic ONLY to opted-in workloads across namespaces

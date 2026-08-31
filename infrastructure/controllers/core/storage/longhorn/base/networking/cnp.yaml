@@ -1,3 +1,4 @@
+#TODO: VMagent traffic to -> longhorn-manager pod is being droped! check `ccnp-metrics`
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:

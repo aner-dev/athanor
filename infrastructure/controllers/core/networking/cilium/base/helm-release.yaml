@@ -221,16 +221,6 @@ spec:
           cpu: 500m
           memory: 512Mi
 
-      log:
-        format: "[%Y-%m-%d %T.%e][%t][%l][%n] [%g:%#] %v"
-        defaultLevel: info
-
-      # Enable the admin interface on 127.0.0.1:9901 for debugging (e.g. k port-forward)
-      debug:
-        admin:
-          enabled: true
-          port: 9901
-
       prometheus:
         enabled: true
         port: "9964"

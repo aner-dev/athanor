@@ -221,7 +221,13 @@ spec:
         - ports:
             - port: "8000"
               protocol: TCP
+            - port: "53"
+              protocol: UDP
+          rules:
+            dns:
+              - matchPattern: "*"
 
+    #
     # 3. Internet Exposed workloads: forgejo & quartz-website
     #TODO: study `NAT hairpin`. I don't know what it is & it's a security risk!
     - toEndpoints:

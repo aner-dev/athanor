@@ -196,19 +196,30 @@ spec:
     # Envoy proxy
     envoy:
       enabled: true
+      priorityClassName: "infra-foundation"
+      healthPort: 9878
 
       # Restrict Envoy concurrency to save resources on multi-core host CPUs
       extraArgs:
         - "--concurrency 2"
+        - "--log-level rbac:debug,router:debug,http:info"
+      log:
+        format: "[%Y-%m-%d %T.%e][%t][%l][%n] [%g:%#] %v"
+        defaultLevel: info # Keep global level at info to prevent log flooding
 
-      priorityClassName: "infra-foundation"
+      debug:
+        admin:
+          enabled: true # Keeps local admin socket open on port 9901
+          port: 9901
+
       # Resource constraints suited for a single-node homelab setup
       resources:
         requests:
           cpu: 100m
-          memory: 256Mi
+          memory: 128Mi
         limits:
-          memory: 1Gi
+          cpu: 500m
+          memory: 512Mi
 
       log:
         format: "[%Y-%m-%d %T.%e][%t][%l][%n] [%g:%#] %v"
@@ -225,6 +236,15 @@ spec:
         port: "9964"
         serviceMonitor:
           enabled: false
+
+      podLabels:
+        athanor.io/role: L7-proxy
+
+    envoyConfig:
+      enabled: true
+      secretsNamespace:
+        create: true
+        name: cilium-secrets
 
     # Hubble (Observability)
     hubble:

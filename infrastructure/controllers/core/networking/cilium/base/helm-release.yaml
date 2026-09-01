@@ -60,7 +60,7 @@ spec:
         maxUnavailable: 1
 
     debug:
-      enabled: false # switch to "true" in debugging workflows.
+      enabled: true
     # --- Load Balancer Configuration ---
     loadBalancer:
       acceleration: disabled
@@ -202,7 +202,6 @@ spec:
       # Restrict Envoy concurrency to save resources on multi-core host CPUs
       extraArgs:
         - "--concurrency 2"
-        - "--log-level rbac:debug,router:debug,http:info"
       log:
         format: "[%Y-%m-%d %T.%e][%t][%l][%n] [%g:%#] %v"
         defaultLevel: info # Keep global level at info to prevent log flooding

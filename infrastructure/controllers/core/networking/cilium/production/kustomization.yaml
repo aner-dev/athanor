@@ -10,3 +10,4 @@ resources:
   - ./network-policies/ccnp-infra-controllers.yaml
   - ./network-policies/ccnp-rustfs-s3-access.yaml
   - ./network-policies/ccnp-infra-observability-baseline.yaml
+  - ./network-policies/ccnp-entity-ingress-gateway-envoy.yaml

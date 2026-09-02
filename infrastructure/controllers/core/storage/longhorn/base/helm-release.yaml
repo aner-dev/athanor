@@ -23,6 +23,23 @@ spec:
   driftDetection:
     mode: enabled
 
+  postRenderers:
+    - kustomize:
+        patches:
+          - target:
+              kind: Deployment
+              name: longhorn-ui
+            patch: |
+              apiVersion: apps/v1
+              kind: Deployment
+              metadata:
+                name: longhorn-ui
+              spec:
+                template:
+                  metadata:
+                    labels:
+                      athanor.io/gateway: "internal"
+
   # -- Helm Values --
   values:
     networkPolicies:
@@ -61,20 +78,3 @@ spec:
         format: json
     longhornUI:
       replicas: 1
-
-    postRenderers:
-      - kustomize:
-          patches:
-            - target:
-                kind: Deployment
-                name: longhorn-ui
-              patch: |
-                apiVersion: apps/v1
-                kind: Deployment
-                metadata:
-                  name: longhorn-ui
-                spec:
-                  template:
-                    metadata:
-                      labels:
-                        athanor.io/gateway: "internal"

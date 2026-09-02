@@ -68,6 +68,9 @@ spec:
       l7:
         backend: disabled
 
+    #NOTE: This setting (labels) acts as a strict whitelist for Cilium's security identity evaluation engine.
+    # Cilium strips away all pod labels and only keeps the ones matching this regex to build its internal eBPF Security Identities (ciliumidentity).
+
     # --- Security Relevant Labels ---
     labels:
       - "k8s:io.kubernetes.pod.namespace"
@@ -76,8 +79,9 @@ spec:
       - "k8s:k8s-app"
       - "k8s:gateway.networking.k8s.io"
 
-    #NOTE: This setting (labels) acts as a strict whitelist for Cilium's security identity evaluation engine.
-    # Cilium strips away all pod labels and only keeps the ones matching this regex to build its internal eBPF Security Identities (ciliumidentity).
+      #
+    # -- Security Identities Creation (cilium-agent) --
+    identityManagementMode: "agent" # default vendored
 
     # --- Policy ---
     kubeProxyReplacement: "true"
@@ -179,10 +183,11 @@ spec:
     enableIPv4Masquerade: true # Tells Cilium WHAT to masquerade (turns on IPv4 SNAT globally)
     # --- Fragment Handling & Torrent Optimizations ---
     fragmentTracking: true # <-- Global root variable to lock in tracing
-    # --- Performance Tuning ---
+
+    # --- Rate Limiting ---
     k8sClientRateLimit:
-      qps: 20
-      burst: 40
+      qps: 30
+      burst: 50
       operator:
         qps: 50
         burst: 100
@@ -201,10 +206,8 @@ spec:
 
       # Restrict Envoy concurrency to save resources on multi-core host CPUs
       extraArgs:
-        - "--concurrency 2"
-      log:
-        format: "[%Y-%m-%d %T.%e][%t][%l][%n] [%g:%#] %v"
-        defaultLevel: info # Keep global level at info to prevent log flooding
+        - "--concurrency"
+        - "2"
 
       debug:
         admin:

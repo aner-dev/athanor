@@ -4,5 +4,6 @@ kind: Kustomization
 resources:
   - ./blocky/production
 #  - ./headscale-operator/production
-# TODO: headscale not ready yet
+# - ./blocky-ui/production
+# TODO:
 

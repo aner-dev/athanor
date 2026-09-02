@@ -26,7 +26,7 @@ spec:
     priorityClassName: "infra-operations"
     fullnameOverride: "rustfs" # avoid duplicated `rustfs-rustfs` svc name created by helm
     podLabels:
-      athanor.io/gateway: "ingress"
+      athanor.io/gateway: "internal"
 
     clusterDomain: cluster.local
 

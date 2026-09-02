@@ -370,7 +370,7 @@ spec:
 
         podLabels: # labels in the `spec.template.spec.labels` pod template key.
           app.kubernetes.io/component: "ui"
-          athanor.io/gateway: "ingress"
+          athanor.io/gateway: "internal"
 
         podDisruptionBudget:
           enabled: false

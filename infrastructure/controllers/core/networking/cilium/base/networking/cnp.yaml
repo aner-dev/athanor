@@ -207,6 +207,15 @@ spec:
               values:
                 - internal
                 - external
+          toPorts:
+            - ports:
+                - port: "80"
+                  protocol: ANY
+                - port: "8000"
+                  protocol: ANY
+              rules:
+                dns:
+                  - matchPattern: "*"
 
     # 1. Broad Opt-in rule: Covers Blocky, Flux UI, OpenBao, RustFS, etc.
     - toEndpoints:

@@ -80,5 +80,5 @@ spec:
             - port: "80"
               protocol: TCP
           rules:
-            http:
-              - {}
+            dns:
+              - matchPattern: "*"

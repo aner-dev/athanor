@@ -191,6 +191,7 @@ spec:
     - fromEntities:
         - world
         - host
+        - ingress
       toPorts:
         - ports:
             - port: "80"
@@ -202,7 +203,6 @@ spec:
     # Broad Opt-in rule: Covers Blocky, Flux UI, OpenBao, RustFS, etc.
     - toEndpoints:
         - matchLabels:
-            io.kubernetes.pod.namespace: "longhorn-system"
             athanor.io/gateway: "internal" # configured in `spec.template.spec.labels` key of UI pods.
 
     # Internet Exposed workloads: forgejo & quartz-website

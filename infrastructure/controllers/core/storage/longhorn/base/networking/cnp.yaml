@@ -67,13 +67,19 @@ spec:
   endpointSelector:
     matchLabels:
       app: longhorn-ui
-      athanor.io/gateway: "internal"
   ingress:
     - fromEntities:
         - ingress
+        - cluster
+      fromEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: kube-system
       toPorts:
         - ports:
             - port: "8000"
               protocol: TCP
             - port: "80"
               protocol: TCP
+          rules:
+            http:
+              - {}

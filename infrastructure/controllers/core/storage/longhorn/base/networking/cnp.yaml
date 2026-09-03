@@ -79,8 +79,3 @@ spec:
               protocol: TCP
             - port: "8080"
               protocol: TCP
-
-    - fromEndpoints:
-        matchLabels:
-          - io.kubernetes.pod.namespace: "kube-system"
-          - k8s-app: cilium-envoy

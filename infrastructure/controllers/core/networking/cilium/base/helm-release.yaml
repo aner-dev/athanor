@@ -195,6 +195,9 @@ spec:
     extraConfig:
       bpf-fragments-map-max: "8192"
 
+    # --- Service Mesh ---
+    l7Proxy: true
+
     # Envoy proxy
     envoy:
       enabled: true

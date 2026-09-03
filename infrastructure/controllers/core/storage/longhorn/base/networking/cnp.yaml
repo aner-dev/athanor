@@ -67,6 +67,7 @@ spec:
   endpointSelector:
     matchLabels:
       app: longhorn-ui
+      athanor.io/gateway: "internal"
   ingress:
     - fromEntities:
         - ingress

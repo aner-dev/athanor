@@ -69,17 +69,6 @@ spec:
       app.kubernetes.io/name: longhorn
       athanor.io/gateway: "internal"
   ingress:
-    - fromEntities:
-        - ingress
-      toPorts:
-        - ports:
-            - port: "8000"
-              protocol: TCP
-            - port: "80"
-              protocol: TCP
-          rules:
-            http:
-              - {}
     - fromEndpoints:
         - matchLabels:
             io.kubernetes.pod.namespace: kube-system

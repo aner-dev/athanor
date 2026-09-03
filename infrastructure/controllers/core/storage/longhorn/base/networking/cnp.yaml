@@ -70,10 +70,6 @@ spec:
   ingress:
     - fromEntities:
         - ingress
-        - cluster
-      fromEndpoints:
-        - matchLabels:
-            io.kubernetes.pod.namespace: kube-system
       toPorts:
         - ports:
             - port: "8000"

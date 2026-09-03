@@ -1,12 +1,26 @@
-apiVersion: "cilium.io/v2"
+apiVersion: cilium.io/v2
 kind: CiliumClusterwideNetworkPolicy
 metadata:
-  name: "ingress-entity-egress-policy"
+  name: ccnp-ingress-gateway-envoy
+  labels:
+    athanor.io/layer: layer-02-controllers-core
+    athanor.io/tier: infrastructure
 spec:
+  description: "Allow ingress to Cilium Envoy from world/host and egress to all cluster endpoints."
   endpointSelector:
-    matchLabels:
-      "reserved:ingress": ""
+    matchExpressions:
+      - key: reserved:ingress
+        operator: Exists
+  ingress:
+    - fromEntities:
+        - world
+        - host
+      toPorts:
+        - ports:
+            - port: "80"
+              protocol: TCP
+            - port: "443"
+              protocol: TCP
   egress:
-    - toEndpoints:
-        - matchLabels:
-            athanor.io/gateway: "internal"
+    - toEntities:
+        - cluster

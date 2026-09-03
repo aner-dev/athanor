@@ -173,7 +173,7 @@ spec:
               protocol: TCP
 ---
 apiVersion: cilium.io/v2
-kind: CiliumNetworkPolicy
+kind: CiliumClusterWideNetworkPolicy
 metadata:
   name: cnp-cilium-envoy
   namespace: kube-system

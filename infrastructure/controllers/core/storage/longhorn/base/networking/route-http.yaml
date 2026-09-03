@@ -17,4 +17,4 @@ spec:
             value: /
       backendRefs: # forward the traffic to the longhorn-frontend service on port 80
         - name: longhorn-frontend
-          port: 8000
+          port: 80

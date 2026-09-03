@@ -75,3 +75,21 @@ spec:
         - ports:
             - port: "8000"
               protocol: TCP
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: cnp-longhorn-ingress-gateway-envoy-2
+  namespace: longhorn-system
+  labels:
+    app.kubernetes.io/component: "security-policy"
+    athanor.io/network-zone: "infra"
+spec:
+  description: "Allow Cilium Envoy ingress to Longhorn UI"
+  endpointSelector:
+    matchLabels:
+      app: longhorn-ui
+      athanor.io/gateway: "internal"
+  ingress:
+    - fromEndpoints:
+        k8s-app: cilium-envoy

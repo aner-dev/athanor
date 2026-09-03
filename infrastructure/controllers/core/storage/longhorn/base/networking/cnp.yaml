@@ -77,6 +77,9 @@ spec:
               protocol: TCP
             - port: "8000"
               protocol: TCP
+          rules:
+            http:
+              - {}
     - fromEndpoints:
         - matchLabels:
             io.kubernetes.pod.namespace: kube-system
@@ -87,3 +90,6 @@ spec:
               protocol: TCP
             - port: "80"
               protocol: TCP
+          rules:
+            http:
+              - {}

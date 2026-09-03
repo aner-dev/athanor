@@ -66,8 +66,7 @@ spec:
   description: "Allow Cilium Envoy ingress to Longhorn UI"
   endpointSelector:
     matchLabels:
-      app.kubernetes.io/name: longhorn
-      athanor.io/gateway: "internal"
+      app: longhorn-ui
   ingress:
     - fromEntities:
         - ingress

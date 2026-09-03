@@ -203,6 +203,9 @@ spec:
     - toEndpoints:
         - matchLabels:
             athanor.io/gateway: "internal" # configured in `spec.template.spec.labels` key of UI pods.
+    - toEndpoints:
+        - matchLabels:
+            - app: longhorn-ui
 
     # Internet Exposed workloads: forgejo & quartz-website
     #TODO: study `NAT hairpin`. I don't know what it is & it's a security risk!

@@ -199,32 +199,12 @@ spec:
               protocol: TCP
 
   egress:
-    # Allow Envoy to forward traffic ONLY to opted-in workloads across namespaces
-    - toEndpoints:
-        - matchExpressions:
-            - key: io.cilium.k8s.namespace.labels.athanor.io/gateway
-              operator: In
-              values:
-                - internal
-                - external
-      toPorts:
-        - ports:
-            - port: "80"
-              protocol: ANY
-            - port: "8000"
-              protocol: ANY
-            - port: "443"
-              protocol: ANY
-          rules:
-            dns:
-              - matchPattern: "*"
-
-    # 1. Broad Opt-in rule: Covers Blocky, Flux UI, OpenBao, RustFS, etc.
+    # Broad Opt-in rule: Covers Blocky, Flux UI, OpenBao, RustFS, etc.
     - toEndpoints:
         - matchLabels:
             athanor.io/gateway: "internal" # configured in `spec.template.spec.labels` key of UI pods.
 
-    # 3. Internet Exposed workloads: forgejo & quartz-website
+    # Internet Exposed workloads: forgejo & quartz-website
     #TODO: study `NAT hairpin`. I don't know what it is & it's a security risk!
     - toEndpoints:
         - matchLabels:

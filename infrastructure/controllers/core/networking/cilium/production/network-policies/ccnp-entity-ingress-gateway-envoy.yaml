@@ -5,12 +5,14 @@ metadata:
   labels:
     athanor.io/layer: layer-02-controllers-core
     athanor.io/tier: infrastructure
+    kustomize.toolkit.fluxcd.io/name: layer-02-controllers-core
+    kustomize.toolkit.fluxcd.io/namespace: flux-system
 spec:
-  description: "Allow ingress to Cilium Envoy from world/host and egress to all cluster endpoints."
+  description: Allow ingress to Cilium Envoy L7 Proxy DaemonSet and egress to backend services.
   endpointSelector:
-    matchExpressions:
-      - key: reserved:ingress
-        operator: Exists
+    matchLabels:
+      app.kubernetes.io/name: cilium-envoy
+      io.kubernetes.pod.namespace: kube-system
   ingress:
     - fromEntities:
         - world
@@ -22,5 +24,7 @@ spec:
             - port: "443"
               protocol: TCP
   egress:
-    - toEntities:
-        - cluster
+    - toEndpoints:
+        - matchExpressions:
+            - key: reserved:raw
+              operator: DoesNotExist

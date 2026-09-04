@@ -68,6 +68,8 @@ spec:
     matchLabels:
       app: longhorn-ui
   ingress:
+    - fromEntities:
+        - ingress
     - fromEndpoints:
         - matchLabels:
             app.kubernetes.io/name: cilium-envoy

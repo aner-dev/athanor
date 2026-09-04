@@ -7,9 +7,9 @@ spec:
   parentRefs:
     - name: internal-gateway
       namespace: kube-system
-      sectionName: websecure # points to port 443 listener (kind: Gateway)
-  hostnames: # defines L7 (Layer 7) rule. Traefik will look at the Host header of the incoming HTTP request.
-    - "longhorn.athanor.local" # If it sees longhorn.athanor.local, it triggers this rule.
+      sectionName: websecure
+  hostnames:
+    - "longhorn.athanor.local"
   rules:
     - matches:
         - path:

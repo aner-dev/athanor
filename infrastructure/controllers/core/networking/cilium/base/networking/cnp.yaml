@@ -199,5 +199,9 @@ spec:
 
       toPorts:
         - ports:
+            - port: "80"
+              protocol: TCP
             - port: "8000"
               protocol: TCP
+          rules:
+            http: [{}]

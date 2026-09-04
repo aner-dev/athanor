@@ -82,5 +82,5 @@ spec:
               protocol: TCP
           rules:
             http:
-              - method: "GET"
-                path: "/public"
+              - path: ".*"
+                method: ".*"

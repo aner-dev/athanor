@@ -204,6 +204,19 @@ spec:
       priorityClassName: "infra-foundation"
       healthPort: 9878
 
+      #NOTE: Enabled `keepCapNetBindService` and added `NET_BIND_SERVICE` to allow the
+      # Envoy proxy process to bind to privileged low ports (< 1024), specifically
+      # HTTP (80) and HTTPS (443). Omitting this capability in a Gateway API / Ingress
+      # deployment is a misconfiguration that prevents Envoy from opening ingress
+      # listener sockets directly, causing traffic drop/connection refusal issues.
+      securityContext:
+        capabilities:
+          keepCapNetBindService: true
+          envoy:
+            - NET_ADMIN
+            - SYS_ADMIN
+            - NET_BIND_SERVICE
+
       # Restrict Envoy concurrency to save resources on multi-core host CPUs
       extraArgs:
         - "--concurrency"
@@ -233,10 +246,7 @@ spec:
         athanor.io/role: L7-proxy
 
     envoyConfig:
-      enabled: true
-      secretsNamespace:
-        create: true
-        name: cilium-secrets
+      enabled: false # I'm not configuring a `CiliumEnvoyConfig` CRD.
 
     # Hubble (Observability)
     hubble:

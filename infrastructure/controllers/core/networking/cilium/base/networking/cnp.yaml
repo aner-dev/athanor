@@ -171,3 +171,31 @@ spec:
         - ports:
             - port: "4245"
               protocol: TCP
+---
+apiVersion: "cilium.io/v2"
+kind: CiliumNetworkPolicy
+metadata:
+  name: cilium-envoy-gateway-policy
+  namespace: kube-system
+spec:
+  description: "Enforce zero-trust ingress and egress isolation for cilium"
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: cilium-envoy
+
+  ingress:
+    # 1. Ingress from Gateway API Proxy (cilium-envoy in kube-system)
+    - fromEntities:
+        - ingress
+
+  egress:
+    # 1. Standard DNS Resolution via CoreDNS
+    - toEndpoints:
+        - matchLabels:
+            app: "longhorn-ui"
+      toPorts:
+        - ports:
+            - port: "8000"
+              protocol: UDP
+            - port: "8000"
+              protocol: TCP

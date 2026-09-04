@@ -63,7 +63,7 @@ metadata:
     app.kubernetes.io/component: "security-policy"
     athanor.io/network-zone: "infra"
 spec:
-  description: "Allow Cilium Envoy ingress to Longhorn UI"
+  description: "Allow Cilium Envoy Ingress Gateway to Longhorn UI"
   endpointSelector:
     matchLabels:
       app: longhorn-ui

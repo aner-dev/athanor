@@ -248,6 +248,11 @@ spec:
     envoyConfig:
       enabled: false # I'm not configuring a `CiliumEnvoyConfig` CRD.
 
+    cgroup:
+      autoMount:
+        enabled: false
+      hostRoot: /sys/fs/cgroup
+
     # Hubble (Observability)
     hubble:
       enabled: true

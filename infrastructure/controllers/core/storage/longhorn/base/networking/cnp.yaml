@@ -68,7 +68,11 @@ spec:
     matchLabels:
       app: longhorn-ui
   ingress:
-    - fromEntities:
-        - ingress
-        - cluster
-        - host
+    - fromEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: cilium-envoy
+            io.kubernetes.pod.namespace: kube-system
+      toPorts:
+        - ports:
+            - port: "8000"
+              protocol: TCP

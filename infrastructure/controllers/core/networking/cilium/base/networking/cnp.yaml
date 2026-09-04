@@ -204,4 +204,6 @@ spec:
             - port: "8000"
               protocol: TCP
           rules:
-            http: [{}]
+            http:
+              - path: ".*"
+                method: ".*"

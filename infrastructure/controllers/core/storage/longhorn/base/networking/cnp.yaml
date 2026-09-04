@@ -80,3 +80,7 @@ spec:
               protocol: TCP
             - port: "80"
               protocol: TCP
+          rules:
+            http:
+              - method: "GET"
+                path: "/public"

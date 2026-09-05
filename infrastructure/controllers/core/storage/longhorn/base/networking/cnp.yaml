@@ -67,13 +67,16 @@ spec:
   endpointSelector:
     matchLabels:
       athanor.io/gateway: "internal"
-      app.kubernetes.io/name: longhorn
+      app.kubernetes.io/name: "longhorn"
   ingress:
     - fromEntities:
         - ingress
       toPorts:
         - ports:
-            - port: "8000"
-              protocol: TCP
             - port: "80"
               protocol: TCP
+            - port: "8000"
+              protocol: TCP
+          rules:
+            http:
+              - {} # Empty rule allows ALL HTTP methods and paths through the Envoy proxy

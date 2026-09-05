@@ -17,5 +17,4 @@ spec:
               protocol: TCP
           rules:
             http:
-              - method: "GET"
-                path: "/.*"
+              - {} # Permits all L7 HTTP traffic from Envoy to workloads labeled athanor.io/gateway=internal

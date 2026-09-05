@@ -10,8 +10,8 @@ spec:
   egress:
     - toEndpoints:
         - matchLabels:
-            athanor.io/gateway: "internal"
-          rules:
-            http:
-              - {} # Allows all HTTP/1.1 and HTTP/2 paths/methods
-
+            athanor.io/gateway: internal
+      rules:
+        http:
+          - headers:
+              - " :method: GET"

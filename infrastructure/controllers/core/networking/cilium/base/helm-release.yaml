@@ -79,7 +79,6 @@ spec:
       - "k8s:k8s-app"
       - "k8s:gateway.networking.k8s.io"
 
-      #
     # -- Security Identities Creation (cilium-agent) --
     identityManagementMode: "agent" # default vendored
 

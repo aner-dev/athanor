@@ -172,38 +172,26 @@ spec:
             - port: "4245"
               protocol: TCP
 ---
-apiVersion: "cilium.io/v2"
-kind: CiliumNetworkPolicy
-metadata:
-  name: cilium-envoy-gateway-policy
-  namespace: kube-system
-spec:
-  description: "Enforce zero-trust ingress and egress isolation for cilium"
-  endpointSelector:
-    matchLabels:
-      app.kubernetes.io/name: cilium-envoy
-
-  ingress:
-    # 1. Ingress from Gateway API Proxy (cilium-envoy in kube-system)
-    - fromEntities:
-        - ingress
-        - world
-        - host
-
-  egress:
-    # 1. Standard DNS Resolution via CoreDNS
-    - toEndpoints:
-        - matchLabels:
-            io.kubernetes.pod.namespace: "longhorn-system"
-            app: "longhorn-ui"
-
-      toPorts:
-        - ports:
-            - port: "80"
-              protocol: TCP
-            - port: "8000"
-              protocol: TCP
-          rules:
-            http:
-              - path: ".*"
-                method: ".*"
+# apiVersion: "cilium.io/v2"
+# kind: CiliumNetworkPolicy
+# metadata:
+#   name: cilium-envoy-gateway-policy
+#   namespace: kube-system
+# spec:
+#   description: "Enforce zero-trust ingress and egress isolation for cilium"
+#   endpointSelector:
+#     matchLabels:
+#       app.kubernetes.io/name: cilium-envoy
+#
+#   ingress:
+#     # 1. Ingress from Gateway API Proxy (cilium-envoy in kube-system)
+#     - fromEntities:
+#         - ingress
+#         - world
+#         - host
+#
+#   egress:
+#     # 1. Standard DNS Resolution via CoreDNS
+#     - toEndpoints:
+#         - matchLabels:
+#             athanor.io/gateway: "internal"

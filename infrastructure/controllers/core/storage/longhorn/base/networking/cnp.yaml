@@ -71,10 +71,6 @@ spec:
   ingress:
     - fromEntities:
         - ingress
-    - fromEndpoints:
-        - matchLabels:
-            app.kubernetes.io/name: cilium-envoy
-            io.kubernetes.pod.namespace: kube-system
       toPorts:
         - ports:
             - port: "8000"

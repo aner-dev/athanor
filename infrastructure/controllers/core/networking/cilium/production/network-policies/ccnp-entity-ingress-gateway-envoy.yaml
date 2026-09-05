@@ -11,7 +11,11 @@ spec:
     - toEndpoints:
         - matchLabels:
             athanor.io/gateway: internal
-      rules:
-        http:
-          - headers:
-              - " :method: GET"
+      toPorts:
+        - ports:
+            - port: "80"
+              protocol: TCP
+          rules:
+            http:
+              - method: "GET"
+                path: "/.*"

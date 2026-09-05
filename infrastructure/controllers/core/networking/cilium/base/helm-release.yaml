@@ -217,7 +217,8 @@ spec:
             - SYS_ADMIN
             - NET_BIND_SERVICE
 
-      # Restrict Envoy concurrency to save resources on multi-core host CPUs
+      #NOTE: relevant: envoy always spawns the Main Thread & File Flusher Thread REGARDLESS of `--concurrency` setting.
+      # Restrict Envoy Worker Threads to 2
       extraArgs:
         - "--concurrency"
         - "2"
@@ -251,7 +252,6 @@ spec:
     cgroup:
       autoMount:
         enabled: false
-      hostRoot: /sys/fs/cgroup
 
     # Hubble (Observability)
     hubble:

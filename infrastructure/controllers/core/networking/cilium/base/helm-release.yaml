@@ -125,6 +125,9 @@ spec:
     # --- L2 announcements ---
     l2announcements:
       enabled: true
+    l2NeighDiscovery:
+      enabled: true
+
     # Network Device Mapping (L2 requirement)
     devices: "eth0" # Binds eBPF engine (native eBPF hooks) directly onto eth0 (my network interface).
 

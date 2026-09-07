@@ -8,8 +8,8 @@ spec:
       - key: reserved:ingress
         operator: Exists
   ingress:
-    fromEntities:
-      - world
+    - fromEntities:
+        - world
   egress:
     - toEntities:
         - cluster

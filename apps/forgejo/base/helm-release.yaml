@@ -52,12 +52,10 @@ spec:
         type: ClusterIP
         port: 3000
         labels:
-          app.kubernetes.io/name: forgejo
           app.kubernetes.io/component: web
       ssh: # ClusterIP service for the forgejo's built-in ssh daemon (git access)
         type: ClusterIP
         labels:
-          app.kubernetes.io/name: forgejo
           app.kubernetes.io/component: ssh
         port: 22
         #NOTE: Keep the port as 22 internally.
@@ -108,13 +106,14 @@ spec:
     # -- Forgejo Server Configuration --
     #WARN: this is the most relevant configuration section of the manifest.
     gitea:
-      # Instruct the chart's init containers to look up and inject these files
-      additionalConfigFromEnvs:
-        - configMapRef:
-            name: forgejo-config
-        - secretRef:
-            name: forgejo-sensitive-env
-      #NOTE: future `vaultwarden` deployment configuration
+      # Mount the external ConfigMap containing the app.ini FORGEJO__ key-values (configmap-forgejo.yaml)
+      additionalConfigSources:
+        - configMap:
+            name: forgejo-configmap
+
+      additionalConfigFromEnvs: []
+
+        #NOTE: future `vaultwarden` deployment configuration
       admin:
       existingSecret: "gitea-admin-secret"
       username: "gitea_admin"

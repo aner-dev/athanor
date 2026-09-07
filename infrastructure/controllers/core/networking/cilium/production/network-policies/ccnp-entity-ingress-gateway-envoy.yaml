@@ -7,14 +7,9 @@ spec:
     matchExpressions:
       - key: reserved:ingress
         operator: Exists
+  ingress:
+    fromEntities:
+      - world
   egress:
-    - toEndpoints:
-        - matchLabels:
-            athanor.io/gateway: internal
-      toPorts:
-        - ports:
-            - port: "80"
-              protocol: TCP
-          rules:
-            http:
-              - {} # Permits all L7 HTTP traffic from Envoy to workloads labeled athanor.io/gateway=internal
+    - toEntities:
+        - cluster

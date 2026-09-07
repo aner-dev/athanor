@@ -110,6 +110,8 @@ spec:
     # --- Gateway API  ---
     gatewayAPI:
       enabled: true
+      externalTrafficPolicy: Cluster
+
       gatewayClass: # handled through `gateway-class.yaml`
         create: false
       enableAlpn: true # external: Essential optimization for HTTP/2 & gRPC routing
@@ -119,6 +121,7 @@ spec:
       secretsNamespace:
         create: true
         name: cilium-secrets
+
     # --- L2 announcements ---
     l2announcements:
       enabled: true

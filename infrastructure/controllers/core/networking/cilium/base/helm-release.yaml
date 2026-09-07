@@ -440,10 +440,9 @@ spec:
             ipv6:
               enabled: false
 
-    # Wireguard
+    # disable Wireguard transparent encryption due to uselessness in single-node infrastructures
     encryption:
-      enabled: true
-      type: wireguard
+      enabled: false
 
     # --- Mutual Authentication (mTLS SPIFFE/SPIRE based) ---
     # NOTE: SPIRE mutual authentication auto-installation is explicitly disabled.

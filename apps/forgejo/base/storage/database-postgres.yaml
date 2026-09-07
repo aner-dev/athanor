@@ -67,8 +67,6 @@ spec:
   postgresql:
     parameters:
       max_connections: "100"
-    extensions:
-      - name: uuid-ossp
 
   # Backups managed by CNPG / Velero snapshot policy
   backup:

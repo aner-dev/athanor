@@ -1,6 +1,6 @@
 #TODO: cilium gatewayAPI is not compatible with `TCPRoute` resources
 # or some field of envoy/l7 logic of cilium; check that! (docs)
-apiVersion: gateway.networking.k8s.io/v1alpha2
+apiVersion: gateway.networking.k8s.io/v1
 kind: TCPRoute
 metadata:
   name: forgejo-ssh

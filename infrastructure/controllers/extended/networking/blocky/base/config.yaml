@@ -30,37 +30,37 @@ customDNS:
     "*.athanor.local": 192.168.100.240 # 240 is `internal-gateway` & 241 `external-gateway`
 
 upstreams:
+  strategy: random
   groups:
-    # High-Privacy Apps (Wildcard match for Pod names)
-    "searxng*":
-      - privacy
-    "simplex*":
-      - privacy
-    # Artix Host (Physical Identity)
-    192.168.100.239:
-      - privacy
-    127.0.0.1:
-      - privacy
-
-    # The Rest of the Cluster (The "Worker" CIDR)
-    10.42.0.0/16:
-      - velocity
-
     velocity:
       - https://1.1.1.1/dns-query # Cloudflare
       - https://9.9.9.9/dns-query # Quad9
-    privacy:
-      - https://all.dns.mullvad.net/dns-query # [Sweden, Gothenburg]
-      - https://dns.quad9.net/dns-query # [Switzerland]
-      - https://doh.libredns.gr/dns-query # [Greece]
-      - https://protected.canadianshield.cira.ca/dns-query # [Canada]
-    default:
-      - https://base.dns.mullvad.net/dns-query
-      - https://adblock.dns.mullvad.net/dns-query
-      - https://doh.libredns.gr/noads
-      - https://desec.io/dns-query
-
-  strategy: random
+  #    # High-Privacy Apps (Wildcard match for Pod names)
+  #    "searxng*":
+  #      - privacy
+  #    "simplex*":
+  #      - privacy
+  #    # Artix Host (Physical Identity)
+  #    192.168.100.239:
+  #      - privacy
+  #    127.0.0.1:
+  #      - privacy
+  #
+  #    # The Rest of the Cluster (The "Worker" CIDR)
+  #    10.42.0.0/16:
+  #      - velocity
+  #
+  #    privacy:
+  #      - https://all.dns.mullvad.net/dns-query # [Sweden, Gothenburg]
+  #      - https://dns.quad9.net/dns-query # [Switzerland]
+  #      - https://doh.libredns.gr/dns-query # [Greece]
+  #      - https://protected.canadianshield.cira.ca/dns-query # [Canada]
+  #    default:
+  #      - https://base.dns.mullvad.net/dns-query
+  #      - https://adblock.dns.mullvad.net/dns-query
+  #      - https://doh.libredns.gr/noads
+  #      - https://desec.io/dns-query
+  #
 
 # BOOTSTRAP: Solves the "Chicken & Egg" loop for DoH.
 bootstrapDns:
@@ -80,10 +80,11 @@ conditional:
 # =========================================================
 
 blocking:
-  blackLists:
+  denyLists:
     ads:
       - https://raw.githubusercontent.com/StevenBlack/hosts/master/hosts
       #TODO: check if adding more blackLists is a good idea
+  allowLists: {}
   clientGroupsBlock:
     default:
       - ads

@@ -24,6 +24,7 @@ spec:
     - toEntities:
         - world
         - cluster
+        - host
       toPorts:
         - ports:
             - port: "53"

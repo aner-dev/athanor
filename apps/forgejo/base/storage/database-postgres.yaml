@@ -40,19 +40,18 @@ spec:
 
   # Disable PDB to prevent drain deadlocks on single-node topologies
   enablePDB: false
-
   # Disable multi-node enforcement for your single-node lab topology
   affinity:
     enablePodAntiAffinity: false
 
   storage:
     size: 60Gi
-    storageClass: longhorn-postgres
+    storageClass: longhorn-strict-local
 
   # --- Separate Dedicated Volume for WAL Logs ---
   walStorage:
     size: 10Gi
-    storageClass: longhorn-postgres
+    storageClass: longhorn-strict-local
 
   bootstrap:
     initdb:

@@ -207,7 +207,7 @@ specialUseDomains:
 
 # Keep disabled - upstream resolvers handle DNSSEC validation (unnecessary performance overhead)
 dnssec:
-  validation: false
+  validate: false
 
 # unnecessary for IPv4/dual-stack networks
 dns64:

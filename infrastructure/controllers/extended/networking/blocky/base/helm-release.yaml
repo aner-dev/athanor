@@ -34,15 +34,8 @@ spec:
               liveness:
                 enabled: true
                 spec:
-                  exec:
-                    command:
-                      - dig
-                      - "@127.0.0.1"
-                      - "-p"
-                      - "53"
-                      - "healthcheck.blocky"
-                      - "+short"
-                      - "+tries=1"
+                  tcpSocket:
+                    port: 53
                   initialDelaySeconds: 5
                   periodSeconds: 10
                   timeoutSeconds: 3
@@ -50,15 +43,8 @@ spec:
               readiness:
                 enabled: true
                 spec:
-                  exec:
-                    command:
-                      - dig
-                      - "@127.0.0.1"
-                      - "-p"
-                      - "53"
-                      - "healthcheck.blocky"
-                      - "+short"
-                      - "+tries=1"
+                  tcpSocket:
+                    port: 53
                   initialDelaySeconds: 5
                   periodSeconds: 10
                   timeoutSeconds: 3

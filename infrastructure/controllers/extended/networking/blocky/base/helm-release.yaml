@@ -33,7 +33,6 @@ spec:
             probes:
               liveness:
                 enabled: true
-                type: Exec
                 custom: true # Recommended for custom exec probes in app-template v3
                 spec:
                   exec:
@@ -51,7 +50,6 @@ spec:
                   failureThreshold: 3
               readiness:
                 enabled: true
-                type: Exec
                 custom: true
                 spec:
                   exec:

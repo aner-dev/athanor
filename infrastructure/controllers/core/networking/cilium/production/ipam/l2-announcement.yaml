@@ -9,9 +9,6 @@ spec:
 
   interfaces:
     - eth0
-  nodeSelector:
-    matchLabels:
-      kubernetes.io/os: linux
   serviceSelector:
     matchLabels:
       athanor.io/l2-announced: "true"

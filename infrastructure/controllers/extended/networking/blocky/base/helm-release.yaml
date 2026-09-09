@@ -31,26 +31,40 @@ spec:
 
             #NOTE: this leverages the `healtcheck` endpoint of blocky (check `healtcheck` header in blocky docs)
             probes:
-              liveness:
-                enabled: true
-                type: HTTP
-                spec:
-                  path: /metrics
-                  port: 4000
-                  initialDelaySeconds: 5
-                  periodSeconds: 10
-                  timeoutSeconds: 3
-                  failureThreshold: 3
-              readiness:
-                enabled: true
-                type: HTTP
-                spec:
-                  path: /metrics
-                  port: 4000
-                  initialDelaySeconds: 5
-                  periodSeconds: 10
-                  timeoutSeconds: 3
-                  failureThreshold: 3
+              main:
+        probes:
+          liveness:
+            enabled: true
+            type: Exec
+            spec:
+              command:
+                - dig
+                - "@127.0.0.1"
+                - "-p"
+                - "53"
+                - "healthcheck.blocky"
+                - "+short"
+                - "+tries=1"
+              initialDelaySeconds: 5
+              periodSeconds: 10
+              timeoutSeconds: 3
+              failureThreshold: 3
+          readiness:
+            enabled: true
+            type: Exec
+            spec:
+              command:
+                - dig
+                - "@127.0.0.1"
+                - "-p"
+                - "53"
+                - "healthcheck.blocky"
+                - "+short"
+                - "+tries=1"
+              initialDelaySeconds: 5
+              periodSeconds: 10
+              timeoutSeconds: 3
+              failureThreshold: 3
 
             securityContext:
               allowPrivilegeEscalation: false

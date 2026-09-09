@@ -153,7 +153,7 @@ caching:
   prefetchExpires: 2h # Tracking window for popular queries
 
   # Exclude internal cluster domains from caching to ensure instant GitOps updates
-  excludeRegex:
+  exclude:
     - /.*\.local$/
     - /.*\.internal$/
 

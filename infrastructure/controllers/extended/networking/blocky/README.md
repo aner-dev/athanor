@@ -1,3 +1,5 @@
+# CNAMEs 
+- CNAMEs are just DNS aliases
 # Architectural Decision: DNS Security & Hardening Strategy
 
 **Status:** Proposed / Pending Implementation

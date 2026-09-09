@@ -1,3 +1,4 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/0xERR0R/blocky/main/docs/config.schema.json
 connectIPVersion: v4
 
 # --- Ports & Addresses ---
@@ -6,6 +7,7 @@ connectIPVersion: v4
 ports:
   dns: 53
   http: 4000 # Used for Prometheus metrics & REST API
+  freeBind: true # Prevents socket bind failures during interface initialization
 
 # --- Logging Configuration ---
 log:
@@ -14,27 +16,20 @@ log:
   timestamp: true
   privacy: false # Set to 'true' only if hiding DNS history from logs is required
 
-clientLookup:
-  upstream: 10.43.0.10
-  singleNameOrder:
-    - 1 # Take the first name returned (usually the FQDN)
-
-# --- STATIC LOCAL RESOLUTION ---
-customDNS:
-  customTTL: 1h
-  filterUnmappedTypes: true
-
-  mapping:
-    # Match both the apex domain and all subdomains (*.athanor.local)
-    athanor.local: 192.168.100.240
-    "*.athanor.local": 192.168.100.240 # 240 is `internal-gateway` & 241 `external-gateway`
-
 upstreams:
-  strategy: random
+  init:
+    strategy: fast
+  strategy: parallel_best
+  timeout: 2s
   groups:
-    velocity:
-      - https://1.1.1.1/dns-query # Cloudflare
-      - https://9.9.9.9/dns-query # Quad9
+    default:
+      # Direct IP connections with explicit TLS Common Name verification
+      - tcp-tls:9.9.9.9:853#dns.quad9.net
+      - tcp-tls:149.112.112.112:853#dns.quad9.net
+      # DoQ and DoH fallbacks
+      - quic:dns.quad9.net
+      - https://dns.quad9.net/dns-query
+
   #    # High-Privacy Apps (Wildcard match for Pod names)
   #    "searxng*":
   #      - privacy
@@ -62,55 +57,158 @@ upstreams:
   #      - https://desec.io/dns-query
   #
 
-# BOOTSTRAP: Solves the "Chicken & Egg" loop for DoH.
+# --- Bootstrap DNS Configuration ---
+# Used ONLY by Blocky itself at startup to resolve blocklist URLs
+# and upstream hostnames (e.g., dns.quad9.net).
 bootstrapDns:
-  - https://1.1.1.1/dns-query # Use a reliable, fast Anycast IP to find privacy upstreams
-  - 8.8.8.8
+  - tcp+udp:9.9.9.9
+  - tcp+udp:1.1.1.1
 
-# --- INTERNAL CLUSTER FORWARDING ---
-conditional:
-  fallbackUpstream: false
+# --- Query Type Filtering ---
+# Optional: Enable only if your network is strictly IPv4-only
+filtering:
+  queryTypes:
+    - AAAA
+
+# --- DNS REBINDING PROTECTION ---
+rebindingProtection:
+  enable: true
+
+# rate limiting
+rateLimit:
+  enable: false
+
+# --- STATIC LOCAL RESOLUTION ---
+customDNS:
+  customTTL: 1h
+  filterUnmappedTypes: true
+
   mapping:
-    cluster.local: 10.43.0.10 # Verify IP (k3s default is 10.43.0.10)
-    # REMOVED: athanor.local (Handled strictly by customDNS below)
-    42.10.in-addr.arpa: 10.43.0.10
+    # Match both the apex domain and all subdomains (*.athanor.local)
+    athanor.local: 192.168.100.241
+    "*.athanor.local": 192.168.100.241 # 240 is `internal-gateway` & 241 `external-gateway`
 
-# =========================================================
-# GLOBAL POLICIES (Security & Observability)
-# =========================================================
+#TODO: external devices (hardware) configuration
+# integrating the living television e.g.
+# TV->router->blocky->internal-gateway/envoy->`jellyfin.athanor.local`
+# this requires DHCP & router configuration
+# Forward LAN/DHCP queries to your home router
+# conditional:
+#   fallbackUpstream: false
+#   mapping:
+#     # Route LAN hostnames to your router's IP
+#     home.arpa: 192.168.100.1
+#     # Route reverse DNS lookups for LAN IPs to your router
+#     100.168.192.in-addr.arpa: 192.168.100.1
+
+#TODO: check if `clientLookup` is disabled after applying the manifest! I've deleted
 
 blocking:
-  denyLists:
-    ads:
+  # Strategy for list loading and lifecycle
+  loading:
+    strategy: fast # Seed from cache on startup immediately
+    refreshPeriod: 12h # Re-fetch lists twice a day
+    concurrency: 4 # Parallel fetching speed
+    maxErrorsPerSource: 10 # Tolerates minor list syntax corruption without failing the source
+    downloads:
+      timeout: 30s
+      attempts: 3
+      cooldown: 2s
+      cachePath: /app/cache
+
+  denylists:
+    base:
       - https://raw.githubusercontent.com/StevenBlack/hosts/master/hosts
-      #TODO: check if adding more blackLists is a good idea
-  allowLists: {}
+      - |
+        telemetry.smart-tv.home
+        *.unwanted-tracker.net
+  allowlists:
+    base:
+      - |
+        searxng.athanor.local
+        *.athanor.local
+
   clientGroupsBlock:
     default:
-      - ads
+      - base
+
+  blockType: zeroIp
   blockTTL: 1m
 
-# --- PERFORMANCE LAYER ---
-caching:
-  minTime: 5m
-  maxTime: 30m
-  prefetching: true # Keeps frequent domains fresh in cache
-  prefetchThreshold: 2
-  prefetchExpires: 2h
+  #TODO:
+  # `schedules:`
+  # schedule-based blocking
+  # e.g. no more pornography after 9 o'clock.
+  # pretty interesting to implement!
 
-# --- OBSERVABILITY LAYER ---
+# -- CACHE --
+#NOTE: Instead of sending every request out to the internet,
+# Blocky keeps valid DNS records in memory for a specified duration,
+# lowering `latency` for all devices in the LAN.
+caching:
+  minTime: 5m # Keep answers for at least 5 minutes
+  maxTime: 30m # Cap maximum cache duration at 30 minutes
+  prefetching: true # Pre-fetch frequently accessed domains
+  prefetchThreshold: 5 # Prefetch if queried >5 times in window
+  prefetchExpires: 2h # Tracking window for popular queries
+
+  # Exclude internal cluster domains from caching to ensure instant GitOps updates
+  excludeRegex:
+    - /.*\.local$/
+    - /.*\.internal$/
+
+# -- Observability --
 prometheus:
   enable: true
   path: /metrics
 
-# --- QUERY LOGGING ---
+#NOTE: in-memory statistics over a rolling 24h window and serve them as JSON at GET /api/stats (independent of Prometheus.)
+statistics:
+  enable: true
+
+#NOTE: this is very powerful! regarding observability (it's highly granular)
 queryLog:
-  type: console # Logs go to stdout for 'kubectl logs' / Loki
+  type: console # no DB URL configuration required (extra section of blocky docs)
+
+  # Select explicit fields to keep log lines clean and structured for Vector
   fields:
+    - clientIP
     - clientName
-    - question
     - responseReason
+    - responseAnswer
+    - question
     - duration
 
+  # Exclude noise (e.g., local cluster domains or special use domain names)
+  ignore:
+    sudn: true # Ignore Special Use Domain Names (.local, .arpa)
+    domains:
+      - "*.athanor.local" # Exclude internal homelab noise if desired
+
+hostsFile:
+  sources: [] # Keep empty / disabled
+  # a suboptimal way to configure the same thing it is being configured in `customDns` above
+
+#NOTE: EDE: Standard DNS only gives generic response codes like NXDOMAIN (domain doesn't exist) or 0.0.0.0.
+# It never explains why a query failed.
+# functionality: EDE adds a readable explanation inside the DNS response.
 ede:
   enable: true
+
+# Keep ECS disabled to maintain privacy and clean upstream queries
+ecs:
+  useAsClient: false
+  forward: false
+
+# Enforce RFC-compliant SUDN blocking and prevent mobile DoH bypass
+specialUseDomains:
+  enable: true
+  rfc6762-appendixG: true
+
+# Keep disabled - upstream resolvers handle DNSSEC validation (unnecessary performance overhead)
+dnssec:
+  validation: false
+
+# unnecessary for IPv4/dual-stack networks
+dns64:
+  enable: false

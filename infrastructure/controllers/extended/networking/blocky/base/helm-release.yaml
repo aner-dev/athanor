@@ -29,6 +29,29 @@ spec:
               repository: ghcr.io/0xerr0r/blocky
               tag: v0.35.0
 
+            #NOTE: this leverages the `healtcheck` endpoint of blocky (check `healtcheck` header in blocky docs)
+            probes:
+              liveness:
+                enabled: true
+                type: HTTP
+                spec:
+                  path: /healthcheck
+                  port: 4000
+                  initialDelaySeconds: 5
+                  periodSeconds: 10
+                  timeoutSeconds: 3
+                  failureThreshold: 3
+              readiness:
+                enabled: true
+                type: HTTP
+                spec:
+                  path: /healthcheck
+                  port: 4000
+                  initialDelaySeconds: 5
+                  periodSeconds: 10
+                  timeoutSeconds: 3
+                  failureThreshold: 3
+
             securityContext:
               allowPrivilegeEscalation: false
               readOnlyRootFilesystem: true
@@ -80,6 +103,11 @@ spec:
         type: emptyDir
         globalMounts:
           - path: /tmp
+      # Persistent cache volume for denylists
+      cache:
+        type: emptyDir # Use persistentVolumeClaim if you want cache to survive pod restarts
+        globalMounts:
+          - path: /app/cache
 
     defaultPodOptions:
       # Security Hardening

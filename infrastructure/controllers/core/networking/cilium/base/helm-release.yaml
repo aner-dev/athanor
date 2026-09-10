@@ -16,11 +16,13 @@ spec:
     crds: CreateReplace
     createNamespace: false
     remediation:
-      retries: 3
+      retries: -1
   upgrade:
     crds: CreateReplace
+    force: true
     remediation:
-      retries: 3
+      retries: 0
+      remediateLastFailure: false
 
   # --- Helm Values ---
   values:

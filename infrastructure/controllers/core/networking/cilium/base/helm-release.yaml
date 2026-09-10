@@ -386,7 +386,7 @@ spec:
           serviceMonitor:
             enabled: false
         gops:
-          enabled: true
+          enabled: false
           port: 9893
         pprof:
           enabled: false

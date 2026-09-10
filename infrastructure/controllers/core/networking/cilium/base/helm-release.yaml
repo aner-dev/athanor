@@ -113,7 +113,7 @@ spec:
       externalTrafficPolicy: Cluster
 
       gatewayClass: # handled through `gateway-class.yaml`
-        create: false
+        create: "false"
       enableAlpn: true # external: Essential optimization for HTTP/2 & gRPC routing
       enableAppProtocol: true # internal: Required to map backend protocols correctly via appProtocol keys
       hostNetwork:

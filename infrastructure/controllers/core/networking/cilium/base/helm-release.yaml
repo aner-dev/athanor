@@ -185,7 +185,7 @@ spec:
     # --- eBPF Config (datapath rules) ---
     bpf:
       preallocateMaps: true
-      lbExternalClusterIP: false
+      lbExternalClusterIP: true
       masquerade: true # Tells Cilium HOW to masquerade (using native eBPF)
       hostLegacyRouting: false # Bypasses netfilter/iptables host stack for raw eBPF speed
       tproxy: true # Optimizes L7 proxy rules via native eBPF routing

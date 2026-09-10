@@ -432,9 +432,9 @@ spec:
             allowPrivilegeEscalation: false
 
           livenessProbe:
-            enabled: true
+            enabled: false
           readinessProbe:
-            enabled: true
+            enabled: false
 
           resources:
             requests:

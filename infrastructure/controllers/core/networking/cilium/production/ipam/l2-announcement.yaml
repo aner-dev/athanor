@@ -4,11 +4,11 @@ metadata:
   name: "l2-announcement-policy"
   namespace: kube-system
 spec:
-  loadBalancerIPs: true
-  externalIPs: false
-
   interfaces:
     - ^eth0$
+
+  loadBalancerIPs: true
+  externalIPs: false
   serviceSelector:
     matchLabels:
       athanor.io/l2-announced: "true"

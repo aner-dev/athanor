@@ -61,8 +61,6 @@ spec:
       rollingUpdate:
         maxUnavailable: 1
 
-    debug:
-      enabled: true
     # --- Load Balancer Configuration ---
     loadBalancer:
       acceleration: disabled
@@ -189,7 +187,19 @@ spec:
       masquerade: true # Tells Cilium HOW to masquerade (using native eBPF)
       hostLegacyRouting: false # Bypasses netfilter/iptables host stack for raw eBPF speed
       tproxy: true # Optimizes L7 proxy rules via native eBPF routing
-      monitorAggregation: maximum
+      monitorAggregation: "none"
+      monitorInterval: "2s"
+      events:
+        drop:
+          enabled: true
+        policyVerdict:
+          enabled: true
+        trace:
+          enabled: true
+    debug:
+      enabled: true
+      verbose: "datapath"
+
     # --- Global Masquerade Switch ---
     enableIPv4Masquerade: true # Tells Cilium WHAT to masquerade (turns on IPv4 SNAT globally)
     # --- Fragment Handling & Torrent Optimizations ---
@@ -261,6 +271,7 @@ spec:
     envoyConfig:
       enabled: false # I'm not configuring a `CiliumEnvoyConfig` CRD.
 
+    #TODO: maybe this one is the trouble!
     cgroup:
       autoMount:
         enabled: false

@@ -179,21 +179,21 @@ spec:
       exclusive: true
 
     # --- eBPF Config (datapath rules) ---
-    bpf:
-      preallocateMaps: true
-      lbExternalClusterIP: true
-      masquerade: true # Tells Cilium HOW to masquerade (using native eBPF)
-      hostLegacyRouting: false # Bypasses netfilter/iptables host stack for raw eBPF speed
-      tproxy: true # Optimizes L7 proxy rules via native eBPF routing
-      monitorAggregation: "none"
-      monitorInterval: "2s"
-      events:
-        drop:
-          enabled: true
-        policyVerdict:
-          enabled: true
-        trace:
-          enabled: true
+    # bpf:
+    #   preallocateMaps: true
+    #   lbExternalClusterIP: true
+    #   masquerade: true # Tells Cilium HOW to masquerade (using native eBPF)
+    #   hostLegacyRouting: false # Bypasses netfilter/iptables host stack for raw eBPF speed
+    #   tproxy: true # Optimizes L7 proxy rules via native eBPF routing
+    #   monitorAggregation: "none"
+    #   monitorInterval: "2s"
+    #   events:
+    #     drop:
+    #       enabled: true
+    #     policyVerdict:
+    #       enabled: true
+    #     trace:
+    #       enabled: true
     debug:
       enabled: true
       verbose: "datapath"
@@ -201,7 +201,7 @@ spec:
     # --- Global Masquerade Switch ---
     enableIPv4Masquerade: true # Tells Cilium WHAT to masquerade (turns on IPv4 SNAT globally)
     # --- Fragment Handling & Torrent Optimizations ---
-    fragmentTracking: true # Global root variable to lock in tracing
+    #    fragmentTracking: true # Global root variable to lock in tracing
 
     # --- Rate Limiting ---
     k8sClientRateLimit:

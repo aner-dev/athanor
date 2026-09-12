@@ -17,7 +17,7 @@ data:
   FORGEJO__oauth2_client__UPDATE_AVATAR: "true"
   FORGEJO__oauth2_client__OPENID_CONNECT_SCOPES: "profile email"
 
-  # Set the path relative to APP_DATA_PATH inside the local-path volume
+  # Set the path relative to APP_DATA_PATH inside the longhorn volume
   # Forgejo will automatically generate a secure PKCS8 private key here on boot.
   FORGEJO__oauth2__JWT_SIGNING_PRIVATE_KEY_FILE: "jwt/oauth2_private.pem"
 

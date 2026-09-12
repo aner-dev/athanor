@@ -15,7 +15,7 @@ spec:
     createNamespace: false
     replicaCount: 1
     global:
-      storageClassName: "longhorn-strict-local"
+      storageClass: "longhorn-strict-local"
       hostAliases: []
       imageRegistry: ""
       imagePullSecrets: []
@@ -29,7 +29,7 @@ spec:
       size: 50Gi
       accessModes:
         - ReadWriteOnce
-      storageClassName: "longhorn-strict-local"
+      storageClass: "longhorn-strict-local"
       annotations:
         helm.sh/resource-policy: keep # IMPORTANT: Prevents accidental repo's data deletion during `helm uninstall`
     clusterDomain: cluster.local

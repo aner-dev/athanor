@@ -36,6 +36,15 @@ spec:
 
     clusterDomain: cluster.local
 
+    # -- Deployment Configuration --
+    deployment:
+      labels: {} # `spec.template.spec.labels` pod level labeling
+      annotations:
+        reloader.stakater.com/auto: "true"
+      terminationGracePeriodSeconds: 60
+
+      env: [] # all the `env` config is present in `app.ini` configmap
+
     # deployment strategy
     strategy:
       type: Recreate
@@ -79,15 +88,6 @@ spec:
     #NOTE: check the `extra<config>` options for future `vector/fluentd` deployment & logs logic.
     dnsPolicy: "ClusterFirst"
     dnsConfig: {}
-
-    # -- Deployment Configuration --
-    deployment:
-      labels: {} # `spec.template.spec.labels` pod level labeling
-      annotations:
-        reloader.stakater.com/auto: "true"
-      terminationGracePeriodSeconds: 60
-
-      env: [] # all the `env` config is present in `app.ini` configmap
 
     serviceAccount:
       create: true

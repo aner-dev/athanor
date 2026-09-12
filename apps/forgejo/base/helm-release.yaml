@@ -89,6 +89,28 @@ spec:
     dnsPolicy: "ClusterFirst"
     dnsConfig: {}
 
+    spec:
+  values:
+    podSecurityContext:
+      fsGroup: 1000
+      runAsNonRoot: true
+      runAsUser: 1000
+      runAsGroup: 1000
+      seccompProfile:
+        type: RuntimeDefault
+
+    containerSecurityContext:
+      allowPrivilegeEscalation: false
+      readOnlyRootFilesystem: false # Forgejo writes temporary runtime state to subpaths
+      capabilities:
+        drop:
+          - ALL
+      runAsNonRoot: true
+      runAsUser: 1000
+      runAsGroup: 1000
+      seccompProfile:
+        type: RuntimeDefault
+
     serviceAccount:
       create: true
       name: "forgejo-sa"
@@ -118,14 +140,16 @@ spec:
 
         #NOTE: future `vaultwarden` deployment configuration
       admin:
-      existingSecret: "gitea-admin-secret"
-      username: "gitea_admin"
-      password: ""
-      email: "gitea@local.domain"
-      passwordMode: "keepUpdated"
+        existingSecret: "gitea-admin-secret"
+        username: "gitea_admin"
+        password: ""
+        email: "gitea@local.domain"
+        passwordMode: "keepUpdated"
+
       #NOTE: stalwart deployment will require to change this key (see -> `reference/future-improvements.md`)
-      mailer:
-        ENABLED: false
+      config:
+        mailer:
+          ENABLED: false
       #NOTE: future `authelia` deployment configuration
       # oauth:
       #   - name: "Authelia"
@@ -133,15 +157,15 @@ spec:
       #     existingSecret: "forgejo-oauth-secret" # Stored in OpenBao, synced by ESO
       #     autoDiscoverUrl: "https://auth.local.domain/.well-known/openid-configuration"
 
-      ## @param gitea.podAnnotations Annotations for the Forgejo pod
-      podAnnotations: {}
       # -- Logging (greptimedb) --
       ## @param gitea.ssh.logLevel Configure OpenSSH's log level. Only available for root-based Forgejo image.
       ssh:
         logLevel: "INFO"
+
       # -- Deployment update strategy. Set `{"type":"Recreate"}` for single-replica installs whose web UI is fronted by a load balancer health check, where a rolling update would otherwise deadlock.
       strategy: Recreate
-      # -- Probes --
+
+      # -- Kubelet Probes --
       livenessProbe:
         enabled: true
         initialDelaySeconds: 10 # Dropped from 200 because startupProbe handles boot
@@ -156,35 +180,15 @@ spec:
         initialDelaySeconds: 5
         periodSeconds: 5 # Checks quickly during boot
         failureThreshold: 30 # 5s * 30 = gives it up to 150s to finish migrations
+
       # -- Observability & Metrics --
+      #NOTE: metrics/ is configured in the `app.ini` ConfigMap
       metrics:
         enabled: false
         serviceMonitor:
           enabled: false
           namespace: ""
           #  additionalLabels:
-
-    # -- Kubelet Probes --
-    livenessProbe:
-      enabled: true
-      tcpSocket:
-        port: http
-      initialDelaySeconds: 200 # Leave high; this is the safety net
-      periodSeconds: 20 # Reduce frequency to save overhead
-    readinessProbe:
-      enabled: true
-      httpGet:
-        path: /api/healthz
-        port: http
-      initialDelaySeconds: 30 # Increased from 5s to 30s to allow for startup
-      periodSeconds: 15
-    startupProbe: # ENABLE THIS (`false` by default)
-      enabled: true
-      tcpSocket:
-        port: http
-      initialDelaySeconds: 10 # Start checking early
-      failureThreshold: 30 # 30 * 10s = 300s (5 minutes) total grace period
-      periodSeconds: 10
 
     checkDeprecation: true # with this, if I try to use an old key, Helm will throw an error instead of silently failing.
 

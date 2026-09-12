@@ -25,7 +25,7 @@ spec:
       enabled: true
       create: true # Let Helm create the PVC
       mount: true
-      claimName: forgejo-data
+      claimName: forgejo-data-pvc
       size: 50Gi
       accessModes:
         - ReadWriteOnce

@@ -89,8 +89,6 @@ spec:
     dnsPolicy: "ClusterFirst"
     dnsConfig: {}
 
-    spec:
-  values:
     podSecurityContext:
       fsGroup: 1000
       runAsNonRoot: true

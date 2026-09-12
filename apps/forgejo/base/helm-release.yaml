@@ -82,27 +82,19 @@ spec:
 
     # -- Deployment Configuration --
     deployment:
-      # Crucial: This ensures Flux restarts the pod if your associated Secret/ConfigMap changes
+      labels: {} # `spec.template.spec.labels` pod level labeling
       annotations:
-        reloader.stakater.com/auto: "true" # Optional, if you have stakater/reloader installed
-        # Alternatively, use this generic pattern for Flux:
-        fluxcd.io/reconcile: "enabled"
+        reloader.stakater.com/auto: "true"
       terminationGracePeriodSeconds: 60
-      # Recommended environment variables for Forgejo
-      env:
-        - name: FORGEJO__log__LEVEL
-          value: info
-        - name: FORGEJO__server__DOMAIN
-          value: git.yourdomain.com # Update to your actual external domain
-        - name: FORGEJO__database__DB_TYPE
-          value: postgres # Assuming you are using your CNPG cluster
+
+      env: [] # all the `env` config is present in `app.ini` configmap
 
     serviceAccount:
       create: true
       name: "forgejo-sa"
-      # Keep this false until implementing Forgejo Actions/Runners
-      # that need to create resources in the cluster.
       automountServiceAccountToken: false
+      #NOTE: Keep this false until implementing Forgejo Actions/Runners
+      # that need to create resources in the cluster.
 
     #NOTE: this is relevant for forgejo actions deployment: check them in the values.yaml reference
     # it is for CI/CD workflows that commit changes back to the repo.
@@ -171,7 +163,8 @@ spec:
           enabled: false
           namespace: ""
           #  additionalLabels:
-    # -- Probe Strategy --
+
+    # -- Kubelet Probes --
     livenessProbe:
       enabled: true
       tcpSocket:
@@ -192,11 +185,14 @@ spec:
       initialDelaySeconds: 10 # Start checking early
       failureThreshold: 30 # 30 * 10s = 300s (5 minutes) total grace period
       periodSeconds: 10
+
     checkDeprecation: true # with this, if I try to use an old key, Helm will throw an error instead of silently failing.
+
     test: # test pod to test if the forgejo server is reachable
       enabled: true
       image:
         name: busybox
         tag: latest
+    # disable prometheus CRD automatic creation
     serviceMonitor:
       enabled: false

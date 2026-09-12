@@ -10,7 +10,7 @@ spec:
 
   secretTemplate:
     annotations:
-      reloader.stakater.com/match: "true"
+      reloader.stakater.com/auto: "true"
     labels:
       athanor.io/cert-scope: public
 

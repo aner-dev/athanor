@@ -20,7 +20,7 @@ spec:
 
   secretTemplate:
     annotations:
-      reloader.stakater.com/match: "true"
+      reloader.stakater.com/auto: "true"
       #TODO: reloader.stakater label shows discrepances, check all its implementations (code lines)
     labels:
       networking.athanor.io/type: internal-wildcard-tls

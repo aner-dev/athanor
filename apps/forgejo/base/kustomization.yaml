@@ -3,6 +3,7 @@ kind: Kustomization
 # --- 2. Base Resource Definitions ---
 resources:
   - namespace.yaml
+  - configmap-forgejo.yaml
   - repository-oci.yaml
   - helm-release.yaml
   - networking/

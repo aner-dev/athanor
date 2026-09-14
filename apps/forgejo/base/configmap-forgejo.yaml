@@ -367,7 +367,7 @@ data:
   FORGEJO__actions__SKIP_WORKFLOW_STRINGS: "[skip ci],[ci skip],[no ci],[skip actions],[actions skip]"
   # OIDC ID Token settings for secure authentication (e.g., Vault, OpenBao, or cloud provider keyless auth)
   FORGEJO__actions__ID_TOKEN_SIGNING_ALGORITHM: "RS256"
-  FORGEJO__actions__ID_TOKEN_EXPIRATION_TIME: "1h"
+  FORGEJO__actions__ID_TOKEN_EXPIRATION_TIME: 3600
   # -----------------------------------------------------------------------
   # Other & Site Map Policy (Optimized for Private Instance)
   # -----------------------------------------------------------------------

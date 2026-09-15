@@ -1,19 +1,29 @@
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: forgejo-intra
+  namespace: forgejo
+spec:
+  description: "Baseline policy permitting unrestricted intra-namespace traffic within forgejo."
+  endpointSelector: {}
+  ingress:
+    - fromEndpoints:
+        - {} # Allows ingress from all endpoints in forgejo
+  egress:
+    - toEndpoints:
+        - {} # Allows egress to all endpoints in forgejo
+---
 apiVersion: "cilium.io/v2"
 kind: CiliumNetworkPolicy
 metadata:
-  name: forgejo-cnp
+  name: forgejo-app-cnp
   namespace: forgejo
 spec:
-  description: "Unified policy for Forgejo: Gateway API, Flux, and Forgejo-Runner ingress."
+  description: "Ingress rules for Forgejo core application."
   endpointSelector:
     matchLabels:
       app.kubernetes.io/name: "forgejo"
-
-  # --- INGRESS RULES ---
   ingress:
-    # 2. In-Cluster Ingress from Flux Controllers
-    #TODO: make this policy more granular & fine
-    # which is the specific flux controller/s that needs to talk to forgejo?
     - fromEndpoints:
         - matchLabels:
             io.kubernetes.pod.namespace: "flux-system"
@@ -21,7 +31,6 @@ spec:
         - ports:
             - port: "3000"
               protocol: TCP
-    # 3. In-Cluster Ingress from Forgejo Runner (Polling & artifact pushing)
     - fromEndpoints:
         - matchLabels:
             io.kubernetes.pod.namespace: "forgejo-runner"
@@ -30,25 +39,30 @@ spec:
         - ports:
             - port: "3000"
               protocol: TCP
-
-  # --- EGRESS RULES ---
+---
+apiVersion: "cilium.io/v2"
+kind: CiliumNetworkPolicy
+metadata:
+  name: forgejo-db-cnp
+  namespace: forgejo
+spec:
+  description: "Ingress and egress rules for CNPG database instance."
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: "forgejo-db"
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: "cnpg-system"
+      toPorts:
+        - ports:
+            - port: "8000"
+              protocol: TCP
   egress:
-    ## Local Tor Proxy
-    #- toEndpoints:
-    #    - matchLabels:
-    #        app.kubernetes.io/name: "tor-proxy"
-    #  toPorts:
-    #    - ports:
-    #        - port: "9050"
-    #          protocol: TCP
-    # External Mirroring
-#     - toFQDNs:
-#         - matchName: "codeberg.org"
-#         - matchName: "github.com"
-#         - matchPattern: "*.github.com"
-#       toPorts:
-#         - ports:
-#             - port: "443"
-#               protocol: TCP
-#             - port: "22"
-#               protocol: TCP
+    - toEntities:
+        - kube-apiserver
+        - host
+      toPorts:
+        - ports:
+            - port: "6443"
+              protocol: TCP

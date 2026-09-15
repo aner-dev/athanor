@@ -214,7 +214,7 @@ spec:
         service:
           REQUIRE_SIGNIN_VIEW: true
           REQUIRE_EXTERNAL_REGISTRATION_PASSWORD: false
-          ENABLE_INTERNAL_SIGNIN: false
+          ENABLE_INTERNAL_SIGNIN: true
           DEFAULT_KEEP_EMAIL_PRIVATE: true
           DEFAULT_ALLOW_CREATE_ORGANIZATION: false
           NO_REPLY_ADDRESS: "noreply.git.yourdomain.dev"

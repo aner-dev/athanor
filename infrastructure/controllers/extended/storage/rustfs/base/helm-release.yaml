@@ -72,7 +72,7 @@ spec:
     auth:
       existingSecret: "rustfs-credentials"
 
-    # --- Networking (Explicitly Suppressed for Gateway API / Cilium) ---
+    # --- Networking (Explicitly Suppressed for Gateway API / Cilium Management) ---
     ingress:
       enabled: false
     consoleIngress:

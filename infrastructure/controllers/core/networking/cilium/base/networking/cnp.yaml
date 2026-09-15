@@ -1,5 +1,5 @@
 #TODO: `local-path` is runnin here (`kube-system`) and I haven't created a CNP for it!
-# that's because it's in a failed state.
+#TODO: hubble-ui doesn't have `ingress` identity "ingress" rule
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:

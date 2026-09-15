@@ -3,15 +3,6 @@ kind: HTTPRoute
 metadata:
   name: rustfs
   namespace: rustfs
-  labels:
-    # --- IDENTITY LAYER (Manifest Level) ---
-    app.kubernetes.io/name: "rustfs"
-    app.kubernetes.io/part-of: "athanor-storage"
-
-    # --- GOVERNANCE LAYER ---
-    athanor.io/environment: "production"
-    athanor.io/criticality: "tier-1"
-    app.kubernetes.io/managed-by: "flux"
 spec:
   parentRefs:
     - name: internal-gateway
@@ -26,5 +17,5 @@ spec:
             type: PathPrefix
             value: /
       backendRefs:
-        - name: rustfs
-          port: 8080
+        - name: rustfs-console
+          port: 9001

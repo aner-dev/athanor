@@ -2,7 +2,7 @@ apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
   - ../base
-  - ./ipam/l2-announcement.yaml
+  - ./ipam/l2-announcement-policy.yaml
   - ./ipam/ip-pool-lan.yaml
   #- ./network-policies/ccnp-cloudnative-pg-operator-infrastructure.yaml
   - ./network-policies/ccnp-coredns.yaml

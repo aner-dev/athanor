@@ -130,7 +130,7 @@ spec:
       enabled: true
 
     # Network Device Mapping (L2 requirement)
-    devices: "eth0" # Binds eBPF engine (native eBPF hooks) directly onto eth0 (my network interface).
+    devices: "eth0" # Binds eBPF engine (native eBPF hooks) directly onto eth0 network interface.
 
     # --- Cilium Operator ---
     operator:
@@ -179,21 +179,21 @@ spec:
       exclusive: true
 
     # --- eBPF Config (datapath rules) ---
-    # bpf:
-    #   preallocateMaps: true
-    #   lbExternalClusterIP: true
-    #   masquerade: true # Tells Cilium HOW to masquerade (using native eBPF)
-    #   hostLegacyRouting: false # Bypasses netfilter/iptables host stack for raw eBPF speed
-    #   tproxy: true # Optimizes L7 proxy rules via native eBPF routing
-    #   monitorAggregation: "none"
-    #   monitorInterval: "2s"
-    #   events:
-    #     drop:
-    #       enabled: true
-    #     policyVerdict:
-    #       enabled: true
-    #     trace:
-    #       enabled: true
+    bpf:
+      preallocateMaps: true
+      lbExternalClusterIP: true
+      masquerade: true # Tells Cilium HOW to masquerade (using native eBPF)
+      hostLegacyRouting: false # Bypasses netfilter/iptables host stack for raw eBPF speed
+      tproxy: true # Optimizes L7 proxy rules via native eBPF routing
+      monitorAggregation: "none"
+      monitorInterval: "2s"
+      events:
+        drop:
+          enabled: true
+        policyVerdict:
+          enabled: true
+        trace:
+          enabled: true
     debug:
       enabled: true
       verbose: "datapath"
@@ -269,10 +269,9 @@ spec:
     envoyConfig:
       enabled: false # I'm not configuring a `CiliumEnvoyConfig` CRD.
 
-    #TODO: maybe this one is the trouble!
     cgroup:
       autoMount:
-        enabled: false
+        enabled: true
 
     # Hubble (Observability)
     hubble:

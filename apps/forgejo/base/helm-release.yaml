@@ -42,6 +42,27 @@ spec:
       annotations:
         reloader.stakater.com/auto: "true"
       terminationGracePeriodSeconds: 60
+      env:
+        - name: FORGEJO__DATABASE__USER
+          valueFrom:
+            secretKeyRef:
+              name: forgejo-credentials
+              key: FORGEJO__DATABASE__USER
+        - name: FORGEJO__DATABASE__PASSWD
+          valueFrom:
+            secretKeyRef:
+              name: forgejo-credentials
+              key: FORGEJO__DATABASE__PASSWD
+        - name: FORGEJO__SECURITY__INTERNAL_TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: forgejo-credentials
+              key: FORGEJO__SECURITY__INTERNAL_TOKEN
+        - name: FORGEJO__SECURITY__SECRET_KEY
+          valueFrom:
+            secretKeyRef:
+              name: forgejo-credentials
+              key: FORGEJO__SECURITY__SECRET_KEY
 
     # deployment strategy
     strategy:
@@ -128,27 +149,6 @@ spec:
     #WARN: this is the most relevant configuration section of the manifest.
     gitea:
       # Remove additionalConfigFromEnvs and inject them via extraEnv to avoid secret mount path conflicts in initContainers:
-      extraEnv:
-        - name: FORGEJO__DATABASE__USER
-          valueFrom:
-            secretKeyRef:
-              name: forgejo-credentials
-              key: FORGEJO__DATABASE__USER
-        - name: FORGEJO__DATABASE__PASSWD
-          valueFrom:
-            secretKeyRef:
-              name: forgejo-credentials
-              key: FORGEJO__DATABASE__PASSWD
-        - name: FORGEJO__SECURITY__INTERNAL_TOKEN
-          valueFrom:
-            secretKeyRef:
-              name: forgejo-credentials
-              key: FORGEJO__SECURITY__INTERNAL_TOKEN
-        - name: FORGEJO__SECURITY__SECRET_KEY
-          valueFrom:
-            secretKeyRef:
-              name: forgejo-credentials
-              key: FORGEJO__SECURITY__SECRET_KEY
 
       #NOTE: future `vaultwarden` deployment configuration
       admin:

@@ -153,8 +153,8 @@ spec:
       #NOTE: future `vaultwarden` deployment configuration
       admin:
         existingSecret: "forgejo-admin-secret"
-        username: "gitea_admin"
-        password: ""
+        username: "forgejo_admin"
+        password: "XxLmcmzWdVFXUC2p3teP9g42"
         email: "gitea@local.domain"
         passwordMode: "keepUpdated"
 

@@ -5,7 +5,7 @@ metadata:
   namespace: forgejo
 spec:
   parentRefs:
-    - name: internal-gateway # Change to 'external-gateway' if public
+    - name: internal-gateway
       namespace: kube-system
       sectionName: websecure
   hostnames:
@@ -16,5 +16,5 @@ spec:
             type: PathPrefix
             value: /
       backendRefs:
-        - name: forgejo-ui
-          port: 80
+        - name: forgejo-forgejo-http
+          port: 3000

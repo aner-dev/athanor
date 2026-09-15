@@ -49,6 +49,13 @@ spec:
           rules:
             http:
               - {} # Empty rule allows ALL HTTP methods and paths through the Envoy proxy
+    - fromEntities:
+        - ingress
+        - host
+      toPorts:
+        - ports:
+            - port: "22"
+              protocol: TCP
 ---
 apiVersion: "cilium.io/v2"
 kind: CiliumNetworkPolicy
@@ -71,7 +78,6 @@ spec:
   egress:
     - toEntities:
         - kube-apiserver
-        - host
       toPorts:
         - ports:
             - port: "6443"

@@ -56,7 +56,7 @@ spec:
   bootstrap:
     initdb:
       database: forgejo_db
-      owner: aner
+      owner: forgejo
       secret:
         name: forgejo-db-creds
       # Catch silent data corruption on disk early

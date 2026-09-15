@@ -13,11 +13,6 @@ echo "==> Seeding OpenBao KV Engine at secret/k8s/..."
 bao kv put secret/k8s/atuin/atuin \
   uri="postgres://atuin:$(gen_secret)@atuin-postgres:5432/atuin"
 
-bao kv put secret/k8s/forgejo/forgejo \
-  db_password="$(gen_secret)" \
-  internal_token="$(openssl rand -hex 32)" \
-  secret_key="$(openssl rand -base64 32)"
-
 bao kv put secret/k8s/linkding/linkding \
   admin_password="$(gen_secret)" \
   db_password="$(gen_secret)"
@@ -57,5 +52,13 @@ bao kv put secret/k8s/rustfs/rustfs \
 
 bao kv put secret/k8s/velero/velero \
   token="$(gen_secret)"
+
+bao kv put secret/k8s/forgejo/forgejo \
+  db_username="forgejo" \
+  db_password="$(gen_secret)" \
+  internal_token="$(openssl rand -hex 32)" \
+  secret_key="$(openssl rand -base64 32)" \
+  admin_username="forgejo_admin" \
+  admin_password="$(gen_secret)"
 
 echo "==> All cluster secrets seeded successfully."

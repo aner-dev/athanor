@@ -207,6 +207,10 @@ spec:
           LFS_START_SERVER: true
           LFS_JWT_SIGNING_ALGORITHM: "RS256"
           LFS_JWT_SIGNING_PRIVATE_KEY_FILE: "jwt/lfs_private.pem"
+          PROTOCOL: "http" # Internal container protocol remains HTTP behind the proxy
+          DOMAIN: "forgejo.athanor.local"
+          ROOT_URL: "https://forgejo.athanor.local/"
+          HTTP_PORT: 3000
         service:
           REQUIRE_SIGNIN_VIEW: true
           REQUIRE_EXTERNAL_REGISTRATION_PASSWORD: false

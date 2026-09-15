@@ -3,13 +3,13 @@ kind: Kustomization
 # --- 2. Base Resource Definitions ---
 resources:
   - namespace.yaml
-  - configmap-forgejo.yaml
   - repository-oci.yaml
   - helm-release.yaml
   - networking/
   - security/
   - observability/
   - storage/
+
 # --- Global Label Inheritance ---
 labels:
   - includeSelectors: false # Crucial! Prevents mutating immutable selectors (e.g., matchLabels)

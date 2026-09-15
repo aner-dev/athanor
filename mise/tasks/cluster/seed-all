@@ -59,6 +59,6 @@ bao kv put secret/k8s/forgejo/forgejo \
   internal_token="$(openssl rand -hex 32)" \
   secret_key="$(openssl rand -base64 32)" \
   admin_username="forgejo_admin" \
-  admin_password="$(gen_secret)"
+  admin_password="$(tr -dc 'A-Za-z0-9_@#$%' </dev/urandom | head -c 32)"
 
 echo "==> All cluster secrets seeded successfully."

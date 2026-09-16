@@ -63,12 +63,13 @@ spec:
   description: "Ingress and egress rules for CNPG PostgreSQL cluster and initdb job pods."
   endpointSelector:
     matchLabels:
-      cnpg.io/cluster: "forgejo-db"
+      app.kubernetes.io/instance: "forgejo-db"
 
   ingress:
     - fromEntities:
         - kube-apiserver
         - host
+        - remote-node
       toPorts:
         - ports:
             - port: "443"

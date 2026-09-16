@@ -21,11 +21,3 @@ spec:
         - ports:
             - port: "8000"
               protocol: TCP
-    # 2. Authorize K8s Control Plane / Local Host (for health/readiness probes & kubectl-cnpg plugin)
-    - fromEntities:
-        - kube-apiserver
-        - host
-      toPorts:
-        - ports:
-            - port: "8000"
-              protocol: TCP

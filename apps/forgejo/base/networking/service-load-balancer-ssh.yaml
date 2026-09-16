@@ -16,4 +16,5 @@ spec:
       protocol: TCP
   selector:
     app.kubernetes.io/name: forgejo
+    app.kubernetes.io/instance: forgejo-forgejo
     app.kubernetes.io/component: ssh

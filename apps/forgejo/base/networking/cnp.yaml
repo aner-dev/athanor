@@ -60,13 +60,11 @@ metadata:
   name: forgejo-db-cnp
   namespace: forgejo
 spec:
-  description: "Ingress and egress rules for CNPG PostgreSQL cluster and initdb jobs."
+  description: "Ingress and egress rules for CNPG PostgreSQL cluster and initdb job pods."
   endpointSelector:
-    matchExpressions:
-      - key: cnpg.io/cluster
-        operator: In
-        values:
-          - "forgejo-db"
+    matchLabels:
+      cnpg.io/cluster: "forgejo-db"
+
   ingress:
     - fromEntities:
         - kube-apiserver

@@ -77,39 +77,14 @@ spec:
             - port: "6443"
               protocol: TCP
 
-  egress:
-    - toEntities:
-        - kube-apiserver
-        - host
-        - remote-node # remote-node includes `hostNetwork:true` pods as well (e.g. cilium-envoy)
+    # 1. Authorize CNPG Operator Controller
+    - fromEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: "cloudnative-pg"
+            io.kubernetes.pod.namespace: "cnpg-system"
       toPorts:
         - ports:
-            - port: "6443"
-              protocol: TCP
-            - port: "443"
-              protocol: TCP
----
-apiVersion: "cilium.io/v2"
-kind: CiliumNetworkPolicy
-metadata:
-  name: forgejo-db-cnp
-  namespace: forgejo
-spec:
-  description: "Ingress and egress rules for CNPG PostgreSQL cluster and initdb job pods."
-  endpointSelector:
-    matchLabels:
-      app.kubernetes.io/instance: "forgejo-db"
-
-  ingress:
-    - fromEntities:
-        - kube-apiserver
-        - host
-        - remote-node
-      toPorts:
-        - ports:
-            - port: "443"
-              protocol: TCP
-            - port: "6443"
+            - port: "8000"
               protocol: TCP
 
   egress:

@@ -16,7 +16,8 @@ spec:
     - fromEndpoints:
         - matchLabels:
             app.kubernetes.io/name: "cloudnative-pg"
-            io.cilium.k8s.namespace.labels.kubernetes.io/metadata.name: "cnpg-system"
+            io.kubernetes.pod.namespace: "cnpg-system"
+
       toPorts:
         - ports:
             - port: "8000"

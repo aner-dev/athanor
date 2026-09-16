@@ -17,10 +17,10 @@ spec:
 apiVersion: "cilium.io/v2"
 kind: CiliumNetworkPolicy
 metadata:
-  name: forgejo-app-cnp
+  name: forgejo-server-app-cnp
   namespace: forgejo
 spec:
-  description: "Ingress rules for Forgejo core application (Gateway to UI backend pod)."
+  description: "Ingress rules for Forgejo server application (Gateway to UI backend pod)."
   endpointSelector:
     matchLabels:
       app.kubernetes.io/name: "forgejo"
@@ -32,6 +32,7 @@ spec:
         - ports:
             - port: "3000"
               protocol: TCP
+
     - fromEndpoints:
         - matchLabels:
             io.kubernetes.pod.namespace: "forgejo-runner"
@@ -40,22 +41,19 @@ spec:
         - ports:
             - port: "3000"
               protocol: TCP
+
     - fromEntities:
         - ingress
+        # - host <- I'm not sure about this yet!  TODO:
       toPorts:
         - ports:
             - port: "3000"
               protocol: TCP
+            - port: "2222"
+              protocol: TCP
           rules:
             http:
               - {} # Empty rule allows ALL HTTP methods and paths through the Envoy proxy
-    - fromEntities:
-        - ingress
-        - host
-      toPorts:
-        - ports:
-            - port: "22"
-              protocol: TCP
 ---
 apiVersion: "cilium.io/v2"
 kind: CiliumNetworkPolicy
@@ -63,18 +61,20 @@ metadata:
   name: forgejo-db-cnp
   namespace: forgejo
 spec:
-  description: "Ingress and egress rules for CNPG database instance."
+  description: "Ingress and egress rules for CNPG PostgreSQL database instance."
   endpointSelector:
     matchLabels:
       app.kubernetes.io/name: "forgejo-db"
   ingress:
-    - fromEndpoints:
-        - matchLabels:
-            io.kubernetes.pod.namespace: "cnpg-system"
+    - fromEntities:
+        - kube-apiserver
       toPorts:
         - ports:
-            - port: "8000"
+            - port: "443"
               protocol: TCP
+            - port: "6443"
+              protocol: TCP
+
   egress:
     - toEntities:
         - kube-apiserver
@@ -84,10 +84,4 @@ spec:
             - port: "6443"
               protocol: TCP
             - port: "443"
-              protocol: TCP
-    - toCIDR:
-        - "192.168.100.239/32"
-      toPorts:
-        - ports:
-            - port: "6443"
               protocol: TCP

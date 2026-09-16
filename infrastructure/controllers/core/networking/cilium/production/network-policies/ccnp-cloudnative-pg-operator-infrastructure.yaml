@@ -6,20 +6,26 @@ metadata:
     app.kubernetes.io/component: "security-policy"
     athanor.io/network-zone: "database"
 spec:
-  description: "Authorizes CNPG operator in cnpg-system to manage CNPG-controlled Postgres pods across all namespaces."
+  description: "Authorizes CNPG operator and control plane to communicate with instance-manager (8000) across all namespaces."
   endpointSelector:
-    matchLabels:
-      # Target all operator-managed pods regardless of namespace
-      cnpg.io/cluster: ""
-      athanor.io/role: "database"
+    matchExpressions:
+      - key: cnpg.io/cluster
+        operator: Exists
   ingress:
+    # 1. Authorize CNPG Operator Controller
     - fromEndpoints:
         - matchLabels:
             app.kubernetes.io/name: "cloudnative-pg"
             io.cilium.k8s.namespace.labels.kubernetes.io/metadata.name: "cnpg-system"
       toPorts:
         - ports:
-            - port: "8000" # Instance Manager Webhook/API
+            - port: "8000"
               protocol: TCP
-            - port: "5432" # Liveness/Readiness probes & SQL reconciliation
+    # 2. Authorize K8s Control Plane / Local Host (for health/readiness probes & kubectl-cnpg plugin)
+    - fromEntities:
+        - kube-apiserver
+        - host
+      toPorts:
+        - ports:
+            - port: "8000"
               protocol: TCP

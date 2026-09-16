@@ -12,12 +12,9 @@ spec:
       - key: cnpg.io/cluster
         operator: Exists
   ingress:
-    # 1. Authorize CNPG Operator Controller
     - fromEndpoints:
         - matchLabels:
             app.kubernetes.io/name: "cloudnative-pg"
-            io.kubernetes.pod.namespace: "cnpg-system"
-
       toPorts:
         - ports:
             - port: "8000"

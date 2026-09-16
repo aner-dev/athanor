@@ -76,6 +76,7 @@ spec:
       - "k8s:athanor.io"
       - "k8s:k8s-app"
       - "k8s:gateway.networking.k8s.io"
+      - "k8s:cnpg.io"
 
     # -- Security Identities Creation (cilium-agent) --
     identityManagementMode: "agent" # default vendored

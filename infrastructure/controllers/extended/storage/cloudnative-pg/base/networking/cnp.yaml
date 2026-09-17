@@ -10,12 +10,9 @@ spec:
       app.kubernetes.io/name: cloudnative-pg
   egress:
     - toEndpoints:
-        - matchExpressions:
-            - key: cnpg.io/cluster
-              operator: Exists
-            - key: k8s:io.kubernetes.pod.namespace
-              operator: Exists
-        - toPorts:
-            - ports:
-                - port: "8000"
-                - protocol: TCP
+        - matchLabels:
+          athanor.io/db-engine: "postgresql"
+      toPorts:
+        - ports:
+            - port: "8000"
+            - protocol: TCP

@@ -84,9 +84,6 @@ customDNS:
   filterUnmappedTypes: true
 
   mapping:
-    # Dedicated L2 LoadBalancer IP for SSH traffic
-    forgejo.athanor.local: 192.168.100.243
-
     # Gateway API Envoy Ingress (HTTP/HTTPS)
     athanor.local: 192.168.100.241
     "*.athanor.local": 192.168.100.241 # 241 is `internal-gateway` & 240 `external-gateway`

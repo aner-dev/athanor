@@ -24,12 +24,18 @@ spec:
   priorityClassName: "app-stateful"
 
   # --- Metadata Propagation to Operator-Managed Pods & Services ---
+  #NOTE: all this labels are applied regardless of Kustomize parsing
+  # `base/kustomization.yaml` label set is not relevant for all the "subresources" of Cluster resource
+  # Hence, I should not taking them in account for these.
   inheritedMetadata:
     labels:
-      # Micro-segmentation & eBPF Cilium Routing Context
+      # Standard App Identity
       app.kubernetes.io/name: "forgejo-db"
       app.kubernetes.io/instance: "forgejo-db"
-      athanor.io/role: "database"
+
+      # Security-Relevant Labels (Picked up by Cilium k8s:athanor.io rule)
+      athanor.io/scrape-target: "pod"
+      athanor.io/db-engine: "postgresql"
       athanor.io/network-zone: "apps"
       athanor.io/environment: "production"
       athanor.io/criticality: "tier-1"

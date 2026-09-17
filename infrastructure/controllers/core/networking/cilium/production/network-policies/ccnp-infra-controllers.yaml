@@ -13,7 +13,7 @@ spec:
       - key: io.kubernetes.pod.namespace
         operator: In
         values:
-          # cilium & kube-system namespaces are handled specifically in `cilium/`
+          #NOTE: cilium & kube-system namespaces are handled specifically in `cilium/`
           - cert-manager
           - external-secrets
           - flux-system

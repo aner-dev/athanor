@@ -9,4 +9,4 @@ spec:
   storageClassName: longhorn-strict-local
   resources:
     requests:
-      storage: 25Gi
+      storage: 50Gi

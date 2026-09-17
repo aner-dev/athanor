@@ -4,13 +4,13 @@ metadata:
   name: forgejo-scrape
   namespace: forgejo
   labels:
-    # Matched by VMAgent's serviceScrapeSelector to discover this CRD
-    athanor.io/scrape-target: service
+    athanor.io/scrape-target: service # VMAgent service selector for discovery
 spec:
   selector:
     matchLabels:
       # Matched against target K8s Service metadata.labels
       app.kubernetes.io/name: forgejo
+
   endpoints:
     - port: http
       path: /metrics

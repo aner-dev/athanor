@@ -11,7 +11,7 @@ spec:
   egress:
     - toEndpoints:
         - matchLabels:
-          athanor.io/db-engine: "postgresql"
+            athanor.io/db-engine: "postgresql"
       toPorts:
         - ports:
             - port: "8000"

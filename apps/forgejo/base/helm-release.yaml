@@ -87,10 +87,12 @@ spec:
         labels:
           app.kubernetes.io/component: web
       ssh: # ClusterIP service for the forgejo's built-in ssh daemon (git access)
-        type: ClusterIP
+        type: LoadBalancer
+        port: 2222
         labels:
-          app.kubernetes.io/component: ssh
-        port: 22
+          athanor.io/l2-announced: "true"
+        annotations:
+          lbipam.cilium.io/ips: "192.168.100.243"
         #NOTE: Keep the port as 22 internally.
         # When exposing SSH via your Gateway/TCPRoute, you can translate an external port
         # (e.g. 2222) to this internal container port 22 to avoid host-level port conflicts.

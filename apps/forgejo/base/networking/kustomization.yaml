@@ -5,4 +5,3 @@ resources:
   - ./cnp.yaml
   - ./route-http.yaml
   - ./route-tcp.yaml
-  - ./service-load-balancer-ssh.yaml

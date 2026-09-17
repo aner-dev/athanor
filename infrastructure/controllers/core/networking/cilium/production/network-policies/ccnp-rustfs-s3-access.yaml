@@ -9,7 +9,8 @@ spec:
   description: "Egress Contract: Grants designated storage client namespaces outbound access to RustFS on port 9000."
   endpointSelector:
     matchLabels:
-      io.kubernetes.pod.namespace.labels.athanor.io/s3-client: "true"
+      io.cilium.k8s.namespace.labels.athanor.io/s3-client: "true"
+      athanor.io/requires-s3: "true" # pod-level requirement
   egress:
     - toEndpoints:
         - matchLabels:
@@ -38,6 +39,7 @@ spec:
     - fromEndpoints:
         - matchLabels:
             io.cilium.k8s.namespace.labels.athanor.io/s3-client: "true"
+            athanor.io/requires-s3: "true" # pod-level requirement
       toPorts:
         - ports:
             - port: "9000"

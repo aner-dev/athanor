@@ -43,7 +43,7 @@ spec:
     # In-cluster Egress to Self-Hosted Forgejo Git Server / Registry
     - toEndpoints:
         - matchLabels:
-            io.cilium.k8s.namespace.labels.kubernetes.io/metadata.name: "forgejo"
+            io.kubernetes.pod.namespace: "forgejo"
             app.kubernetes.io/name: "forgejo"
       toPorts:
         - ports:
@@ -53,7 +53,7 @@ spec:
     # Egress to ntfy notification service
     - toEndpoints:
         - matchLabels:
-            io.cilium.k8s.namespace.labels.kubernetes.io/metadata.name: "ntfy"
+            io.kubernetes.pod.namespace: "ntfy"
             app.kubernetes.io/name: "ntfy"
       toPorts:
         - ports:

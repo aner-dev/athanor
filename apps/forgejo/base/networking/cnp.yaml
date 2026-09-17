@@ -1,29 +1,15 @@
-apiVersion: cilium.io/v2
-kind: CiliumNetworkPolicy
-metadata:
-  name: forgejo-intra-namespace-communication
-  namespace: forgejo
-spec:
-  description: "Baseline policy permitting unrestricted intra-namespace traffic within forgejo."
-  endpointSelector: {}
-  ingress:
-    - fromEndpoints:
-        - {} # Allows ingress from all endpoints in forgejo
-  egress:
-    - toEndpoints:
-        - {} # Allows egress to all endpoints in forgejo
----
 apiVersion: "cilium.io/v2"
 kind: CiliumNetworkPolicy
 metadata:
   name: forgejo-server-app-cnp
   namespace: forgejo
 spec:
-  description: "Ingress rules for Forgejo server application (Gateway to UI backend pod)."
+  description: "Ingress rules for Forgejo server application."
   endpointSelector:
     matchLabels:
       app.kubernetes.io/name: "forgejo"
   ingress:
+    # 1. Internal HTTP access from Flux
     - fromEndpoints:
         - matchLabels:
             io.kubernetes.pod.namespace: "flux-system"
@@ -32,6 +18,7 @@ spec:
             - port: "3000"
               protocol: TCP
 
+    # 2. Internal HTTP access from Forgejo Runner
     - fromEndpoints:
         - matchLabels:
             io.kubernetes.pod.namespace: "forgejo-runner"
@@ -41,18 +28,25 @@ spec:
             - port: "3000"
               protocol: TCP
 
+    # 3. HTTP Traffic (UI/API) through Envoy/Gateway API
     - fromEntities:
         - ingress
-        #NOTE: forgejo server does NOT need `host` ingress access
       toPorts:
         - ports:
             - port: "3000"
               protocol: TCP
-            - port: "2222"
-              protocol: TCP
           rules:
             http:
-              - {} # Empty rule allows ALL HTTP methods and paths through the Envoy proxy
+              - {}
+
+    # 4. Pure L4 SSH Traffic from World / Host LoadBalancer
+    - fromEntities:
+        - world
+        - host
+      toPorts:
+        - ports:
+            - port: "22"
+              protocol: TCP
 ---
 apiVersion: "cilium.io/v2"
 kind: CiliumNetworkPolicy
@@ -63,37 +57,13 @@ spec:
   description: "Ingress and egress rules for CNPG PostgreSQL cluster and initdb job pods."
   endpointSelector:
     matchLabels:
-      app.kubernetes.io/instance: "forgejo-db"
+      athanor.io/db-engine: "postgresql"
 
   ingress:
-    - fromEntities:
-        - kube-apiserver
-        - host
-        - remote-node
-      toPorts:
-        - ports:
-            - port: "443"
-              protocol: TCP
-            - port: "6443"
-              protocol: TCP
-
     - fromEndpoints:
         - matchLabels:
-            app.kubernetes.io/name: "cloudnative-pg"
-
+            app.kubernetes.io/name: "forgejo"
       toPorts:
         - ports:
-            - port: "8000"
-              protocol: TCP
-
-  egress:
-    - toEntities:
-        - kube-apiserver
-        - host
-        - remote-node # remote-node includes `hostNetwork:true` pods as well (e.g. cilium-envoy)
-      toPorts:
-        - ports:
-            - port: "6443"
-              protocol: TCP
-            - port: "443"
+            - port: "5432"
               protocol: TCP

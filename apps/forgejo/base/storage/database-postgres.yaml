@@ -36,6 +36,7 @@ spec:
       # Security-Relevant Labels (Picked up by Cilium k8s:athanor.io rule)
       athanor.io/scrape-target: "pod"
       athanor.io/db-engine: "postgresql"
+      athanor.io/requires-s3: "true"
       athanor.io/network-zone: "apps"
       athanor.io/environment: "production"
       athanor.io/criticality: "tier-1"

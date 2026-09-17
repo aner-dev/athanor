@@ -11,4 +11,5 @@ spec:
   rules:
     - backendRefs:
         - name: forgejo-forgejo-ssh
-          port: 22
+          port: 2222
+          weight: 1

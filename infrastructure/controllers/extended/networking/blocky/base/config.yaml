@@ -84,9 +84,12 @@ customDNS:
   filterUnmappedTypes: true
 
   mapping:
-    # Match both the apex domain and all subdomains (*.athanor.local)
+    # Dedicated L2 LoadBalancer IP for SSH traffic
+    forgejo.athanor.local: 192.168.100.243
+
+    # Gateway API Envoy Ingress (HTTP/HTTPS)
     athanor.local: 192.168.100.241
-    "*.athanor.local": 192.168.100.241 # 240 is `internal-gateway` & 241 `external-gateway`
+    "*.athanor.local": 192.168.100.241 # 241 is `internal-gateway` & 240 `external-gateway`
 
 #TODO: external devices (hardware) configuration
 # integrating the living television e.g.

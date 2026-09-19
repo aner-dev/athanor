@@ -1,0 +1,14 @@
+apiVersion: mirror.plugin.fluxcd.io/v1beta1
+kind: Config
+hosts:
+  - host: forgejo.athanor.local
+    username: forgejo_admin
+    credential:
+      value: ${FORGEJO_PAT}
+
+charts:
+  - name: keda
+    source: https://kedacore.github.io/charts
+    destination: oci://forgejo.athanor.local/forgejo_admin/charts
+    version: "2.20.2"
+    limit: 1

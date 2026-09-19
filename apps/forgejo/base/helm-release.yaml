@@ -175,6 +175,10 @@ spec:
           CONN_MAX_LIFETIME: "30m"
           CONN_MAX_IDLETIME: "5m"
           SLOW_QUERY_THRESHOLD: "3s"
+        packages: # forgejo container registry
+          ENABLED: true
+          LIMIT_SIZE_CONTAINER: "10GiB"
+          CONTAINER_ENABLE_SEARCH: true # Enables /v2/_catalog for OCI queries
         storage:
           STORAGE_TYPE: "local"
         oauth2_client:

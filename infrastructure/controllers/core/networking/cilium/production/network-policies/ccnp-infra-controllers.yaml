@@ -16,6 +16,7 @@ spec:
           #NOTE: cilium & kube-system namespaces are handled specifically in `cilium/`
           - cert-manager
           - external-secrets
+          - keda
           - flux-system
           - cnpg-system
           - longhorn-system

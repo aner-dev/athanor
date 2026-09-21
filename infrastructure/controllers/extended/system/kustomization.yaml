@@ -3,3 +3,5 @@ kind: Kustomization
 
 resources:
 #  - ./atlas/production
+#  - ./keda/production/
+#TODO: deploy KEDA!

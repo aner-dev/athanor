@@ -33,3 +33,12 @@ spec:
               protocol: TCP
             - port: "443"
               protocol: TCP
+
+    - toEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: "forgejo"
+            app.kubernetes.io/name: "forgejo"
+      toPorts:
+        - ports:
+            - port: "3000"
+              protocol: "TCP"

@@ -213,7 +213,7 @@ spec:
         burst: 100
 
     extraConfig:
-      api-rate-limit: "endpoint-create=rate-limit:2/s,rate-burst:10"
+      api-rate-limit: "endpoint-create=rate-limit:4/s,rate-burst:15"
       bpf-fragments-map-max: "8192"
 
     # --- Service Mesh ---

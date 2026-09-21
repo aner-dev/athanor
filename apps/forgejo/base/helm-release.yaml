@@ -38,7 +38,8 @@ spec:
 
     # -- Deployment Configuration --
     deployment:
-      labels: {} # `spec.template.spec.labels` pod level labeling
+      labels: # `spec.template.spec.labels` pod level labeling
+        - app.kubernetes.io.component: "server"
       annotations:
         reloader.stakater.com/auto: "true"
       terminationGracePeriodSeconds: 60

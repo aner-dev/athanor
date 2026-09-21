@@ -1,0 +1,92 @@
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: forgejo-runner-hr
+  namespace: forgejo
+spec:
+  targetNamespace: forgejo
+  interval: 1h
+  chartRef:
+    kind: OCIRepository
+    name: app-template
+    namespace: flux-system
+
+  # -- Helm Values (app-template) --
+  values:
+    global:
+      fullnameOverride: forgejo-runner
+
+    controllers:
+      main:
+        containers:
+          main:
+            image:
+              repository: codeberg.org/forgejo/runner
+              tag: 3.0.0
+
+            # Loads the UUID into the environment (non-sensitive)
+            envFrom:
+              - secretRef:
+                  name: forgejo-runner-credentials
+
+            # Uses the mounted file for the sensitive token
+            args:
+              - daemon
+              - --url=https://forgejo.athanor.local/
+              - --uuid=$(RUNNER_UUID)
+              - --token-url=file:///secrets/RUNNER_TOKEN
+
+    # Generate the ConfigMap via app-template
+    configMaps:
+      config:
+        enabled: true
+        data:
+          config.yaml: |
+            log:
+              level: info
+              job_level: info
+
+            runner:
+              file: .runner
+              timeout: 3h  
+              capacity: 1 
+              labels:
+                - "ubuntu-latest:docker://forgejo.athanor.local/ci/ubuntu-runner:noble"
+                - "ubuntu-noble:docker://forgejo.athanor.local/ci/ubuntu-runner:noble"
+                - "alpine-latest:docker://forgejo.athanor.local/ci/alpine-runner:latest"
+                - "debian-slim:docker://forgejo.athanor.local/ci/debian-runner:bookworm-slim"
+                - "wolfi-base:docker://forgejo.athanor.local/ci/wolfi-base:latest"
+
+            container:
+              network: "" 
+
+            cache:
+              enabled: true
+              dir: "/var/cache/actcache" 
+              host: ""
+
+    persistence:
+      config:
+        type: configMap
+        name: forgejo-runner-config
+        globalMounts:
+          - path: /prefix/etc/runner/config.yaml
+            subPath: config.yaml
+            readOnly: true
+
+      data:
+        enabled: true
+        type: persistentVolumeClaim
+        storageClass: longhorn-strict-local
+        accessMode: ReadWriteOnce
+        size: 1Gi
+        globalMounts:
+          - path: /prefix/etc/runner
+
+      # Mounts the OpenBao credentials into memory
+      runner-secrets:
+        type: secret
+        name: forgejo-runner-credentials
+        globalMounts:
+          - path: /secrets
+            readOnly: true

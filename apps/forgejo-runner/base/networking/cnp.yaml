@@ -9,43 +9,31 @@ spec:
     matchLabels:
       app.kubernetes.io/name: "forgejo-runner"
   egress:
-    # 1. CoreDNS Resolution
+    # Forgejo Server instance communication
     - toEndpoints:
         - matchLabels:
-            k8s-app: "kube-dns"
-          namespaceSelector:
-            matchLabels:
-              kubernetes.io/metadata.name: "kube-system"
-      toPorts:
-        - ports:
-            - port: "53"
-              protocol: UDP
-            - port: "53"
-              protocol: TCP
-    # 2. Target Forgejo Core instance
-    - toEndpoints:
-        - matchLabels:
+            io.kubernetes.pod.namespace: "forgejo"
             app.kubernetes.io/name: "forgejo"
-          namespaceSelector:
-            matchLabels:
-              kubernetes.io/metadata.name: "forgejo"
       toPorts:
         - ports:
             - port: "3000"
               protocol: TCP
-    # 3. External HTTP/HTTPS (Public dependencies, OCI actions, external registries)
-    - toEntities:
-        - world
+
+    # External HTTP/HTTPS (Public dependencies, OCI actions, pull external registries)
+    - toFQDNs:
+        - matchPattern: "*.docker.io"
+        - matchName: "registry-1.docker.io"
+        - matchName: "ghcr.io"
+        - matchName: "quay.io"
+        - matchPattern: "*.pkg.github.com"
+        - matchName: "codeberg.org"
+        - matchPattern: "*.codeberg.org"
+        - matchName: "registry.npmjs.org"
+        - matchName: "pypi.org"
+        - matchName: "proxy.golang.org"
       toPorts:
         - ports:
             - port: "80"
               protocol: TCP
             - port: "443"
-              protocol: TCP
-    # 4. K8s API Server (Required for provisioning dynamic pod workers)
-    - toEntities:
-        - kube-apiserver
-      toPorts:
-        - ports:
-            - port: "6443"
               protocol: TCP

@@ -1,0 +1,24 @@
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: forgejo-container-registry-http
+  namespace: forgejo
+spec:
+  hostnames:
+    - registry.athanor.local
+  parentRefs:
+    - group: gateway.networking.k8s.io
+      kind: Gateway
+      name: internal-gateway
+      namespace: kube-system
+      sectionName: websecure
+  rules:
+    - backendRefs:
+        - group: ""
+          kind: Service
+          name: forgejo-forgejo-http
+          port: 3000
+      matches:
+        - path:
+            type: PathPrefix
+            value: /

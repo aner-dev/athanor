@@ -1,7 +1,7 @@
 apiVersion: gateway.networking.k8s.io/v1alpha2
 kind: TCPRoute
 metadata:
-  name: forgejo-ssh
+  name: forgejo-tcp-ssh
   namespace: forgejo
 spec:
   parentRefs:

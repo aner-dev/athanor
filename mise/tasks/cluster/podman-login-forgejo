@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+#MISE description="Fetch forgejo podman PAT from KeePassXC using secret-tool and log podman in forgejo.athanor.local container registry"
+#MISE alias="podman-login"
+#MISE tools={ podman="latest" }
+
+set -euo pipefail
+
+echo "==> Retrieving Forgejo PAT from KeePassXC via Secret Service..."
+forgejo_pat="$(secret-tool lookup Title "forgejo podman PAT")"
+
+if [[ -z "${forgejo_pat}" ]]; then
+  echo "Error: Failed to fetch 'forgejo podman PAT' from KeePassXC." >&2
+  exit 1
+fi
+
+echo "==> Authenticating Podman with forgejo.athanor.local..."
+echo "${forgejo_pat}" | podman login forgejo.athanor.local --username forgejo_admin --password-stdin
+
+echo "==> Podman login successful."

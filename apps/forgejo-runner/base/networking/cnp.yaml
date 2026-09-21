@@ -33,7 +33,5 @@ spec:
         - matchName: "proxy.golang.org"
       toPorts:
         - ports:
-            - port: "80"
-              protocol: TCP
             - port: "443"
               protocol: TCP

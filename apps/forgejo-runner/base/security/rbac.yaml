@@ -3,13 +3,13 @@ apiVersion: v1
 kind: ServiceAccount
 metadata:
   name: forgejo-runner-sa
-  namespace: forgejo-runners
+  namespace: forgejo-runner
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata:
   name: forgejo-runner-role
-  namespace: forgejo-runners
+  namespace: forgejo-runner
 rules:
   # The runner must be able to spin up, monitor, and clean up its transient job pods
   - apiGroups: [""]
@@ -24,11 +24,11 @@ apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
 metadata:
   name: forgejo-runner-rolebinding
-  namespace: forgejo-runners
+  namespace: forgejo-runner
 subjects:
   - kind: ServiceAccount
     name: forgejo-runner-sa
-    namespace: forgejo-runners
+    namespace: forgejo-runner
 roleRef:
   kind: Role
   name: forgejo-runner-role

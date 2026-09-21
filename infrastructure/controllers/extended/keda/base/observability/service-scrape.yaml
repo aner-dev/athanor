@@ -1,0 +1,33 @@
+# infrastructure/controllers/networking/blocky/base/observability/service-scrape.yaml
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMServiceScrape
+metadata:
+  name: blocky-scrape
+  namespace: blocky
+  labels:
+    athanor.io/scrape-target: service
+    athanor.io/role: networking
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: blocky
+  endpoints:
+    - port: http
+      path: /metrics
+      interval: 30s
+      scrapeTimeout: 10s
+      honorLabels: true
+      relabelConfigs:
+        - targetLabel: job
+          replacement: blocky
+          action: replace
+        - sourceLabels: [__meta_kubernetes_pod_name]
+          targetLabel: instance
+          action: replace
+        - sourceLabels: [__meta_kubernetes_namespace]
+          targetLabel: kubernetes_namespace
+          action: replace
+      metricRelabelConfigs:
+        - sourceLabels: [__name__]
+          regex: "^(go|promhttp|net_http_).*$"
+          action: drop

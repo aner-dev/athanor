@@ -1,0 +1,12 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: keda
+  labels:
+    # --- 1. Architectural Perimeter (Cilium Namespace Selectors) ---
+    athanor.io/metrics-scrape: "true"
+    # --- 2. Pod Security Standards Admission (PSS) ---
+    pod-security.kubernetes.io/enforce: "baseline"
+    pod-security.kubernetes.io/enforce-version: "latest"
+    pod-security.kubernetes.io/warn: "baseline"
+    pod-security.kubernetes.io/warn-version: "latest"

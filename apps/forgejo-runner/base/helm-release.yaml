@@ -2,9 +2,9 @@ apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:
   name: forgejo-runner-hr
-  namespace: forgejo
+  namespace: forgejo-runner
 spec:
-  targetNamespace: forgejo
+  targetNamespace: forgejo-runner
   interval: 1h
   chartRef:
     kind: OCIRepository

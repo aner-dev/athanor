@@ -35,6 +35,9 @@ spec:
 
             securityContext:
               allowPrivilegeEscalation: false
+              capabilities:
+                drop:
+                  - ALL
 
             # Loads the UUID into the environment (non-sensitive)
             envFrom:

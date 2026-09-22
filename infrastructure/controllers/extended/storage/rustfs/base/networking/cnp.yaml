@@ -1,0 +1,25 @@
+apiVersion: "cilium.io/v2"
+kind: CiliumNetworkPolicy
+metadata:
+  name: rustfs-policy
+  namespace: rustfs
+spec:
+  description: "Enforce zero-trust ingress and egress isolation for rustfs"
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: rustfs
+  ingress:
+    # 1. Ingress from Gateway API Proxy (cilium-envoy in kube-system)
+    - fromEntities:
+        - ingress
+      toPorts:
+        - ports:
+            - port: "9000" # aws cli connection
+              protocol: TCP
+            - port: "9001" # console UI connection (`rustfs.athanor.local`)
+              protocol: TCP
+
+  egress:
+  #TODO: maybe I need rustfs being able to reach `world` for free S3 storage providers!
+#     - toEntities:
+#         - world:

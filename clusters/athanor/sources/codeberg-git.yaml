@@ -2,7 +2,7 @@
 apiVersion: source.toolkit.fluxcd.io/v1
 kind: GitRepository
 metadata:
-  name: flux-system
+  name: flux-system-codeberg-recovery-fallback
   namespace: flux-system
 spec:
   interval: 10m

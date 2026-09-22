@@ -39,17 +39,17 @@ spec:
                 drop:
                   - ALL
 
-            # Loads the UUID into the environment (non-sensitive)
-            envFrom:
-              - secretRef:
-                  name: forgejo-runner-credentials
+            command:
+              - sh
+              - -ec
 
-            # Uses the mounted file for the sensitive token
             args:
-              - daemon
-              - --url=https://forgejo.athanor.local/
-              - --uuid=$(RUNNER_UUID)
-              - --token-url=file:///secrets/RUNNER_TOKEN
+              - |
+                exec forgejo-runner daemon \
+                  --config=/prefix/etc/runner/config.yaml \
+                  --url=https://forgejo.athanor.local/ \
+                  --uuid="$(cat /secrets/RUNNER_UUID)" \
+                  --token-url=file:///secrets/RUNNER_TOKEN
 
     # Generate the ConfigMap via app-template
     configMaps:
@@ -98,7 +98,7 @@ spec:
         globalMounts:
           - path: /prefix/etc/runner
 
-      # Mounts the OpenBao credentials into memory
+      # Mounts the secret into memory (credentials)
       runner-secrets:
         type: secret
         name: forgejo-runner-credentials

@@ -30,8 +30,8 @@ spec:
         containers:
           main:
             image:
-              repository: codeberg.org/forgejo/runner
-              tag: 3.0.0
+              repository: code.forgejo.org/forgejo/runner
+              tag: 13.2.0
 
             securityContext:
               allowPrivilegeEscalation: false

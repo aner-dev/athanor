@@ -1,68 +1,200 @@
 #!/usr/bin/env bash
-#MISE description="Seed all initial high-entropy secrets into OpenBao for Kubernetes ExternalSecrets"
-#WARN: the `property` key of the ExternalSecret resource is what must be the argument of `bao kv put secret` command
+#MISE description="Seed missing high-entropy secrets into OpenBao for Kubernetes ExternalSecrets"
+#WARN: the `property` key of the ExternalSecret resource must match the
+#      corresponding argument passed to `bao kv put secret/...`.
 
 set -euo pipefail
 
+readonly SECRET_PREFIX="secret/k8s"
+
+###############################################################################
+# Random secret generation
+###############################################################################
+
+# Generate a high-entropy hexadecimal secret.
+#
+# 32 bytes = 256 bits of entropy, represented as 64 hexadecimal characters.
 gen_secret() {
-  tr -dc 'A-Za-z0-9' </dev/urandom | head -c 32
+  openssl rand -hex 32
 }
 
-echo "==> Seeding OpenBao KV Engine at secret/k8s/..."
+# Generate one random character from an explicitly supplied alphabet.
+#
+# Used by gen_forgejo_admin_password() where character-class requirements
+# must be guaranteed rather than merely allowed.
+rand_char() {
+  local alphabet="$1"
+  local byte
+
+  byte="$(od -An -N1 -tu1 /dev/urandom | tr -d ' ')"
+  printf '%s' "${alphabet:$((byte % ${#alphabet})):1}"
+}
+
+# Generate a 32-character Forgejo admin password containing at least:
+#   - one lowercase character
+#   - one uppercase character
+#   - one digit
+#   - one special character
+gen_forgejo_admin_password() {
+  local lowercase='abcdefghijklmnopqrstuvwxyz'
+  local uppercase='ABCDEFGHIJKLMNOPQRSTUVWXYZ'
+  local digits='0123456789'
+  local special='_@#$%'
+  local all="${lowercase}${uppercase}${digits}${special}"
+  local password
+  local i
+
+  password="$(
+    rand_char "$lowercase"
+    rand_char "$uppercase"
+    rand_char "$digits"
+    rand_char "$special"
+  )"
+
+  for ((i = 0; i < 28; i++)); do
+    password+="$(rand_char "$all")"
+  done
+
+  printf '%s' "$password"
+}
+
+###############################################################################
+# OpenBao helpers
+###############################################################################
+
+secret_exists() {
+  local path="$1"
+
+  bao kv get "$path" >/dev/null 2>&1
+}
+
+seed_secret() {
+  local path="$1"
+  shift
+
+  if secret_exists "$path"; then
+    printf '  ✓ %s already exists; preserving\n' "$path"
+    return 0
+  fi
+
+  printf '  + %s does not exist; creating\n' "$path"
+  bao kv put "$path" "$@"
+}
+
+###############################################################################
+# Seed
+###############################################################################
+
+echo "==> Seeding missing OpenBao KV records at ${SECRET_PREFIX}/..."
 
 # 1. Applications
-bao kv put secret/k8s/atuin/atuin \
-  uri="postgres://atuin:$(gen_secret)@atuin-postgres:5432/atuin"
+#
+# All values below are generated only when the corresponding KV record does
+# not already exist.
 
-bao kv put secret/k8s/linkding/linkding \
-  admin_password="$(gen_secret)" \
-  db_password="$(gen_secret)"
+if ! secret_exists "${SECRET_PREFIX}/atuin/atuin"; then
+  echo "  + ${SECRET_PREFIX}/atuin/atuin does not exist; creating"
 
-bao kv put secret/k8s/ntfy/ntfy \
-  admin_password="$(gen_secret)"
+  atuin_db_password="$(gen_secret)"
+
+  bao kv put "${SECRET_PREFIX}/atuin/atuin" \
+    uri="postgres://atuin:${atuin_db_password}@atuin-postgres:5432/atuin"
+else
+  echo "  ✓ ${SECRET_PREFIX}/atuin/atuin already exists; preserving"
+fi
+
+if ! secret_exists "${SECRET_PREFIX}/linkding/linkding"; then
+  echo "  + ${SECRET_PREFIX}/linkding/linkding does not exist; creating"
+
+  bao kv put "${SECRET_PREFIX}/linkding/linkding" \
+    admin_password="$(gen_secret)" \
+    db_password="$(gen_secret)"
+else
+  echo "  ✓ ${SECRET_PREFIX}/linkding/linkding already exists; preserving"
+fi
+
+if ! secret_exists "${SECRET_PREFIX}/ntfy/ntfy"; then
+  echo "  + ${SECRET_PREFIX}/ntfy/ntfy does not exist; creating"
+
+  bao kv put "${SECRET_PREFIX}/ntfy/ntfy" \
+    admin_password="$(gen_secret)"
+else
+  echo "  ✓ ${SECRET_PREFIX}/ntfy/ntfy already exists; preserving"
+fi
 
 # 2. Core Infrastructure
-bao kv put secret/k8s/flux-system/gitops \
+
+seed_secret "${SECRET_PREFIX}/flux-system/gitops" \
   private_key="$(gen_secret)"
 
-bao kv put secret/k8s/flux-system/flux \
+seed_secret "${SECRET_PREFIX}/flux-system/flux" \
   webhook_token="$(gen_secret)"
 
-bao kv put secret/k8s/flux-system/receiver \
+seed_secret "${SECRET_PREFIX}/flux-system/receiver" \
   token="$(gen_secret)"
 
-bao kv put secret/k8s/flux-system/forgejo \
+seed_secret "${SECRET_PREFIX}/flux-system/forgejo" \
   token="$(gen_secret)"
 
-# Note: Update desec api_token manually or via env var if already generated
-bao kv put secret/k8s/cert-manager/desec \
-  api_token="${DESEC_API_TOKEN:-placeholder-token}"
+# DESEC is different: this is an externally supplied credential, not one that
+# should be randomly generated.
+#
+# Fail instead of creating a fake placeholder credential.
+if ! secret_exists "${SECRET_PREFIX}/cert-manager/desec"; then
+  if [[ -z "${DESEC_API_TOKEN:-}" ]]; then
+    echo "ERROR: ${SECRET_PREFIX}/cert-manager/desec does not exist and"
+    echo "       DESEC_API_TOKEN is not set."
+    echo "       Refusing to seed a placeholder credential." >&2
+    exit 1
+  fi
+
+  echo "  + ${SECRET_PREFIX}/cert-manager/desec does not exist; creating"
+
+  bao kv put "${SECRET_PREFIX}/cert-manager/desec" \
+    api_token="${DESEC_API_TOKEN}"
+else
+  echo "  ✓ ${SECRET_PREFIX}/cert-manager/desec already exists; preserving"
+fi
 
 # 3. Extended Infrastructure
-bao kv put secret/k8s/victoriametrics/victoriametrics \
+
+seed_secret "${SECRET_PREFIX}/victoriametrics/victoriametrics" \
   snapshot_key="$(gen_secret)" \
   reload_key="$(gen_secret)" \
   blackbox_token="$(gen_secret)"
 
-bao kv put secret/k8s/victoriametrics/rustfs \
+seed_secret "${SECRET_PREFIX}/victoriametrics/rustfs" \
   s3_config_file="$(gen_secret)"
 
-bao kv put secret/k8s/rustfs/rustfs \
+seed_secret "${SECRET_PREFIX}/rustfs/rustfs" \
   access_key="admin" \
   secret_key="$(gen_secret)"
 
-bao kv put secret/k8s/velero/velero \
+seed_secret "${SECRET_PREFIX}/velero/velero" \
   token="$(gen_secret)"
 
-bao kv put secret/k8s/forgejo/forgejo \
-  db_username="forgejo" \
-  db_password="$(gen_secret)" \
-  internal_token="$(openssl rand -hex 32)" \
-  secret_key="$(openssl rand -base64 32)" \
-  admin_username="forgejo_admin" \
-  admin_password="$(tr -dc 'A-Za-z0-9_@#$%' </dev/urandom | head -c 32)"
+# 4. Forgejo
 
-bao kv put secret/k8s/forgejo-runner/forgejo-runner \
+if ! secret_exists "${SECRET_PREFIX}/forgejo/forgejo"; then
+  echo "  + ${SECRET_PREFIX}/forgejo/forgejo does not exist; creating"
+
+  bao kv put "${SECRET_PREFIX}/forgejo/forgejo" \
+    db_username="forgejo" \
+    db_password="$(gen_secret)" \
+    internal_token="$(openssl rand -hex 32)" \
+    secret_key="$(openssl rand -base64 32)" \
+    admin_username="forgejo_admin" \
+    admin_password="$(gen_forgejo_admin_password)"
+else
+  echo "  ✓ ${SECRET_PREFIX}/forgejo/forgejo already exists; preserving"
+fi
+
+# 5. Forgejo Runner
+#
+# These are intentionally seeded only once. Rotation of the runner token/UUID
+# should be an explicit operation rather than part of cluster bootstrapping.
+
+seed_secret "${SECRET_PREFIX}/forgejo-runner/forgejo-runner" \
   RUNNER_UUID="24cd721d-5f38-46e6-a16f-621b4b5b554e" \
   RUNNER_TOKEN="08505e9da4b6aa438f98a8fa106e34cd364dd5a2"
 

@@ -16,6 +16,15 @@ spec:
     global:
       fullnameOverride: forgejo-runner
 
+    defaultPodOptions:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+
     controllers:
       main:
         containers:
@@ -23,6 +32,9 @@ spec:
             image:
               repository: codeberg.org/forgejo/runner
               tag: 3.0.0
+
+            securityContext:
+              allowPrivilegeEscalation: false
 
             # Loads the UUID into the environment (non-sensitive)
             envFrom:

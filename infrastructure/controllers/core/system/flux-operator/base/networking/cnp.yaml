@@ -59,3 +59,24 @@ spec:
         - ports:
             - port: "8080"
               protocol: TCP
+
+---
+apiVersion: "cilium.io/v2"
+kind: CiliumNetworkPolicy
+metadata:
+  name: flux-bootstrap-operator-policy -security-rules
+  namespace: flux-operator-bootstrap
+spec:
+  description: "Zero-trust kube-apiserver egress permission for flux-bootstrap-operator Job"
+  endpointSelector:
+    matchLabels:
+      io.kubernetes.pod.namespace: "flux-operator-bootstrap"
+  egress:
+    - toEntities:
+        - kube-apiserver
+      toPorts:
+        - ports:
+            - port: "6443"
+              protocol: TCP
+            - port: "443"
+              protocol: TCP

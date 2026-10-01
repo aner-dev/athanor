@@ -112,7 +112,6 @@ Optional sections:
 ### 7. Status Section Format
 
 The status must be declared as a Markdown heading or bold line directly after the title:
-
 ```markdown
 # ADR-NNN: Title
 
@@ -122,18 +121,16 @@ Accepted
 ## Context
 ...
 
+```
 
-Or, for compact ADRs:
-
-markdown
-
+```markdown
 # ADR-NNN: Title
 - **Status:** Accepted
 - **Date:** YYYY-MM-DD
 ## Context
 ...
 
-**Consistency is required.** Once an ADR is written in one format, do not change it in a later edit.
+**Consistency is required.** Once an ADR is written in one format, do not change it in a later edit.
 
 ---
 
@@ -149,7 +146,7 @@ markdown
     
 - **Tooling-free:** The standard requires no YAML parsers, no front matter, and no external tools. Plain Markdown is sufficient.
     
-- **Alignment with industry practice:** The status vocabulary (`Proposed`, `Accepted`, `Deprecated`, `Superseded`) matches the de facto standard used across mature ADR ecosystems [](https://raw.githubusercontent.com/NelCit/shader-clippy/refs/heads/main/docs/decisions/README.md#1)[](https://raw.githubusercontent.com/obot-platform/obot/main/adr/README.md#1)[](https://raw.githubusercontent.com/Dotfusion/engineering-docs/refs/heads/main/engineering/architecture-decision-records.md#1).
+- **Alignment with industry practice:** The status vocabulary (`Proposed`, `Accepted`, `Deprecated`, `Superseded`) matches the de facto standard used across mature ADR ecosystems.
     
 
 ### Negative / Trade-offs
@@ -172,13 +169,13 @@ markdown
 
 ## References
 
-- [ADR GitHub Organization: Status Field](https://adr.github.io/madr/decisions/0008-add-status-field.html) [](https://adr.github.io/madr/decisions/0008-add-status-field.html)
+- [ADR GitHub Organization: Status Field](https://adr.github.io/madr/decisions/0008-add-status-field.html)
     
-- [shader-clippy ADR README: Statuses and Naming](https://github.com/NelCit/shader-clippy/blob/main/docs/decisions/README.md) [](https://raw.githubusercontent.com/NelCit/shader-clippy/refs/heads/main/docs/decisions/README.md#1)
+- [shader-clippy ADR README: Statuses and Naming](https://github.com/NelCit/shader-clippy/blob/main/docs/decisions/README.md)
     
-- [obot-platform ADR README: Supersession Semantics](https://github.com/obot-platform/obot/blob/main/adr/README.md) [](https://raw.githubusercontent.com/obot-platform/obot/main/adr/README.md#1)
+- [obot-platform ADR README: Supersession Semantics](https://github.com/obot-platform/obot/blob/main/adr/README.md)
     
-- [AWS Prescriptive Guidance: ADR Process](https://docs.aws.amazon.com/prescriptive-guidance/latest/architectural-decision-records/adr-process.html) [](https://docs.aws.amazon.com/pt_br/prescriptive-guidance/latest/architectural-decision-records/adr-process.html#1)
+- [AWS Prescriptive Guidance: ADR Process](https://docs.aws.amazon.com/prescriptive-guidance/latest/architectural-decision-records/adr-process.html)(https://docs.aws.amazon.com/pt_br/prescriptive-guidance/latest/architectural-decision-records/adr-process.html#1)
     
 
 ---

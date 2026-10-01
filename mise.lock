@@ -717,15 +717,6 @@ url = "https://dl.k8s.io/v1.35.9/bin/darwin/amd64/kubectl"
 checksum = "sha256:160bebf50d49ac4b5892370803da09cc26bbeabed6a4cf22bf382bd72d14d4d7"
 url = "https://dl.k8s.io/v1.35.9/bin/windows/amd64/kubectl.exe"
 
-[[tools.kubectl]]
-version = "1.37.1"
-backend = "aqua:kubernetes/kubernetes/kubectl"
-specifiers = ["latest"]
-
-[tools.kubectl."platforms.linux-x64"]
-checksum = "sha256:65691ff77eb6fa44c908b77a1082c9f092c3b9733b5cefabec0d1104890e21a8"
-url = "https://dl.k8s.io/v1.37.1/bin/linux/amd64/kubectl"
-
 [[tools.kustomize]]
 version = "5.7.0"
 backend = "aqua:kubernetes-sigs/kustomize"
@@ -935,17 +926,6 @@ url_api = "https://api.github.com/repos/getsops/sops/releases/assets/376249984"
 checksum = "sha256:5e777b1854ab2a6271d8f66375970e1fe3eea838251c309de151d16a2bdf13a2"
 url = "https://github.com/getsops/sops/releases/download/v3.12.2/sops-v3.12.2.amd64.exe"
 url_api = "https://api.github.com/repos/getsops/sops/releases/assets/376250000"
-
-[[tools.sops]]
-version = "3.13.3"
-backend = "aqua:getsops/sops"
-specifiers = ["latest"]
-
-[tools.sops."platforms.linux-x64"]
-checksum = "sha256:e5bec3346a873ae91d871550f3e698c1aad962aff462a080e40f25fde17fef6b"
-url = "https://github.com/getsops/sops/releases/download/v3.13.3/sops-v3.13.3.linux.amd64"
-url_api = "https://api.github.com/repos/getsops/sops/releases/assets/486808201"
-provenance = "cosign"
 
 [[tools.vault]]
 version = "1.21.2"

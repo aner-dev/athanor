@@ -8,14 +8,19 @@ variable "bootstrap_revision" {
   description = "Bump this number to force re-execution of the bootstrap job."
 }
 
-variable "known_hosts" {
+variable "forgejo_owner" {
   type        = string
-  description = "Public SSH host key fingerprint for codeberg.org."
+  description = "Forgejo user or organization that owns the homelab repository."
 }
 
-variable "codeberg_repo_id" {
-  type        = number
-  description = "Numeric internal ID of the Codeberg repository."
+variable "forgejo_repo" {
+  type        = string
+  description = "Forgejo repository containing the homelab GitOps configuration."
+}
+
+variable "forgejo_known_hosts" {
+  type        = string
+  description = "Verified SSH known_hosts entry for forgejo.athanor.local."
 }
 
 variable "age_private_key" {
@@ -26,7 +31,5 @@ variable "age_private_key" {
 
 variable "instance_yaml_path" {
   type        = string
-  description = "Absolute or relative path to the flux-instance.yaml manifest."
+  description = "Path to the FluxInstance manifest."
 }
-
-

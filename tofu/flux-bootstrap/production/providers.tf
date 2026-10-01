@@ -10,7 +10,7 @@ provider "helm" {
   }
 }
 
-provider "gitea" {
-  base_url = "https://codeberg.org"
-  token    = var.codeberg_token
+provider "forgejo" {
+  host      = "https://forgejo.athanor.local"
+  api_token = var.forgejo_api_token
 }

@@ -3,10 +3,12 @@ module "flux_bootstrap" {
 
   environment        = "production"
   bootstrap_revision = var.bootstrap_revision
-  known_hosts        = var.known_hosts
-  codeberg_repo_id   = var.codeberg_repo_id
-  age_private_key    = var.age_private_key
 
-  # Paths computed relative to the execution root (production/)
+  forgejo_owner       = var.forgejo_owner
+  forgejo_repo        = var.forgejo_repo
+  forgejo_known_hosts = var.forgejo_known_hosts
+
+  age_private_key = var.age_private_key
+
   instance_yaml_path = "${path.module}/../../../clusters/athanor/flux-system/flux-instance.yaml"
 }

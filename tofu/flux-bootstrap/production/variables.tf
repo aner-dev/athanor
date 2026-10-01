@@ -17,34 +17,30 @@ variable "bootstrap_revision" {
   description = "Bump this number to force re-execution of the bootstrap job."
 }
 
-variable "known_hosts" {
+variable "forgejo_owner" {
   type        = string
-  default     = "codeberg.org ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIIVIC02vnjFyL+I4RHfvIGNtOgJMe769VTF1VR4EB3ZB"
-  description = "Public SSH host key fingerprint for codeberg.org to prevent MITM attacks."
+  default     = "forgejo_admin"
+  description = "Forgejo user or organization that owns the homelab repository."
 }
 
-variable "codeberg_owner" {
+variable "forgejo_repo" {
   type        = string
-  default     = "aner" # Change this to your Codeberg username/org
-  description = "Codeberg user or organization that owns the target repository."
+  default     = "athanor"
+  description = "Forgejo repository containing the homelab GitOps configuration."
 }
 
-variable "codeberg_repo" {
-  type        = string
-  default     = "homelab"
-  description = "Target repository name for the homelab cluster."
+variable "forgejo_known_hosts" {
+  type = string
+
+  default = "[forgejo.athanor.local]:2222 ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAACAQCzuLGD+jfc2rzxEeUeLT8UQeVn3pQd0SWnJETRzvQc33Alhhi5SjmFGQ+o5dou4Y1YbYBF50ublighBroOFxpUFX0pgzqDxyF4ez2cFIXmSDASLotAMG5wzJXZSdzgycfN0Ldd9pjX7bxyBHmVNiToDCARU2hsqmK3h91XDURIvkf9Tw+4738z75CWWcow0IE7leafiRpbGDMqMSYgFvX6T5C3hDQQI9+hoSTHZNVP0B0mrtPucQWlCPIUwRe5blXtTMJGdYNACw5jNvTIfHwmf16Ua6H28dDJeKU0+h2ngLaHO1O2Vw4LBdjKEaX2nnfZZwDeKWaOfj69uTfiSe37lFnQIggTr7Vlq0ZE/oxAskO68yoLqXby37VH/kWV++0DGZg+o4twMmJb/x4Vn3oILTHR24RWDhTf5Cd2CfM8K5DKV5F1D+hPRVa5pZfs+DCfy3M18uRqF0qM2nPg49GlIK5AEyJOtrdAvi0eaWDL0kHrZVgooSuXhz1tB/xZ/oA5Qg0JbWYTefVu9WwtDuCL5ZQVxMDW6u/+f9l38YrIkCmMeJ54n+4gBvAPuip/3D+e/5bZ+spDfiekwFpBBaIAvP1TzaZ45flJWkIQU3Fi2pUdco+Fkagt5LWUOQmEDU6EXQ6NmFO8fcUdJYa/kATmapLzDRmoEDs30Qjs+89HSw=="
+
+  description = "Verified SSH known_hosts entry for Forgejo SSH on forgejo.athanor.local:2222."
 }
 
-variable "codeberg_repo_id" {
-  type        = number
-  default     = 1192539
-  description = "Numeric internal ID of the Codeberg repository."
-}
-
-variable "codeberg_token" {
+variable "forgejo_api_token" {
   type        = string
   sensitive   = true
-  description = "Codeberg Personal Access Token with repository write access."
+  description = "Forgejo API token used by OpenTofu to manage the Flux deploy key."
 }
 
 variable "age_private_key" {

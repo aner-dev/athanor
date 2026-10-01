@@ -495,6 +495,32 @@ checksum = "sha256:1a23053bf9abbedbdac07237f5c6ae9b0da0bcb77ddbd103faa99839c6a7f
 url = "https://github.com/fluxcd/flux2/releases/download/v2.9.5/flux_2.9.5_windows_amd64.zip"
 url_api = "https://api.github.com/repos/fluxcd/flux2/releases/assets/538282898"
 
+[[tools."forgejo:forgejo-contrib/forgejo-cli"]]
+version = "0.6.0"
+backend = "forgejo:forgejo-contrib/forgejo-cli"
+specifiers = ["0.6.0"]
+
+[tools."forgejo:forgejo-contrib/forgejo-cli"."platforms.linux-arm64"]
+url = "https://codeberg.org/forgejo-contrib/forgejo-cli/releases/download/v0.6.0/forgejo-cli-aarch64-linux.tar.gz"
+url_api = "https://codeberg.org/attachments/fe5494bf-207b-479a-a617-63bf05d49ed4"
+
+[tools."forgejo:forgejo-contrib/forgejo-cli"."platforms.linux-arm64-musl"]
+url = "https://codeberg.org/forgejo-contrib/forgejo-cli/releases/download/v0.6.0/forgejo-cli-aarch64-linux.tar.gz"
+url_api = "https://codeberg.org/attachments/fe5494bf-207b-479a-a617-63bf05d49ed4"
+
+[tools."forgejo:forgejo-contrib/forgejo-cli"."platforms.linux-x64"]
+checksum = "blake3:f905e9f10e814b4f61737e9a95a5f16ae7f8f784dc19da488edf3a4f292d8502"
+url = "https://codeberg.org/forgejo-contrib/forgejo-cli/releases/download/v0.6.0/forgejo-cli-x86_64-linux.tar.gz"
+url_api = "https://codeberg.org/attachments/f3ec0b2c-c4b8-4446-9df8-dee3b391fddd"
+
+[tools."forgejo:forgejo-contrib/forgejo-cli"."platforms.linux-x64-musl"]
+url = "https://codeberg.org/forgejo-contrib/forgejo-cli/releases/download/v0.6.0/forgejo-cli-x86_64-linux.tar.gz"
+url_api = "https://codeberg.org/attachments/f3ec0b2c-c4b8-4446-9df8-dee3b391fddd"
+
+[tools."forgejo:forgejo-contrib/forgejo-cli"."platforms.windows-x64"]
+url = "https://codeberg.org/forgejo-contrib/forgejo-cli/releases/download/v0.6.0/forgejo-cli-x86_64-windows.zip"
+url_api = "https://codeberg.org/attachments/aeb68383-ee03-4806-9f50-cd7fb2c41ac0"
+
 [[tools."github:cilium/hubble"]]
 version = "1.19.4"
 backend = "github:cilium/hubble"
@@ -570,6 +596,46 @@ url = "https://get.helm.sh/helm-v3.16.4-darwin-amd64.tar.gz"
 [tools.helm."platforms.windows-x64"]
 checksum = "sha256:dec23eda34e825ba4e35b4eef416c580d616d98463cc8bd5d3c208a1d6b15b6e"
 url = "https://get.helm.sh/helm-v3.16.4-windows-amd64.tar.gz"
+
+[[tools.herdr]]
+version = "0.9.3"
+backend = "aqua:herdrdev/herdr"
+specifiers = ["0.9.3"]
+
+[tools.herdr."platforms.linux-arm64"]
+checksum = "sha256:4de7aa3e25678812e92960de64f7c2aaa1bca1f0f80a3c5e559837e231e1f5c0"
+url = "https://github.com/herdrdev/herdr/releases/download/v0.9.3/herdr-linux-aarch64"
+url_api = "https://api.github.com/repos/herdrdev/herdr/releases/assets/599036386"
+
+[tools.herdr."platforms.linux-arm64-musl"]
+checksum = "sha256:4de7aa3e25678812e92960de64f7c2aaa1bca1f0f80a3c5e559837e231e1f5c0"
+url = "https://github.com/herdrdev/herdr/releases/download/v0.9.3/herdr-linux-aarch64"
+url_api = "https://api.github.com/repos/herdrdev/herdr/releases/assets/599036386"
+
+[tools.herdr."platforms.linux-x64"]
+checksum = "sha256:18a8dc65f1c2fa485884344356dea1cfd911c6f06cf46fa78e193f4087f4dba7"
+url = "https://github.com/herdrdev/herdr/releases/download/v0.9.3/herdr-linux-x86_64"
+url_api = "https://api.github.com/repos/herdrdev/herdr/releases/assets/599036383"
+
+[tools.herdr."platforms.linux-x64-musl"]
+checksum = "sha256:18a8dc65f1c2fa485884344356dea1cfd911c6f06cf46fa78e193f4087f4dba7"
+url = "https://github.com/herdrdev/herdr/releases/download/v0.9.3/herdr-linux-x86_64"
+url_api = "https://api.github.com/repos/herdrdev/herdr/releases/assets/599036383"
+
+[tools.herdr."platforms.macos-arm64"]
+checksum = "sha256:5173a3e0ae42d5d1ab7ebfa5d5e6329f7c3d23f8e1a3677c7ce3231da2884157"
+url = "https://github.com/herdrdev/herdr/releases/download/v0.9.3/herdr-macos-aarch64"
+url_api = "https://api.github.com/repos/herdrdev/herdr/releases/assets/599036381"
+
+[tools.herdr."platforms.macos-x64"]
+checksum = "sha256:db62d548ff3e832b087a96b1894a08d26be3905f1830309cd556783f215d4054"
+url = "https://github.com/herdrdev/herdr/releases/download/v0.9.3/herdr-macos-x86_64"
+url_api = "https://api.github.com/repos/herdrdev/herdr/releases/assets/599036385"
+
+[tools.herdr."platforms.windows-x64"]
+checksum = "sha256:c75b1fa49f7a3ba4b8b11789912a6147e4214a3b6fd3556d0f80076c8887d795"
+url = "https://github.com/herdrdev/herdr/releases/download/v0.9.3/herdr-windows-x86_64.zip"
+url_api = "https://api.github.com/repos/herdrdev/herdr/releases/assets/599036387"
 
 [[tools.jq]]
 version = "1.8.1"
@@ -656,33 +722,9 @@ version = "1.37.1"
 backend = "aqua:kubernetes/kubernetes/kubectl"
 specifiers = ["latest"]
 
-[tools.kubectl."platforms.linux-arm64"]
-checksum = "sha256:ff749f4b78d9c4f1ec87307df9b50119ed819e2094aa9810cb9acffc3286c8c7"
-url = "https://dl.k8s.io/v1.37.1/bin/linux/arm64/kubectl"
-
-[tools.kubectl."platforms.linux-arm64-musl"]
-checksum = "sha256:ff749f4b78d9c4f1ec87307df9b50119ed819e2094aa9810cb9acffc3286c8c7"
-url = "https://dl.k8s.io/v1.37.1/bin/linux/arm64/kubectl"
-
 [tools.kubectl."platforms.linux-x64"]
 checksum = "sha256:65691ff77eb6fa44c908b77a1082c9f092c3b9733b5cefabec0d1104890e21a8"
 url = "https://dl.k8s.io/v1.37.1/bin/linux/amd64/kubectl"
-
-[tools.kubectl."platforms.linux-x64-musl"]
-checksum = "sha256:65691ff77eb6fa44c908b77a1082c9f092c3b9733b5cefabec0d1104890e21a8"
-url = "https://dl.k8s.io/v1.37.1/bin/linux/amd64/kubectl"
-
-[tools.kubectl."platforms.macos-arm64"]
-checksum = "sha256:fd65982c97ddad3106754b69ffa196d0e543aa591930ae52aed1adfb92f8c77f"
-url = "https://dl.k8s.io/v1.37.1/bin/darwin/arm64/kubectl"
-
-[tools.kubectl."platforms.macos-x64"]
-checksum = "sha256:6851381c486ff6edd691623e3d65c87cb9a5b02887ff8fbbb38d8a031b748387"
-url = "https://dl.k8s.io/v1.37.1/bin/darwin/amd64/kubectl"
-
-[tools.kubectl."platforms.windows-x64"]
-checksum = "sha256:14b93c4916a6f37a06fbc1f46b0a1d2404c4f9741be09f00d6caf8af3b05f1d3"
-url = "https://dl.k8s.io/v1.37.1/bin/windows/amd64/kubectl.exe"
 
 [[tools.kustomize]]
 version = "5.7.0"
@@ -764,45 +806,55 @@ checksum = "sha256:2cf504355d9c0d4bdf9fbb209b81c5fc4b441cc32af23b26f0220fe08c565
 url = "https://github.com/opentofu/opentofu/releases/download/v1.11.4/tofu_1.11.4_windows_amd64.tar.gz"
 url_api = "https://api.github.com/repos/opentofu/opentofu/releases/assets/343855748"
 
+[[tools.oras]]
+version = "1.3.4"
+backend = "aqua:oras-project/oras"
+specifiers = ["1.3.4"]
+
+[tools.oras."platforms.linux-arm64"]
+checksum = "sha256:15702c6e3a4a56a8bd8ac5c17efdbcab56d9bada661ccbcf017f5b10c1d89399"
+url = "https://github.com/oras-project/oras/releases/download/v1.3.4/oras_1.3.4_linux_arm64.tar.gz"
+url_api = "https://api.github.com/repos/oras-project/oras/releases/assets/532778558"
+
+[tools.oras."platforms.linux-arm64-musl"]
+checksum = "sha256:15702c6e3a4a56a8bd8ac5c17efdbcab56d9bada661ccbcf017f5b10c1d89399"
+url = "https://github.com/oras-project/oras/releases/download/v1.3.4/oras_1.3.4_linux_arm64.tar.gz"
+url_api = "https://api.github.com/repos/oras-project/oras/releases/assets/532778558"
+
+[tools.oras."platforms.linux-x64"]
+checksum = "sha256:f27adb935022d94df8dc77719c322dda592c78a0d57a6f7dcdd8d900b248c454"
+url = "https://github.com/oras-project/oras/releases/download/v1.3.4/oras_1.3.4_linux_amd64.tar.gz"
+url_api = "https://api.github.com/repos/oras-project/oras/releases/assets/532778544"
+
+[tools.oras."platforms.linux-x64-musl"]
+checksum = "sha256:f27adb935022d94df8dc77719c322dda592c78a0d57a6f7dcdd8d900b248c454"
+url = "https://github.com/oras-project/oras/releases/download/v1.3.4/oras_1.3.4_linux_amd64.tar.gz"
+url_api = "https://api.github.com/repos/oras-project/oras/releases/assets/532778544"
+
+[tools.oras."platforms.macos-arm64"]
+checksum = "sha256:217761a9500242ff473de8656b5aca21136ff39e17e9e61fd8936bbfd902704c"
+url = "https://github.com/oras-project/oras/releases/download/v1.3.4/oras_1.3.4_darwin_arm64.tar.gz"
+url_api = "https://api.github.com/repos/oras-project/oras/releases/assets/532778559"
+
+[tools.oras."platforms.macos-x64"]
+checksum = "sha256:5e964f3d5a36eb9499a9d3e252a86b09e7adf3e6f6447eec56fd249c6702af7e"
+url = "https://github.com/oras-project/oras/releases/download/v1.3.4/oras_1.3.4_darwin_amd64.tar.gz"
+url_api = "https://api.github.com/repos/oras-project/oras/releases/assets/532778545"
+
+[tools.oras."platforms.windows-x64"]
+checksum = "sha256:ffdb6aa40267686b5d507da1f21a57fc502a9a7c86b90c54557d335644c99dbd"
+url = "https://github.com/oras-project/oras/releases/download/v1.3.4/oras_1.3.4_windows_amd64.zip"
+url_api = "https://api.github.com/repos/oras-project/oras/releases/assets/532778547"
+
 [[tools.podman]]
-version = "5.8.7"
+version = "6.1.3"
 backend = "github:podman-container-tools/podman"
 specifiers = ["latest"]
 
-[tools.podman."platforms.linux-arm64"]
-checksum = "sha256:0d39ac7ea273f9b165bc34a09be2f5017bf7a11a869c015ca9423aea87a78fe1"
-url = "https://github.com/podman-container-tools/podman/releases/download/v5.8.7/podman-remote-static-linux_arm64.tar.gz"
-url_api = "https://api.github.com/repos/podman-container-tools/podman/releases/assets/568518046"
-
-[tools.podman."platforms.linux-arm64-musl"]
-checksum = "sha256:0d39ac7ea273f9b165bc34a09be2f5017bf7a11a869c015ca9423aea87a78fe1"
-url = "https://github.com/podman-container-tools/podman/releases/download/v5.8.7/podman-remote-static-linux_arm64.tar.gz"
-url_api = "https://api.github.com/repos/podman-container-tools/podman/releases/assets/568518046"
-
 [tools.podman."platforms.linux-x64"]
-checksum = "sha256:01b5ac597de2f7d55a7d52ba82c8e59df9e90355c5331849d6b7dbecf2345e7e"
-url = "https://github.com/podman-container-tools/podman/releases/download/v5.8.7/podman-remote-static-linux_amd64.tar.gz"
-url_api = "https://api.github.com/repos/podman-container-tools/podman/releases/assets/568518045"
-
-[tools.podman."platforms.linux-x64-musl"]
-checksum = "sha256:01b5ac597de2f7d55a7d52ba82c8e59df9e90355c5331849d6b7dbecf2345e7e"
-url = "https://github.com/podman-container-tools/podman/releases/download/v5.8.7/podman-remote-static-linux_amd64.tar.gz"
-url_api = "https://api.github.com/repos/podman-container-tools/podman/releases/assets/568518045"
-
-[tools.podman."platforms.macos-arm64"]
-checksum = "sha256:160ea18e230ac88b0baeb127ac155b40db6036e3b6376d4c4a0fdde4ceec6857"
-url = "https://github.com/podman-container-tools/podman/releases/download/v5.8.7/podman-remote-release-darwin_arm64.zip"
-url_api = "https://api.github.com/repos/podman-container-tools/podman/releases/assets/568518021"
-
-[tools.podman."platforms.macos-x64"]
-checksum = "sha256:4d69d9cbea91c65631c0e58b5a32d28014a44b1ef0503d33c571fd1e449c94c9"
-url = "https://github.com/podman-container-tools/podman/releases/download/v5.8.7/podman-remote-release-darwin_amd64.zip"
-url_api = "https://api.github.com/repos/podman-container-tools/podman/releases/assets/568518012"
-
-[tools.podman."platforms.windows-x64"]
-checksum = "sha256:cee22eaea96b591ed72a43a1413c3266e046bbc7d058b513b4d2c6be33c59c76"
-url = "https://github.com/podman-container-tools/podman/releases/download/v5.8.7/podman-remote-release-windows_amd64.zip"
-url_api = "https://api.github.com/repos/podman-container-tools/podman/releases/assets/568518022"
+checksum = "sha256:23ee4f71873810a864389b78ffe0d7536296432bb96d0c2acfbbfc7d50ee9c1b"
+url = "https://github.com/podman-container-tools/podman/releases/download/v6.1.3/podman-remote-static-linux_amd64.tar.gz"
+url_api = "https://api.github.com/repos/podman-container-tools/podman/releases/assets/598558263"
 
 [[tools.regctl]]
 version = "0.11.2"
@@ -889,46 +941,10 @@ version = "3.13.3"
 backend = "aqua:getsops/sops"
 specifiers = ["latest"]
 
-[tools.sops."platforms.linux-arm64"]
-checksum = "sha256:53b0abacd38ef1b12a66d6c100956691b9cefce018d91f81e73ddf7438b94d77"
-url = "https://github.com/getsops/sops/releases/download/v3.13.3/sops-v3.13.3.linux.arm64"
-url_api = "https://api.github.com/repos/getsops/sops/releases/assets/486808229"
-provenance = "cosign"
-
-[tools.sops."platforms.linux-arm64-musl"]
-checksum = "sha256:53b0abacd38ef1b12a66d6c100956691b9cefce018d91f81e73ddf7438b94d77"
-url = "https://github.com/getsops/sops/releases/download/v3.13.3/sops-v3.13.3.linux.arm64"
-url_api = "https://api.github.com/repos/getsops/sops/releases/assets/486808229"
-provenance = "cosign"
-
 [tools.sops."platforms.linux-x64"]
 checksum = "sha256:e5bec3346a873ae91d871550f3e698c1aad962aff462a080e40f25fde17fef6b"
 url = "https://github.com/getsops/sops/releases/download/v3.13.3/sops-v3.13.3.linux.amd64"
 url_api = "https://api.github.com/repos/getsops/sops/releases/assets/486808201"
-provenance = "cosign"
-
-[tools.sops."platforms.linux-x64-musl"]
-checksum = "sha256:e5bec3346a873ae91d871550f3e698c1aad962aff462a080e40f25fde17fef6b"
-url = "https://github.com/getsops/sops/releases/download/v3.13.3/sops-v3.13.3.linux.amd64"
-url_api = "https://api.github.com/repos/getsops/sops/releases/assets/486808201"
-provenance = "cosign"
-
-[tools.sops."platforms.macos-arm64"]
-checksum = "sha256:b97c0d434aab577dc40310e8d22ff9e45eef4c80638ab978daae9b4681c59286"
-url = "https://github.com/getsops/sops/releases/download/v3.13.3/sops-v3.13.3.darwin.arm64"
-url_api = "https://api.github.com/repos/getsops/sops/releases/assets/486808198"
-provenance = "cosign"
-
-[tools.sops."platforms.macos-x64"]
-checksum = "sha256:42162d5cef10b74fcf80a045a70e658d7ce6e63d6ea1be6f347e44015714468d"
-url = "https://github.com/getsops/sops/releases/download/v3.13.3/sops-v3.13.3.darwin.amd64"
-url_api = "https://api.github.com/repos/getsops/sops/releases/assets/486808228"
-provenance = "cosign"
-
-[tools.sops."platforms.windows-x64"]
-checksum = "sha256:a4a9a398858fe8b2ef72d9686d930bf7c5cece9be74ad83ac3b53cfdd70e6b1c"
-url = "https://github.com/getsops/sops/releases/download/v3.13.3/sops-v3.13.3.amd64.exe"
-url_api = "https://api.github.com/repos/getsops/sops/releases/assets/486808200"
 provenance = "cosign"
 
 [[tools.vault]]
@@ -963,6 +979,16 @@ url = "https://releases.hashicorp.com/vault/1.21.2/vault_1.21.2_darwin_amd64.zip
 [tools.vault."platforms.windows-x64"]
 checksum = "sha256:6a472e84197fc5db3ed08c6ac2278ff176d133ddefa80d298919cff02c33d945"
 url = "https://releases.hashicorp.com/vault/1.21.2/vault_1.21.2_windows_amd64.zip"
+
+[[tools.worktrunk]]
+version = "0.8.0"
+backend = "aqua:max-sixty/worktrunk"
+specifiers = ["0.8.0"]
+
+[tools.worktrunk."platforms.linux-x64"]
+checksum = "sha256:8f1ee6a2f61ec03852737322523c8e314c6fe728dd1ca11efe2f0c313973caf1"
+url = "https://github.com/max-sixty/worktrunk/releases/download/v0.8.0/worktrunk-x86_64-unknown-linux-musl.tar.xz"
+url_api = "https://api.github.com/repos/max-sixty/worktrunk/releases/assets/334615969"
 
 [[tools.yazi]]
 version = "26.1.22"

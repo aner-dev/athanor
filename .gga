@@ -40,7 +40,9 @@ RULES_FILE="AGENTS.md"
 
 # Strict mode: fail if AI response is ambiguous
 # Default: true
-STRICT_MODE="true"
+# Homelab: false — agentic providers interleave tool transcripts that push the
+# verdict past the parser's 30-line window. Explicit FAILED still blocks.
+STRICT_MODE="false"
 
 # Timeout in seconds for AI provider response
 # Default: 300 (5 minutes)

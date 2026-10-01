@@ -1,0 +1,12 @@
+{
+  "$schema": "https://opencode.ai/tui.json",
+  "plugin": [
+    "opencode-agents-monitor",
+    [
+      "opencode-timeline@latest",
+      {
+        "enabled": true
+      }
+    ]
+  ]
+}

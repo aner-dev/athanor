@@ -64,7 +64,7 @@ spec:
 apiVersion: "cilium.io/v2"
 kind: CiliumNetworkPolicy
 metadata:
-  name: flux-bootstrap-operator-policy -security-rules
+  name: flux-bootstrap-operator-policy
   namespace: flux-operator-bootstrap
 spec:
   description: "Zero-trust kube-apiserver egress permission for flux-bootstrap-operator Job"

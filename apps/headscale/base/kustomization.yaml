@@ -1,0 +1,16 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: headscale-system
+
+resources:
+  - namespace.yaml
+  - headscale-server.yaml
+  - headscale-user.yaml
+
+labels:
+  - includeSelectors: false
+    pairs:
+      app.kubernetes.io/name: headscale
+      app.kubernetes.io/part-of: headscale
+      athanor.io/delivery-method: gitops

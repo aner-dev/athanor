@@ -2,6 +2,8 @@
 redactions = ["*_TOKEN", "*_SECRET", "*_KEY"]
 
 [settings]
+lockfile = true
+
 [settings.sops]
 age_key_file = "~/.config/sops/age/keys.txt"
 
@@ -19,16 +21,16 @@ regctl = "0.11.2"
 sops = "3.12.2"
 act = "0.2.84"
 dive = "0.13.1"
-flux2 = "latest"
+flux2 = "2.9.5"
 yazi = "26.1.22"
-atuin = "latest"
+atuin = "18.23.0"
 "aqua:ast-grep/ast-grep" = "0.42.0"
 "aqua:BurntSushi/ripgrep" = "15.1.0"
-"aqua:google/go-containerregistry" = "latest"
-"aqua:alexpasmantier/television" = "latest"
-"github:cilium/hubble" = "latest"
-"aqua:go-task/task" = "latest"
-"aqua:charmbracelet/glow" = "latest"
+"aqua:google/go-containerregistry" = "0.22.1"
+"aqua:alexpasmantier/television" = "0.15.9"
+"github:cilium/hubble" = "1.19.4"
+"aqua:go-task/task" = "3.53.1"
+"aqua:charmbracelet/glow" = "3.0.0"
 
 # Environment
 [env]
@@ -46,22 +48,25 @@ TF_VAR_transit_openbao_addr = "http://127.0.0.1:8201"
 # OpenBao Token (Sourced from local .env file)
 # VAULT_TOKEN = "{{env.OPENBAO_ROOT_TOKEN}}"
 # OpenBao / Vault Authentication
-VAULT_TOKEN = "{{env.OPENBAO_ROOT_TOKEN}}"
-BAO_TOKEN = "{{env.OPENBAO_ROOT_TOKEN}}"
-
-# Environment variables matching OpenTofu input variables
-TF_VAR_openbao_token = "{{env.OPENBAO_ROOT_TOKEN}}"
-TF_VAR_transit_openbao_token = "{{env.TRANSIT_OPENBAO_ROOT_TOKEN}}"
-
+# VAULT_TOKEN = "{{env.OPENBAO_ROOT_TOKEN}}"
+# BAO_TOKEN = "{{env.OPENBAO_ROOT_TOKEN}}"
+#
+# # Environment variables matching OpenTofu input variables
+# TF_VAR_openbao_token = "{{env.OPENBAO_ROOT_TOKEN}}"
+# TF_VAR_transit_openbao_token = "{{env.TRANSIT_OPENBAO_ROOT_TOKEN}}"
+#
 # OpenTofu Local Secrets Injection - SCOPED TO FLUX AGE KEY
 TF_VAR_age_private_key = "{{ read_file(path=xdg_config_home ~ '/sops/age/flux-operator-athanor.txt') }}"
 # NOTE: removed `get_env`, it's unnecessary
 
 # Mise loads `homelab/.env` automatically via `_.file` above!
-# Simply pass or alias them directly:
-TF_VAR_codeberg_token = "{{env.CODEBERG_TOKEN}}"
-GITEA_TOKEN = "{{env.CODEBERG_TOKEN}}"
-
+# # Normal Flux bootstrap → Forgejo
+# TF_VAR_forgejo_api_token = "{{env.FORGEJO_TOFU_BOOTSTRAP_TOKEN}}"
+#
+# # Break-glass Flux recovery → Codeberg
+# TF_VAR_codeberg_token = "{{env.CODEBERG_TOKEN}}"
+# GITEA_TOKEN = "{{env.CODEBERG_TOKEN}}"
+#
 # mise tasks
 
 # ------------------------------------------------------------------------------
@@ -113,11 +118,33 @@ run = "tofu -chdir=tofu/openbao/production apply -auto-approve"
 description = "Format all OpenTofu files recursively"
 run = "tofu -chdir=tofu fmt -recursive"
 
+## -- Codeberg Recovery Tofu Module Tasks --
+
+[tasks."tofu:codeberg:init"]
+description = "Initialize Codeberg recovery OpenTofu module"
+run = "tofu -chdir=tofu/codeberg-recovery init"
+
+[tasks."tofu:codeberg:plan"]
+description = "Plan Codeberg recovery OpenTofu module"
+run = "tofu -chdir=tofu/codeberg-recovery plan"
+
+[tasks."tofu:codeberg:apply"]
+description = "Apply Codeberg recovery OpenTofu module"
+run = "tofu -chdir=tofu/codeberg-recovery apply -auto-approve"
+
 # -- KeepassXC credentials fetching --
+
+# -- Forgejo PATs --
+
 # -- Podman Forgejo PAT for forgejo container registry (`podman login forgejo.athanor.local`)
 [tasks."podman:login"]
 description = "Authenticate Podman against local Forgejo registry"
 file = "mise/tasks/cluster/podman-login-forgejo"
+
+# -- Buildctl Forgejo PAT for forgejo container registry (`buildctl login forgejo.athanor.local`)
+[tasks."buildctl:login"]
+description = "Authenticate Buildctl against local Forgejo registry"
+file = "mise/tasks/cluster/buildctl-login-forgejo"
 
 # ------------------------------------------------------------------------------
 # Security & OpenBao Management

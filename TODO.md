@@ -1,3 +1,18 @@
+# AI skills 
+## keepassxc-secrettool
+- [ ] create `keepassxc-secrettool` SKILL.md 
+## chezmoi dotfiles `SKILL.md`
+- [ ] have `Gentleman` agent doing changes automatically upon `chezmoi cd` directory
+## testing 
+- learn, think & define a testing standard for the homelab
+
+# rustfs s3 backend in `tofu/openbao/`
+- enable s3 backend for `.tfstate` data in `tofu/openbao/`
+# AI performance (gentleman programming approaches)
+- "medi tu piso"
+- measure tokens, system prompt, MCP, etc; from where I'm starting in the AI session
+## switch from `opencode` to `gentle-shell` (pay API key chinese)
+
 # longhorn backup logic & `VolumeSnapshot` for stateful workloads
 - [ ] pending 
 # homelab future improvements & ideas 

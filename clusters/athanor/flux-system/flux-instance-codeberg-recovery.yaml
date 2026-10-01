@@ -1,0 +1,49 @@
+apiVersion: fluxcd.controlplane.io/v1
+kind: FluxInstance
+metadata:
+  name: flux
+  namespace: flux-system
+
+spec:
+  distribution:
+    version: "2.9.1"
+    registry: "ghcr.io/fluxcd"
+
+  sync:
+    kind: GitRepository
+    url: "ssh://git@codeberg.org/aner/homelab.git"
+    ref: "refs/heads/main"
+    path: "clusters/athanor"
+    pullSecret: "flux-system-codeberg-recovery"
+
+  components:
+    - source-controller
+    - kustomize-controller
+    - helm-controller
+    - notification-controller
+    - image-reflector-controller
+    - image-automation-controller
+    - source-watcher
+
+  cluster:
+    type: kubernetes
+    size: small
+    multitenant: false
+    networkPolicy: false
+    domain: "cluster.local"
+
+  storage:
+    class: "local-path-"
+    size: "5Gi"
+
+  migrateResources: true
+
+  commonMetadata:
+    labels:
+      app.kubernetes.io/part-of: "flux-system"
+      app.kubernetes.io/instance: "flux"
+      athanor.io/role: "gitops-engine"
+      athanor.io/environment: "production"
+      athanor.io/criticality: "tier-1"
+      athanor.io/owner: "aner"
+      athanor.io/network-zone: "infra"

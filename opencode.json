@@ -6,7 +6,7 @@
 			"description": "Freeform exploration fallback agent",
 			"hidden": true,
 			"mode": "subagent",
-			"model": "opencode/mimo-v2.6-flash-free",
+			"model": "opencode/muse-spark-1.3-contributor-free",
 			"permission": {
 				"bash": "deny",
 				"edit": "deny",
@@ -21,7 +21,7 @@
 			"description": "General unstructured queries and auxiliary fallback tasks",
 			"hidden": true,
 			"mode": "subagent",
-			"model": "opencode/mimo-v2.6-flash-free",
+			"model": "opencode/muse-spark-1.3-contributor-free",
 			"permission": {
 				"task": "deny"
 			},
@@ -32,7 +32,7 @@
 			"__managed_by": "gentle-ai/sdd",
 			"description": "Gentle AI SDD Orchestrator - coordinates sub-agents, never does work inline",
 			"mode": "primary",
-			"model": "opencode/mimo-v2.6-flash-free",
+			"model": "opencode/muse-spark-1.3-contributor-free",
 			"permission": {
 				"doom_loop": "deny",
 				"edit": {

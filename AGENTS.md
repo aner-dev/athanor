@@ -46,16 +46,13 @@ Single-node homelab. No SLA, no on-call, no production traffic.
 - **Never apply, reconcile, or commit.** Prepare changes for user review only. `kubectl apply`, `flux reconcile`, `tofu apply`, and `git commit` are human decisions.
 - **Stay inside this repo.** Outside paths only when explicitly named by the user, and read-only unless requested otherwise.
 - **Ask before destructive operations.** Any command that deletes, prunes, or overwrites requires explicit user confirmation.
+- **Worktrees are human-only.** Never run `wt switch`, `wt merge`, `wt remove`,
+  or `git worktree` commands. Work inside the worktree the user provides.
 
-### Worktree Policy
-
-- **Human-only**: `wt switch --create`, `wt merge`, `wt remove`. These operations change repository topology and are the user's decision.
-- **Agent-allowed**: Commits, pushes, PR creation inside an existing worktree.
-- **Isolation**: If you need a new worktree, ask the user. Do not run `wt switch` or any command that alters the repository's worktree topology.
 
 ## Skill Loading
 
-Skills are loaded on demand. The `<available_skills>` block in the system prompt is authoritative.
+Skills are loaded on demand. The `<available_skills>` block in the *system prompt* is authoritative.
 
 **Repo-specific skills** live in `.opencode/skills/`. Load the matching `SKILL.md` BEFORE starting work when the task matches.
 
@@ -67,15 +64,21 @@ Skills are loaded on demand. The `<available_skills>` block in the system prompt
 
 **Global skills** (Gentle-AI ecosystem) are available automatically via the orchestrator. Do not duplicate them here.
 
-## Ecosystem References
 
-- **ADRs:** `docs/adr/README.md` — read relevant ADRs before proposing architectural changes.
+## References
+
+### ADRs
+The full index lives at `docs/adr/INDEX.md`. Domains:
+- **GitOps & Repository:** 001, 005, 007, 010, 030, 031, 038, 045
+- **Networking (Cilium):** 011, 022, 025, 026, 027, 037, 040, 041, 042, 044, 049, 050
+- **Storage:** 004, 012, 023, 039
+- **Security & Secrets:** 017, 018, 019, 021, 028, 029, 032, 035, 048
+- **Observability:** 016, 024, 036, 051, 052
+- **S3 / RustFS:** 034, 035, 047, 052
+
+Read the relevant ADRs before proposing architectural changes.
+
+### Other References
 - **Conventions:** `docs/conventions/` — naming, labels, file structure, manifest patterns.
 - **Guides:** `docs/guides/` — operational procedures (networking, secrets, storage, CI).
 - **TILs:** `docs/til/` — non-obvious learnings and gotchas.
-
-## Nested AGENTS.md
-
-A subtree may add a nested `AGENTS.md` only when its rules genuinely diverge from this file.
-
-On conflict, the nearest file to the edited path wins. Explicit user instructions in chat override everything.

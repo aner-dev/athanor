@@ -961,14 +961,15 @@ checksum = "sha256:6a472e84197fc5db3ed08c6ac2278ff176d133ddefa80d298919cff02c33d
 url = "https://releases.hashicorp.com/vault/1.21.2/vault_1.21.2_windows_amd64.zip"
 
 [[tools.worktrunk]]
-version = "0.8.0"
-backend = "aqua:max-sixty/worktrunk"
-specifiers = ["0.8.0"]
+version = "0.80.0"
+backend = "packslip:github.com/max-sixty/worktrunk"
+specifiers = ["0.80.0"]
 
 [tools.worktrunk."platforms.linux-x64"]
-checksum = "sha256:8f1ee6a2f61ec03852737322523c8e314c6fe728dd1ca11efe2f0c313973caf1"
-url = "https://github.com/max-sixty/worktrunk/releases/download/v0.8.0/worktrunk-x86_64-unknown-linux-musl.tar.xz"
-url_api = "https://api.github.com/repos/max-sixty/worktrunk/releases/assets/334615969"
+checksum = "sha256:532ce3ed5eecb1be274c925b5887f61671e2434a4ca2561b9a8ac9379dbba199"
+url = "https://github.com/max-sixty/worktrunk/releases/download/v0.80.0/worktrunk-x86_64-unknown-linux-musl.tar.xz"
+signer = "sigstore-oidc:https://github.com/max-sixty/worktrunk/.github/workflows/release.yaml"
+repository_ids = { repository = "1078528927", owner = "5635139" }
 
 [[tools.yazi]]
 version = "26.1.22"

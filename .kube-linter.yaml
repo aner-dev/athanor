@@ -1,0 +1,32 @@
+# kube-linter policy pilot (report-only, NO enforcement).
+# Curated in phase B (odd/tasks/kubelinter-policy-pilot.md): every exclusion
+# below is single-node noise or a false positive, each with a one-line reason.
+# Real hygiene gaps stay ENABLED as follow-up signal (see tracker).
+checks:
+  addAllBuiltIn: true
+  exclude:
+    - sorted-keys # style noise: repo orders keys semantically, fires on every manifest incl. CR envelopes (1050 findings, 86%).
+    - minimum-three-replicas # single-node cluster: replicas greater than 1 is pointless here.
+    - no-rolling-update-strategy # single-replica single-node: rolling strategy is moot.
+    - no-node-affinity # single-node cluster: node affinity is meaningless.
+    - restart-policy # false positive: flags empty restartPolicy on Deployments, which the API server defaults.
+    - non-isolated-pod # false positive: only honors native NetworkPolicy, repo isolates via CiliumNetworkPolicy (ADR-040).
+    - use-namespace # noise: namespaces injected by kustomize/Flux; Helm templates render namespaceless by convention.
+    - required-label-owner # opinionated default key: repo uses its own label taxonomy, not kube-linter's owner label.
+    - required-annotation-email # opinionated default key: repo tracks ownership via athanor.io/ annotations, not email.
+    - unset-cpu-requirements # single-node: no bin-packing pressure; tiny batch jobs and vendored CNI omit requests by design.
+    - unset-memory-requirements # single-node: no bin-packing pressure; tiny batch jobs and vendored CNI omit requests by design.
+    - dnsconfig-options # opinionated: cluster DNS defaults are fine on single-node; explicit dnsConfig adds nothing.
+    - env-value-from # false positive: secrets materialize at runtime via ExternalSecrets, unresolvable by static lint.
+    - read-secret-from-env-var # convention clash: env-based secret consumption is current repo convention; changing it is ADR-level, not pilot.
+    - writable-host-mount # vendored CNI by design: cilium DaemonSets require writable host mounts, not our manifests.
+    - sensitive-host-mounts # vendored CNI by design: cilium-agent mounts host paths to function, not our manifests.
+    - host-network # vendored CNI by design: cilium requires host networking, not our manifests.
+    - privileged-container # vendored CNI by design: cilium-agent requires privilege for eBPF/datapath, not our manifests.
+    - privilege-escalation-container # vendored CNI by design: cilium components require escalation for datapath, not our manifests.
+    - drop-net-raw-capability # vendored CNI by design: cilium-agent needs NET_RAW for networking, not our manifests.
+    - liveness-port # vendored chart artifact: cilium-envoy probe/port naming mismatch, not our manifests.
+    - readiness-port # vendored chart artifact: cilium-envoy probe/port naming mismatch, not our manifests.
+    - startup-port # vendored chart artifact: cilium-envoy probe/port naming mismatch, not our manifests.
+    - access-to-secrets # by design RBAC: vendored CNI operator needs secrets; check has no allowlist granularity for pilot.
+    - access-to-create-pods # by design RBAC: forgejo-runner spawns build pods; vendored cilium needs pod create; no allowlist granularity.

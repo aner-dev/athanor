@@ -40,3 +40,76 @@ If (1)+(3) yield near-zero lintable surface, STOP and report back instead of bui
 - `mise install --locked kube-linter` passes; drift `[]`.
 - No Flux/HelmRelease objects linted as workloads (scope respected).
 - Gating (CI fail on findings) explicitly NOT wired — later phase after B proves signal quality.
+
+## Findings (phase B, 2026-10-03, kube-linter 0.8.3, config `.kube-linter.yaml`)
+
+Harness: `scripts/validate-kubelinter.sh` exits 0 in all cases (report-only, findings are signal, nothing enforced).
+
+Counts before/after curation (fresh runs, same tree):
+
+| Metric | Before (zero exclusions) | After (25 exclusions) |
+|---|---|---|
+| Total findings | 1228 | 42 (noise removal 96.6%) |
+| PASS (clean inputs) | 50 | 281 |
+| FAIL (files with findings) | 239 | 8 (5 ours + 3 vendored cilium) |
+| SKIP HelmRelease | 23 | 23 (still skipped, never linted as workloads) |
+| SKIP kustomization.yaml | 130 | 130 |
+| Charts linted | 1 (cilium-1.19.1, 146 templates) | 1 |
+
+Per-check classification (verdict: keep-enabled-as-signal vs keep-excluded-as-noise):
+
+| Check | Count | Verdict | Reason |
+|---|---|---|---|
+| sorted-keys | 1050 | excluded-as-noise | Key-order style; repo orders keys semantically, fires on every manifest incl. CR envelopes. |
+| writable-host-mount | 19 | excluded-as-noise | Vendored CNI by design; cilium DaemonSets require writable host mounts, not our manifests. |
+| no-read-only-root-fs | 15 | **enabled-as-signal** | Real hardening gap in our batch jobs (vendored cilium portion documented below). |
+| unset-memory-requirements | 14 | excluded-as-noise | Single-node: no bin-packing pressure; tiny jobs + vendored CNI omit requests by design. |
+| unset-cpu-requirements | 14 | excluded-as-noise | Same as above. |
+| run-as-non-root | 14 | **enabled-as-signal** | Real hardening gap in our batch jobs (vendored cilium portion documented below). |
+| required-label-owner | 8 | excluded-as-noise | Opinionated default key; repo uses its own label taxonomy. |
+| required-annotation-email | 8 | excluded-as-noise | Opinionated default key; ownership via athanor.io/ annotations. |
+| read-secret-from-env-var | 8 | excluded-as-noise | Convention clash: env-based secret consumption is current repo convention (ADR-level change, not pilot). |
+| non-isolated-pod | 8 | excluded-as-noise | False positive: only honors native NetworkPolicy; repo isolates via CiliumNetworkPolicy (ADR-040). |
+| env-value-from | 8 | excluded-as-noise | False positive: secrets materialize at runtime via ExternalSecrets, unresolvable by static lint. |
+| dnsconfig-options | 8 | excluded-as-noise | Opinionated: cluster DNS defaults fine on single-node. |
+| no-node-affinity | 7 | excluded-as-noise | Single-node: node affinity meaningless. |
+| use-namespace | 6 | excluded-as-noise | Namespaces injected by kustomize/Flux; Helm templates render namespaceless by convention. |
+| privilege-escalation-container | 6 | excluded-as-noise | Vendored CNI by design (datapath), cilium-only. |
+| no-liveness-probe | 4 | **enabled-as-signal** | Real gap on openbao-transit Deployment; 3 batch-job hits are probe-inapplicable noise (see gating note). |
+| default-service-account | 4 | **enabled-as-signal** | Real gap, all 4 in our manifests (ntfy, transit, metrics-backup, bucket-bootstrap). |
+| no-readiness-probe | 3 | **enabled-as-signal** | All on batch Jobs/CronJobs (probe-inapplicable); kept for symmetry with liveness, revisit at gating. |
+| minimum-three-replicas | 3 | excluded-as-noise | Single-node: replicas > 1 pointless. |
+| host-network | 3 | excluded-as-noise | Vendored CNI by design, cilium-only. |
+| access-to-secrets | 3 | excluded-as-noise | By-design RBAC (vendored CNI operator); check has no allowlist granularity for pilot. |
+| sensitive-host-mounts | 2 | excluded-as-noise | Vendored CNI by design, cilium-agent only. |
+| no-rolling-update-strategy | 2 | excluded-as-noise | Single-replica single-node: rolling strategy moot. |
+| restart-policy | 2 | excluded-as-noise | False positive on Deployments (empty restartPolicy is API-defaulted). |
+| access-to-create-pods | 2 | excluded-as-noise | By-design RBAC (forgejo-runner spawns build pods; vendored cilium); no allowlist granularity. |
+| liveness-port | 1 | excluded-as-noise | Vendored chart artifact (cilium-envoy probe/port naming), not our manifests. |
+| readiness-port | 1 | excluded-as-noise | Same as above. |
+| startup-port | 1 | excluded-as-noise | Same as above. |
+| privileged-container | 1 | excluded-as-noise | Vendored CNI by design (cilium-agent eBPF/datapath). |
+| drop-net-raw-capability | 1 | excluded-as-noise | Vendored CNI by design (cilium-agent needs NET_RAW). |
+| latest-tag | 1 | **enabled-as-signal** | Real gap: openbao snapshotter uses `openbao:latest`. |
+| schema-validation | 1 | **enabled-as-signal** | Real bug: ntfy Deployment nests `containers:`/`volumes:` under `spec:` instead of `spec.template.spec`. |
+
+What stays enabled and why (42 findings, 7 checks): `no-read-only-root-fs`, `run-as-non-root`,
+`no-liveness-probe`, `no-readiness-probe`, `default-service-account`, `latest-tag`, `schema-validation`.
+Each fires on fixable hygiene in OUR manifests. Vendored cilium still contributes to
+`run-as-non-root`/`no-read-only-root-fs` (CNI must run as root with writable fs by design) — that
+residue needs object-level ignores (`ignore-check.kube-linter.io/*` annotations or chart-scoped
+config) before any gating phase; it is documented, not excluded, so the signal stays visible.
+
+Explicit follow-up list (real gaps NOT fixed here — pilot is report-only, manifests untouched):
+
+1. `apps/observability/ntfy/base/deployment.yaml`: fix `containers:`/`volumes:` nesting under `spec.template.spec` (schema-validation); add dedicated ServiceAccount; add liveness/readiness probes.
+2. `infrastructure/controllers/core/security/openbao/base/transit-deployment.yaml`: add liveness probe, dedicated ServiceAccount, runAsNonRoot/readOnlyRootFS.
+3. `openbao-cronjob-scheduled-backup.yaml`: pin snapshotter image off `:latest`; dedicated ServiceAccount; runAsNonRoot/readOnlyRootFS.
+4. `metrics-backup.yaml` (victoriametrics), `job-bucket-bootstrap.yaml` (rustfs): dedicated ServiceAccounts; runAsNonRoot/readOnlyRootFS.
+5. Gating phase prerequisites: object-level ignores for vendored cilium residue (runAsNonRoot/readOnlyRootFS) and batch-job probe findings; re-evaluate RBAC checks (`access-to-secrets`, `access-to-create-pods`) with allowlist granularity; decide `read-secret-from-env-var` vs repo secret-via-env convention (ADR-level).
+
+GO/NO-GO signal-quality statement for a later gating phase: CONDITIONAL GO as report-only signal —
+curation removed 96.6% noise and the remaining 42 findings are actionable and attributable (5 own
+files + known vendored residue). NO-GO for gating today: vendored cilium residue and
+probe-inapplicable batch findings would fail any gate without object-level ignores, which are
+explicitly out of pilot scope.

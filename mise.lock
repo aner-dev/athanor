@@ -107,6 +107,11 @@ version = "1.8.1"
 backend = "aqua:jqlang/jq"
 specifiers = ["1.8.1"]
 
+[[tools.kube-linter]]
+version = "0.8.3"
+backend = "aqua:stackrox/kube-linter"
+specifiers = ["0.8.3"]
+
 [[tools.kubeconform]]
 version = "0.8.0"
 backend = "aqua:yannh/kubeconform"

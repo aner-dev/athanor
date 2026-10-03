@@ -32,11 +32,11 @@ spec:
                       key: S3_SECRET_KEY
               args:
                 # 1. Instructs VM to take an instant snapshot
-                - -snapshot.createURL=http://athanor-metrics-db.observability.svc.cluster.local:8429/snapshot/create?secret=$(SNAPSHOT_KEY)
+                - -snapshot.createURL=http://vmsingle-athanor-metrics-db.victoriametrics.svc.cluster.local:8429/snapshot/create?secret=$(SNAPSHOT_KEY)
                 # 2. CRITICAL: Cleans up the local snapshot after S3 upload completes
-                - -snapshot.deleteURL=http://athanor-metrics-db.observability.svc.cluster.local:8429/snapshot/delete?secret=$(SNAPSHOT_KEY)
+                - -snapshot.deleteURL=http://vmsingle-athanor-metrics-db.victoriametrics.svc.cluster.local:8429/snapshot/delete?secret=$(SNAPSHOT_KEY)
                 # 3. S3 Destination and RustFS configurations
                 - -dst=s3://athanor-backups/victoriametrics/
-                - -s3.endpoint=http://rustfs-service.rustfs-namespace.svc.cluster.local:9000
+                - -s3.endpoint=http://rustfs.rustfs.svc.cluster.local:9000
                 - -s3.forcePathStyle=true
           restartPolicy: OnFailure

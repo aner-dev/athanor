@@ -13,8 +13,8 @@ spec:
     matchLabels:
       athanor.io/rule: "true" # <--- Updated to match your Taxonomy v3.2
   datasource:
-    url: "http://vmsingle-athanor-metrics-db.observability.svc:8428"
+    url: "http://vmsingle-athanor-metrics-db.victoriametrics.svc:8428"
   remoteWrite:
-    url: "http://vmsingle-athanor-metrics-db.observability.svc:8428/api/v1/write"
+    url: "http://vmsingle-athanor-metrics-db.victoriametrics.svc:8428/api/v1/write"
   notifier:
-    url: "http://vmalertmanager-observability.observability.svc:9093"
+    url: "http://vmalertmanager-vmalertmanager.victoriametrics.svc:9093"

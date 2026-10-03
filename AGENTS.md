@@ -7,6 +7,7 @@ GitOps-managed Kubernetes cluster. Declarative infrastructure only. No applicati
 ## Context
 
 Single-node k8s cluster (homelab). 
+#TODO: prefer `rg` over `grep`, `fd` over `find`, etc. Create taht block!
 
 ## Repository Layout
 

@@ -1,0 +1,38 @@
+apiVersion: schema.plugin.fluxcd.io/v1beta1
+kind: Config
+# .fluxschema.yml — flux-schema defaults for the report-only pilot harness
+# (scripts/validate-fluxschema.sh). See odd/tasks/flux-schema-migration-pilot.md (FSP-2).
+#
+# Catalog pin: the `default` entry below is the built-in catalog shipped
+# INSIDE the flux-schema binary, so pinning the tool pins the catalog —
+# flux-schema 0.15.0 has no independent catalog-version flag (verified via
+# `flux-schema validate --help`: only --schema-location default|ecosystem|URL|path).
+#   Tool pin:  github:fluxcd/flux-schema = "0.15.0" (mise.toml)
+#   Source:    https://github.com/fluxcd/flux-schema (releases/download/v0.15.0)
+#   Catalog docs: https://github.com/fluxcd/flux-schema/blob/main/catalog/README.md
+#     (upstream main tracks kubernetes v1.37.1, gateway-api v1.6.2,
+#      flux2 v2.9.5, flagger v1.45.0, flux-operator v0.60.0; the 0.15.0
+#      embedded catalog may lag main — W3 explores confirm effective coverage.)
+# Vendored schemas/ layering is deliberately OUT for the parity starting
+# point; W3 explores decide whether to add it. The `ecosystem` catalog
+# (schemas.fluxoperator.dev, CNCF project CRDs) is layered AFTER `default`:
+# schemaLocation entries are tried in order (verified via
+# `flux-schema validate --help`: repeatable --schema-location stringArray;
+# upstream docs/config.md: "Schema URLs, file paths, or templates tried in
+# order"). Ecosystem covers VMProbe/VMSingle (verified by W3/W4 probes), so
+# no skipKind is needed — the key is omitted (optional per config schema).
+validate:
+  schemaLocation:
+    - default
+    - ecosystem
+  # Parity with kubeconform -ignore-missing-schemas: kinds with no catalog
+  # coverage (CiliumGatewayClassConfig, Headscale, ...) are
+  # reported as SKIP (reason schema-not-found), not FAIL. FluxInstance IS
+  # default-covered (Valid: 1 + vendored
+  # schemas/fluxcd.controlplane.io/fluxinstance_v1.json).
+  skipMissingSchemas: true
+  verbose: false
+  failFast: false
+  concurrent: 8
+  insecureSkipTLSVerify: false
+  output: json

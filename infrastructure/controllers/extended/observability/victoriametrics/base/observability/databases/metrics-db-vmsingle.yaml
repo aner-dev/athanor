@@ -28,7 +28,7 @@ spec:
     repository: victoriametrics/victoria-metrics
     tag: v1.139.0
 
-  retentionPeriod: "3m"
+  retentionPeriod: "3M"
   ingestOnlyMode: false
 
   # --- STORAGE MANAGEMENT ---

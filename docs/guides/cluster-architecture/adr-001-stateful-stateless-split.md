@@ -18,7 +18,7 @@ Currently, the `artix` cluster handles both stateful (Postgres, Forgejo) and sta
     - Workloads: Forgejo, CloudNative-PG, Longhorn.
     - Exposure: Internal IP-pools managed by Cilium.
 * **Cluster B (Stateless/Anima)**:
-    - Workloads: Linkding, Quartz Blog, Traefik.
+    - Workloads: Linkding, Quartz Blog, Cilium Gateway.
     - Exposure: Public Gateway API / Ingress.
 
 ## 4. Connectivity Strategy (The "Linkding" Path)

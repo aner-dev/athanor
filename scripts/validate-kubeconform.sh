@@ -1,0 +1,106 @@
+#!/bin/bash
+set -euo pipefail
+
+# Layer 3: kubeconform schema validation (strict, read-only).
+# Redesign: render each overlay ONCE, concatenate into one bundle with explicit
+# --- separators, single kubeconform invocation. Eliminates double kustomize
+# build and N process startups (the measured bottleneck: ~16s/overlay).
+# On bundle FAIL, phase 2 re-runs per-overlay (cache-warm) to attribute culprits.
+# Never pipes to apply. No --dry-run here (layer 6, server-side).
+#
+# -strict: reject additional properties (typo detection).
+# -ignore-missing-schemas: CRDs with no catalog coverage (FluxInstance,
+#   CiliumGatewayClassConfig, ...) are skipped, not failed.
+# -skip VMProbe: CRDs-catalog vmprobe_v1beta1.json is stale, it rejects
+#   spec.targets.kubernetes which is valid per upstream docs
+#   (docs.victoriametrics.com/operator/resources/vmprobe, "K8s targets").
+# -skip VMSingle: CRDs-catalog vmsingle_v1beta1.json is stale, it rejects
+#   spec.extraEnvs[].valueFrom (standard corev1.EnvVar field, valid in every
+#   operator version) plus newer spec fields. Both skips are backlog:
+#   TODO: unskip once schemas are generated from our own CRDs.
+#
+# -schema-location order: default (natives via yannh) -> schemas/ (vendored
+#   CRDs, refreshed with scripts/vendor-crd-schemas.sh) -> datree catalog
+#   (fallback for kinds with no vendored file; -ignore-missing-schemas still
+#   covers the rest). Drop the fallback once cache observation proves zero
+#   remote hits (compare KUBECONFORM_CACHE mtimes across runs).
+#
+# Usage:
+#   scripts/validate-kubeconform.sh [dir...]
+#   No args = validate apps clusters infrastructure.
+#   Dirs that fail kustomize build are reported as SKIP (layer 2's job).
+#
+# Requires: kustomize, kubeconform on PATH (mise toolchain).
+
+if [ $# -eq 0 ]; then set -- apps clusters infrastructure; fi
+ROOTS=("$@")
+
+for cmd in kustomize kubeconform; do
+  if ! command -v "$cmd" &>/dev/null; then
+    echo "Error: $cmd is not installed."
+    exit 1
+  fi
+done
+
+KUBECONFORM_CACHE="${KUBECONFORM_CACHE:-${XDG_CACHE_HOME:-$HOME/.cache}/kubeconform}"
+mkdir -p "$KUBECONFORM_CACHE"
+
+KUBECONFORM_FLAGS=(
+  -strict
+  -ignore-missing-schemas
+  -summary
+  -cache="$KUBECONFORM_CACHE"
+  -skip=VMProbe,VMSingle
+  -schema-location=default
+  -schema-location='schemas/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json'
+  -schema-location='https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json'
+)
+
+BUNDLE="$(mktemp)"
+trap 'rm -f "$BUNDLE"' EXIT
+
+RENDERED=()
+BUILD_FAILED=0
+EMPTY=0
+FIRST=1
+while IFS= read -r -d '' kust; do
+  dir="$(dirname "$kust")"
+  if [ ! -s "$kust" ]; then
+    echo "SKIP (empty placeholder): $dir"
+    EMPTY=$((EMPTY + 1))
+    continue
+  fi
+  if out="$(kustomize build "$dir" 2>/dev/null)"; then
+    [ "$FIRST" = "1" ] || printf '\n---\n' >> "$BUNDLE"
+    FIRST=0
+    printf '%s\n' "$out" >> "$BUNDLE"
+    RENDERED+=("$dir")
+  else
+    echo "SKIP (kustomize build fails, see layer 2): $dir"
+    BUILD_FAILED=$((BUILD_FAILED + 1))
+  fi
+done < <(find "${ROOTS[@]}" -path '*/charts/*' -prune -o -path '*/templates/*' -prune -o -type f -name 'kustomization.yaml' -print0 2>/dev/null)
+
+echo "---"
+echo "Rendered ${#RENDERED[@]} overlays into one bundle."
+
+if kubeconform "${KUBECONFORM_FLAGS[@]}" < "$BUNDLE"; then
+  echo "PASS: ${#RENDERED[@]} overlays | SKIP (build): $BUILD_FAILED | SKIP (empty): $EMPTY"
+  exit 0
+fi
+
+# Phase 2: attribute failures per overlay (cache-warm, fast).
+echo "Bundle FAILED — attributing per overlay:"
+FAILED=()
+for dir in "${RENDERED[@]}"; do
+  if kustomize build "$dir" 2>/dev/null | kubeconform "${KUBECONFORM_FLAGS[@]}" -summary >/dev/null 2>&1; then
+    :
+  else
+    echo "FAIL: $dir"
+    kustomize build "$dir" 2>/dev/null | kubeconform "${KUBECONFORM_FLAGS[@]}" 2>&1 | head -8 | sed 's/^/      /' || true
+    FAILED+=("$dir")
+  fi
+done
+echo "---"
+echo "FAIL overlays: ${#FAILED[@]} | PASS overlays: $((${#RENDERED[@]} - ${#FAILED[@]})) | SKIP (build): $BUILD_FAILED | SKIP (empty): $EMPTY"
+exit 1

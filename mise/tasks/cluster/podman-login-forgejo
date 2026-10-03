@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #MISE description="Fetch forgejo podman PAT from KeePassXC using secret-tool and log podman in forgejo.athanor.local container registry"
 #MISE alias="podman-login"
-#MISE tools={ podman="latest" }
+#MISE tools={ podman="6.1.3" }
 
 set -euo pipefail
 

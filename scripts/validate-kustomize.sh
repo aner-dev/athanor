@@ -1,0 +1,61 @@
+#!/bin/bash
+set -euo pipefail
+
+# Layer 2: kustomize build validation (render-only, read-only).
+# Renders every Kustomization to catch bad resources, patches and paths
+# before schema (kubeconform) and policy (kube-linter) validation.
+# Never pipes to apply. No --dry-run here. No --load-restrictor override.
+#
+# NOTE: no --enable-helm on purpose. This repo delivers Helm via Flux
+# HelmRelease, not via kustomize helmCharts (0 usages across 130
+# kustomizations, verified 2026-10-02). Add the flag only if a
+# helmCharts: block ever lands in a kustomization.yaml.
+#
+# Usage:
+#   scripts/validate-kustomize.sh [dir...]
+#   No args = validate apps clusters infrastructure.
+#   With args = validate only those dirs (must contain kustomization.yaml).
+
+ROOTS=("${@:-apps clusters infrastructure}")
+
+if ! command -v kustomize &>/dev/null; then
+  echo "Error: kustomize is not installed (mise.toml pins kustomize 5.7.0)."
+  exit 1
+fi
+
+# shellcheck disable=SC2206
+EXPANDED=()
+for r in ${ROOTS[@]}; do
+  EXPANDED+=("$r")
+done
+
+PASS=0
+FAIL=0
+SKIPPED_EMPTY=0
+FAILED_DIRS=()
+
+while IFS= read -r -d '' kust; do
+  dir="$(dirname "$kust")"
+  if [ ! -s "$kust" ]; then
+    echo "SKIP (empty placeholder): $dir"
+    SKIPPED_EMPTY=$((SKIPPED_EMPTY + 1))
+    continue
+  fi
+  if kustomize build "$dir" >/dev/null 2>&1; then
+    PASS=$((PASS + 1))
+  else
+    echo "FAIL: $dir"
+    kustomize build "$dir" 2>&1 | head -5 | sed 's/^/      /' || true
+    FAIL=$((FAIL + 1))
+    FAILED_DIRS+=("$dir")
+  fi
+done < <(find "${EXPANDED[@]}" -path '*/charts/*' -prune -o -path '*/templates/*' -prune -o -type f -name 'kustomization.yaml' -print0 2>/dev/null)
+
+echo "---"
+echo "PASS: $PASS | FAIL: $FAIL | SKIP (empty): $SKIPPED_EMPTY"
+
+if [ "$FAIL" -gt 0 ]; then
+  echo "Failed overlays:"
+  printf '  - %s\n' "${FAILED_DIRS[@]}"
+  exit 1
+fi

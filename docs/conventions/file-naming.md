@@ -23,5 +23,5 @@ All Kubernetes manifest filenames must strictly follow the **Kind-to-Kebab** map
 
 Sources (Repositories) and Controllers (Releases) are separated to allow one-to-many mapping.
 
-- `infrastructure/sources/`: Contains all `helm-repository.yaml` files.
-- `infrastructure/controllers/<app>/`: Contains the `helm-release.yaml` and logic for specific deployments.
+- `clusters/athanor/sources/`: Contains the Flux `OCIRepository` sources (e.g. `01-crds-oci.yaml`).
+- `infrastructure/controllers/<core|extended>/<domain>/<app>/`: Contains the `helm-release.yaml` and logic for specific deployments.

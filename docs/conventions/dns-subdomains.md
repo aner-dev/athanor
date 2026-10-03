@@ -28,13 +28,12 @@ All Kubernetes services must follow this format:
 **Examples:**
 - `longhorn.homelab.local`
 - `grafana.homelab.local`
-- `traefik.homelab.local`
 
 ## Traffic Flow (Under the Hood)
 1. **Resolution:** Blocky resolves any `*.homelab.local` query to `192.168.1.192`.
-2. **Ingress:** The browser connects to Traefik on Port 443 (HTTPS).
-3. **Routing:** Traefik inspects the **HTTP Host Header** and matches it against the `HTTPRoute` manifest.
-4. **Encryption:** TLS termination is handled by Traefik using certificates issued by `cert-manager` (via `vault-issuer` or `letsencrypt`).
+2. **Ingress:** The browser connects to the Cilium Gateway on Port 443 (HTTPS).
+3. **Routing:** The Gateway inspects the **HTTP Host Header** and matches it against the `HTTPRoute` manifest.
+4. **Encryption:** TLS termination is handled by the Gateway using certificates issued by `cert-manager` (via `vault-issuer` or `letsencrypt`).
 
 ## Troubleshooting
 - **DNS Lookup:** `dig +short <service>.homelab.local @<blocky-ip>`

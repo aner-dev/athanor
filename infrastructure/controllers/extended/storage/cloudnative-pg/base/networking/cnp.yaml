@@ -15,4 +15,4 @@ spec:
       toPorts:
         - ports:
             - port: "8000"
-            - protocol: TCP
+              protocol: TCP

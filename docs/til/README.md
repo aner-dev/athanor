@@ -1,0 +1,48 @@
+# TIL — Today I Learned
+
+One file per surprise. Small, dated, searchable. If it grows into a decision, it graduates to an [ADR](../adr/); if it grows into a reference, it graduates to a [guide](../guides/).
+
+## Contract
+
+- Filename: `YYYY-MM-DD-slug.md`. The date is the day you learned it (for old files: git birth date).
+- One idea per file. A clear H1 title.
+- Three loose sections: context, surprise, what to do next time. No heavy frontmatter.
+- Never empty files. Never `latest` without a pin nearby (see `2026-02-26-regressions.md` for why).
+
+## Index
+
+- 2026-01-27-cnpg-ghost-pvc-expansion.md
+- 2026-01-27-curl-manifest-discovery.md
+- 2026-01-29-debugging-zsh-startup-leak.md
+- 2026-01-29-namespace-definition-kustomization.md
+- 2026-01-29-namespace-definition.md
+- 2026-01-30-cnpg-annotation-overflow-server-side-apply.md
+- 2026-01-30-immutable-fields.md
+- 2026-01-31-tofu-apply-prod-tfplan.md
+- 2026-02-22-kubernetes-transient-loop.md
+- 2026-02-24-default-storageclass-conflicts.md
+- 2026-02-24-kustomize-boundaries-and-manifest-validation.md
+- 2026-02-26-dns-egress-black-hole-postmortem.md
+- 2026-02-26-longhorn-mount-propagation-rshared.md
+- 2026-02-26-regressions.md
+- 2026-02-26-rustfs-version-pinning-over-latest.md
+- 2026-02-26-tofu-provider-init-before-plan.md
+- 2026-02-2-k8s-namespaces-scoping.md
+- 2026-02-3-kustomize-security-constraints.md
+- 2026-02-3-longhorn-preflight-alpine-linux.md
+- 2026-02-4-use-tag-and-sha256.md
+- 2026-03-02-cert-manager-clusterissuer-dry.md
+- 2026-03-02-helmrelease-abstraction-layers.md
+- 2026-03-02-longhorn-crashloop-missing-iscsi.md
+- 2026-06-24-cilium-bootstrap-deadlock-helm-metadata.md
+- 2026-06-24-cilium-ippool-service-selector.md
+- 2026-06-24-cilium-mount-propagation-openrc.md
+- 2026-06-24-cloudnative-pg-kind-cluster-k8s-service-background.md
+- 2026-06-24-fluxcd-renovatebot-updates-management.md
+- 2026-06-24-gateway-api-3-personas-model.md
+- 2026-06-24-hardware-mouse-connectivity-udev-issue.md
+- 2026-06-24-layer-6-networking-signatures.md
+- 2026-06-24-port-vs-targetPort-k8s-vs-application.md
+- 2026-06-24-xRoute-comparison.md
+- 2026-06-24-xRoutes-strategy-gateway-api.md
+- 2026-07-31-sops-age-key-mismatch-updatekeys.md

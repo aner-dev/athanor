@@ -142,5 +142,5 @@ Should your network engineering requirements shift, reference these fields withi
  
 - Metrics (Prometheus): Only the scraper needs to reach the pods.
  
-- Traefik: Only the apps being exposed need to receive traffic from Traefik.
+- Gateway: Only the apps being exposed need to receive traffic from the Cilium Gateway.
 

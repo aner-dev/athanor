@@ -1,34 +1,34 @@
-# my question
-my IaC code should be structured/architectured in a way that only reading the 'base/main.tf' I should be capable of understand what is the overall logic doing?
-Im trying to follow best pratices while making my dev development easier in terms of cognitive friction.
-# AI answer
-Tofu Architecture: Reducing Cognitive Friction
-Your main.tf is very clean, but as your homelab grows, the "Factory" can become a wall of text. Here is the senior way to structure it:
+# Infrastructure-as-Code Structure Standard
 
-variables.tf / terraform.tfvars: Put the Data here. This is the "What." (e.g., the list of apps and their environments).
+## Tofu layout: separate data, transformation, and resources
 
-locals.tf: Put the Transformation here. This is the logic that turns your list into a map.
+`base/main.tf` should read as the overall logic at a glance. Split by role:
 
-main.tf: Put the Resources here. This should be the "How."
+- `variables.tf` / `terraform.tfvars`: the data — the "what" (e.g. the list of apps and their environments).
+- `locals.tf`: the transformation — the logic that turns lists into maps.
+- `main.tf`: the resources — the "how."
 
-Senior Tip: If you can read the resource blocks in main.tf and understand the relationship between the Auth Backend, the Policy, and the Role without scrolling through 100 lines of locals, you have achieved Low Cognitive Friction.
-# actions (refactoring IaC)
-# security concerns
-The Risks: Encapsulation & Blast Radius
-You mentioned "Single Point of Failure" and "Less Encapsulation." You are 100% correct.
+If the resource blocks in `main.tf` show the relationship between Auth Backend,
+Policy, and Role without scrolling through locals, the layout has low cognitive
+friction. As the codebase grows, this separation keeps `main.tf` from becoming
+a wall of text.
 
-The "God Token" Problem: To use a ClusterExternalSecret to manage your apps, the ESO controller's identity in Vault would need a policy like path "secret/data/apps/*". If an attacker compromises the ESO pod, they can now read every app's secret.
+## ESO scope: per-app secrets by default
 
-Namespace Pollution: If not configured with strict namespaceSelectors, a ClusterExternalSecret might accidentally push a sensitive database password into a "Dev" namespace where a junior developer could read it.
+Using one `ClusterExternalSecret` to manage all apps gives the ESO controller's
+Vault identity a policy like `path "secret/data/apps/*"`. If that pod is
+compromised, every app secret is readable — the "God Token" problem. Loose
+`namespaceSelectors` can also push a database password into a namespace where
+it does not belong.
 
-Conclusion: For your App Factory, stay with per-app ExternalSecrets. Use ClusterExternalSecrets only for "Utilities" that the whole cluster shares.
-# example cases when a `ClusterExternalSecret` works 
-It was created to solve the "Global Infrastructure" problem, not the "Application Secret" problem.
+Conclusion: stay with per-app `ExternalSecret` for applications. Use
+`ClusterExternalSecret` only for shared utilities.
 
-Here are the scenarios where it is actually the Senior choice:
+## Valid uses of ClusterExternalSecret
 
-Global Image Pull Secrets: If you have a private Harbor registry (like your ADR-008), every single namespace in your cluster needs the docker-registry credentials to pull images. Instead of manually creating 50 ExternalSecrets, you create one ClusterExternalSecret that "broadcasts" the credential to every namespace.
+It solves the global-infrastructure problem, not the application-secret problem:
 
-Global TLS Certificates: If you have a wildcard certificate (*.yourdomain.com) stored in Vault that your Ingress controllers in different namespaces need, a ClusterExternalSecret ensures that secret is present everywhere.
-
-Platform Tooling: Shared services like monitoring agents or logging sidecars often need the same API key regardless of the namespace.
+- **Global image pull secrets:** one broadcast instead of per-namespace copies
+  (e.g. a private Harbor registry per ADR-008).
+- **Global TLS certificates:** a wildcard cert every ingress-adjacent namespace needs.
+- **Platform tooling:** shared agents/sidecars needing the same API key everywhere.

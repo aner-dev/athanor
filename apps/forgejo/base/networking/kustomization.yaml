@@ -3,5 +3,6 @@ kind: Kustomization
 
 resources:
   - ./cnp.yaml
-  - ./route-http.yaml
-  - ./route-tcp.yaml
+  - ./route-http-registry.yaml
+  - ./route-http-ui.yaml
+  - ./route-tcp-ssh.yaml

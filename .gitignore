@@ -67,6 +67,8 @@ age.agekey
 !.env.example
 .mise.local.toml
 mise.local.toml
+.mise.local.lock
+mise.local.lock
 
 # ==============================================================================
 # OpenCode — Runtime state (user-specific, never commit)

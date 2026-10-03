@@ -15,7 +15,7 @@ spec:
     server_url: https://vpn.yourdomain.dedyn.io
     listen_addr: 0.0.0.0:8080
     grpc_listen_addr: 0.0.0.0:50443
-    grpc_allow_insecure: true # Safe: Traefik handles the edge TLS boundary
+    grpc_allow_insecure: true # Safe: Cilium Gateway handles the edge TLS boundary
 
     disable_check_updates: false
     database:

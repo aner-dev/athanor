@@ -8,4 +8,4 @@
         name: cert-pass-secret
         key: password
 ```
-Note: For a standard Traefik/Go/Rust stack, you do not need this. It is just a "Senior" detail to keep in mind for future-proofing.
+Note: For a standard Go/Rust stack, you do not need this. It is just a "Senior" detail to keep in mind for future-proofing.

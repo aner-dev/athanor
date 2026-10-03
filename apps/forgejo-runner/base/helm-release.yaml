@@ -77,15 +77,14 @@ spec:
                 - "wolfi-base:docker://forgejo.athanor.local/athanor/ci/wolfi-base@sha256:1d95114038f76513a9ace6fca107d5582b08c65981f81f61cb56bf7fd2ef216d"
 
 
-
             container:
-              network: "" 
+              network: ""
               docker_host: ""
 
 
             cache:
               enabled: true
-              dir: "/var/cache/actcache" 
+              dir: "/var/cache/actcache"
               host: ""
 
     persistence:

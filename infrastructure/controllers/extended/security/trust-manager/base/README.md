@@ -72,7 +72,7 @@ To simplify certificate management and reduce ACME rate-limiting, we use a **Wil
 | **External (WAN)** | `*.yourdomain.com` | `letsencrypt-desec` |
 
 ### Usage in HTTPRoutes
-When defining a new `HTTPRoute`, the `hostnames:` field **must** adhere to the patterns above to ensure Traefik can successfully attach the `athanor-wildcard-cert` secret.
+When defining a new `HTTPRoute`, the `hostnames:` field **must** adhere to the patterns above to ensure the Cilium Gateway can successfully attach the `athanor-wildcard-cert` secret.
 
 > **Note:** Nested subdomains (e.g., `app.dev.athanor.local`) are NOT covered by the current wildcard and require a dedicated Certificate resource.
 

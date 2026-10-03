@@ -25,21 +25,12 @@ Single-node k8s cluster (homelab).
 ## Non-Negotiable Constraints
 
 - **Tofu provisions, GitOps reconciles.** Never manage the same resource from both.
-- **Secrets:** SOPS + Teller. Never print values. Never read `.sops.yaml`, `.teller.yaml`, or any file matching `*secret*`, `*credential*`, `*key*`.
+- **Secrets:** SOPS + Teller. Never print values. Never read `.sops.yaml`, `.teller.yaml`, or any file matching `*secret*`, `*credential*`, `*key*`. (pending `external-secrets-operator` context)
 - **Labels:** Kustomization is SSOT. Never duplicate label declarations in resources (ADR-045).
 - **Cilium:** Namespace-prefixed matchLabels mandatory (ADR-040).
 - **Buckets:** 4-bucket taxonomy (`athanor-backups`, `athanor-vault`, `athanor-media`, `athanor-public`) (ADR-047).
 - **Paths:** Follow ADR-007 pathing convention for all IaC resources.
 
-## Validation Commands
-
-| Change in | Command |
-|-----------|---------|
-| `apps/<name>/` | `kustomize build apps/<name>/production` |
-| `tofu/<module>/` | `cd tofu/<module> && tofu validate` |
-| `clusters/athanor/` | `flux build kustomization <name> --path ./clusters/athanor` |
-| Any YAML manifest | `kubeconform -strict <file>` |
-| Cilium policies | `kubectl apply --dry-run=server -f <file>` (cluster must be reachable) |
 
 ## Operating Boundaries
 
@@ -48,21 +39,6 @@ Single-node k8s cluster (homelab).
 - **Ask before destructive operations.** Any command that deletes, prunes, or overwrites requires explicit user confirmation.
 - **Worktrees are human-only.** Never run `wt switch`, `wt merge`, `wt remove`,
   or `git worktree` commands. Work inside the worktree the user provides.
-
-
-## Skill Loading
-
-Skills are loaded on demand. The `<available_skills>` block in the *system prompt* is authoritative.
-
-**Repo-specific skills** live in `.opencode/skills/`. Load the matching `SKILL.md` BEFORE starting work when the task matches.
-
-| Action | Skill |
-|--------|-------|
-| Design or modify a CiliumNetworkPolicy | `design-cilium-policy` |
-| Create a new skill | `skill-creator` |
-| _Add rows as skills are created_ | |
-
-**Global skills** (Gentle-AI ecosystem) are available automatically via the orchestrator. Do not duplicate them here.
 
 
 ## References

@@ -1,4 +1,4 @@
-# ADR 36: Pruning Redundant `part-of` Metadata Labels
+# ADR-036: Pruning Redundant `part-of` Metadata Labels
 
 **Date:** 2026-08-03  
 **Status:** Accepted  

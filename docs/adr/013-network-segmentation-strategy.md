@@ -1,4 +1,4 @@
-# ADR 012: Network Segmentation & Database Exposure Strategy
+# ADR-013: Network Segmentation & Database Exposure Strategy
 
 ## Status
 Accepted

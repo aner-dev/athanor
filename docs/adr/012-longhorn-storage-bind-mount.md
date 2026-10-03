@@ -1,4 +1,4 @@
-# ADR 001: Longhorn Storage Redirection via Bind Mount
+# ADR-012: Longhorn Storage Redirection via Bind Mount
 
 **Date:** 2026-03-28  
 **Status:** Accepted  

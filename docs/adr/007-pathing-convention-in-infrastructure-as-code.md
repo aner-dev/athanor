@@ -1,5 +1,5 @@
 ---
-title: "Refactoring OpenBao: From God-Roles to Identity-Based PoLP"
+title: "ADR 007: Standardized Pathing and Identity Convention for IaC"
 date: 2026-02-19
 tags:
   - kubernetes

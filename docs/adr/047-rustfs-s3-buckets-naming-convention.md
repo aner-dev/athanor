@@ -1,4 +1,4 @@
-# 047. S3 Bucket Taxonomy Expansion
+# ADR-047: S3 Bucket Taxonomy Expansion
 
 * **Status:** Accepted
 * **Deciders:** DevOps / Platform Team

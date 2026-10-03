@@ -44,4 +44,8 @@ SUCCESS            FAILURE
 * **Positive:** Daily disaster recovery snapshots offloaded out-of-band to RustFS S3.
 * **Negative/Neutral:** Minor increase in deployment duration during OpenBao image updates due to snapshot generation execution time.
 
+## Related ADRs
+
+- **Related:** [ADR-039](039-openbao-raft-storage-architectural-change.md) (Accepted — owns the topology/storage axis: single replica, Longhorn volume snapshots), [ADR-059](059-openbao-dr-divergence-reconciliation.md) (Proposed — reconciles the 033↔039 DR divergence; no supersession)
+
 

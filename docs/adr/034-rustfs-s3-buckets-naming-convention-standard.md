@@ -1,7 +1,7 @@
 # ADR-034: S3 Storage Taxonomy & Path Standardization
 
 ## Status
-Accepted
+**Superseded by:** [ADR-047](047-rustfs-s3-buckets-naming-convention.md)
 
 ## Context
 Multiple cluster workloads (CloudNative-PG, VictoriaMetrics, Linkding, Forgejo) perform automated state backups to self-hosted S3 storage (RustFS). Previously, bucket names were declared arbitrarily (`s3://backups/`, `s3://victoriametrics-backups/`), leading to fragmented IAM policies, inconsistent cleanup retention, and policy drift across namespaces.

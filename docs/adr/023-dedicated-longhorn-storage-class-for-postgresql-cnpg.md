@@ -1,4 +1,4 @@
-# ADR 004: Dedicated Longhorn Storage Class for PostgreSQL (CNPG)
+# ADR-023: Dedicated Longhorn Storage Class for PostgreSQL (CNPG)
 
 ## Status
 Accepted

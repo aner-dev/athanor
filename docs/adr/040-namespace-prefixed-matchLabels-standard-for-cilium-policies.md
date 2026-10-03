@@ -30,4 +30,9 @@ I adopt **explicit namespace-prefixed `matchLabels`** as the canonical cluster s
     
 - **Repository Uniformity:** Eliminates style drift between ingress and egress contracts across all infrastructure and application namespaces.
 
+## Related ADRs
+
+- **Scoped by:** [ADR-061](061-cilium-peer-selector-standard.md) (Proposed — 040 governs key format; 061 governs when to use short vs long; complementary, no overlap)
+- **Context:** [ADR-057](057-cilium-identity-matching-consolidation.md) (Proposed — routes ADR-022 to ADR-061)
+
 

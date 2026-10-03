@@ -1,4 +1,4 @@
-# ADR 024: Consolidation of Monitoring Infrastructure via Unified Observability Namespace and Macro-Zone Layout
+# ADR-024: Consolidation of Monitoring Infrastructure via Unified Observability Namespace and Macro-Zone Layout
 
 ## Status
 Accepted
@@ -38,3 +38,8 @@ All present and future core monitoring, logging, tracing, and alerting tools wil
 ### Negative / Risks
 * **Refactoring Overhead:** Existing paths for `cilium`, `longhorn`, `cert-manager`, and `eso` must be safely moved into their corresponding macro-zone folders within the active feature branch.
 * **Shared Scope Risk:** An accidental namespace-wide deletion or resource quota exhaustion could temporarily blind the entire telemetry stack simultaneously.
+
+## Related ADRs
+
+- [ADR-016: Observability Strategy](016-observability-scrape-switching-strategy.md)
+- [ADR-051: Monitoring Architecture for CloudNativePG Databases vs. Stateless Applications](051-monitoring-architecture-standardization-for-cloudnativepg-databases.md)

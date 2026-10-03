@@ -1,4 +1,4 @@
-# 009: Prefer OCI Registries for Artifact Distribution
+# ADR-009: Prefer OCI Registries for Artifact Distribution
 
 ## Status
 Accepted
@@ -8,7 +8,7 @@ As the homelab grows, managing diverse artifact types (Docker images, Helm chart
 
 Traditional Helm repositories rely on a monolithic `index.yaml` file. As the number of chart versions grows, this file becomes large, slow to parse, and prone to race conditions during updates. Furthermore, traditional repositories require specific authentication schemes and lack the robust security features—such as vulnerability scanning and content trust—that modern container registries provide.
 
-Given that I have already established Harbor as our private OCI registry (see [ADR-008](008-harbor-as-private-oci-registry.md)), I have a centralized location capable of storing all these artifacts using a unified protocol.
+Given that I have already established Harbor as our private OCI registry (see [ADR-008](008-harbor-as-private-OCI-registry.md)), I have a centralized location capable of storing all these artifacts using a unified protocol.
 
 ## Decision
 I will adopt an **OCI-first bias** for all infrastructure artifacts. 
@@ -29,3 +29,7 @@ In cases where an upstream provider does not yet support OCI distribution, I wil
 * **Easier:** Simplified CI/CD pipelines (Gitea Actions) by using a single toolset (e.g., `helm push`, `oras`, or `crane`) for all uploads.
 * **Difficult:** Requires a manual step to mirror upstream charts that do not natively provide OCI endpoints.
 * **Difficult:** Initial migration of existing `HelmRepository` resources from legacy URLs to OCI URLs.
+
+## Related ADRs
+
+- [ADR-008: Implementation of Harbor as a Private OCI Registry](008-harbor-as-private-OCI-registry.md) (Proposed) — pending assumption: this ADR's OCI-first strategy assumes the Harbor registry from ADR-008, which is still Proposed and not yet Accepted.

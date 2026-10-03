@@ -1,4 +1,4 @@
-# ADR 045: Single Source of Truth for Macro-Segmentation via Kustomize Label Transformers
+# ADR-045: Single Source of Truth for Macro-Segmentation via Kustomize Label Transformers
 
 **Date:** 2026-08-20  
 **Status:** Accepted  

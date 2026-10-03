@@ -86,4 +86,4 @@ The `cert-manager` controller will continue operating with its native, built-in 
 ## References
 
 * [cert-manager Approver Policy Documentation](https://cert-manager.io/docs/policy/approval/approver-policy/installation/)
-* [ADR 023: Certificate & Gateway Separation Strategy](#)
+* [ADR-026: Consolidating Gateway API Resources and TLS Wildcard Certificates in `kube-system`](026-Consolidating-Gateway-API-Resources-and-TLS-Wildcard-Certificates-in-kube-system.md)

@@ -1,4 +1,4 @@
-# ADR 040: Standardizing Double-Quoted Values in Cilium Network Policy Manifests
+# ADR-049: Standardizing Double-Quoted Values in Cilium Network Policy Manifests
 
 ## Status
 

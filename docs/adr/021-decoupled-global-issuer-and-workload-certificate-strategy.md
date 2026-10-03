@@ -1,4 +1,4 @@
-# 21. Decoupled Global Issuer and Workload Certificate Strategy
+# ADR-021: Decoupled Global Issuer and Workload Certificate Strategy
 
 ## Status
 Accepted

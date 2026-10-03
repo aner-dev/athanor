@@ -14,4 +14,5 @@ I adopt **`secret/data/k8s/<namespace>/...`** as the mandatory structural standa
 1. **Deterministic OpenTofu Generator Standard:**
    The `workloads_roles.tf` dynamic generator enforces this fallback pattern across all workloads:
    ```hcl
-   secret_path = lookup(config, "secret_path", "secret/data/k8s/${lookup(config, "namespace", name)}/*")
+    secret_path = lookup(config, "secret_path", "secret/data/k8s/${lookup(config, "namespace", name)}/*")
+    ```

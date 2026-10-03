@@ -46,3 +46,6 @@ It is decided to:
        age: >-
          age1_ANER_ARTIX_ATHANOR_PUBLIC_KEY_,
          age1_FLUX_OPERATOR_ATHANOR_PUBLIC_KEY_
+```
+
+## Consequences

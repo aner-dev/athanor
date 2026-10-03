@@ -1,7 +1,7 @@
 # ADR 006: Hybrid Secret Management Approach
 
 ## Status
-Proposed / Accepted
+**Deprecated**
 
 ## Context
 We need a way to manage secrets for both human users (passwords, MFA) and machine identities (Kubernetes workloads, External Secrets Operator). 
@@ -22,3 +22,6 @@ We will implement a **Hybrid Model**:
 - **Positive:** Standardized workflow for all future apps (Linkding, Grafana, Quartz).
 - **Negative:** Higher resource usage in the homelab (two secret managers instead of one).
 - **Management:** Requires manual "Unsealing" of the Vault pod upon cluster restart.
+
+## Deprecation Note
+This ADR carried a dual `Proposed / Accepted` status, which is invalid per ADR-053 (exactly one status). The Vault context that motivated the decision has evaporated, and the record was misfiled under Storage.

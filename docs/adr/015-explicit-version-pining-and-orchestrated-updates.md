@@ -1,4 +1,4 @@
-# ADR-005: Transition to Explicit Version Pinning and Orchestrated Updates
+# ADR-015: Transition to Explicit Version Pinning and Orchestrated Updates
 
 ## Status
 Proposed
@@ -33,3 +33,7 @@ The update lifecycle will be managed as follows:
 | **Control** | **Passive.** Update happens when Flux runs. | **Active.** Update happens when you merge. |
 | **Rollback** | **Complex.** Requires manual manifest edits. | **Trivial.** Standard Git Revert. |
 | **Stability** | **Risky.** Potential for untested breakages. | **High.** Updates are gated and intentional. |
+
+## Related ADRs
+
+- [ADR-005: Version Pinning with Mise](005-version-pining-with-mise.md) (Accepted) — complementary layering: ADR-005 pins the local toolchain binaries (via Mise), while this ADR pins the cluster-side chart versions (via explicit HelmRelease versions + Renovate).

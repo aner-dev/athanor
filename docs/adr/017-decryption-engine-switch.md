@@ -1,4 +1,4 @@
-# ADR 001: Transition of FluxCD Decryption Engine from GPG to Age
+# ADR-017: Transition of FluxCD Decryption Engine from GPG to Age
 
 * **Status**: Accepted
 * **Date**: 2026-04-28

@@ -1,4 +1,4 @@
-# ADR 003: Deprecating Application-Layer mTLS in Favor of Ambient Infrastructure Security
+# ADR-019: Deprecating Application-Layer mTLS in Favor of Ambient Infrastructure Security
 
 ## Status
 Accepted

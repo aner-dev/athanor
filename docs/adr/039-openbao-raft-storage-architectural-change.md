@@ -1,4 +1,4 @@
-# Single-Replica Integrated Raft Storage for Secrets Management
+# ADR-039: Single-Replica Integrated Raft Storage for Secrets Management
 
 ## Status
 
@@ -43,4 +43,8 @@ Data persistence and disaster recovery are decoupled from application-level cons
 2. Waste Analysis: Multi-replica Raft creates unnecessary Longhorn storage I/O and networking heartbeats.
 3. Optimal Design: 1 Replica using Raft storage provides clean persistence without distributed consensus overhead.
 ```
+
+## Related ADRs
+
+- **Related:** [ADR-033](033-openbao-raft-storage-and-pre-upgrade-hook-strategy.md) (Accepted — owns the lifecycle/backup axis: snapshot cadence, S3 offload, pre-upgrade gate), [ADR-059](059-openbao-dr-divergence-reconciliation.md) (Proposed — reconciles the 033↔039 DR divergence; no supersession)
 

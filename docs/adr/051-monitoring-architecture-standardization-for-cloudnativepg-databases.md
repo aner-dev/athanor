@@ -1,4 +1,4 @@
-# ADR-036: Monitorin Architecture for CloudNativePG Databases vs. Stateless Applications
+# ADR-051: Monitoring Architecture for CloudNativePG Databases vs. Stateless Applications
 
 - **Status:** Accepted
 - **Date:** 2026-09-17
@@ -25,7 +25,7 @@ A standardized, cluster-wide architecture is needed to govern how `vmagent` disc
 2. **Option 2 (Hardcoded Port Egress Rules in Global CCNP):** Hardcode port `9187` in `ccnp-vmagent-egress` specifically for PostgreSQL targets.
 3. **Option 3 (Decoupled Dual Scraping Model - Chosen):** Use direct Pod-level scraping on port `9187` for CNPG database instances via `inheritedMetadata` label propagation, while reserving `VMServiceScrape` for stateless HTTP application endpoints.
 
-## Decision Outcome
+## Decision
 Chosen Option: **Option 3**.
 
 The cluster observability contract is divided into two distinct architectural tiers:
@@ -59,3 +59,12 @@ The cluster observability contract is divided into two distinct architectural ti
 ### Option 3: Decoupled Dual Scraping Model
 * **Good:** Guarantees 100% metric coverage for stateful database pods while keeping global network policies immutable.
 * **Bad:** Requires maintaining distinct scraping patterns (`VMPodScrape` vs. `VMServiceScrape`) based on workload architecture.
+
+## Related ADRs
+
+- [ADR-016: Observability Strategy](016-observability-scrape-switching-strategy.md)
+- [ADR-024: Consolidation of Monitoring Infrastructure via Unified Observability Namespace and Macro-Zone Layout](024-switching-to-centralized-observability-namespace.md)
+- [ADR-042: Omission of `toPorts` Restrictions in Workload Telemetry Scraping Policies](042-vmagent-clusterwide-network-policy-standard.md)
+- [ADR-060: Observability Scrape Refinement — Distributed Model Specialized per Workload Type](060-observability-scrape-refinement.md)
+
+Both scrape labels coexist: `metrics.athanor.local/agent` selects scrape resources for ingestion by vmagent, while `athanor.io/scrape-target` marks pods for direct pod discovery.

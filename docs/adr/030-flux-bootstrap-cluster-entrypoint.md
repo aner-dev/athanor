@@ -88,4 +88,4 @@ The modular infrastructure stack located in `infrastructure/controllers/system/f
 
 * [Flux Operator Bootstrap Module Documentation](https://registry.terraform.io/modules/controlplaneio-fluxcd/flux-operator-bootstrap/kubernetes/latest)
 * [FluxCD Repository Structure Best Practices](https://fluxcd.io/flux/guides/repository-structure/)
-* [ADR 029: Selection of FluxCD Native SOPS/Age Over ESO+OpenBao for Core Alerting Secret Management](./ADR-029-sops-over-eso-for-alerting.md)
+* [ADR 029: Selection of FluxCD Native SOPS/Age Over ESO+OpenBao for Core Alerting Secret Management](./029-sops-over-eso-openbao-for-alerting-path-observability.md)

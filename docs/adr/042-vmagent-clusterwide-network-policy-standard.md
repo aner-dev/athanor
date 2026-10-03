@@ -1,4 +1,4 @@
-# ADR-041: Omission of `toPorts` Restrictions in Workload Telemetry Scraping Policies
+# ADR-042: Omission of `toPorts` Restrictions in Workload Telemetry Scraping Policies
 
 ## Status
 

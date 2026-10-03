@@ -36,3 +36,7 @@ Establish a **cluster-wide baseline policy** (`CiliumClusterwideNetworkPolicy` /
 ### Negative / Risks
 * **Potential Information Disclosure via DNS:** Any pod in the cluster can resolve internal cluster DNS records (`*.svc.cluster.local`), even if eBPF drops the subsequent TCP/UDP data traffic to those services.
 * **Single Point of Policy Failure:** Misconfiguring or deleting the global `CiliumClusterwideNetworkPolicy` manifest impacts DNS resolution across the entire cluster simultaneously.
+
+## Related ADRs
+
+- [ADR-044](044-cilium-network-policy-configuration-decoupling.md) (Accepted) — owns the control-plane policy-ownership axis (which dedicated `CCNP` manifest governs the CoreDNS server policy and the `kube-system` / `cilium-spire` decoupling); this record owns only the data-plane DNS lookup baseline (cluster-wide port 53 egress to `kube-dns` consumed by all workloads).

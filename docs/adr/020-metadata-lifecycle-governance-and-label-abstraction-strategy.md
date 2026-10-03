@@ -1,7 +1,7 @@
-# ADR 004: Metadata Lifecycle Governance and Label Abstraction Strategy
+# ADR-020: Metadata Lifecycle Governance and Label Abstraction Strategy
 
 ## Status
-Accepted
+**Superseded by:** [ADR-058](058-label-ssot-consolidation.md)
 
 ## Context & Problem Statement
 In my GitOps workflow for the `athanor` cluster, configuring Kubernetes manifests creates a natural tension between keeping code DRY (Don't Repeat Yourself) and ensuring correct resource linking. Standard metadata tags (like `app.kubernetes.io/part-of`) were previously scattered across multiple files (`helm-release.yaml`, `configmap.yaml`, `database.yaml`, `cnp.yaml`), creating a high risk of configuration drift. 
@@ -51,3 +51,8 @@ Positive: Drastically reduced manifest sizes and a single, predictable clearingh
 Positive: Clean decoupling of infrastructure-level firewalling/storage mechanics from raw application values.
 
 Negative/Neutral: Requires intentional awareness when editing files; I must remember that some labels are injected dynamically by Kustomize while others are hardcoded as operational pointers.
+
+## Related ADRs
+
+- **Superseded by:** [ADR-058](058-label-ssot-consolidation.md)
+- **Consolidated into:** [ADR-036](036-pruning-redundant-label-pattern.md) (Accepted), [ADR-045](045-SSOT-kustomization-labels.md) (Accepted)

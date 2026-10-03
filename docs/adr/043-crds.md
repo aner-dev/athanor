@@ -1,4 +1,4 @@
-# ADR 013: Helm-Managed CRD Lifecycle & Static CRD Purge Strategy
+# ADR-043: Helm-Managed CRD Lifecycle & Static CRD Purge Strategy
 
 ## Status
 Accepted

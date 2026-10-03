@@ -6,7 +6,7 @@ GitOps-managed Kubernetes cluster. Declarative infrastructure only. No applicati
 
 ## Context
 
-Single-node homelab. No SLA, no on-call, no production traffic.
+Single-node k8s cluster (homelab). 
 
 ## Repository Layout
 
@@ -43,7 +43,6 @@ Single-node homelab. No SLA, no on-call, no production traffic.
 ## Operating Boundaries
 
 - **Inspect before mutating.** Read the relevant manifests, explain the change, then edit.
-- **Never apply, reconcile, or commit.** Prepare changes for user review only. `kubectl apply`, `flux reconcile`, `tofu apply`, and `git commit` are human decisions.
 - **Stay inside this repo.** Outside paths only when explicitly named by the user, and read-only unless requested otherwise.
 - **Ask before destructive operations.** Any command that deletes, prunes, or overwrites requires explicit user confirmation.
 - **Worktrees are human-only.** Never run `wt switch`, `wt merge`, `wt remove`,

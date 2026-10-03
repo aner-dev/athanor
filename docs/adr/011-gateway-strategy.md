@@ -1,7 +1,7 @@
 # ADR-011: Cilium Security Posture & L7 Gateway Strategy
 
 ## Status
-Accepted
+**Superseded by:** [ADR-056](056-gateway-strategy-consolidation.md)
 
 ## Context
 While inspecting the **RBAC manifests** for Cilium, I identified that the `cilium-operator` is granted **mutating permissions** (`create`, `update`, `patch`, `delete`) on the `secrets` resource. These **over-privileged verbs** unnecessarily increase the **blast radius** of the Cilium control plane; a compromise of the operator pod could lead to unauthorized manipulation of sensitive cluster data.
@@ -32,3 +32,8 @@ I am retaining the default Cilium RBAC permissions on the `cilium-operator` rath
 ## References
 - Cilium Documentation: [Gateway API Support](https://docs.cilium.io/en/latest/network/servicemesh/gateway-api/gateway-api/)
 - Cloud Native Computing Foundation (CNCF): [Cloud Native Security Whitepaper](https://github.com/cncf/tag-security/blob/main/security-whitepaper/v2/cloud-native-security-whitepaper-v2.md)
+
+## Related ADRs
+
+- **Superseded by:** [ADR-056](056-gateway-strategy-consolidation.md)
+- **Consolidated into:** [ADR-026](026-Consolidating-Gateway-API-Resources-and-TLS-Wildcard-Certificates-in-kube-system.md) (Accepted), [ADR-050](050-standardize-cilium-gateway-api-exposure-through-load-balancer-services.md) (Accepted)

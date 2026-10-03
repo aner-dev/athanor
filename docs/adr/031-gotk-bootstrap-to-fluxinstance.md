@@ -79,3 +79,6 @@ spec:
     - image-reflector-controller
     - image-automation-controller
     - source-watcher
+```
+
+## Consequences

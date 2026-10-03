@@ -1,4 +1,4 @@
-# ADR 003: Standardized Naming and Scoping for ExternalSecrets
+# ADR-018: Standardized Naming and Scoping for ExternalSecrets
 
 ## Status
 Proposed (2026-04-30)

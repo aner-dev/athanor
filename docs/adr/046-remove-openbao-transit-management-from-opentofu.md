@@ -1,4 +1,4 @@
-# ADR 039: Removal of Secondary OpenBao Transit Unseal Architecture in Favor of Native Internal Storage
+# ADR-046: Removal of Secondary OpenBao Transit Unseal Architecture in Favor of Native Internal Storage
 
 ## Status
 Accepted

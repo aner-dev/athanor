@@ -1,7 +1,7 @@
 # ADR 022: Zero-Trust Network Isolation via 2-Layer Cilium Identity Matching
 
 **Date:** 2026-05-26  
-**Status:** Accepted  
+**Status:** Superseded by [ADR-057](057-cilium-identity-matching-consolidation.md)  
 
 ## 1. Context and Problem Statement
 
@@ -55,3 +55,8 @@ spec:
 - **Positive:** Complete network observability is retained inside Hubble, as endpoints are tracked as distinct cryptographic units down to the Linux kernel socket.
     
 - **Negative:** Security logic requires strict adherence to uniform naming conventions for the gateway namespaces and application keys cluster-wide.
+
+## Related ADRs
+
+- **Superseded by:** [ADR-057](057-cilium-identity-matching-consolidation.md)
+- **Consolidated into:** [ADR-025](025-cilium-network-policy-namespace-selector-standardization.md) (Accepted), [ADR-040](040-namespace-prefixed-matchLabels-standard-for-cilium-policies.md) (Accepted)

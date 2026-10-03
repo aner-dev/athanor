@@ -1,3 +1,5 @@
+# ADR-005: Version Pinning with Mise
+
 # Status
 Accepted
 

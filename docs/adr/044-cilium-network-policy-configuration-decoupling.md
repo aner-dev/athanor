@@ -1,4 +1,4 @@
-# ADR-042: Decoupling Cilium CNI and SPIRE Control Planes from Generic Infrastructure Network Policies
+# ADR-044: Decoupling Cilium CNI and SPIRE Control Planes from Generic Infrastructure Network Policies
 
 ## Status
 
@@ -39,3 +39,7 @@ I decide to **decouple the Cilium networking stack, SPIRE identity engine, and C
 - **Improved Fault Isolation:** Network policy misconfigurations in userland controllers cannot impact the core Cilium daemonset or SPIRE attestation agent.
 - **Elimination of Policy Redundancy:** Prevents overlapping, additive eBPF rule evaluation for `kube-system` workloads, simplifying `cilium monitor` and `hubble observe` traffic analysis.
 - **Minor Maintenance Overhead:** Requires maintaining separate `.yaml` policy files under `infrastructure/network-policies/`, balanced by significantly cleaner GitOps diffs in `Lazygit`.
+
+## Related ADRs
+
+- [ADR-037](037-cluster-wide-coredns-egress-ingress-baseline.md) (Accepted) — owns the data-plane DNS lookup baseline (cluster-wide port 53 egress to `kube-dns` consumed by all workloads); this record owns only the control-plane decoupling axis (dedicated `ccnp-coredns-server` and removal of `kube-system` / `cilium-spire` from `ccnp-infra-controllers`).

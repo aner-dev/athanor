@@ -1,5 +1,7 @@
 # ADR-054: ADR Audit and Enforcement Standard
 
+**Superseded by:** [ADR-055](055-adr-governance-standard.md)
+
 ## Context
 
 The `docs/adr/` directory contains 54 Architecture Decision Records spanning from January 2026 to September 2026. Of these, 52 are populated and 2 are empty. This collection has grown organically without a formalized enforcement standard beyond ADR-053, resulting in structural defects such as duplicated numbers, empty files, title/filename mismatches, missing status lines, and broken supersession links. ADR-053 established the lifecycle and status standard but does not address these mechanical audit requirements.

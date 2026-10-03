@@ -46,7 +46,7 @@
 				"question": "allow",
 				"task": {
 					"*": "deny",
-					"explore": "allow",
+					"explore": "deny",
 					"general": "allow",
 					"jd-fix-agent": "allow",
 					"jd-judge-a": "allow",

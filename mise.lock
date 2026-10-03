@@ -77,6 +77,11 @@ version = "0.15.0"
 backend = "github:fluxcd/flux-schema"
 specifiers = ["0.15.0"]
 
+[[tools."github:home-operations/yayamlls"]]
+version = "0.3.2"
+backend = "github:home-operations/yayamlls"
+specifiers = ["0.3.2"]
+
 [[tools.helm]]
 version = "3.16.4"
 backend = "aqua:helm/helm"

@@ -14,6 +14,7 @@ One file per surprise. Small, dated, searchable. If it grows into a decision, it
 - 2026-01-27-cnpg-ghost-pvc-expansion.md
 - 2026-01-27-curl-manifest-discovery.md
 - 2026-01-29-debugging-zsh-startup-leak.md
+- 2026-01-29-kustomize-remote-resource-template.md
 - 2026-01-29-namespace-definition-kustomization.md
 - 2026-01-29-namespace-definition.md
 - 2026-01-30-cnpg-annotation-overflow-server-side-apply.md

@@ -1,9 +1,39 @@
-# Homelab Testing & Validation Playbook
+# Testing & Validation
 
-## Overview
-This document tracks the evolution of testing methodologies within the cluster. The goal is to move from manual verification towards automated "Smoke Tests" that validate the core infrastructure (Storage, Networking, and Compute).
+Contract: **validation** proves manifests are correct *before* Flux reconciles;
+**testing** proves the cluster behaves *after* it does. Different questions,
+different runtimes, documented in one place so agents know what "done" requires.
 
-# testing tracking 
+Status vocabulary: **gate** (must pass, blocks progress), **signal** (report-only,
+advisory), **planned** (agreed, not implemented).
+
+## Validation layers (pre-reconcile)
+
+Every layer runs without a cluster, except L6. Lower layers go green first —
+upper layers SKIP what lower layers reject (see `scripts/validate-kustomize.sh`,
+`scripts/validate-kubeconform.sh`).
+
+| Layer | Question it answers | Tool | Status |
+|---|---|---|---|
+| L1 syntax | Is the YAML well-formed? | `yamllint` via `scripts/validate-yaml.sh` (Phase 1) | Signal (pilot closed GO) |
+| L1 extended | Do Flux/Kustomize fields resolve against schemas? | `yayamlls` via `scripts/validate-yaml.sh` (Phase 2, [tracker](../../odd/tasks/yayamlls-layer1-pilot.md)) | Signal (pilot closed GO) |
+| L2 render | Does every Kustomization build? | `kustomize build` via `scripts/validate-kustomize.sh` | Gate |
+| L3 schema | Are rendered objects valid against their schemas? | `kubeconform` via `scripts/validate-kubeconform.sh` (gate); `flux-schema` via `scripts/validate-fluxschema.sh` (GO verdict, ecosystem-wired; cutover is a separate task, [tracker](../../odd/tasks/flux-schema-migration-pilot.md)) | Gate + signal |
+| Policy | Are valid objects SANE (non-root, read-only FS, no `latest`)? | `kube-linter`, report-only pilot ([tracker](../../odd/tasks/kubelinter-policy-pilot.md)) | Signal |
+| L6 server-side | What WOULD change if Flux reconciled now? | `flux diff` / server dry-run (needs kubeconfig; never runs blind in CI) | Planned |
+
+Notes:
+
+- Policy lints source manifests and vendored charts, NOT the rendered bundle:
+  `HelmRelease` objects are opaque until Flux renders them server-side.
+- The hardening rules policy enforces live in
+  [public-app-hardening-standard](public-app-hardening-standard.md) —
+  the linter operationalizes that document, it does not invent rules.
+
+## Testing (post-reconcile)
+
+Smoke tests in `tests/` run against the live cluster. They prove behavior,
+not correctness — validation above already proved that.
 
 ## Storage Smoke Testing (Longhorn)
 
@@ -24,3 +54,4 @@ kubectl get pvc smoke-test-pvc -n default
 
 # 2. Verify I/O (The "Timestamp" Check)
 kubectl exec storage-checker -n default -- cat /mnt/data/test.log
+```

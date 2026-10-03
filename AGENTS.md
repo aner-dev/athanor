@@ -6,8 +6,13 @@ GitOps-managed Kubernetes cluster. Declarative infrastructure only. No applicati
 
 ## Context
 
-Single-node k8s cluster (homelab). 
-#TODO: prefer `rg` over `grep`, `fd` over `find`, etc. Create taht block!
+Single-node k8s cluster (homelab).
+
+## Tooling
+
+- **Search:** use `rg` instead of `grep -R`, `fd` instead of `find`. They respect `.gitignore` and are faster by default.
+- **Edit:** prefer the Edit tool over `sed`/`sd`; reserve `sd` for batch transforms inside scripts.
+- **Source:** `rg`, `fd`, `sd` are pinned in `mise.toml` (`mise install --locked`). See `docs/conventions/tooling-mise.md`.
 
 ## Repository Layout
 
@@ -58,3 +63,6 @@ Read the relevant ADRs before proposing architectural changes.
 - **Conventions:** `docs/conventions/` — naming, labels, file structure, manifest patterns.
 - **Guides:** `docs/guides/` — operational procedures (networking, secrets, storage, CI).
 - **TILs:** `docs/til/` — non-obvious learnings and gotchas.
+
+### Validation
+Pre-reconcile layers L1→L6 (gate/signal/planned) plus post-reconcile smoke tests: [testing-and-validation](docs/guides/testing-and-validation.md). Run L1→L4 locally before declaring infrastructure changes done; L6 needs kubeconfig and never runs blind in CI.

@@ -6,7 +6,7 @@
 # on any mismatch, mirroring scripts/check-adr.sh conventions (set -euo
 # pipefail, FAILURES array, nonzero mismatch = FAIL with file:line evidence).
 #
-# Norm: ADR-063, SSOT docs/guides/labels-taxonomy.md (v3.4).
+# Norm: ADR-063, SSOT docs/guides/labels-taxonomy.md (v4.4).
 #
 #   [1] Every discovery selector matches >=1 object (parsed live from the
 #       VMAgent + VMAlert manifests, never hardcoded).
@@ -15,8 +15,8 @@
 #       matching VM*Scrape kind; retired keys (athanor.io/scrape,
 #       metrics.athanor.local/agent) and reserved keys (scrape-port,
 #       telemetry-path) in active use are mismatches by definition.
-#   [3] Every lane-plane key in use exists in taxonomy v3.4 (the taxonomy
-#       header must read v3.4, otherwise the SSOT drifted under us).
+#   [3] Every lane-plane key in use exists in taxonomy v4.4 (the taxonomy
+#       header must read v4.4, otherwise the SSOT drifted under us).
 #   [4] Every VMProbe target that adopted the probe lane key
 #       (athanor.io/probe in its target selector) resolves to >=1 in-repo
 #       service definition in the target namespace (Service manifest labels
@@ -52,7 +52,7 @@ Read-only join of discovery selectors vs VM object labels:
 
   [1] every discovery selector matches >=1 object
   [2] every lane-plane label resolves to exactly its lane
-  [3] every lane-plane key used exists in taxonomy v3.4
+  [3] every lane-plane key used exists in taxonomy v4.4
   [4] every probe lane-key target resolves to an in-repo service definition
 
 Exits 0 with a PASS summary when all checks hold, non-zero with FAIL
@@ -175,8 +175,8 @@ fi
 # ---------------------------------------------------------------------------
 # [2] + [3] lane-plane labels on discovery objects
 # ---------------------------------------------------------------------------
-if ! grep -q "(v3.4)" "$TAXONOMY_FILE" 2>/dev/null; then
-  fail "[3] taxonomy: $TAXONOMY_FILE header is not v3.4 (SSOT drifted)"
+if ! grep -q "(v4.4)" "$TAXONOMY_FILE" 2>/dev/null; then
+  fail "[3] taxonomy: $TAXONOMY_FILE header is not v4.4 (SSOT drifted)"
 fi
 
 lane_problems="$(while IFS= read -r f; do
@@ -263,7 +263,7 @@ done <<< "$(rg -ln "^kind: VMProbe$" "$REPO_ROOT/infrastructure" "$REPO_ROOT/app
 # ---------------------------------------------------------------------------
 # Report
 # ---------------------------------------------------------------------------
-echo "Scrape-label check: ADR-063 vs taxonomy v3.4"
+echo "Scrape-label check: ADR-063 vs taxonomy v4.4"
 for c in 1 2 3 4; do
   n=0
   for m in ${FAILURES[@]+"${FAILURES[@]}"}; do
@@ -272,7 +272,7 @@ for c in 1 2 3 4; do
   case $c in
     1) label="selectors match objects" ;;
     2) label="lane resolution" ;;
-    3) label="taxonomy v3.4 keys" ;;
+    3) label="taxonomy v4.4 keys" ;;
     4) label="probe targets resolve" ;;
   esac
   if [[ "$n" -eq 0 ]]; then

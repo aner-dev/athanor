@@ -6,7 +6,7 @@ metadata:
   labels:
     athanor.io/scrape-target: pod
 spec:
-  # Scrape all namespaces that might have 'athanor.io/scrape' pods
+  # Scrape VM pods (vmsingle, vmagent carry app.kubernetes.io/part-of: victoriametrics)
   namespaceSelector:
     matchNames:
       - victoriametrics
@@ -14,10 +14,10 @@ spec:
     - port: http
       path: /metrics
       interval: 30s
-  # if I want to track a resource at a pod level I'll just add this label selector to one of its manifests.
+  # Pod-level targets opt in via the part-of lane (retired keys must NOT be used)
   selector:
     matchLabels:
-      athanor.io/scrape: "true"
+      app.kubernetes.io/part-of: victoriametrics
 
   # previous implementation: hardcoded values as label selectors
   #

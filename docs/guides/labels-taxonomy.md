@@ -1,8 +1,4 @@
-<<<<<<< HEAD
-# Athanor Cluster: Label & Metadata Taxonomy (v3.4)
-=======
 # Athanor Cluster: Label & Metadata Taxonomy (v4.4)
->>>>>>> b4b4dd1 (Squash commits from refine/label-taxonomy)
 
 v4 closes the world: every label key observed in `apps/` + `infrastructure/` + `clusters/` has exactly one status row below (§3). No key without a row, no row without a verdict. If the verifier (`scripts/check-label-taxonomy.sh`) passes, this document is complete; if you add a key, you add a row.
 
@@ -82,7 +78,7 @@ Scope rule: a "selector" here is Cilium/Gateway/VM discovery input (peer, target
 | `athanor.io/gateway: internal` | `reserved-pending` | Set (`gateway-internal.yaml`, several namespaces), selected by nothing (`cilium-internal` uses `All`) | The Gateway ignores this value today. |
 | `athanor.io/scrape-port` | `reserved-pending` | Zero references repo-wide | Pending-consumer note: no reader, no setter — do not invent one without the consumer landing first. |
 | `athanor.io/telemetry-path` | `reserved-pending` | Zero references repo-wide | Same pending-consumer note. |
-| `athanor.io/scrape` | `retired` | Zero setters. Allowlist ONLY: `scrape-pod.yaml:18` (VMPodScrape `selector.matchLabels` — consumer side) + `:7` (comment naming it) | Migrated to the kind lane in Phase A. Any new hit fails the verifier. |
+| `athanor.io/scrape` | `retired` | Zero hits (kind-lane migration complete; selector now uses `app.kubernetes.io/part-of`) | Migrated to the kind lane in Phase A. Any new hit fails the verifier. |
 | `athanor.io/scrape-target: probe` | `retired` | Zero hits (value retired per ADR-063 §1) | `probe` is its own lane (`athanor.io/probe`), never a `scrape-target` value. |
 | `athanor.io/domain` | `retired` | Zero hits | Never introduced; kept listed so reintroduction fails loud. |
 | `metrics.athanor.local/agent` | `retired` | Zero hits (ADR-016 §36 mandate dead per ADR-063 §3) | Phase A dropped the last setter. |
@@ -93,27 +89,6 @@ Scope rule: a "selector" here is Cilium/Gateway/VM discovery input (peer, target
 
 Two planes, two keys — never confused (ADR-063 §4):
 
-<<<<<<< HEAD
-### C. Telemetry & Observability (VictoriaMetrics Stack)
-| Key | Example | Strategic Purpose |
-| :--- | :--- | :--- |
-| `athanor.io/scrape-target` | `service` | Target discoverability key matched by `VMAgent` kind selectors. Closed enum: [`service`, `pod`, `node`] — the value `probe` is retired. The object kind must agree with the value (`VMServiceScrape` ↔ `service`, `VMPodScrape` ↔ `pod`, `VMNodeScrape` ↔ `node`). |
-| `athanor.io/probe` | `blackbox` | Lane key matched by `VMAgent` `probeSelector`. Only `VMProbe` objects carrying this label are discovered; the same key on probed `Service` objects lets probe target selectors resolve. |
-| `athanor.io/rule` | `"true"` | Target discoverability key for `VMAlert` operator to discover and evaluate `VMRule` CRDs. |
-| `athanor.io/scrape-port` | `"9000"` | RESERVED-OR-REMOVED: unreferenced by any selector; do not use on new manifests. |
-| `athanor.io/telemetry-path` | `"/metrics"` | RESERVED-OR-REMOVED: unreferenced by any selector; do not use on new manifests. |
-| `athanor.io/log-format` | `"json"` | Instructs Loki/Vector parsing pipelines on log structure parsing rules. |
-| `grafana_dashboard` | `"1"` | Intercepted by Grafana sidecars to auto-import dashboard JSON ConfigMaps. |
-
-### D. Retired Keys & Red Plane (do not use for discovery)
-
-| Key | Status | Rule |
-| :--- | :--- | :--- |
-| `athanor.io/scrape` | RETIRED | Single rogue hit migrated to the kind lane (`athanor.io/scrape-target`). Anything still carrying it is a bug. |
-| `metrics.athanor.local/agent` | RETIRED | Retired per ADR-063 §3 (the ADR-016 §36 ingestion-label mandate is dead). Anything still carrying it is a bug. |
-| `athanor.io/metrics-scrape` | RED PLANE (Cilium-only) | Lives on namespaces; matched only by Cilium ingress/egress rules. It never drives `VMAgent` discovery and must never be confused with the discovery plane. |
-=======
-- `athanor.io/metrics-scrape` on Namespaces gates **Cilium ingress/egress** (can probe traffic flow). Consumers are network policies. It never drives VMAgent discovery.
 - `athanor.io/scrape-target` on scrape objects drives **VMAgent discovery** (which objects get scraped). Consumers are VM selectors.
 
 A namespace carrying `metrics-scrape: "true"` is reachable; an object carrying `scrape-target: service` is collected. Either without the other is a coherent, diagnosable state — not a contradiction.
@@ -152,4 +127,3 @@ Evidence first, table second. Deviations, each with the proof:
 - [ ] New selector? It may read `enforced-policy` keys only. Anything else is a taxonomy change first.
 - [ ] New namespace? `network-zone` from the §5 enum, conditionals per the namespace contract.
 - [ ] Tempted by `backup-policy`, `scrape-port`, `log-format`, or `gateway: internal` routing? Stop — no readers exist. Land the consumer system first.
->>>>>>> b4b4dd1 (Squash commits from refine/label-taxonomy)

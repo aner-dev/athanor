@@ -3,7 +3,7 @@ kind: Kustomization
 
 resources:
   - ./blocky/production
-#  - ./headscale-operator/production
+  - ./headscale-operator/production
 # - ./blocky-ui/production
 # TODO:
 

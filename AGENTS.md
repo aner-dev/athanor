@@ -58,6 +58,7 @@ The full index lives at `docs/adr/INDEX.md`. Domains:
 - **S3 / RustFS:** 034, 035, 047, 052
 
 Read the relevant ADRs before proposing architectural changes.
+When creating an ADR, follow ADR-053 lifecycle + ADR-055 governance + atomic INDEX update — see skill adr-author.
 
 ### Other References
 - **Conventions:** `docs/conventions/` — naming, labels, file structure, manifest patterns.

@@ -1,19 +1,20 @@
 # ODD Deploy: Headscale access plane (control plane first, relay later)
 
-**Route:** gentle-orchestrator in a dedicated worktree (branch `feat/headscale`, base = current `main` HEAD at launch).
-**Authorized by:** user 2026-10-05 (scout survey + ADR-064 Proposed with 5 locked decisions).
+**Route:** gentle-orchestrator in a dedicated worktree (branch `feat/headscale`, base = current `main` HEAD at launch). Parallel-safe: no other track owns `apps/headscale/`, `infrastructure/controllers/extended/networking/headscale-operator/`, or the Blocky `vpn.*` records.
+**Authorized by:** user 2026-10-05 (scout survey + ADR-064 Proposed with 5 locked decisions; pre-headscale Gates A+B CLOSED via ADR-066/067 Accepted).
 **Launch gate:** L1→L4 baseline recorded; proceed when touched overlays build green + zero NEW failures vs baseline (scoped-gate doctrine — absolute green not required on known-red base).
 **TDD:** disabled (manifests). Verification = commands below + live-cluster proof where marked (L6 needs kubeconfig, never blind).
 **Delivery strategy:** 3 work-unit commits (A operator+CRDs, B server manifests, C exposure+DNS). Conventional commits only, no attribution.
-**Scope constraint:** operator enablement + server/user/namespace + ESO secret + internal HTTPRoute + CNP + Blocky DNS entries ONLY. Explicitly OUT: OIDC integration (no IdP exists — pre-auth keys per ADR-064 §3), DERP/STUN UDP exposure + LB allocation (relay phase later), MagicDNS-vs-Blocky full reconciliation beyond `vpn.*` entries, secret values (names only, never print). AGENTS.md + opencode.json untouched.
-**Reference:** ADR-064 (the 5 decisions); scout survey 2026-10-05 (placeholders, gaps, collisions, open questions); `docs/guides/homelab-networking.md` (subnets, LB pool `.192/29`); namespace-contract skill.
+**Delegation mandate (coordinator synthesizes, scouts explore):** coordinator writes ZERO edits before parallel scouts return file:line evidence — scouts return evidence only (placeholders, operator wiring, CRD kinds, route absence, namespace labels), coordinator synthesizes. If no subagents available, execute A→C inline in order and record the fallback.
+**Scope constraint:** operator enablement + server/user/namespace + ESO secret + internal HTTPRoute + CNP + Blocky DNS entries ONLY. Explicitly OUT: OIDC integration (no IdP exists — pre-auth keys per ADR-064 §3), DERP/STUN UDP exposure + LB allocation (relay phase later), MagicDNS-vs-Blocky full reconciliation beyond `vpn.*` entries, operator version bump 0.4.0→0.5.0 (follow-up, not gate), secret values (names only, never print). AGENTS.md + opencode.json untouched.
+**Reference:** ADR-064 (the 5 decisions); ADR-066 (CRD Class 1 already instantiated in operator HR) + ADR-067 (extended placement verdict); `odd/tasks/pre-headscale-gates.md` (Gates A+B CLOSED); `docs/guides/homelab-networking.md` (subnets, LB pool `.192/29`); skills `helmrelease-baseline` (envelope, 0.4.0 pin stays) + `namespace-contract` (labels) + `design-cilium-policy` (CNP Phase 0 needs cluster — signal, never gate).
 
 ## Step 0 — verify inputs (do NOT skip)
 
 1. Placeholders still present: `rg -n "yourdomain" apps/headscale/` (expected: `server_url` + MagicDNS `base_domain` hits).
 2. Operator disabled: `rg -n "headscale-operator" infrastructure/controllers/extended/networking/kustomization.yaml` (expected: commented line).
 3. No live Headscale in git: `rg -l "kind: (HTTPRoute|TCPRoute|UDPRoute)" apps/headscale/` (expected: zero hits); `rg -l "headscale" clusters/` (expected: zero hits — no Flux Kustomization yet).
-4. Namespace contract: `apps/headscale/base/namespace.yaml` carries `network-zone` (label-taxonomy track); confirm + record value.
+4. Namespace contract: `apps/headscale/base/namespace.yaml` carries `athanor.io/network-zone: infra` (expected: present — verified 2026-10-05; if missing, STOP as Gate D regression, do not invent the value).
 5. Known-good anchors (do not modify, ground truth):
    - Cilium group `tailscale-overlay: 100.64.0.0/10` (`.../cilium/base/networking/cidr-groups/cidr-group-headscale.yaml:8`)
    - K3s pools `10.42.0.0/16` (pods) / `10.43.0.0/16` (services) — prefixes must not overlap
@@ -23,7 +24,7 @@ If step 0 shows the operator already enabled or routes already present, STOP and
 
 ## A — operator + CRDs + Flux wiring
 
-1. Uncomment `headscale-operator/production` in the networking kustomization; verify operator HelmRelease (`0.4.0`) + namespace manifests sane (operator ns vs app ns `headscale-system` split is intentional — do not "unify").
+1. Uncomment `headscale-operator/production` in the networking kustomization; verify operator HelmRelease (`0.4.0` pinned, stays — bump is follow-up) + namespace manifests sane (operator ns vs app ns `headscale-system` split is intentional — do not "unify"). CRD policy `install.crds/createReplace + upgrade.crds/createReplace` already instantiates ADR-066 Class 1 — do NOT change it.
 2. Confirm CRD kinds available for B (`Headscale`, `HeadscaleUser` from `headscale.infrado.cloud/v1beta1`); if the chart version lacks them, STOP and report (do not invent CRDs).
 3. Add Flux Kustomization for `apps/headscale` (follow an existing app's entry shape; create `production` overlay patch only if needed, keep base clean).
 4. Commit: `feat(headscale): enable operator and Flux wiring`.

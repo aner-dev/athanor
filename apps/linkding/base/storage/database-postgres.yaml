@@ -29,11 +29,11 @@ spec:
 
   storage:
     size: 5Gi
-    storageClass: longhorn
+    storageClass: longhorn-strict-local
 
   walStorage:
     size: 3Gi
-    storageClass: longhorn
+    storageClass: longhorn-strict-local
 
   bootstrap:
     initdb:

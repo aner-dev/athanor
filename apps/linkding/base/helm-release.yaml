@@ -74,7 +74,7 @@ spec:
       create: false # Tell the chart NOT to try creating its own PVC
       existingPersistentVolumeClaim: "linkding-pvc-static" # Link to the manual one
       name: "linkding-pvc"
-      storageClassName: "longhorn"
+      storageClassName: "longhorn-strict-local"
       accessMode: "ReadWriteOnce"
       size: "1Gi"
       mountPath: "/etc/linkding/data"

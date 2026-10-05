@@ -53,6 +53,7 @@ Start with [README](README.md), then [ADR-053](053-adr-lifecycle-standard.md) + 
 | [056](056-gateway-strategy-consolidation.md) | Consolidate Gateway Strategy on Cilium Gateway API | Proposed | Supersedes ADR-011; routes to 026 + 050 |
 | [057](057-cilium-identity-matching-consolidation.md) | Consolidate Cilium Identity-Matching (022 → 061 + 040) | Proposed | Supersedes ADR-022; routes to 061 + 040 |
 | [061](061-cilium-peer-selector-standard.md) | Cilium Peer-Selector Standard (Short + Long) | Proposed | Supersedes ADR-025; dual standard + mTLS deferred |
+| [064](064-headscale-deployment-decisions.md) | Headscale Deployment Decisions (URL, Prefixes, No-OIDC-First) | Proposed | VPN-first access plane; defers OIDC + UDP relay |
 
 ## Storage / Longhorn
 
@@ -118,6 +119,7 @@ Start with [README](README.md), then [ADR-053](053-adr-lifecycle-standard.md) + 
 | [036](036-pruning-redundant-label-pattern.md) | Pruning Redundant Label Pattern | Accepted | `part-of` scope axis |
 | [045](045-SSOT-kustomization-labels.md) | SSOT Kustomization Labels | Accepted | Transformer + SSOT boundary axis |
 | [058](058-label-ssot-consolidation.md) | Consolidate Kustomize Label SSOT (020 → 036 + 045) | Proposed | Supersedes ADR-020; routes to 036 + 045 |
+| [065](065-retire-vendored-upstream-values.md) | Retire Vendored Upstream Values (Runtime Lookup Instead) | Proposed | Pins + helm show values replace reference/ snapshots |
 
 ## Supersession chains (all live pairs)
 

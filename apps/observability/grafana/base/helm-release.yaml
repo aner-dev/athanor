@@ -1,0 +1,63 @@
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: grafana
+  namespace: grafana
+spec:
+  targetNamespace: grafana
+  interval: 1h
+  chartRef:
+    kind: OCIRepository
+    name: grafana-oci-chart
+    namespace: flux-system
+  # No install/upgrade.crds keys: chart ships zero CRDs (Class 3,
+  # verified via `helm template ... | rg "^kind:"` at 13.2.7).
+  values:
+    replicas: 1
+
+    # Least privilege: nothing in this pod calls the Kubernetes API
+    # (no sidecars enabled; provisioning is file-based).
+    automountServiceAccountToken: false
+    enableServiceLinks: false
+
+    # Probes and security contexts stay at chart defaults: real
+    # /api/health endpoints, runAsNonRoot 472, drop ALL,
+    # readOnlyRootFilesystem.
+    resources:
+      requests:
+        cpu: 100m
+        memory: 256Mi
+      limits:
+        memory: 1Gi
+
+    # Ephemeral sqlite for Phase A; the provisioned datasource and the
+    # ESO-managed admin credentials survive restarts. PVC sizing is a
+    # later phase decision.
+    persistence:
+      enabled: false
+
+    # Service/ingress stay at chart defaults (ClusterIP :80->3000,
+    # ingress off); Gateway route is Phase B.
+    admin:
+      existingSecret: grafana-admin
+      userKey: admin-user
+      passwordKey: admin-password
+
+    # VictoriaMetrics datasource, provisioned from values (no secrets
+    # involved — URL only). Token-based VMAuth wiring is deferred.
+    datasources:
+      datasources.yaml:
+        apiVersion: 1
+        datasources:
+          - name: VictoriaMetrics
+            type: prometheus
+            access: proxy
+            isDefault: true
+            editable: false
+            url: http://vmsingle-athanor-metrics-db.victoriametrics.svc.cluster.local:8428
+
+    grafana.ini:
+      analytics:
+        check_for_updates: false
+      log:
+        mode: console

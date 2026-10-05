@@ -32,6 +32,7 @@ Start with [README](README.md), then [ADR-053](053-adr-lifecycle-standard.md) + 
 | [032](032-flux-sops-secret-management-and-decryption-strategy.md) | Flux SOPS Secret Management | Accepted | Also Security |
 | [038](038-fluxcd-helmrelease-targetNamespace-SOP.md) | HelmRelease targetNamespace SOP | Accepted | — |
 | [043](043-crds.md) | Helm-Managed CRD Lifecycle | Accepted | — |
+| [066](066-crd-single-owner-lifecycle.md) | Every CRD Gets Exactly One Owner (Explicit Flux Lifecycle) | Proposed | No implicit defaults; layer-01 vs chart-owned split |
 
 ## Networking / Cilium / Gateway / DNS
 

@@ -5,12 +5,12 @@
 ## Gate A — CRD management standard (ADR + ODD)
 
 Establish how we manage `installCRDs`/`upgrade.crds` and CRD lifecycle in general (CreateReplace vs Skip vs absent; cf. ADR-043, flux-operator Skip-by-layer-01 precedent). Headscale-operator ships CRDs via its chart — its install policy must instantiate the standard, not improvise it.
-Status: TODO (scout evidence exists: 9× CreateReplace, 1× Skip, 12× absent).
+Status: CLOSED (ADR-066 Accepted 2026-10-05; headscale-operator helm-release.yaml:22,24 CreateReplace/CreateReplace Class 1 instantiates standard; 12 absent are Class 3 verified-absent apps).
 
 ## Gate B — Path/layer structure re-rationalization (ADR)
 
 Re-examine the execution layers and Flux Kustomization layout — specifically the `infrastructure/controllers/core` vs `extended` split. Open question: is extended-vs-core a good idea, or accumulated structure? Headscale-operator wiring (commented out, namespace override smell) lands wherever this verdict points.
-Status: TODO.
+Status: CLOSED (ADR-067 Accepted 2026-10-05; headscale-operator correctly in extended per membership test; wiring commented in extended/networking/kustomization.yaml:7).
 
 ## Gate C — HelmRelease agnostic baseline + kube-linter sync (skill + ODD worktree)
 

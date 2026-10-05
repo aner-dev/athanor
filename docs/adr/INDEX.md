@@ -29,10 +29,11 @@ Start with [README](README.md), then [ADR-053](053-adr-lifecycle-standard.md) + 
 | [014](014-separation-of-infrastructure-provisioning-and-kubernetes-workloads.md) | Separation of Provisioning and Workloads | Accepted | Tofu provisions, GitOps reconciles |
 | [030](030-flux-bootstrap-cluster-entrypoint.md) | Flux Bootstrap Cluster Entrypoint | Accepted | — |
 | [031](031-gotk-bootstrap-to-fluxinstance.md) | GOTK Bootstrap to FluxInstance | Accepted | — |
+| [067](067-core-vs-extended-controller-tiers.md) | Core vs Extended Controller Tiers (Substrate vs Capabilities) | Accepted | Membership test + boot order; atlas verdict pending |
 | [032](032-flux-sops-secret-management-and-decryption-strategy.md) | Flux SOPS Secret Management | Accepted | Also Security |
 | [038](038-fluxcd-helmrelease-targetNamespace-SOP.md) | HelmRelease targetNamespace SOP | Accepted | — |
 | [043](043-crds.md) | Helm-Managed CRD Lifecycle | Accepted | — |
-| [066](066-crd-single-owner-lifecycle.md) | Every CRD Gets Exactly One Owner (Explicit Flux Lifecycle) | Proposed | No implicit defaults; layer-01 vs chart-owned split |
+| [066](066-crd-single-owner-lifecycle.md) | Every CRD Gets Exactly One Owner (Explicit Flux Lifecycle) | Accepted | No implicit defaults; layer-01 vs chart-owned split |
 
 ## Networking / Cilium / Gateway / DNS
 

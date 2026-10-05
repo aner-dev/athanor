@@ -2,7 +2,7 @@
 
 ## Status
 
-**Proposed**
+**Accepted**
 
 - **Date:** 2026-10-05
 - **Deciders:** Aner

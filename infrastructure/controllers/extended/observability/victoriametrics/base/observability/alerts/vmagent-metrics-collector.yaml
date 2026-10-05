@@ -35,7 +35,7 @@ spec:
   probeNamespaceSelector: {}
   probeSelector:
     matchLabels:
-      athanor.io/scrape-target: service
+      athanor.io/probe: blackbox
 
   nodeScrapeNamespaceSelector: {}
   nodeScrapeSelector:

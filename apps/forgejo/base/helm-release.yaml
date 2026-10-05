@@ -87,6 +87,7 @@ spec:
         port: 3000
         labels:
           app.kubernetes.io/component: web
+          athanor.io/probe: blackbox
       ssh: # ClusterIP service for the forgejo's built-in ssh daemon (git access)
         type: LoadBalancer
         port: 2222

@@ -5,6 +5,7 @@ metadata:
   name: kubelet-core
   namespace: victoriametrics
   labels:
+    athanor.io/scrape-target: node
     app.kubernetes.io/part-of: athanor-core
     athanor.io/environment: production
     athanor.io/owner: aner
@@ -44,6 +45,7 @@ metadata:
   name: kubelet-cadvisor
   namespace: victoriametrics
   labels:
+    athanor.io/scrape-target: node
     app.kubernetes.io/part-of: athanor-core
     athanor.io/environment: production
     athanor.io/owner: aner
@@ -87,6 +89,7 @@ metadata:
   name: kubelet-resource
   namespace: victoriametrics
   labels:
+    athanor.io/scrape-target: node
     app.kubernetes.io/part-of: athanor-core
     athanor.io/environment: production
     athanor.io/owner: aner
@@ -126,6 +129,7 @@ metadata:
   name: kubelet-probes
   namespace: victoriametrics
   labels:
+    athanor.io/scrape-target: node
     app.kubernetes.io/part-of: athanor-core
     athanor.io/environment: production
     athanor.io/owner: aner

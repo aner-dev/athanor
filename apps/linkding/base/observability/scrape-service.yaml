@@ -2,9 +2,9 @@ apiVersion: operator.victoriametrics.com/v1beta1
 kind: VMServiceScrape
 metadata:
   name: linkding-scrape
-  namespace: apps
+  namespace: linkding
   labels:
-    metrics.athanor.local/agent: vmagent
+    athanor.io/scrape-target: service
 spec:
   selector:
     # This tells VM: "Look for the Endpoints object associated with this Service"

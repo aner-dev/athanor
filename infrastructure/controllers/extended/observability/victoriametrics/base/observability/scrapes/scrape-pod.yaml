@@ -3,6 +3,8 @@ kind: VMPodScrape
 metadata:
   name: victoriametrics-self-monitoring
   namespace: victoriametrics
+  labels:
+    athanor.io/scrape-target: pod
 spec:
   # Scrape all namespaces that might have 'athanor.io/scrape' pods
   namespaceSelector:

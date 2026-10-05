@@ -55,7 +55,8 @@ enable-metrics: true # Exposes Prometheus-compatible metrics on http://:8080/met
 # Log level: info, warn, error (use debug/trace only for troubleshooting)
 log-level: "info"
 
-# Structured JSON logging for seamless GreptimeDB parsing & querying
+# Structured JSON logging for Loki ingestion (post-ADR-062: Loki is the log
+# engine; keep log-format json so Loki/Vector parsing stays trivial).
 log-format: "json"
 
 # Unset log-file so logs output directly to stdout/stderr
@@ -65,8 +66,12 @@ log-format: "json"
 # log-level-overrides:
 #   - "tag=manager -> trace"
 
-# Attachment Settings via S3 (RustFS)
-attachment-cache-dir: "s3://<ACCESS_KEY>:<SECRET_KEY>@<BUCKET_NAME>/attachments?region=us-east-1&endpoint=http://rustfs.rustfs.svc.cluster.local:9000&s3ForcePathStyle=true&disable-ssl=true"
+# Attachment Settings via S3 (RustFS). Bucket follows the ADR-047 taxonomy
+# (athanor-backups/vault/media/public): notification attachments are personal
+# user data, so they default to the access-controlled athanor-vault bucket.
+# Credential placeholders below are never filled with real values — runtime
+# credentials resolve via the ntfy-secrets-bundle ExternalSecret (name only).
+attachment-cache-dir: "s3://<ACCESS_KEY>:<SECRET_KEY>@athanor-vault/attachments?region=us-east-1&endpoint=http://rustfs.rustfs.svc.cluster.local:9000&s3ForcePathStyle=true&disable-ssl=true"
 attachment-total-size-limit: "10G"
 attachment-file-size-limit: "25M"
 attachment-expiry-duration: "24h"

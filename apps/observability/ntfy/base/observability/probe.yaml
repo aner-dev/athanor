@@ -1,1 +1,28 @@
-
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMProbe
+metadata:
+  name: ntfy-probe
+  namespace: ntfy
+  labels:
+    app.kubernetes.io/name: ntfy
+    athanor.io/role: app
+spec:
+  jobName: "blackbox-ntfy"
+  module: http_2xx
+  vmProberSpec:
+    url: blackbox-exporter.blackbox-exporter.svc.cluster.local:9115
+    scheme: http
+    path: /probe
+  interval: 30s
+  scrapeTimeout: 5s
+  honorTimestamps: true
+  targets:
+    kubernetes:
+      - role: service
+        namespaceSelector:
+          matchNames:
+            - "ntfy"
+        selector:
+          matchLabels:
+            app.kubernetes.io/name: "ntfy"
+            athanor.io/probe: "blackbox"

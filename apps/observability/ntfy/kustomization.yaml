@@ -3,10 +3,4 @@ kind: Kustomization
 namespace: ntfy
 
 resources:
-  - ntfy-deployment.yaml
-  - ntfy-svc.yaml
-
-configMapGenerator:
-  - name: server-config
-    files:
-      - server.yml
+  - base

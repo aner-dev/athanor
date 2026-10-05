@@ -1,0 +1,36 @@
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMRule
+metadata:
+  name: ntfy-rules
+  namespace: ntfy
+  labels:
+    app.kubernetes.io/name: ntfy
+    athanor.io/rule: "true"
+spec:
+  groups:
+    - name: ntfy.alerts
+      interval: 30s
+      labels:
+        alertgroup: apps
+      rules:
+        # Ntfy Application Reachability
+        - alert: NtfyDown
+          expr: |
+            up{job="ntfy"} == 0
+          for: 2m
+          labels:
+            severity: critical
+          annotations:
+            summary: "Ntfy service is unreachable"
+            description: "Ntfy instance {{ $labels.instance }} has been unresponsive for more than 2 minutes."
+
+        # Synthetic Probing Failure (Blackbox)
+        - alert: NtfyProbeFailed
+          expr: |
+            probe_success{job="blackbox-ntfy"} == 0
+          for: 2m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Blackbox HTTP probe failed for Ntfy"
+            description: "Ntfy endpoint check failed from Blackbox exporter for target {{ $labels.instance }}."

@@ -86,29 +86,24 @@ the [victoriametrics README](../../infrastructure/controllers/extended/observabi
 | Alerting path secrets | [ADR-029](../adr/029-sops-over-eso-openbao-for-alerting-path-observability.md) — why the alerting path uses SOPS. |
 | CNPG monitoring | [ADR-051](../adr/051-monitoring-architecture-standardization-for-cloudnativepg-databases.md). |
 
-### Known drift (verify before trusting)
+### Past drift — fixed in `be0de65` (history, not action)
 
-Two stale service-DNS references survived the ADR-024 namespace rename. No
-namespace named `observability` exists — the pipeline namespace is
-`victoriametrics` — and the RustFS service is `rustfs.rustfs.svc` (as used by
-`apps/observability/ntfy/base/server.yaml` and the bucket bootstrap job):
+Two stale service-DNS references survived the ADR-024 namespace rename
+(`*.observability.svc` instead of `*.victoriametrics.svc`, plus a
+`rustfs-service.rustfs-namespace.svc` endpoint instead of
+`rustfs.rustfs.svc:9000`). Both were corrected by commit `be0de65` in
+`alerts-engine-vmalert.yaml` and `storage/metrics-backup.yaml`.
 
-- `alerts-engine-vmalert.yaml`: datasource, `remoteWrite`, and notifier point
-  at `*.observability.svc` (working reference: `vmagent-metrics-collector.yaml`
-  uses `vmsingle-athanor-metrics-db.victoriametrics.svc:8428`).
-- `storage/metrics-backup.yaml`: snapshot URLs use `*.observability.svc`, and
-  the S3 endpoint uses `rustfs-service.rustfs-namespace.svc` instead of
-  `rustfs.rustfs.svc:9000`.
-
-Fix is queued for after the kube-linter worktree merges, so the correction is
-linted together with everything else.
+Current rule: the pipeline namespace is `victoriametrics`, and the RustFS
+service is `rustfs.rustfs.svc:9000`. If you see `*.observability.svc` in a
+manifest today, treat it as a new bug, not known drift.
 
 ## Checklist
 
 - [ ] You can name the four central CRs and the namespace they live in.
 - [ ] You can trace an alert from a `VMRule` to the ntfy topic on your phone.
 - [ ] You know which three files a new app needs to opt into monitoring.
-- [ ] You know the two stale DNS references and why they are not fixed yet.
+- [ ] You know which commit fixed the ADR-024 DNS drift and what the correct service DNS looks like today.
 
 ## Next step
 

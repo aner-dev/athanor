@@ -17,6 +17,7 @@ metadata:
   name: kube-apiserver
   namespace: victoriametrics
   labels:
+    athanor.io/scrape-target: service
     app.kubernetes.io/part-of: athanor-core
     athanor.io/environment: production
     athanor.io/owner: aner
@@ -45,6 +46,7 @@ metadata:
   name: coredns-scrape
   namespace: victoriametrics
   labels:
+    athanor.io/scrape-target: service
     app.kubernetes.io/part-of: athanor-core
     athanor.io/environment: production
     athanor.io/owner: aner
@@ -69,6 +71,7 @@ metadata:
   name: kube-state-metrics
   namespace: victoriametrics
   labels:
+    athanor.io/scrape-target: service
     app.kubernetes.io/part-of: athanor-core
     athanor.io/environment: production
     athanor.io/owner: aner
@@ -95,6 +98,7 @@ metadata:
   name: kube-metrics-server
   namespace: victoriametrics
   labels:
+    athanor.io/scrape-target: service
     app.kubernetes.io/part-of: athanor-core
     athanor.io/environment: production
     athanor.io/owner: aner

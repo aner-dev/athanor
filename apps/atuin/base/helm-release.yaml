@@ -74,6 +74,8 @@ spec:
     service:
       app:
         controller: atuin
+        labels:
+          athanor.io/probe: blackbox
         ports:
           http:
             port: *port

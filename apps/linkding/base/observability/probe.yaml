@@ -5,7 +5,6 @@ metadata:
   namespace: blackbox-exporter
   labels:
     app.kubernetes.io/managed-by: victoriametrics-operator
-    athanor.io/scrape-target: probe
 spec:
   jobName: "discovered-linkding"
   module: http_2xx

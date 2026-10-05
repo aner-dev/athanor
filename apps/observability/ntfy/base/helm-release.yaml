@@ -25,9 +25,9 @@ spec:
 
         containers:
           main:
-            #image:
-            #  repository: ghcr.io/0xerr0r/ntfy
-            #  tag: v0.34.0
+            image:
+              repository: ghcr.io/0xerr0r/ntfy
+              tag: v0.34.0
 
             securityContext:
               allowPrivilegeEscalation: false
@@ -53,6 +53,7 @@ spec:
           lbipam.cilium.io/ips: "192.168.100.242"
         labels:
           athanor.io/l2-announced: "true"
+          athanor.io/probe: blackbox
 
         ports:
           dns-udp:

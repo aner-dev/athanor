@@ -1,4 +1,4 @@
-# Athanor Cluster: Label & Metadata Taxonomy (v3.3)
+# Athanor Cluster: Label & Metadata Taxonomy (v3.4)
 
 This document establishes the Standard Operating Procedure (SOP) for metadata propagation across the `athanor` GitOps cluster.
 
@@ -56,10 +56,18 @@ This document establishes the Standard Operating Procedure (SOP) for metadata pr
 ### C. Telemetry & Observability (VictoriaMetrics Stack)
 | Key | Example | Strategic Purpose |
 | :--- | :--- | :--- |
-| `athanor.io/scrape-target` | `service` | Target discoverability key matched by `VMAgent` selectors. Enum: [`service`, `pod`, `node`]. |
-| `athanor.io/probe` | `blackbox` | Target discoverability key matched by `VMAgent` (`probeSelector`). |
+| `athanor.io/scrape-target` | `service` | Target discoverability key matched by `VMAgent` kind selectors. Closed enum: [`service`, `pod`, `node`] — the value `probe` is retired. The object kind must agree with the value (`VMServiceScrape` ↔ `service`, `VMPodScrape` ↔ `pod`, `VMNodeScrape` ↔ `node`). |
+| `athanor.io/probe` | `blackbox` | Lane key matched by `VMAgent` `probeSelector`. Only `VMProbe` objects carrying this label are discovered; the same key on probed `Service` objects lets probe target selectors resolve. |
 | `athanor.io/rule` | `"true"` | Target discoverability key for `VMAlert` operator to discover and evaluate `VMRule` CRDs. |
-| `athanor.io/scrape-port` | `"9000"` | Overrides scrape/probe port definitions for non-standard exporters. |
-| `athanor.io/telemetry-path` | `"/metrics"` | Instructs `VMAgent` to seek alternative endpoint targets. |
+| `athanor.io/scrape-port` | `"9000"` | RESERVED-OR-REMOVED: unreferenced by any selector; do not use on new manifests. |
+| `athanor.io/telemetry-path` | `"/metrics"` | RESERVED-OR-REMOVED: unreferenced by any selector; do not use on new manifests. |
 | `athanor.io/log-format` | `"json"` | Instructs Loki/Vector parsing pipelines on log structure parsing rules. |
 | `grafana_dashboard` | `"1"` | Intercepted by Grafana sidecars to auto-import dashboard JSON ConfigMaps. |
+
+### D. Retired Keys & Red Plane (do not use for discovery)
+
+| Key | Status | Rule |
+| :--- | :--- | :--- |
+| `athanor.io/scrape` | RETIRED | Single rogue hit migrated to the kind lane (`athanor.io/scrape-target`). Anything still carrying it is a bug. |
+| `metrics.athanor.local/agent` | RETIRED | Retired per ADR-063 §3 (the ADR-016 §36 ingestion-label mandate is dead). Anything still carrying it is a bug. |
+| `athanor.io/metrics-scrape` | RED PLANE (Cilium-only) | Lives on namespaces; matched only by Cilium ingress/egress rules. It never drives `VMAgent` discovery and must never be confused with the discovery plane. |

@@ -45,7 +45,7 @@ Apply when deploying an app with NO native Helm chart via bjw-s `app-template` (
 
 ## Output Contract
 
-Return the `values:` block plus the verification notes (schema-checked keys, SSOT classes used, deliberately omitted keys). State the app-template chart version pinned.
+Return the `values:` block plus a values review rendered via the `values-review` skill (load it for this step), plus the verification notes (schema-checked keys, SSOT classes used, deliberately omitted keys). State the app-template chart version pinned.
 
 ## Upgrade Protocol (mandatory on every pinned-version bump)
 

@@ -20,9 +20,23 @@ spec:
     automountServiceAccountToken: false
     enableServiceLinks: false
 
-    # Probes and security contexts stay at chart defaults: real
-    # /api/health endpoints, runAsNonRoot 472, drop ALL,
-    # readOnlyRootFilesystem.
+    # Probes: real /api/health endpoints on the named `grafana` port.
+    # Chart 13.2.7 defaults (templates/_pod.tpl renders top-level
+    # livenessProbe/readinessProbe into the main container); pinned here
+    # so the kube-linter liveness/readiness signal is auditable in git
+    # instead of implicit.
+    readinessProbe:
+      httpGet:
+        path: /api/health
+        port: grafana
+    livenessProbe:
+      httpGet:
+        path: /api/health
+        port: grafana
+      initialDelaySeconds: 60
+      timeoutSeconds: 30
+      failureThreshold: 10
+
     resources:
       requests:
         cpu: 100m
@@ -55,6 +69,66 @@ spec:
             isDefault: true
             editable: false
             url: http://vmsingle-athanor-metrics-db.victoriametrics.svc.cluster.local:8428
+
+    # Dashboard seed (Phase C): ONE file-provisioned VictoriaMetrics
+    # overview. Provider `default` serves /var/lib/grafana/dashboards/
+    # default, where the chart mounts dashboards.default.* entries. Panels
+    # query through the provisioned default datasource above via the
+    # ${datasource} template variable — no datasource UID invented.
+    dashboardProviders:
+      dashboardproviders.yaml:
+        apiVersion: 1
+        providers:
+          - name: default
+            orgId: 1
+            folder: ''
+            type: file
+            disableDeletion: false
+            editable: false
+            options:
+              path: /var/lib/grafana/dashboards/default
+    dashboards:
+      default:
+        victoriametrics-overview:
+          json: |
+            {
+              "title": "VictoriaMetrics overview (seed)",
+              "uid": "vm-seed-overview",
+              "tags": ["victoriametrics", "seed"],
+              "timezone": "browser",
+              "schemaVersion": 39,
+              "version": 1,
+              "time": {"from": "now-1h", "to": "now"},
+              "templating": {
+                "list": [
+                  {
+                    "name": "datasource",
+                    "type": "datasource",
+                    "query": "prometheus",
+                    "current": {
+                      "selected": true,
+                      "text": "VictoriaMetrics",
+                      "value": "VictoriaMetrics"
+                    }
+                  }
+                ]
+              },
+              "panels": [
+                {
+                  "title": "Targets up",
+                  "type": "timeseries",
+                  "datasource": {"type": "prometheus", "uid": "${datasource}"},
+                  "gridPos": {"h": 8, "w": 24, "x": 0, "y": 0},
+                  "targets": [
+                    {
+                      "refId": "A",
+                      "expr": "up",
+                      "datasource": {"type": "prometheus", "uid": "${datasource}"}
+                    }
+                  ]
+                }
+              ]
+            }
 
     grafana.ini:
       analytics:

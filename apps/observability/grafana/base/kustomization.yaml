@@ -6,6 +6,7 @@ resources:
   - metrics-db-vmuser-grafana.yaml
   - repository-oci.yaml
   - helm-release.yaml
+  - networking
   - security
 
 # Identity SSOT (ADR-045): human-owned capability labels live in

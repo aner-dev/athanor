@@ -5,7 +5,7 @@ metadata:
   namespace: default
 spec:
   accessModes: ["ReadWriteOnce"]
-  storageClassName: longhorn
+  storageClassName: longhorn-strict-local # smoke path must exercise the class workloads actually use (bare longhorn matches no defined class)
   resources:
     requests:
       storage: 1Gi

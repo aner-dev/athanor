@@ -11,8 +11,8 @@ spec:
     storage_class_name: longhorn
 
   config:
-    # SWAP: Move from http/.local to your secure public deSEC endpoint
-    server_url: https://vpn.yourdomain.dedyn.io
+    # ADR-064 §1: public deSEC endpoint (placeholder replaced per deploy task B)
+    server_url: https://vpn.athanor.dedyn.io
     listen_addr: 0.0.0.0:8080
     grpc_listen_addr: 0.0.0.0:50443
     grpc_allow_insecure: true # Safe: Cilium Gateway handles the edge TLS boundary
@@ -20,6 +20,12 @@ spec:
     disable_check_updates: false
     database:
       type: sqlite
+    # ADR-064 §2: pin overlay prefixes explicitly (tailscale CGNAT defaults,
+    # aligned with the tailscale-overlay Cilium CIDRGroup; collision-free vs
+    # K3s pods 10.42.0.0/16 / services 10.43.0.0/16). Never rely on operator defaults.
+    prefixes:
+      v4: 100.64.0.0/10
+      v6: fd7a:115c:a1e0::/48
     # ENABLE: Turn on internal overlays and relay networks
     derp:
       server:
@@ -31,11 +37,14 @@ spec:
 
     dns:
       magic_dns: true # Vital for node-to-node hostname communication
-      base_domain: internal.yourdomain.dedyn.io
+      base_domain: internal.athanor.dedyn.io
 
-  # Automatic API key management (optional)
+  # Automatic API key management (ADR-064 §3: pre-auth keys, no OIDC).
+  # Key material lives in OpenBao; ESO (base/security/external-secret.yaml)
+  # materializes it into secret_name below. Values never inline.
   api_key:
     auto_manage: true # Automatically create and rotate API keys
+    secret_name: headscale-sample-api-key # Explicit bind: operator default is <headscale-name>-api-key
     manager_image: headscale-api-key
     expiration: "2160h" # API key expires in 90 days (2160 hours)
     rotation_buffer: "240h" # Rotate 10 days (240 hours) before expiration

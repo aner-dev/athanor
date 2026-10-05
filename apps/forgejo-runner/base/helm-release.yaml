@@ -55,6 +55,12 @@ spec:
                   --uuid="$(cat /secrets/RUNNER_UUID)" \
                   --token-url=file:///secrets/RUNNER_TOKEN
 
+            # PROBE EXEMPTION (documented, deliberate): this is a headless
+            # CI daemon with no HTTP listener — an httpGet probe would be
+            # theater, and an exec shim (pgrep/kill -0) only re-checks what
+            # kubelet already knows (PID 1 alive). No probes by design;
+            # liveness is the daemon process itself exiting non-zero.
+
     # Generate the ConfigMap via app-template
     configMaps:
       config:

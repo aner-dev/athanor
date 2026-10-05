@@ -29,6 +29,33 @@ spec:
               repository: ghcr.io/0xerr0r/ntfy
               tag: v0.34.0
 
+            # Real HTTP probes on the http service port (4000). ntfy serves
+            # the web app/API at `/` (no dedicated /healthz endpoint);
+            # custom:true passes the raw spec through (baseline semantics).
+            probes:
+              liveness:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /
+                    port: 4000
+                  initialDelaySeconds: 10
+                  periodSeconds: 10
+                  timeoutSeconds: 3
+                  failureThreshold: 3
+              readiness:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /
+                    port: 4000
+                  initialDelaySeconds: 5
+                  periodSeconds: 10
+                  timeoutSeconds: 3
+                  failureThreshold: 3
+
             securityContext:
               allowPrivilegeEscalation: false
               readOnlyRootFilesystem: true

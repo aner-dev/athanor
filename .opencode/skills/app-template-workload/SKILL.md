@@ -4,7 +4,7 @@ description: "Trigger: new plain workload, app-template, non-helm app, controlle
 license: Apache-2.0
 metadata:
   author: "aner"
-  version: "1.0"
+  version: "1.1"
 ---
 
 # App-Template Workload
@@ -16,9 +16,9 @@ Apply when deploying an app with NO native Helm chart via bjw-s `app-template` (
 ## Hard Rules
 
 - **Subset only.** Set `controllers`, `defaultPodOptions`, `persistence` always; `global`, `service`, `configMaps` as needed. Every other top-level key is covered below — do not invent uses.
-- **Verify against the schema**, never the 507KB file by memory: the chart's `values.schema.json` is the authority (`helm pull` it at the pinned version when unsure).
+- **Verify against the schema**, never the 507KB file by memory: the chart's `values.schema.json` is the authority (`helm pull oci://ghcr.io/bjw-s/helm/app-template --version <pin>` when unsure).
 - **Storage/security from SSOT:** `storageClassName` from `storage-classes.yaml` (never bare names); `runAsUser` + `readOnlyRootFilesystem` per repo convention; scrape labels via the observability contract.
-- **Probes mandatory** (liveness + readiness, real endpoints — no `enabled:true` theater where the chart needs specs).
+- **Probes mandatory** (liveness + readiness, real endpoints — `custom: true` passes the raw `spec:` through, never bare `enabled: true` theater). Headless daemons with no listener (e.g. CI runners) are exempt ONLY with a documented `PROBE EXEMPTION` comment — never a fake httpGet.
 
 ## Decision Gates
 
@@ -61,3 +61,7 @@ The subset is version-bound. Bumping the pin without re-analysis silently rots t
 - `assets/app-template-baseline.json` — subset skeleton with homelab defaults.
 - Chart `values.schema.json` at the pinned version — full 14-key authority.
 - ADR-066 (CRD lifecycle), label taxonomy v4 (scrape labels), storage-classes + priority-classes SSOT files.
+
+## Changelog
+
+- v1.1 — probe-exemption path (runner) + `custom: true` raw-spec semantics (blocky) + canonical OCI schema-pull URL. Upgrade Protocol exercised in-lane: 3.2.1→3.7.3, commits 379b2d2 + 3b4e466.

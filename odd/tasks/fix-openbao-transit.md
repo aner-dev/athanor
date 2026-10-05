@@ -1,0 +1,46 @@
+# ODD Fix: OpenBao transit 403 + runner PSS — restore secrets plane and CI
+
+**Route:** gentle-orchestrator in a dedicated worktree (branch `fix/openbao-transit`, base = current `main` HEAD at launch). Parallel-safe: owns ONLY `infrastructure/controllers/core/security/openbao/` (read + repair notes, config only if the bootstrap script is the bug), `apps/forgejo-runner/base/namespace.yaml` (one label fix), + one new `docs/til/` file. Zero overlap with `feat/headscale`, `chore/pr-gate`, `feat/grafana`. Parked tracks stay parked — THIS fix is what turns their world green again.
+**Authorized by:** user 2026-10-05 (live evidence: openbao-0 CrashLoop `transit seal 403 on encrypt/autounseal-key`; runner pods PSS-rejected on `podman-socket` hostPath; ESO store NotReady 11d).
+**Launch gate:** none repo-side — the patients are live (CNI is back since the 7.1.9 rollback; the secrets plane is not). Evidence before action, live proof IS the verification.
+**TDD:** disabled. Verification = pod/store/runner/CI proof below.
+**Delivery strategy:** 2 work-unit commits max (B label fix + C TIL; the transit repair itself is live-state surgery, documented not committed — unless the bootstrap script IS the bug, then its fix rides in commit 1). Conventional commits only, no attribution.
+**Delegation mandate (coordinator synthesizes, scouts explore):** coordinator writes ZERO edits before parallel scouts return file:line evidence — scouts return evidence only (transit bootstrap script, store manifest, runner namespace, ESO statuses), coordinator synthesizes. If no subagents available, execute inline in order and record the fallback.
+**Scope constraint:** diagnose transit → repair auth → fix PSS label → verify ESO sync → verify runner registers → verify PR #1 jobs fire. Explicitly OUT: OpenBao values redesign (575-line HR untouched except NOTHING — no pin change here), any other upgrade, Raft data surgery (PVCs are never deleted — snapshot/restore only via the documented hook path), parked tracks' files, secret VALUES (names, paths, statuses only — a printed token fails the task on sight). Manual `kubectl` allowed ONLY to restore the secrets plane (exec/logs/label/describe, plus any key ceremony WITH the user holding the keys); every imperative logged in the closing report. Key ceremonies never run blind: state the exact command + expected output BEFORE running it.
+**Reference:** `infrastructure/controllers/core/security/openbao/base/transit-deployment.yaml:84-90` (bootstrap: key create, autounseal policy, token create — prime suspect: transit lost state on reboot while main kept the old token); `helm-release.yaml:187` (`key_name = autounseal-key`); `external-secrets/base/security/cluster-secret-store-openbao.yaml` (store); `apps/forgejo-runner/base/namespace.yaml:19-22` (`restricted` — the lie) + `security/external-secret.yaml` (RUNNER_UUID/RUNNER_TOKEN refs, names only); ADR-033 (pre-upgrade Raft snapshot hook) + ADR-039 (Raft topology); headscale-system namespace (`baseline` precedent for workloads needing more than restricted).
+
+## Step 0 — verify inputs (do NOT skip, read-only first)
+
+1. Still broken the same way: `sts/openbao-openbao` 0/1 CrashLoop with the transit 403 tail; `deploy/openbao-transit` 1/1; ESO `openbao-store` NotReady; runner replicaset `FailedCreate` PSS events repeating.
+2. Transit state: sealed? key `autounseal-key` present? token valid? (exec into transit pod with read-only vault commands; coordinate with user — never print tokens).
+3. Transit storage: `transit-deployment.yaml` volumes — emptyDir/inmem (loses key+policy+token every restart → explains everything) or PVC (then it's a policy/token drift, different repair).
+4. Flux health: can Flux still reconcile (decides whether the PSS label fix lands via repo+reconcile or via logged manual `kubectl label` + converge).
+5. PR #1 jobs still `Waiting` (expected — this fix is their unblocker; record as pre-proof).
+
+If Step 0 shows OpenBao green (self-healed) or a DIFFERENT fatal, STOP and report instead of executing a stale plan.
+
+## A — repair transit auth (live surgery, logged)
+
+1. Smallest correct repair per Step 0: re-run the bootstrap alignment (re-create key/policy/token with the IDs main expects) OR restore from snapshot — chosen by evidence, never by habit. Raft data volumes are NEVER deleted.
+2. Verify: openbao-0 leaves CrashLoop → 1/1; transit encrypt/decrypt round-trip OK; NO repo commit for this step (live state only) unless the bootstrap script itself is defective — then fix the script in repo as commit 1: `fix(openbao): survive transit restart without losing autounseal`.
+
+## B — runner PSS label (repo fix, tiny)
+
+1. `apps/forgejo-runner/base/namespace.yaml`: `enforce/warn: restricted` → `baseline` (headscale-system precedent; the runner mounts hostPath by design — restricted is false advertising). 4 lines, nothing else.
+2. Land via Flux reconcile if healthy, else logged manual label + converge note.
+3. Commit: `fix(ci): runner namespace baseline for hostPath socket`.
+
+## C — prove the plane + document
+
+1. ESO `openbao-store` Ready; `forgejo-runner-credentials` syncs (True, names only); runner pod Running AND registered in Forgejo (runners page/API shows it polling).
+2. PR #1 jobs leave `Waiting` → run → green (the end-to-end acceptance — state it explicitly).
+3. TIL: 3-layer cake (transit auth → ESO store → PSS), evidence lines, what was host-op vs repo-commit, unblock order for next time.
+4. Commit: `docs(til): openbao transit 403 plus runner PSS unblock CI`.
+
+## Acceptance criteria
+
+- openbao 1/1 stable 10 min; transit round-trip OK; ESO store Ready; runner Running + registered.
+- PR #1 checks firing (green or honestly red on merit — `Waiting` forever is the only FAIL).
+- Repo diff is ONLY the namespace label (+ bootstrap script fix if proven defective) and/or the TIL.
+- Every manual command logged with output; zero secret values anywhere.
+- Follow-ups (NOT this task): `openbao-ci` `runs-on: docker` label has no registered match (verify, then its own fix/); kernel unhold once fixed Cilium ≥ 1.20.2 lands; parked tracks proceed via tea PRs in pr-gate → headscale → grafana order.

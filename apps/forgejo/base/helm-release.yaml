@@ -139,8 +139,10 @@ spec:
       #NOTE: Keep this false until implementing Forgejo Actions/Runners
       # that need to create resources in the cluster.
 
-    #NOTE: this is relevant for forgejo actions deployment: check them in the values.yaml reference
-    # it is for CI/CD workflows that commit changes back to the repo.
+    #NOTE: this is relevant for forgejo actions deployment (CI/CD workflows that commit
+    # changes back to the repo). Check live upstream defaults with:
+    # helm show values oci://code.forgejo.org/forgejo-helm/forgejo --version 17.1.5
+    # (ADR-065: no vendored values snapshots; pins + runtime lookup instead).
     signing:
       enabled: false
       # existingSecret: forgejo-signing-keys # Placeholder for future implementation

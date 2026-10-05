@@ -4,6 +4,7 @@ metadata:
   name: blackbox-exporter
   labels:
     # --- Cluster Wide Label Selectors ---
+    athanor.io/network-zone: "infra"
     athanor.io/gateway: internal
     athanor.io/metrics-scrape: "true"
     # --- Pod Security Standards Admission (PSS) ---

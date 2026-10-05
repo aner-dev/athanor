@@ -1,5 +1,6 @@
 metadata:
   labels:
+    athanor.io/network-zone: "infra"
     athanor.io/s3-client: "true"
     athanor.io/gateway: internal
     athanor.io/metrics-scrape: "true"

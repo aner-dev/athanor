@@ -63,8 +63,6 @@ spec:
     service:
       enabled: true
       type: "ClusterIP"
-      labels:
-        athanor.io/scrape: "true"
     ports:
       # This creates the stable SSOT for VMAgent discovery and HTTPRoute backends.
       http:

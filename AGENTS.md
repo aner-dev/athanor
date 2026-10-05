@@ -44,6 +44,8 @@ Single-node k8s cluster (homelab).
 - **Ask before destructive operations.** Any command that deletes, prunes, or overwrites requires explicit user confirmation.
 - **Worktrees are human-only.** Never run `wt switch`, `wt merge`, `wt remove`,
   or `git worktree` commands. Work inside the worktree the user provides.
+- **ODD tasks ship with delegation + committed base.** Every `odd/tasks/*.md` carries an explicit sub-agent delegation mandate (coordinator synthesizes, scouts explore). Commit the task plus its normative files (ADRs, skills) to `main` BEFORE any worktree branches from it — an uncommitted task breaks Step 0. Exception: agent MAY commit a new `odd/tasks/*.md` as a single-file conventional commit (no push) immediately after drafting it.
+- **Worktree closure: fresh session, PR before merge.** When a worktree reports ready, open a NEW session (never reuse the ODD execution session) for the review: PR readiness, gaps, plan compliance. Merge from a `tea` PR, not with local `wt merge`.
 
 
 ## References

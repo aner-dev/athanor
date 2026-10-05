@@ -87,6 +87,8 @@ customDNS:
     # Gateway API Envoy Ingress (HTTP/HTTPS)
     athanor.local: 192.168.100.241
     "*.athanor.local": 192.168.100.241 # 241 is `internal-gateway` & 240 `external-gateway`
+    # vpn.athanor.local -> .241: same VIP as the *.athanor.local wildcard above (241 = internal-gateway); guide LB-pool .192/29 reconciliation is out of scope.
+    vpn.athanor.local: 192.168.100.241
 
 #TODO: external devices (hardware) configuration
 # integrating the living television e.g.

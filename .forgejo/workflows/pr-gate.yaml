@@ -1,0 +1,110 @@
+name: PR Gate (L2 render + L3 schema)
+
+# All paths — not path-scoped. Scoped-gate doctrine applies:
+# absolute green not required on known-red base, zero NEW failures vs baseline required.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+# Runner: ubuntu-latest (verified valid label).
+# apps/forgejo-runner/base/helm-release.yaml:78-83 maps ubuntu-latest to the
+# athanor ubuntu-runner image. `docker` (used by openbao-ci.yaml:10) matches
+# none of the five labels in that map, so pr-gate does NOT use it.
+# No container:image pin (no precedent in .forgejo/workflows/); jobs run in
+# whatever the label resolves to. No flux diff, no kubeconfig, no cluster
+# access in any job — L6 never runs in CI (docs/guides/testing-and-validation.md).
+jobs:
+  render:
+    name: L2 render (GATE)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup validation tools
+        run: |
+          mkdir -p "$HOME/.local/bin"
+          export PATH="$HOME/.local/bin:$PATH"
+          # Pins mirror mise.toml (kustomize 5.7.0, kubeconform 0.8.0).
+          if ! command -v kustomize >/dev/null 2>&1; then
+            curl -sLo /tmp/kustomize.tar.gz https://github.com/kubernetes-sigs/kustomize/releases/download/kustomize%2Fv5.7.0/kustomize_v5.7.0_linux_amd64.tar.gz
+            tar -xzf /tmp/kustomize.tar.gz -C /tmp
+            mv /tmp/kustomize "$HOME/.local/bin/kustomize"
+          fi
+          if ! command -v kubeconform >/dev/null 2>&1; then
+            curl -sLo /tmp/kubeconform.tar.gz https://github.com/yannh/kubeconform/releases/download/v0.8.0/kubeconform-linux-amd64.tar.gz
+            tar -xzf /tmp/kubeconform.tar.gz -C /tmp
+            mv /tmp/kubeconform "$HOME/.local/bin/kubeconform"
+          fi
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: L2 kustomize build (GATE — fail blocks merge)
+        run: |
+          export PATH="$HOME/.local/bin:$PATH"
+          bash scripts/validate-kustomize.sh
+
+  schema:
+    name: L3 schema (GATE)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup validation tools
+        run: |
+          mkdir -p "$HOME/.local/bin"
+          export PATH="$HOME/.local/bin:$PATH"
+          # Pins mirror mise.toml (kustomize 5.7.0, kubeconform 0.8.0).
+          if ! command -v kustomize >/dev/null 2>&1; then
+            curl -sLo /tmp/kustomize.tar.gz https://github.com/kubernetes-sigs/kustomize/releases/download/kustomize%2Fv5.7.0/kustomize_v5.7.0_linux_amd64.tar.gz
+            tar -xzf /tmp/kustomize.tar.gz -C /tmp
+            mv /tmp/kustomize "$HOME/.local/bin/kustomize"
+          fi
+          if ! command -v kubeconform >/dev/null 2>&1; then
+            curl -sLo /tmp/kubeconform.tar.gz https://github.com/yannh/kubeconform/releases/download/v0.8.0/kubeconform-linux-amd64.tar.gz
+            tar -xzf /tmp/kubeconform.tar.gz -C /tmp
+            mv /tmp/kubeconform "$HOME/.local/bin/kubeconform"
+          fi
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: L3 kubeconform (GATE — fail blocks merge)
+        run: |
+          export PATH="$HOME/.local/bin:$PATH"
+          bash scripts/validate-kubeconform.sh
+
+  adr-lint:
+    name: ADR lint (GATE conditional)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Detect docs/adr changes
+        id: adr_changed
+        run: |
+          if git diff --name-only origin/main...HEAD -- docs/adr/ 2>/dev/null | grep -q .; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: check-adr (GATE when docs/adr changed)
+        if: steps.adr_changed.outputs.changed == 'true'
+        run: bash scripts/check-adr.sh
+
+  lint-signal:
+    name: Lint signal (SIGNAL — never blocks)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: yamllint + yayamlls (SIGNAL)
+        continue-on-error: true
+        run: bash scripts/validate-yaml.sh || true
+
+      - name: kube-linter (SIGNAL)
+        continue-on-error: true
+        run: bash scripts/validate-kubelinter.sh || true

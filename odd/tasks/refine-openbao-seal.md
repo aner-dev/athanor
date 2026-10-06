@@ -18,6 +18,7 @@
 ## A — one origin + loud bootstrap + runbook
 
 1. Single origin: the Secret `openbao-transit-token` becomes the ONLY source. Main stops saying the value and starts READING it (SOPS-encrypted value per repo standard, or file-mount + entrypoint render — decided in-track with the chart in hand, SOPS default). The literal leaves git (prove with `rg` zero hits afterwards).
+2. Delete `tofu/openbao/base/transit_autonseal.tf` (note the `autonseal` typo fossil — file dies anyway): its `random_id` generator would be a SECOND origin beside SOPS. Sequenced migration, never flag-day: SOPS-managed Secret live first → verify both sides read it → `tofu state rm` the two resources → delete file → apply → prove with a transit rollout restart. (Correction to an earlier claim: this file does NOT violate ADR-046 — that ADR purged the EXTERNAL secondary transit server (`transit_unseal.tf`, provider aliases), this one is local token plumbing. It dies for single-origin reasons, not ADR-046 reasons.)
 2. Bootstrap goes loud: the `|| true` masking the key/policy/token creation becomes explicit failure (non-zero exit, visible CrashLoop reason instead of a downstream 403 mystery).
 3. Rotation runbook (docs, user-executed ceremony): generate once (user, KeePassXC backup) → write ONE place → transit learns new ID → main follows → revoke old → verify both sides. Overlap window mandatory, never flag-day.
 4. Commit: `refine(openbao): single-origin transit token with rotation runbook`.

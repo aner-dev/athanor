@@ -80,4 +80,8 @@ duplicated here; this contract is the key inventory that rule operates on.
   policy selection). `victoriametrics`/`blackbox-exporter`/`node-exporter` (all `infra` zone)
   are scraped via `metrics-scrape` (RED plane) + `scrape-target` (discovery plane), not via zone.
   The Grafana→vmsingle rule stays gated on the zone and matches nothing until a second
-  observability namespace lands — safe direction, documented expectation. CLOSED.
+   observability namespace lands — safe direction, documented expectation. CLOSED.
+- **Port-map home (2026-10-06):** the infra-controllers port→workload map lives in
+  `ccnp-infra-controllers` `spec.description` (verified live 2026-10-06: 13 ports kept,
+  `8181` dropped dead, `9234`/`9879` re-homed to a future kube-system health lane).
+  The next port addition updates that description field; the map is not duplicated here.

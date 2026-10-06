@@ -6,14 +6,18 @@ metadata:
     app.kubernetes.io/component: "security-policy"
     athanor.io/network-zone: "infra"
 spec:
-  description: "Global baseline governing health probes, API server access, and webhook ingress across infrastructure controllers."
+  description: "Global baseline governing health probes, API server access, and webhook ingress across infrastructure controllers. Port map (host/health ingress): 6060 trust-manager readyz; 6080 cert-manager-webhook; 8000 longhorn CSI sidecars + UI; 8080 flux/external-secrets/cnpg/vm-operator/vmalert health-metrics; 8081 flux-operator/vm-operator/external-secrets probes; 8429 vmagent/vmsingle; 8435 config-reloader; 9403 cert-manager healthz; 9440 flux; 9443 cnpg/vm-operator webhooks; 9502 longhorn-manager; 9808 longhorn-csi-plugin; 10250 cert-manager/external-secrets webhooks. Dropped 2026-10-06: 8181 (no live listener anywhere), 9234/9879 (cilium-operator/agent live in kube-system, outside this selector - re-home to cilium/ base when a kube-system health lane is authored). Consumer note: backends pin gateway envoy via SHORT k8s:io.kubernetes.pod.namespace=kube-system for least-privilege; fromEntities:ingress remains valid for backends preferring move-resilience (longhorn/rustfs/forgejo)."
 
   endpointSelector:
     matchExpressions:
-      - key: io.kubernetes.pod.namespace
+      - key: k8s:io.kubernetes.pod.namespace
         operator: In
         values:
           #NOTE: cilium & kube-system namespaces are handled specifically in `cilium/`
+          # Zero-drift deferred: 11 namespaces stay enumerated because per-port
+          # heterogeneity makes a single long-form rule WIDER, not narrower.
+          # Redesign gate: CCNP-probes-only + per-workload CNPs, re-enter IFF
+          # multi-node, multi-tenancy, or a compliance requirement lands.
           - cert-manager
           - external-secrets
           - keda
@@ -33,23 +37,19 @@ spec:
         - health
       toPorts:
         - ports:
-            - port: "6060" # trust-manager
+            - port: "6060" # trust-manager readyz (readinessProbe, trust-manager helm-release)
               protocol: TCP
             - port: "6080" # cert-manager-webhook
               protocol: TCP
             - port: "8000" # longhorn csi sidecars (attacher, provisioner, resizer, snapshotter)
               protocol: TCP
-            - port: "8080" # vmalert / spire-server / coredns
+            - port: "8080" # flux healthz / external-secrets metrics / cnpg status / vm-operator / vmalert
               protocol: TCP
-            - port: "8081" # flux-operator / hubble-ui
-              protocol: TCP
-            - port: "8181" # coredns
+            - port: "8081" # flux-operator / vm-operator / external-secrets probes
               protocol: TCP
             - port: "8429" # vmagent / vmsingle http probe
               protocol: TCP
             - port: "8435" # victoriametrics config-reloader
-              protocol: TCP
-            - port: "9234" # cilium-operator health
               protocol: TCP
             - port: "9403" # cert-manager-controller
               protocol: TCP
@@ -61,10 +61,11 @@ spec:
               protocol: TCP
             - port: "9808" # longhorn-csi-plugin
               protocol: TCP
-            - port: "9879" # cilium-agent health
+            - port: "10250" # cert-manager-webhook / external-secrets-webhook https probe
               protocol: TCP
-            - port: "10250" # cert-manager-webhook / metrics-server https probe
-              protocol: TCP
+      # NOTE 2026-10-06: dropped 8181 (no live listener cluster-wide),
+      # 9234/9879 (cilium-operator/agent serve kube-system, outside this
+      # selector - re-home to cilium/ base when a kube-system health lane lands).
 
   egress:
     # 2. Outbound from Workloads to Host Services (Kubelet API & Control Plane)
@@ -77,5 +78,5 @@ spec:
               protocol: TCP
             - port: "6443" # Target Port ON HOST for k3s Control Plane
               protocol: TCP
-            - port: "443" # Target Port for external/HTTPS APIs
+            - port: "443" # Target Port ON HOST for k3s Control Plane HTTPS
               protocol: TCP

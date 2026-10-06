@@ -10,12 +10,6 @@ variable "openbao_token" {
   description = "Root token for Main OpenBao server"
 }
 
-variable "codeberg_token" {
-  type        = string
-  sensitive   = true
-  description = "Personal access token generated via Codeberg settings."
-}
-
 variable "app_secrets" {
   type        = map(map(string))
   sensitive   = true

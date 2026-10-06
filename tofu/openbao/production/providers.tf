@@ -18,8 +18,3 @@ provider "helm" {
     config_context = "athanor"
   }
 }
-
-provider "gitea" {
-  base_url = "https://codeberg.org"
-  token    = var.codeberg_token
-}

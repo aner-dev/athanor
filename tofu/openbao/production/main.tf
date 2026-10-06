@@ -8,6 +8,5 @@ module "base" {
   }
 
   openbao_addr          = var.openbao_addr
-  gitea_repository_name = "athanor"
   app_secrets           = var.app_secrets
 }

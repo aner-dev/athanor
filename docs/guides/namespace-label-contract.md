@@ -46,8 +46,16 @@ duplicated here; this contract is the key inventory that rule operates on.
 
 1. Declare `athanor.io/network-zone` (mandatory — pick from the locked enum).
 2. Declare conditional labels the workloads need (`s3-client`, `gateway`, `metrics-scrape`).
-3. Run `scripts/check-namespaces.sh` (contract verifier, same pattern as `check-adr.sh`).
-4. Validate with `kubectl apply --dry-run=server` (cluster must be reachable).
+3. Pod-level grants (fail-closed tax — namespace label alone authorizes NOTHING):
+   S3 writers set `athanor.io/requires-s3: "true"` on the exact writing pods
+   (CNPG `Cluster.inheritedMetadata.labels` for barman backups, CronJob/pod
+   template elsewhere) — `ccnp-rustfs-s3-access` ANDs namespace `s3-client`
+   with pod `requires-s3` in BOTH directions, so unlabeled writers are DENIED.
+   CNPG instances set `athanor.io/db-engine: "postgresql"` the same way
+   (`ccnp-cnpg-instance-baseline` endpointSelector). Never use the retired
+   `networking.athanor.local/db-provider` key — it matches no selector.
+4. Run `scripts/check-namespaces.sh` (contract verifier, same pattern as `check-adr.sh`).
+5. Validate with `kubectl apply --dry-run=server` (cluster must be reachable).
 
 ## 6. Enforcement script spec (for the owning worktree)
 
@@ -81,6 +89,15 @@ duplicated here; this contract is the key inventory that rule operates on.
   are scraped via `metrics-scrape` (RED plane) + `scrape-target` (discovery plane), not via zone.
   The Grafana→vmsingle rule stays gated on the zone and matches nothing until a second
    observability namespace lands — safe direction, documented expectation. CLOSED.
+- **S3 writers pending pod labels (2026-10-06, DENIED-under-zero-trust):** 14 namespaces
+  declare `s3-client`, but only `forgejo-db` and `linkding-db` Cluster pods carry
+  pod-level `requires-s3` (the provable in-scope barman writers). Writers outside
+  this task's Route paths (velero, openbao, longhorn, victoriametrics, atuin, ntfy,
+  headscale-operator, flux-operator, cnpg-system, atlas, rustfs itself) have ZERO
+  `requires-s3` pods, so their S3 writes are DENIED once zero-trust enforces.
+  Deliberately NOT widened to namespace-only (needs user decision — namespace-only
+  admits every pod in a client namespace). Fix-forward per writer: prove the exact
+  writing pod spec, label it, repeat. Onboarding (§5.3) now documents the tax.
 - **Port-map home (2026-10-06):** the infra-controllers port→workload map lives in
   `ccnp-infra-controllers` `spec.description` (verified live 2026-10-06: 13 ports kept,
   `8181` dropped dead, `9234`/`9879` re-homed to a future kube-system health lane).

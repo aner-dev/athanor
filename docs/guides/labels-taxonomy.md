@@ -82,6 +82,7 @@ Scope rule: a "selector" here is Cilium/Gateway/VM discovery input (peer, target
 | `athanor.io/scrape-target: probe` | `retired` | Zero hits (value retired per ADR-063 §1) | `probe` is its own lane (`athanor.io/probe`), never a `scrape-target` value. |
 | `athanor.io/domain` | `retired` | Zero hits | Never introduced; kept listed so reintroduction fails loud. |
 | `metrics.athanor.local/agent` | `retired` | Zero hits (ADR-016 §36 mandate dead per ADR-063 §3) | Phase A dropped the last setter. |
+| `networking.athanor.local/db-provider` | `retired` | Zero hits (sole setter `linkding/database-postgres.yaml:22` migrated 2026-10-06 to `athanor.io/db-engine`) | Rogue key: never consumed by any selector; replaced by the enforced `db-engine` contract. Any new hit fails the verifier. |
 
 <!-- taxonomy-table:end -->
 
@@ -123,6 +124,11 @@ Evidence first, table second. Deviations, each with the proof:
 - **`criticality` stays metadata** unless someone promotes it with a consumer (alert regrouping explicitly out).
 - **ADR-064 Headscale decisions** — this task only guarantees `headscale-system` carries the mandatory zone label (Phase B).
 - **Violation cleanup**: Cilium-peer uses of `role` / `app.component` (policy track); VM-target uses of `role` / `component` / `part-of` / `instance` (sibling scrape-label track).
+- **CLOSED 2026-10-06**: `networking.athanor.local/db-provider` rogue key (retired row §3;
+  sole setter migrated to enforced `db-engine`); S3 fail-closed tax (`requires-s3`
+  pod-level AND) now documented in the namespace-contract onboarding checklist §5.3
+  with the pending-writers gap recorded in contract §7 (DENIED-under-zero-trust,
+  namespace-only relaxation explicitly deferred for user decision).
 - **CLOSED 2026-10-06**: `network-zone: observability` dead selector (verdict: keep Grafana label, scrape via planes — §5/contract §7); `metrics-scrape` non-canonical long-form variant (normalized to `io.cilium.k8s.*`, rejected by `check-namespaces.sh`).
 
 ## Checklist

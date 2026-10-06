@@ -24,7 +24,7 @@ If Step 0 shows OpenBao green (self-healed) or a DIFFERENT fatal, STOP and repor
 The job is 45d dead on `Init:ImagePullBackOff` — fix the manifest, verification comes live in C:
 1. Pin the snapshotter image (today `openbao:latest` — banned by your own no-latest hardening and the likely pull failure; pin to the deployed `2.6.2` or newer verified tag, never floating).
 2. AuthN/Z: confirm the `backup-executor` K8s-auth role + policy grant `snapshot save` (tofu `auth_kubernetes.tf` is the reference; names only).
-3. Schedule reconcile: manifest says `0 10 * * *`, ADR-033 says 3:00 AM — pick ONE, amend the other (ADR edit rides here only if the manifest wins with reason).
+3. Schedule LOCKED at `0 10 * * *` (manifest wins — node off overnight, guaranteed ON at 10:00, cron never backfills missed schedules; ADR-033 carries the dated amendment, no further debate in-track).
 4. Add S3 retention pruning + failure alert (ntfy — a backup nobody watches is theater; RustFS bucket `athanor-backups/openbao/` is the destination).
 5. Commit: `fix(openbao): repair snapshot backup manifests`.
 

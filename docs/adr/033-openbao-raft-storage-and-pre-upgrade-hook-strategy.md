@@ -48,4 +48,12 @@ SUCCESS            FAILURE
 
 - **Related:** [ADR-039](039-openbao-raft-storage-architectural-change.md) (Accepted — owns the topology/storage axis: single replica, Longhorn volume snapshots), [ADR-059](059-openbao-dr-divergence-reconciliation.md) (Proposed — reconciles the 033↔039 DR divergence; no supersession)
 
+## Schedule Amendment (2026-10-06)
+
+The decision above specifies 3:00 AM. Amended to `0 10 * * *` (10:00 AM local): this single node is powered off overnight and guaranteed ON at 10:00, and Kubernetes CronJobs do not backfill missed schedules — 3:00 AM never fires here. Pre-upgrade hook coverage is unaffected (not schedule-bound). Original text above preserved for history.
+
+## Last Reviewed
+
+2026-10-06 — hour change only; storage approach, S3 destination, and pre-upgrade gate unchanged.
+
 

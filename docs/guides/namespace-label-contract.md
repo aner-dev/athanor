@@ -89,11 +89,12 @@ duplicated here; this contract is the key inventory that rule operates on.
   are scraped via `metrics-scrape` (RED plane) + `scrape-target` (discovery plane), not via zone.
   The Grafana→vmsingle rule stays gated on the zone and matches nothing until a second
    observability namespace lands — safe direction, documented expectation. CLOSED.
-- **S3 writers pending pod labels (2026-10-06, DENIED-under-zero-trust):** 14 namespaces
+- **S3 writers pending pod labels (2026-10-06, DENIED-under-zero-trust):** 15 namespaces
   declare `s3-client`, but only `forgejo-db` and `linkding-db` Cluster pods carry
   pod-level `requires-s3` (the provable in-scope barman writers). Writers outside
   this task's Route paths (velero, openbao, longhorn, victoriametrics, atuin, ntfy,
-  headscale-operator, flux-operator, cnpg-system, atlas, rustfs itself) have ZERO
+  headscale-operator, flux-operator, forgejo-runner, external-secrets, cnpg-system,
+  atlas, rustfs itself) have ZERO
   `requires-s3` pods, so their S3 writes are DENIED once zero-trust enforces.
   Deliberately NOT widened to namespace-only (needs user decision — namespace-only
   admits every pod in a client namespace). Fix-forward per writer: prove the exact

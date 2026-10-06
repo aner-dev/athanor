@@ -65,12 +65,19 @@ duplicated here; this contract is the key inventory that rule operates on.
 
 ## 7. Known anomalies (verify before trusting)
 
-- **Suspect third variant:** `io.kubernetes.pod.namespace.labels.athanor.io/metrics-scrape` appears in
-  `blackbox-exporter/base/networking/cnp.yaml:31` and `ccnp-infra-observability-baseline.yaml:71`.
-  It matches neither canonical form. Unverified against the API — confirm via dry-run and normalize.
+- **FIXED 2026-10-06 (non-canonical variant):** `io.kubernetes.pod.namespace.labels.athanor.io/metrics-scrape`
+  matched neither canonical form. Normalized to `io.cilium.k8s.namespace.labels.athanor.io/metrics-scrape`
+  in `blackbox-exporter/base/networking/cnp.yaml:31` and
+  `ccnp-infra-observability-baseline.yaml:71`. Verifier `scripts/check-namespaces.sh`
+  (§6.4) rejects the old variant. CLOSED.
 - **Zone-enum drift:** `labels-taxonomy.md` lists `edge/infra/observability/workloads`; live
   `namespace.yaml` files declare `apps/infra/storage`. The enum in §2 follows live state; reconcile
   the taxonomy doc.
-- **Unlabeled zone reference:** the victoriametrics Grafana rule gates on `network-zone: observability`,
-  but no `namespace.yaml` currently declares that value — the rule matches nothing (safe direction,
-  dead feature). Either label the observability namespaces or remove the expectation.
+- **CLOSED 2026-10-06 (dead zone selector):** exactly ONE `namespace.yaml` declares
+  `network-zone: observability` (`infrastructure/configs/observability/grafana/base/namespace.yaml:7`;
+  verified live: no namespace carries the value). Verdict: KEEP the Grafana label (harmless,
+  future-facing) and do NOT relabel the infra-zone exporters (out of blast radius, changes
+  policy selection). `victoriametrics`/`blackbox-exporter`/`node-exporter` (all `infra` zone)
+  are scraped via `metrics-scrape` (RED plane) + `scrape-target` (discovery plane), not via zone.
+  The Grafana→vmsingle rule stays gated on the zone and matches nothing until a second
+  observability namespace lands — safe direction, documented expectation. CLOSED.

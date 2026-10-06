@@ -10,7 +10,7 @@ spec:
   endpointSelector:
     matchLabels:
       app.kubernetes.io/name: "vmagent"
-      io.kubernetes.pod.namespace: "victoriametrics"
+      k8s:io.kubernetes.pod.namespace: "victoriametrics"
 
   egress:
     # 1a. In-Cluster Pod Scrapes
@@ -18,7 +18,12 @@ spec:
         - matchLabels:
             athanor.io/scrape-target: "pod"
 
-    # 1b. In-Cluster Service Scrapes
+    # 1b. In-Cluster Service Scrapes (verified 2026-10-06: zero live
+    # Services or Endpoints carry athanor.io/scrape-target=service — the
+    # value lives on VMServiceScrape objects for VMAgent discovery, not on
+    # Services. Kept as toEndpoints so the lane opens only when BACKING
+    # PODS carry the label; fail-closed until then. `kubectl get svc -l
+    # athanor.io/scrape-target=service -A` -> No resources found.)
     - toEndpoints:
         - matchLabels:
             athanor.io/scrape-target: "service"
@@ -27,13 +32,13 @@ spec:
     - toEndpoints:
         - matchLabels:
             app.kubernetes.io/name: "blackbox-exporter"
-            io.kubernetes.pod.namespace: "blackbox-exporter"
+            k8s:io.kubernetes.pod.namespace: "blackbox-exporter"
       toPorts:
         - ports:
             - port: "9115"
               protocol: TCP
 
-    # 3. Host & Node Scrapes (Node-Exporter)
+    # 3. Host & Node Scrapes (Node-Exporter via host network)
     - toEntities:
         - host
         - remote-node
@@ -42,11 +47,28 @@ spec:
             - port: "9100"
               protocol: TCP
 
+    # 3b. Host Control-Plane Scrapes (Cilium Agent :9962, Operator :9963,
+    # Kubelet :10250). Promoted 2026-10-06 from CNP cnp-vmagent-scraper so
+    # the CCNP owns all cross-namespace vmagent egress (single owner per
+    # dedup rule); identical lane, same vmagent source identity. Live Cilium
+    # agent/operator VMServiceScrapes depend on these ports.
+    - toEntities:
+        - host
+        - remote-node
+      toPorts:
+        - ports:
+            - port: "9962"
+              protocol: TCP
+            - port: "9963"
+              protocol: TCP
+            - port: "10250"
+              protocol: TCP
+
     # 4. Remote Write Storage Pipeline (VMSingle)
     - toEndpoints:
         - matchLabels:
             app.kubernetes.io/name: "vmsingle"
-            io.kubernetes.pod.namespace: "victoriametrics"
+            k8s:io.kubernetes.pod.namespace: "victoriametrics"
       toPorts:
         - ports:
             - port: "8428"
@@ -67,8 +89,9 @@ spec:
       - key: athanor.io/scrape-target
         operator: In
         values: ["pod"]
-      # Option 2: Namespace-level inherited label
-      - key: io.kubernetes.pod.namespace.labels.athanor.io/metrics-scrape
+      # Option 2: Namespace-level inherited label (canonical long form —
+      # see contract §7: the pre-fix variant matches nothing)
+      - key: io.cilium.k8s.namespace.labels.athanor.io/metrics-scrape
         operator: In
         values: ["true"]
   ingress:
@@ -76,10 +99,10 @@ spec:
     - fromEndpoints:
         - matchLabels:
             app.kubernetes.io/name: "vmagent"
-            io.kubernetes.pod.namespace: "victoriametrics"
+            k8s:io.kubernetes.pod.namespace: "victoriametrics"
 
     # 2. Synthetic probes from Blackbox Exporter (for VMProbe execution)
     - fromEndpoints:
         - matchLabels:
             app.kubernetes.io/name: "blackbox-exporter"
-            io.kubernetes.pod.namespace: "blackbox-exporter"
+            k8s:io.kubernetes.pod.namespace: "blackbox-exporter"

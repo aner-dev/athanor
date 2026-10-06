@@ -13,10 +13,7 @@ spec:
     - fromEndpoints:
         - matchLabels:
             app.kubernetes.io/name: "cilium-envoy"
-          namespaceSelector:
-            matchLabels:
-              kubernetes.io/metadata.name: "kube-system"
-              athanor.io/network-zone: "internal"
+            k8s:io.kubernetes.pod.namespace: "kube-system"
       toPorts:
         - ports:
             - port: "8888"
@@ -25,9 +22,7 @@ spec:
     - fromEndpoints:
         - matchLabels:
             app.kubernetes.io/name: "vmagent"
-          namespaceSelector:
-            matchLabels:
-              kubernetes.io/metadata.name: "monitoring"
+            k8s:io.kubernetes.pod.namespace: "monitoring"
       toPorts:
         - ports:
             - port: "8888"
@@ -36,34 +31,18 @@ spec:
     - fromEndpoints:
         - matchLabels:
             app.kubernetes.io/name: "blackbox-exporter"
-          namespaceSelector:
-            matchLabels:
-              kubernetes.io/metadata.name: "monitoring"
+            k8s:io.kubernetes.pod.namespace: "monitoring"
       toPorts:
         - ports:
             - port: "8888"
               protocol: TCP
   egress:
-    # 1. Standard DNS Resolution via CoreDNS
-    - toEndpoints:
-        - matchLabels:
-            k8s-app: "kube-dns"
-          namespaceSelector:
-            matchLabels:
-              kubernetes.io/metadata.name: "kube-system"
-      toPorts:
-        - ports:
-            - port: "53"
-              protocol: UDP
-            - port: "53"
-              protocol: TCP
-    # 2. Local CNPG PostgreSQL Database Egress
+    # DNS inherited via CCNP (ccnp-global-dns-egress)
+    # 1. Local CNPG PostgreSQL Database Egress
     - toEndpoints:
         - matchLabels:
             cnpg.io/cluster: "atuin-db"
-          namespaceSelector:
-            matchLabels:
-              kubernetes.io/metadata.name: "atuin"
+            k8s:io.kubernetes.pod.namespace: "atuin"
       toPorts:
         - ports:
             - port: "5432"

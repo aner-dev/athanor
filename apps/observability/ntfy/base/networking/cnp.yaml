@@ -13,10 +13,7 @@ spec:
     - fromEndpoints:
         - matchLabels:
             app.kubernetes.io/name: "cilium-envoy"
-          namespaceSelector:
-            matchLabels:
-              kubernetes.io/metadata.name: "kube-system"
-              athanor.io/network-zone: "internal"
+            k8s:io.kubernetes.pod.namespace: "kube-system"
       toPorts:
         - ports:
             - port: "80"
@@ -25,9 +22,7 @@ spec:
     - fromEndpoints:
         - matchLabels:
             app.kubernetes.io/name: "vmagent"
-          namespaceSelector:
-            matchLabels:
-              athanor.io/network-zone: "observability"
+            io.cilium.k8s.namespace.labels.athanor.io/network-zone: "observability"
       toPorts:
         - ports:
             - port: "80"
@@ -36,28 +31,13 @@ spec:
     - fromEndpoints:
         - matchLabels:
             app.kubernetes.io/name: "vmalert"
-          namespaceSelector:
-            matchLabels:
-              athanor.io/network-zone: "observability"
+            io.cilium.k8s.namespace.labels.athanor.io/network-zone: "observability"
       toPorts:
         - ports:
             - port: "80"
               protocol: TCP
   egress:
-    # 1. DNS Resolution via CoreDNS
-    - toEndpoints:
-        - matchLabels:
-            k8s-app: "kube-dns"
-          namespaceSelector:
-            matchLabels:
-              kubernetes.io/metadata.name: "kube-system"
-      toPorts:
-        - ports:
-            - port: "53"
-              protocol: UDP
-            - port: "53"
-              protocol: TCP
-    # 2. Outbound WAN access for WebPush / External Push Services
+    # 1. Outbound WAN access for WebPush / External Push Services (DNS inherited via CCNP)
     - toEntities:
         - world
       toPorts:

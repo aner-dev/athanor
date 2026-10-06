@@ -13,16 +13,13 @@ spec:
     - fromEndpoints:
         - matchLabels:
             app.kubernetes.io/name: "cilium-envoy"
-          namespaceSelector:
-            matchLabels:
-              kubernetes.io/metadata.name: "kube-system"
-              athanor.io/network-zone: "internal"
+            k8s:io.kubernetes.pod.namespace: "kube-system"
       toPorts:
         - ports: [{ port: "9090", protocol: TCP }]
     # 2. Allow VictoriaMetrics / Observability Scraping
     - fromEndpoints:
         - matchLabels:
-            athanor.io/network-zone: "observability"
+            io.cilium.k8s.namespace.labels.athanor.io/network-zone: "observability"
       toPorts:
         - ports: [{ port: "9090", protocol: TCP }]
   egress:

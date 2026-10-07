@@ -20,6 +20,7 @@ What this demonstrates: single-node Kubernetes, fully GitOps-managed (Flux), sea
 Day-to-day runbooks and references:
 
 - [mise + tofu CLI cheatsheet](mise-tofu-cli-cheatsheet.md)
+- [Hardware inventory](hardware-inventory.md) (athanor node specs + detection commands)
 - [Node maintenance](node-maintenance.md)
 - [Observability stack](observability-stack.md)
 - [Testing and validation](testing-and-validation.md)

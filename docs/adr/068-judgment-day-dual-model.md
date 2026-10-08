@@ -9,7 +9,7 @@ We want to configure the Judgment Day skill to use two different language models
 ## Decision
 We will configure:
 - Judge A (`jd-judge-a.md`) to use `openrouter/nvidia/nemotron-3-super-120b-a12b:free`
-- Judge B (`jd-judge-b.md`) to use `openrouter/inclusionai/ling-3.0-flash-sante:free`
+- Judge B (`jd-judge-b.md`) to use `openrouter/poolside/laguna-s-2.1:free`
 
 Both models are available in the agent's `models.json` and are explicitly marked as free (`:free` suffix). This ensures heterogeneous reasoning while strictly adhering to the free-only requirement.
 
@@ -27,7 +27,7 @@ Both models are available in the agent's `models.json` and are explicitly marked
 ## Implementation
 Updated the following files:
 - `/home/aner/.gentle-shell/agent/agents/jd-judge-a.md`: set `model: openrouter/nvidia/nemotron-3-super-120b-a12b:free`
-- `/home/aner/.gentle-shell/agent/agents/jd-judge-b.md`: set `model: openrouter/inclusionai/ling-3.0-flash-sante:free`
+- `/home/aner/.gentle-shell/agent/agents/jd-judge-b.md`: set `model: openrouter/poolside/laguna-s-2.1:free`
 
 No changes to chains or settings were required; the skill invokes the configured agents directly.
 

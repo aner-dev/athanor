@@ -15,7 +15,7 @@ To improve judgment effectiveness, we need two different free-tier models for th
 - [x] Identify available free models in models.json.
 - [x] Select two distinct free models for judges A and B.
 - [x] Update jd-judge-a.md to use nvidia/nemotron-3-super-120b-a12b:free.
-- [x] Update jd-judge-b.md to use inclusionai/ling-3.0-flash-sante:free.
+- [x] Update jd-judge-b.md to use poolside/laguna-s-2.1:free.
 - [x] Create ADR-068 documenting the rationale and consequences.
 - [x] Save Engram memory entry with decision details.
 - [ ] Verify that Judgment Day can be invoked and uses the configured models (optional manual test).
@@ -25,4 +25,4 @@ To improve judgment effectiveness, we need two different free-tier models for th
 - Ensure no errors in agent loading.
 
 ## Outcome
-Judgment Day now uses heterogeneous free models (nemotron and ling-3.0-flash), improving analytical diversity with zero cost.
+Judgment Day now uses heterogeneous free models (nemotron and laguna), improving analytical diversity with zero cost.

@@ -9,13 +9,15 @@ spec:
     matchLabels:
       app.kubernetes.io/name: "forgejo"
   ingress:
-    # 1. Internal HTTP access from Flux
+    # 1. Internal HTTP+SSH access from Flux (3000 UI, 2222 SSH)
     - fromEndpoints:
         - matchLabels:
             io.kubernetes.pod.namespace: "flux-system"
       toPorts:
         - ports:
             - port: "3000"
+              protocol: TCP
+            - port: "2222"
               protocol: TCP
 
     # 2. Internal HTTP access from Forgejo Runner
@@ -39,13 +41,15 @@ spec:
             http:
               - {}
 
-    # 4. Pure L4 SSH Traffic from World / Host LoadBalancer
+    # 4. Pure L4 SSH Traffic from World / Host LoadBalancer (2222 Forgejo SSH)
     - fromEntities:
         - world
         - host
       toPorts:
         - ports:
             - port: "22"
+              protocol: TCP
+            - port: "2222"
               protocol: TCP
     # 5. KEDA for ScaledJob management upon forgejo runners
     - fromEndpoints:

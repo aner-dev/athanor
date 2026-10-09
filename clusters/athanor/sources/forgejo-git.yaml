@@ -1,4 +1,4 @@
-# clusters/athanor/sources/codeberg-git.yaml
+# clusters/athanor/sources/forgejo-git.yaml
 apiVersion: source.toolkit.fluxcd.io/v1
 kind: GitRepository
 metadata:
@@ -6,6 +6,8 @@ metadata:
   namespace: flux-system
 spec:
   interval: 10m
-  url: ssh://git@forgejo.athanor.local/forgejo_admin/athanor.git
+  url: ssh://git@forgejo.athanor.local:2222/forgejo_admin/athanor.git
+  secretRef:
+    name: flux-system
   ref:
     branch: main

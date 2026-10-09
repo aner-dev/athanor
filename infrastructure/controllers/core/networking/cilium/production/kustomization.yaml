@@ -12,3 +12,4 @@ resources:
   - ./network-policies/ccnp-infra-observability-baseline.yaml
   - ./network-policies/ccnp-entity-ingress-gateway-envoy.yaml
   - ./network-policies/ccnp-cloudnative-pg-operator-infrastructure.yaml
+  - ./configmaps

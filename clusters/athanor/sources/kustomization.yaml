@@ -3,7 +3,7 @@ kind: Kustomization
 
 resources:
   - ./forgejo-git.yaml
-# - ./codeberg-git.yaml
+  - ./codeberg-git.yaml
 #   - 01-crds-oci.yaml
 #   - 02-controllers-oci.yaml
 #   - 03-configs-oci.yaml

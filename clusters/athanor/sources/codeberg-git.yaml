@@ -7,5 +7,7 @@ metadata:
 spec:
   interval: 10m
   url: ssh://git@codeberg.org/aner/homelab.git
+  secretRef:
+    name: flux-system-codeberg
   ref:
     branch: main

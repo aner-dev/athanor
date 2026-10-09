@@ -36,11 +36,10 @@ DNS down = Flux source can't list remote = GitOps frozen. SSH fix earlier is pro
 - `flux get sources git -A`
 
 ## Progress
-- 2026-10-09: 3 parallel explore scouts (DNS path, policy audit, upgrade trace) + Engram siblings #352/#358 reused. Evidence: hubble POLICY_DENIED egress; `git show 961d77ba` lacks rule; `git merge-base` proves Forgejo behind local main.
-- 2026-10-09 T1 DONE: Blocky rule keys normalized to `k8s:` prefix (ADR-040 + same-file convention).
-- 2026-10-09 T2 DONE: validation — kubeconform has no Cilium schemas (reported, not blocking); `kubectl apply --dry-run=server` accepts both CCNPs; single Git source (no dup).
-- Siguiente: T3 push/PR del usuario a Forgejo, luego verificar.
-- Follow-ups (out of scope): duplicate `blocky-cnp` in keda base; codeberg fallback GitRepository without secretRef.
+- 2026-10-09: 3 parallel explore scouts + Engram #352/#358. Pushed 00e23a8 to Forgejo main.
+- 2026-10-09 BOOTSTRAP (done): layer-02 reverted live patches from stale artifact 961d77ba (proven via events) → suspended layer-02, re-applied CCNP+CNP patches identical to Git, fetch OK, resumed. flux-operator-cnp had also been reverted (explains intermittent timeouts).
+- 2026-10-09 CONVERGED: source READY `main@sha1:00e23a8`, layer-02 applied `00e23a8` READY, DNS resolves from pods, `flux reconcile` instant. Live patches now Git-enforced, zero drift.
+- Follow-ups (out of scope): duplicate `blocky-cnp` in keda base; layer-04 storage-classes build fail blocking layer-05 (preexisting).
 
 ## Delivery
 - Forecast: <20 lines. Single PR with the SSH fix series or standalone — user decides.

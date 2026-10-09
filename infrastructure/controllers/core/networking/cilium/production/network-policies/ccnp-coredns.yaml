@@ -85,7 +85,7 @@ spec:
             - port: "6443"
               protocol: TCP
 
-    # Forward DNS queries to Blocky (local resolver)
+    # Forward DNS queries to Blocky (local resolver / stub DNS)
     - toEndpoints:
         - matchLabels:
             io.kubernetes.pod.namespace: blocky

@@ -88,8 +88,8 @@ spec:
     # Forward DNS queries to Blocky (local resolver / stub DNS)
     - toEndpoints:
         - matchLabels:
-            io.kubernetes.pod.namespace: blocky
-            app.kubernetes.io/name: blocky-blocky
+            k8s:io.kubernetes.pod.namespace: blocky
+            k8s:app.kubernetes.io/name: blocky-blocky
       toPorts:
         - ports:
             - port: "53"

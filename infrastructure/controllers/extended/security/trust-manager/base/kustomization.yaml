@@ -4,6 +4,7 @@ kind: Kustomization
 resources:
   - repository-oci.yaml
   - helm-release.yaml
+  - bundle-athanor-root-ca.yaml
 
 # --- Global Label Inheritance ---
 labels:

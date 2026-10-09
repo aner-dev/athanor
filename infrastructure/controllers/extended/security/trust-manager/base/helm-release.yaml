@@ -63,8 +63,8 @@ spec:
       enabled: false
 
     secretTargets:
-      enabled: false
-
+      enabled: true
+      authorizedSecretsAll: true
     filterExpiredCertificates:
       enabled: true
 

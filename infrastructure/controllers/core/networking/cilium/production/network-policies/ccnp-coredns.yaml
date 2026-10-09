@@ -7,19 +7,22 @@ metadata:
     app.kubernetes.io/component: "networking-core"
     athanor.io/network-zone: "infra"
 spec:
-  description: "Global egress rule permitting all cluster workloads to reach CoreDNS via Service VIP."
+  description: "Cluster-wide baseline: all workloads can reach CoreDNS on port 53 for DNS resolution."
+
   endpointSelector: {}
+
   egress:
-    - toServices:
-        - k8sService:
-            serviceName: kube-dns
-            namespace: kube-system
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+            k8s:k8s-app: kube-dns
       toPorts:
         - ports:
             - port: "53"
               protocol: UDP
             - port: "53"
               protocol: TCP
+
 ---
 apiVersion: cilium.io/v2
 kind: CiliumClusterwideNetworkPolicy
@@ -80,4 +83,16 @@ spec:
             - port: "443"
               protocol: TCP
             - port: "6443"
+              protocol: TCP
+
+    # Forward DNS queries to Blocky (local resolver)
+    - toEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: blocky
+            app.kubernetes.io/name: blocky-blocky
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: UDP
+            - port: "53"
               protocol: TCP

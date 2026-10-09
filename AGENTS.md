@@ -2,17 +2,15 @@
 
 ## Purpose
 
-GitOps-managed Kubernetes cluster. Declarative infrastructure only. No application code lives in this repository.
+Declarative GitOps Kubernetes cluster (homelab, single-node). Only IaC — no application code. CLI workflow uses Rust replacements for classic Unix 70s tools (`rg`/`fd`/`sd`), pinned via `mise`. See `docs/conventions/tooling-mise.md`.
 
 ## Context
 
-Single-node k8s cluster (homelab).
+Single-node homelab k8s cluster. Search/edit/replace tooling is Rust-written replacements for `grep`/`find`/`sed` (`rg`, `fd`, `sd`), pinned in `mise.toml` (`mise install --locked`). Operational boundaries and ADR references below apply to this declarative-only repo.
 
 ## Tooling
 
-- **Search:** use `rg` instead of `grep -R`, `fd` instead of `find`. They respect `.gitignore` and are faster by default.
-- **Edit:** prefer the Edit tool over `sed`/`sd`; reserve `sd` for batch transforms inside scripts.
-- **Source:** `rg`, `fd`, `sd` are pinned in `mise.toml` (`mise install --locked`). See `docs/conventions/tooling-mise.md`.
+Rust CLI replacements for Unix 70s tools (search/edit/replace): `rg` (grep), `fd` (find), `sd` (sed). Pinned via `mise.toml`; prefer `Edit` over `sed`/`sd`, reserve `sd` for scripts. See `docs/conventions/tooling-mise.md`.
 
 ## Repository Layout
 

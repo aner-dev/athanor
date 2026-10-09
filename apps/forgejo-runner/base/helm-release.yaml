@@ -36,7 +36,10 @@ spec:
             env:
               - name: DOCKER_HOST
                 value: unix:///run/user/1000/podman/podman.sock
-
+              - name: REQUESTS_CA_BUNDLE
+                value: /etc/trust-manager/bundles/athanor-homelab-root-ca/ca.crt
+              - name: SSL_CERT_FILE
+                value: /etc/trust-manager/bundles/athanor-homelab-root-ca/ca.crt
             securityContext:
               allowPrivilegeEscalation: false
               capabilities:
@@ -70,6 +73,7 @@ spec:
             log:
               level: info
               job_level: info
+              format: json
 
             runner:
               file: .runner
@@ -90,7 +94,7 @@ spec:
 
             cache:
               enabled: true
-              dir: "/var/cache/actcache"
+              dir: "/tmp/actcache"
               host: ""
 
     persistence:
@@ -120,6 +124,14 @@ spec:
 
       # Mount the podman socket into the runner pod
       podman-socket:
-        type: emptyDir
+        type: hostPath
+        hostPath: /run/user/1000/podman
+        hostPathType: Directory # o Socket, DirectoryOrCreate, etc.
         globalMounts:
           - path: /run/user/1000/podman
+      # Mount the trust-manager bundle secret for internal CA trust
+      bundle-secret:
+        type: secret
+        name: athanor-homelab-root-ca-bundle
+        globalMounts:
+          - path: /etc/trust-manager/bundles/athanor-homelab-root-ca

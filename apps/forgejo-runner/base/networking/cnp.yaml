@@ -7,7 +7,7 @@ spec:
   description: "Egress-only policy for Forgejo runner: DNS, Forgejo instance, world HTTPS, and K8s API server."
   endpointSelector:
     matchLabels:
-      app.kubernetes.io/name: "forgejo-runner"
+      app.kubernetes.io/name: "forgejo-runner-forgejo-runner-hr"
   egress:
     # Forgejo Server instance communication
     - toEndpoints:
@@ -17,6 +17,15 @@ spec:
       toPorts:
         - ports:
             - port: "3000"
+              protocol: TCP
+
+    # Internal gateway (cilium-envoy) for Forgejo instance via HTTPS
+    - toEntities:
+        - ingress
+        - world
+      toPorts:
+        - ports:
+            - port: "443"
               protocol: TCP
 
     # External HTTP/HTTPS (Public dependencies, OCI actions, pull external registries)

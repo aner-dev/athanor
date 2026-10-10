@@ -7,170 +7,354 @@ version = "0.2.84"
 backend = "aqua:nektos/act"
 specifiers = ["0.2.84"]
 
+[tools.act."platforms.linux-x64"]
+checksum = "sha256:19d4525fb0d80ff50bd3252d3fa47ee1265a331fe4c39249ac65347e527e16e2"
+url = "https://github.com/nektos/act/releases/download/v0.2.84/act_Linux_x86_64.tar.gz"
+url_api = "https://api.github.com/repos/nektos/act/releases/assets/335066655"
+
 [[tools.age]]
 version = "1.3.2"
 backend = "aqua:FiloSottile/age"
 specifiers = ["1.3.2"]
+
+[tools.age."platforms.linux-x64"]
+checksum = "sha256:cbe24006683f8eb669266162894b9a522a1af52f2665fbc63a4bb032ed26ac10"
+url = "https://github.com/FiloSottile/age/releases/download/v1.3.2/age-v1.3.2-linux-amd64.tar.gz"
+url_api = "https://api.github.com/repos/FiloSottile/age/releases/assets/535541903"
+provenance = "github-attestations"
 
 [[tools."aqua:BurntSushi/ripgrep"]]
 version = "15.1.0"
 backend = "aqua:BurntSushi/ripgrep"
 specifiers = ["15.1.0"]
 
+[tools."aqua:BurntSushi/ripgrep"."platforms.linux-x64"]
+checksum = "sha256:1c9297be4a084eea7ecaedf93eb03d058d6faae29bbc57ecdaf5063921491599"
+url = "https://github.com/BurntSushi/ripgrep/releases/download/15.1.0/ripgrep-15.1.0-x86_64-unknown-linux-musl.tar.gz"
+url_api = "https://api.github.com/repos/BurntSushi/ripgrep/releases/assets/307306614"
+
 [[tools."aqua:alexpasmantier/television"]]
 version = "0.15.9"
 backend = "aqua:alexpasmantier/television"
 specifiers = ["0.15.9"]
+
+[tools."aqua:alexpasmantier/television"."platforms.linux-x64"]
+checksum = "sha256:87d47d071f3c3bac939b1e9b2c63e45c299c9ad31cf8711f63dede614d0c6608"
+url = "https://github.com/alexpasmantier/television/releases/download/0.15.9/tv-0.15.9-x86_64-unknown-linux-gnu.tar.gz"
+url_api = "https://api.github.com/repos/alexpasmantier/television/releases/assets/447569483"
 
 [[tools."aqua:ast-grep/ast-grep"]]
 version = "0.42.0"
 backend = "aqua:ast-grep/ast-grep"
 specifiers = ["0.42.0"]
 
+[tools."aqua:ast-grep/ast-grep"."platforms.linux-x64"]
+checksum = "sha256:e825a05603f0bcc4cd9076c4cc8c9abd6d008b7cd07d9aa3cc323ba4b8606651"
+url = "https://github.com/ast-grep/ast-grep/releases/download/0.42.0/app-x86_64-unknown-linux-gnu.zip"
+url_api = "https://api.github.com/repos/ast-grep/ast-grep/releases/assets/374690246"
+
 [[tools."aqua:charmbracelet/glow"]]
 version = "3.0.0"
 backend = "aqua:charmbracelet/glow"
 specifiers = ["3.0.0"]
+
+[tools."aqua:charmbracelet/glow"."platforms.linux-x64"]
+checksum = "sha256:13e05e4b2acc18d2aee44291aefe6325b077ec321b631a0cfa780e8e3bc33f78"
+url = "https://github.com/charmbracelet/glow/releases/download/v3.0.0/glow_3.0.0_Linux_x86_64.tar.gz"
+url_api = "https://api.github.com/repos/charmbracelet/glow/releases/assets/510466923"
+provenance = "cosign"
 
 [[tools."aqua:cilium/cilium-cli"]]
 version = "0.19.2"
 backend = "aqua:cilium/cilium-cli"
 specifiers = ["0.19.2"]
 
+[tools."aqua:cilium/cilium-cli"."platforms.linux-x64"]
+checksum = "sha256:aa25cd2542614051573008ed18adb7d697fd78e4b0345db83d1650cdaf4492de"
+url = "https://github.com/cilium/cilium-cli/releases/download/v0.19.2/cilium-linux-amd64.tar.gz"
+url_api = "https://api.github.com/repos/cilium/cilium-cli/releases/assets/362290189"
+
 [[tools."aqua:go-task/task"]]
 version = "3.53.1"
 backend = "aqua:go-task/task"
 specifiers = ["3.53.1"]
+
+[tools."aqua:go-task/task"."platforms.linux-x64"]
+checksum = "sha256:a54a408f6861ff921f6e87774180db31bacd8c1e7c944ca696db9fea49a82fc7"
+url = "https://github.com/go-task/task/releases/download/v3.53.1/task_linux_amd64.tar.gz"
+url_api = "https://api.github.com/repos/go-task/task/releases/assets/519645449"
 
 [[tools."aqua:google/go-containerregistry"]]
 version = "0.22.1"
 backend = "aqua:google/go-containerregistry"
 specifiers = ["0.22.1"]
 
+[tools."aqua:google/go-containerregistry"."platforms.linux-x64"]
+checksum = "sha256:0ab7a1d6932a213aed964ce97666c3077fe691c8606413674a8b3e0b9ec4cda0"
+url = "https://github.com/google/go-containerregistry/releases/download/v0.22.1/go-containerregistry_Linux_x86_64.tar.gz"
+url_api = "https://api.github.com/repos/google/go-containerregistry/releases/assets/543544389"
+
 [[tools."aqua:itaysk/kubectl-neat"]]
 version = "2.0.4"
 backend = "aqua:itaysk/kubectl-neat"
 specifiers = ["2.0.4"]
+
+[tools."aqua:itaysk/kubectl-neat"."platforms.linux-x64"]
+checksum = "sha256:2a4e0ce4988554e39e66135f3e6894434e7c8629fb173f40bc4e160dbc7f3f25"
+url = "https://github.com/itaysk/kubectl-neat/releases/download/v2.0.4/kubectl-neat_linux_amd64.tar.gz"
+url_api = "https://api.github.com/repos/itaysk/kubectl-neat/releases/assets/179203183"
 
 [[tools.atuin]]
 version = "18.23.0"
 backend = "aqua:atuinsh/atuin"
 specifiers = ["18.23.0"]
 
+[tools.atuin."platforms.linux-x64"]
+checksum = "sha256:5cf46e926b696a9b23a3c61ef3cb00f8f7c156d1d7b7967a3b51741653b48ba3"
+url = "https://github.com/atuinsh/atuin/releases/download/v18.23.0/atuin-x86_64-unknown-linux-gnu.tar.gz"
+url_api = "https://api.github.com/repos/atuinsh/atuin/releases/assets/580134239"
+provenance = "github-attestations"
+
 [[tools.dive]]
 version = "0.13.1"
 backend = "aqua:wagoodman/dive"
 specifiers = ["0.13.1"]
+
+[tools.dive."platforms.linux-x64"]
+checksum = "sha256:0970549eb4a306f8825a84145a2534153badb4d7dcf3febd1967c706367c3d0e"
+url = "https://github.com/wagoodman/dive/releases/download/v0.13.1/dive_0.13.1_linux_amd64.tar.gz"
+url_api = "https://api.github.com/repos/wagoodman/dive/releases/assets/241842462"
 
 [[tools.fd]]
 version = "10.5.0"
 backend = "aqua:sharkdp/fd"
 specifiers = ["10.5.0"]
 
+[tools.fd."platforms.linux-x64"]
+checksum = "sha256:a1259cd129636efbc3fef123525c1b49e88fe5088c012630983c310e52fdfa95"
+url = "https://github.com/sharkdp/fd/releases/download/v10.5.0/fd-v10.5.0-x86_64-unknown-linux-gnu.tar.gz"
+url_api = "https://api.github.com/repos/sharkdp/fd/releases/assets/530481615"
+
+[[tools.flux-operator-mcp]]
+version = "0.61.0"
+backend = "aqua:controlplaneio-fluxcd/flux-operator/flux-operator-mcp"
+specifiers = ["0.61.0"]
+
+[tools.flux-operator-mcp."platforms.linux-x64"]
+checksum = "sha256:ac9ec6165e44aafbf602aaffbbf40f40b95bf6fb17a3172958ec1e14b3798e58"
+url = "https://github.com/controlplaneio-fluxcd/flux-operator/releases/download/v0.61.0/flux-operator-mcp_0.61.0_linux_amd64.tar.gz"
+url_api = "https://api.github.com/repos/controlplaneio-fluxcd/flux-operator/releases/assets/603141709"
+provenance = "github-attestations"
+
 [[tools.flux2]]
 version = "2.9.5"
 backend = "aqua:fluxcd/flux2"
 specifiers = ["2.9.5"]
+
+[tools.flux2."platforms.linux-x64"]
+checksum = "sha256:b853df82adfd7736f580692f9f734473d571606307139f8fd20c2a80dd1ff473"
+url = "https://github.com/fluxcd/flux2/releases/download/v2.9.5/flux_2.9.5_linux_amd64.tar.gz"
+url_api = "https://api.github.com/repos/fluxcd/flux2/releases/assets/538282891"
 
 [[tools."forgejo:forgejo-contrib/forgejo-cli"]]
 version = "0.6.0"
 backend = "forgejo:forgejo-contrib/forgejo-cli"
 specifiers = ["0.6.0"]
 
+[tools."forgejo:forgejo-contrib/forgejo-cli"."platforms.linux-x64"]
+url = "https://codeberg.org/forgejo-contrib/forgejo-cli/releases/download/v0.6.0/forgejo-cli-x86_64-linux.tar.gz"
+url_api = "https://codeberg.org/attachments/f3ec0b2c-c4b8-4446-9df8-dee3b391fddd"
+
 [[tools."github:cilium/hubble"]]
 version = "1.19.4"
 backend = "github:cilium/hubble"
 specifiers = ["1.19.4"]
+
+[tools."github:cilium/hubble"."platforms.linux-x64"]
+checksum = "sha256:c7c37a5f27ed2ae2d5495c6ddbecc61cebbb841508e77af3c131e96f005ed247"
+url = "https://github.com/cilium/hubble/releases/download/v1.19.4/hubble-linux-amd64.tar.gz"
+url_api = "https://api.github.com/repos/cilium/hubble/releases/assets/439544269"
 
 [[tools."github:fluxcd/flux-schema"]]
 version = "0.15.0"
 backend = "github:fluxcd/flux-schema"
 specifiers = ["0.15.0"]
 
+[tools."github:fluxcd/flux-schema"."platforms.linux-x64"]
+checksum = "sha256:0cdf69b6c79a539d62d3084f688464953dfe0d888ff574cf742a0a79082ee1f8"
+url = "https://github.com/fluxcd/flux-schema/releases/download/v0.15.0/flux-schema_0.15.0_linux_amd64.tar.gz"
+url_api = "https://api.github.com/repos/fluxcd/flux-schema/releases/assets/603051092"
+provenance = "github-attestations"
+
 [[tools."github:home-operations/yayamlls"]]
 version = "0.3.2"
 backend = "github:home-operations/yayamlls"
 specifiers = ["0.3.2"]
+
+[tools."github:home-operations/yayamlls"."platforms.linux-x64"]
+checksum = "sha256:f6dfd7aa573e46a37a0595ff9139eab8f76eae9af179617a4fcb5d707ecb4fe3"
+url = "https://github.com/home-operations/yayamlls/releases/download/0.3.2/yayamlls_0.3.2_linux_amd64.tar.gz"
+url_api = "https://api.github.com/repos/home-operations/yayamlls/releases/assets/593933781"
 
 [[tools.helm]]
 version = "3.16.4"
 backend = "aqua:helm/helm"
 specifiers = ["3.16.4"]
 
+[tools.helm."platforms.linux-x64"]
+checksum = "sha256:fc307327959aa38ed8f9f7e66d45492bb022a66c3e5da6063958254b9767d179"
+url = "https://get.helm.sh/helm-v3.16.4-linux-amd64.tar.gz"
+
 [[tools.herdr]]
 version = "0.9.3"
 backend = "aqua:herdrdev/herdr"
 specifiers = ["0.9.3"]
+
+[tools.herdr."platforms.linux-x64"]
+checksum = "sha256:18a8dc65f1c2fa485884344356dea1cfd911c6f06cf46fa78e193f4087f4dba7"
+url = "https://github.com/herdrdev/herdr/releases/download/v0.9.3/herdr-linux-x86_64"
+url_api = "https://api.github.com/repos/herdrdev/herdr/releases/assets/599036383"
 
 [[tools.jq]]
 version = "1.8.1"
 backend = "aqua:jqlang/jq"
 specifiers = ["1.8.1"]
 
+[tools.jq."platforms.linux-x64"]
+checksum = "sha256:020468de7539ce70ef1bceaf7cde2e8c4f2ca6c3afb84642aabc5c97d9fc2a0d"
+url = "https://github.com/jqlang/jq/releases/download/jq-1.8.1/jq-linux-amd64"
+url_api = "https://api.github.com/repos/jqlang/jq/releases/assets/268981484"
+provenance = "github-attestations"
+
 [[tools.kube-linter]]
 version = "0.8.3"
 backend = "aqua:stackrox/kube-linter"
 specifiers = ["0.8.3"]
+
+[tools.kube-linter."platforms.linux-x64"]
+checksum = "sha256:618d299a3e2839c8ca9d86fce0db617be0fba41f0fecbbbfb7fbf1c04299fae1"
+url = "https://github.com/stackrox/kube-linter/releases/download/v0.8.3/kube-linter-linux"
+url_api = "https://api.github.com/repos/stackrox/kube-linter/releases/assets/370825076"
+provenance = "cosign"
 
 [[tools.kubeconform]]
 version = "0.8.0"
 backend = "aqua:yannh/kubeconform"
 specifiers = ["0.8.0"]
 
+[tools.kubeconform."platforms.linux-x64"]
+checksum = "sha256:9bc2bffbf71f261128533edaf912153948b7ff238f9a531ae6d34466ec287883"
+url = "https://github.com/yannh/kubeconform/releases/download/v0.8.0/kubeconform-linux-amd64.tar.gz"
+url_api = "https://api.github.com/repos/yannh/kubeconform/releases/assets/438612666"
+
 [[tools.kubectl]]
 version = "1.35.9"
 backend = "aqua:kubernetes/kubernetes/kubectl"
 specifiers = ["1.35"]
+
+[tools.kubectl."platforms.linux-x64"]
+checksum = "sha256:3cfeaf80be482b435b0aa214aff6e0b2c312ee23c0ff20810c75517b6004c6eb"
+url = "https://dl.k8s.io/v1.35.9/bin/linux/amd64/kubectl"
 
 [[tools.kustomize]]
 version = "5.7.0"
 backend = "aqua:kubernetes-sigs/kustomize"
 specifiers = ["5.7.0"]
 
+[tools.kustomize."platforms.linux-x64"]
+checksum = "sha256:0d98f06d6d2c2c0ff8923cc136a517af74aaa187f1b9f3e17ff370d0625ede84"
+url = "https://github.com/kubernetes-sigs/kustomize/releases/download/kustomize/v5.7.0/kustomize_v5.7.0_linux_amd64.tar.gz"
+url_api = "https://api.github.com/repos/kubernetes-sigs/kustomize/releases/assets/268091690"
+
 [[tools.opentofu]]
 version = "1.11.4"
 backend = "aqua:opentofu/opentofu"
 specifiers = ["1.11.4"]
+
+[tools.opentofu."platforms.linux-x64"]
+checksum = "sha256:0d744081951095c3e54fd4f0af5c48491ec03116ab02f1ad5ca4ed60d3b60efd"
+url = "https://github.com/opentofu/opentofu/releases/download/v1.11.4/tofu_1.11.4_linux_amd64.tar.gz"
+url_api = "https://api.github.com/repos/opentofu/opentofu/releases/assets/343855768"
 
 [[tools.oras]]
 version = "1.3.4"
 backend = "aqua:oras-project/oras"
 specifiers = ["1.3.4"]
 
+[tools.oras."platforms.linux-x64"]
+checksum = "sha256:f27adb935022d94df8dc77719c322dda592c78a0d57a6f7dcdd8d900b248c454"
+url = "https://github.com/oras-project/oras/releases/download/v1.3.4/oras_1.3.4_linux_amd64.tar.gz"
+url_api = "https://api.github.com/repos/oras-project/oras/releases/assets/532778544"
+
 [[tools.regctl]]
 version = "0.11.2"
 backend = "aqua:regclient/regclient/regctl"
 specifiers = ["0.11.2"]
+
+[tools.regctl."platforms.linux-x64"]
+checksum = "sha256:d79774ee6d3873ba59119b3d4cc9dba850485fbf54a03a17f66fc836bbbe2785"
+url = "https://github.com/regclient/regclient/releases/download/v0.11.2/regctl-linux-amd64"
+url_api = "https://api.github.com/repos/regclient/regclient/releases/assets/361003375"
 
 [[tools.sd]]
 version = "1.1.0"
 backend = "aqua:chmln/sd"
 specifiers = ["1.1.0"]
 
+[tools.sd."platforms.linux-x64"]
+checksum = "sha256:3613eca74cd686739bb5a6d68319aa56c747e7315274d02323a2ca2b1c5d82d2"
+url = "https://github.com/chmln/sd/releases/download/v1.1.0/sd-v1.1.0-x86_64-unknown-linux-gnu.tar.gz"
+url_api = "https://api.github.com/repos/chmln/sd/releases/assets/362325296"
+
 [[tools.sops]]
 version = "3.12.2"
 backend = "aqua:getsops/sops"
 specifiers = ["3.12.2"]
+
+[tools.sops."platforms.linux-x64"]
+checksum = "sha256:14e2e1ba3bef31e74b70cf0b674f6443c80f6c5f3df15d05ffc57c34851b4998"
+url = "https://github.com/getsops/sops/releases/download/v3.12.2/sops-v3.12.2.linux.amd64"
+url_api = "https://api.github.com/repos/getsops/sops/releases/assets/376249998"
 
 [[tools.teller]]
 version = "2.0.7"
 backend = "aqua:tellerops/teller"
 specifiers = ["2.0.7"]
 
+[tools.teller."platforms.linux-x64"]
+url = "https://github.com/tellerops/teller/releases/download/v2.0.7/teller-x86_64-linux.tar.xz"
+url_api = "https://api.github.com/repos/tellerops/teller/releases/assets/168973871"
+
 [[tools.uv]]
 version = "0.12.22"
 backend = "aqua:astral-sh/uv"
 specifiers = ["0.12.22"]
+
+[tools.uv."platforms.linux-x64"]
+checksum = "sha256:b9980552309f09c15172b8be828555e375097f16deb459795ce7bfd200380f0b"
+url = "https://github.com/astral-sh/uv/releases/download/0.12.22/uv-x86_64-unknown-linux-gnu.tar.gz"
+url_api = "https://api.github.com/repos/astral-sh/uv/releases/assets/604418465"
+provenance = "github-attestations"
 
 [[tools.vault]]
 version = "1.21.2"
 backend = "aqua:hashicorp/vault"
 specifiers = ["1.21.2"]
 
+[tools.vault."platforms.linux-x64"]
+checksum = "sha256:d2005a053a2ab75318d395ca8151aef9116fde67f75dc8f43a4fa9def6f3fc9e"
+url = "https://releases.hashicorp.com/vault/1.21.2/vault_1.21.2_linux_amd64.zip"
+
 [[tools.worktrunk]]
 version = "0.80.0"
 backend = "packslip:github.com/max-sixty/worktrunk"
 specifiers = ["0.80.0"]
+
+[tools.worktrunk."platforms.linux-x64"]
+checksum = "sha256:532ce3ed5eecb1be274c925b5887f61671e2434a4ca2561b9a8ac9379dbba199"
+url = "https://github.com/max-sixty/worktrunk/releases/download/v0.80.0/worktrunk-x86_64-unknown-linux-musl.tar.xz"
+signer = "sigstore-oidc:https://github.com/max-sixty/worktrunk/.github/workflows/release.yaml"
+repository_ids = { repository = "1078528927" }
 
 [[tools.yamllint]]
 version = "1.38.0"
@@ -182,7 +366,17 @@ version = "26.1.22"
 backend = "aqua:sxyazi/yazi"
 specifiers = ["26.1.22"]
 
+[tools.yazi."platforms.linux-x64"]
+checksum = "sha256:a136269b2d5fbb5fb43f3fac3391446e8fbc72aba1c4bb4fae6e6d1556420750"
+url = "https://github.com/sxyazi/yazi/releases/download/v26.1.22/yazi-x86_64-unknown-linux-gnu.zip"
+url_api = "https://api.github.com/repos/sxyazi/yazi/releases/assets/344342410"
+
 [[tools.yq]]
 version = "4.52.2"
 backend = "aqua:mikefarah/yq"
 specifiers = ["4.52.2"]
+
+[tools.yq."platforms.linux-x64"]
+checksum = "sha256:a74bd266990339e0c48a2103534aef692abf99f19390d12c2b0ce6830385c459"
+url = "https://github.com/mikefarah/yq/releases/download/v4.52.2/yq_linux_amd64"
+url_api = "https://api.github.com/repos/mikefarah/yq/releases/assets/348814202"

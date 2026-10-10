@@ -4,8 +4,8 @@
 
 set -euo pipefail
 
-SCHEMA_MODULE_PATH="$HOME/.config/nvim/lua/config/schemas.lua"
-OUTPUT_FILE=".yamlls.json"
+SCHEMA_MODULE_PATH="${SCHEMA_MODULE_PATH:-$HOME/.config/nvim/lua/config/schemas.lua}"
+OUTPUT_FILE="${MISE_CONFIG_ROOT}/.yamlls.json"
 
 # 1. Pre-flight checks
 if ! command -v nvim &> /dev/null; then

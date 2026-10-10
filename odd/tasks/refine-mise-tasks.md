@@ -31,7 +31,7 @@ Coordinador sintetiza, scouts exploran. Coordinador escribe CERO ediciones antes
 
 ## Actionable Checklist
 - [x] R1 reescribir `check-cilium-deps` (shebang línea 1, fuera TODOs, idéntico comportamiento)
-- [ ] R2 anclar `schemas-sync` a `MISE_CONFIG_ROOT` + override por env de la ruta nvim
+- [x] R2 anclar `schemas-sync` a `MISE_CONFIG_ROOT` + override por env de la ruta nvim
 - [ ] R3 verificar ruta de salida de `rotate-unseal` (existe o stale; fix solo con evidencia)
 - [ ] R4 pasada de verificación: `bash -n` en todo lo tocado + dry-run de cada task + `git diff` solo higiene
 

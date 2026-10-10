@@ -146,7 +146,7 @@ infra, docs) → delegación total obligatoria por task de implementación:
 - Un writer por vez; sin writers paralelos.
 
 ## Checklist
-- [ ] SKL-1 — Instalación versionada: `flux operator skills install
+- [x] SKL-1 — Instalación versionada: `flux operator skills install
   ghcr.io/fluxcd/agent-skills --tag v0.3.0` (verify cosign default), las 3
   skills en `.agents/skills`, digest `sha256:efc315...` asentado. Un work-unit
   commit. Ruta: delegated direct (writer acotado a `.agents/`).
@@ -187,7 +187,16 @@ infra, docs) → delegación total obligatoria por task de implementación:
 - 2026-10-10: evidence-pack read-only completo (footprint 243 kB/107/1.2 MB,
   cosign verde, baseline outdated con archivo:línea, gotk cero, prereqs OK).
   Decisiones A–D autorizadas por el usuario. Tracker redactado. Next: SKL-1
-  (instalación versionada, writer acotado).
+  (instalación versionada, writer acotado). SKL-1 lanzado 2026-10-10.
+- 2026-10-10: SKL-1 DONE — install verde (3 skills v0.3.0, digest
+  `sha256:efc315...` match, cosign verify OK, 92 archivos / 1.2 MB en
+  `.agents/`). Spot-check propio confirma. Work-unit `9a9fc41`.
+  Review nativo: assess `high_risk` (motivos: scripts vendored con modo
+  755 + `security-audit.md` hot-path — contenido upstream, no autorado) con
+  `review_due: true`; lineage `review-e1e56aa14fc13a29` creado sobre el edit
+  workspace del tracker (4 líneas) pero las 3 capturas del slot
+  review-reliability fueron rechazadas (binding stale) → review registrado
+  como UNAVAILABLE para este candidato; se continúa bajo política ordinaria.
 
 ## Acceptance criteria
 - SKL-1 instala las 3 skills pineadas con digest asentado o frena con

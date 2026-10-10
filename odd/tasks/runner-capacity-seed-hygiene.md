@@ -15,7 +15,7 @@ Subir el HelmRelease del Forgejo Runner a `capacity: 2` con los resources docume
 ## Scope
 - `apps/forgejo-runner/base/helm-release.yaml` (capacity 2 + resources, solo valores)
 - `apps/forgejo-runner/README.md` (estrategia: 1 runner = 1 credencial, capacity-first)
-- Docs: TIL nuevo, NO ADR (tuning + fix operativo, no decisión arquitectónica nueva)
+- Docs: TIL nuevo + ADR-069 Proposed (la decisión direct-service resultó arquitectónica; aceptación humana pendiente)
 - FUERA: todo lo de seed (track dedicado en otro worktree) y todo lo de `mise/tasks/cluster/` polish (track `refine-mise-tasks`)
 
 ## Constraints
@@ -31,12 +31,12 @@ Subir el HelmRelease del Forgejo Runner a `capacity: 2` con los resources docume
 - [ ] T4 cierre: PR a main (tea sin login: lo abre el usuario), reconcile post-merge, rotación admin password + db-creds en manos del usuario
 
 ## Authorized Scope
-Usuario autorizó evaluación de capacity y estrategia runner en esta branch. Seed e higiene mise viven en sus tracks dedicados.
+Usuario autorizó evaluación de capacity y estrategia runner en esta branch. Seed e higiene mise viven en sus tracks dedicados (fuera de este PR).
 
 ## Acceptance Criteria
 - T1: capacity y resources con justificación numérica y headroom del nodo citado.
-- T2: cero literales de credencial runner en git (`rg` limpio en ese bloque), ceremonia documentada reproducible.
-- T3: README + TIL presentes, sin ADR nuevo.
+- T3: README + TIL presentes; ADR-069 existe en Proposed con aceptación humana pendiente (revisión del alcance original sin-ADR documentada aquí).
+- Seed (ex-T2): owned by seed track, fuera de este PR.
 
 ## Applicable Checks
 - `kustomize build` / `helm template` del path runner.

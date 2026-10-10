@@ -126,13 +126,9 @@ hubble observe --namespace kube-system --verdict DROPPED -f
 
 ---
 
-## Files Changed
+## Files Changed (runner scope only; CoreDNS stub work lives in slice A)
 
-- `apps/forgejo-runner/base/helm-release.yaml` — Podman socket hostPath, removed hostAliases
-- `infrastructure/controllers/core/networking/cilium/production/configmaps/coredns-configmap.yaml` — Correct stub domain IP
-- `infrastructure/controllers/core/networking/cilium/production/configmaps/kustomization.yaml` — ConfigMaps inclusion
-- `infrastructure/controllers/core/networking/cilium/production/kustomization.yaml` — Include configmaps + network policies
-- `odd/tasks/forgejo-runner-enhancements.md` — Updated checklist
+- `apps/forgejo-runner/base/helm-release.yaml` — Podman socket hostPath (container runtime for jobs)
 
 ---
 

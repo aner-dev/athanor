@@ -25,8 +25,10 @@ Subir el HelmRelease del Forgejo Runner a `capacity: 2` con los resources docume
 - Trabajar en el worktree actual, sin comandos worktree.
 
 ## Actionable Checklist
-- [ ] T1 capacity+resources con evidencia (actual: req 200m/256Mi, lim 500m/512Mi; propuesta: req ~300m/384Mi, lim ~1000m/768Mi para capacity 2; 2G descartado salvo prueba en contra)
-- [ ] T3 README estrategia + TIL (1 runner = 1 UUID/token `athanor-runner-0N`, capacity-first, N runners = N credenciales solo en horizontal)
+- [x] T0 GitOps permanence (URL directa http al Service en HelmRelease, fuera hostAliases; break-glass vivo = git; reconcile post-merge lo pone verde)
+- [x] T1 capacity+resources (req 300m/384Mi, lim 1000m/768Mi, capacity 2 en git; rollout via merge a main)
+- [x] T3 docs: README overhaul + naming (self-review con 3 fixes propios) + TIL saga + ADR-069 Proposed + INDEX row; check-adr.sh limpio salvo colisión 068 preexistente
+- [ ] T4 cierre: PR a main (tea sin login: lo abre el usuario), reconcile post-merge, rotación admin password + db-creds en manos del usuario
 
 ## Authorized Scope
 Usuario autorizó evaluación de capacity y estrategia runner en esta branch. Seed e higiene mise viven en sus tracks dedicados.

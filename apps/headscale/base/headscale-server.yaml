@@ -4,7 +4,8 @@ metadata:
   name: headscale-sample
   namespace: headscale-system
 spec:
-  version: "v0.28.0"
+  # Headscale version ships tested with operator v0.6.1 (v0.6.1 sample pins v0.29.4).
+  version: "v0.29.4"
   replicas: 1
   persistent_volume_claim:
     size: 5Gi
@@ -20,6 +21,12 @@ spec:
     disable_check_updates: false
     database:
       type: sqlite
+      # Explicit paths (v0.6.1 sample sets them; never rely on defaults).
+      sqlite:
+        path: /var/lib/headscale/db.sqlite
+    # Noise private key path (explicit per v0.6.1 sample).
+    noise:
+      private_key_path: /var/lib/headscale/noise_private.key
     # ADR-064 §2: pin overlay prefixes explicitly (tailscale CGNAT defaults,
     # aligned with the tailscale-overlay Cilium CIDRGroup; collision-free vs
     # K3s pods 10.42.0.0/16 / services 10.43.0.0/16). Never rely on operator defaults.
@@ -42,9 +49,10 @@ spec:
   # Automatic API key management (ADR-064 §3: pre-auth keys, no OIDC).
   # Key material lives in OpenBao; ESO (base/security/external-secret.yaml)
   # materializes it into secret_name below. Values never inline.
+  # manager_image intentionally unset: the operator default applies
+  # (a bare value would be used verbatim as the sidecar image and fail to pull).
   api_key:
     auto_manage: true # Automatically create and rotate API keys
     secret_name: headscale-sample-api-key # Explicit bind: operator default is <headscale-name>-api-key
-    manager_image: headscale-api-key
     expiration: "2160h" # API key expires in 90 days (2160 hours)
     rotation_buffer: "240h" # Rotate 10 days (240 hours) before expiration

@@ -28,6 +28,17 @@ spec:
         - ports:
             - port: "8080"
               protocol: TCP
+    # 3. Operator gRPC reconcile (flux-system -> :50443 for HeadscaleUser/
+    # PreAuthKey flows). L6-proven required: without this the user reconcile
+    # dial times out. Was an explicit follow-up; closed by live evidence.
+    - fromEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: "headscale-operator"
+            k8s:io.kubernetes.pod.namespace: "flux-system"
+      toPorts:
+        - ports:
+            - port: "50443"
+              protocol: TCP
   egress:
     # 1. DNS Resolution via CoreDNS (mirrors ccnp-global-dns-egress per app mold)
     - toEndpoints:
@@ -46,6 +57,19 @@ spec:
       toPorts:
         - ports:
             - port: "443"
+              protocol: TCP
+    # 3. Kubernetes API server (L6-proven: apikey-manager sidecar reads/writes
+    # the api-key Secret via the in-cluster API; without this the CNP
+    # default-deny drops it and no key is ever created). Hubble proved the
+    # SYN leaves as node-IP:6443 with identity host (this datapath DNATs the
+    # 10.43.0.1 VIP to 192.168.100.239:6443 before the verdict): neither the
+    # reserved kube-apiserver entity nor toServices matched live. Entity-based
+    # host:6443 stays correct without hardcoding the node IP.
+    - toEntities:
+        - host
+      toPorts:
+        - ports:
+            - port: "6443"
               protocol: TCP
   # NOTE (L6 follow-up): operator gRPC (flux-system -> :50443 for HeadscaleUser/
   # PreAuthKey reconcile) intentionally left out; verify live before adding a rule.

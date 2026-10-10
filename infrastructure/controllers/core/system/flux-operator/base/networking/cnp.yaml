@@ -53,6 +53,18 @@ spec:
               protocol: TCP
             - port: "2222"
               protocol: TCP
+    # In-cluster Egress to Headscale gRPC (HeadscaleUser/PreAuthKey reconcile).
+    # Added by feat/headscale L6: operator dials headscale pods on :50443;
+    # without this the user reconcile dial times out. Same per-app exception
+    # shape as the Forgejo rule above (out of strict scope, required to land).
+    - toEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: "headscale-system"
+            app.kubernetes.io/name: "headscale"
+      toPorts:
+        - ports:
+            - port: "50443"
+              protocol: TCP
 
     # Egress to ntfy notification service
     - toEndpoints:

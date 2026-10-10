@@ -156,7 +156,7 @@ infra, docs) → delegación total obligatoria por task de implementación:
   `check-deprecated.sh -d .` con outputs en /tmp; delta vs FSP-8 clasificado
   con archivo:línea; cero writes (árbol limpio salvo `.agents/` de SKL-1).
   Ruta: delegated direct per-action workers.
-- [ ] SKL-3 — Migración total outdated: linkding HR →`helm.toolkit.fluxcd.io/v2`;
+- [x] SKL-3 (DONE, `9575bf6`) — Migración total outdated: linkding HR →`helm.toolkit.fluxcd.io/v2`;
   ESO ×2 →`external-secrets.io/v1`; forgejo alerts :68 →`notification v1beta3`;
   ejemplo doc →v2. `check-deprecated.sh` verde + kubeconform por overlay.
   Commits por work-unit. Ruta: delegated direct writer (superficies del scope).
@@ -219,6 +219,19 @@ infra, docs) → delegación total obligatoria por task de implementación:
   los pasa (schema vendored más laxo). Decisión pendiente del usuario antes de SKL-3:
   ¿follow-up aparte para F4 o solo API migrations? Bundle: `/tmp/skl2-bundle.yaml`
   (4.1 MB, 149 unidades). Review: no aplica (task read-only, cero writes).
+- 2026-10-10: F4 DIFERIDO (acuerdo usuario): atuin/ntfy networking se fixa en
+  otro worktree, irrelevante ahora; evidencia con archivo:línea en este tracker +
+  mirror Engram, lookupeable a futuro. SKL-3 NO lo toca.
+- 2026-10-10: SKL-3 DONE — work-unit `9575bf6` (4 files, +4/-10). linkding HR→v2
+  (remoción schema-obligada de `wait:true` ≡ default v2 + `healthChecks` sin sucesor
+  1:1 — ver follow-up abajo); ESO ×2 →v1 (1:1 verificado); doc ejemplo →v2.
+  `check-deprecated.sh` exit 0 (cero deprecados Flux). CORRECCIÓN de baseline:
+  Receiver `notification v1` es la versión VIGENTE (api-migration.md solo removió
+  v1beta1/v1beta2; existe `receiver_v1.json`, no existe `receiver_v1beta3.json`;
+  `flux migrate --dry-run` limpio) — NO se migró, y bien. Follow-ups propuestos
+  (scope nuevo, sin autorizar): (a) gating de readiness linkding-db vía
+  healthCheckExprs/CEL; (b) ciclo kustomize linkding (base se incluye a sí misma,
+  bloquea validación por overlay); (c) F4 diferido a otro worktree. Review: pendiente.
 
 ## Acceptance criteria
 - SKL-1 instala las 3 skills pineadas con digest asentado o frena con

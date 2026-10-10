@@ -11,8 +11,8 @@
 
 ## Step 0 — verify inputs (do NOT skip)
 
-1. Dead-code suspects still present as inventoried: `tofu/openbao/staging/` (2 files, no callers, no backend — cannot init standalone), `tofu/forgejo/production/main.tf` ("Example for Stage 2" header, `svalabs/forgejo`, host `forgejo.homelab.local`), `bound_audiences = openbao.yourdomain.com` placeholder in `auth_jwt_oidc.tf`.
-2. Dual-management surface still exactly one: `rg 'resource "kubernetes_' tofu/` (expected: ONLY `openbao_transit_token` in `transit_autonseal.tf` — anything more is scope creep, STOP and report).
+1. Dead-code suspects still present as inventoried: `tofu/openbao/staging/` (3 files (iam_oidc.tf, workloads_roles.tf, README.md), no callers, no backend — cannot init standalone), `tofu/forgejo/production/main.tf` ("Example for Stage 2" header, `svalabs/forgejo`, host `forgejo.homelab.local`), `bound_audiences = openbao.yourdomain.com` placeholder in `auth_jwt_oidc.tf`.
+2. Dual-management surface re-inventoried: exactly one LIVE k8s-writing resource (`openbao_transit_token` in `transit_autonseal.tf:7`) PLUS one KNOWN-DEAD `kubernetes_service_account` in `staging/iam_oidc.tf:53` pending deletion in Task A — any OTHER second k8s-writing resource outside these two file:line pins is scope creep → STOP and report (`rg 'resource "kubernetes_' tofu/`).
 3. Base green: `git status` clean in worktree.
 
 ## A — staging/ verdict (delete or relocate, never leave limbo)

@@ -1,8 +1,8 @@
 # ADR Index — `athanor` homelab
 
-Snapshot `2026-10-03` (v2). Statuses below mirror the `Status` line in each file, verified file-by-file. Source of truth is the file itself, not this table.
+Snapshot `2026-10-09` (v3). Statuses below mirror the `Status` line in each file, verified file-by-file. Source of truth is the file itself, not this table.
 
-Rules: filename `NNN` is canonical (if a title says a different number, filename wins). Numbers are never reused. `013-ip-pools` was a 0-byte duplicate deleted during audit — the number `013` is retired, never reassigned; the surviving record is `013-network-segmentation-strategy.md`. New ADR = add one row here + bidirectional links per ADR-053 §2. Debt detail lives in the dated audit report (`audit-report-2026-10-03.md`), not in a standard file.
+Rules: filename `NNN` is canonical (if a title says a different number, filename wins). Numbers are never reused. `013-ip-pools` was a 0-byte duplicate deleted during audit — the number `013` is retired, never reassigned; the surviving record is `013-network-segmentation-strategy.md`. New ADR = add one row here + bidirectional links per ADR-053 §2.
 
 Start with [README](README.md), then [ADR-053](053-adr-lifecycle-standard.md) + [ADR-055](055-adr-governance-standard.md) (governance pair; ADR-054 is history).
 
@@ -91,6 +91,7 @@ Start with [README](README.md), then [ADR-053](053-adr-lifecycle-standard.md) + 
 | [046](046-remove-openbao-transit-management-from-opentofu.md) | Remove Transit from OpenTofu | Accepted | — |
 | [048](048-openbao-secrets-path-standardization.md) | Namespace Isolation for KVv2 Paths | Accepted | Truncated tail — see audit report |
 | [059](059-openbao-dr-divergence-reconciliation.md) | Reconcile OpenBao DR Divergence (033 ↔ 039) | Proposed | Related-only; no supersession |
+| [070](070-trust-manager-bundle-distribution-internal-ca-trust.md) | Trust Manager Bundle Distribution for Internal CA Trust | Proposed | Automates CA distribution to Forgejo Runner via trust-manager Bundle |
 
 ## Observability
 

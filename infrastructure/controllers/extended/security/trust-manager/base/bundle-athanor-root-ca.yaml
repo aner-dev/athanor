@@ -1,0 +1,16 @@
+apiVersion: trust.cert-manager.io/v1alpha1
+kind: Bundle
+metadata:
+  name: athanor-homelab-root-ca-bundle
+spec:
+  sources:
+    - secret:
+        name: athanor-root-ca
+        key: ca.crt
+  target:
+    secret:
+      name: athanor-homelab-root-ca-bundle
+      key: ca.crt
+    namespaceSelector:
+      matchLabels:
+        kubernetes.io/metadata.name: forgejo-runner

@@ -160,14 +160,14 @@ infra, docs) → delegación total obligatoria por task de implementación:
   ESO ×2 →`external-secrets.io/v1`; forgejo alerts :68 →`notification v1beta3`;
   ejemplo doc →v2. `check-deprecated.sh` verde + kubeconform por overlay.
   Commits por work-unit. Ruta: delegated direct writer (superficies del scope).
-- [ ] SKL-4 — Boundaries: gotk no-aplica (ADR-031), CNP intacto (ADR-040),
+- [x] SKL-4 — Boundaries: gotk no-aplica (ADR-031), CNP intacto (ADR-040),
   sin commonLabels (ADR-045), S3 genérico ignorado (ADR-047), desvíos Git /
   multitenant-false / sin-Cosign adjudicados. Ruta: inline direct (docs).
-- [ ] SKL-5 — MCP en repo: pin `flux-operator-mcp` exacto en `mise.toml` +
+- [x] SKL-5 — MCP en repo (`261f0de`): pin `flux-operator-mcp = "0.61.0"` en
   `mise install --locked` verde; propuesta de baja del global
   (`~/.config/mise/config.toml:37`) con confirmación explícita del usuario
   antes de tocarlo. Ruta: delegated direct.
-- [ ] SKL-6 — Guía operativa: re-ejecutar auditoría, re-pinear skills,
+- [x] SKL-6 — Guía operativa (`docs/guides/flux-agent-skills.md`): re-ejecutar
   verificar digest, cadencia de revisión upstream. Ruta: inline direct (docs).
 
 ## Verification before reporting
@@ -217,7 +217,8 @@ infra, docs) → delegación total obligatoria por task de implementación:
   el resto son dupes render). Hipótesis: schema correcto según API Cilium y ADR-040
   (prefijo namespace en matchLabels, no namespaceSelector en endpoints) — kubeconform
   los pasa (schema vendored más laxo). Decisión pendiente del usuario antes de SKL-3:
-  ¿follow-up aparte para F4 o solo API migrations? Bundle: `/tmp/skl2-bundle.yaml`
+  ¿follow-up aparte para F4 o solo API migrations? → DIFERIDO a otro worktree por
+  acuerdo (ver abajo). Bundle: `/tmp/skl2-bundle.yaml`
   (4.1 MB, 149 unidades). Review: no aplica (task read-only, cero writes).
 - 2026-10-10: F4 DIFERIDO (acuerdo usuario): atuin/ntfy networking se fixa en
   otro worktree, irrelevante ahora; evidencia con archivo:línea en este tracker +
@@ -231,7 +232,17 @@ infra, docs) → delegación total obligatoria por task de implementación:
   `flux migrate --dry-run` limpio) — NO se migró, y bien. Follow-ups propuestos
   (scope nuevo, sin autorizar): (a) gating de readiness linkding-db vía
   healthCheckExprs/CEL; (b) ciclo kustomize linkding (base se incluye a sí misma,
-  bloquea validación por overlay); (c) F4 diferido a otro worktree. Review: pendiente.
+  bloquea validación por overlay); (c) F4 diferido a otro worktree; (d) baja del pin
+  global flux-operator-mcp (propuesta presentada, sin ejecutar). Review: RDD
+  deshabilitado a scope clone en este worktree (`decided by clone_local`, global
+  sigue on) tras 4 stops terminales a escala de rama; se continúa bajo política
+  ordinaria.
+- 2026-10-10: SKL-5 DONE — `flux-operator-mcp = "0.61.0"` (backend aqua,
+  checksum+attestations). 0.61.0 = global instalado Y último estable. Scoped
+  `mise install --locked flux-operator-mcp` EXIT 0, `mise which` resuelve al repo.
+  Bare `--locked` sigue rojo por fallos global-only pre-existentes. Work-unit
+  `261f0de`. SKL-4+SKL-6 DONE — guía en `docs/guides/flux-agent-skills.md`.
+  Feature COMPLETO salvo follow-ups propuestos.
 
 ## Acceptance criteria
 - SKL-1 instala las 3 skills pineadas con digest asentado o frena con

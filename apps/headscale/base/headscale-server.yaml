@@ -47,8 +47,10 @@ spec:
       base_domain: internal.athanor.dedyn.io
 
   # Automatic API key management (ADR-064 §3: pre-auth keys, no OIDC).
-  # Key material lives in OpenBao; ESO (base/security/external-secret.yaml)
-  # materializes it into secret_name below. Values never inline.
+  # The apikey-manager sidecar owns this secret end-to-end (creates without
+  # ownerReference, operator deletes it on teardown): no ESO binding, or ESO
+  # would fight rotation. Rotation material stays out-of-band (Vault ceremony).
+  # Values never inline.
   # manager_image intentionally unset: the operator default applies
   # (a bare value would be used verbatim as the sidecar image and fail to pull).
   api_key:

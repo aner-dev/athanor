@@ -9,7 +9,6 @@ resources:
   - headscale-user.yaml
   - service.yaml
   - networking/
-  - security/
 
 labels:
   - includeSelectors: false

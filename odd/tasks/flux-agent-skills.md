@@ -1,0 +1,199 @@
+# Flux Agent-Skills Adoption — ODD Task Tracker
+
+## Objective
+Adoptar los upstream Flux agent-skills (`ghcr.io/fluxcd/agent-skills`, v0.3.0)
+versionados en `.agents/skills`, correr la auditoría baseline read-only,
+migrar TODAS las APIs outdated detectadas, y pinear `flux-operator-mcp` en el
+repo. Dejar el repo con validación reforzada y guía operativa documentada.
+
+## Problem
+El repo no tiene criterio de auditoría Flux estandarizado: la detección de
+APIs deprecadas es manual, no hay inventario JSON de recursos, y el
+`flux-operator-mcp` solo existe como install global (0.61.0, `latest` flotante
+en `~/.config/mise/config.toml:37`), invisible para CI y devs limpios.
+
+## Why
+Estandarizar la auditoría (discover + validate + check-deprecated + checklists
+best-practices/security) sobre el artefacto upstream cosign-firmado, con
+versionado determinista en git y MCP pineado en el repo.
+
+## User decisions (autorizadas 2026-10-10, post evidence-pack)
+- **A — Versionar:** `.agents/skills` se commitea en git (footprint 243 kB
+  comprimido / 107 archivos / 1.2 MB en disco — despreciable vs 449 YAMLs).
+  NO gitignore + per-dev install.
+- **B — Fix-scope total:** migrar TODAS las versiones outdated detectadas, no
+  solo el mínimo Flux. Incluye linkding HR v2beta1, ESO v1beta1 ×2,
+  notification v1 ×1, y ejemplo doc en `helm-repository.md`.
+- **C — MCP pineado en repo:** agregar `flux-operator-mcp` a `mise.toml` con
+  pin exacto; el install global (`~/.config/mise/config.toml:37`, `latest`)
+  pasa a irrelevante y se propone su baja (paso con confirmación explícita).
+- **D — Pin + digest:** skills pineados a tag `v0.3.0` + digest manifest
+  `sha256:efc315cd463fc7494477e54e955367007ff8701e1f3b2ee17bc0c97265543530`.
+
+## Evidence baseline (evidence-pack 2026-10-10, read-only, árbol limpio)
+- Artefacto: `ghcr.io/fluxcd/agent-skills:latest` = v0.3.0, layer única
+  243204 B, tar 107 entradas / 1.2 MB (debug 288 K, knowledge 528 K, audit
+  392 K). Cosign verify verde.
+- Prereqs: flux 2.9.5 (migrate `-f` OK, mín 2.9.0), flux-schema 0.15.0
+  (`mise.toml:34`), kustomize 5.7.0, kubectl 1.35.9, oras 1.3.4,
+  regctl 0.11.2. `flux operator skills list` → cero instalados.
+- Outdated exhaustivo: `apps/linkding/base/helm-release.yaml:2`
+  (helm v2beta1, único en runtime); `apps/atuin/base/security/external-secret.yaml:1`
+  + `infrastructure/controllers/core/system/flux-operator/base/observability/provider-api/external-secret.yaml:1`
+  (ESO v1beta1); `.../provider-api/flux-notification-forgejo.yaml:68`
+  (notification v1 legacy vs 7× v1beta3 en el mismo dir);
+  `docs/conventions/kinds/helm-repository.md:46` (ejemplo doc v2beta1).
+  Falsos deprecados adjudicados NO tocar: kustomize v1beta1 ×132, notification
+  v1beta3 ×7, gateway v1beta1/v1alpha2 (default-VALID), cilium v2alpha1
+  (ecosystem-covered), VM v1beta1 ×84, headscale v1beta1 ×2.
+- `gotk-sync.yaml`: cero (`fd` vacío) — fase gotk del skill no aplica (ADR-031).
+- FluxInstance `clusters/athanor/flux-system/flux-instance.yaml`: dist 2.9.1,
+  Git sync Forgejo SSH, small, multitenant false, networkPolicy false (cnp.yaml),
+  7 componentes incl. source-watcher. 449 YAMLs / 193 recursos Flux.
+- Desvíos deliberados vs best-practices upstream: Git-no-OCI, multitenant false,
+  sin Cosign-OCI, sin Receivers/image-automation. Boundaries ADR-040 (Cilium),
+  ADR-045 (labels SSOT), ADR-047 (4-bucket) — el skill no los conoce.
+
+## Scope
+- SKL-1: instalación versionada de los 3 skills (tag + digest, cosign verify).
+- SKL-2: corrida baseline read-only (discover/validate/check-deprecated, /tmp),
+  delta vs FSP-8.
+- SKL-3: migración de TODAS las outdated (B) con validación por overlay.
+- SKL-4: boundaries + desvíos documentados (ADR-031/040/045/047, Git,
+  multitenant false, sin Cosign).
+- SKL-5: pin `flux-operator-mcp` en `mise.toml` + propuesta de baja del global.
+- SKL-6: guía operativa (re-ejecutar auditoría, re-pinear, verificar digest).
+
+## Non-Goals (explícitamente FUERA)
+- Ningún cambio de gate: kubeconform sigue autoritativo; flux-schema y los
+  skills son señal, nunca gate (FSP-4/FSP-8: flux pierde el defecto Cilium F1
+  y el esquema ecosystem rechaza el `"3M"` runtime-correcto F3).
+- Ningún cambio CI (Forgejo Actions untouched), ningún bump de tools existentes,
+  ningún cambio de secretos, ningún rediseño de harnesses `validate-*.sh`.
+- Ninguna recomendación upstream que contradiga ADR-040/045/047 sin adjudicar.
+- Ninguna adopción de OCI/Gitless, multitenant:true, Cosign-OCI, Receivers o
+  image-automation — desvíos deliberados single-node documentados en SKL-4.
+
+## Base (locked)
+- Branch: `feat/flux-agentic-skills`
+- Base HEAD: `05ae020` (merge-base con main == HEAD al redactar; no hay
+  divergencia).
+- Regla: no merge/sync de ramas mid-task. No switch/remove de worktrees.
+
+## Authorized scope (este task no toca nada más sin preguntar)
+- `odd/tasks/` (este tracker)
+- `.agents/skills/` (SKL-1, vendored upstream — excluido del cómputo de líneas)
+- `mise.toml`, `mise.lock` (SKL-5, solo pin MCP)
+- SKL-3, solo estos archivos: `apps/linkding/base/helm-release.yaml`,
+  `apps/atuin/base/security/external-secret.yaml`,
+  `infrastructure/controllers/core/system/flux-operator/base/observability/provider-api/external-secret.yaml`,
+  `infrastructure/controllers/core/system/flux-operator/base/observability/provider-api/flux-notification-forgejo.yaml` (línea 68),
+  `docs/conventions/kinds/helm-repository.md` (ejemplo línea 46)
+- Docs operativos de SKL-4/SKL-6 (rutas a definir en esos tasks)
+- Todo lo demás es READ-ONLY.
+
+## Delegation mandate (full coordinator + scouts en implementación)
+La implementación toca 4+ áreas (`.agents/`, `mise.toml`, manifests de apps e
+infra, docs) → delegación total obligatoria por task de implementación:
+- El coordinador NO edita nada antes de que los scouts paralelos devuelvan
+  evidencia `archivo:línea` (hard gate: cero edits del coordinador pre-evidencia).
+- Los scouts devuelven evidencia solamente; el coordinador sintetiza y decide.
+- Un writer por vez en este worktree; workers per-action (tests/validaciones)
+  son fresh y no cambian la ruta.
+- Excepción: este tracker (`odd/tasks/*.md`) se redacta y commitea directo
+  (single-file conventional commit, sin push) — es artefacto de tracking, no
+  implementación.
+
+## Constraints (de AGENTS.md, mandatorios)
+- Inspeccionar antes de mutar. Quedarse dentro de este worktree.
+- Preguntar antes de operaciones destructivas. Jamás imprimir valores de
+  secretos; jamás leer `*secret*`/`*credential*`/`*key*`, `.sops.yaml`, `.teller.yaml`.
+- Commits convencionales, sin atribución AI. Nada de `wt switch/merge/remove`
+  ni `git worktree`.
+- Labels: Kustomization es SSOT (ADR-045). Cilium matchLabels con prefijo
+  namespace (ADR-040). Taxonomía 4-bucket (ADR-047). Pathing ADR-007.
+- Medir footprint skill siempre remote-only (`regctl`/`oras`/GH API); jamás
+  `flux operator skills install` fuera de SKL-1 (escribe `.agents/`).
+- Toda tool nueva DEBE ser pineable en mise o STOP.
+
+## TDD mode (resolved)
+- Resuelto: DISABLED. Fuente: `sdd-init/homelab` (sin runner, cero markers).
+- Runner: ninguno. Verificación vía checks de manifests/infra
+  (render/build/validators), no red-green.
+- Reenviar modo + fuente + runner en cada delegación de implementación.
+
+## Applicable checks (por task + repo)
+- `mise install --locked` verde (o falla global-only preexistente documentada).
+- `git status --porcelain` muestra solo archivos autorizados.
+- Overlays tocados: `kustomize build <overlay>` + `kubeconform -strict` del
+  bundle + harness `validate-fluxschema.sh` (señal, exit 0).
+- Cilium tocado (si aplica): `kubectl apply --dry-run=server -f` solo con
+  cluster alcanzable.
+- Heurística ~400 líneas autoradas por task ODD es solo planning (adiciones +
+  borrados, vendored `.agents/` excluido); nunca cap, stop, split trigger ni
+  RDD trigger. Sin gaming de líneas.
+
+## Delivery strategy
+- Estrategia: `ask-on-risk` (default). Forecast: tracker + `mise.toml`/lock +
+  5 manifests (líneas sueltas) + docs SKL-4/6 — muy por debajo de 400 líneas
+  autoradas (vendored excluido); forma single-PR esperada.
+- Push, PR y merge son decisiones del usuario bajo política ordinaria del repo.
+
+## Execution model
+- RDD: según switch del usuario (`gentle-ai review mode status` es read-only).
+  Writer reporta `<comando>: <resultado observado>`; review nativo es el check
+  independiente. Candidatos pasivos: solo readback estructural.
+- Un writer por vez; sin writers paralelos.
+
+## Checklist
+- [ ] SKL-1 — Instalación versionada: `flux operator skills install
+  ghcr.io/fluxcd/agent-skills --tag v0.3.0` (verify cosign default), las 3
+  skills en `.agents/skills`, digest `sha256:efc315...` asentado. Un work-unit
+  commit. Ruta: delegated direct (writer acotado a `.agents/`).
+- [ ] SKL-2 — Baseline read-only: `discover.sh -d .`, `validate.sh -d .`,
+  `check-deprecated.sh -d .` con outputs en /tmp; delta vs FSP-8 clasificado
+  con archivo:línea; cero writes (árbol limpio salvo `.agents/` de SKL-1).
+  Ruta: delegated direct per-action workers.
+- [ ] SKL-3 — Migración total outdated: linkding HR →`helm.toolkit.fluxcd.io/v2`;
+  ESO ×2 →`external-secrets.io/v1`; forgejo alerts :68 →`notification v1beta3`;
+  ejemplo doc →v2. `check-deprecated.sh` verde + kubeconform por overlay.
+  Commits por work-unit. Ruta: delegated direct writer (superficies del scope).
+- [ ] SKL-4 — Boundaries: gotk no-aplica (ADR-031), CNP intacto (ADR-040),
+  sin commonLabels (ADR-045), S3 genérico ignorado (ADR-047), desvíos Git /
+  multitenant-false / sin-Cosign adjudicados. Ruta: inline direct (docs).
+- [ ] SKL-5 — MCP en repo: pin `flux-operator-mcp` exacto en `mise.toml` +
+  `mise install --locked` verde; propuesta de baja del global
+  (`~/.config/mise/config.toml:37`) con confirmación explícita del usuario
+  antes de tocarlo. Ruta: delegated direct.
+- [ ] SKL-6 — Guía operativa: re-ejecutar auditoría, re-pinear skills,
+  verificar digest, cadencia de revisión upstream. Ruta: inline direct (docs).
+
+## Verification before reporting
+- `mise install --locked` verde (o falla global-only documentada).
+- `flux operator skills list` muestra las 3 skills post SKL-1.
+- `check-deprecated.sh -d .` verde post SKL-3 (o excepciones adjudicadas).
+- `git status --porcelain` solo archivos autorizados.
+- Commits granulares por work-unit; docs/config/lock nunca mezclados con
+  vendored.
+
+## Rollback
+- Skills: `git checkout -- .agents/` (o `flux operator skills uninstall` si el
+  install fue el error).
+- MCP pin: `git checkout -- mise.toml mise.lock`.
+- Manifests SKL-3: `git checkout -- <archivo>` por archivo.
+- Tracker: `git checkout -- odd/tasks/flux-agent-skills.md`.
+
+## Progress
+- 2026-10-10: evidence-pack read-only completo (footprint 243 kB/107/1.2 MB,
+  cosign verde, baseline outdated con archivo:línea, gotk cero, prereqs OK).
+  Decisiones A–D autorizadas por el usuario. Tracker redactado. Next: SKL-1
+  (instalación versionada, writer acotado).
+
+## Acceptance criteria
+- SKL-1 instala las 3 skills pineadas con digest asentado o frena con
+  evidencia de intento genuino.
+- SKL-2 clasifica el delta con citas archivo:línea; cero findings inventados.
+- SKL-3 deja `check-deprecated.sh` verde (o excepciones adjudicadas con razón).
+- SKL-4 documenta cada boundary con su ADR y línea; SKL-5 deja el MCP
+  resoluble desde el repo; SKL-6 deja la guía operativa.
+- Ningún gate existente cambia; ningún secreto se lee o imprime en el proceso.

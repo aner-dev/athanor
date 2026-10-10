@@ -10,12 +10,10 @@ spec:
     kind: OCIRepository
     name: app-template
     namespace: flux-system
-
   # -- Helm Values (app-template) --
   values:
     global:
       fullnameOverride: forgejo-runner
-
     defaultPodOptions:
       securityContext:
         runAsNonRoot: true
@@ -35,21 +33,21 @@ spec:
             image:
               repository: code.forgejo.org/forgejo/runner
               tag: 13.2.0
-
             env:
               - name: DOCKER_HOST
                 value: unix:///run/user/1000/podman/podman.sock
-
+              - name: REQUESTS_CA_BUNDLE
+                value: /etc/trust-manager/bundles/athanor-homelab-root-ca/ca.crt
+              - name: SSL_CERT_FILE
+                value: /etc/trust-manager/bundles/athanor-homelab-root-ca/ca.crt
             securityContext:
               allowPrivilegeEscalation: false
               capabilities:
                 drop:
                   - ALL
-
             command:
               - sh
               - -ec
-
             args:
               - |
                 exec forgejo-runner daemon \
@@ -57,12 +55,11 @@ spec:
                   --url=http://forgejo-forgejo-http.forgejo.svc.cluster.local:3000/ \
                   --uuid="$(cat /secrets/RUNNER_UUID)" \
                   --token-url=file:///secrets/RUNNER_TOKEN
-
-            # PROBE EXEMPTION (documented, deliberate): this is a headless
-            # CI daemon with no HTTP listener — an httpGet probe would be
-            # theater, and an exec shim (pgrep/kill -0) only re-checks what
-            # kubelet already knows (PID 1 alive). No probes by design;
-            # liveness is the daemon process itself exiting non-zero.
+              # PROBE EXEMPTION (documented, deliberate): this is a headless
+              # CI daemon with no HTTP listener — an httpGet probe would be
+              # theater, and an exec shim (pgrep/kill -0) only re-checks what
+              # kubelet already knows (PID 1 alive). No probes by design;
+              # liveness is the daemon process itself exiting non-zero.
             resources:
               requests:
                 cpu: 300m # See docs/conventions/hardware-limits.md: capacity 2, lightweight daemon
@@ -79,6 +76,7 @@ spec:
             log:
               level: info
               job_level: info
+              format: json
 
             runner:
               file: .runner
@@ -90,6 +88,7 @@ spec:
                 - "alpine-latest:docker://forgejo.athanor.local/athanor/ci/alpine-runner@sha256:294b683cb724975bec92580e1e685676bd4b50bda910ddb8c51d4cabeaec77e6"
                 - "debian-slim:docker://forgejo.athanor.local/athanor/ci/debian-runner@sha256:3783cc01769c7b2b1b83a5c5ad96c815348e28ed7da68e2e3687004faa906251"
                 - "wolfi-base:docker://forgejo.athanor.local/athanor/ci/wolfi-base@sha256:1d95114038f76513a9ace6fca107d5582b08c65981f81f61cb56bf7fd2ef216d"
+                - "gpu-latest:docker://forgejo.athanor.local/athanor/ci/gpu-runner@<digest>"
 
 
             container:
@@ -99,9 +98,8 @@ spec:
 
             cache:
               enabled: true
-              dir: "/var/cache/actcache"
+              dir: "/tmp/actcache"
               host: ""
-
     persistence:
       config:
         type: configMap
@@ -118,7 +116,6 @@ spec:
         size: 1Gi
         globalMounts:
           - path: /prefix/etc/runner
-
       # Mounts the secret into memory (credentials)
       runner-secrets:
         type: secret
@@ -126,9 +123,16 @@ spec:
         globalMounts:
           - path: /secrets
             readOnly: true
-
       # Mount the podman socket into the runner pod
       podman-socket:
-        type: emptyDir
+        type: hostPath
+        hostPath: /run/user/1000/podman
+        hostPathType: Directory # o Socket, DirectoryOrCreate, etc.
         globalMounts:
           - path: /run/user/1000/podman
+      # Mount the trust-manager bundle secret for internal CA trust
+      bundle-secret:
+        type: secret
+        name: athanor-homelab-root-ca-bundle
+        globalMounts:
+          - path: /etc/trust-manager/bundles/athanor-homelab-root-ca

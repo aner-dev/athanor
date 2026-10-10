@@ -1,0 +1,73 @@
+apiVersion: "cilium.io/v2"
+kind: CiliumNetworkPolicy
+metadata:
+  name: grafana-cnp
+  namespace: grafana
+spec:
+  description: "Enforce zero-trust ingress and egress isolation for grafana dashboards"
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: "grafana"
+  ingress:
+    # 1. Ingress from Cilium Gateway API / Envoy Proxy: specific workload
+    # plus placement (ADR-061 row 3, ANDed short + workload identity).
+    - fromEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: "cilium-envoy"
+            k8s:io.kubernetes.pod.namespace: "kube-system"
+      toPorts:
+        - ports:
+            - port: "80"
+              protocol: TCP
+    # 2. Metrics scrape ingress from VictoriaMetrics Agent: workload plus
+    # zone category (ADR-061 row 3). Zero-drift: future observability-zone
+    # scrapers match with no policy edit.
+    - fromEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: "vmagent"
+            io.cilium.k8s.namespace.labels.athanor.io/network-zone: "observability"
+      toPorts:
+        - ports:
+            - port: "80"
+              protocol: TCP
+    # 3. Direct alert forwarding from VictoriaMetrics Alertmanager / VMAlert.
+    - fromEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: "vmalert"
+            io.cilium.k8s.namespace.labels.athanor.io/network-zone: "observability"
+      toPorts:
+        - ports:
+            - port: "80"
+              protocol: TCP
+  egress:
+    # 1. DNS Resolution via CoreDNS: singleton platform peer, named by
+    # namespace (ADR-061 row 1, k8s:-pinned short form).
+    - toEndpoints:
+        - matchLabels:
+            k8s-app: "kube-dns"
+            k8s:io.kubernetes.pod.namespace: "kube-system"
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: UDP
+            - port: "53"
+              protocol: TCP
+    # 2. Provisioned VictoriaMetrics datasource (Phase A): vmsingle :8428.
+    # Required under the cluster-wide default-deny egress CCNP; the
+    # victoriametrics-side ingress half already exists
+    # (cnp-victoriametrics-pipeline allows grafana/observability on :8428).
+    - toEndpoints:
+        - matchLabels:
+            app.kubernetes.io/instance: "athanor-metrics-db"
+            k8s:io.kubernetes.pod.namespace: "victoriametrics"
+      toPorts:
+        - ports:
+            - port: "8428"
+              protocol: TCP
+    # 3. Outbound WAN access for plugin downloads and update checks
+    - toEntities:
+        - world
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP

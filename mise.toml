@@ -165,6 +165,10 @@ file = "mise/tasks/cluster/podman-login-forgejo"
 description = "Seed all initial high-entropy secrets into OpenBao for Kubernetes ExternalSecrets"
 file = "mise/tasks/cluster/bao-seed-all"
 
+[tasks."bao:auth"]
+description = "Print OpenBao auth exports from KeePassXC (eval the output)"
+file = "mise/tasks/cluster/bao-auth"
+
 # ------------------------------------------------------------------------------
 # Shell Aliases (Shortcuts for Interactive Shells)
 # ------------------------------------------------------------------------------

@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+#MISE description="Print export lines for OpenBao auth from KeePassXC (eval the output, exports die with this process)"
+#MISE alias="bao-auth"
+
+set -euo pipefail
+
+# On-demand only: never ambient via _.source or shell rc — the root token
+# must not live in every shell. Usage:
+#   eval "$(mise run bao:auth)"
+token="$(secret-tool lookup Title 'openbao root token')"
+
+if [[ -z "${token}" ]]; then
+  echo "Error: failed to fetch 'openbao root token' from KeePassXC." >&2
+  exit 1
+fi
+
+# Hex tokens contain no quotes; single-quoting is safe here.
+printf "export BAO_TOKEN='%s' VAULT_TOKEN='%s'\n" "${token}" "${token}"
+echo "Hint: run as eval \"\$(mise run bao:auth)\" so the exports land in your shell." >&2

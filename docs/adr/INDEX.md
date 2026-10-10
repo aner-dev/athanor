@@ -56,6 +56,7 @@ Start with [README](README.md), then [ADR-053](053-adr-lifecycle-standard.md) + 
 | [057](057-cilium-identity-matching-consolidation.md) | Consolidate Cilium Identity-Matching (022 → 061 + 040) | Proposed | Supersedes ADR-022; routes to 061 + 040 |
 | [061](061-cilium-peer-selector-standard.md) | Cilium Peer-Selector Standard (Short + Long) | Proposed | Supersedes ADR-025; dual standard + mTLS deferred |
 | [064](064-headscale-deployment-decisions.md) | Headscale Deployment Decisions (URL, Prefixes, No-OIDC-First) | Proposed | VPN-first access plane; defers OIDC + UDP relay |
+| [069](069-runner-direct-service-bypass-gateway.md) | Runner Direct Service Bypass Gateway | Proposed | CI east-west off gateway; complements 011/026 |
 
 ## Storage / Longhorn
 

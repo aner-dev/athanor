@@ -20,12 +20,6 @@ data:
           reload 15s
           fallthrough
         }
-        # ---- STUB‑DOMAIN for athanor.local (Blocky) ----
-        athanor.local.:53 {
-            errors
-            cache 30
-            forward . 10.43.174.174
-        }
         prometheus :9153
         cache 30
         loop
@@ -33,6 +27,11 @@ data:
         loadbalance
         import /etc/coredns/custom/*.override
         forward . /etc/resolv.conf
+    }
+    athanor.local:53 {
+        errors
+        cache 30
+        forward . 192.168.100.242
     }
     import /etc/coredns/custom/*.server
   NodeHosts: |

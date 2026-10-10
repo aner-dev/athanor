@@ -46,13 +46,15 @@ Estas son reglas de arranque seguras. Ajuste basado en métricas reales de uso (
 | **Grande** | 1000m | 1024Mi | 2000m | 2048Mi | Workers de CI pesados, análisis de datos, transcoding (usar con extrema precaución) |
 | **Máximo Seguro** | 4000m | 14GB | 6000m | 16GB | Solo para workloads que se sabe que consumen muchos recursos y se ejecutan en horarios de baja carga (ej.: backups nocturnos) |
 
-### Cálculo de Ejemplo (Forgejo Runner)
+### Cálculo de Ejemplo (Forgejo Runner, capacity=2)
 - Disponible para workloads: 8 hilos CPU, 28 GB RAM
-- Runner es un daemon de CI con capacidad=1 (un job a la vez)
-- Uso observado: ~50-150m CPU promedio, ~100-200MB RAM estable
-- **Aplicación de directrices**:
-  - Requests: 200m CPU (2.5% de 8000m), 256Mi RAM (<1% de 28GB) → **Conservador, deja espacio para muchos otros workloads**
-  - Limits: 500m CPU (6.25% de 8000m), 512Mi RAM (<2% de 28GB) → **Permite picos de compilación sin afectar nodo**
+- Runner es un daemon de CI con capacity=2 (dos jobs a la vez)
+- Uso observado del daemon: ~50-150m CPU promedio, ~100-200MB RAM estable (capacity=1); con capacity=2 el overhead propio crece de forma modesta (un loop de polling extra, no 2x)
+- Rationale clave: los jobs NO corren adentro del pod — se ejecutan vía socket podman del host (`DOCKER_HOST` + `hostPath` en el HelmRelease), fuera del cgroup del runner. Los `resources` del pod acotan solo al daemon Go, nunca le dan más RAM a los jobs. Reservar de más (ej. 2G) solo resta capacidad scheduleable sin beneficio.
+- **Aplicación de directrices** (interpolación Pequeño→Mediano, justificada por el loop extra):
+  - Requests: 300m CPU (3.75% de 8000m), 384Mi RAM (~1.3% de 28GB) → **Conservador, deja espacio para muchos otros workloads**
+  - Limits: 1000m CPU (12.5% de 8000m), 768Mi RAM (~2.7% de 28GB) → **Permite picos del daemon sin afectar nodo; los jobs pesados se miden en el host, no acá**
+- Revisar con métricas reales tras 48h estables antes de considerar capacity=3.
 
 ### Ajuste Basado en Métricas
 Después de 48 horas de operación estable:

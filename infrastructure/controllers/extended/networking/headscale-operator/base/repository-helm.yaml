@@ -7,4 +7,6 @@ spec:
   interval: 2h
   url: oci://ghcr.io/infradohq/headscale-operator/charts/headscale-operator
   ref:
-    tag: 0.5.0
+    # Chart version (NOT operator version): 0.5.1 chart = operator v0.6.1.
+    # No 0.6.1 OCI tag exists (verified via crane ls).
+    tag: 0.5.1

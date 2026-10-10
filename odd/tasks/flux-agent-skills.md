@@ -150,7 +150,9 @@ infra, docs) → delegación total obligatoria por task de implementación:
   ghcr.io/fluxcd/agent-skills --tag v0.3.0` (verify cosign default), las 3
   skills en `.agents/skills`, digest `sha256:efc315...` asentado. Un work-unit
   commit. Ruta: delegated direct (writer acotado a `.agents/`).
-- [ ] SKL-2 — Baseline read-only: `discover.sh -d .`, `validate.sh -d .`,
+- [x] SKL-2 — Baseline read-only: 1031 docs (1014 valid / 12 invalid / 5 skip,
+  + 16 build-SKIP); 1 único deprecado Flux; F3 re-confirmado; F4 nuevo (CNP,
+  pendiente adjudicación).
   `check-deprecated.sh -d .` con outputs en /tmp; delta vs FSP-8 clasificado
   con archivo:línea; cero writes (árbol limpio salvo `.agents/` de SKL-1).
   Ruta: delegated direct per-action workers.
@@ -197,6 +199,26 @@ infra, docs) → delegación total obligatoria por task de implementación:
   workspace del tracker (4 líneas) pero las 3 capturas del slot
   review-reliability fueron rechazadas (binding stale) → review registrado
   como UNAVAILABLE para este candidato; se continúa bajo política ordinaria.
+- 2026-10-10: SKL-2 lanzado (verifier read-only, 3 scripts upstream, outputs en /tmp).
+- 2026-10-10: SKL-2 DONE (profile sysadmin: verifier levantó al primer intento,
+  sin reinicio). discover exit 0 (449 files / 338 resources / 44k líneas; 177 dirs:
+  132 overlays, 37 manifests, 7 tf, 1 helm-chart). check-deprecated exit 1 con UNICO
+  hallazgo Flux: `apps/linkding/base/helm-release.yaml:2` v2beta1→v2 (ESO v1beta1 y
+  notification v1 NO flagged por `flux migrate` — siguen en scope SKL-3 por decisión B).
+  validate.sh exit 1 `28 error(s)`: 1031 docs = 1014 valid / 12 invalid / 5 skipped
+  (+16 kustomize build-failures = SKIP capa 2: placeholders vacíos, ciclo linkding,
+  faltantes keda/velero/sources, trust-manager `unknown field spec`). Delta vs FSP-8:
+  misma población (939→1031 por distinto discovery: standalone + rendered dupes);
+  los 6 invalid VMSingle son F3 re-confirmado (`retentionPeriod: 3M` en bundle — se
+  mantiene, gap upstream). F4 NUEVO (no auto-fix, fuera de scope SKL-3, requiere
+  adjudicación): `flux-schema` rechaza `namespaceSelector` dentro de endpoint-rules en
+  `apps/atuin/base/networking/cnp.yaml:16,28,39,51,64` y
+  `apps/observability/ntfy/base/networking/cnp.yaml:16,28,39,51` (6 de los 12 invalid;
+  el resto son dupes render). Hipótesis: schema correcto según API Cilium y ADR-040
+  (prefijo namespace en matchLabels, no namespaceSelector en endpoints) — kubeconform
+  los pasa (schema vendored más laxo). Decisión pendiente del usuario antes de SKL-3:
+  ¿follow-up aparte para F4 o solo API migrations? Bundle: `/tmp/skl2-bundle.yaml`
+  (4.1 MB, 149 unidades). Review: no aplica (task read-only, cero writes).
 
 ## Acceptance criteria
 - SKL-1 instala las 3 skills pineadas con digest asentado o frena con

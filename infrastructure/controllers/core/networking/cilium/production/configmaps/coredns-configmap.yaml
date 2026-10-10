@@ -25,7 +25,6 @@ data:
         loop
         reload
         loadbalance
-        import /etc/coredns/custom/*.override
         forward . /etc/resolv.conf
     }
     athanor.local:53 {
@@ -33,6 +32,6 @@ data:
         cache 30
         forward . 192.168.100.242
     }
-    import /etc/coredns/custom/*.server
   NodeHosts: |
     192.168.100.239 athanor-node-01
+

@@ -1,4 +1,4 @@
-# ADR-068: Trust Manager Bundle Distribution for Internal CA Trust
+# ADR-070: Trust Manager Bundle Distribution for Internal CA Trust
 
 ## Status
 Proposed

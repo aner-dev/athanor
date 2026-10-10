@@ -64,7 +64,9 @@ spec:
 
     secretTargets:
       enabled: true
-      authorizedSecretsAll: true
+      authorizedSecretsAll: false
+      authorizedSecrets:
+        - athanor-homelab-root-ca-bundle
     filterExpiredCertificates:
       enabled: true
 

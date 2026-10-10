@@ -76,7 +76,7 @@ Después de 48 horas de operación estable:
   ```
 - Este archivo debe considerarse fuente de verdad para cualquier nuevo despliegue. Si el hardware cambia (actualización de CPU/RAM), actualice este documento y revise todos los resources existentes.
 
-## Límites Absolutos (No Sobrepasar Jamais)
+## Límites Absolutos (No Sobrepasar Nunca)
 Estos son límites de seguridad del nodo mismo:
 - **CPU por workload**: Nunca > 6000m (75% de los 8 hilos disponibles)  
   *Razón: Un workload que consuma más del 75% puede hacer que el nodo quede inresponsive para el resto.*
@@ -96,4 +96,4 @@ Este documento debe revisarse:
 - Cada trimestre como parte de la higiene de documentación de infraestructura
 - Cuando se añadan nuevos componentes de sistema que consuman recursos significativos (ej.: service mesh, seguridad, observabilidad avanzada)
 
-**Última actualización**: $(date +%Y-%m-%d) - Basado en especificaciones proporcionadas por el usuario y observación empírica del nodo K3s en funcionamiento.
+**Última actualización**: 2026-10-08 - Basado en especificaciones proporcionadas por el usuario y observación empírica del nodo K3s en funcionamiento.

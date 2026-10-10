@@ -24,6 +24,9 @@ spec:
         fsGroup: 1000
         seccompProfile:
           type: RuntimeDefault
+      # Direct Service (not Gateway): Cilium Gateway Envoy breaks gRPC
+      # Declare with 403; CNP allows runner -> forgejo:3000 both ways.
+      # HostAliases removed (cluster.local DNS is solid, no bypass needed).
 
     controllers:
       main:
@@ -51,7 +54,7 @@ spec:
               - |
                 exec forgejo-runner daemon \
                   --config=/prefix/etc/runner/config.yaml \
-                  --url=https://forgejo.athanor.local/ \
+                  --url=http://forgejo-forgejo-http.forgejo.svc.cluster.local:3000/ \
                   --uuid="$(cat /secrets/RUNNER_UUID)" \
                   --token-url=file:///secrets/RUNNER_TOKEN
 
@@ -60,7 +63,13 @@ spec:
             # theater, and an exec shim (pgrep/kill -0) only re-checks what
             # kubelet already knows (PID 1 alive). No probes by design;
             # liveness is the daemon process itself exiting non-zero.
-
+            resources:
+              requests:
+                cpu: 300m # See docs/conventions/hardware-limits.md: capacity 2, lightweight daemon
+                memory: 384Mi # Jobs run outside the pod via podman socket
+              limits:
+                cpu: 1000m
+                memory: 768Mi
     # Generate the ConfigMap via app-template
     configMaps:
       config:
@@ -74,7 +83,7 @@ spec:
             runner:
               file: .runner
               timeout: 3h
-              capacity: 1
+              capacity: 2
               labels:
                 - "ubuntu-latest:docker://forgejo.athanor.local/athanor/ci/ubuntu-runner@sha256:008173c23f95b170204355c12626cb5a965d779a7e1283b09e9cffbb1bf33ca3"
                 - "ubuntu-noble:docker://forgejo.athanor.local/athanor/ci/ubuntu-runner@sha256:008173c23f95b170204355c12626cb5a965d779a7e1283b09e9cffbb1bf33ca3"

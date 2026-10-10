@@ -21,10 +21,13 @@ spec:
               protocol: TCP
 
     # 2. Internal HTTP access from Forgejo Runner
+    # Namespace-only match: runner pods carry the chart-generated name
+    # (forgejo-runner-forgejo-runner-hr), never the bare app name, so a
+    # name match here silently denies everything. The namespace holds
+    # only the runner: namespace IS the trust boundary (ADR-040 style).
     - fromEndpoints:
         - matchLabels:
             io.kubernetes.pod.namespace: "forgejo-runner"
-            app.kubernetes.io/name: "forgejo-runner"
       toPorts:
         - ports:
             - port: "3000"

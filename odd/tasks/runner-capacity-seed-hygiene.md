@@ -1,21 +1,22 @@
-# Runner capacity + seed hygiene
+# Runner capacity (runner-side tracker)
 
 ## Objective
-Decidir `capacity` y `resources` del Forgejo Runner con evidencia, y extirpar la credencial hardcodeada de `bao-seed-all` con ceremonia explícita.
+Subir el HelmRelease del Forgejo Runner a `capacity: 2` con los resources documentados, y dejar la estrategia escrita en README + TIL.
 
 ## Problem
 - `capacity: 1` encola pipelines concurrentes; se propuso subir a 2-3 y reservar 2G RAM sin evidencia de que el daemon lo necesite.
-- `mise/tasks/cluster/bao-seed-all:197-199` siembra `RUNNER_UUID`/`RUNNER_TOKEN` estáticos en git; el par válido solo puede nacer en Forgejo.
+- La higiene del seed vive en su propio track y OTRO worktree la ejecuta — explícitamente FUERA de este doc (ver `odd/tasks/mise-runner-seed-hygiene.md`).
 
 ## Why
 - El daemon es liviano; los jobs corren fuera del pod vía socket podman del host (`DOCKER_HOST` + `hostPath` en `helm-release.yaml`), así que los limits del pod NO dan más RAM a los jobs.
 - Nodo con headroom (12 CPU / ~27GiB, uso actual ~17% CPU / ~39% mem), pero reservar 2G al daemon reduce capacidad schedulable sin beneficio.
+- Sizing ya estandarizado en `docs/conventions/hardware-limits.md` (ejemplo capacity=2).
 
 ## Scope
-- `apps/forgejo-runner/base/helm-release.yaml` (capacity + resources, solo valores)
-- `mise/tasks/cluster/bao-seed-all` (quitar bloque runner hardcodeado ONLY, nada más)
+- `apps/forgejo-runner/base/helm-release.yaml` (capacity 2 + resources, solo valores)
 - `apps/forgejo-runner/README.md` (estrategia: 1 runner = 1 credencial, capacity-first)
-- Docs: TIL nuevo, NO ADR (fix + tuning, no decisión arquitectónica nueva)
+- Docs: TIL nuevo, NO ADR (tuning + fix operativo, no decisión arquitectónica nueva)
+- FUERA: todo lo de seed (track dedicado en otro worktree) y todo lo de `mise/tasks/cluster/` polish (track `refine-mise-tasks`)
 
 ## Constraints
 - No leer ni imprimir valores de secretos. Nombres y longitudes solamente.
@@ -24,12 +25,11 @@ Decidir `capacity` y `resources` del Forgejo Runner con evidencia, y extirpar la
 - Trabajar en el worktree actual, sin comandos worktree.
 
 ## Actionable Checklist
-- [ ] T1 capacity+resources con evidencia (actual: req 200m/256Mi, lim 500m/512Mi; propuesta conservadora: req ~300m/384Mi, lim ~1000m/768Mi para capacity 2; 2G descartado salvo prueba en contra)
-- [ ] T2 higiene seed en track dedicado `odd/tasks/mise-runner-seed-hygiene.md` (S1-S3); este doc solo consume su resultado
+- [ ] T1 capacity+resources con evidencia (actual: req 200m/256Mi, lim 500m/512Mi; propuesta: req ~300m/384Mi, lim ~1000m/768Mi para capacity 2; 2G descartado salvo prueba en contra)
 - [ ] T3 README estrategia + TIL (1 runner = 1 UUID/token `athanor-runner-0N`, capacity-first, N runners = N credenciales solo en horizontal)
 
 ## Authorized Scope
-Usuario autorizó refactor seed + docs en paralelo y evaluación de capacity. Sin bump a ciegas a 2G.
+Usuario autorizó evaluación de capacity y estrategia runner en esta branch. Seed e higiene mise viven en sus tracks dedicados.
 
 ## Acceptance Criteria
 - T1: capacity y resources con justificación numérica y headroom del nodo citado.

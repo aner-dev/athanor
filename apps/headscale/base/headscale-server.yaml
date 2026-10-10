@@ -9,7 +9,9 @@ spec:
   replicas: 1
   persistent_volume_claim:
     size: 5Gi
-    storage_class_name: longhorn
+    # MUST match a live StorageClass (verified live + forgejo/linkding precedent).
+    # Bare "longhorn" does not exist (storage refactor moved classes to layer-01).
+    storage_class_name: longhorn-strict-local
 
   config:
     # ADR-064 §1: public deSEC endpoint (placeholder replaced per deploy task B)
@@ -41,10 +43,17 @@ spec:
         region_code: "athanor-relay"
         region_name: "Internal Homelab Relay"
         stun_listen_addr: "0.0.0.0:3478"
+        # Required when the embedded DERP server is enabled (fatal boot error
+        # otherwise). Persistent path on the data volume, like noise/db keys.
+        private_key_path: /var/lib/headscale/derp_server_private.key
 
     dns:
       magic_dns: true # Vital for node-to-node hostname communication
       base_domain: internal.athanor.dedyn.io
+      # Explicit false: operator/headscale may default override on, which then
+      # demands dns.nameservers.global (fatal boot error). Nodes keep local DNS,
+      # MagicDNS layers tailnet names on top. Revisit with split-DNS if needed.
+      override_local_dns: false
 
   # Automatic API key management (ADR-064 §3: pre-auth keys, no OIDC).
   # The apikey-manager sidecar owns this secret end-to-end (creates without

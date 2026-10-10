@@ -14,7 +14,7 @@ spec:
     - fromEndpoints:
         - matchLabels:
             app.kubernetes.io/name: "vmagent"
-            io.kubernetes.pod.namespace: "victoriametrics"
+            k8s:io.kubernetes.pod.namespace: "victoriametrics"
       toPorts:
         - ports:
             - port: "9115"
@@ -23,12 +23,14 @@ spec:
   # 2. EGRESS: Probe targets & external world
   egress:
     # In-Cluster Probing: Aligned with target ingress CCNP selectors
+    # (namespace key is the canonical io.cilium.k8s long form — see
+    # contract §7: the pre-fix variant matches nothing)
     - toEndpoints:
         - matchExpressions:
             - key: athanor.io/scrape-target
               operator: In
               values: ["pod", "service"]
-            - key: io.kubernetes.pod.namespace.labels.athanor.io/metrics-scrape
+            - key: io.cilium.k8s.namespace.labels.athanor.io/metrics-scrape
               operator: In
               values: ["true"]
 

@@ -48,7 +48,7 @@ Scope rule: a "selector" here is Cilium/Gateway/VM discovery input (peer, target
 | `athanor.io/gateway: external` | `enforced-policy` | `gateway-external` `allowedRoutes.namespaceSelector` (`gateway-external.yaml:27,38`) | Only value the Gateway selects. |
 | `athanor.io/l2-announced` | `enforced-policy` | `l2-announcement-policy` `serviceSelector` (`:9`); `ip-pool-lan` `serviceSelector` (`:12`) | Setters live on the Services (`ntfy` / `forgejo` helm-releases). |
 | `athanor.io/network-zone` | `enforced-policy` | CNP/CCNP long form (e.g. `ccnp-rustfs-s3-access`, victoriametrics Grafana rule per ADR-061) | MANDATORY on every `namespace.yaml`. Missing label fails closed and silent. |
-| `athanor.io/metrics-scrape` | `enforced-policy` | Blackbox CNP (`cnp.yaml:31`); `ccnp-infra-observability-baseline` (`:71`) | Network-plane only — see §4. Both consumers use the non-canonical `io.kubernetes.pod.namespace.labels.*` variant (contract §7 anomaly, normalize as follow-up). |
+| `athanor.io/metrics-scrape` | `enforced-policy` | Blackbox CNP (`cnp.yaml:31`); `ccnp-infra-observability-baseline` (`:71`) | Network-plane only — see §4. Normalized 2026-10-06 to the canonical `io.cilium.k8s.namespace.labels.*` long form (was non-canonical `io.kubernetes.pod.namespace.labels.*`, contract §7 CLOSED). |
 | `athanor.io/db-engine` | `enforced-policy` | `cloudnative-pg` CNP `toEndpoints` peer selector (`cnp.yaml:14`); `endpointSelector` self-binding (`forgejo/cnp.yaml:69`, `ccnp-cloudnative-pg-operator-infrastructure.yaml:12`) | PROMOTED per evidence (no scout verdict existed): stable Cilium-plane category selection in ADR-061 AND-shape. Value `postgresql`. |
 | `app.kubernetes.io/name` | `enforced-policy` | CNP peer selectors throughout (`openbao/cnp.yaml:14+`, `linkding/cnp.yaml:10+`, cilium `cnp.yaml:35+`) | Primary workload identifier; AND freely with category labels. |
 | `athanor.io/owner` | `metadata-only` | Zero selector readers | Accountability attribute only. |
@@ -82,6 +82,7 @@ Scope rule: a "selector" here is Cilium/Gateway/VM discovery input (peer, target
 | `athanor.io/scrape-target: probe` | `retired` | Zero hits (value retired per ADR-063 §1) | `probe` is its own lane (`athanor.io/probe`), never a `scrape-target` value. |
 | `athanor.io/domain` | `retired` | Zero hits | Never introduced; kept listed so reintroduction fails loud. |
 | `metrics.athanor.local/agent` | `retired` | Zero hits (ADR-016 §36 mandate dead per ADR-063 §3) | Phase A dropped the last setter. |
+| `networking.athanor.local/db-provider` | `retired` | Zero hits (sole setter `linkding/database-postgres.yaml:22` migrated 2026-10-06 to `athanor.io/db-engine`) | Rogue key: never consumed by any selector; replaced by the enforced `db-engine` contract. Any new hit fails the verifier. |
 
 <!-- taxonomy-table:end -->
 
@@ -97,7 +98,10 @@ A namespace carrying `metrics-scrape: "true"` is reachable; an object carrying `
 
 The contract enum wins: `athanor.io/network-zone ∈ {apps, infra, storage, observability}`. v3.3's `edge/infra/observability/workloads` described an older intent; live `namespace.yaml` files declare `apps` (5), `infra` (18), `storage` (1).
 
-Known anomaly (NOT fixed here, follow-up): **no namespace declares `observability`**, but the victoriametrics Grafana rule gates on `network-zone: observability` — the rule matches nothing (safe direction, dead feature). Either label the observability namespaces or remove the expectation (contract §7).
+Known anomaly (CLOSED 2026-10-06): exactly ONE namespace declares `observability`
+(`infrastructure/configs/observability/grafana/base/namespace.yaml:7`). Verdict: keep the Grafana
+label; infra-zone exporters (`victoriametrics`/`blackbox-exporter`/`node-exporter`) are scraped via
+`metrics-scrape` + `scrape-target`, not via zone — no relabeling (contract §7).
 
 ## 6. Where v4 overrules or nuances the scout verdicts
 
@@ -119,7 +123,13 @@ Evidence first, table second. Deviations, each with the proof:
 - **Backup standardization** (standalone decision) — unblocks the four `reserved-pending` backup keys. Until then: set nothing new, wire nothing.
 - **`criticality` stays metadata** unless someone promotes it with a consumer (alert regrouping explicitly out).
 - **ADR-064 Headscale decisions** — this task only guarantees `headscale-system` carries the mandatory zone label (Phase B).
-- **Violation cleanup**: Cilium-peer uses of `role` / `app.component` (policy track); VM-target uses of `role` / `component` / `part-of` / `instance` (sibling scrape-label track); `network-zone: observability` dead selector; `metrics-scrape` non-canonical long-form variant.
+- **Violation cleanup**: Cilium-peer uses of `role` / `app.component` (policy track); VM-target uses of `role` / `component` / `part-of` / `instance` (sibling scrape-label track).
+- **CLOSED 2026-10-06**: `networking.athanor.local/db-provider` rogue key (retired row §3;
+  sole setter migrated to enforced `db-engine`); S3 fail-closed tax (`requires-s3`
+  pod-level AND) now documented in the namespace-contract onboarding checklist §5.3
+  with the pending-writers gap recorded in contract §7 (DENIED-under-zero-trust,
+  namespace-only relaxation explicitly deferred for user decision).
+- **CLOSED 2026-10-06**: `network-zone: observability` dead selector (verdict: keep Grafana label, scrape via planes — §5/contract §7); `metrics-scrape` non-canonical long-form variant (normalized to `io.cilium.k8s.*`, rejected by `check-namespaces.sh`).
 
 ## Checklist
 

@@ -23,7 +23,7 @@ spec:
     # 1. Intra-namespace mesh
     - fromEndpoints:
         - matchLabels:
-            io.kubernetes.pod.namespace: "victoriametrics"
+            k8s:io.kubernetes.pod.namespace: "victoriametrics"
       toPorts:
         - ports:
             - port: "8428"
@@ -55,7 +55,7 @@ spec:
     # 1. Intra-namespace Egress
     - toEndpoints:
         - matchLabels:
-            io.kubernetes.pod.namespace: "victoriametrics"
+            k8s:io.kubernetes.pod.namespace: "victoriametrics"
 
     # 2. Alert Notifications
     - toEntities:
@@ -83,20 +83,12 @@ spec:
       app.kubernetes.io/name: "vmagent"
 
   egress:
-    # 1. Host-network metrics (Cilium Agent :9962, Operator :9963, Kubelet :10250)
-    - toEntities:
-        - host
-        - remote-node
-      toPorts:
-        - ports:
-            - port: "9962"
-              protocol: TCP
-            - port: "9963"
-              protocol: TCP
-            - port: "10250"
-              protocol: TCP
+    # 1. Host-network metrics (Cilium Agent :9962, Operator :9963, Kubelet
+    # :10250) — owned by CCNP ccnp-vmagent-egress rule 3b (dedup 2026-10-06,
+    # single cross-ns owner). Deleted here, not lost.
 
-    # 2. Cross-namespace overlay workloads
+    # 2. Cross-namespace overlay workloads (DNS :53 covered by global
+    # ccnp-global-dns-egress — stripped here 2026-10-06, kept 9090/9965/4443)
     - toEndpoints:
         - matchExpressions:
             - key: k8s-app
@@ -112,51 +104,55 @@ spec:
               protocol: TCP
             - port: "9965"
               protocol: TCP
-            - port: "53"
-              protocol: ANY
             - port: "4443"
               protocol: TCP
 
-    # 3. Node Exporter scraping (BASELINE WORKING RULE)
-    - toEndpoints:
-        - matchLabels:
-            app.kubernetes.io/name: "node-exporter"
-            io.kubernetes.pod.namespace: "node-exporter"
-      toPorts:
-        - ports:
-            - port: "9100"
-              protocol: TCP
+    # 3. Node Exporter scraping — owned by CCNP ccnp-vmagent-egress rule 3
+    # (host :9100). Deleted here 2026-10-06: this lane selected
+    # app.kubernetes.io/name=node-exporter but live pods carry
+    # prometheus-node-exporter on hostNetwork, so it matched nothing.
 
     # 4. Longhorn Storage scraping
     - toEndpoints:
         - matchLabels:
-            io.kubernetes.pod.namespace: "longhorn-system"
+            k8s:io.kubernetes.pod.namespace: "longhorn-system"
       toPorts:
         - ports:
             - port: "9500"
               protocol: TCP
 
-    # 5. Intra-namespace egress (VMSingle DB, VMAlert, Alertmanager)
+    # 5. Intra-namespace egress (narrowed 2026-10-06 from bare-ns + 4 ports
+    # to per-app lanes. DEVIATION from "vmsingle:8428 only": vmalert:8080
+    # and vmalertmanager:9093 are proven live — victoriametrics-self-service-
+    # scrape.yaml:14-22 selects vmsingle/vmagent/vmalert/vmalertmanager and
+    # alerts-engine-vmalert.yaml:8 serves :8080; deleting them would break
+    # operational self-scrapes with no CCNP coverage. :8429 dropped (only
+    # consumer is the vm-backup CronJob, covered by the pipeline CNP, not
+    # vmagent). Revisit iff self-scrape set changes.)
     - toEndpoints:
         - matchLabels:
-            io.kubernetes.pod.namespace: "victoriametrics"
+            app.kubernetes.io/name: "vmsingle"
+            k8s:io.kubernetes.pod.namespace: "victoriametrics"
       toPorts:
         - ports:
             - port: "8428"
               protocol: TCP
-            - port: "8429"
-              protocol: TCP
+    - toEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: "vmalert"
+            k8s:io.kubernetes.pod.namespace: "victoriametrics"
+      toPorts:
+        - ports:
             - port: "8080"
               protocol: TCP
+    - toEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: "vmalertmanager"
+            k8s:io.kubernetes.pod.namespace: "victoriametrics"
+      toPorts:
+        - ports:
             - port: "9093"
               protocol: TCP
 
-    # 6. Blackbox Exporter probing engine egress
-    - toEndpoints:
-        - matchLabels:
-            app.kubernetes.io/name: "blackbox-exporter"
-            io.kubernetes.pod.namespace: "blackbox-exporter"
-      toPorts:
-        - ports:
-            - port: "9115"
-              protocol: TCP
+    # 6. Blackbox Exporter probing engine egress — owned by CCNP
+    # ccnp-vmagent-egress rule 2 (identical lane). Deleted here 2026-10-06.

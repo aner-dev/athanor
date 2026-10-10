@@ -6,18 +6,33 @@ metadata:
     app.kubernetes.io/component: "security-policy"
     athanor.io/network-zone: "database"
 spec:
-  description: "Baseline runtime policy for all CNPG database instances: operator ingress (8000), control plane egress (6443), and replication (5432)."
+  description: "Baseline runtime policy for all CNPG instances (athanor.io/db-engine=postgresql): operator status ingress (:8000, cnpg-system pinned), instance pod-to-pod replication+status (:5432, :8000), control-plane egress (:6443/:443). App-to-database :5432 stays per-app (e.g. forgejo-db-cnp) and is never opened here. Metrics :9187 rides ccnp-metrics-target-ingress via athanor.io/scrape-target=pod (forgejo-db labeled; linkding-db pending). Operator :9443 webhook / :8080 metrics have no ingress anywhere — accepted gap: operator CNP (cloudnative-pg/base/networking/cnp.yaml) is egress-only, no live webhook consumer proven."
   endpointSelector:
     matchLabels:
       athanor.io/db-engine: "postgresql"
 
   ingress:
-    # Inbound reconciliation calls from CNPG Operator controller
+    # Inbound reconciliation status checks from the CNPG operator (CNPG docs:
+    # operator→:8000). Namespace-pinned SHORT form per ADR-061: an unpinned app
+    # label would let any namespace impersonate the operator against :8000.
     - fromEndpoints:
         - matchLabels:
             app.kubernetes.io/name: "cloudnative-pg"
+            k8s:io.kubernetes.pod.namespace: "cnpg-system"
       toPorts:
         - ports:
+            - port: "8000"
+              protocol: TCP
+    # Instance pod-to-pod: PostgreSQL replication (:5432) + instance-manager
+    # status (:8000), per the CNPG Cilium guide. Same-label self-selection
+    # restricts this lane to db-engine pods only — no global-open 5432.
+    - fromEndpoints:
+        - matchLabels:
+            athanor.io/db-engine: "postgresql"
+      toPorts:
+        - ports:
+            - port: "5432"
+              protocol: TCP
             - port: "8000"
               protocol: TCP
 

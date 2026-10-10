@@ -1,15 +1,27 @@
 apiVersion: cilium.io/v2
 kind: CiliumClusterwideNetworkPolicy
 metadata:
-  name: envoy-egress-httproutes
+  name: ccnp-entity-ingress-gateway-envoy
 spec:
+  description: "Ingress world->gateway envoy pinned to listener ports 80/443/TCP + 2222/TCP (internal SSH listener, gateway-internal.yaml); egress gateway->cluster open-ports is ACCEPTED RISK (backends heterogeneous/churn, choke point is backend ingress). Consumer note: backends pin envoy via SHORT k8s:io.kubernetes.pod.namespace=kube-system for least-privilege (task A); fromEntities:ingress remains valid for backends preferring move-resilience (longhorn/rustfs/forgejo)."
   endpointSelector:
     matchExpressions:
       - key: reserved:ingress
         operator: Exists
   ingress:
+    # Pinned to the actual Gateway listeners (internal gateway-internal.yaml:
+    # http :80, websecure :443, ssh :2222). Pinning only 80/443 would break SSH.
     - fromEntities:
         - world
+      toPorts:
+        - ports:
+            - port: "80"
+              protocol: TCP
+            - port: "443"
+              protocol: TCP
+            - port: "2222"
+              protocol: TCP
   egress:
+    # ACCEPTED RISK: open-ports to cluster (see description).
     - toEntities:
         - cluster

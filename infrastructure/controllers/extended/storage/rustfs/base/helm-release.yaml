@@ -27,6 +27,11 @@ spec:
     fullnameOverride: "rustfs" # avoid duplicated `rustfs-rustfs` svc name created by helm
     podLabels:
       athanor.io/gateway: "internal"
+      # Server half of the S3 AND contract (ccnp-rustfs-s3-access selects
+      # app.kubernetes.io/name=rustfs AND athanor.io/role=storage on pods).
+      # Nothing else sets role=storage on pods: the kustomization injects
+      # role=app on metadata (separate concern, intentionally untouched).
+      athanor.io/role: "storage"
 
     clusterDomain: cluster.local
 

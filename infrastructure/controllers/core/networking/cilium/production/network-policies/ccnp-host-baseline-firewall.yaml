@@ -3,12 +3,22 @@ kind: CiliumClusterwideNetworkPolicy
 metadata:
   name: ccnp-host-baseline-firewall
 spec:
-  description: "Secure host ingress perimeter for Artix node while deferring egress filtering"
+  description: "STAGED host ingress perimeter for Artix node - INERT until hostFirewall.enabled=true lands in cilium helm-release (currently unset: devices/enablePolicy alone do NOT enforce). NEVER flip live without console access: single-node lockout of :22/:6443 is total loss. Egress stays deferred by design (host apps need world unconstrained)."
   nodeSelector:
     matchLabels:
       kubernetes.io/hostname: "athanor"
 
   # --- INBOUND RULES (Strict Defensive Perimeter) ---
+  # STAGED-BEHIND-HELM-GATE (2026-10-06): this nodeSelector policy enforces
+  # NOTHING until `hostFirewall.enabled=true` is set in cilium/base/helm-release.yaml
+  # (which today sets only `devices: eth0` + `enablePolicy: default`).
+  # Audit-mode runbook before enforce:
+  #   1. Set `policyAuditMode=true`, reconcile, confirm NO drops on host endpoints:
+  #      `kubectl -n kube-system exec ds/cilium -- cilium-dbg status` (Host firewall devices line)
+  #      `kubectl -n kube-system exec ds/cilium -- cilium-dbg monitor --related-to $HOST_EP_ID`
+  #   2. Emergency recovery REQUIRES console access - locking out :22/:6443 on a
+  #      single node is TOTAL loss with no second node to recover from.
+  # NEVER flip live in this task; no enforcement change here.
   ingress:
     # Allow local LAN access to critical node management ports (SSH & K8s API)
     - fromCIDR:

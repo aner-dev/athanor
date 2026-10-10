@@ -19,7 +19,15 @@ spec:
       # --- Functional / Infrastructure ---
       athanor.io/network-zone: internal
       athanor.io/backup-policy: daily
-      networking.athanor.local/db-provider: "true" # The "Key" for the Global Baseline
+      # Global CNPG baseline selector (ccnp-cnpg-instance-baseline
+      # endpointSelector). Every Cluster must set this; the old rogue
+      # provider key under networking.athanor.local matched no selector.
+      athanor.io/db-engine: "postgresql"
+      # S3 egress half of the RustFS AND contract (ccnp-rustfs-s3-access):
+      # barmanObjectStore below (s3://athanor-backups/linkding via
+      # rustfs.storage:9000) runs from THESE instance pods, so they carry
+      # the pod-level grant. Namespace linkding already declares s3-client.
+      athanor.io/requires-s3: "true"
 
       # --- Governance ---
       athanor.io/environment: production

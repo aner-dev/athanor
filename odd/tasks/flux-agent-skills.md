@@ -157,8 +157,8 @@ infra, docs) → delegación total obligatoria por task de implementación:
   con archivo:línea; cero writes (árbol limpio salvo `.agents/` de SKL-1).
   Ruta: delegated direct per-action workers.
 - [x] SKL-3 (DONE, `9575bf6`) — Migración total outdated: linkding HR →`helm.toolkit.fluxcd.io/v2`;
-  ESO ×2 →`external-secrets.io/v1`; forgejo alerts :68 →`notification v1beta3`;
-  ejemplo doc →v2. `check-deprecated.sh` verde + kubeconform por overlay.
+  ESO ×2 →`external-secrets.io/v1`; Receiver `notification v1` ADJUDICADO vigente
+  (no migrado, y bien — ver Progress); ejemplo doc →v2. `check-deprecated.sh` verde + kubeconform por overlay.
   Commits por work-unit. Ruta: delegated direct writer (superficies del scope).
 - [x] SKL-4 — Boundaries: gotk no-aplica (ADR-031), CNP intacto (ADR-040),
   sin commonLabels (ADR-045), S3 genérico ignorado (ADR-047), desvíos Git /

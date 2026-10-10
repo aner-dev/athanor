@@ -1,5 +1,3 @@
-#TODO: this script is wrong, I need to fix it; but manually & learning bash the hard way
-# I think the 'AI copy-paste loop' isn't optimal, this is a pretty simple script man..
 #!/usr/bin/env bash
 #MISE description="Verify kernel, cgroup, and system requirements for Cilium eBPF mode"
 

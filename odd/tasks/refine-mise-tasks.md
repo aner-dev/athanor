@@ -30,7 +30,7 @@ Directorio chico (7 archivos, 424 líneas) pero con bugs reales y una inconsiste
 Coordinador sintetiza, scouts exploran. Coordinador escribe CERO ediciones antes de que los scouts devuelvan evidencia file:line (shebang, anclaje CWD vs MISE_CONFIG_ROOT, existencia real de la ruta de rotate-unseal). Scouts devuelven evidencia solamente. Sin subagentes, ejecutar inline en orden y registrar el fallback.
 
 ## Actionable Checklist
-- [ ] R1 reescribir `check-cilium-deps` (shebang línea 1, fuera TODOs, idéntico comportamiento)
+- [x] R1 reescribir `check-cilium-deps` (shebang línea 1, fuera TODOs, idéntico comportamiento)
 - [ ] R2 anclar `schemas-sync` a `MISE_CONFIG_ROOT` + override por env de la ruta nvim
 - [ ] R3 verificar ruta de salida de `rotate-unseal` (existe o stale; fix solo con evidencia)
 - [ ] R4 pasada de verificación: `bash -n` en todo lo tocado + dry-run de cada task + `git diff` solo higiene

@@ -244,6 +244,20 @@ infra, docs) → delegación total obligatoria por task de implementación:
   `261f0de`. SKL-4+SKL-6 DONE — guía en `docs/guides/flux-agent-skills.md`.
   Feature COMPLETO salvo follow-ups propuestos.
 
+## Follow-ups (scope nuevo, sin autorizar — lookupeables)
+- **F-A healthCheckExprs linkding**: `healthChecks` sobre CNPG Cluster `linkding-db`
+  se eliminó en la migración v2 (sin sucesor 1:1). Evaluar `healthCheckExprs`/CEL
+  o gating en la Kustomization. Evidencia: `9575bf6`, `apps/linkding/base/helm-release.yaml`.
+- **F-B ciclo kustomize linkding**: `apps/linkding/base/kustomization.yaml` se incluye
+  a sí misma; bloquea `kustomize build` del overlay. Pre-existente.
+- **F-C F4 atuin/ntfy CNP**: `namespaceSelector` en endpoint-rules
+  (`apps/atuin/base/networking/cnp.yaml:16,28,39,51,64`,
+  `apps/observability/ntfy/base/networking/cnp.yaml:16,28,39,51`). Se fixa en otro
+  worktree. Hipótesis: defecto real (schema upstream + ADR-040); adjudicar con
+  `kubectl apply --dry-run=server`.
+- **F-D baja pin global**: eliminar `flux-operator-mcp = "latest"` de
+  `~/.config/mise/config.toml` (el repo ya pinea 0.61.0). Requiere confirmación.
+
 ## Acceptance criteria
 - SKL-1 instala las 3 skills pineadas con digest asentado o frena con
   evidencia de intento genuino.

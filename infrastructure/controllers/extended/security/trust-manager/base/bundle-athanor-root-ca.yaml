@@ -1,0 +1,14 @@
+apiVersion: trust.cert-manager.io/v1alpha1
+kind: Bundle
+metadata:
+  name: athanor-homelab-root-ca-bundle
+  namespace: cert-manager
+spec:
+  sources:
+    - secret:
+        name: athanor-root-ca
+        key: ca.crt
+  target:
+    secret:
+      key: ca.crt
+    namespaceSelector: {}

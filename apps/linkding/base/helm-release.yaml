@@ -1,5 +1,5 @@
 # infrastructure/apps/linkding/base/helm-release.yaml
-apiVersion: helm.toolkit.fluxcd.io/v2beta1
+apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:
   name: linkding
@@ -18,12 +18,6 @@ spec:
   dependsOn:
     - name: linkding-db
     - name: linkding-es
-  wait: true
-  healthChecks:
-    - apiVersion: postgresql.cnpg.io/v1
-      kind: Cluster
-      name: linkding-db
-      namespace: linkding
 
   # -- Helm Values --
   values:

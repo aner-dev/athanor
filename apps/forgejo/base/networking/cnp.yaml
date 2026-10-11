@@ -54,6 +54,17 @@ spec:
               protocol: TCP
             - port: "2222"
               protocol: TCP
+    # 4b. SSH from the Gateway (Flux fetches via :2222 through Envoy).
+    # Gateway pods are neither world nor host, so rule 4 alone drops
+    # Flux's git traffic: same disease as the runner :3000 gap.
+    - fromEntities:
+        - ingress
+      toPorts:
+        - ports:
+            - port: "22"
+              protocol: TCP
+            - port: "2222"
+              protocol: TCP
     # 5. KEDA for ScaledJob management upon forgejo runners
     - fromEndpoints:
         - matchLabels:

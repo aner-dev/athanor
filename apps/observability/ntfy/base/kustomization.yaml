@@ -8,6 +8,14 @@ resources:
   - observability
   - storage
 
+configMapGenerator:
+  - name: ntfy-config
+    files:
+      - server.yaml
+
+generatorOptions:
+  disableNameSuffixHash: true
+
 labels:
   - includeSelectors: false
     pairs:

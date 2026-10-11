@@ -29,9 +29,10 @@ spec:
               repository: ghcr.io/0xerr0r/ntfy
               tag: v0.34.0
 
-            # Real HTTP probes on the http service port (4000). ntfy serves
-            # the web app/API at `/` (no dedicated /healthz endpoint);
-            # custom:true passes the raw spec through (baseline semantics).
+            # Real HTTP probes on the http service port (8080, the single
+            # ntfy listen port). ntfy serves the web app/API at `/`
+            # (no dedicated /healthz endpoint); custom:true passes the raw
+            # spec through (baseline semantics).
             probes:
               liveness:
                 enabled: true
@@ -39,7 +40,7 @@ spec:
                 spec:
                   httpGet:
                     path: /
-                    port: 4000
+                    port: 8080
                   initialDelaySeconds: 10
                   periodSeconds: 10
                   timeoutSeconds: 3
@@ -50,7 +51,7 @@ spec:
                 spec:
                   httpGet:
                     path: /
-                    port: 4000
+                    port: 8080
                   initialDelaySeconds: 5
                   periodSeconds: 10
                   timeoutSeconds: 3
@@ -71,38 +72,29 @@ spec:
               limits:
                 memory: 512Mi
 
-    # Enable DNS over TCP and UDP under Cilium LoadBalancer
+    # Single ClusterIP service on the ntfy listen port (sibling
+    # app-template pattern: no LoadBalancer, no DNS ports here).
     service:
       main:
         controller: ntfy
-        type: LoadBalancer
-        annotations:
-          lbipam.cilium.io/ips: "192.168.100.242"
+        type: ClusterIP
         labels:
-          athanor.io/l2-announced: "true"
           athanor.io/probe: blackbox
-
         ports:
-          dns-udp:
-            port: 53
-            protocol: UDP
-            targetPort: 53
-          dns-tcp:
-            port: 53
-            protocol: TCP
-            targetPort: 53
           http:
-            port: 4000
+            port: 8080
             protocol: TCP
 
-    # Memory / Cache storage persistence (optional for local caching)
+    # Server config: kustomize configMapGenerator (base/kustomization.yaml)
+    # builds `ntfy-config` from server.yaml; mounted at ntfy's default
+    # config path so the shipped server.yaml is actually read.
     persistence:
       config:
         type: configMap
         name: ntfy-config
         globalMounts:
-          - path: /app/config.yml
-            subPath: config.yaml
+          - path: /etc/ntfy/server.yml
+            subPath: server.yaml
             readOnly: true
       tmp:
         type: emptyDir

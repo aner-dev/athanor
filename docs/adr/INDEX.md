@@ -104,6 +104,7 @@ Start with [README](README.md), then [ADR-053](053-adr-lifecycle-standard.md) + 
 | [060](060-observability-scrape-refinement.md) | Observability Scrape Refinement (016 ↔ 051) | Proposed | Related-only; no supersession |
 | [062](062-observability-logs-visualization-engines.md) | Observability Engines for Logs and Visualization (Loki + Grafana) | Proposed | Defers Quickwit/GreptimeDB/Perses with triggers |
 | [063](063-scrape-label-selector-standard.md) | Scrape-Label Selector Standard (Closed Kind Lanes + Probe Lane) | Proposed | Related-only; retires ADR-016 §36 mandate |
+| [071](071-alerts-notifications-pipeline-record.md) | Alerts-Notifications Pipeline Record (ntfy + Flux + VMA + Secrets) | Proposed | Pending reconciler for ADR-029 vs as-built pipeline; Related-only |
 
 ## Registry / OCI
 

@@ -1,5 +1,6 @@
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 
-resources:
-  - ./external-secret.yaml
+# No secrets yet: ntfy-secrets-bundle removed as unused (no consumer).
+# Future keys (S3 creds, metrics token) land here via ExternalSecret.
+resources: []

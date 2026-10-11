@@ -5,10 +5,9 @@ metadata:
   namespace: flux-system
 spec:
   type: generic
-  address: http://ntfy.ntfy.svc.cluster.local/flux-alerts
-  # Optional: Uncomment if ntfy requires authentication
-  # secretRef:
-  #   name: ntfy-auth
+  address: http://ntfy.ntfy.svc.cluster.local:8080/flux-alerts
+  secretRef:
+    name: ntfy-auth
 ---
 # 1. High-Priority Error Alerts (Strictly Failures)
 apiVersion: notification.toolkit.fluxcd.io/v1beta3

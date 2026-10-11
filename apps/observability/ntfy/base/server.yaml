@@ -66,15 +66,17 @@ log-format: "json"
 # log-level-overrides:
 #   - "tag=manager -> trace"
 
-# Attachment Settings via S3 (RustFS). Bucket follows the ADR-047 taxonomy
-# (athanor-backups/vault/media/public): notification attachments are personal
-# user data, so they default to the access-controlled athanor-vault bucket.
-# Credential placeholders below are never filled with real values — runtime
-# credentials resolve via the ntfy-secrets-bundle ExternalSecret (name only).
-attachment-cache-dir: "s3://<ACCESS_KEY>:<SECRET_KEY>@athanor-vault/attachments?region=us-east-1&endpoint=http://rustfs.rustfs.svc.cluster.local:9000&s3ForcePathStyle=true&disable-ssl=true"
-attachment-total-size-limit: "10G"
-attachment-file-size-limit: "25M"
-attachment-expiry-duration: "24h"
+# Attachment backend: S3 via RustFS (bucket athanor-vault per ADR-047).
+# DISABLED until S3 credentials are provisioned: no Vault properties exist
+# for ntfy S3 keys yet, and placeholder creds must never ship (this file
+# becomes a ConfigMap). Follow-up: add Vault keys + ntfy ExternalSecret
+# entries, export them as env, and reference here via $VAR expansion.
+# Attachments meanwhile persist on the local cache (cache-file below).
+# Upstream reference: https://ntfy.sh/docs/config/#attachments
+#attachment-cache-dir: "s3://$S3_ACCESS_KEY:$S3_SECRET_KEY@athanor-vault/attachments?region=us-east-1&endpoint=http://rustfs.rustfs.svc.cluster.local:9000&s3ForcePathStyle=true&disable-ssl=true"
+#attachment-total-size-limit: "10G"
+#attachment-file-size-limit: "25M"
+#attachment-expiry-duration: "24h"
 
 # -- Message Templates --
 template-dir: "/etc/ntfy/templates"

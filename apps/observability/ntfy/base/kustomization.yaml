@@ -8,12 +8,16 @@ resources:
   - observability
   - storage
 
+configMapGenerator:
+  - name: ntfy-config
+    files:
+      - server.yaml
+
+generatorOptions:
+  disableNameSuffixHash: true
+
 labels:
   - includeSelectors: false
     pairs:
-      app.kubernetes.io/name: "openbao"
-      app.kubernetes.io/part-of: "platform-security"
-      app.kubernetes.io/instance: "openbao-production"
+      app.kubernetes.io/name: "ntfy"
       app.kubernetes.io/managed-by: "flux"
-      athanor.io/role: "vault"
-      athanor.io/delivery-method: "gitops"

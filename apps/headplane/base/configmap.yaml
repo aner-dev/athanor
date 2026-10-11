@@ -1,0 +1,20 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: headplane-config
+  namespace: headscale-system
+data:
+  config.yaml: |
+    headscale:
+      url: http://headscale:8080
+      # headscale-sample-api-key Secret (Opaque, single data key "api-key",
+      # owned by the apikey-manager sidecar) mounted at /etc/headplane/api-key.
+      api_key_path: /etc/headplane/api-key/api-key
+    server:
+      port: 3000
+      base_url: https://headplane.athanor.local
+      cookie_secure: true
+      # headplane-cookie-secret (ESO) data key "cookie_secret" mounted at
+      # /etc/headplane/cookie. Dual-mode rule: cookie_secret_path only,
+      # never alongside a direct cookie_secret value.
+      cookie_secret_path: /etc/headplane/cookie/cookie_secret

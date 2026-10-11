@@ -91,3 +91,33 @@ The future integration is planned in `odd/tasks/blocky-headscale-integration.md`
 - ADR-045: Kustomize label SSOT and transformer boundary.
 - ADR-058: Label SSOT consolidation (supersedes ADR-020).
 - `docs/conventions/label-placement-protocol.md`: governance vs. identity vs. functional layers.
+
+## Configuration reference (operator v0.6.1)
+
+|**Configuration Block**|**Production Relevance**|**Senior Audit Question**|
+|---|---|---|
+|**`spec.config.oidc`**|Links Headscale to your **Kanidm** IAM engine for true Single Sign-On.|Are client scopes (`openid`, `profile`, `groups`) correctly declared to pass identities?|
+|**`spec.config.dns`**|Configures **MagicDNS** so your nodes can reach each other using hostnames instead of raw tailscale IPs.|Is the `base_domain` parameter mapped out to match your homelab’s internal zone split?|
+|**`spec.config.prefixes`**|Dictates the exact internal IPv4 and IPv6 routing blocks allocated to your WireGuard overlay mesh.|Do these subnets intersect or collide with your existing K3s cluster pod/service CIDRs?|
+|**`spec.config.derp`**|Controls Design Encrypted Relay Protocol servers to bypass strict NAT firewalls when direct connections fail.|Should you disable global STUN paths and pin localized relay endpoints for security?|
+
+## Decision: public DNS + TLS via deSEC (DNS01)
+
+**Why:** the tailnet control plane (`server_url`) and any future external route need a stable public name plus publicly trusted TLS. deSEC provides both for free: API-driven DNS (dynamic updates included), DNSSEC, and DNS01 challenges for Let's Encrypt — including wildcards, which HTTP01 cannot issue. The documented strategy is public LE certificates with split-brain DNS (Blocky) instead of distributing a private CA to every device (see `infrastructure/controllers/core/security/cert-manager/production/desec-webhook/README.md`).
+
+**Benefits over the alternatives:**
+- vs LAN-only names: off-LAN node enrollment and a server URL that survives network moves.
+- vs private CA (OpenBao PKI): zero per-device trust installation; universal green lock.
+- vs Cloudflare/other DNS APIs: free, API-first, DNSSEC by default, no account lock-in for the zone itself.
+
+**Status (2026-10-11): integration in progress — webhook + ESO live per desec U1 (`odd/tasks/desec-io-integration.md`); issuer pending owned zone (`athanor.fyi` planned). Internal TLS still served by the OpenBao wildcard, untouched.**
+
+**Zone standard:** public names follow `<service>.athanor.<owned-zone>` delegated to deSEC; overlay (MagicDNS) names stay provider-free. `dedyn.io` new registrations are suspended upstream and were never used here (verified NXDOMAIN), so no existing name depends on it — switching zones later is a two-line change (`server_url` + issuer `dnsZones`).
+
+## Functionality: the `HeadscaleUser` email field
+
+**What it does:** in `HeadscaleUser` (`base/headscale-user.yaml`), `username` is the internal key that owns the registered nodes, `displayName` is cosmetic, and `email` is asserted metadata — surfaced in `headscale users list` / admin UI. Headscale never verifies it and sends no mail to it. Without OIDC it has zero functional effect. It becomes load-bearing in two contexts: (a) with OIDC, where the `email` claim maps login → user (auto-match/creation); (b) operationally, as the human contact behind key rotation, node approval, and ACL ownership.
+
+**Why one user is enough here:** every own device (phones, laptop, any Tailscale-capable TV client) enrolls as a *node* under the single `anerleon` user — extra users buy nothing for own hardware. Additional users only pay off as *isolation* between identities (guests, family with restricted ACLs), which additionally needs `policy.mode=database` + `acl_policy` (declared follow-up, not this phase). Devices that cannot run a Tailscale client at all (e.g. Roku OS) never join the tailnet — they consume services over LAN, and their isolation belongs at L2/L3 (dedicated VLAN + firewall + filtered DNS), never in tailnet ACLs. Hand-maintaining real emails in git would build a plaintext PII inventory with no consumer; at OIDC time the IdP becomes the email source of truth instead.
+
+**Decision (2026-10-11): dummy email stands for the single-user use case.** `aner@athanor.internal` (fictional internal domain) stays in `base/headscale-user.yaml`. No real address unless OIDC lands — then the claim-matching address is set in one commit. Never invent PII.

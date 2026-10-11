@@ -4,15 +4,18 @@ metadata:
   name: headscale-sample
   namespace: headscale-system
 spec:
-  version: "v0.28.0"
+  # Headscale version ships tested with operator v0.6.1 (v0.6.1 sample pins v0.29.4).
+  version: "v0.29.4"
   replicas: 1
   persistent_volume_claim:
     size: 5Gi
-    storage_class_name: longhorn
+    # MUST match a live StorageClass (verified live + forgejo/linkding precedent).
+    # Bare "longhorn" does not exist (storage refactor moved classes to layer-01).
+    storage_class_name: longhorn-strict-local
 
   config:
-    # SWAP: Move from http/.local to your secure public deSEC endpoint
-    server_url: https://vpn.yourdomain.dedyn.io
+    # ADR-064 §1: public deSEC endpoint (placeholder replaced per deploy task B)
+    server_url: https://vpn.athanor.dedyn.io
     listen_addr: 0.0.0.0:8080
     grpc_listen_addr: 0.0.0.0:50443
     grpc_allow_insecure: true # Safe: Cilium Gateway handles the edge TLS boundary
@@ -20,6 +23,18 @@ spec:
     disable_check_updates: false
     database:
       type: sqlite
+      # Explicit paths (v0.6.1 sample sets them; never rely on defaults).
+      sqlite:
+        path: /var/lib/headscale/db.sqlite
+    # Noise private key path (explicit per v0.6.1 sample).
+    noise:
+      private_key_path: /var/lib/headscale/noise_private.key
+    # ADR-064 §2: pin overlay prefixes explicitly (tailscale CGNAT defaults,
+    # aligned with the tailscale-overlay Cilium CIDRGroup; collision-free vs
+    # K3s pods 10.42.0.0/16 / services 10.43.0.0/16). Never rely on operator defaults.
+    prefixes:
+      v4: 100.64.0.0/10
+      v6: fd7a:115c:a1e0::/48
     # ENABLE: Turn on internal overlays and relay networks
     derp:
       server:
@@ -28,14 +43,27 @@ spec:
         region_code: "athanor-relay"
         region_name: "Internal Homelab Relay"
         stun_listen_addr: "0.0.0.0:3478"
+        # Required when the embedded DERP server is enabled (fatal boot error
+        # otherwise). Persistent path on the data volume, like noise/db keys.
+        private_key_path: /var/lib/headscale/derp_server_private.key
 
     dns:
       magic_dns: true # Vital for node-to-node hostname communication
-      base_domain: internal.yourdomain.dedyn.io
+      base_domain: internal.athanor.dedyn.io
+      # Explicit false: operator/headscale may default override on, which then
+      # demands dns.nameservers.global (fatal boot error). Nodes keep local DNS,
+      # MagicDNS layers tailnet names on top. Revisit with split-DNS if needed.
+      override_local_dns: false
 
-  # Automatic API key management (optional)
+  # Automatic API key management (ADR-064 §3: pre-auth keys, no OIDC).
+  # The apikey-manager sidecar owns this secret end-to-end (creates without
+  # ownerReference, operator deletes it on teardown): no ESO binding, or ESO
+  # would fight rotation. Rotation material stays out-of-band (Vault ceremony).
+  # Values never inline.
+  # manager_image intentionally unset: the operator default applies
+  # (a bare value would be used verbatim as the sidecar image and fail to pull).
   api_key:
     auto_manage: true # Automatically create and rotate API keys
-    manager_image: headscale-api-key
+    secret_name: headscale-sample-api-key # Explicit bind: operator default is <headscale-name>-api-key
     expiration: "2160h" # API key expires in 90 days (2160 hours)
     rotation_buffer: "240h" # Rotate 10 days (240 hours) before expiration

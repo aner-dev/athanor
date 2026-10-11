@@ -1,0 +1,26 @@
+# infrastructure/controllers/extended/networking/headscale-operator/base/helm-release.yaml
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: headscale-operator
+  namespace: flux-system
+spec:
+  targetNamespace: flux-system
+  interval: 1h
+  # OCI chart via chartRef (cilium/flux-operator mold). Old-style
+  # chart.spec.sourceRef cannot reference OCIRepository (pinned schema
+  # helmrelease_v2.json allows only HelmRepository/GitRepository/Bucket).
+  # Version pin lives in the OCIRepository ref.tag (chart 0.5.1 = operator v0.6.1).
+  chartRef:
+    kind: OCIRepository
+    name: headscale-operator
+    namespace: flux-system
+  # Force Flux to actively remediate and rotate CRDs
+  install:
+    crds: CreateReplace
+    remediation:
+      retries: 3
+  upgrade:
+    crds: CreateReplace
+    remediation:
+      retries: 3

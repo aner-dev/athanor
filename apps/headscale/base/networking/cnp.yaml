@@ -1,0 +1,65 @@
+apiVersion: "cilium.io/v2"
+kind: CiliumNetworkPolicy
+metadata:
+  name: headscale-cnp
+  namespace: headscale-system
+spec:
+  description: "Enforce zero-trust ingress and egress isolation for headscale control plane"
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: "headscale"
+  ingress:
+    # 1. Ingress from Cilium Gateway API / Envoy Proxy (kube-system).
+    # Lanes per ADR-061 (namespaceSelector is nonexistent in the CNP API and
+    # strict-rejected live; the ntfy/linkding mold shape does not apply).
+    # kube-system carries zone `infra` live, so no zone gate here (singleton peer).
+    - fromEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: "cilium-envoy"
+            k8s:io.kubernetes.pod.namespace: "kube-system"
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
+    # 2. Direct tailnet ingress (100.64.0.0/10 via the tailscale-overlay CIDRGroup)
+    - fromCIDRSet:
+        - cidrGroupRef: tailscale-overlay
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
+    # 3. Operator gRPC reconcile (flux-system -> :50443 for HeadscaleUser/
+    # PreAuthKey flows). L6-proven required: without this the user reconcile
+    # dial times out. Was an explicit follow-up; closed by live evidence.
+    - fromEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: "headscale-operator"
+            k8s:io.kubernetes.pod.namespace: "flux-system"
+      toPorts:
+        - ports:
+            - port: "50443"
+              protocol: TCP
+  egress:
+    # DNS inherited via ccnp-global-dns-egress (ADR-037) — no per-workload block.
+    # 1. Outbound WAN access (update checks; DERP map fallback)
+    - toEntities:
+        - world
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
+    # 2. Kubernetes API server (L6-proven: apikey-manager sidecar reads/writes
+    # the api-key Secret via the in-cluster API; without this the CNP
+    # default-deny drops it and no key is ever created). Hubble proved the
+    # SYN leaves as node-IP:6443 with identity host (this datapath DNATs the
+    # 10.43.0.1 VIP to 192.168.100.239:6443 before the verdict): neither the
+    # reserved kube-apiserver entity nor toServices matched live. Entity-based
+    # host:6443 stays correct without hardcoding the node IP.
+    - toEntities:
+        - host
+      toPorts:
+        - ports:
+            - port: "6443"
+              protocol: TCP
+  # NOTE: the flux-system -> :50443 ingress rule above is live-proven required
+  # (HeadscaleUser/PreAuthKey reconcile dial times out without it).

@@ -44,4 +44,8 @@
 # labels selectors 
 - [ ] refactor `CiliumClusterwideNetworkPolicy` manifests to use namespace-prefixed `matchLabels` (ADR-0013)
 - I've been using just `equally-based` type (`matchLabels`)
+# cluster policy noise (hubble, 2026-10-10, L6 headscale — future worktrees, one per owner)
+- cilium agent `cilium-vl6km` ~3 restarts/hour (734 in 10d) — find why
+- pre-existing DENIEDs: cnpg-operator -> forgejo-db:8000, vmagent -> longhorn-manager:9500 — missing CNP rules in their own files?
+- flux check lies on operator-managed Flux (label selector) — document kubectl-CR inspection instead
 

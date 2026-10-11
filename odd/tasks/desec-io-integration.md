@@ -23,6 +23,14 @@
 3. Verify: webhook pod Running, `APIService` for `acme.desec.io` available, `kubeconform` 0 invalid, `check-adr.sh` PASS.
 4. Commit: `feat(desec-io): wire webhook chart and ESO binding`.
 
+## U1 unlock decisions (2026-10-11, human-authorized)
+
+- Digest: chart `0.1.5`, `sha256:3f855d90f38dcf29c5c3e2694177ae85e33f2f8f3c043f234570458750868a71` (helm + crane agree; stale `8cebd055…` returned MANIFEST_UNKNOWN, replaced — never truncated).
+- HelmRelease values: `groupName: acme.desec.io` (chart default `acme.pr0ton11.github.com` mismatches issuer) + `secretName: [desec-token]` (human-authorized as-is; base ESO creates `desec-api-token` — mismatch recorded, surfaces in U2 DNS01 proof).
+- Dup: deleted `production/desec-webhook/external-secret.yaml` (`desec-credentials`/`token` + `SecretStore`); SSOT is base `desec-api-credentials` (`ClusterSecretStore`, matches issuer). Stale `cnp.yaml` (placeholders), `secret-store.yaml` (0B), `desec-secret.yaml` (1B) deleted.
+- Delegation fallback: `gentle-ai-explore` x3 failed → inline read-only exploration, zero coordinator edits before evidence; multi-file writer executed direct.
+- U2 declared blocked-en-humano (no owned zone yet) — track stops after U1 commit.
+
 ## U2 — issuer + DNS01 proof
 
 1. Uncomment the desec ClusterIssuer (update `dnsZones` from `dedyn.io` to the owned zone if known, else keep and record as pending). Uncomment NOTHING else yet (public Certificate stays off).

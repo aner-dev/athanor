@@ -1,0 +1,35 @@
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: desec-webhook-hr
+  namespace: cert-manager
+spec:
+  targetNamespace: cert-manager
+  releaseName: desec-webhook
+  interval: 15m
+  chartRef:
+    kind: OCIRepository
+    name: desec-webhook-chart
+    namespace: flux-system
+
+  install:
+    crds: CreateReplace
+    remediation:
+      retries: 3
+  upgrade:
+    crds: CreateReplace
+    remediation:
+      retries: 3
+      remediateLastFailure: true
+      strategy: rollback
+
+  values:
+    # Must match the ClusterIssuer solver webhook groupName
+    # (chart default acme.pr0ton11.github.com does not match).
+    groupName: acme.desec.io
+    # Human-authorized as-is (U1 unlock 2026-10-11).
+    secretName:
+      - desec-token
+    certManager:
+      namespace: cert-manager
+      serviceAccountName: cert-manager

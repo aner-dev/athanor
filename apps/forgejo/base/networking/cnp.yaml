@@ -34,8 +34,6 @@ spec:
               protocol: TCP
 
     # 3. HTTP Traffic (UI/API) through Envoy/Gateway API
-    # PROBE empty-rule-deny (2026-10-11): regla explícita en vez de `- {}`.
-    # Si el 403 persiste igual, revertir: la causa está en otro lado.
     - fromEntities:
         - ingress
       toPorts:
@@ -44,18 +42,7 @@ spec:
               protocol: TCP
           rules:
             http:
-              - method: "GET"
-                path: "/.*"
-              - method: "POST"
-                path: "/.*"
-              - method: "PUT"
-                path: "/.*"
-              - method: "DELETE"
-                path: "/.*"
-              - method: "HEAD"
-                path: "/.*"
-              - method: "OPTIONS"
-                path: "/.*"
+              - {}
 
     # 4. Pure L4 SSH Traffic from World / Host LoadBalancer (2222 Forgejo SSH)
     - fromEntities:

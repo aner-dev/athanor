@@ -16,7 +16,7 @@ spec:
             k8s:io.kubernetes.pod.namespace: "kube-system"
       toPorts:
         - ports:
-            - port: "80"
+            - port: "8080"
               protocol: TCP
     # 2. Metrics scrape ingress from VictoriaMetrics Agent
     - fromEndpoints:
@@ -25,7 +25,7 @@ spec:
             io.cilium.k8s.namespace.labels.athanor.io/network-zone: "observability"
       toPorts:
         - ports:
-            - port: "80"
+            - port: "8080"
               protocol: TCP
     # 3. Direct alert forwarding from VictoriaMetrics Alertmanager / VMAlert
     - fromEndpoints:
@@ -34,10 +34,14 @@ spec:
             io.cilium.k8s.namespace.labels.athanor.io/network-zone: "observability"
       toPorts:
         - ports:
-            - port: "80"
+            - port: "8080"
               protocol: TCP
   egress:
-    # 1. Outbound WAN access for WebPush / External Push Services (DNS inherited via CCNP)
+    # DNS inherited via CCNP (ccnp-global-dns-egress) — not duplicated here.
+    # S3 attachments (rustfs:9000) inherited via CCNP
+    # ccnp-rustfs-s3-egress-contract, which selects this namespace via its
+    # `athanor.io/s3-client: "true"` label — not duplicated here.
+    # 1. Outbound WAN access for WebPush / External Push Services
     - toEntities:
         - world
       toPorts:

@@ -30,6 +30,7 @@
 - Dup: deleted `production/desec-webhook/external-secret.yaml` (`desec-credentials`/`token` + `SecretStore`); SSOT is base `desec-api-credentials` (`ClusterSecretStore`, matches issuer). Stale `cnp.yaml` (placeholders), `secret-store.yaml` (0B), `desec-secret.yaml` (1B) deleted.
 - Delegation fallback: `gentle-ai-explore` x3 failed → inline read-only exploration, zero coordinator edits before evidence; multi-file writer executed direct.
 - U2 declared blocked-en-humano (no owned zone yet) — track stops after U1 commit.
+- secretName verification (2026-10-11): chart 0.1.5 `values.yaml:3-6` says secretName is "the secret in which the deSEC API token is stored"; `templates/rbac.yaml:92-93` grants the webhook SA get/watch only on `resourceNames=.Values.secretName` ("It contains the token used to connect to deSEC"); live Role showed `resourceNames: [desec-token]` while the ESO creates `desec-api-token` and the issuer solver references it — mismatch real. Fixed to `[desec-api-token]` in follow-up commit.
 
 ## U2 — issuer + DNS01 proof
 

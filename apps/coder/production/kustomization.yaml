@@ -1,0 +1,6 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+# Coder not adopted into production (no namespace, no release).
+# Stub kept valid-but-empty so layer-05 builds green; fill with
+# `resources: [../base]` if/when prod adoption is decided.
+resources: []

@@ -113,3 +113,11 @@ The future integration is planned in `odd/tasks/blocky-headscale-integration.md`
 **Status (2026-10-11): integration in progress — webhook + ESO live per desec U1 (`odd/tasks/desec-io-integration.md`); issuer pending owned zone (`athanor.fyi` planned). Internal TLS still served by the OpenBao wildcard, untouched.**
 
 **Zone standard:** public names follow `<service>.athanor.<owned-zone>` delegated to deSEC; overlay (MagicDNS) names stay provider-free. `dedyn.io` new registrations are suspended upstream and were never used here (verified NXDOMAIN), so no existing name depends on it — switching zones later is a two-line change (`server_url` + issuer `dnsZones`).
+
+## Functionality: the `HeadscaleUser` email field
+
+**What it does:** in `HeadscaleUser` (`base/headscale-user.yaml`), `username` is the internal key that owns the registered nodes, `displayName` is cosmetic, and `email` is asserted metadata — surfaced in `headscale users list` / admin UI. Headscale never verifies it and sends no mail to it. Without OIDC it has zero functional effect. It becomes load-bearing in two contexts: (a) with OIDC, where the `email` claim maps login → user (auto-match/creation); (b) operationally, as the human contact behind key rotation, node approval, and ACL ownership.
+
+**Why one user is enough here:** every own device (phones, laptop, any Tailscale-capable TV client) enrolls as a *node* under the single `anerleon` user — extra users buy nothing for own hardware. Additional users only pay off as *isolation* between identities (guests, family with restricted ACLs), which additionally needs `policy.mode=database` + `acl_policy` (declared follow-up, not this phase). Devices that cannot run a Tailscale client at all (e.g. Roku OS) never join the tailnet — they consume services over LAN, and their isolation belongs at L2/L3 (dedicated VLAN + firewall + filtered DNS), never in tailnet ACLs. Hand-maintaining real emails in git would build a plaintext PII inventory with no consumer; at OIDC time the IdP becomes the email source of truth instead.
+
+**Decision (2026-10-11): dummy email stands for the single-user use case.** `aner@athanor.internal` (fictional internal domain) stays in `base/headscale-user.yaml`. No real address unless OIDC lands — then the claim-matching address is set in one commit. Never invent PII.

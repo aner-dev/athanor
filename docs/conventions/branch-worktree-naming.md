@@ -28,7 +28,9 @@
 ## Worktree rules (worktrunk + herdr)
 
 - Default `worktree-path` (sibling dirs, `{{ repo }}.{{ branch | sanitize }}`) stays. Never nest worktrees inside the repo — it pollutes Flux `kustomization` globs and `rg` results.
-- Base new work off `main` HEAD unless stacking (`--base=@`); stacked branches say so in the launch prompt.
+- The principal worktree stays on `main`; feature work lives in secondaries. `main` is just a ref any worktree *could* hold, so this is convention, not a Git imposition — it exists so the principal is always a predictable mirror of the default branch.
+- The agent never checks out a different branch inside the worktree it was given; it works where placed.
+- Base new work off `main` HEAD unless stacking (`--base=@`); stacked branches say so in the launch prompt. Stacked flow is parent-first: merge the parent to `main`, then `git rebase --onto main <old-parent> <child>`, then merge the child. Merging a child that still contains its parent's commits drags the parent's changes into `main` unreviewed — either merge the parent first or deliberately merge the parent *into* the child for a single joint review.
 - Parallel agent worktrees (herdr + gentle-shell long-term): set a marker (`wt config state marker set`) or `vars` owner per branch so `wt list` shows who runs where. Two orchestrators on overlapping paths is a collision, not parallelism.
 - Worktrunk owns worktrees (`switch/list/remove`). Closure goes via `tea` PR (push branch, open PR with template, green L2+L3, fresh-session review, `tea pr merge` or Forgejo UI, then `wt remove`). `wt merge` reserved for trivial single-commit docs exceptions with explicit justification in the PR body — never the default. Squash message follows Conventional Commits — branch slug SHOULD match the commit scope (`refine/victoriametrics` → `fix(observability): …`).
 - Delete the branch on merge (`remove.delete-branch` default). Stale branches are not archives — history lives in `main` + ADRs.

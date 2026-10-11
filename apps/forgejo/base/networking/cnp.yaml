@@ -34,14 +34,15 @@ spec:
               protocol: TCP
 
     # 3. HTTP Traffic (UI/API) through Envoy/Gateway API
-    # PROBE l4-only (2026-10-11): sin bloque `rules:` para ver si el 8
-    # deriva por vía L4. Revertir si no cambia el 403.
     - fromEntities:
         - ingress
       toPorts:
         - ports:
             - port: "3000"
               protocol: TCP
+          rules:
+            http:
+              - {}
 
     # 4. Pure L4 SSH Traffic from World / Host LoadBalancer (2222 Forgejo SSH)
     - fromEntities:

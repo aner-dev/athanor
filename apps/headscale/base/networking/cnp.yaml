@@ -40,25 +40,15 @@ spec:
             - port: "50443"
               protocol: TCP
   egress:
-    # 1. DNS Resolution via CoreDNS (mirrors ccnp-global-dns-egress per app mold)
-    - toEndpoints:
-        - matchLabels:
-            k8s-app: "kube-dns"
-            k8s:io.kubernetes.pod.namespace: "kube-system"
-      toPorts:
-        - ports:
-            - port: "53"
-              protocol: UDP
-            - port: "53"
-              protocol: TCP
-    # 2. Outbound WAN access (update checks; DERP map fallback)
+    # DNS inherited via ccnp-global-dns-egress (ADR-037) — no per-workload block.
+    # 1. Outbound WAN access (update checks; DERP map fallback)
     - toEntities:
         - world
       toPorts:
         - ports:
             - port: "443"
               protocol: TCP
-    # 3. Kubernetes API server (L6-proven: apikey-manager sidecar reads/writes
+    # 2. Kubernetes API server (L6-proven: apikey-manager sidecar reads/writes
     # the api-key Secret via the in-cluster API; without this the CNP
     # default-deny drops it and no key is ever created). Hubble proved the
     # SYN leaves as node-IP:6443 with identity host (this datapath DNATs the
@@ -71,5 +61,5 @@ spec:
         - ports:
             - port: "6443"
               protocol: TCP
-  # NOTE (L6 follow-up): operator gRPC (flux-system -> :50443 for HeadscaleUser/
-  # PreAuthKey reconcile) intentionally left out; verify live before adding a rule.
+  # NOTE: the flux-system -> :50443 ingress rule above is live-proven required
+  # (HeadscaleUser/PreAuthKey reconcile dial times out without it).

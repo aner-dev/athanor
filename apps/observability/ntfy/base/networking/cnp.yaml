@@ -39,8 +39,12 @@ spec:
   egress:
     # DNS inherited via CCNP (ccnp-global-dns-egress) — not duplicated here.
     # S3 attachments (rustfs:9000) inherited via CCNP
-    # ccnp-rustfs-s3-egress-contract, which selects this namespace via its
-    # `athanor.io/s3-client: "true"` label — not duplicated here.
+    # ccnp-rustfs-s3-egress-contract — NOT duplicated here. NOTE: that
+    # contract selects on BOTH the namespace label
+    # (`athanor.io/s3-client: "true"`, already on namespace.yaml) AND the
+    # pod-level label `athanor.io/requires-s3: "true"`, which ntfy pods do
+    # NOT carry yet. Benign today (S3 backend disabled in server.yaml);
+    # re-enabling attachments MUST add the pod-level label first.
     # 1. Outbound WAN access for WebPush / External Push Services
     - toEntities:
         - world

@@ -56,6 +56,8 @@ Start with [README](README.md), then [ADR-053](053-adr-lifecycle-standard.md) + 
 | [057](057-cilium-identity-matching-consolidation.md) | Consolidate Cilium Identity-Matching (022 → 061 + 040) | Proposed | Supersedes ADR-022; routes to 061 + 040 |
 | [061](061-cilium-peer-selector-standard.md) | Cilium Peer-Selector Standard (Short + Long) | Proposed | Supersedes ADR-025; dual standard + mTLS deferred |
 | [064](064-headscale-deployment-decisions.md) | Headscale Deployment Decisions (URL, Prefixes, No-OIDC-First) | Proposed | VPN-first access plane; defers OIDC + UDP relay |
+| [072](072-headplane-ui-deployment.md) | Headplane UI Deployment (Web Console for Headscale) | Accepted | Server-side console; read-only API-key mount; OIDC deferred |
+| [073](073-headplane-cookie-secret-eso.md) | Headplane Cookie Secret via ESO + OpenBao | Accepted | Partially supersedes ADR-072 §5; app-secret norm |
 | [069](069-runner-direct-service-bypass-gateway.md) | Runner Direct Service Bypass Gateway | Proposed | CI east-west off gateway; complements 011/026 |
 
 ## Storage / Longhorn
@@ -138,6 +140,7 @@ Bidirectional per ADR-053 §2 — each old ADR carries `Superseded by`, each new
 | ADR-025 (Namespace Selector Standard) | ADR-061 (Peer-Selector Standard) | 025 → 061: mandated `namespaceSelector` field does not exist in the CNP API; mTLS mandate unimplemented (deferred with criteria) |
 | ADR-020 (Metadata Lifecycle Governance) | ADR-058 (Label SSOT Consolidation) | 020 → 058: authority consolidated into ADR-045 (transformer/SSOT) + ADR-036 (`part-of` scope) |
 | ADR-034 (S3 Taxonomy, 2-bucket) | ADR-047 (Bucket Taxonomy Expansion, 4-bucket) | 034 → 047: back-reference added on ADR-034; forward `Supersedes` already on ADR-047 |
+| ADR-072 §5 (`cookie_secret` via SOPS) | ADR-073 (`cookie_secret` via ESO + OpenBao) | 072 §5 → 073: app-secret norm is ESO + OpenBao (5 sibling precedents); SOPS is bootstrap-layer per ADR-032 |
 
 Related-only chains (explicitly non-superseding, both/all sides stay live):
 

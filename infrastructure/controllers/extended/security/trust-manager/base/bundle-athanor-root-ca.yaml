@@ -9,7 +9,6 @@ spec:
         key: ca.crt
   target:
     secret:
-      name: athanor-homelab-root-ca-bundle
       key: ca.crt
     namespaceSelector:
       matchLabels:

@@ -1,6 +1,7 @@
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 namespace: flux-system
-resources:
-  - ./storage-classes/
-  - priority-classes.yaml
+# Content moved to layer-01 (crds/system/): storage-classes/ since 170da51,
+# priority-classes.yaml since b3c145e. Refs retired 2026-10-11 to unblock
+# layer-04-configs; remove this dir + parent wiring once confirmed empty.
+resources: []

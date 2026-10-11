@@ -54,7 +54,7 @@ ADR-037 (no DNS block) + ADR-040/061 (selector standard) + ADR-073
 ## Step 0 — reconcile inputs (do NOT skip)
 
 1. Stacked worktree on `feat/headscale` tip; record base hash. `git status --short`
-   must show ONLY the 7 scaffolding files (ADR-072/069, INDEX rows, this plan,
+   must show ONLY the 7 scaffolding files (ADR-072/073, INDEX rows, this plan,
    `apps/headplane/README.md`, 2 skills) plus the foreign untracked files inherited
    from the base (`headscale-closure.md`, `desec-io-integration.md`,
    `layer-04-storage-refs.md` — never touch them here). Anything else dirty → STOP.

@@ -36,6 +36,7 @@ Start with [README](README.md), then [ADR-053](053-adr-lifecycle-standard.md) + 
 | [066](066-crd-single-owner-lifecycle.md) | Every CRD Gets Exactly One Owner (Explicit Flux Lifecycle) | Accepted | No implicit defaults; layer-01 vs chart-owned split |
 | [072](072-kustomize-overlay-authoring-contract.md) | Kustomize Overlay Authoring Contract | Accepted | Supersedes ADR-003 |
 | [073](073-path-standardization-family.md) | Path Standardization Family | Proposed | Registry + future rule; awaits acceptance |
+| [074](074-monorepo-src-lane.md) | Monorepo src/ Lane for First-Party Apps | Proposed | Exception lane for app code; records topology/churn/OCI decisions |
 
 ## Networking / Cilium / Gateway / DNS
 

@@ -1,7 +1,7 @@
 # ADR-003: Use Kustomize Overlays for Environment Separation
 
 ## Status
-Accepted
+Superseded by ADR-072
 
 ## Context
 I want to have a layered separation in my deployments without unnecessary duplicating YAML code. 

@@ -4,7 +4,21 @@ kind: Kustomization
 
 # ./base/kustomization.yaml
 resources:
-  - ../base
+  - namespace.yaml
+  - repository-helm.yaml
+  - helm-release.yaml
+  - networking/cnp.yaml
+  - networking/reference-grant.yaml
+  - networking/route-http.yaml
+  - observability/alert-rules.yaml
+  - observability/probe.yaml
+  - observability/scrape-service.yaml
+  - security/external-secret.yaml
+  - storage/backup-pg.yaml
+  - storage/backup-s3.yaml
+  - storage/database-postgres.yaml
+  - storage/pvc.yaml
+  - storage/volume-snapshot.yaml
 
 labels:
   - includeSelectors: false # <- for immutable selectors gotcha (research & read about it to recap)

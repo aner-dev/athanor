@@ -24,7 +24,7 @@ Start with [README](README.md), then [ADR-053](053-adr-lifecycle-standard.md) + 
 | ADR | Title | Status | Notes |
 |-----|-------|--------|-------|
 | [001](001-repository-structure.md) | Repository Structure and GitOps Strategy | Proposed | History |
-| [003](003-use-kustomize-overlays-for-env-separation.md) | Kustomize Overlays for Env Separation | Accepted | — |
+| [003](003-use-kustomize-overlays-for-env-separation.md) | Kustomize Overlays for Env Separation | Superseded by ADR-072 | See chain § |
 | [010](010-fluxcd-orchestration-layers-architecture.md) | FluxCD Orchestration Layers (notes) | Proposed | Notes-only |
 | [014](014-separation-of-infrastructure-provisioning-and-kubernetes-workloads.md) | Separation of Provisioning and Workloads | Accepted | Tofu provisions, GitOps reconciles |
 | [030](030-flux-bootstrap-cluster-entrypoint.md) | Flux Bootstrap Cluster Entrypoint | Accepted | — |
@@ -34,6 +34,8 @@ Start with [README](README.md), then [ADR-053](053-adr-lifecycle-standard.md) + 
 | [038](038-fluxcd-helmrelease-targetNamespace-SOP.md) | HelmRelease targetNamespace SOP | Accepted | — |
 | [043](043-crds.md) | Helm-Managed CRD Lifecycle | Accepted | — |
 | [066](066-crd-single-owner-lifecycle.md) | Every CRD Gets Exactly One Owner (Explicit Flux Lifecycle) | Accepted | No implicit defaults; layer-01 vs chart-owned split |
+| [072](072-kustomize-overlay-authoring-contract.md) | Kustomize Overlay Authoring Contract | Accepted | Supersedes ADR-003 |
+| [073](073-path-standardization-family.md) | Path Standardization Family | Proposed | Registry + future rule; awaits acceptance |
 
 ## Networking / Cilium / Gateway / DNS
 

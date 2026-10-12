@@ -33,6 +33,7 @@ Rust CLI replacements for Unix 70s tools (search/edit/replace): `rg` (grep), `fd
 - **Cilium:** Namespace-prefixed matchLabels mandatory (ADR-040).
 - **Buckets:** 4-bucket taxonomy (`athanor-backups`, `athanor-vault`, `athanor-media`, `athanor-public`) (ADR-047).
 - **Paths:** Follow ADR-007 pathing convention for all IaC resources.
+- **Overlays:** `base/` is env-agnostic shape, `production/`/`staging/` hold env-only instantiating values. See `docs/conventions/kustomize-overlays.md` — read it before touching overlays.
 
 
 ## Operating Boundaries

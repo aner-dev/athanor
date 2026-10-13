@@ -3,7 +3,7 @@
 Server-side admin UI for the tailnet control plane
 (`tale/headplane`, MIT). Manages nodes, routes/exit nodes, users, pre-auth keys,
 ACLs, and DNS from the browser instead of the Headscale CLI.
-Decision record: `docs/adr/072-headplane-ui-deployment.md` (Accepted).
+Decision record: `docs/adr/077-headplane-ui-deployment.md` (Accepted).
 
 ## Architecture
 
@@ -24,7 +24,7 @@ Decision record: `docs/adr/072-headplane-ui-deployment.md` (Accepted).
 | Secret | Owner / lifecycle | Consumed as |
 |---|---|---|
 | `headscale-sample-api-key` | apikey-manager sidecar (creates, rotates; operator deletes on teardown) | Read-only volume mount → Headplane `api_key_path`. No ESO, no copy — a mount follows rotation without contesting ownership |
-| `headplane-cookie-secret` | ESO from Vault `secret/data/k8s/headplane/headplane` (user ceremony, `creationPolicy: Owner` — atuin mold, ADR-073) | `cookie_secret` / `cookie_secret_path` for web session encoding |
+| `headplane-cookie-secret` | ESO from Vault `secret/data/k8s/headplane/headplane` (user ceremony, `creationPolicy: Owner` — atuin mold, ADR-078) | `cookie_secret` / `cookie_secret_path` for web session encoding |
 
 ## Configuration
 

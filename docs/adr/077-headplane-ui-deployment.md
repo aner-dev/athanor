@@ -1,4 +1,4 @@
-# ADR-072: Headplane Web Console for Headscale
+# ADR-077: Headplane Web Console for Headscale
 
 ## Status
 
@@ -109,7 +109,7 @@ exposure is internal-first (ADR-064 §4); app secrets go SOPS (ADR-032).
   (gateway placement), [ADR-032](032-flux-sops-secret-management-and-decryption-strategy.md)
   (cookie secret via SOPS), [ADR-021](021-decoupled-global-issuer-and-workload-certificate-strategy.md)
   (endpoint TLS).
-- **Refined by:** [ADR-073](073-headplane-cookie-secret-eso.md) (§5 `cookie_secret`
+- **Refined by:** [ADR-078](078-headplane-cookie-secret-eso.md) (§5 `cookie_secret`
   vehicle SOPS → ESO + OpenBao; all other clauses unchanged).
 
 ## References

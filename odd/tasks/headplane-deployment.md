@@ -5,7 +5,7 @@
 Stacked because U2 molds (`apps/headscale/...`) and the scaffolding exist only in
 `feat/headscale`. Parallel-safe: no other track owns `apps/headplane/`.
 **Authorized by:** user 2026-10-11 (Headplane selected over headscale-admin/ui after
-web research; ADR-072 Accepted + `apps/headplane/README.md` design doc drafted in
+web research; ADR-077 Accepted + `apps/headplane/README.md` design doc drafted in
 `feat/headscale` as input — manifests are NOT there yet).
 **Launch gate:** Step 0 reconciled (stacked base + dependency state recorded). Proceed
 work-unit by work-unit; each greens its gates before the next starts.
@@ -28,10 +28,10 @@ phase (`:3478`/`:41641` + LB), `HeadscalePreAuthKey` migration, `AutoApprover` /
 `acl_policy` (`policy.mode=database` — follow-up), ANY ESO/management of
 `headscale-sample-api-key` (read-only mount only — U3 invariant), secret values
 (names only, never print). AGENTS.md + opencode.json untouched.
-**Reference:** ADR-072 (selection rule: stable semver, digest-pinned, never
+**Reference:** ADR-077 (selection rule: stable semver, digest-pinned, never
 `:latest`/pre-release; colocation in `headscale-system`; read-only key mount;
 internal-first); `apps/headplane/README.md` (arch, secrets table, config keys, ops);
-ADR-037 (no DNS block) + ADR-040/061 (selector standard) + ADR-073
+ADR-037 (no DNS block) + ADR-040/061 (selector standard) + ADR-078
 (cookie_secret via ESO) + ADR-026 (gateway placement).
 
 ## Skills to load before work
@@ -54,7 +54,7 @@ ADR-037 (no DNS block) + ADR-040/061 (selector standard) + ADR-073
 ## Step 0 — reconcile inputs (do NOT skip)
 
 1. Stacked worktree on `feat/headscale` tip; record base hash. `git status --short`
-   must show ONLY the 7 scaffolding files (ADR-072/073, INDEX rows, this plan,
+   must show ONLY the 7 scaffolding files (ADR-077/073, INDEX rows, this plan,
    `apps/headplane/README.md`, 2 skills) plus the foreign untracked files inherited
    from the base (`headscale-closure.md`, `desec-io-integration.md`,
    `layer-04-storage-refs.md` — never touch them here). Anything else dirty → STOP.
@@ -69,7 +69,7 @@ ADR-037 (no DNS block) + ADR-040/061 (selector standard) + ADR-073
      build green, but U3 L6 waits for headscale live; record as pending, do not
      improvise the control plane here.
    - Resolve the Headplane stable tag + digest from upstream at execution
-     (ADR-072 constrains the rule, not the tag — never copy a tag from this plan
+     (ADR-077 constrains the rule, not the tag — never copy a tag from this plan
      blindly).
    - Confirm live anchors: `headscale-sample-api-key` Secret key name, storage class
      `longhorn-strict-local` exists, internal gateway name/namespace/section.
@@ -110,7 +110,7 @@ ADR-037 (no DNS block) + ADR-040/061 (selector standard) + ADR-073
    `pvc.yaml` + `service.yaml` + `configmap.yaml` with `headscale.url`,
    `headscale.api_key_path`, `server.port: 3000`, NO oidc block) ONLY with the
    recorded Step-0 reason. `namespace.yaml` NOT needed either way (reuse
-   `headscale-system` — ADR-072 §3; do not create a second namespace to
+   `headscale-system` — ADR-077 §3; do not create a second namespace to
    "separate" the console). Probes are mandatory in both vehicles (real
    endpoints — never bare `enabled: true` theater). Config keys: `server.base_url`
    (public console URL, no `/admin` suffix), `server.cookie_secure: true` (TLS
@@ -183,7 +183,7 @@ ADR-037 (no DNS block) + ADR-040/061 (selector standard) + ADR-073
   stack); status showed exactly the 7 scaffolding files; layer-05 needs no
   clusters/ entry (`path: ./apps` wholesale); vehicle app-template via shared
   OCIRepository `flux-system/app-template` 3.7.3 (chart digest
-  `sha256:8c66ed23…6ec97ec`); ESO broad-read policy covers the ADR-073 path so
+  `sha256:8c66ed23…6ec97ec`); ESO broad-read policy covers the ADR-078 path so
   no tofu change needed; Vault ceremony done by human pre-U1 (path
   `secret/data/k8s/headplane/headplane`, property `cookie_secret`). Delegation
   fallback: 3 `gentle-ai-explore` scouts failed systemically (0 tool calls) —
@@ -197,7 +197,7 @@ ADR-037 (no DNS block) + ADR-040/061 (selector standard) + ADR-073
   exists to set; digest recorded in `helm-release.yaml` comment, tag exact.
   Precedent tag-only: atuin (`v18.3.0`), linkding, forgejo-runner (zero `digest`
   in their values). PR note: re-pin digest-in-values if a future app-template
-  adds an image digest key. ADR-072 untouched (rule stands, vehicle bounds it).
+  adds an image digest key. ADR-077 untouched (rule stands, vehicle bounds it).
 - U1 `1e2e13e`, U2 `ecaf4f4` (exact messages, no attribution, unpushed). U3:
   gates re-green (kubeconform 12/0, check-adr PASS, taxonomy PASS, kube-linter
   CLEAN; `check-scrape-labels.sh` FAIL pre-existing, zero `apps/headplane/`

@@ -21,9 +21,9 @@ Pedido explícito del usuario ("no quiero conflictos") + higiene de PRs. Los tre
 - ADR-053 §3: contenido de decisión intacto; solo identidad NNN + links.
 
 ## Checklist
-- [ ] T1 — Renames git mv 072→077, 073→078, 074→079 + títulos + links cruzados. Route: inline (scout delegado falló 2da vez, ver Rationale).
-- [ ] T2 — INDEX (3 filas + chain row) + refs externas. Route: inline.
-- [ ] T3 — Verificación: `check-adr.sh` verde + grep cero-stale (`ADR-07[234]`, slugs viejos) + mirror Engram. Route: inline.
+- [x] T1 — Renames git mv 072→077, 073→078, 074→079 + títulos + links cruzados. Route: inline (scout delegado falló 2da vez, ver Rationale).
+- [x] T2 — INDEX (3 filas + chain row) + refs externas. Route: inline.
+- [x] T3 — Verificación: `check-adr.sh` verde + grep cero-stale (`ADR-07[234]`, slugs viejos) + mirror Engram. Route: inline.
 
 ## Authorized scope
 - `docs/adr/077-*.md`, `078-*.md`, `079-*.md` (renames + líneas identidad/links); `docs/adr/INDEX.md` (filas + chain).
@@ -46,7 +46,9 @@ Pedido explícito del usuario ("no quiero conflictos") + higiene de PRs. Los tre
 - 2026-10-13: feature doc creado. Mapping completo. Next: T1 git mv.
 
 ## Verification evidence
-- (pendiente)
+- `scripts/check-adr.sh` → `PASS: all 6 checks hold over 74 ADR files (73 INDEX rows verified)`.
+- Stale grep `ADR-07[234]\b|07[234]-headplane|074-headscale` (excluye `.git`, `.codegraph` y este log de renombre) → cero hits.
+- `apps/headscale/README.md`: solo se tocaron los 3 strings `ADR-074→079`; el resto del diff es trabajo pre-existente del usuario (DERP, api_key) — ese archivo NO se commitea acá.
 
 ## Next step
 - Ejecutar T1.

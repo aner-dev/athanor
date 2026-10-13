@@ -1,4 +1,4 @@
-# ADR-074: Headscale Storage Strategy — SQLite over PostgreSQL
+# ADR-079: Headscale Storage Strategy — SQLite over PostgreSQL
 
 ## Status
 

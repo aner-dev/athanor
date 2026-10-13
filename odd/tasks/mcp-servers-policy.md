@@ -22,8 +22,8 @@ Evitar mutaciones por chat, exfiltración de secretos, bloat de contexto y drift
 - No `wt switch/merge`, no push/PR sin orden explícita.
 
 ## Checklist
-- [ ] T1 — Wire flux-operator-mcp --read-only (global). Route: inline (delegation intentada y fallida, ver Rationale).
-- [ ] T2 — Author ADR-075 + INDEX + check-adr.sh green. Route: inline (writer trigger fired, fallback por modelo no disponible).
+- [x] T1 — Wire flux-operator-mcp --read-only (global). Route: inline (delegation intentada y fallida, ver Rationale).
+- [x] T2 — Author ADR-075 + INDEX + check-adr.sh green. Route: inline (writer trigger fired, fallback por modelo no disponible).
 - [ ] T3 — Mirror Engram + resumen. Route: inline.
 
 ## Authorized scope
@@ -48,9 +48,11 @@ Evitar mutaciones por chat, exfiltración de secretos, bloat de contexto y drift
 
 ## Progress
 - 2026-10-13: feature doc creado. Base `ace2dfd [feat/headscale]`, `M apps/headscale/README.md` preservado. Next: T1 service restart + mcp add --global --read-only.
+- 2026-10-13: T1+T2 done (ver arriba). Pre-placement scan: 075 tomado por `fix/ci` (075-container-build-engine-buildah, committed) → renombrada a **076** (libre en los 11 worktrees), check verde. ADR-076 + INDEX sin commitear a propósito (no contaminar PR headscale).
 
 ## Verification evidence
-- (pendiente T1/T2 outputs)
+- T1: global `mcp.servers` keys now `[codegraph, engram, flux-operator-mcp]` (backup `/tmp/opencode/opencode.json.bak-mcp-075`). `kubectl config get-contexts` → `* athanor`. Binary smoke `serve --read-only --transport stdio </dev/null` EXIT 0. `opencode mcp list` still `Database is not empty and has no session table` (CLI 1.19.0 vs service schema skew, recorded in ADR-075 §Decision.5).
+- T2: `scripts/check-adr.sh` → `PASS: all 6 checks hold over 74 ADR files (73 INDEX rows verified)`.
 
 ## Next step
-- Ejecutar T1.
+- Ejecutar T3 (mirror Engram). Luego decidir placement: estos commits están en `feat/headscale` solo porque el worktree provisto lo exige; la ADR-075 + task pertenecen a rama docs propia — cherry-pick en sesión fresca.

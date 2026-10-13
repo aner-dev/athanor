@@ -17,10 +17,10 @@ Self-hosted Tailscale control plane for the homelab WireGuard mesh. Single repli
 | Block | Decision |
 |-------|----------|
 | `version: v0.28.0`, `replicas: 1` | Pinned single instance; fits the single-node cluster, no HA to operate |
-| `persistent_volume_claim` (5Gi, `longhorn`) | SQLite state survives pod rescheduling; deterministic size and class |
+| `persistent_volume_claim` (5Gi, `longhorn-strict-local`, Retain) | SQLite state survives pod rescheduling; deterministic size and class per ADR-074 |
 | `server_url: https://vpn.yourdomain.dedyn.io` | Public deSEC endpoint clients enroll against (swap the placeholder per environment) |
 | `listen_addr: 0.0.0.0:8080`, `grpc_listen_addr: 0.0.0.0:50443` + `grpc_allow_insecure: true` | Plaintext inside the cluster; Cilium Gateway owns the edge TLS boundary |
-| `database.type: sqlite` | Zero-operator backing store; sufficient for homelab scale |
+| `database.type: sqlite` | SQLite over PostgreSQL per ADR-074; WAL-safe file backup, no CNPG Cluster |
 | `derp.server` (region 999 `athanor-relay`, STUN `:3478`) | Embedded relay so NAT-blocked peers connect without leaving the cluster |
 | `dns` (`magic_dns: true`, `base_domain`) | Hostname-based node-to-node traffic instead of raw Tailscale IPs |
 | `api_key.auto_manage` (90d expiry, 10d rotation buffer) | Keys rotate before they lapse; no manual reissue |
@@ -90,6 +90,8 @@ The future integration is planned in `odd/tasks/blocky-headscale-integration.md`
 
 - ADR-045: Kustomize label SSOT and transformer boundary.
 - ADR-058: Label SSOT consolidation (supersedes ADR-020).
+- ADR-064: Headscale deployment decisions (URL, prefixes, no-OIDC-first).
+- ADR-074: Headscale storage strategy (SQLite over PostgreSQL, volume + backup contract).
 - `docs/conventions/label-placement-protocol.md`: governance vs. identity vs. functional layers.
 
 ## Configuration reference (operator v0.6.1)

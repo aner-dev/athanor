@@ -69,6 +69,7 @@ Start with [README](README.md), then [ADR-053](053-adr-lifecycle-standard.md) + 
 | [006](006-hybrid-storage-approach.md) | Hybrid Secret Management Approach | Deprecated | Dual status + evaporated Vault context |
 | [012](012-longhorn-storage-bind-mount.md) | Longhorn Storage Bind Mount | Accepted | — |
 | [023](023-dedicated-longhorn-storage-class-for-postgresql-cnpg.md) | Dedicated Longhorn Class for CNPG | Accepted | — |
+| [074](074-headscale-storage-sqlite-over-postgres.md) | Headscale Storage Strategy (SQLite over PostgreSQL) | Proposed | Closes ADR-064 storage gap; no CNPG for headscale |
 
 ## S3 / RustFS
 

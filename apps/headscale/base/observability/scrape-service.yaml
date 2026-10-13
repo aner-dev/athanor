@@ -1,0 +1,39 @@
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMServiceScrape
+metadata:
+  name: headscale-scrape
+  namespace: headscale-system
+  labels:
+    athanor.io/scrape-target: service
+spec:
+  selector:
+    # Selects the Endpoints of the hand-owned headscale Service (built labels
+    # proven via `kustomize build apps/headscale/base` — transformer injects
+    # app.kubernetes.io/*, NOT the bare `app:` key other molds use).
+    matchLabels:
+      app.kubernetes.io/name: headscale
+  endpoints:
+    - port: metrics # Named port on the Service spec (operator fills :9090 listener)
+      path: /metrics
+      interval: 30s
+      # --- SERVICE DISCOVERY RELABELING ---
+      relabelConfigs:
+        # 1. ENFORCE THE JOB NAME:
+        - targetLabel: job
+          replacement: headscale
+          action: replace
+
+        - sourceLabels: [__meta_kubernetes_pod_name]
+          targetLabel: instance
+          action: replace
+
+        - sourceLabels: [__meta_kubernetes_namespace]
+          targetLabel: kubernetes_namespace
+          action: replace
+
+      # --- STAGE 2: METRIC RELABELING ---
+      metricRelabelConfigs:
+        # Drop high-cardinality Go/Prometheus internal metrics
+        - sourceLabels: [__name__]
+          regex: "^(go|promhttp|net_http_).*$"
+          action: drop

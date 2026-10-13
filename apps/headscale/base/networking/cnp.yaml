@@ -28,6 +28,17 @@ spec:
         - ports:
             - port: "8080"
               protocol: TCP
+    # 4. Observability scraping (vmagent in the observability zone -> :9090).
+    # Mold: linkding-cnp scraper lane (zone peer, NOT app-pinned — scrapers
+    # rotate; the zone trust boundary owns this). metrics_listen_addr is
+    # operator-filled (0.0.0.0:9090) and stays private to the cluster.
+    - fromEndpoints:
+        - matchLabels:
+            io.cilium.k8s.namespace.labels.athanor.io/network-zone: "observability"
+      toPorts:
+        - ports:
+            - port: "9090"
+              protocol: TCP
     # 3. Operator gRPC reconcile (flux-system -> :50443 for HeadscaleUser/
     # PreAuthKey flows). L6-proven required: without this the user reconcile
     # dial times out. Was an explicit follow-up; closed by live evidence.

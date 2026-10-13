@@ -23,8 +23,8 @@ Evitar mutaciones por chat, exfiltración de secretos, bloat de contexto y drift
 
 ## Checklist
 - [x] T1 — Wire flux-operator-mcp --read-only (global). Route: inline (delegation intentada y fallida, ver Rationale).
-- [x] T2 — Author ADR-075 + INDEX + check-adr.sh green. Route: inline (writer trigger fired, fallback por modelo no disponible).
-- [ ] T3 — Mirror Engram + resumen. Route: inline.
+- [x] T2 — Author ADR-076 (ex-075, renombrada por colisión con fix/ci) + INDEX + check-adr.sh green. Route: inline (writer trigger fired, fallback por modelo no disponible).
+- [x] T3 — Mirror Engram + commit ordenado en worktree. Route: inline.
 
 ## Authorized scope
 - T1: `~/.config/opencode/opencode.json` solo vía `opencode mcp add/list`, `~/.kube/config` solo lectura. Cero archivos del repo.

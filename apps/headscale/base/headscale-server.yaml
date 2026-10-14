@@ -58,6 +58,12 @@ spec:
       # demands dns.nameservers.global (fatal boot error). Nodes keep local DNS,
       # MagicDNS layers tailnet names on top. Revisit with split-DNS if needed.
       override_local_dns: false
+    # ACL enforcement source (database mode REQUIRED for the operator-pushed
+    # policy below: SetPolicy API only exists in database-mode. Absence of any
+    # policy block means allow-all by default — this flips the tailnet to
+    # default-deny least-privilege. Zero nodes enrolled today: zero lockout risk.
+    policy:
+      mode: database
 
   # Automatic operator API-key management (admin API access — distinct from
   # node pre-auth keys; no OIDC per ADR-064 §3).
@@ -72,3 +78,24 @@ spec:
     secret_name: headscale-sample-api-key # Explicit bind: operator default is <headscale-name>-api-key
     expiration: "2160h" # API key expires in 90 days (2160 hours)
     rotation_buffer: "240h" # Rotate 10 days (240 hours) before expiration
+
+  # Least-privilege tailnet policy, pushed by the operator via SetPolicy
+  # (needs config.policy.mode=database above). Operator merges tag_owners (+
+  # any HeadscaleAutoApprover entries) on top of the inline base before
+  # pushing. Strict JSON in `inline` (no comments/trailing commas) so it stays
+  # `jq`-validatable. Users referenced as `username@` (no IdP: email claims
+  # don't exist yet; OIDC day remaps to claim addresses). No `ssh:` rules
+  # (deferred per PAM verdict), no exit-node grants (no exit node exists).
+  acl_policy:
+    tag_owners:
+      "tag:server":
+        - group:admins
+    inline: |
+      {
+        "groups": {"group:admins": ["anerleon@"]},
+        "acls": [
+          {"action": "accept", "src": ["group:admins"], "dst": ["*"], "ports": ["*:*"]},
+          {"action": "accept", "src": ["anerleon@"], "dst": ["tag:server"], "ports": ["tag:server:22"]},
+          {"action": "accept", "src": ["group:admins", "anerleon@"], "dst": ["tag:server"], "ports": ["tag:server:4533", "tag:server:8096"]}
+        ]
+      }

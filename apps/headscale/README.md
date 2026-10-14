@@ -151,6 +151,14 @@ This workload ships zero `ExternalSecret` objects, deliberately — not an omiss
 
 The single future exception: OIDC `client_secret` arrives via ESO + OpenBao the day an issuer lands (classic direction, classic vehicle). Until then, adding an ExternalSecret here would be either a fight (api-key) or a no-op (pre-auth). This refines ADR-064 §5 ("everything via ESO") for operator-owned rotation realities.
 
+## Tailscale PAM / SSH: not for this homelab (agreed 2026-10-14)
+
+PAM here means identity-aware SSH without static keys (node-key auth, policy-driven `ssh:` rules, check-mode re-auth, session recording for audit). Verdict: NO. Single full-trust human, no auditors, no compliance, no second identity — there is no consumer for check mode (needs an IdP, absent) or recording (needs log infra, absent). LAN SSH with keys already works. Cheapest future step if keyless own-device SSH is ever wanted: basic Tailscale SSH (`tailscale set --ssh` + `accept` rule once `policy.mode=database` exists) — no recording, no check, no PAM. Revisit recording/check-mode only alongside an IdP and a non-trust identity. Headscale `ssh`-policy support to be verified against the pinned version at implementation time, not before.
+
+## ACL: least-privilege via database policy (landed 2026-10-14)
+
+Previous model: allow-all by absence (no `policy` block = no enforcement). Current: `config.policy.mode: database` + operator-pushed `acl_policy` (tag ownership + inline base, merged server-side). Shape: `group:admins` (today: `anerleon@`) reaches everything; personal SSH `:22` and media (`:4533`/`:8096`) target `tag:server`; everything else default-deny. Users are `username@` references (no IdP claims yet — remap on OIDC day). Extension points, all deferred: second human identity (additive groups, no rework), `ssh:` rules (PAM verdict), exit-node grants (no exit node), AutoApprover objects (no tagged fleet). Rollback: drop `acl_policy` + remove `policy.mode` → allow-all restored; kubectl/exec recovery never traverses the tailnet.
+
 ## References
 
 - ADR-045: Kustomize label SSOT and transformer boundary.

@@ -52,7 +52,16 @@ Patch `.opencode/skills/workload-decision-review/SKILL.md`: new census row *"Met
 - [x] B decided + recorded (ports: keep all-ports; selector premise falsified live → ns-only fix)
 - [x] Live proof pasted (user shell)
 - [x] C skill patch + static green
-- [ ] D two commits (ids recorded here)
+- [x] D commits (ids recorded here)
+
+## Commits (no push, no attribution)
+
+- `ac7341b` fix(cilium): open vmagent egress for namespace-gated service scrapes (+ ingress ns-only fix, + `:8429` from live miss)
+- `2b4fb49` fix(observability): remove orphaned local-path service scrape
+- `0dabcf0` docs(skills): encode RED-plane scrape census from CCNP egress fix
+- `4e2f508` feat(tests): standardize netshoot probing with observability matrix
+- `4ab823d` docs(conventions): define semver and 0.x handling for the cluster
+- `14e472d` feat(security): draft read-only observer identity for agents (ADR-080, renumbered — 075/076-079 taken)
 
 ## Evidence (2026-10-14)
 
@@ -65,3 +74,4 @@ Patch `.opencode/skills/workload-decision-review/SKILL.md`: new census row *"Met
 - Live 2026-10-14 10:45 (user shell, POST both-fixes apply): `hubble observe --verdict DROPPED --from-namespace victoriametrics --from-label app.kubernetes.io/name=vmagent -f` clean for ~2 minutes, zero flows. Egress 1c + ingress ns-only gate VERIFIED live (negative proof). Positive proof (vmagent `/targets` UP per job) still pending user paste.
 - Live 2026-10-14 10:49 (user shell, `curl localhost:8429/targets`): **vmalert:8080 UP** (979 samples after 278 historic fails) — previously-dead service scrape PROVEN UP, acceptance criterion met. vmsingle:8429 DOWN `connection refused` = L4 reachable, nothing listening (chart/Service port mismatch, NOT policy — workload layer, out of scope; 8429 pin stays for vmagent self UP). longhorn:9500 DOWN `404` = L4 reachable, wrong path `/v1/metrics` (scrape object fix, out of scope). cnpg probe DOWN DNS (`blackbox-exporter...svc` NXDOMAIN — separate issue). Multiple `0/0` jobs (cert-manager, external-secrets, rustfs, flux-operator, cilium, hubble, reloader, openbao-transit, blackbox) = discovery-plane gaps (selector matches nothing), pre-existing, out of scope. Verdict: POLICY LAYER TRANSPARENT — all remaining DOWNs are workload/discovery, none are drops.
 - F (scope amendment, user-authorized 2026-10-14): net-probe standard — `docs/conventions/netshoot-probe-standard.md` (identity rule, naming, lifecycle, signals, prohibitions) + `.opencode/skills/net-probe/SKILL.md` v0.1.0 + smoke matrix section D (vmagent-identity ALLOWs `:8080`/`:9500`/`:8428`, outsider DENY). Static: `bash -n` OK; shellcheck unavailable in sandbox (mise/sops env gap, unrelated). Matrix live run pending user shell (post-merge; asserts require reconciled lanes).
+- Known issues for review (pre-existing, untouched, NOT regressions): `forgejo-scrape` failed 36d (missing Secret `forgejo-metrics-token` — needs own ESO ceremony, separate workstream); cnpg probe DOWN DNS (`blackbox-exporter...svc` NXDOMAIN); vmsingle:8429 refused (chart port mismatch); longhorn:9500 404 (wrong scrape path); multiple `0/0` discovery gaps; `local-path-provisioner-scrape` still live in cluster until merge reconciles its deletion.

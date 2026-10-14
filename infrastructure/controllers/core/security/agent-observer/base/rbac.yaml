@@ -1,6 +1,6 @@
 # agent-observer — read-only observer identity for AI agent sessions.
 #
-# DRAFT (ADR-075 Proposed): ServiceAccount + least-privilege ClusterRole +
+# DRAFT (ADR-080 Proposed): ServiceAccount + least-privilege ClusterRole +
 # binding. Grants get/list ONLY (never watch/exec/portforward/secrets).
 # Reconcile wiring into the Flux layer tree is an explicit follow-up —
 # this base is intentionally not yet referenced by any Kustomization above it.

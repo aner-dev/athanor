@@ -1,4 +1,4 @@
-# Agent Observer Credential (ADR-075)
+# Agent Observer Credential (ADR-080)
 
 How a human hands an AI agent session read-only eyes without admin hands.
 The credential is per-session, expiring, and NEVER enters the repo.

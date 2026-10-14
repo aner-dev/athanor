@@ -1,0 +1,30 @@
+apiVersion: "cilium.io/v2"
+kind: CiliumNetworkPolicy
+metadata:
+  name: headscale-operator-cnp
+  namespace: headscale-operator
+spec:
+  description: "Dedicated least-privilege policy for the headscale-operator controller (own namespace, own policy). Probes + kube API via ccnp-infra-controllers In-list; scrapes (:8443) via ccnp-metrics-target-ingress (ns metrics-scrape label); DNS via ccnp-global-dns-egress. Sole explicit lane: gRPC to headscale :50443 (vacates flux-operator-cnp :50443 egress; headscale-cnp ingress ns-pin flip ships in Step C)."
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: "headscale-operator"
+  egress:
+    # DNS inherited via ccnp-global-dns-egress (ADR-037) — no per-workload block.
+    # Kube API (host/kube-apiserver :10250/:6443/:443) + probe ingress
+    # (host/health :8081) inherited via ccnp-infra-controllers
+    # (headscale-operator in its In-list) — not duplicated here.
+    # 1. Headscale gRPC reconcile (was flux-operator-cnp :50443 egress lane;
+    # operator dials headscale pods on :50443 — without this the user
+    # reconcile dial times out, L6-proven on the headscale-cnp side).
+    - toEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: "headscale"
+            k8s:io.kubernetes.pod.namespace: "headscale-system"
+      toPorts:
+        - ports:
+            - port: "50443"
+              protocol: TCP
+  # NOTE: no ingress stanzas — probe ingress (host/health :8081) arrives via
+  # ccnp-infra-controllers and scrape ingress (:8443) via
+  # ccnp-metrics-target-ingress; Cilium unions all selecting policies, so
+  # those CCNP allows hold alongside this CNP.

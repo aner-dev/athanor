@@ -5,7 +5,7 @@ metadata:
   name: headscale-operator
   namespace: flux-system
 spec:
-  targetNamespace: flux-system
+  targetNamespace: headscale-operator
   interval: 1h
   # OCI chart via chartRef (cilium/flux-operator mold). Old-style
   # chart.spec.sourceRef cannot reference OCIRepository (pinned schema

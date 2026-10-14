@@ -47,6 +47,8 @@ Rust CLI replacements for Unix 70s tools (search/edit/replace): `rg` (grep), `fd
 - **ODD delegation is size-routed, not default.** Direct mode (no scouts): task touches ≤2 areas, or is recall/status/orientation, or the task file is <~20 lines. Full coordinator + parallel scouts only when: 3+ areas involved, unknown codebase region, or the task file explicitly mandates it. Orientation/recall questions NEVER spawn subagents — answer with `git log`, `git status`, and `git worktree list` (`git orient` alias).
 - **ODD tasks ship with delegation + committed base.** Every `odd/tasks/*.md` that mandates full delegation carries an explicit sub-agent delegation mandate (coordinator synthesizes, scouts explore). Hard gate: coordinator writes ZERO edits before parallel scouts return file:line evidence — scouts return evidence only, coordinator synthesizes. Commit the task plus its normative files (ADRs, skills) to `main` BEFORE any worktree branches from it — an uncommitted task breaks Step 0. Exception: agent MAY commit a new `odd/tasks/*.md` as a single-file conventional commit (no push) immediately after drafting it.
 - **Worktree closure: fresh session, PR before merge.** When a worktree reports ready, open a NEW session (never reuse the ODD execution session) for the review: PR readiness, gaps, plan compliance. Merge from a `tea` PR, not with local `wt merge`.
+- **Git integration gate:** no-upstream/private → rebase allowed; pushed/shared/`main` → merge only, never rewrite. See `docs/conventions/update-strategy.md` rule 4.
+- Before ANY branch rebase, merge, or force-push, declare "private" or "shared", show `git rev-parse @{u}` output as evidence, and cite the rule. No evidence → no operation.
 
 
 ## References

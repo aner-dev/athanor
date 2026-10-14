@@ -15,13 +15,20 @@
 #   enabled (it assumes an open cluster). This matrix is the production
 #   practice instead: a handful of targeted allow/deny probes.
 #
-# MATRIX (8 asserts, 6 ephemeral pods):
+# MATRIX (12 asserts, 9 ephemeral pods):
 #   A. Global DNS (ccnp-global-dns-egress): nslookup ALLOWED in every ns.
 #   B. Zero-trust default-deny: cross-ns curl to rustfs:9000 DENIED from
 #      unlabeled (default) and s3-client-ns-but-unlabeled-pod (victoriametrics).
 #   C. S3 contract (ccnp-rustfs-s3-access, dual conjunct ns s3-client AND pod
 #      requires-s3, both directions, :9000/TCP): forgejo probe WITH the pod
 #      label ALLOWED; same ns WITHOUT the pod label DENIED.
+#   D. Observability gate (ccnp-vmagent-egress lane 1c + ns-only
+#      ccnp-metrics-target-ingress, pinned ports): vmagent-identity probe
+#      (app.kubernetes.io/name=vmagent in victoriametrics — test-only identity
+#      borrow, see docs/conventions/netshoot-probe-standard.md) ALLOWED to
+#      vmalert :8080, longhorn-backend :9500 (404 counts: L4 open, path is a
+#      workload bug), vmsingle :8428; unlabeled default-ns probe DENIED to
+#      longhorn :9500 (ingress still excludes non-vmagent sources).
 #
 # EXPECTED SIGNALS:
 #   ALLOWED = command exit 0 (any HTTP response counts — even 4xx proves L4).
@@ -199,6 +206,30 @@ main() {
   # covers it; kept as the named contract assert).
   assert_deny "s3-deny/victoriametrics-ns-only" \
     "victoriametrics" "" "" "${s3_cmd[@]}"
+
+  # D. Observability gate: vmagent-identity probe borrows the exact
+  # endpointSelector of ccnp-vmagent-egress (app.kubernetes.io/name=vmagent
+  # in victoriametrics). Test-only: carries no scrape-target label so VMAgent
+  # never selects it; --rm removes it. Ports are the pinned lane-1c set;
+  # any HTTP code counts (even 404 proves L4 — see standard).
+  local vmagent_labels="app.kubernetes.io/name=vmagent"
+  local vmalert_cmd=(curl -s -m "${CURL_MAX_TIME}" -o /dev/null
+    -w 'http=%{http_code}\n' "http://vmalert-central-vmalert.victoriametrics.svc.cluster.local:8080/metrics")
+  local longhorn_cmd=(curl -s -m "${CURL_MAX_TIME}" -o /dev/null
+    -w 'http=%{http_code}\n' "http://longhorn-backend.longhorn-system.svc.cluster.local:9500/v1/metrics")
+  local vmsingle_cmd=(curl -s -m "${CURL_MAX_TIME}" -o /dev/null
+    -w 'http=%{http_code}\n' "http://vmsingle-athanor-metrics-db.victoriametrics.svc.cluster.local:8428/metrics")
+  assert_allow "obs-allow/vmagent->vmalert-8080" \
+    "victoriametrics" "${vmagent_labels}" "" "${vmalert_cmd[@]}"
+  assert_allow "obs-allow/vmagent->longhorn-9500" \
+    "victoriametrics" "${vmagent_labels}" "" "${longhorn_cmd[@]}"
+  assert_allow "obs-allow/vmagent->vmsingle-8428" \
+    "victoriametrics" "${vmagent_labels}" "" "${vmsingle_cmd[@]}"
+  # Unlabeled outsider stays denied: proves the ingress gate still excludes
+  # non-vmagent sources (denied at egress baseline too — defense in depth,
+  # named for what it guards, not for what it isolates).
+  assert_deny "obs-deny/default->longhorn-9500" \
+    "default" "" "" "${longhorn_cmd[@]}"
 
   log "==== result: PASS=${PASS} FAIL=${FAIL} ===="
   if [[ "${FAIL}" -gt 0 ]]; then

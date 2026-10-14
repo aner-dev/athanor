@@ -25,6 +25,9 @@ If Step 0 contradicts the review (e.g. egress already fixed on main), STOP and r
 
 Weigh: current all-ports (simple, matches single-owner doctrine) vs pinned `:9090`-style (least-privilege, more churn per new exporter). Record verdict + reason in this doc. No change is an acceptable outcome — but it must be explicit, not omitted.
 
+**Verdict (2026-10-14, in-session): KEEP all-ports ingress — no change.**
+Reason: (1) live exporters listen on heterogeneous ports (`9090` app default, `9402` trust-manager/cert-manager, `9115` blackbox, `9100` node) — a `:9090` pin would keep `:9402` targets network-dead and create churn per new exporter; (2) source identity is already pinned (vmagent/blackbox pods) and the target set is label-gated, so the marginal least-privilege gain doesn't pay the churn; (3) symmetric with egress lanes 1a/1b/1c, all port-open — pinning one side while the other stays open is theater. Revisit only if a new exporter introduces a sensitive non-metrics port on a scraped pod.
+
 ## C — skill harvest (after A is live-proven, never before)
 
 Patch `.opencode/skills/workload-decision-review/SKILL.md`: new census row *"Metrics reachability (RED plane)?"* — CCNP-covered-via-label → lane per-workload PROHIBITED (record CCNP owner + live-proof gate); uncovered → namespace label preferred, interim lane only with convergence follow-up. Document RED (`metrics-scrape` ns = reachability) vs discovery (`scrape-target` objects = VMAgent selection) split + the 1b fail-closed gotcha (headscale `b502fa2` as case study: green static, dead network). Mandatory live-proof gate for scrape verdicts (target UP / no hubble drops) + provenance (live vs cached).
@@ -43,9 +46,16 @@ Patch `.opencode/skills/workload-decision-review/SKILL.md`: new census row *"Met
 
 ## Progress
 
-- [ ] Step 0 re-verified on main
-- [ ] A implemented + static green
-- [ ] B decided + recorded
+- [x] Step 0 re-verified on main
+- [x] A implemented + static green
+- [x] B decided + recorded
 - [ ] Live proof pasted (user shell)
 - [ ] C skill patch + static green
 - [ ] D two commits (ids recorded here)
+
+## Evidence (2026-10-14)
+
+- Step 0: CCNP lanes 1a/1b/ingress unchanged vs review (`ccnp-infra-observability-baseline.yaml:16-29,97-108` pre-edit); `scrape-target` only on VMScrape objects + CNPG `pod` carrier (`apps/forgejo/base/storage/database-postgres.yaml:37`); `metrics-scrape` ns census = 20+ labeled namespaces (linkding, blocky, blocky-ui, longhorn, forgejo, forgejo-runner, velero, headscale-operator, openbao, cloudnative-pg, rustfs, cert-manager, blackbox-exporter, external-secrets, flux-operator, keda, node-exporter, atlas, atuin, victoriametrics, ntfy, kube-system); headscale-system NOT labeled (convergence follow-up, out of scope).
+- A: new lane 1c at `ccnp-infra-observability-baseline.yaml:31-54` (post-edit). Port scope per user steer 2026-10-14 (granular, KEDA excluded): pinned toPorts `3000, 4000, 8080, 8200, 8888, 9000, 9090, 9402, 9500` — each resolved scrape-port-name → numeric: blocky `http`→4000 (helm-release.yaml:92-93), rustfs `s3-api`→9000 (cnp.yaml:17), openbao `http`→8200 (helm-release.yaml:101-102), external-secrets `metrics`→8080 (helm-release.yaml:114-117), ntfy `http`→8080, atuin `http`→8888, linkding `http`→9090, stakater `http-metrics`→9090 (service.port), trust-manager `metrics`→9402 (scrape comment), forgejo/blocky-ui `http`→3000; upstream-default tier: cert-manager→9402, cnpg→8080, longhorn `manager`→9500 (README range 9500-9600, single-port pin). EXCLUDED: 9187 (no VMServiceScrape consumer — CNPG rides pod lane 1a), flux-operator `http` numeric + local-path `metrics` existence (unresolved, need live discovery; no lane opened for them).
+- Static: cilium production overlay builds green; kubeconform strict exit 0; kube-linter zero errors new AND baseline (zero NEW); `check-namespaces.sh` exit 0 (23 namespaces); `check-scrape-labels.sh` exit 1 BOTH new and baseline with identical 18 pre-existing probe-lane findings (order-only diff); `check-adr.sh` exit 1 byte-identical to baseline (3 pre-existing problems).
+- B: keep all-ports ingress (reason above).

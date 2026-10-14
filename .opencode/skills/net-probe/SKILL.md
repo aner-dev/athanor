@@ -31,9 +31,12 @@ as the authority; never invents probe shapes.
   `dbg-*` naming for ad-hoc. No committed probe manifests; matrix-worthy
   asserts go into `tests/network/zero-trust-smoke.sh` section D (observability)
   or a new section with the same `assert_allow`/`assert_deny` shapes.
-- **Live-only, user shell.** Probes run where kubeconfig lives (never the
-  sandbox, never CI blind). The skill emits exact commands for the user;
-  it never claims results it didn't observe.
+- **Reads run live by the agent, pod creation stays user-shell.** The agent
+  runs read-only live commands itself (`kubectl get/describe/logs`,
+  `hubble observe`, port-forwards); it never claims results it didn't
+  observe. Creating test pods (`kubectl run`, ephemeral or not) is a live
+  mutation and stays in the user shell — the skill emits exact commands
+  for those.
 - **Prohibitions inherit the standard.** No privileged, no hostNetwork without
   explicit authorization, no secrets in argv, no workload-label spoofing
   outside the documented vmagent-identity borrow.
@@ -58,7 +61,9 @@ Record which of the three — they route to different owners.
 
 1. Load the standard + the current smoke matrix before proposing any probe.
 2. State what identity the probe carries and which verdict it discriminates.
-3. Emit exact user-shell commands (never run cluster reads from the sandbox).
+3. Run read-only live commands directly (get/describe/logs, hubble,
+   port-forwards); emit exact user-shell commands for test-pod creation
+   (`kubectl run` is a live mutation).
 4. On results: verdict + evidence + owner (policy → `design-cilium-policy`,
    workload → owning skill, discovery → scrape owner). Genuine unknowns go
    back to the parent as open questions.

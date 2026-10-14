@@ -1,4 +1,4 @@
-# ADR-073: Headplane Cookie Secret via ESO + OpenBao
+# ADR-078: Headplane Cookie Secret via ESO + OpenBao
 
 ## Status
 
@@ -10,7 +10,7 @@ Accepted
 
 ## Context
 
-ADR-072 §5 put Headplane's `cookie_secret` (web session encoding) in SOPS, citing
+ADR-077 §5 put Headplane's `cookie_secret` (web session encoding) in SOPS, citing
 ADR-032. A pre-flight census (2026-10-11) shows that citation is mis-scoped:
 
 - The app-layer norm is ESO + OpenBao: all 5 sibling apps (`linkding`, `forgejo`,
@@ -26,7 +26,7 @@ ADR-032. A pre-flight census (2026-10-11) shows that citation is mis-scoped:
   and Headplane's current and future secrets fall in the same family.
 
 The API-key Secret is unaffected: it stays operator-owned with a read-only mount
-(ADR-072 §§3–4 stand unchanged).
+(ADR-077 §§3–4 stand unchanged).
 
 ## Decision
 
@@ -38,8 +38,8 @@ The API-key Secret is unaffected: it stays operator-owned with a read-only mount
    (dual-mode: exactly one of the two, never both).
 3. Future OIDC `client_secret` — and any further Headplane-owned secret — follows
    the same vehicle with no new decision needed.
-4. This record supersedes ADR-072 §5 only (SOPS → ESO + OpenBao); every other
-   ADR-072 clause stands.
+4. This record supersedes ADR-077 §5 only (SOPS → ESO + OpenBao); every other
+   ADR-077 clause stands.
 
 ## Consequences
 
@@ -57,7 +57,7 @@ The API-key Secret is unaffected: it stays operator-owned with a read-only mount
 
 ## Related ADRs
 
-- **Supersedes:** [ADR-072](072-headplane-ui-deployment.md) §5 only
+- **Supersedes:** [ADR-077](077-headplane-ui-deployment.md) §5 only
   (`cookie_secret` vehicle SOPS → ESO + OpenBao).
 - **Constrained by:** [ADR-064](064-headscale-deployment-decisions.md) §5
   (ESO + OpenBao family rule),

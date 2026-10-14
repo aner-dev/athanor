@@ -104,6 +104,15 @@ checksum = "sha256:2a4e0ce4988554e39e66135f3e6894434e7c8629fb173f40bc4e160dbc7f3
 url = "https://github.com/itaysk/kubectl-neat/releases/download/v2.0.4/kubectl-neat_linux_amd64.tar.gz"
 url_api = "https://api.github.com/repos/itaysk/kubectl-neat/releases/assets/179203183"
 
+[[tools."aqua:tailscale/tailscale"]]
+version = "1.104.1"
+backend = "aqua:tailscale/tailscale"
+specifiers = ["1.104.1"]
+
+[tools."aqua:tailscale/tailscale"."platforms.linux-x64"]
+checksum = "blake3:a00a4cc3d84aa6c05ba7da8a9328bc10252857dab64eaabf30674e09d7e218ef"
+url = "https://pkgs.tailscale.com/stable/tailscale_1.104.1_amd64.tgz"
+
 [[tools.atuin]]
 version = "18.23.0"
 backend = "aqua:atuinsh/atuin"
@@ -360,6 +369,7 @@ repository_ids = { repository = "1078528927" }
 version = "1.38.0"
 backend = "pypi:yamllint"
 specifiers = ["1.38.0"]
+uv = { path = ".mise/locks/yamllint/1.38.0", digest = "sha256:af271f8d0d39747d142387504cc3b50022b013f245f5b3c0bf26e1aac0dadb98" }
 
 [[tools.yazi]]
 version = "26.1.22"

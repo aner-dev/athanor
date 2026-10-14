@@ -8,6 +8,7 @@ resources:
   - headscale-server.yaml
   - headscale-user.yaml
   - service.yaml
+  - observability/scrape-service.yaml
   - networking/
 
 labels:

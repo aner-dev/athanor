@@ -115,5 +115,5 @@ Experimental: 1st use = headplane follow-up decisions. Promote to stable on the
 - Storage SSOT: `infrastructure/crds/system/storage-classes/storage-classes.yaml`,
   `infrastructure/crds/system/priority-classes.yaml`
 - ADR-037 (DNS), ADR-040/061 (selectors), ADR-048 (secret paths), ADR-047/052
-  (buckets/backups), ADR-064 §5 + ADR-072/073 (secret family + precedent),
+  (buckets/backups), ADR-064 §5 + ADR-077/078 (secret family + precedent),
   ADR-032 (SOPS boundary).

@@ -57,6 +57,8 @@ create/edit/close/merge).
 | Wrong repo resolved from `$PWD` | Pin it: `--repo owner/name` or `--remote forgejo` | `tea pulls list --repo <owner>/<name>` |
 | Endpoint `tea` has no subcommand for | `tea api` with `{owner}`/`{repo}` placeholders | See Execution Steps §5 |
 | Auth broke (403/401) | Check login status, not the token value | `tea logins status` (names only) |
+| Cut/tag a release with files | `--tag` + repeatable `--asset`, notes via `--note-file` | `tea releases create v1.2.0 --note-file notes.md -a dist/app.tar.gz` |
+| CI broke on Forgejo | Filter runs, then read the job log | `tea actions runs list --status failure --branch main`, `tea actions runs logs <id>` |
 
 ## Execution Steps
 
@@ -87,6 +89,21 @@ create/edit/close/merge).
    flags. Create side: `tea labels create` (`--name/--color/--description/
    --file`), `tea milestones create` (`--title/--description/--deadline/
    --expires/--state`).
+7. **Cut releases.** `tea releases create [<tag>]` — verified flags: `--tag`
+   (Gitea creates the tag if missing), `--target` (branch/commit, defaults to
+   the repo default branch), `--title/-t`, `--note/-n`, `--note-file/-f`
+   (file wins over `--note`; prefer the file for long notes, same doctrine as
+   `--description-file`), `--draft/-d`, `--prerelease/-p`, `--asset/-a
+   <file>` (repeatable). Read side: `tea releases list`. Post-hoc assets:
+   `tea releases assets create/list/delete`.
+8. **Follow Actions runs.** `tea actions runs list` filters: `--status`
+   (`success|failure|pending|queued|in_progress|skipped|canceled`),
+   `--branch`, `--event`, `--actor`, `--since/--until`, plus
+   `--page/--limit`. Detail: `tea actions runs view <run-id>`; logs:
+   `tea actions runs logs <run-id> [--job <id>] [--follow/-f]` (`--follow`
+   needs an in-progress job); cancel: `tea actions runs delete <run-id>`.
+9. **Shape JSON with jq.** Prefer `tea ... -o json | jq ...` over scraping
+   human tables in scripts (`jq` pinned in `mise.toml`).
 
 ## Output Contract
 

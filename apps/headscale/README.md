@@ -16,7 +16,7 @@ Self-hosted Tailscale control plane for the homelab WireGuard mesh. Single repli
 
 | Block | Decision |
 |-------|----------|
-| `version: v0.28.0`, `replicas: 1` | Pinned single instance; fits the single-node cluster, no HA to operate |
+| `version: v0.29.4`, `replicas: 1` | Pinned single instance; fits the single-node cluster, no HA to operate |
 | `persistent_volume_claim` (5Gi, `longhorn-strict-local`, Retain) | SQLite state survives pod rescheduling; deterministic size and class per ADR-079 |
 | `server_url: https://vpn.athanor.local` | LAN-first interim (no TLD yet): Blocky resolves it to the internal-gateway VIP with the OpenBao wildcard; public deSEC name per ADR-064 §1 when the zone lands |
 | `listen_addr: 0.0.0.0:8080`, `grpc_listen_addr: 0.0.0.0:50443` + `grpc_allow_insecure: true` | Plaintext inside the cluster; Cilium Gateway owns the edge TLS boundary |

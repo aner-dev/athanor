@@ -38,9 +38,11 @@ connection refused). Root cause is upstream, not our wiring —
 `cmd/main.go` defaults `--metrics-bind-address` to `"0"` (disabled) and the
 chart's default `args:` (`--leader-elect --health-probe-bind-address=:8081`)
 never sets it; `metrics.enabled: true` only renders the port + Service.
-Enable path (follow-up, own track — chart-values behavior change):
-append `--metrics-bind-address=:8443` to HR `values.args` (keep the other
-two flags), then add the `VMServiceScrape`. Note upstream defaults to
-secure serving with authn/authz, so the scrape needs either RBAC + bearer
-token or `--metrics-secure=false`. Upstream also ships `grafana/`
+Enable path lives in the follow-up track
+`odd/tasks/headscale-operator-metrics.md` (upstream issue
+`infradohq/headscale-operator#133`): append `--metrics-bind-address=:8443`
+to HR `values.args` (keep the other two flags), then add the
+`VMServiceScrape`. Note upstream defaults to secure serving with
+authn/authz, so the scrape needs either RBAC + bearer token or
+`--metrics-secure=false`. Upstream also ships `grafana/`
 dashboards worth evaluating in that track.

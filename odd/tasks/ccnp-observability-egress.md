@@ -64,6 +64,7 @@ Patch `.opencode/skills/workload-decision-review/SKILL.md`: new census row *"Met
 - `0aefa04` docs(odd): record known issues for review
 - `2378319` fix(security): correct stale ADR-075 refs to 080
 - `1d564ac` fix(cilium): add 8428 vmsingle scrape port to lane 1c
+- `58553f6` fix(cilium): disambiguate 8428/8429 lane 1c comments (review nit — both lines claimed self-scrape `http`)
 - DROPPED from this branch by rebase 2026-10-14: `4ab823d` docs(conventions) versioning.md → cherry-picked as `c77730e` on branch `docs/cluster-versioning` (no push, PR propia). Rebase: `git rebase --onto 4e2f508 4ab823d` — no new commit, SHAs above are post-rebase.
 
 ## Evidence (2026-10-14)

@@ -14,8 +14,12 @@ spec:
     storage_class_name: longhorn-strict-local
 
   config:
-    # ADR-064 §1: public deSEC endpoint (placeholder replaced per deploy task B)
-    server_url: https://vpn.athanor.dedyn.io
+    # LAN-first interim (2026-10-13): no owned TLD yet, so the public deSEC
+    # endpoint from ADR-064 §1 stays pending. vpn.athanor.local already
+    # resolves via Blocky to the internal-gateway VIP and serves the OpenBao
+    # wildcard; clients must use Blocky DNS + trust the OpenBao CA. Flip back
+    # to the public zone name when the TLD lands.
+    server_url: https://vpn.athanor.local
     listen_addr: 0.0.0.0:8080
     grpc_listen_addr: 0.0.0.0:50443
     grpc_allow_insecure: true # Safe: Cilium Gateway handles the edge TLS boundary
@@ -55,7 +59,8 @@ spec:
       # MagicDNS layers tailnet names on top. Revisit with split-DNS if needed.
       override_local_dns: false
 
-  # Automatic API key management (ADR-064 §3: pre-auth keys, no OIDC).
+  # Automatic operator API-key management (admin API access — distinct from
+  # node pre-auth keys; no OIDC per ADR-064 §3).
   # The apikey-manager sidecar owns this secret end-to-end (creates without
   # ownerReference, operator deletes it on teardown): no ESO binding, or ESO
   # would fight rotation. Rotation material stays out-of-band (Vault ceremony).

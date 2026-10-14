@@ -60,6 +60,8 @@ Load `references/validation.md` and run the validation steps:
 
 Report the validation results explicitly.
 
+- **Definition of Done:** a networking implementation is not done until the `net-probe` skill's live test battery runs green — load that skill before declaring completion.
+
 ## Phase 4: Review mode (CONDITIONAL — if the task is to review an existing CNP)
 
 If the user's task is to review an existing policy rather than author a new one:

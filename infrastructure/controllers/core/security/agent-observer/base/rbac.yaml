@@ -1,0 +1,64 @@
+# agent-observer — read-only observer identity for AI agent sessions.
+#
+# DRAFT (ADR-080 Proposed): ServiceAccount + least-privilege ClusterRole +
+# binding. Grants get/list ONLY (never watch/exec/portforward/secrets).
+# Reconcile wiring into the Flux layer tree is an explicit follow-up —
+# this base is intentionally not yet referenced by any Kustomization above it.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: agent-observer
+  namespace: kube-system
+  labels:
+    app.kubernetes.io/name: "agent-observer"
+    app.kubernetes.io/component: "security-policy"
+    athanor.io/network-zone: "infra"
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: agent-observer-reader
+  labels:
+    app.kubernetes.io/name: "agent-observer"
+    app.kubernetes.io/component: "security-policy"
+spec:
+  rules:
+    # Core topology (no proxy subresources — those are hands, not eyes).
+    - apiGroups: [""]
+      resources: ["pods", "services", "endpoints", "namespaces", "nodes"]
+      verbs: ["get", "list"]
+    # Persistent storage state (read-only).
+    - apiGroups: [""]
+      resources: ["persistentvolumeclaims", "persistentvolumes"]
+      verbs: ["get", "list"]
+    # VictoriaMetrics discovery objects (what the agent verifies).
+    - apiGroups: ["operator.victoriametrics.com"]
+      resources: ["vmservicescrape", "vmpodscrape", "vmprobe", "vmnodescrape"]
+      verbs: ["get", "list"]
+    # Cilium policy reads (cached-fallback replacement for live reads).
+    - apiGroups: ["cilium.io"]
+      resources: ["ciliumclusterwidenetworkpolicies", "ciliumnetworkpolicies"]
+      verbs: ["get", "list"]
+    # Flux reconciliation state (did it converge?).
+    - apiGroups: ["helm.toolkit.fluxcd.io"]
+      resources: ["helmreleases"]
+      verbs: ["get", "list"]
+    - apiGroups: ["kustomize.toolkit.fluxcd.io"]
+      resources: ["kustomizations"]
+      verbs: ["get", "list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: agent-observer-reader
+  labels:
+    app.kubernetes.io/name: "agent-observer"
+    app.kubernetes.io/component: "security-policy"
+subjects:
+  - kind: ServiceAccount
+    name: agent-observer
+    namespace: kube-system
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: agent-observer-reader

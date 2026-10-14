@@ -36,6 +36,7 @@ Start with [README](README.md), then [ADR-053](053-adr-lifecycle-standard.md) + 
 | [066](066-crd-single-owner-lifecycle.md) | Every CRD Gets Exactly One Owner (Explicit Flux Lifecycle) | Accepted | No implicit defaults; layer-01 vs chart-owned split |
 | [072](072-kustomize-overlay-authoring-contract.md) | Kustomize Overlay Authoring Contract | Accepted | Supersedes ADR-003 |
 | [073](073-path-standardization-family.md) | Path Standardization Family | Proposed | Registry + future rule; awaits acceptance |
+| [074](074-monorepo-src-lane.md) | Monorepo src/ Lane for First-Party Apps | Proposed | Exception lane for app code; records topology/churn/OCI decisions |
 
 ## Networking / Cilium / Gateway / DNS
 
@@ -97,6 +98,7 @@ Start with [README](README.md), then [ADR-053](053-adr-lifecycle-standard.md) + 
 | [048](048-openbao-secrets-path-standardization.md) | Namespace Isolation for KVv2 Paths | Accepted | Truncated tail — see audit report |
 | [059](059-openbao-dr-divergence-reconciliation.md) | Reconcile OpenBao DR Divergence (033 ↔ 039) | Proposed | Related-only; no supersession |
 | [070](070-trust-manager-bundle-distribution-internal-ca-trust.md) | Trust Manager Bundle Distribution for Internal CA Trust | Proposed | Automates CA distribution to Forgejo Runner via trust-manager Bundle |
+| [080](080-agent-observer-read-only-access.md) | Read-Only Observer Identity for AI Agents | Proposed | Eyes-without-hands RBAC; per-session bound tokens |
 
 ## Observability
 

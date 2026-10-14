@@ -28,6 +28,55 @@ spec:
         - matchLabels:
             athanor.io/scrape-target: "service"
 
+    # 1c. In-Cluster Service Scrapes via Namespace Gate (RED plane).
+    # The ingress side (ccnp-metrics-target-ingress) already gates on the
+    # canonical long key below; the egress side had NO symmetric lane, so
+    # service scrapes in labeled namespaces were network-dead despite
+    # healthy VMAgent discovery. toPorts pinned per-consumer (granular by
+    # user steer 2026-10-14; KEDA excluded — workload being removed):
+    # 3000 forgejo/blocky-ui, 4000 blocky, 8080 ntfy/external-secrets/cnpg,
+    # 8200 openbao, 8888 atuin, 9000 rustfs, 9090 linkding/stakater/headscale,
+    # 9402 trust-manager/cert-manager, 9500 longhorn-manager.
+    # 8428 vmsingle query/write/metrics (remoteWrite target
+    # vmagent-metrics-collector.yaml:59, vmalert datasource, smoke D probe
+    # at :8428/metrics; lane 4 already allows it for remote-write, this
+    # lane adds scrapes).
+    # 8429 vmagent self-metrics (targets page) + vmsingle snapshot admin
+    # (metrics-backup.yaml snapshot URLs); live-proven 2026-10-14 — hubble
+    # showed vmagent→vmsingle:8429 DROPPED pre-fix.
+    # 9187 EXCLUDED: no VMServiceScrape consumes it (CNPG rides pod lane 1a).
+    # Unresolved (no lane opened, need live discovery): flux-operator `http`
+    # numeric, local-path `metrics` existence (chart may expose none).
+    - toEndpoints:
+        - matchExpressions:
+            - key: io.cilium.k8s.namespace.labels.athanor.io/metrics-scrape
+              operator: In
+              values: ["true"]
+      toPorts:
+        - ports:
+            - port: "3000"
+              protocol: TCP
+            - port: "4000"
+              protocol: TCP
+            - port: "8080"
+              protocol: TCP
+            - port: "8200"
+              protocol: TCP
+            - port: "8428"
+              protocol: TCP
+            - port: "8429"
+              protocol: TCP
+            - port: "8888"
+              protocol: TCP
+            - port: "9000"
+              protocol: TCP
+            - port: "9090"
+              protocol: TCP
+            - port: "9402"
+              protocol: TCP
+            - port: "9500"
+              protocol: TCP
+
     # 2. Blackbox Exporter Scrape Trigger Endpoint
     - toEndpoints:
         - matchLabels:
@@ -85,12 +134,14 @@ spec:
   description: "Baseline ingress permission for in-cluster workloads to receive scrapes from VMAgent or probes from Blackbox Exporter."
   endpointSelector:
     matchExpressions:
-      # Option 1: Pod-level label
-      - key: athanor.io/scrape-target
-        operator: In
-        values: ["pod"]
-      # Option 2: Namespace-level inherited label (canonical long form —
-      # see contract §7: the pre-fix variant matches nothing)
+      # Single RED-plane gate (2026-10-14): namespace opt-in via the canonical
+      # long form. Previously this ANDed a pod-level label with the ns label,
+      # which selected exactly one pod cluster-wide (forgejo-db) and left the
+      # whole service-scrape fleet ingress-dead despite healthy egress — live
+      # proven via hubble Policy-denied drops post-1c-apply. No second label:
+      # source identity (vmagent/blackbox) + egress port pins already bound
+      # the blast radius; a 4th gate on the same pods adds onboarding friction
+      # with zero new security. Namespaces opt in by carrying the label.
       - key: io.cilium.k8s.namespace.labels.athanor.io/metrics-scrape
         operator: In
         values: ["true"]

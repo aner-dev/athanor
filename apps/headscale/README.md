@@ -159,6 +159,24 @@ PAM here means identity-aware SSH without static keys (node-key auth, policy-dri
 
 Previous model: allow-all by absence (no `policy` block = no enforcement). Current: `config.policy.mode: database` + operator-pushed `acl_policy` (tag ownership + inline base, merged server-side). Shape: `group:admins` (today: `anerleon@`) reaches everything; personal SSH `:22` and media (`:4533`/`:8096`) target `tag:server`; everything else default-deny. Users are `username@` references (no IdP claims yet — remap on OIDC day). Extension points, all deferred: second human identity (additive groups, no rework), `ssh:` rules (PAM verdict), exit-node grants (no exit node), AutoApprover objects (no tagged fleet). Rollback: drop `acl_policy` + remove `policy.mode` → allow-all restored; kubectl/exec recovery never traverses the tailnet.
 
+## Backup & restore runbook (manual, event-driven)
+
+The database mutates only on enroll / key rotation / policy change — so backups run on those events (plus monthly), not on a schedule. No automation exists yet (Velero-kopia and Longhorn recurring are separate pending tracks); this runbook is the coverage until they land.
+
+**0. Probe.** `kubectl -n headscale-system exec sts/headscale-sample -c headscale -- which sqlite3`. If absent, skip to step 4 (Longhorn snapshot path) and file the gap — do NOT install packages into the operator pod.
+
+**1. WAL-safe copy (in-pod).** `kubectl -n headscale-system exec sts/headscale-sample -c headscale -- sqlite3 /var/lib/headscale/db.sqlite ".backup '/tmp/db-backup.sqlite'"`. Never `tar`/`cp` the live file — WAL mode makes hot file copies corruptible.
+
+**2. Extract + verify.** `kubectl -n headscale-system cp headscale-system/headscale-sample-0:/tmp/db-backup.sqlite ./db-backup-YYYY-MM-DD.sqlite` then `sqlite3 ./db-backup-*.sqlite "PRAGMA integrity_check;"` (must print `ok`) and bundle `db-backup + noise_private.key + derp_server_private.key` (never the live keys — copy the same way). Archive mode `0600`.
+
+**3. Encrypt + push off-node.** `age -r <AGE_RECIPIENT> -o headscale-backup-YYYY-MM-DD.tar.gz.age <bundle>` then upload to `s3://athanor-backups/headscale/` (same RustFS endpoint/credentials pattern as forgejo backups; credentials via ceremony, never in this doc). Verify the object exists; delete local plaintext. `<AGE_RECIPIENT>` is a TODO — set your backup public key here.
+
+**4. No-sqlite3 fallback.** Take a Longhorn snapshot of the headscale volume (UI/API) — crash-consistent; SQLite replays WAL on open. Weaker than `.backup` (no integrity proof), acceptable interim.
+
+**Restore drill (required, not optional — untested backup is a wish).** After first enrollment: `kubectl -n headscale-system scale sts/headscale-sample --replicas=0`, restore files into the volume, scale back, verify `headscale nodes list` + enroll still works. Manual scale persists until next Flux reconcile — note it, don't fear it.
+
+**Not covered:** point-in-time recovery (snapshots are coarse — accepted per ADR-079 triggers).
+
 ## References
 
 - ADR-045: Kustomize label SSOT and transformer boundary.

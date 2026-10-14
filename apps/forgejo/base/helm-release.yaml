@@ -64,6 +64,11 @@ spec:
             secretKeyRef:
               name: forgejo-credentials
               key: FORGEJO__SECURITY__SECRET_KEY
+        - name: FORGEJO__METRICS__TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: forgejo-metrics-token
+              key: token
 
     # deployment strategy
     strategy:
@@ -356,7 +361,7 @@ spec:
 
       # -- Observability & Metrics --
       metrics:
-        enabled: false
+        enabled: true
         serviceMonitor:
           enabled: false
           namespace: ""

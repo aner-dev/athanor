@@ -41,9 +41,9 @@ create/edit/close/merge).
   branches to `forgejo`; resolve tea context with `--remote forgejo` when the
   checkout is ambiguous.
 - **Use plural subcommand forms.** `tea issues`, `tea pulls`, `tea labels`,
-  `tea milestones`. Singular nested help does not resolve (`tea issue create
-  --help` errors); the working help form is `tea <plural> <subcommand> -h`
-  (e.g. `tea pulls create -h`).
+  `tea milestones`. Prefer plural forms (`tea <plural> <subcommand> -h`,
+  e.g. `tea pulls create -h`); singular aliases resolve help but scripts use
+  the plural for consistency.
 - **Token redaction.** Print login *names* only (`athanor`, `local`,
   `codeberg`). Never print token values, never `grep` secrets out of
   `$XDG_CONFIG_HOME/tea`, never paste tokens into PR bodies or logs.

@@ -35,10 +35,10 @@ push the branch to the `forgejo` remote first, then create the PR.
   `docs/`, `pilot/`, `chore/`. The squash-merge message follows Conventional
   Commits and the branch slug SHOULD match the commit scope. Never invent a
   new prefix without amending the convention.
-- **Use plural forms.** `tea pulls ...` everywhere: only the plural resolves
-  nested help (`tea pulls create -h` works; `tea issue create --help`
-  errors). `tea pr` / `tea pull` execute as aliases, but scripts should use
-  the plural for consistency.
+- **Use plural forms.** `tea pulls ...` everywhere: prefer plural forms
+  (`tea <plural> <subcommand> -h`, e.g. `tea pulls create -h`); singular
+  aliases resolve help but scripts use the plural for consistency.
+  `tea pr` / `tea pull` execute as aliases.
 - **Out of scope — do not document here:** wiki, SSH-keys, webhooks,
   time-tracking, org-labels. (They exist as `tea` entities but belong to
   other skills.)

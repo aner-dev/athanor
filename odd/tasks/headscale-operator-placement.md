@@ -1,6 +1,7 @@
 # ODD: Headscale operator to dedicated namespace + own policy
 
 **Route:** delegated-direct (writer trigger: HR edit + new CNP + README + task doc span 2 areas: `infrastructure/.../headscale-operator/`, `apps/headscale/` lane flip). Coordinator plans/verifies/owns live migration; bounded writer for YAML only.
+**Route note 2026-10-14:** writer trigger fired for Step A but runtime denied subagent (`permission.rejected`) — proceeded inline as documented fallback; no parallel writers used.
 **Authorized by:** user 2026-10-14 (status quo indefensible: every controller owns its namespace + policy; inherited flux-system privilege is convenience, not architecture).
 **Launch gate:** scoped-gate — builds green + zero NEW failures vs baseline. Live migration steps run ONLY with user present (controller downtime window) — sandbox never touches live uninstall.
 **TDD:** disabled (manifests). Verification = static + live step-by-step with rollback checkpoint before EACH mutating step.
@@ -44,7 +45,13 @@
 
 ## Progress
 
-- [ ] Step 0 restarts cause + labels + inventory
-- [ ] A static green
+- [x] Step 0 restarts cause + labels + inventory (2026-10-14 live: pod controller-manager-f5bd657d799lw Running, 7 restarts lastState Terminated Reason Unknown/255 — NOT OOMKilled, Events none → inconclusive, no memory-pressure evidence; limits 500m/128Mi req 10m/64Mi; probes :8081 /healthz+readyz, metrics :8443; HR storageNamespace flux-system v1; 4 CRDs headscale.infrado.cloud; CRs: 1 Headscale headscale-sample + 1 HeadscaleUser platform-owner — blast radius mínimo; scoped builds PASS, global FAILs pre-existing)
+- [x] A static green (2026-10-14: new base/networking/cnp.yaml sole :50443 egress lane; ns s3-client removed; ccnp-infra-controllers In-list +headscale-operator per authorized scope expansion; scoped builds + check-namespaces + kubeconform PASS)
 - [ ] B moved + adopted (checkpoint id recorded)
 - [ ] C flipped + scraped + documented
+
+## Step 0 findings (live 2026-10-14)
+
+- Crash cause: inconclusive (no OOMKilled, no Events; patrón ~24h + exit 255 sugiere causa node-level, no evidencia para tuning aquí — follow-up fuera de scope).
+- Labels: zone infra KEEP, metrics-scrape true KEEP (canonical, funcional), s3-client true REMOVE (huérfano).
+- Gap: ccnp-infra-controllers In-list sin headscale-operator → pendiente decisión de scope.

@@ -22,6 +22,7 @@ spec:
           - external-secrets
           - keda
           - flux-system
+          - headscale-operator
           - cnpg-system
           - longhorn-system
           - velero

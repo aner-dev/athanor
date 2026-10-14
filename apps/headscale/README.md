@@ -177,6 +177,22 @@ The database mutates only on enroll / key rotation / policy change — so backup
 
 **Not covered:** point-in-time recovery (snapshots are coarse — accepted per ADR-079 triggers).
 
+## Client scope & onboarding (agreed 2026-10-14)
+
+- **Scope: Linux + Android only.** Windows and iOS are explicitly out — no such devices exist here. TV-class devices (Roku OS) never join the tailnet; they consume over LAN.
+- **Version doctrine: last-10 releases, no pinned floor.** Upstream supports the trailing window on every OS; old clients lose capabilities rather than hitting a magic number. Update via channel (mise pin for Linux mgmt hosts, store updates on phones) instead of pinning a minimum.
+- **Distribution:** Linux via mise (`aqua:tailscale/tailscale`, exact pin in `mise.toml`); Android via F-Droid (`com.tailscale.ipn`) or Play — either store works, neither changes TLS trust. F-Droid flags a Tracking anti-feature (vendor debug logs): review sharing/analytics settings on install.
+- **Enroll flows:** Linux headless `tailscale up --login-server <URL> --auth-key <KEY>` (interactive without key); Android fully in-app (⋮ → Accounts → alternate server + auth key).
+- **Prerequisite that matters:** Android requires a publicly-trusted `server_url` (user CAs ignored — tailscale#8085). LAN `.local` + private CA works for Linux with a trust anchor only. Decision: buy the TLD (deSEC track) to unlock phone enrollment off-LAN; `server_url` flips back to the public name when the zone lands.
+
+## Security posture & future considerations (agreed 2026-10-14)
+
+- **Edge TLS, plaintext inside — by design.** Envoy terminates (OpenBao wildcard today, LE via deSEC when the TLD lands); in-cluster gRPC/HTTP run `insecure` per ADR-019 (no app-layer mTLS anywhere). Cilium transparent encryption is explicitly off (useless on a single node).
+- **gRPC `:50443` threat split.** Unauthorized *connect* is blocked (operator-only CNP lane + default-deny). Passive *sniffing* is theoretically open (plaintext on the wire) but requires node compromise — at which point etcd and all Secrets are already owned. Marginal risk ≈ 0 today; the two threats must stay reasoned about separately.
+- **API key hygiene.** Sidecar-owned, 90d/10d rotation, Secret-mounted read-only, values never in git. Watch log output (a printed bearer lives up to 90 days).
+- **No rate limiting — deliberately.** Single user + internal-only + default-deny = nobody to throttle; DERP DoS mitigation is protocol-inherent (cookies). Revisit with public exposure (Envoy rate-limit filter becomes a phase requirement, not debt).
+- **Reopen triggers:** second cluster node (pod traffic crosses LAN in clear Geneve → revisit CNI encryption or TLS); public control-plane exposure (rate limiting + external audit surface); non-trust identity (check-mode/SSH story).
+
 ## References
 
 - ADR-045: Kustomize label SSOT and transformer boundary.

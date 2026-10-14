@@ -37,11 +37,13 @@ spec:
     # 3000 forgejo/blocky-ui, 4000 blocky, 8080 ntfy/external-secrets/cnpg,
     # 8200 openbao, 8888 atuin, 9000 rustfs, 9090 linkding/stakater/headscale,
     # 9402 trust-manager/cert-manager, 9500 longhorn-manager.
-    # 8428 vmsingle http (query/write/metrics — self-scrape `port: http`
-    # → 8428; same Service DNS also serves :8429 snapshot admin; lane 4
-    # allows :8428 for remote-write, this lane allows it for scrapes).
-    # 8429 vmsingle/vmagent self-metrics: live-proven 2026-10-14, hubble showed
-    # vmagent→vmsingle:8429 DROPPED (self-scrape port `http` = 8429).
+    # 8428 vmsingle query/write/metrics (remoteWrite target
+    # vmagent-metrics-collector.yaml:59, vmalert datasource, smoke D probe
+    # at :8428/metrics; lane 4 already allows it for remote-write, this
+    # lane adds scrapes).
+    # 8429 vmagent self-metrics (targets page) + vmsingle snapshot admin
+    # (metrics-backup.yaml snapshot URLs); live-proven 2026-10-14 — hubble
+    # showed vmagent→vmsingle:8429 DROPPED pre-fix.
     # 9187 EXCLUDED: no VMServiceScrape consumes it (CNPG rides pod lane 1a).
     # Unresolved (no lane opened, need live discovery): flux-operator `http`
     # numeric, local-path `metrics` existence (chart may expose none).

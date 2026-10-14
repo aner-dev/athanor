@@ -4,7 +4,7 @@ description: "Trigger: new workload decisions, storage class choice, priority cl
 license: Apache-2.0
 metadata:
   author: "aner"
-  version: "0.2.0"
+  version: "0.3.0"
   status: experimental
   tags: "onboarding,census,storage,secrets,observability,cilium,read-only"
 ---
@@ -46,6 +46,7 @@ Feeds `design-cilium-policy`, `app-template-workload`, `namespace-contract`,
 | DNS egress block? | ADR-037 + `ccnp-global-dns-egress` present? | NEVER per-workload (inherited via CCNP) |
 | CNP peers + selector lanes? | Live/cached CCNP + ADR-040/061 | Peer list + short/long lane forms; authoring delegated |
 | Scrape kind? | Does the app expose Prometheus `/metrics`? (probe port, read upstream docs/config) | `VMServiceScrape` + `athanor.io/scrape-target: service` (VMAgent `serviceScrapeSelector`, `vmagent-metrics-collector.yaml:26-33`); `VMPodScrape` ONLY with no stable Service (`openbao-transit` precedent); no endpoint → NO scrape, recorded (Headplane negative precedent) |
+| Metrics reachability (RED plane)? | Is the workload's namespace covered by the CCNP observability gate? (live `kubectl get ns -l athanor.io/metrics-scrape=true`, else cached namespace census + PROVISIONAL) | CCNP-covered-via-label → per-workload lane PROHIBITED (record CCNP owner `ccnp-vmagent-egress`/`ccnp-metrics-target-ingress` + live-proof gate below); uncovered → namespace label preferred, interim per-workload lane ONLY with convergence follow-up (remove lane + add label) |
 | Secret vehicle? | Who owns the secret? | Rotation/operator-owned → read-only mount, NEVER ESO (headscale api-key precedent); app-owned → ESO + OpenBao (`openbao-store`, `cluster-secret-store-openbao.yaml`, atuin mold, Vault ceremony BEFORE manifests); SOPS NEVER for app secrets (bootstrap-layer only per ADR-032 — zero files under `apps/`) |
 | StorageClass? | Is the data reconstructible? | Stateless → NO PVC; stateful single-node → `longhorn-strict-local` (zero network overhead, revision counter off, Retain safety); media → `longhorn-media-*`; multi-writer → `longhorn-rwx-shared`; never bare names, never `local-path-delete` for primary data |
 | RustFS backup? | Canonical data (DB) vs session/cache? | DB/canonical → RustFS lane (ADR-047 4-bucket taxonomy, ADR-052 pattern); session/cache → Retain + Longhorn recurring snapshots; stateless → none. Ask, never assume |
@@ -65,9 +66,39 @@ Feeds `design-cilium-policy`, `app-template-workload`, `namespace-contract`,
 
 ## Output Contract
 
-Return: 9-row verdict table (decision / verdict / evidence / owner skill /
+Return: 10-row verdict table (decision / verdict / evidence / owner skill /
 provenance), open questions for the parent, and the handoff list. State what was
 cached-vs-live explicitly.
+
+## RED vs Discovery + Live-Proof Gate (harvested 2026-10-14, CCNP egress fix)
+
+Two planes, never confused: `athanor.io/metrics-scrape` on namespaces is the
+RED plane (Cilium reachability — can vmagent's SYN arrive?); `athanor.io/scrape-target`
+on scrape objects is the discovery plane (does VMAgent select this target?).
+Either without the other is coherent and diagnosable: `0/0` targets on
+`/targets` = discovery gap (selector matches nothing); `Policy denied` in
+hubble + DOWN with timeouts = RED gap.
+
+Gotcha — fail-closed lanes look green statically: lane 1b (`toEndpoints`
+`scrape-target: service`) matched zero live pods because the value lives on
+VMServiceScrape objects, not on pods (headscale `b502fa2` case study: static
+gates green, network dead). Same class: ingress `endpointSelector` ANDing
+pod-label + ns-label selected one pod cluster-wide while comments promised OR.
+Static gates NEVER prove reachability.
+
+Mandatory live-proof gate for every scrape verdict (user shell — sandbox has
+no kubeconfig, never cluster-read blind):
+
+```bash
+curl -s http://localhost:8429/targets   # via vmagent port-forward; want state=up
+hubble observe --verdict DROPPED --from-namespace victoriametrics \
+  --from-label app.kubernetes.io/name=vmagent --since 1m   # want zero flows
+```
+
+Verdict `reachable` requires target UP *and* zero drops; record provenance
+(live vs cached) per row. `connection refused` / `404` on an UP-network path
+are workload-layer bugs (wrong port/path in chart or scrape), never policy —
+route to the owning skill, never to `design-cilium-policy`.
 
 ## Promotion
 

@@ -49,9 +49,9 @@ Patch `.opencode/skills/workload-decision-review/SKILL.md`: new census row *"Met
 
 - [x] Step 0 re-verified on main
 - [x] A implemented + static green
-- [x] B decided + recorded
-- [ ] Live proof pasted (user shell)
-- [ ] C skill patch + static green
+- [x] B decided + recorded (ports: keep all-ports; selector premise falsified live → ns-only fix)
+- [x] Live proof pasted (user shell)
+- [x] C skill patch + static green
 - [ ] D two commits (ids recorded here)
 
 ## Evidence (2026-10-14)
@@ -62,3 +62,5 @@ Patch `.opencode/skills/workload-decision-review/SKILL.md`: new census row *"Met
 - B: keep all-ports ingress (reason above).
 - E (scope amendment, user-authorized 2026-10-14): deleted orphaned `local-path-provisioner-scrape` VMServiceScrape (selected Service/port `metrics` exists nowhere — not in repo, not in Rancher upstream; provisioner exposes no `/metrics`). Local-path strategy: kubelet `:10250` resources (live, lane 3b) + PVC events via kubectl; KSM object-metrics gap accepted (single legacy consumer: ntfy `local-path-retain`). KSM standalone evaluation deferred to own session (NOT a prerequisite). Static: local-path observability + base overlays build green; scrape-labels findings unchanged at 18 pre-existing (deleted object contributed zero).
 - Live 2026-10-14 (user shell, pre-apply — Flux tracks `main`, fix NOT live yet): `vmservicescrape -A` all operational except `forgejo-scrape` failed (missing secret `forgejo-metrics-token` — separate issue, untouched) and `local-path-provisioner-scrape` still present (deletion rides this branch, reconciles on merge). Hubble DROPPED from vmagent: →`longhorn-manager:9500` Policy-denied (longhorn-system IS ns-labeled — drop proves fix-not-live, and validates 9500 pin choice), →`vmalert:8080` (victoriametrics ns-labeled, 8080 in pin set), →`vmsingle:8429` verdict-none/DENIED — CAUGHT A MISS: self-scrape port `http` = 8429, absent from pin set → added `8429` to lane 1c (commit amended). Post-apply proof still pending: target UP page + zero drops.
+- Live 2026-10-14 10:45 (user shell, POST both-fixes apply): `hubble observe --verdict DROPPED --from-namespace victoriametrics --from-label app.kubernetes.io/name=vmagent -f` clean for ~2 minutes, zero flows. Egress 1c + ingress ns-only gate VERIFIED live (negative proof). Positive proof (vmagent `/targets` UP per job) still pending user paste.
+- Live 2026-10-14 10:49 (user shell, `curl localhost:8429/targets`): **vmalert:8080 UP** (979 samples after 278 historic fails) — previously-dead service scrape PROVEN UP, acceptance criterion met. vmsingle:8429 DOWN `connection refused` = L4 reachable, nothing listening (chart/Service port mismatch, NOT policy — workload layer, out of scope; 8429 pin stays for vmagent self UP). longhorn:9500 DOWN `404` = L4 reachable, wrong path `/v1/metrics` (scrape object fix, out of scope). cnpg probe DOWN DNS (`blackbox-exporter...svc` NXDOMAIN — separate issue). Multiple `0/0` jobs (cert-manager, external-secrets, rustfs, flux-operator, cilium, hubble, reloader, openbao-transit, blackbox) = discovery-plane gaps (selector matches nothing), pre-existing, out of scope. Verdict: POLICY LAYER TRANSPARENT — all remaining DOWNs are workload/discovery, none are drops.

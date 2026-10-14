@@ -2,11 +2,11 @@
 
 ## Purpose
 
-Declarative GitOps Kubernetes cluster (homelab, single-node). Only IaC — no application code. CLI workflow uses Rust replacements for classic Unix 70s tools (`rg`/`fd`/`sd`), pinned via `mise`. See `docs/conventions/tooling-mise.md`.
+Declarative GitOps Kubernetes cluster (homelab, single-node). IaC by default; first-party app code lives only under `src/` per ADR-074. CLI workflow uses Rust replacements for classic Unix 70s tools (`rg`/`fd`/`sd`), pinned via `mise`. See `docs/conventions/tooling-mise.md`.
 
 ## Context
 
-Single-node homelab k8s cluster. Search/edit/replace tooling is Rust-written replacements for `grep`/`find`/`sed` (`rg`, `fd`, `sd`), pinned in `mise.toml` (`mise install --locked`). Operational boundaries and ADR references below apply to this declarative-only repo.
+Single-node homelab k8s cluster. Search/edit/replace tooling is Rust-written replacements for `grep`/`find`/`sed` (`rg`, `fd`, `sd`), pinned in `mise.toml` (`mise install --locked`). Operational boundaries and ADR references below apply to this declarative-first repo (IaC + governed `src/` lane per ADR-074).
 
 ## Tooling
 
@@ -23,6 +23,7 @@ Rust CLI replacements for Unix 70s tools (search/edit/replace): `rg` (grep), `fd
 | `docs/` | ADRs, conventions, guides, TILs |
 | `mirrors/` | HTTP mirror configs for external resources |
 | `scripts/` | Operational helpers |
+| `src/` | First-party app code (governed lane, ADR-074; Flux never references it) |
 | `tests/` | Smoke tests and validation manifests |
 
 ## Non-Negotiable Constraints
@@ -33,6 +34,7 @@ Rust CLI replacements for Unix 70s tools (search/edit/replace): `rg` (grep), `fd
 - **Cilium:** Namespace-prefixed matchLabels mandatory (ADR-040).
 - **Buckets:** 4-bucket taxonomy (`athanor-backups`, `athanor-vault`, `athanor-media`, `athanor-public`) (ADR-047).
 - **Paths:** Follow ADR-007 pathing convention for all IaC resources.
+- **Overlays:** `base/` is env-agnostic shape, `production/`/`staging/` hold env-only instantiating values. See `docs/conventions/kustomize-overlays.md` — read it before touching overlays.
 
 
 ## Operating Boundaries

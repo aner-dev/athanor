@@ -1,0 +1,31 @@
+# apps/kustomization.yaml — layer-05 orchestrator (references clusters/athanor/05-applications.yaml: path ./apps).
+#
+# ONLY forgejo is adopted into production today. Every other entry stays
+# commented until its app is ready: uncommenting a passthrough deploys its
+# base content to the live cluster. Stubs (resources: []) render empty and
+# are safe, but stay commented for explicitness — topology is declared
+# here, not inferred from directory existence.
+# See docs/conventions/kustomize-overlays.md.
+
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  # --- LIVE ---
+  - ./forgejo/production/
+
+  # --- NOT ADOPTED (uncomment when ready) ---
+  # Passthroughs (uncommenting deploys base content):
+  # - ./atuin/production/ # currently a not-adopted stub (resources: [])
+  # - ./coder/production/ # currently a not-adopted stub (resources: [])
+  # - ./forgejo-runner/production/
+  # - ./headscale/production/
+  # - ./linkding/production/
+  # - ./observability/ntfy/production/
+  # Stub (renders empty):
+  # - ./quartz-website/production/ # not-adopted stub (resources: [])
+  # No production overlay yet (base only — do NOT point at base/ here):
+  # - ./observability/grafana/production/ # TODO: create overlay when adopted
+  # Empty dirs, no manifests at all:
+  # - ./kubeshark/production/ # TODO: empty dir, nothing to reference
+  # - ./n8n/production/ # TODO: empty dir, nothing to reference

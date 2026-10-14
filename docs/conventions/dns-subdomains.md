@@ -3,38 +3,52 @@
 ## Overview
 This document defines the Single Source of Truth (SSOT) for network naming within the internal infrastructure. We follow a **Convention over Configuration** pattern to simplify the deployment of new services.
 
-## The Root Zone
-The internal TLD (Top Level Domain) for all Kubernetes services is:
-`*.homelab.local`
+Rewritten 2026-10-12 against the live Blocky config: the previous
+`*.homelab.local` scheme is retired (survives only in the unadopted atuin
+overlay and history). Open disposition: ADR-027 (`.internal` TLD) status
+unresolved — see Engram `dns-doc-stale`.
 
-## Infrastructure Mapping (The "Static" Layer)
-Physical nodes and legacy hardware are mapped individually in the Blocky `customDNS` configuration.
+## The Root Zone
+The internal TLD for all Kubernetes services is:
+`*.athanor.local`
+
+Authoritative mapping (Blocky `customDNS`, `blocky/base/config.yaml`):
 
 | Hostname | IP Address | Description |
 | :--- | :--- | :--- |
-| `gateway.homelab` | `192.168.1.1` | Main Router / Internet Exit |
-| `vault.homelab` | `192.168.1.50` | Physical Security / Hardware Vault |
+| `athanor.local` | `192.168.100.241` | Gateway API Envoy ingress (HTTP/HTTPS) |
+| `*.athanor.local` | `192.168.100.241` | Wildcard — all service subdomains |
+
+`.241` is the `internal-gateway`; `.240` is reserved for `external-gateway`
+per the same config comment. No static per-hardware entries exist today
+(TV/DHCP integration is a TODO in the Blocky config, not a mapping).
 
 ## Kubernetes Ingress (The "Dynamic" Layer)
-We use a **Wildcard DNS** entry to route all subdomains to the Cilium LoadBalancer. This allows for instant deployment of new services without modifying DNS records.
+We use a **Wildcard DNS** entry to route all subdomains to the Gateway. This allows for instant deployment of new services without modifying DNS records.
 
 **Wildcard Mapping:**
-`homelab.local` -> `192.168.1.192` (Cilium LoadBalancer IP)
+`*.athanor.local` -> `192.168.100.241` (Gateway API Envoy ingress)
 
 ### FQDN Structure
 All Kubernetes services must follow this format:
-`<service-name>.homelab.local`
+`<service-name>.athanor.local`
 
-**Examples:**
-- `longhorn.homelab.local`
-- `grafana.homelab.local`
+**Examples (live):**
+- `forgejo.athanor.local`
+- `registry.athanor.local`
+- `linkding.athanor.local`
 
 ## Traffic Flow (Under the Hood)
-1. **Resolution:** Blocky resolves any `*.homelab.local` query to `192.168.1.192`.
-2. **Ingress:** The browser connects to the Cilium Gateway on Port 443 (HTTPS).
+1. **Resolution:** Blocky resolves any `*.athanor.local` query to `192.168.100.241`.
+2. **Ingress:** The client connects to the Gateway on Port 443 (HTTPS).
 3. **Routing:** The Gateway inspects the **HTTP Host Header** and matches it against the `HTTPRoute` manifest.
-4. **Encryption:** TLS termination is handled by the Gateway using certificates issued by `cert-manager` (via `vault-issuer` or `letsencrypt`).
+4. **Encryption:** TLS termination is handled by the Gateway using certificates issued by `cert-manager`.
+
+## In-cluster Service DNS (not this scheme)
+Service-to-service traffic (e.g. S3 clients → RustFS) must use cluster-local
+Service DNS, never a `*.athanor.local` hostname: no Gateway hop, no certs,
+no external DNS. See ADR-073 §Decision-3 (endpoint pending live verification).
 
 ## Troubleshooting
-- **DNS Lookup:** `dig +short <service>.homelab.local @<blocky-ip>`
-- **HTTP Headers:** `curl -vI -H "Host: <service>.homelab.local" https://192.168.1.192 --insecure`
+- **DNS Lookup:** `dig +short <service>.athanor.local @<blocky-ip>`
+- **HTTP Headers:** `curl -vI -H "Host: <service>.athanor.local" https://192.168.100.241 --insecure`

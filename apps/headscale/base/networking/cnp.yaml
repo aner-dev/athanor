@@ -39,13 +39,14 @@ spec:
         - ports:
             - port: "9090"
               protocol: TCP
-    # 3. Operator gRPC reconcile (flux-system -> :50443 for HeadscaleUser/
-    # PreAuthKey flows). L6-proven required: without this the user reconcile
-    # dial times out. Was an explicit follow-up; closed by live evidence.
+    # 3. Operator gRPC reconcile (headscale-operator ns -> :50443 for
+    # HeadscaleUser/PreAuthKey flows). L6-proven required: without this the
+    # user reconcile dial times out. Moved with the controller 2026-10-14
+    # (fix/headscale-operator-placement); never before the move.
     - fromEndpoints:
         - matchLabels:
             app.kubernetes.io/name: "headscale-operator"
-            k8s:io.kubernetes.pod.namespace: "flux-system"
+            k8s:io.kubernetes.pod.namespace: "headscale-operator"
       toPorts:
         - ports:
             - port: "50443"
@@ -72,5 +73,7 @@ spec:
         - ports:
             - port: "6443"
               protocol: TCP
-  # NOTE: the flux-system -> :50443 ingress rule above is live-proven required
-  # (HeadscaleUser/PreAuthKey reconcile dial times out without it).
+  # NOTE: the headscale-operator ns -> :50443 ingress rule above is
+  # live-proven required (HeadscaleUser/PreAuthKey reconcile dial times out
+  # without it). Ns pin tracks the controller (moved from flux-system
+  # 2026-10-14).

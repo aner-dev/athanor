@@ -48,7 +48,7 @@
 - [x] Step 0 restarts cause + labels + inventory (2026-10-14 live: pod controller-manager-f5bd657d799lw Running, 7 restarts lastState Terminated Reason Unknown/255 — NOT OOMKilled, Events none → inconclusive, no memory-pressure evidence; limits 500m/128Mi req 10m/64Mi; probes :8081 /healthz+readyz, metrics :8443; HR storageNamespace flux-system v1; 4 CRDs headscale.infrado.cloud; CRs: 1 Headscale headscale-sample + 1 HeadscaleUser platform-owner — blast radius mínimo; scoped builds PASS, global FAILs pre-existing)
 - [x] A static green (2026-10-14: new base/networking/cnp.yaml sole :50443 egress lane; ns s3-client removed; ccnp-infra-controllers In-list +headscale-operator per authorized scope expansion; scoped builds + check-namespaces + kubeconform PASS)
 - [x] B moved + adopted (checkpoint /tmp/pre-move-backup.yaml 4.8K 2026-10-14 11:40; flip authorized by user; HR targetNamespace→headscale-operator committed — ADOPTION PENDING live Flux reconcile)
-- [ ] C flipped + scraped + documented
+- [x] C flipped + scraped + documented (2026-10-14: :50443 lane ns-pin→headscale-operator; scrape verdict NO object — :8443 refuses connections live, Headplane precedent recorded in operator README; README filled; scoped builds + check-namespaces PASS)
 
 ## Step 0 findings (live 2026-10-14)
 

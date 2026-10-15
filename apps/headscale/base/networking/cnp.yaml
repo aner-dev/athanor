@@ -21,6 +21,19 @@ spec:
         - ports:
             - port: "8080"
               protocol: TCP
+    # 1b. WORKAROUND cilium/cilium#49297 (revert when upstream fixes ingress-only):
+    # parallel Gateway route rule — ingress+world allows the Envoy 8->2 upstream
+    # pair on the UI port. Additive only; the envoy-pin above stays intact.
+    - fromEntities:
+        - ingress
+        - world
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
+          rules:
+            http:
+              - {}
     # 2. Direct tailnet ingress (100.64.0.0/10 via the tailscale-overlay CIDRGroup)
     - fromCIDRSet:
         - cidrGroupRef: tailscale-overlay

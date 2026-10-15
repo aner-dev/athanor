@@ -34,8 +34,12 @@ spec:
               protocol: TCP
 
     # 3. HTTP Traffic (UI/API) through Envoy/Gateway API
+    # WORKAROUND cilium/cilium#49297 (revert when upstream fixes ingress-only):
+    # Envoy evaluates the upstream hop as reserved:ingress (8) toward a backend
+    # resolved as reserved:world (2); world alongside ingress allows the 8->2 pair.
     - fromEntities:
         - ingress
+        - world
       toPorts:
         - ports:
             - port: "3000"

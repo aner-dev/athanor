@@ -23,6 +23,20 @@ spec:
             - port: "8200"
               protocol: TCP
 
+    # 2b. WORKAROUND cilium/cilium#49297 (revert when upstream fixes ingress-only):
+    # parallel Gateway route rule for the UI/API port — ingress+world allows the
+    # Envoy 8->2 upstream pair. Additive only; the :8200 envoy-pin above is untouched.
+    - fromEntities:
+        - ingress
+        - world
+      toPorts:
+        - ports:
+            - port: "9080"
+              protocol: TCP
+          rules:
+            http:
+              - {}
+
   egress:
     # Allow egress to ALL pods inside flux-system
     - toEndpoints:

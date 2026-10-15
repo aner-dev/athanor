@@ -159,6 +159,19 @@ spec:
         - ports:
             - port: "8081"
               protocol: TCP
+    # WORKAROUND cilium/cilium#49297 (revert when upstream fixes ingress-only):
+    # parallel Gateway route rule — ingress+world allows the Envoy 8->2 upstream
+    # pair on the UI port. Additive only; the host/health rule above is untouched.
+    - fromEntities:
+        - ingress
+        - world
+      toPorts:
+        - ports:
+            - port: "8081"
+              protocol: TCP
+          rules:
+            http:
+              - {}
 
   egress:
     # Egress to Hubble Relay aggregator

@@ -55,6 +55,7 @@ spec:
     # 6. Credentials Secret
     credentials:
       secretContents:
+        #TODO: this is wrong! I think..
         cloud: |
           [default]
           aws_access_key_id = <YOUR_KEY>

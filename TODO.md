@@ -18,6 +18,7 @@
 # homelab future improvements & ideas 
 - nvim autocompletion but with `images` for pkm system 
 - anki & flashcards system deployment
+- status page for homelab (e.g. https://status.turbo.ac/) — pending
 # backup (velero)
 - set up `kopia` on `velero`
 - `restic` was discarded; I'll use `kopia` in `velero`

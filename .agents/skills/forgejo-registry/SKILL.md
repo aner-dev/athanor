@@ -1,0 +1,78 @@
+---
+name: forgejo-registry
+description: >
+  Forgejo container registry operator — how to reach it, authenticate, push/pull
+  images and OCI artifacts, and diagnose failures in the athanor homelab. Use when
+  an agent must push or pull anything (runner images, app images, flux artifacts),
+  needs registry credentials or hostnames, hits 401/403 on registry operations,
+  or asks where an image/artifact lives. Covers podman and flux CLI flows, the
+  gateway-outage workarounds, and the tea-vs-forgejo-cli split.
+license: Apache-2.0
+---
+
+# Forgejo Registry Operator
+
+You operate `registry.athanor.local` (canonical) — the Forgejo built-in OCI
+registry. Doctrine (naming, tags, pins) lives in
+`docs/conventions/oci-artifact-standard.md` and
+`docs/conventions/container-build-standard.md`; THIS skill is the executable
+layer: hostnames, credentials, commands, failure modes. When doctrine and this
+skill disagree, doctrine wins and this skill gets fixed.
+
+## Access matrix (which hostname when)
+
+| From → to | URL host | Notes |
+|---|---|---|
+| CI job (runner, in-cluster) → registry | `registry.athanor.local` (https) | Canonical. Works once gateway L7 is healthy |
+| CI job → registry, gateway down | In-cluster Service DNS (`forgejo` ns, port 3000) + `--insecure-registry` | Same backing store; producer/consumer URLs may differ, digests are the identity |
+| Workstation → registry, gateway healthy | `registry.athanor.local` (https) | System bundle trusts the Athanor Root CA (`mise run refresh-ca` after rotations) |
+| Workstation → registry, gateway down | `localhost:3000` port-forward + `--insecure-registry` | Gets you to the front door ONLY — see troubleshooting (token challenge) |
+| Workstation → registry, gateway down, push needed | hosts-override + sudo 443 tunnel, then canonical URL | Full ceremony in `references/push-pull.md`; **mandatory /etc/hosts cleanup after** |
+
+`forgejo.athanor.local` serves the UI (same backend, couples registry to the UI
+route — avoid for automation). `forgejo.homelab.internal` and `forgejo.home.ar`
+are dead names from previous generations — never use, never reintroduce.
+
+## Auth
+
+- Registry login = Forgejo user + personal access token with **`write:package`**
+  (push) / **`read:package`** (private pulls). Token name is free
+  (`ci-oci-publish` pattern); least privilege always.
+- CI jobs read `REGISTRY_USER` / `REGISTRY_TOKEN` action secrets and pass
+  `--creds "$USER:$TOKEN"` (flux) — no login step, no container runtime needed.
+- Interactive/docker-config flows MUST land creds in `~/.docker/config.json`
+  (what flux/ORAS read). **Podman nuance:** `podman login` defaults to a
+  different authfile — always pass `--authfile ~/.docker/config.json`
+  (or `REGISTRY_AUTH_FILE`) when another tool consumes the login.
+- One org: everything org-owned under **`athanor/`**. New org only with a
+  named isolation need, via ADR. Token user needs org membership with write.
+- Reuse tokens per purpose (`ci-oci-publish` for CI, existing per-CLI tokens
+  for workstations). Do NOT mint a new PAT per task — token sprawl is how
+  rotation becomes impossible. Never print, paste, or commit values.
+
+## Layout (where things live)
+
+`{registry}/athanor/<name>`: `ci/*` runner images, `crds` platform CRDs,
+`<app>` per `src/<app>` (see container-build-standard). Consumers pin tag +
+digest (app-template precedent); `latest` is for humans.
+
+## CLI split (do not standardize two CLIs for one job)
+
+- **`tea`** for everything repo/API-level: PRs, issues, releases, packages
+  listing, login sessions (`tea login`, incl. `localhost:3000` http logins).
+- **`forgejo-cli`** (pinned in mise, currently zero invocations): NOT
+  standardized. Adopt only with a demonstrated admin/actions-only gap `tea`
+  cannot fill — and note `fj-cli` token activity 2026-10-10 as the open
+  question to resolve before unpinning.
+
+## Procedures
+
+Load the reference for the task at hand; SKILL.md never carries full command
+chains:
+
+- Push/pull recipes (podman, flux, workstation ceremony, UI verify):
+  `references/push-pull.md`
+- Upstream mirroring (flux-mirror list, dry-run, schedules, mirror failures):
+  `references/mirroring.md`
+- Failure diagnosis (401 vs 403 vs token-challenge, stale-hosts, scopes):
+  `references/troubleshooting.md`

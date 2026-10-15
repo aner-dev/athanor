@@ -1,0 +1,107 @@
+#!/usr/bin/env bash
+#MISE description="Verify and distribute the Athanor Homelab Root CA (podman certs.d + system bundle)"
+#MISE alias="refresh-athanor-ca"
+#
+# Refresh workstation trust after a PKI rotation. Source of truth is the
+# operator-maintained copy (refreshed from OpenBao/tofu outputs on rotation);
+# this task never fetches authority material from the cluster.
+#
+#  1. Guard: prove SOURCE anchors the CURRENTLY SERVED chain
+#     (SKID of source root == AKID of served intermediate). On mismatch the PKI
+#     rotated under us -> abort and tell the operator to refresh the source file.
+#  2. Install into podman per-user certs.d (no sudo, always safe, idempotent).
+#  3. Try the system bundle via passwordless sudo; on failure print the exact
+#     manual command instead of failing (sudo needs an interactive password).
+#
+# Public certificate material only. No secrets, keys, or tokens involved.
+
+set -euo pipefail
+
+SRC="${ATHANOR_ROOT_CA:-"$HOME/athanor-root-ca.crt"}"
+REGISTRY_HOST="${ATHANOR_REGISTRY_HOST:-forgejo.athanor.local}"
+CERTS_D="$HOME/.config/containers/certs.d/$REGISTRY_HOST"
+
+if [ ! -f "$SRC" ]; then
+  echo "Error: source CA not found: $SRC" >&2
+  echo "Refresh it from OpenBao/tofu outputs, then re-run." >&2
+  exit 1
+fi
+
+WORK="$(mktemp -d)"
+trap 'rm -rf "$WORK"' EXIT
+
+echo "==> Fetching served chain from $REGISTRY_HOST:443 ..."
+if ! echo | openssl s_client -connect "$REGISTRY_HOST:443" -showcerts 2>/dev/null \
+  | awk '/BEGIN CERT/{n++} {print > "'"$WORK"'/cert-"n".pem"}'; then
+  echo "Error: TLS handshake to $REGISTRY_HOST:443 failed." >&2
+  exit 1
+fi
+
+LEAF="$WORK/cert-1.pem"
+INTERMEDIATE="$WORK/cert-2.pem"
+if [ ! -s "$INTERMEDIATE" ]; then
+  echo "Error: server did not present a chain (no intermediate). Aborting." >&2
+  exit 1
+fi
+
+skid() { openssl x509 -in "$1" -noout -text 2>/dev/null | grep -A1 "Subject Key Identifier" | tail -1 | tr -d ' :'; }
+akid() { openssl x509 -in "$1" -noout -text 2>/dev/null | grep -A1 "Authority Key Identifier" | tail -1 | tr -d ' :'; }
+
+SRC_SKID="$(skid "$SRC")"
+SERVED_AKID="$(akid "$INTERMEDIATE")"
+echo "    source root SKID:      $SRC_SKID"
+echo "    served chain AKID:     $SERVED_AKID"
+
+if [ "$SRC_SKID" != "$SERVED_AKID" ]; then
+  echo "MISMATCH: $SRC does not anchor the served chain — PKI rotated." >&2
+  echo "Refresh $SRC from OpenBao/tofu outputs, then re-run. Nothing installed." >&2
+  exit 1
+fi
+echo "==> Guard OK: source anchors the live chain."
+
+if openssl verify -CAfile "$SRC" -untrusted "$INTERMEDIATE" "$LEAF" >/dev/null 2>&1; then
+  echo "==> Chain verifies end-to-end."
+else
+  echo "Warning: chain did not fully verify (continuing with distribution anyway)." >&2
+fi
+
+mkdir -p "$CERTS_D"
+if [ -f "$CERTS_D/ca.crt" ] && cmp -s "$SRC" "$CERTS_D/ca.crt"; then
+  echo "==> podman certs.d already current, skipping."
+else
+  cp "$SRC" "$CERTS_D/ca.crt"
+  echo "==> podman certs.d updated: $CERTS_D/ca.crt"
+fi
+
+SYSTEM_ANCHOR=""
+SYSTEM_REFRESH=""
+if command -v update-ca-certificates >/dev/null 2>&1; then
+  # Debian family
+  SYSTEM_ANCHOR="/usr/local/share/ca-certificates/athanor-homelab-root-ca.crt"
+  SYSTEM_REFRESH="update-ca-certificates"
+elif command -v update-ca-trust >/dev/null 2>&1; then
+  # Arch / p11-kit family (Artix, Fedora, RHEL use update-ca-trust)
+  SYSTEM_ANCHOR="/etc/ca-certificates/trust-source/anchors/athanor-homelab-root-ca.crt"
+  SYSTEM_REFRESH="update-ca-trust extract"
+fi
+
+if [ -z "$SYSTEM_ANCHOR" ]; then
+  echo "==> No known system trust tool (need update-ca-certificates or update-ca-trust)."
+  echo "    Install the CA into your distro trust store manually; podman certs.d above already covers podman."
+elif sudo -n true 2>/dev/null; then
+  sudo cp "$SRC" "$SYSTEM_ANCHOR"
+  # shellcheck disable=SC2086
+  sudo $SYSTEM_REFRESH 2>&1 | tail -2
+  echo "==> system bundle updated."
+else
+  echo "==> No passwordless sudo: system bundle NOT updated. To finish manually:"
+  echo "    sudo cp $SRC $SYSTEM_ANCHOR && sudo $SYSTEM_REFRESH"
+fi
+
+if [ -f /etc/ssl/certs/Athanor_Homelab_Root_CA.pem ] \
+  && ! cmp -s "$SRC" /etc/ssl/certs/Athanor_Homelab_Root_CA.pem; then
+  echo "Note: /etc/ssl/certs/Athanor_Homelab_Root_CA.pem is a STALE unmanaged drop" >&2
+  echo "(predates the rotation). Consider removing it once the bundle verifies." >&2
+fi
+
+echo "done: podman trusts current CA; system bundle updated only with sudo."

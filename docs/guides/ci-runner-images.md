@@ -1,0 +1,210 @@
+# CI Runner Images — SSOT
+
+**Status:** doctrine. **Decided:** 2026-10-11/12 (CI red investigation + image review).
+**Scope:** every engine image available to Forgejo Actions jobs in
+`forgejo.athanor.local/athanor/ci/*`, as mapped in
+`apps/forgejo-runner/base/helm-release.yaml` (`runner.labels`).
+
+Agents scheduling CI work read THIS file, not the individual guides. Each image
+below follows the same schema: status, necessity, limitations, boundaries, in-repo
+use cases. The selection rule is one line:
+
+> **`debian-slim` by default. `ubuntu-*` last resort. `alpine`/`wolfi` only for
+> sh-only + static-binary jobs. `gpu` nonexistent until hardware lands.**
+> (RHEL/ubi9 was removed 2026-10-12: no consumer, no label, no foreseeable need —
+> re-seed on a real RHEL job, not before.)
+
+## Master table
+
+| Label | Local image | Upstream base | Status | Role |
+|---|---|---|---|---|
+| `ubuntu-latest`, `ubuntu-noble` | `athanor/ci/ubuntu-runner` | `docker.io/library/ubuntu:noble` | Engine (last resort) | Full toolchain, GitHub-compatible fallback |
+| `debian-slim` | `athanor/ci/debian-runner` | `docker.io/library/debian:bookworm-slim` | Engine (default) | All bash/toolchain gates (`pr-gate`, `openbao-ci`, `publish-crds`) |
+| `alpine-latest` | `athanor/ci/alpine-runner` | `docker.io/library/alpine:latest` | Restricted | sh-only + static binaries (see §Alpine) |
+| `wolfi-base` | `athanor/ci/wolfi-base` | `cgr.dev/chainguard/wolfi-base` | Restricted | Minimal + **glibc** jobs without bash (see §Wolfi) |
+| `gpu-latest` | `athanor/ci/gpu-runner@<digest>` | — | Placeholder (unusable) | Reserved for future GPU node |
+
+`ubuntu-latest` and `ubuntu-noble` currently resolve to the SAME digest
+(`sha256:008173c2…`); two labels, one image. The `gpu-latest` digest is a
+literal `<digest>` placeholder — any job scheduled on it fails.
+
+Assumption (verify, don't trust): `-runner` images are thin wrappers over the
+stated upstream bases plus manually added tooling (no Dockerfiles in repo;
+builds are manual podman ceremony). After pulling, confirm content with
+`podman image inspect` — never assume `node`, `bash`, or `mise` is present
+(the 2026-10-10/11 CI outage was exactly that assumption: no `node` for
+`actions/checkout@v4`, every job dead in ~4s; see `odd/tasks/ci-image-node.md`).
+
+---
+
+## debian-slim — the default engine
+
+**Upstream:** `docker.io/library/debian:bookworm-slim` (~80 MB). **Libc:** glibc.
+**Shell:** bash. **PM:** apt.
+
+**Functional necessity.** The pragmatic middle the whole gate stack was designed
+for, whether by accident or luck: every script in `scripts/` (`#!/bin/bash`,
+arrays, `pipefail`, process substitution), `actions/checkout@v4` (needs Node 20),
+`validate-yaml.sh` (needs python3), and the mise toolchain (several pinned tools
+ship glibc builds) run here with zero friction. Industry consensus backs this as
+the default container base: small, stable, conservatively maintained
+(https://scanrook.io/blog/ubuntu-vs-debian-docker-base-image,
+https://dockerbuild.com/tutorials/choosing-a-base-image).
+
+**Limitations.** ~80 MB pull (vs ~5 MB Alpine) — irrelevant on a warm single node.
+`bookworm-slim` strips docs/man pages; package versions are stable, not fresh
+(if a gate ever needs a newer-than-stable package, that is the trigger to look at
+Ubuntu, not before). No `node`/`mise` until baked into OUR image build.
+
+**Boundaries.** MUST: all `pr-gate.yaml` jobs, `openbao-ci.yaml`, `publish-crds.yaml`,
+any job running `scripts/*`, checkout, mise, Node, or Python. MUST NOT: nothing
+currently — if a job fits Alpine/Wolfi's narrow box below, it MAY move there, but
+never MUST.
+
+**Target content (to bake at next manual build):** bash, git, curl, python3,
+Node 20+, mise binary; then jobs run `mise trust && mise install --locked` and
+execute gates via `mise exec`. Pins in `mise.toml`/`mise.lock` become law and the
+per-job `curl`-from-github Setup steps get deleted.
+
+---
+
+## ubuntu-runner — last resort
+
+**Upstream:** `docker.io/library/ubuntu:noble` (~190 MB). **Libc:** glibc.
+**Shell:** bash. **PM:** apt.
+
+**Functional necessity.** Two things only: (1) GitHub-compat — tutorials, third-party
+actions, and install scripts target Ubuntu first, so when something "just works on
+GitHub-hosted runners" and you need to reproduce it, this is the image; (2) package
+breadth/freshness — noble's apt carries newer packages and PPAs that bookworm lacks.
+It is a fallback, not a platform.
+
+**Limitations.** More than double the weight of `debian-slim` for the same glibc +
+bash + apt fundamentals — every job pays pull/startup overhead on a node shared
+with all workloads. Larger package set = larger CVE surface to triage. Same
+missing-toolchain caveat as Debian: OUR build must add node/mise; upstream noble
+does not ship them.
+
+**Boundaries.** MUST: only jobs that demonstrably fail on `debian-slim` (missing
+package version, GitHub-action compat) with the failure recorded. MUST NOT: default
+scheduling — `runs-on: ubuntu-latest` on a job that runs fine on Debian is a
+scheduling bug, not a preference. No NEW job may default to Ubuntu without the
+debian-failure evidence.
+
+**Use cases in this repo.** Transitional engine for `pr-gate.yaml` until the
+Debian build with node+mise lands. After migration, Ubuntu stays registered as the
+documented fallback.
+
+---
+
+## alpine-runner — restricted
+
+**Upstream:** `docker.io/library/alpine:latest` (~5 MB). **Libc:** musl.
+**Shell:** BusyBox `ash` (no bash). **PM:** apk.
+
+**Functional necessity.** Tiny pull, minimal attack surface, `sh` + `apk` for glue,
+and static binaries (Go/Rust, kubectl, flux) run fine. The upstream-recommended
+pattern (Docker Official Image docs): minimal base for utilities and statically
+shipped apps. Full rationale, kept current: this section absorbs the former
+`alpine-image-scope.md` (deleted 2026-10-12 to keep this file the single source).
+
+**Premise correction.** Alpine CAN run bash (`apk add bash`). The constraint is
+economic: bash + git + curl + Node + python3 + glibc-compat on Alpine is a slower,
+stranger Debian. If the job needs that stack, schedule `debian-slim` from the start.
+
+**Limitations (verified).**
+1. No bash/glibc by default — `scripts/*` (arrays, `pipefail`) die under `ash`.
+   (https://stackoverflow.com/questions/44803982)
+2. glibc binaries die on musl — `actions/checkout@v4`'s Node fails with
+   `no such file or directory` (the missing file is the glibc loader); same class
+   in `actions/setup-node` on Alpine. Moving gates to Alpine would NOT fix the 4s
+   checkout death, only change its error string.
+   (https://github.com/actions/runner/issues/3852,
+   https://github.com/actions/setup-node/issues/1293)
+3. Python C-extension wheels are second-class on musl (source builds or failures).
+4. musl DNS ignores `search`/`domain` in resolv.conf
+   (https://github.com/gliderlabs/docker-alpine/blob/master/docs/caveats.md) —
+   short-name dialing (`forgejo`, `*.svc.cluster.local` via search domains) must be
+   re-verified with FQDNs or failures masquerade as network-policy bugs.
+5. Scanner CVE false positives (glibc-mapped DBs); proprietary agents often glibc-only.
+   (https://khimananda.com/blog/choosing-a-base-image-alpine-vs-debian-vs-distroless)
+
+**Boundaries.** MUST: POSIX-sh-only, static binaries, smoke tests, FQDN-only
+networking. MUST NOT: any `#!/bin/bash` script, checkout/Node steps, Python/pip,
+mise toolchain, search-domain-dependent dialing.
+
+**Use cases in this repo.** `tests/storage/longhorn-smoke-test.yaml` (already correct).
+Explicitly out: `pr-gate`, `openbao-ci`, `publish-crds` — forever, by doctrine, not by taste.
+
+---
+
+## wolfi-base — restricted (the glibc minimal)
+
+**Upstream:** `cgr.dev/chainguard/wolfi-base`. **Libc:** glibc — Wolfi deliberately
+chose glibc over musl (https://edu.chainguard.dev/chainguard/containers/concepts/glibc-vs-musl).
+**Shell:** BusyBox `ash` (no bash). **PM:** apk.
+
+**Functional necessity.** The correction to our old "(musl, tiny)" grouping: Wolfi is
+minimal like Alpine but WITHOUT the musl tax — glibc-linked binaries (Node, mise
+tools, compiled toolchains) actually execute. It is the right "tiny" when the job
+needs a real libc but no shell beyond `sh` and no package breadth.
+
+**Limitations.** Still ash-only (bash gates stay out). Still minimal (no git/node/python
+until added). Wolfi is a young distro: package names/availability differ from apt,
+tutorials assume Debian, and `apk` on Wolfi tracks Chainguard's repos — availability
+of any given package must be checked, not assumed. Supply-chain upside (clean SBOM,
+signed packages) matters for shipped apps more than for ephemeral CI engines.
+
+**Boundaries.** MUST: minimal jobs needing glibc binaries but only `sh`
+(e.g. running a prebuilt static-ish toolchain entrypoint, version probes with
+glibc-linked tools). MUST NOT: bash gates, checkout steps (needs Node 20 in OUR
+build anyway — and if you are baking Node, bake it into Debian), Python, mise.
+
+**Use cases in this repo.** None scheduled today. Candidate for future tiny-glibc jobs;
+until one exists it stays registered-but-unused. If after six months nothing uses it,
+revisit removal — an unused label is harmless, but honesty in this table matters more.
+
+---
+
+## gpu-runner — placeholder
+
+No image, no digest, no hardware. The `gpu-latest` label exists so the future slot has
+a name (`athanor-runner-gpu-01` per `docs/conventions/forgejo-runner-naming.md`), and
+the roadmap (runner README: NVIDIA runtime swap, compound `runs-on` labels) is real
+but gated on a second node — the current box has no GPU headroom (see
+`docs/conventions/hardware-limits.md`). Nothing to document beyond this: any job
+scheduled on `gpu-latest` today fails. Tracked in `odd/tasks/forgejo-runner-enhancements.md`.
+
+---
+
+## Gap analysis — do we need another image? (2026-10-12)
+
+**Short answer: no.** The stack covers every axis a single-node homelab CI needs:
+
+| Need | Covered by |
+|---|---|
+| Default glibc+bash+apt gates | `debian-slim` |
+| Newer packages / GitHub-compat fallback | `ubuntu-runner` |
+| Tiny sh-only + static binaries | `alpine-runner` |
+| Tiny + real glibc, no bash | `wolfi-base` |
+| GPU workloads | Nothing — correctly so (no hardware) |
+
+Images deliberately NOT added: **distroless/scratch** (no shell — unusable as an act
+engine, which must execute run steps), **a dedicated "node:20" image** (Node is
+toolchain, not a base — it gets baked into the Debian build, not seated beside it),
+**a second Ubuntu variant** (`ubuntu-noble` already duplicates `ubuntu-latest`'s
+digest — collapse, don't expand), **a GPU image** (build it when the node exists;
+a CUDA base pulled to a box without NVIDIA runtime is dead weight).
+
+**Open actions, not new images:** (1) bake node 20 + mise + bash/git/python3 into
+`debian-runner` and flip `pr-gate` to it; (2) materialize `gpu-runner` only with the
+hardware project. Revisit this section when either lands.
+
+## References
+
+- Seeded-images table: [Seeded OCI Runner Images](forgejo-container-registry-images.md)
+- Runner registration + labels: [apps/forgejo-runner/README](../../apps/forgejo-runner/README.md)
+- Labels map: `apps/forgejo-runner/base/helm-release.yaml` (`runner.labels`)
+- Naming: [forgejo-runner-naming](../conventions/forgejo-runner-naming.md)
+- Sizing math: [hardware-limits](../conventions/hardware-limits.md)
+- Root-caused checkout death: `odd/tasks/ci-image-node.md`

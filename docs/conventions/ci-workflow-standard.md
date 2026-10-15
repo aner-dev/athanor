@@ -1,0 +1,141 @@
+# CI Workflow Standard (mise Phase 2)
+
+**Status:** doctrine. **Decided:** 2026-10-12 (CI red investigation + mise experiments).
+**Enforces:** the contract in [tooling-mise](tooling-mise.md) for CI. That document is
+the workstation standard; THIS document is the CI enforcement it announced.
+**Audience:** any agent editing `.forgejo/workflows/*.yaml` or baking CI images.
+Read this whole file before touching either.
+
+## WHY enforce mise in CI (the rationale, not the ritual)
+
+1. **Hermetic jobs.** The old Setup steps `curl`ed kustomize/kubeconform from
+   github.com on EVERY job. That is per-job egress, per-job latency, and per-job
+   failure surface. Baked tools + lockfile = jobs that download nothing.
+2. **Dev↔CI parity or loud failure.** `mise.toml`/`mise.lock` is the single source
+   of truth both environments read. A version skew fails the job instead of passing
+   with different tools than the developer ran. "En mi máquina anda" becomes
+   structurally impossible for toolchain causes.
+3. **Drift fails visible.** `--locked` refuses to install anything without a recorded
+   checksum/URL. An unpinned bump breaks the job at Setup with a clear message,
+   never silently.
+4. **Auditability.** The lockfile (versions + checksums + URLs + backends) is reviewed
+   in the PR like code. The 2026-10-12 yamllint incident proved the value: the lock
+   was missing the pypi/uv dependency graph and `--locked` said so by name.
+5. **One throat to choke.** Toolchain questions end at `mise.toml`. No "the comment
+   says 5.7.0 but the curl fetched otherwise" ever again.
+
+## Normative rules
+
+- **MUST:** `runs-on: debian-slim` for every toolchain job (engine doctrine:
+  [CI runner images](../guides/ci-runner-images.md)). `ubuntu-*` only with recorded
+  debian-failure evidence. NOTHING schedules on `docker` (matches no label),
+  `alpine-latest`, or `wolfi-base` unless its scope doc allows the job.
+- **MUST:** every mise step starts with `export ATHANOR_CI_GATE=1` (step shells are
+  isolated; the sentinel keeps `mise.toml [env]` off workstation key material —
+  proven: without it, `read_file(...flux-operator-athanor.txt)` aborts every mise
+  command in a fresh container).
+- **MUST:** `mise trust` once per job after checkout (mise auto-trusts in CI, but the
+  explicit call costs nothing and survives runner behavior changes).
+- **MUST:** `mise install --locked <gate tool list>` with the EXACT scoped list below.
+  NEVER bare `mise install [--locked]` in CI: bare also resolves dev-only repo tools
+  (~100 downloads per job) and baked-global tools outside the repo lock.
+- **MUST:** run scripts via `mise exec -- <cmd>`. NEVER via shims-on-PATH assumptions
+  or direct binaries (exec is what loads project env + resolves versions).
+- **NEVER:** `curl`/download toolchains inside jobs. If a tool is missing, the fix is
+  rebaking the image or repairing the lock — not a setup script.
+- **NEVER:** `mise lock --bump` in jobs. Lock changes are deliberate local commits.
+- **NEVER:** tofu, flux apply, or any cluster-mutating command in CI. CI is L1–L4
+  (render/schema/lint); L6 never runs here.
+
+## Canonical pattern (copy-paste)
+
+```yaml
+runs-on: debian-slim
+steps:
+  - name: Checkout
+    uses: actions/checkout@v4
+
+  - name: Setup mise toolchain
+    run: |
+      export ATHANOR_CI_GATE=1
+      mise trust
+      mise install --locked kustomize kubeconform yamllint kube-linter "github:home-operations/yayamlls@0.3.2" yq jq
+
+  - name: <gate step>
+    run: |
+      export ATHANOR_CI_GATE=1
+      mise exec -- bash scripts/<gate>.sh
+```
+
+Three load-bearing details (each proven by experiment 2026-10-12, do not "simplify"):
+
+1. **The tool list is explicit and quoted as shown.** `yayamlls` bare does NOT resolve
+   (not in the tool registry); only the full `github:home-operations/yayamlls@0.3.2`
+   specifier matches the lock entry. `node` is DELIBERATELY absent: it is not a repo
+   tool, it arrives via the baked global config (checkout needs the binary on PATH,
+   not a lock entry).
+2. **The sentinel is per-step, not via `$GITHUB_ENV`.** Deterministic under any
+   runner; immune to step-shell isolation quirks.
+3. **`mise trust` stays even though CI auto-trusts.** One line, zero cost, no
+   dependence on the runner setting `CI=true`.
+
+## Bake spec (the image behind `debian-slim`)
+
+Reproduce exactly; record the new digest + mise version per bake in
+`odd/tasks/ci-image-node.md`. No Dockerfiles in repo (convention) — the recipe is
+re-materialized per bake from this spec.
+
+- Base: `docker.io/library/debian:bookworm-slim`. Tag stays `bookworm-slim`; the
+  **digest pin** in `helm-release.yaml` + runner README is what moves.
+- apt (no recommends): `bash git curl ca-certificates python3 xz-utils`.
+- mise: installed to `/usr/local/bin/mise` via install script with **`MISE_VERSION`
+  pinned** (current bake: `2026.10.8`; never float — skew already observed).
+- Env: `MISE_DATA_DIR=/opt/mise`, `MISE_CONFIG_DIR=/opt/mise-config`,
+  `HOME=/root`, `XDG_CACHE_HOME=/tmp/mise-cache`, `XDG_STATE_HOME=/tmp/mise-state`,
+  `PATH=/opt/mise/shims:...` (shims first: checkout finds `node`).
+- Global tools (mirror `mise.toml` pins; `uv` FIRST — required backend for pypi):
+  `uv@0.12.22`, `node@20.20.2`, `kustomize@5.7.0`, `kubeconform@0.8.0`,
+  `yamllint@1.38.0`, `kube-linter@0.8.3`, `yq@4.52.2`, `jq@1.8.1`,
+  `github:home-operations/yayamlls@0.3.2`. World-readable (`chmod -R a+rX`).
+- Bake-time needs egress + a GitHub token ideally (aqua/github backends hit
+  api.github.com rate limits fast unauthenticated). Job-time needs NO egress when
+  pins match (proven: second-run install is instant no-op).
+
+## Lock contract (CI-relevant subset)
+
+- `mise.lock` + `.mise/locks/*` sidecars are ONE unit — commit together (pypi
+  backends resolve through sidecars; a missing sidecar breaks `--locked`).
+- After ANY lock change: `mise install --locked` must pass locally before push
+  (this is the workstation simulation of the CI Setup step).
+- Symptom → fix table:
+  - `... has no uv dependency graph; run mise lock` → `mise lock`, commit lock+sidecars.
+  - `... is not in the lockfile` for a `@latest` tool → personal global config
+    leaking into the test (check `XDG_CONFIG_HOME`); in CI it means the tool list
+    drifted from the lock — fix the list, not the lock.
+  - `Failed to read file ... age/...` → sentinel missing; every mise step needs it.
+  - `yayamlls not found in mise tool registry` → use the full backend specifier.
+
+## Verification
+
+1. **Workstation simulation** (no cluster, no push): fresh dir + isolated HOME/XDG,
+   copy `mise.toml`/`mise.lock`/`.mise`, fake baked-global with node, sentinel on —
+   `trust → install --locked <list> → exec -- <real gate script>` must be green.
+   This recipe caught all three 2026-10-12 blockers before they reached CI.
+2. **Real PR run**: after push + digest bump, a PR must show GATE jobs green
+   end-to-end (scoped-gate doctrine still applies on known-red base).
+
+## Explicitly out of scope
+
+- `publish-crds.yaml` rewrite (broken by design: nonexistent `flux run login`,
+  producer/consumer OCI paths disagree) — needs a canonical-OCI-path decision first.
+- tofu/flux/apply anywhere in CI, now or ever.
+- Caching `installs/` across jobs (unnecessary while pins match the bake; revisit
+  only with evidence of job-time downloads).
+
+## References
+
+- Workstation contract: [tooling-mise](tooling-mise.md) (selector policy, checklist)
+- Engine doctrine: [CI runner images](../guides/ci-runner-images.md)
+- Upstream: https://mise.jdx.dev/continuous-integration.html (same-config principle,
+  `--locked`, mise pinning, trust-in-CI)
+- Bake evidence: `odd/tasks/ci-image-node.md` (D-series)

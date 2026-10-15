@@ -50,7 +50,7 @@ Start with [README](README.md), then [ADR-053](053-adr-lifecycle-standard.md) + 
 | [026](026-Consolidating-Gateway-API-Resources-and-TLS-Wildcard-Certificates-in-kube-system.md) | Gateway API + Wildcard Certs in kube-system | Accepted | Gateway placement axis |
 | [027](027-Adopting-`.internal`-TLD-for-In-Cluster-and-Homelab-Private-Wildcard-DNS.md) | `.internal` TLD for Private DNS | Accepted | — |
 | [037](037-cluster-wide-coredns-egress-ingress-baseline.md) | CoreDNS Egress/Ingress Baseline | Accepted | Data-plane DNS baseline; Related ADR-044 |
-| [040](040-namespace-prefixed-matchLabels-standard-for-cilium-policies.md) | Namespace-Prefixed matchLabels | Accepted | Endpoint-selection axis; canonical CNP standard |
+| [040](040-namespace-prefixed-matchLabels-standard-for-cilium-policies.md) | Namespace-Prefixed matchLabels | Superseded by ADR-081 | See chain § |
 | [041](041-standardization-of-intra-namespace-network-policy-baseline.md) | Intra-Namespace Baseline | Accepted | — |
 | [042](042-vmagent-clusterwide-network-policy-standard.md) | VMAgent Clusterwide Policy | Accepted | — |
 | [044](044-cilium-network-policy-configuration-decoupling.md) | Decouple Cilium/SPIRE Policies | Accepted | Control-plane decoupling axis; Related ADR-037 |
@@ -63,6 +63,7 @@ Start with [README](README.md), then [ADR-053](053-adr-lifecycle-standard.md) + 
 | [077](077-headplane-ui-deployment.md) | Headplane UI Deployment (Web Console for Headscale) | Accepted | Server-side console; read-only API-key mount; OIDC deferred |
 | [078](078-headplane-cookie-secret-eso.md) | Headplane Cookie Secret via ESO + OpenBao | Accepted | Partially supersedes ADR-077 §5; app-secret norm |
 | [069](069-runner-direct-service-bypass-gateway.md) | Runner Direct Service Bypass Gateway | Proposed | CI east-west off gateway; complements 011/026 |
+| [081](081-cilium-selector-implementation-standard.md) | Cilium Selector Implementation Standard (Executable Gates) | Proposed | Supersedes ADR-040; mechanics HOW/CAN, lanes stay 061 |
 
 ## Storage / Longhorn
 
@@ -149,6 +150,7 @@ Bidirectional per ADR-053 §2 — each old ADR carries `Superseded by`, each new
 | ADR-020 (Metadata Lifecycle Governance) | ADR-058 (Label SSOT Consolidation) | 020 → 058: authority consolidated into ADR-045 (transformer/SSOT) + ADR-036 (`part-of` scope) |
 | ADR-034 (S3 Taxonomy, 2-bucket) | ADR-047 (Bucket Taxonomy Expansion, 4-bucket) | 034 → 047: back-reference added on ADR-034; forward `Supersedes` already on ADR-047 |
 | ADR-077 §5 (`cookie_secret` via SOPS) | ADR-078 (`cookie_secret` via ESO + OpenBao) | 077 §5 → 078: app-secret norm is ESO + OpenBao (5 sibling precedents); SOPS is bootstrap-layer per ADR-032 |
+| ADR-040 (Namespace-Prefixed matchLabels) | ADR-081 (Selector Implementation Standard) | 040 → 081: format-only rule subsumed by executable gates (exact/set + whitelist pre-check); lanes stay ADR-061 |
 
 Related-only chains (explicitly non-superseding, both/all sides stay live):
 

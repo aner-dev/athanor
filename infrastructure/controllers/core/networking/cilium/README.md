@@ -85,13 +85,38 @@ This document details the egress requirements for Cilium sub-components operatin
 
 ---
 
-## Security Identity Whitelist Prerequisite
+## Security Identity Whitelist (mirror — SSOT is the HelmRelease)
 
-Cilium optimizes eBPF memory maps by filtering which labels are used to construct security identities. To ensure `athanor.io/allow-apiserver-egress: "true"` is recognized on `cilium-operator`, the key prefix must be included in the chart's `values.labels` whitelist string:
+Cilium builds eBPF security identities ONLY from labels matching the `labels:`
+patterns in `base/helm-release.yaml` (plus Cilium auto-added defaults:
+`reserved:.*`, `io.kubernetes.pod.namespace`, `io.cilium.k8s.namespace.labels`,
+policy cluster/serviceaccount, `app.kubernetes.io`). A selector on a
+non-participating key is valid YAML matching NOTHING under default-deny.
+Always trace a candidate key there BEFORE authoring policy
+(see `docs/conventions/cilium-selector-standard.md` Gate B).
+
+Live list (helm-release `labels:`, `k8s:`-source prefixes):
 
 ```yaml
-labels: "io\\.kubernetes\\.pod\\.namespace app\\.kubernetes\\.io/name app\\.kubernetes\\.io/part-of athanor\\.io/network-zone athanor\\.io/role athanor\\.io/allow-apiserver"
+labels:
+  - "k8s:io.kubernetes.pod.namespace"
+  - "k8s:app.kubernetes.io"
+  - "k8s:athanor.io"
+  - "k8s:k8s-app"
+  - "k8s:gateway.networking.k8s.io"
+  - "k8s:cnpg.io"
 ```
+
+Operational notes: changing the list needs agent+operator restart
+(`kubectl rollout restart -n kube-system ds/cilium`) and applies to NEW
+identities only. Two entries (`k8s:app.kubernetes.io`,
+`k8s:io.kubernetes.pod.namespace`) are suspected redundant vs auto-defaults —
+kept deliberately until proven via staged test (see convention audit queue).
+
+Flagged gap (open, not applied): §3 above prescribes
+`athanor.io/allow-apiserver-egress: "true"` on `operator.podLabels`, but the
+live HelmRelease carries only `component` + `role`. Either apply it or remove
+the prescription — a prescribed-but-absent label is drift.
 
 # Cilium Ingress & Gateway API Infrastructure Baseline
 

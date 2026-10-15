@@ -13,10 +13,14 @@ spec:
         - host
         - health
   egress:
+    # API via ClusterIP (:443) and node IP (:6443) — in-cluster clients dial
+    # KUBERNETES_SERVICE_HOST:443, direct node dials use :6443. Both needed.
     - toEntities:
         - kube-apiserver
         - host
       toPorts:
         - ports:
             - port: "6443"
+              protocol: TCP
+            - port: "443"
               protocol: TCP

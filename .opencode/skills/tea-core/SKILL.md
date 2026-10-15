@@ -57,6 +57,7 @@ create/edit/close/merge).
 | Wrong repo resolved from `$PWD` | Pin it: `--repo owner/name` or `--remote forgejo` | `tea pulls list --repo <owner>/<name>` |
 | Endpoint `tea` has no subcommand for | `tea api` with `{owner}`/`{repo}` placeholders | See Execution Steps §5 |
 | Auth broke (403/401) | Check login status, not the token value | `tea logins status` (names only) |
+| No login matches repo / `localhost` refused | Revive `local`: forward in-cluster Forgejo to :3000, pin `--login local --repo` | See Execution Steps §10 |
 | Cut/tag a release with files | `--tag` + repeatable `--asset`, notes via `--note-file` | `tea releases create v1.2.0 --note-file notes.md -a dist/app.tar.gz` |
 | CI broke on Forgejo | Filter runs, then read the job log | `tea actions runs list --status failure --branch main`, `tea actions runs logs <id>` |
 
@@ -104,6 +105,14 @@ create/edit/close/merge).
    needs an in-progress job); cancel: `tea actions runs delete <run-id>`.
 9. **Shape JSON with jq.** Prefer `tea ... -o json | jq ...` over scraping
    human tables in scripts (`jq` pinned in `mise.toml`).
+10. **Recover a dead login.** When `--remote forgejo` matches nothing (falls
+    back to another login) or `http://localhost:3000` refuses: the `local`
+    login needs a live listener, and Forgejo runs in-cluster. Revive it:
+    `kubectl port-forward -n forgejo svc/forgejo-forgejo-http 3000:3000 &`,
+    verify with `tea pulls list --login local --repo forgejo_admin/athanor
+    --limit 1 -o simple`, then scope every command with `--login local
+    --repo <owner>/<name>` (`--remote forgejo` never resolves without a
+    matching login). Tear down the forward when done.
 
 ## Output Contract
 

@@ -1,7 +1,7 @@
 # ADR-040: Namespace-Prefixed `matchLabels` Standard for Cilium Policies
 
 ## Status
-Accepted
+Superseded by [ADR-081](081-cilium-selector-implementation-standard.md)
 
 ## Context
 When declaring `CiliumClusterwideNetworkPolicy` (`CCNP`) and `CiliumNetworkPolicy` (`CNP`) manifests across the `athanor` cluster, policies frequently need to target workloads based on labels inherited from their parent `Namespace` (e.g., `athanor.io/s3-client: "true"`). 

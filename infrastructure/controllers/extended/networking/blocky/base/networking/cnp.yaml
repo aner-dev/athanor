@@ -30,6 +30,6 @@ spec:
             - port: "53"
               protocol: ANY
             - port: "853"
-              protocol: TCP
+              protocol: ANY
             - port: "443"
               protocol: TCP

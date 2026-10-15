@@ -30,6 +30,17 @@ spec:
             - port: "443"
               protocol: TCP
 
+    # 3. DNS-01 self-checks (public view, NOT blocky). The controller dials
+    # --dns01-recursive-nameservers (Quad9+Mullvad world :53) with -only=true
+    # so propagation is verified as Let's Encrypt sees it; cluster DNS would
+    # hide it behind customDNS/cache. DNS needs UDP+TCP.
+    - toEntities:
+        - world
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: ANY
+
   #NOTE: this is interesting, but I need to refine & restudy `ToFQDNs` logic/theory before
   #    # 3. External API Egress (deSec + Let's Encrypt)
   #  - toFQDNs:

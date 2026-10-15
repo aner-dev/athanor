@@ -10,6 +10,10 @@ prefer `aws s3`/`s3api` with `--endpoint-url`. Use `rc` only for IAM admin
   in namespace `rustfs`). Never `rustfs.storage.*` (stale) or
   `s3.athanor.home` (no DNS mapping).
 - Region is always `us-east-1`; path-style addressing is required.
+- Human laptop profile warning: `rustfs.athanor.local` routes to the console
+  (`rustfs-console:9001`), NOT the S3 API — do NOT point `services.s3`
+  `endpoint_url` at it, S3 calls will fail. S3 from outside only via
+  port-forward to the in-cluster endpoint.
 
 ## AWS CLI Shape
 
@@ -22,6 +26,15 @@ aws --endpoint-url http://rustfs.rustfs.svc.cluster.local:9000 s3 ls
 
 Idempotency (`|| true` on create) is mandatory in Jobs. From outside the
 cluster, port-forward the `rustfs` Service first; never expose :9000.
+
+## Command Set (pinned — do not go read AWS docs per session)
+
+Readiness: `s3api head-bucket --bucket <b>`. Inventory: `s3 ls
+s3://<bucket>/<app>/`. Restore verification: `s3 cp` / `s3 sync` of a probe
+object plus `s3api get-object` round-trip (ListBucket needs a custom policy,
+see gotcha below). Destructive: `s3 rb` only with explicit user confirmation.
+The S3 subset here is stable; new operations get added to this list after
+proving them against RustFS, never improvised from upstream docs mid-task.
 
 ## Buckets
 

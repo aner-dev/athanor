@@ -74,3 +74,12 @@ All tasks done. Work-unit commits on `fix/ci` (no push, no PR — delivery is th
 - T4 `27b32db` — fix(ci): retire dead openbao-ci workflow
 
 RDD: off for the whole chain (`review mode status` → clone-local off overrides global on); every task recorded `no review, ordinary checks only`. TDD off per feature doc. `git status` shows only intended files (2 workflows modified + 1 deleted + tracker). Never pushed, never opened PRs, never merged. No secrets printed; no cluster access.
+
+## Rebased chain (2026-10-15, base main 158a205)
+
+Original `fix/ci` branch grew on a 39-commit orphan base (`101be89..f953c30`: mise/debian-slim doctrine, OCI standard, schemas, pimalaya/agentic docs) that `main` never merged — a `rebase --onto main` of the 9 conflicted on all 4 paths at the first commit. Rebuilt by FILE STATE on fresh branches (content identical per verification diffs below; narrative condensed, history above left intact — old hashes remain valid on `fix/ci`/`backup-fix-ci-20251015`):
+
+- PR1 `fix/ci-hardening` → `963aa7c` — slice-1 content from `e38280c` (workflows + openbao deletion + tracker)
+- PR2 `fix/ci-gate` (stacked on hardening) → `052b2eb` (gate + naming + tracker from `5cfecc7`) + this docs commit
+- Adaptation (same pattern as T2/T3): `naming.md` also carries the 13-prefix vocabulary table (`9fad31f` + follow-ups) absent from main — required SSOT prerequisite for the gate's 13-count check
+- Verification: `git diff e38280c 963aa7c -- .forgejo/workflows/` empty; `git diff 5cfecc7 <gate> -- pr-gate/publish/naming` empty (tracker only); `validate-yaml.sh` pass on both branches

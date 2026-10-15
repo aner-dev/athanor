@@ -70,6 +70,12 @@ assumptions, no blind cluster reads.
   Acceptance: backup Completed, restore to scratch proves readability.
 - [ ] T5 (follow-up, separate track) Barman Cloud Plugin migration before
   operator 1.31 removes in-tree `barmanObjectStore`.
+- [ ] T6 Migrate the 6 CNPG storage stanzas (3 Clusters x storage + walStorage)
+  from `longhorn-strict-local` to `longhorn-postgres`. Everything else on
+  strict-local STAYS (openbao, vmsingle, headscale sqlite, app file PVCs).
+  PVC class is immutable: migrate via Barman recovery bootstrap per cluster
+  (doubles as the restore test), verify Bound live before touching anything —
+  per `scout-anomalies-fix.md:20`, bound ambiguity means SKIP with follow-up.
 
 ## Open Questions (need user answers before promotion)
 

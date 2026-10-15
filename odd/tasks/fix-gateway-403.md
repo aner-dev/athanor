@@ -66,7 +66,22 @@ Prior-art reconciliation: Oct-11 session already proved L7-only (SSH L4 healthy)
 
 ## Next step
 
-Human runs `wt switch --create fix/gateway-403` from this commit, opens the execution session in that worktree, pastes the coordinator prompt (below), and scouts S1–S3 map the deny chain read-only.
+F1 implemented in-worktree as `e1f4162` (9 files, +69/-0, L1+L2 green), no push. Live verification (all hosts + `podman login`) pending Flux reconcile after push — F1 stays open until green, then the upstream `#49297` reply goes out with the verdict.
+
+## Standing revert order (execute when upstream fixes ingress-only)
+
+TRIGGER (all must hold): upstream `cilium/cilium#49297` closed by a fix release AND that release running live here (check `kubectl get ocirepository cilium-oci-chart -n flux-system`) AND a `curl -k` probe still green AFTER the revert on a staging pass.
+
+WHAT to revert — remove exactly the hunks tagged `WORKAROUND cilium/cilium#49297`, nothing else:
+- `apps/forgejo/base/networking/cnp.yaml` rule 3: drop `- world`, keep `- ingress` + L7 block.
+- `infrastructure/.../longhorn/.../cnp.yaml`, `.../rustfs/.../cnp.yaml`: drop `- world`, keep `- ingress`.
+- `.../blocky/.../cnp.yaml` + `.../blocky-ui/.../cnp.yaml`: drop `- ingress` (restore world-without-ingress DNS shape).
+- `.../cilium/.../cnp.yaml` (hubble rule), `.../flux-operator/.../cnp.yaml` (rule 2b), `apps/headscale/.../cnp.yaml` (rule 1b), `.../openbao/.../cnp.yaml` (parallel rule): delete the whole added rule block; pins and neighboring rules untouched.
+- Verify post-revert: `git diff` shows only removals of those hunks; L1+L2 green; per-host curls green (proves upstream fix holds without the workaround); then commit `revert(gateway): drop #49297 workaround, upstream fixed`.
+
+## Risk re-analysis: headscale/openbao (2026-10-15, against commit e1f4162)
+
+Verified in the diff: both `fromEndpoints: cilium-envoy` pins are byte-identical and intact; the workaround is a PARALLEL rule, never a conversion. What the parallel rule technically concedes on :8080/:8200: any source carrying identity `world` (2) or `ingress` (8) passes L3 with L7 allow-all, where before only Envoy-pod endpoints passed. Practical exposure: pod IPs are not externally routable and the only exercisable path remains the Gateway itself — net-new risk LOW and bounded to 2 ports. Honest degradation: the pins' exclusivity ("ONLY envoy") is relaxed one layer on those ports for as long as the workaround lives, which is exactly why the revert order above exists and why these two files head the revert list. No secrets, vault data, or tailnet keys are exposed by the rule itself; it only admits HTTP to already-public UI/API ports.
 
 ## Coordinator prompt (paste in worktree session)
 

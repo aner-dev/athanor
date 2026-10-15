@@ -127,7 +127,7 @@ spec:
       podman-socket:
         type: hostPath
         hostPath: /run/user/1000/podman
-        hostPathType: Directory # o Socket, DirectoryOrCreate, etc.
+        hostPathType: Directory # Directory survives socket restart; DOCKER_HOST file appears inside. Never FileOrCreate (masks socket with root-owned file).
         globalMounts:
           - path: /run/user/1000/podman
       # Mount the trust-manager bundle secret for internal CA trust

@@ -33,12 +33,24 @@ Route declaration: full delegation with parallel scouts for research (3+ areas: 
 
 Delegation mandate: coordinator synthesizes, scouts explore. Hard gate: coordinator writes ZERO manifest edits before parallel scouts return file:line evidence — scouts return evidence only. Research stays read-only; findings alone never authorize scope expansion.
 
+## Root cause (PROVEN live 2026-10-15, do not re-investigate)
+
+`cilium monitor --type l7` paired with `curl -k https://forgejo.athanor.local/` captured the exact upstream signature:
+
+`Request http from 0 ([reserved:ingress]) to 0 ([reserved:world]), identity 8->2, verdict Denied`
+
+Mechanism per upstream `cilium/cilium#49297` (reproduced + root-caused by contributor `ankitaojha123` on 2026-10-15, labels `kind/bug + sig/policy`): Envoy evaluates EGRESS policy on the upstream hop as source `reserved:ingress` (8); the backend resolves via ipcache to `reserved:world` (2); no rule allows ingress→world egress, so Envoy's local filter returns 403 `Access denied` before proxying. (`cilium endpoint get` omitting identity 8 is a CLI display artifact — `getIdentities` skips `DestPort != 0` rules — not a BPF map loss.)
+
+Fix direction (upstream-blessed workaround, reversible): add `world` alongside `ingress` in `fromEntities` on the route ports of the backend CNPs. Chosen over widening Envoy egress because backend pod IPs are not directly routable from outside — the only exercisable path stays via the Gateway. Revert when upstream ships the proper fix (`fromEntities: [ingress]` alone should suffice).
+
+Prior-art reconciliation: Oct-11 session already proved L7-only (SSH L4 healthy), CNPs innocent, and filed #49297; Oct-10 decision PAUSED `ci-image-node` until the gateway fix is confirmed — that pause STANDS, and the earlier suggestion to open a `fix/ci-image-node` worktree is WITHDRAWN until F1 verifies green.
+
 ## Tasks
 
-- [ ] R1 (P0) — Live L7 policy map. Evidence: which CNP/CCNP (including live-only `forgejo-intra*`) delivers L7 rules to each of the 6 backends; `cilium policy get` / endpoint L7 verdicts; Envoy `cilium-http-ingress:15323` listener role. Route: scout S1.
-- [ ] R2 (P0) — Gateway xDS path. Evidence: full RDS route table for `listener-secure` (direct responses, per-route filters), CEC vs live delta, envoy restart 2026-10-15 12:28 cause. Route: scout S2.
-- [ ] R3 (P1) — Flux/apps staleness. Evidence: why `layer-05-apps` is `Reconciliation in progress`, whether the 2026-10-11 L4-probe commit ever went live (reconcile timestamps vs commit times), origin of live-only `forgejo-intra*` CNPs. Route: scout S3.
-- [ ] F1 (P0) — Minimal fix from R1–R3 verdict. Gated on coordinator naming the denying object with live proof. Route: TBD after research.
+- [x] R1 (P0) — Live L7 proof. Done 2026-10-15: `policy-verdict` L3 all-allow + `--type l7` 8->2 Denied line above; repo CCNPs carry zero L7; backend allow-all union cannot explain an ingress-side deny (denial is Envoy-egress-side evaluation).
+- [x] R2 (P0) — Gateway xDS path. Done 2026-10-15: CEC has no RBAC/deny filters; RDS delivers clean routes (bogus host → 404 proves matching works); upstream repro confirms mechanism; Envoy 12:28 restart is incidental (post-dates symptom onset 10-11).
+- [x] R3 (P1) — Flux/apps staleness. Done 2026-10-15: live-only `forgejo-intra*` are manual `kubectl` legacy (2026-09-14, allow-only, harmless); `layer-05-apps` stuck on `forgejo-db Cluster InProgress` is a SEPARATE storage-plane issue (kube-system hubble 403s prove apps-staleness is not causal).
+- [ ] F1 (P0) — Apply workaround: `world` next to `ingress` in backend CNP ingress rules, port-scoped to route ports (forgejo:3000, registry shares backend, longhorn:80, hubble:80, blocky:4000, flux-operator:9080, rustfs-console:9001 — confirm exact set live). Verify all hosts stop 403 + `podman login` works. Gated on user authorization.
 
 ## Evidence (pre-gathered, Step 0)
 

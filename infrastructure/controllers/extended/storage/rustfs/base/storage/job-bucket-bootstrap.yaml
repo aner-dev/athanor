@@ -23,10 +23,11 @@ spec:
             - |
               ENDPOINT="http://rustfs.rustfs.svc.cluster.local:9000"
 
-              echo "Provisioning baseline S3 buckets according to ADR 0004..."
-              aws --endpoint-url $ENDPOINT s3 mb s3://backup-openbao-athanor || true
-              aws --endpoint-url $ENDPOINT s3 mb s3://backup-forgejo-athanor || true
-              aws --endpoint-url $ENDPOINT s3 mb s3://backup-longhorn-athanor || true
+              echo "Provisioning baseline S3 buckets according to ADR-047..."
+              aws --endpoint-url $ENDPOINT s3 mb s3://athanor-backups || true
+              aws --endpoint-url $ENDPOINT s3 mb s3://athanor-vault || true
+              aws --endpoint-url $ENDPOINT s3 mb s3://athanor-media || true
+              aws --endpoint-url $ENDPOINT s3 mb s3://athanor-public || true
 
               echo "Verification:"
               aws --endpoint-url $ENDPOINT s3 ls

@@ -49,10 +49,10 @@
 
 ## Acceptance (all checked with observed proof)
 
-- [ ] Step 0 inventory matched exactly (26/11) before any edit.
-- [ ] Diff is prefix-only (no semantic hunks).
-- [ ] Extended verifier green + gate `:27` rg returns zero outside ADRs.
-- [ ] Single work-unit commit on the plan branch, unpushed (push/PR = user decision).
+- [x] Step 0 inventory matched exactly (27/11, reconciled — plan table said 26/11, missed `flux-operator/cnp.yaml:89` endpointSelector line predating the draft; user authorized 27/11 on 2026-10-15) before any edit.
+- [x] Diff is prefix-only (no semantic hunks) — `git diff` shows 27 `-`/`+` namespace-key pairs only, values/quoting/indent untouched.
+- [x] Extended verifier green + gate `:27` rg returns zero outside ADRs — `check-namespaces.sh` PASS (checks 1–5 OK), gate rg exit 1 (zero hits), kubeconform strict 21/21 valid, L6 `forgejo-server-app-cnp` VALID live.
+- [x] Single work-unit commit on the plan branch, unpushed (push/PR = user decision) — `refactor(cilium): normalize short peer selectors to k8s: form` on `fix/cnp-prefix-normalization`, no push (exact hash in execution report).
 
 ## Next step after N3
 

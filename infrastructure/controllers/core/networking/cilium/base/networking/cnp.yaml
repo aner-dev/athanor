@@ -46,7 +46,7 @@ spec:
     - fromEndpoints:
         - matchLabels:
             app.kubernetes.io/name: "vmagent"
-            io.kubernetes.pod.namespace: "victoriametrics"
+            k8s:io.kubernetes.pod.namespace: "victoriametrics"
       toPorts:
         - ports:
             - port: "9090" # hubble-relay
@@ -108,7 +108,7 @@ spec:
     # Allow gRPC queries from Hubble UI
     - fromEndpoints:
         - matchLabels:
-            io.kubernetes.pod.namespace: "kube-system"
+            k8s:io.kubernetes.pod.namespace: "kube-system"
             app.kubernetes.io/name: "hubble-ui"
             athanor.io/role: "observability"
       toPorts:
@@ -164,7 +164,7 @@ spec:
     # Egress to Hubble Relay aggregator
     - toEndpoints:
         - matchLabels:
-            io.kubernetes.pod.namespace: "kube-system"
+            k8s:io.kubernetes.pod.namespace: "kube-system"
             app.kubernetes.io/name: "hubble-relay"
             athanor.io/role: "operator"
       toPorts:

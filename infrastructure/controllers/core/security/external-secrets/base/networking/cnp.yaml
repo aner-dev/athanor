@@ -12,7 +12,7 @@ spec:
   egress:
     - toEndpoints:
         - matchLabels:
-            io.kubernetes.pod.namespace: "openbao"
+            k8s:io.kubernetes.pod.namespace: "openbao"
             app.kubernetes.io/name: "openbao"
             app.kubernetes.io/component: "server"
       toPorts:

@@ -10,4 +10,4 @@ spec:
     mediaType: "application/vnd.cncf.helm.chart.content.v1.tar+gzip"
     operation: copy
   ref:
-    tag: "0.29.0" # Use an explicit version tag (0.29.0, 0.28.3, etc.)
+    tag: "0.29.1" # Use an explicit version tag (0.29.0, 0.28.3, etc.)

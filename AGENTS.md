@@ -70,6 +70,7 @@ When creating an ADR, follow ADR-053 lifecycle + ADR-055 governance + atomic IND
 - **Conventions:** `docs/conventions/` — naming, labels, file structure, manifest patterns.
 - **Guides:** `docs/guides/` — operational procedures (networking, secrets, storage, CI).
 - **TILs:** `docs/til/` — non-obvious learnings and gotchas.
+- **Deployment Intent:** `docs/conventions/deployment-intent.md` — paste at session start when onboarding a workload; `workload-decision-review` Q-1 skips rediscovery when present.
 
 ### Validation
 Pre-reconcile layers L1→L6 (gate/signal/planned) plus post-reconcile smoke tests: [testing-and-validation](docs/guides/testing-and-validation.md). Run L1→L4 locally before declaring infrastructure changes done; L6 needs kubeconfig and never runs blind in CI.

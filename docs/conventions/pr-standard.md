@@ -1,0 +1,49 @@
+# PR Standard (Forgejo SSOT)
+
+## Source of truth
+
+- **Forgejo is the PR SSOT**: `ssh://git@forgejo.athanor.local:2222/forgejo_admin/athanor.git`.
+  Open PRs with `tea`, from a branch based on verified `main` HEAD.
+- **Body** follows `.forgejo/PULL_REQUEST_TEMPLATE.md` (What / Why / L1-L4 evidence /
+  Flux impact / Fresh-review). Fill every section from observed evidence; no invented greens.
+- **Exactly one `type:*` label** per PR (see prefix → label mapping in
+  `branch-worktree-naming.md`). Labels are currently degraded (`tea labels` returns
+  503 no healthy upstream) — re-verify before requesting review.
+- **Required checks: L2 render + L3 schema (GATE)** per `.forgejo/workflows/pr-gate.yaml`
+  and `docs/guides/testing-and-validation.md` (scoped-gate doctrine: zero NEW failures
+  vs baseline; absolute green not required on known-red base). Conditional GATE: ADR lint
+  only when `docs/adr/**` changed. Signals (never block): L1 yamllint/yayamlls,
+  kube-linter policy, schema coverage. CodeRabbit is optional. No L6 in CI
+  (no `flux diff`, no kubeconfig, no cluster access in checks).
+- **Fresh-review gate**: diff read in a NEW session (never the implementation session),
+  scope matches the linked task, no secret values (names only).
+
+## Mirrors are main-only
+
+- `origin` (codeberg), `github` (aner/homelab, portfolio mirror), `github-backup`
+  (aner-dev/homelab) consume `main` only — they pull `main`, they are never a PR base.
+- Never open a PR against a mirror, never push a feature branch to a mirror for review.
+  Feature branches push to Forgejo; mirrors sync after merge to `main`.
+
+## Anti-contamination
+
+- **Base = verified `main`**: `git fetch forgejo && git merge-base --is-ancestor main HEAD`
+  logic — rebase onto current `main` before opening. Stacked branches say so explicitly.
+- **Diff shows only the current work unit**: treat a polluted diff as a base bug —
+  retarget or rebase until only this unit appears.
+- **One work unit per PR** (`gentle-ai-work-unit-commits`): tests and docs travel with
+  the behavior they verify. Each commit tells a story; each PR is rollback-safe alone.
+- **Chains**: one honest slicing pass at ~400 lines (`gentle-ai-chained-pr`).
+  Every child PR states start/end, prior dependencies, follow-ups, out-of-scope, and a
+  dependency diagram marking the current PR with 📍. Do not mix chain strategies after
+  choosing one (`feature-branch-chain` vs `stacked-to-main`).
+
+## Upstream implementation
+
+- `gentle-ai-branch-pr` — branch regex, conventional-commit regex, one-`type:*`-label rule.
+- `gentle-ai-chained-pr` — 400-line slicing, chain context, strategy tokens.
+- `gentle-ai-work-unit-commits` — work-unit splitting, tests/docs with code.
+
+Local paths (gentle-pi install):
+`.../gentle-pi/skills/{branch-pr,chained-pr,work-unit-commits}/SKILL.md`.
+Upstream rules win on format; this file wins on Forgejo SSOT, mirror policy, and L2+L3 gates.

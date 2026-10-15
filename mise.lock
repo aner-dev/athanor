@@ -304,6 +304,16 @@ checksum = "sha256:f27adb935022d94df8dc77719c322dda592c78a0d57a6f7dcdd8d900b248c
 url = "https://github.com/oras-project/oras/releases/download/v1.3.4/oras_1.3.4_linux_amd64.tar.gz"
 url_api = "https://api.github.com/repos/oras-project/oras/releases/assets/532778544"
 
+[[tools.podman]]
+version = "6.1.3"
+backend = "github:podman-container-tools/podman"
+specifiers = ["6.1.3"]
+
+[tools.podman."platforms.linux-x64"]
+checksum = "sha256:23ee4f71873810a864389b78ffe0d7536296432bb96d0c2acfbbfc7d50ee9c1b"
+url = "https://github.com/podman-container-tools/podman/releases/download/v6.1.3/podman-remote-static-linux_amd64.tar.gz"
+url_api = "https://api.github.com/repos/podman-container-tools/podman/releases/assets/598558263"
+
 [[tools.regctl]]
 version = "0.11.2"
 backend = "aqua:regclient/regclient/regctl"
@@ -372,13 +382,12 @@ specifiers = ["0.80.0"]
 checksum = "sha256:532ce3ed5eecb1be274c925b5887f61671e2434a4ca2561b9a8ac9379dbba199"
 url = "https://github.com/max-sixty/worktrunk/releases/download/v0.80.0/worktrunk-x86_64-unknown-linux-musl.tar.xz"
 signer = "sigstore-oidc:https://github.com/max-sixty/worktrunk/.github/workflows/release.yaml"
-repository_ids = { repository = "1078528927" }
 
 [[tools.yamllint]]
 version = "1.38.0"
 backend = "pypi:yamllint"
 specifiers = ["1.38.0"]
-uv = { path = ".mise/locks/yamllint/1.38.0", digest = "sha256:af271f8d0d39747d142387504cc3b50022b013f245f5b3c0bf26e1aac0dadb98" }
+uv = { path = ".mise/locks/yamllint/1.38.0", digest = "sha256:0f0947aa531fe03d21199aa21c429c1e08f5949b8472d812ace19a2e706a4a7b" }
 
 [[tools.yazi]]
 version = "26.1.22"

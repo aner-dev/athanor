@@ -1,26 +1,62 @@
 name: Publish CRDs OCI Artifact
 
+# Pushes infrastructure/crds as ONE versioned OCI artifact on main-branch pushes
+# touching it. Standard: docs/conventions/oci-artifact-standard.md
+# (canonical URL, short-SHA + latest tags, --creds auth, valid --revision).
+# Runner: debian-slim (default CI engine per docs/guides/ci-runner-images.md).
+# Toolchain via mise (docs/conventions/ci-workflow-standard.md): every mise step
+# exports ATHANOR_CI_GATE=1 first, `mise trust` once, scoped --locked install
+# (this job needs kustomize + flux2 only — never bare install), run via exec.
+# Secrets REGISTRY_USER/REGISTRY_TOKEN are the owner's runtime prerequisite
+# (Forgejo action secrets, packages:write); values are never printed (mise
+# global redactions cover *_TOKEN). No flux diff/apply, no kubeconfig — L6
+# never runs in CI. Live pushes pend the gateway https unblock; the manual
+# ceremony (localhost:3000) is documented in the standard until then.
 on:
   push:
     branches: [main]
     paths:
       - "infrastructure/crds/**"
 
+# Least privilege (onedr0p renovate.yaml discipline): read at top level;
+# the publish job escalates to packages:write for the OCI push.
+permissions:
+  contents: read
+
 jobs:
   publish:
-    runs-on: ubuntu-latest
+    name: Push platform-crds artifact
+    runs-on: debian-slim
+    permissions:
+      contents: read
+      packages: write
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false # OCI push uses REGISTRY_* secrets, not the git credential helper
 
-      - name: Setup Flux CLI
-        uses: fluxcd/flux2/action@main
-
-      - name: Log in to Forgejo Container Registry
-        run: echo "${{ secrets.REGISTRY_TOKEN }}" | flux run login oci://forgejo.home.ar --username aner --password-stdin
-
-      - name: Push CRD OCI Artifact
+      - name: Setup mise toolchain
         run: |
-          flux push artifact oci://forgejo.home.ar/aner/charts/platform-crds:latest \
-            --path="./infrastructure/crds" \
-            --source="${{ github.server_url }}/${{ github.repository }}" \
-            --revision="${{ github.sha }}"
+          export ATHANOR_CI_GATE=1
+          mise trust
+          mise install --locked kustomize flux2
+
+      - name: Render check (fail blocks publish)
+        run: |
+          export ATHANOR_CI_GATE=1
+          mise exec -- kustomize build ./infrastructure/crds > /dev/null
+
+      - name: Push OCI artifact (short-SHA + latest)
+        run: |
+          export ATHANOR_CI_GATE=1
+          SHA_TAG="$(git rev-parse --short HEAD)"
+          for TAG in "$SHA_TAG" latest; do
+            mise exec -- flux push artifact "oci://registry.athanor.local/athanor/crds:${TAG}" \
+              --path="./infrastructure/crds" \
+              --source="${{ github.server_url }}/${{ github.repository }}" \
+              --revision="main@sha1:${{ github.sha }}" \
+              --reproducible \
+              --creds "${{ secrets.REGISTRY_USER }}:${{ secrets.REGISTRY_TOKEN }}"
+          done

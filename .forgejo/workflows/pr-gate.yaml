@@ -6,80 +6,134 @@ on:
   pull_request:
     types: [opened, synchronize, reopened]
 
-# Runner: ubuntu-latest (verified valid label).
-# apps/forgejo-runner/base/helm-release.yaml:78-83 maps ubuntu-latest to the
-# athanor ubuntu-runner image. `docker` (used by openbao-ci.yaml:10) matches
-# none of the five labels in that map, so pr-gate does NOT use it.
-# No container:image pin (no precedent in .forgejo/workflows/); jobs run in
-# whatever the label resolves to. No flux diff, no kubeconfig, no cluster
-# access in any job — L6 never runs in CI (docs/guides/testing-and-validation.md).
+# Least privilege (onedr0p renovate.yaml discipline): read-only by default;
+# no job below needs write (all push OCI/git writes: none — publish lives
+# in publish-crds.yaml).
+permissions:
+  contents: read
+
+# Runner: debian-slim (default CI engine per docs/guides/ci-runner-images.md).
+# apps/forgejo-runner/base/helm-release.yaml maps debian-slim to the athanor
+# debian-runner image (node 20 + mise + gate toolchain baked in).
+# Toolchain via mise (docs/conventions/ci-workflow-standard.md): every mise step
+# exports ATHANOR_CI_GATE=1 first (step shells are isolated; the sentinel keeps
+# mise.toml [env] off workstation key material), then `mise trust` once and
+# `mise install --locked <gate tools>` (scoped list, never bare: bare would also
+# resolve dev-only and baked-global tools). Scripts run via `mise exec --`.
+# No flux diff, no kubeconfig, no cluster access in any job — L6 never runs in CI.
+# Supply-chain note (fix/ci T2): no `curl` toolchain fetches remain — `mise
+# install --locked` verifies every tool against `mise.lock` checksums/URLs, so
+# the lockfile IS the checksum mechanism. The per-job Setup block repeats
+# verbatim on purpose (canonical copy-paste per ci-workflow-standard.md);
+# do NOT factor it into a reusable workflow.
 jobs:
+  branch-name:
+    name: Branch name (GATE)
+    runs-on: debian-slim
+    steps:
+      - name: Checkout base for vocabulary
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          # The vocabulary is read from the BASE ref, never the PR head: a PR
+          # must not widen its own gate by amending the table in its diff.
+          # A vocabulary amendment takes effect for later PRs once merged.
+          ref: ${{ github.base_ref }}
+          persist-credentials: false
+
+      - name: Validate PR head ref against branch vocabulary (GATE — fail blocks merge)
+        run: |
+          # SSOT: docs/conventions/branch-worktree-naming.md (closed 13-prefix
+          # vocabulary + strict slug `<type>/<slug>`). Prefixes are extracted
+          # from the convention table at runtime — never duplicated here.
+          # Ref var per Gitea docs (docs.gitea.com/usage/actions/actions-variables):
+          # github.head_ref context, GITHUB_HEAD_REF env fallback. No toolchain,
+          # no cluster access — pure bash + git.
+          set -euo pipefail
+          BRANCH="${{ github.head_ref }}"
+          if [ -z "$BRANCH" ]; then
+            BRANCH="${GITHUB_HEAD_REF:-}"
+          fi
+          if [ -z "$BRANCH" ]; then
+            echo "::error::branch-name gate: empty head ref (expected github.head_ref on pull_request). See docs/conventions/branch-worktree-naming.md."
+            exit 1
+          fi
+          VOCAB="docs/conventions/branch-worktree-naming.md"
+          if [ ! -f "$VOCAB" ]; then
+            echo "::error::branch-name gate: vocabulary file missing at base ref: $VOCAB"
+            exit 1
+          fi
+          PREFIXES="$(grep -oE '^\| `[a-z]+/`' "$VOCAB" | sed -E 's/^\| `//; s/\/`$//' | sort -u | paste -sd'|' || true)"
+          COUNT="$(echo "$PREFIXES" | tr '|' '\n' | grep -c . || true)"
+          if [ "$COUNT" -ne 13 ]; then
+            echo "::error::branch-name gate: extracted $COUNT prefixes (expected 13) from $VOCAB — table format drifted; fix the parser or the table."
+            exit 1
+          fi
+          if [[ "$BRANCH" =~ ^($PREFIXES)/[a-z0-9]+(-[a-z0-9]+)*$ ]]; then
+            SLUG="${BRANCH#*/}"
+            if [ "${#SLUG}" -gt 30 ]; then
+              echo "::warning::branch '${BRANCH}': slug exceeds ~30 chars (worktree dir + log readability; see the naming convention)."
+            fi
+            echo "branch-name gate: '${BRANCH}' conforms to <type>/<slug>."
+          else
+            echo "::error::branch '${BRANCH}' violates docs/conventions/branch-worktree-naming.md — expected '<type>/<slug>' with type in (${PREFIXES//|/, }) and slug [a-z0-9-] (lowercase, no leading/trailing/consecutive hyphens, no underscores/dots/spaces)."
+            exit 1
+          fi
+
   render:
     name: L2 render (GATE)
-    runs-on: ubuntu-latest
+    runs-on: debian-slim
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
 
-      - name: Setup validation tools
+      - name: Setup mise toolchain
         run: |
-          mkdir -p "$HOME/.local/bin"
-          export PATH="$HOME/.local/bin:$PATH"
-          # Pins mirror mise.toml (kustomize 5.7.0, kubeconform 0.8.0).
-          if ! command -v kustomize >/dev/null 2>&1; then
-            curl -sLo /tmp/kustomize.tar.gz https://github.com/kubernetes-sigs/kustomize/releases/download/kustomize%2Fv5.7.0/kustomize_v5.7.0_linux_amd64.tar.gz
-            tar -xzf /tmp/kustomize.tar.gz -C /tmp
-            mv /tmp/kustomize "$HOME/.local/bin/kustomize"
-          fi
-          if ! command -v kubeconform >/dev/null 2>&1; then
-            curl -sLo /tmp/kubeconform.tar.gz https://github.com/yannh/kubeconform/releases/download/v0.8.0/kubeconform-linux-amd64.tar.gz
-            tar -xzf /tmp/kubeconform.tar.gz -C /tmp
-            mv /tmp/kubeconform "$HOME/.local/bin/kubeconform"
-          fi
-          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          export ATHANOR_CI_GATE=1
+          mise trust
+          mise install --locked kustomize kubeconform yamllint kube-linter "github:home-operations/yayamlls@0.3.2" yq jq
 
       - name: L2 kustomize build (GATE — fail blocks merge)
         run: |
-          export PATH="$HOME/.local/bin:$PATH"
-          bash scripts/validate-kustomize.sh
+          export ATHANOR_CI_GATE=1
+          mise exec -- bash scripts/validate-kustomize.sh
 
   schema:
     name: L3 schema (GATE)
-    runs-on: ubuntu-latest
+    runs-on: debian-slim
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
 
-      - name: Setup validation tools
+      - name: Setup mise toolchain
         run: |
-          mkdir -p "$HOME/.local/bin"
-          export PATH="$HOME/.local/bin:$PATH"
-          # Pins mirror mise.toml (kustomize 5.7.0, kubeconform 0.8.0).
-          if ! command -v kustomize >/dev/null 2>&1; then
-            curl -sLo /tmp/kustomize.tar.gz https://github.com/kubernetes-sigs/kustomize/releases/download/kustomize%2Fv5.7.0/kustomize_v5.7.0_linux_amd64.tar.gz
-            tar -xzf /tmp/kustomize.tar.gz -C /tmp
-            mv /tmp/kustomize "$HOME/.local/bin/kustomize"
-          fi
-          if ! command -v kubeconform >/dev/null 2>&1; then
-            curl -sLo /tmp/kubeconform.tar.gz https://github.com/yannh/kubeconform/releases/download/v0.8.0/kubeconform-linux-amd64.tar.gz
-            tar -xzf /tmp/kubeconform.tar.gz -C /tmp
-            mv /tmp/kubeconform "$HOME/.local/bin/kubeconform"
-          fi
-          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          export ATHANOR_CI_GATE=1
+          mise trust
+          mise install --locked kustomize kubeconform yamllint kube-linter "github:home-operations/yayamlls@0.3.2" yq jq
 
       - name: L3 kubeconform (GATE — fail blocks merge)
         run: |
-          export PATH="$HOME/.local/bin:$PATH"
-          bash scripts/validate-kubeconform.sh
+          export ATHANOR_CI_GATE=1
+          mise exec -- bash scripts/validate-kubeconform.sh
 
   adr-lint:
     name: ADR lint (GATE conditional)
-    runs-on: ubuntu-latest
+    runs-on: debian-slim
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 0
+          persist-credentials: false
+
+      - name: Setup mise toolchain
+        run: |
+          export ATHANOR_CI_GATE=1
+          mise trust
+          mise install --locked kustomize kubeconform yamllint kube-linter "github:home-operations/yayamlls@0.3.2" yq jq
 
       - name: Detect docs/adr changes
         id: adr_changed
@@ -92,19 +146,58 @@ jobs:
 
       - name: check-adr (GATE when docs/adr changed)
         if: steps.adr_changed.outputs.changed == 'true'
-        run: bash scripts/check-adr.sh
+        run: |
+          export ATHANOR_CI_GATE=1
+          mise exec -- bash scripts/check-adr.sh
 
   lint-signal:
     name: Lint signal (SIGNAL — never blocks)
-    runs-on: ubuntu-latest
+    runs-on: debian-slim
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Setup mise toolchain
+        run: |
+          export ATHANOR_CI_GATE=1
+          mise trust
+          mise install --locked kustomize kubeconform yamllint kube-linter "github:home-operations/yayamlls@0.3.2" yq jq
 
       - name: yamllint + yayamlls (SIGNAL)
         continue-on-error: true
-        run: bash scripts/validate-yaml.sh || true
+        run: |
+          export ATHANOR_CI_GATE=1
+          mise exec -- bash scripts/validate-yaml.sh || true
 
       - name: kube-linter (SIGNAL)
         continue-on-error: true
-        run: bash scripts/validate-kubelinter.sh || true
+        run: |
+          export ATHANOR_CI_GATE=1
+          mise exec -- bash scripts/validate-kubelinter.sh || true
+
+  schema-coverage:
+    name: Schema coverage (SIGNAL — never blocks)
+    runs-on: debian-slim
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Setup mise toolchain
+        run: |
+          export ATHANOR_CI_GATE=1
+          mise trust
+          mise install --locked kustomize kubeconform yamllint kube-linter "github:home-operations/yayamlls@0.3.2" yq jq
+
+      # Event-driven D2: fails VISIBLY when a rendered kind has no vendored
+      # schema (staleness can no longer hide in remote-fallback). continue-on-error
+      # keeps it SIGNAL. Full kustomize render ≈ L2 cost — accepted: homelab PR
+      # rate is low and the check is exact; revisit with evidence if it stings.
+      - name: Vendored-schema coverage (SIGNAL)
+        continue-on-error: true
+        run: |
+          export ATHANOR_CI_GATE=1
+          mise exec -- bash scripts/check-schema-coverage.sh || true

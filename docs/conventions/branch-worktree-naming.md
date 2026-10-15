@@ -9,21 +9,66 @@
 ```
 
 - **type:** one of the closed set below. Never invent a new prefix without amending this file.
-- **slug:** lowercase `a-z`, digits, hyphens only. No leading/trailing/consecutive hyphens, no underscores, no spaces (mirrors [conventionalbranch.org](https://conventionalbranch.org) + git `check-ref-format`).
+- **slug:** lowercase `a-z`, digits, hyphens only. No leading/trailing/consecutive hyphens, no underscores, no spaces (mirrors [conventionalbranch.org](https://conventionalbranch.org) + git `check-ref-format`). Homelab is deliberately STRICTER than upstream `gentle-ai-branch-pr` (`[a-z0-9._-]+` allows dots/underscores) — dots and underscores fail homelab review even when they pass the upstream regex. Enforced by the `branch-name` GATE job in `.forgejo/workflows/pr-gate.yaml` (prefixes read from the table below at the base ref — amend the table, not the workflow); human review still owns the taste calls a regex cannot see (e.g. redundant scopes).
 - Keep the slug under ~30 chars: it becomes a directory name (`homelab.<slug-with-dashes>`) and shows in `wt list`, logs, and merge commits.
 
-## Type vocabulary (closed)
+## Type vocabulary (closed, 13)
+
+Upstream base (11, from `gentle-ai-branch-pr` regex
+`^(feat|fix|chore|docs|style|refactor|perf|test|build|ci|revert)\/`)
+plus 2 homelab extensions (`refine/`, `pilot/`).
+Never invent a new prefix without amending this file.
 
 | Prefix | Use for | Example |
 |---|---|---|
 | `feat/` | New workload, capability, or deployment | `feat/headscale` |
 | `fix/` | Bug fix on existing behavior | `fix/vmagent-selectors` |
-| `refine/` | Refactor/polish pass over a deployed area, no new workload | `refine/victoriametrics` |
+| `refine/` | Refactor/polish pass over a deployed area, no new workload (homelab extension, commits as `refactor`) | `refine/victoriametrics` |
 | `docs/` | Docs, ADRs, guides, conventions only | `docs/adr-audit` |
-| `pilot/` | Time-boxed evaluation, report-only first | `pilot/flux-schema-migration` |
+| `pilot/` | Time-boxed evaluation, report-only first (homelab extension, commits as `docs`) | `pilot/flux-schema-migration` |
 | `chore/` | Tooling, pins, hygiene, no behavior change | `chore/mise-pins` |
+| `style/` | Formatting only, no logic change (commits as `style`) | `style/format-manifests` |
+| `test/` | Test-only change: add/fix tests, smoke manifests (commits as `test`) | `test/vmagent-smoke` |
+| `perf/` | Performance improvement (commits as `perf`) | `perf/rustfs-tuning` |
+| `build/` | Build system, dependencies, pins (commits as `build`) | `build/bump-flux` |
+| `ci/` | CI workflows, gates, checks only (commits as `ci`) | `ci/lint-gates` |
+| `revert/` | Revert a previous change (commits as `revert`) | `revert/broken-cilium-policy` |
+| `refactor/` | Upstream spelling for refactors; prefer homelab `refine/` for deployed-area polish, use `refactor/` only when matching upstream tooling/docs | `refactor/extract-shared-module` |
 
 `pilot/` branches must state the evaluation question and the no-enforcement default in their tracker (`odd/tasks/`). `refine/` never sneaks in a new deployment — that is `feat/`.
+
+## Prefix → commit-type → PR-label mapping
+
+Single `type:*` label per PR (Forgejo SSOT; see `pr-standard.md`).
+Mapping follows `gentle-ai-branch-pr` (homelab extensions in italics):
+
+| Branch prefix | Commit type | PR label |
+|---|---|---|
+| `feat/` | `feat` | `type:feature` |
+| `fix/` | `fix` | `type:bug` |
+| `docs/` | `docs` | `type:docs` |
+| `refactor/` | `refactor` | `type:refactor` |
+| `chore/` | `chore` | `type:chore` |
+| `style/` | `style` | `type:chore` |
+| `perf/` | `perf` | `type:feature` |
+| `test/` | `test` | `type:chore` |
+| `build/` | `build` | `type:chore` |
+| `ci/` | `ci` | `type:chore` |
+| `revert/` | `revert` | `type:bug` |
+| *`refine/`* | `refactor` | `type:refactor` |
+| *`pilot/`* | `docs` | `type:docs` |
+| any `feat!` / `fix!` | breaking | `type:breaking-change` |
+
+Commit regex (upstream): `^(build|chore|ci|docs|feat|fix|perf|refactor|revert|style|test)(\([a-z0-9\._-]+\))?!?: .+`.
+Homelab `refine/` and `pilot/` branches still commit with the mapped upstream commit
+type (`refactor:` / `docs:`) so commitlint stays green.
+
+## Review budget: it slices PRs, never code
+
+The 400-line budget (`gentle-ai-chained-pr`, `gentle-ai-work-unit-commits`) constrains
+how work is **sliced into PRs**, never the code itself. Never delete comments, blank
+lines, docs, or tests, never compress or restyle code, to fit the number. One honest
+slicing pass; if no cohesive split fits, report the overage and follow `pr-standard.md`.
 
 ## Worktree rules (worktrunk + herdr)
 
@@ -32,7 +77,7 @@
 - The agent never checks out a different branch inside the worktree it was given; it works where placed.
 - Base new work off `main` HEAD unless stacking (`--base=@`); stacked branches say so in the launch prompt. Stacked flow is parent-first: merge the parent to `main`, then `git rebase --onto main <old-parent> <child>`, then merge the child. Merging a child that still contains its parent's commits drags the parent's changes into `main` unreviewed — either merge the parent first or deliberately merge the parent *into* the child for a single joint review.
 - Parallel agent worktrees (herdr + gentle-shell long-term): set a marker (`wt config state marker set`) or `vars` owner per branch so `wt list` shows who runs where. Two orchestrators on overlapping paths is a collision, not parallelism.
-- Worktrunk owns worktrees (`switch/list/remove`). Closure goes via `tea` PR (push branch, open PR with template, green L2+L3, fresh-session review, `tea pr merge` or Forgejo UI, then `wt remove`). `wt merge` reserved for trivial single-commit docs exceptions with explicit justification in the PR body — never the default. Squash message follows Conventional Commits — branch slug SHOULD match the commit scope (`refine/victoriametrics` → `fix(observability): …`).
+- Worktrunk owns worktrees (`switch/list/remove`). Closure goes via `tea` PR (push branch, open PR with template, green L2+L3, fresh-session review, `tea pr merge` or Forgejo UI, then `wt remove`). `wt merge` reserved for trivial single-commit docs exceptions with explicit justification in the PR body — never the default. Squash message follows Conventional Commits — branch slug SHOULD match the commit scope (`refine/victoriametrics` → `refactor(observability): …`).
 - Delete the branch on merge (`remove.delete-branch` default). Stale branches are not archives — history lives in `main` + ADRs.
 
 ## Examples
@@ -43,5 +88,6 @@ Bad: `refine/victoriametrics-observability` (redundant — victoriametrics IS ob
 ## References
 
 - [conventionalbranch.org](https://conventionalbranch.org) — `<type>/<description>` grammar (note: our `refine/` + `pilot/` are homelab extensions, documented above).
+- [Worktrunk standard](worktrunk-standard.md) — adopted/rejected hooks, why worktrunk persists, approvals rigor.
 - [Worktrunk tips & patterns](https://worktrunk.dev/tips-patterns/) — stacked branches, agent handoffs, per-worktree markers/vars.
 - [Worktrunk config](https://worktrunk.dev/config/) — `worktree-path` templates and `sanitize` filter.

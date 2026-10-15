@@ -87,6 +87,11 @@ assumptions, no blind cluster reads.
    app namespaces with PVCs only. Existing 02:00 schedules migrate at
    execution time after live verify.
 3. Decommission Longhorn S3 `backupTarget`, or keep as second offsite path?
+   DECIDED: Velero BSL is the SSOT for workload data offsite. Longhorn
+   `backupTarget` stays configured and functional but on-demand ONLY
+   (pre-upgrade manual backups, SystemBackup for Longhorn self-DR) —
+   zero recurring volume jobs there. Longhorn does local snapshots,
+   Velero does cron, human does on-demand.
 4. Atuin gets in-tree Barman now, or waits for the plugin migration (T5)?
 
 ## Route

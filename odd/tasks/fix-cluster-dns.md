@@ -21,7 +21,7 @@ DNS down = Flux source can't list remote = GitOps frozen. SSH fix earlier is pro
 - No push/PR/merge by me. Work-unit commits on `fix/dns`, no push.
 
 ## Tasks
-- [ ] T1 — Normalize Blocky egress rule keys to `k8s:` prefix — route: inline (1 mechanical file, skill design-cilium-policy loaded)
+- [x] T1 — Normalize Blocky egress rule keys to `k8s:` prefix — route: inline (1 mechanical file, skill design-cilium-policy loaded) — DONE via `00e23a8` (`ccnp-coredns.yaml:17,91` prefixed, verified 2026-10-15)
 - [ ] T2 — Validate (kubeconform + dry-run) and work-unit commit — route: inline
 - [ ] T3 — User pushes/PRs to Forgejo; then verify Flux layer-02 applies CCNP, DNS recovers, GitRepository READY — route: pending user
 

@@ -25,10 +25,10 @@ spec:
     - fromEndpoints:
         - matchLabels:
             app.kubernetes.io/component: "identity-agent"
-            io.kubernetes.pod.namespace: "cilium-spire"
+            k8s:io.kubernetes.pod.namespace: "cilium-spire"
         - matchLabels:
             io.cilium.k8s.app: "operator"
-            io.kubernetes.pod.namespace: "kube-system"
+            k8s:io.kubernetes.pod.namespace: "kube-system"
       toPorts:
         - ports:
             - port: "8081"
@@ -74,7 +74,7 @@ spec:
     - toEndpoints:
         - matchLabels:
             app.kubernetes.io/component: "identity-server"
-            io.kubernetes.pod.namespace: "cilium-spire"
+            k8s:io.kubernetes.pod.namespace: "cilium-spire"
       toPorts:
         - ports:
             - port: "8081"

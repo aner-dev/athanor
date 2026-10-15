@@ -11,12 +11,12 @@ spec:
     # 1. Allow internal pod-to-pod traffic within flux-system ONLY
     - fromEndpoints:
         - matchLabels:
-            io.kubernetes.pod.namespace: "flux-system"
+            k8s:io.kubernetes.pod.namespace: "flux-system"
 
     # 2. Allow Gateway API (Envoy) ingress from kube-system on Port 8200
     - fromEndpoints:
         - matchLabels:
-            io.kubernetes.pod.namespace: "kube-system"
+            k8s:io.kubernetes.pod.namespace: "kube-system"
             k8s-app: "cilium-envoy"
       toPorts:
         - ports:
@@ -45,7 +45,7 @@ spec:
     # In-cluster Egress to Self-Hosted Forgejo Git Server / Registry
     - toEndpoints:
         - matchLabels:
-            io.kubernetes.pod.namespace: "forgejo"
+            k8s:io.kubernetes.pod.namespace: "forgejo"
             app.kubernetes.io/name: "forgejo"
       toPorts:
         - ports:
@@ -59,7 +59,7 @@ spec:
     # shape as the Forgejo rule above (out of strict scope, required to land).
     - toEndpoints:
         - matchLabels:
-            io.kubernetes.pod.namespace: "headscale-system"
+            k8s:io.kubernetes.pod.namespace: "headscale-system"
             app.kubernetes.io/name: "headscale"
       toPorts:
         - ports:
@@ -69,7 +69,7 @@ spec:
     # Egress to ntfy notification service
     - toEndpoints:
         - matchLabels:
-            io.kubernetes.pod.namespace: "ntfy"
+            k8s:io.kubernetes.pod.namespace: "ntfy"
             app.kubernetes.io/name: "ntfy"
       toPorts:
         - ports:
@@ -86,7 +86,7 @@ spec:
   description: "Zero-trust kube-apiserver egress permission for flux-bootstrap-operator Job"
   endpointSelector:
     matchLabels:
-      io.kubernetes.pod.namespace: "flux-operator-bootstrap"
+      k8s:io.kubernetes.pod.namespace: "flux-operator-bootstrap"
   egress:
     - toEntities:
         - kube-apiserver

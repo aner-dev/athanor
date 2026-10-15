@@ -37,7 +37,7 @@ spec:
     # 3. Allow External Secrets Operator Ingress
     - fromEndpoints:
         - matchLabels:
-            io.kubernetes.pod.namespace: "external-secrets"
+            k8s:io.kubernetes.pod.namespace: "external-secrets"
             app.kubernetes.io/name: "external-secrets"
             app.kubernetes.io/component: "controller"
 
@@ -49,7 +49,7 @@ spec:
     # 4. Allow Cert-Manager Ingress
     - fromEndpoints:
         - matchLabels:
-            io.kubernetes.pod.namespace: "cert-manager"
+            k8s:io.kubernetes.pod.namespace: "cert-manager"
             app.kubernetes.io/name: "cert-manager"
       toPorts:
         - ports:
@@ -60,7 +60,7 @@ spec:
     # 1. Allow Raft Peer Communication & Auto-Unseal Egress to Transit Engine
     - toEndpoints:
         - matchLabels:
-            io.kubernetes.pod.namespace: "openbao"
+            k8s:io.kubernetes.pod.namespace: "openbao"
       toPorts:
         - ports:
             - port: "8200"
@@ -83,7 +83,7 @@ spec:
     # 3. Allow S3 Backup Egress to RustFS
     - toEndpoints:
         - matchLabels:
-            io.kubernetes.pod.namespace: "storage"
+            k8s:io.kubernetes.pod.namespace: "storage"
             app.kubernetes.io/name: "rustfs"
       toPorts:
         - ports:
@@ -119,7 +119,7 @@ spec:
     # 2. Allow Requests EXCLUSIVELY from OpenBao Core
     - fromEndpoints:
         - matchLabels:
-            io.kubernetes.pod.namespace: "openbao"
+            k8s:io.kubernetes.pod.namespace: "openbao"
             app.kubernetes.io/name: "openbao"
             app.kubernetes.io/component: "server"
       toPorts:
@@ -146,7 +146,7 @@ spec:
     # Allow Gateway API / Cilium Envoy traffic on API & UI port
     - fromEndpoints:
         - matchLabels:
-            io.kubernetes.pod.namespace: "kube-system"
+            k8s:io.kubernetes.pod.namespace: "kube-system"
             k8s-app: "cilium-envoy"
       toPorts:
         - ports:

@@ -15,7 +15,7 @@ spec:
         - matchLabels:
             app.kubernetes.io/name: "openbao"
             app.kubernetes.io/component: "server"
-            io.kubernetes.pod.namespace: "openbao"
+            k8s:io.kubernetes.pod.namespace: "openbao"
 
       toPorts:
         - ports:

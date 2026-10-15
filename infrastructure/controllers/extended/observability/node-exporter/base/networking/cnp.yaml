@@ -10,7 +10,7 @@ spec:
   ingress:
     - fromEndpoints:
         - matchLabels:
-            io.kubernetes.pod.namespace: "victoriametrics"
+            k8s:io.kubernetes.pod.namespace: "victoriametrics"
             app.kubernetes.io/name: "vmagent"
       toPorts:
         - ports:

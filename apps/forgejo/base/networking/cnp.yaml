@@ -12,7 +12,7 @@ spec:
     # 1. Internal HTTP+SSH access from Flux (3000 UI, 2222 SSH)
     - fromEndpoints:
         - matchLabels:
-            io.kubernetes.pod.namespace: "flux-system"
+            k8s:io.kubernetes.pod.namespace: "flux-system"
       toPorts:
         - ports:
             - port: "3000"
@@ -27,7 +27,7 @@ spec:
     # only the runner: namespace IS the trust boundary (ADR-040 style).
     - fromEndpoints:
         - matchLabels:
-            io.kubernetes.pod.namespace: "forgejo-runner"
+            k8s:io.kubernetes.pod.namespace: "forgejo-runner"
       toPorts:
         - ports:
             - port: "3000"
@@ -68,7 +68,7 @@ spec:
     # 5. KEDA for ScaledJob management upon forgejo runners
     - fromEndpoints:
         - matchLabels:
-            io.kubernetes.pod.namespace: "keda"
+            k8s:io.kubernetes.pod.namespace: "keda"
         #TODO: app.kubernetes.io/name: ""  pending
       toPorts:
         - ports:

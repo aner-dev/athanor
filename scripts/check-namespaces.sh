@@ -16,6 +16,9 @@
 #   4. Reject the non-canonical `io.kubernetes.pod.namespace.labels.*`
 #      variant — canonical long form is `io.cilium.k8s.namespace.labels.*`,
 #      canonical short form is `k8s:io.kubernetes.pod.namespace`.
+#   5. Reject bare short-form `io.kubernetes.pod.namespace:` without `k8s:`
+#      prefix — canonical is `k8s:io.kubernetes.pod.namespace` (docs/adr/
+#      excluded, full-line comments excluded).
 #
 # Scope: apps/ + infrastructure/, *.yaml only, secret-named files excluded
 # (names only, never values). Labels blocks only — annotations are out of
@@ -41,6 +44,7 @@ docs/guides/namespace-label-contract.md §6:
   3. long-form selectors resolve to a live namespace (dead = FAIL);
      declared capability labels are consumed (orphan = warning)
   4. non-canonical io.kubernetes.pod.namespace.labels.* rejected
+  5. bare io.kubernetes.pod.namespace without k8s: prefix rejected
 
 Exits 0 with a PASS summary when all checks hold, non-zero with FAIL
 details (file:line) otherwise. No network, no cluster, read-only.
@@ -202,11 +206,31 @@ if [[ -n "$BAD_HITS" ]]; then
   done <<< "$BAD_HITS"
 fi
 
+# --- Check 5: reject bare short-form without k8s: prefix ---
+# Mirrors check 4's comment-stripping pattern: a hit is real only if the bare
+# key survives comment stripping and is not the canonical k8s:-prefixed form.
+# docs/adr/ excluded (ADRs legitimately quote both forms), full-line comments
+# excluded.
+BARE_HITS="$(printf '%s\n' "$YAML_FILES" | xargs rg -n --no-heading -P '(?<!k8s:)io\.kubernetes\.pod\.namespace\s*:' -- 2>/dev/null || true)"
+if [[ -n "$BARE_HITS" ]]; then
+  while IFS= read -r hit; do
+    [[ -z "$hit" ]] && continue
+    file="${hit%%:*}"; rest="${hit#*:}"; lineno="${rest%%:*}"
+    case "$file" in docs/adr/*) continue ;; esac
+    line="$(sed -n "${lineno}p" "$file" 2>/dev/null || true)"
+    if [[ "$line" =~ ^[[:space:]]*# ]]; then continue; fi
+    code="${line%%#*}" # strip trailing comment (keys/values never contain #)
+    if printf '%s' "$code" | rg -q -P '(?<!k8s:)io\.kubernetes\.pod\.namespace\s*:' -- 2>/dev/null; then
+      fail "[5] bare-short-form: $hit (use k8s:io.kubernetes.pod.namespace)"
+    fi
+  done <<< "$BARE_HITS"
+fi
+
 # ---------------------------------------------------------------------------
 # Report
 # ---------------------------------------------------------------------------
 echo "Namespace-label check: $NS_N namespace.yaml files, $CHECK3A_N long-form selector keys"
-for c in 1 2 3 4; do
+for c in 1 2 3 4 5; do
   n=0
   for m in "${FAILURES[@]}"; do
     [[ "$m" == "[$c]"* ]] && n=$((n + 1))
@@ -216,6 +240,7 @@ for c in 1 2 3 4; do
     2) label="capability allowlist" ;;
     3) label="selector cross-reference" ;;
     4) label="canonical long/short forms" ;;
+    5) label="k8s: short-form prefix" ;;
   esac
   if [[ "$n" -eq 0 ]]; then
     echo "[$c] $label: OK"

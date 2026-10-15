@@ -37,7 +37,7 @@ spec:
     # RustFS Cross-Namespace Backup Egress
     - toEndpoints:
         - matchLabels:
-            io.kubernetes.pod.namespace: "rustfs"
+            k8s:io.kubernetes.pod.namespace: "rustfs"
       toPorts:
         - ports:
             - port: "9000"

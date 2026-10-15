@@ -118,3 +118,6 @@ Rationale: L1→L4 proves manifests correct BEFORE Flux; smoke proves cluster be
 - Zero-trust migration (if taken) is its own commit with rollback (`kubectl rollout` + previous CCNP yaml hash) logged; otherwise recorded as deferred-with-smoke-gate.
 - Host firewall stays STAGED (no live enforce); gateway ingress pinned 80/443; contract docs anomalies closed, not left stale.
 - Diff owns ONLY the paths in Route; probes/scrapes untouched.
+
+## Note 2026-10-15 — bare short-form debt CLOSED
+Bare `io.kubernetes.pod.namespace` short-form debt (acceptance gate :27) CLOSED by `odd/tasks/cnp-prefix-normalization.md` — 27 lines / 11 files normalized to `k8s:` form, enforced by `scripts/check-namespaces.sh` check 5. Work-unit commit: `refactor(cilium): normalize short peer selectors to k8s: form` on `fix/cnp-prefix-normalization` (single commit, unpushed; exact hash in execution report).

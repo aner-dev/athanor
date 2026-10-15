@@ -54,6 +54,29 @@ Feeds `design-cilium-policy`, `app-template-workload`, `namespace-contract`,
 | Image pin? | Upstream tags/digests at decision time? | Tag pinned exact always (ADR-009 OCI-first, ADR-015 explicit pinning); digest too where the OCI source supports it (deSEC precedent); never `:latest`, never floating majors |
 | Probes? | Real listener endpoints on the workload? | Liveness + readiness on real endpoints always (`app-template-workload` rule); headless daemons exempt ONLY with a documented `PROBE EXEMPTION` comment — never fake `httpGet` theater |
 
+## Storage + Backup Triage (Q0-Q2, always paired)
+
+Decide class + backup lane together. Never emit storage without backup verdict.
+
+- Q-1 Intent pasted? If a `docs/conventions/deployment-intent.md` block is present: trust its stateless/data-source/canonical/exposure answers for Q0-Q2 and skip rediscovery; unknowns stay explicit. If absent: run the Q0 evidence chain.
+- Q0 Stateless? Prove with ordered chain, stop at first hit:
+  1. Chart truth: `helm show values` at pin for `persistence.*` (ADR-065 runtime lookup, never vendored snapshots).
+  2. Upstream docs semantics: what the data dir means (cache vs canonical DB).
+  3. Live + repo SSOT: read `infrastructure/crds/system/storage-classes/storage-classes.yaml` for the 7 allowed names (never invent); check live `kubectl get pvc,helmrelease -n <ns>` or cached `apps/<app>/base/storage/`; if cached-only mark PROVISIONAL. Contradiction (Q0 stateless but PVC Bound) STOPS and asks parent.
+  4. If still ambiguous: ask parent, never assume. If no persistent state: emit NO PVC, NO backup, STOP. Skip Q1-Q2.
+- Q1 CNPG-managed Postgres? If yes: force `longhorn-strict-local` for `storage` + `walStorage` (ADR-023 pattern, `apps/linkding/base/storage/database-postgres.yaml:38-44` precedent); force Barman `barmanObjectStore` to `s3://athanor-backups/<app>/` via cluster-local RustFS endpoint (ADR-047/052); set `athanor.io/requires-s3: "true"` with ns `s3-client`. Do NOT use Velero per-DB or VolumeSnapshot as primary. STOP, skip Q2.
+- Q2 Native file/data? Classify with sub-gates, Navidrome is the reference case:
+  - Q2a Ownership (producer vs consumer)? If the workload only consumes data owned by another layer, emit NO PVC and NO backup in this scope and reference the owner's claim. Example: Navidrome `/music` RO is produced by the arr stack, so music gets no verdict here; only Navidrome `/data` sqlite is owned and canonical.
+  - Q2b Reconstructible? If re-downloadable (arr/torrent pipelines, queues, cache): NO RustFS S3 lane per ADR-047 (privilege + offsite bandwidth); snapshots only. If canonical/irreplaceable: RustFS lane required.
+  - Q2c Shared mount? If one layer writes and another reads (arr writes, Navidrome reads RO): `longhorn-rwx-shared` or existingClaim with explicit `accessModes` + `readOnly` mount; never give the consumer an owned RW PVC over producer data.
+  - Q2e Arr-stack single volume (hardlink constraint)? Downloader + arrs (prowlarr, radarr, qbittorrent) MUST share the SAME volume/filesystem for hardlinks and atomic moves; separate PVCs double space and break seeding. One shared claim with `subPath` per role: `incomplete/` (high churn, no backup, no snapshots), `complete/` (staging, snapshots only), `media/` (library, Retain). Reference workloads: prowlarr/radarr config sqlite owned per app → `longhorn-strict-local` + RustFS lane; download area → `longhorn-media-xfs`, never S3.
+  - Q2f Audiobookshelf vs Navidrome? Unlike Navidrome RO `/music`, Audiobookshelf WRITES metadata/progress into the library, so its library mount is owned RW (`longhorn-media-retain` + RustFS lane for irreplaceable audiobooks); transcode/processing tmp → `emptyDir`, no backup.
+  - Q2d Class + size: single-node canonical sqlite `/data` → `longhorn-strict-local` (Retain, strict-local, revision counter off); irreplaceable media owned here → `longhorn-media-retain` (xfs, Retain); reproducible media/queues → `longhorn-media-xfs`; size deliberately from chart defaults plus growth headroom, recorded.
+  - Vehicle: CNPG → Barman `ScheduledBackup` (`backup-pg.yaml` pattern); owned canonical file → RustFS lane + Longhorn snapshots (`volume-snapshot.yaml` pattern); re-downloadable → snapshots only, never S3.
+  - NEVER `local-path-delete` for primary data (default class deletes host path on PVC removal); NEVER bare names.
+- Backup lane rule: DB/canonical requires RustFS lane (ADR-047 4-bucket taxonomy). If Velero+kopia not ready, declare lane PROVISIONAL with follow-up, never silent.
+- Velero file-level (engine pending)? If owned file PVCs are NOT covered by Barman or snapshots: declare opt-in with intent label `athanor.io/velero-backup`, bucket `s3://athanor-backups/<app>/velero/` per ADR-047 with explicit prefix; engine detail (kopia repo, BSL, schedules) belongs to the velero worktree, not this verdict. Mark lane PROVISIONAL until live verified (`TODO.md` backup velero pending). If Barman/snapshot covers everything: NO Velero, recorded.
+
 ## Execution Steps
 
 1. Load the `namespace-contract` guide + ADR-061 first (labels constrain everything

@@ -120,6 +120,7 @@ Start with [README](README.md), then [ADR-053](053-adr-lifecycle-standard.md) + 
 |-----|-------|--------|-------|
 | [008](008-harbor-as-private-OCI-registry.md) | Harbor as Private OCI Registry | Proposed | Awaits acceptance decision; assumed by Accepted ADR-009 |
 | [009](009-prefer-oci-registries.md) | Prefer OCI Registries | Accepted | — |
+| [075](075-container-build-engine-buildah.md) | Buildah via podman build (sole engine) | Accepted | Related ADR-009, ADR-069 |
 
 ## Conventions / IaC
 

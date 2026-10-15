@@ -41,6 +41,15 @@ Route declaration: direct inline for all tasks (≤2 areas: `.forgejo/workflows/
 - [x] T4 (P2) — Retire `openbao-ci.yaml`. Evidence: path absent (`ls configs/security/openbao/` → No such file); `runs-on: docker` matches none of 5 digest-pinned labels (`forgejo-runner/base/helm-release.yaml`); ntfy URL cluster-local unreachable from runner, masked by `|| true`. Decided: delete, do not revive. Verify zero refs before removal.
   - Done 2026-10-14: `rg openbao-ci|version-guardrail` over `.forgejo/ tofu/ scripts/ clusters/ apps/ infrastructure/` → zero runtime refs (only self + unrelated `cluster-issuer-openbao-cilium.yaml` substring); trigger path still absent (real tree is `infrastructure/controllers/core/security/openbao/`); `runs-on` already `debian-slim` (earlier fix) but job can never trigger on a nonexistent path — doubly dead confirmed. Deleted via `git rm`. Remaining docs prose mentions (6 files: 5× `odd/tasks/`, `ci-runner-images.md`) are history/SSOT text, not runtime — follow-up refresh out of scope. Checks: post-delete `rg` in `.forgejo/` zero; `validate-yaml.sh` on 2 remaining workflows pass. RDD off — no review. Commit: `27b32db` (T4 work-unit, no push).
 
+- [x] T5 (P1) — Branch-name CI gate (slice 2, stacked-to-main). Evidence: `pr-gate.yaml` validates content only, zero ref checks (no `branch` matches in the workflow); vocabulary SSOT is `docs/conventions/branch-worktree-naming.md` (13 prefixes, strict slug). Implement: new GATE job validating the PR head ref against the vocabulary (ref var `github.head_ref` + `GITHUB_HEAD_REF` fallback, resolved against Gitea docs `docs.gitea.com/usage/actions/actions-variables`). Acceptance: violating branches fail visibly with the expected pattern cited; conforming branches unaffected; vocabulary changes stay single-sourced in the convention file.
+  - Done 2026-10-14: `branch-name` GATE job first in `pr-gate.yaml` (2 steps, no `continue-on-error`). Checkout reads the vocabulary from the BASE ref (`ref: github.base_ref`) so a PR can't widen its own gate; prefixes extracted at runtime from the convention table (verified 13/13 locally); slug grammar `[a-z0-9]+(-[a-z0-9]+)*` tested 28/28 incl. all doc Good/Bad examples; empty ref / missing file / count drift all fail visibly with `::error::`; >30-char slug warns without blocking. Checks: gate simulated both directions (`fix/ci` PASS, `wip/stuff` FAIL-visible); `validate-yaml.sh` pr-gate pass; YAML smoke: 6 jobs, 2 steps. RDD off — no review. Commit: `baf8581` (T5 work-unit, slice 2, no push).
+
+## Chain Context (stacked-to-main, authorized 2026-10-14)
+
+- Slice 1 (hardening, T1–T4): commits `d5bb3a4 → 2099166 → e848786 → 27b32db` + docs close-out `e38280c`. Tree verified clean before slice 2. Merges first; delivery is the human's decision (no push/PR/merge from agents).
+- Slice 2 (gate, T5): one work-unit commit on top of slice 1, rebased onto main after slice 1 lands (human runs the rebase). Forecast ~100–150 authored lines; running total ~200 — no slice near the 400 review budget, no slicing needed within slices.
+- Scope for slice 2: `.forgejo/workflows/pr-gate.yaml` + this tracker only. Follow-up done 2026-10-14 (user-authorized): `branch-worktree-naming.md:12` stale sentence refreshed — the `branch-name` gate is now named as enforcer (`6686f2c`, docs-only, no push).
+
 ## Evidence (pre-gathered, Step 0)
 
 - Forgejo Actions security docs (fetched 2026-10-14): `pull_request` token has no write; `pull_request_target` runs in base context; host runners trivially escapable; never print secrets.
@@ -65,3 +74,12 @@ All tasks done. Work-unit commits on `fix/ci` (no push, no PR — delivery is th
 - T4 `27b32db` — fix(ci): retire dead openbao-ci workflow
 
 RDD: off for the whole chain (`review mode status` → clone-local off overrides global on); every task recorded `no review, ordinary checks only`. TDD off per feature doc. `git status` shows only intended files (2 workflows modified + 1 deleted + tracker). Never pushed, never opened PRs, never merged. No secrets printed; no cluster access.
+
+## Rebased chain (2026-10-15, base main 158a205)
+
+Original `fix/ci` branch grew on a 39-commit orphan base (`101be89..f953c30`: mise/debian-slim doctrine, OCI standard, schemas, pimalaya/agentic docs) that `main` never merged — a `rebase --onto main` of the 9 conflicted on all 4 paths at the first commit. Rebuilt by FILE STATE on fresh branches (content identical per verification diffs below; narrative condensed, history above left intact — old hashes remain valid on `fix/ci`/`backup-fix-ci-20251015`):
+
+- PR1 `fix/ci-hardening` → `963aa7c` — slice-1 content from `e38280c` (workflows + openbao deletion + tracker)
+- PR2 `fix/ci-gate` (stacked on hardening) → `052b2eb` (gate + naming + tracker from `5cfecc7`) + this docs commit
+- Adaptation (same pattern as T2/T3): `naming.md` also carries the 13-prefix vocabulary table (`9fad31f` + follow-ups) absent from main — required SSOT prerequisite for the gate's 13-count check
+- Verification: `git diff e38280c 963aa7c -- .forgejo/workflows/` empty; `git diff 5cfecc7 <gate> -- pr-gate/publish/naming` empty (tracker only); `validate-yaml.sh` pass on both branches

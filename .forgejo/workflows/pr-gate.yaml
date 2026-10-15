@@ -27,6 +27,58 @@ permissions:
 # verbatim on purpose (canonical copy-paste per ci-workflow-standard.md);
 # do NOT factor it into a reusable workflow.
 jobs:
+  branch-name:
+    name: Branch name (GATE)
+    runs-on: debian-slim
+    steps:
+      - name: Checkout base for vocabulary
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          # The vocabulary is read from the BASE ref, never the PR head: a PR
+          # must not widen its own gate by amending the table in its diff.
+          # A vocabulary amendment takes effect for later PRs once merged.
+          ref: ${{ github.base_ref }}
+          persist-credentials: false
+
+      - name: Validate PR head ref against branch vocabulary (GATE — fail blocks merge)
+        run: |
+          # SSOT: docs/conventions/branch-worktree-naming.md (closed 13-prefix
+          # vocabulary + strict slug `<type>/<slug>`). Prefixes are extracted
+          # from the convention table at runtime — never duplicated here.
+          # Ref var per Gitea docs (docs.gitea.com/usage/actions/actions-variables):
+          # github.head_ref context, GITHUB_HEAD_REF env fallback. No toolchain,
+          # no cluster access — pure bash + git.
+          set -euo pipefail
+          BRANCH="${{ github.head_ref }}"
+          if [ -z "$BRANCH" ]; then
+            BRANCH="${GITHUB_HEAD_REF:-}"
+          fi
+          if [ -z "$BRANCH" ]; then
+            echo "::error::branch-name gate: empty head ref (expected github.head_ref on pull_request). See docs/conventions/branch-worktree-naming.md."
+            exit 1
+          fi
+          VOCAB="docs/conventions/branch-worktree-naming.md"
+          if [ ! -f "$VOCAB" ]; then
+            echo "::error::branch-name gate: vocabulary file missing at base ref: $VOCAB"
+            exit 1
+          fi
+          PREFIXES="$(grep -oE '^\| `[a-z]+/`' "$VOCAB" | sed -E 's/^\| `//; s/\/`$//' | sort -u | paste -sd'|' || true)"
+          COUNT="$(echo "$PREFIXES" | tr '|' '\n' | grep -c . || true)"
+          if [ "$COUNT" -ne 13 ]; then
+            echo "::error::branch-name gate: extracted $COUNT prefixes (expected 13) from $VOCAB — table format drifted; fix the parser or the table."
+            exit 1
+          fi
+          if [[ "$BRANCH" =~ ^($PREFIXES)/[a-z0-9]+(-[a-z0-9]+)*$ ]]; then
+            SLUG="${BRANCH#*/}"
+            if [ "${#SLUG}" -gt 30 ]; then
+              echo "::warning::branch '${BRANCH}': slug exceeds ~30 chars (worktree dir + log readability; see the naming convention)."
+            fi
+            echo "branch-name gate: '${BRANCH}' conforms to <type>/<slug>."
+          else
+            echo "::error::branch '${BRANCH}' violates docs/conventions/branch-worktree-naming.md — expected '<type>/<slug>' with type in (${PREFIXES//|/, }) and slug [a-z0-9-] (lowercase, no leading/trailing/consecutive hyphens, no underscores/dots/spaces)."
+            exit 1
+          fi
+
   render:
     name: L2 render (GATE)
     runs-on: debian-slim

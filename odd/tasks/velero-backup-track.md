@@ -82,6 +82,10 @@ assumptions, no blind cluster reads.
 1. CNPG exclusion: dedicated StorageClass per ADR-023, or namespace-scoped
    Velero schedules excluding db namespaces?
 2. Schedule + TTL + namespace scope for the first BackupSchedule?
+   DECIDED: single-node sleeps at night, so no 03:00 crons — Barman 10:00,
+   Velero 11:00 (staggered to avoid NVMe I/O contention), TTL 30d, scope
+   app namespaces with PVCs only. Existing 02:00 schedules migrate at
+   execution time after live verify.
 3. Decommission Longhorn S3 `backupTarget`, or keep as second offsite path?
 4. Atuin gets in-tree Barman now, or waits for the plugin migration (T5)?
 

@@ -23,6 +23,24 @@ Verified from the running kernel on 2026-10-07. User-reported values are marked 
 
 > Note: `sda`–`sdf` VIRTUAL-DISK entries visible via `lsblk` in some shells are virtual/test devices, not physical host disks. The physical disk is `nvme0n1`.
 
+## Client endpoints (alerting plane)
+
+| Item | Value | Source |
+|------|-------|--------|
+| Device | Honor X6a Plus (WDY-LX3, regional Plus variant), dual nano-SIM | Owner unit + honor.com/pe spec |
+| Role | First-class alerting endpoint: ntfy sink for 4 self-hosted topics + 1 ntfy.sh cron topic | ntfy-feat T3.4 |
+| SoC / RAM | MediaTek Helio G36 + 6 GB (+ Honor RAM Turbo virtual extension — irrelevant for a push client) | Settings → About phone (owner-read 2026-10-16) |
+| Storage | 256 GB + microSDXC | Owner unit |
+| Display | 6.56" 1612x720, 90 Hz (owner read 1512 — probable misread, see checklist) | Spec sheet; confirm on device |
+| Battery | 5200 mAh — carries the F-Droid foreground-service drain by design | Spec sheet |
+| OS | Android 14, MagicOS 8.0 | Settings (owner-read 2026-10-16) |
+| ntfy client | F-Droid flavor (no Firebase, instant always-on); Play rejected (Google dep, zero benefit — self-hosted never uses FCM) | docs.ntfy.sh/subscribe/phone |
+| Transport | Headscale tailnet → `https://ntfy.athanor.local` (no public path) | headscale-system live |
+| DND policy | p5 urgent channel overrides Do Not Disturb | T3 proof pending |
+| Doze proof | PENDING — forced alerts received with screen off (T3 acceptance) | — |
+
+> Privacy rule: model + role + OS only. IMEI, serial, SIM numbers and phone numbers NEVER enter this repo (same firewall as the ntfy PII rule). Re-verify this section on device change.
+
 ## PSU: why no command can detect it
 
 A consumer ATX PSU is a "dumb" power brick: it delivers 12 V / 5 V / 3.3 V rails with no data bus back to the kernel. There is no `/sys/class/power_supply` entry for ATX, no PMBus, no USB. Only server PSUs (PMBus) or a few enthusiast units (e.g. Corsair HX with USB) report wattage — the XPG Probe does not. Action: read the sticker on the PSU side and record whether it is 600 W or 700 W.
@@ -71,3 +89,5 @@ sensors
 - [ ] Bootloader edit (no reboot yet): append `:allow-discards` to `cryptdevice=` in `/etc/default/grub` + `grub-mkconfig`. Takes effect on the next boot — combine with the BIOS window, then verify with `dmsetup table | rg allow`. Safety: NOTHING executed yet (agent shell has no sudo); change only adds an open-flag, auth material untouched. Rollback if boot fails: live USB → unlock → revert one line → `grub-mkconfig`.
 - [ ] In the same BIOS reboot as XMP: lower UMA Frame Buffer from 4 GiB (measured carveout) to 1 GiB or minimum if headless — reclaims ~3 GiB for the OS/models.
 - [ ] Evaluate BIOS update 2.I0 → v2P2 via M-FLASH (single-node downtime; backup first; no beta builds).
+- [ ] Phone: confirm display resolution on device (owner read 1512x720 vs spec 1612x720).
+- [ ] Phone: doze proof — forced ntfy alerts received with screen off (feeds ntfy-feat T3 acceptance).

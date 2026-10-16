@@ -62,10 +62,13 @@ revert decision stays human — see the standing revert order in the tracker.
 The script has a `--cron` mode: silent when the state is steady, loud only
 on the open→closed transition (or when the API itself is unreachable). Last
 seen state lives in `${XDG_STATE_HOME:-~/.local/state}/cilium-49297.state`.
-Weekly workstation cron — Monday 09:00, appended to the log:
+`NTFY_URL` is mandatory for scheduled runs — cron without a push endpoint
+exits 2 instead of going quietly blind. Weekly workstation cron — Monday
+11:00, appended to the log (install only AFTER this branch merges, so the
+path exists in the long-lived checkout):
 
 ```cron
-0 9 * * 1 /home/aner/workspaces/homelab/scripts/check-upstream-49297.sh --cron >> /home/aner/.local/state/cilium-49297.log 2>&1
+0 11 * * 1 NTFY_URL=https://ntfy.sh/<long-random-topic> /home/aner/workspaces/homelab/scripts/check-upstream-49297.sh --cron >> /home/aner/.local/state/cilium-49297.log 2>&1
 ```
 
 Rules for the cron line: point at the long-lived checkout, never a worktree

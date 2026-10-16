@@ -1,0 +1,58 @@
+# Watcher Scripts Standard
+
+Workstation-side watchers poll external state the cluster cannot see (upstream
+issues, expiries, outside endpoints) and push transitions to ntfy. They are
+reporters, never gates: no watcher mutates the cluster, and no revert or
+remediation is ever automated. Reference implementation:
+`scripts/check-upstream-49297.sh`.
+
+## Contract (every watcher follows it)
+
+1. **Report-only.** Stdout report, exit codes below. The human decides.
+2. **`--cron` quiet mode.** Silent on steady state; loud only on a watched
+   transition or when the upstream source itself is unreachable. If cron is
+   quiet, the week was green — that silence is the feature.
+3. **State file for transitions.** Last-seen state under
+   `${XDG_STATE_HOME:-~/.local/state}/<name>.state`. Alert once per
+   transition, then go quiet again. State files are runtime data, never
+   committed.
+4. **Push endpoint mandatory for scheduled runs.** `NTFY_URL` (topic URL) is
+   required in `--cron` mode; the script exits 2 without it. A scheduled run
+   with nowhere to push fails silently — the exact failure watchers exist to
+   prevent. Topic URLs are runtime config (crontab environment), never repo
+   content: a topic URL with auth is a capability.
+5. **Exit codes.** `0` = check completed (any verdict, including "stays");
+   `2` = state could not be determined (source unreachable, unparsable, or
+   misconfigured). Cron logs stay empty on green weeks by construction.
+6. **No secrets in repo.** Names of env vars in code, values only in the
+   runtime environment.
+
+## Alert-path independence
+
+The alert must travel a path independent of the failure domain being
+watched. A gateway-outage watcher that alerts through the gateway is broken
+by design. Consequences:
+
+- Watchers of cluster health push to an **external** sink (e.g. ntfy.sh with
+  an unguessable topic), never to the in-cluster ntfy behind the Gateway.
+- The in-cluster ntfy (`ntfy.ntfy.svc`) stays the sink for in-cluster events
+  (Flux notification-controller, Alertmanager). The two planes do not cross.
+
+## Topics
+
+One topic per source, namespaced: `homelab-upstream-*`, `homelab-certs-*`,
+and so on. Unpredictable names; auth where the server supports it.
+
+## Scheduling
+
+Workstation cron against the long-lived checkout, never a worktree and never
+in-cluster (a CronJob couples the alert to the thing being watched). Weekly
+is the default cadence; daily only while an event is actively unfolding.
+Monday 11:00 local is the house slot for weekly watchers.
+
+## Placement
+
+Watchers live next to what they watch (this repo, `scripts/` + a mise task)
+until they earn their own home. Split trigger for `~/sysadmin`: three or
+more watchers, a shared library, or a secret-store the cluster repo must not
+see. Until then, no new repo for a cron line.

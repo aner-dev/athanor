@@ -12,14 +12,18 @@
 #   mise run upstream:cilium-49297
 #
 # Automation (weekly workstation cron — see the guide):
-#   0 9 * * 1 /home/aner/workspaces/homelab/scripts/check-upstream-49297.sh --cron >> /home/aner/.local/state/cilium-49297.log 2>&1
+#   0 11 * * 1 NTFY_URL=https://ntfy.sh/<long-random-topic> /home/aner/workspaces/homelab/scripts/check-upstream-49297.sh --cron >> /home/aner/.local/state/cilium-49297.log 2>&1
+# NTFY_URL is mandatory for scheduled runs (the script exits 2 without it).
 # Point cron at the long-lived checkout, never a worktree. Workstation cron,
 # not in-cluster: the alert must survive the gateway being broken.
 #
 # Environment:
 #   GH_TOKEN                optional, raises the GitHub API quota (works without it)
-#   NTFY_URL                optional topic URL (e.g. https://ntfy.sh/<topic>)
-#                           POSTed only on the open->closed transition
+#   NTFY_URL                REQUIRED in --cron mode (e.g. https://ntfy.sh/<topic>):
+#                           the transition alert is POSTed here. A silent cron
+#                           without a push endpoint recreates the exact problem
+#                           this watcher exists to solve, so cron refuses to run
+#                           blind (loud exit 2). Optional for attended runs.
 #   CHECK_49297_API_URL     override the API endpoint (tests use file:// fixtures)
 #   CHECK_49297_STATE_FILE  override the state file location (tests use a temp file)
 #
@@ -39,6 +43,15 @@ NTFY_URL="${NTFY_URL:-}"
 CRON=0
 if [[ "${1:-}" == "--cron" ]]; then
   CRON=1
+fi
+
+if [[ "$CRON" == 1 && -z "$NTFY_URL" ]]; then
+  echo "ERROR: NTFY_URL is required in --cron mode."
+  echo "A scheduled run with nowhere to push would fail silently — the exact"
+  echo "failure this watcher exists to prevent. Export NTFY_URL (topic URL)"
+  echo "in the crontab environment; the URL itself is runtime config and must"
+  echo "never be committed to the repo."
+  exit 2
 fi
 
 curl_args=(-sS --max-time 20 -H "Accept: application/vnd.github+json")

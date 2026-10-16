@@ -29,13 +29,24 @@ PR #33 (`676689c`, squash-merged 2026-10-15) fixed what was provably missing in 
 - Fix ONLY what the evidence names (map refresh, endpoint restart, listener fix, or a named policy bug with a minimal diff). A timeout alone never closes as policy-denied — every FAIL pairs with hubble DROPPED.
 - Checks: Cluster Ready trio flips True; operator logs 10m clean; hubble 5m zero DROPPED on `:8000`.
 
-## T2-WAIT-FLUX — headscale-cnp gen5 stale (NO Git fix, desbloquea solo por Flux)
+## T2-WAIT-FLUX — headscale-cnp gen5 stale (ROOT CAUSE FOUND 2026-10-16: NOT Flux-managed at all)
+
+- Root cause: `apps/kustomization.yaml` (layer-05 orchestrator) adopts ONLY `./forgejo/production/` — `./headscale/production/` stays commented ("NOT ADOPTED"). Layer-05 inventory (18 entries, zero headscale) proves Flux never owned `headscale-cnp`. Live gen5 was hand-applied (`kubectl-client-side-apply`, 2026-10-10). The earlier "health gate" hypothesis was wrong — gate has cleared (KS Ready+Healthy) and gen is still 5.
+- Action (minimal, no blast radius): hand-apply the Git-correct file live: `kubectl apply -f apps/headscale/base/networking/cnp.yaml` (dry-run: configured). Do NOT uncomment the orchestrator — adopting the whole app deploys its full base content and is a product decision (follow-up).
+- Git needs NO change (already pins `headscale-operator` + `:9090` scraper lane).
+- Checks: live `headscale-cnp` gen 6+ pinning `headscale-operator` ns; hubble 5m zero DROPPED on `:50443` paired with user-shell probe #4 below.
 
 - Find the owning KS/layer for `headscale-system/headscale-cnp` and why it hasn't applied since 2026-10-10 while sibling CNPs moved (suspect: apply-ordered behind the `forgejo-db` health gate in `layer-05-apps`, or a different stuck KS).
 - Action: unblock the apply path (fix the gate, not the CNP — Git is already correct). Do NOT hand-edit the live CNP; gen 5→6 pickup happens via Flux.
 - Checks: live `headscale-cnp` gen 6+ pinning `headscale-operator` ns; hubble 5m zero DROPPED on `:50443` paired with user-shell probe #4 below.
 
 ## T3-PENDING-PROBES — barman exit 4 (causa nombrada, fix frenado hasta probe #3)
+
+## T4-DONE-BLACKBOX — probe :9443 denied (VMProbe live 51d, gap documentado stale)
+
+- Cause: `VMProbe cnpg-controller-manager-probe` (operational, 51d) sends blackbox to probe Service `cloudnative-pg:9443`, but the operator pod carries no `scrape-target` label so blackbox's generic egress lane matches nothing → `Policy denied` SYN (verified 2026-10-16 hubble + `kubectl get vmprobe`). The CCNP "accepted gap" for `:9443` predates this consumer.
+- Fix (granular B, owner = prober): `infrastructure/controllers/extended/observability/blackbox-exporter/base/networking/cnp.yaml` + member lane `{app=cloudnative-pg, ns=cnpg-system}` `:9443/TCP` with consumer comment (commit pending, dry-run: configured). NOT in the cnpg CCNP — probing plane stays out of the DB control plane (wrong coupling direction); vmagent-style ToPorts lists are fan-out of one source, this would have been fan-in.
+- Checks: hubble 5m zero `:9443` DROPPED from blackbox; `cnpg-controller-manager-probe` targets succeed.
 
 - Exit 2 (stale FQDN) is gone — T2 reconciled. Exit 4 is a NEW cause: read `forgejo-db-1` WAL-archiver logs + barman docs for exit 4 before touching anything.
 - Fix the named cause minimally (one commit). If it implicates RustFS/S3 contract, prove via user-shell probe #3 below + hubble, don't guess.

@@ -5,7 +5,7 @@
 **Launch gate:** record `main` HEAD at launch (610aec2 at draft); this task file committed single-file before worktree branches (ODD committed-base rule, commit hash in Engram mirror `odd/ntfy-feat/tasks`). L1→L4 green on touched kustomizations before any live apply; L6 never blind. No push/merge without explicit user order.
 **TDD:** not applicable (declarative IaC, no unit runner). Verification = `kubectl kustomize`, `kubeconform`, `kubectl apply --dry-run=server` per touched kustomization + post-reconcile probe/scrape/alert proof. No invented RED.
 **Delivery strategy:** ~5 work-unit commits (T0 evidence, T1 ADR acceptance, T2a+b flux+receiver auth, T2c+d server users + ESO removal/seed, T3 adopt+verify + close-out). Conventional commits only, no attribution, no push (push/PR = user decision).
-**Delegation mandate (coordinator synthesizes, scouts explore):** coordinator writes ZERO edits before parallel scouts return file:line evidence — scouts return evidence only (SOPS sibling precedent ADR-077 §5, VMAlertmanagerConfig auth field in operator CRD, Job-based user-provisioning pattern), coordinator synthesizes. If no subagents available, execute inline in order and record the fallback.
+**Delegation mandate (coordinator synthesizes, scouts explore):** coordinator writes ZERO edits before parallel scouts return file:line evidence — scouts return evidence only (SOPS sibling precedent ADR-077 §5, VMAlertmanagerConfig auth field in operator CRD, declarative `auth-users/access/tokens` provisioning pattern), coordinator synthesizes. If no subagents available, execute inline in order and record the fallback.
 **Scope constraint:** adopt ntfy = uncomment passthrough + declarative auth (Option A) + phone/owner registration + reconcile to green — NOTHING else. Explicitly OUT: S3/RustFS attachments + CloudNativePG (DECIDED no — see Decided section; worker documents the WHY), ntfy.sh external topic URL (pending), Stalwart SMTP (stays commented), Twilio/push keys, HA, Cilium selector syntax (other track), ESO webhook diagnosis (own track), flux-notifications split (only if T0 finds breakage beyond the missing sink).
 **Reference:** ADR-029 (Accepted, SOPS for alerting), ADR-071 (Proposed → accept with A), ADR-032 (Age identities) + INDEX app-secret norm (placement-clause source; 032 text is key-segregation only, the placement norm lives in INDEX + 077→078 precedent — write it precisely), ADR-047 (buckets), `docs/guides/observability-stack.md` (routing table, do NOT redesign), `docs/guides/testing-and-validation.md` L1→L6, `docs/conventions/dns-subdomains.md` (`*.athanor.local`), scratch `/tmp/opencode/ntfy-odd-pendings.md` §§A–J + ADD-ON (not a plan, never implement against it).
 
@@ -99,7 +99,7 @@
 
 ## Progress
 
-- 2026-10-16: doc drafted + committed single-file on main (hash in Engram mirror). Rationalized so far: A/B → A-leaning (user), pipeline verified-not-redesigned (E), routing documented (G), DNS rename queued (I). Next: O1 scope decision, then O2/O3.
+- 2026-10-16: doc drafted + committed single-file on main (hash in Engram mirror). Rationalized so far: A/B → A-leaning (user), pipeline verified-not-redesigned (E), routing documented (G), DNS rename queued (I). Next: O2/O3.
 - 2026-10-16: storage research (docs.ntfy.sh/config + deployment cases) folded into
   O1: S3 = attachments-only, never a user.db/cache.db backup; declarative
   `auth-users/access/tokens` replaced the CLI-Job plan (T2c, commit e4c1c03);

@@ -50,6 +50,16 @@ in-cluster (a CronJob couples the alert to the thing being watched). Weekly
 is the default cadence; daily only while an event is actively unfolding.
 Monday 11:00 local is the house slot for weekly watchers.
 
+## Documentation contract
+
+No ADR governs this standard (there is no contested architectural decision
+here — just a quality bar). Instead, every doc written under it MUST answer,
+with file:line or live evidence: WHICH integrations exist, HOW each one is
+wired, and WHY that sink survives the failure domain it watches. A doc that
+cannot answer all three does not merge. The content itself is authored from
+the curated context the executing worker gathers (live topics, ACLs, cron
+lines) — the contract specifies the questions, never pre-writes answers.
+
 ## Cron jobs (the other half of host alerting)
 
 Watchers poll external state; cron jobs DO things (backups, syncs, the

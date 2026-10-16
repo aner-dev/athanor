@@ -1,0 +1,27 @@
+# WORKAROUND cilium/cilium#49297 (F2): TLS passthrough for the Forgejo UI so it
+# bypasses the broken Gateway HTTP L7 path (identical 8->2 deny with both
+# halves of the world workaround live + Envoy restarted). Shares the
+# dedicated :9443 TLS listener with the registry route via SNI (the
+# documented Cilium pattern). Backend serves TLS itself (PROTOCOL=https +
+# mounted wildcard in HelmRelease). Revert per odd/tasks/fix-gateway-403.md.
+apiVersion: gateway.networking.k8s.io/v1
+kind: TLSRoute
+metadata:
+  name: forgejo-tls-ui
+  namespace: forgejo
+spec:
+  hostnames:
+    - forgejo.athanor.local
+  parentRefs:
+    - group: gateway.networking.k8s.io
+      kind: Gateway
+      name: internal-gateway
+      namespace: kube-system
+      sectionName: forgejo-tls
+  rules:
+    - backendRefs:
+        - group: ""
+          kind: Service
+          name: forgejo-forgejo-http
+          port: 3000
+          weight: 1

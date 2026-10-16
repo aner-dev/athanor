@@ -48,6 +48,31 @@ tailnet keys; they only admit HTTP to already-public UI/API ports.
 | headscale | `apps/headscale/base/networking/cnp.yaml` (rule 1b) | 8080 (`vpn.athanor.local`) | parallel rule; `fromEndpoints: cilium-envoy` pin byte-identical | pin exclusivity ("ONLY envoy") relaxed one layer on a VPN control-plane port — heads the revert list | LOW, revert-first |
 | openbao | `infrastructure/controllers/core/security/openbao/base/networking/cnp.yaml` (`cnp-openbao-ui-gateway-ingress`) | 8200 (`bao.athanor.local`) | parallel rule; envoy-pin byte-identical | same pin-exclusivity note on a secrets-manager port — heads the revert list | LOW, revert-first |
 
+## F2: TLS-passthrough lane (:9443) — bypass, not a fix
+
+The F1 `world` halves are live at every layer (backend CNPs + ingress-entity
+egress, verified in Envoy xDS) and an Envoy rolling restart changed nothing:
+all 9 hosts still return the identical 8→2 deny. So the F1 theory is
+insufficient and the HTTP L7 path stays unusable until upstream lands a real
+fix. F2 restores Forgejo (UI + OCI registry + runners) through a path with
+**no HTTP processing at all**:
+
+- Gateway `forgejo-tls` listener (`TLS`, `:9443`, passthrough — SNI-shared by
+  UI + registry, the documented Cilium pattern) + `TLSRoute`s. The old
+  `:443` HTTPRoutes stay registered (broken-harmless) as instant fallback.
+- Forgejo serves TLS itself (`PROTOCOL=https`, wildcard mounted from a
+  second cert-manager `Certificate` in ns `forgejo` — the Gateway never sees
+  the key). `ROOT_URL` carries `:9443` so generated links work; revert it.
+- Forgejo CNP rule 3 went pure-L4 (opaque TLS bytes do not survive an HTTP
+  parser); runner daemon URL flipped to `https://ClusterIP:3000` (internal
+  PKI trusted via the mounted bundle) and job image labels to `:9443`.
+- CCNP gained the `world→:9443` downstream lane (L4).
+
+Known degradations (all revert-covered): backends see Envoy's TCP source IP
+instead of client IPs in audit logs; podman/browsers must use `:9443`;
+runners depend on internal-PKI trust at registration (watch the
+registration log post-reconcile, roll back on failure).
+
 ## Watching upstream
 
 `scripts/check-upstream-49297.sh` (also `mise run upstream:cilium-49297`)

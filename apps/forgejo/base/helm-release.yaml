@@ -148,6 +148,27 @@ spec:
     # changes back to the repo). Check live upstream defaults with:
     # helm show values oci://code.forgejo.org/forgejo-helm/forgejo --version 17.1.5
     # (ADR-065: no vendored values snapshots; pins + runtime lookup instead).
+
+    # WORKAROUND cilium/cilium#49297 (F2): mount the backend wildcard so
+    # Forgejo terminates TLS itself for the :9443 passthrough lane. Files land
+    # at CustomPath (/data/gitea/custom)/https/{cert,key}.pem, matching the
+    # relative CERT_FILE/KEY_FILE above. 0440 + fsGroup(1000) keeps them
+    # readable by the rootless runtime. Verify live post-reconcile with:
+    # kubectl exec -n forgejo deploy/forgejo-forgejo -- ls -l /data/gitea/custom/https/
+    extraVolumes:
+      - name: forgejo-server-tls
+        secret:
+          secretName: forgejo-server-tls
+          defaultMode: 0440
+    extraContainerVolumeMounts:
+      - name: forgejo-server-tls
+        mountPath: /data/gitea/custom/https/cert.pem
+        subPath: tls.crt
+        readOnly: true
+      - name: forgejo-server-tls
+        mountPath: /data/gitea/custom/https/key.pem
+        subPath: tls.key
+        readOnly: true
     signing:
       enabled: false
       # existingSecret: forgejo-signing-keys # Placeholder for future implementation
@@ -222,9 +243,17 @@ spec:
           LFS_START_SERVER: true
           LFS_JWT_SIGNING_ALGORITHM: "RS256"
           LFS_JWT_SIGNING_PRIVATE_KEY_FILE: "jwt/lfs_private.pem"
-          PROTOCOL: "http" # Internal container protocol remains HTTP behind the proxy
+          # WORKAROUND cilium/cilium#49297 (F2): serve TLS directly so the
+          # :9443 TLS-passthrough lane carries opaque bytes past the broken
+          # Gateway HTTP L7 path. CERT/KEY resolve against CustomPath
+          # (/data/gitea/custom) where the secret mounts below; ROOT_URL
+          # carries :9443 so generated links (clone, packages, callbacks)
+          # work during the workaround. ALL REVERTED post-fix (see tracker).
+          PROTOCOL: "https"
+          CERT_FILE: "https/cert.pem"
+          KEY_FILE: "https/key.pem"
           DOMAIN: "forgejo.athanor.local"
-          ROOT_URL: "https://forgejo.athanor.local/"
+          ROOT_URL: "https://forgejo.athanor.local:9443/"
           HTTP_PORT: 3000
         service:
           REQUIRE_SIGNIN_VIEW: true

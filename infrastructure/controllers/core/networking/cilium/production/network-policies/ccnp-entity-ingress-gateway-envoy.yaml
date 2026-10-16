@@ -19,6 +19,11 @@ spec:
               protocol: TCP
             - port: "443"
               protocol: TCP
+            # WORKAROUND cilium/cilium#49297 (F2): downstream lane for the
+            # :9443 TLS-passthrough listener (SNI bytes are L4 here — no L7
+            # block, same as the sibling ports). Revert with the F2 order.
+            - port: "9443"
+              protocol: TCP
             - port: "2222"
               protocol: TCP
   egress:

@@ -10,9 +10,11 @@ correct ONLY with the CCNP fixed — do NOT revert it.
 
 Scope: `infrastructure/.../ccnp-infra-observability-baseline.yaml`
 (egress :83 + ingress lane 2 :158) + `blackbox-exporter/.../cnp.yaml`
-(endpointSelector :10) + atuin deletion (done). Explicitly OUT:
-VMServiceScrape selector (same root-cause class, own verdict needed),
-Service DNS names, kustomize metadata, vmagent lanes follow-up.
+(endpointSelector :10) + `blackbox-exporter/.../observability/scrape-service.yaml`
+(VMServiceScrape selector :12, same identity class — required for the
+self-scrape green gate) + atuin deletion (done). Explicitly OUT:
+Service DNS names, kustomize metadata, vmagent lanes follow-up,
+cnpg probe DNS (separate service-naming plane).
 
 Evidence: live pod label `prometheus-blackbox-exporter` vs corrected
 selectors (exact strings); vmagent identity checked healthy live
@@ -43,7 +45,8 @@ kubeconform with repo flags (record Cilium-schema gap if it fires) +
 pre/post live battery above (pre = RED recorded; post needs push +
 layer-02 reconcile).
 
-Acceptance: 3 identity values corrected, atuin rule 3 gone, `git diff`
-shows only those hunks, commit
-`fix(networking): align blackbox selectors with live Helm pod label`,
+Acceptance: 4 identity values corrected, atuin rule 3 gone, `git diff`
+shows only those hunks, commits
+`fix(networking): align blackbox selectors with live Helm pod label` +
+`fix(networking): align blackbox scrape selector with live pod label`,
 no push/PR/merge (human decides).

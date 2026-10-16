@@ -80,7 +80,7 @@ spec:
     # 2. Blackbox Exporter Scrape Trigger Endpoint
     - toEndpoints:
         - matchLabels:
-            app.kubernetes.io/name: "blackbox-exporter"
+            app.kubernetes.io/name: "prometheus-blackbox-exporter"
             k8s:io.kubernetes.pod.namespace: "blackbox-exporter"
       toPorts:
         - ports:
@@ -155,5 +155,5 @@ spec:
     # 2. Synthetic probes from Blackbox Exporter (for VMProbe execution)
     - fromEndpoints:
         - matchLabels:
-            app.kubernetes.io/name: "blackbox-exporter"
+            app.kubernetes.io/name: "prometheus-blackbox-exporter"
             k8s:io.kubernetes.pod.namespace: "blackbox-exporter"

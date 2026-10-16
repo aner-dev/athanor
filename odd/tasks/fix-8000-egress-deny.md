@@ -1,0 +1,79 @@
+# ODD Plan: fix/8000-egress-deny — :8000 still DENIED post-PR33 + headscale stale + barman exit 4
+
+**Route:** delegated direct (3 areas: cilium policy realization, flux apply-order/headscale, cnpg barman). Mapping trigger fires if understanding needs 4+ files — then one narrow exploration scout first.
+**Delegation mandate:** coordinator synthesizes, scouts explore. Hard gate: coordinator writes ZERO edits before parallel scouts return file:line evidence. Scouts return evidence only, never edits.
+**Authorized by:** user 2026-10-16 (investigation + evidence-driven fixes only; NO blind policy widening, NO push/PR/merge, NO `kubectl run`/`kubectl debug` by the agent — probes are user-shell only).
+**Branch:** `fix/8000-egress-deny`, base = `forgejo/main` (this file committed to main BEFORE branching — uncommitted task breaks Step 0).
+**TDD:** disabled for manifests (declarative YAML, no unit runner). Verification = live conditions + hubble verdicts + smoke matrix.
+**Delivery strategy:** one work-unit commit per task (T1/T2/T3 revert independently). Conventional commits only, no attribution, no push.
+
+## Why this task exists (not a retry of fix/networking)
+
+PR #33 (`676689c`, squash-merged 2026-10-15) fixed what was provably missing in Git AND live (`:8000` ingress on `forgejo-db-cnp`, `853/ANY`, `443+6443`, world `:53`). Post-merge verification (2026-10-15/16, read-only) proved the core assumption wrong: **both policy sides allow `:8000` live, yet Hubble still records `EGRESS DENIED`**. The gap was never "a missing rule" — this task investigates the realization/ordering failures instead of adding more rules.
+
+## Baseline (verified live post-merge, read-only)
+
+- Cluster `forgejo/forgejo-db`: Ready=False, ConsistentSystemID=False, ContinuousArchiving=False — now `barman-cloud-wal-archive: exit status 4` (was exit 2 pre-merge: changed, still False).
+- KS `flux-system/layer-05-apps`: Unknown/Progressing → False (`health check failed after 5m: timeout waiting for: [Cluster/forgejo/forgejo-db status: 'InProgress']`). Never Ready during verification.
+- Operator `cnpg-system/cnpg-cloudnative-pg-55dffcd589-tk7cj` (`10.42.183.196`): still logging `dial tcp 10.42.199.66:8000: i/o timeout` (2 hits in 10m window 22:06Z).
+- Hubble 5m: exactly 2 DROPPED, both `cnpg … <> forgejo-db-1:8000 policy-verdict:none EGRESS DENIED` (22:06:39/40Z). Zero drops on `:50443`, `:853`, `:53`, `:443/:6443` (half-proof: no stimulus pods ran).
+- Live CNPs: `forgejo-db-cnp` gen17 HAS `:8000`+operator identity ✓; `blocky-cnp` gen6 `853/ANY` ✓; `cnp-local-path-provisioner` gen2 `443+6443` ✓; `cert-manager-controller-cnp` gen4 world `:53/ANY` ✓; **`headscale-cnp` gen5 STALE** — pins `flux-system`, Git pins `headscale-operator` ✗.
+- Endpoint evidence: operator endpoint 509 / identity **67682** carries `k8s:app.kubernetes.io/name=cloudnative-pg` + `k8s:io.kubernetes.pod.namespace=cnpg-system`; `cloudnative-pg-cnp` gen4 allows egress `:8000` → `athanor.io/db-engine=postgresql`. DB endpoint 2943 / identity **73315** (`forgejo-db-1` `10.42.199.66`, named-ports incl. `status.TCP.8000`) carries `k8s:athanor.io/db-engine=postgresql`; `forgejo-db-cnp` gen17 allows ingress `:8000` from operator identity. Rules match on paper, SYN still denied on egress.
+- T2 DID reconcile live: Cluster object carries `endpointURL: http://rustfs.rustfs.svc.cluster.local:9000` — archiving fails for a NEW reason (exit 4), not the stale FQDN.
+
+## T1 — :8000 EGRESS DENIED with both allows live (read-only first, fix only with evidence)
+
+- Do NOT add/widen any policy rule until the mechanism is named. UNION means one allow suffices — two allows exist and the SYN dies on egress.
+- Read-only leads, in order: `cilium endpoint get` policy-revision on endpoint 509 vs cluster policy revision (stale-map hypothesis); `cilium bpf policy get` for the `:8000` entry; `cilium status` on the node holding `10.42.183.196`; confirm `:8000` listener state on `forgejo-db-1` (needs user-shell `kubectl debug` — emit, don't run).
+- Fix ONLY what the evidence names (map refresh, endpoint restart, listener fix, or a named policy bug with a minimal diff). A timeout alone never closes as policy-denied — every FAIL pairs with hubble DROPPED.
+- Checks: Cluster Ready trio flips True; operator logs 10m clean; hubble 5m zero DROPPED on `:8000`.
+
+## T2 — headscale-cnp gen5 stale (apply-order, no hand-edit of live CNP)
+
+- Find the owning KS/layer for `headscale-system/headscale-cnp` and why it hasn't applied since 2026-10-10 while sibling CNPs moved (suspect: apply-ordered behind the `forgejo-db` health gate in `layer-05-apps`, or a different stuck KS).
+- Action: unblock the apply path (fix the gate, not the CNP — Git is already correct). Do NOT hand-edit the live CNP; gen 5→6 pickup happens via Flux.
+- Checks: live `headscale-cnp` gen 6+ pinning `headscale-operator` ns; hubble 5m zero DROPPED on `:50443` paired with user-shell probe #4 below.
+
+## T3 — barman exit 4 (new failure mode, read from zero)
+
+- Exit 2 (stale FQDN) is gone — T2 reconciled. Exit 4 is a NEW cause: read `forgejo-db-1` WAL-archiver logs + barman docs for exit 4 before touching anything.
+- Fix the named cause minimally (one commit). If it implicates RustFS/S3 contract, prove via user-shell probe #3 below + hubble, don't guess.
+- Checks: `ContinuousArchiving=True` + `ConsistentSystemID=True` on the Cluster.
+
+## Net-probe battery (user-shell only — agent never creates pods)
+
+```bash
+# 1. Operator identity -> db :8000 (T1 verdict)
+kubectl run dbg-cnpg-8000 --rm -i --restart=Never --image=nicolaka/netshoot -n cnpg-system --labels="app.kubernetes.io/name=cloudnative-pg" --command -- curl -s -m 5 -o /dev/null -w 'http=%{http_code}\n' http://10.42.199.66:8000/pg/status
+# 2. DB :8000 listener state (in-pod only, never a verdict)
+kubectl debug -n forgejo forgejo-db-1 -it --image=nicolaka/netshoot -- sh -c 'ss -ltnp | grep 8000; cat /etc/resolv.conf'
+# 3. S3 path for T3 (archiving DNS/route)
+kubectl run dbg-s3-forgejo --rm -i --restart=Never --image=nicolaka/netshoot -n forgejo --labels="athanor.io/requires-s3=true" --command -- curl -s -m 5 -o /dev/null -w 'http=%{http_code}\n' http://rustfs.rustfs.svc.cluster.local:9000/minio/health/live
+# 4. Headscale operator -> sample :50443 (T2 lane)
+kubectl run dbg-hs-50443 --rm -i --restart=Never --image=nicolaka/netshoot -n headscale-operator --labels="app.kubernetes.io/name=headscale-operator" --command -- curl -sk -m 5 -o /dev/null -w 'http=%{http_code}\n' https://10.43.104.3:50443/
+# pair every FAIL with:
+kubectl -n kube-system exec ds/cilium -c cilium-agent -- hubble observe --verdict DROPPED --since 5m | tail -30
+```
+
+Timeout alone = open, never denied.
+
+## Acceptance criteria
+
+- [ ] Cluster `forgejo-db`: Ready=True, ConsistentSystemID=True, ContinuousArchiving=True (exit 4 cause named + fixed).
+- [ ] KS `layer-05-apps`: Ready=True over 2 consecutive reconciles (no `forgejo-db` health-check timeout).
+- [ ] Operator logs: zero `dial tcp ... :8000: i/o timeout` for 10m.
+- [ ] Live `headscale-cnp` gen 6+ pinning `headscale-operator` ns.
+- [ ] Hubble clean: zero DROPPED for operator→db`:8000` and operator→headscale`:50443` over 5m, each paired with its user-shell probe.
+- [ ] `tests/network/zero-trust-smoke.sh` green twice (`--cycle 1`, `--cycle 2`, user-shell).
+
+## Commits (conventional, no push)
+
+- One work-unit commit per task (T1/T2/T3). Revert independently (`git revert <sha>`).
+
+## Recovery
+
+- T1 reverts without touching T2/T3. If T1 evidence shows the DENY is NOT policy-realization (e.g. listener never opens because archiving gates bootstrap), re-sequence: T3 first, then re-probe T1 — record the reorder here with reason.
+
+## Follow-ups (NOT this task)
+
+- Tetragon pilot (separate track), networking-strategy docs ODD, hubble local-CLI path decision.

@@ -48,3 +48,33 @@ spec:
               protocol: TCP
             - port: "443"
               protocol: TCP
+---
+apiVersion: cilium.io/v2
+kind: CiliumClusterwideNetworkPolicy
+metadata:
+  name: ccnp-cnpg-operator-egress
+  labels:
+    app.kubernetes.io/component: "security-policy"
+    athanor.io/network-zone: "database"
+spec:
+  description: "Operator egress contract for all CNPG instances (see ADR-083): operator (cnpg-system pinned) may reach any db-engine=postgresql pod on :8000/TCP. Clusterwide toEndpoints is NOT namespace-scoped, so N app DB namespaces work with zero per-app edits. The namespaced cloudnative-pg-cnp keeps its forgejo pin as defense-in-depth (UNION semantics: either allow suffices)."
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: "cloudnative-pg"
+      k8s:io.kubernetes.pod.namespace: "cnpg-system"
+  egress:
+    # Status checks operator->instance-manager :8000 (CNPG docs). Destination
+    # carries no namespace pin ON PURPOSE: CCNP toEndpoints selects
+    # cluster-wide, so every present and future <app>-db works by carrying
+    # the governed athanor.io/db-engine=postgresql label. Blast radius is
+    # bounded by source pin + label + port (same shape as ccnp-vmagent-egress
+    # pod lanes). Proven 2026-10-16: namespaced CNP toEndpoints without a pin
+    # realized as {db-engine, ns=cnpg-system} (empty set) and SYN died
+    # EGRESS DENIED with both ingress allows live (fix/8000-egress-deny T1).
+    - toEndpoints:
+        - matchLabels:
+            athanor.io/db-engine: "postgresql"
+      toPorts:
+        - ports:
+            - port: "8000"
+              protocol: TCP

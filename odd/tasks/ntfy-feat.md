@@ -49,7 +49,20 @@
 
 ## Opens (human-owned, NOT in scope until decided)
 
-- O1 S3/RustFS attachments scope (default OUT; decide per H.6/H.7).
+- O1 Attachments: ENABLE-or-not first, backend second (default: stay DISABLED).
+  Verified 2026-10-16: no `attachment-cache-dir` is set anywhere (feature fully
+  off); upstream defaults would be 3h expiry / 15M per file / 5G total — 5G does
+  NOT fit the 2Gi `ntfy-data-pvc`, so enabling-local needs explicit limits +
+  PVC resize, and enabling-S3 needs creds + `requires-s3` pod label + the
+  RustFS scope (itself still open). PUT inventory (why nothing needs it today):
+  vmalertmanager receivers POST JSON text; Flux Provider POSTs events; probes/
+  scrapes/watchers are GET or POST text; ntfy PUT happens ONLY on file upload
+  (binary body or Filename header), external-URL attach, or >4KB/non-UTF8
+  auto-convert — no current producer does any of that, and URL-attachments
+  already work WITHOUT enabling upload storage. Future PUT sources would be
+  Grafana image snapshots (not deployed) or file-PUTing watcher scripts.
+  If O1 flips to enable-local: set `attachment-cache-dir` + explicit limits +
+  resize PVC in the same work-unit; S3 stays parked regardless.
 - O2 ntfy.sh external topic URL (default: no new topics without ADR-071 routing reason).
 - O3 layer-05 as verification gate (recorded in T0; no green promise without it).
 - O4 External Forge ADD-ON: stays parked until T3 delivery proof exists (sequencing gate HARD).
@@ -57,3 +70,9 @@
 ## Progress
 
 - 2026-10-16: doc drafted + committed single-file on main (hash in Engram mirror). Rationalized so far: A/B → A-leaning (user), pipeline verified-not-redesigned (E), routing documented (G), DNS rename queued (I). Next: O1 scope decision, then O2/O3.
+- 2026-10-16: storage research (docs.ntfy.sh/config + deployment cases) folded into
+  O1: S3 = attachments-only, never a user.db/cache.db backup; declarative
+  `auth-users/access/tokens` replaced the CLI-Job plan (T2c, commit e4c1c03);
+  helm persistence verified single-mechanism (`existingClaim: ntfy-data-pvc`
+  mounted at both `/var/lib/ntfy` + `/var/cache/ntfy`, nothing else references
+  the claim); PUT inventory recorded in O1. O1 still human-open.

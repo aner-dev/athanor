@@ -40,4 +40,15 @@ spec:
       port: 2222
       allowedRoutes:
         namespaces:
+          from: All # App-agnostic, zero label friction for internal routes
+
+    # WORKAROUND cilium/cilium#49297 (F2): dedicated TLS-passthrough lane so
+    # Forgejo UI+registry bypass the broken Gateway HTTP L7 path. SNI-routed
+    # by TLSRoutes; nothing terminates here. Revert with the F2 order in
+    # odd/tasks/fix-gateway-403.md when upstream ships the proper fix.
+    - name: forgejo-tls
+      protocol: TLS
+      port: 9443
+      allowedRoutes:
+        namespaces:
           from: All

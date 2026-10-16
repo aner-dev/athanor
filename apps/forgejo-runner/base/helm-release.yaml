@@ -50,9 +50,14 @@ spec:
               - -ec
             args:
               - |
+                # WORKAROUND cilium/cilium#49297 (F2): daemon + job labels use
+                # https/:9443 for as long as Forgejo serves TLS itself for the
+                # passthrough lane. Runner trusts the internal PKI via the
+                # mounted trust-manager bundle (SSL_CERT_FILE above). Revert
+                # scheme/ports with the F2 order (see odd/tasks/fix-gateway-403.md).
                 exec forgejo-runner daemon \
                   --config=/prefix/etc/runner/config.yaml \
-                  --url=http://forgejo-forgejo-http.forgejo.svc.cluster.local:3000/ \
+                  --url=https://forgejo-forgejo-http.forgejo.svc.cluster.local:3000/ \
                   --uuid="$(cat /secrets/RUNNER_UUID)" \
                   --token-url=file:///secrets/RUNNER_TOKEN
               # PROBE EXEMPTION (documented, deliberate): this is a headless
@@ -83,12 +88,12 @@ spec:
               timeout: 3h
               capacity: 2
               labels:
-                - "ubuntu-latest:docker://forgejo.athanor.local/athanor/ci/ubuntu-runner@sha256:008173c23f95b170204355c12626cb5a965d779a7e1283b09e9cffbb1bf33ca3"
-                - "ubuntu-noble:docker://forgejo.athanor.local/athanor/ci/ubuntu-runner@sha256:008173c23f95b170204355c12626cb5a965d779a7e1283b09e9cffbb1bf33ca3"
-                - "alpine-latest:docker://forgejo.athanor.local/athanor/ci/alpine-runner@sha256:294b683cb724975bec92580e1e685676bd4b50bda910ddb8c51d4cabeaec77e6"
-                - "debian-slim:docker://forgejo.athanor.local/athanor/ci/debian-runner@sha256:3783cc01769c7b2b1b83a5c5ad96c815348e28ed7da68e2e3687004faa906251"
-                - "wolfi-base:docker://forgejo.athanor.local/athanor/ci/wolfi-base@sha256:1d95114038f76513a9ace6fca107d5582b08c65981f81f61cb56bf7fd2ef216d"
-                - "gpu-latest:docker://forgejo.athanor.local/athanor/ci/gpu-runner@<digest>"
+                - "ubuntu-latest:docker://forgejo.athanor.local:9443/athanor/ci/ubuntu-runner@sha256:008173c23f95b170204355c12626cb5a965d779a7e1283b09e9cffbb1bf33ca3"
+                - "ubuntu-noble:docker://forgejo.athanor.local:9443/athanor/ci/ubuntu-runner@sha256:008173c23f95b170204355c12626cb5a965d779a7e1283b09e9cffbb1bf33ca3"
+                - "alpine-latest:docker://forgejo.athanor.local:9443/athanor/ci/alpine-runner@sha256:294b683cb724975bec92580e1e685676bd4b50bda910ddb8c51d4cabeaec77e6"
+                - "debian-slim:docker://forgejo.athanor.local:9443/athanor/ci/debian-runner@sha256:3783cc01769c7b2b1b83a5c5ad96c815348e28ed7da68e2e3687004faa906251"
+                - "wolfi-base:docker://forgejo.athanor.local:9443/athanor/ci/wolfi-base@sha256:1d95114038f76513a9ace6fca107d5582b08c65981f81f61cb56bf7fd2ef216d"
+                - "gpu-latest:docker://forgejo.athanor.local:9443/athanor/ci/gpu-runner@<digest>"
 
 
             container:

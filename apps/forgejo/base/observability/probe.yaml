@@ -8,7 +8,11 @@ metadata:
     athanor.io/role: app
 spec:
   jobName: "blackbox-forgejo"
-  module: http_2xx
+  # WORKAROUND cilium/cilium#49297 (F2): tcp_connect instead of http_2xx for
+  # as long as :3000 serves TLS-only — an HTTP probe against a TLS socket
+  # would fail-closed and page on theater. Socket-accept proves the serving
+  # path; content checks resume post-revert (see tracker F2 order).
+  module: tcp_connect
   vmProberSpec:
     url: blackbox-exporter.blackbox-exporter.svc.cluster.local:9115
     scheme: http

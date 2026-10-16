@@ -1,6 +1,6 @@
 # ODD: ntfy feat — adopt to production (auth-plane Option A + reconcile to green)
 
-**Route:** dedicated worktree (branch `feat/ntfy`, base = `main` HEAD at launch). Owns ONLY `apps/observability/ntfy/**` (CNP selector syntax stays with the Cilium track), `infrastructure/controllers/core/system/flux-operator/base/observability/provider-api/flux-ntfy-alerts.yaml` (secretRef-only), `infrastructure/controllers/core/system/flux-operator/base/security/external-secret-ntfy.yaml` (DELETE under Option A), `infrastructure/controllers/extended/observability/victoriametrics/base/observability/alerts/alerts-manager-ntfy.yaml` (URL/auth-only), `mise/tasks/cluster/bao-seed-all` ntfy stanza (remove/scope), ADR-071 acceptance edit + placement clause. Zero overlap with ESO-diagnosis track, blackbox-lanes branch, gateway-403 watchers/cron.
+**Route:** dedicated worktree (branch `feat/ntfy`, base = `main` HEAD at launch). Owns ONLY `apps/observability/ntfy/**` (CNP selector syntax stays with the Cilium track), `infrastructure/controllers/core/system/flux-operator/base/observability/provider-api/flux-ntfy-alerts.yaml` (secretRef-only), `infrastructure/controllers/core/system/flux-operator/base/security/external-secret-ntfy.yaml` (DELETE under Option A), `infrastructure/controllers/extended/observability/victoriametrics/base/observability/alerts/alerts-manager-ntfy.yaml` (URL/auth-only), `mise/tasks/cluster/bao-seed-all` ntfy stanza (remove/scope), ADR-071 acceptance edit + placement clause. Bounded amendment 2026-10-16 (user-authorized): `clusters/athanor/02-controllers-core.yaml` — and later 03/05 alongside their secrets — for the 3-line `spec.decryption` stanza ONLY (verified missing repo-wide: zero `decryption:` in `clusters/`, live `sops-age` Secret unreferenced; without it ciphertext would apply as-is); no other `clusters/` edits. Zero overlap with ESO-diagnosis track, blackbox-lanes branch, gateway-403 watchers/cron.
 **Authorized by:** user 2026-10-16 ("dale ... añadilo al ODD"; Option A leaning for ADR-071, SOPS for alerting). Implementation authorized in `feat/ntfy` worktree only; outside it stay read-only except this task file.
 **Launch gate:** record `main` HEAD at launch (610aec2 at draft; c6ca646 at readiness review 2026-10-16 — PRs #38 blackbox + #39 gateway merged since; worktree branches from current HEAD, record it at launch); this task file committed single-file before worktree branches (ODD committed-base rule, commit hash in Engram mirror `odd/ntfy-feat/tasks`). L1→L4 green on touched kustomizations before any live apply; L6 never blind. No push/merge without explicit user order.
 **TDD:** not applicable (declarative IaC, no unit runner). Verification = `kubectl kustomize`, `kubeconform`, `kubectl apply --dry-run=server` per touched kustomization + post-reconcile probe/scrape/alert proof. No invented RED.
@@ -205,3 +205,23 @@
   anonymous; ntfy-app security kustomization empty; no `.sops.yaml`
   repo-wide). Disposition: DELETE `external-secret-ntfy.yaml`, REMOVE
   `bao-seed-all` ntfy stanza outright.
+- 2026-10-16: T2a flux SOPS migration committed. New SOPS-encrypted Secret
+  `ntfy-auth` (`flux-system`, `headers: Authorization: Bearer tk_…` — format
+  verified against notification-controller v1.9.2 source: `headers` key
+  passes verbatim via Forwarder `Headers` map) in
+  `observability/provider-api/ntfy-auth.yaml` (new file, ciphertext-only in
+  git; Bearer staged 0600 in `/tmp/opencode/ntfy-flux-bearer`, reused at T2c,
+  shred at T2 close-out — never printed/committed/saved); DELETED
+  `security/external-secret-ntfy.yaml` (+kustomization entry); `security/`
+  stays out of sync (base `kustomization.yaml:9` still commented — siblings
+  `receiver-api`/`external-secret.yaml` parked, out of scope); `spec.decryption
+  (sops/sops-age)` wired into `clusters/athanor/02-controllers-core.yaml`
+  ONLY (bounded amendment; field verified against vendored
+  `kustomization-kustomize-v1` schema + skill SOPS-Decryption ref); Route line
+  copied verbatim from `main@19f5ee3`. L1→L4: kustomize build 10/10 PASS;
+  kubeconform green except known sops-envelope artifact (`sops:` block trips
+  strict on ciphertext — decrypted render validates 1/1 strict-clean, values
+  never displayed, temp shredded); dry-run=server clean (Secret
+  created-ok, Provider+Alerts configured-ok). Live proof deferred to
+  post-reconcile (layer-02 must pick up decryption + Secret; controller logs
+  must go quiet).

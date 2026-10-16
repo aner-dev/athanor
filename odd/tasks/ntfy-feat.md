@@ -174,3 +174,25 @@
   doze-proof requirement; folded into T3.4 worker instructions.
 - 2026-10-16: Q1 CLOSED (KEEP `local-path-retain`, conditions recorded below);
   Q2 lane-3 peer fix authorized → T0 Hubble-confirm + T3 fix + acceptance.
+- 2026-10-16: T0 fase-0 evidence (read-only, worktree base `a1646e3` = main HEAD
+  at launch, branch `feat/ntfy`, tree clean). Leftovers re-proven: no
+  `deployment.yaml`, no `backup-s3.yaml`; CNP 3 lanes on :8080
+  (`cnp.yaml:12-38`); route exists (`base/networking/route-http.yaml`);
+  ntfy-app `security/kustomization.yaml:6` empty (`resources: []`).
+  Live: notification-controller failing LOUD on the missing sink
+  (`failed to get secret 'flux-system/ntfy-auth'`, alert `flux-info-alerts`
+  → provider `ntfy`, all layers); `vmalertmanager` logs clean (no receivers
+  yet); ESO `ntfy-auth` absent cluster-wide = no-sync (live `flux-system`
+  holds zero ExternalSecrets though Git lists 3 — plus Git object is stale:
+  `remoteRef.key secret/data/k8s/ntfy` + property `auth_header` vs
+  `bao-seed-all:116-120` seeding `…/ntfy/ntfy:admin_password`); pod labels
+  live-proven (`vmalertmanager` vs `vmalert` — lane-3 mismatch confirmed at
+  label level, Hubble drop proof deferred to post-deploy: 25s observe = zero
+  DROPPED, zero flows, ntfy not deployed yet); layer-05-apps Ready+Healthy
+  @ `main@90bb4229` (final green reconcile goes through this lane).
+  Scouts: SOPS precedent (no SOPS manifests/`.sops.yaml` repo-wide — T2a
+  creates the first + creation-rules; true alerting record is ADR-029, 077 §5
+  is headplane cookie) + receiver-auth schema (receivers live with zero auth
+  fields; Provider live with `secretRef: ntfy-auth`; webhook auth must ride
+  inside opaque `http_config`; chart `app-template 3.7.3`, ntfy `v0.34.0`,
+  operator stack `0.86.0`). No staleness → no STOP. FREEZE holds until T1.

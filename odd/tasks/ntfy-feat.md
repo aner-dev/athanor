@@ -40,7 +40,7 @@
    Hubble DROPPED). Re-verify peers against live pod labels, never the chart.
 2. L1→L4 on all touched kustomizations; directed reconcile (layer-05 gate per T0).
 3. Post-reconcile proof: blackbox probe green, scrape green, forced alerts on all 4 topics (`athanor-critical/system/services`, `flux-alerts`) + `send_resolved`.
-4. Close-out: phone-side topic registration + owners table (missing per G — NO phone numbers anywhere: ntfy authenticates app subscriptions with user/token, never MSISDN; credentials reach the device out-of-band at T3 time, strictly after T2c; owner = aner per ns labels); pin image digest for `v0.34.0` (recommended per H.10); workload doc answers the 4 cron×ntfy questions (§D).
+4. Close-out: phone-side topic registration + owners table (missing per G — NO phone numbers anywhere: ntfy authenticates app subscriptions with user/token, never MSISDN; credentials reach the device out-of-band at T3 time, strictly after T2c; owner = aner per ns labels); phone matrix (worker documents WHY each): native ntfy app MANDATORY (Tailscale app is L3 only — renders nothing); Android → F-Droid flavor (no Firebase, instant delivery always-on; Play adds Google dependency for zero benefit — self-hosted never uses FCM, server has no `firebase-key-file`); iPhone → App Store app (only option); transport = headscale tailnet, prove phone→`https://ntfy.athanor.local` over tailnet (internal name, no public path); subscribe all 5 topics (4 self-hosted + ntfy.sh cron) with T2c creds; Android channels ≥4 pop-over, p5 urgent gets DND-override; proof = forced alerts received with screen off (doze), proving the instant path; pin image digest for `v0.34.0` (recommended per H.10); workload doc answers the 4 cron×ntfy questions (§D).
 5. Commit: `feat(ntfy): adopt to production with verified delivery`.
 
 ## Acceptance criteria
@@ -136,5 +136,8 @@
   shape; clips via external URL. Doc-only, no manifests.
 - 2026-10-16: PUT rationale confirmed (PUT = camera files, not generic user
   feature); `frigate+ntfy` parked as pending until cameras exist.
+- 2026-10-16: phone matrix verified (docs.ntfy.sh/subscribe/phone + headscale
+  live): native app mandatory, F-Droid recommended, tailnet transport with
+  doze-proof requirement; folded into T3.4 worker instructions.
 - 2026-10-16: Q1 CLOSED (KEEP `local-path-retain`, conditions recorded below);
   Q2 lane-3 peer fix authorized → T0 Hubble-confirm + T3 fix + acceptance.

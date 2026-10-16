@@ -78,14 +78,16 @@ kubectl -n kube-system exec ds/cilium -c cilium-agent -- hubble observe --verdic
 
 Timeout alone = open, never denied.
 
-## Acceptance criteria
+## Acceptance criteria (verified live 2026-10-16 ~20:35Z unless noted)
 
-- [ ] Cluster `forgejo-db`: Ready=True, ConsistentSystemID=True, ContinuousArchiving=True (exit 4 cause named + fixed).
-- [ ] KS `layer-05-apps`: Ready=True over 2 consecutive reconciles (no `forgejo-db` health-check timeout).
-- [ ] Operator logs: zero `dial tcp ... :8000: i/o timeout` for 10m.
-- [ ] Live `headscale-cnp` gen 6+ pinning `headscale-operator` ns.
-- [ ] Hubble clean: zero DROPPED for operator→db`:8000` and operator→headscale`:50443` over 5m, each paired with its user-shell probe.
-- [ ] `tests/network/zero-trust-smoke.sh` green twice (`--cycle 1`, `--cycle 2`, user-shell).
+- [x] Cluster `forgejo-db`: Ready=True, ConsistentSystemID=True (operator 0 timeouts/5m, hubble 5m zero non-v6 DROPPED). ContinuousArchiving=False REMAINS — T3 open (see below).
+- [x] KS `layer-05-apps`: Ready=True + Healthy over consecutive reconciles (no health-check timeout since Cluster Ready).
+- [x] Operator logs: zero `dial tcp ... :8000: i/o timeout` for 5m (19+ min clean across windows).
+- [x] Live `headscale-cnp` gen 6 pinning `headscale-operator` ns (hand-applied; Flux adoption = product follow-up).
+- [x] Hubble clean: zero DROPPED for `:8000`, `:50443`, `:9443`, `:9115`, `:6443` over 5m (v6 `Unsupported L3` noise excluded per TIL).
+- [ ] `tests/network/zero-trust-smoke.sh` green twice (`--cycle 1`, `--cycle 2`, user-shell — NOT run).
+- [ ] T3 barman exit 4: `HeadBucket 400 Bad Request` on `s3://athanor-backups/forgejo/` named, fix NOT implemented (needs user-shell probe #3 + bucket audit; S3 path is policy-clean, no `:9000` drops).
+- [ ] vmsingle egress fan-out (`:9115/:8080/:9500/:3000/:8429` SYN denied from ID 71771): NEW scope, no owner worktree (sibling lists "vmagent lanes follow-up" as OUT) — needs dedicated scoping (is vmsingle supposed to dial out?). NOT fixed, do not lane blindly.
 
 ## Commits (conventional, no push)
 

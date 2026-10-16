@@ -26,7 +26,7 @@
 ## T2 — SOPS migration (no new Age identity; existing workstation + flux-operator recipients)
 
 1. **T2a flux:** new SOPS-encrypted Secret `ntfy-auth` in `flux-system` (headers/basic-auth per Provider need, verified in-worktree); DELETE `external-secret-ntfy.yaml`. Provider `secretRef` already uncommented — verify, don't duplicate.
-2. **T2b receivers:** auth on all 3 webhook receivers in `alerts-manager-ntfy.yaml` (anonymous POSTs vs `deny-all`+`require-login` server never agree) + SOPS Secret in `victoriametrics`; exact CRD field verified against operator schema in-worktree.
+2. **T2b receivers:** auth on all 3 webhook receivers in `alerts-manager-ntfy.yaml` (anonymous POSTs vs `deny-all`+`require-login` server never agree) + SOPS Secret in `victoriametrics`; exact CRD field verified against operator schema in-worktree — header (`Authorization: Bearer tk_…`, verbatim token, never base64url) preferred; upstream `?auth=` base64-Basic query param exists as fallback for header-less consumers (verified docs.ntfy.sh/publish 2026-10-16).
 3. **T2c server users (GAP MAYOR H.8):** declarative provisioning via `auth-users` / `auth-access` / `auth-tokens` keys in `server.yaml` (upstream-supported, synced on startup — removals delete; verified docs.ntfy.sh/config 2026-10-16), NOT a CLI init Job. Bcrypt hashes + `tk_` tokens arrive via SOPS-encrypted values/env (`NTFY_AUTH_USERS` etc.); deny-all stays, anonymous window never hardcoded.
 4. **T2d seed hygiene:** remove/scope the orphan ntfy seed in `bao-seed-all`; flip the `security/kustomization.yaml` comment (ExternalSecret → SOPS).
 5. Commits: `feat(ntfy): migrate flux provider auth to SOPS`, `feat(ntfy): authenticate receivers and provision server users`.

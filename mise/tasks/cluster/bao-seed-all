@@ -113,15 +113,6 @@ else
   echo "  ✓ ${SECRET_PREFIX}/linkding/linkding already exists; preserving"
 fi
 
-if ! secret_exists "${SECRET_PREFIX}/ntfy/ntfy"; then
-  echo "  + ${SECRET_PREFIX}/ntfy/ntfy does not exist; creating"
-
-  bao kv put "${SECRET_PREFIX}/ntfy/ntfy" \
-    admin_password="$(gen_secret)"
-else
-  echo "  ✓ ${SECRET_PREFIX}/ntfy/ntfy already exists; preserving"
-fi
-
 # 2. Core Infrastructure
 
 seed_secret "${SECRET_PREFIX}/flux-system/gitops" \

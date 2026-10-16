@@ -1,6 +1,8 @@
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 
-# No secrets yet: ntfy-secrets-bundle removed as unused (no consumer).
-# Future keys (S3 creds, metrics token) land here via ExternalSecret.
-resources: []
+# SOPS-encrypted server auth (ADR-029/071-A, T2c): ntfy-server-auth holds
+# NTFY_AUTH_USERS/ACCESS/TOKENS consumed as env by the HelmRelease.
+# No ESO objects on this path; no secret material in server.yaml (ConfigMap).
+resources:
+  - ntfy-server-auth.yaml

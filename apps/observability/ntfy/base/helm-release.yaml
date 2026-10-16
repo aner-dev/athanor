@@ -72,6 +72,26 @@ spec:
               limits:
                 memory: 512Mi
 
+            # Declarative auth provisioning (T2c): NTFY_AUTH_* arrive from the
+            # SOPS-encrypted ntfy-server-auth Secret; server.yaml (ConfigMap)
+            # carries zero secret material. Reloader restarts on Secret change.
+            env:
+              - name: NTFY_AUTH_USERS
+                valueFrom:
+                  secretKeyRef:
+                    name: ntfy-server-auth
+                    key: NTFY_AUTH_USERS
+              - name: NTFY_AUTH_ACCESS
+                valueFrom:
+                  secretKeyRef:
+                    name: ntfy-server-auth
+                    key: NTFY_AUTH_ACCESS
+              - name: NTFY_AUTH_TOKENS
+                valueFrom:
+                  secretKeyRef:
+                    name: ntfy-server-auth
+                    key: NTFY_AUTH_TOKENS
+
     # Single ClusterIP service on the ntfy listen port (sibling
     # app-template pattern: no LoadBalancer, no DNS ports here).
     service:

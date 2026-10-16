@@ -225,3 +225,35 @@
   created-ok, Provider+Alerts configured-ok). Live proof deferred to
   post-reconcile (layer-02 must pick up decryption + Secret; controller logs
   must go quiet).
+- 2026-10-16: T2b+T2c+T2d committed as one work-unit
+  (`authenticate receivers and provision server users`). T2b: all 3 webhook
+  receivers carry `http_config.bearer_token_secret → ntfy-webhook-auth/token`
+  (shape verified against vendored
+  `vmalertmanagerconfig_v1beta1.json:3909-3932 SecretKeySelector`); new
+  SOPS-encrypted Secret in `victoriametrics/base/security/`; `spec.decryption`
+  wired into layer-03 (bounded amendment covers 03/05 alongside their
+  secrets — no new question). T2c: declarative users/access/tokens via ENV
+  (upstream `NTFY_AUTH_*` comma-separated, verified docs.ntfy.sh/config) —
+  NOT server.yaml keys, because server.yaml ships as the plaintext
+  `ntfy-config` ConfigMap; SOPS-encrypted `ntfy-server-auth` (ns ntfy) holds
+  `NTFY_AUTH_USERS` (`aner:<bcrypt>:admin` + token-only `alerting:user`),
+  `NTFY_AUTH_ACCESS` (alerting rw on exactly the 4 pipeline topics; aner
+  needs none as admin), `NTFY_AUTH_TOKENS` (shared producer Bearer + aner
+  phone token); HelmRelease env via secretKeyRef (forgejo precedent).
+  Users provisioned on startup, removals delete (upstream sync semantics).
+  CORRECTION mid-T2: staged Bearer was 51 chars, upstream enforces
+  `tk_`+29 = 32 total — regenerated both tokens at 32, rewrote all three
+  payloads fresh, re-encrypted one file per `sops -e -i` invocation (multi-arg
+  encrypts the first file ONLY — verified each). T2d: `bao-seed-all:116-123`
+  ntfy stanza REMOVED outright (`bash -n` clean, zero ntfy refs left);
+  ntfy-app security comment flipped to SOPS (flux-operator security keeps its
+  2 ESO siblings — untouched). L1→L4: kustomize 20/20; kubeconform clean
+  except known sops-envelope artifact on the 3 ciphertext Secrets (all three
+  decrypted renders 1/1 strict-clean, temps shredded); dry-run=server clean
+  for flux-system/victoriametrics objects — ntfy-ns objects
+  (`ntfy-server-auth`, HelmRelease) correctly refuse pre-adopt (`namespaces
+  "ntfy" not found`), server proof deferred to T3 post-reconcile. T3
+  watch-items: vmagent scrape + kubelet probes against require-login/deny-all
+  (401 risk on `/metrics` and `/` — scrape bearer + probe behavior proved
+  live at T3, not assumed); aner password + phone token delivered out-of-band
+  at T3 (never printed/committed).

@@ -40,7 +40,12 @@ PR #33 (`676689c`, squash-merged 2026-10-15) fixed what was provably missing in 
 - Action: unblock the apply path (fix the gate, not the CNP — Git is already correct). Do NOT hand-edit the live CNP; gen 5→6 pickup happens via Flux.
 - Checks: live `headscale-cnp` gen 6+ pinning `headscale-operator` ns; hubble 5m zero DROPPED on `:50443` paired with user-shell probe #4 below.
 
-## T3-PENDING-PROBES — barman exit 4 (causa nombrada, fix frenado hasta probe #3)
+## T3-PENDING-PROBES — barman exit 4 (ROOT CAUSE NAMED 2026-10-16, fix is user-side secret hygiene)
+
+- Server-side proof (read-only): RustFS logs `S3Error InvalidRequest "invalid header: authorization" (ParseAuthorizationError)` 60x/10m at ~WAL-retry cadence (30 HeadBucket fails/10m db-side); zero other S3 op errors. The server rejects the SigV4 Authorization header AT PARSE (before credential lookup) → HTTP 400 → botocore `HeadBucket 400 Bad Request` → barman exit 4. Policy-transparent (zero `:9000` drops), bucket-existence-independent.
+- Prime suspect: whitespace/newline embedded in `S3_ACCESS_KEY`/`S3_SECRET_KEY` as stored upstream (both decode to 32B — lengths only, values never read). Upstream: OpenBao KV `secret/data/k8s/forgejo/forgejo` (`s3_access_key`/`s3_secret_key`), ESO-synced (`Ready True`, refresh 20:04Z). Newline in either key breaks header construction on every request — matches the 100% failure rate (a wrong-but-clean key would 403 on some ops, not 400-parse-fail on all).
+- Fix (USER-SHELL ONLY — agent never reads/prints secret values): inspect `secret/data/k8s/forgejo/forgejo` in OpenBao, rewrite both properties with zero leading/trailing whitespace, wait ESO resync, watch `ContinuousArchiving` flip (barman retries automatically, no restart).
+- Checks: RustFS `invalid header` errors stop; `ContinuousArchiving=True` on the Cluster.
 
 ## T4-DONE-BLACKBOX — probe :9443 denied (VMProbe live 51d, gap documentado stale)
 

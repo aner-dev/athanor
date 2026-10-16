@@ -68,7 +68,13 @@
   `local-path-retain` PVC (single chart mechanism, verified); message limit 4k;
   attachments OFF with a reason comment (never placeholder creds); external-URL
   attachments keep working without upload storage. Reopen ONLY on a real
-  file-PUT use case (e.g. Grafana image snapshots — not deployed).
+  file-PUT use case. Canonical trigger (agreed 2026-10-16): camera/automation
+  snapshots (Frigate-style `curl -T snapshot.jpg`), NOT cluster alerts — VMAlert
+  and Flux payloads are text by nature and stay text; Grafana image snapshots
+  are rare in practice (links, not uploads). Pre-agreed shape on reopen: local
+  `attachment-cache-dir` FIRST with explicit limits (15M/file default is sane,
+  total sized to fit the PVC), S3 only on proven volume pressure; clips/video
+  go by external URL (no expiry/size limits apply there), never as uploads.
   PUT inventory (evidence: receivers POST JSON text, Flux Provider POSTs events,
   probes/scrapes/watchers are GET/POST-text; docs.ntfy.sh/publish+config):
   ntfy PUT = file upload (binary body and/or Filename header → stored blob +
@@ -97,3 +103,6 @@
 - 2026-10-16: O1 CLOSED by user (NO S3, NO CloudNativePG): storage strategy
   + WHY + worker instructions written into the doc (Decided section); manifests
   untouched on main — worker executes in feat/ntfy worktree. O2/O3 still open.
+- 2026-10-16: future photo/video use case named as the canonical O1-reopen
+  trigger (camera snapshots, not cluster alerts) with pre-agreed local-first
+  shape; clips via external URL. Doc-only, no manifests.

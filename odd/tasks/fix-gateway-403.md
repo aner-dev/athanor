@@ -51,6 +51,8 @@ Prior-art reconciliation: Oct-11 session already proved L7-only (SSH L4 healthy)
 - [x] R2 (P0) — Gateway xDS path. Done 2026-10-15: CEC has no RBAC/deny filters; RDS delivers clean routes (bogus host → 404 proves matching works); upstream repro confirms mechanism; Envoy 12:28 restart is incidental (post-dates symptom onset 10-11).
 - [x] R3 (P1) — Flux/apps staleness. Done 2026-10-15: live-only `forgejo-intra*` are manual `kubectl` legacy (2026-09-14, allow-only, harmless); `layer-05-apps` stuck on `forgejo-db Cluster InProgress` is a SEPARATE storage-plane issue (kube-system hubble 403s prove apps-staleness is not causal).
 - [ ] F1 (P0) — Apply workaround: `world` next to `ingress` in backend CNP ingress rules, port-scoped to route ports (forgejo:3000, registry shares backend, longhorn:80, hubble:80, blocky:4000, flux-operator:9080, rustfs-console:9001 — confirm exact set live). Verify all hosts stop 403 + `podman login` works. Gated on user authorization.
+- [x] D1 (P1) — Durable workaround record: `docs/guides/gateway-49297-world-workaround.md` (world-only-because-upstream, per-workload risk table for all 9 CNPs, revert pointer). Done 2026-10-16 in-worktree. Tracker stays SSOT for live state; the guide is the record that survives the branch.
+- [x] W1 (P1) — Upstream watcher: `scripts/check-upstream-49297.sh` + `mise run upstream:cilium-49297` reporting issue state AND local Cilium version. Done 2026-10-16, verified live (`state: open`, local `1.20.2`). Reports only — the revert decision stays human per the standing revert order (needs post-revert curl green). NOTE: `mise tasks ls` cannot load in sandboxed shells (pre-existing: `TF_VAR_age_private_key` reads an age key outside the sandbox XDG); TOML validity confirmed with python tomllib.
 
 ## Evidence (pre-gathered, Step 0)
 
@@ -67,6 +69,8 @@ Prior-art reconciliation: Oct-11 session already proved L7-only (SSH L4 healthy)
 ## Next step
 
 F1 implemented in-worktree as `e1f4162` (9 files, +69/-0, L1+L2 green), no push. Live verification (all hosts + `podman login`) pending Flux reconcile after push — F1 stays open until green, then the upstream `#49297` reply goes out with the verdict.
+
+D1+W1 implemented and committed in-worktree 2026-10-16 (guide + watcher script + mise task, no push). Delegated writer failed (subagent model `opencode/nemotron-3-super-free` unavailable — same outage as the earlier reviewer scout), wrote inline instead.
 
 ## Standing revert order (execute when upstream fixes ingress-only)
 

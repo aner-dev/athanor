@@ -97,7 +97,14 @@ Job image pulls are performed by the **host rootless podman** reached over
 the host's `~/.config/containers/certs.d/forgejo.athanor.local:9443/`
 directory — NOT the mounted bundle. A pod restart or podman key rotation
 therefore does not automatically follow the trust-manager Bundle; provision
-the host dir separately (see live check below).
+the host dir separately. Live checks (user shell, after merge + Flux reconcile):
+
+```text
+kubectl exec -n forgejo deploy/forgejo-forgejo -- ls -l /data/gitea/https/
+kubectl exec -n forgejo-runner deploy/forgejo-runner -- env | grep -E 'SSL_CERT_FILE|REQUESTS_CA_BUNDLE|DOCKER_HOST'
+ls ~/.config/containers/certs.d/forgejo.athanor.local:9443/ca.crt
+curl -k https://forgejo.athanor.local:9443/; podman login registry.athanor.local:9443
+```
 
 ## Watching upstream
 

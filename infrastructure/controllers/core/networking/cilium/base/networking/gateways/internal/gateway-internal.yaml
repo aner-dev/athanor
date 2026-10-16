@@ -49,6 +49,8 @@ spec:
     - name: forgejo-tls
       protocol: TLS
       port: 9443
+      tls:
+        mode: Passthrough
       allowedRoutes:
         namespaces:
           from: All

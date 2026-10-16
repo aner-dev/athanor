@@ -57,6 +57,23 @@ reporter, never a gate: a closed issue alone does not name the fix release
 fix release running live plus green staging curls AFTER the revert. The
 revert decision stays human — see the standing revert order in the tracker.
 
+### Automation (so nobody has to remember)
+
+The script has a `--cron` mode: silent when the state is steady, loud only
+on the open→closed transition (or when the API itself is unreachable). Last
+seen state lives in `${XDG_STATE_HOME:-~/.local/state}/cilium-49297.state`.
+Weekly workstation cron — Monday 09:00, appended to the log:
+
+```cron
+0 9 * * 1 /home/aner/workspaces/homelab/scripts/check-upstream-49297.sh --cron >> /home/aner/.local/state/cilium-49297.log 2>&1
+```
+
+Rules for the cron line: point at the long-lived checkout, never a worktree
+(worktrees die); workstation cron, never in-cluster — the alert must survive
+the gateway being broken. Optional: set `NTFY_URL` in the crontab environment
+to also POST the transition to an ntfy topic. Transition behavior is covered
+by fixture tests (closed-transition alerts once, steady weeks stay silent).
+
 ## What good looks like after the revert
 
 `git diff` shows only removals of the hunks tagged

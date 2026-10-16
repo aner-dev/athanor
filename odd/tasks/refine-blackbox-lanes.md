@@ -1,30 +1,49 @@
-# refine/blackbox-lanes — ODD task (tiny)
+# refine/blackbox-lanes — ODD task (tiny, extended end-to-end 2026-10-16)
 
-Objective: delete the redundant blackbox probe lane — live
-`ccnp-metrics-target-ingress` already opens ALL-PORTS from
-blackbox-exporter to every `metrics-scrape=true` namespace.
+Objective: align blackbox pod identity across policies AND keep the atuin
+deletion — one causal unit. Root cause (verified live): Helm chart sets pod
+label `app.kubernetes.io/name=prometheus-blackbox-exporter`
+(helm-release leaves pod.labels empty; kustomize labels never reach
+Helm-rendered pods). Policies hand-wrote `blackbox-exporter`, matching
+nothing (exact string match, silent deny). The atuin deletion (70bc61d) is
+correct ONLY with the CCNP fixed — do NOT revert it.
 
-Scope: ONE file — `apps/atuin/base/networking/cnp.yaml`, rule 3
-(`prometheus-blackbox-exporter` → `:8888`) ONLY. The vmagent lane
-(rule 2) and all other workloads' vmagent lanes are OUT (follow-up,
-higher risk — includes the headscale gotcha class).
+Scope: `infrastructure/.../ccnp-infra-observability-baseline.yaml`
+(egress :83 + ingress lane 2 :158) + `blackbox-exporter/.../cnp.yaml`
+(endpointSelector :10) + atuin deletion (done). Explicitly OUT:
+VMServiceScrape selector (same root-cause class, own verdict needed),
+Service DNS names, kustomize metadata, vmagent lanes follow-up.
 
-Evidence the removal is neutral (re-verified live 2026-10-16 in-worktree):
-- Live pod carries `app.kubernetes.io/name: prometheus-blackbox-exporter`
-  (lane matches — redundant, not dead).
-- Live CCNP allows all ports from it to `metrics-scrape` namespaces.
-- `apps/atuin/base/namespace.yaml` carries `metrics-scrape: true`, so a
-  future adopted atuin is covered by construction.
-- Atuin is not adopted live today (no namespace) — zero live impact.
+Evidence: live pod label `prometheus-blackbox-exporter` vs corrected
+selectors (exact strings); vmagent identity checked healthy live
+(`vmagent==vmagent`); no ADR created — pure bugfix under ADR-042/051,
+not a decision change.
+
+Pre-fix live battery (RED as predicted, 2026-10-16): blackbox self-scrape
+`serviceScrape/blackbox-exporter/blackbox-exporter-scrape (0/0 up)`
+(discovery gap — live Service also carries the prometheus-* label, so the
+scrape selector matches nothing; adjacent follow-up, untouched);
+`blackbox-cnpg-controller-manager` probe 656/656 failed (DNS `no such
+host` on the svc name — adjacent service-naming finding, untouched).
+Hubble relay unreachable from here (`:4245` refused) — drop-flow battery
+deferred to user shell. Post-push green gate: self-scrape >0/0 up after
+layer-02 reconcile; no green probe = not done.
+
+Prior atuin-deletion evidence (70bc61d, still valid): lane matched the live
+pod label (redundant, not dead); atuin not adopted live (zero impact);
+its manifest ns carries `metrics-scrape: true` (covered by construction
+once the CCNP identity above is fixed).
 
 Deviation recorded: worktree branched from main BEFORE this task file was
 committed (Step 0 order inverted by human-driven flow). Task committed as
 first work-unit on the branch instead; traceability preserved here.
 
-Checks: L1+L2 on the touched kustomization (`kubectl kustomize` build +
-kubeconform on the CNP file). Live proof is structural (above) — no live
-atuin endpoint exists to probe.
+Checks: `kubectl kustomize` build on both touched kustomizations +
+kubeconform with repo flags (record Cilium-schema gap if it fires) +
+pre/post live battery above (pre = RED recorded; post needs push +
+layer-02 reconcile).
 
-Acceptance: rule 3 gone, `git diff` shows only its removal, commit
-`refactor(atuin): drop redundant blackbox probe lane (covered by CCNP)`,
+Acceptance: 3 identity values corrected, atuin rule 3 gone, `git diff`
+shows only those hunks, commit
+`fix(networking): align blackbox selectors with live Helm pod label`,
 no push/PR/merge (human decides).

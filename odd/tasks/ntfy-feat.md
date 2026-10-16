@@ -42,6 +42,16 @@
 3. Post-reconcile proof: blackbox probe green, scrape green, forced alerts on all 4 topics (`athanor-critical/system/services`, `flux-alerts`) + `send_resolved`.
 4. Close-out: phone-side topic registration + owners table (missing per G — NO phone numbers anywhere: ntfy authenticates app subscriptions with user/token, never MSISDN; credentials reach the device out-of-band at T3 time, strictly after T2c; owner = aner per ns labels); phone matrix (worker documents WHY each): native ntfy app MANDATORY (Tailscale app is L3 only — renders nothing); Android → F-Droid flavor (no Firebase, instant delivery always-on; Play adds Google dependency for zero benefit — self-hosted never uses FCM, server has no `firebase-key-file`); iPhone → App Store app (only option); transport = headscale tailnet, prove phone→`https://ntfy.athanor.local` over tailnet (internal name, no public path); subscribe all 5 topics (4 self-hosted + ntfy.sh cron) with T2c creds; Android channels ≥4 pop-over, p5 urgent gets DND-override; proof = forced alerts received with screen off (doze), proving the instant path; pin image digest for `v0.34.0` (recommended per H.10); workload doc answers the 4 cron×ntfy questions (§D).
 5. Commit: `feat(ntfy): adopt to production with verified delivery`.
+6. Author `base/README.md` (NEW file — none exists today; shape precedent
+   `linkding/base/README.md`, anti-pattern `atuin/README.md` empty placeholder).
+   Contract style per watcher-scripts: each section answers its question with
+   file:line/live evidence or the doc doesn't merge — Topology (2 lanes +
+   1 sink + 2 planes) / Auth-plane + WHY SOPS (ADR-029/071-A, zero ESO,
+   placement) / Storage strategy + WHY (3 stores, no S3/PG, limits, reopen
+   trigger) / CNP lanes (peers incl. `vmalertmanager` fix, lane-2 removal) /
+   Flux lane (direct POST, no bridge, svc-only + proxy-trap constraint) /
+   Phone matrix (flavor, tailnet, 5 topics, doze proof) / Cron×ntfy §D answers /
+   Topics+owners registry / Authelia follow-up trigger (below).
 
 ## Acceptance criteria
 
@@ -131,6 +141,11 @@
   SQLite-on-PVC, why not S3, why not PG, the limits, and what reopens it;
   acceptance: a reader who never saw the repo reconstructs the strategy from
   that doc alone.
+- Authelia follow-up trigger (recorded 2026-10-16, NOT planned work): IF an
+  identity-aware proxy ever fronts ntfy, the ntfy Gateway route MUST bypass it
+  — worse than the POST trap, the native phone app cannot complete SSO login
+  flows (user/token/basic only) and would die silently; re-prove phone + keep
+  Provider on ClusterIP svc regardless.
 - O2 ntfy.sh external topic URL — CLOSED 2026-10-16 (RATIFIED two-plane split, no ADR: convention-owned).
 - O3 layer-05 as verification gate (recorded in T0; no green promise without it).
 - O4 External Forge ADD-ON: stays parked until T3 delivery proof exists (sequencing gate HARD).

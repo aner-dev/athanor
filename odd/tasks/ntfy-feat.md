@@ -12,7 +12,7 @@
 ## T0 — Fase 0 evidence (read-only, do NOT skip)
 
 1. Reconcile `fix/ntfy` leftovers vs pending: deployment.yaml gone, CNP on :8080, route exists, `backup-s3.yaml` deleted, security kustomization empty — re-prove each, STOP and report if stale.
-2. Live (read-only): notification-controller + vmalertmanager error logs (do they fail against the missing sink today?), ESO `ntfy-auth` absence reason (no sync vs missing OpenBao key).
+2. Live (read-only): notification-controller + vmalertmanager error logs (do they fail against the missing sink today?), ESO `ntfy-auth` absence reason (no sync vs missing OpenBao key). Hubble: `observe --verdict DROPPED` on `vmalertmanager → ntfy:8080` (lane-3 peer suspect: CNP allows `vmalert`, live label mismatch vs `vmalertmanager` proven 2026-10-16 — confirm the drop before fixing).
 3. Confirm layer-05 gate status (R3 of fix/gateway-403): final green reconcile needs that lane or a directed reconcile — record which.
 4. Pod-label reality check before touching any selector (blackbox gotcha class: `b502fa2`): prove live labels, never assume.
 5. Commit evidence log (no source edits): `feat(ntfy): record fase-0 evidence`.
@@ -34,6 +34,10 @@
 ## T3 — Adopt + verify + close-out
 
 1. Uncomment `observability/ntfy/production/` passthrough in `apps/kustomization.yaml`; rename route + `base-url` to `ntfy.athanor.local` (I).
+2. CNP peer fix (authorized 2026-10-16, live-proven label mismatch): lane 3 peer
+   `vmalert` → `vmalertmanager` (the actual webhook POSTer); remove redundant
+   lane 2 (vmagent, CCNP-covered) ONLY after live-proof (targets UP + zero
+   Hubble DROPPED). Re-verify peers against live pod labels, never the chart.
 2. L1→L4 on all touched kustomizations; directed reconcile (layer-05 gate per T0).
 3. Post-reconcile proof: blackbox probe green, scrape green, forced alerts on all 4 topics (`athanor-critical/system/services`, `flux-alerts`) + `send_resolved`.
 4. Close-out: phone-side topic registration + owners table (missing per G); pin image digest for `v0.34.0` (recommended per H.10); workload doc answers the 4 cron×ntfy questions (§D).
@@ -45,9 +49,27 @@
 - Zero ESO objects on the alerting path; zero anonymous posts against `deny-all`; orphan seed gone.
 - `kubectl kustomize` + `kubeconform` + server dry-run clean on every touched kustomization.
 - Post-reconcile: probe green, scrape green, forced alert delivered on each of the 4 topics < 2 poll/route intervals, resolved notifications received.
+- CNP peers match LIVE pod labels (`vmalertmanager`, not `vmalert`); Hubble shows zero DROPPED on the alert path.
 - Diff owns ONLY the Route paths; no SMTP/Twilio/push/HA changes; ADD-ON pollers NOT built (gated on this proof).
 
 ## Decided (human-closed, worker executes as specified)
+
+- Q1 StorageClass: KEEP `local-path-retain` — DECIDED by user 2026-10-16
+  (verify-driven, conditions below). WHY: the data profile decides, not the
+  tool — `user.db` is reconstructible (declarative auth) and `cache.db` is
+  12h-churn ephemeral, so NOTHING on this PVC needs snapshots, expansion, or
+  quotas; local-path costs one cluster-wide provisioner pod vs Longhorn's
+  per-volume controller+engine on a constrained single node, and node-tie is
+  moot on one node. Siblings differ HONESTLY: linkding/forgejo hold CANONICAL
+  irreplaceable data (library, repos) where snapshots/expansion pay off —
+  different Q2b answer, different class, no contradiction. Hard limits of the
+  class (upstream README: capacity request IGNORED, no expansion, no snapshots;
+  k8s docs: hostPath usage isn't counted as ephemeral storage — monitor disk
+  yourself): growth is bounded BY CONSTRUCTION (attachments OFF, 4k message
+  limit, 12h prune), so no guardrail is exercised. Strike any "resize PVC"
+  talk — meaningless on this provisioner; if size ever matters, the move is
+  class migration, not resize. Revisit ONLY on: attachments enabled, canonical
+  data lands here, or multi-node future.
 
 - O1 Attachments + database backend: NO S3, NO CloudNativePG — DECIDED by user
   2026-10-16. Storage strategy is SQLite-on-PVC, attachments stay DISABLED.
@@ -114,3 +136,5 @@
   shape; clips via external URL. Doc-only, no manifests.
 - 2026-10-16: PUT rationale confirmed (PUT = camera files, not generic user
   feature); `frigate+ntfy` parked as pending until cameras exist.
+- 2026-10-16: Q1 CLOSED (KEEP `local-path-retain`, conditions recorded below);
+  Q2 lane-3 peer fix authorized → T0 Hubble-confirm + T3 fix + acceptance.

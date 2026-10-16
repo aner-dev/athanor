@@ -71,7 +71,12 @@ fix. F2 restores Forgejo (UI + OCI registry + runners) through a path with
 Known degradations (all revert-covered): backends see Envoy's TCP source IP
 instead of client IPs in audit logs; podman/browsers must use `:9443`;
 runners depend on internal-PKI trust at registration (watch the
-registration log post-reconcile, roll back on failure).
+registration log post-reconcile, roll back on failure); the blackbox probe
+is TCP-accept-only during F2 (content checks resume post-revert); Flux
+`forgejo-commit-status` / `forgejo-pr-comments` Providers still target
+plaintext `http://…:3000` and will fail delivery while Forgejo serves
+TLS-only — GitOps itself is unaffected (reconciliation + inbound Receiver
+don't touch that path), fix is F3 scope (provider CA trust), revert restores.
 
 ## Watching upstream
 

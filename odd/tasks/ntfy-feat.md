@@ -196,3 +196,12 @@
   fields; Provider live with `secretRef: ntfy-auth`; webhook auth must ride
   inside opaque `http_config`; chart `app-template 3.7.3`, ntfy `v0.34.0`,
   operator stack `0.86.0`). No staleness → no STOP. FREEZE holds until T1.
+- 2026-10-16: T1 ADR-071 ACCEPTED with Option A + placement clause (FREEZE
+  lifted). Placement: alerting-plane exception to the app-secret ESO norm
+  (ADR-078) covers `apps/observability/ntfy/**` (SOPS auth provisioning is
+  app-shaped, lives with the workload); `infrastructure/` SOPS needs no
+  exception (bootstrap-plane per ADR-032). As-built corrections recorded
+  (Provider live w/ `secretRef`, fails LOUD on missing Secret — not
+  anonymous; ntfy-app security kustomization empty; no `.sops.yaml`
+  repo-wide). Disposition: DELETE `external-secret-ntfy.yaml`, REMOVE
+  `bao-seed-all` ntfy stanza outright.

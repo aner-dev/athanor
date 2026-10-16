@@ -8,11 +8,14 @@ spec:
 
   ingress:
     # Allow DNS queries from LAN, VPN nodes, and cluster pods
+    # WORKAROUND cilium/cilium#49297 (revert when upstream fixes ingress-only):
+    # ingress alongside world allows the Envoy 8->2 upstream pair on the UI port.
     - fromEntities:
         - host
         - remote-node
         - world
         - cluster
+        - ingress
       toPorts:
         - ports:
             - port: "53"

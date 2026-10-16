@@ -51,6 +51,11 @@ Prior-art reconciliation: Oct-11 session already proved L7-only (SSH L4 healthy)
 - [x] R2 (P0) — Gateway xDS path. Done 2026-10-15: CEC has no RBAC/deny filters; RDS delivers clean routes (bogus host → 404 proves matching works); upstream repro confirms mechanism; Envoy 12:28 restart is incidental (post-dates symptom onset 10-11).
 - [x] R3 (P1) — Flux/apps staleness. Done 2026-10-15: live-only `forgejo-intra*` are manual `kubectl` legacy (2026-09-14, allow-only, harmless); `layer-05-apps` stuck on `forgejo-db Cluster InProgress` is a SEPARATE storage-plane issue (kube-system hubble 403s prove apps-staleness is not causal).
 - [ ] F1 (P0) — Apply workaround: `world` next to `ingress` in backend CNP ingress rules, port-scoped to route ports (forgejo:3000, registry shares backend, longhorn:80, hubble:80, blocky:4000, flux-operator:9080, rustfs-console:9001 — confirm exact set live). Verify all hosts stop 403 + `podman login` works. Gated on user authorization.
+- [x] D1 (P1) — Durable workaround record: `docs/guides/gateway-49297-world-workaround.md` (world-only-because-upstream, per-workload risk table for all 9 CNPs, revert pointer). Done 2026-10-16 in-worktree. Tracker stays SSOT for live state; the guide is the record that survives the branch.
+- [x] W1 (P1) — Upstream watcher: `scripts/check-upstream-49297.sh` + `mise run upstream:cilium-49297` reporting issue state AND local Cilium version. Done 2026-10-16, verified live (`state: open`, local `1.20.2`). Reports only — the revert decision stays human per the standing revert order (needs post-revert curl green). NOTE: `mise tasks ls` cannot load in sandboxed shells (pre-existing: `TF_VAR_age_private_key` reads an age key outside the sandbox XDG); TOML validity confirmed with python tomllib.
+- [x] W2 (P1) — Cron automation: `--cron` mode (quiet unless open→closed transition or API error) + state file + weekly crontab line against the long-lived `~/workspaces/homelab` checkout (never a worktree). Done 2026-10-16, fixture-tested (alert-once on transition, silent steady weeks). Workstation cron, not in-cluster: the alert must survive the gateway being broken.
+- [x] W3 (P1) — Mandatory push + written standard: `NTFY_URL` required in `--cron` mode (loud exit 2 if unset, so a misconfigured cron can never go quietly blind) + `docs/conventions/watcher-scripts.md` with the thin watcher standard. Done 2026-10-16, tested (missing-NTFY exit 2, failed-POST warns, real POST body verified, attended runs unaffected). Topic URL itself stays runtime config (env at install time, never in repo).
+- [x] W4 (P1) — Generic host cron→ntfy wrapper: `scripts/cron-notify.sh` (`<name> -- <cmd>`, silent on success, POST with Title/Priority/Tags on failure, `NTFY_URL` mandatory, per-call `--topic-url` override). Done 2026-10-16, tested (missing-NTFY exit 2, success silent with output+code preserved, failure POST Title+exit+tail verified, original exit code kept). Upstream's own answer is thin chaining or `ntfy-run`; house wrapper wins (zero new deps, same standard as W1–W3).
 
 ## Evidence (pre-gathered, Step 0)
 
@@ -66,7 +71,24 @@ Prior-art reconciliation: Oct-11 session already proved L7-only (SSH L4 healthy)
 
 ## Next step
 
-Human runs `wt switch --create fix/gateway-403` from this commit, opens the execution session in that worktree, pastes the coordinator prompt (below), and scouts S1–S3 map the deny chain read-only.
+F1 implemented in-worktree as `e1f4162` (9 files, +69/-0, L1+L2 green), no push. Live verification (all hosts + `podman login`) pending Flux reconcile after push — F1 stays open until green, then the upstream `#49297` reply goes out with the verdict.
+
+D1+W1 implemented and committed in-worktree 2026-10-16 (guide + watcher script + mise task, no push). Delegated writer failed (subagent model `opencode/nemotron-3-super-free` unavailable — same outage as the earlier reviewer scout), wrote inline instead.
+
+## Standing revert order (execute when upstream fixes ingress-only)
+
+TRIGGER (all must hold): upstream `cilium/cilium#49297` closed by a fix release AND that release running live here (check `kubectl get ocirepository cilium-oci-chart -n flux-system`) AND a `curl -k` probe still green AFTER the revert on a staging pass.
+
+WHAT to revert — remove exactly the hunks tagged `WORKAROUND cilium/cilium#49297`, nothing else:
+- `apps/forgejo/base/networking/cnp.yaml` rule 3: drop `- world`, keep `- ingress` + L7 block.
+- `infrastructure/.../longhorn/.../cnp.yaml`, `.../rustfs/.../cnp.yaml`: drop `- world`, keep `- ingress`.
+- `.../blocky/.../cnp.yaml` + `.../blocky-ui/.../cnp.yaml`: drop `- ingress` (restore world-without-ingress DNS shape).
+- `.../cilium/.../cnp.yaml` (hubble rule), `.../flux-operator/.../cnp.yaml` (rule 2b), `apps/headscale/.../cnp.yaml` (rule 1b), `.../openbao/.../cnp.yaml` (parallel rule): delete the whole added rule block; pins and neighboring rules untouched.
+- Verify post-revert: `git diff` shows only removals of those hunks; L1+L2 green; per-host curls green (proves upstream fix holds without the workaround); then commit `revert(gateway): drop #49297 workaround, upstream fixed`.
+
+## Risk re-analysis: headscale/openbao (2026-10-15, against commit e1f4162)
+
+Verified in the diff: both `fromEndpoints: cilium-envoy` pins are byte-identical and intact; the workaround is a PARALLEL rule, never a conversion. What the parallel rule technically concedes on :8080/:8200: any source carrying identity `world` (2) or `ingress` (8) passes L3 with L7 allow-all, where before only Envoy-pod endpoints passed. Practical exposure: pod IPs are not externally routable and the only exercisable path remains the Gateway itself — net-new risk LOW and bounded to 2 ports. Honest degradation: the pins' exclusivity ("ONLY envoy") is relaxed one layer on those ports for as long as the workaround lives, which is exactly why the revert order above exists and why these two files head the revert list. No secrets, vault data, or tailnet keys are exposed by the rule itself; it only admits HTTP to already-public UI/API ports.
 
 ## Coordinator prompt (paste in worktree session)
 

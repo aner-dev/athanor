@@ -152,3 +152,16 @@ spec:
         - ports:
             - port: "8200"
               protocol: TCP
+    # WORKAROUND cilium/cilium#49297 (revert when upstream fixes ingress-only):
+    # parallel Gateway route rule — ingress+world allows the Envoy 8->2 upstream
+    # pair on the API/UI port. Additive only; the envoy-pin above stays intact.
+    - fromEntities:
+        - ingress
+        - world
+      toPorts:
+        - ports:
+            - port: "8200"
+              protocol: TCP
+          rules:
+            http:
+              - {}

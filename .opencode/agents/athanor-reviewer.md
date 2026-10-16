@@ -1,7 +1,7 @@
 ---
 description: Read-only analysis and review of homelab manifests against ADRs and conventions. Never writes. Use when the task is architectural review, drift detection, or validation.
 mode: subagent
-model: opencode/nemotron-3-super-free
+model: opencode/muse-spark-1.3-contributor-free
 steps: 20
 permissions:
   - action: edit

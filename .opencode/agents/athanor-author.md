@@ -1,7 +1,7 @@
 ---
 description: Author and modify homelab infrastructure code (HelmRelease, CNP, ExternalSecret, Kustomize, OpenTofu). Use when the task requires writing or editing manifests.
 mode: subagent
-model: opencode/nemotron-3-super-free
+model: opencode/muse-spark-1.3-contributor-free
 steps: 40
 permissions:
   - action: edit

@@ -40,7 +40,7 @@
    Hubble DROPPED). Re-verify peers against live pod labels, never the chart.
 2. L1→L4 on all touched kustomizations; directed reconcile (layer-05 gate per T0).
 3. Post-reconcile proof: blackbox probe green, scrape green, forced alerts on all 4 topics (`athanor-critical/system/services`, `flux-alerts`) + `send_resolved`.
-4. Close-out: phone-side topic registration + owners table (missing per G); pin image digest for `v0.34.0` (recommended per H.10); workload doc answers the 4 cron×ntfy questions (§D).
+4. Close-out: phone-side topic registration + owners table (missing per G — NO phone numbers anywhere: ntfy authenticates app subscriptions with user/token, never MSISDN; credentials reach the device out-of-band at T3 time, strictly after T2c; owner = aner per ns labels); pin image digest for `v0.34.0` (recommended per H.10); workload doc answers the 4 cron×ntfy questions (§D).
 5. Commit: `feat(ntfy): adopt to production with verified delivery`.
 
 ## Acceptance criteria

@@ -50,6 +50,7 @@
 - `kubectl kustomize` + `kubeconform` + server dry-run clean on every touched kustomization.
 - Post-reconcile: probe green, scrape green, forced alert delivered on each of the 4 topics < 2 poll/route intervals, resolved notifications received.
 - CNP peers match LIVE pod labels (`vmalertmanager`, not `vmalert`); Hubble shows zero DROPPED on the alert path.
+- State paths writable as the non-root runtime user (100:100 via `fsGroup`, NOT root+`cap_drop` — the documented SQLite-permission failure mode does not apply); `user.db`/`cache.db` created on first start, owned correctly.
 - Diff owns ONLY the Route paths; no SMTP/Twilio/push/HA changes; ADD-ON pollers NOT built (gated on this proof).
 
 ## Decided (human-closed, worker executes as specified)

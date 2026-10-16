@@ -50,6 +50,23 @@ in-cluster (a CronJob couples the alert to the thing being watched). Weekly
 is the default cadence; daily only while an event is actively unfolding.
 Monday 11:00 local is the house slot for weekly watchers.
 
+## Cron jobs (the other half of host alerting)
+
+Watchers poll external state; cron jobs DO things (backups, syncs, the
+watchers themselves). Both halves share one rule: green runs stay silent,
+failures push. `scripts/cron-notify.sh` is the wrapper:
+
+```cron
+NTFY_URL=https://ntfy.sh/<homelab-cron-topic>
+0 2 * * * /home/aner/workspaces/homelab/scripts/cron-notify.sh backup -- restic backup >> /home/aner/.local/state/cron-backup.log 2>&1
+```
+
+One shared `homelab-cron` topic (per-job Title/Tags, no subscription
+fatigue), `NTFY_URL` mandatory, original exit codes preserved, last 25 lines
+of output in the push. No MAILTO, no mail server, no new dependencies —
+upstream documents the same idea as inline `&& curl || curl` chains.
+Do NOT wrap the watchers themselves in it (they already post; double push).
+
 ## Placement
 
 Watchers live next to what they watch (this repo, `scripts/` + a mise task)

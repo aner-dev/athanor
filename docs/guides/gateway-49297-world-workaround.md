@@ -73,9 +73,10 @@ path exists in the long-lived checkout):
 
 Rules for the cron line: point at the long-lived checkout, never a worktree
 (worktrees die); workstation cron, never in-cluster — the alert must survive
-the gateway being broken. Optional: set `NTFY_URL` in the crontab environment
-to also POST the transition to an ntfy topic. Transition behavior is covered
-by fixture tests (closed-transition alerts once, steady weeks stay silent).
+the gateway being broken. `NTFY_URL` goes in the crontab environment (see the
+line above); the URL itself is runtime config and must never be committed.
+Transition behavior is fixture-tested (alerts once on transition, silent on
+steady weeks).
 
 ## What good looks like after the revert
 

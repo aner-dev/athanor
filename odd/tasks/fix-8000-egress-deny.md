@@ -23,6 +23,7 @@ PR #33 (`676689c`, squash-merged 2026-10-15) fixed what was provably missing in 
 
 ## T1 — :8000 EGRESS DENIED with both allows live (read-only first, fix only with evidence)
 
+- [x] MECHANISM NAMED 2026-10-16: `toEndpoints` namespace-scoping. Realized map on endpoint 1 (ID 67682, build 44) required `{db-engine=postgresql, ns=cnpg-system}` — empty set, all DBs live in `forgejo`. SYN died EGRESS DENIED (hubble 15m: only :8000 drops, zero :9000/:50443). Fix: `infrastructure/controllers/extended/storage/cloudnative-pg/base/networking/cnp.yaml` + ns pin `forgejo` (commit pending). Listener state still needs user-shell `kubectl debug` probe #2.
 - Do NOT add/widen any policy rule until the mechanism is named. UNION means one allow suffices — two allows exist and the SYN dies on egress.
 - Read-only leads, in order: `cilium endpoint get` policy-revision on endpoint 509 vs cluster policy revision (stale-map hypothesis); `cilium bpf policy get` for the `:8000` entry; `cilium status` on the node holding `10.42.183.196`; confirm `:8000` listener state on `forgejo-db-1` (needs user-shell `kubectl debug` — emit, don't run).
 - Fix ONLY what the evidence names (map refresh, endpoint restart, listener fix, or a named policy bug with a minimal diff). A timeout alone never closes as policy-denied — every FAIL pairs with hubble DROPPED.

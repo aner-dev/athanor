@@ -9,9 +9,16 @@ spec:
     matchLabels:
       app.kubernetes.io/name: cloudnative-pg
   egress:
+    # toEndpoints is namespace-scoped by default: without an explicit
+    # k8s:io.kubernetes.pod.namespace pin the realized map requires
+    # db-engine pods IN cnpg-system (empty set). Live proof 2026-10-16:
+    # endpoint 1 (ID 67682) realized egress :8000 selected only
+    # {db-engine=postgresql, ns=cnpg-system}, SYN died EGRESS DENIED
+    # while ingress side allowed. Pin mirrors forgejo-db-cnp ingress.
     - toEndpoints:
         - matchLabels:
             athanor.io/db-engine: "postgresql"
+            k8s:io.kubernetes.pod.namespace: "forgejo"
       toPorts:
         - ports:
             - port: "8000"

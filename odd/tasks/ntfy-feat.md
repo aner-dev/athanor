@@ -75,6 +75,12 @@
   `attachment-cache-dir` FIRST with explicit limits (15M/file default is sane,
   total sized to fit the PVC), S3 only on proven volume pressure; clips/video
   go by external URL (no expiry/size limits apply there), never as uploads.
+  Rationale (confirmed 2026-10-16): think ntfy PUT = camera/security files, NOT
+  a generic user feature — file upload is the generic mechanism, but cameras are
+  its canonical homelab source (scripts sending files exist, but they are the
+  exception). Pending: `frigate+ntfy` integration track, BLOCKED until security
+  cameras exist; when born it reuses this shape (local-first, URL for clips)
+  and MUST NOT reopen the S3 question without volume evidence.
   PUT inventory (evidence: receivers POST JSON text, Flux Provider POSTs events,
   probes/scrapes/watchers are GET/POST-text; docs.ntfy.sh/publish+config):
   ntfy PUT = file upload (binary body and/or Filename header → stored blob +
@@ -106,3 +112,5 @@
 - 2026-10-16: future photo/video use case named as the canonical O1-reopen
   trigger (camera snapshots, not cluster alerts) with pre-agreed local-first
   shape; clips via external URL. Doc-only, no manifests.
+- 2026-10-16: PUT rationale confirmed (PUT = camera files, not generic user
+  feature); `frigate+ntfy` parked as pending until cameras exist.

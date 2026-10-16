@@ -7,7 +7,11 @@ spec:
   description: "Allows VMAgent ingress scrapes and grants Blackbox Exporter egress for DNS, internal pod probing, and external world probing."
   endpointSelector:
     matchLabels:
-      app.kubernetes.io/name: "blackbox-exporter"
+      # POD-LABEL SSOT: chart renders app.kubernetes.io/name=prometheus-blackbox-exporter
+      # (no nameOverride) — verified live 2026-10-16 (identity 94926). The short
+      # alias matches nothing and leaves these pods CNP-less (this CNP, incl.
+      # the :9443 member lane below, only applies with the chart-default name).
+      app.kubernetes.io/name: "prometheus-blackbox-exporter"
 
   # 1. INGRESS: Allow VMAgent to initiate probes and scrape metrics on 9115
   ingress:

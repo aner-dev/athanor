@@ -30,7 +30,7 @@ spec:
     # 3. Ingress from Blackbox Exporter Probe
     - fromEndpoints:
         - matchLabels:
-            app.kubernetes.io/name: "blackbox-exporter"
+            app.kubernetes.io/name: "prometheus-blackbox-exporter"
             k8s:io.kubernetes.pod.namespace: "blackbox-exporter"
       toPorts:
         - ports:

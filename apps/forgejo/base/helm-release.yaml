@@ -151,10 +151,10 @@ spec:
 
     # WORKAROUND cilium/cilium#49297 (F2): mount the backend wildcard so
     # Forgejo terminates TLS itself for the :9443 passthrough lane. Files land
-    # at CustomPath (/data/gitea/custom)/https/{cert,key}.pem, matching the
-    # relative CERT_FILE/KEY_FILE above. 0440 + fsGroup(1000) keeps them
-    # readable by the rootless runtime. Verify live post-reconcile with:
-    # kubectl exec -n forgejo deploy/forgejo-forgejo -- ls -l /data/gitea/custom/https/
+    # at GITEA_CUSTOM (/data/gitea, per rendered env)+/https/{cert,key}.pem,
+    # matching the relative CERT_FILE/KEY_FILE above. 0440 + fsGroup(1000)
+    # keeps them readable by the rootless runtime. Verify live post-reconcile:
+    # kubectl exec -n forgejo deploy/forgejo-forgejo -- ls -l /data/gitea/https/
     extraVolumes:
       - name: forgejo-server-tls
         secret:
@@ -162,11 +162,11 @@ spec:
           defaultMode: 0440
     extraContainerVolumeMounts:
       - name: forgejo-server-tls
-        mountPath: /data/gitea/custom/https/cert.pem
+        mountPath: /data/gitea/https/cert.pem
         subPath: tls.crt
         readOnly: true
       - name: forgejo-server-tls
-        mountPath: /data/gitea/custom/https/key.pem
+        mountPath: /data/gitea/https/key.pem
         subPath: tls.key
         readOnly: true
     signing:
@@ -245,8 +245,8 @@ spec:
           LFS_JWT_SIGNING_PRIVATE_KEY_FILE: "jwt/lfs_private.pem"
           # WORKAROUND cilium/cilium#49297 (F2): serve TLS directly so the
           # :9443 TLS-passthrough lane carries opaque bytes past the broken
-          # Gateway HTTP L7 path. CERT/KEY resolve against CustomPath
-          # (/data/gitea/custom) where the secret mounts below; ROOT_URL
+          # Gateway HTTP L7 path. CERT/KEY resolve against GITEA_CUSTOM
+          # (/data/gitea, rendered env) where the secret mounts below; ROOT_URL
           # carries :9443 so generated links (clone, packages, callbacks)
           # work during the workaround. ALL REVERTED post-fix (see tracker).
           PROTOCOL: "https"

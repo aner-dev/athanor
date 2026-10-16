@@ -6,8 +6,16 @@ metadata:
 spec:
   description: "Allows local-path-provisioner to communicate strictly with the API server."
   endpointSelector:
+    # POD-LABEL SSOT (verified live 2026-10-16, identity 105818): the k3s
+    # Rancher pod carries bare `app=local-path-provisioner`, which is NOT in
+    # the Cilium identity whitelist (helm-release `labels:`) — so the old
+    # `app:` selector matched nothing and PR33's c754ec4 never took effect
+    # (same silent class as T1/T4). The Deployment is k3s-managed (not in
+    # Git), so no pod relabeling possible: select by serviceaccount identity
+    # (namespace-pinned per ADR-061 — the SA name is unique to this pod).
     matchLabels:
-      app: "local-path-provisioner"
+      io.cilium.k8s.policy.serviceaccount: "local-path-provisioner-service-account"
+      k8s:io.kubernetes.pod.namespace: "kube-system"
   ingress:
     - fromEntities:
         - host

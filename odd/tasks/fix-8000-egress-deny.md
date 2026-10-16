@@ -44,6 +44,12 @@ PR #33 (`676689c`, squash-merged 2026-10-15) fixed what was provably missing in 
 
 ## T4-DONE-BLACKBOX — probe :9443 denied (VMProbe live 51d, gap documentado stale)
 
+## T5-DONE-LOCALPATH — provisioner :6443 denied (selector never matched, authorized 2026-10-16)
+
+- Cause: `endpointSelector: {app: local-path-provisioner}` never selected the k3s pod — bare `app` is not in the Cilium identity whitelist (identity 105818 verified: no `k8s:app`, only serviceaccount + ns labels). PR33 `c754ec4` (`:443` alongside `:6443`) was dead on arrival; hubble still shows `local-path → 192.168.100.239:6443 SYN DENIED`.
+- Fix: select by serviceaccount identity + ns pin (ADR-061): `{io.cilium.k8s.policy.serviceaccount: local-path-provisioner-service-account, k8s:io.kubernetes.pod.namespace: kube-system}`. Pod is k3s-managed (not in Git), so relabeling is impossible — SA is the only stable participating key. Dry-run: configured.
+- Checks: endpoint 1823 realized egress includes `:6443/:443` from this CNP; hubble 5m zero `local-path → :6443` DROPPED.
+
 - Cause: `VMProbe cnpg-controller-manager-probe` (operational, 51d) sends blackbox to probe Service `cloudnative-pg:9443`, but the operator pod carries no `scrape-target` label so blackbox's generic egress lane matches nothing → `Policy denied` SYN (verified 2026-10-16 hubble + `kubectl get vmprobe`). The CCNP "accepted gap" for `:9443` predates this consumer.
 - Fix (granular B, owner = prober): `infrastructure/controllers/extended/observability/blackbox-exporter/base/networking/cnp.yaml` + member lane `{app=cloudnative-pg, ns=cnpg-system}` `:9443/TCP` with consumer comment (commit pending, dry-run: configured). NOT in the cnpg CCNP — probing plane stays out of the DB control plane (wrong coupling direction); vmagent-style ToPorts lists are fan-out of one source, this would have been fan-in.
 - Checks: hubble 5m zero `:9443` DROPPED from blackbox; `cnpg-controller-manager-probe` targets succeed.

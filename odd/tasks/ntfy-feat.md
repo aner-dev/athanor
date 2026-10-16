@@ -6,7 +6,7 @@
 **TDD:** not applicable (declarative IaC, no unit runner). Verification = `kubectl kustomize`, `kubeconform`, `kubectl apply --dry-run=server` per touched kustomization + post-reconcile probe/scrape/alert proof. No invented RED.
 **Delivery strategy:** ~5 work-unit commits (T0 evidence, T1 ADR acceptance, T2a+b flux+receiver auth, T2c+d server users + ESO removal/seed, T3 adopt+verify + close-out). Conventional commits only, no attribution, no push (push/PR = user decision).
 **Delegation mandate (coordinator synthesizes, scouts explore):** coordinator writes ZERO edits before parallel scouts return file:line evidence — scouts return evidence only (SOPS sibling precedent ADR-077 §5, VMAlertmanagerConfig auth field in operator CRD, declarative `auth-users/access/tokens` provisioning pattern), coordinator synthesizes. If no subagents available, execute inline in order and record the fallback.
-**Scope constraint:** adopt ntfy = uncomment passthrough + declarative auth (Option A) + phone/owner registration + reconcile to green — NOTHING else. Explicitly OUT: S3/RustFS attachments + CloudNativePG (DECIDED no — see Decided section; worker documents the WHY), ntfy.sh external topic URL (pending), Stalwart SMTP (stays commented), Twilio/push keys, HA, Cilium selector syntax (other track), ESO webhook diagnosis (own track), flux-notifications split (only if T0 finds breakage beyond the missing sink).
+**Scope constraint:** adopt ntfy = uncomment passthrough + declarative auth (Option A) + phone/owner registration + reconcile to green — NOTHING else. Explicitly OUT: S3/RustFS attachments + CloudNativePG (DECIDED no — see Decided section; worker documents the WHY), ntfy.sh external watcher sink (RATIFIED — see Decided O2), Stalwart SMTP (stays commented), Twilio/push keys, HA, Cilium selector syntax (other track), ESO webhook diagnosis (own track), flux-notifications split (only if T0 finds breakage beyond the missing sink).
 **Reference:** ADR-029 (Accepted, SOPS for alerting), ADR-071 (Proposed → accept with A), ADR-032 (Age identities) + INDEX app-secret norm (placement-clause source; 032 text is key-segregation only, the placement norm lives in INDEX + 077→078 precedent — write it precisely), ADR-047 (buckets), `docs/guides/observability-stack.md` (routing table, do NOT redesign), `docs/guides/testing-and-validation.md` L1→L6, `docs/conventions/dns-subdomains.md` (`*.athanor.local`), scratch `/tmp/opencode/ntfy-odd-pendings.md` §§A–J + ADD-ON (not a plan, never implement against it).
 
 ## T0 — Fase 0 evidence (read-only, do NOT skip)
@@ -103,6 +103,21 @@
   exception). Pending: `frigate+ntfy` integration track, BLOCKED until security
   cameras exist; when born it reuses this shape (local-first, URL for clips)
   and MUST NOT reopen the S3 question without volume evidence.
+- O2 External watcher sink (ntfy.sh): RATIFIED, no consolidation — DECIDED by
+  user 2026-10-16. Cost stated plainly: the fallback runs on infra outside the
+  LAN (single third-party droplet, payloads plaintext-at-rest for hours,
+  obscurity-not-crypto topics). Optimal anyway: it is the ONLY
+  cluster-independent path available (no second site, no SMS modem, Twilio
+  OUT); consolidation would silence exactly the watcher that reports cluster
+  death. Complementary coverage, not ranking: ntfy.sh covers cluster-dead;
+  self-hosted covers home-internet-dead (phone on LAN wifi). NO new ADR — the
+  convention owns this standard explicitly (`watcher-scripts.md:55`: "no
+  contested architectural decision here — just a quality bar"); ADR-071
+  routing untouched (different server, zero new self-hosted topics). Future
+  upgrade parked, NOT planned: dual-post on the most critical watcher only, on
+  proven need — double noise for a marginal scenario today. Worker: phone
+  subscribes BOTH planes (T3.4); workload doc justifies the sink per cron line
+  (§D rule).
   PUT inventory (evidence: receivers POST JSON text, Flux Provider POSTs events,
   probes/scrapes/watchers are GET/POST-text; docs.ntfy.sh/publish+config):
   ntfy PUT = file upload (binary body and/or Filename header → stored blob +
@@ -115,7 +130,7 @@
   SQLite-on-PVC, why not S3, why not PG, the limits, and what reopens it;
   acceptance: a reader who never saw the repo reconstructs the strategy from
   that doc alone.
-- O2 ntfy.sh external topic URL (default: no new topics without ADR-071 routing reason).
+- O2 ntfy.sh external topic URL — CLOSED 2026-10-16 (RATIFIED two-plane split, no ADR: convention-owned).
 - O3 layer-05 as verification gate (recorded in T0; no green promise without it).
 - O4 External Forge ADD-ON: stays parked until T3 delivery proof exists (sequencing gate HARD).
 
@@ -136,6 +151,8 @@
   shape; clips via external URL. Doc-only, no manifests.
 - 2026-10-16: PUT rationale confirmed (PUT = camera files, not generic user
   feature); `frigate+ntfy` parked as pending until cameras exist.
+- 2026-10-16: O2 CLOSED (RATIFIED external watcher sink, trade-offs recorded,
+  no ADR per convention ownership).
 - 2026-10-16: phone matrix verified (docs.ntfy.sh/subscribe/phone + headscale
   live): native app mandatory, F-Droid recommended, tailnet transport with
   doze-proof requirement; folded into T3.4 worker instructions.

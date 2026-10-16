@@ -6,7 +6,7 @@
 **TDD:** not applicable (declarative IaC, no unit runner). Verification = `kubectl kustomize`, `kubeconform`, `kubectl apply --dry-run=server` per touched kustomization + post-reconcile probe/scrape/alert proof. No invented RED.
 **Delivery strategy:** ~5 work-unit commits (T0 evidence, T1 ADR acceptance, T2a+b flux+receiver auth, T2c+d server users + ESO removal/seed, T3 adopt+verify + close-out). Conventional commits only, no attribution, no push (push/PR = user decision).
 **Delegation mandate (coordinator synthesizes, scouts explore):** coordinator writes ZERO edits before parallel scouts return file:line evidence — scouts return evidence only (SOPS sibling precedent ADR-077 §5, VMAlertmanagerConfig auth field in operator CRD, Job-based user-provisioning pattern), coordinator synthesizes. If no subagents available, execute inline in order and record the fallback.
-**Scope constraint:** adopt ntfy = uncomment passthrough + declarative auth (Option A) + phone/owner registration + reconcile to green — NOTHING else. Explicitly OUT by default (re-open only by human): S3/RustFS attachments (pending scope decision), ntfy.sh external topic URL (pending), Stalwart SMTP (stays commented), Twilio/push keys, HA, Cilium selector syntax (other track), ESO webhook diagnosis (own track), flux-notifications split (only if T0 finds breakage beyond the missing sink).
+**Scope constraint:** adopt ntfy = uncomment passthrough + declarative auth (Option A) + phone/owner registration + reconcile to green — NOTHING else. Explicitly OUT: S3/RustFS attachments + CloudNativePG (DECIDED no — see Decided section; worker documents the WHY), ntfy.sh external topic URL (pending), Stalwart SMTP (stays commented), Twilio/push keys, HA, Cilium selector syntax (other track), ESO webhook diagnosis (own track), flux-notifications split (only if T0 finds breakage beyond the missing sink).
 **Reference:** ADR-029 (Accepted, SOPS for alerting), ADR-071 (Proposed → accept with A), ADR-032 (Age identities) + INDEX app-secret norm (placement-clause source; 032 text is key-segregation only, the placement norm lives in INDEX + 077→078 precedent — write it precisely), ADR-047 (buckets), `docs/guides/observability-stack.md` (routing table, do NOT redesign), `docs/guides/testing-and-validation.md` L1→L6, `docs/conventions/dns-subdomains.md` (`*.athanor.local`), scratch `/tmp/opencode/ntfy-odd-pendings.md` §§A–J + ADD-ON (not a plan, never implement against it).
 
 ## T0 — Fase 0 evidence (read-only, do NOT skip)
@@ -47,22 +47,40 @@
 - Post-reconcile: probe green, scrape green, forced alert delivered on each of the 4 topics < 2 poll/route intervals, resolved notifications received.
 - Diff owns ONLY the Route paths; no SMTP/Twilio/push/HA changes; ADD-ON pollers NOT built (gated on this proof).
 
-## Opens (human-owned, NOT in scope until decided)
+## Decided (human-closed, worker executes as specified)
 
-- O1 Attachments: ENABLE-or-not first, backend second (default: stay DISABLED).
-  Verified 2026-10-16: no `attachment-cache-dir` is set anywhere (feature fully
-  off); upstream defaults would be 3h expiry / 15M per file / 5G total — 5G does
-  NOT fit the 2Gi `ntfy-data-pvc`, so enabling-local needs explicit limits +
-  PVC resize, and enabling-S3 needs creds + `requires-s3` pod label + the
-  RustFS scope (itself still open). PUT inventory (why nothing needs it today):
-  vmalertmanager receivers POST JSON text; Flux Provider POSTs events; probes/
-  scrapes/watchers are GET or POST text; ntfy PUT happens ONLY on file upload
-  (binary body or Filename header), external-URL attach, or >4KB/non-UTF8
-  auto-convert — no current producer does any of that, and URL-attachments
-  already work WITHOUT enabling upload storage. Future PUT sources would be
-  Grafana image snapshots (not deployed) or file-PUTing watcher scripts.
-  If O1 flips to enable-local: set `attachment-cache-dir` + explicit limits +
-  resize PVC in the same work-unit; S3 stays parked regardless.
+- O1 Attachments + database backend: NO S3, NO CloudNativePG — DECIDED by user
+  2026-10-16. Storage strategy is SQLite-on-PVC, attachments stay DISABLED.
+  WHY (worker: this reasoning MUST ship verbatim-distilled in the workload doc's
+  explicit "Storage strategy" section, not just as config):
+  (a) ntfy runs THREE separate stores — message cache (`cache-file`), auth DB
+  (`auth-file`), attachment blobs (`attachment-cache-dir`) — and S3 covers ONLY
+  blobs: it backs up NOTHING (`user.db`/`cache.db` stay on PVC either way), so
+  "S3 backup" is a category error. Single-node RustFS = same disk = zero
+  resilience gain, only organization; attachments are disabled AND unused (the
+  pipeline is text-only POSTs, see PUT inventory below); upstream 5G defaults
+  don't fit the 2Gi PVC; RustFS scope itself is still open.
+  (b) `database-url` (PostgreSQL) would replace ALL SQLite stores with a whole
+  database dependency — pool tuning, credentials, HA posture, another stateful
+  system — for a single-node alert broker whose DBs are tiny and already
+  persistent. Upstream default is SQLite; cost without benefit here.
+  Strategy: SQLite `cache.db` (12h) + `user.db` on the dedicated 2Gi
+  `local-path-retain` PVC (single chart mechanism, verified); message limit 4k;
+  attachments OFF with a reason comment (never placeholder creds); external-URL
+  attachments keep working without upload storage. Reopen ONLY on a real
+  file-PUT use case (e.g. Grafana image snapshots — not deployed).
+  PUT inventory (evidence: receivers POST JSON text, Flux Provider POSTs events,
+  probes/scrapes/watchers are GET/POST-text; docs.ntfy.sh/publish+config):
+  ntfy PUT = file upload (binary body and/or Filename header → stored blob +
+  attachment metadata) or >4KB/non-UTF8 auto-convert; small-text PUT/POST =
+  plain message (cache only, no blob). No current producer PUTs anything.
+- Worker instructions (execute in feat/ntfy worktree, NOT on main): keep the
+  `attachment-cache-dir` block commented WITH the why (no `<ACCESS_KEY>`
+  placeholders ever — ConfigMap would leak shape); add the "Storage strategy
+  & WHY" section to the workload doc answering which 3 stores, why
+  SQLite-on-PVC, why not S3, why not PG, the limits, and what reopens it;
+  acceptance: a reader who never saw the repo reconstructs the strategy from
+  that doc alone.
 - O2 ntfy.sh external topic URL (default: no new topics without ADR-071 routing reason).
 - O3 layer-05 as verification gate (recorded in T0; no green promise without it).
 - O4 External Forge ADD-ON: stays parked until T3 delivery proof exists (sequencing gate HARD).
@@ -76,3 +94,6 @@
   helm persistence verified single-mechanism (`existingClaim: ntfy-data-pvc`
   mounted at both `/var/lib/ntfy` + `/var/cache/ntfy`, nothing else references
   the claim); PUT inventory recorded in O1. O1 still human-open.
+- 2026-10-16: O1 CLOSED by user (NO S3, NO CloudNativePG): storage strategy
+  + WHY + worker instructions written into the doc (Decided section); manifests
+  untouched on main — worker executes in feat/ntfy worktree. O2/O3 still open.

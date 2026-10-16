@@ -21,21 +21,21 @@ PR #33 (`676689c`, squash-merged 2026-10-15) fixed what was provably missing in 
 - Endpoint evidence: operator endpoint 509 / identity **67682** carries `k8s:app.kubernetes.io/name=cloudnative-pg` + `k8s:io.kubernetes.pod.namespace=cnpg-system`; `cloudnative-pg-cnp` gen4 allows egress `:8000` → `athanor.io/db-engine=postgresql`. DB endpoint 2943 / identity **73315** (`forgejo-db-1` `10.42.199.66`, named-ports incl. `status.TCP.8000`) carries `k8s:athanor.io/db-engine=postgresql`; `forgejo-db-cnp` gen17 allows ingress `:8000` from operator identity. Rules match on paper, SYN still denied on egress.
 - T2 DID reconcile live: Cluster object carries `endpointURL: http://rustfs.rustfs.svc.cluster.local:9000` — archiving fails for a NEW reason (exit 4), not the stale FQDN.
 
-## T1 — :8000 EGRESS DENIED with both allows live (read-only first, fix only with evidence)
+## T1-DONE — :8000 EGRESS DENIED mechanism fixed (c4309d3, unpushed)
 
-- [x] MECHANISM NAMED 2026-10-16: `toEndpoints` namespace-scoping. Realized map on endpoint 1 (ID 67682, build 44) required `{db-engine=postgresql, ns=cnpg-system}` — empty set, all DBs live in `forgejo`. SYN died EGRESS DENIED (hubble 15m: only :8000 drops, zero :9000/:50443). Fix: `infrastructure/controllers/extended/storage/cloudnative-pg/base/networking/cnp.yaml` + ns pin `forgejo` (commit pending). Listener state still needs user-shell `kubectl debug` probe #2.
+- [x] MECHANISM NAMED 2026-10-16: `toEndpoints` namespace-scoping. Realized map on endpoint 1 (ID 67682, build 44) required `{db-engine=postgresql, ns=cnpg-system}` — empty set, all DBs live in `forgejo`. SYN died EGRESS DENIED (hubble 15m: only :8000 drops, zero :9000/:50443). Fix: `infrastructure/controllers/extended/storage/cloudnative-pg/base/networking/cnp.yaml` + ns pin `forgejo` (commit c4309d3, NO push — live still old, that is why `k get cluster` still shows the error). Listener state still needs user-shell `kubectl debug` probe #2.
 - Do NOT add/widen any policy rule until the mechanism is named. UNION means one allow suffices — two allows exist and the SYN dies on egress.
 - Read-only leads, in order: `cilium endpoint get` policy-revision on endpoint 509 vs cluster policy revision (stale-map hypothesis); `cilium bpf policy get` for the `:8000` entry; `cilium status` on the node holding `10.42.183.196`; confirm `:8000` listener state on `forgejo-db-1` (needs user-shell `kubectl debug` — emit, don't run).
 - Fix ONLY what the evidence names (map refresh, endpoint restart, listener fix, or a named policy bug with a minimal diff). A timeout alone never closes as policy-denied — every FAIL pairs with hubble DROPPED.
 - Checks: Cluster Ready trio flips True; operator logs 10m clean; hubble 5m zero DROPPED on `:8000`.
 
-## T2 — headscale-cnp gen5 stale (apply-order, no hand-edit of live CNP)
+## T2-WAIT-FLUX — headscale-cnp gen5 stale (NO Git fix, desbloquea solo por Flux)
 
 - Find the owning KS/layer for `headscale-system/headscale-cnp` and why it hasn't applied since 2026-10-10 while sibling CNPs moved (suspect: apply-ordered behind the `forgejo-db` health gate in `layer-05-apps`, or a different stuck KS).
 - Action: unblock the apply path (fix the gate, not the CNP — Git is already correct). Do NOT hand-edit the live CNP; gen 5→6 pickup happens via Flux.
 - Checks: live `headscale-cnp` gen 6+ pinning `headscale-operator` ns; hubble 5m zero DROPPED on `:50443` paired with user-shell probe #4 below.
 
-## T3 — barman exit 4 (new failure mode, read from zero)
+## T3-PENDING-PROBES — barman exit 4 (causa nombrada, fix frenado hasta probe #3)
 
 - Exit 2 (stale FQDN) is gone — T2 reconciled. Exit 4 is a NEW cause: read `forgejo-db-1` WAL-archiver logs + barman docs for exit 4 before touching anything.
 - Fix the named cause minimally (one commit). If it implicates RustFS/S3 contract, prove via user-shell probe #3 below + hubble, don't guess.

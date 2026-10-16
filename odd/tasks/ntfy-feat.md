@@ -33,7 +33,7 @@
 
 ## T3 — Adopt + verify + close-out
 
-1. Uncomment `observability/ntfy/production/` passthrough in `apps/kustomization.yaml`; rename route + `base-url` to `ntfy.athanor.local` (I).
+1. Uncomment `observability/ntfy/production/` passthrough in `apps/kustomization.yaml`; rename route + `base-url` to `ntfy.athanor.local` (I) — single internal hostname ONLY (verified `route-http.yaml`: Gateway API + Envoy on `internal-gateway`, no nginx in path so no `proxy-body-size` annotation applies, no external reverse proxy so no dual-hostname TLS-passthrough).
 2. CNP peer fix (authorized 2026-10-16, live-proven label mismatch): lane 3 peer
    `vmalert` → `vmalertmanager` (the actual webhook POSTer); remove redundant
    lane 2 (vmagent, CCNP-covered) ONLY after live-proof (targets UP + zero

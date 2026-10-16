@@ -59,7 +59,9 @@ fix. F2 restores Forgejo (UI + OCI registry + runners) through a path with
 
 - Gateway `forgejo-tls` listener (`TLS`, `:9443`, passthrough — SNI-shared by
   UI + registry, the documented Cilium pattern) + `TLSRoute`s. The old
-  `:443` HTTPRoutes stay registered (broken-harmless) as instant fallback.
+  `:443` HTTPRoutes remain registered but are broken-harmless during F2
+  (Forgejo no longer answers plain HTTP on :3000, so they 403); they are
+  NOT an instant fallback and serve again only after the F2 revert.
 - Forgejo serves TLS itself (`PROTOCOL=https`, wildcard mounted from a
   second cert-manager `Certificate` in ns `forgejo` — the Gateway never sees
   the key). `ROOT_URL` carries `:9443` so generated links work; revert it.
@@ -68,15 +70,34 @@ fix. F2 restores Forgejo (UI + OCI registry + runners) through a path with
   PKI trusted via the mounted bundle) and job image labels to `:9443`.
 - CCNP gained the `world→:9443` downstream lane (L4).
 
-Known degradations (all revert-covered): backends see Envoy's TCP source IP
-instead of client IPs in audit logs; podman/browsers must use `:9443`;
-runners depend on internal-PKI trust at registration (watch the
-registration log post-reconcile, roll back on failure); the blackbox probe
-is TCP-accept-only during F2 (content checks resume post-revert); Flux
-`forgejo-commit-status` / `forgejo-pr-comments` Providers still target
-plaintext `http://…:3000` and will fail delivery while Forgejo serves
-TLS-only — GitOps itself is unaffected (reconciliation + inbound Receiver
-don't touch that path), fix is F3 scope (provider CA trust), revert restores.
+### `ROOT_URL` carries `:9443` — runbook (Gap 3)
+
+`ROOT_URL: "https://forgejo.athanor.local:9443/"` changes every link Forgejo
+generates. Handle before/at cutover:
+
+- Existing git remotes cloned from the non-port URL must gain `:9443`:
+  `git remote set-url origin https://forgejo.athanor.local:9443/<org>/<repo>.git`.
+  SSH transport on `:2222` is unaffected.
+- OAuth applications registered under the old non-port redirect URI must be
+  re-checked; callbacks/redirects now carry the port and old entries fail.
+- Outbound webhooks now advertise `:9443` in their callback/payload URLs;
+  consumers or receivers pinned to `:443` or scheme-only URLs need updating.
+
+Already documented (unchanged): the two plaintext Flux Providers at
+`flux-notification-forgejo.yaml:15,28` remain F3 (CA-trust) scope, the
+blackbox probe loses content during F2 (`tcp_connect`, Gap 4), and podman +
+browsers must use `:9443`.
+
+### Runner image pulls — trust stores (Gap 2, static)
+
+The daemon's `SSL_CERT_FILE`/`REQUESTS_CA_BUNDLE` (trust-manager bundle)
+covers the daemon's own HTTPS client to Forgejo, used for registration.
+Job image pulls are performed by the **host rootless podman** reached over
+`DOCKER_HOST=unix:///run/user/1000/podman/podman.sock`, whose trust store is
+the host's `~/.config/containers/certs.d/forgejo.athanor.local:9443/`
+directory — NOT the mounted bundle. A pod restart or podman key rotation
+therefore does not automatically follow the trust-manager Bundle; provision
+the host dir separately (see live check below).
 
 ## Watching upstream
 

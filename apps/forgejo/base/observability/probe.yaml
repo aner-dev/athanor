@@ -12,6 +12,9 @@ spec:
   # as long as :3000 serves TLS-only — an HTTP probe against a TLS socket
   # would fail-closed and page on theater. Socket-accept proves the serving
   # path; content checks resume post-revert (see tracker F2 order).
+  # CAVEAT (honest measure): tcp_connect proves only TCP accept; it does NOT
+  # verify the TLS handshake or application content, which the module name
+  # implies by absence. Full http_2xx checks resume after the F2 revert.
   module: tcp_connect
   vmProberSpec:
     url: blackbox-exporter.blackbox-exporter.svc.cluster.local:9115

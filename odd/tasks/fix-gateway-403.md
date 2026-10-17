@@ -76,20 +76,41 @@ Prior-art reconciliation: Oct-11 session already proved L7-only (SSH L4 healthy)
   identity; (c) the same copy with the duplicate removed is ingested AND produces real
   Envoy listeners → dedupe is sufficient. Reproduced inside a reversible scratch
   namespace; zero productive objects touched.
-- [ ] CEC-3 (P0) — Fix direction (needs user decision). The CEC is operator-generated
-  and not hand-editable. Options: (i) break the shared backend across listeners for the
-  internal Gateway (give the `forgejo-tls` lane its own Service name, or move it to a
-  separate Gateway) so no duplicate Cluster is emitted; (ii) revert the F2 lane
-  (`forgejo-tls`) — restores ingestion but re-exposes the original `8->2` deny, so the
-  front door stays 403; (iii) wait for upstream. Decision gates CEC-4.
-- [ ] CEC-4 (P0) — Restore the internal front door. Blocked on CEC-3 AND on the separate
-  `8->2` ingress→world deny (F1-verdict, still open). CEC ingestion alone yields a
-  listener; the deny still returns 403.
+- [x] CEC-3 (P0) — Fix direction DECIDED (2026-10-17, user-authorized): give the
+  `forgejo-tls` passthrough lane its own Service so the operator stops emitting a duplicate
+  Cluster. Chosen over reverting F2 and over waiting for upstream. Rationale: (a) reverting
+  F2 restores ingestion but re-exposes the still-unfixed `8->2` deny, so the portless
+  `https://forgejo.athanor.local` goes back to 403 — a net regression that also drops the
+  only lane not subject to Envoy L7 (`:9443` is pure L4); (b) the passthrough lane is the
+  temporary workaround, so it — not the durable `websecure` routes — is what gets the extra
+  Service, keeping the F2 revert list self-contained; (c) the operator's cross-listener
+  dedupe must not be relied on until upstream confirms it exists.
+- [x] CEC-6 (P0) — Implement the CEC-3 fix (2026-10-17): new
+  `apps/forgejo/base/networking/service-tls-passthrough.yaml` (same pod selector as
+  `forgejo-forgejo-http`, port 3000 → `targetPort: http`) + both `TLSRoute`s repointed to it
+  + kustomization resource line. The operator's Cluster name becomes
+  `forgejo:forgejo-tls-passthrough:3000`, distinct from `forgejo:forgejo-forgejo-http:3000`
+  — exactly the dedupe CEC-2 proved sufficient for the CEC to ingest and materialise real
+  listeners. Checks: L2 `kustomize build apps/forgejo/base` green; targeted L3 on the
+  rendered bundle `Valid: 3, Invalid: 0`; selector NOT mutated by the kustomize label
+  injection (`includeSelectors: false`); CNP needs no change (same pods, same port 3000).
+- [ ] CEC-7 (P0) — Post-landing verification + the `8->2` verdict. Once Flux reconciles:
+  `kube-system/cilium-gateway-internal-gateway` appears in `cilium-dbg statedb`
+  (`ciliumenvoyconfigs`) and `internal-gateway` listeners appear in
+  `cilium-dbg envoy admin listeners`; then re-probe the REAL `:443` to settle whether the
+  old deny is still live on 1.20.3. Weak indicator so far, explicitly NOT proof: a deduped
+  scratch copy of the real CEC answered `HTTP/2 500 server: envoy` on all 10 hosts — not the
+  historical `403 Access denied` — but the copy is synthetic (no per-SNI chains, no
+  Gateway-integrated policy, and its source identity is `host`, not `ingress`), so it cannot
+  discriminate.
 - [ ] CEC-5 (P1) — File the upstream issue (draft ready in
   `odd/tasks/fix-gateway-403-cec-ingestion.md` §7): duplicate xDS resource name silently
   drops the whole CEC while `Gateway Programmed=True`. NOT published — user decides.
   Also ask upstream to confirm the operator-side trigger (two listeners sharing one
   backend) with a scratch-Gateway repro.
+- [ ] CEC-4 (P0) — Restore the internal front door. Blocked on the separate `8->2`
+  ingress→world deny (F1-verdict, still open; CEC-3 is now closed by CEC-6). CEC ingestion
+  alone yields a listener; if the deny is still live the portless `:443` still returns 403.
 
 - [x] L1 (P0) — `layer-02-controllers-core` resumed after the bump landed. Resume raced the cached artifact (`eb8bd89`, still 1.20.2) before the source reconcile reached `cb118fc`, but no downgrade occurred: `OCIRepository/cilium-oci-chart` = `1.20.3@sha256:e84f73cc…` and the running images are `v1.20.3`. Downstream then auto-progressed: layers 01→05 all `Ready` at `cb118fc`.
 
@@ -112,6 +133,18 @@ Prior-art reconciliation: Oct-11 session already proved L7-only (SSH L4 healthy)
   experiments). Root cause proven: duplicate `Cluster` resource name in the CEC → agent
   skips the whole CEC. Bundled in `odd/tasks/fix-gateway-403-cec-ingestion.md`; new tasks
   CEC-1..CEC-5. No productive object touched; log level unchanged (agent already debug).
+- 2026-10-17 (3): second CEC probe round + CEC-3 decision + CEC-6 implementation. Verified
+  `cilium/cilium#43130` does NOT match (operator `secret-sync registrations` DO list
+  `*v1.Gateway -> "cilium-secrets"`; the sync secret exists, 3 keys, 8d; zero CRD-discovery
+  failures). Probed whether the `8->2` deny is still live on 1.20.3 using a deduped scratch
+  copy of the real CEC: all 10 hosts answered `HTTP/2 500 server: envoy`, NOT the historical
+  `403 Access denied` — recorded as a weak indicator, explicitly NOT proof (synthetic
+  listener, no per-SNI chains, source identity `host` not `ingress`). Scratch namespace
+  deleted; cluster back to the 2 productive CECs, Envoy external-only. Then implemented
+  CEC-6 (own Service for the passthrough lane) and corrected the F2 revert order to delete
+  it too. L1/L2/L3 repo-wide still carry PRE-EXISTING failures in overlays path-disjoint
+  from this change (cert-manager, keda, trust-manager, velero, `infrastructure/sources`,
+  linkding CNPG `retentionPolicy`, agent-observer ClusterRole); `apps/forgejo` is green.
 
 ## Refutation: Cilium 1.20.3 does NOT fix CEC ingestion (2026-10-17)
 
@@ -158,7 +191,41 @@ Engram mirror: **PENDING** (2026-10-17). `mem_save` rejects the session project
 Local tracker is preserved and authoritative; resync the mirror once the MCP cwd
 points at the repo or a repo-level `.engram/config.json` exists.
 
+## Timeline: what actually broke, and when (2026-10-17)
+
+Two distinct defects, two distinct onset dates. They must not be conflated.
+
+1. **The `403 Access denied` (original break) — onset with the Cilium chart bump.**
+   Evidence: the OCIRepository pin went `1.20.1 → 1.20.2` in `765b0b8` at
+   **2026-10-11 14:50:57 -0300**, and the symptom's first recorded date is
+   `>= 2026-10-11` (the L4-only probe `dd50ed8` + its revert `5cf8046` are the same
+   afternoon). Before that the pin had been `1.20.1` since `2280ac1` (2026-08-18). So the
+   user's "it worked a week ago" is consistent: the front door was serving until the
+   1.20.2 rollout, i.e. **the original break IS the Cilium regression traced upstream
+   (`cilium/cilium#49297`)** — the premise behind filing that issue holds. Caveat, stated
+   honestly: this is a tight correlation, not a bisect. The `cilium-hr` HelmRelease history
+   only retains 2 revisions (both 2026-10-17: `1.20.2` 15:55:29Z and `1.20.3` 15:57:19Z), so
+   the exact cluster-side rollout timestamp of 1.20.2 is not independently recoverable.
+2. **The total blackout (no listener at all) — a SECOND, later defect, onset with F2.**
+   The `forgejo-tls` passthrough listener (`a53d0e6` + `1860332`, 2026-10-16) makes the
+   operator emit `forgejo:forgejo-forgejo-http:3000` twice in one CEC; the agent then drops
+   the WHOLE CEC. The CEC was regenerated `2026-10-17T14:28:49Z`. So the visible symptom
+   mutated from "403 from Envoy" (listener present, deny) to "nothing answers" (no listener
+   at all) — which is why the fix for one does not fix the other.
+
+Cilium `1.20.3` (`5273475`, 2026-10-17) is confirmed NOT to fix defect 2 (see the refutation
+section) and has never been tested against defect 1 with a live listener — the listener has
+been absent the whole time. CEC-7 is exactly that test.
+
 ## Next step (updated 2026-10-17)
+
+IMMEDIATE (2026-10-17 late): CEC-6 is implemented in-worktree (`fix/gateway-403`) and
+blocked only on landing — the change MUST reach `main` to be durable, because both
+`TLSRoute`s are Flux-managed and any live-only edit is reverted on the next reconcile.
+Landing is the open item: `tea` has **no usable login** in this runtime (`tea login list`
+empty; `tea repos ls` → `no available login`), so the PR cannot be opened programmatically
+and the `tea`-PR-before-merge convention cannot be honoured mechanically. After landing:
+CEC-7 (confirm ingestion + listeners, then re-probe the real `:443` for the `8->2` verdict).
 
 F1 + F2 are MERGED (#39 `2c54bc3`, #40 `a53d0e6`, #41 `1860332`) and Flux-reconciled; the F2 TLS-passthrough lane is live on `:9443`. The Flux deadlock is CLOSED: #42 `eb8bd89` (readinessProbe `scheme: HTTPS`) landed on `main`, the Forgejo HelmRelease is `Ready=True`, the temporary live-Deployment drift is convergent, `layer-02` is resumed and layers 01→05 are all `Ready` at `cb118fc` (which also carries the Cilium 1.20.3 bump, #43).
 
@@ -181,7 +248,7 @@ WHAT to revert — remove exactly the hunks tagged `WORKAROUND cilium/cilium#492
 - `infrastructure/.../longhorn/.../cnp.yaml`, `.../rustfs/.../cnp.yaml`: drop `- world`, keep `- ingress`.
 - `.../blocky/.../cnp.yaml` + `.../blocky-ui/.../cnp.yaml`: drop `- ingress` (restore world-without-ingress DNS shape).
 - `.../cilium/.../cnp.yaml` (hubble rule), `.../flux-operator/.../cnp.yaml` (rule 2b), `apps/headscale/.../cnp.yaml` (rule 1b), `.../openbao/.../cnp.yaml` (parallel rule): delete the whole added rule block; pins and neighboring rules untouched.
-- F2 (same trigger): delete `route-tls-ui.yaml` + `route-tls-registry.yaml` (+ kustomization lines), drop the `forgejo-tls` listener, delete `security/certificate-forgejo-tls.yaml` (+ line), restore `PROTOCOL: "http"` + `ROOT_URL` without `:9443` + drop `CERT_FILE`/`KEY_FILE`/`extraVolumes`/`extraContainerVolumeMounts`, restore CNP rule-3 L7 `http: [{}]` block + comment, drop the CCNP `:9443` lane, restore runner daemon `http://` URL + `:443`-less label URLs, remove the F2 guide section (keep F1 rows until their own revert proves green).
+- F2 (same trigger): delete `route-tls-ui.yaml` + `route-tls-registry.yaml` (+ kustomization lines), delete `service-tls-passthrough.yaml` (+ its kustomization line — it exists ONLY to keep the F2 lane from duplicating the websecure Cluster name), drop the `forgejo-tls` listener, delete `security/certificate-forgejo-tls.yaml` (+ line), restore `PROTOCOL: "http"` + `ROOT_URL` without `:9443` + drop `CERT_FILE`/`KEY_FILE`/`extraVolumes`/`extraContainerVolumeMounts`, restore CNP rule-3 L7 `http: [{}]` block + comment, drop the CCNP `:9443` lane, restore runner daemon `http://` URL + `:443`-less label URLs, remove the F2 guide section (keep F1 rows until their own revert proves green).
 - Verify post-revert: `git diff` shows only removals of those hunks; L1+L2 green; per-host curls green (proves upstream fix holds without the workaround); then commit `revert(gateway): drop #49297 workaround, upstream fixed`.
 
 ## Risk re-analysis: headscale/openbao (2026-10-15, against commit e1f4162)

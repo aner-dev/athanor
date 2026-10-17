@@ -56,3 +56,4 @@ One file per surprise. Small, dated, searchable. If it grows into a decision, it
 - 2026-10-17-cilium-cec-duplicate-resource-name-drop.md
 - 2026-10-17-cilium-gateway-l7-unreachable-from-node-host-netns.md
 - 2026-10-17-cilium-gateway-tls-passthrough-still-uses-envoy.md
+- 2026-10-17-forgejo-tls-on-3000-in-cluster-consumers-must-use-https.md

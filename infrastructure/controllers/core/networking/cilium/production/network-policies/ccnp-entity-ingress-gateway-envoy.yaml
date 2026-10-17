@@ -19,9 +19,12 @@ spec:
               protocol: TCP
             - port: "443"
               protocol: TCP
-            # WORKAROUND cilium/cilium#49297 (F2): downstream lane for the
-            # :9443 TLS-passthrough listener (SNI bytes are L4 here — no L7
-            # block, same as the sibling ports). Revert with the F2 order.
+            # DEAD CONFIG as of F3 (f31f3e44): the :9443 lane is `protocol: TCP`
+            # and served by the datapath, so nothing enters cilium-envoy on 9443
+            # any more (verified: the CEC has no tcp_proxy/SNI chains left).
+            # Scheduled for removal under task CCNP-9443 in
+            # odd/tasks/fix-gateway-403.md. It is a NARROWING to drop, and it must
+            # NOT be restored by the standing revert order.
             - port: "9443"
               protocol: TCP
             - port: "2222"

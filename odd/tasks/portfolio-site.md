@@ -291,6 +291,28 @@ the delivery budget, a chain strategy is required before the T3 slice boundary.
   created as records inside the registered zone, which is exactly the mechanism this task uses.
   UNVERIFIED: whether deSEC still accepts new own-domain hosting (the homepage banner could not
   be fetched from here). Not needed for the chosen path; matters only if a paid domain is added.
+  Reference data for any later paid-domain decision (Porkbun, USD, reg → renewal): `.fyi`
+  $5.66 → $5.66 flat; `.dev` $8.75 → $12.87; `.com` $11.08 flat; vs the cheap-TLD traps
+  `.xyz` $2.04 → $14.21; `.tech` $6.99 → $50.98; `.io` $28.12 → $51.80.
+  **Domain availability, checked 2026-10-17.** Method: `dig NS` + `dig A` (both empty means
+  unregistered), corroborated by RDAP. Caveat worth keeping: RDAP via rdap.org returned FALSE
+  "available" readings for `.io` and `.sh`, which `dig` caught — trust `dig` first.
+  TAKEN under `athanor.`: `dev com net org io sh me cloud tech xyz app systems studio works
+  tools site pro run cc ai info biz`.
+  AVAILABLE under `athanor.`: `fyi engineer codes network host page space online team gg is`.
+  Prices for the available ones: `.fyi` $5.66 → **$5.66 flat**; `.page` $10.81 → **$10.81 flat**;
+  `.gg` $51.80 → $51.80 flat but expensive; `.codes` $4.63 → **$63.34**; `.host` $4.63 →
+  **$81.87**; `.network` $4.63 → $31.41; `.engineer` $9.78 → $35.53; `.online` $1.96 → $28.84;
+  `.space` $1.96 → $26.26; `.team` $4.63 → $32.44.
+  So among available names exactly TWO have a sane flat renewal: `.fyi` and `.page`.
+  `.page` is HSTS-preloaded at TLD level (`"policy": "public-suffix", "mode": "force-https",
+  "include_subdomains": true`, verified against the Chromium preload list), so it carries the same
+  forced-HTTPS property that was the only technical argument for `.dev` — while `.dev` itself is
+  NOT purchasable at retail. `.fyi` is not preloaded.
+  Honest recalibration: the forced-HTTPS property is a real technical characteristic with
+  near-zero hiring impact. It is not worth roughly double the price on those grounds alone.
+  **Scope note: none of this changes T1.** The zero-cost path stands; the paid domain stays
+  deferred. The remaining open question is the NAME, not the TLD (see L9).
 - **L8 — Planning gaps closed 2026-10-17.** The first draft treated content as the placeholder
   "landing + case studies + CV + contact", which is a category rather than a plan, and placed it
   after the infrastructure work. That was an ordering error: routes determine templates and
@@ -306,5 +328,28 @@ the delivery budget, a chain strategy is required before the T3 slice boundary.
   The site must be published early and improved in public; publishing effort must not crowd out
   applying for jobs, since LinkedIn plus CV plus a GitHub profile README deliver most of the
   value within days while the site only amplifies it.
+- **L9 — The open question is the NAME, not the TLD (2026-10-17).** Prompted by the user asking
+  whether a different TLD would be "more optimal" and whether "athanor" itself should be
+  reconsidered. Conclusion: the TLD axis is nearly exhausted and mostly cosmetic; the name axis
+  is the one with real consequences.
+  TLD axis: `athanor.dev` is REGISTERED, so the earlier "+$7/yr for `.dev`" framing was invalid —
+  it is not a price question, and a one-word `.dev` on the aftermarket would cost far more than a
+  retail registration. Only `.fyi` and `.page` are both available and cheap with a flat renewal.
+  Name axis: "athanor" is the PLATFORM identity — literally the `athanor.io/` label prefix used
+  across this repo — and the site's content is about that platform, so the name is internally
+  coherent. But a URL printed on a CV and a LinkedIn profile has a different job: unambiguous
+  identification. "athanor" is memorable yet requires explanation, and it does not name the
+  person. A name-based domain does that for free.
+  Evidence status, stated honestly: no rigorous evidence was found (no study, recruiter survey, or
+  hiring-manager experiment) comparing personal-name and brand-name domains for hiring outcomes.
+  Every available source is anecdote. The reasoning above is reasoning, not data, and is recorded
+  as such so it is not later mistaken for a finding.
+  Recommendation on record: keep "athanor" as the platform brand and consider a name-based domain
+  for the CV/LinkedIn link. This is OPTIONAL and deferrable and does not gate any task.
+  Open input needed: the person's name or preferred handle, so availability can be checked across
+  the cheap-and-stable TLDs before recommending anything.
+  Correction to our own earlier work, again: the `.dev` option was offered in conversation without
+  checking availability first. Availability must be verified before an option is presented, and
+  `dig` is the authoritative check (RDAP alone produced false "available" results).
 - Next step: T1 (unblock and verify the public path), after the human creates the
   `feat/portfolio-site` worktree. Chain strategy decision due at the T3 boundary.

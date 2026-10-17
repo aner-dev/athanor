@@ -213,7 +213,7 @@ Prior-art reconciliation: Oct-11 session already proved L7-only (SSH L4 healthy)
 - [ ] CEC-5 (P1) — File the upstream issue (draft ready in
   `odd/tasks/fix-gateway-403-cec-ingestion.md` §7): duplicate xDS resource name silently
   drops the whole CEC while `Gateway Programmed=True`. NOT published — user decides; the final
-  paste-ready text is draft B in `odd/tasks/fix-gateway-403-upstream-drafts.md`, which also
+  source text for rewriting is draft B in `odd/tasks/fix-gateway-403-upstream-drafts.md`, which also
   carries draft A, a comment for #49297 with the identity-independence, the
   passthrough-does-not-bypass mechanism and the "denied above the datapath" signature. Both are
   unpasted: the human publishes, then records the URLs here.

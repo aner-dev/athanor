@@ -1,7 +1,22 @@
 # Upstream drafts — the `#49297` family
 
-> **PASTE-READY TEXTS. DO NOT PUBLISH FROM THE AGENT.** Both drafts below are for the human to
-> paste by hand. Nothing here has been posted to GitHub.
+> **DO NOT POST ANY OF THIS VERBATIM — cilium's Generative AI Policy forbids it.** Both texts
+> were written by an agent, and the policy's Unacceptable Use section is explicit: *"it is not
+> acceptable to use Generative AI tools to: Communicate in any Cilium community space with
+> content that is substantially written using Generative AI tools ... whether initiating or
+> responding to discussion with other community members"*. Posting these as-is risks the issue
+> or comment being closed without discussion.
+>
+> What they are good for: the evidence, the ordering, and the claims to make. Treat them as a
+> fact sheet and write the final text yourself, so you can justify every line in review.
+> Fragment form (easier to rewrite from):
+> `/tmp/opencode/49297-comment-facts.md`, `/tmp/opencode/cec-duplicate-issue-facts.md`.
+>
+> If the final text is non-trivially AI-assisted, disclose it: cilium's bug-report form has a
+> **required** "AI Influence Level" dropdown, plus a required Generative AI Policy checkbox.
+> AIL 2 or higher, per the policy's Transparency section.
+>
+> Nothing here has been posted to GitHub.
 >
 > Evidence trail: `odd/tasks/fix-gateway-403.md` (live state, SSOT) and
 > `odd/tasks/fix-gateway-403-cec-ingestion.md` (CEC investigation; its §7 holds an earlier

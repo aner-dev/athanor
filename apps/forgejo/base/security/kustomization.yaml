@@ -3,4 +3,8 @@ kind: Kustomization
 
 resources:
   - ./external-secret.yaml
-  - ./certificate-forgejo-tls.yaml # WORKAROUND cilium/cilium#49297 (F2, lane rebuilt as pure L4 in F3): Forgejo serves TLS itself
+  # The Forgejo server Certificate (TLS identity, including the names Forgejo
+  # must present) lives in ../../production/security/ — `dnsNames` is an env
+  # value list, so the whole document belongs to the overlay (§3/§6.2).
+  # WORKAROUND cilium/cilium#49297 (F2, lane rebuilt as pure L4 in F3): Forgejo
+  # serves TLS itself.

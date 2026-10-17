@@ -4,7 +4,7 @@ description: Design and author CiliumNetworkPolicy for a homelab workload. Use w
 license: Apache-2.0
 metadata:
   author: aner
-  version: "0.0.1"
+  version: "0.0.2"
   status: experimental
   adr: ""
   tags: "cilium,network-policy"
@@ -20,15 +20,17 @@ The agent MUST know the current cluster-wide policy state before designing any C
 
 Summarize the active cluster-wide policies before proceeding. If this step is skipped, the resulting CNP may conflict with or duplicate existing CCNP rules.
 
-## Phase 0.5: Offline fallback (CONDITIONAL — only if Phase 0 fails)
+## Phase 0.5: Missing baseline is a HARD STOP (CONDITIONAL — only if Phase 0 fails)
 
-If and ONLY IF `kubectl get ccnp -A -o yaml` fails (cluster unreachable, kubeconfig missing, RBAC denied), then:
+If `kubectl get ccnp -A -o yaml` fails (cluster unreachable, kubeconfig missing, RBAC denied), then:
 
-1. Read `references/ccnp-cached.yaml`
-2. Explicitly warn the user: "Live CCNP baseline unavailable. Using cached snapshot from references/ccnp-cached.yaml, which may be stale."
-3. Do NOT proceed silently. The user must acknowledge the staleness.
+1. Report the exact failure (command, exit status, stderr summary) and state that
+   unverified cluster-wide policy state cannot be assumed safe to author against.
+2. Ask the user for an explicit decision to proceed anyway.
 
-If the live command succeeds, skip this phase entirely.
+The agent MUST NOT continue to Phase 1 without either (a) the live baseline or (b) the
+user's explicit decision to proceed on unverified state. Do not silently degrade,
+do not substitute a cached snapshot, and do not infer baseline content.
 
 ## Phase 1: Analysis (MANDATORY — do not write YAML yet)
 
@@ -52,7 +54,7 @@ Follow the Athanor naming conventions and label taxonomy. Do not invent new labe
 
 ## Phase 3: Validation
 
-Load `references/validation.md` and run the validation steps:
+Run the validation steps inline:
 
 - `kubeconform` on the generated manifest
 - `kubectl apply --dry-run=server` if cluster is reachable
@@ -69,5 +71,76 @@ If the user's task is to review an existing policy rather than author a new one:
 1. Run Phase 0 to load the live CCNP baseline.
 2. Read the existing CNP being reviewed.
 3. Run Phase 1 analysis against the existing CNP, treating it as the proposed design.
-4. Identify gaps: missing egress, overly broad ingress, missing DNS, CCNP conflicts.
-5. Present findings as a structured report. Do NOT modify the policy unless the user asks.
+4. Rank every gap through the severity ladder below. Do not present unranked lists.
+5. Run the L7/Envoy enforcement check on every policy carrying `rules: http:`.
+6. Present findings as a structured report (severity, consequence, fix). Do NOT modify
+   the policy unless the user asks.
+
+### Severity ladder
+
+Ordered CRITICAL → HIGH → MEDIUM. Each condition is mandatory — a row that fails its
+condition is not a finding.
+
+**CRITICAL**
+
+- Removal or loosening of a default-deny baseline (or any policy in a namespace
+  otherwise relying on it) — ADD a caveat: only a finding when no other policy in that
+  namespace still provides equivalent isolation (e.g., an intentional swap for an
+  equivalent policy is not a finding).
+- Egress `toCIDRSet: [{cidr: 0.0.0.0/0}]` with NO `except:` carve-out for sensitive
+  CIDRs (host-baseline, node/control-plane, management ranges).
+
+**HIGH**
+
+- Any `toEntities: world` rule on a port the workload's own declared design doesn't
+  justify in one sentence.
+- Missing namespace capability label on a namespace the workload relies on
+  (`s3-client`, `gateway`, `metrics-scrape`) while its selectors assume the semantics
+  that label grants; the missing label fails closed silently.
+- Duplicate `egressIP` or overlapping `fromCIDRSet` across two policies for the same
+  destination — one rule silently overrides the other; the resulting reachability set
+  is not what either policy documents.
+
+**MEDIUM**
+
+- Missing egress lane for a flow the workload clearly needs (per its own description,
+  webhook, backup, or metrics contract).
+- Overly broad ingress (port ranges, nonexistent selectors, `fromEntities: world`
+  for a port reachable from the gateway already).
+- Missing DNS handling that relies on implicit `ccnp-global-dns-egress` semantics.
+- CCNP conflict: two CCNPs overlapping the same namespace/port with contradictory
+  selectors or ports.
+
+### Applicability guard (deliberate, not omission)
+
+Rows deliberately EXCLUDED from this ladder — single-node cluster per AGENTS.md,
+no ClusterMesh participates, no `CiliumEgressGatewayPolicy` exists in the repo:
+
+- ClusterMesh row of the source skill.
+- `CiliumEgressGatewayPolicy` row of the source skill.
+
+Reintroduce them only if the topology changes.
+
+### L7 / Envoy enforcement check (first-class, not a footnote)
+
+A CNP carrying `rules: { http: ... }` only enforces L7 policy if Envoy is actually in
+the L7 proxying path (Cilium L7 LB/hareena). When the L7 proxy is NOT in the path, those
+`http:` rules silently reduce to L4-only enforcement and any L7 filtering the author
+intended is unenforced. This is a first-class check, because >=6 live policies in this
+repo carry `http:` rules:
+
+- `infrastructure/controllers/core/security/openbao/base/networking/cnp.yaml:166`
+- `apps/headscale/base/networking/cnp.yaml:35`
+- `infrastructure/controllers/core/storage/longhorn/base/networking/cnp.yaml`
+- `infrastructure/controllers/core/networking/cilium/base/networking/cnp.yaml`
+- `apps/forgejo/base/networking/cnp.yaml`
+- `infrastructure/controllers/core/system/flux-operator/base/networking/cnp.yaml`
+
+Do NOT modify those CNPs from this skill — flag them in the review report.
+
+### Attribution
+
+Severity-ladder condition taxonomy ported from
+`VincentChuWaiChow/vanguard-frontier-agentic` @ `master`,
+`skills/cilium/cilium-network-policy-review/SKILL.md` (Apache-2.0, attributed);
+prose rewritten for this cluster. No prose imported verbatim.

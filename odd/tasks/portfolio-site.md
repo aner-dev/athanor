@@ -1,7 +1,7 @@
 # ODD: feat/portfolio-site — Public portfolio site (career-signal workload)
 
 **Objective:** ship a public, self-hosted portfolio that maximizes DevOps/SRE/Platform
-hiring signal. Three layers: a static content site (Hugo) reconciled by Flux, an
+hiring signal. Three layers: a static content site (Zola) reconciled by Flux, an
 operability layer whose monitoring does NOT share fate with the cluster, and one small
 read-only FastAPI service as an operated subject.
 **Branch:** `feat/portfolio-site`. Worktree is created by the human (agents never run
@@ -75,13 +75,19 @@ T1 stays inline (single-line fix + verification).
   Programmed with a resolvable secret; L2 render + L3 schema green; blocker list closed with
   evidence, or the residual gap written down explicitly.
 
-- [ ] **T2 — `src/portfolio-site`: Hugo source + image.** Route: delegated (writer trigger).
-  Needs T1's DNS/hostname decision. Hugo over Quartz/Zola (see Log L3). Multi-stage Dockerfile
-  (`hugo` builder → minimal static runtime), theme selected before layout work, content
-  skeleton (landing, projects, writing, contact), CV asset, `AGENTS.md`, operator `README.md`.
+- [ ] **T2 — `src/portfolio-site`: Zola source + image.** Route: delegated (writer trigger).
+  Needs T1's DNS/hostname decision. Generator choice and its evidence: Log L3 + L6 (Zola over
+  Hugo/Astro; sourced comparison in `docs/research/zola-evaluation.md`). Multi-stage Dockerfile
+  (pinned Zola release binary `ARG`/digest — Zola publishes no `latest` tag, so pin explicitly
+  → minimal static runtime), theme selected BEFORE layout work, content skeleton (landing,
+  projects, writing, contact), CV asset, `AGENTS.md`, operator `README.md`.
+  Template note: Tera is Jinja2/Twig-like, so the author's Python background covers it, but
+  Zola 0.23 made Tera stricter — missing variables are hard errors and components do not
+  inherit global context. Budget debugging time there; it is the one real unknown in this task.
   Exercises the `src/` lane for the first time (`src/` currently holds only `AGENTS.md`).
   Checks: local build produces `public/`; image pushed with tag + digest to the Forgejo
-  registry; `requests`/`limits` declared; path-filtered CI pipeline green; no secrets in `src/`.
+  registry; `requests`/`limits` declared; path-filtered CI pipeline green; no secrets in `src/`;
+  Zola version pinned in the Dockerfile (no floating tag).
   **Slice boundary: chain strategy must be chosen here.**
 
 - [ ] **T3 — `apps/portfolio-site`: deploy + external exposure.** Route: delegated. Load
@@ -171,16 +177,29 @@ the delivery budget, a chain strategy is required before the T2 slice boundary.
   - **Headscale as portfolio: rejected.** Its public coordination endpoint is an infra
     necessity for own clients, not a portfolio artifact. Portfolio form is a zero-trust/Cilium
     writeup. The invite-only Headscale demo idea stays available but out of scope.
-  - **Static site: accepted. Hugo chosen over Quartz.** Hugo is a static site generator, not a
-    web framework; it is written in Go but requires zero Go code — content is Markdown, config
-    is YAML/TOML, and templates are touched only to customize a theme. Quartz rejected because
-    its linked-notes/graph content model reads as a personal wiki, not a "hire me" landing.
-  - **Zola is the only near-equivalent alternative** (single binary, no runtime). Astro was
-    rejected for its **build-time** surface, NOT its runtime: an Astro site in the default
-    static output is prerendered at build time and needs no Node at runtime, so the deployed
-    image is equally tiny. The real cost is a Node + npm dependency tree in CI (supply-chain
-    and reproducibility surface) versus one pinned binary for Hugo/Zola. Corrected 2026-10-17
-    after verifying `docs.astro.build/en/basics/rendering-modes` — see L5.
+  - **Static site: accepted. Generator REVISED to Zola** (was Hugo). Decided 2026-10-17 from a
+    sourced comparison rather than intuition — full report `docs/research/zola-evaluation.md`,
+    decision record `architecture/portfolio-generator-choice`. Ranking with reasons:
+    **1) Zola** — single ~13.9 MB musl binary, Tera templates (Jinja2/Twig-like, so the
+    author's Python background transfers directly), deployed image ~15–20 MB, no npm
+    dependency tree at build. Its risks are bus factor 1 (one dominant maintainer: 1044 commits
+    vs 16 for the runner-up) and the 0.23 migration precedent (Tera 1→2, shortcodes removed,
+    thin migration docs). Both risks are BOUNDED here: content stays portable Markdown and the
+    only lock-in is templates — a finite rewrite for ~6–10 pages.
+    **2) Hugo** — same single-binary model and a larger theme pool, but Go templates transfer
+    nothing to this author, and the pool is not better for portfolios specifically.
+    **3) Astro** — the best project institution (63.3k stars, 18 open issues, funded, governed)
+    and the wrong fit: content collections require TypeScript, "themes" are fork-and-merge
+    starters rather than installable themes, and it has shipped 7 majors in ~4 years (v7 makes
+    invalid HTML a hard error and strips whitespace between inline elements). Its decisive
+    advantages — islands, SSR, Content Layer — are precisely what this site does not need.
+  - **Quartz rejected**: its linked-notes/graph content model reads as a personal wiki, not a
+    "hire me" landing. Also not a web framework — it is a static site generator, as are Zola,
+    Hugo and Astro. A web framework (Django, FastAPI, Next.js) serves requests at runtime.
+  - **The theme axis did not rescue Hugo.** Neither Zola nor Astro ships a portfolio theme
+    worth adopting blind (Zola: two weak "portfolio"-tagged themes; Astro: no installable theme
+    system at all). Template/markup work is therefore unavoidable in every option, which is
+    exactly why the tiebreaker became which template language already transfers — Tera wins.
   - **FastAPI accepted as the live piece, and it must play to Python** (existing strength, ~6
     months data engineering, no Go) rather than introduce a new language.
   - **Progressive delivery ordered intentionally:** T3 is publicly publishable; everything after
@@ -196,8 +215,21 @@ the delivery budget, a chain strategy is required before the T2 slice boundary.
   emits the same artifact class — plain files — and the deployed image is equally tiny for
   all of them. The surviving, correct distinction is the **build/CI surface**: Hugo and Zola
   need one pinned binary, Astro/11ty need Node plus an npm dependency tree.
-  Consequence for planning: the generator choice is close to outcome-irrelevant for a site
-  this size. Do not spend further budget optimizing it; spend it on the theme (which decides
-  whether templates get touched at all) and on T8 content. L3's Hugo choice still stands, now
-  on the build-surface argument instead of the withdrawn image-size one.
+  Consequence for planning: do not spend further budget optimizing raw output size — it does
+  not differ meaningfully across static generators. Spend it on the theme and on T8 content.
+  Note this correction left the generator decision OPEN rather than settled; L6 closes it with
+  sourced evidence and supersedes the Hugo pick.
+- **L6 — Generator decision closed by research, 2026-10-17.** Two parallel research workers
+  produced sourced reports (Zola and Astro; every claim tagged VERIFIED / INFERRED / UNKNOWN).
+  Outcome: **Zola replaces Hugo** as task T2's generator. Evidence summary and reasoning live
+  in the revised L3; the Zola report is committed at `docs/research/zola-evaluation.md`.
+  Key numbers that drove it: Zola v0.23.6 (2026-09-12), 189 open issues, dominant maintainer
+  1044 commits vs 16, ~13.9 MB static binary, Tera ≈ Jinja2; Astro 7.4.0 (2026-10-15), 63.3k
+  stars but 7 majors in ~4 years and TypeScript required by content collections; neither has a
+  portfolio theme worth adopting blind.
+  Process note: one research worker wrote `docs/research/zola-evaluation.md` without being
+  asked (research was read-only in scope). Kept deliberately as the decision's evidence trail
+  rather than discarded; recorded here because the write was outside the requested scope.
+  Commit `5ee9b95` created the file; the L6 revision and the research report are separate
+  commits so the evidence and the decision stay independently reviewable.
 - Next step: T1 (unblock the public path). Chain strategy decision due at the T2 boundary.

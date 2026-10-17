@@ -1,5 +1,13 @@
 # CEC ingestion — evidence bundle and upstream issue draft
 
+> **HISTORICAL SNAPSHOT — captured 2026-10-17 BEFORE the fix landed.** Read the rows below as
+> the record that motivated the fix, not as current state. In particular, the topology tables
+> describe the listener and route shape of that moment (`TLS` + `mode: Passthrough`
+> `forgejo-tls` listener with two `TLSRoute`s); F3 (`f31f3e44`) replaced that with
+> `protocol: TCP` + one `TCPRoute`, and the duplicate-Cluster trigger is therefore
+> structurally gone. The §7 upstream draft is still UNPUBLISHED — user decides, do not post.
+> Current state: `odd/tasks/fix-gateway-403.md`.
+
 Companion to `odd/tasks/fix-gateway-403.md`. Investigation authorized 2026-10-17
 (read-only cluster + reversible scratch CEC / log-level experiments). All evidence
 below was captured live on that date; raw captures are referenced by command.

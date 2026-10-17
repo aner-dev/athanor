@@ -54,6 +54,10 @@ Prior-art reconciliation: Oct-11 session already proved L7-only (SSH L4 healthy)
 - [x] R3 (P1) — Flux/apps staleness. Done 2026-10-15: live-only `forgejo-intra*` are manual `kubectl` legacy (2026-09-14, allow-only, harmless); `layer-05-apps` stuck on `forgejo-db Cluster InProgress` is a SEPARATE storage-plane issue (kube-system hubble 403s prove apps-staleness is not causal).
 - [x] F1 (P0) — Apply workaround: `world` next to `ingress` in backend CNP ingress rules, port-scoped to route ports (forgejo:3000, registry shares backend, longhorn:80, hubble:80, blocky:4000, flux-operator:9080, rustfs-console:9001 — confirm exact set live). Verify all hosts stop 403 + `podman login` works. Gated on user authorization. (MERGED #39 `2c54bc3`; live verdict INSUFFICIENT → F2)
 - [x] F1-verdict (P0) — INSUFFICIENT (2026-10-16): both halves live + xDS-verified + Envoy restarted, identical 8->2 deny on all hosts. See F2.
+> **SUPERSEDED BY F3 (`f31f3e44`) — read the F3 and F3-verified entries below.** The live lane
+> is `protocol: TCP` plus a single `TCPRoute`; the `TLS`/`Passthrough` listener shape and both
+> `TLSRoute`s no longer exist. Wherever this document still describes the `:9443` lane as "TLS
+> passthrough" or "SNI-shared", read it as the chronological record of F2, not as current state.
 - [x] F2 (P0) — TLS-passthrough bypass for Forgejo (UI+registry+runners) on dedicated `:9443`: Gateway `forgejo-tls` listener, `TLSRoute`s (SNI-shared), Forgejo `PROTOCOL=https` + mounted wildcard + `ROOT_URL` with `:9443`, CNP rule 3 pure-L4, CCNP `:9443` lane, runner daemon/labels on https/:9443. Verify: `curl -k https://forgejo.athanor.local:9443/`, `podman login/push registry.athanor.local:9443`, runner re-registration log. (MERGED #40 `a53d0e6` + #41 `1860332`; live + Flux-reconciled)
 - [ ] F3 (P0) — Make the Forgejo lane **actually** pure-L4. The `forgejo-tls` Gateway listener
   becomes `protocol: TCP` (no `tls:` block) and the two `TLSRoute`s are replaced by one
@@ -107,18 +111,42 @@ Prior-art reconciliation: Oct-11 session already proved L7-only (SSH L4 healthy)
   `--url=http://…:3000/`. Helm release `v14` dates from 2026-10-10 while `forgejo-runner-hr`
   reports `Ready=True / Released=True`, so the runner's Helm path has not produced an upgrade
   since before F2. Investigate the Helm/Flux side (patch source, revision, drift) before
-  editing any value.
+  editing any value. CLOSING FACT for the "why no upgrade since 2026-10-10" question: the runner
+  is **not adopted by Flux** — `apps/kustomization.yaml` keeps `./forgejo-runner/production/`
+  commented out (already recorded in the "Other pending" paragraph above), so no reconcile can
+  ever converge it and the F2 change to its HelmRelease never reached the cluster. Its live
+  config is human-managed and its live shape is still pre-F2. Note also that the daemon reaches
+  the API only at (re)registration, and Forgejo registration tokens are single-use/expiring, so a
+  pod restart after F2 was enough to start this loop — it is a restarted runner hitting a TLS
+  port over HTTP, not a gradual degradation.
 - [ ] DRIFT-1 (P2) — Cluster-only orphan: the `ssh` listener has **two** attached TCPRoutes,
   both pointing at `forgejo-forgejo-ssh:2222` — `forgejo-tcp-ssh` (5d, in git) and
   `forgejo-ssh` (40d, **not in the repo**). Harmless today but it is undetected declarative
   drift on a productive Gateway listener; confirm its origin (older chart release?) and retire
   it deliberately.
+- [ ] CCNP-9443 (P2, dead config) — the `:9443` hunk in
+  `infrastructure/controllers/core/networking/cilium/production/network-policies/ccnp-entity-ingress-gateway-envoy.yaml`
+  (`world → reserved:ingress :9443`, added as F2's downstream lane) became DEAD the moment F3
+  landed: the lane is `protocol: TCP`, served by the datapath, so **nothing enters cilium-envoy
+  on 9443 any more** (verified: the CEC's listeners carry only two `http_connection_manager`
+  chains and no `tcp_proxy`/SNI chains). Keeping it only widens the ingress-entity allow surface
+  — the opposite of what a pinned policy is for. Drop the hunk (a narrowing, so nothing can
+  break) and update the file description. It must NOT be restored by the revert order.
+- [ ] ADR-083 premise (P1, needs a human decision) — ADR-083 is `Proposed` and its load-bearing
+  premise ("the node cannot reach the Gateway's L7 listeners by construction") was falsified on
+  2026-10-17: from this node's host netns the `:443` listener answers `403` from Envoy in 2.5 ms,
+  `:9443` answers `200` on the F3 lane, and `:2222` completes an SSH handshake. The earlier
+  measurements were taken while the internal-gateway CEC was being dropped whole, when those
+  listeners existed for every client, not just for the node. The decision (consume apps via
+  ClusterIP) may well survive on its own merits — no hairpin, no VIP dependency — but it needs
+  re-justification. ADR governance is not the agent's call: amend or supersede deliberately.
+  See also the N1 update.
 - [x] D1 (P1) — Durable workaround record: `docs/guides/gateway-49297-world-workaround.md` (world-only-because-upstream, per-workload risk table for all 9 CNPs, revert pointer). Done 2026-10-16 in-worktree. Tracker stays SSOT for live state; the guide is the record that survives the branch.
 - [x] W1 (P1) — Upstream watcher: `scripts/check-upstream-49297.sh` + `mise run upstream:cilium-49297` reporting issue state AND local Cilium version. Done 2026-10-16, verified live (`state: open`, local `1.20.2`). Reports only — the revert decision stays human per the standing revert order (needs post-revert curl green). NOTE: `mise tasks ls` cannot load in sandboxed shells (pre-existing: `TF_VAR_age_private_key` reads an age key outside the sandbox XDG); TOML validity confirmed with python tomllib.
 - [x] W2 (P1) — Cron automation: `--cron` mode (quiet unless open→closed transition or API error) + state file + weekly crontab line against the long-lived `~/workspaces/homelab` checkout (never a worktree). Done 2026-10-16, fixture-tested (alert-once on transition, silent steady weeks). Workstation cron, not in-cluster: the alert must survive the gateway being broken.
 - [x] W3 (P1) — Mandatory push + written standard: `NTFY_URL` required in `--cron` mode (loud exit 2 if unset, so a misconfigured cron can never go quietly blind) + `docs/conventions/watcher-scripts.md` with the thin watcher standard. Done 2026-10-16, tested (missing-NTFY exit 2, failed-POST warns, real POST body verified, attended runs unaffected). Topic URL itself stays runtime config (env at install time, never in repo).
 - [x] W4 (P1) — Generic host cron→ntfy wrapper: `scripts/cron-notify.sh` (`<name> -- <cmd>`, silent on success, POST with Title/Priority/Tags on failure, `NTFY_URL` mandatory, per-call `--topic-url` override). Done 2026-10-16, tested (missing-NTFY exit 2, success silent with output+code preserved, failure POST Title+exit+tail verified, original exit code kept). Upstream's own answer is thin chaining or `ntfy-run`; house wrapper wins (zero new deps, same standard as W1–W3).
-- [ ] N1 (P1) — Node-local access standard (ADR-083, Proposed): keep Gateway on LB VIPs (reject hostNetwork mode); node consumes apps via ClusterIP with per-name resolution override + port alignment. For Forgejo: hosts entry `forgejo.athanor.local → 10.43.122.247` + optional Service port `9443 → targetPort http`. CNP host-allowance verified (HTTP 200 from node→ClusterIP:3000). Implementation can ship independently of the Flux deadlock fix.
+- [ ] N1 (P1) — Node-local access standard (ADR-083, Proposed): keep Gateway on LB VIPs (reject hostNetwork mode); node consumes apps via ClusterIP with per-name resolution override + port alignment. For Forgejo: hosts entry `forgejo.athanor.local → 10.43.122.247` + optional Service port `9443 → targetPort http`. CNP host-allowance verified (HTTP 200 from node→ClusterIP:3000). Implementation can ship independently of the Flux deadlock fix. **PREMISE UPDATE 2026-10-17 (after F3):** the node *does* reach the Gateway's L7 VIP — measured from this same host netns that `:443` answers `403` (Envoy) in 2.5 ms and the F3 `:9443` lane answers `200`. The original premise came from measurements taken while the internal-gateway CEC was dropped whole, when those listeners existed for no client at all. ClusterIP consumption may still be the better standard on its own merits (no hairpin, no VIP dependency, no dependency on the gateway's health), but it must now be argued on those, and the `:9443` lane is a working node-local path today. See the ADR-083 premise task.
 - [x] G1 (P0) — F2 Flux deadlock RESOLVED (2026-10-17): PR #42 `eb8bd89` (branch `fix/gateway-403`, single commit `31f9756`) landed the Forgejo readinessProbe `scheme: HTTPS` on `main`. Effect: `HelmRelease/forgejo/forgejo` → `Ready=True (UpgradeSucceeded)` and `layer-05-apps`, stalled on exactly that resource, caught up. The temporary live Deployment patch (declared drift) is now convergent with git. No fresh-session review ran — subagent spawning is denied in this runtime; declared openly in the PR body.
 - [x] C1 (P0) — Cilium 1.20.3 in-cluster validation + landing (2026-10-17, under the scope exception above): PR #43 `cb118fc` (branch `chore/cilium-bump`, one line `tag: "1.20.2" → "1.20.3"`, diff-scoped so the bump never rode inside a `fix/` PR). Premise under test REFUTED — see the refutation section. `cilium-hr` `Ready=True (UpgradeSucceeded)`, agent/operator `v1.20.3`, `cilium-envoy` `v1.38.6`, pods 1/1.
 - [x] CEC-1 (P0) — CEC ingestion root cause PROVEN live (2026-10-17): the agent's CEC
@@ -412,7 +440,24 @@ WHAT to revert — remove exactly the hunks tagged `WORKAROUND cilium/cilium#492
 - `infrastructure/.../longhorn/.../cnp.yaml`, `.../rustfs/.../cnp.yaml`: drop `- world`, keep `- ingress`.
 - `.../blocky/.../cnp.yaml` + `.../blocky-ui/.../cnp.yaml`: drop `- ingress` (restore world-without-ingress DNS shape).
 - `.../cilium/.../cnp.yaml` (hubble rule), `.../flux-operator/.../cnp.yaml` (rule 2b), `apps/headscale/.../cnp.yaml` (rule 1b), `.../openbao/.../cnp.yaml` (parallel rule): delete the whole added rule block; pins and neighboring rules untouched.
-- F2 (same trigger): delete `route-tls-ui.yaml` + `route-tls-registry.yaml` (+ kustomization lines), delete `service-tls-passthrough.yaml` (+ its kustomization line — it exists ONLY to keep the F2 lane from duplicating the websecure Cluster name), drop the `forgejo-tls` listener, delete `security/certificate-forgejo-tls.yaml` (+ line), restore `PROTOCOL: "http"` + `ROOT_URL` without `:9443` + drop `CERT_FILE`/`KEY_FILE`/`extraVolumes`/`extraContainerVolumeMounts`, restore CNP rule-3 L7 `http: [{}]` block + comment, drop the CCNP `:9443` lane, restore runner daemon `http://` URL + `:443`-less label URLs, remove the F2 guide section (keep F1 rows until their own revert proves green).
+- F2 → F3 lane (same trigger): the lane is pure L4 now. Delete
+  `apps/forgejo/base/networking/route-tcp-ui-registry.yaml` (+ its kustomization line), drop
+  the `forgejo-tls` listener from
+  `infrastructure/controllers/core/networking/cilium/base/networking/gateways/internal/gateway-internal.yaml`,
+  drop `- host` from CNP rule 3 (the F1 `world`/`ingress` handling above is unchanged), and
+  delete `service-tls-passthrough.yaml` (+ line) if nothing else references it. **Do not look
+  for the F2 shapes** — both `TLSRoute`s and the `TLS`/`Passthrough` listener were removed by
+  F3 (`f31f3e44`); this bullet used to order their deletion. Then delete
+  `security/certificate-forgejo-tls.yaml` (+ line), restore `PROTOCOL: "http"` + `ROOT_URL`
+  without `:9443` + drop `CERT_FILE`/`KEY_FILE`/`extraVolumes`/`extraContainerVolumeMounts`,
+  restore CNP rule-3 L7 `http: [{}]` block + comment, restore the runner's in-cluster URL and
+  job image labels, and remove the guide's `:9443` sections (keep F1 rows until their own
+  revert proves green).
+- CCNP-9443 (same trigger, but it is dead config TODAY — see task CCNP-9443): the
+  `world → reserved:ingress :9443` hunk in
+  `infrastructure/.../cilium/production/network-policies/ccnp-entity-ingress-gateway-envoy.yaml`
+  no longer protects anything, because after F3 nothing enters cilium-envoy on 9443 at all.
+  It does not need to be *restored* on revert; it needs to be dropped.
 - Verify post-revert: `git diff` shows only removals of those hunks; L1+L2 green; per-host curls green (proves upstream fix holds without the workaround); then commit `revert(gateway): drop #49297 workaround, upstream fixed`.
 
 ## Risk re-analysis: headscale/openbao (2026-10-15, against commit e1f4162)

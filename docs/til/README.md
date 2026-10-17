@@ -53,4 +53,5 @@ One file per surprise. Small, dated, searchable. If it grows into a decision, it
 - 2026-10-10-no-acme-in-tofu-cert-issuer-split.md
 - 2026-10-11-isp-nat-cgnat-gold-test.md
 - 2026-10-15-podman-socket-directory-vs-fileorcreate.md
+- 2026-10-17-cilium-cec-duplicate-resource-name-drop.md
 - 2026-10-17-cilium-gateway-l7-unreachable-from-node-host-netns.md

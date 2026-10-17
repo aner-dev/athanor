@@ -104,6 +104,23 @@ proving them against RustFS, never improvised from upstream docs mid-task.
   svc/openbao-openbao 8200:8200` plus a token); without it the failure is
   `connection refused`, which is NOT a path problem — order the checks: refused =
   transport, 404 = path, 403 = token/policy.
+
+  **Rotating the value is only half the job: the consumer caches credentials at
+  process start.** Verified 2026-10-17: after the OpenBao write landed
+  (`current_version` 10 → 11) and ESO propagated it (target Secret AKID hash
+  changed), barman in `forgejo-db-1` kept sending the OLD credential for minutes —
+  the instance pod spec carries neither env nor volume for those keys, so CNPG
+  resolves them when the instance starts and the running process holds the previous
+  value. Order that actually closes a rotation:
+
+  1. write the new value (`bao kv patch`), verify `current_version` incremented;
+  2. force the ESO resync, verify the target Secret's AKID hash changed;
+  3. **restart the consumer** — CNPG: `kubectl cnpg restart <cluster> -n <ns>`;
+  4. only then measure server errors, in a window that STARTS after the restart.
+
+  A `400 InvalidRequest` + `ParseAuthorizationError` that survives a correct
+  rotation is the signature of a STALE in-process credential, not of a wrong
+  value.
 - Per-app credentials: the live layout is `secret/data/k8s/<ns>/<app>` (every
   ExternalSecret in this repo). ADR-035 mandates
   `secret/data/rustfs/credentials/<app>-backup`, a path that appears in ZERO

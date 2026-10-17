@@ -119,6 +119,10 @@ Prior-art reconciliation: Oct-11 session already proved L7-only (SSH L4 healthy)
   the API only at (re)registration, and Forgejo registration tokens are single-use/expiring, so a
   pod restart after F2 was enough to start this loop — it is a restarted runner hitting a TLS
   port over HTTP, not a gradual degradation.
+  FIX LANDED IN-WORKTREE 2026-10-17 (`0aef3d4` + `c942886`, branch
+  `fix/forgejo-runner-adoption`): layer-05-apps now adopts the component and the namespace PSS
+  is corrected in git. Full evidence and the acceptance criteria live in "## RUN-1" below; live
+  verification follows the merge. Do NOT re-investigate the diagnosis.
 - [ ] DRIFT-1 (P2) — Cluster-only orphan: the `ssh` listener has **two** attached TCPRoutes,
   both pointing at `forgejo-forgejo-ssh:2222` — `forgejo-tcp-ssh` (5d, in git) and
   `forgejo-ssh` (40d, **not in the repo**). Harmless today but it is undetected declarative
@@ -413,6 +417,95 @@ Consequences worth tracking: constant OpenBao PKI signing load and constant Secr
 the Gateway's TLS secret is re-synced to `cilium-secrets` on every one of those rewrites; and
 any workload that opts into Reloader on a secret fed by a looping Certificate will flap.
 
+## RUN-1: forgejo-runner crashloop — diagnosis and fix (2026-10-17)
+
+Diagnosis COMPLETE, read-only, with live evidence. This was never a networking problem, and it
+was not caused by F2 alone: F2 changed Forgejo's scheme underneath a runner that had already
+diverged from git.
+
+Three different `--url` values existed at once:
+
+| where | value | verdict |
+| :--- | :--- | :--- |
+| git `apps/forgejo-runner/base/helm-release.yaml` | `https://forgejo-forgejo-http.forgejo.svc.cluster.local:3000/` | correct (ClusterIP, TLS port) |
+| live HelmRelease `forgejo-runner-hr.spec.values` | `https://forgejo.athanor.local/` | wrong — no port, would hit the still-broken L7 `:443` |
+| live Deployment (what actually ran) | `http://forgejo-forgejo-http.forgejo.svc.cluster.local:3000/` | wrong — plaintext against the TLS port |
+
+Who wrote what (`kubectl get … --show-managed-fields`, decisive):
+
+- `forgejo-runner-hr.spec.values` — last writer `kubectl-client-side-apply`,
+  2026-10-09T17:54:31Z. The live HelmRelease values are a hand-applied artifact, not git; that
+  URL string exists in git only in revisions older than `fbe5e33`.
+- Deployment container args — the writer list includes `kubectl-patch`, 2026-10-10T19:39:42Z,
+  four minutes after `helm-controller` created the template at 19:35:18Z. The URL that ran came
+  from an imperative patch, which is why no controller reverted it: still release `v14`
+  (2026-10-10T19:35:17Z), no `v15`, `observedGeneration == generation == 21`, and
+  `spec.driftDetection` unset.
+- Namespace — `kubectl-label` moved `pod-security.kubernetes.io/enforce` from `restricted` to
+  `privileged` at 2026-10-09T13:48:19Z, two minutes after the namespace was applied by hand.
+
+Why nothing converged: the component is NOT adopted by Flux. `apps/kustomization.yaml` kept
+`# - ./forgejo-runner/production/` commented and the live HelmRelease carries no
+`kustomize.toolkit.fluxcd.io/name` label, so no reconcile could reach it. Git tried twice —
+`fbe5e33` (2026-10-10 19:40 UTC, "route runner direct to Forgejo service") and `a53d0e6`
+(2026-10-16, the https scheme) — and neither landed.
+
+Crashloop evidence, from the pod's own log: `level=info msg="Starting runner daemon"` then
+`level=error msg="fail to invoke Declare" error="internal: 400 Bad Request"` (104 restarts,
+backoff 5m). The daemon reaches the API only at (re)registration and registration tokens are
+single-use, so it cannot self-heal: it exits 1 and loops. Forgejo had no runner registered —
+**CI was dead**, not degraded.
+
+Measured deltas of the adoption (git-rendered overlay diffed against the live objects, spec
+only, volatile metadata and server defaults ignored):
+
+- `defaultPodOptions`, `global`, `persistence` — identical.
+- `controllers` — URL, comments, and resources (git requests 300m/384Mi and limits 1000m/768Mi;
+  live 200m/256Mi and 500m/512Mi, so adoption raises both).
+- `configMaps` — live had `capacity: 1` and image labels with no port
+  (`docker://forgejo.athanor.local/...`, i.e. the broken `:443`); git has `capacity: 2` and the
+  F2 lane's `:9443` labels.
+- `CiliumNetworkPolicy` — live carried an extra `toEntities: [ingress, world]` rule on `:443`
+  that git deleted deliberately in `f0f8a3f` ("fix(review): narrow slice A to foundation").
+  Adoption removes that widening. It is a convergence to the reviewed state, not a new policy
+  decision: the pod's own egress needs are Forgejo `:3000` via the ClusterIP, DNS, and the
+  `toFQDNs` allowlist, the endpointSelector does match the live pod
+  (`app.kubernetes.io/name=forgejo-runner-forgejo-runner-hr`, so the policy is enforced rather
+  than inert), and job containers reach registries through podman on the host, which no CNP ever
+  governed. git's `k8s:`-prefixed namespace selector is also the ADR-040 form the live object
+  lacks.
+- `Namespace` — git said `restricted` while the pod mounts `/run/user/1000/podman` as a
+  `hostPath` volume, which the Volume Types control rejects in baseline and restricted alike.
+  Git was corrected to `privileged`, matching the live namespace, so adoption converges instead
+  of starting to reject the pod.
+
+The change:
+
+- `0aef3d4` `apps/forgejo-runner/base/namespace.yaml` — PSS `enforce: privileged` with the
+  hostPath rationale inline; `warn` stays `restricted`.
+- `c942886` `apps/kustomization.yaml` — aggregator entry added. That is the adoption decision
+  per `docs/conventions/kustomize-overlays.md` §4, kept in its own commit per §6.4.
+
+Checks observed before landing: `kubectl kustomize apps/forgejo-runner/base` exit 0;
+`apps/forgejo-runner/production` exit 0; the `./apps` aggregate now renders
+`Namespace/forgejo-runner`, `ServiceAccount`, `Role`, `RoleBinding`,
+`ExternalSecret/forgejo-runner-credentials` and `HelmRelease/forgejo-runner-hr`, with the PSS
+label resolving to `privileged`; `scripts/validate-kustomize.sh` → `PASS: 133 | FAIL: 8`, the
+identical 8 pre-existing failures (keda ×3, trust-manager, velero ×2, cert-manager,
+`infrastructure`) and no new one.
+
+Acceptance criteria, to be checked after the merge reconciles:
+
+1. `flux get kustomizations` → `layer-05-apps` Ready at the new revision.
+2. `forgejo-runner-hr` reaches `v15`, `Ready=True`, and the Deployment's `--url` reads
+   `https://forgejo-forgejo-http.forgejo.svc.cluster.local:3000/`.
+3. The runner pod is `Running` with 0 restarts and its log shows a successful registration
+   instead of `fail to invoke Declare`. This is the only real proof the token/CA path is intact;
+   a `401` here would mean the OpenBao-held registration token is stale, which is a separate fix.
+4. `kubectl -n forgejo-runner get cnp forgejo-runner-cnp -o json` no longer carries the
+   `ingress`/`world` `:443` rule.
+5. `ExternalSecret` stays `Ready=True/SecretSynced` and the `:9443` lane is untouched.
+
 ## Next step (updated 2026-10-17)
 
 IMMEDIATE (2026-10-17 late): CEC-6 is implemented in-worktree (`fix/gateway-403`) and
@@ -429,7 +522,7 @@ Still required for a real verdict on the Gateway: `:9443` end-to-end verificatio
 
 Node-local access: hostNetwork mode evaluated and rejected (ADR-083, Proposed) — upstream blockers (TCPRoute incompatibility, cilium#45913 passthrough-on-nonstandard-port on 1.19.x, VIP contract break). Adopted standard: node consumes apps via their ClusterIP (verified `curl -sk https://10.43.122.247:3000/` → 200 with SNI). Implementation (hosts entry + optional `9443 → 3000` Service port) is follow-up N1; CNP host-allowance verified working for Forgejo `:3000`.
 
-Other pending (separate tracks, out of scope here): forgejo-runner CrashLoopBackOff (`feature/forgejo-runner-enhancements-2`) — CI is DEAD while it lasts; the runner's in-cluster HelmRelease already carries `--url=https://forgejo.athanor.local/` while its Deployment still runs `--url=http://…:3000/` (drift inside the component itself, `Declare` → `400`), and the runner is NOT adopted by `apps/kustomization.yaml` (`./forgejo-runner/production/` stays commented), so Flux cannot converge it; barman `HeadBucket` 400 vs rustfs (T3 S3 track), crontab install (W2: points at main without script + `NTFY_URL`), stale `docs/conventions/dns-subdomains.md`.
+Other pending (separate tracks, out of scope here): forgejo-runner CrashLoopBackOff — DIAGNOSED AND FIXED IN-WORKTREE, see "## RUN-1" above; barman `HeadBucket` 400 vs rustfs (T3 S3 track), crontab install (W2: points at main without script + `NTFY_URL`), stale `docs/conventions/dns-subdomains.md`.
 
 D1+W1+W2+W3+W4 implemented and committed in-worktree 2026-10-16 (guide + watcher + cron + wrapper, no push).
 

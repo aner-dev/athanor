@@ -175,9 +175,12 @@ the delivery budget, a chain strategy is required before the T2 slice boundary.
     web framework; it is written in Go but requires zero Go code — content is Markdown, config
     is YAML/TOML, and templates are touched only to customize a theme. Quartz rejected because
     its linked-notes/graph content model reads as a personal wiki, not a "hire me" landing.
-  - **Zola is the only near-equivalent alternative** (single binary, no runtime); Astro was
-    rejected for the ~150–400 MB Node runtime and npm supply-chain surface, which contradict
-    the zero-trust posture already in the repo.
+  - **Zola is the only near-equivalent alternative** (single binary, no runtime). Astro was
+    rejected for its **build-time** surface, NOT its runtime: an Astro site in the default
+    static output is prerendered at build time and needs no Node at runtime, so the deployed
+    image is equally tiny. The real cost is a Node + npm dependency tree in CI (supply-chain
+    and reproducibility surface) versus one pinned binary for Hugo/Zola. Corrected 2026-10-17
+    after verifying `docs.astro.build/en/basics/rendering-modes` — see L5.
   - **FastAPI accepted as the live piece, and it must play to Python** (existing strength, ~6
     months data engineering, no Go) rather than introduce a new language.
   - **Progressive delivery ordered intentionally:** T3 is publicly publishable; everything after
@@ -185,4 +188,16 @@ the delivery budget, a chain strategy is required before the T2 slice boundary.
 - **L4 — First Engram cross-references:** decision record `architecture/portfolio-site-exposure`;
   discovery record `architecture/public-exposure-readiness` (blocker evidence);
   pattern record `observability/shared-fate-external-probe`.
+- **L5 — Self-correction, 2026-10-17 (generator rationale).** The first draft of L3 rejected
+  Astro partly on "150–400 MB Node runtime in the image". That was wrong and is withdrawn.
+  Verified against `docs.astro.build/en/basics/rendering-modes`: Astro prerenders the whole
+  site to static HTML at build time by default, and server rendering only begins once an
+  adapter is added. Therefore **every** static-output generator (Hugo, Zola, Astro, 11ty)
+  emits the same artifact class — plain files — and the deployed image is equally tiny for
+  all of them. The surviving, correct distinction is the **build/CI surface**: Hugo and Zola
+  need one pinned binary, Astro/11ty need Node plus an npm dependency tree.
+  Consequence for planning: the generator choice is close to outcome-irrelevant for a site
+  this size. Do not spend further budget optimizing it; spend it on the theme (which decides
+  whether templates get touched at all) and on T8 content. L3's Hugo choice still stands, now
+  on the build-surface argument instead of the withdrawn image-size one.
 - Next step: T1 (unblock the public path). Chain strategy decision due at the T2 boundary.

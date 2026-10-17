@@ -69,8 +69,11 @@ spec:
       athanor.io/gateway: "internal"
       app.kubernetes.io/name: "longhorn"
   ingress:
+    # WORKAROUND cilium/cilium#49297 (revert when upstream fixes ingress-only):
+    # world alongside ingress allows the Envoy 8->2 upstream pair.
     - fromEntities:
         - ingress
+        - world
       toPorts:
         - ports:
             - port: "80"

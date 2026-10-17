@@ -19,9 +19,37 @@ spec:
               protocol: TCP
             - port: "443"
               protocol: TCP
+            # WORKAROUND cilium/cilium#49297 (F2): downstream lane for the
+            # :9443 TLS-passthrough listener (SNI bytes are L4 here — no L7
+            # block, same as the sibling ports). Revert with the F2 order.
+            - port: "9443"
+              protocol: TCP
             - port: "2222"
               protocol: TCP
   egress:
     # ACCEPTED RISK: open-ports to cluster (see description).
     - toEntities:
         - cluster
+    # WORKAROUND cilium/cilium#49297: backend ClusterIPs carry no ipcache
+    # entry and evaluate as world on the Envoy upstream hop (8->2), so the
+    # ingress-entity egress needs a world allow. Scoped to route ports only;
+    # the cluster rule above stays untouched. Revert with the standing order
+    # in odd/tasks/fix-gateway-403.md when upstream ships the proper fix.
+    - toEntities:
+        - world
+      toPorts:
+        - ports:
+            - port: "80"
+              protocol: TCP
+            - port: "3000"
+              protocol: TCP
+            - port: "4000"
+              protocol: TCP
+            - port: "8080"
+              protocol: TCP
+            - port: "8200"
+              protocol: TCP
+            - port: "9001"
+              protocol: TCP
+            - port: "9080"
+              protocol: TCP

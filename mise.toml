@@ -99,6 +99,14 @@ description = "Stream live Flux kustomize-controller logs for errors"
 run = "kubectl -n flux-system logs -f deployment/kustomize-controller --tail=50 | jq"
 
 # ------------------------------------------------------------------------------
+# Upstream issue watchers (report-only, never gates)
+# ------------------------------------------------------------------------------
+
+[tasks."upstream:cilium-49297"]
+description = "Report cilium/cilium#49297 state + local Cilium version (revert stays human)"
+run = "./scripts/check-upstream-49297.sh"
+
+# ------------------------------------------------------------------------------
 # OpenTofu Task Cookbook (Explicit Sub-Tasks)
 # ------------------------------------------------------------------------------
 

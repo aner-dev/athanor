@@ -70,3 +70,39 @@ In a "Senior" infrastructure architecture, predictability is not a preference; i
 |**`<app>-env-secret`**|Flat key-value pairs injected directly into the application container environment blocks.|Used via `envFrom` references inside deployments.|
 |**`<app>-file-secret`**|Sensitive files (e.g., configuration profiles, `.dockercfg`) that must be mounted securely into container paths.|Mounted explicitly using the deployment `volumes` specification.|
 |**`<app>-tls-secret`**|Cryptographic certificates and private keys used for internal cluster mTLS communication channels.|Managed cleanly by ingestion proxies and gateways.|
+
+# 2026-10-16: blackbox-exporter `fullnameOverride`
+
+## Problem: prober DNS matches nothing
+
+All 22 VMProbe objects set
+`vmProberSpec.url: blackbox-exporter.blackbox-exporter.svc.cluster.local:9115`
+(census 2026-10-16: 4 files under `apps/`, 18 under `infrastructure/`,
+identical host:port), but no Service carries that name. The chart
+(`prometheus-blackbox-exporter` 11.17.2, no name overrides) renders
+`<release>-<chart>` truncated to 63 chars
+(`blackbox-exporter-blackbox-exporter-prometheus-blackbox-exporte`).
+Result: every blackbox probe fails DNS NXDOMAIN while the VMProbe objects
+themselves stay `operational` — only the scrape results fail.
+
+## Solution: pin the Service name via `fullnameOverride`
+
+Set `fullnameOverride: blackbox-exporter` in
+`infrastructure/controllers/extended/observability/blackbox-exporter/base/helm-release.yaml`
+values. One key, zero probe edits.
+
+Why this is safe (PR #37 label-safety proof): the chart's `fullname` helper
+(`_helpers.tpl`) honors `.Values.fullnameOverride`, while pod labels derive
+from `Chart.Name` — so pods STAY `prometheus-blackbox-exporter` and the
+CNP endpointSelector plus the `VMServiceScrape` selector keep matching.
+The Service selector is label-based and is unaffected by the rename.
+
+63-char truncation trap: without the override the release-plus-chart name
+always exceeds 63 chars and gets truncated, so any probe URL pointing at the
+"natural" `<release>.<namespace>` name is brittle. The short override name
+removes the truncation dependence. Fallback (only if dry-run refutes):
+rewrite all 22 urls to the live truncated FQDN.
+
+Rollout warning: `fullnameOverride` renames the live Service
+(delete+create) and the Deployment (new rollout, pods restart). Probes flap
+during reconcile — expected, not a regression.

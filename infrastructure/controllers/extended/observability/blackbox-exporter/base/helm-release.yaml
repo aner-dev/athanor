@@ -13,6 +13,7 @@ spec:
 
   # -- Helm Values --
   values:
+    fullnameOverride: blackbox-exporter
     replicas: 1
     priorityClassName: "infra-operations"
     automountServiceAccountToken: false

@@ -33,16 +33,18 @@ spec:
             - port: "3000"
               protocol: TCP
 
-    # 3. HTTP Traffic (UI/API) through Envoy/Gateway API
+    # 3. HTTPS Traffic (UI/API/registry) through the :9443 TLS-passthrough
+    # lane (F2). PURE L4 BY DESIGN: passthrough carries opaque TLS bytes, and
+    # TLS bytes do not survive an HTTP parser — the L7 `http: [{}]` block is
+    # stripped for as long as Forgejo serves TLS itself (F1 world+ingress
+    # stays). Restore the L7 block with the F2 revert (see tracker).
     - fromEntities:
         - ingress
+        - world
       toPorts:
         - ports:
             - port: "3000"
               protocol: TCP
-          rules:
-            http:
-              - {}
 
     # 4. Pure L4 SSH Traffic from World / Host LoadBalancer (2222 Forgejo SSH)
     - fromEntities:

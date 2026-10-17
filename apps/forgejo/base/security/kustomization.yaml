@@ -3,3 +3,4 @@ kind: Kustomization
 
 resources:
   - ./external-secret.yaml
+  - ./certificate-forgejo-tls.yaml # WORKAROUND cilium/cilium#49297 (F2): backend TLS for the :9443 passthrough lane

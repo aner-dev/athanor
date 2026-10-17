@@ -47,23 +47,56 @@ only; outside it stay read-only except this task file.
 
 ## Tasks
 
-- [ ] T0 — Evidence gate: enumerate declared references/, prove absence (file:line),
-      prove blast radius (phases 0.5/1/2/3 inert, 0/4 self-contained), prove
-      convention split (assets/ convention: real payload files exist; nothing in
-      references/). Commit: `docs(skills): record design-cilium-policy reference defect`.
-- [ ] T1 — Repair shape (hybrid chosen at draft): author `references/analysis-checklist.md`
-      + `references/cnp-schema.md`; DELETE validation.md reference (inline steps already
-      at SKILL.md:55-59); DROP `references/ccnp-cached.yaml` → Phase 0.5 becomes a hard
-      STOP on cache-miss, no silent degrade. Commit:
-      `fix(skills): restore design-cilium-policy reference payload`.
-- [ ] T2 — Severity ladder (Phase 4) with conditioning (default-deny removal ≠ finding
-      unless no other policy provides isolation); L7/Envoy first-class check grounded in
-      the six real CNP files; ClusterMesh + egress-gateway rows deliberately excluded
-      (single-node cluster); `metadata.version` → 0.0.2, keep `status: experimental`.
-      Commit: `refine(skills): add review severity ladder and L7 enforcement check`.
-- [ ] T3 — Countercheck: re-run enumeration (green gate); live Phase-0 rehearsal
-      (8 production CCNPs); census 34 policy files / 0 `0.0.0.0/0` / 0 `except:`.
-      Commit: `docs(skills): verify reference repair and record policy census`.
+- [x] T0 — Evidence gate: enumerated 4 declared `references/` paths (SKILL.md:27,35,49,55),
+      proved each absent (`fd -H -t f` → zero matches each), proved blast radius
+      (Phase 0.5/1/2/3 inert; 0/4 self-contained), proved convention split
+      (assets/ payload docs exist for app-template-workload and
+      helmrelease-baseline; zero `references/` dirs anywhere in `.opencode/skills/`).
+      Log: `docs/skills/design-cilium-policy-reference-defect-2026-10-17.md` +
+      `...-repair-plan-2026-10-17.md`. Commit a3e51a2.
+- [x] T1 — Hybrid repair per user's draft-time choice: authored
+      `references/analysis-checklist.md` (80 lines) + `references/cnp-schema.md`
+      (112 lines) from repo SSOTs only (ADR-040/061/081, cilium-selector-standard.md,
+      namespace-label-contract.md, kustomize-overlays.md, manifest naming
+      conventions). Deleted the `references/validation.md` declaration (Phase 3
+      commands already inline). Replaced Phase 0.5 cache fallback with a hard STOP +
+      explicit user decision. Commit 968c7dd.
+- [x] T2 — Review severity ladder landed in Phase 4 with mandatory conditioning on
+      default-deny removal, L7/Envoy enforcement check grounded in the six real
+      CNP files, ClusterMesh + CiliumEgressGatewayPolicy rows explicitly excluded
+      (single-node cluster per AGENTS.md), attribution line to
+      VincentChuWaiChow/vanguard-frontier-agentic Apache-2.0, prose rewritten.
+      `metadata.version` 0.0.1 → 0.0.2, `status: experimental` kept (this skill has
+      never been live-reviewed). Commit 968c7dd.
+- [x] T3 — Countercheck: primary acceptance enumeration re-run GREEN (both remaining
+      declared references/ paths resolve; zero dead declarations). Live Phase 0
+      rehearsal (read-only) proves the repaired flow returns a real summary shape.
+      Policy census: 36 files / 27 CNP / 8 CCNP; zero `0.0.0.0/0` and zero `except:`
+      in any policy — all ladder rows currently vacuous (baseline for future runs).
+      Commit c2fe20c. Full details:
+      `docs/skills/design-cilium-policy-verification-census-2026-10-17.md`.
+
+## Verification contract — result
+
+- references/ path enumeration: GREEN (2 declared / 2 on disk / 0 dead).
+- Phase 0.5 silent-degrade path: REMOVED (hard STOP now), no cache substitution.
+- Ladder + L7 check: present, grounded in 6 real CNP file paths.
+- Boundary proof: `git diff --stat 84fec6e..HEAD -- .opencode/skills/{net-probe,
+  namespace-contract,values-review,_shared}` and `infrastructure/**`/`apps/**` —
+  zero output (byte-identical).
+- TDD: N/A, agent-instruction markdown.
+
+## Progress
+
+4/4 top-level tasks complete. 4 work-unit commits on `refine/cilium-agentic-skills`
+(95a606a, a3e51a2, 968c7dd, c2fe20c). 507 insertions / 10 deletions vs base 84fec6e,
+across 7 files, all within authorized scope. No push, no PR, no merge.
+
+## Next step
+
+Worktree reports ready. Review must run in a FRESH session (AGENTS.md worktree-closure:
+never reuse the ODD execution session). PR readiness run against the 3 side-by-side
+boundary rules.
 
 ## Acceptance criteria
 

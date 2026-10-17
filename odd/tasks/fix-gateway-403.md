@@ -111,6 +111,28 @@ Prior-art reconciliation: Oct-11 session already proved L7-only (SSH L4 healthy)
 - [ ] CEC-4 (P0) — Restore the internal front door. Blocked on the separate `8->2`
   ingress→world deny (F1-verdict, still open; CEC-3 is now closed by CEC-6). CEC ingestion
   alone yields a listener; if the deny is still live the portless `:443` still returns 403.
+- [ ] CERT-1 (P0) — `renewBefore` >= the effective (issuer-capped) lifetime. Two live
+  Certificates — `kube-system/athanor-internal-wildcard` (`revision: 10065`!) and
+  `forgejo/forgejo-server-wildcard` (`revision: 329`) — are in PERPETUAL renewal. Both set
+  `duration: 2160h` + `renewBefore: 720h`, but `openbao-pki-issuer`
+  (`pki_int/sign/athanor-dot-local`) caps the issued lifetime at 720h, so
+  `renewalTime = notAfter - 720h` lands on the issuance instant itself. Repo sources:
+  `infrastructure/controllers/core/security/cert-manager/base/security/certificates/certificate-internal.yaml`
+  (pre-existing latent bug) and `apps/forgejo/base/security/certificate-forgejo-tls.yaml`
+  (F2, copy-pasted from it). Fix: make `duration`/`renewBefore` respect the cap
+  (e.g. `duration: 720h` + `renewBefore: 168h`), or raise the PKI role's `max_ttl`.
+  Needs authorization — productive certificates.
+- [ ] CERT-2 (P0) — Consequence on Forgejo: each re-issuance rewrites Secret
+  `forgejo-server-tls`, and F2's `secretTemplate` sets `reloader.stakater.com/auto: "true"`,
+  so Stakater Reloader rewrites the pod-template annotation `last-reloaded-from`, producing
+  a new ReplicaSet per Secret write (`privateKey.rotationPolicy: Always` amplifies it).
+  Observed 2026-10-17 19:22:32Z→19:23:13Z: 11 distinct Reloader hashes in ~18 s, Deployment
+  reached `revision 66`, **Forgejo had zero Ready endpoints and `Available=False`** for ~40 s,
+  then recovered. Expect the flap to recur on each issuance (~every few minutes).
+- [ ] CERT-3 (P1) — Record the gotcha in `docs/til/` (cert-manager `renewBefore` must be
+  compared against the ISSUER-CAPPED lifetime, not the requested `duration`; cert-manager's
+  DEFAULT `renewBefore` is 2/3 of the real lifetime, which is why every other Certificate in
+  the cluster is healthy and only the two that set it explicitly looped).
 
 - [x] L1 (P0) — `layer-02-controllers-core` resumed after the bump landed. Resume raced the cached artifact (`eb8bd89`, still 1.20.2) before the source reconcile reached `cb118fc`, but no downgrade occurred: `OCIRepository/cilium-oci-chart` = `1.20.3@sha256:e84f73cc…` and the running images are `v1.20.3`. Downstream then auto-progressed: layers 01→05 all `Ready` at `cb118fc`.
 
@@ -145,6 +167,18 @@ Prior-art reconciliation: Oct-11 session already proved L7-only (SSH L4 healthy)
   it too. L1/L2/L3 repo-wide still carry PRE-EXISTING failures in overlays path-disjoint
   from this change (cert-manager, keda, trust-manager, velero, `infrastructure/sources`,
   linkding CNPG `retentionPolicy`, agent-observer ClusterRole); `apps/forgejo` is green.
+- 2026-10-17 (4): third defect discovered live while diagnosing why the workstation could not
+  open the Forgejo UI: a **cluster-wide certificate renewal loop**
+  (`renewBefore: 720h` == the issuer-capped 720 h lifetime → `renewalTime` = the issuance
+  instant). `kube-system/athanor-internal-wildcard` is at `revision 10065`;
+  `forgejo/forgejo-server-wildcard` (F2) at `revision 329`, and via Reloader
+  (`auto: "true"` in its `secretTemplate`) it rolled the Deployment to `revision 66` and left
+  Forgejo with NO Ready endpoint for ~40 s (19:22:32Z→19:23:13Z) before self-recovering.
+  Recorded as CERT-1..CERT-3; NOT caused by this session (RS churn starts 16:22Z) and
+  pre-existing in `certificate-internal.yaml`. Forgejo itself was back up at 19:23:13Z with
+  1 ready endpoint. Also noted: Forgejo now speaks HTTPS on port 3000 (F2 `PROTOCOL=https`),
+  so a plain `http://localhost:3000` attempt returns 400 — a likely source of the "the UI
+  does not open" report.
 
 ## Refutation: Cilium 1.20.3 does NOT fix CEC ingestion (2026-10-17)
 
@@ -216,6 +250,49 @@ Two distinct defects, two distinct onset dates. They must not be conflated.
 Cilium `1.20.3` (`5273475`, 2026-10-17) is confirmed NOT to fix defect 2 (see the refutation
 section) and has never been tested against defect 1 with a live listener — the listener has
 been absent the whole time. CEC-7 is exactly that test.
+
+## Certificate renewal loop — cluster-wide, discovered live 2026-10-17 (third defect)
+
+Found while chasing why Forgejo's web UI was unreachable from the workstation. NOT caused by
+this session's work (the ReplicaSet churn starts at 16:22Z, hours earlier) and NOT specific
+to Forgejo.
+
+Mechanism, proven by arithmetic rather than inference:
+
+- `Certificate/forgejo-server-wildcard` requests `duration: 2160h` (90 d) with
+  `renewBefore: 720h` (30 d).
+- `ClusterIssuer/openbao-pki-issuer` signs via `pki_int/sign/athanor-dot-local`, which
+  **caps the issued lifetime at 720 h**: the live cert is
+  `notBefore 2026-10-17T19:22:28Z` → `notAfter 2026-11-16T19:22:58Z` = 720.008 h, not the
+  requested 2160 h.
+- Therefore `renewalTime = notAfter − 720h = 2026-10-17T19:22:58Z` — **the issuance instant
+  itself**. The certificate is born already due for renewal, so cert-manager re-issues
+  forever (`status.revision: 329`). `privateKey.rotationPolicy: Always` means every
+  re-issuance also writes a new key, so the Secret always actually changes.
+- Each re-issuance rewrites Secret `forgejo-server-tls`; F2's `secretTemplate` adds
+  `reloader.stakater.com/auto: "true"`, so Stakater Reloader rewrites the pod-template
+  annotation `reloader.stakater.com/last-reloaded-from` → a NEW ReplicaSet per Secret write.
+  Live capture: 11 distinct Reloader hashes in ~18 s, Deployment `revision 66`, and a
+  ~40 s window (19:22:32Z→19:23:13Z) with **zero Ready endpoints and `Available=False`**,
+  i.e. Forgejo genuinely unreachable from the workstation.
+
+Why this is a latent pre-existing bug and not an F2 invention: the SAME `renewBefore: 720h`
+lives in `.../certificates/certificate-internal.yaml`, and
+`kube-system/athanor-internal-wildcard` is at **`revision: 10065`** — ten thousand
+re-issuances of the very wildcard the Gateway serves `*.athanor.local` TLS from. F2 only
+copy-pasted it into the `forgejo` namespace and added the Reloader annotation that turned
+silent churn into visible rollouts.
+
+Confirmation by elimination: a sweep of every Certificate in the cluster shows exactly two
+with `renewalTime` in the past — those two — and they are exactly the two that set
+`renewBefore` explicitly. Every Certificate that leaves it unset derives it from the REAL
+issued lifetime (2/3), and all of those compute a renewal time in the future. The rule is
+therefore precise: **`renewBefore` must be compared against the issuer-capped lifetime, not
+the requested `duration`.**
+
+Consequences worth tracking: constant OpenBao PKI signing load and constant Secret rewrites;
+the Gateway's TLS secret is re-synced to `cilium-secrets` on every one of those rewrites; and
+any workload that opts into Reloader on a secret fed by a looping Certificate will flap.
 
 ## Next step (updated 2026-10-17)
 

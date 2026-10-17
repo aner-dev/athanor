@@ -134,6 +134,9 @@ proving them against RustFS, never improvised from upstream docs mid-task.
   path here: `rc admin` uses the RustFS admin API, and whether RustFS honours
   MinIO admin endpoints is unverified. No `mise` registry entry exists for
   `rustfs/cli`, so pin the version in the install command and bump it on purpose.
+- `rc alias set` persists the credentials in `~/.config/rc/config.toml` in
+  plaintext. Treat that file as a secret: use a throwaway alias for one-off
+  admin work, remove it afterwards (`rc alias rm`), and never `cat` it.
 
 ## GitOps Rule
 

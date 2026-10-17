@@ -387,6 +387,14 @@ spec:
         failureThreshold: 3
       readinessProbe:
         enabled: true
+        # WORKAROUND cilium/cilium#49297 (F2): Forgejo serves TLS itself, so
+        # the L7 httpGet MUST use scheme HTTPS — plain HTTP gets 400
+        # ("client sent an HTTP request to an HTTPS server") and the pod never
+        # turns Ready. Revert with the F2 order (drop the scheme line).
+        httpGet:
+          path: /api/healthz
+          port: http
+          scheme: HTTPS
         initialDelaySeconds: 5
         periodSeconds: 10
       startupProbe:

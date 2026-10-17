@@ -119,6 +119,12 @@ proving them against RustFS, never improvised from upstream docs mid-task.
 - Apps: per-app ESO ExternalSecrets. Never paste values and never read them:
   agents verify by outcome (`s3api head-bucket`, `rc admin user list`), not by
   printing keys. Rotating a value is a user-shell step.
+- Shell gotcha (cost a failed rotation on 2026-10-17): the human shell here is
+  **zsh**, where `read -p` means "read from the coprocess" and fails with
+  `-p: no coprocess` — a `read -rsp "prompt" VAR` (bash-ism) leaves the variable
+  EMPTY and every downstream command fails with a confusing alias/key error. Use
+  `read -s "VAR?prompt: "`, or better, avoid prompts entirely: pull admin
+  credentials with command substitution and mint keys with `tr`/`openssl`.
 - Admin client install (`rc`; pinned release, verified asset names at v0.1.36):
 
   ```bash

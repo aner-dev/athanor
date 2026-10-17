@@ -89,6 +89,27 @@ proving them against RustFS, never improvised from upstream docs mid-task.
   rc admin access-key info <alias>/ <ACCESSKEY>   # which identity owns a key
   ```
 
+  The policy needs more than the obvious object verbs: **`s3:CreateBucket` on the
+  bucket ARN is mandatory for CNPG/barman**, because
+  `barman-cloud-check-wal-archive` calls `CreateBucket` even when the bucket
+  already exists. Verified 2026-10-17: without that action the scoped policy
+  produced `"op":"CreateBucket" ... AccessDenied` every ~10s and kept
+  `ContinuousArchiving=False` while the WAL puts themselves were fine. Minimal
+  working document (least privilege, one bucket):
+
+  ```json
+  {"Version":"2012-10-17","Statement":[
+   {"Effect":"Allow","Action":["s3:ListBucket","s3:CreateBucket"],
+    "Resource":["arn:aws:s3:::athanor-backups"]},
+   {"Effect":"Allow","Action":["s3:GetObject","s3:PutObject","s3:DeleteObject","s3:AbortMultipartUpload"],
+    "Resource":["arn:aws:s3:::athanor-backups/<app>/*"]}
+  ]}
+  ```
+
+  `rc admin policy create` upserts — it overwrites an existing document — so the
+  same command creates and updates. A policy edit applies per request, server
+  side: no consumer restart needed for a POLICY change (unlike a credential).
+
   Then write the pair to OpenBao with `bao kv patch` — never `put`, the entry
   holds the app's other secrets — and let ESO resync. The path form differs per
   client and it WILL bite (observed 2026-10-17, bare `404`):
@@ -115,7 +136,10 @@ proving them against RustFS, never improvised from upstream docs mid-task.
 
   1. write the new value (`bao kv patch`), verify `current_version` incremented;
   2. force the ESO resync, verify the target Secret's AKID hash changed;
-  3. **restart the consumer** — CNPG: `kubectl cnpg restart <cluster> -n <ns>`;
+  3. **restart the consumer** — CNPG: `kubectl cnpg restart <cluster> -n <ns>`. That
+     restarts the INSTANCE PROCESSES, not the pod: the pod object stays and its
+     `status.startTime` does NOT change, so pod age is not proof of the restart —
+     the proof is that `ParseAuthorizationError` stops;
   4. only then measure server errors, in a window that STARTS after the restart.
 
   A `400 InvalidRequest` + `ParseAuthorizationError` that survives a correct
@@ -166,6 +190,11 @@ proving them against RustFS, never improvised from upstream docs mid-task.
   rc --version && rc admin capabilities rustfs                     # smoke
   ```
 
+- **Agent shell gotcha**: an agent runtime may export `XDG_CONFIG_HOME` pointing
+  at its own config dir, so `rc` looks for `$XDG_CONFIG_HOME/rc/config.toml`,
+  finds nothing and answers `✗ Alias 'rustfs/' not found` while the human shell
+  works fine (same class of trap as the tea/gitea CLI). Prefix the call with
+  `export XDG_CONFIG_HOME="$HOME/.config"`.
 - Command health as of 2026-10-17 (`rc 0.1.36` vs server
   `rustfs/rustfs:1.0.0-beta.1`): `admin user add|list` and
   `policy create|attach` VERIFIED working. `rc admin info cluster` FAILS with

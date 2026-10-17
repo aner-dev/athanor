@@ -55,6 +55,21 @@ Prior-art reconciliation: Oct-11 session already proved L7-only (SSH L4 healthy)
 - [x] F1 (P0) — Apply workaround: `world` next to `ingress` in backend CNP ingress rules, port-scoped to route ports (forgejo:3000, registry shares backend, longhorn:80, hubble:80, blocky:4000, flux-operator:9080, rustfs-console:9001 — confirm exact set live). Verify all hosts stop 403 + `podman login` works. Gated on user authorization. (MERGED #39 `2c54bc3`; live verdict INSUFFICIENT → F2)
 - [x] F1-verdict (P0) — INSUFFICIENT (2026-10-16): both halves live + xDS-verified + Envoy restarted, identical 8->2 deny on all hosts. See F2.
 - [x] F2 (P0) — TLS-passthrough bypass for Forgejo (UI+registry+runners) on dedicated `:9443`: Gateway `forgejo-tls` listener, `TLSRoute`s (SNI-shared), Forgejo `PROTOCOL=https` + mounted wildcard + `ROOT_URL` with `:9443`, CNP rule 3 pure-L4, CCNP `:9443` lane, runner daemon/labels on https/:9443. Verify: `curl -k https://forgejo.athanor.local:9443/`, `podman login/push registry.athanor.local:9443`, runner re-registration log. (MERGED #40 `a53d0e6` + #41 `1860332`; live + Flux-reconciled)
+- [ ] F3 (P0) — Make the Forgejo lane **actually** pure-L4. The `forgejo-tls` Gateway listener
+  becomes `protocol: TCP` (no `tls:` block) and the two `TLSRoute`s are replaced by one
+  `TCPRoute` (`apps/forgejo/base/networking/route-tcp-ui-registry.yaml`). Why F2 failed:
+  `protocol: TLS` + `tls.mode: Passthrough` is *not* pure L4 in Cilium — the connection is
+  still handed to the host-networked `cilium-envoy` (`tls_inspector` + SNI `tcp_proxy`
+  chains, both visible in the CEC), and that proxy is the component that denies the upstream
+  hop. Symptom: TCP connects, ClientHello is sent, RST comes back, and `cilium-dbg monitor
+  -t drop` shows **zero** datapath drops (the deny is above the datapath). Proof that
+  `protocol: TCP` avoids Envoy entirely: the `ssh` listener on 2222 carries traffic end to
+  end while having **no** CEC entries at all. Also adds `host` to CNP rule 3, required for
+  node-local clients because this workstation IS `athanor-node-01`. Verify post-merge:
+  `curl -k https://forgejo.athanor.local:9443/` from the node AND from a LAN device, plus
+  `podman login registry.athanor.local:9443`. IMPLEMENTED + validated locally (`kustomize
+  build` green, targeted `kubeconform` valid, Gateway renders `9443/protocol: TCP`); NOT
+  merged, NOT yet verified live.
 - [x] D1 (P1) — Durable workaround record: `docs/guides/gateway-49297-world-workaround.md` (world-only-because-upstream, per-workload risk table for all 9 CNPs, revert pointer). Done 2026-10-16 in-worktree. Tracker stays SSOT for live state; the guide is the record that survives the branch.
 - [x] W1 (P1) — Upstream watcher: `scripts/check-upstream-49297.sh` + `mise run upstream:cilium-49297` reporting issue state AND local Cilium version. Done 2026-10-16, verified live (`state: open`, local `1.20.2`). Reports only — the revert decision stays human per the standing revert order (needs post-revert curl green). NOTE: `mise tasks ls` cannot load in sandboxed shells (pre-existing: `TF_VAR_age_private_key` reads an age key outside the sandbox XDG); TOML validity confirmed with python tomllib.
 - [x] W2 (P1) — Cron automation: `--cron` mode (quiet unless open→closed transition or API error) + state file + weekly crontab line against the long-lived `~/workspaces/homelab` checkout (never a worktree). Done 2026-10-16, fixture-tested (alert-once on transition, silent steady weeks). Workstation cron, not in-cluster: the alert must survive the gateway being broken.
@@ -94,15 +109,36 @@ Prior-art reconciliation: Oct-11 session already proved L7-only (SSH L4 healthy)
   listeners. Checks: L2 `kustomize build apps/forgejo/base` green; targeted L3 on the
   rendered bundle `Valid: 3, Invalid: 0`; selector NOT mutated by the kustomize label
   injection (`includeSelectors: false`); CNP needs no change (same pods, same port 3000).
-- [ ] CEC-7 (P0) — Post-landing verification + the `8->2` verdict. Once Flux reconciles:
-  `kube-system/cilium-gateway-internal-gateway` appears in `cilium-dbg statedb`
-  (`ciliumenvoyconfigs`) and `internal-gateway` listeners appear in
-  `cilium-dbg envoy admin listeners`; then re-probe the REAL `:443` to settle whether the
-  old deny is still live on 1.20.3. Weak indicator so far, explicitly NOT proof: a deduped
-  scratch copy of the real CEC answered `HTTP/2 500 server: envoy` on all 10 hosts — not the
-  historical `403 Access denied` — but the copy is synthetic (no per-SNI chains, no
-  Gateway-integrated policy, and its source identity is `host`, not `ingress`), so it cannot
-  discriminate.
+- [x] CEC-7 (P0) — DONE (2026-10-17, post-merge `7e8eacf`). Flux applied both owning layers
+  (`layer-02-controllers-core` + `layer-05-apps` → `main@7e8eacf`); the GitRepo interval is
+  10m and the `forgejo-receiver` webhook did NOT pick the merge up, so a manual
+  `flux reconcile` was required. Verified: the regenerated CEC has **10 Clusters, 10
+  distinct** (`forgejo:forgejo-forgejo-http:3000` and `forgejo:forgejo-tls-passthrough:3000`
+  coexist); the agent ingested it (`statedb` hits 19); the `internal-gateway` listeners are
+  back — `listener::127.0.0.1:10837` + `listener-443::127.0.0.1:10951` (before: none). The
+  unnamed `listener` carries 3 filter chains: one `http_connection_manager` plus `tcp_proxy`
+  chains keyed by SNI `forgejo.athanor.local` / `registry.athanor.local`. NOTE: the CEC has
+  no `listener-9443` and never mentions 9443 at all — the F2 passthrough chains hang off the
+  unnamed listener, so "does a per-port listener exist?" was never a valid check for that
+  lane.
+- [x] CEC-7-verdict (P0) — The deny is STILL LIVE on 1.20.3 and it is **NOT** a NetworkPolicy
+  allow-list problem. `HTTP/2 403` + body `Access denied` reproduced from three identities:
+  (a) this workstation (which IS a cluster node → `reserved:host`), (b) the Forgejo pod, and
+  (c) a temporary pod in ns `forgejo-runner` — an identity the CNP **explicitly allows** to
+  `:3000`. Adding `host` to the CNP's `:3000` allow-list changed nothing (patched live,
+  re-probed, reverted). Control that isolates the fault: the gateway's SSH `:2222` lane
+  carries a full SSH handshake from the node (`Permission denied (publickey)` = handshake
+  completed), so L3/L4 `fromEntities` enforcement and gateway→backend delivery are healthy
+  and only the Envoy-mediated path denies.
+- [x] CEC-7-downgrade (P0) — Version downgrade RULED OUT as a fix, on the upstream issue's
+  own evidence. `cilium/cilium#49297` (filed by the user, still open) states in its
+  Regression section: *"the Cilium version did not change in that window (1.20.1 throughout)
+  and no policy file changed either … Not a version regression that I can bisect"*, and
+  *"First observed on v1.20.1"*. So 1.20.1 is already affected: reverting the chart pin buys
+  nothing and costs a CNI rollback. The earlier timeline correlation (pin `1.20.1 → 1.20.2`
+  at `765b0b8`) is therefore NOT the onset; it was a coincidence. The F1 `world`-next-to-
+  `ingress` workaround documented in the issue was already applied and reported ineffective,
+  so nothing new needs filing — but the evidence below is worth a comment on it.
 - [ ] CEC-5 (P1) — File the upstream issue (draft ready in
   `odd/tasks/fix-gateway-403-cec-ingestion.md` §7): duplicate xDS resource name silently
   drops the whole CEC while `Gateway Programmed=True`. NOT published — user decides.
@@ -122,6 +158,14 @@ Prior-art reconciliation: Oct-11 session already proved L7-only (SSH L4 healthy)
   (F2, copy-pasted from it). Fix: make `duration`/`renewBefore` respect the cap
   (e.g. `duration: 720h` + `renewBefore: 168h`), or raise the PKI role's `max_ttl`.
   Needs authorization — productive certificates.
+- [x] CERT-1-fix (P0) — IMPLEMENTED + VERIFIED (2026-10-17, PR #44 `feca75b`):
+  `duration: 720h` + `renewBefore: 168h` on both Certificates, each carrying a comment that
+  ties the numbers to the issuer cap. Post-merge verification: cert-manager recomputed
+  `renewalTime` to `2026-11-09` (future) **without re-issuing** — `status.revision` stayed at
+  329 / 10065 — which is the best possible outcome (no Secret write, no Reloader roll).
+- [x] CERT-2 (P0) — RESOLVED by CERT-1-fix: no re-issuance → no Secret write → no Reloader
+  annotation change → no new ReplicaSet. Verified post-merge: Forgejo Deployment still at
+  `revision 66`, pod `1/1 Running`, 1 ready endpoint. The flap is over.
 - [ ] CERT-2 (P0) — Consequence on Forgejo: each re-issuance rewrites Secret
   `forgejo-server-tls`, and F2's `secretTemplate` sets `reloader.stakater.com/auto: "true"`,
   so Stakater Reloader rewrites the pod-template annotation `last-reloaded-from`, producing

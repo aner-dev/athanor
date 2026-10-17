@@ -106,6 +106,8 @@ Other pending (separate tracks, out of scope here): forgejo-runner CrashLoopBack
 
 D1+W1+W2+W3+W4 implemented and committed in-worktree 2026-10-16 (guide + watcher + cron + wrapper, no push).
 
+- 2026-10-17: Worktree documentation landed (in-worktree commits, NOT pushed): `b8668c0` ADR-083 + INDEX (domain row + `050 ↔ 083` related-only chain note; `scripts/check-adr.sh` → 6/6 PASS), `dacb7c4` TIL + `docs/til/README.md` index repair (7 rows added: 6 pre-existing files missing since 2026-07-31 plus the new one; index now 43 rows / 43 files), `db4cfa8` this tracker (G1/C1/L1 + the 1.20.3 refutation section). Publishing needs a new branch: the merged `fix/gateway-403` name must not be reused, so the range is pushed from this worktree without checkout (`git push forgejo fix/gateway-403:refs/heads/docs/...`).
+
 ## Standing revert order (execute when upstream fixes ingress-only)
 
 TRIGGER (all must hold): upstream `cilium/cilium#49297` closed by a fix release AND that release running live here (check `kubectl get ocirepository cilium-oci-chart -n flux-system`) AND a `curl -k` probe still green AFTER the revert on a staging pass.

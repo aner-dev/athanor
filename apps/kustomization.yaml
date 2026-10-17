@@ -1,10 +1,10 @@
 # apps/kustomization.yaml — layer-05 orchestrator (references clusters/athanor/05-applications.yaml: path ./apps).
 #
-# ONLY forgejo is adopted into production today. Every other entry stays
-# commented until its app is ready: uncommenting a passthrough deploys its
-# base content to the live cluster. Stubs (resources: []) render empty and
-# are safe, but stay commented for explicitness — topology is declared
-# here, not inferred from directory existence.
+# forgejo and forgejo-runner are adopted into production today. Every other
+# entry stays commented until its app is ready: uncommenting a passthrough
+# deploys its base content to the live cluster. Stubs (resources: []) render
+# empty and are safe, but stay commented for explicitness — topology is
+# declared here, not inferred from directory existence.
 # See docs/conventions/kustomize-overlays.md.
 
 apiVersion: kustomize.config.k8s.io/v1beta1
@@ -13,12 +13,15 @@ kind: Kustomization
 resources:
   # --- LIVE ---
   - ./forgejo/production/
+  # Adopted 2026-10-17: the runner ran from a hand-applied HelmRelease whose
+  # values had drifted, so git never reached the cluster (RUN-1 in
+  # odd/tasks/fix-gateway-403.md).
+  - ./forgejo-runner/production/
 
   # --- NOT ADOPTED (uncomment when ready) ---
   # Passthroughs (uncommenting deploys base content):
   # - ./atuin/production/ # currently a not-adopted stub (resources: [])
   # - ./coder/production/ # currently a not-adopted stub (resources: [])
-  # - ./forgejo-runner/production/
   # - ./headscale/production/
   # - ./linkding/production/
   # - ./observability/ntfy/production/

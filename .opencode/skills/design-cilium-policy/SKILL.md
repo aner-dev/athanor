@@ -4,7 +4,7 @@ description: Design and author CiliumNetworkPolicy for a homelab workload. Use w
 license: Apache-2.0
 metadata:
   author: aner
-  version: "0.0.2"
+  version: "0.0.3"
   status: experimental
   adr: ""
   tags: "cilium,network-policy"
@@ -84,9 +84,9 @@ condition is not a finding.
 **CRITICAL**
 
 - Removal or loosening of a default-deny baseline (or any policy in a namespace
-  otherwise relying on it) — ADD a caveat: only a finding when no other policy in that
-  namespace still provides equivalent isolation (e.g., an intentional swap for an
-  equivalent policy is not a finding).
+  otherwise relying on it) — only a finding when no other policy in that namespace
+  still provides equivalent isolation (e.g., an intentional swap for an equivalent
+  policy is not a finding).
 - Egress `toCIDRSet: [{cidr: 0.0.0.0/0}]` with NO `except:` carve-out for sensitive
   CIDRs (host-baseline, node/control-plane, management ranges).
 
@@ -126,15 +126,18 @@ Reintroduce them only if the topology changes.
 A CNP carrying `rules: { http: ... }` only enforces L7 policy if Envoy is actually in
 the L7 proxying path (Cilium L7 LB/hareena). When the L7 proxy is NOT in the path, those
 `http:` rules silently reduce to L4-only enforcement and any L7 filtering the author
-intended is unenforced. This is a first-class check, because >=6 live policies in this
-repo carry `http:` rules:
+intended is unenforced. This is a first-class check, because exactly 5 live policies
+in this repo carry a real `rules:` + `http:` block:
 
 - `infrastructure/controllers/core/security/openbao/base/networking/cnp.yaml:166`
 - `apps/headscale/base/networking/cnp.yaml:35`
 - `infrastructure/controllers/core/storage/longhorn/base/networking/cnp.yaml`
 - `infrastructure/controllers/core/networking/cilium/base/networking/cnp.yaml`
-- `apps/forgejo/base/networking/cnp.yaml`
 - `infrastructure/controllers/core/system/flux-operator/base/networking/cnp.yaml`
+
+The repo's live counter-example is `apps/forgejo/base/networking/cnp.yaml:36-46`: its
+L7 `http:` block is deliberately STRIPPED under the F2 TLS-passthrough lane (comment at
+line 38), so it does NOT carry L7 rules.
 
 Do NOT modify those CNPs from this skill — flag them in the review report.
 

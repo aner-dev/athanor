@@ -114,3 +114,22 @@ boundary rules.
 ## Next step
 
 Execute T0 evidence gathering.
+
+## Post-review corrections (2026-10-17)
+
+A fresh-session review (Engram `odd/refine-cilium-skills/review-verdict`, #723) found
+the L7 enumeration and the evidence numbers above inaccurate; corrected by annotation
+below — the T0–T3 prose above is history and stays untouched.
+
+- T2's "L7/Envoy enforcement check grounded in the six real CNP files" was false: only
+  **5** policies carry a real `rules:` + `http:` block (openbao, headscale, longhorn,
+  cilium, flux-operator); `apps/forgejo/base/networking/cnp.yaml` is a false positive —
+  its `http:` block is deliberately stripped under the F2 TLS-passthrough lane
+  (`apps/forgejo/base/networking/cnp.yaml:36-46`, comment at line 38). SKILL.md count
+  fixed to 5 with forgejo recast as the stripped-lane counter-example; census re-run
+  before the fix confirmed 5 carriers, forgejo at 0.
+- Census doc §1 line counts corrected 74→80 and 138→112 (`wc -l` at 968c7dd, HEAD and
+  worktree); §3 "36 files" → 34 = 26 CNP + 8 CCNP (git ls-files, gitignore-aware;
+  naive 27-CNP counts the vendored charts/cilium-1.19.1/cilium/Chart.yaml annotation
+  prose). One-line reason: the numbers were recorded before verification, the review
+  verified them after.

@@ -8,8 +8,8 @@ Both `references/` paths declared in `design-cilium-policy/SKILL.md` resolve on 
 
 | Declared path                        | On disk |
 | ------------------------------------ | ------- |
-| `references/analysis-checklist.md`   | ✅ 74 lines |
-| `references/cnp-schema.md`           | ✅ 138 lines |
+| `references/analysis-checklist.md`   | ✅ 80 lines |
+| `references/cnp-schema.md`           | ✅ 112 lines |
 
 Zero dead declarations remain. `references/ccnp-cached.yaml` and
 `references/validation.md` no longer appear anywhere in SKILL.md — Phase 0.5 is now a
@@ -35,8 +35,8 @@ live CCNP names first, then per-namespace summary, then the
 
 | Metric | Value |
 | ------ | ----- |
-| Policy files (CNP+CCNP) | **36** |
-| `k8s/CiliumNetworkPolicy` manifest files | **27** |
+| Policy files (CNP+CCNP) | **34** (26 CNP + 8 CCNP, gitignore-aware) |
+| `k8s/CiliumNetworkPolicy` manifest files | **26** (a naive 27-CNP count only appears if the vendored `infrastructure/controllers/core/networking/cilium/base/charts/cilium-1.19.1/cilium/Chart.yaml` is counted — its `kind:` lines are prose inside an annotation string, not manifest declarations) |
 | `k8s/CiliumClusterwideNetworkPolicy` files | **8** (ccnp-cloudnative-pg-operator-infrastructure, coredns ×2, entity-ingress-gateway-envoy, global-zero-trust-baseline, host-baseline-firewall, infra-controllers, infra-observability-baseline ×2, rustfs-s3-access ×2) |
 | `toCIDRSet: 0.0.0.0/0` in a policy | **0** in `infrastructure/` + `apps/` YAML (the single `0.0.0.0/0` hit is PROSE in `apps/headscale/README.md:140`, an exit-node discussion, not a policy) |
 | `except:` under CIDR selectors | **0** hits anywhere |
@@ -59,3 +59,19 @@ cites cilium docs and cilium/cilium issue #43656, not copies.
 
 - Repo-wide skill-reference validator (root-cause cure) — own deliverable, named not built.
 - The 12-live-vs-11-declared CCNP drift — real cluster finding, out of this branch's scope.
+
+## 6. Post-review corrections (2026-10-17)
+
+A fresh-session review (2026-10-17) found this census misreported numbers, corrected
+in place above. Annotation, not history rewrite: the original T0–T3 prose keeps its
+recorded (wrong) figures; this section is the authoritative correction.
+
+- §1 reference line counts: "74 lines" / "138 lines" were wrong. Verified actuals at
+  `968c7dd`, at HEAD and in the worktree (`wc -l`): `references/analysis-checklist.md`
+  = 80 lines, `references/cnp-schema.md` = 112 lines.
+- §3 policy census: "36 files" was not reproducible. Verified actual
+  (git ls-files, grep `^kind:`, vendored `charts/` excluded): **34 = 26 CNP + 8 CCNP**.
+  A naive 27-CNP count includes the vendored
+  `infrastructure/controllers/core/networking/cilium/base/charts/cilium-1.19.1/cilium/Chart.yaml`,
+  whose `kind: CiliumNetworkPolicy` occurrences are prose inside an annotation string,
+  not manifest declarations.

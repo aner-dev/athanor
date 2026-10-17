@@ -127,10 +127,19 @@ reasoning becomes visible to a reader instead of staying buried in an ADR.
   requirements — Open Graph per page plus canonical URLs, because a LinkedIn link without a
   preview does not get clicked; (e) the analytics decision, privacy-respecting and
   cookie-free, self-hosted or nothing at all; (f) the accessibility/performance budget
-  (Lighthouse 100) as an acceptance criterion rather than a nice-to-have.
+  (Lighthouse 100) as an acceptance criterion rather than a nice-to-have; (g) the **contact email
+  vehicle** — it must NOT be a dynamic-DNS hostname (`*.dedyn.io` and free DDNS providers carry
+  poor aggregate infrastructure reputation per threat-intel research), so use a managed provider
+  or registrar forwarding, with the mail path independent of the site's hosting IP; (h) the
+  **identity consistency rule** — the public handle and the legal name must appear consistently
+  across the site, LinkedIn and GitHub, because verification practice treats unexplained
+  mismatches as friction.
+  Evidence shape worth holding onto while writing: the site is a CONVERSION asset for a reader who
+  already arrived, NOT a discovery channel. So Open Graph tags and clear identity outrank keyword
+  SEO, and SEO is not worth optimizing for.
   Checks: route map committed; deny/allow list committed with examples from the real corpus;
-  positioning statement explicitly approved by the user; analytics and budget decisions
-  recorded with an owner.
+  positioning statement explicitly approved by the user; analytics and budget decisions recorded
+  with an owner; contact email vehicle decided and recorded separate from the site host.
   **This is a gate: T3 does not start until T2 is closed.**
 
 - [ ] **T3 — `src/portfolio-site`: Zola source + image.** Route: delegated (writer trigger).
@@ -351,5 +360,22 @@ the delivery budget, a chain strategy is required before the T3 slice boundary.
   Correction to our own earlier work, again: the `.dev` option was offered in conversation without
   checking availability first. Availability must be verified before an option is presented, and
   `dig` is the authoritative check (RDAP alone produced false "available" results).
+- **L10 — Scope boundary, and the career context kept OUT of this plan (2026-10-17).** The user
+  drew the boundary explicitly: this plan is for the WEBSITE, the CV comes after it, and the
+  "bureaucratic" thread was context offered as potentially useful, not work to be scheduled. What
+  was learned about the job hunt itself — that the user has no prior employment, that inbound
+  applications are 43–52% of hires, that a personal URL is a conversion asset rather than a
+  discovery channel, that no rigorous evidence shows a handle harming hiring while verification
+  practice punishes unexplained identity mismatches, and the Argentine public facts (ARCA
+  replacing AFIP; Monotributo / Autónomos / Responsable Inscripto; Ley 27.802's change to the
+  employment presumption; the "falsos monotributistas" hazard for a first job; export invoicing
+  and payment-platform facts) — is recorded in Engram as `career/first-job-strategy`, NOT here.
+  Rationale: the CV, LinkedIn optimization, application cadence, tax registration and payment
+  rails are separate artifacts with separate plans; folding them in would blur this plan's
+  objective and inflate its forecast. Only the parts that change the SITE were folded in, and they
+  landed in T2 as items (g) and (h).
+  Domain note added here: `aner.dev` is registrable ($8.75 → **$12.87**, HSTS-preloaded) alongside
+  `athanor.fyi` ($5.66 flat), so a personal-handle domain and a platform domain are both available.
+  The paid domain remains deferred and gates no task.
 - Next step: T1 (unblock and verify the public path), after the human creates the
   `feat/portfolio-site` worktree. Chain strategy decision due at the T3 boundary.

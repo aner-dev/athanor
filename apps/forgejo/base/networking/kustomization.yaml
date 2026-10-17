@@ -6,5 +6,6 @@ resources:
   - ./route-http-registry.yaml
   - ./route-http-ui.yaml
   - ./route-tcp-ssh.yaml
+  - ./service-tls-passthrough.yaml # backend for the F2 passthrough lane (avoids duplicate CEC Cluster name)
   - ./route-tls-ui.yaml # WORKAROUND cilium/cilium#49297 (F2): TLS passthrough
   - ./route-tls-registry.yaml # shares :9443 via SNI; retained HTTPRoutes stay registered but broken (403) during F2 — NOT a live fallback

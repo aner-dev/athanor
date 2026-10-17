@@ -64,6 +64,7 @@ Start with [README](README.md), then [ADR-053](053-adr-lifecycle-standard.md) + 
 | [078](078-headplane-cookie-secret-eso.md) | Headplane Cookie Secret via ESO + OpenBao | Accepted | Partially supersedes ADR-077 §5; app-secret norm |
 | [069](069-runner-direct-service-bypass-gateway.md) | Runner Direct Service Bypass Gateway | Proposed | CI east-west off gateway; complements 011/026 |
 | [081](081-cilium-selector-implementation-standard.md) | Cilium Selector Implementation Standard (Executable Gates) | Proposed | Supersedes ADR-040; mechanics HOW/CAN, lanes stay 061 |
+| [083](083-node-local-consumption-via-clusterip.md) | Node-Local Consumption of In-Cluster Services via ClusterIP | Proposed | Reaffirms ADR-050 (keep LB mode, reject hostNetwork); host-netns uses app ClusterIP, never the Gateway VIP; parallel path, document per app |
 
 ## Storage / Longhorn
 
@@ -156,6 +157,7 @@ Related-only chains (explicitly non-superseding, both/all sides stay live):
 
 - `033 ↔ 039 ↔ 059`: ADR-033 (lifecycle/backup axis) and ADR-039 (topology/storage axis) linked by mutual `Related ADRs`; ADR-059 reconciles without superseding. All three agree both stay `Accepted` (059 itself `Proposed` until accepted).
 - `016 ↔ 051 ↔ 060` (plus `024` context): ADR-016 (distributed model) specialized per workload type by ADR-051; ADR-060 records the refinement verdict. All links `Related` only; 016 and 051 stay `Accepted`. One-way `051 → 042` reference (telemetry scraping background) has no back-link; tracked as residual debt.
+- `050 ↔ 083`: ADR-083 (node-local consumption via ClusterIP) **reaffirms** ADR-050 instead of superseding it — the LoadBalancer/VIP exposure model stays load-bearing, and 083 adds its host-netns corollary plus the hostNetwork-mode rejection. ADR-050 carries no back-link yet: residual debt of the same kind as `051 → 042` above.
 
 ## Deprecated records
 

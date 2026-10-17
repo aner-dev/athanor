@@ -17,8 +17,16 @@ spec:
     - "athanor.local"
     - "*.athanor.local"
 
-  duration: 2160h
-  renewBefore: 720h
+  # Same shape as the internal wildcard it mirrors, and the same trap: the
+  # ClusterIssuer's PKI role (`pki_int/sign/athanor-dot-local`) caps the issued
+  # lifetime at 720h, so the original `duration: 2160h` + `renewBefore: 720h`
+  # produced renewalTime == the issuance instant and re-issued forever
+  # (status.revision 329). Each re-issuance rewrote Secret
+  # `forgejo-server-tls`, and because `secretTemplate` opts this Secret into
+  # Stakater Reloader, every re-issuance also rolled the Forgejo Deployment —
+  # leaving it with zero Ready endpoints in overlapping rollouts.
+  duration: 720h
+  renewBefore: 168h
 
   issuerRef:
     group: cert-manager.io

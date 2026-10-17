@@ -47,3 +47,11 @@ One file per surprise. Small, dated, searchable. If it grows into a decision, it
 - 2026-06-24-xRoute-comparison.md
 - 2026-06-24-xRoutes-strategy-gateway-api.md
 - 2026-07-31-sops-age-key-mismatch-updatekeys.md
+- 2026-10-07-agentless-git-orientation.md
+- 2026-10-09-forgejo-runner-podman-coredns-troubleshooting.md
+- 2026-10-10-forgejo-runner-declare-403-saga.md
+- 2026-10-10-no-acme-in-tofu-cert-issuer-split.md
+- 2026-10-11-isp-nat-cgnat-gold-test.md
+- 2026-10-15-podman-socket-directory-vs-fileorcreate.md
+- 2026-10-17-cilium-cec-duplicate-resource-name-drop.md
+- 2026-10-17-cilium-gateway-l7-unreachable-from-node-host-netns.md

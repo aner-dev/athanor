@@ -2,7 +2,10 @@
 # podman login/push/pull bypass the broken Gateway HTTP L7 path (identical
 # 8->2 deny with both halves of the world workaround live + Envoy
 # restarted). Shares the dedicated :9443 TLS listener with the UI route via
-# SNI. Clients use registry.athanor.local:9443 until the revert.
+# SNI. Backend is the dedicated Service `forgejo-tls-passthrough`: sharing
+# `forgejo-forgejo-http` with the websecure routes put two identical Cluster
+# names in one CEC and the agent dropped it whole (no listener at all).
+# Clients use registry.athanor.local:9443 until the revert.
 # Revert per odd/tasks/fix-gateway-403.md.
 apiVersion: gateway.networking.k8s.io/v1
 kind: TLSRoute
@@ -22,6 +25,6 @@ spec:
     - backendRefs:
         - group: ""
           kind: Service
-          name: forgejo-forgejo-http
+          name: forgejo-tls-passthrough
           port: 3000
           weight: 1

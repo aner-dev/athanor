@@ -63,6 +63,34 @@ Prior-art reconciliation: Oct-11 session already proved L7-only (SSH L4 healthy)
 - [ ] N1 (P1) — Node-local access standard (ADR-083, Proposed): keep Gateway on LB VIPs (reject hostNetwork mode); node consumes apps via ClusterIP with per-name resolution override + port alignment. For Forgejo: hosts entry `forgejo.athanor.local → 10.43.122.247` + optional Service port `9443 → targetPort http`. CNP host-allowance verified (HTTP 200 from node→ClusterIP:3000). Implementation can ship independently of the Flux deadlock fix.
 - [x] G1 (P0) — F2 Flux deadlock RESOLVED (2026-10-17): PR #42 `eb8bd89` (branch `fix/gateway-403`, single commit `31f9756`) landed the Forgejo readinessProbe `scheme: HTTPS` on `main`. Effect: `HelmRelease/forgejo/forgejo` → `Ready=True (UpgradeSucceeded)` and `layer-05-apps`, stalled on exactly that resource, caught up. The temporary live Deployment patch (declared drift) is now convergent with git. No fresh-session review ran — subagent spawning is denied in this runtime; declared openly in the PR body.
 - [x] C1 (P0) — Cilium 1.20.3 in-cluster validation + landing (2026-10-17, under the scope exception above): PR #43 `cb118fc` (branch `chore/cilium-bump`, one line `tag: "1.20.2" → "1.20.3"`, diff-scoped so the bump never rode inside a `fix/` PR). Premise under test REFUTED — see the refutation section. `cilium-hr` `Ready=True (UpgradeSucceeded)`, agent/operator `v1.20.3`, `cilium-envoy` `v1.38.6`, pods 1/1.
+- [x] CEC-1 (P0) — CEC ingestion root cause PROVEN live (2026-10-17): the agent's CEC
+  reflector (`pkg/ciliumenvoyconfig/k8s_reflector.go:136`) parses `spec.resources` and
+  drops the ENTIRE CEC with a warn when it finds duplicate xDS resource names
+  (`Skipping CiliumEnvoyConfig due to malformed xDS resources`). The live
+  `kube-system/cilium-gateway-internal-gateway` CEC carries `Cluster
+  forgejo:forgejo-forgejo-http:3000` **twice** (byte-identical). Evidence + repro:
+  `odd/tasks/fix-gateway-403-cec-ingestion.md`.
+- [x] CEC-2 (P0) — Discriminators closed (2026-10-17): (a) a minimal scratch CEC is
+  ingested in ~20 s → pipeline healthy, failure is object-specific; (b) a byte-faithful
+  scratch copy of the real CEC is dropped with the duplicate-Cluster warn → content, not
+  identity; (c) the same copy with the duplicate removed is ingested AND produces real
+  Envoy listeners → dedupe is sufficient. Reproduced inside a reversible scratch
+  namespace; zero productive objects touched.
+- [ ] CEC-3 (P0) — Fix direction (needs user decision). The CEC is operator-generated
+  and not hand-editable. Options: (i) break the shared backend across listeners for the
+  internal Gateway (give the `forgejo-tls` lane its own Service name, or move it to a
+  separate Gateway) so no duplicate Cluster is emitted; (ii) revert the F2 lane
+  (`forgejo-tls`) — restores ingestion but re-exposes the original `8->2` deny, so the
+  front door stays 403; (iii) wait for upstream. Decision gates CEC-4.
+- [ ] CEC-4 (P0) — Restore the internal front door. Blocked on CEC-3 AND on the separate
+  `8->2` ingress→world deny (F1-verdict, still open). CEC ingestion alone yields a
+  listener; the deny still returns 403.
+- [ ] CEC-5 (P1) — File the upstream issue (draft ready in
+  `odd/tasks/fix-gateway-403-cec-ingestion.md` §7): duplicate xDS resource name silently
+  drops the whole CEC while `Gateway Programmed=True`. NOT published — user decides.
+  Also ask upstream to confirm the operator-side trigger (two listeners sharing one
+  backend) with a scratch-Gateway repro.
+
 - [x] L1 (P0) — `layer-02-controllers-core` resumed after the bump landed. Resume raced the cached artifact (`eb8bd89`, still 1.20.2) before the source reconcile reached `cb118fc`, but no downgrade occurred: `OCIRepository/cilium-oci-chart` = `1.20.3@sha256:e84f73cc…` and the running images are `v1.20.3`. Downstream then auto-progressed: layers 01→05 all `Ready` at `cb118fc`.
 
 ## Evidence (pre-gathered, Step 0)
@@ -80,6 +108,11 @@ Prior-art reconciliation: Oct-11 session already proved L7-only (SSH L4 healthy)
 - 2026-10-16: F2 implemented in-worktree, no push: TLS-passthrough bypass for Forgejo on dedicated `:9443` (listener + 2 TLSRoutes + backend wildcard Certificate + Forgejo `PROTOCOL=https`/`ROOT_URL`-:9443 + CNP rule-3 pure-L4 + CCNP `:9443` lane + runner daemon/labels on https/:9443). Route: writer trigger fired (10 files), delegation unavailable in this runtime (subagent `permission.rejected` x3 this session) → inline fallback, recorded.
 - 2026-10-17: Cilium 1.20.3 validated in-cluster and LANDED. Two PRs to `forgejo` `main`, both merged: #42 `eb8bd89` (Forgejo readinessProbe `scheme: HTTPS`; closed the Flux deadlock, `layer-05-apps` recovered) and #43 `cb118fc` (Cilium OCI tag `1.20.2 → 1.20.3`, diff-scoped `chore/cilium-bump`). `layer-02` resumed; layers 01→05 all `Ready` at `cb118fc`. The upgrade's premise (CEC ingestion fixed by the patch release) was REFUTED with fresh 1.20.3 evidence — see the refutation section. Repo convention deviation, declared: no fresh-session review ran for either PR (subagent spawning denied in this runtime) and CI could not run for either (runner CrashLoopBackOff, separate track) — both stated in the PR bodies instead of being silently ticked green.
 
+- 2026-10-17 (2): CEC-ingestion investigation (authorized, read-only + reversible scratch
+  experiments). Root cause proven: duplicate `Cluster` resource name in the CEC → agent
+  skips the whole CEC. Bundled in `odd/tasks/fix-gateway-403-cec-ingestion.md`; new tasks
+  CEC-1..CEC-5. No productive object touched; log level unchanged (agent already debug).
+
 ## Refutation: Cilium 1.20.3 does NOT fix CEC ingestion (2026-10-17)
 
 Hypothesis under test (now superseded): the `internal-gateway` CEC never reaching Envoy would be fixed by a Cilium patch release (1.20.3 / upstream PR #48785 candidate). Tested DIRECTLY on the cluster: `layer-02-controllers-core` suspended, `OCIRepository` tag patched to `1.20.3`, source reconciled, `HelmRelease/cilium-hr` upgraded (helm revision 188, chart `cilium@1.20.3+e84f73cc9edc`). Result: **UNCHANGED**.
@@ -93,6 +126,37 @@ Fresh evidence on 1.20.3 (agent `cilium-9nggj`):
 - Not a warm-up artifact: the upgrade restarted agent + envoy, and annotating the CEC (watch event) had already failed to help in the prior session.
 
 Consequence: the `403 Access denied` chain and this ingestion failure are NOT the same defect, and 1.20.3 is not its fix. CEC-ingestion diagnosis stays OPEN, unstarted, and needs its own authorization.
+
+## CEC ingestion root cause (PROVEN live 2026-10-17)
+
+The `internal-gateway` CEC never materialises because the agent **rejects the whole CEC**:
+
+- `pkg/ciliumenvoyconfig/k8s_reflector.go:136` parses `spec.resources`; on a parse error it
+  logs `Skipping CiliumEnvoyConfig due to malformed xDS resources` and never upserts the
+  object. The error here is `duplicate Cluster name "<ns>/<cec>/forgejo:forgejo-forgejo-http:3000"`.
+- The live CEC contains that Cluster resource **twice** (byte-identical). One duplicated
+  name costs the Gateway every listener, not just that cluster.
+- Confirmed live: `cilium-dbg statedb` `ciliumenvoyconfigs` lists only the external CEC;
+  `cilium-dbg envoy admin config_dump` has zero `internal-gateway` references;
+  `Gateway/cilium-internal-gateway` is still `Programmed=True` (operator status, not a signal).
+
+Discriminators (all reversible, scratch namespace only): minimal scratch CEC ingested →
+pipeline fine; faithful copy of the real CEC dropped with the duplicate warning → content;
+same copy with the duplicate removed ingested AND materialising Envoy listeners → dedupe
+suffices. Trigger (evidence-based inference, not isolated-reproduced): four routes on
+`internal-gateway` resolve to the same backend across two listeners (`websecure` 443
+terminate + the F2 `forgejo-tls` 9443 passthrough); the operator emits the Cluster once
+per listener. The `forgejo-tls` listener is the F2 workaround (`a53d0e6`, 2026-10-16) and
+the CEC was regenerated `2026-10-17T14:28:49Z`, consistent with F2 being the regression
+that turned the earlier `8->2` deny (listener present) into a total blackout (no listener).
+Full bundle + upstream issue draft: `odd/tasks/fix-gateway-403-cec-ingestion.md`.
+
+Engram mirror: **PENDING** (2026-10-17). `mem_save` rejects the session project
+`homelab` — the MCP resolves project from its own cwd and reports
+`ambiguous_project` with only unrelated repos (`pkm`,
+`sysadmin.feat-herdr-sessionizer-standard`). Same for a fresh `recovery_token`.
+Local tracker is preserved and authoritative; resync the mirror once the MCP cwd
+points at the repo or a repo-level `.engram/config.json` exists.
 
 ## Next step (updated 2026-10-17)
 

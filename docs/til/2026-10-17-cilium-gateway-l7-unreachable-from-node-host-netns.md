@@ -64,3 +64,30 @@ Verified for Forgejo: `forgejo-forgejo-http` ClusterIP `10.43.122.247:3000` (HTT
 - `docs/guides/gateway-49297-world-workaround.md` — F2 TLS-passthrough lane and Gap 2/3/4.
 - `odd/tasks/fix-gateway-403.md` — SSOT for live state and revert order.
 - Upstream: `cilium/cilium#49297` (ingress→world 8→2 deny), `cilium/cilium#45913` (passthrough on non-standard port, fixed in 1.20).
+
+## CORRECTION (2026-10-17, later the same day) — the node DOES reach this Gateway's L7 listeners
+
+The table above was measured while `CiliumEnvoyConfig/kube-system/cilium-gateway-internal-gateway`
+was being **dropped whole** by the agent (duplicate xDS resource name — see
+`2026-10-17-cilium-cec-duplicate-resource-name-drop.md`). With no CEC ingested there was no
+Envoy listener and the VIP's L7 ports were dead **for every client**, not just for the node.
+The "no ARP entry from the host" observation was a symptom of that blackout, not of a
+host-namespace limitation.
+
+Measured again from this same node host netns after the CEC fix landed (`7e8eacf`):
+
+| Path from node host netns | Result |
+|---|---|
+| `192.168.100.241:443` with `--resolve forgejo.athanor.local` | `HTTP/2 403`, `server: envoy`, body `Access denied`, in 2.5 ms |
+| `192.168.100.241:9443` (the F2 passthrough lane) | TCP connect + ClientHello, then RST |
+| `192.168.100.241:2222` | full SSH handshake |
+
+That `403` is an **Envoy** response, so the packet demonstrably reached the L7 frontend from
+the host namespace. Revised rule of thumb: *the node can reach the Gateway's L7 listeners;
+during the blackout those listeners simply did not exist.* The `403` is the separate
+`#49297` deny, and it hits **every** client identity — node (`host`), a pod, and even a pod
+the CNP explicitly allows — see `odd/tasks/fix-gateway-403.md` (CEC-7-verdict).
+
+Consequence for ADR-083: its "the node cannot reach the Gateway L7 by construction" premise
+is falsified. Consuming apps via ClusterIP may still be a sound standard (no hairpin, no VIP
+dependency), but it should stand on its own merits rather than on that premise.

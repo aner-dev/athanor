@@ -212,7 +212,11 @@ Prior-art reconciliation: Oct-11 session already proved L7-only (SSH L4 healthy)
   so nothing new needs filing — but the evidence below is worth a comment on it.
 - [ ] CEC-5 (P1) — File the upstream issue (draft ready in
   `odd/tasks/fix-gateway-403-cec-ingestion.md` §7): duplicate xDS resource name silently
-  drops the whole CEC while `Gateway Programmed=True`. NOT published — user decides.
+  drops the whole CEC while `Gateway Programmed=True`. NOT published — user decides; the final
+  paste-ready text is draft B in `odd/tasks/fix-gateway-403-upstream-drafts.md`, which also
+  carries draft A, a comment for #49297 with the identity-independence, the
+  passthrough-does-not-bypass mechanism and the "denied above the datapath" signature. Both are
+  unpasted: the human publishes, then records the URLs here.
   Also ask upstream to confirm the operator-side trigger (two listeners sharing one
   backend) with a scratch-Gateway repro.
 - [ ] CEC-4 (P0) — Restore the internal front door. Blocked on the separate `8->2`

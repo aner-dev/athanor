@@ -9,6 +9,8 @@ zone, covered by the existing `*.athanor.dedyn.io` wildcard certificate. Zero co
 decided 2026-10-17 (see L7).
 **Branch:** `feat/portfolio-site`. Worktree is created by the human (agents never run
 `wt`/`git worktree`). This file must land on `main` before the worktree branches from it.
+**Language:** English for all site content (S11). The CV may be bilingual and is a separate
+artifact, out of scope here.
 **Delivery:** ask-on-risk. Forecast ~1350 authored changed lines (see Forecast), so a chain
 strategy must be chosen before the first slice boundary. Chain strategy: **PENDING user
 decision at the T3 boundary** (`stacked-to-main` vs `feature-branch-chain`).
@@ -57,6 +59,17 @@ T1 stays inline (single-line fix + verification).
   data-engineering experience and no professional DevOps/SRE tenure. The site must not imply
   otherwise. The claim is *demonstrable capability*, not seniority; the CV stays truthful.
   Inflation detected in an interview costs the opportunity outright.
+- **S11 (language: English).** Decided 2026-10-17 (L11). All site content is written in English,
+  because English is the working language of the field and the one a recruiter screening for
+  international remote roles reads — which is the author's stated direction. The CV is a separate
+  artifact and may be bilingual; that does not add a language axis to this plan.
+- **S12 (there IS a first publishable cut, and it is mandatory).** The site must be publicly
+  reachable and useful as soon as T4 lands and the landing page exists; everything after is bonus
+  and is cut without guilt. Rationale: this plan's stated failure mode is building the platform
+  instead of the portfolio (L8), and a ten-task plan with no stopping rule contradicts that.
+  Concretely, the first cut publishes `/`, `/about`, `/architecture`, `/projects` and `/colophon`.
+  `/decisions`, `/incidents`, `/writing`, `/status` and the T8 API are follow-on. `/cv` is deferred
+  entirely until the CV artifact exists.
 - **OUT:** exposing Forgejo or Headscale publicly (rejected: no hiring upside, real attack
   surface); freelancing lead-gen features (pricing, booking, testimonials); CMS, DB-backed
   editing, comments, cookie analytics; a paid custom domain (deferred, see L7).
@@ -76,7 +89,7 @@ The route map is normative for T3/T9. It also states which page justifies which 
 | Route | Audience | Content | Source | Justifies |
 |---|---|---|---|---|
 | `/` | Recruiter (30s) | name, target role, 4 proof bullets **with numbers** (85 ADRs, 43 TILs, 10 apps, single node), CV CTA, availability, both funnels | synthesis | S8 |
-| `/cv` | Recruiter | PDF + print-friendly HTML from one source | CV in YAML | — |
+| `/cv` | Recruiter | PDF + print-friendly HTML from one source — **DEFERRED**: lands only once the CV artifact exists, so it is not part of the first publishable cut (S12) | CV in YAML | — |
 | `/architecture` | Engineer | flagship case study: single-node constraint, 5 Flux layers, zero-trust Cilium, exposure model, secrets, storage + diagrams | ADRs | — |
 | `/decisions` | Engineer | the ADR corpus, navigable and searchable | curated ADRs + **T8 API** | T8 |
 | `/incidents` | SRE | real postmortems: timeline, impact, root cause, action items | `docs/til/` | — |
@@ -133,7 +146,14 @@ reasoning becomes visible to a reader instead of staying buried in an ADR.
   or registrar forwarding, with the mail path independent of the site's hosting IP; (h) the
   **identity consistency rule** — the public handle and the legal name must appear consistently
   across the site, LinkedIn and GitHub, because verification practice treats unexplained
-  mismatches as friction.
+  mismatches as friction; (i) the **redaction enforcement mechanism** — decide WHERE the allow/deny
+  list is applied, and pick the design that cannot leak: the published corpus is materialized as a
+  build-time subset and NOTHING downstream ever sees the full internal corpus. Concretely, T8's
+  sqlite index must be built FROM the published subset so there is nothing to filter at runtime;
+  two independent enforcement points that can diverge is exactly the failure this avoids;
+  (j) the **indexing/metadata decision** — whether the site should be findable when someone
+  searches the author's name is a different question from ranking for "DevOps", and it drives
+  `robots.txt`, `sitemap.xml` and canonical URLs. Decide it explicitly rather than by default.
   Evidence shape worth holding onto while writing: the site is a CONVERSION asset for a reader who
   already arrived, NOT a discovery channel. So Open Graph tags and clear identity outrank keyword
   SEO, and SEO is not worth optimizing for.
@@ -162,8 +182,18 @@ reasoning becomes visible to a reader instead of staying buried in an ADR.
   external axis), `design-cilium-policy`. HelmRelease/Deployment + Service + HTTPRoute on the
   external gateway for `portfolio.athanor.dedyn.io`; namespace gets
   `athanor.io/gateway: external`; CNP authored; labels only in the Kustomization (ADR-045).
+  **Two designs this task owns that the first draft missed.** (1) *Artifact shared fate*: the
+  Forgejo registry and the runners run on the SAME single node that serves the site, so losing the
+  node loses the site AND the ability to rebuild or redeploy it. S2 covers monitoring only. State
+  the recovery path explicitly and test it, or record the residual gap honestly. (2) *Edge and
+  abuse*: the site is served from a residential connection with no CDN, so the real p95 is decided
+  by the uplink UPLOAD bandwidth — measure it, do not assume — and a trivial flood saturates the
+  uplink and takes down the whole household's internet, not just the site. Decide the mitigations
+  (edge rate limiting, timeouts, response size caps) and write the honest failure statement.
   Checks: L1–L4 locally; Flux reconciled; HTTPS reachable from outside with a valid cert;
-  internal-only paths still denied; the perimeter label is the only thing that widened.
+  internal-only paths still denied; the perimeter label is the only thing that widened; the
+  recovery path stated and tested or the gap recorded; uplink bandwidth measured and the abuse
+  mitigations decided.
 
 - [ ] **T5 — Observability core for the site.** Route: delegated. Metrics scraped, Grafana
   dashboard, and an SLO document defining SLIs (availability, p95 TTFB, error rate) with
@@ -377,5 +407,23 @@ the delivery budget, a chain strategy is required before the T3 slice boundary.
   Domain note added here: `aner.dev` is registrable ($8.75 → **$12.87**, HSTS-preloaded) alongside
   `athanor.fyi` ($5.66 flat), so a personal-handle domain and a platform domain are both available.
   The paid domain remains deferred and gates no task.
+- **L11 — Adversarial audit of this plan, 2026-10-17.** The user asked whether anything remained
+  unanalyzed. Eight gaps were found, two of them defects in this document:
+  (1) the site language was never decided; (2) T9's content is the only part that cannot be
+  delegated to an agent, so it is the CRITICAL PATH, not a cheap task; (3) no cut line existed;
+  (4) T9 required `/cv` while the scope defers the CV, so T9 could not close; (5) the redaction
+  mechanism was never designed and T8's runtime filtering was a leak surface; (6) artifact shared
+  fate was unanalyzed; (7) residential uplink physics and abuse were untouched; (8) the
+  name-discoverability nuance was glossed.
+  Resolutions: **English** chosen for the site (S11); a first publishable cut defined (S12); `/cv`
+  marked DEFERRED in the route map; T2 gained (i) redaction enforcement and (j) the indexing
+  decision; T4 gained the recovery path and the edge/abuse designs.
+  Still open by nature: (2) content authorship belongs to the author — agents can extract raw
+  material and structure drafts, but the voice does not delegate; (7) the uplink measurement needs
+  the author's network.
+  Process note, recorded because it is the lesson: an architecture-first plan can be internally
+  consistent and still be missing the decisions that determine whether it can be FINISHED. This
+  audit was triggered by the user's challenge, not by our own process. A plan review should include
+  a "what did we never decide" pass by default.
 - Next step: T1 (unblock and verify the public path), after the human creates the
   `feat/portfolio-site` worktree. Chain strategy decision due at the T3 boundary.

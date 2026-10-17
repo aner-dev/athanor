@@ -90,7 +90,20 @@ proving them against RustFS, never improvised from upstream docs mid-task.
   ```
 
   Then write the pair to OpenBao with `bao kv patch` — never `put`, the entry
-  holds the app's other secrets — and let ESO resync.
+  holds the app's other secrets — and let ESO resync. The path form differs per
+  client and it WILL bite (observed 2026-10-17, bare `404`):
+
+  - ESO `remoteRef.key` wants the full API path INCLUDING `data/`:
+    `secret/data/k8s/<ns>/<app>`.
+  - `bao kv` wants mount + logical path, WITHOUT `data/` — it inserts that
+    segment itself: `bao kv patch secret/k8s/<ns>/<app> key=value`. Feeding it the
+    ESO form doubles the segment:
+    `404 ... /v1/secret/data/data/k8s/<ns>/<app>`.
+
+  `patch` also needs a live OpenBao session (`kubectl port-forward -n openbao
+  svc/openbao-openbao 8200:8200` plus a token); without it the failure is
+  `connection refused`, which is NOT a path problem — order the checks: refused =
+  transport, 404 = path, 403 = token/policy.
 - Per-app credentials: the live layout is `secret/data/k8s/<ns>/<app>` (every
   ExternalSecret in this repo). ADR-035 mandates
   `secret/data/rustfs/credentials/<app>-backup`, a path that appears in ZERO
@@ -133,8 +146,16 @@ proving them against RustFS, never improvised from upstream docs mid-task.
     "https://github.com/rustfs/cli/releases/download/$V/rustfs-cli-linux-amd64-$V.tar.gz"
   tar -xzf /tmp/rc.tgz -C /tmp && install -m755 /tmp/rc ~/.local/bin/rc
   rc alias set rustfs http://127.0.0.1:9000 <ADMIN-AK> <ADMIN-SK>  # port-forward first
-  rc --version && rc admin info cluster rustfs                     # smoke
+  rc --version && rc admin capabilities rustfs                     # smoke
   ```
+
+- Command health as of 2026-10-17 (`rc 0.1.36` vs server
+  `rustfs/rustfs:1.0.0-beta.1`): `admin user add|list` and
+  `policy create|attach` VERIFIED working. `rc admin info cluster` FAILS with
+  `JSON error: missing field 'info' at line 1 column 1590` — client/server schema
+  skew, not a setup or auth problem (the request lands, the body comes back).
+  Smoke with `rc admin capabilities <alias>` (the vendor's own pre-automation
+  gate) or `rc admin user list <alias>/` instead.
 
   `mc` (MinIO client) may be present on a host but is NOT the supported admin
   path here: `rc admin` uses the RustFS admin API, and whether RustFS honours

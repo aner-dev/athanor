@@ -67,9 +67,52 @@ Prior-art reconciliation: Oct-11 session already proved L7-only (SSH L4 healthy)
   end while having **no** CEC entries at all. Also adds `host` to CNP rule 3, required for
   node-local clients because this workstation IS `athanor-node-01`. Verify post-merge:
   `curl -k https://forgejo.athanor.local:9443/` from the node AND from a LAN device, plus
-  `podman login registry.athanor.local:9443`. IMPLEMENTED + validated locally (`kustomize
-  build` green, targeted `kubeconform` valid, Gateway renders `9443/protocol: TCP`); NOT
-  merged, NOT yet verified live.
+  `podman login registry.athanor.local:9443`.
+- [x] F3-verified (P0) — MERGED (`f31f3e44`) + VERIFIED LIVE (2026-10-17). Flux applied all
+  five layers at `main@f31f3e44` after a manual `flux reconcile` (the GitRepo webhook still
+  does not fire on merges). Evidence:
+  - `internal-gateway` listener `forgejo-tls` is now `protocol: TCP`, port 9443,
+    `attachedRoutes: 1`, with `ResolvedRefs` / `Accepted` / `Programmed` all `True`.
+  - **Node-local client, the case that used to fail:** `curl -k
+    https://forgejo.athanor.local:9443/` → `HTTP/2 200` with real Forgejo HTML, 3.4 ms.
+  - Registry lane: `https://registry.athanor.local:9443/v2/` → `HTTP/2 401` (the healthy
+    anonymous answer) instead of the old TCP reset.
+  - Cert end-to-end: Forgejo serves `CN=athanor.local`, issuer `Athanor Homelab Intermediate
+    CA`, valid 2026-10-17 → 2026-11-16 (no Envoy termination involved).
+  - **Structural proof that Envoy left the path:** the CEC now has **9 Clusters** (was 10 —
+    `forgejo:forgejo-tls-passthrough:3000` is gone) and its listeners carry only two
+    `http_connection_manager` chains with **empty `serverNames`**; the two SNI-matched
+    `tcp_proxy` chains of F2 no longer exist. The duplicate-Cluster class of bug is now
+    structurally impossible for this lane.
+  - In-cluster consumer control: a pod carrying the runner's labels (so `forgejo-runner-cnp`
+    applies) reaches the VIP:9443 → `200`. No egress gap: Cilium evaluates the DNAT'ed
+    backend port (3000), which that policy already allows.
+  - Unchanged, as expected: `:443` still `403` and a non-matching host still `404` — the L7
+    path is untouched and the remaining fix is upstream.
+  - ssh lane survived the Gateway rewrite: `Programmed=True`, `attachedRoutes: 2`, and a real
+    `ssh -p 2222 git@…` still completes the handshake (`Permission denied (publickey)`).
+- [ ] RUN-1 (P0, separate defect — NOT caused by F2/F3) — `forgejo-runner` has been in
+  `CrashLoopBackOff` for ~7h41m (92 restarts): `fail to invoke Declare: internal: 400 Bad
+  Request`. Root cause VERIFIED and it is a protocol mismatch, not networking: F2 made Forgejo
+  serve **TLS on :3000**, while the live runner asks for `--url=http://…:3000/`. Probes from a
+  pod in that namespace: `http://<clusterIP>:3000/api/healthz` → `400` with body `Client sent
+  an HTTP request to an HTTPS server.`; `https://<clusterIP>:3000/…` → `200`; through the new
+  lane → `200`. The runner uses the ClusterIP (not the gateway), so it was never a victim of
+  #49297.
+  Config surface is inconsistent and needs a proper look before anything is touched: git's
+  `apps/forgejo-runner/base/helm-release.yaml` already declares the working
+  `--url=https://forgejo-forgejo-http.forgejo.svc.cluster.local:3000/` (since `a53d0e6`), the
+  live HelmRelease declares `--url=https://forgejo.athanor.local/` (no port → that would hit
+  the still-broken `:443`), and the live Deployment still runs the pre-F2
+  `--url=http://…:3000/`. Helm release `v14` dates from 2026-10-10 while `forgejo-runner-hr`
+  reports `Ready=True / Released=True`, so the runner's Helm path has not produced an upgrade
+  since before F2. Investigate the Helm/Flux side (patch source, revision, drift) before
+  editing any value.
+- [ ] DRIFT-1 (P2) — Cluster-only orphan: the `ssh` listener has **two** attached TCPRoutes,
+  both pointing at `forgejo-forgejo-ssh:2222` — `forgejo-tcp-ssh` (5d, in git) and
+  `forgejo-ssh` (40d, **not in the repo**). Harmless today but it is undetected declarative
+  drift on a productive Gateway listener; confirm its origin (older chart release?) and retire
+  it deliberately.
 - [x] D1 (P1) — Durable workaround record: `docs/guides/gateway-49297-world-workaround.md` (world-only-because-upstream, per-workload risk table for all 9 CNPs, revert pointer). Done 2026-10-16 in-worktree. Tracker stays SSOT for live state; the guide is the record that survives the branch.
 - [x] W1 (P1) — Upstream watcher: `scripts/check-upstream-49297.sh` + `mise run upstream:cilium-49297` reporting issue state AND local Cilium version. Done 2026-10-16, verified live (`state: open`, local `1.20.2`). Reports only — the revert decision stays human per the standing revert order (needs post-revert curl green). NOTE: `mise tasks ls` cannot load in sandboxed shells (pre-existing: `TF_VAR_age_private_key` reads an age key outside the sandbox XDG); TOML validity confirmed with python tomllib.
 - [x] W2 (P1) — Cron automation: `--cron` mode (quiet unless open→closed transition or API error) + state file + weekly crontab line against the long-lived `~/workspaces/homelab` checkout (never a worktree). Done 2026-10-16, fixture-tested (alert-once on transition, silent steady weeks). Workstation cron, not in-cluster: the alert must survive the gateway being broken.

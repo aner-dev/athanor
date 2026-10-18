@@ -1,6 +1,6 @@
 ---
 name: tea-core
-description: "Trigger: tea, forgejo CLI, gitea CLI, login, XDG_CONFIG_HOME, codeberg, athanor, tea api. Log in, select the target instance, and run read-only tea commands with the correct global flags and output formats."
+description: "Trigger: tea, forgejo CLI, gitea CLI, login, XDG_CONFIG_HOME, codeberg, tea-forgejo, ClusterIP port-forward, tea api. Log in, select the target instance, and run read-only tea commands with the correct global flags and output formats."
 license: Apache-2.0
 metadata:
   author: aner
@@ -30,11 +30,23 @@ create/edit/close/merge).
   points elsewhere, `tea` sees zero logins. Prefix every invocation:
   `XDG_CONFIG_HOME=/home/aner/.config tea ...`. Without the prefix, `tea
   logins list` comes back empty even though the logins exist.
-- **Pass `--login` whenever the target is not the default.** Known logins
-  (`tea logins list`): `athanor` (default, `https://forgejo.athanor.local`),
-  `local` (`http://localhost:3000`), `codeberg` (`https://codeberg.org`).
-  Bare commands hit the default (`athanor`); anything else needs
-  `--login local` or `--login codeberg` explicitly.
+- **There is no `athanor` login and no default login — always pass `--login`.**
+  `tea logins list` shows exactly two logins, both `DEFAULT false`:
+
+  | Login | URL | User |
+  |---|---|---|
+  | `codeberg` | `https://codeberg.org` | `aner` |
+  | `local` | `https://localhost:3000` | `forgejo_admin` |
+
+  Because nothing is default, a bare command falls back to the *mirror*:
+  `NOTE: no login matched this repository, falling back to login 'codeberg' in
+  non-interactive mode.` Always pass `--login local` (Forgejo) or `--login
+  codeberg` explicitly, and reach Forgejo through `scripts/tea-forgejo.sh`
+  (Execution Steps §10), which injects the right flags for you.
+- **The `:443` front door answers 403 — do not mint a login for it.**
+  `https://forgejo.athanor.local` is served by the Gateway's Envoy, which denies
+  the upstream hop (upstream `cilium/cilium#49297`). That is why no login points
+  at the cluster. Use the ClusterIP wrapper instead of inventing a login.
 - **`forgejo` remote is canonical for push/PRs.** `git remote -v` shows
   `forgejo` (Forgejo, canonical), plus `github`, `github-backup`, and `origin`
   (Codeberg) — those three are mirrors, never feature-work destinations. Push
@@ -44,27 +56,41 @@ create/edit/close/merge).
   `tea milestones`. Prefer plural forms (`tea <plural> <subcommand> -h`,
   e.g. `tea pulls create -h`); singular aliases resolve help but scripts use
   the plural for consistency.
-- **Token redaction.** Print login *names* only (`athanor`, `local`,
-  `codeberg`). Never print token values, never `grep` secrets out of
-  `$XDG_CONFIG_HOME/tea`, never paste tokens into PR bodies or logs.
+- **Never print a credential, and never dereference one.** `tea` keeps its
+  access token in `$XDG_CONFIG_HOME/tea/config.yml`: never `cat`, `echo`, or
+  `grep` that file, and never paste its contents into a PR body, an issue, a
+  TIL, or a skill. Print login *names* only (today: `codeberg`, `local`). Every
+  example in this repo uses placeholders (`<token>`, `<uuid>`, `<run-id>`,
+  `<owner>/<name>`) — never a real token, runner UUID, `RUNNER_TOKEN`, or UID.
+  Verify by **effect** (health endpoint, HTTP status, the consumer's log), never
+  by reading the artifact.
+- **Live API objects are covered by that rule too, not just files.** A
+  Kubernetes `Secret` is not exempt for living in the API instead of on disk:
+  `-o jsonpath='{.data}'` and `-o custom-columns='KEYS:.data'` **dereference the
+  map and print the values**. Key *names* only, via
+  `-o go-template='{{range $k,$v := .data}}{{$k}}{{"\n"}}{{end}}'`. On
+  2026-10-18 a `custom-columns='KEYS:.data'` call wrote Forgejo's TLS private key
+  into a session transcript, forcing a certificate reissue.
 
 ## Decision Gates
 
 | Need | Decision | Command |
 |---|---|---|
-| Which instance am I talking to? | Default `athanor` unless `--login` says otherwise | `tea logins list` |
+| Which instance am I talking to? | There is **no** default: bare commands fall back to `codeberg`. Always pass `--login` | `tea logins list` |
+| Need Forgejo from this machine | `scripts/tea-forgejo.sh <same args as tea>` — ClusterIP port-forward + `--login local --repo` | See Execution Steps §10 |
+| Bare command hit `codeberg` unexpectedly | Expected — no login matches the repo and none is default | `scripts/tea-forgejo.sh` |
 | Read-only list in scripts | `--limit` + `-o simple` (or `csv`/`tsv`/`yaml`/`json`) | `tea issues list --limit 5 -o simple` |
 | Wrong repo resolved from `$PWD` | Pin it: `--repo owner/name` or `--remote forgejo` | `tea pulls list --repo <owner>/<name>` |
 | Endpoint `tea` has no subcommand for | `tea api` with `{owner}`/`{repo}` placeholders | See Execution Steps §5 |
 | Auth broke (403/401) | Check login status, not the token value | `tea logins status` (names only) |
-| No login matches repo / `localhost` refused | Revive `local`: forward in-cluster Forgejo to :3000, pin `--login local --repo` | See Execution Steps §10 |
 | Cut/tag a release with files | `--tag` + repeatable `--asset`, notes via `--note-file` | `tea releases create v1.2.0 --note-file notes.md -a dist/app.tar.gz` |
 | CI broke on Forgejo | Filter runs, then read the job log | `tea actions runs list --status failure --branch main`, `tea actions runs logs <id>` |
 
 ## Execution Steps
 
 1. **Export and verify.** `export XDG_CONFIG_HOME=/home/aner/.config`, then
-   `tea logins list` — `athanor` must show as default.
+   `tea logins list` — expect exactly `codeberg` and `local`, both non-default,
+   and **no `athanor`**. Anything else is a login you added yourself.
 2. **List with paging and format.** Every list takes `--page`/`--limit`
    (`--lm` alias) and `--output`/`-o` (`simple`, `table`, `csv`, `tsv`,
    `yaml`, `json`):
@@ -105,14 +131,47 @@ create/edit/close/merge).
    needs an in-progress job); cancel: `tea actions runs delete <run-id>`.
 9. **Shape JSON with jq.** Prefer `tea ... -o json | jq ...` over scraping
    human tables in scripts (`jq` pinned in `mise.toml`).
-10. **Recover a dead login.** When `--remote forgejo` matches nothing (falls
-    back to another login) or `http://localhost:3000` refuses: the `local`
-    login needs a live listener, and Forgejo runs in-cluster. Revive it:
-    `kubectl port-forward -n forgejo svc/forgejo-forgejo-http 3000:3000 &`,
-    verify with `tea pulls list --login local --repo forgejo_admin/athanor
-    --limit 1 -o simple`, then scope every command with `--login local
-    --repo <owner>/<name>` (`--remote forgejo` never resolves without a
-    matching login). Tear down the forward when done.
+10. **Reach Forgejo from this machine.** The `:443` front door
+    (`https://forgejo.athanor.local`) answers **403 from the Gateway's Envoy**
+    (upstream `cilium/cilium#49297`), so nothing routes to the cluster through
+    it. The supported path is `scripts/tea-forgejo.sh`: it ensures a
+    port-forward to the in-cluster Forgejo ClusterIP, health-gates on
+    `https://localhost:3000/api/healthz`, injects `--login local` and
+    `--repo <slug>` **only where the resolved leaf subcommand declares them**,
+    then `exec`s `tea`. Use it exactly like `tea`:
+
+    ```sh
+    scripts/tea-forgejo.sh pulls list --limit 1 -o simple
+    ```
+
+    `~/.local/bin/tea-forgejo` is a PATH shim for the same script. Because it
+    rides the ClusterIP, it keeps working after the temporary `:9443` bypass
+    lane is reverted — prefer it over minting a login against a listener that
+    is scheduled to disappear. `--remote forgejo` never resolves without a
+    matching login, so pass `--repo <owner>/<name>` explicitly.
+
+    Injection is conditional, and that matters for a few commands. `tea`
+    declares `--login`/`--repo` **per leaf subcommand**, so the wrapper resolves
+    the subcommand path and injects each flag only where that leaf declares it.
+    `tea runners list` is the counterexample that forced this: it declares
+    neither flag, so injecting them failed with `flag provided but not defined:
+    -login`. `runners`, `keys`, `whoami`, `logins`, and bare parents such as
+    `tea actions secrets` therefore get **no** flags and fall back to tea's
+    *default* login. Nothing is default on this machine, so they target the
+    `codeberg` mirror and the command fails (`tea-forgejo runners list` exits
+    non-zero); the wrapper warns on stderr rather than leaving you to guess.
+    Reaching Forgejo with one of those means `tea logins default local` (a
+    machine-global change) or calling `tea` directly with explicit flags.
+
+    If you must hand-roll the forward, keep it pid-based:
+
+    ```sh
+    setsid kubectl port-forward -n forgejo svc/forgejo-forgejo-http 3000:3000 &
+    echo $! >/tmp/tea-forgejo-pf.pid
+    ```
+
+    Never `pkill -f 'kubectl port-forward'`: the pattern also matches the
+    invoking shell's own command line and kills it.
 
 ## Output Contract
 
@@ -124,6 +183,10 @@ remote; the exact command run (tokens redacted); list output in the requested
 
 - `tea --help`, `tea <plural> <subcommand> -h` (canonical flag source,
   tea 0.16.0; nested `--help` does not resolve, use `-h`).
+- `scripts/tea-forgejo.sh` — ClusterIP access wrapper; the supported way to
+  reach Forgejo from this machine while `:443` is broken.
+- `docs/til/2026-10-18-tea-forgejo-clusterip-access.md` — why the wrapper
+  exists and its three non-obvious gotchas.
 - deevus/tea-skills — upstream tea skill, read once for command coverage.
 - pkulik0/gitea-skill — upstream Gitea skill, read once for API patterns.
 - `docs/conventions/forgejo-pr-body.md` — PR body enforcement (consumer).

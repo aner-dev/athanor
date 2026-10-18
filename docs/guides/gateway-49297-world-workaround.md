@@ -119,6 +119,26 @@ ls ~/.config/containers/certs.d/forgejo.athanor.local:9443/ca.crt
 curl -k https://forgejo.athanor.local:9443/; podman login registry.athanor.local:9443
 ```
 
+## What this means for agents (tea + registry)
+
+Both agent-side clients break the same way during this outage — and neither
+breakage is an auth problem, so do not mint logins or tokens to "fix" it:
+
+- **`tea` has no login that reaches the cluster.** `tea logins list` shows only
+  `codeberg` and `local`; there is no `athanor` login, and the `:443` HTTPRoutes
+  described above are exactly what answers the `403 Access denied`. Reach Forgejo
+  with `scripts/tea-forgejo.sh`: it ensures a port-forward to the in-cluster
+  Forgejo ClusterIP, health-gates on `https://localhost:3000/api/healthz`, and
+  injects `--login local --repo <slug>` after the subcommand. Because it rides
+  the ClusterIP rather than this lane, it keeps working after the revert.
+- **The registry follows the same split.** `.agents/skills/forgejo-registry`
+  already owns the access matrix (canonical `registry.athanor.local` when the
+  gateway is healthy; in-cluster Service DNS or a `localhost:3000` forward when
+  it is not). Use that skill instead of inventing another hostname here.
+
+Agent doctrine: `docs/guides/tea-agent-skills.md` §5 and
+`docs/til/2026-10-18-tea-forgejo-clusterip-access.md`.
+
 ## Watching upstream
 
 `scripts/check-upstream-49297.sh` (also `mise run upstream:cilium-49297`)

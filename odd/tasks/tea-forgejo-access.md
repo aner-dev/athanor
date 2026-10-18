@@ -147,6 +147,17 @@ evidencia medida** — sin writers paralelos y sin recortar ningún check.
 ## Delivery strategy
 - Estrategia: `ask-on-risk` (default). Forecast: tracker + script portado + 2 skills +
   2 guías + TIL — estimado por debajo de 400 líneas autoradas; forma single-PR esperada.
+- **Decisión del usuario (2026-10-18):** un solo PR, sin chaining. Los GATEs L2/L3 rojos por
+  causas preexistentes (E2) se abren **documentados**, no se arreglan acá: CI y el runner se
+  arreglan en otro worktree. El usuario mergea igual. Estrategia efectiva: single-PR con
+  `size:exception` de facto (651+ insertions), aceptada explícitamente por el usuario.
+- La doctrina de gates del repo es **scoped-gate** (`PULL_REQUEST_TEMPLATE.md`): "absolute
+  green not required on known-red base, zero NEW failures vs baseline required". E2 queda
+  cubierto por esa doctrina con evidencia medida (cero fallas NUEVAS).
+- **E1 se pliega en este mismo PR** pese a ser un concern distinto: `AGENTS.md` prohíbe
+  cambiar de rama en el worktree provisto y correr comandos de worktree, así que no había
+  forma de abrir una rama separada sin violar una regla dura. Va en su propio commit,
+  etiquetado y explicado en el cuerpo del PR.
 - Push, PR y merge son decisiones del usuario bajo política ordinaria del repo.
 
 ## Execution model
@@ -196,6 +207,18 @@ evidencia medida** — sin writers paralelos y sin recortar ningún check.
   `risk: high` (`executable_mode`, `process_boundary`, `shell_source`), 8 paths / 624 líneas,
   `review_due: true` (`high_risk`) ⇒ **registrado, no ejecutado**: RDD `off` (clone_local) y el
   switch es del usuario.
+
+### Re-corrida post-edit (2026-10-18, tras el fix de E1 en `opencode.json`)
+Ejecutada porque el commit `0b33c98` cambió un archivo **después** de la corrida original, y
+un resultado de gate viejo no es evidencia del árbol actual.
+- `mise exec -- scripts/validate-yaml.sh` → exit **0** (SIGNAL, report-only) ✓
+- `mise exec -- scripts/validate-kustomize.sh` → exit **1**, `PASS: 133 | FAIL: 8` — idéntico
+  a la corrida pre-edit ✓
+- `mise exec -- scripts/validate-kubeconform.sh` → exit **1**, mismos 3 FAIL de overlay ✓
+- `git diff --quiet c2dd15f..HEAD -- apps infrastructure clusters` → exit **0**
+  (inputs byte-idénticos a la base) ⇒ **cero fallas NUEVAS vs baseline** ✓
+- `python3 -c "json.load(open('opencode.json'))"` → JSON OK; 0 `muse-spark`; 23
+  `glm-5.3-flash` ✓
 
 ## Rollback
 - Script: `git checkout -- scripts/tea-forgejo.sh`; shim: restaurar desde
@@ -272,9 +295,17 @@ evidencia medida** — sin writers paralelos y sin recortar ningún check.
   `validate-yaml.sh` exit 0 (SIGNAL). `validate-kustomize.sh` exit 1 y
   `validate-kubeconform.sh` exit 1 con fallas **preexistentes** (E2). Spot check vivo del
   wrapper re-ejecutado: PASS. Detalle en "Verification results".
+- 2026-10-18 (cierre de E1, ruta: **inline**, un solo archivo mecánico y ya entendido — sin
+  trigger de delegación): `opencode.json` — 23 pines de modelo reemplazados. Commit `0b33c98`.
+  Verificación: JSON válido, 35 agentes, 0 `muse-spark`, 23 `glm-5.3-flash`.
+- 2026-10-18 (cierre de E2 + D1 + delivery, ruta: **inline**, decisiones + evidencia, sin
+  escritura de código): E2 se abre documentado bajo doctrina scoped-gate; D1 resuelto como
+  "NO" con tres razones medidas; este tracker actualizado. Un solo PR, sin chaining.
+- 2026-10-18 (re-verificación post-edit): L1–L3 re-corridos después de `0b33c98` para que la
+  evidencia corresponda al árbol actual; resultados idénticos a la base.
 
 ## Hallazgos laterales (fuera de scope, no autorizados)
-### E1 — La delegación entera del repo está muerta (bloquea la ruta ODD, no el entregable)
+### E1 — RESUELTO: la delegación entera del repo estaba muerta
 - El `opencode.json` **trackeado** del repo apunta `explore`, `general` y **todos** los
   agentes SDD/`review-*` a `opencode/muse-spark-1.3-contributor-free`.
 - Ese modelo **no existe**: `opencode/models` filtrado por `muse-spark` devuelve 0 matches
@@ -285,8 +316,25 @@ evidencia medida** — sin writers paralelos y sin recortar ningún check.
   nativo** (los `review-risk/resilience/readability/reliability/refuter/validator` usan el
   mismo modelo). RDD está off por clone-local, así que hoy no se nota; si se activa, no
   puede correr.
-- Fix de una línea, pero **fuera del scope autorizado** ⇒ no se tocó. Requiere decisión del
-  usuario.
+- **Resuelto** (autorizado por el usuario, commit `0b33c98`): los 23 pines pasaron a
+  `opencode/glm-5.3-flash`.
+  - Conteo exacto: **22** ocurrencias con comillas (`"model"` de agentes) + **1** dentro del
+    prompt del orquestador, en la tabla de model-assignments (`| orchestrator | ... |`), que
+    por no estar entre comillas no la agarra un replace por string citado. Verificado:
+    `rg -o 'muse-spark' opencode.json | wc -l` → **0**; `rg -o 'opencode/glm-5.3-flash' ...`
+    → **23**; `python3 -c "json.load(...)"` → JSON OK, 35 agentes.
+  - Elección de modelo: el usuario ofreció "GLM-5.3 flash o deepseek v4.1 flash". El catálogo
+    expone `opencode/glm-5.3-flash` **verbatim**, pero de `deepseek-v4.1-flash` solo existe
+    `opencode/deepseek-v4.1-flash-free` (la variante sin `-free` no aparece ni con `all:true`).
+    Se eligió el que existe verbatim y el que la config de usuario ya usa para subagentes.
+  - `small_model` quedó también en `glm-5.3-flash` (reemplazo uniforme, como pidió el usuario).
+- **Hallazgo adyacente, NO tocado** (fuera de scope): la config de **usuario**
+  (`~/.config/opencode/opencode.json`) tiene el mismo tipo de bug en 3 lugares — líneas 63,
+  91 y 300 apuntan a `opencode/deepseek-v4.1-flash`, que el catálogo no expone. Su
+  `small_model` es `opencode/beam-free` (sí existe). Requiere decisión aparte del usuario.
+- **Riesgo de reincidencia:** los agentes afectados están marcados `__managed_by:
+  gentle-ai/sdd`. Un `gentle-ai sync` futuro podría re-pinear el modelo ausente y volver a
+  romper la delegación. No se pudo verificar el generador desde acá.
 
 ### E2 — Los GATEs L2/L3 del PR van a salir en rojo por fallas PREEXISTENTES
 - `scripts/validate-kustomize.sh` → exit 1, `PASS: 133 | FAIL: 8`. Causa raíz de la familia
@@ -302,8 +350,41 @@ evidencia medida** — sin writers paralelos y sin recortar ningún check.
 - Consecuencia: `pr-gate.yaml` no es path-scoped, y L2/L3 son GATEs ("fail blocks merge") ⇒
   el PR mostrara esos dos jobs rojos por causas ajenas. `docs/adr` no se toca ⇒ ADR lint N/A.
   El job de lint (yamllint/kube-linter) es SIGNAL: `validate-yaml.sh` terminó exit 0.
-- Fuera de scope ⇒ no se tocó. Requiere decisión del usuario (¿se arregla antes del PR, o se
-  abre con los GATEs rojos documentados?).
+- **Decisión del usuario (2026-10-18):** el PR se abre **igual**, con los dos GATEs rojos
+  documentados. CI y el runner se arreglan en otro worktree; el usuario mergea igual. Bajo la
+  doctrina scoped-gate del template alcanza con **cero fallas NUEVAS vs baseline**, que está
+  medido: re-corrida de L1–L3 post-edit (después de tocar `opencode.json`) devuelve exactamente
+  los mismos resultados que la base (L1 exit 0 · L2 PASS 133/FAIL 8 · L3 mismo FAIL) y
+  `apps/infrastructure/clusters` sigue byte-idéntico a `c2dd15f`.
+  - Límite honesto: **no** se corrió L2/L3 contra la base para capturar el conteo de baseline
+    por separado (no se puede cambiar de rama en este worktree). La equivalencia se sostiene
+    sobre `git diff --quiet` de los inputs, que es determinista: los scripts validan
+    `apps/`, `infrastructure/` y `clusters/`, y esos árboles no cambiaron un byte.
+
+### D1 — ¿Conviene un login `default` estandarizado? (pregunta del usuario: **NO**)
+- Pregunta: "¿deberíamos mejorar el script para usar el nuevo login estandarizado como el
+  `default`?". Respuesta: **no**, y hay tres razones medidas.
+- **1. No elimina el requisito real.** `local` = `https://localhost:3000`, que solo existe
+  mientras vive el port-forward. Medido en el momento de decidir:
+  `curl https://localhost:3000/api/healthz` → `000` (caído). Con `local` como default, un
+  `tea` pelado pasaría de "cae al mirror de codeberg en silencio" a "connection refused" —
+  más honesto, pero **igual de roto**. Lo que hace funcionar el wrapper es el port-forward
+  con health-gate, y eso ningún default puede hacerlo.
+- **2. `tea` no puede matchear el remote con ese login.** `git remote -v` →
+  `forgejo ssh://git@forgejo.athanor.local:2222/forgejo_admin/athanor.git`. Es **SSH**, puerto
+  2222; el login es HTTP. El matching de logins de `tea` es por URL HTTP ⇒ jamás va a
+  auto-seleccionar `local`; el `--login local` explícito del wrapper es la única vía
+  determinista.
+- **3. El default es estado de máquina, no del repo.** `tea logins default <Login>` escribe
+  en la config de `tea` (que contiene tokens, no se lee) y afecta a **todos** los repos de la
+  máquina, incluidos los que viven en codeberg. Un default global para arreglar un repo es
+  peor que un flag versionado en el wrapper — que es justo lo que T2 ya entregó.
+- Alternativa descartada además: un login apuntando al ClusterIP directo
+  (`10.43.122.247:3000`) no sirve como login: el cert wildcard cubre `*.athanor.local`, así
+  que necesita SNI + mapeo en `/etc/hosts` (ceremonia con sudo) y la IP puede cambiar
+  (ADR-083). Y `:9443` muere con el revert del workaround.
+- Conclusión registrada: **el wrapper es la respuesta, no un default**. Se deja `tea` sin
+  default a propósito.
 
 ### Otros
 - **Todos los worktrees están atrás de `forgejo/main`**, parados en la `main` local vieja:
@@ -317,4 +398,9 @@ evidencia medida** — sin writers paralelos y sin recortar ningún check.
 - `rg 'http://localhost:3000' docs .opencode .agents AGENTS.md` → 0 hits.
 - Cero afirmaciones de que `athanor` sea login existente/default en los archivos tocados.
 - Wrapper versionado y probado en vivo; shim de `~/.local/bin` funcionando.
-- Ningún gate existente cambia; ningún push/PR/merge; nada fuera del scope autorizado.
+- Ningún gate existente cambia (L1–L3 idénticos pre y post edit; cero fallas NUEVAS vs
+  baseline).
+- Fuera del scope autorizado original solo entró `opencode.json`, **autorizado explícitamente
+  por el usuario** en esta ronda para desbloquear E1. Todo lo demás sigue sin tocar.
+- Push y PR autorizados explícitamente por el usuario en esta ronda; el **merge lo hace el
+  usuario**, no el agente. `tea` queda sin login default, por decisión registrada en D1.

@@ -115,7 +115,27 @@ Worktree base `c858bcf`; live cluster reconciling `main@sha1:8f558e4` on layers 
 | ntfy auth plane | `secret/ntfy-server-auth` keys `NTFY_AUTH_USERS`, `NTFY_AUTH_ACCESS`, `NTFY_AUTH_TOKENS`, `metrics-bearer-token`; HelmRelease injects all three as env; `server.yaml` keeps `deny-all`, `require-login`, `enable-signup: false` | **T3 already shipped** (`5e731ca`, `414af1b`) — secret name is `ntfy-server-auth`, not the plan's `ntfy-auth-config` |
 | E8 docs | `feat/ntfy` has `apps/observability/ntfy/base/README.md`; ADR-071 is `Accepted (Option A)`; `docs/guides/alerts-pipeline.md` and `docs/conventions/ntfy-topics-and-auth.md` are **absent** | T9 + README already shipped; T7 still open, T8 observability-stack extension unverified |
 
-**Conclusion:** T2, T3, T4, T5 and T9 are already implemented on `feat/ntfy`, merged and live. The genuinely remaining work is **T6** (dedup + `flux-alerts` → `athanor-flux`), **T7** (the two docs), the **T8 observability-stack extension**, **T10** verification and the `TODO.md` closure — re-scoped against the as-built mechanisms, not the plan's proposed ones. No manifest edit was made. Reconciliation of the branch base with `main@8f558e4` is the user's decision (fetch authorization + rebase/merge).
+**Conclusion:** T2, T3, T4, T5 and T9 are already implemented on `feat/ntfy`, merged and live. The genuinely remaining work is **T6** (dedup + `flux-alerts` → `athanor-flux`), **T7** (the two docs), the **T8 observability-stack extension**, **T10** verification and the `TODO.md` closure — re-scoped against the as-built mechanisms, not the plan's proposed ones. No manifest edit was made.
+
+### Reconciliation (2026-10-18, user-authorized)
+
+`git fetch forgejo` pulled `main@8f558e4` (merge of PR #59 `feat/ntfy`); `fix/alerts-pipeline` was rebased onto it (branch had no upstream; private → rebase allowed). The plan is re-scoped as follows:
+
+| Task | Verdict | As-built evidence / mechanism |
+|---|---|---|
+| T1 | DONE | evidence committed (`7cbb394`), superseded by `cab83da` after rebase |
+| T2 | SHIPPED on `feat/ntfy` | Flux Provider SOPS Secret `ntfy-auth` (key `headers`) + `spec.decryption` in `clusters/athanor/{02,03,05}-*.yaml`; live Secret managed by `layer-02-controllers-core` |
+| T3 | SHIPPED on `feat/ntfy` | ntfy auth plane Secret is `ntfy-server-auth` (not `ntfy-auth-config`); keys `NTFY_AUTH_USERS/ACCESS/TOKENS` + `metrics-bearer-token`; injected as env by the HelmRelease. **As-built auth model is one `alerting` user with `rw` on the 4 topics — it does NOT implement S5 rules 4–5 (one user per producer, distinct `ro` subscriber).** Recorded as an open T7 decision, not retrofitted here |
+| T4 | SHIPPED on `feat/ntfy` | receivers use `http_config.bearer_token_secret` → `secret/ntfy-webhook-auth` key `token` (not `credentials_file`/`spec.secrets`; `/etc/vm/secrets/` does not exist) |
+| T5 | SHIPPED on `feat/ntfy` | `ntfy-cnp` peers = notification-controller SA (`flux-system`) + `vmalertmanager` (`victoriametrics`) + `cilium-envoy`; `vmalertmanager` egress added (`075387d`); Hubble shows zero drops |
+| T9 | SHIPPED on `feat/ntfy` | ADR-071 `Status: Accepted (Option A — 2026-10-16)`; INDEX updated |
+| T6 | **OPEN** | live Provider still `flux-alerts`; `flux-error-alerts` (error) + `flux-info-alerts` (info, no filter) both POST to `ntfy` |
+| T7 | **OPEN** | `docs/guides/alerts-pipeline.md` and `docs/conventions/ntfy-topics-and-auth.md` absent from `feat/ntfy`/main |
+| T8 | **PARTIAL** | `apps/observability/ntfy/base/README.md` shipped (`414af1b`); `docs/guides/observability-stack.md` Flux-lane extension unverified |
+| T10 | **OPEN** | end-to-end verification still pending |
+| `TODO.md` | **OPEN** | rotation line `TODO.md:2` still unchecked |
+
+**T6 mechanism change:** the ACL rename now edits `apps/observability/ntfy/base/security/ntfy-server-auth.yaml` (SOPS) instead of the plan's `ntfy-auth-config` Secret. The rename must keep the `alerting` user's `rw` on the other three topics intact.
 
 ---
 
@@ -268,8 +288,10 @@ Worktree base `c858bcf`; live cluster reconciling `main@sha1:8f558e4` on layers 
 
 **L8** (unavailable dependency, retry): the mandated one-time retry of `gentle-ai-explore` in the worktree also failed (`mvecbofo-1-21pg`, "assistant reported an error"). Fallback recorded: T1 evidence was gathered inline with read-only `kubectl`/`git` probes, in task order. The reconciliation comparison against `feat/ntfy` was done inline from local git objects (`git merge-base`, `git cat-file`, `git log c858bcf..feat/ntfy`) — no scout available.
 
+**L9** (user decision + reconciliation, 2026-10-18): user authorized `git fetch forgejo` and chose "fetch + rebase y re-scopear el plan". `forgejo/main` advanced to `8f558e4` (PR #59, `feat/ntfy`); `fix/alerts-pipeline` was rebased onto it (private branch, no upstream; rebase allowed per `docs/conventions/update-strategy.md` rule 4). The plan is re-scoped in `### Reconciliation`: T2–T5/T9 are shipped and verified live; T6, T7, T8-partial, T10 and the `TODO.md` closure remain. S5's per-producer user model was **not** implemented by `feat/ntfy` (single `alerting` user) — left as an explicit T7 decision, not silently redefined.
+
 ---
 
 ## Next step
 
-**STOP — plan stale.** Reconcile before any manifest edit: authorize a `forgejo` fetch, bring current `main@8f558e4` into this branch (base `c858bcf` is not an ancestor of `feat/ntfy`; merge-base `fdacb2a`), then re-scope to the genuinely remaining work (T6, T7, T8 extension, T10, `TODO.md`). No push, no PR, no merge without an explicit user order.
+Execute the re-scoped work in order: **T6** (Flux dedup + `flux-alerts` → `athanor-flux` + ACL rename in the SOPS Secret), then **T7** (two docs), **T8** extension, **T10** verification, close `TODO.md`. No push, no PR, no merge without an explicit user order.

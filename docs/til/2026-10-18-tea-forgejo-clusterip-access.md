@@ -26,8 +26,9 @@ lacks `read:user`, so the identity check fails while repo endpoints keep working
 
 `scripts/tea-forgejo.sh` is the supported path: it ensures a port-forward to the in-cluster
 Forgejo ClusterIP, health-gates on `https://localhost:3000/api/healthz`, injects
-`--login local --repo <slug>` after the subcommand, and `exec`s `tea`. Because it rides the
-ClusterIP it survives the revert of the `:9443` bypass lane.
+`--login local` and `--repo <slug>` only where the resolved leaf subcommand declares them,
+and `exec`s `tea`. Because it rides the ClusterIP it survives the revert of the `:9443` bypass
+lane.
 
 ## Surprise
 
@@ -42,10 +43,16 @@ Three non-obvious traps, each of which cost real debugging time:
    command line, and the shell that invoked the wrapper has `kubectl port-forward` in its own
    argv — so the cleanup matches and kills its own parent. Track the forward with a
    **pidfile** (`setsid … &` then `echo $! >"$pidfile"`) and `kill` that PID.
-3. **`tea` takes `--login`/`--repo` per subcommand, and Go's flag parser stops at the first
-   positional.** `tea --login local pulls list` does not work; `tea pulls list --login local`
-   does. A wrapper injecting those flags must splice them *after* the subcommand (the script
-   walks up to two leading non-flag tokens and inserts there).
+3. **`tea` declares `--login`/`--repo` per *leaf* subcommand, and Go's flag parser stops at the
+   first positional.** `tea --login local pulls list` does not work; `tea pulls list --login
+   local` does. Splicing them in blindly is the trap: `tea runners list` declares neither flag
+   (it has no help topic at all), so injecting them fails with `flag provided but not defined:
+   -login`; `tea repos` and `tea clone` declare `--login` but **not** `--repo`; and
+   `tea actions secrets` (a parent) declares neither while `tea actions secrets list` (its leaf)
+   declares both. The injection point therefore has to be chosen by *path depth*, with each flag
+   injected only where that leaf declares it. The wrapper probes instead of assuming: the first
+   non-flag token is taken as the command, each following token is admitted only if the previous
+   token's `COMMANDS:` block lists it, and the flags come from that path's own `-h`.
 
 ## What to do next time
 
@@ -55,8 +62,13 @@ Three non-obvious traps, each of which cost real debugging time:
   plus the real `PATH` order — mise/aqua shims sit ahead of `~/.local/bin`.
 - Never `pkill -f` a process you started from a script: your own command line matches the
   pattern. pidfile + `kill "$pid"`.
-- When injecting flags into a wrapped CLI, confirm where *its* parser accepts them. The
-  subcommand's `-h` is the authority, not memory of another CLI.
+- When injecting flags into a wrapped CLI, confirm where *its* parser accepts them. The *leaf*
+  subcommand's `-h` is the authority — not memory of another CLI, and not the parent's help. A
+  command with no help topic exposes no flags at all: inject nothing and warn, never guess.
+- **Measure a CLI's flags with positional parameters, not an unquoted variable.** This shell is
+  zsh, which does not word-split `$c`, so `for c in "pulls list"; do tea $c -h; done` passes a
+  single argument `"pulls list"` and tea answers `No help topic`. That table looks like a real
+  measurement and is silently wrong.
 - A login showing `DEFAULT false` in a multi-login setup is not "the safe default" — it means
   bare commands will silently use whatever login the tool falls back to.
 

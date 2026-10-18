@@ -42,7 +42,8 @@ NOTE: no login matched this repository, falling back to login 'codeberg' in non-
 ```
 
 Always pass `--login` explicitly, or let `scripts/tea-forgejo.sh` (§5) inject
-`--login local --repo <slug>` for you. When auth breaks (401/403), run `tea
+`--login local --repo <slug>` for you where the target subcommand declares them.
+When auth breaks (401/403), run `tea
 logins status` and read login *names* only — never re-print tokens, never mint a
 replacement silently; report which login failed and stop.
 
@@ -72,7 +73,7 @@ lifetimes:
 
 | Path | How | Survives the revert? |
 |---|---|---|
-| **`scripts/tea-forgejo.sh`** (preferred) | Ensures a port-forward to the in-cluster ClusterIP (`svc/forgejo-forgejo-http 3000:3000`), health-gates on `https://localhost:3000/api/healthz`, injects `--login local --repo <slug>` after the subcommand, then `exec`s `tea`. | **Yes** — the ClusterIP and the `local` login are not part of the temporary workaround. |
+| **`scripts/tea-forgejo.sh`** (preferred) | Ensures a port-forward to the in-cluster ClusterIP (`svc/forgejo-forgejo-http 3000:3000`), health-gates on `https://localhost:3000/api/healthz`, injects `--login local`/`--repo <slug>` only where the resolved leaf subcommand declares them, then `exec`s `tea`. | **Yes** — the ClusterIP and the `local` login are not part of the temporary workaround. |
 | A login against the `:9443` bypass lane | `tea logins add --name <n> --url https://forgejo.athanor.local:9443 --token <...>` | **No** — `:9443` is the temporary TLS-passthrough lane. When the revert lands the lane is deleted and the login dies with it, silently breaking every script that used it. |
 
 Use the wrapper. `~/.local/bin/tea-forgejo` is a PATH shim for the same script,
@@ -87,11 +88,16 @@ scripts/tea-forgejo.sh pulls create --title "fix: ..." \
 Your own `--login`/`--repo` win over the injected ones, so the wrapper is safe
 to use for a one-off against another instance.
 
-Two footguns worth knowing up front: the port-forward is tracked with a
+Three footguns worth knowing up front. The port-forward is tracked with a
 **pidfile**, never `pkill -f 'kubectl port-forward'` (that pattern also matches
-the invoking shell's own command line and kills it), and `tea` defines
-`--login`/`--repo` **per subcommand** — Go's flag parser stops at the first
-positional, so the flags must go *after* the subcommand. Full write-up:
+the invoking shell's own command line and kills it). And `tea` declares
+`--login`/`--repo` **per leaf subcommand**, with Go's flag parser stopping at the
+first positional: those flags therefore only work *after* the leaf that declares
+them, which is why the wrapper injects each flag only where that leaf declares
+it and injects nothing at all for `runners`, `keys`, `whoami`, or `logins`.
+Those fall back to tea's *default* login — and since nothing is default here they
+target the `codeberg` mirror and fail, so the wrapper warns on stderr instead of
+leaving you to guess. Full write-up:
 `docs/til/2026-10-18-tea-forgejo-clusterip-access.md`.
 
 ## Operational runbook (T6)

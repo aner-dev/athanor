@@ -56,9 +56,21 @@ create/edit/close/merge).
   `tea milestones`. Prefer plural forms (`tea <plural> <subcommand> -h`,
   e.g. `tea pulls create -h`); singular aliases resolve help but scripts use
   the plural for consistency.
-- **Token redaction.** Print login *names* only (today: `codeberg`, `local`).
-  Never print token values, never `grep` secrets out of `$XDG_CONFIG_HOME/tea`,
-  never paste tokens into PR bodies or logs.
+- **Never print a credential, and never dereference one.** `tea` keeps its
+  access token in `$XDG_CONFIG_HOME/tea/config.yml`: never `cat`, `echo`, or
+  `grep` that file, and never paste its contents into a PR body, an issue, a
+  TIL, or a skill. Print login *names* only (today: `codeberg`, `local`). Every
+  example in this repo uses placeholders (`<token>`, `<uuid>`, `<run-id>`,
+  `<owner>/<name>`) — never a real token, runner UUID, `RUNNER_TOKEN`, or UID.
+  Verify by **effect** (health endpoint, HTTP status, the consumer's log), never
+  by reading the artifact.
+- **Live API objects are covered by that rule too, not just files.** A
+  Kubernetes `Secret` is not exempt for living in the API instead of on disk:
+  `-o jsonpath='{.data}'` and `-o custom-columns='KEYS:.data'` **dereference the
+  map and print the values**. Key *names* only, via
+  `-o go-template='{{range $k,$v := .data}}{{$k}}{{"\n"}}{{end}}'`. On
+  2026-10-18 a `custom-columns='KEYS:.data'` call wrote Forgejo's TLS private key
+  into a session transcript, forcing a certificate reissue.
 
 ## Decision Gates
 
@@ -124,8 +136,9 @@ create/edit/close/merge).
     (upstream `cilium/cilium#49297`), so nothing routes to the cluster through
     it. The supported path is `scripts/tea-forgejo.sh`: it ensures a
     port-forward to the in-cluster Forgejo ClusterIP, health-gates on
-    `https://localhost:3000/api/healthz`, injects `--login local --repo <slug>`
-    right after the subcommand, and `exec`s `tea`. Use it exactly like `tea`:
+    `https://localhost:3000/api/healthz`, injects `--login local` and
+    `--repo <slug>` **only where the resolved leaf subcommand declares them**,
+    then `exec`s `tea`. Use it exactly like `tea`:
 
     ```sh
     scripts/tea-forgejo.sh pulls list --limit 1 -o simple
@@ -135,8 +148,22 @@ create/edit/close/merge).
     rides the ClusterIP, it keeps working after the temporary `:9443` bypass
     lane is reverted — prefer it over minting a login against a listener that
     is scheduled to disappear. `--remote forgejo` never resolves without a
-    matching login, so pass `--repo <owner>/<name>` explicitly. If you must
-    hand-roll the forward, keep it pid-based:
+    matching login, so pass `--repo <owner>/<name>` explicitly.
+
+    Injection is conditional, and that matters for a few commands. `tea`
+    declares `--login`/`--repo` **per leaf subcommand**, so the wrapper resolves
+    the subcommand path and injects each flag only where that leaf declares it.
+    `tea runners list` is the counterexample that forced this: it declares
+    neither flag, so injecting them failed with `flag provided but not defined:
+    -login`. `runners`, `keys`, `whoami`, `logins`, and bare parents such as
+    `tea actions secrets` therefore get **no** flags and fall back to tea's
+    *default* login. Nothing is default on this machine, so they target the
+    `codeberg` mirror and the command fails (`tea-forgejo runners list` exits
+    non-zero); the wrapper warns on stderr rather than leaving you to guess.
+    Reaching Forgejo with one of those means `tea logins default local` (a
+    machine-global change) or calling `tea` directly with explicit flags.
+
+    If you must hand-roll the forward, keep it pid-based:
 
     ```sh
     setsid kubectl port-forward -n forgejo svc/forgejo-forgejo-http 3000:3000 &

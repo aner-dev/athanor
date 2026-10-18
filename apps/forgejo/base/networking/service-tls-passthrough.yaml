@@ -1,0 +1,32 @@
+# Dedicated backend Service for the Forgejo TLS-passthrough lane
+# (`forgejo-tls` listener, :9443) on the internal Gateway.
+#
+# Why its own Service instead of reusing `forgejo-forgejo-http`: the Cilium
+# operator derives the xDS Cluster name from the backend as
+# `<namespace>:<service>:<port>`. When two listeners reference the same Service
+# and port, the generated CiliumEnvoyConfig carries two Clusters with an
+# identical name, and the agent's reflector rejects the ENTIRE CEC
+# ("duplicate Cluster name") and drops it silently -- no listener, no Envoy
+# resources, no object status. A distinct Service produces a distinct Cluster
+# name (`forgejo:forgejo-tls-passthrough:3000`) while selecting the same pods,
+# so both listeners can coexist.
+#
+# Lifecycle: this Service exists only to support the cilium/cilium#49297
+# workaround (F2). Delete it when F2 is reverted -- see
+# odd/tasks/fix-gateway-403.md.
+#
+# Refs: docs/til/2026-10-17-cilium-cec-duplicate-resource-name-drop.md
+apiVersion: v1
+kind: Service
+metadata:
+  name: forgejo-tls-passthrough
+  namespace: forgejo
+spec:
+  selector:
+    app.kubernetes.io/instance: forgejo-forgejo
+    app.kubernetes.io/name: forgejo
+  ports:
+    - name: https
+      port: 3000
+      protocol: TCP
+      targetPort: http

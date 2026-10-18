@@ -48,7 +48,20 @@ tailnet keys; they only admit HTTP to already-public UI/API ports.
 | headscale | `apps/headscale/base/networking/cnp.yaml` (rule 1b) | 8080 (`vpn.athanor.local`) | parallel rule; `fromEndpoints: cilium-envoy` pin byte-identical | pin exclusivity ("ONLY envoy") relaxed one layer on a VPN control-plane port — heads the revert list | LOW, revert-first |
 | openbao | `infrastructure/controllers/core/security/openbao/base/networking/cnp.yaml` (`cnp-openbao-ui-gateway-ingress`) | 8200 (`bao.athanor.local`) | parallel rule; envoy-pin byte-identical | same pin-exclusivity note on a secrets-manager port — heads the revert list | LOW, revert-first |
 
-## F2: TLS-passthrough lane (:9443) — bypass, not a fix
+## F2 lane at `:9443` — bypass, not a fix (SUPERSEDED IN PLACE by F3: `protocol: TCP`)
+
+> **STATUS UPDATE 2026-10-17 (`f31f3e44`) — the lane described below was rebuilt as pure L4.**
+> The `TLS` + `tls.mode: Passthrough` listener and both `TLSRoute`s are GONE. Why the F2 shape
+> failed is worth keeping: TLS-passthrough is **not** a datapath-only construct. cilium-envoy
+> still handled it (a `tls_inspector` listener filter plus SNI-matched `tcp_proxy` chains,
+> both visible in the CEC) and therefore still denied the upstream hop — exactly like the L7
+> path it was meant to bypass; the observable symptom was a TCP connect followed by a reset
+> right after ClientHello with `cilium-dbg monitor --type drop` showing nothing. What works is
+> `protocol: TCP` + a `TCPRoute`, which cilium-envoy never sees at all (proof: the `ssh`
+> listener on `:2222` has zero CEC entries and carries traffic end to end).
+> Read every `TLS` / passthrough / SNI statement below as the historical F2 record. Current
+> state and the corrected revert order live in `odd/tasks/fix-gateway-403.md`.
+> See `docs/til/2026-10-17-cilium-gateway-tls-passthrough-still-uses-envoy.md`.
 
 The F1 `world` halves are live at every layer (backend CNPs + ingress-entity
 egress, verified in Envoy xDS) and an Envoy rolling restart changed nothing:

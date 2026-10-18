@@ -1,4 +1,4 @@
-# ADR-083: CNPG Operator Egress as Clusterwide Contract (N-DB Scale)
+# ADR-084: CNPG Operator Egress as Clusterwide Contract (N-DB Scale)
 
 ## Status
 

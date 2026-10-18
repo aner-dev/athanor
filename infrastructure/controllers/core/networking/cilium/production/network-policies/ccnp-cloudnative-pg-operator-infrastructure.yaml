@@ -57,7 +57,7 @@ metadata:
     app.kubernetes.io/component: "security-policy"
     athanor.io/network-zone: "database"
 spec:
-  description: "Operator egress contract for all CNPG instances (see ADR-083): operator (cnpg-system pinned) may reach any db-engine=postgresql pod on :8000/TCP. Clusterwide toEndpoints is NOT namespace-scoped, so N app DB namespaces work with zero per-app edits. The namespaced cloudnative-pg-cnp keeps its forgejo pin as defense-in-depth (UNION semantics: either allow suffices)."
+  description: "Operator egress contract for all CNPG instances (see ADR-084): operator (cnpg-system pinned) may reach any db-engine=postgresql pod on :8000/TCP. Clusterwide toEndpoints is NOT namespace-scoped, so N app DB namespaces work with zero per-app edits. The namespaced cloudnative-pg-cnp keeps its forgejo pin as defense-in-depth (UNION semantics: either allow suffices)."
   endpointSelector:
     matchLabels:
       app.kubernetes.io/name: "cloudnative-pg"

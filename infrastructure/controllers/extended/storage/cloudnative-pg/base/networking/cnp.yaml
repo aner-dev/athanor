@@ -10,7 +10,7 @@ spec:
       app.kubernetes.io/name: cloudnative-pg
   egress:
     # :8000 operator->DB egress lives in CCNP ccnp-cnpg-operator-egress
-    # (ADR-083, single owner per dedup rule). A namespaced toEndpoints here
+    # (ADR-084, single owner per dedup rule). A namespaced toEndpoints here
     # would be same-ns-only without a per-app pin and would not scale to N
     # <app>-db namespaces — that was the fix/8000-egress-deny T1 bug.
     - toEndpoints:

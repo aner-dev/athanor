@@ -2,8 +2,8 @@
 
 Normative core for agents driving `tea` 0.16.0 in this repo. Command reference
 lives in the skills (`.opencode/skills/tea-core`, `.opencode/skills/tea-pr-workflow`);
-this file owns the four rules every agent session must follow. Operational
-runbook (re-verification, re-pin, troubleshooting) lands here in T6.
+this file owns the rules every agent session must follow. Operational runbook
+(re-verification, re-pin, troubleshooting) lands here in T6.
 
 ## 1. XDG_CONFIG_HOME is mandatory
 
@@ -13,7 +13,7 @@ though they exist. Every invocation uses the prefix (or an exported variable):
 
 ```sh
 export XDG_CONFIG_HOME=/home/aner/.config
-tea logins list   # athanor must show as default
+tea logins list   # expect codeberg + local; no athanor, no default
 ```
 
 The same prefix applies to `mise` in this repo: without it, `mise` fails
@@ -22,16 +22,30 @@ evaluating the `read_file` age-key template (pre-existing sandbox quirk, not a
 
 ## 2. Login selection
 
-| Login | URL | Use |
-|---|---|---|
-| `athanor` (default) | `https://forgejo.athanor.local` | All feature work |
-| `local` | `http://localhost:3000` | Local Forgejo debugging |
-| `codeberg` | `https://codeberg.org` | Mirror read-only |
+`tea logins list` on this machine (measured 2026-10-18):
 
-Bare commands hit the default (`athanor`). Anything else passes `--login`
-explicitly. When auth breaks (401/403), run `tea logins status` and read login
-*names* only — never re-print tokens, never mint a replacement silently; report
-which login failed and stop.
+| Login | URL | User | Default |
+|---|---|---|---|
+| `codeberg` | `https://codeberg.org` | `aner` | `false` |
+| `local` | `https://localhost:3000` | `forgejo_admin` | `false` |
+
+There is **no `athanor` login**, and **no login is default**. A login pointing
+at `https://forgejo.athanor.local` cannot work today: the `:443` front door
+answers 403 from the Gateway's Envoy (upstream `cilium/cilium#49297`). §5 covers
+the supported access path.
+
+Because nothing is default, a bare command does not reach Forgejo — it silently
+falls back to the mirror and says so:
+
+```
+NOTE: no login matched this repository, falling back to login 'codeberg' in non-interactive mode.
+```
+
+Always pass `--login` explicitly, or let `scripts/tea-forgejo.sh` (§5) inject
+`--login local --repo <slug>` for you where the target subcommand declares them.
+When auth breaks (401/403), run `tea
+logins status` and read login *names* only — never re-print tokens, never mint a
+replacement silently; report which login failed and stop.
 
 ## 3. `forgejo` remote is canonical
 
@@ -44,10 +58,47 @@ pre-check evidence before any rebase/merge/force-push.
 
 ## 4. Token redaction
 
-Print login names only (`athanor`, `local`, `codeberg`). Never print token
-values, never `grep` inside `$XDG_CONFIG_HOME/tea`, never paste tokens into PR
-bodies, logs, or skill output (precedent:
-`docs/rotation-debt-2026-10-10.md` — a past `grep` leaked `tea` tokens).
+Print login names only (today: `codeberg`, `local`). Never print token values,
+never `grep` inside `$XDG_CONFIG_HOME/tea`, never paste tokens into PR bodies,
+logs, or skill output (precedent: `docs/rotation-debt-2026-10-10.md` — a past
+`grep` leaked `tea` tokens).
+
+## 5. Access while the `:443` front door is down
+
+`https://forgejo.athanor.local` (`:443`) returns **403 from the Gateway's
+Envoy** because cilium-envoy denies the upstream hop (upstream
+`cilium/cilium#49297`). Nothing routes to the cluster through it, which is
+exactly why no `tea` login points there. Two ways in, with very different
+lifetimes:
+
+| Path | How | Survives the revert? |
+|---|---|---|
+| **`scripts/tea-forgejo.sh`** (preferred) | Ensures a port-forward to the in-cluster ClusterIP (`svc/forgejo-forgejo-http 3000:3000`), health-gates on `https://localhost:3000/api/healthz`, injects `--login local`/`--repo <slug>` only where the resolved leaf subcommand declares them, then `exec`s `tea`. | **Yes** — the ClusterIP and the `local` login are not part of the temporary workaround. |
+| A login against the `:9443` bypass lane | `tea logins add --name <n> --url https://forgejo.athanor.local:9443 --token <...>` | **No** — `:9443` is the temporary TLS-passthrough lane. When the revert lands the lane is deleted and the login dies with it, silently breaking every script that used it. |
+
+Use the wrapper. `~/.local/bin/tea-forgejo` is a PATH shim for the same script,
+and it takes the same arguments as `tea`:
+
+```sh
+scripts/tea-forgejo.sh pulls list --limit 1 -o simple
+scripts/tea-forgejo.sh pulls create --title "fix: ..." \
+  --description-file body.md --base main --head fix/foo
+```
+
+Your own `--login`/`--repo` win over the injected ones, so the wrapper is safe
+to use for a one-off against another instance.
+
+Three footguns worth knowing up front. The port-forward is tracked with a
+**pidfile**, never `pkill -f 'kubectl port-forward'` (that pattern also matches
+the invoking shell's own command line and kills it). And `tea` declares
+`--login`/`--repo` **per leaf subcommand**, with Go's flag parser stopping at the
+first positional: those flags therefore only work *after* the leaf that declares
+them, which is why the wrapper injects each flag only where that leaf declares
+it and injects nothing at all for `runners`, `keys`, `whoami`, or `logins`.
+Those fall back to tea's *default* login — and since nothing is default here they
+target the `codeberg` mirror and fail, so the wrapper warns on stderr instead of
+leaving you to guess. Full write-up:
+`docs/til/2026-10-18-tea-forgejo-clusterip-access.md`.
 
 ## Operational runbook (T6)
 
@@ -61,7 +112,7 @@ reports `tea` misbehaving. All commands assume
 tea --version                          # expect 0.16.0 (pinned, §Re-pin)
 mise which tea                         # must resolve inside this repo
 mise install --locked                  # green: lockfile + checksums enforced
-tea logins list                        # athanor default, local, codeberg present
+tea logins list                        # codeberg + local, no athanor, no default
 tea logins status                      # each login: valid or failed, names only
 ```
 
@@ -98,8 +149,12 @@ registry: `pkgs/gitea.com/gitea/tea/registry.yaml` upstream; checksums land in
 | Symptom | Cause / fix |
 |---|---|
 | `tea logins list` empty | `XDG_CONFIG_HOME` wrong or unset — re-export per §1 |
-| 403 on `/api/v1/user` (`logins status` fails) | Login token dead; pick another `--login`, report which login failed, stop — never mint/print tokens |
+| 403 from `https://forgejo.athanor.local` (`:443`) | The Gateway/Envoy bug (`cilium/cilium#49297`) — not an auth problem. Use `scripts/tea-forgejo.sh` (§5); do **not** mint a login for that URL |
+| `logins status` fails: "token does not have at least one of required scope(s): [read:user]" | The `local` token lacks `read:user`. It is **not** dead — `scripts/tea-forgejo.sh pulls list` still returns rows. Only endpoints requiring `read:user` are unavailable |
+| Bare command prints `falling back to login 'codeberg'` | Expected — no login is default (§2). Pass `--login`, or use the wrapper (§5) |
+| `--login athanor` fails, or `athanor` is missing from `logins list` | Expected — that login does not exist (§2). Reach Forgejo with `--login local` via the wrapper |
 | `Error: No help topic` | Singular or `--help` form — use `tea <plural> <subcommand> -h` |
+| `tea-forgejo: port-forward ... never came up` | The wrapper could not bind the port or reach the pod. Read its log (`/tmp/tea-forgejo-forward-3000.log`) and the pidfile before retrying |
 | `mise` fails on `read_file` age-key template | Sandbox `XDG_CONFIG_HOME` not set — re-export per §1 (pre-existing quirk) |
 | `mise registry tea` finds nothing | No short-name exists — the pin must use the full `aqua:gitea.com/gitea/tea` backend path |
 | Live `list` 403s but flags check out | Token lacks repo scope; flags stay valid, rows stay unverified until access is granted |
@@ -108,6 +163,8 @@ registry: `pkgs/gitea.com/gitea/tea/registry.yaml` upstream; checksums land in
 
 - `.opencode/skills/tea-core/SKILL.md` — login/XDG/remote/api command reference.
 - `.opencode/skills/tea-pr-workflow/SKILL.md` — template PR lifecycle.
+- `scripts/tea-forgejo.sh` — ClusterIP access wrapper (§5); `~/.local/bin/tea-forgejo` is a PATH shim for it.
+- `docs/til/2026-10-18-tea-forgejo-clusterip-access.md` — why the wrapper exists and its three gotchas.
 - `docs/conventions/forgejo-pr-body.md` — `--description-file` enforcement.
 - `docs/conventions/branch-worktree-naming.md` — `<type>/<slug>` vocabulary, closure via `tea` PR.
 - `docs/conventions/update-strategy.md` — rebase-private / merge-shared rule.

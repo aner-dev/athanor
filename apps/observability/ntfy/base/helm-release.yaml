@@ -15,6 +15,17 @@ spec:
   values:
     global:
       fullnameOverride: ntfy # avoid duplicated `ntfy-ntfy` svc name created by helm
+      # ADR-085 (see docs/adr/085): app-template derives `app.kubernetes.io/name`
+      # from `global.nameOverride`, defaulting it to `.Release.Name`
+      # (`ntfy-ntfy`) in its own `templates/common.yaml`. Pinning it to the
+      # semantic app name is what lets this workload's `app.kubernetes.io/name:
+      # ntfy` readers match — the CNP endpointSelector, the VMServiceScrape
+      # selector and the VMProbe target selector, all inert until now.
+      # `controllers.*.extraSelectorLabels` does not exist before app-template
+      # 5.3.0 (schema `additionalProperties: false`); this is the 3.7.3
+      # equivalent and needs no rework after that upgrade. Resource names are
+      # unaffected: `fullnameOverride` above already pins them.
+      nameOverride: ntfy
 
     controllers:
       ntfy:

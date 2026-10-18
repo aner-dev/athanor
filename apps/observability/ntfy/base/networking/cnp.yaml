@@ -5,6 +5,15 @@ metadata:
   namespace: ntfy
 spec:
   description: "Enforce zero-trust ingress and egress isolation for ntfy notification broker"
+  # ADR-085: app-template defaults `app.kubernetes.io/name` to the Helm release
+  # name (`ntfy-ntfy`). The HelmRelease pins `global.nameOverride: ntfy`, so the
+  # pods and the Service carry the semantic app name — which is what this
+  # selector, the VMServiceScrape and the VMProbe all read. `app.kubernetes.io/name`
+  # is the taxonomy's enforced-policy primary workload identifier
+  # (labels-taxonomy.md:53); `app.kubernetes.io/component` is metadata-only
+  # WITH violations and must not be used as a selector (:57).
+  # Prove with:
+  #   cilium-dbg endpoint get -o json | jq '.[] | select(.status.identity.labels[]? == "k8s:io.kubernetes.pod.namespace=ntfy") | .status.policy.realized'
   endpointSelector:
     matchLabels:
       app.kubernetes.io/name: "ntfy"

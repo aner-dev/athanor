@@ -4,7 +4,7 @@
 **Authorized by:** user 2026-10-16 ("dale ... añadilo al ODD"; Option A leaning for ADR-071, SOPS for alerting). Implementation authorized in `feat/ntfy` worktree only; outside it stay read-only except this task file.
 **Launch gate:** record `main` HEAD at launch (610aec2 at draft; c6ca646 at readiness review 2026-10-16 — PRs #38 blackbox + #39 gateway merged since; worktree branches from current HEAD, record it at launch); this task file committed single-file before worktree branches (ODD committed-base rule, commit hash in Engram mirror `odd/ntfy-feat/tasks`). L1→L4 green on touched kustomizations before any live apply; L6 never blind. No push/merge without explicit user order.
 **TDD:** not applicable (declarative IaC, no unit runner). Verification = `kubectl kustomize`, `kubeconform`, `kubectl apply --dry-run=server` per touched kustomization + post-reconcile probe/scrape/alert proof. No invented RED.
-**Delivery strategy:** ~5 work-unit commits (T0 evidence, T1 ADR acceptance, T2a+b flux+receiver auth, T2c+d server users + ESO removal/seed, T3 adopt+verify + close-out). Conventional commits only, no attribution, no push (push/PR = user decision).
+**Delivery strategy:** ~6 work-unit commits (T0 evidence, T1 ADR-071 acceptance, **T1b ADR-085 acceptance + label migration**, T2a+b flux+receiver auth, T2c+d server users + ESO removal/seed, T3 adopt+verify + close-out). Conventional commits only, no attribution, no push (push/PR = user decision).
 **Delegation mandate (coordinator synthesizes, scouts explore):** coordinator writes ZERO edits before parallel scouts return file:line evidence — scouts return evidence only (SOPS sibling precedent ADR-077 §5, VMAlertmanagerConfig auth field in operator CRD, declarative `auth-users/access/tokens` provisioning pattern), coordinator synthesizes. If no subagents available, execute inline in order and record the fallback.
 **Scope constraint:** adopt ntfy = uncomment passthrough + declarative auth (Option A) + phone/owner registration + reconcile to green — NOTHING else. Explicitly OUT: S3/RustFS attachments + CloudNativePG (DECIDED no — see Decided section; worker documents the WHY), ntfy.sh external watcher sink (RATIFIED — see Decided O2), Stalwart SMTP (stays commented), Twilio/push keys, HA, Cilium selector syntax (other track), ESO webhook diagnosis (own track), flux-notifications split (only if T0 finds breakage beyond the missing sink).
 **Reference:** ADR-029 (Accepted, SOPS for alerting), ADR-071 (Proposed → accept with A), ADR-032 (Age identities) + INDEX app-secret norm (placement-clause source; 032 text is key-segregation only, the placement norm lives in INDEX + 077→078 precedent — write it precisely), ADR-047 (buckets), `docs/guides/observability-stack.md` (routing table, do NOT redesign), `docs/guides/testing-and-validation.md` L1→L6, `docs/conventions/dns-subdomains.md` (`*.athanor.local`), scratch `/tmp/opencode/ntfy-odd-pendings.md` §§A–J + ADD-ON (not a plan, never implement against it).
@@ -22,6 +22,32 @@
 1. Accept ADR-071 with **Option A**: re-affirm ADR-029, migrate pipeline to SOPS; ESO on alerting path deleted/narrowed; `bao-seed-all` ntfy stanza fixed (remove unreferenced seed or scope to genuinely non-alerting keys).
 2. Placement clause (mandatory): grant the alerting-plane exception to the app-secret ESO norm for `apps/observability/ntfy/**` (or restrict SOPS to `infrastructure/` + reference — pick one, write it down). FREEZE lifts ONLY on acceptance.
 3. Commit: `docs(adr): accept 071 with option A and alerting-plane placement`.
+
+## T1b — ADR-085 acceptance + ntfy label migration (fixes silent selector failures)
+
+**Mechanism corrected 2026-10-18 (pre-execution, user-authorized — original text below replaced):**
+the drafted mechanism `controllers.ntfy.extraSelectorLabels` **does not exist on app-template
+3.7.3**. Rendering the ntfy values with it fails schema validation
+(`controllers.ntfy: Additional property extraSelectorLabels is not allowed`; `controllers.*`
+is `additionalProperties: false` → `InstallFailed`), and on 3.7.3 no template consumes it at
+controller level (only `classes/_service.tpl` + `classes/_networkpolicy.tpl`, both
+object-level) → it would also be a **silent no-op**. The key lands in **5.3.0**. USER
+DECISION 2026-10-18 (verbatim, see Log): T1b now on 3.7.3 with the equivalent knob; the chart
+upgrade becomes its own feature.
+
+*Original drafted text (superseded):* "add `extraSelectorLabels` to `controllers.ntfy`:
+`app.kubernetes.io/name: "ntfy"`".
+
+1. **Accept ADR-085** (Proposed → Accepted) with a pre-acceptance **Mechanism Revision** +
+   atomic INDEX.md update; `check-adr.sh` PASS.
+2. **ntfy HelmRelease**: `global.nameOverride: ntfy` — the 3.7.3 branch of the ADR mechanism.
+   Renders `app.kubernetes.io/name: ntfy` on pod labels, Deployment selector + pod template,
+   Service labels and Service selector; resource names unchanged (`fullnameOverride` pins them).
+3. **ntfy CNP**: `endpointSelector.matchLabels.app.kubernetes.io/name` already `ntfy` —
+   confirmed, not touched.
+4. **Peer selectors**: scrapes/probes already select `ntfy` (`scrape-service.yaml`,
+   `probe.yaml`) — confirmed by render; matching is proved live in T3.
+5. Commit: `feat(ntfy): accept ADR-085 and migrate workload identity to app name`.
 
 ## T2 — SOPS migration (no new Age identity; existing workstation + flux-operator recipients)
 
@@ -205,6 +231,51 @@
   anonymous; ntfy-app security kustomization empty; no `.sops.yaml`
   repo-wide). Disposition: DELETE `external-secret-ntfy.yaml`, REMOVE
   `bao-seed-all` ntfy stanza outright.
+- 2026-10-18: T1b ADR-085 authored as Proposed (decision: `extraSelectorLabels`
+  override to semantic app name; rejects release-name hardcode + spec.releaseName
+  rename). ADR-085 + INDEX.md atomic update; `check-adr.sh` PASS. Task added to
+  ODD plan as T1b. Worker will: accept ADR-085 (flip to Accepted), add
+  `extraSelectorLabels` to ntfy HelmRelease, verify CNP/scrapes/probes match.
+- 2026-10-18: **T1b MECHANISM BLOCKED, then corrected** (found before any write).
+  USER (verbatim): "entonces para, ADR 085 y su standardization SI funcionan en una
+  vesiron posterior? y entonces, para que funcione, deberiamos migrar y update
+  app-template chart? o leí mal? si es así, me gustaria hacer esa migracion!" →
+  USER DECISION (verbatim): "T1b ahora, upgrade aparte".
+  Finding (evidence, chart 3.7.3 tarball + registry): `controllers.<name>.extraSelectorLabels`
+  does NOT exist at the pinned version — helm render rejects it
+  (`controllers.ntfy: Additional property extraSelectorLabels is not allowed`;
+  `controllers.*` is `additionalProperties: false` → `InstallFailed`, same class as the
+  earlier `image.digest` failure) — and even if tolerated it would be a **silent no-op**:
+  on 3.7.3 only `classes/_service.tpl` + `classes/_networkpolicy.tpl` read the key, both
+  object-level. Version gate verified tag by tag against the GHCR registry: absent on
+  3.7.3/4.0.0/4.6.2/5.0.0/5.0.1/5.1.0/5.2.0/5.2.1, present from **5.3.0**. Root cause of
+  the ADR error: it cited the docs, which document the v5 line. The 3.7.3 equivalent is
+  `global.nameOverride`, the same knob app-template itself defaults to `.Release.Name`
+  in `templates/common.yaml`; 5.3.0 keeps that default, so the choice does not decay.
+  Measured cost of the upgrade it was going to ride on (deferred to its own feature):
+  OCIRepository URL must move (`ghcr.io/bjw-s/helm` publishes no 4.x/5.x; they live at
+  `ghcr.io/bjw-s-labs/helm`), 5 of 6 workloads render clean while `keda` fails schema on
+  legacy top-level service shapes, `app.kubernetes.io/component` →
+  `app.kubernetes.io/controller` renames the selector key, a per-workload ServiceAccount
+  is now generated, and every workload Deployment selector changes (immutable → all 6
+  recreated, blocky = cluster DNS).
+- 2026-10-18: **T1b EXECUTED** (`feat(ntfy): accept ADR-085 and migrate workload identity
+  to app name`). ADR-085 accepted with the pre-acceptance Mechanism Revision above; INDEX
+  row flipped atomically. ntfy carries `global.nameOverride: ntfy`; render proves
+  `app.kubernetes.io/name: ntfy` on pod labels, Deployment selector + pod template, Service
+  labels and Service selector, with resource names unchanged. CNP `endpointSelector`
+  confirmed already `ntfy` and left untouched; peers (`VMServiceScrape`, `VMProbe`) already
+  select `ntfy`. ADR correction also recorded: `Deployment.spec.selector` is **immutable**
+  (proven against the live cluster with `kubectl -n ntfy patch deploy ntfy
+  --dry-run=server`: `spec.selector: Invalid value: ...: field is immutable`), so the ADR's
+  original "single reconciliation, no downtime" claim was wrong — the rollout recreates the
+  Deployment (user accepted the short ntfy outage when choosing "T1b ahora").
+  Checks: `check-adr.sh` PASS 6/6 (85 files); L2 `validate-kustomize.sh
+  apps/observability/ntfy` PASS 7/7; L3 kubeconform sole failure is the pre-existing
+  documented sops-envelope artifact on `Secret/ntfy-server-auth` (T2c, unchanged here);
+  L4 `--dry-run=server` clean for Namespace/ConfigMap/PVC/CNP/HTTPRoute/HelmRelease/
+  VMProbe/VMRule/VMServiceScrape (Secret skipped by policy). Live rollout + selector proof
+  land in T3 (T3.2 owns the CNP lane fixes).
 - 2026-10-16: T2a flux SOPS migration committed. New SOPS-encrypted Secret
   `ntfy-auth` (`flux-system`, `headers: Authorization: Bearer tk_…` — format
   verified against notification-controller v1.9.2 source: `headers` key

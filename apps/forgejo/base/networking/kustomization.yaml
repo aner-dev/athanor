@@ -3,6 +3,8 @@ kind: Kustomization
 
 resources:
   - ./cnp.yaml
-  - ./route-http-registry.yaml
-  - ./route-http-ui.yaml
+  - ./route-http-registry.yaml # retained: still 403 while #49297 is open — NOT a live fallback
+  - ./route-http-ui.yaml # retained: still 403 while #49297 is open — NOT a live fallback
   - ./route-tcp-ssh.yaml
+  - ./service-tls-passthrough.yaml # backend for the F3 pure-L4 lane (no Envoy Cluster references it since F3)
+  - ./route-tcp-ui-registry.yaml # WORKAROUND cilium/cilium#49297 (F3): pure-L4 listener, no Envoy in the path

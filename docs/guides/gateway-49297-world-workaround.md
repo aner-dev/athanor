@@ -48,6 +48,77 @@ tailnet keys; they only admit HTTP to already-public UI/API ports.
 | headscale | `apps/headscale/base/networking/cnp.yaml` (rule 1b) | 8080 (`vpn.athanor.local`) | parallel rule; `fromEndpoints: cilium-envoy` pin byte-identical | pin exclusivity ("ONLY envoy") relaxed one layer on a VPN control-plane port — heads the revert list | LOW, revert-first |
 | openbao | `infrastructure/controllers/core/security/openbao/base/networking/cnp.yaml` (`cnp-openbao-ui-gateway-ingress`) | 8200 (`bao.athanor.local`) | parallel rule; envoy-pin byte-identical | same pin-exclusivity note on a secrets-manager port — heads the revert list | LOW, revert-first |
 
+## F2 lane at `:9443` — bypass, not a fix (SUPERSEDED IN PLACE by F3: `protocol: TCP`)
+
+> **STATUS UPDATE 2026-10-17 (`f31f3e44`) — the lane described below was rebuilt as pure L4.**
+> The `TLS` + `tls.mode: Passthrough` listener and both `TLSRoute`s are GONE. Why the F2 shape
+> failed is worth keeping: TLS-passthrough is **not** a datapath-only construct. cilium-envoy
+> still handled it (a `tls_inspector` listener filter plus SNI-matched `tcp_proxy` chains,
+> both visible in the CEC) and therefore still denied the upstream hop — exactly like the L7
+> path it was meant to bypass; the observable symptom was a TCP connect followed by a reset
+> right after ClientHello with `cilium-dbg monitor --type drop` showing nothing. What works is
+> `protocol: TCP` + a `TCPRoute`, which cilium-envoy never sees at all (proof: the `ssh`
+> listener on `:2222` has zero CEC entries and carries traffic end to end).
+> Read every `TLS` / passthrough / SNI statement below as the historical F2 record. Current
+> state and the corrected revert order live in `odd/tasks/fix-gateway-403.md`.
+> See `docs/til/2026-10-17-cilium-gateway-tls-passthrough-still-uses-envoy.md`.
+
+The F1 `world` halves are live at every layer (backend CNPs + ingress-entity
+egress, verified in Envoy xDS) and an Envoy rolling restart changed nothing:
+all 9 hosts still return the identical 8→2 deny. So the F1 theory is
+insufficient and the HTTP L7 path stays unusable until upstream lands a real
+fix. F2 restores Forgejo (UI + OCI registry + runners) through a path with
+**no HTTP processing at all**:
+
+- Gateway `forgejo-tls` listener (`TLS`, `:9443`, passthrough — SNI-shared by
+  UI + registry, the documented Cilium pattern) + `TLSRoute`s. The old
+  `:443` HTTPRoutes remain registered but are broken-harmless during F2
+  (Forgejo no longer answers plain HTTP on :3000, so they 403); they are
+  NOT an instant fallback and serve again only after the F2 revert.
+- Forgejo serves TLS itself (`PROTOCOL=https`, wildcard mounted from a
+  second cert-manager `Certificate` in ns `forgejo` — the Gateway never sees
+  the key). `ROOT_URL` carries `:9443` so generated links work; revert it.
+- Forgejo CNP rule 3 went pure-L4 (opaque TLS bytes do not survive an HTTP
+  parser); runner daemon URL flipped to `https://ClusterIP:3000` (internal
+  PKI trusted via the mounted bundle) and job image labels to `:9443`.
+- CCNP gained the `world→:9443` downstream lane (L4).
+
+### `ROOT_URL` carries `:9443` — runbook (Gap 3)
+
+`ROOT_URL: "https://forgejo.athanor.local:9443/"` changes every link Forgejo
+generates. Handle before/at cutover:
+
+- Existing git remotes cloned from the non-port URL must gain `:9443`:
+  `git remote set-url origin https://forgejo.athanor.local:9443/<org>/<repo>.git`.
+  SSH transport on `:2222` is unaffected.
+- OAuth applications registered under the old non-port redirect URI must be
+  re-checked; callbacks/redirects now carry the port and old entries fail.
+- Outbound webhooks now advertise `:9443` in their callback/payload URLs;
+  consumers or receivers pinned to `:443` or scheme-only URLs need updating.
+
+Already documented (unchanged): the two plaintext Flux Providers at
+`flux-notification-forgejo.yaml:15,28` remain F3 (CA-trust) scope, the
+blackbox probe loses content during F2 (`tcp_connect`, Gap 4), and podman +
+browsers must use `:9443`.
+
+### Runner image pulls — trust stores (Gap 2, static)
+
+The daemon's `SSL_CERT_FILE`/`REQUESTS_CA_BUNDLE` (trust-manager bundle)
+covers the daemon's own HTTPS client to Forgejo, used for registration.
+Job image pulls are performed by the **host rootless podman** reached over
+`DOCKER_HOST=unix:///run/user/1000/podman/podman.sock`, whose trust store is
+the host's `~/.config/containers/certs.d/forgejo.athanor.local:9443/`
+directory — NOT the mounted bundle. A pod restart or podman key rotation
+therefore does not automatically follow the trust-manager Bundle; provision
+the host dir separately. Live checks (user shell, after merge + Flux reconcile):
+
+```text
+kubectl exec -n forgejo deploy/forgejo-forgejo -- ls -l /data/gitea/https/
+kubectl exec -n forgejo-runner deploy/forgejo-runner -- env | grep -E 'SSL_CERT_FILE|REQUESTS_CA_BUNDLE|DOCKER_HOST'
+ls ~/.config/containers/certs.d/forgejo.athanor.local:9443/ca.crt
+curl -k https://forgejo.athanor.local:9443/; podman login registry.athanor.local:9443
+```
+
 ## Watching upstream
 
 `scripts/check-upstream-49297.sh` (also `mise run upstream:cilium-49297`)

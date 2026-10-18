@@ -19,6 +19,14 @@ spec:
               protocol: TCP
             - port: "443"
               protocol: TCP
+            # DEAD CONFIG as of F3 (f31f3e44): the :9443 lane is `protocol: TCP`
+            # and served by the datapath, so nothing enters cilium-envoy on 9443
+            # any more (verified: the CEC has no tcp_proxy/SNI chains left).
+            # Scheduled for removal under task CCNP-9443 in
+            # odd/tasks/fix-gateway-403.md. It is a NARROWING to drop, and it must
+            # NOT be restored by the standing revert order.
+            - port: "9443"
+              protocol: TCP
             - port: "2222"
               protocol: TCP
   egress:

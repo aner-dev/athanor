@@ -10,8 +10,14 @@ spec:
     - "athanor.local"
     - "*.athanor.local"
 
-  duration: 2160h
-  renewBefore: 720h
+  # The ClusterIssuer resolves to a Vault/OpenBao PKI role
+  # (`pki_int/sign/athanor-dot-local`) that caps the issued lifetime at 720h, so
+  # requesting 2160h only ever produced a 720h certificate. With renewBefore
+  # >= the CAPPED lifetime, cert-manager computes renewalTime == the issuance
+  # instant and re-issues indefinitely (this object reached status.revision
+  # 10065). Keep duration within the cap and renewBefore well under it.
+  duration: 720h
+  renewBefore: 168h
 
   issuerRef:
     group: cert-manager.io

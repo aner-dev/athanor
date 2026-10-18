@@ -38,7 +38,8 @@ spec:
         - ports:
             - port: "8080"
               protocol: TCP
-    # 1. Ingress from Cilium Gateway API / Envoy Proxy (kube-system)
+    # 1. Ingress from Cilium Gateway API / Envoy Proxy (kube-system).
+    #    Short form: singleton platform peer, no category AND (ADR-061).
     - fromEndpoints:
         - matchLabels:
             app.kubernetes.io/name: "cilium-envoy"
@@ -47,20 +48,31 @@ spec:
         - ports:
             - port: "8080"
               protocol: TCP
-    # 2. Metrics scrape ingress from VictoriaMetrics Agent
+    # 2. Metrics scrape ingress from VictoriaMetrics Agent — DELIBERATELY NOT
+    #    declared here. The cluster-wide policy `ccnp-metrics-target-ingress`
+    #    already allows `app.kubernetes.io/name=vmagent` (ns victoriametrics)
+    #    and `app.kubernetes.io/name=prometheus-blackbox-exporter` (ns
+    #    blackbox-exporter) into every metrics target; a local duplicate is
+    #    dead weight, not defense in depth. Live-proven 2026-10-18: with this
+    #    lane removed, scrape target `job=ntfy` stays `health=up`.
+    #    (The old `network-zone` qualifier never matched: `victoriametrics` is
+    #    zone `infra`, and the scrape plane selects on namespace labels only —
+    #    labels-taxonomy.md §5/§8.)
+    # 3. Direct alert forwarding from vmalertmanager (the actual webhook
+    # POSTer; verified live pod label app.kubernetes.io/name=vmalertmanager
+    # 2026-10-16 — the chart-level `vmalert` name never selects it).
+    # No `network-zone` qualifier, same dead-selector verdict as above.
+    # The namespace pin is MANDATORY here: Cilium resolves a bare
+    # `fromEndpoints` namespace-agnostically but the realized rule pins it to
+    # the POLICY's own namespace (`ntfy`), so without this key the selector
+    # compiles to `app...=vmalertmanager` + `pod.namespace=ntfy` and can never
+    # match a `victoriametrics` pod (live-proven 2026-10-18: the realized rule
+    # carried `=ntfy`, every vmalertmanager SYN was DENIED and `/v1/health`
+    # timed out from that pod).
     - fromEndpoints:
         - matchLabels:
-            app.kubernetes.io/name: "vmagent"
-            io.cilium.k8s.namespace.labels.athanor.io/network-zone: "observability"
-      toPorts:
-        - ports:
-            - port: "8080"
-              protocol: TCP
-    # 3. Direct alert forwarding from VictoriaMetrics Alertmanager / VMAlert
-    - fromEndpoints:
-        - matchLabels:
-            app.kubernetes.io/name: "vmalert"
-            io.cilium.k8s.namespace.labels.athanor.io/network-zone: "observability"
+            app.kubernetes.io/name: "vmalertmanager"
+            k8s:io.kubernetes.pod.namespace: "victoriametrics"
       toPorts:
         - ports:
             - port: "8080"

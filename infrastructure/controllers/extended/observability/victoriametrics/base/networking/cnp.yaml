@@ -57,7 +57,7 @@ spec:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: "victoriametrics"
 
-    # 2. Alert Notifications
+    # 2. Alert Notifications (external push services)
     - toEntities:
         - world
       toPorts:
@@ -65,6 +65,26 @@ spec:
             - port: "80"
               protocol: TCP
             - port: "443"
+              protocol: TCP
+
+    # 3. In-cluster alert delivery to the ntfy broker (ADR-071 Option A).
+    #    vmalertmanager POSTs each webhook to ntfy:8080
+    #    (alerts-manager-ntfy.yaml:32,43,52). Without this lane the flow is
+    #    dropped at the SOURCE: the ntfy ingress peer lane is correct but
+    #    irrelevant, because `ccnp-global-zero-trust-baseline` enables egress
+    #    enforcement on every pod and nothing allowed this destination
+    #    (live-proven 2026-10-18: `/v1/health` timed out from the
+    #    vmalertmanager pod). Destination is pinned by label AND namespace;
+    #    the namespace pin is mandatory — a bare fromEndpoints/toEndpoints
+    #    matchLabels set resolves against the POLICY's namespace, not the
+    #    peer's.
+    - toEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: "ntfy"
+            k8s:io.kubernetes.pod.namespace: "ntfy"
+      toPorts:
+        - ports:
+            - port: "8080"
               protocol: TCP
 ---
 apiVersion: cilium.io/v2

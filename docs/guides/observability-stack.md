@@ -31,7 +31,8 @@ flowchart LR
     VMSINGLE[(vmsingle athanor-metrics-db<br/>20Gi, 3M retention)]
     VMALERT[central-vmalert<br/>eval 20s]
     VMAM[VMAlertmanager<br/>retention 120h]
-    NTFY[ntfy: critical / system / services]
+    NTFY[ntfy: critical / system / services / flux]
+    FLUX[flux notification-controller<br/>GitOps lane]
     S3[(s3://athanor-backups/victoriametrics<br/>daily 03:00)]
 
     targets -->|pull 30s, label athanor.io/scrape-target| VMAGENT
@@ -39,6 +40,7 @@ flowchart LR
     VMALERT -->|query| VMSINGLE
     VMALERT -->|notify| VMAM
     VMAM -->|webhook| NTFY
+    FLUX -->|generic Provider, direct POST| NTFY
     VMSINGLE -.->|vmbackup snapshot| S3
 ```
 
@@ -63,6 +65,26 @@ flowchart LR
 
 Grouping is `alertname, namespace, job` with `group_wait: 30s`,
 `group_interval: 5m`, `repeat_interval: 12h` — pages once, then silence.
+
+| Receiver | ntfy topic | Priority | Fires when |
+|---|---|---|---|
+| `ntfy-critical` | `athanor-critical` | 5 | `severity = critical` (engine down, queue dropping) |
+| `ntfy-system` | `athanor-system` | 3 | `alertgroup =~ "infrastructure\|security\|networking\|storage"` |
+| `ntfy-services` | `athanor-services` | 2 | `alertgroup = apps` (forgejo, linkding, …) |
+| Flux Provider `ntfy` | `athanor-flux` | n/a (per-event) | Flux reconcile errors (independent lane) |
+
+### Flux GitOps alerts (independent lane)
+
+The Flux `notification-controller` POSTs reconciliation errors straight to
+`ntfy` through a `generic` Provider with a SOPS-provided Bearer header
+(`infrastructure/controllers/core/system/flux-operator/base/observability/provider-api/flux-ntfy-alerts.yaml:8-10`).
+It does **not** go through VMAlertmanager: a Flux alert about a failed deploy
+must survive a metrics-stack outage. One topic, `athanor-flux`, one error
+Alert — the former `flux-info-alerts` was deleted because `eventSeverity:
+info` forwards errors too and duplicated every error. The full rationale,
+failure modes and troubleshooting order live in
+[alerts pipeline](alerts-pipeline.md); topic/credential rules in
+[ntfy topics and auth](../conventions/ntfy-topics-and-auth.md).
 
 ### What is scraped
 

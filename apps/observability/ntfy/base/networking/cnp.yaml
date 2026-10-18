@@ -26,10 +26,11 @@ spec:
     #    Cilium-native `io.cilium.k8s.policy.serviceaccount` identity key plus
     #    a namespace pin.
     #    Required by live objects: Provider `ntfy`
-    #    (http://ntfy.ntfy.svc.cluster.local:8080/flux-alerts) and Alerts
-    #    `flux-error-alerts` + `flux-info-alerts`. Before this lane existed,
-    #    Hubble showed `notification-controller -> ntfy:8080` DROPPED — the
-    #    alert path was silently dead.
+    #    (http://ntfy.ntfy.svc.cluster.local:8080/athanor-flux) and Alert
+    #    `flux-error-alerts` (the info Alert was removed 2026-10-18 — it
+    #    duplicated every error). Before this lane existed, Hubble showed
+    #    `notification-controller -> ntfy:8080` DROPPED — the alert path was
+    #    silently dead.
     - fromEndpoints:
         - matchLabels:
             io.cilium.k8s.policy.serviceaccount: "notification-controller"

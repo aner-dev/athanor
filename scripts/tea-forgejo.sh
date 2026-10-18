@@ -35,6 +35,15 @@
 # `runners` cut the walk short at depth 1 for the same reason. Any subcommand the
 # probe cannot read is reachable by calling `tea` directly with explicit flags.
 #
+# The walk is bounded at three path elements. That bound is measured on tea 0.16.0
+# rather than assumed -- no command path in the tree is deeper; the enumeration is
+# recorded in the tracker (odd/tasks/tea-forgejo-access.md). Note that two parsers
+# agreeing is NOT proof of completeness, since they can share a blind spot: the
+# decisive count is `COMMANDS:` entries DROPPED, with the block bounded by the
+# first column-0 line rather than by the first blank line. A future tea release
+# that adds a four-element path would stop this probe one element short and inject
+# the flags in the wrong position -- the original incident again, but silently.
+#
 # When a subcommand defines no --login, there is nothing to inject and tea falls
 # back to its DEFAULT login. Nothing is default on this machine, so tea silently
 # falls back further to the `codeberg` mirror. The wrapper cannot fix that for

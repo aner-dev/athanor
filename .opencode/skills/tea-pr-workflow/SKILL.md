@@ -16,6 +16,11 @@ Create, list, review, and merge Forgejo PRs with `tea pulls`. Assumes
 `tea-core` (XDG export, login selection, `forgejo` remote). All flags below
 verified against tea 0.16.0 via `tea pulls <subcommand> -h`.
 
+While the `:443` front door answers 403 (upstream `cilium/cilium#49297`), reach
+Forgejo through `scripts/tea-forgejo.sh` — it takes the same arguments as `tea`
+and injects `--login local --repo <slug>` for you
+(`docs/guides/tea-agent-skills.md` §5).
+
 ## Activation Contract
 
 Apply when opening, listing, checking out, reviewing, or merging a PR. Output

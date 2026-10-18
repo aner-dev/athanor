@@ -165,7 +165,8 @@ evidencia medida** — sin writers paralelos y sin recortar ningún check.
   en vivo end-to-end.
   `https://forgejo.athanor.local:9443/forgejo_admin/athanor/pulls/52`
   - Título: `chore(tea): version Forgejo ClusterIP access; fix broken subagent model pins`
-  - 10 commits, sin `Co-Authored-By` ni atribución de IA en ninguno.
+  - 12 commits, sin `Co-Authored-By` ni atribución de IA en ninguno. El 12.º es `077ac02`
+    (el fix de T7); el título del PR no lo menciona — actualizarlo queda a decisión del usuario.
   - Checklist de fresh-review: 2 de 3 casillas quedaron **sin marcar a propósito** (el diff
     NO se leyó en sesión nueva, porque el usuario pidió abrir desde esta sesión; y hay un
     concern ajeno plegado). Solo se marcó "no secret values printed".
@@ -173,7 +174,10 @@ evidencia medida** — sin writers paralelos y sin recortar ningún check.
   - **El merge queda en manos del usuario.** El agente no mergea.
 - **Consecuencia operativa post-merge:** hasta que esto mergee, el shim de
   `~/.local/bin/tea-forgejo` sigue cayendo al `.bak` para cualquier worktree parado en una
-  base anterior, porque `scripts/tea-forgejo.sh` todavía no existe en esas bases.
+  base anterior, porque `scripts/tea-forgejo.sh` todavía no existe en esas bases (verificado:
+  `~/workspaces/homelab/scripts/tea-forgejo.sh` → *No such file or directory*). Ojo con T7:
+  el `.bak` es el wrapper **viejo**, así que `tea runners list` sigue roto a través del shim
+  hasta el merge, aunque el archivo del repo ya esté arreglado.
 
 ## Execution model
 - RDD: según switch del usuario (`gentle-ai review mode status` es read-only). Tras cada
@@ -198,6 +202,10 @@ evidencia medida** — sin writers paralelos y sin recortar ningún check.
 - [x] T5 — Ángulo agente en la guía del gateway (aditivo, F3 intacto) + línea en
   `tea-pr-workflow`. Commit `c6ec0a5`.
 - [x] T6 — TIL con los 3 gotchas + fila en el índice. Commit `1b56c64`.
+- [x] T7 — `scripts/tea-forgejo.sh`: inyección **condicional por hoja** (defecto 1) + error
+  path claro sin remote `forgejo` (defecto 2) + SC2034 eliminado; más la regla de credenciales
+  en `tea-core` y las 3 descripciones del wrapper corregidas (skill §10, guía §5, TIL).
+  Commit `077ac02` — 4 archivos, 227 inserciones / 40 deleciones.
 
 ## Verification before reporting
 - Greps de aceptación en verde (0 hits de `http://localhost:3000`).
@@ -318,6 +326,37 @@ un resultado de gate viejo no es evidencia del árbol actual.
   "NO" con tres razones medidas; este tracker actualizado. Un solo PR, sin chaining.
 - 2026-10-18 (re-verificación post-edit): L1–L3 re-corridos después de `0b33c98` para que la
   evidencia corresponda al árbol actual; resultados idénticos a la base.
+- 2026-10-18 (T7, ruta: **inline** — 2 bugs en un archivo ya entendido más doc; sin trigger de
+  delegación, y con E1 la delegación estaba muerta igual): el usuario reportó dos defectos del
+  wrapper y el borde de datos sensibles.
+  - Defecto 1 reproducido en vivo: `~/.local/bin/tea-forgejo runners list` →
+    `flag provided but not defined: -login`. **Nota de seguridad:** ese intento salió por el
+    bug *antes* de listar nada; si hubiera funcionado habría impreso identificadores de runner
+    en el transcript. Desde ahí, `runners` se probó sólo con `-h` o con stdout descartado y
+    leyendo únicamente booleanos.
+  - Tabla de capacidades por path (medida, no asumida): `pulls`/`actions`/`api` login+repo;
+    `repos`/`clone` login **sin** repo; `actions secrets` (padre) ninguno, pero **su hoja**
+    `actions secrets list` los dos; `runners`/`keys`/`logins list` ninguno y **sin help topic**.
+  - Discriminador descartado: el exit code. `tea runners -h` → rc=1 y `tea admin users -h` →
+    rc=0, y ambos imprimen `No help topic` cuando fallan, así que rc **no** distingue un
+    positional de un comando válido. El discriminador real es pertenencia al bloque
+    `COMMANDS:` del help del padre.
+  - Verificación: harness hermético en `/tmp/opencode` con un `tea` falso que **delega `-h` al
+    `tea` real** y un `curl` falso que devuelve 0 (cero I/O de cluster) → **33 pass / 0 fail**,
+    cubriendo depth 1/2/3, positionals, flags explícitos no duplicados, el path de exit 2 y los
+    avisos a stderr. `bash -n` PASS; shellcheck 0.11.0 `-S style` **sin hallazgos** (SC2034
+    eliminado con `for _ in`).
+  - E2E vivo: `scripts/tea-forgejo.sh pulls list --limit 1 -o simple` → fila real (PR #52);
+    `runners list` → sin flag error y con el aviso del default login (rc≠0: tea falla en el
+    fallback a codeberg, que es exactamente lo que quedó documentado).
+  - Push `8909754..077ac02` a `forgejo`.
+- 2026-10-18 (T7, corrección de método): la auditoría de valores sensibles estaba **rota por
+  zsh**. En zsh `$FILES` sin quotes no hace word splitting, así que `rg ... $FILES` recibió un
+  solo argumento inexistente y el stderr iba suprimido con `2>/dev/null` → salida vacía leída
+  como "limpio". Re-hecha vía `xargs -a`: 0 tokens hex 40-64, 0 UUID, 0 blobs base64; los 2
+  únicos hits del patrón de nombres de token son nombres de flag (`--token`,
+  `--user/--password`), sin valores. El buscador quedó validado al encontrar los placeholders
+  (`<token>`, `<uuid>`, `<owner>/<name>`, …), que es la prueba de que no es otro falso negativo.
 
 ## Hallazgos laterales (fuera de scope, no autorizados)
 ### E1 — RESUELTO: la delegación entera del repo estaba muerta
@@ -402,6 +441,11 @@ un resultado de gate viejo no es evidencia del árbol actual.
   default a propósito.
 
 ### Otros
+- **El shell de este entorno es zsh, y zsh NO hace word splitting de una variable sin quotes.**
+  `rg ... $FILES` con `FILES="a.md b.md"` pasa **un** argumento (`"a.md b.md"`) y falla; con el
+  stderr suprimido, la salida vacía se lee como "sin hallazgos". Costó dos mediciones falsas de
+  flags de `tea` y una auditoría de secretos falsamente limpia. Para dividir: `$=VAR` en zsh,
+  `xargs`, o parámetros posicionales (`"$@"`). Quedó registrado también en el TIL.
 - **Todos los worktrees están atrás de `forgejo/main`**, parados en la `main` local vieja:
   `main` 65, `feat/desec-io` 275, `feat/ntfy` 97, `feat/voice-notes` 244,
   `fix/forgejo-runner-adoption` 30, `fix/openbao-transit` 252. Cada uno de esos PRs mostrará
@@ -413,6 +457,9 @@ un resultado de gate viejo no es evidencia del árbol actual.
 - `rg 'http://localhost:3000' docs .opencode .agents AGENTS.md` → 0 hits.
 - Cero afirmaciones de que `athanor` sea login existente/default en los archivos tocados.
 - Wrapper versionado y probado en vivo; shim de `~/.local/bin` funcionando.
+- La regla de credenciales es explícita en `tea-core` (config de `tea` y `Secret` de k8s por
+  dereferencia) y todos los ejemplos usan placeholders: auditoría vía `xargs` → 0 tokens
+  hex/UUID/base64, 0 valores; sólo 2 menciones de *nombres* de flag.
 - Ningún gate existente cambia (L1–L3 idénticos pre y post edit; cero fallas NUEVAS vs
   baseline).
 - Fuera del scope autorizado original solo entró `opencode.json`, **autorizado explícitamente

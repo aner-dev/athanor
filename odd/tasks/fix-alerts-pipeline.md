@@ -130,12 +130,14 @@ Worktree base `c858bcf`; live cluster reconciling `main@sha1:8f558e4` on layers 
 | T5 | SHIPPED on `feat/ntfy` | `ntfy-cnp` peers = notification-controller SA (`flux-system`) + `vmalertmanager` (`victoriametrics`) + `cilium-envoy`; `vmalertmanager` egress added (`075387d`); Hubble shows zero drops |
 | T9 | SHIPPED on `feat/ntfy` | ADR-071 `Status: Accepted (Option A — 2026-10-16)`; INDEX updated |
 | T6 | **DONE** (`59890f1`) | Provider → `athanor-flux`; `flux-info-alerts` deleted (reason in-file); ACL renamed in the SOPS Secret; README topic refs updated. Live prune/reconcile deferred to T10 (needs merge) |
-| T7 | **OPEN** | `docs/guides/alerts-pipeline.md` and `docs/conventions/ntfy-topics-and-auth.md` absent from `feat/ntfy`/main |
-| T8 | **PARTIAL** | `apps/observability/ntfy/base/README.md` shipped (`414af1b`); `docs/guides/observability-stack.md` Flux-lane extension unverified |
-| T10 | **OPEN** | end-to-end verification still pending |
+| T7 | **DONE** (`5027005`, `ae57ec2`) | `docs/guides/alerts-pipeline.md` + `docs/conventions/ntfy-topics-and-auth.md` authored, indexed from `docs/guides/README.md`; S5 deviation recorded as debt |
+| T8 | **DONE** (`5027005`, `ae57ec2`) | `docs/guides/observability-stack.md` gained the Flux lane + `athanor-flux` row; README topic refs updated; stale ntfy-CNP comment fixed |
+| T10 | **BLOCKED** | live end-to-end smoke and prune require this branch on `main` (merge/push are the user's order). Static L1–L4 done |
 | `TODO.md` | **OPEN** | rotation line `TODO.md:2` still unchecked |
 
 **T6 mechanism change:** the ACL rename now edits `apps/observability/ntfy/base/security/ntfy-server-auth.yaml` (SOPS) instead of the plan's `ntfy-auth-config` Secret. The rename must keep the `alerting` user's `rw` on the other three topics intact.
+
+**Slice boundaries (feature-branch-chain):** A = T2–T4 (shipped on `feat/ntfy`, merged as `8f558e4`); B = T5–T6 (`T5` shipped there, `T6` = `59890f1` here); C = T7–T9 (`T9` shipped there, `T7`/`T8` = `5027005`+`ae57ec2` here); close-out = T10 (blocked).
 
 ---
 
@@ -292,8 +294,10 @@ Worktree base `c858bcf`; live cluster reconciling `main@sha1:8f558e4` on layers 
 
 **L10** (T6, 2026-10-18, commit `59890f1`): Provider address → `athanor-flux`; `flux-info-alerts` deleted with the reason in-file (info severity forwards errors; no non-brittle filter); `NTFY_AUTH_ACCESS` in the SOPS `ntfy-server-auth` Secret renamed from `flux-alerts` to `athanor-flux` via `sops set` (no plaintext printed); README topic references updated. Checks: L1 report-only (only pre-existing findings); L2 `infrastructure/controllers/core` + `apps/observability/ntfy` PASS (sole FAIL `infrastructure/controllers/core/security/cert-manager`, pre-existing and untouched); L3 SOPS-envelope artifacts only (`Secret/ntfy-auth`, `Secret/ntfy-server-auth`) plus pre-existing `agent-observer` ClusterRole; kube-linter signal-only with pre-existing findings; L4 server dry-run of the Provider/Alert file PASS. Differential baseline: every failing validator result also fails on an untouched sibling/overlay, so no regression is attributable to this diff. Live prune of `flux-info-alerts` and end-to-end delivery are deferred to T10 (require merge).
 
+**L11** (T7/T8, 2026-10-18, commits `5027005`, `ae57ec2`): authored `docs/guides/alerts-pipeline.md` (every S6 "why" with `file:line` evidence) and `docs/conventions/ntfy-topics-and-auth.md` (S5 rules; **as-built deviation recorded as debt**: one `alerting` user shared by both producers, phone on admin, not the per-producer model). Indexed both from `docs/guides/README.md`; extended `docs/guides/observability-stack.md` with the Flux lane + `athanor-flux` registry row; fixed the stale `flux-info-alerts` reference in `apps/observability/ntfy/base/networking/cnp.yaml`. Acceptance checks: `rg -c 'tk_' --glob '!*.sops.yaml' --glob '!odd/**'` → 0; `rg 'external-secret-ntfy' infrastructure/` → 0; `rg -c decryption clusters/` → 2 stanzas each in 02/03/05. Validation: L2 PASS 5/5 on `flux-operator/base`, L2 PASS 7/7 on `apps/observability/ntfy`.
+
 ---
 
 ## Next step
 
-**T7** — author `docs/conventions/ntfy-topics-and-auth.md` and `docs/guides/alerts-pipeline.md` against the as-built pipeline (S5 per-producer user model is NOT implemented; document the standard plus the as-built deviation explicitly), then **T8** extension, **T10** verification (needs the user's merge order), close `TODO.md`. No push, no PR, no merge without an explicit user order.
+**Needs your decision — T10 is blocked.** The remaining work is live end-to-end verification (`flux diff`, reconcile 02→03→05→05-apps, one forced alert per topic, Hubble zero-drop proof, prune of `flux-info-alerts`) plus closing `TODO.md:2`. All of it requires this branch on `main` and a live apply; push, PR and merge are your order to give. The leaked-token rotation (`TODO.md:2`, README Open item 1) is coupled to T10: it cannot be smoke-tested before reconcile. Options: (a) merge/push and let the live checks run, or (b) keep the branch and stop here. No push, no PR, no merge without your explicit order.

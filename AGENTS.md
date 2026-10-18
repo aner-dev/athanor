@@ -31,7 +31,7 @@ Human interactive shell is **zsh**: any command handed to the user must be zsh-s
 ## Non-Negotiable Constraints
 
 - **Tofu provisions, GitOps reconciles.** Never manage the same resource from both.
-- **Secrets:** SOPS + Teller. Never print values. Never read `.sops.yaml`, `.teller.yaml`, or any file matching `*secret*`, `*credential*`, `*key*`. (pending `external-secrets-operator` context)
+- **Secrets:** SOPS + Teller. Never print values. Never read `.sops.yaml`, `.teller.yaml`, or any file matching `*secret*`, `*credential*`, `*key*` — and never dereference a live cluster `Secret`: name it, never print or derive its value, because `custom-columns='X:.data'` and `-o jsonpath='{.data}'` DO print it (key names need `-o go-template`). Verify by effect, never by reading the artifact. See `docs/guides/homelab-secret-management.md` §6. (pending `external-secrets-operator` context)
 - **Labels:** Kustomization is SSOT. Never duplicate label declarations in resources (ADR-045).
 - **Cilium:** Namespace-prefixed matchLabels mandatory (ADR-040).
 - **Buckets:** 4-bucket taxonomy (`athanor-backups`, `athanor-vault`, `athanor-media`, `athanor-public`) (ADR-047).

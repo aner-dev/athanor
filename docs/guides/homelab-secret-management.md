@@ -135,4 +135,39 @@ To perform these audits efficiently, I utilize the following toolchain:
 * **`yq`**: The industry-standard tool for parsing YAML structures.
     * *Usage:* `yq eval '.rules' ./rendered.yaml`
 
+---
+
+## 6. Operating rule: never dereference a live `Secret`
+
+The cluster is a **second source of secret material**, next to the SOPS files, and the same rule
+applies to it: **name the Secret, never dereference its values.** This is easy to get wrong,
+because the obvious-looking commands are precisely the leaking ones — the mistake is not a
+decision to read a secret, it is a column label typed while asking a different question.
+
+| Intent | Leaks (prints values) | Safe |
+| :--- | :--- | :--- |
+| Which keys does it carry? | `-o custom-columns='KEYS:.data'`, `-o jsonpath='{.data}'`, `-o yaml` | `-o go-template='{{range $k,$v := .data}}{{$k}}{{"\n"}}{{end}}'` |
+| Does a given key exist? | the same three | the same, piped to `grep -x <key>` |
+| Who owns it, how old is it? | — | `-o custom-columns=` on **`.metadata`** only |
+| Did the credential actually change? | decoding `tls.crt` out of the Secret | the **effect** — see below |
+
+`.data` *is* the values map: every option that displays it displays the secret. Only iterating the
+map in a Go template and printing the key alone is safe, and that is the single idiom worth
+memorising.
+
+**The general rule the table is one instance of.** Verify by observable **effect**, never by
+reading the sensitive artifact:
+
+* A mounted credential is proven by its consumer authenticating — the pod's log, not the Secret.
+* A certificate is proven by the handshake: `openssl s_client -connect HOST:PORT </dev/null |
+  openssl x509 -noout -serial -dates -ext subjectAltName`. A served certificate is public; the
+  Secret that holds it is not.
+* A synced secret is proven by the `ExternalSecret` condition (`Ready` / `SecretSynced`).
+
+**A leaked value is not just an untidy log line.** Agent sessions in this repo are transmitted to
+a model provider, so a value printed into a transcript has already left the cluster and cannot be
+un-leaked by editing anything. The remediation is rotation — delete the `Secret` and let
+cert-manager or ESO reissue the material — which is cheap, and which is exactly why this rule
+pays for itself.
+
 Related roadmap: per-app secret isolation is proposed in [future-improvements/automated-app-environment.md](future-improvements/automated-app-environment.md).

@@ -243,6 +243,20 @@ un resultado de gate viejo no es evidencia del árbol actual.
 - `python3 -c "json.load(open('opencode.json'))"` → JSON OK; 0 `muse-spark`; 23
   `glm-5.3-flash` ✓
 
+### Completitud del probe (2026-10-18, T7)
+Ejecutada porque los dos riesgos residuales del walk estaban **argumentados y no medidos**, y
+ambos reproducen el incidente original **en silencio**: (a) un path de 4 tokens haría inyectar en
+la posición 3, (b) un falso negativo del parser detendría el walk antes del leaf.
+- Walk de **752 nodos**: parser del wrapper vs. un parser independiente → **0 discrepancias** ✓
+- Auditoría de **805 nodos** contando `COMMANDS:` **descartadas** → **0 descartadas** ✓
+- Root: **53/53** nombres+aliases (23 líneas de entrada) ✓
+- Command paths de profundidad **4**: **0** ⇒ el techo de 3 **no trunca ningún path real** ✓
+- Lección de método: dos parsers que coinciden **no** prueban completitud (pueden compartir el
+  punto ciego). La prueba decisiva es contar **descartadas** con la región delimitada por la
+  **primera línea en columna 0**, no por la primera línea vacía — que es donde el wrapper corta.
+- **No medido**: `tea` 0.16.0 es la única versión sobre la que corre esto. El techo de 3 queda
+  documentado en el header de `scripts/tea-forgejo.sh` como supuesto **dependiente de versión**.
+
 ## Rollback
 - Script: `git checkout -- scripts/tea-forgejo.sh`; shim: restaurar desde
   `~/.local/bin/tea-forgejo.bak` (o re-crear el script original).
@@ -361,6 +375,19 @@ un resultado de gate viejo no es evidencia del árbol actual.
   únicos hits del patrón de nombres de token son nombres de flag (`--token`,
   `--user/--password`), sin valores. El buscador quedó validado al encontrar los placeholders
   (`<token>`, `<uuid>`, `<owner>/<name>`, …), que es la prueba de que no es otro falso negativo.
+- 2026-10-18 (T7, cierre pre-review; ruta: **inline** — documentación y medición, cero cambio de
+  comportamiento): `AGENTS.md:15` con la oración de word-splitting de zsh — la trampa que produjo
+  dos mediciones de flags falsas y una auditoría de secretos falsamente limpia — commit
+  `37dead8`; supuesto del techo de profundidad documentado en el header del wrapper y
+  completitud del probe medida — commit `94be11f`, evidencia en *Completitud del probe (T7)*.
+  Verificación tras los commits: diff del wrapper **solo comentarios** (+9), `bash -n` PASS,
+  shellcheck 0.11.0 `-S style` sin hallazgos, harness 33/0 re-corrido sobre los bytes actuales, e
+  invariante de gates (`git diff --quiet c2dd15f..HEAD -- apps infrastructure clusters`) exit 0.
+  - **Harnés y enumeradores NO commiteados, decisión explícita**: `tests/` no tiene runner propio
+    y sus contenidos actuales necesitan cluster; el harness requiere el `tea` real instalado más
+    shims falsos de `tea`/`curl`, así que commitearlo abre una decisión de infraestructura de
+    tests (ubicación, wiring de CI, semántica de skip) que con CI en rojo no se puede validar.
+    Queda como decisión del revisor/usuario, no como un agregado silencioso.
 
 ## Hallazgos laterales (fuera de scope, no autorizados)
 ### E1 — RESUELTO: la delegación entera del repo estaba muerta

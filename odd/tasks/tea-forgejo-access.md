@@ -35,7 +35,11 @@ sesión. Versionar el wrapper convierte un ritual oral en un artefacto auditable
   loose script, not a homelab app — it does not ship"); la raíz de `src/` solo admite
   `src/AGENTS.md`. El hogar es `scripts/` (vecino exacto: `check-upstream-49297.sh`).
 - `.atl/` está vacío y gitignoreado (`.gitignore:108`) ⇒ NO es SSOT.
-- `AGENTS.md` NO se toca: sus reglas son durables, esto es un workaround temporal.
+- ~~`AGENTS.md` NO se toca: sus reglas son durables, esto es un workaround temporal.~~
+  **REVISADO (ronda T7):** `AGENTS.md` SÍ se toca — una línea en `AGENTS.md:15` (la trampa de
+  word-splitting de zsh), autorizada por el usuario. Es una regla durable de método, no un
+  workaround temporal, así que su hogar correcto es `AGENTS.md`. El resto del archivo sigue
+  intacto.
 
 ## Base (locked, post T0)
 - Rama: `chore/tea-forgejo-access`, sin upstream (`git rev-parse @{u}` →
@@ -78,7 +82,9 @@ sesión. Versionar el wrapper convierte un ritual oral en un artefacto auditable
 - Nada de push, PR, merge, `wt switch|merge|remove` ni `git worktree`.
 - No se toca `mise.toml`, manifests, ADRs ni CI. `pr-gate.yaml` NO es path-scoped, así que
   los GATEs de CI corren igual: L1–L3 se ejecutan localmente por eso.
-- No se toca `AGENTS.md` (reglas durables, no workarounds temporales).
+- ~~No se toca `AGENTS.md` (reglas durables, no workarounds temporales).~~ **REVISADO (ronda
+  T7):** se tocó `AGENTS.md:15` con autorización del usuario (regla de word-splitting de zsh,
+  durable). Ver "Evidence baseline".
 - No se toca `main` local ni ningún otro worktree (fuera de scope; ver "hallazgo" abajo).
 - No se arregla `cilium#49297` ni se propone ADR (si algo lo mereciera, se pregunta antes).
 
@@ -90,6 +96,10 @@ sesión. Versionar el wrapper convierte un ritual oral en un artefacto auditable
 - `docs/guides/tea-agent-skills.md`
 - `docs/guides/gateway-49297-world-workaround.md`
 - `docs/til/2026-10-18-*.md` + `docs/til/README.md`
+- `AGENTS.md` — **ampliado en la ronda T7** con autorización explícita del usuario: una línea
+  (`AGENTS.md:15`, trampa de word-splitting de zsh).
+- `opencode.json` — **ampliado en la ronda E1** con autorización explícita del usuario: 23
+  pines de modelo muertos reemplazados.
 
 Todo lo demás es READ-ONLY.
 
@@ -165,12 +175,16 @@ evidencia medida** — sin writers paralelos y sin recortar ningún check.
   en vivo end-to-end.
   `https://forgejo.athanor.local:9443/forgejo_admin/athanor/pulls/52`
   - Título: `chore(tea): version Forgejo ClusterIP access; fix broken subagent model pins`
-  - 12 commits, sin `Co-Authored-By` ni atribución de IA en ninguno. El 12.º es `077ac02`
-    (el fix de T7); el título del PR no lo menciona — actualizarlo queda a decisión del usuario.
+  - 12 commits al abrir el PR; hoy son **17** (entraron los commits de docs de cierre), sin
+    `Co-Authored-By` ni atribución de IA en ninguno. El 12.º es `077ac02`
+    (el fix de T7). Título y cuerpo del PR fueron refrescados en la revisión de cierre.
   - Checklist de fresh-review: 2 de 3 casillas quedaron **sin marcar a propósito** (el diff
     NO se leyó en sesión nueva, porque el usuario pidió abrir desde esta sesión; y hay un
     concern ajeno plegado). Solo se marcó "no secret values printed".
-  - CI del PR: corrida `79` en rojo, exactamente la familia de GATEs preexistentes de E2.
+  - CI del PR: al abrir, la corrida vigente era la `79`. En la revisión de cierre la vigente
+    es la **89** (commit `1d26151`) y **todos** los jobs están en rojo — incluidos los SIGNAL
+    (`Lint signal`, `Schema coverage`) que localmente pasan. El rojo es uniforme y de
+    infraestructura, no de contenido de GATE. Ver E2 y "Cierre de revisión".
   - **El merge queda en manos del usuario.** El agente no mergea.
 - **Consecuencia operativa post-merge:** hasta que esto mergee, el shim de
   `~/.local/bin/tea-forgejo` sigue cayendo al `.bak` para cualquier worktree parado en una
@@ -389,6 +403,33 @@ la posición 3, (b) un falso negativo del parser detendría el walk antes del le
     tests (ubicación, wiring de CI, semántica de skip) que con CI en rojo no se puede validar.
     Queda como decisión del revisor/usuario, no como un agregado silencioso.
 
+- 2026-10-18 (Cierre de revisión, sesión fresca, ruta: **inline** — merge de base + reconciliación
+  de docs, sin código nuevo): review de cierre por la convención del repo. Hallazgos y acciones:
+  - **BLOCKER resuelto — base movida:** `forgejo/main` había avanzado de `c2dd15f` a `f1329496`
+    (PRs #50-#56) y el PR quedó `mergeable: false` con conflicto real en `docs/til/README.md`
+    (ambos lados apendearon filas al índice). Resuelto con un **merge** (no rebase: rama
+    pusheada/shared, rule 4): `git merge --no-ff forgejo/main` → conflicto del índice resuelto
+    como la unión de todas las filas en orden por fecha; `AGENTS.md` auto-mergeó (tomó la línea
+    de Secrets de #53 y conservó la de zsh). Merge commit `f63d298`.
+  - **L1-L3 re-medidos sobre el árbol mergeado** (los inputs ya NO son byte-idénticos a
+    `c2dd15f`: el merge trae cambios de `main` en `apps/forgejo/**` e
+    `infrastructure/controllers/**`). El invariante correcto ahora es la **nueva base**:
+    `git diff --quiet forgejo/main..HEAD -- apps infrastructure clusters` → exit **0** (la rama
+    no agrega nada a esos paths vs. `main`). Re-corrida: L1 exit 0 · L2 `PASS: 133 | FAIL: 8` ·
+    L3 `FAIL overlays: 3` — idénticos a la medición previa.
+  - **BLOCKER de proceso corregido:** `AGENTS.md` estaba en el diff pero fuera del scope
+    autorizado y omitido de la tabla del PR → Non-Goal + "Evidence baseline" revisados, y
+    `AGENTS.md` + `opencode.json` agregados a "Authorized scope".
+  - **E2 re-caracterizado:** ver "Corrección (revisión de cierre)" dentro de E2. El rojo del CI
+    es infraestructura uniforme (todos los jobs, incluidos SIGNAL), no contenido de GATE.
+  - Confirmado independientemente en la sesión fresca: `bash -n` PASS; shellcheck 0.11.0
+    `-S style` **y** default rc=0; walk propio de `tea` (809 nodos, max depth 3, 0 paths de
+    profundidad ≥4); 0 atribución de IA; escaneo de secretos rehecho con buscador validado
+    (0 hex 40-64, 0 UUID, 0 valores).
+  - **No corregible:** el typo del cuerpo de `1d26151` ("the reviewer is call") no se arregla sin
+    reescribir historia pusheada (prohibido por rule 4). Se deja.
+  - El harness sigue sin commitear (decisión registrada; no bloqueante).
+
 ## Hallazgos laterales (fuera de scope, no autorizados)
 ### E1 — RESUELTO: la delegación entera del repo estaba muerta
 - El `opencode.json` **trackeado** del repo apunta `explore`, `general` y **todos** los
@@ -433,8 +474,15 @@ la posición 3, (b) un falso negativo del parser detendría el walk antes del le
   → exit 0 (inputs byte-idénticos a la base) y los paths en falla no aparecen en el diff.
   Reproduce igual bajo `mise exec --` (fiel a CI, no es artefacto de `PATH`).
 - Consecuencia: `pr-gate.yaml` no es path-scoped, y L2/L3 son GATEs ("fail blocks merge") ⇒
-  el PR mostrara esos dos jobs rojos por causas ajenas. `docs/adr` no se toca ⇒ ADR lint N/A.
-  El job de lint (yamllint/kube-linter) es SIGNAL: `validate-yaml.sh` terminó exit 0.
+  el PR muestra esos jobs rojos por causas ajenas. `docs/adr` no se toca ⇒ ADR lint N/A.
+  **Corrección (revisión de cierre):** NO son "dos jobs". En la corrida vigente (**89**,
+  commit `1d26151`) los **seis** jobs están rojos, incluidos los SIGNAL (`Lint signal`,
+  `Schema coverage`). El job de lint local pasa (`validate-yaml.sh` exit 0), así que el rojo
+  del CI **no** es contenido de GATE sino infraestructura: cada job termina en 0-4 s y no
+  ejecuta los scripts (rojo uniforme, corrida tras corrida desde la 6). La equivalencia
+  "cero fallas NUEVAS vs baseline" es, por lo tanto, una medición **local** (L1-L3
+  reproducen: L1 exit 0 · L2 PASS 133/FAIL 8 · L3 FAIL overlays 3 · inputs byte-idénticos
+  por `git diff --quiet`), no algo que el CI respalde.
 - **Decisión del usuario (2026-10-18):** el PR se abre **igual**, con los dos GATEs rojos
   documentados. CI y el runner se arreglan en otro worktree; el usuario mergea igual. Bajo la
   doctrina scoped-gate del template alcanza con **cero fallas NUEVAS vs baseline**, que está

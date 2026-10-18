@@ -98,6 +98,25 @@ User ask: **"tiene que haber un docs/ file que explique y documente todos los po
 | **E9** | The SOPS path for Kubernetes manifests is not wired: ZERO `spec.decryption` stanzas under `clusters/`, so a SOPS-encrypted Secret would be applied as ciphertext. | `rg -n 'decryption' clusters/` → 0 hits; `clusters/athanor/{02,03,05}-*.yaml`; `tofu/flux-bootstrap/base/templates/sops-age-secret.yaml.tpl` |
 | **E10** | `feat/ntfy` landed the app-side fixes only; the auth plane (T1/T2), the CNP peer fix (T3.2) and the workload README (T3.6) of `odd/tasks/ntfy-feat.md` are still open, and `odd/tasks/ntfy-followup.md` lines the runtime runbook up. | `git log --oneline -12 -- apps/observability/ntfy` (6f53907, 9220d75, e8d2dfb, 0e766e4, 1761a5f); `odd/tasks/ntfy-feat.md:20-32,37-54`; `odd/tasks/ntfy-followup.md` |
 
+### T1 — Fase 0 live evidence (2026-10-18) — **PLAN STALE, STOPPED**
+
+Worktree base `c858bcf`; live cluster reconciling `main@sha1:8f558e4` on layers 02/03/05; local `forgejo/main` stale at `7b1c007`. Local ref `feat/ntfy` = `85b04a2` (present in this clone, merge-base with this branch `fdacb2a`) already contains the SOPS auth implementation. **`c858bcf` is not an ancestor of `feat/ntfy`** — the branch base must be reconciled before any manifest edit.
+
+| Probe | Live result | Verdict on the plan |
+|---|---|---|
+| T1.2 E1 | `externalsecret ntfy-auth` → NotFound; `secret/ntfy-auth` exists, key `headers`, `kustomize.toolkit.fluxcd.io/name=layer-02-controllers-core`, age 2d | **E1 STALE** — the ESO object is gone and a SOPS-shaped Secret already exists → T2 already shipped (`e471f7f`) |
+| T1.3 E2 | anonymous POST from `vmalertmanager-vmalertmanager-0` → `HTTP/1.1 403 Forbidden` (connects, rejected by auth) | network lane is open; anonymous auth is correctly denied |
+| T1.4 E3/E4 | `ntfy-cnp` ingress peers = `notification-controller` SA in `flux-system`, `cilium-envoy`, `vmalertmanager` in `victoriametrics`; no `vmalert` peer | **E3/E4 STALE** — the symmetric lanes already landed (`78d022e`, `075387d`) |
+| T1.4 hubble | `hubble observe --since 60s --verdict DROPPED` → zero ntfy/flux/victoriametrics drops after a forced `flux reconcile source git flux-system` | no pipeline drops today |
+| T1.5 E5 | `ls /etc/vm/secrets/` → No such file or directory; `vmalertmanager.spec.secrets` empty | the implemented mechanism is `webhook_configs[].http_config.bearer_token_secret` → `secret/ntfy-webhook-auth` key `token` (`vmalertmanagerconfig ntfy-channel-routing`), **not** `credentials_file`/mount |
+| T1.6 E9 | `rg -c decryption clusters/` → 0 in this worktree; `feat/ntfy` has the 3 stanzas (`clusters/athanor/{02,03,05}-*.yaml`); live `secret/sops-age` exists | **E9 STALE** on the merged branch (`9a4a2d0`..`e471f7f`) |
+| T1.7 E6 | `flux-error-alerts` (error) and `flux-info-alerts` (info) both `providerRef: ntfy`, no `inclusionList`/`exclusionList` | **E6 CONFIRMED** — S4 dedup still open |
+| topic | live Provider address still `…:8080/flux-alerts` | **D2 rename still open** |
+| ntfy auth plane | `secret/ntfy-server-auth` keys `NTFY_AUTH_USERS`, `NTFY_AUTH_ACCESS`, `NTFY_AUTH_TOKENS`, `metrics-bearer-token`; HelmRelease injects all three as env; `server.yaml` keeps `deny-all`, `require-login`, `enable-signup: false` | **T3 already shipped** (`5e731ca`, `414af1b`) — secret name is `ntfy-server-auth`, not the plan's `ntfy-auth-config` |
+| E8 docs | `feat/ntfy` has `apps/observability/ntfy/base/README.md`; ADR-071 is `Accepted (Option A)`; `docs/guides/alerts-pipeline.md` and `docs/conventions/ntfy-topics-and-auth.md` are **absent** | T9 + README already shipped; T7 still open, T8 observability-stack extension unverified |
+
+**Conclusion:** T2, T3, T4, T5 and T9 are already implemented on `feat/ntfy`, merged and live. The genuinely remaining work is **T6** (dedup + `flux-alerts` → `athanor-flux`), **T7** (the two docs), the **T8 observability-stack extension**, **T10** verification and the `TODO.md` closure — re-scoped against the as-built mechanisms, not the plan's proposed ones. No manifest edit was made. Reconciliation of the branch base with `main@8f558e4` is the user's decision (fetch authorization + rebase/merge).
+
 ---
 
 ## Tasks (ID, S#, route, commit)
@@ -245,8 +264,12 @@ User ask: **"tiene que haber un docs/ file que explique y documente todos los po
 
 **L6** (unavailable dependency): `gentle-ai-explore` failed in the planning session (0 tool calls, model unavailable), so E5 was resolved inline from the VM operator source instead of by a scout. The worktree must retry a scout once and record it here.
 
+**L7** (T1, live evidence, 2026-10-18 — STOP): executed the Fase-0 probes against the live `athanor` cluster (read-only; anonymous probe POST, label/Hubble/secret-key-name reads only; no secret value read). The probes contradict the plan's Evidence for E1/E3/E4/E5/E9/E10: `feat/ntfy` (local `85b04a2`, live `main@8f558e4`) already shipped the SOPS Flux auth, the ntfy auth plane, the VMAlertmanager receiver auth, the symmetric CNP lanes and the ADR-071 acceptance. Only E6 (Flux dedup), D2 (topic rename), T7 (two new docs), the T8 observability-stack extension, T10 and the `TODO.md` closure remain. Full table in `### T1 — Fase 0 live evidence`. T2–T5/T9 must be reconciled to "already shipped, verified live" before re-scoping; no manifest was edited. T1 evidence committed alone as the first work unit.
+
+**L8** (unavailable dependency, retry): the mandated one-time retry of `gentle-ai-explore` in the worktree also failed (`mvecbofo-1-21pg`, "assistant reported an error"). Fallback recorded: T1 evidence was gathered inline with read-only `kubectl`/`git` probes, in task order. The reconciliation comparison against `feat/ntfy` was done inline from local git objects (`git merge-base`, `git cat-file`, `git log c858bcf..feat/ntfy`) — no scout available.
+
 ---
 
 ## Next step
 
-Launch the worktree from the recorded `main` HEAD, commit this file first, then execute T1 → T10 in order. Slices A (T2–T4), B (T5–T6), C (T7–T9), close-out (T10 + `TODO.md`). No push, no PR, no merge without an explicit user order.
+**STOP — plan stale.** Reconcile before any manifest edit: authorize a `forgejo` fetch, bring current `main@8f558e4` into this branch (base `c858bcf` is not an ancestor of `feat/ntfy`; merge-base `fdacb2a`), then re-scope to the genuinely remaining work (T6, T7, T8 extension, T10, `TODO.md`). No push, no PR, no merge without an explicit user order.

@@ -4,7 +4,7 @@
 **Authorized by:** user 2026-10-16 ("dale ... añadilo al ODD"; Option A leaning for ADR-071, SOPS for alerting). Implementation authorized in `feat/ntfy` worktree only; outside it stay read-only except this task file.
 **Launch gate:** record `main` HEAD at launch (610aec2 at draft; c6ca646 at readiness review 2026-10-16 — PRs #38 blackbox + #39 gateway merged since; worktree branches from current HEAD, record it at launch); this task file committed single-file before worktree branches (ODD committed-base rule, commit hash in Engram mirror `odd/ntfy-feat/tasks`). L1→L4 green on touched kustomizations before any live apply; L6 never blind. No push/merge without explicit user order.
 **TDD:** not applicable (declarative IaC, no unit runner). Verification = `kubectl kustomize`, `kubeconform`, `kubectl apply --dry-run=server` per touched kustomization + post-reconcile probe/scrape/alert proof. No invented RED.
-**Delivery strategy:** ~6 work-unit commits (T0 evidence, T1 ADR-071 acceptance, **T1b ADR-085 acceptance + label migration**, T2a+b flux+receiver auth, T2c+d server users + ESO removal/seed, T3 adopt+verify + close-out). Conventional commits only, no attribution, no push (push/PR = user decision).
+**Delivery strategy:** ~7 work-unit commits (T0 evidence, T1 ADR-071 acceptance, **T1b ADR-085 acceptance + label migration**, **T1c ADR-086 acceptance + alert path fix**, T2a+b flux+receiver auth, T2c+d server users + ESO removal/seed, T3 adopt+verify + close-out). Conventional commits only, no attribution, no push (push/PR = user decision).
 **Delegation mandate (coordinator synthesizes, scouts explore):** coordinator writes ZERO edits before parallel scouts return file:line evidence — scouts return evidence only (SOPS sibling precedent ADR-077 §5, VMAlertmanagerConfig auth field in operator CRD, declarative `auth-users/access/tokens` provisioning pattern), coordinator synthesizes. If no subagents available, execute inline in order and record the fallback.
 **Scope constraint:** adopt ntfy = uncomment passthrough + declarative auth (Option A) + phone/owner registration + reconcile to green — NOTHING else. Explicitly OUT: S3/RustFS attachments + CloudNativePG (DECIDED no — see Decided section; worker documents the WHY), ntfy.sh external watcher sink (RATIFIED — see Decided O2), Stalwart SMTP (stays commented), Twilio/push keys, HA, Cilium selector syntax (other track), ESO webhook diagnosis (own track), flux-notifications split (only if T0 finds breakage beyond the missing sink).
 **Reference:** ADR-029 (Accepted, SOPS for alerting), ADR-071 (Proposed → accept with A), ADR-032 (Age identities) + INDEX app-secret norm (placement-clause source; 032 text is key-segregation only, the placement norm lives in INDEX + 077→078 precedent — write it precisely), ADR-047 (buckets), `docs/guides/observability-stack.md` (routing table, do NOT redesign), `docs/guides/testing-and-validation.md` L1→L6, `docs/conventions/dns-subdomains.md` (`*.athanor.local`), scratch `/tmp/opencode/ntfy-odd-pendings.md` §§A–J + ADD-ON (not a plan, never implement against it).
@@ -48,6 +48,42 @@ upgrade becomes its own feature.
 4. **Peer selectors**: scrapes/probes already select `ntfy` (`scrape-service.yaml`,
    `probe.yaml`) — confirmed by render; matching is proved live in T3.
 5. Commit: `feat(ntfy): accept ADR-085 and migrate workload identity to app name`.
+
+## T1c — ADR-086 implementation: ntfy alert path fix (notification-controller SA tier)
+
+**Governed by ADR-086 (Proposed → Accepted in this worktree)**. The ntfy CNP is missing the Tier 1 ingress lane for Flux notification-controller (SA=`notification-controller` in `flux-system`). Hubble proves 6 DROPPED → alert path dead.
+
+1. **Accept ADR-086** in this worktree: flip status to `Accepted` in `docs/adr/086-cilium-peer-selection-platform-actors.md` + atomic INDEX.md update; `check-adr.sh` PASS.
+2. **ntfy CNP** (`apps/observability/ntfy/base/networking/cnp.yaml`): add new ingress lane **before lane 1** (Cilium Gateway):
+   ```yaml
+   # 0. Alert delivery from Flux notification-controller (platform actor, Tier 1 SA)
+   - fromEndpoints:
+       - matchLabels:
+           io.cilium.k8s.policy.serviceaccount: "notification-controller"
+           k8s:io.kubernetes.pod.namespace: "flux-system"
+     toPorts:
+       - ports:
+           - port: "8080"
+             protocol: TCP
+   ```
+3. **Forgejo CNP** (`apps/forgejo/base/networking/cnp.yaml:12-19`): upgrade Flux provider lane from Tier 2 (ns-only) to Tier 1 (SA + ns). Add `io.cilium.k8s.policy.serviceaccount: "notification-controller"` to the existing `fromEndpoints`.
+4. **Live verification** (per policy change):
+   - `cilium-dbg endpoint get <ntfy-endpoint-id>` — realized ingress includes notification-controller identity
+   - `hubble observe -n ntfy --verdict DROPPED --duration 60s` — **zero DROPPED** for notification-controller → ntfy:8080
+   - `hubble observe -n ntfy --verdict FORWARDED --duration 60s` — required flows FORWARDED
+   - Scrape/probe targets: `health=up` (no regression)
+5. Commit: `feat(ntfy): accept ADR-086 and fix alert path with notification-controller SA tier`.
+
+**Execution note 2026-10-18 (after the live run).** Steps 1, 2 and 5 landed as written and the
+ntfy side is live-verified. Step 3 is committed in-branch as written, but its **live
+activation is deferred to the merge**: the forgejo CNP is Flux-managed by `layer-05-apps`
+(15m interval), so a hand `kubectl apply` would only create drift that Flux reverts — there is
+no durable way to observe the narrowing live before the branch merges. The premise was proven
+instead from the forgejo endpoint's own policy map (every `flux-system` pod identity held
+**0 bytes / 0 packets** on 3000 and 2222 under the old ns-wide lane while `reserved:host`
+carried 13.7 MB) and from the live GitRepository URL
+(`ssh://git@forgejo.athanor.local:2222/…`, i.e. through the Gateway, covered by lanes 4/4b).
+Step 4's Hubble gates were run against the ntfy path (see Log).
 
 ## T2 — SOPS migration (no new Age identity; existing workstation + flux-operator recipients)
 
@@ -307,6 +343,47 @@ upgrade becomes its own feature.
   key, (c) leave the Flux→ntfy topic unwired and record the gap.
   Also still unproven in T3.3: the `vmalertmanager` peer lane exists in the CNP but identity
   66318 did not appear in the endpoint's allowed list — the alert-delivery proof is pending.
+- 2026-10-18: **T1c EXECUTED — the Flux alert path is REOPENED (T3.2 blocker resolved).**
+  ADR-086 (authored on the rationalizer track: blesses `io.cilium.k8s.policy.serviceaccount`
+  as the Tier 1 peer key for platform actors without `app.kubernetes.io/name`, defines the
+  4-tier hierarchy and a 5-call-site convergence mandate) is Accepted here, with a
+  `Last Reviewed` note recording that convergence is applied to **forgejo + ntfy** while
+  **headscale, longhorn and the ADR-061 worked example remain open** (out of this worktree's
+  authorized scope; they belong to the follow-up track).
+  Implementation: ntfy CNP gained lane **0** (Tier 1, `SA=notification-controller` +
+  `ns=flux-system` → `8080/TCP`), inserted before lane 1 without renumbering. Forgejo CNP lane
+  1 narrowed from the ns-wide Tier 2 match to the same Tier 1 pair (ports unchanged, 3000 +
+  2222).
+  Pre-flight (before any write): the SA key form is **live-proven in this cluster** — endpoint
+  `3097` carries `k8s:io.cilium.k8s.policy.serviceaccount=local-path-provisioner-service-account`
+  with a realized policy (`l4`, `policy-enabled`); and the ntfy endpoint map had **zero**
+  occurrences of `notification-controller` (clean baseline).
+  Post-apply (ntfy, live): the endpoint policy map now programs
+  `Allow Ingress gen:io.cilium.k8s.named-ports-1=http-webhook.TCP.9292 8080/TCP` for the
+  notification-controller identity — which also proves the SA key resolves in `fromEndpoints`
+  (same `EndpointSelector` type as `endpointSelector`). The controller's own log is the
+  end-to-end proof: **every dispatch failed before** with
+  `postMessage failed: … POST http://ntfy.ntfy.svc.cluster.local:8080/flux-alerts …
+  context deadline exceeded` (last failure `19:10:45Z`, covering `layer-01`…`layer-05`
+  Kustomizations), and **after the apply there are zero failures** across two forced
+  `flux reconcile kustomization layer-05-apps` events (`19:15:33Z` and the re-test at
+  `19:16:2xZ`). Hubble: **zero DROPPED** into the ntfy pod in the post-apply window (the 6
+  earlier DROPPED are gone), and both scrape/probe targets (`job=ntfy`,
+  `job=blackbox-ntfy`) stay `health=up` — no regression.
+  Forgejo: committed in-branch, live activation deferred to the merge (Flux-managed object);
+  premise proven from the endpoint policy map (all `flux-system` identities 0 bytes / 0 packets
+  on 3000 and 2222; `reserved:host` 13.7 MB) plus the live GitRepository URL via the Gateway.
+  Checks: `check-adr.sh` PASS 6/6 (86 files, 85 INDEX rows); L2 `validate-kustomize.sh
+  apps/observability/ntfy apps/forgejo` PASS 13/13; L3 kubeconform sole failure is the same
+  pre-existing sops-envelope artifact on `Secret/ntfy-server-auth` (unchanged, T2c); L4
+  `--dry-run=server` clean for the ntfy CNP + both forgejo CNP documents.
+  Still OPEN for T3.3 (recorded, not resolved here): `vmalertmanager` has **no entry** in the
+  ntfy endpoint policy map despite lane 3 and a live `app.kubernetes.io/name=vmalertmanager`
+  endpoint identity (pod `vmalertmanager-vmalertmanager-0`, endpoint id `1065`; `vmalert` is a
+  distinct identity id `3725`) and zero attempted traffic — the VM alert-delivery proof
+  therefore remains pending, and it is the same class of gap this task just fixed on the Flux
+  side. Also observed, pre-existing and not caused by this change: `blackbox-exporter` shows
+  intermittent `DROPPED -> :8080` while its probe target stays `up`.
 - 2026-10-16: T2a flux SOPS migration committed. New SOPS-encrypted Secret
   `ntfy-auth` (`flux-system`, `headers: Authorization: Bearer tk_…` — format
   verified against notification-controller v1.9.2 source: `headers` key

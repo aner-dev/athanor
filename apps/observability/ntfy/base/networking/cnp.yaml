@@ -18,6 +18,26 @@ spec:
     matchLabels:
       app.kubernetes.io/name: "ntfy"
   ingress:
+    # 0. Alert delivery from the Flux notification-controller. The peer is a
+    #    platform actor with NO `app.kubernetes.io/name`: its Cilium identity
+    #    carries only `app.kubernetes.io/component=notification-controller`,
+    #    which the taxonomy forbids as a selector input (metadata-only WITH
+    #    violations, labels-taxonomy.md:57). Tier 1 per ADR-086 §2: the
+    #    Cilium-native `io.cilium.k8s.policy.serviceaccount` identity key plus
+    #    a namespace pin.
+    #    Required by live objects: Provider `ntfy`
+    #    (http://ntfy.ntfy.svc.cluster.local:8080/flux-alerts) and Alerts
+    #    `flux-error-alerts` + `flux-info-alerts`. Before this lane existed,
+    #    Hubble showed `notification-controller -> ntfy:8080` DROPPED — the
+    #    alert path was silently dead.
+    - fromEndpoints:
+        - matchLabels:
+            io.cilium.k8s.policy.serviceaccount: "notification-controller"
+            k8s:io.kubernetes.pod.namespace: "flux-system"
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
     # 1. Ingress from Cilium Gateway API / Envoy Proxy (kube-system)
     - fromEndpoints:
         - matchLabels:

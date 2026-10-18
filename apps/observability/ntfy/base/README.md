@@ -47,7 +47,7 @@ plane, ADR-071 Option A for this pipeline):
 
 | Secret | Namespace | Shape | Consumer |
 | :--- | :--- | :--- | :--- |
-| `ntfy-auth` | `flux-system` | `headers: Authorization: Bearer tk_…` | Flux Provider `secretRef` (`flux-ntfy-alerts.yaml:9-10`) |
+| `ntfy-auth` | `flux-system` | `headers: Authorization: Bearer <access-token>` | Flux Provider `secretRef` (`flux-ntfy-alerts.yaml:9-10`) |
 | `ntfy-webhook-auth` | `victoriametrics` | `token` (bearer) | Receiver `http_config.bearer_token_secret` (`alerts-manager-ntfy.yaml:37`) |
 | `ntfy-server-auth` | `ntfy` | `NTFY_AUTH_USERS` / `_ACCESS` / `_TOKENS` + `metrics-bearer-token` | HelmRelease env (`helm-release.yaml:107-117`) and the scrape (`scrape-service.yaml:20-24`) |
 

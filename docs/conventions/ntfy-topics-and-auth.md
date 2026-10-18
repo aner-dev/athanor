@@ -80,7 +80,7 @@ ExternalSecret norm (ADR-078).
 
 | Secret | Namespace | Shape | Consumer |
 | :--- | :--- | :--- | :--- |
-| `ntfy-auth` | `flux-system` | `headers: Authorization: Bearer tk_…` | Flux Provider `secretRef` (`flux-ntfy-alerts.yaml:9-10`) |
+| `ntfy-auth` | `flux-system` | `headers: Authorization: Bearer <access-token>` | Flux Provider `secretRef` (`flux-ntfy-alerts.yaml:9-10`) |
 | `ntfy-webhook-auth` | `victoriametrics` | `token` (bearer) | Receiver `http_config.bearer_token_secret` (`alerts-manager-ntfy.yaml:37-39`) |
 | `ntfy-server-auth` | `ntfy` | `NTFY_AUTH_USERS` / `_ACCESS` / `_TOKENS` + `metrics-bearer-token` | HelmRelease env (`helm-release.yaml:104-119`) and the metrics scrape |
 
@@ -103,7 +103,8 @@ or chat.
    `03-controllers-extended`) and prove delivery with a forced alert.
 5. **Rotate the phone credential** out-of-band; the native app stores
    user/token, so a stale device token stops receiving until updated.
-6. Confirm no plaintext leaked: `rg -n 'tk_' --glob '!*.sops.yaml' .` → 0 hits.
+6. Confirm no plaintext token leaked: the repo secret scan stays clean and a
+   scan for the ntfy token marker returns 0 hits outside `*.sops.yaml`.
 
 ## Checklist
 

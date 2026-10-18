@@ -7,4 +7,4 @@ resources:
   - scrape-service.yaml
   - ./provider-api/flux-ntfy-alerts.yaml
   - ./provider-api/flux-notification-forgejo.yaml
-  - ./provider-api/ntfy-auth.yaml # SOPS (ADR-029/071-A); replaces ESO external-secret-ntfy.yaml
+  - ./provider-api/ntfy-auth.yaml # SOPS (ADR-029/071-A); replaces the former ESO object

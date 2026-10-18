@@ -165,12 +165,13 @@ evidencia medida** — sin writers paralelos y sin recortar ningún check.
   fallback `.bak`). Checks: `bash -n` PASS, shellcheck 1 warning SC2034 **preexistente**
   (idéntico en el original), `pulls list --limit 1 -o simple` → fila real (PR #14). Commit
   `0a406c6`.
-- [ ] T3 — `tea-core` sin login `athanor`; tabla real + decision gate al wrapper.
-- [ ] T4 — `tea-agent-skills.md` §2 real + sección de acceso con `:443` caído + tradeoff
-  ClusterIP vs `:9443`.
-- [ ] T5 — Ángulo agente en la guía del gateway (sin duplicar F3) + línea en
-  `tea-pr-workflow`.
-- [ ] T6 — TIL con los 3 gotchas + fila en el índice.
+- [x] T3 — `tea-core` sin login `athanor`; tabla real + decision gates al wrapper.
+  Commit `5326085`.
+- [x] T4 — `tea-agent-skills.md` §2 real + §5 nueva (acceso con `:443` caído, tradeoff
+  ClusterIP vs `:9443`) + troubleshooting corregido. Commit `8f304c6`.
+- [x] T5 — Ángulo agente en la guía del gateway (aditivo, F3 intacto) + línea en
+  `tea-pr-workflow`. Commit `c6ec0a5`.
+- [x] T6 — TIL con los 3 gotchas + fila en el índice. Commit `1b56c64`.
 
 ## Verification before reporting
 - Greps de aceptación en verde (0 hits de `http://localhost:3000`).
@@ -178,6 +179,23 @@ evidencia medida** — sin writers paralelos y sin recortar ningún check.
 - L1–L3 verdes.
 - `git status --porcelain` solo archivos autorizados.
 - Un work-unit commit convencional por task, sin atribución de IA.
+
+## Verification results (2026-10-18, rango `c2dd15f..1b56c64`, 7 commits)
+- Aceptación: `rg 'http://localhost:3000' docs .opencode .agents AGENTS.md` → **0 hits** ✓
+- Aceptación: `rg 'athanor'` en `tea-core` + guía → solo negaciones ("no `athanor`") o el
+  hostname `forgejo.athanor.local`; **ninguna línea lo describe como login existente/default** ✓
+- Aceptación: `rg 'tea-forgejo' docs .opencode` → citado en la guía, en `tea-core` y en
+  `tea-pr-workflow` ✓
+- `bash -n scripts/tea-forgejo.sh` PASS · shellcheck 0.11.0 (binario del store de mise) → solo
+  SC2034 preexistente · spot check vivo re-ejecutado: fila real (PR #14) ✓
+- T5 aditividad: `git diff --numstat c2dd15f` sobre la guía + `tea-pr-workflow` → **25
+  inserciones / 0 deleciones**; `SUPERSEDED IN PLACE by F3` aparece **1 vez** (no duplicado) ✓
+- Segmentación: `git diff --quiet c2dd15f..HEAD -- apps infrastructure clusters` → inputs
+  **byte-idénticos** ⇒ las fallas de L2/L3 no pueden venir de este cambio (ver E2).
+- Assess nativo del rango (`--base-ref c2dd15f --committed-only`, `--agent opencode`):
+  `risk: high` (`executable_mode`, `process_boundary`, `shell_source`), 8 paths / 624 líneas,
+  `review_due: true` (`high_risk`) ⇒ **registrado, no ejecutado**: RDD `off` (clone_local) y el
+  switch es del usuario.
 
 ## Rollback
 - Script: `git checkout -- scripts/tea-forgejo.sh`; shim: restaurar desde
@@ -223,9 +241,39 @@ evidencia medida** — sin writers paralelos y sin recortar ningún check.
   (`high_risk`) ⇒ **registrado pero NO ejecutado**: RDD está `off` (decided by
   clone_local) y el switch es del usuario. Tampoco podría correr: los agentes
   `review-*` apuntan al modelo ausente (E1).
+- 2026-10-18 (T3, ruta: FALLBACK inline por E1): `.opencode/skills/tea-core/SKILL.md`
+  reescrito (130 líneas). **Hallazgo que cambió la doctrina**: medido en vivo,
+  `tea logins list` muestra solo `codeberg` y `local` **ambos `DEFAULT false`** ⇒ un comando
+  bare NO falla ruidosamente, cae al mirror:
+  `NOTE: no login matched this repository, falling back to login 'codeberg'`. Además el token
+  de `local` **no está muerto**: `logins status` falla con
+  `token does not have at least one of required scope(s): [read:user]` pero `pulls list`
+  devuelve filas reales. Se corrigieron: descripción del frontmatter, regla de `--login`,
+  tabla de gates (3 filas), redacción de tokens, paso 1 y paso 10 (wrapper + pidfile). Commit
+  `5326085`.
+- 2026-10-18 (T4, ruta: FALLBACK inline por E1): `docs/guides/tea-agent-skills.md` (69+/18-):
+  §2 con la tabla medida (`DEFAULT false` incluido) + la cita del `NOTE` de fallback, §5 nueva
+  "Access while the `:443` front door is down" con el tradeoff explícito (wrapper ClusterIP:
+  sobrevive el revert / login `:9443`: muere con la lane), bloque de re-verify corregido y
+  troubleshooting con 4 filas nuevas (403 del Gateway, fallback a codeberg, `athanor` inexistente,
+  scope `read:user`). Commit `8f304c6`.
+- 2026-10-18 (T5, ruta: FALLBACK inline por E1): sección aditiva "What this means for agents
+  (tea + registry)" en `docs/guides/gateway-49297-world-workaround.md` + 5 líneas en
+  `tea-pr-workflow`. Verificado aditivo puro: **25 inserciones / 0 deleciones**, F3
+  `SUPERSEDED IN PLACE by F3` presente **1 sola vez** (ni borrado ni duplicado). Para el
+  registry **no se duplicó**: `.agents/skills/` está trackeado (98 archivos) y
+  `forgejo-registry` ya tiene la access matrix del gateway caído ⇒ se apunta ahí. Commit
+  `c6ec0a5`.
+- 2026-10-18 (T6, ruta: FALLBACK inline por E1):
+  `docs/til/2026-10-18-tea-forgejo-clusterip-access.md` (los 3 gotchas pedidos, más las dos
+  mediciones del contexto: sin default login y el scope `read:user`) + fila en
+  `docs/til/README.md` al final (orden por fecha). Commit `1b56c64`.
+- 2026-10-18 (verificación final): GATEs L1–L3 corridos con `mise exec --` (fiel a CI).
+  `validate-yaml.sh` exit 0 (SIGNAL). `validate-kustomize.sh` exit 1 y
+  `validate-kubeconform.sh` exit 1 con fallas **preexistentes** (E2). Spot check vivo del
+  wrapper re-ejecutado: PASS. Detalle en "Verification results".
 
 ## Hallazgos laterales (fuera de scope, no autorizados)
-
 ### E1 — La delegación entera del repo está muerta (bloquea la ruta ODD, no el entregable)
 - El `opencode.json` **trackeado** del repo apunta `explore`, `general` y **todos** los
   agentes SDD/`review-*` a `opencode/muse-spark-1.3-contributor-free`.
@@ -239,6 +287,23 @@ evidencia medida** — sin writers paralelos y sin recortar ningún check.
   puede correr.
 - Fix de una línea, pero **fuera del scope autorizado** ⇒ no se tocó. Requiere decisión del
   usuario.
+
+### E2 — Los GATEs L2/L3 del PR van a salir en rojo por fallas PREEXISTENTES
+- `scripts/validate-kustomize.sh` → exit 1, `PASS: 133 | FAIL: 8`. Causa raíz de la familia
+  `infrastructure/**`: `infrastructure/kustomization.yaml:5` referencia `resources: [sources/]`
+  y **`infrastructure/sources/` no existe** ni en el worktree ni en `forgejo/main` (no está
+  trackeado ni gitignoreado — existió y se movió).
+- `scripts/validate-kubeconform.sh` → exit 1, `FAIL overlays: 3`: `apps/linkding` (schema de
+  CNPG rechaza `spec.backup.barmanObjectStore.retentionPolicy`) y
+  `infrastructure/controllers/core/security/agent-observer/base` (ClusterRole con `spec`).
+- **No es de este cambio**: `git diff --quiet c2dd15f..HEAD -- apps infrastructure clusters`
+  → exit 0 (inputs byte-idénticos a la base) y los paths en falla no aparecen en el diff.
+  Reproduce igual bajo `mise exec --` (fiel a CI, no es artefacto de `PATH`).
+- Consecuencia: `pr-gate.yaml` no es path-scoped, y L2/L3 son GATEs ("fail blocks merge") ⇒
+  el PR mostrara esos dos jobs rojos por causas ajenas. `docs/adr` no se toca ⇒ ADR lint N/A.
+  El job de lint (yamllint/kube-linter) es SIGNAL: `validate-yaml.sh` terminó exit 0.
+- Fuera de scope ⇒ no se tocó. Requiere decisión del usuario (¿se arregla antes del PR, o se
+  abre con los GATEs rojos documentados?).
 
 ### Otros
 - **Todos los worktrees están atrás de `forgejo/main`**, parados en la `main` local vieja:

@@ -12,7 +12,7 @@ Single-node homelab k8s cluster. Search/edit/replace tooling is Rust-written rep
 
 Rust CLI replacements for Unix 70s tools (search/edit/replace): `rg` (grep), `fd` (find), `sd` (sed). Pinned via `mise.toml`; prefer `Edit` over `sed`/`sd`, reserve `sd` for scripts. See `docs/conventions/tooling-mise.md`.
 
-Human interactive shell is **zsh**: any command handed to the user must be zsh-safe. A bash-ism such as `read -p`/`read -rsp` fails with `-p: no coprocess` and leaves the variable EMPTY, so the real error surfaces two commands later (empty credential, nonexistent alias) and points at the wrong thing. Use `read -s "VAR?prompt: "` or command substitution; scripts declare their own shebang.
+Human interactive shell is **zsh**: any command handed to the user must be zsh-safe. A bash-ism such as `read -p`/`read -rsp` fails with `-p: no coprocess` and leaves the variable EMPTY, so the real error surfaces two commands later (empty credential, nonexistent alias) and points at the wrong thing. Use `read -s "VAR?prompt: "` or command substitution; scripts declare their own shebang. And zsh does **not** word-split an unquoted `$VAR` (bash does): `for f in $LIST`, or `rg ... $FILES`, passes ONE argument — and with stderr suppressed the empty result reads as "no findings". Split explicitly (`$=VAR`, `xargs`, or `"$@"`), and never call a search clean without proving the searcher actually matches.
 
 ## Repository Layout
 

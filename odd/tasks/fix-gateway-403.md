@@ -549,7 +549,7 @@ RetriesExceeded`, and the layer health check reports
 no cascade — layer-05 is the last layer — so this is a truthful signal rather than a broken
 platform.
 
-The fix — `92bba58`, branch `fix/forgejo-cert-service-san`:
+The fix — `92bba58`, landed as #50 (`6c294be`, branch `fix/forgejo-runner-adoption`):
 
 - `dnsNames` gains `forgejo-forgejo-http.forgejo.svc.cluster.local`, so the URL git already declares
   verifies against the internal CA the runner already trusts through its mounted trust bundle.
@@ -582,7 +582,39 @@ Operational sequence after this lands (none of it is safe before):
    Ready the upgrade succeeds and `layer-05-apps` returns to `Ready`.
 5. Re-run acceptance criteria 1–3 above and check RUN-1 off.
 
-## Next step (updated 2026-10-17)
+Verification, observed live 2026-10-18 after #50 landed on `main` (`6c294be`). This supersedes the
+`#48` observation in RUN-1's table above; the runner track is closed.
+
+| # | Criterion | State |
+| :-- | :--- | :--- |
+| 1 | `layer-05-apps` Ready at the new revision | MET — layers 01→05 all `Ready` at `main@sha1:6c294be` |
+| 2 | HR `Ready=True`, Deployment `--url` on the Service | MET — `Ready=True/UpgradeSucceeded`, chart `3.7.3+8c66ed237ffe`; the Deployment's args carry `--url=https://forgejo-forgejo-http.forgejo.svc.cluster.local:3000/` |
+| 3 | Pod `Running`, registration in the log | MET — `1/1 Running`; `declared successfully` + `[poller] launched` at `15:32:32Z`, then task polling. The historical `restartCount` is 49, all from the pre-fix crashloop; no new restart after the certificate landed |
+| 4 | CNP without the `ingress`/`world` `:443` rule | MET — only `toFQDNs` (ports `3000` + `443`) and the `endpointSelector` remain |
+| 5 | `ExternalSecret` `SecretSynced`, `:9443` lane untouched | MET — `Ready=True/SecretSynced`; `:9443` UI `200` and `/v2/` `401` |
+
+Sequence actually executed, in the order above:
+
+1. `flux reconcile source git flux-system` fetched `main@sha1:6c294be`; `flux reconcile
+   kustomization flux-system --with-source` applied it.
+2. cert-manager reissued `Secret/forgejo-server-tls`: `Certificate/forgejo-server-wildcard`
+   `Ready=True`, revision `330`, `notAfter 2026-11-17`. The leaf now presented on the handshake
+   carries `DNS:athanor.local, DNS:*.athanor.local,
+   DNS:forgejo-forgejo-http.forgejo.svc.cluster.local` (read from the handshake, not the Secret).
+   The `secretTemplate` opt-in plus Stakater Reloader rolled the Forgejo Deployment.
+3. The runner's next cold start (`15:32:32Z`) registered: the `x509` error is gone.
+4. The stale release was cleared with `flux reconcile helmrelease forgejo-runner-hr -n
+   forgejo-runner --reset --force` → `Ready=True/UpgradeSucceeded`.
+5. `layer-05-apps` returned to `Ready` after an explicit `flux reconcile kustomization
+   layer-05-apps`; its `failed early due to stalled resources` message is cached and does not
+   clear on its own.
+
+Bootstrap note: this fix could not be validated by CI before landing, because CI was the casualty
+(no runner, so no workflow could execute at all). The gate evidence is therefore the local
+baseline comparison recorded above, and CI resumed the moment the pod registered — the runner
+picked up its first jobs (task 297 onward) at `15:32:32Z`.
+
+## Next step (updated 2026-10-18)
 
 IMMEDIATE (2026-10-17 late): CEC-6 is implemented in-worktree (`fix/gateway-403`) and
 blocked only on landing — the change MUST reach `main` to be durable, because both
@@ -592,13 +624,23 @@ empty; `tea repos ls` → `no available login`), so the PR cannot be opened prog
 and the `tea`-PR-before-merge convention cannot be honoured mechanically. After landing:
 CEC-7 (confirm ingestion + listeners, then re-probe the real `:443` for the `8->2` verdict).
 
+Update (2026-10-18): the landing blocker is GONE. A working `tea` path now exists in this
+runtime — a port-forward wrapper that reaches the canonical Forgejo over the in-cluster Service
+(the `:443` Gateway outage does not apply) — and it was used to open and merge #50. The wrapper
+and its documentation are landing separately under `chore/tea-forgejo-access`, not here.
+
 F1 + F2 are MERGED (#39 `2c54bc3`, #40 `a53d0e6`, #41 `1860332`) and Flux-reconciled; the F2 TLS-passthrough lane is live on `:9443`. The Flux deadlock is CLOSED: #42 `eb8bd89` (readinessProbe `scheme: HTTPS`) landed on `main`, the Forgejo HelmRelease is `Ready=True`, the temporary live-Deployment drift is convergent, `layer-02` is resumed and layers 01→05 are all `Ready` at `cb118fc` (which also carries the Cilium 1.20.3 bump, #43).
 
 Still required for a real verdict on the Gateway: `:9443` end-to-end verification needs a LAN machine (path A) — the node host netns cannot reach Envoy L7 listeners on the VIP by construction. The CEC-ingestion failure above is the blocking unknown: until `internal-gateway` has a listener in Envoy, no LAN probe can succeed.
 
 Node-local access: hostNetwork mode evaluated and rejected (ADR-083, Proposed) — upstream blockers (TCPRoute incompatibility, cilium#45913 passthrough-on-nonstandard-port on 1.19.x, VIP contract break). Adopted standard: node consumes apps via their ClusterIP (verified `curl -sk https://10.43.122.247:3000/` → 200 with SNI). Implementation (hosts entry + optional `9443 → 3000` Service port) is follow-up N1; CNP host-allowance verified working for Forgejo `:3000`.
 
-Other pending (separate tracks, out of scope here): forgejo-runner CrashLoopBackOff — adoption LANDED (#48) and it surfaced RUN-2 (cert does not cover the Service FQDN); the fix is in-worktree pending landing, see "## RUN-1" and "## RUN-2" above; barman `HeadBucket` 400 vs rustfs (T3 S3 track), crontab install (W2: points at main without script + `NTFY_URL`), stale `docs/conventions/dns-subdomains.md`.
+Other pending (separate tracks, out of scope here): forgejo-runner CrashLoopBackOff — CLOSED
+2026-10-18: adoption LANDED (#48) and surfaced RUN-2, whose fix landed as #50 (`6c294be`) and was
+verified live (see the verification table above); `layer-05-apps` is `Ready` and the runner is
+polling again. Still open on separate tracks: barman `HeadBucket` 400 vs rustfs (T3 S3 track),
+crontab install (W2: points at main without script + `NTFY_URL`), stale
+`docs/conventions/dns-subdomains.md`.
 
 D1+W1+W2+W3+W4 implemented and committed in-worktree 2026-10-16 (guide + watcher + cron + wrapper, no push).
 

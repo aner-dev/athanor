@@ -37,8 +37,23 @@ spec:
         containers:
           main:
             image:
-              repository: ghcr.io/0xerr0r/ntfy
-              tag: v0.34.0
+              # Upstream image is docker.io/binwiederhier/ntfy — the previously
+              # pinned ghcr.io/0xerr0r/ntfy:v0.34.0 does not exist (registry
+              # NAME_UNKNOWN, tag MANIFEST_UNKNOWN 2026-10-16; never deployed
+              # so never pull-tested). Pinned to v2.31.0; digest pin omitted
+              # because app-template 3.7.3 forbids registry/digest under
+              # controllers.*.containers.main.image (additionalProperties
+              # false — live InstallFailed 2026-10-16); registry folded into
+              # repository (atuin precedent: repository+tag only). Every config
+              # key in server.yaml verified against current upstream docs.
+              repository: docker.io/binwiederhier/ntfy
+              tag: v2.31.0
+
+            # The official image ships ENTRYPOINT ["ntfy"] with Cmd: null, so
+            # without a subcommand the container prints usage and exits
+            # (CrashLoopBackOff, live-proven 2026-10-18). `serve` is required;
+            # it reads the mounted /etc/ntfy/server.yml by default.
+            args: ["serve"]
 
             # Real HTTP probes on the http service port (8080, the single
             # ntfy listen port). ntfy serves the web app/API at `/`

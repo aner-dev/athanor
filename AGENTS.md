@@ -46,6 +46,11 @@ Human interactive shell is **zsh**: any command handed to the user must be zsh-s
 - **Ask before destructive operations.** Any command that deletes, prunes, or overwrites requires explicit user confirmation.
 - **Worktrees are human-only.** Never run `wt switch`, `wt merge`, `wt remove`,
   or `git worktree` commands. Work inside the worktree the user provides and never check out a different branch in it; work where placed.
+- **Branches are born in worktrees, never in the principal checkout.** The principal worktree
+  (`~/workspaces/homelab`) stays on `main` and is never a branch workspace. Never run
+  `git switch -c`, `git checkout -b`, `git branch <new>`, or `git switch <branch>` from it. The
+  human creates every feature worktree with `wt`; agents work only inside the worktree they
+  were placed in.
 - **ODD delegation is size-routed, not default.** Direct mode (no scouts): task touches ≤2 areas, or is recall/status/orientation, or the task file is <~20 lines. Full coordinator + parallel scouts only when: 3+ areas involved, unknown codebase region, or the task file explicitly mandates it. Orientation/recall questions NEVER spawn subagents — answer with `git log`, `git status`, and `git worktree list` (`git orient` alias).
 - **ODD tasks ship with delegation + committed base.** Every `odd/tasks/*.md` that mandates full delegation carries an explicit sub-agent delegation mandate (coordinator synthesizes, scouts explore). Hard gate: coordinator writes ZERO edits before parallel scouts return file:line evidence — scouts return evidence only, coordinator synthesizes. Commit the task plus its normative files (ADRs, skills) to `main` BEFORE any worktree branches from it — an uncommitted task breaks Step 0. Exception: agent MAY commit a new `odd/tasks/*.md` as a single-file conventional commit (no push) immediately after drafting it.
 - **Worktree closure: fresh session, PR before merge.** When a worktree reports ready, open a NEW session (never reuse the ODD execution session) for the review: PR readiness, gaps, plan compliance. Merge from a `tea` PR, not with local `wt merge`.

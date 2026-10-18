@@ -102,12 +102,14 @@ toca 5+ áreas ⇒ umbral de delegación disparado; se registra la ruta real por
 |------|------|--------------------------|
 | T0 | inline (shell read-only) | Verificación de estado; lectura para decidir, ≤3 comandos. Sin writes. |
 | T1 | inline | Artefacto de tracking (excepción explícita del precedente en `odd/tasks/tea-agentic-skills.md:59`). Un archivo mecánico, contenido ya especificado. |
-| T2 | **delegada** (1 writer) | Writer trigger: script no trivial (~107 líneas) + preparation trigger: hay que leer y entender el artefacto probado antes de portarlo. Un writer, foreground. |
-| T3+T4 | **delegada** (1 writer) | Preparation trigger (leer ambos archivos normativos completos) + writer trigger (2 archivos no triviales que deben quedar consistentes entre sí). Un writer, secuencial. |
-| T5+T6 | **delegada** (1 writer) | Writer trigger (4 archivos, aunque los edits sean chicos) + los 3 gotchas del TIL necesitan comprensión del wrapper ya portado. Un writer, secuencial. |
+| T2 | **delegada → FALLBACK inline** | Writer trigger (script no trivial) + preparation trigger (leer el artefacto probado antes de portarlo). La delegación se **intentó y falló por entorno**: ver "Hallazgo E1". Fallback inline con el mismo precedente que `odd/tasks/tea-agentic-skills.md:112`. |
+| T3+T4 | **FALLBACK inline** (delegación bloqueada) | Misma causa (E1). Se mantiene el alcance por archivo y un commit por task. |
+| T5+T6 | **FALLBACK inline** (delegación bloqueada) | Misma causa (E1). |
 
 Regla transversal: **un writer por vez** en el worktree; workers per-action (checks nativos)
 son fresh y no cambian la ruta. El coordinador sintetiza y valida releyendo cada artefacto.
+Con la delegación caída, el coordinador ejecuta inline y **revalida cada artefacto contra
+evidencia medida** — sin writers paralelos y sin recortar ningún check.
 
 ## Constraints (de `AGENTS.md` + task, mandatorios)
 - Inspeccionar antes de mutar. Quedarse dentro del worktree asignado.
@@ -157,10 +159,12 @@ son fresh y no cambian la ruta. El coordinador sintetiza y valida releyendo cada
 - [x] T0 — Base gate cerrado: rama en `forgejo/main` (`c2dd15f`), 0 atrás. Aceptación
   medida: `is-ancestor = SI`, `HEAD..forgejo/main = 0`. Fetch sin fast-forward (ref local
   ya fresco). Autorizaciones destructiva + remota concedidas explícitamente.
-- [ ] T1 — Tracker + mirror Engram (`odd/tea-forgejo-access/tasks`, scope project). Commit
-  del tracker solo.
-- [ ] T2 — `scripts/tea-forgejo.sh` versionado + shim en `~/.local/bin`. Checks: `bash -n`,
-  `shellcheck`, `pulls list --limit 1 -o simple`.
+- [x] T1 — Tracker + mirror Engram (`odd/tea-forgejo-access/tasks`, scope project; conflicto
+  con obs #781 resuelto como `compatible`). Commit `2239a05`, single-file.
+- [x] T2 — `scripts/tea-forgejo.sh` versionado + shim de 3 líneas en `~/.local/bin` (con
+  fallback `.bak`). Checks: `bash -n` PASS, shellcheck 1 warning SC2034 **preexistente**
+  (idéntico en el original), `pulls list --limit 1 -o simple` → fila real (PR #14). Commit
+  `0a406c6`.
 - [ ] T3 — `tea-core` sin login `athanor`; tabla real + decision gate al wrapper.
 - [ ] T4 — `tea-agent-skills.md` §2 real + sección de acceso con `:443` caído + tradeoff
   ClusterIP vs `:9443`.
@@ -194,9 +198,49 @@ son fresh y no cambian la ruta. El coordinador sintetiza y valida releyendo cada
   forgejo main` (sin fast-forward ⇒ ref local ya fresco) + `git reset --hard forgejo/main`.
   Aceptación medida: `is-ancestor=SI`, `HEAD..forgejo/main=0`, `forgejo/main..HEAD=0`,
   HEAD `c2dd15f`. Bloque F3 presente en `docs/guides/gateway-49297-world-workaround.md:51`.
-- 2026-10-18 (T1, ruta: inline): tracker redactado. Mirror Engram pendiente de confirmar.
+- 2026-10-18 (T1, ruta: inline): tracker redactado. Commit `2239a05` (single-file).
+  Mirror Engram `odd/tea-forgejo-access/tasks` guardado (obs #787); conflicto con #781
+  ("worktree based on a diverged local main") resuelto como `compatible` — evidencia
+  complementaria, sin contradicción.
+- 2026-10-18 (T2, ruta: delegada → FALLBACK inline por E1): `scripts/tea-forgejo.sh`
+  (111 líneas) portado del artefacto probado `~/.local/bin/tea-forgejo`. **Diff vs el
+  original: SOLO 4 líneas de comentario de cabecera** (SSOT + shim), cuerpo byte-idéntico.
+  Los 4 invariantes preservados: port-forward `svc/forgejo-forgejo-http 3000:3000` con
+  `setsid` + pidfile (línea 53-55), health-gate a `/api/healthz` con reintentos
+  (34-37, 57-60), inyección de `--login local --repo <slug>` después del subcomando
+  (86-104), `exec tea` (107). `~/.local/bin/tea-forgejo` degradado a shim de 3 líneas que
+  `exec`ea el del repo, **con fallback a `tea-forgejo.bak`** porque el checkout primario
+  está en `main` vieja y no tiene el script hasta el merge (sin fallback se le rompía el
+  wrapper al usuario). Checks: `bash -n` PASS; shellcheck 0.11.0 (binario del store de
+  mise, el shim está colgado y NO está declarado en `mise.toml`) → 1 warning SC2034
+  "`i` appears unused", **preexistente e idéntico en el original** ⇒ no se "mejora" el
+  artefacto probado; `scripts/tea-forgejo.sh pulls list --limit 1 -o simple` → fila real
+  (`14 fix/openbao-transit open forgejo_admin 2026-10-12 09:32`); shim end-to-end → misma
+  fila (usa el `.bak` hoy); path del repo forzado → misma fila (simula post-merge).
+  `git status --porcelain` = solo `scripts/tea-forgejo.sh`. Commit `0a406c6`.
+  Assess nativo post-commit (`--base-ref c2dd15f --committed-only`): tier **`high`**
+  (`executable_mode`, `process_boundary`, `shell_source`), `review_due: true`
+  (`high_risk`) ⇒ **registrado pero NO ejecutado**: RDD está `off` (decided by
+  clone_local) y el switch es del usuario. Tampoco podría correr: los agentes
+  `review-*` apuntan al modelo ausente (E1).
 
 ## Hallazgos laterales (fuera de scope, no autorizados)
+
+### E1 — La delegación entera del repo está muerta (bloquea la ruta ODD, no el entregable)
+- El `opencode.json` **trackeado** del repo apunta `explore`, `general` y **todos** los
+  agentes SDD/`review-*` a `opencode/muse-spark-1.3-contributor-free`.
+- Ese modelo **no existe**: `opencode/models` filtrado por `muse-spark` devuelve 0 matches
+  de 0 proveedores. El único `glm-5.3-flash` sí existe.
+- Consecuencia medida: la primera delegación (T2, agente `general`) murió antes de arrancar
+  con `Model unavailable: opencode/muse-spark-1.3-contributor-free`.
+- Impacto: ningún subagente puede arrancar ⇒ cero scouts, cero writers, y **cero review
+  nativo** (los `review-risk/resilience/readability/reliability/refuter/validator` usan el
+  mismo modelo). RDD está off por clone-local, así que hoy no se nota; si se activa, no
+  puede correr.
+- Fix de una línea, pero **fuera del scope autorizado** ⇒ no se tocó. Requiere decisión del
+  usuario.
+
+### Otros
 - **Todos los worktrees están atrás de `forgejo/main`**, parados en la `main` local vieja:
   `main` 65, `feat/desec-io` 275, `feat/ntfy` 97, `feat/voice-notes` 244,
   `fix/forgejo-runner-adoption` 30, `fix/openbao-transit` 252. Cada uno de esos PRs mostrará

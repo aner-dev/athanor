@@ -274,8 +274,39 @@ upgrade becomes its own feature.
   apps/observability/ntfy` PASS 7/7; L3 kubeconform sole failure is the pre-existing
   documented sops-envelope artifact on `Secret/ntfy-server-auth` (T2c, unchanged here);
   L4 `--dry-run=server` clean for Namespace/ConfigMap/PVC/CNP/HTTPRoute/HelmRelease/
-  VMProbe/VMRule/VMServiceScrape (Secret skipped by policy). Live rollout + selector proof
-  land in T3 (T3.2 owns the CNP lane fixes).
+  VMProbe/VMRule/VMServiceScrape (Secret skipped by policy). Commit `338f3f7`.
+- 2026-10-18: **T1b LIVE ROLLOUT + selector proof (T1b step 4 closed).** The Deployment was
+  recreated first (immutable selector), then the HelmRelease and CNP were applied live and
+  reconciled. Evidence: pod `ntfy-7987969f79-dxwf8` carries `app.kubernetes.io/name=ntfy`
+  (instance still `ntfy-ntfy`); Deployment and Service `spec.selector` both `ntfy`; Service
+  has an endpoint; Helm release revision **v4** `Ready=True/UpgradeSucceeded` (`v1..v4`);
+  `/v1/health` = `{"healthy":true,"role":"active"}`. The Cilium endpoint (id 366) identity
+  labels now include `k8s:app.kubernetes.io/name=ntfy`, so the CNP `endpointSelector`
+  resolved: `allowed-ingress-identities` = `[1 reserved:host, blackbox-exporter, vmagent]`.
+  Peers that were inert now match: **vmagent scrape target `job=ntfy` UP** and
+  **blackbox probe target `job=blackbox-ntfy` (`http://ntfy.ntfy.svc:8080/`) UP**, both read
+  from vmagent's live `/api/v1/targets`. `VMServiceScrape`/`VMProbe`/`VMRule` all
+  `Applied=True / updateStatus=operational`.
+- 2026-10-18: **T3.2 BLOCKER OPEN — the Flux alert path is denied.** Live objects:
+  `Provider ntfy` (generic, `http://ntfy.ntfy.svc.cluster.local:8080/flux-alerts`) plus
+  `Alert flux-error-alerts` (5 event sources) and `Alert flux-info-alerts` (2) reference it,
+  and `flux-ntfy-alerts.yaml` is the authorized scope file that declares them. Hubble shows
+  `flux-system/notification-controller -> ntfy:8080` **DROPPED** (6 in the last 200 flows
+  into the pod; 8+4 in earlier windows), while only `vmagent` is FORWARDED. So the feature's
+  own Flux→ntfy delivery is broken by the CNP. Resolution is NOT a one-liner:
+  notification-controller's Cilium identity (id 75039) carries
+  `app.kubernetes.io/component=notification-controller` and **no `app.kubernetes.io/name`**,
+  and `labels-taxonomy.md` marks `app.kubernetes.io/component` as
+  metadata-only-WITH-VIOLATIONS ("do not extend", line 57), with the authoring rule at
+  line 137 — *"New selector? It may read `enforced-policy` keys only. Anything else is a
+  taxonomy change first."* Precise options and the decision are pending with the user:
+  (a) a Cilium-native SA-scoped lane
+  `io.cilium.k8s.policy.serviceaccount: notification-controller` + namespace `flux-system`
+  (precedent: `local-path/cnp.yaml:17`), (b) first give the Flux controllers an
+  `app.kubernetes.io/name` in the flux-operator track and then use the taxonomy's primary
+  key, (c) leave the Flux→ntfy topic unwired and record the gap.
+  Also still unproven in T3.3: the `vmalertmanager` peer lane exists in the CNP but identity
+  66318 did not appear in the endpoint's allowed list — the alert-delivery proof is pending.
 - 2026-10-16: T2a flux SOPS migration committed. New SOPS-encrypted Secret
   `ntfy-auth` (`flux-system`, `headers: Authorization: Bearer tk_…` — format
   verified against notification-controller v1.9.2 source: `headers` key

@@ -119,9 +119,14 @@ Step 4's Hubble gates were run against the ntfy path (see Log).
 
 - T3.1 adoption + `.local` rename: **DONE** (`414af1b`), live.
 - T3.2 CNP peers: **DONE** (`78d022e`), live-proven (ns pin + lane-2 removal).
-- T3.3 verification: **PARTIAL** — Flux topic + probe + scrape proven; the 3 VM
-  topics are **BLOCKED** by a missing vmalertmanager egress lane that lives
-  OUTSIDE this worktree's declared scope → **needs your decision**.
+- T3.3 verification: **DONE** — Flux topic + probe + scrape + all 3 VM topics
+  + `send_resolved` proven live. Two additional live-only defects were found
+  and fixed inside this feature: the missing vmalertmanager **egress** lane
+  (user-authorized to edit outside the original scope, `075387d`) and the
+  receiver auth that had never been applied to the cluster (a stale Flux
+  object, not a CRD-shape error).
+- Risk: item 2 (security) — the ntfy and victoriametrics CiliumNetworkPolicies
+  changed peers/egress; verified live before and after each change.
 - T3.4 phone registration + doze proof: **PENDING** (human step).
 - T3.5 commit: done in three work-unit commits (`5e83b80`, `414af1b`, `78d022e`)
   instead of one "verified delivery" commit, because delivery is not yet
@@ -525,7 +530,45 @@ Step 4's Hubble gates were run against the ntfy path (see Log).
   Commit `414af1b`. The phone matrix section carries its why-per-platform and
   is explicitly marked PENDING (device work is a human step); the README does
   not claim VM delivery works.
-- Next: (1) user scope decision on the vmalertmanager egress lane; (2) user
-  decision on the two unrelated uncommitted deletions; (3) human phone
-  registration + doze proof (T3.4); (4) image digest pin; (5) push/PR remains
-  the user's call (no push performed here).
+- 2026-10-18: **T3.3 UNBLOCKED — the egress lane was added, and a second defect
+  surfaced behind it.** USER DECISION (verbatim, option chosen): "Autorizá el
+  lane de egress acá". Commit `075387d` adds egress lane 3 to
+  `cnp-victoriametrics-pipeline` (destination pinned by `app.kubernetes.io/name=ntfy`
+  AND `k8s:io.kubernetes.pod.namespace=ntfy`, `8080/TCP`). Live: `/v1/health`
+  now answers from the vmalertmanager pod. **Second defect:** with the network
+  open, AM POSTs returned **403** — the live `VMAlertmanagerConfig` had **no
+  `http_config` at all**, because the T2b edit was never applied to the cluster
+  (the branch is unmerged and Flux's `layer-03-controllers-extended` reconciles
+  the Flux-managed CR from `main`; `http_config` was silently dropped by the
+  empty live object, not by the operator). Applying the branch CR live made the
+  operator render `http_config.authorization.credentials` (operator v0.73.1 —
+  NOT the 0.86.0 recorded in the earlier findings; the field IS supported).
+  Result: `notifications_total{integration=webhook}` 12 with
+  `requests_failed` unchanged at 12 (the 3 new notifications all succeeded),
+  all 3 topics received their webhook, and a resolved notification was
+  delivered.
+- 2026-10-18: **SECRET EXPOSURE (must rotate).** Dumping the operator's
+  generated config key `alertmanager.yaml.gz` to inspect the auth rendering
+  printed the shared producer bearer inline (`authorization.credentials`) into
+  local tool output. Treat it as disclosed: rotate in both SOPS Secrets
+  (`ntfy-webhook-auth`, `ntfy-server-auth`) and update the phone credential
+  out-of-band. Recorded in the README's open items. The operator inlines
+  `bearer_token_secret` as plaintext, so its generated Secret is credential
+  material too.
+- 2026-10-18: **T3.3 COMPLETE.** Acceptance `forced alert delivered on each of
+  the 4 topics` is met: `flux-alerts` (13 delivered messages, zero post-fix
+  controller failures) + `athanor-critical` / `athanor-system` /
+  `athanor-services` (webhook delivered) + `send_resolved` (resolved message
+  observed in `athanor-system`). **Caveat recorded:** the victoriametrics CNP
+  and the VMAlertmanagerConfig are Flux-managed from `main`
+  (`layer-03-controllers-extended`, interval 15m), so the live proof is
+  point-in-time; durable activation requires this branch to merge, otherwise
+  Flux reverts both and the VM path breaks again. Same class as the T1c
+  forgejo deferral.
+- Next: (1) rotate the disclosed producer bearer (both SOPS Secrets + phone
+  credential out-of-band); (2) human phone registration + doze proof (T3.4);
+  (3) image digest pin; (4) decide the fate of the two unrelated uncommitted
+  deletions in this tree (`.gentle-ai-default-agent.json`, `opencode.json`) —
+  user's stated intent is to leave them untouched and manage them on main;
+  (5) merge this branch so Flux durably activates the victoriametrics egress
+  lane + receiver auth; push/PR remains the user's call.

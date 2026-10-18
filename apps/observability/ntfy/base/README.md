@@ -140,6 +140,16 @@ kubectl -n kube-system exec "$CIL" -c cilium-agent -- \
 hubble observe --namespace ntfy --verdict DROPPED --last 300
 ```
 
+## VM alert lane: the egress side lives elsewhere
+
+An ingress lane alone never made the VM path work: egress enforcement on the
+`vmalertmanager` pod is owned by
+`infrastructure/.../victoriametrics/base/networking/cnp.yaml`
+(`cnp-victoriametrics-pipeline`), whose lane 3 admits
+`app.kubernetes.io/name=ntfy` + `ns=ntfy` on `8080/TCP`. The same namespace-pin
+rule applies there. A change to ntfy's peers that does not add the matching
+egress lane changes nothing on the wire.
+
 ## Flux lane: direct POST, no bridge
 
 The Flux Provider POSTs an event payload straight at the ntfy publish endpoint
@@ -223,17 +233,23 @@ kubectl apply --dry-run=server -f <rendered CNP>             # L4 server
   healthy, scrape `job=ntfy` up, probe `job=blackbox-ntfy` up,
   notification-controller dispatches with zero post-fix failures, and
   `flux-alerts` holds delivered messages.
+- VM alert lane end-to-end: `vmalertmanager` reaches ntfy after the egress
+  lane landed; all three topics receive their webhook and a resolved
+  notification is delivered (`send_resolved: true`). Note the operator inlines
+  `bearer_token_secret` as plaintext `authorization.credentials` in its
+  generated config Secret, so that Secret is credential material too.
 
 ## Open items
 
-1. **vmalertmanager → ntfy egress is not permitted.** `cnp-victoriametrics-pipeline`
-   allows the AM pod egress only to the API server, DNS, world, and its own
-   namespace; `http://ntfy.ntfy.svc:8080` is unreachable (`/v1/health` times
-   out, SYNs `DENIED`). The ntfy ingress lane 3 is correct and necessary but
-   not sufficient — a cross-namespace egress lane is required on the
-   victoriametrics side. Tracked in `odd/tasks/ntfy-feat.md` (T3.3).
+1. **Rotate the shared producer bearer.** The operator's generated config
+   Secret surfaces the token in plaintext during inspection; the value was
+   captured in a local tool output on 2026-10-18. Treat it as disclosed: rotate
+   it in both SOPS Secrets and update the phone credential out-of-band.
 2. Phone registration and the doze proof (human step, see above).
 3. Image digest pin for the ntfy image (tag-only today,
    `helm-release.yaml:49-50`).
 4. `frigate+ntfy` integration: BLOCKED until security cameras exist; reuses
    the storage reopen shape above.
+5. Durable activation of the VM lane waits for this branch to merge: Flux
+   reconciles `layer-03-controllers-extended` from `main` every 15m, so the
+   hand-applied egress lane and receiver auth revert until then.

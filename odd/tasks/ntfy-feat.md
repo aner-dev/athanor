@@ -344,6 +344,7 @@ Step 4's Hubble gates were run against the ntfy path (see Log).
   Also still unproven in T3.3: the `vmalertmanager` peer lane exists in the CNP but identity
   66318 did not appear in the endpoint's allowed list — the alert-delivery proof is pending.
 - 2026-10-18: **T1c EXECUTED — the Flux alert path is REOPENED (T3.2 blocker resolved).**
+  Commit `877a2b6`.
   ADR-086 (authored on the rationalizer track: blesses `io.cilium.k8s.policy.serviceaccount`
   as the Tier 1 peer key for platform actors without `app.kubernetes.io/name`, defines the
   4-tier hierarchy and a 5-call-site convergence mandate) is Accepted here, with a

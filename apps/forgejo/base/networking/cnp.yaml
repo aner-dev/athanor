@@ -9,9 +9,21 @@ spec:
     matchLabels:
       app.kubernetes.io/name: "forgejo"
   ingress:
-    # 1. Internal HTTP+SSH access from Flux (3000 UI, 2222 SSH)
+    # 1. Internal HTTP+SSH access from the Flux notification-controller.
+    #    Tier 1 per ADR-086: SA identity + namespace pin, NOT the whole
+    #    `flux-system` namespace. The peer has no `app.kubernetes.io/name`
+    #    (only `app.kubernetes.io/component`, forbidden as a selector:
+    #    labels-taxonomy.md:57), so the blessed platform-actor key is the
+    #    Cilium-native `io.cilium.k8s.policy.serviceaccount`.
+    #    Evidence for the narrowing (forgejo endpoint policy map, 2026-10-18):
+    #    every flux-system pod identity carried 0 bytes / 0 packets on 3000 and
+    #    2222 under the old ns-wide lane, while the live Flux git path arrives
+    #    as `reserved:host` (13.7 MB) — `GitRepository flux-system` is
+    #    `ssh://git@forgejo.athanor.local:2222/...`, i.e. through the Gateway,
+    #    covered by lanes 4/4b, not by this lane.
     - fromEndpoints:
         - matchLabels:
+            io.cilium.k8s.policy.serviceaccount: "notification-controller"
             k8s:io.kubernetes.pod.namespace: "flux-system"
       toPorts:
         - ports:

@@ -9,7 +9,7 @@ spec:
       namespace: kube-system
       sectionName: websecure
   hostnames:
-    - "ntfy.athanor.internal"
+    - "ntfy.athanor.local"
   rules:
     - matches:
         - path:

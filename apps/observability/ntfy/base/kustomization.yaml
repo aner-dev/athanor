@@ -1,5 +1,11 @@
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
+# Identity of every namespaced resource in this app. The generated
+# `ntfy-config` ConfigMap carries no metadata.namespace of its own, so
+# without this transformer it lands in `default` and the pod cannot mount
+# `/etc/ntfy/server.yml` (live-proven 2026-10-18: CrashLoopBackOff,
+# "read /etc/ntfy/server.yml: is a directory").
+namespace: ntfy
 resources:
   - namespace.yaml
   - helm-release.yaml

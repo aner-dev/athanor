@@ -1,5 +1,5 @@
 # Base URL MUST match the internal hostname routed to this Gateway
-base-url: "https://ntfy.athanor.internal" # Adjust to your actual homelab domain
+base-url: "https://ntfy.athanor.local" # Single internal hostname (no external reverse proxy, no TLS-passthrough)
 listen-http: ":8080" # HTTP listen address inside the container (port 80 or 8080)
 web-root: "/" # Root path for the web application UI
 
@@ -66,13 +66,17 @@ log-format: "json"
 # log-level-overrides:
 #   - "tag=manager -> trace"
 
-# Attachment backend: S3 via RustFS (bucket athanor-vault per ADR-047).
-# DISABLED until S3 credentials are provisioned: no Vault properties exist
-# for ntfy S3 keys yet, and placeholder creds must never ship (this file
-# becomes a ConfigMap). Follow-up: add Vault keys + ntfy ExternalSecret
-# entries, export them as env, and reference here via $VAR expansion.
-# Attachments meanwhile persist on the local cache (cache-file below).
-# Upstream reference: https://ntfy.sh/docs/config/#attachments
+# Attachment backend (DECIDED: OFF — ADR-071/O1, SQLite-on-PVC strategy).
+# WHY no S3: attachment-cache-dir covers ONLY blobs, never user.db/cache.db,
+# so "S3 backup" is a category error; single-node RustFS = same disk = zero
+# resilience gain; the pipeline is text-only POSTs (no producer PUTs files).
+# WHY no PostgreSQL: a whole stateful dependency for tiny SQLite DBs that are
+# already persistent on the dedicated 2Gi local-path-retain PVC.
+# Reopen ONLY on a real file-PUT use case (canonical trigger: camera/automation
+# snapshots, Frigate-style `curl -T`); pre-agreed shape is local
+# attachment-cache-dir FIRST (sized to fit the PVC), S3 only on proven volume
+# pressure; clips/video go by external URL, never as uploads.
+# (The commented S3 template below is upstream syntax reference only.)
 #attachment-cache-dir: "s3://$S3_ACCESS_KEY:$S3_SECRET_KEY@athanor-vault/attachments?region=us-east-1&endpoint=http://rustfs.rustfs.svc.cluster.local:9000&s3ForcePathStyle=true&disable-ssl=true"
 #attachment-total-size-limit: "10G"
 #attachment-file-size-limit: "25M"

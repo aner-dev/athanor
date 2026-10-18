@@ -66,6 +66,8 @@ Start with [README](README.md), then [ADR-053](053-adr-lifecycle-standard.md) + 
 | [081](081-cilium-selector-implementation-standard.md) | Cilium Selector Implementation Standard (Executable Gates) | Proposed | Supersedes ADR-040; mechanics HOW/CAN, lanes stay 061 |
 | [083](083-node-local-consumption-via-clusterip.md) | Node-Local Consumption of In-Cluster Services via ClusterIP | Proposed | Reaffirms ADR-050 (keep LB mode, reject hostNetwork); host-netns uses app ClusterIP, never the Gateway VIP; parallel path, document per app |
 | [084](084-cnpg-operator-egress-clusterwide-contract.md) | CNPG Operator Egress as Clusterwide Contract (N-DB Scale) | Proposed | Operator → :8000 for N `<app>-db` via governed label; replaces per-app ns pins |
+| [085](085-app-template-workload-identity-standard.md) | app-template Workload Identity Standard (Label Override via extraSelectorLabels) | Accepted | Overrides release-name label to the semantic app name via a chart values knob (`global.nameOverride` on the pinned 3.7.3, `extraSelectorLabels` on ≥5.3.0); fixes silent selector failures |
+| [086](086-cilium-peer-selection-platform-actors.md) | Cilium Peer Selection for Platform Actors Without enforced-policy Identity | Accepted | Blesses SA key, defines tier hierarchy, converges 5 call sites |
 
 ## Storage / Longhorn
 
@@ -116,7 +118,7 @@ Start with [README](README.md), then [ADR-053](053-adr-lifecycle-standard.md) + 
 | [060](060-observability-scrape-refinement.md) | Observability Scrape Refinement (016 ↔ 051) | Proposed | Related-only; no supersession |
 | [062](062-observability-logs-visualization-engines.md) | Observability Engines for Logs and Visualization (Loki + Grafana) | Proposed | Defers Quickwit/GreptimeDB/Perses with triggers |
 | [063](063-scrape-label-selector-standard.md) | Scrape-Label Selector Standard (Closed Kind Lanes + Probe Lane) | Proposed | Related-only; retires ADR-016 §36 mandate |
-| [071](071-alerts-notifications-pipeline-record.md) | Alerts-Notifications Pipeline Record (ntfy + Flux + VMA + Secrets) | Proposed | Pending reconciler for ADR-029 vs as-built pipeline; Related-only |
+| [071](071-alerts-notifications-pipeline-record.md) | Alerts-Notifications Pipeline Record (ntfy + Flux + VMA + Secrets) | Accepted (A) | ADR-029 companion; alerting-plane SOPS carve-out incl. `apps/observability/ntfy/**` |
 
 ## Registry / OCI
 

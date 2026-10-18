@@ -19,6 +19,12 @@ spec:
   timeout: 3m
   wait: true
   prune: true
+  # SOPS decryption (ADR-029/071-A): first SOPS-encrypted manifest lands in
+  # this path at T2a (flux ntfy-auth); bounded ntfy-feat amendment 2026-10-16.
+  decryption:
+    provider: sops
+    secretRef:
+      name: sops-age
   dependsOn:
     - name: layer-01-crds
   sourceRef:

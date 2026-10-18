@@ -350,6 +350,10 @@ un resultado de gate viejo no es evidencia del árbol actual.
     `runners list` → sin flag error y con el aviso del default login (rc≠0: tea falla en el
     fallback a codeberg, que es exactamente lo que quedó documentado).
   - Push `8909754..077ac02` a `forgejo`.
+  - Assess nativo del rango acumulado (`--base-ref c2dd15f --committed-only`, `--agent
+    opencode`): `risk: high` (`executable_mode`, `process_boundary`, `shell_source`), 9 paths /
+    1071 líneas, `review_due: true` (`high_risk`) ⇒ **registrado, no ejecutado**: RDD está
+    `off` (clone_local) y el switch es del usuario, no del agente.
 - 2026-10-18 (T7, corrección de método): la auditoría de valores sensibles estaba **rota por
   zsh**. En zsh `$FILES` sin quotes no hace word splitting, así que `rg ... $FILES` recibió un
   solo argumento inexistente y el stderr iba suprimido con `2>/dev/null` → salida vacía leída

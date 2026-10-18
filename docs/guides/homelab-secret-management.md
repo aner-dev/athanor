@@ -135,4 +135,84 @@ To perform these audits efficiently, I utilize the following toolchain:
 * **`yq`**: The industry-standard tool for parsing YAML structures.
     * *Usage:* `yq eval '.rules' ./rendered.yaml`
 
+---
+
+## 6. Operating rule: never dereference a live `Secret`
+
+The cluster is a **second source of secret material**, next to the SOPS files, and the same rule
+applies to it: **name the Secret, never dereference its values.** This is easy to get wrong,
+because the obvious-looking commands are precisely the leaking ones — the mistake is not a
+decision to read a secret, it is a column label typed while asking a different question.
+
+| Intent | Leaks (prints values) | Safe |
+| :--- | :--- | :--- |
+| Which keys does it carry? | `-o custom-columns='KEYS:.data'`, `-o jsonpath='{.data}'`, `-o yaml` | `-o go-template='{{range $k,$v := .data}}{{$k}}{{"\n"}}{{end}}'` |
+| Does a given key exist? | the same three | the same, piped to `grep -x <key>` |
+| Who owns it, how old is it? | — | `-o custom-columns=` on **`.metadata`** only |
+| Did the credential actually change? | decoding `tls.crt` out of the Secret | the **effect** — see below |
+
+`.data` *is* the values map: every option that displays it displays the secret. Only iterating the
+map in a Go template and printing the key alone is safe, and that is the single idiom worth
+memorising.
+
+**The general rule the table is one instance of.** Verify by observable **effect**, never by
+reading the sensitive artifact:
+
+* A mounted credential is proven by its consumer authenticating — the pod's log, not the Secret.
+* A certificate is proven by the handshake: `openssl s_client -connect HOST:PORT </dev/null |
+  openssl x509 -noout -serial -dates -ext subjectAltName`. A served certificate is public; the
+  Secret that holds it is not.
+* A synced secret is proven by the `ExternalSecret` condition (`Ready` / `SecretSynced`).
+
+**A leaked value is not just an untidy log line.** Agent sessions in this repo are transmitted to
+a model provider, so a value printed into a transcript has already left the cluster and cannot be
+un-leaked by editing anything. The remediation is rotation — delete the `Secret` and let
+cert-manager or ESO reissue the material — which is cheap, and which is exactly why this rule
+pays for itself.
+
 Related roadmap: per-app secret isolation is proposed in [future-improvements/automated-app-environment.md](future-improvements/automated-app-environment.md).
+
+## 7. Rotating a credential
+
+Rotation is the remediation for any value that has been exposed — printed in the clear (§6), or
+held by someone who should no longer hold it. It has two shapes here.
+
+**The routine path needs no action.** `cert-manager` renews a `Certificate` by updating the
+existing `Secret` **in place**, and an in-place update is what Reloader watches, so the consumer
+rolls on its own.
+
+**Rotating after an exposure.**
+
+* **The value lives at an external source** — change it where the `ExternalSecret` reads it (the
+  SOPS-encrypted manifest or OpenBao) and let it resync. `kubectl annotate externalsecret <name>
+  -n <ns> force-sync=$(date +%s) --overwrite` forces the resync without editing the source. ESO
+  rewrites the `Secret` in place, and the consumer rolls.
+* **The private key itself is compromised** — deleting the `Secret` is the correct move:
+  `cert-manager` reissues a fresh keypair, so the exposed key can never be used again.
+
+```bash
+kubectl delete secret <name> -n <ns>
+kubectl get secret <name> -n <ns>     # came back? (names only — §6)
+```
+
+A delete-then-recreate is a *create* to Reloader, so this path depends on
+`reloader.reloadOnCreate` being `true`. It is set `true` in
+`infrastructure/.../stakater-reloader/base/helm-release.yaml`; the upstream default is `false`,
+and under the default a re-created `Secret` raises **no event at all** — the consumer keeps
+serving the old material until someone notices.
+
+**Verify by effect.** The rotation is done when the consumer proves it holds the new material —
+the TLS handshake for a served certificate, the consumer's own log for a mounted credential (§6).
+"The `Secret` is newer" proves nothing; a re-created `Secret` once sat unread while the pod kept
+the old key loaded.
+
+**Escape hatch.** Reloader only acts on workloads carrying the annotation for the watched
+resource. If a consumer still does not roll after the `Secret` changed, restart it by hand:
+
+```bash
+kubectl rollout restart deploy/<name> -n <ns>
+```
+
+Do not "make Reloader more aggressive" with `syncAfterRestart: true`: paired with
+`reloadOnCreate`, it re-evaluates every tracked workload on each Reloader restart and re-rolls the
+whole cluster (stakater/Reloader#1016).

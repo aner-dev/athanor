@@ -72,6 +72,14 @@ spec:
       isArgoRollouts: false
       watchGlobally: true
       reloadStrategy: annotations
+      # Rotating a leaked credential can delete-and-recreate the Secret (cert-manager
+      # or ESO reissue). The upstream default, reloadOnCreate=false, makes Reloader
+      # react to updates only, so a re-created Secret leaves the consumer running on
+      # the old material with no event at all. Keep this true.
+      # Do NOT pair it with `syncAfterRestart: true`: that combination re-evaluates
+      # every tracked workload on Reloader restart and re-rolls the whole cluster
+      # (stakater/Reloader#1016).
+      reloadOnCreate: true
       ignoreJobs: true
       ignoreCronJobs:
         true

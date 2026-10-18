@@ -9,9 +9,14 @@ spec:
     matchLabels:
       app.kubernetes.io/name: cloudnative-pg
   egress:
+    # :8000 operator->DB egress lives in CCNP ccnp-cnpg-operator-egress
+    # (ADR-084, single owner per dedup rule). A namespaced toEndpoints here
+    # would be same-ns-only without a per-app pin and would not scale to N
+    # <app>-db namespaces — that was the fix/8000-egress-deny T1 bug.
     - toEndpoints:
         - matchLabels:
             athanor.io/db-engine: "postgresql"
+            k8s:io.kubernetes.pod.namespace: "forgejo"
       toPorts:
         - ports:
             - port: "8000"

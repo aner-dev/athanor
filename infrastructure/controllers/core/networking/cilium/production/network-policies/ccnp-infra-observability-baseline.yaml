@@ -77,7 +77,11 @@ spec:
             - port: "9500"
               protocol: TCP
 
-    # 2. Blackbox Exporter Scrape Trigger Endpoint
+    # 2. Blackbox Exporter Scrape Trigger Endpoint (POD-LABEL SSOT:
+    # chart prometheus-blackbox-exporter renders pods WITHOUT nameOverride,
+    # so live pods carry app.kubernetes.io/name=prometheus-blackbox-exporter
+    # (verified 2026-10-16 identity 94926). Policies MUST use that name;
+    # the shorter alias matches nothing. See T4 note in odd/tasks.)
     - toEndpoints:
         - matchLabels:
             app.kubernetes.io/name: "prometheus-blackbox-exporter"
@@ -152,7 +156,9 @@ spec:
             app.kubernetes.io/name: "vmagent"
             k8s:io.kubernetes.pod.namespace: "victoriametrics"
 
-    # 2. Synthetic probes from Blackbox Exporter (for VMProbe execution)
+    # 2. Synthetic probes from Blackbox Exporter (for VMProbe execution).
+    # POD-LABEL SSOT: live pods are prometheus-blackbox-exporter (chart
+    # default, no nameOverride) — the short alias matches nothing.
     - fromEndpoints:
         - matchLabels:
             app.kubernetes.io/name: "prometheus-blackbox-exporter"

@@ -159,6 +159,21 @@ evidencia medida** — sin writers paralelos y sin recortar ningún check.
   forma de abrir una rama separada sin violar una regla dura. Va en su propio commit,
   etiquetado y explicado en el cuerpo del PR.
 - Push, PR y merge son decisiones del usuario bajo política ordinaria del repo.
+- **Ejecutado (2026-10-18):** branch pusheado a `forgejo` (canonical, SSH `:2222`) con
+  upstream seteado, y PR **#52** abierto con la plantilla completa vía
+  `tea pr create --description-file` — usando el propio wrapper, que de paso queda probado
+  en vivo end-to-end.
+  `https://forgejo.athanor.local:9443/forgejo_admin/athanor/pulls/52`
+  - Título: `chore(tea): version Forgejo ClusterIP access; fix broken subagent model pins`
+  - 10 commits, sin `Co-Authored-By` ni atribución de IA en ninguno.
+  - Checklist de fresh-review: 2 de 3 casillas quedaron **sin marcar a propósito** (el diff
+    NO se leyó en sesión nueva, porque el usuario pidió abrir desde esta sesión; y hay un
+    concern ajeno plegado). Solo se marcó "no secret values printed".
+  - CI del PR: corrida `79` en rojo, exactamente la familia de GATEs preexistentes de E2.
+  - **El merge queda en manos del usuario.** El agente no mergea.
+- **Consecuencia operativa post-merge:** hasta que esto mergee, el shim de
+  `~/.local/bin/tea-forgejo` sigue cayendo al `.bak` para cualquier worktree parado en una
+  base anterior, porque `scripts/tea-forgejo.sh` todavía no existe en esas bases.
 
 ## Execution model
 - RDD: según switch del usuario (`gentle-ai review mode status` es read-only). Tras cada

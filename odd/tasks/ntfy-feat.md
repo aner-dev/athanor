@@ -115,6 +115,21 @@ Step 4's Hubble gates were run against the ntfy path (see Log).
    Phone matrix (flavor, tailnet, 5 topics, doze proof) / Cron×ntfy §D answers /
    Topics+owners registry / Authelia follow-up trigger (below).
 
+## T3 status (2026-10-18)
+
+- T3.1 adoption + `.local` rename: **DONE** (`414af1b`), live.
+- T3.2 CNP peers: **DONE** (`78d022e`), live-proven (ns pin + lane-2 removal).
+- T3.3 verification: **PARTIAL** — Flux topic + probe + scrape proven; the 3 VM
+  topics are **BLOCKED** by a missing vmalertmanager egress lane that lives
+  OUTSIDE this worktree's declared scope → **needs your decision**.
+- T3.4 phone registration + doze proof: **PENDING** (human step).
+- T3.5 commit: done in three work-unit commits (`5e83b80`, `414af1b`, `78d022e`)
+  instead of one "verified delivery" commit, because delivery is not yet
+  verified end-to-end.
+- T3.6 README: **DONE** (`414af1b`).
+- Assess: **high** (`rdd: off`); independent verifier refused by the admission
+  gate → checks run inline (recorded in the Log).
+
 ## Acceptance criteria
 
 - ADR-071 Accepted with A + placement clause; FREEZE formally lifted in the record.
@@ -437,3 +452,80 @@ Step 4's Hubble gates were run against the ntfy path (see Log).
   (401 risk on `/metrics` and `/` — scrape bearer + probe behavior proved
   live at T3, not assumed); aner password + phone token delivered out-of-band
   at T3 (never printed/committed).
+- 2026-10-18: **T3 RESUMED — reconcile found the previous session had applied
+  the whole of T3 live but committed/logged nothing.** Working tree carried
+  `apps/kustomization.yaml` (passthrough), route + `base-url` =
+  `ntfy.athanor.local`, scrape `authorization`, a re-encrypted
+  `ntfy-server-auth` with a new `metrics-bearer-token` key, and the CNP peer
+  edits; the cluster already reflected all of it (pod Running, CNP live with
+  lane 0 + `vmalertmanager`, route `.local`). Reconcile before continuing, per
+  the resume rule. Three work-unit commits landed (below). Unrelated and NOT
+  committed: the working tree shows `.gentle-ai-default-agent.json` and
+  `opencode.json` deleted — neither belongs to this feature's scope and both
+  are left untouched pending a human decision.
+- 2026-10-18: **T3 as-built fixes were required to make the release run at all**
+  (found live, not in any earlier Log entry): (a) the pinned image
+  `ghcr.io/0xerr0r/ntfy:v0.34.0` does not exist — corrected to
+  `docker.io/binwiederhier/ntfy:v2.31.0`; (b) the image ships `Cmd: null`, so
+  `args: ["serve"]` is mandatory or the container prints usage and exits;
+  (c) the generated `ntfy-config` ConfigMap landed in `default` for lack of a
+  `namespace:` transformer, so the pod CrashLoopBackOff'd on the server.yml
+  mount; (d) the scrape needed a bearer because `deny-all`/`require-login`
+  (`scrape-service.yaml:20-24` reads the new `metrics-bearer-token`). Commit
+  `5e83b80` (a–c), `414af1b` (d + adoption + route + README).
+- 2026-10-18: **T3.2 EXECUTED with a root cause the plan did not anticipate.**
+  Commit `78d022e`. (1) The `vmalertmanager` lane was inert for a reason beyond
+  the earlier `vmalert`→`vmalertmanager` rename: Cilium resolves a bare
+  `fromEndpoints` matchLabels set against the **policy's own namespace**, so the
+  realized rule compiled to `app…=vmalertmanager` + `pod.namespace=ntfy`.
+  Live proof before the fix: the realized ingress rule carried
+  `k8s:io.kubernetes.pod.namespace= ntfy`; every vmalertmanager SYN was
+  `DENIED` and `wget http://ntfy.ntfy.svc:8080/v1/health` from that pod timed
+  out. Fix: pin `k8s:io.kubernetes.pod.namespace=victoriametrics`; the realized
+  rule now carries the correct namespace. (2) Lane 2 (`vmagent`) removed as
+  dead weight as the plan authorized: `ccnp-metrics-target-ingress` already
+  admits `vmagent` + `prometheus-blackbox-exporter` into every metrics target,
+  and lane 2's own missing namespace pin made it match nothing. Live-proven
+  no-regression: `job=ntfy` and `job=blackbox-ntfy` both remain `health=up`
+  after removal.
+- 2026-10-18: **T3.3 verification (inline).** L2 `validate-kustomize.sh
+  apps/observability/ntfy apps` PASS 43/43. L3 kubeconform: sole failure is the
+  pre-existing SOPS-envelope artifact on `Secret/ntfy-server-auth` (the same
+  `sops:` block is present at the base commit, so no new failure). L4
+  `--dry-run=server` on the CNP clean. L1 yamllint: 4 errors + 31 warnings, all
+  pre-existing (long line `cnp.yaml:16`, SOPS indentation) and identical at the
+  base commit. Flux lane end-to-end: notification-controller has **zero**
+  `postMessage failed` after `19:10:45Z` (the pre-T1c failures stop there) and
+  `flux-alerts` holds 13 delivered messages. `risk assess` returned **high**
+  (`rdd: off`); the independent verifier was refused by the runtime admission
+  gate ("declares no named high-risk item") and, per that gate, the checks were
+  run inline instead of retrying the launch.
+- 2026-10-18: **T3.3 BLOCKED on a NEW, out-of-declared-scope gap — the
+  vmalertmanager EGRESS lane does not exist.** The ntfy ingress lane 3 fix is
+  necessary but NOT sufficient: the vmalertmanager endpoint's realized egress
+  allows only the API server (`6443`), DNS (`53`), world (`80/443`) and its own
+  namespace, so `http://ntfy.ntfy.svc:8080` is unreachable from that pod
+  (`/v1/health` times out; direct pod-IP connect = "No route to host"). Proof
+  the app side is correct: a direct authenticated POST to `athanor-critical`
+  returns 200 and the message reads back, and AM did dispatch (after a first
+  attempt with `namespace=ntfy` fell into the operator's `blackhole`
+  default: the generated route wraps every `VMAlertmanagerConfig` in a
+  `namespace="victoriametrics"` matcher — pre-existing, recorded in the
+  README). `alertmanager_notifications_total{integration="webhook"}` reached
+  3 with 0 failures, yet none of the 3 topics received a message. The fix
+  belongs to `infrastructure/controllers/extended/observability/victoriametrics/base/networking/cnp.yaml`
+  (`cnp-victoriametrics-pipeline`), which this worktree's declared scope does
+  NOT own → **needs a user scope decision** (add the egress lane here, or
+  defer to the Cilium/egress track).
+- 2026-10-18: **T3.6 EXECUTED (with the blocker recorded honestly).**
+  `apps/observability/ntfy/base/README.md` authored as a contract doc
+  (topology, SOPS auth plane + placement, SQLite storage strategy + WHY, CNP
+  lanes incl. both selector traps, Flux lane + proxy trap, phone matrix,
+  cron×ntfy, topics registry, Authelia trigger, verification, open items).
+  Commit `414af1b`. The phone matrix section carries its why-per-platform and
+  is explicitly marked PENDING (device work is a human step); the README does
+  not claim VM delivery works.
+- Next: (1) user scope decision on the vmalertmanager egress lane; (2) user
+  decision on the two unrelated uncommitted deletions; (3) human phone
+  registration + doze proof (T3.4); (4) image digest pin; (5) push/PR remains
+  the user's call (no push performed here).

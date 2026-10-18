@@ -25,7 +25,7 @@ watcher that reports cluster death.
 
 | Producer | Transport | Endpoint | Topic |
 | :--- | :--- | :--- | :--- |
-| Flux `notification-controller` | Kubernetes `Provider` (generic) | `flux-ntfy-alerts.yaml:8` — ClusterIP svc | `flux-alerts` |
+| Flux `notification-controller` | Kubernetes `Provider` (generic) | `flux-ntfy-alerts.yaml:8` — ClusterIP svc | `athanor-flux` |
 | `vmalertmanager` | 3 webhook receivers | `alerts-manager-ntfy.yaml:30-56` — ClusterIP svc | `athanor-critical`, `athanor-system`, `athanor-services` |
 | Workstation cron watchers | `scripts/check-*.sh --cron` | `$NTFY_URL` at runtime | external ntfy.sh topic |
 
@@ -47,7 +47,7 @@ plane, ADR-071 Option A for this pipeline):
 
 | Secret | Namespace | Shape | Consumer |
 | :--- | :--- | :--- | :--- |
-| `ntfy-auth` | `flux-system` | `headers: Authorization: Bearer tk_…` | Flux Provider `secretRef` (`flux-ntfy-alerts.yaml:9-10`) |
+| `ntfy-auth` | `flux-system` | `headers: Authorization: Bearer <access-token>` | Flux Provider `secretRef` (`flux-ntfy-alerts.yaml:9-10`) |
 | `ntfy-webhook-auth` | `victoriametrics` | `token` (bearer) | Receiver `http_config.bearer_token_secret` (`alerts-manager-ntfy.yaml:37`) |
 | `ntfy-server-auth` | `ntfy` | `NTFY_AUTH_USERS` / `_ACCESS` / `_TOKENS` + `metrics-bearer-token` | HelmRelease env (`helm-release.yaml:107-117`) and the scrape (`scrape-service.yaml:20-24`) |
 
@@ -202,7 +202,7 @@ plane, never to the in-cluster sink.
 
 | Topic | Plane | Producer | Owner |
 | :--- | :--- | :--- | :--- |
-| `flux-alerts` | in-cluster | Flux notification-controller | `aner` |
+| `athanor-flux` | in-cluster | Flux notification-controller | `aner` |
 | `athanor-critical` | in-cluster | vmalertmanager (severity=critical) | `aner` |
 | `athanor-system` | in-cluster | vmalertmanager (infra/security/networking/storage) | `aner` |
 | `athanor-services` | in-cluster | vmalertmanager (apps) | `aner` |
@@ -232,7 +232,7 @@ kubectl apply --dry-run=server -f <rendered CNP>             # L4 server
 - Live: pod Running, HelmRelease `Ready=True` (revision v4), `/v1/health`
   healthy, scrape `job=ntfy` up, probe `job=blackbox-ntfy` up,
   notification-controller dispatches with zero post-fix failures, and
-  `flux-alerts` holds delivered messages.
+  `athanor-flux` holds delivered messages.
 - VM alert lane end-to-end: `vmalertmanager` reaches ntfy after the egress
   lane landed; all three topics receive their webhook and a resolved
   notification is delivered (`send_resolved: true`). Note the operator inlines

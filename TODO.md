@@ -1,3 +1,5 @@
+# ntfy 
+- [ ] rotate bear token because it was leaked in the ODD session of `feat/ntfy` (PENDING)
 # AI skills 
 ## keepassxc-secrettool
 - [ ] create `keepassxc-secrettool` SKILL.md 

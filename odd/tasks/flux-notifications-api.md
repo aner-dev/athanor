@@ -1,5 +1,13 @@
 # ODD: Flux Notifications API — Flux → VMAlertmanager → ntfy pipeline
 
+**STATUS: SUPERSEDED (2026-10-18) by [`odd/tasks/fix-alerts-pipeline.md`](fix-alerts-pipeline.md). Do not implement against this file.**
+
+The adapter/bridge design recorded below is **REJECTED**. The read-only verdict of 2026-10-18 stands on stronger evidence than it was originally based on: Flux v2.9.1 has **no native `ntfy` provider type**, but `Provider.type: generic` already supports a `headers` key in the referenced Secret, which emits the required `Authorization` header with zero new components on the incident path (`https://fluxcd.io/flux/components/notification/providers/`). `src/flux2alertmanager/` must not be built, and routing Flux events through VMAlertmanager is rejected as well — it would make GitOps alerting depend on the metrics pipeline (ADR-029's circular-dependency argument, one level up).
+
+**Remaining real work is owned by `odd/tasks/fix-alerts-pipeline.md`** — one feature covering all three pipeline members (ntfy auth/ACL plane, Flux notifications API, VMAlertmanager receivers), the Cilium lanes, the docs (`docs/guides/alerts-pipeline.md`, `docs/conventions/ntfy-topics-and-auth.md`, `apps/observability/ntfy/base/README.md`) and ADR-071 acceptance. This file is history only.
+
+---
+
 **Route:** dedicated worktree (branch `feat/flux-notifications-api`, base = current `main` HEAD at launch). Owns ONLY:
 - `infrastructure/controllers/core/system/flux-operator/base/observability/provider-api/flux-ntfy-alerts.yaml` (replace entirely)
 - `infrastructure/controllers/core/system/flux-operator/base/observability/provider-api/flux-alertmanager-hmac.sops.yaml` (new)

@@ -40,6 +40,12 @@ Task file headers (`#MISE tools={...}`) declare selectors too, so the same polic
 - No `mise install --bump`: that flag does not exist. Resolution is `mise lock --bump`; installation is `mise install` / `mise upgrade`.
 - No manual version edits via `ls-remote` lookups. Declare the selector with `mise use <tool>@<version>` so backend and metadata stay consistent.
 - No `lock --bump` in automation without `MISE_SAFE=1`. Un guarded bumps can rewrite the lock as a side effect; detection stays read-only.
+- No mise-managed `pi` / `gentle-shell`. Both left mise on 2026-10-14: `gentle-shell` is the bundled
+  install under `~/.gentle-shell`, `pi` is an npm-global. When their old shims dangle, mise offers
+  `mise use -g npm:gentle-pi@<version>` — that suggestion is the trap, not the fix.
+- No abandoned installations. A tool removed from config stays installed, keeps its shims, and
+  shows in `mise ls` with an empty config-file column. `mise reshim` does NOT clean those;
+  `mise uninstall --all <tool>` does. Mechanism: `docs/til/2026-10-18-mise-shim-fallback-chain.md`.
 
 ## Structure example
 

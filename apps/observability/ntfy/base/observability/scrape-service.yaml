@@ -15,6 +15,13 @@ spec:
       interval: 30s
       scrapeTimeout: 10s
       honorLabels: true
+      # deny-all server (T2c): scrape authenticates with the shared producer
+      # Bearer from ntfy-server-auth (same ns as this CR).
+      authorization:
+        type: Bearer
+        credentials:
+          name: ntfy-server-auth
+          key: metrics-bearer-token
       relabelConfigs:
         - targetLabel: job
           replacement: ntfy

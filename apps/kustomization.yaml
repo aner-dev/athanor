@@ -24,7 +24,7 @@ resources:
   # - ./coder/production/ # currently a not-adopted stub (resources: [])
   # - ./headscale/production/
   # - ./linkding/production/
-  # - ./observability/ntfy/production/
+  - ./observability/ntfy/production/
   # Stub (renders empty):
   # - ./quartz-website/production/ # not-adopted stub (resources: [])
   # No production overlay yet (base only — do NOT point at base/ here):

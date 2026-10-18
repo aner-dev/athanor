@@ -65,6 +65,7 @@ Start with [README](README.md), then [ADR-053](053-adr-lifecycle-standard.md) + 
 | [069](069-runner-direct-service-bypass-gateway.md) | Runner Direct Service Bypass Gateway | Proposed | CI east-west off gateway; complements 011/026 |
 | [081](081-cilium-selector-implementation-standard.md) | Cilium Selector Implementation Standard (Executable Gates) | Proposed | Supersedes ADR-040; mechanics HOW/CAN, lanes stay 061 |
 | [083](083-node-local-consumption-via-clusterip.md) | Node-Local Consumption of In-Cluster Services via ClusterIP | Proposed | Reaffirms ADR-050 (keep LB mode, reject hostNetwork); host-netns uses app ClusterIP, never the Gateway VIP; parallel path, document per app |
+| [084](084-cnpg-operator-egress-clusterwide-contract.md) | CNPG Operator Egress as Clusterwide Contract (N-DB Scale) | Proposed | Operator → :8000 for N `<app>-db` via governed label; replaces per-app ns pins |
 
 ## Storage / Longhorn
 

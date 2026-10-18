@@ -209,3 +209,28 @@ To be run AFTER the user merges to main (or manually re-run) — these are NOT p
   M4 T1 doc fix ✅, M5 follow-up recorded ✅.
 - Remaining: M4 BLOCKED items poll only AFTER the user merges the tea PR to main.
 - Next human step: push + tea PR creation + merge to main (user decisions).
+
+## M6 — main drift re-merge + ADR renumber (2026-10-18)
+
+Context: after M1-M5 the branch was pushed but no PR was opened yet; main advanced
+`84fec6e → 006b23be` (PRs #47/#48) and, in that window, claimed ADR-083 for
+node-local consumption via ClusterIP (`b8668c0`), colliding with our ADR-083.
+
+- Declared **shared** before merging: `git rev-parse @{u}` =
+  `7111e24933d559d14cde2ae8cb04943541588140` (pushed to forgejo) → rule 4 of
+  `docs/conventions/update-strategy.md` → merge main IN, no rebase, no squash.
+- Merge `34e8077` (parents `7111e24` + `006b23b`); one textual conflict:
+  `docs/adr/INDEX.md` (both sides added an 083 row).
+- Resolution: kept main's ADR-083 (node-local) and renumbered ours to **ADR-084** —
+  `git mv` to `docs/adr/084-cnpg-operator-egress-clusterwide-contract.md`, title
+  updated, and 4 references updated (INDEX row, `ccnp-cloudnative-pg-operator-infrastructure.yaml`
+  `(see ADR-084)`, `cloudnative-pg/base/networking/cnp.yaml` `(ADR-084, …)`, and this
+  feature's task file). Main's ADR-083 references left untouched (`fix-gateway-403.md`,
+  the gateway-L7 TIL, INDEX chain `050 ↔ 083`).
+- Gates re-run after resolution: `check-adr.sh` 6/6 PASS (84 files / 83 INDEX rows;
+  NNN uniqueness OK); L2 = 133 PASS / 8 FAIL / 3 SKIP(empty); L3 = 130 PASS / 3 FAIL —
+  identical sets to the pre-merge baseline, and no failing path appears in our delta vs
+  main (`git diff --name-only forgejo/main...HEAD`) → **zero NEW failures**.
+- Delta vs main after the merge: 13 files, all ours (084 replaces 083).
+- Next human step: push the updated branch + open the tea PR (needs the `athanor` tea
+  login re-added; the HTTPS API route was unreachable from the agent shell).

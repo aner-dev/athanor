@@ -33,14 +33,22 @@ spec:
             - port: "3000"
               protocol: TCP
 
-    # 3. HTTPS Traffic (UI/API/registry) through the :9443 TLS-passthrough
-    # lane (F2). PURE L4 BY DESIGN: passthrough carries opaque TLS bytes, and
-    # TLS bytes do not survive an HTTP parser — the L7 `http: [{}]` block is
-    # stripped for as long as Forgejo serves TLS itself (F1 world+ingress
-    # stays). Restore the L7 block with the F2 revert (see tracker).
+    # 3. HTTPS Traffic (UI/API/registry) through the :9443 lane (F2 -> F3).
+    # PURE L4, for real this time: the Gateway listener is `protocol: TCP`, so
+    # the datapath forwards here and cilium-envoy is not in the path at all.
+    # Opaque TLS bytes, hence no L7 `http: [{}]` block while Forgejo serves TLS
+    # itself. `ingress` is kept for the Envoy-served lanes (websecure HTTPRoutes
+    # keep failing with #49297 for every client identity, allow-listed or not).
+    # `host` is required for node-local clients: this workstation IS
+    # athanor-node-01, so a browser on the node reaches the LB VIP as
+    # reserved:host. Without it the lane works from the LAN but is dead locally.
+    # A live test proved the CNP is NOT the cause of the 403 on the old lane
+    # (an explicitly allow-listed identity got the same 403); `host` is added
+    # here strictly for the new L4 datapath hop, mirroring rule 4/4b for :2222.
     - fromEntities:
         - ingress
         - world
+        - host
       toPorts:
         - ports:
             - port: "3000"

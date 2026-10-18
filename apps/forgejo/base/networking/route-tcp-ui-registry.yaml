@@ -1,0 +1,30 @@
+# WORKAROUND cilium/cilium#49297 (F3): PURE-L4 lane for the Forgejo UI and the
+# OCI registry, so both bypass the broken Gateway L7 path entirely.
+#
+# Supersedes the F2 TLSRoutes (`route-tls-ui.yaml`, `route-tls-registry.yaml`):
+# those attached to a `TLS` + `mode: Passthrough` listener, which still routes
+# through the host-networked cilium-envoy (tls_inspector + SNI tcp_proxy) and
+# therefore inherited the same DENY on the upstream hop — observable as a TCP
+# connect followed by a RST right after ClientHello, with zero datapath drops.
+#
+# A single TCPRoute replaces both hostnames: a `protocol: TCP` listener does no
+# SNI matching, and both names already resolved to the same backend. Clients use
+# https://forgejo.athanor.local:9443 and registry.athanor.local:9443.
+# Backend is `forgejo-tls-passthrough` (same pods as `forgejo-forgejo-http`; the
+# separate Service still keeps CEC Cluster names distinct for the retained
+# websecure HTTPRoutes). Revert per odd/tasks/fix-gateway-403.md.
+apiVersion: gateway.networking.k8s.io/v1alpha2
+kind: TCPRoute
+metadata:
+  name: forgejo-tcp-ui-registry
+  namespace: forgejo
+spec:
+  parentRefs:
+    - name: internal-gateway
+      namespace: kube-system
+      sectionName: forgejo-tls
+  rules:
+    - backendRefs:
+        - name: forgejo-tls-passthrough
+          port: 3000
+          weight: 1

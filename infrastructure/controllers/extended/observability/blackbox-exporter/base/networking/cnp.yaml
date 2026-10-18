@@ -43,3 +43,20 @@ spec:
               protocol: TCP
             - port: "443"
               protocol: TCP
+    # Member lanes (granular, one per probed workload WITHOUT scrape-target
+    # label — each names its consumer so the reader knows who owns the port):
+    # - port 9443 = cnpg operator webhook (VMProbe
+    #   cnpg-controller-manager-probe, job blackbox-cnpg-controller-manager,
+    #   http_2xx vs Service cloudnative-pg). The operator pod carries no
+    #   scrape-target label, so the generic lane above matches nothing.
+    #   Live proof 2026-10-16: blackbox->operator:9443 Policy denied SYN
+    #   with the probe operational for 51d (the CCNP "accepted gap" for
+    #   :9443 is stale — see ccnp-cnpg-instance-baseline description).
+    - toEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: "cloudnative-pg"
+            k8s:io.kubernetes.pod.namespace: "cnpg-system"
+      toPorts:
+        - ports:
+            - port: "9443"
+              protocol: TCP

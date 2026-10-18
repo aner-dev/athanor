@@ -3,3 +3,6 @@ kind: Kustomization
 
 resources:
   - ../base
+  # Whole env-bound document: the Certificate's `dnsNames` is an env value list
+  # (§3), including the in-cluster Service FQDN the runner daemon dials.
+  - ./security/certificate-forgejo-tls.yaml

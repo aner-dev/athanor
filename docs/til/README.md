@@ -58,3 +58,4 @@ One file per surprise. Small, dated, searchable. If it grows into a decision, it
 - 2026-10-17-cilium-gateway-tls-passthrough-still-uses-envoy.md
 - 2026-10-17-forgejo-tls-on-3000-in-cluster-consumers-must-use-https.md
 - 2026-10-18-kubectl-secret-data-dereference.md
+- 2026-10-18-reloader-ignores-recreated-secrets.md

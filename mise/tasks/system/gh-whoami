@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+#MISE description="Show the active gh profile, host and account names (no token values)"
+#MISE alias="gh:whoami"
+#
+# Prints names and hosts only. Never a token value: `gh auth token` is not
+# run and no credential store is read. Normative source:
+# docs/conventions/github-cli-standard.md
+
+set -euo pipefail
+
+exec scripts/gh-harness.sh whoami "$@"

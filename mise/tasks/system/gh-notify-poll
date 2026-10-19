@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+#MISE description="Poll GitHub notifications (C3 classic PAT) and print new thread ids"
+#MISE alias="gh:notify:poll"
+#
+# Requires the C3 credential (classic PAT, `notifications` scope only) in
+# GH_TOKEN or GITHUB_TOKEN, and the agent profile in GH_CONFIG_DIR. Prints
+# one "<id>\t<updated_at>" line per NEW thread; the ntfy pipeline consumes
+# those lines. Dedupe is by thread id + updated_at, kept in a state file.
+#
+#   mise run gh:notify:poll
+#   mise run gh:notify:poll -- --since 2026-10-01T00:00:00Z
+#
+# Normative source: docs/conventions/github-cli-standard.md, section 2 (C3).
+
+set -euo pipefail
+
+exec scripts/gh-harness.sh notify-poll "$@"

@@ -103,6 +103,12 @@ Forbidden, without exception:
 Verify by **effect** (HTTP status, a returned URL, a log line naming the
 actor), never by printing the value. Print login and account **names** only.
 
+`gh auth status` prints account names, the host and the granted scopes — and
+also a **masked** token line (`Token: github_pat_****`). Even masked, a token
+prefix in a transcript is a credential artefact, and this repo's rule is names
+only: strip that line before the output reaches a log, a transcript or Engram.
+`scripts/gh-harness.sh whoami` does exactly that.
+
 ## 4. Remotes
 
 | Remote | Role | Push policy |
@@ -221,9 +227,10 @@ mise which gh                   # must resolve inside this repo
 gh auth status                  # names, hosts and scopes only — never a token
 ```
 
-`gh auth status` prints account names, the host and the granted scopes. It
-does not print the token value; if a command ever prints something that looks
-like a token, stop and treat the output as compromised.
+`gh auth status` does not print the token value, but it does print a masked
+token line; the harness wrapper strips it (§3). If a command ever prints
+something that looks like an unmasked token, stop and treat the output as
+compromised.
 
 `gh` is currently provided by the `aqua-cli` install (`2.102.0`) and is not
 yet declared in `mise.toml` `[tools]`. Pinning it there is a follow-up of the

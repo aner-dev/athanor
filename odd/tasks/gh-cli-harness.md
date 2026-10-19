@@ -235,6 +235,38 @@ Never `.`, never the repo root, never absolute paths. T4, T5, T7, T8 are inline
 
 ## Log
 
+### L6 (T2 executed — gh-harness wrapper + mise tasks)
+Delivered `scripts/gh-harness.sh` (SSOT wrapper, `set -euo pipefail`, no
+port-forward, no token echoed) and three mise tasks wired with the
+`file = "..."` pattern: `gh:whoami` -> `mise/tasks/system/gh-whoami`,
+`gh:issue:new` -> `mise/tasks/system/gh-issue-new`, `gh:notify:poll` ->
+`mise/tasks/system/gh-notify-poll`. Wrapper behaviour: pins `GH_CONFIG_DIR`,
+validates `GH_HOST` against the `github.com` allowlist, refuses an env token
+(`GH_TOKEN`/`GITHUB_TOKEN`) combined with the human profile, exposes
+`whoami` / `issue-new` / `notify-poll`, and strips the masked token line
+from `gh auth status`.
+
+T1 correction folded into this commit: `gh auth status` DOES print a masked
+token line (`Token: github_pat_****`). Verified live, not assumed. The
+standard now states that and requires stripping it; the wrapper does it, so
+`mise run gh:whoami` prints account names, host and protocol only.
+
+Surface extension (beyond the mandate's T2 list): `mise.lock` was updated
+because `mise.toml` `[settings] lockfile = true` and `shellcheck = "0.11.0"`
+was added to `[tools]` — the acceptance criterion `shellcheck
+scripts/gh-harness.sh` needs a pinned shellcheck, and the lockfile must match
+the pin or `mise install --locked` fails.
+
+TDD: n/a (shell wrapper). Checks run: `shellcheck scripts/gh-harness.sh`
+(exit 0) and the three task files (exit 0); `mise tasks` lists all three
+`gh:*` tasks; `mise run gh:whoami` resolves and prints names only; draft
+path of `gh:issue:new` publishes nothing; `gh-harness issue-new` missing
+args -> exit 2; `GH_HOST=gitlab.com` -> exit 2; env token + human profile ->
+exit 2; unknown subcommand -> exit 2; `--help` -> exit 0; `notify-poll`
+with the human fine-grained login -> clean exit 1 naming the C3 scope rule,
+no credential in the output. Commit message:
+`feat(gh): add gh-harness wrapper and mise tasks`.
+
 ### L5 (T1 executed — GitHub CLI standard)
 Delivered `docs/conventions/github-cli-standard.md` (272 lines) with the
 normative sections required by the T1 detail: 1 Profile isolation, 2

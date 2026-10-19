@@ -73,6 +73,27 @@ Options:
 | `--since ISO8601` | only threads updated after the timestamp |
 | `--state-file PATH` | dedupe state file (default: `$XDG_STATE_HOME/gh-harness/notify-seen.tsv`) |
 
+## Push to ntfy
+
+```sh
+NTFY_URL=https://ntfy.sh/<long-random-topic> mise run gh:notify:push
+```
+
+Each NEW thread becomes one ntfy message on that topic: `Title` is the
+notification subject, `Tags: github`, `Click` is the GitHub URL, and the body
+carries the repository and the reason. The publish call follows the house
+pattern of `scripts/cron-notify.sh` (curl + `Title`/`Priority`/`Tags` headers
++ `-d` body to the topic URL).
+
+The topic URL **is** the access control — a long random topic. It is never
+printed, never logged and never written to the dedupe state file. A missing
+`NTFY_URL` is a loud exit 2, never a silent no-op.
+
+If the ntfy POST fails, the thread is already marked as seen (it is not
+retried) and the failure is reported on stderr. That is deliberate: a
+repeated failure loop would re-notify the same thread forever, and the cron
+log plus the stderr line are the alert.
+
 ## Dedupe
 
 Dedupe key is **thread id + updated_at**, kept in a TSV state file. A thread
@@ -117,9 +138,10 @@ prefix or a private URL fragment in a payload.
 ```sh
 # crontab (runtime config, never committed)
 NTFY_URL=https://ntfy.sh/<long-random-topic>
-*/15 * * * * /home/aner/workspaces/homelab/scripts/cron-notify.sh gh-notify-poll -- /home/aner/workspaces/homelab/mise/tasks/system/gh-notify-poll >> ~/.local/state/gh-notify-poll.log 2>&1
+*/15 * * * * /home/aner/workspaces/homelab/scripts/cron-notify.sh gh-notify-push -- /home/aner/workspaces/homelab/mise/tasks/system/gh-notify-push >> ~/.local/state/gh-notify-push.log 2>&1
 ```
 
+`cron-notify.sh` wraps the push so a failed run is loud on the same topic.
 The in-cluster CronJob form (a Kubernetes CronJob reading the C3 token from
 OpenBao) is a separate work unit: it lives in `apps/` and is not part of
 this skill.
@@ -131,6 +153,8 @@ this skill.
 | 403 from `gh api notifications` | the token is fine-grained (`github_pat_`); use a classic PAT with `notifications` scope (C3) |
 | 401 | the env var name is wrong, or `GITHUB_TOKEN` shadowed `GH_TOKEN`; set exactly one |
 | `gh-harness: refusing to run: an env token ... human profile` | the poll was started on the human profile; use `GH_CONFIG_DIR=~/.config/gh-agent` |
+| `notify-push requires NTFY_URL` | the topic URL is missing — a run with nowhere to push would fail silently; export it in the crontab |
+| `ntfy POST failed for thread <id>` | the thread is already marked as seen and is NOT retried; the stderr line is the alert |
 | no output, no error | every thread was already seen — check the state file, and use `--since` to widen the window |
 | `# token-expiry: no expiry header` | the credential is not the expected PAT — re-provision C3 and re-check |
 | the same notification arrives twice | the state file was reset or the poll ran with a different `--state-file` |

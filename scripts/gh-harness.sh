@@ -36,12 +36,14 @@
 #   gh-harness issue-new --repo OWNER/NAME --title "..." --body-file BODY.md --publish
 #   gh-harness issue-new --profile human --repo OWNER/NAME --title "..." --body-file BODY.md
 #   gh-harness notify-poll [--since ISO8601] [--state-file PATH]
+#   gh-harness notify-push [--since ISO8601] [--state-file PATH]
 #
 # Environment:
 #   GH_CONFIG_DIR  profile dir (default: $HOME/.config/gh)
 #   GH_HOST        target host (default: github.com, allowlisted)
 #   GH_HARNESS_PROFILE  profile selector: human | agent (default: human)
 #   GH_HARNESS_STATE_DIR  dedupe state dir (default: $XDG_STATE_HOME/gh-harness)
+#   NTFY_URL  ntfy topic URL for notify-push (required there, never printed)
 set -euo pipefail
 
 readonly ALLOWED_HOSTS="github.com"
@@ -171,27 +173,18 @@ cmd_issue_new() {
   fi
 }
 
-cmd_notify_poll() {
-  local since="" state_file="${state_dir}/notify-seen.tsv"
-  while [[ $# -gt 0 ]]; do
-    case "$1" in
-      --since) since="${2:-}"; shift 2 ;;
-      --state-file) state_file="${2:-}"; shift 2 ;;
-      *) die 2 "unknown option for notify-poll: $1" ;;
-    esac
-  done
-
-  mkdir -p "$(dirname "${state_file}")"
-
+fetch_notifications() {
+  # Prints one TSV line per notification:
+  #   id \t updated_at \t reason \t subject \t repo \t url
+  # The expiry header (C3 check) goes to stderr; the body is never logged.
+  local since="${1:-}"
   local headers payload
   headers="$(mktemp)"
   payload="$(mktemp)"
   # shellcheck disable=SC2064
   trap "rm -f '${headers}' '${payload}'" RETURN
 
-  local args=(--include "/notifications?all=false")
-  [[ -n "${since}" ]] && args+=(--jq '.[] | select(.updated_at > "'"${since}"'")')
-  gh api "${args[@]}" >"${headers}" 2>"${payload}" \
+  gh api --include "/notifications?all=false" >"${headers}" 2>"${payload}" \
     || die 1 "gh api /notifications failed (see the Notifications API scope rule in the standard)"
 
   # C3 expiry check: a classic PAT carries an expiry header. Missing header
@@ -206,9 +199,34 @@ cmd_notify_poll() {
   local body
   body="$(awk 'BEGIN{h=0} /^\r?$/{h=1; next} h{print}' "${headers}")"
 
+  # The `since` bound is passed as a jq argument, never interpolated into
+  # the filter program.
+  local fields='[(.id|tostring), .updated_at, (.reason // ""), (.subject // ""), (.repository.full_name // ""), (.url // "")] | @tsv'
+  local filter
+  if [[ -n "${since}" ]]; then
+    filter=".[] | select(.updated_at > \$since) | ${fields}"
+    printf '%s\n' "${body}" | jq -r --arg since "${since}" "${filter}"
+  else
+    filter=".[] | ${fields}"
+    printf '%s\n' "${body}" | jq -r "${filter}"
+  fi
+}
+
+cmd_notify_poll() {
+  local since="" state_file="${state_dir}/notify-seen.tsv"
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --since) since="${2:-}"; shift 2 ;;
+      --state-file) state_file="${2:-}"; shift 2 ;;
+      *) die 2 "unknown option for notify-poll: $1" ;;
+    esac
+  done
+
+  mkdir -p "$(dirname "${state_file}")"
+
   # Dedupe by thread id + updated_at.
-  local emitted=0
-  while IFS=$'\t' read -r id updated_at; do
+  local emitted=0 id updated_at rest
+  while IFS=$'\t' read -r id updated_at rest; do
     [[ -n "${id}" ]] || continue
     if [[ -f "${state_file}" ]] && grep -qxF "${id}"$'\t'"${updated_at}" "${state_file}"; then
       continue
@@ -216,9 +234,60 @@ cmd_notify_poll() {
     printf '%s\t%s\n' "${id}" "${updated_at}" >>"${state_file}"
     printf '%s\n' "${id}"$'\t'"${updated_at}"
     emitted=$((emitted + 1))
-  done < <(printf '%s\n' "${body}" | jq -r '.[] | [.id, .updated_at] | @tsv')
+  done < <(fetch_notifications "${since}")
 
   printf '# new notifications: %d\n' "${emitted}" >&2
+}
+
+cmd_notify_push() {
+  # The ntfy lane: every NEW notification becomes one ntfy message on the
+  # topic URL in NTFY_URL. The topic URL is a credential (a long random
+  # topic is the access control), so it is never printed, never logged and
+  # never written to the state file.
+  local since="" state_file="${state_dir}/notify-seen.tsv" topic_url="${NTFY_URL:-}"
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --since) since="${2:-}"; shift 2 ;;
+      --state-file) state_file="${2:-}"; shift 2 ;;
+      --topic-url) topic_url="${2:-}"; shift 2 ;;
+      *) die 2 "unknown option for notify-push: $1" ;;
+    esac
+  done
+
+  [[ -n "${topic_url}" ]] || die 2 "notify-push requires NTFY_URL (the ntfy topic URL); a run with nowhere to push would fail silently"
+  command -v curl >/dev/null 2>&1 || die 127 "curl not found in PATH"
+
+  mkdir -p "$(dirname "${state_file}")"
+
+  local pushed=0 id updated_at reason subject repo url
+  while IFS=$'\t' read -r id updated_at reason subject repo url; do
+    [[ -n "${id}" ]] || continue
+    if [[ -f "${state_file}" ]] && grep -qxF "${id}"$'\t'"${updated_at}" "${state_file}"; then
+      continue
+    fi
+    printf '%s\t%s\n' "${id}" "${updated_at}" >>"${state_file}"
+
+    local title body
+    title="GitHub: ${subject:-notification}"
+    body="${repo:-unknown repo} — ${reason:-updated}
+${url:-}"
+
+    if curl -sS --max-time 15 \
+      -H "Title: ${title}" \
+      -H "Priority: default" \
+      -H "Tags: github" \
+      ${url:+-H "Click: ${url}"} \
+      -d "${body}" \
+      "${topic_url}" >/dev/null 2>&1; then
+      pushed=$((pushed + 1))
+    else
+      # The dedupe entry is already written: the notification is not lost,
+      # it is not retried. The failure is reported loudly instead.
+      printf 'gh-harness: ntfy POST failed for thread %s (already marked as seen)\n' "${id}" >&2
+    fi
+  done < <(fetch_notifications "${since}")
+
+  printf '# notifications pushed: %d\n' "${pushed}" >&2
 }
 
 acting_account() {
@@ -259,6 +328,7 @@ main() {
     whoami) preflight; cmd_whoami "$@" ;;
     issue-new) preflight; cmd_issue_new "$@" ;;
     notify-poll) preflight; cmd_notify_poll "$@" ;;
+    notify-push) preflight; cmd_notify_push "$@" ;;
     ""|-h|--help|help) usage ;;
     *) usage; die 2 "unknown subcommand: ${sub}" ;;
   esac

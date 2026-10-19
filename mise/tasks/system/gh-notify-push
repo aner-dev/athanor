@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+#MISE description="Poll GitHub notifications and push each new one to the ntfy topic"
+#MISE alias="gh:notify:push"
+#
+# The ntfy lane for GitHub notifications. Every NEW thread becomes one ntfy
+# message on the topic URL in NTFY_URL. The topic URL is the access control
+# (a long random topic), so it is never printed and never written to the
+# dedupe state file.
+#
+#   NTFY_URL=https://ntfy.sh/<long-random-topic> mise run gh:notify:push
+#   mise run gh:notify:push -- --since 2026-10-01T00:00:00Z
+#
+# Requires the C3 credential (classic PAT, `notifications` scope only) in
+# GH_TOKEN or GITHUB_TOKEN, and the agent profile in GH_CONFIG_DIR.
+#
+# Normative source: docs/conventions/github-cli-standard.md, section 2 (C3).
+
+set -euo pipefail
+
+exec scripts/gh-harness.sh notify-push "$@"

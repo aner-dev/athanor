@@ -187,6 +187,10 @@ file = "mise/tasks/system/gh-issue-new"
 description = "Poll GitHub notifications (C3 classic PAT) and print new thread ids"
 file = "mise/tasks/system/gh-notify-poll"
 
+[tasks."gh:notify:push"]
+description = "Poll GitHub notifications and push each new one to the ntfy topic"
+file = "mise/tasks/system/gh-notify-push"
+
 # ------------------------------------------------------------------------------
 # Security & OpenBao Management
 # ------------------------------------------------------------------------------

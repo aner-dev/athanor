@@ -1,10 +1,10 @@
 # ADR-087: Base Integrity Is Machine-Verified
 
 ## Status
-Proposed
+Accepted
 
 - **Date:** 2026-10-19
-- **Last Reviewed:** 2026-10-19 (drafted in the `refine/base-integrity-gates` worktree; gates wired but not yet exercised on a merged PR)
+- **Last Reviewed:** 2026-10-19 (accepted in the `refine/base-integrity-gates` worktree; the gates are wired but the `base-integrity` job has not yet run on a merged PR)
 - **Deciders:** Aner
 - **Technical Domain:** Repository / CI governance
 - **Supersedes:** None (new decision; complements ADR-053 lifecycle and ADR-055 governance)

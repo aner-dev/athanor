@@ -78,6 +78,15 @@ spec:
         - ports:
             - port: "8080"
               protocol: TCP
+    # 4. Payload contract audit drift alerts (external-secrets CronJob)
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: "external-secrets"
+            app.kubernetes.io/component: "payload-audit"
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
   egress:
     # DNS inherited via CCNP (ccnp-global-dns-egress) — not duplicated here.
     # S3 attachments (rustfs:9000) inherited via CCNP

@@ -56,6 +56,16 @@ spec:
             - port: "8200"
               protocol: TCP
 
+    # 5. Allow the payload contract audit (read-only) Ingress
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: "external-secrets"
+            app.kubernetes.io/component: "payload-audit"
+      toPorts:
+        - ports:
+            - port: "8200"
+              protocol: TCP
+
   egress:
     # 1. Allow Raft Peer Communication & Auto-Unseal Egress to Transit Engine
     - toEndpoints:

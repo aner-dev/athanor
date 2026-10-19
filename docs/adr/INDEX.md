@@ -140,6 +140,7 @@ Start with [README](README.md), then [ADR-053](053-adr-lifecycle-standard.md) + 
 | [045](045-SSOT-kustomization-labels.md) | SSOT Kustomization Labels | Accepted | Transformer + SSOT boundary axis |
 | [058](058-label-ssot-consolidation.md) | Consolidate Kustomize Label SSOT (020 → 036 + 045) | Proposed | Supersedes ADR-020; routes to 036 + 045 |
 | [065](065-retire-vendored-upstream-values.md) | Retire Vendored Upstream Values (Runtime Lookup Instead) | Proposed | Pins + helm show values replace reference/ snapshots |
+| [087](087-base-integrity-is-machine-verified.md) | Base Integrity Is Machine-Verified | Proposed | Gate: ancestry + tree-drift (GATE), staleness overlap (SIGNAL); ADR numbers checked against base |
 
 ## Supersession chains (all live pairs)
 

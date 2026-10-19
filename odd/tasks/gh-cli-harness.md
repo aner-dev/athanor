@@ -235,6 +235,36 @@ Never `.`, never the repo root, never absolute paths. T4, T5, T7, T8 are inline
 
 ## Log
 
+### L7 (T3 executed — skills, gh-ops folded)
+Added three skills under `.agents/skills/`, all with the
+`forgejo-registry` frontmatter shape (name + long `description: >` + `license:
+Apache-2.0`):
+
+- `gh-core` — auth, profile isolation, credential classes, `gh api` escape
+  hatch, redaction, forbidden list, mirror-only remote policy, troubleshooting.
+  It absorbs the whole of the old `gh-ops` skill (remotes, auth model, scope
+  recipes, issue-flow pointer, forbidden list).
+- `gh-issues` — the issue standard: body format, the draft -> confirm ->
+  publish gate, per-type templates, identity verification after a rename
+  redirect, lifecycle commands, language rule.
+- `gh-notifications` — C3 scope and why (fine-grained 403), poll shape,
+  thread id + updated_at dedupe, token expiry-header check, the ntfy topic
+  contract (host cron lane vs cluster lane), cron shape, troubleshooting.
+
+`.agents/skills/gh-ops/` is deleted: no separate root entry remains.
+
+Correction applied while writing: the skill initially linked
+`docs/conventions/ntfy-topics-and-auth.md`, which does not exist in this
+repo (it is in flight in the alerts-pipeline tracker). The reference now
+names the tracker instead of a missing file.
+
+TDD: n/a (documentation only). Checks run: YAML frontmatter parsed for all
+three skills (name/description/license present, no parse error); the skill
+root listing shows `gh-ops` gone; every repo path referenced by the three
+skills was checked to exist, and the two references to non-existent files
+were corrected. Commit message:
+`docs(gh): add gh-core, gh-issues, gh-notifications skills`.
+
 ### L6 (T2 executed — gh-harness wrapper + mise tasks)
 Delivered `scripts/gh-harness.sh` (SSOT wrapper, `set -euo pipefail`, no
 port-forward, no token echoed) and three mise tasks wired with the

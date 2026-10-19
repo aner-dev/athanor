@@ -1,0 +1,143 @@
+---
+name: gh-notifications
+description: >
+  Read GitHub notifications with the `gh` CLI and feed them into the homelab
+  ntfy alerts pipeline. Use when an agent must poll GitHub notifications, set
+  up or debug the notifications-to-ntfy poller, or handle the C3 credential
+  (classic PAT, `notifications` scope) that the Notifications API requires.
+  Covers the poll shape, the thread id + updated_at dedupe, the token
+  expiry-header check, and the ntfy topic contract.
+license: Apache-2.0
+---
+
+# GitHub Notifications → ntfy
+
+You read GitHub notifications with `gh api notifications` and hand the new
+ones to the ntfy pipeline. Doctrine lives in
+`docs/conventions/github-cli-standard.md` (§2 C3, §5) and
+`docs/conventions/watcher-scripts.md`; THIS skill is the executable layer.
+
+The poller is a **consumer** of the GitHub harness, not part of it: the
+harness owns auth, profiles and redaction; this skill owns the poll shape,
+the dedupe and the ntfy contract.
+
+## Credential: C3, and only C3
+
+The GitHub Notifications API rejects fine-grained tokens with a documented
+403. Diagnose it by the token prefix: `github_pat_` (fine-grained) fails,
+`ghp_` (classic) works. The narrowest working credential is a **classic PAT
+with the `notifications` scope only**.
+
+| Property | Value |
+|---|---|
+| Scope | `notifications` — nothing else |
+| Storage | OpenBao → env (`GH_TOKEN`), never a file in the repo |
+| TTL | 90 days, plus an expiry-header check on every poll |
+| Profile | the agent profile (`GH_CONFIG_DIR=~/.config/gh-agent`) |
+
+The human OAuth login cannot replace it: OAuth app tokens do not carry a
+user's notifications.
+
+The `gh-harness` wrapper **refuses** an env token combined with the human
+profile — that is the guard that keeps a C3 token from silently acting as
+the human account. Poll with the agent profile.
+
+## Poll it
+
+```sh
+mise run gh:notify:poll
+```
+
+or directly:
+
+```sh
+scripts/gh-harness.sh notify-poll --since 2026-10-01T00:00:00Z
+```
+
+Output is one line per **new** thread:
+
+```
+<thread id>\t<updated_at>
+```
+
+plus a `# token-expiry: ...` and a `# new notifications: N` line on stderr.
+
+Options:
+
+| Option | Meaning |
+|---|---|
+| `--since ISO8601` | only threads updated after the timestamp |
+| `--state-file PATH` | dedupe state file (default: `$XDG_STATE_HOME/gh-harness/notify-seen.tsv`) |
+
+## Dedupe
+
+Dedupe key is **thread id + updated_at**, kept in a TSV state file. A thread
+that gets a new comment changes `updated_at` and is therefore re-emitted;
+a thread that only changed its read state is not. Without the pair, the
+pipeline would either drop real activity or re-notify on every poll.
+
+The state file is runtime state, not repo content: it lives under
+`$XDG_STATE_HOME` (default `~/.local/state/gh-harness/`).
+
+## Token expiry check
+
+Every poll reads the response headers. When an expiry header is present the
+wrapper reports it on stderr; when it is absent it says so explicitly
+instead of pretending the token is fresh. A missing header is a warning,
+not a failure — the poll itself may still be valid. Alert on a missing
+header: it usually means the credential is not the expected PAT.
+
+## ntfy topic contract
+
+The poller publishes through the house ntfy lane; it never invents a topic.
+
+- **Host cron lane** (where this poller runs): one shared topic for all
+  host cron jobs, configured at runtime as `NTFY_URL` and never committed.
+  Failures and findings go through `scripts/cron-notify.sh`, which is the
+  house wrapper (silent on success, loud on failure).
+- **Cluster lane**: the `athanor-critical` / `athanor-system` /
+  `athanor-services` topics are owned by the VMAlertmanager lane and the
+  registry in `docs/guides/observability-stack.md`. Do not publish into
+  them from a host job.
+- One topic per **consumer class**, never one per alert or per producer.
+  Publishing into a topic you do not own breaks the ACL model (one ntfy user
+  and one access token per producer) owned by the alerts-pipeline tracker
+  (`odd/tasks/fix-alerts-pipeline/tasks`).
+
+Notification payloads carry the thread title and the issue/PR URL, so a
+reader can act without opening GitHub. Never include a token, a token
+prefix or a private URL fragment in a payload.
+
+## Cron shape
+
+```sh
+# crontab (runtime config, never committed)
+NTFY_URL=https://ntfy.sh/<long-random-topic>
+*/15 * * * * /home/aner/workspaces/homelab/scripts/cron-notify.sh gh-notify-poll -- /home/aner/workspaces/homelab/mise/tasks/system/gh-notify-poll >> ~/.local/state/gh-notify-poll.log 2>&1
+```
+
+The in-cluster CronJob form (a Kubernetes CronJob reading the C3 token from
+OpenBao) is a separate work unit: it lives in `apps/` and is not part of
+this skill.
+
+## Troubleshooting
+
+| Symptom | Cause / fix |
+|---|---|
+| 403 from `gh api notifications` | the token is fine-grained (`github_pat_`); use a classic PAT with `notifications` scope (C3) |
+| 401 | the env var name is wrong, or `GITHUB_TOKEN` shadowed `GH_TOKEN`; set exactly one |
+| `gh-harness: refusing to run: an env token ... human profile` | the poll was started on the human profile; use `GH_CONFIG_DIR=~/.config/gh-agent` |
+| no output, no error | every thread was already seen — check the state file, and use `--since` to widen the window |
+| `# token-expiry: no expiry header` | the credential is not the expected PAT — re-provision C3 and re-check |
+| the same notification arrives twice | the state file was reset or the poll ran with a different `--state-file` |
+
+## References
+
+- `docs/conventions/github-cli-standard.md` — §2 (C3), §5 (capability map).
+- `docs/conventions/watcher-scripts.md` — the house watcher-script standard.
+- `docs/guides/observability-stack.md` — the topic registry.
+- `odd/tasks/fix-alerts-pipeline/tasks` — the ntfy topics/ACL/token standard
+  (in flight; the poller follows it once it lands).
+- `scripts/cron-notify.sh` — the ntfy push wrapper for host cron jobs.
+- `scripts/gh-harness.sh` — the `notify-poll` wrapper.
+- `.agents/skills/gh-core/SKILL.md` — profiles and credential classes.

@@ -76,13 +76,43 @@ records the change.
 
 ## Tasks
 
-- [ ] T1 — Author ADR-087 + INDEX row (I1–I4 recorded as machine-verified)
-- [ ] T2 — Write `scripts/check-base-integrity.sh` (`--ancestry`, `--tree-drift`, `--stale`)
-- [ ] T3 — Add `--base <ref>` to `scripts/check-adr.sh` (NNN collision against base)
-- [ ] T4 — Wire both into `.forgejo/workflows/pr-gate.yaml`
-- [ ] T5 — Doctrine: `AGENTS.md` bullets + `pr-standard.md` / `worktree-workflow.md` / `update-strategy.md`
-- [ ] T6 — Real-case evidence: orphan head, ADR collision branch, clean merged branch
+- [x] T1 — Author ADR-087 + INDEX row (I1–I4 recorded as machine-verified) — `81ab433b`
+- [x] T2 — Write `scripts/check-base-integrity.sh` (`--ancestry`, `--tree-drift`, `--stale`) — `694ddf32`, corrected in `2c243136`
+- [x] T3 — Add `--base <ref>` to `scripts/check-adr.sh` (NNN collision against base) — `fdf09a23`
+- [x] T4 — Wire both into `.forgejo/workflows/pr-gate.yaml` — `5a537847`
+- [x] T5 — Doctrine: `AGENTS.md` bullets + `pr-standard.md` / `worktree-workflow.md` / `update-strategy.md` — `c2c06d11`
+- [x] T6 — Real-case evidence: orphan head, ADR collision branch, stale branch, clean branch
 
 ## Progress
 
-- 2026-10-19: Step 0 tracker drafted. Base `forgejo/main` = `d96f66c9`. No source file touched yet.
+- 2026-10-19: Step 0 tracker drafted (`199ea3ea`). Base `forgejo/main` = `d96f66c9`.
+- Change to the plan, recorded: `--tree-drift` was first written as a diff of "files the base has
+  that the head lacks". Measured against `feat/desec-io` (388 commits behind) it produced **150
+  phantom deletions** where the real merge deletes none of them — the base had ADDED those files
+  after the fork point, and a three-way merge keeps them. Shipped that way, the gate would have
+  reddened every legitimately stale branch. Replaced with `git merge-tree --write-tree` (an exact
+  in-memory merge) minus the branch's own intentional deletions; ADR-087 §1/§5/Consequences
+  corrected to the measured semantics.
+- `--ancestry` narrowed for the same reason: an unrelated history fails (git refuses that merge at
+  all), while being merely behind is a reported note — gating distance would redden long-lived
+  branches the moment `main` moves. Distance is the SIGNAL's job, not the gate's.
+
+## Verification — T6 evidence, run against real objects in this repository
+
+| Case | Command | Observed |
+|---|---|---|
+| This branch (fresh, 5 commits on base) | `--base forgejo/main --all` | exit 0, PASS |
+| Orphan `feat/secrets-payload-contract` (`cc36b50`; base root `4ecdceb`) | `--base d96f66c9 --ancestry --tree-drift` | exit 1, 2 problems: unrelated histories + 14 base files absent |
+| `feat/desec-io`, 388 commits behind | `--base d96f66c9 --all` | exit 0, PASS + staleness note; 4 intentional deletions excluded, 0 drift |
+| `feat/gh-cli-harness` (real ADR 085 collision) | `check-adr.sh --base d96f66c9` | exit 1: check 7 fails while check 5 stays OK |
+| `pr-gate.yaml` resolve step, extracted with `yq` and executed | `GITHUB_BASE_REF` = `main` / `does-not-exist` / empty | `origin/main` / exit 1 / exit 1 — fail-closed, never a silent skip |
+| `shellcheck` both scripts, `yamllint pr-gate.yaml`, `check-adr.sh --base forgejo/main` | — | clean; 7/7 checks OK |
+
+Open for the user: ADR-087 ships as `Proposed` — acceptance is theirs.
+
+Pre-existing defect found and **not** fixed here: `docs/adr/068-judgment-day-dual-model.md` has no
+INDEX row at all (87 files vs 86 rows; check 6 only verifies INDEX → file, never file → INDEX).
+
+## Next step
+
+PR from `refine/base-integrity-gates` into `forgejo/main`; pushing is the user's call.

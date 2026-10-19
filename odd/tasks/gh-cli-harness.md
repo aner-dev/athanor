@@ -236,6 +236,34 @@ Never `.`, never the repo root, never absolute paths. T4, T5, T7, T8 are inline
 
 ## Log
 
+### L12 (End-to-end proof: a real upstream issue, published)
+The external-issue path was exercised for real, with the human confirming
+repo + title + body (the standard's gate).
+
+- Target: `cli/cli` (a third-party repository).
+- Title: `gh auth login --with-token accepts a token without the advertised
+  workflow scope`.
+- Body: the standard's six sections (Summary, Environment, Reproduction,
+  Expected, Actual, Additional Context).
+- Acting account: `aner-dev` (C1, human profile, keyring).
+- Published: <https://github.com/cli/cli/issues/14754>.
+
+Verified by effect, after publishing:
+
+| Check | Result |
+| :--- | :--- |
+| draft step published nothing | PASS (the draft prints repo, title, body, profile, acting account and exits) |
+| acting account resolved before publish | PASS (`publishing as aner-dev (profile human)`) |
+| identity verification: owner in the returned URL == requested `--repo` | PASS (`cli` == `cli`; the wrapper would have exited 3 on a rename redirect) |
+| the issue exists, open, authored by the acting account | PASS (`number=14754 state=open author=aner-dev`) |
+| body carries the six standard sections | PASS |
+| no token in stdout, argv, logs, commits or Engram | PASS (branch diff and commit messages grepped for token value patterns) |
+
+What this proves: C1 (classic PAT, `repo` + `read:org`) writes to a
+third-party repository, the harness publishes under a named identity, and
+the rename-redirect guard is armed. What it does not prove: the fine-grained
+path, which cannot write outside your own repositories by design.
+
 ### L11 (T6 split: host lane shipped, in-cluster lane blocked)
 T6 became two units, because the two lanes have different dependencies.
 

@@ -99,6 +99,14 @@ jobs:
           export ATHANOR_CI_GATE=1
           mise exec -- bash scripts/validate-kustomize.sh
 
+      # Contract gate: offline tooling tests, the in-cluster audit script, the
+      # rendered contract ConfigMap and the repository audit (naming, key form,
+      # stores, reachability). Read-only; no cluster and no secret values.
+      - name: Payload contract (GATE — fail blocks merge)
+        run: |
+          export ATHANOR_CI_GATE=1
+          mise exec -- bash scripts/validate-secrets-contract.sh
+
   schema:
     name: L3 schema (GATE)
     runs-on: debian-slim

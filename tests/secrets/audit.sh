@@ -122,4 +122,19 @@ expect_contains "live: reports the extra key" "live-extra" "${out}"
 expect_not_contains "live: never prints a value" "live-alpha" "${out}"
 expect_not_contains "live: never prints the extra value" "live-extra-value" "${out}"
 
+# `bao kv get` exits 2 for an unreachable server too; that is an operational
+# failure, never contract drift.
+mkdir -p "${TMP}/bin-dead"
+cat > "${TMP}/bin-dead/bao" <<'DEAD'
+#!/usr/bin/env bash
+echo 'Error making API request.' >&2
+exit 2
+DEAD
+chmod +x "${TMP}/bin-dead/bao"
+out="$(PATH="${TMP}/bin-dead:${PATH}" run_audit --contract "${FIXTURES}/audit-contract.yaml" --live)"
+status=$?
+expect_status "live: unreachable store is an error" 1 "${status}"
+expect_contains "live: names the operational failure" "live-unavailable" "${out}"
+expect_not_contains "live: unreachable is not drift" "live-missing-record" "${out}"
+
 summary "audit"

@@ -5,8 +5,12 @@ resources:
   - ./certificates/certificate-internal.yaml
   - ./issuers/
   - ./rbac.yaml
-  #- ./external-secret.yaml
-  # TODO: pending: is the `desec-api-credentials` secret
+  - ./external-secret.yaml
+  # The deSEC API token is provided here: ExternalSecret `cert-manager-secrets`
+  # projects the `api-token` key into Secret `cert-manager-secrets` (the old
+  # `desec-api-credentials` question is settled). The public path below stays
+  # commented out because the deSEC DNS-01 webhook is not wired yet; it is
+  # unblocked by odd/tasks/desec-io-integration.md (U1 webhook, U2 DNS-01 proof).
 #- certificates/certificate-public.yaml
 #   - issuers/cluster-issuer-cloudfare.yaml
 #   - issuers/cluster-issuer-desec-io.yaml

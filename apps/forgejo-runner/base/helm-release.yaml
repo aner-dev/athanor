@@ -124,7 +124,7 @@ spec:
       # Mounts the secret into memory (credentials)
       runner-secrets:
         type: secret
-        name: forgejo-runner-credentials
+        name: forgejo-runner
         globalMounts:
           - path: /secrets
             readOnly: true

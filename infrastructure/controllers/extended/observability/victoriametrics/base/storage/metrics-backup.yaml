@@ -18,17 +18,17 @@ spec:
                 - name: SNAPSHOT_KEY
                   valueFrom:
                     secretKeyRef:
-                      name: vm-auth-credentials
+                      name: victoriametrics-metrics
                       key: VM_SNAPSHOT_AUTH_KEY
                 - name: AWS_ACCESS_KEY_ID
                   valueFrom:
                     secretKeyRef:
-                      name: vm-auth-credentials
+                      name: victoriametrics-metrics
                       key: S3_ACCESS_KEY
                 - name: AWS_SECRET_ACCESS_KEY
                   valueFrom:
                     secretKeyRef:
-                      name: vm-auth-credentials
+                      name: victoriametrics-metrics
                       key: S3_SECRET_KEY
               args:
                 # 1. Instructs VM to take an instant snapshot

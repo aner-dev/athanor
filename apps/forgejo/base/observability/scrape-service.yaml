@@ -17,7 +17,7 @@ spec:
       interval: 30s
       honorLabels: true
       bearerTokenSecret:
-        name: forgejo-metrics-token
+        name: forgejo-metrics
         key: token
       relabelConfigs:
         - targetLabel: job

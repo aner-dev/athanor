@@ -50,7 +50,7 @@ spec:
     - name: VM_SNAPSHOT_AUTH_KEY
       valueFrom:
         secretKeyRef:
-          name: vm-auth-credentials
+          name: victoriametrics-metrics
           key: VM_SNAPSHOT_AUTH_KEY
   #TODO: recap & study this snapshot logic
 

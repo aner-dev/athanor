@@ -43,15 +43,13 @@
 ```bash
 aws --endpoint-url http://rustfs.storage.svc.cluster.local:9000 s3 mb s3://my-openbao-backups
 ```
-## create the k8s secret 
+## create the k8s secret
 ```bash
 kubectl create serviceaccount openbao-backup-sa -n openbao
-
-kubectl create secret generic rustfs-credentials \
-  --namespace=openbao \
-  --from-literal=access-key="YOUR_RUSTFS_ACCESS_KEY" \
-  --from-literal=secret-key="YOUR_RUSTFS_SECRET_KEY"
 ```
+
+The `rustfs-secrets` Secret is projected by the ExternalSecret in this directory
+from the payload contract (`secrets/contract.yaml`). Do not create it by hand.
 
 # OpenBao Security Architecture (`athanor` cluster)
 

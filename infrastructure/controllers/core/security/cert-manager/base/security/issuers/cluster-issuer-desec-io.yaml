@@ -20,5 +20,5 @@ spec:
             solverName: desec
             config:
               apiTokenSecretRef:
-                name: desec-api-token
+                name: cert-manager-secrets
                 key: api-token

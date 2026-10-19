@@ -47,27 +47,27 @@ spec:
         - name: FORGEJO__DATABASE__USER
           valueFrom:
             secretKeyRef:
-              name: forgejo-credentials
+              name: forgejo-secrets
               key: FORGEJO__DATABASE__USER
         - name: FORGEJO__DATABASE__PASSWD
           valueFrom:
             secretKeyRef:
-              name: forgejo-credentials
+              name: forgejo-secrets
               key: FORGEJO__DATABASE__PASSWD
         - name: FORGEJO__SECURITY__INTERNAL_TOKEN
           valueFrom:
             secretKeyRef:
-              name: forgejo-credentials
+              name: forgejo-secrets
               key: FORGEJO__SECURITY__INTERNAL_TOKEN
         - name: FORGEJO__SECURITY__SECRET_KEY
           valueFrom:
             secretKeyRef:
-              name: forgejo-credentials
+              name: forgejo-secrets
               key: FORGEJO__SECURITY__SECRET_KEY
         - name: FORGEJO__METRICS__TOKEN
           valueFrom:
             secretKeyRef:
-              name: forgejo-metrics-token
+              name: forgejo-metrics
               key: token
 
     # deployment strategy
@@ -192,9 +192,9 @@ spec:
 
       #NOTE: future `vaultwarden` deployment configuration
       admin:
-        existingSecret: "forgejo-admin-secret"
+        existingSecret: "forgejo-admin"
         username: "aner"
-        password: "" # dummy placeholder (managed through ExternalSecret `forgejo-admin-secret`)
+        password: "" # dummy placeholder (managed through ExternalSecret `forgejo-admin`)
         email: "gitea@local.domain"
         passwordMode: "keepUpdated"
 

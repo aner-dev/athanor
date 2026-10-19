@@ -75,7 +75,7 @@ spec:
 
     deploymentType: "deployment"
     auth:
-      existingSecret: "rustfs-credentials"
+      existingSecret: "rustfs-secrets"
 
     # --- Networking (Explicitly Suppressed for Gateway API / Cilium Management) ---
     ingress:

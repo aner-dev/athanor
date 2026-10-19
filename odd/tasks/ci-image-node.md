@@ -67,9 +67,9 @@ forgejo-runner`).
 
 ## Actionable Checklist
 
-- [ ] N1 rebuild + push `debian-runner` with Node 20+, mise, git, curl, python3 (user ceremony). Verification done 2026-10-19: the published image is the plain `debian:bookworm-slim` base — `node`, `mise` and `git` are all ABSENT — so the engine must be rebuilt before any gate run can pass. `ubuntu-runner` rebuild only if a job demonstrably needs it.
-- [ ] N2 bump digest pins in `apps/forgejo-runner/base/helm-release.yaml` labels + README table + `docs/guides/ci-runner-images.md` (agent, single commit). Blocked on N1: the pins must point at the REBUILT engine digest, not at the base images currently published.
-- [ ] N3 verify: open/move a PR and watch pr-gate go green end-to-end (GATE jobs must pass, SIGNAL informational). Requires N1 + N2 + a runner pod restart (the `subPath` config mount does not refresh on ConfigMap change).
+- [x] N1 rebuild + push `debian-runner` with Node 20+, mise, git, curl, python3. Verification done 2026-10-19: the published image was the plain `debian:bookworm-slim` base — `node`, `mise` and `git` all ABSENT. Rebuilt 2026-10-19 from `apps/forgejo-runner/Containerfile` (base digest-pinned, gawk + mise-managed Python + `MISE_AUTO_INSTALL=false` added) and pushed as `athanor/ci/debian-runner` (tags `bookworm-slim`, short-SHA, `latest`).
+- [x] N2 bump digest pins in `apps/forgejo-runner/base/helm-release.yaml` labels + README table + `docs/guides/ci-runner-images.md` (agent, single commit). Pinned to the digest the registry serves for `bookworm-slim`; the other three labels re-pinned off their dead digests onto the ones that exist (base-only images — the guide now says so).
+- [ ] N3 verify: open/move a PR and watch pr-gate go green end-to-end (GATE jobs must pass, SIGNAL informational). Requires the pins to be merged AND the runner pod restarted (the `subPath` config mount does not refresh on ConfigMap change). Everything up to the pod restart is proven locally: the engine image runs `mise install --locked <gate list>`, L2 (`PASS 133 | FAIL 8 | SKIP 3`, identical to the base) and `check-adr` (`PASS: all 6 checks`) inside the image.
 
 ## Acceptance Criteria
 

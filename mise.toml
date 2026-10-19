@@ -47,6 +47,10 @@ teller = "2.0.7"
 fd = "10.5.0"
 sd = "1.1.0"
 yamllint = "1.38.0"
+# mise-managed Python: the pypi backend (yamllint) resolves its dependency
+# graph with it. Without an interpreter, `mise install --locked yamllint`
+# aborts and the CI engine image cannot serve the gate toolchain.
+python = "3.13"
 uv = "0.12.22"
 kubeconform = "0.8.0"
 age = "1.3.2"

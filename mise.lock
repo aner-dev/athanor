@@ -314,6 +314,16 @@ checksum = "sha256:23ee4f71873810a864389b78ffe0d7536296432bb96d0c2acfbbfc7d50ee9
 url = "https://github.com/podman-container-tools/podman/releases/download/v6.1.3/podman-remote-static-linux_amd64.tar.gz"
 url_api = "https://api.github.com/repos/podman-container-tools/podman/releases/assets/598558263"
 
+[[tools.python]]
+version = "3.13.16"
+backend = "core:python"
+specifiers = ["3.13"]
+
+[tools.python."platforms.linux-x64"]
+checksum = "sha256:d0080766b6b74aeb81e1949ef0d9a20e6c17f7b160fb295a69b936ccb17660be"
+url = "https://github.com/astral-sh/python-build-standalone/releases/download/20261013/cpython-3.13.16+20261013-x86_64-unknown-linux-gnu-install_only_stripped.tar.gz"
+provenance = "github-attestations"
+
 [[tools.regctl]]
 version = "0.11.2"
 backend = "aqua:regclient/regclient/regctl"

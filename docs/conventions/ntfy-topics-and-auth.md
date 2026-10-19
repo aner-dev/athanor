@@ -95,6 +95,30 @@ out-of-band with `ntfy token add phone` and entered into the native app. The
 server `/metrics` endpoint is anonymous by design (verified live 2026-10-19:
 anonymous `200`, unknown Bearer `401`), so no metrics credential exists.
 
+## 4. Adding a topic (runbook)
+
+1. **Name it** per rules 1–3: `athanor-<consumer-class>`, lowercase kebab-case,
+   severity as a message property. One topic per consumer class, never per
+   alert or per producer instance.
+2. **Grant the ACL** in `NTFY_AUTH_ACCESS` inside the SOPS
+   `ntfy-server-auth` Secret: one `wo` entry for the producer user and one
+   `ro` entry for the subscriber (`phone`). No wildcard, no `rw`. Write it with
+   `sops set --value-stdin`, never by editing the decrypted file.
+3. **Point the producer at it**: Flux `Provider.spec.address`
+   (`…/provider-api/flux-ntfy-alerts.yaml`) or the VMAlertmanager receiver
+   `webhook_configs[].url` (`…/alerts/alerts-manager-ntfy.yaml`).
+4. **Update both registry tables**: the routing table in
+   `docs/guides/observability-stack.md` **and** the producer→topic table in
+   `apps/observability/ntfy/base/README.md`. A topic is not real until both
+   rows exist.
+5. **Subscribe the phone** with the `phone` credentials, out-of-band. The
+   device token is never committed.
+6. **Prove it** with a forced alert: exactly one message on the new topic, and
+   `hubble observe --verdict DROPPED` shows no drop on the producer→ntfy edge.
+7. **Reconcile** `05-apps` (server ACL) first, then the producer layer
+   (`02-controllers-core` for Flux, `03-controllers-extended` for VM), and
+   record the evidence.
+
 ## 5. Rotation runbook
 
 A rotated token is re-encrypted with `sops` and reconciled — never edited in a
@@ -127,3 +151,4 @@ or chat.
 - [ ] I know which Secret carries each producer's credential.
 - [ ] I can rotate a token without printing it.
 - [ ] I know the per-producer-user standard and that the shared-user deviation is closed.
+- [ ] I can add a topic end to end: ACL → producer → both registry tables → phone → proof.

@@ -15,12 +15,10 @@ spec:
     #    (only `app.kubernetes.io/component`, forbidden as a selector:
     #    labels-taxonomy.md:57), so the blessed platform-actor key is the
     #    Cilium-native `io.cilium.k8s.policy.serviceaccount`.
-    #    Evidence for the narrowing (forgejo endpoint policy map, 2026-10-18):
-    #    every flux-system pod identity carried 0 bytes / 0 packets on 3000 and
-    #    2222 under the old ns-wide lane, while the live Flux git path arrives
-    #    as `reserved:host` (13.7 MB) — `GitRepository flux-system` is
-    #    `ssh://git@forgejo.athanor.local:2222/...`, i.e. through the Gateway,
-    #    covered by lanes 4/4b, not by this lane.
+    #    The 2026-10-18 `reserved:host` observation is stale for the
+    #    GitRepository path: Hubble on 2026-10-19 shows the source-controller
+    #    SYN arriving with its own pod identity, then `Policy denied DROPPED`
+    #    at the Forgejo pod. The source-controller lane is rule 1b.
     - fromEndpoints:
         - matchLabels:
             io.cilium.k8s.policy.serviceaccount: "notification-controller"
@@ -29,6 +27,20 @@ spec:
         - ports:
             - port: "3000"
               protocol: TCP
+            - port: "2222"
+              protocol: TCP
+
+    # 1b. Internal SSH access from the Flux source-controller.
+    #     source-controller is the pod that fetches GitRepository; it is not
+    #     notification-controller and does not arrive as world, host, or
+    #     ingress. The least-privilege lane is its SA + namespace pin on SSH.
+    #     Egress is already allowed by the flux-operator CNP.
+    - fromEndpoints:
+        - matchLabels:
+            io.cilium.k8s.policy.serviceaccount: "source-controller"
+            k8s:io.kubernetes.pod.namespace: "flux-system"
+      toPorts:
+        - ports:
             - port: "2222"
               protocol: TCP
 
@@ -76,9 +88,10 @@ spec:
               protocol: TCP
             - port: "2222"
               protocol: TCP
-    # 4b. SSH from the Gateway (Flux fetches via :2222 through Envoy).
-    # Gateway pods are neither world nor host, so rule 4 alone drops
-    # Flux's git traffic: same disease as the runner :3000 gap.
+    # 4b. SSH from the Gateway Envoy (Gateway-originated SSH).
+    # Gateway pods are neither world nor host. Flux's GitRepository is fetched
+    # by source-controller, covered by rule 1b; this lane remains for
+    # Gateway-originated SSH.
     - fromEntities:
         - ingress
       toPorts:

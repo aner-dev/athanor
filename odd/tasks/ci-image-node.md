@@ -60,6 +60,14 @@ ConfigMap changes. After the pins land, the runner pod needs a restart to
 re-declare its labels (`kubectl rollout restart deploy/forgejo-runner -n
 forgejo-runner`).
 
+4. **Egress: the runner could not fetch the actions.** The runner clones the
+   action repository (`actions/checkout` → `data.forgejo.org`) from its own
+   pod BEFORE the job container runs a step. The runner's CiliumNetworkPolicy
+   (`apps/forgejo-runner/base/networking/cnp.yaml`) did not allow that host,
+   so every job died at "Checkout" with `Failed to connect to server`. Same
+   class of gap for `github.com` / `api.github.com`, the hosts the lockfile
+   downloads tool assets from when a tool is not baked. Fixed in the CNP.
+
 ## Evidence
 
 - `node: executable file not found in $PATH` + `exitcode 127` in job logs (2026-10-10, ubuntu-runner).

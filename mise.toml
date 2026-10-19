@@ -174,8 +174,12 @@ file = "mise/tasks/cluster/podman-login-forgejo"
 # Security & OpenBao Management
 # ------------------------------------------------------------------------------
 
+[tasks."bao:converge"]
+description = "Converge OpenBao payloads from the contract (additive; no silent rotation)"
+file = "mise/tasks/cluster/bao-converge"
+
 [tasks."bao:seed-all"]
-description = "Seed all initial high-entropy secrets into OpenBao for Kubernetes ExternalSecrets"
+description = "Deprecated alias for bao:converge"
 file = "mise/tasks/cluster/bao-seed-all"
 
 [tasks."bao:auth"]

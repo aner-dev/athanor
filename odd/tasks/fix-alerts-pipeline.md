@@ -100,7 +100,7 @@ User ask: **"tiene que haber un docs/ file que explique y documente todos los po
 
 ### T1 — Fase 0 live evidence (2026-10-18) — **PLAN STALE, STOPPED**
 
-Worktree base `c858bcf`; live cluster reconciling `main@sha1:8f558e4` on layers 02/03/05; local `forgejo/main` stale at `7b1c007`. Local ref `feat/ntfy` = `85b04a2` (present in this clone, merge-base with this branch `fdacb2a`) already contains the SOPS auth implementation. **`c858bcf` is not an ancestor of `feat/ntfy`** — the branch base must be reconciled before any manifest edit.
+Worktree base `c858bcf` (historical base; the current branch base is `0babdf7`); live cluster reconciling `main@sha1:8f558e4` on layers 02/03/05; local `forgejo/main` stale at `7b1c007`. Local ref `feat/ntfy` = `85b04a2` (present in this clone, merge-base with this branch `fdacb2a`) already contains the SOPS auth implementation. **`c858bcf` is not an ancestor of `feat/ntfy`** — the branch base must be reconciled before any manifest edit.
 
 | Probe | Live result | Verdict on the plan |
 |---|---|---|
@@ -132,12 +132,12 @@ Worktree base `c858bcf`; live cluster reconciling `main@sha1:8f558e4` on layers 
 | T6 | **DONE** (`59890f1`) | Provider → `athanor-flux`; `flux-info-alerts` deleted (reason in-file); ACL renamed in the SOPS Secret; README topic refs updated. Live prune/reconcile deferred to T10 (needs merge) |
 | T7 | **DONE** (`5027005`, `ae57ec2`) | `docs/guides/alerts-pipeline.md` + `docs/conventions/ntfy-topics-and-auth.md` authored, indexed from `docs/guides/README.md`; S5 deviation recorded as debt |
 | T8 | **DONE** (`5027005`, `ae57ec2`) | `docs/guides/observability-stack.md` gained the Flux lane + `athanor-flux` row; README topic refs updated; stale ntfy-CNP comment fixed |
-| T10 | **DONE in worktree** | T10.0–T10.4 complete; live smoke passed only with layers 02/03/05 suspended, resume reverted to the stale artifact (Finding 1). T10.4 blackbox pod label in `356f4e1`. Merge/push are the user's order |
-| `TODO.md` | **DONE** | rotation line `TODO.md:2` checked in `6fe9009` |
+| T10 | **DONE (worktree) — live verification partially blocked** | T10.0–T10.4 implemented in the worktree; live smoke passed only with layers 02/03/05 suspended, resume reverted to the stale artifact (Finding 1). Hubble zero-drop, PromQL asserts and reconcile 02→03→05 remain **BLOCKED** (Finding 3), and the forced alert landing on the phone is still **PENDING**. T10.4 blackbox pod label in `356f4e1`. Merge/push are the user's order |
+| `TODO.md` | **DONE** | rotation line `TODO.md:2` checked in `09e1d57` |
 
 **T6 mechanism change:** the ACL rename now edits `apps/observability/ntfy/base/security/ntfy-server-auth.yaml` (SOPS) instead of the plan's `ntfy-auth-config` Secret. The rename must keep the `alerting` user's `rw` on the other three topics intact.
 
-**Slice boundaries (feature-branch-chain):** A = T2–T4 (shipped on `feat/ntfy`, merged as `8f558e4`); B = T5–T6 (`T5` shipped there, `T6` = `59890f1` here); C = T7–T9 (`T9` shipped there, `T7`/`T8` = `5027005`+`ae57ec2` here); close-out = T10 (blocked).
+**Slice boundaries (feature-branch-chain):** A = T2–T4 (shipped on `feat/ntfy`, merged as `8f558e4`); B = T5–T6 (`T5` shipped on `feat/ntfy`; `T6` = `59890f1`, merged to main by PR #60 → merge commit `0babdf7`); C = T7–T9 (`T9` shipped on `feat/ntfy`; `T7`/`T8` = `5027005`+`ae57ec2`, also merged by PR #60); close-out = T10 (**PARTIAL** in this worktree — live verification blocked). The current branch `fix/alerts-pipeline-t10` is based on `0babdf7`; `59890f1` is already an ancestor of `forgejo/main`.
 
 ---
 
@@ -243,7 +243,7 @@ Worktree base `c858bcf`; live cluster reconciling `main@sha1:8f558e4` on layers 
 
 - Zero ESO objects on the alerting path (`rg -n 'external-secret-ntfy' infrastructure/` → 0 hits); every alerting credential is a SOPS-encrypted Secret in Git.
 - `rg -c 'decryption' clusters/` → 3 (the layers that own SOPS content), no other `clusters/` edit.
-- No `tk_` token value anywhere in tracked files except inside SOPS ciphertext: verify with `rg -n 'tk_' --glob '!*.sops.yaml' .` → 0 hits (and never print a match's value), plus an explicit staged check `git diff --staged | rg -c 'tk_'` → 0.
+- No full `tk_` token value anywhere in tracked files except inside SOPS ciphertext: verify with `rg -n 'tk_[A-Za-z0-9_-]{29}' --glob '!*.sops.yaml' .` → 0 hits (the full 32-character form; a short `tk_…` placeholder does not match — never print a match's value), plus an explicit staged check `git diff --staged | rg -c 'tk_[A-Za-z0-9_-]{29}'` → 0.
 - Both lanes certify with a forced alert landing on the phone: `athanor-flux` (exactly one message per failure) and `athanor-critical|system|services`.
 - `hubble observe --verdict DROPPED` shows zero drops on the two producer→ntfy edges.
 - ntfy CNP peers are the LIVE labels of the notification-controller pod and the `vmalertmanager` pod; the `vmalert` peer is gone.
@@ -260,7 +260,7 @@ Worktree base `c858bcf`; live cluster reconciling `main@sha1:8f558e4` on layers 
 
 ## Risk
 
-**T2 — item 2 (credential handling on a `deny-all` broker; a fresh token is generated and must never leak), item 3 (Flux Provider contract + a new SOPS decryption stanza on three layer Kustomizations that other behaviour depends on), item 5 (a broken decryption stanza can fail a core layer).** Mitigation: own commit, `flux diff` before apply, reconcile 02→03→05 in order, ledger-checked against the base commit, rollback documented in T2.6, and `rg 'tk_'` staged check in Acceptance criteria.
+**T2 — item 2 (credential handling on a `deny-all` broker; a fresh token is generated and must never leak), item 3 (Flux Provider contract + a new SOPS decryption stanza on three layer Kustomizations that other behaviour depends on), item 5 (a broken decryption stanza can fail a core layer).** Mitigation: own commit, `flux diff` before apply, reconcile 02→03→05 in order, ledger-checked against the base commit, rollback documented in T2.6, and the full-token staged check in Acceptance criteria.
 **T3 — item 2.** Producer tokens grant full access to their *user account*; scope is carried entirely by the user's `wo` ACL. Mitigation: one user per producer, no wildcard `wo`, no anonymous entry, bcrypt hashes only, values in a Secret not a ConfigMap.
 **T4 — item 2 (credential reference on the incident path).** Mitigation: `credentials_file` path proven live in T1.5 before writing the manifest; the rendered config is inspected for key names only; no literal credential in Git.
 **T5 — item 3 (shared CNP contracts: a too-wide peer re-opens who may publish alerts).** Mitigation: exact namespace+pod-label peers, port `8080/TCP` only, verified against live labels, `kubeconform` + L6 diff.
@@ -329,4 +329,4 @@ Worktree base `c858bcf`; live cluster reconciling `main@sha1:8f558e4` on layers 
 
 ## Next step
 
-**Worktree complete; merge and the remaining live dependencies are the user's decisions.** T10.0–T10.4 are complete in the worktree: rotation + split (`aa9ab1c`, re-rotated in `6fe9009`), runbook (`46b8ae9`), routing-table dedup (`5b87ae5`), live evidence (`09e1d57`), and the blackbox pod label (`356f4e1`). The live checks passed only while Flux layers 02/03/05 were suspended; resuming them reproduced the stale-artifact revert, including the leaked `alerting` identity (Finding 1). Options: (a) merge/push and restore Forgejo reachability so the declared state becomes live; (b) keep the branch and deliberately hold 02/03/05 suspended until the merge (the rotated tokens then stay live, at the cost of pausing those layers); or (c) stop here. Remaining follow-ups, not patched here: VMSingle crashloop (Finding 3), the hubble relay preflight/standardization, `forgejo-pat` NotFound, and the phone re-provision. No push, no PR, no merge without your explicit order. The `aner` admin token changed in `6fe9009`; the `phone` credential must be re-provisioned out-of-band.
+**Worktree implementation complete; live verification partially blocked. Merge and the remaining live dependencies are the user's decisions.** T10.0–T10.4 are implemented in the worktree: rotation + split (`aa9ab1c`, re-rotated in `6fe9009`), runbook (`46b8ae9`), routing-table dedup (`5b87ae5`), live evidence (`09e1d57`), and the blackbox pod label (`356f4e1`). The live checks passed only while Flux layers 02/03/05 were suspended; resuming them reproduced the stale-artifact revert, including the leaked `alerting` identity (Finding 1). Options: (a) merge/push and restore Forgejo reachability so the declared state becomes live; (b) keep the branch and deliberately hold 02/03/05 suspended until the merge (the rotated tokens then stay live, at the cost of pausing those layers); or (c) stop here. Remaining follow-ups, not patched here: VMSingle crashloop (Finding 3), the hubble relay preflight/standardization, `forgejo-pat` NotFound, and the phone re-provision. No push, no PR, no merge without your explicit order. The `aner` admin token changed in `6fe9009`; the `phone` credential must be re-provisioned out-of-band.

@@ -2,7 +2,7 @@
 
 **Route:** user-executed (image builds are manual podman flows per `docs/conventions/registry-usage.md`; no Dockerfiles in repo). Agent prepares digests + manifest updates only. Reconciled 2026-10-15: `pr-gate.yaml` runs on `debian-slim` (see `.forgejo/workflows/pr-gate.yaml:15-17,32,84,104,124,155,182`), so `debian-runner` is primary; `ubuntu-runner` is fallback only.
 **Authorized by:** user 2026-10-10 (PR #6 CI red root-caused to missing node).
-**Launch gate:** runner Online (done 2026-10-10); jobs execute, only checkout fails.
+**Launch gate:** runner Online (done 2026-10-10); jobs execute, only checkout fails. 2026-10-19: jobs no longer even reach checkout — the image pull fails (see the outage section below).
 **TDD:** disabled (images + digests). Verification = green PR gate run below.
 **Delivery strategy:** 2 work-unit commits (image push is manual ceremony, digest bump + README table committed). Conventional commits only, no attribution, no push.
 **Delegation mandate:** inline only (single-file edits + procedure). No subagents.
@@ -23,6 +23,43 @@ Node 20+ as "target content (to bake at next manual build)". Treat
 `debian-runner` content as UNVERIFIED until `podman image inspect` or a green
 gate run proves `node` present. If missing, same 4s death applies on Debian.
 
+## 2026-10-19 — CI outage root-caused: engine image gone + registry auth
+
+Every job of every run since 2026-10-10 died in ~0.2s. Two stacked defects,
+both confirmed against the registry and the job logs
+(`/data/actions_log/<owner>/<repo>/<xx>/<task>.log.zst` in the forgejo pod):
+
+1. **Registry auth.** The runner pulls through the HOST rootless podman
+   (`DOCKER_HOST=/run/user/1000/podman/podman.sock`, uid 1000 = aner); its
+   default authfile `/run/user/1000/containers/auth.json` did not exist, so
+   the pull went out anonymous:
+   `unable to retrieve auth token: invalid username/password: unauthorized`.
+   The stored `aner` credential was already dead (401 on `/api/v1/user` and
+   on `/v2/token`). Fixed on the host: `podman login` for
+   `forgejo.athanor.local:9443` in both authfiles. NOT reproducible from the
+   repo — the durable least-privilege path is the token broker ODD.
+2. **The pinned digests do not exist.** All four pins in
+   `apps/forgejo-runner/base/helm-release.yaml` return HTTP 404
+   (`manifest unknown`). The registry only holds the upstream BASE images
+   under the `athanor/ci/*` names — no CI engine at all. Proven by reading
+   the image config blobs: `debian-runner` has ONE layer, its history is
+   `# debian.sh --arch 'amd64' out/ 'bookworm'`, and `command -v node mise
+   git` inside the pulled image all come back AUSENTE. Same shape for
+   `ubuntu-runner` (plain `ubuntu:24.04`), `alpine-runner` (alpine
+   minirootfs) and `wolfi-base` (chainguard via apko).
+
+Consequence: the engine image the gate needs (bash, git, curl, python3,
+Node 20+, mise — see §Target content) has to be REBUILT and PUSHED (user
+ceremony), and only then can the pins point at it. Re-pinning at the current
+base images would make the pull succeed and the job die at
+`actions/checkout` instead — a different red, not a green one.
+
+Operational note: the runner reads `config.yaml` from a `subPath` mount
+(`/prefix/etc/runner/config.yaml`), which does NOT refresh when the
+ConfigMap changes. After the pins land, the runner pod needs a restart to
+re-declare its labels (`kubectl rollout restart deploy/forgejo-runner -n
+forgejo-runner`).
+
 ## Evidence
 
 - `node: executable file not found in $PATH` + `exitcode 127` in job logs (2026-10-10, ubuntu-runner).
@@ -30,9 +67,9 @@ gate run proves `node` present. If missing, same 4s death applies on Debian.
 
 ## Actionable Checklist
 
-- [ ] N1 verify/rebuild `debian-runner` with Node 20+ (user: `podman image inspect` for `node --version`; if missing, podman build, tag, push per registry-usage ceremony; record new digest, never paste secrets). `ubuntu-runner` rebuild only if a job demonstrably needs it.
-- [ ] N2 bump digest pins in `apps/forgejo-runner/base/helm-release.yaml` labels + README table (agent, single commit)
-- [ ] N3 verify: open/move a PR and watch pr-gate go green end-to-end (GATE jobs must pass, SIGNAL informational)
+- [ ] N1 rebuild + push `debian-runner` with Node 20+, mise, git, curl, python3 (user ceremony). Verification done 2026-10-19: the published image is the plain `debian:bookworm-slim` base — `node`, `mise` and `git` are all ABSENT — so the engine must be rebuilt before any gate run can pass. `ubuntu-runner` rebuild only if a job demonstrably needs it.
+- [ ] N2 bump digest pins in `apps/forgejo-runner/base/helm-release.yaml` labels + README table + `docs/guides/ci-runner-images.md` (agent, single commit). Blocked on N1: the pins must point at the REBUILT engine digest, not at the base images currently published.
+- [ ] N3 verify: open/move a PR and watch pr-gate go green end-to-end (GATE jobs must pass, SIGNAL informational). Requires N1 + N2 + a runner pod restart (the `subPath` config mount does not refresh on ConfigMap change).
 
 ## Acceptance Criteria
 

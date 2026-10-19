@@ -1,0 +1,56 @@
+# CI engine image — Debian + Node 20 + mise + the gate toolchain.
+#
+# Build (from the repo root):
+#   podman build --format oci \
+#     -t forgejo.athanor.local:9443/athanor/ci/debian-runner:bookworm-slim \
+#     apps/forgejo-runner
+#
+# The digest this produces is the consumer pin
+# (apps/forgejo-runner/base/helm-release.yaml, runner.labels). Consumers pin
+# digests, never tags: a rebuild is deliberate and opens a PR that re-pins.
+#
+# Content contract: docs/guides/ci-runner-images.md — bash, git, curl,
+# python3, Node 20+, the mise binary, and the gate toolchain the CI jobs
+# install from the repo lockfile.
+#
+# USER: root on purpose. This is an executor image, not a workload: CI jobs
+# run `mise install --locked` at runtime and that writes into the baked mise
+# tree (/opt/mise). The non-root MUST in docs/conventions/container-build-standard.md
+# targets reviewed workloads under src/<app>/; this deviation is flagged for
+# the maintainer rather than silently assumed.
+
+FROM docker.io/library/debian:bookworm-slim@sha256:a4672c0cb26fbdde88e38fa2dfb6c681942306680e41e4378b28770b6e79ee91
+
+ENV DEBIAN_FRONTEND=noninteractive \
+    HOME=/root \
+    MISE_CONFIG_DIR=/opt/mise-config \
+    MISE_DATA_DIR=/opt/mise \
+    PATH=/opt/mise/shims:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
+    XDG_CACHE_HOME=/tmp/mise-cache \
+    XDG_STATE_HOME=/tmp/mise-state
+
+# No implicit installs. `mise exec` must NOT resolve the repo's whole tool
+# list (dev-only tools included) inside a CI job: that is the "~100
+# downloads per job" antipattern. The only installer in a job is the
+# explicit, scoped `mise install --locked <list>`.
+ENV MISE_AUTO_INSTALL=false
+
+# gawk, NOT mawk. The repo scripts use interval expressions ({1,6}) that
+# mawk does not implement: with mawk the ADR gate reports false failures
+# that do not reproduce on the workstation (which has gawk).
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      bash git curl ca-certificates python3 xz-utils gawk \
+    && rm -rf /var/lib/apt/lists/*
+
+# mise binary, version pinned (the previous engine image tracked whatever
+# the installer resolved, which made the image unreproducible).
+RUN curl -fsSL https://mise.jdx.dev/install.sh \
+    | MISE_VERSION=v2026.10.8 MISE_INSTALL_PATH=/usr/local/bin/mise sh
+
+# uv first: the pypi backend (yamllint) installs through it.
+RUN mise use -g uv@0.12.22
+
+# The gate toolchain + node (actions/checkout@v4 needs node on PATH, not a
+# lock entry). Versions match mise.lock.
+RUN mise use -g node@20.20.2 kustomize@5.7.0 kubeconform@0.8.0 yamllint@1.38.0 \
+      kube-linter@0.8.3 yq@4.52.2 jq@1.8.1 "github:home-operations/yayamlls@0.3.2"

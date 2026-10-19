@@ -1,0 +1,272 @@
+# GitHub CLI Standard (Profiles, Credentials, Redaction, Issues)
+
+Normative core for agents and humans driving GitHub through the `gh` CLI in
+this repo. GitHub is **not** an origin here: `forgejo` is canonical, and
+`github` / `github-backup` / `origin` are mirrors. This file owns the rules
+every session must follow; the executable layer (skills and the
+`scripts/gh-harness.sh` wrapper) is shipped by the `gh-cli-harness` tracker
+and MUST follow this document — when doctrine and the skills disagree, doctrine
+wins and the skills get fixed.
+
+## 1. Profile isolation
+
+`gh` reads its configuration from `$GH_CONFIG_DIR` (default
+`$XDG_CONFIG_HOME/gh`). Agent runtimes isolate `XDG_CONFIG_HOME`, so a bare
+`gh` invocation in a sandbox can see **zero logins** even though they exist on
+the workstation. Every invocation MUST pin the config dir explicitly.
+
+| Profile | `GH_CONFIG_DIR` | Holds | Used by |
+|---|---|---|---|
+| Human | `/home/aner/.config/gh` | the OAuth login from `gh auth login` | interactive daily use |
+| Agent | `/home/aner/.config/gh-agent` | agent-scoped logins only | unattended agent sessions |
+
+Rules:
+
+- Agents MUST run `gh` with `GH_CONFIG_DIR` pointing at the **agent** profile
+  dir, never the human one, unless the task explicitly needs the human OAuth
+  login (for example opening an issue on an external repository).
+- The two profiles MUST NOT share a `hosts.yml`. Copying it is forbidden:
+  duplicated credential stores drift on rotation, and the copy outlives the
+  rotation of the original.
+- `hosts.yml` MUST NOT be hand-edited. It is written by `gh` itself.
+- `GH_HOST` MUST be set explicitly when the target is not the default
+  `github.com`; the allowlist for this repo is `github.com` only.
+
+```sh
+# agent profile (default for agents)
+export GH_CONFIG_DIR="$HOME/.config/gh-agent"
+
+# human profile (explicit, intentional)
+export GH_CONFIG_DIR="$HOME/.config/gh"
+```
+
+## 2. Credential classes
+
+Token topology is split by **blast radius**, not by convenience. One broad
+classic PAT is the root debt this standard retires.
+
+| Class | Credential | Role | Storage | TTL |
+| :--- | :--- | :--- | :--- | :--- |
+| **C1 human** | OAuth (`gh auth login`) | daily interactive use; issues on **external** repos (a GitHub App is not installed there) | credential store (keyring) | native rotation |
+| **C2 machine** | **GitHub App** installation token | automation on own repos: labels, releases, PR automation, mirror metadata | OpenBao → env | ~1h, auto-rotated |
+| **C3 exception** | classic PAT, `notifications` scope **only** | Notifications API (fine-grained returns a documented 403; diagnosed by the `github_pat_` vs `ghp_` prefix) | OpenBao → env | 90d + expiry-header check |
+
+Why C1 and C3 survive C2: a GitHub App **cannot** open issues on third-party
+repos and **cannot** read a user's notifications. Those two capabilities have
+no App-shaped substitute, so they keep a human OAuth login and a narrow
+classic PAT respectively.
+
+The broad classic PAT that was previously exported as `GH_TOKEN` is **retired
+to the C3 scope only**. Using a broad classic PAT as a daily driver is
+forbidden.
+
+### Use case → class
+
+| Use case | Class | Why |
+|---|---|---|
+| Upstream issue / comment on an **external** repo | C1 | an App cannot act outside the repos it is installed on |
+| Upstream issue on our **own** repo | C2 | automation may write where an App is installed |
+| Own-repo labels, releases, PR automation, mirror metadata | C2 | short-lived, auto-rotated, no standing secret |
+| Notifications polling (ntfy pipeline) | C3 | the Notifications API rejects fine-grained tokens; classic `notifications` scope is the narrowest working credential |
+| Mirror push / fetch | none (SSH keys) | mirrors are pushed over SSH; `gh` auth governs API operations only |
+
+### Token precedence and host
+
+- `GH_TOKEN` takes precedence over `GITHUB_TOKEN`. This repo MUST set
+  exactly one of them, and MUST NOT rely on the other being unset.
+- `GH_HOST` MUST be one of the allowlist (`github.com`). A request aimed at
+  another host is a configuration error, not something to route around.
+- C2 and C3 tokens MUST come from OpenBao at runtime, never from a file in
+  the repo, never from a checked-in dotfile, and never from a literal in a
+  script.
+
+## 3. Redaction and forbidden list
+
+Env-var tokens are visible in `/proc/<pid>/environ` and to every child
+process. They are weaker than the credential store, which is why C2/C3 are
+short-lived and why the human profile keeps its login in the credential
+store.
+
+Forbidden, without exception:
+
+- `gh auth token` — it prints the token value.
+- `gh auth login --with-token` over the human store — it overwrites the daily
+  login.
+- Hand-editing `hosts.yml`.
+- A token in argv, stdout, stderr, a transcript, a log, a PR/issue body, or
+  Engram.
+- `grep`ping, `cat`ting or otherwise reading a credential store to extract a
+  token.
+- Pushing feature branches, opening PRs, or requesting reviews against
+  `github`, `github-backup`, or `origin`.
+
+Verify by **effect** (HTTP status, a returned URL, a log line naming the
+actor), never by printing the value. Print login and account **names** only.
+
+## 4. Remotes
+
+| Remote | Role | Push policy |
+| :--- | :--- | :--- |
+| `forgejo` | canonical (SSH) | feature branches and PRs go here |
+| `github` (`aner/homelab`) | portfolio mirror | `main` only, via SSH keys |
+| `github-backup` (`aner-dev/homelab`) | backup mirror | `main` only, via SSH keys |
+| `origin` (`codeberg.org/aner/homelab`) | mirror | `main` only, via SSH keys |
+
+Mirrors consume `main` and are never a PR base: never open a PR against a
+mirror, never push a feature branch to a mirror for review. Mirror pushes use
+SSH keys, **not** `gh` auth — do not conflate the two; the credential classes
+in §2 govern API operations only.
+
+## 5. Core capability map
+
+The harness does **not** wrap every command. It gives the pattern, the
+guardrails, and `gh api` as the universal fallback.
+
+| Domain | Command | Use here |
+| :--- | :--- | :--- |
+| Issues | `gh issue create/list/comment/edit/close` | upstream tracker |
+| Notifications | `gh api notifications` (no native subcommand) | ntfy pipeline |
+| Repo/metadata | `gh repo view/edit`, `gh api` | portfolio description/topics |
+| Releases / Gists | `gh release`, `gh gist` | portfolio, snippets |
+| Search | `gh search issues/repos/code/prs` | upstream triage |
+| Actions | `gh run/workflow/cache/attestation` | only if mirror CI is ever enabled |
+| Security | `gh api dependabot\|code-scanning\|secret-scanning` | mirror hygiene |
+| Discussions | `gh api graphql` | community support |
+| Agent tasks | `gh agent-task create` (preview) | delegation |
+| **`gh api`** | universal escape hatch | everything not covered above |
+
+When a capability is missing from the table, reach for `gh api` rather than
+inventing a wrapper. Every `gh api` call still obeys §1 (profile), §2
+(credential class) and §4 (remote policy).
+
+## 6. Issue standard
+
+This is the issue standard that the tracker also refers to as
+`github-issue-standard`. It lives here because this file is the single
+normative GitHub document in the repo.
+
+### Body format
+
+Every issue body uses these sections, in this order, with the section name
+kept verbatim:
+
+```markdown
+## Summary
+<one paragraph: what is wrong and what the reporter wants>
+
+## Environment
+<version, platform, configuration that matters>
+
+## Reproduction
+<numbered steps that reproduce the issue>
+
+## Expected
+<what should happen>
+
+## Actual
+<what happens instead, including exact error text>
+
+## Additional Context
+<logs, links, prior attempts — optional>
+```
+
+A section that does not apply is kept and says `N/A`; it is never deleted, so
+the shape stays comparable across issues.
+
+### Gating
+
+1. **Draft.** Compose repo, title and body. Do not publish.
+2. **Confirm.** The human confirms repo + title + body explicitly. Silence is
+   not confirmation.
+3. **Publish.** Only then create the issue.
+
+Auto-publishing is forbidden, including for "obvious" upstream reports and
+for issues a human already described in words. When the user asks an agent to
+file an issue, that request authorises the draft and the publish only after
+the confirmation step above.
+
+### Identity verification
+
+Renames redirect silently: `sst/opencode` lands on `anomalyco/opencode`
+(issue #56102). After publishing, compare the **owner in the returned URL**
+with the requested `--repo`. When they differ, the issue was filed against a
+different repository than intended — record the real home in the tracker and
+report it to the human instead of retrying blindly.
+
+### Templates by type
+
+| Type | Title shape | Required body sections | Extra rule |
+|---|---|---|---|
+| Bug | `bug: <short symptom>` | Summary, Environment, Reproduction, Expected, Actual | include exact error text |
+| Feature | `feat: <short capability>` | Summary, Environment (or "N/A"), Expected, Additional Context | state the use case, not the solution |
+| Upstream request | `upstream: <short ask>` | Summary, Environment, Additional Context | name the repo explicitly, link the local context |
+
+### Language
+
+External repositories get **English**. Use the language of the target context
+when the target context is not English (a Spanish thread, a Spanish issue
+tracker, a Spanish user request). Repo artifacts in this repo stay English
+unless the user asks otherwise.
+
+## Operational runbook
+
+Re-run this sequence after any `gh` bump, login change, or when an agent
+reports `gh` misbehaving. All commands assume the profile prefix from §1.
+
+### Re-verify the install
+
+```sh
+gh --version                    # expect 2.102.0
+mise which gh                   # must resolve inside this repo
+gh auth status                  # names, hosts and scopes only — never a token
+```
+
+`gh auth status` prints account names, the host and the granted scopes. It
+does not print the token value; if a command ever prints something that looks
+like a token, stop and treat the output as compromised.
+
+`gh` is currently provided by the `aqua-cli` install (`2.102.0`) and is not
+yet declared in `mise.toml` `[tools]`. Pinning it there is a follow-up of the
+`gh-cli-harness` tracker; until then, treat the resolved `mise which gh` path
+as the source of truth for which binary ran.
+
+### Re-verify command coverage
+
+Every `gh` command cited in the skills MUST keep resolving:
+
+```sh
+gh issue create -h && gh issue list -h && gh issue comment -h \
+  && gh api --help && gh repo view -h && gh search issues -h \
+  && gh release list -h && gh auth status
+```
+
+### Re-verify the host
+
+```sh
+echo "${GH_HOST:-github.com}"     # must be in the allowlist (github.com)
+```
+
+### Troubleshooting
+
+| Symptom | Cause / fix |
+|---|---|
+| `gh` reports no logins | `GH_CONFIG_DIR` wrong or unset — re-export per §1; a bare `gh` in a sandbox sees zero logins |
+| `gh api notifications` returns 403 | the token is fine-grained (`github_pat_` prefix). The Notifications API needs a classic PAT with `notifications` scope (C3) |
+| `gh api` returns 401 right after OpenBao injection | the env var name is wrong, or `GITHUB_TOKEN` shadowed `GH_TOKEN` — set exactly one (§2) |
+| `gh issue create` lands on an unexpected repo | rename redirect — verify the owner in the returned URL (§6) |
+| `gh auth status` shows the wrong account | the wrong profile dir is active — check `GH_CONFIG_DIR` (§1) |
+| Mirror push asks for credentials | SSH keys are not loaded; `gh` auth is not the mechanism for mirrors (§4) |
+| `gh agent-task create` unknown subcommand | preview feature; use `gh api` as the fallback (§5) |
+
+## References
+
+- `odd/tasks/gh-cli-harness.md` — the tracker that owns this standard.
+- `docs/guides/tea-agent-skills.md` — the Forgejo-side twin of this document.
+- `docs/guides/ci/renovate-bot-rationale.md` — why GitHub is a portfolio
+  mirror and carries no CI.
+- `docs/conventions/pr-standard.md` — the mirror/PR policy this document
+  extends.
+- `.agents/skills/gh-ops/SKILL.md` — the superseded ad-hoc skill; its
+  constraints are folded into §1-§6 above.
+- `scripts/tea-forgejo.sh` — the Forgejo access wrapper, the pattern the
+  `gh` wrapper mirrors.

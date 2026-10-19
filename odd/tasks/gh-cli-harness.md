@@ -235,6 +235,33 @@ Never `.`, never the repo root, never absolute paths. T4, T5, T7, T8 are inline
 
 ## Log
 
+### L5 (T1 executed — GitHub CLI standard)
+Delivered `docs/conventions/github-cli-standard.md` (272 lines) with the
+normative sections required by the T1 detail: 1 Profile isolation, 2
+Credential classes (C1/C2/C3 table + use-case matrix + `GH_TOKEN` >
+`GITHUB_TOKEN` precedence + `GH_HOST` allowlist), 3 Redaction and forbidden
+list, 4 Remotes, 5 Core capability map, 6 Issue standard (body format,
+gating, identity verification, templates, language), plus an Operational
+runbook and References.
+
+Deviation from the Delegation mandate: `gentle-ai-explore` and
+`gentle-ai-worker` both failed with a provider error on every attempt
+(including a trivial probe), so the delegated routes were unavailable. The
+coordinator re-confirmed the mandate's evidence inline with `path:line` and
+wrote T1 inline as the fallback. T2 and T3 follow the same fallback.
+
+Decision: the issue standard (design section E) lives as section 6 of
+`docs/conventions/github-cli-standard.md` instead of a separate
+`docs/conventions/github-issue-standard.md`. The tracked file does not exist,
+T1 is the only doc task in scope for T1-T3, and two competing GitHub
+standards would be a defect, not a feature.
+
+TDD: n/a (documentation only). Checks run: heading inventory, forbidden-list
+grep for `gh auth token` (single occurrence, inside the forbidden list),
+`ghp_`/`github_pat_`/`gho_` grep (diagnostic mentions only, no usable
+credential), even fence count (10). Commit message:
+`docs(gh): add GitHub CLI standard`.
+
 ### L1 (Original Request)
 > "el manejo de tokens y PATs en github se me hace muy cumbersome. Al igual que con forgejo selfhosted, preferiría hacer todo mediante cli, tener estandares y manuales/guides para que los agentes abran issues y demas interacciones necesarias. Ya exporte un GH_TOKEN env var con un PAT classic con muchos permissions. Asi que, podrias hacer un read-only explore aca y en internet best practices para crear un 'harness improvement gh cli' setup? busca en engram para ver si ya he pensado y planificado sobre esto"
 

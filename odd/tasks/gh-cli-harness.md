@@ -139,7 +139,8 @@ the token expiry-header check.
 | **T3** | Skills `gh-core`, `gh-issues`, `gh-notifications`; fold `gh-ops` | S1,S2,S4 | delegated writer -> inline fallback | `docs(gh): add gh-core, gh-issues, gh-notifications skills` (`4c50021`) |
 | **T4** | Provision GitHub App + rotation runbook (fine-grained fallback documented) | S2,S3 | inline | `docs(gh): document credential provisioning and rotation` |
 | **T5** | `odd/tasks/github-token-broker.md` — twin of `forgejo-token-broker` | S2,S3 | inline | `docs(odd): add github-token-broker task` |
-| **T6** | Notifications→ntfy CronJob (C3; dedupe thread id + updated_at) | S2 | delegated writer | `feat(gh): add notifications-to-ntfy poller` |
+| **T6a** | Host lane: `notify-push` in the harness + `gh:notify:push` mise task → ntfy | S2 | delegated writer -> inline fallback | `feat(gh): push polled notifications to the ntfy topic` (`7244b84`) |
+| **T6b** | In-cluster CronJob: `src/gh-notify-poller/` (ADR-074 lane) + `apps/gh-notify-poller/` | S2 | delegated writer | `feat(gh): add notifications-to-ntfy poller` (planned, blocked — see L11) |
 | **T7** | Migrate `tea-core`/`tea-pr-workflow` from `.opencode/skills/` to `.agents/skills/` | S4 | inline | `docs(skills): unify skill root under .agents/skills` |
 | **T8** | ADR: "GitHub = mirror/portfolio, credential per blast radius" | S2,S3 | inline | `docs(adr): add GitHub credential-class ADR` |
 
@@ -234,6 +235,56 @@ Never `.`, never the repo root, never absolute paths. T4, T5, T7, T8 are inline
 - Engram: #530 (GH_CONFIG_DIR), #647 (gh auth saga, gh-ops), #646/#640 (notifications classic-PAT poller), #840/#855 (Forgejo token broker twin), #458/ADR-075 (no GitHub MCP).
 
 ## Log
+
+### L11 (T6 split: host lane shipped, in-cluster lane blocked)
+T6 became two units, because the two lanes have different dependencies.
+
+**T6a — host lane, shipped** (`7244b84`): `notify-push` in the harness plus
+the `gh:notify:push` mise task. Every new thread becomes one ntfy message on
+the topic URL in `NTFY_URL`, using the house publish pattern of
+`scripts/cron-notify.sh` (curl + `Title`/`Priority`/`Tags` headers + `-d`).
+The topic URL IS the access control, so it is never printed, never logged
+and never written to the dedupe state file; a missing `NTFY_URL` is a loud
+exit 2. A failed POST marks the thread as seen (no retry loop) and reports
+on stderr — the cron log is the alert.
+
+**T6b — in-cluster CronJob, planned and blocked.** It cannot be honestly
+shipped in this session; three dependencies are outside this repo's current
+state, each verified:
+
+1. **The image must come from the `src/` lane.** ADR-074 makes `src/<app>/`
+   the sole home for first-party code, with a per-app Dockerfile and a
+   digest-pinned image, and Flux must never see `src/`. So the poller
+   cannot be a script inside `apps/` — it is an image, and the image build +
+   registry push is a separate authorized action.
+2. **The base image does not exist.** `ghcr.io/cli/cli:2.102.0` and
+   `docker.io/cli/cli:latest` both fail with "manifest unknown" under
+   `podman manifest inspect` (the registry is reachable: `busybox:1.36` and
+   `amazon/aws-cli:2.27.33` resolve). The poller needs `gh` (for JSON
+   filtering) or `curl`+`jq`; a Dockerfile that installs `gh` from the
+   pinned release tarball is the shape to use.
+3. **Both secret planes are unlanded.** The C3 token needs a Kubernetes
+   Secret, which needs a `secrets/contract.yaml` entry — that file and the
+   `bao:converge` / `bao:audit` tasks do not exist on `main` (they land with
+   `feat/secrets-payload-contract`). The ntfy publish token needs the ntfy
+   auth plane: the server runs `auth-default-access: deny-all` and
+   `require-login: true` (`apps/observability/ntfy/base/server.yaml`), and
+   the per-producer token/ACL model is owned by the alerts-pipeline tracker.
+
+Plan for T6b when those land:
+
+| File | Content |
+| :--- | :--- |
+| `src/gh-notify-poller/AGENTS.md` | the lane contract for this app (ADR-074) |
+| `src/gh-notify-poller/Dockerfile` | pinned base + `gh` from the pinned release tarball |
+| `src/gh-notify-poller/poller.py` (or `.sh`) | poll, dedupe by thread id + updated_at, expiry-header check, ntfy publish |
+| `src/gh-notify-poller/tests/` | the dedupe and publish-shape tests, with the parity assertions against `scripts/gh-harness.sh` |
+| `apps/gh-notify-poller/base/` | namespace, ServiceAccount, CronJob, ExternalSecret (contract target), PVC for the dedupe state, CNP (egress to `api.github.com` and to the ntfy Service), ConfigMap-free (the script ships in the image) |
+| `apps/kustomization.yaml` | the app stays COMMENTED until its secrets exist — a CronJob pointing at a missing Secret reconciles into a broken pod |
+
+Parity rule to enforce: the in-cluster poller and the host harness must
+agree on the dedupe key (thread id + updated_at), the expiry-header check
+and the ntfy publish shape. One assertion, one drift risk.
 
 ### L10 (C1 credential provisioned and verified)
 The human completed `gh auth login` in the human profile. Verified state

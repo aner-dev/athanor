@@ -2,7 +2,7 @@
 
 **Feature:** `gh-cli-harness`
 **Branch:** `feat/gh-cli-harness` — the human creates the worktree (`wt switch --create feat/gh-cli-harness`) from `main` at or after this file's commit; execution happens in a fresh session inside it.
-**Status:** Executed — T1, T2, T3 done (commits `7f95952`, `0ccbb22`, `4c50021`); T4-T8 remain
+**Status:** Executed — T1, T2, T3, T8, T9 done; T4-T5 delivered as documents, T6a shipped, T6b planned and blocked (see L11)
 **Author:** aner
 
 ## Objective
@@ -142,7 +142,8 @@ the token expiry-header check.
 | **T6a** | Host lane: `notify-push` in the harness + `gh:notify:push` mise task → ntfy | S2 | delegated writer -> inline fallback | `feat(gh): push polled notifications to the ntfy topic` (`7244b84`) |
 | **T6b** | In-cluster CronJob: `src/gh-notify-poller/` (ADR-074 lane) + `apps/gh-notify-poller/` | S2 | delegated writer | `feat(gh): add notifications-to-ntfy poller` (planned, blocked — see L11) |
 | **T7** | Migrate `tea-core`/`tea-pr-workflow` from `.opencode/skills/` to `.agents/skills/` | S4 | inline | `docs(skills): unify skill root under .agents/skills` |
-| **T8** | ADR: "GitHub = mirror/portfolio, credential per blast radius" | S2,S3 | inline | `docs(adr): add GitHub credential-class ADR` |
+| **T8** | ADR: "GitHub = mirror/portfolio, credential per blast radius" | S2,S3 | inline | `docs(adr): add GitHub credential-class ADR` (`796955d`) |
+| **T9** | **C1a**: the agent's own issue-filer credential in OpenBao; agent path never reads the keyring | S1,S2 | delegated writer -> inline fallback | `feat(gh): materialize the agent credential from OpenBao` (`2ac1d2d6`), `docs(gh): add the C1a agent credential class and the failure-domain rule` (`b4aafb3e`), `docs(gh): document the C1a provisioning, verification and rotation` (`8fda3f75`), `docs(adr): amend ADR-085 for the C1a class and the failure-domain rule` (`d2a40e34`), `docs(gh): update the skills for the C1a agent path` (`e442c4b0`) |
 
 ### T1 detail — `docs/conventions/github-cli-standard.md`
 
@@ -235,6 +236,75 @@ Never `.`, never the repo root, never absolute paths. T4, T5, T7, T8 are inline
 - Engram: #530 (GH_CONFIG_DIR), #647 (gh auth saga, gh-ops), #646/#640 (notifications classic-PAT poller), #840/#855 (Forgejo token broker twin), #458/ADR-075 (no GitHub MCP).
 
 ## Log
+
+### L14 (T9 — C1a: the agent gets its own credential, and stops reading the keyring)
+The human decided four things, and they are now implemented in this branch:
+**(1)** the agent's issue-filer credential lives in OpenBao; **(2)** the
+Forgejo PAT that `tea` uses moves to OpenBao too; **(3)** the vault's D-Bus
+exposure and access-confirmation policy are NOT changed; **(4)** the minimal
+scope for C1a is to be verified.
+
+**The hole the decision exposed.** The standard said C1 was both "the
+human's daily use" AND "issues on external repos", while the keyring holds
+one credential per (host, account). "The agent uses C1" was therefore
+literally "the agent uses the human's token" — which is exactly why the
+agent ended up in the keyring, and why every `gh` command popped the
+KeePassXC access dialog.
+
+**What shipped**
+
+| Change | Commit |
+| :--- | :--- |
+| harness: `--credential c1a\|c3` materialises the agent credential from OpenBao and hands it to the child process as `GH_TOKEN`, agent profile forced; new `run` subcommand; `gh:agent` mise task; `bao` pinned | `2ac1d2d6` |
+| standard: class **C1a**, the "material lives by failure domain, not by product" rule, and the rule that the agent path never reads the keyring | `b4aafb3e` |
+| runbook: C1a provisioning, where it lands, verification, rotation, and the **OPEN** scope-verification probe | `8fda3f75` |
+| ADR-085 amended (C1a, failure domain, the accepted costs) + INDEX row | `d2a40e34` |
+| skills `gh-core` / `gh-issues` / `gh-notifications` updated for the C1a path | `e442c4b0` |
+
+**Verified** (with a stub `bao`, so no real credential was involved): the
+credential materialises and the child process sees it; the value never
+appears in stdout, stderr or argv; three failure paths exit 2 with an
+actionable message (OpenBao unreachable, property absent, an env token
+already set). `shellcheck` green; skill frontmatter parses; `check-adr.sh`
+PASS 6/6.
+
+**Bug found and fixed by the test**: the wrapper read the subcommand before
+scanning global flags, so `--credential c1a whoami` was parsed as a
+subcommand named `--credential`. Global flags now work before or after the
+subcommand.
+
+**Still open, and it is a human step**
+
+1. **C1a's scope is unproven.** GitHub's scope table does not enumerate
+   "issues" under any scope: `repo` is "full access to public and private
+   repositories", `public_repo` is "limits access to public repositories",
+   and a token with no scope gets "read-only access to public information".
+   The REST docs only say "any user with pull access to a repository can
+   create an issue". So `public_repo` is the **candidate** narrowest scope,
+   not a fact. The probe (mint a throwaway `public_repo`-only PAT, create and
+   close a test issue in `octocat/hello-world`, read
+   `X-Accepted-Oauth-Scopes` on a 403) is written in the runbook. The
+   architecture does not depend on the outcome: the scope is one property
+   value, not a structural decision.
+2. **The host record does not exist yet.** `secret/data/host/agent/gh` with
+   `github_issue_filer_token` and `github_notifications_token` must be
+   written in OpenBao. The host-plane record is deliberately NOT a
+   `k8s/<ns>/<app>` payload: the secret payload contract governs projections
+   into Kubernetes, and host-plane material is a different shape. It lands
+   with `feat/secrets-payload-contract`, which does not exist on `main` yet —
+   same dependency as T6b.
+3. **The Forgejo PAT migration (decision 2) is not implemented here.** It
+   belongs to the `tea` lane (`.opencode/skills/tea-core` → now
+   `.agents/skills/tea-core`), and to the `forgejo` side of the payload
+   contract. It is recorded here so it is not lost.
+
+**The vault stays as it is (decision 3).** The pop-up disappears from the
+agent path because the agent stops reading the keyring — not because the
+vault was opened up. The human's own interactive `gh` still reads C1 from the
+keyring, so **the human's `gh` still pops the dialog per command**; that is
+the accepted cost of keeping the confirmation policy intact. A human-side
+mitigation (materialise C1 once per operation through the same OpenBao path)
+is available and cheap, but it was not authorised here.
 
 ### L13 (Pending cross-repo decision: the KeePassXC access-confirmation policy)
 A host-level problem surfaced while exercising the harness: every `gh`

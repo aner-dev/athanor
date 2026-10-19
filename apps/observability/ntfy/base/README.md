@@ -57,10 +57,16 @@ Identities (declared in `NTFY_AUTH_*`, authoritative table in
 metric topics), `phone` (`ro` on all four), `aner` (admin, CLI only). The phone
 token is issued out-of-band and never stored in Git.
 
-Users, ACLs and tokens are provisioned **declaratively** through upstream's
-`NTFY_AUTH_*` startup sync (env, comma-separated) — not a CLI init Job and not
-`base/server.yaml`, which ships as the plaintext `ntfy-config` ConfigMap.
-Removals delete on restart.
+Users, ACLs and the **producer** tokens are provisioned **declaratively**
+through upstream's `NTFY_AUTH_*` startup sync (env, comma-separated) — not a
+CLI init Job and not `base/server.yaml`, which ships as the plaintext
+`ntfy-config` ConfigMap. The sync reconciles only what it provisioned:
+declarative entries removed from the config are deleted on restart, while the
+CLI-issued `phone` token is not provisioned and is left untouched (it lives in
+`user.db` on the PVC). It is destroyed when the `phone` user is removed
+from `NTFY_AUTH_USERS`, when the auth DB/PVC is lost, or on rotation; re-issue
+it with `ntfy token add phone` and re-enter it in the app after any of those
+events.
 
 **Why SOPS and not ExternalSecrets:** the alerting plane was frozen on this
 question until ADR-071 was accepted with Option A, which re-affirms ADR-029,
@@ -81,7 +87,7 @@ ntfy runs **three** stores, and only one of them is covered by S3:
 | Store | Path | Content | Persistence |
 | :--- | :--- | :--- | :--- |
 | Message cache | `/var/cache/ntfy/cache.db` (`server.yaml:18`) | Last 12h of messages (`:21`) | PVC |
-| Auth DB | `/var/lib/ntfy/user.db` (`server.yaml:25`) | Users, ACLs, tokens | PVC (reconstructible from SOPS) |
+| Auth DB | `/var/lib/ntfy/user.db` (`server.yaml:25`) | Users, ACLs, tokens | PVC (reconstructible from SOPS except the out-of-band `phone` token, which is re-issued) |
 | Attachment blobs | `attachment-cache-dir` | **Disabled** (`server.yaml:69-83`) | n/a |
 
 Both live on one dedicated 2Gi `local-path-retain` PVC named

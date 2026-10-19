@@ -44,11 +44,14 @@ anonymous window and none is hardcoded.
 | `phone` | user | `ro` on all four topics |
 | anonymous | — | no permissions |
 
-Provisioning is **declarative**: users, ACLs and tokens arrive through the
-upstream `NTFY_AUTH_USERS` / `NTFY_AUTH_ACCESS` / `NTFY_AUTH_TOKENS` startup
-sync, injected as env from the SOPS-encrypted `ntfy-server-auth` Secret
-(`helm-release.yaml:104-119`). Removals delete on restart. `server.yaml` ships
-as the plaintext `ntfy-config` ConfigMap and carries **zero** secret material.
+Provisioning is **declarative**: users, ACLs and the **producer** tokens
+arrive through the upstream `NTFY_AUTH_USERS` / `NTFY_AUTH_ACCESS` /
+`NTFY_AUTH_TOKENS` startup sync, injected as env from the SOPS-encrypted
+`ntfy-server-auth` Secret (`helm-release.yaml:104-119`). The sync reconciles
+only the entries it provisioned: removing one from the config deletes it on the
+next restart, while a CLI-issued token (the `phone` one, §3) is not provisioned
+and is left untouched. `server.yaml` ships as the plaintext `ntfy-config`
+ConfigMap and carries **zero** secret material.
 
 ### The standard
 
@@ -91,9 +94,20 @@ ExternalSecret norm (ADR-078).
 | `ntfy-server-auth` | `ntfy` | `NTFY_AUTH_USERS` / `_ACCESS` / `_TOKENS` | HelmRelease env (`helm-release.yaml:104-119`) |
 
 The `phone` token is **not** stored in Git: subscriber credentials are issued
-out-of-band with `ntfy token add phone` and entered into the native app. The
-server `/metrics` endpoint is anonymous by design (verified live 2026-10-19:
-anonymous `200`, unknown Bearer `401`), so no metrics credential exists.
+out-of-band with `ntfy token add phone` (a non-provisioned token) and entered
+into the native app.
+
+**Restart and loss behaviour.** The startup sync reconciles only *provisioned*
+tokens — upstream's `user.Manager.maybeProvisionUsersAccessAndTokens` →
+`maybeProvisionTokens` enumerates provisioned tokens only — so the CLI-issued
+`phone` token is **not** deleted on a pod restart; it lives in `user.db` on the
+`ntfy-data-pvc`. It *is* destroyed when the `phone` user is removed from
+`NTFY_AUTH_USERS` (removing a provisioned user deletes its tokens), when the
+auth DB/PVC is lost or recreated, or when the token is rotated (see §5).
+Re-issue it with `ntfy token add phone` and re-enter it in the app after any of
+those events. The server `/metrics` endpoint is anonymous by design (verified
+live 2026-10-19: anonymous `200`, unknown Bearer `401`), so no metrics
+credential exists.
 
 ## 4. Adding a topic (runbook)
 
@@ -112,9 +126,13 @@ anonymous `200`, unknown Bearer `401`), so no metrics credential exists.
    `apps/observability/ntfy/base/README.md`. A topic is not real until both
    rows exist.
 5. **Subscribe the phone** with the `phone` credentials, out-of-band. The
-   device token is never committed.
+   device token is never committed; it is CLI-issued (non-provisioned) and
+   therefore survives restarts — see §3 for the re-issue triggers.
 6. **Prove it** with a forced alert: exactly one message on the new topic, and
    `hubble observe --verdict DROPPED` shows no drop on the producer→ntfy edge.
+   The Hubble relay is currently unavailable (open dependency, Finding 3 in
+   `odd/tasks/fix-alerts-pipeline.md`), so record the drop check as pending
+   until it is restored.
 7. **Reconcile** `05-apps` (server ACL) first, then the producer layer
    (`02-controllers-core` for Flux, `03-controllers-extended` for VM), and
    record the evidence.
@@ -141,8 +159,10 @@ or chat.
    user/token, so a stale device token stops receiving until updated. The
    `phone` user is `ro` on the four topics; issue its token with
    `ntfy token add phone` and never commit it.
-6. Confirm no plaintext token leaked: the repo secret scan stays clean and a
-   scan for the ntfy token marker returns 0 hits outside `*.sops.yaml`.
+6. Confirm no plaintext token leaked: the repo secret scan stays clean and
+   `rg -n 'tk_[A-Za-z0-9_-]{29}' --glob '!*.sops.yaml' .` returns 0 hits (the
+   full 32-character token form, so the short `tk_…` placeholder does not
+   match).
 
 ## Checklist
 

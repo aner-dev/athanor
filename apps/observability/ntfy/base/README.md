@@ -240,9 +240,17 @@ kubectl apply --dry-run=server -f <rendered CNP>             # L4 server
 - L3: sole failure is the known SOPS-envelope artifact on
   `Secret/ntfy-server-auth` (decrypted render validates clean).
 - Live: pod Running, HelmRelease `Ready=True` (revision v4), `/v1/health`
-  healthy, scrape `job=ntfy` up, probe `job=blackbox-ntfy` up,
-  notification-controller dispatches with zero post-fix failures, and
-  `athanor-flux` holds delivered messages.
+  healthy, scrape `job=ntfy` up, notification-controller dispatches with
+  zero post-fix failures, and `athanor-flux` holds delivered messages.
+- Blackbox probe (T10.4, 2026-10-19): the probe was `probe_success 0` because
+  the pod lacked `athanor.io/scrape-target`; `blackbox-cnp` egress selects the
+  destination pod by that label (ADR-042) while `ccnp-metrics-target-ingress`
+  already admits the blackbox pod. The pod template now carries
+  `athanor.io/scrape-target: "pod"` (`helm-release.yaml`,
+  `defaultPodOptions.labels`). Live-proven with a temporary pod label:
+  `probe_success 1` / HTTP 200 for `http://ntfy.ntfy.svc:8080/`; `0` with the
+  label removed after identity recalculation. The manifest fix reverts with
+  Flux until this branch merges.
 - VM alert lane end-to-end: `vmalertmanager` reaches ntfy after the egress
   lane landed; all three topics receive their webhook and a resolved
   notification is delivered (`send_resolved: true`). Note the operator inlines
@@ -260,6 +268,7 @@ kubectl apply --dry-run=server -f <rendered CNP>             # L4 server
    `helm-release.yaml:49-50`).
 4. `frigate+ntfy` integration: BLOCKED until security cameras exist; reuses
    the storage reopen shape above.
-5. Durable activation of the VM lane waits for this branch to merge: Flux
-   reconciles `layer-03-controllers-extended` from `main` every 15m, so the
-   hand-applied egress lane and receiver auth revert until then.
+5. Durable activation of the VM lane and the blackbox pod label waits for this
+   branch to merge: Flux reconciles `layer-02`/`layer-03`/`layer-05` from `main`
+   every 15m, so the hand-applied egress lane, receiver auth and the
+   `scrape-target` pod label revert until then.

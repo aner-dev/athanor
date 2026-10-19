@@ -74,6 +74,11 @@ checksum = "sha256:aa25cd2542614051573008ed18adb7d697fd78e4b0345db83d1650cdaf449
 url = "https://github.com/cilium/cilium-cli/releases/download/v0.19.2/cilium-linux-amd64.tar.gz"
 url_api = "https://api.github.com/repos/cilium/cilium-cli/releases/assets/362290189"
 
+[[tools."aqua:cli/cli"]]
+version = "2.102.0"
+backend = "aqua:cli/cli"
+specifiers = ["2.102.0"]
+
 [[tools."aqua:gitea.com/gitea/tea"]]
 version = "0.16.0"
 backend = "aqua:gitea.com/gitea/tea"

@@ -54,8 +54,24 @@ expect_contains "target-keys: flags the missing key" "target-keys" "${out}"
 
 out="$(run_audit --contract "${FIXTURES}/audit-contract-multi.yaml" --manifests "${FIXTURES}/audit-manifests.yaml")"
 status=$?
-expect_status "missing-manifest: warning only" 0 "${status}"
+expect_status "missing-manifest: allowlisted stays a warning" 0 "${status}"
 expect_contains "missing-manifest: names the warning" "WARN missing-manifest" "${out}"
+
+# The allowlist is the only escape: an id that is not listed is an error.
+out="$(run_audit --contract "${FIXTURES}/audit-contract.yaml" --allowlist "${FIXTURES}/audit-allowlist.yaml" --manifests "${FIXTURES}/audit-manifests.yaml" --manifests "${FIXTURES}/audit-manifests-uncontracted.yaml")"
+status=$?
+expect_status "allowlist: uncontracted manifest outside the allowlist fails" 1 "${status}"
+expect_contains "allowlist: escalates unknown-manifest" "ERROR unknown-manifest" "${out}"
+
+out="$(run_audit --contract "${FIXTURES}/audit-contract.yaml" --allowlist "${FIXTURES}/audit-allowlist.yaml" --manifests "${FIXTURES}/audit-manifests.yaml" --manifests "${FIXTURES}/audit-manifests-allowlisted.yaml")"
+status=$?
+expect_status "allowlist: allowlisted manifest still passes" 0 "${status}"
+expect_contains "allowlist: keeps the warning" "WARN unknown-manifest" "${out}"
+
+out="$(run_audit --contract "${FIXTURES}/audit-contract-multi.yaml" --allowlist "${FIXTURES}/audit-allowlist.yaml" --manifests "${FIXTURES}/audit-manifests.yaml")"
+status=$?
+expect_status "allowlist: missing manifest outside the allowlist fails" 1 "${status}"
+expect_contains "allowlist: escalates missing-manifest" "ERROR missing-manifest" "${out}"
 
 reach="${TMP}/reach"
 mkdir -p "${reach}"

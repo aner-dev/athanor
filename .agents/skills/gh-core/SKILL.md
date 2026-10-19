@@ -96,7 +96,7 @@ GitHub App cannot, and a fine-grained PAT is bound to repos you own.
 
 | Class | Credential | Use it for | Where it lives |
 |---|---|---|---|
-| **C1** | OAuth (`gh auth login`) | daily interactive use; issues on **external** repos | credential store (keyring) |
+| **C1** | OAuth (`gh auth login`, browser flow); a classic PAT with `repo` is the accepted fallback when no browser is reachable | daily interactive use; issues on **external** repos | credential store (keyring) |
 | **C2** | GitHub App installation token | automation on our own repos: labels, releases, PR automation, mirror metadata | OpenBao → env, ~1h, auto-rotated |
 | **C3** | classic PAT, `notifications` scope **only** | the Notifications API (fine-grained gets a documented 403) | OpenBao → env, 90d + expiry-header check |
 
@@ -105,6 +105,19 @@ repos and cannot read a user's notifications. The broad classic PAT is
 retired to the C3 scope only and MUST NOT be a daily driver.
 
 `GH_TOKEN` takes precedence over `GITHUB_TOKEN`; set exactly one.
+
+**The keyring holds ONE credential per (host, account).** `gh` writes it as
+`keyring.Set("gh:<host>", username, token)`, so a second login for the same
+account on the same host OVERWRITES the first: the human profile would start
+acting with the agent's narrow token. The agent credential therefore does
+NOT go in the keyring — it goes to OpenBao and reaches the process as an
+env var, or into the agent profile with `--insecure-storage`. `gh auth switch`
+handles multiple *accounts* per host; it does not give one account two live
+tokens.
+
+**Which credential is in hand?** `gh auth status` prints a `Token scopes:`
+line for classic tokens and nothing for fine-grained ones. Scope names are
+not secrets and are the cheapest way to tell C1 from C3 at a glance.
 
 ## `gh api` — the universal escape hatch
 

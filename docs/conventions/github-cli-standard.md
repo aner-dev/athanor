@@ -65,7 +65,7 @@ classic PAT is the root debt this standard retires.
 
 | Class | Credential | Role | Storage | TTL |
 | :--- | :--- | :--- | :--- | :--- |
-| **C1 human** | OAuth (`gh auth login`) | daily interactive use; issues on **external** repos (a GitHub App is not installed there) | credential store (keyring) | native rotation |
+| **C1 human** | OAuth (`gh auth login`, browser flow) — a classic PAT with `repo` is the accepted fallback when no browser is reachable | daily interactive use; issues on **external** repos (a GitHub App is not installed there) | credential store (keyring) | native rotation |
 | **C2 machine** | **GitHub App** installation token | automation on own repos: labels, releases, PR automation, mirror metadata | OpenBao → env | ~1h, auto-rotated |
 | **C3 exception** | classic PAT, `notifications` scope **only** | Notifications API (fine-grained returns a documented 403; diagnosed by the `github_pat_` vs `ghp_` prefix) | OpenBao → env | 90d + expiry-header check |
 
@@ -77,6 +77,32 @@ classic PAT respectively.
 The broad classic PAT that was previously exported as `GH_TOKEN` is **retired
 to the C3 scope only**. Using a broad classic PAT as a daily driver is
 forbidden.
+
+### The keyring holds ONE credential per (host, account)
+
+`gh` stores a keyring token under `(service "gh:<host>", account)` — upstream
+`keyring.Set(keyringServiceName(hostname), username, token)`. A second
+`gh auth login` for the **same account on the same host** therefore
+**overwrites** the first credential in the keyring, and the human profile
+would silently start acting with the agent's narrow token.
+
+Consequences for this repo:
+
+- The agent credential MUST NOT live in the keyring. It goes to OpenBao and
+  reaches the process as an env var (the canonical path), or into the agent
+  profile with `gh auth login --with-token --insecure-storage` (token in
+  `~/.config/gh-agent/hosts.yml`, mode 0600) when a file-backed credential is
+  needed.
+- C1 and C3 MUST NOT be the same account in the same store. `gh auth switch`
+  and the `users:` map in `hosts.yml` handle multiple *accounts* per host;
+  they do NOT give one account two live tokens.
+- Upstream sharp edges to remember: a keychain lookup can ignore the account
+  field (cli/cli#12885) and `gh auth token --secure-storage` can return the
+  globally active keyring token (cli/cli#14370). Neither is a reason to use
+  `gh auth token` — that command is forbidden here anyway.
+- `gh auth status` prints a `Token scopes:` line. Scope names are not
+  secrets and are the cheapest way to verify WHICH class a credential is:
+  a classic PAT lists them, a fine-grained token lists nothing.
 
 ### Use case → class
 

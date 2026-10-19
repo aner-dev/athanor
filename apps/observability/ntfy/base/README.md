@@ -47,9 +47,15 @@ plane, ADR-071 Option A for this pipeline):
 
 | Secret | Namespace | Shape | Consumer |
 | :--- | :--- | :--- | :--- |
-| `ntfy-auth` | `flux-system` | `headers: Authorization: Bearer <access-token>` | Flux Provider `secretRef` (`flux-ntfy-alerts.yaml:9-10`) |
-| `ntfy-webhook-auth` | `victoriametrics` | `token` (bearer) | Receiver `http_config.bearer_token_secret` (`alerts-manager-ntfy.yaml:37`) |
-| `ntfy-server-auth` | `ntfy` | `NTFY_AUTH_USERS` / `_ACCESS` / `_TOKENS` + `metrics-bearer-token` | HelmRelease env (`helm-release.yaml:107-117`) and the scrape (`scrape-service.yaml:20-24`) |
+| `ntfy-auth` | `flux-system` | `headers: Authorization: Bearer <access-token>` | Flux Provider `secretRef` (`flux-ntfy-alerts.yaml:9-10`), token of `flux-producer` |
+| `ntfy-webhook-auth` | `victoriametrics` | `token` (bearer) | Receiver `http_config.bearer_token_secret` (`alerts-manager-ntfy.yaml:37`), token of `vma-producer` |
+| `ntfy-server-auth` | `ntfy` | `NTFY_AUTH_USERS` / `_ACCESS` / `_TOKENS` | HelmRelease env (`helm-release.yaml:104-119`) |
+
+Identities (declared in `NTFY_AUTH_*`, authoritative table in
+[the convention](../../../../docs/conventions/ntfy-topics-and-auth.md)):
+`flux-producer` (`wo` on `athanor-flux`), `vma-producer` (`wo` on the three
+metric topics), `phone` (`ro` on all four), `aner` (admin, CLI only). The phone
+token is issued out-of-band and never stored in Git.
 
 Users, ACLs and tokens are provisioned **declaratively** through upstream's
 `NTFY_AUTH_*` startup sync (env, comma-separated) — not a CLI init Job and not
@@ -182,9 +188,10 @@ number.
 | iPhone | ntfy from the App Store | Only option — no self-hosted alternative exists. |
 
 Setup: subscribe all **5** topics (4 self-hosted + the ntfy.sh watcher topic)
-with the T2c credentials; configure ≥4 Android notification channels, with
-priority-5 urgent alerts mapped to DND-override. Proof of the instant path is a
-forced alert received with the **screen off** (doze), not a foreground test.
+with the `phone` credentials (issued out-of-band); configure ≥4 Android
+notification channels, with priority-5 urgent alerts mapped to DND-override.
+Proof of the instant path is a forced alert received with the **screen off**
+(doze), not a foreground test.
 
 **Status: PENDING (human step).** Device registration, tailnet reachability and
 the doze proof require the owner's phone.
@@ -200,13 +207,16 @@ plane, never to the in-cluster sink.
 
 ## Topics and owners
 
-| Topic | Plane | Producer | Owner |
+| Topic | Plane | Producer | Producer identity |
 | :--- | :--- | :--- | :--- |
-| `athanor-flux` | in-cluster | Flux notification-controller | `aner` |
-| `athanor-critical` | in-cluster | vmalertmanager (severity=critical) | `aner` |
-| `athanor-system` | in-cluster | vmalertmanager (infra/security/networking/storage) | `aner` |
-| `athanor-services` | in-cluster | vmalertmanager (apps) | `aner` |
-| ntfy.sh watcher topic | external | workstation cron watchers | `aner` |
+| `athanor-flux` | in-cluster | Flux notification-controller | `flux-producer` |
+| `athanor-critical` | in-cluster | vmalertmanager (severity=critical) | `vma-producer` |
+| `athanor-system` | in-cluster | vmalertmanager (infra/security/networking/storage) | `vma-producer` |
+| `athanor-services` | in-cluster | vmalertmanager (apps) | `vma-producer` |
+| ntfy.sh watcher topic | external | workstation cron watchers | runtime config (`aner`) |
+
+Subscriber: `phone` (`ro` on the four self-hosted topics). Admin `aner` is
+CLI-only.
 
 Routing table source of truth: `docs/guides/observability-stack.md` (not
 redesigned here). Receiver definitions: `alerts-manager-ntfy.yaml:29-56`.
@@ -241,10 +251,10 @@ kubectl apply --dry-run=server -f <rendered CNP>             # L4 server
 
 ## Open items
 
-1. **Rotate the shared producer bearer.** The operator's generated config
-   Secret surfaces the token in plaintext during inspection; the value was
-   captured in a local tool output on 2026-10-18. Treat it as disclosed: rotate
-   it in both SOPS Secrets and update the phone credential out-of-band.
+1. **Rotated (2026-10-19, T10.0).** The shared `alerting` bearer disclosed on
+   2026-10-18 is gone: the user was deleted, its token replaced by
+   `flux-producer` and `vma-producer` tokens, and both SOPS consumer Secrets
+   were re-encrypted. The phone must switch to the `phone` user out-of-band.
 2. Phone registration and the doze proof (human step, see above).
 3. Image digest pin for the ntfy image (tag-only today,
    `helm-release.yaml:49-50`).

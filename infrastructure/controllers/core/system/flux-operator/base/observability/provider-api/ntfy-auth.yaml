@@ -9,7 +9,7 @@ stringData:
     #ENC[AES256_GCM,data:xRR1P5vfX9ChYcVXhoR1lC9ol86LJWPrF4iONtpIS0GPLSbRrem4PrM+keIcRXDqjT8YvHifGgj9AQAcFznLeL6v7HTTWA==,iv:+qn8UuaVJkn+u3AUhqMYYgQFOLkUPLRvbp6JRcnfQ1w=,tag:03ZDGtGDl9i4JrnxTMLgVw==,type:comment]
     #ENC[AES256_GCM,data:uAeaXxtd/e8DZmHMkwwru3h/HGaa94irgEe3BrMBEbjd8Bo8ynZZAFp6RdhEcM3Nqorcd8Sn91N4+QAzCjzGzN1IPnQBz7sJ2w==,iv:s5yJLWOPns2nVhdJJhL/9REnohZ+kzI5UlwZI8zl8UA=,tag:kKmDjZHntANwe7oxLqSY/g==,type:comment]
     #ENC[AES256_GCM,data:/4KwicNPLY9YVKqoYUxnw4zJFnLjlWnvQs1hyE+n6JLJRSWNLf3J+gNgtaGeQzBnCpOmU0Dp6MDeB+gYO04qXUpbvGH9SOv5DPVdclA=,iv:u2QzjuZwtwaDkl6u1hV7WRauXWV0Ix2yYiqDkTXEf/I=,tag:CFMQk+ke0avPvIctjs6sGQ==,type:comment]
-    headers: ENC[AES256_GCM,data:xih0z07D714gTUEFaTpAM6ic51q2u1JVofIXWMRdsbc7YqxbxCZpqLBFhrxAw3Y1oxGpUeuV9w==,iv:cnKDG2ebm5KD5UU+tlVQ+UfNjCFTAoDMRJDneHMgABo=,tag:lO1a/PYKmSuSxMg9ZTDBuA==,type:str]
+    headers: ENC[AES256_GCM,data:Hgh+K/Cm/SC7smT95fZKosPy0Vlx1YDSegYwem+0KXA5AMqtwbcjBzLHE+v8qRpslgoLY7OL,iv:SnDfLXpltcabi1y5Aaq6KtndpKWUAvU1D1wE/QpLHJk=,tag:HrS04gKkQOq1nRS7UaGsQw==,type:str]
 sops:
     age:
         - recipient: age1q7jd7racnk2j9jpktgkvlvgyz2mdll424dd0prlzzc65q97lzsvqv9q74l
@@ -39,7 +39,7 @@ sops:
             MzVlTUF4bEdLK251MGlXbnliMzN0RTAKGCK2qCZQE/8vhXqANkbr9LxQpMr0q3by
             9xT2ZLInhHVd1HuKT6B0tnRw1t+ma3n1UupeJZmnHCB1fisiwKz0Ig==
             -----END AGE ENCRYPTED FILE-----
-    lastmodified: "2026-10-16T20:42:04Z"
-    mac: ENC[AES256_GCM,data:oKofNNhPKp/rZWdDywdKelu8PmKRfUZODtQH/77lQTNEHKaZ3vkkGHyBLNmBhNi2glcUgjDL7Ys+2NvQIddTxcUpQl9TbOYJqPj9FiehvcJQ4PKrGzFeT3pNOET9loqJGzJ/hnhXg7ES/syrxVqvTBMgpawBUJMH7gFTfNzq0UM=,iv:4wvDiCE65DTTAhlxOFchgnqaWD77+96DhPW66cPuovA=,tag:0r4/hgBGPVk03dlGo+yr4w==,type:str]
+    lastmodified: "2026-10-19T13:08:51Z"
+    mac: ENC[AES256_GCM,data:ay5XuT/Zm8Gda+k2aTz3XBXUhuk/zeuxzHrjVKc3b+AjTDV25s9C6DWAQnec9oN3/LvFZHLB6Mr+sy7uknuY2wFO428FBeu3ObCDmJtw2u0o76EnMVQqFrys+5lWNVRGWEvP9f7UqGr84FRMr0r4ef46npCWu2yWYL+fvm5DWq8=,iv:R9nbR10XV+foveySynH+FnQBodURL6mg30/EI0gMs50=,tag:gCXRynjmXeJDb165mb8Akw==,type:str]
     encrypted_regex: ^(data|stringData)$
     version: 3.12.2

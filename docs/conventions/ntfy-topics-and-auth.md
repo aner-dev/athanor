@@ -38,8 +38,10 @@ anonymous window and none is hardcoded.
 
 | Actor | Role | ACL |
 | :--- | :--- | :--- |
-| `aner` | admin | all topics (phone subscriber + CLI operations) |
-| `alerting` | user | `rw` on `athanor-critical`, `athanor-system`, `athanor-services`, `athanor-flux` |
+| `aner` | admin | all topics (CLI and phone administration only) |
+| `flux-producer` | user | `wo` on `athanor-flux` |
+| `vma-producer` | user | `wo` on `athanor-critical`, `athanor-system`, `athanor-services` |
+| `phone` | user | `ro` on all four topics |
 | anonymous | — | no permissions |
 
 Provisioning is **declarative**: users, ACLs and tokens arrive through the
@@ -62,14 +64,18 @@ as the plaintext `ntfy-config` ConfigMap and carries **zero** secret material.
    *user* is the real scope, so a leaked producer token can publish but cannot
    subscribe to the phone's history.
 
-### Current deviation (debt, not the standard)
+### Deviation history (resolved 2026-10-19)
 
 `feat/ntfy` shipped a single `alerting` user shared by **both** producers
-(Flux `notification-controller` and `vmalertmanager`), and the phone reads as
-`aner` (admin). This violates rules 5–6. It is recorded here rather than
-silently redefined: the target is per-producer users; splitting users is a
-later change that does not touch topics, receivers, or the CNP lanes. Live
-state verified 2026-10-18 with `ntfy user list` / `ntfy access`.
+(Flux `notification-controller` and `vmalertmanager`), with the phone reading
+as `aner` (admin). That violated rules 5–6 and was recorded as debt instead of
+being silently redefined.
+
+The deviation is **closed**: the leaked shared bearer was rotated, the
+`alerting` identity was deleted, and the declared model is now one `wo` user
+per producer plus a distinct `ro` subscriber (`flux-producer`, `vma-producer`,
+`phone`; admin remains `aner`). No producer or subscriber uses the admin
+identity. Change owned by T10.0 of `odd/tasks/fix-alerts-pipeline.md`.
 
 ## 3. Credentials
 
@@ -80,11 +86,16 @@ ExternalSecret norm (ADR-078).
 
 | Secret | Namespace | Shape | Consumer |
 | :--- | :--- | :--- | :--- |
-| `ntfy-auth` | `flux-system` | `headers: Authorization: Bearer <access-token>` | Flux Provider `secretRef` (`flux-ntfy-alerts.yaml:9-10`) |
-| `ntfy-webhook-auth` | `victoriametrics` | `token` (bearer) | Receiver `http_config.bearer_token_secret` (`alerts-manager-ntfy.yaml:37-39`) |
-| `ntfy-server-auth` | `ntfy` | `NTFY_AUTH_USERS` / `_ACCESS` / `_TOKENS` + `metrics-bearer-token` | HelmRelease env (`helm-release.yaml:104-119`) and the metrics scrape |
+| `ntfy-auth` | `flux-system` | `headers: Authorization: Bearer <access-token>` | Flux Provider `secretRef` (`flux-ntfy-alerts.yaml:9-10`); token belongs to `flux-producer` |
+| `ntfy-webhook-auth` | `victoriametrics` | `token` (bearer) | Receiver `http_config.bearer_token_secret` (`alerts-manager-ntfy.yaml:37-39`); token belongs to `vma-producer` |
+| `ntfy-server-auth` | `ntfy` | `NTFY_AUTH_USERS` / `_ACCESS` / `_TOKENS` | HelmRelease env (`helm-release.yaml:104-119`) |
 
-## 4. Rotation runbook
+The `phone` token is **not** stored in Git: subscriber credentials are issued
+out-of-band with `ntfy token add phone` and entered into the native app. The
+server `/metrics` endpoint is anonymous by design (verified live 2026-10-19:
+anonymous `200`, unknown Bearer `401`), so no metrics credential exists.
+
+## 5. Rotation runbook
 
 A rotated token is re-encrypted with `sops` and reconciled — never edited in a
 live database by hand, and never printed into a terminal, commit message, doc,
@@ -93,16 +104,19 @@ or chat.
 1. **Issue** a token for the owning user:
    `kubectl -n ntfy exec <pod> -- ntfy token add <user>` (or `ntfy user add`
    first for a new producer). Capture the value into a SOPS edit directly; do
-   not echo it.
+   not echo it. The value must be a 32-character `tk_…` string.
 2. **Record** it in the server plane: `sops set` the `NTFY_AUTH_TOKENS` entry
    of `apps/observability/ntfy/base/security/ntfy-server-auth.yaml`
    (`sops set` / `--value-stdin`; the plaintext never reaches stdout).
 3. **Update the consumer** Secret that carries the same token:
-   `ntfy-auth` (`flux-system`) or `ntfy-webhook-auth` (`victoriametrics`).
-4. **Reconcile** the layers (`05-applications` then `02-controllers-core` /
+   `ntfy-auth` (`flux-system`, `flux-producer`) or `ntfy-webhook-auth`
+   (`victoriametrics`, `vma-producer`).
+4. **Reconcile** the layers (`05-apps` then `02-controllers-core` /
    `03-controllers-extended`) and prove delivery with a forced alert.
 5. **Rotate the phone credential** out-of-band; the native app stores
-   user/token, so a stale device token stops receiving until updated.
+   user/token, so a stale device token stops receiving until updated. The
+   `phone` user is `ro` on the four topics; issue its token with
+   `ntfy token add phone` and never commit it.
 6. Confirm no plaintext token leaked: the repo secret scan stays clean and a
    scan for the ntfy token marker returns 0 hits outside `*.sops.yaml`.
 
@@ -112,4 +126,4 @@ or chat.
 - [ ] I know why severity lives in the URL and not in the topic name.
 - [ ] I know which Secret carries each producer's credential.
 - [ ] I can rotate a token without printing it.
-- [ ] I know the per-producer-user standard and its current deviation.
+- [ ] I know the per-producer-user standard and that the shared-user deviation is closed.

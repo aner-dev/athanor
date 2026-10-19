@@ -1,8 +1,8 @@
 # ODD Task: GitHub CLI harness — 100% CLI, agent-first, credential classes
 
 **Feature:** `gh-cli-harness`
-**Branch:** `feat/gh-cli-harness` (human provides the worktree; branch from `main`)
-**Status:** Active — T1–T3 authorized; T4–T8 planned
+**Branch:** `feat/gh-cli-harness` — the human creates the worktree (`wt switch --create feat/gh-cli-harness`) from `main` at or after this file's commit; execution happens in a fresh session inside it.
+**Status:** Planned — executable plan, not yet implemented
 **Author:** aner
 
 ## Objective
@@ -30,65 +30,208 @@ one normative document plus executable skills.
   'pequeño fix o workaround'."
 - **S4:** "Unificar en .agents/skills/."
 
-## Decision (mechanics — owned by the agent, per S2)
+## Framing (load-bearing)
 
-GitHub is not an origin: it is portfolio showcase + upstream issue tracker +
-notification source. Credentials split by blast radius, never one broad token:
+GitHub is **not** an origin in this repo. Verified in-repo:
+
+- `git remote -v`: `forgejo` is canonical (SSH, `forgejo.athanor.local:2222`);
+  `github` (`aner/homelab`), `github-backup` (`aner-dev/homelab`) and `origin`
+  (Codeberg) are mirrors/backups.
+- `docs/guides/ci/renovate-bot-rationale.md:7-27`: canonical remote is `forgejo`,
+  CI lives in `.forgejo/workflows/`, no `.github/workflows`; Dependabot is
+  "optional for github mirror only".
+
+Therefore the three roles GitHub serves here are: **portfolio showcase**,
+**upstream issue tracker**, **notification source**. The harness is scoped to
+those, and must never push feature work or open PRs against a mirror.
+
+## Decision (credential mechanics — owned by the agent, per S2)
+
+One broad classic PAT is the root debt. Split by blast radius:
 
 | Class | Credential | Role | Storage | TTL |
 | :--- | :--- | :--- | :--- | :--- |
-| C1 human | OAuth (`gh auth login`) | daily use, issues on external repos (an App is not installed there) | credential store | native rotation |
-| C2 machine | GitHub App installation token | automation on own repos (labels, releases, PR, mirror metadata) | OpenBao → env | ~1h auto-rotated |
-| C3 exception | classic PAT, `notifications` scope ONLY | Notifications API (fine-grained returns a documented 403) | OpenBao → env | 90d + expiry-header check |
+| **C1 human** | OAuth (`gh auth login`) | daily interactive use; issues on **external** repos (a GitHub App is not installed there) | credential store (keyring) | native rotation |
+| **C2 machine** | **GitHub App** installation token | automation on own repos: labels, releases, PR automation, mirror metadata | OpenBao → env | ~1h, auto-rotated |
+| **C3 exception** | classic PAT, `notifications` scope **only** | Notifications API (fine-grained returns a documented 403; diagnosed by `github_pat_` vs `ghp_` prefix) | OpenBao → env | 90d + expiry-header check |
 
-A GitHub App cannot open issues on third-party repos nor read a user's
-notifications, so C1 and C3 are not redundant with C2. The current broad
-`GH_TOKEN` classic PAT is retired to C3 scope.
+Why C1 and C3 survive C2: a GitHub App **cannot** open issues on third-party
+repos and **cannot** read a user's notifications. The current broad `GH_TOKEN`
+classic PAT is retired to the C3 scope only.
+
+Official backing (researched 2026, sources in Log L4): `GH_TOKEN` >
+`GITHUB_TOKEN` precedence; `GH_CONFIG_DIR` isolates profiles; GitHub recommends
+fine-grained PATs over classic, classic only where fine-grained lacks the API;
+GitHub App for long-lived org automation; env-var tokens are visible in
+`/proc/<pid>/environ` and to child processes, weaker than the credential store;
+`gh auth token` prints the value and is forbidden.
+
+## Design
+
+### B. Profile isolation (the current footgun)
+
+- Canonical `GH_CONFIG_DIR=/home/aner/.config/gh` (Engram #530: the sandbox
+  overrides `XDG_CONFIG_HOME`, so bare `gh` sees zero logins).
+- A separate agent profile dir (`~/.config/gh-agent/`) with its own
+  `hosts.yml` so an agent token never sees the human login and vice versa.
+- Hard rules: never `gh auth token`; never `gh auth login --with-token` over the
+  human store; never hand-edit `hosts.yml`; never a token in argv/stdout/
+  transcripts/Engram.
+- `scripts/gh-harness.sh` mirrors the `scripts/tea-forgejo.sh` SSOT+PATH-shim
+  pattern, but with **no port-forward**: it fixes `GH_CONFIG_DIR`, validates
+  `GH_HOST`, redacts errors, and exposes high-level subcommands.
+
+### C. Core capability map (inventory for the standard)
+
+| Domain | Command | Use here |
+| :--- | :--- | :--- |
+| Issues | `gh issue create/list/comment/edit/close` | upstream tracker |
+| Notifications | `gh api notifications` (no native subcommand) | ntfy pipeline |
+| Repo/metadata | `gh repo view/edit`, `gh api` | portfolio description/topics |
+| Releases / Gists | `gh release`, `gh gist` | portfolio, snippets |
+| Search | `gh search issues/repos/code/prs` | upstream triage |
+| Actions | `gh run/workflow/cache/attestation` | only if mirror CI is ever enabled |
+| Security | `gh api dependabot|code-scanning|secret-scanning` | mirror hygiene |
+| Discussions | `gh api graphql` | community support |
+| Agent tasks | `gh agent-task create` (preview) | delegation |
+| **`gh api`** | universal escape hatch | everything not covered above |
+
+The harness does **not** wrap every command; it gives the pattern, guardrails,
+and `gh api` as the universal fallback.
+
+### D. Notifications → ntfy
+
+Already designed in the ntfy tracker (Engram #640/#646). Treat it as a
+**consumer** of the harness, not part of it: CronJob → `gh api notifications`
+with C3 → ntfy topic. To formalize: dedupe by `thread id` + `updated_at`, plus
+the token expiry-header check.
+
+### E. Issue standard (the explicit ask)
+
+`docs/conventions/github-issue-standard.md` must define:
+
+- Body format: Summary, Environment, Reproduction, Expected, Actual, Additional
+  Context (already the `gh-ops` format).
+- **Gating**: draft → explicit confirmation of repo + title + body → publish.
+  Never auto-publish.
+- Identity verification from the returned URL: renames redirect silently
+  (`sst/opencode` lands on `anomalyco/opencode`, issue #56102). If the URL owner
+  differs from `--repo`, record the real home.
+- Templates per type (bug / feature / upstream-request).
+- Language: English for external repos; Spanish when the target context is.
+
+### F. Skill layout (unified root, per S4)
+
+```
+.agents/skills/
+  gh-core/SKILL.md           # auth, GH_CONFIG_DIR, profiles, gh api, redaction
+  gh-issues/SKILL.md         # issue flow + standard + gating
+  gh-notifications/SKILL.md  # poller + ntfy integration
+  (gh-ops is folded into gh-core; no separate root entry remains)
+```
 
 ## Tasks
 
 | ID | Task | Specs | Route | Commit |
 | :--- | :--- | :--- | :--- | :--- |
-| T1 | `docs/conventions/github-cli-standard.md` — normative: credential precedence, `GH_CONFIG_DIR`, profile isolation, redaction, mirror-only remotes, credential×use-case matrix | S1,S2,S3 | delegated writer | `docs(gh): add GitHub CLI standard` |
-| T2 | `scripts/gh-harness.sh` + mise tasks `gh:whoami`, `gh:issue:new`, `gh:notify:poll`; wrapper fixes `GH_CONFIG_DIR`, validates host, redacts errors | S1,S2 | delegated writer | `feat(gh): add gh-harness wrapper and mise tasks` |
-| T3 | Skills `.agents/skills/gh-core/`, `gh-issues/`, `gh-notifications/`; fold `gh-ops` into `gh-core` | S1,S2,S4 | delegated writer | `docs(gh): add gh-core, gh-issues, gh-notifications skills` |
-| T4 | Provision GitHub App (or fine-grained fallback) + rotation runbook | S2,S3 | — | — |
-| T5 | `odd/tasks/github-token-broker.md` — twin of `forgejo-token-broker` (mint/rotate/revoke/verify) | S2,S3 | — | — |
-| T6 | Notifications→ntfy CronJob (consumes C3; dedupe by thread id + updated_at) | S2 | — | — |
-| T7 | Migrate `tea-core`/`tea-pr-workflow` from `.opencode/skills/` to `.agents/skills/` | S4 | — | — |
-| T8 | ADR: "GitHub = mirror/portfolio, credential per blast radius" | S2,S3 | — | — |
+| **T1** | `docs/conventions/github-cli-standard.md` (normative) | S1,S2,S3 | delegated writer | `docs(gh): add GitHub CLI standard` |
+| **T2** | `scripts/gh-harness.sh` + mise tasks `gh:whoami`, `gh:issue:new`, `gh:notify:poll` | S1,S2 | delegated writer | `feat(gh): add gh-harness wrapper and mise tasks` |
+| **T3** | Skills `gh-core`, `gh-issues`, `gh-notifications`; fold `gh-ops` | S1,S2,S4 | delegated writer | `docs(gh): add gh-core, gh-issues, gh-notifications skills` |
+| **T4** | Provision GitHub App + rotation runbook (fine-grained fallback documented) | S2,S3 | inline | `docs(gh): document credential provisioning and rotation` |
+| **T5** | `odd/tasks/github-token-broker.md` — twin of `forgejo-token-broker` | S2,S3 | inline | `docs(odd): add github-token-broker task` |
+| **T6** | Notifications→ntfy CronJob (C3; dedupe thread id + updated_at) | S2 | delegated writer | `feat(gh): add notifications-to-ntfy poller` |
+| **T7** | Migrate `tea-core`/`tea-pr-workflow` from `.opencode/skills/` to `.agents/skills/` | S4 | inline | `docs(skills): unify skill root under .agents/skills` |
+| **T8** | ADR: "GitHub = mirror/portfolio, credential per blast radius" | S2,S3 | inline | `docs(adr): add GitHub credential-class ADR` |
 
-## Evidence (route declaration)
+### T1 detail — `docs/conventions/github-cli-standard.md`
 
-Parent exploration, read-only, before any edit:
+Mirror the shape of `docs/guides/tea-agent-skills.md` (normative core, numbered
+sections, re-verification runbook). Content:
 
-- `git remote -v` — `forgejo` canonical; `github`, `github-backup`, `origin` mirrors.
-- `.agents/skills/gh-ops/SKILL.md` — existing boundary (GH_CONFIG_DIR, mirror PAT, Notifications classic-only).
-- `docs/guides/tea-agent-skills.md` — normative-doc pattern to mirror.
-- `scripts/tea-forgejo.sh` — wrapper SSOT + PATH-shim pattern to mirror.
-- `.opencode/skills/tea-core/SKILL.md`, `tea-pr-workflow/SKILL.md` — skill pattern to mirror.
-- `mise.toml:169` `podman:login` — `file =` task pattern.
-- `docs/guides/ci/renovate-bot-rationale.md:7-27` — GitHub is portfolio mirror; no `.github/workflows`.
-- Engram: #530 (GH_CONFIG_DIR), #647 (gh auth saga, gh-ops), #646/#640 (notifications classic-PAT poller), #840/#855 (Forgejo token broker twin), #458/ADR-075 (no GitHub MCP).
+1. Profile isolation: canonical `GH_CONFIG_DIR`, agent profile dir, the sandbox
+   `XDG_CONFIG_HOME` footgun (Engram #530).
+2. Credential classes C1/C2/C3 with the use-case matrix and `GH_TOKEN` >
+   `GITHUB_TOKEN` precedence.
+3. Redaction rules and the forbidden list (`gh auth token`, `--with-token` over
+   the human store, hand-edited `hosts.yml`, tokens in argv/stdout/Engram).
+4. Mirror-only remotes and the never-push rule for `github`/`github-backup`/
+   `origin`.
+5. Core capability map (§C) with `gh api` as the escape hatch.
+6. Re-verification runbook: `gh --version`, `mise which gh`, `gh auth status`
+   (names only), host check.
 
-Delegation trigger fired: writer trigger (T1–T3 = 5+ non-trivial files, 3 areas).
-Route: one bounded `gentle-ai-worker` with narrow Allowed edit surfaces.
+### T2 detail — `scripts/gh-harness.sh` + mise tasks
+
+- Wrapper mirrors `scripts/tea-forgejo.sh` conventions: header comment as SSOT
+  rationale, `set -euo pipefail`, no token echoed, errors name files/subcommands
+  never contents.
+- Defaults `GH_CONFIG_DIR="${GH_CONFIG_DIR:-$HOME/.config/gh}"`, refuses to run
+  when `GH_TOKEN`/`GITHUB_TOKEN` is set AND the target profile is the human one
+  (prevents accidental cross-profile use); `GH_HOST` validated against an
+  allowlist (`github.com`).
+- Subcommands: `whoami` (auth status, names only), `issue-new` (delegates to the
+  gated flow), `notify-poll` (C3, dedupe).
+- mise tasks follow the `file = "..."` pattern (`mise.toml:169`
+  `podman:login` → `mise/tasks/cluster/podman-login-forgejo`); new task files
+  under `mise/tasks/system/` or `mise/tasks/cluster/` per existing layout.
+- Check: `shellcheck scripts/gh-harness.sh`, `mise run gh:whoami` resolves.
+
+### T3 detail — skills
+
+- Frontmatter mirrors `forgejo-registry/SKILL.md` (name + long `description: >`
+  with trigger list + `license: Apache-2.0`).
+- `gh-core`: auth, profile selection, `gh api`, redaction, forbidden list.
+- `gh-issues`: the §E standard, gating, identity verification, templates.
+- `gh-notifications`: C3 scope, poller shape, dedupe, ntfy topic contract.
+- Fold `gh-ops` content into `gh-core`; delete `.agents/skills/gh-ops/`.
+
+## Delegation mandate (repo hard gate)
+
+This task mandates full delegation for T1–T3, T6. Coordinator synthesizes and
+does not edit before the evidence below is confirmed by scouts. Evidence is
+already gathered (see `## Evidence`); a fresh session re-confirms with one
+`gentle-ai-explore` scout before the first write, then hands off to
+`gentle-ai-worker` per task with narrow Allowed edit surfaces:
+
+- T1: `docs/conventions/github-cli-standard.md`
+- T2: `scripts/gh-harness.sh`, `mise.toml`, `mise/tasks/**`
+- T3: `.agents/skills/gh-core/**`, `.agents/skills/gh-issues/**`,
+  `.agents/skills/gh-notifications/**`, `.agents/skills/gh-ops/**`
+- T6: `apps/gh-notify-poller/**` (or the ntfy tracker's declared path)
+
+Never `.`, never the repo root, never absolute paths. T4, T5, T7, T8 are inline
+(single-file docs).
 
 ## Acceptance criteria
 
-- A new upstream issue is created and a notification is polled with one mise
-  task each, no UI, no token in stdout/argv/git history/Engram.
+- A new upstream issue and a notification poll each run with one mise task, no
+  UI, no token in stdout/argv/git history/Engram.
 - The standard names the credential class per use case and forbids the broad
   classic PAT as a daily driver.
 - The skills document the flow well enough for an agent to run it unattended.
-- `gh-ops` no longer exists as a separate root entry after T3.
+- After T3, `gh-ops` no longer exists as a separate root entry.
+- Checks: `shellcheck scripts/gh-harness.sh` green; skill frontmatter parses;
+  `mise run gh:whoami` resolves; `gh auth status` shows names only.
 
 ## Constraints
 
 - Never print, paste or commit a token; verify by effect, not by reading.
 - Remotes: never push feature work or open PRs against `github`,
   `github-backup`, `origin`.
-- Repo artifacts in English.
+- Repo artifacts in English; Spanish only when the target context is Spanish.
+- Do not toggle RDD; follow the repo's existing delivery policy.
+
+## Evidence (route declaration, read-only, before any edit)
+
+- `git remote -v` — `forgejo` canonical; `github`, `github-backup`, `origin` mirrors.
+- `.agents/skills/gh-ops/SKILL.md` — existing boundary (GH_CONFIG_DIR, mirror PAT, Notifications classic-only).
+- `docs/guides/tea-agent-skills.md` — normative-doc pattern to mirror.
+- `scripts/tea-forgejo.sh` — wrapper SSOT + PATH-shim pattern to mirror.
+- `.opencode/skills/tea-core/SKILL.md`, `.opencode/skills/tea-pr-workflow/SKILL.md` — skill pattern.
+- `.agents/skills/forgejo-registry/SKILL.md` — skill frontmatter pattern.
+- `mise.toml:169` `podman:login` (`file = ...`) — mise task pattern.
+- `docs/guides/ci/renovate-bot-rationale.md:7-27` — GitHub is portfolio mirror; no `.github/workflows`.
+- Engram: #530 (GH_CONFIG_DIR), #647 (gh auth saga, gh-ops), #646/#640 (notifications classic-PAT poller), #840/#855 (Forgejo token broker twin), #458/ADR-075 (no GitHub MCP).
 
 ## Log
 
@@ -100,14 +243,18 @@ Route: one bounded `gentle-ai-worker` with narrow Allowed edit surfaces.
 > Scope: "Quiero diseñar el mejor setup posible y long-term focused, no un 'pequeño fix o workaround'."
 > Skills root: "Unificar en .agents/skills/."
 
-### L3 (Authorization)
-> Selected "Autorizo: ODD task + T1–T3" — create this document and start the
-> standard + wrapper + skills. T4–T6 remain pending in this document.
+### L3 (Authorization and correction)
+> Selected "Autorizo: ODD task + T1–T3", then corrected: "me equivoqué, vos crea
+> el ODD plan y commitealo aca en main, que yo creo el worktree y ejecuto el
+> plan en sesion fresca". So this session produces the plan and commits it to
+> `main`; execution happens in the fresh worktree session.
 
 ### L4 (Research Summary)
-Official GitHub/CLI sources: `GH_TOKEN` > `GITHUB_TOKEN` precedence; `GH_CONFIG_DIR`
-for profile isolation; GitHub recommends fine-grained PATs over classic, classic
-only where fine-grained lacks the API (Notifications); GitHub App for long-lived
-org automation; `GITHUB_TOKEN` built-in in Actions; env-var tokens are visible in
-`/proc/<pid>/environ` and child processes (weaker than the credential store);
-`gh auth token` prints the value (forbidden).
+Official GitHub/CLI sources: `GH_TOKEN` > `GITHUB_TOKEN` precedence and
+`GH_CONFIG_DIR` isolation (cli.github.com/manual/gh_help_environment,
+docs/multiple-accounts.md); fine-grained PATs recommended over classic, classic
+only where fine-grained lacks the API (docs.github.com credential-types;
+github.blog fine-grained-PAT GA 2025-03-18); GitHub App for long-lived org
+automation (docs.github.com best-practices-for-creating-a-github-app); built-in
+`GITHUB_TOKEN` in Actions; env-var token exposure in `/proc/<pid>/environ` and
+child processes; `gh auth token` prints the value (cli/cli#6874).

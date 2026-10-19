@@ -50,10 +50,21 @@ scripts/gh-harness.sh issue-new --profile human --repo OWNER/NAME --title "..." 
 `gh issue create --body-file` (not `--body`) is mandatory: it keeps the
 markdown intact and keeps the body out of argv.
 
-`--profile human` is the default and the right choice for **external**
-repositories: C1 (OAuth) lives in the human profile's credential store, and
-a GitHub App or a fine-grained PAT cannot write outside the repositories you
-own. Use `--profile agent` only for work on our own repositories (C2/C3).
+**Who publishes decides the credential:**
+
+- **The human, interactively**: `--profile human` → C1 (the OAuth login in
+  the keyring). The maintainer on the other side answers the identity they
+  recognise.
+- **An agent, unattended**: `--credential c1a` → the agent's own narrow
+  credential, materialised from OpenBao, agent profile, no keyring read:
+
+  ```sh
+  mise run gh:issue:new -- --credential c1a --repo OWNER/NAME --title "..." --body-file /tmp/issue.md
+  ```
+
+  The agent MUST NOT publish with the human's C1: the keyring holds one
+  credential per (host, account), so borrowing C1 means acting as the human
+  with no visible boundary.
 
 ## 2. Confirm
 
@@ -75,6 +86,12 @@ a retry.
 
 If the acting account cannot be resolved, the publish is refused (exit 2):
 never file an issue under an unknown identity.
+
+An agent publishes the same way, with its own credential:
+
+```sh
+mise run gh:issue:new -- --credential c1a --repo OWNER/NAME --title "..." --body-file /tmp/issue.md --publish
+```
 
 Direct `gh` call, if you need it:
 
@@ -150,12 +167,20 @@ unless the user asks otherwise.
 
 ## Credentials
 
-Opening an issue on an **external** repo uses the human OAuth login (C1) —
-a GitHub App is not installed there, and a fine-grained PAT is bound to the
-repositories you own. If the human profile's login is a fine-grained PAT
-(`gh auth status` shows no `Token scopes` line and the token starts with
-`github_pat_`), it will NOT be able to open an upstream issue: the account
-needs an OAuth login (`gh auth login`) or a classic PAT with `repo` scope.
+Opening an issue on an **external** repo needs a credential that can write
+outside your own repositories, and a GitHub App cannot do that (it is not
+installed there) nor can a fine-grained PAT (it is bound to repositories you
+own).
+
+- **Human**: C1 — the OAuth login in the keyring (`gh auth login`). If the
+  login is a fine-grained PAT (`gh auth status` shows no `Token scopes` line
+  and the token starts with `github_pat_`), it will NOT open an upstream
+  issue: the account needs an OAuth login or a classic PAT with `repo` scope.
+- **Agent**: **C1a** — its own narrow classic PAT in OpenBao, materialised
+  by the harness (`--credential c1a`). The scope is not yet proven: GitHub's
+  scope table does not enumerate "issues" under any scope, so `public_repo`
+  is the candidate narrowest scope and the runbook carries the probe
+  (`docs/guides/github-credentials-runbook.md`, C1a → "Scope verification").
 
 See `gh-core` for the profile rules and
 `docs/conventions/github-cli-standard.md` §2 for the class matrix.

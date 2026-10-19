@@ -75,36 +75,66 @@ the acting account MUST be resolved before any write. The harness enforces
 both — it refuses to run when the profile has no entry for the host, and
 `issue-new` names the acting account before publishing.
 
+**The agent path does not read the keyring at all.** `gh` reads the OS
+keyring on every invocation, and every `gh` process is a new Secret Service
+client: KeePassXC 2.7 authorises per D-Bus connection
+(keepassxreboot/keepassxc#7464), so a keyring-backed credential asks for
+access **on every command** — "Allow always" only lasted for that one
+process. The harness therefore materialises the agent credential from
+OpenBao and hands it to the child process as `GH_TOKEN`, with the agent
+profile forced:
+
+```sh
+mise run gh:agent -- api user            # C1a, from OpenBao, no keyring read
+mise run gh:notify:poll -- --credential c3
+```
+
 The `gh-harness` wrapper refuses one combination on purpose: an env token
 (`GH_TOKEN` / `GITHUB_TOKEN`) together with the **human** profile. That is how
 a machine credential ends up acting as the human account with no visible
-boundary. Use the agent profile, or unset the token.
+boundary. Use the agent profile, or unset the token. It also refuses to
+materialise a class when an env token is already set, so exactly one
+credential is ever in play.
 
-## Choosing a profile
+## Choosing a credential class
 
 ```sh
-scripts/gh-harness.sh issue-new --profile human ...   # external repos (C1 OAuth)
-scripts/gh-harness.sh whoami --profile agent           # our own repos (C2/C3)
+scripts/gh-harness.sh issue-new --profile human ...        # the human's C1
+scripts/gh-harness.sh issue-new --credential c1a ...        # the agent's C1a
+mise run gh:agent -- api user                              # any gh command, agent credential
 ```
 
-`--profile human` uses `~/.config/gh`, `--profile agent` uses
-`~/.config/gh-agent`. The choice is explicit because the credential decides
-what is possible: C1 (OAuth, human store) can write to third-party repos, a
-GitHub App cannot, and a fine-grained PAT is bound to repos you own.
+`--profile` chooses the credential *store*; `--credential` chooses the
+*class* to materialise. The choice is explicit because the credential decides
+what is possible: the human's C1 (OAuth, keyring) can write to third-party
+repos with full `repo`; the agent's C1a can write upstream issues with a
+narrow scope; a GitHub App cannot act outside the repos it is installed on;
+a fine-grained PAT is bound to repos you own.
 
 ## Credential classes
 
 | Class | Credential | Use it for | Where it lives |
 |---|---|---|---|
-| **C1** | OAuth (`gh auth login`, browser flow); a classic PAT with `repo` is the accepted fallback when no browser is reachable | daily interactive use; issues on **external** repos | credential store (keyring) |
+| **C1** | OAuth (`gh auth login`, browser flow); a classic PAT with `repo` is the accepted fallback when no browser is reachable | the **human's** daily interactive use | credential store (keyring), human profile |
+| **C1a** | classic PAT, the narrowest scope that opens issues on **third-party** repos | the **agent** publishing upstream issues | OpenBao → env, agent profile, 90d |
 | **C2** | GitHub App installation token | automation on our own repos: labels, releases, PR automation, mirror metadata | OpenBao → env, ~1h, auto-rotated |
 | **C3** | classic PAT, `notifications` scope **only** | the Notifications API (fine-grained gets a documented 403) | OpenBao → env, 90d + expiry-header check |
 
 C1 and C3 survive because a GitHub App cannot open issues on third-party
-repos and cannot read a user's notifications. The broad classic PAT is
-retired to the C3 scope only and MUST NOT be a daily driver.
+repos and cannot read a user's notifications. C1a exists because the keyring
+holds one credential per (host, account): "the agent uses C1" would be "the
+agent uses the human's token". The broad classic PAT is retired to the C3
+scope only and MUST NOT be a daily driver.
 
 `GH_TOKEN` takes precedence over `GITHUB_TOKEN`; set exactly one.
+
+**Material lives where its consumer can reach it** — by failure domain, not
+by product. A pod in the cluster reads OpenBao (same failure domain). A
+process on the host reads OpenBao at runtime too, because the token is
+machine material and the doctrine keeps material in OpenBao only. The
+human's C1 stays in the keyring (an OAuth token needs a refreshable local
+store), and OpenBao's own root of trust stays in the keyring too — the store
+of the store cannot live in the store.
 
 **The keyring holds ONE credential per (host, account).** `gh` writes it as
 `keyring.Set("gh:<host>", username, token)`, so a second login for the same
@@ -117,7 +147,9 @@ tokens.
 
 **Which credential is in hand?** `gh auth status` prints a `Token scopes:`
 line for classic tokens and nothing for fine-grained ones. Scope names are
-not secrets and are the cheapest way to tell C1 from C3 at a glance.
+not secrets and are the cheapest way to tell C1 from C3 at a glance. An
+env-var credential shows up as `credential: env (GH_TOKEN)` in
+`mise run gh:whoami`, with the acting account resolved separately.
 
 ## `gh api` — the universal escape hatch
 
@@ -191,6 +223,8 @@ There is no `.github/workflows` in this repo; CI lives in
 | `gh auth status` shows the wrong account | wrong profile dir is active |
 | `gh api notifications` → 403 | fine-grained token (`github_pat_` prefix); the API needs a classic PAT with `notifications` scope (C3) |
 | `gh api` → 401 right after OpenBao injection | wrong env var name, or `GITHUB_TOKEN` shadowed `GH_TOKEN`; set exactly one |
+| every `gh` command pops a KeePassXC access dialog | the credential comes from the keyring: `gh` reads it per process, and KeePassXC 2.7 authorises per D-Bus connection. Use the agent path (`--credential c1a`/`c3`), which reads OpenBao instead (§Profiles) |
+| `cannot read the agent credential from OpenBao` | `BAO_ADDR` / `BAO_TOKEN` missing, or the OpenBao port-forward is down (`eval "$(mise run bao:auth)"` for the token) |
 | Mirror push asks for credentials | SSH keys are not loaded; `gh` auth is not the mirror mechanism |
 | `gh agent-task create` unknown subcommand | preview feature; use `gh api` |
 

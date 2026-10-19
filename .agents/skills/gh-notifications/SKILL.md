@@ -46,6 +46,20 @@ is not isolation, because with `GH_HOST` set `gh` falls back to the OS
 keyring credential for that host. The wrapper refuses to run in that case
 (exit 2) instead of acting as the human account.
 
+**The agent path never reads the keyring.** The C3 token lives in OpenBao
+and the harness materialises it for the child process, so no `gh` command
+reads the Secret Service and no access dialog appears:
+
+```sh
+mise run gh:notify:poll -- --credential c3
+mise run gh:notify:push -- --credential c3
+```
+
+The record is `secret/data/host/agent/gh`, property
+`github_notifications_token` (host copy). The in-cluster poller reads the
+**workload** copy, projected by ESO from the payload contract — two
+records, one rotation ceremony: mint once, write to both.
+
 ## Poll it
 
 ```sh

@@ -16,7 +16,7 @@ for pushing feature branches.
 
 | Class | Credential | Where it lives | TTL | Verify by effect |
 | :--- | :--- | :--- | :--- | :--- |
-| **C1** | classic PAT, scopes `repo` + `read:org` | OS keyring, human profile `~/.config/gh` | 90d (manual rotation) | `gh auth status` → names + `Token scopes:` |
+| **C1** | classic PAT, scopes `repo` + `read:org` | OS keyring (human profile) **or** OpenBao → env for the tooling | 90d (manual rotation) | `gh auth status` → names + `Token scopes:` |
 | **C1a** | classic PAT, the narrowest scope that opens issues on third-party repos | OpenBao → env, agent profile | 90d + expiry check | the publish names the acting account |
 | **C2** | GitHub App installation token (or a fine-grained PAT as fallback) | OpenBao → env | ~1h, minted per request | the API call that needed it |
 | **C3** | classic PAT, scope `notifications` **only** | OpenBao → env | 90d + expiry-header check | the expiry header on a poll |
@@ -59,6 +59,35 @@ Two facts drive every rule below:
 5. Paste the token at the prompt. It is stored in the OS keyring, under the
    human profile. **Never paste it into a chat, a file, a commit or a
    transcript.**
+
+### Two homes, and why the second one exists
+
+C1 can live in the keyring (the `gh auth login` path above) or in OpenBao
+(`secret/data/host/agent/gh`, property `github_human_token`, materialised by
+the harness with `--credential c1`). The keyring copy is the one `gh auth
+login` creates, and it has two problems that the OpenBao copy does not:
+
+- **It asks for access on every command.** `gh` reads the keyring per
+  process, and KeePassXC 2.7 authorises per D-Bus connection, so every
+  `gh` invocation pops the access dialog. "Allow always" only lasted for
+  the one process.
+- **It dies with the vault closed.** With the database locked, the Secret
+  Service exposes nothing and `gh` fails with
+  `{"message": "Requires authentication"}` (observed 2026-10-19). A daily
+  tool MUST NOT depend on a GUI unlock.
+
+So the recommended end state is: **the keyring copy is what `gh auth login`
+manages, and the OpenBao copy is what the tooling uses.** The keyring entry
+stays as the human's interactive path; the OpenBao copy is the one the
+harness materialises.
+
+```sh
+mise run gh:agent -- --credential c1 api user     # C1 from OpenBao, no keyring read
+mise run gh:issue:new -- --credential c1 --repo OWNER/NAME --title "..." --body-file /tmp/issue.md
+```
+
+Rotating C1 means writing the new value to **both** places (one mint, two
+writes), then revoking the old token in the GitHub UI.
 
 ### Verify (by effect, never by printing the value)
 
@@ -338,6 +367,7 @@ Never derive an expiry by reading a token. Read the header, or the
 | `mise run gh:issue:new -- --repo OWNER/REPO --title "..." --body-file B` | a DRAFT with the acting account, nothing published |
 | `mise run gh:issue:new -- --credential c1a --repo OWNER/REPO --title "..." --body-file B` | the same, under the agent identity |
 | `mise run gh:agent -- api user` | the **agent** acting account, materialised from OpenBao — no token in the output |
+| `mise run gh:agent -- --credential c1 api user` | the **human** acting account, materialised from OpenBao — no keyring read, no access dialog |
 | `gh api -i /notifications` | HTTP 200 + `expires-at` header (C3) |
 | `mise run bao:audit --live` | green (C3/C2 payloads) |
 
@@ -354,6 +384,7 @@ Never derive an expiry by reading a token. Read the header, or the
 | every `gh` command pops a KeePassXC access dialog | the credential comes from the keyring: `gh` reads it per process, and KeePassXC 2.7 authorises per D-Bus connection. Use the agent path (`--credential c1a`/`c3`), which reads OpenBao instead — standard §1 |
 | `cannot read the agent credential from OpenBao` | `BAO_ADDR` / `BAO_TOKEN` missing, or the OpenBao port-forward is down (`eval "$(mise run bao:auth)"` for the token) |
 | `an env token (GH_TOKEN/GITHUB_TOKEN) is already set` | exactly one credential in play: unset the inherited token, or ask for the class you want |
+| `gh` fails with `{"message": "Requires authentication"}` | the credential is in the keyring and the vault is closed: the Secret Service exposes nothing. Use the OpenBao path (`--credential c1`/`c1a`/`c3`) |
 
 ## References
 

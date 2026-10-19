@@ -75,17 +75,20 @@ the acting account MUST be resolved before any write. The harness enforces
 both — it refuses to run when the profile has no entry for the host, and
 `issue-new` names the acting account before publishing.
 
-**The agent path does not read the keyring at all.** `gh` reads the OS
-keyring on every invocation, and every `gh` process is a new Secret Service
-client: KeePassXC 2.7 authorises per D-Bus connection
+**No `gh` command reads the OS keyring.** `gh` reads the keyring on every
+invocation, and every `gh` process is a new Secret Service client:
+KeePassXC 2.7 authorises per D-Bus connection
 (keepassxreboot/keepassxc#7464), so a keyring-backed credential asks for
 access **on every command** — "Allow always" only lasted for that one
-process. The harness therefore materialises the agent credential from
-OpenBao and hands it to the child process as `GH_TOKEN`, with the agent
-profile forced:
+process. The keyring is also **fragile**: with the vault closed the Secret
+Service exposes nothing and `gh` fails with
+`{"message": "Requires authentication"}` (observed 2026-10-19). The harness
+therefore materialises the credential from OpenBao and hands it to the child
+process as `GH_TOKEN`, with the profile forced:
 
 ```sh
-mise run gh:agent -- api user            # C1a, from OpenBao, no keyring read
+mise run gh:agent -- api user                  # C1a, from OpenBao, no keyring read
+mise run gh:agent -- --credential c1 api user  # C1, the human's credential
 mise run gh:notify:poll -- --credential c3
 ```
 
@@ -115,7 +118,7 @@ a fine-grained PAT is bound to repos you own.
 
 | Class | Credential | Use it for | Where it lives |
 |---|---|---|---|
-| **C1** | OAuth (`gh auth login`, browser flow); a classic PAT with `repo` is the accepted fallback when no browser is reachable | the **human's** daily interactive use | credential store (keyring), human profile |
+| **C1** | OAuth (`gh auth login`, browser flow); a classic PAT with `repo` is the accepted fallback when no browser is reachable | the **human's** daily interactive use | keyring (the `gh auth login` copy) **or** OpenBao → env for the tooling |
 | **C1a** | classic PAT, the narrowest scope that opens issues on **third-party** repos | the **agent** publishing upstream issues | OpenBao → env, agent profile, 90d |
 | **C2** | GitHub App installation token | automation on our own repos: labels, releases, PR automation, mirror metadata | OpenBao → env, ~1h, auto-rotated |
 | **C3** | classic PAT, `notifications` scope **only** | the Notifications API (fine-grained gets a documented 403) | OpenBao → env, 90d + expiry-header check |
@@ -223,7 +226,8 @@ There is no `.github/workflows` in this repo; CI lives in
 | `gh auth status` shows the wrong account | wrong profile dir is active |
 | `gh api notifications` → 403 | fine-grained token (`github_pat_` prefix); the API needs a classic PAT with `notifications` scope (C3) |
 | `gh api` → 401 right after OpenBao injection | wrong env var name, or `GITHUB_TOKEN` shadowed `GH_TOKEN`; set exactly one |
-| every `gh` command pops a KeePassXC access dialog | the credential comes from the keyring: `gh` reads it per process, and KeePassXC 2.7 authorises per D-Bus connection. Use the agent path (`--credential c1a`/`c3`), which reads OpenBao instead (§Profiles) |
+| every `gh` command pops a KeePassXC access dialog | the credential comes from the keyring: `gh` reads it per process, and KeePassXC 2.7 authorises per D-Bus connection. Use the OpenBao path (`--credential c1`/`c1a`/`c3`) (§Profiles) |
+| `gh` fails with `{"message": "Requires authentication"}` | the credential is in the keyring and the vault is closed: the Secret Service exposes nothing. Use the OpenBao path |
 | `cannot read the agent credential from OpenBao` | `BAO_ADDR` / `BAO_TOKEN` missing, or the OpenBao port-forward is down (`eval "$(mise run bao:auth)"` for the token) |
 | Mirror push asks for credentials | SSH keys are not loaded; `gh` auth is not the mirror mechanism |
 | `gh agent-task create` unknown subcommand | preview feature; use `gh api` |

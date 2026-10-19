@@ -77,7 +77,7 @@ classic PAT is the root debt this standard retires.
 
 | Class | Credential | Role | Storage | TTL |
 | :--- | :--- | :--- | :--- | :--- |
-| **C1 human** | OAuth (`gh auth login`, browser flow) — a classic PAT with `repo` is the accepted fallback when no browser is reachable | **the human's** daily interactive use | credential store (keyring), human profile | native rotation (OAuth) / 90d (PAT) |
+| **C1 human** | OAuth (`gh auth login`, browser flow) — a classic PAT with `repo` is the accepted fallback when no browser is reachable | **the human's** daily interactive use | credential store (keyring) **or** OpenBao → env, so the human's `gh` never reads the keyring | native rotation (OAuth) / 90d (PAT) |
 | **C1a agent-issue-filer** | classic PAT, the narrowest scope that can open issues on **third-party** repos | the **agent** publishing upstream issues | OpenBao → env, agent profile | 90d + expiry check |
 | **C2 machine** | **GitHub App** installation token | automation on own repos: labels, releases, PR automation, mirror metadata | OpenBao → env | ~1h, auto-rotated |
 | **C3 exception** | classic PAT, `notifications` scope **only** | Notifications API (fine-grained returns a documented 403; diagnosed by the `github_pat_` vs `ghp_` prefix) | OpenBao → env | 90d + expiry-header check |
@@ -103,8 +103,8 @@ rule; "human data vs machine data" is not.
 | Consumer | Classes | Home | Why |
 | :--- | :--- | :--- | :--- |
 | a pod in the cluster | C2, C3 (workload copy) | **OpenBao** → ESO → Secret | same failure domain: if the consumer runs, the store runs |
-| a process on the host (agent, scripts) | C1a, C3 (host copy) | **OpenBao**, read at runtime → env | the token is machine material, and the doctrine says material lives in OpenBao only (ADR-086) |
-| the human, interactively | C1 | **keyring** (KeePassXC) | the OAuth token needs a refreshable local store, and it is a human identity |
+| a process on the host (agent, scripts) | C1, C1a, C3 (host copy) | **OpenBao**, read at runtime → env | the token is machine material, and the doctrine says material lives in OpenBao only (ADR-086) |
+| the human, interactively | C1 | **OpenBao** → env, or the keyring for genuinely interactive use | the keyring asks for access on every command and dies when the vault is closed (§1) |
 | OpenBao's own root of trust | root token, unseal key | **keyring** | cannot be circular: the store of the store cannot live in the store |
 
 Consequence: a host tool that must work while the cluster is down cannot
@@ -129,13 +129,20 @@ Consequences for this repo:
   profile with `gh auth login --with-token --insecure-storage` (token in
   `~/.config/gh-agent/hosts.yml`, mode 0600) when a file-backed credential is
   needed.
-- **The agent path does not read the keyring at all.** `gh` reads the OS
-  keyring on every invocation, and every `gh` process is a new Secret Service
-  client: KeePassXC 2.7 authorises per D-Bus connection
-  (keepassxreboot/keepassxc#7464; the fix PR #13610 is still open), so a
-  keyring-backed token asks for access **on every command**. The harness
-  therefore materialises the agent credential from OpenBao and hands it to the
-  child process as `GH_TOKEN` (see "Token precedence and host" below).
+- **No `gh` command reads the OS keyring.** `gh` reads the keyring on every
+  invocation, and every `gh` process is a new Secret Service client:
+  KeePassXC 2.7 authorises per D-Bus connection (keepassxreboot/keepassxc#7464;
+  the fix PR #13610 is still open), so a keyring-backed token asks for access
+  **on every command**. "Allow always" only ever lasted for that one process.
+- **The keyring is fragile, not merely noisy.** With the vault closed the
+  Secret Service exposes nothing and `gh` fails with
+  `{"message": "Requires authentication"}` (observed 2026-10-19). A credential
+  that daily tooling depends on MUST NOT live behind a GUI unlock.
+- So every credential reaches `gh` **materialised from OpenBao** and handed
+  to the child process as `GH_TOKEN`, with the profile chosen explicitly
+  (see "Token precedence and host" below). The keyring then holds only what
+  is genuinely human-interactive, and the vault's access-confirmation policy
+  stops being a tax on the tooling.
 - C1, C1a and C3 MUST NOT share one account in one store. `gh auth switch`
   and the `users:` map in `hosts.yml` handle multiple *accounts* per host;
   they do NOT give one account two live tokens.

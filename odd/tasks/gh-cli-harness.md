@@ -237,6 +237,69 @@ Never `.`, never the repo root, never absolute paths. T4, T5, T7, T8 are inline
 
 ## Log
 
+### L15 (Zero-pop-up doctrine: no `gh` command reads the keyring)
+The human's instruction: the per-interaction access dialog must go, **no
+matter what**. The question was whether switching to OpenBao achieves it.
+
+**Answer: yes for `gh`, and the switch alone is not enough.** Two separate
+readers pop, and both have to be closed:
+
+| Reader | Pops because | Closed by |
+| :--- | :--- | :--- |
+| `gh` (C1, keyring) | `gh` reads the keyring per process; KeePassXC 2.7 authorises per D-Bus connection | materialise C1 from OpenBao (`--credential c1`) — implemented in `8f4f7356` |
+| `secret-tool` (the OpenBao root token) | same mechanism, same cause | the vault-side change (exposure + confirmation), owned by the sysadmin repo |
+
+**Two facts found while verifying, both by effect, not by inference:**
+
+1. **The keyring path is fragile, not merely noisy.** With the vault closed,
+   the Secret Service exposes nothing: `secret-tool search --all` returns
+   empty, `secret-tool lookup service gh:github.com username aner-dev`
+   returns 0 bytes, and `gh api user` fails with
+   `{"message": "Requires authentication"}` (2026-10-19). A credential that
+   daily tooling depends on must not live behind a GUI unlock.
+2. **The pop-up-free direct-CLI path is not mounted yet.**
+   `~/.config/keepassxc/cli.keyx` (ADR-006) **does not exist**, and the
+   database still requires a password: `keepassxc-cli ls … --key-file …`
+   prints "Enter password to unlock". So "read the vault without D-Bus"
+   needs the key-file setup, not just a flag.
+
+**What shipped in this branch**
+
+| Change | Commit |
+| :--- | :--- |
+| harness: class **`c1`** — the human's credential is materialisable from OpenBao like the others, so the human's `gh` never reads the keyring | `8f4f7356` |
+| standard §1: the rule is now **"no `gh` command reads the OS keyring"**, with the fragility evidence | `b4aafb3e` + this entry's commit |
+| standard §2: C1's home is "keyring **or** OpenBao → env"; the failure-domain table says the same | idem |
+| runbook: C1 has **two homes** (the `gh auth login` copy and the OpenBao copy), one mint / two writes | idem |
+| skill `gh-core`: the rule, the `--credential c1` path, and the "Requires authentication" troubleshooting row | idem |
+
+**What did NOT ship here, and why**
+
+- **The vault configuration** (which group is exposed to the Secret Service,
+  and whether access confirmation is off) is a `~/sysadmin` decision: the
+  `keepassxc.ini` is **chezmoi-managed** there, and the exposure is a GUI +
+  database action. The sysadmin session owns it.
+- **The OpenBao host record** (`secret/data/host/agent/gh` with
+  `github_human_token`, `github_issue_filer_token`,
+  `github_notifications_token`) does not exist yet. Writing it needs the
+  operator ceremony and the record shape, which lands with
+  `feat/secrets-payload-contract`.
+- **C1a's scope** is still unproven (see L14).
+
+**The remaining pop-up source, stated plainly.** Until the vault side is
+configured, the *root token* read (`mise run bao:auth` → `secret-tool
+lookup Title 'openbao root token'`) still asks for access. So the chain
+"OpenBao → gh" is only as quiet as the root-token read. Two ways to close
+it, both in the sysadmin repo:
+
+- narrow the Secret Service exposure to a machine-credentials group and turn
+  access confirmation off → every `secret-tool` read of machine credentials
+  is silent, and the personal vault is not reachable through D-Bus at all
+  (the exposure shrinks, it does not grow);
+- or mount ADR-006 (generate the key file, configure the database to accept
+  it) so the root token is read directly with `keepassxc-cli`, with no D-Bus
+  involved at all.
+
 ### L14 (T9 — C1a: the agent gets its own credential, and stops reading the keyring)
 The human decided four things, and they are now implemented in this branch:
 **(1)** the agent's issue-filer credential lives in OpenBao; **(2)** the

@@ -1,4 +1,13 @@
 # 2026-02-24: <APP_NAME>-env-secret
+
+> **Superseded by [ADR-088](../adr/088-secret-payload-contract.md)** — the standard now lives in
+> [external-secrets-contract.md](external-secrets-contract.md). Kept as history; both the pattern
+> and the example below are dead. `external-secret.io/v1beta1` is not the API group ESO serves
+> (`external-secrets.io`), the `apps/production/linkding` key was retired by the mount-relative
+> `k8s/<namespace>/<app>` form, and the single-bundle `<APP_NAME>-env-secret` target name is
+> replaced by one `ExternalSecret` per responsibility named `<app>-<responsibility>` from a closed
+> vocabulary. Do not copy the YAML below.
+
 ## Secret Resource Standardization (`kind: ExternalSecret` `spec.target`)
 This convention specifically governs the spec.target.name field within the ExternalSecret custom resource.
 While the `metadata.name` identifies the ESO "instruction" in the cluster, the `spec.target.name` defines the actual Kubernetes Secret object that is generated.

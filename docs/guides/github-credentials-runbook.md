@@ -12,11 +12,12 @@ GitHub is a **mirror and portfolio** in this repo. `forgejo` is canonical;
 exist for API work (upstream issues, notifications, repo metadata) — never
 for pushing feature branches.
 
-## The three classes at a glance
+## The four classes at a glance
 
 | Class | Credential | Where it lives | TTL | Verify by effect |
 | :--- | :--- | :--- | :--- | :--- |
 | **C1** | classic PAT, scopes `repo` + `read:org` | OS keyring, human profile `~/.config/gh` | 90d (manual rotation) | `gh auth status` → names + `Token scopes:` |
+| **C1a** | classic PAT, the narrowest scope that opens issues on third-party repos | OpenBao → env, agent profile | 90d + expiry check | the publish names the acting account |
 | **C2** | GitHub App installation token (or a fine-grained PAT as fallback) | OpenBao → env | ~1h, minted per request | the API call that needed it |
 | **C3** | classic PAT, scope `notifications` **only** | OpenBao → env | 90d + expiry-header check | the expiry header on a poll |
 
@@ -91,6 +92,101 @@ give a single account two credentials.
 
 ---
 
+## C1a — agent issue-filer credential (the agent's own)
+
+C1 is the human's. The keyring holds one credential per (host, account), so
+an agent that needs to open an issue on a third-party repository needs its
+**own** narrow credential, in the repo's machine-material home.
+
+### Provision
+
+1. <https://github.com/settings/tokens> → **Generate new token (classic)**.
+2. Name it `homelab-c1a-issue-filer`, expiry **90 days**.
+3. Tick the narrowest scope that can open an issue in a repository you do
+   not own. See "Scope verification" below — the candidate is
+   `public_repo`, and it is **not yet proven**.
+4. Use a **dedicated account** for the agent identity where possible: the
+   keyring slot for that (host, account) pair then belongs to the human
+   alone, and upstream traffic is attributable.
+
+### Where it lands
+
+- **OpenBao**, in the host-plane agent record — never in the keyring, never
+  in git, never in SOPS (ADR-086 §6 rejects a SOPS material store).
+
+  ```
+  path:     secret/data/host/agent/gh
+  property: github_issue_filer_token
+  ```
+
+  One record, one property per agent class (`github_issue_filer_token` for
+  C1a, `github_notifications_token` for the host copy of C3).
+- The harness materialises it and hands it to the child process as
+  `GH_TOKEN`; the agent profile is forced, so the keyring slot stays with
+  the human login.
+
+  ```sh
+  mise run gh:agent -- api user
+  mise run gh:issue:new -- --credential c1a --repo OWNER/NAME --title "..." --body-file /tmp/issue.md
+  ```
+
+- The **workload** copy of a credential is a different thing: it belongs to
+  the secret payload contract (a `k8s/<ns>/<app>` record projected by ESO).
+  Host-plane material and workload-plane material are separate records with
+  one shared human rotation ceremony.
+
+### Scope verification (OPEN — the scope is not yet proven)
+
+GitHub's scope table does not enumerate "issues" under any scope. `repo`
+is documented as "full access to public and private repositories";
+`public_repo` as "limits access to public repositories"; a token with **no**
+scope gets "read-only access to public information". The REST docs say only
+that "any user with pull access to a repository can create an issue". So
+`public_repo` is the **candidate** for the narrowest workable scope, not a
+verified fact.
+
+Prove it before trusting it:
+
+1. Mint a throwaway classic PAT with **only** `public_repo`.
+2. Create and immediately close a test issue in a public sandbox repo:
+
+   ```sh
+   GH_TOKEN=<throwaway> gh issue create --repo octocat/hello-world --title "gh-harness scope probe" --body-file /tmp/probe.md
+   GH_TOKEN=<throwaway> gh issue close 1 --repo octocat/hello-world
+   ```
+
+3. If it 403s, read the `X-Accepted-OAuth-Scopes` header of the response —
+   GitHub returns the scopes the endpoint accepts:
+
+   ```sh
+   GH_TOKEN=<throwaway> gh api -i repos/octocat/hello-world/issues -X POST -f title=probe 2>&1 | grep -i 'x-accepted-oauth-scopes'
+   ```
+
+4. Record the outcome here and set the scope accordingly: `public_repo` if
+   the probe passes, `repo` if it does not (and note the larger blast
+   radius).
+
+The architecture does not depend on the outcome: the scope is a value in one
+property, not a structural decision.
+
+### Verify
+
+```sh
+mise run gh:agent -- api user        # the acting account, never the token
+```
+
+### Rotate (every 90 days, or on suspicion)
+
+1. Mint a new C1a token with the same scope set.
+2. Write the new value to OpenBao (the operator ceremony for the host
+   record), then re-read it through the harness.
+3. `mise run gh:agent -- api user` and confirm the acting account.
+4. Revoke the old token in the GitHub UI.
+5. If the workload plane uses the same credential, rotate that record too
+   (one mint, two writes) and re-run `mise run bao:audit --live`.
+
+---
+
 ## C2 — machine credential (automation on our own repositories)
 
 Use it for labels, releases, PR automation and mirror metadata. **Not** for
@@ -162,7 +258,19 @@ works.
 - **Host-side, when a file-backed credential is needed**:
   `gh auth login --with-token --insecure-storage` against the **agent**
   profile only — the token then lives in `~/.config/gh-agent/hosts.yml`
-  (mode 0600) and never touches the keyring.
+  (mode 0600) and never touches the keyring. The **preferred** host path is
+  the OpenBao materialisation, same as C1a: the host copy of the record
+  (`secret/data/host/agent/gh`, property `github_notifications_token`) is
+  read at runtime by the harness, which hands it to the child process as
+  `GH_TOKEN`:
+
+  ```sh
+  mise run gh:notify:poll -- --credential c3
+  mise run gh:notify:push -- --credential c3
+  ```
+
+  The host copy and the workload copy are two records with one rotation
+  ceremony: mint once, write to both.
 
 ### Verify
 
@@ -228,6 +336,8 @@ Never derive an expiry by reading a token. Read the header, or the
 | `gh auth status` | account + `Token scopes:` (classic) |
 | `gh api user --jq .login` | the acting account |
 | `mise run gh:issue:new -- --repo OWNER/REPO --title "..." --body-file B` | a DRAFT with the acting account, nothing published |
+| `mise run gh:issue:new -- --credential c1a --repo OWNER/REPO --title "..." --body-file B` | the same, under the agent identity |
+| `mise run gh:agent -- api user` | the **agent** acting account, materialised from OpenBao — no token in the output |
 | `gh api -i /notifications` | HTTP 200 + `expires-at` header (C3) |
 | `mise run bao:audit --live` | green (C3/C2 payloads) |
 
@@ -241,6 +351,9 @@ Never derive an expiry by reading a token. Read the header, or the
 | the agent profile behaves like the human account | the profile has no `hosts.yml` entry for the host and `gh` fell back to the keyring — provision the profile (standard §1) |
 | `gh api notifications` → 403 | fine-grained token; the API needs a classic `notifications` PAT (C3) |
 | `gh api` → 401 right after injecting a token | wrong env var name, or `GITHUB_TOKEN` shadowed `GH_TOKEN`; set exactly one |
+| every `gh` command pops a KeePassXC access dialog | the credential comes from the keyring: `gh` reads it per process, and KeePassXC 2.7 authorises per D-Bus connection. Use the agent path (`--credential c1a`/`c3`), which reads OpenBao instead — standard §1 |
+| `cannot read the agent credential from OpenBao` | `BAO_ADDR` / `BAO_TOKEN` missing, or the OpenBao port-forward is down (`eval "$(mise run bao:auth)"` for the token) |
+| `an env token (GH_TOKEN/GITHUB_TOKEN) is already set` | exactly one credential in play: unset the inherited token, or ask for the class you want |
 
 ## References
 

@@ -106,10 +106,14 @@ Consequences for this repo:
 
 ### What C1 may carry, and nothing more
 
-`gh auth login --with-token` validates the pasted token against the scopes
-the CLI needs: `repo` and `read:org`, plus `admin:public_key` only when the
-flow uploads an SSH key. A token without `repo` and `read:org` is rejected
-outright.
+`gh auth login --with-token` advertises `repo`, `read:org` and `workflow` as
+the minimum, and **accepted a token without `workflow`** (verified live,
+gh 2.102.0, 2026-10-19). Take that: `workflow` grants write access to
+`.github/workflows/**`, and this repo keeps its CI in `.forgejo/workflows/`
+by policy — a credential that can rewrite CI files is blast radius this
+standard does not buy.
+
+A token without `repo` (and `read:org`) is rejected outright by the flow.
 
 That minimum is the whole budget for C1. A classic PAT is minted with the
 scopes you tick, and every extra scope is permanent blast radius for a
@@ -118,6 +122,7 @@ credential that lives in a human store:
 | Scope | Verdict |
 | :--- | :--- |
 | `repo`, `read:org` | required by the login flow — this is C1 |
+| `workflow` | advertised by `gh`, not required in practice (verified). Refuse it deliberately: it writes CI files |
 | `admin:public_key` | only if the flow uploads a key; skip the upload instead |
 | `audit_log` | org-admin level read of who-did-what. No use case here. Forbidden in C1 |
 | `notifications` | belongs to C3 (the Notifications API credential), not to C1 |

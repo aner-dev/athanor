@@ -235,6 +235,41 @@ Never `.`, never the repo root, never absolute paths. T4, T5, T7, T8 are inline
 
 ## Log
 
+### L10 (C1 credential provisioned and verified)
+The human completed `gh auth login` in the human profile. Verified state
+(`gh auth status`, names and scopes only):
+
+```
+✓ Logged in to github.com account aner-dev (keyring)
+- Token scopes: 'read:org', 'read:project', 'repo'
+```
+
+Classic PAT (`ghp_`), stored in the OS keyring under the human profile, acting
+as `aner-dev`. Notes:
+
+- `gh`'s paste flow advertises `repo`, `read:org`, `workflow` as the minimum
+  and **accepted a token without `workflow`** (verified live, gh 2.102.0).
+  That is the better outcome here: `workflow` grants write access to
+  `.github/workflows/**`, and this repo keeps its CI in `.forgejo/workflows/`
+  by policy. The standard now records the verified minimum instead of the
+  advertised one.
+- `read:project` came along in the minted token. Harmless (read-only on
+  Projects) but outside the C1 budget; rotating to drop it is not worth a
+  ceremony.
+- `audit_log`, `notifications`, `write:discussion`, `public_repo` and the
+  other over-scoped permissions were NOT taken. The scope budget table in
+  the standard (§2) now states exactly why each one is refused.
+- The keyring holds one credential per (host, account) — upstream
+  `keyring.Set("gh:<host>", account, token)` — so the agent credential (C3)
+  must NOT go in the keyring. It goes to OpenBao and reaches the process as
+  an env var, or into the agent profile with `--insecure-storage`.
+- Still missing for external issues: the acting account is `aner-dev`, not
+  the portfolio account `aner`. Upstream issues are filed under whichever
+  account is active; `gh auth switch` swaps it.
+
+C1 is therefore **available**: an external issue can be drafted and, after
+explicit human confirmation of repo + title + body, published.
+
 ### L9 (External-issue implementation + OpenBao vs the payload contract)
 Two questions from the human, answered with evidence, and the first one
 turned into a code change in this worktree.

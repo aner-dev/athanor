@@ -48,13 +48,21 @@ With parallel agents, your job is visible state, not speed:
   `wt list` shows who runs where. Two orchestrators on overlapping paths is a
   coordination failure, not parallelism.
 - Base new work off verified `main` HEAD; stacked branches declare `--base=@`
-  and merge parent-first.
+  and merge parent-first. Verify, do not assume: `scripts/check-base-integrity.sh
+  --base forgejo/main --all` reports ancestry, tree drift, staleness and file
+  overlap (ADR-087). Local `main` is a read-only mirror of `forgejo/main` —
+  never commit to it, never merge a branch into it locally.
 
 ## Worktree lifecycle checklist
 
 1. `wt switch --create <type>/<slug>` (pre-start runs `mise trust`).
 2. Work in work-unit commits, Conventional Commits, no attribution trailers.
-3. `wt hook pre-merge` green locally (L2+L3, zero new failures).
-4. Push to Forgejo, open tea PR from the template, one `type:*` label.
-5. Fresh-session review, merge, `wt remove` (delete branch; history lives in
+   Assert the branch before every commit: `git branch --show-current` (a silent
+   misfire after a tangle once landed commits on `main`).
+3. Base check before pushing: `scripts/check-base-integrity.sh --base
+   forgejo/main --all` and, when `docs/adr/` changed, `scripts/check-adr.sh
+   --base forgejo/main` (ADR-087).
+4. `wt hook pre-merge` green locally (L2+L3, zero new failures).
+5. Push to Forgejo, open tea PR from the template, one `type:*` label.
+6. Fresh-session review, merge, `wt remove` (delete branch; history lives in
    `main` + ADRs).

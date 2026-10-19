@@ -4,13 +4,23 @@
 #
 # WHAT: answers three questions a branch must survive BEFORE review, using git only:
 #
-#   1. --ancestry   (GATE)   Does this branch descend from the base it targets?
-#                            An orphan history is not mergeable by construction, so it fails.
-#   2. --tree-drift (GATE)   Would merging it DELETE files the base added or changed?
-#                            Compares the files the merge would drop against the files the
-#                            branch deleted on purpose relative to its own merge base.
+#   1. --ancestry   (GATE)   Does this branch share history with the base at all?
+#                            An unrelated/orphan history is refused by git at merge time,
+#                            so it fails here. Being merely BEHIND is NOT a gate failure —
+#                            that is the --stale SIGNAL: forking from an older main is still
+#                            mergeable, and gating distance would redden every long-lived
+#                            branch the moment main moves.
+#   2. --tree-drift (GATE)   Would the merge DELETE live files? Computed exactly with
+#                            `git merge-tree --write-tree` (a real in-memory 3-way merge)
+#                            minus the files this branch deleted on purpose relative to
+#                            its own merge base.
 #   3. --stale      (SIGNAL) How far behind is it, and which files did BOTH sides touch?
 #                            Overlap — not distance — is the conflict predictor. Never fails.
+#
+# WHY merge-tree AND NOT A PLAIN DIFF: the naive formula ("files the base has that head
+#   lacks") reports every file the base ADDED after the fork point as a merge deletion.
+#   Measured on feat/desec-io (388 behind): 150 phantom deletions, when the real merge
+#   drops none. A gate that cries wolf is a gate that gets switched off.
 #
 # WHY THIS EXISTS: the rules were prose and nothing enforced them (ADR-087 evidence table).
 #   A branch with no merge base against main (feat/secrets-payload-contract, 2026-10-19) reached
@@ -52,8 +62,10 @@ Usage: check-base-integrity.sh [--base <ref>] [--ancestry] [--tree-drift] [--sta
 
   --base <ref>    Base branch this PR targets (default: forgejo/main, origin/main or main,
                   whichever exists)
-  --ancestry      GATE: HEAD must descend from --base
-  --tree-drift    GATE: merging HEAD must not delete files the base added or changed
+  --ancestry      GATE: HEAD must share history with --base. An orphan/unrelated
+                  history fails; being merely behind does not (it is the SIGNAL)
+  --tree-drift    GATE: the in-memory merge must not delete files --base still has
+                  that the branch did not delete itself
   --stale         SIGNAL: report how far behind HEAD is and which files both sides touched
   --all           Run every check (ancestry + tree-drift as GATE, stale as SIGNAL)
   --help          This text
@@ -120,6 +132,9 @@ else
   echo "  merge-base: $(git rev-parse --short "$MB")"
 fi
 
+AHEAD="$(git rev-list --count "$FULL_BASE..$FULL_HEAD" 2>/dev/null || echo 0)"
+BEHIND="$(git rev-list --count "$FULL_HEAD..$FULL_BASE" 2>/dev/null || echo 0)"
+
 TMPDIR_RUN="$(mktemp -d)"
 trap 'rm -rf "$TMPDIR_RUN"' EXIT
 
@@ -129,16 +144,17 @@ sorted_unique() { grep -v '^$' | sort -u; }
 # 1. --ancestry (GATE)
 # ---------------------------------------------------------------------------
 if [[ "$RUN_ANCESTRY" -eq 1 ]]; then
-  if [[ "$FULL_BASE" == "$FULL_HEAD" ]]; then
-    echo "[ancestry] PASS: head is identical to $BASE_REF (nothing to merge)"
-  elif git merge-base --is-ancestor "$FULL_BASE" "$FULL_HEAD" 2>/dev/null; then
-    echo "[ancestry] PASS: $BASE_REF ($BASE_SHA) is an ancestor of HEAD ($HEAD_SHA)"
+  if [[ -z "$MB" ]]; then
+    HEAD_ROOT="$(git rev-list --max-parents=0 "$FULL_HEAD" 2>/dev/null | head -n 1 | cut -c1-7 || true)"
+    BASE_ROOT="$(git rev-list --max-parents=0 "$FULL_BASE" 2>/dev/null | head -n 1 | cut -c1-7 || true)"
+    fail "[ancestry] HEAD ($HEAD_SHA) shares NO history with $BASE_REF ($BASE_SHA): unrelated/orphan branch (head root ${HEAD_ROOT:-?}, base root ${BASE_ROOT:-?}). git refuses such a merge ('refusing to merge unrelated histories') — rebuild the branch on the base (cherry-pick or rebase --onto) instead of merging it."
+  elif [[ "$FULL_BASE" == "$FULL_HEAD" ]]; then
+    echo "[ancestry] PASS: HEAD is identical to $BASE_REF ($BASE_SHA)"
+  elif [[ "$BEHIND" -eq 0 ]]; then
+    echo "[ancestry] PASS: HEAD descends from $BASE_REF ($BASE_SHA; fork point $(git rev-parse --short "$MB"))"
   else
-    if [[ -z "$MB" ]]; then
-      fail "[ancestry] HEAD ($HEAD_SHA) shares no history with $BASE_REF ($BASE_SHA) — orphan/unrelated branch, cannot be merged. Rebuild it on top of the base (cherry-pick or rebase --onto) instead of merging it."
-    else
-      fail "[ancestry] HEAD ($HEAD_SHA) does not descend from $BASE_REF ($BASE_SHA); they diverged at $(git rev-parse --short "$MB"). Rebase onto the base before opening the PR."
-    fi
+    echo "[ancestry] PASS: HEAD shares history with $BASE_REF (fork point $(git rev-parse --short "$MB"))"
+    echo "[ancestry] note: HEAD is $BEHIND commit(s) behind $BASE_REF — rebase onto it (or merge it in) before the PR lands; --stale lists the overlapping files."
   fi
 fi
 
@@ -146,29 +162,45 @@ fi
 # 2. --tree-drift (GATE)
 # ---------------------------------------------------------------------------
 if [[ "$RUN_DRIFT" -eq 1 ]]; then
-  # Files the merge would drop: present in base, absent in head.
-  git diff --diff-filter=D --name-only "$FULL_BASE" "$FULL_HEAD" | sorted_unique > "$TMPDIR_RUN/total" || true
-  # Files this branch deletes on purpose, relative to its own merge base.
-  if [[ -n "$MB" ]]; then
-    git diff --diff-filter=D --name-only "$MB" "$FULL_HEAD" | sorted_unique > "$TMPDIR_RUN/owned" || true
-  else
-    : > "$TMPDIR_RUN/owned"
-  fi
-  comm -23 "$TMPDIR_RUN/total" "$TMPDIR_RUN/owned" > "$TMPDIR_RUN/drift" || true
-  DRIFT_COUNT="$(grep -c . "$TMPDIR_RUN/drift" || true)"
-
-  if [[ "$DRIFT_COUNT" -eq 0 ]]; then
-    echo "[tree-drift] PASS: merging HEAD deletes no file that $BASE_REF has and this branch did not delete itself"
-  else
-    echo "[tree-drift] $DRIFT_COUNT file(s) would be deleted by the merge:"
-    sed 's/^/    - /' "$TMPDIR_RUN/drift" | head -40
-    if [[ "$DRIFT_COUNT" -gt 40 ]]; then
-      echo "    … $((DRIFT_COUNT - 40)) more"
+  if [[ -z "$MB" ]]; then
+    # Unrelated histories: git refuses the merge outright (ancestry reports the
+    # same fact); list what the base has and the head lacks as evidence.
+    git diff --diff-filter=D --name-only "$FULL_BASE" "$FULL_HEAD" | sorted_unique > "$TMPDIR_RUN/missing" || true
+    MISSING_COUNT="$(grep -c . "$TMPDIR_RUN/missing" || true)"
+    echo "[tree-drift] $MISSING_COUNT file(s) that $BASE_REF has are simply absent from HEAD (no merge base to compare against):"
+    sed 's/^/    - /' "$TMPDIR_RUN/missing" | head -10
+    if [[ "$MISSING_COUNT" -gt 10 ]]; then
+      echo "    … $((MISSING_COUNT - 10)) more"
     fi
-    if [[ -z "$MB" ]]; then
-      fail "[tree-drift] $DRIFT_COUNT file(s) that $BASE_REF has are absent from HEAD; with no merge base the merge cannot tell deletions from missing history. Rebuild the branch on top of the base."
+    fail "[tree-drift] cannot measure what the merge would remove: $BASE_REF and HEAD are unrelated histories and git refuses that merge. Rebuild the branch on top of the base."
+  else
+    # Exact answer: perform the merge in memory (git merge-tree — no worktree, no
+    # index, no network) and read what it removes relative to the base. A non-zero
+    # exit means the merge conflicts, which is still a real tree worth inspecting.
+    MERGE_RC=0
+    MERGE_OUT="$(git merge-tree --write-tree "$FULL_BASE" "$FULL_HEAD" 2>/dev/null)" || MERGE_RC=$?
+    MERGE_TREE="$(printf '%s\n' "$MERGE_OUT" | head -n 1)"
+    if [[ -z "$MERGE_TREE" ]] || ! git cat-file -e "${MERGE_TREE}^{tree}" 2>/dev/null; then
+      fail "[tree-drift] git merge-tree could not compute the merge result (git $(git --version 2>/dev/null | awk '{print $3}'); --write-tree needs git 2.38+). Verify by hand: git merge-tree --write-tree $BASE_SHA $HEAD_SHA"
     else
-      fail "[tree-drift] $DRIFT_COUNT file(s) present in $BASE_REF are absent from HEAD without a corresponding deletion on this branch — merging would revert base work. Rebase onto $BASE_REF and re-check."
+      git diff --diff-filter=D --name-only "$FULL_BASE" "$MERGE_TREE" | sorted_unique > "$TMPDIR_RUN/merge_deleted" || true
+      git diff --diff-filter=D --name-only "$MB" "$FULL_HEAD" | sorted_unique > "$TMPDIR_RUN/owned" || true
+      comm -23 "$TMPDIR_RUN/merge_deleted" "$TMPDIR_RUN/owned" > "$TMPDIR_RUN/drift" || true
+      DRIFT_COUNT="$(grep -c . "$TMPDIR_RUN/drift" || true)"
+      OWNED_COUNT="$(grep -c . "$TMPDIR_RUN/owned" || true)"
+      if [[ "$MERGE_RC" -ne 0 ]]; then
+        echo "[tree-drift] note: the in-memory merge conflicts (exit $MERGE_RC); the deletion verdict below still holds for paths outside the conflict."
+      fi
+      if [[ "$DRIFT_COUNT" -eq 0 ]]; then
+        echo "[tree-drift] PASS: the merge removes no file $BASE_REF still has (${OWNED_COUNT} intentional deletion(s) by this branch excluded)"
+      else
+        echo "[tree-drift] $DRIFT_COUNT file(s) would be deleted by the merge and were NOT deleted on purpose by this branch:"
+        sed 's/^/    - /' "$TMPDIR_RUN/drift" | head -40
+        if [[ "$DRIFT_COUNT" -gt 40 ]]; then
+          echo "    … $((DRIFT_COUNT - 40)) more"
+        fi
+        fail "[tree-drift] merging HEAD into $BASE_REF would delete $DRIFT_COUNT file(s) this branch never deleted (compared against its own fork point $(git rev-parse --short "$MB")) — base work reverted. Rebase onto $BASE_REF and re-check."
+      fi
     fi
   fi
 fi
@@ -177,8 +209,6 @@ fi
 # 3. --stale (SIGNAL — never changes the exit code)
 # ---------------------------------------------------------------------------
 if [[ "$RUN_STALE" -eq 1 ]]; then
-  BEHIND="$(git rev-list --count "$FULL_HEAD..$FULL_BASE" 2>/dev/null || echo '?')"
-  AHEAD="$(git rev-list --count "$FULL_BASE..$FULL_HEAD" 2>/dev/null || echo '?')"
   echo "[stale] head is $AHEAD commit(s) ahead of $BASE_REF and $BEHIND behind"
 
   if [[ -n "$MB" ]]; then

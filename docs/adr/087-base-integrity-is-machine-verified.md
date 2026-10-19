@@ -51,11 +51,12 @@ The root cause is one sentence: **the PR gate validates the branch in isolation 
 
 Base integrity is machine-verified by two scripts wired into the PR gate.
 
-### 1. I1 — every branch descends from the base (GATE)
+### 1. I1 — the branch shares history with the base (GATE)
 
-`scripts/check-base-integrity.sh --ancestry --base <ref>` fails unless
-`git merge-base --is-ancestor <base> HEAD` holds. An unrelated history is a hard failure, never a
-warning: it cannot be merged safely by construction.
+`scripts/check-base-integrity.sh --ancestry --base <ref>` fails when HEAD and the base share no
+history at all: an orphan/unrelated branch, which `git merge` itself refuses. Being merely *behind*
+is not a gate failure but a reported note — forking from an older `main` is still mergeable, and
+gating distance would redden every long-lived branch the moment `main` moves. Distance is I3's job.
 
 ### 2. I2 — ADR numbers are a global resource (GATE)
 
@@ -80,10 +81,12 @@ describes local state), so it is an `AGENTS.md` boundary plus the closure checkl
 
 ### 5. Parents and trees, both (GATE)
 
-`--ancestry` answers "is this branch built on the base". `--tree-drift` answers "what would the merge
-delete", comparing the files the merge would remove against the files the branch deleted on purpose
-relative to its own merge base. The 2026-10-14 lesson stands: ancestry alone lies after a tangle, and
-the orphan incident passed the ancestry question by simply having no ancestor to check.
+`--ancestry` answers "does this branch belong to the base's history at all". `--tree-drift` answers
+"what would the merge delete": it performs the merge in memory (`git merge-tree --write-tree`) and
+reads the removals relative to the base, excluding files the branch deleted on purpose relative to
+its own fork point. The 2026-10-14 lesson stands — ancestry alone lies after a tangle — and the
+inverse error is just as real: a plain diff answering the tree question reported 150 phantom
+deletions on `feat/desec-io` (388 behind), where the true merge removes none.
 
 ## Consequences
 
@@ -94,8 +97,8 @@ the orphan incident passed the ancestry question by simply having no ancestor to
   after the merge.
 - Staleness becomes visible with the number that matters (overlapping files), so a 358-commits-behind
   docs branch does not get treated like a conflict-prone manifest branch.
-- The gate's own regression suite is the real incidents: the orphan head, the `085` collision branch,
-  and a merged branch that must pass.
+- The gate's own regression set is the real incidents, in both directions: the orphan head and the
+  `085` collision branch must fail; a merged branch and a branch 388 commits behind must pass.
 
 ### Negative / Trade-offs
 
@@ -105,8 +108,8 @@ the orphan incident passed the ancestry question by simply having no ancestor to
   promotion criteria recorded in the convention rather than assumed.
 - The check cannot see the base at merge time; a PR that goes stale after approval still needs the
   human merge-order rule in `update-strategy.md` rule 4.
-- `--tree-drift` can flag a legitimate deletion as drift when the branch is behind; it therefore
-  reports the file list instead of asserting intent, and the reviewer reads it.
+- `--tree-drift` needs `git merge-tree --write-tree` (git 2.38+) and fails closed with the manual
+  command when it is unavailable instead of guessing a verdict.
 
 ## Considered Options
 

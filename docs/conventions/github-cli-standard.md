@@ -50,12 +50,24 @@ MUST be resolved and shown before any write. `scripts/gh-harness.sh` enforces
 both: it refuses to run when the profile has no entry for the host, and
 `issue-new` names the acting account before publishing.
 
+The **agent** path adds one more rule: it MUST NOT read the keyring. `gh`
+resolves its token from the OS keyring on every invocation, and each `gh`
+process is a new Secret Service client, so a keyring-backed credential asks
+for access on every single command (KeePassXC 2.7 authorises per D-Bus
+connection — keepassxreboot/keepassxc#7464). The agent credential is
+therefore materialised from OpenBao and handed to the child process as
+`GH_TOKEN`, with the agent profile forced. The keyring slot stays with the
+human login.
+
 ```sh
 # agent profile (default for agents)
 export GH_CONFIG_DIR="$HOME/.config/gh-agent"
 
 # human profile (explicit, intentional)
 export GH_CONFIG_DIR="$HOME/.config/gh"
+
+# agent credential, materialised (never in the keyring)
+mise run gh:agent -- api user
 ```
 
 ## 2. Credential classes
@@ -65,7 +77,8 @@ classic PAT is the root debt this standard retires.
 
 | Class | Credential | Role | Storage | TTL |
 | :--- | :--- | :--- | :--- | :--- |
-| **C1 human** | OAuth (`gh auth login`, browser flow) — a classic PAT with `repo` is the accepted fallback when no browser is reachable | daily interactive use; issues on **external** repos (a GitHub App is not installed there) | credential store (keyring) | native rotation |
+| **C1 human** | OAuth (`gh auth login`, browser flow) — a classic PAT with `repo` is the accepted fallback when no browser is reachable | **the human's** daily interactive use | credential store (keyring), human profile | native rotation (OAuth) / 90d (PAT) |
+| **C1a agent-issue-filer** | classic PAT, the narrowest scope that can open issues on **third-party** repos | the **agent** publishing upstream issues | OpenBao → env, agent profile | 90d + expiry check |
 | **C2 machine** | **GitHub App** installation token | automation on own repos: labels, releases, PR automation, mirror metadata | OpenBao → env | ~1h, auto-rotated |
 | **C3 exception** | classic PAT, `notifications` scope **only** | Notifications API (fine-grained returns a documented 403; diagnosed by the `github_pat_` vs `ghp_` prefix) | OpenBao → env | 90d + expiry-header check |
 
@@ -74,9 +87,32 @@ repos and **cannot** read a user's notifications. Those two capabilities have
 no App-shaped substitute, so they keep a human OAuth login and a narrow
 classic PAT respectively.
 
+Why C1a exists: the keyring holds one credential per (host, account), so
+"the agent uses C1" is literally "the agent uses the human's token". C1a is
+the agent's own, narrow credential, in the repo's machine-material home.
+
 The broad classic PAT that was previously exported as `GH_TOKEN` is **retired
 to the C3 scope only**. Using a broad classic PAT as a daily driver is
 forbidden.
+
+### Where the material lives: by failure domain, not by product
+
+A credential lives where its **consumer** can always reach it. That is the
+rule; "human data vs machine data" is not.
+
+| Consumer | Classes | Home | Why |
+| :--- | :--- | :--- | :--- |
+| a pod in the cluster | C2, C3 (workload copy) | **OpenBao** → ESO → Secret | same failure domain: if the consumer runs, the store runs |
+| a process on the host (agent, scripts) | C1a, C3 (host copy) | **OpenBao**, read at runtime → env | the token is machine material, and the doctrine says material lives in OpenBao only (ADR-086) |
+| the human, interactively | C1 | **keyring** (KeePassXC) | the OAuth token needs a refreshable local store, and it is a human identity |
+| OpenBao's own root of trust | root token, unseal key | **keyring** | cannot be circular: the store of the store cannot live in the store |
+
+Consequence: a host tool that must work while the cluster is down cannot
+read its credential from OpenBao. That is acceptable here because the
+consumers of the cluster-plane forges (Forgejo) are the cluster itself, and
+the external forges (GitHub, Codeberg) stay reachable without the cluster —
+so the agent's dependency on the cluster is a cost we accept knowingly, and
+the human keeps C1 in the keyring as the always-available path.
 
 ### The keyring holds ONE credential per (host, account)
 
@@ -93,7 +129,14 @@ Consequences for this repo:
   profile with `gh auth login --with-token --insecure-storage` (token in
   `~/.config/gh-agent/hosts.yml`, mode 0600) when a file-backed credential is
   needed.
-- C1 and C3 MUST NOT be the same account in the same store. `gh auth switch`
+- **The agent path does not read the keyring at all.** `gh` reads the OS
+  keyring on every invocation, and every `gh` process is a new Secret Service
+  client: KeePassXC 2.7 authorises per D-Bus connection
+  (keepassxreboot/keepassxc#7464; the fix PR #13610 is still open), so a
+  keyring-backed token asks for access **on every command**. The harness
+  therefore materialises the agent credential from OpenBao and hands it to the
+  child process as `GH_TOKEN` (see "Token precedence and host" below).
+- C1, C1a and C3 MUST NOT share one account in one store. `gh auth switch`
   and the `users:` map in `hosts.yml` handle multiple *accounts* per host;
   they do NOT give one account two live tokens.
 - Upstream sharp edges to remember: a keychain lookup can ignore the account
@@ -137,13 +180,15 @@ C1's budget, it gets its own credential (C2, C3) instead of widening C1.
 
 ### Use case → class
 
-| Use case | Class | Why |
-|---|---|---|
-| Upstream issue / comment on an **external** repo | C1 | an App cannot act outside the repos it is installed on |
-| Upstream issue on our **own** repo | C2 | automation may write where an App is installed |
-| Own-repo labels, releases, PR automation, mirror metadata | C2 | short-lived, auto-rotated, no standing secret |
-| Notifications polling (ntfy pipeline) | C3 | the Notifications API rejects fine-grained tokens; classic `notifications` scope is the narrowest working credential |
-| Mirror push / fetch | none (SSH keys) | mirrors are pushed over SSH; `gh` auth governs API operations only |
+| Use case | Class | Who | Why |
+|---|---|---|---|
+| Upstream issue / comment on an **external** repo — the human, interactively | C1 | human | an App cannot act outside the repos it is installed on, and the human's OAuth token is the identity a maintainer expects to answer |
+| Upstream issue on an **external** repo — an agent, unattended | **C1a** | agent | the agent gets its own narrow credential in OpenBao; it never borrows the human's C1 and never touches the keyring |
+| Upstream issue on our **own** repo | C2 | automation | automation may write where an App is installed |
+| Own-repo labels, releases, PR automation, mirror metadata | C2 | automation | short-lived, auto-rotated, no standing secret |
+| Notifications polling (ntfy pipeline, in-cluster) | C3 | workload | the Notifications API rejects fine-grained tokens; classic `notifications` scope is the narrowest working credential |
+| Notifications polling (host cron lane) | C3 (host copy) | host process | same credential, read from OpenBao at runtime |
+| Mirror push / fetch | none (SSH keys) | — | mirrors are pushed over SSH; `gh` auth governs API operations only |
 
 ### Token precedence and host
 
@@ -151,9 +196,22 @@ C1's budget, it gets its own credential (C2, C3) instead of widening C1.
   exactly one of them, and MUST NOT rely on the other being unset.
 - `GH_HOST` MUST be one of the allowlist (`github.com`). A request aimed at
   another host is a configuration error, not something to route around.
-- C2 and C3 tokens MUST come from OpenBao at runtime, never from a file in
-  the repo, never from a checked-in dotfile, and never from a literal in a
+- C1a, C2 and C3 tokens MUST come from OpenBao at runtime, never from a file
+  in the repo, never from a checked-in dotfile, and never from a literal in a
   script.
+- The harness materialises the agent credential and hands it to the child
+  process; it never prints it, and it refuses to run when an env token is
+  already set, so exactly one credential is ever in play:
+
+  ```sh
+  mise run gh:agent -- api user                       # C1a
+  mise run gh:agent -- --credential c3 run api notifications
+  mise run gh:issue:new -- --credential c1a --repo OWNER/NAME --title "..." --body-file /tmp/issue.md
+  ```
+
+  The agent record lives in OpenBao at `secret/data/host/agent/gh`, one
+  property per class (`github_issue_filer_token`,
+  `github_notifications_token`).
 
 ## 3. Redaction and forbidden list
 
@@ -272,10 +330,17 @@ who confirms must know which one. The account is the login NAME; a token
 value is never shown. If the account cannot be resolved, the publish is
 refused.
 
-Upstream issues on **external** repositories run against the **human**
-profile: C1 (OAuth) lives in that profile's credential store, and a GitHub
-App cannot act outside the repositories it is installed on. The agent
-profile is for C2/C3 work on our own repositories.
+Upstream issues on **external** repositories need a credential that can write
+outside our own repositories, and a GitHub App cannot do that. Which
+credential depends on who is acting:
+
+- **The human, interactively**: C1 (OAuth) in the human profile. The
+  maintainer on the other side answers the identity they recognise.
+- **An agent, unattended**: **C1a** — the agent's own narrow credential,
+  materialised from OpenBao, agent profile, and the acting account is named
+  before the publish so the human knows which identity filed the issue.
+
+The agent profile is for C1a/C2/C3 work; C1 belongs to the human.
 
 ### Identity verification
 

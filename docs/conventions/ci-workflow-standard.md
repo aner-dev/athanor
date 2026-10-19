@@ -59,7 +59,7 @@ steps:
     run: |
       export ATHANOR_CI_GATE=1
       mise trust
-      mise install --locked kustomize kubeconform yamllint kube-linter "github:home-operations/yayamlls@0.3.2" yq jq
+      mise install --locked kustomize kubeconform yamllint kube-linter "github:home-operations/yayamlls@0.3.2" yq jq python
 
   - name: <gate step>
     run: |
@@ -82,21 +82,28 @@ Three load-bearing details (each proven by experiment 2026-10-12, do not "simpli
 ## Bake spec (the image behind `debian-slim`)
 
 Reproduce exactly; record the new digest + mise version per bake in
-`odd/tasks/ci-image-node.md`. No Dockerfiles in repo (convention) — the recipe is
-re-materialized per bake from this spec.
+`odd/tasks/ci-image-node.md`. The recipe is `apps/forgejo-runner/Containerfile`
+— build it, do not re-materialize the steps by hand. A hand-typed build is how
+the 2026-10-19 rot happened: the image in the registry was the bare upstream
+base, not the engine this spec describes.
 
-- Base: `docker.io/library/debian:bookworm-slim`. Tag stays `bookworm-slim`; the
-  **digest pin** in `helm-release.yaml` + runner README is what moves.
-- apt (no recommends): `bash git curl ca-certificates python3 xz-utils`.
+- Base: `docker.io/library/debian:bookworm-slim` (digest-pinned in the
+  Containerfile). Tag stays `bookworm-slim`; the **digest pin** in
+  `helm-release.yaml` + runner README is what moves.
+- apt (no recommends): `bash git curl ca-certificates python3 xz-utils gawk`
+  (`gawk`, not mawk — the repo scripts use interval regexes mawk lacks).
 - mise: installed to `/usr/local/bin/mise` via install script with **`MISE_VERSION`
   pinned** (current bake: `2026.10.8`; never float — skew already observed).
 - Env: `MISE_DATA_DIR=/opt/mise`, `MISE_CONFIG_DIR=/opt/mise-config`,
   `HOME=/root`, `XDG_CACHE_HOME=/tmp/mise-cache`, `XDG_STATE_HOME=/tmp/mise-state`,
-  `PATH=/opt/mise/shims:...` (shims first: checkout finds `node`).
-- Global tools (mirror `mise.toml` pins; `uv` FIRST — required backend for pypi):
-  `uv@0.12.22`, `node@20.20.2`, `kustomize@5.7.0`, `kubeconform@0.8.0`,
-  `yamllint@1.38.0`, `kube-linter@0.8.3`, `yq@4.52.2`, `jq@1.8.1`,
-  `github:home-operations/yayamlls@0.3.2`. World-readable (`chmod -R a+rX`).
+  `PATH=/opt/mise/shims:...` (shims first: checkout finds `node`),
+  `MISE_AUTO_INSTALL=false` (no implicit installs inside a job).
+- Global tools (mirror `mise.toml` pins; `uv` FIRST — required backend for pypi
+  — and the mise-managed `python` right after it, because the pypi backend
+  resolves its dependency graph with an interpreter):
+  `uv@0.12.22`, `python@3.13.16`, `node@20.20.2`, `kustomize@5.7.0`,
+  `kubeconform@0.8.0`, `yamllint@1.38.0`, `kube-linter@0.8.3`, `yq@4.52.2`,
+  `jq@1.8.1`, `github:home-operations/yayamlls@0.3.2`. World-readable (`chmod -R a+rX`).
 - Bake-time needs egress + a GitHub token ideally (aqua/github backends hit
   api.github.com rate limits fast unauthenticated). Job-time needs NO egress when
   pins match (proven: second-run install is instant no-op).
@@ -114,6 +121,13 @@ re-materialized per bake from this spec.
     drifted from the lock — fix the list, not the lock.
   - `Failed to read file ... age/...` → sentinel missing; every mise step needs it.
   - `yayamlls not found in mise tool registry` → use the full backend specifier.
+  - `Python graph installs require an installed interpreter` → the engine image
+    has no mise-managed python: bake it (`mise use -g python@<lock version>`)
+    and keep `python` in the repo toolchain + lock.
+  - `mise install --locked` resolving the repo's whole tool list → auto-install
+    leaked into the job: the engine must set `MISE_AUTO_INSTALL=false`.
+  - gate failures that do not reproduce on the workstation → check `awk`: the
+    image ships mawk, the workstation ships gawk, and the scripts use `{1,6}`.
 
 ## Verification
 

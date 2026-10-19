@@ -77,7 +77,13 @@ TF_VAR_transit_openbao_addr = "http://127.0.0.1:8201"
 # TF_VAR_transit_openbao_token = "{{env.TRANSIT_OPENBAO_ROOT_TOKEN}}"
 #
 # OpenTofu Local Secrets Injection - SCOPED TO FLUX AGE KEY
-TF_VAR_age_private_key = "{{ read_file(path=xdg_config_home ~ '/sops/age/flux-operator-athanor.txt') }}"
+# CI sentinel: with ATHANOR_CI_GATE=1 the value stays empty, so a fresh CI
+# container never touches workstation key material. The sentinel is the
+# contract in docs/conventions/ci-workflow-standard.md ("every mise step
+# starts with export ATHANOR_CI_GATE=1"); without it, read_file aborts EVERY
+# mise command in a container (proven 2026-10-19: mise --version, mise
+# install and mise exec all failed, which also broke the node shim).
+TF_VAR_age_private_key = '{% if env.ATHANOR_CI_GATE != "1" %}{{ read_file(path=xdg_config_home ~ "/sops/age/flux-operator-athanor.txt") }}{% endif %}'
 # NOTE: removed `get_env`, it's unnecessary
 
 # Mise loads `homelab/.env` automatically via `_.file` above!

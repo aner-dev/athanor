@@ -107,6 +107,7 @@ Start with [README](README.md), then [ADR-053](053-adr-lifecycle-standard.md) + 
 | [059](059-openbao-dr-divergence-reconciliation.md) | Reconcile OpenBao DR Divergence (033 ↔ 039) | Proposed | Related-only; no supersession |
 | [070](070-trust-manager-bundle-distribution-internal-ca-trust.md) | Trust Manager Bundle Distribution for Internal CA Trust | Proposed | Automates CA distribution to Forgejo Runner via trust-manager Bundle |
 | [080](080-agent-observer-read-only-access.md) | Read-Only Observer Identity for AI Agents | Proposed | Eyes-without-hands RBAC; per-session bound tokens |
+| [088](088-secret-payload-contract.md) | Secret Payload Contract | Accepted | Supersedes ADR-018, ADR-048; partially supersedes ADR-035 (split-by-responsibility survives) |
 
 ## Observability
 

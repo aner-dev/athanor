@@ -266,9 +266,12 @@ kubectl apply --dry-run=server -f <rendered CNP>             # L4 server
 ## Open items
 
 1. **Rotated (2026-10-19, T10.0).** The shared `alerting` bearer disclosed on
-   2026-10-18 is gone: the user was deleted, its token replaced by
-   `flux-producer` and `vma-producer` tokens, and both SOPS consumer Secrets
-   were re-encrypted. The phone must switch to the `phone` user out-of-band.
+   2026-10-18 is rotated in the worktree: the user was deleted, its token
+   replaced by `flux-producer` and `vma-producer` tokens, and both SOPS consumer
+   Secrets were re-encrypted. Live activation waits for merge and Forgejo
+   restore; the stale artifact still recreates `alerting` (Finding 1 in
+   `odd/tasks/fix-alerts-pipeline.md`). The phone must switch to the `phone`
+   user out-of-band.
 2. Phone registration and the doze proof (human step, see above).
 3. Image digest pin for the ntfy image (tag-only today,
    `helm-release.yaml:49-50`).

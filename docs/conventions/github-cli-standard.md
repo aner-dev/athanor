@@ -104,6 +104,32 @@ Consequences for this repo:
   secrets and are the cheapest way to verify WHICH class a credential is:
   a classic PAT lists them, a fine-grained token lists nothing.
 
+### What C1 may carry, and nothing more
+
+`gh auth login --with-token` validates the pasted token against the scopes
+the CLI needs: `repo` and `read:org`, plus `admin:public_key` only when the
+flow uploads an SSH key. A token without `repo` and `read:org` is rejected
+outright.
+
+That minimum is the whole budget for C1. A classic PAT is minted with the
+scopes you tick, and every extra scope is permanent blast radius for a
+credential that lives in a human store:
+
+| Scope | Verdict |
+| :--- | :--- |
+| `repo`, `read:org` | required by the login flow — this is C1 |
+| `admin:public_key` | only if the flow uploads a key; skip the upload instead |
+| `audit_log` | org-admin level read of who-did-what. No use case here. Forbidden in C1 |
+| `notifications` | belongs to C3 (the Notifications API credential), not to C1 |
+| `public_repo` | redundant: `repo` already covers public repositories |
+| `write:discussion` | write access to discussions. Not a core capability here; add it later, deliberately |
+| `read:enterprise`, `read:packages`, `read:project`, `repo:status`, `repo_deployment` | no use case in this repo |
+| `user:email`, `user:follow` | account-scoped write on the human's own profile. No use case |
+| `read:user` | read of own profile. Harmless, and some endpoints ask for it; keep it only if the flow needs it |
+
+Rule: **one class, one scope set.** If a capability needs a scope outside
+C1's budget, it gets its own credential (C2, C3) instead of widening C1.
+
 ### Use case → class
 
 | Use case | Class | Why |

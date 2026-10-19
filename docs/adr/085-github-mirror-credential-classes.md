@@ -57,6 +57,17 @@ holds **one credential per (host, account)**, so a second login for the same
 account overwrites the first, and an agent profile with no `hosts.yml` entry
 silently falls back to the keyring credential for that host.
 
+A second local fact, found in production use: `gh` reads the OS keyring on
+**every invocation**, and every `gh` process is a new Secret Service client.
+KeePassXC 2.7 authorises the Secret Service per D-Bus connection
+(keepassxreboot/keepassxc#7464; the fix, PR #13610, is still open), and its
+own documentation states it verbatim: *"you will be prompted each time
+credentials are requested. This is due to `secret-tool` obtaining a new
+process id each time it is run."* A keyring-backed agent credential therefore
+asks for access on every single command, interrupting every parallel session
+that touches GitHub. "Allow always" never was "always": it lasted for the
+lifetime of the client process.
+
 ## Decision
 
 1. **GitHub is a mirror and a portfolio.** Feature branches, pull requests
@@ -69,34 +80,50 @@ silently falls back to the keyring credential for that host.
 
    | Class | Credential | Role | Storage | TTL |
    | :--- | :--- | :--- | :--- | :--- |
-   | **C1** | OAuth (`gh auth login`, browser flow); a classic PAT with `repo` + `read:org` is the accepted fallback when no browser is reachable | daily interactive use; issues on **external** repositories | credential store (keyring), human profile | 90d, manual rotation |
+   | **C1** | OAuth (`gh auth login`, browser flow); a classic PAT with `repo` + `read:org` is the accepted fallback when no browser is reachable | the **human's** daily interactive use | credential store (keyring), human profile | 90d, manual rotation |
+   | **C1a** | classic PAT, the narrowest scope that opens issues on **third-party** repositories | the **agent** publishing upstream issues | OpenBao → env, agent profile | 90d + expiry check |
    | **C2** | **GitHub App** installation token | automation on our own repositories: labels, releases, PR automation, mirror metadata | OpenBao → env | ~1h, minted per request |
    | **C3** | classic PAT, `notifications` scope **only** | the Notifications API | OpenBao → env | 90d + expiry-header check |
 
    The broad classic PAT is retired to C3's scope only and is forbidden as a
    daily driver.
 
-3. **The agent credential never lives in the keyring.** The keyring slot
-   belongs to C1 for that account; the agent's credential reaches the
-   process as an env var from OpenBao (or, for a file-backed case, in the
-   agent profile with `--insecure-storage`). A profile that does not own a
-   `hosts.yml` entry for the target host is refused, because `gh` would
-   otherwise fall back to the keyring credential and cross the profile
-   boundary.
+3. **Material lives where its consumer can reach it — by failure domain, not
+   by product.** A pod in the cluster reads OpenBao (the same failure domain:
+   if the consumer runs, the store runs). A process on the host reads OpenBao
+   at runtime as well, because the token is machine material and the
+   doctrine keeps material in OpenBao only. The human's C1 stays in the
+   keyring, because an OAuth token needs a refreshable local store and it is
+   a human identity. OpenBao's own root of trust (root token, unseal key)
+   stays in the keyring too — the store of the store cannot live in the
+   store. A host tool that must work while the cluster is down cannot read
+   its credential from OpenBao; we accept that cost knowingly, because the
+   cluster-plane forges (Forgejo) are consumed by the cluster itself, and
+   the human keeps C1 in the keyring as the always-available path.
 
-4. **Redaction is a rule, not a habit.** `gh auth token` is never run;
+4. **The agent path never reads the keyring.** The keyring slot belongs to
+   C1 for that account, and a keyring-backed agent credential asks for
+   access on every command (§ Context). The harness materialises the agent
+   credential from OpenBao and hands it to the child process as an env var,
+   with the agent profile forced. A profile that does not own a `hosts.yml`
+   entry for the target host is refused, because `gh` would otherwise fall
+   back to the keyring credential and cross the profile boundary.
+
+5. **Redaction is a rule, not a habit.** `gh auth token` is never run;
    `hosts.yml` is never hand-edited; a token never appears in argv, stdout,
    a transcript, a log, a commit or Engram. `gh auth status` prints a
    **masked** token line, which is still a credential artefact, so the
    harness strips it. Verification is by **effect** (an HTTP status, a
    returned URL, a named actor), never by printing the value.
 
-5. **Issues are gated and attributed.** Draft → explicit human confirmation
+6. **Issues are gated and attributed.** Draft → explicit human confirmation
    of repo + title + body → publish. Never auto-publish. The acting account
    is resolved and shown before publishing, and the owner in the returned URL
    is compared with the requested repo, because renames redirect silently.
+   The human publishes with C1; an agent publishes with C1a, and the human
+   sees which identity is acting before the publish happens.
 
-6. **The CLI is the interface, `gh api` is the escape hatch.** The harness
+7. **The CLI is the interface, `gh api` is the escape hatch.** The harness
    does not wrap every command; it provides the pattern, the guardrails and
    `gh api` for everything else. The skills live in one root
    (`.agents/skills/`).
@@ -106,8 +133,9 @@ silently falls back to the keyring credential for that host.
 ### Positive
 
 - **A leak is bounded by class.** C3 exposes notification reads; C2 exposes
-  what the App's permissions grant; only C1 can reach third-party
-  repositories. No credential does all three.
+  what the App's permissions grant; C1a exposes upstream issue writing; only
+  the human's C1 can reach third-party repositories with full `repo`. No
+  credential does all of it.
 - **The 90-day PAT is no longer a standing super-credential.** C2 rotates in
   about an hour, by construction.
 - **The mirror rule stops being folklore.** It is one normative document
@@ -117,15 +145,28 @@ silently falls back to the keyring credential for that host.
   account; every credential class has a provisioning, rotation and
   revocation ceremony
   (`docs/guides/github-credentials-runbook.md`).
+- **The agent stops interrupting the human.** With the credential in
+  OpenBao and handed to the child process, no `gh` command reads the
+  keyring, so the per-command KeePassXC access dialog disappears from the
+  agent path — and the vault's own access-confirmation policy stays
+  untouched.
 
 ### Negative / Trade-offs
 
-- **Three credentials instead of one.** More ceremony, more places to
+- **Four credentials instead of one.** More ceremony, more places to
   rotate. Accepted: the ceremony is the point.
 - **C1 may be a classic PAT.** The browser flow is preferred (an OAuth
   token, refreshable, no secret to manage), but a headless host may only
   have a PAT. It is a fallback, scoped to `repo` + `read:org`, and it lives
   in the keyring.
+- **The agent depends on the cluster being up.** The agent's credentials
+  come from OpenBao, which is in the cluster: a host tool that must work
+  during a cluster outage cannot use them. The human keeps C1 in the
+  keyring for that case, and the cluster-plane forges are consumed by the
+  cluster itself, so the exposure is narrow.
+- **C1a's scope is not yet proven.** GitHub's scope table does not
+  enumerate "issues" under any scope, so `public_repo` is the candidate
+  narrowest scope, not a verified fact. The runbook carries the probe.
 - **C3 cannot be brokered.** It is not derived from the App, so the token
   broker (`odd/tasks/github-token-broker.md`) does not cover it; it stays a
   90-day credential with an expiry-header check.
@@ -144,5 +185,9 @@ silently falls back to the keyring credential for that host.
   `src/` is the only home for first-party app code; Flux never sees it)
 - **Agent identity precedent:** [ADR-080](080-agent-observer-read-only-access.md)
   (Proposed — read-only observer identity for AI agents)
+- **Cross-repo:** the vault doctrine lives in `~/sysadmin` (ADR-003 Secret
+  Service read plane, ADR-006 key file). The OpenBao material store and the
+  secret payload contract land with `feat/secrets-payload-contract`
+  (ADR-086, not yet on `main`).
 - **Governed by:** [ADR-053](053-adr-lifecycle-standard.md),
   [ADR-055](055-adr-governance-standard.md)

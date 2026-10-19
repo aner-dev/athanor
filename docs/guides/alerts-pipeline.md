@@ -80,13 +80,13 @@ ExternalSecret norm (ADR-078). Zero ESO objects remain on this path.
 
 ## Why the routing table looks like this, and why severity is in the URL
 
-`alerts-manager-ntfy.yaml:6-27` routes by label, not by topic:
-
-| Receiver | Topic | Priority | Selects |
-| :--- | :--- | :--- | :--- |
-| `ntfy-critical` | `athanor-critical` | 5 | `severity = critical` |
-| `ntfy-system` | `athanor-system` | 3 | `alertgroup =~ infrastructure\|security\|networking\|storage` |
-| `ntfy-services` | `athanor-services` | 2 | `alertgroup = apps` |
+`alerts-manager-ntfy.yaml:6-27` routes by label, not by topic. The
+authoritative receiver→topic table (including the Flux row) lives in
+[observability-stack](observability-stack.md#alert-routing-phone-worthy-in-seconds)
+— single source of truth per the [ntfy README](../../apps/observability/ntfy/base/README.md).
+In short: `severity = critical` → `athanor-critical`, the
+infrastructure/security/networking/storage alert groups → `athanor-system`,
+apps → `athanor-services`, and Flux errors → `athanor-flux`.
 
 Grouping is `alertname, namespace, job` with `group_wait: 30s`,
 `group_interval: 5m`, `repeat_interval: 12h` — page once, then silence.

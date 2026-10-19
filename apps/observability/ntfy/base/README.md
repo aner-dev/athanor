@@ -47,14 +47,26 @@ plane, ADR-071 Option A for this pipeline):
 
 | Secret | Namespace | Shape | Consumer |
 | :--- | :--- | :--- | :--- |
-| `ntfy-auth` | `flux-system` | `headers: Authorization: Bearer <access-token>` | Flux Provider `secretRef` (`flux-ntfy-alerts.yaml:9-10`) |
-| `ntfy-webhook-auth` | `victoriametrics` | `token` (bearer) | Receiver `http_config.bearer_token_secret` (`alerts-manager-ntfy.yaml:37`) |
-| `ntfy-server-auth` | `ntfy` | `NTFY_AUTH_USERS` / `_ACCESS` / `_TOKENS` + `metrics-bearer-token` | HelmRelease env (`helm-release.yaml:107-117`) and the scrape (`scrape-service.yaml:20-24`) |
+| `ntfy-auth` | `flux-system` | `headers: Authorization: Bearer <access-token>` | Flux Provider `secretRef` (`flux-ntfy-alerts.yaml:9-10`), token of `flux-producer` |
+| `ntfy-webhook-auth` | `victoriametrics` | `token` (bearer) | Receiver `http_config.bearer_token_secret` (`alerts-manager-ntfy.yaml:37`), token of `vma-producer` |
+| `ntfy-server-auth` | `ntfy` | `NTFY_AUTH_USERS` / `_ACCESS` / `_TOKENS` | HelmRelease env (`helm-release.yaml:104-119`) |
 
-Users, ACLs and tokens are provisioned **declaratively** through upstream's
-`NTFY_AUTH_*` startup sync (env, comma-separated) — not a CLI init Job and not
-`base/server.yaml`, which ships as the plaintext `ntfy-config` ConfigMap.
-Removals delete on restart.
+Identities (declared in `NTFY_AUTH_*`, authoritative table in
+[the convention](../../../../docs/conventions/ntfy-topics-and-auth.md)):
+`flux-producer` (`wo` on `athanor-flux`), `vma-producer` (`wo` on the three
+metric topics), `phone` (`ro` on all four), `aner` (admin, CLI only). The phone
+token is issued out-of-band and never stored in Git.
+
+Users, ACLs and the **producer** tokens are provisioned **declaratively**
+through upstream's `NTFY_AUTH_*` startup sync (env, comma-separated) — not a
+CLI init Job and not `base/server.yaml`, which ships as the plaintext
+`ntfy-config` ConfigMap. The sync reconciles only what it provisioned:
+declarative entries removed from the config are deleted on restart, while the
+CLI-issued `phone` token is not provisioned and is left untouched (it lives in
+`user.db` on the PVC). It is destroyed when the `phone` user is removed
+from `NTFY_AUTH_USERS`, when the auth DB/PVC is lost, or on rotation; re-issue
+it with `ntfy token add phone` and re-enter it in the app after any of those
+events.
 
 **Why SOPS and not ExternalSecrets:** the alerting plane was frozen on this
 question until ADR-071 was accepted with Option A, which re-affirms ADR-029,
@@ -75,7 +87,7 @@ ntfy runs **three** stores, and only one of them is covered by S3:
 | Store | Path | Content | Persistence |
 | :--- | :--- | :--- | :--- |
 | Message cache | `/var/cache/ntfy/cache.db` (`server.yaml:18`) | Last 12h of messages (`:21`) | PVC |
-| Auth DB | `/var/lib/ntfy/user.db` (`server.yaml:25`) | Users, ACLs, tokens | PVC (reconstructible from SOPS) |
+| Auth DB | `/var/lib/ntfy/user.db` (`server.yaml:25`) | Users, ACLs, tokens | PVC (reconstructible from SOPS except the out-of-band `phone` token, which is re-issued) |
 | Attachment blobs | `attachment-cache-dir` | **Disabled** (`server.yaml:69-83`) | n/a |
 
 Both live on one dedicated 2Gi `local-path-retain` PVC named
@@ -182,9 +194,10 @@ number.
 | iPhone | ntfy from the App Store | Only option — no self-hosted alternative exists. |
 
 Setup: subscribe all **5** topics (4 self-hosted + the ntfy.sh watcher topic)
-with the T2c credentials; configure ≥4 Android notification channels, with
-priority-5 urgent alerts mapped to DND-override. Proof of the instant path is a
-forced alert received with the **screen off** (doze), not a foreground test.
+with the `phone` credentials (issued out-of-band); configure ≥4 Android
+notification channels, with priority-5 urgent alerts mapped to DND-override.
+Proof of the instant path is a forced alert received with the **screen off**
+(doze), not a foreground test.
 
 **Status: PENDING (human step).** Device registration, tailnet reachability and
 the doze proof require the owner's phone.
@@ -200,13 +213,16 @@ plane, never to the in-cluster sink.
 
 ## Topics and owners
 
-| Topic | Plane | Producer | Owner |
+| Topic | Plane | Producer | Producer identity |
 | :--- | :--- | :--- | :--- |
-| `athanor-flux` | in-cluster | Flux notification-controller | `aner` |
-| `athanor-critical` | in-cluster | vmalertmanager (severity=critical) | `aner` |
-| `athanor-system` | in-cluster | vmalertmanager (infra/security/networking/storage) | `aner` |
-| `athanor-services` | in-cluster | vmalertmanager (apps) | `aner` |
-| ntfy.sh watcher topic | external | workstation cron watchers | `aner` |
+| `athanor-flux` | in-cluster | Flux notification-controller | `flux-producer` |
+| `athanor-critical` | in-cluster | vmalertmanager (severity=critical) | `vma-producer` |
+| `athanor-system` | in-cluster | vmalertmanager (infra/security/networking/storage) | `vma-producer` |
+| `athanor-services` | in-cluster | vmalertmanager (apps) | `vma-producer` |
+| ntfy.sh watcher topic | external | workstation cron watchers | runtime config (`aner`) |
+
+Subscriber: `phone` (`ro` on the four self-hosted topics). Admin `aner` is
+CLI-only.
 
 Routing table source of truth: `docs/guides/observability-stack.md` (not
 redesigned here). Receiver definitions: `alerts-manager-ntfy.yaml:29-56`.
@@ -230,9 +246,17 @@ kubectl apply --dry-run=server -f <rendered CNP>             # L4 server
 - L3: sole failure is the known SOPS-envelope artifact on
   `Secret/ntfy-server-auth` (decrypted render validates clean).
 - Live: pod Running, HelmRelease `Ready=True` (revision v4), `/v1/health`
-  healthy, scrape `job=ntfy` up, probe `job=blackbox-ntfy` up,
-  notification-controller dispatches with zero post-fix failures, and
-  `athanor-flux` holds delivered messages.
+  healthy, scrape `job=ntfy` up, notification-controller dispatches with
+  zero post-fix failures, and `athanor-flux` holds delivered messages.
+- Blackbox probe (T10.4, 2026-10-19): the probe was `probe_success 0` because
+  the pod lacked `athanor.io/scrape-target`; `blackbox-cnp` egress selects the
+  destination pod by that label (ADR-042) while `ccnp-metrics-target-ingress`
+  already admits the blackbox pod. The pod template now carries
+  `athanor.io/scrape-target: "pod"` (`helm-release.yaml`,
+  `defaultPodOptions.labels`). Live-proven with a temporary pod label:
+  `probe_success 1` / HTTP 200 for `http://ntfy.ntfy.svc:8080/`; `0` with the
+  label removed after identity recalculation. The manifest fix reverts with
+  Flux until this branch merges.
 - VM alert lane end-to-end: `vmalertmanager` reaches ntfy after the egress
   lane landed; all three topics receive their webhook and a resolved
   notification is delivered (`send_resolved: true`). Note the operator inlines
@@ -241,15 +265,19 @@ kubectl apply --dry-run=server -f <rendered CNP>             # L4 server
 
 ## Open items
 
-1. **Rotate the shared producer bearer.** The operator's generated config
-   Secret surfaces the token in plaintext during inspection; the value was
-   captured in a local tool output on 2026-10-18. Treat it as disclosed: rotate
-   it in both SOPS Secrets and update the phone credential out-of-band.
+1. **Rotated (2026-10-19, T10.0).** The shared `alerting` bearer disclosed on
+   2026-10-18 is rotated in the worktree: the user was deleted, its token
+   replaced by `flux-producer` and `vma-producer` tokens, and both SOPS consumer
+   Secrets were re-encrypted. Live activation waits for merge and Forgejo
+   restore; the stale artifact still recreates `alerting` (Finding 1 in
+   `odd/tasks/fix-alerts-pipeline.md`). The phone must switch to the `phone`
+   user out-of-band.
 2. Phone registration and the doze proof (human step, see above).
 3. Image digest pin for the ntfy image (tag-only today,
    `helm-release.yaml:49-50`).
 4. `frigate+ntfy` integration: BLOCKED until security cameras exist; reuses
    the storage reopen shape above.
-5. Durable activation of the VM lane waits for this branch to merge: Flux
-   reconciles `layer-03-controllers-extended` from `main` every 15m, so the
-   hand-applied egress lane and receiver auth revert until then.
+5. Durable activation of the VM lane and the blackbox pod label waits for this
+   branch to merge: Flux reconciles `layer-02`/`layer-03`/`layer-05` from `main`
+   every 15m, so the hand-applied egress lane, receiver auth and the
+   `scrape-target` pod label revert until then.

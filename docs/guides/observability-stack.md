@@ -62,16 +62,10 @@ flowchart LR
 | `ntfy-critical` | `athanor-critical` | 5 | `severity = critical` (engine down, queue dropping) |
 | `ntfy-system` | `athanor-system` | 3 | `alertgroup =~ "infrastructure\|security\|networking\|storage"` |
 | `ntfy-services` | `athanor-services` | 2 | `alertgroup = apps` (forgejo, linkding, …) |
+| Flux Provider `ntfy` | `athanor-flux` | n/a (per-event) | Flux reconcile errors (independent lane) |
 
 Grouping is `alertname, namespace, job` with `group_wait: 30s`,
 `group_interval: 5m`, `repeat_interval: 12h` — pages once, then silence.
-
-| Receiver | ntfy topic | Priority | Fires when |
-|---|---|---|---|
-| `ntfy-critical` | `athanor-critical` | 5 | `severity = critical` (engine down, queue dropping) |
-| `ntfy-system` | `athanor-system` | 3 | `alertgroup =~ "infrastructure\|security\|networking\|storage"` |
-| `ntfy-services` | `athanor-services` | 2 | `alertgroup = apps` (forgejo, linkding, …) |
-| Flux Provider `ntfy` | `athanor-flux` | n/a (per-event) | Flux reconcile errors (independent lane) |
 
 ### Flux GitOps alerts (independent lane)
 

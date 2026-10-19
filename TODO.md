@@ -1,5 +1,5 @@
 # ntfy 
-- [ ] rotate bear token because it was leaked in the ODD session of `feat/ntfy` (PENDING)
+- [x] rotate bear token because it was leaked in the ODD session of `feat/ntfy` (done in `6fe9009`; live rollout pending merge/Forgejo, see `odd/tasks/fix-alerts-pipeline.md` T10.3; phone re-provision stays out-of-band)
 # AI skills 
 ## keepassxc-secrettool
 - [ ] create `keepassxc-secrettool` SKILL.md 

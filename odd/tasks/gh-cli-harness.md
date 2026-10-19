@@ -236,6 +236,45 @@ Never `.`, never the repo root, never absolute paths. T4, T5, T7, T8 are inline
 
 ## Log
 
+### L13 (Pending cross-repo decision: the KeePassXC access-confirmation policy)
+A host-level problem surfaced while exercising the harness: every `gh`
+command pops KeePassXC asking to allow access, and "Allow always" does not
+stick, so parallel agent sessions are interrupted constantly.
+
+Root cause is upstream, not local: KeePassXC 2.7's Secret Service
+authorization lives only for the lifetime of the D-Bus client connection
+(keepassxreboot/keepassxc#7464; the fix PR #13610 is still open), and the
+official docs state it verbatim — *"you will be prompted each time
+credentials are requested. This is due to `secret-tool` obtaining a new
+process id each time it is run."* `gh` reads the OS keyring on every
+invocation, so every command is a new client and therefore a new prompt.
+`secret-tool` itself pops too, which means the whole Secret Service read
+plane on the host has this behaviour, not just `gh`.
+
+The decision belongs to the host repo (`~/sysadmin`, Engram scope `sysadmin`),
+which owns the vault doctrine (ADR-003 Secret Service read plane, ADR-006
+key file, `skills/secret-service/SKILL.md`, `scripts/sec-run.sh`).
+
+**Interference map with this feature** (so a future session can reconcile
+without re-deriving it):
+
+| Possible decision | Impact here |
+| :--- | :--- |
+| Turn off access confirmation + expose only a dedicated machine-token group | **none** — host config only (`~/.config/keepassxc/keepassxc.ini`, chezmoi-managed) |
+| Move the agent plane's machine material to OpenBao (the repo's machine-material home, ADR-086) | `docs/conventions/github-cli-standard.md` §1/§2, `docs/guides/github-credentials-runbook.md` (C1 provision/rotate), `docs/adr/085` (C1 storage = keyring), and possibly `scripts/gh-harness.sh` (the `--profile human` path) plus the skills that reference them |
+| Anything touching the ntfy poller | none of the above; T6b stays blocked on `feat/secrets-payload-contract` and the ntfy token plane, which are unrelated |
+
+Nothing already delivered in T1-T8 depends on this decision: the issue flow,
+the ntfy lane and the skill structure are storage-agnostic, and the standard
+is the SSOT they point at. The reconciliation is a small follow-up work
+unit in this branch AFTER the host decision lands — this tracker does not
+need to block on it.
+
+Rejected on the way (evidence in the session transcript): `pass` (plaintext
+files in a git repo, and it contradicts ADR-086 "material in OpenBao only");
+Vaultwarden for machine PATs (a human/browser plane; OpenBao is already the
+machine-material home with a payload contract).
+
 ### L12 (End-to-end proof: a real upstream issue, published)
 The external-issue path was exercised for real, with the human confirming
 repo + title + body (the standard's gate).

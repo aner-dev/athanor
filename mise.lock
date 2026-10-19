@@ -118,6 +118,11 @@ checksum = "sha256:2a4e0ce4988554e39e66135f3e6894434e7c8629fb173f40bc4e160dbc7f3
 url = "https://github.com/itaysk/kubectl-neat/releases/download/v2.0.4/kubectl-neat_linux_amd64.tar.gz"
 url_api = "https://api.github.com/repos/itaysk/kubectl-neat/releases/assets/179203183"
 
+[[tools."aqua:openbao/openbao/bao"]]
+version = "2.7.1"
+backend = "aqua:openbao/openbao/bao"
+specifiers = ["2.7.1"]
+
 [[tools."aqua:tailscale/tailscale"]]
 version = "1.104.1"
 backend = "aqua:tailscale/tailscale"

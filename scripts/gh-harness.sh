@@ -37,6 +37,14 @@
 #   gh-harness issue-new --profile human --repo OWNER/NAME --title "..." --body-file BODY.md
 #   gh-harness notify-poll [--since ISO8601] [--state-file PATH]
 #   gh-harness notify-push [--since ISO8601] [--state-file PATH]
+#   gh-harness --credential c1a run api user
+#   gh-harness --credential c3 notify-poll
+#
+# Credential classes (--credential):
+#   human  the active profile, no token materialized (default)
+#   c1a    the agent issue-filer credential, read from OpenBao and handed to
+#          the child process as GH_TOKEN; the agent profile is forced
+#   c3     the agent notifications credential, same mechanism
 #
 # Environment:
 #   GH_CONFIG_DIR  profile dir (default: $HOME/.config/gh)
@@ -44,16 +52,25 @@
 #   GH_HARNESS_PROFILE  profile selector: human | agent (default: human)
 #   GH_HARNESS_STATE_DIR  dedupe state dir (default: $XDG_STATE_HOME/gh-harness)
 #   NTFY_URL  ntfy topic URL for notify-push (required there, never printed)
+#   GH_AGENT_TOKEN_PATH  OpenBao KVv2 record holding the agent credentials
+#   BAO_ADDR / BAO_TOKEN  OpenBao endpoint and token (eval "$(mise run bao:auth)")
 set -euo pipefail
 
 readonly ALLOWED_HOSTS="github.com"
 readonly HUMAN_PROFILE="$HOME/.config/gh"
 readonly AGENT_PROFILE="$HOME/.config/gh-agent"
 
+# Host-plane agent material. The record lives in OpenBao (the repo's
+# machine-material home); one record, one property per credential class.
+readonly AGENT_TOKEN_PATH_DEFAULT="secret/data/host/agent/gh"
+readonly AGENT_TOKEN_PROPERTY_C1A="github_issue_filer_token"
+readonly AGENT_TOKEN_PROPERTY_C3="github_notifications_token"
+
 profile_dir="${GH_CONFIG_DIR:-$HUMAN_PROFILE}"
 profile_name="custom"
 host="${GH_HOST:-github.com}"
 state_dir="${GH_HARNESS_STATE_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/gh-harness}"
+credential_class="human"
 
 die() {
   # die <exit-code> <message...> — names the cause, never a credential.
@@ -104,6 +121,17 @@ cmd_whoami() {
   printf 'profile: %s\n' "${profile_dir}"
   printf 'host:    %s\n' "${host}"
   printf 'gh:      %s\n' "$(gh --version | head -n 1)"
+
+  if [[ -n "${GH_TOKEN:-}" || -n "${GITHUB_TOKEN:-}" ]]; then
+    # An env credential has no hosts.yml entry, so `gh auth status` would
+    # report "not logged in" while the credential works. Name the source
+    # and the acting account instead of the account list.
+    local source="GITHUB_TOKEN"
+    [[ -n "${GH_TOKEN:-}" ]] && source="GH_TOKEN"
+    printf 'credential: env (%s)\n' "${source}"
+    printf 'account: %s\n' "$(acting_account || echo unknown)"
+    return 0
+  fi
 
   # `gh auth status` prints account names, the host and the granted scopes —
   # plus a MASKED token line ("Token: github_pat_****"). Even masked, a token
@@ -298,6 +326,60 @@ acting_account() {
   printf '%s\n' "${login}"
 }
 
+resolve_agent_token() {
+  # Reads one agent credential from OpenBao and returns it on stdout.
+  # The value is captured by the caller into a variable and handed to the
+  # child process as an env var; it is never logged and never printed by the
+  # harness itself.
+  local class="$1"
+  local path="${GH_AGENT_TOKEN_PATH:-${AGENT_TOKEN_PATH_DEFAULT}}"
+  local property
+  case "${class}" in
+    c1a) property="${GH_AGENT_TOKEN_PROPERTY_C1A:-${AGENT_TOKEN_PROPERTY_C1A}}" ;;
+    c3) property="${GH_AGENT_TOKEN_PROPERTY_C3:-${AGENT_TOKEN_PROPERTY_C3}}" ;;
+    *) die 2 "unknown credential class: ${class}" ;;
+  esac
+
+  command -v bao >/dev/null 2>&1 || die 127 "bao (OpenBao CLI) not found in PATH"
+
+  local raw
+  if ! raw="$(bao kv get -format=json -mount=secret "${path}" 2>/dev/null)"; then
+    die 2 "cannot read the agent credential from OpenBao (${path}) — check BAO_ADDR (${BAO_ADDR:-unset}), BAO_TOKEN (eval \"\$(mise run bao:auth)\") and that the OpenBao port-forward is up"
+  fi
+
+  local value
+  if ! value="$(printf '%s' "${raw}" | jq -er --arg p "${property}" '.data.data[$p] // empty' 2>/dev/null)"; then
+    die 2 "property '${property}' not found in OpenBao (${path})"
+  fi
+  [[ -n "${value}" ]] || die 2 "property '${property}' is empty in OpenBao (${path})"
+  printf '%s' "${value}"
+}
+
+materialize_agent_credential() {
+  # Exactly one credential in play: an inherited env token is refused rather
+  # than silently overridden.
+  local class="$1"
+  if [[ -n "${GH_TOKEN:-}" || -n "${GITHUB_TOKEN:-}" ]]; then
+    die 2 "an env token (GH_TOKEN/GITHUB_TOKEN) is already set — unset it before asking for --credential ${class}, so exactly one credential is in play"
+  fi
+  local token
+  if ! token="$(resolve_agent_token "${class}")"; then
+    exit 2
+  fi
+  export GH_TOKEN="${token}"
+  unset token
+  # The agent credential never lives in the keyring: the keyring slot belongs
+  # to the human login for this (host, account) pair.
+  profile_dir="${AGENT_PROFILE}"
+  profile_name="agent"
+}
+
+cmd_run() {
+  # Run any gh command with the credential this invocation resolved.
+  [[ $# -gt 0 ]] || die 2 "run requires a gh command (e.g. run api user)"
+  exec gh "$@"
+}
+
 select_profile() {
   case "${1:-}" in
     human) profile_dir="${HUMAN_PROFILE}"; profile_name="human" ;;
@@ -307,28 +389,43 @@ select_profile() {
 }
 
 main() {
-  local sub="${1:-}"
-  [[ $# -gt 0 ]] && shift
-
-  # --profile is a global selector: it decides which credential dir the run
-  # uses, so it MUST be resolved before the preflight (which refuses an env
-  # token on the human profile).
-  local rest=() arg
+  # Global flags (--profile, --credential) may appear before OR after the
+  # subcommand; the first non-flag argument is the subcommand and everything
+  # else belongs to it.
+  local rest=() arg sub=""
   while [[ $# -gt 0 ]]; do
     arg="$1"
     case "${arg}" in
       --profile) select_profile "${2:-}"; shift 2 ;;
       --profile=*) select_profile "${arg#--profile=}"; shift ;;
-      *) rest+=("${arg}"); shift ;;
+      --credential) credential_class="${2:-}"; shift 2 ;;
+      --credential=*) credential_class="${arg#--credential=}"; shift ;;
+      *)
+        if [[ -z "${sub}" ]]; then
+          sub="${arg}"
+        else
+          rest+=("${arg}")
+        fi
+        shift ;;
     esac
   done
   set -- "${rest[@]:-}"
+
+  # The credential class is resolved BEFORE the preflight: materializing the
+  # agent credential forces the agent profile, and the preflight's rules are
+  # about the pair (credential, profile).
+  case "${credential_class}" in
+    human) ;;
+    c1a|c3) materialize_agent_credential "${credential_class}" ;;
+    *) die 2 "unknown credential class '${credential_class}': expected human, c1a or c3" ;;
+  esac
 
   case "${sub}" in
     whoami) preflight; cmd_whoami "$@" ;;
     issue-new) preflight; cmd_issue_new "$@" ;;
     notify-poll) preflight; cmd_notify_poll "$@" ;;
     notify-push) preflight; cmd_notify_push "$@" ;;
+    run) preflight; cmd_run "$@" ;;
     ""|-h|--help|help) usage ;;
     *) usage; die 2 "unknown subcommand: ${sub}" ;;
   esac

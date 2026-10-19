@@ -29,6 +29,7 @@ atuin = "18.23.0"
 "forgejo:forgejo-contrib/forgejo-cli" = "0.6.0"
 "aqua:gitea.com/gitea/tea" = "0.16.0"
 "aqua:cli/cli" = "2.102.0"
+"aqua:openbao/openbao/bao" = "2.7.1"
 "aqua:ast-grep/ast-grep" = "0.42.0"
 "aqua:BurntSushi/ripgrep" = "15.1.0"
 "aqua:google/go-containerregistry" = "0.22.1"
@@ -191,6 +192,10 @@ file = "mise/tasks/system/gh-notify-poll"
 [tasks."gh:notify:push"]
 description = "Poll GitHub notifications and push each new one to the ntfy topic"
 file = "mise/tasks/system/gh-notify-push"
+
+[tasks."gh:agent"]
+description = "Run a gh command with the agent credential materialized from OpenBao"
+file = "mise/tasks/system/gh-agent"
 
 # ------------------------------------------------------------------------------
 # Security & OpenBao Management

@@ -34,11 +34,13 @@
 #   gh-harness whoami
 #   gh-harness issue-new --repo OWNER/NAME --title "..." --body-file BODY.md
 #   gh-harness issue-new --repo OWNER/NAME --title "..." --body-file BODY.md --publish
+#   gh-harness issue-new --profile human --repo OWNER/NAME --title "..." --body-file BODY.md
 #   gh-harness notify-poll [--since ISO8601] [--state-file PATH]
 #
 # Environment:
 #   GH_CONFIG_DIR  profile dir (default: $HOME/.config/gh)
 #   GH_HOST        target host (default: github.com, allowlisted)
+#   GH_HARNESS_PROFILE  profile selector: human | agent (default: human)
 #   GH_HARNESS_STATE_DIR  dedupe state dir (default: $XDG_STATE_HOME/gh-harness)
 set -euo pipefail
 
@@ -47,6 +49,7 @@ readonly HUMAN_PROFILE="$HOME/.config/gh"
 readonly AGENT_PROFILE="$HOME/.config/gh-agent"
 
 profile_dir="${GH_CONFIG_DIR:-$HUMAN_PROFILE}"
+profile_name="custom"
 host="${GH_HOST:-github.com}"
 state_dir="${GH_HARNESS_STATE_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/gh-harness}"
 
@@ -72,11 +75,27 @@ preflight() {
     if [[ "${profile_dir}" == "${HUMAN_PROFILE}" ]]; then
       die 2 "refusing to run: an env token (GH_TOKEN/GITHUB_TOKEN) is set together with the human profile (${profile_dir}) — use the agent profile (${AGENT_PROFILE}) or unset the token"
     fi
+  else
+    # Profile isolation depends on the profile OWNING an entry for the host.
+    # With GH_HOST set, gh resolves the credential for that host from the OS
+    # keyring when the profile has no hosts.yml entry for it — so an empty
+    # agent profile silently acts as the human account. (Verified with gh
+    # 2.102.0: GH_CONFIG_DIR=<empty> + GH_HOST=github.com authenticates as
+    # the human login; without GH_HOST it reports no login.)
+    if ! profile_owns_host; then
+      die 2 "profile '${profile_name}' (${profile_dir}) has no hosts.yml entry for ${host} — gh would fall back to the OS keyring credential for that host and cross the profile boundary. Provision the profile (gh auth login against ${profile_dir}) or export a token explicitly."
+    fi
   fi
 
   command -v gh >/dev/null 2>&1 || die 127 "gh not found in PATH"
   export GH_CONFIG_DIR="${profile_dir}"
   export GH_HOST="${host}"
+}
+
+profile_owns_host() {
+  local hosts_file="${profile_dir}/hosts.yml"
+  [[ -f "${hosts_file}" ]] || return 1
+  grep -q "^[[:space:]]*${host}:" "${hosts_file}" 2>/dev/null
 }
 
 cmd_whoami() {
@@ -113,14 +132,26 @@ cmd_issue_new() {
   [[ -n "${body_file}" ]] || die 2 "issue-new requires --body-file"
   [[ -f "${body_file}" ]] || die 2 "body file not found: ${body_file}"
 
+  # The acting account is part of the decision: an upstream issue is written
+  # under a human identity, and the human confirms repo + title + body. Name
+  # the account BEFORE publishing, never a token.
+  local account
+  account="$(acting_account || true)"
+
   if [[ "${publish}" -eq 0 ]]; then
     printf '==> DRAFT (not published)\n'
-    printf 'repo:  %s\n' "${repo}"
-    printf 'title: %s\n' "${title}"
-    printf 'body:  %s\n' "${body_file}"
+    printf 'repo:    %s\n' "${repo}"
+    printf 'title:   %s\n' "${title}"
+    printf 'body:    %s\n' "${body_file}"
+    printf 'profile: %s\n' "${profile_name} (${profile_dir})"
+    printf 'account: %s\n' "${account:-unknown}"
     printf '\nRe-run with --publish only after an explicit human confirmation of\nrepo + title + body.\n'
     return 0
   fi
+
+  [[ -n "${account}" ]] || die 2 "cannot resolve the acting account for profile '${profile_name}' (${profile_dir}) — refusing to publish an issue under an unknown identity"
+
+  printf '==> publishing as %s (profile %s)\n' "${account}" "${profile_name}"
 
   local url
   url="$(gh issue create --repo "${repo}" --title "${title}" --body-file "${body_file}")" \
@@ -190,9 +221,40 @@ cmd_notify_poll() {
   printf '# new notifications: %d\n' "${emitted}" >&2
 }
 
+acting_account() {
+  # The login NAME of the credential in the active profile. Never the token.
+  local login
+  login="$(gh api user --jq .login 2>/dev/null)" || return 1
+  [[ -n "${login}" ]] || return 1
+  printf '%s\n' "${login}"
+}
+
+select_profile() {
+  case "${1:-}" in
+    human) profile_dir="${HUMAN_PROFILE}"; profile_name="human" ;;
+    agent) profile_dir="${AGENT_PROFILE}"; profile_name="agent" ;;
+    *) die 2 "unknown profile '${1}': expected 'human' or 'agent'" ;;
+  esac
+}
+
 main() {
   local sub="${1:-}"
   [[ $# -gt 0 ]] && shift
+
+  # --profile is a global selector: it decides which credential dir the run
+  # uses, so it MUST be resolved before the preflight (which refuses an env
+  # token on the human profile).
+  local rest=() arg
+  while [[ $# -gt 0 ]]; do
+    arg="$1"
+    case "${arg}" in
+      --profile) select_profile "${2:-}"; shift 2 ;;
+      --profile=*) select_profile "${arg#--profile=}"; shift ;;
+      *) rest+=("${arg}"); shift ;;
+    esac
+  done
+  set -- "${rest[@]:-}"
+
   case "${sub}" in
     whoami) preflight; cmd_whoami "$@" ;;
     issue-new) preflight; cmd_issue_new "$@" ;;

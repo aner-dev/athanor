@@ -32,6 +32,24 @@ Rules:
 - `GH_HOST` MUST be set explicitly when the target is not the default
   `github.com`; the allowlist for this repo is `github.com` only.
 
+**A profile must own an entry for the host.** With `GH_HOST` set, `gh`
+resolves the credential for that host from the **OS keyring** when the active
+profile has no `hosts.yml` entry for it. An agent profile that was never
+provisioned therefore acts as the human account — while `gh auth status`
+still reports "not logged in", because that command only enumerates
+`hosts.yml`. Verified with gh 2.102.0:
+
+```sh
+GH_CONFIG_DIR=<empty-dir> GH_HOST=github.com gh api user   # authenticates
+GH_CONFIG_DIR=<empty-dir>               gh api user        # exit 4, no login
+```
+
+Consequence: an empty profile dir is NOT isolation. The active profile MUST
+have its own `hosts.yml` entry for the target host, and the acting account
+MUST be resolved and shown before any write. `scripts/gh-harness.sh` enforces
+both: it refuses to run when the profile has no entry for the host, and
+`issue-new` names the acting account before publishing.
+
 ```sh
 # agent profile (default for agents)
 export GH_CONFIG_DIR="$HOME/.config/gh-agent"
@@ -190,6 +208,17 @@ Auto-publishing is forbidden, including for "obvious" upstream reports and
 for issues a human already described in words. When the user asks an agent to
 file an issue, that request authorises the draft and the publish only after
 the confirmation step above.
+
+The publish step MUST name the **acting account** before the issue is
+created: an upstream issue is written under a human identity, and the human
+who confirms must know which one. The account is the login NAME; a token
+value is never shown. If the account cannot be resolved, the publish is
+refused.
+
+Upstream issues on **external** repositories run against the **human**
+profile: C1 (OAuth) lives in that profile's credential store, and a GitHub
+App cannot act outside the repositories it is installed on. The agent
+profile is for C2/C3 work on our own repositories.
 
 ### Identity verification
 

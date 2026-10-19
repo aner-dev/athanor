@@ -37,17 +37,23 @@ authorises the draft; the publish still needs the confirmation.
 Write the body to a file, then run the harness in draft mode:
 
 ```sh
-mise run gh:issue:new -- --repo OWNER/NAME --title "bug: short symptom" --body-file /tmp/issue.md
+mise run gh:issue:new -- --profile human --repo OWNER/NAME --title "bug: short symptom" --body-file /tmp/issue.md
 ```
 
-It prints the draft and publishes nothing. Equivalent direct call:
+It prints the draft — repo, title, body, profile and the **acting account**
+— and publishes nothing. Equivalent direct call:
 
 ```sh
-scripts/gh-harness.sh issue-new --repo OWNER/NAME --title "..." --body-file /tmp/issue.md
+scripts/gh-harness.sh issue-new --profile human --repo OWNER/NAME --title "..." --body-file /tmp/issue.md
 ```
 
 `gh issue create --body-file` (not `--body`) is mandatory: it keeps the
 markdown intact and keeps the body out of argv.
+
+`--profile human` is the default and the right choice for **external**
+repositories: C1 (OAuth) lives in the human profile's credential store, and
+a GitHub App or a fine-grained PAT cannot write outside the repositories you
+own. Use `--profile agent` only for work on our own repositories (C2/C3).
 
 ## 2. Confirm
 
@@ -57,13 +63,18 @@ any of them, re-draft and re-confirm.
 ## 3. Publish
 
 ```sh
-mise run gh:issue:new -- --repo OWNER/NAME --title "..." --body-file /tmp/issue.md --publish
+mise run gh:issue:new -- --profile human --repo OWNER/NAME --title "..." --body-file /tmp/issue.md --publish
 ```
 
-The wrapper prints the issue URL and then verifies the owner. It exits `3`
-when the returned URL points at a different owner than the one requested —
-that is the rename-redirect case below, and it needs a human decision, not
+The wrapper prints the **acting account** first (`publishing as <login>`) —
+confirm it is the identity the human expects, because an upstream issue is
+written under it — then creates the issue, then verifies the owner. It exits
+`3` when the returned URL points at a different owner than the one requested
+— that is the rename-redirect case below, and it needs a human decision, not
 a retry.
+
+If the acting account cannot be resolved, the publish is refused (exit 2):
+never file an issue under an unknown identity.
 
 Direct `gh` call, if you need it:
 
@@ -140,8 +151,14 @@ unless the user asks otherwise.
 ## Credentials
 
 Opening an issue on an **external** repo uses the human OAuth login (C1) —
-a GitHub App is not installed there. See `gh-core` for the profile rules
-and `docs/conventions/github-cli-standard.md` §2 for the class matrix.
+a GitHub App is not installed there, and a fine-grained PAT is bound to the
+repositories you own. If the human profile's login is a fine-grained PAT
+(`gh auth status` shows no `Token scopes` line and the token starts with
+`github_pat_`), it will NOT be able to open an upstream issue: the account
+needs an OAuth login (`gh auth login`) or a classic PAT with `repo` scope.
+
+See `gh-core` for the profile rules and
+`docs/conventions/github-cli-standard.md` §2 for the class matrix.
 
 ## References
 

@@ -59,10 +59,38 @@ Rules: never copy `hosts.yml` between profiles (copies drift on rotation and
 outlive the original's rotation); never hand-edit `hosts.yml`; never run
 `gh auth login --with-token` against the human store.
 
+**An empty profile dir is NOT isolation.** With `GH_HOST` set, `gh` resolves
+the credential for that host from the **OS keyring** when the active profile
+has no `hosts.yml` entry for it — so an unprovisioned agent profile acts as
+the human account, while `gh auth status` still says "not logged in" (that
+command only enumerates `hosts.yml`). Verified with gh 2.102.0:
+
+```sh
+GH_CONFIG_DIR=<empty-dir> GH_HOST=github.com gh api user   # authenticates
+GH_CONFIG_DIR=<empty-dir>               gh api user        # exit 4, no login
+```
+
+So: the active profile MUST own a `hosts.yml` entry for the target host, and
+the acting account MUST be resolved before any write. The harness enforces
+both — it refuses to run when the profile has no entry for the host, and
+`issue-new` names the acting account before publishing.
+
 The `gh-harness` wrapper refuses one combination on purpose: an env token
 (`GH_TOKEN` / `GITHUB_TOKEN`) together with the **human** profile. That is how
 a machine credential ends up acting as the human account with no visible
 boundary. Use the agent profile, or unset the token.
+
+## Choosing a profile
+
+```sh
+scripts/gh-harness.sh issue-new --profile human ...   # external repos (C1 OAuth)
+scripts/gh-harness.sh whoami --profile agent           # our own repos (C2/C3)
+```
+
+`--profile human` uses `~/.config/gh`, `--profile agent` uses
+`~/.config/gh-agent`. The choice is explicit because the credential decides
+what is possible: C1 (OAuth, human store) can write to third-party repos, a
+GitHub App cannot, and a fine-grained PAT is bound to repos you own.
 
 ## Credential classes
 
@@ -146,6 +174,7 @@ There is no `.github/workflows` in this repo; CI lives in
 | Symptom | Cause / fix |
 |---|---|
 | `gh` sees no logins | `GH_CONFIG_DIR` unset or wrong — pin it (§Profiles) |
+| the agent profile behaves like the human account | the profile has no `hosts.yml` entry for the host and `gh` fell back to the OS keyring — provision the profile (§Profiles) |
 | `gh auth status` shows the wrong account | wrong profile dir is active |
 | `gh api notifications` → 403 | fine-grained token (`github_pat_` prefix); the API needs a classic PAT with `notifications` scope (C3) |
 | `gh api` → 401 right after OpenBao injection | wrong env var name, or `GITHUB_TOKEN` shadowed `GH_TOKEN`; set exactly one |

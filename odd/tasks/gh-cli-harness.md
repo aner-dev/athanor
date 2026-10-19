@@ -235,6 +235,83 @@ Never `.`, never the repo root, never absolute paths. T4, T5, T7, T8 are inline
 
 ## Log
 
+### L9 (External-issue implementation + OpenBao vs the payload contract)
+Two questions from the human, answered with evidence, and the first one
+turned into a code change in this worktree.
+
+**OpenBao vs `feat/secrets-payload-contract`: no conflict — OpenBao is
+mandated.** ADR-086 (Accepted) §6 rejects a SOPS/git material store ("K2
+material: OpenBao only"), and the contract governs EVERY OpenBao → Kubernetes
+Secret projection. So a C3 PAT projected into the T6 CronJob MUST be
+declared in `secrets/contract.yaml`, or the `bao:audit` gate (added on that
+branch, running in CI daily) reports drift. Shape follows the existing
+precedent for provider-issued tokens (`external:DESEC_API_TOKEN`,
+rotationOwner `desec`; `external:FORGEJO_S3_ACCESS_KEY`, rotationOwner
+`rustfs`):
+
+```
+namespace: <poller ns>
+path: k8s/<ns>/<app>
+responsibility: secrets
+properties:
+  - name: github_notifications_token
+    generator: external:GH_NOTIFICATIONS_TOKEN
+    rotationClass: external
+    rotationOwner: github
+```
+
+Consequence (a dependency, not an opinion): `secrets/contract.yaml` does NOT
+exist on `main`, and neither do `bao:audit` / `bao:converge` — they live only
+on `feat/secrets-payload-contract`. T6 (in-cluster CronJob) therefore
+depends on that branch landing first. Until then the poller is host-side,
+which is outside the contract's scope (it governs projections into K8s).
+
+**External issues: implementation completed in this worktree.** The missing
+piece was not the code but two things: an explicit profile choice, and the
+identity that acts. Implemented:
+
+- `--profile human|agent` (also `GH_HARNESS_PROFILE`) on the wrapper:
+  external repos run on the human profile (C1 lives there), our own repos on
+  the agent profile. The choice is explicit because the credential decides
+  what is possible.
+- `issue-new` now resolves and prints the **acting account** (login name,
+  never a token) in the draft, and refuses to publish when the account
+  cannot be resolved ("never file an issue under an unknown identity").
+
+**Finding that changed the wrapper (verified, not assumed).** With
+`GH_HOST` set, `gh` resolves the credential for that host from the OS
+keyring when the active profile has no `hosts.yml` entry for it — so an
+unprovisioned agent profile acts as the human account, while `gh auth
+status` still says "not logged in" (that command only enumerates
+`hosts.yml`). Reproduced with gh 2.102.0:
+
+```
+GH_CONFIG_DIR=<empty-dir> GH_HOST=github.com gh api user   # authenticates
+GH_CONFIG_DIR=<empty-dir>               gh api user        # exit 4, no login
+```
+
+Fix landed: the wrapper now refuses to run when the active profile has no
+`hosts.yml` entry for the target host (exit 2, message names the profile and
+the host), so the profile boundary cannot be crossed by an empty directory.
+The standard (§1) and the `gh-core` skill now state the rule and the
+evidence.
+
+Still missing, and it is a human action: a C1 credential that can write to a
+third-party repository. The human profile's current login is `aner-dev` with
+a FINE-GRAINED token (`github_pat_` prefix, no `Token scopes` line, and
+`gh api /notifications` returns 403) — fine-grained tokens are bound to
+repositories you own, so external issues will not work with it. The account
+also differs from the portfolio account (`aner`). Fix: `gh auth login`
+(OAuth, browser) in the human profile, or a classic PAT with `repo` scope.
+
+TDD: n/a (shell wrapper + docs). Checks run: `shellcheck
+scripts/gh-harness.sh` exit 0; `mise run gh:issue:new -- --profile human
+...` prints the draft with profile and account and publishes nothing;
+`--profile agent` on the unprovisioned agent profile exits 2 with the
+keyring-fallback message; `--profile root` exits 2; `GH_TOKEN` + agent
+profile passes the preflight; human profile unchanged and passing. Commit
+message: `feat(gh): add explicit profile selection and acting-account gate`.
+
 ### L8 (T1-T3 closed — acceptance evidence)
 Acceptance criteria, each checked against the branch:
 

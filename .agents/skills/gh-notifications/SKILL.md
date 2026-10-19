@@ -40,7 +40,11 @@ user's notifications.
 
 The `gh-harness` wrapper **refuses** an env token combined with the human
 profile — that is the guard that keeps a C3 token from silently acting as
-the human account. Poll with the agent profile.
+the human account. Poll with the agent profile, and note that the agent
+profile must OWN a `hosts.yml` entry for `github.com`: an empty profile dir
+is not isolation, because with `GH_HOST` set `gh` falls back to the OS
+keyring credential for that host. The wrapper refuses to run in that case
+(exit 2) instead of acting as the human account.
 
 ## Poll it
 

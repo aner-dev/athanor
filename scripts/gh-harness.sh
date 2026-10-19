@@ -42,8 +42,10 @@
 #
 # Credential classes (--credential):
 #   human  the active profile, no token materialized (default)
-#   c1a    the agent issue-filer credential, read from OpenBao and handed to
-#          the child process as GH_TOKEN; the agent profile is forced
+#   c1     the human credential, read from OpenBao and handed to the child
+#          process as GH_TOKEN; the agent profile is forced. Use it when the
+#          human's interactive gh must not touch the OS keyring.
+#   c1a    the agent issue-filer credential, same mechanism
 #   c3     the agent notifications credential, same mechanism
 #
 # Environment:
@@ -65,6 +67,7 @@ readonly AGENT_PROFILE="$HOME/.config/gh-agent"
 readonly AGENT_TOKEN_PATH_DEFAULT="secret/data/host/agent/gh"
 readonly AGENT_TOKEN_PROPERTY_C1A="github_issue_filer_token"
 readonly AGENT_TOKEN_PROPERTY_C3="github_notifications_token"
+readonly AGENT_TOKEN_PROPERTY_C1="github_human_token"
 
 profile_dir="${GH_CONFIG_DIR:-$HUMAN_PROFILE}"
 profile_name="custom"
@@ -335,6 +338,7 @@ resolve_agent_token() {
   local path="${GH_AGENT_TOKEN_PATH:-${AGENT_TOKEN_PATH_DEFAULT}}"
   local property
   case "${class}" in
+    c1) property="${GH_AGENT_TOKEN_PROPERTY_C1:-${AGENT_TOKEN_PROPERTY_C1}}" ;;
     c1a) property="${GH_AGENT_TOKEN_PROPERTY_C1A:-${AGENT_TOKEN_PROPERTY_C1A}}" ;;
     c3) property="${GH_AGENT_TOKEN_PROPERTY_C3:-${AGENT_TOKEN_PROPERTY_C3}}" ;;
     *) die 2 "unknown credential class: ${class}" ;;
@@ -416,8 +420,8 @@ main() {
   # about the pair (credential, profile).
   case "${credential_class}" in
     human) ;;
-    c1a|c3) materialize_agent_credential "${credential_class}" ;;
-    *) die 2 "unknown credential class '${credential_class}': expected human, c1a or c3" ;;
+    c1|c1a|c3) materialize_agent_credential "${credential_class}" ;;
+    *) die 2 "unknown credential class '${credential_class}': expected human, c1, c1a or c3" ;;
   esac
 
   case "${sub}" in

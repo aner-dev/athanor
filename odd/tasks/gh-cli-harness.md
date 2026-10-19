@@ -2,7 +2,7 @@
 
 **Feature:** `gh-cli-harness`
 **Branch:** `feat/gh-cli-harness` — the human creates the worktree (`wt switch --create feat/gh-cli-harness`) from `main` at or after this file's commit; execution happens in a fresh session inside it.
-**Status:** Planned — executable plan, not yet implemented
+**Status:** Executed — T1, T2, T3 done (commits `7f95952`, `0ccbb22`, `4c50021`); T4-T8 remain
 **Author:** aner
 
 ## Objective
@@ -134,9 +134,9 @@ the token expiry-header check.
 
 | ID | Task | Specs | Route | Commit |
 | :--- | :--- | :--- | :--- | :--- |
-| **T1** | `docs/conventions/github-cli-standard.md` (normative) | S1,S2,S3 | delegated writer | `docs(gh): add GitHub CLI standard` |
-| **T2** | `scripts/gh-harness.sh` + mise tasks `gh:whoami`, `gh:issue:new`, `gh:notify:poll` | S1,S2 | delegated writer | `feat(gh): add gh-harness wrapper and mise tasks` |
-| **T3** | Skills `gh-core`, `gh-issues`, `gh-notifications`; fold `gh-ops` | S1,S2,S4 | delegated writer | `docs(gh): add gh-core, gh-issues, gh-notifications skills` |
+| **T1** | `docs/conventions/github-cli-standard.md` (normative) | S1,S2,S3 | delegated writer -> inline fallback | `docs(gh): add GitHub CLI standard` (`7f95952`) |
+| **T2** | `scripts/gh-harness.sh` + mise tasks `gh:whoami`, `gh:issue:new`, `gh:notify:poll` | S1,S2 | delegated writer -> inline fallback | `feat(gh): add gh-harness wrapper and mise tasks` (`0ccbb22`) |
+| **T3** | Skills `gh-core`, `gh-issues`, `gh-notifications`; fold `gh-ops` | S1,S2,S4 | delegated writer -> inline fallback | `docs(gh): add gh-core, gh-issues, gh-notifications skills` (`4c50021`) |
 | **T4** | Provision GitHub App + rotation runbook (fine-grained fallback documented) | S2,S3 | inline | `docs(gh): document credential provisioning and rotation` |
 | **T5** | `odd/tasks/github-token-broker.md` — twin of `forgejo-token-broker` | S2,S3 | inline | `docs(odd): add github-token-broker task` |
 | **T6** | Notifications→ntfy CronJob (C3; dedupe thread id + updated_at) | S2 | delegated writer | `feat(gh): add notifications-to-ntfy poller` |
@@ -234,6 +234,36 @@ Never `.`, never the repo root, never absolute paths. T4, T5, T7, T8 are inline
 - Engram: #530 (GH_CONFIG_DIR), #647 (gh auth saga, gh-ops), #646/#640 (notifications classic-PAT poller), #840/#855 (Forgejo token broker twin), #458/ADR-075 (no GitHub MCP).
 
 ## Log
+
+### L8 (T1-T3 closed — acceptance evidence)
+Acceptance criteria, each checked against the branch:
+
+| Criterion | Result |
+|---|---|
+| `shellcheck scripts/gh-harness.sh` green | PASS (exit 0; the three task files also pass) |
+| skill frontmatter parses | PASS (3/3: name + description + `license: Apache-2.0`) |
+| `mise run gh:whoami` resolves | PASS (task listed by `mise tasks`; runs; prints profile, host, version, account name) |
+| `gh auth status` shows names only | PASS **after the T2 correction**: gh prints a masked `Token: github_pat_****` line; the wrapper strips it, so the mise task output carries names, host and protocol only |
+| no UI, one mise task per flow | PASS (`mise run gh:issue:new` drafts without publishing; `mise run gh:notify:poll` polls) |
+| no token in stdout / argv / git history | PASS (branch diff and commit messages grepped for `ghp_`/`github_pat_`/`gho_` value patterns: no matches) |
+| standard names the credential class per use case | PASS (§2 use-case matrix C1/C2/C3) |
+| broad classic PAT forbidden as a daily driver | PASS (§2, explicit) |
+| `gh-ops` no longer a separate root entry | PASS (directory deleted; content folded into `gh-core`) |
+
+Open proof, not a defect: the notification poll cannot be exercised end to
+end yet, because the C3 credential (classic PAT, `notifications` scope) is
+not provisioned — that is T4. Today the poll fails exactly as the standard
+predicts (the human login is fine-grained, so the API returns 403) and the
+wrapper reports it as a clean exit 1 naming the C3 rule, with no credential
+in the output. T4 provisions the credential; T6 ships the CronJob.
+
+Delegation deviation (repeated in each task entry above): the delegated
+routes were unavailable in this session — `gentle-ai-explore` and
+`gentle-ai-worker` failed with a provider error on every attempt, including
+a trivial probe. The evidence the mandate requires was re-confirmed inline
+with `path:line` citations, and the three writes were done by the
+coordinator. When the delegated mechanism is healthy, T4-T8 should follow
+the documented routes (T4, T5, T7, T8 are inline single-file docs anyway).
 
 ### L7 (T3 executed — skills, gh-ops folded)
 Added three skills under `.agents/skills/`, all with the

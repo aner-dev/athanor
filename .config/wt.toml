@@ -28,3 +28,13 @@ trust = "mise trust"
 # no hook. See scripts/validate-changed.sh.
 [pre-merge]
 gates = "scripts/validate-changed.sh"
+
+# Closure in this repo goes through a tea PR, NOT `wt merge`, so pre-merge and
+# post-merge never fire in the standard flow — pre-merge is used here as an
+# on-demand command (`wt hook pre-merge`), because wt has no pre-PR event.
+# The real post-merge event is retirement: `wt remove` after the PR merges.
+# Blocking, so its warnings land in the terminal before anything is deleted.
+# It preserves rather than blocks: an unmerged branch gets a backup ref, and
+# a dirty worktree gets a loud warning.
+[pre-remove]
+retire = "scripts/worktree-retire.sh '{{ branch }}' '{{ worktree_path }}'"

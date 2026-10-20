@@ -42,6 +42,10 @@ cannot merge. See `## Evidence`.
   next free number, rename the file, and update **every** reference: `docs/adr/INDEX.md`,
   `docs/conventions/external-secrets-contract.md`, `AGENTS.md`, the guide, and any
   cross-ADR links. Per ADR-053/055, an ADR number is never reused.
+  **Resolved to `088`** (L6): `087` is already claimed by the open PR #77
+  (`refine/base-integrity-gates` carries `docs/adr/087-base-integrity-is-machine-verified.md`),
+  so the next free slot across `main` and every open PR branch is `088`. The record is
+  `docs/adr/088-secret-payload-contract.md`.
 - **S5.** The five forecast conflict files are resolved, each judged on content and not
   on "ours/theirs": `AGENTS.md`, `docs/til/README.md`,
   `mise/tasks/cluster/bao-seed-all`,
@@ -164,6 +168,25 @@ cannot merge. See `## Evidence`.
   **S6's ancestry premise was invalidated by the rewrite** — all nine siblings now
   fail `--is-ancestor HEAD` — so S6 was rewritten to require a content-preservation
   diff instead. Nothing was deleted.
+
+- **L6 (renumber resolution, 2026-10-20):** S4's "next free number" is **088**, not
+  087. The number must be free across `main` *and* the open PRs, because a collision
+  only surfaces at merge time: PR #77 (`refine/base-integrity-gates`, open) already
+  carries `docs/adr/087-base-integrity-is-machine-verified.md`. `main` holds 085
+  (app-template) and 086 (Cilium peer selection), so 088 is the first free slot.
+  Two renumber commits were the consequence: 086 → 087 was wrong the moment PR #77 was
+  found, and 087 → 088 corrected it. The final state is the only one that matters:
+  `docs/adr/088-secret-payload-contract.md`, with every normative reference (INDEX
+  row, `AGENTS.md`, the payload convention, the path registry, the deployment-intent
+  and naming logs, the secret-management guide, the ESO TIL, the External Secrets
+  README, `secrets/contract.yaml`, and the ADR-018/048/035 supersession links) on
+  `ADR-088`. `bash scripts/check-adr.sh` passes 6/6 over 87 records and 86 INDEX rows.
+  The Cilium record's own `ADR-086` references are untouched — a different record.
+  Two defects were found and fixed while doing this: the INDEX row's displayed label
+  was left at `[087]` (a mechanical substitution that missed the bare label), and the
+  "next free ADR" sentence in `odd/tasks/agent-live-verification-harness.md` was
+  rewritten into a false claim (`088` free, `087` taken by the payload contract). The
+  next free slot is now **089**.
 
 ## Non-goals
 

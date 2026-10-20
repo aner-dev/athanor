@@ -93,7 +93,7 @@ Rebuilds are deliberate and open a PR that re-pins.
 # from the repo root — per container-build-standard: --reproducible + OCI
 # source/revision labels (same fields oci-artifact-standard uses).
 podman build --format oci --reproducible \
-  --label org.opencontainers.image.source="$(git config --get remote.origin.url)" \
+  --label org.opencontainers.image.source="forgejo.athanor.local:9443/forgejo_admin/athanor" \
   --label org.opencontainers.image.revision="$(git rev-parse HEAD)" \
   -t forgejo.athanor.local:9443/athanor/ci/debian-runner:bookworm-slim \
   apps/forgejo-runner

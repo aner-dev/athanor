@@ -50,7 +50,7 @@ Three verified defects compound the manual cost. The harness-mandated document s
 - T8 [ ] S11, S13, S14 — Tracker hygiene: index and status for `odd/tasks/`, remove the Engram-shaped directories, place `docs/ai-processing/` on the layer map, create the pending register. Route: delegated.
 - T9 [ ] S16.1-S16.8 — Tea/PR flow refactor. Route: delegated.
 - T10 [ ] S12 — Layer precedence declaration in `AGENTS.md`; folds into T3's rewrite. Route: inline.
-- T11 [x] S18, S19 — Post-merge standard: `pre-remove` hook + `scripts/worktree-retire.sh`, the two-lifecycle model and the 11-step checklist in `worktree-workflow.md`, and the tracker-terminal-state-before-PR rule. Route: inline. Commits: `POSTMERGE_SHA`.
+- T11 [x] S18, S19 — Post-merge standard: `pre-remove` hook + `scripts/worktree-retire.sh`, the two-lifecycle model and the 11-step checklist in `worktree-workflow.md`, and the tracker-terminal-state-before-PR rule. Route: inline. Commits: `3837f95a`.
 
 ## Log
 

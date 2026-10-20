@@ -75,64 +75,6 @@ two-file fix to a downed tier-1 service, not a design change.
 track (`~/sysadmin/odd/tasks/openrouter-harness.md`); this repository
 publishes the contract it must satisfy.
 
-- **L9 (evidence — the metrics plane was down, 2026-10-20):** the target of
-  S7/S8 was not running. `vmsingle athanor-metrics-db` was OOM-killed
-  (exit 137) under `resources.limits.memory: 128Mi` and had been in
-  CrashLoopBackOff for 10 days (1281 restarts): the vmagent remote-write was
-  refused, the vmalert datasource and the Grafana datasource pointed at a
-  dead endpoint, and every dashboard was empty. Separately, `vmalert`'s
-  `remoteWrite.url` carried the `/api/v1/write` path, but VMAlert expects
-  the BASE endpoint (the operator appends the path), so the live pod posted
-  to `/api/v1/write/api/v1/write` and vmsingle answered "unsupported path
-  requested" — every alert result was dropped even before the crash.
-  `odd/tasks/fix-alerts-pipeline.md` (Finding 3) had already recorded the
-  crashloop as another track's follow-up.
-- **L10 (decision — repair here, 2026-10-20):** the user asked for the fix to
-  be done here if its complexity and code demand were not great. Analysis:
-  the repair is two files and ~10 lines — a resource size read from
-  `docs/conventions/hardware-limits.md` and a one-line URL correction — so a
-  separate worktree, PR and merge cycle would cost more than the change. It
-  landed as its own work unit (`6d2cca42`), separately committable and
-  cherry-pickable if the reviewer wants it on its own branch. The
-  **duplicate self-scraping** defect it exposed (vmsingle and vmagent scrape
-  the same targets; the database's copy carries no external labels) was
-  parked as its own track instead: it changes what data exists cluster-wide
-  and belongs to the model ADR-016 and ADR-060 own
-  (`odd/tasks/victoriametrics-self-scrape-dedup.md`).
-- **L11 (evidence — the writer delegation was unavailable, 2026-10-20):** T3
-  and T4 are marked "delegated" in this document, and both were dispatched to
-  `gentle-ai-worker`; all four launches failed at turn 0 with
-  "assistant reported an error". Cause: the worker profile resolves to
-  `ollama/rafw007/ornith-claude-coder`, and the `ollama` provider does not
-  exist in `~/.gentle-shell/agent/models.json` (providers: `llama-cpp`,
-  `openrouter`, `zai-free`, `openrouter-inference-net`). Starting the local
-  ollama daemon was not enough — the provider entry is missing. The only
-  other writing-capable agent (`jd-fix-agent`) refuses work that is not a
-  judgment-day correction, by its own activation contract. Both writer tasks
-  were therefore executed inline by the parent, and the delegation gap is
-  reported rather than hidden. Fixing the worker profile belongs to the
-  host-level config SSOT (`~/sysadmin/configs`), not to this repository.
-- **L12 (evidence — the transport works, 2026-10-20):** with the plane
-  repaired (live patch, see L13) a sample was pushed from the HOST to
-  `vmsingle` and read back: `POST .../api/v1/import` with one VictoriaMetrics
-  JSON line returns 204 and the series is queryable (`/api/v1/query_range`
-  and `/api/v1/export` show
-  `llm_usage_contract_probe{source="openrouter-api",stage="contract-test"}`).
-  Prometheus remote write on the same host was **not** proven: a hand-rolled
-  protobuf+snappy payload was rejected ("cannot decompress snappy-encoded
-  request"), so the contract now names the JSON-line import endpoint as the
-  verified transport and keeps remote write as the alternative `vmagent`
-  uses. A probe series named `llm_usage_contract_probe` now exists in the
-  TSDB; it is not part of the contract and the dashboard ignores it.
-- **L13 (state — live drift, 2026-10-20):** the repair was applied to the
-  LIVE cluster with `kubectl patch` (not declaratively) to verify it:
-  `vmsingle` came up `2/2 Running` with 0 restarts and the TSDB serves
-  9671 series across 23 jobs; `vmagent` writes without "connection
-  refused"; `vmalert`'s double-path error is gone. Flux reconciles `main`,
-  so until this branch is merged the live CRs are drift from the declared
-  state and Flux may revert them. Reverting the live patch re-breaks the
-  plane (128Mi → OOM), so the patch is left in place and disclosed.
-
 ## Log
 
 - **L1 (user, verbatim):** "uso openrouter como mi main y hasta ahora unico
@@ -203,6 +145,64 @@ publishes the contract it must satisfy.
   `feat/ntfy` T1 — no user decision outstanding). ADR-071's body still carries
   pre-acceptance text that makes it read as pending; noted for a separate docs
   fix.
+
+- **L9 (evidence — the metrics plane was down, 2026-10-20):** the target of
+  S7/S8 was not running. `vmsingle athanor-metrics-db` was OOM-killed
+  (exit 137) under `resources.limits.memory: 128Mi` and had been in
+  CrashLoopBackOff for 10 days (1281 restarts): the vmagent remote-write was
+  refused, the vmalert datasource and the Grafana datasource pointed at a
+  dead endpoint, and every dashboard was empty. Separately, `vmalert`'s
+  `remoteWrite.url` carried the `/api/v1/write` path, but VMAlert expects
+  the BASE endpoint (the operator appends the path), so the live pod posted
+  to `/api/v1/write/api/v1/write` and vmsingle answered "unsupported path
+  requested" — every alert result was dropped even before the crash.
+  `odd/tasks/fix-alerts-pipeline.md` (Finding 3) had already recorded the
+  crashloop as another track's follow-up.
+- **L10 (decision — repair here, 2026-10-20):** the user asked for the fix to
+  be done here if its complexity and code demand were not great. Analysis:
+  the repair is two files and ~10 lines — a resource size read from
+  `docs/conventions/hardware-limits.md` and a one-line URL correction — so a
+  separate worktree, PR and merge cycle would cost more than the change. It
+  landed as its own work unit (`6d2cca42`), separately committable and
+  cherry-pickable if the reviewer wants it on its own branch. The
+  **duplicate self-scraping** defect it exposed (vmsingle and vmagent scrape
+  the same targets; the database's copy carries no external labels) was
+  parked as its own track instead: it changes what data exists cluster-wide
+  and belongs to the model ADR-016 and ADR-060 own
+  (`odd/tasks/victoriametrics-self-scrape-dedup.md`).
+- **L11 (evidence — the writer delegation was unavailable, 2026-10-20):** T3
+  and T4 are marked "delegated" in this document, and both were dispatched to
+  `gentle-ai-worker`; all four launches failed at turn 0 with
+  "assistant reported an error". Cause: the worker profile resolves to
+  `ollama/rafw007/ornith-claude-coder`, and the `ollama` provider does not
+  exist in `~/.gentle-shell/agent/models.json` (providers: `llama-cpp`,
+  `openrouter`, `zai-free`, `openrouter-inference-net`). Starting the local
+  ollama daemon was not enough — the provider entry is missing. The only
+  other writing-capable agent (`jd-fix-agent`) refuses work that is not a
+  judgment-day correction, by its own activation contract. Both writer tasks
+  were therefore executed inline by the parent, and the delegation gap is
+  reported rather than hidden. Fixing the worker profile belongs to the
+  host-level config SSOT (`~/sysadmin/configs`), not to this repository.
+- **L12 (evidence — the transport works, 2026-10-20):** with the plane
+  repaired (live patch, see L13) a sample was pushed from the HOST to
+  `vmsingle` and read back: `POST .../api/v1/import` with one VictoriaMetrics
+  JSON line returns 204 and the series is queryable (`/api/v1/query_range`
+  and `/api/v1/export` show
+  `llm_usage_contract_probe{source="openrouter-api",stage="contract-test"}`).
+  Prometheus remote write on the same host was **not** proven: a hand-rolled
+  protobuf+snappy payload was rejected ("cannot decompress snappy-encoded
+  request"), so the contract now names the JSON-line import endpoint as the
+  verified transport and keeps remote write as the alternative `vmagent`
+  uses. A probe series named `llm_usage_contract_probe` now exists in the
+  TSDB; it is not part of the contract and the dashboard ignores it.
+- **L13 (state — live drift, 2026-10-20):** the repair was applied to the
+  LIVE cluster with `kubectl patch` (not declaratively) to verify it:
+  `vmsingle` came up `2/2 Running` with 0 restarts and the TSDB serves
+  9671 series across 23 jobs; `vmagent` writes without "connection
+  refused"; `vmalert`'s double-path error is gone. Flux reconciles `main`,
+  so until this branch is merged the live CRs are drift from the declared
+  state and Flux may revert them. Reverting the live patch re-breaks the
+  plane (128Mi → OOM), so the patch is left in place and disclosed.
 
 ## Applicable checks
 

@@ -1,0 +1,24 @@
+# Worktrunk project hooks — local gate parity with CI.
+#
+# Threat model is the CI workflow (docs/conventions/worktrunk-standard.md):
+# whoever merges to main runs these commands on every workstation and every
+# agent that creates, merges or removes a worktree here. Keep them minimal,
+# read-only and dependency-light — POSIX shell plus this repo's own pinned
+# scripts, never a network fetch and never a write to tracked files.
+#
+# First use prompts for approval and any change to a command re-prompts
+# (`wt config approvals list`). Agents MUST NOT run `approvals add --yes`
+# over an unreviewed diff; an unattended run checks the approval state first.
+
+# A new worktree is a new path, so mise needs to trust this repo's config
+# before any pinned tool resolves. Blocking and cheap: aborting here beats a
+# confusing tool-not-found three commands later. This is also what makes the
+# agent-created-worktree standard (AGENTS.md) safe to rely on.
+[pre-start]
+trust = "mise trust"
+
+# Local fail-fast for the same scripts CI runs as GATE (L2 render + L3
+# schema). Read-only: renders and validates, never applies, no cluster
+# access. Run on demand with `wt hook pre-merge` before opening the tea PR.
+[pre-merge]
+gates = "scripts/validate-kustomize.sh && scripts/validate-kubeconform.sh"

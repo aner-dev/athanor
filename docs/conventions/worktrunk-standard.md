@@ -32,9 +32,34 @@ fleet. Without it we would reimplement hooks and state in shell scripts.
 |---|---|---|
 | `pre-start` mise trust | `.config/wt.toml` | New worktree = new path = trust required before any tool resolves. Blocking, cheap, zero risk. |
 | `pre-merge` L2+L3 gates | `.config/wt.toml` | Same scripts CI runs as GATE (`validate-kustomize.sh`, `validate-kubeconform.sh`). Local fail-fast before the tea PR; also runnable via `wt hook pre-merge`. |
-| Commit style append | `.config/wt.toml` `[commit.generation]` | Shares Conventional Commits + no-attribution rule with every agent's merge path. Command itself stays user-level (upstream constraint). First use (and every change) prompts approval like any project hook. |
+| Commit style append | **NOT adopted** — see the drift note below | `[commit.generation]` needs a user-level `command`; the project file can only carry `template-append`, which is inert without it. No `command` is configured on this machine, so nothing is shared today. Revisit only if commit generation is ever turned on. |
 | Markers + vars | convention only (`branch-worktree-naming.md`) | Owner/environment per branch for parallel-agent coordination. Stale markers survive killed agents — `wt config state marker clear` removes them; any CLI driving the three lifecycle commands gets 🤖/💬 with no plugin installed. |
 | `wt list` dashboard | convention only | Ahead/behind + working diff today; CI column after forge evaluation below. |
+
+## Hook drift: absent 2026-10-02 → 2026-10-20 (recorded, corrected)
+
+This file documented `pre-start`, `pre-merge` and `commit.generation` as adopted
+from 2026-10-13, and `worktree-workflow.md` told agents to run `wt hook pre-merge`
+as the local pre-PR gate. None of it existed. Evidence, verified 2026-10-20:
+
+- `.config/wt.toml` was **0 bytes** at `HEAD`; `wt hook show` reported
+  `(none configured)` in both user and project scope.
+- **No revision in the file's history ever contained those keys.** All 8 revisions
+  return 0 matches for `pre-start|pre-merge|commit.generation`; the file's last
+  non-empty version held only `[post-switch] tmux`.
+- `b3d26c37`, which emptied the file, is dated **2026-10-02** — eleven days
+  *before* the adoption was documented. The claim was never true; it was not a
+  regression.
+
+So the local gate had not run for 18 days while two documents asserted it did, and
+Engram recorded the adoption as complete. The lesson is the one in
+`docs/meta/agentic-learning.md`: **a guardrail asserted in prose is not a guardrail** —
+which is why the two hooks below now exist as committed config, and why `wt hook show`
+is the verification step rather than a doc read.
+
+`pre-start` and `pre-merge` are now real. `pre-merge` requires a one-time approval
+per command (`❯` in `wt hook show`); the human grants it, never an agent, and any
+change to a command re-prompts.
 
 ## Rejected capabilities (explicit NO)
 

@@ -17,6 +17,12 @@ Each layer answers ONE question; a red lower layer skips the upper ones (see
 proves this". Run `wt hook pre-merge` locally before opening the PR; CI
 re-runs the same scripts as GATE.
 
+`pre-merge` is a project hook and needs a one-time approval per command
+(`❯` in `wt hook show`); the human grants it, never an agent. `wt hook
+pre-merge --dry-run` previews the commands without running or approving them.
+These hooks were absent from 2026-10-02 to 2026-10-20 while this file and
+`worktrunk-standard.md` asserted they ran — check `wt hook show`, not the doc.
+
 ## 2. Think in work units, not files
 
 One branch = one deliverable behavior with its tests and docs traveling in the

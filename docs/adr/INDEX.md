@@ -85,7 +85,7 @@ Start with [README](README.md), then [ADR-053](053-adr-lifecycle-standard.md) + 
 | ADR | Title | Status | Notes |
 |-----|-------|--------|-------|
 | [034](034-rustfs-s3-buckets-naming-convention-standard.md) | S3 Storage Taxonomy and Path Standard | Superseded by ADR-047 | Back-reference present |
-| [035](035-rustfs-s3-credentials-kvv2-path-standardization.md) | S3 Secret Paths in OpenBao | Accepted | — |
+| [035](035-rustfs-s3-credentials-kvv2-path-standardization.md) | S3 Secret Paths in OpenBao | Accepted | Partially superseded by ADR-088 (split-by-responsibility survives) |
 | [047](047-rustfs-s3-buckets-naming-convention.md) | S3 Bucket Taxonomy Expansion | Accepted | Supersedes ADR-034; 4-bucket taxonomy |
 | [052](052-cloudnativepg-databases-s3-storage-rustfs-strategy-standardization.md) | Zero-Trust eBPF Contract for CNPG S3 Backups | Accepted | Governs DB → RustFS data plane |
 | [082](082-velero-kopia-backup-plane.md) | Velero with Kopia as the Offsite File-Backup Plane | Proposed | BSL SSOT + Kopia over Restic; answers TODO one-liner |
@@ -95,7 +95,7 @@ Start with [README](README.md), then [ADR-053](053-adr-lifecycle-standard.md) + 
 | ADR | Title | Status | Notes |
 |-----|-------|--------|-------|
 | [017](017-decryption-engine-switch.md) | Flux Decryption GPG to Age | Accepted | — |
-| [018](018-standardized-naming-convention-for-external-secrets-kinds.md) | Naming for ExternalSecrets Kinds | Proposed | Awaits acceptance decision |
+| [018](018-standardized-naming-convention-for-external-secrets-kinds.md) | Naming for ExternalSecrets Kinds | Superseded by ADR-088 | Single-bundle `<app>-secrets` replaced by `<app>-<responsibility>` |
 | [019](019-mtls-strategy.md) | Deprecating App-Layer mTLS | Accepted | — |
 | [021](021-decoupled-global-issuer-and-workload-certificate-strategy.md) | Decoupled Issuer and Workload Certs | Accepted | — |
 | [028](028-cert-manager-auto-approval-controller-strategy.md) | Omit auto-approval / Approver Policy | Accepted | — |
@@ -103,10 +103,11 @@ Start with [README](README.md), then [ADR-053](053-adr-lifecycle-standard.md) + 
 | [033](033-openbao-raft-storage-and-pre-upgrade-hook-strategy.md) | OpenBao Raft + Pre-Upgrade Gate | Accepted | Lifecycle/backup axis; Related ADR-039 |
 | [039](039-openbao-raft-storage-architectural-change.md) | OpenBao Raft Architectural Change | Accepted | Topology/storage axis; Related ADR-033 |
 | [046](046-remove-openbao-transit-management-from-opentofu.md) | Remove Transit from OpenTofu | Accepted | — |
-| [048](048-openbao-secrets-path-standardization.md) | Namespace Isolation for KVv2 Paths | Accepted | Truncated tail — see audit report |
+| [048](048-openbao-secrets-path-standardization.md) | Namespace Isolation for KVv2 Paths | Superseded by ADR-088 | Mount-relative path family survives as the canonical spelling; truncated tail — see audit report |
 | [059](059-openbao-dr-divergence-reconciliation.md) | Reconcile OpenBao DR Divergence (033 ↔ 039) | Proposed | Related-only; no supersession |
 | [070](070-trust-manager-bundle-distribution-internal-ca-trust.md) | Trust Manager Bundle Distribution for Internal CA Trust | Proposed | Automates CA distribution to Forgejo Runner via trust-manager Bundle |
 | [080](080-agent-observer-read-only-access.md) | Read-Only Observer Identity for AI Agents | Proposed | Eyes-without-hands RBAC; per-session bound tokens |
+| [088](088-secret-payload-contract.md) | Secret Payload Contract | Accepted | Supersedes ADR-018, ADR-048; partially supersedes ADR-035 (split-by-responsibility survives) |
 
 ## Observability
 

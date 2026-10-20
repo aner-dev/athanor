@@ -1,7 +1,7 @@
 # ADR-048: Kubernetes Namespace Isolation Standard for OpenBao KVv2 Paths
 
 ## Status
-Accepted
+Superseded by ADR-088 (Secret payload contract)
 
 ## Context
 When securing workloads in the `athanor` cluster using OpenBao and External Secrets Operator (ESO), access controls relies on granular read-only policies mapped to Kubernetes ServiceAccount tokens. 
@@ -16,3 +16,12 @@ I adopt **`secret/data/k8s/<namespace>/...`** as the mandatory structural standa
    ```hcl
     secret_path = lookup(config, "secret_path", "secret/data/k8s/${lookup(config, "namespace", name)}/*")
     ```
+
+## Related ADRs
+
+- **Superseded by:** [ADR-088](088-secret-payload-contract.md) (Secret payload
+  contract). The mount-relative `k8s/<namespace>/<app>[/<component>]` spelling is
+  now the canonical form for both `remoteRef.key` and the storage hierarchy;
+  `secret/data/...` is reserved for policies and commands.
+- **Related:** [ADR-018](018-standardized-naming-convention-for-external-secrets-kinds.md),
+  [ADR-035](035-rustfs-s3-credentials-kvv2-path-standardization.md).

@@ -6,6 +6,7 @@ metadata:
   labels:
     app.kubernetes.io/name: reloader
     athanor.io/role: system
+    athanor.io/probe: blackbox
 spec:
   jobName: "blackbox-reloader"
   module: tcp_connect

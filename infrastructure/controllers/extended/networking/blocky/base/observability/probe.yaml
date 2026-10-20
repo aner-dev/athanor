@@ -7,6 +7,7 @@ metadata:
   labels:
     app.kubernetes.io/name: blocky
     athanor.io/role: networking
+    athanor.io/probe: blackbox
 spec:
   jobName: "blackbox-blocky"
   module: dns_udp
@@ -25,4 +26,7 @@ spec:
             - "blocky"
         selector:
           matchLabels:
-            app.kubernetes.io/name: "blocky"
+            # B3/T3.6: the live Service carries app.kubernetes.io/name=blocky-blocky
+            # (`blocky` is the Service NAME, not the app label). The probe asked
+            # for the app label and matched nothing.
+            app.kubernetes.io/name: "blocky-blocky"

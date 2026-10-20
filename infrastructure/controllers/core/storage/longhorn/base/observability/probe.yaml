@@ -5,6 +5,7 @@ metadata:
   namespace: longhorn-system
   labels:
     athanor.io/role: storage
+    athanor.io/probe: blackbox
 spec:
   jobName: "blackbox-longhorn-ui"
   module: http_2xx

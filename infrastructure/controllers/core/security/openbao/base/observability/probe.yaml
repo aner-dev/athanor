@@ -27,5 +27,8 @@ spec:
         selector:
           matchLabels:
             app.kubernetes.io/name: openbao
-            app.kubernetes.io/component: "openbao-routing"
+            # B3/T3.6: the live Services carry app.kubernetes.io/component=server
+            # (`openbao-routing` matches nothing). The role selector still pins
+            # the ACTIVE router Service.
+            app.kubernetes.io/component: "server"
             athanor.io/role: "vault-active-router"

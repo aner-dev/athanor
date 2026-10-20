@@ -3,6 +3,11 @@ kind: VMProbe
 metadata:
   name: general-http-prober
   namespace: victoriametrics
+  labels:
+    # B3/T3.6: the discovery label VMAgent's probeSelector matches. Without
+    # it this probe was never discovered and no job existed for it.
+    athanor.io/probe: blackbox
+    app.kubernetes.io/name: general-http-prober
 spec:
   jobName: "blackbox-probe-standard"
   module: "http_2xx"

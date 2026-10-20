@@ -6,6 +6,7 @@ metadata:
   labels:
     app.kubernetes.io/name: rustfs
     athanor.io/role: storage
+    athanor.io/probe: blackbox
 spec:
   jobName: "blackbox-rustfs"
   module: http_2xx

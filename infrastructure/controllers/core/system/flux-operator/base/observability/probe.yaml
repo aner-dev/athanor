@@ -35,7 +35,10 @@ spec:
             - "flux-system"
         selector:
           matchLabels:
-            app.kubernetes.io/name: notification-controller
+            # B3/T3.6: the live notification-controller Service carries
+            # app.kubernetes.io/component=notification-controller - it has NO
+            # app.kubernetes.io/name label at all.
+            app.kubernetes.io/component: notification-controller
       # Target 2: flux-operator-web
       - role: service
         namespaceSelector:
@@ -43,4 +46,7 @@ spec:
             - "flux-system"
         selector:
           matchLabels:
-            app.kubernetes.io/name: flux-operator-web
+            # B3/T3.6: the live flux-operator Service carries
+            # app.kubernetes.io/name=flux-operator. There is no `flux-operator-web`
+            # Service in this cluster.
+            app.kubernetes.io/name: flux-operator

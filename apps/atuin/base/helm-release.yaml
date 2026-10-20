@@ -13,6 +13,18 @@ spec:
 
   # -- Helm Values (app-template) --
   values:
+    global:
+      # ADR-085 branch B identity pin (docs/adr/085): pins the chart-derived
+      # `app.kubernetes.io/name` (release-derived `atuin-atuin`) to the
+      # semantic app name that this workload's CNP, VMServiceScrape and
+      # VMProbe selectors already expect.
+      nameOverride: atuin
+      # Pins resource naming (Service/Deployment/PVC/SA) to the semantic app
+      # name, matching the ntfy/blocky pattern; atuin was never deployed as a
+      # stub (`apps/kustomization.yaml:23`), so no rename window or PVC
+      # migration applies — chart gets defined once, cleanly.
+      fullnameOverride: atuin
+
     controllers:
       atuin:
         type: deployment

@@ -1,7 +1,7 @@
 # ADR-018: Standardized Naming and Scoping for ExternalSecrets
 
 ## Status
-Proposed (2026-04-30)
+Superseded by ADR-088 (Secret payload contract)
 
 ## Context
 As the number of applications in the **athanor** cluster increases, maintaining consistency in secret management is vital for observability, automated remediation, and developer cognitive load. I need a predictable pattern for naming and locating `ExternalSecret` resources that pull from OpenBao.
@@ -32,3 +32,11 @@ I will adopt **Predictable Uniformity** for naming and **App-Namespace Scoping**
 ## References
 *   [YAGNI Principle](https://en.wikipedia.org/wiki/You_ain't_gonna_need_it)
 *   Athanor Security Pillar: ESO Integration
+
+## Related ADRs
+
+- **Superseded by:** [ADR-088](088-secret-payload-contract.md) (Secret payload
+  contract). The single-bundle `<app>-secrets` rule is replaced by
+  `<app>-<responsibility>` with a closed responsibility vocabulary.
+- **Related:** [ADR-048](048-openbao-secrets-path-standardization.md),
+  [ADR-035](035-rustfs-s3-credentials-kvv2-path-standardization.md).

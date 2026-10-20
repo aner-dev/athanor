@@ -49,3 +49,11 @@ On the Kubernetes side, `ExternalSecret` resources must be split 1:1 by workload
 ### Option 2: Single Global Key
 * **Good:** Minimal configuration overhead in OpenBao.
 * **Bad:** Massive blast radius; any compromised app can read/wipe all cluster buckets.
+
+## Related ADRs
+
+- **Partially superseded by:** [ADR-088](088-secret-payload-contract.md)
+  (Secret payload contract).
+- **Surviving rule:** split credentials 1:1 by workload responsibility.
+- **Superseded family:** `rustfs/credentials/<app-name>-backup` is replaced by
+  the mount-relative `k8s/<namespace>/<component>` path family.

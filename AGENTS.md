@@ -78,6 +78,12 @@ When creating an ADR, follow ADR-053 lifecycle + ADR-055 governance + atomic IND
 - **Guides:** `docs/guides/` — operational procedures (networking, secrets, storage, CI).
 - **TILs:** `docs/til/` — non-obvious learnings and gotchas.
 - **Deployment Intent:** `docs/conventions/deployment-intent.md` — paste at session start when onboarding a workload; `workload-decision-review` Q-1 skips rediscovery when present.
+- **Host-level agent / LLM config — the SSOT lives OUTSIDE this repo.** Read these before touching any model, provider, price, or agent-config decision. **Reference the paths; never copy their content here** — a duplicate in this repo rots (`docs/conventions/llm-usage-tracking.md` is the cautionary example: it under-reported spend 3x and named the wrong default model).
+  - `~/sysadmin/docs/guides/openrouter-provider-economics.md` — how to evaluate an OpenRouter provider without fooling yourself: the seven traps, the cache-hit crossover, the candidate-test protocol.
+  - `~/sysadmin/docs/guides/pi-openrouter-pin.md` — the pinned provider, its routing, and how to verify it by effect.
+  - `~/sysadmin/odd/tasks/openrouter-harness.md` — the harness spec: paid-model allowlist, the $0.50/M output ceiling, the fail-closed subagent rule, and the watchers.
+  - `~/sysadmin/configs/` — the Pi/gentle-shell config SSOT (`models.json`, `settings.json`, `profiles.json`), applied to the live homes with `mise run pi-config:apply` (inspect with `mise run pi-config:check`).
+  - The inference API key has **exactly one** home — Pi's `auth.json`, resolved by `!command` (sysadmin ADR-009). Never export it, never copy it, never seed it into OpenBao: ADR-009 chose a single home so a leak has one remediation and no second copy to purge.
 
 ### Validation
 Pre-reconcile layers L1→L6 (gate/signal/planned) plus post-reconcile smoke tests: [testing-and-validation](docs/guides/testing-and-validation.md). Run L1→L4 locally before declaring infrastructure changes done; L6 needs kubeconfig and never runs blind in CI.

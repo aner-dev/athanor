@@ -12,7 +12,10 @@ spec:
   selector:
     matchLabels:
       app.kubernetes.io/name: openbao
-      app.kubernetes.io/component: "openbao"
+      # B3/T3.2: the live server pods carry app.kubernetes.io/component=server
+      # (`component=openbao` matches nothing - zero targets). The transit
+      # helper pod carries component=transit-helper, so it stays excluded.
+      app.kubernetes.io/component: "server"
       athanor.io/role: "vault"
   podMetricsEndpoints:
     - port: http

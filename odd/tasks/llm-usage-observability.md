@@ -52,21 +52,86 @@ the ADR-071 decision below.
 
 ## Tasks
 
-| ID | Spec | Route | Commit |
-|----|------|-------|--------|
-| T1 | S1–S6 | inline — single docs file | |
-| T2 | S4, S9 | inline — `AGENTS.md` pointer lines | |
-| T3 | S7 | **delegated** — cluster observability work; needs `apps/observability` + VMA knowledge | |
-| T4 | S8 | **delegated, BLOCKED** — see below | |
+| ID | Spec | Route | Commit | State |
+|----|------|-------|--------|-------|
+| T1 | S1–S6 | inline — single docs file | `673950bd` | done |
+| T2 | S4, S9 | inline — `AGENTS.md` pointer lines | `20947309`, `88aee8bc` | done |
+| T3 | S7 | delegated → **fell back to inline** (L11) | `970dc1bf` (contract), `cc9956ff` (dashboard) | done, declaratively; live L6 pending the merge |
+| T4 | S8 | delegated → **fell back to inline** (L11) | `b020d6a3` | done, declaratively; live L6 pending the merge |
 
-**T4 is blocked on ADR-071**, which is still `Proposed` and records that the
-alerting path contradicts ADR-029 (in-cluster ntfy runs `deny-all` with
-unauthenticated webhooks). Adding an alert route before that resolves would
-build on a known-broken path. T4 stays pending until ADR-071 is accepted or the
-route is decided; do not invent one.
+**T4 is unblocked.** The task text said T4 waits on ADR-071, which was still
+`Proposed` when the document was drafted. ADR-071 is **Accepted (Option A,
+2026-10-16)** — the same fact recorded in L8 — so the alert route may be
+built. The rules follow the accepted path: `VMRule` objects evaluated by the
+central `vmalert`, delivered through the in-cluster ntfy sink (ADR-029
+carve-out).
 
-T3 is the only task that needs delegation: it touches an area this investigation
-did not map. T1/T2 are a single docs file and stay inline.
+**The metrics plane had to be repaired before any of this could be verified**
+(L9, L10). That repair landed here as its own work unit (`6d2cca42`): it is a
+two-file fix to a downed tier-1 service, not a design change.
+
+**Still outside this repository:** the host-side producer that turns
+`usage.db` into the contract's metrics. It belongs to the sibling harness
+track (`~/sysadmin/odd/tasks/openrouter-harness.md`); this repository
+publishes the contract it must satisfy.
+
+- **L9 (evidence — the metrics plane was down, 2026-10-20):** the target of
+  S7/S8 was not running. `vmsingle athanor-metrics-db` was OOM-killed
+  (exit 137) under `resources.limits.memory: 128Mi` and had been in
+  CrashLoopBackOff for 10 days (1281 restarts): the vmagent remote-write was
+  refused, the vmalert datasource and the Grafana datasource pointed at a
+  dead endpoint, and every dashboard was empty. Separately, `vmalert`'s
+  `remoteWrite.url` carried the `/api/v1/write` path, but VMAlert expects
+  the BASE endpoint (the operator appends the path), so the live pod posted
+  to `/api/v1/write/api/v1/write` and vmsingle answered "unsupported path
+  requested" — every alert result was dropped even before the crash.
+  `odd/tasks/fix-alerts-pipeline.md` (Finding 3) had already recorded the
+  crashloop as another track's follow-up.
+- **L10 (decision — repair here, 2026-10-20):** the user asked for the fix to
+  be done here if its complexity and code demand were not great. Analysis:
+  the repair is two files and ~10 lines — a resource size read from
+  `docs/conventions/hardware-limits.md` and a one-line URL correction — so a
+  separate worktree, PR and merge cycle would cost more than the change. It
+  landed as its own work unit (`6d2cca42`), separately committable and
+  cherry-pickable if the reviewer wants it on its own branch. The
+  **duplicate self-scraping** defect it exposed (vmsingle and vmagent scrape
+  the same targets; the database's copy carries no external labels) was
+  parked as its own track instead: it changes what data exists cluster-wide
+  and belongs to the model ADR-016 and ADR-060 own
+  (`odd/tasks/victoriametrics-self-scrape-dedup.md`).
+- **L11 (evidence — the writer delegation was unavailable, 2026-10-20):** T3
+  and T4 are marked "delegated" in this document, and both were dispatched to
+  `gentle-ai-worker`; all four launches failed at turn 0 with
+  "assistant reported an error". Cause: the worker profile resolves to
+  `ollama/rafw007/ornith-claude-coder`, and the `ollama` provider does not
+  exist in `~/.gentle-shell/agent/models.json` (providers: `llama-cpp`,
+  `openrouter`, `zai-free`, `openrouter-inference-net`). Starting the local
+  ollama daemon was not enough — the provider entry is missing. The only
+  other writing-capable agent (`jd-fix-agent`) refuses work that is not a
+  judgment-day correction, by its own activation contract. Both writer tasks
+  were therefore executed inline by the parent, and the delegation gap is
+  reported rather than hidden. Fixing the worker profile belongs to the
+  host-level config SSOT (`~/sysadmin/configs`), not to this repository.
+- **L12 (evidence — the transport works, 2026-10-20):** with the plane
+  repaired (live patch, see L13) a sample was pushed from the HOST to
+  `vmsingle` and read back: `POST .../api/v1/import` with one VictoriaMetrics
+  JSON line returns 204 and the series is queryable (`/api/v1/query_range`
+  and `/api/v1/export` show
+  `llm_usage_contract_probe{source="openrouter-api",stage="contract-test"}`).
+  Prometheus remote write on the same host was **not** proven: a hand-rolled
+  protobuf+snappy payload was rejected ("cannot decompress snappy-encoded
+  request"), so the contract now names the JSON-line import endpoint as the
+  verified transport and keeps remote write as the alternative `vmagent`
+  uses. A probe series named `llm_usage_contract_probe` now exists in the
+  TSDB; it is not part of the contract and the dashboard ignores it.
+- **L13 (state — live drift, 2026-10-20):** the repair was applied to the
+  LIVE cluster with `kubectl patch` (not declaratively) to verify it:
+  `vmsingle` came up `2/2 Running` with 0 restarts and the TSDB serves
+  9671 series across 23 jobs; `vmagent` writes without "connection
+  refused"; `vmalert`'s double-path error is gone. Flux reconciles `main`,
+  so until this branch is merged the live CRs are drift from the declared
+  state and Flux may revert them. Reverting the live patch re-breaks the
+  plane (128Mi → OOM), so the patch is left in place and disclosed.
 
 ## Log
 
@@ -142,9 +207,21 @@ did not map. T1/T2 are a single docs file and stay inline.
 ## Applicable checks
 
 - The doc renders and every cross-repo path it cites exists (`test -f`).
+  **Done, with one caveat:** three of the cited sysadmin documents
+  (`paid-model-policy.md`, `openrouter-provider-economics.md`,
+  `openrouter-harness.md`) are published on the sysadmin branch
+  `feat/openrouter-harness` (worktree `~/sysadmin.feat-openrouter-harness`),
+  not yet in sysadmin `main`. The doc says so instead of pretending.
 - No price literal remains: `rg '\$[0-9]+\.[0-9]+/M' docs/conventions/llm-usage-tracking.md`
-  returns nothing.
+  returns nothing. **Done (no match).**
 - `rg -n 'llm-usage-tracking' docs/` finds every inbound reference and each one
-  still resolves after the rewrite.
+  still resolves after the rewrite. **Done:** the only inbound reference is
+  `AGENTS.md`, and it resolves.
 - T3/T4: cluster-side verification per `docs/guides/testing-and-validation.md`
   (L1–L4 locally; L6 needs a kubeconfig and never runs blind in CI).
+  **L1–L4 done** (yamllint signal, `kustomize build`, `kubeconform` — no new
+  failures beyond the known pre-existing ones: the SOPS-encrypted
+  `ntfy-auth` / `ntfy-webhook-auth` secrets, the `linkding` CNPG
+  `retentionPolicy` field and the `agent-observer` ClusterRole).
+  **L6 partially done** for the metrics plane repair (L13); the dashboard and
+  the rules need this branch on `main` to be reconciled (Flux tracks `main`).

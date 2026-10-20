@@ -90,13 +90,13 @@ cannot merge. See `## Evidence`.
 
 | ID | Spec | Route | Commit |
 |----|------|-------|--------|
-| T1 | S3 | inline — record the pre-rewrite tree SHA; re-confirm no upstream | |
-| T2 | S2 | inline — the rebase | |
-| T3 | S5 | inline — resolve the 5 conflicts | |
-| T4 | S4 | inline — renumber the ADR and update every reference | |
-| T5 | S8 | inline — re-run the checks on the re-landed tree | |
-| T6 | S6 | **authorized 2026-10-20** — deleting branches is destructive; run after T1–T5 | |
-| T7 | S7 | **authorized 2026-10-20** — push + open the 4 PRs | |
+| T1 | S3 | inline — record the pre-rewrite tree SHA; re-confirm no upstream | tree `3239fa62`; no upstream ⇒ private ⇒ rebase allowed |
+| T2 | S2 | inline — the rebase | `4b734c5b` + 13 cherry-picks; see L4 |
+| T3 | S5 | inline — resolve the 5 conflicts | 3 material + 2 auto-merge, all judged on content |
+| T4 | S4 | inline — renumber the ADR and update every reference | `5d2ea63b`, `fe21ecca`, `796e48be` ⇒ ADR-088; see L6 |
+| T5 | S8 | inline — re-run the checks on the re-landed tree | see L5 |
+| T6 | S6 | **authorized 2026-10-20** — deleting branches is destructive; run after T1–T5 | 9 branches deleted; see L7 |
+| T7 | S7 | **authorized 2026-10-20** — push + open the 4 PRs | PRs #79–#82; see L7 |
 
 ## Evidence
 
@@ -187,6 +187,31 @@ cannot merge. See `## Evidence`.
   "next free ADR" sentence in `odd/tasks/agent-live-verification-harness.md` was
   rewritten into a false claim (`088` free, `087` taken by the payload contract). The
   next free slot is now **089**.
+
+- **L7 (delivery, 2026-10-20):** T6 and T7 are executed. **T6:** the nine sibling
+  branches were deleted only after proving content preservation by diff — zero
+  deletions between the old orphan tip and the re-landed tree, the only changed
+  feature paths being the renumber edits — and confirming that none was checked out
+  in a worktree, none had an upstream, and all nine still carry a `forgejo/*`
+  remote-tracking ref, so no commit became unreachable. **T7:** a four-PR chain is
+  open against `forgejo`:
+
+  | PR | Branch | Base | Unit |
+  | -- | ------ | ---- | ---- |
+  | #79 | `feat/payload-contract` | `main` | contract, ADR-088, convention, supersession links |
+  | #80 | `feat/payload-converge` | `feat/payload-contract` | converge + audit tooling and their offline tests |
+  | #81 | `feat/payload-contract-enforce` | `feat/payload-converge` | manifest alignment, audit escalation, scheduled audit, CI gate, Tofu cleanup |
+  | #82 | `docs/payload-contract-closeout` | `feat/payload-contract-enforce` | guide, TILs, convention cross-references, ODD records |
+
+  The chain's tip tree is byte-identical to `feat/secrets-payload-contract`
+  (`e01ce664`): the chain re-authors the history so the record is *born* as ADR-088
+  instead of being renumbered at the end. That is what keeps every slice green — a
+  slice carrying ADR-086 would collide with `main`'s ADR-086 and fail
+  `check-adr.sh`, which is a NEW failure against a green base. No tracker PR was
+  created: the `gentle-ai-chained-pr` skill asks for one in a feature-branch chain,
+  but the authorized delivery is exactly four PRs, and a tracker would be a fifth.
+  L2/L3 evidence per slice: the failing overlay lists are identical to
+  `forgejo/main` (8 kustomize, 18 kubeconform, all pre-existing) — zero new failures.
 
 ## Non-goals
 

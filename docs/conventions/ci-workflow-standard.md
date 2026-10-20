@@ -103,7 +103,10 @@ base, not the engine this spec describes.
   resolves its dependency graph with an interpreter):
   `uv@0.12.22`, `python@3.13.16`, `node@20.20.2`, `kustomize@5.7.0`,
   `kubeconform@0.8.0`, `yamllint@1.38.0`, `kube-linter@0.8.3`, `yq@4.52.2`,
-  `jq@1.8.1`, `github:home-operations/yayamlls@0.3.2`. World-readable (`chmod -R a+rX`).
+  `jq@1.8.1`, `github:home-operations/yayamlls@0.3.2`. World-readable is an
+  emergent property of the root install with the default `umask 022` — the
+  recipe (`apps/forgejo-runner/Containerfile`) implements NO explicit `chmod`
+  step; do not add one unless a file is proven unreadable to the job user.
 - Bake-time needs egress + a GitHub token ideally (aqua/github backends hit
   api.github.com rate limits fast unauthenticated). Job-time needs NO egress when
   pins match (proven: second-run install is instant no-op).

@@ -4,11 +4,10 @@ One daemon (`capacity: 2`), one registration. See [naming convention](../convent
 
 ## Engine images (resource-optimal selection)
 
-Pick the smallest image that satisfies the job's dependencies. Order of
-preference: `wolfi-base` / `alpine-latest` first (musl, tiny), `debian-slim`
-middle (glibc without Ubuntu weight), `ubuntu-latest` / `ubuntu-noble` last
-resort (full toolchain, GitHub-compatible). Never run on Ubuntu what runs
-on Alpine.
+Pick the image per the SSOT (`docs/guides/ci-runner-images.md`):
+`debian-slim` by default; `ubuntu-latest` / `ubuntu-noble` last resort;
+`alpine` / `wolfi-base` only for sh-only + static-binary jobs. Never run on
+Ubuntu what runs on Debian.
 
 ## Digest Reference
 

@@ -25,7 +25,7 @@ use cases. The selection rule is one line:
 | `gpu-latest` | `athanor/ci/gpu-runner@<digest>` | — | Placeholder (unusable) | Reserved for future GPU node |
 
 `ubuntu-latest` and `ubuntu-noble` currently resolve to the SAME digest
-(`sha256:1af954b2…`); two labels, one image. The `gpu-latest` digest is a
+(`sha256:40855cec…`); two labels, one image. The `gpu-latest` digest is a
 literal `<digest>` placeholder — any job scheduled on it fails.
 
 Verify, don't trust: `-runner` images are the upstream base plus the tooling
@@ -116,10 +116,11 @@ Rules the 2026-10-19 outage taught (`odd/tasks/ci-image-node.md`):
   `forgejo.athanor.local:9443` serves the SAME backing store and is the
   hostname the runner pulls from — digests are the identity, so the artifact
   lands in the same place. The canonical URL serves it once the gateway heals.
-- **The runner reads its config from a `subPath` mount.** A ConfigMap change
-  does not refresh the running pod: after the pins land, restart the runner
-  (`kubectl rollout restart deploy/forgejo-runner -n forgejo-runner`) so it
-  re-declares its labels.
+- **The runner reads its config from a `subPath` mount.** app-template computes
+  `checksum/configMaps` (3.7.3 and ≥5.x alike), so a ConfigMap data change rolls
+  the Deployment automatically. Verify with
+  `kubectl rollout status deploy/forgejo-runner -n forgejo-runner`; keep the
+  manual `rollout restart` only as an explicit fallback.
 
 ---
 

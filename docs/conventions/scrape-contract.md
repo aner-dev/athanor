@@ -1,0 +1,158 @@
+# Scrape contract
+
+Normative contract for what the VictoriaMetrics plane is allowed to scrape and
+how a scrape is proven to work. Companion to
+[ADR-063](../adr/063-scrape-label-selector-standard.md) (the kind lanes) and
+[labels-taxonomy.md](../guides/labels-taxonomy.md) (which keys exist, and who
+may read them). This document owns the **inner** layers of a scrape; the
+taxonomy owns the **outer** ones.
+
+The SSOT for the list of targets is
+[`tests/observability/expected-targets.yaml`](../../tests/observability/expected-targets.yaml).
+If a job is not in that file, it is not part of the contract. If a job is in
+that file and does not exist, the contract is broken.
+
+## 1. The four layers
+
+A scrape binds to a target through four layers. Every layer must hold; a
+break in any one of them produces the same symptom - a job that resolves zero
+targets - and the symptom alone never tells you which layer broke.
+
+| Layer | Question | Where it lives |
+|-------|----------|----------------|
+| 1. Workload | Does the workload exist, and is it up? | the Deployment / StatefulSet / DaemonSet |
+| 2. Service | Does a Service front it, with the right ports? | the `Service` (or, for a pod-scoped target, the Pod) |
+| 3. Selector | Does the scrape object's selector match that Service's labels? | `spec.selector` on the `VM*Scrape` |
+| 4. Port name | Does the endpoint's `port` match a **port name** on the matched Service? | `endpoints[].port` on the `VM*Scrape` |
+
+Diagnosis order is fixed: check layer 1, then 2, then 3, then 4. A repair at
+layer 4 is worthless if layer 3 is broken, and both are invisible from the
+outside.
+
+### Layer 4 binds by NAME, never by number
+
+`endpoints[].port` is a **port name**, matched against the `name` field of the
+Service's `spec.ports[]`. A number there does not mean "this port number" - it
+means "the port whose *name* is `8080`", which is a different thing and usually
+matches nothing.
+
+### The chart's port name wins
+
+When a Service is owned by a Helm chart, the chart's port name is the
+contract. **Never rename a chart port to make a scrape fit.** The scrape
+adapts to the chart, not the other way round.
+
+This rule exists because the chart's port name is the one thing you cannot
+change without a chart fork, and because the port name is the only stable
+handle across chart upgrades. A scrape that hardcodes a port *number* breaks
+on the next chart bump that reorders the ports.
+
+When the chart owns the Service and the repo owns the scrape, the repair is
+always in the scrape: fix `endpoints[].port` (and `spec.selector` if needed) to
+the names the chart actually publishes.
+
+**Verify against the cluster, not against the repo.** The repo is not the
+source of truth for chart-owned Service ports. Read the live object:
+
+```bash
+kubectl -n <ns> get svc <name> -o jsonpath='{.spec.ports[*].name}'
+```
+
+## 2. Verdicts
+
+Every binding check answers with exactly one of four verdicts. There is no
+fifth "it is probably fine".
+
+| Verdict | Meaning | Counts as |
+|---------|---------|-----------|
+| `OK` | Every layer holds; the binding was proven against a concrete target. | pass |
+| `FAIL` | At least one layer is broken and the repo owns the broken layer. | fail |
+| `UNKNOWN` | The binding cannot be decided from the repo alone (chart-owned target, or a target outside the repo). | fail, unless allowlisted |
+| `N/A` | The layer does not apply to this kind of scrape (e.g. there is no Service layer for a pod scrape). | not applicable |
+
+`UNKNOWN` is not a softer `OK`. It is an unproven binding, and it fails the
+gate unless it is allowlisted. A checker that reports `UNKNOWN` as a pass is
+lying about what it proved.
+
+### The UNKNOWN allowlist
+
+An `UNKNOWN` verdict is only acceptable when it is **registered, owned and
+dated** in
+[`tests/observability/unknown-allowlist.yaml`](../../tests/observability/unknown-allowlist.yaml):
+
+```yaml
+- id: <stable slug>
+  target: <the scrape object identity>
+  reason: <why the repo cannot decide it>
+  owner: <who will fix it>
+  expires: <YYYY-MM-DD>
+```
+
+Rules:
+
+- every entry carries `reason`, `owner` and `expires` - a missing field is a
+  FAIL, not a default;
+- **an expired entry is a FAIL**, not a warning: the point of an expiry is to
+  force the decision;
+- an entry that names a chart-owned target uses `chart:<release>` as the
+  target's source;
+- the allowlist is an allowlist of *unprovable bindings*, not of failures. A
+  `FAIL` never belongs here.
+
+## 3. What the checkers can and cannot prove
+
+`scripts/check-scrape-labels.sh` is a **static** check: it reads the repo, it
+never touches the cluster. That boundary decides what its verdict means.
+
+It **can** prove:
+
+- that a discovery selector matches at least one object of the right kind;
+- that every lane label resolves to exactly its lane (ADR-063);
+- that the scrape object's selector and endpoint port names agree with an
+  **in-repo** Service definition in the target namespace.
+
+It **cannot** prove:
+
+- that the chart-owned Service actually publishes the port name the scrape
+  expects - that is `UNKNOWN`, and it is allowlisted;
+- that anything is actually up, scraped, or receiving data - that is a
+  behavioural check, and it runs against the live cluster;
+- that the Service exists at all when it is created by a chart.
+
+The full mapping of contract to checker to evidence class lives in
+[verifier-registry.md](verifier-registry.md).
+
+## 4. The inventory contract
+
+`tests/observability/expected-targets.yaml` is the SSOT. Two views per entry:
+
+- `job` - the effective PromQL job label, i.e. what `up{job="X"}` matches and
+  what the alert rules must use;
+- `target` - the vmagent `/targets` scrape-object identity, without the
+  trailing `/<index>` that vmagent appends to service and pod scrapes.
+
+They are not always one-to-one: the self-monitoring lane emits four job labels
+(`vmsingle`, `vmagent`, `vmalert`, `vmalertmanager`) from a single scrape
+object.
+
+`required: false` marks a job that is allowed not to exist, and it MUST carry
+a reason in `notes`. A required job that is absent is a FAIL - the absence is
+the failure, not a technicality. This is the whole point of B5: a target that
+disappears must be loud, because a missing series is indistinguishable from a
+healthy one in a dashboard.
+
+## 5. Job label integrity
+
+A scrape that resolves targets but drops the `job` label is broken in a way
+that looks healthy: `/targets` shows the targets as up, while every rule and
+dashboard that matches on `job` silently sees nothing.
+
+The operator sets the `job` label from `jobLabel` (by default
+`app.kubernetes.io/name`) and **removes** the source label it read. An
+endpoint-level `relabelConfigs` that then reads that source label sees an
+empty value, and `action: replace` with an empty value **deletes** the `job`
+label it was about to set.
+
+So: when a scrape carries its own `relabelConfigs` that touch `job`, it must
+read from the surviving label (`job`) or from a `__meta_kubernetes_*` source,
+never from a label the operator already consumed.

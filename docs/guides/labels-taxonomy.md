@@ -7,7 +7,7 @@ bash scripts/check-label-taxonomy.sh   # closed world + consumers + retired + na
 bash scripts/check-adr.sh              # still PASS 6/6
 ```
 
-Companions: [namespace-label-contract.md](namespace-label-contract.md) (which labels may sit on a Namespace), ADR-061 (WHEN to use short vs long peer selectors), ADR-063 (scrape kind lanes + probe lane — not re-litigated here).
+Companions: [namespace-label-contract.md](namespace-label-contract.md) (which labels may sit on a Namespace), ADR-061 (WHEN to use short vs long peer selectors), ADR-063 (scrape kind lanes + probe lane — not re-litigated here), [scrape-contract.md](../conventions/scrape-contract.md) (the INNER layer of a scrape: workload → Service → selector → port name, the chart-port-name-wins rule, and the OK/FAIL/UNKNOWN/N/A verdict vocabulary).
 
 ## 1. What changed since v3.3
 

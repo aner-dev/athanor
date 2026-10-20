@@ -100,6 +100,13 @@ that creates, merges, or removes a worktree. Threat model = CI workflow:
   status. Blocked on: forgejo hostname carries no `github/gitlab/gitea`
   token (detector currently reads a github mirror as the identifier), and
   unverified `tea` CI-status support. Experiment, do not assume.
+- **Hook approvals are keyed by that same detected project identity**, and the
+  entries in `~/.config/worktrunk/approvals.toml` are `codeberg.org/aner/homelab`
+  and `github.com/aner-dev/homelab` — both MIRRORS, never the canonical
+  `forgejo`. So a `pre-merge` approval lands under a mirror's identity: harmless
+  today (it is only a key), but it orphans the approval if that mirror remote is
+  renamed or removed. Same root cause as the bullet above. Verify with
+  `wt config approvals list` before trusting an approval to survive.
 - Per-branch `vars` for environment stickiness (e.g. `env=staging`) once two
   long-lived agent lanes actually collide.
 

@@ -43,13 +43,19 @@ the ADR-071 decision below.
 - **S8.** (gated) A `VMRule` alerts on the conditions that matter: daily spend
   over threshold, `:free` daily-quota exhaustion, and paid-model usage appearing
   when the policy says it should not.
+- **S9.** `AGENTS.md` (`### Other References`) carries **pointer lines** to the
+  host-level SSOT in `~/sysadmin` — the provider-economics guide, the pin guide,
+  the harness spec, and `configs/` — plus the single-home rule for the inference
+  key. Pointers only: no content is copied into this repo. This is the fix for
+  the discoverability problem that motivated the (rejected) proposal to mirror
+  the docs here.
 
 ## Tasks
 
 | ID | Spec | Route | Commit |
 |----|------|-------|--------|
 | T1 | S1–S6 | inline — single docs file | |
-| T2 | S4 | inline — cross-link rows in `docs/guides/README.md` if needed | |
+| T2 | S4, S9 | inline — `AGENTS.md` pointer lines | |
 | T3 | S7 | **delegated** — cluster observability work; needs `apps/observability` + VMA knowledge | |
 | T4 | S8 | **delegated, BLOCKED** — see below | |
 
@@ -108,6 +114,30 @@ did not map. T1/T2 are a single docs file and stay inline.
   `docs/conventions/watcher-scripts.md` (split trigger: three or more watchers, a
   shared library, or a secret-store the cluster repo must not see — this is all
   three).
+
+- **L7 (decision — SSOT placement, 2026-10-20):** the user proposed making this
+  repo the SSOT and mirroring into `~/sysadmin`, on the grounds that homelab
+  carries ~80% of development throughput. **Rejected.** SSOT placement follows
+  what the artifact governs and who can apply it, not where the typing happens.
+  The harness governs `$HOME` state (`~/.gentle-shell/agent/*.json`,
+  `~/.pi/agent/*.json`) and its key is a host credential with no cluster
+  consumer; sysadmin already owns the `$HOME` mirroring tooling. Reversing it
+  would either make sysadmin depend on a homelab checkout or make homelab write
+  `$HOME`, violating its "stay inside this repo" boundary. The empirical
+  argument is in this repo: `docs/conventions/llm-usage-tracking.md` already
+  tried to be the SSOT from inside homelab, and it rotted (spend under-reported
+  3x, wrong default model, prices matching no real endpoint). The user's real
+  problem — the docs being far away while working here — is solved by S9's
+  pointers, which cannot rot.
+
+- **L8 (evidence — OpenBao and ADR-071):** the inference key does **not** get a
+  second home in OpenBao. ADR-009 (sysadmin, Accepted) fixes one home (Pi's
+  `auth.json`, resolved by `!command`) so a leak has a single remediation and no
+  copy to purge. OpenBao is the *cluster's* secret SSOT (ADR-078); the alerting
+  plane is a SOPS carve-out (ADR-029 + ADR-071 Option A, **accepted 2026-10-16**,
+  `feat/ntfy` T1 — no user decision outstanding). ADR-071's body still carries
+  pre-acceptance text that makes it read as pending; noted for a separate docs
+  fix.
 
 ## Applicable checks
 

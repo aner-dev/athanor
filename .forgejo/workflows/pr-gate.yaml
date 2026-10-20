@@ -127,6 +127,29 @@ jobs:
           export ATHANOR_CI_GATE=1
           mise exec -- bash scripts/validate-kubeconform.sh
 
+  values-subset:
+    name: app-template values-subset guard (GATE)
+    runs-on: debian-slim
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Setup mise toolchain
+        run: |
+          export ATHANOR_CI_GATE=1
+          mise trust
+          mise install --locked kustomize kubeconform yamllint kube-linter "github:home-operations/yayamlls@0.3.2" yq jq python
+
+      # stdlib-only scan (scripts/check-values-subset.sh): the chart must
+      # never render CiliumNetworkPolicy objects from values (decision S4,
+      # docs/conventions/app-template-values-subset.md).
+      - name: values-subset guard (GATE — fail blocks merge)
+        run: |
+          export ATHANOR_CI_GATE=1
+          mise exec -- bash scripts/check-values-subset.sh
+
   adr-lint:
     name: ADR lint (GATE conditional)
     runs-on: debian-slim

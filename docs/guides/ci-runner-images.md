@@ -18,22 +18,23 @@ use cases. The selection rule is one line:
 
 | Label | Local image | Upstream base | Status | Role |
 |---|---|---|---|---|
-| `ubuntu-latest`, `ubuntu-noble` | `athanor/ci/ubuntu-runner` | `docker.io/library/ubuntu:noble` | Engine (last resort) | Full toolchain, GitHub-compatible fallback |
+| `ubuntu-latest`, `ubuntu-noble` | `athanor/ci/ubuntu-runner` | `docker.io/library/ubuntu:noble` | Base only (no CI toolchain) | Last-resort fallback: rebuild the engine before scheduling anything on it |
 | `debian-slim` | `athanor/ci/debian-runner` | `docker.io/library/debian:bookworm-slim` | Engine (default) | All bash/toolchain gates (`pr-gate`, `openbao-ci`, `publish-crds`) |
 | `alpine-latest` | `athanor/ci/alpine-runner` | `docker.io/library/alpine:latest` | Restricted | sh-only + static binaries (see §Alpine) |
 | `wolfi-base` | `athanor/ci/wolfi-base` | `cgr.dev/chainguard/wolfi-base` | Restricted | Minimal + **glibc** jobs without bash (see §Wolfi) |
 | `gpu-latest` | `athanor/ci/gpu-runner@<digest>` | — | Placeholder (unusable) | Reserved for future GPU node |
 
 `ubuntu-latest` and `ubuntu-noble` currently resolve to the SAME digest
-(`sha256:008173c2…`); two labels, one image. The `gpu-latest` digest is a
+(`sha256:40855cec…`); two labels, one image. The `gpu-latest` digest is a
 literal `<digest>` placeholder — any job scheduled on it fails.
 
-Assumption (verify, don't trust): `-runner` images are thin wrappers over the
-stated upstream bases plus manually added tooling (no Dockerfiles in repo;
-builds are manual podman ceremony). After pulling, confirm content with
-`podman image inspect` — never assume `node`, `bash`, or `mise` is present
-(the 2026-10-10/11 CI outage was exactly that assumption: no `node` for
-`actions/checkout@v4`, every job dead in ~4s; see `odd/tasks/ci-image-node.md`).
+Verify, don't trust: `-runner` images are the upstream base plus the tooling
+we bake. `debian-slim` is built from `apps/forgejo-runner/Containerfile`; the
+other three are the bare upstream bases (no node, no mise, no bash on Alpine).
+After pulling, confirm content with `podman image inspect` — never assume
+`node`, `bash`, or `mise` is present (the 2026-10-10/11 CI outage was exactly
+that assumption: no `node` for `actions/checkout@v4`, every job dead in ~4s;
+see `odd/tasks/ci-image-node.md`).
 
 ---
 
@@ -61,10 +62,68 @@ any job running `scripts/*`, checkout, mise, Node, or Python. MUST NOT: nothing
 currently — if a job fits Alpine/Wolfi's narrow box below, it MAY move there, but
 never MUST.
 
-**Target content (to bake at next manual build):** bash, git, curl, python3,
-Node 20+, mise binary; then jobs run `mise trust && mise install --locked` and
-execute gates via `mise exec`. Pins in `mise.toml`/`mise.lock` become law and the
-per-job `curl`-from-github Setup steps get deleted.
+**Baked content (2026-10-19 rebuild):** bash, git, curl, python3, gawk, Node
+20.20.2, mise 2026.10.8, the mise-managed Python 3.13.16 and the gate toolchain
+(kustomize, kubeconform, yamllint, kube-linter, yq, jq, yayamlls). Jobs then run
+`mise trust && mise install --locked` and execute gates via `mise exec`. Pins in
+`mise.toml`/`mise.lock` become law and the per-job `curl`-from-github Setup steps
+get deleted.
+
+Three engine details are load-bearing — each one paid for with a failed CI run:
+
+- **`gawk`, not mawk.** The repo scripts use interval expressions (`{1,6}`) that
+  mawk does not implement. With mawk, `check-adr.sh` reported false failures on
+  three ADRs that pass on the workstation.
+- **A mise-managed `python`.** The pypi backend resolves its dependency graph
+  with an interpreter; without one, `mise install --locked yamllint` aborts and
+  every job that touches the toolchain dies.
+- **`MISE_AUTO_INSTALL=false`.** `mise exec` must not resolve the repo's whole
+  tool list (dev-only tools included) inside a job — that is the "~100
+  downloads per job" antipattern the workflow standard forbids.
+
+---
+
+## Rebuilding and re-pinning (the procedure)
+
+The engine image is built from `apps/forgejo-runner/Containerfile` and pinned by
+digest in `apps/forgejo-runner/base/helm-release.yaml` (`runner.labels`).
+Rebuilds are deliberate and open a PR that re-pins.
+
+```bash
+# from the repo root — per container-build-standard: --reproducible + OCI
+# source/revision labels (same fields oci-artifact-standard uses).
+podman build --format oci --reproducible \
+  --label org.opencontainers.image.source="forgejo.athanor.local:9443/forgejo_admin/athanor" \
+  --label org.opencontainers.image.revision="$(git rev-parse HEAD)" \
+  -t forgejo.athanor.local:9443/athanor/ci/debian-runner:bookworm-slim \
+  apps/forgejo-runner
+podman push --format oci forgejo.athanor.local:9443/athanor/ci/debian-runner:bookworm-slim
+```
+
+Rules the 2026-10-19 outage taught (`odd/tasks/ci-image-node.md`):
+
+- **Never transcribe a digest by hand.** Read the tag's `Docker-Content-Digest`
+  from the registry and validate it against `^sha256:[0-9a-f]{64}$` before
+  pinning. A hand-copied digest lost three characters and produced a false
+  "image missing" verdict.
+- **A digest that 404s is a dead pin, not a broken registry.** Check the
+  registry catalog (`/v2/_catalog`) before assuming the image was never
+  pushed: on 2026-10-19 the pinned digests were gone while the tags still
+  pointed at older builds.
+- **Verify the pull, not the manifest.** `podman pull` the exact
+  `repo@sha256:<digest>` reference and run the gate scripts inside it. The
+  engine contract is: `mise install --locked <list>` succeeds and
+  `mise exec -- bash scripts/<gate>.sh` reproduces the workstation result.
+- **Push destination.** The canonical registry is `registry.athanor.local`
+  (see the `forgejo-registry` skill). While the gateway L7 is down (403),
+  `forgejo.athanor.local:9443` serves the SAME backing store and is the
+  hostname the runner pulls from — digests are the identity, so the artifact
+  lands in the same place. The canonical URL serves it once the gateway heals.
+- **The runner reads its config from a `subPath` mount.** app-template computes
+  `checksum/configMaps` (3.7.3 and ≥5.x alike), so a ConfigMap data change rolls
+  the Deployment automatically. Verify with
+  `kubectl rollout status deploy/forgejo-runner -n forgejo-runner`; keep the
+  manual `rollout restart` only as an explicit fallback.
 
 ---
 
@@ -91,9 +150,11 @@ scheduling — `runs-on: ubuntu-latest` on a job that runs fine on Debian is a
 scheduling bug, not a preference. No NEW job may default to Ubuntu without the
 debian-failure evidence.
 
-**Use cases in this repo.** Transitional engine for `pr-gate.yaml` until the
-Debian build with node+mise lands. After migration, Ubuntu stays registered as the
-documented fallback.
+**Use cases in this repo.** Documented fallback only. The published
+`ubuntu-runner` image is the bare upstream base (no node/mise): the Debian
+engine landed 2026-10-19 and `pr-gate.yaml` runs on `debian-slim`. Rebuild the
+Ubuntu engine (same recipe, `ubuntu:noble` base) before scheduling anything on
+`ubuntu-latest`.
 
 ---
 

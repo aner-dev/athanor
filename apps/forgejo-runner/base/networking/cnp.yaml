@@ -21,6 +21,15 @@ spec:
 
     # External HTTP/HTTPS (Public dependencies, OCI actions, pull external registries)
     - toFQDNs:
+        # The required forgejo-side host: the runner daemon clones the action
+        # repository (actions/checkout) from here BEFORE the job container
+        # runs a step: without it every job dies at "Checkout" with
+        # "Failed to connect to server" (proven 2026-10-19).
+        - matchName: "data.forgejo.org"
+        # Deliberately NO github.com / api.github.com: job-time `mise install
+        # --locked` runs on the HOST via the podman socket — tool downloads
+        # are bake-time, covered at image build, and never traverse this
+        # policy (2026-10-20 carve-out).
         - matchPattern: "*.docker.io"
         - matchName: "registry-1.docker.io"
         - matchName: "ghcr.io"

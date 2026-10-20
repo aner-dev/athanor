@@ -55,8 +55,14 @@ cannot merge. See `## Evidence`.
   `fix/eso-contract-alignment`, `feat/secrets-payload-audit`,
   `feat/secrets-audit-cronjob`, `ci/secrets-contract-gate`,
   `docs/secrets-contract-closeout`.
+  **Authorized by the user on 2026-10-20** (L4). Execute only **after** T1–T5 have
+  landed and been verified; never before.
 - **S7.** All four PRs open against **`forgejo`** (canonical). Never `github`,
   `github-backup`, or `origin` (codeberg). Merge from a `tea` PR, **never** `wt merge`.
+  Push and PR creation are **authorized by the user on 2026-10-20** (L4); `tea` is not
+  authenticated against the forgejo remote in agent shells, so if it still fails with
+  `remote repository required` the human runs the push/PR step from the UI or after
+  fixing `tea` auth — do not improvise another remote.
 - **S8.** The feature's own checks pass **after** the rebase, not before: the offline
   contract tooling tests, the L2/L3 gates, and `check-adr.sh`. A green pre-rebase run
   proves nothing about the re-landed tree.
@@ -70,8 +76,8 @@ cannot merge. See `## Evidence`.
 | T3 | S5 | inline — resolve the 5 conflicts | |
 | T4 | S4 | inline — renumber the ADR and update every reference | |
 | T5 | S8 | inline — re-run the checks on the re-landed tree | |
-| T6 | S6 | **needs explicit user order** — deleting branches is destructive | |
-| T7 | S7 | **needs explicit user order** — push + open the 4 PRs | |
+| T6 | S6 | **authorized 2026-10-20** — deleting branches is destructive; run after T1–T5 | |
+| T7 | S7 | **authorized 2026-10-20** — push + open the 4 PRs | |
 
 ## Evidence
 
@@ -120,6 +126,15 @@ cannot merge. See `## Evidence`.
   commit messages and the authorship; it makes `forgejo/main` an ancestor, which is
   what turns the PR from "1,254 files" into "83 files"; and it is authorized by the
   repo's own rule 4 because the branch has no upstream.
+
+- **L4 (authorization, 2026-10-20):** the user answered **"si, apruebo"** to the
+  explicit question *"¿autorizás T6 y T7 (borrado de las 9 branches + push y PRs), o
+  preferís ejecutar el rebase primero en sesión fresca y decidir después mirando el
+  resultado?"*. T6 and T7 are therefore **pre-authorized**: the fresh session runs
+  T1→T7 without stopping for a further approval prompt. The authorization covers only
+  deleting the nine named sibling branches and pushing/opening the four PRs against
+  `forgejo`; it does not extend to force-pushing anything, to any other remote, or to
+  merging. T6/T7 still may not run before T1–T5 land and verify.
 
 ## Non-goals
 

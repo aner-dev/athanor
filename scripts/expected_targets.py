@@ -25,6 +25,9 @@ Exit codes: 0 ok, 1 contract violation (with file:line evidence), 2 usage.
 import os
 import sys
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from flat_yaml import FlatYamlError, load as load_flat  # noqa: E402
+
 KEYS = ("job", "target", "kind", "namespace", "source", "tier", "required", "notes")
 KINDS = ("service", "pod", "node", "probe", "static")
 TIERS = ("platform", "controller", "app", "synthetic")
@@ -40,83 +43,25 @@ def default_path():
     return os.path.join(os.path.dirname(here), "tests", "observability", "expected-targets.yaml")
 
 
-def _unquote(value):
-    value = value.strip()
-    if len(value) >= 2 and value[0] == '"' and value[-1] == '"':
-        return value[1:-1].replace('\\"', '"')
-    if len(value) >= 2 and value[0] == "'" and value[-1] == "'":
-        return value[1:-1]
-    return value
-
-
 def load(path=None):
     """Parse the inventory. Returns (version, [entry, ...]).
 
     Raises InventoryError with a file:line prefix on any violation.
     """
     path = path or default_path()
-    if not os.path.isfile(path):
-        raise InventoryError("%s: inventory file not found" % path)
+    try:
+        data = load_flat(path, list_key="jobs", item_keys=KEYS)
+    except FlatYamlError as exc:
+        raise InventoryError(str(exc))
 
-    version = None
-    entries = []
-    current = None
-    in_jobs = False
-
-    with open(path, "r", encoding="utf-8") as handle:
-        for lineno, raw in enumerate(handle, 1):
-            line = raw.rstrip("\n")
-            stripped = line.strip()
-            if not stripped or stripped.startswith("#"):
-                continue
-
-            if line.startswith("version:"):
-                if in_jobs:
-                    raise InventoryError("%s:%d: version must be declared before jobs:" % (path, lineno))
-                value = _unquote(line.split(":", 1)[1])
-                if not value.isdigit():
-                    raise InventoryError("%s:%d: version must be an integer, got %r" % (path, lineno, value))
-                version = int(value)
-                continue
-
-            if line.startswith("jobs:"):
-                in_jobs = True
-                continue
-
-            if not in_jobs:
-                raise InventoryError("%s:%d: unexpected top-level line %r" % (path, lineno, stripped))
-
-            if stripped.startswith("- "):
-                if current is not None:
-                    entries.append(current)
-                current = {}
-                body = stripped[2:]
-                if ":" not in body:
-                    raise InventoryError("%s:%d: list item must start with 'key: value'" % (path, lineno))
-                key, _, value = body.partition(":")
-                key = key.strip()
-                if key not in KEYS:
-                    raise InventoryError("%s:%d: unknown key %r (allowed: %s)" % (path, lineno, key, ", ".join(KEYS)))
-                current[key] = _unquote(value)
-                continue
-
-            if ":" not in stripped:
-                raise InventoryError("%s:%d: expected 'key: value', got %r" % (path, lineno, stripped))
-            if current is None:
-                raise InventoryError("%s:%d: continuation line before any list item" % (path, lineno))
-            key, _, value = stripped.partition(":")
-            key = key.strip()
-            if key not in KEYS:
-                raise InventoryError("%s:%d: unknown key %r (allowed: %s)" % (path, lineno, key, ", ".join(KEYS)))
-            if key in current:
-                raise InventoryError("%s:%d: duplicate key %r" % (path, lineno, key))
-            current[key] = _unquote(value)
-
-    if current is not None:
-        entries.append(current)
-
+    version = data.get("version")
     if version is None:
         raise InventoryError("%s: missing 'version:'" % path)
+    if not version.isdigit():
+        raise InventoryError("%s: version must be an integer, got %r" % (path, version))
+    version = int(version)
+
+    entries = data.get("jobs") or []
     if not entries:
         raise InventoryError("%s: 'jobs:' is empty — the inventory is the SSOT, it cannot be empty" % path)
 

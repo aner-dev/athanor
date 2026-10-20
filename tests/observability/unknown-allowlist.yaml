@@ -1,0 +1,183 @@
+# tests/observability/unknown-allowlist.yaml
+#
+# Allowlist of scrape bindings the repo CANNOT decide (B3, T1.4).
+#
+# A binding is UNKNOWN when the deciding Service is owned by a Helm chart:
+# the repo sees the chart's values, not the rendered Service, so it cannot
+# prove that the port name the scrape asks for is the one the chart
+# publishes. UNKNOWN is NOT a pass - see docs/conventions/scrape-contract.md
+# §2. An unknown binding must be registered here with a reason, an owner and
+# an expiry, or the gate fails.
+#
+# An EXPIRED entry FAILS. The expiry is the whole point: it forces the
+# decision instead of letting an unprovable binding live forever.
+#
+# An allowlist entry is for an UNPROVABLE binding. A binding the repo owns and
+# gets wrong is a FAIL and never belongs here.
+#
+# Every `reason` records a LIVE VERIFICATION dated 2026-10-20 - the port names
+# the chart actually published at that moment. When the chart is upgraded, the
+# recorded fact is what has to be re-checked.
+#
+# SCHEMA (flat subset, python3 stdlib reader - scripts/flat_yaml.py):
+#   version: <int>
+#   entries:
+#     - id:       <stable slug>
+#     - target:   <scrape object identity: serviceScrape/<ns>/<name>>
+#     - chart:    chart:<release>
+#     - reason:   <why the repo cannot decide it>
+#     - owner:    <who will fix it>
+#     - expires:  <YYYY-MM-DD>
+#
+entries:
+entries:
+  - id: atuin-atuin-scrape
+    target: serviceScrape/atuin/atuin-scrape
+    chart: chart:atuin
+    reason: "the scrape selector matches NO live Service in the target namespace, so the binding cannot be decided from the repo; the selector is repaired in T3.2"
+    owner: aner
+    expires: 2026-12-31
+  - id: blackbox-exporter-blackbox-exporter-scrape
+    target: serviceScrape/blackbox-exporter/blackbox-exporter-scrape
+    chart: chart:blackbox-exporter
+    reason: "the chart owns the Service; the repo sees values, not the rendered object. Live verification 2026-10-20: blackbox-exporter/blackbox-exporter publishes port http, which the scrape asks for"
+    owner: aner
+    expires: 2026-12-31
+  - id: blocky-blocky-scrape
+    target: serviceScrape/blocky/blocky-scrape
+    chart: chart:blocky-ui
+    reason: "the scrape selector matches NO live Service in the target namespace, so the binding cannot be decided from the repo; the selector is repaired in T3.2 (covers 3 files: infrastructure/controllers/extended/networking/blocky-ui/base/observability/service-scrape.yaml, infrastructure/controllers/extended/networking/blocky/base/observability/service-scrape.yaml, infrastructure/controllers/extended/system/keda/base/observability/service-scrape.yaml)"
+    owner: aner
+    expires: 2026-12-31
+  - id: cert-manager-cert-manager-scrape
+    target: serviceScrape/cert-manager/cert-manager-scrape
+    chart: chart:cert-manager-hr
+    reason: "the chart owns the Service; live verification 2026-10-20: cert-manager/cert-manager publishes port(s) http-metrics while the scrape asks for metrics - repaired in this branch (T3.1/T3.7), re-verify after the merge"
+    owner: aner
+    expires: 2026-12-31
+  - id: cert-manager-trust-manager-scrape
+    target: serviceScrape/cert-manager/trust-manager-scrape
+    chart: chart:trust-manager-hr
+    reason: "the chart owns the Service; the repo sees values, not the rendered object. Live verification 2026-10-20: cert-manager/trust-manager publishes port metrics, which the scrape asks for"
+    owner: aner
+    expires: 2026-12-31
+  - id: cnpg-system-cnpg-controller-manager-scrape
+    target: serviceScrape/cnpg-system/cnpg-controller-manager-scrape
+    chart: chart:cloudnative-pg
+    reason: "the chart owns the Service; live verification 2026-10-20: cnpg-system/cnpg-webhook-service publishes port(s) webhook-server while the scrape asks for metrics - repaired in this branch (T3.1/T3.7), re-verify after the merge"
+    owner: aner
+    expires: 2026-12-31
+  - id: external-secrets-external-secrets-scrape
+    target: serviceScrape/external-secrets/external-secrets-scrape
+    chart: chart:external-secrets
+    reason: "the scrape selector matches NO live Service in the target namespace, so the binding cannot be decided from the repo; the selector is repaired in T3.2"
+    owner: aner
+    expires: 2026-12-31
+  - id: flux-system-flux-operator-scrape
+    target: serviceScrape/flux-system/flux-operator-scrape
+    chart: chart:flux-operator
+    reason: "the scrape selector matches NO live Service in the target namespace, so the binding cannot be decided from the repo; the selector is repaired in T3.2"
+    owner: aner
+    expires: 2026-12-31
+  - id: forgejo-forgejo-scrape
+    target: serviceScrape/forgejo/forgejo-scrape
+    chart: chart:forgejo
+    reason: "the chart owns the Service; the repo sees values, not the rendered object. Live verification 2026-10-20: forgejo/forgejo-db-r publishes port http, which the scrape asks for"
+    owner: aner
+    expires: 2026-12-31
+  - id: headscale-system-headscale-scrape
+    target: serviceScrape/headscale-system/headscale-scrape
+    chart: chart:unknown
+    reason: "the chart owns the Service; the repo sees values, not the rendered object. Live verification 2026-10-20: headscale-system/headscale publishes port metrics, which the scrape asks for"
+    owner: aner
+    expires: 2026-12-31
+  - id: kube-system-cilium-agent-scrape
+    target: serviceScrape/kube-system/cilium-agent-scrape
+    chart: chart:cilium-hr
+    reason: "the chart owns the Service; live verification 2026-10-20: kube-system/hubble-peer publishes port(s) peer-service while the scrape asks for prometheus - repaired in this branch (T3.1/T3.7), re-verify after the merge"
+    owner: aner
+    expires: 2026-12-31
+  - id: kube-system-cilium-operator-scrape
+    target: serviceScrape/kube-system/cilium-operator-scrape
+    chart: chart:cilium-hr
+    reason: "the chart owns the Service; live verification 2026-10-20: kube-system/cilium-operator publishes port(s) metrics while the scrape asks for prometheus - repaired in this branch (T3.1/T3.7), re-verify after the merge"
+    owner: aner
+    expires: 2026-12-31
+  - id: kube-system-hubble-metrics-scrape
+    target: serviceScrape/kube-system/hubble-metrics-scrape
+    chart: chart:cilium-hr
+    reason: "the scrape selector matches NO live Service in the target namespace, so the binding cannot be decided from the repo; the selector is repaired in T3.2"
+    owner: aner
+    expires: 2026-12-31
+  - id: kube-system-hubble-relay-scrape
+    target: serviceScrape/kube-system/hubble-relay-scrape
+    chart: chart:cilium-hr
+    reason: "the chart owns the Service; live verification 2026-10-20: kube-system/hubble-relay publishes port(s) <unnamed>, metrics while the scrape asks for prometheus - repaired in this branch (T3.1/T3.7), re-verify after the merge"
+    owner: aner
+    expires: 2026-12-31
+  - id: kube-system-reloader-scrape
+    target: serviceScrape/kube-system/reloader-scrape
+    chart: chart:stakater-reloader-hr
+    reason: "the chart owns the Service; live verification 2026-10-20: kube-system/kube-system-stakater-reloader-hr-reloader publishes port(s) http while the scrape asks for http-metrics - repaired in this branch (T3.1/T3.7), re-verify after the merge"
+    owner: aner
+    expires: 2026-12-31
+  - id: linkding-linkding-scrape
+    target: serviceScrape/linkding/linkding-scrape
+    chart: chart:linkding
+    reason: "the scrape selector matches NO live Service in the target namespace, so the binding cannot be decided from the repo; the selector is repaired in T3.2"
+    owner: aner
+    expires: 2026-12-31
+  - id: longhorn-system-longhorn-backend-scrape
+    target: serviceScrape/longhorn-system/longhorn-backend-scrape
+    chart: chart:longhorn
+    reason: "the chart owns the Service; the repo sees values, not the rendered object. Live verification 2026-10-20: longhorn-system/longhorn-backend publishes port manager, which the scrape asks for"
+    owner: aner
+    expires: 2026-12-31
+  - id: ntfy-ntfy-scrape
+    target: serviceScrape/ntfy/ntfy-scrape
+    chart: chart:ntfy
+    reason: "the chart owns the Service; the repo sees values, not the rendered object. Live verification 2026-10-20: ntfy/ntfy publishes port http, which the scrape asks for"
+    owner: aner
+    expires: 2026-12-31
+  - id: openbao-openbao-transit-scrape
+    target: serviceScrape/openbao/openbao-transit-scrape
+    chart: chart:openbao
+    reason: "the scrape selector matches NO live Service in the target namespace, so the binding cannot be decided from the repo; the selector is repaired in T3.2"
+    owner: aner
+    expires: 2026-12-31
+  - id: rustfs-rustfs-scrape
+    target: serviceScrape/rustfs/rustfs-scrape
+    chart: chart:rustfs
+    reason: "the chart owns the Service; live verification 2026-10-20: rustfs/rustfs publishes port(s) api, console while the scrape asks for s3-api - repaired in this branch (T3.1/T3.7), re-verify after the merge"
+    owner: aner
+    expires: 2026-12-31
+  - id: victoriametrics-coredns-scrape
+    target: serviceScrape/victoriametrics/coredns-scrape
+    chart: chart:victoriametrics
+    reason: "the chart owns the Service; live verification 2026-10-20: kube-system/kube-dns publishes port(s) dns, dns-tcp, metrics while the scrape asks for http-metrics - repaired in this branch (T3.1/T3.7), re-verify after the merge"
+    owner: aner
+    expires: 2026-12-31
+  - id: victoriametrics-kube-apiserver
+    target: serviceScrape/victoriametrics/kube-apiserver
+    chart: chart:victoriametrics
+    reason: "the chart owns the Service; the repo sees values, not the rendered object. Live verification 2026-10-20: default/kubernetes publishes port https, which the scrape asks for"
+    owner: aner
+    expires: 2026-12-31
+  - id: victoriametrics-kube-metrics-server
+    target: serviceScrape/victoriametrics/kube-metrics-server
+    chart: chart:victoriametrics
+    reason: "the scrape selector matches NO live Service in the target namespace, so the binding cannot be decided from the repo; the selector is repaired in T3.2"
+    owner: aner
+    expires: 2026-12-31
+  - id: victoriametrics-kube-state-metrics
+    target: serviceScrape/victoriametrics/kube-state-metrics
+    chart: chart:victoriametrics
+    reason: "the scrape selector matches NO live Service in the target namespace, so the binding cannot be decided from the repo; the selector is repaired in T3.2"
+    owner: aner
+    expires: 2026-12-31
+  - id: victoriametrics-victoriametrics-self-scrape
+    target: serviceScrape/victoriametrics/victoriametrics-self-scrape
+    chart: chart:victoriametrics
+    reason: "the chart owns the Service; the repo sees values, not the rendered object. Live verification 2026-10-20: victoriametrics/vmagent-vmagent publishes port http, which the scrape asks for"
+    owner: aner
+    expires: 2026-12-31

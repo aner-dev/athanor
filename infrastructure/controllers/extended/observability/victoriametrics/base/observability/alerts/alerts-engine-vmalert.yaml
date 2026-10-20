@@ -14,7 +14,12 @@ spec:
       athanor.io/rule: "true" # <--- Updated to match your Taxonomy v3.2
   datasource:
     url: "http://vmsingle-athanor-metrics-db.victoriametrics.svc:8428"
+  # VMAlert semantics: remoteWrite.url is the BASE endpoint — the operator
+  # appends /api/v1/write itself. With the path already in the URL the
+  # operator posted to /api/v1/write/api/v1/write and vmsingle answered
+  # "unsupported path requested", so every alert result was dropped.
+  # VMAgent semantics differ: there remoteWrite.url is used verbatim.
   remoteWrite:
-    url: "http://vmsingle-athanor-metrics-db.victoriametrics.svc:8428/api/v1/write"
+    url: "http://vmsingle-athanor-metrics-db.victoriametrics.svc:8428"
   notifier:
     url: "http://vmalertmanager-vmalertmanager.victoriametrics.svc:9093"

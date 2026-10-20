@@ -351,8 +351,8 @@ If `feat/secrets-payload-contract` is on `forgejo/main`:
 
 ## Progress
 
-- [ ] Step 0 re-verified
-- [ ] T0
+- [x] Step 0 re-verified
+- [ ] T0 — static green, live proof PENDING (branch not on `main`; see Blocker L)
 - [ ] T1
 - [ ] T2
 - [ ] T3
@@ -360,11 +360,75 @@ If `feat/secrets-payload-contract` is on `forgejo/main`:
 - [ ] T5
 - [ ] T6
 - [ ] T7
-- [ ] T8 (conditional)
+- [x] T8 (conditional) — NOT TRIGGERED: `feat/secrets-payload-contract` is not an
+      ancestor of `forgejo/main` (`git merge-base --is-ancestor` → false); `secrets/`
+      does not exist on `forgejo/main`.
+
+## Blocker L — post-reconcile live proofs require the branch on `main`
+
+Recorded 2026-10-20 during T0. **Not a failed gate: an unexecutable one.**
+
+Flux reconciles `main` only:
+
+```
+kubectl get gitrepository -A
+  flux-system/flux-system   ssh://git@forgejo.athanor.local:2222/.../athanor.git
+                           stored artifact for revision 'main@sha1:d96f66c9...'
+kubectl get kustomization -A
+  layer-01..layer-05   Applied revision: main@sha1:d96f66c9...
+```
+
+`forgejo/main` still carries BOTH defects this task fixes (verified by reading the
+remote tree, not the branch): `metrics-db-vmsingle.yaml` has `limits.memory: 128Mi`,
+and `alerts-engine-vmalert.yaml` has `remoteWrite.url: ...:8428/api/v1/write`. Live CRs
+match. Therefore every live proof that depends on a reconcile (T0.2, T0.4, T2.x, T3.8,
+T4.x, T5.x) is unexecutable until this branch lands on `main`.
+
+Why no shortcut is taken:
+
+- `kubectl apply` is OUT of scope by this document, and by the repo invariant
+  "Tofu provisions, GitOps reconciles. Never manage the same resource from both" —
+  an out-of-band apply is drift that Flux reverts on the next reconcile, and it would
+  also make the live cluster disagree with `main`.
+- `flux diff` (the repo's L6 tool) compares the **cluster** against the **Flux
+  artifact of `main`**. It cannot see branch content.
+- `scripts/validate-server-diff.sh` / `odd/tasks/server-diff-l6-pilot.md` establish
+  that L6 is report-only and "NEVER pipes to apply".
+- Repo precedent: `odd/tasks/fix-alerts-pipeline.md` closed its own T10 the same way —
+  "All of it requires this branch on `main` and a live apply; push, PR and merge are
+  your order to give."
+
+**Strongest proof available pre-merge, used in place of the live proof:**
+`kubectl apply --dry-run=server` of the rendered overlay — the API server accepts every
+rendered object, which is the server-side half of L6 and catches admission failures.
+Secrets are filtered out of the dry-run (the SOPS-encrypted `ntfy-webhook-auth` Secret
+is not a valid API object and would otherwise dump ciphertext into the transcript).
+
+**Decision needed from the user:** the merge order for this branch. Until then the live
+proofs stay PENDING and are listed per task below.
+
+## Routing defect (2026-10-20)
+
+Both subagent types failed at T0.1, exactly as this document predicted:
+
+- `gentle-ai-explore` (task `mvh5cf43-1-3zjh`): "Subagent failed: assistant reported
+  an error".
+- `gentle-ai-worker` (task `mvh5csxz-2-6nqb`, availability probe): "Subagent failed:
+  assistant reported an error".
+
+Per the delegation precondition at the top of this document, the whole feature is
+executed direct-inline and the writer trigger is discharged here rather than skipped
+silently. Every file list this document names was read inline instead.
 
 ## Commits (no push, no attribution)
 
 <!-- one work-unit commit per task; record sha + conventional message here as they land -->
+
+| Task | Commit | Message |
+|---|---|---|
+| T0.1 + T0.2 | `f56ca339` | `fix(observability): restore the metrics DB and the vmalert write path` (cherry-pick of `6d2cca42`, 2 files, clean) |
+| T0.3 | `2795c35a` | `fix(observability): size and prioritize the whole VictoriaMetrics plane` (4 files) |
+
 
 ## Evidence (2026-10-20 audit — pre-execution snapshot)
 

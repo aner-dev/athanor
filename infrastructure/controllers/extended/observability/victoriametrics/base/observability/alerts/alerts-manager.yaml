@@ -13,6 +13,12 @@ spec:
   configNamespaceSelector: {} # Selects across all namespaces
   configSelector: {} # Matches any VMAlertmanagerConfig
 
+  # B2: the operator must not create a self-service VMServiceScrape for
+  # vmalertmanager. The surviving lane is the repo-owned Service scrape
+  # (victoriametrics-self-scrape), which already covers vmalertmanager
+  # through its Service. Without this, vmalertmanager is scraped twice.
+  disableSelfServiceScrape: true
+
   # B7/T0.3: alertmanager holds 120h of alert history plus silences and
   # notification state. The old 64Mi/128Mi pair left no headroom for a
   # restart burst; the ceiling is raised so a burst cannot OOM-kill the

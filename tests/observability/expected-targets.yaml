@@ -124,7 +124,7 @@ jobs:
     source: infrastructure/controllers/extended/observability/victoriametrics/base/observability/scrapes/victoriametrics-self-service-scrape.yaml
     tier: controller
     required: true
-    notes: "surviving self-monitoring lane (B2 service lane); its endpoint relabel currently drops the job label (T2.2)"
+    notes: "surviving self-monitoring lane (B2 service lane); the job label is owned by the operator and no longer overwritten"
   - job: vmagent
     target: serviceScrape/victoriametrics/victoriametrics-self-scrape
     kind: service
@@ -132,7 +132,7 @@ jobs:
     source: infrastructure/controllers/extended/observability/victoriametrics/base/observability/scrapes/victoriametrics-self-service-scrape.yaml
     tier: controller
     required: true
-    notes: "surviving self-monitoring lane (B2 service lane); operator self-service scrape is disabled (T2.2)"
+    notes: "surviving self-monitoring lane (B2 service lane); the operator self-service scrape is disabled (T2.2)"
   - job: vmalert
     target: serviceScrape/victoriametrics/victoriametrics-self-scrape
     kind: service
@@ -140,7 +140,7 @@ jobs:
     source: infrastructure/controllers/extended/observability/victoriametrics/base/observability/scrapes/victoriametrics-self-service-scrape.yaml
     tier: controller
     required: true
-    notes: "surviving self-monitoring lane (B2 service lane); operator self-service scrape is disabled (T2.2)"
+    notes: "surviving self-monitoring lane (B2 service lane); the operator self-service scrape is disabled (T2.2)"
   - job: vmalertmanager
     target: serviceScrape/victoriametrics/victoriametrics-self-scrape
     kind: service
@@ -148,7 +148,7 @@ jobs:
     source: infrastructure/controllers/extended/observability/victoriametrics/base/observability/scrapes/victoriametrics-self-service-scrape.yaml
     tier: controller
     required: true
-    notes: "surviving self-monitoring lane (B2 service lane); operator self-service scrape is disabled (T2.2)"
+    notes: "surviving self-monitoring lane (B2 service lane); the operator self-service scrape is disabled (T2.2)"
   - job: prometheus-blackbox-exporter
     target: serviceScrape/blackbox-exporter/blackbox-exporter-scrape
     kind: service
@@ -354,7 +354,7 @@ jobs:
     source: infrastructure/controllers/extended/observability/victoriametrics/base/observability/scrapes/scrape-pod.yaml
     tier: controller
     required: false
-    notes: "duplicate pod lane of the self-monitoring scrape; B2 keeps the service lane only, so this object is removed in T2.2"
+    notes: "RETIRED in T2.2: the duplicate pod lane object was deleted - it scraped the same four components under a second job name, so no rule could hold a stable identity"
   - job: vmagent-self
     target: serviceScrape/victoriametrics/vmagent-vmagent
     kind: service
@@ -362,7 +362,7 @@ jobs:
     source: chart:victoriametrics
     tier: controller
     required: false
-    notes: "operator-generated self-service scrape; disabled in T2.2 because the service lane already covers vmagent"
+    notes: "operator-generated self-service scrape, DISABLED in T2.2 by disableSelfServiceScrape: true on the VMAgent"
   - job: vmalert-self
     target: serviceScrape/victoriametrics/vmalert-central-vmalert
     kind: service
@@ -370,7 +370,7 @@ jobs:
     source: chart:victoriametrics
     tier: controller
     required: false
-    notes: "operator-generated self-service scrape; disabled in T2.2 because the service lane already covers vmalert"
+    notes: "operator-generated self-service scrape, DISABLED in T2.2 by disableSelfServiceScrape: true on the VMAlert"
   - job: vmalertmanager-self
     target: serviceScrape/victoriametrics/vmalertmanager-vmalertmanager
     kind: service
@@ -378,7 +378,7 @@ jobs:
     source: chart:victoriametrics
     tier: controller
     required: false
-    notes: "operator-generated self-service scrape; disabled in T2.2 because the service lane already covers vmalertmanager"
+    notes: "operator-generated self-service scrape, DISABLED in T2.2 by disableSelfServiceScrape: true on the VMAlertmanager"
   - job: vmsingle-self
     target: serviceScrape/victoriametrics/vmsingle-athanor-metrics-db
     kind: service
@@ -386,4 +386,4 @@ jobs:
     source: chart:victoriametrics
     tier: controller
     required: false
-    notes: "operator-generated self-service scrape; disabled in T2.2 because the service lane already covers vmsingle"
+    notes: "operator-generated self-service scrape, DISABLED in T2.2 by disableSelfServiceScrape: true on the VMSingle"

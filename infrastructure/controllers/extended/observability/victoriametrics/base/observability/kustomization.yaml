@@ -19,5 +19,8 @@ resources:
   - rules/victoriametrics-self-rule.yaml
 
   # SCRAPES
-  - scrapes/scrape-pod.yaml
+  # B2: ONE self-monitoring lane per component - the Service lane below.
+  # The duplicate pod lane (scrapes/scrape-pod.yaml) was removed in T2.2:
+  # it scraped the same four components under a second job name, so the
+  # self-monitoring rules could not see a stable identity.
   - scrapes/victoriametrics-self-service-scrape.yaml

@@ -1,0 +1,3 @@
+# FIXTURE - an empty baseline, so every finding is NEW and the gate fails.
+version: 1
+entries: []

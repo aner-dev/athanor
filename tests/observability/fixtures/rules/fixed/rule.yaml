@@ -1,0 +1,30 @@
+# FIXTURE - the repaired shape.
+#
+# Two things changed, and both are required:
+#   1. the expression carries the `absent()` arm, so the rule still fires
+#      when the target disappears instead of going silent;
+#   2. the rule carries a STATIC `labels.job`, so the absent branch keeps the
+#      identity of the job it stands for.
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMRule
+metadata:
+  name: fixture-rules
+  namespace: victoriametrics
+  labels:
+    athanor.io/rule: "true"
+spec:
+  groups:
+    - name: fixture.alerts
+      interval: 30s
+      labels:
+        alertgroup: infrastructure
+      rules:
+        - alert: FixtureTargetDown
+          expr: |
+            up{job="fixture"} == 0 or absent(up{job="fixture"})
+          for: 2m
+          labels:
+            severity: critical
+            job: "fixture"
+          annotations:
+            summary: "fixture target is down"

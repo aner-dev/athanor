@@ -89,7 +89,11 @@ spec:
     - toEndpoints:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: blocky
-            k8s:app.kubernetes.io/name: blocky-blocky
+            # ADR-085 identity: blocky pods carry app.kubernetes.io/name:
+            # blocky (global.nameOverride), matching ADR-085's correction:
+            # the old `blocky-blocky` release-derived label never matched
+            # once the identity workloads land.
+            k8s:app.kubernetes.io/name: blocky
       toPorts:
         - ports:
             - port: "53"

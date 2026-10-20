@@ -315,3 +315,39 @@ jobs:
         run: |
           export ATHANOR_CI_GATE=1
           mise exec -- bash scripts/check-schema-coverage.sh || true
+
+  scrape-contract:
+    name: Scrape + rule contract (GATE)
+    runs-on: debian-slim
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Setup mise toolchain
+        run: |
+          export ATHANOR_CI_GATE=1
+          mise trust
+          mise install --locked kustomize kubeconform yamllint kube-linter "github:home-operations/yayamlls@0.3.2" yq jq
+
+      # The scrape plane's contract, enforced statically (no cluster, no
+      # kubeconfig — L6 never runs in CI):
+      #   check-scrape-labels.sh  the four-layer binding of every scrape, the
+      #                          ADR-063 lane labels, and the UNKNOWN
+      #                          allowlist (an expired entry FAILS)
+      #   check-vmrules.sh        absence semantics on every alert rule, the
+      #                          closed alertgroup enum, unique alert names
+      #                          and the inventory's down-rule coverage
+      #
+      # Both follow the repo doctrine: zero NEW failures vs a recorded
+      # baseline, not absolute green on a known-red base.
+      - name: Scrape-label contract (GATE — fail blocks merge)
+        run: |
+          export ATHANOR_CI_GATE=1
+          mise exec -- bash scripts/check-scrape-labels.sh
+
+      - name: Alert-rule contract (GATE — fail blocks merge)
+        run: |
+          export ATHANOR_CI_GATE=1
+          mise exec -- bash scripts/check-vmrules.sh

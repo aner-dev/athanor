@@ -39,3 +39,35 @@ spec:
               protocol: TCP
             - port: "9443"
               protocol: TCP
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: external-secrets-payload-audit-policy
+  namespace: external-secrets
+spec:
+  # 3. Payload contract audit: read-only OpenBao compare + ntfy drift alert.
+  # The CronJob reuses the External Secrets read-only auth role; this policy
+  # opens exactly the two destinations it needs and nothing else.
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/component: "payload-audit"
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: "openbao"
+            app.kubernetes.io/name: "openbao"
+            app.kubernetes.io/component: "server"
+      toPorts:
+        - ports:
+            - port: "8200"
+              protocol: TCP
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: "ntfy"
+            app.kubernetes.io/name: "ntfy"
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
+

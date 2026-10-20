@@ -54,8 +54,24 @@ expect_contains "target-keys: flags the missing key" "target-keys" "${out}"
 
 out="$(run_audit --contract "${FIXTURES}/audit-contract-multi.yaml" --manifests "${FIXTURES}/audit-manifests.yaml")"
 status=$?
-expect_status "missing-manifest: warning only" 0 "${status}"
+expect_status "missing-manifest: allowlisted stays a warning" 0 "${status}"
 expect_contains "missing-manifest: names the warning" "WARN missing-manifest" "${out}"
+
+# The allowlist is the only escape: an id that is not listed is an error.
+out="$(run_audit --contract "${FIXTURES}/audit-contract.yaml" --allowlist "${FIXTURES}/audit-allowlist.yaml" --manifests "${FIXTURES}/audit-manifests.yaml" --manifests "${FIXTURES}/audit-manifests-uncontracted.yaml")"
+status=$?
+expect_status "allowlist: uncontracted manifest outside the allowlist fails" 1 "${status}"
+expect_contains "allowlist: escalates unknown-manifest" "ERROR unknown-manifest" "${out}"
+
+out="$(run_audit --contract "${FIXTURES}/audit-contract.yaml" --allowlist "${FIXTURES}/audit-allowlist.yaml" --manifests "${FIXTURES}/audit-manifests.yaml" --manifests "${FIXTURES}/audit-manifests-allowlisted.yaml")"
+status=$?
+expect_status "allowlist: allowlisted manifest still passes" 0 "${status}"
+expect_contains "allowlist: keeps the warning" "WARN unknown-manifest" "${out}"
+
+out="$(run_audit --contract "${FIXTURES}/audit-contract-multi.yaml" --allowlist "${FIXTURES}/audit-allowlist.yaml" --manifests "${FIXTURES}/audit-manifests.yaml")"
+status=$?
+expect_status "allowlist: missing manifest outside the allowlist fails" 1 "${status}"
+expect_contains "allowlist: escalates missing-manifest" "ERROR missing-manifest" "${out}"
 
 reach="${TMP}/reach"
 mkdir -p "${reach}"
@@ -105,5 +121,20 @@ expect_status "live: extra key is informational" 0 "${status}"
 expect_contains "live: reports the extra key" "live-extra" "${out}"
 expect_not_contains "live: never prints a value" "live-alpha" "${out}"
 expect_not_contains "live: never prints the extra value" "live-extra-value" "${out}"
+
+# `bao kv get` exits 2 for an unreachable server too; that is an operational
+# failure, never contract drift.
+mkdir -p "${TMP}/bin-dead"
+cat > "${TMP}/bin-dead/bao" <<'DEAD'
+#!/usr/bin/env bash
+echo 'Error making API request.' >&2
+exit 2
+DEAD
+chmod +x "${TMP}/bin-dead/bao"
+out="$(PATH="${TMP}/bin-dead:${PATH}" run_audit --contract "${FIXTURES}/audit-contract.yaml" --live)"
+status=$?
+expect_status "live: unreachable store is an error" 1 "${status}"
+expect_contains "live: names the operational failure" "live-unavailable" "${out}"
+expect_not_contains "live: unreachable is not drift" "live-missing-record" "${out}"
 
 summary "audit"

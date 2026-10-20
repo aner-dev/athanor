@@ -5,9 +5,13 @@ resources:
   - namespace.yaml
   - repository-oci.yaml
   - helm-release.yaml
+  - audit
   - networking
   - observability
   - security
+  # The payload contract (shape only) travels to the cluster as a ConfigMap so
+  # the in-cluster audit reads the same file the repository audit reads.
+  - ../../../../../../secrets
 
 # --- Global Label Inheritance ---
 labels:

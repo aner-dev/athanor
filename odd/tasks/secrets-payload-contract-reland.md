@@ -1,0 +1,142 @@
+# ODD: secrets-payload-contract re-land — sync onto main in place, then PR
+
+**Route:** direct inline in the **existing** worktree `homelab.feat-secrets-payload-contract`
+(branch `feat/secrets-payload-contract`). **No new worktree and no re-implementation** —
+the work is re-landed in place so nothing shadows it.
+**Authorized by:** user 2026-10-20 (see L1, verbatim).
+**TDD:** not applicable to the sync itself (git surgery). The feature's own tests
+(`bash tests/secrets/run.sh`) are re-run as the post-rebase check.
+**Delivery strategy:** `feature-branch-chain` — the four PRs already planned in
+`odd/tasks/external-secrets-payload-contract.md` (PR1 = ADR + convention + contract,
+PR2 = converge + audit + tests, PR3 = reconciliation + CI guard + scheduled audit,
+PR4 = documentation closure).
+
+## Why this document exists
+
+The work is written and complete (13 commits, 83 files, +3,443/−440), but the branch
+is an **orphan history**: its root `cc36b50d` is a full re-import of the repository
+(1,254 files, +196,685), so it shares **no ancestor** with `forgejo/main`. The content
+is absent from main. A PR from it as-is would show the entire repository as new and
+cannot merge. See `## Evidence`.
+
+## Specs
+
+- **S1.** The branch is re-landed **in place**: same branch name, same worktree, same
+  commit messages and authorship. No new worktree, no re-implementation, no rebase
+  onto a fresh branch. Rationale, verbatim (L1): *"moverlo todo a un 'docs' worktree
+  nuevo seria 'shadowing' todo el trabajo hecho aca"*.
+- **S2.** Mechanism: replay the 13 commits after the orphan root onto the canonical
+  base:
+  ```
+  git rebase --onto forgejo/main cc36b50d feat/secrets-payload-contract
+  ```
+  `cc36b50d` is the orphan root; everything after it is real work.
+- **S3.** `docs/conventions/update-strategy.md` rule 4 is satisfied before rewriting:
+  `git rev-parse @{u}` must **fail** (verified: no upstream ⇒ private ⇒ rebase
+  allowed), and no force-push is needed anywhere. Post-rewrite, the tree must be
+  unchanged except for the re-land delta:
+  `git diff <pre-rewrite-tree-SHA> HEAD --stat`.
+- **S4.** The ADR is **renumbered**. `docs/adr/086-secret-payload-contract.md` collides
+  with main's `086-cilium-peer-selection-platform-actors.md`, and main also carries
+  `085-app-template-workload-identity-standard.md`, which this branch lacks. Pick the
+  next free number, rename the file, and update **every** reference: `docs/adr/INDEX.md`,
+  `docs/conventions/external-secrets-contract.md`, `AGENTS.md`, the guide, and any
+  cross-ADR links. Per ADR-053/055, an ADR number is never reused.
+- **S5.** The five forecast conflict files are resolved, each judged on content and not
+  on "ours/theirs": `AGENTS.md`, `docs/til/README.md`,
+  `mise/tasks/cluster/bao-seed-all`,
+  `infrastructure/controllers/core/system/flux-operator/base/security/kustomization.yaml`,
+  `apps/observability/ntfy/base/networking/cnp.yaml`.
+- **S6.** After the re-land, the **nine sibling orphan branches are deleted** — every
+  one is an ancestor of this branch's tip, so this branch subsumes them, and
+  `docs/secrets-contract-closeout` is literally the same commit (`bb3b1f55`):
+  `docs/adr-086-payload-contract`, `feat/secrets-payload-schema`,
+  `docs/secrets-contract-rules`, `feat/openbao-payload-converge`,
+  `fix/eso-contract-alignment`, `feat/secrets-payload-audit`,
+  `feat/secrets-audit-cronjob`, `ci/secrets-contract-gate`,
+  `docs/secrets-contract-closeout`.
+- **S7.** All four PRs open against **`forgejo`** (canonical). Never `github`,
+  `github-backup`, or `origin` (codeberg). Merge from a `tea` PR, **never** `wt merge`.
+- **S8.** The feature's own checks pass **after** the rebase, not before: the offline
+  contract tooling tests, the L2/L3 gates, and `check-adr.sh`. A green pre-rebase run
+  proves nothing about the re-landed tree.
+
+## Tasks
+
+| ID | Spec | Route | Commit |
+|----|------|-------|--------|
+| T1 | S3 | inline — record the pre-rewrite tree SHA; re-confirm no upstream | |
+| T2 | S2 | inline — the rebase | |
+| T3 | S5 | inline — resolve the 5 conflicts | |
+| T4 | S4 | inline — renumber the ADR and update every reference | |
+| T5 | S8 | inline — re-run the checks on the re-landed tree | |
+| T6 | S6 | **needs explicit user order** — deleting branches is destructive | |
+| T7 | S7 | **needs explicit user order** — push + open the 4 PRs | |
+
+## Evidence
+
+- **Orphan history:** `git merge-base HEAD forgejo/main` → **NONE**. `git rev-list
+  --max-parents=0 HEAD` → `cc36b50d`; `forgejo/main` root → `4ecdceb6` (same as local
+  `main`). `git rev-list --count HEAD..forgejo/main` → **1206** = `git rev-list --count
+  forgejo/main` (1206) ⇒ the branch misses **all** of main's history.
+- **The root is a tree import:** `git show --stat cc36b50d` → `1254 files changed,
+  196685 insertions(+)`, despite its message being `docs(adr): add the secret payload
+  contract record`.
+- **Content absent from main:** `secrets/contract.yaml`,
+  `docs/conventions/external-secrets-contract.md`,
+  `scripts/validate-secrets-contract.sh`, `tests/secrets/**` — all absent.
+  `forgejo/main:AGENTS.md` has no reference to the payload contract; main's `tests/`
+  holds only `network` and `storage`.
+- **Rebase feasibility (the reason this is cheap):** main moved only **50 files
+  (+2,706/−258)** since the orphan snapshot, and the overlap between main's changes and
+  the feature's 83 touched files is **5 files**. Per-file forecast:
+  | file | main | feature |
+  |---|---|---|
+  | `AGENTS.md` | +5/−0 | +1/−0 |
+  | `docs/til/README.md` | +1/−0 | +2/−0 |
+  | `mise/tasks/cluster/bao-seed-all` | +0/−9 | +5/−197 |
+  | `.../flux-operator/base/security/kustomization.yaml` | +0/−1 | +0/−7 |
+  | `apps/observability/ntfy/base/networking/cnp.yaml` | +51/−9 | +9/−0 |
+- **Post-rebase PR size:** 83 files, +3,443/−440 — above the ~400-line heuristic, hence
+  the four-PR chain.
+- **`tea` is not authenticated for the forgejo remote** in agent shells (it falls back
+  to the `codeberg` login and fails with `remote repository required`), so PR listing
+  and creation are human-driven here.
+
+## Log
+
+- **L1 (user, verbatim):** "lo que pasa es que feat/secrets-payload-contract fue un
+  trabajo extenso, y moverlo todo a un 'docs' worktree nuevo seria 'shadowing' todo el
+  trabajo hecho aca sobre el secret management del homelab. No es posible hacer una
+  "sync logic" con main y crear el PR mientras tambien creas el ODD para el otro
+  wokrtree? o si los cambios estan 'coupled' a este, no es mejor directamente crear un
+  nuevo ODD para este mismo worktree y lo ejecuto yo en una sesion fresca?"
+
+- **L2 (diagnosis, 2026-10-20):** the branch is an orphan; see `## Evidence`. The
+  user's instinct — re-land **here**, not in a new worktree — is the correct one: a new
+  branch would present the same content as new work and bury the 13 commits' history.
+
+- **L3 (decision):** rebase **in place**. It keeps the branch name, the worktree, the
+  commit messages and the authorship; it makes `forgejo/main` an ancestor, which is
+  what turns the PR from "1,254 files" into "83 files"; and it is authorized by the
+  repo's own rule 4 because the branch has no upstream.
+
+## Non-goals
+
+- No re-implementation of any feature commit. No rewriting of commit messages or
+  authorship. No force-push (nothing has an upstream). No `wt switch/merge/remove` and
+  no `git worktree` — the human provides and keeps this worktree.
+- No secret values in git, chat, commits or memory at any step.
+- No change to the feature's scope: this document re-lands what exists, it does not
+  extend it.
+
+## Applicable checks
+
+- `git merge-base HEAD forgejo/main` returns a commit (no longer NONE).
+- `git diff <pre-rewrite-tree-SHA> HEAD --stat` shows only the re-land delta.
+- `bash tests/secrets/run.sh` (offline contract tooling tests) passes.
+- `mise exec -- bash scripts/validate-kustomize.sh` and `scripts/validate-kubeconform.sh`
+  (L2/L3 gates) pass.
+- `bash scripts/check-adr.sh` passes with the renumbered ADR, and no `086-secret-*`
+  reference remains: `rg -n '086-secret-payload|ADR-086' docs AGENTS.md` returns only
+  the intended new number.

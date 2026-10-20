@@ -108,19 +108,38 @@ repository must not see).
 
 Contract:
 
-1. **Metrics reach VictoriaMetrics.** LLM usage is queryable in
-   `vmsingle-athanor-metrics-db` (`victoriametrics` namespace) under a stable,
-   documented metric contract. Metric names, labels, and units are part of this
-   contract; changing them is a breaking change to the dashboard and the
-   alert rules.
-2. **A dashboard exists.** `apps/observability/grafana` provisions a dashboard
-   for LLM usage (spend, tokens, cache-hit rate, model breakdown).
-3. **Alerts exist on the conditions that matter** — daily spend over
-   threshold, `:free` daily-quota exhaustion, and paid-model usage appearing
-   when policy says it should not. Rules are `VMRule` objects evaluated by the
+1. **Transport.** The producer pushes Prometheus **remote write** to the
+   cluster's metrics database:
+   `http://vmsingle-athanor-metrics-db.victoriametrics.svc:8428/api/v1/write`.
+   That endpoint is the ClusterIP of the `victoriametrics` namespace and is
+   reachable from the host node (verified 2026-10-20: host → ClusterIP of
+   `vmalert` and `blackbox-exporter` both answer 200). The write path holds
+   no credential: the cluster never holds the OpenRouter key, and the
+   producer never needs a cluster credential to push.
+2. **Metric contract (v1).** Names, labels and units are stable; changing
+   one is a breaking change to the dashboard and to the alert rules.
+
+   | Metric | Type | Labels | Meaning |
+   |--------|------|--------|---------|
+   | `llm_usage_spend_usd_total` | counter | `source`, `model` | cumulative spend in USD |
+   | `llm_usage_tokens_total` | counter | `source`, `model`, `kind` | tokens by kind (`input`, `output`, `reasoning`, `cache_read`, `cache_write`) |
+   | `llm_usage_requests_total` | counter | `source`, `model` | request count |
+   | `llm_usage_paid_tokens_total` | counter | `source`, `model`, `policy` | tokens billed to a paid model; `policy` is the producer's verdict (`allowed` / `denied`) against the host policy |
+   | `llm_usage_free_quota_remaining` | gauge | `model` | remaining free-tier daily requests for a `:free` model |
+   | `llm_usage_last_sync_timestamp_seconds` | gauge | `source` | producer liveness |
+
+   `source` is `opencode` or `openrouter-api` — the two collectors the host
+   tooling runs. The `policy` label exists so the **cluster never restates
+   the allowlist**: the producer, which reads the policy SSOT, stamps the
+   verdict; the alert rule only checks the verdict.
+3. **A dashboard exists.** `apps/observability/grafana` provisions a
+   dashboard for LLM usage (spend, tokens, cache-hit rate, model breakdown).
+4. **Alerts exist on the conditions that matter** — daily spend over
+   threshold, `:free` daily-quota exhaustion, and paid-model usage the
+   producer flagged as `denied`. Rules are `VMRule` objects evaluated by the
    central `vmalert` and delivered through the in-cluster ntfy sink
    (ADR-029 / ADR-071).
-4. **The producer stays outside the cluster.** The collectors live on the host
+5. **The producer stays outside the cluster.** The collectors live on the host
    (see §5); the cluster consumes their output. The cluster never polls the
    OpenRouter API with a cluster-held credential.
 

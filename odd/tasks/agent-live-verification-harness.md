@@ -34,7 +34,7 @@ Que probar en vivo desde un worktree no produzca **falsos verdes** ni **falsos n
 - **P5 — la doctrina vigente dice lo contrario de lo que se necesita.** `docs/conventions/worktree-workflow.md` §1: *"**Testing** (live cluster): does it behave? Smoke tests in `tests/`, post-merge."* Eso es exactamente el workflow-intent que se quiere derogar.
 - **P6 — el port-forward ya está prohibido para agentes.** `docs/adr/080-agent-observer-read-only-access.md` (Proposed) §3 declara denegaciones **estructurales**: no `secrets`, no `configmaps`, no subresources — explícitamente **`pods/portforward`**, `pods/exec`, `pods/attach`, `*/proxy`; y §1 *"Agents never receive the admin kubeconfig."* Un harness de port-forward para agentes sería construir lo que ese ADR prohíbe.
 - **P7 — gap en ADR-080.** Su ClusterRole no incluye ninguna vía de lectura de flow telemetry (Hubble es gRPC, no un recurso de k8s; `pods/exec` y `pods/portforward` están denegados). Bajo ADR-080 tal como está redactado, un agente **no tiene camino RBAC a un veredicto de Hubble**. Es una decisión del ADR-080, no de este task; se anota en el `## Log` con trigger.
-- **P8 — el contrato de secrets prohíbe manifiestos sin dueño.** `docs/conventions/external-secrets-contract.md` (ADR-086, en merge): un `ExternalSecret` sin entrada de contrato es `unknown-manifest` → **ERROR** que falla el pr-gate vía `scripts/validate-secrets-contract.sh`. Un namespace de preview que renderice un `ExternalSecret` cae en error de auditoría o contamina el contrato. El store es `ClusterSecretStore` (`openbao-store`) y la policy de ESO lee todo `k8s/*`: el problema **no** es alcanzar el store, es el ownership del contrato.
+- **P8 — el contrato de secrets prohíbe manifiestos sin dueño.** `docs/conventions/external-secrets-contract.md` (ADR-088, en merge): un `ExternalSecret` sin entrada de contrato es `unknown-manifest` → **ERROR** que falla el pr-gate vía `scripts/validate-secrets-contract.sh`. Un namespace de preview que renderice un `ExternalSecret` cae en error de auditoría o contamina el contrato. El store es `ClusterSecretStore` (`openbao-store`) y la policy de ESO lee todo `k8s/*`: el problema **no** es alcanzar el store, es el ownership del contrato.
 
 ## Decision frame — la invariante de ownership
 
@@ -75,7 +75,7 @@ Todo "testear antes de mergear" cae en una de las tres. Ese es el marco; los mod
 
 **S-K — La frontera de permisos es el script, no el binario.** Se allowlistea **un** recurso por script; `flux suspend/resume`, `kubectl apply/delete`, `flux build` viven adentro. Cero permisos de mutación crudos en allowlists de agente.
 
-**S-L — Sin ADR.** Verificado: no contradice ni supersede ningún ADR y no introduce path family nueva (ADR-073 no aplica). El precedente de protocolo operativo sin ADR es `docs/conventions/netshoot-probe-standard.md`. Lo único que cambia es la doctrina de `worktree-workflow.md` §1, y una convención corrige su propia doctrina sin ADR. Si en el futuro se quiere rango de ADR, el próximo libre es **087** (086 tomado por ADR-086; 085 reclamado por `feat/ntfy`).
+**S-L — Sin ADR.** Verificado: no contradice ni supersede ningún ADR y no introduce path family nueva (ADR-073 no aplica). El precedente de protocolo operativo sin ADR es `docs/conventions/netshoot-probe-standard.md`. Lo único que cambia es la doctrina de `worktree-workflow.md` §1, y una convención corrige su propia doctrina sin ADR. Si en el futuro se quiere rango de ADR, el próximo libre es **089** (088 tomado por ADR-088 Secret Payload Contract; 087 por ADR-087 Base Integrity — PR #77 abierto; 086 por ADR-086 Cilium peer selection; 085 por ADR-085 app-template).
 
 ---
 
@@ -158,7 +158,7 @@ Todo "testear antes de mergear" cae en una de las tres. Ese es el marco; los mod
 5. **C:** `preview-ns` se niega ante `CNP`/`CCNP`, `ExternalSecret`, objetos cluster-scoped, o nombre fuera del vocabulario — y cae a `shadow-source` con mensaje que nombra el motivo.
 6. **C:** `git status` limpio al terminar cualquier corrida; ninguna Kustomization en estado suspendido; el reporte de la ventana nombra revisión de origen, sha de la branch, hash pre/post y el resultado de la aserción de revert.
 7. **C:** `bash tests/harness/run.sh` pasa y está wireado como GATE en `pr-gate.yaml`.
-8. **Docs:** `worktree-workflow.md` §1 ya no dice que el testing live es post-merge; `testing-and-validation.md` apunta a ambos artefactos nuevos; ninguna regla de secrets paralela al contrato de ADR-086.
+8. **Docs:** `worktree-workflow.md` §1 ya no dice que el testing live es post-merge; `testing-and-validation.md` apunta a ambos artefactos nuevos; ninguna regla de secrets paralela al contrato de ADR-088.
 
 ---
 
@@ -168,7 +168,7 @@ Todo "testear antes de mergear" cae en una de las tres. Ese es el marco; los mod
 - **C2 — alto (item 1, potencial).** `prune: true` mal apuntado borra objetos vivos. Mitigación: rechazo cuando el namespace de la sombra == el de la capa dueña (S-I) + `spec.targetNamespace` explícito.
 - **B1 — medio.** Un script de veredicto mal hecho puede **crear** el falso negativo que dice arreglar. Mitigación: exit code dedicado a INCONCLUSIVE, readiness gate con timeout, y fail-closed en el smoke matrix.
 - **C2 — medio.** `preview-ns` puede producir un falso negativo de red si el namespace nuevo no está cubierto por los selectores CNP (ADR-040). Mitigación: rechazo ante `CNP`/`CCNP` en el render (S-E.1). Es la mayor fuente potencial de veredictos falsos del diseño.
-- **C2 — medio.** El render de preview puede romper el vocabulario cerrado de nombres de ADR-086. Mitigación: rechazo (S-E.4).
+- **C2 — medio.** El render de preview puede romper el vocabulario cerrado de nombres de ADR-088. Mitigación: rechazo (S-E.4).
 - **Proceso — bajo.** Branchear antes del merge de `feat/secrets-payload-contract` produce conflictos en `AGENTS.md` y `pr-gate.yaml` y rompe C2 (validador inexistente). Mitigación: base gate hard.
 - **Proceso — bajo.** `main` local stale (`f81124e` vs `forgejo/main b491cfa`) haría que el worktree nazca de una base vieja. Mitigación: fast-forward o branchear desde `forgejo/main`.
 
@@ -289,7 +289,7 @@ Todo "testear antes de mergear" cae en una de las tres. Ese es el marco; los mod
 - `tests/network/zero-trust-smoke.sh:172` (`attach_hubble`) con fallback WARNING en `:176-179`.
 - Flux Operator `v0.57.0` instalado; CRDs `ResourceSet` y `ResourceSetInputProvider` presentes con tipos `GiteaBranch`/`GiteaTag`/`GiteaPullRequest`.
 - ADR-080 (Proposed) §1/§3: prohibición del kubeconfig admin y denegación estructural de `pods/portforward`, `pods/exec`, `pods/attach`, `*/proxy`; el ClusterRole no incluye ninguna vía de lectura de flow telemetry.
-- ADR-086 + `docs/conventions/external-secrets-contract.md`: store `ClusterSecretStore` `openbao-store`; policy de ESO lee todo `k8s/*`; `unknown-manifest`/`missing-manifest` son ERROR del audit; `scripts/validate-secrets-contract.sh` corre como GATE en `pr-gate.yaml`.
+- ADR-088 + `docs/conventions/external-secrets-contract.md`: store `ClusterSecretStore` `openbao-store`; policy de ESO lee todo `k8s/*`; `unknown-manifest`/`missing-manifest` son ERROR del audit; `scripts/validate-secrets-contract.sh` corre como GATE en `pr-gate.yaml`.
 
 **L7 — Nota corta: gap de ADR-080 (decisión del ADR, no de este task).**
 

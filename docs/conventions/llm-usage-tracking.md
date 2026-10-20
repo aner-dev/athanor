@@ -108,9 +108,18 @@ repository must not see).
 
 Contract:
 
-1. **Transport.** The producer pushes Prometheus **remote write** to the
-   cluster's metrics database:
-   `http://vmsingle-athanor-metrics-db.victoriametrics.svc:8428/api/v1/write`.
+1. **Transport.** The producer pushes to the cluster's metrics database
+   over HTTP. Two endpoints are accepted; the first is the one verified
+   end-to-end from the host (2026-10-20):
+
+   - `POST http://vmsingle-athanor-metrics-db.victoriametrics.svc:8428/api/v1/import`
+     with one **VictoriaMetrics JSON line** per sample — the simplest
+     transport for a shell producer:
+     `{"metric":{"__name__":"llm_usage_spend_usd_total","source":"openrouter-api","model":"…"},"values":[0.42],"timestamps":[<unix ms>]}`
+   - `POST http://vmsingle-athanor-metrics-db.victoriametrics.svc:8428/api/v1/write`
+     with Prometheus remote write (snappy-compressed protobuf) — what
+     `vmagent` itself uses.
+
    That endpoint is the ClusterIP of the `victoriametrics` namespace and is
    reachable from the host node (verified 2026-10-20: host → ClusterIP of
    `vmalert` and `blackbox-exporter` both answer 200). The write path holds

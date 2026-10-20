@@ -47,16 +47,31 @@ cannot merge. See `## Evidence`.
   `mise/tasks/cluster/bao-seed-all`,
   `infrastructure/controllers/core/system/flux-operator/base/security/kustomization.yaml`,
   `apps/observability/ntfy/base/networking/cnp.yaml`.
-- **S6.** After the re-land, the **nine sibling orphan branches are deleted** — every
-  one is an ancestor of this branch's tip, so this branch subsumes them, and
-  `docs/secrets-contract-closeout` is literally the same commit (`bb3b1f55`):
-  `docs/adr-086-payload-contract`, `feat/secrets-payload-schema`,
+- **S6.** After the re-land, the **nine sibling orphan branches are deleted**
+  (`docs/adr-086-payload-contract`, `feat/secrets-payload-schema`,
   `docs/secrets-contract-rules`, `feat/openbao-payload-converge`,
   `fix/eso-contract-alignment`, `feat/secrets-payload-audit`,
   `feat/secrets-audit-cronjob`, `ci/secrets-contract-gate`,
-  `docs/secrets-contract-closeout`.
+  `docs/secrets-contract-closeout`).
   **Authorized by the user on 2026-10-20** (L4). Execute only **after** T1–T5 have
   landed and been verified; never before.
+
+  **Corrected premise (see L5) — the original justification is now false.** Before
+  the re-land, all nine were ancestors of the branch tip and
+  `docs/secrets-contract-closeout` was literally the same commit (`bb3b1f55`). The
+  re-land re-created every commit with a new hash, so **`git merge-base
+  --is-ancestor <sibling> HEAD` now FAILS for all nine** and no ancestry-based
+  safety argument exists. Before deleting, prove content preservation by diff, not
+  by ancestry:
+  ```
+  git diff --stat bb3b1f55 HEAD   # old orphan tip vs the re-landed history
+  ```
+  The output must contain **only** main's newer content plus the two ODD documents
+  — never a feature file reverting or disappearing. If any feature path shows up as
+  a deletion, stop: the cherry-pick lost content and the siblings are the only
+  remaining reference to it. Also confirm none is checked out in a worktree
+  (`git worktree list --porcelain`) and that none has an upstream on `forgejo`
+  (none does today, so nothing needs a remote delete).
 - **S7.** All four PRs open against **`forgejo`** (canonical). Never `github`,
   `github-backup`, or `origin` (codeberg). Merge from a `tea` PR, **never** `wt merge`.
   Push and PR creation are **authorized by the user on 2026-10-20** (L4); `tea` is not
@@ -135,6 +150,20 @@ cannot merge. See `## Evidence`.
   deleting the nine named sibling branches and pushing/opening the four PRs against
   `forgejo`; it does not extend to force-pushing anything, to any other remote, or to
   merging. T6/T7 still may not run before T1–T5 land and verify.
+
+- **L5 (correction, 2026-10-20 14:52):** T1–T5 were executed **by the user, in
+  parallel with this session** (the reflog shows a cherry-pick sequence, then
+  `5d2ea63b docs(adr): renumber the secret payload contract ADR to 087`). Verified
+  state: `git merge-base HEAD forgejo/main` = `d96f66c9` (main is an ancestor),
+  `HEAD..forgejo/main` = 0, **16 commits ahead**, clean tree, `check-adr.sh` exit 0,
+  `tests/secrets/run.sh` exit 0. The `infrastructure/.../flux-operator/base/security/`
+  deletion is **intentional**, not cherry-pick damage: `a97be074 fix(secrets): align
+  ExternalSecrets with the payload contract` removes 81 lines across five files,
+  including the commented-out `- security` line that main still carries (the P4
+  orphan-manifest defect this feature exists to fix).
+  **S6's ancestry premise was invalidated by the rewrite** — all nine siblings now
+  fail `--is-ancestor HEAD` — so S6 was rewritten to require a content-preservation
+  diff instead. Nothing was deleted.
 
 ## Non-goals
 

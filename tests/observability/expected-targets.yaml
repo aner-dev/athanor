@@ -149,7 +149,7 @@ jobs:
     tier: controller
     required: true
     notes: "surviving self-monitoring lane (B2 service lane); the operator self-service scrape is disabled (T2.2)"
-  - job: prometheus-blackbox-exporter
+  - job: blackbox-exporter
     target: serviceScrape/blackbox-exporter/blackbox-exporter-scrape
     kind: service
     namespace: blackbox-exporter
@@ -189,14 +189,14 @@ jobs:
     tier: controller
     required: true
     notes: "selector must match app.kubernetes.io/name=flux-operator (T3.2)"
-  - job: cloudnative-pg
-    target: serviceScrape/cnpg-system/cnpg-controller-manager-scrape
-    kind: service
+  - job: cnpg-controller-manager
+    target: podScrape/cnpg-system/cnpg-controller-manager
+    kind: pod
     namespace: cnpg-system
-    source: infrastructure/controllers/extended/storage/cloudnative-pg/base/observability/service-scrape.yaml
+    source: infrastructure/controllers/extended/storage/cloudnative-pg/base/observability/scrape-pod.yaml
     tier: controller
     required: true
-    notes: "no Service exposes the controller-manager metrics port; needs a pod scrape (T3.2)"
+    notes: "no Service exposes the controller-manager metrics port, so it is a pod scrape on the operator container port metrics (T3.2)"
   - job: cilium-operator
     target: serviceScrape/kube-system/cilium-operator-scrape
     kind: service
@@ -209,11 +209,11 @@ jobs:
     target: podScrape/kube-system/cilium-agent
     kind: pod
     namespace: kube-system
-    source: infrastructure/controllers/core/networking/cilium/base/observability/scrapes/scrape-agent-pod.yaml
+    source: infrastructure/controllers/core/networking/cilium/base/observability/scrapes/scrape-agent.yaml
     tier: controller
     required: true
     notes: "the agent is a hostNetwork DaemonSet with no Service; replaces the dead cilium-agent-scrape (T3.3)"
-  - job: hubble
+  - job: hubble-metrics
     target: serviceScrape/kube-system/hubble-metrics-scrape
     kind: service
     namespace: kube-system
@@ -237,7 +237,7 @@ jobs:
     tier: controller
     required: true
     notes: "port name must be http; the chart names it that way (T3.1)"
-  - job: openbao
+  - job: openbao-transit
     target: serviceScrape/openbao/openbao-transit-scrape
     kind: service
     namespace: openbao
@@ -253,7 +253,7 @@ jobs:
     tier: controller
     required: true
     notes: "pod selector must match app.kubernetes.io/component=server (T3.2)"
-  - job: longhorn
+  - job: longhorn-backend
     target: serviceScrape/longhorn-system/longhorn-backend-scrape
     kind: service
     namespace: longhorn-system

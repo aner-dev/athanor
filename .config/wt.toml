@@ -17,8 +17,14 @@
 [pre-start]
 trust = "mise trust"
 
-# Local fail-fast for the same scripts CI runs as GATE (L2 render + L3
-# schema). Read-only: renders and validates, never applies, no cluster
-# access. Run on demand with `wt hook pre-merge` before opening the tea PR.
+# Local fail-fast for the CI GATE scripts (L2 render + L3 schema), SCOPED to
+# the directories this branch changes. Read-only: renders and validates, never
+# applies, no cluster access. Run on demand with `wt hook pre-merge` before
+# opening the tea PR.
+#
+# Scoped, not full-tree, on purpose: the base is known-red and this repo's
+# doctrine is "zero NEW failures vs baseline", never "absolute green". A
+# full-tree hook could never pass, and a hook everyone bypasses is worse than
+# no hook. See scripts/validate-changed.sh.
 [pre-merge]
-gates = "scripts/validate-kustomize.sh && scripts/validate-kubeconform.sh"
+gates = "scripts/validate-changed.sh"

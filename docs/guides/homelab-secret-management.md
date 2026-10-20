@@ -8,7 +8,7 @@
 * **ESO Authority:** The External Secrets Operator (ESO) operates across all namespaces because of Kubernetes **RBAC** (ClusterRole/Binding). It is a system-level "Courier" pre-authorized by the administrator.
 * **The ReferenceGrant:** This is the modern "gate" required for **cross-namespace** sensitive data access. It allows a consumer (like the Cilium Gateway) to "reach across" the namespace wall without needing global permissions.
 * **Undeniable TLS:** HTTPS is mandatory for secure application exposure; the Cilium Gateway acts as the central point for handling these handshakes.
-* **The Two-Object Reality:** An "External Secret" physically consists of **two objects**: the source entry in **OpenBao** (managed by Tofu) and the **corresponding** Kubernetes Secret copy synchronized by ESO.
+* **The Two-Object Reality:** An "External Secret" physically consists of **two objects**: the source entry in **OpenBao** (its shape declared in `secrets/contract.yaml` — see §8) and the **corresponding** Kubernetes Secret copy synchronized by ESO.
 
 ---
 
@@ -45,7 +45,7 @@ The **ReferenceGrant** is the "New Way." It was built specifically to avoid the 
 ---
 
 ## 3. Implementation Logic
-1.  **Tofu** creates the secret in **OpenBao**.
+1.  **OpenBao** holds the material, and `mise run bao:converge` creates the entry from the shape declared in `secrets/contract.yaml` (§8). **Tofu no longer writes payloads**: the declarative `app_secrets` path was unwired and removed (ADR-088 §7).
 2.  **ESO** (using its ClusterRole) fetches it and creates a **K8s Secret** in the `<APP>` namespace.
 3.  A **ReferenceGrant** is placed in the `<APP>` namespace to "open a gate" for the Gateway.
 4.  **The Gateway** traverses that gate to retrieve the certificate and perform the TLS handshake.
@@ -216,3 +216,131 @@ kubectl rollout restart deploy/<name> -n <ns>
 Do not "make Reloader more aggressive" with `syncAfterRestart: true`: paired with
 `reloadOnCreate`, it re-evaluates every tracked workload on each Reloader restart and re-rolls the
 whole cluster (stakater/Reloader#1016).
+
+## 8. Payload contract
+
+Every payload ESO projects into the cluster has its **shape** declared in git, in one file:
+`secrets/contract.yaml`. Material never leaves OpenBao.
+
+### Why the contract exists
+
+The same payload used to be declared three times — in the seeding script, in the
+`ExternalSecret` manifests, and in the live KV records — and the three disagreed: the script wrote
+14 records while the cluster held 7, and where they overlapped the key names diverged. Nothing
+named the canonical spelling, so it regressed silently once. The contract is now the single
+statement of shape that converge writes and audit checks.
+
+Three concerns have three homes (ADR-088 §1):
+
+| Concern | Content | Home |
+| :--- | :--- | :--- |
+| **K1 shape** | namespace, path, properties, generators, rotation, target Secret and keys | git: `secrets/contract.yaml` |
+| **K2 material** | the values | **OpenBao only** |
+| **K3 projection** | `ExternalSecret` manifests | git, derived from K1 |
+
+### The rules
+
+* **Naming:** one `ExternalSecret` per responsibility, and `metadata.name`, `spec.target.name` and
+  the contract's `target.secretName` are the *same* string: `<app>-<responsibility>`, where
+  `responsibility` comes from a closed vocabulary (`secrets`, `db`, `admin`, `metrics`, `backup`,
+  `config`, `s3`, `runner`, `cookie`). The app prefix names the *payload owner*, not the namespace
+  it is projected into, so one `rustfs-secrets` record can project into both `rustfs` and
+  `openbao`.
+* **Path and key form:** the canonical `remoteRef.key` and the storage hierarchy are the same
+  **mount-relative** string, `k8s/<namespace>/<app>[/<component>]`. `secret/data/...` and
+  `secret/metadata/...` are API-level forms for OpenTofu policies and CLI commands, never for
+  `remoteRef.key`: ESO strips the mount and the `data/` segment, which is why the wrong spelling
+  passed silently. The store declares `path: secret`, `version: v2`.
+* **Properties are `snake_case`, one spelling, no aliases.** `api_token`, never `api-token` and
+  `token` side by side.
+* **Target keys are independent of property names.** `target.keys` maps a `snake_case` property to
+  whatever key the consumer needs — `runner_uuid` → `RUNNER_UUID`, `db_username` →
+  `FORGEJO__DATABASE__USER`. The audit accepts the difference; the consumer's spelling is not the
+  contract's spelling.
+* **Generators** produce a declared property when converge creates it: `random:hex32`,
+  `random:b64-32`, `external:ENV_NAME` (refused when the variable is unset), `human-ceremony`
+  (converge cannot supply it), `preserve` (never generated; converge refuses if it is missing).
+* **Every property declares its rotation class**, described below.
+
+### Rotation classes
+
+KV has no rotation engine: a value changes only when something writes it. So readiness is paid in
+the *schema*, before any write privilege exists:
+
+| `rotationClass` | Owner today | What actually rotates it |
+| :--- | :--- | :--- |
+| `certificate` | `cert-manager` | in-place renewal; Reloader rolls the consumer (§7) |
+| `database` | `cloudnative-pg` | `DatabaseRole` update, then ESO reads the result |
+| `external` | the provider / operator | provider API first, then `converge --rotate` |
+| `generated` | `converge` | `converge --rotate`; `rotationOwner` is **mandatory** |
+| `none` | nobody | static value; the audit reports it, nothing rotates it |
+
+The audit fails a `generated` property with no `rotationOwner`. That failing audit — not a
+calendar reminder — is the trigger for granting a write identity later. **No write identity is
+granted today**; the push reconcilers stay disabled (ADR-088 §5).
+
+### Commands
+
+```bash
+mise run bao:converge                                  # additive: create missing records/properties
+mise run bao:converge -- --rotate k8s/<ns>/<app>.<prop> # explicit rotation, never implicit
+mise run bao:audit                                     # contract ↔ rendered manifests (CI-safe)
+mise run bao:audit --live                              # adds contract ↔ live KV (names only)
+bash scripts/validate-secrets-contract.sh              # the CI gate
+```
+
+Converge is additive: it creates what is missing and never rotates silently. An `external:`
+payload whose variable is unset is refused rather than invented. A daily Flux `CronJob`
+(`payload-audit`, 06:30, in `external-secrets`) runs the live audit in-cluster and posts the drift
+to the `flux-alerts` ntfy topic.
+
+**Verify by effect** (§6): an entry is proven by its `ExternalSecret` reaching
+`Ready=True` / `SecretSynced`, never by reading the resulting `Secret`.
+
+### Limits
+
+* Single-node homelab: one `ClusterSecretStore` (`openbao-store`) whose role can read all `k8s/*`.
+* Provider-side rotation is still a human ceremony; converge will not invent an `external:` value.
+* The audit proves **shape**, not that a value is correct.
+* The audit does **not** prove **consumer-side key coverage**: it never resolves a consumer's
+  `secretKeyRef` against the target Secret's keys. A workload can read a key the projected Secret
+  never carries and the audit stays silent, because the consumer side is not part of the contract's
+  own shape. Two such gaps are known today (names and key names only):
+  * `victoriametrics-metrics`: the VM backup CronJob
+    (`infrastructure/controllers/extended/observability/victoriametrics/base/storage/metrics-backup.yaml`)
+    reads `VM_SNAPSHOT_AUTH_KEY`, `S3_ACCESS_KEY` and `S3_SECRET_KEY` from that Secret, but the
+    ExternalSecret projects only `VM_SNAPSHOT_AUTH_KEY`, `VMAGENT_RELOAD_AUTH_KEY` and
+    `BLACKBOX_AUTH_TOKEN` — `S3_ACCESS_KEY` and `S3_SECRET_KEY` are not provided.
+  * `velero-s3`: the ExternalSecret projects a single key, `token`, and ADR-082 records that this
+    shape does not match the HelmRelease `secretContents` shape.
+
+  Neither gap is fixed by the contract: both need a manifest change, which this track does not own.
+* The contract's coverage is enforced with a bounded, named allowlist
+  (`secrets/contract-allowlist.yaml`): a gap that is not listed there is an **error**, not a
+  warning.
+
+#### What the audit reports
+
+| Label | Meaning |
+| :--- | :--- |
+| `WARN unknown-manifest` | an `ExternalSecret` has no contract payload; the id is on the allowlist |
+| `WARN missing-manifest` | a contract payload has no manifest; the id is on the allowlist |
+| `INFO rotation-none` | a property nobody rotates (`rotationClass: none`) |
+| `INFO live-extra` | the live record carries a property the contract does not declare |
+| `ERROR unknown-manifest` | an `ExternalSecret` has no contract payload and is **not** on the allowlist |
+| `ERROR missing-manifest` | a contract payload has no manifest and is **not** on the allowlist |
+| `ERROR live-missing-record` | a declared KV record does not exist live |
+| `ERROR live-missing-property` | a declared property is absent from the live record |
+| `ERROR live-unavailable` | OpenBao unreachable or `bao` missing; operational failure, never drift |
+| `ERROR contract-schema` | the contract is missing, unparseable or malformed |
+| `ERROR allowlist-schema` | the allowlist is missing, unparseable or malformed |
+
+Exit codes: `0` clean, `1` drift or an unreadable/invalid contract, allowlist or manifest,
+`2` usage error (a malformed argument). The coverage labels are above; the script also emits
+naming, key-form, path-match, property-case, property-declared, target-name, target-keys,
+store-exists, rotation-owner, reachability and manifest-unreadable errors — run
+`grep -oE '(error|warn|info) [a-z-]+' mise/tasks/cluster/bao-audit` for the authoritative list.
+
+The normative schema and the full rule set live in
+[the external-secrets contract convention](../conventions/external-secrets-contract.md); the
+decision and its trade-offs in [ADR-088](../adr/088-secret-payload-contract.md).

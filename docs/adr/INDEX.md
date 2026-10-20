@@ -156,6 +156,8 @@ Bidirectional per ADR-053 §2 — each old ADR carries `Superseded by`, each new
 | ADR-034 (S3 Taxonomy, 2-bucket) | ADR-047 (Bucket Taxonomy Expansion, 4-bucket) | 034 → 047: back-reference added on ADR-034; forward `Supersedes` already on ADR-047 |
 | ADR-077 §5 (`cookie_secret` via SOPS) | ADR-078 (`cookie_secret` via ESO + OpenBao) | 077 §5 → 078: app-secret norm is ESO + OpenBao (5 sibling precedents); SOPS is bootstrap-layer per ADR-032 |
 | ADR-040 (Namespace-Prefixed matchLabels) | ADR-081 (Selector Implementation Standard) | 040 → 081: format-only rule subsumed by executable gates (exact/set + whitelist pre-check); lanes stay ADR-061 |
+| ADR-018 (Naming for ExternalSecrets Kinds) | ADR-088 (Secret Payload Contract) | 018 → 088: single-bundle `<app>-secrets` replaced by `<app>-<responsibility>` over a closed vocabulary |
+| ADR-048 (Namespace Isolation for KVv2 Paths) | ADR-088 (Secret Payload Contract) | 048 → 088: the mount-relative `k8s/<ns>/<app>` path family survives as the canonical manifest spelling |
 
 Related-only chains (explicitly non-superseding, both/all sides stay live):
 

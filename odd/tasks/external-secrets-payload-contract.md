@@ -188,4 +188,81 @@ Coordinator synthesizes; scouts return `path:line` evidence only — no edits be
 - **D5** (decision, 2026-10-19, answers L6): documentation is a first-class deliverable, not a by-product — the exhaustive artifact list lives in "Documentation deliverables (S5)", split across A1 (ADR + lifecycle + INDEX), A2 (convention + contract + registry), D1 (guide, history, TILs) and D2 (discoverability). The §1/§3 "Tofu creates the secret in OpenBao" claim in the existing guide is false and is corrected rather than left contradicting the contract.
 - **D6** (decision, 2026-10-19, answers L6): branch `feat/secrets-payload-contract`, worktree `homelab.feat-secrets-payload-contract`. `fix/eso` is rejected because `fix/` is reserved for defects in existing behaviour (`docs/conventions/branch-worktree-naming.md:24-25`) and the branch-name GATE job enforces the closed prefix set; a `/fix-eso` slug would also mislabel a capability change as a bug fix in the PR label mapping.
 - **E3** (evidence, 2026-10-19, upstream): `generators/v1/password/password.go:34-43`; `pkg/controllers/pushsecret/pushsecret_controller.go:547-557`; `providers/v1/vault/client_push.go:59-60,73-110,128-135`; `providers/v1/vault/client_get.go:288-320`; KV rotation guidance and blue/green pattern per HashiCorp docs (URLs in D2).
-- **Mirror:** Engram mirror `odd/external-secrets-payload-contract/tasks` pending — no memory tool available in this session; this document is authoritative until resynced.
+- **F1** (fix round, 2026-10-19): the read-only review of `8cc0254..f669617` found the engineering sound and required exactly three changes. M-1: ADR-086's "single owner" claim is now enforced — the audit escalates an uncontracted `ExternalSecret` and a contract payload without a manifest to ERROR unless the id is named in the new bounded allowlist `secrets/contract-allowlist.yaml`; the five known gaps are seeded there. Engram is not callable in this session, so the topic mirror is pending: local progress is authoritative.
+- **F2** (fix round, 2026-10-19): the audit proves contract<->manifest and contract<->live; it never resolves a consumer `secretKeyRef` against the target Secret, and the docs implied otherwise. The consumer-side limit is now explicit in the convention (§9, §11) and the guide (§8), with the two known unreconciled instances recorded by name and key name only: `victoriametrics-metrics` (the VM backup CronJob reads `S3_ACCESS_KEY` and `S3_SECRET_KEY`, which the ExternalSecret does not project) and `velero-s3` (only `token`, the shape mismatch ADR-082 records). The path's `<namespace>` is the owner namespace, not the consuming one; `preserve` properties are recovered by restore, not converge.
+- **F3** (fix round, 2026-10-19): the stale TODO in `cert-manager/base/security/kustomization.yaml` is reworded — `./external-secret.yaml` provides the deSEC API token (Secret `cert-manager-secrets`, key `api-token`), and the public/DNS-01 path stays commented because the deSEC webhook is not wired; the blocker and its owner (`odd/tasks/desec-io-integration.md`, U1/U2) are now in the file. `certificates/certificate-public.yaml` and `production/desec-webhook/*` are untouched: the desec track owns them.
+- **Mirror:** Engram topic `odd/external-secrets-payload-contract/tasks` — synced from this document after the D2 commit; see `## Progress`.
+
+## Progress
+
+Executed inline in the mandated order A1 → A2 → A3 → A4 → A5 → A6 → B1 → D1 → D2 on
+`feat/secrets-payload-contract`. **Delegation fallback, recorded per the mandate:** the subagent
+runtime refused every launch (`Insufficient account funds`), so the coordinator executed each task
+in the worktree and kept the evidence below.
+
+| Task | Commit | Outcome and evidence |
+| :--- | :--- | :--- |
+| A1 | `a34bf1c` | ADR-086 Added; ADR-018/048 → `Superseded by: ADR-086` + `## Related ADRs`; ADR-035 keeps `Accepted` with the partial-supersession note; INDEX row + status cells. `check-adr.sh` PASS (6/6). |
+| A2 | `6d5140f` | `docs/conventions/external-secrets-contract.md` (11 sections) + `secrets/contract.yaml` (13 payload entries over 7 KV records, no values) + both `path-registry.md` rows. |
+| A3 | `933b0cb` | `mise/tasks/cluster/bao-converge`: additive, contract-driven, `--rotate` explicit, `external:` refused when unset. `tests/secrets/converge.sh` 38 assertions PASS. |
+| A4 | `44d5fc3` | `mise/tasks/cluster/bao-audit`: read-only three-way compare (naming, key form, store, reachability, target-key coverage, rotation), names only. `tests/secrets/audit.sh` 32 assertions PASS; `--live` recorded RED before reconciliation. |
+| A5 | `0765611` | Three orphan manifest groups resolved (two deleted, one adopted), three cluster-only resources added to git, targets renamed into the vocabulary (`api_token` collapsed, `forgejo-config` adopted), every `key:` mount-relative. `kustomize build` green per touched path. |
+| A6 | `a92bcb4` | `kvv2_secrets_generator.tf`, both `app_secrets` variables, the `production/main.tf` wiring and the commented `TF_VAR_*` block removed. No `terraform.tfstate` under `tofu/openbao` → no state resource to destroy. |
+| B1 | `c1c2c28` | `scripts/validate-secrets-contract.sh` + one `pr-gate.yaml` step + daily `payload-audit` CronJob with an ntfy alert, plus the CNP ingress/egress for the audit pod. `tests/secrets/run.sh` PASS (converge 38, audit 32, live 18); `validate-secrets-contract.sh` PASS. |
+| D1 | `98a5665` | Guide §8 added and the §1/§3 "Tofu creates the secret" claims corrected; `naming-decisions-log.md` banner; two TILs (property-vs-key form, generator-vs-rotation) registered in the index. `check-adr.sh` PASS; `check-label-taxonomy.sh` PASS. |
+| D2 | `8e69556` | One `AGENTS.md` line (1 insertion, no restructuring), one required onboarding step in `deployment-intent.md`, one pointer in the ESO controller README. |
+
+### Verification state at close
+
+- `bash tests/secrets/run.sh` PASS (converge 38, audit 32, live 18 assertions).
+- `bash scripts/validate-secrets-contract.sh` PASS — offline audit `0 error(s), 5 warning(s)`.
+- `scripts/validate-kustomize.sh`: `PASS 133 | FAIL 8 | SKIP 3`; the 8 failures are the same pre-existing ones as the branch point (keda ×3, trust-manager, velero ×2, cert-manager root, infrastructure root).
+- `scripts/validate-kubeconform.sh`: `PASS overlays: 130 | FAIL overlays: 3`, the same pre-existing failures (`linkding` base/production CNPG `retentionPolicy`, `agent-observer` ClusterRole `spec`).
+- `check-adr.sh` PASS (6/6, 85 ADR files); `check-label-taxonomy.sh` PASS.
+- `kustomize build`: 28 distinct kustomizations touched across the track, **0 build failures**.
+- `mise run bao:audit` (offline): exit 0, `0 error(s), 5 warning(s)`.
+- `bash mise/tasks/cluster/bao-converge` against `BAO_ADDR=http://127.0.0.1:18200`: exit 1 with `ERROR external: k8s/cert-manager/desec.api_token needs environment variable DESEC_API_TOKEN, which is unset`. The script plans every record before writing, so this refusal wrote nothing — the intended guard.
+- `mise run bao:audit --live` (via `bash mise/tasks/cluster/bao-audit --live`, because `mise [env]` overrides `BAO_ADDR`): exit 1, `3 error(s), 0 warning(s)`; the RED is exactly the operator-supplied properties converge refuses to invent (`desec.api_token`, `forgejo-runner.runner_uuid`, `forgejo-runner.runner_token`), with 4 `live-extra` and 5 `rotation-none` INFO lines.
+- **Pending, not claimed:** the post-change `ExternalSecret` observation. `kubectl get externalsecrets -A` still shows the 12 pre-change objects (old target names) all `Ready=True`, because this branch is not merged and Flux has not reconciled it; ESO 2.10 here exposes only the `Ready` condition. The post-change manifests are proven by `kustomize build`, `kubeconform` and the static audit only.
+- **Pending, operator action:** run `mise run bao:converge` with `DESEC_API_TOKEN`, `FORGEJO_RUNNER_UUID` and `FORGEJO_RUNNER_TOKEN` set, then `mise run bao:audit --live` should reach 0 errors. The old alias properties (`api-token`, `token`, `RUNNER_UUID`, `RUNNER_TOKEN`) stay as `live-extra` INFO by design: converge is additive and never deletes.
+
+### Fix round — bounded fix after the read-only review of `8cc0254..f669617`
+
+The review reproduced every claimed check and required three changes. This
+section records them; the fix round is bounded to exactly those three.
+
+| Fix | Subject | Commit | Evidence |
+| :--- | :--- | :--- | :--- |
+| M-1 | `fix(secrets): fail the gate on uncontracted ExternalSecrets` | `93fcdf5` | `secrets/contract-allowlist.yaml` seeds the five known gaps (bounded, named, no wildcards); `bao-audit` escalates `unknown-manifest` / `missing-manifest` to ERROR outside the allowlist and exits non-zero; `tests/secrets/audit.sh` 38 assertions PASS. |
+| M-2, m-3, m-4 | `docs(secrets): document consumer-side key coverage limits` | `9283652` | The convention states that the path's `<namespace>` is the owner namespace (with the `openbao` / `k8s/rustfs/rustfs` exception), that consumer `secretKeyRef` coverage is out of scope, and that `preserve` properties are recovered by restore, not converge; the guide lists the two known unreconciled consumers and the full label set with the 0/1/2 exit codes. |
+| m-2 | `docs(cert-manager): restate the public-certificate blocker` | this commit | The stale TODO in `cert-manager/base/security/kustomization.yaml` is reworded to the actual blocker (the deSEC DNS-01 webhook) and cites `odd/tasks/desec-io-integration.md`; `certificate-public.yaml` stays commented and `production/desec-webhook/*` is untouched (owned by the deSEC track). |
+
+### Open items (outside the delivered scope)
+
+- Four `ExternalSecret` objects still have no contract entry: `atuin/atuin-secrets`, `linkding/linkding-secrets`, `grafana/grafana-admin`, `velero/velero-s3`; `headplane/headplane-cookie` is declared but has no manifest. After the fix round they are named in `secrets/contract-allowlist.yaml`, so the audit still reports them as `WARN unknown-manifest` / `WARN missing-manifest` — but a gap that is NOT on that list is now an `ERROR` that fails the gate.
+- `metrics-backup` still references `S3_ACCESS_KEY`/`S3_SECRET_KEY`, which `victoriametrics-metrics` no longer provides (pre-existing).
+- C1 (write policy / push reconcilers) stays undelivered by design: its trigger is a `generated` payload with no `rotationOwner`, and the contract currently declares none.
+
+### Post-fix verification correction
+
+Independent re-verification of the fix round reproduced every check (tests
+38/38/18, gate PASS, kustomize 133/8/3 with the identical pre-existing failure
+set, clean tree) and found three documentation claims that did not match the
+tool. Corrected in `docs(secrets): correct allowlist, exit-code and label claims`
+(docs-only, no behavior change):
+
+- the convention claimed the audit fails once an allowlist entry goes stale;
+  it does not — stale entries are silent. The text now says so, and stale-entry
+  detection is a follow-up;
+- `bao-audit` exits `1`, not `2`, on an unreadable or invalid contract or
+  allowlist (`contract-schema`, `allowlist-schema`); exit `2` is reserved for a
+  malformed argument;
+- the label table presented 8 of the 22 emitted labels as the full set. It is
+  now scoped to the coverage labels, with `live-unavailable`, `contract-schema`
+  and `allowlist-schema` added, plus a pointer to the authoritative
+  `grep -oE '(error|warn|info) [a-z-]+' mise/tasks/cluster/bao-audit`.
+
+Follow-ups recorded, not delivered here: stale allowlist entry detection (needs
+used-entry tracking plus fixture updates, because the suites run with partial
+manifests), and issue IDs instead of a task-file path as the allowlist
+`tracking` value once this track closes.

@@ -63,3 +63,5 @@ One file per surprise. Small, dated, searchable. If it grows into a decision, it
 - 2026-10-18-reloader-ignores-recreated-secrets.md
 - 2026-10-18-tea-forgejo-clusterip-access.md
  - 2026-10-18-mise-shim-fallback-chain.md
+- 2026-10-19-eso-normalizes-the-path-but-not-the-key.md
+- 2026-10-19-eso-password-generator-is-not-rotation.md

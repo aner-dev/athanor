@@ -76,12 +76,18 @@ spec:
     tag: v1.139.0
 
   # COMPUTE PROVISIONING
+  # B7/T0.3: vmagent is the ONLY collector (B1) and owns the persistent
+  # queue; sizing it below the queue it must drain turns a scrape backlog
+  # into a data-loss backlog. Requests are the floor, limits the ceiling.
   resources:
     limits:
-      cpu: "1"
-      memory: "512Mi"
+      cpu: "1000m"
+      memory: "1Gi"
     requests:
-      cpu: "200m"
-      memory: "256Mi"
+      cpu: "300m"
+      memory: "384Mi"
+
+  # SCHEDULING PRIORITY (B7/T0.3)
+  priorityClassName: infra-foundation
 
   replicaCount: 1

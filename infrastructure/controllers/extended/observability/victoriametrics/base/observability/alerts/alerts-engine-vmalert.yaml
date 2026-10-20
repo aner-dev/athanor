@@ -14,6 +14,18 @@ spec:
       athanor.io/rule: "true" # <--- Updated to match your Taxonomy v3.2
   datasource:
     url: "http://vmsingle-athanor-metrics-db.victoriametrics.svc:8428"
+  # B7/T0.3: vmalert had NO resources at all — the pod ran BestEffort and was
+  # the first thing the scheduler could evict. The alert engine is
+  # tier-1 infrastructure: it needs a floor, not a courtesy.
+  resources:
+    requests:
+      cpu: "100m"
+      memory: "128Mi"
+    limits:
+      cpu: "500m"
+      memory: "512Mi"
+  # SCHEDULING PRIORITY (B7/T0.3)
+  priorityClassName: infra-foundation
   # VMAlert semantics: remoteWrite.url is the BASE endpoint — the operator
   # appends /api/v1/write itself. With the path already in the URL the
   # operator posted to /api/v1/write/api/v1/write and vmsingle answered

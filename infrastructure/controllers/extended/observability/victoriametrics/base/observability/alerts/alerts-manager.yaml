@@ -13,13 +13,20 @@ spec:
   configNamespaceSelector: {} # Selects across all namespaces
   configSelector: {} # Matches any VMAlertmanagerConfig
 
+  # B7/T0.3: alertmanager holds 120h of alert history plus silences and
+  # notification state. The old 64Mi/128Mi pair left no headroom for a
+  # restart burst; the ceiling is raised so a burst cannot OOM-kill the
+  # only notification path out of the cluster.
   resources:
     requests:
       cpu: "100m"
-      memory: "64Mi"
-    limits:
-      cpu: "200m"
       memory: "128Mi"
+    limits:
+      cpu: "500m"
+      memory: "512Mi"
+
+  # SCHEDULING PRIORITY (B7/T0.3)
+  priorityClassName: infra-foundation
 
   storage:
     volumeClaimTemplate:

@@ -54,6 +54,11 @@ spec:
           key: VM_SNAPSHOT_AUTH_KEY
   #TODO: recap & study this snapshot logic
 
+  # --- SCHEDULING PRIORITY ---
+  # B7/T0.3: the plane must not be evicted by a BestEffort neighbour.
+  # infra-foundation is the repo-wide PriorityClass for cluster foundations.
+  priorityClassName: infra-foundation
+
   # --- RESOURCE MANAGEMENT ---
   # The metrics DB is the cluster's only TSDB: a 128Mi limit OOM-killed it
   # (exit 137) and it has been in CrashLoopBackOff since 2026-10-10, taking

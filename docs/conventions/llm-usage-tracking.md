@@ -1,80 +1,147 @@
-# LLM Usage Tracking & Model Selection Conventions
+# LLM Usage Observability — index and observability contract
 
-## Purpose
-This document records the decisions made regarding LLM model selection, cost tracking, and notification integration for the homelab agentic workflow (Gentle‑shell/Pi + OpenCode). It serves as a reference for current and future agents to understand the curated context and maintain consistency.
+**Status:** Index · **Date:** 2026-10-20
+**Scope:** the homelab-side observability plane for LLM usage.
+**This document is NOT the source of truth.** It says what exists, where the
+authority lives, and what this cluster is contracted to expose. It carries no
+prices, no model decisions, and no provider policy.
 
-## Decisions Summary (Session: 2026-10-18)
+## 1. Why this document was demoted
 
-### 1. Model Selection & Cost Analysis
-- **DeepSeek v4.1 Flash (paid)**
-  - Pricing on OpenRouter: `$0.04/M input`, `$0.144/M output`, **cache‑read $0.0016/M** (confirmed via `/v1/models`).
-  - Typical usage pattern: ~90 % cache‑hit, ~40 M total tokens/day → estimated cost **≈ $0.22/day**.
-  - With a $20 budget → ~90 days (≈ 3 months) of operation at this intensity.
-  - Chosen for planning, high‑reasoning tasks, and as the primary model when a paid tier is acceptable.
+This file used to claim source-of-truth status over model selection, pricing,
+tracking schema, and notification wiring. It rotted: the price sheet matched
+no real endpoint, the default model it named was not the one in use, and the
+daily spend estimate was low by roughly 3x. The structural reason is simple —
+the artifacts it described live **outside this repository**, so nothing here
+could keep them in sync, and nothing here could verify them.
 
-- **Nemotron 3 Ultra 550 B (free)**
-  - Pricing: `$0` for input, output, and cache (free tier).
-  - Context window: 1 M tokens.
-  - Strong reasoning capabilities, suitable for all agentic workflows when zero cost is required.
-  - Selected as the default model for Gentle‑shell and for all sub‑agents when operating under a strict $0 budget.
+Authority now lives with the system that governs the artifacts:
 
-- **OpenCode Zen Tier (free via OAuth)**
-  - Provides free access to `deepseek-v4.1-flash` and `glm-5.3-flash` (and other models) without direct payment.
-  - Used as the primary model in OpenCode for execution, with lenses of review set to `glm-5.3-flash`.
+| Concern | Canonical home |
+|---------|----------------|
+| Model/provider policy, paid-model allowlist, price ceiling, fail-closed rule | `~/sysadmin/docs/conventions/paid-model-policy.md` |
+| The provider pin and how to verify it by effect | `~/sysadmin/docs/guides/pi-openrouter-pin.md` |
+| Provider evaluation method and cost traps | `~/sysadmin/docs/guides/openrouter-provider-economics.md` |
+| Pi / gentle-shell config (models, settings, profiles) | `~/sysadmin/configs/` |
+| The harness spec and its watchers | `~/sysadmin/odd/tasks/openrouter-harness.md` |
 
-### 2. Usage Tracking Infrastructure
-- A unified SQLite database (`~/.local/share/llm-usage/usage.db`) stores events from:
-  - OpenCode (native usage table).
-  - OpenRouter (polled via `/auth/key` every 6 h).
-- Schema includes: `timestamp`, `source` (`opencode` | `openrouter-api`), `session_id`, `project_id`, `provider`, `model`, token breakdowns (`input`, `output`, `reasoning`, `cache_read`, `cache_write`, `total_tokens`), `cost_usd`, and optional `metadata_json`.
-- Indexes on `timestamp`, `source`, `session_id`, `model`, `provider`.
-- Views `daily_usage` and `session_usage` for quick aggregation.
-- CLI tool `~/bin/llm-usage` provides commands:
-  - `today`, `week`, `month` – usage breakdown.
-  - `top-sessions [N]`, `top-models [N]`.
-  - `alert` – checks daily spend against limit and sends ntfy notification if >80 %.
-  - `sync` – runs both synchronization scripts.
-  - `init` – initializes the database (run once).
-- A cron job (`0 */6 * * * ~/bin/sync-opencode-usage.sh && ~/bin/sync-openrouter-usage.sh && ~/bin/llm-usage alert`) keeps data current and sends alerts.
+`~/sysadmin` is the host-level sysadmin workspace (maintainer: `aner`); this
+repository is the cluster repository. The two are separate clones with separate
+review cycles — nothing in this repository is authoritative for `$HOME` state.
 
-### 3. Notification Integration (Pending)
-- The ntfy server is currently being deployed in the `feat/ntfy` worktree; the pod is not yet Ready.
-- Once the ntfy pod is Ready, the following steps will activate alerts:
-  1. Test the topic: `curl -s -d "🧪 Test" https://ntfy.sh/<TU_TOPIC>`.
-  2. In OpenRouter UI → Settings → Notifications → Add webhook with URL `https://ntfy.sh/<TU_TOPIC>` and select events `usage_limit_reached` and `daily_spend_limit_reached`.
-  3. Alerts will be sent to the chosen ntfy topic when daily spend exceeds 80 % of the configured limit (default $10).
+> **Pointer resolution today:** three of the documents above (the paid-model
+> policy, the provider-economics guide and the harness task) are published on
+> the sysadmin branch `feat/openrouter-harness`, whose worktree is
+> `~/sysadmin.feat-openrouter-harness`. They land in `~/sysadmin` `main` when
+> that branch merges; the links above are written against their final home.
 
-### 4. Agent‑Level Model Configuration
-- **Gentle‑shell (Pi)**
-  - `defaultProvider`: `openrouter`
-  - `defaultModel`: `nvidia/nemotron-3-ultra-550b-a55b:free` (can be overridden to `deepseek/deepseek-v4.1-flash` for paid usage).
-  - All sub‑agent profiles in `subagents.json` point to the free Nemotron 3 Ultra model (effort `high` for explore/worker, `low` for others).
-- **OpenCode**
-  - Primary model: `opencode/deepseek-v4.1-flash` (free via zen OAuth).
-  - Agents `gentleman` and `gentle-ai-worker` use the same model.
-  - Exploration/general agents and all review lenses use `opencode/glm-5.3-flash`.
+**Pointer rule:** when a fact is not about the cluster's observability plane,
+this file links to its home and stops. It never restates the content of a
+linked document, because a copy is a second copy that starts rotting the day
+after it is written.
 
-### 5. When to Use Which Model
-- **Zero‑budget requirement**: Stay with Nemotron 3 Ultra 550 B (free) in Gentle‑shell and the free zen models in OpenCode.
-- **Paid tier acceptable**: Switch Gentle‑shell default to `deepseek/deepseek-v4.1-flash` (or keep it free and invoke the paid model explicitly for high‑reasoning sessions). The cost remains low thanks to high cache‑hit rates.
-- **Maximum reasoning / long context**: Both models offer ~1 M token context; choose based on budget and desired performance ceiling.
+## 2. Verified workload facts
 
-## How to Maintain This Context
-- This file (`docs/conventions/llm-usage-tracking.md`) is the source of truth.
-- Any future change to model selection, pricing, tracking schema, or notification integration must be documented here and reflected in the relevant configuration files (`models.json`, `subagents.json`, `settings.json`, `opencode.json`, tracking scripts, and cron).
-- When onboarding a new agent or revisiting an existing one, consult this document to ensure the curated context is applied consistently.
+These are the measured facts that make provider and cost decisions
+non-obvious. They are recorded so no future reader repeats the mistakes that
+cost real money (see §3 and the sibling harness task's `## Log`).
 
-## Related Files
-- `~/bin/init-llm-usage-db.sh`
-- `~/bin/sync-opencode-usage.sh`
-- `~/bin/sync-openrouter-usage.sh`
-- `~/bin/llm-usage`
-- Cron entry: `0 */6 * * * ~/bin/sync-opencode-usage.sh && ~/bin/sync-openrouter-usage.sh && ~/bin/llm-usage alert`
-- `~/.pi/agent/models.json`
-- `~/.pi/agent/subagents.json`
-- `~/.pi/agent/settings.json`
-- `~/.config/opencode/opencode.json`
-- `~/.local/share/llm-usage/usage.db`
+| Fact | Value | Source |
+|------|-------|--------|
+| Cache-hit rate | **92.6%** | OpenCode usage SQLite + OpenRouter activity |
+| Prompt : output ratio | **≈ 19 : 1** | same |
+| Cost shape of the input half | the **cache-read** term dominates; uncached prompt is a minority of input cost | same |
 
----
-*Last updated: 2026-10-18*
+**Consequence:** a provider is cheap or expensive mostly by its *cache-read*
+price and its *output* price, not by its headline prompt price. The headline
+prompt price is the least representative number on the model page.
+
+## 3. Spend reality
+
+Measured daily spend on the OpenRouter activity API is **$0.64–0.70/day**
+(2026-10-18/19).
+
+The previous figure in this document (`≈ $0.22/day`) was wrong by about 3x.
+The error: it assumed `cacheRead` was free, then multiplied the remaining
+prompt tokens by a headline price. Both halves of that were wrong — cache
+reads are billed, and the headline price belongs to the cheapest endpoint, not
+to the provider actually used.
+
+**Rule:** never publish a spend estimate derived from catalog prices. Measure
+it, date it, and re-measure it. A number without a date and a method is a
+guess wearing a decimal point.
+
+## 4. No price sheet
+
+There is **no price table in this repository**, and there will not be one.
+Prices rotate: one endpoint's completion price was observed moving measurably
+upward within roughly two weeks — the exact numbers are recorded as evidence
+in the sibling harness task, not here.
+
+A dated price snapshot is allowed only as **labelled evidence** inside a
+guide, and only with an explicit "re-measure before deciding" warning. The
+rotating numbers themselves are not committed here.
+
+## 5. External dependency: the host-side usage tooling
+
+The following is an **external dependency with a named owner** — the host-level
+sysadmin workspace (`~/sysadmin`, maintainer: `aner`). These paths live
+**outside this repository** and are **not versioned here**:
+
+- `~/bin/llm-usage` — usage query CLI
+- `~/bin/sync-opencode-usage.sh`, `~/bin/sync-openrouter-usage.sh` — collectors
+- `~/bin/init-llm-usage-db.sh` — database initializer
+- the cron entry that drives the collectors and the spend alert
+- `~/.local/share/llm-usage/usage.db` — the usage SQLite database and its schema
+
+This repository does not mirror, vendor, wrap, or version any of it. If you
+need to change one of them, the change belongs in the owning workspace. What
+this repository owns is the **consumption** side: the metrics contract below.
+
+## 6. Observability contract (this repository's part)
+
+The cluster's share of the OpenRouter integration is the observability plane
+only. Watchers and policy enforcement belong to `~/sysadmin` — the split
+trigger in `docs/conventions/watcher-scripts.md` is met three times over
+(three or more watchers, a shared library, and a secret store the cluster
+repository must not see).
+
+Contract:
+
+1. **Metrics reach VictoriaMetrics.** LLM usage is queryable in
+   `vmsingle-athanor-metrics-db` (`victoriametrics` namespace) under a stable,
+   documented metric contract. Metric names, labels, and units are part of this
+   contract; changing them is a breaking change to the dashboard and the
+   alert rules.
+2. **A dashboard exists.** `apps/observability/grafana` provisions a dashboard
+   for LLM usage (spend, tokens, cache-hit rate, model breakdown).
+3. **Alerts exist on the conditions that matter** — daily spend over
+   threshold, `:free` daily-quota exhaustion, and paid-model usage appearing
+   when policy says it should not. Rules are `VMRule` objects evaluated by the
+   central `vmalert` and delivered through the in-cluster ntfy sink
+   (ADR-029 / ADR-071).
+4. **The producer stays outside the cluster.** The collectors live on the host
+   (see §5); the cluster consumes their output. The cluster never polls the
+   OpenRouter API with a cluster-held credential.
+
+## 7. Maintenance rules
+
+- **No prices, no estimates, no model decisions here.** Link instead (§1).
+- **Every external path in this file says it is external** (§5).
+- **Every measured number carries its measurement date and method** (§2, §3).
+- **When a linked document moves, fix the link here** — a dead pointer is the
+  first symptom of the rot this rewrite exists to stop.
+- Corrections are appended to the sibling harness task's `## Log` in
+  `~/sysadmin/odd/tasks/openrouter-harness.md`; this file is updated to match,
+  never used as the correction's home.
+
+## Related
+
+- `docs/conventions/watcher-scripts.md` — watcher placement and the
+  cluster/host split trigger.
+- `docs/conventions/ntfy-topics-and-auth.md` — the in-cluster alert sink.
+- `docs/adr/029-sops-over-eso-openbao-for-alerting-path-observability.md` and
+  `docs/adr/071-alerts-notifications-pipeline-record.md` — the alerting
+  plane's secret and delivery decisions.
+- `odd/tasks/llm-usage-observability.md` — the feature task that produced
+  this rewrite (specs, evidence log, task state).

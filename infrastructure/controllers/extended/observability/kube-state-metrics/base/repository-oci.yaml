@@ -1,0 +1,15 @@
+# infrastructure/controllers/extended/observability/kube-state-metrics/base/repository-oci.yaml
+#
+# Chart source for kube-state-metrics, pinned (ADR-009 OCI-first, ADR-015
+# explicit pinning). The version lives HERE, not in the HelmRelease: the
+# HelmRelease references this source by name.
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: OCIRepository
+metadata:
+  name: kube-state-metrics-oci-chart
+  namespace: flux-system
+spec:
+  interval: 1h
+  url: oci://ghcr.io/prometheus-community/charts/kube-state-metrics
+  ref:
+    tag: 5.20.0

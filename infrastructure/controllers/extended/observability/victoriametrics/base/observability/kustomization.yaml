@@ -16,6 +16,7 @@ resources:
   - probes/victoriametrics-self-probe.yaml
 
   # RULES
+  - rules/llm-usage-rules.yaml
   - rules/victoriametrics-self-rule.yaml
 
   # SCRAPES

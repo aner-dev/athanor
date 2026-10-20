@@ -1,0 +1,75 @@
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMRule
+metadata:
+  name: llm-usage-rules
+  namespace: victoriametrics
+  labels:
+    app.kubernetes.io/name: victoriametrics
+    athanor.io/rule: "true"
+spec:
+  groups:
+    # --------------------------------------------------------------------------
+    # LLM usage — host agentic spend, free-tier quota and paid-model policy.
+    # Metric contract: docs/conventions/llm-usage-tracking.md section 6.
+    # The producer lives on the host and stamps the policy verdict
+    # (llm_usage_paid_tokens_total{policy="allowed|denied"}), so no rule here
+    # names a model id: the allowlist stays in the host policy SSOT.
+    # --------------------------------------------------------------------------
+    - name: llm.usage.alerts
+      interval: 30s
+      labels:
+        alertgroup: observability
+      rules:
+        # Thresholds are tunables, not policy constants. The measured baseline
+        # is $0.64-0.70/day, so $2/day is roughly 3x normal and $5/day is
+        # roughly 8x. Adjust the two numbers below together with the
+        # annotation text when the baseline changes.
+        - alert: LlmUsageDailySpendHigh
+          expr: |
+            sum(increase(llm_usage_spend_usd_total[24h])) > 2
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: "LLM spend above the daily threshold"
+            description: "LLM spend reached {{ $value | printf \"%.2f\" }} USD in the last 24h, above the 2.00 USD/day threshold (tunable). Measured baseline is 0.64-0.70 USD/day."
+
+        - alert: LlmUsageDailySpendCritical
+          expr: |
+            sum(increase(llm_usage_spend_usd_total[24h])) > 5
+          for: 5m
+          labels:
+            severity: critical
+          annotations:
+            summary: "LLM spend critically above the daily threshold"
+            description: "LLM spend reached {{ $value | printf \"%.2f\" }} USD in the last 24h, above the 5.00 USD/day critical threshold (tunable)."
+
+        - alert: LlmUsageFreeQuotaExhausted
+          expr: |
+            llm_usage_free_quota_remaining == 0
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Free-tier daily quota exhausted for {{ $labels.model }}"
+            description: "The free tier of {{ $labels.model }} reports 0 remaining daily requests. Free-model work will start failing until the quota resets."
+
+        - alert: LlmUsagePaidModelPolicyViolation
+          expr: |
+            sum(increase(llm_usage_paid_tokens_total{policy="denied"}[1h])) > 0
+          for: 5m
+          labels:
+            severity: critical
+          annotations:
+            summary: "Paid-model usage the policy does not allow"
+            description: "{{ $value | printf \"%.0f\" }} tokens were billed to a paid model that the host policy flags as not allowed in the last hour. Check the paid-model allowlist and the subagent fail-closed guard."
+
+        - alert: LlmUsageProducerStale
+          expr: |
+            time() - llm_usage_last_sync_timestamp_seconds > 7200
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: "LLM usage producer stopped pushing metrics"
+            description: "The host producer for {{ $labels.source }} last reported {{ $value | printf \"%.0f\" }} seconds ago (2h threshold). The dashboard and the rules above are blind until it pushes again."

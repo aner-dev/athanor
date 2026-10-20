@@ -23,7 +23,12 @@ shared single node, where a privileged `buildkitd` would tax every workload.
   (reuses the engine doctrine in `ci-runner-images.md`). NEVER floating tags,
   NEVER shortnames (no `registries.conf` dependency, no registry confusion).
 - **MUST:** `USER` non-root (numeric `UID:GID` preferred). NEVER run reviewed
-  workloads as root.
+  workloads as root. Carve-out (2026-10-20, maintainer-accepted): CI
+  **executor images** are the exception — they run as root on purpose,
+  because jobs write into the baked tree (`mise install --locked` /
+  `/opt/mise`, rationale in `apps/forgejo-runner/Containerfile`). The
+  carve-out covers engine images under `apps/` only; anything attributed
+  under `src/<app>/` stays non-root.
 - **MUST:** build secrets only via `--secret` / `--mount=type=secret`.
   NEVER `COPY` or `ENV` a secret — layers are forever, even after deletion.
 - **MUST:** `podman build --format oci`, tag short-SHA + `latest` (verbatim
@@ -37,7 +42,12 @@ shared single node, where a privileged `buildkitd` would tax every workload.
   already carries the CLI; jobs talk to the host socket.
 - **NEVER:** `docker build`/`buildx` (no Docker anywhere here), a `buildkitd`
   workload, privileged CI workers, or pushing to any registry/owner outside
-  `registry.athanor.local/athanor/*`.
+  `registry.athanor.local/athanor/*`. Sanctioned interim exception
+  (2026-10-20): `forgejo.athanor.local:9443/athanor/*` — the SAME backing
+  store behind the canonical hostname, digest is the identity, so the
+  artifact lands in the same place while the gateway L7 block persists
+  (see `ci-runner-images.md` §Rebuilding). By nature interim, not a second
+  home; no push to any other host.
 - **NEVER:** secrets in `Containerfile`, `.containerignore`-missing contexts
   (every `src/<app>/` ships one), or contexts that leak `../` outside the app
   dir. SCOPE the build context to the app directory, always.
@@ -53,6 +63,11 @@ src/<app>/
 
 `src/` = how it is **built**. `apps/` = desired state Flux reconciles.
 Builds produce digests; GitOps consumes digests. Never mix the two.
+Layout exception (same 2026-10-20 carve-out): a first-party CI engine image
+is baked and digest-pinned BY its own consumer, so its `Containerfile` lives
+beside the workload — `apps/forgejo-runner/Containerfile` — not under
+`src/`. First-party app code still follows ADR-074 (`src/` only); engine
+recipes are infrastructure, not app code.
 
 ## Canonical pipeline (CI shapes, exact jobs land with `src/`)
 

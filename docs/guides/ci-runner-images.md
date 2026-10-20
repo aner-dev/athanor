@@ -90,8 +90,11 @@ digest in `apps/forgejo-runner/base/helm-release.yaml` (`runner.labels`).
 Rebuilds are deliberate and open a PR that re-pins.
 
 ```bash
-# from the repo root
-podman build --format oci \
+# from the repo root — per container-build-standard: --reproducible + OCI
+# source/revision labels (same fields oci-artifact-standard uses).
+podman build --format oci --reproducible \
+  --label org.opencontainers.image.source="$(git config --get remote.origin.url)" \
+  --label org.opencontainers.image.revision="$(git rev-parse HEAD)" \
   -t forgejo.athanor.local:9443/athanor/ci/debian-runner:bookworm-slim \
   apps/forgejo-runner
 podman push --format oci forgejo.athanor.local:9443/athanor/ci/debian-runner:bookworm-slim

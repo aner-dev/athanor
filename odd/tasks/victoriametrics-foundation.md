@@ -17,10 +17,33 @@ executing session, stop and hand the command to the user; never claim a live res
 **TDD:** disabled. This is manifests, shell and docs; there is no test runner that gives a
 meaningful RED. Verification = static gates + live assertions. Do not invent RED evidence.
 
-**Delivery strategy:** `feature-branch-chain` (forecast ~2.9k authored lines, above the ~400
-advisory). Proposed slices, confirm at T1 close:
-`PR-1` T0–T1 · `PR-2` T2–T3 · `PR-3` T4 · `PR-4` T5–T6 · `PR-5` T7.
-Record slice boundaries and commit ids here. **No push.** The user pushes and opens Forgejo PRs.
+**Delivery strategy:** `feature-branch-chain`. Slices CONFIRMED with the user at T1
+close (2026-10-20) — the original 5-slice proposal is superseded, because T0+T1
+alone came in at 2578 authored lines against a ~2.9k whole-feature forecast.
+The boundaries below were RE-CUT on 2026-10-21 with the real commit ranges and
+the real line counts (the `PR-2`..`PR-5` rows were still "pending" when this
+table was written).
+
+| Slice | Range | Commits | Authored lines | Content |
+|---|---|---|---|---|
+| `PR-1a` | `6ec4577f~1..8282dd8e` | 4 | 506+11 | vmsingle sizing + vmalert write path + priority classes on all four components |
+| `PR-1b` | `3dce4737~1..8b0a1282` | 4 | 789+1 | inventory SSOT + parser, scrape-contract.md, verifier-registry.md |
+| `PR-1c` | `605572ff~1..605572ff` | 1 | 616+78 | inner-binding check + UNKNOWN allowlist (25 entries) |
+| `PR-1d` | `4ca72192~1..9520cdb0` | 2 | 569+0 | rule-contract checker + baseline + CI gate |
+| `PR-2` | `d0fca2f1~1..34cdf9f5` | 9 | 615+214 | single collector, discovery repair, kube-state-metrics |
+| `PR-3` | `badbe87d~1..7eb1f9df` | 3 | 992+229 | absence semantics, watchdog + witness, explicit selection |
+| `PR-4` | `4fa55cdc~1..9c9aae4c` | 2 | 859+50 | data lifecycle, backup, ADR-091/092/093/094, zone correction |
+| `PR-5` | `7c223892~1..7c223892` | 1 | 180+0 | agent skill + registry + ADR-076 amendment |
+| (doc) | `debe8850` | 1 | — | the plan close (no PR of its own) |
+
+Branch total: **29 commits, +5637 / -5298** vs `forgejo/main`. The review unit
+is a SLICE, never the accumulated branch: every slice is a reviewable work unit
+and each one lands with its own live acceptance criteria.
+
+
+**No push.** The user pushes and opens Forgejo PRs, in slice order.
+`PR-1a` is independently mergeable and is the one that brings the metrics
+plane back up.
 
 **Scope:** `infrastructure/controllers/extended/observability/victoriametrics/**`,
 `infrastructure/controllers/extended/observability/kube-state-metrics/**` (new),
@@ -87,11 +110,17 @@ the file set).
 
 ## T0 — Stabilize the plane (P0)
 
-- [ ] **T0.1** Cherry-pick the existing P0 fix `6d2cca42`
-  (`fix(observability): restore the metrics DB and the vmalert write path`, 2 files: vmsingle
-  sizing + vmalert base URL). Verify the diff touches only those 2 files.
+- [ ] **T0.1** The P0 fix landed as `f56ca339` ("restore the metrics DB and the
+  vmalert write path", 2 files: vmsingle sizing + vmalert base URL). Verify
+  the diff touches only those 2 files.
   **Checks:** `git show --stat HEAD`; `kustomize build` on the victoriametrics overlay.
   **Done:** commit present; no other file changed. Re-test subagents here and record the result.
+  **NOTE (review 2026-10-21):** the plan originally said "cherry-pick
+  `6d2cca42`". That commit exists in the repo but is NOT an ancestor of this
+  branch; `f56ca339` carries a byte-identical manifest diff
+  (`git diff 6d2cca42 f56ca339 -- '*.yaml'` is empty). The two lineages
+  differ only in the plan doc and in `odd/tasks/worktree-remote-hygiene.md`,
+  which `6d2cca42` deleted and this branch still carries.
 
 - [ ] **T0.2** Fix the vmalert write path — confirm `remoteWrite.url` is the base URL without
   `/api/v1/write` (the operator appends it). Evidence for the defect: live log
@@ -106,6 +135,16 @@ the file set).
   `priorityClassName: infra-foundation` on all four.
   **Checks:** kustomize + kubeconform; live pods show `Burstable`/`Guaranteed` and the priority.
   **Done:** no BestEffort pod left in the plane; VMSingle not OOMKilled for 30 min.
+  **NOTE (review 2026-10-21):** `spec.priorityClassName` is NOT visible to
+  `kubectl explain` on these CRDs - the installed CRD declares
+  `spec` as `x-kubernetes-preserve-unknown-fields` (schemaless), so `explain`
+  answers "field does not exist" for a field the operator DOES read
+  (`CommonAppsParams.PriorityClassName`, operator v0.73.0). The priority is
+  therefore not statically provable from the CR: the acceptance proof is the
+  POD spec after the merge -
+  `kubectl -n victoriametrics get pod -l app.kubernetes.io/name=vmsingle -o
+  jsonpath='{.items[0].spec.priorityClassName}'` must return
+  `infra-foundation`.
 
 - [ ] **T0.4** Live assertion gate for T0: VMSingle `Running`, restart count stable, `up{job=~"vmsingle.*"} == 1`,
   `vm_persistentqueue_bytes_pending` not growing over 10 min.
@@ -349,20 +388,158 @@ If `feat/secrets-payload-contract` is on `forgejo/main`:
 - Gateway routes without ReferenceGrant.
 - Secrets-payload-contract consumer validation (report, do not implement).
 
+## T8 (conditional follow-up) — TRIGGERED and APPLIED on 2026-10-21
+
+The original condition (`feat/secrets-payload-contract` being an ancestor of
+`forgejo/main`) is still FALSE, but the substance changed: the payload
+contract LANDED on `forgejo/main` through a reland, so the branch was
+carrying a shape that no longer exists upstream.
+
+Evidence (2026-10-21):
+
+```
+git ls-tree forgejo/main secrets/
+  secrets/contract-allowlist.yaml
+  secrets/contract.yaml
+  secrets/kustomization.yaml
+git show forgejo/main:.../victoriametrics/base/security/external-secret.yaml
+  name: victoriametrics-metrics   key: k8s/victoriametrics/victoriametrics
+  name: victoriametrics-backup    key: k8s/victoriametrics/rustfs
+```
+
+The branch, before this session:
+
+```
+  name: victoriametrics-auth      key: "secret/data/k8s/victoriametrics/victoriametrics"
+  name: vmbackup-s3                key: "secret/data/k8s/victoriametrics/rustfs"
+```
+
+Applied:
+
+1. The consumer Secret names are now `victoriametrics-metrics` and
+   `victoriametrics-backup` (the VMSingle and the backup CronJob included).
+2. The `secret/data/` prefix is dropped: the contract's `path` IS the mount
+   path.
+3. The T5.2 backup shape (`-s3.configFile`) is kept, now sourced from
+   `victoriametrics-backup` / `RUSTFS_S3_CONFIG`.
+4. The live Secret `vmbackup-s3-credentials` is a RETAINED leftover (the
+   ExternalSecret was removed from `main` with `deletionPolicy: Retain`),
+   which is why the live cluster still has the key the repo no longer
+   delivers.
+
+Still out of scope, reported to the secrets owner: the payload-contract gate
+validates PRODUCERS, not consumer `secretKeyRef` keys - the exact mode that
+broke this backup. The consumer side of the contract is unchecked.
+
+## Review log
+
+### PR-1a — 2026-10-21
+
+**Method:** INLINE, single reviewer, NOT blind. The dual blind review
+(`jd-judge-a` + `jd-judge-b`) could not run: the subagent runtime fails
+every task with "assistant reported an error" and 0 tool calls (3 of 3
+attempts, including a trivial probe of `gentle-ai-verify`). This is the
+same routing defect recorded on 2026-10-20, still open on 2026-10-21 - the
+independence the plan wanted is NOT available, and the canonical path (a
+fresh session, human review, per the repo rule) still stands.
+`receipt-driven development` is OFF for this clone (`clone-local: off`),
+so there is no native receipt review either: the delivery of this branch
+is `disabled/unmanaged`, not approved.
+
+**Verdict: 0 CRITICAL, 0 MAJOR, 2 MINOR (both fixed in `204a98d6`), 1 SUGGESTION (open).**
+
+| # | Severity | Finding | Disposition |
+|---|---|---|---|
+| R1 | MINOR | the vmsingle sizing comments cited CPU percentages computed against 8 cores (6.25% / 12.5%); the node has 12 (real: 4.17% / 8.33%). The VALUES were always right (the Mediano/Grande tiers of `docs/conventions/hardware-limits.md`). | FIXED `204a98d6` - the comment now cites the tiers |
+| R2 | MINOR | the plan said "cherry-pick `6d2cca42`"; that commit is not an ancestor of the branch and the real fix is `f56ca339` (byte-identical manifest diff). The divergence (`odd/tasks/worktree-remote-hygiene.md`) was invisible. | FIXED `204a98d6` - the plan names the real commit and the divergence |
+| R3 | SUGGESTION | cluster CPU LIMITS are already at 168% (20250m of 12000m); this slice adds +3000m. Normal for k8s, but the plane is the thing that must not be evicted, and its protection is requests (+1000m -> ~45%) plus the priority - which is the field nobody can see statically (R4). Worth a line in the plan so a future reader knows where the plane's protection actually comes from. | OPEN - cosmetic, no value changed |
+| R4 | (info) | `spec.priorityClassName` answers "field does not exist" on `kubectl explain` for all four CRDs - the installed CRD is SCHEMALESS (`spec` is `x-kubernetes-preserve-unknown-fields`). The field IS supported: operator v0.73.0's `CommonAppsParams` declares `PriorityClassName` (VictoriaMetrics/operator v0.73.0, `api/operator/v1beta1/vmextra_types.go`). So the slice is right, and the acceptance proof must be the POD spec, not the CR. | recorded in T0.3 |
+
+**What the review PROVED (evidence, not assertion):**
+
+- The T0.2 fix is CORRECT, and the asymmetry with VMAgent is real. The
+  previous vmalert container's log (still readable):
+  `attempt 1 to send request failed: unexpected response code 400 for
+  http://vmsingle-athanor-metrics-db.victoriametrics.svc:8428/api/v1/write/api/v1/write.
+  Response body "unsupported path requested: \"/api/v1/write/api/v1/write\""`
+  - vmalert APPENDS `/api/v1/write` to whatever URL it is given, so the
+  base URL is right. The operator passes `spec.remoteWrite.url` VERBATIM
+  (live: the CR had `.../api/v1/write` and the pod arg was
+  `-remoteWrite.url=.../api/v1/write`).
+- VMAgent keeps the FULL path, which is right for vmagent (verbatim
+  semantics): live arg
+  `-remoteWrite.url=http://vmsingle-athanor-metrics-db.victoriametrics.svc:8428/api/v1/write`.
+  The slice's comment says exactly this asymmetry. No other URL in the
+  slice repeats the bug; the datasource and notifier URLs are untouched
+  and correct.
+- The sizing values match the repo's own tier table exactly
+  (`docs/conventions/hardware-limits.md`: Mediano = 500m/512Mi requests,
+  1000m/1024Mi limits; Grande = 1000m/1024Mi requests, 2000m/2048Mi
+  limits) - the TSDB takes Mediano requests and Grande limits.
+- Rendering and gates: `kustomize build .../victoriametrics/production`
+  OK (30 objects); `check-scrape-labels.sh` PASS; `check-adr.sh` PASS.
+  The kubeconform failures in these overlays are the PRE-EXISTING SOPS
+  Secret (`ntfy-webhook-auth`, byte-identical on `main`).
+
+**NOT PROVEN (needs the merge, Blocker L):**
+
+- that 2Gi is enough for a 3M-retention TSDB index on a 20Gi PVC;
+- that the four pods actually get `priorityClassName: infra-foundation`
+  (proof: the pod spec, R4);
+- that the vmalert write path is clean for 10 minutes (the MECHANISM is
+  proven by the log; the OUTCOME is not);
+- the repo-wide `validate-kustomize.sh` / `validate-kubeconform.sh` red
+  overlays (keda `config.yaml`, Flux CRs carrying `spec:`, SOPS secrets)
+  are pre-existing on `main` and untouched by this slice.
+
+## Deviations (recorded, with the reason)
+
+| ID | Deviation | Why |
+|---|---|---|
+| D1 | `headscale` keeps a known C5 finding in `tests/observability/rule-baseline.yaml` (the only entry left) | the workload is NOT deployed. A down rule for it would be an always-firing critical alert - the absent arm fires precisely because the target never existed. The contract violation stays recorded instead. |
+| D2 | the two inert copies of blocky's observability files (in `keda/` and `blocky-ui/`) were DELETED | they were byte-copies of blocky's: the same alert names (C4) and the same `VMServiceScrape` (`blocky-scrape` in ns `blocky`) that would fight blocky if ever wired. Neither component has a scrape lane; neither is deployed. |
+| D3 | the heartbeat posts to the `athanor-system` topic, not to a dedicated `athanor-heartbeat` topic | a new ntfy topic needs an ACL entry in the SOPS-encrypted `ntfy-server-auth` Secret (`NTFY_AUTH_ACCESS`) - a secret edit this repository cannot make. The receiver and the route ARE dedicated. The upgrade is one ACL line plus one URL. |
+| D4 | **T4.5 SKIPPED**: `vmalert-tool unittest` is not wired | the binary cannot be pinned hermetically here: no `vmalert-tool` entry in the mise registry, no aqua package for it, and the consolidated `victoria-metrics` release asset (the only one aqua ships) contains a single binary with no `unittest` subcommand. The alternative (promtool fixtures) would duplicate the rules in a second dialect and drift. |
+| D5 | the `victoriametrics-ops` skill was written against the TARGET state, not a green plane | T7.1 asked for it to be written after the plane is green. The plane is not green (Blocker L), so the skill documents the contract the branch lands and the probes that prove it - and the live proof of the probes stays pending with everything else. |
+| D6 | ADR-060 and ADR-063 were flipped `Proposed -> Accepted` | T6.3 asked for a full re-read and a confirmation that they describe what actually runs. Done: the kind lane is on every scrape object, the probe selector is the probe lane, the ghost keys have zero live hits, the verifier is a PR gate. The `Accepted` date line records the re-verification. |
+| D7 | the namespace zone correction OPENS Cilium lanes that were silently closed | `victoriametrics`, `blackbox-exporter` and `node-exporter` carried `network-zone: infra` while their pods carried `observability`, so every rule that selects the plane by NAMESPACE zone matched nothing. ADR-094 moves them; the Grafana ingress and the linkding/headscale scrape lanes become effective. Grafana itself stays gated by ADR-062. |
+
 ## Progress
 
 - [x] Step 0 re-verified
 - [ ] T0 — static green, live proof PENDING (branch not on `main`; see Blocker L)
-- [ ] T1
-- [ ] T2
-- [ ] T3
-- [ ] T4
-- [ ] T5
-- [ ] T6
-- [ ] T7
-- [x] T8 (conditional) — NOT TRIGGERED: `feat/secrets-payload-contract` is not an
-      ancestor of `forgejo/main` (`git merge-base --is-ancestor` → false); `secrets/`
-      does not exist on `forgejo/main`.
+- [x] T1 — static green; live proof PENDING (see Blocker L)
+- [x] T2 — static green; live proof PENDING (see Blocker L)
+- [ ] T3 — static green (T3.1-T3.7); T3.8 behavioral diff PENDING (see Blocker L)
+- [x] T4 — static green. T4.1 ADR-092 (already committed), T4.2 absence
+      semantics + inventory coverage (43 findings -> 1 known), T4.3 the
+      watchdog + the out-of-cluster witness, T4.4 explicit selection,
+      T4.6 the alerts-pipeline guide. **T4.5 SKIPPED with reason** (see
+      Deviations D4). Live proof PENDING (see Blocker L).
+- [x] T5 — static green. T5.1 ADR-093 + the cardinality convention, T5.2
+      the backup reads a config FILE, T5.3 the freshness rule, T5.4 the
+      restore drill PROCEDURE (the RTO measurement is PENDING - see
+      Blocker L), T5.5 the storage and cardinality rules. Live proof
+      PENDING (see Blocker L).
+- [x] T6 — static green. T6.1 ADR-094 + the zone correction, T6.2 ADR-091,
+      T6.3 ADR-060/063 accepted + the ADR-062 gate sentence + the atomic
+      INDEX update, T6.4 the guide rewritten against reality + the stale
+      taxonomy line + two TILs, T6.5 `check-adr.sh` green.
+- [x] T7 — static green. T7.1 the `victoriametrics-ops` skill, T7.2 the
+      registry + the `workload-decision-review` inventory line, T7.3 the
+      ADR-076 amendment (`mcp-victoriametrics` deferred, with the revisit
+      trigger). **Written against the TARGET state, not a green plane** -
+      the plane is not green yet (see Deviations D5).
+- [x] T8 (conditional) — **TRIGGERED on 2026-10-21** and APPLIED. The
+      original condition (the branch `feat/secrets-payload-contract` being
+      an ancestor of `forgejo/main`) is still false, but the SUBSTANCE
+      changed: `secrets/contract.yaml` now EXISTS on `forgejo/main` and the
+      consumer Secret names are already renamed there
+      (`victoriametrics-metrics` / `victoriametrics-backup`, OpenBao paths
+      without the `secret/data/` prefix). The branch was still carrying the
+      pre-contract shape, so the three VM files were moved to the contract
+      shape in T5.2. Evidence in the T8 section below.
+
 
 ## Blocker L — post-reconcile live proofs require the branch on `main`
 
@@ -424,11 +601,100 @@ silently. Every file list this document names was read inline instead.
 
 <!-- one work-unit commit per task; record sha + conventional message here as they land -->
 
-| Task | Commit | Message |
-|---|---|---|
-| T0.1 + T0.2 | `f56ca339` | `fix(observability): restore the metrics DB and the vmalert write path` (cherry-pick of `6d2cca42`, 2 files, clean) |
-| T0.3 | `2795c35a` | `fix(observability): size and prioritize the whole VictoriaMetrics plane` (4 files) |
+| Task | Commit | Lines | Message |
+|---|---|---|---|
+| `34cdf9f5` | T3.6 | 306 | fix(observability): make the probes real - discoverable, resolvable, runnable |
+| `b55c70db` | T3.5 | 231 | feat(observability): deploy kube-state-metrics, the object-state exporter |
+| `7cd28e96` | T3.7 | 18 | fix(observability): fix the two endpoints that answered with an error |
+| `f506965d` | T3.4 | 45 | fix(observability): wire the substrate scrapes the repo already had |
+| `b0539f7e` | T3.3 | 41 | fix(observability): scrape the cilium agent as a pod, and open what it needs |
+| `0e0b590b` | T3.2 | 71 | fix(observability): make the scrape selectors match the live Services |
+| `25d91664` | T3.1 | 19 | fix(observability): bind the scrapes to the port names the charts publish |
+| `9a52ae28` | T2.2 | 86 | fix(observability): one self-monitoring lane per component |
+| `d0fca2f1` | T2.1 | 14 | fix(observability): stop VMSingle from scraping |
+| `b0c949a0` | doc | 32 | docs(odd): record the T0-T1 commits and the real line counts |
+| `9520cdb0` | T1.6 | 69 | ci(observability): gate the scrape and rule contracts on every PR |
+| `4ca72192` | T1.5 | 500 | feat(observability): check the alerting contract, not just the YAML |
+| `605572ff` | T1.4 | 694 | feat(observability): verify the inner binding of every scrape |
+| `8b0a1282` | T1.3 fix | 2 | docs(conventions): fix the ADR-053 link filename |
+| `b72f8827` | T1.3 | 73 | docs(conventions): register every verifier with its blind spot |
+| `1e50bb7a` | T1.2 | 160 | docs(conventions): define the four-layer scrape contract |
+| `3dce4737` | T1.1 | 557 | feat(observability): add the scrape-plane inventory SSOT and its parser |
+| `8282dd8e` | T0 record | 70 | docs(odd): record T0 outcome, routing defect and the live-proof blocker |
+| `2795c35a` | T0.3 | 44 | fix(observability): size and prioritize the whole VictoriaMetrics plane |
+| `f56ca339` | T0.1 + T0.2 | 21 | fix(observability): restore the metrics DB and the vmalert write path |
+| `6ec4577f` | ? | 388 | docs(odd): add the VictoriaMetrics foundation task plan |
+| `badbe87d` | T4.1 | 130 | docs(adr): record the absence semantics and the dead-man switch |
+| `f31dd04d` | T4.2 | 488 | fix(observability): make every down rule see an absent target |
+| `7eb1f9df` | T4.3-T4.4 + T4.6 | 300 | feat(observability): the watchdog, and the witness that watches it |
+| `4fa55cdc` | T5.1-T5.3 + T5.5 + T8 | 330 | fix(observability): back up the metrics plane, and prove it is fresh |
+| `9c9aae4c` | T6.1-T6.5 | 480 | docs(adr): decide the collection model and the topology, and fix the zone |
+| `7c223892` | T7.1-T7.3 | 165 | feat(skills): teach the agents how to read the metrics plane |
 
+Branch total so far: **add 2847 / del 3888 = 6735** lines changed over 11
+commits. The proposal at the top of this document forecast ~2.9k authored
+lines for the WHOLE feature; T0+T1 alone already account for 2578 of them.
+The slice boundaries below are therefore re-cut, not the ones originally
+proposed — confirmed with the user at T1 close.
+
+
+## Evidence (2026-10-21 — session close, live plane still on `main`)
+
+The live plane has NOT changed: it is still `main`'s tree, so the defects
+this branch fixes are still visible live. What follows is the state as
+measured, not a claim that the branch is deployed.
+
+```
+kubectl -n victoriametrics get pods
+  victoriametrics-6d79d6b884-mcv27                1/1   Running   88 (39m ago)   51d
+  vm-backup-athanor-29760840-dzr6s                0/1   CreateContainerConfigError  0  80d
+  vmagent-vmagent-0                               2/2   Running   172 (39m ago)  54d
+  vmalert-central-vmalert-67987c4bd-svx9z         2/2   Running   2 (39m ago)    18h
+  vmalertmanager-vmalertmanager-0                 2/2   Running   175 (39m ago)  55d
+  vmsingle-athanor-metrics-db-75c5574f54-2mm85    1/2   CrashLoopBackOff  67 (5m2s ago)  18h
+```
+
+The VMSingle is still in `CrashLoopBackOff` and the backup CronJob still
+fails with `CreateContainerConfigError` - both are `main`'s tree, and both
+are fixed in this branch (T0.3 sizing, T5.2 the config file). Neither can
+be observed working until the branch lands on `main` (Blocker L).
+
+The live scrape census (vmagent `/targets` on `main`) shows 8 jobs, of
+which 3 are `down` (forgejo over HTTP, longhorn on `/v1/metrics`, and the
+probe job). The branch adds the substrate, the probes and the KSM lane
+(T3.1-T3.6) and repairs those two endpoints (T3.7).
+
+Static gates, all run on this branch:
+
+```
+./scripts/check-adr.sh            PASS: all 6 checks hold over 90 ADR files
+./scripts/check-vmrules.sh        PASS: 0 NEW, 0 stale, 1 known (headscale)
+./scripts/check-scrape-labels.sh  PASS (14 UNKNOWN, not counted as OK)
+kustomize build .../victoriametrics/production      OK (30 objects)
+kustomize build .../blackbox-exporter/production    OK
+kustomize build .../node-exporter/production        OK
+./scripts/check-vm-heartbeat.sh    heartbeat: lost  (the rule does not exist yet - it lands with this branch)
+```
+
+`check-vm-heartbeat.sh` reporting `lost` is the CORRECT verdict today: the
+watchdog rule is not deployed, so the plane is not asserting itself. When
+the branch lands, the same command must report `fresh` - that is the
+acceptance proof for T4.3.
+
+Repo-wide gates that fail for reasons OUTSIDE this branch (pre-existing on
+`main`, verified by reading the base tree): `validate-kustomize.sh` fails
+on `keda/base` (references a `config.yaml` that does not exist),
+`trust-manager` and `cert-manager` (a `kustomization.yaml` with a Flux
+`spec:` field), `velero` (missing kustomization) and `infrastructure/`
+(root `sources/`). `validate-kubeconform.sh` fails 18 overlays, all of them
+for the same two reasons: the SOPS-encrypted Secret `ntfy-webhook-auth`
+(`additional properties 'sops' not allowed` - kubeconform validates the
+SOPS envelope, which is not a Kubernetes field) and Flux CRs (a ClusterRole
+carrying a Flux `spec:`). The `ntfy-webhook-auth.yaml` file is byte-identical
+on `main` and untouched by this branch (`git diff forgejo/main..HEAD --
+.../base/security/` lists only `external-secret.yaml`), so the VictoriaMetrics
+overlays fail for the pre-existing SOPS reason and for nothing this branch
+introduced.
 
 ## Evidence (2026-10-20 audit — pre-execution snapshot)
 

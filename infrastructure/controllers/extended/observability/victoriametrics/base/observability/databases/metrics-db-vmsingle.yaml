@@ -63,14 +63,16 @@ spec:
   # The metrics DB is the cluster's only TSDB: a 128Mi limit OOM-killed it
   # (exit 137) and it has been in CrashLoopBackOff since 2026-10-10, taking
   # the whole observability plane down with it (vmagent remote-write refused,
-  # vmalert datasource dead, Grafana datasource dead). Sized from
-  # docs/conventions/hardware-limits.md: "Mediano" for a small DB, with the
-  # limit raised one tier ("Grande") because a 3M-retention TSDB keeps its
-  # index in memory and must survive a snapshot/restore cycle.
+  # vmalert datasource dead, Grafana datasource dead).
+  #
+  # Sized from the tier table in docs/conventions/hardware-limits.md:
+  # requests = "Mediano" (500m / 512Mi), limits = "Grande" (1000m / 2048Mi)
+  # - one tier up, because a 3M-retention TSDB keeps its index in memory and
+  # must survive a snapshot/restore cycle.
   resources:
     requests:
-      cpu: "500m"    # Ver docs/conventions/hardware-limits.md: 6.25% of CPU disponible
-      memory: "512Mi" # Ver docs/conventions/hardware-limits.md: <2% de RAM disponible
+      cpu: "500m"
+      memory: "512Mi"
     limits:
-      cpu: "1000m"   # Ver docs/conventions/hardware-limits.md: 12.5% de CPU disponible
-      memory: "2Gi"  # Ver docs/conventions/hardware-limits.md: <8% de RAM disponible
+      cpu: "1000m"
+      memory: "2Gi"

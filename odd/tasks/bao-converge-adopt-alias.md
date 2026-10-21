@@ -97,3 +97,10 @@ Cada commit de work-unit incluye el tick de su tarea y su línea de Log en este 
 - **L6 (decisión de alcance, verbatim usuario):** "Todo, incluido el contrato real" — esta ronda incluye `secrets/contract.yaml` con `adopt:<OLD>` en `api_token`, `runner_uuid` y `runner_token`; el repo queda en estado pendiente declarado y la ceremonia la corre el operador después del merge.
 - **L7 (decisión de entrega, verbatim usuario):** "2 PRs encadenados (stacked-to-main)" — PR-A = T3+T4; PR-B = T2+T5+T6+T7+T8. Push, PR y merge siguen siendo del usuario.
 - **L8 (apertura de la ronda 2):** este documento reamplía el plan de la feature (misma identidad, un solo documento). Se reabren T2–T6 con su razón y se agregan T7–T9. Se corrigen tres premisas del plan original: la numeración del ADR (089 → 090), el script de checks (`validate-changed.sh` no existe) y el destino de la ronda 1 (fixture y §6b se reciclan, no se descartan).
+- **L9 (boundary de slice, 2026-10-21):** el harness marcó que la rama ya pasó el presupuesto de slice (~400 líneas compiladas). Boundary registrado: `f6bcb8bc` (este plan) cierra el slice 0; **PR-A = T3+T4** (comportamiento, ~260 líneas) arranca de ese boundary; **PR-B = T2+T5+T6+T7+T8** (auditoría + docs + contrato, ~380 líneas) se apila sobre PR-A. Forecast total de la ronda: ~640 authored lines. Push, apertura de PR y merge siguen siendo decisiones del usuario.
+
+## Progress
+
+- **Ronda 1:** cerrada en revisión con veredicto **REQUEST CHANGES** (ver L4). Sus artefactos (ADR-089, §6b, fixture, código del flag) quedan sin commitear en el worktree y se **reemplazan** en esta ronda: ADR-089 → ADR-090 (T2), §6b → sección numerada (T6), fixture → fixture utilizable (T3).
+- **Ronda 2:** plan commiteado en `f6bcb8bc`; espejo Engram actualizado (`odd/bao-converge-adopt-alias/tasks`). Tres scouts lanzados en paralelo (converge+tests, audit×2, docs+contrato) como gate duro: **el coordinator no escribe código antes de su evidencia `file:line`**.
+- **Pendiente de arranque:** T3 (W1) → T4 (W1) → T5 (W2) → T6/T7/T8 (W3) → T9 (verificación + cadena de PRs).

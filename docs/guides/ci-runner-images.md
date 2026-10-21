@@ -44,11 +44,12 @@ see `odd/tasks/ci-image-node.md`).
 `<DEFAULT_ACTIONS_URL>/<owner>/<repo>` **before** the job container runs a single
 step, so a dead base URL kills the job while the container itself started fine.
 
-This pod cannot reach the public internet, and the drop is **node-level, below
-Cilium policy**: a pod with no CNP at all fails identically to one carrying an
-explicit `toFQDNs` allow for `data.forgejo.org`, and it fails even against a raw
-IP (so DNS and FQDN learning are not involved). Adding a policy rule therefore
-does not help.
+This pod cannot reach the public internet. Measured 2026-10-21 by packet capture:
+the pod's egress **leaves without masquerade**, so the peer answers ICMP
+unreachable for an unroutable `10.42.x.x` source and the socket fails at once.
+An earlier reading — "node-level drop, below Cilium policy" — was measured and is
+**false**; do not repeat it. Either way the conclusion holds: no policy rule
+makes this pod reach the internet, so actions must resolve in-cluster.
 
 Consequences:
 
@@ -93,13 +94,60 @@ The clone is done by the `git` **binary**, which is not Go and therefore ignores
 
 No credential belongs in the runner: the job token already is the credential.
 
-**Symptom when resolution breaks:** the run dies in about 1s. The container is
-created *and started*, the network is created and torn down, and the first job
-fails at "Checkout". At `log.level: info` the daemon prints no step stderr, so
-either raise the level or reason from `podman events` (`exec_died` in the same
-second as `container start`). A live ConfigMap patch does **not** reach a running
-pod — `subPath` mounts never update and the Helm checksum only changes on a
-render, so restart the pod explicitly before believing a debug log.
+### The address must be one job containers can resolve
+
+The runner's `--url` is **two things at once**: the daemon's endpoint and the
+server URL `act` advertises to job containers (they build the clone URL from it).
+One knob, two consumers with *different* resolvers:
+
+| Consumer | Resolver | Resolves `*.svc.cluster.local` | Resolves `forgejo.athanor.local` |
+| --- | --- | --- | --- |
+| runner pod (daemon, gRPC + workflow fetch) | CoreDNS | yes | yes (forwarded to Blocky) |
+| job container (checkout) | `container.options --dns=<Blocky>` via pasta | **no — NXDOMAIN** | yes |
+
+So both addresses in the repo are the internal-zone name and never the ClusterIP
+Service FQDN: `--url` in `apps/forgejo-runner/base/helm-release.yaml` and
+`[actions] DEFAULT_ACTIONS_URL` in `apps/forgejo/base/helm-release.yaml`. The
+measured failure when they drift apart is flat and easy to misread as a CA or
+token problem:
+
+```text
+fatal: unable to access 'https://forgejo-forgejo-http.forgejo.svc.cluster.local:3000/…/athanor/':
+  Could not resolve host: forgejo-forgejo-http.forgejo.svc.cluster.local
+```
+
+The `:9443` lane is TLS **passthrough**: `openssl s_client -alpn h2` reports
+`ALPN protocol: h2` and a verifying chain, so the daemon's gRPC `Declare` keeps a
+direct path to Forgejo. It is NOT the Envoy L7 listener that answers 403.
+
+### Reading a job log without touching the cluster
+
+This Forgejo build exposes no `/actions/runs/{id}/jobs` endpoint (404), so
+`tea actions runs view|logs` cannot show a job. The log is stored compressed on
+disk in the Forgejo pod, next to the task id the daemon prints
+(`received task 893 of job branch-name`):
+
+```sh
+kubectl -n forgejo exec <forgejo-pod> -c forgejo -- \
+  sh -c 'find /data/actions_log/<owner>/<repo> -name "893.log.zst"'
+kubectl -n forgejo exec <forgejo-pod> -c forgejo -- \
+  sh -c 'cat /data/actions_log/<owner>/<repo>/7d/893.log.zst' | zstd -d
+```
+
+Prefer this over raising `log.level: debug`: it costs no drift and cannot filter
+away the step output. `grep '^\[PR Gate'`-style filters are how a red run was once
+read as green.
+
+**Symptom:** the job fails at "Checkout" and the run is worthless — but read the
+step log first (see "Reading a job log without touching the cluster" above), and
+only raise `log.level: debug` when the stored log is genuinely missing. A live
+ConfigMap patch does **not** reach a running pod: `subPath` mounts never update
+and the Helm checksum only changes on a render, so a `flux reconcile … --force`
+plus an explicit `kubectl rollout restart` are both required — and verify by
+grepping the mounted file *inside* the pod, never the ConfigMap. Reconciling the
+source and the HelmRelease is not enough either: the Kustomization is what carries
+the manifest, and `layer-05-apps` will simply sit blocked while its dependency is
+not ready.
 
 ### Updating the vendored action
 

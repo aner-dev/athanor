@@ -111,4 +111,79 @@ out="$(run_converge "${FIXTURES}/converge-create.yaml")"
 expect_not_contains "leak: no generated value in output" "$(prop_value secret/k8s/demo/new alpha)" "${out}"
 expect_not_contains "leak: no external value in output" "${DEMO_TOKEN_VALUE}" "${out}"
 
+reset_state
+adopt_old_value='legacy-token-value-abcdefghij'
+seed_prop secret/k8s/demo/app api-token "${adopt_old_value}"
+out="$(run_converge "${FIXTURES}/contract-adopt-alias.yaml" --adopt-alias api-token=api_token)"
+status=$?
+expect_status "adopt: exit 0" 0 "${status}"
+expect_equal "adopt: copies the live value" "${adopt_old_value}" \
+  "$(prop_value secret/k8s/demo/app api_token)"
+expect_equal "adopt: keeps OLD live" "${adopt_old_value}" \
+  "$(prop_value secret/k8s/demo/app api-token)"
+expect_puts "adopt: one put" 1
+expect_not_contains "adopt: no value in output" "${adopt_old_value}" "${out}"
+expect_contains "adopt: logs the length" "len=${#adopt_old_value}" "${out}"
+
+reset_state
+seed_prop secret/k8s/demo/app api-token 'legacy-token-value-abcdefghij'
+out="$(run_converge "${FIXTURES}/contract-adopt-alias.yaml")"
+status=$?
+expect_status "adopt: pending without the flag fails" 1 "${status}"
+expect_contains "adopt: pending names the flag and pair" \
+  "--adopt-alias api-token=api_token" "${out}"
+expect_puts "adopt: pending writes nothing" 0
+
+reset_state
+seed_prop secret/k8s/demo/app api-token 'legacy-token-value-abcdefghij'
+out="$(run_converge "${FIXTURES}/contract-adopt-alias.yaml" --adopt-alias other=zzz)"
+status=$?
+expect_status "adopt: mismatched flag fails" 1 "${status}"
+expect_contains "adopt: mismatched flag names the pair" "other=zzz" "${out}"
+expect_puts "adopt: mismatched flag writes nothing" 0
+
+reset_state
+seed_prop secret/k8s/demo/app api-token 'legacy-token-value-abcdefghij'
+seed_prop secret/k8s/demo/app api_token 'existing-new-value'
+out="$(run_converge "${FIXTURES}/contract-adopt-alias.yaml" --adopt-alias api-token=api_token)"
+status=$?
+expect_status "adopt: NEW already present exits 0" 0 "${status}"
+expect_equal "adopt: NEW keeps its own value" 'existing-new-value' \
+  "$(prop_value secret/k8s/demo/app api_token)"
+expect_equal "adopt: OLD still live when NEW exists" 'legacy-token-value-abcdefghij' \
+  "$(prop_value secret/k8s/demo/app api-token)"
+expect_puts "adopt: NEW already present writes nothing" 0
+
+reset_state
+out="$(run_converge "${FIXTURES}/contract-adopt-alias.yaml" --adopt-alias api-token=api_token)"
+status=$?
+expect_status "adopt: missing OLD fails" 1 "${status}"
+expect_contains "adopt: missing OLD says nothing to adopt" "nothing to adopt" "${out}"
+expect_puts "adopt: missing OLD writes nothing" 0
+
+reset_state
+seed_prop secret/k8s/demo/app api-token 'legacy-token-value-abcdefghij'
+out="$(run_converge "${FIXTURES}/contract-adopt-alias-pending.yaml" --adopt-alias api-token=api_token)"
+status=$?
+expect_status "adopt: unactivated pending pair aborts" 1 "${status}"
+expect_contains "adopt: pending pair names the property" "second_token" "${out}"
+expect_contains "adopt: pending pair names its flag" "second-old=second_token" "${out}"
+expect_puts "adopt: pending pair writes nothing" 0
+
+reset_state
+seed_prop secret/k8s/demo/app api-token 'legacy-token-value-abcdefghij'
+out="$(run_converge "${FIXTURES}/contract-adopt-alias.yaml" --adopt-alias api-token=api_token --adopt-alias api-token=other)"
+status=$?
+expect_status "adopt: duplicated source fails" 1 "${status}"
+expect_contains "adopt: duplicated source is named" "api-token" "${out}"
+expect_puts "adopt: duplicated source writes nothing" 0
+
+reset_state
+seed_prop secret/k8s/demo/app api-token 'legacy-token-value-abcdefghij'
+out="$(run_converge "${FIXTURES}/contract-adopt-alias.yaml" --rotate k8s/demo/app.api_token)"
+status=$?
+expect_status "adopt: rotate is refused" 1 "${status}"
+expect_contains "adopt: rotate refusal names the property" "k8s/demo/app.api_token" "${out}"
+expect_puts "adopt: rotate refusal writes nothing" 0
+
 summary "converge"

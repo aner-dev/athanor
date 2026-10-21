@@ -11,13 +11,15 @@ set -euo pipefail
 
 CONTRACT="secrets/contract.yaml"
 ROTATE=()
+declare -A ADOPT_ALIAS=()
 
 usage() {
   cat <<'EOF'
-usage: bao-converge [--contract FILE] [--rotate PATH.PROPERTY]...
+usage: bao-converge [--contract FILE] [--rotate PATH.PROPERTY]... [--adopt-alias OLD=NEW]...
 
   --contract FILE          payload contract (default: secrets/contract.yaml)
   --rotate PATH.PROPERTY   regenerate a single declared property (repeatable)
+  --adopt-alias OLD=NEW   activate a declared adopt:<OLD> property, copying OLD's live value (repeatable)
 EOF
 }
 
@@ -31,6 +33,22 @@ while [[ $# -gt 0 ]]; do
     --rotate)
       [[ $# -ge 2 ]] || { echo "ERROR usage: --rotate needs a value" >&2; exit 2; }
       ROTATE+=("$2")
+      shift 2
+      ;;
+    --adopt-alias)
+      [[ $# -ge 2 ]] || { echo "ERROR usage: --adopt-alias needs a value" >&2; exit 2; }
+      adopt_pair="$2"
+      [[ "${adopt_pair}" == *=* ]] \
+        || { echo "ERROR usage: --adopt-alias expected OLD=NEW, got ${adopt_pair}" >&2; exit 2; }
+      adopt_old="${adopt_pair%%=*}"
+      adopt_new="${adopt_pair#*=}"
+      [[ -n "${adopt_old}" && -n "${adopt_new}" ]] \
+        || { echo "ERROR usage: --adopt-alias expected OLD=NEW, got ${adopt_pair}" >&2; exit 2; }
+      if [[ -n "${ADOPT_ALIAS[${adopt_old}]:-}" ]]; then
+        echo "ERROR usage: --adopt-alias source ${adopt_old} is duplicated (${adopt_old}=${ADOPT_ALIAS[${adopt_old}]} and ${adopt_pair})" >&2
+        exit 1
+      fi
+      ADOPT_ALIAS["${adopt_old}"]="${adopt_new}"
       shift 2
       ;;
     -h|--help)
@@ -85,6 +103,7 @@ declare -a paths=()
 declare -A path_seen=()
 declare -A gen_of=()
 declare -A class_of=()
+declare -A prop_name_of=()
 
 while IFS='|' read -r path name generator rotation_class rotation_owner; do
   [[ -n "${path}" && -n "${name}" ]] || die "contract: every property needs path and name"
@@ -104,6 +123,7 @@ while IFS='|' read -r path name generator rotation_class rotation_owner; do
   else
     gen_of["${key}"]="${generator}"
     class_of["${key}"]="${rotation_class}"
+    prop_name_of["${key}"]="${name}"
   fi
 
   if [[ -z "${path_seen[${path}]:-}" ]]; then
@@ -111,6 +131,33 @@ while IFS='|' read -r path name generator rotation_class rotation_owner; do
     paths+=("${path}")
   fi
 done < "${rows_file}"
+
+# Map every adopt declaration by the pair it represents, so the override can be
+# validated against the contract before anything is written.
+declare -A adopt_old_of=()
+declare -A adopt_decl_count=()
+for key in "${!gen_of[@]}"; do
+  generator="${gen_of[${key}]}"
+  [[ "${generator}" == adopt:* ]] || continue
+  adopt_old="${generator#adopt:}"
+  adopt_old_of["${key}"]="${adopt_old}"
+  adopt_pair="${adopt_old}=${prop_name_of[${key}]}"
+  adopt_decl_count["${adopt_pair}"]=$(( ${adopt_decl_count[${adopt_pair}]:-0} + 1 ))
+done
+
+if [[ "${#ADOPT_ALIAS[@]}" -gt 0 ]]; then
+  for adopt_old in "${!ADOPT_ALIAS[@]}"; do
+    adopt_new="${ADOPT_ALIAS[${adopt_old}]}"
+    adopt_pair="${adopt_old}=${adopt_new}"
+    adopt_matches="${adopt_decl_count[${adopt_pair}]:-0}"
+    if [[ "${adopt_matches}" -eq 0 ]]; then
+      die "adopt-alias: ${adopt_pair} matches no declared adopt property (no property ${adopt_new} declares generator adopt:${adopt_old})"
+    fi
+    if [[ "${adopt_matches}" -gt 1 ]]; then
+      die "adopt-alias: ${adopt_pair} matches more than one declared adopt property"
+    fi
+  done
+fi
 
 declare -A rotate_of=()
 for request in "${ROTATE[@]:-}"; do
@@ -123,6 +170,9 @@ for request in "${ROTATE[@]:-}"; do
     || die "rotate: ${key} is not declared in the contract"
   [[ "${class_of[${key}]}" != "none" ]] \
     || die "rotate: ${key} has rotationClass none and must not be rotated"
+  if [[ "${gen_of[${key}]}" == adopt:* ]]; then
+    die "rotate: ${key} declares adopt:${gen_of[${key}]#adopt:} and is not rotatable; adoption copies the frozen live value"
+  fi
   rotate_of["${key}"]=1
 done
 
@@ -143,6 +193,7 @@ value_for() {
         || die "external: ${key} needs environment variable ${env_name}, which is unset"
       printf '%s' "${value}"
       ;;
+
     preserve)
       die "preserve: ${key} is missing and must not be generated"
       ;;
@@ -202,6 +253,26 @@ for path in "${paths[@]}"; do
     if [[ -n "${existing_b64[${name}]:-}" && -z "${rotate_of[${key}]:-}" ]]; then
       printf '%s\t%s\n' "${name}" "${existing_b64[${name}]}" >> "${plan_file}"
       sum_kept=$((sum_kept + 1))
+      continue
+    fi
+
+    if [[ "${generator}" == adopt:* ]]; then
+      adopt_old="${generator#adopt:}"
+      adopt_new="${ADOPT_ALIAS[${adopt_old}]:-}"
+      [[ -n "${adopt_new}" && "${adopt_new}" == "${name}" ]] \
+        || die "adopt: ${path}.${name} declares adopt:${adopt_old}; run with --adopt-alias ${adopt_old}=${name} to adopt the live value"
+      [[ -n "${existing_b64[${adopt_old}]:-}" ]] \
+        || die "adopt: ${path}.${name} has nothing to adopt: live property ${adopt_old} is missing from ${path}"
+
+      adopt_value="$(printf '%s' "${existing_b64[${adopt_old}]}" | base64 -d)"
+      printf '  + %s %s adopted len=%s\n' "${path}" "${name}" "${#adopt_value}"
+      if [[ -n "${existing_json}" ]]; then
+        sum_added=$((sum_added + 1))
+      else
+        sum_created=$((sum_created + 1))
+      fi
+      printf '%s\t%s\n' "${name}" "${existing_b64[${adopt_old}]}" >> "${plan_file}"
+      changed=1
       continue
     fi
 

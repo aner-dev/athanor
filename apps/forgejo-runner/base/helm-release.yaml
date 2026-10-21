@@ -111,6 +111,17 @@ spec:
             container:
               network: ""
               docker_host: ""
+              # Job containers run through pasta, which PREPENDS its own gateway
+              # (169.254.1.1) to /etc/resolv.conf. That gateway answers NXDOMAIN
+              # for our internal zone and glibc stops at the first NXDOMAIN, so
+              # the working resolver right after it is never tried: inside a job
+              # NOTHING internal resolves, and the workspace checkout dies with
+              # "Could not resolve host". Measured 2026-10-21; see
+              # odd/tasks/ci-checkout-declarative.md (T4, L9).
+              # This is the Blocky resolver Service of this host, not a cluster
+              # ClusterIP: it cannot be derived from a manifest, and it is the
+              # single documented exception to S3.
+              options: "--dns=192.168.100.242"
 
 
             cache:

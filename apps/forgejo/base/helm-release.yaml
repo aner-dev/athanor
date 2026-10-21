@@ -353,15 +353,18 @@ spec:
           ENABLED: false
         actions:
           ENABLED: true
-          # Actions resolve against THIS instance, not the internet. The
-          # runner pod has no external egress (node-level drop, below Cilium
-          # policy: a no-policy pod fails identically), so every job used to
-          # die in ~1s at its first `uses:` step while the daemon tried to
-          # clone actions/checkout from data.forgejo.org. The mirror lives at
-          # <this URL>/actions/checkout; see docs/guides/ci-runner-images.md.
-          # Changing this pointer cannot break anything that works today:
-          # every short-form `uses:` on this instance is already dead.
-          DEFAULT_ACTIONS_URL: "https://forgejo-forgejo-http.forgejo.svc.cluster.local:3000"
+          # Actions resolve against THIS instance, not the internet: a job could
+          # not reach data.forgejo.org, so every one died at its first short-form
+          # `uses:` step. The mirror lives at <this URL>/actions/checkout; see
+          # docs/guides/ci-runner-images.md. Changing this pointer cannot break
+          # anything that works today: every short-form `uses:` on this instance
+          # is already dead.
+          # The URL is the internal-zone name, NOT the ClusterIP Service FQDN:
+          # job containers run on the host podman outside cluster DNS and cannot
+          # resolve `*.svc.cluster.local` (measured 2026-10-21, NXDOMAIN), while
+          # the internal zone answers. Same reasoning as the runner `--url`
+          # (odd/tasks/ci-checkout-declarative.md, T6/L12).
+          DEFAULT_ACTIONS_URL: "https://forgejo.athanor.local:9443"
           ARTIFACT_RETENTION_DAYS: "30"
           LOG_RETENTION_DAYS: "90"
           LOG_COMPRESSION: "zstd"

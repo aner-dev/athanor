@@ -52,7 +52,8 @@ spec:
               - |
                 # WORKAROUND cilium/cilium#49297 (F2): daemon + job labels use
                 # https/:9443 for as long as Forgejo serves TLS itself for the
-                # passthrough lane. Runner trusts the internal PKI via the
+                # passthrough lane (passthrough, not the L7 listener that returns
+                # 403 — this is why the chosen name is safe here). Runner trusts the internal PKI via the
                 # mounted trust-manager bundle (SSL_CERT_FILE above). Revert
                 # scheme/ports with the F2 order (see odd/tasks/fix-gateway-403.md).
                 #
@@ -67,9 +68,19 @@ spec:
                 # the action is vendored INSIDE this repository (the one repo the
                 # job token can read) instead of living in a separate mirror.
                 export GIT_SSL_CAINFO=/etc/trust-manager/bundles/athanor-homelab-root-ca/ca.crt
+                # --url is not only the daemon's endpoint: act also advertises it
+                # to job containers as the server/clone URL. Job containers run on
+                # the host podman, outside cluster DNS, and resolve only the
+                # internal zone: measured 2026-10-21, `forgejo.athanor.local`
+                # answers and the ClusterIP Service FQDN is NXDOMAIN, so the
+                # checkout died on "Could not resolve host" with every gate job
+                # unfinished. The :9443 lane is TLS PASSTHROUGH (ALPN h2, valid
+                # chain), not an Envoy L7 listener, so the daemon's gRPC keeps a
+                # direct path to Forgejo. See odd/tasks/ci-checkout-declarative.md
+                # (T6, L11, L12).
                 exec forgejo-runner daemon \
                   --config=/prefix/etc/runner/config.yaml \
-                  --url=https://forgejo-forgejo-http.forgejo.svc.cluster.local:3000/ \
+                  --url=https://forgejo.athanor.local:9443/ \
                   --uuid="$(cat /secrets/RUNNER_UUID)" \
                   --token-url=file:///secrets/RUNNER_TOKEN
               # PROBE EXEMPTION (documented, deliberate): this is a headless

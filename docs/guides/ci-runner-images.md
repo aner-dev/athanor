@@ -53,50 +53,63 @@ does not help.
 Consequences:
 
 - `apps/forgejo/base/helm-release.yaml` points `[actions] DEFAULT_ACTIONS_URL` at
-  this instance, so short-form `uses:` resolves in-cluster.
-- The action must exist locally as `actions/checkout` (org `actions`, repo
-  `checkout`, **public**, with **full upstream history**: a squash or a branch-only
-  copy breaks `uses: actions/checkout@<sha>`, which pins an upstream tag commit).
+  this instance, so a short-form `uses:` resolves in-cluster.
+- The action is **vendored inside this repository** at `.forgejo/actions/checkout`
+  and referenced as
+  `uses: forgejo_admin/athanor/.forgejo/actions/checkout@main`. The ref is the
+  branch, never the PR head, so a PR cannot widen its own gate by editing the
+  action it runs — same principle as the branch vocabulary.
 
-**Symptom when the mirror is missing or the base is wrong:** the run dies in
-about 1s. The container is created *and started*, the network is created and torn
-down, and the first job fails at "Checkout". The daemon runs at `log.level: info`
-and prints no step stderr, so diagnose from `podman events` (`exec_died` in the
-same second as `container start`) rather than from the daemon log.
+### Why the action must live in THIS repository
 
-### Two transports the daemon needs, both easy to miss
+`act` authenticates the action clone with its own URL-scoped
+`http.<instance>/.extraHeader`, carrying the **job token**. That token is scoped to
+whichever repository the job is building, and a URL-scoped header overrides any
+credential helper, `.netrc` or PAT — so an action living in a *different*
+repository cannot be cloned on this instance, and no amount of local credentials
+changes that. The failure is explicit once the log level is `debug`:
 
-Pointing the base at this instance is necessary but not sufficient. The clone is
-done by the `git` **binary**, which is not Go and therefore ignores `SSL_CERT_FILE`
-and `REQUESTS_CA_BUNDLE`:
+```text
+git --no-replace-objects --config-env http.https://<host>/.extraHeader=GIT_AUTH_HEADER ls-remote -- …/actions/checkout HEAD
+  remote: User permission denied
+  fatal: unable to access '…/actions/checkout/': The requested URL returned error: 403
+```
+
+Pointing `DEFAULT_ACTIONS_URL` at a *different* host would dodge the header, but
+then resolution depends on whatever lane serves that host — not a property worth
+inheriting. Keeping the action inside `forgejo_admin/athanor` makes the clone a
+clone of the repo the job token is valid for, and leaves exactly one transport to
+configure.
+
+### The one transport the daemon needs
+
+The clone is done by the `git` **binary**, which is not Go and therefore ignores
+`SSL_CERT_FILE` and `REQUESTS_CA_BUNDLE`:
 
 | Requirement | Why | Where it is configured |
 | --- | --- | --- |
 | `GIT_SSL_CAINFO` → trust-manager bundle | `git` only trusts a CA it is told about; otherwise "unable to get local issuer certificate (20)" | runner HelmRelease `args` prologue |
-| git credentials for the mirror | `REQUIRE_SIGNIN_VIEW: true` makes **every** clone require auth, public repos included — `info/refs` answers `401` and git then asks for a username | `~/.netrc` written at container start from the `MIRROR_READ_TOKEN` key of Secret `forgejo-runner` |
 
-The token is a **read-only PAT** (`read:repository`) owned by `forgejo_admin`, held
-in OpenBao as `k8s/forgejo-runner/forgejo-runner.mirror_read_token`. It is not the
-runner registration token and not a registry token: those authenticate a runner
-and push images, and neither can read a repository.
+No credential belongs in the runner: the job token already is the credential.
 
-Diagnosis shortcut — from inside the runner pod, the two failures separate cleanly:
+**Symptom when resolution breaks:** the run dies in about 1s. The container is
+created *and started*, the network is created and torn down, and the first job
+fails at "Checkout". At `log.level: info` the daemon prints no step stderr, so
+either raise the level or reason from `podman events` (`exec_died` in the same
+second as `container start`). A live ConfigMap patch does **not** reach a running
+pod — `subPath` mounts never update and the Helm checksum only changes on a
+render, so restart the pod explicitly before believing a debug log.
 
-```sh
-git ls-remote https://forgejo-forgejo-http.forgejo.svc.cluster.local:3000/actions/checkout
-#   SSL ... unable to get local issuer certificate  -> GIT_SSL_CAINFO missing
-git -c http.sslCAInfo=/etc/trust-manager/bundles/athanor-homelab-root-ca/ca.crt \
-    ls-remote https://forgejo-forgejo-http.forgejo.svc.cluster.local:3000/actions/checkout
-#   could not read Username                          -> TLS fine, credentials missing
-```
-
-Refresh the mirror by pushing upstream refs verbatim — never rewrite its history:
+### Updating the vendored action
 
 ```sh
 git clone --mirror https://github.com/actions/checkout /tmp/acm.git
-git -C /tmp/acm.git push <forgejo-ssh>/actions/checkout.git \
-  '+refs/heads/*:refs/heads/*' '+refs/tags/*:refs/tags/*'
+git -C /tmp/acm.git archive <tag-or-sha> action.yml dist LICENSE \
+  | tar -x -C .forgejo/actions/checkout/
 ```
+
+Record the upstream ref in the comment on each `uses:` line and never hand-edit
+`dist/` — it is the action's own bundle.
 
 ---
 

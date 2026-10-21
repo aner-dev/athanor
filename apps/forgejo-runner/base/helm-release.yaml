@@ -56,18 +56,17 @@ spec:
                 # mounted trust-manager bundle (SSL_CERT_FILE above). Revert
                 # scheme/ports with the F2 order (see odd/tasks/fix-gateway-403.md).
                 #
-                # act clones action repositories with the `git` BINARY, which
-                # does NOT read SSL_CERT_FILE (that is Go-only, and it is what
-                # the two env vars above are for). Without GIT_SSL_CAINFO the
-                # clone dies with "unable to get local issuer certificate".
+                # act clones the action with the `git` BINARY, which does NOT
+                # read SSL_CERT_FILE (that is Go-only, and it is what the two
+                # env vars above are for). Without GIT_SSL_CAINFO the clone dies
+                # with "unable to get local issuer certificate".
+                #
+                # No credential belongs here: act authenticates the action clone
+                # with its own URL-scoped extraHeader carrying the JOB token,
+                # which overrides any credential helper or .netrc. That is why
+                # the action is vendored INSIDE this repository (the one repo the
+                # job token can read) instead of living in a separate mirror.
                 export GIT_SSL_CAINFO=/etc/trust-manager/bundles/athanor-homelab-root-ca/ca.crt
-                # REQUIRE_SIGNIN_VIEW=true makes every git clone require auth on
-                # this instance, so the local actions mirror is cloned with a
-                # read-only PAT. .netrc keeps it out of the URL and out of argv
-                # (argv is world-readable in /proc).
-                umask 077
-                printf 'machine forgejo-forgejo-http.forgejo.svc.cluster.local login forgejo_admin password %s\n' \
-                  "$(cat /secrets/MIRROR_READ_TOKEN)" > "${HOME}/.netrc"
                 exec forgejo-runner daemon \
                   --config=/prefix/etc/runner/config.yaml \
                   --url=https://forgejo-forgejo-http.forgejo.svc.cluster.local:3000/ \

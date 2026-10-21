@@ -31,6 +31,12 @@ Notes:
   `unknown field "spec"`. SKIP (empty placeholder) is a file that declares no
   resources at all — 0 bytes or comments only — i.e. parking, reported and counted
   rather than silently passed.
+- **Both validators carry their own gate step.** `scripts/validate-kustomize.sh` and
+  `scripts/validate-kubeconform.sh` are policy surfaces in their own right (which file is
+  parking, which failure is a placement error, which document is pre- or post-decryption),
+  so each has a fixture harness in `tests/scripts/` that runs as a gate step in the same
+  job, before the validator it guards. A rule regression is named there instead of
+  surfacing as a confusing gate failure.
 - **L3 validates post-SOPS, as Flux applies it.** A SOPS-encrypted manifest carries a
   top-level `sops:` envelope that FluxCD strips during reconcile
   (`spec.decryption.provider: sops`), so `scripts/validate-kubeconform.sh` removes it

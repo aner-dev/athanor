@@ -64,6 +64,32 @@ down, and the first job fails at "Checkout". The daemon runs at `log.level: info
 and prints no step stderr, so diagnose from `podman events` (`exec_died` in the
 same second as `container start`) rather than from the daemon log.
 
+### Two transports the daemon needs, both easy to miss
+
+Pointing the base at this instance is necessary but not sufficient. The clone is
+done by the `git` **binary**, which is not Go and therefore ignores `SSL_CERT_FILE`
+and `REQUESTS_CA_BUNDLE`:
+
+| Requirement | Why | Where it is configured |
+| --- | --- | --- |
+| `GIT_SSL_CAINFO` → trust-manager bundle | `git` only trusts a CA it is told about; otherwise "unable to get local issuer certificate (20)" | runner HelmRelease `args` prologue |
+| git credentials for the mirror | `REQUIRE_SIGNIN_VIEW: true` makes **every** clone require auth, public repos included — `info/refs` answers `401` and git then asks for a username | `~/.netrc` written at container start from the `MIRROR_READ_TOKEN` key of Secret `forgejo-runner` |
+
+The token is a **read-only PAT** (`read:repository`) owned by `forgejo_admin`, held
+in OpenBao as `k8s/forgejo-runner/forgejo-runner.mirror_read_token`. It is not the
+runner registration token and not a registry token: those authenticate a runner
+and push images, and neither can read a repository.
+
+Diagnosis shortcut — from inside the runner pod, the two failures separate cleanly:
+
+```sh
+git ls-remote https://forgejo-forgejo-http.forgejo.svc.cluster.local:3000/actions/checkout
+#   SSL ... unable to get local issuer certificate  -> GIT_SSL_CAINFO missing
+git -c http.sslCAInfo=/etc/trust-manager/bundles/athanor-homelab-root-ca/ca.crt \
+    ls-remote https://forgejo-forgejo-http.forgejo.svc.cluster.local:3000/actions/checkout
+#   could not read Username                          -> TLS fine, credentials missing
+```
+
 Refresh the mirror by pushing upstream refs verbatim — never rewrite its history:
 
 ```sh

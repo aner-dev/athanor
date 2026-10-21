@@ -25,3 +25,21 @@ spec:
           - prometheus
       interval: 15s
       scrapeTimeout: 10s
+      # B3/T4.2: the job label is pinned instead of inherited from the
+      # operator default, so the inventory entry (job `openbao/openbao`) and
+      # the rule that reads it can never drift apart. Every other scrape in
+      # the plane pins its job label the same way.
+      relabelConfigs:
+        - targetLabel: job
+          replacement: openbao/openbao
+          action: replace
+        - sourceLabels: [__meta_kubernetes_pod_name]
+          targetLabel: instance
+          action: replace
+        - sourceLabels: [__meta_kubernetes_namespace]
+          targetLabel: kubernetes_namespace
+          action: replace
+      metricRelabelConfigs:
+        - action: drop
+          sourceLabels: [__name__]
+          regex: "^(go|promhttp|net_http_).*$"

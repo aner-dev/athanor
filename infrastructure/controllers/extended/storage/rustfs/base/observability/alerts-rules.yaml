@@ -16,10 +16,11 @@ spec:
         # 1. Object Storage Process Liveness
         - alert: RustFSDown
           expr: |
-            up{job="rustfs"} == 0
+            up{job="rustfs"} == 0 or absent(up{job="rustfs"})
           for: 2m
           labels:
             severity: critical
+            job: "rustfs"
           annotations:
             summary: "RustFS Object Storage instance is unreachable"
             description: "The RustFS pod in namespace rustfs has been down or unreachable for longer than 2 minutes. Persistent storage access is degraded."

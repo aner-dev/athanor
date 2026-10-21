@@ -18,10 +18,11 @@ spec:
         # Baseline Check
         - alert: LonghornManagerDown
           expr: |
-            up{job="longhorn-backend"} == 0
+            up{job="longhorn-backend"} == 0 or absent(up{job="longhorn-backend"})
           for: 2m
           labels:
             severity: critical
+            job: "longhorn-backend"
           annotations:
             summary: "Longhorn Manager engine is unreachable"
             description: "Longhorn control plane on {{ $labels.instance }} is down. Volume orchestration is suspended."

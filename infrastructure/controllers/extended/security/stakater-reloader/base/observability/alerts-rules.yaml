@@ -16,10 +16,11 @@ spec:
         # Controller Availability Alert
         - alert: ReloaderDown
           expr: |
-            up{job="reloader"} == 0
+            up{job="reloader"} == 0 or absent(up{job="reloader"})
           for: 3m
           labels:
             severity: critical
+            job: "reloader"
           annotations:
             summary: "Stakater Reloader is unreachable"
             description: "The Stakater Reloader controller pod has been down or unreachable for over 3 minutes. ConfigMap/Secret reloads will not trigger."

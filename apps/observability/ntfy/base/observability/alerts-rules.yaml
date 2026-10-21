@@ -16,10 +16,11 @@ spec:
         # Ntfy Application Reachability
         - alert: NtfyDown
           expr: |
-            up{job="ntfy"} == 0
+            up{job="ntfy"} == 0 or absent(up{job="ntfy"})
           for: 2m
           labels:
             severity: critical
+            job: "ntfy"
           annotations:
             summary: "Ntfy service is unreachable"
             description: "Ntfy instance {{ $labels.instance }} has been unresponsive for more than 2 minutes."

@@ -27,8 +27,12 @@
 
 ## Anti-contamination
 
-- **Base = verified `main`**: `git fetch forgejo && git merge-base --is-ancestor main HEAD`
-  logic — rebase onto current `main` before opening. Stacked branches say so explicitly.
+- **Base = verified `main`**: `git fetch forgejo && git merge-base --is-ancestor forgejo/main HEAD`
+  — rebase onto current `main` before opening. Stacked branches say so explicitly. The PR gate
+  now enforces this (`base-integrity` job, ADR-087): `scripts/check-base-integrity.sh --base <ref>`
+  fails on an orphan history, on a branch that does not descend from the base, and on files the
+  merge would delete; `scripts/check-adr.sh --base <ref>` fails on an ADR number the base already
+  allocated. Staleness plus file overlap is reported as a SIGNAL, never a gate.
 - **Diff shows only the current work unit**: treat a polluted diff as a base bug —
   retarget or rebase until only this unit appears.
 - **One work unit per PR** (`gentle-ai-work-unit-commits`): tests and docs travel with

@@ -1,0 +1,126 @@
+#!/bin/bash
+set -euo pipefail
+
+# Validate the shape of an ODD feature document against the harness contract.
+#
+# The shape is defined by the harness, not by this repo:
+#   <gentle-pi>/assets/orchestrator-memory.md § Organic feature continuity
+# This script asserts the harness's four parts (header, Specs, Tasks, Log) plus
+# ONE repo rule (S6): a task marked done must cite its handoff envelope in the
+# Log. That rule is what makes the close-out obligation unforgettable WITHOUT
+# repeating a paragraph inside every plan. See
+# docs/conventions/odd-plan-standard.md.
+#
+# Usage:
+#   scripts/check-odd-plan.sh [file...]
+#   No args = every odd/tasks/*.md.
+#
+# POSIX-ish bash + grep/awk only: no mise, node or python, because the repo's
+# git hooks must not depend on the toolchain.
+
+FILES=("$@")
+if [ "${#FILES[@]}" -eq 0 ]; then
+  shopt -s nullglob
+  FILES=(odd/tasks/*.md)
+  shopt -u nullglob
+fi
+
+if [ "${#FILES[@]}" -eq 0 ]; then
+  echo "check-odd-plan: no plan files found (looked for odd/tasks/*.md)."
+  exit 1
+fi
+
+# Body of a '## <name>' section; the heading is matched as a prefix so that
+# '## Specs (verbatim, user)' still counts.
+section() { # $1 = section name, $2 = file
+  awk -v h="^## $1" 'BEGIN{s=0} $0 ~ h {s=1; next} /^## /{s=0} s' "$2"
+}
+
+PASS=0
+FAIL=0
+FAILED=()
+
+for f in "${FILES[@]}"; do
+  if [ ! -f "$f" ]; then
+    printf 'FAIL %s\n  - file does not exist\n' "$f"
+    FAIL=$((FAIL + 1)); FAILED+=("$f"); continue
+  fi
+
+  ERRS=()
+
+  # 1. Header: at least three lines before the first '## ', naming a branch.
+  HL=$(awk '/^## /{exit} {n++} END{print n+0}' "$f")
+  if [ "$HL" -lt 3 ]; then
+    ERRS+=("header: ${HL} line(s) before the first '## ' heading (need at least 3)")
+  fi
+  if ! head -n "$HL" "$f" | grep -q 'Branch `'; then
+    ERRS+=("header: no branch line (expected 'Branch \`<type>/<slug>\`')")
+  fi
+
+  # 2. Specs: section present, with at least one numbered requirement.
+  SPECS="$(section Specs "$f")"
+  if [ -z "$SPECS" ]; then
+    ERRS+=("missing '## Specs' section")
+  elif ! printf '%s\n' "$SPECS" | grep -qE '^- \*\*S#?[0-9]+'; then
+    ERRS+=("'## Specs' has no numbered requirement (expected '- **S1** ...' or '- **S#1** ...')")
+  fi
+
+  # 3. Tasks: section present; every task line carries an ID, an S# link and a route.
+  TASKS="$(section Tasks "$f")"
+  if [ -z "$TASKS" ]; then
+    ERRS+=("missing '## Tasks' section")
+  else
+    while IFS= read -r line; do
+      case "$line" in
+        "- T"*) ;;
+        *) continue ;;
+      esac
+      id="$(printf '%s' "$line" | sed -nE 's/^- (T[0-9]+).*/\1/p')"
+      printf '%s\n' "$line" | grep -qE 'S#?[0-9]+' || ERRS+=("task ${id:-?}: no linked S# (expected 'S1' or 'S#1')")
+      printf '%s\n' "$line" | grep -q 'Route:' || ERRS+=("task ${id:-?}: no 'Route:' marker")
+    done <<< "$TASKS"
+  fi
+
+  # 4. Log: section present, with an L1 entry holding the verbatim request.
+  LOG="$(section Log "$f")"
+  if [ -z "$LOG" ]; then
+    ERRS+=("missing '## Log' section")
+  elif ! printf '%s\n' "$LOG" | grep -qE '^- L1([^0-9]|$)'; then
+    ERRS+=("'## Log' has no L1 entry (the user's original request, verbatim)")
+  fi
+
+  # 5. S6: every task marked [x] cites its handoff envelope in a Log entry.
+  # The task ID is matched with a word boundary so T1 does not match T11.
+  if [ -n "$TASKS" ] && [ -n "$LOG" ]; then
+    while IFS= read -r line; do
+      case "$line" in
+        "- T"*"[x]"*) ;;
+        *) continue ;;
+      esac
+      id="$(printf '%s' "$line" | sed -nE 's/^- (T[0-9]+).*/\1/p')"
+      [ -n "$id" ] || continue
+      if ! printf '%s\n' "$LOG" | awk -v id="$id" '
+            /^- L/ && index($0, "handoff/") > 0 && $0 ~ ("(^|[^A-Za-z0-9])" id "([^0-9]|$)") { found = 1 }
+            END { exit !found }
+          '; then
+        ERRS+=("task ${id} is marked [x] but no '## Log' entry cites its handoff envelope (odd/<feature>/handoff/<phase>) together with ${id}")
+      fi
+    done <<< "$TASKS"
+  fi
+
+  if [ "${#ERRS[@]}" -eq 0 ]; then
+    printf 'PASS %s\n' "$f"
+    PASS=$((PASS + 1))
+  else
+    printf 'FAIL %s\n' "$f"
+    for e in "${ERRS[@]}"; do printf '  - %s\n' "$e"; done
+    FAIL=$((FAIL + 1)); FAILED+=("$f")
+  fi
+done
+
+echo "check-odd-plan: PASS ${PASS} | FAIL ${FAIL}"
+if [ "$FAIL" -gt 0 ]; then
+  printf 'failing plan(s): %s\n' "${FAILED[*]}" >&2
+  exit 1
+fi
+exit 0

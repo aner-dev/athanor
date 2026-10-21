@@ -38,6 +38,42 @@ see `odd/tasks/ci-image-node.md`).
 
 ---
 
+## Actions resolve locally — this pod has no internet egress
+
+`uses:` fetches action **source code**, not an image. The runner daemon clones
+`<DEFAULT_ACTIONS_URL>/<owner>/<repo>` **before** the job container runs a single
+step, so a dead base URL kills the job while the container itself started fine.
+
+This pod cannot reach the public internet, and the drop is **node-level, below
+Cilium policy**: a pod with no CNP at all fails identically to one carrying an
+explicit `toFQDNs` allow for `data.forgejo.org`, and it fails even against a raw
+IP (so DNS and FQDN learning are not involved). Adding a policy rule therefore
+does not help.
+
+Consequences:
+
+- `apps/forgejo/base/helm-release.yaml` points `[actions] DEFAULT_ACTIONS_URL` at
+  this instance, so short-form `uses:` resolves in-cluster.
+- The action must exist locally as `actions/checkout` (org `actions`, repo
+  `checkout`, **public**, with **full upstream history**: a squash or a branch-only
+  copy breaks `uses: actions/checkout@<sha>`, which pins an upstream tag commit).
+
+**Symptom when the mirror is missing or the base is wrong:** the run dies in
+about 1s. The container is created *and started*, the network is created and torn
+down, and the first job fails at "Checkout". The daemon runs at `log.level: info`
+and prints no step stderr, so diagnose from `podman events` (`exec_died` in the
+same second as `container start`) rather than from the daemon log.
+
+Refresh the mirror by pushing upstream refs verbatim — never rewrite its history:
+
+```sh
+git clone --mirror https://github.com/actions/checkout /tmp/acm.git
+git -C /tmp/acm.git push <forgejo-ssh>/actions/checkout.git \
+  '+refs/heads/*:refs/heads/*' '+refs/tags/*:refs/tags/*'
+```
+
+---
+
 ## debian-slim — the default engine
 
 **Upstream:** `docker.io/library/debian:bookworm-slim` (~80 MB). **Libc:** glibc.

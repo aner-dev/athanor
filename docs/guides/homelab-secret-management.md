@@ -354,7 +354,7 @@ additive-only (§8), it never renames and never deletes. Renaming used to mean r
 credential at the provider — a ceremony for a change of *name*. The adopt alias separates the two:
 it copies the live value from the legacy spelling to the canonical one, once, without touching
 material. The normative text is convention §7; the decision is
-[ADR-090](../adr/090-openbao-adopt-alias-without-rotation.md).
+[ADR-095](../adr/095-openbao-adopt-alias-without-rotation.md).
 
 This repository currently declares three pending migrations:
 

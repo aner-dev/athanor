@@ -108,7 +108,7 @@ Start with [README](README.md), then [ADR-053](053-adr-lifecycle-standard.md) + 
 | [070](070-trust-manager-bundle-distribution-internal-ca-trust.md) | Trust Manager Bundle Distribution for Internal CA Trust | Proposed | Automates CA distribution to Forgejo Runner via trust-manager Bundle |
 | [080](080-agent-observer-read-only-access.md) | Read-Only Observer Identity for AI Agents | Proposed | Eyes-without-hands RBAC; per-session bound tokens |
 | [088](088-secret-payload-contract.md) | Secret Payload Contract | Accepted | Supersedes ADR-018, ADR-048; partially supersedes ADR-035 (split-by-responsibility survives) |
-| [090](090-openbao-adopt-alias-without-rotation.md) | Adopt Alias Without Rotation | Accepted | Amends ADR-088's generator vocabulary with `adopt:<OLD>`; supersedes nothing |
+| [095](095-openbao-adopt-alias-without-rotation.md) | Adopt Alias Without Rotation | Accepted | Amends ADR-088's generator vocabulary with `adopt:<OLD>`; supersedes nothing |
 
 ## Observability
 
@@ -166,7 +166,7 @@ Related-only chains (explicitly non-superseding, both/all sides stay live):
 - `033 ↔ 039 ↔ 059`: ADR-033 (lifecycle/backup axis) and ADR-039 (topology/storage axis) linked by mutual `Related ADRs`; ADR-059 reconciles without superseding. All three agree both stay `Accepted` (059 itself `Proposed` until accepted).
 - `016 ↔ 051 ↔ 060` (plus `024` context): ADR-016 (distributed model) specialized per workload type by ADR-051; ADR-060 records the refinement verdict. All links `Related` only; 016 and 051 stay `Accepted`. One-way `051 → 042` reference (telemetry scraping background) has no back-link; tracked as residual debt.
 - `050 ↔ 083`: ADR-083 (node-local consumption via ClusterIP) **reaffirms** ADR-050 instead of superseding it — the LoadBalancer/VIP exposure model stays load-bearing, and 083 adds its host-netns corollary plus the hostNetwork-mode rejection. ADR-050 carries no back-link yet: residual debt of the same kind as `051 → 042` above.
-- `088 ↔ 090`: ADR-090 (adopt alias) **amends** ADR-088's generator vocabulary by adding `adopt:<OLD>` without superseding it — the payload contract's Decision stays authoritative and both records stay `Accepted`.
+- `088 ↔ 095`: ADR-095 (adopt alias) **amends** ADR-088's generator vocabulary by adding `adopt:<OLD>` without superseding it — the payload contract's Decision stays authoritative and both records stay `Accepted`.
 
 ## Deprecated records
 

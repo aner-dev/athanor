@@ -1,4 +1,4 @@
-# ADR-090: Adopt Alias Without Rotation
+# ADR-095: Adopt Alias Without Rotation
 
 - **Status:** Accepted
 - **Date:** 2026-10-21

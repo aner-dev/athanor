@@ -353,7 +353,15 @@ spec:
           ENABLED: false
         actions:
           ENABLED: true
-          DEFAULT_ACTIONS_URL: "https://data.forgejo.org"
+          # Actions resolve against THIS instance, not the internet. The
+          # runner pod has no external egress (node-level drop, below Cilium
+          # policy: a no-policy pod fails identically), so every job used to
+          # die in ~1s at its first `uses:` step while the daemon tried to
+          # clone actions/checkout from data.forgejo.org. The mirror lives at
+          # <this URL>/actions/checkout; see docs/guides/ci-runner-images.md.
+          # Changing this pointer cannot break anything that works today:
+          # every short-form `uses:` on this instance is already dead.
+          DEFAULT_ACTIONS_URL: "https://forgejo-forgejo-http.forgejo.svc.cluster.local:3000"
           ARTIFACT_RETENTION_DAYS: "30"
           LOG_RETENTION_DAYS: "90"
           LOG_COMPRESSION: "zstd"

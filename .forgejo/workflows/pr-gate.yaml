@@ -32,7 +32,7 @@ jobs:
     runs-on: debian-slim
     steps:
       - name: Checkout base for vocabulary
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        uses: forgejo_admin/athanor/.forgejo/actions/checkout@main # vendored v4.4.0 (11d5960a...)
         with:
           # The vocabulary is read from the BASE ref, never the PR head: a PR
           # must not widen its own gate by amending the table in its diff.
@@ -84,7 +84,7 @@ jobs:
     runs-on: debian-slim
     steps:
       - name: Checkout PR head with full history
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        uses: forgejo_admin/athanor/.forgejo/actions/checkout@main # vendored v4.4.0 (11d5960a...)
         with:
           # Full history, not a shallow clone: their ancestry and tree checks
           # are only meaningful against real history (ADR-087).
@@ -136,7 +136,7 @@ jobs:
     runs-on: debian-slim
     steps:
       - name: Checkout
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        uses: forgejo_admin/athanor/.forgejo/actions/checkout@main # vendored v4.4.0 (11d5960a...)
         with:
           persist-credentials: false
 
@@ -164,7 +164,7 @@ jobs:
     runs-on: debian-slim
     steps:
       - name: Checkout
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        uses: forgejo_admin/athanor/.forgejo/actions/checkout@main # vendored v4.4.0 (11d5960a...)
         with:
           persist-credentials: false
 
@@ -184,7 +184,7 @@ jobs:
     runs-on: debian-slim
     steps:
       - name: Checkout
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        uses: forgejo_admin/athanor/.forgejo/actions/checkout@main # vendored v4.4.0 (11d5960a...)
         with:
           fetch-depth: 0
           persist-credentials: false
@@ -219,7 +219,7 @@ jobs:
     runs-on: debian-slim
     steps:
       - name: Checkout
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        uses: forgejo_admin/athanor/.forgejo/actions/checkout@main # vendored v4.4.0 (11d5960a...)
         with:
           persist-credentials: false
 
@@ -246,7 +246,7 @@ jobs:
     runs-on: debian-slim
     steps:
       - name: Checkout
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        uses: forgejo_admin/athanor/.forgejo/actions/checkout@main # vendored v4.4.0 (11d5960a...)
         with:
           persist-credentials: false
 

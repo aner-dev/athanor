@@ -74,9 +74,10 @@ run_script() { # fixture-root
 PASS_SUMMARY="PASS: 1 overlays | SKIP (build): 0 | SKIP (empty): 0"
 FAIL_SUMMARY="FAIL overlays: 1 | PASS overlays: 0 | SKIP (build): 0 | SKIP (empty): 0"
 
-# Shared body for case a/c fixtures: a valid Secret plus the SOPS envelope.
-write_sops_secret() { # file, body
-  cat >"$1" <<YAML
+# Shared body for case a/b/c/e fixtures: a valid Secret plus the SOPS envelope.
+# Emits to stdout so a case can embed it in a multi-document stream.
+sops_secret() { # body
+  cat <<YAML
 apiVersion: v1
 kind: Secret
 metadata:
@@ -84,7 +85,7 @@ metadata:
   namespace: default
 type: Opaque
 stringData:
-$2
+$1
 sops:
   age:
     - recipient: age1q7jd7racnk2j9jpktgkvlvgyz2mdll424dd0prlzzc65q97lzsvqv9q74l
@@ -97,6 +98,10 @@ sops:
   mac: ENC[AES256_GCM,data:cGxhY2Vob2xkZXI=,iv:cGxhY2Vob2xkZXI=,tag:cGxhY2Vob2xkZXI=,type:str]
   version: 3.8.1
 YAML
+}
+
+write_sops_secret() { # file, body
+  sops_secret "$2" >"$1"
 }
 
 # --- (a) SOPS-wrapped Secret -> PASS (envelope stripped, doc validated) ---
@@ -171,6 +176,57 @@ run_script "$root"
 assert_eq "exit code" 0 "$RC"
 assert_contains "pass summary" "$PASS_SUMMARY" "$OUT"
 assert_not_contains "not a failure" "FAIL overlays:" "$OUT"
+case_end
+
+# --- (e) the strip must not swallow the rest of the stream --------------
+# An independent verifier asked for this case: a valid SOPS-wrapped Secret
+# followed by a genuinely invalid document in the same stream. The removal is
+# indentation-bounded and must stop at `---`, so the second document is still
+# validated and still fails.
+#
+# The names matter. kustomize sorts rendered documents, so the SOPS document
+# must sort FIRST for the case to mean anything: with `zzz` before `aaa` the
+# envelope lands last, a swallow mutation would drop nothing, and the case
+# would pass against broken code (observed while writing it).
+case_start "e) strip does not swallow the next document in the stream"
+root="$TMP_ROOT/e"; dir="$root/multidoc"
+mkdir -p "$dir"
+{ echo 'apiVersion: kustomize.config.k8s.io/v1beta1'; echo 'kind: Kustomization'; echo 'resources:'; echo '  - bundle.yaml'; } >"$dir/kustomization.yaml"
+cat >"$dir/bundle.yaml" <<'YAML'
+apiVersion: v1
+kind: Secret
+metadata:
+  name: aaa-sops-first
+  namespace: default
+type: Opaque
+stringData:
+  T: ENC[AES256_GCM,data:cGxhY2Vob2xkZXI=,type:str]
+sops:
+  age:
+    - recipient: age1q7jd7racnk2j9jpktgkvlvgyz2mdll424dd0prlzzc65q97lzsvqv9q74l
+      enc: |
+        -----BEGIN AGE ENCRYPTED FILE-----
+        cGxhY2Vob2xkZXItY2lwaGVydGV4dC1uZXZlci1kZWNyeXB0ZWQ=
+        -----END AGE ENCRYPTED FILE-----
+  encrypted_regex: ^(data|stringData)$
+  version: 3.8.1
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: zzz-after-the-envelope
+  namespace: default
+type: Opaque
+stringData:
+  token: plaintext-placeholder
+bogus: true
+YAML
+run_script "$root"
+assert_eq "exit code" 1 "$RC"
+assert_contains "bundle failed" "Bundle FAILED — attributing per overlay:" "$OUT"
+assert_contains "second document still validated" "additional properties 'bogus' not allowed" "$OUT"
+assert_not_contains "envelope is gone" "additional properties 'sops' not allowed" "$OUT"
+assert_contains "fail summary" "$FAIL_SUMMARY" "$OUT"
 case_end
 
 echo "---"

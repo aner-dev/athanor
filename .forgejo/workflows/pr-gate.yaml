@@ -12,12 +12,23 @@ on:
 permissions:
   contents: read
 
+# Sentinel at WORKFLOW level, not only in step shells. Every `uses:` action is
+# invoked as `node …/dist/index.js`, and `node` is a mise shim in the CI image
+# (/opt/mise/shims precedes /usr/bin). Once checkout has populated the
+# workspace, that shim parses mise.toml, whose TF_VAR template reads the
+# operator's age key unless ATHANOR_CI_GATE=1; the step's own `export` cannot
+# help because it belongs to a different shell. Measured 2026-10-21: every job
+# succeeded and then failed at `Post Checkout` with "failed to parse template"
+# and exit 1. See odd/tasks/ci-checkout-declarative.md (T8, L13).
+env:
+  ATHANOR_CI_GATE: "1"
+
 # Runner: debian-slim (default CI engine per docs/guides/ci-runner-images.md).
 # apps/forgejo-runner/base/helm-release.yaml maps debian-slim to the athanor
 # debian-runner image (node 20 + mise + gate toolchain baked in).
 # Toolchain via mise (docs/conventions/ci-workflow-standard.md): every mise step
-# exports ATHANOR_CI_GATE=1 first (step shells are isolated; the sentinel keeps
-# mise.toml [env] off workstation key material), then `mise trust` once and
+# also exports ATHANOR_CI_GATE=1 first (step shells are isolated; the sentinel
+# keeps mise.toml [env] off workstation key material), then `mise trust` once and
 # `mise install --locked <gate tools>` (scoped list, never bare: bare would also
 # resolve dev-only and baked-global tools). Scripts run via `mise exec --`.
 # No flux diff, no kubeconfig, no cluster access in any job — L6 never runs in CI.

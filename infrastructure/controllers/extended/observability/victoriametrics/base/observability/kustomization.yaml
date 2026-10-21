@@ -18,6 +18,15 @@ resources:
   # RULES
   - rules/llm-usage-rules.yaml
   - rules/victoriametrics-self-rule.yaml
+  # B5/T4.2: the substrate, synthetic-probe and plane-coverage rule files
+  # close the inventory coverage (C5 in scripts/check-vmrules.sh): every
+  # REQUIRED job in tests/observability/expected-targets.yaml now has a
+  # down rule with the absent() arm.
+  - rules/platform-substrate-rule.yaml
+  - rules/synthetic-probe-rule.yaml
+  - rules/plane-coverage-rule.yaml
+  # ADR-092 §4: the always-firing watchdog. Its ABSENCE is the signal.
+  - rules/heartbeat-watchdog-rule.yaml
 
   # SCRAPES
   # B3/T3.4: the kubelet (x4) and control-plane (apiserver, coredns,

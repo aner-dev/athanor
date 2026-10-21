@@ -3,6 +3,11 @@ kind: VMAlertmanagerConfig
 metadata:
   name: ntfy-channel-routing
   namespace: victoriametrics
+  labels:
+    # B6/T4.4: the VMAlertmanager merges only the configs that carry this
+    # label (selectAllByDefault: false). Without it this routing table would
+    # not be loaded at all.
+    athenor.io/config: "true"
 spec:
   route:
     receiver: "ntfy-system" # Default fallback
@@ -11,6 +16,20 @@ spec:
     group_interval: "5m"
     repeat_interval: "12h"
     routes:
+      # Route 0: the watchdog (ADR-092 §4). Matched by its own label, NOT by
+      # severity: the always-firing heartbeat must not share a receiver with
+      # real alerts, because a receiver that fires constantly is a receiver
+      # people mute - and a muted receiver cannot be a witness.
+      # It keeps its own receiver with a 24h repeat: one pulse a day is
+      # enough to prove the pipeline is alive, and not enough to train
+      # anyone to ignore the channel.
+      - receiver: "heartbeat-sink"
+        matchers:
+          - watchdog = "true"
+        group_wait: "1m"
+        group_interval: "5m"
+        repeat_interval: "24h"
+
       # Route 1: Critical System & Storage Failures
       - receiver: "ntfy-critical"
         matchers:
@@ -27,6 +46,26 @@ spec:
           - alertgroup = apps
 
   receivers:
+    # The watchdog receiver (ADR-092 §4). It is deliberately separate from
+    # the real-alert receivers: a heartbeat that shares a channel with
+    # outages is a heartbeat that gets muted.
+    #
+    # DEVICION from the ADR's own wording, recorded in
+    # odd/tasks/victoriametrics-foundation.md: the ADR asks for a dedicated
+    # `athanor-heartbeat` TOPIC, and a new topic needs an ACL entry in the
+    # SOPS-encrypted `ntfy-server-auth` Secret (NTFY_AUTH_ACCESS) - a
+    # secret edit the repository cannot make. Until that edit lands, the
+    # heartbeat posts to the system topic under its own title, priority and
+    # tag. The upgrade is one ACL line plus one URL.
+    - name: "heartbeat-sink"
+      webhook_configs:
+        - url: "http://ntfy.ntfy.svc.cluster.local:8080/athanor-system?priority=1&tags=heartbeat&title=HEARTBEAT:%20metrics%20pipeline%20alive"
+          send_resolved: false
+          http_config:
+            bearer_token_secret:
+              name: ntfy-webhook-auth
+              key: token
+
     - name: "ntfy-critical"
       webhook_configs:
         - url: "http://ntfy.ntfy.svc.cluster.local:8080/athanor-critical?priority=5&tags=rotating_light,fire&title=CRITICAL:%20Athanor%20System%20Alert"

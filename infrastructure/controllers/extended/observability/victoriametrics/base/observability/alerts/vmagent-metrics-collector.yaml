@@ -87,7 +87,13 @@ spec:
       cpu: "300m"
       memory: "384Mi"
 
-  # SCHEDULING PRIORITY (B7/T0.3)
-  priorityClassName: infra-foundation
+  # SCHEDULING PRIORITY (B7/T0.3, amended 2026-10-21 by R10)
+  # infra-operations, not infra-foundation: that class' own description names
+  # VictoriaMetrics, and it is the repo pattern for a plane's satellite
+  # components (node-exporter, blackbox-exporter, kube-state-metrics), leaving
+  # infra-foundation for the plane's engine (the operator itself). It also
+  # keeps the metrics plane BELOW Longhorn (infra-storage, 950M) instead of
+  # letting a metrics DB preempt the storage data path.
+  priorityClassName: infra-operations
 
   replicaCount: 1

@@ -55,9 +55,15 @@ spec:
   #TODO: recap & study this snapshot logic
 
   # --- SCHEDULING PRIORITY ---
-  # B7/T0.3: the plane must not be evicted by a BestEffort neighbour.
-  # infra-foundation is the repo-wide PriorityClass for cluster foundations.
-  priorityClassName: infra-foundation
+  # B7/T0.3, amended 2026-10-21 by R10: infra-operations, not infra-foundation.
+  # infra-operations' own description names VictoriaMetrics, and it is the repo
+  # pattern for a plane's satellite components (node-exporter,
+  # blackbox-exporter, kube-state-metrics), leaving infra-foundation for the
+  # plane's engine (the operator itself). It also keeps the metrics DB BELOW
+  # Longhorn (infra-storage, 950M) instead of letting it preempt the storage
+  # data path. What keeps this pod alive is the memory request below, not the
+  # class value: see the eviction note in RESOURCE MANAGEMENT.
+  priorityClassName: infra-operations
 
   # --- RESOURCE MANAGEMENT ---
   # The metrics DB is the cluster's only TSDB: a 128Mi limit OOM-killed it

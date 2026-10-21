@@ -72,7 +72,7 @@ secret values, any `kubectl apply` of hand-edited manifests (Flux reconciles `ma
 | B4 | Mandatory inventory `tests/observability/expected-targets.yaml`; absent job = FAIL. KSM is mandatory and in scope. | 15/24 jobs at `0/0` |
 | B5 | Absence semantics `up{job=X} == 0 or absent(up{job=X})` + always-firing watchdog + out-of-cluster heartbeat check. | 10 days of silence |
 | B6 | Label-scoped selection, `selectAllByDefault: false` for VMAlert rules and Alertmanager configs. | ambiguous selector semantics |
-| B7 | Sizing/priority/cardinality budget (table in T0.3, T5.1). | vmalert BestEffort, no priority anywhere |
+| B7 | Sizing/priority/cardinality budget (table in T0.3, T5.1). **Amended 2026-10-21 (R10):** the class is `infra-operations`, not `infra-foundation` - the original choice was never a separate decision (B7 decided that the plane gets sizing and priority, not which class), no ADR governs PriorityClasses, and `infra-operations`' own description already names VictoriaMetrics. `infra-foundation` stays for the plane's engine (the operator's HelmRelease). | vmalert without explicit resources, no priority anywhere |
 | B8 | Backup daily, RPO 24h, S3 config file, last-success alert, restore drill. | backup failing on missing key |
 | B9 | Grafana stays gated behind a green plane. | `apps/kustomization.yaml:31` |
 | B10 | ADR-024 is **refined by supersession**, not rewritten: three namespaces stay (engine, blackbox, node-exporter privileged), zones corrected. **No workload moves.** | ns zone `infra` vs pod zone `observability` |
@@ -118,33 +118,47 @@ the file set).
   **NOTE (review 2026-10-21):** the plan originally said "cherry-pick
   `6d2cca42`". That commit exists in the repo but is NOT an ancestor of this
   branch; `f56ca339` carries a byte-identical manifest diff
-  (`git diff 6d2cca42 f56ca339 -- '*.yaml'` is empty). The two lineages
-  differ only in the plan doc and in `odd/tasks/worktree-remote-hygiene.md`,
-  which `6d2cca42` deleted and this branch still carries.
+  (`git diff 6d2cca42 f56ca339 -- '*.yaml'` is empty). The lineages differ in
+  **five** files, not one
+  (`git diff --name-status 6d2cca42 f56ca339`: `M AGENTS.md`,
+  `M docs/conventions/llm-usage-tracking.md`, `D odd/tasks/llm-usage-observability.md`,
+  `A odd/tasks/victoriametrics-foundation.md`, `D odd/tasks/worktree-remote-hygiene.md`).
+  Direction check: `6d2cca42` **has** `odd/tasks/worktree-remote-hygiene.md`
+  and this branch does **not** (`git cat-file -e HEAD:...` fails) - an earlier
+  revision of this note stated it backwards (R8).
 
 - [ ] **T0.2** Fix the vmalert write path — confirm `remoteWrite.url` is the base URL without
-  `/api/v1/write` (the operator appends it). Evidence for the defect: live log
+  `/api/v1/write` (**vmalert** appends `/api/v1/write` itself; the operator passes
+  `spec.remoteWrite.url` verbatim, which is why the same field keeps its full path on
+  VMAgent). Evidence for the defect: live log
   `requestURI: /api/v1/write/api/v1/write; unsupported path requested`.
   **Done:** live vmalert logs show no 4xx on write for 10 min after reconcile.
 
 - [ ] **T0.3** Right-size and prioritize the plane (B7):
   `vmsingle` req 500m/512Mi lim 1000m/2Gi (T0.1 already sets it — verify);
   `vmagent` req 300m/384Mi lim 1000m/1Gi;
-  `vmalert` req 100m/128Mi lim 500m/512Mi (today it has NO resources — BestEffort);
+  `vmalert` req 100m/**256Mi** lim 500m/512Mi;
   `vmalertmanager` — inspect live, then set requests/limits.
-  `priorityClassName: infra-foundation` on all four.
+  `priorityClassName` on all four (the class itself is amended in B7 below; round 2
+  moved it from `infra-foundation` to `infra-operations`, see R10).
   **Checks:** kustomize + kubeconform; live pods show `Burstable`/`Guaranteed` and the priority.
-  **Done:** no BestEffort pod left in the plane; VMSingle not OOMKilled for 30 min.
+  **Done:** no BestEffort pod **among the four plane components**; VMSingle not OOMKilled for 30 min.
+  (`vm-backup-athanor` is BestEffort and stays so until T5.2's slice lands its own
+  resources - it is outside this criterion, see R13.)
   **NOTE (review 2026-10-21):** `spec.priorityClassName` is NOT visible to
   `kubectl explain` on these CRDs - the installed CRD declares
   `spec` as `x-kubernetes-preserve-unknown-fields` (schemaless), so `explain`
   answers "field does not exist" for a field the operator DOES read
-  (`CommonAppsParams.PriorityClassName`, operator v0.73.0). The priority is
-  therefore not statically provable from the CR: the acceptance proof is the
-  POD spec after the merge -
-  `kubectl -n victoriametrics get pod -l app.kubernetes.io/name=vmsingle -o
-  jsonpath='{.items[0].spec.priorityClassName}'` must return
-  `infra-foundation`.
+  (`CommonAppsParams.PriorityClassName`, operator v0.73.1 - re-verified on the
+  deployed image, and `VMAlertmanagerSpec` embeds `CommonAppsParams`, so all four
+  kinds read it). The priority is therefore not statically provable from the CR:
+  the acceptance proof is the POD spec after the merge -
+  `kubectl -n victoriametrics get pod -l app.kubernetes.io/name=vmsingle -o jsonpath='{.items[0].spec.priorityClassName}'`
+  must return the configured class.
+  **NOTE 2 (round 2):** the CR declaring no `resources` does NOT mean the pod has none.
+  The operator injects defaults: the live vmalert pod already ran
+  `50m/200Mi -> 200m/500Mi` at QoS `Burstable`, not `BestEffort`. Audit sizing on the
+  POD, never on the CR (R6).
 
 - [ ] **T0.4** Live assertion gate for T0: VMSingle `Running`, restart count stable, `up{job=~"vmsingle.*"} == 1`,
   `vm_persistentqueue_bytes_pending` not growing over 10 min.
@@ -446,14 +460,18 @@ fresh session, human review, per the repo rule) still stands.
 so there is no native receipt review either: the delivery of this branch
 is `disabled/unmanaged`, not approved.
 
-**Verdict: 0 CRITICAL, 0 MAJOR, 2 MINOR (both fixed in `204a98d6`), 1 SUGGESTION (open).**
+**Verdict round 1: 0 CRITICAL, 0 MAJOR, 2 MINOR (both fixed in `ae98eb95`), 1 SUGGESTION (open).**
+
+Round 2 (2026-10-21, second pass over the same slice after the sync with
+`forgejo/main`) added **R5-R13** below. Net verdict for the slice:
+**0 CRITICAL, 0 MAJOR, 5 MINOR, 4 SUGGESTION**.
 
 | # | Severity | Finding | Disposition |
 |---|---|---|---|
-| R1 | MINOR | the vmsingle sizing comments cited CPU percentages computed against 8 cores (6.25% / 12.5%); the node has 12 (real: 4.17% / 8.33%). The VALUES were always right (the Mediano/Grande tiers of `docs/conventions/hardware-limits.md`). | FIXED `204a98d6` - the comment now cites the tiers |
-| R2 | MINOR | the plan said "cherry-pick `6d2cca42`"; that commit is not an ancestor of the branch and the real fix is `f56ca339` (byte-identical manifest diff). The divergence (`odd/tasks/worktree-remote-hygiene.md`) was invisible. | FIXED `204a98d6` - the plan names the real commit and the divergence |
-| R3 | SUGGESTION | cluster CPU LIMITS are already at 168% (20250m of 12000m); this slice adds +3000m. Normal for k8s, but the plane is the thing that must not be evicted, and its protection is requests (+1000m -> ~45%) plus the priority - which is the field nobody can see statically (R4). Worth a line in the plan so a future reader knows where the plane's protection actually comes from. | OPEN - cosmetic, no value changed |
-| R4 | (info) | `spec.priorityClassName` answers "field does not exist" on `kubectl explain` for all four CRDs - the installed CRD is SCHEMALESS (`spec` is `x-kubernetes-preserve-unknown-fields`). The field IS supported: operator v0.73.0's `CommonAppsParams` declares `PriorityClassName` (VictoriaMetrics/operator v0.73.0, `api/operator/v1beta1/vmextra_types.go`). So the slice is right, and the acceptance proof must be the POD spec, not the CR. | recorded in T0.3 |
+| R1 | MINOR | the vmsingle sizing comments cited CPU percentages computed against 8 cores (6.25% / 12.5%); the node has 12 (real: 4.17% / 8.33%). The VALUES were always right (the Mediano/Grande tiers of `docs/conventions/hardware-limits.md`). | FIXED `ae98eb95` - **SUPERSEDED by R5**: the premise was wrong and the replacement citation is inexact |
+| R2 | MINOR | the plan said "cherry-pick `6d2cca42`"; that commit is not an ancestor of the branch and the real fix is `f56ca339` (byte-identical manifest diff). The divergence (`odd/tasks/worktree-remote-hygiene.md`) was invisible. | FIXED `ae98eb95` for the commit identity; the divergence paragraph was inexact and is fixed by R8 |
+| R3 | SUGGESTION | cluster CPU LIMITS are already at 168% (20250m of 12000m); `iptables`-level overcommit is normal, but the plane is the thing that must not be evicted, so a future reader should know where its protection actually comes from. | FIXED by R11 (measured numbers) |
+| R4 | (info) | `spec.priorityClassName` answers "field does not exist" on `kubectl explain` for all four CRDs - the installed CRD is SCHEMALESS (`spec` is `x-kubernetes-preserve-unknown-fields`). The field IS supported: operator v0.73.1's `CommonAppsParams` declares `PriorityClassName` (VictoriaMetrics/operator v0.73.1, `api/operator/v1beta1/vmextra_types.go`), and `VMAlertmanagerSpec` embeds `CommonAppsParams`. So the slice is right, and the acceptance proof must be the POD spec, not the CR. | recorded in T0.3; version corrected by R12 |
 
 **What the review PROVED (evidence, not assertion):**
 
@@ -492,6 +510,40 @@ is `disabled/unmanaged`, not approved.
   overlays (keda `config.yaml`, Flux CRs carrying `spec:`, SOPS secrets)
   are pre-existing on `main` and untouched by this slice.
 
+### PR-1a — review round 2 (2026-10-21, after the sync with `forgejo/main`)
+
+**Method:** same limitation as round 1 - single reviewer, inline, NOT blind
+(the subagent runtime is still down; a re-test at T0.1 is recorded in the
+routing-defect section). RDD remains OFF: delivery is `disabled/unmanaged`.
+The difference from round 1 is that this pass ran against the real `main`
+(`400f284b`) and used the live cluster for the pod-level facts.
+
+**Verdict round 2: 0 CRITICAL, 0 MAJOR, 5 MINOR, 4 SUGGESTION.**
+
+| # | Severity | Finding (with the evidence that proves it) | Disposition |
+|---|---|---|---|
+| R5 | MINOR | The vmsingle comment claims `limits = "Grande" (1000m / 2048Mi)`. `docs/conventions/hardware-limits.md:46` says Grande limits are **2000m** / 2048Mi; 1000m is Mediano's limit CPU (`:45`). The real pair is "Mediano CPU limit + Grande memory limit". **And R1's premise was wrong:** the doc computes percentages against **8000m / 28GB**, not against the node's 12 threads (`:29` "≤ 8 hilos (equivalente a 8000m)", template at `:77`), so the deleted comment (6.25% / 12.5% / <2% / <8%) reproduced the doc's own base exactly. R1 replaced a correct citation with an incorrect one. | FIXED `158e0541` - the comment names the tier per field, no summary label |
+| R6 | MINOR | "vmalert had NO resources at all - the pod ran BestEffort" is FALSE. The CR declared none, but the operator injects defaults: live pod `vmalert` container `req=50m/200Mi lim=200m/500Mi`, `config-reloader req=10m/25Mi`, pod QoS **Burstable** (`kubectl get pods -o custom-columns=Q:.status.qosClass`). Control: the vmsingle pod matches its CR exactly (250m/64Mi -> 128Mi), so the operator only fills when the CR is silent. Consequence: as written the change **lowered** the effective memory request 200Mi -> 128Mi. | FIXED `158e0541` - comment rewritten and memory request raised 128Mi -> 256Mi (above the 200Mi the pod already had) |
+| R7 | MINOR | The plan (and round 1's verdict) cited `204a98d6` as the fix commit. It is **unreachable from every ref** (`git branch -a --contains 204a98d6` is empty); it is an orphan twin of `ae98eb95` (same parent `debe8850`, same message and timestamp). Same stale-SHA class as R2, reintroduced by the R2 fix. | FIXED this commit - all references name `ae98eb95` |
+| R8 | MINOR | The T0.1 note said `6d2cca42` *deleted* `odd/tasks/worktree-remote-hygiene.md` and that *this branch still carries it*. Reality is inverted (`HEAD` does not have it, `6d2cca42` does) and the lineages differ in five files, not two. | FIXED this commit |
+| R9 | MINOR | Priority does not protect the plane from **node memory-pressure eviction** while a pod's usage exceeds its request. Kubernetes ranks eviction by (1) usage exceeding requests, (2) Pod Priority, (3) usage relative to requests; "BestEffort or Burstable pods where the usage exceeds requests ... are evicted based on their Priority" and "Guaranteed pods and Burstable pods where the usage is less than requests are evicted last" (kubernetes.io/docs/concepts/scheduling-eviction/node-pressure-eviction). vmsingle had request 512Mi against a 2Gi limit, i.e. permanently in bucket 1. | FIXED `158e0541` - the comment no longer promises eviction protection and the memory request is 1Gi (limit stays 2Gi) |
+| R10 | SUGGESTION | `infrastructure/crds/system/priority-classes.yaml:22-23` names "VictoriaMetrics" under `infra-operations` (750M), while the slice put all four CRs in `infra-foundation` (1e9, described as Cilium/CoreDNS). No ADR governs PriorityClasses (`rg` over `docs/` returns nothing) and B7 never decided the class, so this completes a decision rather than reopening one. The repo pattern is consistent: `infra-foundation` = the plane's engine (cilium agent/operator/envoy, ESO controller, the VM operator), `infra-operations` = satellite components (node-exporter, blackbox-exporter, kube-state-metrics, hubble-ui) - a rule the branch itself wrote at `kube-state-metrics/base/helm-release.yaml:54-57`. | FIXED in the priority commit of this round (see `## Commits`) + dated B7 amendment + deviation D8 |
+| R11 | SUGGESTION | R3's arithmetic is not reproducible. Measured on `athanor-node-01` (12 CPU, 28618924Ki): baseline requests `4450m (37%)` / limits `20250m (168%)`; after the slice requests `4900m (41%)`, limits `22050m (184%)`. Limits delta is **+1800m**, not "+3000m" (3000m is the plane's new limit total); memory requests `4160Mi -> 4928Mi`; memory limits `17618Mi -> 20946Mi`. All inside the convention's absolute guardrails (total CPU requests <= 7000m, memory <= 24GB). | FIXED this commit |
+| R12 | SUGGESTION | The plan cited operator v0.73.0; the deployed image is `victoriametrics/operator:v0.73.1`. The substance was re-verified against v0.73.1. | FIXED this commit |
+| R13 | SUGGESTION | The T0.3 "Done" line ("no BestEffort pod left in the plane") cannot pass with this slice alone: `vm-backup-athanor` is `BestEffort` and its fix is T5.2 (its own slice). | FIXED this commit - the criterion is scoped to the four components |
+
+**Upstream defect found while resolving the merge (not this slice's):**
+`forgejo/main`'s `metrics-backup.yaml` re-added `AWS_ACCESS_KEY_ID` /
+`AWS_SECRET_ACCESS_KEY` pointing at `victoriametrics-metrics` / `S3_ACCESS_KEY`
+/ `S3_SECRET_KEY`. `secrets/contract.yaml:270-279` declares that Secret with
+`snapshot_key`, `reload_key` and `blackbox_token` **only** - there is no
+`S3_ACCESS_KEY` in it, which is the original `CreateContainerConfigError`.
+The merge resolution kept this branch's `-s3.configFile` shape (reading the
+opaque `s3_config_file` from `victoriametrics-backup` / `RUSTFS_S3_CONFIG`)
+and left a comment in the manifest explaining why the env vars must not come
+back. Reported to the secrets owner: the payload-contract gate validates
+producers, not consumer `secretKeyRef` keys.
+
 ## Deviations (recorded, with the reason)
 
 | ID | Deviation | Why |
@@ -503,6 +555,7 @@ is `disabled/unmanaged`, not approved.
 | D5 | the `victoriametrics-ops` skill was written against the TARGET state, not a green plane | T7.1 asked for it to be written after the plane is green. The plane is not green (Blocker L), so the skill documents the contract the branch lands and the probes that prove it - and the live proof of the probes stays pending with everything else. |
 | D6 | ADR-060 and ADR-063 were flipped `Proposed -> Accepted` | T6.3 asked for a full re-read and a confirmation that they describe what actually runs. Done: the kind lane is on every scrape object, the probe selector is the probe lane, the ghost keys have zero live hits, the verifier is a PR gate. The `Accepted` date line records the re-verification. |
 | D7 | the namespace zone correction OPENS Cilium lanes that were silently closed | `victoriametrics`, `blackbox-exporter` and `node-exporter` carried `network-zone: infra` while their pods carried `observability`, so every rule that selects the plane by NAMESPACE zone matched nothing. ADR-094 moves them; the Grafana ingress and the linkding/headscale scrape lanes become effective. Grafana itself stays gated by ADR-062. |
+| D8 | the plane's PriorityClass is `infra-operations` (750M), reversing T0.3's original `infra-foundation` (1e9) | Round 2 (R10). `infra-foundation` is described as "Absolute core cluster services (Cilium, CoreDNS)" and is what the operator itself uses; `infra-operations`' description already names VictoriaMetrics and is what every other observability satellite uses (node-exporter, blackbox-exporter, kube-state-metrics, hubble-ui) - a rule this branch wrote itself at `kube-state-metrics/base/helm-release.yaml:54-57`. Behaviourally it also keeps the plane BELOW Longhorn (`infra-storage`, 950M) so a metrics DB cannot preempt the storage data path. Nothing was gained by 1e9: the protection that matters is the memory request being above the working set (R9). |
 
 ## Progress
 
@@ -709,8 +762,10 @@ introduced.
 - kubelet (4) and control-plane scrapes exist in the repo but are not wired into
   `observability/kustomization.yaml`.
 - Six self-monitoring scrape objects for four components.
-- Live resources: vmsingle 250m/64Mi → 128Mi; vmagent 200m/256Mi → 1/512Mi; vmalert **no
-  resources**; no `priorityClassName` on any VM component. vmsingle PVC 20Gi (sufficient).
+- Live resources: vmsingle 250m/64Mi → 128Mi; vmagent 200m/256Mi → 1/512Mi; vmalert CR
+  declares **no `resources`** (the pod runs the operator's defaults, 50m/200Mi →
+  200m/500Mi at QoS `Burstable` - see R6); no `priorityClassName` on any VM component.
+  vmsingle PVC 20Gi (sufficient).
 - `reloader-scrape` endpoint `http-metrics` vs Service port `http` (verified); `cilium-agent`
   has no Service, DaemonSet is hostNetwork with container port `prometheus` 9962 (verified).
 - ADR numbering: 087/088/089/090 taken by in-flight branches → next free is **091**.

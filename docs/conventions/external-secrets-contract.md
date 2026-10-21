@@ -227,7 +227,7 @@ Every property declares both fields:
 | :--- | :--- | :--- |
 | `certificate` | `cert-manager` | renewed in place; Reloader rolls the consumer |
 | `database` | `cloudnative-pg` | `DatabaseRole` update; ESO reads the result |
-| `external` | provider / operator | provider API, then `converge --rotate` |
+| `external` | provider / operator | provider API, then `converge --rotate-external --rotate` (§9) |
 | `generated` | `converge` | internal random value; `rotationOwner` mandatory |
 | `none` | nobody | static; reported by the audit, never rotated silently |
 
@@ -255,6 +255,22 @@ mise run bao:converge -- --rotate k8s/<ns>/<app>.<property>
 The operator rotates at the provider first, then runs the command; consumers read
 the new value on the next ESO refresh. Logs contain path, property and length
 only.
+
+For a `rotationClass: external` property the order above is **enforced**, not
+advised. Converge can only write what the operator's environment carries, so a
+blind rotation replaces a credential the provider issued with one it never saw:
+measured 2026-10-21, that invalidated the Forgejo runner registration and the
+working pair had to be restored with `bao kv rollback`. The command therefore
+refuses that class unless the acknowledgement is explicit:
+
+```
+mise run bao:converge -- --rotate-external --rotate k8s/<ns>/<app>.<property>
+```
+
+The flag is an acknowledgement, not an override: converge cannot check with the
+provider whether a value is legitimate, so it only forces the two steps to be
+deliberate. A refusal happens while arguments are parsed — the live record is
+neither read nor written.
 
 ## 10. Audit
 

@@ -65,14 +65,27 @@ spec:
   # the whole observability plane down with it (vmagent remote-write refused,
   # vmalert datasource dead, Grafana datasource dead).
   #
-  # Sized from the tier table in docs/conventions/hardware-limits.md:
-  # requests = "Mediano" (500m / 512Mi), limits = "Grande" (1000m / 2048Mi)
-  # - one tier up, because a 3M-retention TSDB keeps its index in memory and
-  # must survive a snapshot/restore cycle.
+  # Sized from the tier table in docs/conventions/hardware-limits.md, named
+  # per field because the pair is deliberately NOT one tier:
+  #   CPU request    500m   = "Mediano" request
+  #   CPU limit     1000m   = "Mediano" limit ("Grande" limit would be 2000m)
+  #   mem request      1Gi   = "Grande" request
+  #   mem limit     2048Mi   = "Grande" limit
+  # Memory goes one tier up because a 3M-retention TSDB holds its index in
+  # memory and must survive a snapshot/restore cycle.
+  #
+  # Why the memory REQUEST is 1Gi and not 512Mi: under node memory pressure
+  # kubelet ranks eviction by (1) usage exceeding requests, (2) Pod Priority,
+  # (3) usage relative to requests. A pod that routinely runs above its
+  # request sits in the first bucket and is evicted BEFORE any pod that stays
+  # under its requests, whatever its PriorityClass says - priority only orders
+  # inside that bucket. Request 512Mi against a 2Gi limit put this TSDB in the
+  # first bucket by construction; 1Gi keeps the expected working set below the
+  # request, where the priority actually applies.
   resources:
     requests:
       cpu: "500m"
-      memory: "512Mi"
+      memory: "1Gi"
     limits:
       cpu: "1000m"
       memory: "2Gi"

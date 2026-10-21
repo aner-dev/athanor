@@ -14,13 +14,17 @@ spec:
       athanor.io/rule: "true" # <--- Updated to match your Taxonomy v3.2
   datasource:
     url: "http://vmsingle-athanor-metrics-db.victoriametrics.svc:8428"
-  # B7/T0.3: vmalert had NO resources at all — the pod ran BestEffort and was
-  # the first thing the scheduler could evict. The alert engine is
-  # tier-1 infrastructure: it needs a floor, not a courtesy.
+  # B7/T0.3: the CR declared no resources, so the operator injected its own
+  # defaults and the pod ran 50m/200Mi -> 200m/500Mi at QoS Burstable. Not
+  # "no resources" and not BestEffort: audit sizing on the POD, never on the
+  # CR. Declaring them explicitly makes the floor visible and reviewable.
+  # The memory request must not drop below the 200Mi the pod already had: a
+  # pod running above its request is the first bucket kubelet evicts under
+  # node memory pressure, whatever its priority. 256Mi is the "Pequeño" tier.
   resources:
     requests:
       cpu: "100m"
-      memory: "128Mi"
+      memory: "256Mi"
     limits:
       cpu: "500m"
       memory: "512Mi"

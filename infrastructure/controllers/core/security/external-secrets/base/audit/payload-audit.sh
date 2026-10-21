@@ -115,6 +115,19 @@ while IFS= read -r finding; do
   drift "${finding}"
 done < "${WORK}/rotation"
 
+# Adopt-alias declarations: a declared property NEW that adopts the live value
+# of a legacy property OLD. OLD is never declared in the contract, and a pair
+# is never drift while OLD is live.
+yq -r '
+  .spec.payloads[]? | .path as $path | .properties[]?
+  | (.generator // "") as $generator
+  | select($generator | test("^adopt:"))
+  | ($generator | sub("^adopt:"; "")) as $old
+  | select($old != "")
+  | [$path, .name, $old]
+  | @tsv
+' "${CONTRACT}" > "${WORK}/adopt"
+
 # ---------------------------------------------------------------------------
 # Live-side: declared records and property names
 # ---------------------------------------------------------------------------
@@ -135,8 +148,33 @@ while IFS= read -r path; do
     fi
     sort -o "${ACTUAL_FILE}" "${ACTUAL_FILE}"
 
+    # Adopt-alias pairs for this path: pending while OLD is live, complete
+    # once NEW is. None of the cases is drift while OLD is live.
+    awk -F'\t' -v path="${path}" '$1 == path { print $2 "\t" $3 }' \
+      "${WORK}/adopt" > "${WORK}/adopt-path"
+    while IFS="$(printf '\t')" read -r new_property old_property; do
+      [ -n "${new_property}" ] || continue
+      new_live=0
+      old_live=0
+      if grep -qxF "${new_property}" "${ACTUAL_FILE}"; then new_live=1; fi
+      if grep -qxF "${old_property}" "${ACTUAL_FILE}"; then old_live=1; fi
+      if [ "${new_live}" -eq 1 ] && [ "${old_live}" -eq 1 ]; then
+        info "adopt-alias: ${old_property}→${new_property}"
+      elif [ "${new_live}" -eq 1 ]; then
+        warn "adopt-alias: ${old_property}→${new_property} (OLD absent)"
+      elif [ "${old_live}" -eq 1 ]; then
+        warn "adopt-alias: declared but not activated (${old_property}→${new_property})"
+      fi
+    done < "${WORK}/adopt-path"
+
     while IFS= read -r property; do
       [ -n "${property}" ] || continue
+      old_property="$(awk -F'\t' -v name="${property}" '$1 == name { print $2; exit }' "${WORK}/adopt-path")"
+      # Pending migration: NEW is declared for adoption and OLD is live, so
+      # the missing NEW is expected, not drift.
+      if [ -n "${old_property}" ] && grep -qxF "${old_property}" "${ACTUAL_FILE}"; then
+        continue
+      fi
       if ! grep -qxF "${property}" "${ACTUAL_FILE}"; then
         drift "missing-property ${api_path}.${property}"
       fi
@@ -144,6 +182,10 @@ while IFS= read -r path; do
 
     while IFS= read -r property; do
       [ -n "${property}" ] || continue
+      # An adopt OLD is reported by its pair above, never as extra-property.
+      if awk -F'\t' -v name="${property}" '$2 == name { found = 1 } END { exit found ? 0 : 1 }' "${WORK}/adopt-path"; then
+        continue
+      fi
       if ! grep -qxF "${property}" "${EXPECTED_FILE}"; then
         info "extra-property ${api_path}.${property}"
       fi

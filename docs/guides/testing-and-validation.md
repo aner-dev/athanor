@@ -24,6 +24,19 @@ upper layers SKIP what lower layers reject (see `scripts/validate-kustomize.sh`,
 
 Notes:
 
+- **L2 has three outcomes, and the difference is the point.** PASS builds. FAIL is
+  either a real render error or a `kustomization.yaml` whose content is a Flux
+  Kustomization custom resource: that file shadows the kustomize config, can never be
+  built or applied from its path, and says so instead of echoing kustomize's
+  `unknown field "spec"`. SKIP (empty placeholder) is a file that declares no
+  resources at all — 0 bytes or comments only — i.e. parking, reported and counted
+  rather than silently passed.
+- **L3 validates post-SOPS, as Flux applies it.** A SOPS-encrypted manifest carries a
+  top-level `sops:` envelope that FluxCD strips during reconcile
+  (`spec.decryption.provider: sops`), so `scripts/validate-kubeconform.sh` removes it
+  from the rendered bundle before schema validation. Stripping the envelope is not a
+  blanket exclusion: SOPS-shaped secrets are the *required* shape on the alerting
+  path (ADR-029, ADR-071), and a genuinely invalid object still fails `-strict`.
 - Policy lints source manifests and vendored charts, NOT the rendered bundle:
   `HelmRelease` objects are opaque until Flux renders them server-side.
 - The hardening rules policy enforces live in

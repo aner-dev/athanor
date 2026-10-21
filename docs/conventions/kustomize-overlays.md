@@ -78,8 +78,11 @@ Every overlay `kustomization.yaml` is exactly one of:
 2. **Patch overlay** — `resources: [../base]` plus `patches/`, `images`,
    `replicas`, or extra env-only resources LISTED in `resources`.
 3. **Adoption stub** — `resources: []` with a `# not adopted` comment.
-   Production-only (§4). Keeps `scripts/validate-kustomize.sh` green
-   (it builds every non-empty kustomization it finds).
+   Production-only (§4). Keeps `scripts/validate-kustomize.sh` green: the
+   walker builds every kustomization that declares resources, and reports a
+   file that declares none (0 bytes or comments only) as `SKIP (empty
+   placeholder)`. Prefer `resources: []` over an empty file — it is the shape
+   this section sanctions and the one that still builds.
 
 **Which mechanism — the value-shape rule.** Decidable without judgment:
 *"Can I express this as a scalar field on an object that already exists

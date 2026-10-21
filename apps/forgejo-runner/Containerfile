@@ -1,9 +1,17 @@
 # CI engine image — Debian + Node 20 + mise + the gate toolchain.
 #
-# Build (from the repo root):
+# Build (from the repo root). The internal root CA is a REQUIRED build input
+# and it is never committed: it is passed as a BuildKit secret so its bytes
+# stay out of the image history and out of the repo.
+#   kubectl get secret athanor-homelab-root-ca-bundle -n forgejo-runner \
+#     -o go-template='{{index .data "ca.crt" | base64decode}}' \
+#     > "$TMPDIR/athanor-root-ca.crt"
 #   podman build --format oci \
+#     --secret id=internal_root_ca,src="$TMPDIR/athanor-root-ca.crt" \
 #     -t forgejo.athanor.local:9443/athanor/ci/debian-runner:bookworm-slim \
 #     apps/forgejo-runner
+# A build without the secret FAILS on purpose: an engine image that silently
+# ships without the internal CA is the TLS defect this input exists to fix.
 #
 # The digest this produces is the consumer pin
 # (apps/forgejo-runner/base/helm-release.yaml, runner.labels). Consumers pin
@@ -41,6 +49,28 @@ ENV MISE_AUTO_INSTALL=false
 RUN apt-get update && apt-get install -y --no-install-recommends \
       bash git curl ca-certificates python3 xz-utils gawk \
     && rm -rf /var/lib/apt/lists/*
+
+# Internal root CA: jobs run OUTSIDE the cluster (host podman), so the
+# trust-manager bundle mounted into the runner pod is invisible to them. The
+# CA has to be in THIS image's trust store or `git`/`curl` inside a job die with
+# "unable to get local issuer certificate (60)" against
+# https://forgejo.athanor.local:9443/. Installing into
+# /usr/local/share/ca-certificates + update-ca-certificates rewrites
+# /etc/ssl/certs/ca-certificates.crt, which is the default bundle for OpenSSL
+# (curl, python3) AND for git's libcurl — no GIT_SSL_CAINFO/SSL_CERT_FILE needed
+# inside the job.
+#
+# Rotation: trust-manager updates the Source-of-Truth Secret
+# (athanor-homelab-root-ca-bundle); the image keeps the OLD CA until it is
+# rebuilt with the new bundle and re-pinned by digest in the HelmRelease
+# (runner.labels). Nobody rebuilds => jobs keep trusting only the retired CA and
+# checkout fails with error 60 again while the runner pod itself stays healthy
+# (it reads the live mount), so the breakage looks like a job bug, not a CA bug.
+# Gate: re-run the curl check in docs/guides/ci-runner-images.md after a CA change.
+RUN --mount=type=secret,id=internal_root_ca,required=true \
+      install -m 0644 /run/secrets/internal_root_ca \
+        /usr/local/share/ca-certificates/athanor-homelab-root-ca.crt \
+    && update-ca-certificates
 
 # mise binary, version pinned (the previous engine image tracked whatever
 # the installer resolved, which made the image unreproducible).

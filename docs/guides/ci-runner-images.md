@@ -88,7 +88,8 @@ The clone is done by the `git` **binary**, which is not Go and therefore ignores
 
 | Requirement | Why | Where it is configured |
 | --- | --- | --- |
-| `GIT_SSL_CAINFO` → trust-manager bundle | `git` only trusts a CA it is told about; otherwise "unable to get local issuer certificate (20)" | runner HelmRelease `args` prologue |
+| `GIT_SSL_CAINFO` → trust-manager bundle | the daemon's own clone of the vendored action runs inside the runner pod (not a job container): `git` only trusts a CA it is told about, otherwise "unable to get local issuer certificate (20)" | runner HelmRelease `args` prologue |
+| Internal root CA in the **image** trust store | the job container runs on host podman and cannot see the pod's bundle; without it every `git`/`curl` inside the job fails with error 60 | `apps/forgejo-runner/Containerfile` (BuildKit secret `internal_root_ca`) |
 
 No credential belongs in the runner: the job token already is the credential.
 
@@ -144,6 +145,19 @@ never MUST.
 `mise.toml`/`mise.lock` become law and the per-job `curl`-from-github Setup steps
 get deleted.
 
+**Internal root CA (required).** Jobs run on the HOST's podman, outside the
+cluster, so the trust-manager bundle mounted into the runner pod
+(`/etc/trust-manager/bundles/athanor-homelab-root-ca/ca.crt`) is **not visible to
+a job container** and cannot be bind-mounted into one: podman resolves a bind
+source on the host, where that path does not exist (`statfs …: no such file or
+directory`). The CA therefore lives in the image trust store:
+`/usr/local/share/ca-certificates/athanor-homelab-root-ca.crt` + `update-ca-certificates`,
+which is the default bundle for OpenSSL (`curl`, `python3`) **and** git's libcurl.
+Inside a job no `GIT_SSL_CAINFO`/`SSL_CERT_FILE` is needed for TLS to verify.
+The PEM is **not in this repo**: the build takes it as a BuildKit secret
+(`--secret id=internal_root_ca`) sourced from the live Secret
+`athanor-homelab-root-ca-bundle`; the build fails if the secret is missing.
+
 Three engine details are load-bearing — each one paid for with a failed CI run:
 
 - **`gawk`, not mawk.** The repo scripts use interval expressions (`{1,6}`) that
@@ -167,7 +181,14 @@ Rebuilds are deliberate and open a PR that re-pins.
 ```bash
 # from the repo root — per container-build-standard: --reproducible + OCI
 # source/revision labels (same fields oci-artifact-standard uses).
+# The internal root CA is a required build input: export it from the live
+# Secret into a temp file (key name only, never printed) and pass it as a
+# BuildKit secret. There is no default and nothing is committed.
+kubectl get secret athanor-homelab-root-ca-bundle -n forgejo-runner \
+  -o go-template='{{index .data "ca.crt" | base64decode}}' \
+  > "${TMPDIR:-/tmp}/athanor-root-ca.crt"
 podman build --format oci --reproducible \
+  --secret id=internal_root_ca,src="${TMPDIR:-/tmp}/athanor-root-ca.crt" \
   --label org.opencontainers.image.source="forgejo.athanor.local:9443/forgejo_admin/athanor" \
   --label org.opencontainers.image.revision="$(git rev-parse HEAD)" \
   -t forgejo.athanor.local:9443/athanor/ci/debian-runner:bookworm-slim \
@@ -194,6 +215,16 @@ Rules the 2026-10-19 outage taught (`odd/tasks/ci-image-node.md`):
   `forgejo.athanor.local:9443` serves the SAME backing store and is the
   hostname the runner pulls from — digests are the identity, so the artifact
   lands in the same place. The canonical URL serves it once the gateway heals.
+- **A cached layer can serve the OLD CA.** podman's layer cache does not key on
+  the BuildKit secret, so a rebuild with a rotated bundle reuses the cached
+  `install`/`update-ca-certificates` layer and the image keeps the retired CA.
+  After any CA change build with `--no-cache` and re-verify trust by effect.
+- **A CA rotation is an image rebuild, not a reconcile.** trust-manager updates
+  the bundle Secret and the runner pod picks it up, but job containers keep the
+  CA baked into the image. If nobody rebuilds + re-pins the digest, jobs fail at
+  checkout with `unable to get local issuer certificate (60)` while the runner
+  pod looks healthy — that asymmetry is the tell. After any CA change, rebuild and
+  prove trust by effect: no `-k`, HTTP status must be 200/401/403.
 - **The runner reads its config from a `subPath` mount.** app-template computes
   `checksum/configMaps` (3.7.3 and ≥5.x alike), so a ConfigMap data change rolls
   the Deployment automatically. Verify with

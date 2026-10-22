@@ -7,11 +7,12 @@ set -euo pipefail
 #
 # Why scoped and not full: this repo follows the scoped-gate doctrine
 # (docs/guides/testing-and-validation.md) — the merge question is "did I add
-# ZERO new failures vs baseline", never "is the whole tree green". The base is
-# known-red (L2: 8 failures, L3: 18 failed overlays, measured 2026-10-20), so a
-# full-tree run would abort every merge while answering a question CI already
-# answers authoritatively. Scoping is what makes the pre-merge hook usable at
-# all; a hook that can never pass is a hook everyone learns to bypass.
+# ZERO new failures vs baseline", never "is the whole tree green". The baseline
+# is green as of the known-red closure (#107), so this hook is now a fail-fast
+# subset of CI's full run: it answers in seconds what CI answers
+# authoritatively. The doctrine still holds if the base goes red again, and
+# scoping is what keeps the hook usable in that state — a hook that can never
+# pass is a hook everyone learns to bypass.
 #
 # Usage:
 #   scripts/validate-changed.sh [base]

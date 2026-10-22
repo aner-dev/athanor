@@ -1,7 +1,8 @@
 name: PR Gate (L2 render + L3 schema)
 
-# All paths — not path-scoped. Scoped-gate doctrine applies:
-# absolute green not required on known-red base, zero NEW failures vs baseline required.
+# All paths — not path-scoped. Scoped-gate doctrine applies: zero NEW failures
+# vs baseline required. The baseline is green as of the known-red closure (#107);
+# the doctrine still bounds this run if the base goes red again.
 on:
   pull_request:
     types: [opened, synchronize, reopened]

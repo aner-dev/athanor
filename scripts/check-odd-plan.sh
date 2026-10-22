@@ -53,7 +53,10 @@ for f in "${FILES[@]}"; do
   if [ "$HL" -lt 3 ]; then
     ERRS+=("header: ${HL} line(s) before the first '## ' heading (need at least 3)")
   fi
-  if ! head -n "$HL" "$f" | grep -q 'Branch `'; then
+  # SIGPIPE-safe: test with awk instead of `head | grep -q`; under pipefail an
+  # early-exiting grep can SIGPIPE its producer (rc=141) and `!` inverts that
+  # into a FALSE shape failure once the piped data is large enough.
+  if ! awk -v n="$HL" 'NR<=n && /Branch `/ { found = 1 } END { exit !found }' "$f"; then
     ERRS+=("header: no branch line (expected 'Branch \`<type>/<slug>\`')")
   fi
 
@@ -61,7 +64,7 @@ for f in "${FILES[@]}"; do
   SPECS="$(section Specs "$f")"
   if [ -z "$SPECS" ]; then
     ERRS+=("missing '## Specs' section")
-  elif ! printf '%s\n' "$SPECS" | grep -qE '^- \*\*S#?[0-9]+'; then
+  elif ! grep -qE '^- \*\*S#?[0-9]+' <<< "$SPECS"; then
     ERRS+=("'## Specs' has no numbered requirement (expected '- **S1** ...' or '- **S#1** ...')")
   fi
 
@@ -76,8 +79,8 @@ for f in "${FILES[@]}"; do
         *) continue ;;
       esac
       id="$(printf '%s' "$line" | sed -nE 's/^- (T[0-9]+).*/\1/p')"
-      printf '%s\n' "$line" | grep -qE 'S#?[0-9]+' || ERRS+=("task ${id:-?}: no linked S# (expected 'S1' or 'S#1')")
-      printf '%s\n' "$line" | grep -q 'Route:' || ERRS+=("task ${id:-?}: no 'Route:' marker")
+      grep -qE 'S#?[0-9]+' <<< "$line" || ERRS+=("task ${id:-?}: no linked S# (expected 'S1' or 'S#1')")
+      grep -q 'Route:' <<< "$line" || ERRS+=("task ${id:-?}: no 'Route:' marker")
     done <<< "$TASKS"
   fi
 
@@ -85,7 +88,7 @@ for f in "${FILES[@]}"; do
   LOG="$(section Log "$f")"
   if [ -z "$LOG" ]; then
     ERRS+=("missing '## Log' section")
-  elif ! printf '%s\n' "$LOG" | grep -qE '^- L1([^0-9]|$)'; then
+  elif ! grep -qE '^- L1([^0-9]|$)' <<< "$LOG"; then
     ERRS+=("'## Log' has no L1 entry (the user's original request, verbatim)")
   fi
 

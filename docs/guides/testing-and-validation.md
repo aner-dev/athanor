@@ -43,6 +43,11 @@ Notes:
   from the rendered bundle before schema validation. Stripping the envelope is not a
   blanket exclusion: SOPS-shaped secrets are the *required* shape on the alerting
   path (ADR-029, ADR-071), and a genuinely invalid object still fails `-strict`.
+  **Known limit:** the strip is document-scoped, not layer-aware — it does not check
+  that the document lives under a Kustomization with `spec.decryption` enabled, so a
+  SOPS file misplaced into a non-decrypting layer (01-crds, 04-configs, flux-system)
+  would pass here and only fail at reconcile. A layer-aware guard is an open
+  follow-up, not part of #107.
 - Policy lints source manifests and vendored charts, NOT the rendered bundle:
   `HelmRelease` objects are opaque until Flux renders them server-side.
 - The hardening rules policy enforces live in

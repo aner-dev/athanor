@@ -30,7 +30,6 @@
 #     - expires:  <YYYY-MM-DD>
 #
 entries:
-entries:
   - id: atuin-atuin-scrape
     target: serviceScrape/atuin/atuin-scrape
     chart: chart:atuin
@@ -45,8 +44,14 @@ entries:
     expires: 2026-12-31
   - id: blocky-blocky-scrape
     target: serviceScrape/blocky/blocky-scrape
+    chart: chart:blocky
+    reason: "the chart owns the Service; the repo sees the Helm values, not the rendered object, so the port-name binding cannot be decided from here. Live verification 2026-10-22: blocky's release is v19 on app-template 5.3.0. This entry covers serviceScrape/blocky/blocky-scrape ONLY - #113's M5 renamed the blocky-ui copy to blocky-ui-scrape, and entries are keyed by target, so that object needs its own entry (below)."
+    owner: aner
+    expires: 2026-12-31
+  - id: blocky-ui-blocky-ui-scrape
+    target: serviceScrape/blocky/blocky-ui-scrape
     chart: chart:blocky-ui
-    reason: "the scrape selector matches NO live Service in the target namespace, so the binding cannot be decided from the repo; the selector is repaired in T3.2 (covers 3 files: infrastructure/controllers/extended/networking/blocky-ui/base/observability/service-scrape.yaml, infrastructure/controllers/extended/networking/blocky/base/observability/service-scrape.yaml, infrastructure/controllers/extended/system/keda/base/observability/service-scrape.yaml)"
+    reason: "blocky-ui is not deployed: its overlay is commented out in infrastructure/controllers/extended/networking/kustomization.yaml, so no Service exists in the repo or the cluster for this dormant scrape to bind to. Live verification 2026-10-22: kubectl get helmrelease -A shows only blocky's release. Added while cutting PR-1c, whose own gate run was red with this as the single extra failure."
     owner: aner
     expires: 2026-12-31
   - id: cert-manager-cert-manager-scrape

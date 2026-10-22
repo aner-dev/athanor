@@ -106,4 +106,48 @@ expect_status "unreachable: exit 2" 2 "${status}"
 expect_contains "unreachable: reports the operational failure" "ERROR audit" "${out}"
 expect_not_contains "unreachable: not reported as drift" "DRIFT" "${out}"
 
+
+# Adopt-alias: a declared NEW may adopt the live value of a legacy OLD.
+# The in-cluster audit mirrors the mise audit: pending is never drift.
+
+# 9. NEW live and OLD live: INFO, OLD never reported as extra-property.
+reset_state
+seed_prop "secret/k8s/demo/app" api_token "${DEMO_TOKEN_VALUE}"
+seed_prop "secret/k8s/demo/app" api-token "${DEMO_TOKEN_VALUE}"
+out="$(CONTRACT="${FIXTURES}/audit-contract-adopt.yaml" BAO_TOKEN=fake NTFY_URL= run_live)"
+status=$?
+expect_status "adopt-alias: both live exits 0" 0 "${status}"
+expect_contains "adopt-alias: both live is INFO" "INFO adopt-alias: api-token→api_token" "${out}"
+expect_not_contains "adopt-alias: OLD is not extra-property" "extra-property" "${out}"
+expect_not_contains "adopt-alias: both live is not drift" "DRIFT" "${out}"
+
+# 10. NEW missing and OLD live: declared pending migration, never drift.
+reset_state
+seed_prop "secret/k8s/demo/app" api-token "${DEMO_TOKEN_VALUE}"
+out="$(CONTRACT="${FIXTURES}/audit-contract-adopt.yaml" BAO_TOKEN=fake NTFY_URL= run_live)"
+status=$?
+expect_status "adopt-alias: pending migration exits 0" 0 "${status}"
+expect_contains "adopt-alias: pending is a warning" "WARN adopt-alias: declared but not activated" "${out}"
+expect_not_contains "adopt-alias: pending is not missing-property" "missing-property" "${out}"
+expect_not_contains "adopt-alias: pending is not drift" "DRIFT" "${out}"
+
+# 11. NEW live and OLD absent: OLD left outside converge, still not drift.
+reset_state
+seed_prop "secret/k8s/demo/app" api_token "${DEMO_TOKEN_VALUE}"
+out="$(CONTRACT="${FIXTURES}/audit-contract-adopt.yaml" BAO_TOKEN=fake NTFY_URL= run_live)"
+status=$?
+expect_status "adopt-alias: OLD absent exits 0" 0 "${status}"
+expect_contains "adopt-alias: OLD absent is a warning" "WARN adopt-alias: api-token→api_token" "${out}"
+expect_contains "adopt-alias: OLD absent is noted" "OLD absent" "${out}"
+expect_not_contains "adopt-alias: OLD absent is not drift" "DRIFT" "${out}"
+
+# 12. NEW missing and OLD absent: nothing to adopt, the consumer is broken.
+reset_state
+seed_prop "secret/k8s/demo/app" unrelated "${DEMO_TOKEN_VALUE}"
+out="$(CONTRACT="${FIXTURES}/audit-contract-adopt.yaml" BAO_TOKEN=fake NTFY_URL= run_live)"
+status=$?
+expect_status "adopt-alias: both absent exits 1" 1 "${status}"
+expect_contains "adopt-alias: both absent is drift" "missing-property secret/k8s/demo/app.api_token" "${out}"
+
+
 summary "live audit"

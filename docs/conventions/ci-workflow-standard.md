@@ -30,10 +30,18 @@ Read this whole file before touching either.
   [CI runner images](../guides/ci-runner-images.md)). `ubuntu-*` only with recorded
   debian-failure evidence. NOTHING schedules on `docker` (matches no label),
   `alpine-latest`, or `wolfi-base` unless its scope doc allows the job.
-- **MUST:** every mise step starts with `export ATHANOR_CI_GATE=1` (step shells are
-  isolated; the sentinel keeps `mise.toml [env]` off workstation key material —
-  proven: without it, `read_file(...flux-operator-athanor.txt)` aborts every mise
-  command in a fresh container).
+- **MUST:** the sentinel `ATHANOR_CI_GATE=1` is set at **workflow level**
+  (`env:` at the top of the workflow), and every mise step also starts with
+  `export ATHANOR_CI_GATE=1`. Both halves are load-bearing. The step export keeps
+  `mise.toml [env]` off workstation key material inside that shell; the workflow
+  env is what reaches processes the step shell never spawns — every `uses:` action
+  is invoked as `node …/dist/index.js`, `node` is a **mise shim** in the CI image
+  (`/opt/mise/shims` precedes `/usr/bin`), and an action's **post** step runs with
+  the workspace already populated. Proven 2026-10-21: with only the step export,
+  every job reported `🏁 Job succeeded` and the run still failed at
+  `Post Checkout` with `mise ERROR failed to parse template: … read_file(…/flux-operator-athanor.txt)`
+  and exit 1 — the main checkout step survives only because it starts from an
+  empty workspace.
 - **MUST:** `mise trust` once per job after checkout (mise auto-trusts in CI, but the
   explicit call costs nothing and survives runner behavior changes).
 - **MUST:** `mise install --locked <gate tool list>` with the EXACT scoped list below.
@@ -50,32 +58,44 @@ Read this whole file before touching either.
 ## Canonical pattern (copy-paste)
 
 ```yaml
-runs-on: debian-slim
-steps:
-  - name: Checkout
-    uses: actions/checkout@v4
+# workflow level, next to permissions: — NOT only inside the step shells
+env:
+  ATHANOR_CI_GATE: "1"
 
-  - name: Setup mise toolchain
-    run: |
-      export ATHANOR_CI_GATE=1
-      mise trust
-      mise install --locked kustomize kubeconform yamllint kube-linter "github:home-operations/yayamlls@0.3.2" yq jq python
+jobs:
+  gate:
+    runs-on: debian-slim
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
 
-  - name: <gate step>
-    run: |
-      export ATHANOR_CI_GATE=1
-      mise exec -- bash scripts/<gate>.sh
+      - name: Setup mise toolchain
+        run: |
+          export ATHANOR_CI_GATE=1
+          mise trust
+          mise install --locked kustomize kubeconform yamllint kube-linter "github:home-operations/yayamlls@0.3.2" yq jq python
+
+      - name: <gate step>
+        run: |
+          export ATHANOR_CI_GATE=1
+          mise exec -- bash scripts/<gate>.sh
 ```
 
-Three load-bearing details (each proven by experiment 2026-10-12, do not "simplify"):
+Four load-bearing details (each proven by experiment, do not "simplify"):
+
+0. **The sentinel belongs to the workflow, not just the step.** See the MUST rule
+   above: action post steps run `node`, which is a mise shim, and they see the
+   workspace *after* checkout. A step-only sentinel leaves them exposed.
 
 1. **The tool list is explicit and quoted as shown.** `yayamlls` bare does NOT resolve
    (not in the tool registry); only the full `github:home-operations/yayamlls@0.3.2`
    specifier matches the lock entry. `node` is DELIBERATELY absent: it is not a repo
    tool, it arrives via the baked global config (checkout needs the binary on PATH,
    not a lock entry).
-2. **The sentinel is per-step, not via `$GITHUB_ENV`.** Deterministic under any
-   runner; immune to step-shell isolation quirks.
+2. **The sentinel is workflow `env:` plus a per-step `export`, never `$GITHUB_ENV`.**
+   Deterministic under any runner, immune to step-shell isolation quirks, and — the
+   part that is easy to lose — it also covers the action post steps, which run
+   outside every step shell.
 3. **`mise trust` stays even though CI auto-trusts.** One line, zero cost, no
    dependence on the runner setting `CI=true`.
 

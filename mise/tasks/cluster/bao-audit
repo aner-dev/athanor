@@ -181,6 +181,27 @@ done < <(jq -r '
   | join("|")
 ' <<<"${contract_json}")
 
+# Adopt-alias declarations: a declared property NEW that will adopt the live
+# value of a legacy property OLD. OLD is never declared in the contract, so
+# it never goes through the snake_case gate above.
+declare -A adopt_old_for_new=()
+declare -A adopt_new_for_old=()
+while IFS='|' read -r path new_property old_property; do
+  [[ -n "${path}" ]] || continue
+  adopt_old_for_new["${path}|${new_property}"]="${old_property}"
+  adopt_new_for_old["${path}|${old_property}"]="${new_property}"
+done < <(jq -r '
+  .spec.payloads[]?
+  | .path as $path
+  | .properties[]?
+  | (.generator // "") as $generator
+  | select($generator | test("^adopt:"))
+  | ($generator | sub("^adopt:"; "")) as $old
+  | select($old != "")
+  | [$path, .name, $old]
+  | join("|")
+' <<<"${contract_json}")
+
 ###############################################################################
 # Allowlist
 #
@@ -492,12 +513,44 @@ if [[ "${LIVE}" -eq 1 ]]; then
 
       missing="$(comm -23 <(printf '%s\n' "${expected}") <(printf '%s\n' "${actual}"))"
       extra="$(comm -13 <(printf '%s\n' "${expected}") <(printf '%s\n' "${actual}"))"
+
+      # Adopt-alias pairs for this path. A declared NEW that adopts a legacy
+      # OLD is never drift: pending while OLD is live, complete once NEW is.
+      if [[ "${#adopt_old_for_new[@]}" -gt 0 ]]; then
+        for key in "${!adopt_old_for_new[@]}"; do
+          [[ "${key}" == "${path}|"* ]] || continue
+          new_property="${key#*|}"
+          old_property="${adopt_old_for_new[${key}]}"
+          new_live=0
+          old_live=0
+          if grep -qxF "${new_property}" <<<"${actual}"; then new_live=1; fi
+          if grep -qxF "${old_property}" <<<"${actual}"; then old_live=1; fi
+          if [[ "${new_live}" -eq 1 && "${old_live}" -eq 1 ]]; then
+            info adopt-alias "${old_property}→${new_property}"
+          elif [[ "${new_live}" -eq 1 ]]; then
+            warn adopt-alias "${old_property}→${new_property} (OLD absent)"
+          elif [[ "${old_live}" -eq 1 ]]; then
+            warn adopt-alias "declared but not activated (${old_property}→${new_property})"
+          fi
+        done
+      fi
+
       while IFS= read -r property; do
         [[ -n "${property}" ]] || continue
+        old_property="${adopt_old_for_new[${path}|${property}]:-}"
+        # Pending migration: NEW is declared for adoption and OLD is live, so
+        # the missing NEW is expected, not drift.
+        if [[ -n "${old_property}" ]] && grep -qxF "${old_property}" <<<"${actual}"; then
+          continue
+        fi
         error live-missing-property "${api_path}.${property}"
       done <<<"${missing}"
       while IFS= read -r property; do
         [[ -n "${property}" ]] || continue
+        # An adopt OLD is reported by its pair above, never as live-extra.
+        if [[ -n "${adopt_new_for_old[${path}|${property}]:-}" ]]; then
+          continue
+        fi
         info live-extra "${api_path}.${property}"
       done <<<"${extra}"
     done < <(jq -r '

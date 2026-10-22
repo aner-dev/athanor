@@ -137,4 +137,50 @@ expect_status "live: unreachable store is an error" 1 "${status}"
 expect_contains "live: names the operational failure" "live-unavailable" "${out}"
 expect_not_contains "live: unreachable is not drift" "live-missing-record" "${out}"
 
+
+# ---------------------------------------------------------------------------
+# Adopt-alias: a declared NEW may adopt the live value of a legacy OLD.
+# OLD is never declared in the contract. None of these cases is drift while
+# OLD is live; only a pair that is missing on both sides stays an error.
+# ---------------------------------------------------------------------------
+
+# (1) NEW live and OLD live: the migration happened; OLD is INFO only.
+reset_state
+seed_prop secret/k8s/demo/app api_token 'live-new'
+seed_prop secret/k8s/demo/app api-token 'live-old'
+out="$(run_audit --contract "${FIXTURES}/audit-contract-adopt.yaml" --live)"
+status=$?
+expect_status "adopt: both live exits 0" 0 "${status}"
+expect_contains "adopt: both live is INFO" "INFO adopt-alias: api-token→api_token" "${out}"
+expect_not_contains "adopt: OLD is not reported as live-extra" "live-extra" "${out}"
+expect_not_contains "adopt: both live has no missing property" "live-missing-property" "${out}"
+
+# (2) NEW missing and OLD live: declared pending migration, never drift.
+reset_state
+seed_prop secret/k8s/demo/app api-token 'live-old'
+out="$(run_audit --contract "${FIXTURES}/audit-contract-adopt.yaml" --live)"
+status=$?
+expect_status "adopt: pending migration is not red" 0 "${status}"
+expect_contains "adopt: pending is a warning" "WARN adopt-alias: declared but not activated" "${out}"
+expect_not_contains "adopt: pending is not a missing property" "live-missing-property" "${out}"
+
+# (3) NEW live and OLD absent: OLD left outside converge, still not an error.
+reset_state
+seed_prop secret/k8s/demo/app api_token 'live-new'
+out="$(run_audit --contract "${FIXTURES}/audit-contract-adopt.yaml" --live)"
+status=$?
+expect_status "adopt: OLD absent is not an error" 0 "${status}"
+expect_contains "adopt: OLD absent is a warning" "WARN adopt-alias: api-token→api_token" "${out}"
+expect_contains "adopt: OLD absent is noted" "OLD absent" "${out}"
+expect_not_contains "adopt: OLD absent is not a missing property" "live-missing-property" "${out}"
+
+# (4) NEW missing and OLD absent: nothing to adopt, the consumer is broken.
+reset_state
+seed_prop secret/k8s/demo/app unrelated 'live-other'
+out="$(run_audit --contract "${FIXTURES}/audit-contract-adopt.yaml" --live)"
+status=$?
+expect_status "adopt: both absent is an error" 1 "${status}"
+expect_contains "adopt: both absent flags the missing property" "live-missing-property" "${out}"
+
+
 summary "audit"

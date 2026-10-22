@@ -17,6 +17,12 @@ Each layer answers ONE question; a red lower layer skips the upper ones (see
 proves this". Run `wt hook pre-merge` locally before opening the PR; CI
 re-runs the same scripts as GATE.
 
+`pre-merge` is a project hook and needs a one-time approval per command
+(`❯` in `wt hook show`); the human grants it, never an agent. `wt hook
+pre-merge --dry-run` previews the commands without running or approving them.
+These hooks were absent from 2026-10-02 to 2026-10-20 while this file and
+`worktrunk-standard.md` asserted they ran — check `wt hook show`, not the doc.
+
 ## 2. Think in work units, not files
 
 One branch = one deliverable behavior with its tests and docs traveling in the
@@ -48,13 +54,76 @@ With parallel agents, your job is visible state, not speed:
   `wt list` shows who runs where. Two orchestrators on overlapping paths is a
   coordination failure, not parallelism.
 - Base new work off verified `main` HEAD; stacked branches declare `--base=@`
-  and merge parent-first.
+  and merge parent-first. Verify, do not assume: `scripts/check-base-integrity.sh
+  --base forgejo/main --all` reports ancestry, tree drift, staleness and file
+  overlap (ADR-087). Local `main` is a read-only mirror of `forgejo/main` —
+  never commit to it, never merge a branch into it locally.
+
+## 6. You close TWO lifecycles, and they end at different moments
+
+This is the phase nobody wrote down, and the reason branches, worktrees and
+trackers accumulate. Every feature runs two lifecycles at once:
+
+| Lifecycle | Runs through | Ends when |
+|---|---|---|
+| **Code** | branch → worktree → work-unit commits → tea PR → merge | `wt remove` retires the worktree |
+| **Knowledge** | ODD plan → execution → review → fix round → close | the tracker reaches a terminal state, the outcome is in Engram, and follow-ups are routed |
+
+They usually track 1:1, which is exactly why it is tempting to treat "PR
+merged" as "done". It is not. Merging closes the code lifecycle. The knowledge
+lifecycle is still open, and closing it is the part that compounds.
+
+The order is not a preference, it is a dependency:
+
+1. **The tracker's terminal state must be committed BEFORE the PR.** `wt remove`
+   deletes the branch, so after merge `main`'s copy is frozen. A tracker merged
+   mid-flight stays looking unfinished forever, and there is no branch left to
+   fix it on.
+2. **Close the knowledge lifecycle BEFORE retiring the worktree.** The tracker,
+   the evidence and the working state live in the worktree. `wt remove` first,
+   and the raw material for the close-out is gone.
+3. **Sync local `main` before starting the next feature**, so "verified main"
+   has one unambiguous meaning. Fast-forward only: the git-hardening rule is
+   that `refs/heads/main` may only move to a commit reachable from
+   `forgejo/main`, which is exactly what `merge --ff-only` guarantees and what
+   a local commit on `main` violates.
+
+Follow-ups are part of the close, not an afterthought: a plan's unauthorised
+follow-ups either become draft tasks (`odd/tasks/`, landed via a `docs/`
+batch PR) or they are dropped with a reason. Leaving them in a merged tracker
+means nobody will ever read them.
 
 ## Worktree lifecycle checklist
 
 1. `wt switch --create <type>/<slug>` (pre-start runs `mise trust`).
 2. Work in work-unit commits, Conventional Commits, no attribution trailers.
-3. `wt hook pre-merge` green locally (L2+L3, zero new failures).
-4. Push to Forgejo, open tea PR from the template, one `type:*` label.
-5. Fresh-session review, merge, `wt remove` (delete branch; history lives in
-   `main` + ADRs).
+   Assert the branch before every commit: `git branch --show-current` (a silent
+   misfire after a tangle once landed commits on `main`).
+3. Base check before pushing: `scripts/check-base-integrity.sh --base
+   forgejo/main --all` and, when `docs/adr/` changed, `scripts/check-adr.sh
+   --base forgejo/main` (ADR-087).
+4. `wt hook pre-merge` green locally — zero failures in the scopes this branch
+   changes, not "the tree is green" (scoped-gate doctrine; the baseline is green
+   since the known-red closure, see `testing-and-validation.md`). Note this hook
+   does NOT fire on the PR flow:
+   closure goes through a tea PR, not `wt merge`, so `wt hook pre-merge` is an
+   on-demand command. CI is the gate that actually blocks.
+5. Push to Forgejo, open tea PR from the template, one `type:*` label.
+6. Fresh-session review in a NEW session, scoped to the diff. The verdict is
+   `FIX ROUND: YES|NO`, not prose.
+7. **Commit the tracker's terminal state** (all tasks checked, final `## Log`
+   verification entry) — before merging, because the branch dies at step 11.
+8. Merge the PR (`tea pr merge` or the Forgejo UI).
+9. Sync local `main`: `git fetch forgejo && git merge --ff-only forgejo/main`.
+10. **Close the knowledge lifecycle**: record the outcome in Engram, route each
+    follow-up to a draft task or drop it with a reason, advance the reviewed
+    boundary.
+11. Retire the worktree: `wt remove <branch>`. The `pre-remove` hook
+    (`scripts/worktree-retire.sh`) reports whether the branch is merged, mints
+    a `backup/<branch>-<sha>` ref when it is NOT (so unmerged work can never
+    become unreachable), and warns about a dirty worktree — because `wt remove`
+    refuses one unless `-f` is passed and `-f` discards the changes.
+12. Fleet hygiene: `wt config state marker clear <branch>` for the retired
+    branch, and `wt step prune` to sweep worktrees and branches already merged
+    into the default branch. History lives in `main` + ADRs, never in stale
+    branches.

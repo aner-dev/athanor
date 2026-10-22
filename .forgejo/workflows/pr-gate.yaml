@@ -1,7 +1,8 @@
 name: PR Gate (L2 render + L3 schema)
 
-# All paths — not path-scoped. Scoped-gate doctrine applies:
-# absolute green not required on known-red base, zero NEW failures vs baseline required.
+# All paths — not path-scoped. Scoped-gate doctrine applies: zero NEW failures
+# vs baseline required. The baseline is green as of the known-red closure (#107);
+# the doctrine still bounds this run if the base goes red again.
 on:
   pull_request:
     types: [opened, synchronize, reopened]
@@ -12,12 +13,23 @@ on:
 permissions:
   contents: read
 
+# Sentinel at WORKFLOW level, not only in step shells. Every `uses:` action is
+# invoked as `node …/dist/index.js`, and `node` is a mise shim in the CI image
+# (/opt/mise/shims precedes /usr/bin). Once checkout has populated the
+# workspace, that shim parses mise.toml, whose TF_VAR template reads the
+# operator's age key unless ATHANOR_CI_GATE=1; the step's own `export` cannot
+# help because it belongs to a different shell. Measured 2026-10-21: every job
+# succeeded and then failed at `Post Checkout` with "failed to parse template"
+# and exit 1. See odd/tasks/ci-checkout-declarative.md (T8, L13).
+env:
+  ATHANOR_CI_GATE: "1"
+
 # Runner: debian-slim (default CI engine per docs/guides/ci-runner-images.md).
 # apps/forgejo-runner/base/helm-release.yaml maps debian-slim to the athanor
 # debian-runner image (node 20 + mise + gate toolchain baked in).
 # Toolchain via mise (docs/conventions/ci-workflow-standard.md): every mise step
-# exports ATHANOR_CI_GATE=1 first (step shells are isolated; the sentinel keeps
-# mise.toml [env] off workstation key material), then `mise trust` once and
+# also exports ATHANOR_CI_GATE=1 first (step shells are isolated; the sentinel
+# keeps mise.toml [env] off workstation key material), then `mise trust` once and
 # `mise install --locked <gate tools>` (scoped list, never bare: bare would also
 # resolve dev-only and baked-global tools). Scripts run via `mise exec --`.
 # No flux diff, no kubeconfig, no cluster access in any job — L6 never runs in CI.
@@ -32,7 +44,7 @@ jobs:
     runs-on: debian-slim
     steps:
       - name: Checkout base for vocabulary
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        uses: forgejo_admin/athanor/.forgejo/actions/checkout@main # vendored v4.4.0 (11d5960a...)
         with:
           # The vocabulary is read from the BASE ref, never the PR head: a PR
           # must not widen its own gate by amending the table in its diff.
@@ -79,12 +91,64 @@ jobs:
             exit 1
           fi
 
+  base-integrity:
+    name: Base integrity (GATE)
+    runs-on: debian-slim
+    steps:
+      - name: Checkout PR head with full history
+        uses: forgejo_admin/athanor/.forgejo/actions/checkout@main # vendored v4.4.0 (11d5960a...)
+        with:
+          # Full history, not a shallow clone: their ancestry and tree checks
+          # are only meaningful against real history (ADR-087).
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Resolve base ref
+        id: base
+        run: |
+          # No toolchain, no cluster access — pure bash + git, same as the
+          # branch-name job. Ref var per Gitea docs (github.base_ref context,
+          # GITHUB_BASE_REF env fallback).
+          set -euo pipefail
+          BASE_REF="${{ github.base_ref }}"
+          if [ -z "$BASE_REF" ]; then
+            BASE_REF="${GITHUB_BASE_REF:-}"
+          fi
+          if [ -z "$BASE_REF" ]; then
+            echo "::error::base-integrity: empty base ref (expected github.base_ref on pull_request)."
+            exit 1
+          fi
+          if git rev-parse --verify --quiet "origin/$BASE_REF^{commit}" >/dev/null; then
+            echo "ref=origin/$BASE_REF" >> "$GITHUB_OUTPUT"
+          elif git rev-parse --verify --quiet "$BASE_REF^{commit}" >/dev/null; then
+            echo "ref=$BASE_REF" >> "$GITHUB_OUTPUT"
+          else
+            echo "::error::base-integrity: base ref '$BASE_REF' does not resolve (tried origin/$BASE_REF and $BASE_REF) — refusing to run the gate blind."
+            exit 1
+          fi
+
+      # Two questions, two verdicts (ADR-087): ancestry asks whether the branch
+      # descends from the base (an orphan history cannot be merged at all);
+      # tree-drift asks what the merge would delete. The 2026-10-14 lesson
+      # (ancestry lies after tangles) is why the tree is read too.
+      - name: Ancestry + tree drift (GATE — fail blocks merge)
+        run: |
+          set -euo pipefail
+          bash scripts/check-base-integrity.sh --base "${{ steps.base.outputs.ref }}" --ancestry --tree-drift
+
+      # Staleness is a SIGNAL by design: being behind is normal, overlapping
+      # files are the conflict predictor, and neither should fail a PR.
+      - name: Staleness + overlap (SIGNAL — never blocks)
+        continue-on-error: true
+        run: |
+          bash scripts/check-base-integrity.sh --base "${{ steps.base.outputs.ref }}" --stale || true
+
   render:
     name: L2 render (GATE)
     runs-on: debian-slim
     steps:
       - name: Checkout
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        uses: forgejo_admin/athanor/.forgejo/actions/checkout@main # vendored v4.4.0 (11d5960a...)
         with:
           persist-credentials: false
 
@@ -93,6 +157,14 @@ jobs:
           export ATHANOR_CI_GATE=1
           mise trust
           mise install --locked kustomize kubeconform yamllint kube-linter "github:home-operations/yayamlls@0.3.2" yq jq python
+
+      # The walker's own classification rules, before the walker runs: if a rule
+      # regresses, this names it instead of leaving a confusing gate failure.
+      # Fixtures only, in mktemp dirs; no repo writes.
+      - name: L2 walker classification tests (GATE — fail blocks merge)
+        run: |
+          export ATHANOR_CI_GATE=1
+          mise exec -- bash tests/scripts/test-validate-classification.sh
 
       - name: L2 kustomize build (GATE — fail blocks merge)
         run: |
@@ -112,7 +184,7 @@ jobs:
     runs-on: debian-slim
     steps:
       - name: Checkout
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        uses: forgejo_admin/athanor/.forgejo/actions/checkout@main # vendored v4.4.0 (11d5960a...)
         with:
           persist-credentials: false
 
@@ -121,6 +193,13 @@ jobs:
           export ATHANOR_CI_GATE=1
           mise trust
           mise install --locked kustomize kubeconform yamllint kube-linter "github:home-operations/yayamlls@0.3.2" yq jq python
+
+      # The envelope-strip rules, including the two negative controls that keep
+      # it from becoming a blanket exclusion. Fixtures only, in mktemp dirs.
+      - name: L3 SOPS strip tests (GATE — fail blocks merge)
+        run: |
+          export ATHANOR_CI_GATE=1
+          mise exec -- bash tests/scripts/test-validate-kubeconform-sops.sh
 
       - name: L3 kubeconform (GATE — fail blocks merge)
         run: |
@@ -155,7 +234,7 @@ jobs:
     runs-on: debian-slim
     steps:
       - name: Checkout
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        uses: forgejo_admin/athanor/.forgejo/actions/checkout@main # vendored v4.4.0 (11d5960a...)
         with:
           fetch-depth: 0
           persist-credentials: false
@@ -178,15 +257,19 @@ jobs:
       - name: check-adr (GATE when docs/adr changed)
         if: steps.adr_changed.outputs.changed == 'true'
         run: |
+          # --base turns on check 7 (base collision): a self-consistent branch
+          # tree is not enough when the base already allocated the number
+          # (2026-10-19: 085 twice, then 086). Same origin/main the detection
+          # step above diffs against.
           export ATHANOR_CI_GATE=1
-          mise exec -- bash scripts/check-adr.sh
+          mise exec -- bash scripts/check-adr.sh --base origin/main
 
   lint-signal:
     name: Lint signal (SIGNAL — never blocks)
     runs-on: debian-slim
     steps:
       - name: Checkout
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        uses: forgejo_admin/athanor/.forgejo/actions/checkout@main # vendored v4.4.0 (11d5960a...)
         with:
           persist-credentials: false
 
@@ -213,7 +296,7 @@ jobs:
     runs-on: debian-slim
     steps:
       - name: Checkout
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        uses: forgejo_admin/athanor/.forgejo/actions/checkout@main # vendored v4.4.0 (11d5960a...)
         with:
           persist-credentials: false
 

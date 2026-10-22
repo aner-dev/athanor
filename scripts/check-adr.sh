@@ -15,11 +15,16 @@
 #      files, e.g. 013-ip-pools) do not fail.
 #   6. INDEX-vs-file consistency — every ADR row in docs/adr/INDEX.md names
 #      a status matching the file's Status line.
+#   7. Base collision (only with --base <ref>) — an NNN that the base branch
+#      already allocated to a DIFFERENT filename is a collision even though
+#      the branch tree alone is self-consistent. This is the "the number was
+#      free on my branch but taken on main" failure (2026-10-19: 085 twice,
+#      then 086), which checks 1-6 cannot see because they never read the base.
 #
 # Dated audit reports (audit-report-*.md) carry no Status and are excluded.
 # Read-only: no network, no cluster access, no writes.
 #
-# Usage: check-adr.sh [--help]
+# Usage: check-adr.sh [--base <ref>] [--help]
 
 set -euo pipefail
 
@@ -30,7 +35,7 @@ INDEX_FILE="$ADR_DIR/INDEX.md"
 
 usage() {
   cat <<'EOF'
-Usage: check-adr.sh [--help]
+Usage: check-adr.sh [--base <ref>] [--help]
 
 Run read-only mechanical checks over docs/adr/*.md (excluding dated
 audit-report-*.md files, which carry no Status):
@@ -41,21 +46,41 @@ audit-report-*.md files, which carry no Status):
   4. Filename-wins title numbers (title ADR-NNN matches filename NNN)
   5. NNN uniqueness (retired numbers are not failures)
   6. INDEX-vs-file status consistency
+  7. Base collision — with --base <ref>, fail when the base allocates an NNN
+     to a different filename than the branch does (base-relative)
+
+--base <ref>   Also run check 7 against this ref (e.g. forgejo/main). Without
+               it the script stays branch-local, exactly as before. A ref that
+               does not resolve is a usage error (exit 2), never a silent skip.
 
 Exits 0 with a PASS summary when all checks hold, non-zero with FAIL
 details (file:line) otherwise. No network, no cluster, read-only.
 EOF
 }
 
-if [[ "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then
-  usage
-  exit 0
-fi
-if [[ $# -gt 0 ]]; then
-  echo "Unknown argument: $1" >&2
-  usage >&2
-  exit 2
-fi
+BASE_REF=""
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --base)
+      if [[ $# -lt 2 ]]; then
+        echo "check-adr.sh: --base needs a ref" >&2
+        usage >&2
+        exit 2
+      fi
+      BASE_REF="$2"
+      shift 2
+      ;;
+    -h|--help)
+      usage
+      exit 0
+      ;;
+    *)
+      echo "Unknown argument: $1" >&2
+      usage >&2
+      exit 2
+      ;;
+  esac
+done
 
 FAILURES=()
 fail() { FAILURES+=("$1"); }
@@ -184,7 +209,30 @@ if [[ ! -f "$INDEX_FILE" ]]; then
   exit 1
 fi
 
-declare -A STATUS_OF TARGET_OF STATUS_LINE_OF NNN_OF TITLE_OF
+# ---------------------------------------------------------------------------
+# Optional base view (check 7): NNN -> filename as the base ref sees it
+# ---------------------------------------------------------------------------
+declare -A BASE_NNN_FILE
+BASE_ACTIVE=0
+if [[ -n "$BASE_REF" ]]; then
+  if ! git -C "$REPO_ROOT" rev-parse --verify --quiet "${BASE_REF}^{commit}" >/dev/null; then
+    echo "check-adr.sh: base ref '$BASE_REF' does not resolve in $REPO_ROOT; fetch it first (e.g. git fetch forgejo)" >&2
+    exit 2
+  fi
+  while IFS= read -r bfile; do
+    [[ -z "$bfile" ]] && continue
+    bnnn="$(printf '%s' "$bfile" | sed -n -E -e 's/^([0-9]{3})-.*\.md$/\1/p')"
+    [[ -z "$bnnn" ]] && continue
+    BASE_NNN_FILE["$bnnn"]="$bfile"
+  done < <(git -C "$REPO_ROOT" ls-tree --name-only "$BASE_REF:docs/adr/" 2>/dev/null || true)
+  if [[ ${#BASE_NNN_FILE[@]} -eq 0 ]]; then
+    echo "check-adr.sh: no ADR files visible at $BASE_REF:docs/adr/ — wrong ref or missing directory" >&2
+    exit 2
+  fi
+  BASE_ACTIVE=1
+fi
+
+declare -A STATUS_OF TARGET_OF STATUS_LINE_OF NNN_OF
 declare -A NNN_COUNT NNN_FILES
 TOTAL=${#ADR_FILES[@]}
 
@@ -204,7 +252,6 @@ for f in "${ADR_FILES[@]}"; do
     htext="$(sed -n "${first_h}p" "$f")"
     hnum="$(printf '%s' "$htext" | grep -o -E -i 'ADR[- ]?[0-9]+' | head -n 1 | grep -o -E '[0-9]+' || true)"
     if [[ -n "$hnum" ]]; then
-      TITLE_OF["$f"]="$hnum"
       if [[ "$((10#$hnum))" -ne "$((10#$fname_nnn))" ]]; then
         fail "[4] filename-wins: $f:$first_h: title number ADR-$hnum != filename NNN $fname_nnn"
       fi
@@ -279,6 +326,17 @@ for nnn in $(printf '%s\n' "${!NNN_COUNT[@]}" | sort); do
   fi
 done
 
+# --- Check 7: NNN collision against the base (only with --base) ---
+if [[ "$BASE_ACTIVE" -eq 1 ]]; then
+  for f in "${ADR_FILES[@]}"; do
+    nnn="${NNN_OF[$f]}"
+    bfile="${BASE_NNN_FILE[$nnn]:-}"
+    if [[ -n "$bfile" ]] && [[ "$bfile" != "$(basename "$f")" ]]; then
+      fail "[7] base-collision: docs/adr/$(basename "$f") reuses NNN $nnn, which $BASE_REF already allocates to $bfile — take the next free number and update the INDEX row"
+    fi
+  done
+fi
+
 # --- Check 3: bidirectional supersession links ---
 for f in "${ADR_FILES[@]}"; do
   norm="${STATUS_OF[$f]:-}"
@@ -339,8 +397,16 @@ done < <(grep -n -E '^[|][[:space:]]*\[' "$INDEX_FILE" || true)
 # ---------------------------------------------------------------------------
 # Report
 # ---------------------------------------------------------------------------
-echo "ADR check: $TOTAL files, $index_rows INDEX rows"
-for c in 1 2 3 4 5 6; do
+if [[ "$BASE_ACTIVE" -eq 1 ]]; then
+  echo "ADR check: $TOTAL files, $index_rows INDEX rows, base=$BASE_REF ($(git -C "$REPO_ROOT" rev-parse --short "$BASE_REF"))"
+else
+  echo "ADR check: $TOTAL files, $index_rows INDEX rows"
+fi
+ACTIVE_CHECKS="1 2 3 4 5 6"
+if [[ "$BASE_ACTIVE" -eq 1 ]]; then
+  ACTIVE_CHECKS="$ACTIVE_CHECKS 7"
+fi
+for c in $ACTIVE_CHECKS; do
   n=0
   for m in "${FAILURES[@]}"; do
     [[ "$m" == "[$c]"* ]] && n=$((n + 1))
@@ -352,6 +418,7 @@ for c in 1 2 3 4 5 6; do
     4) label="filename-wins" ;;
     5) label="NNN uniqueness" ;;
     6) label="INDEX-vs-file consistency" ;;
+    7) label="base collision" ;;
   esac
   if [[ "$n" -eq 0 ]]; then
     echo "[$c] $label: OK"
@@ -361,7 +428,11 @@ for c in 1 2 3 4 5 6; do
 done
 
 if [[ ${#FAILURES[@]} -eq 0 ]]; then
-  echo "PASS: all 6 checks hold over $TOTAL ADR files ($index_rows INDEX rows verified)"
+  if [[ "$BASE_ACTIVE" -eq 1 ]]; then
+    echo "PASS: all 7 checks hold over $TOTAL ADR files ($index_rows INDEX rows verified; NNN collisions checked against $BASE_REF)"
+  else
+    echo "PASS: all 6 checks hold over $TOTAL ADR files ($index_rows INDEX rows verified)"
+  fi
   exit 0
 else
   echo "FAIL: ${#FAILURES[@]} problem(s):"

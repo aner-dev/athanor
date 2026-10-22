@@ -14,7 +14,9 @@
 
 # L1-L4 evidence
 
-Paste results (scoped-gate doctrine — absolute green not required on known-red base, zero NEW failures vs baseline required):
+Paste results (scoped-gate doctrine — zero NEW failures vs baseline required; the
+baseline is green since the known-red closure, so a changed scope must be absolutely
+green):
 
 - `scripts/validate-kustomize.sh`:
 - `scripts/validate-kubeconform.sh`:

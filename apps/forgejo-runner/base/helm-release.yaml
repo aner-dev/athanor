@@ -168,7 +168,15 @@ spec:
     persistence:
       config:
         type: configMap
-        name: forgejo-runner-config
+        # 5.x renders the `configMaps.config` entry above as `<fullname>`, NOT
+        # `<fullname>-<identifier>`: on 3.7.3 this volume pointed at
+        # `forgejo-runner-config`, an object 5.3.0 never creates, so the pod sat
+        # in ContainerCreating with "MountVolume.SetUp failed ... configmap not
+        # found" while the chart's ConfigMap (`forgejo-runner`, key config.yaml)
+        # sat unused beside it. The schema requires `name`, so omission is not an
+        # option: it must spell out the generated object, which tracks
+        # global.nameOverride/global.fullnameOverride above.
+        name: forgejo-runner
         globalMounts:
           - path: /prefix/etc/runner/config.yaml
             subPath: config.yaml

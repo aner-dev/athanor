@@ -51,8 +51,10 @@ spec:
         name: linkding-db-creds
 
   backup:
+    # retentionPolicy lives on backup, not inside barmanObjectStore: CNPG moved
+    # it in 1.23 and the operator deployed here (1.30.1) rejects the old spot.
+    retentionPolicy: "30d"
     barmanObjectStore:
-      retentionPolicy: "30d"
       destinationPath: "s3://athanor-backups/linkding/"
       endpointURL: "http://rustfs.rustfs.svc.cluster.local:9000"
       s3Credentials:

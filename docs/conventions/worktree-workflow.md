@@ -103,8 +103,9 @@ means nobody will ever read them.
    forgejo/main --all` and, when `docs/adr/` changed, `scripts/check-adr.sh
    --base forgejo/main` (ADR-087).
 4. `wt hook pre-merge` green locally — zero failures in the scopes this branch
-   changes, not "the tree is green" (the base is known-red; see
-   `testing-and-validation.md`). Note this hook does NOT fire on the PR flow:
+   changes, not "the tree is green" (scoped-gate doctrine; the baseline is green
+   since the known-red closure, see `testing-and-validation.md`). Note this hook
+   does NOT fire on the PR flow:
    closure goes through a tea PR, not `wt merge`, so `wt hook pre-merge` is an
    on-demand command. CI is the gate that actually blocks.
 5. Push to Forgejo, open tea PR from the template, one `type:*` label.

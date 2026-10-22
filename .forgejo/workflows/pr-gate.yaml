@@ -1,7 +1,8 @@
 name: PR Gate (L2 render + L3 schema)
 
-# All paths — not path-scoped. Scoped-gate doctrine applies:
-# absolute green not required on known-red base, zero NEW failures vs baseline required.
+# All paths — not path-scoped. Scoped-gate doctrine applies: zero NEW failures
+# vs baseline required. The baseline is green as of the known-red closure (#107);
+# the doctrine still bounds this run if the base goes red again.
 on:
   pull_request:
     types: [opened, synchronize, reopened]
@@ -157,6 +158,14 @@ jobs:
           mise trust
           mise install --locked kustomize kubeconform yamllint kube-linter "github:home-operations/yayamlls@0.3.2" yq jq python
 
+      # The walker's own classification rules, before the walker runs: if a rule
+      # regresses, this names it instead of leaving a confusing gate failure.
+      # Fixtures only, in mktemp dirs; no repo writes.
+      - name: L2 walker classification tests (GATE — fail blocks merge)
+        run: |
+          export ATHANOR_CI_GATE=1
+          mise exec -- bash tests/scripts/test-validate-classification.sh
+
       - name: L2 kustomize build (GATE — fail blocks merge)
         run: |
           export ATHANOR_CI_GATE=1
@@ -184,6 +193,13 @@ jobs:
           export ATHANOR_CI_GATE=1
           mise trust
           mise install --locked kustomize kubeconform yamllint kube-linter "github:home-operations/yayamlls@0.3.2" yq jq python
+
+      # The envelope-strip rules, including the two negative controls that keep
+      # it from becoming a blanket exclusion. Fixtures only, in mktemp dirs.
+      - name: L3 SOPS strip tests (GATE — fail blocks merge)
+        run: |
+          export ATHANOR_CI_GATE=1
+          mise exec -- bash tests/scripts/test-validate-kubeconform-sops.sh
 
       - name: L3 kubeconform (GATE — fail blocks merge)
         run: |

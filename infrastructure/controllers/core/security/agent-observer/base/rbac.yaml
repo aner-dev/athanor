@@ -21,31 +21,32 @@ metadata:
   labels:
     app.kubernetes.io/name: "agent-observer"
     app.kubernetes.io/component: "security-policy"
-spec:
-  rules:
-    # Core topology (no proxy subresources — those are hands, not eyes).
-    - apiGroups: [""]
-      resources: ["pods", "services", "endpoints", "namespaces", "nodes"]
-      verbs: ["get", "list"]
-    # Persistent storage state (read-only).
-    - apiGroups: [""]
-      resources: ["persistentvolumeclaims", "persistentvolumes"]
-      verbs: ["get", "list"]
-    # VictoriaMetrics discovery objects (what the agent verifies).
-    - apiGroups: ["operator.victoriametrics.com"]
-      resources: ["vmservicescrape", "vmpodscrape", "vmprobe", "vmnodescrape"]
-      verbs: ["get", "list"]
-    # Cilium policy reads (cached-fallback replacement for live reads).
-    - apiGroups: ["cilium.io"]
-      resources: ["ciliumclusterwidenetworkpolicies", "ciliumnetworkpolicies"]
-      verbs: ["get", "list"]
-    # Flux reconciliation state (did it converge?).
-    - apiGroups: ["helm.toolkit.fluxcd.io"]
-      resources: ["helmreleases"]
-      verbs: ["get", "list"]
-    - apiGroups: ["kustomize.toolkit.fluxcd.io"]
-      resources: ["kustomizations"]
-      verbs: ["get", "list"]
+# A ClusterRole has no spec: its rules live at the top level (kubeconform
+# -strict rejects the spec wrapper as an additional property).
+rules:
+  # Core topology (no proxy subresources — those are hands, not eyes).
+  - apiGroups: [""]
+    resources: ["pods", "services", "endpoints", "namespaces", "nodes"]
+    verbs: ["get", "list"]
+  # Persistent storage state (read-only).
+  - apiGroups: [""]
+    resources: ["persistentvolumeclaims", "persistentvolumes"]
+    verbs: ["get", "list"]
+  # VictoriaMetrics discovery objects (what the agent verifies).
+  - apiGroups: ["operator.victoriametrics.com"]
+    resources: ["vmservicescrape", "vmpodscrape", "vmprobe", "vmnodescrape"]
+    verbs: ["get", "list"]
+  # Cilium policy reads (cached-fallback replacement for live reads).
+  - apiGroups: ["cilium.io"]
+    resources: ["ciliumclusterwidenetworkpolicies", "ciliumnetworkpolicies"]
+    verbs: ["get", "list"]
+  # Flux reconciliation state (did it converge?).
+  - apiGroups: ["helm.toolkit.fluxcd.io"]
+    resources: ["helmreleases"]
+    verbs: ["get", "list"]
+  - apiGroups: ["kustomize.toolkit.fluxcd.io"]
+    resources: ["kustomizations"]
+    verbs: ["get", "list"]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding

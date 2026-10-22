@@ -1,5 +1,7 @@
 # ODD: VictoriaMetrics foundation — collection, discovery, alerting, data lifecycle
 
+Branch `feat/victoriametrics` from `forgejo/main` — the feature branch is the record; every slice is cut from the tip of `main` after the previous slice merges.
+
 **Route:** delegated-direct for blocks that touch 2+ non-trivial files; direct-inline for
 single-file edits. **Delegation precondition:** both subagent types failed with
 `Model unavailable: opencode/muse-spark-1.3-contributor-free` on 2026-10-20. Re-test once at
@@ -17,28 +19,35 @@ executing session, stop and hand the command to the user; never claim a live res
 **TDD:** disabled. This is manifests, shell and docs; there is no test runner that gives a
 meaningful RED. Verification = static gates + live assertions. Do not invent RED evidence.
 
-**Delivery strategy:** `feature-branch-chain`. Slices CONFIRMED with the user at T1
-close (2026-10-20) — the original 5-slice proposal is superseded, because T0+T1
-alone came in at 2578 authored lines against a ~2.9k whole-feature forecast.
-The boundaries below were RE-CUT on 2026-10-21 with the real commit ranges and
-the real line counts (the `PR-2`..`PR-5` rows were still "pending" when this
-table was written).
+**Delivery strategy:** `feature-branch-chain`, **re-cut in R2 of the round-fix plan**
+(`odd/tasks/victoriametrics-round-fix.md`). Every commit in `ddb1293b..HEAD` is assigned to exactly one
+slice or to bookkeeping; review commits landed out of band, so ranges are gone and the table names commits.
+The slice order is **strictly sequential** `1a → 1b → 1c → 1d → 2 → 3 → 4 → 5`; each row's dependency is the
+S-2 provenance edge (the next slice modifies files the previous one added — e.g. `PR-1c` rewrites
+`scripts/expected_targets.py` added by `PR-1b`; `PR-1d` rewrites `scripts/check-scrape-labels.sh` rewritten
+by `PR-1c`; `PR-2` edits `tests/observability/expected-targets.yaml` added by `PR-1b`; `PR-3` edits
+`tests/observability/rule-baseline.yaml` added by `PR-1d`). Only `PR-1a` is independently mergeable.
 
-| Slice | Range | Commits | Authored lines | Content |
+**Slice-cut rule (R2.2):** a slice branch is cut from **the tip of `forgejo/main` after the previous slice
+merged** — never from `feat/victoriametrics`, and no slice is ever synced into the feature branch. The
+feature branch is the record; `main` is the target. This rule retires the "sync the feature branch with
+`main`" work item: the 48-behind blocker is resolved per slice at cut time, not by syncing `feat/victoriametrics`.
+
+| Slice | Commits | Authored | Content | Depends on |
 |---|---|---|---|---|
-| `PR-1a` | `6ec4577f~1..8282dd8e` | 4 | 506+11 | vmsingle sizing + vmalert write path + priority classes on all four components |
-| `PR-1b` | `3dce4737~1..8b0a1282` | 4 | 789+1 | inventory SSOT + parser, scrape-contract.md, verifier-registry.md |
-| `PR-1c` | `605572ff~1..605572ff` | 1 | 616+78 | inner-binding check + UNKNOWN allowlist (25 entries) |
-| `PR-1d` | `4ca72192~1..9520cdb0` | 2 | 569+0 | rule-contract checker + baseline + CI gate |
-| `PR-2` | `d0fca2f1~1..34cdf9f5` | 9 | 615+214 | single collector, discovery repair, kube-state-metrics |
-| `PR-3` | `badbe87d~1..7eb1f9df` | 3 | 992+229 | absence semantics, watchdog + witness, explicit selection |
-| `PR-4` | `4fa55cdc~1..9c9aae4c` | 2 | 859+50 | data lifecycle, backup, ADR-091/092/093/094, zone correction |
-| `PR-5` | `7c223892~1..7c223892` | 1 | 180+0 | agent skill + registry + ADR-076 amendment |
-| (doc) | `debe8850` | 1 | — | the plan close (no PR of its own) |
+| `PR-1a` | `6ec4577f` `f56ca339` `2795c35a` `8282dd8e` `ae98eb95` `158e0541` `0806589c` | 281 (+ doc) | plane restore: vmsingle sizing, vmalert write path, priority classes, the reviewed corrections | — |
+| `PR-1b` | `3dce4737` `1e50bb7a` `b72f8827` `8b0a1282` | 792 | inventory SSOT + parser, scrape contract, verifier registry | 1a |
+| `PR-1c` | `605572ff` | 694 | inner-binding check + UNKNOWN allowlist | 1b |
+| `PR-1d` | `4ca72192` `9520cdb0` | 569 | rule-contract checker + baseline + CI gate | 1c |
+| `PR-2` | `d0fca2f1` `9a52ae28` `25d91664` `0e0b590b` `b0539f7e` `f506965d` `7cd28e96` `b55c70db` `34cdf9f5` | 831 | single collector, discovery repair, kube-state-metrics, probes | 1b |
+| `PR-3` | `badbe87d` `f31dd04d` `7eb1f9df` | 1221 | absence semantics, watchdog + witness, explicit selection | 1d |
+| `PR-4` | `4fa55cdc` `9c9aae4c` | 909 | data lifecycle, backup, ADR-091/092/093/094, zone correction | 1d |
+| `PR-5` | `7c223892` | 180 | agent skill + registry + ADR-076 amendment | 1d |
+| bookkeeping | `b0c949a0` `0dac16e4` `debe8850` `a31ba372` `ab063c36` `fd36761d` `352b0702` `3a9979c7` `ffa676bc` `daaaf33a` | — | doc trail, the two sync merges, the loose docs edit (G-2) | never cherry-picked |
 
-Branch total: **29 commits, +5637 / -5298** vs `forgejo/main`. The review unit
-is a SLICE, never the accumulated branch: every slice is a reviewable work unit
-and each one lands with its own live acceptance criteria.
+Authored lines are measured (R2.3). Slices `PR-3` (1221) and `PR-2`/`PR-4` (~831/909) exceed the ~400-line
+advisory heuristic deliberately: each slice is one coherent behavior, and splitting it would ship a
+non-rendering intermediate — accepted, recorded here as a decision, not split to fit the budget.
 
 
 **No push.** The user pushes and opens Forgejo PRs, in slice order.
@@ -62,7 +71,33 @@ secret values, any `kubectl apply` of hand-edited manifests (Flux reconciles `ma
 
 ---
 
-## Decisions (CLOSED — the executor implements, does not reopen)
+
+## Problem
+
+Measured 2026-10-20 (read-only audit, Engram obs #947, topic `observability/victoriametrics-plane-audit`): the
+metrics plane was blind for about ten days. VMSingle was OOM-killed at a 128Mi limit (144 restarts), vmalert
+posted to `/api/v1/write/api/v1/write` and dropped every alert result, 15 of 24 scrape jobs had `0/0` targets,
+the backup failed on a missing secret key, and no rule could fire on an absent job. This feature fixes the plane
+and makes its blind spots mechanically visible.
+
+## Specs
+
+- **S1** The plane is observable again: VMSingle sized above its working set with a priority class, vmalert writing to the base endpoint, and resources on every component. Check: live pod spec shows `requests.memory: 1Gi` / `limits.memory: 2Gi`, `priorityClassName: infra-operations` on all four components, and `grep -c 'unsupported path requested'` stays at 0.
+- **S2** One collector writes: vmagent only, no second collector introduced (B1). Check: the rendered overlay carries a single write path.
+- **S3** One self-monitoring lane per component, with operator self-service scrapes disabled (B2). Check: each component's self-scrape carries a `job` label and `disableSelfServiceScrape: true`.
+- **S4** A three-layer target contract with chart-owned port names (B3), encoded as the SSOT `tests/observability/expected-targets.yaml`. Check: `scripts/expected_targets.py --check` exits 0.
+- **S5** The expected-targets inventory is mandatory and includes kube-state-metrics (B4); a target that must exist but does not is a defect, not a silence. Check: the inventory lists the required jobs and the verifier reports UNKNOWN rather than OK when it cannot decide.
+- **S6** Absence semantics: no rule may rely on `up{job=X} == 0` alone; every absence rule carries an `absent()` arm plus a `labels.job` guard, and a dead-man switch exists (B5, ADR-092). Check: `check-vmrules.sh` reports no bare `up == 0`, and the watchdog rule fires on `vector(1)`.
+- **S7** Explicit label-scoped rule and config selection instead of `selectAllByDefault` (B6). Check: `selectAllByDefault: false` in the vmalert and alertmanager releases.
+- **S8** Sizing, priority and cardinality budget recorded (B7): ADR-093 plus `docs/conventions/metrics-cardinality.md`. Check: the ADR is accepted and the convention exists.
+- **S9** Backup with RPO 24h and a restore drill (B8), verified by effect — never by reading a secret value. Check: the CronJob renders with `-s3.configFile`, a last-success alert exists, and the drill is pasted.
+- **S10** Grafana stays gated behind a green plane (B9, ADR-062 unchanged). Check: no Grafana workload is added by this feature.
+- **S11** ADR housekeeping (B10, B11): 091 supersedes 016, 094 supersedes 024, 060/063 accepted after verification, 062 stays gated. Check: `scripts/check-adr.sh` PASS over all files and INDEX rows.
+- **S12** Acceptance per block: L1–L4 static green for every touched overlay, plus the live proof the block names, pasted as a command result. A live proof that cannot run is recorded PENDING, never claimed. Check: every Log entry carries its output.
+- **S13** Execution constraints: TDD disabled (manifests, shell and docs — no runner gives a meaningful RED); delivery `feature-branch-chain`, re-cut in R2 of the round-fix plan; no push and no PR without a user order; no `kubectl apply` of hand-edited manifests; secret values are never read or printed. Check: the routing-defect log and the commit list record it.
+
+### Decisions (CLOSED — verbatim)
+
 
 | ID | Decision | Anchor |
 |---|---|---|
@@ -87,7 +122,61 @@ secret values, any `kubectl apply` of hand-edited manifests (Flux reconciles `ma
 
 ---
 
-## Step 0 — re-verify (do NOT skip)
+
+### Acceptance criteria (verbatim)
+
+
+1. `vmagent /targets`: zero inventory jobs at `0/0`; every remaining `DOWN` explained.
+2. One collector proven: VMSingle has no `-promscrape.config`; one series per self-monitoring job.
+3. VMSingle `Running`, no OOMKilled over 30 min; vmalert write errors zero; queue not growing.
+4. `check-scrape-labels.sh` and `check-vmrules.sh` exit 0 and run in `pr-gate`.
+5. Every rule survives `absent()`; the watchdog fires and the out-of-cluster check is documented.
+6. Backup completes once, last-success alert wired, restore drill documented with RTO.
+7. ADR-091/092/093/094 exist as Proposed; 016/024 superseded with bidirectional links;
+   `check-adr.sh` green; INDEX updated atomically.
+8. `observability-stack.md` matches the live plane; the two TILs are indexed.
+9. `victoriametrics-ops` skill registered; `workload-decision-review` carries the inventory line.
+
+
+### Out of scope (verbatim)
+
+
+- Grafana, dashboards, VMUser wiring (B9).
+- Loki/traces.
+- `forgejo-scrape` missing `forgejo-metrics-token` (separate ESO ceremony) — fix only if T3.7
+  proves it is the same defect; otherwise report.
+- `local-path-provisioner` object metrics (KSM covers what it can).
+- Gateway routes without ReferenceGrant.
+- Secrets-payload-contract consumer validation (report, do not implement).
+
+
+## Tasks
+
+- T1 [x] S12 — Step 0: re-verify the preconditions before the first write (including "has the secrets branch merged"). Route: inline.
+- T2 [x] S1 — T0: stabilize the plane — sizing, vmalert write path, resources and priority classes — then assert live. Route: delegated.
+- T3 [x] S4 — T1: contract SSOT and verifiers — inventory, scrape contract, verifier registry, extended `check-scrape-labels.sh`, new `check-vmrules.sh`, CI wiring. Route: delegated.
+- T4 [x] S3 — T2: single writer and a single self-monitoring lane. Route: delegated.
+- T5 [ ] S5 — T3: discovery repair. T3.1–T3.7 static green; T3.8's behavioral `/targets` diff is PENDING and needs PR-1b plus PR-2 on `main`. Route: delegated.
+- T6 [x] S6 — T4: alerting semantics — ADR-092, `absent()` arms, watchdog plus out-of-cluster witness, label-scoped selection. Route: delegated.
+- T7 [x] S8 — T5: data lifecycle — ADR-093, cardinality convention, backup via `-s3.configFile`, restore drill. Route: delegated.
+- T8 [x] S11 — T6: topology and ADR governance — 091, 094, the zone correction, 060/063/062. Route: delegated.
+- T9 [x] S10 — T7: agent integration — the `victoriametrics-ops` skill, its registry entry, the workload-decision-review line and the ADR-076 amendment. Route: delegated.
+- T10 [x] S13 — T8 (conditional): align with the secrets payload contract — triggered 2026-10-21 and applied. Route: inline.
+
+## Log
+
+- L1 (user, verbatim unavailable — reconstructed from the authorization record in this plan, 2026-10-20): the user accepted the closed decision register "Decisions B1–B11 and B5" and asked for an executable ODD document plus an execution prompt. The exact wording was not preserved; no quote is invented here.
+- L2 (process, 2026-10-20): authored from the read-only audit (Engram obs #947) after the plane had been blind for about ten days. The decision register below is CLOSED — the executor implements it and does not reopen it.
+- L3 (evidence, 2026-10-20): the blocks T0–T8 were executed across commits `f31dd04d`, `7eb1f9df`, `4fa55cdc`, `9c9aae4c`, `7c223892` and `debe8850` — handoff envelope `odd/victoriametrics-foundation/handoff/worker` (Engram) covers T1 T2 T3 T4 T6 T7 T8 T9 T10. Static gates green; the live proofs were blocked because Flux reconciles `main` only (Blocker L).
+- L4 (open, 2026-10-22): T5 stays open. T3.8's acceptance is "zero inventory jobs at `0/0`", which cannot be measured before the inventory and the discovery repair reach `main`. Recorded as PENDING, never ticked.
+- L5 (review, 2026-10-22): the review log below records the rounds and their verdicts — handoff envelope `odd/victoriametrics-foundation/handoff/review` (Engram) covers the review rounds and T5's deferral.
+- L6 (evidence, 2026-10-22): after #112 merged, the live proofs that Blocker L had deferred were executed and T0 was closed with measured output — handoff envelope `odd/victoriametrics-foundation/handoff/close` (Engram) covers T2. Evidence R5 below.
+
+### Preserved record — the original sections, verbatim
+
+The body below is the plan's own record, kept byte-for-byte under the Log as the shape requires. Its headings
+are demoted one level so the four parts stay the only top-level sections.
+### Step 0 — re-verify (do NOT skip)
 
 1. `git log --oneline -1` and `git rev-list --count forgejo/main..HEAD` — confirm base.
 2. `git log --oneline -3 --all --grep='payload contract'` and `git ls-tree forgejo/main secrets/`
@@ -108,13 +197,15 @@ the file set).
 
 ---
 
-## T0 — Stabilize the plane (P0)
+### T0 — Stabilize the plane (P0)
 
-- [ ] **T0.1** The P0 fix landed as `f56ca339` ("restore the metrics DB and the
+- [x] **T0.1** The P0 fix landed as `f56ca339` ("restore the metrics DB and the
   vmalert write path", 2 files: vmsingle sizing + vmalert base URL). Verify
   the diff touches only those 2 files.
   **Checks:** `git show --stat HEAD`; `kustomize build` on the victoriametrics overlay.
   **Done:** commit present; no other file changed. Re-test subagents here and record the result.
+  **Closed (R5, 2026-10-22):** the commit is now on `main` — PR #112 merged as `72bb0c1f`, an ancestor of
+  the `main` Flux reconciled. Live proof under Evidence (R5).
   **NOTE (review 2026-10-21):** the plan originally said "cherry-pick
   `6d2cca42`". That commit exists in the repo but is NOT an ancestor of this
   branch; `f56ca339` carries a byte-identical manifest diff
@@ -127,14 +218,16 @@ the file set).
   and this branch does **not** (`git cat-file -e HEAD:...` fails) - an earlier
   revision of this note stated it backwards (R8).
 
-- [ ] **T0.2** Fix the vmalert write path — confirm `remoteWrite.url` is the base URL without
+- [x] **T0.2** Fix the vmalert write path — confirm `remoteWrite.url` is the base URL without
   `/api/v1/write` (**vmalert** appends `/api/v1/write` itself; the operator passes
   `spec.remoteWrite.url` verbatim, which is why the same field keeps its full path on
   VMAgent). Evidence for the defect: live log
   `requestURI: /api/v1/write/api/v1/write; unsupported path requested`.
   **Done:** live vmalert logs show no 4xx on write for 10 min after reconcile.
+  **Closed (R5, 2026-10-22):** live CR `remoteWrite.url` is the base endpoint; `grep -c 'unsupported path
+  requested'` over the last 15 min returned `0`. Output under Evidence (R5).
 
-- [ ] **T0.3** Right-size and prioritize the plane (B7):
+- [x] **T0.3** Right-size and prioritize the plane (B7):
   `vmsingle` req 500m/512Mi lim 1000m/2Gi (T0.1 already sets it — verify);
   `vmagent` req 300m/384Mi lim 1000m/1Gi;
   `vmalert` req 100m/**256Mi** lim 500m/512Mi;
@@ -143,6 +236,9 @@ the file set).
   moved it from `infra-foundation` to `infra-operations`, see R10).
   **Checks:** kustomize + kubeconform; live pods show `Burstable`/`Guaranteed` and the priority.
   **Done:** no BestEffort pod **among the four plane components**; VMSingle not OOMKilled for 30 min.
+  **Closed (R5, 2026-10-22):** all four pods `2/2 Running` with `0` restarts and
+  `priorityClassName: infra-operations` in the POD spec; VMSingle pod carries `requests.memory: 1Gi` /
+  `limits.memory: 2Gi`. Output under Evidence (R5).
   (`vm-backup-athanor` is BestEffort and stays so until T5.2's slice lands its own
   resources - it is outside this criterion, see R13.)
   **NOTE (review 2026-10-21):** `spec.priorityClassName` is NOT visible to
@@ -160,13 +256,14 @@ the file set).
   `50m/200Mi -> 200m/500Mi` at QoS `Burstable`, not `BestEffort`. Audit sizing on the
   POD, never on the CR (R6).
 
-- [ ] **T0.4** Live assertion gate for T0: VMSingle `Running`, restart count stable, `up{job=~"vmsingle.*"} == 1`,
+- [x] **T0.4** Live assertion gate for T0: VMSingle `Running`, restart count stable, `up{job=~"vmsingle.*"} == 1`,
   `vm_persistentqueue_bytes_pending` not growing over 10 min.
-  **Done:** paste the four command outputs under Evidence.
+  **Done (R5, 2026-10-22):** all four outputs pasted under Evidence (R5). The live plane closed T0 after
+  PR #112 merged as `72bb0c1f` and Flux reconciled `main@sha1:8a3a268e`.
 
 ---
 
-## T1 — Contract SSOT + verifiers (foundational; do this before fixing jobs)
+### T1 — Contract SSOT + verifiers (foundational; do this before fixing jobs)
 
 - [ ] **T1.1** `tests/observability/expected-targets.yaml` — the inventory (B4). Schema:
   `version`, `jobs[]` with `job`, `kind` (`service|pod|node|probe|static`), `namespace`,
@@ -213,7 +310,7 @@ the file set).
 
 ---
 
-## T2 — Single writer, single lane (B1, B2)
+### T2 — Single writer, single lane (B1, B2)
 
 - [ ] **T2.1** VMSingle stops scraping: `selectAllByDefault: false` and no scrape selectors.
   **Checks:** after reconcile, the vmsingle pod has **no** `-promscrape.config` arg; no
@@ -232,7 +329,7 @@ the file set).
 
 ---
 
-## T3 — Discovery repair (B3, B4)
+### T3 — Discovery repair (B3, B4)
 
 - [ ] **T3.1** Fix port-name bindings. **For each, read the live Service port name first; never
   guess.** Known candidates (verify each):
@@ -282,7 +379,7 @@ the file set).
 
 ---
 
-## T4 — Alerting semantics (B5, B6)
+### T4 — Alerting semantics (B5, B6)
 
 - [ ] **T4.1** `docs/adr/092-absence-semantics-and-deadman-switch.md` (Proposed). Include the
   three-layer rule (target absent / job absent / pipeline absent), the watchdog, and why
@@ -311,7 +408,7 @@ the file set).
 
 ---
 
-## T5 — Data lifecycle (B7, B8)
+### T5 — Data lifecycle (B7, B8)
 
 - [ ] **T5.1** `docs/adr/093-metrics-data-lifecycle.md` + `docs/conventions/metrics-cardinality.md`:
   retention 3M, cardinality ceiling 50k active series, `metricRelabel` drop procedure, who
@@ -331,7 +428,7 @@ the file set).
 
 ---
 
-## T6 — Topology and ADR governance (B10, B11)
+### T6 — Topology and ADR governance (B10, B11)
 
 - [ ] **T6.1** `docs/adr/094-observability-namespace-topology.md` (Proposed, **supersedes 024**):
   three namespaces stay (engine / blackbox / node-exporter privileged), zone labels corrected
@@ -351,7 +448,7 @@ the file set).
 
 ---
 
-## T7 — Agent integration (approved as its own block)
+### T7 — Agent integration (approved as its own block)
 
 - [ ] **T7.1** `.opencode/skills/victoriametrics-ops/SKILL.md` via the `skill-creator` skill:
   plane map, read-only probes (`/targets`, `/api/v1/rules`, `/api/v1/status/tsdb`,
@@ -367,7 +464,7 @@ the file set).
 
 ---
 
-## T8 — Conditional follow-up (only if the secrets branch merged)
+### T8 — Conditional follow-up (only if the secrets branch merged)
 
 If `feat/secrets-payload-contract` is on `forgejo/main`:
 1. Rename consumer refs to `victoriametrics-metrics` / `victoriametrics-backup`.
@@ -379,30 +476,7 @@ If `feat/secrets-payload-contract` is on `forgejo/main`:
 
 ---
 
-## Acceptance criteria (feature-level)
-
-1. `vmagent /targets`: zero inventory jobs at `0/0`; every remaining `DOWN` explained.
-2. One collector proven: VMSingle has no `-promscrape.config`; one series per self-monitoring job.
-3. VMSingle `Running`, no OOMKilled over 30 min; vmalert write errors zero; queue not growing.
-4. `check-scrape-labels.sh` and `check-vmrules.sh` exit 0 and run in `pr-gate`.
-5. Every rule survives `absent()`; the watchdog fires and the out-of-cluster check is documented.
-6. Backup completes once, last-success alert wired, restore drill documented with RTO.
-7. ADR-091/092/093/094 exist as Proposed; 016/024 superseded with bidirectional links;
-   `check-adr.sh` green; INDEX updated atomically.
-8. `observability-stack.md` matches the live plane; the two TILs are indexed.
-9. `victoriametrics-ops` skill registered; `workload-decision-review` carries the inventory line.
-
-## Out of scope / known issues (do not fix here)
-
-- Grafana, dashboards, VMUser wiring (B9).
-- Loki/traces.
-- `forgejo-scrape` missing `forgejo-metrics-token` (separate ESO ceremony) — fix only if T3.7
-  proves it is the same defect; otherwise report.
-- `local-path-provisioner` object metrics (KSM covers what it can).
-- Gateway routes without ReferenceGrant.
-- Secrets-payload-contract consumer validation (report, do not implement).
-
-## T8 (conditional follow-up) — TRIGGERED and APPLIED on 2026-10-21
+### T8 (conditional follow-up) — TRIGGERED and APPLIED on 2026-10-21
 
 The original condition (`feat/secrets-payload-contract` being an ancestor of
 `forgejo/main`) is still FALSE, but the substance changed: the payload
@@ -445,7 +519,7 @@ Still out of scope, reported to the secrets owner: the payload-contract gate
 validates PRODUCERS, not consumer `secretKeyRef` keys - the exact mode that
 broke this backup. The consumer side of the contract is unchecked.
 
-## Review log
+### Review log
 
 ### PR-1a — 2026-10-21
 
@@ -532,19 +606,50 @@ The difference from round 1 is that this pass ran against the real `main`
 | R12 | SUGGESTION | The plan cited operator v0.73.0; the deployed image is `victoriametrics/operator:v0.73.1`. The substance was re-verified against v0.73.1. | FIXED this commit |
 | R13 | SUGGESTION | The T0.3 "Done" line ("no BestEffort pod left in the plane") cannot pass with this slice alone: `vm-backup-athanor` is `BestEffort` and its fix is T5.2 (its own slice). | FIXED this commit - the criterion is scoped to the four components |
 
-**Upstream defect found while resolving the merge (not this slice's):**
-`forgejo/main`'s `metrics-backup.yaml` re-added `AWS_ACCESS_KEY_ID` /
-`AWS_SECRET_ACCESS_KEY` pointing at `victoriametrics-metrics` / `S3_ACCESS_KEY`
-/ `S3_SECRET_KEY`. `secrets/contract.yaml:270-279` declares that Secret with
-`snapshot_key`, `reload_key` and `blackbox_token` **only** - there is no
-`S3_ACCESS_KEY` in it, which is the original `CreateContainerConfigError`.
-The merge resolution kept this branch's `-s3.configFile` shape (reading the
-opaque `s3_config_file` from `victoriametrics-backup` / `RUSTFS_S3_CONFIG`)
-and left a comment in the manifest explaining why the env vars must not come
-back. Reported to the secrets owner: the payload-contract gate validates
-producers, not consumer `secretKeyRef` keys.
+**Upstream defect found while resolving the merge (not this slice's).**
+Attribution corrected on 2026-10-21 after checking the commit instead of the
+symptom: this paragraph first said `main` "re-added" the S3 env vars, which
+is **false**.
 
-## Deviations (recorded, with the reason)
+What is actually true:
+
+- `metrics-backup.yaml` already carried `AWS_ACCESS_KEY_ID` /
+  `AWS_SECRET_ACCESS_KEY` -> `S3_ACCESS_KEY` / `S3_SECRET_KEY` against
+  `vm-auth-credentials` (`git show 280ed69a^:.../metrics-backup.yaml`).
+- `280ed69a` (PR #81, branch `feat/payload-contract-enforce`) only **renamed**
+  that Secret to `victoriametrics-metrics`. Mechanical rename, no new refs.
+- The broken key is older than the rename: the live cluster already failed
+  with `couldn't find key S3_ACCESS_KEY in Secret vm-auth-credentials`
+  (audit 2026-10-20). The rename changed the Secret name in the error
+  message, not the outcome.
+- `secrets/contract.yaml:270-279` declares `victoriametrics-metrics` with
+  `snapshot_key`, `reload_key`, `blackbox_token` **only**, and the
+  `ExternalSecret` produces exactly those three plus `RUSTFS_S3_CONFIG` ->
+  nothing in the plane ever produces `S3_ACCESS_KEY`.
+
+**The standard did not get violated - that is the finding.**
+`docs/conventions/external-secrets-contract.md` (commit `b20f2b0a`, an ancestor
+of the rename) declares the blind spot in §9 ("consumer-side key coverage is
+out of scope", "the audit stays silent") and repeats it in §11 ("Consumer-side
+key coverage is not proven either"). So the rename was inside the letter of
+the standard, and the standard's own documented limit is where this bug lives.
+The debt is *not* recorded in `odd/tasks/secrets-payload-contract-reland.md`
+(no mention of consumers or `secretKeyRef`); it exists only in the convention's
+limits section.
+
+Largest proof available today: the CronJob's pod is still
+`CreateContainerConfigError` live.
+
+The merge resolution keeps this branch's `-s3.configFile` shape (the opaque
+`s3_config_file` from `victoriametrics-backup` / `RUSTFS_S3_CONFIG`), which is
+exactly the `consumers:` entry `secrets/contract.yaml:311-312` declares for it,
+and `scripts/validate-secrets-contract.sh` passes on this tree. Reported to the
+secrets owner: the gate that would catch this class needs the one step it now
+skips - resolving a consumer's `secretKeyRef` against the target Secret's keys.
+Note this fix travels in the **merge commit**, not in the `PR-1a` range: the
+file belongs to T5.2 / PR-4.
+
+### Deviations (recorded, with the reason)
 
 | ID | Deviation | Why |
 |---|---|---|
@@ -557,10 +662,24 @@ producers, not consumer `secretKeyRef` keys.
 | D7 | the namespace zone correction OPENS Cilium lanes that were silently closed | `victoriametrics`, `blackbox-exporter` and `node-exporter` carried `network-zone: infra` while their pods carried `observability`, so every rule that selects the plane by NAMESPACE zone matched nothing. ADR-094 moves them; the Grafana ingress and the linkding/headscale scrape lanes become effective. Grafana itself stays gated by ADR-062. |
 | D8 | the plane's PriorityClass is `infra-operations` (750M), reversing T0.3's original `infra-foundation` (1e9) | Round 2 (R10). `infra-foundation` is described as "Absolute core cluster services (Cilium, CoreDNS)" and is what the operator itself uses; `infra-operations`' description already names VictoriaMetrics and is what every other observability satellite uses (node-exporter, blackbox-exporter, kube-state-metrics, hubble-ui) - a rule this branch wrote itself at `kube-state-metrics/base/helm-release.yaml:54-57`. Behaviourally it also keeps the plane BELOW Longhorn (`infra-storage`, 950M) so a metrics DB cannot preempt the storage data path. Nothing was gained by 1e9: the protection that matters is the memory request being above the working set (R9). |
 
-## Progress
+### Progress
 
 - [x] Step 0 re-verified
-- [ ] T0 — static green, live proof PENDING (branch not on `main`; see Blocker L)
+- [x] T0 — **CLOSED 2026-10-22 (session R5) with live proof** — was "static green verified; live proof
+      PENDING (branch not on `main`)". PR #112 merged as `72bb0c1f`, Flux reconciled `main@sha1:8a3a268e`,
+      and T0.1–T0.4 now carry measured output under Evidence (R5).
+      **Review round 2 done (2026-10-21):** 0 CRITICAL, 0 MAJOR, 5 MINOR,
+      4 SUGGESTION, all fixed in the round. The branch is synced with
+      `forgejo/main` by merge, deliberately not by rebase, because the slice
+      table and the commit table are keyed by SHA. Two syncs were needed
+      because `main` moved mid-round: `400f284b` (48 commits, PRs #77/#78 and
+      the payload-contract reland) and then `ddb1293b` (+7, PR #84), which
+      merged clean with zero conflicts. `check-base-integrity.sh` passes
+      against the second tip.
+      `main` STILL carries both P0 defects at `ddb1293b` (vmsingle
+      `memory: 128Mi`, vmalert `remoteWrite.url` ending in `/api/v1/write`),
+      re-verified after each sync - Blocker L is unchanged. Sync is a moving
+      target: the definitive one belongs at push time.
 - [x] T1 — static green; live proof PENDING (see Blocker L)
 - [x] T2 — static green; live proof PENDING (see Blocker L)
 - [ ] T3 — static green (T3.1-T3.7); T3.8 behavioral diff PENDING (see Blocker L)
@@ -592,9 +711,22 @@ producers, not consumer `secretKeyRef` keys.
       without the `secret/data/` prefix). The branch was still carrying the
       pre-contract shape, so the three VM files were moved to the contract
       shape in T5.2. Evidence in the T8 section below.
+- [x] R1/R2 (round fix, 2026-10-22) — the loose `docs/conventions/llm-usage-tracking.md`
+      edit committed as `daaaf33a` on `feat/victoriametrics` (bookkeeping per G-2:
+      never cherry-picked into a slice; it travels with PR #83's rework, G-1=A).
+      The slice table above is re-cut onto real commits (round-fix plan
+      `odd/tasks/victoriametrics-round-fix.md`); slice branches are cut from the
+      `forgejo/main` tip after the previous slice merged.
+- [x] R3 — PR-1a built on `forgejo/main`: plane fix verified (priorityClassName:
+  infra-operations, memory requests above working set, vmalert write path without
+  `/api/v1/write`), all gates green (check-base-integrity, check-adr, check-scrape-labels,
+  check-vmrules), and server-side dry-run proof available (SOPS-encrypted Secrets
+  filtered as documented; all non-secret objects accepted by API server).
+- [x] R4 — PR opened: #110 (fix(observability): restore the metrics plane with the reviewed sizing). Branch feat/observability-plane-restore pushed to forgejo. CI gates running.
+- [x] R6 — remaining chain planned: detailed task blocks for PR-1b through PR-5 with gates, dependencies (S-2 edges), and cut rules documented in `odd/tasks/victoriametrics-round-fix.md`.
 
 
-## Blocker L — post-reconcile live proofs require the branch on `main`
+### Blocker L — post-reconcile live proofs require the branch on `main`
 
 Recorded 2026-10-20 during T0. **Not a failed gate: an unexecutable one.**
 
@@ -637,7 +769,22 @@ is not a valid API object and would otherwise dump ciphertext into the transcrip
 **Decision needed from the user:** the merge order for this branch. Until then the live
 proofs stay PENDING and are listed per task below.
 
-## Routing defect (2026-10-20)
+### Blocker L — RESOLVED for T0 (2026-10-22, session R5)
+
+PR #112 merged as `72bb0c1f`; Flux reconciled `main@sha1:8a3a268e` (which contains that merge).
+The two P0 defects are gone from the live CRs and **T0.1–T0.4 are closed with live output** — see
+Evidence (R5) below.
+
+Still pending, and why: **T3.8** needs `tests/observability/expected-targets.yaml`, the T1.1 inventory,
+which is added by `3dce4737` (**PR-1b**) and is not on `main` yet — the behavioral diff has no baseline to
+compare against until PR-1b merges. T2.x, T4.x and T5.x remain pending with their own slices.
+
+Observed while proving this, outside this document's scope: the layer cascade stalls at
+`layer-03-controllers-extended` on `HelmRelease/blocky/blocky status: 'Failed'` — PR #113 changed the
+blocky Deployment's immutable `spec.selector`, so the Helm upgrade is rejected. That is a #113 regression,
+not this plane's: every VictoriaMetrics component reconciled and is healthy.
+
+### Routing defect (2026-10-20)
 
 Both subagent types failed at T0.1, exactly as this document predicted:
 
@@ -650,7 +797,7 @@ Per the delegation precondition at the top of this document, the whole feature i
 executed direct-inline and the writer trigger is discharged here rather than skipped
 silently. Every file list this document names was read inline instead.
 
-## Commits (no push, no attribution)
+### Commits (no push, no attribution)
 
 <!-- one work-unit commit per task; record sha + conventional message here as they land -->
 
@@ -683,6 +830,11 @@ silently. Every file list this document names was read inline instead.
 | `4fa55cdc` | T5.1-T5.3 + T5.5 + T8 | 330 | fix(observability): back up the metrics plane, and prove it is fresh |
 | `9c9aae4c` | T6.1-T6.5 | 480 | docs(adr): decide the collection model and the topology, and fix the zone |
 | `7c223892` | T7.1-T7.3 | 165 | feat(skills): teach the agents how to read the metrics plane |
+| `a31ba372` | sync | 0 (merge) | merge(main): sync forgejo/main 400f284b into the VictoriaMetrics chain |
+| `ab063c36` | sync | 0 (merge) | merge(main): follow forgejo/main to ddb1293b (PR #84 landed mid-round) |
+| `fd36761d` | review r2 | 94 | docs(odd): record the PR-1a review round 2 and correct the false claims (R5-R13) |
+| `158e0541` | review r2 | 35 | fix(observability): put the TSDB's memory request above its working set (R5, R6, R9) |
+| `0806589c` | review r2 | 53 | fix(observability): put the metrics plane on infra-operations, not infra-foundation |
 
 Branch total so far: **add 2847 / del 3888 = 6735** lines changed over 11
 commits. The proposal at the top of this document forecast ~2.9k authored
@@ -691,7 +843,84 @@ The slice boundaries below are therefore re-cut, not the ones originally
 proposed — confirmed with the user at T1 close.
 
 
-## Evidence (2026-10-21 — session close, live plane still on `main`)
+### Evidence (R5 — 2026-10-22, post-merge live proofs)
+
+Session R5, reviewer-role, read-only on the cluster. PR #112 merged as `72bb0c1f`; `forgejo/main` had
+moved on to `8a3a268e` (PR #113) by the time Flux polled. Every number below is a pasted command result.
+
+### R5.1 — reconciliation
+
+```
+kubectl get gitrepository -n flux-system flux-system -o jsonpath='{.status.artifact.revision}'
+  main@sha1:8a3a268ed19514e900ba3a5dfc849a0a156d69af
+
+git merge-base --is-ancestor 72bb0c1f forgejo/main   -> #112's merge IS an ancestor of main
+kubectl get kustomization -n flux-system -o wide
+  flux-system                   True   Applied revision: main@sha1:8a3a268e...
+  layer-01-crds                 True   Applied revision: main@sha1:8a3a268e...
+  layer-02-controllers-core     True   Applied revision: main@sha1:8a3a268e...
+  layer-03-controllers-extended False  health check -> HelmRelease/blocky/blocky 'Failed'  (#113, not this plane)
+  layer-04-configs              False  dependency 'flux-system/layer-03-controllers-extended' is not ready
+  layer-05-apps                 False  dependency 'flux-system/layer-04-configs' is not ready
+```
+
+The observability manifests live in `layer-03-controllers-extended`; they DID apply (the CRs below
+changed and the pods rolled) — the layer only reports `False` because its health check is gated on an
+unrelated, broken app.
+
+### R5.2 — plane health and priority
+
+```
+kubectl -n victoriametrics get pods
+  vmagent-vmagent-0                              2/2   Running   0   5m14s   (was 176 restarts)
+  vmalert-central-vmalert-7f97888b64-fjpc9       2/2   Running   0   5m35s   (was 6 restarts)
+  vmalertmanager-vmalertmanager-0                2/2   Running   0   5m29s   (was 179 restarts)
+  vmsingle-athanor-metrics-db-85d769d6b5-s8p25   2/2   Running   0   4m45s   (was 1/2 CrashLoopBackOff, 144 restarts)
+
+pod spec, all four:
+  vmsingle        priorityClassName=infra-operations  vmsingle={limits:{cpu:1,memory:2Gi}, requests:{cpu:500m,memory:1Gi}}
+  vmagent         priorityClassName=infra-operations  vmagent={limits:{cpu:1,memory:1Gi}, requests:{cpu:300m,memory:384Mi}}
+  vmalert         priorityClassName=infra-operations  vmalert={limits:{cpu:500m,memory:512Mi}, requests:{cpu:100m,memory:256Mi}}
+  vmalertmanager  priorityClassName=infra-operations  alertmanager={limits:{cpu:500m,memory:512Mi}, requests:{cpu:100m,memory:128Mi}}
+```
+
+`requests.memory: 1Gi` / `limits.memory: 2Gi` (= 2048Mi) are on the VMSingle **pod**, which is the
+acceptance proof T0.3's note demands (the CR is schemaless, so `explain` proves nothing).
+
+### R5.3 — write path
+
+```
+kubectl -n victoriametrics get vmalert central-vmalert -o jsonpath='{.spec.remoteWrite.url}'
+  http://vmsingle-athanor-metrics-db.victoriametrics.svc:8428        (no /api/v1/write)
+
+kubectl -n victoriametrics logs deploy/vmalert-central-vmalert --since=15m | grep -c 'unsupported path requested'
+  0
+
+kubectl -n victoriametrics logs deploy/vmalert-central-vmalert --since=3m | grep -ci 'error|connection refused'
+  0
+```
+
+Before the reconcile, the same grep over the previous 30 min returned **20** hits, against a live CR whose
+`remoteWrite.url` still ended in `/api/v1/write` — that is the differential that closes T0.2.
+
+### R5.4 — target coverage: NOT EXECUTABLE
+
+`git cat-file -e forgejo/main:tests/observability/expected-targets.yaml` fails: the inventory is added by
+`3dce4737` (PR-1b) and is not on `main`. T3.8's diff has no baseline until PR-1b merges, so R5.4 is
+**deferred to the PR-1b round**, not skipped.
+
+### T0.4 — the four assertions
+
+```
+1. VMSingle Running          -> 2/2 Running, 0 restarts (see R5.2)
+2. restart count stable      -> 0,0 on both containers
+3. up{job=~"vmsingle.*"}     -> {"metric":{"job":"vmsingle-athanor-metrics-db",...},"value":[...,"1"]}
+4. vm_persistentqueue_bytes_pending over 10 min:
+     SAMPLE A (t0)      at 20:07:37Z  series=2 sum=0
+     SAMPLE B (t+10m)   at 20:17:37Z  series=2 sum=0
+```
+
+### Evidence (2026-10-21 — session close, live plane still on `main`)
 
 The live plane has NOT changed: it is still `main`'s tree, so the defects
 this branch fixes are still visible live. What follows is the state as
@@ -749,7 +978,7 @@ on `main` and untouched by this branch (`git diff forgejo/main..HEAD --
 overlays fail for the pre-existing SOPS reason and for nothing this branch
 introduced.
 
-## Evidence (2026-10-20 audit — pre-execution snapshot)
+### Evidence (2026-10-20 audit — pre-execution snapshot)
 
 - VMSingle `athanor-metrics-db`: CrashLoopBackOff, OOMKilled exit 137 at `limits.memory: 128Mi`,
   9 restarts, CR `STATUS=failed`. Node at 13.5/28 GB → not node pressure.

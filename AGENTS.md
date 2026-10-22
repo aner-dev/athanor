@@ -45,8 +45,20 @@ Human interactive shell is **zsh**: any command handed to the user must be zsh-s
 - **Inspect before mutating.** Read the relevant manifests, explain the change, then edit.
 - **Stay inside this repo.** Outside paths only when explicitly named by the user, and read-only unless requested otherwise.
 - **Ask before destructive operations.** Any command that deletes, prunes, or overwrites requires explicit user confirmation.
-- **Worktrees are human-only.** Never run `wt switch`, `wt merge`, `wt remove`,
-  or `git worktree` commands. Work inside the worktree the user provides and never check out a different branch in it; work where placed.
+- **Worktrees: the human's are human-only; throwaway ones are not.** Never run `wt merge` or
+  `wt remove`, never check out a different branch inside the worktree you were given, and never
+  work in the principal checkout. Two narrow exceptions, and only these: (a) a **detached
+  throwaway worktree under `mktemp -d`** for a read-only dry-run — it creates no branch and touches
+  no provided worktree, and it must be removed afterwards; (b) the agent **may** create the feature
+  worktree with `wt switch -c <branch> --base <ref>` once the human has named the branch and the
+  base, or has authorized it for the session. Cleanup is part of it: a dry-run left with an unmerged
+  index makes `git worktree remove` refuse, so clear the index with `git read-tree --reset -u HEAD`
+  (plumbing, not `git reset --hard`) and never reach for `--force`.
+- **Prove a slice before you cut it.** Dry-run the slice's cherry-picks against the **tip of
+  `forgejo/main`** first. That is how a wrong slice order surfaces — a commit that edits a file only
+  a later slice adds — for seconds instead of a failed cut, and it is the cheapest place to notice
+  that the plan's dependency column is incomplete. Do it in a throwaway worktree: cherry-pick
+  rewrites SHAs, and the real cut has to start from a clean tip.
 - **Branches are born in worktrees, never in the principal checkout.** The principal worktree
   (`~/workspaces/homelab`) stays on `main` and is never a branch workspace. Never run
   `git switch -c`, `git checkout -b`, `git branch <new>`, or `git switch <branch>` from it. The
@@ -93,3 +105,24 @@ When creating an ADR, follow ADR-053 lifecycle + ADR-055 governance + atomic IND
 
 ### Validation
 Pre-reconcile layers L1→L6 (gate/signal/planned) plus post-reconcile smoke tests: [testing-and-validation](docs/guides/testing-and-validation.md). Run L1→L4 locally before declaring infrastructure changes done; L6 needs kubeconfig and never runs blind in CI.
+
+**A change that adds a CI gate proves it on the slice, in the mode CI runs it, before wiring it.** A gate that
+is red at cut time does not block its own slice — it blocks every PR in the repo. Four signatures, all measured
+while wiring the observability contracts:
+
+- **A job that fails in ~1s never ran a check.** Jobs that check something take 8–20s here, so read the duration
+  and look at checkout and setup, not at content. An unvendored `uses: actions/checkout@<sha>` dies at step 1;
+  every action in this repo's workflows must be the vendored `forgejo_admin/athanor/.forgejo/actions/checkout@main`.
+- **Read the run's job list and durations, never a glyph tally.** A watcher counting `✗` reports "green" while
+  `tea` prints `❌`; and one counting both still counts the `❌` **in the PR description** that documents the bug —
+  which is exactly what happened while this rule was being written. Extract status from lines that name a
+  `.../jobs/<n>` result, never from the whole output, and prefer the per-job durations: `N × Successful in Xs` with
+  no `Failing` is the only reading that cannot be fooled by prose.
+- **A GATE job with no `continue-on-error` that passes is evidence its checker exits 0 inside CI** — which no
+  local run can establish, because it depends on the vendored checkout resolving and on the setup step
+  installing every tool the checker needs (`python3` included). That green is load-bearing, not cosmetic.
+- **Run the gate scoped, and check it can be scoped.** The doctrine is zero NEW failures vs a recorded baseline,
+  never absolute green on a known-red base; a checker with **no baseline mechanism** cannot be wired as a GATE at
+  all — demote it to a SIGNAL (`continue-on-error: true`) with the promotion condition written next to it. A
+  baseline that records findings also fails on a **stale** entry, so a base that moves under a slice turns the
+  gate red with `0 NEW, N stale`, and the stale entries are the slice's to remove.

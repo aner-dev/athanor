@@ -114,7 +114,10 @@ while wiring the observability contracts:
   and look at checkout and setup, not at content. An unvendored `uses: actions/checkout@<sha>` dies at step 1;
   every action in this repo's workflows must be the vendored `forgejo_admin/athanor/.forgejo/actions/checkout@main`.
 - **Read the run's job list and durations, never a glyph tally.** A watcher counting `✗` reports "green" while
-  `tea` prints `❌`. A tally that ignores a status glyph is not a check; name the jobs and their state.
+  `tea` prints `❌`; and one counting both still counts the `❌` **in the PR description** that documents the bug —
+  which is exactly what happened while this rule was being written. Extract status from lines that name a
+  `.../jobs/<n>` result, never from the whole output, and prefer the per-job durations: `N × Successful in Xs` with
+  no `Failing` is the only reading that cannot be fooled by prose.
 - **A GATE job with no `continue-on-error` that passes is evidence its checker exits 0 inside CI** — which no
   local run can establish, because it depends on the vendored checkout resolving and on the setup step
   installing every tool the checker needs (`python3` included). That green is load-bearing, not cosmetic.

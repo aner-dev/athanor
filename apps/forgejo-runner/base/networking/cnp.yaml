@@ -4,12 +4,28 @@ metadata:
   name: forgejo-runner-cnp
   namespace: forgejo-runner
 spec:
-  description: "Egress-only policy for Forgejo runner: DNS, Forgejo instance, world HTTPS, and K8s API server."
+  description: >-
+    Egress-only policy for the Forgejo runner daemon: the Forgejo backend it
+    clones from, plus curated public HTTPS. DNS is granted cluster-wide by
+    ccnp-global-dns-egress, and the runner needs no K8s API access (jobs run on
+    the host podman socket).
   endpointSelector:
+    # ADR-085 identity: the pods carry app.kubernetes.io/name: forgejo-runner
+    # because the HelmRelease pins global.nameOverride to the semantic app
+    # name; without nameOverride the chart renders the release-derived
+    # `forgejo-runner-forgejo-runner-hr`, which this selector used to match.
+    # The two MUST change together: a selector that matches nothing leaves the
+    # runner with only the default-deny of ccnp-global-zero-trust-baseline,
+    # i.e. no egress at all, and every job dies at Checkout.
     matchLabels:
-      app.kubernetes.io/name: "forgejo-runner-forgejo-runner-hr"
+      app.kubernetes.io/name: "forgejo-runner"
   egress:
-    # Forgejo Server instance communication
+    # Forgejo Server instance communication. The runner daemon reaches Forgejo
+    # through the internal-gateway VIP (forgejo.athanor.local:9443, TLS
+    # passthrough), and the datapath forwards to this backend port, so ONE rule
+    # covers both the pre-#101 Service URL (:3000) and the :9443 lane. Proven by
+    # the CNP selecting the running pod since #95 with CI green: the rule set
+    # below is what the live runner actually needs.
     - toEndpoints:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: "forgejo"
@@ -21,11 +37,11 @@ spec:
 
     # External HTTP/HTTPS (Public dependencies, OCI actions, pull external registries)
     - toFQDNs:
-        # The required forgejo-side host: the runner daemon clones the action
-        # repository (actions/checkout) from here BEFORE the job container
-        # runs a step: without it every job dies at "Checkout" with
-        # "Failed to connect to server" (proven 2026-10-19).
-        - matchName: "data.forgejo.org"
+        # NO data.forgejo.org: the runner used to clone the action repository
+        # from there (2026-10-19). #95 vendored actions/checkout INTO this repo
+        # and #101 pointed DEFAULT_ACTIONS_URL at the instance, because a job
+        # could never reach data.forgejo.org in the first place — so the entry
+        # was already dead when it was removed, not a working path being cut.
         # Deliberately NO github.com / api.github.com: job-time `mise install
         # --locked` runs on the HOST via the podman socket — tool downloads
         # are bake-time, covered at image build, and never traverse this

@@ -14,7 +14,34 @@ spec:
       athanor.io/rule: "true" # <--- Updated to match your Taxonomy v3.2
   datasource:
     url: "http://vmsingle-athanor-metrics-db.victoriametrics.svc:8428"
+  # B7/T0.3: the CR declared no resources, so the operator injected its own
+  # defaults and the pod ran 50m/200Mi -> 200m/500Mi at QoS Burstable. Not
+  # "no resources" and not BestEffort: audit sizing on the POD, never on the
+  # CR. Declaring them explicitly makes the floor visible and reviewable.
+  # The memory request must not drop below the 200Mi the pod already had: a
+  # pod running above its request is the first bucket kubelet evicts under
+  # node memory pressure, whatever its priority. 256Mi is the "Pequeño" tier.
+  resources:
+    requests:
+      cpu: "100m"
+      memory: "256Mi"
+    limits:
+      cpu: "500m"
+      memory: "512Mi"
+  # SCHEDULING PRIORITY (B7/T0.3, amended 2026-10-21 by R10)
+  # infra-operations, not infra-foundation: that class' own description names
+  # VictoriaMetrics, and it is the repo pattern for a plane's satellite
+  # components (node-exporter, blackbox-exporter, kube-state-metrics), leaving
+  # infra-foundation for the plane's engine (the operator itself). It also
+  # keeps the metrics plane BELOW Longhorn (infra-storage, 950M) instead of
+  # letting a metrics DB preempt the storage data path.
+  priorityClassName: infra-operations
+  # VMAlert semantics: remoteWrite.url is the BASE endpoint — the operator
+  # appends /api/v1/write itself. With the path already in the URL the
+  # operator posted to /api/v1/write/api/v1/write and vmsingle answered
+  # "unsupported path requested", so every alert result was dropped.
+  # VMAgent semantics differ: there remoteWrite.url is used verbatim.
   remoteWrite:
-    url: "http://vmsingle-athanor-metrics-db.victoriametrics.svc:8428/api/v1/write"
+    url: "http://vmsingle-athanor-metrics-db.victoriametrics.svc:8428"
   notifier:
     url: "http://vmalertmanager-vmalertmanager.victoriametrics.svc:9093"

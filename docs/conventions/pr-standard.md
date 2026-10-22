@@ -11,7 +11,8 @@
   503 no healthy upstream) — re-verify before requesting review.
 - **Required checks: L2 render + L3 schema (GATE)** per `.forgejo/workflows/pr-gate.yaml`
   and `docs/guides/testing-and-validation.md` (scoped-gate doctrine: zero NEW failures
-  vs baseline; absolute green not required on known-red base). Conditional GATE: ADR lint
+  vs baseline; the baseline is green since the known-red closure, #107, and the doctrine
+  still applies if it goes red again). Conditional GATE: ADR lint
   only when `docs/adr/**` changed. Signals (never block): L1 yamllint/yayamlls,
   kube-linter policy, schema coverage. CodeRabbit is optional. No L6 in CI
   (no `flux diff`, no kubeconfig, no cluster access in checks).

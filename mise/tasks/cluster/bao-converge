@@ -11,14 +11,21 @@ set -euo pipefail
 
 CONTRACT="secrets/contract.yaml"
 ROTATE=()
+ROTATE_EXTERNAL=0
 declare -A ADOPT_ALIAS=()
 
 usage() {
   cat <<'EOF'
-usage: bao-converge [--contract FILE] [--rotate PATH.PROPERTY]... [--adopt-alias OLD=NEW]...
+usage: bao-converge [--contract FILE] [--rotate PATH.PROPERTY]... [--rotate-external]... [--adopt-alias OLD=NEW]...
 
   --contract FILE          payload contract (default: secrets/contract.yaml)
   --rotate PATH.PROPERTY   regenerate a single declared property (repeatable)
+  --rotate-external        acknowledge rotating a rotationClass external property.
+                           Its material is issued by the PROVIDER: rotate there
+                           first, export the fresh value, then converge. Without
+                           this flag such a rotation is refused, because
+                           converging a locally supplied value silently
+                           invalidates the credential (contract §8).
   --adopt-alias OLD=NEW   activate a declared adopt:<OLD> property, copying OLD's live value (repeatable)
 EOF
 }
@@ -34,6 +41,10 @@ while [[ $# -gt 0 ]]; do
       [[ $# -ge 2 ]] || { echo "ERROR usage: --rotate needs a value" >&2; exit 2; }
       ROTATE+=("$2")
       shift 2
+      ;;
+    --rotate-external)
+      ROTATE_EXTERNAL=1
+      shift
       ;;
     --adopt-alias)
       [[ $# -ge 2 ]] || { echo "ERROR usage: --adopt-alias needs a value" >&2; exit 2; }
@@ -103,6 +114,7 @@ declare -a paths=()
 declare -A path_seen=()
 declare -A gen_of=()
 declare -A class_of=()
+declare -A owner_of=()
 declare -A prop_name_of=()
 
 while IFS='|' read -r path name generator rotation_class rotation_owner; do
@@ -123,6 +135,7 @@ while IFS='|' read -r path name generator rotation_class rotation_owner; do
   else
     gen_of["${key}"]="${generator}"
     class_of["${key}"]="${rotation_class}"
+    owner_of["${key}"]="${rotation_owner}"
     prop_name_of["${key}"]="${name}"
   fi
 
@@ -172,6 +185,15 @@ for request in "${ROTATE[@]:-}"; do
     || die "rotate: ${key} has rotationClass none and must not be rotated"
   if [[ "${gen_of[${key}]}" == adopt:* ]]; then
     die "rotate: ${key} declares adopt:${gen_of[${key}]#adopt:} and is not rotatable; adoption copies the frozen live value"
+  fi
+  # A rotationClass external property is issued by its provider. Converge can only
+  # write what the operator's environment carries, so a blind --rotate replaces a
+  # valid credential with one the provider never issued. Measured 2026-10-21: that
+  # silently invalidated the Forgejo runner registration and had to be undone with
+  # `bao kv rollback`. The convention already mandates the order (contract §8);
+  # this makes the order a gate instead of a wish.
+  if [[ "${class_of[${key}]}" == "external" && "${ROTATE_EXTERNAL}" -eq 0 ]]; then
+    die "rotate: ${key} is rotationClass external (rotationOwner: ${owner_of[${key}]:-unknown}); its material comes from the provider, so converging a locally supplied value invalidates it. Rotate at the provider, export the fresh value, then pass --rotate-external (docs/conventions/external-secrets-contract.md §8)."
   fi
   rotate_of["${key}"]=1
 done

@@ -14,6 +14,18 @@ spec:
   values:
     global:
       fullnameOverride: forgejo-runner
+      # ADR-085 branch B identity pin (docs/adr/085): pins the chart-derived
+      # `app.kubernetes.io/name` (release-derived
+      # `forgejo-runner-forgejo-runner-hr`) to the semantic app name that
+      # networking/cnp.yaml already selects. Identity migration is folded
+      # with the 5.x upgrade (odd/tasks/app-template-5x-migration.md M3/S2):
+      # both change the same immutable Deployment selector, so the
+      # controller recreates once, not twice.
+      # Pre-creates no per-release ServiceAccount: the runner uses an
+      # external one (forgejo-runner-sa, security/rbac.yaml); the chart's
+      # default-per-release SA would be an unused identity.
+      createDefaultServiceAccount: false
+      nameOverride: forgejo-runner
     defaultPodOptions:
       securityContext:
         runAsNonRoot: true
@@ -28,6 +40,20 @@ spec:
 
     controllers:
       main:
+        # M6 (decision S5): pin the runner's identity to the pre-existing
+        # `forgejo-runner-sa` (security/rbac.yaml). The 5.x keyed
+        # `serviceAccount.identifier` only matches chart-managed
+        # serviceAccounts (render-verified 2026-10-20 — the chart fails
+        # unless the identifier exists under the values `serviceAccount`
+        # map), so an external reads by `name`. Note this ACTIVATES the
+        # pod/job CRUD grants that bind that SA (inert on 3.7.3, where the
+        # pod ran with serviceAccountName=default). The runner uses the
+        # podman socket for jobs, not the API; the namespace-scoped Role is
+        # kept pending a deliberate least-privilege trim
+        # (odd/tasks/app-template-5x-migration.md follow-up).
+        serviceAccount:
+          name: forgejo-runner-sa
+
         containers:
           main:
             image:

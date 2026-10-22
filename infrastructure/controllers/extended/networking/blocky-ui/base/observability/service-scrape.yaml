@@ -1,8 +1,8 @@
-# infrastructure/controllers/networking/blocky/base/observability/service-scrape.yaml
+# infrastructure/controllers/extended/networking/blocky-ui/base/observability/service-scrape.yaml
 apiVersion: operator.victoriametrics.com/v1beta1
 kind: VMServiceScrape
 metadata:
-  name: blocky-scrape
+  name: blocky-ui-scrape
   namespace: blocky
   labels:
     athanor.io/scrape-target: service
@@ -10,7 +10,9 @@ metadata:
 spec:
   selector:
     matchLabels:
-      app.kubernetes.io/name: blocky
+      # ADR-085 identity: blocky-ui pods/services carry
+      # app.kubernetes.io/name: blocky-ui (global.nameOverride).
+      app.kubernetes.io/name: blocky-ui
   endpoints:
     - port: http
       path: /metrics
@@ -19,7 +21,7 @@ spec:
       honorLabels: true
       relabelConfigs:
         - targetLabel: job
-          replacement: blocky
+          replacement: blocky-ui
           action: replace
         - sourceLabels: [__meta_kubernetes_pod_name]
           targetLabel: instance

@@ -204,13 +204,13 @@ The workload's `spec.selector` includes `app.kubernetes.io/name`, and a Deployme
 
 ### Chart version and upgrade separation (measured 2026-10-18)
 
-This decision is expressible on the pinned chart today (branch B). It does not require the chart upgrade, and the chart upgrade must not be smuggled into it: 3.7.3 → 5.3.0 is a two-major-version migration with its own blast radius, measured against the six workloads that reference `chartRef: app-template`.
+This decision is expressible on the pinned chart today (branch B). It does not require the chart upgrade, and the chart upgrade must not be smuggled into it: 3.7.3 → 5.3.0 is a two-major-version migration with its own blast radius, measured against the five workloads that reference `chartRef: app-template` (corrected 2026-10-20: an earlier draft of this section counted six and blamed `keda`; `keda` uses its own `keda-oci-chart`, not app-template — see the migration record's verification).
 
 - **The OCI source itself moves.** The pinned URL `ghcr.io/bjw-s/helm/app-template` publishes no 4.x/5.x tag (verified against the GHCR tags API); 4.x/5.x live at `ghcr.io/bjw-s-labs/helm/app-template`. The `OCIRepository` needs URL + tag + digest.
-- **Five of six workloads render clean** against 5.3.0; `keda` fails schema validation on legacy top-level service shapes (`service.type`, `service.portHttps`, `service.portHttpsTarget`, `service.tlsCipherList` among the reported lines) and needs a values migration.
+- **All five workloads render clean** against 5.3.0 (render-verified per workload, 2026-10-20, during the migration: atuin, forgejo-runner, ntfy, blocky, blocky-ui). The earlier "five of six / keda fails schema" claim mis-included `keda`, which does not reference app-template.
 - **The selector key renames**: `app.kubernetes.io/component` → `app.kubernetes.io/controller`, in pod labels and Service selectors.
 - **A per-workload ServiceAccount is now generated**, and `serviceAccountName` moves from `default` to `<app>`.
-- **Every workload Deployment selector changes for that reason alone**, so the upgrade recreates all six controller objects regardless of this ADR — one more reason to schedule the identity migration and the upgrade deliberately rather than incidentally.
+- **Every workload Deployment selector changes for that reason alone**, so the upgrade recreates all five controller objects regardless of this ADR — one more reason to schedule the identity migration and the upgrade deliberately rather than incidentally (atuin and blocky-ui are currently not deployed, so three live recreations total: ntfy, forgejo-runner, blocky; blocky last for the cluster-DNS cut window).
 - 5.3.0 also begins rendering `CiliumNetworkPolicy` objects from values, which overlaps with the Cilium policy track and needs its own decision.
 
 The upgrade is therefore tracked as its own feature (own task document and worktree), not as a step of any workload's identity migration.

@@ -49,9 +49,11 @@ entries:
   - id: "infrastructure/controllers/extended/security/trust-manager/base/observability/alerts-rules.yaml|TrustManagerDown|C1-absence-arm"
   - id: "infrastructure/controllers/extended/storage/cloudnative-pg/base/observability/rule.yaml|CNPGControllerDown|C2-static-job-label"
   - id: "infrastructure/controllers/extended/storage/rustfs/base/observability/alerts-rules.yaml|RustFSDown|C1-absence-arm"
-  - id: "infrastructure/controllers/extended/system/keda/base/observability/alerts-rules.yaml|BlockyDNSProbeFailed|C4-unique-name"
-  - id: "infrastructure/controllers/extended/system/keda/base/observability/alerts-rules.yaml|BlockyDown|C1-absence-arm"
-  - id: "infrastructure/controllers/extended/system/keda/base/observability/alerts-rules.yaml|BlockyDown|C4-unique-name"
+  # The three keda/ entries that used to sit here are gone on purpose: commit
+  # 1d9ae678 dropped the KEDA tree (a duplicate of blocky's alerts that
+  # cc36b50d had resurrected), so BlockyDown and BlockyDNSProbeFailed no longer
+  # exist in that file. The check fails on a STALE entry, so leaving them would
+  # have made the gate red on every PR. Removed when PR-1d wired the gate.
   - id: "inventory|apiserver|C5-inventory-cover"
   - id: "inventory|blackbox-cnpg-controller-manager|C5-inventory-cover"
   - id: "inventory|blackbox-flux-control-plane|C5-inventory-cover"

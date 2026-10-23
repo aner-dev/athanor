@@ -53,6 +53,7 @@ Feeds `design-cilium-policy`, `app-template-workload`, `namespace-contract`,
 | PriorityClass? | Stateful vs ephemeral pods? | Stateful data pods → `app-stateful`; stateless app pods → `app-ephemeral` (tier-mapping lives in `helmrelease-baseline`); NEVER `infra-*` for apps |
 | Image pin? | Upstream tags/digests at decision time? | Tag pinned exact always (ADR-009 OCI-first, ADR-015 explicit pinning); digest too where the OCI source supports it (deSEC precedent); never `:latest`, never floating majors |
 | Probes? | Real listener endpoints on the workload? | Liveness + readiness on real endpoints always (`app-template-workload` rule); headless daemons exempt ONLY with a documented `PROBE EXEMPTION` comment — never fake `httpGet` theater |
+| Inventory registration? | Is the workload's job in `tests/observability/expected-targets.yaml`? | **Every new workload registers its job in the inventory** (ADR-091 §3, B4). A scrape that is not in the inventory is a contract violation, and a listed job that does not exist is one too. Add the entry (job, target, kind, namespace, source, tier, `required`, notes) in the same change that adds the scrape; `scripts/check-vmrules.sh` fails on a required job with no down rule |
 
 ## Storage + Backup Triage (Q0-Q2, always paired)
 

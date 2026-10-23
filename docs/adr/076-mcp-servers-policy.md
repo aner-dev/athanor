@@ -113,3 +113,42 @@ Why the generic list is wrong here:
 - `~/.config/opencode/opencode.json` — `mcp.servers.{codegraph,engram,flux-operator-mcp}` (personal, uncommitted)
 - `https://opencode.ai/v2/docs/mcp-servers` — V2 `mcp.servers` shape (`type: local`, `command`, `environment`)
 - `flux-operator-mcp serve --help` — `--read-only`, `--mask-secrets (default true)`, `--kubeconfig (default "/home/aner/.kube/config")`
+
+## Amendment 2026-10-21 — `mcp-victoriametrics`: DEFERRED
+
+**Verdict: deferred.** No `mcp-victoriametrics` server is added, and this
+record is not superseded by it.
+
+**Why.** The case for a VictoriaMetrics MCP server was re-examined while
+the metrics plane was being repaired (ADR-091, ADR-092, ADR-093). Three
+things it would need do not exist yet:
+
+1. **No API surface worth wrapping.** vmagent's `/targets` and the
+   rule/datasource APIs are plain HTTP+JSON, and the plane's own probes
+   already reach them through the Kubernetes API server proxy
+   (`kubectl get --raw .../services/<svc>:<port>/proxy/...`). An MCP
+   server would wrap a `curl` that needs no wrapping.
+2. **No authentication story.** The plane's API endpoints are
+   unauthenticated inside the cluster, and the only credentials in play
+   (the snapshot auth key, the blackbox token) are secrets the MCP
+   server would have to carry - exactly the surface ADR-029 and ADR-076
+   keep out of reach.
+3. **No healthy plane to talk to.** VMSingle was OOM-killed and stayed in
+   `CrashLoopBackOff`; the TSDB answered nothing. An MCP server over a
+   dead datasource is a server that returns confident nonsense.
+
+**Revisit trigger.** All three of:
+
+- the plane is green by its own acceptance criteria - the collector
+  writes, the TSDB answers, the rules evaluate, the alerts reach the
+  sink, and the inventory shows zero required job at `0/0`
+  ([ADR-062](../adr/062-observability-logs-visualization-engines.md)
+  gate);
+- the API endpoints that would be wrapped are authenticated (or the
+  decision to expose them unauthenticated is recorded on purpose);
+- the diagnostics that need it are not answerable with the
+  `victoriametrics-ops` skill plus `kubectl get --raw`.
+
+Until then, the metrics path stays: `kubectl get --raw` for the APIs, the
+`victoriametrics-ops` skill for the diagnosis, and
+`scripts/check-vm-heartbeat.sh` for the witness.

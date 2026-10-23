@@ -5,7 +5,8 @@ claims are corrected in place and the measured recovery plan is §8. **Read §8 
 **Parent feature:** `odd/tasks/victoriametrics-foundation.md` (the work that produced this branch).
 **Worktree:** `~/workspaces/homelab.feat-victoriametrics`
 Branch `feat/victoriametrics` @ `ffa676bc`, plus the commit that adds this file. The plan is bookkeeping:
-it never rides a slice branch and never reaches `main` on its own.
+it never rides a slice branch. It reaches `main` through the docs slice (PR-0, **#118**), which landed both
+plans in the harness shape.
 **Reading this plan from a slice worktree:** the slice worktree is cut from `forgejo/main` and does **not**
 contain this file. Read it read-only from the feature worktree path
 `~/workspaces/homelab.feat-victoriametrics/odd/tasks/victoriametrics-round-fix.md`, and do not copy it into the
@@ -191,7 +192,7 @@ commits landed out of band and `A..B` no longer means "this slice".
 - T14 [ ] S3 — PR-3: absence semantics, watchdog and witness, explicit selection (`badbe87d` `f31dd04d` `7eb1f9df`). Route: inline.
 - T15 [ ] S3 — PR-4: data lifecycle, backup, ADR-091/093/094 and the zone correction (`4fa55cdc` `9c9aae4c`). Route: inline.
 - T16 [ ] S3 — PR-5: agent skill, registry line and ADR-076 amendment (`7c223892`). Route: inline.
-- T17 [ ] S8 — PR-0: migrate both plans to the harness shape and land them on `main`. Route: inline.
+- T17 [ ] S8 — PR-0: migrate both plans to the harness shape and land them on `main`. Route: inline. PR: #118 (open, gates 4/4, one commit `8056ce7e`).
 
 ## Log
 
@@ -202,6 +203,8 @@ commits landed out of band and `A..B` no longer means "this slice".
 - L5 (evidence, 2026-10-22): PR-1a delivered as #112 — handoff envelope `odd/victoriametrics-round-fix/handoff/worker` covers T4 T9. The pushed branch carried the whole feature branch and was replaced by a re-cut from `main`, never rewritten (D-2).
 - L6 (evidence, 2026-10-22): PR-1b cut and gated, PR #117 open — handoff envelope `odd/victoriametrics-round-fix/handoff/worker` covers T10. One gate is red on `main` itself and belongs to PR-1c (D-7).
 - L7 (open, 2026-10-22): T11–T17 remain. T17 (PR-0) needs its own worktree, which is a human-only action (`wt switch -c docs/victoriametrics-plan-record --base forgejo/main`). PR-2's live proof also waits on the `blocky` regression that #113 left on `main`.
+- L9 (correction, 2026-10-22): **`blocky` is not broken and blocks nothing — L7's clause about it is superseded.** Measured live: `HelmRelease/blocky/blocky` Ready `True` (`Helm upgrade succeeded … v19`), release history v17/v18 `failed` at 20:01:10Z/20:01:16Z and **v19 `deployed` at `2026-10-22T20:19:12Z`**, Deployment `blocky` `creationTimestamp` the same second (it was **recreated**, not patched), pod `1/1 Running` with 0 restarts, `dig @192.168.100.242 example.com` answering, and **all five Flux layers `True`**. No commit touched blocky after `8a3a268e`, so the recovery was operational, and v19 succeeding proves the chart-rendered selector already equals the live one. The R5.1 row below stays as the measurement it was; the regression it named is resolved. My flag came from reading a historical `layer-03 False` as current state — the correction is recorded rather than the claim deleted.
+- L8 (evidence, 2026-10-22): T17 cut and published — the human created the worktree and PR-0 is open as **#118** (`docs/victoriametrics-plan-record`, one commit `8056ce7e`, both files materialized verbatim from `fe4a26d2`). Gates 4/4: `check-odd-plan.sh` `PASS 2 | FAIL 0`, `check-adr.sh` PASS 7/7, `check-base-integrity.sh --all` PASS, `validate-changed.sh` nothing to prove (no manifest). CI run 183: **8/8 green, 0 failures**. T17 stays `[ ]` until the merge lands.
 
 ### Preserved record — the original sections, verbatim
 
@@ -410,8 +413,10 @@ Out of scope for this round: executing those slices. They get their own round wh
 #### PR-1c: Inner-Binding Check + UNKNOWN Allowlist (694 lines, depends on 1b)
 **Files:** `scripts/check-scrape-labels.sh` (extended), `scripts/check-vmrules.sh`
 **Gates:**
-- `check-scrape-labels.sh` PASS (inner binding check for in-repo Services only; chart Services = UNKNOWN allowlisted)
-- `check-vmrules.sh` PASS
+- `check-scrape-labels.sh` — **zero NEW failures vs the base**, never "PASS": on `main` it already fails on one
+  entry (`victoriametrics-probe`) and that one is **not** the allowlist's to absorb (see D-11). The slice's job is
+  to add none.
+- `check-vmrules.sh` — **NOT available**: it arrives with PR-1d (`4ca72192`), so it cannot be a PR-1c gate.
 - No expired allowlist entries
 - `validate-kustomize.sh` green
 **Cut rule:** Branch from `forgejo/main` after PR-1b merged. Cherry-pick: `605572ff`
@@ -753,6 +758,12 @@ spec.selector: Invalid value … field is immutable`. It blocks the layer cascad
 will read `layer-03..05` as not-ready until it is fixed. Not this chain's to fix, but it will be blamed on this
 chain if left unnamed.
 
+**Resolved 2026-10-22T20:19:12Z, measured the same day.** The blocky Deployment was recreated (its
+`creationTimestamp` is that exact second) and release **v19 deployed successfully**; all five layers now read
+`True`, the pod is `1/1 Running` with 0 restarts, and `dig @192.168.100.242 example.com` answers. That is the M7
+step of `odd/tasks/app-template-5x-migration.md`, executed ~18 minutes after the two failed upgrades. No commit
+touched blocky after `8a3a268e`. **Nothing is left to fix here, and PR-2's live proof is not blocked by it.**
+
 ### Pre-PR-2 baseline for T3.8 (measured 2026-10-22, session R5 — read-only)
 
 R5.4/T3.8 is **not** unblocked by the blocky fix. It needs two things that are still off `main`: the
@@ -814,6 +825,393 @@ block above.
 
 **What the block above still legitimately proves:** `live pools NOT in the inventory: 0` — that measurement is
 about the live side and is unaffected. It is also the reason no undeclared scrape exists.
+
+### D-10 — PR-1c's allowlist ships invalid YAML, and its own gate cannot see it
+
+Found while preparing PR-1c's body, by a check nobody had run on this file. `tests/observability/unknown-allowlist.yaml`
+(the slice's new allowlist) declares the top-level key `entries:` **twice**:
+
+```
+$ rg -n '^entries:' tests/observability/unknown-allowlist.yaml
+32:entries:
+33:entries:
+```
+
+Two parsers, two verdicts, and the lenient one is the one the gate uses:
+
+| Parser | Verdict |
+|---|---|
+| `scripts/flat_yaml.py` (the slice's own stdlib line scanner) | **tolerates it** — so `check-scrape-labels.sh` PASSES |
+| `yamllint` (the CI `Lint signal` job) | **`33:1: [error] duplication of key "entries" in mapping (key-duplicates)`** |
+
+The defect is **in the original commit**, not in the cherry-pick: `git show 605572ff:tests/observability/unknown-allowlist.yaml | rg -n '^entries:'` returns `32` and `33` on `feat/victoriametrics` too. A real YAML parser either errors or silently applies last-wins, which for an allowlist means a silent change of what is allowlisted.
+
+**Why it matters more than the one line:** this is the "green gate hides an invalid artifact" class. The slice's
+verifier is a line scanner by design (it exists because `yq eval-all` cross-products documents and pyyaml is not
+guaranteed in the CI image), so it is structurally incapable of catching YAML validity. The job that *would*
+catch it is a `SIGNAL` that never blocks a merge. The only places this can be caught are a human reading the
+diff, a real parser, or a differential check — never the gate that the slice is proud of.
+
+**Fix:** the duplicate line is deleted, in the slice (a follow-up commit on `feat/observability-inner-binding`)
+and here in the record, so a future re-cut cannot reintroduce it. Corrected gate expectation for PR-1c:
+`check-scrape-labels.sh` PASS **and** `yamllint` with zero `key-duplicates` errors.
+
+### D-11 — PR-1c's allowlist is stale against `main`, and the failure I assigned to it is not its to absorb
+
+Found by running the slice's own gate on the slice branch — which nobody had done, because D-6 pre-flighted
+PR-1b and PR-1a only. `check-scrape-labels.sh` on `feat/observability-inner-binding` (main + `605572ff`) is
+**RED with two problems**, while `main` alone is red with one:
+
+```
+main  + 1c:  FAIL: 2 problem(s)
+  [4] victoriametrics-probe (.../probes/victoriametrics-self-probe.yaml): lane-key target (ns:victoriametrics) resolves zero in-repo service definitions (operator-generated, no lever)
+  [5] serviceScrape/blocky/blocky-ui-scrape (infrastructure/controllers/extended/networking/blocky-ui/base/observability/service-scrape.yaml): binding UNKNOWN and not allowlisted
+main alone:  FAIL: 1 problem(s)   (only victoriametrics-probe)
+```
+
+**Two separate errors, both mine, both corrected here.**
+
+**(a) The allowlist is stale by one rename.** Its entry is `blocky-blocky-scrape` → `serviceScrape/blocky/blocky-scrape`,
+and its own reason names the three files it was written against. But **#113 renamed that object**: M5 of
+`odd/tasks/app-template-5x-migration.md` changed blocky-ui's copies from `blocky` to `blocky-ui`, so the live
+object is `serviceScrape/blocky/blocky-ui-scrape` and the entry no longer matches. The allowlist was authored on
+this feature branch, whose base predates `8a3a268e`; it was never re-checked against the `main` it would be cut
+from. **Fix: correct the target to the post-#113 name, in the slice.** This is a genuine slice fix — the
+allowlist has to match reality, and the entry is legitimate (blocky-ui's Service is chart-owned, so the binding
+really is unprovable from the repo).
+
+**(b) `victoriametrics-probe` must NOT be allowlisted, and my earlier assignment of it to PR-1c was wrong.** I
+wrote in D-7 that the owner of that failure "is PR-1c, whose UNKNOWN allowlist is exactly that mechanism". The
+allowlist's own doctrine forbids it, in its own header: *"An allowlist entry is for an UNPROVABLE binding. A
+binding the repo owns and gets wrong is a FAIL and never belongs here."* Measured: on `main` the probe carries
+`athanor.io/probe: blackbox` in its own labels and selector, and **no Service in the namespace carries the probe
+lane label** — so it resolves zero targets. That is an in-repo selector defect, owned by **T3.6 / PR-2**, which is
+why the same file on `feat/victoriametrics` (after PR-2's fix) is reclassified as the soft `[4] pre-lane target`
+class instead of a hard failure. Allowlisting it would have silenced a known, fixable defect — the exact failure
+mode the allowlist's expiry field exists to prevent.
+
+**Consequence for PR-1c's gate list (corrected above):** the honest claim is **zero NEW failures vs the base**,
+not PASS. After fix (a), the slice must be red with exactly the same single problem as `main`, and that one stays
+red until PR-2 lands T3.6. `check-vmrules.sh` is also not a PR-1c gate — it does not exist until PR-1d. Both
+errors were in the R6 task block, and both are corrected in place.
+
+### D-12 — the slice fixes, and the regression test that makes D-11 stay fixed
+
+The independent verification of `334106b6` returned **`VERDICT: regression`** and named two blockers: the
+`[4] victoriametrics-probe` hard failure (PR-1c's stated purpose, unmet) and the new `[5]
+serviceScrape/blocky/blocky-ui-scrape` failure. Both are recorded above; this is what was done about them, in the
+slice, as a second work-unit commit on `feat/observability-inner-binding`.
+
+| Fix | Detail |
+|---|---|
+| `blocky-ui-scrape` covered | The missing entry is added. Reason measured, not assumed: **blocky-ui is not deployed** — its overlay is commented out in `infrastructure/controllers/extended/networking/kustomization.yaml`, so no Service exists in the repo or the cluster for that dormant scrape to bind to (`kubectl get helmrelease -A` shows only blocky's release). |
+| Stale reason corrected | The sibling entry's `reason` claimed to cover three files including blocky-ui's. Entries are keyed by `target` (`scripts/scrape_bindings.py:191`), so that claim was false; the reason now says what it actually covers, and its `chart` value is corrected from `blocky-ui` to `blocky` (the release that owns that object). |
+| `victoriametrics-probe` **left failing** | Deliberately. It is a repo-owned selector defect (T3.6 / PR-2), and the verifier proved empirically that **no allowlist entry can clear it**: adding `target: probe/victoriametrics/victoriametrics-probe` leaves it hard-failing, because the allowlist is consulted only by `scrape_bindings.py` (check `[5]`) while `check-scrape-labels.sh:299-345` appends check `[4]` findings straight to `FAILURES`. Silencing it was never available — which is the correct outcome. |
+| Duplicate `entries:` key | Removed (D-10). |
+| Regression test added | `tests/scripts/test-allowlist-narrowness.sh` (the repo's convention for script tests is `tests/scripts/test-*.sh`, not a new `fixtures/` dir). It pins four properties: removing an entry turns that binding into a hard failure, an expired entry fails, the shipped allowlist covers every binding the check calls UNKNOWN, and there is exactly one top-level `entries:` key. |
+
+**The test asserts an invariant, not an exit code, on purpose.** Its coverage case is "no `binding UNKNOWN and not
+allowlisted` line" rather than "rc=0", because the slice is legitimately red on `[4]` until PR-2 lands T3.6 and
+will be green after — a hard-coded `rc=0` would have to be rewritten by the next slice, and a hard-coded `rc=1`
+would silently become a false failure. Same reason the expiry case asserts the `EXPIRED` message rather than a
+failure count: while the baseline is already red, a count cannot distinguish the case under test. (That was a
+real bug in the first draft of the test, caught by running it.)
+
+**Corrected gate claim for PR-1c, measured on the final slice:** `check-scrape-labels.sh` **rc=1, `FAIL: 1
+problem(s)`** — the same single `victoriametrics-probe` failure as base, i.e. **zero NEW failures**; `[5] inner
+binding: 0 proven, 26 allowlisted unknown(s), 0 failure(s)` (was 25/1). `yamllint` reports no `key-duplicates`
+error. `test-allowlist-narrowness.sh` PASS (4 assertions). `validate-changed.sh`, `check-adr.sh`,
+`check-base-integrity.sh --all` and `expected_targets.py --check` (43/38/5) all PASS. PR **#119** CI: **8/8 green,
+0 failures**.
+
+**Also observed, not fixed — outside this slice:** the verifier found a pre-existing `awk` bug in the checker that
+mangles a hyphenated namespace to `ns` (identical code on base), and a doubled `[5]   [5]` prefix on propagated
+messages (cosmetic, introduced here). Neither changes a verdict; both belong to a follow-up, not to a slice that
+is already carrying three corrections.
+
+### D-13 — PR-2 cannot be cut before PR-1d, and the plan's dependency column hid it
+
+Pre-flight for PR-2 (the 9 commits of the §4 table) against `forgejo/main` @ `aab37c43` — after #119 merged. Eight
+commits apply clean; **`34cdf9f5` ("make the probes real") does not**:
+
+```
+CONFLICT (modify/delete): tests/observability/rule-baseline.yaml deleted in HEAD and modified in 34cdf9f5
+CONFLICT (modify/delete): .../blocky-ui/base/observability/probe.yaml deleted in 34cdf9f5 and modified in HEAD
+```
+
+The first one is the decisive one, and it is not a merge accident:
+
+```
+$ git cat-file -e forgejo/main:tests/observability/rule-baseline.yaml   ->  ABSENT
+$ git show --stat 4ca72192 | rg rule-baseline
+  tests/observability/rule-baseline.yaml    |  76 ++++++          <- added by PR-1d
+```
+
+So **a PR-2 commit modifies a file that only PR-1d adds.** The §4 table lists PR-2 as depending on **1b**, which is
+incomplete: its ninth commit depends on **1d** as well. S3's strict sequential order (`1b → 1c → 1d → 2/3/4/5`)
+was therefore right, and the dependency column alone was not enough to route the chain — reading only that column
+is how the wrong slice gets cut. Cutting PR-2 first would force a choice between dropping a hunk of `34cdf9f5`
+(silently shipping a partial commit) and pulling 1d's baseline into PR-2 (breaking the slice boundary); both are
+worse than doing 1d first.
+
+**Corrected next slice: PR-1d** (`4ca72192` `9520cdb0`), and it is ready — measured dry-run onto `aab37c43`:
+**2/2 clean, 9 files, +569**, which matches §4's measurement for 1d exactly.
+
+**Second conflict, for when PR-2 is finally cut** (it is a decision, not an accident): `34cdf9f5` **deletes**
+`infrastructure/controllers/extended/networking/blocky-ui/base/observability/probe.yaml`, while `main` has it
+**modified** — #113's M5 renamed its selectors to `blocky-ui` instead of deleting the dormant copy. The commit's
+intent is the deletion (blocky-ui is not deployed at all; see D-12), so the resolution is to take the deletion and
+record it, not to resurrect the file. Re-verify at cut time that the deletion is still the right call: the file is
+an orphan copy of blocky's probe.
+
+**Consequence for the §4 table:** PR-2's dependency cell should read `1b + 1d`. Left as measured in §4 (the table
+is the historical re-cut), with this correction carrying the routing decision.
+
+### D-14 — PR-1d's CI wiring would have failed on contact, three separate ways
+
+PR-1d is the slice that **wires the contract into CI**. Three defects in that wiring, each of which would have made
+the new job fail on every PR in the repo — the "gate that fails on contact" class the repo's own
+`odd/tasks/known-red-baseline.md` documents.
+
+**1. The new job did not install `python`.** Its setup step read
+`mise install --locked kustomize kubeconform yamllint kube-linter "…yayamlls@0.3.2" yq jq`, while **all six other
+jobs** end that same line with `yq jq python`. Both new checkers require python3: `scripts/check-vmrules.sh:55`
+preflights `for cmd in python3 yq`, and `scripts/check-scrape-labels.sh:283` fails with *"python3 is not installed
+(the CI setup-mise step guarantees it)"* — a guarantee the step did not provide. The gate would have died on a
+missing interpreter before checking a single rule. Fixed by adding `python`; verified that all eight
+`mise install --locked` lines now carry it.
+
+**2. `check-vmrules.sh` was red on three STALE baseline entries.** Measured before the fix:
+
+```
+Findings: 49 total, 49 known (baseline), 0 NEW, 3 stale baseline entr(ies)
+FAIL: 3 stale baseline entr(ies) - the finding is gone, remove it from the baseline:
+  infrastructure/controllers/extended/system/keda/base/observability/alerts-rules.yaml|BlockyDNSProbeFailed|C4-unique-name
+  infrastructure/controllers/extended/system/keda/base/observability/alerts-rules.yaml|BlockyDown|C1-absence-arm
+  infrastructure/controllers/extended/system/keda/base/observability/alerts-rules.yaml|BlockyDown|C4-unique-name
+```
+
+Zero NEW findings, but the checker fails on stale entries **by design** ("the baseline cannot rot"). The cause is
+not the slice: `1d9ae678` ("chore(infra): drop the KEDA tree that cc36b50d resurrected") removed
+`keda/…/alerts-rules.yaml` from `main`, so those findings no longer exist. The three entries are removed, and the
+reason is recorded next to them in the file. After: `0 NEW, 0 stale, 49 known` → **PASS**. Note §4's gate line said
+"1 known baseline"; the real number is **49**.
+
+**3. `check-scrape-labels.sh` was wired as a blocking GATE while it is red on `main`.** It has **no baseline
+mechanism** — only the UNKNOWN allowlist, which by its own doctrine cannot absorb a repo-owned defect — and its
+single failure is `victoriametrics-probe`, owned by **PR-2 / T3.6**. Wiring it blocking would have blocked every PR
+in the repo until PR-2 landed. The job is split: **`rule-contract` is a GATE**, **`scrape-contract` is a SIGNAL**
+(`continue-on-error: true`) with the promotion condition written beside it ("drop `continue-on-error` once the
+checker exits 0 on `main`"). The workflow comment that claimed *"Both follow the repo doctrine: zero NEW failures
+vs a recorded baseline"* was false for the scrape checker and is corrected.
+
+**This is the third instance of one class in this chain.** D-11: the allowlist was stale by one rename. D-10: a
+lenient scanner hid invalid YAML. D-14: a gate wired red. The common cause is structural — **every contract slice
+here was authored on `feat/victoriametrics`, whose base is older than the `main` it gets cut from, and `main`
+moves underneath it** (KEDA tree dropped, blocky-ui renamed, the probe still broken).
+
+**The rule this earns, for the rest of the chain:** a slice that adds a *gate* must run that gate **on the slice**
+and **in the mode CI will run it** (`ATHANOR_CI_GATE=1`, through `mise exec`) before wiring it, because a gate that
+is red at cut time blocks everyone, not just its own slice. `ATHANOR_CI_GATE` itself changes no strictness — it
+only keeps workstation key material out of CI — so the mode matters for what the tools resolve, not for tolerance.
+
+**Corrected gate claim for PR-1d, measured:** `check-vmrules.sh` **rc=0** (`0 NEW, 0 stale, 49 known`);
+`check-scrape-labels.sh` **rc=1 with the same single `victoriametrics-probe` entry as base** (zero NEW failures);
+`validate-changed.sh`, `check-adr.sh`, `check-base-integrity.sh --all` PASS; `validate-kustomize.sh` **PASS 134/0**
+and `validate-kubeconform.sh` PASS (the known-red baseline is closed); `yamllint` clean on the workflow.
+
+### D-15 — the two new jobs died at step 1: the slice used the pre-vendoring checkout action
+
+The first CI run for PR-1d (**PR #120, run 185**) came back with the eight existing jobs green and **both new jobs
+failing in 1 second**:
+
+```
+✓ PR Gate … / ADR lint (GATE conditional)                 Successful in 14s
+❌ PR Gate … / Rule contract (GATE)                        Failing after 1s
+❌ PR Gate … / Scrape contract (SIGNAL — never blocks)      Failing after 1s
+```
+
+**1 second is the signature of a step that never ran** — the jobs that actually check something take 9–20s. The
+cause, measured: both new jobs' checkout step said
+
+```
+uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262   # pre-vendoring
+```
+
+while `main` and the other eight jobs say
+
+```
+uses: forgejo_admin/athanor/.forgejo/actions/checkout@main        # vendored v4.4.0 (11d5960a...)
+```
+
+The action was vendored into the repo by `odd/tasks/ci-checkout-declarative.md` (T8) — the workflow's own header
+comment documents it — so the unvendored reference does not resolve and the job dies before `mise` is even reached.
+**Had it merged, `rule-contract` is a GATE: it would have failed on every PR in the repo.** That is the D-14 failure
+mode arriving through a different door, and it is the most consequential defect of this slice.
+
+**Fourth instance of one class** (D-10, D-11, D-14, D-15): a slice hunk written on `feat/victoriametrics`, whose
+base predates the `main` it is cut from. `main` had vendored the checkout action underneath it.
+
+**A monitoring defect of mine, recorded because it nearly hid this.** The CI watcher I used tallied `✗` (U+2717)
+while `tea` prints `❌` (U+274C), so it reported **"8 ✓"** and said nothing about two failing jobs. I reported that
+as green before reading the job list. A tally that ignores a status glyph is not a check: the corrected watcher
+counts both glyphs and names the failing jobs. The `python` fix from D-14 was correct but could not be exercised in
+that run, because both jobs died before reaching `mise install`.
+
+**Fixed** in `ff847fc6`: all ten `uses:` lines now name the vendored action, and the setup block is byte-identical
+across all ten jobs. **Corrected claim for PR-1d's CI:** the run must be read from the job list, not from a glyph
+tally — the two new jobs have to appear as `Successful`, and only then is the gate's behaviour on PRs demonstrated.
+
+**PR-1d CI, final (run 186 on `ff847fc6`): 10 of 10 jobs `Successful`, zero failing.** Read from the job list and
+from the durations, not from a glyph tally:
+```
+jobs/8  Rule contract (GATE)                     Successful in 10s   (was: Failing after 1s)
+jobs/9  Scrape contract (SIGNAL — never blocks)   Successful in  9s   (was: Failing after 1s)
+        + the eight pre-existing jobs, all Successful in 8–20s
+```
+
+That green is load-bearing, not cosmetic: `rule-contract` is a GATE with no `continue-on-error`, so a non-zero exit
+from `check-vmrules.sh` would have failed the job. The job passing is therefore evidence that the checker exits 0
+**inside CI** — which is the one thing the local runs could not establish, because it depends on the vendored
+checkout resolving and on `python` being installed by the setup step (D-14's fix). The `scrape-contract` SIGNAL
+likewise ran and had its expected failure tolerated, which is the behaviour it was demoted for.
+
+### D-16 — the run-reading rule needed a second revision within the hour
+
+I wrote "read the job list, never a glyph tally" into `AGENTS.md` from one incident (a watcher counting `✗` while
+`tea` prints `❌`), and then the same class bit again while checking PR #121: a watcher counting **both** glyphs
+still counted the `❌` **inside that PR's own description**, where the bug is quoted as text. It reported "2 failed"
+for a docs-only change whose ten jobs were all `Successful` — measured, the durations tally read `10 × Successful`
+with no `Failing`.
+
+So the rule is now scoped to a source: extract status from lines naming a `.../jobs/<n>` result, or from the per-job
+durations (`N × Successful in Xs`, no `Failing`), never from the whole output. Recorded because the incident teaches
+better than the rule does: **a monitoring shortcut fails silently in the direction its author already expects.**
+
+### PR-2 outcome (session 3, 2026-10-22 — cut, every gate green, promotion done)
+
+| Fact | Measured |
+|---|---|
+| Worktree / branch | `~/workspaces/homelab.feat-observability-discovery-repair` — `feat/observability-discovery-repair`, fast-forwarded from `aab37c43` to main's tip `a1c4c194` (private: no upstream configured) |
+| Cherry-picks | **9/9**: eight clean, the ninth (`34cdf9f5`) conflicted **only** on the blocky-ui probe deletion, resolved by accepting the deletion |
+| Delivered SHAs | `bdb1eae3` `8ef361fc` `77cac78b` `dc377da2` `f25303f7` `9094d44a` `b4400e07` `22f109a3` `a63dc214` |
+| Footprint | **54 files, +615/−188** |
+| Gates | **all PASS** — `check-scrape-labels.sh` (**green for the first time in this chain**), `check-vmrules.sh` (58 known), `test-allowlist-narrowness.sh` (4 assertions), `validate-changed.sh` (scoped L2+L3), `check-adr.sh`, `check-base-integrity.sh --all`, `validate-kustomize.sh` **137/0** (was 134), `validate-kubeconform.sh` 137 overlays / 1120 valid / 0 invalid |
+| Promotion | `1cf8708f` turns `scrape-contract` from SIGNAL into **GATE** — the condition PR-1d wrote beside it, now met |
+
+**D-13 was confirmed the cheap way.** Its prediction was that the `rule-baseline.yaml` conflict would disappear once
+PR-1d was on `main`. It did: the dry-run against `a1c4c194` conflicts on the blocky-ui deletion **alone**, where the
+pre-1d dry-run conflicted on two files. The ordering fix was real, and the dry-run proved it in seconds, before the
+cut — which is why that practice is now a rule (D-15's AGENTS.md change).
+
+**The blocky-ui deletion, resolved as D-13 prescribed, verified before accepting it:**
+`blocky-ui/base/kustomization.yaml` does not reference the probe, and the blocky-ui overlay is commented out in
+`infrastructure/controllers/extended/networking/kustomization.yaml`, so the file is a dormant orphan copy of blocky's
+probe and deleting it renders nothing away.
+
+**`check-vmrules.sh` grew 49 → 58 known findings**, because `34cdf9f5` records the new findings its own rules
+introduce in the same commit — the baseline discipline the checker enforces ("a repair must remove its entry in the
+same commit" has a sibling: an addition must record its own).
+
+**T3.8's live proof stays post-merge:** Flux reconciles `main` only, so the `/targets` diff against the inventory is
+taken after this lands — against the inventory on `main` at that moment, per D-9's corrected procedure.
+
+### D-17 — the scrape gate never passed in CI: it needed `rg`, which the image does not have
+
+The promotion in `1cf8708f` turned PR-2's CI red on job 9 (`scrape-contract`) with `Failing after 10s`. Reading
+that job's own log — the repo documents the route in `docs/guides/ci-runner-images.md`:
+`/data/actions_log/<owner>/<repo>/<xx>/<taskid>.log.zst` inside the Forgejo pod, decompressed with `zstd -d` —
+gave the real message:
+
+```
+FAIL: no VM discovery objects found
+```
+
+**Root cause, measured:** `scripts/check-scrape-labels.sh` shelled out to **`rg` in five places** (lines 134, 137,
+259, 270, 275), and **ripgrep is not in the CI image**. The bake spec
+(`docs/conventions/ci-workflow-standard.md` §Bake spec) lists the global tools —
+`uv python node kustomize kubeconform yamllint kube-linter yq jq yayamlls` — while `mise.toml` declares ripgrep as a
+**dev** tool (`"aqua:BurntSushi/ripgrep" = "15.1.0"`). Every other gate script (`validate-kustomize`, `check-adr`,
+`check-vmrules`, `validate-kubeconform`) uses `rg` **zero** times, which is exactly why only this one failed.
+
+**Three compounding errors, each worth naming:**
+
+1. **A gate depended on a tool the gate toolchain does not guarantee.** The scoped install list *is* the contract;
+   a script that steps outside it fails only where the contract is enforced, which is CI.
+2. **`2>/dev/null` turned a missing binary into an empty file list.** `rg -ln … 2>/dev/null || true` produced
+   `""`, and the check reported "no VM discovery objects found" — a message about *content* for a problem about
+   *tooling*. That is what cost the diagnosis. Naming the searched roots in the message is part of the fix.
+3. **A SIGNAL masked it for two runs.** The job reported `Successful in 9s` while its step was failing with exactly
+   this message (run log task 1147, 21:59:46). So the PR-1d body's claim — "the `scrape-contract` SIGNAL ran and
+   had its expected failure tolerated" — was right in form and **wrong in substance**: the tolerated failure was
+   not the probe, it was this. **A green SIGNAL job is not evidence that its step passed; read the step's log.**
+
+**Fix:** all five call sites go through two helpers, `vm_files` and `blackbox_files`, built on `grep -rlI` with the
+same directory exclusions `scrape_bindings.py` already uses. Verified behavior-preserving: the differential shows
+**the same 64 files** by both paths for the VM-object pattern, and identical lists for `^kind: VMProbe$`. Verified
+causally: with a stub `rg` on PATH exiting 127 (the image's condition), the new checker exits 0 while **the
+pre-fix checker exits 1 with the exact CI message**.
+
+**Guard:** `tests/scripts/test-scrape-labels-no-rg.sh` — the source must not invoke `rg`, the checker must pass
+with `rg` absent from PATH, and a control asserts the stub really shadows the real binary. Proved to bite: against
+`forgejo/main`'s checker it fails and names all five invocations.
+
+**Latent, not fixed here:** `check-namespaces.sh` and `check-label-taxonomy.sh` also shell out to `rg`. Neither is
+wired into CI, so they work wherever a developer's `rg` exists — but either would fail the same way the moment it
+is wired. A follow-up decision, not this slice's.
+
+**PR-2 CI after the fix, read from the job list:** **10 of 10 jobs `Successful`**, `jobs/0`–`jobs/9`, zero `Failing`
+— so `jobs/9` (`scrape-contract`, now a GATE) passes in CI for the first time. That green is the load-bearing kind:
+the job has no `continue-on-error`, so it proves `check-scrape-labels.sh` exits 0 **inside the image whose tool list
+is the one that broke it**. The fix is confirmed where the failure lived, not only locally.
+
+### D-18 — the `rg` policy, resolved: the gate aligns to the image, never the reverse
+
+D-17 left the last two `rg` callers flagged as latent. Resolved in PR **#123**
+(`chore/gates-image-tools`), and the resolution is a policy, not a patch.
+
+**No ripgrep in the CI toolchain — and it is not an oversight.** Three sources say so, all pre-existing:
+
+1. `apps/forgejo-runner/Containerfile` states the rule in its own comment: *"No implicit installs. `mise exec`
+   must NOT resolve the repo's whole tool list (dev-only tools included) inside a CI job: that is the '~100
+   downloads per job' antipattern."* `mise.toml` declares ripgrep; the jobs install an explicit scoped list that
+   deliberately omits it.
+2. The repo already resolved this exact class for `awk`: *"gawk, NOT mawk. The repo scripts use interval
+   expressions ({1,6}) that mawk does not implement: with mawk the ADR gate reports false failures that do not
+   reproduce on the workstation."* The established fix is to align the gate with the image.
+3. The image is a digest-pinned build input: adding a tool means the Containerfile, the bake spec, the digest
+   pins, every job's install line and the lock contract.
+
+**Native `grep` is not merely portability — it is correctness.** With `rg`, a gate's file set was decided
+*implicitly*: `.ignore` holds `**/charts/`, so rg silently skipped the vendored Cilium chart, and `!*secret*`
+matches any path component, so rg pruned whole directories (`external-secrets/`). Measured before touching
+anything: `find` alone sees **126 more files** than the `rg --files` it would replace. Someone adding a line to
+`.ignore` for developer convenience would have silently removed a tree from a gate's scope — the same failure
+shape as D-17, where behaviour changed without anyone deciding it. The exclusion is now explicit in a documented
+`yaml_files` helper, and the guard makes `.ignore` drift loud.
+
+The port is behavior-preserving and proven so, not asserted: identical output and exit code against
+`forgejo/main`'s versions on the real tree, identical file set (**404 = 404** for `apps/ + infrastructure/`,
+**420 = 420** with `clusters/`), and causal — with a stub `rg` exiting 127 the old scripts exit 127 with
+`rg: command not found` and the new ones exit 0 with `PASS`. The PCRE lookbehind stays: Debian's GNU grep ships
+`-P`, emits no warning, and discriminated correctly in a two-line probe.
+
+**One design correction worth keeping.** The guard's behavioural assertion began as "each checker must print
+PASS with the dev tools stubbed out", and that was wrong: it couples a policy guard to the *content* of two
+checkers it does not own, so a legitimately red checker would fail the guard for the wrong reason and block an
+unrelated PR — precisely the defect D-14 recorded. It is now a **differential**: the verdict must be identical
+with and without the tools. It still catches the original bug, because the bug made the two runs differ
+(`rc 0` with rg, `127` without). Proved to bite, not merely to pass: a checker re-invoking `rg` fails assertion
+1, a new `.ignore` pattern fails assertion 4 for all three checkers, and the actual pre-fix checker trips three
+assertions.
+
+**Still open, deliberately:** `check-namespaces.sh` and `check-label-taxonomy.sh` are not wired into CI. Being
+image-honest is a prerequisite for wiring them, not a substitute.
+
+**Also found, and this is the uncomfortable one:** D-10 through D-17 lived only on `feat/victoriametrics`, a
+branch with **no upstream** — 358 lines of findings, unreachable if the workstation died. The plan's own claim
+that it *"never reaches `main` on its own"* was also wrong: it reached `main` through PR-0 (#118). Both are
+corrected by this record slice.
 
 ### PR-1b outcome (session 3, 2026-10-22 — cut and gated, NOT pushed)
 

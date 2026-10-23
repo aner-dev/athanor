@@ -192,6 +192,10 @@ while IFS= read -r key; do
     fi
   done <<< "$NS_FILES"
   if [[ "$found" -eq 0 ]]; then
+    # `first hit` names the sorted-first matching path. It used to be whatever
+    # ripgrep's traversal happened to reach first; grep is handed a sorted argv.
+    # Deterministic, and only visible on failing input — but it is a change in a
+    # message that existed before, so it is written down rather than assumed.
     first_hit="$(printf '%s\n' "$YAML_FILES" | xargs grep -nF -- "namespace.labels.${key}" | head -n 1 || true)"
     fail "[3] dead-selector: namespace.labels.${key} matches no namespace (first hit: ${first_hit:-?})"
   fi

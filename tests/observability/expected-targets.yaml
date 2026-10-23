@@ -161,7 +161,7 @@ jobs:
     target: serviceScrape/cert-manager/cert-manager-scrape
     kind: service
     namespace: cert-manager
-    source: infrastructure/controllers/core/security/cert-manager/base/observability/service-scrape.yaml
+    source: infrastructure/controllers/core/security/cert-manager/base/observability/scrape-service.yaml
     tier: controller
     required: true
     notes: "port name must be http-metrics; the chart names it that way (T3.1)"
@@ -169,7 +169,7 @@ jobs:
     target: serviceScrape/cert-manager/trust-manager-scrape
     kind: service
     namespace: cert-manager
-    source: infrastructure/controllers/extended/security/trust-manager/base/observability/service-scrape.yaml
+    source: infrastructure/controllers/extended/security/trust-manager/base/observability/scrape-service.yaml
     tier: controller
     required: true
     notes: "chart-owned Service trust-manager-metrics exposes port metrics"
@@ -177,7 +177,7 @@ jobs:
     target: serviceScrape/external-secrets/external-secrets-scrape
     kind: service
     namespace: external-secrets
-    source: infrastructure/controllers/core/security/external-secrets/base/observability/service-scrape-core.yaml
+    source: infrastructure/controllers/core/security/external-secrets/base/observability/scrape-service-core.yaml
     tier: controller
     required: true
     notes: "selector must match app.kubernetes.io/name=external-secrets (T3.2)"
@@ -185,7 +185,7 @@ jobs:
     target: serviceScrape/flux-system/flux-operator-scrape
     kind: service
     namespace: flux-system
-    source: infrastructure/controllers/core/system/flux-operator/base/observability/service-scrape.yaml
+    source: infrastructure/controllers/core/system/flux-operator/base/observability/scrape-service.yaml
     tier: controller
     required: true
     notes: "selector must match app.kubernetes.io/name=flux-operator (T3.2)"
@@ -257,7 +257,7 @@ jobs:
     target: serviceScrape/longhorn-system/longhorn-backend-scrape
     kind: service
     namespace: longhorn-system
-    source: infrastructure/controllers/core/storage/longhorn/base/observability/service-scrape.yaml
+    source: infrastructure/controllers/core/storage/longhorn/base/observability/scrape-service.yaml
     tier: controller
     required: true
     notes: "metrics path is /metrics; the chart serves /v1/metrics only for the UI (T3.7)"
@@ -267,7 +267,7 @@ jobs:
     target: serviceScrape/forgejo/forgejo-scrape
     kind: service
     namespace: forgejo
-    source: apps/forgejo/base/observability/service-scrape.yaml
+    source: apps/forgejo/base/observability/scrape-service.yaml
     tier: app
     required: true
     notes: "the app answers HTTPS on 3000; the scrape must use scheme https (T3.7)"
@@ -275,7 +275,7 @@ jobs:
     target: serviceScrape/ntfy/ntfy-scrape
     kind: service
     namespace: ntfy
-    source: apps/observability/ntfy/base/observability/service-scrape.yaml
+    source: apps/observability/ntfy/base/observability/scrape-service.yaml
     tier: app
     required: true
     notes: "healthy today; also the alert delivery channel"
@@ -283,7 +283,7 @@ jobs:
     target: serviceScrape/rustfs/rustfs-scrape
     kind: service
     namespace: rustfs
-    source: infrastructure/controllers/extended/storage/rustfs/base/observability/service-scrape.yaml
+    source: infrastructure/controllers/extended/storage/rustfs/base/observability/scrape-service.yaml
     tier: app
     required: true
     notes: "port name must be api; the chart names it that way (T3.1)"
@@ -291,10 +291,10 @@ jobs:
     target: serviceScrape/headscale-system/headscale-scrape
     kind: service
     namespace: headscale-system
-    source: apps/headscale/base/observability/service-scrape.yaml
+    source: apps/headscale/base/observability/scrape-service.yaml
     tier: app
-    required: true
-    notes: "workload is not deployed in this cluster; kept as the contract for when it lands"
+    required: false
+    notes: "not deployed: apps/kustomization.yaml has `# - ./headscale/production/` commented out, so neither the workload nor this scrape reaches the cluster. The running headscale-sample StatefulSet is managed by headscale-operator, not Flux. Kept as the contract for when the app is wired."
 
   # -------------------------------------------------------------- synthetic
   - job: blackbox-cnpg-controller-manager
@@ -443,14 +443,6 @@ jobs:
     notes: "T3.6: the live Service carries app.kubernetes.io/name=blocky-blocky; the dns_udp module was added to the blackbox config"
 
   # ------------------------------------------------------------ not required
-  - job: victoriametrics/victoriametrics-self-monitoring
-    target: podScrape/victoriametrics/victoriametrics-self-monitoring
-    kind: pod
-    namespace: victoriametrics
-    source: infrastructure/controllers/extended/observability/victoriametrics/base/observability/scrapes/scrape-pod.yaml
-    tier: controller
-    required: false
-    notes: "RETIRED in T2.2: the duplicate pod lane object was deleted - it scraped the same four components under a second job name, so no rule could hold a stable identity"
   - job: vmagent-self
     target: serviceScrape/victoriametrics/vmagent-vmagent
     kind: service

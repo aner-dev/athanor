@@ -73,7 +73,6 @@ entries:
   - id: "inventory|blackbox-rustfs|C5-inventory-cover"
   - id: "inventory|blackbox-trust-manager|C5-inventory-cover"
   - id: "inventory|blackbox-victoriametrics|C5-inventory-cover"
-  - id: "inventory|headscale|C5-inventory-cover"
   - id: "inventory|hubble-metrics|C5-inventory-cover"
   - id: "inventory|kube-dns|C5-inventory-cover"
   - id: "inventory|kube-state-metrics|C5-inventory-cover"

@@ -61,6 +61,7 @@ entries:
   - id: "inventory|blackbox-cnpg-controller-manager|C5-inventory-cover"
   - id: "inventory|blackbox-external-secrets|C5-inventory-cover"
   - id: "inventory|blackbox-flux|C5-inventory-cover"
+  - id: "inventory|blackbox-flux-operator|C5-inventory-cover"
   - id: "inventory|blackbox-forgejo|C5-inventory-cover"
   - id: "inventory|blackbox-global-http-2xx|C5-inventory-cover"
   - id: "inventory|blackbox-hubble-relay|C5-inventory-cover"

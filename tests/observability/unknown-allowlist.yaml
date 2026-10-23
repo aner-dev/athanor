@@ -33,7 +33,7 @@ entries:
   - id: atuin-atuin-scrape
     target: serviceScrape/atuin/atuin-scrape
     chart: chart:atuin
-    reason: "the scrape selector matches NO live Service in the target namespace, so the binding cannot be decided from the repo; the selector is repaired in T3.2"
+    reason: "not deployed in this cluster: no atuin scrape object exists and the workload is absent, so the binding cannot be decided from the repo. Kept as the contract for when the app lands"
     owner: aner
     expires: 2026-12-31
   - id: blackbox-exporter-blackbox-exporter-scrape
@@ -75,13 +75,13 @@ entries:
   - id: external-secrets-external-secrets-scrape
     target: serviceScrape/external-secrets/external-secrets-scrape
     chart: chart:external-secrets
-    reason: "the scrape selector matches NO live Service in the target namespace, so the binding cannot be decided from the repo; the selector is repaired in T3.2"
+    reason: "the deciding Service is chart-owned or absent from the repo, so the repo sees values and not the rendered object and the port-name binding cannot be decided statically. Live verification 2026-10-23: the selector matches a live Service and vmagent scrapes it, so the old reason (\"matches NO live Service ... repaired in T3.x\") is superseded"
     owner: aner
     expires: 2026-12-31
   - id: flux-system-flux-operator-scrape
     target: serviceScrape/flux-system/flux-operator-scrape
     chart: chart:flux-operator
-    reason: "the scrape selector matches NO live Service in the target namespace, so the binding cannot be decided from the repo; the selector is repaired in T3.2"
+    reason: "the deciding Service is chart-owned or absent from the repo, so the repo sees values and not the rendered object and the port-name binding cannot be decided statically. Live verification 2026-10-23: the selector matches a live Service and vmagent scrapes it, so the old reason (\"matches NO live Service ... repaired in T3.x\") is superseded"
     owner: aner
     expires: 2026-12-31
   - id: forgejo-forgejo-scrape
@@ -111,7 +111,7 @@ entries:
   - id: kube-system-hubble-metrics-scrape
     target: serviceScrape/kube-system/hubble-metrics-scrape
     chart: chart:cilium-hr
-    reason: "the scrape selector matches NO live Service in the target namespace, so the binding cannot be decided from the repo; the selector is repaired in T3.2"
+    reason: "the deciding Service is chart-owned or absent from the repo, so the repo sees values and not the rendered object and the port-name binding cannot be decided statically. Live verification 2026-10-23: the selector matches a live Service and vmagent scrapes it, so the old reason (\"matches NO live Service ... repaired in T3.x\") is superseded"
     owner: aner
     expires: 2026-12-31
   - id: kube-system-hubble-relay-scrape
@@ -129,7 +129,7 @@ entries:
   - id: linkding-linkding-scrape
     target: serviceScrape/linkding/linkding-scrape
     chart: chart:linkding
-    reason: "the scrape selector matches NO live Service in the target namespace, so the binding cannot be decided from the repo; the selector is repaired in T3.2"
+    reason: "not deployed in this cluster: no linkding scrape object exists and the workload is absent, so the binding cannot be decided from the repo. Kept as the contract for when the app lands"
     owner: aner
     expires: 2026-12-31
   - id: longhorn-system-longhorn-backend-scrape
@@ -147,7 +147,7 @@ entries:
   - id: openbao-openbao-transit-scrape
     target: serviceScrape/openbao/openbao-transit-scrape
     chart: chart:openbao
-    reason: "the scrape selector matches NO live Service in the target namespace, so the binding cannot be decided from the repo; the selector is repaired in T3.2"
+    reason: "the deciding Service cannot be resolved by the gate's static rules, so the port-name binding stays undecidable from the repo. Its selector was repaired in this slice: it matched nothing because the transit Service carried no distinctive label and its port was unnamed, so it now selects app.kubernetes.io/component=transit-helper against a port named http"
     owner: aner
     expires: 2026-12-31
   - id: rustfs-rustfs-scrape
@@ -171,13 +171,13 @@ entries:
   - id: victoriametrics-kube-metrics-server
     target: serviceScrape/victoriametrics/kube-metrics-server
     chart: chart:victoriametrics
-    reason: "the scrape selector matches NO live Service in the target namespace, so the binding cannot be decided from the repo; the selector is repaired in T3.2"
+    reason: "the deciding Service is chart-owned or absent from the repo, so the repo sees values and not the rendered object and the port-name binding cannot be decided statically. Live verification 2026-10-23: the selector matches a live Service and vmagent scrapes it, so the old reason (\"matches NO live Service ... repaired in T3.x\") is superseded"
     owner: aner
     expires: 2026-12-31
   - id: victoriametrics-kube-state-metrics
     target: serviceScrape/victoriametrics/kube-state-metrics
     chart: chart:victoriametrics
-    reason: "the scrape selector matches NO live Service in the target namespace, so the binding cannot be decided from the repo; the selector is repaired in T3.2"
+    reason: "the deciding Service is chart-owned or absent from the repo, so the repo sees values and not the rendered object and the port-name binding cannot be decided statically. Live verification 2026-10-23: the selector matches a live Service and vmagent scrapes it, so the old reason (\"matches NO live Service ... repaired in T3.x\") is superseded"
     owner: aner
     expires: 2026-12-31
   - id: victoriametrics-victoriametrics-self-scrape

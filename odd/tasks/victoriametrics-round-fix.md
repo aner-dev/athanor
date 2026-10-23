@@ -1221,6 +1221,40 @@ branch with **no upstream** — 358 lines of findings, unreachable if the workst
 that it *"never reaches `main` on its own"* was also wrong: it reached `main` through PR-0 (#118). Both are
 corrected by this record slice.
 
+### D-19 — T3.8's live proof: 8 defects, and a gate that could not see any of them
+
+Executed 2026-10-23. The plan recorded this as NOT EXECUTABLE for a **false reason** — it blamed "no kubeconfig in the
+session", but `kubectl` is on PATH and `~/.kube/config` exists. Flux is reconciled at `main@sha1:80ed16e4`, which
+is PR-2's merge, so the precondition held all along.
+
+**The acceptance is NOT met.** vmagent reports 48 targets in 39 pools: **0 pools at `0/0`** and **0 pools outside the
+inventory** (the reverse direction is clean), but **13 inventory jobs produce no targets — 8 of them
+`required: true`**. Three are objects that exist and resolve nothing (`victoriametrics`, `openbao-transit`,
+`flux-control-plane-probe`); five are manifests that never reach the cluster (`trust-manager`, `headscale`,
+`cert-manager-probe`, `trust-manager-probe`, `blocky-probe`). The remaining five are the documented
+`required: false` exceptions.
+
+**`check-scrape-labels.sh` cannot see any of it, by construction.** It is repo-static, never reads the inventory,
+and scans every `kind: VM*` file regardless of whether a kustomization reaches it — so it parses dormant orphans as
+live. Its allowlist even absorbs the openbao-transit defect and records a "live verification" of an object that does
+not exist. **A green gate was never evidence of coverage**; that is what T3.8 existed to establish.
+
+A comparison bug of mine nearly produced a false finding first: vmagent names a scrape pool `<object>` but its
+targets `<object>/<index>`, so comparing the inventory's `target:` field against `scrapePool` reported 36 missing
+and 20 extra — both the same artifact of the `/0` suffix. Normalised, it is 13. **Look at the raw samples before
+believing a diff you generated.**
+
+Fixed in this slice: the three wiring oversights, `openbao-transit`'s selector and Service port, headscale's
+`required` (its own note already said the workload is not deployed), **9 wrong `source:` paths**
+(`service-scrape.yaml` vs the real `scrape-service.yaml` — the inventory's provenance had never been checked), a
+retired entry pointing at a deleted file, and 7 stale allowlist reasons that still claimed "matches NO live
+Service" for targets PR-2 had already repaired. Two cluster-free tests now cover the class in CI:
+`tests/observability/test_expected_targets_wiring.py` and `test_self_scrape_disabled.py`.
+
+**Still open, deliberately:** the operator's chart-owned scrape cannot carry `athanor.io/scrape-target`, and the
+flux probe drops all 8 of its targets through a mechanism that lives in the rendered config inside Secret
+`vmagent-vmagent` — **not read**, per the secret rule, so it is recorded as undetermined rather than guessed.
+
 ### PR-1b outcome (session 3, 2026-10-22 — cut and gated, NOT pushed)
 
 Executed the R6 task block for PR-1b. `forgejo/main` had moved past `8a3a268e` (`72bb0c1f`) to **`28c2ed00`**

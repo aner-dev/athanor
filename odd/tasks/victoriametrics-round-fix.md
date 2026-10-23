@@ -186,13 +186,20 @@ commits landed out of band and `A..B` no longer means "this slice".
 - T8 [x] S5 — R7: fresh-session review of the round. Route: delegated. Verdict: ready to merge.
 - T9 [x] S4 — PR-1a: cut `feat/observability-plane-restore-v2` from `main`, merged as #112 (`6289f4de`…`66b67b47`). Route: inline.
 - T10 [x] S4 — PR-1b: cut `feat/observability-inventory` from `28c2ed00`, 4/4 clean picks, PR #117 open with CI 8/8 green, not merged. Route: inline. Commit: `4375a872`.
-- T11 [ ] S3 — PR-1c: inner-binding check plus the UNKNOWN allowlist (`605572ff`). Route: inline.
-- T12 [ ] S3 — PR-1d: rule-contract checker, baseline and CI gate (`4ca72192` `9520cdb0`). Route: inline.
-- T13 [ ] S3 — PR-2: single collector, discovery repair, kube-state-metrics, probes (9 commits). Route: inline.
+- T11 [x] S3 — PR-1c: inner-binding check plus the UNKNOWN allowlist (`605572ff`). Route: inline. Merged as #119:
+  `334106b6` + `da9fcfc1` (the fixes D-10/D-11/D-12 demanded). CI 10/10.
+- T12 [x] S3 — PR-1d: rule-contract checker, baseline and CI gate (`4ca72192` `9520cdb0`). Route: inline. Merged as
+  #120: `5684e84f` `b3555a8d` `deae0aa9` `ff847fc6`. CI run 186, 10/10.
+- T13 [x] S3 — PR-2: single collector, discovery repair, kube-state-metrics, probes (9 commits). Route: inline.
+  Merged as #122: the 9 picks `bdb1eae3`…`a63dc214`, plus `1cf8708f` (promotes the scrape gate SIGNAL→GATE) and
+  `a7045328` (the `rg` fix D-17/D-18). CI 10/10. **T3.8's post-merge live proof is still pending** — it needs the
+  branch on `main`, which it now is, so only the cluster read remains.
 - T14 [ ] S3 — PR-3: absence semantics, watchdog and witness, explicit selection (`badbe87d` `f31dd04d` `7eb1f9df`). Route: inline.
 - T15 [ ] S3 — PR-4: data lifecycle, backup, ADR-091/093/094 and the zone correction (`4fa55cdc` `9c9aae4c`). Route: inline.
 - T16 [ ] S3 — PR-5: agent skill, registry line and ADR-076 amendment (`7c223892`). Route: inline.
-- T17 [ ] S8 — PR-0: migrate both plans to the harness shape and land them on `main`. Route: inline. PR: #118 (open, gates 4/4, one commit `8056ce7e`).
+- T17 [x] S8 — PR-0: migrate both plans to the harness shape and land them on `main`. Route: inline. Merged as
+  #118, one commit `8056ce7e`.
+- T18 [ ] S8 — the record slice that carries D-10…D-18 to `main` (this file): `docs/victoriametrics-plan-record`, PR #124. Route: inline.
 
 ## Log
 
@@ -205,6 +212,7 @@ commits landed out of band and `A..B` no longer means "this slice".
 - L7 (open, 2026-10-22): T11–T17 remain. T17 (PR-0) needs its own worktree, which is a human-only action (`wt switch -c docs/victoriametrics-plan-record --base forgejo/main`). PR-2's live proof also waits on the `blocky` regression that #113 left on `main`.
 - L9 (correction, 2026-10-22): **`blocky` is not broken and blocks nothing — L7's clause about it is superseded.** Measured live: `HelmRelease/blocky/blocky` Ready `True` (`Helm upgrade succeeded … v19`), release history v17/v18 `failed` at 20:01:10Z/20:01:16Z and **v19 `deployed` at `2026-10-22T20:19:12Z`**, Deployment `blocky` `creationTimestamp` the same second (it was **recreated**, not patched), pod `1/1 Running` with 0 restarts, `dig @192.168.100.242 example.com` answering, and **all five Flux layers `True`**. No commit touched blocky after `8a3a268e`, so the recovery was operational, and v19 succeeding proves the chart-rendered selector already equals the live one. The R5.1 row below stays as the measurement it was; the regression it named is resolved. My flag came from reading a historical `layer-03 False` as current state — the correction is recorded rather than the claim deleted.
 - L8 (evidence, 2026-10-22): T17 cut and published — the human created the worktree and PR-0 is open as **#118** (`docs/victoriametrics-plan-record`, one commit `8056ce7e`, both files materialized verbatim from `fe4a26d2`). Gates 4/4: `check-odd-plan.sh` `PASS 2 | FAIL 0`, `check-adr.sh` PASS 7/7, `check-base-integrity.sh --all` PASS, `validate-changed.sh` nothing to prove (no manifest). CI run 183: **8/8 green, 0 failures**. T17 stays `[ ]` until the merge lands.
+- L10 (evidence, 2026-10-23): the four merged slices and the record — handoff envelope `odd/victoriametrics-round-fix/handoff/close` covers T11 T12 T13 T17 T18. #119 (`334106b6` `da9fcfc1`, 7 files +716/−78), #120 (`5684e84f` `b3555a8d` `deae0aa9` `ff847fc6`, 9 files +569), #122 (the 9 picks `bdb1eae3`…`a63dc214` plus `1cf8708f` and `a7045328`, 54 files +615/−188) and #118 (`8056ce7e`); every run **10/10 `Successful`** read from the job list, never a glyph tally. The record slice is PR **#124**. Two more landed in the same window: #121 (`7c99ec8e` `c010ccc1`, the `AGENTS.md` refinement) and #123 (`30ba599d` `70e39a97`, the `rg` policy resolution, D-18). **T3.8's post-merge live proof is the one item still open on T13** — PR-2 is on `main` now, so only the cluster read remains, and it needs its own authorization.
 
 ### Preserved record — the original sections, verbatim
 

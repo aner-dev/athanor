@@ -35,10 +35,20 @@ snapshot() {
 }
 
 # expect_guard_fails <probe-name> <dir>
+#
+# Requires the guard to have RUN and to have named an assertion. Treating any
+# nonzero exit as "the guard failed" made this whole file vacuous when the guard
+# was absent: a missing script exits 127 and every probe reported `ok`.
 expect_guard_fails() {
   PROBES=$((PROBES + 1))
-  if ( cd "$2" && bash tests/scripts/test-gates-image-tools.sh ) >/dev/null 2>&1; then
+  local out rc
+  out="$( cd "$2" && bash tests/scripts/test-gates-image-tools.sh 2>&1 )" && rc=0 || rc=$?
+  if [[ "$rc" -eq 0 ]]; then
     fail "$1: the guard PASSED with the defect re-introduced"
+  elif [[ "$rc" -eq 127 ]] || grep -q 'No such file or directory' <<<"$out"; then
+    fail "$1: the guard did not run (rc $rc), so this probe proves nothing"
+  elif ! grep -q '^FAIL' <<<"$out"; then
+    fail "$1: the guard failed without naming an assertion"
   else
     echo "ok $1"
   fi
@@ -60,6 +70,12 @@ PY
 }
 
 append() { printf '\n%s\n' "$2" >> "$1"; }
+
+# Every probe below is only meaningful if the guard is there to run.
+if [[ ! -f tests/scripts/test-gates-image-tools.sh ]]; then
+  echo "FAIL: tests/scripts/test-gates-image-tools.sh is missing — every probe would pass vacuously"
+  exit 1
+fi
 
 # --- 1. flag-first rg invocation ---------------------------------------------
 d="$(snapshot flag-first)"

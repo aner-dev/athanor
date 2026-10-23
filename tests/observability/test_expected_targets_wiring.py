@@ -75,10 +75,10 @@ def parse_inventory(path):
 
 
 def resources_of(kfile):
-    """Entries of the `resources:` block, which is a flat list in this repo."""
+    """Entries of the `resources:` and `components:` blocks (flat lists here)."""
     out, in_res = [], False
     for line in kfile.read_text().splitlines():
-        if re.match(r"^resources:\s*$", line):
+        if re.match(r"^(resources|components):\s*$", line):
             in_res = True
             continue
         if in_res and re.match(r"^[A-Za-z]", line):  # next top-level key
@@ -87,14 +87,22 @@ def resources_of(kfile):
             continue
         m = re.match(r"^\s+-\s+([^\s#]+)(\s+#.*)?$", line)
         if m:
-            out.append(m.group(1).rstrip("/"))
+            out.append(m.group(1).strip('"').rstrip("/"))
     return out
 
 
 def reachable_files():
-    """Every file a reconciled root's kustomization tree includes."""
+    """Map every file a reconciled root's kustomization tree includes to the
+    kustomization that includes it.
+
+    A directory is only followed when it carries its own kustomization.yaml:
+    kustomize 5.7 REJECTS a directory resource without one (`'x' must resolve to
+    a file ... unable to find one of 'kustomization.yaml'`). An earlier version
+    of this walk treated such a directory as "all its yaml files are live", which
+    made the test pass while `kustomize build` failed.
+    """
     queue = [k for k in RECONCILED_ROOTS]
-    seen, files = set(), set()
+    seen, files, parents = set(), {}, {}
     while queue:
         kfile = queue.pop()
         if kfile in seen or not kfile.is_file():
@@ -103,21 +111,51 @@ def reachable_files():
         for res in resources_of(kfile):
             target = (kfile.parent / res).resolve()
             if target.is_dir():
-                # kustomize accepts a directory as a resource whether or not it
-                # carries its own kustomization: without one, every yaml file in
-                # it is included. Missing that case made this walk report live
-                # objects as dormant.
                 sub = target / "kustomization.yaml"
                 if sub.is_file():
+                    parents.setdefault(sub, kfile)
                     queue.append(sub)
-                else:
-                    for y in sorted(target.glob("*.yaml")):
-                        files.add(y.resolve())
+                # else: a broken resource. kustomize cannot build it, so nothing
+                # under it is reachable and it is deliberately not walked.
             elif target.is_file():
-                files.add(target)
+                files[target] = kfile
                 if target.name == "kustomization.yaml":
+                    parents.setdefault(target, kfile)
                     queue.append(target)
-    return files, seen
+    return files, parents
+
+
+def declaring_docs(text, kind, name):
+    """The documents that declare BOTH the kind and metadata.name.
+
+    Tying the two together per document, and anchoring the name at the two-space
+    indent of metadata, is what stops a nested `name:` (a port name, say) from
+    satisfying this: `target: serviceScrape/forgejo/forgejo-metrics` used to pass
+    against a file whose only match was a port name.
+    """
+    out = []
+    for doc in re.split(r"^---\s*$", text, flags=re.M):
+        if re.search(r"^kind: %s\s*$" % re.escape(kind), doc, re.M) and \
+           re.search(r"^  name: %s\s*$" % re.escape(name), doc, re.M):
+            out.append(doc)
+    return out
+
+
+def namespace_in_chain(path, namespace, files, parents):
+    """Whether any kustomization from the file up to a reconciled root sets
+    `namespace: <namespace>`.
+
+    The namespace is almost never written in the scrape file: it comes from a
+    `namespace:` transformer, and that transformer sits on an ANCESTOR
+    kustomization, not the one that lists the file. Checking only the direct
+    parent produced 51 false failures.
+    """
+    kfile = files.get(path)
+    while kfile is not None:
+        if re.search(r"^namespace: %s\s*$" % re.escape(namespace), kfile.read_text(), re.M):
+            return True
+        kfile = parents.get(kfile)
+    return False
 
 
 def main(argv):
@@ -138,13 +176,22 @@ def main(argv):
             print(f"  {r.relative_to(ROOT)}", file=sys.stderr)
         return 1
 
-    reachable, _ = reachable_files()
+    files, parents = reachable_files()
+    reachable = files
     problems = []
     owned = 0
 
+    def rel(p):
+        # An inventory passed by path may sit outside the repo; a traceback is
+        # not a test result.
+        try:
+            return p.relative_to(ROOT)
+        except ValueError:
+            return p
+
     for e in entries:
         source = e.get("source", "")
-        where = f"{inventory.relative_to(ROOT)}:{e['_line']}"
+        where = f"{rel(inventory)}:{e['_line']}"
         job = e.get("job", "?")
         if source.startswith("chart:"):
             continue  # chart-owned: the repo records it, it does not author it
@@ -168,16 +215,32 @@ def main(argv):
             continue
         if e.get("required") != "true":
             continue
-        kind, _, name = e.get("target", "//").partition("/")[0], None, e.get("target", "").split("/")[-1]
+        parts = e.get("target", "//").split("/")
+        kind = parts[0] if parts else ""
         want_kind = KIND_OF.get(kind)
         if not want_kind:
             problems.append(f"{where}: '{job}' has an unknown target kind '{kind}'")
             continue
-        text = path.read_text()
-        if f"kind: {want_kind}" not in text:
-            problems.append(f"{where}: '{job}' requires a {want_kind} but {source} declares none")
-        elif not re.search(r"^\s+name: %s\s*$" % re.escape(name), text, re.M):
-            problems.append(f"{where}: '{job}' targets '{name}' but {source} declares no such object")
+        if len(parts) != 3:
+            problems.append(f"{where}: '{job}' target '{e.get('target')}' is not <kind>/<namespace>/<name>")
+            continue
+        namespace, name = parts[1], parts[2]
+        docs = declaring_docs(path.read_text(), want_kind, name)
+        if not docs:
+            problems.append(
+                f"{where}: '{job}' targets {want_kind} '{namespace}/{name}' but {source} "
+                f"declares no such object"
+            )
+        elif not (any(re.search(r"^  namespace: %s\s*$" % re.escape(namespace), d, re.M)
+                       for d in docs)
+                  or namespace_in_chain(path, namespace, files, parents)):
+            # Most scrape files name their namespace explicitly under metadata;
+            # the rest inherit it from a `namespace:` transformer on an ancestor
+            # kustomization.
+            problems.append(
+                f"{where}: '{job}' targets namespace '{namespace}' but neither the "
+                f"document in {source} nor its kustomization chain declares it"
+            )
 
     print(f"expected-targets wiring: {len(entries)} entries, {owned} repo-owned, "
           f"{len(reachable)} files reachable from the reconciled roots")

@@ -5,7 +5,7 @@ metadata:
   labels:
     # --- Governance Metadata Labels ---
     athanor.io/owner: "aner"
-    athanor.io/network-zone: "infra"
+    athanor.io/network-zone: "observability"
     # --- Pod Security Standards Admission (PSS) ---
     pod-security.kubernetes.io/enforce: "baseline"
     pod-security.kubernetes.io/enforce-version: "latest"

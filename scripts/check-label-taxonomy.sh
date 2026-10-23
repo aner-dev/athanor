@@ -147,6 +147,10 @@ while IFS= read -r key; do
   [[ -z "$key" ]] && continue
   CHECK1_N=$((CHECK1_N + 1))
   if ! printf '%s\n' "$TAX_PARSED" | cut -d $'\x1f' -f1 | grep -qxF "$key"; then
+    # `first hit` names the sorted-first matching path. It used to be whatever
+    # ripgrep's traversal happened to reach first; grep is handed a sorted argv.
+    # Deterministic, and only visible on failing input — but it is a change in a
+    # message that existed before, so it is written down rather than assumed.
     first_hit="$(printf '%s\n' "$YAML_FILES" | xargs grep -nF -- "$key" | head -n 1 || true)"
     fail "[1] closed-world: key '$key' has no taxonomy row (first hit: ${first_hit:-?})"
   fi
@@ -163,6 +167,15 @@ consumer_hits() {
   local key="$1" esc hit_a hit_b hit_c
   esc="$(printf '%s' "$key" | sed -e 's/\./\\./g')"
   hit_a="$(printf '%s\n' "$YAML_FILES" | xargs grep -nF -- "namespace.labels.${key}" || true)"
+  # hit_b is a latent-bug fix that rode on the rg→grep port, and it is written
+  # down rather than left silent. At baseline this line was
+  #   rg -n --no-heading -E -- "$pat" 2>/dev/null
+  # and it NEVER RAN: ripgrep's -E means --encoding, not "extended", so it died
+  # with `rg: error parsing flag -E: grep config error: unknown encoding: --`
+  # and the 2>/dev/null hid the message — the same "a suppressed error becomes an
+  # empty result" shape as the CI failure this port exists to fix. The `- key:`
+  # consumer path was therefore dead code. `grep -nE` makes it live, which is
+  # what this function's docstring above already documents as consumer form (b).
   hit_b="$(printf '%s\n' "$YAML_FILES" | xargs grep -nE -- "-\s*key:\s*\S*${esc}([\"']|[[:space:]]|$)" || true)"
   hit_c="$(printf '%s\n' "$YAML_FILES" | xargs awk -v KEY="$key" '
     FNR == 1 { top = 0 }

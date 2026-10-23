@@ -45,7 +45,7 @@ Human interactive shell is **zsh**: any command handed to the user must be zsh-s
 - **Inspect before mutating.** Read the relevant manifests, explain the change, then edit.
 - **Stay inside this repo.** Outside paths only when explicitly named by the user, and read-only unless requested otherwise.
 - **Ask before destructive operations.** Any command that deletes, prunes, or overwrites requires explicit user confirmation.
-- **Worktrees: the human's are human-only; throwaway ones are not.** `wt switch --create/list/config/remove` is allowed; `wt merge` is reserved for trivial single-commit docs exceptions with explicit justification in the PR body (per `branch-worktree-naming.md:80`), and must follow Conventional Commits — branch slug SHOULD match the commit scope.
+- **Worktrees: the human's are human-only; throwaway ones are not.** `wt switch --create/list/config/remove` is allowed; `wt merge` is reserved for trivial single-commit docs exceptions with explicit justification in the PR body (per `branch-worktree-naming.md:80`; see `docs/conventions/worktrunk-standard.md` §8), and must follow Conventional Commits — branch slug SHOULD match the commit scope (see `docs/conventions/pr-standard.md`: open PRs from verified `main` HEAD, line 6).
   work in the principal checkout. Two narrow exceptions, and only these: (a) a **detached
   throwaway worktree under `mktemp -d`** for a read-only dry-run — it creates no branch and touches
   no provided worktree, and it must be removed afterwards; (b) the agent **may** create the feature

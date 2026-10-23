@@ -370,3 +370,13 @@ jobs:
         run: |
           export ATHANOR_CI_GATE=1
           mise exec -- bash scripts/check-scrape-labels.sh
+
+      # This job is the guard's home for two reasons: it is where the defect the
+      # guard prevents actually landed (the checker called `rg`, the image does
+      # not have it, and `2>/dev/null` turned that into a content-looking
+      # failure), and it already installs python3, which the guard needs because
+      # one of the checkers it exercises is this job's own.
+      - name: Gate toolchain policy (GATE — fail blocks merge)
+        run: |
+          export ATHANOR_CI_GATE=1
+          mise exec -- bash tests/scripts/test-gates-image-tools.sh

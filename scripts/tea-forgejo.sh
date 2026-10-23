@@ -13,6 +13,20 @@
 # `local` tea login. It is version-independent: it keeps working after the
 # workaround is reverted, unlike a login pinned to the :9443 bypass lane.
 #
+# BACKEND RESOLUTION (two tiers). The wrapper drives tea through one of two
+# authenticated logins, chosen by probing what is actually reachable:
+#   Tier 1 (the :9443 bypass lane): if a tea login whose URL contains ":9443"
+#     exists AND https://forgejo.athanor.local:9443/api/healthz returns 200,
+#     that login is injected. It needs no kubectl and no port-forward -- the
+#     :9443 Service is exposed directly. This is the path that survives the
+#     gateway revert (see runbook in docs/guides/tea-agent-skills.md).
+#   Tier 2 (ClusterIP tunnel): otherwise the wrapper injects --login local and
+#     ensures a local port-forward to svc/forgejo-forgejo-http, exactly as the
+#     base wrapper did.
+#   TEA_FORGEJO_BACKEND=9443|clusterip forces a tier (for tests / when the probe
+#     is undesirable). An explicit --login from the caller is always honoured and
+#     never duplicated or replaced by the probe.
+#
 # Flag injection is CONDITIONAL and PROBED, never assumed. `tea` defines
 # --login/--repo per leaf subcommand, and Go's flag parser stops at the first
 # positional, so flags must land immediately after the subcommand path. Probing
@@ -67,15 +81,21 @@
 # `custom-columns='KEYS:.data'` DEREFERENCE the map and print values. Key names
 # only: `-o go-template='{{range $k,$v := .data}}{{$k}}{{"\n"}}{{end}}'`.
 #
-# Usage (same arguments as `tea`):
+# doctor subcommand (read-only): reports the HTTP status of :443, :9443 and the
+# local port-forward, the port-forward PID (if any), and lists logins WITHOUT
+# their tokens. It never starts a port-forward and never prints secrets.
+#
+# Usage (same arguments as `tea`, plus `doctor`):
 #   tea-forgejo pulls list --limit 10 -o simple
 #   tea-forgejo pulls 14
 #   tea-forgejo pulls create --title "fix: ..." \
 #     --description-file /tmp/opencode/pr-body.md --base main --head fix/foo
+#   tea-forgejo doctor
 #
 # Environment:
-#   TEA_FORGEJO_REPO   repo slug, default derived from the `forgejo` git remote
-#   TEA_FORGEJO_PORT   local port for the forward, default 3000
+#   TEA_FORGEJO_REPO        repo slug, default derived from `forgejo` git remote
+#   TEA_FORGEJO_PORT        local port for the forward, default 3000
+#   TEA_FORGEJO_BACKEND     force a tier: "9443" or "clusterip"
 set -euo pipefail
 
 export XDG_CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
@@ -85,13 +105,27 @@ state_dir="${XDG_RUNTIME_DIR:-/tmp}"
 log="${TMPDIR:-/tmp}/tea-forgejo-forward-${local_port}.log"
 pidfile="${state_dir}/tea-forgejo-pf-${local_port}.pid"
 
-health() {
-  curl -skf -o /dev/null --max-time 2 \
+# Probe the bypass lane at :9443 DIRECTLY (CA by default, never -k). This is the
+# lane the gateway workaround exposes, and it is the tier-1 health check the
+# broken probe used to skip in favour of the local port-forward tunnel.
+health_9443() {
+  curl -sf -o /dev/null --max-time 2 \
+    "https://forgejo.athanor.local:9443/api/healthz" 2>/dev/null
+}
+
+# Probe the local port-forward tunnel (the ClusterIP path only).
+health_local() {
+  curl -sf -o /dev/null --max-time 2 \
     "https://localhost:${local_port}/api/healthz" 2>/dev/null
 }
 
+# Print an HTTP status code (e.g. 200, 403, 000) for doctor. CA by default.
+http_code() {
+  curl -s -o /dev/null -w '%{http_code}' --max-time 2 "$1" 2>/dev/null || printf '000'
+}
+
 ensure_forward() {
-  health && return 0
+  health_local && return 0
   # clear a stale forward from an earlier run (e.g. the pod was rescheduled and
   # the old listener survived); otherwise the new one cannot bind the port.
   # Deliberately pid-based, never pkill -f: a pattern match can hit an
@@ -109,7 +143,7 @@ ensure_forward() {
   echo $! >"$pidfile"
   for _ in $(seq 1 25); do
     sleep 0.4
-    health && return 0
+    health_local && return 0
   done
   echo "tea-forgejo: port-forward to svc/forgejo-forgejo-http never came up on :${local_port} (see $log)" >&2
   return 1
@@ -153,6 +187,19 @@ subcommands_of() {
   '
 }
 
+# Name of the tea login whose URL contains ":9443" (the bypass lane). Prints it
+# and returns 0, or prints nothing and returns 1 if there is no such login.
+probe_9443_login_name() {
+  local login_info found
+  login_info="$(tea logins list 2>/dev/null)" || return 1
+  # tea's table is pipe-delimited on "│"; column 3 is URL, column 2 is NAME.
+  found="$(printf '%s\n' "$login_info" | awk -F'│' '
+    $3 ~ /:9443/ { gsub(/^[[:space:]]+|[[:space:]]+$/, "", $2); print $2; exit }
+  ')"
+  [ -n "$found" ] || return 1
+  printf '%s' "$found"
+}
+
 args=("$@")
 
 # Flags the caller already passed anywhere in argv are never duplicated.
@@ -170,6 +217,32 @@ wants_help=0
 for a in "$@"; do
   case "$a" in -h|--help) wants_help=1 ;; esac
 done
+
+# `doctor` is read-only diagnostics: resolve here, before any flag injection,
+# so it never touches kubectl, the port-forward, or tea's consumer path.
+if [ "${args[0]:-}" = "doctor" ]; then
+  echo "=== tea-forgejo doctor ==="
+  echo
+  echo "Logins (tokens never printed):"
+  tea logins list 2>/dev/null || echo "(could not list logins)"
+  echo
+  echo "Health (HTTP status, CA by default):"
+  printf '  :443  (forgejo.athanor.local)       %s\n' "$(http_code https://forgejo.athanor.local/api/healthz)"
+  printf '  :9443 (forgejo.athanor.local:9443)  %s\n' "$(http_code https://forgejo.athanor.local:9443/api/healthz)"
+  printf '  :%s (localhost port-forward)         %s\n' "$local_port" "$(http_code "https://localhost:${local_port}/api/healthz")"
+  echo
+  if [ -f "$pidfile" ] && kill -0 "$(cat "$pidfile" 2>/dev/null || true)" 2>/dev/null; then
+    echo "Port-forward: running (PID $(cat "$pidfile"))"
+  else
+    echo "Port-forward: not running"
+  fi
+  echo
+  echo "Note: 'tea logins status' is NOT a health check -- it reports a false"
+  echo "      negative (403 'read:user' scope) for repo-scoped tokens that DO work"
+  echo "      for repo endpoints. Use this command for real diagnostics."
+  echo "      Run 'scripts/tea-forgejo.sh doctor' for full status."
+  exit 0
+fi
 
 # Resolve the subcommand path. The first token is always taken as the command:
 # hidden commands such as `runners` do not appear in `tea --help`, and commands
@@ -198,12 +271,58 @@ if [ "${#args[@]}" -gt 0 ]; then
   esac
 fi
 
+# ---- Backend resolution (S6/S15/S20): never let a probe exit kill the shell ----
+# injected_login is what we would pass as --login if the caller did not supply
+# one and the subcommand accepts it. "" is impossible (we always pick a tier);
+# "local" is the ClusterIP/tier-2 login; <name> is a :9443 login (tier 1).
+# needs_forward=true only for the tier-2 path (ClusterIP tunnel).
+injected_login=""
+needs_forward=1
+
+if [ -n "${TEA_FORGEJO_BACKEND:-}" ]; then
+  case "${TEA_FORGEJO_BACKEND}" in
+    9443)
+      if ! probe_name="$(probe_9443_login_name 2>/dev/null || true)" || [ -z "$probe_name" ]; then
+        echo "tea-forgejo: TEA_FORGEJO_BACKEND=9443 but no login with ':9443' in its" >&2
+        echo "  URL was found in 'tea logins list'. Run 'tea-forgejo doctor' to inspect" >&2
+        echo "  the available logins, or remove the override to fall back to the" >&2
+        echo "  ClusterIP tunnel." >&2
+        exit 1
+      fi
+      injected_login="$probe_name"
+      needs_forward=0
+      ;;
+    clusterip)
+      injected_login="local"
+      needs_forward=1
+      ;;
+    *)
+      echo "tea-forgejo: TEA_FORGEJO_BACKEND='${TEA_FORGEJO_BACKEND}' is unknown" >&2
+      echo "  (expected '9443' or 'clusterip')" >&2
+      exit 1
+      ;;
+  esac
+else
+  # probe-first: a healthy :9443 lane wins; otherwise fall back to clusterip.
+  # The subshell is guarded so a failing probe (no tea / no logins) can never
+  # trip `set -e` and abort the wrapper (S15) -- see the fallback defaults below.
+  probe_name="$(probe_9443_login_name 2>/dev/null || true)"
+  if [ -n "$probe_name" ] && health_9443; then
+    injected_login="$probe_name"
+    needs_forward=0
+  fi
+  # No :9443 login OR it was not healthy: fall back to the clusterip tier. The
+  # locals above already default to login="local", needs_forward=1, so an empty
+  # injected_login simply confirms the fallthrough.
+  [ -n "$injected_login" ] || { injected_login="local"; needs_forward=1; }
+fi
+
 extra=()
 warn_no_login=0
 
 if [ "$path_len" -gt 0 ]; then
   if has_flag "$path_help" --login; then
-    [ "$seen_login" = 1 ] || extra+=(--login local)
+    [ "$seen_login" = 1 ] || extra+=(--login "$injected_login")
   else
     warn_no_login=1
   fi
@@ -230,7 +349,7 @@ else
 fi
 
 # Naming the subcommand is fine; the wrapper never echoes the injected values.
-if [ "$warn_no_login" = 1 ] && [ "$wants_help" = 0 ]; then
+if [ "$warn_no_login" = 1 ] && [ "$wants_help" = 0 ] && [ "$path_len" -gt 0 ]; then
   case "${args[0]}" in
     logins|login|logout|help)
       ;; # purely local; no server context to get wrong
@@ -248,6 +367,11 @@ if [ "$warn_no_login" = 1 ] && [ "$wants_help" = 0 ]; then
   esac
 fi
 
+if [ "$needs_forward" = 1 ]; then
+  ensure_forward
+fi
+
+# ---- Assemble final argv: subcommand path + injected flags + remaining args ----
 final=()
 if [ "$path_len" -gt 0 ]; then
   final+=("${args[@]:0:$path_len}")
@@ -259,5 +383,4 @@ if [ "$path_len" -lt "${#args[@]}" ]; then
   final+=("${args[@]:$path_len}")
 fi
 
-ensure_forward
 exec tea "${final[@]}"

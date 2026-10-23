@@ -386,3 +386,15 @@ jobs:
           # untested, and this is the check that keeps it honest.
           mise exec -- bash tests/scripts/test-gate-tool-parity.sh
           mise exec -- bash tests/scripts/test-gates-image-tools-blindspots.sh
+
+      # The static scrape gate scans the repo; it cannot see whether an object
+      # ever reaches the cluster. These two are cluster-free and close that gap:
+      # one asserts every repo-owned inventory entry exists, is reachable from a
+      # reconciled root, and names the object it promises (five objects were
+      # dormant when T3.8's live proof ran); the other pins the self-scrape
+      # suppression that the `*-self` exceptions document.
+      - name: Scrape coverage wiring (GATE — fail blocks merge)
+        run: |
+          export ATHANOR_CI_GATE=1
+          mise exec -- python3 tests/observability/test_expected_targets_wiring.py
+          mise exec -- python3 tests/observability/test_self_scrape_disabled.py

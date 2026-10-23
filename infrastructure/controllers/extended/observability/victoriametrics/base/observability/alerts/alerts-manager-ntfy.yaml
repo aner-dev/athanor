@@ -7,7 +7,7 @@ metadata:
     # B6/T4.4: the VMAlertmanager merges only the configs that carry this
     # label (selectAllByDefault: false). Without it this routing table would
     # not be loaded at all.
-    athenor.io/config: "true"
+    athanor.io/config: "true"
 spec:
   route:
     receiver: "ntfy-system" # Default fallback

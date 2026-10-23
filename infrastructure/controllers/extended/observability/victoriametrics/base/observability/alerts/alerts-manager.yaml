@@ -16,7 +16,7 @@ spec:
   configNamespaceSelector: {} # Selects across all namespaces
   configSelector:
     matchLabels:
-      athenor.io/config: "true"
+      athanor.io/config: "true"
 
   # B2: the operator must not create a self-service VMServiceScrape for
   # vmalertmanager. The surviving lane is the repo-owned Service scrape

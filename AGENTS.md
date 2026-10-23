@@ -126,3 +126,8 @@ while wiring the observability contracts:
   all — demote it to a SIGNAL (`continue-on-error: true`) with the promotion condition written next to it. A
   baseline that records findings also fails on a **stale** entry, so a base that moves under a slice turns the
   gate red with `0 NEW, N stale`, and the stale entries are the slice's to remove.
+
+## Tea-forgejo access (S11)
+- En este repo `tea` bare cae a `codeberg`; el camino es `scripts/tea-forgejo.sh` (o `tea-forgejo`).
+- `tea logins status` no es un health check — usá `scripts/tea-forgejo.sh doctor`.
+- El login `athanor` se accede con `--login athanor` y `ssh_host: forgejo.athanor.local` (sin puerto).

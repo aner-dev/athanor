@@ -8,44 +8,50 @@ this file owns the rules every agent session must follow. Operational runbook
 ## 1. XDG_CONFIG_HOME is mandatory
 
 `tea` reads its config from `$XDG_CONFIG_HOME/tea`. In sandboxes where
-`XDG_CONFIG_HOME` is unset or points elsewhere, `tea` sees zero logins even
-though they exist. Every invocation uses the prefix (or an exported variable):
+`XDG_CONFIG_HOME` is unset or points elsewhere, `tea` may still see logins
+depending on the value:
 
-```sh
-export XDG_CONFIG_HOME=/home/aner/.config
-tea logins list   # expect codeberg + local; no athanor, no default
-```
+- `export XDG_CONFIG_HOME=/home/aner/.config` — correct path, shows all logins
+- `env -u XDG_CONFIG_HOME tea logins list` — also shows all logins (the "unset"
+  myth: only a *different* value hides them, not absence)
+- `XDG_CONFIG_HOME=/some/other/path tea logins list` — may hide logins whose
+  config was created under the default path, because tea looks for config at the
+  configured path only
 
-The same prefix applies to `mise` in this repo: without it, `mise` fails
-evaluating the `read_file` age-key template (pre-existing sandbox quirk, not a
-`tea` problem).
+The key invariant: tea always reads from `$XDG_CONFIG_HOME/tea/config.yml`. If
+the env var points to a different (valid) directory that also has a
+`config.yml`, the logins stored there will be visible. Only a *distinct* path
+from where the login was created will those logins be hidden.
+
+Every invocation should use the prefix (or an exported variable) to ensure
+predictable behavior, but unsetting it does **not** guarantee zero logins — it
+depends on the sandbox setup.
 
 ## 2. Login selection
 
-`tea logins list` on this machine (measured 2026-10-18):
+`tea logins list` on this machine (measured 2026-10-23):
 
-| Login | URL | User | Default |
-|---|---|---|---|
-| `codeberg` | `https://codeberg.org` | `aner` | `false` |
-| `local` | `https://localhost:3000` | `forgejo_admin` | `false` |
+| Login | URL | SSH HOST | User | Default |
+|---|---|---|---|---|
+| `codeberg` | `https://codeberg.org` | `codeberg.org` | `aner` | `false` |
+| `local` | `https://localhost:3000` | `localhost:3000` | `forgejo_admin` | `false` |
+| `athanor` | `https://forgejo.athanor.local:9443` | `forgejo.athanor.local` | `forgejo_admin` | `false` |
 
-There is **no `athanor` login**, and **no login is default**. A login pointing
-at `https://forgejo.athanor.local` cannot work today: the `:443` front door
-answers 403 from the Gateway's Envoy (upstream `cilium/cilium#49297`). §5 covers
-the supported access path.
+The `athanor` login exists and is configured with URL `https://forgejo.athanor.local:9443` and `ssh_host: forgejo.athanor.local` (without port). This is the correct SSH host for `tea` bare commands to match repository SSH remotes.
 
-Because nothing is default, a bare command does not reach Forgejo — it silently
-falls back to the mirror and says so:
+**Important**: The claim "no crear nunca un login contra `:9443`" is **superseded** by the design probe-first (S6): the original reason —that the lane dies con el revert— now passes to S12, where the login `athanor` reapunta a `https://forgejo.athanor.local` conservando `ssh_host`. The `:9443` lane is a temporary bypass; the persistent path is through `ssh_host` without a port.
+
+Because nothing is default, a bare command does not reach Forgejo — it silently falls back to the mirror:
 
 ```
 NOTE: no login matched this repository, falling back to login 'codeberg' in non-interactive mode.
 ```
 
-Always pass `--login` explicitly, or let `scripts/tea-forgejo.sh` (§5) inject
-`--login local --repo <slug>` for you where the target subcommand declares them.
-When auth breaks (401/403), run `tea
-logins status` and read login *names* only — never re-print tokens, never mint a
-replacement silently; report which login failed and stop.
+Always pass `--login` explicitly, or let `scripts/tea-forgejo.sh` inject `--login local --repo <slug>` for you where the target subcommand declares them. When using the `athanor` login directly (`--login athanor`), `tea` bare commands will match the repo's SSH remote because `ssh_host` is `forgejo.athanor.local` (without :9443).
+
+The `logins status` command may report `✗ Login failed: token does not have at least one of required scope(s): [read:user]` for the `local` login. This is a **falso negativo por diseño**: Forgejo prohíbe `read:user` en tokens restringidos a repositorios, pero el token funciona para endpoints de repo normales. No es un diagnóstico de auth.
+
+Login names only — never print token values.
 
 ## 3. `forgejo` remote is canonical
 
@@ -81,8 +87,7 @@ and it takes the same arguments as `tea`:
 
 ```sh
 scripts/tea-forgejo.sh pulls list --limit 1 -o simple
-scripts/tea-forgejo.sh pulls create --title "fix: ..." \
-  --description-file body.md --base main --head fix/foo
+scripts/tea-forgejo.sh pulls create --title "fix: ..."   --description-file body.md --base main --head fix/foo
 ```
 
 Your own `--login`/`--repo` win over the injected ones, so the wrapper is safe
@@ -122,10 +127,7 @@ Every `tea` command cited in the skills must keep resolving. Spot-check the
 plural `-h` form (nested `--help` does not resolve — known `tea` quirk):
 
 ```sh
-tea issues create -h && tea pulls create -h && tea pulls edit -h \
-  && tea pulls merge -h && tea labels create -h \
-  && tea milestones create -h && tea releases create -h \
-  && tea actions runs logs -h && tea api -h
+tea issues create -h && tea pulls create -h && tea pulls edit -h   && tea pulls merge -h && tea labels create -h   && tea milestones create -h && tea releases create -h   && tea actions runs logs -h && tea api -h
 ```
 
 Live `list` rows additionally need a valid login (see troubleshooting).
@@ -158,6 +160,48 @@ registry: `pkgs/gitea.com/gitea/tea/registry.yaml` upstream; checksums land in
 | `mise` fails on `read_file` age-key template | Sandbox `XDG_CONFIG_HOME` not set — re-export per §1 (pre-existing quirk) |
 | `mise registry tea` finds nothing | No short-name exists — the pin must use the full `aqua:gitea.com/gitea/tea` backend path |
 | Live `list` 403s but flags check out | Token lacks repo scope; flags stay valid, rows stay unverified until access is granted |
+
+
+
+## Runbook de revert (T6)
+
+### Cuando el lane `:9443` se revierte
+
+Cuando el lane TLS-passthrough `:9443` se revierte (S12), el login `athanor` se reapunta automáticamente a `https://forgejo.athanor.local` conservando su `ssh_host` (sin puerto). El wrapper `scripts/tea-forgejo.sh` sigue funcionando sin necesidad de login (tier 2 fallback).
+
+**Comandos en el runbook** (en `docs/guides/tea-agent-skills.md`):
+
+1. Verificar que el login `athanor` existe y tiene `ssh_host: forgejo.athanor.local`:
+   ```sh
+   tea logins list
+   # Debe mostrar: athanor con SSH HOST = forgejo.athanor.local
+   ```
+
+2. Probar que `tea` bare commands funcionan con el login `athanor`:
+   ```sh
+   tea pulls list --limit 1
+   # Debe devolver filas reales, no la nota de fallback a codeberg
+   ```
+
+3. Si es necesario, editar la URL del login (solo `--name` y `--url`, no `--ssh-host` por CLI):
+   ```sh
+   tea logins edit  # interactivo, solo cambia la clave `url`
+   # O edición puntual por el humano en el archivo config.yml
+   ```
+
+### Limitación de `tea logins edit`
+
+`tea logins edit` **no tiene flags** para modificar campos individuales (solo `--output` está disponible). El reapunteo de `ssh_host` debe hacerse:
+- De forma interactiva mediante `tea logins edit` y navegando los campos, o
+- Editando la clave `ssh_host` directamente en `$XDG_CONFIG_HOME/tea/config.yml` con un editor de texto
+
+**Nota**: El comando `tea logins edit` no acepta flags como `--ssh-host` o `--url`; es interactivo por diseño.
+
+### Registro en el diff
+
+El reapunteo se registra en el `## Log` de `odd/tasks/tea-login-harness-9443.md` con la entrada:
+- "Login athanor reapunteado de :9443 a puerto-less ssh_host tras revert del lane cilium".
+- Verificación: `tea logins list` + `tea pulls list --limit 1` exit 0.
 
 ## References
 

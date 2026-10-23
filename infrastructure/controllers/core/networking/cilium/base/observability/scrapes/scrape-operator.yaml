@@ -10,7 +10,9 @@ spec:
     matchLabels:
       io.cilium/app: operator
   endpoints:
-    - port: prometheus
+    # B3/T3.1: the chart publishes the port as `metrics` (9963). The scrape
+    # asked for `prometheus`, which matched no port at all.
+    - port: metrics
       path: /metrics
       interval: 30s
       honorLabels: true

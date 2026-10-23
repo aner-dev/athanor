@@ -6,6 +6,7 @@ metadata:
   labels:
     app.kubernetes.io/name: forgejo
     athanor.io/role: app
+    athanor.io/probe: blackbox
 spec:
   jobName: "blackbox-forgejo"
   # WORKAROUND cilium/cilium#49297 (F2): tcp_connect instead of http_2xx for

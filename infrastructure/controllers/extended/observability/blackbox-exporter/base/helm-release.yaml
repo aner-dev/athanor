@@ -76,6 +76,27 @@ spec:
             valid_http_versions: ["HTTP/1.1", "HTTP/2.0"]
             follow_redirects: true
             preferred_ip_protocol: "ip4"
+        # B3/T3.6: six probes ask for tcp_connect and three for dns_udp, but
+        # the configmap defined ONLY http_2xx - a probe whose module does not
+        # exist cannot run at all, however well its target resolves.
+        # tcp_connect proves the serving path accepts connections, which is
+        # the right assertion for a TLS-only or gRPC port.
+        tcp_connect:
+          prober: tcp
+          timeout: 5s
+          tcp:
+            preferred_ip_protocol: "ip4"
+        # dns_udp drives the blocky resolver probe. The operator renders the
+        # probe target as the Service address (ClusterIP:53), so query_name
+        # is what the resolver is asked for; the cluster DNS name is the
+        # meaningful question for a filtering resolver.
+        dns_udp:
+          prober: dns
+          timeout: 5s
+          dns:
+            transport_protocol: "udp"
+            preferred_ip_protocol: "ip4"
+            query_name: "kubernetes.default.svc.cluster.local"
 
     serviceMonitor:
       enabled: false

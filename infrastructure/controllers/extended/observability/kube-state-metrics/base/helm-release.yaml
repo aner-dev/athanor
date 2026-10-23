@@ -1,0 +1,98 @@
+# infrastructure/controllers/extended/observability/kube-state-metrics/base/helm-release.yaml
+#
+# kube-state-metrics (KSM) - the cluster's object-state exporter.
+#
+# Why it exists: the plane could see that a PROCESS was up (that is what
+# `up` measures) but never whether the WORKLOAD underneath it was healthy.
+# Restart counts, crashloops, cronjob last-success and replica drift all
+# live in the API server, and nothing was reading them. T4.2's restart /
+# crashloop / OOM rules and T5.3's backup-freshness alert are both waiting
+# on exactly these series.
+#
+# Envelope rules (helmrelease-baseline skill):
+#   - OCI source, version pinned in the sibling repository-oci.yaml;
+#   - interval 1h: this is slow-moving infrastructure, not a fast app;
+#   - CRD policy: the chart ships NO CRDs (verified against the unpacked
+#     5.20.0 chart), so both `install.crds` and `upgrade.crds` are OMITTED
+#     (class 3: verified-absent, omit both keys);
+#   - never `createNamespace: true` - the namespace is owned by Kustomize.
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: kube-state-metrics
+  namespace: kube-state-metrics
+spec:
+  targetNamespace: kube-state-metrics
+  interval: 1h
+  chartRef:
+    kind: OCIRepository
+    name: kube-state-metrics-oci-chart
+    namespace: flux-system
+
+  # -- Helm Values (verified against `helm show values` at the pinned 5.20.0) --
+  values:
+    # The chart's fullname helper derives every name from this; it is also
+    # the app.kubernetes.io/name the VMServiceScrape selects on.
+    fullnameOverride: "kube-state-metrics"
+
+    # No annotation-based discovery: the repo discovers targets with
+    # VMServiceScrape (ADR-063 lanes), never with prometheus.io/scrape.
+    prometheusScrape: false
+
+    # B7 sizing. KSM holds one metric family per watched object, so its
+    # memory tracks the size of the cluster rather than of the request
+    # volume. Sized with headroom over the observed footprint, and bounded
+    # so a runaway object count cannot take the node with it.
+    resources:
+      requests:
+        cpu: "100m"
+        memory: "128Mi"
+      limits:
+        cpu: "500m"
+        memory: "512Mi"
+
+    # B7/T0.3 scheduling priority. KSM is an infrastructure controller, not
+    # an application: it belongs on the infra tier (infra-operations), below
+    # the plane's own foundations (infra-foundation) and above every app.
+    priorityClassName: "infra-operations"
+
+    # --- Pod Security (explicit, so the intent is reviewable) ---
+    # The chart defaults already satisfy this; they are repeated here so the
+    # posture is visible in the repo instead of inherited from a chart that
+    # can change under us.
+    podSecurityContext:
+      enabled: true
+      fsGroup: 65534
+      runAsGroup: 65534
+      runAsNonRoot: true
+      runAsUser: 65534
+      seccompProfile:
+        type: RuntimeDefault
+
+    containerSecurityContext:
+      readOnlyRootFilesystem: true
+      allowPrivilegeEscalation: false
+      capabilities:
+        drop:
+          - ALL
+
+    # --- RBAC ---
+    # KSM watches the whole cluster (pods, deployments, cronjobs, PVCs, ...),
+    # so it needs a ClusterRole. The chart owns that role; `rbac.create`
+    # stays true and no `useExistingRole` is set.
+    rbac:
+      create: true
+      useClusterRole: true
+
+    serviceAccount:
+      create: true
+      # The API-server token IS the workload here: KSM's entire job is
+      # watching the API. It is not automounted into any other pod.
+      automountServiceAccountToken: true
+
+    # The Service port is 8080 and the chart names it `http` - that name is
+    # what the VMServiceScrape binds to (docs/conventions/scrape-contract.md
+    # §1: the endpoint binds by port NAME).
+    service:
+      type: ClusterIP
+      port: 8080

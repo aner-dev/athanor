@@ -25,4 +25,8 @@ spec:
             - victoriametrics
         selector:
           matchLabels:
-            athanor.io/probe: blackbox
+            # B3/T3.6: no Service in this namespace carries the probe lane
+            # label, so this probe resolved zero targets. The operator Service
+            # is the one thing here worth probing - it is the component that
+            # reconciles every scrape object in the plane.
+            app.kubernetes.io/name: victoria-metrics-operator

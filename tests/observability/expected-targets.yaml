@@ -124,7 +124,7 @@ jobs:
     source: infrastructure/controllers/extended/observability/victoriametrics/base/observability/scrapes/victoriametrics-self-service-scrape.yaml
     tier: controller
     required: true
-    notes: "surviving self-monitoring lane (B2 service lane); its endpoint relabel currently drops the job label (T2.2)"
+    notes: "surviving self-monitoring lane (B2 service lane); the job label is owned by the operator and no longer overwritten"
   - job: vmagent
     target: serviceScrape/victoriametrics/victoriametrics-self-scrape
     kind: service
@@ -132,7 +132,7 @@ jobs:
     source: infrastructure/controllers/extended/observability/victoriametrics/base/observability/scrapes/victoriametrics-self-service-scrape.yaml
     tier: controller
     required: true
-    notes: "surviving self-monitoring lane (B2 service lane); operator self-service scrape is disabled (T2.2)"
+    notes: "surviving self-monitoring lane (B2 service lane); the operator self-service scrape is disabled (T2.2)"
   - job: vmalert
     target: serviceScrape/victoriametrics/victoriametrics-self-scrape
     kind: service
@@ -140,7 +140,7 @@ jobs:
     source: infrastructure/controllers/extended/observability/victoriametrics/base/observability/scrapes/victoriametrics-self-service-scrape.yaml
     tier: controller
     required: true
-    notes: "surviving self-monitoring lane (B2 service lane); operator self-service scrape is disabled (T2.2)"
+    notes: "surviving self-monitoring lane (B2 service lane); the operator self-service scrape is disabled (T2.2)"
   - job: vmalertmanager
     target: serviceScrape/victoriametrics/victoriametrics-self-scrape
     kind: service
@@ -148,8 +148,8 @@ jobs:
     source: infrastructure/controllers/extended/observability/victoriametrics/base/observability/scrapes/victoriametrics-self-service-scrape.yaml
     tier: controller
     required: true
-    notes: "surviving self-monitoring lane (B2 service lane); operator self-service scrape is disabled (T2.2)"
-  - job: prometheus-blackbox-exporter
+    notes: "surviving self-monitoring lane (B2 service lane); the operator self-service scrape is disabled (T2.2)"
+  - job: blackbox-exporter
     target: serviceScrape/blackbox-exporter/blackbox-exporter-scrape
     kind: service
     namespace: blackbox-exporter
@@ -189,14 +189,14 @@ jobs:
     tier: controller
     required: true
     notes: "selector must match app.kubernetes.io/name=flux-operator (T3.2)"
-  - job: cloudnative-pg
-    target: serviceScrape/cnpg-system/cnpg-controller-manager-scrape
-    kind: service
+  - job: cnpg-controller-manager
+    target: podScrape/cnpg-system/cnpg-controller-manager
+    kind: pod
     namespace: cnpg-system
-    source: infrastructure/controllers/extended/storage/cloudnative-pg/base/observability/service-scrape.yaml
+    source: infrastructure/controllers/extended/storage/cloudnative-pg/base/observability/scrape-pod.yaml
     tier: controller
     required: true
-    notes: "no Service exposes the controller-manager metrics port; needs a pod scrape (T3.2)"
+    notes: "no Service exposes the controller-manager metrics port, so it is a pod scrape on the operator container port metrics (T3.2)"
   - job: cilium-operator
     target: serviceScrape/kube-system/cilium-operator-scrape
     kind: service
@@ -209,11 +209,11 @@ jobs:
     target: podScrape/kube-system/cilium-agent
     kind: pod
     namespace: kube-system
-    source: infrastructure/controllers/core/networking/cilium/base/observability/scrapes/scrape-agent-pod.yaml
+    source: infrastructure/controllers/core/networking/cilium/base/observability/scrapes/scrape-agent.yaml
     tier: controller
     required: true
     notes: "the agent is a hostNetwork DaemonSet with no Service; replaces the dead cilium-agent-scrape (T3.3)"
-  - job: hubble
+  - job: hubble-metrics
     target: serviceScrape/kube-system/hubble-metrics-scrape
     kind: service
     namespace: kube-system
@@ -237,7 +237,7 @@ jobs:
     tier: controller
     required: true
     notes: "port name must be http; the chart names it that way (T3.1)"
-  - job: openbao
+  - job: openbao-transit
     target: serviceScrape/openbao/openbao-transit-scrape
     kind: service
     namespace: openbao
@@ -253,7 +253,7 @@ jobs:
     tier: controller
     required: true
     notes: "pod selector must match app.kubernetes.io/component=server (T3.2)"
-  - job: longhorn
+  - job: longhorn-backend
     target: serviceScrape/longhorn-system/longhorn-backend-scrape
     kind: service
     namespace: longhorn-system
@@ -313,14 +313,14 @@ jobs:
     tier: synthetic
     required: true
     notes: "healthy today"
-  - job: blackbox-flux-control-plane
+  - job: blackbox-flux
     target: probe/flux-system/flux-control-plane-probe
     kind: probe
     namespace: flux-system
     source: infrastructure/controllers/core/system/flux-operator/base/observability/probe.yaml
     tier: synthetic
     required: true
-    notes: "resolves 0/0 today; the probe target must be repaired (T3.6)"
+    notes: "T3.6: target 1 now selects app.kubernetes.io/component=notification-controller, target 2 app.kubernetes.io/name=flux-operator"
   - job: blackbox-openbao
     target: probe/openbao/openbao-probe
     kind: probe
@@ -328,7 +328,7 @@ jobs:
     source: infrastructure/controllers/core/security/openbao/base/observability/probe.yaml
     tier: synthetic
     required: true
-    notes: "resolves 0/0 today; the probe target must be repaired (T3.6)"
+    notes: "T3.6: the live Services carry app.kubernetes.io/component=server, not openbao-routing"
   - job: blackbox-victoriametrics
     target: probe/victoriametrics/victoriametrics-probe
     kind: probe
@@ -336,15 +336,111 @@ jobs:
     source: infrastructure/controllers/extended/observability/victoriametrics/base/observability/probes/victoriametrics-self-probe.yaml
     tier: synthetic
     required: true
-    notes: "resolves 0/0 today; targets the chart-owned operator Service (T3.6)"
-  - job: blackbox-general-http-prober
+    notes: "T3.6: now targets the chart-owned operator Service instead of a lane label no Service carries"
+  - job: blackbox-probe-standard
     target: probe/victoriametrics/general-http-prober
     kind: probe
     namespace: victoriametrics
     source: infrastructure/controllers/extended/observability/victoriametrics/base/observability/probes/blackbox-discovery-probe.yaml
     tier: synthetic
     required: true
-    notes: "discovery probe for the blackbox engine itself"
+    notes: "discovery probe: every Service that opts into the probe lane, cluster-wide"
+  - job: blackbox-global-http-2xx
+    target: probe/blackbox-exporter/global-internal-http-probe
+    kind: probe
+    namespace: blackbox-exporter
+    source: infrastructure/controllers/extended/observability/blackbox-exporter/base/observability/global-probe.yaml
+    tier: synthetic
+    required: true
+    notes: "discovery probe over every namespace that carries the probe lane"
+  - job: blackbox-forgejo
+    target: probe/forgejo/forgejo-probe
+    kind: probe
+    namespace: forgejo
+    source: apps/forgejo/base/observability/probe.yaml
+    tier: synthetic
+    required: true
+    notes: "tcp_connect: the app port is TLS-only (cilium#49297 workaround)"
+  - job: blackbox-cilium-operator
+    target: probe/kube-system/cilium-operator-probe
+    kind: probe
+    namespace: kube-system
+    source: infrastructure/controllers/core/networking/cilium/base/observability/probes/probe-cilium-operator.yaml
+    tier: synthetic
+    required: true
+    notes: "T3.6: discovered after the lane label was added"
+  - job: blackbox-hubble-relay
+    target: probe/kube-system/hubble-relay-probe
+    kind: probe
+    namespace: kube-system
+    source: infrastructure/controllers/core/networking/cilium/base/observability/probes/probe-hubble-relay.yaml
+    tier: synthetic
+    required: true
+    notes: "T3.6: discovered after the lane label was added"
+  - job: blackbox-hubble-ui
+    target: probe/kube-system/hubble-ui-probe
+    kind: probe
+    namespace: kube-system
+    source: infrastructure/controllers/core/networking/cilium/base/observability/probes/probe-hubble-ui.yaml
+    tier: synthetic
+    required: true
+    notes: "T3.6: discovered after the lane label was added"
+  - job: blackbox-cert-manager
+    target: probe/cert-manager/cert-manager-probe
+    kind: probe
+    namespace: cert-manager
+    source: infrastructure/controllers/core/security/cert-manager/base/observability/probe.yaml
+    tier: synthetic
+    required: true
+    notes: "T3.6: discovered after the lane label was added"
+  - job: blackbox-external-secrets
+    target: probe/external-secrets/external-secrets-probe
+    kind: probe
+    namespace: external-secrets
+    source: infrastructure/controllers/core/security/external-secrets/base/observability/probe.yaml
+    tier: synthetic
+    required: true
+    notes: "T3.6: discovered after the lane label was added"
+  - job: blackbox-longhorn-ui
+    target: probe/longhorn-system/longhorn-ui-probe
+    kind: probe
+    namespace: longhorn-system
+    source: infrastructure/controllers/core/storage/longhorn/base/observability/probe.yaml
+    tier: synthetic
+    required: true
+    notes: "T3.6: discovered after the lane label was added"
+  - job: blackbox-reloader
+    target: probe/kube-system/reloader-probe
+    kind: probe
+    namespace: kube-system
+    source: infrastructure/controllers/extended/security/stakater-reloader/base/observability/probe.yaml
+    tier: synthetic
+    required: true
+    notes: "T3.6: discovered after the lane label was added"
+  - job: blackbox-trust-manager
+    target: probe/cert-manager/trust-manager-probe
+    kind: probe
+    namespace: cert-manager
+    source: infrastructure/controllers/extended/security/trust-manager/base/observability/probe.yaml
+    tier: synthetic
+    required: true
+    notes: "T3.6: discovered after the lane label was added"
+  - job: blackbox-rustfs
+    target: probe/rustfs/rustfs-probe
+    kind: probe
+    namespace: rustfs
+    source: infrastructure/controllers/extended/storage/rustfs/base/observability/probe.yaml
+    tier: synthetic
+    required: true
+    notes: "T3.6: discovered after the lane label was added"
+  - job: blackbox-blocky
+    target: probe/blocky/blocky-probe
+    kind: probe
+    namespace: blocky
+    source: infrastructure/controllers/extended/networking/blocky/base/observability/probe.yaml
+    tier: synthetic
+    required: true
+    notes: "T3.6: the live Service carries app.kubernetes.io/name=blocky-blocky; the dns_udp module was added to the blackbox config"
 
   # ------------------------------------------------------------ not required
   - job: victoriametrics/victoriametrics-self-monitoring
@@ -354,7 +450,7 @@ jobs:
     source: infrastructure/controllers/extended/observability/victoriametrics/base/observability/scrapes/scrape-pod.yaml
     tier: controller
     required: false
-    notes: "duplicate pod lane of the self-monitoring scrape; B2 keeps the service lane only, so this object is removed in T2.2"
+    notes: "RETIRED in T2.2: the duplicate pod lane object was deleted - it scraped the same four components under a second job name, so no rule could hold a stable identity"
   - job: vmagent-self
     target: serviceScrape/victoriametrics/vmagent-vmagent
     kind: service
@@ -362,7 +458,7 @@ jobs:
     source: chart:victoriametrics
     tier: controller
     required: false
-    notes: "operator-generated self-service scrape; disabled in T2.2 because the service lane already covers vmagent"
+    notes: "operator-generated self-service scrape, DISABLED in T2.2 by disableSelfServiceScrape: true on the VMAgent"
   - job: vmalert-self
     target: serviceScrape/victoriametrics/vmalert-central-vmalert
     kind: service
@@ -370,7 +466,7 @@ jobs:
     source: chart:victoriametrics
     tier: controller
     required: false
-    notes: "operator-generated self-service scrape; disabled in T2.2 because the service lane already covers vmalert"
+    notes: "operator-generated self-service scrape, DISABLED in T2.2 by disableSelfServiceScrape: true on the VMAlert"
   - job: vmalertmanager-self
     target: serviceScrape/victoriametrics/vmalertmanager-vmalertmanager
     kind: service
@@ -378,7 +474,7 @@ jobs:
     source: chart:victoriametrics
     tier: controller
     required: false
-    notes: "operator-generated self-service scrape; disabled in T2.2 because the service lane already covers vmalertmanager"
+    notes: "operator-generated self-service scrape, DISABLED in T2.2 by disableSelfServiceScrape: true on the VMAlertmanager"
   - job: vmsingle-self
     target: serviceScrape/victoriametrics/vmsingle-athanor-metrics-db
     kind: service
@@ -386,4 +482,4 @@ jobs:
     source: chart:victoriametrics
     tier: controller
     required: false
-    notes: "operator-generated self-service scrape; disabled in T2.2 because the service lane already covers vmsingle"
+    notes: "operator-generated self-service scrape, DISABLED in T2.2 by disableSelfServiceScrape: true on the VMSingle"

@@ -346,7 +346,7 @@ jobs:
           mise exec -- bash scripts/check-vmrules.sh
 
   scrape-contract:
-    name: Scrape contract (SIGNAL — never blocks)
+    name: Scrape contract (GATE)
     runs-on: debian-slim
     steps:
       - name: Checkout
@@ -360,18 +360,13 @@ jobs:
           mise trust
           mise install --locked kustomize kubeconform yamllint kube-linter "github:home-operations/yayamlls@0.3.2" yq jq python
 
-      # SIGNAL, not a GATE, and deliberately so. check-scrape-labels.sh has NO
-      # baseline mechanism — only the UNKNOWN allowlist, which by its own design
-      # cannot absorb a repo-owned defect — and it is red on `main` for exactly
-      # one entry: `victoriametrics-probe`, a selector that resolves zero targets
-      # because no Service carries the probe lane label. That is T3.6, owned by
-      # PR-2. Wiring this as a blocking gate today would block every PR in the
-      # repo, so it reports and never blocks until that entry is fixed.
-      #
-      # PROMOTE TO GATE IN PR-2: drop `continue-on-error` once
-      # check-scrape-labels.sh exits 0 on `main`.
-      - name: Scrape-label contract (SIGNAL — never blocks)
-        continue-on-error: true
+      # PROMOTED to a GATE here, which is the condition PR-1d wrote at this spot.
+      # The checker had NO baseline mechanism — only the UNKNOWN allowlist, which
+      # by design cannot absorb a repo-owned defect — and it was red on `main`
+      # for `victoriametrics-probe`: a selector resolving zero targets because no
+      # Service carried the probe lane label. That was T3.6, and this slice fixes
+      # it, so the checker exits 0 on the branch and may now block.
+      - name: Scrape-label contract (GATE — fail blocks merge)
         run: |
           export ATHANOR_CI_GATE=1
           mise exec -- bash scripts/check-scrape-labels.sh

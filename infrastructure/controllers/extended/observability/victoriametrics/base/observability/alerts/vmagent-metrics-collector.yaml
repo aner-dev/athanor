@@ -22,6 +22,9 @@ spec:
       athanor.io/network-zone: "observability"
 
   # TARGET DISCOVERY
+  # The selectors below are the DISCOVERY contract (ADR-063 lanes): they say
+  # which scrape objects vmagent may consume. They are NOT a second collector -
+  # vmagent is the only collector in the plane (B1).
   podScrapeNamespaceSelector: {}
   podScrapeSelector:
     matchLabels:
@@ -43,6 +46,13 @@ spec:
       athanor.io/scrape-target: node
 
   disableAutomountServiceAccountToken: true
+
+  # B2: the operator must not create a self-service VMServiceScrape for
+  # vmagent. The surviving lane is the repo-owned Service scrape
+  # (victoriametrics-self-scrape), which already covers vmagent through its
+  # Service. Without this, vmagent is scraped twice, under two different job
+  # names - and the self-monitoring alert sees one of them.
+  disableSelfServiceScrape: true
 
   # GLOBAL METRIC SIGNATURE
   externalLabels:

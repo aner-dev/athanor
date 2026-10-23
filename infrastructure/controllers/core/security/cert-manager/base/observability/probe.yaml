@@ -5,6 +5,7 @@ metadata:
   namespace: cert-manager
   labels:
     athanor.io/role: security # Taxonomy v3.2 for security infrastructure
+    athanor.io/probe: blackbox
 spec:
   jobName: "blackbox-cert-manager"
   module: tcp_connect # Probes TCP connectivity on cert-manager service

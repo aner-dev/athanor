@@ -10,7 +10,10 @@ spec:
     matchLabels:
       k8s-app: hubble-relay
   endpoints:
-    - port: prometheus
+    # B3/T3.2: the metrics live on the hubble-relay-metrics Service, which
+    # publishes the port as `metrics` (9966). The scrape asked for
+    # `prometheus`, which matched no port on either relay Service.
+    - port: metrics
       path: /metrics
       interval: 30s
       honorLabels: true

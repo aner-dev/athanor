@@ -11,7 +11,19 @@ metadata:
     athanor.io/criticality: tier-1
 spec:
   # --- TARGET ACQUISITION & GOVERNANCE ---
-  selectAllByDefault: true
+  # B1: vmagent is the ONLY collector. VMSingle stops scraping.
+  # selectAllByDefault: false with no scrape selectors means the operator
+  # generates no scrape config for this instance, so the pod is started
+  # WITHOUT the -promscrape.config argument and there is no second collector
+  # quietly competing for the same targets.
+  selectAllByDefault: false
+
+  # B2: the operator must not create a self-service VMServiceScrape for
+  # VMSingle. The surviving self-monitoring lane is the repo-owned Service
+  # scrape (victoriametrics-self-scrape), which covers all four components
+  # with one lane each. Without this, VMSingle gets a second, operator-owned
+  # lane and the same target is scraped twice.
+  disableSelfServiceScrape: true
 
   podMetadata:
     labels:

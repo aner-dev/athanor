@@ -27,9 +27,14 @@ spec:
       scrapeTimeout: 10s
       honorLabels: true
       relabelConfigs:
-        - sourceLabels: [app_kubernetes_io_name]
-          targetLabel: job
-          action: replace
+        # B2/T2.2: the `job` label is NOT set here. The operator already set it
+        # from the Service's app.kubernetes.io/name (vmsingle, vmagent,
+        # vmalert, vmalertmanager) and REMOVED the label it read. An endpoint
+        # relabel that read app_kubernetes_io_name therefore saw an empty
+        # value, and `replace` with an empty value DELETED the job label: the
+        # targets resolved and reported UP while carrying no job at all, so
+        # `up{job="vmsingle"}` matched nothing and the self-monitoring rules
+        # could never fire. One lane, one job label, owned by the operator.
         - sourceLabels: [__meta_kubernetes_pod_name]
           targetLabel: instance
           action: replace

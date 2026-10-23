@@ -92,6 +92,33 @@ norm_val() {
   printf '%s' "$1" | sed -e 's/#.*//' -e 's/"//g' -e "s/'//g" -e 's/^[[:space:]]*//;s/[[:space:]]*$//'
 }
 
+# ---------------------------------------------------------------------------
+# File discovery
+# ---------------------------------------------------------------------------
+# grep, NOT rg. ripgrep is a dev-only tool in mise.toml and is NOT in the CI
+# image's bake spec (docs/conventions/ci-workflow-standard.md §Bake spec), so a
+# gate that shells out to it dies in CI with "command not found" — and the
+# `2>/dev/null` that used to wrap these calls turned that into an empty file
+# list, which this check then reported as "no VM discovery objects found". A gate
+# may only assume the tools the toolchain guarantees: grep, awk, sed, python3,
+# plus the mise gate list. The exclusions mirror scripts/scrape_bindings.py so
+# the scanned set stays the manifests this repo owns.
+GREP_EXCLUDES=(--exclude-dir=.git --exclude-dir=node_modules --exclude-dir=vendor
+  --exclude-dir=charts --exclude-dir=templates)
+BLACKBOX_ERE='athanor\.io/probe:[[:space:]]*["'"'"']?blackbox'
+
+# vm_files <ere> — files under infrastructure/ and apps/ with a matching line
+vm_files() {
+  grep -rlI "${GREP_EXCLUDES[@]}" -E "$1" \
+    "$REPO_ROOT/infrastructure" "$REPO_ROOT/apps" 2>/dev/null || true
+}
+
+# blackbox_files [extra grep args...] — files carrying the blackbox probe label
+blackbox_files() {
+  grep -rlI "${GREP_EXCLUDES[@]}" "$@" -E "$BLACKBOX_ERE" \
+    "$REPO_ROOT/apps" "$REPO_ROOT/infrastructure" 2>/dev/null || true
+}
+
 # selector_for <file> <selector-block>: prints "key=value" for the first
 # matchLabels entry under e.g. serviceScrapeSelector (parsed live).
 selector_for() {
@@ -131,12 +158,12 @@ objects_with_label() {
         if (v == val) { print file ":" NR ": " kind "/" name }
       }
     ' "$f"
-  done < <(rg -ln "^kind: VM(ServiceScrape|PodScrape|NodeScrape|Probe|Rule)$" "$REPO_ROOT/infrastructure" "$REPO_ROOT/apps" 2>/dev/null || true)
+  done < <(vm_files '^kind: VM(ServiceScrape|PodScrape|NodeScrape|Probe|Rule)$')
 }
 
-VM_FILES="$(rg -ln "^kind: VM(ServiceScrape|PodScrape|NodeScrape|Probe|Rule)$" "$REPO_ROOT/infrastructure" "$REPO_ROOT/apps" 2>/dev/null || true)"
+VM_FILES="$(vm_files '^kind: VM(ServiceScrape|PodScrape|NodeScrape|Probe|Rule)$')"
 if [[ -z "$VM_FILES" ]]; then
-  echo "FAIL: no VM discovery objects found" >&2
+  echo "FAIL: no VM discovery objects found under $REPO_ROOT/infrastructure and $REPO_ROOT/apps" >&2
   exit 1
 fi
 
@@ -256,7 +283,7 @@ while IFS= read -r f; do
   fi
   evidence=""
   if [[ "$ns" == "*" ]]; then
-    evidence="$(rg -ln --glob 'helm-release.yaml' --glob '!*probe*' -e 'athanor\.io/probe:[[:space:]]*["'"'"']?blackbox' "$REPO_ROOT/apps" "$REPO_ROOT/infrastructure" 2>/dev/null | head -n 3 || true)"
+    evidence="$(blackbox_files --include='helm-release.yaml' --exclude='*probe*' | head -n 3)"
   else
     while IFS= read -r cand; do
       [[ -z "$cand" ]] && continue
@@ -267,12 +294,12 @@ while IFS= read -r f; do
           evidence="${evidence}${cand} "
         fi
       fi
-    done < <(rg -ln -e 'athanor\.io/probe:[[:space:]]*["'"'"']?blackbox' "$REPO_ROOT/apps" "$REPO_ROOT/infrastructure" 2>/dev/null || true)
+    done < <(blackbox_files)
   fi
   if [[ -z "$evidence" ]]; then
     FAILURES+=("[4] $probe ($f): lane-key target ($scope) resolves zero in-repo service definitions (operator-generated, no lever)")
   fi
-done <<< "$(rg -ln "^kind: VMProbe$" "$REPO_ROOT/infrastructure" "$REPO_ROOT/apps" 2>/dev/null || true)"
+done <<< "$(vm_files '^kind: VMProbe$')"
 
 # ---------------------------------------------------------------------------
 # [5] inner binding: scrape selector + endpoint port vs the referenced Service

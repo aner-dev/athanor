@@ -5,6 +5,13 @@ resources:
   - repository-oci.yaml
   - helm-release.yaml
   - bundle-athanor-root-ca.yaml
+  # The observability/ dir carries its own kustomization (alerts, scrape, probe).
+  # It was never included here, so all three files were dormant: the scrape
+  # object and the blackbox probe existed in the repo and never reached the
+  # cluster. Flux stayed green and the gate stayed green, because a file listed
+  # in a kustomization proves nothing when a PARENT never includes that
+  # directory.
+  - observability
 
 # --- Global Label Inheritance ---
 labels:

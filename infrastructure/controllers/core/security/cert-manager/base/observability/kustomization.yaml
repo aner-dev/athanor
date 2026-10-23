@@ -4,3 +4,6 @@ kind: Kustomization
 resources:
   - alerts-rules.yaml
   - scrape-service.yaml
+  # probe.yaml existed in this directory and was listed nowhere, so the
+  # cert-manager blackbox probe never reached the cluster.
+  - probe.yaml

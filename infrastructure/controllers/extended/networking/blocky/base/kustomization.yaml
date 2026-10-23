@@ -8,6 +8,9 @@ resources:
   - helm-release.yaml
   - networking/cnp.yaml
   - networking/route-http.yaml
+  # observability/ had no kustomization.yaml, so the blocky scrape, its blackbox
+  # probe and its alert rules were dormant. It has one now.
+  - observability
 
 configMapGenerator:
   - name: blocky-config

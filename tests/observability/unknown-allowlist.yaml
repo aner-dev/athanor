@@ -186,3 +186,9 @@ entries:
     reason: "the chart owns the Service; the repo sees values, not the rendered object. Live verification 2026-10-20: victoriametrics/vmagent-vmagent publishes port http, which the scrape asks for"
     owner: aner
     expires: 2026-12-31
+  - id: victoriametrics-operator-self
+    target: serviceScrape/victoriametrics/victoriametrics
+    chart: chart:victoriametrics
+    reason: "the deciding Service is rendered by the victoriametrics-operator chart, so the repo sees values and not the rendered object and the port-name binding cannot be decided statically. Live verification 2026-10-23: Service/victoriametrics publishes port http and the scrape asks for http. The scrape OBJECT is repo-authored since 2026-10-23 (operator-scrape.yaml) because a chart-rendered object cannot carry athanor.io/scrape-target"
+    owner: aner
+    expires: 2026-12-31

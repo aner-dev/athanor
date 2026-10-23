@@ -25,6 +25,8 @@
 #   4. every directory pattern in `.ignore` is excluded explicitly by each
 #      checker (rg honoured `.ignore` implicitly; now it is a written decision,
 #      and drift is loud instead of silent)
+#   5. and that exclusion actually WORKS: a trap manifest under `charts/` must be
+#      invisible to the checker, and the same manifest outside it must be caught
 set -uo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -126,8 +128,45 @@ while IFS= read -r pat; do
 done < .ignore
 echo "ok ignore-drift (${IGNORE_PATTERNS} pattern(s) x $(printf '%s\n' $IGNORE_GOVERNED | grep -c . ) checkers)"
 
+# --- 5. the exclusion actually works -----------------------------------------
+# Assertion 4 proves the pattern is written down; this proves it does its job.
+# The scan set is the risky part of this change: `find` alone saw 126 more files
+# than the rg invocation it replaced, so a silently broken exclusion would make
+# the checker scan the vendored chart and the guard would not notice.
+SCRATCH="$(mktemp -d)"
+trap 'rm -rf "$STUB" "$SCRATCH"' EXIT
+git ls-files -z | tar --null -cf - -T - | tar -xf - -C "$SCRATCH"
+
+trap_file() {
+  mkdir -p "$1"
+  cat > "$1/trap.yaml" <<'YAML'
+apiVersion: v1
+kind: Service
+metadata:
+  name: trap
+  annotations:
+    io.kubernetes.pod.namespace: trap
+YAML
+}
+
+# (a) under charts/ — the checker must not see it.
+trap_file "$SCRATCH/apps/zz-trap/charts"
+out="$(cd "$SCRATCH" && bash scripts/check-namespaces.sh 2>&1 || true)"
+if grep -q 'zz-trap' <<<"$out"; then
+  fail "a manifest under charts/ is still scanned: the exclusion is not working"
+fi
+rm -rf "$SCRATCH/apps/zz-trap/charts"
+
+# (b) outside charts/ — it must be caught, or the checker is blind, not clean.
+trap_file "$SCRATCH/apps/zz-trap"
+out="$(cd "$SCRATCH" && bash scripts/check-namespaces.sh 2>&1 || true)"
+if ! grep -q 'zz-trap' <<<"$out"; then
+  fail "a manifest outside charts/ is not scanned: the checker would miss real findings"
+fi
+echo "ok exclusion-works (trap under charts/ invisible, outside it caught)"
+
 if [[ "$FAILS" -eq 0 ]]; then
-  echo "test-gates-image-tools: PASS (4 assertions)"
+  echo "test-gates-image-tools: PASS (5 assertions)"
   exit 0
 fi
 echo "test-gates-image-tools: $FAILS problem(s)"

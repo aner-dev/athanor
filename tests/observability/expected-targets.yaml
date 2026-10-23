@@ -449,6 +449,14 @@ jobs:
     tier: synthetic
     required: true
     notes: "T3.6: the live Service carries app.kubernetes.io/name=blocky-blocky; the dns_udp module was added to the blackbox config"
+  - job: blocky
+    target: serviceScrape/blocky/blocky-scrape
+    kind: service
+    namespace: blocky
+    source: infrastructure/controllers/extended/networking/blocky/base/observability/service-scrape.yaml
+    tier: app
+    required: true
+    notes: "the scrape was dormant until 2026-10-23: blocky/base/kustomization.yaml never included observability/, and the inventory had no entry for it either. Wiring the directory makes vmagent scrape job blocky, which the inventory header calls a contract violation if unlisted"
 
   # ------------------------------------------------------------ not required
   - job: vmagent-self

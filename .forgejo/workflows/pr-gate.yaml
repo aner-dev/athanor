@@ -380,3 +380,9 @@ jobs:
         run: |
           export ATHANOR_CI_GATE=1
           mise exec -- bash tests/scripts/test-gates-image-tools.sh
+          # Parity and falsification probes. The second one re-introduces each
+          # blind spot an independent verification of #123 found, and fails if
+          # the guard stops catching it — a guard that only ever passes is
+          # untested, and this is the check that keeps it honest.
+          mise exec -- bash tests/scripts/test-gate-tool-parity.sh
+          mise exec -- bash tests/scripts/test-gates-image-tools-blindspots.sh

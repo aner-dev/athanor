@@ -142,23 +142,33 @@ error_log="/var/log/podman-rootful-k3d.err"
 start_pre() {
     checkpath --directory --owner root:aner --mode 0750 /run/podman-rootful
 }
+start_post() {
+    # El daemon root crea el socket como root:root; sin esto aner no puede conectarse
+    # (T3.4: k3d devolvió 'permission denied' contra el socket rootful).
+    chown root:aner /run/podman-rootful/podman.sock
+    chmod 0770 /run/podman-rootful/podman.sock
+}
 EOF
 sudo chmod +x /etc/init.d/podman-rootful-k3d
 # OJO paste: el `EOF` final debe quedar en columna 0, sin espacios antes ni después;
 # si tras Enter el shell queda en el prompt de continuación, es eso (Ctrl+C y reintentar,
 # o crear el archivo con `sudo nano` y pegar el contenido ahí, que no usa heredoc).
-# 2. Por corrida de validación (desde el worktree del slice):
+# 2. Por corrida de validación (desde el worktree del slice; comandos de a uno, leyendo cada salida):
 sudo rc-service podman-rootful-k3d start
+ls -l /run/podman-rootful/podman.sock   # dueño root:aner, modo 0770; si no, revisar start_post
+id aner | grep -o 'aner' > /dev/null || echo "AVISO: aner no está en el grupo aner (revisar socket)"
 export DOCKER_HOST=unix:///run/podman-rootful/podman.sock DOCKER_SOCK=/run/podman-rootful/podman.sock SOPS_AGE_KEY_FILE=~/.config/sops/age/keys.txt
+mise exec -- k3d cluster list            # pre-check de conectividad (lista vacía OK; error acá = frenar)
 mise run k3d:up
-mise exec -- flux --kubeconfig "$(ls -t .k3d-*.kubeconfig | head -1)" install
+ls -t .k3d-*.kubeconfig                  # TIENE que mostrar UN archivo; si falla el glob, ABORTAR (no seguir)
+mise exec -- flux --kubeconfig .k3d-feat-k3d-testing-infrastructure.kubeconfig install
 mise run k3d:validate -- apps/observability/ntfy/base/security/ntfy-server-auth.yaml
 mise run k3d:down
 sudo rc-service podman-rootful-k3d stop
 ss -lx | grep -c podman-rootful || true   # 0 esperado
-# (SOPS_AGE_KEY_FILE es solo la RUTA: nunca imprime el secreto; sops -d descarta a /dev/null.
-#  --kubeconfig explícito a propósito: si up falló y no hay archivo, flux aborta en vez de
-#  caer al contexto default = prod.)
+# (Todo en UNA línea de export: en zsh, partirlo en varias deja vars sin exportar y los
+#  hijos no las ven. kubeconfig con nombre LITERAL, no $(ls...): en zsh un glob sin match
+#  aborta o deja sustitución vacía y flux caería al contexto default = prod. Lección T3.4.)
 # Verificado 2026-10-24 por el humano: `--time 0` ES el flag correcto (desactiva el
 # timeout; default 5s). Tu servicio de usuario ya lo tiene bien: sin riesgo de
 # idle timeout a mitad del loop.

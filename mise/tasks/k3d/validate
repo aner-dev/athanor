@@ -32,6 +32,10 @@ SLUG="$(printf '%s' "$BRANCH" | tr '[:upper:]' '[:lower:]' | sed 's/[^a-z0-9-]/-
 export K3D_KUBECONFIG="${MISE_CONFIG_ROOT:-$PWD}/.k3d-${SLUG}.kubeconfig"
 if [[ -f "$K3D_KUBECONFIG" ]]; then
   export KUBECONFIG="$K3D_KUBECONFIG"
+else
+  echo "Error: dedicated kubeconfig $K3D_KUBECONFIG not found (did 'k3d:up' succeed?)." >&2
+  echo "Refusing to validate against the default context (that could be prod)." >&2
+  exit 1
 fi
 echo "==> [k3d:validate] slug='$SLUG' kubeconfig='$K3D_KUBECONFIG'"
 

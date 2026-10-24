@@ -44,23 +44,33 @@ else
     echo "Error: cgroup v2 is not active on /sys/fs/cgroup" >&2
     exit 1
   fi
-  # Writability probe: k3d's entrypoint cgroupv2 helper (mkdir init + subtree_control)
-  # and kubelet (kubepods) must create subcgroups. Without host-level delegation this
-  # fails (verified: even a trivial mkdir is denied) and k3d dies in a silent rollback.
-  # Fail fast with the unblock recipe instead.
-  PROBE_DIR="/sys/fs/cgroup/k3d-write-probe-$$"
-  if mkdir "$PROBE_DIR" 2>/dev/null; then
-    rmdir "$PROBE_DIR"
-    echo "✔ [cgroups] cgroupfs writable (delegation present)"
-  else
-    echo "Error: /sys/fs/cgroup is not writable (no cgroup delegation for this session)." >&2
-    echo "k3d nodes cannot start here; proceeding would hit k3d's silent rollback." >&2
-    echo "Unblock (host root, one time): delegate a cgroup leaf to your user" >&2
-    echo "  (mkdir + chown <user> + enable cpu,cpuset,io,memory,pids in subtree_control)," >&2
-    echo "  or run the loop against an ephemeral rootful podman socket." >&2
-    echo "See .agents/skills/k3d-local-dev/SKILL.md 'Host prerequisites'." >&2
-    exit 1
-  fi
+  # Writability probe (rootless user daemons ONLY): k3d's entrypoint cgroupv2 helper
+  # (mkdir init + subtree_control) and kubelet (kubepods) create subcgroups inside the
+  # container's cgroup. With a rootful/remote daemon the containers run with host
+  # privileges, so THIS shell's cgroupfs says nothing — probing it false-fails.
+  # (T3.4 incident: the probe as written blocked a valid rootful run; fixed to rootless-only.)
+  _EFFECTIVE_SOCK="${DOCKER_HOST:-unix://${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/podman/podman.sock}"
+  case "$_EFFECTIVE_SOCK" in
+    *"/run/user/"*)
+      PROBE_DIR="/sys/fs/cgroup/k3d-write-probe-$$"
+      if mkdir "$PROBE_DIR" 2>/dev/null; then
+        rmdir "$PROBE_DIR"
+        echo "✔ [cgroups] cgroupfs writable (delegation present)"
+      else
+        echo "Error: /sys/fs/cgroup is not writable (no cgroup delegation for this session)." >&2
+        echo "k3d nodes cannot start here; proceeding would hit k3d's silent rollback." >&2
+        echo "Unblock (host root, one time): delegate a cgroup leaf to your user" >&2
+        echo "  (mkdir + chown <user> + enable cpu,cpuset,io,memory,pids in subtree_control)," >&2
+        echo "  or run the loop against an ephemeral rootful podman socket." >&2
+        echo "See .agents/skills/k3d-local-dev/SKILL.md 'Host prerequisites'." >&2
+        exit 1
+      fi
+      ;;
+    *)
+      echo "✔ [cgroups] privileged/remote runtime ($_EFFECTIVE_SOCK): skipping local writability probe"
+      echo "   (containers run with host privileges; k3d entrypoint + kubelet manage their own cgroups)"
+      ;;
+  esac
 fi
 
 echo "==> [k3d:up] Stage 2/6: container runtime (podman-first)"

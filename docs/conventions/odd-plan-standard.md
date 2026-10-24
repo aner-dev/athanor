@@ -34,7 +34,7 @@ shape, it belongs in its own home below — never restated inside a plan.
 | Validation layers L1–L6 and the scoped-gate doctrine | `docs/guides/testing-and-validation.md` |
 | PR body, evidence fields, `Risk:` | `.forgejo/PULL_REQUEST_TEMPLATE.md`, `docs/conventions/pr-standard.md` |
 | RDD/TDD baseline and the risk-class list | ADR-089 |
-| Session handoff and close-out protocol | `docs/conventions/agent-handoff.md` |
+| Session handoff and close-out obligation (until the dedicated standard lands; tracked in `odd/tasks/agentic-harness-standard.md` T4) | `odd/TEMPLATE.md` `## Log` rule + `scripts/check-odd-plan.sh` S6 |
 | Delegation triggers and routing | `AGENTS.md` |
 | Branch vocabulary, worktree rules, post-merge phase | `docs/conventions/branch-worktree-naming.md`, `docs/conventions/worktree-workflow.md` |
 

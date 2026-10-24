@@ -151,6 +151,7 @@ registry: `pkgs/gitea.com/gitea/tea/registry.yaml` upstream; checksums land in
 | `tea logins list` empty | `XDG_CONFIG_HOME` wrong or unset — re-export per §1 |
 | 403 from `https://forgejo.athanor.local` (`:443`) | The Gateway/Envoy bug (`cilium/cilium#49297`) — not an auth problem. Use `scripts/tea-forgejo.sh` (§5); do **not** mint a login for that URL |
 | `logins status` fails: "token does not have at least one of required scope(s): [read:user]" | The `local` token lacks `read:user`. It is **not** dead — `scripts/tea-forgejo.sh pulls list` still returns rows. Only endpoints requiring `read:user` are unavailable |
+| Mutating call fails mid-flight: "token does not have at least one of required scope(s): [write:issue]" (PRs #133/#134) | Missing scope discovered too late. Gate first: `mise run tea:check-scopes -- --login <name> --require <scope> [...]` (minute 1, with remedy). Normative lifecycle: `docs/conventions/forgejo-token-lifecycle.md` |
 | Bare command prints `falling back to login 'codeberg'` | Expected — no login is default (§2). Pass `--login`, or use the wrapper (§5) |
 | `--login athanor` fails, or `athanor` is missing from `logins list` | Expected — that login does not exist (§2). Reach Forgejo with `--login local` via the wrapper |
 | `Error: No help topic` | Singular or `--help` form — use `tea <plural> <subcommand> -h` |

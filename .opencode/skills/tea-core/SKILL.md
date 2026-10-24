@@ -83,6 +83,7 @@ create/edit/close/merge).
 | Wrong repo resolved from `$PWD` | Pin it: `--repo owner/name` or `--remote forgejo` | `tea pulls list --repo <owner>/<name>` |
 | Endpoint `tea` has no subcommand for | `tea api` with `{owner}`/`{repo}` placeholders | See Execution Steps §5 |
 | Auth broke (403/401) | Check login status, not the token value | `tea logins status` (names only) |
+| Track needs scopes (labels, PR edits) | Fail fast in minute 1: gate the login before mutating | `mise run tea:check-scopes -- --login <name> --require <scope> [...]` (diagnoses + prints the exact remedy; never mints — see Execution Steps §11) |
 | Cut/tag a release with files | `--tag` + repeatable `--asset`, notes via `--note-file` | `tea releases create v1.2.0 --note-file notes.md -a dist/app.tar.gz` |
 | CI broke on Forgejo | Filter runs, then read the job log | `tea actions runs list --status failure --branch main`, `tea actions runs logs <id>` |
 
@@ -172,6 +173,16 @@ create/edit/close/merge).
 
     Never `pkill -f 'kubectl port-forward'`: the pattern also matches the
     invoking shell's own command line and kills it.
+11. **Gate scopes before any mutating track.** Run `mise run
+    tea:check-scopes -- --login <name> --require <scope> [...]` at session
+    start when the track writes anything (labels, comments, PR edits). Exit 0
+    means the recorded scopes cover the need; exit 1 prints the missing scopes
+    plus the exact human-run remedy. Source of truth:
+    `scripts/tea-check-scopes.manifest` (granted = listed, missing = fail
+    closed; write scopes stay unlisted until proven by a real operation).
+    Full lifecycle (mint-use-DELETE, the two mint paths, the pre-approved
+    scope matrix, the server-side sunset clause):
+    `docs/conventions/forgejo-token-lifecycle.md`.
 
 ## Output Contract
 

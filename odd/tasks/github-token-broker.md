@@ -123,9 +123,9 @@ long-lived tokens, not to pretend C3 does not exist.
 | :--- | :--- | :--- | :--- | :--- |
 | **T1** | `docs/guides/github-token-broker.md` — protocol, threat model, purpose table, TTL policy, audit format | S1,S2,S3 | inline | `docs(gh): document the token broker protocol` |
 | **T2** | OpenBao path + payload-contract entry for the App private key | S1,S3 | inline | `feat(secrets): declare the GitHub App key payload` |
-| **T3** | Host CLI: `mise run gh:token` (mint, TTL cap, deny-by-default, audit) | S1,S2,S4 | delegated writer | `feat(gh): add the token broker CLI` |
-| **T4** | In-cluster broker service — **only if T5 says a consumer needs it** | S2,S3 | delegated writer | `feat(gh): add the in-cluster token broker` |
-| **T5** | Consumer inventory: which consumers hold long-lived credentials today, and which the broker replaces | S1,S2 | inline | `docs(gh): inventory the credential consumers` |
+| **T3** | Host CLI: `mise run gh:token` (mint, TTL cap, deny-by-default, audit) | S1,S2,S4 | delegated writer | `feat(gh): add the token broker CLI` ✅ |
+| **T4** | In-cluster broker service — **only if T5 says a consumer needs it** | S2,S3 | delegated writer | `feat(gh): add the in-cluster token broker` (conditional) |
+| **T5** | Consumer inventory: which consumers hold long-lived credentials today, and which the broker replaces **(HARD PREREQUISITE for T3)** | S1,S2 | inline | `docs(gh): inventory the credential consumers` ✅ |
 | **T6** | Migrate the first consumer (the notifications poller, or CI) off its long-lived credential | S1,S2 | delegated writer | `feat(gh): move a consumer onto brokered tokens` |
 | **T7** | Audit trail + revocation runbook (revoke one issued token, revoke the root) | S1,S3 | inline | `docs(gh): document broker audit and revocation` |
 | **T8** | Tests for the invariants I1-I6 | S2,S3 | delegated writer | `test(gh): cover the broker invariants` |

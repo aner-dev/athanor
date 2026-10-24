@@ -69,11 +69,19 @@ readonly AGENT_TOKEN_PROPERTY_C1A="github_issue_filer_token"
 readonly AGENT_TOKEN_PROPERTY_C3="github_notifications_token"
 readonly AGENT_TOKEN_PROPERTY_C1="github_human_token"
 
+# GitHub App broker material (T3 github-token-broker).
+readonly BROKER_TOKEN_PATH_DEFAULT="secret/data/host/agent/gh"
+readonly BROKER_PROPERTY_PRIVATE_KEY="github_app_private_key"
+readonly BROKER_PROPERTY_APP_ID="github_app_id"
+readonly BROKER_PROPERTY_INSTALLATION_ID="github_app_installation_id"
+
 profile_dir="${GH_CONFIG_DIR:-$HUMAN_PROFILE}"
 profile_name="custom"
 host="${GH_HOST:-github.com}"
 state_dir="${GH_HARNESS_STATE_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/gh-harness}"
 credential_class="human"
+# broker mode: when --credential broker, we mint installation tokens
+broker_mode=0
 
 die() {
   # die <exit-code> <message...> — names the cause, never a credential.
@@ -378,6 +386,113 @@ materialize_agent_credential() {
   profile_name="agent"
 }
 
+# ---- GitHub App Token Broker (T3) -------------------------------------------
+# Mints short-lived installation tokens from the GitHub App private key.
+# Usage: gh-harness --credential broker token --purpose <purpose> [--ttl <min>]
+# Purpose table (deny-by-default): repo-metadata, labels, release-publish, mirror-sync
+
+cmd_token() {
+  [[ "${broker_mode}" -eq 1 ]] || die 2 "token requires --credential broker"
+
+  local purpose="" ttl=30
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --purpose) purpose="${2:-}"; shift 2 ;;
+      --purpose=*) purpose="${arg#--purpose=}"; shift ;;
+      --ttl) ttl="${2:-}"; shift 2 ;;
+      --ttl=*) ttl="${arg#--ttl=}"; shift ;;
+      *) die 2 "unknown option for token: $1" ;;
+    esac
+  done
+
+  [[ -n "${purpose}" ]] || die 2 "token requires --purpose <repo-metadata|labels|release-publish|mirror-sync>"
+
+  # Purpose table: deny-by-default
+  local perms=""
+  case "${purpose}" in
+    repo-metadata)
+      [[ ${ttl} -le 15 ]] || die 2 "repo-metadata max TTL is 15 min"
+      perms='"metadata":"read"'
+      ;;
+    labels)
+      [[ ${ttl} -le 15 ]] || die 2 "labels max TTL is 15 min"
+      perms='"issues":"write"'
+      ;;
+    release-publish)
+      [[ ${ttl} -le 30 ]] || die 2 "release-publish max TTL is 30 min"
+      perms='"contents":"write"'
+      ;;
+    mirror-sync)
+      [[ ${ttl} -le 30 ]] || die 2 "mirror-sync max TTL is 30 min"
+      perms='"contents":"read"'
+      ;;
+    *)
+      die 2 "unknown purpose '${purpose}' — allowed: repo-metadata, labels, release-publish, mirror-sync"
+      ;;
+  esac
+
+  # Read broker credentials from OpenBao
+  local path="${GH_AGENT_TOKEN_PATH:-${BROKER_TOKEN_PATH_DEFAULT}}"
+  command -v bao >/dev/null 2>&1 || die 127 "bao (OpenBao CLI) not found in PATH"
+
+  local raw
+  if ! raw="$(bao kv get -format=json -mount=secret "${path}" 2>/dev/null)"; then
+    die 2 "cannot read broker credentials from OpenBao (${path}) — check BAO_ADDR, BAO_TOKEN (eval \"$(mise run bao:auth)\") and port-forward"
+  fi
+
+  local private_key app_id installation_id
+  private_key="$(printf '%s' "${raw}" | jq -er --arg p "${BROKER_PROPERTY_PRIVATE_KEY}" '.data.data[$p] // empty' 2>/dev/null)" || die 2 "private key not found in OpenBao (${path})"
+  app_id="$(printf '%s' "${raw}" | jq -er --arg p "${BROKER_PROPERTY_APP_ID}" '.data.data[$p] // empty' 2>/dev/null)" || die 2 "app_id not found in OpenBao (${path})"
+  installation_id="$(printf '%s' "${raw}" | jq -er --arg p "${BROKER_PROPERTY_INSTALLATION_ID}" '.data.data[$p] // empty' 2>/dev/null)" || die 2 "installation_id not found in OpenBao (${path})"
+
+  [[ -n "${private_key}" ]] || die 2 "private key is empty in OpenBao (${path})"
+  [[ -n "${app_id}" ]] || die 2 "app_id is empty in OpenBao (${path})"
+  [[ -n "${installation_id}" ]] || die 2 "installation_id is empty in OpenBao (${path})"
+
+  # Generate JWT (RS256)
+  # GitHub requires JWT exp - iat <= 10 min (600s)
+  # Use iat = now - 60s, exp = iat + 540s (9 min) for 60s clock skew buffer
+  local now exp iat payload header signature jwt
+  now="$(date +%s)"
+  iat=$((now - 60))  # 60s in past for clock skew
+  local jwt_exp=$((iat + 540))  # JWT exp max 9 min from iat (buffer 1 min)
+  exp=$((now + ttl * 60))  # installation token TTL (up to 1h)
+
+  header='{"alg":"RS256","typ":"JWT"}'
+  payload="{\"iat\":${iat},\"exp\":${jwt_exp},\"iss\":${app_id}}"
+
+  # Base64URL encode (no padding)
+  b64url() { openssl base64 -e -A | tr '+/' '-_' | tr -d '='; }
+  header_b64="$(printf '%s' "${header}" | b64url)"
+  payload_b64="$(printf '%s' "${payload}" | b64url)"
+  signing_input="${header_b64}.${payload_b64}"
+
+  # Sign with private key (PEM)
+  signature="$(printf '%s' "${signing_input}" | openssl dgst -sha256 -sign <(printf '%s' "${private_key}") | b64url)"
+  jwt="${signing_input}.${signature}"
+
+  # Exchange JWT for installation token
+  local token_response token
+  token_response="$(curl -sS -X POST \
+    -H "Authorization: Bearer ${jwt}" \
+    -H "Accept: application/vnd.github+json" \
+    -H "X-GitHub-Api-Version: 2022-11-28" \
+    "https://api.github.com/app/installations/${installation_id}/access_tokens" \
+    -d "{\"permissions\":{${perms}}}" 2>/dev/null)" || die 1 "failed to request installation token from GitHub"
+
+  token="$(printf '%s' "${token_response}" | jq -er '.token // empty' 2>/dev/null)" || die 1 "invalid response from GitHub: ${token_response}"
+  [[ -n "${token}" ]] || die 1 "empty token in GitHub response"
+
+  # Audit log (no token value)
+  local fingerprint
+  fingerprint="$(printf '%s' "${token}" | sha256sum | cut -c1-16)"
+  printf 'gh-harness: broker issuance — purpose=%s ttl=%dmin app_id=%s installation_id=%s token_sha256=%s\n' \
+    "${purpose}" "${ttl}" "${app_id}" "${installation_id}" "${fingerprint}" >&2
+
+  # Output token ONCE to stdout for the caller to capture
+  printf '%s\n' "${token}"
+}
+
 cmd_run() {
   # Run any gh command with the credential this invocation resolved.
   [[ $# -gt 0 ]] || die 2 "run requires a gh command (e.g. run api user)"
@@ -421,7 +536,8 @@ main() {
   case "${credential_class}" in
     human) ;;
     c1|c1a|c3) materialize_agent_credential "${credential_class}" ;;
-    *) die 2 "unknown credential class '${credential_class}': expected human, c1, c1a or c3" ;;
+    broker) broker_mode=1 ;;
+    *) die 2 "unknown credential class '${credential_class}': expected human, c1, c1a, c3 or broker" ;;
   esac
 
   case "${sub}" in
@@ -429,6 +545,7 @@ main() {
     issue-new) preflight; cmd_issue_new "$@" ;;
     notify-poll) preflight; cmd_notify_poll "$@" ;;
     notify-push) preflight; cmd_notify_push "$@" ;;
+    token) preflight; cmd_token "$@" ;;
     run) preflight; cmd_run "$@" ;;
     ""|-h|--help|help) usage ;;
     *) usage; die 2 "unknown subcommand: ${sub}" ;;

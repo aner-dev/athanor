@@ -235,8 +235,60 @@ There is no `.github/workflows` in this repo; CI lives in
 ## References
 
 - `docs/conventions/github-cli-standard.md` — the normative standard.
-- `scripts/gh-harness.sh` — the wrapper (`whoami`, `issue-new`, `notify-poll`).
+- `scripts/gh-harness.sh` — the wrapper (`whoami`, `issue-new`, `notify-poll`, `token`).
 - `.agents/skills/gh-issues/SKILL.md` — the issue flow.
 - `.agents/skills/gh-notifications/SKILL.md` — the notifications poller.
 - `docs/guides/tea-agent-skills.md` — the Forgejo-side twin.
 - `docs/guides/ci/renovate-bot-rationale.md` — why GitHub is a portfolio mirror.
+
+## Token Broker CLI (T3)
+
+The GitHub App broker mints short-lived installation tokens on demand.
+
+```sh
+mise run gh:token -- --purpose repo-metadata
+mise run gh:token -- --purpose labels --ttl 15
+mise run gh:token -- --purpose release-publish
+mise run gh:token -- --purpose mirror-sync
+```
+
+Or directly:
+
+```sh
+eval "$(mise run bao:auth)"
+scripts/gh-harness.sh --credential broker token --purpose labels --ttl 10
+```
+
+### Purpose table (deny-by-default)
+
+| Purpose | Permissions | Max TTL | Use case |
+|---|---|---|---|
+| `repo-metadata` | `metadata:read` | 15 min | Read repo info, topics, README |
+| `labels` | `issues:write` | 15 min | Create/edit/delete labels |
+| `release-publish` | `contents:write` | 30 min | Create releases, upload assets |
+| `mirror-sync` | `contents:read` | 30 min | Read contents for mirror sync |
+
+### Invariant guarantees
+
+- **I1** Root private key never leaves OpenBao
+- **I2** Issued token never written to disk / log / argv
+- **I3** One audit record per issuance (no token value)
+- **I4** TTL > max rejected; TTL ≤ 0 rejected
+- **I5** Unknown purpose rejected
+- **I6** OpenBao unreachable → loud failure, no fallback
+
+### Audit
+
+Every issuance emits one line to stderr (captured by task runner):
+
+```
+gh-harness: broker issuance — purpose=labels ttl=15min app_id=5448502 installation_id=174645083 token_sha256=a1b2c3d4e5f67890
+```
+
+Token value is never logged. SHA-256 prefix only for traceability.
+
+### Runbooks
+
+- `docs/guides/github-broker-audit.md` — audit & revocation
+- `docs/guides/github-consumer-inventory.md` — consumer inventory
+

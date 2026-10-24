@@ -435,3 +435,42 @@ echo "${GH_HOST:-github.com}"     # must be in the allowlist (github.com)
   constraints are folded into §1-§6 above.
 - `scripts/tea-forgejo.sh` — the Forgejo access wrapper, the pattern the
   `gh` wrapper mirrors.
+
+## 8. Why not GitHub Actions?
+
+This repo explicitly rejects GitHub Actions (`.github/workflows/`) as a CI/CD
+platform. The canonical CI is Forgejo Runner on Kubernetes (`.forgejo/workflows/`).
+
+### Rationale
+
+| Concern | GitHub Actions | Forgejo Runner (current) |
+|---------|----------------|--------------------------|
+| **GitOps single source** | Second source of truth (drift risk) | Flux watches Forgejo only |
+| **Secrets** | GitHub Secrets + OpenBao + K8s Secret (triple surface) | OpenBao → K8s Secret (single surface) |
+| **Renovate/Dependabot** | Duplicate or conflicting | Single Renovate on Forgejo |
+| **Status checks** | Conflicting checks on PRs | Single check source |
+| **Supply chain** | Marketplace actions (third-party, `uses:`) | Curated images in RustFS registry |
+| **Audit trail** | Split logs | Single log in Forgejo |
+| **Architecture support** | linux/amd64, windows, macOS | Only what your node supports |
+| **Cache/artifacts** | GitHub storage (limited) | RustFS S3 (your bucket, unlimited) |
+
+### Free tier is not a justification
+
+GitHub Actions free tier = 2,000 min/month (private) ≈ 33 hours.
+Your cluster node runs 24/7 = 720 hours/month. The bottleneck is **configuration**, not CPU.
+
+### Fallback strategy
+
+If the Forgejo Runner node is down → **add capacity to your cluster** (horizontal scaling, more RAM, more pods). GitHub Actions does not solve infra failures; it moves the failure to a system you don't control.
+
+### What GitHub IS used for
+
+| Role | Tool |
+|------|------|
+| Portfolio showcase | Repo metadata, releases, Pages |
+| Upstream issue tracker | `gh:issue:new` (C1a) |
+| Notification source | `gh:notify:poll/push` (C3) |
+| Package mirror | KEDA HTTP mirror → RustFS |
+
+**GitHub Actions, Dependabot, Code Scanning, Secret Scanning, Deployments, Environments — not used.**
+

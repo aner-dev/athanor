@@ -21,7 +21,7 @@ Determinar la arquitectura y el flujo de trabajo óptimos para usar K3D como ent
 - Crear clúster: `k3d cluster create <name> [flags]`
 - Flags relevantes: `-s, --servers int`, `-a, --agents int`, `--k3s-arg ARG@NODEFILTER` (pasa args a k3s), `-p, --port [HOST:][HOSTPORT:]CONTAINERPORT[/PROTOCOL][@NODEFILTER]`, `--no-lb`, `--kubeconfig-update-default`, `--kubeconfig-switch-context`, `--api-port`, `--wait` (default true).
 - Ejemplo de multi-nodo (1 server + 2 agents): `k3d cluster create homelab-agentic-dev --servers 1 --agents 2 -p "8082:30080@agent:0"`.
-- Para Cilium en K3s-in-Docker (equivalente a los flags de Cilium, ver Bloque C): `--k3s-server-arg "--disable=servicelb"`, `--k3s-server-arg "--disable=traefik"`, `--no-lb`, `--k3s-server-arg "--disable-network-policy"`, `--k3s-server-arg "--flannel-backend=none"`, y para kube-proxy-free: `--k3s-server-arg "--disable-kube-proxy"`.
+- Para Cilium en K3s-in-Docker (equivalente a los flags de Cilium, ver Bloque C): `--k3s-arg '--disable=servicelb@server:*'`, `--k3s-arg '--disable=traefik@server:*'`, `--no-lb`, `--k3s-arg '--disable-network-policy@server:*'`, `--k3s-arg '--flannel-backend=none@server:*'`, y para kube-proxy-free: `--k3s-arg '--disable-kube-proxy@server:*'`.
 - Kubeconfig: variable de entorno `K3D_KUBECONFIG` (default `${HOME}/.kube/config.k3d`); `--kubeconfig-update-default` (default true) + `--kubeconfig-switch-context` (default true).
 
 **Destrucción limpia:**

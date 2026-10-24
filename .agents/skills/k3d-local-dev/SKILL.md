@@ -4,7 +4,7 @@ description: "Trigger: local k8s, local cluster, k3d, disposable validation clus
 license: Apache-2.0
 metadata:
   author: gentleman-programming
-  version: "1.0"
+  version: "1.1"
 ---
 
 ## Activation Contract
@@ -18,21 +18,28 @@ Do not use for production cluster work or one-off debugging.
 - Never run a cluster lifecycle outside a disposable validation loop without human authorization.
 - Work inside the assigned worktree; never use native `git worktree`.
 - Base new slices from verified `forgejo/main`; stack parent-first via `--base=@`.
+- Prerequisites (pins from T3.1): k3d 5.9.0, cilium-cli 0.19.7 (for cilium 1.20.3 chart), flux2 2.9.5 repo-pinned, rage 0.12.1, Docker-compatible socket podman-first: `DOCKER_HOST=unix://$XDG_RUNTIME_DIR/podman/podman.sock`.
+- Reconcile, never manual apply: the slice branch itself is the test branch (`GitRepository` `ref.branch`); validate via `flux diff` then `flux reconcile`.
+- SOPS age key lives in env/tmpfs only; never a repo file, never a worktree copy.
 
 ## Decision Gates
 
 | Situation | Action |
 | --- | --- |
 | Cilium CNPs to validate | `cilium-dbg preflight validate-cnp`; `cilium connectivity test` |
-| SOPS secrets to decrypt | `kubectl -n flux-system create secret generic sops-age --from-file=age.agekey=./age.agekey`; Kustomization `spec.decryption.secretRef.name: sops-age` |
-| Flux source branch | test branch via GitRepository `ref.branch` |
+| SOPS secrets to decrypt | `kubectl -n flux-system create secret generic sops-age --from-file=age.agekey=/dev/shm/age.agekey`; Kustomization `spec.decryption.secretRef.name: sops-age` |
+| Flux source branch | Slice branch itself as test branch via GitRepository `ref.branch` |
+| kube-proxy-free variant | `cilium install` with `kubeProxyReplacement=true`, `ipam.operator.clusterPoolIPv4PodCIDRList` |
 
 ## Execution Steps
 
-1. Create K3D cluster (`k3d cluster create <name> ... --k3s-arg '--flannel-backend=none@server:*' --k3s-arg '--disable-network-policy@server:*'`).
-2. Bootstrap Flux from the test branch (`flux bootstrap git --branch=<test>` or GitRepository ref).
-3. Apply and validate: `cilium status --wait`, `cilium-dbg preflight validate-cnp`, `cilium connectivity test`, `flux check --pre`.
-4. Destroy (`k3d cluster delete <name>`).
+0. Prerequisite first: `flux check --pre`.
+1. Derive ephemeral name from branch slug (sanitize lowercase, truncate, e.g. 32 chars): `SLUG=$(git branch --show-current | tr '[:upper:]' '[_/]' | tr -cs 'a-z0-9-' '-' | cut -c1-32)`; use a dedicated file `export K3D_KUBECONFIG="$HOME/.kube/config.k3d-$SLUG"`, never switch the default context. Create: `k3d cluster create "$SLUG" --image rancher/k3s:v1.34.5-k3s1 --no-lb --k3s-arg '--disable=traefik@server:*' --k3s-arg '--disable=servicelb@server:*' --k3s-arg '--disable-network-policy@server:*' --k3s-arg '--flannel-backend=none@server:*'`. Kube-proxy-free variant adds `--k3s-arg '--disable-kube-proxy@server:*'`.
+2. Install Cilium (was missing, now required before Flux): `cilium install --version 1.20.3` (kube-proxy-free adds `--set kubeProxyReplacement=true --set ipam.operator.clusterPoolIPv4PodCIDRList="10.42.0.0/16"`), then `cilium status --wait`.
+3. Bootstrap Flux from the slice branch itself as test branch: `flux bootstrap git --url="$REPO_URL" --branch="$SLICE_BRANCH" --path="$CLUSTER_PATH"` (or GitRepository with `spec.ref.branch` set to the slice branch). Reconcile, never manual apply: `flux diff kustomization "$KS_NAME"`, then `flux reconcile source git flux-system && flux reconcile kustomization "$KS_NAME" --with-source`.
+4. Validate: `cilium-dbg preflight validate-cnp`, `cilium connectivity test`.
+5. SOPS key via env/tmpfs (derived with `rage-keygen -y`, never a repo file, never a worktree copy): `rage-keygen -y "$AGE_PUBKEY_FILE" > /dev/shm/age.agekey` (or key from env), then `kubectl -n flux-system create secret generic sops-age --from-file=age.agekey=/dev/shm/age.agekey`; Kustomization `spec.decryption.secretRef.name: sops-age`.
+6. Teardown with owner (`down` at slice close): `k3d cluster delete "$SLUG"; k3d cluster list` (verify empty). Residual prune note: `docker system prune -f --volumes` only if stale k3d volumes remain.
 
 ## Output Contract
 

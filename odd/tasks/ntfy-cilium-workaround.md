@@ -53,7 +53,17 @@ revert order), `.opencode/skills/cilium-gateway-workaround/SKILL.md` +
 
 ## Tasks
 
-- [ ] **T0 — Evidence (read-only, do NOT skip).**
+- [x] **T0 — Evidence (read-only, do NOT skip).**
+  (Done 2026-10-24, commit `6a4e17b9`. Results: `:443` → `403 Access
+  denied` + `server: envoy`; bogus host → `404`; port-forward `:8080` →
+  `200`; `a01ff94b` hunk live but deny persists (F1-class, expected);
+  lane port **9444** free — live Gateway ports 80/443/2222/9443, zero
+  `9444` hits in repo or cluster. TLS knobs proven: `listen-https` +
+  `key-file`/`cert-file` per upstream docs for pinned `v2.31.0`;
+  cert via app-namespace wildcard `Certificate` (Forgejo precedent);
+  mount via app-template `persistence type: secret` (forgejo-runner
+  precedent, no `defaultMode`); `base-url` must carry `:9444`;
+  `behind-proxy` kept as-is.)
   1. Reprove the deny on ntfy: `curl -ksS -D - https://ntfy.athanor.local/ -o /dev/null`
      → expect `403 Access denied`, `server: envoy`. Bogus host → `404`.
   2. Prove the backend healthy: `kubectl -n ntfy port-forward svc/ntfy 8080`

@@ -1,6 +1,17 @@
-# Base URL MUST match the internal hostname routed to this Gateway
-base-url: "https://ntfy.athanor.local" # Single internal hostname (no external reverse proxy, no TLS-passthrough)
+# Base URL MUST carry the TCP-bypass lane port: clients reach ntfy at
+# https://ntfy.athanor.local:9444 (WORKAROUND cilium/cilium#49297 — the
+# portless :443 Gateway L7 path stays 403 until upstream fixes it).
+base-url: "https://ntfy.athanor.local:9444" # Single internal hostname (no external reverse proxy, no TLS-passthrough)
 listen-http: ":8080" # HTTP listen address inside the container (port 80 or 8080)
+# TLS served by ntfy itself for the :9444 TCP lane (Gateway forwards opaque
+# bytes, never sees the key). Keys verified against upstream docs for the
+# pinned v2.31.0: listen-https + key-file/cert-file (docs.ntfy.sh/config).
+# Cert files land via the ntfy-server-tls Secret mount (helm-release
+# persistence `server-tls`). :8080 stays plain HTTP for in-cluster consumers
+# (notification-controller, vmalertmanager) and the metrics scrape.
+listen-https: ":8443"
+key-file: "/etc/ntfy/tls/tls.key"
+cert-file: "/etc/ntfy/tls/tls.crt"
 web-root: "/" # Root path for the web application UI
 
 # -- PROXY & NETWORKING --

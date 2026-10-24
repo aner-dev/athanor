@@ -3,3 +3,7 @@ kind: Kustomization
 
 resources:
   - ../base
+  # Whole env-bound document: the Certificate's `dnsNames` is an env value
+  # list (§3). WORKAROUND cilium/cilium#49297 (ntfy lane): backend wildcard
+  # so ntfy terminates TLS itself for the :9444 TCP lane.
+  - ./security/certificate-ntfy-tls.yaml

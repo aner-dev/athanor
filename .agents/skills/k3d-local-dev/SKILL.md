@@ -18,7 +18,7 @@ Do not use for production cluster work or one-off debugging.
 - Never run a cluster lifecycle outside a disposable validation loop without human authorization.
 - Work inside the assigned worktree; never use native `git worktree`.
 - Base new slices from verified `forgejo/main`; stack parent-first via `--base=@`.
-- Prerequisites (pins from T3.1): k3d 5.9.0, cilium-cli 0.19.7 (for cilium 1.20.3 chart), flux2 2.9.5 repo-pinned, rage 0.12.1, Docker-compatible socket podman-first: `DOCKER_HOST=unix://$XDG_RUNTIME_DIR/podman/podman.sock`.
+- Prerequisites (pins from T3.1): k3d 5.9.0, cilium-cli 0.19.7 (for cilium 1.20.3 chart), flux2 2.9.5 repo-pinned, rage 0.12.1, Docker-compatible socket podman-first: `DOCKER_HOST=unix://$XDG_RUNTIME_DIR/podman/podman.sock`. Host cgroup delegation (root, one time) or ephemeral rootful socket per validation run — `up` fail-fasts with the recipe when the hierarchy isn't writable (T3.4: k3d entrypoint cgroupv2 helper + kubelet need subcgroup creation); see TIL 'Hallazgo T3.4'.
 - Reconcile, never manual apply: the slice branch itself is the test branch (`GitRepository` `ref.branch`); validate via `flux diff` then `flux reconcile`.
 - SOPS age key lives in env/tmpfs only; never a repo file, never a worktree copy.
 

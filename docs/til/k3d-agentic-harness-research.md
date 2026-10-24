@@ -106,3 +106,36 @@ Determinar la arquitectura y el flujo de trabajo óptimos para usar K3D como ent
 1. Crear skill `local-test` (o extender `worktrunk-tea-flow`/`gitops-knowledge`) con el ciclo create→bootstrap→validate→delete.
 2. Task ODD: T7 — clúster K3D de test, aplicar manifests, validar CNPs, destruir.
 3. Definir rama de test (p. ej. `pr/agentic-k3d`) y flujo de PR a esa rama.
+
+## Hallazgo T3.4 — delegación cgroup obligatoria en rootless podman sin systemd (2026-10-24)
+
+**Síntoma:** `k3d cluster create` revierte en ~2s con `node ... not running`, exit 1, sin logs de k3s.
+
+**Causa (verificada):** k3d inyecta `/bin/k3d-entrypoint.sh` en el nodo (ausente en la imagen `rancher/k3s`, presente en el contenedor; `podman diff` muestra los 4 scripts). El entrypoint corre helpers con `|| exit 1`; el helper cgroupv2 hace `mkdir /sys/fs/cgroup/init` + escribe `subtree_control` bajo `errexit`. Ese `mkdir` da Permission denied en este host (verificado: trivial, kubepods, y desde la shell propia), y kubelet además necesita `/dev/kmsg` + mkdir kubepods (resuelto con flags userns en `up`: `KubeletInUserNamespace`, `cgroups-per-qos=false`, `enforce-node-allocatable=` vaciado — con eso k3s llega a API lista en podman rootless puro).
+
+**Mecanismo:** container-root mapea al uid host no-privilegiado vs cgroupfs propiedad de root del init userns; las caps no cruzan userns. Los contenedores del usuario caen en el cgroup de la sesión (aquí `/3`, root-owned). Sin root del host no hay forma user-space de auto-delegarse → **host-root MANDATORIO para el path k3d en este host** (el raw-podman con flags userns sí funciona; lo que exige root es el entrypoint de k3d).
+
+**Riesgos del socket podman rootful (opción recomendada, efímera):** quien accede al socket = root efectivo (contenedores privileged reales con mounts del host; bajo rootful, `--privileged` de k3s es privilegiado de verdad, no confinado por userns). Mitigaciones: socket solo root:`aner` 660 sin TCP, daemon vivo solo durante el loop (start → loop → stop, nunca servicio persistente), imágenes confiables (las mismas de prod), teardown siempre (`k3d:down` verifica lista vacía).
+
+**Alternativas:** (a) delegación persistente de un leaf (mkdir + chown aner + `+cpu +cpuset +io +memory +pids` en `subtree_control` + persistencia OpenRC vía `/etc/local.d`): menor privilegio (solo gestión cgroup, no root), pero no verificada aquí y frágil (cgroupfs se recrea en cada boot; hay que confirmar dónde podman ubica los contenedores); (b) entrypoint custom que saltee el helper: k3d no lo soporta; (c) otro runtime (kind/k3s directo): el mismo kubelet choca con el mismo cgroup — no evita el root.
+
+**Decisión:** socket rootful EFÍMERO por corrida (determinista: es la receta primaria de la doc oficial k3d+podman; ventana de exposición acotada; cero cambios al workflow rootless diario). Delegación persistente queda como hardening posterior.
+
+**Chain (humano, con sudo; nada de esto lo ejecuta el agente):**
+
+```bash
+# 0. Diagnóstico (sin root): debe fallar hoy
+mkdir /sys/fs/cgroup/k3d-write-probe && rmdir /sys/fs/cgroup/k3d-write-probe
+# 1. Daemon rootful efímero (socket solo root:aner, sin TCP, sin symlink — k3d usa DOCKER_SOCK)
+sudo install -d -m 0700 -o root -g aner /run/podman-rootful
+sudo podman system service --time=0 unix:///run/podman-rootful/podman.sock &
+# 2. Loop contra el socket rootful (desde el worktree del slice)
+export DOCKER_HOST=unix:///run/podman-rootful/podman.sock DOCKER_SOCK=/run/podman-rootful/podman.sock
+mise run k3d:loop
+# 3. Apagar el daemon y verificar que no quedó nada
+sudo pkill -f 'podman system service.*podman-rootful'; sleep 2
+sudo ss -lxp | grep -c podman-rootful || true   # 0 esperado
+podman ps -a | grep -c k3d || true              # 0 esperado (socket rootless habitual)
+```
+
+**Verificación esperada:** `up` pasa prereqs (incl. probe de escritura), `cilium install 1.20.3`, `validate` (check-pre, status, dry-run de CNPs, connectivity, SOPS), `down` deja `k3d cluster list` vacío. Gap remanente conocido: bootstrap Flux contra Forgejo requiere credencial no-secreta provista por humano (el loop documenta reconcile-only sin ejecutarlo).

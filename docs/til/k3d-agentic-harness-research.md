@@ -144,6 +144,9 @@ start_pre() {
 }
 EOF
 sudo chmod +x /etc/init.d/podman-rootful-k3d
+# OJO paste: el `EOF` final debe quedar en columna 0, sin espacios antes ni después;
+# si tras Enter el shell queda en el prompt de continuación, es eso (Ctrl+C y reintentar,
+# o crear el archivo con `sudo nano` y pegar el contenido ahí, que no usa heredoc).
 # 2. Por corrida de validación (desde el worktree del slice):
 sudo rc-service podman-rootful-k3d start
 export DOCKER_HOST=unix:///run/podman-rootful/podman.sock DOCKER_SOCK=/run/podman-rootful/podman.sock SOPS_AGE_KEY_FILE=~/.config/sops/age/keys.txt

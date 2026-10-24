@@ -144,12 +144,18 @@ start_pre() {
 }
 EOF
 sudo chmod +x /etc/init.d/podman-rootful-k3d
-# 2. Por corrida de validación:
+# 2. Por corrida de validación (desde el worktree del slice):
 sudo rc-service podman-rootful-k3d start
-export DOCKER_HOST=unix:///run/podman-rootful/podman.sock DOCKER_SOCK=/run/podman-rootful/podman.sock
-mise run k3d:loop
+export DOCKER_HOST=unix:///run/podman-rootful/podman.sock DOCKER_SOCK=/run/podman-rootful/podman.sock SOPS_AGE_KEY_FILE=~/.config/sops/age/keys.txt
+mise run k3d:up
+mise exec -- flux --kubeconfig "$(ls -t .k3d-*.kubeconfig | head -1)" install
+mise run k3d:validate -- apps/observability/ntfy/base/security/ntfy-server-auth.yaml
+mise run k3d:down
 sudo rc-service podman-rootful-k3d stop
 ss -lx | grep -c podman-rootful || true   # 0 esperado
+# (SOPS_AGE_KEY_FILE es solo la RUTA: nunca imprime el secreto; sops -d descarta a /dev/null.
+#  --kubeconfig explícito a propósito: si up falló y no hay archivo, flux aborta en vez de
+#  caer al contexto default = prod.)
 # Verificado 2026-10-24 por el humano: `--time 0` ES el flag correcto (desactiva el
 # timeout; default 5s). Tu servicio de usuario ya lo tiene bien: sin riesgo de
 # idle timeout a mitad del loop.

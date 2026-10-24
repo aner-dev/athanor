@@ -93,6 +93,28 @@ follow-ups either become draft tasks (`odd/tasks/`, landed via a `docs/`
 batch PR) or they are dropped with a reason. Leaving them in a merged tracker
 means nobody will ever read them.
 
+### Post-merge verification is a third moment, not a fix round
+
+Some changes can only be proven at the merge revision — Flux-reconciled state,
+Gateway listeners, anything the cluster materialises from `main` and never from
+a branch. For those, "merged" is not "verified". The review verdict (`FIX ROUND:
+YES|NO`, checklist step 6) does not cover it either: a NO means the diff needs
+no more commits, not that the behavior is proven live.
+
+The slot is a `## Post-merge (pending — PR #N)` section in the tracker, written
+before merge, holding copy-pasteable commands (reconcile, probes, controls), the
+expected evidence per step, and the close rule. Two copies, two moments: the PR
+body carries the same steps (that is the copy the human reads at merge time);
+the tracker carries the PR link and the status (that is the copy a fresh session
+resumes from). The inventory is a grep: `rg -l "## Post-merge \(pending" odd/tasks/`.
+
+Header contract: `(pending — PR #N)` until every box is ticked with observed
+output, then `(done YYYY-MM-DD)`. The knowledge lifecycle closes at that flip,
+not at merge. `wt remove` still retires the worktree on schedule — the section
+lives on in `main`'s frozen copy, and flipping it later is a small `docs/`
+commit (or part of the verifying session's own trail), never a reason to keep
+the worktree alive.
+
 ## Worktree lifecycle checklist
 
 1. `wt switch --create <type>/<slug>` (pre-start runs `mise trust`).
@@ -113,6 +135,8 @@ means nobody will ever read them.
    `FIX ROUND: YES|NO`, not prose.
 7. **Commit the tracker's terminal state** (all tasks checked, final `## Log`
    verification entry) — before merging, because the branch dies at step 11.
+   Terminal means nothing left that can be done pre-merge: a `## Post-merge
+   (pending — PR #N)` section counts as terminal, not as unfinished (see §6).
 8. Merge the PR (`tea pr merge` or the Forgejo UI).
 9. Sync local `main`: `git fetch forgejo && git merge --ff-only forgejo/main`.
 10. **Close the knowledge lifecycle**: record the outcome in Engram, route each

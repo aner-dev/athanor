@@ -1,0 +1,80 @@
+#!/usr/bin/env bash
+#MISE description="Create ephemeral per-branch k3d validation cluster (podman-first, dedicated kubeconfig)"
+#MISE alias="k3d-up"
+#MISE tools={ k3d="5.9.0", "aqua:cilium/cilium-cli"="0.19.7", flux2="2.9.5" }
+
+set -euo pipefail
+
+K3S_IMAGE="rancher/k3s:v1.34.5-k3s1"
+DRY_RUN="${DRY_RUN:-0}"
+if [[ "${1:-}" == "--dry-run" ]]; then
+  DRY_RUN=1
+fi
+run() {
+  if [[ "$DRY_RUN" == "1" ]]; then
+    echo "==> [dry-run] $*"
+  else
+    echo "==> $*"
+    "$@"
+  fi
+}
+
+echo "==> [k3d:up] Stage 1/5: kernel/BPF/cgroup prereqs"
+if [[ "$DRY_RUN" == "1" ]]; then
+  echo "==> [dry-run] check kernel >= 5.4, /sys/fs/bpf (bpf), /sys/fs/cgroup (cgroup2), kernel BPF flags"
+else
+  MIN_KERNEL="5.4"
+  CURRENT_KERNEL="$(uname -r | cut -d'-' -f1)"
+  if printf '%s\n%s' "$MIN_KERNEL" "$CURRENT_KERNEL" | sort -V -C; then
+    echo "✔ [Kernel] $CURRENT_KERNEL satisfies >= $MIN_KERNEL"
+  else
+    echo "Error: kernel $CURRENT_KERNEL older than minimum $MIN_KERNEL" >&2
+    exit 1
+  fi
+  if findmnt -q -t bpf /sys/fs/bpf; then
+    echo "✔ [BPFFS] eBPF filesystem mounted at /sys/fs/bpf"
+  else
+    echo "Error: /sys/fs/bpf is not mounted as type bpf" >&2
+    exit 1
+  fi
+  if findmnt -q -t cgroup2 /sys/fs/cgroup; then
+    echo "✔ [cgroups] cgroup v2 mounted at /sys/fs/cgroup"
+  else
+    echo "Error: cgroup v2 is not active on /sys/fs/cgroup" >&2
+    exit 1
+  fi
+fi
+
+echo "==> [k3d:up] Stage 2/5: container runtime (podman-first)"
+if [[ -z "${DOCKER_HOST:-}" ]]; then
+  export DOCKER_HOST="unix://$XDG_RUNTIME_DIR/podman/podman.sock"
+  echo "==> DOCKER_HOST defaulted to $DOCKER_HOST (override by exporting DOCKER_HOST)"
+else
+  echo "==> DOCKER_HOST already set: $DOCKER_HOST"
+fi
+
+echo "==> [k3d:up] Stage 3/5: derive ephemeral slug from current branch"
+BRANCH="$(git branch --show-current 2>/dev/null || echo "detached")"
+SLUG="$(printf '%s' "$BRANCH" | tr '[:upper:]' '[:lower:]' | sed 's/[^a-z0-9-]/-/g; s/--*/-/g; s/^-//; s/-$//' | cut -c1-32 | sed 's/-$//')"
+if [[ -z "$SLUG" ]]; then
+  echo "Error: could not derive slug from branch '$BRANCH'" >&2
+  exit 1
+fi
+echo "==> branch='$BRANCH' slug='$SLUG'"
+
+echo "==> [k3d:up] Stage 4/5: dedicated kubeconfig (never touch default context)"
+export K3D_KUBECONFIG="${MISE_CONFIG_ROOT:-$PWD}/.k3d-${SLUG}.kubeconfig"
+export KUBECONFIG="$K3D_KUBECONFIG"
+echo "==> KUBECONFIG=$K3D_KUBECONFIG"
+
+echo "==> [k3d:up] Stage 5/5: create cluster (image pinned, no default CNI/LB)"
+run k3d cluster create "$SLUG" \
+  --image "$K3S_IMAGE" \
+  --no-lb \
+  --k3s-arg '--disable=traefik@server:*' \
+  --k3s-arg '--disable=servicelb@server:*' \
+  --k3s-arg '--disable-network-policy@server:*' \
+  --k3s-arg '--flannel-backend=none@server:*' \
+  --kubeconfig-update-default=false \
+  --kubeconfig-switch-context=false
+echo "==> [k3d:up] done: cluster '$SLUG' (kubeconfig $K3D_KUBECONFIG)"

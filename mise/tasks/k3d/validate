@@ -1,0 +1,70 @@
+#!/usr/bin/env bash
+#MISE description="Validate k3d cluster: CNPs + connectivity + SOPS decrypt (flux check --pre first)"
+#MISE alias="k3d-validate"
+#MISE tools={ k3d="5.9.0", "aqua:cilium/cilium-cli"="0.19.7", flux2="2.9.5", sops="3.12.2", kubectl="1.35", "aqua:str4d/rage"="0.12.1" }
+
+set -euo pipefail
+
+DRY_RUN="${DRY_RUN:-0}"
+if [[ "${1:-}" == "--dry-run" ]]; then
+  DRY_RUN=1
+fi
+SOPS_FILE="${2:-${1:-}}"
+if [[ "$SOPS_FILE" == "--dry-run" ]]; then
+  SOPS_FILE=""
+fi
+run() {
+  if [[ "$DRY_RUN" == "1" ]]; then
+    echo "==> [dry-run] $*"
+  else
+    echo "==> $*"
+    "$@"
+  fi
+}
+
+BRANCH="$(git branch --show-current 2>/dev/null || echo "detached")"
+SLUG="$(printf '%s' "$BRANCH" | tr '[:upper:]' '[:lower:]' | sed 's/[^a-z0-9-]/-/g; s/--*/-/g; s/^-//; s/-$//' | cut -c1-32 | sed 's/-$//')"
+export K3D_KUBECONFIG="${MISE_CONFIG_ROOT:-$PWD}/.k3d-${SLUG}.kubeconfig"
+if [[ -f "$K3D_KUBECONFIG" ]]; then
+  export KUBECONFIG="$K3D_KUBECONFIG"
+fi
+echo "==> [k3d:validate] slug='$SLUG' kubeconfig='$K3D_KUBECONFIG'"
+
+echo "==> [k3d:validate] Stage 1/5: flux check --pre (prerequisite position)"
+run flux check --pre
+
+echo "==> [k3d:validate] Stage 2/5: cilium status --wait"
+run cilium status --wait
+
+echo "==> [k3d:validate] Stage 3/5: cilium-dbg preflight validate-cnp"
+run cilium-dbg preflight validate-cnp
+
+echo "==> [k3d:validate] Stage 4/5: cilium connectivity test"
+run cilium connectivity test
+
+echo "==> [k3d:validate] Stage 5/5: SOPS decrypt verify (key via env/tmpfs only, never repo file)"
+if [[ "$DRY_RUN" == "1" ]]; then
+  echo "==> [dry-run] derive rage pubkey via rage-keygen -y into tmpfs; sops -d verify"
+else
+  WORK="$(mktemp -d)"
+  trap 'rm -rf "$WORK"' EXIT
+  if [[ -n "${SOPS_AGE_KEY:-}" ]]; then
+    printf '%s' "$SOPS_AGE_KEY" > "$WORK/key.txt"
+    chmod 600 "$WORK/key.txt"
+    rage-keygen -y "$WORK/key.txt" > "$WORK/pub.txt"
+    echo "✔ [SOPS] derived rage recipient: $(cat "$WORK/pub.txt")"
+  elif [[ -n "${SOPS_AGE_KEY_FILE:-}" && -f "$SOPS_AGE_KEY_FILE" ]]; then
+    rage-keygen -y "$SOPS_AGE_KEY_FILE" > "$WORK/pub.txt"
+    echo "✔ [SOPS] derived rage recipient from SOPS_AGE_KEY_FILE"
+  else
+    echo "Error: set SOPS_AGE_KEY or SOPS_AGE_KEY_FILE (env/tmpfs only, never a repo file)" >&2
+    exit 1
+  fi
+  if [[ -n "$SOPS_FILE" && -f "$SOPS_FILE" ]]; then
+    sops -d "$SOPS_FILE" > /dev/null
+    echo "✔ [SOPS] decrypt verify OK: $SOPS_FILE"
+  else
+    echo "==> [SOPS] no target file given; key derivation OK (pass a sops-encrypted file as arg to verify decrypt)"
+  fi
+fi
+echo "==> [k3d:validate] done"

@@ -176,6 +176,26 @@ description = "Authenticate Podman against local Forgejo registry"
 file = "mise/tasks/cluster/podman-login-forgejo"
 
 # ------------------------------------------------------------------------------
+# K3D disposable validation loop (T3.2 S3: up/validate/down + thin loop wrapper)
+# ------------------------------------------------------------------------------
+
+[tasks."k3d:up"]
+description = "Create ephemeral per-branch k3d validation cluster (podman-first, dedicated kubeconfig)"
+file = "mise/tasks/k3d/up"
+
+[tasks."k3d:validate"]
+description = "Validate k3d cluster: CNPs + connectivity + SOPS decrypt"
+file = "mise/tasks/k3d/validate"
+
+[tasks."k3d:down"]
+description = "Delete ephemeral per-branch k3d cluster (cleanup owner: slice close)"
+file = "mise/tasks/k3d/down"
+
+[tasks."k3d:loop"]
+description = "Thin k3d loop wrapper: up -> bootstrap-from-slice-branch -> validate -> down"
+file = "mise/tasks/k3d/loop"
+
+# ------------------------------------------------------------------------------
 # Security & OpenBao Management
 # ------------------------------------------------------------------------------
 

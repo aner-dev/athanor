@@ -29,7 +29,7 @@ Do not use for production cluster work or one-off debugging.
 
 ## Execution Steps
 
-1. Create K3D cluster (`k3d cluster create <name> ... --k3s-server-arg '--flannel-backend=none --disable-network-policy'`).
+1. Create K3D cluster (`k3d cluster create <name> ... --k3s-arg '--flannel-backend=none@server:*' --k3s-arg '--disable-network-policy@server:*'`).
 2. Bootstrap Flux from the test branch (`flux bootstrap git --branch=<test>` or GitRepository ref).
 3. Apply and validate: `cilium status --wait`, `cilium-dbg preflight validate-cnp`, `cilium connectivity test`, `flux check --pre`.
 4. Destroy (`k3d cluster delete <name>`).

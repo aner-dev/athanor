@@ -84,7 +84,23 @@ revert order), `.opencode/skills/cilium-gateway-workaround/SKILL.md` +
      and report instead of inventing values.
   6. Commit evidence (no source edits).
 
-- [ ] **T1 — Lane (listener + TCPRoute + backend TLS).**
+- [x] **T1 — Lane (listener + TCPRoute + backend TLS).**
+  (Done 2026-10-24, commit `70c5c68c`. `gateway-internal.yaml`: `ntfy-tls`
+  TCP `:9444` hunk; new `route-tcp-ui.yaml` TCPRoute → `svc/ntfy:8443`
+  (different port from `:8080`, no duplicate-Cluster risk) + kustomization
+  line; CNP rule 6 for `:8443` (same entities as rule 5 — new port, not a
+  widening); `server.yaml`: `listen-https :8443` + `key-file`/`cert-file`
+  + `base-url https://ntfy.athanor.local:9444`, `behind-proxy` kept;
+  `helm-release.yaml`: service `https: 8443` + `persistence server-tls`
+  (`type: secret`, no `defaultMode` per forgejo-runner precedent);
+  production `Certificate ntfy-server-wildcard` (no Service FQDN — TLS
+  consumers dial only the external hostname) + kustomization entry;
+  convention doc reviewed unchanged. Checks: kustomize base+prod+gateways
+  green; kubeconform zero NEW findings (SOPS-strict + missing-CRD classes
+  identical to baseline); server dry-run green on gateway/tcproute/cnp/
+  certificate. Base integrity PASS vs `forgejo/main`; ADR checks PASS.
+  Skill dir `.opencode/skills/cilium-gateway-workaround/` reviewed, NOT
+  committed — outside this track's owned paths.)
   1. `gateway-internal.yaml`: add `- name: ntfy-tls / protocol: TCP /
      port: <chosen> / allowedRoutes.from: All` (Forgejo `forgejo-tls`
      hunk as golden; deliberately NOT `TLS`+Passthrough — that still

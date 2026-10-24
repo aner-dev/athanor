@@ -35,7 +35,7 @@ until proven by a real operation and recorded with date).
 | login | user | repo | issue op | read:user | read:repository | read:issue | write:* |
 |---|---|---|---|---|---|---|---|
 | `athanor` (`:9443`, `forgejo_admin`) | admin svc | all | CI/agent default | M granted | M granted | M granted | ? unprobed |
-| `local` (`localhost:3000` via wrapper, `forgejo_admin`) | admin svc | all | wrapper default | M **denied** (`/user` → 403 missing `[read:user]`, token alive) | M granted | M granted (read side) | ? unprobed; `write:issue` treated as **absent** — the #133/#134 failure came through this login |
+| `local` (`localhost:3000` via wrapper, `forgejo_admin`) | admin svc | all | wrapper default | M granted (added at 2026-10-24 rotation; `tea` requires it to validate a login) | M granted | M granted (read side) | `write:issue` M granted (2026-10-24 rotation, token `local-2026-10-24-e`); other writes ? unprobed |
 
 The machine-readable copy of this table is
 `scripts/tea-check-scopes.manifest` (granted = listed; missing = fail closed).

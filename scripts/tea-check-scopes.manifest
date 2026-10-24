@@ -10,7 +10,9 @@
 # Measured 2026-10-24 (R on all three endpoints):
 athanor: read:user read:repository read:issue
 # Measured 2026-10-24: /user -> 403 missing [read:user] (token alive, scope
-# absent); repo + labels 200. Write scopes unprobed. NOTE: the #133/#134
-# write:issue failure came through the wrapper default login (local), so
-# local is recorded WITHOUT write:issue until proven otherwise.
-local: read:repository read:issue
+# absent); repo + labels 200. ROTATED 2026-10-24 (server-side path (b),
+# human-authorized): new token `local-2026-10-24-e` adds read:user (tea
+# requires it to validate a login at add time) + write:issue. Old token
+# NOT revoked (no server-side/API delete without human password) — pending
+# human revoke via UI, see odd/tasks/forgejo-token-broker.md L6.
+local: read:user read:repository read:issue write:issue

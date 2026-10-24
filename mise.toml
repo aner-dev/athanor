@@ -165,6 +165,10 @@ run = "tofu -chdir=tofu/codeberg-recovery apply -auto-approve"
 
 # -- Forgejo PATs --
 
+[tasks."tea:check-scopes"]
+description = "Fail-fast: verify a tea login covers the scopes a track needs (diagnoses, never mints)"
+run = "scripts/tea-check-scopes.sh"
+
 # -- Podman Forgejo PAT for forgejo container registry (`podman login forgejo.athanor.local`)
 [tasks."podman:login"]
 description = "Authenticate Podman against local Forgejo registry"

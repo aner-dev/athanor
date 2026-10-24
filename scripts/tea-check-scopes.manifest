@@ -1,0 +1,16 @@
+# tea login -> granted scopes, measured read-only (see header).
+# Format: "<login>: <scope> <scope> ...". Listed = granted (measured date in
+# comment). Unlisted = NOT granted (fail closed). Write scopes are unprobed
+# (probing a write mutates) unless noted; to record one, verify with a real
+# operation once, then add it here with date. NEVER token values in this file.
+#
+# Legend: R = read probe via scripts/tea-forgejo.sh api (GET, safe).
+#   /user = read:user | /repos/<o>/<r> = read:repository | .../labels = read:issue
+#
+# Measured 2026-10-24 (R on all three endpoints):
+athanor: read:user read:repository read:issue
+# Measured 2026-10-24: /user -> 403 missing [read:user] (token alive, scope
+# absent); repo + labels 200. Write scopes unprobed. NOTE: the #133/#134
+# write:issue failure came through the wrapper default login (local), so
+# local is recorded WITHOUT write:issue until proven otherwise.
+local: read:repository read:issue

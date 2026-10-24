@@ -6,6 +6,7 @@
 set -euo pipefail
 
 K3S_IMAGE="rancher/k3s:v1.34.5-k3s1"
+CILIUM_VERSION="1.20.3"
 DRY_RUN="${DRY_RUN:-0}"
 if [[ "${1:-}" == "--dry-run" ]]; then
   DRY_RUN=1
@@ -19,7 +20,7 @@ run() {
   fi
 }
 
-echo "==> [k3d:up] Stage 1/5: kernel/BPF/cgroup prereqs"
+echo "==> [k3d:up] Stage 1/6: kernel/BPF/cgroup prereqs"
 if [[ "$DRY_RUN" == "1" ]]; then
   echo "==> [dry-run] check kernel >= 5.4, /sys/fs/bpf (bpf), /sys/fs/cgroup (cgroup2), kernel BPF flags"
 else
@@ -31,13 +32,13 @@ else
     echo "Error: kernel $CURRENT_KERNEL older than minimum $MIN_KERNEL" >&2
     exit 1
   fi
-  if findmnt -q -t bpf /sys/fs/bpf; then
+  if grep -q ' /sys/fs/bpf bpf ' /proc/mounts; then
     echo "✔ [BPFFS] eBPF filesystem mounted at /sys/fs/bpf"
   else
     echo "Error: /sys/fs/bpf is not mounted as type bpf" >&2
     exit 1
   fi
-  if findmnt -q -t cgroup2 /sys/fs/cgroup; then
+  if grep -q ' /sys/fs/cgroup cgroup2 ' /proc/mounts; then
     echo "✔ [cgroups] cgroup v2 mounted at /sys/fs/cgroup"
   else
     echo "Error: cgroup v2 is not active on /sys/fs/cgroup" >&2
@@ -45,15 +46,23 @@ else
   fi
 fi
 
-echo "==> [k3d:up] Stage 2/5: container runtime (podman-first)"
+echo "==> [k3d:up] Stage 2/6: container runtime (podman-first)"
 if [[ -z "${DOCKER_HOST:-}" ]]; then
   export DOCKER_HOST="unix://$XDG_RUNTIME_DIR/podman/podman.sock"
   echo "==> DOCKER_HOST defaulted to $DOCKER_HOST (override by exporting DOCKER_HOST)"
 else
   echo "==> DOCKER_HOST already set: $DOCKER_HOST"
 fi
+# k3d-tools node bind-mounts DOCKER_SOCK verbatim (k3d docs, podman section);
+# without it the mount defaults to /var/run/docker.sock and create fails on rootless podman.
+if [[ -z "${DOCKER_SOCK:-}" ]]; then
+  export DOCKER_SOCK="$XDG_RUNTIME_DIR/podman/podman.sock"
+  echo "==> DOCKER_SOCK defaulted to $DOCKER_SOCK (override by exporting DOCKER_SOCK)"
+else
+  echo "==> DOCKER_SOCK already set: $DOCKER_SOCK"
+fi
 
-echo "==> [k3d:up] Stage 3/5: derive ephemeral slug from current branch"
+echo "==> [k3d:up] Stage 3/6: derive ephemeral slug from current branch"
 BRANCH="$(git branch --show-current 2>/dev/null || echo "detached")"
 SLUG="$(printf '%s' "$BRANCH" | tr '[:upper:]' '[:lower:]' | sed 's/[^a-z0-9-]/-/g; s/--*/-/g; s/^-//; s/-$//' | cut -c1-32 | sed 's/-$//')"
 if [[ -z "$SLUG" ]]; then
@@ -62,12 +71,15 @@ if [[ -z "$SLUG" ]]; then
 fi
 echo "==> branch='$BRANCH' slug='$SLUG'"
 
-echo "==> [k3d:up] Stage 4/5: dedicated kubeconfig (never touch default context)"
+echo "==> [k3d:up] Stage 4/6: dedicated kubeconfig (never touch default context)"
 export K3D_KUBECONFIG="${MISE_CONFIG_ROOT:-$PWD}/.k3d-${SLUG}.kubeconfig"
 export KUBECONFIG="$K3D_KUBECONFIG"
 echo "==> KUBECONFIG=$K3D_KUBECONFIG"
 
-echo "==> [k3d:up] Stage 5/5: create cluster (image pinned, no default CNI/LB)"
+echo "==> [k3d:up] Stage 5/6: create cluster (image pinned, no default CNI/LB)"
+# Rootless-podman kubelet compat (T3.4 probe16): no cgroup delegation in this
+# environment (/dev/kmsg denied, kubepods mkdir denied) → kubelet needs the
+# userns-tolerant flags or k3s shuts down gracefully ~7s after start.
 run k3d cluster create "$SLUG" \
   --image "$K3S_IMAGE" \
   --no-lb \
@@ -75,6 +87,11 @@ run k3d cluster create "$SLUG" \
   --k3s-arg '--disable=servicelb@server:*' \
   --k3s-arg '--disable-network-policy@server:*' \
   --k3s-arg '--flannel-backend=none@server:*' \
+  --k3s-arg '--kubelet-arg=feature-gates=KubeletInUserNamespace=true@server:*' \
+  --k3s-arg '--kubelet-arg=cgroups-per-qos=false@server:*' \
+  --k3s-arg '--kubelet-arg=enforce-node-allocatable=@server:*' \
   --kubeconfig-update-default=false \
   --kubeconfig-switch-context=false
+echo "==> [k3d:up] Stage 6/6: install Cilium CNI (flannel disabled; no pod networking without it)"
+run cilium install --version "$CILIUM_VERSION"
 echo "==> [k3d:up] done: cluster '$SLUG' (kubeconfig $K3D_KUBECONFIG)"

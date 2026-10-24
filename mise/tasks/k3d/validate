@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #MISE description="Validate k3d cluster: CNPs + connectivity + SOPS decrypt (flux check --pre first)"
 #MISE alias="k3d-validate"
-#MISE tools={ k3d="5.9.0", "aqua:cilium/cilium-cli"="0.19.7", flux2="2.9.5", sops="3.12.2", kubectl="1.35", "aqua:str4d/rage"="0.12.1" }
+#MISE tools={ k3d="5.9.0", "aqua:cilium/cilium-cli"="0.19.7", flux2="2.9.5", sops="3.12.2", kubectl="1.35", "aqua:str4d/rage"="0.12.1", fd="10.5.0" }
 
 set -euo pipefail
 
@@ -9,10 +9,15 @@ DRY_RUN="${DRY_RUN:-0}"
 if [[ "${1:-}" == "--dry-run" ]]; then
   DRY_RUN=1
 fi
-SOPS_FILE="${2:-${1:-}}"
-if [[ "$SOPS_FILE" == "--dry-run" ]]; then
-  SOPS_FILE=""
+ARGS=()
+for a in "$@"; do [[ "$a" == "--dry-run" ]] || ARGS+=("$a"); done
+SOPS_FILE="${ARGS[0]:-}"
+CNP_FILES=("${ARGS[@]:1}")
+# Repo-convention discovery when no explicit CNP files are passed.
+if [[ "${#CNP_FILES[@]}" -eq 0 ]]; then
+  while IFS= read -r f; do CNP_FILES+=("$f"); done < <(fd 'cnp\.yaml$' "${MISE_CONFIG_ROOT:-$PWD}/apps" 2>/dev/null || true)
 fi
+echo "==> [k3d:validate] CNP files under test: ${#CNP_FILES[@]}"
 run() {
   if [[ "$DRY_RUN" == "1" ]]; then
     echo "==> [dry-run] $*"
@@ -36,8 +41,24 @@ run flux check --pre
 echo "==> [k3d:validate] Stage 2/5: cilium status --wait"
 run cilium status --wait
 
-echo "==> [k3d:validate] Stage 3/5: cilium-dbg preflight validate-cnp"
-run cilium-dbg preflight validate-cnp
+echo "==> [k3d:validate] Stage 3/5: CNP static validation (cilium-dbg preferred, kubectl dry-run fallback)"
+if command -v cilium-dbg >/dev/null 2>&1; then
+  echo "==> validator: cilium-dbg preflight validate-cnp (${#CNP_FILES[@]} files)"
+  if [[ "${#CNP_FILES[@]}" -eq 0 ]]; then
+    echo "==> [k3d:validate] no CNP files discovered; nothing to validate"
+  else
+    run cilium-dbg preflight validate-cnp "${CNP_FILES[@]}"
+  fi
+else
+  echo "==> validator fallback: kubectl apply --dry-run=server (no mise pin exists for cilium-dbg; see T3.4 findings)"
+  if [[ "${#CNP_FILES[@]}" -eq 0 ]]; then
+    echo "==> [k3d:validate] no CNP files discovered; skipping static validation (live connectivity test still runs)"
+  else
+    DRY_ARGS=()
+    for f in "${CNP_FILES[@]}"; do DRY_ARGS+=(-f "$f"); done
+    run kubectl apply --dry-run=server "${DRY_ARGS[@]}"
+  fi
+fi
 
 echo "==> [k3d:validate] Stage 4/5: cilium connectivity test"
 run cilium connectivity test

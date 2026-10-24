@@ -65,14 +65,14 @@ url_api = "https://api.github.com/repos/charmbracelet/glow/releases/assets/51046
 provenance = "cosign"
 
 [[tools."aqua:cilium/cilium-cli"]]
-version = "0.19.2"
+version = "0.19.7"
 backend = "aqua:cilium/cilium-cli"
-specifiers = ["0.19.2"]
+specifiers = ["0.19.7"]
 
 [tools."aqua:cilium/cilium-cli"."platforms.linux-x64"]
-checksum = "sha256:aa25cd2542614051573008ed18adb7d697fd78e4b0345db83d1650cdaf4492de"
-url = "https://github.com/cilium/cilium-cli/releases/download/v0.19.2/cilium-linux-amd64.tar.gz"
-url_api = "https://api.github.com/repos/cilium/cilium-cli/releases/assets/362290189"
+checksum = "sha256:cd15e0983bf0acc7946cd05d453d1e58376ea92dec2642e745212df2b07d8852"
+url = "https://github.com/cilium/cilium-cli/releases/download/v0.19.7/cilium-linux-amd64.tar.gz"
+url_api = "https://api.github.com/repos/cilium/cilium-cli/releases/assets/493187085"
 
 [[tools."aqua:gitea.com/gitea/tea"]]
 version = "0.16.0"
@@ -112,6 +112,16 @@ specifiers = ["2.0.4"]
 checksum = "sha256:2a4e0ce4988554e39e66135f3e6894434e7c8629fb173f40bc4e160dbc7f3f25"
 url = "https://github.com/itaysk/kubectl-neat/releases/download/v2.0.4/kubectl-neat_linux_amd64.tar.gz"
 url_api = "https://api.github.com/repos/itaysk/kubectl-neat/releases/assets/179203183"
+
+[[tools."aqua:str4d/rage"]]
+version = "0.12.1"
+backend = "aqua:str4d/rage"
+specifiers = ["0.12.1"]
+
+[tools."aqua:str4d/rage"."platforms.linux-x64"]
+checksum = "sha256:c5d7ab41fbf1213590e89721fd2b8eb122e84518c155ce35866f1c5759a3a29f"
+url = "https://github.com/str4d/rage/releases/download/v0.12.1/rage-v0.12.1-x86_64-linux.tar.gz"
+url_api = "https://api.github.com/repos/str4d/rage/releases/assets/476200958"
 
 [[tools."aqua:tailscale/tailscale"]]
 version = "1.104.1"
@@ -243,6 +253,16 @@ checksum = "sha256:020468de7539ce70ef1bceaf7cde2e8c4f2ca6c3afb84642aabc5c97d9fc2
 url = "https://github.com/jqlang/jq/releases/download/jq-1.8.1/jq-linux-amd64"
 url_api = "https://api.github.com/repos/jqlang/jq/releases/assets/268981484"
 provenance = "github-attestations"
+
+[[tools.k3d]]
+version = "5.9.0"
+backend = "aqua:k3d-io/k3d"
+specifiers = ["5.9.0"]
+
+[tools.k3d."platforms.linux-x64"]
+checksum = "sha256:06d8f25bc3a971c4eb29e0ff08429b180402db0f4dec838c9eac427e296800a0"
+url = "https://github.com/k3d-io/k3d/releases/download/v5.9.0/k3d-linux-amd64"
+url_api = "https://api.github.com/repos/k3d-io/k3d/releases/assets/436305793"
 
 [[tools.kube-linter]]
 version = "0.8.3"

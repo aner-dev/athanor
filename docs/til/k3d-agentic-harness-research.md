@@ -119,23 +119,57 @@ Determinar la arquitectura y el flujo de trabajo óptimos para usar K3D como ent
 
 **Alternativas:** (a) delegación persistente de un leaf (mkdir + chown aner + `+cpu +cpuset +io +memory +pids` en `subtree_control` + persistencia OpenRC vía `/etc/local.d`): menor privilegio (solo gestión cgroup, no root), pero no verificada aquí y frágil (cgroupfs se recrea en cada boot; hay que confirmar dónde podman ubica los contenedores); (b) entrypoint custom que saltee el helper: k3d no lo soporta; (c) otro runtime (kind/k3s directo): el mismo kubelet choca con el mismo cgroup — no evita el root.
 
-**Decisión:** socket rootful EFÍMERO por corrida (determinista: es la receta primaria de la doc oficial k3d+podman; ventana de exposición acotada; cero cambios al workflow rootless diario). Delegación persistente queda como hardening posterior.
+**Decisión:** socket rootful EFÍMERO por corrida, gestionado como servicio manual (OpenRC hoy: `podman-rootful-k3d` start/stop; systemd mañana: unit root manual) — determinista, ventana acotada, cero cambios al workflow rootless diario. Delegación persistente queda como hardening posterior.
 
-**Chain (humano, con sudo; nada de esto lo ejecuta el agente):**
+**Chain OpenRC (hoy; humano, con sudo; el agente no ejecuta nada de esto):**
+
+Tu servicio OpenRC de usuario (`podman-api`, daemon como aner) confirma el diagnóstico — ningún root en el path actual — y fija restricciones: no se toca ese servicio, el socket rootful va en un path distinto, sin persistencia.
 
 ```bash
 # 0. Diagnóstico (sin root): debe fallar hoy
 mkdir /sys/fs/cgroup/k3d-write-probe && rmdir /sys/fs/cgroup/k3d-write-probe
-# 1. Daemon rootful efímero (socket solo root:aner, sin TCP, sin symlink — k3d usa DOCKER_SOCK)
-sudo install -d -m 0700 -o root -g aner /run/podman-rootful
-sudo podman system service --time=0 unix:///run/podman-rootful/podman.sock &
-# 2. Loop contra el socket rootful (desde el worktree del slice)
+# 1. Una vez (root): servicio root MANUAL — jamás agregarlo a un runlevel
+sudo tee /etc/init.d/podman-rootful-k3d >/dev/null <<'EOF'
+#!/sbin/openrc-run
+name=$RC_SVCNAME
+description="Ephemeral rootful Podman API for k3d validation loops (manual runs only)"
+command="/usr/bin/podman"
+command_args="system service --timeout 0 unix:///run/podman-rootful/podman.sock"
+command_background="yes"
+pidfile="/run/podman-rootful/podman-rootful-k3d.pid"
+output_log="/var/log/podman-rootful-k3d.log"
+error_log="/var/log/podman-rootful-k3d.err"
+start_pre() {
+    checkpath --directory --owner root:aner --mode 0750 /run/podman-rootful
+}
+EOF
+sudo chmod +x /etc/init.d/podman-rootful-k3d
+# 2. Por corrida de validación:
+sudo rc-service podman-rootful-k3d start
 export DOCKER_HOST=unix:///run/podman-rootful/podman.sock DOCKER_SOCK=/run/podman-rootful/podman.sock
 mise run k3d:loop
-# 3. Apagar el daemon y verificar que no quedó nada
-sudo pkill -f 'podman system service.*podman-rootful'; sleep 2
-sudo ss -lxp | grep -c podman-rootful || true   # 0 esperado
-podman ps -a | grep -c k3d || true              # 0 esperado (socket rootless habitual)
+sudo rc-service podman-rootful-k3d stop
+ss -lx | grep -c podman-rootful || true   # 0 esperado
+# Higiene: tu servicio de usuario usa `--time 0`; el flag documentado es `--timeout 0`.
+# Verificá: podman system service --help | grep -iE 'time|timeout'
+# (un idle timeout activo mataría el socket a mitad de un loop largo).
 ```
+
+**Variante systemd (post-migración Arch):** socket diario → `systemctl --user enable --now podman.socket` (+ `loginctl enable-linger $USER` si hay uso headless/SSH); el init.d de usuario se retira. Daemon de validación → `/etc/systemd/system/podman-rootful-k3d.service` (manual `sudo systemctl start/stop`, nunca enable):
+
+```ini
+[Unit]
+Description=Ephemeral rootful Podman API for k3d validation loops (manual only)
+After=network.target
+[Service]
+Type=simple
+ExecStartPre=/usr/bin/install -d -m 0750 -o root -g aner /run/podman-rootful
+ExecStart=/usr/bin/podman system service --timeout 0 unix:///run/podman-rootful/podman.sock
+ExecStopPost=/bin/rm -rf /run/podman-rootful
+[Install]
+WantedBy=multi-user.target
+```
+
+Mismas vars, mismo loop. Cambio esperado: el probe de escritura PASA (systemd delega la sesión de usuario) y el loop debería ir verde; re-correr cierra T3.4 y el UNKNOWN del Veredicto. Plan de migración = checklist sin código: (1) unit de usuario + linger, (2) unit root, (3) re-run + evidencia, (4) retirar init.d de usuario. La migración del k3s prod queda fuera de este ODD.
 
 **Verificación esperada:** `up` pasa prereqs (incl. probe de escritura), `cilium install 1.20.3`, `validate` (check-pre, status, dry-run de CNPs, connectivity, SOPS), `down` deja `k3d cluster list` vacío. Gap remanente conocido: bootstrap Flux contra Forgejo requiere credencial no-secreta provista por humano (el loop documenta reconcile-only sin ejecutarlo).

@@ -94,9 +94,10 @@ export KUBECONFIG="$K3D_KUBECONFIG"
 echo "==> KUBECONFIG=$K3D_KUBECONFIG"
 
 echo "==> [k3d:up] Stage 5/6: create cluster (image pinned, no default CNI/LB)"
-# Rootless-podman kubelet compat (T3.4 probe16): no cgroup delegation in this
-# environment (/dev/kmsg denied, kubepods mkdir denied) → kubelet needs the
-# userns-tolerant flags or k3s shuts down gracefully ~7s after start.
+# Kubelet userns compat (T3.4 probe16): /dev/kmsg stays denied in rootless containers
+# even with delegation, and kubepods mkdir needs it → kubelet needs these flags or k3s
+# shuts down gracefully ~7s after start. Keep unconditional (deterministic loop;
+# harmless on systemd hosts where the writability probe passes).
 run k3d cluster create "$SLUG" \
   --image "$K3S_IMAGE" \
   --no-lb \

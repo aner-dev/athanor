@@ -144,6 +144,28 @@ L1→L4 locally on touched kustomizations before any live apply; L6 never in
 CI. Post-reconcile probes in T2 are the only live proof. `forgejo` is the
 canonical remote for pushes/PRs; no pushes without explicit order.
 
+## Post-merge (pending — PR #133)
+
+- PR: https://forgejo.athanor.local:9443/forgejo_admin/athanor/pulls/133
+  (open, no conflicts 2026-10-24). Merge is human; the GitRepo webhook does
+  NOT fire on merges, so every step below is manual.
+- [ ] Reconcile the owning layers at the merge revision:
+  `flux reconcile source git flux-system && flux reconcile kustomization flux-system --with-source`,
+  then `flux reconcile kustomization layer-02-controllers-core layer-05-apps`;
+  both layers `Ready` at the new revision.
+- [ ] Node-local AND LAN-device: `curl -k https://ntfy.athanor.local:9444/` →
+  ntfy UI (not 403). Controls (L7 path untouched): `:443` still `403`,
+  bogus host still `404`.
+- [ ] Structural: CEC carries no SNI/`tcp_proxy` chains for the lane (Forgejo
+  F3 precedent); `internal-gateway` listener `Programmed`/`Accepted` true,
+  `attachedRoutes: 1`.
+- [ ] Blackbox probe + scrape unaffected (note any auth interaction with
+  `deny-all` + `require-login` in the verdict, do not redesign auth here).
+- Close: tick each box with observed output lines here; mark T2 done above;
+  update SSOT `odd/tasks/fix-gateway-403.md` NTFY-1 to verified-live (or record
+  the failure). Grep contract: this header reads `## Post-merge (pending`
+  until every box is ticked, then `(done YYYY-MM-DD)`.
+
 ## Log
 
 - L1 (2026-10-24): user request verbatim — "crea la skill nueva y tambien el

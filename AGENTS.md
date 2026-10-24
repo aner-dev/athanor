@@ -45,14 +45,14 @@ Human interactive shell is **zsh**: any command handed to the user must be zsh-s
 - **Inspect before mutating.** Read the relevant manifests, explain the change, then edit.
 - **Stay inside this repo.** Outside paths only when explicitly named by the user, and read-only unless requested otherwise.
 - **Ask before destructive operations.** Any command that deletes, prunes, or overwrites requires explicit user confirmation.
-- **Worktrees: the human's are human-only; throwaway ones are not.** `wt switch --create/list/config/remove` is allowed; `wt merge` is reserved for trivial single-commit docs exceptions with explicit justification in the PR body (per `branch-worktree-naming.md:80`; see `docs/conventions/worktrunk-standard.md` §8), and must follow Conventional Commits — branch slug SHOULD match the commit scope (see `docs/conventions/pr-standard.md`: open PRs from verified `main` HEAD, line 6).
+- **Worktrees: the human's are human-only; throwaway ones are not.** The defined operation for agent-created feature work is `wt switch --create <type>/<slug> --base <ref>` (the agent may create it once the human named the branch+base or authorized it for the session; declare private/shared, cite `docs/conventions/update-strategy.md` rule 4, base = verified `forgejo/main` HEAD unless stacking via `--base=@`); `wt merge` is reserved for trivial single-commit docs exceptions with explicit justification in the PR body (per `branch-worktree-naming.md:80`; see `docs/conventions/worktrunk-standard.md` §8), and must follow Conventional Commits — branch slug SHOULD match the commit scope (see `docs/conventions/pr-standard.md`: open PRs from verified `main` HEAD, line 6).
   work in the principal checkout. Two narrow exceptions, and only these: (a) a **detached
   throwaway worktree under `mktemp -d`** for a read-only dry-run — it creates no branch and touches
   no provided worktree, and it must be removed afterwards; (b) the agent **may** create the feature
   worktree with `wt switch -c <branch> --base <ref>` once the human has named the branch and the
   base, or has authorized it for the session. Cleanup is part of it: a dry-run left with an unmerged
   index makes `git worktree remove` refuse, so clear the index with `git read-tree --reset -u HEAD`
-  (plumbing, not `git reset --hard`) and never reach for `--force`.
+  (plumbing, not `git reset --hard`) and never reach for `--force`. Follow-on slices stack parent-first (`wt switch --create <type>/<slug> --base=@` + `git rebase --onto main <old-parent> <child>`; parent merges to `main` before the child) — never nest a worktree inside another (hard rule, `branch-worktree-naming.md`).
 - **Prove a slice before you cut it.** Dry-run the slice's cherry-picks against the **tip of
   `forgejo/main`** first. That is how a wrong slice order surfaces — a commit that edits a file only
   a later slice adds — for seconds instead of a failed cut, and it is the cheapest place to notice

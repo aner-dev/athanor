@@ -39,6 +39,7 @@ Do not use for:
 | Trivial docs, single commit, explicit justification in PR | `wt merge` may be used (exception, not this flow) |
 | Worktree abandoned / stale marker / collision with another agent | `wt list`; `wt config state marker clear`; ask human |
 | Base stale (`main` local behind `forgejo/main`) | `git fetch forgejo`; do not commit onto stale base |
+| Worktree/branch needed on top of an existing slice | No nesting (hard rule, `branch-worktree-naming.md`); stacked flow — parent merges to `main` first, then child rebases onto `main` (`--base=@`) |
 
 ## Execution Steps
 
@@ -49,8 +50,8 @@ Do not use for:
 5. Before push: verify ancestry (`check-base-integrity.sh --base forgejo/main --all`) and no tree drift; record commit in `odd/tasks/<feature>.md`.
 6. Push branch to `forgejo`; open PR with `tea pulls create` (use `.forgejo/PULL_REQUEST_TEMPLATE.md`), one `type:*` label.
 7. Wait for CI green + fresh-session review (`worktree-workflow.md` §4). Do not merge from execution session.
-8. Merge via `tea` (or Forgejo UI). Confirm `forgejo/main` advances.
-9. Close worktree: `wt remove`; clear marker; document in feature doc (`## Log`).
+8. Merge via `tea` (or Forgejo UI) — after the fresh-session review completed (new session, never reuse the execution session) and the human authorized the order; once authorized, the agent executes the merge itself (the dev does not run it manually). Confirm `forgejo/main` advances.
+9. Post-merge: sync local main (`git fetch forgejo && git merge --ff-only forgejo/main`), then close worktree (`wt remove`; clear marker), document in feature doc (`## Log`).
 10. If new session needed for verification: start new session; do not reuse ODD execution session (`worktree-workflow.md` §5; `R7` in victoriametrics docs).
 
 ## Output Contract

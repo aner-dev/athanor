@@ -134,7 +134,7 @@ sudo tee /etc/init.d/podman-rootful-k3d >/dev/null <<'EOF'
 name=$RC_SVCNAME
 description="Ephemeral rootful Podman API for k3d validation loops (manual runs only)"
 command="/usr/bin/podman"
-command_args="system service --timeout 0 unix:///run/podman-rootful/podman.sock"
+command_args="system service --time 0 unix:///run/podman-rootful/podman.sock"
 command_background="yes"
 pidfile="/run/podman-rootful/podman-rootful-k3d.pid"
 output_log="/var/log/podman-rootful-k3d.log"
@@ -150,9 +150,9 @@ export DOCKER_HOST=unix:///run/podman-rootful/podman.sock DOCKER_SOCK=/run/podma
 mise run k3d:loop
 sudo rc-service podman-rootful-k3d stop
 ss -lx | grep -c podman-rootful || true   # 0 esperado
-# Higiene: tu servicio de usuario usa `--time 0`; el flag documentado es `--timeout 0`.
-# Verificá: podman system service --help | grep -iE 'time|timeout'
-# (un idle timeout activo mataría el socket a mitad de un loop largo).
+# Verificado 2026-10-24 por el humano: `--time 0` ES el flag correcto (desactiva el
+# timeout; default 5s). Tu servicio de usuario ya lo tiene bien: sin riesgo de
+# idle timeout a mitad del loop.
 ```
 
 **Variante systemd (post-migración Arch):** socket diario → `systemctl --user enable --now podman.socket` (+ `loginctl enable-linger $USER` si hay uso headless/SSH); el init.d de usuario se retira. Daemon de validación → `/etc/systemd/system/podman-rootful-k3d.service` (manual `sudo systemctl start/stop`, nunca enable):
@@ -164,12 +164,31 @@ After=network.target
 [Service]
 Type=simple
 ExecStartPre=/usr/bin/install -d -m 0750 -o root -g aner /run/podman-rootful
-ExecStart=/usr/bin/podman system service --timeout 0 unix:///run/podman-rootful/podman.sock
+ExecStart=/usr/bin/podman system service --time 0 unix:///run/podman-rootful/podman.sock
 ExecStopPost=/bin/rm -rf /run/podman-rootful
 [Install]
 WantedBy=multi-user.target
 ```
 
 Mismas vars, mismo loop. Cambio esperado: el probe de escritura PASA (systemd delega la sesión de usuario) y el loop debería ir verde; re-correr cierra T3.4 y el UNKNOWN del Veredicto. Plan de migración = checklist sin código: (1) unit de usuario + linger, (2) unit root, (3) re-run + evidencia, (4) retirar init.d de usuario. La migración del k3s prod queda fuera de este ODD.
+
+**Checklist de migración (¿tenemos todo? sí para el loop; el resto son verificaciones en el host nuevo):**
+
+Pre-migración (capturar en este host OpenRC antes del reinstall):
+
+- `podman --version` + `podman info --format '{{.Host.CgroupManager}} {{.Host.CgroupVersion}}'` (referencia: qué manager/versionanda hoy).
+- `podman images --format '{{.Repository}}:{{.Tag}}'` (lista a re-bajar en Arch: k3s 1.34.5, k3d-tools 5.9.0; cilium 1.20.3+operator+envoy los baja `cilium install`).
+- Copia de `/etc/user/init.d/podman-api` (se retira; su reemplazo es la user unit).
+- Salida del loop cuando corra (baseline de comparación post-migración).
+
+Post-migración (Arch+systemd), en orden:
+
+1. `systemctl --user enable --now podman.socket` (+ `loginctl enable-linger $USER` si hay SSH/headless); verificar socket vivo y `echo $XDG_RUNTIME_DIR`.
+2. Instalar la unit root de validación (contenido arriba); NUNCA enable — start/stop manual por corrida.
+3. Diagnóstico: `mkdir /sys/fs/cgroup/k3d-write-probe && rmdir ...` debe PASAR (si falla, revisar `Delegate=` en `user@UID.service` — único desvío previsto; el probe fail-fast de `up` lo canta antes de gastar tiempo).
+4. `mise run k3d:up --dry-run` (wiring), luego `mise run k3d:loop` (verde esperado).
+5. Registrar evidencia (up/validate/down) y cerrar T3.4; el UNKNOWN del Veredicto se cierra con esa corrida.
+
+Incógnitas que solo se resuelven en el host nuevo: versión exacta de podman en Arch (el flag `--time` es estable desde 4.x, igual verificar help), si Omarchy trae el user socket activo por defecto, y cualquier particularidad cgroup v1/v2 (podman 5.3+ lo maneja; si no, el probe lo canta).
 
 **Verificación esperada:** `up` pasa prereqs (incl. probe de escritura), `cilium install 1.20.3`, `validate` (check-pre, status, dry-run de CNPs, connectivity, SOPS), `down` deja `k3d cluster list` vacío. Gap remanente conocido: bootstrap Flux contra Forgejo requiere credencial no-secreta provista por humano (el loop documenta reconcile-only sin ejecutarlo).

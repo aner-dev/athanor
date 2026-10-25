@@ -46,6 +46,17 @@ echo "==> [k3d:validate] Stage 2/5: cilium status --wait"
 run cilium status --wait
 
 echo "==> [k3d:validate] Stage 3/5: CNP static validation (cilium-dbg preferred, kubectl dry-run fallback)"
+# Server-side dry-run creates objects server-side: referenced namespaces must exist.
+# The ephemeral cluster ships no apps (Flux is installed but never bootstrapped), so
+# establish prod's precondition — namespaces exist because apps are deployed — from
+# the files under test. First bare `namespace:` is metadata.namespace (policy selectors
+# use `namespaceSelector:` and never match); files without one land in `default`.
+for f in "${CNP_FILES[@]}"; do
+  NS="$(grep -m1 -E '^[[:space:]]*namespace:[[:space:]]+[^[:space:]#]+' "$f" | sed -E 's/^[[:space:]]*namespace:[[:space:]]+//; s/[[:space:]#].*$//')"
+  if [[ -n "$NS" ]] && ! kubectl get namespace "$NS" >/dev/null 2>&1; then
+    run kubectl create namespace "$NS"
+  fi
+done
 if command -v cilium-dbg >/dev/null 2>&1; then
   echo "==> validator: cilium-dbg preflight validate-cnp (${#CNP_FILES[@]} files)"
   if [[ "${#CNP_FILES[@]}" -eq 0 ]]; then

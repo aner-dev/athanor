@@ -133,6 +133,11 @@ url = "https://github.com/atuinsh/atuin/releases/download/v18.23.0/atuin-x86_64-
 url_api = "https://api.github.com/repos/atuinsh/atuin/releases/assets/580134239"
 provenance = "github-attestations"
 
+[[tools."cargo:forgejo-cli-ex"]]
+version = "0.1.12"
+backend = "cargo:forgejo-cli-ex"
+specifiers = ["0.1.12"]
+
 [[tools.dive]]
 version = "0.13.1"
 backend = "aqua:wagoodman/dive"

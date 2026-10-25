@@ -56,6 +56,7 @@ kubeconform = "0.8.0"
 age = "1.3.2"
 kube-linter = "0.8.3"
 "aqua:tailscale/tailscale" = "1.104.1"
+"cargo:forgejo-cli-ex" = "0.1.12"  # binary fj-ex; Forgejo actions runs/logs/rerun (T2, S2)
 
 # Environment
 [env]
@@ -189,6 +190,18 @@ file = "mise/tasks/cluster/bao-audit"
 [tasks."bao:auth"]
 description = "Print OpenBao auth exports from KeePassXC (eval the output)"
 file = "mise/tasks/cluster/bao-auth"
+
+[tasks."ci:watch"]
+description = "Poll latest Forgejo Actions run until conclusion (read-only)"
+run = "./scripts/ci-watch.sh --latest"
+
+[tasks."ci:logs"]
+description = "Fetch latest failed job logs via fj-ex (read-only; tea list-only fallback)"
+run = "./scripts/ci-logs.sh --latest --job-index 0"
+
+[tasks."ci:rerun-failed"]
+description = "Re-run failed jobs only, attempt 1..2 (default dry-run; --live mutates CI)"
+run = "./scripts/ci-rerun-failed.sh --latest"
 
 # ------------------------------------------------------------------------------
 # Shell Aliases (Shortcuts for Interactive Shells)

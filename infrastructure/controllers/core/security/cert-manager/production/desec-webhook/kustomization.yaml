@@ -4,3 +4,4 @@ kind: Kustomization
 resources:
   - ./repository-oci.yaml
   - ./helm-release.yaml
+  - ./cnp.yaml

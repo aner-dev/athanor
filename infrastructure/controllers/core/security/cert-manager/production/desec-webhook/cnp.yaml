@@ -1,0 +1,23 @@
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: desec-webhook-cnp
+  namespace: cert-manager
+spec:
+  description: "Allow desec-webhook pods to reach the deSEC API (cluster-wide zero-trust denies all egress by default)"
+  endpointSelector:
+    matchLabels:
+      app: "cert-manager-desec-webhook"
+      release: "desec-webhook"
+  egress:
+    # deSEC API (DNS-01 TXT record presentation/cleanup)
+    - toEntities:
+        - world
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
+  # NOTE: DNS (world :53) intentionally NOT repeated here — the cluster-wide
+  # baseline ccnp-global-dns-egress already allows every workload to reach
+  # CoreDNS. The controller's own CNP repeats :53 only because it bypasses
+  # cluster DNS with --dns01-recursive-nameservers for LE self-checks.

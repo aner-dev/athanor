@@ -43,14 +43,26 @@ Update both in the same commit when a scope is proven.
 
 ## Ephemeral lifecycle (mint-use-DELETE)
 
-No token TTL was found in the Forgejo docs read for this standard (assumed
-absent; verify against the instance swagger before v1 of this doc). Therefore
-"short-lived" is implemented as an explicit lifecycle, not an expiry:
+No token TTL exists — `CreateAccessTokenOption` carries only `name`,
+`scopes` (plus an optional `repositories` restriction; verified against the
+struct source and schema 2026-10-25, no expiry field in any version read).
+Therefore "short-lived" is implemented as an explicit lifecycle, not an
+expiry:
 
 1. **Mint** through one of the two paths below, with the narrowest scopes that
-   cover the track (never `all`, never a permanent agent token).
-2. **Export only as a session env var**, never persisted to disk
-   (`~/.vault-token` and equivalents are forbidden), never pasted in chat.
+   cover the track (never `all`, never a permanent agent token). Prefer the
+   `repositories` restriction to `forgejo_admin/athanor` where the needed
+   scopes allow it (`read`/`write:repository`, `read`/`write:issue` — verify
+   against v15.0.5 before relying on it).
+2. **Session env var is transport, not storage — and `tea` cannot run
+   diskless** (verified 2026-10-25, tea 0.16.0: every operating command
+   authenticates via stored logins; `$GITEA_SERVER_TOKEN` feeds only
+   `logins add --token`, which persists to config). So the ephemeral
+   strategy is frequent standing-login rotation + audit + human DB cleanup —
+   NOT env-only operation. Per-session add/delete only removes the config
+   entry; the DB token outlives it until a password-authenticated DELETE.
+   (`~/.vault-token` and equivalents stay forbidden; chat pasting stays
+   forbidden.)
 3. **DELETE after use.** The mint is not done until the delete is confirmed.
    A token without a recorded delete is an incident, not tech debt.
 

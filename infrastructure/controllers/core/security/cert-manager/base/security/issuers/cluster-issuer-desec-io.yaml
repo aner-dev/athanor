@@ -19,6 +19,6 @@ spec:
             groupName: acme.desec.io # Ensure this matches your deployed deSEC webhook CRD/APIService group
             solverName: desec
             config:
-              apiTokenSecretRef:
+              apiKeySecretRef:
                 name: cert-manager-secrets
                 key: api-token

@@ -120,6 +120,15 @@ run k3d cluster create "$SLUG" \
   --k3s-arg '--kubelet-arg=enforce-node-allocatable=@server:*' \
   --kubeconfig-update-default=false \
   --kubeconfig-switch-context=false
+# With --kubeconfig-update-default=false k3d writes NO kubeconfig file (its own log
+# hint `k3d kubeconfig write` refers to a v4 subcommand that no longer exists;
+# v5.9 only has get/merge). Fetch it explicitly into the dedicated file (T3.4).
+if [[ "$DRY_RUN" == "1" ]]; then
+  echo "==> [dry-run] k3d kubeconfig get \"$SLUG\" > \"$K3D_KUBECONFIG\""
+else
+  echo "==> [k3d:up] writing dedicated kubeconfig ($K3D_KUBECONFIG)"
+  k3d kubeconfig get "$SLUG" > "$K3D_KUBECONFIG"
+fi
 echo "==> [k3d:up] Stage 6/6: install Cilium CNI (flannel disabled; no pod networking without it)"
 run cilium install --version "$CILIUM_VERSION"
 echo "==> [k3d:up] done: cluster '$SLUG' (kubeconfig $K3D_KUBECONFIG)"

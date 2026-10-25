@@ -143,8 +143,13 @@ start_pre() {
     checkpath --directory --owner root:aner --mode 0750 /run/podman-rootful
 }
 start_post() {
-    # El daemon root crea el socket como root:root; sin esto aner no puede conectarse
-    # (T3.4: k3d devolvió 'permission denied' contra el socket rootful).
+    # El daemon crea el socket de forma asincrónica; sin espera, el chown corre
+    # antes de que exista y OpenRC aborta el servicio (race real, T3.4 2026-10-25).
+    i=0
+    while [ ! -S /run/podman-rootful/podman.sock ] && [ "$i" -lt 30 ]; do
+        sleep 1
+        i=$((i + 1))
+    done
     chown root:aner /run/podman-rootful/podman.sock
     chmod 0770 /run/podman-rootful/podman.sock
 }

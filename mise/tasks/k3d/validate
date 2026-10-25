@@ -52,7 +52,12 @@ echo "==> [k3d:validate] Stage 3/5: CNP static validation (cilium-dbg preferred,
 # the files under test. First bare `namespace:` is metadata.namespace (policy selectors
 # use `namespaceSelector:` and never match); files without one land in `default`.
 for f in "${CNP_FILES[@]}"; do
-  NS="$(grep -m1 -E '^[[:space:]]*namespace:[[:space:]]+[^[:space:]#]+' "$f" | sed -E 's/^[[:space:]]*namespace:[[:space:]]+//; s/[[:space:]#].*$//')"
+  # NOTE: `|| true` is load-bearing. Under `set -euo pipefail` a bare
+  # `NS="$(grep-no-match | sed)"` is FATAL: pipefail propagates grep's exit 1
+  # through the assignment and set -e kills the script (loop 5 died exactly here,
+  # on coder's CNP which declares no namespace). Empty NS means "skip" (default
+  # namespace always exists); the -n test below handles it.
+  NS="$(grep -m1 -E '^[[:space:]]*namespace:[[:space:]]+[^[:space:]#]+' "$f" | sed -E 's/^[[:space:]]*namespace:[[:space:]]+//; s/[[:space:]#].*$//' || true)"
   if [[ -n "$NS" ]] && ! kubectl get namespace "$NS" >/dev/null 2>&1; then
     run kubectl create namespace "$NS"
   fi

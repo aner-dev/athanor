@@ -216,3 +216,28 @@ Post-migración (Arch+systemd), en orden:
 Incógnitas que solo se resuelven en el host nuevo: versión exacta de podman en Arch (el flag `--time` es estable desde 4.x, igual verificar help), si Omarchy trae el user socket activo por defecto, y cualquier particularidad cgroup v1/v2 (podman 5.3+ lo maneja; si no, el probe lo canta).
 
 **Verificación esperada:** `up` pasa prereqs (incl. probe de escritura), `cilium install 1.20.3`, `validate` (check-pre, status, dry-run de CNPs, connectivity, SOPS), `down` deja `k3d cluster list` vacío. Gap remanente conocido: bootstrap Flux contra Forgejo requiere credencial no-secreta provista por humano (el loop documenta reconcile-only sin ejecutarlo).
+
+### Modelo de costos temporales (worktree + loop k3d)
+
+Pregunta: ¿cada worktree paga minutos de loading, o es solo la primera vez?
+
+- **Creación del worktree (`wt switch -c`): segundos.** Son hardlinks de git; los minutos no son del worktree sino del runtime k8s.
+- **Una sola vez por daemon (caché en su storage):** pulls — k3s (~250MB), k3d-tools, cilium 1.20.3 + operator + envoy, imágenes de flux. El daemon rootful tiene storage propio (de root), separado del de usuario: aunque tu podman ya tuviera todo, el rootful re-bajó su copia en la primera corrida. No hacer `image/system prune` entre corridas o se vuelve a pagar.
+- **Cada corrida (inevitable, acotado):** boot de k3s ~5-10s; rollout de cilium ~1-2 min; `flux install` ~1-2 min; **`cilium connectivity test` varios minutos — es el test mismo, no overhead**; `down`/teardown segundos; `up --dry-run` instantáneo (sin daemon, ideal para iterar la chain).
+
+Proyección con daemon calentado: loop completo ≈ 8-12 min, ~70% el connectivity test. Si ves descargas de nuevo, algo limpió el storage.
+
+### ¿Por qué dos daemons podman? ¿No alcanza con uno?
+
+Sí, es lógico — con roles distintos. Topología decidida:
+
+- **Usuario/rootless (siempre prendido):** el daily driver. Contenedores confinados por userns y — decisivo — es el socket que usan los **Forgejo runners** (`apps/forgejo-runner` monta el socket de usuario). Mover todo a rootful rompería ese modelo: los jobs de CI correrían como root del host, un riesgo mayor que cualquiera de los discutidos acá. Todo el estándar del repo (podman-first, Fase 0) está construido sobre rootless.
+- **Rootful efímero (manual, solo para el loop k3d):** existe únicamente porque en este host (OpenRC sin delegación cgroup) k3d no arranca nodos rootless. Se prende por corrida y se apaga; nunca en boot, nunca TCP, socket en path distinto.
+
+Costo real de la duplicación: unos pocos GB en un disco con cientos libres (medido: /home con 325G libres); cada daemon GCea su storage sin interferir. Antipatrones explícitos: jamás auto-start del rootful, jamás exponerlo por TCP, jamás apuntar trabajo diario o CI a él.
+
+Revisitar post-migración Arch+systemd: con delegación nativa, el loop podría correr rootless (path primario de la doc k3d) y el rootful volverse innecesario. Decidir con evidencia: una corrida rootless verde lo jubila; si no, se queda como está.
+
+### `cilium install` hornea el endpoint del API (loop 3 rojo por esto)
+
+El CLI auto-detecta el endpoint desde el kubeconfig y lo escribe en `KUBERNETES_SERVICE_HOST/PORT` de los manifiestos (render-proven sin clúster: hornea la LAN IP del host; online contra k3d horneó `0.0.0.1:<mapped-port>` → operator CrashLoop `connection refused`, agent Pending, validate muere en `cilium status --wait`). La server URL de k3d es solo-externa. Fix: `--set k8sServiceHost=127.0.0.1 --set k8sServicePort=6443` (render-verificado, todas las ocurrencias cambian). Válido solo porque los 3 workloads cilium corren `hostNetwork` (render-proven: agent, operator y envoy), k3s escucha en `[::]:6443`, y `127.0.0.1` está en los SANs del serving cert. Diagnóstico barato, sin clúster: `cilium install --dry-run | grep -A1 KUBERNETES_SERVICE_HOST`.

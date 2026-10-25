@@ -1,0 +1,45 @@
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMRule
+metadata:
+  name: forgejo-runner-rules
+  namespace: forgejo-runner
+  labels:
+    app.kubernetes.io/name: forgejo-runner
+    athanor.io/rule: "true"
+spec:
+  groups:
+    - name: forgejo-runner.alerts
+      interval: 30s
+      labels:
+        alertgroup: apps
+      rules:
+        # No up{job} arm possible: the runner daemon exposes no HTTP
+        # listener (helm-release.yaml PROBE EXEMPTION), so no
+        # VMServiceScrape exists and no up{job="forgejo-runner"} series will
+        # ever exist. Liveness is read from kube-state-metrics (scraped via
+        # control-plane/cluster-services-scrape.yaml), which keeps this rule
+        # outside check-vmrules.sh C1 (C1 only governs the up{job}==0 shape).
+        - alert: ForgejoRunnerDown
+          expr: |
+            sum(kube_pod_status_phase{namespace="forgejo-runner", phase="Running"}) == 0
+          for: 2m
+          labels:
+            severity: critical
+          annotations:
+            summary: "Forgejo runner daemon has no Running pod"
+            description: >-
+              No pod in namespace forgejo-runner is Running for longer
+              than 2m. CI jobs cannot be picked up; check the CI-loop
+              diagnostic (cAdvisor/kubelet resources) before assuming a bug.
+
+        - alert: ForgejoRunnerRestarts
+          expr: |
+            increase(kube_pod_container_status_restarts_total{namespace="forgejo-runner"}[15m]) > 0
+          for: 0m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Forgejo runner container restarted"
+            description: >-
+              Runner container {{ $labels.pod }} restarted in the last 15m.
+              Correlate with CI failures before re-running jobs.

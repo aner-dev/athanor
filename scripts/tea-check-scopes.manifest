@@ -11,8 +11,9 @@
 athanor: read:user read:repository read:issue
 # Measured 2026-10-24: /user -> 403 missing [read:user] (token alive, scope
 # absent); repo + labels 200. ROTATED 2026-10-24 (server-side path (b),
-# human-authorized): new token `local-2026-10-24-e` adds read:user (tea
-# requires it to validate a login at add time) + write:issue. Old token
-# NOT revoked (no server-side/API delete without human password) — pending
-# human revoke via UI, see odd/tasks/forgejo-token-broker.md L6.
+# human-authorized): current token `local-2026-10-24-g` adds read:user (tea
+# requires it to validate a login at add time) + write:issue. (Same-day
+# rotation `-e` was deleted via UI by accident → re-rotated to `-g`.)
+# Old tokens NOT revoked (no server-side/API delete without human password)
+# — pending human revoke via UI, see odd/tasks/forgejo-token-broker.md L6-L7.
 local: read:user read:repository read:issue write:issue

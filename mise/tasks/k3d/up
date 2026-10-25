@@ -130,5 +130,8 @@ else
   k3d kubeconfig get "$SLUG" > "$K3D_KUBECONFIG"
 fi
 echo "==> [k3d:up] Stage 6/6: install Cilium CNI (flannel disabled; no pod networking without it)"
-run cilium install --version "$CILIUM_VERSION"
+# Cilium derives cluster.name from the kube context (`k3d-<slug>`) unless told otherwise;
+# that exceeds its 32-char limit (T3.4: 35 chars rejected). Pin it explicitly to the slug
+# (≤32 by construction: derivation truncates at 32).
+run cilium install --version "$CILIUM_VERSION" --set cluster.name="$SLUG"
 echo "==> [k3d:up] done: cluster '$SLUG' (kubeconfig $K3D_KUBECONFIG)"

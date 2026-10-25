@@ -133,5 +133,12 @@ echo "==> [k3d:up] Stage 6/6: install Cilium CNI (flannel disabled; no pod netwo
 # Cilium derives cluster.name from the kube context (`k3d-<slug>`) unless told otherwise;
 # that exceeds its 32-char limit (T3.4: 35 chars rejected). Pin it explicitly to the slug
 # (≤32 by construction: derivation truncates at 32).
-run cilium install --version "$CILIUM_VERSION" --set cluster.name="$SLUG"
+# Cilium ALSO auto-detects the API endpoint from the kubeconfig and bakes it into
+# KUBERNETES_SERVICE_HOST/PORT (render-proven: offline it bakes the host LAN IP;
+# online against k3d it baked the external 0.0.0.0:<mapped-port> → operator CrashLoop
+# `connect: connection refused`, agent never ready, loop 3 red). k3d's server URL is
+# external-only; in-cluster it is garbage. Override with node loopback: all three
+# cilium workloads run hostNetwork (render-proven), k3s dynamiclistens on [::]:6443,
+# and 127.0.0.1 is in the apiserver serving-cert SANs (both probe-verified).
+run cilium install --version "$CILIUM_VERSION" --set cluster.name="$SLUG" --set k8sServiceHost=127.0.0.1 --set k8sServicePort=6443
 echo "==> [k3d:up] done: cluster '$SLUG' (kubeconfig $K3D_KUBECONFIG)"

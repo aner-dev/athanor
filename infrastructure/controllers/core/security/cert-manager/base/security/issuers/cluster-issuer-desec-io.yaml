@@ -13,7 +13,7 @@ spec:
       # DNS-01 for all deSEC domains (Handles wildcards & apex/subdomains)
       - selector:
           dnsZones:
-            - "dedyn.io"
+            - "athanor.fyi"
         dns01:
           webhook:
             groupName: acme.desec.io # Ensure this matches your deployed deSEC webhook CRD/APIService group

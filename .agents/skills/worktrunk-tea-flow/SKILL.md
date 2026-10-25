@@ -28,7 +28,7 @@ Do not use for:
 - Work inside the assigned worktree; never `wt switch` to a different branch inside it. Never commit to principal `~/workspaces/homelab` (`main` stays mirror).
 - Base new slices from verified `forgejo/main`; stacked slices declare `--base=@`; parent merges to `main` before child rebase/merge (see `branch-worktree-naming.md`).
 - Close only after fresh-session review (`worktree-workflow.md` §4): new session (never reuse execution session), verify diff, scope matches task, no secrets, green L2+L3, then `tea pr merge` (or Forgejo UI), then `wt remove`, then `wt config state marker clear`. `wt merge` is never the default closure.
-- Secrets: never print or dereference; name only (`AGENTS.md` secrets boundary; `docs/conventions/secret-management.md`).
+- Secrets: never print or dereference; name only (`AGENTS.md` secrets boundary; `docs/guides/homelab-secret-management.md`).
 
 ## Decision Gates
 
@@ -66,4 +66,3 @@ Return: worktree path, branch name, `wt list` state, PR URL/index, commit identi
 - `docs/conventions/pr-standard.md` — `tea` PR creation, label, CI gate, merge authorization.
 - `AGENTS.md` — worktree/human rules, secrets boundary, base integrity, remote canonical (`forgejo`).
 - `odd/tasks/victoriametrics-round-fix.md` — concrete R3-R7 execution evidence for this repo.
-- `docs/adr/092-absence-semantics-and-deadman-switch.md` — PR-3 / R6 reference (absence rules, watchdog).

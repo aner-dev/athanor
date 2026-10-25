@@ -241,3 +241,7 @@ Revisitar post-migración Arch+systemd: con delegación nativa, el loop podría 
 ### `cilium install` hornea el endpoint del API (loop 3 rojo por esto)
 
 El CLI auto-detecta el endpoint desde el kubeconfig y lo escribe en `KUBERNETES_SERVICE_HOST/PORT` de los manifiestos (render-proven sin clúster: hornea la LAN IP del host; online contra k3d horneó `0.0.0.1:<mapped-port>` → operator CrashLoop `connection refused`, agent Pending, validate muere en `cilium status --wait`). La server URL de k3d es solo-externa. Fix: `--set k8sServiceHost=127.0.0.1 --set k8sServicePort=6443` (render-verificado, todas las ocurrencias cambian). Válido solo porque los 3 workloads cilium corren `hostNetwork` (render-proven: agent, operator y envoy), k3s escucha en `[::]:6443`, y `127.0.0.1` está en los SANs del serving cert. Diagnóstico barato, sin clúster: `cilium install --dry-run | grep -A1 KUBERNETES_SERVICE_HOST`.
+
+### Connectivity: 2 fallos de plataforma, no de nuestras policies (loop 6)
+
+`cilium connectivity test` en k3d+podman+KPR: 77/79. Los 2 fallos (pod-to-hostport exit 7 → `10.89.0.3:4000`; pod-to-service timeout bajo policy) tienen correlates upstream exactos: cilium/cilium#41979 (mismo test, mismo exit, mismo target, con KPR; cerrado como environment-specific kind+Podman) y cilium-cli#399 (timeouts pod-to-service como flake conocido). Stage 3 (nuestras CNPs) verde; stage 4 testea a Cilium sobre la plataforma, no nuestras policies. Re-evaluar si cambia la plataforma (systemd/rootless), la versión de Cilium, o si un re-run muestra flake (mismos 2 = sistemático).

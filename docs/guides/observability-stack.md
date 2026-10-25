@@ -124,5 +124,5 @@ manifest today, treat it as a new bug, not known drift.
 ## Next step
 
 Deploy Grafana (datasource already prepared as `VMUser` in
-`infrastructure/configs/observability/grafana/`), capture 2–3 dashboard
+`apps/observability/grafana/`), capture 2–3 dashboard
 screenshots into `docs/media/`, and link them from the root README.

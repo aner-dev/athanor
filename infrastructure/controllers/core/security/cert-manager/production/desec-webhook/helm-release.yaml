@@ -27,12 +27,13 @@ spec:
     # Must match the ClusterIssuer solver webhook groupName
     # (chart default acme.pr0ton11.github.com does not match).
     groupName: acme.desec.io
-    # Human-authorized value corrected after chart verification (2026-10-11):
+    # SSOT 2026-10-25 (odd/tasks/desec-io-integration.md): must equal the
+    # ESO-created Secret `cert-manager-secrets` (key `api-token`);
     # values.yaml:3-6 names the Secret holding the deSEC API token;
     # templates/rbac.yaml:92-93 grants the webhook SA get/watch ONLY on
-    # resourceNames=.Values.secretName. Must equal the ESO-created Secret.
+    # resourceNames=.Values.secretName.
     secretName:
-      - desec-api-token
+      - cert-manager-secrets
     certManager:
       namespace: cert-manager
       serviceAccountName: cert-manager

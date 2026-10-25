@@ -5,3 +5,4 @@ resources:
   - ./cluster-issuer-openbao-pki.yaml
   - ./cluster-issuer-openbao-cilium.yaml
   - ./cluster-issuer-openbao-k8s-webhooks.yaml
+  - ./cluster-issuer-desec-io.yaml

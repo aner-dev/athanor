@@ -33,8 +33,11 @@ export K3D_KUBECONFIG="${MISE_CONFIG_ROOT:-$PWD}/.k3d-${SLUG}.kubeconfig"
 if [[ -f "$K3D_KUBECONFIG" ]]; then
   export KUBECONFIG="$K3D_KUBECONFIG"
 else
+  # S4(b) contract, proven by the L16 incident: never fall back to the ambient
+  # or default kubeconfig — that could be prod. The dedicated file is the only
+  # valid target.
   echo "Error: dedicated kubeconfig $K3D_KUBECONFIG not found (did 'k3d:up' succeed?)." >&2
-  echo "Refusing to validate against the default context (that could be prod)." >&2
+  echo "Refusing to validate against the default context (that could be prod). [S4(b)]" >&2
   exit 1
 fi
 echo "==> [k3d:validate] slug='$SLUG' kubeconfig='$K3D_KUBECONFIG'"

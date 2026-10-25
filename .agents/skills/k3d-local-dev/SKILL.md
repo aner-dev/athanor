@@ -30,6 +30,7 @@ Do not use for production cluster work or one-off debugging.
 | SOPS secrets to decrypt | `kubectl -n flux-system create secret generic sops-age --from-file=age.agekey=/dev/shm/age.agekey`; Kustomization `spec.decryption.secretRef.name: sops-age` |
 | Flux source branch | Slice branch itself as test branch via GitRepository `ref.branch` |
 | kube-proxy-free variant | `cilium install` with `kubeProxyReplacement=true`, `ipam.operator.clusterPoolIPv4PodCIDRList` |
+| k3d validation as CI-loop step | Human-gated escalation only — never auto-spin a cluster; per-run authorization required (ephemeral rootful socket). Conditional on T3.4 outcome: CNP validation green, 2 known platform connectivity failures (ODD L31-L32). Cites S4. |
 
 ## Execution Steps
 

@@ -30,13 +30,15 @@ create/edit/close/merge).
   points elsewhere, `tea` sees zero logins. Prefix every invocation:
   `XDG_CONFIG_HOME=/home/aner/.config tea ...`. Without the prefix, `tea
   logins list` comes back empty even though the logins exist.
-- **There is no `athanor` login and no default login — always pass `--login`.**
-  `tea logins list` shows exactly two logins, both `DEFAULT false`:
+- **There is no default login — always pass `--login`.**
+  `tea logins list` shows four logins, all `DEFAULT false`:
 
-  | Login | URL | User |
-  |---|---|---|
-  | `codeberg` | `https://codeberg.org` | `aner` |
-  | `local` | `https://localhost:3000` | `forgejo_admin` |
+  | Login | URL | User | Purpose |
+  |---|---|---|---|
+  | `codeberg` | `https://codeberg.org` | `aner` | portfolio mirror |
+  | `local` | `https://localhost:3000` | `forgejo_admin` | Forgejo via wrapper (port-forward); rotated 2026-10-24, scopes `read:user,read:repository,read:issue,write:issue` |
+  | `athanor` | `https://forgejo.athanor.local:9443` | `forgejo_admin` | Forgejo direct over the `:9443` bypass lane (dies with the lane revert) |
+  | `gitea-upstream` | `https://gitea.com` | `aner` | upstream `tea` issues only (`read:repository,write:issue`); almost never used |
 
   Because nothing is default, a bare command falls back to the *mirror*:
   `NOTE: no login matched this repository, falling back to login 'codeberg' in

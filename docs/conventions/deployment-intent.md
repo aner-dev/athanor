@@ -1,6 +1,6 @@
 # Deployment Intent (Pre-Context Questionnaire)
 
-Paste this block at session start when onboarding a workload. If present, `workload-decision-review` Q-1 trusts it and skips rediscovery. If absent, the skill runs the full evidence chain.
+Paste this block at session start when onboarding a workload. If present, the `workload-decision-review` skill (`.agents/skills/workload-decision-review/SKILL.md`) Q-1 trusts it and skips rediscovery. If absent, the skill runs the full evidence chain.
 
 ```markdown
 ## Deployment Intent

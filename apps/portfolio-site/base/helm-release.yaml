@@ -90,7 +90,7 @@ spec:
 
     defaultPodOptions:
       imagePullSecrets:
-        - name: portfolio-site-registry
+        - name: portfolio-site-secrets
       securityContext:
         # Must match the image USER or the pod fails admission/startup:
         # Containerfile sets USER 65532:65532 (upstream SWS runs root:80).

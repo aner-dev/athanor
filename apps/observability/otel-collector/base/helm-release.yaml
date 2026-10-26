@@ -67,7 +67,7 @@ spec:
       # stay in the rendered ConfigMap (verified via helm template). They are
       # unreferenced by our pipelines, their ports are disabled below, and
       # the CNP only admits 4317/4318 ingress: unreachable and idle. Traces
-      # land with the gateway feature (S2); nothing sends traces today.
+      # are head-sampled (10%) and exported to VictoriaTraces since T3.
       receivers:
         otlp:
           protocols:
@@ -119,6 +119,12 @@ spec:
                 - set(attributes["app"], attributes["k8s.daemonset.name"]) where attributes["app"] == nil and attributes["k8s.daemonset.name"] != nil
                 - set(attributes["app"], attributes["k8s.pod.name"]) where attributes["app"] == nil
         batch: {}
+        # T3 (traces leg, S2): aggressive head-based sampling from day one —
+        # 10% keeps every backend affordable (the Jaeger-Badger >5GiB lesson
+        # applies to every backend). No tail-sampling: a central gateway is
+        # scope-proposal with evidence, not a default.
+        probabilistic_sampler:
+          sampling_percentage: 10
       exporters:
         otlphttp/victorialogs:
           endpoint: http://victorialogs-victoria-logs-single-server.victorialogs.svc.cluster.local:9428/insert/opentelemetry/v1/logs
@@ -126,6 +132,14 @@ spec:
             enabled: true
         otlphttp/vmsingle:
           endpoint: http://vmsingle-athanor-metrics-db.victoriametrics.svc.cluster.local:8428/opentelemetry/api/v1/push
+          retry_on_failure:
+            enabled: true
+        # T3 (traces leg, S2): agent-direct export to VictoriaTraces
+        # single-node, no gateway. Service name `victoriatraces` verified
+        # via helm template (fullnameOverride) 2026-10-26; path is the
+        # documented OTLP insert route.
+        otlphttp/victoriatraces:
+          endpoint: http://victoriatraces.victoriatraces.svc.cluster.local:10428/insert/opentelemetry/v1/traces
           retry_on_failure:
             enabled: true
       extensions:
@@ -154,6 +168,18 @@ spec:
               - batch
             exporters:
               - otlphttp/vmsingle
-        # No traces pipeline and NO gateway Deployment in this feature (S2):
-        # traces land with the traces feature. OTLP traces received before
-        # then are rejected by the receiver (nothing sends traces today).
+          # T3 (traces leg, S2): head-sampled traces straight to
+          # VictoriaTraces. No gateway Deployment by decision.
+          traces:
+            receivers:
+              - otlp
+            processors:
+              - memory_limiter
+              - probabilistic_sampler
+              - batch
+            exporters:
+              - otlphttp/victoriatraces
+        # T3 landed the traces pipeline above: OTLP traces are now
+        # head-sampled (10%) and exported to VictoriaTraces. Still no
+        # gateway Deployment (S2) — central tail-sampling stays a
+        # scope-proposal with evidence.

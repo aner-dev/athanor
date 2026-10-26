@@ -69,3 +69,14 @@ spec:
         - ports:
             - port: "8428"
               protocol: TCP
+    # 5. T3 (traces leg): traces export to VictoriaTraces :10428
+    # (victoriatraces-side ingress half is the OTLP lane in
+    # victoriatraces-cnp; pod label vt-single verified via helm template).
+    - toEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: "vt-single"
+            k8s:io.kubernetes.pod.namespace: "victoriatraces"
+      toPorts:
+        - ports:
+            - port: "10428"
+              protocol: TCP

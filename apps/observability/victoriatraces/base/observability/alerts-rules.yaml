@@ -1,0 +1,36 @@
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMRule
+metadata:
+  name: victoriatraces-rules
+  namespace: victoriatraces
+  labels:
+    app.kubernetes.io/name: victoriatraces
+    athanor.io/rule: "true"
+spec:
+  groups:
+    - name: victoriatraces.alerts
+      interval: 30s
+      labels:
+        alertgroup: apps
+      rules:
+        # VictoriaTraces Application Reachability
+        - alert: VictoriaTracesDown
+          expr: |
+            up{job="victoriatraces"} == 0
+          for: 2m
+          labels:
+            severity: critical
+          annotations:
+            summary: "VictoriaTraces service is unreachable"
+            description: "VictoriaTraces instance {{ $labels.instance }} has been unresponsive for more than 2 minutes."
+
+        # Synthetic Probing Failure (Blackbox)
+        - alert: VictoriaTracesProbeFailed
+          expr: |
+            probe_success{job="blackbox-victoriatraces"} == 0
+          for: 2m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Blackbox HTTP probe failed for VictoriaTraces"
+            description: "VictoriaTraces endpoint check failed from Blackbox exporter for target {{ $labels.instance }}."

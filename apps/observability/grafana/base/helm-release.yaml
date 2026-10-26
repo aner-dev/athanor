@@ -84,6 +84,28 @@ spec:
             isDefault: false
             editable: false
             url: http://victorialogs-victoria-logs-single-server.victorialogs.svc.cluster.local:9428
+          # T4 (traces leg, S3): VictoriaTraces primary via the documented
+          # Jaeger Query Service path (/select/jaeger serves /api/* —
+          # docs.victoriametrics.com/victoriatraces/querying, verified
+          # 2026-10-26). type `jaeger` is Grafana core. URL only.
+          - name: VictoriaTraces-Jaeger
+            type: jaeger
+            access: proxy
+            isDefault: false
+            editable: false
+            url: http://victoriatraces.victoriatraces.svc.cluster.local:10428/select/jaeger
+          # T4 trial (S3): Tempo datasource against VT's Tempo-API subset
+          # (/select/tempo serves /api/search etc. — same docs page).
+          # type `tempo` is Grafana core. The repo has NO typical TraceQL
+          # queries yet (traces greenfield — rg finds none), so the trial
+          # runs with ad-hoc TraceQL during the soak; whichever of
+          # Jaeger/Tempo passes becomes the dashboard standard.
+          - name: VictoriaTraces-Tempo
+            type: tempo
+            access: proxy
+            isDefault: false
+            editable: false
+            url: http://victoriatraces.victoriatraces.svc.cluster.local:10428/select/tempo
 
     # Dashboard seed (Phase C): ONE file-provisioned VictoriaMetrics
     # overview. Provider `default` serves /var/lib/grafana/dashboards/

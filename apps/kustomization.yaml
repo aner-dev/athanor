@@ -25,6 +25,7 @@ resources:
   # - ./headscale/production/
   # - ./linkding/production/
   - ./observability/ntfy/production/
+  - ./ddns-updater/production/ # T1(d): portfolio A-record drift updater (CronJob, no ingress)
   # Stub (renders empty):
   # - ./quartz-website/production/ # not-adopted stub (resources: [])
   - ./observability/grafana/production/

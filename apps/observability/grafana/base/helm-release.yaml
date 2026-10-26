@@ -50,6 +50,11 @@ spec:
     persistence:
       enabled: false
 
+    # VictoriaLogs log-exploration plugin (feat/victorialogs T5).
+    # Install needs :443 world egress (grafana-cnp lane 3).
+    plugins:
+      - victoriametrics-logs-datasource
+
     # Service/ingress stay at chart defaults (ClusterIP :80->3000,
     # ingress off); Gateway route is Phase B.
     admin:
@@ -59,6 +64,10 @@ spec:
 
     # VictoriaMetrics datasource, provisioned from values (no secrets
     # involved — URL only). Token-based VMAuth wiring is deferred.
+    # VictoriaLogs log-exploration datasource (feat/victorialogs T5):
+    # plugin installed via top-level `plugins` above (Grafana serves the
+    # VL query UI once the plugin resolves; without it this entry stays
+    # inert). URL only, no credentials.
     datasources:
       datasources.yaml:
         apiVersion: 1
@@ -69,6 +78,12 @@ spec:
             isDefault: true
             editable: false
             url: http://vmsingle-athanor-metrics-db.victoriametrics.svc.cluster.local:8428
+          - name: VictoriaLogs
+            type: victoriametrics-logs-datasource
+            access: proxy
+            isDefault: false
+            editable: false
+            url: http://victorialogs-victoria-logs-single-server.victorialogs.svc.cluster.local:9428
 
     # Dashboard seed (Phase C): ONE file-provisioned VictoriaMetrics
     # overview. Provider `default` serves /var/lib/grafana/dashboards/

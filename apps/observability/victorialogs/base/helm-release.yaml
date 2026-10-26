@@ -1,0 +1,39 @@
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: victorialogs
+  namespace: victorialogs
+spec:
+  targetNamespace: victorialogs
+  interval: 1h
+  chartRef:
+    kind: OCIRepository
+    name: victoria-logs-single-oci-chart
+    namespace: flux-system
+
+  # -- Helm Values (victoria-logs-single 0.13.9) --
+  values:
+    server:
+      # 7d retention (S1). Chart units h/d/w/y, minimum 24h.
+      retentionPeriod: 7d
+      persistentVolume:
+        enabled: true
+        accessModes:
+          - ReadWriteOnce
+        storageClassName: longhorn-strict-local
+        size: 10Gi
+      service:
+        labels:
+          # Blackbox probe lane (observability/probe.yaml) selects the
+          # Service by this label (ntfy mold).
+          athanor.io/probe: blackbox
+      # Tier Mediano (docs/conventions/hardware-limits.md: DB pequeña).
+      resources:
+        requests:
+          cpu: 500m
+          memory: 512Mi
+        limits:
+          cpu: 1000m
+          memory: 1024Mi
+      # No auth: single-node, cluster-local ingest (CNP-gated). No
+      # security/ directory until creds are needed (S1).

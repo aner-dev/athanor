@@ -30,6 +30,8 @@ resources:
   # Stub (renders empty):
   # - ./quartz-website/production/ # not-adopted stub (resources: [])
   - ./observability/grafana/production/
+  - ./observability/victorialogs/production/ # feat/victorialogs T5: single-node log engine (VL 0.13.9)
+  - ./observability/otel-collector/production/ # feat/victorialogs T5: agent DaemonSet (filelog->VL, OTLP->vmsingle)
   # Empty dirs, no manifests at all:
   # - ./kubeshark/production/ # TODO: empty dir, nothing to reference
   # - ./n8n/production/ # TODO: empty dir, nothing to reference

@@ -1,0 +1,55 @@
+#!/usr/bin/env bash
+# url-to-agent — hand the current tab's URL to the next gentle-shell/OpenCode agent session.
+#
+# FALLBACK CONTRACT (no idiomatic queue mechanism exists in ~/.gentle-shell/agent/
+# as of 2026-10-26: agents/ holds role definitions, chains/ holds workflow chains,
+# extensions/ holds usage tracking — none consume queued input). Until gentle-shell
+# ships a designed handoff, this appends one line per URL to:
+#
+#     ~/.gentle-shell/agent/queue/web-analysis.txt
+#     <URL>\t<ISO-8601 UTC timestamp>
+#
+# The NEXT OpenCode session starts by reading that file (top line = oldest).
+#
+# qutebrowser env: QUTE_URL (current tab URL), QUTE_FIFO (optional message file).
+# Without QUTE_URL, the first CLI argument is used (testing/standalone use).
+set -u
+
+QUEUE_DIR="${HOME}/.gentle-shell/agent/queue"
+QUEUE_FILE="${QUEUE_DIR}/web-analysis.txt"
+
+emit_json_error() {
+    printf '{"error": "%s"}\n' "$2"
+}
+
+resolve_url() {
+    if [[ -n "${QUTE_URL:-}" ]]; then
+        printf '%s' "$QUTE_URL"
+    elif [[ $# -ge 1 ]]; then
+        printf '%s' "$1"
+    else
+        printf ''
+    fi
+}
+
+url="$(resolve_url "$@")"
+if [[ -z "$url" ]]; then
+    if [[ -n "${QUTE_FIFO:-}" ]]; then
+        printf 'message-error url-to-agent: QUTE_URL is not set; run this from qutebrowser\n' >> "$QUTE_FIFO"
+    else
+        emit_json_error null "QUTE_URL is not set and no URL argument given"
+    fi
+    exit 1
+fi
+
+mkdir -p -- "$QUEUE_DIR"
+stamp="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+printf '%s\t%s\n' "$url" "$stamp" >> "$QUEUE_FILE"
+
+msg="url-to-agent: queued $url -> web-analysis.txt"
+if [[ -n "${QUTE_FIFO:-}" ]]; then
+    printf 'message-info %s\n' "$msg" >> "$QUTE_FIFO"
+else
+    printf '%s\n' "$msg"
+fi
+exit 0

@@ -1,0 +1,159 @@
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: otel-collector
+  namespace: otel-collector
+spec:
+  targetNamespace: otel-collector
+  interval: 1h
+  chart:
+    spec:
+      chart: opentelemetry-collector
+      # Pinned 2026-10-26 (T1). App 0.163.2.
+      version: "0.177.0"
+      sourceRef:
+        kind: HelmRepository
+        name: open-telemetry
+        namespace: flux-system
+
+  # -- Helm Values (opentelemetry-collector 0.177.0, vanilla contrib) --
+  values:
+    mode: daemonset
+    # S2: vanilla contrib (Alloy rejected). Chart 0.177.0 requires
+    # image.repository explicitly (UPGRADING.md); tag defaults to appVersion.
+    image:
+      repository: otel/opentelemetry-collector-contrib
+      tag: "0.163.2"
+    # filelog host mounts for the logs pipeline (S2 shipper role).
+    presets:
+      logsCollection:
+        enabled: true
+        includeCollectorLogs: false
+    # Receivers not in our pipelines stay off the pod (no listeners).
+    # metrics port enabled (named `metrics`) for the VMPodScrape lane:
+    # the VM schema requires a string port, not a number (L1).
+    ports:
+      metrics:
+        enabled: true
+      jaeger-compact:
+        enabled: false
+      jaeger-thrift:
+        enabled: false
+      jaeger-grpc:
+        enabled: false
+      zipkin:
+        enabled: false
+    # k8sattributes needs API reads (pods/namespaces/replicasets).
+    clusterRole:
+      create: true
+      rules:
+        - apiGroups: [""]
+          resources: ["pods", "namespaces"]
+          verbs: ["get", "list", "watch"]
+        - apiGroups: ["apps"]
+          resources: ["replicasets"]
+          verbs: ["get", "list", "watch"]
+    # Tier Pequeño (docs/conventions/hardware-limits.md: agent per nodo).
+    resources:
+      requests:
+        cpu: 200m
+        memory: 256Mi
+      limits:
+        cpu: 500m
+        memory: 512Mi
+    config:
+      # NOTE: the chart deep-merges this over its default config, so the
+      # stock jaeger/zipkin/prometheus receivers + traces->debug pipeline
+      # stay in the rendered ConfigMap (verified via helm template). They are
+      # unreferenced by our pipelines, their ports are disabled below, and
+      # the CNP only admits 4317/4318 ingress: unreachable and idle. Traces
+      # land with the gateway feature (S2); nothing sends traces today.
+      receivers:
+        otlp:
+          protocols:
+            grpc:
+              endpoint: ${env:MY_POD_IP}:4317
+            http:
+              endpoint: ${env:MY_POD_IP}:4318
+        filelog:
+          include:
+            - /var/log/pods/*/*/*.log
+          exclude:
+            - /var/log/pods/otel-collector_otel-collector-opentelemetry-collector*_*/*/opentelemetry-collector/*.log
+          start_at: end
+          include_file_name: false
+          include_file_path: true
+          retry_on_failure:
+            enabled: true
+          operators:
+            - type: container
+              id: container-parser
+              max_log_size: 102400
+      processors:
+        memory_limiter:
+          check_interval: 5s
+          limit_percentage: 80
+          spike_limit_percentage: 25
+        k8sattributes:
+          passthrough: false
+          pod_association:
+            - sources:
+                - from: connection
+                  name: ip
+          extract:
+            metadata:
+              - k8s.namespace.name
+              - k8s.deployment.name
+              - k8s.statefulset.name
+              - k8s.daemonset.name
+              - k8s.pod.name
+        # S2: every shipped log carries mandatory `app` + `namespace`
+        # resource attributes (workload-first, pod-name fallback).
+        transform/app:
+          log_statements:
+            - context: resource
+              statements:
+                - set(attributes["namespace"], attributes["k8s.namespace.name"])
+                - set(attributes["app"], attributes["k8s.deployment.name"]) where attributes["k8s.deployment.name"] != nil
+                - set(attributes["app"], attributes["k8s.statefulset.name"]) where attributes["app"] == nil and attributes["k8s.statefulset.name"] != nil
+                - set(attributes["app"], attributes["k8s.daemonset.name"]) where attributes["app"] == nil and attributes["k8s.daemonset.name"] != nil
+                - set(attributes["app"], attributes["k8s.pod.name"]) where attributes["app"] == nil
+        batch: {}
+      exporters:
+        otlphttp/victorialogs:
+          endpoint: http://victorialogs-victoria-logs-single-server.victorialogs.svc.cluster.local:9428/insert/opentelemetry/v1/logs
+          retry_on_failure:
+            enabled: true
+        otlphttp/vmsingle:
+          endpoint: http://vmsingle-athanor-metrics-db.victoriametrics.svc.cluster.local:8428/opentelemetry/api/v1/push
+          retry_on_failure:
+            enabled: true
+      extensions:
+        health_check:
+          endpoint: ${env:MY_POD_IP}:13133
+      service:
+        extensions:
+          - health_check
+        pipelines:
+          logs:
+            receivers:
+              - filelog
+              - otlp
+            processors:
+              - memory_limiter
+              - k8sattributes
+              - transform/app
+              - batch
+            exporters:
+              - otlphttp/victorialogs
+          metrics:
+            receivers:
+              - otlp
+            processors:
+              - memory_limiter
+              - batch
+            exporters:
+              - otlphttp/vmsingle
+        # No traces pipeline and NO gateway Deployment in this feature (S2):
+        # traces land with the traces feature. OTLP traces received before
+        # then are rejected by the receiver (nothing sends traces today).

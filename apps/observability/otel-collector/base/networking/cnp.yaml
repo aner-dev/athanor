@@ -1,0 +1,71 @@
+apiVersion: "cilium.io/v2"
+kind: CiliumNetworkPolicy
+metadata:
+  name: otel-collector-cnp
+  namespace: otel-collector
+spec:
+  description: "Enforce zero-trust ingress and egress isolation for the OTel collector agent DaemonSet"
+  # Chart pod label verified via `helm template ... --set mode=daemonset`
+  # (T3): DaemonSet pods carry app.kubernetes.io/name=opentelemetry-collector.
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: "opentelemetry-collector"
+  ingress:
+    # 1. OTLP intake (gRPC :4317, HTTP :4318) from any cluster workload.
+    # Agent purpose lane: senders are every present and future workload,
+    # so the peer is the cluster entity, ports pinned (no per-sender lane
+    # that rots on every new app).
+    - fromEntities:
+        - cluster
+      toPorts:
+        - ports:
+            - port: "4317"
+              protocol: TCP
+            - port: "4318"
+              protocol: TCP
+    # 2. Metrics scrape ingress is DELIBERATELY NOT declared here: the
+    # cluster-wide ccnp-metrics-target-ingress already allows the scrape
+    # plane into every metrics target (ntfy mold).
+  egress:
+    # 1. DNS Resolution via CoreDNS (ADR-061 row 1 short form).
+    - toEndpoints:
+        - matchLabels:
+            k8s-app: "kube-dns"
+            k8s:io.kubernetes.pod.namespace: "kube-system"
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: UDP
+            - port: "53"
+              protocol: TCP
+    # 2. Kubernetes API for k8sattributes (pod association + metadata
+    # extraction). toEntities kube-apiserver precedent: cilium base CNP.
+    - toEntities:
+        - kube-apiserver
+      toPorts:
+        - ports:
+            - port: "6443"
+              protocol: TCP
+            - port: "443"
+              protocol: TCP
+    # 3. Logs export to VictoriaLogs :9428 (victorialogs-side ingress half
+    # is the log-ingest lane in victorialogs-cnp).
+    - toEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: "victoria-logs-single"
+            k8s:io.kubernetes.pod.namespace: "victorialogs"
+      toPorts:
+        - ports:
+            - port: "9428"
+              protocol: TCP
+    # 4. Metrics export to vmsingle :8428 (victoriametrics-side ingress
+    # half already exists: cnp-victoriametrics-pipeline allows
+    # observability-zone clients on :8428 — same shape as the grafana lane).
+    - toEndpoints:
+        - matchLabels:
+            app.kubernetes.io/instance: "athanor-metrics-db"
+            k8s:io.kubernetes.pod.namespace: "victoriametrics"
+      toPorts:
+        - ports:
+            - port: "8428"
+              protocol: TCP

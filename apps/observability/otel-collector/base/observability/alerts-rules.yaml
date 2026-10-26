@@ -1,0 +1,35 @@
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMRule
+metadata:
+  name: otel-collector-rules
+  namespace: otel-collector
+  labels:
+    app.kubernetes.io/name: otel-collector
+    athanor.io/rule: "true"
+spec:
+  groups:
+    - name: otel-collector.alerts
+      interval: 30s
+      labels:
+        alertgroup: apps
+      rules:
+        # Collector Agent Reachability (internal telemetry self-scrape)
+        - alert: OtelCollectorDown
+          expr: |
+            up{job="otel-collector"} == 0
+          for: 2m
+          labels:
+            severity: critical
+          annotations:
+            summary: "OTel collector agent is unreachable"
+            description: "OTel collector agent instance {{ $labels.instance }} has been unresponsive for more than 2 minutes."
+        # Export queue pressure: logs not reaching VictoriaLogs
+        - alert: OtelCollectorExportFailed
+          expr: |
+            sum by (instance) (rate(otelcol_exporter_send_failed_log_records{exporter="otlphttp/victorialogs"}[5m])) > 0
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: "OTel collector failing to export logs to VictoriaLogs"
+            description: "Instance {{ $labels.instance }} failed log exports for more than 5 minutes."

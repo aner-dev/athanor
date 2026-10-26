@@ -45,7 +45,7 @@ The user studies sites like `openwallet.sh` to clone their visuals. Today that m
 
 ## Tasks
 
-- [ ] **T1 — env-install**: `uv tool install wappalyzer-python3@0.0.11`; `npm i -g skillui` (prefix `~/.local` already set in `~/.npmrc` — matches the user's 2026-10-14 migration of npm tools out of mise; if version needed later, record actual installed version here). Verify: `python -c "from Wappalyzer import analyze"` (or `uv tool` shim runs), `skillui --help` prints usage. Record exact versions in this doc. 💡 Never use `update=True` with wappalyzer-python3: breaks script-based detection silently (old-schema engine).
+- [x] **T1 — env-install**: `uv tool install wappalyzer-python3@0.0.11`; `npm i -g skillui` (prefix `~/.local` already set in `~/.npmrc` — matches the user's 2026-10-14 migration of npm tools out of mise; if version needed later, record actual installed version here). Verify: `python -c "from Wappalyzer import analyze"` (or `uv tool` shim runs), `skillui --help` prints usage. Record exact versions in this doc. 💡 Never use `update=True` with wappalyzer-python3: breaks script-based detection silently (old-schema engine).
 - [ ] **T2 — repo scripts**: create `src/browser-analysis/` with: `detect-stack` (bash/py wrapper → JSON stack report for a URL), `userscripts/webstack` (qutebrowser wrapper: reads `QUTE_URL`/`QUTE_HTML`, calls `detect-stack`, writes result back via `QUTE_FIFO` as `message-info`; zsh/bash-safe per repo conventions), `README.md` (usage, contract, outputs). Functional checks: run wrapper with `QUTE_URL` set against a local fixture HTML; JSON parses. **Work-unit commit #1** (with this task doc as first commit of the branch).
 - [ ] **T3 — qute wiring**: symlink or copy `userscripts/webstack` → `~/.local/share/qutebrowser/userscripts/webstack` (chmod +x); add `config.bind("wa", "spawn --userscript webstack")` to `~/.config/qutebrowser/config.py` (precedent: existing `ss` bind). Verify with simulated env: `QOTE_URL` typo-proof check — correct vars are `QUTE_URL`, `QUTE_FIFO`, `QUTE_HTML`. No repo change → no commit; record verification.
 - [ ] **T4 — agent bridge**: (a) explore `~/.gentle-shell/agent/` (`agents/`, `chains/`, `extensions/`) to find the idiomatic way to hand a URL to a future agent session; (b) implement `src/browser-analysis/url-to-agent` writing to the chosen mechanism, **fallback contract if none found**: append `URL\t<timestamp>` to `~/.gentle-shell/agent/queue/web-analysis.txt`, and document that the next OpenCode session starts by reading that file; (c) document the contract in `README.md`. Optionally a second bind `wA` → `spawn --userscript url-to-agent`. **Work-unit commit #2**.
@@ -69,3 +69,10 @@ The user studies sites like `openwallet.sh` to clone their visuals. Today that m
 ## Progress log
 
 - (execution session: append per-task outcomes + commit SHAs here)
+
+### T1 — env-install (2026-10-26)
+
+- `skillui`: **1.3.4** installed via `npm i -g skillui` (263 packages, prefix `~/.local` per `~/.npmrc`). `skillui --help` OK; `--version` → 1.3.4.
+- `wappalyzer-python3`: **0.0.11** — `uv tool install` FAILED by design: package provides no console script (`No executables are provided by package; removing tool`). It is a library. **Fallback used (equivalent install, same pin): `uv run --with 'wappalyzer-python3==0.0.11' --no-project`** — uv-managed ephemeral+cached env, nothing system-wide. Import verified: `import Wappalyzer` OK.
+- Verified API surface (for `detect-stack` writer): `from Wappalyzer import Wappalyzer, WebPage`; `Wappalyzer.latest()`; `WebPage.new_from_url(url)`; `wappalyzer.analyze_with_versions_and_categories(webpage)`. Module warns `SyntaxWarning: invalid escape sequence '\*'` on import — harmless upstream noise.
+- Note for T5: skillui `--url` + `--out` confirmed available in 1.3.4; `--mode ultra` exists but is NOT authorized.

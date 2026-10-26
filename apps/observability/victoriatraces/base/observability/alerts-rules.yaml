@@ -13,13 +13,15 @@ spec:
       labels:
         alertgroup: apps
       rules:
-        # VictoriaTraces Application Reachability
+        # VictoriaTraces Application Reachability (C1: absent arm + static job label
+        # so the rule fires when the target disappears).
         - alert: VictoriaTracesDown
           expr: |
-            up{job="victoriatraces"} == 0
+            up{job="victoriatraces"} == 0 or absent(up{job="victoriatraces"})
           for: 2m
           labels:
             severity: critical
+            job: "victoriatraces"
           annotations:
             summary: "VictoriaTraces service is unreachable"
             description: "VictoriaTraces instance {{ $labels.instance }} has been unresponsive for more than 2 minutes."

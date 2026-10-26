@@ -40,7 +40,10 @@ spec:
         containers:
           app:
             image:
-              repository: registry.athanor.local/athanor/portfolio-site
+              # Interim host while the gateway L7 is down (ci-runner-images.md):
+              # same backing store as canonical, digest is the identity.
+              # Revert to registry.athanor.local once the gateway heals.
+              repository: forgejo.athanor.local:9443/athanor/portfolio-site
               tag: "0.1.0"
               # Pinned 2026-10-26: pushed via forgejo.athanor.local:9443
               # (passthrough lane; same store — digest is the identity).

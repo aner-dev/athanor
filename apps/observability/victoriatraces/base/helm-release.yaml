@@ -1,0 +1,50 @@
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: victoriatraces
+  namespace: victoriatraces
+spec:
+  targetNamespace: victoriatraces
+  interval: 1h
+  chartRef:
+    kind: OCIRepository
+    name: victoriatraces-oci-chart
+    namespace: flux-system
+
+  # -- Helm Values (victoria-traces-single 0.1.12) --
+  values:
+    server:
+      # Avoid doubled names: without this the StatefulSet/Service render as
+      # `<release>-vt-single-server` (live helm template 2026-10-26:
+      # `vt-vt-single-server`). With it, both are exactly `victoriatraces`.
+      # Pod/Service selector labels (`app.kubernetes.io/name: vt-single`)
+      # come from nameOverride and are UNAFFECTED — the CNP endpointSelector
+      # and VMServiceScrape/VMProbe selectors keep reading `vt-single`.
+      fullnameOverride: victoriatraces
+
+      # S1 retention: BOTH caps, never the percent-cap alongside.
+      # -retentionPeriod=7d AND -retention.maxDiskSpaceUsageBytes=10GiB
+      # (helm template verified both args render, 2026-10-26).
+      retentionPeriod: "7d"
+      retentionDiskSpaceUsage: "10GiB"
+
+      # Chart-managed PVC (no externally-managed claim: the chart creates its
+      # own volumeClaimTemplate, so base/storage/ deliberately does not exist).
+      persistentVolume:
+        enabled: true
+        storageClassName: longhorn-strict-local
+        size: 10Gi
+
+      # Service carries the blackbox-probe label (ntfy mold): the VMProbe
+      # targets Services with athanor.io/probe=blackbox, and the packet lands
+      # on the pod (headless service -> pod endpoints, single replica).
+      service:
+        labels:
+          athanor.io/probe: blackbox
+
+      resources:
+        requests:
+          cpu: 100m
+          memory: 256Mi
+        limits:
+          memory: 1Gi

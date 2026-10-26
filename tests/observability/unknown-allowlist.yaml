@@ -192,3 +192,9 @@ entries:
     reason: "the chart owns the Service; the repo sees values, not the rendered object. Template verification 2026-10-26 (helm template victoria-logs-single 0.13.9): victorialogs-victoria-logs-single-server publishes port http (:9428), which the scrape asks for"
     owner: aner
     expires: 2026-12-31
+  - id: victoriatraces-victoriatraces-scrape
+    target: serviceScrape/victoriatraces/victoriatraces-scrape
+    chart: chart:victoriatraces
+    reason: "the chart owns the Service; the repo sees values, not the rendered object. Template verification 2026-10-26 (helm template victoria-traces-single 0.1.12): vt-vt-single-server carries app.kubernetes.io/name vt-single and publishes port http (:10428), which the scrape asks for"
+    owner: aner
+    expires: 2026-12-31

@@ -1,0 +1,71 @@
+# Feature: web-analysis-tooling
+
+**Status:** ready-to-execute (fresh session handoff — this session was research-only + planning)
+**Created:** 2026-10-26
+**Execution session:** start a NEW session in this repo; resume by reading this file + Engram topic `odd/web-analysis-tooling/tasks`.
+
+## Objective
+
+Give the gentle-shell/OpenCode agent a one-command flow, driven from qutebrowser (and optionally Zen), that takes a URL and returns (a) the site's technology stack and (b) its design tokens (colors, typography, spacing, animations) — to replicate the aesthetics of reference sites like `openwallet.sh` in the user's portfolio.
+
+## Problem / Why
+
+The user studies sites like `openwallet.sh` to clone their visuals. Today that means manual DevTools digging. Research (this session, see Engram obs 1150) concluded:
+
+- **CLI-first wins**: stack detection via `wappalyzer-python3`, design tokens via `skillui` — both agentic-ready (JSON/SKILL.md outputs), no browser extension required.
+- Browser extensions (Wappalyzer, DevScope) are the **second-class fallback**; Zen Compact Mode install bug makes them extra friction.
+- qutebrowser userscripts expose `QUTE_URL` / `QUTE_HTML` / `QUTE_FIFO` — native bridge from browser to CLI.
+
+## Authorized scope (explicitly granted by user, 2026-10-26)
+
+- **Installs outside the repo:** `uv tool install wappalyzer-python3@0.0.11`; `npm i -g skillui` (npm prefix already `~/.local` per `~/.npmrc`, same pattern as the #495 gentle-pi/pi migration — NOT a mise `npm:` pin; mise pins caused lag/rebind issues before). `whatweb` (apt) and `playwright` are **deferred, not authorized yet**.
+- **Writes outside the repo:** `~/.local/share/qutebrowser/userscripts/`, `~/.config/qutebrowser/config.py` (one bind line).
+- **Validation against production site `openwallet.sh`:** granted (passive GET-style scans only: skillui default mode = HTTP+CSS static, wappalyzer-python3 = single fetch. Aggressive modes (-a3/4, ultra+w/ crawl breadth) NOT pre-authorized).
+- **First-party scripts live in this repo** under the governed lane `src/` (ADR-074; Flux never references it). Default decision — alternative (user's personal configs repo) may be chosen at T2 start by the user, flip cost is one `mv`.
+
+## Constraints
+
+- Repo rules: feature branch in a worktree (`wt switch -c feat/web-analysis-tooling --base forgejo/main`) — authorized by user for the execution session. Never commit on `main`. Conventional commits, no AI attribution.
+- Base gate: run `scripts/check-base-integrity.sh --base forgejo/main --all` before push.
+- rust-first CLI convention (`rg`/`fd`/`sd`) applies to shell scripts here: no `grep -r` inside wrappers.
+- No secrets, no SOPS surface touched. Scripts must not print env/credentials.
+- TDD mode: **not resolvable from repo config for shell/CLI glue** — record source as "none found"; use functional checks per task (exit codes + JSON parse), not no-checks. If a Go/python test infra is trivially reusable, add unit tests only for `detect-stack` parsing logic.
+- Delivery strategy: `ask-on-risk` (default). Forecast: ~200 authored lines (3–4 small scripts + README + one config line) — well under 400, expect **single PR**.
+
+## Route declarations (delegation evidence)
+
+| Task | Route | Trigger evidence |
+|---|---|---|
+| T1 env-install | inline | no repo files touched; pure environment mutation |
+| T2 repo scripts | **delegated-direct (one bounded writer)** | 2+ non-trivial files (wrapper + userscript + README) → mandatory writer trigger |
+| T3 qute wiring | inline | one config line + one symlink, mechanical |
+| T4 agent bridge | delegated (one narrow exploration) then small inline impl | gentle-shell runtime (`~/.gentle-shell/agent/`) is an unknown region → mapping trigger |
+| T5 validation | inline | recall/status + one run per tool |
+| T6 close-out | inline/manual | PR readiness, new review session |
+
+## Tasks
+
+- [ ] **T1 — env-install**: `uv tool install wappalyzer-python3@0.0.11`; `npm i -g skillui` (prefix `~/.local` already set in `~/.npmrc` — matches the user's 2026-10-14 migration of npm tools out of mise; if version needed later, record actual installed version here). Verify: `python -c "from Wappalyzer import analyze"` (or `uv tool` shim runs), `skillui --help` prints usage. Record exact versions in this doc. 💡 Never use `update=True` with wappalyzer-python3: breaks script-based detection silently (old-schema engine).
+- [ ] **T2 — repo scripts**: create `src/browser-analysis/` with: `detect-stack` (bash/py wrapper → JSON stack report for a URL), `userscripts/webstack` (qutebrowser wrapper: reads `QUTE_URL`/`QUTE_HTML`, calls `detect-stack`, writes result back via `QUTE_FIFO` as `message-info`; zsh/bash-safe per repo conventions), `README.md` (usage, contract, outputs). Functional checks: run wrapper with `QUTE_URL` set against a local fixture HTML; JSON parses. **Work-unit commit #1** (with this task doc as first commit of the branch).
+- [ ] **T3 — qute wiring**: symlink or copy `userscripts/webstack` → `~/.local/share/qutebrowser/userscripts/webstack` (chmod +x); add `config.bind("wa", "spawn --userscript webstack")` to `~/.config/qutebrowser/config.py` (precedent: existing `ss` bind). Verify with simulated env: `QOTE_URL` typo-proof check — correct vars are `QUTE_URL`, `QUTE_FIFO`, `QUTE_HTML`. No repo change → no commit; record verification.
+- [ ] **T4 — agent bridge**: (a) explore `~/.gentle-shell/agent/` (`agents/`, `chains/`, `extensions/`) to find the idiomatic way to hand a URL to a future agent session; (b) implement `src/browser-analysis/url-to-agent` writing to the chosen mechanism, **fallback contract if none found**: append `URL\t<timestamp>` to `~/.gentle-shell/agent/queue/web-analysis.txt`, and document that the next OpenCode session starts by reading that file; (c) document the contract in `README.md`. Optionally a second bind `wA` → `spawn --userscript url-to-agent`. **Work-unit commit #2**.
+- [ ] **T5 — validation vs openwallet.sh**: run `detect-stack https://openwallet.sh` and `skillui --url https://openwallet.sh --out ~/workspaces/portfolio/research/openwallet` (default mode only; if `--out` parent doesn't exist, use `/tmp/opencode/openwallet` and relay). Record in this doc: detected stack + top color/font tokens (summary only). Decision point (user): if the site relies on scroll-driven animation, propose `--mode ultra` (requires Playwright install — separate authorization). **Work-unit commit #3** if any doc updates land in repo.
+- [ ] **T6 — close-out**: run `scripts/check-base-integrity.sh --base forgejo/main --all`; push branch to forgejo; host PR readiness **in a fresh review session** (never the ODD execution session) via `tea` PR against `forgejo/main`. Report slices: which commits each PR holds.
+
+## Acceptance criteria
+
+1. From qutebrowser pressing `wa` on any tab prints the site's stack (≥ core signals: framework/bundler/host) as a qutebrowser message.
+2. `skillui <url>` produces `tokens/colors.json`, `typography.json`, `DESIGN.md` for the same URL.
+3. One command exists that hands the current URL to the agent bridge (T4 contract + fallback documented).
+4. All three behaviors recorded as evidence (command + output snippet) in this doc.
+5. Zero repo files under GitOps (`apps/`, `clusters/`, `infrastructure/`) touched.
+
+## Open decisions (non-blocking)
+
+- skillui `--mode ultra` + Playwright: deferred, requires future authorization (heavy install).
+- Zen extensions (Wappalyzer/DevScope): out of scope (fallback path); installing them is UI-click work the user may do independently — remember Compact Mode toggle workaround if install fails.
+- Scripts repo location: `src/browser-analysis/` (default) vs personal configs repo — user may flip at T2 start.
+
+## Progress log
+
+- (execution session: append per-task outcomes + commit SHAs here)

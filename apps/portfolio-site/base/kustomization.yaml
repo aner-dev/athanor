@@ -5,6 +5,7 @@ kind: Kustomization
 resources:
   - namespace.yaml
   - helm-release.yaml
+  - externalsecret-registry.yaml
   - networking/
 
 # ADR-045: labels live ONLY here, never on the manifests above.

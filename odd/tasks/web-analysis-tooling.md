@@ -50,7 +50,7 @@ The user studies sites like `openwallet.sh` to clone their visuals. Today that m
 - [x] **T3 — qute wiring**: symlink or copy `userscripts/webstack` → `~/.local/share/qutebrowser/userscripts/webstack` (chmod +x); add `config.bind("wa", "spawn --userscript webstack")` to `~/.config/qutebrowser/config.py` (precedent: existing `ss` bind). Verify with simulated env: `QOTE_URL` typo-proof check — correct vars are `QUTE_URL`, `QUTE_FIFO`, `QUTE_HTML`. No repo change → no commit; record verification.
 - [x] **T4 — agent bridge**: (a) explore `~/.gentle-shell/agent/` (`agents/`, `chains/`, `extensions/`) to find the idiomatic way to hand a URL to a future agent session; (b) implement `src/browser-analysis/url-to-agent` writing to the chosen mechanism, **fallback contract if none found**: append `URL\t<timestamp>` to `~/.gentle-shell/agent/queue/web-analysis.txt`, and document that the next OpenCode session starts by reading that file; (c) document the contract in `README.md`. Optionally a second bind `wA` → `spawn --userscript url-to-agent`. **Work-unit commit #2**.
 - [x] **T5 — validation vs openwallet.sh**: run `detect-stack https://openwallet.sh` and `skillui --url https://openwallet.sh --out ~/workspaces/portfolio/research/openwallet` (default mode only; if `--out` parent doesn't exist, use `/tmp/opencode/openwallet` and relay). Record in this doc: detected stack + top color/font tokens (summary only). Decision point (user): if the site relies on scroll-driven animation, propose `--mode ultra` (requires Playwright install — separate authorization). **Work-unit commit #3** if any doc updates land in repo.
-- [ ] **T6 — close-out**: run `scripts/check-base-integrity.sh --base forgejo/main --all`; push branch to forgejo; host PR readiness **in a fresh review session** (never the ODD execution session) via `tea` PR against `forgejo/main`. Report slices: which commits each PR holds.
+- [x] **T6 — close-out**: run `scripts/check-base-integrity.sh --base forgejo/main --all`; push branch to forgejo; host PR readiness **in a fresh review session** (never the ODD execution session) via `tea` PR against `forgejo/main`. Report slices: which commits each PR holds.
 
 ## Acceptance criteria
 
@@ -104,3 +104,11 @@ The user studies sites like `openwallet.sh` to clone their visuals. Today that m
 - Stack + design-token summary: **stack** Vercel + Cloudflare; **theme** dark terminal-aesthetic: bg `#2b2b2b`, cards `#000`, muted `#6a6a6a`, accent cyan `#00b8db`/`#0092b8`, success mint `#00d492`/`#009966`, danger `#fb2c36`; **typography** Inter headings 56/49/48px w700, Inter 15px body, JetBrains Mono 14px code; full palette + CSS-variable tokens in `/tmp/opencode/openwallet/openwallet-design/DESIGN.md`.
 - Note: the design folder surfaced as the discoverable `openwallet-design` skill in the runtime; verified skillui wrote ONLY under `/tmp/opencode` (no writes to user config/skill dirs).
 - **Decision point NOT triggered:** no evidence of scroll-driven animation reliance in static analysis; `--mode ultra` + Playwright remains deferred (not requested).
+
+### T6 — close-out (2026-10-26)
+
+- `scripts/check-base-integrity.sh --base forgejo/main --all`: PASS (ancestry fork point 2933c45a; tree-drift clean; 5 ahead / 0 behind, no file overlap with base — low conflict risk). `docs/adr/` untouched → ADR check n/a.
+- Pushed `feat/web-analysis-tooling` → forgejo (canonical; no other remote touched). **Branch push ends the ODD execution session's scope.**
+- **PR slices (single PR, 5 commits):** 84808ba7 (task doc, first commit), f691c50d (T1 outcomes), f146550e (T2 scripts, 228 lines), e799495d (T4 url-to-agent bridge), 50a66d06 (T3/T5 outcomes). Authored total ≈ 330 lines — single PR, no chain needed.
+- Delivery strategy recorded: `ask-on-risk` → forecast under 400 → single PR. PR readiness review happens in a FRESH session via `tea` against `forgejo/main` (never this ODD session).
+- Compare URL (reported by forgejo): https://forgejo.athanor.local:9443/forgejo_admin/athanor/compare/main...feat/web-analysis-tooling

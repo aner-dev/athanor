@@ -4,9 +4,10 @@
 hiring signal. Three layers: a static content site (Zola) reconciled by Flux, an
 operability layer whose monitoring does NOT share fate with the cluster, and one small
 read-only FastAPI service as an operated subject.
-**Hostname:** `portfolio.athanor.dedyn.io` — a record inside the existing `athanor.dedyn.io`
-zone, covered by the existing `*.athanor.dedyn.io` wildcard certificate. Zero cost path,
-decided 2026-10-17 (see L7).
+**Hostname:** `portfolio.athanor.fyi` — a record inside the owned `athanor.fyi` zone
+(deSEC, NS delegated and resolving, verified 2026-10-25 — see L13). Covered by the
+`*.athanor.fyi` wildcard once `certificate-public.yaml` migrates. Retires the L7 `dedyn.io`
+zero-cost path: the account holds no dedyn zone.
 **Branch:** `feat/portfolio-site`. Worktree is created by the human (agents never run
 `wt`/`git worktree`). This file must land on `main` before the worktree branches from it.
 **Language:** English for all site content (S11). The CV may be bilingual and is a separate
@@ -43,7 +44,7 @@ T1 stays inline (single-line fix + verification).
   labels, topology, IPs, or versions. Curated content only. The ADR/TIL corpus is content;
   operational detail around it is not. The concrete allow/deny list is produced in T2.
 - **S6 (`src/` lane contract, ADR-074).** Site source and the FastAPI service are
-  first-party apps: `src/<app>/` with nested `AGENTS.md`, `Dockerfile`, tests, operator
+  first-party apps: `src/<app>/` with nested `AGENTS.md`, `Containerfile`, tests, operator
   `README.md`, digest-pinned image in the Forgejo registry, declared `requests`/`limits`
   per `docs/conventions/hardware-limits.md`. Flux never references `src/`.
 - **S7 (governance).** ADR-007 (paths), ADR-026 (placement), ADR-045 (labels SSOT is
@@ -55,8 +56,7 @@ T1 stays inline (single-line fix + verification).
 - **S9 (content is specified before infrastructure).** Routes determine templates, templates
   determine theme. Content specification therefore precedes the site build (T2 before T3),
   not the other way around.
-- **S10 (honest positioning).** The author is a career-changer with ~6 months of professional
-  data-engineering experience and no professional DevOps/SRE tenure. The site must not imply
+- **S10 (honest positioning).** The author is a career-changer with ~9–12 months of programming experience (first role in data engineering, left completely for Kubernetes/homelab work — corrected 2026-10-26, was "~6 months data-engineering") and no professional DevOps/SRE tenure. The site must not imply
   otherwise. The claim is *demonstrable capability*, not seniority; the CV stays truthful.
   Inflation detected in an interview costs the opportunity outright.
 - **S11 (language: English).** Decided 2026-10-17 (L11). All site content is written in English,
@@ -72,14 +72,15 @@ T1 stays inline (single-line fix + verification).
   entirely until the CV artifact exists.
 - **OUT:** exposing Forgejo or Headscale publicly (rejected: no hiring upside, real attack
   surface); freelancing lead-gen features (pricing, booking, testimonials); CMS, DB-backed
-  editing, comments, cookie analytics; a paid custom domain (deferred, see L7).
+  editing, comments, cookie analytics. (`athanor.fyi` owned 2026-10-25, Porkbun — it is the
+  site zone directly, no migration; see L13.)
 
 ## Deployment Intent
 
 - Stateless? yes (no PVC, no backup; content is files baked into the image)
 - Data source? new-empty (ADR/TIL corpus is read from a build-time copy, not runtime state)
 - Canonical data? none (site: no datastore; status-api: sqlite read-only index rebuilt from repo content)
-- Exposure? external — `portfolio.athanor.dedyn.io`, public read-only
+- Exposure? external — `portfolio.athanor.fyi`, public read-only
 - Core intent (one line)? Public portfolio proving DevOps/SRE/Platform operability, self-hosted on the cluster, with monitoring deliberately deployed outside it.
 
 ## Information architecture
@@ -88,7 +89,7 @@ The route map is normative for T3/T9. It also states which page justifies which 
 
 | Route | Audience | Content | Source | Justifies |
 |---|---|---|---|---|
-| `/` | Recruiter (30s) | name, target role, 4 proof bullets **with numbers** (85 ADRs, 43 TILs, 10 apps, single node), CV CTA, availability, both funnels | synthesis | S8 |
+| `/` | Recruiter (30s) | name, target role, 4 proof bullets **with numbers** (live-counted at build — ADRs, TILs, apps, single node; 89/56/10 on 2026-10-26, never hardcoded), CV CTA, availability, both funnels | synthesis | S8 |
 | `/cv` | Recruiter | PDF + print-friendly HTML from one source — **DEFERRED**: lands only once the CV artifact exists, so it is not part of the first publishable cut (S12) | CV in YAML | — |
 | `/architecture` | Engineer | flagship case study: single-node constraint, 5 Flux layers, zero-trust Cilium, exposure model, secrets, storage + diagrams | ADRs | — |
 | `/decisions` | Engineer | the ADR corpus, navigable and searchable | curated ADRs + **T8 API** | T8 |
@@ -106,8 +107,8 @@ reasoning becomes visible to a reader instead of staying buried in an ADR.
 ## Tasks
 
 - [ ] **T1 — Unblock and verify the public path.** Route: inline. No public exposure is
-  verifiable until this lands. Sub-decisions are FIXED: hostname
-  `portfolio.athanor.dedyn.io`, zero-cost path, existing `*.athanor.dedyn.io` wildcard cert.
+  verifiable until this lands. Sub-decisions are FIXED (re-scoped L13 2026-10-25): hostname
+  `portfolio.athanor.fyi`, owned-zone path, `*.athanor.fyi` wildcard cert.
   (a) TLS secret mismatch — `infrastructure/controllers/core/networking/cilium/base/networking/gateways/external/gateway-external.yaml:45`
   references `athanor-external-wildcard-tls`, but
   `infrastructure/controllers/core/security/cert-manager/base/security/certificates/certificate-public.yaml:7`
@@ -116,10 +117,16 @@ reasoning becomes visible to a reader instead of staying buried in an ADR.
   (b) Confirm the external perimeter is closed — no namespace carries `athanor.io/gateway: external`
   and the Gateway's `allowedRoutes` uses a strict namespace Selector. Confirm this is the intended
   starting state before opening it in T4.
-  (c) Confirm `athanor.dedyn.io` is in the deSEC account. Evidence already in-repo:
-  `infrastructure/.../issuers/cluster-issuer-desec-io.yaml` selects `dnsZones: ["dedyn.io"]`
-  with a `desec-api-token` secret. Verify the zone exists rather than assuming.
-  (d) Add an `A` record `portfolio` inside that zone pointing at the public IP. The IP is
+  (c) Confirm `athanor.fyi` is in the deSEC account — DONE 2026-10-25: UI `domain management`
+  shows exactly it (1-1 of 1); `dig NS athanor.fyi` → `ns1.desec.io`/`ns2.desec.org`. API writes
+  BLOCKED same day: `GET /domains/` and record POST both 401 with both Vault props
+  (`api_token`, legacy `api-token`) — stored token invalid provider-side, needs human rotation
+  before any CLI write. In-repo note: the issuer file still selects `dnsZones: ["dedyn.io"]`
+  (owned by `desec-io-integration.md` U2) and the spec's `desec-api-token` name is stale
+  (actual: `cert-manager-secrets`, see `cluster-issuer-desec-io.yaml:17-22`).
+  (d) Add an `A` record `portfolio` inside `athanor.fyi` pointing at the public IP
+  (shell egress observed 45.239.62.110, UNCONFIRMED vs router WAN — see T1(e)). BLOCKED
+  2026-10-25 on the T1(c) 401 — retry the API POST after token rotation. The IP is
   dynamic — a DDNS updater is required and is part of this task, not an afterthought.
   (e) USER-EXECUTED, documented only: verify reachability from outside. Detect CGNAT by
   comparing the router WAN IP against an external IP lookup (100.64.0.0/10 or RFC1918 plus a
@@ -130,7 +137,7 @@ reasoning becomes visible to a reader instead of staying buried in an ADR.
   certificate; L2 render + L3 schema green; blockers closed with evidence or the residual gap
   written down explicitly.
 
-- [ ] **T2 — Content specification and curation rule.** Route: delegated (writer trigger).
+- [x] **T2 — Content specification and curation rule.** Route: delegated (writer trigger). CLOSED conditionally L15 (structure approved blanket, voice = author's granular pass).
   No page may be written before this closes (S9). Produces, as committed artifacts:
   (a) the route map above, frozen for T3; (b) an explicit **allow/deny list** for publishing
   from the ADR/TIL corpus — deny internal IPs, internal hostnames, topology, version pins,
@@ -143,10 +150,10 @@ reasoning becomes visible to a reader instead of staying buried in an ADR.
   (Lighthouse 100) as an acceptance criterion rather than a nice-to-have; (g) the **contact email
   vehicle** — it must NOT be a dynamic-DNS hostname (`*.dedyn.io` and free DDNS providers carry
   poor aggregate infrastructure reputation per threat-intel research), so use a managed provider
-  or registrar forwarding, with the mail path independent of the site's hosting IP; (h) the
+  or registrar forwarding, with the mail path independent of the site's hosting IP. Update 2026-10-25: `contact@athanor.fyi` forward to direct Proton exists; it dies on NS delegation to deSEC, so mail needs a post-delegation replan (recorded debt, not a T2 blocker); (h) the
   **identity consistency rule** — the public handle and the legal name must appear consistently
   across the site, LinkedIn and GitHub, because verification practice treats unexplained
-  mismatches as friction; (i) the **redaction enforcement mechanism** — decide WHERE the allow/deny
+  mismatches as friction. Decided 2026-10-25: printed identity is the real full name **Leandro Etcheverry**; dev handle `@aner`/`anerleon` (GitHub) shown alongside with explicit linkage on `/about`; `athanor` names the platform built, never the person (see identifier triad, L12); (i) the **redaction enforcement mechanism** — decide WHERE the allow/deny
   list is applied, and pick the design that cannot leak: the published corpus is materialized as a
   build-time subset and NOTHING downstream ever sees the full internal corpus. Concretely, T8's
   sqlite index must be built FROM the published subset so there is nothing to filter at runtime;
@@ -162,9 +169,9 @@ reasoning becomes visible to a reader instead of staying buried in an ADR.
   with an owner; contact email vehicle decided and recorded separate from the site host.
   **This is a gate: T3 does not start until T2 is closed.**
 
-- [ ] **T3 — `src/portfolio-site`: Zola source + image.** Route: delegated (writer trigger).
+- [x] **T3 — `src/portfolio-site`: Zola source + image.** Route: delegated (writer trigger). CLOSED (skeleton verified: local build green, podman rebuild green, no push). Chain boundary reached — see L16.
   Needs T2. Generator rationale: L3 + L6 (Zola over Hugo/Astro; sourced report
-  `docs/research/zola-evaluation.md`). Multi-stage Dockerfile with the Zola release binary
+  `docs/research/zola-evaluation.md`). Multi-stage Containerfile with the Zola release binary
   pinned by version or digest — Zola publishes no `latest` tag, so a floating tag is a silent
   failure mode. Theme selected BEFORE layout work. Content skeleton for the frozen route map,
   CV asset, `AGENTS.md`, operator `README.md`. Exercises the `src/` lane for the first time
@@ -177,10 +184,10 @@ reasoning becomes visible to a reader instead of staying buried in an ADR.
   `src/`; Zola version pinned.
   **Slice boundary: chain strategy must be chosen here.**
 
-- [ ] **T4 — `apps/portfolio-site`: deploy + external exposure.** Route: delegated. Load
+- [x] **T4 — `apps/portfolio-site`: deploy + external exposure.** Route: delegated. CLOSED in branch (L19); live checks (reconcile, HTTPS, inbound) post-merge. Load
   skills `helmrelease-baseline`, `namespace-contract`, `internal-app-exposure` (adapt for the
   external axis), `design-cilium-policy`. HelmRelease/Deployment + Service + HTTPRoute on the
-  external gateway for `portfolio.athanor.dedyn.io`; namespace gets
+  external gateway for `portfolio.athanor.fyi`; namespace gets
   `athanor.io/gateway: external`; CNP authored; labels only in the Kustomization (ADR-045).
   **Two designs this task owns that the first draft missed.** (1) *Artifact shared fate*: the
   Forgejo registry and the runners run on the SAME single node that serves the site, so losing the
@@ -231,7 +238,8 @@ reasoning becomes visible to a reader instead of staying buried in an ADR.
   `/projects`, `/cv`, `/colophon` per T2's specification and T2's deny list.
   Checks: every route in the map exists; link check green; every published ADR/TIL passes the
   T2 deny list; the 10-second test passes on a cold read; LinkedIn and GitHub profile point at
-  the site.
+  the site. `/projects` and `/architecture` carry curated, redacted screenshots (Grafana,
+  Hubble, Longhorn) instead of exposed UIs — decided 2026-10-25, no internal UI is ever published.
 
 - [ ] **T10 — Public-surface security review.** Route: delegated to `athanor-reviewer`
   (read-only). Adversarial pass over everything now reachable from the internet, against S3,
@@ -425,5 +433,18 @@ the delivery budget, a chain strategy is required before the T3 slice boundary.
   consistent and still be missing the decisions that determine whether it can be FINISHED. This
   audit was triggered by the user's challenge, not by our own process. A plan review should include
   a "what did we never decide" pass by default.
-- Next step: T1 (unblock and verify the public path), after the human creates the
-  `feat/portfolio-site` worktree. Chain strategy decision due at the T3 boundary.
+- **L12 — Owned domain, identity, hub, brand layer, skill gap (2026-10-25).** `athanor.fyi` purchased (Porkbun, $5.66 flat renewal, auto-renew + lock ON); zone created in deSEC, NS delegation to `ns1.desec.io`/`ns2.desec.org` propagating, DS loaded at Porkbun. First cut stays zero-cost on `dedyn.io` (S12 unchanged); migration is a T4 follow-up (record change + hostname + `dnsZones` + apex cert — pattern already proven by `certificate-public.yaml` apex+wildcard).
+  Identity closed (T2-h): **Leandro Etcheverry**, `@aner`/`anerleon` alongside with linkage, `athanor` = platform. Repo naming (corrected same-day — the repo is split-brained: GitHub `aner/homelab`, canonical Forgejo `forgejo_admin/athanor` per push/remote evidence): converge on `athanor` everywhere. Forgejo stays untouched (canonical; `clusters/athanor/sources/forgejo-git.yaml` + `flux-instance.yaml` point there); rename GitHub `homelab`→`athanor` (GitHub redirects web+git, cheap) and update the ~9 `aner/homelab` refs (NOTICE, ADR-031, conventions, tofu OIDC, codeberg sources); local `homelab.*` dir names are cosmetic. `homelab` remains the generic category word, not the name.
+  Hub (primary-link rule, S8): portfolio is the primary link everywhere — recruiter budget admits no extra hop; hub is a links page reached FROM the portfolio for the explorer, never a bare redirect. Hostname map (T4 follow-up): apex `athanor.fyi` hub; `portfolio.athanor.fyi` site; `cv.athanor.fyi` 302 to canonical `/cv` (single source); `/status` in-site plus raw prober JSON as fallback. `RequestRedirect` is spec-supported but first in-repo use (all `apps/**/route-*.yaml` are internal path-match, no `hostname:`) — minor risk owned by the follow-up.
+  Brand layer: alchemy (athanor = the furnace) is narrative, not components — theme the story (README, `/about`, `/colophon`), keep component names boring, no frontend project now (L8).
+  Skill gap found 2026-10-25: no skill authors external HTTPRoutes. `internal-app-exposure` is internal-only by contract (external explicitly out of scope); `workload-decision-review` has no route/URL/TLS decision gate. T4 currently adapts the internal skill for the external axis — propose an `external-app-exposure` skill (external gateway parentRefs, hostname, TLS/cert selection, `athanor.io/gateway: external` label, LB per ADR-050) before T4, via the skill-creator flow.
+  References: explore `mvodks87` (doc anchors), explore `mvodks8y` (redirect usage NOT-FOUND, apex+wildcard SUPPORTED); `onedr0p/home-ops` README + Gatus `status.turbo.ac` (kromgo badge pattern: public badges without exposing Prometheus — reusable for the repo README); status stack precedent is Gatus + kromgo, input to the T6 platform decision.
+- **L13 — Re-scope T1 to the owned zone (2026-10-25).** User evidence: "ya cree athanor.fyi en 'domain management', el DNS propagation ya fue succesful" (`dig NS athanor.fyi` → `ns1.desec.io`/`ns2.desec.org`); the account holds exactly one domain (1-1 of 1) — no dedyn zone exists and none can be created (new `.dedyn.io` registration suspended, L7), so the L7 zero-cost path is retired, superseding L7/L12 on this point. User: "confirmo el re-scope de T1. Si es el mas optimo" and "si podes hacer la creacion por cli API, hacelo. te autorizo a hacerlo." Agent execution same day: API reachable (401 unauthenticated as expected) but the stored Vault token is invalid — `GET /domains/` and record POST both 401 with both props (`api_token`, legacy `api-token`, ADR-095); validity established by effect only, no value printed. BLOCKER: human provider-side token rotation required before any CLI write (no agent path mints a token). `certificate-public.yaml` dnsNames migrated to the `athanor.fyi` pair in this branch; issuer `dnsZones` stays with `desec-io` U2. Shell-egress IP (45.239.62.110) UNCONFIRMED vs router WAN — T1(e) still human.
+- **L14 — T1(e) external proof deferred to T4 checks by user decision (2026-10-26).** Static mappings verified in the router UI (2 rules Enable, WAN `1_INTERNET_R_VID_100`, internal `.240`, external host any; `:80` TCP + 80–80/80–80; `:443` no protocol selector). Hairpin from LAN: `refused` on 80 and on TCP 443 — consistent with forward-live plus nothing listening pre-T4; router-originated RST not excluded, so encouraging but not proof. The external curl + AUP read stay human and ride with T4's `HTTPS reachable from outside` check instead of blocking review. User: "y si no puedo hacer esa prueba? podemos proseguir avanzando?" — answer yes, nothing closable is lost: the definitive inbound test needs a listener (T4) to be unambiguous anyway.
+- **L15 — Background correction + skeleton-first order + blanket T authorization (2026-10-26).** User verbatim: "no, ya no soy data engineer; data engineering fue mis primeros 9-12 meses en programacion, lo deje completamente por k8s y este homelab." S10 corrected accordingly (tenure rule unchanged). User verbatim: "las 'descripciones granulares' son el ultimo punto a refinar, primero quiero que construyas toda la infra y estructura 'grande' o 'pareto 80/20', una vez tenido ese 'esqueleto' yo me encargo de lo personal, granular y explicacion branching." Consequences: T2 closes on structure (a)(b)(d)–(j) approved; positioning voice stays author-owned (spec §4 facts corrected, final wording = author's granular pass); analytics "none" + indexing close under blanket approval (no objection raised). User verbatim: "Te autorizo a todos los T luego de eso, ejecutá." Blanket authorization T3–T10 accepted; chain strategy asked at the T3 boundary per plan; T9 delivers skeleton + raw-material drafts only, voice = author.
+- **L16 — Slices cut + chain strategy (2026-10-26).** 5 work-unit commits on `feat/portfolio-site` vs canonical `forgejo/main` (exactly 5 ahead, 59 files, +950/−204 = ~1154 authored lines): `a5a2c3c6` fix(tls) 1-line gateway certRef; `d4415290` feat(certs) cert dnsNames→fyi; `16ee41b9` feat(ddns) updater app+adoption+contract (272+); `e6c197a2` docs(portfolio) T2 spec+plan re-scope (243/20); `1c7689f0` feat(site) Zola skeleton (412, coherent unit, advisory ~400 noted not split). Chain strategy (user delegated the choice — "slicea PRs como creas mas optimo"): **A `stacked-to-main`** — slices are independently reviewable; they land as stacked PRs after human push. The commit hook's "793 commits / 164755 lines vs origin/main" is evaluated and dismissed: `origin` is a backup mirror with stale `main`; canonical is `forgejo/main` (AGENTS.md remotes rule), against which the branch is exactly the 5 slices. Push + PR creation + merge stay human decisions; nothing pushed.
+- **L17 — Containerfile refactor (2026-10-26).** Standards scout (`mvpba242`) verdict: NON-COMPLIANT, mechanical. Controlling law: ADR-075 + `docs/conventions/container-build-standard.md` (doctrine, not CI gate — no enforcement job exists). `podman build` engine choice was already correct; fixed: `Dockerfile→Containerfile` + `.dockerignore→.containerignore` (git mv), runtime `USER 65532:65532` + `ENV SERVER_PORT=8080`/`EXPOSE 8080` (upstream SWS runs root:80 — verified via crane config + `--help` SERVER_PORT), build commands canonicalized to `podman build --format oci`, living docs updated (src AGENTS.md lane + app AGENTS.md + README build line + S6 + T3 + content-spec §2.3). Left untouched as append-only history: ADR-074:41, zola-evaluation:93 (known-stale, superseded by ADR-075). Push-host placeholder left for T4's forgejo-registry skill finding (reconcile on its return, not assumed). Rebuild green incl. `--format oci`; T4 steered (targetPort 8080 + re-read Containerfile).
+- **L18 — T4 manifests verified, push boundary (2026-10-26).** Writer return verified by parent (all 4 files read): namespace first-external label, dual-listener HTTPRoute (HTTP on merge, HTTPS when U2 secret lands), CNP envoy-only/zero-egress (reliance on ccnp-global-dns-egress confirmed real in-repo), runAs 65532 = image USER, port 8080 consistent, Nano, probes on `/`. Gate: L2/L3 scoped PASS 56 overlays / 292 valid / 0 invalid; secret scan clean; Flux-blindness intact. Known gaps (honest, not hidden): image NEVER pushed → `image.digest` TODO (Flux would ImagePullBackOff — adoption deliberately NOT done); uplink unmeasured; recovery undrilled; no edge rate limiting (SWS has none native; S3 vacuous for static, flood risk owned by README failure statement). Refactor slice committed `2246fd90`; T4 manifests HELD uncommitted until digest lands. Push boundary is HUMAN (registry auth): build+push commands in `apps/portfolio-site/base/helm-release.yaml` comments; human pastes back the digest (public metadata, safe to share) → parent pins digest, adds the adoption line, revalidates, commits the T4 slice. T5+ need the live deployment, so they wait for push→adopt→merge→reconcile.
+- **L19 — T4 digest pinned + adopted + sliced (2026-10-26).** Human pushed via `:9443` passthrough; digest `sha256:034c274e…7e35` (shape-validated `^sha256:[0-9a-f]{64}$`, never transcribed blind) pinned in `helm-release.yaml`; adoption line added (`apps/kustomization.yaml:28`); gate L2/L3 PASS 56/296/0. Slice `f712b1df`. Branch now 7 ahead of `forgejo/main` (hook's origin/main warning re-dismissed: backup remote, stale). T4 writes stop here: Flux reconciles only `main`, so T5+ live work starts after human push → PR → merge.
+- **L20 — Rebase onto forgejo/main + gate green (2026-10-26).** HEAD was 20 behind; `git rebase forgejo/main` applied 8/8 clean (the 2 flagged files changed in disjoint regions — no conflicts). Post-rebase gate: 51 overlays, 289 valid / 0 invalid. New SHAs (L16's are pre-rebase, superseded): `fd4c5ae4` fix(tls), `ec0f1600` feat(certs), `d9b989a2` feat(ddns), `31052191` docs(T2), `9ca8fbe6` feat(site), `fd2b629b` refactor(build), `cf93ff36` feat(deploy), `95ab8769` docs(L18-L19). Chain A holds: 8 reviewable slices, nothing pushed yet.
+- Next step: push branch, open PR (human merges), then T5 against the live deployment.

@@ -23,6 +23,7 @@ Install below).
 |---|---|---|---|---|
 | `detect-stack URL` | a URL (one fetch) | JSON: `{url, detected, technologies: [{name, version, categories}], error, source}` | fetched OK (technologies may be empty) | fetch failed / bad args (JSON carries `error`) |
 | `userscripts/webstack` | qutebrowser env (`QUTE_URL`, `QUTE_FIFO`) | one `message-info webstack: ...` line into `$QUTE_FIFO`, or full JSON on stdout when `QUTE_FIFO` is unset | stack printed | detection error (JSON or `message-error` line) |
+| `url-to-agent` | `QUTE_URL` or `$1` | one `message-info url-to-agent: ...` line (or stdout confirmation) | URL appended to the agent-bridge queue file | no URL given (`message-error` / JSON) |
 
 `skillui` is a separate binary (npm-global) and not wrapped here; its outputs
 are `tokens/colors.json`, `typography.json`, `DESIGN.md` in `--out`.
@@ -48,5 +49,19 @@ ln -s $REPO/src/browser-analysis/userscripts/webstack \
 
 ## Agent bridge
 
-`url-to-agent` (hands the current URL to a home-agent session) lands with T4 of
-this feature — not present in this slice.
+`url-to-agent` hands the current URL to the next agent session. **This is the
+documented FALLBACK contract, not a designed integration**: as of 2026-10-26
+`~/.gentle-shell/agent/` has no idiomatic handoff mechanism (`agents/` = role
+definitions, `chains/` = workflow chains, `extensions/` = usage tracking —
+nothing consumes queued input). So the script appends one line per URL:
+
+```
+~/.gentle-shell/agent/queue/web-analysis.txt   #  <URL>\t<ISO-8601 UTC>
+```
+
+The **next OpenCode session starts by reading that file** (top line = oldest;
+process entries FIFO; remove the line after acting on it). When gentle-shell
+ships a designed handoff mechanism, migrate `url-to-agent` to it and delete
+this fallback note.
+
+Usage: from qutebrowser press `wA`, or standalone `url-to-agent <URL>`.

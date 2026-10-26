@@ -6,9 +6,15 @@ metadata:
 spec:
   description: "Allow desec-webhook pods to reach the deSEC API (cluster-wide zero-trust denies all egress by default)"
   endpointSelector:
+    # POD-LABEL SSOT (verified live 2026-10-25, endpoint 2125 / identity
+    # 98811): the webhook pod carries `app`+`release` labels in k8s, but its
+    # Cilium identity only has namespace labels + serviceaccount — the
+    # `app:`/`release:` selector matched nothing (same silent class as
+    # local-path T1/T4). Select by serviceaccount identity instead
+    # (namespace-pinned per ADR-061 — the SA name is unique to this pod).
     matchLabels:
-      app: "cert-manager-desec-webhook"
-      release: "desec-webhook"
+      io.cilium.k8s.policy.serviceaccount: "desec-webhook-cert-manager-desec-webhook"
+      k8s:io.kubernetes.pod.namespace: "cert-manager"
   egress:
     # deSEC API (DNS-01 TXT record presentation/cleanup)
     - toEntities:

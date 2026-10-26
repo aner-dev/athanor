@@ -13,13 +13,15 @@ spec:
       labels:
         alertgroup: apps
       rules:
-        # Collector Agent Reachability (internal telemetry self-scrape)
+        # Collector Agent Reachability (C1: absent arm + static job
+        # label so the rule fires when the target disappears).
         - alert: OtelCollectorDown
           expr: |
-            up{job="otel-collector"} == 0
+            up{job="otel-collector"} == 0 or absent(up{job="otel-collector"})
           for: 2m
           labels:
             severity: critical
+            job: "otel-collector"
           annotations:
             summary: "OTel collector agent is unreachable"
             description: "OTel collector agent instance {{ $labels.instance }} has been unresponsive for more than 2 minutes."

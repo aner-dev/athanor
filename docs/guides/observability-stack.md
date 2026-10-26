@@ -93,6 +93,32 @@ Scrape-kind hierarchy (`VMServiceScrape` by default, `VMProbe` for blackbox,
 `VMNodeScrape` for hosts, `VMScrapeConfig` as escape hatch) is documented in
 the [victoriametrics README](../../infrastructure/controllers/extended/observability/victoriametrics/README.md).
 
+### Per-app logs/traces pattern (live now)
+
+What a workload does today to be observable beyond metrics
+([ADR-096](../adr/096-observability-logs-traces-victoria-stack.md)):
+
+- **Stdout only** — the vanilla-contrib OTel Collector agent (DaemonSet)
+  tails container logs via `filelog`; no sidecars, no Promtail/Alloy.
+- **Mandatory attributes** — every log record carries `app` and `namespace`
+  (same label discipline as Loki needed, without Loki).
+- **OTLP endpoints** — agents speak `:4317`/`:4318`; backends listen on
+  `:9428` (VictoriaLogs), `:8428` (VMSingle), `:10428` (VictoriaTraces).
+- **Traces sampled 10% head-based from day one** — chatty-span discipline
+  is mandatory; no tail-sampling without a gateway proposal.
+- **Grafana reads** — Jaeger datasource against `/select/jaeger` is primary;
+  Tempo datasource is trial pending the soak verdict. Trace→metrics/logs
+  correlation is verified-with-gaps (UNKNOWNs tracked, never silent).
+
+Explicitly OUT (post-live, not this slice):
+
+- Measured RSS/disk sizing (recorded at 48h post-merge, not before).
+- TraceQL verdict (soak checklist decides Jaeger-primary vs Tempo-trial).
+- `athanor.io/log-format` reserved→enforced flip (stays reserved-pending;
+  zero live readers depend on it yet).
+- RecurringJob backup design for VL/VT (per-day-partition copy documented
+  as detach/attach flow; no CronJob exists yet).
+
 ### Architectural anchors
 
 | Topic | Decision |
@@ -101,6 +127,7 @@ the [victoriametrics README](../../infrastructure/controllers/extended/observabi
 | Scrape switching | [ADR-016](../adr/016-observability-scrape-switching-strategy.md), refined by [ADR-060](../adr/060-observability-scrape-refinement.md). |
 | Alerting path secrets | [ADR-029](../adr/029-sops-over-eso-openbao-for-alerting-path-observability.md) — why the alerting path uses SOPS. |
 | CNPG monitoring | [ADR-051](../adr/051-monitoring-architecture-standardization-for-cloudnativepg-databases.md). |
+| Logs + traces engines | [ADR-096](../adr/096-observability-logs-traces-victoria-stack.md) — VictoriaLogs + VictoriaTraces; partially supersedes ADR-062 §logs, Grafana half stays live. |
 
 ### Past drift — fixed in `be0de65` (history, not action)
 

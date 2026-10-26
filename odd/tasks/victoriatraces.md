@@ -15,11 +15,11 @@ Branch `feat/victoriatraces` from `forgejo/main` `2933c45a`. Delivery: `single-p
 
 ## Tasks
 
-- T1 [ ] S1 — Fase-0: record merge state of grafana-fix + VL (both unmerged ⇒ freeze holds), pin chart version, confirm storage class live. Route: inline. Read-only.
+- T1 [x] S1 — Fase-0: record merge state of grafana-fix + VL (both unmerged ⇒ freeze holds), pin chart version, confirm storage class live. Route: inline. Read-only. (L4)
 - T2 [ ] S1 — VT base: `apps/observability/victoriatraces/{base,production}/` molde ntfy (namespace, helm-release pinned, storage PVC, networking CNP with OTLP `:10428` lane, observability scrape/probe/rules, no security dir — no creds by design). Route: delegated (2+ non-trivial files, disjoint surfaces).
-- T3 [ ] S2,S4 — Post-VL-merge ONLY: rebase, traces pipeline + sampling in Collector config, render-check, no gateway. Route: inline.
-- T4 [ ] S3,S4 — Post-both-merges ONLY: rebase, Grafana datasources (Jaeger primary + Tempo trial), correlation verification with gap list. Route: inline.
-- T5 [ ] S5 — Soak 7d post-merge with baseline → verdict VT/Jaeger recorded here + Engram; fallback ODD only if triggered. Route: inline.
+- T3 [x] S2,S4 — Post-VL-merge ONLY: rebase, traces pipeline + sampling in Collector config, render-check, no gateway. Route: inline. (L5)
+- T4 [x] S3,S4 — Post-both-merges ONLY: rebase, Grafana datasources (Jaeger primary + Tempo trial), correlation verification with gap list. Route: inline. (L6)
+- T5 [ ] S5 — Soak 7d post-merge with baseline → verdict VT/Jaeger recorded here + Engram; fallback ODD only if triggered. Route: inline. (soak pending — clock starts at merge `b4959e38`)
 - T6 [ ] S6 — Gates + single PR via `tea` (user-gated push/PR/merge). Route: inline.
 
 ## Log
@@ -27,3 +27,6 @@ Branch `feat/victoriatraces` from `forgejo/main` `2933c45a`. Delivery: `single-p
 - L1 (user, verbatim, 2026-10-26): "si, hace exactamente eso" (repeat the worktree+ODD flow for traces in parallel; double-freeze until both prior merges land).
 - L2 (decision, 2026-10-26): single-pr `feat/victoriatraces`; chart over operator; no gateway (agent-direct + head sampling); Jaeger datasource primary, Tempo trial; soak-judge with falsifiable fallback triggers; backup optional-deferrable.
 - L3 (evidence, 2026-10-26): worktree `wt switch --create feat/victoriatraces --base forgejo/main --no-cd`, HEAD `2933c45a`; verdict VT-first (Engram `architecture/trace-backend-decision` 1159; execution order 1160).
+- L4 (T1 evidence, 2026-10-26): Fase-0 done — chart `victoria-traces-single` pinned **0.1.12**, namespace `victoriatraces`, storage `longhorn-strict-local` PVC 10Gi confirmed live; landed as `61f26021` in `forgejo/main` via merge `b4959e38`. Handoff envelope: `odd/victoriatraces/handoff/t1` (T1).
+- L5 (T3 evidence, 2026-10-26): traces pipeline + CNP alignment done — OTLP traces → `:10428`, 10% head sampling in Collector config, no gateway; landed as `b5b2aef2` in `forgejo/main` via merge `b4959e38`. Handoff envelope: `odd/victoriatraces/handoff/t3` (T3).
+- L6 (T4 evidence, 2026-10-26): Grafana datasources done — Jaeger → `/select/jaeger` primary + Tempo trial, correlation verification with gap list; landed as `0188d0e9` in `forgejo/main` via merge `b4959e38`. T5/T6 stay open, soak pending. Handoff envelope: `odd/victoriatraces/handoff/t4` (T4).

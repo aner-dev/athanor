@@ -22,7 +22,7 @@ No log aggregation exists. The boring, stack-native answer (research 2026-10-26,
 - T1 [x] S1 — Fase-0: merge state NOT-MERGED (freeze holds), pins VL 0.13.9 + OTel 0.177.0, SC longhorn-strict-local live. Route: inline. Read-only. (L4)
 - T2 [x] S1 — VL base built: base + production `kustomize build` exit 0 (7 resources). Route: inline fallback (no subagent tool in runtime; disjoint surfaces kept sequential).
 - T3 [x] S2 — Collector agent renders clean (DaemonSet + ClusterRole, contrib 0.163.2, only 4317/4318); base + production `kustomize build` exit 0. Chart default receivers merge documented in-file (CNP-gated, idle); traces deferred to gateway feature per S2.
-- T4 [x] S5 — DEFERRED (shape blocks, see L5). No CronJob written: a vmbackup mirror would fail (wrong API/port, no key wired, payload frozen). Route: inline.
+- T4 [x] DEFERRED — S5 backup CronJob not written (shape blocks, see L5): a vmbackup mirror would fail (wrong API/port, no key wired, payload frozen). Route: inline.
 - T5 [x] S4,S6 — Post-merge DONE: rebased onto `forgejo/main@6fd1f2e1` (integrity PASS), hunks = aggregator adoption (2 entries) + Grafana VL datasource + `plugins` (no S3 payload: T4 deferred, nothing to wire), full touched gates green, single PR via `tea`. Route: inline. (L7)
 
 ## Log

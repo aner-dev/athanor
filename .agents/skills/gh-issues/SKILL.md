@@ -34,6 +34,39 @@ authorises the draft; the publish still needs the confirmation.
 
 ## 1. Draft
 
+### Pre-draft duplicate search
+
+Before composing the body, run a duplicate search and paste the top-5 hits
+into the draft so the human sees possible duplicates before confirming:
+
+```sh
+gh search issues --repo OWNER/NAME <keywords>
+```
+
+Show the top 5 (number + title + URL). If a hit looks like the same issue,
+flag it in the draft and wait for the human call — never silently retitle
+to dodge a duplicate.
+
+### Pre-body YAML form awareness
+
+Before composing the body, check whether the target repo uses a YAML issue
+form:
+
+```sh
+gh api repos/OWNER/NAME/contents/.github/ISSUE_TEMPLATE
+```
+
+- When the listing shows a YAML form (`.yml`/`.yaml` with `template_choices`
+or form frontmatter), honor its `template_choices` / required fields when
+  composing the body.
+- When a YAML form exists, still keep the 6-section body as the fallback
+  content, mapped onto the form's fields.
+- Never invent required answers: a required form field with no known value
+  is left explicit (`N/A` / `unknown`) and flagged in the draft for the
+  human to fill.
+- When no `ISSUE_TEMPLATE` directory exists (404), use the 6-section body
+  as-is.
+
 Write the body to a file, then run the harness in draft mode:
 
 ```sh
@@ -79,7 +112,16 @@ mise run gh:issue:new -- --profile human --repo OWNER/NAME --title "..." --body-
 
 The wrapper prints the **acting account** first (`publishing as <login>`) —
 confirm it is the identity the human expects, because an upstream issue is
-written under it — then creates the issue, then verifies the owner. It exits
+written under it — then creates the issue, then verifies the owner, then
+runs the post-publish readback as verifiable proof:
+
+```sh
+gh issue view <n> --repo OWNER/NAME --json number,state,author,title,url
+```
+
+Keep that readback output with the draft record: it proves the issue number,
+state, author, title and URL independently of the create-call output, in
+addition to the existing owner-URL check. It exits
 `3` when the returned URL points at a different owner than the one requested
 — that is the rename-redirect case below, and it needs a human decision, not
 a retry.
@@ -191,3 +233,7 @@ See `gh-core` for the profile rules and
 - `.agents/skills/gh-core/SKILL.md` — profiles, credentials, `gh api`.
 - `scripts/gh-harness.sh` — the `issue-new` wrapper.
 - `docs/conventions/pr-standard.md` — the Forgejo PR body shape (same discipline).
+- `gentle-ai-issue-creation` skill — the general issue-creation discipline
+  this flow follows without duplicating; the executable gates above
+  (`--body-file`, draft→confirm→publish, acting-account) stay authoritative
+here.

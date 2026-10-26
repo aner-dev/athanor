@@ -324,7 +324,36 @@ the shape stays comparable across issues.
 1. **Draft.** Compose repo, title and body. Do not publish.
 2. **Confirm.** The human confirms repo + title + body explicitly. Silence is
    not confirmation.
-3. **Publish.** Only then create the issue.
+3. **Publish.** Only then create the issue, then run the post-publish
+   readback below.
+
+### Pre-draft duplicate search
+
+Before composing the body, search for possible duplicates and paste the top-5
+hits into the draft so the human sees them before confirming:
+
+```sh
+gh search issues --repo OWNER/NAME <keywords>
+```
+
+Show the top 5 (number + title + URL). A likely duplicate is flagged in the
+draft for the human to decide — never silently retitle to dodge it.
+
+### Pre-body YAML form awareness
+
+Before composing the body, check whether the target repo uses a YAML issue
+form:
+
+```sh
+gh api repos/OWNER/NAME/contents/.github/ISSUE_TEMPLATE
+```
+
+- When the listing shows a YAML form (`.yml`/`.yaml` with `template_choices`
+  or form frontmatter), honor its `template_choices` / required fields.
+- Fall back to the 6-section body otherwise (including on a 404 with no
+  `ISSUE_TEMPLATE` directory).
+- Never invent required answers: a required form field with no known value
+  stays explicit (`N/A` / `unknown`) and is flagged for the human.
 
 Auto-publishing is forbidden, including for "obvious" upstream reports and
 for issues a human already described in words. When the user asks an agent to
@@ -356,6 +385,20 @@ Renames redirect silently: `sst/opencode` lands on `anomalyco/opencode`
 with the requested `--repo`. When they differ, the issue was filed against a
 different repository than intended — record the real home in the tracker and
 report it to the human instead of retrying blindly.
+
+### Post-publish readback
+
+After every publish, run this as verifiable proof, in addition to the
+owner-URL check above:
+
+```sh
+gh issue view <n> --repo OWNER/NAME --json number,state,author,title,url
+```
+
+Keep the readback output (`number`, `state`, `author`, `title`, `url`) with
+the draft record. The `gh-harness` `issue-new --publish` path runs it
+automatically; a readback failure never masks a successful create (the
+returned URL stays the record).
 
 ### Templates by type
 

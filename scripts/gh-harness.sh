@@ -186,6 +186,9 @@ cmd_issue_new() {
     printf 'body:    %s\n' "${body_file}"
     printf 'profile: %s\n' "${profile_name} (${profile_dir})"
     printf 'account: %s\n' "${account:-unknown}"
+    printf '\nPre-draft checks (run before confirm):\n'
+    printf '  duplicate search: gh search issues --repo %s <keywords>  (paste top-5 hits into the draft)\n' "${repo}"
+    printf '  YAML form check:  gh api repos/%s/contents/.github/ISSUE_TEMPLATE  (honor template_choices/form frontmatter; fall back to the 6-section body; never invent required answers)\n' "${repo}"
     printf '\nRe-run with --publish only after an explicit human confirmation of\nrepo + title + body.\n'
     return 0
   fi
@@ -209,6 +212,20 @@ cmd_issue_new() {
     printf 'WARNING: requested repo owner "%s" but the issue landed on "%s" — record the real home.\n' \
       "${requested_owner}" "${url_owner}" >&2
     return 3
+  fi
+
+  # Post-publish readback: verifiable proof independent of the create-call
+  # output, in addition to the owner-URL check above. Never fatal: a
+  # readback failure must not mask a successful create.
+  local issue_number=""
+  issue_number="$(printf '%s' "${url}" | sed -n 's#^https://github\.com/[^/]*/[^/]*/issues/\([0-9][0-9]*\).*#\1#p')"
+  if [[ -n "${issue_number}" ]]; then
+    gh issue view "${issue_number}" --repo "${repo}" --json number,state,author,title,url 2>/dev/null \
+      || printf 'WARNING: post-publish readback failed for %s#%s (gh issue view %s --repo %s --json number,state,author,title,url) — the issue URL above is the record.\n' \
+        "${repo}" "${issue_number}" "${issue_number}" "${repo}" >&2
+  else
+    printf 'WARNING: could not parse an issue number from %s — skipping readback (gh issue view <n> --repo %s --json number,state,author,title,url).\n' \
+      "${url}" "${repo}" >&2
   fi
 }
 

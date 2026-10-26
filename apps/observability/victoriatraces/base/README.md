@@ -14,9 +14,9 @@ VictoriaTraces single-node — the traces leg of the observability stack
   `helm template`: a `PersistentVolumeClaim` renders from the chart itself.
 - **Names:** `server.fullnameOverride: victoriatraces` avoids the doubled
   `<release>-vt-single-server` names; selector labels stay `vt-single`.
-- **Network:** OTLP ingest `:10428` from the future OTel Collector (lane pinned
-  to namespace `opentelemetry` — **T3 must align** to the real collector
-  workload post-VL-merge). Metrics scrape intentionally left to the
+- **Network:** OTLP ingest `:10428` from the OTel Collector (lane aligned
+  in T3 to namespace `otel-collector`, pods `opentelemetry-collector` —
+  both verified live 2026-10-26). Metrics scrape intentionally left to the
   cluster-wide CCNP (no local duplicate, ntfy verdict). No S3, no gateway.
 - **Security:** no `base/security/` dir — no credentials by design (S1).
 
@@ -26,3 +26,21 @@ VictoriaTraces single-node — the traces leg of the observability stack
   sampling in the Collector config, align the CNP OTLP lane, no gateway.
 - **T4** (after both merges): rebase, Grafana datasources (Jaeger primary at
   `/select/jaeger`, Tempo trial), correlation verification with gap list.
+
+## T3+T4 landed (S2+S3)
+
+- **T3:** Collector `traces` pipeline `otlp → memory_limiter,
+  probabilistic_sampler(10%), batch → otlphttp/victoriatraces`
+  (`http://victoriatraces.victoriatraces.svc.cluster.local:10428/insert/opentelemetry/v1/traces`).
+  Collector egress lane `:10428` added; VT ingress pin corrected.
+- **T4:** Grafana `VictoriaTraces-Jaeger` (primary, `/select/jaeger`) +
+  `VictoriaTraces-Tempo` (trial, `/select/tempo` — VT serves the Tempo
+  HTTP API subset there, docs-verified 2026-10-26). Dashboard standard goes
+  to whichever passes the soak.
+
+## Correlation gaps (S3 — UNKNOWN until live soak, tracked in T5)
+
+- trace→metrics (exemplars): UNKNOWN — no live traffic yet.
+- trace→logs (derived fields): UNKNOWN — no live traffic yet.
+- Tempo-trial TraceQL set: UNKNOWN — repo has no typical TraceQL queries
+  (traces greenfield); ad-hoc TraceQL during the soak decides Jaeger-vs-Tempo.

@@ -11,6 +11,10 @@ There is no debugger and no localhost here. "Does it work" splits in two:
 - **Validation** (no cluster): is the manifest correct? L1 syntax → L2 render
   (`kustomize build`) → L3 schema (`kubeconform`) → policy signal.
 - **Testing** (live cluster): does it behave? Smoke tests in `tests/`, post-merge.
+  Kubernetes pre-merge validation uses the disposable K3D loop
+  (`.agents/skills/k3d-local-dev/SKILL.md`): create cluster → bootstrap Flux
+  from the test branch → validate CNPs/connectivity → SOPS decrypt → destroy.
+  Never run a cluster lifecycle outside this loop without human authorization.
 
 Each layer answers ONE question; a red lower layer skips the upper ones (see
 `testing-and-validation.md`). Stop asking "does it run" — ask "which layer

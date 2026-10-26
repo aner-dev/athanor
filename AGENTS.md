@@ -45,6 +45,7 @@ Human interactive shell is **zsh**: any command handed to the user must be zsh-s
 - **Inspect before mutating.** Read the relevant manifests, explain the change, then edit.
 - **Stay inside this repo.** Outside paths only when explicitly named by the user, and read-only unless requested otherwise.
 - **Ask before destructive operations.** Any command that deletes, prunes, or overwrites requires explicit user confirmation.
+- **Disposable validation loop:** Kubernetes pre-merge validation runs through the `k3d-local-dev` house skill (`.agents/skills/k3d-local-dev/SKILL.md`): create K3D cluster → bootstrap Flux from a test branch → apply → validate Cilium CNPs (`cilium-dbg preflight validate-cnp`, `cilium connectivity test`) → SOPS decrypt (`sops-age`) → destroy. Never run cluster lifecycles outside this loop without human authorization.
 - **Worktrees: the human's are human-only; throwaway ones are not.** Never run `wt merge` or
   `wt remove`, never check out a different branch inside the worktree you were given, and never
   work in the principal checkout. Two narrow exceptions, and only these: (a) a **detached

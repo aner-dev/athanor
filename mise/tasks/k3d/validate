@@ -1,0 +1,114 @@
+#!/usr/bin/env bash
+#MISE description="Validate k3d cluster: CNPs + connectivity + SOPS decrypt (flux check --pre first)"
+#MISE alias="k3d-validate"
+#MISE tools={ k3d="5.9.0", "aqua:cilium/cilium-cli"="0.19.7", flux2="2.9.5", sops="3.12.2", kubectl="1.35", "aqua:str4d/rage"="0.12.1", fd="10.5.0" }
+
+set -euo pipefail
+
+DRY_RUN="${DRY_RUN:-0}"
+if [[ "${1:-}" == "--dry-run" ]]; then
+  DRY_RUN=1
+fi
+ARGS=()
+for a in "$@"; do [[ "$a" == "--dry-run" ]] || ARGS+=("$a"); done
+SOPS_FILE="${ARGS[0]:-}"
+CNP_FILES=("${ARGS[@]:1}")
+# Repo-convention discovery when no explicit CNP files are passed.
+if [[ "${#CNP_FILES[@]}" -eq 0 ]]; then
+  while IFS= read -r f; do CNP_FILES+=("$f"); done < <(fd 'cnp\.yaml$' "${MISE_CONFIG_ROOT:-$PWD}/apps" 2>/dev/null || true)
+fi
+echo "==> [k3d:validate] CNP files under test: ${#CNP_FILES[@]}"
+run() {
+  if [[ "$DRY_RUN" == "1" ]]; then
+    echo "==> [dry-run] $*"
+  else
+    echo "==> $*"
+    "$@"
+  fi
+}
+
+BRANCH="$(git branch --show-current 2>/dev/null || echo "detached")"
+SLUG="$(printf '%s' "$BRANCH" | tr '[:upper:]' '[:lower:]' | sed 's/[^a-z0-9-]/-/g; s/--*/-/g; s/^-//; s/-$//' | cut -c1-32 | sed 's/-$//')"
+export K3D_KUBECONFIG="${MISE_CONFIG_ROOT:-$PWD}/.k3d-${SLUG}.kubeconfig"
+if [[ -f "$K3D_KUBECONFIG" ]]; then
+  export KUBECONFIG="$K3D_KUBECONFIG"
+else
+  # S4(b) contract, proven by the L16 incident: never fall back to the ambient
+  # or default kubeconfig — that could be prod. The dedicated file is the only
+  # valid target.
+  echo "Error: dedicated kubeconfig $K3D_KUBECONFIG not found (did 'k3d:up' succeed?)." >&2
+  echo "Refusing to validate against the default context (that could be prod). [S4(b)]" >&2
+  exit 1
+fi
+echo "==> [k3d:validate] slug='$SLUG' kubeconfig='$K3D_KUBECONFIG'"
+
+echo "==> [k3d:validate] Stage 1/5: flux check --pre (prerequisite position)"
+run flux check --pre
+
+echo "==> [k3d:validate] Stage 2/5: cilium status --wait"
+run cilium status --wait
+
+echo "==> [k3d:validate] Stage 3/5: CNP static validation (cilium-dbg preferred, kubectl dry-run fallback)"
+# Server-side dry-run creates objects server-side: referenced namespaces must exist.
+# The ephemeral cluster ships no apps (Flux is installed but never bootstrapped), so
+# establish prod's precondition — namespaces exist because apps are deployed — from
+# the files under test. First bare `namespace:` is metadata.namespace (policy selectors
+# use `namespaceSelector:` and never match); files without one land in `default`.
+for f in "${CNP_FILES[@]}"; do
+  # NOTE: `|| true` is load-bearing. Under `set -euo pipefail` a bare
+  # `NS="$(grep-no-match | sed)"` is FATAL: pipefail propagates grep's exit 1
+  # through the assignment and set -e kills the script (loop 5 died exactly here,
+  # on coder's CNP which declares no namespace). Empty NS means "skip" (default
+  # namespace always exists); the -n test below handles it.
+  NS="$(grep -m1 -E '^[[:space:]]*namespace:[[:space:]]+[^[:space:]#]+' "$f" | sed -E 's/^[[:space:]]*namespace:[[:space:]]+//; s/[[:space:]#].*$//' || true)"
+  if [[ -n "$NS" ]] && ! kubectl get namespace "$NS" >/dev/null 2>&1; then
+    run kubectl create namespace "$NS"
+  fi
+done
+if command -v cilium-dbg >/dev/null 2>&1; then
+  echo "==> validator: cilium-dbg preflight validate-cnp (${#CNP_FILES[@]} files)"
+  if [[ "${#CNP_FILES[@]}" -eq 0 ]]; then
+    echo "==> [k3d:validate] no CNP files discovered; nothing to validate"
+  else
+    run cilium-dbg preflight validate-cnp "${CNP_FILES[@]}"
+  fi
+else
+  echo "==> validator fallback: kubectl apply --dry-run=server (no mise pin exists for cilium-dbg; see T3.4 findings)"
+  if [[ "${#CNP_FILES[@]}" -eq 0 ]]; then
+    echo "==> [k3d:validate] no CNP files discovered; skipping static validation (live connectivity test still runs)"
+  else
+    DRY_ARGS=()
+    for f in "${CNP_FILES[@]}"; do DRY_ARGS+=(-f "$f"); done
+    run kubectl apply --dry-run=server "${DRY_ARGS[@]}"
+  fi
+fi
+
+echo "==> [k3d:validate] Stage 4/5: cilium connectivity test"
+run cilium connectivity test
+
+echo "==> [k3d:validate] Stage 5/5: SOPS decrypt verify (key via env/tmpfs only, never repo file)"
+if [[ "$DRY_RUN" == "1" ]]; then
+  echo "==> [dry-run] derive rage pubkey via rage-keygen -y into tmpfs; sops -d verify"
+else
+  WORK="$(mktemp -d)"
+  trap 'rm -rf "$WORK"' EXIT
+  if [[ -n "${SOPS_AGE_KEY:-}" ]]; then
+    printf '%s' "$SOPS_AGE_KEY" > "$WORK/key.txt"
+    chmod 600 "$WORK/key.txt"
+    rage-keygen -y "$WORK/key.txt" > "$WORK/pub.txt"
+    echo "✔ [SOPS] derived rage recipient: $(cat "$WORK/pub.txt")"
+  elif [[ -n "${SOPS_AGE_KEY_FILE:-}" && -f "$SOPS_AGE_KEY_FILE" ]]; then
+    rage-keygen -y "$SOPS_AGE_KEY_FILE" > "$WORK/pub.txt"
+    echo "✔ [SOPS] derived rage recipient from SOPS_AGE_KEY_FILE"
+  else
+    echo "Error: set SOPS_AGE_KEY or SOPS_AGE_KEY_FILE (env/tmpfs only, never a repo file)" >&2
+    exit 1
+  fi
+  if [[ -n "$SOPS_FILE" && -f "$SOPS_FILE" ]]; then
+    sops -d "$SOPS_FILE" > /dev/null
+    echo "✔ [SOPS] decrypt verify OK: $SOPS_FILE"
+  else
+    echo "==> [SOPS] no target file given; key derivation OK (pass a sops-encrypted file as arg to verify decrypt)"
+  fi
+fi
+echo "==> [k3d:validate] done"

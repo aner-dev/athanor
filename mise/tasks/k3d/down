@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+#MISE description="Delete ephemeral per-branch k3d cluster (cleanup owner: runs at slice close)"
+#MISE alias="k3d-down"
+#MISE tools={ k3d="5.9.0" }
+
+set -euo pipefail
+
+DRY_RUN="${DRY_RUN:-0}"
+if [[ "${1:-}" == "--dry-run" ]]; then
+  DRY_RUN=1
+fi
+run() {
+  if [[ "$DRY_RUN" == "1" ]]; then
+    echo "==> [dry-run] $*"
+  else
+    echo "==> $*"
+    "$@"
+  fi
+}
+
+echo "==> [k3d:down] Stage 1/3: re-derive slug identically to up"
+BRANCH="$(git branch --show-current 2>/dev/null || echo "detached")"
+SLUG="$(printf '%s' "$BRANCH" | tr '[:upper:]' '[:lower:]' | sed 's/[^a-z0-9-]/-/g; s/--*/-/g; s/^-//; s/-$//' | cut -c1-32 | sed 's/-$//')"
+if [[ -z "$SLUG" ]]; then
+  echo "Error: could not derive slug from branch '$BRANCH'" >&2
+  exit 1
+fi
+echo "==> branch='$BRANCH' slug='$SLUG'"
+
+echo "==> [k3d:down] Stage 2/3: delete cluster"
+run k3d cluster delete "$SLUG"
+
+echo "==> [k3d:down] Stage 3/3: verify empty + residual prune note"
+run k3d cluster list
+echo "==> [k3d:down] note: residual prune (images/volumes) is manual: k3d image prune / podman system prune (ask before running)"
+echo "==> [k3d:down] done"

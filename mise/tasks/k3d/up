@@ -1,0 +1,144 @@
+#!/usr/bin/env bash
+#MISE description="Create ephemeral per-branch k3d validation cluster (podman-first, dedicated kubeconfig)"
+#MISE alias="k3d-up"
+#MISE tools={ k3d="5.9.0", "aqua:cilium/cilium-cli"="0.19.7", flux2="2.9.5" }
+
+set -euo pipefail
+
+K3S_IMAGE="rancher/k3s:v1.34.5-k3s1"
+CILIUM_VERSION="1.20.3"
+DRY_RUN="${DRY_RUN:-0}"
+if [[ "${1:-}" == "--dry-run" ]]; then
+  DRY_RUN=1
+fi
+run() {
+  if [[ "$DRY_RUN" == "1" ]]; then
+    echo "==> [dry-run] $*"
+  else
+    echo "==> $*"
+    "$@"
+  fi
+}
+
+echo "==> [k3d:up] Stage 1/6: kernel/BPF/cgroup prereqs"
+if [[ "$DRY_RUN" == "1" ]]; then
+  echo "==> [dry-run] check kernel >= 5.4, /sys/fs/bpf (bpf), /sys/fs/cgroup (cgroup2), kernel BPF flags"
+else
+  MIN_KERNEL="5.4"
+  CURRENT_KERNEL="$(uname -r | cut -d'-' -f1)"
+  if printf '%s\n%s' "$MIN_KERNEL" "$CURRENT_KERNEL" | sort -V -C; then
+    echo "✔ [Kernel] $CURRENT_KERNEL satisfies >= $MIN_KERNEL"
+  else
+    echo "Error: kernel $CURRENT_KERNEL older than minimum $MIN_KERNEL" >&2
+    exit 1
+  fi
+  if grep -q ' /sys/fs/bpf bpf ' /proc/mounts; then
+    echo "✔ [BPFFS] eBPF filesystem mounted at /sys/fs/bpf"
+  else
+    echo "Error: /sys/fs/bpf is not mounted as type bpf" >&2
+    exit 1
+  fi
+  if grep -q ' /sys/fs/cgroup cgroup2 ' /proc/mounts; then
+    echo "✔ [cgroups] cgroup v2 mounted at /sys/fs/cgroup"
+  else
+    echo "Error: cgroup v2 is not active on /sys/fs/cgroup" >&2
+    exit 1
+  fi
+  # Writability probe (rootless user daemons ONLY): k3d's entrypoint cgroupv2 helper
+  # (mkdir init + subtree_control) and kubelet (kubepods) create subcgroups inside the
+  # container's cgroup. With a rootful/remote daemon the containers run with host
+  # privileges, so THIS shell's cgroupfs says nothing — probing it false-fails.
+  # (T3.4 incident: the probe as written blocked a valid rootful run; fixed to rootless-only.)
+  _EFFECTIVE_SOCK="${DOCKER_HOST:-unix://${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/podman/podman.sock}"
+  case "$_EFFECTIVE_SOCK" in
+    *"/run/user/"*)
+      PROBE_DIR="/sys/fs/cgroup/k3d-write-probe-$$"
+      if mkdir "$PROBE_DIR" 2>/dev/null; then
+        rmdir "$PROBE_DIR"
+        echo "✔ [cgroups] cgroupfs writable (delegation present)"
+      else
+        echo "Error: /sys/fs/cgroup is not writable (no cgroup delegation for this session)." >&2
+        echo "k3d nodes cannot start here; proceeding would hit k3d's silent rollback." >&2
+        echo "Unblock (host root, one time): delegate a cgroup leaf to your user" >&2
+        echo "  (mkdir + chown <user> + enable cpu,cpuset,io,memory,pids in subtree_control)," >&2
+        echo "  or run the loop against an ephemeral rootful podman socket." >&2
+        echo "See .agents/skills/k3d-local-dev/SKILL.md 'Host prerequisites'." >&2
+        exit 1
+      fi
+      ;;
+    *)
+      echo "✔ [cgroups] privileged/remote runtime ($_EFFECTIVE_SOCK): skipping local writability probe"
+      echo "   (containers run with host privileges; k3d entrypoint + kubelet manage their own cgroups)"
+      ;;
+  esac
+fi
+
+echo "==> [k3d:up] Stage 2/6: container runtime (podman-first)"
+if [[ -z "${DOCKER_HOST:-}" ]]; then
+  export DOCKER_HOST="unix://$XDG_RUNTIME_DIR/podman/podman.sock"
+  echo "==> DOCKER_HOST defaulted to $DOCKER_HOST (override by exporting DOCKER_HOST)"
+else
+  echo "==> DOCKER_HOST already set: $DOCKER_HOST"
+fi
+# k3d-tools node bind-mounts DOCKER_SOCK verbatim (k3d docs, podman section);
+# without it the mount defaults to /var/run/docker.sock and create fails on rootless podman.
+if [[ -z "${DOCKER_SOCK:-}" ]]; then
+  export DOCKER_SOCK="$XDG_RUNTIME_DIR/podman/podman.sock"
+  echo "==> DOCKER_SOCK defaulted to $DOCKER_SOCK (override by exporting DOCKER_SOCK)"
+else
+  echo "==> DOCKER_SOCK already set: $DOCKER_SOCK"
+fi
+
+echo "==> [k3d:up] Stage 3/6: derive ephemeral slug from current branch"
+BRANCH="$(git branch --show-current 2>/dev/null || echo "detached")"
+SLUG="$(printf '%s' "$BRANCH" | tr '[:upper:]' '[:lower:]' | sed 's/[^a-z0-9-]/-/g; s/--*/-/g; s/^-//; s/-$//' | cut -c1-32 | sed 's/-$//')"
+if [[ -z "$SLUG" ]]; then
+  echo "Error: could not derive slug from branch '$BRANCH'" >&2
+  exit 1
+fi
+echo "==> branch='$BRANCH' slug='$SLUG'"
+
+echo "==> [k3d:up] Stage 4/6: dedicated kubeconfig (never touch default context)"
+export K3D_KUBECONFIG="${MISE_CONFIG_ROOT:-$PWD}/.k3d-${SLUG}.kubeconfig"
+export KUBECONFIG="$K3D_KUBECONFIG"
+echo "==> KUBECONFIG=$K3D_KUBECONFIG"
+
+echo "==> [k3d:up] Stage 5/6: create cluster (image pinned, no default CNI/LB)"
+# Kubelet userns compat (T3.4 probe16): /dev/kmsg stays denied in rootless containers
+# even with delegation, and kubepods mkdir needs it → kubelet needs these flags or k3s
+# shuts down gracefully ~7s after start. Keep unconditional (deterministic loop;
+# harmless on systemd hosts where the writability probe passes).
+run k3d cluster create "$SLUG" \
+  --image "$K3S_IMAGE" \
+  --no-lb \
+  --k3s-arg '--disable=traefik@server:*' \
+  --k3s-arg '--disable=servicelb@server:*' \
+  --k3s-arg '--disable-network-policy@server:*' \
+  --k3s-arg '--flannel-backend=none@server:*' \
+  --k3s-arg '--kubelet-arg=feature-gates=KubeletInUserNamespace=true@server:*' \
+  --k3s-arg '--kubelet-arg=cgroups-per-qos=false@server:*' \
+  --k3s-arg '--kubelet-arg=enforce-node-allocatable=@server:*' \
+  --kubeconfig-update-default=false \
+  --kubeconfig-switch-context=false
+# With --kubeconfig-update-default=false k3d writes NO kubeconfig file (its own log
+# hint `k3d kubeconfig write` refers to a v4 subcommand that no longer exists;
+# v5.9 only has get/merge). Fetch it explicitly into the dedicated file (T3.4).
+if [[ "$DRY_RUN" == "1" ]]; then
+  echo "==> [dry-run] k3d kubeconfig get \"$SLUG\" > \"$K3D_KUBECONFIG\""
+else
+  echo "==> [k3d:up] writing dedicated kubeconfig ($K3D_KUBECONFIG)"
+  k3d kubeconfig get "$SLUG" > "$K3D_KUBECONFIG"
+fi
+echo "==> [k3d:up] Stage 6/6: install Cilium CNI (flannel disabled; no pod networking without it)"
+# Cilium derives cluster.name from the kube context (`k3d-<slug>`) unless told otherwise;
+# that exceeds its 32-char limit (T3.4: 35 chars rejected). Pin it explicitly to the slug
+# (≤32 by construction: derivation truncates at 32).
+# Cilium ALSO auto-detects the API endpoint from the kubeconfig and bakes it into
+# KUBERNETES_SERVICE_HOST/PORT (render-proven: offline it bakes the host LAN IP;
+# online against k3d it baked the external 0.0.0.0:<mapped-port> → operator CrashLoop
+# `connect: connection refused`, agent never ready, loop 3 red). k3d's server URL is
+# external-only; in-cluster it is garbage. Override with node loopback: all three
+# cilium workloads run hostNetwork (render-proven), k3s dynamiclistens on [::]:6443,
+# and 127.0.0.1 is in the apiserver serving-cert SANs (both probe-verified).
+run cilium install --version "$CILIUM_VERSION" --set cluster.name="$SLUG" --set k8sServiceHost=127.0.0.1 --set k8sServicePort=6443
+echo "==> [k3d:up] done: cluster '$SLUG' (kubeconfig $K3D_KUBECONFIG)"

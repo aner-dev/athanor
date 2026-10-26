@@ -10,7 +10,7 @@ placeholders are marked `TODO-T9`.
 - Language: content in Markdown, templates in Tera (Zola 0.23).
 - Build: `zola build` (expects `public/`). Zola **0.23.6**, musl tarball
   `sha256:7d77a4220a4f699cba2fc0e0c7859f780e887e269159ad4fab90e11ea16c906f`.
-- Image: `podman build -t <registry>/portfolio-site:<tag> .` from this directory.
+- Image: `podman build --format oci -t <registry>/portfolio-site:<tag> .` from this directory (ADR-075: buildah via `podman build`, `Containerfile` not `Dockerfile`).
 - Test: none in T3 (TDD off for T3 per plan). Validation is `zola build` green +
   image build; link check + Lighthouse 100 land in T9 (content-spec §8).
 

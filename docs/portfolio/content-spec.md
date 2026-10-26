@@ -118,7 +118,7 @@ shapes are described, values never reproduced.
 
 ## 3. Redaction enforcement mechanism (T2-i) — DECIDED
 
-**Build-time subset, no runtime filtering.** A new `src/portfolio-site/` Dockerfile step
+**Build-time subset, no runtime filtering.** A new `src/portfolio-site/` Containerfile step
 materializes a curated subset of the repo (allowlisted ADR/TIL/guide excerpts, already
 stripped per §2) at image copy time; T8's SQLite FTS5 index is derived FROM that subset.
 Nothing downstream of the subset step ever sees the full internal corpus, so there is no

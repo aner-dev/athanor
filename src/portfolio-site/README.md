@@ -35,18 +35,21 @@ cd src/portfolio-site && zola serve
 Image build (no push — push rides CI/human):
 
 ```sh
-podman build -t portfolio-site:dev .
+podman build --format oci -t portfolio-site:dev .
 ```
 
 Pending push (NOT executed in T3):
 
 ```sh
-podman tag portfolio-site:dev forgejo.athanor.local:3000/aner/portfolio-site:0.1.0
-podman push forgejo.athanor.local:3000/aner/portfolio-site:0.1.0
+podman tag portfolio-site:dev registry.athanor.local/athanor/portfolio-site:0.1.0
+podman push registry.athanor.local/athanor/portfolio-site:0.1.0
 ```
 
-Exact registry host:tag is owned by T4 (deploy task); the command above is a
-placeholder shape, not an executed push.
+Confirmed host per `oci-artifact-standard` + forgejo-registry skill:
+`registry.athanor.local`, layout `athanor/<name>` (`forgejo.athanor.local:3000`
+and `aner/…` are dead/pre-convention names — never use). Push NOT executed in
+T3; record the returned digest into `apps/portfolio-site/base/helm-release.yaml`
+(`image.digest`) at push time.
 
 ## Image references (digest-pinned)
 

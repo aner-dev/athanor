@@ -42,6 +42,17 @@ spec:
         labels:
           athanor.io/probe: blackbox
 
+      # PSS restricted (namespaces enforce): chart defaults already set
+      # runAsNonRoot/runAsUser/fsGroup (pod) + allowPrivilegeEscalation
+      # false/drop ALL/readOnlyRootFilesystem (container); only seccomp
+      # was missing (vm.securityContext helper passes it through).
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
+      podSecurityContext:
+        seccompProfile:
+          type: RuntimeDefault
+
       resources:
         requests:
           cpu: 100m

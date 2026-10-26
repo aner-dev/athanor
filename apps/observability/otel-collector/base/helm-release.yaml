@@ -29,10 +29,22 @@ spec:
       logsCollection:
         enabled: true
         includeCollectorLogs: false
+    # PSS restricted forbids hostPorts: the chart defaults hostPort on
+    # every enabled receiver port, but the DaemonSet needs none (traffic
+    # arrives via the Service/CNP, not the node port). Nulling them drops
+    # the hostPort fields from the pod template (podPortsConfig skips
+    # falsy hostPort). hostPath log mounts (below) are inherent to the
+    # filelog shipper role and have no chart values-key (see Risk).
     # Receivers not in our pipelines stay off the pod (no listeners).
     # metrics port enabled (named `metrics`) for the VMPodScrape lane:
     # the VM schema requires a string port, not a number (L1).
     ports:
+      otlp:
+        enabled: true
+        hostPort: null
+      otlp-http:
+        enabled: true
+        hostPort: null
       metrics:
         enabled: true
       jaeger-compact:
@@ -53,6 +65,28 @@ spec:
         - apiGroups: ["apps"]
           resources: ["replicasets"]
           verbs: ["get", "list", "watch"]
+    # PSS restricted (namespaces enforce): chart 0.177.0 renders
+    # .Values.podSecurityContext / .Values.securityContext verbatim into
+    # the DaemonSet pod template (templates/_pod.tpl else-branch: the
+    # profiling and storeCheckpoints overrides are both off, so custom
+    # values pass through untouched). runAsNonRoot is mandatory for
+    # restricted; non-root is viable here because storeCheckpoints is off
+    # (the chart ties the root user to checkpoint writes) and filelog
+    # only needs world-read bits on /var/log/pods.
+    podSecurityContext:
+      runAsNonRoot: true
+      runAsUser: 65532
+      runAsGroup: 65532
+      fsGroup: 65532
+      seccompProfile:
+        type: RuntimeDefault
+    securityContext:
+      allowPrivilegeEscalation: false
+      capabilities:
+        drop:
+          - ALL
+      seccompProfile:
+        type: RuntimeDefault
     # Tier Pequeño (docs/conventions/hardware-limits.md: agent per nodo).
     resources:
       requests:

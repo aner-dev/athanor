@@ -17,6 +17,7 @@ resources:
   # values had drifted, so git never reached the cluster (RUN-1 in
   # odd/tasks/fix-gateway-403.md).
   - ./forgejo-runner/production/
+  - ./portfolio-site/production/ # T4: first external exposure (digest pinned 2026-10-26)
 
   # --- NOT ADOPTED (uncomment when ready) ---
   # Passthroughs (uncommenting deploys base content):

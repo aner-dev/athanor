@@ -3,7 +3,10 @@
 # `rustfs.rustfs:9000`, the console `rustfs-console:9001` (HTTPRoute
 # backendRef), the bucket-bootstrap Job, and the VMServiceScrape (port `api`)
 # all reference the old names. These kustomize-managed aliases preserve both
-# names with the chart's standalone pod selectors — zero consumer churn, and
+# names with the chart's standalone pod selectors (instance = Helm release name
+# `rustfs-rustfs`, NOT fullnameOverride — verified live 2026-10-27: pods carry
+# instance=rustfs-rustfs, and aliases selecting instance=rustfs get zero
+# endpoints, silently blackholing S3/console/scrape). Zero consumer churn, and
 # rollback-safe (they persist across chart switches). At switch time the
 # helm-managed Services flap once; `rustfs-svc` stays stable throughout.
 apiVersion: v1
@@ -15,7 +18,7 @@ spec:
   type: ClusterIP
   selector:
     app.kubernetes.io/name: rustfs
-    app.kubernetes.io/instance: rustfs
+    app.kubernetes.io/instance: rustfs-rustfs
   ports:
     - name: api
       port: 9000
@@ -31,7 +34,7 @@ spec:
   type: ClusterIP
   selector:
     app.kubernetes.io/name: rustfs
-    app.kubernetes.io/instance: rustfs
+    app.kubernetes.io/instance: rustfs-rustfs
   ports:
     - name: console
       port: 9001

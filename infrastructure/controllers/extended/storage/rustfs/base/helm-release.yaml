@@ -57,9 +57,10 @@ spec:
     # stable + multi-pool need.
 
     secret:
-      # Credentials ride the ExternalSecret `rustfs-secrets`, which now also
-      # syncs RUSTFS_ACCESS_KEY/RUSTFS_SECRET_KEY (chart consumes the Secret
-      # via envFrom; legacy access-key/secret-key keys stay for rollback).
+      # Credentials ride the ExternalSecret `rustfs-secrets` (keys
+      # access-key/secret-key, unchanged — no contract drift). The chart
+      # consumes Secrets via envFrom, so RUSTFS_* are mapped explicitly in
+      # extraEnv below (same mold as the old chart's key mapping).
       existingSecret: "rustfs-secrets"
 
     config:
@@ -93,6 +94,23 @@ spec:
           profiling:
             enabled: false
             endpoint: ""
+
+    # Credential mapping: the chart envFrom-injects the whole Secret, whose
+    # keys are access-key/secret-key (contract SSOT, unchanged), while the
+    # server reads RUSTFS_ACCESS_KEY/RUSTFS_SECRET_KEY. Map explicitly — no
+    # new Secret keys, no ESO refresh race (access-key is already live), the
+    # bootstrap Job and openbao projection keep working untouched.
+    extraEnv:
+      - name: RUSTFS_ACCESS_KEY
+        valueFrom:
+          secretKeyRef:
+            name: rustfs-secrets
+            key: access-key
+      - name: RUSTFS_SECRET_KEY
+        valueFrom:
+          secretKeyRef:
+            name: rustfs-secrets
+            key: secret-key
 
     podLabels:
       athanor.io/gateway: "internal"

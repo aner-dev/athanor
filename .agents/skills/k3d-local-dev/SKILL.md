@@ -33,6 +33,14 @@ Do not use for production cluster work or one-off debugging.
 | Lane routing (S4: coordinator classifies per diff, records `lane:` in feature doc) | docs/values-only → L2-L3 local (no cluster); app manifests → instant bare-k3s lane (S2/S5, flannel default, no Cilium); CNP/network/Flux-structure → disposable-full (S6); live cluster → post-merge single-writer only |
 | k3d validation as CI-loop step | Session/worktree-authorized escalation only — never auto-spin a cluster; per-run human gate removed (S8: persistent rootful socket on distinct path, started manually per session). Conditional on T3.4 outcome: CNP validation green, 2 known platform connectivity failures (ODD L31-L32). Cites S4. |
 
+## Instant lane (S2/S5: app manifests, bare k3s + flannel default)
+
+Per-worktree ephemeral cluster for app-manifest validation — NOT for CNP/network/Flux-structure (those stay disposable-full). Coordinator classifies per diff and records `lane: instant` in the feature doc.
+
+- Cluster: `mise run k3d:instant` creates `<slug>-inst` (slug derived identically to `up`/`down`/`validate`, re-truncated to 32; dedicated kubeconfig `.k3d-<slug>-instant.kubeconfig`, never default context). Flannel default ON (no-CNI kills `exec`/probes); no Cilium install, no Flux bootstrap. Teardown owner = slice close: `mise run k3d:instant-down` (or `k3d:instant down`); verify with `k3d cluster list`.
+- Validate: `kubectl apply --dry-run=server -f <app-manifests>` + `kubeconform -strict -summary` + smoke probe (`kubectl run` busybox + `kubectl wait` + delete). `dry-run=server` needs referenced namespaces to exist — create them first (same rule as disposable-full stage 3).
+- Coexistence: instant (`<slug>-inst`) and disposable-full (`<slug>`) use different names + kubeconfigs and can run side by side; ceiling N=3 concurrent instant clusters (S8).
+
 ## Execution Steps
 
 0. Prerequisite first: `flux check --pre`.

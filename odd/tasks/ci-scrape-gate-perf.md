@@ -46,7 +46,26 @@ Coordinator + worker directo, sin scouts: la exploración ya está cerrada y la 
 - 2026-10-27: worktree `refine/ci-scrape-gate-perf` creado desde `forgejo/main@663a546f`. Medición 1739 cerrada. Este doc es el primer commit pendiente. Next: T1.
 - T1 done: GATE flaco en `pr-gate.yaml` (blindspots fuera de `Gate toolchain policy`, nuevo job `toolchain-falsification` SIGNAL con path-gate + nightly `schedule`, `timeout-minutes` en ambos, `time -p` por step). Commit: `2a1d3a36`.
 - T2 done: `snapshot()` construye la base una vez (`$W/__base`) y cada probe hace `cp -r` + mutación propia. Medido local: blindspots 263s vs 347s baseline CI (ahorro ~24% = 6 builds redundantes; cada probe sigue corriendo el guard entero, ~37s c/u — la meta 10-15s/probe no es alcanzable solo con reuso, el guard domina; ver tabla T4). Commit: `1cb8395d`.
-- T3 done: `timeout-minutes` en los 11 jobs (5 branch-name, 10 resto GATE/SIGNAL, 20 falsification), `time -p` en cada invocación de script y `::group::` por bloque. Commit: <T3-HASH>.
+- T3 done: `timeout-minutes` en los 11 jobs (5 branch-name, 10 resto GATE/SIGNAL, 20 falsification), `time -p` en cada invocación de script y `::group::` por bloque. Commit: `298eece3`.
+- T4 done: validación local + tabla abajo. `check-base-integrity.sh --base forgejo/main --all` en verde (ancestry PASS, tree-drift PASS, stale: sin overlap). Commit: `d73fc45e` (amended → `b76d1ca7`, solo fill del propio hash).
+
+## Timing antes/después (S1,S2,S7)
+
+Baseline CI real (sin cambios de este feature): task 1739/PR #160 (S7: total ~7m14s) **confirmado estable** en task 1749/PR #161 (2026-10-27, `dc`/`cb` logs vía kubectl): checkout 13:16:21 → image-tools PASS 13:17:26 (~53s + mise/checkout previos) → parity PASS 13:17:43 (~17s) → blindspots 13:17:43→13:23:30 (~5m47s, 7 probes ~50s c/u) → done 13:23:36 (total ~7m15s). La rama de este feature nunca se pusheó (prohibido pushear/crear PR), así que **no existe log CI del GATE flaco**: el "después" CI queda pendiente del push + PR draft del humano.
+
+| Step (job scrape-contract) | Antes CI (1739/1749) | Después local (workstation) | Proyección CI |
+|---|---|---|---|
+| Checkout + queue/create | ~3.5s (2.4s + 1.1s) | n/a | ~3.5s |
+| `mise install --locked` | 2.2s (7 already installed) | n/a (warm) | ~2.2s |
+| scrape-label contract | <1s (en ruido) | 1.6s | ~2s |
+| Gate toolchain policy: image-tools | ~53s | 45.7s | ~50s |
+| Gate toolchain policy: parity | ~17s | 15.3s | ~17s |
+| Gate toolchain policy: blindspots | ~5m47s (347s) | 263s con T2 (-24%; 7 probes × ~37s: snapshot 1× + guard 7×) | **0s en GATE** (movido a SIGNAL T1) |
+| Scrape coverage wiring | ~5s (54 entries, 245 files) | 0.1s (2× python) | ~1-5s |
+| **Total GATE scrape-contract** | **~7m14s** | **~62.7s scripts** | **~75s** |
+| Job toolchain-falsification (SIGNAL) | n/a (no existía) | 263s, PASS 7/7 probes | ~4-6min, solo cuando cambia el guard o nightly; nunca bloquea |
+
+Lectura: el ahorro del GATE (~6min) viene de T1 (evicción del SIGNAL), no de T2. T2 abarata el SIGNAL de 347s→263s locales (-24% = 6 builds redundantes eliminados); la meta "~10-15s/probe" del task no es alcanzable solo con reuso de snapshot porque cada probe corre el guard entero (~37s c/u, domina el costo). No se persigue: fuera del GATE ya no retrasa merges. Verificación T4: image-tools PASS (6 assertions), parity PASS (4 probes), scrape-label PASS (14 UNKNOWN), wiring PASS (54 entries), blindspots PASS (7/7) — todo local post-cambio; yamllint verde en `pr-gate.yaml`; `git status` confirma solo 3 archivos tocados (ningún `mise.lock`, ningún secreto).
 
 ## Log
 

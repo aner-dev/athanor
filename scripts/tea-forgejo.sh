@@ -5,13 +5,14 @@
 # a thin shim that execs this file, so the wrapper is versioned and any clone can
 # read it instead of depending on one machine's home directory.
 #
-# Why this exists: the Gateway's :443 front door answers 403 from Envoy
+# Why this exists: the Gateway's :443 front door used to answer 403 from Envoy
 # (upstream cilium/cilium#49297), so a login pointing at
-# https://forgejo.athanor.local does not work. The in-cluster ClusterIP path is
+# https://forgejo.athanor.local did not work. The in-cluster ClusterIP path was
 # unaffected by that bug, so this wrapper transparently ensures a local
 # port-forward to the Forgejo Service and drives tea through the pre-existing
-# `local` tea login. It is version-independent: it keeps working after the
-# workaround is reverted, unlike a login pinned to the :9443 bypass lane.
+# `local` tea login. It is version-independent: it kept working after the
+# workaround was reverted (odd/tasks/fix-gateway-403.md F4, forgejo/main@6f826488),
+# unlike the retired :9443 bypass lane, which was deleted by that revert.
 #
 # Flag injection is CONDITIONAL and PROBED, never assumed. `tea` defines
 # --login/--repo per leaf subcommand, and Go's flag parser stops at the first
@@ -86,8 +87,8 @@ log="${TMPDIR:-/tmp}/tea-forgejo-forward-${local_port}.log"
 pidfile="${state_dir}/tea-forgejo-pf-${local_port}.pid"
 
 health() {
-  curl -skf -o /dev/null --max-time 2 \
-    "https://localhost:${local_port}/api/healthz" 2>/dev/null
+  curl -sf -o /dev/null --max-time 2 \
+    "http://localhost:${local_port}/api/healthz" 2>/dev/null
 }
 
 ensure_forward() {

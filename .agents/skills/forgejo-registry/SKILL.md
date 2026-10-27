@@ -50,6 +50,23 @@ are dead names from previous generations — never use, never reintroduce.
   for workstations). Do NOT mint a new PAT per task — token sprawl is how
   rotation becomes impossible. Never print, paste, or commit values.
 
+### Runner-job pulls (host podman)
+
+- Auth resolution order for job containers: `$XDG_RUNTIME_DIR/containers/auth.json`
+  first, then `~/.config/containers/auth.json`. This consumer NEVER reads
+  `~/.docker/config.json`.
+- Lifetime trap: `podman login` defaults to the runtime file (tmpfs, wiped on
+  reboot), so a plain re-login is NOT durable.
+- Persistent re-login: `REGISTRY_AUTH_FILE=~/.config/containers/auth.json mise run podman-login`
+  (PAT from KeePassXC via secret-tool, `--password-stdin`, never prints values).
+- Verification: `podman manifest inspect <registry>/<org>/<image>@sha256:<digest>`.
+  Benign `Treating single images as manifest lists is not implemented` means auth
+  is OK (manifest returned); real failure
+  `unable to retrieve auth token: invalid username/password: unauthorized` means
+  stale credentials.
+- Symptom index: every CI job dying in ~1s means the job never ran a check —
+  verify registry auth BEFORE blaming runner infra.
+
 ## Layout (where things live)
 
 `{registry}/athanor/<name>`: `ci/*` runner images, `crds` platform CRDs,

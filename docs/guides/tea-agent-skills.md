@@ -27,12 +27,14 @@ evaluating the `read_file` age-key template (pre-existing sandbox quirk, not a
 | Login | URL | User | Default |
 |---|---|---|---|
 | `codeberg` | `https://codeberg.org` | `aner` | `false` |
-| `local` | `https://localhost:3000` | `forgejo_admin` | `false` |
+| `local` | `http://localhost:3000` | `forgejo_admin` | `false` |
 
-There is **no `athanor` login**, and **no login is default**. A login pointing
-at `https://forgejo.athanor.local` cannot work today: the `:443` front door
-answers 403 from the Gateway's Envoy (upstream `cilium/cilium#49297`). §5 covers
-the supported access path.
+The `athanor` login (if present) still points at the deleted `:9443` bypass
+lane — repoint it to `https://forgejo.athanor.local` (human step:
+`tea logins edit` takes no field flags) and keep its `ssh_host`.
+**No login is default.** A login pointing at `https://forgejo.athanor.local`
+works since the F4 revert (`:443` live `200`); §5 covers the supported
+access path.
 
 Because nothing is default, a bare command does not reach Forgejo — it silently
 falls back to the mirror and says so:
@@ -73,8 +75,8 @@ lifetimes:
 
 | Path | How | Survives the revert? |
 |---|---|---|
-| **`scripts/tea-forgejo.sh`** (preferred) | Ensures a port-forward to the in-cluster ClusterIP (`svc/forgejo-forgejo-http 3000:3000`), health-gates on `https://localhost:3000/api/healthz`, injects `--login local`/`--repo <slug>` only where the resolved leaf subcommand declares them, then `exec`s `tea`. | **Yes** — the ClusterIP and the `local` login are not part of the temporary workaround. |
-| A login against the `:9443` bypass lane | `tea logins add --name <n> --url https://forgejo.athanor.local:9443 --token <...>` | **No** — `:9443` is the temporary TLS-passthrough lane. When the revert lands the lane is deleted and the login dies with it, silently breaking every script that used it. |
+| **`scripts/tea-forgejo.sh`** (preferred) | Ensures a port-forward to the in-cluster ClusterIP (`svc/forgejo-forgejo-http 3000:3000`), health-gates on `http://localhost:3000/api/healthz`, injects `--login local`/`--repo <slug>` only where the resolved leaf subcommand declares them, then `exec`s `tea`. | **Yes** — the ClusterIP and the `local` login are not part of the temporary workaround. |
+| A login against the `:9443` bypass lane (REVERTED 2026-10-27, F4/`6f826488` — lane deleted) | ~~`tea logins add --name <n> --url https://forgejo.athanor.local:9443 --token <...>`~~ — do not use; point logins at `https://forgejo.athanor.local` (`:443`, live `200`) instead | **N/A** — the `:9443` lane no longer exists; any script still using such a login is broken since the revert. |
 
 Use the wrapper. `~/.local/bin/tea-forgejo` is a PATH shim for the same script,
 and it takes the same arguments as `tea`:
@@ -151,6 +153,7 @@ registry: `pkgs/gitea.com/gitea/tea/registry.yaml` upstream; checksums land in
 | `tea logins list` empty | `XDG_CONFIG_HOME` wrong or unset — re-export per §1 |
 | 403 from `https://forgejo.athanor.local` (`:443`) | The Gateway/Envoy bug (`cilium/cilium#49297`) — not an auth problem. Use `scripts/tea-forgejo.sh` (§5); do **not** mint a login for that URL |
 | `logins status` fails: "token does not have at least one of required scope(s): [read:user]" | The `local` token lacks `read:user`. It is **not** dead — `scripts/tea-forgejo.sh pulls list` still returns rows. Only endpoints requiring `read:user` are unavailable |
+| Mutating call fails mid-flight: "token does not have at least one of required scope(s): [write:issue]" (PRs #133/#134) | Missing scope discovered too late. Gate first: `mise run tea:check-scopes -- --login <name> --require <scope> [...]` (minute 1, with remedy). Normative lifecycle: `docs/conventions/forgejo-token-lifecycle.md` |
 | Bare command prints `falling back to login 'codeberg'` | Expected — no login is default (§2). Pass `--login`, or use the wrapper (§5) |
 | `--login athanor` fails, or `athanor` is missing from `logins list` | Expected — that login does not exist (§2). Reach Forgejo with `--login local` via the wrapper |
 | `Error: No help topic` | Singular or `--help` form — use `tea <plural> <subcommand> -h` |

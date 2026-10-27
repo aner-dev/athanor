@@ -7,7 +7,7 @@ metadata:
     project: athanor # Matches the selector in VMAuth
 spec:
   tokenRef:
-    name: grafana-auth-token # The name of the Secret created by ESO
+    name: grafana-metrics # Contract: secrets/contract.yaml (responsibility metrics); projected by ESO
     key: token # The key inside that secret
   targetRefs:
     - crd:

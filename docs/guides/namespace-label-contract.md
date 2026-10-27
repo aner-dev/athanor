@@ -82,7 +82,7 @@ duplicated here; this contract is the key inventory that rule operates on.
   `namespace.yaml` files declare `apps/infra/storage`. The enum in §2 follows live state; reconcile
   the taxonomy doc.
 - **CLOSED 2026-10-06 (dead zone selector):** exactly ONE `namespace.yaml` declares
-  `network-zone: observability` (`infrastructure/configs/observability/grafana/base/namespace.yaml:7`;
+  `network-zone: observability` (`apps/observability/grafana/base/namespace.yaml:7`;
   verified live: no namespace carries the value). Verdict: KEEP the Grafana label (harmless,
   future-facing) and do NOT relabel the infra-zone exporters (out of blast radius, changes
   policy selection). `victoriametrics`/`blackbox-exporter`/`node-exporter` (all `infra` zone)

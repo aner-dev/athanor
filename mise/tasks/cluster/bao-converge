@@ -243,7 +243,7 @@ for path in "${paths[@]}"; do
   api_path="${mount}/${path}"
   existing_json=""
   existing_keys=""
-  if existing_json="$(bao kv get -format=json "${api_path}" 2>"${plan_dir}/get.err")"; then
+  if existing_json="$(bao kv get -format=json -mount="${mount}" "${path}" 2>"${plan_dir}/get.err")"; then
     existing_keys="$(jq -r '.data.data | keys[]' <<<"${existing_json}")"
   else
     if grep -qiE 'no value found|not found|404' "${plan_dir}/get.err"; then
@@ -342,7 +342,7 @@ else
       value="$(printf '%s' "${b64}" | base64 -d)"
       args+=("${k}=${value}")
     done < "${plan_of[${path}]}"
-    bao kv put "${mount}/${path}" "${args[@]}" >/dev/null
+    bao kv put -mount="${mount}" "${path}" "${args[@]}" >/dev/null
   done
 fi
 

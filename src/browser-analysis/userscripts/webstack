@@ -1,0 +1,52 @@
+#!/usr/bin/env bash
+# webstack — qutebrowser userscript: print the current tab's technology stack.
+#
+# qutebrowser environment:
+#   QUTE_URL    current tab URL (the input we need)
+#   QUTE_FIFO   file to write `message-info ...` lines back to (may be unset)
+#   QUTE_HTML   path to a dump of the page HTML (unsupported by stack detection)
+#
+# Output:
+#   QUTE_FIFO set  -> one `message-info webstack: <6 tech names>` line in the fifo
+#   QUTE_FIFO unset (CLI/testing) -> full detect-stack JSON on stdout
+set -u
+
+SCRIPT_DIR="$(cd -- "$(dirname -- "$(readlink -f -- "$0")")" && pwd)"
+DETECT="$SCRIPT_DIR/../detect-stack"
+
+emit_json_error() {
+    printf '{"url": %s, "detected": false, "technologies": [], "error": "%s", "source": "detect-stack (not reached)"}\n' \
+        "${1:-null}" "$2"
+}
+
+if [[ -n "${QUTE_URL:-}" ]]; then
+    out="$("$DETECT" "$QUTE_URL")"
+    rc=$?
+    if [[ $rc -ne 0 ]]; then
+        reason="$(printf '%s' "$out" | jq -r '.error // "detection failed"')"
+        if [[ -n "${QUTE_FIFO:-}" ]]; then
+            printf 'message-error webstack: %s\n' "$reason" >> "$QUTE_FIFO"
+        else
+            emit_json_error "\"$QUTE_URL\"" "$reason"
+        fi
+        exit 1
+    fi
+
+    if [[ -n "${QUTE_FIFO:-}" ]]; then
+        summary="$(printf '%s' "$out" | jq -r '[.technologies[:6][]["name"]] | join(", ")')"
+        if [[ -z "$summary" ]]; then
+            summary="no technologies detected"
+        fi
+        printf 'message-info webstack: %s\n' "$summary" >> "$QUTE_FIFO"
+        exit 0
+    fi
+
+    printf '%s\n' "$out"
+    exit 0
+elif [[ -n "${QUTE_HTML:-}" ]]; then
+    emit_json_error "null" "stack detection needs a live URL (QUTE_URL); QUTE_HTML-only tabs unsupported"
+    exit 1
+else
+    emit_json_error "null" "QUTE_URL is not set; run this from qutebrowser"
+    exit 1
+fi

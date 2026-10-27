@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  {# Per-page social metadata (content-spec §6). Every route MUST render
+     og:title, og:description, og:url (canonical), og:type + shared og:image,
+     or T9's link check fails the route. #}
+  {% if page %}
+    <title>{{ page.title }} — {{ config.title }}</title>
+    <meta name="description" content="{{ page.description | default(value=config.description) }}">
+    <meta property="og:title" content="{{ page.title }}">
+    <meta property="og:description" content="{{ page.description | default(value=config.description) }}">
+    <meta property="og:url" content="{{ config.base_url | safe }}{{ page.path | safe }}">
+    <meta property="og:type" content="article">
+  {% elif section %}
+    <title>{{ section.title }} — {{ config.title }}</title>
+    <meta name="description" content="{{ section.description | default(value=config.description) }}">
+    <meta property="og:title" content="{{ section.title }}">
+    <meta property="og:description" content="{{ section.description | default(value=config.description) }}">
+    <meta property="og:url" content="{{ config.base_url | safe }}{{ section.path | safe }}">
+    <meta property="og:type" content="website">
+  {% else %}
+    <title>{{ config.title }}</title>
+    <meta name="description" content="{{ config.description }}">
+    <meta property="og:title" content="{{ config.title }}">
+    <meta property="og:description" content="{{ config.description }}">
+    <meta property="og:url" content="{{ config.base_url | safe }}/">
+    <meta property="og:type" content="website">
+  {% endif %}
+  <meta property="og:image" content="{{ config.base_url | safe }}/og-image.png">
+  <link rel="canonical" href="{% if page %}{{ config.base_url | safe }}{{ page.path | safe }}{% elif section %}{{ config.base_url | safe }}{{ section.path | safe }}{% else %}{{ config.base_url | safe }}/{% endif %}">
+  <link rel="stylesheet" href="{{ get_url(path='css/style.css') | safe }}">
+  <link rel="alternate" type="application/atom+xml" title="Atom feed" href="{{ get_url(path='atom.xml') | safe }}">
+</head>
+<body>
+  <header>
+    <nav>
+      <a href="{{ get_url(path='@/_index.md') | safe }}">Home</a>
+      <a href="{{ get_url(path='@/about/_index.md') | safe }}">About</a>
+      <a href="{{ get_url(path='@/architecture/_index.md') | safe }}">Architecture</a>
+      <a href="{{ get_url(path='@/projects/_index.md') | safe }}">Projects</a>
+      <a href="{{ get_url(path='@/decisions/_index.md') | safe }}">Decisions</a>
+      <a href="{{ get_url(path='@/incidents/_index.md') | safe }}">Incidents</a>
+      <a href="{{ get_url(path='@/writing/_index.md') | safe }}">Writing</a>
+      <a href="{{ get_url(path='@/status/_index.md') | safe }}">Status</a>
+      <a href="{{ get_url(path='@/colophon/_index.md') | safe }}">Colophon</a>
+    </nav>
+  </header>
+  <main>
+    {% block content %}{% endblock content %}
+  </main>
+  <footer>
+    <p>TODO-T9: footer — identity line (Leandro Etcheverry, @aner/anerleon) + colophon link.</p>
+  </footer>
+</body>
+</html>

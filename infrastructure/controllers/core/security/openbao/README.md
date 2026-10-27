@@ -41,7 +41,7 @@
 - to-do list for the s3/rustfs openbao backup 
 ## rustfs setup: create the bucket
 ```bash
-aws --endpoint-url http://rustfs.storage.svc.cluster.local:9000 s3 mb s3://my-openbao-backups
+aws --endpoint-url http://rustfs.rustfs.svc.cluster.local:9000 s3 mb s3://my-openbao-backups
 ```
 ## create the k8s secret
 ```bash

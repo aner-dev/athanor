@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>{{ section.title }}</h1>
+{{ section.content | safe }}
+{% if section.pages %}
+<ul>
+  {% for sub in section.pages %}
+  <li><a href="{{ sub.permalink | safe }}">{{ sub.title }}</a></li>
+  {% endfor %}
+</ul>
+{% endif %}
+{% if section.subsections %}
+<ul>
+  {% for path in section.subsections %}
+  {% set sub = get_section(path=path) %}
+  <li><a href="{{ sub.permalink | safe }}">{{ sub.title }}</a></li>
+  {% endfor %}
+</ul>
+{% endif %}
+{% endblock content %}

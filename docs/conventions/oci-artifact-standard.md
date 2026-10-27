@@ -23,6 +23,9 @@ re-inventing any of it.
   (`apps/forgejo/base/networking/route-http-registry.yaml`). Verified live
   2026-10-12: both `registry.` and `forgejo.` return Envoy blanket-403 until the
   gateway track lands; the winner is picked by gateway intent, not probing.
+- **MUST:** after a registry-host move, re-login on every consumer (workstations,
+  host podman for runner jobs, flux/ORAS flows) — see `forgejo-registry` skill
+  §Auth "Runner-job pulls (host podman)".
 - **MUST:** repo layout `athanor/<name>` (`{registry}/{owner}/{image}` per
   [Forgejo docs](https://forgejo.org/docs/latest/user/packages/container/),
   owner = `athanor` org — consistent with `athanor/ci/*` runner images).

@@ -31,7 +31,7 @@ Human interactive shell is **zsh**: any command handed to the user must be zsh-s
 ## Non-Negotiable Constraints
 
 - **Tofu provisions, GitOps reconciles.** Never manage the same resource from both.
-- **Secrets:** SOPS + Teller. Never print values. Never read `.sops.yaml`, `.teller.yaml`, or any file matching `*secret*`, `*credential*`, `*key*` — and never dereference a live cluster `Secret`: name it, never print or derive its value, because `custom-columns='X:.data'` and `-o jsonpath='{.data}'` DO print it (key names need `-o go-template`). Verify by effect, never by reading the artifact. See `docs/guides/homelab-secret-management.md` §6. (pending `external-secrets-operator` context)
+- **Secrets:** SOPS + Teller. Never print values. Never read MATERIAL: SOPS-encrypted manifests, `.sops.yaml`, `.teller.yaml`, or live `Secret` `.data` (name it, never print/derive its value — `custom-columns='X:.data'` and `-o jsonpath='{.data}'` DO print it; key names need `-o go-template`). FORMA is readable: `secrets/contract.yaml`, `secrets/contract-allowlist.yaml`, and `ExternalSecret` manifests for names/refs only. Home: `docs/conventions/external-secrets-contract.md`. See `docs/guides/homelab-secret-management.md` §6.
 - **OpenBao root token:** Never fetch one without explicit authorisation for that specific operation. Never leave one on disk (`~/.vault-token`) and never print one. An empty or refused read is not a measurement: a `403` on `sys/internal/ui/mounts` means the path lacks its `secret/` mount, and the `sha256` of an empty read is `e3b0c44298fc1c14`. See `.agents/skills/bao-operator/SKILL.md`.
 - **Labels:** Kustomization is SSOT. Never duplicate label declarations in resources (ADR-045).
 - **Cilium:** Namespace-prefixed matchLabels mandatory (ADR-040).
@@ -55,7 +55,7 @@ Human interactive shell is **zsh**: any command handed to the user must be zsh-s
   worktree with `wt switch -c <branch> --base <ref>` once the human has named the branch and the
   base, or has authorized it for the session. Cleanup is part of it: a dry-run left with an unmerged
   index makes `git worktree remove` refuse, so clear the index with `git read-tree --reset -u HEAD`
-  (plumbing, not `git reset --hard`) and never reach for `--force`.
+  (plumbing, not `git reset --hard`) and never reach for `--force`. Follow-on slices stack parent-first (`wt switch --create <type>/<slug> --base=@` + `git rebase --onto main <old-parent> <child>`; parent merges to `main` before the child) — never nest a worktree inside another (hard rule, `branch-worktree-naming.md`).
 - **Prove a slice before you cut it.** Dry-run the slice's cherry-picks against the **tip of
   `forgejo/main`** first. That is how a wrong slice order surfaces — a commit that edits a file only
   a later slice adds — for seconds instead of a failed cut, and it is the cheapest place to notice

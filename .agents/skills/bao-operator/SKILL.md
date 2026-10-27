@@ -91,8 +91,17 @@ consumer:
 and restart the consumer, verifying by effect (the runner logs
 `declared successfully`).
 
+## Adding a payload (§11, in this exact order)
+
+1. Add the contract entry (path, properties, generator, rotation, target, keys).
+2. Run `mise run bao:converge`; supply any `external:` values.
+3. Add the `ExternalSecret` with the contract's target name and mount-relative key; make it reachable from a `kustomization.yaml`.
+4. Run `mise run bao:audit --live` and confirm the entry passes before merging.
+
+The audit does **not** prove consumer-side key coverage (§10/§12): a workload can reference a key the projected Secret never carries and the audit stays silent.
+
 ## Pointers
 
 - `docs/conventions/external-secrets-contract.md` — §6 generators, §8 rotation
-  fields, §9 converge, §10 audit.
+  fields, §9 converge, §10 audit, §11 adding a payload, §12 limits.
 - `mise/tasks/cluster/bao-converge`, `bao-audit`, `bao-auth` — the runners above.

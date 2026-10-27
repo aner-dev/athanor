@@ -2,6 +2,9 @@
 
 <Two or three sentences: what is broken or missing today, and what this feature changes. Evidence, not the wish.>
 
+Status: <Draft|Active|Closed>. Date: <YYYY-MM-DD> (last Status change).
+Supersedes: <odd/tasks/<older>.md — omit this line when N/A>. Superseded-by: <odd/tasks/<newer>.md — omit this line when N/A>.
+
 Branch `<type>/<slug>` from `forgejo/main` `<sha>`. Delivery: `<ask-on-risk|auto-chain|single-pr|exception-ok>`. Test runner: `<exact runner, or "none (<why>)">`.
 
 ## Problem

@@ -55,8 +55,8 @@ enable-metrics: true # Exposes Prometheus-compatible metrics on http://:8080/met
 # Log level: info, warn, error (use debug/trace only for troubleshooting)
 log-level: "info"
 
-# Structured JSON logging for Loki ingestion (post-ADR-062: Loki is the log
-# engine; keep log-format json so Loki/Vector parsing stays trivial).
+# Structured JSON logging for VictoriaLogs ingestion (ADR-096: VL is the log
+# engine; keep log-format json so LogsQL parsing stays trivial).
 log-format: "json"
 
 # Unset log-file so logs output directly to stdout/stderr

@@ -57,7 +57,7 @@ spec:
               command: ["/bin/sh", "-c"]
               args:
                 - >
-                  aws s3 cp /share/openbao-$(date +%F).snap s3://athanor-backups/openbao/openbao-$(date +%F).snap --endpoint-url http://rustfs.storage.svc.cluster.local:9000
+                  aws s3 cp /share/openbao-$(date +%F).snap s3://athanor-backups/openbao/openbao-$(date +%F).snap --endpoint-url http://rustfs.rustfs.svc.cluster.local:9000
               volumeMounts:
                 - name: snapshot-share
                   mountPath: /share

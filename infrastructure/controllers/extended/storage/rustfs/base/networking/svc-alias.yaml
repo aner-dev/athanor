@@ -1,0 +1,39 @@
+# Canonical-name aliases (refactor/rustfs U1): upstream chart 1.0.4 renders a
+# single Service `rustfs-svc`, but the canonical S3 endpoint
+# `rustfs.rustfs:9000`, the console `rustfs-console:9001` (HTTPRoute
+# backendRef), the bucket-bootstrap Job, and the VMServiceScrape (port `api`)
+# all reference the old names. These kustomize-managed aliases preserve both
+# names with the chart's standalone pod selectors — zero consumer churn, and
+# rollback-safe (they persist across chart switches). At switch time the
+# helm-managed Services flap once; `rustfs-svc` stays stable throughout.
+apiVersion: v1
+kind: Service
+metadata:
+  name: rustfs
+  namespace: rustfs
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: rustfs
+    app.kubernetes.io/instance: rustfs
+  ports:
+    - name: api
+      port: 9000
+      targetPort: 9000
+      protocol: TCP
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: rustfs-console
+  namespace: rustfs
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: rustfs
+    app.kubernetes.io/instance: rustfs
+  ports:
+    - name: console
+      port: 9001
+      targetPort: 9001
+      protocol: TCP

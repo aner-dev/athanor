@@ -65,9 +65,6 @@ spec:
             - name: config
               mountPath: /etc/cloudflared/config
               readOnly: true
-            - name: ca-pool
-              mountPath: /etc/cloudflared/certs
-              readOnly: true
           resources:
             # Nano tier (hardware-limits.md): tunnel client is idle bytes
             # except during visitor traffic, which the edge absorbs first.
@@ -87,6 +84,3 @@ spec:
         - name: config
           configMap:
             name: cloudflared-config
-        - name: ca-pool
-          configMap:
-            name: cloudflare-origin-ca-pool

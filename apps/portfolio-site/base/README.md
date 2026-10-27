@@ -92,15 +92,12 @@ is first-in-repo use — owned by that follow-up, not this slice.
 ## Tunnel data-plane (T11, Cloudflare free tier)
 
 Residential NAT/ISP path exhausted (L22): a remotely-managed Cloudflare Tunnel
-carries the public edge. `cloudflared-deployment.yaml` (1 replica, official
-image pinned by digest, `--no-autoupdate`) forwards `portfolio.athanor.fyi` to
-the in-cluster external-gateway (`originServerName` set, Origin CA roots via
-`caPool` — never `noTLSVerify`), so the Gateway keeps terminating TLS and zone
-SSL stays Full Strict. `externalsecret-tunnel.yaml` syncs the token from Vault
-(`k8s/cloudflared/tunnel-token`); `externalsecret-origin-tls.yaml` syncs the
-Origin cert into `athanor-public-wildcard-tls` (the name the Gateway already
-references). The ACME `certificate-public.yaml` is retired as `.standby` — the
-deSEC zone went inactive with the NS move and DNS-01 can no longer renew.
+carries the public edge. Origin TLS is Let's Encrypt via Cloudflare DNS-01
+(`letsencrypt-cf` ClusterIssuer): the Origin CA key material could not cross the
+paste channel, so cert-manager generates its own keypair in-cluster with
+automatic renewal — publicly trusted, no `caPool` anchor needed. The ACME
+`certificate-public.yaml` is live again and owns `athanor-public-wildcard-tls`;
+`externalsecret-origin-tls.yaml` is retired as `.standby` (Vault record kept).
 `cnp-cloudflared.yaml` allows egress ONLY (TCP+UDP 7844 to `*.argotunnel.com`,
 DNS via the global allow); nothing dials cloudflared, so there is no ingress.
 

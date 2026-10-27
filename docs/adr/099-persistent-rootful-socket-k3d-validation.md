@@ -1,4 +1,4 @@
-# ADR-098: Persistent Rootful Podman Socket for K3D Validation
+# ADR-099: Persistent Rootful Podman Socket for K3D Validation
 
 - **Status:** Proposed
 - **Date:** 2026-10-27

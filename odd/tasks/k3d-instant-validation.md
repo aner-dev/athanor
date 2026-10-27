@@ -24,7 +24,7 @@ The merged disposable loop (`k3d-local-dev` v1.1 + `mise/tasks/k3d/{up,validate,
 - T1 [x] S4+S7 — Codify lane routing as rule in `k3d-local-dev` Decision Gates + `worktrunk-tea-flow` gate row (docs/values→L2-L3 local; app→instant; CNP/net/Flux-structure→disposable-full; live post-merge only; coordinator classifies per diff, records `lane:` in feature doc). Route: delegated direct (mapping trigger: 4+ files — 2 skills + conventions + AGENTS.md). Commit: `docs(k3d): codify 3-lane routing rule`.
 - T2 [x] S2+S5 — Add instant lane: bare-k3s per-worktree cluster (slug ≤32, dedicated kubeconfig, flannel default, NO cilium/flux bootstrap; `kubectl apply --dry-run=server` + `kubeconform`). New `mise/tasks/k3d/instant` or `--bare` flag on `up` + skill section. Route: delegated writer (writer trigger: 2 non-trivial files — task script + skill). Commit: `feat(k3d): add instant bare-k3s lane per worktree`.
 - T3 [x] S1+S6 — Harden disposable-full: keep kubeconfig guard S4(b)/L16 + loop-trap (always `down`, propagate validate exit); add anti-typo prelude (class L32: derive KUBECONFIG from slug path, echo-verify before run, abort on glob-fail/empty) + document full-informativo connectivity posture. Route: delegated writer (writer trigger: `validate`+`loop`+skill). Commit: `fix(k3d): anti-typo prelude, informational connectivity gate`.
-- T4 [x] S3+S8 — Land ADR-098 (Appendix A body → `docs/adr/098-persistent-rootful-socket-k3d-validation.md` + INDEX row + bidirectional links per ADR-053 §2) + persistent rootful unit (OpenRC manual service + systemd variant, `root:aner 0770`, `--time 0`, no TCP, never enable-at-boot). Route: inline (1 ADR file + INDEX row + unit text; no mapping trigger). Commit: `docs(adr): persistent rootful socket for k3d validation`.
+- T4 [x] S3+S8 — Land ADR-099 (Appendix A body → `docs/adr/099-persistent-rootful-socket-k3d-validation.md` + INDEX row + bidirectional links per ADR-053 §2) + persistent rootful unit (OpenRC manual service + systemd variant, `root:aner 0770`, `--time 0`, no TCP, never enable-at-boot). Route: inline (1 ADR file + INDEX row + unit text; no mapping trigger). Commit: `docs(adr): persistent rootful socket for k3d validation`.
 - T5 [x] S2+S8 — Parallelism + single-writer (convention rows landed; ceiling experiment pending-human, see L11).
 - T6 [ ] S1-S8 — Close: fresh-session review (FIX ROUND: YES|NO) + `tea` PR per `worktrunk-tea-flow` §4; verify daemon state; record commits per task. Route: inline coordinator. Commit: none (merge via `tea`, never `wt merge`).
 
@@ -40,10 +40,10 @@ The merged disposable loop (`k3d-local-dev` v1.1 + `mise/tasks/k3d/{up,validate,
 - `scripts/check-base-integrity.sh --base forgejo/main --all`; `scripts/check-adr.sh` after T4.
 - Live lanes (instant/disposable-full) human-gated only; never in CI auto-step.
 
-## Appendix A — ADR-098 draft (T4 lands this as `docs/adr/098-*.md`, Status: Proposed)
+## Appendix A — ADR-099 draft (T4 lands this as `docs/adr/099-*.md`, Status: Proposed)
 
 ```markdown
-# ADR-098: Persistent Rootful Podman Socket for K3D Validation (Distinct Path)
+# ADR-099: Persistent Rootful Podman Socket for K3D Validation (Distinct Path)
 
 Status: Proposed. Reverses TIL L14 (ephemeral per-run daemon).
 
@@ -58,7 +58,7 @@ Alternatives: (a) persistent cgroup leaf delegation — least privilege, unverif
 Consequences: per-run gate friction gone; privileged start/stop stays human-executed; revisit post-Arch/systemd-migration (native delegation may retire rootful — decide on evidence of one green rootless loop).
 ```
 
-INDEX row (T4 adds under Conventions/IaC or Security): `| [098](098-persistent-rootful-socket-k3d-validation.md) | Persistent Rootful Socket for K3D Validation | Proposed | Reverses TIL L14; per-run gate removed |`.
+INDEX row (T4 adds under Conventions/IaC or Security): `| [099](099-persistent-rootful-socket-k3d-validation.md) | Persistent Rootful Socket for K3D Validation | Proposed | Reverses TIL L14; per-run gate removed |`.
 
 ## Appendix B — Experiments (human-gated, no prod)
 
@@ -79,4 +79,5 @@ INDEX row (T4 adds under Conventions/IaC or Security): `| [098](098-persistent-r
 - L8 (owner, verbatim, 2026-10-27): "Q4: perfecto, convencion+skill, de acuerdo."
 - L9 (owner, verbatim, 2026-10-27): "estoy de acuerdo en todo, y el worktree ya esta creado, asi que hace 'cd' y commiteá el ODD, yo lo ejecuto en sesion fresca ahi, no aca" → this commit (plan only, no push).
 - L10 (evidence, 2026-10-27): T0 done — 9c4eb33a adds Status/Date/Superseded-by headers to both k3d ODD docs (old: Closed + Superseded-by; new: Active + Date + T0).
-- L11 (pending-human, 2026-10-27): T5 ceiling experiment NOT run in-session — live cluster lifecycles need human authorization (AGENTS.md) and the rootful daemon start is human-executed (ADR-098). Protocol for the human run: heated daemon → N=1/2/3 concurrent `mise run k3d:instant` from distinct worktrees (distinct slugs) → record wall-time per cluster + `k3d cluster list` isolation + kubeconfig separation; success = 3 parallel instant lanes <5 min each, zero cross-slug leakage. Convention rows (single-writer live + N=3 ceiling) are landed in AGENTS.md + both skills without waiting for the experiment.
+- L11 (pending-human, 2026-10-27): T5 ceiling experiment NOT run in-session — live cluster lifecycles need human authorization (AGENTS.md) and the rootful daemon start is human-executed (ADR-099). Protocol for the human run: heated daemon → N=1/2/3 concurrent `mise run k3d:instant` from distinct worktrees (distinct slugs) → record wall-time per cluster + `k3d cluster list` isolation + kubeconfig separation; success = 3 parallel instant lanes <5 min each, zero cross-slug leakage. Convention rows (single-writer live + N=3 ceiling) are landed in AGENTS.md + both skills without waiting for the experiment.
+- L12 (decision, 2026-10-27): owner doesn't care about ADR numbering — renumber own ADR 098→099 inline (open PR #169 also claims 098; 099 verified free on `forgejo/main`); 098 left for #169, no coordination needed.

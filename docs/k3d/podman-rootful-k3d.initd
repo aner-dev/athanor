@@ -1,5 +1,5 @@
 #!/sbin/openrc-run
-# podman-rootful-k3d — persistently-INSTALLED manual OpenRC service (ADR-098).
+# podman-rootful-k3d — persistently-INSTALLED manual OpenRC service (ADR-099).
 # Installed once by the human (never by the agent); started manually per
 # validation SESSION (never per-loop, never added to a runlevel, never TCP).
 #   sudo cp docs/k3d/podman-rootful-k3d.initd /etc/init.d/podman-rootful-k3d
@@ -8,7 +8,7 @@
 #   ls -l /run/podman-rootful/podman.sock     # root:aner 0770 expected
 #   sudo rc-service podman-rootful-k3d stop    # session end, human only
 name=$RC_SVCNAME
-description="Persistent rootful Podman API for k3d validation sessions (manual only, ADR-098)"
+description="Persistent rootful Podman API for k3d validation sessions (manual only, ADR-099)"
 command="/usr/bin/podman"
 command_args="system service --time 0 unix:///run/podman-rootful/podman.sock"
 command_background="yes"

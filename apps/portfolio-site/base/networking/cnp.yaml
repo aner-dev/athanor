@@ -12,12 +12,15 @@ spec:
     matchLabels:
       app.kubernetes.io/name: "portfolio-site"
   ingress:
-    # Ingress from Cilium Gateway API / Envoy Proxy (kube-system).
-    # Lanes per ADR-061; namespace-prefixed selectors per ADR-040.
-    - fromEndpoints:
-        - matchLabels:
-            app.kubernetes.io/name: "cilium-envoy"
-            k8s:io.kubernetes.pod.namespace: "kube-system"
+    # Ingress via the Cilium Gateway API data path (forgejo precedent:
+    # fromEntities ingress). A fromEndpoints cilium-envoy selector is DEAD
+    # here: with L7 proxying Cilium preserves the ORIGINAL client identity
+    # end-to-end (measured 2026-10-27: Envoy logs "Pod policy DENY ...
+    # id: <client> port: 8080" and serves local 403 "Access denied" while
+    # the backend is healthy). The gateway Envoy is the enforcement point,
+    # never the source identity. Lanes per ADR-061.
+    - fromEntities:
+        - ingress
       toPorts:
         - ports:
             - port: "8080"

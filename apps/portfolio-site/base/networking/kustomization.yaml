@@ -3,4 +3,5 @@ kind: Kustomization
 
 resources:
   - ./cnp.yaml
+  - ./cnp-cloudflared.yaml
   - ./route-external.yaml

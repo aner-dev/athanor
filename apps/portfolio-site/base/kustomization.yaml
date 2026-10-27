@@ -6,6 +6,11 @@ resources:
   - namespace.yaml
   - helm-release.yaml
   - externalsecret-registry.yaml
+  - externalsecret-tunnel.yaml
+  - externalsecret-origin-tls.yaml
+  - cloudflared-config.yaml
+  - origin-ca-pool.yaml
+  - cloudflared-deployment.yaml
   - networking/
 
 # ADR-045: labels live ONLY here, never on the manifests above.

@@ -1,0 +1,85 @@
+# apps/portfolio-site/base/cloudflared-deployment.yaml
+#
+# Cloudflare Tunnel client for portfolio.athanor.fyi (odd/tasks/portfolio-site.md T11).
+# The T4 Gateway + HTTPRoute + CNP stay as the in-cluster path (fallback, intact);
+# the tunnel is an ADD-ON that survives the residential NAT/ISP dead end (L22).
+
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: cloudflared
+  namespace: portfolio-site
+spec:
+  # One replica on the single node. cloudflared multiplexes 4 QUIC
+  # connections per replica; a second replica adds edge HA, not capacity,
+  # and doubles the tunnel registrations for zero hiring-signal gain.
+  replicas: 1
+  strategy:
+    type: Recreate # token auth has no shared session: never run 2 concurrently
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: cloudflared
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: cloudflared
+    spec:
+      securityContext:
+        # Image default is already 65532:65532 (verified via podman inspect);
+        # pin it so PSS restricted (namespace enforces) never depends on the
+        # upstream Dockerfile default.
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: cloudflared
+          image: "cloudflare/cloudflared:2026.10.4@sha256:c6c7ae1d5dfdcb094ad344ed68ccffc26635c9c6be80965664c33baf064b0515"
+          # Digest is the manifest-list digest (covers amd64+arm64; verified:
+          # crane manifest shows amd64 4c72c1af… under this list digest).
+          # Resolved 2026-10-27 via `crane digest`; NOT floating.
+          args:
+            - tunnel
+            - --no-autoupdate
+            - --config
+            - /etc/cloudflared/config/config.yaml
+            - run
+            - --token
+            - $(TUNNEL_TOKEN)
+          env:
+            - name: TUNNEL_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: cloudflared-secrets
+                  key: tunnel-token
+          volumeMounts:
+            - name: config
+              mountPath: /etc/cloudflared/config
+              readOnly: true
+            - name: ca-pool
+              mountPath: /etc/cloudflared/certs
+              readOnly: true
+          resources:
+            # Nano tier (hardware-limits.md): tunnel client is idle bytes
+            # except during visitor traffic, which the edge absorbs first.
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 100m
+              memory: 128Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+      volumes:
+        - name: config
+          configMap:
+            name: cloudflared-config
+        - name: ca-pool
+          configMap:
+            name: cloudflare-origin-ca-pool

@@ -1,0 +1,29 @@
+apiVersion: "cilium.io/v2"
+kind: CiliumNetworkPolicy
+metadata:
+  name: cloudflared
+  namespace: portfolio-site
+spec:
+  description: >-
+    Egress-only isolation for the Cloudflare Tunnel client (T11): cloudflared
+    dials OUT to the Argo Tunnel edge on 7844 and to cluster DNS; nothing ever
+    dials cloudflared, so there are no ingress rules at all.
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: "cloudflared"
+  ingress: [] # nothing dials the tunnel client — no gateway, no probes, no peers
+  egress:
+    # Tunnel edge sessions (QUIC/UDP primary, TCP fallback) to the regional
+    # Argo endpoints. FQDN-scoped (forgejo-runner precedent): the IPs are
+    # anycast and churn, so a CIDR pin would rot.
+    - toFQDNs:
+        - matchPattern: "*.argotunnel.com"
+      toPorts:
+        - ports:
+            - port: "7844"
+              protocol: TCP
+            - port: "7844"
+              protocol: UDP
+    # DNS inherited via ccnp-global-dns-egress (ADR-037) — no per-workload
+    # block, same as the site CNP. No other egress: the tunnel client needs
+    # nothing else (no registry pulls at runtime, no metrics push).

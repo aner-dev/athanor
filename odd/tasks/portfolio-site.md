@@ -248,6 +248,31 @@ reasoning becomes visible to a reader instead of staying buried in an ADR.
   no internal topology in output, no denied item published, rate limits verified, CNP
   reviewed, ADR-074 exit contract met.
 
+- [ ] **T11 — Public exposure via Cloudflare Tunnel (free) + DNS move to Cloudflare.** Route:
+  delegated (writer trigger on 2+ non-trivial files). Decided L22: residential NAT/ISP path
+  exhausted, FOSS relays need a VPS, $5/mo rejected for now — the hiring goal is the k8s
+  work, and the tunnel preserves all of it. The Gateway + HTTPRoute + CNP from T4 stay as
+  the in-cluster path (fallback, intact); the tunnel is an ADD-ON, not a replacement.
+  Human CF-side first (dashboard, ~15 min): create account (free, email) → add `athanor.fyi`
+  zone → change NS at Porkbun to Cloudflare's pair → wait propagation → create a
+  remotely-managed tunnel → put the token in Vault at
+  `secret/k8s/cloudflared/tunnel-token` (never pasted in chat) → tell the parent.
+  Then: ESO ExternalSecret + `secrets/contract.yaml` stanza (naming rule) + cloudflared
+  Deployment (official image pinned by digest, `--no-autoupdate`, 1 replica on the single
+  node, ingress `https://portfolio-site:8080` + `originServerName`, zone SSL Full Strict)
+  + CNP egress-only (TCP/UDP 7844 to `*.argotunnel.com`, DNS via global allow) + CNAME
+  `portfolio → <tunnel-id>.cfargotunnel.com` (proxied) in CF DNS. Retirements recorded,
+  not executed silently: the deSEC zone becomes inactive after the NS move (account kept);
+  the DDNS updater becomes redundant (nothing public points at the home IP anymore) and is
+  removed in a later slice; cert-manager DNS-01 migrates deSEC→Cloudflare API token in U2's
+  lane (same ESO pattern). S4 honest statement amended: edge TLS terminates at Cloudflare
+  (visitor-facing cert is theirs; origin keeps its own LE under Full Strict), acceptable
+  because the site is read-only public content with no forms/login/cookies — re-evaluate if
+  that ever changes. Privacy note: CF sees cleartext request metadata by design.
+  Checks: tunnel Healthy in dashboard; `dig portfolio.athanor.fyi` → CF edge; friend retest
+  from outside returns 200 + real HTML; origin cert still valid (Full Strict green); L2/L3
+  gates green; deSEC/retirement notes committed.
+
 ## Forecast
 
 Advisory ODD heuristic (~400 authored changed lines per task); this is planning input, not a
@@ -265,7 +290,8 @@ cap and never a reason to split artificially or drop tests/docs.
 | T8 | ~260 |
 | T9 | ~400 (content dominates) |
 | T10 | ~20 |
-| **Total** | **~1380** |
+| T11 | ~60 |
+| **Total** | **~1440** |
 
 Running count is recorded from work-unit commits as they land. Because the forecast exceeds
 the delivery budget, a chain strategy is required before the T3 slice boundary.
@@ -449,3 +475,69 @@ the delivery budget, a chain strategy is required before the T3 slice boundary.
 - **L20 — Rebase onto forgejo/main + gate green (2026-10-26).** HEAD was 20 behind; `git rebase forgejo/main` applied 8/8 clean (the 2 flagged files changed in disjoint regions — no conflicts). Post-rebase gate: 51 overlays, 289 valid / 0 invalid. New SHAs (L16's are pre-rebase, superseded): `fd4c5ae4` fix(tls), `ec0f1600` feat(certs), `d9b989a2` feat(ddns), `31052191` docs(T2), `9ca8fbe6` feat(site), `fd2b629b` refactor(build), `cf93ff36` feat(deploy), `95ab8769` docs(L18-L19). Chain A holds: 8 reviewable slices, nothing pushed yet.
 - **L21 — External path verified via friend's network (2026-10-26).** Friend on own ISP/wifi (resolver `10.5.11.1`, kilometers away): `nslookup` → `45.239.62.110` ✓; curl :80 and :443 → `Connection refused` after ~2.1s (never timeout). Three independent refused-signals (router UI mappings verified, LAN hairpin refused, external refused ×2) converge: the forward works, nothing listens yet (pod down pre-#145-merge, no cert). A `timeout` would have meant filtering — not observed. AUP read still pending (human). Definitive HTTP 200 waits for pod Running + retest.
 - Next step: human merges #145 → verify pod Running → friend retests (expect 503-then-200 progression) → T5 against live.
+- **L22 — Edge path exhausted; exposure pivots to Cloudflare Tunnel free + DNS move (2026-10-26).**
+  Post-reboot evidence killed the router path: static UI rules persisted AND enabled yet the
+  friend retest (static-only, no UPnP) still `refused`/`refused`; UPnP writes the live table
+  but traffic never arrives; Status → WAN Information shows the public IP `45.239.62.110`
+  on the CORRECT connection (`1_INTERNET_R_VID_100`, Connected, AlwaysOn) — the mapping is
+  on the right interface and the box still does not deliver. Device identified via its own
+  config header: Huawei HG8245Q2 (GPON ONT, HW B99.A, SW V3R017C10S201) — a class with public,
+  unresolved port-forward pain (no hidden toggle; UPnP is the only programmatic interface and
+  it was exercised to the max). Firewall-log download yielded a header only (no flow entries);
+  no package-filter firewall page exists on this firmware. No IPv6 egress (`api64.ipify.org`
+  returned v4). Cluster acquitted with evidence: default-deny CCNP exists but our CNP matches
+  real Envoy labels (`app.kubernetes.io/name=cilium-envoy`, kube-system, Running) and is Valid;
+  TCP-refused happens before Envoy anyway. Port 7844 probes (TCP+UDP) from default-deny probe
+  pods fail — attributed to our own policy (inconclusive for the ISP; deployment ships its own
+  egress CNP; true test = tunnel Healthy). Research verdicts (4 parallel scouts, evidence-first):
+  rathole NO-FIT (README: needs "a server with a public IP", classic relay, stable v0.5.0 from
+  2023 = maintenance mode); frp NO-FIT for now (technically sound — v0.71.1, CVEs patched, GHCR
+  pinnable, origin-keeps-cert via HTTPS-vhost/TCP — but frps mandates a public-IP host; kept
+  documented for the VPS future); algo NO-FIT (wrong category: personal-VPN deployer on paid VPS,
+  every visitor would need a client); Cloudflare Tunnel CONDITIONAL-FIT (free, outbound-only,
+  origin keeps LE under Full Strict — BUT bare CNAME at deSEC to `cfargotunnel.com` does NOT
+  route; the zone must live on Cloudflare DNS, per docs + failure reports). Headscale/DERP
+  considered and rejected as ingress: DERP relays between authenticated tailnet nodes only,
+  never anonymous visitors; it cannot remove the public-IP requirement. User verbatim decision:
+  "el homelab y el portfolio-site todavia no estan en su 'peak' o 'terminados', asi que, pagar
+  5 dolares ahora no es tan worth-it creo yo. El objetivo es tener el trabajo de k8s, asi que,
+  porque no usar el cloudflare free? que disadvantages podria tener? privacidad?" Disadvantages
+  answered honestly: (1) CF terminates visitor TLS at edge → sees cleartext request metadata —
+  acceptable because the site is read-only public content, no forms/login/cookies; re-evaluate if
+  that ever changes; (2) vendor dependency (DNS moves, reversible in minutes; Gateway stays as
+  fallback); (3) free-tier ToS content clause (portfolio fine); (4) token = full tunnel
+  impersonation → Vault/ESO hygiene; (5) availability couples to CF edge (monitored as external
+  dependency); (6) egress TCP/UDP 7844 only. T11 created (delegated); human CF-side steps own
+  the critical path (account → zone → NS at Porkbun → tunnel → token to Vault).
+- **L23 — DNS redesign: zone moves to Cloudflare, desec-io goes standby (2026-10-26).** No new
+  ODD round, no new worktree/branch: this is an amendment to the same feature (chain A continues).
+  Target map — Porkbun: only the NS change (domain, lock, autorenew untouched); Cloudflare DNS:
+  authoritative for `athanor.fyi`, CNAME `portfolio → <tunnel>.cfargotunnel.com` (proxied), apex
+  + hub/cv map DEFERRED (L12's map assumed home IP; with no inbound, apex/hub become future
+  tunnel hostnames, not A records — not T11 scope); Email: Porkbun forward dies with the NS move
+  (same as it would have with deSEC, T2-g) → replaced by Cloudflare Email Routing (free,
+  catch-all → Proton) inside T11; deSEC: zone goes inactive after NS move, account kept, zero
+  cost lost; DDNS updater: REDUNDANT the moment nothing public points at the home IP — stays
+  deployed until cutover is verified, then retired in its own small slice (knowledge preserved);
+  `feat/desec-io` lane (U2): STANDBY, not deleted — manifests + Vault entries annotated, never
+  removed (reactivation path if DNS ever returns or a second zone needs deSEC). Origin-cert
+  decision (T11 owns it): **Cloudflare Origin CA (recommended)** over LE-via-CF-DNS-01 — one
+  dashboard issuance, 15-yr validity, zero renewal automation, private key straight to Vault →
+  ESO syncs it into the SAME Secret name `athanor-public-wildcard-tls` so the Gateway is
+  untouched; Full (Strict) stays green; the direct path was already dead so Origin CA's
+  CF-only trust is no loss. Fallback recorded: LE with a new `letsencrypt-cf` ClusterIssuer if
+  Origin CA ever becomes unsuitable. Ordering constraint (hard): the ESO-managed Secret must
+  exist BEFORE the ACME `certificate-public` object leaves the build — otherwise cert-manager
+  fights ESO over the Secret name. Implementation: keep the file, rename out of the build
+  (`certificate-public.yaml.standby` + README note), remove from kustomization, verify Gateway
+  serves. Execution slices: (i) HUMAN dashboard slice — account, zone, NS, Email Routing,
+  tunnel + token to Vault, Origin cert+key to Vault, firewall-log OFF (no PR); (ii) AGENT slice
+  on token-landing — ESO ×2, cloudflared Deploy (pinned digest, `--no-autoupdate`, 1 replica),
+  CNP egress-only 7844, contract stanzas, standby renames, docs; L2/L3 gates → commit → human
+  push/PR/merge; (iii) POST-MERGE verify — tunnel Healthy, dig → edge, friend retest 200+HTML,
+  Full Strict green, then updater-retirement slice; T11 closes, T5 unblocks. Hard gate: nothing
+  in slice (ii) starts until the token is readable in Vault (ESO cannot sync what is not there).
+  Cost guardrail (L23, no auto-cut script — no meter runs on DNS+Tunnel+Email Routing; the generic
+  billing disclaimer only bites if a paid product is enabled): (1) account allowlist SSOT in repo
+  (DNS + Tunnel + Email Routing ONLY; enabling Workers/R2/Stream/Argo/LB needs a plan amendment);
+  (2) human enables CF billing/usage notifications; (3) human glances at Billing monthly.

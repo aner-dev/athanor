@@ -99,9 +99,21 @@ fi
 echo "==> branch='$BRANCH' slug='$SLUG'"
 
 echo "==> [k3d:up] Stage 4/6: dedicated kubeconfig (never touch default context)"
-export K3D_KUBECONFIG="${MISE_CONFIG_ROOT:-$PWD}/.k3d-${SLUG}.kubeconfig"
+# Anti-typo prelude (class L32): ALWAYS assign from the derived slug path —
+# never `export KUBECONFIG="$KUBECONFIG"` (self-export keeps the ambient/prod
+# default when a launcher typos the var name). Echo-verify before the run.
+K3D_DERIVED_PATH="${MISE_CONFIG_ROOT:-$PWD}/.k3d-${SLUG}.kubeconfig"
+if [[ -z "$K3D_DERIVED_PATH" ]]; then
+  echo "Error: derived kubeconfig path is empty (glob-fail/empty) — aborting, never prod-default." >&2
+  exit 1
+fi
+export K3D_KUBECONFIG="$K3D_DERIVED_PATH"
 export KUBECONFIG="$K3D_KUBECONFIG"
 echo "==> KUBECONFIG=$K3D_KUBECONFIG"
+echo "==> DOCKER_HOST=${DOCKER_HOST:-<unset>}"
+case "${DOCKER_HOST:-}" in
+  unix://*) SOCK_PATH="${DOCKER_HOST#unix://}"; ls -l "$SOCK_PATH" 2>/dev/null || echo "==> note: socket $SOCK_PATH not listed (daemon may be down — create will fail fast)" ;;
+esac
 
 echo "==> [k3d:up] Stage 5/6: create cluster (image pinned, no default CNI/LB)"
 # Kubelet userns compat (T3.4 probe16): /dev/kmsg stays denied in rootless containers

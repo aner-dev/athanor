@@ -145,6 +145,7 @@ Start with [README](README.md), then [ADR-053](053-adr-lifecycle-standard.md) + 
 | [058](058-label-ssot-consolidation.md) | Consolidate Kustomize Label SSOT (020 → 036 + 045) | Proposed | Supersedes ADR-020; routes to 036 + 045 |
 | [065](065-retire-vendored-upstream-values.md) | Retire Vendored Upstream Values (Runtime Lookup Instead) | Proposed | Pins + helm show values replace reference/ snapshots |
 | [087](087-base-integrity-is-machine-verified.md) | Base Integrity Is Machine-Verified | Accepted | Gate: ancestry + tree-drift (GATE), staleness overlap (SIGNAL); ADR numbers checked against base |
+| [099](099-persistent-rootful-socket-k3d-validation.md) | Persistent Rootful Socket for K3D Validation | Proposed | Reverses TIL L14; per-run gate removed |
 
 ## Supersession chains (all live pairs)
 

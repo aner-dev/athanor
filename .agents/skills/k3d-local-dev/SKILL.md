@@ -28,6 +28,7 @@ Do not use for production cluster work or one-off debugging.
 | --- | --- |
 | Cilium CNPs to validate | `cilium-dbg preflight validate-cnp` (= the GATE, must be green); `cilium connectivity test` full suite stays INFORMATIONAL — the 2 known platform failures (`no-policies/pod-to-hostport` exit 7 → 10.89.0.3:4000; `allow-all-except-world/pod-to-service` timeout; upstreams `cilium/cilium#41979`, `cilium-cli#399`) do not fail the lane (S6) |
 | SOPS secrets to decrypt | `kubectl -n flux-system create secret generic sops-age --from-file=age.agekey=/dev/shm/age.agekey`; Kustomization `spec.decryption.secretRef.name: sops-age` |
+| Parallel instant clusters (ceiling N=3, S8) | At most 3 concurrent instant clusters: distinct branch slugs (distinct `<slug>-inst` names + kubeconfigs), heated daemon storage; verify isolation via `k3d cluster list` + kubeconfig separation. Ceiling experiment (wall-time/isolation per N=1/2/3) is human-gated — record results in the feature doc, do not invent them |
 | Flux source branch | Slice branch itself as test branch via GitRepository `ref.branch` |
 | kube-proxy-free variant | `cilium install` with `kubeProxyReplacement=true`, `ipam.operator.clusterPoolIPv4PodCIDRList` |
 | Lane routing (S4: coordinator classifies per diff, records `lane:` in feature doc) | docs/values-only → L2-L3 local (no cluster); app manifests → instant bare-k3s lane (S2/S5, flannel default, no Cilium); CNP/network/Flux-structure → disposable-full (S6); live cluster → post-merge single-writer only |

@@ -24,13 +24,29 @@ fail() { echo "FAIL: $1"; FAILS=$((FAILS + 1)); }
 W="$(mktemp -d)"
 trap 'rm -rf "$W"' EXIT
 
+# One base snapshot, reused by all probes (ci-scrape-gate-perf T2). Building
+# it costs one full-tree tar + git init/add/commit; each probe then pays only
+# a `cp -r` of the base plus its own mutation and guard run. Behaviour is
+# identical to building every snapshot from scratch: the tar reads the working
+# tree (so unstaged probe edits are included) and each probe owns its copy,
+# including its own .git, so mutations never leak across probes.
+BASE=""
+base_snapshot() {
+  if [[ -z "$BASE" ]]; then
+    BASE="$W/__base"
+    mkdir -p "$BASE"
+    git ls-files -z | tar --null -cf - -T - | tar -xf - -C "$BASE"
+    cp tests/scripts/test-gates-image-tools.sh "$BASE/tests/scripts/"
+    ( cd "$BASE" && git init -q . && git add -A >/dev/null 2>&1 \
+        && git -c user.email=guard@local -c user.name=guard commit -qm snapshot ) >/dev/null 2>&1
+  fi
+}
+
 snapshot() {
+  base_snapshot
   local d="$W/$1"
-  mkdir -p "$d"
-  git ls-files -z | tar --null -cf - -T - | tar -xf - -C "$d"
-  cp tests/scripts/test-gates-image-tools.sh "$d/tests/scripts/"
-  ( cd "$d" && git init -q . && git add -A >/dev/null 2>&1 \
-      && git -c user.email=guard@local -c user.name=guard commit -qm snapshot ) >/dev/null 2>&1
+  rm -rf "$d"
+  cp -r "$BASE" "$d"
   printf '%s' "$d"
 }
 

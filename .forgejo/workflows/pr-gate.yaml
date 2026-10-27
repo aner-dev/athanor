@@ -6,6 +6,13 @@ name: PR Gate (L2 render + L3 schema)
 on:
   pull_request:
     types: [opened, synchronize, reopened]
+  # Nightly honesty run: feeds ONLY the toolchain-falsification SIGNAL job
+  # (path-gated jobs no-op on PRs that do not touch the guard; the schedule
+  # keeps the probes from rotting on a quiet tree). PR-only jobs
+  # (branch-name, base-integrity) carry `if: github.event_name ==
+  # 'pull_request'` so scheduled runs on main do not fail on empty refs.
+  schedule:
+    - cron: '17 3 * * *'
 
 # Least privilege (onedr0p renovate.yaml discipline): read-only by default;
 # no job below needs write (all push OCI/git writes: none — publish lives
@@ -41,7 +48,11 @@ env:
 jobs:
   branch-name:
     name: Branch name (GATE)
+    if: github.event_name == 'pull_request'
     runs-on: debian-slim
+    # ci-scrape-gate-perf T3: every job carries a timeout so the next slow
+    # job arrives pre-partitioned instead of as one opaque duration.
+    timeout-minutes: 5
     steps:
       - name: Checkout base for vocabulary
         uses: forgejo_admin/athanor/.forgejo/actions/checkout@main # vendored v4.4.0 (11d5960a...)
@@ -93,7 +104,9 @@ jobs:
 
   base-integrity:
     name: Base integrity (GATE)
+    if: github.event_name == 'pull_request'
     runs-on: debian-slim
+    timeout-minutes: 10
     steps:
       - name: Checkout PR head with full history
         uses: forgejo_admin/athanor/.forgejo/actions/checkout@main # vendored v4.4.0 (11d5960a...)
@@ -134,18 +147,23 @@ jobs:
       - name: Ancestry + tree drift (GATE — fail blocks merge)
         run: |
           set -euo pipefail
-          bash scripts/check-base-integrity.sh --base "${{ steps.base.outputs.ref }}" --ancestry --tree-drift
+          echo "::group::base-integrity ancestry+tree-drift"
+          time -p bash scripts/check-base-integrity.sh --base "${{ steps.base.outputs.ref }}" --ancestry --tree-drift
+          echo "::endgroup::"
 
       # Staleness is a SIGNAL by design: being behind is normal, overlapping
       # files are the conflict predictor, and neither should fail a PR.
       - name: Staleness + overlap (SIGNAL — never blocks)
         continue-on-error: true
         run: |
-          bash scripts/check-base-integrity.sh --base "${{ steps.base.outputs.ref }}" --stale || true
+          echo "::group::base-integrity stale"
+          time -p bash scripts/check-base-integrity.sh --base "${{ steps.base.outputs.ref }}" --stale || true
+          echo "::endgroup::"
 
   render:
     name: L2 render (GATE)
     runs-on: debian-slim
+    timeout-minutes: 10
     steps:
       - name: Checkout
         uses: forgejo_admin/athanor/.forgejo/actions/checkout@main # vendored v4.4.0 (11d5960a...)
@@ -164,12 +182,16 @@ jobs:
       - name: L2 walker classification tests (GATE — fail blocks merge)
         run: |
           export ATHANOR_CI_GATE=1
-          mise exec -- bash tests/scripts/test-validate-classification.sh
+          echo "::group::test-validate-classification"
+          time -p mise exec -- bash tests/scripts/test-validate-classification.sh
+          echo "::endgroup::"
 
       - name: L2 kustomize build (GATE — fail blocks merge)
         run: |
           export ATHANOR_CI_GATE=1
-          mise exec -- bash scripts/validate-kustomize.sh
+          echo "::group::validate-kustomize"
+          time -p mise exec -- bash scripts/validate-kustomize.sh
+          echo "::endgroup::"
 
       # Contract gate: offline tooling tests, the in-cluster audit script, the
       # rendered contract ConfigMap and the repository audit (naming, key form,
@@ -177,11 +199,14 @@ jobs:
       - name: Payload contract (GATE — fail blocks merge)
         run: |
           export ATHANOR_CI_GATE=1
-          mise exec -- bash scripts/validate-secrets-contract.sh
+          echo "::group::validate-secrets-contract"
+          time -p mise exec -- bash scripts/validate-secrets-contract.sh
+          echo "::endgroup::"
 
   schema:
     name: L3 schema (GATE)
     runs-on: debian-slim
+    timeout-minutes: 10
     steps:
       - name: Checkout
         uses: forgejo_admin/athanor/.forgejo/actions/checkout@main # vendored v4.4.0 (11d5960a...)
@@ -199,16 +224,21 @@ jobs:
       - name: L3 SOPS strip tests (GATE — fail blocks merge)
         run: |
           export ATHANOR_CI_GATE=1
-          mise exec -- bash tests/scripts/test-validate-kubeconform-sops.sh
+          echo "::group::test-validate-kubeconform-sops"
+          time -p mise exec -- bash tests/scripts/test-validate-kubeconform-sops.sh
+          echo "::endgroup::"
 
       - name: L3 kubeconform (GATE — fail blocks merge)
         run: |
           export ATHANOR_CI_GATE=1
-          mise exec -- bash scripts/validate-kubeconform.sh
+          echo "::group::validate-kubeconform"
+          time -p mise exec -- bash scripts/validate-kubeconform.sh
+          echo "::endgroup::"
 
   values-subset:
     name: app-template values-subset guard (GATE)
     runs-on: debian-slim
+    timeout-minutes: 10
     steps:
       - name: Checkout
         uses: forgejo_admin/athanor/.forgejo/actions/checkout@main # vendored v4.4.0 (11d5960a...)
@@ -227,11 +257,14 @@ jobs:
       - name: values-subset guard (GATE — fail blocks merge)
         run: |
           export ATHANOR_CI_GATE=1
-          mise exec -- bash scripts/check-values-subset.sh
+          echo "::group::check-values-subset"
+          time -p mise exec -- bash scripts/check-values-subset.sh
+          echo "::endgroup::"
 
   adr-lint:
     name: ADR lint (GATE conditional)
     runs-on: debian-slim
+    timeout-minutes: 10
     steps:
       - name: Checkout
         uses: forgejo_admin/athanor/.forgejo/actions/checkout@main # vendored v4.4.0 (11d5960a...)
@@ -262,11 +295,14 @@ jobs:
           # (2026-10-19: 085 twice, then 086). Same origin/main the detection
           # step above diffs against.
           export ATHANOR_CI_GATE=1
-          mise exec -- bash scripts/check-adr.sh --base origin/main
+          echo "::group::check-adr"
+          time -p mise exec -- bash scripts/check-adr.sh --base origin/main
+          echo "::endgroup::"
 
   lint-signal:
     name: Lint signal (SIGNAL — never blocks)
     runs-on: debian-slim
+    timeout-minutes: 10
     steps:
       - name: Checkout
         uses: forgejo_admin/athanor/.forgejo/actions/checkout@main # vendored v4.4.0 (11d5960a...)
@@ -283,17 +319,22 @@ jobs:
         continue-on-error: true
         run: |
           export ATHANOR_CI_GATE=1
-          mise exec -- bash scripts/validate-yaml.sh || true
+          echo "::group::validate-yaml"
+          time -p mise exec -- bash scripts/validate-yaml.sh || true
+          echo "::endgroup::"
 
       - name: kube-linter (SIGNAL)
         continue-on-error: true
         run: |
           export ATHANOR_CI_GATE=1
-          mise exec -- bash scripts/validate-kubelinter.sh || true
+          echo "::group::validate-kubelinter"
+          time -p mise exec -- bash scripts/validate-kubelinter.sh || true
+          echo "::endgroup::"
 
   schema-coverage:
     name: Schema coverage (SIGNAL — never blocks)
     runs-on: debian-slim
+    timeout-minutes: 10
     steps:
       - name: Checkout
         uses: forgejo_admin/athanor/.forgejo/actions/checkout@main # vendored v4.4.0 (11d5960a...)
@@ -314,11 +355,14 @@ jobs:
         continue-on-error: true
         run: |
           export ATHANOR_CI_GATE=1
-          mise exec -- bash scripts/check-schema-coverage.sh || true
+          echo "::group::check-schema-coverage"
+          time -p mise exec -- bash scripts/check-schema-coverage.sh || true
+          echo "::endgroup::"
 
   rule-contract:
     name: Rule contract (GATE)
     runs-on: debian-slim
+    timeout-minutes: 10
     steps:
       - name: Checkout
         uses: forgejo_admin/athanor/.forgejo/actions/checkout@main # vendored v4.4.0 (11d5960a...)
@@ -343,11 +387,19 @@ jobs:
       - name: Alert-rule contract (GATE — fail blocks merge)
         run: |
           export ATHANOR_CI_GATE=1
-          mise exec -- bash scripts/check-vmrules.sh
+          echo "::group::check-vmrules"
+          time -p mise exec -- bash scripts/check-vmrules.sh
+          echo "::endgroup::"
 
   scrape-contract:
     name: Scrape contract (GATE)
     runs-on: debian-slim
+    # Slim GATE (ci-scrape-gate-perf T1): image-tools + parity + scrape-label
+    # + wiring ≈ 75s measured (task 1739 baseline: 53s + 17s + <1s + <1s).
+    # The ~6min blindspot falsification probes moved to the
+    # toolchain-falsification SIGNAL job below — they prove the guard's
+    # honesty, not the PR's correctness, so they must never block a merge.
+    timeout-minutes: 10
     steps:
       - name: Checkout
         uses: forgejo_admin/athanor/.forgejo/actions/checkout@main # vendored v4.4.0 (11d5960a...)
@@ -369,7 +421,9 @@ jobs:
       - name: Scrape-label contract (GATE — fail blocks merge)
         run: |
           export ATHANOR_CI_GATE=1
-          mise exec -- bash scripts/check-scrape-labels.sh
+          echo "::group::check-scrape-labels"
+          time -p mise exec -- bash scripts/check-scrape-labels.sh
+          echo "::endgroup::"
 
       # This job is the guard's home for two reasons: it is where the defect the
       # guard prevents actually landed (the checker called `rg`, the image does
@@ -379,13 +433,16 @@ jobs:
       - name: Gate toolchain policy (GATE — fail blocks merge)
         run: |
           export ATHANOR_CI_GATE=1
-          mise exec -- bash tests/scripts/test-gates-image-tools.sh
-          # Parity and falsification probes. The second one re-introduces each
-          # blind spot an independent verification of #123 found, and fails if
-          # the guard stops catching it — a guard that only ever passes is
-          # untested, and this is the check that keeps it honest.
-          mise exec -- bash tests/scripts/test-gate-tool-parity.sh
-          mise exec -- bash tests/scripts/test-gates-image-tools-blindspots.sh
+          echo "::group::test-gates-image-tools"
+          time -p mise exec -- bash tests/scripts/test-gates-image-tools.sh
+          echo "::endgroup::"
+          # Parity probe: pins the rg→find|grep migration contract (verdict
+          # parity, scan scope, two declared divergences). Fast (~17s) and
+          # PR-relevant, so it stays in the GATE. The blindspot falsification
+          # probes (~6min) live in the toolchain-falsification SIGNAL job.
+          echo "::group::test-gate-tool-parity"
+          time -p mise exec -- bash tests/scripts/test-gate-tool-parity.sh
+          echo "::endgroup::"
 
       # The static scrape gate scans the repo; it cannot see whether an object
       # ever reaches the cluster. These two are cluster-free and close that gap:
@@ -396,5 +453,63 @@ jobs:
       - name: Scrape coverage wiring (GATE — fail blocks merge)
         run: |
           export ATHANOR_CI_GATE=1
-          mise exec -- python3 tests/observability/test_expected_targets_wiring.py
-          mise exec -- python3 tests/observability/test_self_scrape_disabled.py
+          echo "::group::expected-targets-wiring"
+          time -p mise exec -- python3 tests/observability/test_expected_targets_wiring.py
+          echo "::endgroup::"
+          echo "::group::self-scrape-disabled"
+          time -p mise exec -- python3 tests/observability/test_self_scrape_disabled.py
+          echo "::endgroup::"
+
+  toolchain-falsification:
+    name: Toolchain falsification (SIGNAL — never blocks)
+    runs-on: debian-slim
+    # The ~6min blindspot probes evicted from the scrape-contract GATE (T1).
+    # A guard that only ever passes is untested; these probes re-introduce
+    # each known blind spot and fail if the guard stops catching it.
+    # SIGNAL by design: guard honesty, not PR correctness.
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: forgejo_admin/athanor/.forgejo/actions/checkout@main # vendored v4.4.0 (11d5960a...)
+        with:
+          # Full history: the path-gate below diffs origin/<base>...HEAD,
+          # which is meaningless on a shallow clone (ADR-087).
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Setup mise toolchain
+        run: |
+          export ATHANOR_CI_GATE=1
+          mise trust
+          mise install --locked kustomize kubeconform yamllint kube-linter "github:home-operations/yayamlls@0.3.2" yq jq python
+
+      # Path gate (same detect-then-if pattern as adr-lint): the probes only
+      # mean something when the guard or its scope inputs changed. Scheduled
+      # (nightly) runs always execute. Fail-open: if the diff itself errors,
+      # run the probes — a wasted 6min beats a silently untested guard.
+      - name: Detect guard-relevant changes
+        id: fals_changed
+        run: |
+          set -euo pipefail
+          if [ "${{ github.event_name }}" = "schedule" ]; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          BASE="${{ github.base_ref }}"
+          if [ -z "$BASE" ]; then BASE="main"; fi
+          OUT="$(git diff --name-only "origin/$BASE...HEAD" -- scripts/check-*.sh 'tests/scripts/test-gates*.sh' 'tests/scripts/test-gate-*.sh' scripts/scrape_bindings.py .ignore .forgejo/workflows/pr-gate.yaml 2>&1)" \
+            || { echo "changed=true" >> "$GITHUB_OUTPUT"; echo "diff failed, running probes (fail-open)"; exit 0; }
+          if printf '%s' "$OUT" | grep -q .; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Blindspot falsification probes (SIGNAL)
+        if: steps.fals_changed.outputs.changed == 'true'
+        continue-on-error: true
+        run: |
+          export ATHANOR_CI_GATE=1
+          echo "::group::test-gates-image-tools-blindspots"
+          time -p mise exec -- bash tests/scripts/test-gates-image-tools-blindspots.sh
+          echo "::endgroup::"

@@ -88,3 +88,23 @@ is accepted and shown on the status page (S4), never hidden.
 Hub/apex/`cv`-302 redirects (plan L12 follow-up): apex `athanor.fyi` hub,
 `cv.athanor.fyi` 302, in-site `/status` + raw prober JSON. `RequestRedirect`
 is first-in-repo use — owned by that follow-up, not this slice.
+
+## Tunnel data-plane (T11, Cloudflare free tier)
+
+Residential NAT/ISP path exhausted (L22): a remotely-managed Cloudflare Tunnel
+carries the public edge. `cloudflared-deployment.yaml` (1 replica, official
+image pinned by digest, `--no-autoupdate`) forwards `portfolio.athanor.fyi` to
+the in-cluster external-gateway (`originServerName` set, Origin CA roots via
+`caPool` — never `noTLSVerify`), so the Gateway keeps terminating TLS and zone
+SSL stays Full Strict. `externalsecret-tunnel.yaml` syncs the token from Vault
+(`k8s/cloudflared/tunnel-token`); `externalsecret-origin-tls.yaml` syncs the
+Origin cert into `athanor-public-wildcard-tls` (the name the Gateway already
+references). The ACME `certificate-public.yaml` is retired as `.standby` — the
+deSEC zone went inactive with the NS move and DNS-01 can no longer renew.
+`cnp-cloudflared.yaml` allows egress ONLY (TCP+UDP 7844 to `*.argotunnel.com`,
+DNS via the global allow); nothing dials cloudflared, so there is no ingress.
+
+Cost guardrail (SSOT allowlist, L23): this account runs DNS + Tunnel + Email
+Routing ONLY. Enabling Workers / R2 / Stream / Argo / Load Balancing or any
+paid product requires a plan amendment first. Human owns the billing/usage
+notifications and a monthly glance at Billing — no meter runs on the free tier.

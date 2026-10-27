@@ -8,7 +8,7 @@
 #     > "$TMPDIR/athanor-root-ca.crt"
 #   podman build --format oci \
 #     --secret id=internal_root_ca,src="$TMPDIR/athanor-root-ca.crt" \
-#     -t forgejo.athanor.local:9443/athanor/ci/debian-runner:bookworm-slim \
+#     -t forgejo.athanor.local/athanor/ci/debian-runner:bookworm-slim \
 #     apps/forgejo-runner
 # A build without the secret FAILS on purpose: an engine image that silently
 # ships without the internal CA is the TLS defect this input exists to fix.
@@ -54,7 +54,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 # trust-manager bundle mounted into the runner pod is invisible to them. The
 # CA has to be in THIS image's trust store or `git`/`curl` inside a job die with
 # "unable to get local issuer certificate (60)" against
-# https://forgejo.athanor.local:9443/. Installing into
+# https://forgejo.athanor.local/. Installing into
 # /usr/local/share/ca-certificates + update-ca-certificates rewrites
 # /etc/ssl/certs/ca-certificates.crt, which is the default bundle for OpenSSL
 # (curl, python3) AND for git's libcurl — no GIT_SSL_CAINFO/SSL_CERT_FILE needed

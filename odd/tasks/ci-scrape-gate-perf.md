@@ -44,6 +44,7 @@ Coordinator + worker directo, sin scouts: la exploración ya está cerrada y la 
 ## Progress
 
 - 2026-10-27: worktree `refine/ci-scrape-gate-perf` creado desde `forgejo/main@663a546f`. Medición 1739 cerrada. Este doc es el primer commit pendiente. Next: T1.
+- T1 done: GATE flaco en `pr-gate.yaml` (blindspots fuera de `Gate toolchain policy`, nuevo job `toolchain-falsification` SIGNAL con path-gate + nightly `schedule`, `timeout-minutes` en ambos, `time -p` por step). Commit: <T1-HASH>.
 
 ## Log
 

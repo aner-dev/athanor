@@ -21,6 +21,11 @@ metadata:
 spec:
   targetNamespace: portfolio-site
   interval: 15m
+  # Root-cause grounded (2026-10-27): the first pull of a fresh digest over
+  # the :9443 passthrough lane exceeded helm's 5m default (attempt ran
+  # 5m1.5s), exhausting the remediation budget and stalling the release
+  # while the workload itself converged fine. 10m is headroom, not magic.
+  timeout: 10m
   chartRef:
     kind: OCIRepository
     name: app-template

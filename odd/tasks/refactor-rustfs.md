@@ -105,3 +105,19 @@ Folded into scope; evidence in Engram `s3-storage-audit` (sibling save):
   are NOT waived by this commit — the execution prompt REQUIRES the worker to
   confirm A/B/C + window + pre-window backup proof with the human BEFORE any
   manifest mutation (T4). T3 template-diff is the technical go/no-go.
+
+## Log append (2026-10-27, worker execution, branch refactor/rustfs)
+
+- L3: human decided S6=A (upstream 1.0.4), VT-soak green (merged), delegated
+  window choice (node up 09:00-18:00 ART). Worker declares window
+  2026-10-28 11:00-12:00 ART (14:00-15:00 UTC, avoids openbao 10:00 cron).
+  Executed T3 (CONDITIONAL GO: single-node pin + existingClaim verified;
+  scrape /minio DEAD: up=0, 403 both paths), T4 staged (U1 chart switch +
+  alias Services + extraEnv cred mapping; U2 CNP wired with OTLP egress +
+  host for probes; U3 otel headless agents Service), T6 (ADR-097 + touch-ups).
+  Commits 7828d1d7, f752807d, 326e0388, cd52dcfe, b5b7567f. T5 pending
+  post-merge (OTLP series verify, then remove /minio scrape). Live apply =
+  Flux via human-merged PR only; worker touched no live objects (read-only
+  kubectl/helm queries). Pre-existing live findings for the sync refactor:
+  openbao S3 endpoint unresolvable (ns storage absent; Failed + stuck Jobs,
+  cron unscheduled 20d), vmbackup Job stuck 86d, no Barman/Longhorn schedules.

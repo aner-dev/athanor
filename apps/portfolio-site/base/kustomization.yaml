@@ -1,0 +1,20 @@
+# apps/portfolio-site/base/kustomization.yaml
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - namespace.yaml
+  - helm-release.yaml
+  - externalsecret-registry.yaml
+  - externalsecret-tunnel.yaml
+  - cloudflared-config.yaml
+  - cloudflared-deployment.yaml
+  - networking/
+
+# ADR-045: labels live ONLY here, never on the manifests above.
+labels:
+  - includeSelectors: false # never mutate immutable selectors
+    pairs:
+      app.kubernetes.io/name: portfolio-site
+      app.kubernetes.io/part-of: portfolio-site
+      athanor.io/delivery-method: gitops

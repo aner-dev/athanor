@@ -1,0 +1,20 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: victorialogs
+  labels:
+    # --- 1. Architectural Perimeter (Cilium Namespace Selectors) ---
+    athanor.io/network-zone: "observability"
+    # --- 2. Pod Security Standards Admission (PSS) ---
+    pod-security.kubernetes.io/enforce: "restricted"
+    pod-security.kubernetes.io/enforce-version: "latest"
+    pod-security.kubernetes.io/warn: "restricted"
+    pod-security.kubernetes.io/warn-version: "latest"
+    # Backup CronJob (T4, same slice) ships to s3://athanor-backups via
+    # RustFS; the lane needs the s3-client identity (ntfy mold).
+    athanor.io/s3-client: "true"
+    athanor.io/metrics-scrape: "true"
+  annotations:
+    # --- 3. Governance Metadata (Non-workload) ---
+    athanor.io/owner: "aner"
+    athanor.io/docs-reference: "check -> homelab/docs/label-taxonomy.md for architectural principles"

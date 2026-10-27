@@ -1,0 +1,67 @@
+apiVersion: "cilium.io/v2"
+kind: CiliumNetworkPolicy
+metadata:
+  name: cloudflared
+  namespace: portfolio-site
+spec:
+  description: >-
+    Egress-only isolation for the Cloudflare Tunnel client (T11): cloudflared
+    dials OUT to the Argo Tunnel edge on 7844 and to cluster DNS; nothing ever
+    dials cloudflared, so there are no ingress rules at all.
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: "cloudflared"
+  ingress: [] # nothing dials the tunnel client — no gateway, no probes, no peers
+  egress:
+    # Tunnel edge sessions (QUIC/UDP primary, TCP/http2 pinned) to the
+    # Cloudflare edge on 7844. CIDR-scoped to Cloudflare's PUBLISHED IPv4
+    # ranges (https://www.cloudflare.com/ips-v4, fetched 2026-10-27) — the
+    # same list CF tells origin operators to allowlist.
+    # WHY NOT toFQDNs (measured 2026-10-27, kept as record): two stacked
+    # failures. (1) Cilium compiles MatchPattern `*` to ONE DNS label, so
+    # `*.argotunnel.com` missed `region1/2.v2.` (fixed with `*.*.`).
+    # (2) Even with both patterns live (regexes verified in-agent), the FQDN
+    # cache stayed EMPTY (`fqdn cache list` zero rows) — the agent never
+    # learns the mapping (cloudflared likely resolves edge IPs via DoH,
+    # opaque to Cilium's DNS proxy), so every dial missed policy and died as
+    # `connect: no route to host` (TCP) / QUIC timeout (UDP). DNS-visibility
+    # dependence removed: CIDR needs no proxy, no cache, no pattern levels.
+    # MAINTENANCE: CF changes these ranges rarely; re-fetch the URL above
+    # on any tunnel-transport failure before debugging further.
+    - toCIDRSet:
+        - cidr: 173.245.48.0/20
+        - cidr: 103.21.244.0/22
+        - cidr: 103.22.200.0/22
+        - cidr: 103.31.4.0/22
+        - cidr: 141.101.64.0/18
+        - cidr: 108.162.192.0/18
+        - cidr: 190.93.240.0/20
+        - cidr: 188.114.96.0/20
+        - cidr: 197.234.240.0/22
+        - cidr: 198.41.128.0/17
+        - cidr: 162.158.0.0/15
+        - cidr: 104.16.0.0/13
+        - cidr: 104.24.0.0/14
+        - cidr: 172.64.0.0/13
+        - cidr: 131.0.72.0/22
+      toPorts:
+        - ports:
+            - port: "7844"
+              protocol: TCP
+            - port: "7844"
+              protocol: UDP
+    # DNS inherited via ccnp-global-dns-egress (ADR-037) — no per-workload
+    # block, same as the site CNP. No other egress: the tunnel client needs
+    # nothing else (no registry pulls at runtime, no metrics push).
+    # In-cluster origin reach-back: the upstream hop cloudflared -> backend:8080
+    # is enforced against the ORIGINAL source identity (cilium/proxy
+    # filter_state_cilium_policy.cc::enforceNetworkPolicy applies the ORIGIN
+    # pod's egress on the upstream hop), so the tunnel client needs an explicit
+    # egress allowance to the backend. This does not soften 7844/DNS scoping.
+    - toEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: "portfolio-site"
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP

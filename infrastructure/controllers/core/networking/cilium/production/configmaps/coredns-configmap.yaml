@@ -32,6 +32,17 @@ data:
         cache 30
         forward . 192.168.100.242
     }
+    # Own zone pinned to public resolvers (T11 LE-DNS-01): kube-dns inherits
+    # node resolv.conf -> Blocky (.242) -> Quad9, whose cached NXDOMAIN for a
+    # fresh ACME TXT (parallel_best race + long negative TTL) made kube-dns
+    # answer NXDOMAIN for a record live on CF/1.1.1.1/router - stalling LE
+    # self-checks silently. Deterministic for the zone we control; revisit if
+    # Blocky ever serves it correctly AND the check is proven independent.
+    athanor.fyi:53 {
+        errors
+        cache 30
+        forward . 1.1.1.1 1.0.0.1
+    }
   NodeHosts: |
     192.168.100.239 athanor-node-01
 

@@ -1,0 +1,24 @@
+# Headless intake for the collector agents (refactor/rustfs U3): the chart
+# exposes NO Service (DaemonSet binds ${MY_POD_IP}), so OTLP senders had no
+# stable DNS name. This Service gives one: otel-collector-agents (A records
+# per agent pod). Selector pins the chart-verified DaemonSet pod label; the
+# collector CNP already admits cluster-wide :4317/:4318 ingress.
+apiVersion: v1
+kind: Service
+metadata:
+  name: otel-collector-agents
+  namespace: otel-collector
+spec:
+  clusterIP: None
+  publishNotReadyAddresses: true
+  selector:
+    app.kubernetes.io/name: opentelemetry-collector
+  ports:
+    - name: otlp-http
+      port: 4318
+      targetPort: 4318
+      protocol: TCP
+    - name: otlp-grpc
+      port: 4317
+      targetPort: 4317
+      protocol: TCP

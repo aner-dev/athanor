@@ -1,0 +1,68 @@
+#!/usr/bin/env bash
+#MISE description="Thin k3d loop wrapper: up -> bootstrap-from-slice-branch -> validate -> down (stages callable separately)"
+#MISE alias="k3d-loop"
+
+set -euo pipefail
+
+# No new `depends` primitive: orchestrate via `mise run k3d:<stage>`.
+# Each stage remains the unit: `mise run k3d:up | k3d:validate | k3d:down`.
+# Cleanup owner: down runs at slice close.
+
+STAGE="${1:-all}"
+case "$STAGE" in
+  up | validate | down | all | --dry-run) ;;
+  *)
+    echo "Usage: k3d:loop [up|validate|down|all] [--dry-run]" >&2
+    exit 1
+    ;;
+esac
+
+EXTRA=()
+if [[ "${*}" == *"--dry-run"* || "${DRY_RUN:-0}" == "1" ]]; then
+  EXTRA+=(--dry-run)
+fi
+if [[ "$STAGE" == "--dry-run" ]]; then
+  STAGE="all"
+fi
+
+echo "==> [k3d:loop] stage=$STAGE ${EXTRA[*]:-}"
+
+case "$STAGE" in
+  up)
+    mise run k3d:up "${EXTRA[@]}"
+    ;;
+  validate)
+    mise run k3d:validate "${EXTRA[@]}"
+    ;;
+  down)
+    mise run k3d:down "${EXTRA[@]}"
+    ;;
+  all)
+    echo "==> [k3d:loop] 1/4 up"
+    mise run k3d:up "${EXTRA[@]}"
+    echo "==> [k3d:loop] 2/4 bootstrap from slice branch (reconcile, never manual apply)"
+    if [[ "${#EXTRA[@]}" -gt 0 ]]; then
+      echo "==> [dry-run] flux bootstrap git --branch=\$(git branch --show-current) ... && flux reconcile kustomization flux-system --with-source"
+    else
+      echo "==> reconcile from slice branch: flux bootstrap git --branch=$(git branch --show-current 2>/dev/null || echo '<slice-branch>') (slice branch is the test branch) then flux reconcile — never kubectl apply"
+    fi
+    echo "==> [k3d:loop] 3/4 validate"
+    # Validate failure must not orphan the cluster (daemon storage + port maps)
+    # and must propagate its own exit code (truthful jobs): capture, always run
+    # down, then exit with validate's code first, down's second.
+    LOOP_STATUS=0
+    mise run k3d:validate "${EXTRA[@]}" || LOOP_STATUS=$?
+    echo "==> [k3d:loop] 4/4 down (cleanup owner: always runs, even when validate fails)"
+    DOWN_STATUS=0
+    mise run k3d:down "${EXTRA[@]}" || DOWN_STATUS=$?
+    if [[ "$LOOP_STATUS" -ne 0 ]]; then
+      echo "==> [k3d:loop] validate failed with exit $LOOP_STATUS (down exit $DOWN_STATUS)" >&2
+      exit "$LOOP_STATUS"
+    fi
+    if [[ "$DOWN_STATUS" -ne 0 ]]; then
+      echo "==> [k3d:loop] down failed with exit $DOWN_STATUS" >&2
+      exit "$DOWN_STATUS"
+    fi
+    ;;
+esac
+echo "==> [k3d:loop] done: $STAGE"

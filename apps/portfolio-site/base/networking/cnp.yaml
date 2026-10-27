@@ -1,0 +1,45 @@
+apiVersion: "cilium.io/v2"
+kind: CiliumNetworkPolicy
+metadata:
+  name: portfolio-site
+  namespace: portfolio-site
+spec:
+  description: >-
+    Zero-trust isolation for the public static portfolio site (T4, S3/S5):
+    ingress ONLY from the gateway Envoy; egress denied entirely (static
+    server makes no outbound calls). Nothing inbound except via gateway.
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: "portfolio-site"
+  ingress:
+    # Ingress via the Cilium Gateway API data path (forgejo precedent:
+    # fromEntities ingress). A fromEndpoints cilium-envoy selector is DEAD
+    # here: with L7 proxying Cilium preserves the ORIGINAL client identity
+    # end-to-end (measured 2026-10-27: Envoy logs "Pod policy DENY ...
+    # id: <client> port: 8080" and serves local 403 "Access denied" while
+    # the backend is healthy). The gateway Envoy is the enforcement point,
+    # never the source identity. fromEntities ingress covers only remapped
+    # gateway traffic; tunnel traffic keeps the real pod identity (cloudflared),
+    # so the backend must also allow it explicitly. Two SEPARATE rules on
+    # purpose: same-rule fromEndpoints+fromEntities AND/OR semantics are
+    # ambiguous upstream (cilium#19956); distinct list items are ORed per the
+    # L3 policy model. Lanes per ADR-061.
+    - fromEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: "cloudflared"
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
+    - fromEntities:
+        - ingress
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
+  egress:
+    # DNS inherited via ccnp-global-dns-egress (ADR-037) — no per-workload
+    # block. No other egress: the SWS static server calls nothing outbound
+    # (no DB, no API, no S3, no metrics push — scraping arrives as ingress
+    # in T5). An empty allow-list denies all remaining egress by default-deny.
+    []

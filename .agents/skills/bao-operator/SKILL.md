@@ -35,10 +35,14 @@ skill disagree, doctrine wins and this skill gets fixed.
 
 ## Two false readings to never repeat
 
-**A `403` is usually a wrong path.** A `bao` call on a path without its mount
+**A `403` is usually a wrong path — or a preflight that cannot resolve sub-paths.** A `bao` call on a path without its mount
 prefix answers `403` on the preflight `sys/internal/ui/mounts/<path>`. That is a
 wrong path, not a permissions problem: `k8s/...` is wrong, `secret/k8s/...` is
-right. Fix the path before hunting policy.
+right. Proven live 2026-10-26 (hashicorp/vault#11434 semantics, generic 403 by
+design): on this server even the mount-correct sub-path form 403s on the preflight —
+with a valid root token — while the mount root resolves. So every `bao kv`
+command uses the mount-flag form (`-mount=secret k8s/<ns>/<app>`), which resolves
+via `sys/mounts` instead of the preflight.
 
 **A digest of nothing is not a measurement.** `sha256sum` of a failed or empty
 read is `e3b0c44298fc1c14` — the digest of the empty string. It looks like a
@@ -51,7 +55,7 @@ Compare digests, never plaintexts — the record field, then the same field as t
 consumer pod sees it:
 
 ```sh
-bao kv get -field=<prop> secret/k8s/<ns>/<app> | tr -d '\n' | sha256sum | cut -c1-16
+bao kv get -field=<prop> -mount=secret k8s/<ns>/<app> | tr -d '\n' | sha256sum | cut -c1-16
 kubectl -n <ns> exec deploy/<app> -- sh -c 'tr -d "\n" < /secrets/<KEY>' | sha256sum | cut -c1-16
 ```
 
@@ -79,8 +83,9 @@ environment carries, and a locally supplied value invalidates a credential the
 provider issued (measured 2026-10-21 on the Forgejo runner registration). The
 refusal happens during argument parsing: nothing is read or written.
 
-Undo a bad rotation with the KV history: `bao kv metadata get <record>` to find
-the last good version, `bao kv rollback -version=<N> <record>`, then force the
+Undo a bad rotation with the KV history: `bao kv metadata get -mount=secret <record>` to find
+the last good version, `bao kv rollback -mount=secret -version=<N> <record>` (`<record>`
+is mount-relative, e.g. `k8s/<ns>/<app>`), then force the
 consumer:
 `kubectl -n forgejo-runner annotate externalsecret forgejo-runner force-sync=$(date +%s) --overwrite`
 and restart the consumer, verifying by effect (the runner logs

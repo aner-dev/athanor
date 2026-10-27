@@ -53,3 +53,15 @@ spec:
     # DNS inherited via ccnp-global-dns-egress (ADR-037) — no per-workload
     # block, same as the site CNP. No other egress: the tunnel client needs
     # nothing else (no registry pulls at runtime, no metrics push).
+    # In-cluster origin reach-back: the upstream hop cloudflared -> backend:8080
+    # is enforced against the ORIGINAL source identity (cilium/proxy
+    # filter_state_cilium_policy.cc::enforceNetworkPolicy applies the ORIGIN
+    # pod's egress on the upstream hop), so the tunnel client needs an explicit
+    # egress allowance to the backend. This does not soften 7844/DNS scoping.
+    - toEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: "portfolio-site"
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP

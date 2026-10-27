@@ -33,7 +33,7 @@ spec:
     domain: "cluster.local"
 
   storage:
-    class: "local-path-"
+    class: "local-path"
     size: "5Gi"
 
   migrateResources: true

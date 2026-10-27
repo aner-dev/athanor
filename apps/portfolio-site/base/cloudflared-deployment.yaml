@@ -43,6 +43,13 @@ spec:
           args:
             - tunnel
             - --no-autoupdate
+            # Force TCP transport (2026-10-27): QUIC/UDP dials time out through
+            # this CPE/ISP path while TCP/7844 is policy-open and LAN-proven.
+            # cloudflared prefers QUIC and only falls back slowly; pinning
+            # http2 removes the UDP variable entirely. Difference for a static
+            # site: none. Revisit if the uplink ever stops mangling UDP.
+            - --protocol
+            - http2
             - --config
             - /etc/cloudflared/config/config.yaml
             - run

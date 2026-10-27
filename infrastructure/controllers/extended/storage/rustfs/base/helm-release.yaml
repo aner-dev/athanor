@@ -52,7 +52,7 @@ spec:
     # alias Services in networking/ (same selectors, no consumer churn).
     clusterDomain: cluster.local
 
-    # Operator path DISCARDED (see docs/adr/0XX-rustfs-operator-deferred.md):
+    # Operator path DISCARDED (see docs/adr/097-rustfs-operator-deferred.md):
     # pre-release v0.0.8, no native OTLP field, no PVC adoption. Revisit at
     # stable + multi-pool need.
 

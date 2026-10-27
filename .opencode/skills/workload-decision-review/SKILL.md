@@ -77,6 +77,39 @@ Decide class + backup lane together. Never emit storage without backup verdict.
 - Backup lane rule: DB/canonical requires RustFS lane (ADR-047 4-bucket taxonomy). If Velero+kopia not ready, declare lane PROVISIONAL with follow-up, never silent.
 - Velero file-level (engine pending)? If owned file PVCs are NOT covered by Barman or snapshots: declare opt-in with intent label `athanor.io/velero-backup`, bucket `s3://athanor-backups/<app>/velero/` per ADR-047 with explicit prefix; engine detail (kopia repo, BSL, schedules) belongs to the velero worktree, not this verdict. Mark lane PROVISIONAL until live verified (`TODO.md` backup velero pending). If Barman/snapshot covers everything: NO Velero, recorded.
 
+## Telemetry Shape Triage (Q3, observability)
+
+Ask the workload's telemetry SHAPE before any scrape/OTLP wiring, after Q0-Q2.
+Shapes declare intent; a signal-gate later verifies declaration vs reality (S6).
+Normative detail lives in `docs/guides/logging-tracing-convention.md` and the
+scrape/labels contracts linked below — this section only asks and routes,
+never duplicates them.
+
+- Q3a Logs? stdout? JSON or text? JSON preferred, plain tolerated; record which
+  for the JSON-inventory SIGNAL gate.
+- Q3b Metrics? Exactly one of three shapes: (1) exposes Prometheus `/metrics`
+  path:port → `VMServiceScrape` + `athanor.io/scrape-target: service`
+  (`VMPodScrape` ONLY with no stable Service); (2) OTLP-push only → NO scrape,
+  wire the collector OTLP receiver instead; (3) neither → declare absent,
+  recorded (Headplane negative precedent). Worked example — rustfs: exposes NO
+  `/metrics`, 100% OTel-collector-oriented per upstream docs → shape (2): no
+  `VMServiceScrape`, collector OTLP-receiver wiring (integration pending, S6).
+- Q3c Traces? Emits OTLP spans? Default: NO — zero emitters in `apps/` today;
+  opt-in only per the convention.
+- Q3d Wiring + PSS hint? Resulting wiring: `VMServiceScrape` vs collector OTLP
+  receiver vs none (RED plane `athanor.io/metrics-scrape` + discovery plane
+  `athanor.io/scrape-target` per the live-proof gate below; per-workload lane
+  rules unchanged). PSS is a hint only: hostPath/hostPorts (node-level
+  collectors) → privileged precedent; ordinary workloads → baseline; the
+  decision lives with the authoring skill, recorded here.
+- Return Q3 shape verdicts as extra rows alongside the 10-row table; existing
+  rows unchanged.
+- Contracts (link, don't duplicate): `docs/guides/logging-tracing-convention.md`
+  (tiers, DoD checklist, PSS tree); namespace label contract
+  `docs/guides/namespace-label-contract.md` + `docs/guides/labels-taxonomy.md`;
+  VMAgent selectors
+  `infrastructure/controllers/extended/observability/victoriametrics/base/observability/alerts/vmagent-metrics-collector.yaml:26-33`.
+
 ## Execution Steps
 
 1. Load the `namespace-contract` guide + ADR-061 first (labels constrain everything

@@ -52,7 +52,7 @@ north-south traffic. See ADR-069.
   limits never give jobs more RAM. See `docs/conventions/hardware-limits.md`
   for the sizing math.
 - **Log configuration:** level `info` (`debug` for tracing), JSON format for
-  future Loki ingestion.
+  VictoriaLogs ingestion (ADR-096).
 
 ## Storage Strategy
 
@@ -62,8 +62,8 @@ credentials and config already live in etcd-backed secrets/configmaps.
 
 ## Observability Strategy
 
-Daemon logs to stdout (scraped when a node agent exists; Loki/Promtail are
-planned, not deployed). No runner metrics; job success/failure comes from
+Daemon logs to stdout (shipped by the OTel collector filelog lane to
+VictoriaLogs per ADR-096). No runner metrics; job success/failure comes from
 Forgejo itself. The scrape/alert manifests under `observability/` are
 scaffolding until the pipeline lands.
 

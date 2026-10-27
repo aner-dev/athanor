@@ -5,21 +5,22 @@
 # a thin shim that execs this file, so the wrapper is versioned and any clone can
 # read it instead of depending on one machine's home directory.
 #
-# Why this exists: the Gateway's :443 front door answers 403 from Envoy
+# Why this exists: the Gateway's :443 front door used to answer 403 from Envoy
 # (upstream cilium/cilium#49297), so a login pointing at
-# https://forgejo.athanor.local does not work. The in-cluster ClusterIP path is
+# https://forgejo.athanor.local did not work. The in-cluster ClusterIP path was
 # unaffected by that bug, so this wrapper transparently ensures a local
 # port-forward to the Forgejo Service and drives tea through the pre-existing
-# `local` tea login. It is version-independent: it keeps working after the
-# workaround is reverted, unlike a login pinned to the :9443 bypass lane.
+# `local` tea login. It is version-independent: it kept working after the
+# workaround was reverted (odd/tasks/fix-gateway-403.md F4, forgejo/main@6f826488),
+# unlike the retired :9443 bypass lane, which was deleted by that revert.
 #
 # BACKEND RESOLUTION (two tiers). The wrapper drives tea through one of two
 # authenticated logins, chosen by probing what is actually reachable:
-#   Tier 1 (the :9443 bypass lane): if a tea login whose URL contains ":9443"
-#     exists AND https://forgejo.athanor.local:9443/api/healthz returns 200,
-#     that login is injected. It needs no kubectl and no port-forward -- the
-#     :9443 Service is exposed directly. This is the path that survives the
-#     gateway revert (see runbook in docs/guides/tea-agent-skills.md).
+#   Tier 1 (the :9443 bypass lane, RETIRED by the F4 gateway revert): if a tea
+#     login whose URL contains ":9443" exists AND its /api/healthz returns
+#     200, that login is injected. The lane is gone, so this probe fails fast
+#     and tier 2 serves; the probe-first shape stays so a future lane needs
+#     no wrapper change (see runbook in docs/guides/tea-agent-skills.md).
 #   Tier 2 (ClusterIP tunnel): otherwise the wrapper injects --login local and
 #     ensures a local port-forward to svc/forgejo-forgejo-http, exactly as the
 #     base wrapper did.
@@ -105,18 +106,17 @@ state_dir="${XDG_RUNTIME_DIR:-/tmp}"
 log="${TMPDIR:-/tmp}/tea-forgejo-forward-${local_port}.log"
 pidfile="${state_dir}/tea-forgejo-pf-${local_port}.pid"
 
-# Probe the bypass lane at :9443 DIRECTLY (CA by default, never -k). This is the
-# lane the gateway workaround exposes, and it is the tier-1 health check the
-# broken probe used to skip in favour of the local port-forward tunnel.
+health() {
+  curl -sf -o /dev/null --max-time 2 \
+    "http://localhost:${local_port}/api/healthz" 2>/dev/null
+}
+
+# Probe the retired :9443 bypass lane DIRECTLY (CA by default, never -k).
+# Post-F4 the lane is deleted, so this fails fast (connection refused) and the
+# caller falls through to tier 2. Kept probe-first: no kubectl, no tunnel.
 health_9443() {
   curl -sf -o /dev/null --max-time 2 \
     "https://forgejo.athanor.local:9443/api/healthz" 2>/dev/null
-}
-
-# Probe the local port-forward tunnel (the ClusterIP path only).
-health_local() {
-  curl -sf -o /dev/null --max-time 2 \
-    "https://localhost:${local_port}/api/healthz" 2>/dev/null
 }
 
 # Print an HTTP status code (e.g. 200, 403, 000) for doctor. CA by default.
@@ -125,7 +125,7 @@ http_code() {
 }
 
 ensure_forward() {
-  health_local && return 0
+  health && return 0
   # clear a stale forward from an earlier run (e.g. the pod was rescheduled and
   # the old listener survived); otherwise the new one cannot bind the port.
   # Deliberately pid-based, never pkill -f: a pattern match can hit an
@@ -143,7 +143,7 @@ ensure_forward() {
   echo $! >"$pidfile"
   for _ in $(seq 1 25); do
     sleep 0.4
-    health_local && return 0
+    health && return 0
   done
   echo "tea-forgejo: port-forward to svc/forgejo-forgejo-http never came up on :${local_port} (see $log)" >&2
   return 1

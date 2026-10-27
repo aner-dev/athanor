@@ -15,13 +15,13 @@ spec:
       athanor.io/cert-scope: public
 
   issuerRef:
-    name: desec-cluster-issuer-letsencrypt # Points to the public Let's Encrypt issuer
+    name: letsencrypt-cf # LE-CF lane (T11 fallback): public ACME via Cloudflare DNS-01
     kind: ClusterIssuer
     group: cert-manager.io
 
   dnsNames:
-    - "athanor.dedyn.io"
-    - "*.athanor.dedyn.io" # Handled seamlessly by DNS-01 via deSEC webhook
+    - "athanor.fyi"
+    - "*.athanor.fyi" # Handled seamlessly by DNS-01 via deSEC webhook
 
   privateKey:
     algorithm: ECDSA

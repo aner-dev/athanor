@@ -1,0 +1,26 @@
+# WORKAROUND cilium/cilium#49297 (ntfy lane): PURE-L4 lane so the ntfy UI/API
+# bypasses the broken Gateway L7 path entirely (same shape as Forgejo F3).
+#
+# A `protocol: TCP` listener does no SNI matching: one backend for the whole
+# port. Clients use https://ntfy.athanor.local:9444. Backend is the same
+# `ntfy` Service as the websecure HTTPRoute, but a DIFFERENT port (8443 vs
+# 8080), so the derived CEC Cluster names stay distinct
+# (`ntfy:ntfy:8443` vs `ntfy:ntfy:8080`) — no duplicate-Cluster CEC drop
+# (see docs/til/2026-10-17-cilium-cec-duplicate-resource-name-drop.md).
+# Backend serves TLS itself (listen-https :8443 in server.yaml);
+# the Gateway never sees the key. Revert per odd/tasks/fix-gateway-403.md.
+apiVersion: gateway.networking.k8s.io/v1alpha2
+kind: TCPRoute
+metadata:
+  name: ntfy-tcp-ui
+  namespace: ntfy
+spec:
+  parentRefs:
+    - name: internal-gateway
+      namespace: kube-system
+      sectionName: ntfy-tls
+  rules:
+    - backendRefs:
+        - name: ntfy
+          port: 8443
+          weight: 1

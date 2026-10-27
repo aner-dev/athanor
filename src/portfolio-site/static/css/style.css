@@ -1,0 +1,4 @@
+/* Skeleton stylesheet — TODO-T9: real design + Lighthouse 100 budget (content-spec §8). */
+:root { color-scheme: light dark; }
+body { max-width: 65ch; margin: 0 auto; padding: 1rem; font-family: system-ui, sans-serif; line-height: 1.6; }
+nav a { margin-right: 1rem; }

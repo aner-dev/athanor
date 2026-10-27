@@ -494,7 +494,7 @@ if [[ "${LIVE}" -eq 1 ]]; then
     while IFS='|' read -r path properties; do
       [[ -n "${path}" ]] || continue
       api_path="${mount}/${path}"
-      if record="$(bao kv get -format=json "${api_path}" 2>"${bao_err}")"; then
+      if record="$(bao kv get -format=json -mount="${mount}" "${path}" 2>"${bao_err}")"; then
         :
       else
         rc=$?

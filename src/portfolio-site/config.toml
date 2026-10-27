@@ -1,0 +1,32 @@
+# The base URL the site will be served from (content-spec §6).
+base_url = "https://portfolio.athanor.fyi"
+
+title = "TODO-T9: site title"
+description = "TODO-T9: site tagline — honest positioning per content-spec §4 (author-owned granular pass)."
+
+# Skeleton: no theme vendored (see THEME.md). Minimal custom templates only.
+default_language = "en"
+
+generate_feeds = true
+feed_filenames = ["atom.xml"]
+build_search_index = false
+
+# Reserved for /decisions + /writing (T9). Declared now so taxonomy
+# templates exist before content lands; no taxonomy terms authored in T3.
+taxonomies = [
+  { name = "tags", feed = true, paginate_by = 10 },
+]
+
+[markdown]
+bottom_footnotes = true
+
+[extra]
+# Live-counted proof-bullet inputs live here at build time (content-spec §0).
+# Hardcoding L8's stale 85/43 is FORBIDDEN — T9 generates these, never quotes them.
+# TODO-T9: wire build-time counts (ADRs/TILs/apps) into these keys.
+proof_adr_count = 0
+proof_til_count = 0
+proof_app_count = 0
+author_name = "Leandro Etcheverry"
+author_handle = "@aner / anerleon"
+contact_status = "deferred-post-delegation-replan"

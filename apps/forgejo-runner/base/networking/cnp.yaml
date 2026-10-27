@@ -21,11 +21,10 @@ spec:
       app.kubernetes.io/name: "forgejo-runner"
   egress:
     # Forgejo Server instance communication. The runner daemon reaches Forgejo
-    # through the internal-gateway VIP (forgejo.athanor.local:9443, TLS
-    # passthrough), and the datapath forwards to this backend port, so ONE rule
-    # covers both the pre-#101 Service URL (:3000) and the :9443 lane. Proven by
-    # the CNP selecting the running pod since #95 with CI green: the rule set
-    # below is what the live runner actually needs.
+    # through the internal-gateway VIP (forgejo.athanor.local, :443 TLS
+    # terminated at Envoy), and the datapath forwards to this backend port.
+    # Proven by the CNP selecting the running pod since #95 with CI green:
+    # the rule set below is what the live runner actually needs.
     - toEndpoints:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: "forgejo"

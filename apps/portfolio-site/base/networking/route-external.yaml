@@ -1,0 +1,37 @@
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: portfolio-site
+  namespace: portfolio-site
+spec:
+  # FIRST external-gateway attachment in the cluster (T4). Adapted from the
+  # internal-app-exposure mold (that skill is internal-ONLY by contract):
+  # parentRefs point at external-gateway, hostname is the owned zone name.
+  # Attached to BOTH listeners: `http` serves plain HTTP on merge (the
+  # wildcard Secret is pending U2, so TLS cannot terminate yet); `websecure`
+  # activates automatically once athanor-public-wildcard-tls lands — no route
+  # change needed. No redirect or TLS workaround in this route: HTTP serving
+  # on merge is intended, HTTPS follows the secret, not a hack here.
+  parentRefs:
+    - group: gateway.networking.k8s.io
+      kind: Gateway
+      name: external-gateway
+      namespace: kube-system
+      sectionName: http
+    - group: gateway.networking.k8s.io
+      kind: Gateway
+      name: external-gateway
+      namespace: kube-system
+      sectionName: websecure
+  hostnames:
+    - "portfolio.athanor.fyi"
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      backendRefs:
+        - group: ""
+          kind: Service
+          name: portfolio-site
+          port: 8080

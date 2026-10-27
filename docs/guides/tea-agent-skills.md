@@ -31,13 +31,17 @@ depends on the sandbox setup.
 
 `tea logins list` on this machine (measured 2026-10-23):
 
-| Login | URL | SSH HOST | User | Default |
-|---|---|---|---|---|
-| `codeberg` | `https://codeberg.org` | `codeberg.org` | `aner` | `false` |
-| `local` | `https://localhost:3000` | `localhost:3000` | `forgejo_admin` | `false` |
-| `athanor` | `https://forgejo.athanor.local:9443` | `forgejo.athanor.local` | `forgejo_admin` | `false` |
+| Login | URL | User | Default |
+|---|---|---|---|
+| `codeberg` | `https://codeberg.org` | `aner` | `false` |
+| `local` | `http://localhost:3000` | `forgejo_admin` | `false` |
 
-The `athanor` login exists and is configured with URL `https://forgejo.athanor.local:9443` and `ssh_host: forgejo.athanor.local` (without port). This is the correct SSH host for `tea` bare commands to match repository SSH remotes.
+The `athanor` login (if present) still points at the deleted `:9443` bypass
+lane — repoint it to `https://forgejo.athanor.local` (human step:
+`tea logins edit` takes no field flags) and keep its `ssh_host`.
+**No login is default.** A login pointing at `https://forgejo.athanor.local`
+works since the F4 revert (`:443` live `200`); §5 covers the supported
+access path.
 
 **Important**: The claim "no crear nunca un login contra `:9443`" is **superseded** by the design probe-first (S6): the original reason —that the lane dies con el revert— now passes to S12, where the login `athanor` reapunta a `https://forgejo.athanor.local` conservando `ssh_host`. The `:9443` lane is a temporary bypass; the persistent path is through `ssh_host` without a port.
 
@@ -79,8 +83,8 @@ lifetimes:
 
 | Path | How | Survives the revert? |
 |---|---|---|
-| **`scripts/tea-forgejo.sh`** (preferred) | Ensures a port-forward to the in-cluster ClusterIP (`svc/forgejo-forgejo-http 3000:3000`), health-gates on `https://localhost:3000/api/healthz`, injects `--login local`/`--repo <slug>` only where the resolved leaf subcommand declares them, then `exec`s `tea`. | **Yes** — the ClusterIP and the `local` login are not part of the temporary workaround. |
-| A login against the `:9443` bypass lane | `tea logins add --name <n> --url https://forgejo.athanor.local:9443 --token <...>` | **No** — `:9443` is the temporary TLS-passthrough lane. When the revert lands the lane is deleted and the login dies with it, silently breaking every script that used it. |
+| **`scripts/tea-forgejo.sh`** (preferred) | Ensures a port-forward to the in-cluster ClusterIP (`svc/forgejo-forgejo-http 3000:3000`), health-gates on `http://localhost:3000/api/healthz`, injects `--login local`/`--repo <slug>` only where the resolved leaf subcommand declares them, then `exec`s `tea`. | **Yes** — the ClusterIP and the `local` login are not part of the temporary workaround. |
+| A login against the `:9443` bypass lane (REVERTED 2026-10-27, F4/`6f826488` — lane deleted) | ~~`tea logins add --name <n> --url https://forgejo.athanor.local:9443 --token <...>`~~ — do not use; point logins at `https://forgejo.athanor.local` (`:443`, live `200`) instead | **N/A** — the `:9443` lane no longer exists; any script still using such a login is broken since the revert. |
 
 Use the wrapper. `~/.local/bin/tea-forgejo` is a PATH shim for the same script,
 and it takes the same arguments as `tea`:

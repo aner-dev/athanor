@@ -17,7 +17,7 @@ kustomize = "5.7.0"
 opentofu = "1.11.4"
 vault = "1.21.2"
 yq = "4.52.2"
-"aqua:cilium/cilium-cli" = "0.19.2"
+"aqua:cilium/cilium-cli" = "0.19.7"
 regctl = "0.11.2"
 sops = "3.12.2"
 act = "0.2.84"
@@ -38,6 +38,11 @@ atuin = "18.23.0"
 "aqua:go-task/task" = "3.53.1"
 "aqua:charmbracelet/glow" = "3.0.0"
 oras = "1.3.4"
+# K3D disposable validation loop (T3.2 `k3d:up` consumes; k3s image pinned to prod anecdotal v1.34.5-k3s1):
+# k3s image pin (documented only; --image flag lives in T3.2 up task): rancher/k3s:v1.34.5-k3s1
+k3d = "5.9.0"
+# Podman-first bridge for T3.2 (do not export globally):
+# DOCKER_HOST=unix://$XDG_RUNTIME_DIR/podman/podman.sock
 # client only — engine is host podman.sock (forgejo-runner hostPath), never the daemon
 podman = "6.1.3"
 herdr = "0.9.3"
@@ -53,7 +58,7 @@ yamllint = "1.38.0"
 python = "3.13"
 uv = "0.12.22"
 kubeconform = "0.8.0"
-age = "1.3.2"
+"aqua:str4d/rage" = "0.12.1"
 kube-linter = "0.8.3"
 "aqua:tailscale/tailscale" = "1.104.1"
 
@@ -169,6 +174,34 @@ run = "tofu -chdir=tofu/codeberg-recovery apply -auto-approve"
 [tasks."podman:login"]
 description = "Authenticate Podman against local Forgejo registry"
 file = "mise/tasks/cluster/podman-login-forgejo"
+
+# ------------------------------------------------------------------------------
+# K3D disposable validation loop (T3.2 S3: up/validate/down + thin loop wrapper)
+# ------------------------------------------------------------------------------
+
+[tasks."k3d:up"]
+description = "Create ephemeral per-branch k3d validation cluster (podman-first, dedicated kubeconfig)"
+file = "mise/tasks/k3d/up"
+
+[tasks."k3d:validate"]
+description = "Validate k3d cluster: CNPs + connectivity + SOPS decrypt"
+file = "mise/tasks/k3d/validate"
+
+[tasks."k3d:down"]
+description = "Delete ephemeral per-branch k3d cluster (cleanup owner: slice close)"
+file = "mise/tasks/k3d/down"
+
+[tasks."k3d:loop"]
+description = "Thin k3d loop wrapper: up -> bootstrap-from-slice-branch -> validate -> down"
+file = "mise/tasks/k3d/loop"
+
+[tasks."k3d:instant"]
+description = "Instant bare-k3s lane per worktree (flannel default, no Cilium/Flux)"
+file = "mise/tasks/k3d/instant"
+
+[tasks."k3d:instant-down"]
+description = "Delete instant bare-k3s cluster (cleanup owner: slice close)"
+run = "mise run k3d:instant down"
 
 # ------------------------------------------------------------------------------
 # Security & OpenBao Management

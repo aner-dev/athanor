@@ -60,3 +60,15 @@ spec:
       allowedRoutes:
         namespaces:
           from: All
+
+    # WORKAROUND cilium/cilium#49297 (ntfy lane): same pure-L4 bypass as
+    # forgejo-tls above — ntfy serves TLS itself on :8443, the Gateway only
+    # forwards opaque bytes. Port 9444 proven free 2026-10-24 (live Gateway
+    # ports: 80, 443, 2222, 9443; no 9444 anywhere in repo or cluster).
+    # Revert with the F2/F3 order in odd/tasks/fix-gateway-403.md.
+    - name: ntfy-tls
+      protocol: TCP
+      port: 9444
+      allowedRoutes:
+        namespaces:
+          from: All

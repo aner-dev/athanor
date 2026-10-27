@@ -95,6 +95,27 @@ Prior-art reconciliation: Oct-11 session already proved L7-only (SSH L4 healthy)
     path is untouched and the remaining fix is upstream.
   - ssh lane survived the Gateway rewrite: `Programmed=True`, `attachedRoutes: 2`, and a real
     `ssh -p 2222 git@…` still completes the handshake (`Permission denied (publickey)`).
+- [ ] NTFY-1 (P0) — ntfy TCP-bypass lane (`:9444`, same pure-L4 class as F3). State
+  pre-merge 2026-10-24, branch `feat/ntfy-cilium-workaround` (base `forgejo/main@a01ff94b`,
+  commits: T0 evidence + T1 lane + T1 close): Gateway `ntfy-tls` listener (`protocol: TCP`,
+  port 9444), `TCPRoute ntfy-tcp-ui` → `svc/ntfy:8443` (different port from the `:8080`
+  HTTPRoute backend — no duplicate-Cluster CEC risk), CNP rule 6 for `:8443` (same entity
+  set as rule 5 — new port, not a widening), backend serves TLS itself (`listen-https
+  :8443` + `key-file`/`cert-file`, app-namespace wildcard `Certificate
+  ntfy-server-wildcard` in `production/` per overlay §3 — deliberately WITHOUT the
+  in-cluster Service FQDN Forgejo carries, because ntfy's in-cluster consumers stay on
+  plain-HTTP `:8080`; `helm-release.yaml` service `https: 8443` + `server-tls` secret
+  mount; `base-url` carries `:9444`). The `:443` HTTPRoute is untouched (stays
+  broken-harmless). Pre-merge checks observed: kustomize base+prod+gateways green,
+  kubeconform zero NEW findings vs the `a01ff94b` baseline (SOPS-strict + missing-CRD
+  classes identical; the +1 error is the new TCPRoute's missing schema, same class as the
+  existing routes), server dry-run green, base-integrity PASS, ADR checks PASS. Full
+  evidence: `odd/tasks/ntfy-cilium-workaround.md` (that track owns the lane; this tracker
+  stays SSOT for live state + revert). Pending (post-merge): manual `flux reconcile` of
+  layers 02+05, node-local AND LAN `curl -k https://ntfy.athanor.local:9444/` → ntfy UI,
+  controls `:443` still `403` + bogus host `404`, CEC with no SNI/`tcp_proxy` chains for
+  the lane, `attachedRoutes: 1`, scrape/probe unaffected. Revert per the standing order
+  (ntfy bullets).
 - [ ] RUN-1 (P0, separate defect — NOT caused by F2/F3) — `forgejo-runner` has been in
   `CrashLoopBackOff` for ~7h41m (92 restarts): `fail to invoke Declare: internal: 400 Bad
   Request`. Root cause VERIFIED and it is a protocol mismatch, not networking: F2 made Forgejo
@@ -655,6 +676,10 @@ WHAT to revert — remove exactly the hunks tagged `WORKAROUND cilium/cilium#492
 - `infrastructure/.../longhorn/.../cnp.yaml`, `.../rustfs/.../cnp.yaml`: drop `- world`, keep `- ingress`.
 - `.../blocky/.../cnp.yaml` + `.../blocky-ui/.../cnp.yaml`: drop `- ingress` (restore world-without-ingress DNS shape).
 - `.../cilium/.../cnp.yaml` (hubble rule), `.../flux-operator/.../cnp.yaml` (rule 2b), `apps/headscale/.../cnp.yaml` (rule 1b), `.../openbao/.../cnp.yaml` (parallel rule): delete the whole added rule block; pins and neighboring rules untouched.
+- `apps/observability/ntfy/base/networking/cnp.yaml` rule 5 (`a01ff94b`, `ingress+world+host`
+  on `:8080`): delete the whole added rule block — that commit added it whole, it was never
+  a conversion of a pre-existing rule. ntfy rule 6 (`:8443` lane port) reverts with the
+  NTFY-1 lane bullets below, not here.
 - F2 → F3 lane (same trigger): the lane is pure L4 now. Delete
   `apps/forgejo/base/networking/route-tcp-ui-registry.yaml` (+ its kustomization line), drop
   the `forgejo-tls` listener from
@@ -668,6 +693,15 @@ WHAT to revert — remove exactly the hunks tagged `WORKAROUND cilium/cilium#492
   restore CNP rule-3 L7 `http: [{}]` block + comment, restore the runner's in-cluster URL and
   job image labels, and remove the guide's `:9443` sections (keep F1 rows until their own
   revert proves green).
+- NTFY-1 lane (same trigger): delete `apps/observability/ntfy/base/networking/route-tcp-ui.yaml`
+  (+ its `networking/kustomization.yaml` line), drop the `ntfy-tls` listener from
+  `.../gateways/internal/gateway-internal.yaml`, delete CNP rule 6 (`:8443` — the whole
+  added block), delete `apps/observability/ntfy/production/security/certificate-ntfy-tls.yaml`
+  (+ the production kustomization line), and restore `server.yaml` (`listen-http: ":8080"`
+  only, `base-url` without `:9444`, drop `listen-https`/`key-file`/`cert-file`) +
+  `helm-release.yaml` (drop the `https: 8443` service port and the `server-tls` mount).
+  ntfy rule 5 (`:8080`, `a01ff94b`) reverts with the F1 rows above. `:443` stays the only
+  lane afterwards (still 403 until the upstream fix — same caveat as Forgejo).
 - CCNP-9443 (same trigger, but it is dead config TODAY — see task CCNP-9443): the
   `world → reserved:ingress :9443` hunk in
   `infrastructure/.../cilium/production/network-policies/ccnp-entity-ingress-gateway-envoy.yaml`

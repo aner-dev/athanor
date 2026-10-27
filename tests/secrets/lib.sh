@@ -43,14 +43,18 @@ case "${sub}" in
   get)
     format="table"
     path=""
+    mount=""
     while [[ $# -gt 0 ]]; do
       case "$1" in
         -format=*) format="${1#-format=}"; shift ;;
         -format) format="$2"; shift 2 ;;
+        -mount=*) mount="${1#-mount=}"; shift ;;
+        -mount) mount="$2"; shift 2 ;;
         *) path="$1"; shift ;;
       esac
     done
     [[ -n "${path}" ]] || { echo "fake bao: missing path" >&2; exit 3; }
+    if [[ -n "${mount}" && "${path}" != "${mount}/"* ]]; then path="${mount}/${path}"; fi
     f="$(file_for "${path}")"
     [[ -f "${f}" ]] || { echo "No value found at ${path}" >&2; exit 2; }
     if [[ "${format}" == "json" ]]; then
@@ -66,8 +70,18 @@ case "${sub}" in
     fi
     ;;
   put)
+    path=""
+    mount=""
+    while [[ $# -gt 0 && "$1" == -* ]]; do
+      case "$1" in
+        -mount=*) mount="${1#-mount=}"; shift ;;
+        -mount) mount="$2"; shift 2 ;;
+        *) break ;;
+      esac
+    done
     path="$1"
     shift
+    if [[ -n "${mount}" && "${path}" != "${mount}/"* ]]; then path="${mount}/${path}"; fi
     f="$(file_for "${path}")"
     : > "${f}"
     for pair in "$@"; do

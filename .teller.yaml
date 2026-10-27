@@ -28,3 +28,8 @@ providers:
         keys:
           # '==' means keep the same name as the key in OpenBao
           api-token: ==
+
+      - id: cloudflare-tofu
+        path: secret/data/k8s/cloudflare/tofu-token
+        keys:
+          api_token: CLOUDFLARE_API_TOKEN

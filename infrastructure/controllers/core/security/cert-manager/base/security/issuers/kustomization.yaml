@@ -5,3 +5,8 @@ resources:
   - ./cluster-issuer-openbao-pki.yaml
   - ./cluster-issuer-openbao-cilium.yaml
   - ./cluster-issuer-openbao-k8s-webhooks.yaml
+  - ./cluster-issuer-desec-io.yaml
+  # LE-CF lane (T11 fallback): public ACME via Cloudflare DNS-01.
+  - ./cluster-issuer-letsencrypt-cf.yaml
+  # Token ESO for the issuer above (namespace cert-manager, like the deSEC one).
+  - ./external-secret-cloudflare-api-token.yaml

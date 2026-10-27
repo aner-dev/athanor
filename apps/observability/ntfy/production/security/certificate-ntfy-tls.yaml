@@ -1,0 +1,56 @@
+# WORKAROUND cilium/cilium#49297 (ntfy lane): copy of the internal wildcard,
+# issued into the ntfy namespace so ntfy itself can terminate TLS for the
+# :9444 TCP-bypass lane (the Gateway never sees the key — TCP forwards opaque
+# bytes). Mirrors apps/forgejo/production/security/certificate-forgejo-tls.yaml
+# (same ClusterIssuer, ECDSA, 720h cap from the PKI role) with one deliberate
+# divergence: no in-cluster Service FQDN — ntfy's TLS consumers dial only the
+# external hostname, and in-cluster consumers stay on plain HTTP :8080.
+#
+# Why this document lives in `production/` and not `base/`: a `dnsNames` entry
+# is a list value in the overlay's env-identity category, so the whole document
+# moves per docs/conventions/kustomize-overlays.md §3 (Forgejo precedent).
+# No secret values here — only the issuance request.
+# Revert: delete this file + its kustomization entry (F2/F3 order in SSOT).
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: ntfy-server-wildcard
+  namespace: ntfy
+  labels:
+    app.kubernetes.io/name: "ntfy"
+    athanor.io/role: "notification-broker"
+    athanor.io/environment: "production"
+    athanor.io/criticality: "tier-2"
+    athanor.io/owner: "aner"
+    athanor.io/network-zone: "apps"
+spec:
+  secretName: ntfy-server-tls
+  commonName: "athanor.local"
+  dnsNames:
+    - "athanor.local"
+    - "*.athanor.local"
+
+  # The ClusterIssuer's PKI role caps the issued lifetime at 720h (Forgejo
+  # precedent: longer durations re-issue forever and roll the Deployment).
+  duration: 720h
+  renewBefore: 168h
+
+  issuerRef:
+    group: cert-manager.io
+    kind: ClusterIssuer
+    name: openbao-pki-issuer
+
+  secretTemplate:
+    annotations:
+      reloader.stakater.com/auto: "true"
+    labels:
+      networking.athanor.io/type: internal-wildcard-tls
+
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+    rotationPolicy: Always
+
+  usages:
+    - server auth
+    - client auth

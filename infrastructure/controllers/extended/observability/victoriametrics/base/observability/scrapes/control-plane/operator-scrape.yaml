@@ -1,0 +1,34 @@
+# The VictoriaMetrics operator's own metrics, authored here because the chart's
+# ServiceMonitor cannot be scraped in this cluster.
+#
+# VMAgent discovers ServiceScrapes through
+# `spec.serviceScrapeSelector: {matchLabels: {athanor.io/scrape-target: service}}`.
+# The chart's rendered object carries only chart labels (app.kubernetes.io/*,
+# helm.sh/chart), so it was discovered by nothing and the operator's metrics
+# existed in the cluster but reached no series — one of the 13 jobs T3.8's live
+# proof found producing zero targets. The chart's serviceMonitor is disabled in
+# helm-release.yaml; this object replaces it.
+#
+# Selector and port mirror what the chart rendered (measured live 2026-10-23 on
+# Service/victoriametrics: labels instance=victoriametrics-victoriametrics,
+# name=victoria-metrics-operator, ports http,webhook), so the scrape covers the
+# same endpoint it always intended to.
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMServiceScrape
+metadata:
+  name: victoriametrics
+  namespace: victoriametrics
+  labels:
+    athanor.io/scrape-target: service
+    app.kubernetes.io/part-of: athanor-core
+    athanor.io/environment: production
+    athanor.io/owner: aner
+    athanor.io/criticality: tier-1
+    athanor.io/network-zone: infra
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/instance: victoriametrics-victoriametrics
+      app.kubernetes.io/name: victoria-metrics-operator
+  endpoints:
+    - port: http

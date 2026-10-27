@@ -4,6 +4,9 @@ kind: Kustomization
 resources:
   - alerts-rules.yaml
   - probe.yaml
+  # Split out of probe.yaml on 2026-10-23: a VMProbe renders every target into
+  # one job with their keep rules ANDed, so one probe can carry only one target.
+  - probe-operator-web.yaml
   - scrape-service.yaml
   - ./provider-api/flux-ntfy-alerts.yaml
   - ./provider-api/flux-notification-forgejo.yaml

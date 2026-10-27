@@ -64,6 +64,17 @@ without it does not merge.
   confirming nothing binds them; the bytes were never written, there is
   nothing to salvage).
 
+## Freeze rule: suspend lives in git, never as a live patch
+
+`kubectl patch helmrelease … suspend=true` does **not** hold on Flux-managed
+objects: the owning Kustomization re-applies the git manifest on every
+reconcile and server-side apply drops the out-of-band field (live-proven
+2026-10-27 — suspend vanished ~90s after patching, timestamp-matched to a
+layer-03 reconcile reporting the HelmRelease `configured`). To freeze a
+release, commit `spec.suspend: true` to the HelmRelease manifest and merge
+it; use a live patch only as a seconds-long bridge while the merge lands,
+and expect it to be reverted.
+
 ## Recovery sketch (prune already fired — human-authorized, step by step)
 
 1. `spec.suspend=true` on the HelmRelease. Verify the loop stopped (no new

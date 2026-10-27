@@ -1,9 +1,14 @@
 # ==============================================================================
-# VICTORIAMETRICS BLACKBOX PROBE: FLUX CONTROL PLANE
+# VICTORIAMETRICS BLACKBOX PROBE: FLUX CONTROL PLANE — notification-controller
 # ==============================================================================
-# Unified Blackbox Probe targeting:
-# 1. notification-controller (Receiver API webhook listener)
-# 2. flux-operator-web (Flux Operator Web UI/API Dashboard)
+# ONE target per VMProbe, deliberately. The operator renders a VMProbe's targets
+# into a SINGLE scrape job and concatenates their relabel_configs, so two targets
+# mean two `keep` rules ANDed together: a Service then has to carry
+# app.kubernetes.io/component=notification-controller AND
+# app.kubernetes.io/name=flux-operator at once. Nothing carries both — the
+# notification-controller Service has no `name` label at all, and no label is
+# shared with the flux-operator Services — so every target was dropped and this
+# probe produced zero series. The second target now lives in probe-operator-web.yaml.
 # ==============================================================================
 
 apiVersion: operator.victoriametrics.com/v1beta1
@@ -39,14 +44,3 @@ spec:
             # app.kubernetes.io/component=notification-controller - it has NO
             # app.kubernetes.io/name label at all.
             app.kubernetes.io/component: notification-controller
-      # Target 2: flux-operator-web
-      - role: service
-        namespaceSelector:
-          matchNames:
-            - "flux-system"
-        selector:
-          matchLabels:
-            # B3/T3.6: the live flux-operator Service carries
-            # app.kubernetes.io/name=flux-operator. There is no `flux-operator-web`
-            # Service in this cluster.
-            app.kubernetes.io/name: flux-operator

@@ -87,6 +87,28 @@ spec:
         - ports:
             - port: "8080"
               protocol: TCP
+    # 5. Workaround Cilium#49297: allow ingress->world hop for Gateway traffic.
+    #    Mirrors Forgejo's workaround (F3 lane). Allows Gateway Envoy (ingress)
+    #    to reach ntfy backend through the world identity hop.
+    - fromEntities:
+        - ingress
+        - world
+        - host
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
+    # 6. ntfy TCP-bypass lane (:9444 -> :8443): the pure-L4 datapath hop needs
+    #    its own allow — same entity set as rule 5 (`host` covers node-local
+    #    clients, Forgejo F3 precedent). New port, not a widening of :8080.
+    - fromEntities:
+        - ingress
+        - world
+        - host
+      toPorts:
+        - ports:
+            - port: "8443"
+              protocol: TCP
   egress:
     # DNS inherited via CCNP (ccnp-global-dns-egress) — not duplicated here.
     # S3 attachments (rustfs:9000) inherited via CCNP

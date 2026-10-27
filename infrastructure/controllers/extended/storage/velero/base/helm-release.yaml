@@ -29,7 +29,7 @@ spec:
           config:
             region: minio # Rustfs often uses minio or global as region
             s3ForcePathStyle: true
-            s3Url: http://s3.athanor.home # Your internal Rustfs endpoint
+            s3Url: http://rustfs.rustfs.svc.cluster.local:9000 # Canonical in-cluster S3 (alias Service, chart-independent)
       # 3. Enable CSI for Longhorn snapshots
       features: EnableCSI
     # 4. Install the required Plugins

@@ -42,4 +42,4 @@ spec:
         certificateRefs:
           - group: ""
             kind: Secret
-            name: athanor-external-wildcard-tls
+            name: athanor-public-wildcard-tls

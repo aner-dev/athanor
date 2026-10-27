@@ -1,0 +1,64 @@
+---
+name: k3d-local-dev
+description: "Trigger: local k8s, local cluster, k3d, disposable validation cluster, pre-merge validation, local dev environment, cilium validate, flux local dev. Runs the disposable K3D local validation loop for pre-merge Kubernetes changes."
+license: Apache-2.0
+metadata:
+  author: gentleman-programming
+  version: "1.1"
+---
+
+## Activation Contract
+
+Use when validating Kubernetes changes pre-merge against a disposable cluster (K3D) with Flux, Cilium and SOPS.
+
+Do not use for production cluster work or one-off debugging.
+
+## Hard Rules
+
+- Never run a cluster lifecycle outside a disposable validation loop without session/worktree authorization (S8: human creates worktree + authorizes session; privileged `rc-service`/`systemctl start` stays human-executed, agent never runs sudo).
+- Work inside the assigned worktree; never use native `git worktree`.
+- Base new slices from verified `forgejo/main`; stack parent-first via `--base=@`.
+- Prerequisites (pins from T3.1): k3d 5.9.0, cilium-cli 0.19.7 (for cilium 1.20.3 chart), flux2 2.9.5 repo-pinned, rage 0.12.1, Docker-compatible socket podman-first: `DOCKER_HOST=unix://$XDG_RUNTIME_DIR/podman/podman.sock`. Host cgroup delegation (root, one time) or ephemeral rootful socket per validation run — `up` fail-fasts with the recipe when the hierarchy isn't writable (T3.4: k3d entrypoint cgroupv2 helper + kubelet need subcgroup creation); see TIL 'Hallazgo T3.4'.
+- Reconcile, never manual apply: the slice branch itself is the test branch (`GitRepository` `ref.branch`); validate via `flux diff` then `flux reconcile`.
+- SOPS age key lives in env/tmpfs only; never a repo file, never a worktree copy.
+
+## Decision Gates
+
+| Situation | Action |
+| --- | --- |
+| Cilium CNPs to validate | `cilium-dbg preflight validate-cnp` (= the GATE, must be green); `cilium connectivity test` full suite stays INFORMATIONAL — the 2 known platform failures (`no-policies/pod-to-hostport` exit 7 → 10.89.0.3:4000; `allow-all-except-world/pod-to-service` timeout; upstreams `cilium/cilium#41979`, `cilium-cli#399`) do not fail the lane (S6) |
+| SOPS secrets to decrypt | `kubectl -n flux-system create secret generic sops-age --from-file=age.agekey=/dev/shm/age.agekey`; Kustomization `spec.decryption.secretRef.name: sops-age` |
+| Parallel instant clusters (ceiling N=3, S8) | At most 3 concurrent instant clusters: distinct branch slugs (distinct `<slug>-inst` names + kubeconfigs), heated daemon storage; verify isolation via `k3d cluster list` + kubeconfig separation. Ceiling experiment (wall-time/isolation per N=1/2/3) is human-gated — record results in the feature doc, do not invent them |
+| Flux source branch | Slice branch itself as test branch via GitRepository `ref.branch` |
+| kube-proxy-free variant | `cilium install` with `kubeProxyReplacement=true`, `ipam.operator.clusterPoolIPv4PodCIDRList` |
+| Lane routing (S4: coordinator classifies per diff, records `lane:` in feature doc) | docs/values-only → L2-L3 local (no cluster); app manifests → instant bare-k3s lane (S2/S5, flannel default, no Cilium); CNP/network/Flux-structure → disposable-full (S6); live cluster → post-merge single-writer only |
+| k3d validation as CI-loop step | Session/worktree-authorized escalation only — never auto-spin a cluster; per-run human gate removed (S8: persistent rootful socket on distinct path, started manually per session). Conditional on T3.4 outcome: CNP validation green, 2 known platform connectivity failures (ODD L31-L32). Cites S4. |
+
+## Instant lane (S2/S5: app manifests, bare k3s + flannel default)
+
+Per-worktree ephemeral cluster for app-manifest validation — NOT for CNP/network/Flux-structure (those stay disposable-full). Coordinator classifies per diff and records `lane: instant` in the feature doc.
+
+- Cluster: `mise run k3d:instant` creates `<slug>-inst` (slug derived identically to `up`/`down`/`validate`, re-truncated to 32; dedicated kubeconfig `.k3d-<slug>-instant.kubeconfig`, never default context). Flannel default ON (no-CNI kills `exec`/probes); no Cilium install, no Flux bootstrap. Teardown owner = slice close: `mise run k3d:instant-down` (or `k3d:instant down`); verify with `k3d cluster list`.
+- Validate: `kubectl apply --dry-run=server -f <app-manifests>` + `kubeconform -strict -summary` + smoke probe (`kubectl run` busybox + `kubectl wait` + delete). `dry-run=server` needs referenced namespaces to exist — create them first (same rule as disposable-full stage 3).
+- Coexistence: instant (`<slug>-inst`) and disposable-full (`<slug>`) use different names + kubeconfigs and can run side by side; ceiling N=3 concurrent instant clusters (S8).
+
+## Execution Steps
+
+0. Anti-typo prelude (class L32): derive KUBECONFIG from the slug path (never self-export `$KUBECONFIG`); `up`/`validate` echo `KUBECONFIG` + `DOCKER_HOST` + `ls -l` the socket before the run and abort on empty/glob-fail. The dedicated file is the only valid target (S4(b)).
+
+1. Prerequisite first: `flux check --pre`.
+1. Derive ephemeral name from branch slug (sanitize lowercase, truncate, e.g. 32 chars): `SLUG=$(git branch --show-current | tr '[:upper:]' '[_/]' | tr -cs 'a-z0-9-' '-' | cut -c1-32)`; use a dedicated file `export K3D_KUBECONFIG="$HOME/.kube/config.k3d-$SLUG"`, never switch the default context. Create: `k3d cluster create "$SLUG" --image rancher/k3s:v1.34.5-k3s1 --no-lb --k3s-arg '--disable=traefik@server:*' --k3s-arg '--disable=servicelb@server:*' --k3s-arg '--disable-network-policy@server:*' --k3s-arg '--flannel-backend=none@server:*'`. Kube-proxy-free variant adds `--k3s-arg '--disable-kube-proxy@server:*'`. Rootless-podman compat (T3.4 probe16-proven, no cgroup delegation here): `export DOCKER_SOCK="$XDG_RUNTIME_DIR/podman/podman.sock"` (k3d-tools mount source; without it create fails on missing /var/run/docker.sock) + `--k3s-arg '--kubelet-arg=feature-gates=KubeletInUserNamespace=true@server:*' --k3s-arg '--kubelet-arg=cgroups-per-qos=false@server:*' --k3s-arg '--kubelet-arg=enforce-node-allocatable=@server:*'` (else kubelet dies on /dev/kmsg + kubepods mkdir and k3s shuts down ~7s in).
+2. Install Cilium (was missing, now required before Flux): `cilium install --version 1.20.3 --set cluster.name="$SLUG" --set k8sServiceHost=127.0.0.1 --set k8sServicePort=6443` (explicit name: the kube-context `k3d-<slug>` exceeds Cilium's 32-char cluster-name limit; explicit API endpoint: auto-detect bakes the external k3d URL, unreachable in-cluster → operator CrashLoop — all cilium pods are hostNetwork so node loopback 127.0.0.1:6443 is valid and cert-covered; kube-proxy-free adds `--set kubeProxyReplacement=true --set ipam.operator.clusterPoolIPv4PodCIDRList="10.42.0.0/16"`), then `cilium status --wait`.
+3. Bootstrap Flux from the slice branch itself as test branch: `flux bootstrap git --url="$REPO_URL" --branch="$SLICE_BRANCH" --path="$CLUSTER_PATH"` (or GitRepository with `spec.ref.branch` set to the slice branch). Reconcile, never manual apply: `flux diff kustomization "$KS_NAME"`, then `flux reconcile source git flux-system && flux reconcile kustomization "$KS_NAME" --with-source`.
+4. Validate: `cilium-dbg preflight validate-cnp` when provisioned, else `kubectl apply --dry-run=server -f <cnp-files>` (cilium-dbg has no mise pin; T3.4 finding), then `cilium connectivity test`. Server-side dry-run needs referenced namespaces to exist: validate creates them from the CNPs first (ephemeral cluster ships no apps; files without `namespace:` land in `default`).
+5. SOPS key via env/tmpfs (derived with `rage-keygen -y`, never a repo file, never a worktree copy): `rage-keygen -y "$AGE_PUBKEY_FILE" > /dev/shm/age.agekey` (or key from env), then `kubectl -n flux-system create secret generic sops-age --from-file=age.agekey=/dev/shm/age.agekey`; Kustomization `spec.decryption.secretRef.name: sops-age`.
+6. Teardown with owner (`down` at slice close): `k3d cluster delete "$SLUG"; k3d cluster list` (verify empty). Residual prune note: `docker system prune -f --volumes` only if stale k3d volumes remain.
+
+## Output Contract
+
+Return: cluster name, branch validated, gate results, teardown status.
+
+## References
+
+- `docs/til/k3d-agentic-harness-research.md`
+- `docs/conventions/worktrunk-standard.md`

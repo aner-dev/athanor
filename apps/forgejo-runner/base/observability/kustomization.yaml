@@ -1,7 +1,7 @@
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 
-#TODO: PENDING: all the VM manifests are empty!
+#NOTE (forgejo-ci T4/L11): rule.yaml filled (VMRule forgejo-runner.alerts); service-scrape.yaml + probe.yaml intentionally empty per vm-crd-standard.md §5 (headless daemon, no listener — fabricating endpoints would be theater rot). They land when the runner gains a real metrics listener.
 resources:
   - ./service-scrape.yaml
   - ./rule.yaml

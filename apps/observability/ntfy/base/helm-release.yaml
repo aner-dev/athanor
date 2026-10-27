@@ -118,8 +118,10 @@ spec:
                     name: ntfy-server-auth
                     key: NTFY_AUTH_TOKENS
 
-    # Single ClusterIP service on the ntfy listen port (sibling
+    # Single ClusterIP service on the ntfy listen ports (sibling
     # app-template pattern: no LoadBalancer, no DNS ports here).
+    # `https` serves the TCP-bypass lane (:9444 -> :8443, WORKAROUND
+    # cilium/cilium#49297); `http` stays for in-cluster consumers + scrape.
     service:
       main:
         controller: ntfy
@@ -129,6 +131,9 @@ spec:
         ports:
           http:
             port: 8080
+            protocol: TCP
+          https:
+            port: 8443
             protocol: TCP
 
     # Server config: kustomize configMapGenerator (base/kustomization.yaml)
@@ -141,6 +146,19 @@ spec:
         globalMounts:
           - path: /etc/ntfy/server.yml
             subPath: server.yaml
+            readOnly: true
+      # WORKAROUND cilium/cilium#49297 (ntfy lane): backend wildcard so ntfy
+      # terminates TLS itself for the :9444 TCP lane (server.yaml
+      # listen-https/key-file/cert-file). Issued by the production
+      # Certificate below; Gateway never sees the key. app-template
+      # `type: secret` mount precedent: forgejo-runner helm-release (no
+      # defaultMode there either — secret volumes default 0644, readable by
+      # the rootless runtime with fsGroup(100)).
+      server-tls:
+        type: secret
+        name: ntfy-server-tls
+        globalMounts:
+          - path: /etc/ntfy/tls
             readOnly: true
       tmp:
         type: emptyDir

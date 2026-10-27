@@ -79,6 +79,7 @@ Start with [README](README.md), then [ADR-053](053-adr-lifecycle-standard.md) + 
 | [012](012-longhorn-storage-bind-mount.md) | Longhorn Storage Bind Mount | Accepted | — |
 | [023](023-dedicated-longhorn-storage-class-for-postgresql-cnpg.md) | Dedicated Longhorn Class for CNPG | Accepted | — |
 | [079](079-headscale-storage-sqlite-over-postgres.md) | Headscale Storage Strategy (SQLite over PostgreSQL) | Proposed | Closes ADR-064 storage gap; no CNPG for headscale |
+| [098](098-helm-managed-pvc-lifecycle-keep.md) | Helm-Managed PVC Lifecycle — `keep` Is Mandatory, Upgrades Prune | Proposed | Helm 4 prune-on-upgrade; keep audit + resource-set diff gate; see `docs/conventions/storage-pvc-lifecycle.md` |
 
 ## S3 / RustFS
 

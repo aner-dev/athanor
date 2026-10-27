@@ -12,6 +12,7 @@ resources:
   # commented out because the deSEC DNS-01 webhook is not wired yet; it is
   # unblocked by odd/tasks/desec-io-integration.md (U1 webhook, U2 DNS-01 proof).
 #- certificates/certificate-public.yaml
+  - ./certificates/certificate-public.yaml
 #   - issuers/cluster-issuer-cloudfare.yaml
 #   - issuers/cluster-issuer-desec-io.yaml
 #   - issuers/cluster-issuer-mkcert.yaml

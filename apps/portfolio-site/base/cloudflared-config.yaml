@@ -7,7 +7,7 @@ data:
   config.yaml: |
     # cloudflared ingress (T11): the tunnel terminates at the edge and
     # forwards to the in-cluster external-gateway Envoy, which keeps
-    # terminating TLS with the Origin CA cert (Full Strict stays green).
+    # terminating TLS with the LE wildcard cert (Full Strict stays green).
     # Service DNS verified live (2026-10-27): Cilium provisions the Gateway as
     # LoadBalancer Service cilium-gateway-<gateway-name> in the same namespace
     # (here: cilium-gateway-external-gateway, .240) — no invented address.
@@ -21,8 +21,7 @@ data:
           # SNI the Gateway expects; without it the Envoy listener has no
           # matching filter chain and the handshake fails.
           originServerName: portfolio.athanor.fyi
-          # Explicit trust anchor for the Origin CA (public roots, NOT secret).
+          # LE chains to public roots, so no private trust anchor is needed.
           # NEVER noTLSVerify (dashboard last-resort only): skipping origin
           # verification would accept ANY cert on the gateway path.
-          caPool: /etc/cloudflared/certs/origin-ca-pool.pem
       - service: http_status:404

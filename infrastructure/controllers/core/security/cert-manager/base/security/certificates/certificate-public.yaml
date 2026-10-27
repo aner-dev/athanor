@@ -15,7 +15,7 @@ spec:
       athanor.io/cert-scope: public
 
   issuerRef:
-    name: desec-cluster-issuer-letsencrypt # Points to the public Let's Encrypt issuer
+    name: letsencrypt-cf # LE-CF lane (T11 fallback): public ACME via Cloudflare DNS-01
     kind: ClusterIssuer
     group: cert-manager.io
 

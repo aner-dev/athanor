@@ -51,21 +51,25 @@ Coordinator + worker directo, sin scouts: la exploración ya está cerrada y la 
 
 ## Timing antes/después (S1,S2,S7)
 
-Baseline CI real (sin cambios de este feature): task 1739/PR #160 (S7: total ~7m14s) **confirmado estable** en task 1749/PR #161 (2026-10-27, `dc`/`cb` logs vía kubectl): checkout 13:16:21 → image-tools PASS 13:17:26 (~53s + mise/checkout previos) → parity PASS 13:17:43 (~17s) → blindspots 13:17:43→13:23:30 (~5m47s, 7 probes ~50s c/u) → done 13:23:36 (total ~7m15s). La rama de este feature nunca se pusheó (prohibido pushear/crear PR), así que **no existe log CI del GATE flaco**: el "después" CI queda pendiente del push + PR draft del humano.
+Baseline CI real (sin cambios de este feature): task 1739/PR #160 (S7: total ~7m14s) **confirmado estable** en task 1749/PR #161 (2026-10-27: checkout 13:16:21 → image-tools PASS 13:17:26 (~53s) → parity PASS 13:17:43 (~17s) → blindspots 13:17:43→13:23:30 (~5m47s) → done 13:23:36, total ~7m15s).
 
-| Step (job scrape-contract) | Antes CI (1739/1749) | Después local (workstation) | Proyección CI |
-|---|---|---|---|
-| Checkout + queue/create | ~3.5s (2.4s + 1.1s) | n/a | ~3.5s |
-| `mise install --locked` | 2.2s (7 already installed) | n/a (warm) | ~2.2s |
-| scrape-label contract | <1s (en ruido) | 1.6s | ~2s |
-| Gate toolchain policy: image-tools | ~53s | 45.7s | ~50s |
-| Gate toolchain policy: parity | ~17s | 15.3s | ~17s |
-| Gate toolchain policy: blindspots | ~5m47s (347s) | 263s con T2 (-24%; 7 probes × ~37s: snapshot 1× + guard 7×) | **0s en GATE** (movido a SIGNAL T1) |
-| Scrape coverage wiring | ~5s (54 entries, 245 files) | 0.1s (2× python) | ~1-5s |
-| **Total GATE scrape-contract** | **~7m14s** | **~62.7s scripts** | **~75s** |
-| Job toolchain-falsification (SIGNAL) | n/a (no existía) | 263s, PASS 7/7 probes | ~4-6min, solo cuando cambia el guard o nightly; nunca bloquea |
+DESPUÉS medido en CI real: PR #163, run 325 (push `ccf688ee`), task 1790 (`scrape-contract`) + status API (`/commits/ccf688ee.../status`, 11/11 success):
 
-Lectura: el ahorro del GATE (~6min) viene de T1 (evicción del SIGNAL), no de T2. T2 abarata el SIGNAL de 347s→263s locales (-24% = 6 builds redundantes eliminados); la meta "~10-15s/probe" del task no es alcanzable solo con reuso de snapshot porque cada probe corre el guard entero (~37s c/u, domina el costo). No se persigue: fuera del GATE ya no retrasa merges. Verificación T4: image-tools PASS (6 assertions), parity PASS (4 probes), scrape-label PASS (14 UNKNOWN), wiring PASS (54 entries), blindspots PASS (7/7) — todo local post-cambio; yamllint verde en `pr-gate.yaml`; `git status` confirma solo 3 archivos tocados (ningún `mise.lock`, ningún secreto).
+| Step (job scrape-contract) | Antes CI (1739/1749) | Después CI (run 325, task 1790) |
+|---|---|---|
+| Checkout + queue/create | ~3.5s (2.4s + 1.1s) | ~7s (13:45:47 Main Checkout → steps ~13:45:52; API reporta 1m21s punta a punta) |
+| `mise install --locked` | 2.2s (7 already installed) | ~2s (8/8, 7 already installed — idéntico) |
+| scrape-label contract | <1s (en ruido) | 1.79s (`real 1.79` en log) |
+| Gate toolchain policy: image-tools | ~53s | 51.48s (`real 51.48` en log) |
+| Gate toolchain policy: parity | ~17s | 16.14s (`real 16.14` en log) |
+| Gate toolchain policy: blindspots | ~5m47s (347s) | **0s en GATE** — eviccionado a SIGNAL (T1); ninguna línea de blindspots en el log del GATE |
+| Scrape coverage wiring | ~5s (54 entries, 245 files) | 0.07s + 0.06s (2× python en log) |
+| **Total GATE scrape-contract** | **~7m14s** | **~1m21s API / 77s en log** (13:45:47→13:47:04 + Post) |
+| Job toolchain-falsification (SIGNAL) | n/a (no existía) | **5m48s, success** (API; path-gate detectó cambios del guard y corrió las 7 probes con base T2 — equivale a 263s locales + overhead CI). En run 324 el mismo job probó el fail-open del `time -p` roto y el `continue-on-error` lo mantuvo verde. |
+
+Fix post-run-324 (no estaba en T1-T4): `mise exec -- time -p` → `time -p mise exec --` (17 ocurrencias). `mise` resuelve su primer argumento como tool y `time` es keyword del shell, no binario en debian-slim: run 324 puso en rojo render/schema/values-subset/rule-contract + falsificación en ~10s (`mise ERROR "time" couldn't exec process`). Commit `ccf688ee`. Lección: `mise exec` + shell keywords no se mezclan, el `time` va afuera.
+
+Verificación T4 (CI real, run 325): scrape GATE 1m21s success (objetivo ~75s cumplido, 5.6× más rápido que 7m14s); falsificación SIGNAL 5m48s success sin bloquear; resto de jobs 7-20s; `check-base-integrity --all` verde en worktree. `git status`: 3 archivos tocados (ningún `mise.lock`, ningún secreto).
 
 ## Log
 

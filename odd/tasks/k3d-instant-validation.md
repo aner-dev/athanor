@@ -1,6 +1,7 @@
 # K3D Instant Validation — 3-lane standard for parallel worktrees
 
 Branch `feat/k3d` (from verified `forgejo/main` @9556f509, private, no upstream). Delivery: stacked-PR or single-PR per Forecast. Test runner: n/a for docs/skill slices; mechanical checks only.
+Status: Active (execution in this branch). Date: 2026-10-27.
 
 ## Problem
 
@@ -19,6 +20,7 @@ The merged disposable loop (`k3d-local-dev` v1.1 + `mise/tasks/k3d/{up,validate,
 
 ## Tasks
 
+- T0 [x] (9c4eb33a) Status headers on both k3d ODD docs (this doc: Active + Date; `k3d-agentic-testing-infrastructure.md`: Closed + Date + Superseded-by). Route: inline (2 header-only edits, no behavior). Commit: with the plan (this slice).
 - T1 [ ] S4+S7 — Codify lane routing as rule in `k3d-local-dev` Decision Gates + `worktrunk-tea-flow` gate row (docs/values→L2-L3 local; app→instant; CNP/net/Flux-structure→disposable-full; live post-merge only; coordinator classifies per diff, records `lane:` in feature doc). Route: delegated direct (mapping trigger: 4+ files — 2 skills + conventions + AGENTS.md). Commit: `docs(k3d): codify 3-lane routing rule`.
 - T2 [ ] S2+S5 — Add instant lane: bare-k3s per-worktree cluster (slug ≤32, dedicated kubeconfig, flannel default, NO cilium/flux bootstrap; `kubectl apply --dry-run=server` + `kubeconform`). New `mise/tasks/k3d/instant` or `--bare` flag on `up` + skill section. Route: delegated writer (writer trigger: 2 non-trivial files — task script + skill). Commit: `feat(k3d): add instant bare-k3s lane per worktree`.
 - T3 [ ] S1+S6 — Harden disposable-full: keep kubeconfig guard S4(b)/L16 + loop-trap (always `down`, propagate validate exit); add anti-typo prelude (class L32: derive KUBECONFIG from slug path, echo-verify before run, abort on glob-fail/empty) + document full-informativo connectivity posture. Route: delegated writer (writer trigger: `validate`+`loop`+skill). Commit: `fix(k3d): anti-typo prelude, informational connectivity gate`.
@@ -76,3 +78,4 @@ INDEX row (T4 adds under Conventions/IaC or Security): `| [098](098-persistent-r
 - L7 (owner, verbatim, 2026-10-27): "entonces, eliminamos el human gate y dejamos el socket persistente? eso es para ADR, tenes el body y contenido para esa .md file?"
 - L8 (owner, verbatim, 2026-10-27): "Q4: perfecto, convencion+skill, de acuerdo."
 - L9 (owner, verbatim, 2026-10-27): "estoy de acuerdo en todo, y el worktree ya esta creado, asi que hace 'cd' y commiteá el ODD, yo lo ejecuto en sesion fresca ahi, no aca" → this commit (plan only, no push).
+- L10 (evidence, 2026-10-27): T0 done — 9c4eb33a adds Status/Date/Superseded-by headers to both k3d ODD docs (old: Closed + Superseded-by; new: Active + Date + T0).

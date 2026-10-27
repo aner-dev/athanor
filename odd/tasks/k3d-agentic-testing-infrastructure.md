@@ -1,5 +1,8 @@
 # K3D Agentic Testing Infrastructure — disposable validation cluster in the agentic workflow
 
+Status: Closed (merged standard; read-only context). Date: 2026-10-25 (last change 7637ebda; `git log` is truth for recency).
+Superseded-by: `odd/tasks/k3d-instant-validation.md` (Status: Active, branch `feat/k3d`).
+
 Branch `refine/homelab-agentic-harness` (current). Delivery: single-PR candidate. Test runner: n/a for docs/skill slices; mechanical checks: `scripts/check-odd-plan.sh`, `wt` hooks/gates.
 
 ## Problem

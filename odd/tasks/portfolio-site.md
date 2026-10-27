@@ -248,7 +248,7 @@ reasoning becomes visible to a reader instead of staying buried in an ADR.
   no internal topology in output, no denied item published, rate limits verified, CNP
   reviewed, ADR-074 exit contract met.
 
-- [ ] **T11 — Public exposure via Cloudflare Tunnel (free) + DNS move to Cloudflare.** Route:
+- [x] **T11 — Public exposure via Cloudflare Tunnel (free) + DNS move to Cloudflare.** (closed L24 2026-10-27, PR #176) Route:
   delegated (writer trigger on 2+ non-trivial files). Decided L22: residential NAT/ISP path
   exhausted, FOSS relays need a VPS, $5/mo rejected for now — the hiring goal is the k8s
   work, and the tunnel preserves all of it. The Gateway + HTTPRoute + CNP from T4 stay as
@@ -541,3 +541,16 @@ the delivery budget, a chain strategy is required before the T3 slice boundary.
   billing disclaimer only bites if a paid product is enabled): (1) account allowlist SSOT in repo
   (DNS + Tunnel + Email Routing ONLY; enabling Workers/R2/Stream/Argo/LB needs a plan amendment);
   (2) human enables CF billing/usage notifications; (3) human glances at Billing monthly.
+- **L24 — T11 closed: edge 200 via the real public path (2026-10-27).** Post-merge #176
+  (`fix(portfolio): allow tunnel identity to backend on 8080`, tip `b4231da4`), Flux
+  `layer-05-apps` reconciled to the merge, then `curl https://portfolio.athanor.fyi/` →
+  `HTTP/2 200`, 2412B real HTML in ~50ms. Root cause (proven live, not inferred): Envoy
+  enforced the ORIGINAL source identity on the upstream hop, so tunnel traffic (source
+  pod `cloudflared`, identity 86212) was denied twice — the tunnel client's own egress
+  allowed only 7844+DNS, and the backend ingress allowed only `fromEntities ingress` —
+  while host-sourced probes to the same route/backend returned 200. Cloudflare exonerated
+  (Security Events: 0 firewall events, every request "Not mitigated", "Served by origin"
+  80/80). Fix = 2 additive least-privilege CNP rules (cloudflared egress toEndpoints +
+  backend ingress fromEndpoints in a SEPARATE list item — same-rule fromEndpoints+fromEntities
+  AND/OR semantics are ambiguous upstream, cilium/cilium#19956). Friend retest stays as
+  confirmatory (external-network diversity), not blocking. T11 CLOSED; T5 unblocked.

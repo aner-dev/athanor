@@ -16,8 +16,15 @@ spec:
     # Tunnel edge sessions (QUIC/UDP primary, TCP fallback) to the regional
     # Argo endpoints. FQDN-scoped (forgejo-runner precedent): the IPs are
     # anycast and churn, so a CIDR pin would rot.
+    # GOTCHA (measured 2026-10-27): Cilium compiles MatchPattern `*` to ONE
+    # DNS label (`^[-a-zA-Z0-9_]*[.]argotunnel[.]com[.]$`), so a single
+    # `*.argotunnel.com` does NOT cover the real endpoints
+    # (`region1/2.v2.argotunnel.com`, TWO labels) — the miss surfaces as
+    # `dial tcp ...:7844: connect: no route to host`, not a timeout.
+    # Hence both one-level and two-level patterns below.
     - toFQDNs:
         - matchPattern: "*.argotunnel.com"
+        - matchPattern: "*.*.argotunnel.com"
       toPorts:
         - ports:
             - port: "7844"

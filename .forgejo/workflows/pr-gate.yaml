@@ -183,14 +183,14 @@ jobs:
         run: |
           export ATHANOR_CI_GATE=1
           echo "::group::test-validate-classification"
-          mise exec -- time -p bash tests/scripts/test-validate-classification.sh
+          time -p mise exec -- bash tests/scripts/test-validate-classification.sh
           echo "::endgroup::"
 
       - name: L2 kustomize build (GATE — fail blocks merge)
         run: |
           export ATHANOR_CI_GATE=1
           echo "::group::validate-kustomize"
-          mise exec -- time -p bash scripts/validate-kustomize.sh
+          time -p mise exec -- bash scripts/validate-kustomize.sh
           echo "::endgroup::"
 
       # Contract gate: offline tooling tests, the in-cluster audit script, the
@@ -200,7 +200,7 @@ jobs:
         run: |
           export ATHANOR_CI_GATE=1
           echo "::group::validate-secrets-contract"
-          mise exec -- time -p bash scripts/validate-secrets-contract.sh
+          time -p mise exec -- bash scripts/validate-secrets-contract.sh
           echo "::endgroup::"
 
   schema:
@@ -225,14 +225,14 @@ jobs:
         run: |
           export ATHANOR_CI_GATE=1
           echo "::group::test-validate-kubeconform-sops"
-          mise exec -- time -p bash tests/scripts/test-validate-kubeconform-sops.sh
+          time -p mise exec -- bash tests/scripts/test-validate-kubeconform-sops.sh
           echo "::endgroup::"
 
       - name: L3 kubeconform (GATE — fail blocks merge)
         run: |
           export ATHANOR_CI_GATE=1
           echo "::group::validate-kubeconform"
-          mise exec -- time -p bash scripts/validate-kubeconform.sh
+          time -p mise exec -- bash scripts/validate-kubeconform.sh
           echo "::endgroup::"
 
   values-subset:
@@ -258,7 +258,7 @@ jobs:
         run: |
           export ATHANOR_CI_GATE=1
           echo "::group::check-values-subset"
-          mise exec -- time -p bash scripts/check-values-subset.sh
+          time -p mise exec -- bash scripts/check-values-subset.sh
           echo "::endgroup::"
 
   adr-lint:
@@ -296,7 +296,7 @@ jobs:
           # step above diffs against.
           export ATHANOR_CI_GATE=1
           echo "::group::check-adr"
-          mise exec -- time -p bash scripts/check-adr.sh --base origin/main
+          time -p mise exec -- bash scripts/check-adr.sh --base origin/main
           echo "::endgroup::"
 
   lint-signal:
@@ -320,7 +320,7 @@ jobs:
         run: |
           export ATHANOR_CI_GATE=1
           echo "::group::validate-yaml"
-          mise exec -- time -p bash scripts/validate-yaml.sh || true
+          time -p mise exec -- bash scripts/validate-yaml.sh || true
           echo "::endgroup::"
 
       - name: kube-linter (SIGNAL)
@@ -328,7 +328,7 @@ jobs:
         run: |
           export ATHANOR_CI_GATE=1
           echo "::group::validate-kubelinter"
-          mise exec -- time -p bash scripts/validate-kubelinter.sh || true
+          time -p mise exec -- bash scripts/validate-kubelinter.sh || true
           echo "::endgroup::"
 
   schema-coverage:
@@ -356,7 +356,7 @@ jobs:
         run: |
           export ATHANOR_CI_GATE=1
           echo "::group::check-schema-coverage"
-          mise exec -- time -p bash scripts/check-schema-coverage.sh || true
+          time -p mise exec -- bash scripts/check-schema-coverage.sh || true
           echo "::endgroup::"
 
   rule-contract:
@@ -388,7 +388,7 @@ jobs:
         run: |
           export ATHANOR_CI_GATE=1
           echo "::group::check-vmrules"
-          mise exec -- time -p bash scripts/check-vmrules.sh
+          time -p mise exec -- bash scripts/check-vmrules.sh
           echo "::endgroup::"
 
   scrape-contract:
@@ -422,7 +422,7 @@ jobs:
         run: |
           export ATHANOR_CI_GATE=1
           echo "::group::check-scrape-labels"
-          mise exec -- time -p bash scripts/check-scrape-labels.sh
+          time -p mise exec -- bash scripts/check-scrape-labels.sh
           echo "::endgroup::"
 
       # This job is the guard's home for two reasons: it is where the defect the
@@ -434,14 +434,14 @@ jobs:
         run: |
           export ATHANOR_CI_GATE=1
           echo "::group::test-gates-image-tools"
-          mise exec -- time -p bash tests/scripts/test-gates-image-tools.sh
+          time -p mise exec -- bash tests/scripts/test-gates-image-tools.sh
           echo "::endgroup::"
           # Parity probe: pins the rg→find|grep migration contract (verdict
           # parity, scan scope, two declared divergences). Fast (~17s) and
           # PR-relevant, so it stays in the GATE. The blindspot falsification
           # probes (~6min) live in the toolchain-falsification SIGNAL job.
           echo "::group::test-gate-tool-parity"
-          mise exec -- time -p bash tests/scripts/test-gate-tool-parity.sh
+          time -p mise exec -- bash tests/scripts/test-gate-tool-parity.sh
           echo "::endgroup::"
 
       # The static scrape gate scans the repo; it cannot see whether an object
@@ -454,10 +454,10 @@ jobs:
         run: |
           export ATHANOR_CI_GATE=1
           echo "::group::expected-targets-wiring"
-          mise exec -- time -p python3 tests/observability/test_expected_targets_wiring.py
+          time -p mise exec -- python3 tests/observability/test_expected_targets_wiring.py
           echo "::endgroup::"
           echo "::group::self-scrape-disabled"
-          mise exec -- time -p python3 tests/observability/test_self_scrape_disabled.py
+          time -p mise exec -- python3 tests/observability/test_self_scrape_disabled.py
           echo "::endgroup::"
 
   toolchain-falsification:
@@ -511,5 +511,5 @@ jobs:
         run: |
           export ATHANOR_CI_GATE=1
           echo "::group::test-gates-image-tools-blindspots"
-          mise exec -- time -p bash tests/scripts/test-gates-image-tools-blindspots.sh
+          time -p mise exec -- bash tests/scripts/test-gates-image-tools-blindspots.sh
           echo "::endgroup::"

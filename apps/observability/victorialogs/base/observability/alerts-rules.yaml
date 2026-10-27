@@ -1,0 +1,38 @@
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMRule
+metadata:
+  name: victorialogs-rules
+  namespace: victorialogs
+  labels:
+    app.kubernetes.io/name: victorialogs
+    athanor.io/rule: "true"
+spec:
+  groups:
+    - name: victorialogs.alerts
+      interval: 30s
+      labels:
+        alertgroup: apps
+      rules:
+        # VictoriaLogs Reachability (C1: absent arm + static job label
+        # so the rule fires when the target disappears).
+        - alert: VictoriaLogsDown
+          expr: |
+            up{job="victorialogs"} == 0 or absent(up{job="victorialogs"})
+          for: 2m
+          labels:
+            severity: critical
+            job: "victorialogs"
+          annotations:
+            summary: "VictoriaLogs is unreachable"
+            description: "VictoriaLogs instance {{ $labels.instance }} has been unresponsive for more than 2 minutes."
+
+        # Synthetic Probing Failure (Blackbox)
+        - alert: VictoriaLogsProbeFailed
+          expr: |
+            probe_success{job="blackbox-victorialogs"} == 0
+          for: 2m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Blackbox HTTP probe failed for VictoriaLogs"
+            description: "VictoriaLogs endpoint check failed from Blackbox exporter for target {{ $labels.instance }}."

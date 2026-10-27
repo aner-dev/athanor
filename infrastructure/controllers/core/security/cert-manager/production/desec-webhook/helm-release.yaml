@@ -1,0 +1,39 @@
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: desec-webhook-hr
+  namespace: cert-manager
+spec:
+  targetNamespace: cert-manager
+  releaseName: desec-webhook
+  interval: 15m
+  chartRef:
+    kind: OCIRepository
+    name: desec-webhook-chart
+    namespace: flux-system
+
+  install:
+    crds: CreateReplace
+    remediation:
+      retries: 3
+  upgrade:
+    crds: CreateReplace
+    remediation:
+      retries: 3
+      remediateLastFailure: true
+      strategy: rollback
+
+  values:
+    # Must match the ClusterIssuer solver webhook groupName
+    # (chart default acme.pr0ton11.github.com does not match).
+    groupName: acme.desec.io
+    # SSOT 2026-10-25 (odd/tasks/desec-io-integration.md): must equal the
+    # ESO-created Secret `cert-manager-secrets` (key `api-token`);
+    # values.yaml:3-6 names the Secret holding the deSEC API token;
+    # templates/rbac.yaml:92-93 grants the webhook SA get/watch ONLY on
+    # resourceNames=.Values.secretName.
+    secretName:
+      - cert-manager-secrets
+    certManager:
+      namespace: cert-manager
+      serviceAccountName: cert-manager

@@ -113,10 +113,10 @@ jobs:
     target: serviceScrape/victoriametrics/victoriametrics
     kind: service
     namespace: victoriametrics
-    source: chart:victoriametrics
+    source: infrastructure/controllers/extended/observability/victoriametrics/base/observability/scrapes/control-plane/operator-scrape.yaml
     tier: controller
     required: true
-    notes: "chart-owned self-scrape of the operator itself (serviceMonitor.enabled=true)"
+    notes: "repo-authored since 2026-10-23: the chart's serviceMonitor is disabled because a chart-rendered object cannot carry athanor.io/scrape-target, so the operator's metrics were discovered by nothing (T3.8)"
   - job: vmsingle
     target: serviceScrape/victoriametrics/victoriametrics-self-scrape
     kind: service
@@ -320,7 +320,15 @@ jobs:
     source: infrastructure/controllers/core/system/flux-operator/base/observability/probe.yaml
     tier: synthetic
     required: true
-    notes: "T3.6: target 1 now selects app.kubernetes.io/component=notification-controller, target 2 app.kubernetes.io/name=flux-operator"
+    notes: "single target since 2026-10-23: selects app.kubernetes.io/component=notification-controller. A VMProbe ANDs the keep rules of all its targets into one job, so the second target moved to blackbox-flux-operator"
+  - job: blackbox-flux-operator
+    target: probe/flux-system/flux-operator-web-probe
+    kind: probe
+    namespace: flux-system
+    source: infrastructure/controllers/core/system/flux-operator/base/observability/probe-operator-web.yaml
+    tier: synthetic
+    required: true
+    notes: "split out of blackbox-flux on 2026-10-23: the flux-operator Service carries app.kubernetes.io/name=flux-operator and shares no label with notification-controller, so the two targets could never satisfy each other's keep rule"
   - job: blackbox-openbao
     target: probe/openbao/openbao-probe
     kind: probe
@@ -441,6 +449,14 @@ jobs:
     tier: synthetic
     required: true
     notes: "T3.6: the live Service carries app.kubernetes.io/name=blocky-blocky; the dns_udp module was added to the blackbox config"
+  - job: blocky
+    target: serviceScrape/blocky/blocky-scrape
+    kind: service
+    namespace: blocky
+    source: infrastructure/controllers/extended/networking/blocky/base/observability/service-scrape.yaml
+    tier: app
+    required: true
+    notes: "the scrape was dormant until 2026-10-23: blocky/base/kustomization.yaml never included observability/, and the inventory had no entry for it either. Wiring the directory makes vmagent scrape job blocky, which the inventory header calls a contract violation if unlisted"
 
   # ------------------------------------------------------------ not required
   - job: vmagent-self

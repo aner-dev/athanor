@@ -84,8 +84,16 @@ spec:
         create: true
 
       # Internal Operator Telemetry & Admission
+      #
+      # serviceMonitor OFF on purpose, and the object it used to render is
+      # replaced by observability/scrapes/control-plane/operator-scrape.yaml.
+      # The chart's object cannot be scraped here: VMAgent's serviceScrapeSelector
+      # requires athanor.io/scrape-target=service, and a chart-rendered object
+      # carries only the chart's labels (app.kubernetes.io/*, helm.sh/chart), so
+      # the operator's own metrics were discovered by nothing — one of the 13
+      # jobs T3.8's live proof found producing zero targets.
       serviceMonitor:
-        enabled: true
+        enabled: false
 
       admissionWebhooks:
         enabled: true

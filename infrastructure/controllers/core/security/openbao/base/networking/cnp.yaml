@@ -90,10 +90,11 @@ spec:
             - port: "443"
               protocol: TCP
 
-    # 3. Allow S3 Backup Egress to RustFS
+    # 3. Allow S3 Backup Egress to RustFS (namespace rustfs — there is no
+    # namespace `storage`; the old spelling named one and blackholed backups).
     - toEndpoints:
         - matchLabels:
-            k8s:io.kubernetes.pod.namespace: "storage"
+            k8s:io.kubernetes.pod.namespace: "rustfs"
             app.kubernetes.io/name: "rustfs"
       toPorts:
         - ports:

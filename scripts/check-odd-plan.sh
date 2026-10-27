@@ -6,8 +6,9 @@ set -euo pipefail
 # The shape is defined by the harness, not by this repo:
 #   <gentle-pi>/assets/orchestrator-memory.md § Organic feature continuity
 # This script asserts the harness's four parts (header, Specs, Tasks, Log) plus
-# ONE repo rule (S6): a task marked done must cite its handoff envelope in the
-# Log. That rule is what makes the close-out obligation unforgettable WITHOUT
+# TWO repo rules: S6 (a task marked done must cite its handoff envelope in the
+# Log) and the header-metadata rule (Status lifecycle). Those rules are what
+# make the close-out obligation and the plan lifecycle unforgettable WITHOUT
 # repeating a paragraph inside every plan. See
 # docs/conventions/odd-plan-standard.md.
 #
@@ -110,6 +111,44 @@ for f in "${FILES[@]}"; do
       fi
     done <<< "$TASKS"
   fi
+
+  # 6. Header metadata: Status lifecycle (docs/conventions/odd-plan-standard.md).
+  # Header lines only, never a new ## section. Status + Date required; links
+  # optional but validated (path must exist, backlink must match).
+  HDR="$(awk '/^## /{exit} {print}' "$f")"
+  STATUS="$(awk '/^Status:/{print; exit}' <<< "$HDR")"
+  if [ -z "$STATUS" ]; then
+    ERRS+=("header: no 'Status:' line (expected 'Status: Draft|Active|Closed')")
+  else
+    grep -qE '^Status: (Draft|Active|Closed)([^A-Za-z]|$)' <<< "$STATUS" \
+      || ERRS+=("header: invalid Status (expected 'Status: Draft|Active|Closed', got '${STATUS}')")
+    grep -qE 'Date: [0-9]{4}-[0-9]{2}-[0-9]{2}' <<< "$STATUS" \
+      || ERRS+=("header: no 'Date: YYYY-MM-DD' on the Status line (last Status change)")
+  fi
+  BF="$(basename "$f")"
+  for LABEL in Supersedes Superseded-by; do
+    LINE="$(awk -v l="^${LABEL}:" '$0 ~ l {print; exit}' <<< "$HDR")"
+    [ -n "$LINE" ] || continue
+    TGT="$(sed -nE 's/^[^`]*`([^`]*\.md)`.*/\1/p' <<< "$LINE")"
+    [ -n "$TGT" ] || TGT="$(sed -nE 's/^[^:]*:[[:space:]]*([^[:space:]]+\.md).*/\1/p' <<< "$LINE")"
+    if [ -z "$TGT" ]; then
+      ERRS+=("header: '${LABEL}:' carries no .md path")
+      continue
+    fi
+    if [ ! -f "$TGT" ]; then
+      ERRS+=("header: '${LABEL}: ${TGT}' points at a missing file")
+      continue
+    fi
+    BACK="Supersedes"
+    if [ "$LABEL" = "Supersedes" ]; then BACK="Superseded-by"; fi
+    if grep -qE '^Status:' "$TGT"; then
+      BL="$(awk -v l="^${BACK}:" '$0 ~ l {print; exit}' "$TGT")"
+      case "$BL" in
+        *"$BF"*) ;;
+        *) ERRS+=("header: target '${TGT}' has Status but no backlink '${BACK}: ...${BF}...' (fix belongs to the target's owning feature)") ;;
+      esac
+    fi
+  done
 
   if [ "${#ERRS[@]}" -eq 0 ]; then
     printf 'PASS %s\n' "$f"

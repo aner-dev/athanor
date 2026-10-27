@@ -1,0 +1,43 @@
+apiVersion: "cilium.io/v2"
+kind: CiliumNetworkPolicy
+metadata:
+  name: victoriatraces-cnp
+  namespace: victoriatraces
+spec:
+  description: "Zero-trust ingress and egress isolation for VictoriaTraces single-node"
+  # Pod/Service labels come from the chart's nameOverride default
+  # (`vt-single`), NOT from server.fullnameOverride (resource names only).
+  # Live helm template 2026-10-26 confirms pods carry
+  # `app.kubernetes.io/name: vt-single`.
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: "vt-single"
+  ingress:
+    # 1. OTLP ingest (:10428) from the OpenTelemetry Collector agent
+    # (namespace otel-collector, DaemonSet pods
+    # app.kubernetes.io/name=opentelemetry-collector — both verified live
+    # 2026-10-26; the T2 guess `opentelemetry` is corrected here in T3).
+    # Namespace pin is MANDATORY (ADR-040): without it Cilium compiles the
+    # selector against this policy's own namespace and the lane can never match.
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: "otel-collector"
+            app.kubernetes.io/name: "opentelemetry-collector"
+      toPorts:
+        - ports:
+            - port: "10428"
+              protocol: TCP
+    # 2. Metrics scrape ingress DELIBERATELY NOT declared here. The
+    #    cluster-wide policy `ccnp-metrics-target-ingress` already allows
+    #    vmagent into every metrics target; a local duplicate is dead weight
+    #    (ntfy-mold verdict, live-proven on job=ntfy).
+    # 3. Grafana datasource reads (/select/jaeger, T4) arrive via the
+    #    observability zone path, not a dedicated lane — same as other
+    #    zone-internal readers. No lane until T4 proves otherwise.
+  egress:
+    # DNS inherited via CCNP (ccnp-global-dns-egress) — not duplicated here.
+    # No S3 (traces needs none by design), no remote-write, no webpush:
+    # VictoriaTraces makes zero outbound connections, so the egress list is
+    # intentionally empty. The empty list denies everything the CCNPs do not
+    # already allow (Cilium policies are additive).
+    []

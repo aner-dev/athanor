@@ -12,9 +12,13 @@ spec:
     # 1. Ingress from Gateway API Proxy (cilium-envoy in kube-system)
     # WORKAROUND cilium/cilium#49297 (revert when upstream fixes ingress-only):
     # world alongside ingress allows the Envoy 8->2 upstream pair.
+    # `host` keeps kubelet liveness/readiness probes alive once this policy
+    # selects the pods (ntfy/openbao mold) — without it, wiring this
+    # (previously orphan, never applied) policy would drop /health probes.
     - fromEntities:
         - ingress
         - world
+        - host
       toPorts:
         - ports:
             - port: "9000" # aws cli connection
@@ -23,6 +27,29 @@ spec:
               protocol: TCP
 
   egress:
+    # OTLP lane (refactor/rustfs U2): rustfs pushes telemetry over OTLP/HTTP
+    # to the collector agents headless Service. DNS first (cluster-local
+    # name resolution, ADR-061 row 1 short form), then :4318 to the agent
+    # DaemonSet pods. Collector-side ingress already admits cluster
+    # (otel-collector-cnp OTLP lane). No other egress: default-deny holds.
+    - toEndpoints:
+        - matchLabels:
+            k8s-app: "kube-dns"
+            k8s:io.kubernetes.pod.namespace: "kube-system"
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: UDP
+            - port: "53"
+              protocol: TCP
+    - toEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: "opentelemetry-collector"
+            k8s:io.kubernetes.pod.namespace: "otel-collector"
+      toPorts:
+        - ports:
+            - port: "4318"
+              protocol: TCP
   #TODO: maybe I need rustfs being able to reach `world` for free S3 storage providers!
 #     - toEntities:
 #         - world:

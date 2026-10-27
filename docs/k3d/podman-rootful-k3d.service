@@ -1,0 +1,20 @@
+# podman-rootful-k3d.service — systemd variant (ADR-098, post-Arch migration).
+# Installed once by the human (never by the agent); started manually per
+# validation SESSION (never enabled at boot, never TCP).
+#   sudo cp docs/k3d/podman-rootful-k3d.service /etc/systemd/system/
+#   sudo systemctl daemon-reload
+#   sudo systemctl start podman-rootful-k3d   # per session, human only
+#   sudo systemctl stop podman-rootful-k3d    # session end, human only
+[Unit]
+Description=Persistent rootful Podman API for k3d validation sessions (manual only, ADR-098)
+After=network.target
+
+[Service]
+Type=simple
+ExecStartPre=/usr/bin/install -d -m 0750 -o root -g aner /run/podman-rootful
+ExecStart=/usr/bin/podman system service --time 0 unix:///run/podman-rootful/podman.sock
+ExecStartPost=/bin/sh -c 'i=0; while [ ! -S /run/podman-rootful/podman.sock ] && [ "$i" -lt 30 ]; do sleep 1; i=$((i + 1)); done; chown root:aner /run/podman-rootful/podman.sock; chmod 0770 /run/podman-rootful/podman.sock'
+ExecStopPost=/bin/rm -rf /run/podman-rootful
+
+[Install]
+WantedBy=multi-user.target

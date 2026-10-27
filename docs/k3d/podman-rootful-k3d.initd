@@ -1,0 +1,31 @@
+#!/sbin/openrc-run
+# podman-rootful-k3d — persistently-INSTALLED manual OpenRC service (ADR-098).
+# Installed once by the human (never by the agent); started manually per
+# validation SESSION (never per-loop, never added to a runlevel, never TCP).
+#   sudo cp docs/k3d/podman-rootful-k3d.initd /etc/init.d/podman-rootful-k3d
+#   sudo chmod +x /etc/init.d/podman-rootful-k3d
+#   sudo rc-service podman-rootful-k3d start   # per session, human only
+#   ls -l /run/podman-rootful/podman.sock     # root:aner 0770 expected
+#   sudo rc-service podman-rootful-k3d stop    # session end, human only
+name=$RC_SVCNAME
+description="Persistent rootful Podman API for k3d validation sessions (manual only, ADR-098)"
+command="/usr/bin/podman"
+command_args="system service --time 0 unix:///run/podman-rootful/podman.sock"
+command_background="yes"
+pidfile="/run/podman-rootful/podman-rootful-k3d.pid"
+output_log="/var/log/podman-rootful-k3d.log"
+error_log="/var/log/podman-rootful-k3d.err"
+start_pre() {
+    checkpath --directory --owner root:aner --mode 0750 /run/podman-rootful
+}
+start_post() {
+    # El daemon crea el socket de forma asincrónica; sin espera, el chown corre
+    # antes de que exista y OpenRC aborta el servicio (race real, T3.4 2026-10-25).
+    i=0
+    while [ ! -S /run/podman-rootful/podman.sock ] && [ "$i" -lt 30 ]; do
+        sleep 1
+        i=$((i + 1))
+    done
+    chown root:aner /run/podman-rootful/podman.sock
+    chmod 0770 /run/podman-rootful/podman.sock
+}

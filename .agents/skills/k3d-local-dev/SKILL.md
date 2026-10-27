@@ -15,7 +15,7 @@ Do not use for production cluster work or one-off debugging.
 
 ## Hard Rules
 
-- Never run a cluster lifecycle outside a disposable validation loop without human authorization.
+- Never run a cluster lifecycle outside a disposable validation loop without session/worktree authorization (S8: human creates worktree + authorizes session; privileged `rc-service`/`systemctl start` stays human-executed, agent never runs sudo).
 - Work inside the assigned worktree; never use native `git worktree`.
 - Base new slices from verified `forgejo/main`; stack parent-first via `--base=@`.
 - Prerequisites (pins from T3.1): k3d 5.9.0, cilium-cli 0.19.7 (for cilium 1.20.3 chart), flux2 2.9.5 repo-pinned, rage 0.12.1, Docker-compatible socket podman-first: `DOCKER_HOST=unix://$XDG_RUNTIME_DIR/podman/podman.sock`. Host cgroup delegation (root, one time) or ephemeral rootful socket per validation run — `up` fail-fasts with the recipe when the hierarchy isn't writable (T3.4: k3d entrypoint cgroupv2 helper + kubelet need subcgroup creation); see TIL 'Hallazgo T3.4'.
@@ -30,7 +30,8 @@ Do not use for production cluster work or one-off debugging.
 | SOPS secrets to decrypt | `kubectl -n flux-system create secret generic sops-age --from-file=age.agekey=/dev/shm/age.agekey`; Kustomization `spec.decryption.secretRef.name: sops-age` |
 | Flux source branch | Slice branch itself as test branch via GitRepository `ref.branch` |
 | kube-proxy-free variant | `cilium install` with `kubeProxyReplacement=true`, `ipam.operator.clusterPoolIPv4PodCIDRList` |
-| k3d validation as CI-loop step | Human-gated escalation only — never auto-spin a cluster; per-run authorization required (ephemeral rootful socket). Conditional on T3.4 outcome: CNP validation green, 2 known platform connectivity failures (ODD L31-L32). Cites S4. |
+| Lane routing (S4: coordinator classifies per diff, records `lane:` in feature doc) | docs/values-only → L2-L3 local (no cluster); app manifests → instant bare-k3s lane (S2/S5, flannel default, no Cilium); CNP/network/Flux-structure → disposable-full (S6); live cluster → post-merge single-writer only |
+| k3d validation as CI-loop step | Session/worktree-authorized escalation only — never auto-spin a cluster; per-run human gate removed (S8: persistent rootful socket on distinct path, started manually per session). Conditional on T3.4 outcome: CNP validation green, 2 known platform connectivity failures (ODD L31-L32). Cites S4. |
 
 ## Execution Steps
 

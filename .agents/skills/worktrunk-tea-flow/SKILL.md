@@ -28,7 +28,7 @@ Do not use for:
 - New slices from verified `forgejo/main`; stacked slices use `--base=@`; parent merges before child rebases (`branch-worktree-naming.md`).
 - Close only after fresh-session review (`worktree-workflow.md` §4): new session, verify diff/scope/secrets, green L2+L3, then `tea pr merge`, `wt remove`, clear marker. Never `wt merge` here.
 - Secrets: name only, never print (`AGENTS.md` boundary; `docs/guides/homelab-secret-management.md`).
-- Cluster lifecycles only inside the `k3d-local-dev` disposable loop; never outside without human authorization.
+- Cluster lifecycles only inside the `k3d-local-dev` disposable loop; never outside without session/worktree authorization (S8). Live cluster is post-merge single-writer only (convention + gate rows, no lockfile until an incident proves need).
 
 ## Decision Gates
 
@@ -40,7 +40,8 @@ Do not use for:
 | Abandoned worktree / stale marker / collision | `wt list`; clear marker; ask human |
 | Stale base (local `main` behind `forgejo/main`) | `git fetch forgejo`; never commit onto stale base |
 | Slice on top of an existing slice | No nesting; parent merges first, child rebases (`--base=@`) |
-| Kubernetes pre-merge validation slice | Via `k3d-local-dev`: create → bootstrap Flux → validate CNPs/connectivity → SOPS decrypt → destroy |
+| Kubernetes pre-merge validation slice | Via `k3d-local-dev`: classify lane per diff (docs/values→L2-L3 local; app→instant bare k3s; CNP/net/Flux-structure→disposable-full; live→post-merge only), record `lane:` in feature doc; then create → bootstrap Flux → validate CNPs/connectivity → SOPS decrypt → destroy |
+| Live cluster access | Post-merge single-writer only (one writer at a time by convention); pre-merge live from a second worktree is a misroute — reroute to a lane above |
 
 ## Execution Steps
 

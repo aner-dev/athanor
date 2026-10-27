@@ -6,12 +6,17 @@ evaluated by `VMAlert`, routed through `VMAlertmanager`, and delivered to your
 phone via `ntfy`. This guide documents what is deployed — not generic
 VictoriaMetrics theory (for that, see [VictoriaMetrics notes](victoriametrics-deployment.md)).
 
+Log/trace conventions (retention, JSON preference, sampling, onboarding
+checklist) live in the companion [logging and tracing
+convention](logging-tracing-convention.md); this file tracks the deployed
+stack state.
+
 ## Quick path
 
 1. List the central engine: `kubectl get vmsingle,vmagent,vmalert,vmalertmanager -n victoriametrics`
 2. Confirm collection is flowing: port-forward `vmsingle-athanor-metrics-db` on
-   `:8428` and query `up{job="vmagent"}` (no Grafana is deployed yet — see
-   [Next step](#next-step)).
+   `:8428` and query `up{job="vmagent"}`. Grafana is deployed (see
+   [Visualization](#visualization-grafana) for the live datasources).
 3. Trace one alert end to end: `VMRule` (`athanor.io/rule: "true"`) →
    `central-vmalert` → `vmalertmanager` → ntfy topic (`athanor-critical`,
    `athanor-system`, `athanor-services`).
@@ -93,6 +98,46 @@ Scrape-kind hierarchy (`VMServiceScrape` by default, `VMProbe` for blackbox,
 `VMNodeScrape` for hosts, `VMScrapeConfig` as escape hatch) is documented in
 the [victoriametrics README](../../infrastructure/controllers/extended/observability/victoriametrics/README.md).
 
+### Visualization (Grafana)
+
+Grafana is deployed (adopted into Flux via PR #141, `apps/observability/grafana/`,
+contract-backed `VMUser` credential via PR #149). Live datasources:
+
+| Datasource | Backend | Status |
+|---|---|---|
+| VictoriaMetrics | `vmsingle-athanor-metrics-db:8428` | metrics default |
+| VictoriaLogs | VL `:9428` (LogsQL + LogQL converter, plugin provisioned) | live |
+| VictoriaTraces-Jaeger | VT `/select/jaeger` | **primary** (PR #152) |
+| VictoriaTraces-Tempo | VT `/select/tempo` | **trial** pending the soak verdict |
+
+### Logs + traces engines (live 2026-10-26)
+
+| Component | Version | Decision |
+|---|---|---|
+| VictoriaLogs | chart `victoria-logs-single` **0.13.9** | Single-node, `longhorn-strict-local` 10Gi, retention 7d. No S3 hot path (PR #151). |
+| OTel Collector agent | chart **0.177.0** / app **0.163.2** (vanilla contrib, not Alloy) | DaemonSet: `filelog` (container stdout, `app`/`namespace` attributes mandatory) → VL `:9428`; OTLP metrics → `vmsingle:8428`; traces → VT `:10428` (PRs #151/#152). |
+| VictoriaTraces | chart `victoria-traces-single` **0.1.12** | Single-node, 10Gi, `-retentionPeriod=7d` + `-retention.maxDiskSpaceUsageBytes=10GiB`, OTLP `:10428`, **10% head sampling** from day one (PR #152). |
+
+PSS outcomes: VL/VT run restricted (seccomp via values, `RuntimeDefault` —
+PR #154); the otel-collector namespace went restricted → baseline (PR #154)
+→ **privileged** (PR #156): hostPath log mounts (`/var/log/pods`) have no
+chart values-key, baseline was proven insufficient live (`FailedCreate`:
+hostPath volumes rejected under baseline), and node-exporter (same
+host-reading class) sets the privileged precedent.
+
+Soak: day-0 **2026-10-26** (merge `b4959e38`), verdict **2026-11-02** —
+`sustained rate(vt_rows_dropped_total[5m])==0`, RSS/disk measured at 48h,
+TraceQL checklist passes; any trigger falls back to Jaeger v2, then Tempo
+([ADR-096](../adr/096-observability-logs-traces-victoria-stack.md), soak tracked in
+`odd/tasks/victoriatraces.md` T5).
+
+Explicitly OUT (post-live, not this slice): **Loki OFF** (rejected on
+RAM/cardinality cost per ADR-096); central **gateway deferred** (agent-direct
++ head sampling; tail-sampling is a scope-proposal with evidence); VL/VT
+**backup deferred with tracking** (`odd/tasks/victorialogs-backup-lane.md` —
+upstream VL has no vmbackup path); trace→metrics/logs **correlations post-soak**
+(verified-with-gaps, UNKNOWNs tracked).
+
 ### Per-app logs/traces pattern (live now)
 
 What a workload does today to be observable beyond metrics
@@ -147,9 +192,11 @@ manifest today, treat it as a new bug, not known drift.
 - [ ] You can trace an alert from a `VMRule` to the ntfy topic on your phone.
 - [ ] You know which three files a new app needs to opt into monitoring.
 - [ ] You know which commit fixed the ADR-024 DNS drift and what the correct service DNS looks like today.
+- [ ] You can name the live logs/traces versions and the soak verdict date (2026-11-02).
 
 ## Next step
 
-Deploy Grafana (datasource already prepared as `VMUser` in
-`apps/observability/grafana/`), capture 2–3 dashboard
-screenshots into `docs/media/`, and link them from the root README.
+Soak verdict **2026-11-02** decides VictoriaTraces (Jaeger-primary) vs the
+Tempo-trial fallback (`odd/tasks/victoriatraces.md` T5); after the verdict,
+capture 2–3 dashboard screenshots into `docs/media/` and link them from the
+root README.

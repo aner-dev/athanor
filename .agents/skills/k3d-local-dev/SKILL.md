@@ -26,7 +26,7 @@ Do not use for production cluster work or one-off debugging.
 
 | Situation | Action |
 | --- | --- |
-| Cilium CNPs to validate | `cilium-dbg preflight validate-cnp`; `cilium connectivity test` |
+| Cilium CNPs to validate | `cilium-dbg preflight validate-cnp` (= the GATE, must be green); `cilium connectivity test` full suite stays INFORMATIONAL — the 2 known platform failures (`no-policies/pod-to-hostport` exit 7 → 10.89.0.3:4000; `allow-all-except-world/pod-to-service` timeout; upstreams `cilium/cilium#41979`, `cilium-cli#399`) do not fail the lane (S6) |
 | SOPS secrets to decrypt | `kubectl -n flux-system create secret generic sops-age --from-file=age.agekey=/dev/shm/age.agekey`; Kustomization `spec.decryption.secretRef.name: sops-age` |
 | Flux source branch | Slice branch itself as test branch via GitRepository `ref.branch` |
 | kube-proxy-free variant | `cilium install` with `kubeProxyReplacement=true`, `ipam.operator.clusterPoolIPv4PodCIDRList` |
@@ -43,7 +43,9 @@ Per-worktree ephemeral cluster for app-manifest validation — NOT for CNP/netwo
 
 ## Execution Steps
 
-0. Prerequisite first: `flux check --pre`.
+0. Anti-typo prelude (class L32): derive KUBECONFIG from the slug path (never self-export `$KUBECONFIG`); `up`/`validate` echo `KUBECONFIG` + `DOCKER_HOST` + `ls -l` the socket before the run and abort on empty/glob-fail. The dedicated file is the only valid target (S4(b)).
+
+1. Prerequisite first: `flux check --pre`.
 1. Derive ephemeral name from branch slug (sanitize lowercase, truncate, e.g. 32 chars): `SLUG=$(git branch --show-current | tr '[:upper:]' '[_/]' | tr -cs 'a-z0-9-' '-' | cut -c1-32)`; use a dedicated file `export K3D_KUBECONFIG="$HOME/.kube/config.k3d-$SLUG"`, never switch the default context. Create: `k3d cluster create "$SLUG" --image rancher/k3s:v1.34.5-k3s1 --no-lb --k3s-arg '--disable=traefik@server:*' --k3s-arg '--disable=servicelb@server:*' --k3s-arg '--disable-network-policy@server:*' --k3s-arg '--flannel-backend=none@server:*'`. Kube-proxy-free variant adds `--k3s-arg '--disable-kube-proxy@server:*'`. Rootless-podman compat (T3.4 probe16-proven, no cgroup delegation here): `export DOCKER_SOCK="$XDG_RUNTIME_DIR/podman/podman.sock"` (k3d-tools mount source; without it create fails on missing /var/run/docker.sock) + `--k3s-arg '--kubelet-arg=feature-gates=KubeletInUserNamespace=true@server:*' --k3s-arg '--kubelet-arg=cgroups-per-qos=false@server:*' --k3s-arg '--kubelet-arg=enforce-node-allocatable=@server:*'` (else kubelet dies on /dev/kmsg + kubepods mkdir and k3s shuts down ~7s in).
 2. Install Cilium (was missing, now required before Flux): `cilium install --version 1.20.3 --set cluster.name="$SLUG" --set k8sServiceHost=127.0.0.1 --set k8sServicePort=6443` (explicit name: the kube-context `k3d-<slug>` exceeds Cilium's 32-char cluster-name limit; explicit API endpoint: auto-detect bakes the external k3d URL, unreachable in-cluster → operator CrashLoop — all cilium pods are hostNetwork so node loopback 127.0.0.1:6443 is valid and cert-covered; kube-proxy-free adds `--set kubeProxyReplacement=true --set ipam.operator.clusterPoolIPv4PodCIDRList="10.42.0.0/16"`), then `cilium status --wait`.
 3. Bootstrap Flux from the slice branch itself as test branch: `flux bootstrap git --url="$REPO_URL" --branch="$SLICE_BRANCH" --path="$CLUSTER_PATH"` (or GitRepository with `spec.ref.branch` set to the slice branch). Reconcile, never manual apply: `flux diff kustomization "$KS_NAME"`, then `flux reconcile source git flux-system && flux reconcile kustomization "$KS_NAME" --with-source`.

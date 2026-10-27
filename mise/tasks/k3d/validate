@@ -30,6 +30,17 @@ run() {
 BRANCH="$(git branch --show-current 2>/dev/null || echo "detached")"
 SLUG="$(printf '%s' "$BRANCH" | tr '[:upper:]' '[:lower:]' | sed 's/[^a-z0-9-]/-/g; s/--*/-/g; s/^-//; s/-$//' | cut -c1-32 | sed 's/-$//')"
 export K3D_KUBECONFIG="${MISE_CONFIG_ROOT:-$PWD}/.k3d-${SLUG}.kubeconfig"
+# Anti-typo prelude (class L32): echo-verify before the run; abort on
+# glob-fail/empty. The dedicated file is the ONLY valid target — never fall
+# back to the ambient or default kubeconfig (that could be prod).
+if [[ -z "$K3D_KUBECONFIG" ]]; then
+  echo "Error: derived kubeconfig path is empty (glob-fail/empty) — aborting, never prod-default." >&2
+  exit 1
+fi
+echo "==> [k3d:validate] DOCKER_HOST=${DOCKER_HOST:-<unset>}"
+case "${DOCKER_HOST:-}" in
+  unix://*) SOCK_PATH="${DOCKER_HOST#unix://}"; ls -l "$SOCK_PATH" 2>/dev/null || echo "==> note: socket $SOCK_PATH not listed (daemon may be down)" ;;
+esac
 if [[ -f "$K3D_KUBECONFIG" ]]; then
   export KUBECONFIG="$K3D_KUBECONFIG"
 else
@@ -83,7 +94,10 @@ else
   fi
 fi
 
-echo "==> [k3d:validate] Stage 4/5: cilium connectivity test"
+echo "==> [k3d:validate] Stage 4/5: cilium connectivity test (FULL suite; 2 known platform failures stay INFORMATIONAL per S6)"
+# S6 posture: `no-policies/pod-to-hostport` (exit 7 -> 10.89.0.3:4000) + `allow-all-except-world/pod-to-service`
+# (timeout) are systematic on k3d+podman (upstreams cilium/cilium#41979, cilium-cli#399).
+# Gate = stage-3 CNP dry-run green; connectivity red on ONLY those 2 signatures does not fail the lane.
 run cilium connectivity test
 
 echo "==> [k3d:validate] Stage 5/5: SOPS decrypt verify (key via env/tmpfs only, never repo file)"

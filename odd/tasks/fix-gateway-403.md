@@ -713,6 +713,48 @@ WHAT to revert — remove exactly the hunks tagged `WORKAROUND cilium/cilium#492
 
 Verified in the diff: both `fromEndpoints: cilium-envoy` pins are byte-identical and intact; the workaround is a PARALLEL rule, never a conversion. What the parallel rule technically concedes on :8080/:8200: any source carrying identity `world` (2) or `ingress` (8) passes L3 with L7 allow-all, where before only Envoy-pod endpoints passed. Practical exposure: pod IPs are not externally routable and the only exercisable path remains the Gateway itself — net-new risk LOW and bounded to 2 ports. Honest degradation: the pins' exclusivity ("ONLY envoy") is relaxed one layer on those ports for as long as the workaround lives, which is exactly why the revert order above exists and why these two files head the revert list. No secrets, vault data, or tailnet keys are exposed by the rule itself; it only admits HTTP to already-public UI/API ports.
 
+## F4 (P0) — scheme flip: :443 green, :9443 lane retired (2026-10-27, branch `fix/gateway-f2-revert`)
+
+Trigger: toPorts removal (`2221987c`, PR #133) proven live — L7 shows
+`8->67462 Forwarded`, zero denies; `:443` now 400s with backend body
+`Client sent an HTTP request to an HTTPS server` (F2 `PROTOCOL=https` vs
+gateway-terminated plaintext). The policy deny is dead; the remaining 400
+is app-layer scheme mismatch.
+
+Scope slice A (one behavior: `:443` is the front door again):
+- `apps/forgejo/base/helm-release.yaml`: `PROTOCOL: http`, drop
+  `CERT_FILE`/`KEY_FILE` + `extraVolumes`/`extraContainerVolumeMounts` +
+  F2 comments, `ROOT_URL: https://forgejo.athanor.local/`,
+  `DEFAULT_ACTIONS_URL` same (no port), readinessProbe drops `scheme: HTTPS`.
+- `apps/forgejo/base/networking/cnp.yaml` rule 3: restore L7 `http: [{}]`
+  allow-all; `fromEntities` untouched (F1 world handling = slice B).
+- Delete `route-tcp-ui-registry.yaml` + `service-tls-passthrough.yaml`
+  (+ kustomization lines); refresh stale `# retained: still 403` comments.
+- `gateway-internal.yaml`: drop `forgejo-tls` `:9443` listener.
+  `ntfy-tls` `:9444` STAYS — separate lane, separate consumer.
+- Delete `apps/forgejo/production/security/certificate-forgejo-tls.yaml`
+  (+ `production/kustomization.yaml:8`). Only consumers are the volumes
+  deleted in this same slice.
+- `apps/forgejo-runner/base/helm-release.yaml`: `--url` +
+  6 job image labels `:9443` → portless (gateway `:443`).
+- `apps/portfolio-site`: image + `externalsecret-registry` → portless.
+
+Out of scope: F1 world-removal (slice B, needs green staging curls AFTER
+this slice proves green); docs guide deletion (full revert); `:9444` lane.
+Other `:9443` hits (cnpg webhooks, blackbox) are coincident port numbers,
+verified unrelated.
+
+Acceptance: `curl -k https://forgejo.athanor.local/` → 200,
+`/v2/` → 401; `podman login/push registry.athanor.local` end-to-end;
+runner `Running` + registered; one CI job green on portless labels.
+Human follow-ups (user shell, NOT this branch): host podman `certs.d`
+for portless registry, git remotes `:9443`→plain, OAuth redirect URIs,
+webhook URLs carrying `:9443`.
+
+Checks: `kustomize build` per touched base, `validate-kustomize.sh`
+no-new-fail, base-integrity before push; push `forgejo` + `tea` PR,
+human merges. Work-unit commit on this branch.
+
 ## Coordinator prompt (paste in worktree session)
 
 ```markdown

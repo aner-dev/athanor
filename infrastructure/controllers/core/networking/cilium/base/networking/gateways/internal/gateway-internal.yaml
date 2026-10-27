@@ -42,29 +42,10 @@ spec:
         namespaces:
           from: All # App-agnostic, zero label friction for internal routes
 
-    # WORKAROUND cilium/cilium#49297 (F2 -> F3): dedicated lane so Forgejo
-    # UI+registry bypass the broken Gateway L7 path.
-    # `protocol: TCP`, deliberately NOT `TLS` + `mode: Passthrough`: passthrough
-    # still hands every connection to the host-networked cilium-envoy
-    # (tls_inspector + SNI-matched tcp_proxy chains in the CEC), and that proxy
-    # is exactly what denies the upstream hop (`8->2` / backend-identity DENY),
-    # i.e. the RST after ClientHello. A plain TCP listener is served by the
-    # datapath and carries no Envoy configuration at all — verified against the
-    # `ssh` listener on 2222, which has zero entries in the CEC and carries
-    # traffic end to end. No SNI routing here: one backend for the whole port.
-    # Revert with the F2/F3 order in odd/tasks/fix-gateway-403.md when upstream
-    # ships the proper fix.
-    - name: forgejo-tls
-      protocol: TCP
-      port: 9443
-      allowedRoutes:
-        namespaces:
-          from: All
-
-    # WORKAROUND cilium/cilium#49297 (ntfy lane): same pure-L4 bypass as
-    # forgejo-tls above — ntfy serves TLS itself on :8443, the Gateway only
-    # forwards opaque bytes. Port 9444 proven free 2026-10-24 (live Gateway
-    # ports: 80, 443, 2222, 9443; no 9444 anywhere in repo or cluster).
+    # WORKAROUND cilium/cilium#49297 (ntfy lane): pure-L4 bypass — ntfy
+    # serves TLS itself on :8443, the Gateway only forwards opaque bytes.
+    # Port 9444 proven free 2026-10-24 (live Gateway ports: 80, 443, 2222;
+    # no 9444 anywhere in repo or cluster).
     # Revert with the F2/F3 order in odd/tasks/fix-gateway-403.md.
     - name: ntfy-tls
       protocol: TCP

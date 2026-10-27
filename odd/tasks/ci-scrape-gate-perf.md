@@ -45,7 +45,8 @@ Coordinator + worker directo, sin scouts: la exploración ya está cerrada y la 
 
 - 2026-10-27: worktree `refine/ci-scrape-gate-perf` creado desde `forgejo/main@663a546f`. Medición 1739 cerrada. Este doc es el primer commit pendiente. Next: T1.
 - T1 done: GATE flaco en `pr-gate.yaml` (blindspots fuera de `Gate toolchain policy`, nuevo job `toolchain-falsification` SIGNAL con path-gate + nightly `schedule`, `timeout-minutes` en ambos, `time -p` por step). Commit: `2a1d3a36`.
-- T2 done: `snapshot()` construye la base una vez (`$W/__base`) y cada probe hace `cp -r` + mutación propia. Medido local: blindspots 263s vs 347s baseline CI (ahorro ~24% = 6 builds redundantes; cada probe sigue corriendo el guard entero, ~37s c/u — la meta 10-15s/probe no es alcanzable solo con reuso, el guard domina; ver tabla T4). Commit: <T2-HASH>.
+- T2 done: `snapshot()` construye la base una vez (`$W/__base`) y cada probe hace `cp -r` + mutación propia. Medido local: blindspots 263s vs 347s baseline CI (ahorro ~24% = 6 builds redundantes; cada probe sigue corriendo el guard entero, ~37s c/u — la meta 10-15s/probe no es alcanzable solo con reuso, el guard domina; ver tabla T4). Commit: `1cb8395d`.
+- T3 done: `timeout-minutes` en los 11 jobs (5 branch-name, 10 resto GATE/SIGNAL, 20 falsification), `time -p` en cada invocación de script y `::group::` por bloque. Commit: <T3-HASH>.
 
 ## Log
 

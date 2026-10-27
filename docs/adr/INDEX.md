@@ -118,7 +118,8 @@ Start with [README](README.md), then [ADR-053](053-adr-lifecycle-standard.md) + 
 | [024](024-switching-to-centralized-observability-namespace.md) | Centralized Observability Namespace | Accepted | — |
 | [051](051-monitoring-architecture-standardization-for-cloudnativepg-databases.md) | Monitoring for CNPG vs Stateless | Accepted | One-way link to ADR-042 |
 | [060](060-observability-scrape-refinement.md) | Observability Scrape Refinement (016 ↔ 051) | Proposed | Related-only; no supersession |
-| [062](062-observability-logs-visualization-engines.md) | Observability Engines for Logs and Visualization (Loki + Grafana) | Proposed | Defers Quickwit/GreptimeDB/Perses with triggers |
+| [062](062-observability-logs-visualization-engines.md) | Observability Engines for Logs and Visualization (Loki + Grafana) | Proposed | Defers Quickwit/GreptimeDB/Perses with triggers; §logs partially superseded by ADR-096, Grafana half stays live |
+| [096](096-observability-logs-traces-victoria-stack.md) | Observability Logs + Traces on Victoria Stack (VL + VT) | Proposed | Partially supersedes ADR-062 §logs (Loki → VictoriaLogs); Grafana half stays live |
 | [063](063-scrape-label-selector-standard.md) | Scrape-Label Selector Standard (Closed Kind Lanes + Probe Lane) | Proposed | Related-only; retires ADR-016 §36 mandate |
 | [071](071-alerts-notifications-pipeline-record.md) | Alerts-Notifications Pipeline Record (ntfy + Flux + VMA + Secrets) | Accepted (A) | ADR-029 companion; alerting-plane SOPS carve-out incl. `apps/observability/ntfy/**` |
 
@@ -167,6 +168,7 @@ Related-only chains (explicitly non-superseding, both/all sides stay live):
 - `016 ↔ 051 ↔ 060` (plus `024` context): ADR-016 (distributed model) specialized per workload type by ADR-051; ADR-060 records the refinement verdict. All links `Related` only; 016 and 051 stay `Accepted`. One-way `051 → 042` reference (telemetry scraping background) has no back-link; tracked as residual debt.
 - `050 ↔ 083`: ADR-083 (node-local consumption via ClusterIP) **reaffirms** ADR-050 instead of superseding it — the LoadBalancer/VIP exposure model stays load-bearing, and 083 adds its host-netns corollary plus the hostNetwork-mode rejection. ADR-050 carries no back-link yet: residual debt of the same kind as `051 → 042` above.
 - `088 ↔ 095`: ADR-095 (adopt alias) **amends** ADR-088's generator vocabulary by adding `adopt:<OLD>` without superseding it — the payload contract's Decision stays authoritative and both records stay `Accepted`.
+- `062 §logs ↔ 096`: ADR-096 **partially supersedes** ADR-062 §logs only (Loki choice replaced by VictoriaLogs; Grafana half stays live). ADR-062 Context/Decision untouched per ADR-053 §3; both records stay `Proposed`.
 
 ## Deprecated records
 

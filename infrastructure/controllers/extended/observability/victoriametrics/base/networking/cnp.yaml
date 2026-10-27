@@ -51,6 +51,21 @@ spec:
             - port: "8880"
               protocol: TCP
 
+    # Cross-Namespace Ingress: OTel collector agents pushing OTLP metrics
+    # to VMSingle (live-proven 2026-10-27: otlp_http/vmsingle exporter timed
+    # out — Cilium dropped at the DESTINATION because only intra-ns +
+    # grafana were allowed; the collector-side egress lane was correct but
+    # irrelevant. Namespace/zone pin is mandatory — a bare matchLabels set
+    # resolves against the POLICY's namespace, not the peer's.
+    - fromEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: "opentelemetry-collector"
+            io.cilium.k8s.namespace.labels.athanor.io/network-zone: "observability"
+      toPorts:
+        - ports:
+            - port: "8428"
+              protocol: TCP
+
   egress:
     # 1. Intra-namespace Egress
     - toEndpoints:

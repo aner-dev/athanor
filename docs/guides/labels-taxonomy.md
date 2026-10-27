@@ -99,7 +99,7 @@ A namespace carrying `metrics-scrape: "true"` is reachable; an object carrying `
 The contract enum wins: `athanor.io/network-zone ∈ {apps, infra, storage, observability}`. v3.3's `edge/infra/observability/workloads` described an older intent; live `namespace.yaml` files declare `apps` (5), `infra` (18), `storage` (1).
 
 Known anomaly (CLOSED 2026-10-06): exactly ONE namespace declares `observability`
-(`infrastructure/configs/observability/grafana/base/namespace.yaml:7`). Verdict: keep the Grafana
+(`apps/observability/grafana/base/namespace.yaml:7`). Verdict: keep the Grafana
 label; infra-zone exporters (`victoriametrics`/`blackbox-exporter`/`node-exporter`) are scraped via
 `metrics-scrape` + `scrape-target`, not via zone — no relabeling (contract §7).
 

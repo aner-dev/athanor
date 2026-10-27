@@ -24,21 +24,47 @@ fail() { echo "FAIL: $1"; FAILS=$((FAILS + 1)); }
 W="$(mktemp -d)"
 trap 'rm -rf "$W"' EXIT
 
+# One base snapshot, reused by all probes (ci-scrape-gate-perf T2). Building
+# it costs one full-tree tar + git init/add/commit; each probe then pays only
+# a `cp -r` of the base plus its own mutation and guard run. Behaviour is
+# identical to building every snapshot from scratch: the tar reads the working
+# tree (so unstaged probe edits are included) and each probe owns its copy,
+# including its own .git, so mutations never leak across probes.
+BASE=""
+base_snapshot() {
+  if [[ -z "$BASE" ]]; then
+    BASE="$W/__base"
+    mkdir -p "$BASE"
+    git ls-files -z | tar --null -cf - -T - | tar -xf - -C "$BASE"
+    cp tests/scripts/test-gates-image-tools.sh "$BASE/tests/scripts/"
+    ( cd "$BASE" && git init -q . && git add -A >/dev/null 2>&1 \
+        && git -c user.email=guard@local -c user.name=guard commit -qm snapshot ) >/dev/null 2>&1
+  fi
+}
+
 snapshot() {
+  base_snapshot
   local d="$W/$1"
-  mkdir -p "$d"
-  git ls-files -z | tar --null -cf - -T - | tar -xf - -C "$d"
-  cp tests/scripts/test-gates-image-tools.sh "$d/tests/scripts/"
-  ( cd "$d" && git init -q . && git add -A >/dev/null 2>&1 \
-      && git -c user.email=guard@local -c user.name=guard commit -qm snapshot ) >/dev/null 2>&1
+  rm -rf "$d"
+  cp -r "$BASE" "$d"
   printf '%s' "$d"
 }
 
 # expect_guard_fails <probe-name> <dir>
+#
+# Requires the guard to have RUN and to have named an assertion. Treating any
+# nonzero exit as "the guard failed" made this whole file vacuous when the guard
+# was absent: a missing script exits 127 and every probe reported `ok`.
 expect_guard_fails() {
   PROBES=$((PROBES + 1))
-  if ( cd "$2" && bash tests/scripts/test-gates-image-tools.sh ) >/dev/null 2>&1; then
+  local out rc
+  out="$( cd "$2" && bash tests/scripts/test-gates-image-tools.sh 2>&1 )" && rc=0 || rc=$?
+  if [[ "$rc" -eq 0 ]]; then
     fail "$1: the guard PASSED with the defect re-introduced"
+  elif [[ "$rc" -eq 127 ]] || grep -q 'No such file or directory' <<<"$out"; then
+    fail "$1: the guard did not run (rc $rc), so this probe proves nothing"
+  elif ! grep -q '^FAIL' <<<"$out"; then
+    fail "$1: the guard failed without naming an assertion"
   else
     echo "ok $1"
   fi
@@ -60,6 +86,12 @@ PY
 }
 
 append() { printf '\n%s\n' "$2" >> "$1"; }
+
+# Every probe below is only meaningful if the guard is there to run.
+if [[ ! -f tests/scripts/test-gates-image-tools.sh ]]; then
+  echo "FAIL: tests/scripts/test-gates-image-tools.sh is missing — every probe would pass vacuously"
+  exit 1
+fi
 
 # --- 1. flag-first rg invocation ---------------------------------------------
 d="$(snapshot flag-first)"

@@ -1,0 +1,19 @@
+# tea login -> granted scopes, measured read-only (see header).
+# Format: "<login>: <scope> <scope> ...". Listed = granted (measured date in
+# comment). Unlisted = NOT granted (fail closed). Write scopes are unprobed
+# (probing a write mutates) unless noted; to record one, verify with a real
+# operation once, then add it here with date. NEVER token values in this file.
+#
+# Legend: R = read probe via scripts/tea-forgejo.sh api (GET, safe).
+#   /user = read:user | /repos/<o>/<r> = read:repository | .../labels = read:issue
+#
+# Measured 2026-10-24 (R on all three endpoints):
+athanor: read:user read:repository read:issue
+# Measured 2026-10-24: /user -> 403 missing [read:user] (token alive, scope
+# absent); repo + labels 200. ROTATED 2026-10-24 (server-side path (b),
+# human-authorized): current token `local-2026-10-24-g` adds read:user (tea
+# requires it to validate a login at add time) + write:issue. (Same-day
+# rotation `-e` was deleted via UI by accident → re-rotated to `-g`.)
+# Old tokens NOT revoked (no server-side/API delete without human password)
+# — pending human revoke via UI, see odd/tasks/forgejo-token-broker.md L6-L7.
+local: read:user read:repository read:issue write:issue

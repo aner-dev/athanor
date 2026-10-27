@@ -25,6 +25,10 @@ resources:
   # were never created, so the plane had no view of its own substrate.
   - scrapes/node/kubelet-scrapes.yaml
   - scrapes/control-plane/cluster-services-scrape.yaml
+  # The operator's own metrics: the chart's serviceMonitor is disabled in
+  # helm-release.yaml because a chart-rendered object cannot carry the lane
+  # label VMAgent selects on.
+  - scrapes/control-plane/operator-scrape.yaml
   # B2: ONE self-monitoring lane per component - the Service lane below.
   # The duplicate pod lane (scrapes/scrape-pod.yaml) was removed in T2.2:
   # it scraped the same four components under a second job name, so the

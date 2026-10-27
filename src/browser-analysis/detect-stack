@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# detect-stack — stack detection for a URL, one JSON object on stdout.
+# Thin shim: the implementation needs the Wappalyzer library, which ships no
+# console script, so it runs through a uv-managed pinned environment.
+set -euo pipefail
+
+self="$(readlink -f -- "$0")"
+dir="$(cd -- "$(dirname -- "$self")" && pwd)"
+
+exec uv run --with 'wappalyzer-python3==0.0.11' --no-project --quiet python \
+    "$dir/detect_stack.py" "$@"

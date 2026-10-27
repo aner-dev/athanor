@@ -14,18 +14,18 @@ opt-in files.
 ### Tier 1 — Logs are automatic (zero app changes)
 
 Workloads log to **stdout**; the node-level OpenTelemetry Collector
-(`DaemonSet`, `apps/observability/otel-collector/base/helm-release.yaml:14`)
+(`DaemonSet`, `apps/observability/otel-collector/base/helm-release.yaml:21`)
 picks up every pod log via the `filelog` receiver
-(`apps/observability/otel-collector/base/helm-release.yaml:72-88`,
+(`apps/observability/otel-collector/base/helm-release.yaml:112-116`,
 `include: /var/log/pods/*/*/*.log`) and ships it to VictoriaLogs over OTLP
 (`otlphttp/victorialogs`,
-`apps/observability/otel-collector/base/helm-release.yaml:129-132`).
+`apps/observability/otel-collector/base/helm-release.yaml:163-166`).
 
 Evidence this costs apps nothing:
 
 - No workload carries log-shipper volumes: the only `filelog` host mounts in
   the repo are the Collector's own
-  (`apps/observability/otel-collector/base/helm-release.yaml:26-29`).
+  (`apps/observability/otel-collector/base/helm-release.yaml:27-31`).
 - The convention is "log to stdout and you are collected": e.g.
   `apps/forgejo-runner/README.md:65` documents `Daemon logs to stdout`.
 
@@ -55,7 +55,7 @@ in any served workload. Say this loudly:
 
 > **Without app-side SDK instrumentation, no Collector can fabricate spans.**
 > The `traces` pipeline
-> (`apps/observability/otel-collector/base/helm-release.yaml:169-179`)
+> (`apps/observability/otel-collector/base/helm-release.yaml:172-177`)
 > only forwards OTLP spans an app actually emits. No SDK in the app ⇒ no
 > spans in VictoriaTraces, by design, not by misconfiguration. Do not "fix"
 > an empty traces view by touching the Collector — instrument the app first.
@@ -70,9 +70,9 @@ Per the ODD decision (`odd/tasks/observability-docs.md:7`, answer `1: B`):
 | VictoriaTraces (VT) | **7d** |
 
 Implementation pointers: VL
-`apps/observability/victorialogs/base/helm-release.yaml:17-27`
+`apps/observability/victorialogs/base/helm-release.yaml:17-24`
 (`retentionPeriod`, 10Gi on `longhorn-strict-local`); VT
-`apps/observability/victoriatraces/base/helm-release.yaml:24-41`
+`apps/observability/victoriatraces/base/helm-release.yaml:24-36`
 (`retentionPeriod: "7d"` + `retentionDiskSpaceUsage: "10GiB"`, chart-managed
 PVC). If a value file disagrees with the table above, the table (S1 decision)
 wins — file a drift report, do not edit this doc to match the drift.
@@ -99,7 +99,7 @@ is tail-based sampling (decide after seeing the whole trace — needs a central
 gateway that buffers everything first).
 
 **Why 10%.** Three forces, all documented in the Collector config
-(`apps/observability/otel-collector/base/helm-release.yaml:121-127`):
+(`apps/observability/otel-collector/base/helm-release.yaml:156-161`):
 
 1. **Cost × volume.** Every kept span is stored in VictoriaTraces on a
    single node's disk. Unsampled traces from even one chatty workload fill
@@ -110,7 +110,7 @@ gateway that buffers everything first).
 3. **Bounded single-node disk.** 10% × single-node traffic fits the VT
    `10GiB` cap (`apps/observability/victoriatraces/base/helm-release.yaml:29`)
    with headroom. No central gateway exists by decision (same file,
-   `apps/observability/otel-collector/base/helm-release.yaml:183-185`) —
+   `apps/observability/otel-collector/base/helm-release.yaml:156-159`) —
    tail-sampling stays a scope-proposal with evidence, not a default.
 
 **When to use the per-workload override.** Low-traffic workloads (cronjobs,
@@ -159,11 +159,12 @@ Checklist:
   (`infrastructure/controllers/extended/observability/victoriametrics/base/observability/scrapes/node/kubelet-scrapes.yaml:1-23`)
   — never redeclare per-app.
 - [ ] **PSS tier tree.** Default `restricted`
-  (`apps/observability/otel-collector/base/namespace.yaml:9-12`,
-  `apps/observability/victorialogs/base/namespace.yaml:9-11`); `privileged`
-  ONLY with node-access justification — precedent: node-exporter
-  (`infrastructure/controllers/extended/observability/node-exporter/base/namespace.yaml:14-16`,
-  needs host `/proc`+`/sys`). Size the workload via
+  (`apps/observability/victorialogs/base/namespace.yaml:9-12`); `privileged`
+  ONLY with node-access justification — precedents: node-exporter
+  (`infrastructure/controllers/extended/observability/node-exporter/base/namespace.yaml:14-17`,
+  needs host `/proc`+`/sys`) and the otel-collector filelog DaemonSet
+  (`apps/observability/otel-collector/base/namespace.yaml:15-18`:
+  hostPath log mounts inherent, baseline proven insufficient live). Size the workload via
   [hardware-limits](../conventions/hardware-limits.md) tiers
   (Pequeño/Mediano); Collector = Pequeño, VL = Mediano.
 - [ ] **Dashboard ownership.** The workload author owns a Grafana dashboard

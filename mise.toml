@@ -66,6 +66,7 @@ kube-linter = "0.8.3"
 "aqua:tailscale/tailscale" = "1.104.1"
 "cargo:forgejo-cli-ex" = "0.1.12"  # binary fj-ex; Forgejo actions runs/logs/rerun (T2, S2)
 "aqua:aquasecurity/trivy" = "0.76.1"
+"aqua:kubescape/kubescape" = "4.0.16"
 
 # Environment
 [env]

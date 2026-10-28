@@ -65,6 +65,8 @@ kubeconform = "0.8.0"
 kube-linter = "0.8.3"
 "aqua:tailscale/tailscale" = "1.104.1"
 "cargo:forgejo-cli-ex" = "0.1.12"  # binary fj-ex; Forgejo actions runs/logs/rerun (T2, S2)
+"github:mgoltzsche/podman-static" = "6.1.4"
+zola = "0.23.6"
 
 # Environment
 [env]

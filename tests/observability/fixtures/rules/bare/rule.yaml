@@ -1,0 +1,27 @@
+# FIXTURE - deliberately broken.
+#
+# The rule tests `up{job="fixture"} == 0` with no `absent()` arm. When the
+# target disappears the series stops existing, so the comparison never runs
+# and the rule never fires. scripts/check-vmrules.sh must reject this.
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMRule
+metadata:
+  name: fixture-rules
+  namespace: victoriametrics
+  labels:
+    athanor.io/rule: "true"
+spec:
+  groups:
+    - name: fixture.alerts
+      interval: 30s
+      labels:
+        alertgroup: infrastructure
+      rules:
+        - alert: FixtureTargetDown
+          expr: |
+            up{job="fixture"} == 0
+          for: 2m
+          labels:
+            severity: critical
+          annotations:
+            summary: "fixture target is down"

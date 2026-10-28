@@ -21,8 +21,9 @@
 #      excluded, full-line comments excluded).
 #
 # Scope: apps/ + infrastructure/, *.yaml only, secret-named files excluded
-# (names only, never values). Labels blocks only — annotations are out of
-# scope. Read-only: no network, no cluster access, no writes.
+# (names only, never values). Vendored Helm charts (any `charts/` directory,
+# per the repo `.ignore`) are out of scope. Labels blocks only — annotations
+# are out of scope. Read-only: no network, no cluster access, no writes.
 #
 # Usage: check-namespaces.sh [--help]
 
@@ -30,6 +31,32 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" >/dev/null 2>&1 && pwd)"
 REPO_ROOT="$(dirname "$SCRIPT_DIR")"
+
+# Every path below is repo-relative: pin the working directory so the checks
+# mean the same thing however the script is invoked.
+cd "$REPO_ROOT"
+
+# yaml_files <root>... — the manifest set the checks run over.
+#
+# This used to be `rg --files`, and rg's implicit rules decided what a gate
+# verified. They are explicit here, because a verifier's input set has to be a
+# decision someone made, not a default inherited from a search tool:
+#   - any `charts/` directory is excluded, because the repo `.ignore` says so
+#     (vendored Helm charts are never contract surface). If `.ignore` gains a
+#     pattern, it must be added here too, or this gate silently stops checking
+#     that tree.
+#   - secret-named paths are excluded by ANY component, which is what rg's
+#     `!*secret*` did: it prunes the directory, not just the file name.
+# ripgrep is a dev-only tool in mise.toml and is deliberately absent from the CI
+# image (apps/forgejo-runner/Containerfile), so a gate may only use what that
+# image guarantees: grep, find, sed, awk, python3.
+#
+yaml_files() {
+  find "$@" -type f -name '*.yaml' \
+    -not -path '*/charts/*' \
+    -not -path '*secret*' -not -path '*credential*' -not -path '*key*' \
+    | sort
+}
 
 usage() {
   cat <<'EOF'
@@ -71,9 +98,7 @@ CAPABILITY="athanor.io/network-zone athanor.io/s3-client athanor.io/gateway atha
 NONCAP_ATHANOR="athanor.io/environment athanor.io/owner athanor.io/criticality athanor.io/role athanor.io/component athanor.io/layer"
 ZONE_ENUM="apps infra storage observability"
 
-YAML_FILES="$(rg --files --glob '*.yaml' \
-  --glob '!*secret*' --glob '!*credential*' --glob '!*key*' \
-  apps/ infrastructure/ | sort)"
+YAML_FILES="$(yaml_files apps infrastructure)"
 if [[ -z "$YAML_FILES" ]]; then
   echo "FAIL: no YAML files found under apps/ infrastructure/" >&2
   exit 1
@@ -150,7 +175,7 @@ DECLARED_CAPS="$(while IFS= read -r f; do [[ -z "$f" ]] && continue; ns_label_en
 # --- Check 3a: long-form selector keys resolve to a live namespace ---
 # Automatic Kubernetes labels are mirrored by Cilium without declaration.
 LONG_KEYS="$(printf '%s\n' "$YAML_FILES" \
-  | xargs rg -o --no-filename -e 'namespace\.labels\.[A-Za-z0-9_./-]+' -- 2>/dev/null \
+  | xargs grep -hoE -- 'namespace\.labels\.[A-Za-z0-9_./-]+' \
   | sed -e 's/^namespace\.labels\.//' | sort -u || true)"
 CHECK3A_N=0
 while IFS= read -r key; do
@@ -167,7 +192,11 @@ while IFS= read -r key; do
     fi
   done <<< "$NS_FILES"
   if [[ "$found" -eq 0 ]]; then
-    first_hit="$(printf '%s\n' "$YAML_FILES" | xargs rg -n --no-heading -F "namespace.labels.${key}" 2>/dev/null | head -n 1 || true)"
+    # `first hit` names the sorted-first matching path. It used to be whatever
+    # ripgrep's traversal happened to reach first; grep is handed a sorted argv.
+    # Deterministic, and only visible on failing input — but it is a change in a
+    # message that existed before, so it is written down rather than assumed.
+    first_hit="$(printf '%s\n' "$YAML_FILES" | xargs grep -nF -- "namespace.labels.${key}" | head -n 1 || true)"
     fail "[3] dead-selector: namespace.labels.${key} matches no namespace (first hit: ${first_hit:-?})"
   fi
 done <<< "$LONG_KEYS"
@@ -179,9 +208,9 @@ while IFS= read -r cap; do
   for a in $CAPABILITY; do [[ "$cap" == "$a" ]] && is_cap=1; done
   [[ "$is_cap" -eq 0 ]] && continue
   consumed=0
-  if printf '%s\n' "$YAML_FILES" | xargs rg -q --no-heading -F "namespace.labels.${cap}" -- 2>/dev/null; then
+  if printf '%s\n' "$YAML_FILES" | xargs grep -qF -- "namespace.labels.${cap}"; then
     consumed=1
-  elif [[ "$cap" == "athanor.io/gateway" ]] && printf '%s\n' "$YAML_FILES" | xargs rg -q --no-heading -e 'athanor\.io/gateway' -- --glob '!namespace.yaml' 2>/dev/null; then
+  elif [[ "$cap" == "athanor.io/gateway" ]] && printf '%s\n' "$YAML_FILES" | xargs grep -qE --exclude=namespace.yaml -- 'athanor\.io/gateway'; then
     consumed=1 # Gateway allowedRoutes namespaceSelector plane
   fi
   if [[ "$consumed" -eq 0 ]]; then
@@ -193,7 +222,7 @@ done <<< "$DECLARED_CAPS"
 # Comment mentions don't count (docs legitimately name the forbidden form):
 # a hit is real only if the variant survives comment stripping.
 BAD_VARIANT="io.kubernetes.pod.namespace.labels."
-BAD_HITS="$(printf '%s\n' "$YAML_FILES" | xargs rg -n --no-heading -F "$BAD_VARIANT" -- 2>/dev/null || true)"
+BAD_HITS="$(printf '%s\n' "$YAML_FILES" | xargs grep -nF -- "$BAD_VARIANT" || true)"
 if [[ -n "$BAD_HITS" ]]; then
   while IFS= read -r hit; do
     [[ -z "$hit" ]] && continue
@@ -211,7 +240,7 @@ fi
 # key survives comment stripping and is not the canonical k8s:-prefixed form.
 # docs/adr/ excluded (ADRs legitimately quote both forms), full-line comments
 # excluded.
-BARE_HITS="$(printf '%s\n' "$YAML_FILES" | xargs rg -n --no-heading -P '(?<!k8s:)io\.kubernetes\.pod\.namespace\s*:' -- 2>/dev/null || true)"
+BARE_HITS="$(printf '%s\n' "$YAML_FILES" | xargs grep -nP -- '(?<!k8s:)io\.kubernetes\.pod\.namespace\s*:' || true)"
 if [[ -n "$BARE_HITS" ]]; then
   while IFS= read -r hit; do
     [[ -z "$hit" ]] && continue
@@ -220,7 +249,7 @@ if [[ -n "$BARE_HITS" ]]; then
     line="$(sed -n "${lineno}p" "$file" 2>/dev/null || true)"
     if [[ "$line" =~ ^[[:space:]]*# ]]; then continue; fi
     code="${line%%#*}" # strip trailing comment (keys/values never contain #)
-    if printf '%s' "$code" | rg -q -P '(?<!k8s:)io\.kubernetes\.pod\.namespace\s*:' -- 2>/dev/null; then
+    if printf '%s' "$code" | grep -qP -- '(?<!k8s:)io\.kubernetes\.pod\.namespace\s*:'; then
       fail "[5] bare-short-form: $hit (use k8s:io.kubernetes.pod.namespace)"
     fi
   done <<< "$BARE_HITS"

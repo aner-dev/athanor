@@ -1,0 +1,95 @@
+---
+name: forgejo-ci-self-healing
+description: >
+  Trigger: CI red, forgejo actions failure, flaky gate, rerun failed jobs.
+  Controlled detect → read logs → diagnose → fix → re-trigger loop for Forgejo
+  CI on the homelab repo (MAX_FIX_ATTEMPTS=2, flake vs real bug, STOP + ntfy
+  athanor-ci alert + blocked report on 2nd identical failure). Primary tool
+  fj-ex 0.1.12 (cookie auth, human-gated login); tea list-only fallback.
+license: Apache-2.0
+---
+
+# Forgejo CI Self-Healing Loop
+
+Scope: homelab repo only (S8). No secret values anywhere (names only).
+`forgejo` remote is canonical. No push/PR/merge without an explicit order.
+
+## The loop (S1)
+
+Detect → read logs → diagnose → fix → re-trigger. Budget:
+**`MAX_FIX_ATTEMPTS=2`**. After the 2nd identical failure: **STOP** — no 3rd
+attempt ever — alert ntfy topic **`athanor-ci`** (never `athanor-critical`,
+S3) and report blocked to the human with the run URL, the failing job/step,
+and the log excerpt.
+
+Per attempt:
+
+1. **Detect.** `mise run ci:watch -- --latest` (or
+   `./scripts/ci-watch.sh --repo <owner/repo> --latest`). Read-only.
+2. **Read logs.** `mise run ci:logs -- --latest --job-index 0`
+   (`fj-ex actions logs job --repo <owner/repo> --latest --job-index 0`).
+3. **Diagnose: runner resources BEFORE assuming a bug (S5).** The runner's
+   cAdvisor/kubelet metrics are already scraped — check runner CPU/memory
+   pressure and eviction/OOM signals first. A red CI on a starved runner is
+   an infra finding, not a code bug: fix capacity, then re-run.
+4. **Classify: flake vs real bug.**
+   - **Flake** (transient network, mirror timeout, runner hiccup, no code
+     signal): re-run with NO code change and NO alert:
+     `./scripts/ci-rerun-failed.sh --latest --attempt <1|2> --live`.
+   - **Real bug** (failing test, lint, build, schema gate): apply the minimal
+     fix, then re-run as the same attempt.
+5. **Re-trigger.** Failed jobs only:
+   `fj-ex actions rerun --repo <owner/repo> --latest --failed-only`.
+   Never re-run the whole pipeline when `--failed-only` suffices.
+6. **Budget check.** Identical failure twice → STOP + alert + blocked report.
+
+## Tool priority (S2, measured T1/L6)
+
+Primary: **`fj-ex` 0.1.12** (`cargo install --locked forgejo-cli-ex
+--version 0.1.12`, binary `fj-ex`, pinned in `mise.toml`):
+
+- `fj-ex actions runs --repo <owner/repo> --latest`
+- `fj-ex actions logs job --repo <owner/repo> --latest --job-index 0`
+- `fj-ex actions rerun --repo <owner/repo> --latest --failed-only`
+
+Auth is cookie-based against the `:9443` bypass lane
+(`https://forgejo.athanor.local:9443`). First step is **human-gated**:
+`fj-ex auth login` — the agent never handles those credentials (S8).
+Without login `fj-ex` fails clean (`No stored UI creds… Run fj-ex auth
+login first`); treat that as auth-missing (exit 2), not as CI-red.
+
+Fallback: **`tea` via `scripts/tea-forgejo.sh`, list-only.** `tea actions
+runs list` works; `runs view`/`logs` answer 404 on the jobs endpoint
+(Gitea/Forgejo API divergence, measured T1/L6) — exactly the gap `fj-ex`
+(UI scraping) covers. Never assume `tea` can fetch job logs or rerun.
+
+## k3d gate row (S4 — cites k3d track S4, commit `835de85d`)
+
+| Rule | Meaning for this loop |
+|------|------------------------|
+| Never spin k3d from the loop | k3d is a **human-gated escalation per run**; the loop proposes it and stops |
+| kubeconfig-guard on any cluster-touching step | Abort without a dedicated kubeconfig; **never prod-default** |
+| "Validate in k3d" conditional | Only when k3d **T3.4 is green** |
+| Hook point | The **T3.5 slice flow** of the k3d track |
+
+## Runner-resource diagnostic (S5)
+
+Before classifying as a code bug, query the already-scraped cAdvisor/kubelet
+series for the runner pods (`apps/forgejo-runner/base/observability/`:
+`service-scrape.yaml`, `rule.yaml`, `probe.yaml`). Pressure, throttling, or
+OOMKilled → infra path (capacity/fix runner, re-run, no code change). Clean
+signals → code path (fix + re-run).
+
+## Alerts (S3)
+
+- Topic: **`athanor-ci`** (dedicated). `athanor-critical` stays untouched.
+- Alert on: 2nd identical failure (STOP), runner-infra finding blocking CI.
+- Never on: flake re-runs, successful recovery within budget.
+
+## Helpers
+
+- `mise run ci:watch` / `ci:logs` / `ci:rerun-failed` (wire `scripts/ci-*.sh`).
+- `source scripts/ci-aliases.sh` → `ciwatch`, `cilogs`, `cirerun`,
+  `cirerun1`, `cirerun2` (live aliases mutate state; `cirerun` is dry-run).
+- `./scripts/ci-rerun-failed.sh` defaults to `--dry-run` and refuses
+  `--attempt` outside 1..2.

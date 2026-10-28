@@ -11,14 +11,20 @@ spec:
     matchLabels:
       app.kubernetes.io/name: reloader
   endpoints:
-    - port: http-metrics
+    # B3/T3.1: the chart publishes the port as `http` (9090). The
+    # scrape asked for `http-metrics`, which matched no port at all.
+    - port: http
       path: /metrics
       interval: 30s
       scrapeTimeout: 10s
       honorLabels: true
       relabelConfigs:
-        - sourceLabels: [__meta_kubernetes_service_name]
-          targetLabel: job
+        # B3/T3.2: the job label is pinned. It used to be derived from the
+        # Service name, which yields `kube-system-stakater-reloader-hr-reloader`
+        # - a namespace- and release-prefixed string that no stable rule can
+        # match. Every other scrape in the plane pins its job label.
+        - targetLabel: job
+          replacement: reloader
           action: replace
         - sourceLabels: [__meta_kubernetes_pod_name]
           targetLabel: instance

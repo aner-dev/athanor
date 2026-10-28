@@ -5,7 +5,7 @@ metadata:
   namespace: flux-system
 spec:
   type: generic
-  address: http://ntfy.ntfy.svc.cluster.local:8080/flux-alerts
+  address: http://ntfy.ntfy.svc.cluster.local:8080/athanor-flux
   secretRef:
     name: ntfy-auth
 ---
@@ -31,18 +31,10 @@ spec:
     - kind: OCIRepository
       name: "*"
 ---
-# 2. Informational Alerts (Reconciliations & Reloader Workload Restarts)
-apiVersion: notification.toolkit.fluxcd.io/v1beta3
-kind: Alert
-metadata:
-  name: flux-info-alerts
-  namespace: flux-system
-spec:
-  providerRef:
-    name: ntfy
-  eventSeverity: info
-  eventSources:
-    - kind: Kustomization
-      name: "*"
-    - kind: HelmRelease
-      name: "*"
+# 2. Informational Alerts — REMOVED 2026-10-18 (S4/E6).
+# `eventSeverity: info` forwards ALL events, including errors (upstream Alert docs),
+# so a second info Alert sharing this provider delivered every error twice.
+# Flux exposes no non-brittle filter to match "info but not error" (inclusionList
+# matches event message text only), so the info lane was dropped instead of
+# inventing patterns. Re-add only with a real filter, once an info-only event
+# class that cannot collide with errors exists.

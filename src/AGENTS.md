@@ -5,7 +5,7 @@ this contract. Rationale and rejected alternatives: ADR-074 + session draft.
 
 ## What may live here
 
-`src/<app>/` with: nested `AGENTS.md` (language, build, test), `Dockerfile`,
+`src/<app>/` with: nested `AGENTS.md` (language, build, test), `Containerfile`,
 sources, tests, operator `README.md` (what it does, resources, how to run).
 Nothing else at `src/` root except this file.
 

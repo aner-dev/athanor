@@ -1,18 +1,34 @@
+# B3/T3.3: the cilium agent is a hostNetwork DaemonSet with NO Service.
+#
+# The old VMServiceScrape could never work: its selector (k8s-app=cilium)
+# matched the hubble-peer Service, whose only port is `peer-service`, so the
+# scrape resolved a target with no `prometheus` port - 0/0.
+#
+# The agent's metrics live on its container port `prometheus` (9962), on the
+# HOST network. A pod scrape reaches it directly, and the egress lane to
+# host:9962 is already open (ccnp-vmagent-egress rule 3b - live-proven:
+# GET http://<node-ip>:9962/metrics returns HTTP 200 from the vmagent pod).
 apiVersion: operator.victoriametrics.com/v1beta1
-kind: VMServiceScrape
+kind: VMPodScrape
 metadata:
-  name: cilium-agent-scrape
+  name: cilium-agent
   namespace: kube-system
   labels:
-    athanor.io/scrape-target: service
+    athanor.io/scrape-target: pod
+    app.kubernetes.io/part-of: cilium
+    athanor.io/environment: production
+    athanor.io/owner: aner
+    athanor.io/criticality: tier-1
+    athanor.io/network-zone: infra
 spec:
   selector:
     matchLabels:
       k8s-app: cilium
-  endpoints:
+  podMetricsEndpoints:
     - port: prometheus
       path: /metrics
       interval: 30s
+      scrapeTimeout: 10s
       honorLabels: true
       relabelConfigs:
         - targetLabel: job

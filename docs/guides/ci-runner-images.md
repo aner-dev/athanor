@@ -18,22 +18,147 @@ use cases. The selection rule is one line:
 
 | Label | Local image | Upstream base | Status | Role |
 |---|---|---|---|---|
-| `ubuntu-latest`, `ubuntu-noble` | `athanor/ci/ubuntu-runner` | `docker.io/library/ubuntu:noble` | Engine (last resort) | Full toolchain, GitHub-compatible fallback |
+| `ubuntu-latest`, `ubuntu-noble` | `athanor/ci/ubuntu-runner` | `docker.io/library/ubuntu:noble` | Base only (no CI toolchain) | Last-resort fallback: rebuild the engine before scheduling anything on it |
 | `debian-slim` | `athanor/ci/debian-runner` | `docker.io/library/debian:bookworm-slim` | Engine (default) | All bash/toolchain gates (`pr-gate`, `openbao-ci`, `publish-crds`) |
 | `alpine-latest` | `athanor/ci/alpine-runner` | `docker.io/library/alpine:latest` | Restricted | sh-only + static binaries (see §Alpine) |
 | `wolfi-base` | `athanor/ci/wolfi-base` | `cgr.dev/chainguard/wolfi-base` | Restricted | Minimal + **glibc** jobs without bash (see §Wolfi) |
 | `gpu-latest` | `athanor/ci/gpu-runner@<digest>` | — | Placeholder (unusable) | Reserved for future GPU node |
 
 `ubuntu-latest` and `ubuntu-noble` currently resolve to the SAME digest
-(`sha256:008173c2…`); two labels, one image. The `gpu-latest` digest is a
+(`sha256:40855cec…`); two labels, one image. The `gpu-latest` digest is a
 literal `<digest>` placeholder — any job scheduled on it fails.
 
-Assumption (verify, don't trust): `-runner` images are thin wrappers over the
-stated upstream bases plus manually added tooling (no Dockerfiles in repo;
-builds are manual podman ceremony). After pulling, confirm content with
-`podman image inspect` — never assume `node`, `bash`, or `mise` is present
-(the 2026-10-10/11 CI outage was exactly that assumption: no `node` for
-`actions/checkout@v4`, every job dead in ~4s; see `odd/tasks/ci-image-node.md`).
+Verify, don't trust: `-runner` images are the upstream base plus the tooling
+we bake. `debian-slim` is built from `apps/forgejo-runner/Containerfile`; the
+other three are the bare upstream bases (no node, no mise, no bash on Alpine).
+After pulling, confirm content with `podman image inspect` — never assume
+`node`, `bash`, or `mise` is present (the 2026-10-10/11 CI outage was exactly
+that assumption: no `node` for `actions/checkout@v4`, every job dead in ~4s;
+see `odd/tasks/ci-image-node.md`).
+
+---
+
+## Actions resolve locally — this pod has no internet egress
+
+`uses:` fetches action **source code**, not an image. The runner daemon clones
+`<DEFAULT_ACTIONS_URL>/<owner>/<repo>` **before** the job container runs a single
+step, so a dead base URL kills the job while the container itself started fine.
+
+This pod cannot reach the public internet. Measured 2026-10-21 by packet capture:
+the pod's egress **leaves without masquerade**, so the peer answers ICMP
+unreachable for an unroutable `10.42.x.x` source and the socket fails at once.
+An earlier reading — "node-level drop, below Cilium policy" — was measured and is
+**false**; do not repeat it. Either way the conclusion holds: no policy rule
+makes this pod reach the internet, so actions must resolve in-cluster.
+
+Consequences:
+
+- `apps/forgejo/base/helm-release.yaml` points `[actions] DEFAULT_ACTIONS_URL` at
+  this instance, so a short-form `uses:` resolves in-cluster.
+- The action is **vendored inside this repository** at `.forgejo/actions/checkout`
+  and referenced as
+  `uses: forgejo_admin/athanor/.forgejo/actions/checkout@main`. The ref is the
+  branch, never the PR head, so a PR cannot widen its own gate by editing the
+  action it runs — same principle as the branch vocabulary.
+
+### Why the action must live in THIS repository
+
+`act` authenticates the action clone with its own URL-scoped
+`http.<instance>/.extraHeader`, carrying the **job token**. That token is scoped to
+whichever repository the job is building, and a URL-scoped header overrides any
+credential helper, `.netrc` or PAT — so an action living in a *different*
+repository cannot be cloned on this instance, and no amount of local credentials
+changes that. The failure is explicit once the log level is `debug`:
+
+```text
+git --no-replace-objects --config-env http.https://<host>/.extraHeader=GIT_AUTH_HEADER ls-remote -- …/actions/checkout HEAD
+  remote: User permission denied
+  fatal: unable to access '…/actions/checkout/': The requested URL returned error: 403
+```
+
+Pointing `DEFAULT_ACTIONS_URL` at a *different* host would dodge the header, but
+then resolution depends on whatever lane serves that host — not a property worth
+inheriting. Keeping the action inside `forgejo_admin/athanor` makes the clone a
+clone of the repo the job token is valid for, and leaves exactly one transport to
+configure.
+
+### The one transport the daemon needs
+
+The clone is done by the `git` **binary**, which is not Go and therefore ignores
+`SSL_CERT_FILE` and `REQUESTS_CA_BUNDLE`:
+
+| Requirement | Why | Where it is configured |
+| --- | --- | --- |
+| `GIT_SSL_CAINFO` → trust-manager bundle | the daemon's own clone of the vendored action runs inside the runner pod (not a job container): `git` only trusts a CA it is told about, otherwise "unable to get local issuer certificate (20)" | runner HelmRelease `args` prologue |
+| Internal root CA in the **image** trust store | the job container runs on host podman and cannot see the pod's bundle; without it every `git`/`curl` inside the job fails with error 60 | `apps/forgejo-runner/Containerfile` (BuildKit secret `internal_root_ca`) |
+
+No credential belongs in the runner: the job token already is the credential.
+
+### The address must be one job containers can resolve
+
+The runner's `--url` is **two things at once**: the daemon's endpoint and the
+server URL `act` advertises to job containers (they build the clone URL from it).
+One knob, two consumers with *different* resolvers:
+
+| Consumer | Resolver | Resolves `*.svc.cluster.local` | Resolves `forgejo.athanor.local` |
+| --- | --- | --- | --- |
+| runner pod (daemon, gRPC + workflow fetch) | CoreDNS | yes | yes (forwarded to Blocky) |
+| job container (checkout) | `container.options --dns=<Blocky>` via pasta | **no — NXDOMAIN** | yes |
+
+So both addresses in the repo are the internal-zone name and never the ClusterIP
+Service FQDN: `--url` in `apps/forgejo-runner/base/helm-release.yaml` and
+`[actions] DEFAULT_ACTIONS_URL` in `apps/forgejo/base/helm-release.yaml`. The
+measured failure when they drift apart is flat and easy to misread as a CA or
+token problem:
+
+```text
+fatal: unable to access 'https://forgejo-forgejo-http.forgejo.svc.cluster.local:3000/…/athanor/':
+  Could not resolve host: forgejo-forgejo-http.forgejo.svc.cluster.local
+```
+
+The `:9443` lane is TLS **passthrough**: `openssl s_client -alpn h2` reports
+`ALPN protocol: h2` and a verifying chain, so the daemon's gRPC `Declare` keeps a
+direct path to Forgejo. It is NOT the Envoy L7 listener that answers 403.
+
+### Reading a job log without touching the cluster
+
+This Forgejo build exposes no `/actions/runs/{id}/jobs` endpoint (404), so
+`tea actions runs view|logs` cannot show a job. The log is stored compressed on
+disk in the Forgejo pod, next to the task id the daemon prints
+(`received task 893 of job branch-name`):
+
+```sh
+kubectl -n forgejo exec <forgejo-pod> -c forgejo -- \
+  sh -c 'find /data/actions_log/<owner>/<repo> -name "893.log.zst"'
+kubectl -n forgejo exec <forgejo-pod> -c forgejo -- \
+  sh -c 'cat /data/actions_log/<owner>/<repo>/7d/893.log.zst' | zstd -d
+```
+
+Prefer this over raising `log.level: debug`: it costs no drift and cannot filter
+away the step output. `grep '^\[PR Gate'`-style filters are how a red run was once
+read as green.
+
+**Symptom:** the job fails at "Checkout" and the run is worthless — but read the
+step log first (see "Reading a job log without touching the cluster" above), and
+only raise `log.level: debug` when the stored log is genuinely missing. A live
+ConfigMap patch does **not** reach a running pod: `subPath` mounts never update
+and the Helm checksum only changes on a render, so a `flux reconcile … --force`
+plus an explicit `kubectl rollout restart` are both required — and verify by
+grepping the mounted file *inside* the pod, never the ConfigMap. Reconciling the
+source and the HelmRelease is not enough either: the Kustomization is what carries
+the manifest, and `layer-05-apps` will simply sit blocked while its dependency is
+not ready.
+
+### Updating the vendored action
+
+```sh
+git clone --mirror https://github.com/actions/checkout /tmp/acm.git
+git -C /tmp/acm.git archive <tag-or-sha> action.yml dist LICENSE \
+  | tar -x -C .forgejo/actions/checkout/
+```
+
+Record the upstream ref in the comment on each `uses:` line and never hand-edit
+`dist/` — it is the action's own bundle.
 
 ---
 
@@ -61,10 +186,98 @@ any job running `scripts/*`, checkout, mise, Node, or Python. MUST NOT: nothing
 currently — if a job fits Alpine/Wolfi's narrow box below, it MAY move there, but
 never MUST.
 
-**Target content (to bake at next manual build):** bash, git, curl, python3,
-Node 20+, mise binary; then jobs run `mise trust && mise install --locked` and
-execute gates via `mise exec`. Pins in `mise.toml`/`mise.lock` become law and the
-per-job `curl`-from-github Setup steps get deleted.
+**Baked content (2026-10-19 rebuild):** bash, git, curl, python3, gawk, Node
+20.20.2, mise 2026.10.8, the mise-managed Python 3.13.16 and the gate toolchain
+(kustomize, kubeconform, yamllint, kube-linter, yq, jq, yayamlls). Jobs then run
+`mise trust && mise install --locked` and execute gates via `mise exec`. Pins in
+`mise.toml`/`mise.lock` become law and the per-job `curl`-from-github Setup steps
+get deleted.
+
+**Internal root CA (required).** Jobs run on the HOST's podman, outside the
+cluster, so the trust-manager bundle mounted into the runner pod
+(`/etc/trust-manager/bundles/athanor-homelab-root-ca/ca.crt`) is **not visible to
+a job container** and cannot be bind-mounted into one: podman resolves a bind
+source on the host, where that path does not exist (`statfs …: no such file or
+directory`). The CA therefore lives in the image trust store:
+`/usr/local/share/ca-certificates/athanor-homelab-root-ca.crt` + `update-ca-certificates`,
+which is the default bundle for OpenSSL (`curl`, `python3`) **and** git's libcurl.
+Inside a job no `GIT_SSL_CAINFO`/`SSL_CERT_FILE` is needed for TLS to verify.
+The PEM is **not in this repo**: the build takes it as a BuildKit secret
+(`--secret id=internal_root_ca`) sourced from the live Secret
+`athanor-homelab-root-ca-bundle`; the build fails if the secret is missing.
+
+Three engine details are load-bearing — each one paid for with a failed CI run:
+
+- **`gawk`, not mawk.** The repo scripts use interval expressions (`{1,6}`) that
+  mawk does not implement. With mawk, `check-adr.sh` reported false failures on
+  three ADRs that pass on the workstation.
+- **A mise-managed `python`.** The pypi backend resolves its dependency graph
+  with an interpreter; without one, `mise install --locked yamllint` aborts and
+  every job that touches the toolchain dies.
+- **`MISE_AUTO_INSTALL=false`.** `mise exec` must not resolve the repo's whole
+  tool list (dev-only tools included) inside a job — that is the "~100
+  downloads per job" antipattern the workflow standard forbids.
+
+---
+
+## Rebuilding and re-pinning (the procedure)
+
+The engine image is built from `apps/forgejo-runner/Containerfile` and pinned by
+digest in `apps/forgejo-runner/base/helm-release.yaml` (`runner.labels`).
+Rebuilds are deliberate and open a PR that re-pins.
+
+```bash
+# from the repo root — per container-build-standard: --reproducible + OCI
+# source/revision labels (same fields oci-artifact-standard uses).
+# The internal root CA is a required build input: export it from the live
+# Secret into a temp file (key name only, never printed) and pass it as a
+# BuildKit secret. There is no default and nothing is committed.
+kubectl get secret athanor-homelab-root-ca-bundle -n forgejo-runner \
+  -o go-template='{{index .data "ca.crt" | base64decode}}' \
+  > "${TMPDIR:-/tmp}/athanor-root-ca.crt"
+podman build --format oci --reproducible \
+  --secret id=internal_root_ca,src="${TMPDIR:-/tmp}/athanor-root-ca.crt" \
+  --label org.opencontainers.image.source="forgejo.athanor.local:9443/forgejo_admin/athanor" \
+  --label org.opencontainers.image.revision="$(git rev-parse HEAD)" \
+  -t forgejo.athanor.local:9443/athanor/ci/debian-runner:bookworm-slim \
+  apps/forgejo-runner
+podman push --format oci forgejo.athanor.local:9443/athanor/ci/debian-runner:bookworm-slim
+```
+
+Rules the 2026-10-19 outage taught (`odd/tasks/ci-image-node.md`):
+
+- **Never transcribe a digest by hand.** Read the tag's `Docker-Content-Digest`
+  from the registry and validate it against `^sha256:[0-9a-f]{64}$` before
+  pinning. A hand-copied digest lost three characters and produced a false
+  "image missing" verdict.
+- **A digest that 404s is a dead pin, not a broken registry.** Check the
+  registry catalog (`/v2/_catalog`) before assuming the image was never
+  pushed: on 2026-10-19 the pinned digests were gone while the tags still
+  pointed at older builds.
+- **Verify the pull, not the manifest.** `podman pull` the exact
+  `repo@sha256:<digest>` reference and run the gate scripts inside it. The
+  engine contract is: `mise install --locked <list>` succeeds and
+  `mise exec -- bash scripts/<gate>.sh` reproduces the workstation result.
+- **Push destination.** The canonical registry is `registry.athanor.local`
+  (see the `forgejo-registry` skill). While the gateway L7 is down (403),
+  `forgejo.athanor.local:9443` serves the SAME backing store and is the
+  hostname the runner pulls from — digests are the identity, so the artifact
+  lands in the same place. The canonical URL serves it once the gateway heals.
+- **A cached layer can serve the OLD CA.** podman's layer cache does not key on
+  the BuildKit secret, so a rebuild with a rotated bundle reuses the cached
+  `install`/`update-ca-certificates` layer and the image keeps the retired CA.
+  After any CA change build with `--no-cache` and re-verify trust by effect.
+- **A CA rotation is an image rebuild, not a reconcile.** trust-manager updates
+  the bundle Secret and the runner pod picks it up, but job containers keep the
+  CA baked into the image. If nobody rebuilds + re-pins the digest, jobs fail at
+  checkout with `unable to get local issuer certificate (60)` while the runner
+  pod looks healthy — that asymmetry is the tell. After any CA change, rebuild and
+  prove trust by effect: no `-k`, HTTP status must be 200/401/403.
+- **The runner reads its config from a `subPath` mount.** app-template computes
+  `checksum/configMaps` (3.7.3 and ≥5.x alike), so a ConfigMap data change rolls
+  the Deployment automatically. Verify with
+  `kubectl rollout status deploy/forgejo-runner -n forgejo-runner`; keep the
+  manual `rollout restart` only as an explicit fallback.
 
 ---
 
@@ -91,9 +304,11 @@ scheduling — `runs-on: ubuntu-latest` on a job that runs fine on Debian is a
 scheduling bug, not a preference. No NEW job may default to Ubuntu without the
 debian-failure evidence.
 
-**Use cases in this repo.** Transitional engine for `pr-gate.yaml` until the
-Debian build with node+mise lands. After migration, Ubuntu stays registered as the
-documented fallback.
+**Use cases in this repo.** Documented fallback only. The published
+`ubuntu-runner` image is the bare upstream base (no node/mise): the Debian
+engine landed 2026-10-19 and `pr-gate.yaml` runs on `debian-slim`. Rebuild the
+Ubuntu engine (same recipe, `ubuntu:noble` base) before scheduling anything on
+`ubuntu-latest`.
 
 ---
 

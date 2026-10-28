@@ -10,7 +10,9 @@ spec:
     matchLabels:
       app.kubernetes.io/name: cert-manager
   endpoints:
-    - port: metrics
+    # B3/T3.1: the chart publishes the port as `http-metrics` (9402). The
+    # scrape asked for `metrics`, which matched no port at all.
+    - port: http-metrics
       path: /metrics
       interval: 30s
       honorLabels: true

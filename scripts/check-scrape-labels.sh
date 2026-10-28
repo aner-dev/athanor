@@ -21,7 +21,18 @@
 #       (athanor.io/probe in its target selector) resolves to >=1 in-repo
 #       service definition in the target namespace (Service manifest labels
 #       or Helm values service labels). Pre-lane targets without the lane key
-#       are SKIP (chart-convention debt, not lane breakage).
+#       are UNKNOWN (chart-convention debt, not lane breakage) - reported as
+#       UNKNOWN, never counted as OK.
+#   [5] Every VMServiceScrape binds to a Service: the scrape's spec.selector
+#       and endpoints[].port must agree with an in-repo Service definition
+#       (layers 3 and 4 of docs/conventions/scrape-contract.md). A chart-owned
+#       Service cannot be decided from the repo - it is UNKNOWN and must be
+#       registered in tests/observability/unknown-allowlist.yaml with a
+#       reason, an owner and an expiry. An expired entry FAILS.
+#
+# Verdict vocabulary (docs/conventions/scrape-contract.md §2): OK | FAIL |
+# UNKNOWN | N/A. UNKNOWN is an unproven binding, not a softer OK: it is
+# reported as its own count and never folded into the OK tally.
 #
 # Scope: discovery-object metadata.labels only. Target-plane labels on
 # Services/Helm values and spec.selector blocks are intentionally out of
@@ -54,9 +65,11 @@ Read-only join of discovery selectors vs VM object labels:
   [2] every lane-plane label resolves to exactly its lane
   [3] every lane-plane key used exists in taxonomy v4.4
   [4] every probe lane-key target resolves to an in-repo service definition
+  [5] every service scrape binds to a Service (selector + port name)
 
 Exits 0 with a PASS summary when all checks hold, non-zero with FAIL
 details (file:line) otherwise. No network, no cluster, read-only.
+UNKNOWN verdicts are reported separately and never counted as OK.
 EOF
 }
 
@@ -71,12 +84,39 @@ if [[ $# -gt 0 ]]; then
 fi
 
 FAILURES=()
-SKIPS=()
+UNKNOWNS=()
 fail() { FAILURES+=("$1"); }
-skip() { SKIPS+=("$1"); }
+unknown() { UNKNOWNS+=("$1"); }
 
 norm_val() {
   printf '%s' "$1" | sed -e 's/#.*//' -e 's/"//g' -e "s/'//g" -e 's/^[[:space:]]*//;s/[[:space:]]*$//'
+}
+
+# ---------------------------------------------------------------------------
+# File discovery
+# ---------------------------------------------------------------------------
+# grep, NOT rg. ripgrep is a dev-only tool in mise.toml and is NOT in the CI
+# image's bake spec (docs/conventions/ci-workflow-standard.md §Bake spec), so a
+# gate that shells out to it dies in CI with "command not found" — and the
+# `2>/dev/null` that used to wrap these calls turned that into an empty file
+# list, which this check then reported as "no VM discovery objects found". A gate
+# may only assume the tools the toolchain guarantees: grep, awk, sed, python3,
+# plus the mise gate list. The exclusions mirror scripts/scrape_bindings.py so
+# the scanned set stays the manifests this repo owns.
+GREP_EXCLUDES=(--exclude-dir=.git --exclude-dir=node_modules --exclude-dir=vendor
+  --exclude-dir=charts --exclude-dir=templates)
+BLACKBOX_ERE='athanor\.io/probe:[[:space:]]*["'"'"']?blackbox'
+
+# vm_files <ere> — files under infrastructure/ and apps/ with a matching line
+vm_files() {
+  grep -rlI "${GREP_EXCLUDES[@]}" -E "$1" \
+    "$REPO_ROOT/infrastructure" "$REPO_ROOT/apps" 2>/dev/null || true
+}
+
+# blackbox_files [extra grep args...] — files carrying the blackbox probe label
+blackbox_files() {
+  grep -rlI "${GREP_EXCLUDES[@]}" "$@" -E "$BLACKBOX_ERE" \
+    "$REPO_ROOT/apps" "$REPO_ROOT/infrastructure" 2>/dev/null || true
 }
 
 # selector_for <file> <selector-block>: prints "key=value" for the first
@@ -118,12 +158,12 @@ objects_with_label() {
         if (v == val) { print file ":" NR ": " kind "/" name }
       }
     ' "$f"
-  done < <(rg -ln "^kind: VM(ServiceScrape|PodScrape|NodeScrape|Probe|Rule)$" "$REPO_ROOT/infrastructure" "$REPO_ROOT/apps" 2>/dev/null || true)
+  done < <(vm_files '^kind: VM(ServiceScrape|PodScrape|NodeScrape|Probe|Rule)$')
 }
 
-VM_FILES="$(rg -ln "^kind: VM(ServiceScrape|PodScrape|NodeScrape|Probe|Rule)$" "$REPO_ROOT/infrastructure" "$REPO_ROOT/apps" 2>/dev/null || true)"
+VM_FILES="$(vm_files '^kind: VM(ServiceScrape|PodScrape|NodeScrape|Probe|Rule)$')"
 if [[ -z "$VM_FILES" ]]; then
-  echo "FAIL: no VM discovery objects found" >&2
+  echo "FAIL: no VM discovery objects found under $REPO_ROOT/infrastructure and $REPO_ROOT/apps" >&2
   exit 1
 fi
 
@@ -230,7 +270,8 @@ while IFS= read -r f; do
   # Does this probe file contain the lane key inside a targets: block, and
   # which namespace does it target?
   if ! awk '/targets:/{t=1} t && /athanor\.io\/probe:[[:space:]]*["'"'"']?blackbox/{found=1; exit} END{exit !found}' "$f"; then
-    skip "[4] $probe ($f): pre-lane target (no probe lane key), chart-convention debt"
+    skip_msg="[4] $probe ($f): pre-lane target (no probe lane key), chart-convention debt"
+    unknown "$skip_msg"
     continue
   fi
   ns="$(awk '/targets:/{t=1} t && /matchNames:/{m=1; next} m && /-/{n=$0; sub(/.*- */, "", n); gsub(/[" '"'"']/, "", n); print n; exit}' "$f")"
@@ -242,7 +283,7 @@ while IFS= read -r f; do
   fi
   evidence=""
   if [[ "$ns" == "*" ]]; then
-    evidence="$(rg -ln --glob 'helm-release.yaml' --glob '!*probe*' -e 'athanor\.io/probe:[[:space:]]*["'"'"']?blackbox' "$REPO_ROOT/apps" "$REPO_ROOT/infrastructure" 2>/dev/null | head -n 3 || true)"
+    evidence="$(blackbox_files --include='helm-release.yaml' --exclude='*probe*' | head -n 3)"
   else
     while IFS= read -r cand; do
       [[ -z "$cand" ]] && continue
@@ -253,18 +294,40 @@ while IFS= read -r f; do
           evidence="${evidence}${cand} "
         fi
       fi
-    done < <(rg -ln -e 'athanor\.io/probe:[[:space:]]*["'"'"']?blackbox' "$REPO_ROOT/apps" "$REPO_ROOT/infrastructure" 2>/dev/null || true)
+    done < <(blackbox_files)
   fi
   if [[ -z "$evidence" ]]; then
     FAILURES+=("[4] $probe ($f): lane-key target ($scope) resolves zero in-repo service definitions (operator-generated, no lever)")
   fi
-done <<< "$(rg -ln "^kind: VMProbe$" "$REPO_ROOT/infrastructure" "$REPO_ROOT/apps" 2>/dev/null || true)"
+done <<< "$(vm_files '^kind: VMProbe$')"
+
+# ---------------------------------------------------------------------------
+# [5] inner binding: scrape selector + endpoint port vs the referenced Service
+# ---------------------------------------------------------------------------
+BINDINGS_OUT=""
+BINDINGS_RC=0
+if ! command -v python3 &>/dev/null; then
+  fail "[5] python3 is not installed (the CI setup-mise step guarantees it)"
+elif ! command -v yq &>/dev/null; then
+  fail "[5] yq is not installed (the CI setup-mise step guarantees it)"
+else
+  BINDINGS_OUT="$(python3 "$SCRIPT_DIR/scrape_bindings.py" 2>&1)" || BINDINGS_RC=$?
+  if [[ "$BINDINGS_RC" -ne 0 ]]; then
+    while IFS= read -r line; do
+      case "$line" in
+        "  [5] "*) FAILURES+=("[5] ${line#  [5] }") ;;
+      esac
+    done <<< "$BINDINGS_OUT"
+  fi
+fi
+BINDINGS_SUMMARY="$(grep -E '^\[5\] inner binding:' <<< "$BINDINGS_OUT" || true)"
+[[ -z "$BINDINGS_SUMMARY" ]] && BINDINGS_SUMMARY="[5] inner binding: not run"
 
 # ---------------------------------------------------------------------------
 # Report
 # ---------------------------------------------------------------------------
 echo "Scrape-label check: ADR-063 vs taxonomy v4.4"
-for c in 1 2 3 4; do
+for c in 1 2 3 4 5; do
   n=0
   for m in ${FAILURES[@]+"${FAILURES[@]}"}; do
     [[ "$m" == "[$c]"* ]] && n=$((n + 1))
@@ -274,6 +337,7 @@ for c in 1 2 3 4; do
     2) label="lane resolution" ;;
     3) label="taxonomy v4.4 keys" ;;
     4) label="probe targets resolve" ;;
+    5) label="inner binding" ;;
   esac
   if [[ "$n" -eq 0 ]]; then
     echo "[$c] $label: OK"
@@ -281,16 +345,17 @@ for c in 1 2 3 4; do
     echo "[$c] $label: $n problem(s)"
   fi
 done
+echo "$BINDINGS_SUMMARY"
 
-if [[ ${#SKIPS[@]} -gt 0 ]]; then
-  echo "SKIP (${#SKIPS[@]} pre-lane target(s), chart-convention debt):"
-  for s in "${SKIPS[@]}"; do
-    echo "  $s"
+if [[ ${#UNKNOWNS[@]} -gt 0 ]]; then
+  echo "UNKNOWN (${#UNKNOWNS[@]} unproven binding(s), chart-convention debt - NOT counted as OK):"
+  for u in "${UNKNOWNS[@]}"; do
+    echo "  $u"
   done
 fi
 
 if [[ ${#FAILURES[@]} -eq 0 ]]; then
-  echo "PASS: selectors, lanes, keys, and probe targets all resolve"
+  echo "PASS: selectors, lanes, keys, probe targets and inner bindings all resolve (${#UNKNOWNS[@]} UNKNOWN, not counted as OK)"
   exit 0
 else
   echo "FAIL: ${#FAILURES[@]} problem(s):"

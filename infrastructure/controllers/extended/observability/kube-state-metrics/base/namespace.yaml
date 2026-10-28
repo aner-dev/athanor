@@ -1,0 +1,37 @@
+# infrastructure/controllers/extended/observability/kube-state-metrics/base/namespace.yaml
+#
+# kube-state-metrics (KSM) is the cluster's OBJECT STATE exporter: pod
+# restarts, cronjob success, deployment replicas, persistentvolume claims.
+# Without it the plane can only see that a process is up - never whether the
+# workload underneath it is healthy. That is the gap the alert rules in T4.2
+# (restart / crashloop / OOM on KSM metrics) were waiting for.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kube-state-metrics
+  labels:
+    # --- 1. Governance Metadata Labels ---
+    athanor.io/environment: "production"
+    athanor.io/criticality: "tier-1"
+    athanor.io/owner: "aner"
+    app.kubernetes.io/managed-by: "flux"
+    # --- 2. Architectural Micro/Macro Perimeter ---
+    athanor.io/network-zone: "infra"
+    # --- 3. Pod Security Standards Admission (PSS) ---
+    # baseline, not privileged: KSM only WATCHES the API server. It needs no
+    # host namespaces, no host paths and no host network - unlike the
+    # node-exporter, which does and therefore lives in a privileged namespace
+    # (ADR-094). The chart's defaults satisfy restricted-grade hardening
+    # (runAsNonRoot 65534, readOnlyRootFilesystem, drop ALL, seccomp
+    # RuntimeDefault); baseline is chosen so the admission decision is not
+    # the thing that blocks the first reconcile.
+    pod-security.kubernetes.io/enforce: "baseline"
+    pod-security.kubernetes.io/enforce-version: "latest"
+    pod-security.kubernetes.io/warn: "baseline"
+    pod-security.kubernetes.io/warn-version: "latest"
+    # Scraped by VMAgent. This label is the RED-plane gate for
+    # ccnp-metrics-target-ingress (ingress) and ccnp-vmagent-egress rule 1c
+    # (egress) - both read it in the canonical long form. Verified live
+    # 2026-10-20: a namespace carrying it serves vmagent scrapes on both
+    # sides (cert-manager:9402 and ntfy:8080 both answered HTTP 200).
+    athanor.io/metrics-scrape: "true"

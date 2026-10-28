@@ -1,0 +1,12 @@
+# FIXTURE - a one-job inventory, so the fixture run is not drowned in C5
+# coverage findings about the real inventory's jobs.
+version: 1
+jobs:
+  - job: fixture
+    target: serviceScrape/fixture/fixture-scrape
+    kind: service
+    namespace: fixture
+    source: tests/observability/fixtures/rules/fixed/rule.yaml
+    tier: controller
+    required: true
+    notes: "fixture job used by the check-vmrules.sh self-test"

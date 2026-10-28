@@ -17,7 +17,7 @@ kustomize = "5.7.0"
 opentofu = "1.11.4"
 vault = "1.21.2"
 yq = "4.52.2"
-"aqua:cilium/cilium-cli" = "0.19.2"
+"aqua:cilium/cilium-cli" = "0.19.7"
 regctl = "0.11.2"
 sops = "3.12.2"
 act = "0.2.84"
@@ -40,6 +40,11 @@ atuin = "18.23.0"
 "aqua:go-task/task" = "3.53.1"
 "aqua:charmbracelet/glow" = "3.0.0"
 oras = "1.3.4"
+# K3D disposable validation loop (T3.2 `k3d:up` consumes; k3s image pinned to prod anecdotal v1.34.5-k3s1):
+# k3s image pin (documented only; --image flag lives in T3.2 up task): rancher/k3s:v1.34.5-k3s1
+k3d = "5.9.0"
+# Podman-first bridge for T3.2 (do not export globally):
+# DOCKER_HOST=unix://$XDG_RUNTIME_DIR/podman/podman.sock
 # client only — engine is host podman.sock (forgejo-runner hostPath), never the daemon
 podman = "6.1.3"
 herdr = "0.9.3"
@@ -50,11 +55,16 @@ fd = "10.5.0"
 sd = "1.1.0"
 yamllint = "1.38.0"
 shellcheck = "0.11.0"
+# mise-managed Python: the pypi backend (yamllint) resolves its dependency
+# graph with it. Without an interpreter, `mise install --locked yamllint`
+# aborts and the CI engine image cannot serve the gate toolchain.
+python = "3.13"
 uv = "0.12.22"
 kubeconform = "0.8.0"
-age = "1.3.2"
+"aqua:str4d/rage" = "0.12.1"
 kube-linter = "0.8.3"
 "aqua:tailscale/tailscale" = "1.104.1"
+"cargo:forgejo-cli-ex" = "0.1.12"  # binary fj-ex; Forgejo actions runs/logs/rerun (T2, S2)
 
 # Environment
 [env]
@@ -69,18 +79,14 @@ BAO_ADDR = "http://127.0.0.1:8200"
 TF_VAR_openbao_addr = "http://127.0.0.1:8200"
 TF_VAR_transit_openbao_addr = "http://127.0.0.1:8201"
 
-# OpenBao Token (Sourced from local .env file)
-# VAULT_TOKEN = "{{env.OPENBAO_ROOT_TOKEN}}"
-# OpenBao / Vault Authentication
-# VAULT_TOKEN = "{{env.OPENBAO_ROOT_TOKEN}}"
-# BAO_TOKEN = "{{env.OPENBAO_ROOT_TOKEN}}"
-#
-# # Environment variables matching OpenTofu input variables
-# TF_VAR_openbao_token = "{{env.OPENBAO_ROOT_TOKEN}}"
-# TF_VAR_transit_openbao_token = "{{env.TRANSIT_OPENBAO_ROOT_TOKEN}}"
-#
 # OpenTofu Local Secrets Injection - SCOPED TO FLUX AGE KEY
-TF_VAR_age_private_key = "{{ read_file(path=xdg_config_home ~ '/sops/age/flux-operator-athanor.txt') }}"
+# CI sentinel: with ATHANOR_CI_GATE=1 the value stays empty, so a fresh CI
+# container never touches workstation key material. The sentinel is the
+# contract in docs/conventions/ci-workflow-standard.md ("every mise step
+# starts with export ATHANOR_CI_GATE=1"); without it, read_file aborts EVERY
+# mise command in a container (proven 2026-10-19: mise --version, mise
+# install and mise exec all failed, which also broke the node shim).
+TF_VAR_age_private_key = '{% if env.ATHANOR_CI_GATE != "1" %}{{ read_file(path=xdg_config_home ~ "/sops/age/flux-operator-athanor.txt") }}{% endif %}'
 # NOTE: removed `get_env`, it's unnecessary
 
 # Mise loads `homelab/.env` automatically via `_.file` above!
@@ -168,6 +174,10 @@ run = "tofu -chdir=tofu/codeberg-recovery apply -auto-approve"
 
 # -- Forgejo PATs --
 
+[tasks."tea:check-scopes"]
+description = "Fail-fast: verify a tea login covers the scopes a track needs (diagnoses, never mints)"
+run = "scripts/tea-check-scopes.sh"
+
 # -- Podman Forgejo PAT for forgejo container registry (`podman login forgejo.athanor.local`)
 [tasks."podman:login"]
 description = "Authenticate Podman against local Forgejo registry"
@@ -196,18 +206,64 @@ file = "mise/tasks/system/gh-notify-push"
 [tasks."gh:agent"]
 description = "Run a gh command with the agent credential materialized from OpenBao"
 file = "mise/tasks/system/gh-agent"
+# K3D disposable validation loop (T3.2 S3: up/validate/down + thin loop wrapper)
+# ------------------------------------------------------------------------------
+
+[tasks."k3d:up"]
+description = "Create ephemeral per-branch k3d validation cluster (podman-first, dedicated kubeconfig)"
+file = "mise/tasks/k3d/up"
+
+[tasks."k3d:validate"]
+description = "Validate k3d cluster: CNPs + connectivity + SOPS decrypt"
+file = "mise/tasks/k3d/validate"
+
+[tasks."k3d:down"]
+description = "Delete ephemeral per-branch k3d cluster (cleanup owner: slice close)"
+file = "mise/tasks/k3d/down"
+
+[tasks."k3d:loop"]
+description = "Thin k3d loop wrapper: up -> bootstrap-from-slice-branch -> validate -> down"
+file = "mise/tasks/k3d/loop"
+
+[tasks."k3d:instant"]
+description = "Instant bare-k3s lane per worktree (flannel default, no Cilium/Flux)"
+file = "mise/tasks/k3d/instant"
+
+[tasks."k3d:instant-down"]
+description = "Delete instant bare-k3s cluster (cleanup owner: slice close)"
+run = "mise run k3d:instant down"
 
 # ------------------------------------------------------------------------------
 # Security & OpenBao Management
 # ------------------------------------------------------------------------------
 
+[tasks."bao:converge"]
+description = "Converge OpenBao payloads from the contract (additive; no silent rotation)"
+file = "mise/tasks/cluster/bao-converge"
+
 [tasks."bao:seed-all"]
-description = "Seed all initial high-entropy secrets into OpenBao for Kubernetes ExternalSecrets"
+description = "Deprecated alias for bao:converge"
 file = "mise/tasks/cluster/bao-seed-all"
+
+[tasks."bao:audit"]
+description = "Audit the payload contract against rendered manifests and OpenBao (read-only)"
+file = "mise/tasks/cluster/bao-audit"
 
 [tasks."bao:auth"]
 description = "Print OpenBao auth exports from KeePassXC (eval the output)"
 file = "mise/tasks/cluster/bao-auth"
+
+[tasks."ci:watch"]
+description = "Poll latest Forgejo Actions run until conclusion (read-only)"
+run = "./scripts/ci-watch.sh --latest"
+
+[tasks."ci:logs"]
+description = "Fetch latest failed job logs via fj-ex (read-only; tea list-only fallback)"
+run = "./scripts/ci-logs.sh --latest --job-index 0"
+
+[tasks."ci:rerun-failed"]
+description = "Re-run failed jobs only, attempt 1..2 (default dry-run; --live mutates CI)"
+run = "./scripts/ci-rerun-failed.sh --latest"
 
 # ------------------------------------------------------------------------------
 # Shell Aliases (Shortcuts for Interactive Shells)

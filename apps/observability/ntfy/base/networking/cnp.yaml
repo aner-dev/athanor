@@ -5,11 +5,42 @@ metadata:
   namespace: ntfy
 spec:
   description: "Enforce zero-trust ingress and egress isolation for ntfy notification broker"
+  # ADR-085: app-template defaults `app.kubernetes.io/name` to the Helm release
+  # name (`ntfy-ntfy`). The HelmRelease pins `global.nameOverride: ntfy`, so the
+  # pods and the Service carry the semantic app name — which is what this
+  # selector, the VMServiceScrape and the VMProbe all read. `app.kubernetes.io/name`
+  # is the taxonomy's enforced-policy primary workload identifier
+  # (labels-taxonomy.md:53); `app.kubernetes.io/component` is metadata-only
+  # WITH violations and must not be used as a selector (:57).
+  # Prove with:
+  #   cilium-dbg endpoint get -o json | jq '.[] | select(.status.identity.labels[]? == "k8s:io.kubernetes.pod.namespace=ntfy") | .status.policy.realized'
   endpointSelector:
     matchLabels:
       app.kubernetes.io/name: "ntfy"
   ingress:
-    # 1. Ingress from Cilium Gateway API / Envoy Proxy (kube-system)
+    # 0. Alert delivery from the Flux notification-controller. The peer is a
+    #    platform actor with NO `app.kubernetes.io/name`: its Cilium identity
+    #    carries only `app.kubernetes.io/component=notification-controller`,
+    #    which the taxonomy forbids as a selector input (metadata-only WITH
+    #    violations, labels-taxonomy.md:57). Tier 1 per ADR-086 §2: the
+    #    Cilium-native `io.cilium.k8s.policy.serviceaccount` identity key plus
+    #    a namespace pin.
+    #    Required by live objects: Provider `ntfy`
+    #    (http://ntfy.ntfy.svc.cluster.local:8080/athanor-flux) and Alert
+    #    `flux-error-alerts` (the info Alert was removed 2026-10-18 — it
+    #    duplicated every error). Before this lane existed, Hubble showed
+    #    `notification-controller -> ntfy:8080` DROPPED — the alert path was
+    #    silently dead.
+    - fromEndpoints:
+        - matchLabels:
+            io.cilium.k8s.policy.serviceaccount: "notification-controller"
+            k8s:io.kubernetes.pod.namespace: "flux-system"
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
+    # 1. Ingress from Cilium Gateway API / Envoy Proxy (kube-system).
+    #    Short form: singleton platform peer, no category AND (ADR-061).
     - fromEndpoints:
         - matchLabels:
             app.kubernetes.io/name: "cilium-envoy"
@@ -18,23 +49,65 @@ spec:
         - ports:
             - port: "8080"
               protocol: TCP
-    # 2. Metrics scrape ingress from VictoriaMetrics Agent
+    # 2. Metrics scrape ingress from VictoriaMetrics Agent — DELIBERATELY NOT
+    #    declared here. The cluster-wide policy `ccnp-metrics-target-ingress`
+    #    already allows `app.kubernetes.io/name=vmagent` (ns victoriametrics)
+    #    and `app.kubernetes.io/name=prometheus-blackbox-exporter` (ns
+    #    blackbox-exporter) into every metrics target; a local duplicate is
+    #    dead weight, not defense in depth. Live-proven 2026-10-18: with this
+    #    lane removed, scrape target `job=ntfy` stays `health=up`.
+    #    (The old `network-zone` qualifier never matched: `victoriametrics` is
+    #    zone `infra`, and the scrape plane selects on namespace labels only —
+    #    labels-taxonomy.md §5/§8.)
+    # 3. Direct alert forwarding from vmalertmanager (the actual webhook
+    # POSTer; verified live pod label app.kubernetes.io/name=vmalertmanager
+    # 2026-10-16 — the chart-level `vmalert` name never selects it).
+    # No `network-zone` qualifier, same dead-selector verdict as above.
+    # The namespace pin is MANDATORY here: Cilium resolves a bare
+    # `fromEndpoints` namespace-agnostically but the realized rule pins it to
+    # the POLICY's own namespace (`ntfy`), so without this key the selector
+    # compiles to `app...=vmalertmanager` + `pod.namespace=ntfy` and can never
+    # match a `victoriametrics` pod (live-proven 2026-10-18: the realized rule
+    # carried `=ntfy`, every vmalertmanager SYN was DENIED and `/v1/health`
+    # timed out from that pod).
     - fromEndpoints:
         - matchLabels:
-            app.kubernetes.io/name: "vmagent"
-            io.cilium.k8s.namespace.labels.athanor.io/network-zone: "observability"
+            app.kubernetes.io/name: "vmalertmanager"
+            k8s:io.kubernetes.pod.namespace: "victoriametrics"
       toPorts:
         - ports:
             - port: "8080"
               protocol: TCP
-    # 3. Direct alert forwarding from VictoriaMetrics Alertmanager / VMAlert
+    # 4. Payload contract audit drift alerts (external-secrets CronJob)
     - fromEndpoints:
         - matchLabels:
-            app.kubernetes.io/name: "vmalert"
-            io.cilium.k8s.namespace.labels.athanor.io/network-zone: "observability"
+            k8s:io.kubernetes.pod.namespace: "external-secrets"
+            app.kubernetes.io/component: "payload-audit"
       toPorts:
         - ports:
             - port: "8080"
+              protocol: TCP
+    # 5. Workaround Cilium#49297: allow ingress->world hop for Gateway traffic.
+    #    Mirrors Forgejo's workaround (F3 lane). Allows Gateway Envoy (ingress)
+    #    to reach ntfy backend through the world identity hop.
+    - fromEntities:
+        - ingress
+        - world
+        - host
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
+    # 6. ntfy TCP-bypass lane (:9444 -> :8443): the pure-L4 datapath hop needs
+    #    its own allow — same entity set as rule 5 (`host` covers node-local
+    #    clients, Forgejo F3 precedent). New port, not a widening of :8080.
+    - fromEntities:
+        - ingress
+        - world
+        - host
+      toPorts:
+        - ports:
+            - port: "8443"
               protocol: TCP
   egress:
     # DNS inherited via CCNP (ccnp-global-dns-egress) — not duplicated here.

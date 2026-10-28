@@ -65,7 +65,7 @@ spec:
       database: forgejo_db
       owner: forgejo
       secret:
-        name: forgejo-db-creds
+        name: forgejo-db
       # Catch silent data corruption on disk early
       dataChecksums: true
 
@@ -82,10 +82,10 @@ spec:
       endpointURL: "http://rustfs.rustfs.svc.cluster.local:9000"
       s3Credentials:
         accessKeyId:
-          name: forgejo-backup-secret
+          name: forgejo-backup
           key: S3_ACCESS_KEY
         secretAccessKey:
-          name: forgejo-backup-secret
+          name: forgejo-backup
           key: S3_SECRET_KEY
       wal:
         compression: gzip

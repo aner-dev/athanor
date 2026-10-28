@@ -1,6 +1,6 @@
 # ==============================================================================
 # Domain: Observability Subsystem (Layer 02 Controllers)
-# Target: victoriametrics, blackbox-exporter, node-exporter
+# Target: victoriametrics, blackbox-exporter, node-exporter, kube-state-metrics
 # ==============================================================================
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
@@ -9,3 +9,7 @@ resources:
   - blackbox-exporter/production
   - node-exporter/production
   - victoriametrics/production
+  # T3.5: the object-state exporter. Without it the plane sees processes,
+  # not workloads - restart counts, crashloops and cronjob last-success
+  # are all invisible.
+  - kube-state-metrics/production

@@ -1,0 +1,45 @@
+# ==============================================================================
+# VICTORIAMETRICS BLACKBOX PROBE: FLUX OPERATOR WEB — its own VMProbe
+# ==============================================================================
+# Split out of flux-control-plane-probe on 2026-10-23. A VMProbe's targets are
+# rendered into ONE scrape job with their relabel_configs concatenated, so two
+# targets are two `keep` rules ANDed together — a Service would have to carry
+# app.kubernetes.io/component=notification-controller AND
+# app.kubernetes.io/name=flux-operator at once, which nothing does, so the
+# combined probe dropped every target and produced zero series.
+#
+# There is no `flux-operator-web` Service in this cluster: the web UI is served
+# by the flux-operator Service itself (measured live 2026-10-23: flux-operator
+# and flux-system-flux-operator both carry app.kubernetes.io/name=flux-operator).
+# ==============================================================================
+
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMProbe
+metadata:
+  name: flux-operator-web-probe
+  namespace: flux-system
+  labels:
+    app.kubernetes.io/name: flux-operator-web
+    app.kubernetes.io/part-of: flux
+    athanor.io/role: infra
+    athanor.io/probe: "blackbox"
+spec:
+  jobName: "blackbox-flux-operator"
+  module: http_2xx
+  vmProberSpec:
+    url: blackbox-exporter.blackbox-exporter.svc.cluster.local:9115
+    scheme: http
+    path: /probe
+  interval: 30s
+  scrapeTimeout: 5s
+  honorTimestamps: true
+  targets:
+    kubernetes:
+      # The only target in this probe, so the only keep rule in its job.
+      - role: service
+        namespaceSelector:
+          matchNames:
+            - "flux-system"
+        selector:
+          matchLabels:
+            app.kubernetes.io/name: flux-operator

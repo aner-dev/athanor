@@ -1,0 +1,10 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+# This directory had no kustomization.yaml at all, so all three files were
+# dormant: the blocky scrape object, its blackbox probe and its alert rules
+# existed in the repo and never reached the cluster.
+resources:
+  - alerts-rules.yaml
+  - probe.yaml
+  - service-scrape.yaml

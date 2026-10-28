@@ -1,0 +1,4 @@
+# The CI engine image is built from a self-contained Containerfile: nothing
+# from this directory is copied into the image. Excluding everything keeps
+# the build context empty and leak-proof.
+*

@@ -62,3 +62,10 @@ One file per surprise. Small, dated, searchable. If it grows into a decision, it
 - 2026-10-18-kubectl-secret-data-dereference.md
 - 2026-10-18-reloader-ignores-recreated-secrets.md
 - 2026-10-18-tea-forgejo-clusterip-access.md
+- 2026-10-18-mise-shim-fallback-chain.md
+- 2026-10-19-pi-provider-key-resolution.md
+- 2026-10-19-eso-normalizes-the-path-but-not-the-key.md
+- 2026-10-19-eso-password-generator-is-not-rotation.md
+- 2026-10-21-opencode-custom-agents-outside-harness-management.md
+- 2026-10-22-gpg-pinentry-agent-signing.md
+- 2026-10-30-trickster-rejected-no-roi.md

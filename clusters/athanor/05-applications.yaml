@@ -20,6 +20,12 @@ spec:
   wait: true
   timeout: 5m
   path: ./apps
+  # SOPS decryption (ADR-029/071-A): first SOPS-encrypted manifest lands in
+  # this path at T2c (ntfy-server-auth); bounded ntfy-feat amendment 2026-10-16.
+  decryption:
+    provider: sops
+    secretRef:
+      name: sops-age
   dependsOn:
     - name: layer-04-configs
   sourceRef:

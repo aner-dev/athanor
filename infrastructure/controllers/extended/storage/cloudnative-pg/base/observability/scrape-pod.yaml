@@ -1,0 +1,44 @@
+# B3/T3.2: the CNPG controller-manager exposes NO metrics Service.
+#
+# The namespace has exactly one Service (cnpg-webhook-service, port
+# webhook-server). The operator's metrics live on its POD container port
+# `metrics` (8080), so the binding is a pod scrape - and the chart-owned
+# Service and Pod labels are left exactly as the chart renders them.
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMPodScrape
+metadata:
+  name: cnpg-controller-manager
+  namespace: cnpg-system
+  labels:
+    athanor.io/scrape-target: pod
+    app.kubernetes.io/part-of: cloudnative-pg
+    athanor.io/role: storage
+    athanor.io/environment: production
+    athanor.io/owner: aner
+    athanor.io/criticality: tier-1
+    athanor.io/network-zone: storage
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: cloudnative-pg
+      app.kubernetes.io/component: operator
+  podMetricsEndpoints:
+    - port: metrics
+      path: /metrics
+      interval: 30s
+      scrapeTimeout: 10s
+      honorLabels: true
+      relabelConfigs:
+        - targetLabel: job
+          replacement: cnpg-controller-manager
+          action: replace
+        - sourceLabels: [__meta_kubernetes_pod_name]
+          targetLabel: instance
+          action: replace
+        - sourceLabels: [__meta_kubernetes_namespace]
+          targetLabel: kubernetes_namespace
+          action: replace
+      metricRelabelConfigs:
+        - sourceLabels: [__name__]
+          regex: "^(go|promhttp|net_http_).*$"
+          action: drop

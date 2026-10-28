@@ -4,7 +4,12 @@ metadata:
   name: blocky-cnp
   namespace: blocky
 spec:
-  endpointSelector: {}
+  endpointSelector:
+    # ADR-085 identity: blocky pods carry app.kubernetes.io/name: blocky
+    # (global.nameOverride). Previously `{}` — the catch-all swallowed every
+    # pod in the namespace, including blocky-ui, neutering principle 1.
+    matchLabels:
+      app.kubernetes.io/name: blocky
 
   ingress:
     # Allow DNS queries from LAN, VPN nodes, and cluster pods

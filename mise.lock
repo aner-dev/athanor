@@ -65,14 +65,14 @@ url_api = "https://api.github.com/repos/charmbracelet/glow/releases/assets/51046
 provenance = "cosign"
 
 [[tools."aqua:cilium/cilium-cli"]]
-version = "0.19.2"
+version = "0.19.7"
 backend = "aqua:cilium/cilium-cli"
-specifiers = ["0.19.2"]
+specifiers = ["0.19.7"]
 
 [tools."aqua:cilium/cilium-cli"."platforms.linux-x64"]
-checksum = "sha256:aa25cd2542614051573008ed18adb7d697fd78e4b0345db83d1650cdaf4492de"
-url = "https://github.com/cilium/cilium-cli/releases/download/v0.19.2/cilium-linux-amd64.tar.gz"
-url_api = "https://api.github.com/repos/cilium/cilium-cli/releases/assets/362290189"
+checksum = "sha256:cd15e0983bf0acc7946cd05d453d1e58376ea92dec2642e745212df2b07d8852"
+url = "https://github.com/cilium/cilium-cli/releases/download/v0.19.7/cilium-linux-amd64.tar.gz"
+url_api = "https://api.github.com/repos/cilium/cilium-cli/releases/assets/493187085"
 
 [[tools."aqua:cli/cli"]]
 version = "2.102.0"
@@ -122,6 +122,15 @@ url_api = "https://api.github.com/repos/itaysk/kubectl-neat/releases/assets/1792
 version = "2.7.1"
 backend = "aqua:openbao/openbao/bao"
 specifiers = ["2.7.1"]
+[[tools."aqua:str4d/rage"]]
+version = "0.12.1"
+backend = "aqua:str4d/rage"
+specifiers = ["0.12.1"]
+
+[tools."aqua:str4d/rage"."platforms.linux-x64"]
+checksum = "sha256:c5d7ab41fbf1213590e89721fd2b8eb122e84518c155ce35866f1c5759a3a29f"
+url = "https://github.com/str4d/rage/releases/download/v0.12.1/rage-v0.12.1-x86_64-linux.tar.gz"
+url_api = "https://api.github.com/repos/str4d/rage/releases/assets/476200958"
 
 [[tools."aqua:tailscale/tailscale"]]
 version = "1.104.1"
@@ -142,6 +151,11 @@ checksum = "sha256:5cf46e926b696a9b23a3c61ef3cb00f8f7c156d1d7b7967a3b51741653b48
 url = "https://github.com/atuinsh/atuin/releases/download/v18.23.0/atuin-x86_64-unknown-linux-gnu.tar.gz"
 url_api = "https://api.github.com/repos/atuinsh/atuin/releases/assets/580134239"
 provenance = "github-attestations"
+
+[[tools."cargo:forgejo-cli-ex"]]
+version = "0.1.12"
+backend = "cargo:forgejo-cli-ex"
+specifiers = ["0.1.12"]
 
 [[tools.dive]]
 version = "0.13.1"
@@ -254,6 +268,16 @@ url = "https://github.com/jqlang/jq/releases/download/jq-1.8.1/jq-linux-amd64"
 url_api = "https://api.github.com/repos/jqlang/jq/releases/assets/268981484"
 provenance = "github-attestations"
 
+[[tools.k3d]]
+version = "5.9.0"
+backend = "aqua:k3d-io/k3d"
+specifiers = ["5.9.0"]
+
+[tools.k3d."platforms.linux-x64"]
+checksum = "sha256:06d8f25bc3a971c4eb29e0ff08429b180402db0f4dec838c9eac427e296800a0"
+url = "https://github.com/k3d-io/k3d/releases/download/v5.9.0/k3d-linux-amd64"
+url_api = "https://api.github.com/repos/k3d-io/k3d/releases/assets/436305793"
+
 [[tools.kube-linter]]
 version = "0.8.3"
 backend = "aqua:stackrox/kube-linter"
@@ -323,6 +347,16 @@ specifiers = ["6.1.3"]
 checksum = "sha256:23ee4f71873810a864389b78ffe0d7536296432bb96d0c2acfbbfc7d50ee9c1b"
 url = "https://github.com/podman-container-tools/podman/releases/download/v6.1.3/podman-remote-static-linux_amd64.tar.gz"
 url_api = "https://api.github.com/repos/podman-container-tools/podman/releases/assets/598558263"
+
+[[tools.python]]
+version = "3.13.16"
+backend = "core:python"
+specifiers = ["3.13"]
+
+[tools.python."platforms.linux-x64"]
+checksum = "sha256:d0080766b6b74aeb81e1949ef0d9a20e6c17f7b160fb295a69b936ccb17660be"
+url = "https://github.com/astral-sh/python-build-standalone/releases/download/20261013/cpython-3.13.16+20261013-x86_64-unknown-linux-gnu-install_only_stripped.tar.gz"
+provenance = "github-attestations"
 
 [[tools.regctl]]
 version = "0.11.2"

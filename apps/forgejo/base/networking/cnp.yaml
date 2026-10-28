@@ -9,14 +9,38 @@ spec:
     matchLabels:
       app.kubernetes.io/name: "forgejo"
   ingress:
-    # 1. Internal HTTP+SSH access from Flux (3000 UI, 2222 SSH)
+    # 1. Internal HTTP+SSH access from the Flux notification-controller.
+    #    Tier 1 per ADR-086: SA identity + namespace pin, NOT the whole
+    #    `flux-system` namespace. The peer has no `app.kubernetes.io/name`
+    #    (only `app.kubernetes.io/component`, forbidden as a selector:
+    #    labels-taxonomy.md:57), so the blessed platform-actor key is the
+    #    Cilium-native `io.cilium.k8s.policy.serviceaccount`.
+    #    The 2026-10-18 `reserved:host` observation is stale for the
+    #    GitRepository path: Hubble on 2026-10-19 shows the source-controller
+    #    SYN arriving with its own pod identity, then `Policy denied DROPPED`
+    #    at the Forgejo pod. The source-controller lane is rule 1b.
     - fromEndpoints:
         - matchLabels:
+            io.cilium.k8s.policy.serviceaccount: "notification-controller"
             k8s:io.kubernetes.pod.namespace: "flux-system"
       toPorts:
         - ports:
             - port: "3000"
               protocol: TCP
+            - port: "2222"
+              protocol: TCP
+
+    # 1b. Internal SSH access from the Flux source-controller.
+    #     source-controller is the pod that fetches GitRepository; it is not
+    #     notification-controller and does not arrive as world, host, or
+    #     ingress. The least-privilege lane is its SA + namespace pin on SSH.
+    #     Egress is already allowed by the flux-operator CNP.
+    - fromEndpoints:
+        - matchLabels:
+            io.cilium.k8s.policy.serviceaccount: "source-controller"
+            k8s:io.kubernetes.pod.namespace: "flux-system"
+      toPorts:
+        - ports:
             - port: "2222"
               protocol: TCP
 
@@ -33,18 +57,11 @@ spec:
             - port: "3000"
               protocol: TCP
 
-    # 3. HTTPS Traffic (UI/API/registry) through the :9443 lane (F2 -> F3).
-    # PURE L4, for real this time: the Gateway listener is `protocol: TCP`, so
-    # the datapath forwards here and cilium-envoy is not in the path at all.
-    # Opaque TLS bytes, hence no L7 `http: [{}]` block while Forgejo serves TLS
-    # itself. `ingress` is kept for the Envoy-served lanes (websecure HTTPRoutes
-    # keep failing with #49297 for every client identity, allow-listed or not).
-    # `host` is required for node-local clients: this workstation IS
-    # athanor-node-01, so a browser on the node reaches the LB VIP as
-    # reserved:host. Without it the lane works from the LAN but is dead locally.
-    # A live test proved the CNP is NOT the cause of the 403 on the old lane
-    # (an explicitly allow-listed identity got the same 403); `host` is added
-    # here strictly for the new L4 datapath hop, mirroring rule 4/4b for :2222.
+    # 3. HTTP UI/API/registry through the Gateway Envoy lanes (:80/:443).
+    # TLS terminates at the Gateway, so the backend sees plain HTTP and the
+    # L7 allow-all is restored (F2 ran pure-L4 here because Forgejo served
+    # TLS itself for the retired :9443 lane). `fromEntities` untouched — F1
+    # world handling is slice B, separate trigger.
     - fromEntities:
         - ingress
         - world
@@ -53,6 +70,9 @@ spec:
         - ports:
             - port: "3000"
               protocol: TCP
+          rules:
+            http:
+              - {}
 
     # 4. Pure L4 SSH Traffic from World / Host LoadBalancer (2222 Forgejo SSH)
     - fromEntities:
@@ -64,9 +84,10 @@ spec:
               protocol: TCP
             - port: "2222"
               protocol: TCP
-    # 4b. SSH from the Gateway (Flux fetches via :2222 through Envoy).
-    # Gateway pods are neither world nor host, so rule 4 alone drops
-    # Flux's git traffic: same disease as the runner :3000 gap.
+    # 4b. SSH from the Gateway Envoy (Gateway-originated SSH).
+    # Gateway pods are neither world nor host. Flux's GitRepository is fetched
+    # by source-controller, covered by rule 1b; this lane remains for
+    # Gateway-originated SSH.
     - fromEntities:
         - ingress
       toPorts:

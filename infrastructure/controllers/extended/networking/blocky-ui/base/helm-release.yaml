@@ -15,6 +15,11 @@ spec:
   values:
     global:
       fullnameOverride: blocky-ui # avoid duplicated `blocky-blocky` svc name created by helm
+      # ADR-085 branch B identity pin (docs/adr/085): pins the chart-derived
+      # `app.kubernetes.io/name` to the semantic app name; this workload's
+      # observability files below carry its real selectors (they were raw
+      # copies of blocky's and are being fixed here, M5).
+      nameOverride: blocky-ui
 
     controllers:
       blocky-ui:

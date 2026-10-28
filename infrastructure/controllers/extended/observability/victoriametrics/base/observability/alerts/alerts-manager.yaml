@@ -13,13 +13,32 @@ spec:
   configNamespaceSelector: {} # Selects across all namespaces
   configSelector: {} # Matches any VMAlertmanagerConfig
 
+  # B2: the operator must not create a self-service VMServiceScrape for
+  # vmalertmanager. The surviving lane is the repo-owned Service scrape
+  # (victoriametrics-self-scrape), which already covers vmalertmanager
+  # through its Service. Without this, vmalertmanager is scraped twice.
+  disableSelfServiceScrape: true
+
+  # B7/T0.3: alertmanager holds 120h of alert history plus silences and
+  # notification state. The old 64Mi/128Mi pair left no headroom for a
+  # restart burst; the ceiling is raised so a burst cannot OOM-kill the
+  # only notification path out of the cluster.
   resources:
     requests:
       cpu: "100m"
-      memory: "64Mi"
-    limits:
-      cpu: "200m"
       memory: "128Mi"
+    limits:
+      cpu: "500m"
+      memory: "512Mi"
+
+  # SCHEDULING PRIORITY (B7/T0.3, amended 2026-10-21 by R10)
+  # infra-operations, not infra-foundation: that class' own description names
+  # VictoriaMetrics, and it is the repo pattern for a plane's satellite
+  # components (node-exporter, blackbox-exporter, kube-state-metrics), leaving
+  # infra-foundation for the plane's engine (the operator itself). It also
+  # keeps the metrics plane BELOW Longhorn (infra-storage, 950M) instead of
+  # letting a metrics DB preempt the storage data path.
+  priorityClassName: infra-operations
 
   storage:
     volumeClaimTemplate:

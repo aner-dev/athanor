@@ -9,10 +9,3 @@ variable "openbao_token" {
   sensitive   = true
   description = "Root token for Main OpenBao server"
 }
-
-variable "app_secrets" {
-  type        = map(map(string))
-  sensitive   = true
-  description = "Map of secret paths and payloads to populate OpenBao KV v2 dynamically."
-  default     = {}
-}

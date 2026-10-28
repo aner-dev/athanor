@@ -40,7 +40,14 @@ spec:
       featureGates:
         ServerSideApply: true
 
-    dns01RecursiveNameservers: "9.9.9.9:53,149.112.112.112:53,194.242.2.4:53"
+    # Pinned to Cloudflare recursive (T11 LE-DNS-01, 2026-10-27): the previous
+    # list (Quad9 x2 + 194.242.2.4) could never converge — 9.9.9.9 served a
+    # cached NXDOMAIN for the fresh ACME TXT (5ms, long negative TTL) and
+    # .2.4 REFUSED outright — self-check waited forever with no error.
+    # CF is authoritative-adjacent for our zone (instant, correct). With
+    # dns01RecursiveNameserversOnly=true the cluster DNS path (CoreDNS/Blocky)
+    # is bypassed entirely for self-checks.
+    dns01RecursiveNameservers: "1.1.1.1:53,1.0.0.1:53"
     dns01RecursiveNameserversOnly: true
     disableAutoApproval: false
 

@@ -14,6 +14,18 @@ spec:
   values:
     global:
       fullnameOverride: forgejo-runner
+      # ADR-085 branch B identity pin (docs/adr/085): pins the chart-derived
+      # `app.kubernetes.io/name` (release-derived
+      # `forgejo-runner-forgejo-runner-hr`) to the semantic app name that
+      # networking/cnp.yaml already selects. Identity migration is folded
+      # with the 5.x upgrade (odd/tasks/app-template-5x-migration.md M3/S2):
+      # both change the same immutable Deployment selector, so the
+      # controller recreates once, not twice.
+      # Pre-creates no per-release ServiceAccount: the runner uses an
+      # external one (forgejo-runner-sa, security/rbac.yaml); the chart's
+      # default-per-release SA would be an unused identity.
+      createDefaultServiceAccount: false
+      nameOverride: forgejo-runner
     defaultPodOptions:
       securityContext:
         runAsNonRoot: true
@@ -28,6 +40,20 @@ spec:
 
     controllers:
       main:
+        # M6 (decision S5): pin the runner's identity to the pre-existing
+        # `forgejo-runner-sa` (security/rbac.yaml). The 5.x keyed
+        # `serviceAccount.identifier` only matches chart-managed
+        # serviceAccounts (render-verified 2026-10-20 — the chart fails
+        # unless the identifier exists under the values `serviceAccount`
+        # map), so an external reads by `name`. Note this ACTIVATES the
+        # pod/job CRUD grants that bind that SA (inert on 3.7.3, where the
+        # pod ran with serviceAccountName=default). The runner uses the
+        # podman socket for jobs, not the API; the namespace-scoped Role is
+        # kept pending a deliberate least-privilege trim
+        # (odd/tasks/app-template-5x-migration.md follow-up).
+        serviceAccount:
+          name: forgejo-runner-sa
+
         containers:
           main:
             image:
@@ -50,14 +76,34 @@ spec:
               - -ec
             args:
               - |
-                # WORKAROUND cilium/cilium#49297 (F2): daemon + job labels use
-                # https/:9443 for as long as Forgejo serves TLS itself for the
-                # passthrough lane. Runner trusts the internal PKI via the
-                # mounted trust-manager bundle (SSL_CERT_FILE above). Revert
-                # scheme/ports with the F2 order (see odd/tasks/fix-gateway-403.md).
+                # Daemon + job labels use the Gateway :443 lane (Envoy deny
+                # fixed 2026-10-27 by dropping the ingress `toPorts` pin).
+                # Runner trusts the internal PKI via the
+                # mounted trust-manager bundle (SSL_CERT_FILE above).
+                #
+                # act clones the action with the `git` BINARY, which does NOT
+                # read SSL_CERT_FILE (that is Go-only, and it is what the two
+                # env vars above are for). Without GIT_SSL_CAINFO the clone dies
+                # with "unable to get local issuer certificate".
+                #
+                # No credential belongs here: act authenticates the action clone
+                # with its own URL-scoped extraHeader carrying the JOB token,
+                # which overrides any credential helper or .netrc. That is why
+                # the action is vendored INSIDE this repository (the one repo the
+                # job token can read) instead of living in a separate mirror.
+                export GIT_SSL_CAINFO=/etc/trust-manager/bundles/athanor-homelab-root-ca/ca.crt
+                # --url is not only the daemon's endpoint: act also advertises it
+                # to job containers as the server/clone URL. Job containers run on
+                # the host podman, outside cluster DNS, and resolve only the
+                # internal zone: measured 2026-10-21, `forgejo.athanor.local`
+                # answers and the ClusterIP Service FQDN is NXDOMAIN, so the
+                # checkout died on "Could not resolve host" with every gate job
+                # unfinished. The URL is the Gateway `:443` lane (Envoy deny
+                # fixed 2026-10-27 by dropping the ingress `toPorts` pin).
+                # See odd/tasks/ci-checkout-declarative.md (T6, L11, L12).
                 exec forgejo-runner daemon \
                   --config=/prefix/etc/runner/config.yaml \
-                  --url=https://forgejo-forgejo-http.forgejo.svc.cluster.local:3000/ \
+                  --url=https://forgejo.athanor.local/ \
                   --uuid="$(cat /secrets/RUNNER_UUID)" \
                   --token-url=file:///secrets/RUNNER_TOKEN
               # PROBE EXEMPTION (documented, deliberate): this is a headless
@@ -88,17 +134,28 @@ spec:
               timeout: 3h
               capacity: 2
               labels:
-                - "ubuntu-latest:docker://forgejo.athanor.local:9443/athanor/ci/ubuntu-runner@sha256:008173c23f95b170204355c12626cb5a965d779a7e1283b09e9cffbb1bf33ca3"
-                - "ubuntu-noble:docker://forgejo.athanor.local:9443/athanor/ci/ubuntu-runner@sha256:008173c23f95b170204355c12626cb5a965d779a7e1283b09e9cffbb1bf33ca3"
-                - "alpine-latest:docker://forgejo.athanor.local:9443/athanor/ci/alpine-runner@sha256:294b683cb724975bec92580e1e685676bd4b50bda910ddb8c51d4cabeaec77e6"
-                - "debian-slim:docker://forgejo.athanor.local:9443/athanor/ci/debian-runner@sha256:3783cc01769c7b2b1b83a5c5ad96c815348e28ed7da68e2e3687004faa906251"
-                - "wolfi-base:docker://forgejo.athanor.local:9443/athanor/ci/wolfi-base@sha256:1d95114038f76513a9ace6fca107d5582b08c65981f81f61cb56bf7fd2ef216d"
-                - "gpu-latest:docker://forgejo.athanor.local:9443/athanor/ci/gpu-runner@<digest>"
+                - "ubuntu-latest:docker://forgejo.athanor.local/athanor/ci/ubuntu-runner@sha256:40855cec2b9c603213835a3ad7c55185fb728fb529417d552a278f4006fe9070"
+                - "ubuntu-noble:docker://forgejo.athanor.local/athanor/ci/ubuntu-runner@sha256:40855cec2b9c603213835a3ad7c55185fb728fb529417d552a278f4006fe9070"
+                - "alpine-latest:docker://forgejo.athanor.local/athanor/ci/alpine-runner@sha256:1af954b263c7f6ec166379b5147e608183282f6be17fb78a1001a3a2e937995e"
+                - "debian-slim:docker://forgejo.athanor.local/athanor/ci/debian-runner@sha256:db03dacebe6d71bf4d70e49a0bdd4a915e5847e161e2df816570bd7d5065d7bc"
+                - "wolfi-base:docker://forgejo.athanor.local/athanor/ci/wolfi-base@sha256:10b4d2f998d05003b57748e857ebbaadad49647d3e67588666688882090bd3e6"
+                - "gpu-latest:docker://forgejo.athanor.local/athanor/ci/gpu-runner@<digest>"
 
 
             container:
               network: ""
               docker_host: ""
+              # Job containers run through pasta, which PREPENDS its own gateway
+              # (169.254.1.1) to /etc/resolv.conf. That gateway answers NXDOMAIN
+              # for our internal zone and glibc stops at the first NXDOMAIN, so
+              # the working resolver right after it is never tried: inside a job
+              # NOTHING internal resolves, and the workspace checkout dies with
+              # "Could not resolve host". Measured 2026-10-21; see
+              # odd/tasks/ci-checkout-declarative.md (T4, L9).
+              # This is the Blocky resolver Service of this host, not a cluster
+              # ClusterIP: it cannot be derived from a manifest, and it is the
+              # single documented exception to S3.
+              options: "--dns=192.168.100.242"
 
 
             cache:
@@ -108,7 +165,15 @@ spec:
     persistence:
       config:
         type: configMap
-        name: forgejo-runner-config
+        # 5.x renders the `configMaps.config` entry above as `<fullname>`, NOT
+        # `<fullname>-<identifier>`: on 3.7.3 this volume pointed at
+        # `forgejo-runner-config`, an object 5.3.0 never creates, so the pod sat
+        # in ContainerCreating with "MountVolume.SetUp failed ... configmap not
+        # found" while the chart's ConfigMap (`forgejo-runner`, key config.yaml)
+        # sat unused beside it. The schema requires `name`, so omission is not an
+        # option: it must spell out the generated object, which tracks
+        # global.nameOverride/global.fullnameOverride above.
+        name: forgejo-runner
         globalMounts:
           - path: /prefix/etc/runner/config.yaml
             subPath: config.yaml
@@ -124,7 +189,7 @@ spec:
       # Mounts the secret into memory (credentials)
       runner-secrets:
         type: secret
-        name: forgejo-runner-credentials
+        name: forgejo-runner
         globalMounts:
           - path: /secrets
             readOnly: true

@@ -19,5 +19,18 @@ resources:
   - rules/victoriametrics-self-rule.yaml
 
   # SCRAPES
-  - scrapes/scrape-pod.yaml
+  # B3/T3.4: the kubelet (x4) and control-plane (apiserver, coredns,
+  # kube-state-metrics, metrics-server) scrapes existed in the repo for
+  # weeks and were never referenced by any kustomization - the objects
+  # were never created, so the plane had no view of its own substrate.
+  - scrapes/node/kubelet-scrapes.yaml
+  - scrapes/control-plane/cluster-services-scrape.yaml
+  # The operator's own metrics: the chart's serviceMonitor is disabled in
+  # helm-release.yaml because a chart-rendered object cannot carry the lane
+  # label VMAgent selects on.
+  - scrapes/control-plane/operator-scrape.yaml
+  # B2: ONE self-monitoring lane per component - the Service lane below.
+  # The duplicate pod lane (scrapes/scrape-pod.yaml) was removed in T2.2:
+  # it scraped the same four components under a second job name, so the
+  # self-monitoring rules could not see a stable identity.
   - scrapes/victoriametrics-self-service-scrape.yaml

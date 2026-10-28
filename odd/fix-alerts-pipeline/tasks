@@ -98,6 +98,47 @@ User ask: **"tiene que haber un docs/ file que explique y documente todos los po
 | **E9** | The SOPS path for Kubernetes manifests is not wired: ZERO `spec.decryption` stanzas under `clusters/`, so a SOPS-encrypted Secret would be applied as ciphertext. | `rg -n 'decryption' clusters/` → 0 hits; `clusters/athanor/{02,03,05}-*.yaml`; `tofu/flux-bootstrap/base/templates/sops-age-secret.yaml.tpl` |
 | **E10** | `feat/ntfy` landed the app-side fixes only; the auth plane (T1/T2), the CNP peer fix (T3.2) and the workload README (T3.6) of `odd/tasks/ntfy-feat.md` are still open, and `odd/tasks/ntfy-followup.md` lines the runtime runbook up. | `git log --oneline -12 -- apps/observability/ntfy` (6f53907, 9220d75, e8d2dfb, 0e766e4, 1761a5f); `odd/tasks/ntfy-feat.md:20-32,37-54`; `odd/tasks/ntfy-followup.md` |
 
+### T1 — Fase 0 live evidence (2026-10-18) — **PLAN STALE, STOPPED**
+
+Worktree base `c858bcf`; live cluster reconciling `main@sha1:8f558e4` on layers 02/03/05; local `forgejo/main` stale at `7b1c007`. Local ref `feat/ntfy` = `85b04a2` (present in this clone, merge-base with this branch `fdacb2a`) already contains the SOPS auth implementation. **`c858bcf` is not an ancestor of `feat/ntfy`** — the branch base must be reconciled before any manifest edit.
+
+| Probe | Live result | Verdict on the plan |
+|---|---|---|
+| T1.2 E1 | `externalsecret ntfy-auth` → NotFound; `secret/ntfy-auth` exists, key `headers`, `kustomize.toolkit.fluxcd.io/name=layer-02-controllers-core`, age 2d | **E1 STALE** — the ESO object is gone and a SOPS-shaped Secret already exists → T2 already shipped (`e471f7f`) |
+| T1.3 E2 | anonymous POST from `vmalertmanager-vmalertmanager-0` → `HTTP/1.1 403 Forbidden` (connects, rejected by auth) | network lane is open; anonymous auth is correctly denied |
+| T1.4 E3/E4 | `ntfy-cnp` ingress peers = `notification-controller` SA in `flux-system`, `cilium-envoy`, `vmalertmanager` in `victoriametrics`; no `vmalert` peer | **E3/E4 STALE** — the symmetric lanes already landed (`78d022e`, `075387d`) |
+| T1.4 hubble | `hubble observe --since 60s --verdict DROPPED` → zero ntfy/flux/victoriametrics drops after a forced `flux reconcile source git flux-system` | no pipeline drops today |
+| T1.5 E5 | `ls /etc/vm/secrets/` → No such file or directory; `vmalertmanager.spec.secrets` empty | the implemented mechanism is `webhook_configs[].http_config.bearer_token_secret` → `secret/ntfy-webhook-auth` key `token` (`vmalertmanagerconfig ntfy-channel-routing`), **not** `credentials_file`/mount |
+| T1.6 E9 | `rg -c decryption clusters/` → 0 in this worktree; `feat/ntfy` has the 3 stanzas (`clusters/athanor/{02,03,05}-*.yaml`); live `secret/sops-age` exists | **E9 STALE** on the merged branch (`9a4a2d0`..`e471f7f`) |
+| T1.7 E6 | `flux-error-alerts` (error) and `flux-info-alerts` (info) both `providerRef: ntfy`, no `inclusionList`/`exclusionList` | **E6 CONFIRMED** — S4 dedup still open |
+| topic | live Provider address still `…:8080/flux-alerts` | **D2 rename still open** |
+| ntfy auth plane | `secret/ntfy-server-auth` keys `NTFY_AUTH_USERS`, `NTFY_AUTH_ACCESS`, `NTFY_AUTH_TOKENS`, `metrics-bearer-token`; HelmRelease injects all three as env; `server.yaml` keeps `deny-all`, `require-login`, `enable-signup: false` | **T3 already shipped** (`5e731ca`, `414af1b`) — secret name is `ntfy-server-auth`, not the plan's `ntfy-auth-config` |
+| E8 docs | `feat/ntfy` has `apps/observability/ntfy/base/README.md`; ADR-071 is `Accepted (Option A)`; `docs/guides/alerts-pipeline.md` and `docs/conventions/ntfy-topics-and-auth.md` are **absent** | T9 + README already shipped; T7 still open, T8 observability-stack extension unverified |
+
+**Conclusion:** T2, T3, T4, T5 and T9 are already implemented on `feat/ntfy`, merged and live. The genuinely remaining work is **T6** (dedup + `flux-alerts` → `athanor-flux`), **T7** (the two docs), the **T8 observability-stack extension**, **T10** verification and the `TODO.md` closure — re-scoped against the as-built mechanisms, not the plan's proposed ones. No manifest edit was made.
+
+### Reconciliation (2026-10-18, user-authorized)
+
+`git fetch forgejo` pulled `main@8f558e4` (merge of PR #59 `feat/ntfy`); `fix/alerts-pipeline` was rebased onto it (branch had no upstream; private → rebase allowed). The plan is re-scoped as follows:
+
+| Task | Verdict | As-built evidence / mechanism |
+|---|---|---|
+| T1 | DONE | evidence committed (`7cbb394`), superseded by `cab83da` after rebase |
+| T2 | SHIPPED on `feat/ntfy` | Flux Provider SOPS Secret `ntfy-auth` (key `headers`) + `spec.decryption` in `clusters/athanor/{02,03,05}-*.yaml`; live Secret managed by `layer-02-controllers-core` |
+| T3 | SHIPPED on `feat/ntfy` | ntfy auth plane Secret is `ntfy-server-auth` (not `ntfy-auth-config`); keys `NTFY_AUTH_USERS/ACCESS/TOKENS` + `metrics-bearer-token`; injected as env by the HelmRelease. **As-built auth model is one `alerting` user with `rw` on the 4 topics — it does NOT implement S5 rules 4–5 (one user per producer, distinct `ro` subscriber).** Recorded as an open T7 decision, not retrofitted here |
+| T4 | SHIPPED on `feat/ntfy` | receivers use `http_config.bearer_token_secret` → `secret/ntfy-webhook-auth` key `token` (not `credentials_file`/`spec.secrets`; `/etc/vm/secrets/` does not exist) |
+| T5 | SHIPPED on `feat/ntfy` | `ntfy-cnp` peers = notification-controller SA (`flux-system`) + `vmalertmanager` (`victoriametrics`) + `cilium-envoy`; `vmalertmanager` egress added (`075387d`); Hubble shows zero drops |
+| T9 | SHIPPED on `feat/ntfy` | ADR-071 `Status: Accepted (Option A — 2026-10-16)`; INDEX updated |
+| T6 | **DONE** (`59890f1`) | Provider → `athanor-flux`; `flux-info-alerts` deleted (reason in-file); ACL renamed in the SOPS Secret; README topic refs updated. Live prune/reconcile deferred to T10 (needs merge) |
+| T7 | **DONE** (`5027005`, `ae57ec2`) | `docs/guides/alerts-pipeline.md` + `docs/conventions/ntfy-topics-and-auth.md` authored, indexed from `docs/guides/README.md`; S5 deviation recorded as debt |
+| T8 | **DONE** (`5027005`, `ae57ec2`) | `docs/guides/observability-stack.md` gained the Flux lane + `athanor-flux` row; README topic refs updated; stale ntfy-CNP comment fixed |
+| T10 | **BLOCKED** | live end-to-end smoke and prune require this branch on `main` (merge/push are the user's order). Static L1–L4 done |
+| `TODO.md` | **OPEN** | rotation line `TODO.md:2` still unchecked |
+
+**T6 mechanism change:** the ACL rename now edits `apps/observability/ntfy/base/security/ntfy-server-auth.yaml` (SOPS) instead of the plan's `ntfy-auth-config` Secret. The rename must keep the `alerting` user's `rw` on the other three topics intact.
+
+**Slice boundaries (feature-branch-chain):** A = T2–T4 (shipped on `feat/ntfy`, merged as `8f558e4`); B = T5–T6 (`T5` shipped there, `T6` = `59890f1` here); C = T7–T9 (`T9` shipped there, `T7`/`T8` = `5027005`+`ae57ec2` here); close-out = T10 (blocked).
+
 ---
 
 ## Tasks (ID, S#, route, commit)
@@ -245,8 +286,18 @@ User ask: **"tiene que haber un docs/ file que explique y documente todos los po
 
 **L6** (unavailable dependency): `gentle-ai-explore` failed in the planning session (0 tool calls, model unavailable), so E5 was resolved inline from the VM operator source instead of by a scout. The worktree must retry a scout once and record it here.
 
+**L7** (T1, live evidence, 2026-10-18 — STOP): executed the Fase-0 probes against the live `athanor` cluster (read-only; anonymous probe POST, label/Hubble/secret-key-name reads only; no secret value read). The probes contradict the plan's Evidence for E1/E3/E4/E5/E9/E10: `feat/ntfy` (local `85b04a2`, live `main@8f558e4`) already shipped the SOPS Flux auth, the ntfy auth plane, the VMAlertmanager receiver auth, the symmetric CNP lanes and the ADR-071 acceptance. Only E6 (Flux dedup), D2 (topic rename), T7 (two new docs), the T8 observability-stack extension, T10 and the `TODO.md` closure remain. Full table in `### T1 — Fase 0 live evidence`. T2–T5/T9 must be reconciled to "already shipped, verified live" before re-scoping; no manifest was edited. T1 evidence committed alone as the first work unit.
+
+**L8** (unavailable dependency, retry): the mandated one-time retry of `gentle-ai-explore` in the worktree also failed (`mvecbofo-1-21pg`, "assistant reported an error"). Fallback recorded: T1 evidence was gathered inline with read-only `kubectl`/`git` probes, in task order. The reconciliation comparison against `feat/ntfy` was done inline from local git objects (`git merge-base`, `git cat-file`, `git log c858bcf..feat/ntfy`) — no scout available.
+
+**L9** (user decision + reconciliation, 2026-10-18): user authorized `git fetch forgejo` and chose "fetch + rebase y re-scopear el plan". `forgejo/main` advanced to `8f558e4` (PR #59, `feat/ntfy`); `fix/alerts-pipeline` was rebased onto it (private branch, no upstream; rebase allowed per `docs/conventions/update-strategy.md` rule 4). The plan is re-scoped in `### Reconciliation`: T2–T5/T9 are shipped and verified live; T6, T7, T8-partial, T10 and the `TODO.md` closure remain. S5's per-producer user model was **not** implemented by `feat/ntfy` (single `alerting` user) — left as an explicit T7 decision, not silently redefined.
+
+**L10** (T6, 2026-10-18, commit `59890f1`): Provider address → `athanor-flux`; `flux-info-alerts` deleted with the reason in-file (info severity forwards errors; no non-brittle filter); `NTFY_AUTH_ACCESS` in the SOPS `ntfy-server-auth` Secret renamed from `flux-alerts` to `athanor-flux` via `sops set` (no plaintext printed); README topic references updated. Checks: L1 report-only (only pre-existing findings); L2 `infrastructure/controllers/core` + `apps/observability/ntfy` PASS (sole FAIL `infrastructure/controllers/core/security/cert-manager`, pre-existing and untouched); L3 SOPS-envelope artifacts only (`Secret/ntfy-auth`, `Secret/ntfy-server-auth`) plus pre-existing `agent-observer` ClusterRole; kube-linter signal-only with pre-existing findings; L4 server dry-run of the Provider/Alert file PASS. Differential baseline: every failing validator result also fails on an untouched sibling/overlay, so no regression is attributable to this diff. Live prune of `flux-info-alerts` and end-to-end delivery are deferred to T10 (require merge).
+
+**L11** (T7/T8, 2026-10-18, commits `5027005`, `ae57ec2`): authored `docs/guides/alerts-pipeline.md` (every S6 "why" with `file:line` evidence) and `docs/conventions/ntfy-topics-and-auth.md` (S5 rules; **as-built deviation recorded as debt**: one `alerting` user shared by both producers, phone on admin, not the per-producer model). Indexed both from `docs/guides/README.md`; extended `docs/guides/observability-stack.md` with the Flux lane + `athanor-flux` registry row; fixed the stale `flux-info-alerts` reference in `apps/observability/ntfy/base/networking/cnp.yaml`. Acceptance checks: `rg -c 'tk_' --glob '!*.sops.yaml' --glob '!odd/**'` → 0; `rg 'external-secret-ntfy' infrastructure/` → 0; `rg -c decryption clusters/` → 2 stanzas each in 02/03/05. Validation: L2 PASS 5/5 on `flux-operator/base`, L2 PASS 7/7 on `apps/observability/ntfy`.
+
 ---
 
 ## Next step
 
-Launch the worktree from the recorded `main` HEAD, commit this file first, then execute T1 → T10 in order. Slices A (T2–T4), B (T5–T6), C (T7–T9), close-out (T10 + `TODO.md`). No push, no PR, no merge without an explicit user order.
+**Needs your decision — T10 is blocked.** The remaining work is live end-to-end verification (`flux diff`, reconcile 02→03→05→05-apps, one forced alert per topic, Hubble zero-drop proof, prune of `flux-info-alerts`) plus closing `TODO.md:2`. All of it requires this branch on `main` and a live apply; push, PR and merge are your order to give. The leaked-token rotation (`TODO.md:2`, README Open item 1) is coupled to T10: it cannot be smoke-tested before reconcile. Options: (a) merge/push and let the live checks run, or (b) keep the branch and stop here. No push, no PR, no merge without your explicit order.

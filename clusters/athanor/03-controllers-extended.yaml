@@ -19,6 +19,12 @@ spec:
   wait: true
   timeout: 5m
   path: ./infrastructure/controllers/extended
+  # SOPS decryption (ADR-029/071-A): first SOPS-encrypted manifest lands in
+  # this path at T2b (ntfy-webhook-auth); bounded ntfy-feat amendment 2026-10-16.
+  decryption:
+    provider: sops
+    secretRef:
+      name: sops-age
   dependsOn:
     - name: layer-02-controllers-core
   sourceRef:

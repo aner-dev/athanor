@@ -1,0 +1,89 @@
+#!/usr/bin/env bash
+# ci-logs — fetch logs for a Forgejo Actions job (read-only).
+#
+# Primary: fj-ex (scrapes UI; covers the jobs endpoint where tea 404s — T1/L6).
+# Fallback (list-only): scripts/tea-forgejo.sh (view/logs 404 on jobs endpoint).
+#
+# Usage:
+#   ./scripts/ci-logs.sh [--repo owner/repo] [--latest | --run-id ID]
+#                        [--job-index N] [--step NAME]
+#   ./scripts/ci-logs.sh --dry-run [--repo owner/repo] [--latest]
+#
+# zsh-safe invocation:
+#   ./scripts/ci-logs.sh --repo "forgejo_admin/athanor" --latest --job-index 0 | less
+#
+# Prints log text to stdout; names only, never secret values.
+set -euo pipefail
+
+REPO=""
+RUN_ID=""
+JOB_INDEX=0
+STEP=""
+DRY_RUN=0
+
+usage() {
+  sed -n '2,/^set /p' "$0" | sed 's/^# \{0,1\}//'
+}
+
+derive_repo() {
+  if [ -n "${TEA_FORGEJO_REPO:-}" ]; then
+    printf '%s\n' "$TEA_FORGEJO_REPO"
+    return 0
+  fi
+  git config --get remote.forgejo.url 2>/dev/null | sed -E 's#.*[:/]([^/]+/[^/]+?)(\.git)?$#\1#' || true
+}
+
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --repo) REPO="${2:-}"; shift 2 ;;
+    --run-id) RUN_ID="${2:-}"; shift 2 ;;
+    --latest) shift ;; # default selector; accepted for symmetry with ci-watch
+    --job-index) JOB_INDEX="${2:-0}"; shift 2 ;;
+    --step) STEP="${2:-}"; shift 2 ;;
+    --dry-run) DRY_RUN=1; shift ;;
+    -h|--help) usage; exit 0 ;;
+    *) echo "ci-logs: unknown flag: $1 (see --help)" >&2; exit 2 ;;
+  esac
+done
+
+if [ -z "$REPO" ]; then
+  REPO="$(derive_repo)"
+fi
+if [ -z "$REPO" ]; then
+  echo "ci-logs: no repo: pass --repo owner/repo or set TEA_FORGEJO_REPO" >&2
+  exit 2
+fi
+
+RUN_SELECTOR=()
+if [ -n "$RUN_ID" ]; then
+  RUN_SELECTOR=(--run-id "$RUN_ID")
+else
+  RUN_SELECTOR=(--latest)
+fi
+
+FJ_EX="${FJ_EX_BIN:-fj-ex}"
+FORGEJO_URL="${FORGEJO_URL:-https://forgejo.athanor.local:9443}"
+
+logs_cmd=("$FJ_EX" actions logs job -H "$FORGEJO_URL" --repo "$REPO" "${RUN_SELECTOR[@]}" --job-index "$JOB_INDEX")
+if [ -n "$STEP" ]; then
+  logs_cmd+=(--step "$STEP")
+fi
+
+if [ "$DRY_RUN" -eq 1 ]; then
+  printf 'FORGEJO_URL=%s ' "$FORGEJO_URL"
+  printf '%q ' "${logs_cmd[@]}"
+  printf '\n# fallback (list-only; jobs view/logs 404 — T1/L6): ./scripts/tea-forgejo.sh actions runs list --repo %q\n' "$REPO"
+  exit 0
+fi
+
+if ! command -v "$FJ_EX" >/dev/null 2>&1; then
+  echo "ci-logs: $FJ_EX not found (mise: cargo-install forgejo-cli-ex 0.1.12)" >&2
+  echo "ci-logs: human-gated first step: fj-ex auth login -H $FORGEJO_URL" >&2
+  exit 2
+fi
+
+if ! FORGEJO_URL="$FORGEJO_URL" "${logs_cmd[@]}"; then
+  rc=$?
+  echo "ci-logs: fj-ex failed (rc=$rc); list-only fallback: ./scripts/tea-forgejo.sh actions runs list --repo $REPO" >&2
+  exit "$rc"
+fi

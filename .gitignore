@@ -126,3 +126,10 @@ charts/*.tgz
 .DS_Store
 *.swp
 *.swo
+
+# python bytecode from the stdlib-only verifiers
+__pycache__/
+*.pyc
+
+# Zola local build output (reproducible via Dockerfile RUN ["/zola", "build"])
+src/portfolio-site/public/

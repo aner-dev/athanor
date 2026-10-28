@@ -1,10 +1,18 @@
 name: PR Gate (L2 render + L3 schema)
 
-# All paths — not path-scoped. Scoped-gate doctrine applies:
-# absolute green not required on known-red base, zero NEW failures vs baseline required.
+# All paths — not path-scoped. Scoped-gate doctrine applies: zero NEW failures
+# vs baseline required. The baseline is green as of the known-red closure (#107);
+# the doctrine still bounds this run if the base goes red again.
 on:
   pull_request:
     types: [opened, synchronize, reopened]
+  # Nightly honesty run: feeds ONLY the toolchain-falsification SIGNAL job
+  # (path-gated jobs no-op on PRs that do not touch the guard; the schedule
+  # keeps the probes from rotting on a quiet tree). PR-only jobs
+  # (branch-name, base-integrity) carry `if: github.event_name ==
+  # 'pull_request'` so scheduled runs on main do not fail on empty refs.
+  schedule:
+    - cron: '17 3 * * *'
 
 # Least privilege (onedr0p renovate.yaml discipline): read-only by default;
 # no job below needs write (all push OCI/git writes: none — publish lives
@@ -12,12 +20,23 @@ on:
 permissions:
   contents: read
 
+# Sentinel at WORKFLOW level, not only in step shells. Every `uses:` action is
+# invoked as `node …/dist/index.js`, and `node` is a mise shim in the CI image
+# (/opt/mise/shims precedes /usr/bin). Once checkout has populated the
+# workspace, that shim parses mise.toml, whose TF_VAR template reads the
+# operator's age key unless ATHANOR_CI_GATE=1; the step's own `export` cannot
+# help because it belongs to a different shell. Measured 2026-10-21: every job
+# succeeded and then failed at `Post Checkout` with "failed to parse template"
+# and exit 1. See odd/tasks/ci-checkout-declarative.md (T8, L13).
+env:
+  ATHANOR_CI_GATE: "1"
+
 # Runner: debian-slim (default CI engine per docs/guides/ci-runner-images.md).
 # apps/forgejo-runner/base/helm-release.yaml maps debian-slim to the athanor
 # debian-runner image (node 20 + mise + gate toolchain baked in).
 # Toolchain via mise (docs/conventions/ci-workflow-standard.md): every mise step
-# exports ATHANOR_CI_GATE=1 first (step shells are isolated; the sentinel keeps
-# mise.toml [env] off workstation key material), then `mise trust` once and
+# also exports ATHANOR_CI_GATE=1 first (step shells are isolated; the sentinel
+# keeps mise.toml [env] off workstation key material), then `mise trust` once and
 # `mise install --locked <gate tools>` (scoped list, never bare: bare would also
 # resolve dev-only and baked-global tools). Scripts run via `mise exec --`.
 # No flux diff, no kubeconfig, no cluster access in any job — L6 never runs in CI.
@@ -29,10 +48,14 @@ permissions:
 jobs:
   branch-name:
     name: Branch name (GATE)
+    if: github.event_name == 'pull_request'
     runs-on: debian-slim
+    # ci-scrape-gate-perf T3: every job carries a timeout so the next slow
+    # job arrives pre-partitioned instead of as one opaque duration.
+    timeout-minutes: 5
     steps:
       - name: Checkout base for vocabulary
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        uses: forgejo_admin/athanor/.forgejo/actions/checkout@main # vendored v4.4.0 (11d5960a...)
         with:
           # The vocabulary is read from the BASE ref, never the PR head: a PR
           # must not widen its own gate by amending the table in its diff.
@@ -79,12 +102,71 @@ jobs:
             exit 1
           fi
 
+  base-integrity:
+    name: Base integrity (GATE)
+    if: github.event_name == 'pull_request'
+    runs-on: debian-slim
+    timeout-minutes: 10
+    steps:
+      - name: Checkout PR head with full history
+        uses: forgejo_admin/athanor/.forgejo/actions/checkout@main # vendored v4.4.0 (11d5960a...)
+        with:
+          # Full history, not a shallow clone: their ancestry and tree checks
+          # are only meaningful against real history (ADR-087).
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Resolve base ref
+        id: base
+        run: |
+          # No toolchain, no cluster access — pure bash + git, same as the
+          # branch-name job. Ref var per Gitea docs (github.base_ref context,
+          # GITHUB_BASE_REF env fallback).
+          set -euo pipefail
+          BASE_REF="${{ github.base_ref }}"
+          if [ -z "$BASE_REF" ]; then
+            BASE_REF="${GITHUB_BASE_REF:-}"
+          fi
+          if [ -z "$BASE_REF" ]; then
+            echo "::error::base-integrity: empty base ref (expected github.base_ref on pull_request)."
+            exit 1
+          fi
+          if git rev-parse --verify --quiet "origin/$BASE_REF^{commit}" >/dev/null; then
+            echo "ref=origin/$BASE_REF" >> "$GITHUB_OUTPUT"
+          elif git rev-parse --verify --quiet "$BASE_REF^{commit}" >/dev/null; then
+            echo "ref=$BASE_REF" >> "$GITHUB_OUTPUT"
+          else
+            echo "::error::base-integrity: base ref '$BASE_REF' does not resolve (tried origin/$BASE_REF and $BASE_REF) — refusing to run the gate blind."
+            exit 1
+          fi
+
+      # Two questions, two verdicts (ADR-087): ancestry asks whether the branch
+      # descends from the base (an orphan history cannot be merged at all);
+      # tree-drift asks what the merge would delete. The 2026-10-14 lesson
+      # (ancestry lies after tangles) is why the tree is read too.
+      - name: Ancestry + tree drift (GATE — fail blocks merge)
+        run: |
+          set -euo pipefail
+          echo "::group::base-integrity ancestry+tree-drift"
+          time -p bash scripts/check-base-integrity.sh --base "${{ steps.base.outputs.ref }}" --ancestry --tree-drift
+          echo "::endgroup::"
+
+      # Staleness is a SIGNAL by design: being behind is normal, overlapping
+      # files are the conflict predictor, and neither should fail a PR.
+      - name: Staleness + overlap (SIGNAL — never blocks)
+        continue-on-error: true
+        run: |
+          echo "::group::base-integrity stale"
+          time -p bash scripts/check-base-integrity.sh --base "${{ steps.base.outputs.ref }}" --stale || true
+          echo "::endgroup::"
+
   render:
     name: L2 render (GATE)
     runs-on: debian-slim
+    timeout-minutes: 10
     steps:
       - name: Checkout
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        uses: forgejo_admin/athanor/.forgejo/actions/checkout@main # vendored v4.4.0 (11d5960a...)
         with:
           persist-credentials: false
 
@@ -92,19 +174,42 @@ jobs:
         run: |
           export ATHANOR_CI_GATE=1
           mise trust
-          mise install --locked kustomize kubeconform yamllint kube-linter "github:home-operations/yayamlls@0.3.2" yq jq
+          mise install --locked kustomize kubeconform yamllint kube-linter "github:home-operations/yayamlls@0.3.2" yq jq python
+
+      # The walker's own classification rules, before the walker runs: if a rule
+      # regresses, this names it instead of leaving a confusing gate failure.
+      # Fixtures only, in mktemp dirs; no repo writes.
+      - name: L2 walker classification tests (GATE — fail blocks merge)
+        run: |
+          export ATHANOR_CI_GATE=1
+          echo "::group::test-validate-classification"
+          time -p mise exec -- bash tests/scripts/test-validate-classification.sh
+          echo "::endgroup::"
 
       - name: L2 kustomize build (GATE — fail blocks merge)
         run: |
           export ATHANOR_CI_GATE=1
-          mise exec -- bash scripts/validate-kustomize.sh
+          echo "::group::validate-kustomize"
+          time -p mise exec -- bash scripts/validate-kustomize.sh
+          echo "::endgroup::"
+
+      # Contract gate: offline tooling tests, the in-cluster audit script, the
+      # rendered contract ConfigMap and the repository audit (naming, key form,
+      # stores, reachability). Read-only; no cluster and no secret values.
+      - name: Payload contract (GATE — fail blocks merge)
+        run: |
+          export ATHANOR_CI_GATE=1
+          echo "::group::validate-secrets-contract"
+          time -p mise exec -- bash scripts/validate-secrets-contract.sh
+          echo "::endgroup::"
 
   schema:
     name: L3 schema (GATE)
     runs-on: debian-slim
+    timeout-minutes: 10
     steps:
       - name: Checkout
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        uses: forgejo_admin/athanor/.forgejo/actions/checkout@main # vendored v4.4.0 (11d5960a...)
         with:
           persist-credentials: false
 
@@ -112,19 +217,57 @@ jobs:
         run: |
           export ATHANOR_CI_GATE=1
           mise trust
-          mise install --locked kustomize kubeconform yamllint kube-linter "github:home-operations/yayamlls@0.3.2" yq jq
+          mise install --locked kustomize kubeconform yamllint kube-linter "github:home-operations/yayamlls@0.3.2" yq jq python
+
+      # The envelope-strip rules, including the two negative controls that keep
+      # it from becoming a blanket exclusion. Fixtures only, in mktemp dirs.
+      - name: L3 SOPS strip tests (GATE — fail blocks merge)
+        run: |
+          export ATHANOR_CI_GATE=1
+          echo "::group::test-validate-kubeconform-sops"
+          time -p mise exec -- bash tests/scripts/test-validate-kubeconform-sops.sh
+          echo "::endgroup::"
 
       - name: L3 kubeconform (GATE — fail blocks merge)
         run: |
           export ATHANOR_CI_GATE=1
-          mise exec -- bash scripts/validate-kubeconform.sh
+          echo "::group::validate-kubeconform"
+          time -p mise exec -- bash scripts/validate-kubeconform.sh
+          echo "::endgroup::"
+
+  values-subset:
+    name: app-template values-subset guard (GATE)
+    runs-on: debian-slim
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: forgejo_admin/athanor/.forgejo/actions/checkout@main # vendored v4.4.0 (11d5960a...)
+        with:
+          persist-credentials: false
+
+      - name: Setup mise toolchain
+        run: |
+          export ATHANOR_CI_GATE=1
+          mise trust
+          mise install --locked kustomize kubeconform yamllint kube-linter "github:home-operations/yayamlls@0.3.2" yq jq python
+
+      # stdlib-only scan (scripts/check-values-subset.sh): the chart must
+      # never render CiliumNetworkPolicy objects from values (decision S4,
+      # docs/conventions/app-template-values-subset.md).
+      - name: values-subset guard (GATE — fail blocks merge)
+        run: |
+          export ATHANOR_CI_GATE=1
+          echo "::group::check-values-subset"
+          time -p mise exec -- bash scripts/check-values-subset.sh
+          echo "::endgroup::"
 
   adr-lint:
     name: ADR lint (GATE conditional)
     runs-on: debian-slim
+    timeout-minutes: 10
     steps:
       - name: Checkout
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        uses: forgejo_admin/athanor/.forgejo/actions/checkout@main # vendored v4.4.0 (11d5960a...)
         with:
           fetch-depth: 0
           persist-credentials: false
@@ -133,7 +276,7 @@ jobs:
         run: |
           export ATHANOR_CI_GATE=1
           mise trust
-          mise install --locked kustomize kubeconform yamllint kube-linter "github:home-operations/yayamlls@0.3.2" yq jq
+          mise install --locked kustomize kubeconform yamllint kube-linter "github:home-operations/yayamlls@0.3.2" yq jq python
 
       - name: Detect docs/adr changes
         id: adr_changed
@@ -147,15 +290,22 @@ jobs:
       - name: check-adr (GATE when docs/adr changed)
         if: steps.adr_changed.outputs.changed == 'true'
         run: |
+          # --base turns on check 7 (base collision): a self-consistent branch
+          # tree is not enough when the base already allocated the number
+          # (2026-10-19: 085 twice, then 086). Same origin/main the detection
+          # step above diffs against.
           export ATHANOR_CI_GATE=1
-          mise exec -- bash scripts/check-adr.sh
+          echo "::group::check-adr"
+          time -p mise exec -- bash scripts/check-adr.sh --base origin/main
+          echo "::endgroup::"
 
   lint-signal:
     name: Lint signal (SIGNAL — never blocks)
     runs-on: debian-slim
+    timeout-minutes: 10
     steps:
       - name: Checkout
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        uses: forgejo_admin/athanor/.forgejo/actions/checkout@main # vendored v4.4.0 (11d5960a...)
         with:
           persist-credentials: false
 
@@ -163,26 +313,31 @@ jobs:
         run: |
           export ATHANOR_CI_GATE=1
           mise trust
-          mise install --locked kustomize kubeconform yamllint kube-linter "github:home-operations/yayamlls@0.3.2" yq jq
+          mise install --locked kustomize kubeconform yamllint kube-linter "github:home-operations/yayamlls@0.3.2" yq jq python
 
       - name: yamllint + yayamlls (SIGNAL)
         continue-on-error: true
         run: |
           export ATHANOR_CI_GATE=1
-          mise exec -- bash scripts/validate-yaml.sh || true
+          echo "::group::validate-yaml"
+          time -p mise exec -- bash scripts/validate-yaml.sh || true
+          echo "::endgroup::"
 
       - name: kube-linter (SIGNAL)
         continue-on-error: true
         run: |
           export ATHANOR_CI_GATE=1
-          mise exec -- bash scripts/validate-kubelinter.sh || true
+          echo "::group::validate-kubelinter"
+          time -p mise exec -- bash scripts/validate-kubelinter.sh || true
+          echo "::endgroup::"
 
   schema-coverage:
     name: Schema coverage (SIGNAL — never blocks)
     runs-on: debian-slim
+    timeout-minutes: 10
     steps:
       - name: Checkout
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        uses: forgejo_admin/athanor/.forgejo/actions/checkout@main # vendored v4.4.0 (11d5960a...)
         with:
           persist-credentials: false
 
@@ -190,7 +345,7 @@ jobs:
         run: |
           export ATHANOR_CI_GATE=1
           mise trust
-          mise install --locked kustomize kubeconform yamllint kube-linter "github:home-operations/yayamlls@0.3.2" yq jq
+          mise install --locked kustomize kubeconform yamllint kube-linter "github:home-operations/yayamlls@0.3.2" yq jq python
 
       # Event-driven D2: fails VISIBLY when a rendered kind has no vendored
       # schema (staleness can no longer hide in remote-fallback). continue-on-error
@@ -200,4 +355,161 @@ jobs:
         continue-on-error: true
         run: |
           export ATHANOR_CI_GATE=1
-          mise exec -- bash scripts/check-schema-coverage.sh || true
+          echo "::group::check-schema-coverage"
+          time -p mise exec -- bash scripts/check-schema-coverage.sh || true
+          echo "::endgroup::"
+
+  rule-contract:
+    name: Rule contract (GATE)
+    runs-on: debian-slim
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: forgejo_admin/athanor/.forgejo/actions/checkout@main # vendored v4.4.0 (11d5960a...)
+        with:
+          persist-credentials: false
+
+      - name: Setup mise toolchain
+        run: |
+          export ATHANOR_CI_GATE=1
+          mise trust
+          mise install --locked kustomize kubeconform yamllint kube-linter "github:home-operations/yayamlls@0.3.2" yq jq python
+
+      # The alerting contract, enforced statically (no cluster, no kubeconfig —
+      # L6 never runs in CI): absence semantics on every alert rule, the closed
+      # alertgroup enum, unique alert names, and the inventory's down-rule
+      # coverage. Doctrine: zero NEW findings vs tests/observability/rule-baseline.yaml,
+      # and a STALE baseline entry fails too, so the baseline cannot rot.
+      #
+      # `python` is in the install list because vmrules.py is python3 stdlib
+      # only and check-vmrules.sh preflights it; every other job's setup step
+      # installs it for the same reason.
+      - name: Alert-rule contract (GATE — fail blocks merge)
+        run: |
+          export ATHANOR_CI_GATE=1
+          echo "::group::check-vmrules"
+          time -p mise exec -- bash scripts/check-vmrules.sh
+          echo "::endgroup::"
+
+  scrape-contract:
+    name: Scrape contract (GATE)
+    runs-on: debian-slim
+    # Slim GATE (ci-scrape-gate-perf T1): image-tools + parity + scrape-label
+    # + wiring ≈ 75s measured (task 1739 baseline: 53s + 17s + <1s + <1s).
+    # The ~6min blindspot falsification probes moved to the
+    # toolchain-falsification SIGNAL job below — they prove the guard's
+    # honesty, not the PR's correctness, so they must never block a merge.
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: forgejo_admin/athanor/.forgejo/actions/checkout@main # vendored v4.4.0 (11d5960a...)
+        with:
+          persist-credentials: false
+
+      - name: Setup mise toolchain
+        run: |
+          export ATHANOR_CI_GATE=1
+          mise trust
+          mise install --locked kustomize kubeconform yamllint kube-linter "github:home-operations/yayamlls@0.3.2" yq jq python
+
+      # PROMOTED to a GATE here, which is the condition PR-1d wrote at this spot.
+      # The checker had NO baseline mechanism — only the UNKNOWN allowlist, which
+      # by design cannot absorb a repo-owned defect — and it was red on `main`
+      # for `victoriametrics-probe`: a selector resolving zero targets because no
+      # Service carried the probe lane label. That was T3.6, and this slice fixes
+      # it, so the checker exits 0 on the branch and may now block.
+      - name: Scrape-label contract (GATE — fail blocks merge)
+        run: |
+          export ATHANOR_CI_GATE=1
+          echo "::group::check-scrape-labels"
+          time -p mise exec -- bash scripts/check-scrape-labels.sh
+          echo "::endgroup::"
+
+      # This job is the guard's home for two reasons: it is where the defect the
+      # guard prevents actually landed (the checker called `rg`, the image does
+      # not have it, and `2>/dev/null` turned that into a content-looking
+      # failure), and it already installs python3, which the guard needs because
+      # one of the checkers it exercises is this job's own.
+      - name: Gate toolchain policy (GATE — fail blocks merge)
+        run: |
+          export ATHANOR_CI_GATE=1
+          echo "::group::test-gates-image-tools"
+          time -p mise exec -- bash tests/scripts/test-gates-image-tools.sh
+          echo "::endgroup::"
+          # Parity probe: pins the rg→find|grep migration contract (verdict
+          # parity, scan scope, two declared divergences). Fast (~17s) and
+          # PR-relevant, so it stays in the GATE. The blindspot falsification
+          # probes (~6min) live in the toolchain-falsification SIGNAL job.
+          echo "::group::test-gate-tool-parity"
+          time -p mise exec -- bash tests/scripts/test-gate-tool-parity.sh
+          echo "::endgroup::"
+
+      # The static scrape gate scans the repo; it cannot see whether an object
+      # ever reaches the cluster. These two are cluster-free and close that gap:
+      # one asserts every repo-owned inventory entry exists, is reachable from a
+      # reconciled root, and names the object it promises (five objects were
+      # dormant when T3.8's live proof ran); the other pins the self-scrape
+      # suppression that the `*-self` exceptions document.
+      - name: Scrape coverage wiring (GATE — fail blocks merge)
+        run: |
+          export ATHANOR_CI_GATE=1
+          echo "::group::expected-targets-wiring"
+          time -p mise exec -- python3 tests/observability/test_expected_targets_wiring.py
+          echo "::endgroup::"
+          echo "::group::self-scrape-disabled"
+          time -p mise exec -- python3 tests/observability/test_self_scrape_disabled.py
+          echo "::endgroup::"
+
+  toolchain-falsification:
+    name: Toolchain falsification (SIGNAL — never blocks)
+    runs-on: debian-slim
+    # The ~6min blindspot probes evicted from the scrape-contract GATE (T1).
+    # A guard that only ever passes is untested; these probes re-introduce
+    # each known blind spot and fail if the guard stops catching it.
+    # SIGNAL by design: guard honesty, not PR correctness.
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: forgejo_admin/athanor/.forgejo/actions/checkout@main # vendored v4.4.0 (11d5960a...)
+        with:
+          # Full history: the path-gate below diffs origin/<base>...HEAD,
+          # which is meaningless on a shallow clone (ADR-087).
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Setup mise toolchain
+        run: |
+          export ATHANOR_CI_GATE=1
+          mise trust
+          mise install --locked kustomize kubeconform yamllint kube-linter "github:home-operations/yayamlls@0.3.2" yq jq python
+
+      # Path gate (same detect-then-if pattern as adr-lint): the probes only
+      # mean something when the guard or its scope inputs changed. Scheduled
+      # (nightly) runs always execute. Fail-open: if the diff itself errors,
+      # run the probes — a wasted 6min beats a silently untested guard.
+      - name: Detect guard-relevant changes
+        id: fals_changed
+        run: |
+          set -euo pipefail
+          if [ "${{ github.event_name }}" = "schedule" ]; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          BASE="${{ github.base_ref }}"
+          if [ -z "$BASE" ]; then BASE="main"; fi
+          OUT="$(git diff --name-only "origin/$BASE...HEAD" -- scripts/check-*.sh 'tests/scripts/test-gates*.sh' 'tests/scripts/test-gate-*.sh' scripts/scrape_bindings.py .ignore .forgejo/workflows/pr-gate.yaml 2>&1)" \
+            || { echo "changed=true" >> "$GITHUB_OUTPUT"; echo "diff failed, running probes (fail-open)"; exit 0; }
+          if printf '%s' "$OUT" | grep -q .; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Blindspot falsification probes (SIGNAL)
+        if: steps.fals_changed.outputs.changed == 'true'
+        continue-on-error: true
+        run: |
+          export ATHANOR_CI_GATE=1
+          echo "::group::test-gates-image-tools-blindspots"
+          time -p mise exec -- bash tests/scripts/test-gates-image-tools-blindspots.sh
+          echo "::endgroup::"

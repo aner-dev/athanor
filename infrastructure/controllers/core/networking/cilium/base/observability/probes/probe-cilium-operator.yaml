@@ -7,6 +7,7 @@ metadata:
   labels:
     app.kubernetes.io/name: cilium-operator
     athanor.io/role: networking
+    athanor.io/probe: blackbox
 spec:
   jobName: "blackbox-cilium-operator"
   module: http_2xx

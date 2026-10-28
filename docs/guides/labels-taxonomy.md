@@ -7,7 +7,7 @@ bash scripts/check-label-taxonomy.sh   # closed world + consumers + retired + na
 bash scripts/check-adr.sh              # still PASS 6/6
 ```
 
-Companions: [namespace-label-contract.md](namespace-label-contract.md) (which labels may sit on a Namespace), ADR-061 (WHEN to use short vs long peer selectors), ADR-063 (scrape kind lanes + probe lane — not re-litigated here).
+Companions: [namespace-label-contract.md](namespace-label-contract.md) (which labels may sit on a Namespace), ADR-061 (WHEN to use short vs long peer selectors), ADR-063 (scrape kind lanes + probe lane — not re-litigated here), [scrape-contract.md](../conventions/scrape-contract.md) (the INNER layer of a scrape: workload → Service → selector → port name, the chart-port-name-wins rule, and the OK/FAIL/UNKNOWN/N/A verdict vocabulary).
 
 ## 1. What changed since v3.3
 
@@ -99,7 +99,7 @@ A namespace carrying `metrics-scrape: "true"` is reachable; an object carrying `
 The contract enum wins: `athanor.io/network-zone ∈ {apps, infra, storage, observability}`. v3.3's `edge/infra/observability/workloads` described an older intent; live `namespace.yaml` files declare `apps` (5), `infra` (18), `storage` (1).
 
 Known anomaly (CLOSED 2026-10-06): exactly ONE namespace declares `observability`
-(`infrastructure/configs/observability/grafana/base/namespace.yaml:7`). Verdict: keep the Grafana
+(`apps/observability/grafana/base/namespace.yaml:7`). Verdict: keep the Grafana
 label; infra-zone exporters (`victoriametrics`/`blackbox-exporter`/`node-exporter`) are scraped via
 `metrics-scrape` + `scrape-target`, not via zone — no relabeling (contract §7).
 

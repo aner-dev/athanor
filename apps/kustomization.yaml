@@ -17,6 +17,7 @@ resources:
   # values had drifted, so git never reached the cluster (RUN-1 in
   # odd/tasks/fix-gateway-403.md).
   - ./forgejo-runner/production/
+  - ./portfolio-site/production/ # T4: first external exposure (digest pinned 2026-10-26)
 
   # --- NOT ADOPTED (uncomment when ready) ---
   # Passthroughs (uncommenting deploys base content):
@@ -24,11 +25,14 @@ resources:
   # - ./coder/production/ # currently a not-adopted stub (resources: [])
   # - ./headscale/production/
   # - ./linkding/production/
-  # - ./observability/ntfy/production/
+  - ./observability/ntfy/production/
+  - ./ddns-updater/production/ # T1(d): portfolio A-record drift updater (CronJob, no ingress)
   # Stub (renders empty):
   # - ./quartz-website/production/ # not-adopted stub (resources: [])
-  # No production overlay yet (base only — do NOT point at base/ here):
-  # - ./observability/grafana/production/ # TODO: create overlay when adopted
+  - ./observability/grafana/production/
+  - ./observability/victorialogs/production/ # feat/victorialogs T5: single-node log engine (VL 0.13.9)
+  - ./observability/otel-collector/production/ # feat/victorialogs T5: agent DaemonSet (filelog->VL, OTLP->vmsingle)
+  - ./observability/victoriatraces/production/ # feat/victoriatraces: single-node trace engine (VT 0.1.12)
   # Empty dirs, no manifests at all:
   # - ./kubeshark/production/ # TODO: empty dir, nothing to reference
   # - ./n8n/production/ # TODO: empty dir, nothing to reference

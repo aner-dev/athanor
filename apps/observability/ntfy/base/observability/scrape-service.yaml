@@ -15,6 +15,12 @@ spec:
       interval: 30s
       scrapeTimeout: 10s
       honorLabels: true
+      # No Authorization on purpose: ntfy exposes `/metrics` anonymously even
+      # under `auth-default-access: deny-all` (live-proven 2026-10-19: an
+      # anonymous GET returns 200, while an unknown Bearer returns 401). The
+      # previous `metrics-bearer-token` was a stale credential that turned the
+      # scrape into a 401; it was removed with the T10.0 rotation. Access is
+      # still constrained by the Cilium ingress lanes, not by this header.
       relabelConfigs:
         - targetLabel: job
           replacement: ntfy

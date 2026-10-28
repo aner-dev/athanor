@@ -47,17 +47,17 @@ spec:
                 - name: AWS_ACCESS_KEY_ID
                   valueFrom:
                     secretKeyRef:
-                      name: rustfs-credentials
+                      name: rustfs-secrets
                       key: access-key
                 - name: AWS_SECRET_ACCESS_KEY
                   valueFrom:
                     secretKeyRef:
-                      name: rustfs-credentials
+                      name: rustfs-secrets
                       key: secret-key
               command: ["/bin/sh", "-c"]
               args:
                 - >
-                  aws s3 cp /share/openbao-$(date +%F).snap s3://athanor-backups/openbao/openbao-$(date +%F).snap --endpoint-url http://rustfs.storage.svc.cluster.local:9000
+                  aws s3 cp /share/openbao-$(date +%F).snap s3://athanor-backups/openbao/openbao-$(date +%F).snap --endpoint-url http://rustfs.rustfs.svc.cluster.local:9000
               volumeMounts:
                 - name: snapshot-share
                   mountPath: /share

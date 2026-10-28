@@ -1,0 +1,49 @@
+# infrastructure/controllers/extended/observability/kube-state-metrics/base/networking/cnp.yaml
+#
+# kube-state-metrics network contract.
+#
+# KSM's whole job is watching the API server, so its egress is one
+# destination. Its ingress is the kubelet's probes plus the VMAgent scrape.
+#
+# The scrape ingress is NOT duplicated here on purpose: the namespace
+# carries athanor.io/metrics-scrape=true, and the clusterwide
+# ccnp-metrics-target-ingress already opens vmagent -> any port in a
+# metrics-scrape namespace. A per-workload scrape lane on top of that would
+# be a second owner for the same decision (and the repo's dedup rule allows
+# exactly one).
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: cnp-kube-state-metrics
+  namespace: kube-state-metrics
+  labels:
+    app.kubernetes.io/component: "security-policy"
+    athanor.io/network-zone: "infra"
+spec:
+  description: "KSM reads the API server and serves the kubelet probes; the VMAgent scrape rides the namespace gate."
+
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: "kube-state-metrics"
+
+  ingress:
+    # 1. Kubelet liveness/readiness probes on /healthz (the chart's own
+    #    probes, on the Service port 8080).
+    - fromEntities:
+        - host
+        - health
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
+
+  egress:
+    # 1. The API server - KSM's only reason to exist.
+    - toEntities:
+        - kube-apiserver
+      toPorts:
+        - ports:
+            - port: "6443"
+              protocol: TCP
+            - port: "443"
+              protocol: TCP

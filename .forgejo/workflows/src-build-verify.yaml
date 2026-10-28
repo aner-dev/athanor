@@ -80,8 +80,11 @@ jobs:
           STATIC_PODMAN="${STATIC_ROOT}/podman"
           HELPER_DIR=/tmp/podman-helpers
           mkdir -p "$HELPER_DIR"
-          ln -sf "${STATIC_ROOT}/crun" "${HELPER_DIR}/crun"
-          ln -sf "${STATIC_ROOT}/runc" "${HELPER_DIR}/runc"
+          # Network helpers + monitor resolve via containers.conf below.
+          # OCI runtimes resolve via $PATH (not the helper dir): link the
+          # bundle's pair into /usr/local/bin (jobs run as root).
+          ln -sf "${STATIC_ROOT}/crun" /usr/local/bin/crun
+          ln -sf "${STATIC_ROOT}/runc" /usr/local/bin/runc
           ln -sf "$(mise where github:containers/conmon-rs@1.2.1)/conmonrs.amd64" "${HELPER_DIR}/conmon"
           ln -sf "$(mise where github:containers/netavark@2.1.0)/netavark" "${HELPER_DIR}/netavark"
           ln -sf "$(mise where github:containers/aardvark-dns@2.1.0)/aardvark-dns" "${HELPER_DIR}/aardvark-dns"

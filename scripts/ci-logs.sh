@@ -5,7 +5,7 @@
 # Fallback (list-only): scripts/tea-forgejo.sh (view/logs 404 on jobs endpoint).
 #
 # Usage:
-#   ./scripts/ci-logs.sh [--repo owner/repo] [--latest | --run-id ID]
+#   ./scripts/ci-logs.sh [--repo owner/repo] [--latest | --run-index INDEX]
 #                        [--job-index N] [--step NAME]
 #   ./scripts/ci-logs.sh --dry-run [--repo owner/repo] [--latest]
 #
@@ -16,7 +16,7 @@
 set -euo pipefail
 
 REPO=""
-RUN_ID=""
+RUN_INDEX=""
 JOB_INDEX=0
 STEP=""
 DRY_RUN=0
@@ -36,7 +36,7 @@ derive_repo() {
 while [ $# -gt 0 ]; do
   case "$1" in
     --repo) REPO="${2:-}"; shift 2 ;;
-    --run-id) RUN_ID="${2:-}"; shift 2 ;;
+    --run-index) RUN_INDEX="${2:-}"; shift 2 ;;
     --latest) shift ;; # default selector; accepted for symmetry with ci-watch
     --job-index) JOB_INDEX="${2:-0}"; shift 2 ;;
     --step) STEP="${2:-}"; shift 2 ;;
@@ -55,14 +55,14 @@ if [ -z "$REPO" ]; then
 fi
 
 RUN_SELECTOR=()
-if [ -n "$RUN_ID" ]; then
-  RUN_SELECTOR=(--run-id "$RUN_ID")
+if [ -n "$RUN_INDEX" ]; then
+  RUN_SELECTOR=(--run-index "$RUN_INDEX")
 else
   RUN_SELECTOR=(--latest)
 fi
 
 FJ_EX="${FJ_EX_BIN:-fj-ex}"
-FORGEJO_URL="${FORGEJO_URL:-https://forgejo.athanor.local:9443}"
+FORGEJO_URL="${FORGEJO_URL:-https://forgejo.athanor.local}"
 
 logs_cmd=("$FJ_EX" actions logs job -H "$FORGEJO_URL" --repo "$REPO" "${RUN_SELECTOR[@]}" --job-index "$JOB_INDEX")
 if [ -n "$STEP" ]; then

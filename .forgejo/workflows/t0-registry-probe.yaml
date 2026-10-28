@@ -112,6 +112,7 @@ jobs:
         run: |
           export ATHANOR_CI_GATE=1
           SHA_TAG="t0-$(git rev-parse --short HEAD)"
+          mkdir -p /tmp/probe-out
           mise exec -- flux pull artifact "oci://registry.athanor.local/athanor/pipeline-probe:${SHA_TAG}" \
             --output /tmp/probe-out \
             --creds "$REGISTRY_USER:$REGISTRY_TOKEN"
@@ -120,8 +121,12 @@ jobs:
       - name: Delete scratch tag (best-effort cleanup)
         run: |
           SHA_TAG="t0-$(git rev-parse --short HEAD)"
-          curl -sS -X DELETE \
-            -H "Authorization: token $REGISTRY_TOKEN" \
-            "https://forgejo.athanor.local/api/v1/packages/athanor/container/pipeline-probe/${SHA_TAG}" \
-            && echo "deleted ${SHA_TAG}" \
-            || echo "WARN: scratch tag ${SHA_TAG} left for owner UI delete (one tiny manifest, zero operational impact)"
+          delete_tag() {
+            curl -sS -X DELETE \
+              -H "Authorization: token $REGISTRY_TOKEN" \
+              "https://forgejo.athanor.local/api/v1/packages/athanor/container/pipeline-probe/${1}" \
+              && echo "deleted ${1}" \
+              || echo "WARN: scratch tag ${1} left for owner UI delete (one tiny manifest, zero operational impact)"
+          }
+          delete_tag "t0-2098c28" # one-time: first-attempt leftover (pull-step bug, fixed above)
+          delete_tag "$SHA_TAG"

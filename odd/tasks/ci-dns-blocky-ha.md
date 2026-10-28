@@ -53,3 +53,7 @@ Quad9 (que responde NXDOMAIN para `*.athanor.local`) = muerte en ~1 s.
 - L1 — Operador, verbatim: "no seria config de cilium quizas? y con este
   contexto que tenes, no podes hacer el circuito operativo para averiguar y
   fixearlo? quiero fixear CI al 100% en este worktree".
+- L2 — Docs completadas pre-merge (orden operador): ADR-102 + INDEX (check-adr
+  PASS 99 rows), runbook §10 + checklist, 2 TILs (Quad9-poison + Blocky-HA-
+  por-CI) + índice README al día. Formato verificado contra ADR-053 (Status
+  Proposed) y contrato TIL (fecha/H1/tres secciones).

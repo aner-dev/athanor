@@ -57,3 +57,10 @@ Quad9 (que responde NXDOMAIN para `*.athanor.local`) = muerte en ~1 s.
   PASS 99 rows), runbook §10 + checklist, 2 TILs (Quad9-poison + Blocky-HA-
   por-CI) + índice README al día. Formato verificado contra ADR-053 (Status
   Proposed) y contrato TIL (fecha/H1/tres secciones).
+- L3 — Run 315 (SHA cf1fd060, 18:29–18:32): 8/11 muertes capa-A; attempt-1
+  recuperó 6; jobs 7 (SIGNAL) y 8 (rule-contract GATE) muertos 3/3 con firma
+  idéntica → STOP (presupuesto 2/2 agotado, sin 3er intento). Racha 18:29–
+  18:32 sugiere burst, causa no determinada: Blocky pod estable (restart hace
+  7 h, sin eventos). PR #188-mergeado + #189 con 9/9 GATEs en 310/311/312/313
+  salvo este round. Falta: orden del operador para ronda nueva (close+reopen)
+  o merge con GATE rojo (no recomendado).

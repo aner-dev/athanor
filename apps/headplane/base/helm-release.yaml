@@ -11,28 +11,38 @@ spec:
     name: app-template
     namespace: flux-system
 
-  # CRD policy: Class 3 (verified-absent) per ADR-066 — app-template 3.7.3
-  # ships no CRDs (chart tarball has no crds/ directory; templates/ is a
-  # single common.yaml). install/upgrade crds keys deliberately omitted.
+  # CRD policy: install/upgrade crds keys deliberately omitted (same as sibling
+  # workloads — app-template ships no crds/ directory; templates/ is a single
+  # common.yaml). Class 3 (verified-absent) per ADR-066.
 
-  # -- Helm Values (app-template 3.7.3) --
+  # -- Helm Values (app-template 5.3.0, live OCIRepository) --
   values:
     controllers:
       headplane:
         type: deployment
         replicas: 1
+        # ADR-085 mechanism A (chart >= 5.3.0): pin the chart-derived
+        # app.kubernetes.io/name to the semantic app name. Without this, pods
+        # carry <namespace>-<release> and the CNP endpointSelector below
+        # matches nothing (silent failure). Branch B (global.nameOverride)
+        # would also hold but A is the target mechanism for new workloads.
+        extraSelectorLabels:
+          app.kubernetes.io/name: "headplane"
         annotations:
           reloader.stakater.com/auto: "true"
         containers:
           app:
             image:
               repository: ghcr.io/tale/headplane
-              tag: "0.7.0"
-              # Resolved digest (verified live against GHCR):
-              # sha256:7bd6523a14567a43eb4ffa1e95e3d95456b8539c9d081757df3f228b9e836fb5
-              # app-template 3.7.3 values.schema.json defines NO image.digest
-              # key (additionalProperties: false), so the digest is recorded
-              # here, not pinned in values. Requires headscale >= 0.27.
+              tag: "0.8.2"
+              # Resolved digest (crane-verified 2026-10-28):
+              # sha256:b053a0a6699d0a67be3f0d9bae8e7dbe35ed67ae8448412adcbad7ea49866faa
+              # app-template values.schema.json defines NO image.digest
+              # key (additionalProperties: false — same bound as the 3.7.3
+              # deviation record; siblings atuin/linkding/forgejo-runner are
+              # tag-only too), so the digest is recorded here, not pinned in
+              # values. Requires headscale >= 0.27 (live v0.29.4). Re-pin
+              # digest-in-values if a future app-template adds an image digest key.
             probes:
               liveness:
                 enabled: true

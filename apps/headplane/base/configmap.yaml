@@ -18,3 +18,9 @@ data:
       # /etc/headplane/cookie. Dual-mode rule: cookie_secret_path only,
       # never alongside a direct cookie_secret value.
       cookie_secret_path: /etc/headplane/cookie/cookie_secret
+    # Explicitly off (default): the agent auto-generates ephemeral pre-auth
+    # keys and only enriches node display data — revisit after the console
+    # itself is proven.
+    integration:
+      agent:
+        enabled: false

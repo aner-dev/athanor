@@ -2,7 +2,7 @@ apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
   - helm-release.yaml
-  - repository-oci.yaml
+  - repository-fallback-helm.yaml
   - namespace.yaml
   - networking # Gateway API / HTTPRoutes (Application Developer Persona)
   - security # CiliumNetworkPolicies (Security Admin Persona)

@@ -10,7 +10,7 @@
 
 ## Context
 
-Metrics are settled: VictoriaMetrics single-node pipeline (vmagent -> vmsingle -> vmalert -> vmalertmanager -> ntfy) is deployed and documented in `docs/guides/observability-stack.md`. Logs and traces are greenfield — zero engine deployed. Grafana is not deployed (`grafana.enabled: false` in the operator HelmRelease, only the `VMUser` datasource prepared in `infrastructure/configs/observability/grafana/`).
+Metrics are settled: VictoriaMetrics single-node pipeline (vmagent -> vmsingle -> vmalert -> vmalertmanager -> ntfy) is deployed and documented in `docs/guides/observability-stack.md`. Logs and traces are greenfield — zero engine deployed. Grafana is not deployed (`grafana.enabled: false` in the operator HelmRelease, only the `VMUser` datasource prepared in `apps/observability/grafana/`).
 
 Three candidates were evaluated for logs (Loki, Quickwit, GreptimeDB) and two for visualization (Grafana, Perses). The forcing functions are single-node constraints (one host, Longhorn fragility, ~20Gi metrics volume, RustFS S3 available as backup target not primary store), Flux GitOps operability (mature Helm chart, declarative dashboards, minimal CRD churn), and hiring signal for a first junior DevOps role (reviewers expect Loki + Grafana on a CV).
 

@@ -1,0 +1,566 @@
+#!/usr/bin/env bash
+#MISE description="Audit the payload contract against rendered manifests and OpenBao (read-only; names only)"
+#
+# Compares contract shape, rendered ExternalSecrets/SecretStores and, with
+# `--live`, the declared KV property names. It never reads a value into output.
+
+set -euo pipefail
+
+CONTRACT="secrets/contract.yaml"
+ALLOWLIST=""
+MANIFESTS=()
+ROOT=""
+LIVE=0
+
+usage() {
+  cat <<'EOF'
+usage: bao-audit [--contract FILE] [--allowlist FILE] [--manifests FILE]... [--root DIR] [--live]
+
+  --contract FILE    payload contract (default: secrets/contract.yaml)
+  --allowlist FILE   contract allowlist (default: contract-allowlist.yaml next to the contract)
+  --manifests FILE   rendered or raw YAML to inspect (repeatable)
+  --root DIR         scan a tree for ExternalSecret and SecretStore manifests
+  --live             also compare declared properties with the live KV record
+EOF
+}
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --contract)
+      [[ $# -ge 2 ]] || { echo "ERROR usage: --contract needs a value" >&2; exit 2; }
+      CONTRACT="$2"
+      shift 2
+      ;;
+    --allowlist)
+      [[ $# -ge 2 ]] || { echo "ERROR usage: --allowlist needs a value" >&2; exit 2; }
+      ALLOWLIST="$2"
+      shift 2
+      ;;
+    --manifests)
+      [[ $# -ge 2 ]] || { echo "ERROR usage: --manifests needs a value" >&2; exit 2; }
+      MANIFESTS+=("$2")
+      shift 2
+      ;;
+    --root)
+      [[ $# -ge 2 ]] || { echo "ERROR usage: --root needs a value" >&2; exit 2; }
+      ROOT="$2"
+      shift 2
+      ;;
+    --live)
+      LIVE=1
+      shift
+      ;;
+    -h|--help)
+      usage
+      exit 0
+      ;;
+    *)
+      echo "ERROR usage: unknown argument: $1" >&2
+      usage >&2
+      exit 2
+      ;;
+  esac
+done
+
+# The allowlist lives next to the contract: `secrets/contract.yaml` pairs with
+# `secrets/contract-allowlist.yaml`.
+if [[ -z "${ALLOWLIST}" ]]; then
+  ALLOWLIST="$(dirname "${CONTRACT}")/contract-allowlist.yaml"
+fi
+
+errors=0
+warnings=0
+
+error() { printf 'ERROR %s: %s\n' "$1" "$2"; errors=$((errors + 1)); }
+warn() { printf 'WARN %s: %s\n' "$1" "$2"; warnings=$((warnings + 1)); }
+info() { printf 'INFO %s: %s\n' "$1" "$2"; }
+
+[[ -f "${CONTRACT}" ]] || { echo "ERROR contract-schema: not found: ${CONTRACT}" >&2; exit 1; }
+contract_json="$(yq -o=json '.' "${CONTRACT}" 2>/dev/null)" \
+  || { echo "ERROR contract-schema: cannot parse ${CONTRACT}" >&2; exit 1; }
+
+###############################################################################
+# Contract
+###############################################################################
+
+if [[ "$(jq -r '.kind // empty' <<<"${contract_json}")" != "SecretPayloadContract" ]]; then
+  error contract-schema "${CONTRACT} is not a SecretPayloadContract"
+fi
+
+mount="$(jq -r '.spec.store.mount // empty' <<<"${contract_json}")"
+[[ -n "${mount}" ]] || error contract-schema "spec.store.mount is required"
+[[ "$(jq -r '.spec.store.name // empty' <<<"${contract_json}")" != "" ]] \
+  || error contract-schema "spec.store.name is required"
+[[ "$(jq -r '.spec.store.kind // empty' <<<"${contract_json}")" != "" ]] \
+  || error contract-schema "spec.store.kind is required"
+
+vocabulary="$(jq -r '.spec.responsibilityVocabulary // [] | .[]' <<<"${contract_json}" | paste -sd' ' -)"
+[[ -n "${vocabulary}" ]] || error contract-schema "responsibilityVocabulary is empty"
+
+if [[ "$(jq -r '.spec.payloads // [] | length' <<<"${contract_json}")" -eq 0 ]]; then
+  error contract-schema "no payloads declared"
+fi
+
+declare -A payload_path=()
+declare -A payload_props=()
+declare -A payload_keymap=()
+declare -a payload_ids=()
+declare -a contract_paths=()
+
+while IFS='|' read -r namespace path responsibility secret_name keypairs properties; do
+  [[ -n "${namespace}" ]] || { error contract-schema "payload with no namespace"; continue; }
+  [[ -n "${path}" ]] || { error contract-schema "${namespace}: payload with no path"; continue; }
+  [[ -n "${responsibility}" ]] || error contract-schema "${path}: payload with no responsibility"
+  [[ -n "${secret_name}" ]] || error contract-schema "${path}: target.secretName is required"
+  [[ -n "${keypairs}" ]] || error contract-schema "${path}: target.keys is empty"
+  [[ -n "${properties}" ]] || error contract-schema "${path}: properties is empty"
+
+  id="${namespace}/${secret_name}"
+  if [[ -n "${payload_path[${id}]:-}" ]]; then
+    error contract-schema "duplicate target ${id}; one payload per Secret"
+  fi
+  payload_path["${id}"]="${path}"
+  payload_props["${id}"]="${properties}"
+  payload_keymap["${id}"]="${keypairs}"
+  payload_ids+=("${id}")
+  contract_paths+=("${path}")
+
+  if [[ "${path}" != k8s/* ]]; then
+    error key-form "${path}: contract path must be mount-relative k8s/<ns>/<app>"
+  fi
+
+  case " ${vocabulary} " in
+    *" ${responsibility} "*) ;;
+    *) error naming-vocabulary "${path}: responsibility '${responsibility}' is outside the vocabulary" ;;
+  esac
+
+  app="${secret_name%-${responsibility}}"
+  if [[ "${secret_name}" != *"-${responsibility}" || -z "${app}" || "${app}" == "${secret_name}" ]]; then
+    error naming-vocabulary "${path}: target ${secret_name} must be <app>-${responsibility}"
+  fi
+
+  while IFS= read -r property; do
+    [[ -n "${property}" ]] || continue
+    if [[ ! "${property}" =~ ^[a-z][a-z0-9_]*$ ]]; then
+      error property-case "${path}.${property}: contract properties must be snake_case"
+    fi
+  done <<<"$(printf '%s' "${properties}" | tr ',' '\n')"
+done < <(jq -r '
+  .spec.payloads[]?
+  | [
+      .namespace,
+      .path,
+      .responsibility,
+      .target.secretName,
+      (.target.keys // {} | to_entries | map(.key + "=" + .value) | join(",")),
+      ([.properties[]? | .name] | join(","))
+    ]
+  | join("|")
+' <<<"${contract_json}")
+
+# Rotation coverage.
+while IFS='|' read -r path name rotation_class rotation_owner; do
+  [[ -n "${path}" ]] || continue
+  if [[ "${rotation_class}" == "generated" && -z "${rotation_owner}" ]]; then
+    error rotation-owner "${path}.${name} is generated but rotationOwner is empty"
+  fi
+  if [[ "${rotation_class}" == "none" ]]; then
+    info rotation-none "${path}.${name}"
+  fi
+  if [[ -z "${rotation_class}" ]]; then
+    error contract-schema "${path}.${name} has no rotationClass"
+  fi
+  if [[ -z "${name}" ]]; then
+    error contract-schema "${path}: property with no name"
+  fi
+done < <(jq -r '
+  .spec.payloads[]?
+  | .path as $path
+  | .properties[]?
+  | [$path, (.name // ""), (.rotationClass // ""), (.rotationOwner // "")]
+  | join("|")
+' <<<"${contract_json}")
+
+# Adopt-alias declarations: a declared property NEW that will adopt the live
+# value of a legacy property OLD. OLD is never declared in the contract, so
+# it never goes through the snake_case gate above.
+declare -A adopt_old_for_new=()
+declare -A adopt_new_for_old=()
+while IFS='|' read -r path new_property old_property; do
+  [[ -n "${path}" ]] || continue
+  adopt_old_for_new["${path}|${new_property}"]="${old_property}"
+  adopt_new_for_old["${path}|${old_property}"]="${new_property}"
+done < <(jq -r '
+  .spec.payloads[]?
+  | .path as $path
+  | .properties[]?
+  | (.generator // "") as $generator
+  | select($generator | test("^adopt:"))
+  | ($generator | sub("^adopt:"; "")) as $old
+  | select($old != "")
+  | [$path, .name, $old]
+  | join("|")
+' <<<"${contract_json}")
+
+###############################################################################
+# Allowlist
+#
+# The contract is the single owner of every payload. A manifest without a
+# contract payload (unknown-manifest) and a contract payload without a
+# manifest (missing-manifest) are both errors. The allowlist is the only
+# escape: bounded, named, no wildcards, and every entry is traceable.
+###############################################################################
+
+[[ -f "${ALLOWLIST}" ]] || { echo "ERROR allowlist-schema: not found: ${ALLOWLIST}" >&2; exit 1; }
+allowlist_json="$(yq -o=json '.' "${ALLOWLIST}" 2>/dev/null)" \
+  || { echo "ERROR allowlist-schema: cannot parse ${ALLOWLIST}" >&2; exit 1; }
+
+if [[ "$(jq -r '.kind // empty' <<<"${allowlist_json}")" != "SecretPayloadContractAllowlist" ]]; then
+  error allowlist-schema "${ALLOWLIST} is not a SecretPayloadContractAllowlist"
+fi
+
+declare -A allowlist_unknown=()
+declare -A allowlist_missing=()
+
+while IFS='|' read -r allow_id allow_kind allow_reason allow_tracking; do
+  [[ -n "${allow_id}" ]] || { error allowlist-schema "allowlist entry with no id"; continue; }
+  if [[ ! "${allow_id}" =~ ^[^/]+/[^/]+$ ]]; then
+    error allowlist-schema "${allow_id}: allowlist id must be <namespace>/<target>"
+    continue
+  fi
+  case "${allow_kind}" in
+    unknown-manifest)
+      if [[ -n "${allowlist_unknown[${allow_id}]:-}" ]]; then
+        error allowlist-schema "${allow_id}: duplicate allowlist entry for kind ${allow_kind}"
+        continue
+      fi
+      allowlist_unknown["${allow_id}"]="${allow_reason}"
+      ;;
+    missing-manifest)
+      if [[ -n "${allowlist_missing[${allow_id}]:-}" ]]; then
+        error allowlist-schema "${allow_id}: duplicate allowlist entry for kind ${allow_kind}"
+        continue
+      fi
+      allowlist_missing["${allow_id}"]="${allow_reason}"
+      ;;
+    *)
+      error allowlist-schema "${allow_id}: allowlist kind must be unknown-manifest or missing-manifest"
+      continue
+      ;;
+  esac
+  [[ -n "${allow_reason}" ]] || error allowlist-schema "${allow_id}: allowlist entry has no reason"
+  [[ -n "${allow_tracking}" ]] || error allowlist-schema "${allow_id}: allowlist entry has no tracking reference"
+done < <(jq -r '
+  .spec.entries[]?
+  | [(.id // ""), (.kind // ""), (.reason // ""), (.tracking // "")]
+  | join("|")
+' <<<"${allowlist_json}")
+
+###############################################################################
+# Manifests
+###############################################################################
+
+# With no explicit target and no live check, audit the current checkout.
+if [[ -z "${ROOT}" && "${#MANIFESTS[@]}" -eq 0 && "${LIVE}" -eq 0 ]]; then
+  ROOT="."
+fi
+
+manifest_mode=0
+manifest_files=()
+
+# Manifest scan: ripgrep when present, grep otherwise. Either way this returns
+# paths only. A missing scan tool must not turn the audit blind: CI runners are
+# not guaranteed to carry the local `rg` pin.
+scan_manifests() {
+  local pattern="$1"
+  if command -v rg >/dev/null 2>&1; then
+    rg -l --glob '*.yaml' --glob '*.yml' "${pattern}" "${ROOT}" 2>/dev/null
+  elif command -v grep >/dev/null 2>&1; then
+    grep -rlE --include='*.yaml' --include='*.yml' "${pattern}" "${ROOT}" 2>/dev/null
+  else
+    echo "ERROR manifest-scan: neither rg nor grep is available" >&2
+    return 1
+  fi
+}
+
+if [[ "${#MANIFESTS[@]}" -gt 0 ]]; then
+  manifest_mode=1
+  manifest_files+=("${MANIFESTS[@]}")
+fi
+
+if [[ -n "${ROOT}" ]]; then
+  [[ -d "${ROOT}" ]] || error manifest-unreadable "root is not a directory: ${ROOT}"
+  manifest_mode=1
+  while IFS= read -r file; do
+    [[ -n "${file}" ]] || continue
+    manifest_files+=("${file}")
+  done < <(
+    scan_manifests '^kind: (ExternalSecret|ClusterSecretStore|SecretStore)$' \
+      | grep -v '/tests/secrets/fixtures/' || true
+  )
+fi
+
+stores_json='[]'
+es_json='[]'
+
+for file in "${manifest_files[@]:-}"; do
+  [[ -n "${file}" ]] || continue
+  if ! yq ea -o=json '[.]' "${file}" >/dev/null 2>&1; then
+    error manifest-unreadable "${file}"
+    continue
+  fi
+  stores_json="$(yq ea -o=json '
+    [[.] | .[]
+    | select(.kind == "ClusterSecretStore" or .kind == "SecretStore")
+    | {"kind": .kind, "name": .metadata.name, "namespace": (.metadata.namespace // "")}]
+  ' "${file}" 2>/dev/null | jq -c --argjson acc "${stores_json}" '$acc + .')" \
+    || error manifest-unreadable "${file}"
+  es_json="$(yq ea -o=json '
+    [[.] | .[]
+    | select(.kind == "ExternalSecret")
+    | {
+        "namespace": (.metadata.namespace // "default"),
+        "name": .metadata.name,
+        "target": (.spec.target.name // ""),
+        "storeName": (.spec.secretStoreRef.name // ""),
+        "storeKind": (.spec.secretStoreRef.kind // ""),
+        "keys": ((.spec.data // []) | map({"secretKey": (.secretKey // ""), "remoteKey": (.remoteRef.key // ""), "property": (.remoteRef.property // "")}))
+      }]
+  ' "${file}" 2>/dev/null | jq -c --argjson acc "${es_json}" '$acc + .')" \
+    || error manifest-unreadable "${file}"
+done
+
+store_exists() {
+  local kind="$1" name="$2" namespace="$3"
+  jq -e --arg kind "${kind}" --arg name "${name}" --arg namespace "${namespace}" '
+    .[]
+    | select(.kind == $kind and .name == $name)
+    | select($kind == "ClusterSecretStore" or .namespace == $namespace)
+  ' <<<"${stores_json}" >/dev/null 2>&1
+}
+
+declare -A seen_targets=()
+
+while IFS= read -r es; do
+  [[ -n "${es}" ]] || continue
+  namespace="$(jq -r '.namespace' <<<"${es}")"
+  name="$(jq -r '.name' <<<"${es}")"
+  target="$(jq -r '.target' <<<"${es}")"
+  store_name="$(jq -r '.storeName' <<<"${es}")"
+  store_kind="$(jq -r '.storeKind' <<<"${es}")"
+
+  if [[ "${name}" != "${target}" ]]; then
+    error target-name "${namespace}/${name}: metadata.name must equal spec.target.name (${target})"
+  fi
+
+  es_responsibility="${target##*-}"
+  es_app="${target%-*}"
+  if [[ -z "${target}" || "${es_app}" == "${target}" || -z "${es_app}" ]]; then
+    error naming-vocabulary "${namespace}/${name}: target ${target} must be <app>-<responsibility>"
+  else
+    case " ${vocabulary} " in
+      *" ${es_responsibility} "*) ;;
+      *) error naming-vocabulary "${namespace}/${name}: responsibility '${es_responsibility}' is outside the vocabulary" ;;
+    esac
+  fi
+
+  if [[ -z "${store_kind}" ]]; then
+    error store-exists "${namespace}/${name}: secretStoreRef.kind is required"
+  elif ! store_exists "${store_kind}" "${store_name}" "${namespace}"; then
+    error store-exists "${namespace}/${name}: ${store_kind}/${store_name} not found"
+  fi
+
+  id="${namespace}/${target}"
+  if [[ -z "${payload_path[${id}]:-}" ]]; then
+    if [[ -n "${allowlist_unknown[${id}]:-}" ]]; then
+      warn unknown-manifest "${id}: ExternalSecret has no contract payload (allowlisted)"
+    else
+      error unknown-manifest "${id}: ExternalSecret has no contract payload and is not on the allowlist"
+    fi
+  else
+    seen_targets["${id}"]=1
+  fi
+
+  while IFS='|' read -r secret_key remote_key property; do
+    [[ -n "${secret_key}" ]] || continue
+
+    if [[ ! "${remote_key}" =~ ^k8s/[^/]+/[^/]+(/[^/]+)?$ ]]; then
+      error key-form "${namespace}/${name}: remoteRef.key ${remote_key} must be mount-relative"
+    fi
+    if [[ -n "${payload_path[${id}]:-}" && "${remote_key}" != "${payload_path[${id}]}" ]]; then
+      error path-match "${namespace}/${name}: remoteRef.key ${remote_key} must be ${payload_path[${id}]}"
+    fi
+    if [[ -z "${property}" ]]; then
+      error property-case "${namespace}/${name}.${secret_key}: remoteRef.property is required"
+    elif [[ ! "${property}" =~ ^[a-z][a-z0-9_]*$ ]]; then
+      error property-case "${namespace}/${name}.${secret_key}: ${property} must be snake_case"
+    fi
+    if [[ -n "${payload_props[${id}]:-}" ]] \
+      && ! printf '%s' "${payload_props[${id}]}" | tr ',' '\n' | grep -qx "${property}"; then
+      error property-declared "${namespace}/${name}.${secret_key}: ${property} is not declared by the contract"
+    fi
+  done < <(jq -r '.keys[] | [(.secretKey // ""), (.remoteKey // ""), (.property // "")] | join("|")' <<<"${es}")
+
+  if [[ -n "${payload_keymap[${id}]:-}" ]]; then
+    expected="$(printf '%s' "${payload_keymap[${id}]}" | tr ',' '\n' | cut -d= -f2 | sort)"
+    actual="$(jq -r '.keys[].secretKey' <<<"${es}" | sort)"
+    missing="$(comm -23 <(printf '%s\n' "${expected}") <(printf '%s\n' "${actual}"))"
+    extra="$(comm -13 <(printf '%s\n' "${expected}") <(printf '%s\n' "${actual}"))"
+    if [[ -n "${missing}" ]]; then
+      error target-keys "${id}: missing Secret key(s): $(printf '%s' "${missing}" | paste -sd, -)"
+    fi
+    if [[ -n "${extra}" ]]; then
+      error target-keys "${id}: undeclared Secret key(s): $(printf '%s' "${extra}" | paste -sd, -)"
+    fi
+  fi
+done < <(jq -c '.[]?' <<<"${es_json}")
+
+if [[ "${manifest_mode}" -eq 1 ]]; then
+  for id in "${payload_ids[@]:-}"; do
+    [[ -n "${id}" ]] || continue
+    if [[ -n "${seen_targets[${id}]:-}" ]]; then
+      continue
+    fi
+    if [[ -n "${allowlist_missing[${id}]:-}" ]]; then
+      warn missing-manifest "${id} (allowlisted)"
+    else
+      error missing-manifest "${id}: contract payload has no manifest and is not on the allowlist"
+    fi
+  done
+fi
+
+###############################################################################
+# Reachability from kustomizations
+###############################################################################
+
+if [[ -n "${ROOT}" && -d "${ROOT}" ]]; then
+  while IFS= read -r file; do
+    [[ -n "${file}" ]] || continue
+
+    raw_ids="$(yq ea -o=json '
+      [[.] | .[] | select(.kind == "ExternalSecret")
+      | (.metadata.namespace // "default") + "/" + .metadata.name]
+    ' "${file}" 2>/dev/null | jq -r '.[]?' || true)"
+    [[ -n "${raw_ids}" ]] || continue
+
+    dir="$(cd "$(dirname "${file}")" && pwd)"
+    kdir=""
+    probe="${dir}"
+    while [[ "${probe}" != "/" ]]; do
+      if [[ -f "${probe}/kustomization.yaml" || -f "${probe}/kustomization.yml" ]]; then
+        kdir="${probe}"
+        break
+      fi
+      probe="$(dirname "${probe}")"
+    done
+
+    if [[ -z "${kdir}" ]]; then
+      error reachability "${file}: no kustomization.yaml above it"
+      continue
+    fi
+
+    if ! rendered="$(kustomize build "${kdir}" 2>/dev/null)"; then
+      error reachability "${file}: kustomize build failed in ${kdir}"
+      continue
+    fi
+
+    rendered_ids="$(yq ea -o=json '
+      [[.] | .[] | select(.kind == "ExternalSecret")
+      | (.metadata.namespace // "default") + "/" + .metadata.name]
+    ' <<<"${rendered}" 2>/dev/null | jq -r '.[]?' || true)"
+
+    while IFS= read -r raw_id; do
+      [[ -n "${raw_id}" ]] || continue
+      if ! grep -qx "${raw_id}" <<<"${rendered_ids}"; then
+        error reachability "${file}: ${raw_id} is not rendered by ${kdir}/kustomization.yaml"
+      fi
+    done <<<"${raw_ids}"
+  done < <(
+    scan_manifests '^kind: ExternalSecret$' \
+      | grep -v '/tests/secrets/fixtures/' || true
+  )
+fi
+
+###############################################################################
+# Live KV names
+###############################################################################
+
+if [[ "${LIVE}" -eq 1 ]]; then
+  if ! command -v bao >/dev/null 2>&1; then
+    error live-unavailable "bao is not on PATH"
+  else
+    bao_err="$(mktemp)"
+    trap 'rm -f "${bao_err}"' EXIT
+    while IFS='|' read -r path properties; do
+      [[ -n "${path}" ]] || continue
+      api_path="${mount}/${path}"
+      if record="$(bao kv get -format=json -mount="${mount}" "${path}" 2>"${bao_err}")"; then
+        :
+      else
+        rc=$?
+        # `bao kv get` exits 2 for BOTH a missing path and an unreachable
+        # server; only the message distinguishes them. Never report an
+        # operational failure as contract drift.
+        if [[ "${rc}" -eq 2 ]] && grep -q 'No value found' "${bao_err}"; then
+          error live-missing-record "${api_path}"
+        else
+          error live-unavailable "${api_path}: bao kv get exited ${rc}"
+        fi
+        continue
+      fi
+      actual="$(jq -r '.data.data | keys[]' <<<"${record}" 2>/dev/null | sort)"
+      expected="$(printf '%s' "${properties}" | tr ',' '\n' | sort)"
+
+      missing="$(comm -23 <(printf '%s\n' "${expected}") <(printf '%s\n' "${actual}"))"
+      extra="$(comm -13 <(printf '%s\n' "${expected}") <(printf '%s\n' "${actual}"))"
+
+      # Adopt-alias pairs for this path. A declared NEW that adopts a legacy
+      # OLD is never drift: pending while OLD is live, complete once NEW is.
+      if [[ "${#adopt_old_for_new[@]}" -gt 0 ]]; then
+        for key in "${!adopt_old_for_new[@]}"; do
+          [[ "${key}" == "${path}|"* ]] || continue
+          new_property="${key#*|}"
+          old_property="${adopt_old_for_new[${key}]}"
+          new_live=0
+          old_live=0
+          if grep -qxF "${new_property}" <<<"${actual}"; then new_live=1; fi
+          if grep -qxF "${old_property}" <<<"${actual}"; then old_live=1; fi
+          if [[ "${new_live}" -eq 1 && "${old_live}" -eq 1 ]]; then
+            info adopt-alias "${old_property}→${new_property}"
+          elif [[ "${new_live}" -eq 1 ]]; then
+            warn adopt-alias "${old_property}→${new_property} (OLD absent)"
+          elif [[ "${old_live}" -eq 1 ]]; then
+            warn adopt-alias "declared but not activated (${old_property}→${new_property})"
+          fi
+        done
+      fi
+
+      while IFS= read -r property; do
+        [[ -n "${property}" ]] || continue
+        old_property="${adopt_old_for_new[${path}|${property}]:-}"
+        # Pending migration: NEW is declared for adoption and OLD is live, so
+        # the missing NEW is expected, not drift.
+        if [[ -n "${old_property}" ]] && grep -qxF "${old_property}" <<<"${actual}"; then
+          continue
+        fi
+        error live-missing-property "${api_path}.${property}"
+      done <<<"${missing}"
+      while IFS= read -r property; do
+        [[ -n "${property}" ]] || continue
+        # An adopt OLD is reported by its pair above, never as live-extra.
+        if [[ -n "${adopt_new_for_old[${path}|${property}]:-}" ]]; then
+          continue
+        fi
+        info live-extra "${api_path}.${property}"
+      done <<<"${extra}"
+    done < <(jq -r '
+      [.spec.payloads[]? | {path: .path, props: [.properties[]?.name]}]
+      | group_by(.path)[]
+      | [.[0].path, ([.[].props[]] | unique | join(","))]
+      | join("|")
+    ' <<<"${contract_json}")
+  fi
+fi
+
+printf '\n==> audit: %d error(s), %d warning(s)\n' "${errors}" "${warnings}"
+[[ "${errors}" -eq 0 ]]

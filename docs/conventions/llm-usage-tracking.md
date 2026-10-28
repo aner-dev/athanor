@@ -1,10 +1,11 @@
 # LLM Usage Observability — index and observability contract
 
-**Status:** Index · **Date:** 2026-10-20
+**Status:** Index · **Date:** 2026-10-28 (combined: 2026-10-20 index + 2026-10-22 routing corrections)
 **Scope:** the homelab-side observability plane for LLM usage.
 **This document is NOT the source of truth.** It says what exists, where the
 authority lives, and what this cluster is contracted to expose. It carries no
-prices, no model decisions, and no provider policy.
+rotating prices, no pin verdicts, and no provider policy — those live in
+`~/sysadmin` and are linked, never restated.
 
 ## 1. Why this document was demoted
 
@@ -29,22 +30,47 @@ Authority now lives with the system that governs the artifacts:
 repository is the cluster repository. The two are separate clones with separate
 review cycles — nothing in this repository is authoritative for `$HOME` state.
 
-> **Pointer resolution today:** three of the documents above (the paid-model
-> policy, the provider-economics guide and the harness task) are published on
-> the sysadmin branch `feat/openrouter-harness`, whose worktree is
-> `~/sysadmin.feat-openrouter-harness`. They land in `~/sysadmin` `main` when
-> that branch merges; the links above are written against their final home.
-
 **Pointer rule:** when a fact is not about the cluster's observability plane,
 this file links to its home and stops. It never restates the content of a
 linked document, because a copy is a second copy that starts rotting the day
 after it is written.
 
-## 2. Verified workload facts
+## 2. Routing architecture (stable) and measured workload facts (dated)
+
+### 2a. Model routing has three layers
+
+This is structure, not policy: file paths and layer responsibilities. It does
+not name pins, prices, or defaults.
+
+| Layer | File | Owns | Notes |
+|-------|------|------|-------|
+| 1 — Catalogue | `~/sysadmin/configs/gentle-shell-isolated/models.json` | Model definitions only: provider, model id, base URL, guards | Owns **no** default. The **only shared file**: `pi-config:apply` copies it to **both** homes |
+| 2 — Default | `~/.gentle-shell/agent/settings.json` **and** `~/.pi/agent/settings.json` | `defaultProvider` + `defaultModel`, **per home** | Frozen into the running session at launch |
+| 3 — Profile | `~/.gentle-shell/config/gentle-ai/profiles.json` **and** `~/.pi/gentle-ai/profiles.json` | The active profile's `orchestrator` entry | What `/gentle:profiles` shows; an apply writes it into layer 2 |
+
+There are **two homes**, and they are not the same Pi: gentle-shell runs from `~/.gentle-shell/agent`, a plain `pi` invocation from `~/.pi/agent`. Editing one changes nothing about the other, and `~/sysadmin/configs/` — not either home — is the source of truth: hand-editing a live home is work the next `mise run pi-config:apply` reverts.
+
+Two consequences:
+
+- Adding a provider or pin to `models.json` changes **no** default. Layer 2 must be written explicitly (a profile apply, or the sysadmin `pi-config:apply`).
+- A pin declared in `models.json` is **not selectable** unless it is also listed in `enabledModels`: the native `/model` picker is scoped by `enabledModels`, while `/gentle:models` reads `models.json` directly — so the two views legitimately disagree.
+
+### 2b. The cost rule (method, not numbers)
+
+Cost per 1M output tokens:
+
+```
+cost = R x (c x cache_read + (1 - c) x prompt) + completion
+```
+
+where `R` = prompt:output ratio and `c` = cache-hit fraction. Any "% cheaper" claim quoted without `R` and `c` is meaningless. Prices must be re-measured before any decision; see the sysadmin pin guide §3 for current per-endpoint numbers.
+
+### 2c. Verified workload facts
 
 These are the measured facts that make provider and cost decisions
-non-obvious. They are recorded so no future reader repeats the mistakes that
-cost real money (see §3 and the sibling harness task's `## Log`).
+non-obvious (measured 2026-10-18/19, OpenCode usage SQLite + OpenRouter
+activity). They are recorded so no future reader repeats the mistakes that
+cost real money.
 
 | Fact | Value | Source |
 |------|-------|--------|
@@ -88,15 +114,20 @@ The following is an **external dependency with a named owner** — the host-leve
 sysadmin workspace (`~/sysadmin`, maintainer: `aner`). These paths live
 **outside this repository** and are **not versioned here**:
 
-- `~/bin/llm-usage` — usage query CLI
-- `~/bin/sync-opencode-usage.sh`, `~/bin/sync-openrouter-usage.sh` — collectors
+- `~/bin/llm-usage` — usage query CLI (`today`, `week`, `month`, `top-sessions`, `top-models`, `alert`, `sync`, `init`)
+- `~/bin/sync-opencode-usage.sh`, `~/bin/sync-openrouter-usage.sh` — collectors (cron `0 */6 * * *`, plus spend alert)
 - `~/bin/init-llm-usage-db.sh` — database initializer
-- the cron entry that drives the collectors and the spend alert
 - `~/.local/share/llm-usage/usage.db` — the usage SQLite database and its schema
+- `~/.config/opencode/opencode.json` — OpenCode does not read any Pi/gentle-shell config; its model choice lives here (note 2026-10-22: the `muse-spark-1.3-contributor-free` model older notes reference was **retired** from the Zen catalogue; configs still naming it will fail)
 
 This repository does not mirror, vendor, wrap, or version any of it. If you
 need to change one of them, the change belongs in the owning workspace. What
 this repository owns is the **consumption** side: the metrics contract below.
+
+The in-cluster alert sink (`apps/observability/ntfy/`, SOPS credentials per
+ADR-029/ADR-071) is the delivery end of the spend/quota alerts; OpenRouter
+webhook events (`usage_limit_reached`, `daily_spend_limit_reached`) point at
+the configured ntfy topic.
 
 ## 6. Observability contract (this repository's part)
 
@@ -156,7 +187,7 @@ Contract:
 
 - **No prices, no estimates, no model decisions here.** Link instead (§1).
 - **Every external path in this file says it is external** (§5).
-- **Every measured number carries its measurement date and method** (§2, §3).
+- **Every measured number carries its measurement date and method** (§2c, §3).
 - **When a linked document moves, fix the link here** — a dead pointer is the
   first symptom of the rot this rewrite exists to stop.
 - Corrections are appended to the sibling harness task's `## Log` in
@@ -173,3 +204,6 @@ Contract:
   plane's secret and delivery decisions.
 - `odd/tasks/llm-usage-observability.md` — the feature task that produced
   this rewrite (specs, evidence log, task state).
+
+---
+*Changelog: 2026-10-22 — corrected model routing to the three-layer model and replaced the stale free-tier selection, old price table and agent configuration with ZDR-verified pins, the cost formula plus crossover rule, and workload-shaped routing. 2026-10-28 — combined the 10-20 index form with the 10-22 structural corrections: architecture table, cost method, dated measurements and the observability contract stay; rotating prices, pin verdicts and provider policy live in `~/sysadmin` by link only.*

@@ -19,6 +19,7 @@
 - [ ] pending 
 # homelab future improvements & ideas 
 - nvim autocompletion but with `images` for pkm system 
+- [ ] Kata Containers isolation for CI jobs — deferred, criterion + gates in [docs/guides/future-improvements/kata-containers-isolation.md](docs/guides/future-improvements/kata-containers-isolation.md); cheaper first step (gVisor via the host Podman) is in that file's §8
 - anki & flashcards system deployment
 # backup (velero)
 - set up `kopia` on `velero`

@@ -25,6 +25,19 @@ set -euo pipefail
 #   covers the rest). Drop the fallback once cache observation proves zero
 #   remote hits (compare KUBECONFORM_CACHE mtimes across runs).
 #
+# sops envelope: FluxCD decrypts SOPS-encrypted manifests at reconcile
+#   (spec.decryption.provider: sops on layers 02/03/05), so the top-level
+#   `sops:` block in a rendered document is envelope metadata, not part of the
+#   document Flux applies. Validating it with -strict rejects doctrine-required
+#   SOPS Secrets (ADR-029, ADR-071 Option A) for a field that never reaches the
+#   API server. The envelope is therefore removed textually, indentation-bounded
+#   (key at column 0, children indented, block ends at the first non-indented
+#   line or `---`), from each rendered document before validation -- both in the
+#   bundle and in per-overlay attribution. Only the envelope is dropped: the
+#   rest of the document (metadata, type, stringData) is still validated, so
+#   -strict keeps rejecting every other unknown or invalid field. No YAML is
+#   re-serialized and no new tool is required (awk only).
+#
 # Usage:
 #   scripts/validate-kubeconform.sh [dir...]
 #   No args = validate apps clusters infrastructure.
@@ -56,6 +69,19 @@ KUBECONFORM_FLAGS=(
   -schema-location='https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json'
 )
 
+# Drop a top-level `sops:` block (envelope metadata) from stdin; emit the rest
+# of the document unchanged. Textual and indentation-bounded on purpose: no
+# re-serialization, no yq/python dependency (see header).
+strip_sops() {
+  awk '
+    skip && /^[^[:space:]]/ { skip = 0 }
+    !skip && /^sops:[[:space:]]*$/ { skip = 1; next }
+    !skip && /^sops:/ { next }
+    skip { next }
+    { print }
+  '
+}
+
 BUNDLE="$(mktemp)"
 trap 'rm -f "$BUNDLE"' EXIT
 
@@ -73,7 +99,7 @@ while IFS= read -r -d '' kust; do
   if out="$(kustomize build "$dir" 2>/dev/null)"; then
     [ "$FIRST" = "1" ] || printf '\n---\n' >> "$BUNDLE"
     FIRST=0
-    printf '%s\n' "$out" >> "$BUNDLE"
+    printf '%s\n' "$out" | strip_sops >> "$BUNDLE"
     RENDERED+=("$dir")
   else
     echo "SKIP (kustomize build fails, see layer 2): $dir"
@@ -93,11 +119,11 @@ fi
 echo "Bundle FAILED — attributing per overlay:"
 FAILED=()
 for dir in "${RENDERED[@]}"; do
-  if kustomize build "$dir" 2>/dev/null | kubeconform "${KUBECONFORM_FLAGS[@]}" -summary >/dev/null 2>&1; then
+  if kustomize build "$dir" 2>/dev/null | strip_sops | kubeconform "${KUBECONFORM_FLAGS[@]}" -summary >/dev/null 2>&1; then
     :
   else
     echo "FAIL: $dir"
-    kustomize build "$dir" 2>/dev/null | kubeconform "${KUBECONFORM_FLAGS[@]}" 2>&1 | head -8 | sed 's/^/      /' || true
+    kustomize build "$dir" 2>/dev/null | strip_sops | kubeconform "${KUBECONFORM_FLAGS[@]}" 2>&1 | head -8 | sed 's/^/      /' || true
     FAILED+=("$dir")
   fi
 done

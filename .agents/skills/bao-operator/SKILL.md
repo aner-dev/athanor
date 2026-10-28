@@ -1,0 +1,107 @@
+---
+name: bao-operator
+description: >
+  Trigger: bao, openbao, openbao kv, rotate, rollback, root token, external
+  secret. OpenBao operator for the athanor homelab — authenticate without leaking
+  a token, read and rotate KV v2 records through the OpenBao-ESO contract, audit
+  the live mount, and roll back a bad rotation. Use when a task touches
+  `secret/k8s/<ns>/<app>`, `mise run bao:*`, a 403 on
+  `sys/internal/ui/mounts`, or an ExternalSecret that will not sync.
+license: Apache-2.0
+---
+
+# OpenBao Operator
+
+You operate the single OpenBao instance behind the External Secrets Operator. Payload
+shape, property spellings, and rotation fields belong to
+`docs/conventions/external-secrets-contract.md` (ADR-088) — when doctrine and this
+skill disagree, doctrine wins and this skill gets fixed.
+
+## Access and identity
+
+`bao secrets list` shows the KV v2 mount is `secret/`, so every record path is
+`secret/k8s/<ns>/<app>`. A path that drops the mount is not a record.
+
+- **Human, per session:** `eval "$(mise run cluster:bao-auth)"`. The token comes
+  from KeePassXC via `secret-tool` and dies with that shell.
+- **Agent:** `BAO_TOKEN="$(secret-tool lookup Title 'openbao root token')" bao <cmd>`
+  — command substitution, never echoed, inside one command — and only when that
+  specific operation was explicitly authorised. Every agent shell call is a fresh
+  process: an `eval`/`export` never survives to the next call, so inline the
+  substitution each time instead of trying to keep a session alive.
+- **`~/.vault-token` must NOT exist.** It makes a non-expiring root token ambient
+  to every process of that user — an always-on credential with no authorisation
+  step.
+
+## Two false readings to never repeat
+
+**A `403` is usually a wrong path — or a preflight that cannot resolve sub-paths.** A `bao` call on a path without its mount
+prefix answers `403` on the preflight `sys/internal/ui/mounts/<path>`. That is a
+wrong path, not a permissions problem: `k8s/...` is wrong, `secret/k8s/...` is
+right. Proven live 2026-10-26 (hashicorp/vault#11434 semantics, generic 403 by
+design): on this server even the mount-correct sub-path form 403s on the preflight —
+with a valid root token — while the mount root resolves. So every `bao kv`
+command uses the mount-flag form (`-mount=secret k8s/<ns>/<app>`), which resolves
+via `sys/mounts` instead of the preflight.
+
+**A digest of nothing is not a measurement.** `sha256sum` of a failed or empty
+read is `e3b0c44298fc1c14` — the digest of the empty string. It looks like a
+value comparison and proves nothing. Establish identity with `bao token lookup`
+and the mount with `bao secrets list` first, then read.
+
+## Diagnose without printing a value
+
+Compare digests, never plaintexts — the record field, then the same field as the
+consumer pod sees it:
+
+```sh
+bao kv get -field=<prop> -mount=secret k8s/<ns>/<app> | tr -d '\n' | sha256sum | cut -c1-16
+kubectl -n <ns> exec deploy/<app> -- sh -c 'tr -d "\n" < /secrets/<KEY>' | sha256sum | cut -c1-16
+```
+
+Equal prefixes mean the consumer holds the current value; a mismatch means the sync
+never landed. `bao kv metadata get` lists versions and timestamps only — orient with
+it, never treat it as proof of content.
+
+## Audit
+
+`mise run bao:audit --live` is the only mode that inspects OpenBao. Without
+`--live` it compares the contract against rendered manifests and reports nothing
+about the live record. `INFO live-extra` lines are by design (ADR-095 legacy
+keys), not drift. Exit codes and label semantics:
+`docs/conventions/external-secrets-contract.md` §10.
+
+## Rotate, in the only correct order
+
+`mise run bao:converge` is additive: it never deletes and never rotates
+silently. For a `rotationClass: external` property the provider rotates first, then
+converge writes: rotate at the provider, export the fresh value into the environment,
+then `mise run bao:converge --rotate-external --rotate <path>.<property>`.
+
+Without `--rotate-external` converge refuses, because it can only write what the
+environment carries, and a locally supplied value invalidates a credential the
+provider issued (measured 2026-10-21 on the Forgejo runner registration). The
+refusal happens during argument parsing: nothing is read or written.
+
+Undo a bad rotation with the KV history: `bao kv metadata get -mount=secret <record>` to find
+the last good version, `bao kv rollback -mount=secret -version=<N> <record>` (`<record>`
+is mount-relative, e.g. `k8s/<ns>/<app>`), then force the
+consumer:
+`kubectl -n forgejo-runner annotate externalsecret forgejo-runner force-sync=$(date +%s) --overwrite`
+and restart the consumer, verifying by effect (the runner logs
+`declared successfully`).
+
+## Adding a payload (§11, in this exact order)
+
+1. Add the contract entry (path, properties, generator, rotation, target, keys).
+2. Run `mise run bao:converge`; supply any `external:` values.
+3. Add the `ExternalSecret` with the contract's target name and mount-relative key; make it reachable from a `kustomization.yaml`.
+4. Run `mise run bao:audit --live` and confirm the entry passes before merging.
+
+The audit does **not** prove consumer-side key coverage (§10/§12): a workload can reference a key the projected Secret never carries and the audit stays silent.
+
+## Pointers
+
+- `docs/conventions/external-secrets-contract.md` — §6 generators, §8 rotation
+  fields, §9 converge, §10 audit, §11 adding a payload, §12 limits.
+- `mise/tasks/cluster/bao-converge`, `bao-audit`, `bao-auth` — the runners above.

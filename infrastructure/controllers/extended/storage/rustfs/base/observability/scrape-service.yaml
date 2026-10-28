@@ -10,7 +10,9 @@ spec:
     matchLabels:
       app.kubernetes.io/name: rustfs
   endpoints:
-    - port: s3-api # Scrapes metrics exported on the API/Metrics port
+    # B3/T3.1: the chart publishes the port as `api` (9000). The scrape asked
+    # for `s3-api`, which matched no port at all.
+    - port: api # Scrapes metrics exported on the API/Metrics port
       path: /minio/v2/metrics/cluster
       interval: 30s
       scrapeTimeout: 10s

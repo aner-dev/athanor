@@ -122,9 +122,19 @@ kind: Service
 metadata:
   name: openbao-transit-svc
   namespace: openbao
+  labels:
+    # This label is what makes the Service scrapable, and it is the ONLY
+    # distinctive one available: the base's global label transformer sets
+    # app.kubernetes.io/name to "openbao" on every resource here, identical to
+    # the three chart-rendered openbao Services, so the name cannot identify
+    # this one. The transformer does not set this key, so it survives.
+    app.kubernetes.io/component: transit-helper
 spec:
   ports:
-    - port: 8200
+    # The container port is already named http; the Service port was not, so a
+    # scrape asking for port http resolved to nothing.
+    - name: http
+      port: 8200
       targetPort: 8200
   selector:
     app.kubernetes.io/component: transit-helper

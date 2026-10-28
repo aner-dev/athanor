@@ -79,23 +79,25 @@ Start with [README](README.md), then [ADR-053](053-adr-lifecycle-standard.md) + 
 | [012](012-longhorn-storage-bind-mount.md) | Longhorn Storage Bind Mount | Accepted | — |
 | [023](023-dedicated-longhorn-storage-class-for-postgresql-cnpg.md) | Dedicated Longhorn Class for CNPG | Accepted | — |
 | [079](079-headscale-storage-sqlite-over-postgres.md) | Headscale Storage Strategy (SQLite over PostgreSQL) | Proposed | Closes ADR-064 storage gap; no CNPG for headscale |
+| [098](098-helm-managed-pvc-lifecycle-keep.md) | Helm-Managed PVC Lifecycle — `keep` Is Mandatory, Upgrades Prune | Proposed | Helm 4 prune-on-upgrade; keep audit + resource-set diff gate; see `docs/conventions/storage-pvc-lifecycle.md` |
 
 ## S3 / RustFS
 
 | ADR | Title | Status | Notes |
 |-----|-------|--------|-------|
 | [034](034-rustfs-s3-buckets-naming-convention-standard.md) | S3 Storage Taxonomy and Path Standard | Superseded by ADR-047 | Back-reference present |
-| [035](035-rustfs-s3-credentials-kvv2-path-standardization.md) | S3 Secret Paths in OpenBao | Accepted | — |
+| [035](035-rustfs-s3-credentials-kvv2-path-standardization.md) | S3 Secret Paths in OpenBao | Accepted | Partially superseded by ADR-088 (split-by-responsibility survives) |
 | [047](047-rustfs-s3-buckets-naming-convention.md) | S3 Bucket Taxonomy Expansion | Accepted | Supersedes ADR-034; 4-bucket taxonomy |
 | [052](052-cloudnativepg-databases-s3-storage-rustfs-strategy-standardization.md) | Zero-Trust eBPF Contract for CNPG S3 Backups | Accepted | Governs DB → RustFS data plane |
 | [082](082-velero-kopia-backup-plane.md) | Velero with Kopia as the Offsite File-Backup Plane | Proposed | BSL SSOT + Kopia over Restic; answers TODO one-liner |
+| [097](097-rustfs-operator-deferred.md) | RustFS Operator Deferred (Plain-Helm Staged Switch) | Proposed | Operator v0.0.8 pre-release, no OTLP field, no PVC adoption; revisit triggers |
 
 ## Security / Secrets / PKI
 
 | ADR | Title | Status | Notes |
 |-----|-------|--------|-------|
 | [017](017-decryption-engine-switch.md) | Flux Decryption GPG to Age | Accepted | — |
-| [018](018-standardized-naming-convention-for-external-secrets-kinds.md) | Naming for ExternalSecrets Kinds | Proposed | Awaits acceptance decision |
+| [018](018-standardized-naming-convention-for-external-secrets-kinds.md) | Naming for ExternalSecrets Kinds | Superseded by ADR-088 | Single-bundle `<app>-secrets` replaced by `<app>-<responsibility>` |
 | [019](019-mtls-strategy.md) | Deprecating App-Layer mTLS | Accepted | — |
 | [021](021-decoupled-global-issuer-and-workload-certificate-strategy.md) | Decoupled Issuer and Workload Certs | Accepted | — |
 | [028](028-cert-manager-auto-approval-controller-strategy.md) | Omit auto-approval / Approver Policy | Accepted | — |
@@ -103,10 +105,12 @@ Start with [README](README.md), then [ADR-053](053-adr-lifecycle-standard.md) + 
 | [033](033-openbao-raft-storage-and-pre-upgrade-hook-strategy.md) | OpenBao Raft + Pre-Upgrade Gate | Accepted | Lifecycle/backup axis; Related ADR-039 |
 | [039](039-openbao-raft-storage-architectural-change.md) | OpenBao Raft Architectural Change | Accepted | Topology/storage axis; Related ADR-033 |
 | [046](046-remove-openbao-transit-management-from-opentofu.md) | Remove Transit from OpenTofu | Accepted | — |
-| [048](048-openbao-secrets-path-standardization.md) | Namespace Isolation for KVv2 Paths | Accepted | Truncated tail — see audit report |
+| [048](048-openbao-secrets-path-standardization.md) | Namespace Isolation for KVv2 Paths | Superseded by ADR-088 | Mount-relative path family survives as the canonical spelling; truncated tail — see audit report |
 | [059](059-openbao-dr-divergence-reconciliation.md) | Reconcile OpenBao DR Divergence (033 ↔ 039) | Proposed | Related-only; no supersession |
 | [070](070-trust-manager-bundle-distribution-internal-ca-trust.md) | Trust Manager Bundle Distribution for Internal CA Trust | Proposed | Automates CA distribution to Forgejo Runner via trust-manager Bundle |
 | [080](080-agent-observer-read-only-access.md) | Read-Only Observer Identity for AI Agents | Proposed | Eyes-without-hands RBAC; per-session bound tokens |
+| [088](088-secret-payload-contract.md) | Secret Payload Contract | Accepted | Supersedes ADR-018, ADR-048; partially supersedes ADR-035 (split-by-responsibility survives) |
+| [095](095-openbao-adopt-alias-without-rotation.md) | Adopt Alias Without Rotation | Accepted | Amends ADR-088's generator vocabulary with `adopt:<OLD>`; supersedes nothing |
 
 ## Observability
 
@@ -116,7 +120,8 @@ Start with [README](README.md), then [ADR-053](053-adr-lifecycle-standard.md) + 
 | [024](024-switching-to-centralized-observability-namespace.md) | Centralized Observability Namespace | Accepted | — |
 | [051](051-monitoring-architecture-standardization-for-cloudnativepg-databases.md) | Monitoring for CNPG vs Stateless | Accepted | One-way link to ADR-042 |
 | [060](060-observability-scrape-refinement.md) | Observability Scrape Refinement (016 ↔ 051) | Proposed | Related-only; no supersession |
-| [062](062-observability-logs-visualization-engines.md) | Observability Engines for Logs and Visualization (Loki + Grafana) | Proposed | Defers Quickwit/GreptimeDB/Perses with triggers |
+| [062](062-observability-logs-visualization-engines.md) | Observability Engines for Logs and Visualization (Loki + Grafana) | Proposed | Defers Quickwit/GreptimeDB/Perses with triggers; §logs partially superseded by ADR-096, Grafana half stays live |
+| [096](096-observability-logs-traces-victoria-stack.md) | Observability Logs + Traces on Victoria Stack (VL + VT) | Proposed | Partially supersedes ADR-062 §logs (Loki → VictoriaLogs); Grafana half stays live |
 | [063](063-scrape-label-selector-standard.md) | Scrape-Label Selector Standard (Closed Kind Lanes + Probe Lane) | Proposed | Related-only; retires ADR-016 §36 mandate |
 | [071](071-alerts-notifications-pipeline-record.md) | Alerts-Notifications Pipeline Record (ntfy + Flux + VMA + Secrets) | Accepted (A) | ADR-029 companion; alerting-plane SOPS carve-out incl. `apps/observability/ntfy/**` |
 
@@ -140,6 +145,8 @@ Start with [README](README.md), then [ADR-053](053-adr-lifecycle-standard.md) + 
 | [045](045-SSOT-kustomization-labels.md) | SSOT Kustomization Labels | Accepted | Transformer + SSOT boundary axis |
 | [058](058-label-ssot-consolidation.md) | Consolidate Kustomize Label SSOT (020 → 036 + 045) | Proposed | Supersedes ADR-020; routes to 036 + 045 |
 | [065](065-retire-vendored-upstream-values.md) | Retire Vendored Upstream Values (Runtime Lookup Instead) | Proposed | Pins + helm show values replace reference/ snapshots |
+| [087](087-base-integrity-is-machine-verified.md) | Base Integrity Is Machine-Verified | Accepted | Gate: ancestry + tree-drift (GATE), staleness overlap (SIGNAL); ADR numbers checked against base |
+| [099](099-persistent-rootful-socket-k3d-validation.md) | Persistent Rootful Socket for K3D Validation | Proposed | Reverses TIL L14; per-run gate removed |
 
 ## Supersession chains (all live pairs)
 
@@ -155,12 +162,16 @@ Bidirectional per ADR-053 §2 — each old ADR carries `Superseded by`, each new
 | ADR-034 (S3 Taxonomy, 2-bucket) | ADR-047 (Bucket Taxonomy Expansion, 4-bucket) | 034 → 047: back-reference added on ADR-034; forward `Supersedes` already on ADR-047 |
 | ADR-077 §5 (`cookie_secret` via SOPS) | ADR-078 (`cookie_secret` via ESO + OpenBao) | 077 §5 → 078: app-secret norm is ESO + OpenBao (5 sibling precedents); SOPS is bootstrap-layer per ADR-032 |
 | ADR-040 (Namespace-Prefixed matchLabels) | ADR-081 (Selector Implementation Standard) | 040 → 081: format-only rule subsumed by executable gates (exact/set + whitelist pre-check); lanes stay ADR-061 |
+| ADR-018 (Naming for ExternalSecrets Kinds) | ADR-088 (Secret Payload Contract) | 018 → 088: single-bundle `<app>-secrets` replaced by `<app>-<responsibility>` over a closed vocabulary |
+| ADR-048 (Namespace Isolation for KVv2 Paths) | ADR-088 (Secret Payload Contract) | 048 → 088: the mount-relative `k8s/<ns>/<app>` path family survives as the canonical manifest spelling |
 
 Related-only chains (explicitly non-superseding, both/all sides stay live):
 
 - `033 ↔ 039 ↔ 059`: ADR-033 (lifecycle/backup axis) and ADR-039 (topology/storage axis) linked by mutual `Related ADRs`; ADR-059 reconciles without superseding. All three agree both stay `Accepted` (059 itself `Proposed` until accepted).
 - `016 ↔ 051 ↔ 060` (plus `024` context): ADR-016 (distributed model) specialized per workload type by ADR-051; ADR-060 records the refinement verdict. All links `Related` only; 016 and 051 stay `Accepted`. One-way `051 → 042` reference (telemetry scraping background) has no back-link; tracked as residual debt.
 - `050 ↔ 083`: ADR-083 (node-local consumption via ClusterIP) **reaffirms** ADR-050 instead of superseding it — the LoadBalancer/VIP exposure model stays load-bearing, and 083 adds its host-netns corollary plus the hostNetwork-mode rejection. ADR-050 carries no back-link yet: residual debt of the same kind as `051 → 042` above.
+- `088 ↔ 095`: ADR-095 (adopt alias) **amends** ADR-088's generator vocabulary by adding `adopt:<OLD>` without superseding it — the payload contract's Decision stays authoritative and both records stay `Accepted`.
+- `062 §logs ↔ 096`: ADR-096 **partially supersedes** ADR-062 §logs only (Loki choice replaced by VictoriaLogs; Grafana half stays live). ADR-062 Context/Decision untouched per ADR-053 §3; both records stay `Proposed`.
 
 ## Deprecated records
 

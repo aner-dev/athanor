@@ -8,7 +8,10 @@ metadata:
 spec:
   selector:
     matchLabels:
-      k8s-app: hubble-metrics
+      # B3/T3.2: the live hubble-metrics Service carries k8s-app=hubble
+      # (the metrics server runs inside the cilium-agent pod, which carries
+      # k8s-app=cilium). The old selector matched nothing - zero targets.
+      k8s-app: hubble
   endpoints:
     - port: hubble-metrics
       path: /metrics

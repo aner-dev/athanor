@@ -1,0 +1,90 @@
+# CI engine image — Debian + Node 20 + mise + the gate toolchain.
+#
+# Build (from the repo root). The internal root CA is a REQUIRED build input
+# and it is never committed: it is passed as a BuildKit secret so its bytes
+# stay out of the image history and out of the repo.
+#   kubectl get secret athanor-homelab-root-ca-bundle -n forgejo-runner \
+#     -o go-template='{{index .data "ca.crt" | base64decode}}' \
+#     > "$TMPDIR/athanor-root-ca.crt"
+#   podman build --format oci \
+#     --secret id=internal_root_ca,src="$TMPDIR/athanor-root-ca.crt" \
+#     -t forgejo.athanor.local/athanor/ci/debian-runner:bookworm-slim \
+#     apps/forgejo-runner
+# A build without the secret FAILS on purpose: an engine image that silently
+# ships without the internal CA is the TLS defect this input exists to fix.
+#
+# The digest this produces is the consumer pin
+# (apps/forgejo-runner/base/helm-release.yaml, runner.labels). Consumers pin
+# digests, never tags: a rebuild is deliberate and opens a PR that re-pins.
+#
+# Content contract: docs/guides/ci-runner-images.md — bash, git, curl,
+# python3, Node 20+, the mise binary, and the gate toolchain the CI jobs
+# install from the repo lockfile.
+#
+# USER: root on purpose. This is an executor image, not a workload: CI jobs
+# run `mise install --locked` at runtime and that writes into the baked mise
+# tree (/opt/mise). The non-root MUST in docs/conventions/container-build-standard.md
+# targets reviewed workloads under src/<app>/; this deviation is flagged for
+# the maintainer rather than silently assumed.
+
+FROM docker.io/library/debian:bookworm-slim@sha256:a4672c0cb26fbdde88e38fa2dfb6c681942306680e41e4378b28770b6e79ee91
+
+ENV DEBIAN_FRONTEND=noninteractive \
+    HOME=/root \
+    MISE_CONFIG_DIR=/opt/mise-config \
+    MISE_DATA_DIR=/opt/mise \
+    PATH=/opt/mise/shims:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
+    XDG_CACHE_HOME=/tmp/mise-cache \
+    XDG_STATE_HOME=/tmp/mise-state
+
+# No implicit installs. `mise exec` must NOT resolve the repo's whole tool
+# list (dev-only tools included) inside a CI job: that is the "~100
+# downloads per job" antipattern. The only installer in a job is the
+# explicit, scoped `mise install --locked <list>`.
+ENV MISE_AUTO_INSTALL=false
+
+# gawk, NOT mawk. The repo scripts use interval expressions ({1,6}) that
+# mawk does not implement: with mawk the ADR gate reports false failures
+# that do not reproduce on the workstation (which has gawk).
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      bash git curl ca-certificates python3 xz-utils gawk \
+    && rm -rf /var/lib/apt/lists/*
+
+# Internal root CA: jobs run OUTSIDE the cluster (host podman), so the
+# trust-manager bundle mounted into the runner pod is invisible to them. The
+# CA has to be in THIS image's trust store or `git`/`curl` inside a job die with
+# "unable to get local issuer certificate (60)" against
+# https://forgejo.athanor.local/. Installing into
+# /usr/local/share/ca-certificates + update-ca-certificates rewrites
+# /etc/ssl/certs/ca-certificates.crt, which is the default bundle for OpenSSL
+# (curl, python3) AND for git's libcurl — no GIT_SSL_CAINFO/SSL_CERT_FILE needed
+# inside the job.
+#
+# Rotation: trust-manager updates the Source-of-Truth Secret
+# (athanor-homelab-root-ca-bundle); the image keeps the OLD CA until it is
+# rebuilt with the new bundle and re-pinned by digest in the HelmRelease
+# (runner.labels). Nobody rebuilds => jobs keep trusting only the retired CA and
+# checkout fails with error 60 again while the runner pod itself stays healthy
+# (it reads the live mount), so the breakage looks like a job bug, not a CA bug.
+# Gate: re-run the curl check in docs/guides/ci-runner-images.md after a CA change.
+RUN --mount=type=secret,id=internal_root_ca,required=true \
+      install -m 0644 /run/secrets/internal_root_ca \
+        /usr/local/share/ca-certificates/athanor-homelab-root-ca.crt \
+    && update-ca-certificates
+
+# mise binary, version pinned (the previous engine image tracked whatever
+# the installer resolved, which made the image unreproducible).
+RUN curl -fsSL https://mise.jdx.dev/install.sh \
+    | MISE_VERSION=v2026.10.8 MISE_INSTALL_PATH=/usr/local/bin/mise sh
+
+# uv first: the pypi backend (yamllint) installs through it. The mise-managed
+# Python is the interpreter that backend resolves its dependency graph with —
+# without it `mise install --locked yamllint` aborts. Version pinned to the
+# repo lockfile (mise.lock: python 3.13.16).
+RUN mise use -g uv@0.12.22
+RUN mise use -g python@3.13.16
+
+# The gate toolchain + node (actions/checkout@v4 needs node on PATH, not a
+# lock entry). Versions match mise.lock.
+RUN mise use -g node@20.20.2 kustomize@5.7.0 kubeconform@0.8.0 yamllint@1.38.0 \
+      kube-linter@0.8.3 yq@4.52.2 jq@1.8.1 "github:home-operations/yayamlls@0.3.2"

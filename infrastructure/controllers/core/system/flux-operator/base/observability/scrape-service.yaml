@@ -9,8 +9,10 @@ metadata:
 spec:
   selector:
     matchLabels:
-      app.kubernetes.io/part-of: flux
-      athanor.io/role: operator
+      # B3/T3.2: the live flux-operator Services carry
+      # app.kubernetes.io/name=flux-operator. The old pair (part-of=flux,
+      # athanor.io/role=operator) matched no Service - zero targets.
+      app.kubernetes.io/name: flux-operator
   endpoints:
     - port: http
       path: /metrics

@@ -31,7 +31,8 @@ Human interactive shell is **zsh**: any command handed to the user must be zsh-s
 ## Non-Negotiable Constraints
 
 - **Tofu provisions, GitOps reconciles.** Never manage the same resource from both.
-- **Secrets:** SOPS + Teller. Never print values. Never read `.sops.yaml`, `.teller.yaml`, or any file matching `*secret*`, `*credential*`, `*key*` — and never dereference a live cluster `Secret`: name it, never print or derive its value, because `custom-columns='X:.data'` and `-o jsonpath='{.data}'` DO print it (key names need `-o go-template`). Verify by effect, never by reading the artifact. See `docs/guides/homelab-secret-management.md` §6. (pending `external-secrets-operator` context)
+- **Secrets:** SOPS + Teller. Never print values. Never read MATERIAL: SOPS-encrypted manifests, `.sops.yaml`, `.teller.yaml`, or live `Secret` `.data` (name it, never print/derive its value — `custom-columns='X:.data'` and `-o jsonpath='{.data}'` DO print it; key names need `-o go-template`). FORMA is readable: `secrets/contract.yaml`, `secrets/contract-allowlist.yaml`, and `ExternalSecret` manifests for names/refs only. Home: `docs/conventions/external-secrets-contract.md`. See `docs/guides/homelab-secret-management.md` §6.
+- **OpenBao root token:** Never fetch one without explicit authorisation for that specific operation. Never leave one on disk (`~/.vault-token`) and never print one. An empty or refused read is not a measurement: a `403` on `sys/internal/ui/mounts` means the path lacks its `secret/` mount, and the `sha256` of an empty read is `e3b0c44298fc1c14`. See `.agents/skills/bao-operator/SKILL.md`.
 - **Labels:** Kustomization is SSOT. Never duplicate label declarations in resources (ADR-045).
 - **Cilium:** Namespace-prefixed matchLabels mandatory (ADR-040).
 - **Buckets:** 4-bucket taxonomy (`athanor-backups`, `athanor-vault`, `athanor-media`, `athanor-public`) (ADR-047).
@@ -44,15 +45,39 @@ Human interactive shell is **zsh**: any command handed to the user must be zsh-s
 - **Inspect before mutating.** Read the relevant manifests, explain the change, then edit.
 - **Stay inside this repo.** Outside paths only when explicitly named by the user, and read-only unless requested otherwise.
 - **Ask before destructive operations.** Any command that deletes, prunes, or overwrites requires explicit user confirmation.
-- **Worktrees are human-only.** Never run `wt switch`, `wt merge`, `wt remove`,
-  or `git worktree` commands. Work inside the worktree the user provides and never check out a different branch in it; work where placed.
+- **Disposable validation loop:** Kubernetes pre-merge validation runs through the `k3d-local-dev` house skill (`.agents/skills/k3d-local-dev/SKILL.md`): create K3D cluster → bootstrap Flux from a test branch → apply → validate Cilium CNPs (`cilium-dbg preflight validate-cnp`, `cilium connectivity test`) → SOPS decrypt (`sops-age`) → destroy. Never run cluster lifecycles outside this loop without human authorization.
+- **Live cluster is post-merge single-writer only.** One writer at a time by convention (no lockfile until an incident proves need); pre-merge live access from a second worktree is a misroute — reroute to a lane (`k3d-local-dev` lane routing). Privileged host commands (`rc-service`/`systemctl start`) stay human-executed.
+- **Worktrees: the human's are human-only; throwaway ones are not.** Never run `wt merge` or
+  `wt remove`, never check out a different branch inside the worktree you were given, and never
+  work in the principal checkout. Two narrow exceptions, and only these: (a) a **detached
+  throwaway worktree under `mktemp -d`** for a read-only dry-run — it creates no branch and touches
+  no provided worktree, and it must be removed afterwards; (b) the agent **may** create the feature
+  worktree with `wt switch -c <branch> --base <ref>` once the human has named the branch and the
+  base, or has authorized it for the session. Cleanup is part of it: a dry-run left with an unmerged
+  index makes `git worktree remove` refuse, so clear the index with `git read-tree --reset -u HEAD`
+  (plumbing, not `git reset --hard`) and never reach for `--force`. Follow-on slices stack parent-first (`wt switch --create <type>/<slug> --base=@` + `git rebase --onto main <old-parent> <child>`; parent merges to `main` before the child) — never nest a worktree inside another (hard rule, `branch-worktree-naming.md`).
+- **Prove a slice before you cut it.** Dry-run the slice's cherry-picks against the **tip of
+  `forgejo/main`** first. That is how a wrong slice order surfaces — a commit that edits a file only
+  a later slice adds — for seconds instead of a failed cut, and it is the cheapest place to notice
+  that the plan's dependency column is incomplete. Do it in a throwaway worktree: cherry-pick
+  rewrites SHAs, and the real cut has to start from a clean tip.
 - **Branches are born in worktrees, never in the principal checkout.** The principal worktree
   (`~/workspaces/homelab`) stays on `main` and is never a branch workspace. Never run
   `git switch -c`, `git checkout -b`, `git branch <new>`, or `git switch <branch>` from it. The
   human creates every feature worktree with `wt`; agents work only inside the worktree they
   were placed in.
+- **Base integrity is machine-verified, not assumed (ADR-087).** Before pushing, run
+  `scripts/check-base-integrity.sh --base forgejo/main --all`: the branch must descend from
+  `forgejo/main` (ancestry) and must not drop files the base has that the branch never deleted
+  itself (tree drift). If `docs/adr/` changed, also `scripts/check-adr.sh --base forgejo/main`.
+  The PR gate blocks on both; a red `base-integrity` job means the base moved, not that CI is
+  noisy. An orphan history is rebuilt on the base, never merged.
+- **Local `main` is a read-only mirror of `forgejo/main` (ADR-087).** It is never a commit
+  destination: divergence is repaired by aligning to the remote
+  (`git fetch forgejo && git reset --hard forgejo/main`), never by committing onto `main` or
+  merging a branch into it locally. Work reaches `main` only through a merged PR.
 - **ODD delegation is size-routed, not default.** Direct mode (no scouts): task touches ≤2 areas, or is recall/status/orientation, or the task file is <~20 lines. Full coordinator + parallel scouts only when: 3+ areas involved, unknown codebase region, or the task file explicitly mandates it. Orientation/recall questions NEVER spawn subagents — answer with `git log`, `git status`, and `git worktree list` (`git orient` alias).
-- **ODD tasks ship with delegation + committed base.** Every `odd/tasks/*.md` that mandates full delegation carries an explicit sub-agent delegation mandate (coordinator synthesizes, scouts explore). Hard gate: coordinator writes ZERO edits before parallel scouts return file:line evidence — scouts return evidence only, coordinator synthesizes. Commit the task plus its normative files (ADRs, skills) to `main` BEFORE any worktree branches from it — an uncommitted task breaks Step 0. Exception: agent MAY commit a new `odd/tasks/*.md` as a single-file conventional commit (no push) immediately after drafting it.
+- **ODD tasks ship with delegation + committed base.** Every `odd/tasks/*.md` that mandates full delegation carries an explicit sub-agent delegation mandate (coordinator synthesizes, scouts explore). Hard gate: coordinator writes ZERO edits before parallel scouts return file:line evidence — scouts return evidence only, coordinator synthesizes. The task doc is the feature branch's first commit and reaches `main` with its PR; nothing is committed to `main` directly (see the mirror rule above). An uncommitted task still breaks Step 0.
 - **Worktree closure: fresh session, PR before merge.** When a worktree reports ready, open a NEW session (never reuse the ODD execution session) for the review: PR readiness, gaps, plan compliance. Merge from a `tea` PR, not with local `wt merge`.
 - **Git integration gate:** no-upstream/private → rebase allowed; pushed/shared/`main` → merge only, never rewrite. See `docs/conventions/update-strategy.md` rule 4.
 - Before ANY branch rebase, merge, or force-push, declare "private" or "shared", show `git rev-parse @{u}` output as evidence, and cite the rule. No evidence → no operation.
@@ -84,6 +109,33 @@ When creating an ADR, follow ADR-053 lifecycle + ADR-055 governance + atomic IND
   - `~/sysadmin/odd/tasks/openrouter-harness.md` — the harness spec: the paid-model allowlist, the output-price ceiling, the fail-closed subagent rule, and the watchers. (Pointers only: the ceiling value itself lives in that document — do not restate a number here, it rotates.)
   - `~/sysadmin/configs/` — the Pi/gentle-shell config SSOT (`models.json`, `settings.json`, `profiles.json`), applied to the live homes with `mise run pi-config:apply` (inspect with `mise run pi-config:check`).
   - The inference API key has **exactly one** home — Pi's `auth.json`, resolved by `!command` (sysadmin ADR-009). Never export it, never copy it, never seed it into OpenBao: ADR-009 chose a single home so a leak has one remediation and no second copy to purge.
+- **Secret payloads:** `docs/conventions/external-secrets-contract.md` (ADR-088) — the normative shape for every OpenBao payload ESO projects; change `secrets/contract.yaml`, run `mise run bao:converge`, then land the manifest and let `mise run bao:audit` check it.
 
 ### Validation
 Pre-reconcile layers L1→L6 (gate/signal/planned) plus post-reconcile smoke tests: [testing-and-validation](docs/guides/testing-and-validation.md). Run L1→L4 locally before declaring infrastructure changes done; L6 needs kubeconfig and never runs blind in CI.
+
+**A change that adds a CI gate proves it on the slice, in the mode CI runs it, before wiring it.** A gate that
+is red at cut time does not block its own slice — it blocks every PR in the repo. Four signatures, all measured
+while wiring the observability contracts:
+
+- **A job that fails in ~1s never ran a check.** Jobs that check something take 8–20s here, so read the duration
+  and look at checkout and setup, not at content. An unvendored `uses: actions/checkout@<sha>` dies at step 1;
+  every action in this repo's workflows must be the vendored `forgejo_admin/athanor/.forgejo/actions/checkout@main`.
+- **Read the run's job list and durations, never a glyph tally.** A watcher counting `✗` reports "green" while
+  `tea` prints `❌`; and one counting both still counts the `❌` **in the PR description** that documents the bug —
+  which is exactly what happened while this rule was being written. Extract status from lines that name a
+  `.../jobs/<n>` result, never from the whole output, and prefer the per-job durations: `N × Successful in Xs` with
+  no `Failing` is the only reading that cannot be fooled by prose.
+- **A GATE job with no `continue-on-error` that passes is evidence its checker exits 0 inside CI** — which no
+  local run can establish, because it depends on the vendored checkout resolving and on the setup step
+  installing every tool the checker needs (`python3` included). That green is load-bearing, not cosmetic.
+- **Run the gate scoped, and check it can be scoped.** The doctrine is zero NEW failures vs a recorded baseline,
+  never absolute green on a known-red base; a checker with **no baseline mechanism** cannot be wired as a GATE at
+  all — demote it to a SIGNAL (`continue-on-error: true`) with the promotion condition written next to it. A
+  baseline that records findings also fails on a **stale** entry, so a base that moves under a slice turns the
+  gate red with `0 NEW, N stale`, and the stale entries are the slice's to remove.
+
+## Tea-forgejo access (S11)
+- En este repo `tea` bare cae a `codeberg`; el camino es `scripts/tea-forgejo.sh` (o `tea-forgejo`).
+- `tea logins status` no es un health check — usá `scripts/tea-forgejo.sh doctor`.
+- El login `athanor` se accede con `--login athanor` y `ssh_host: forgejo.athanor.local` (sin puerto).

@@ -17,8 +17,8 @@ object sits degraded. Separately, `docs/adr/062` and
 
 ## Actionable Checklist
 
-- [ ] G1 create the ESO ExternalSecret (or equivalent) producing `grafana-auth-token` with the VMUser credential, verify the object leaves degraded state
-- [ ] G2 update the two stale doc paths to `apps/observability/grafana/`
+- [x] G1 create the ESO ExternalSecret (or equivalent) producing `grafana-auth-token` with the VMUser credential, verify the object leaves degraded state (L1: landed as `grafana-metrics`, see delta)
+- [x] G2 update the two stale doc paths to `apps/observability/grafana/` (L2)
 
 ## Acceptance Criteria
 
@@ -29,3 +29,8 @@ object sits degraded. Separately, `docs/adr/062` and
 
 - `kustomize build` + `validate-kubeconform.sh` on touched overlays.
 - Live object status check (needs kubeconfig, never blind).
+
+## Log
+
+- L1 (G1 evidence, 2026-10-26): token wiring LANDED under evolved names — `apps/observability/grafana/base/security/vmuser-token-secret.yaml` exists (ExternalSecret `grafana-metrics` → target Secret `grafana-metrics`, contract-backed `k8s/grafana/grafana`), plus `external-secret.yaml` (ExternalSecret `grafana-admin`); `rg grafana-auth-token` returns zero hits, so the literal G1 name never landed — delta: `grafana-auth-token` ⇒ `grafana-metrics` + `grafana-admin` split (commit `92dd5c1e`).
+- L2 (G2 evidence, 2026-10-26): stale paths GONE — `infrastructure/configs/observability/grafana/` does not exist; `rg infrastructure/configs/observability/grafana/` returns zero hits in `docs/adr/062-observability-logs-visualization-engines.md` and `docs/guides/observability-stack.md` (both point at `apps/observability/grafana/` since commit `7a959b72`).

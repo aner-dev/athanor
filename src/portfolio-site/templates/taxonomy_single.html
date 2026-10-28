@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Tag: {{ taxonomy.name }}</h1>
+<ul>
+  {% for post in term.pages %}
+  <li><a href="{{ post.permalink | safe }}">{{ post.title }}</a></li>
+  {% endfor %}
+</ul>
+{% endblock content %}

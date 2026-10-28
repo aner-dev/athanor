@@ -1,0 +1,53 @@
+apiVersion: "cilium.io/v2"
+kind: CiliumNetworkPolicy
+metadata:
+  name: victorialogs-cnp
+  namespace: victorialogs
+spec:
+  description: "Enforce zero-trust ingress and egress isolation for VictoriaLogs single-node"
+  # Chart pod label verified via `helm template vl-test
+  # vm/victoria-logs-single --version 0.13.9` (T1): pods carry
+  # app.kubernetes.io/name=victoria-logs-single.
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: "victoria-logs-single"
+  ingress:
+    # 1. Log-ingest lane: OTel collector agent (T3, namespace
+    # otel-collector) ships filelog via OTLP HTTP to :9428. Namespace pin
+    # is MANDATORY (Cilium resolves bare fromEndpoints against this
+    # policy's own namespace; ntfy mold, live-proven 2026-10-18).
+    # Workload label re-verified in T3 via chart template; fix here if
+    # the rendered pod label differs (both paths are new, freeze-safe).
+    - fromEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: "opentelemetry-collector"
+            k8s:io.kubernetes.pod.namespace: "otel-collector"
+      toPorts:
+        - ports:
+            - port: "9428"
+              protocol: TCP
+    # 2. Grafana datasource reads (LogsQL/LogQL via :9428). Workload plus
+    # namespace pin (grafana CNP endpointSelector uses the same app label).
+    - fromEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: "grafana"
+            k8s:io.kubernetes.pod.namespace: "grafana"
+      toPorts:
+        - ports:
+            - port: "9428"
+              protocol: TCP
+    # 3. Metrics scrape ingress is DELIBERATELY NOT declared here: the
+    # cluster-wide ccnp-metrics-target-ingress already allows the scrape
+    # plane into every metrics target (ntfy mold, live-proven 2026-10-18).
+  egress:
+    # 1. DNS Resolution via CoreDNS (ADR-061 row 1 short form).
+    - toEndpoints:
+        - matchLabels:
+            k8s-app: "kube-dns"
+            k8s:io.kubernetes.pod.namespace: "kube-system"
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: UDP
+            - port: "53"
+              protocol: TCP

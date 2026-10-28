@@ -8,8 +8,11 @@ metadata:
 spec:
   selector:
     matchLabels:
-      # Common label shared by both the controller service and webhook service
-      app.kubernetes.io/instance: external-secrets
+      # B3/T3.2: the live metrics Service carries
+      # app.kubernetes.io/name=external-secrets. Its instance label is
+      # `external-secrets-external-secrets` (chart release naming), so the
+      # old selector matched nothing at all - the job resolved zero targets.
+      app.kubernetes.io/name: external-secrets
   endpoints:
     - port: metrics
       path: /metrics
@@ -17,10 +20,11 @@ spec:
       scrapeTimeout: 10s
       honorLabels: true
       relabelConfigs:
-        # 1. Dynamically set 'job' based on the Kubernetes service name
-        #    (Result: 'job="external-secrets"' or 'job="external-secrets-webhook"')
-        - sourceLabels: [__meta_kubernetes_service_name]
-          targetLabel: job
+        # 1. Pin the 'job' label. It used to be derived from the Service
+        #    name, which yields `external-secrets-external-secrets-metrics` -
+        #    not the `external-secrets` the comment claimed.
+        - targetLabel: job
+          replacement: external-secrets
           action: replace
         # 2. Set instance label to the pod name
         - sourceLabels: [__meta_kubernetes_pod_name]

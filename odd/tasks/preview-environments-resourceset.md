@@ -56,7 +56,7 @@ Un `ServiceAccount` con `admin` en un namespace es un objeto privilegiado nuevo 
 2. Credencial: nombre del PAT, alcance mínimo, y si reusa un token existente (`tea-core` ya tiene tokens) o se acuña uno nuevo (la doctrina del repo es *no* acuñar un PAT por task).
 3. Alcance del SA: ¿`admin` en el ns de preview, o un Role mínimo por tipo de workload?
 4. Previews: ¿un namespace por branch, o un namespace compartido con sufijo por `inputs.id`?
-5. Interacción con `external-secrets-contract` (ADR-086): un `ExternalSecret` en un namespace de preview es `unknown-manifest` → ERROR del audit. ¿Se excluye el ns de preview del audit, se allowlistea, o se prohíben `ExternalSecret` en previews?
+5. Interacción con `external-secrets-contract` (ADR-088): un `ExternalSecret` en un namespace de preview es `unknown-manifest` → ERROR del audit. ¿Se excluye el ns de preview del audit, se allowlistea, o se prohíben `ExternalSecret` en previews?
 6. Interacción con las CNP/CCNP namespace-prefixed (ADR-040): un ns de preview es default-deny. ¿Quién provee las reglas de red del preview?
 7. ¿Notificación por ntfy (patrón ya vivo) o commit status en Forgejo?
 

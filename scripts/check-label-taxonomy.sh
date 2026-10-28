@@ -15,8 +15,9 @@
 #   4. Namespace zones — every namespace.yaml carries athanor.io/network-zone.
 #
 # Scope: apps/ + infrastructure/ + clusters/, *.yaml only, secret-named
-# files excluded (names only, never values). Read-only: no network, no
-# cluster access, no writes.
+# files excluded (names only, never values). Vendored Helm charts (any
+# `charts/` directory, per the repo `.ignore`) are out of scope. Read-only:
+# no network, no cluster access, no writes.
 #
 # Usage: check-label-taxonomy.sh [--help]
 
@@ -25,6 +26,32 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" >/dev/null 2>&1 && pwd)"
 REPO_ROOT="$(dirname "$SCRIPT_DIR")"
 TAXONOMY_FILE="$REPO_ROOT/docs/guides/labels-taxonomy.md"
+
+# Every path below is repo-relative: pin the working directory so the checks
+# mean the same thing however the script is invoked.
+cd "$REPO_ROOT"
+
+# yaml_files <root>... — the manifest set the checks run over.
+#
+# This used to be `rg --files`, and rg's implicit rules decided what a gate
+# verified. They are explicit here, because a verifier's input set has to be a
+# decision someone made, not a default inherited from a search tool:
+#   - any `charts/` directory is excluded, because the repo `.ignore` says so
+#     (vendored Helm charts are never contract surface). If `.ignore` gains a
+#     pattern, it must be added here too, or this gate silently stops checking
+#     that tree.
+#   - secret-named paths are excluded by ANY component, which is what rg's
+#     `!*secret*` did: it prunes the directory, not just the file name.
+# ripgrep is a dev-only tool in mise.toml and is deliberately absent from the CI
+# image (apps/forgejo-runner/Containerfile), so a gate may only use what that
+# image guarantees: grep, find, sed, awk, python3.
+#
+yaml_files() {
+  find "$@" -type f -name '*.yaml' \
+    -not -path '*/charts/*' \
+    -not -path '*secret*' -not -path '*credential*' -not -path '*key*' \
+    | sort
+}
 
 usage() {
   cat <<'EOF'
@@ -103,16 +130,14 @@ RETIRED_ROWS="$(printf '%s\n' "$TAX_PARSED" | awk -F'\x1f' '$3=="retired"{print 
 # distinct domains (networking.athanor.io/*, io.cilium...labels.athanor.io/*)
 # never enter the governed set; only exact-domain keys count.
 # ---------------------------------------------------------------------------
-YAML_FILES="$(rg --files --glob '*.yaml' \
-  --glob '!*secret*' --glob '!*credential*' --glob '!*key*' \
-  apps/ infrastructure/ clusters/ | sort)"
+YAML_FILES="$(yaml_files apps infrastructure clusters)"
 if [[ -z "$YAML_FILES" ]]; then
   echo "FAIL: no YAML files found under apps/ infrastructure/ clusters/" >&2
   exit 1
 fi
 
 REPO_KEYS="$(printf '%s\n' "$YAML_FILES" \
-  | xargs rg -o --no-filename -e '[A-Za-z0-9_.-]*(athanor\.io|metrics\.athanor\.local|app\.kubernetes\.io)/[a-z0-9-]+' -- \
+  | xargs grep -hoE -- '[A-Za-z0-9_.-]*(athanor\.io|metrics\.athanor\.local|app\.kubernetes\.io)/[a-z0-9-]+' \
   | grep -E '^(athanor\.io|metrics\.athanor\.local|app\.kubernetes\.io)/' \
   | sort -u)"
 
@@ -122,7 +147,11 @@ while IFS= read -r key; do
   [[ -z "$key" ]] && continue
   CHECK1_N=$((CHECK1_N + 1))
   if ! printf '%s\n' "$TAX_PARSED" | cut -d $'\x1f' -f1 | grep -qxF "$key"; then
-    first_hit="$(printf '%s\n' "$YAML_FILES" | xargs rg -n --no-heading -F "$key" 2>/dev/null | head -n 1 || true)"
+    # `first hit` names the sorted-first matching path. It used to be whatever
+    # ripgrep's traversal happened to reach first; grep is handed a sorted argv.
+    # Deterministic, and only visible on failing input — but it is a change in a
+    # message that existed before, so it is written down rather than assumed.
+    first_hit="$(printf '%s\n' "$YAML_FILES" | xargs grep -nF -- "$key" | head -n 1 || true)"
     fail "[1] closed-world: key '$key' has no taxonomy row (first hit: ${first_hit:-?})"
   fi
 done <<< "$REPO_KEYS"
@@ -137,8 +166,17 @@ done <<< "$REPO_KEYS"
 consumer_hits() {
   local key="$1" esc hit_a hit_b hit_c
   esc="$(printf '%s' "$key" | sed -e 's/\./\\./g')"
-  hit_a="$(printf '%s\n' "$YAML_FILES" | xargs rg -n --no-heading -F "namespace.labels.${key}" 2>/dev/null || true)"
-  hit_b="$(printf '%s\n' "$YAML_FILES" | xargs rg -n --no-heading -E -- "-\s*key:\s*\S*${esc}([\"']|[[:space:]]|$)" 2>/dev/null || true)"
+  hit_a="$(printf '%s\n' "$YAML_FILES" | xargs grep -nF -- "namespace.labels.${key}" || true)"
+  # hit_b is a latent-bug fix that rode on the rg→grep port, and it is written
+  # down rather than left silent. At baseline this line was
+  #   rg -n --no-heading -E -- "$pat" 2>/dev/null
+  # and it NEVER RAN: ripgrep's -E means --encoding, not "extended", so it died
+  # with `rg: error parsing flag -E: grep config error: unknown encoding: --`
+  # and the 2>/dev/null hid the message — the same "a suppressed error becomes an
+  # empty result" shape as the CI failure this port exists to fix. The `- key:`
+  # consumer path was therefore dead code. `grep -nE` makes it live, which is
+  # what this function's docstring above already documents as consumer form (b).
+  hit_b="$(printf '%s\n' "$YAML_FILES" | xargs grep -nE -- "-\s*key:\s*\S*${esc}([\"']|[[:space:]]|$)" || true)"
   hit_c="$(printf '%s\n' "$YAML_FILES" | xargs awk -v KEY="$key" '
     FNR == 1 { top = 0 }
     /^---([[:space:]]|$)/ { top = 0; next }
@@ -186,9 +224,9 @@ retired_hits() {
   if [[ -n "$qual" ]]; then
     esc="$(printf '%s' "$key" | sed -e 's/\./\\./g')"
     pat="${esc}[\"']?[[:space:]]*:[[:space:]]*[\"']?${qual}([^A-Za-z0-9_-]|\$)"
-    printf '%s\n' "$YAML_FILES" | xargs rg -n --no-heading -E -- "$pat" 2>/dev/null || true
+    printf '%s\n' "$YAML_FILES" | xargs grep -nE -- "$pat" || true
   else
-    printf '%s\n' "$YAML_FILES" | xargs rg -n --no-heading -E -- "$(printf '%s' "$key" | sed -e 's/\./\\./g')([^A-Za-z0-9_-]|\$)" 2>/dev/null || true
+    printf '%s\n' "$YAML_FILES" | xargs grep -nE -- "$(printf '%s' "$key" | sed -e 's/\./\\./g')([^A-Za-z0-9_-]|\$)" || true
   fi
 }
 while IFS=$'\x1f' read -r key qual; do
@@ -214,7 +252,7 @@ NS_N=0
 while IFS= read -r f; do
   [[ -z "$f" ]] && continue
   NS_N=$((NS_N + 1))
-  if ! rg -q -F "athanor.io/network-zone" "$f"; then
+  if ! grep -qF -- "athanor.io/network-zone" "$f"; then
     fail "[4] missing-zone: $f carries no athanor.io/network-zone"
   fi
 done <<< "$NS_FILES"

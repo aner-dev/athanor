@@ -61,9 +61,17 @@ spec:
     matchLabels:
       k8s-app: kube-dns
   endpoints:
-    - port: http-metrics
+    # B3/T3.4: the chart publishes the metrics port as `metrics` (9153),
+    # not `http-metrics`. The jobLabel was app.kubernetes.io/component,
+    # which the live kube-dns Service does not carry - the job label would
+    # have been EMPTY.
+    - port: metrics
       interval: 30s
       honorLabels: true
+      relabelConfigs:
+        - targetLabel: job
+          replacement: kube-dns
+          action: replace
 ---
 apiVersion: operator.victoriametrics.com/v1beta1
 kind: VMServiceScrape
@@ -111,12 +119,19 @@ spec:
       - kube-system
   selector:
     matchLabels:
-      k8s-app: metrics-server
+      kubernetes.io/name: Metrics-server
   endpoints:
+    # B3/T3.4: the live metrics-server Service carries kubernetes.io/name,
+    # NOT k8s-app, so the old selector matched nothing. The job label is
+    # pinned for the same reason as every other scrape.
     - port: https
       scheme: https
       interval: 30s
       honorLabels: true
+      relabelConfigs:
+        - targetLabel: job
+          replacement: metrics-server
+          action: replace
       tlsConfig:
         insecureSkipVerify: true
       bearerTokenFile: /var/run/secrets/kubernetes.io/serviceaccount/token

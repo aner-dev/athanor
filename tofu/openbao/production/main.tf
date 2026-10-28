@@ -7,6 +7,5 @@ module "base" {
     vault = vault
   }
 
-  openbao_addr          = var.openbao_addr
-  app_secrets           = var.app_secrets
+  openbao_addr = var.openbao_addr
 }

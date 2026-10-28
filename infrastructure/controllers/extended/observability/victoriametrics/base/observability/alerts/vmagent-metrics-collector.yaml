@@ -22,6 +22,9 @@ spec:
       athanor.io/network-zone: "observability"
 
   # TARGET DISCOVERY
+  # The selectors below are the DISCOVERY contract (ADR-063 lanes): they say
+  # which scrape objects vmagent may consume. They are NOT a second collector -
+  # vmagent is the only collector in the plane (B1).
   podScrapeNamespaceSelector: {}
   podScrapeSelector:
     matchLabels:
@@ -43,6 +46,13 @@ spec:
       athanor.io/scrape-target: node
 
   disableAutomountServiceAccountToken: true
+
+  # B2: the operator must not create a self-service VMServiceScrape for
+  # vmagent. The surviving lane is the repo-owned Service scrape
+  # (victoriametrics-self-scrape), which already covers vmagent through its
+  # Service. Without this, vmagent is scraped twice, under two different job
+  # names - and the self-monitoring alert sees one of them.
+  disableSelfServiceScrape: true
 
   # GLOBAL METRIC SIGNATURE
   externalLabels:
@@ -76,12 +86,24 @@ spec:
     tag: v1.139.0
 
   # COMPUTE PROVISIONING
+  # B7/T0.3: vmagent is the ONLY collector (B1) and owns the persistent
+  # queue; sizing it below the queue it must drain turns a scrape backlog
+  # into a data-loss backlog. Requests are the floor, limits the ceiling.
   resources:
     limits:
-      cpu: "1"
-      memory: "512Mi"
+      cpu: "1000m"
+      memory: "1Gi"
     requests:
-      cpu: "200m"
-      memory: "256Mi"
+      cpu: "300m"
+      memory: "384Mi"
+
+  # SCHEDULING PRIORITY (B7/T0.3, amended 2026-10-21 by R10)
+  # infra-operations, not infra-foundation: that class' own description names
+  # VictoriaMetrics, and it is the repo pattern for a plane's satellite
+  # components (node-exporter, blackbox-exporter, kube-state-metrics), leaving
+  # infra-foundation for the plane's engine (the operator itself). It also
+  # keeps the metrics plane BELOW Longhorn (infra-storage, 950M) instead of
+  # letting a metrics DB preempt the storage data path.
+  priorityClassName: infra-operations
 
   replicaCount: 1

@@ -1,0 +1,18 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: portfolio-site
+  labels:
+    # FIRST external use in the cluster (odd/tasks/portfolio-site.md T4).
+    # Consumed by external-gateway allowedRoutes namespace Selector
+    # (infrastructure/.../gateways/external/gateway-external.yaml).
+    # See docs/guides/namespace-label-contract.md §2.
+    athanor.io/network-zone: "apps"
+    athanor.io/gateway: external
+    # --- Pod Security Standards Admission (PSS) ---
+    pod-security.kubernetes.io/enforce: "restricted"
+    pod-security.kubernetes.io/enforce-version: "latest"
+    pod-security.kubernetes.io/warn: "restricted"
+    pod-security.kubernetes.io/warn-version: "latest"
+  annotations:
+    athanor.io/owner: "aner"

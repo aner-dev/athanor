@@ -30,10 +30,18 @@ Read this whole file before touching either.
   [CI runner images](../guides/ci-runner-images.md)). `ubuntu-*` only with recorded
   debian-failure evidence. NOTHING schedules on `docker` (matches no label),
   `alpine-latest`, or `wolfi-base` unless its scope doc allows the job.
-- **MUST:** every mise step starts with `export ATHANOR_CI_GATE=1` (step shells are
-  isolated; the sentinel keeps `mise.toml [env]` off workstation key material —
-  proven: without it, `read_file(...flux-operator-athanor.txt)` aborts every mise
-  command in a fresh container).
+- **MUST:** the sentinel `ATHANOR_CI_GATE=1` is set at **workflow level**
+  (`env:` at the top of the workflow), and every mise step also starts with
+  `export ATHANOR_CI_GATE=1`. Both halves are load-bearing. The step export keeps
+  `mise.toml [env]` off workstation key material inside that shell; the workflow
+  env is what reaches processes the step shell never spawns — every `uses:` action
+  is invoked as `node …/dist/index.js`, `node` is a **mise shim** in the CI image
+  (`/opt/mise/shims` precedes `/usr/bin`), and an action's **post** step runs with
+  the workspace already populated. Proven 2026-10-21: with only the step export,
+  every job reported `🏁 Job succeeded` and the run still failed at
+  `Post Checkout` with `mise ERROR failed to parse template: … read_file(…/flux-operator-athanor.txt)`
+  and exit 1 — the main checkout step survives only because it starts from an
+  empty workspace.
 - **MUST:** `mise trust` once per job after checkout (mise auto-trusts in CI, but the
   explicit call costs nothing and survives runner behavior changes).
 - **MUST:** `mise install --locked <gate tool list>` with the EXACT scoped list below.
@@ -50,53 +58,75 @@ Read this whole file before touching either.
 ## Canonical pattern (copy-paste)
 
 ```yaml
-runs-on: debian-slim
-steps:
-  - name: Checkout
-    uses: actions/checkout@v4
+# workflow level, next to permissions: — NOT only inside the step shells
+env:
+  ATHANOR_CI_GATE: "1"
 
-  - name: Setup mise toolchain
-    run: |
-      export ATHANOR_CI_GATE=1
-      mise trust
-      mise install --locked kustomize kubeconform yamllint kube-linter "github:home-operations/yayamlls@0.3.2" yq jq
+jobs:
+  gate:
+    runs-on: debian-slim
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
 
-  - name: <gate step>
-    run: |
-      export ATHANOR_CI_GATE=1
-      mise exec -- bash scripts/<gate>.sh
+      - name: Setup mise toolchain
+        run: |
+          export ATHANOR_CI_GATE=1
+          mise trust
+          mise install --locked kustomize kubeconform yamllint kube-linter "github:home-operations/yayamlls@0.3.2" yq jq python
+
+      - name: <gate step>
+        run: |
+          export ATHANOR_CI_GATE=1
+          mise exec -- bash scripts/<gate>.sh
 ```
 
-Three load-bearing details (each proven by experiment 2026-10-12, do not "simplify"):
+Four load-bearing details (each proven by experiment, do not "simplify"):
+
+0. **The sentinel belongs to the workflow, not just the step.** See the MUST rule
+   above: action post steps run `node`, which is a mise shim, and they see the
+   workspace *after* checkout. A step-only sentinel leaves them exposed.
 
 1. **The tool list is explicit and quoted as shown.** `yayamlls` bare does NOT resolve
    (not in the tool registry); only the full `github:home-operations/yayamlls@0.3.2`
    specifier matches the lock entry. `node` is DELIBERATELY absent: it is not a repo
    tool, it arrives via the baked global config (checkout needs the binary on PATH,
    not a lock entry).
-2. **The sentinel is per-step, not via `$GITHUB_ENV`.** Deterministic under any
-   runner; immune to step-shell isolation quirks.
+2. **The sentinel is workflow `env:` plus a per-step `export`, never `$GITHUB_ENV`.**
+   Deterministic under any runner, immune to step-shell isolation quirks, and — the
+   part that is easy to lose — it also covers the action post steps, which run
+   outside every step shell.
 3. **`mise trust` stays even though CI auto-trusts.** One line, zero cost, no
    dependence on the runner setting `CI=true`.
 
 ## Bake spec (the image behind `debian-slim`)
 
 Reproduce exactly; record the new digest + mise version per bake in
-`odd/tasks/ci-image-node.md`. No Dockerfiles in repo (convention) — the recipe is
-re-materialized per bake from this spec.
+`odd/tasks/ci-image-node.md`. The recipe is `apps/forgejo-runner/Containerfile`
+— build it, do not re-materialize the steps by hand. A hand-typed build is how
+the 2026-10-19 rot happened: the image in the registry was the bare upstream
+base, not the engine this spec describes.
 
-- Base: `docker.io/library/debian:bookworm-slim`. Tag stays `bookworm-slim`; the
-  **digest pin** in `helm-release.yaml` + runner README is what moves.
-- apt (no recommends): `bash git curl ca-certificates python3 xz-utils`.
+- Base: `docker.io/library/debian:bookworm-slim` (digest-pinned in the
+  Containerfile). Tag stays `bookworm-slim`; the **digest pin** in
+  `helm-release.yaml` + runner README is what moves.
+- apt (no recommends): `bash git curl ca-certificates python3 xz-utils gawk`
+  (`gawk`, not mawk — the repo scripts use interval regexes mawk lacks).
 - mise: installed to `/usr/local/bin/mise` via install script with **`MISE_VERSION`
   pinned** (current bake: `2026.10.8`; never float — skew already observed).
 - Env: `MISE_DATA_DIR=/opt/mise`, `MISE_CONFIG_DIR=/opt/mise-config`,
   `HOME=/root`, `XDG_CACHE_HOME=/tmp/mise-cache`, `XDG_STATE_HOME=/tmp/mise-state`,
-  `PATH=/opt/mise/shims:...` (shims first: checkout finds `node`).
-- Global tools (mirror `mise.toml` pins; `uv` FIRST — required backend for pypi):
-  `uv@0.12.22`, `node@20.20.2`, `kustomize@5.7.0`, `kubeconform@0.8.0`,
-  `yamllint@1.38.0`, `kube-linter@0.8.3`, `yq@4.52.2`, `jq@1.8.1`,
-  `github:home-operations/yayamlls@0.3.2`. World-readable (`chmod -R a+rX`).
+  `PATH=/opt/mise/shims:...` (shims first: checkout finds `node`),
+  `MISE_AUTO_INSTALL=false` (no implicit installs inside a job).
+- Global tools (mirror `mise.toml` pins; `uv` FIRST — required backend for pypi
+  — and the mise-managed `python` right after it, because the pypi backend
+  resolves its dependency graph with an interpreter):
+  `uv@0.12.22`, `python@3.13.16`, `node@20.20.2`, `kustomize@5.7.0`,
+  `kubeconform@0.8.0`, `yamllint@1.38.0`, `kube-linter@0.8.3`, `yq@4.52.2`,
+  `jq@1.8.1`, `github:home-operations/yayamlls@0.3.2`. World-readable is an
+  emergent property of the root install with the default `umask 022` — the
+  recipe (`apps/forgejo-runner/Containerfile`) implements NO explicit `chmod`
+  step; do not add one unless a file is proven unreadable to the job user.
 - Bake-time needs egress + a GitHub token ideally (aqua/github backends hit
   api.github.com rate limits fast unauthenticated). Job-time needs NO egress when
   pins match (proven: second-run install is instant no-op).
@@ -114,6 +144,13 @@ re-materialized per bake from this spec.
     drifted from the lock — fix the list, not the lock.
   - `Failed to read file ... age/...` → sentinel missing; every mise step needs it.
   - `yayamlls not found in mise tool registry` → use the full backend specifier.
+  - `Python graph installs require an installed interpreter` → the engine image
+    has no mise-managed python: bake it (`mise use -g python@<lock version>`)
+    and keep `python` in the repo toolchain + lock.
+  - `mise install --locked` resolving the repo's whole tool list → auto-install
+    leaked into the job: the engine must set `MISE_AUTO_INSTALL=false`.
+  - gate failures that do not reproduce on the workstation → check `awk`: the
+    image ships mawk, the workstation ships gawk, and the scripts use `{1,6}`.
 
 ## Verification
 

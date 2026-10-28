@@ -3,32 +3,22 @@ kind: CiliumClusterwideNetworkPolicy
 metadata:
   name: ccnp-entity-ingress-gateway-envoy
 spec:
-  description: "Ingress world->gateway envoy pinned to listener ports 80/443/TCP + 2222/TCP (internal SSH listener, gateway-internal.yaml); egress gateway->cluster open-ports is ACCEPTED RISK (backends heterogeneous/churn, choke point is backend ingress). Consumer note: backends pin envoy via SHORT k8s:io.kubernetes.pod.namespace=kube-system for least-privilege (task A); fromEntities:ingress remains valid for backends preferring move-resilience (longhorn/rustfs/forgejo)."
+  description: "Ingress world+cluster->gateway envoy with NO toPorts (cilium/cilium#49297 comments 6428319579/6433919424: Envoy sees TPROXY redirect port 13042, not :443, so any toPorts pin drops the first hop; reserved:ingress is only ever set by Envoy). Egress gateway->cluster open-ports is ACCEPTED RISK (backends heterogeneous/churn, choke point is backend ingress). Consumer note: backends pin envoy via SHORT k8s:io.kubernetes.pod.namespace=kube-system for least-privilege (task A); fromEntities:ingress remains valid for backends preferring move-resilience (longhorn/rustfs/forgejo)."
   endpointSelector:
     matchExpressions:
       - key: reserved:ingress
         operator: Exists
   ingress:
-    # Pinned to the actual Gateway listeners (internal gateway-internal.yaml:
-    # http :80, websecure :443, ssh :2222). Pinning only 80/443 would break SSH.
+    # NO toPorts here by design (2026-10-27, cilium/cilium#49297): Envoy evaluates
+    # the ingress check against the TPROXY redirect port (13042, dynamically
+    # chosen), NOT the original :80/:443/:2222. Any port pin drops the first hop
+    # world->ingress with 403 before backend policy is ever evaluated. The old
+    # 80/443/9443/2222 pin (incl. the dead :9443 hunk from F3/f31f3e44) is
+    # removed, not commented — do NOT restore it. cluster covers hairpin from
+    # inside (youngnick 2026-10-26).
     - fromEntities:
         - world
-      toPorts:
-        - ports:
-            - port: "80"
-              protocol: TCP
-            - port: "443"
-              protocol: TCP
-            # DEAD CONFIG as of F3 (f31f3e44): the :9443 lane is `protocol: TCP`
-            # and served by the datapath, so nothing enters cilium-envoy on 9443
-            # any more (verified: the CEC has no tcp_proxy/SNI chains left).
-            # Scheduled for removal under task CCNP-9443 in
-            # odd/tasks/fix-gateway-403.md. It is a NARROWING to drop, and it must
-            # NOT be restored by the standing revert order.
-            - port: "9443"
-              protocol: TCP
-            - port: "2222"
-              protocol: TCP
+        - cluster
   egress:
     # ACCEPTED RISK: open-ports to cluster (see description).
     - toEntities:

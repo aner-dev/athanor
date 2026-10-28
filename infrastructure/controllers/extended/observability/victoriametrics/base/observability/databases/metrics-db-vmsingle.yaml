@@ -11,7 +11,19 @@ metadata:
     athanor.io/criticality: tier-1
 spec:
   # --- TARGET ACQUISITION & GOVERNANCE ---
-  selectAllByDefault: true
+  # B1: vmagent is the ONLY collector. VMSingle stops scraping.
+  # selectAllByDefault: false with no scrape selectors means the operator
+  # generates no scrape config for this instance, so the pod is started
+  # WITHOUT the -promscrape.config argument and there is no second collector
+  # quietly competing for the same targets.
+  selectAllByDefault: false
+
+  # B2: the operator must not create a self-service VMServiceScrape for
+  # VMSingle. The surviving self-monitoring lane is the repo-owned Service
+  # scrape (victoriametrics-self-scrape), which covers all four components
+  # with one lane each. Without this, VMSingle gets a second, operator-owned
+  # lane and the same target is scraped twice.
+  disableSelfServiceScrape: true
 
   podMetadata:
     labels:
@@ -50,22 +62,48 @@ spec:
     - name: VM_SNAPSHOT_AUTH_KEY
       valueFrom:
         secretKeyRef:
-          name: vm-auth-credentials
+          name: victoriametrics-metrics
           key: VM_SNAPSHOT_AUTH_KEY
   #TODO: recap & study this snapshot logic
+
+  # --- SCHEDULING PRIORITY ---
+  # B7/T0.3, amended 2026-10-21 by R10: infra-operations, not infra-foundation.
+  # infra-operations' own description names VictoriaMetrics, and it is the repo
+  # pattern for a plane's satellite components (node-exporter,
+  # blackbox-exporter, kube-state-metrics), leaving infra-foundation for the
+  # plane's engine (the operator itself). It also keeps the metrics DB BELOW
+  # Longhorn (infra-storage, 950M) instead of letting it preempt the storage
+  # data path. What keeps this pod alive is the memory request below, not the
+  # class value: see the eviction note in RESOURCE MANAGEMENT.
+  priorityClassName: infra-operations
 
   # --- RESOURCE MANAGEMENT ---
   # The metrics DB is the cluster's only TSDB: a 128Mi limit OOM-killed it
   # (exit 137) and it has been in CrashLoopBackOff since 2026-10-10, taking
   # the whole observability plane down with it (vmagent remote-write refused,
-  # vmalert datasource dead, Grafana datasource dead). Sized from
-  # docs/conventions/hardware-limits.md: "Mediano" for a small DB, with the
-  # limit raised one tier ("Grande") because a 3M-retention TSDB keeps its
-  # index in memory and must survive a snapshot/restore cycle.
+  # vmalert datasource dead, Grafana datasource dead).
+  #
+  # Sized from the tier table in docs/conventions/hardware-limits.md, named
+  # per field because the pair is deliberately NOT one tier:
+  #   CPU request    500m   = "Mediano" request
+  #   CPU limit     1000m   = "Mediano" limit ("Grande" limit would be 2000m)
+  #   mem request      1Gi   = "Grande" request
+  #   mem limit     2048Mi   = "Grande" limit
+  # Memory goes one tier up because a 3M-retention TSDB holds its index in
+  # memory and must survive a snapshot/restore cycle.
+  #
+  # Why the memory REQUEST is 1Gi and not 512Mi: under node memory pressure
+  # kubelet ranks eviction by (1) usage exceeding requests, (2) Pod Priority,
+  # (3) usage relative to requests. A pod that routinely runs above its
+  # request sits in the first bucket and is evicted BEFORE any pod that stays
+  # under its requests, whatever its PriorityClass says - priority only orders
+  # inside that bucket. Request 512Mi against a 2Gi limit put this TSDB in the
+  # first bucket by construction; 1Gi keeps the expected working set below the
+  # request, where the priority actually applies.
   resources:
     requests:
-      cpu: "500m"    # Ver docs/conventions/hardware-limits.md: 6.25% of CPU disponible
-      memory: "512Mi" # Ver docs/conventions/hardware-limits.md: <2% de RAM disponible
+      cpu: "500m"
+      memory: "1Gi"
     limits:
-      cpu: "1000m"   # Ver docs/conventions/hardware-limits.md: 12.5% de CPU disponible
-      memory: "2Gi"  # Ver docs/conventions/hardware-limits.md: <8% de RAM disponible
+      cpu: "1000m"
+      memory: "2Gi"

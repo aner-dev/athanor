@@ -4,24 +4,28 @@ One daemon (`capacity: 2`), one registration. See [naming convention](../convent
 
 ## Engine images (resource-optimal selection)
 
-Pick the smallest image that satisfies the job's dependencies. Order of
-preference: `wolfi-base` / `alpine-latest` first (musl, tiny), `debian-slim`
-middle (glibc without Ubuntu weight), `ubuntu-latest` / `ubuntu-noble` last
-resort (full toolchain, GitHub-compatible). Never run on Ubuntu what runs
-on Alpine.
+Pick the image per the SSOT (`docs/guides/ci-runner-images.md`):
+`debian-slim` by default; `ubuntu-latest` / `ubuntu-noble` last resort;
+`alpine` / `wolfi-base` only for sh-only + static-binary jobs. Never run on
+Ubuntu what runs on Debian.
 
 ## Digest Reference
 
 |Label|Digest|
 |---|---|
-|`ubuntu-latest` / `ubuntu-noble`|`sha256:008173c23f95b170204355c12626cb5a965d779a7e1283b09e9cffbb1bf33ca3`|
-|`alpine-latest`|`sha256:294b683cb724975bec92580e1e685676bd4b50bda910ddb8c51d4cabeaec77e6`|
-|`debian-slim`|`sha256:3783cc01769c7b2b1b83a5c5ad96c815348e28ed7da68e2e3687004faa906251`|
-|`wolfi-base`|`sha256:1d95114038f76513a9ace6fca107d5582b08c65981f81f61cb56bf7fd2ef216d`|
+|`ubuntu-latest` / `ubuntu-noble`|`sha256:40855cec2b9c603213835a3ad7c55185fb728fb529417d552a278f4006fe9070`|
+|`alpine-latest`|`sha256:1af954b263c7f6ec166379b5147e608183282f6be17fb78a1001a3a2e937995e`|
+|`debian-slim`|`sha256:f4d13f9fb4155cbed42de8ce3bc90b96cdd5ab55a9236ef51c9bb2b13191c756`|
+|`wolfi-base`|`sha256:10b4d2f998d05003b57748e857ebbaadad49647d3e67588666688882090bd3e6`|
 |`gpu-latest`|`docker://forgejo.athanor.local/athanor/ci/gpu-runner@<digest>`|
 
 `gpu-latest` is not usable until the placeholder digest becomes real (tracked
 in the enhancements task file).
+
+`debian-slim` is the CI engine: built from `apps/forgejo-runner/Containerfile`
+with Node 20, mise and the gate toolchain baked in. The other three are the
+bare upstream bases — rebuild before scheduling anything on them. Rebuild and
+re-pin procedure: `docs/guides/ci-runner-images.md` §Rebuilding and re-pinning.
 
 ## Registration method
 
@@ -48,7 +52,7 @@ north-south traffic. See ADR-069.
   limits never give jobs more RAM. See `docs/conventions/hardware-limits.md`
   for the sizing math.
 - **Log configuration:** level `info` (`debug` for tracing), JSON format for
-  future Loki ingestion.
+  VictoriaLogs ingestion (ADR-096).
 
 ## Storage Strategy
 
@@ -58,8 +62,8 @@ credentials and config already live in etcd-backed secrets/configmaps.
 
 ## Observability Strategy
 
-Daemon logs to stdout (scraped when a node agent exists; Loki/Promtail are
-planned, not deployed). No runner metrics; job success/failure comes from
+Daemon logs to stdout (shipped by the OTel collector filelog lane to
+VictoriaLogs per ADR-096). No runner metrics; job success/failure comes from
 Forgejo itself. The scrape/alert manifests under `observability/` are
 scaffolding until the pipeline lands.
 

@@ -15,6 +15,12 @@ spec:
   values:
     global:
       fullnameOverride: blocky # avoid duplicated `blocky-blocky` svc name created by helm
+      # ADR-085 branch B identity pin (docs/adr/085): pins the chart-derived
+      # `app.kubernetes.io/name` (release-derived `blocky-blocky`) to the
+      # semantic app name. Identity migration folded with the 5.x upgrade
+      # (odd/tasks/app-template-5x-migration.md M3/S2); blocky goes LAST,
+      # cluster-DNS cut window accepted (decision S3).
+      nameOverride: blocky
 
     controllers:
       blocky:

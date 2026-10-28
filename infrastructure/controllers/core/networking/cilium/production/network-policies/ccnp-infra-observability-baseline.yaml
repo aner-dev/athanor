@@ -76,6 +76,18 @@ spec:
               protocol: TCP
             - port: "9500"
               protocol: TCP
+            # B3/T3.2 + T3.4 (live-proven 2026-10-20 from the vmagent pod,
+            # all three unreachable before this change):
+            #   4443 metrics-server (the live Service carries
+            #        kubernetes.io/name=Metrics-server, not k8s-app)
+            #   9153 kube-dns / CoreDNS metrics
+            #   9966 hubble-relay metrics (hubble-relay-metrics Service)
+            - port: "4443"
+              protocol: TCP
+            - port: "9153"
+              protocol: TCP
+            - port: "9966"
+              protocol: TCP
 
     # 2. Blackbox Exporter Scrape Trigger Endpoint (POD-LABEL SSOT:
     # chart prometheus-blackbox-exporter renders pods WITHOUT nameOverride,
@@ -113,6 +125,11 @@ spec:
             - port: "9962"
               protocol: TCP
             - port: "9963"
+              protocol: TCP
+            # 9965 hubble metrics: the hubble-metrics Service fronts the
+            # cilium-agent's host-network port 9965 (live-proven unreachable
+            # from vmagent before this change).
+            - port: "9965"
               protocol: TCP
             - port: "10250"
               protocol: TCP

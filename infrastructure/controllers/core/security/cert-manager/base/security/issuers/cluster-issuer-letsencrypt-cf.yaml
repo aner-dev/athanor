@@ -1,0 +1,29 @@
+# ClusterIssuer for public ACME via Cloudflare DNS-01 (LE-CF lane, T11 fallback).
+# Replaces the Origin CA path: cert-manager generates its own keypair in-cluster
+# (zero multiline paste, automatic renewal) and the resulting cert chains to
+# public roots, so cloudflared needs no private trust anchor. Shape mirrors
+# cluster-issuer-desec-io.yaml (production server, dnsZones selector); the
+# solver is cert-manager's native Cloudflare DNS-01 (no webhook needed).
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata:
+  name: letsencrypt-cf
+spec:
+  acme:
+    server: https://acme-v02.api.letsencrypt.org/directory
+    email: contact@athanor.fyi
+    privateKeySecretRef:
+      name: letsencrypt-cf-account-key
+    solvers:
+      - selector:
+          dnsZones:
+            - "athanor.fyi"
+        dns01:
+          cloudflare:
+            email: contact@athanor.fyi
+            apiTokenSecretRef:
+              name: cloudflare-secrets
+              # Secret key is literally `api-token`, per cert-manager docs.
+              # The Vault property stays snake_case (`api_token`); the
+              # contract + ExternalSecret below map one to the other.
+              key: api-token

@@ -23,6 +23,13 @@ on:
 permissions:
   contents: read
 
+# Same sentinel as pr-gate.yaml, at workflow level for the same measured reason:
+# `uses:` actions run `node`, which is a mise shim, and the post step runs with
+# the workspace already populated (mise.toml present) but not in the step's
+# shell. odd/tasks/ci-checkout-declarative.md (T8, L13).
+env:
+  ATHANOR_CI_GATE: "1"
+
 jobs:
   publish:
     name: Push platform-crds artifact
@@ -32,7 +39,7 @@ jobs:
       packages: write
     steps:
       - name: Checkout
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        uses: forgejo_admin/athanor/.forgejo/actions/checkout@main # vendored v4.4.0 (11d5960a...)
         with:
           fetch-depth: 0
           persist-credentials: false # OCI push uses REGISTRY_* secrets, not the git credential helper

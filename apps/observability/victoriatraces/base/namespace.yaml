@@ -1,0 +1,19 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: victoriatraces
+  labels:
+    # --- 1. Architectural Perimeter (Cilium Namespace Selectors) ---
+    athanor.io/network-zone: "observability"
+    athanor.io/metrics-scrape: "true"
+    # --- 2. Pod Security Standards Admission (PSS) ---
+    pod-security.kubernetes.io/enforce: "restricted"
+    pod-security.kubernetes.io/enforce-version: "latest"
+    pod-security.kubernetes.io/warn: "restricted"
+    pod-security.kubernetes.io/warn-version: "latest"
+    # NOTE: no athanor.io/s3-client, no athanor.io/gateway — VictoriaTraces
+    # needs no S3 by design (local retention only, S1) and no gateway route.
+  annotations:
+    # --- 3. Governance Metadata (Non-workload) ---
+    athanor.io/owner: "aner"
+    athanor.io/docs-reference: "check -> homelab/docs/labels-taxonomy.md for architectural principles"

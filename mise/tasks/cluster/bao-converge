@@ -1,0 +1,350 @@
+#!/usr/bin/env bash
+#MISE description="Converge OpenBao payloads from the contract (additive; names and lengths only)"
+#
+# Shape comes from `secrets/contract.yaml`; material lives only in OpenBao.
+# Missing properties are created. Existing properties are preserved unless
+# explicitly rotated with `--rotate <path>.<property>`.
+#
+# Nothing is written until every record has been planned successfully.
+
+set -euo pipefail
+
+CONTRACT="secrets/contract.yaml"
+ROTATE=()
+ROTATE_EXTERNAL=0
+declare -A ADOPT_ALIAS=()
+
+usage() {
+  cat <<'EOF'
+usage: bao-converge [--contract FILE] [--rotate PATH.PROPERTY]... [--rotate-external]... [--adopt-alias OLD=NEW]...
+
+  --contract FILE          payload contract (default: secrets/contract.yaml)
+  --rotate PATH.PROPERTY   regenerate a single declared property (repeatable)
+  --rotate-external        acknowledge rotating a rotationClass external property.
+                           Its material is issued by the PROVIDER: rotate there
+                           first, export the fresh value, then converge. Without
+                           this flag such a rotation is refused, because
+                           converging a locally supplied value silently
+                           invalidates the credential (contract §8).
+  --adopt-alias OLD=NEW   activate a declared adopt:<OLD> property, copying OLD's live value (repeatable)
+EOF
+}
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --contract)
+      [[ $# -ge 2 ]] || { echo "ERROR usage: --contract needs a value" >&2; exit 2; }
+      CONTRACT="$2"
+      shift 2
+      ;;
+    --rotate)
+      [[ $# -ge 2 ]] || { echo "ERROR usage: --rotate needs a value" >&2; exit 2; }
+      ROTATE+=("$2")
+      shift 2
+      ;;
+    --rotate-external)
+      ROTATE_EXTERNAL=1
+      shift
+      ;;
+    --adopt-alias)
+      [[ $# -ge 2 ]] || { echo "ERROR usage: --adopt-alias needs a value" >&2; exit 2; }
+      adopt_pair="$2"
+      [[ "${adopt_pair}" == *=* ]] \
+        || { echo "ERROR usage: --adopt-alias expected OLD=NEW, got ${adopt_pair}" >&2; exit 2; }
+      adopt_old="${adopt_pair%%=*}"
+      adopt_new="${adopt_pair#*=}"
+      [[ -n "${adopt_old}" && -n "${adopt_new}" ]] \
+        || { echo "ERROR usage: --adopt-alias expected OLD=NEW, got ${adopt_pair}" >&2; exit 2; }
+      if [[ -n "${ADOPT_ALIAS[${adopt_old}]:-}" ]]; then
+        echo "ERROR usage: --adopt-alias source ${adopt_old} is duplicated (${adopt_old}=${ADOPT_ALIAS[${adopt_old}]} and ${adopt_pair})" >&2
+        exit 1
+      fi
+      ADOPT_ALIAS["${adopt_old}"]="${adopt_new}"
+      shift 2
+      ;;
+    -h|--help)
+      usage
+      exit 0
+      ;;
+    *)
+      echo "ERROR usage: unknown argument: $1" >&2
+      usage >&2
+      exit 2
+      ;;
+  esac
+done
+
+die() {
+  printf 'ERROR %s\n' "$*" >&2
+  exit 1
+}
+
+[[ -f "${CONTRACT}" ]] || die "contract: not found: ${CONTRACT}"
+
+contract_json="$(yq -o=json '.' "${CONTRACT}")" \
+  || die "contract: cannot parse ${CONTRACT}"
+[[ "$(jq -r '.kind // empty' <<<"${contract_json}")" == "SecretPayloadContract" ]] \
+  || die "contract: ${CONTRACT} is not a SecretPayloadContract"
+mount="$(jq -r '.spec.store.mount // empty' <<<"${contract_json}")"
+[[ -n "${mount}" ]] || die "contract: spec.store.mount is required"
+
+###############################################################################
+# Normalize and validate
+###############################################################################
+
+rows_file="$(mktemp)"
+plan_dir="$(mktemp -d)"
+cleanup() {
+  rm -f "${rows_file}"
+  rm -rf "${plan_dir}"
+}
+trap cleanup EXIT
+
+jq -r '
+  .spec.payloads[]
+  | .path as $path
+  | .properties[]
+  | [$path, .name, .generator, (.rotationClass // ""), (.rotationOwner // "")]
+  | join("|")
+' <<<"${contract_json}" > "${rows_file}"
+
+[[ -s "${rows_file}" ]] || die "contract: no properties declared"
+
+declare -a paths=()
+declare -A path_seen=()
+declare -A gen_of=()
+declare -A class_of=()
+declare -A owner_of=()
+declare -A prop_name_of=()
+
+while IFS='|' read -r path name generator rotation_class rotation_owner; do
+  [[ -n "${path}" && -n "${name}" ]] || die "contract: every property needs path and name"
+  [[ -n "${rotation_class}" ]] \
+    || die "rotation-class: ${path}.${name} has no rotationClass"
+  [[ -n "${generator}" ]] || die "contract: ${path}.${name} has no generator"
+  if [[ "${rotation_class}" == "generated" && -z "${rotation_owner}" ]]; then
+    die "rotation-owner: ${path}.${name} is generated but rotationOwner is empty"
+  fi
+
+  key="${path}.${name}"
+  if [[ -n "${gen_of[${key}]:-}" ]]; then
+    [[ "${gen_of[${key}]}" == "${generator}" ]] \
+      || die "contract: ${key} is declared with conflicting generators"
+    [[ "${class_of[${key}]}" == "${rotation_class}" ]] \
+      || die "contract: ${key} is declared with conflicting rotationClass"
+  else
+    gen_of["${key}"]="${generator}"
+    class_of["${key}"]="${rotation_class}"
+    owner_of["${key}"]="${rotation_owner}"
+    prop_name_of["${key}"]="${name}"
+  fi
+
+  if [[ -z "${path_seen[${path}]:-}" ]]; then
+    path_seen["${path}"]=1
+    paths+=("${path}")
+  fi
+done < "${rows_file}"
+
+# Map every adopt declaration by the pair it represents, so the override can be
+# validated against the contract before anything is written.
+declare -A adopt_old_of=()
+declare -A adopt_decl_count=()
+for key in "${!gen_of[@]}"; do
+  generator="${gen_of[${key}]}"
+  [[ "${generator}" == adopt:* ]] || continue
+  adopt_old="${generator#adopt:}"
+  adopt_old_of["${key}"]="${adopt_old}"
+  adopt_pair="${adopt_old}=${prop_name_of[${key}]}"
+  adopt_decl_count["${adopt_pair}"]=$(( ${adopt_decl_count[${adopt_pair}]:-0} + 1 ))
+done
+
+if [[ "${#ADOPT_ALIAS[@]}" -gt 0 ]]; then
+  for adopt_old in "${!ADOPT_ALIAS[@]}"; do
+    adopt_new="${ADOPT_ALIAS[${adopt_old}]}"
+    adopt_pair="${adopt_old}=${adopt_new}"
+    adopt_matches="${adopt_decl_count[${adopt_pair}]:-0}"
+    if [[ "${adopt_matches}" -eq 0 ]]; then
+      die "adopt-alias: ${adopt_pair} matches no declared adopt property (no property ${adopt_new} declares generator adopt:${adopt_old})"
+    fi
+    if [[ "${adopt_matches}" -gt 1 ]]; then
+      die "adopt-alias: ${adopt_pair} matches more than one declared adopt property"
+    fi
+  done
+fi
+
+declare -A rotate_of=()
+for request in "${ROTATE[@]:-}"; do
+  [[ -n "${request}" ]] || continue
+  [[ "${request}" == *.* ]] || die "rotate: expected <path>.<property>, got ${request}"
+  request_path="${request%.*}"
+  request_prop="${request##*.}"
+  key="${request_path}.${request_prop}"
+  [[ -n "${class_of[${key}]:-}" ]] \
+    || die "rotate: ${key} is not declared in the contract"
+  [[ "${class_of[${key}]}" != "none" ]] \
+    || die "rotate: ${key} has rotationClass none and must not be rotated"
+  if [[ "${gen_of[${key}]}" == adopt:* ]]; then
+    die "rotate: ${key} declares adopt:${gen_of[${key}]#adopt:} and is not rotatable; adoption copies the frozen live value"
+  fi
+  # A rotationClass external property is issued by its provider. Converge can only
+  # write what the operator's environment carries, so a blind --rotate replaces a
+  # valid credential with one the provider never issued. Measured 2026-10-21: that
+  # silently invalidated the Forgejo runner registration and had to be undone with
+  # `bao kv rollback`. The convention already mandates the order (contract §8);
+  # this makes the order a gate instead of a wish.
+  if [[ "${class_of[${key}]}" == "external" && "${ROTATE_EXTERNAL}" -eq 0 ]]; then
+    die "rotate: ${key} is rotationClass external (rotationOwner: ${owner_of[${key}]:-unknown}); its material comes from the provider, so converging a locally supplied value invalidates it. Rotate at the provider, export the fresh value, then pass --rotate-external (docs/conventions/external-secrets-contract.md §8)."
+  fi
+  rotate_of["${key}"]=1
+done
+
+value_for() {
+  local generator="$1" key="$2"
+  case "${generator}" in
+    random:hex32)
+      openssl rand -hex 32
+      ;;
+    random:b64-32)
+      openssl rand -base64 32 | tr -d '\n'
+      ;;
+    external:*)
+      local env_name="${generator#external:}"
+      local value
+      value="$(printenv "${env_name}" || true)"
+      [[ -n "${value}" ]] \
+        || die "external: ${key} needs environment variable ${env_name}, which is unset"
+      printf '%s' "${value}"
+      ;;
+
+    preserve)
+      die "preserve: ${key} is missing and must not be generated"
+      ;;
+    human-ceremony)
+      die "human-ceremony: ${key} is missing and must be supplied by an operator"
+      ;;
+    *)
+      die "generator: ${key} uses unsupported generator ${generator}"
+      ;;
+  esac
+}
+
+###############################################################################
+# Plan every record before writing anything
+###############################################################################
+
+sum_created=0
+sum_added=0
+sum_rotated=0
+sum_kept=0
+declare -a pending_paths=()
+declare -A plan_of=()
+
+for path in "${paths[@]}"; do
+  api_path="${mount}/${path}"
+  existing_json=""
+  existing_keys=""
+  if existing_json="$(bao kv get -format=json -mount="${mount}" "${path}" 2>"${plan_dir}/get.err")"; then
+    existing_keys="$(jq -r '.data.data | keys[]' <<<"${existing_json}")"
+  else
+    if grep -qiE 'no value found|not found|404' "${plan_dir}/get.err"; then
+      existing_keys=""
+    else
+      die "read: cannot read ${api_path}: $(tr '\n' ' ' < "${plan_dir}/get.err")"
+    fi
+  fi
+
+  declare -A existing_b64=()
+  if [[ -n "${existing_json}" ]]; then
+    while IFS=$'\t' read -r k b64; do
+      [[ -n "${k}" ]] || continue
+      existing_b64["${k}"]="${b64}"
+    done < <(jq -r '.data.data | to_entries[] | "\(.key)\t\(.value | @base64)"' <<<"${existing_json}")
+  fi
+
+  declare -A declared=()
+  plan_file="${plan_dir}/$(printf '%s' "${path}" | tr '/' '_').plan"
+  : > "${plan_file}"
+  changed=0
+
+  while IFS='|' read -r row_path name generator rotation_class rotation_owner; do
+    [[ "${row_path}" == "${path}" ]] || continue
+    [[ -z "${declared[${name}]:-}" ]] || continue
+    declared["${name}"]=1
+    key="${path}.${name}"
+
+    if [[ -n "${existing_b64[${name}]:-}" && -z "${rotate_of[${key}]:-}" ]]; then
+      printf '%s\t%s\n' "${name}" "${existing_b64[${name}]}" >> "${plan_file}"
+      sum_kept=$((sum_kept + 1))
+      continue
+    fi
+
+    if [[ "${generator}" == adopt:* ]]; then
+      adopt_old="${generator#adopt:}"
+      adopt_new="${ADOPT_ALIAS[${adopt_old}]:-}"
+      [[ -n "${adopt_new}" && "${adopt_new}" == "${name}" ]] \
+        || die "adopt: ${path}.${name} declares adopt:${adopt_old}; run with --adopt-alias ${adopt_old}=${name} to adopt the live value"
+      [[ -n "${existing_b64[${adopt_old}]:-}" ]] \
+        || die "adopt: ${path}.${name} has nothing to adopt: live property ${adopt_old} is missing from ${path}"
+
+      adopt_value="$(printf '%s' "${existing_b64[${adopt_old}]}" | base64 -d)"
+      printf '  + %s %s adopted len=%s\n' "${path}" "${name}" "${#adopt_value}"
+      if [[ -n "${existing_json}" ]]; then
+        sum_added=$((sum_added + 1))
+      else
+        sum_created=$((sum_created + 1))
+      fi
+      printf '%s\t%s\n' "${name}" "${existing_b64[${adopt_old}]}" >> "${plan_file}"
+      changed=1
+      continue
+    fi
+
+    value="$(value_for "${generator}" "${key}")"
+    if [[ -n "${existing_b64[${name}]:-}" ]]; then
+      printf '  ~ %s %s rotated len=%s\n' "${path}" "${name}" "${#value}"
+      sum_rotated=$((sum_rotated + 1))
+    else
+      printf '  + %s %s created len=%s\n' "${path}" "${name}" "${#value}"
+      if [[ -n "${existing_json}" ]]; then
+        sum_added=$((sum_added + 1))
+      else
+        sum_created=$((sum_created + 1))
+      fi
+    fi
+    printf '%s\t%s\n' "${name}" "$(printf '%s' "${value}" | base64 -w0)" >> "${plan_file}"
+    changed=1
+  done < "${rows_file}"
+
+  # Preserve undeclared keys that already exist; converge is additive.
+  while IFS= read -r k; do
+    [[ -n "${k}" ]] || continue
+    [[ -z "${declared[${k}]:-}" ]] || continue
+    printf '%s\t%s\n' "${k}" "${existing_b64[${k}]}" >> "${plan_file}"
+    printf '  ✓ %s %s preserved len=%s\n' "${path}" "${k}" "${#existing_b64[${k}]}"
+    sum_kept=$((sum_kept + 1))
+  done <<<"${existing_keys}"
+
+  if [[ "${changed}" -eq 1 ]]; then
+    pending_paths+=("${path}")
+    plan_of["${path}"]="${plan_file}"
+  elif [[ -z "${existing_json}" ]]; then
+    die "plan: ${api_path} produced no values"
+  fi
+done
+
+if [[ "${#pending_paths[@]}" -eq 0 ]]; then
+  echo "==> Nothing to converge; all declared properties are present."
+else
+  echo "==> Converging ${#pending_paths[@]} OpenBao record(s) under ${mount}/..."
+  for path in "${pending_paths[@]}"; do
+    args=()
+    while IFS=$'\t' read -r k b64; do
+      [[ -n "${k}" ]] || continue
+      value="$(printf '%s' "${b64}" | base64 -d)"
+      args+=("${k}=${value}")
+    done < "${plan_of[${path}]}"
+    bao kv put -mount="${mount}" "${path}" "${args[@]}" >/dev/null
+  done
+fi
+
+printf '==> Done: created=%d added=%d rotated=%d preserved=%d\n' \
+  "${sum_created}" "${sum_added}" "${sum_rotated}" "${sum_kept}"

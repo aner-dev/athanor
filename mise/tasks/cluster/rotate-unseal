@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 #MISE description="Rotate the OpenBao auto-unseal cryptographic key and encrypt the manifest via SOPS"
 #MISE alias="rotate-key"
-#MISE tools={ sops="3.12.2", age="1.3.2", kubectl="1.35" }
+#MISE tools={ sops="3.12.2", "aqua:str4d/rage"="0.12.1", kubectl="1.35" }
 
 set -euo pipefail
 
-# Pull your local admin key string dynamically (age-keygen ships with the repo-pinned age tool)
-ANER_KEY=$(age-keygen -y ~/.config/sops/age/keys.txt)
+# Pull your local admin key string dynamically (rage-keygen ships with the repo-pinned rage tool)
+ANER_KEY=$(rage-keygen -y ~/.config/sops/age/keys.txt)
 # Replace this with your actual method for fetching your Flux operator public key string
 FLUX_KEY="age1_YOUR_FLUX_OPERATOR_ATHANOR_PUBLIC_KEY"
 

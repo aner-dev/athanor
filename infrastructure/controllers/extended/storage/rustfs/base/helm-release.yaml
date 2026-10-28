@@ -1,14 +1,19 @@
-#TODO: [ ] deploy the `rustfs-operator` though it requires CI & therefore finish forgejo deployment first.
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:
   name: rustfs
   namespace: rustfs
 spec:
-  chartRef:
-    kind: OCIRepository
-    name: rustfs-oci-chart-cloudpirates
-    namespace: flux-system
+  chart:
+    spec:
+      chart: rustfs
+      # Pinned 2026-10-27 (refactor/rustfs U1): upstream lineage with OTLP
+      # (obs_endpoint since 0.0.86). Replaces cloudpirates OCI 0.10.6.
+      version: "1.0.4"
+      sourceRef:
+        kind: HelmRepository
+        name: rustfs
+        namespace: flux-system
 
   targetNamespace: rustfs
   interval: 1h
@@ -20,46 +25,105 @@ spec:
     remediation:
       retries: 3
 
-  # --- Helm Values ---
+  # --- Helm Values (upstream rustfs 1.0.4, single-node pin) ---
   values:
+    # S6: upstream defaults to 4-replica distributed — pin single-node
+    # explicitly. Never rely on chart defaults for topology.
     replicaCount: 1
-    priorityClassName: "infra-operations"
-    fullnameOverride: "rustfs" # avoid duplicated `rustfs-rustfs` svc name created by helm
+    drivesPerNode: 1
+    mode:
+      standalone:
+        enabled: true
+        strategy:
+          type: RollingUpdate
+          rollingUpdate:
+            maxSurge: 0
+            maxUnavailable: 1
+        # PVC adoption: the live 100Gi local-path-retain claim `rustfs-data`
+        # is NEVER deleted nor recreated — the chart reuses it in place.
+        existingClaim:
+          dataClaim: "rustfs-data"
+          logsClaim: ""
+      distributed:
+        enabled: false
+
+    fullnameOverride: "rustfs" # chart renders Service `rustfs-svc`; the
+    # canonical `rustfs:9000` / `rustfs-console:9001` names are preserved by
+    # alias Services in networking/ (same selectors, no consumer churn).
+    clusterDomain: cluster.local
+
+    # Operator path DISCARDED (see docs/adr/097-rustfs-operator-deferred.md):
+    # pre-release v0.0.8, no native OTLP field, no PVC adoption. Revisit at
+    # stable + multi-pool need.
+
+    secret:
+      # Credentials ride the ExternalSecret `rustfs-secrets` (keys
+      # access-key/secret-key, unchanged — no contract drift). The chart
+      # consumes Secrets via envFrom, so RUSTFS_* are mapped explicitly in
+      # extraEnv below (same mold as the old chart's key mapping).
+      existingSecret: "rustfs-secrets"
+
+    config:
+      rustfs:
+        volumes: "" # chart-generated standalone volume (/data)
+        address: ":9000"
+        console_enable: "true"
+        console_address: ":9001"
+        region: "us-east-1"
+        log_level: "debug" # preserve current verbosity (filelog ships stdout)
+        # Stdout logging preserved (filelog owns stdout); no log volume —
+        # matches previous logsPersistence=false.
+        obs_log_directory: ""
+        obs_environment: "production"
+        # S2: OTLP/HTTP only (:4318) via the headless collector agents
+        # Service. Metrics ON; traces/logs explicitly OFF (collector
+        # head-samples traces, filelog owns stdout); profiling OFF.
+        obs_endpoint:
+          enabled: true
+          base_endpoint: "http://otel-collector-agents.otel-collector.svc.cluster.local:4318"
+          use_stdout: true
+          metrics:
+            enabled: true
+            endpoint: ""
+          trace:
+            enabled: false
+            endpoint: ""
+          logs:
+            enabled: false
+            endpoint: ""
+          profiling:
+            enabled: false
+            endpoint: ""
+
+    # Credential mapping: the chart envFrom-injects the whole Secret, whose
+    # keys are access-key/secret-key (contract SSOT, unchanged), while the
+    # server reads RUSTFS_ACCESS_KEY/RUSTFS_SECRET_KEY. Map explicitly — no
+    # new Secret keys, no ESO refresh race (access-key is already live), the
+    # bootstrap Job and openbao projection keep working untouched.
+    extraEnv:
+      - name: RUSTFS_ACCESS_KEY
+        valueFrom:
+          secretKeyRef:
+            name: rustfs-secrets
+            key: access-key
+      - name: RUSTFS_SECRET_KEY
+        valueFrom:
+          secretKeyRef:
+            name: rustfs-secrets
+            key: secret-key
+
     podLabels:
       athanor.io/gateway: "internal"
       # Server half of the S3 AND contract (ccnp-rustfs-s3-access selects
       # app.kubernetes.io/name=rustfs AND athanor.io/role=storage on pods).
-      # Nothing else sets role=storage on pods: the kustomization injects
-      # role=app on metadata (separate concern, intentionally untouched).
       athanor.io/role: "storage"
 
-    clusterDomain: cluster.local
-
-    resources:
-      requests:
-        cpu: "100m"
-        memory: "256Mi"
-      limits:
-        cpu: "1000m"
-        memory: "1Gi"
-
-    dataPersistence:
-      enabled: true
-      storageClass: "local-path-retain"
-      size: "100Gi"
-      mountPath: /data
-      #TODO: future possible improvement
-    #       labels:
-    #         athanor.io/backup-tier: "s3-daily" # Labels the PVC, not the pod!
-
-    logsPersistence:
-      enabled: false
-
-    serviceAccount:
-      create: true
-      name: "rustfs"
-      automountServiceAccountToken: false
-      annotations: {}
+    # Preserve live data ownership (PVC created with 1001); chart default
+    # 10001 would force a recursive chown of the 100Gi volume.
+    podSecurityContext:
+      fsGroup: 1001
+      runAsUser: 1001
+      runAsGroup: 1001
 
     containerSecurityContext:
       allowPrivilegeEscalation: false
@@ -73,18 +137,32 @@ spec:
       seccompProfile:
         type: RuntimeDefault
 
-    deploymentType: "deployment"
-    auth:
-      existingSecret: "rustfs-credentials"
+    priorityClassName: "infra-operations"
+
+    resources:
+      requests:
+        cpu: "100m"
+        memory: "256Mi"
+      limits:
+        cpu: "1000m"
+        memory: "1Gi"
+
+    serviceAccount:
+      create: true
+      name: "rustfs"
+      automount: false
+      annotations: {}
+
+    service:
+      type: ClusterIP
+
+    storageclass:
+      name: local-path-retain
+      dataStorageSize: 100Gi
+      logStorageSize: 256Mi
 
     # --- Networking (Explicitly Suppressed for Gateway API / Cilium Management) ---
     ingress:
       enabled: false
-    consoleIngress:
+    gatewayApi:
       enabled: false
-
-    gatewayAPI:
-      httpRoute:
-        enabled: false
-      consoleHttpRoute:
-        enabled: false

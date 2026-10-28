@@ -12,7 +12,11 @@ spec:
       app: longhorn-manager # Matches Longhorn's internal backend service label
   endpoints:
     - port: manager # Correct port name matching longhorn-backend service
-      path: /v1/metrics
+      # B3/T3.7: the manager port serves the Prometheus exposition at
+      # /metrics. The old path was /v1/metrics, which the service does not
+      # serve. Live-proven 2026-10-20 from inside the cluster:
+      #   GET http://longhorn-backend.longhorn-system.svc:9500/metrics -> HTTP 200
+      path: /metrics
       interval: 30s
       honorLabels: true
       relabelConfigs:

@@ -21,9 +21,9 @@ El workflow fase-1-read-only → fase-2-worktree existe en la cabeza del operado
 
 - [ ] T1 S1 — Reescribir bloque worktree de AGENTS.md (precedencia + quién crea qué). Route: inline (1 file, no mapping trigger). Commit: 55ddb10b.
 - [ ] T2 S2 — `lane:` en `odd-plan-standard.md` + regla en `check-odd-plan.sh` (scoped). Route: inline (shape + check + template, un behavior). Commit: this slice.
-- [ ] T3 S3 — Fila transición en `worktrunk-tea-flow`. Route: inline (1 skill file). Commit: `docs(harness): add analysis-ready transition row`.
-- [ ] T4 S4 — Bloque isolation model en `k3d-local-dev`. Route: inline (1 skill file). Commit: `docs(k3d): declare flux isolation model`.
-- [ ] T5 S5+S6 — `docs/k3d/session-start|stop.sh` + 2 TILs. Route: inline (scripts nuevos + docs). Commit: `feat(k3d): standardize systemd session scripts`.
+- [ ] T3 S3 — Fila transición en `worktrunk-tea-flow`. Route: inline (1 skill file). Commit: 9c94ba08.
+- [ ] T4 S4 — Bloque isolation model en `k3d-local-dev`. Route: inline (1 skill file). Commit: f899d8d3.
+- [ ] T5 S5+S6 — `docs/k3d/session-start|stop.sh` + 2 TILs. Route: inline (scripts nuevos + docs). Commit: this slice.
 
 ## Forecast
 
@@ -48,4 +48,5 @@ El workflow fase-1-read-only → fase-2-worktree existe en la cabeza del operado
 - L2 (owner, verbatim, 2026-10-28): "si, ejecutá de punta a punta"
 - L3 (evidence, 2026-10-28): worktree creado por el agente con `wt switch --create refine/harness-transition --base forgejo/main --no-cd` (autorizado en sesión, rama privada sin upstream); HEAD `728aad89` = `forgejo/main`.
 - L4 (Engram mirrors): `harness-no-at-loading` id 1218; `ci-cluster-decoupling` id 1220; `odd/harness-transition/tasks` id 1221.
-- L5 (evidence, 2026-10-28): T2 done — `Lane:` exigido en planes Active (vocabulario cerrado, regla 7 de `check-odd-plan.sh`); este plan autocumple con `Lane: none` en línea propia.
+- L5 (evidence, 2026-10-28): T2 done 48047984 — `Lane:` exigido en planes Active (vocabulario cerrado, regla 7 de `check-odd-plan.sh` + línea en `odd/TEMPLATE.md`); este plan autocumple con `Lane: none` en línea propia; probes negativas verdes (sin `Lane:` e inválida fallan).
+- L6 (evidence, 2026-10-28): T3 done 9c94ba08, T4 done f899d8d3. T5 files: `docs/k3d/session-start|stop.sh` (`bash -n` + `shellcheck -S warning` clean, `chmod +x`), TILs `2026-10-28-ci-cluster-decoupling.md` + `2026-10-28-harness-no-at-loading-rationale.md`. Slice note: el aviso post-commit cuenta vs `origin/main` (mirror codeberg, ~1100 commits atrás); slice real vs `forgejo/main` = 5 commits, ~150 líneas, single-PR per forecast.

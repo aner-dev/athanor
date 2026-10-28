@@ -34,6 +34,7 @@ Do not use for:
 
 | Situation | Action |
 |---|---|
+| Analysis ready, feature decided (phase 1→2 trigger) | Validate slug against `branch-worktree-naming.md` (13 prefixes) → `wt switch --create <type>/<slug> --base forgejo/main` (base mandatory) → write `odd/tasks/<slug>.md` as commit #1 with `Status: Active` + `Lane:` (`docs/conventions/odd-plan-standard.md` rule 7) → record `lane:` verdict; state trigger, never `@` invocation |
 | Feature branch, 2+ files | `wt switch --create --base forgejo/main` |
 | PR ready, green gates, fresh review done | `tea pulls create` → review → `tea pr merge` → `wt remove` |
 | Trivial docs, single commit, justified in PR | `wt merge` allowed (exception) |
@@ -61,6 +62,7 @@ Return: worktree path, branch, `wt list` state, PR URL, commit identity, gate re
 
 ## References
 
+- `docs/conventions/odd-plan-standard.md` — plan shape, `Lane:` verdict (rule 7), Status lifecycle.
 - `docs/conventions/worktrunk-standard.md` — lifecycle, hooks, security.
 - `docs/conventions/worktree-workflow.md` — gates, review session, markers.
 - `docs/conventions/branch-worktree-naming.md` — naming, stacked flow, `wt merge` exception.

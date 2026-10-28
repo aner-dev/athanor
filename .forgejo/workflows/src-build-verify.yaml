@@ -67,16 +67,22 @@ jobs:
       # and it shadows the static binary under bare AND tool-scoped
       # `mise exec` (trial runs 327/329). `mise where` takes the exact spec,
       # so there is no ambiguity to resolve at exec time.
-      # conmon: the static bundle ships none and jobs cannot install
-      # packages — conmon-rs (static, pinned) symlinked to one of podman's
-      # compiled-in search paths (`/usr/local/bin/conmon`; jobs run as
-      # root so the link lands). Proven in workstation sim: build reaches
-      # and executes RUN steps (fails exactly at the RED line).
+      # conmon + OCI runtimes: the static bundle ships none of what podman
+      # looks up in compiled-in paths, and jobs cannot install packages —
+      # symlink the pinned statics into /usr/local/bin (jobs run as root).
+      # conmon-rs (static, pinned) satisfies podman's monitor handshake
+      # (workstation sim: build reaches and executes RUN steps). `--network
+      # none`: build containers get no netns (no pasta needed); base-image
+      # pulls are done by podman itself, and `zola build` is offline — the
+      # GREEN trial confirms the combination, not the assumption.
       - name: podman build (packaging)
         run: |
           export ATHANOR_CI_GATE=1
+          STATIC_ROOT="$(mise where github:mgoltzsche/podman-static@6.1.4)/usr/local/bin"
+          STATIC_PODMAN="${STATIC_ROOT}/podman"
           ln -sf "$(mise where github:containers/conmon-rs@1.2.1)/conmonrs.amd64" /usr/local/bin/conmon
-          STATIC_PODMAN="$(mise where github:mgoltzsche/podman-static@6.1.4)/usr/local/bin/podman"
-          "$STATIC_PODMAN" --storage-driver vfs build --format oci \
+          ln -sf "${STATIC_ROOT}/crun" /usr/local/bin/crun
+          ln -sf "${STATIC_ROOT}/runc" /usr/local/bin/runc
+          "$STATIC_PODMAN" --storage-driver vfs build --network none --format oci \
             -t "portfolio-site:pr-$(git rev-parse --short HEAD)" \
             src/portfolio-site

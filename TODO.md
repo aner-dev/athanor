@@ -38,6 +38,8 @@
 ## mise tasks `cluster:helm-audit`
 - [ ] make it agnostic & idempotent
 # observability
+- [ ] **vmsingle scrapes the same targets as vmagent** — every series is stored twice (the database's copy has no `cluster`/`datacenter` external labels). Track: `odd/tasks/victoriametrics-self-scrape-dedup.md` (belongs to the ADR-016/ADR-060 collection model; needs its own worktree)
+- [ ] **LLM usage observability** — contract + Grafana dashboard + `VMRule` alerts landed on `feat/llm-usage-observability`; still open: (a) merge it (Flux tracks `main`, so it is not live yet), (b) the host-side producer that pushes `usage.db` into the contract belongs to `~/sysadmin/odd/tasks/openrouter-harness.md`. Track: `odd/tasks/llm-usage-observability.md`
 - [ ] alerting stack (cluster-scoped) (`VMAlertmanager, VMAlert, VMRule` manifests)
   - [ ] auth & access (`VMAuth, VMUser` manifests)
   - [ ] probing (`VMProbe` manifests)

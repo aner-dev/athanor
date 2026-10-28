@@ -167,6 +167,356 @@ spec:
               ]
             }
 
+        llm-usage:
+          json: |
+            {
+              "title": "LLM usage (host agentic spend)",
+              "uid": "llm-usage",
+              "tags": [
+                "llm",
+                "usage",
+                "host-agent"
+              ],
+              "timezone": "browser",
+              "schemaVersion": 39,
+              "version": 1,
+              "time": {
+                "from": "now-24h",
+                "to": "now"
+              },
+              "templating": {
+                "list": [
+                  {
+                    "name": "datasource",
+                    "type": "datasource",
+                    "query": "prometheus",
+                    "current": {
+                      "selected": true,
+                      "text": "VictoriaMetrics",
+                      "value": "VictoriaMetrics"
+                    }
+                  }
+                ]
+              },
+              "panels": [
+                {
+                  "title": "Spend last 24h (USD)",
+                  "type": "timeseries",
+                  "datasource": {
+                    "type": "prometheus",
+                    "uid": "${datasource}"
+                  },
+                  "gridPos": {
+                    "h": 8,
+                    "w": 24,
+                    "x": 0,
+                    "y": 0
+                  },
+                  "targets": [
+                    {
+                      "refId": "A",
+                      "expr": "sum(increase(llm_usage_spend_usd_total[24h]))",
+                      "datasource": {
+                        "type": "prometheus",
+                        "uid": "${datasource}"
+                      },
+                      "legendFormat": "{{__name__}}"
+                    }
+                  ],
+                  "fieldConfig": {
+                    "defaults": {
+                      "unit": "currencyUSD",
+                      "custom": {
+                        "drawStyle": "line",
+                        "fillOpacity": 0,
+                        "lineWidth": 1,
+                        "showPoints": "never",
+                        "stacking": {
+                          "mode": "none"
+                        }
+                      }
+                    },
+                    "overrides": []
+                  }
+                },
+                {
+                  "title": "Spend by model (24h)",
+                  "type": "timeseries",
+                  "datasource": {
+                    "type": "prometheus",
+                    "uid": "${datasource}"
+                  },
+                  "gridPos": {
+                    "h": 8,
+                    "w": 24,
+                    "x": 0,
+                    "y": 8
+                  },
+                  "targets": [
+                    {
+                      "refId": "B",
+                      "expr": "sum by (model) (increase(llm_usage_spend_usd_total[24h]))",
+                      "datasource": {
+                        "type": "prometheus",
+                        "uid": "${datasource}"
+                      },
+                      "legendFormat": "{{model}}"
+                    }
+                  ],
+                  "fieldConfig": {
+                    "defaults": {
+                      "custom": {
+                        "drawStyle": "line",
+                        "fillOpacity": 0,
+                        "lineWidth": 1,
+                        "showPoints": "never",
+                        "stacking": {
+                          "mode": "none"
+                        }
+                      }
+                    },
+                    "overrides": []
+                  }
+                },
+                {
+                  "title": "Tokens by kind (24h)",
+                  "type": "timeseries",
+                  "datasource": {
+                    "type": "prometheus",
+                    "uid": "${datasource}"
+                  },
+                  "gridPos": {
+                    "h": 8,
+                    "w": 24,
+                    "x": 0,
+                    "y": 16
+                  },
+                  "targets": [
+                    {
+                      "refId": "C",
+                      "expr": "sum by (kind) (increase(llm_usage_tokens_total[24h]))",
+                      "datasource": {
+                        "type": "prometheus",
+                        "uid": "${datasource}"
+                      },
+                      "legendFormat": "{{model}}"
+                    }
+                  ],
+                  "fieldConfig": {
+                    "defaults": {
+                      "custom": {
+                        "drawStyle": "line",
+                        "fillOpacity": 10,
+                        "lineWidth": 1,
+                        "showPoints": "never",
+                        "stacking": {
+                          "mode": "normal"
+                        }
+                      }
+                    },
+                    "overrides": []
+                  }
+                },
+                {
+                  "title": "Cache-hit ratio (24h)",
+                  "type": "timeseries",
+                  "datasource": {
+                    "type": "prometheus",
+                    "uid": "${datasource}"
+                  },
+                  "gridPos": {
+                    "h": 8,
+                    "w": 24,
+                    "x": 0,
+                    "y": 24
+                  },
+                  "targets": [
+                    {
+                      "refId": "D",
+                      "expr": "sum(increase(llm_usage_tokens_total{kind=\"cache_read\"}[24h])) / clamp_min(sum(increase(llm_usage_tokens_total{kind=~\"input|cache_read\"}[24h])), 1)",
+                      "datasource": {
+                        "type": "prometheus",
+                        "uid": "${datasource}"
+                      },
+                      "legendFormat": "{{__name__}}"
+                    }
+                  ],
+                  "fieldConfig": {
+                    "defaults": {
+                      "unit": "percentunit",
+                      "custom": {
+                        "drawStyle": "line",
+                        "fillOpacity": 0,
+                        "lineWidth": 1,
+                        "showPoints": "never",
+                        "stacking": {
+                          "mode": "none"
+                        }
+                      }
+                    },
+                    "overrides": []
+                  }
+                },
+                {
+                  "title": "Prompt:output ratio (24h)",
+                  "type": "timeseries",
+                  "datasource": {
+                    "type": "prometheus",
+                    "uid": "${datasource}"
+                  },
+                  "gridPos": {
+                    "h": 8,
+                    "w": 24,
+                    "x": 0,
+                    "y": 32
+                  },
+                  "targets": [
+                    {
+                      "refId": "E",
+                      "expr": "sum(increase(llm_usage_tokens_total{kind=\"input\"}[24h])) / clamp_min(sum(increase(llm_usage_tokens_total{kind=\"output\"}[24h])), 1)",
+                      "datasource": {
+                        "type": "prometheus",
+                        "uid": "${datasource}"
+                      },
+                      "legendFormat": "{{__name__}}"
+                    }
+                  ],
+                  "fieldConfig": {
+                    "defaults": {
+                      "custom": {
+                        "drawStyle": "line",
+                        "fillOpacity": 0,
+                        "lineWidth": 1,
+                        "showPoints": "never",
+                        "stacking": {
+                          "mode": "none"
+                        }
+                      }
+                    },
+                    "overrides": []
+                  }
+                },
+                {
+                  "title": "Requests by model (24h)",
+                  "type": "timeseries",
+                  "datasource": {
+                    "type": "prometheus",
+                    "uid": "${datasource}"
+                  },
+                  "gridPos": {
+                    "h": 8,
+                    "w": 24,
+                    "x": 0,
+                    "y": 40
+                  },
+                  "targets": [
+                    {
+                      "refId": "F",
+                      "expr": "sum by (model) (increase(llm_usage_requests_total[24h]))",
+                      "datasource": {
+                        "type": "prometheus",
+                        "uid": "${datasource}"
+                      },
+                      "legendFormat": "{{model}}"
+                    }
+                  ],
+                  "fieldConfig": {
+                    "defaults": {
+                      "custom": {
+                        "drawStyle": "line",
+                        "fillOpacity": 0,
+                        "lineWidth": 1,
+                        "showPoints": "never",
+                        "stacking": {
+                          "mode": "none"
+                        }
+                      }
+                    },
+                    "overrides": []
+                  }
+                },
+                {
+                  "title": "Free-tier quota remaining",
+                  "type": "timeseries",
+                  "datasource": {
+                    "type": "prometheus",
+                    "uid": "${datasource}"
+                  },
+                  "gridPos": {
+                    "h": 8,
+                    "w": 24,
+                    "x": 0,
+                    "y": 48
+                  },
+                  "targets": [
+                    {
+                      "refId": "G",
+                      "expr": "llm_usage_free_quota_remaining",
+                      "datasource": {
+                        "type": "prometheus",
+                        "uid": "${datasource}"
+                      },
+                      "legendFormat": "{{model}}"
+                    }
+                  ],
+                  "fieldConfig": {
+                    "defaults": {
+                      "unit": "short",
+                      "custom": {
+                        "drawStyle": "line",
+                        "fillOpacity": 0,
+                        "lineWidth": 1,
+                        "showPoints": "never",
+                        "stacking": {
+                          "mode": "none"
+                        }
+                      }
+                    },
+                    "overrides": []
+                  }
+                },
+                {
+                  "title": "Paid tokens by policy verdict (24h)",
+                  "type": "timeseries",
+                  "datasource": {
+                    "type": "prometheus",
+                    "uid": "${datasource}"
+                  },
+                  "gridPos": {
+                    "h": 8,
+                    "w": 24,
+                    "x": 0,
+                    "y": 56
+                  },
+                  "targets": [
+                    {
+                      "refId": "H",
+                      "expr": "sum by (policy) (increase(llm_usage_paid_tokens_total[24h]))",
+                      "datasource": {
+                        "type": "prometheus",
+                        "uid": "${datasource}"
+                      },
+                      "legendFormat": "{{model}}"
+                    }
+                  ],
+                  "fieldConfig": {
+                    "defaults": {
+                      "custom": {
+                        "drawStyle": "line",
+                        "fillOpacity": 0,
+                        "lineWidth": 1,
+                        "showPoints": "never",
+                        "stacking": {
+                          "mode": "none"
+                        }
+                      }
+                    },
+                    "overrides": []
+                  }
+                }
+              ]
+            }
+
     grafana.ini:
       analytics:
         check_for_updates: false

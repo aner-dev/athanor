@@ -103,6 +103,12 @@ When creating an ADR, follow ADR-053 lifecycle + ADR-055 governance + atomic IND
 - **Guides:** `docs/guides/` — operational procedures (networking, secrets, storage, CI).
 - **TILs:** `docs/til/` — non-obvious learnings and gotchas.
 - **Deployment Intent:** `docs/conventions/deployment-intent.md` — paste at session start when onboarding a workload; `workload-decision-review` Q-1 skips rediscovery when present.
+- **Host-level agent / LLM config — the SSOT lives OUTSIDE this repo.** Read these before touching any model, provider, price, or agent-config decision. **Reference the paths; never copy their content here** — a duplicate in this repo rots (`docs/conventions/llm-usage-tracking.md` is the cautionary example: it under-reported spend 3x and named the wrong default model).
+  - `~/sysadmin/docs/guides/openrouter-provider-economics.md` — how to evaluate an OpenRouter provider without fooling yourself: the seven traps, the cache-hit crossover, the candidate-test protocol.
+  - `~/sysadmin/docs/guides/pi-openrouter-pin.md` — the pinned provider, its routing, and how to verify it by effect.
+  - `~/sysadmin/odd/tasks/openrouter-harness.md` — the harness spec: the paid-model allowlist, the output-price ceiling, the fail-closed subagent rule, and the watchers. (Pointers only: the ceiling value itself lives in that document — do not restate a number here, it rotates.)
+  - `~/sysadmin/configs/` — the Pi/gentle-shell config SSOT (`models.json`, `settings.json`, `profiles.json`), applied to the live homes with `mise run pi-config:apply` (inspect with `mise run pi-config:check`).
+  - The inference API key has **exactly one** home — Pi's `auth.json`, resolved by `!command` (sysadmin ADR-009). Never export it, never copy it, never seed it into OpenBao: ADR-009 chose a single home so a leak has one remediation and no second copy to purge.
 - **Secret payloads:** `docs/conventions/external-secrets-contract.md` (ADR-088) — the normative shape for every OpenBao payload ESO projects; change `secrets/contract.yaml`, run `mise run bao:converge`, then land the manifest and let `mise run bao:audit` check it.
 
 ### Validation

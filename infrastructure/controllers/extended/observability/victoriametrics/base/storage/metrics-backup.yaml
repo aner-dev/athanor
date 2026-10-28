@@ -1,4 +1,30 @@
-#TODO: the rationale of this is pending
+# Daily snapshot of the metrics TSDB to RustFS (B8).
+#
+# WHAT WAS BROKEN
+#   The CronJob read `S3_ACCESS_KEY` / `S3_SECRET_KEY` from the Secret
+#   `vm-auth-credentials`, and that Secret never carried those keys - it
+#   carries the snapshot auth key, the reload key and the blackbox token.
+#   The pod therefore died before it started:
+#   `CreateContainerConfigError: couldn't find key S3_ACCESS_KEY in Secret
+#   vm-auth-credentials`. The metrics TSDB had NO backup for 80 days, and
+#   the failure was invisible because nothing watched the CronJob.
+#
+# WHAT IT IS NOW
+#   The credentials arrive the way the payload contract defines them
+#   (secrets/contract.yaml, victoriametrics namespace):
+#     - `victoriametrics-metrics`  -> VM_SNAPSHOT_AUTH_KEY (env, used to
+#       authenticate against the snapshot endpoints)
+#     - `victoriametrics-backup`   -> RUSTFS_S3_CONFIG (an OPAQUE CONFIG
+#       FILE, mounted as a file and passed to vmbackup with
+#       -s3.configFile)
+#   The S3 access keys are never put in an environment variable and never
+#   reach the command line: vmbackup reads them from the mounted file.
+#
+#   The pod carries `athanor.io/requires-s3: "true"` because that is the
+#   pod-level half of the RustFS S3 contract (ccnp-rustfs-s3-egress-contract
+#   selects the namespace label `athanor.io/s3-client: "true"` AND the pod
+#   label `athanor.io/requires-s3: "true"`). Without it the zero-trust
+#   baseline drops the upload to rustfs:9000 and the snapshot never leaves.
 apiVersion: batch/v1
 kind: CronJob
 metadata:
@@ -6,11 +32,26 @@ metadata:
   namespace: victoriametrics
 spec:
   schedule: "0 3 * * *"
-  concurrencyPolicy: Forbid
+  concurrencyPolicy: Replace
+  # B8/2b: a backup that silently stops is worse than no backup - the freshness
+  # rule (T5.3) needs a bounded window to be meaningful. Forbid blocked the
+  # CronJob for 82 days when a stuck job held the lock; Replace allows a new
+  # job to preempt the stuck one and keeps the schedule running.
+  startingDeadlineSeconds: 3600
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
   jobTemplate:
     spec:
       template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: vmbackup
+            app.kubernetes.io/part-of: victoriametrics
+            # pod-level half of the RustFS S3 contract (see header)
+            athanor.io/requires-s3: "true"
+            athanor.io/role: observability-engine
         spec:
+          priorityClassName: infra-operations
           containers:
             - name: vmbackup
               image: victoriametrics/vmbackup:v1.139.0
@@ -20,16 +61,13 @@ spec:
                     secretKeyRef:
                       name: victoriametrics-metrics
                       key: VM_SNAPSHOT_AUTH_KEY
-                - name: AWS_ACCESS_KEY_ID
-                  valueFrom:
-                    secretKeyRef:
-                      name: victoriametrics-metrics
-                      key: S3_ACCESS_KEY
-                - name: AWS_SECRET_ACCESS_KEY
-                  valueFrom:
-                    secretKeyRef:
-                      name: victoriametrics-metrics
-                      key: S3_SECRET_KEY
+                # The S3 credentials are NOT env vars: secrets/contract.yaml
+                # declares `victoriametrics-metrics` with snapshot_key,
+                # reload_key and blackbox_token only - S3_ACCESS_KEY does not
+                # exist there (that missing key is the original
+                # CreateContainerConfigError). The backup reads the opaque
+                # s3_config_file from `victoriametrics-backup`
+                # (RUSTFS_S3_CONFIG) instead. Do not re-add them.
               args:
                 # 1. Instructs VM to take an instant snapshot
                 - -snapshot.createURL=http://vmsingle-athanor-metrics-db.victoriametrics.svc.cluster.local:8429/snapshot/create?secret=$(SNAPSHOT_KEY)
@@ -37,6 +75,38 @@ spec:
                 - -snapshot.deleteURL=http://vmsingle-athanor-metrics-db.victoriametrics.svc.cluster.local:8429/snapshot/delete?secret=$(SNAPSHOT_KEY)
                 # 3. S3 Destination and RustFS configurations
                 - -dst=s3://athanor-backups/victoriametrics/
+                # The credentials live in a FILE (the payload contract ships
+                # an opaque s3_config_file), never in an env var and never
+                # in the command line.
+                - -s3.configFile=/etc/vmbackup/s3/config.yaml
                 - -s3.endpoint=http://rustfs.rustfs.svc.cluster.local:9000
                 - -s3.forcePathStyle=true
+              volumeMounts:
+                - name: s3-config
+                  mountPath: /etc/vmbackup/s3
+                  readOnly: true
+              resources:
+                requests:
+                  cpu: "100m"
+                  memory: "128Mi"
+                limits:
+                  cpu: "500m"
+                  memory: "512Mi"
+              securityContext:
+                allowPrivilegeEscalation: false
+                runAsNonRoot: true
+                runAsUser: 1000
+                runAsGroup: 1000
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop:
+                    - ALL
+          volumes:
+            - name: s3-config
+              secret:
+                secretName: victoriametrics-backup
+                items:
+                  - key: RUSTFS_S3_CONFIG
+                    path: config.yaml
+                defaultMode: 0400
           restartPolicy: OnFailure

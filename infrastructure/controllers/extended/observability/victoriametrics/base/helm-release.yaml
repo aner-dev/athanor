@@ -48,11 +48,11 @@ spec:
       # Core Resource Allocation (Fixed placement: top-level under subchart)
       resources:
         requests:
-          cpu: "30m"
-          memory: "64Mi"
+          cpu: "100m"
+          memory: "256Mi"
         limits:
-          cpu: "150m"
-          memory: "128Mi"
+          cpu: "500m"
+          memory: "512Mi"
 
       # Single-Node Safe Rolling Strategy
       strategy:

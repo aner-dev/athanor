@@ -21,6 +21,39 @@ stack state.
    `central-vmalert` → `vmalertmanager` → ntfy topic (`athanor-critical`,
    `athanor-system`, `athanor-services`).
 
+## How to verify the plane (do this before believing it)
+
+```bash
+# 1. the four components, and their real sizes
+kubectl -n victoriametrics get pods
+kubectl -n victoriametrics get vmsingle,vmagent,vmalert,vmalertmanager -o wide
+
+# 2. the scrape objects that ACTUALLY exist (the operator generates some)
+kubectl get vmservicescrape,vmpodscrape,vmnodescrape,vmprobe -A
+
+# 3. every target and its state - "0/0" is a CONTRACT VIOLATION, not health
+kubectl -n victoriametrics exec vmagent-vmagent-0 -c vmagent -- \
+  wget -qO- http://127.0.0.1:8429/targets
+
+# 4. the rules the engine actually loaded (selection is explicit)
+kubectl -n victoriametrics exec vmalert-central-vmalert-0 -c vmalert -- \
+  wget -qO- http://127.0.0.1:8080/api/v1/rules
+
+# 5. the contracts, offline
+./scripts/check-scrape-labels.sh    # discovery + inner binding
+./scripts/check-vmrules.sh          # alerting contract
+
+# 6. the watchdog - the pipeline asserting itself
+./scripts/check-vm-heartbeat.sh
+```
+
+`0/0` means the scrape resolved **no** target: a wrong port name, or a
+selector that matches nothing. It looks exactly like health and it is the
+single most expensive misreading in this stack
+([TIL](../til/2026-10-21-zero-of-zero-reads-as-health.md)). The inventory
+of what must be scraped is
+[`tests/observability/expected-targets.yaml`](../../tests/observability/expected-targets.yaml).
+
 ## Details
 
 ### Topology
@@ -59,6 +92,45 @@ flowchart LR
 | Rules engine `VMAlert` | `.../observability/alerts/alerts-engine-vmalert.yaml` | Evaluates every 20s, picks up any `VMRule` labeled `athanor.io/rule: "true"` cluster-wide. Self-monitoring rules live in `.../observability/rules/victoriametrics-self-rule.yaml` (DB down, queue drops, engine down — each layer watches the one below). |
 | Router `VMAlertmanager` | `.../observability/alerts/alerts-manager.yaml` | Cluster-scoped hub, `selectAllByDefault`, 120h retention. Routing in `.../observability/alerts/alerts-manager-ntfy.yaml`. |
 | Backup | `.../storage/metrics-backup.yaml` | `CronJob` daily `0 3 * * *`: snapshot → `vmbackup` → `s3://athanor-backups/victoriametrics/` on RustFS. |
+
+### Backup and the restore drill
+
+The backup is a daily CronJob (`.../storage/metrics-backup.yaml`) at 03:00:
+it asks VMSingle for an instant snapshot, uploads it with `vmbackup` to
+`s3://athanor-backups/victoriametrics/` and deletes the local snapshot
+afterwards. The S3 credentials arrive as an opaque **config file**
+(`victoriametrics-backup` / `RUSTFS_S3_CONFIG`), mounted into the pod and
+passed with `-s3.configFile` - never as environment variables and never on
+the command line. The pod carries `athanor.io/requires-s3: "true"`, the
+pod-level half of the RustFS S3 contract, or the zero-trust baseline drops
+the upload.
+
+A backup is only a backup if it can be restored, so the drill is part of the
+lifecycle ([ADR-093](../adr/093-metrics-data-lifecycle.md) §6):
+
+```bash
+# 1. the newest snapshot in the bucket (names only - never the content)
+kubectl -n victoriametrics exec vm-backup-athanor-<job> -- \
+  ls -1 /backup 2>/dev/null || mc ls athanor-backups/victoriametrics/
+
+# 2. restore it into a SCRATCH path - never into the live data dir
+kubectl -n victoriametrics run vmrestore-drill --rm -it --restart=Never \
+  --image=victoriametrics/vmrestore:v1.139.0 -- \
+  vmrestore -storageDataPath=/scratch/victoriametrics-restore \
+            -snapshot=http://rustfs.rustfs.svc.cluster.local:9000/athanor-backups/victoriametrics/<snapshot>
+
+# 3. verify the restored data answers a query
+kubectl -n victoriametrics port-forward svc/vmsingle-athanor-metrics-db 8428:8428 &
+curl -s 'http://127.0.0.1:8428/api/v1/query?query=count(up)'
+```
+
+**Measured RTO: PENDING.** The drill needs a snapshot to restore, and the
+only snapshots that ever existed were made by a CronJob that could not
+start (`CreateContainerConfigError`). The live plane must also be green -
+the restore reads from the same TSDB the drill restores. Until the branch
+lands on `main` and the CronJob completes once, the RTO is unmeasured and
+this section stays a procedure, not a claim. The recorded RTO goes here,
+with the date and the measured duration, the first time the drill runs.
 
 ### Alert routing (phone-worthy in seconds)
 

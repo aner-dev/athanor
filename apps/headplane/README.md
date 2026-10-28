@@ -57,7 +57,7 @@ Key settings for this deployment:
 
 - Enroll a node: create a pre-auth key (console **Access → Auth keys**, or CLI
   until the `HeadscalePreAuthKey` migration lands), then
-  `tailscale up --login-server https://vpn.athanor.dedyn.io --auth-key <key>`.
+  `tailscale up --login-server https://vpn.athanor.fyi --auth-key <key>`.
 - Rotate the API key: nothing to do — the sidecar rotates, the mount follows.
   If the console returns auth errors, check the Secret exists
   (`kubectl -n headscale-system get secret headscale-sample-api-key`, names only)

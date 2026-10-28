@@ -1,12 +1,53 @@
-# Website Exposure Convention (public sites)
+# Website Exposure Convention
+
+Two halves, one file (composed 2026-10-28 on merge conflict of parallel tracks —
+no content removed from either side):
+- **The split** (headscale-access S2/T5): what may face the internet vs what must
+  stay private. Read this first — it decides whether the checklist below applies.
+- **Public-site checklist** (website-security-foundation T1): how a public site
+  is built. Applies ONLY to the public class.
+Companion to the `internal-app-exposure` skill, which is internal-ONLY by
+contract — public sites follow the checklist instead, never that skill's mold.
+
+## The split is absolute
+
+| Class | Examples | Path | Why |
+|-------|----------|------|-----|
+| **Public read-only** | portfolio, status pages | Cloudflare Tunnel → external-gateway (`*.athanor.fyi`, LE wildcard, Full Strict) | Static or read-only content; no auth surfaces, no sessions, nothing to steal |
+| **Private** | Navidrome, Jellyfin, *arr UIs, Headplane, any admin console | Tailnet ONLY (`tailscale up` → MagicDNS/service) — never a public route, never an external-gateway HTTPRoute | Media auth surfaces and CVE history (Jellyfin/Navidrome) stay off the internet; consoles hold bearer-equivalent sessions |
+
+Rationale: the VPN exists so the phone reaches media from anywhere *without*
+publishing the apps. Publishing a private app "temporarily" is how credentials
+leak — the split has no temporary lane.
+
+Rules:
+
+1. A private app gets NO `external-gateway` parentRef, NO `*.athanor.fyi`
+   hostname, NO tunnel ingress rule. Its only public-surface name, if any, is
+   the control-plane edge clients enroll against (today: `vpn.athanor.fyi` —
+   the control plane itself, not the apps behind it).
+2. Internal (`.athanor.local`) routes may exist alongside for LAN convenience
+   (dual routes, one backend — headscale precedent) but are never a substitute
+   for tailnet enrollment off-LAN, and never a reason to skip the tailnet.
+3. Consoles reachable over the tailnet (Headplane) need no OIDC-to-internet
+   story to justify staying private; OIDC day changes auth, not exposure.
+4. New public surface? It lands here first as an amendment with its threat
+   sketch (what reads/writes, who authenticates, blast radius of a bypass),
+   or it stays private. Retroactive justification is a finding, not a process.
+
+Verification (per exposure change):
+
+- [ ] `rg -l "external-gateway" apps/<app>/` empty for private apps (one external
+      HTTPRoute is a merge-blocker).
+- [ ] Public apps: LE Full Strict green from off-LAN, tunnel Healthy, no
+      `noTLSVerify` anywhere on the path.
+- [ ] This doc amended alongside the route (same PR), not after.
+
+## Public-site checklist
 
 Scope: public websites behind `external-gateway` + Cloudflare tunnel, multi-site long-term (S1).
-Companion to the `internal-app-exposure` skill, which is internal-ONLY by contract — public
-sites follow this checklist instead, never that skill's mold.
 
 Precedent: `apps/portfolio-site/` (first external site, live skeleton).
-
-## Checklist
 
 1. **Namespace** — PSS `restricted` (`enforce` + `warn`, `latest`); labels
    `athanor.io/network-zone: apps`, `athanor.io/gateway: external`; annotation
@@ -21,6 +62,8 @@ Precedent: `apps/portfolio-site/` (first external site, live skeleton).
    wildcard secret (`athanor-public-wildcard-tls`); no redirect/TLS hacks in
    the route (HTTP serves until the secret lands, HTTPS follows automatically).
    Evidence: `apps/portfolio-site/base/networking/route-external.yaml`.
+   Second consumer: `apps/headscale/base/networking/route-external.yaml`
+   (`vpn.athanor.fyi` — control-plane edge, not an app).
 4. **Edge (Cloudflare)** — tunnel + DNS as-code where possible; manual-by-design
    stays manual (bootstrap/NS/tunnel creation, Vault secrets, SSL Full Strict,
    Email Routing/billing). Baseline: Bot Fight Mode ON, Browser Integrity ON,
@@ -64,4 +107,7 @@ No operators in this flow (trivy-operator / Tetragon are Phase 4, trigger-gated)
 - `apps/portfolio-site/base/` — namespace, CNP, route, cloudflared deployment
 - ADRs 037 (DNS), 040/061 (selectors/lanes), 032 (SOPS boundary), 047 (buckets)
 - `docs/conventions/ci-workflow-standard.md` — SIGNAL job shape
-- ODD: `odd/tasks/website-security-foundation.md` (T1, S1/S3)
+- `docs/conventions/dns-subdomains.md` — public `.fyi` → external-gateway rule,
+  tofu DNS, split-horizon
+- ODD: `odd/tasks/website-security-foundation.md` (T1, S1/S3),
+  `odd/tasks/headscale-access.md` (S2/T5 split, T1 external route)

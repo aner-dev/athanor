@@ -23,6 +23,30 @@ Authoritative mapping (Blocky `customDNS`, `blocky/base/config.yaml`):
 per the same config comment. No static per-hardware entries exist today
 (TV/DHCP integration is a TODO in the Blocky config, not a mapping).
 
+## Public names (`*.athanor.fyi`) — de-facto standard, recorded T5 headscale-access
+
+Rule: **public name → external-gateway, `.local` → internal-gateway.** No doc
+stated it for `.fyi` before; this amendment is the SSOT (verified against
+`apps/portfolio-site` T11 and `apps/headscale` T1, both live-shaped).
+
+| Hostname | Path | Description |
+| :--- | :--- | :--- |
+| `portfolio.athanor.fyi` | CF proxied CNAME → tunnel → external-gateway `:443` | Public read-only site (tunnel origin + `originServerName`, Full Strict) |
+| `vpn.athanor.fyi` | Same tunnel, second ingress hostname → external-gateway `:443` | Tailnet control plane (Android trusts public roots only); LAN clients split-horizon below |
+
+- **DNS is tofu-managed** (`tofu/cloudflare/`: `cloudflare_dns_record` + import
+  for existing records; `prevent_destroy`). Dashboard is read-only lookup
+  (account/zone/record IDs) — never hand-edit records there.
+- **TLS:** LE wildcard `athanor-public-wildcard-tls` on external-gateway
+  (`websecure` listener, Full Strict). One tunnel UUID fans out by hostname;
+  a second cloudflared buys nothing.
+- **Split-horizon (no CF round-trip at home):** Blocky `customDNS` maps the
+  public name to the external-gateway LB VIP (`.240`, verified live:
+  `cilium-gateway-external-gateway 192.168.100.240 :443`). Off-LAN resolves
+  via CF to the tunnel. Precedent: `vpn.athanor.fyi → 192.168.100.240`
+  (`blocky/base/config.yaml`). The `.local` route stays alongside (dual
+  routes, one backend) — internal names never leave the LAN.
+
 ## Kubernetes Ingress (The "Dynamic" Layer)
 We use a **Wildcard DNS** entry to route all subdomains to the Gateway. This allows for instant deployment of new services without modifying DNS records.
 

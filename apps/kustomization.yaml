@@ -24,6 +24,7 @@ resources:
   # - ./atuin/production/ # currently a not-adopted stub (resources: [])
   # - ./coder/production/ # currently a not-adopted stub (resources: [])
   - ./headscale/production/
+  - ./headplane/production/ # T4 headscale-access: tailnet console, internal route only
   # - ./linkding/production/
   - ./observability/ntfy/production/
   - ./ddns-updater/production/ # T1(d): portfolio A-record drift updater (CronJob, no ingress)

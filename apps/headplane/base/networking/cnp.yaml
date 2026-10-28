@@ -1,0 +1,37 @@
+apiVersion: "cilium.io/v2"
+kind: CiliumNetworkPolicy
+metadata:
+  name: headplane-cnp
+  namespace: headscale-system
+spec:
+  description: "Enforce zero-trust ingress and egress isolation for headplane admin UI"
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: "headplane"
+  ingress:
+    # 1. Ingress from Cilium Gateway API / Envoy Proxy (kube-system).
+    # Lanes per ADR-061 (namespaceSelector is nonexistent in the CNP API).
+    # kube-system carries zone `infra` live, so no zone gate here (singleton peer).
+    - fromEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: "cilium-envoy"
+            k8s:io.kubernetes.pod.namespace: "kube-system"
+      toPorts:
+        - ports:
+            - port: "3000"
+              protocol: TCP
+  egress:
+    # 1. Headscale API only (same namespace). Selector pins the operator's
+    # exact pod labels (cf. apps/headscale/base/service.yaml selector) plus
+    # the ADR-040/061 short namespace lane. No DNS block (ADR-037: inherited
+    # via ccnp-global-dns-egress). No world egress (OIDC lands later).
+    - toEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: "headscale"
+            app.kubernetes.io/instance: "headscale-sample"
+            app.kubernetes.io/managed-by: "headscale-operator"
+            k8s:io.kubernetes.pod.namespace: "headscale-system"
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP

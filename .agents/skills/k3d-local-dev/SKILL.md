@@ -13,6 +13,21 @@ Use when validating Kubernetes changes pre-merge against a disposable cluster (K
 
 Do not use for production cluster work or one-off debugging.
 
+## Isolation model
+
+Two Flux control planes, never crossing: prod Flux reconciles `forgejo/main`
+only and never sees branch content (`flux diff` compares the cluster against
+the `main` artifact, so it cannot see branch content — use the loop below
+instead); each validation cluster runs its own ephemeral Flux that reconciles
+the slice branch only (`GitRepository` `spec.ref.branch` = slice branch) on a
+dedicated kubeconfig derived from the branch slug that aborts when missing
+(never the default context, never prod). K3D is not "Flux doesn't reconcile" —
+it is Flux reconciling the branch, decoupled from prod. What the loop proves:
+render, schema, CNP dry-run, SOPS decrypt, branch reconciliation. What it never
+proves: main-only state (Gateway listeners materialised from `main`), prod-only
+state (DNS/tunnel, S3, Longhorn data, single-node limits) — that is the
+post-merge third moment (`worktree-workflow.md` §6), not a fix round.
+
 ## Hard Rules
 
 - Never run a cluster lifecycle outside a disposable validation loop without session/worktree authorization (S8: human creates worktree + authorizes session; privileged `rc-service`/`systemctl start` stays human-executed, agent never runs sudo).

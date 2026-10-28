@@ -1,7 +1,8 @@
 # Harness transition — fase 1→2, lanes, gates y sesión systemd
 
 Status: Active. Date: 2026-10-28.
-Branch `refine/harness-transition` (from verified `forgejo/main` @728aad89, private, no upstream). Delivery: single-PR. Test runner: n/a (docs/config/scripts only); mechanical checks below. Lane: none (harness docs/scripts, no manifests).
+Branch `refine/harness-transition` (from verified `forgejo/main` @728aad89, private, no upstream). Delivery: single-PR. Test runner: n/a (docs/config/scripts only); mechanical checks below.
+Lane: none (harness docs/scripts, no manifests).
 
 ## Problem
 
@@ -18,8 +19,8 @@ El workflow fase-1-read-only → fase-2-worktree existe en la cabeza del operado
 
 ## Tasks
 
-- [ ] T1 S1 — Reescribir bloque worktree de AGENTS.md (precedencia + quién crea qué). Route: inline (1 file, no mapping trigger). Commit: `docs(harness): resolve worktree ownership AGENTS vs S3`.
-- [ ] T2 S2 — `lane:` en `odd-plan-standard.md` + regla en `check-odd-plan.sh` (scoped). Route: inline (2 files colindantes, un behavior). Commit: `feat(harness): require lane and slug in active plans`.
+- [ ] T1 S1 — Reescribir bloque worktree de AGENTS.md (precedencia + quién crea qué). Route: inline (1 file, no mapping trigger). Commit: 55ddb10b.
+- [ ] T2 S2 — `lane:` en `odd-plan-standard.md` + regla en `check-odd-plan.sh` (scoped). Route: inline (shape + check + template, un behavior). Commit: this slice.
 - [ ] T3 S3 — Fila transición en `worktrunk-tea-flow`. Route: inline (1 skill file). Commit: `docs(harness): add analysis-ready transition row`.
 - [ ] T4 S4 — Bloque isolation model en `k3d-local-dev`. Route: inline (1 skill file). Commit: `docs(k3d): declare flux isolation model`.
 - [ ] T5 S5+S6 — `docs/k3d/session-start|stop.sh` + 2 TILs. Route: inline (scripts nuevos + docs). Commit: `feat(k3d): standardize systemd session scripts`.
@@ -46,4 +47,5 @@ El workflow fase-1-read-only → fase-2-worktree existe en la cabeza del operado
 - L1 (owner, verbatim, 2026-10-28): "implemente un estandar de development basado en K3D, junto a un obvio improvement & integration del harness. PERO, creo que aun esta suboptimo y necesita otro worktree de refining y terminar de implementarlo."
 - L2 (owner, verbatim, 2026-10-28): "si, ejecutá de punta a punta"
 - L3 (evidence, 2026-10-28): worktree creado por el agente con `wt switch --create refine/harness-transition --base forgejo/main --no-cd` (autorizado en sesión, rama privada sin upstream); HEAD `728aad89` = `forgejo/main`.
-- L4 ( Engram mirrors): `harness-no-at-loading` id 1218; `ci-cluster-decoupling` id 1220.
+- L4 (Engram mirrors): `harness-no-at-loading` id 1218; `ci-cluster-decoupling` id 1220; `odd/harness-transition/tasks` id 1221.
+- L5 (evidence, 2026-10-28): T2 done — `Lane:` exigido en planes Active (vocabulario cerrado, regla 7 de `check-odd-plan.sh`); este plan autocumple con `Lane: none` en línea propia.

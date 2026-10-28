@@ -46,6 +46,19 @@ no multi-dev pressure; PSS + CI lint instead). Revisit only on trigger: 3+
 dynamic workloads, 2 consecutive admitted-bad-deploys, or agents bypassing CI.
 No operators in this flow (trivy-operator / Tetragon are Phase 4, trigger-gated).
 
+## Cadence (decided T6, 2026-10-28 — no periodic CronJob, no operator)
+
+- Every PR: kube-linter SIGNAL (`lint-signal` job, pre-existing) — zero extra cost.
+- Pre-exposure-change (new public site, CNP/route/tunnel edit): admin-run
+  `trivy config` + `kubescape scan framework nsa` on the slice (recipes in
+  ODD L9/L10); both clean baselines, minutes each, local-only.
+- Prowler: on trigger only (workload with its own RBAC, or an RBAC incident);
+  recipe: `mise exec -- uv tool install prowler --python 3.13`, then
+  `prowler kubernetes --context athanor --namespace <site> \
+  --output-directory /tmp/prowler-out --output-formats csv` (ODD L11).
+- Revisit triggers: 2nd public site, 3+ dynamic workloads, 2 admitted-bad-deploys,
+  or agents bypassing CI → re-evaluate SIGNAL wiring / operator.
+
 ## References
 
 - `apps/portfolio-site/base/` — namespace, CNP, route, cloudflared deployment

@@ -63,10 +63,13 @@ jobs:
       # Static podman (mgoltzsche, checksum-pinned in mise.lock: the default
       # backend ships podman-remote only, a client with no service inside a
       # job) with vfs storage: no daemon, no socket, no privileged needed.
+      # Name the tool explicitly: repo mise.toml also carries registry
+      # `podman` (remote, for workstation socket flows) and it shadows the
+      # static binary under bare `mise exec` (proven red in trial run 327).
       # Base images (ghcr.io zola/sws) need job egress — the trial proves it.
       - name: podman build (packaging)
         run: |
           export ATHANOR_CI_GATE=1
-          mise exec -- podman --storage-driver vfs build --format oci \
+          mise exec github:mgoltzsche/podman-static@6.1.4 -- podman --storage-driver vfs build --format oci \
             -t "portfolio-site:pr-$(git rev-parse --short HEAD)" \
             src/portfolio-site

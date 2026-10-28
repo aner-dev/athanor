@@ -4,3 +4,4 @@ kind: Kustomization
 resources:
   - ./cnp.yaml
   - ./route-http.yaml
+  - ./route-external.yaml

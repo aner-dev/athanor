@@ -4,6 +4,10 @@ metadata:
   name: headscale-system
   labels:
     athanor.io/network-zone: "infra"
+    # T1: external-gateway attachment perimeter (allowedRoutes Selector mold:
+    # portfolio-site namespace). Coexists with the internal route: the
+    # internal-gateway selects from: All, so this label changes nothing there.
+    athanor.io/gateway: "external"
     pod-security.kubernetes.io/enforce: "baseline"
     pod-security.kubernetes.io/enforce-version: "latest"
     pod-security.kubernetes.io/warn: "baseline"

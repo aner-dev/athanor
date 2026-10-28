@@ -1,0 +1,33 @@
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: headscale-external
+  namespace: headscale-system
+spec:
+  # Public lane for the tailnet control plane (T1): vpn.athanor.fyi serves via
+  # external-gateway so Android trusts the edge cert (public roots — user CAs
+  # ignored, tailscale#8085). Mold: apps/portfolio-site/base/networking/route-external.yaml.
+  # Both listeners from day one: athanor-public-wildcard-tls already exists
+  # live (verified 2026-10-28), so no HTTP-only interim. The internal
+  # vpn.athanor.local route (route-http.yaml) stays — dual routes, one backend.
+  parentRefs:
+    - group: gateway.networking.k8s.io
+      kind: Gateway
+      name: external-gateway
+      namespace: kube-system
+      sectionName: http
+    - group: gateway.networking.k8s.io
+      kind: Gateway
+      name: external-gateway
+      namespace: kube-system
+      sectionName: websecure
+  hostnames:
+    - "vpn.athanor.fyi"
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      backendRefs:
+        - name: headscale
+          port: 8080

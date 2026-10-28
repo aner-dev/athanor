@@ -35,3 +35,21 @@ resource "cloudflare_dns_record" "portfolio" {
     prevent_destroy = true
   }
 }
+
+# T1 (headscale-access): public tailnet name on the same tunnel. Same shape
+# as portfolio; hostname differs, tunnel UUID shared (tunnel fans out by
+# hostname). If vpn.athanor.fyi already exists in CF, add the commented
+# import in production/main.tf with its live record ID first — otherwise plan
+# wants to CREATE it, which is the correct path when absent.
+resource "cloudflare_dns_record" "vpn" {
+  zone_id = var.cloudflare_zone_id
+  name    = var.vpn_hostname
+  type    = "CNAME"
+  content = "${var.tunnel_id}.cfargotunnel.com"
+  proxied = true
+  ttl     = 1 # automatic when proxied
+
+  lifecycle {
+    prevent_destroy = true
+  }
+}

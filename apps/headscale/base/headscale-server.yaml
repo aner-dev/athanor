@@ -14,12 +14,11 @@ spec:
     storage_class_name: longhorn-strict-local
 
   config:
-    # LAN-first interim (2026-10-13): no owned TLD yet, so the public deSEC
-    # endpoint from ADR-064 §1 stays pending. vpn.athanor.local already
-    # resolves via Blocky to the internal-gateway VIP and serves the OpenBao
-    # wildcard; clients must use Blocky DNS + trust the OpenBao CA. Flip back
-    # to the public zone name when the TLD lands.
-    server_url: https://vpn.athanor.local
+    # Public flip (T1, 2026-10-28): vpn.athanor.fyi via external-gateway + LE
+    # wildcard (athanor-public-wildcard-tls live) + CF tunnel. Android trusts
+    # public roots only (user CAs ignored); the .local name stays reachable on
+    # the internal route. Zero nodes enrolled: no migration, no lockout risk.
+    server_url: https://vpn.athanor.fyi
     listen_addr: 0.0.0.0:8080
     grpc_listen_addr: 0.0.0.0:50443
     grpc_allow_insecure: true # Safe: Cilium Gateway handles the edge TLS boundary
@@ -53,7 +52,9 @@ spec:
 
     dns:
       magic_dns: true # Vital for node-to-node hostname communication
-      base_domain: internal.athanor.dedyn.io
+      # T1: dedyn placeholder retired (never registered, verified NXDOMAIN) —
+      # free change, zero nodes enrolled.
+      base_domain: ts.athanor.fyi
       # Explicit false: operator/headscale may default override on, which then
       # demands dns.nameservers.global (fatal boot error). Nodes keep local DNS,
       # MagicDNS layers tailnet names on top. Revisit with split-DNS if needed.

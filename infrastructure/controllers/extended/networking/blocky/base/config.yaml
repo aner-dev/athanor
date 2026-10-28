@@ -89,6 +89,10 @@ customDNS:
     "*.athanor.local": 192.168.100.241 # 241 is `internal-gateway` & 240 `external-gateway`
     # vpn.athanor.local -> .241: same VIP as the *.athanor.local wildcard above (241 = internal-gateway); guide LB-pool .192/29 reconciliation is out of scope.
     vpn.athanor.local: 192.168.100.241
+    # vpn.athanor.fyi -> .240: LAN split-horizon for the public tailnet name
+    # (240 = external-gateway; verified live 2026-10-28:
+    # cilium-gateway-external-gateway 192.168.100.240 serves :443). Off-LAN
+    # resolves via CF to the tunnel. No CF round-trip at home.
 
 #TODO: external devices (hardware) configuration
 # integrating the living television e.g.

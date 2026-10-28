@@ -16,11 +16,14 @@ spec:
       labels:
         alertgroup: networking
       rules:
+        # B5/T4.2: the absent arm covers the case where the series disappears
+        # entirely (the scrape object is gone, the workload is gone).
         - alert: CiliumAgentDown
-          expr: up{job="cilium-agent"} == 0
+          expr: up{job="cilium-agent"} == 0 or absent(up{job="cilium-agent"})
           for: 2m
           labels:
             severity: critical
+            job: "cilium-agent"
           annotations:
             summary: "Cilium eBPF agent on {{ $labels.instance }} is down"
             description: "Cilium agent has stopped reporting metrics. eBPF datapath updates are stalled."
@@ -54,10 +57,11 @@ spec:
         alertgroup: networking
       rules:
         - alert: CiliumOperatorDown
-          expr: up{job="cilium-operator"} == 0
+          expr: up{job="cilium-operator"} == 0 or absent(up{job="cilium-operator"})
           for: 5m
           labels:
             severity: critical
+            job: "cilium-operator"
           annotations:
             summary: "Cilium Operator is unreachable"
             description: "IPAM allocation and cluster-wide garbage collection are suspended."
@@ -91,10 +95,11 @@ spec:
         alertgroup: networking
       rules:
         - alert: HubbleRelayDown
-          expr: up{job="hubble-relay"} == 0
+          expr: up{job="hubble-relay"} == 0 or absent(up{job="hubble-relay"})
           for: 5m
           labels:
             severity: warning
+            job: "hubble-relay"
           annotations:
             summary: "Hubble Relay service is unreachable"
             description: "Flow observability data collection is interrupted."

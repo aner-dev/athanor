@@ -9,7 +9,7 @@ metadata:
     athanor.io/owner: "aner"
     app.kubernetes.io/managed-by: "flux"
     # --- 2. Architectural Micro/Macro Perimeter ---
-    athanor.io/network-zone: "infra"
+    athanor.io/network-zone: "observability"
     # --- 3. Pod Security Standards Admission (PSS) ---
     pod-security.kubernetes.io/enforce: "privileged"
     pod-security.kubernetes.io/enforce-version: "latest"

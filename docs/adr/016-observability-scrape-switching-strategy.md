@@ -2,7 +2,7 @@
 
 ## Status
 
-**Accepted**
+**Superseded by:** [ADR-091](091-single-writer-collection-and-target-resolution.md)
 
 ## Context
 A centralized `VMServiceScrape` template (`athanor-autoscrape`) was initially considered to provide cluster-wide monitoring by targeting services with a specific label (`athanor.io/scrape: "true"`). This was intended to reduce boilerplate and standardize scrape configurations across the Athanor cluster.
@@ -39,6 +39,7 @@ This model follows GitOps best practices by maintaining a clear 1:1 relationship
 
 ## Related ADRs
 
+- **Superseded by:** [ADR-091](091-single-writer-collection-and-target-resolution.md) - the distributed model here survives; the missing half (who collects, and how a target resolves) is what 091 decides.
 - [ADR-024: Consolidation of Monitoring Infrastructure via Unified Observability Namespace and Macro-Zone Layout](024-switching-to-centralized-observability-namespace.md)
 - [ADR-051: Monitoring Architecture for CloudNativePG Databases vs. Stateless Applications](051-monitoring-architecture-standardization-for-cloudnativepg-databases.md)
 - [ADR-060: Observability Scrape Refinement — Distributed Model Specialized per Workload Type](060-observability-scrape-refinement.md)

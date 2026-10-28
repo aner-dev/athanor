@@ -469,11 +469,10 @@ cmd_token() {
   # Generate JWT (RS256)
   # GitHub requires JWT exp - iat <= 10 min (600s)
   # Use iat = now - 60s, exp = iat + 540s (9 min) for 60s clock skew buffer
-  local now exp iat payload header signature jwt
+  local now iat payload header signature jwt
   now="$(date +%s)"
   iat=$((now - 60))  # 60s in past for clock skew
   local jwt_exp=$((iat + 540))  # JWT exp max 9 min from iat (buffer 1 min)
-  exp=$((now + ttl * 60))  # installation token TTL (up to 1h)
 
   header='{"alg":"RS256","typ":"JWT"}'
   payload="{\"iat\":${iat},\"exp\":${jwt_exp},\"iss\":${app_id}}"

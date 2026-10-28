@@ -117,13 +117,16 @@ Start with [README](README.md), then [ADR-053](053-adr-lifecycle-standard.md) + 
 
 | ADR | Title | Status | Notes |
 |-----|-------|--------|-------|
-| [016](016-observability-scrape-switching-strategy.md) | Observability Strategy (distributed scrapes) | Accepted | Empty Consequences shell — see audit report |
-| [024](024-switching-to-centralized-observability-namespace.md) | Centralized Observability Namespace | Accepted | — |
+| [016](016-observability-scrape-switching-strategy.md) | Observability Strategy (distributed scrapes) | Superseded by ADR-091 | The distributed model survives; the missing half (who collects, how a target resolves) is 091 |
+| [024](024-switching-to-centralized-observability-namespace.md) | Centralized Observability Namespace | Superseded by ADR-094 | Three namespaces stay; the zone labels are corrected; no workload moves |
 | [051](051-monitoring-architecture-standardization-for-cloudnativepg-databases.md) | Monitoring for CNPG vs Stateless | Accepted | One-way link to ADR-042 |
 | [060](060-observability-scrape-refinement.md) | Observability Scrape Refinement (016 ↔ 051) | Proposed | Related-only; no supersession |
-| [062](062-observability-logs-visualization-engines.md) | Observability Engines for Logs and Visualization (Loki + Grafana) | Proposed | Defers Quickwit/GreptimeDB/Perses with triggers; §logs partially superseded by ADR-096, Grafana half stays live |
+| [062](062-observability-logs-visualization-engines.md) | Observability Engines for Logs and Visualization (Loki + Grafana) | Proposed | Defers Quickwit/GreptimeDB/Perses with triggers; §logs partially superseded by ADR-096, Grafana half stays live; Grafana is gated behind a green plane |
 | [096](096-observability-logs-traces-victoria-stack.md) | Observability Logs + Traces on Victoria Stack (VL + VT) | Proposed | Partially supersedes ADR-062 §logs (Loki → VictoriaLogs); Grafana half stays live |
 | [063](063-scrape-label-selector-standard.md) | Scrape-Label Selector Standard (Closed Kind Lanes + Probe Lane) | Proposed | Related-only; retires ADR-016 §36 mandate |
+| [091](091-single-writer-collection-and-target-resolution.md) | Single-Writer Collection and Target Resolution | Proposed | Supersedes ADR-016; vmagent is the only collector; four-layer target contract |
+| [093](093-metrics-data-lifecycle.md) | Metrics Data Lifecycle | Proposed | Retention 3M, 50k series ceiling, daily backup with a freshness rule |
+| [094](094-observability-namespace-topology.md) | Observability Namespace Topology | Proposed | Supersedes ADR-024; three namespaces, one zone, PSS per namespace |
 | [071](071-alerts-notifications-pipeline-record.md) | Alerts-Notifications Pipeline Record (ntfy + Flux + VMA + Secrets) | Accepted (A) | ADR-029 companion; alerting-plane SOPS carve-out incl. `apps/observability/ntfy/**` |
 | [092](092-absence-semantics-and-deadman-switch.md) | Absence Semantics and the Dead-Man Switch | Proposed | `up == 0` is blind to a vanished target; watchdog + out-of-cluster witness |
 

@@ -14,4 +14,4 @@ labels:
       app.kubernetes.io/name: blackbox-exporter
       app.kubernetes.io/component: blackbox-exporter
       app.kubernetes.io/instance: blackbox-exporter-production
-      athanor.io/network-zone: infra
+      athanor.io/network-zone: observability

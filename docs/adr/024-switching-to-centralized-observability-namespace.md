@@ -1,7 +1,7 @@
 # ADR-024: Consolidation of Monitoring Infrastructure via Unified Observability Namespace and Macro-Zone Layout
 
 ## Status
-Accepted
+**Superseded by:** [ADR-094](094-observability-namespace-topology.md)
 
 ## Context
 As the **athanor** cluster matures into a production-grade GitOps system driven by FluxCD, directory layout and namespace architectures require structural symmetry. Historically, infrastructure operators were deployed in a flat hierarchy under `infrastructure/controllers/`, threatening to cause namespace fragmentation and configuration bloat as the toolchain scales.
@@ -41,5 +41,6 @@ All present and future core monitoring, logging, tracing, and alerting tools wil
 
 ## Related ADRs
 
+- **Superseded by:** [ADR-094](094-observability-namespace-topology.md) - the three namespaces and the corrected zone labels; the directory layout below stays.
 - [ADR-016: Observability Strategy](016-observability-scrape-switching-strategy.md)
 - [ADR-051: Monitoring Architecture for CloudNativePG Databases vs. Stateless Applications](051-monitoring-architecture-standardization-for-cloudnativepg-databases.md)

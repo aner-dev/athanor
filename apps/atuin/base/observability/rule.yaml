@@ -16,10 +16,11 @@ spec:
         # Atuin Application Pod Reachability
         - alert: AtuinDown
           expr: |
-            up{job="atuin"} == 0
+            up{job="atuin"} == 0 or absent(up{job="atuin"})
           for: 2m
           labels:
             severity: critical
+            job: "atuin"
           annotations:
             summary: "Atuin service is unreachable"
             description: "Atuin instance {{ $labels.instance }} has been unresponsive for more than 2 minutes."

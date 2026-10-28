@@ -1,0 +1,146 @@
+# Platform substrate rules - the metrics plane watches itself.
+#
+# B4/T4.2: every REQUIRED job in tests/observability/expected-targets.yaml
+# must be covered by a down rule (the C5 check of scripts/check-vmrules.sh).
+# The substrate jobs - kubelet, apiserver, kube-dns, metrics-server,
+# kube-state-metrics - are scraped by the repo-owned scrape objects under
+# base/observability/scrapes/{node,control-plane}/, so their rules live with
+# the plane that owns the scrape, not with the workload they measure.
+#
+# B5/T4.2 shape: `up{job="X"} == 0 or absent(up{job="X"})` plus a static
+# `labels.job`, so the absent arm keeps the identity of the job it stands
+# for. A bare `up == 0` cannot fire when the series stops existing.
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMRule
+metadata:
+  name: platform-substrate
+  namespace: victoriametrics
+  labels:
+    athanor.io/rule: "true"
+    athanor.io/environment: production
+    athanor.io/criticality: tier-1
+    athanor.io/network-zone: observability
+spec:
+  groups:
+    - name: platform.substrate.rules
+      interval: 30s
+      labels:
+        alertgroup: observability
+      rules:
+        - alert: KubeletCoreDown
+          expr: up{job="kubelet"} == 0 or absent(up{job="kubelet"})
+          for: 5m
+          labels:
+            severity: critical
+            job: "kubelet"
+          annotations:
+            summary: "kubelet is not reporting metrics"
+            description: "The kubelet scrape of {{ $labels.instance }} is down for more than 5 minutes. Node-level metrics are missing."
+
+        - alert: KubeletCadvisorDown
+          expr: up{job="kubelet-cadvisor"} == 0 or absent(up{job="kubelet-cadvisor"})
+          for: 10m
+          labels:
+            severity: warning
+            job: "kubelet-cadvisor"
+          annotations:
+            summary: "kubelet cAdvisor endpoint is not reporting metrics"
+            description: "The /metrics/cadvisor scrape of {{ $labels.instance }} is down for more than 10 minutes. Container-level metrics are missing."
+
+        - alert: KubeletResourceDown
+          expr: up{job="kubelet-resource"} == 0 or absent(up{job="kubelet-resource"})
+          for: 10m
+          labels:
+            severity: warning
+            job: "kubelet-resource"
+          annotations:
+            summary: "kubelet resource endpoint is not reporting metrics"
+            description: "The /metrics/resource scrape of {{ $labels.instance }} is down for more than 10 minutes. Node resource metrics are missing."
+
+        - alert: KubeletProbesDown
+          expr: up{job="kubelet-probes"} == 0 or absent(up{job="kubelet-probes"})
+          for: 10m
+          labels:
+            severity: warning
+            job: "kubelet-probes"
+          annotations:
+            summary: "kubelet probes endpoint is not reporting metrics"
+            description: "The /metrics/probes scrape of {{ $labels.instance }} is down for more than 10 minutes. Probe-level metrics are missing."
+
+        - alert: ApiserverDown
+          expr: up{job="apiserver"} == 0 or absent(up{job="apiserver"})
+          for: 5m
+          labels:
+            severity: critical
+            job: "apiserver"
+          annotations:
+            summary: "kube-apiserver is not reporting metrics"
+            description: "The apiserver scrape is down for more than 5 minutes. API server telemetry is missing."
+
+        - alert: KubeDnsDown
+          expr: up{job="kube-dns"} == 0 or absent(up{job="kube-dns"})
+          for: 5m
+          labels:
+            severity: critical
+            job: "kube-dns"
+          annotations:
+            summary: "CoreDNS is not reporting metrics"
+            description: "The kube-dns scrape is down for more than 5 minutes. DNS telemetry is missing."
+
+        - alert: MetricsServerDown
+          expr: up{job="metrics-server"} == 0 or absent(up{job="metrics-server"})
+          for: 5m
+          labels:
+            severity: warning
+            job: "metrics-server"
+          annotations:
+            summary: "metrics-server is not reporting metrics"
+            description: "The metrics-server scrape is down for more than 5 minutes. HPA and kubectl top are blind."
+
+        - alert: KubeStateMetricsDown
+          expr: up{job="kube-state-metrics"} == 0 or absent(up{job="kube-state-metrics"})
+          for: 5m
+          labels:
+            severity: critical
+            job: "kube-state-metrics"
+          annotations:
+            summary: "kube-state-metrics is not reporting metrics"
+            description: "The kube-state-metrics scrape is down for more than 5 minutes. Every object-state rule below is blind while this holds."
+
+    # B5/T4.2 (KSM dependency, T3.5): object-state rules. They read the
+    # kube-state-metrics series, so they only say something while
+    # kube-state-metrics itself is up - KubeStateMetricsDown carries that.
+    - name: platform.object-state.rules
+      interval: 30s
+      labels:
+        alertgroup: observability
+      rules:
+        - alert: KubeStateMetricsPodCrashLooping
+          expr: kube_pod_container_status_last_terminated_reason{reason="CrashLoopBackOff"} > 0
+          for: 5m
+          labels:
+            severity: critical
+            job: "kube-state-metrics"
+          annotations:
+            summary: "Pod {{ $labels.namespace }}/{{ $labels.pod }} is crash-looping"
+            description: "Container {{ $labels.container }} of {{ $labels.namespace }}/{{ $labels.pod }} reports CrashLoopBackOff for more than 5 minutes."
+
+        - alert: KubeStateMetricsContainerOOMKilled
+          expr: kube_pod_container_status_last_terminated_reason{reason="OOMKilled"} > 0
+          for: 5m
+          labels:
+            severity: critical
+            job: "kube-state-metrics"
+          annotations:
+            summary: "Container {{ $labels.namespace }}/{{ $labels.pod }} was OOMKilled"
+            description: "Container {{ $labels.container }} of {{ $labels.namespace }}/{{ $labels.pod }} was killed for exceeding its memory limit."
+
+        - alert: KubeStateMetricsPodRestarting
+          expr: increase(kube_pod_container_status_restarts_total[15m]) > 3
+          for: 5m
+          labels:
+            severity: warning
+            job: "kube-state-metrics"
+          annotations:
+            summary: "Container {{ $labels.namespace }}/{{ $labels.pod }} keeps restarting"
+            description: "Container {{ $labels.container }} of {{ $labels.namespace }}/{{ $labels.pod }} restarted {{ $value }} times in the last 15 minutes."

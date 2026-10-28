@@ -16,10 +16,11 @@ spec:
         # Operator Liveness Alert
         - alert: FluxOperatorDown
           expr: |
-            up{job="flux-operator"} == 0
+            up{job="flux-operator"} == 0 or absent(up{job="flux-operator"})
           for: 5m
           labels:
             severity: critical
+            job: "flux-operator"
           annotations:
             summary: "Flux Operator instance is down"
             description: "The Flux Operator manager in namespace flux-system has been unreachable for 5 minutes. GitOps instance reconcile automation is stalled."

@@ -16,10 +16,11 @@ spec:
         # 1. Controller process reachability
         - alert: ExternalSecretsControllerDown
           expr: |
-            up{job="external-secrets"} == 0
+            up{job="external-secrets"} == 0 or absent(up{job="external-secrets"})
           for: 2m
           labels:
             severity: critical
+            job: "external-secrets"
           annotations:
             summary: "External Secrets Operator is unreachable"
             description: "The ESO controller pod has been down or unreachable by VMAgent for longer than 2 minutes."

@@ -15,10 +15,11 @@ spec:
         # Controller Health Check
         - alert: TrustManagerDown
           expr: |
-            up{job="trust-manager"} == 0
+            up{job="trust-manager"} == 0 or absent(up{job="trust-manager"})
           for: 2m
           labels:
             severity: critical
+            job: "trust-manager"
           annotations:
             summary: "trust-manager controller is unreachable"
             description: "trust-manager instance {{ $labels.instance }} is down. Trust bundle propagation across namespaces is halted."

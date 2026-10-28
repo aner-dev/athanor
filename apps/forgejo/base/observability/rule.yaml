@@ -15,10 +15,11 @@ spec:
       rules:
         - alert: ForgejoDown
           expr: |
-            up{job="forgejo"} == 0
+            up{job="forgejo"} == 0 or absent(up{job="forgejo"})
           for: 2m
           labels:
             severity: critical
+            job: "forgejo"
           annotations:
             summary: "Target forgejo is unreachable"
             description: "Service forgejo metrics endpoint has been down for longer than 2m."

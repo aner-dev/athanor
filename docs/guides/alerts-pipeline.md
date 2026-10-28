@@ -114,7 +114,75 @@ Namespace pins are **mandatory**: a bare `matchLabels` set resolves against the
 policy's own namespace, not the peer's (`cnp.yaml:65-71`). The Gateway/Envoy
 peer (`:43-50`) is the browser path, not a producer.
 
-## Failure modes and the independent fallback
+## The absence model (ADR-092)
+
+An alert that watches a target expresses three states, not two:
+
+```promql
+up{job="X"} == 0 or absent(up{job="X"})
+```
+
+`up` is a series produced by the scrape itself. If the scrape stops, the
+series stops with it, and a comparison against a series that no longer exists
+evaluates to nothing - the rule never becomes active, and the absence of an
+alert looks exactly like the absence of a problem. That is how the plane
+stayed green for ten days while it was down.
+
+| Layer | Question | Detected by |
+| :--- | :--- | :--- |
+| target | is the target alive? | `up{job="X"} == 0` |
+| job | does the target still exist in the plane? | `absent(up{job="X"})` |
+| pipeline | is the plane itself alive? | the watchdog (below) |
+
+The absent arm keeps the job's identity: a rule carrying an
+`absent(up{job="X"})` arm MUST carry a static `labels: {job: "X"}`, or the
+absent branch fires with no job and a receiver that routes by job cannot tell
+which target went missing. The contract is mechanical and enforced by
+`scripts/check-vmrules.sh` (C1 absence arm, C2 static job label, C3
+alertgroup, C4 unique names, C5 inventory coverage); the scrape inventory
+(`tests/observability/expected-targets.yaml`) is the SSOT for what MUST be
+scraped.
+
+Selection is explicit too (B6): the VMAlert engine runs with
+`selectAllByDefault: false` and loads only rules labelled
+`athanor.io/rule: "true"`; the VMAlertmanager merges only the
+VMAlertmanagerConfigs labelled `athanor.io/config: "true"`. A rule that is
+not labelled is not evaluated - and a rule that IS evaluated was chosen on
+purpose.
+
+## The watchdog - the dead-man switch
+
+One rule fires unconditionally (`vector(1)`): `VictoriaMetricsHeartbeat`
+(`.../victoriametrics/base/observability/rules/heartbeat-watchdog-rule.yaml`).
+It is not an alert about anything - it is the assertion that the pipeline
+itself is working. Its **absence** is the signal.
+
+It has its own route and its own receiver (`heartbeat-sink`, matched by the
+`watchdog: "true"` label, 24h repeat), because a receiver that fires
+constantly is a receiver people mute, and a muted receiver cannot be a
+witness. The in-cluster half is the rule; the **witness** is out of cluster:
+
+```bash
+scripts/check-vm-heartbeat.sh --cron   # host cron, pushes to an EXTERNAL topic
+```
+
+The witness reads two independent facts through the Kubernetes API - the
+watchdog rule is firing and was evaluated recently (rule engine + datasource
+alive), and the dispatcher holds it as an active alert (dispatch path alive) -
+and pushes a transition to an external topic (`NTFY_URL`), never to the
+in-cluster ntfy. A watcher of cluster health must not report through the
+thing it watches ([watcher-scripts](../conventions/watcher-scripts.md)).
+
+Residual risk, stated plainly: the witness lives on the host, outside Flux
+and outside every guarantee this repo makes. That is the point - a witness
+inside the blast radius is not a witness - but it does mean the switch has a
+host-shaped dependency (the host's cron, its kubeconfig and its network to
+the external topic). The internal heartbeat topic (`athanor-heartbeat`) is
+NOT provisioned yet: a new ntfy topic needs an ACL entry in the
+SOPS-encrypted `ntfy-server-auth` Secret, so the heartbeat posts to the
+system topic under its own title until that secret edit lands.
+
+
 
 | Failure | Effect on the in-cluster lane | Why |
 | :--- | :--- | :--- |

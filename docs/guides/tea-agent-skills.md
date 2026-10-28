@@ -1,7 +1,7 @@
 # Tea Agent Standard (XDG, Login, Remote, Redaction)
 
 Normative core for agents driving `tea` 0.16.0 in this repo. Command reference
-lives in the skills (`.opencode/skills/tea-core`, `.opencode/skills/tea-pr-workflow`);
+lives in the skills (`.agents/skills/tea-core`, `.agents/skills/tea-pr-workflow`);
 this file owns the rules every agent session must follow. Operational runbook
 (re-verification, re-pin, troubleshooting) lands here in T6.
 
@@ -210,8 +210,8 @@ El reapunteo se registra en el `## Log` de `odd/tasks/tea-login-harness-9443.md`
 
 ## References
 
-- `.opencode/skills/tea-core/SKILL.md` — login/XDG/remote/api command reference.
-- `.opencode/skills/tea-pr-workflow/SKILL.md` — template PR lifecycle.
+- `.agents/skills/tea-core/SKILL.md` — login/XDG/remote/api command reference.
+- `.agents/skills/tea-pr-workflow/SKILL.md` — template PR lifecycle.
 - `scripts/tea-forgejo.sh` — ClusterIP access wrapper (§5); `~/.local/bin/tea-forgejo` is a PATH shim for it.
 - `docs/til/2026-10-18-tea-forgejo-clusterip-access.md` — why the wrapper exists and its three gotchas.
 - `docs/conventions/forgejo-pr-body.md` — `--description-file` enforcement.

@@ -28,6 +28,8 @@ yazi = "26.1.22"
 atuin = "18.23.0"
 "forgejo:forgejo-contrib/forgejo-cli" = "0.6.0"
 "aqua:gitea.com/gitea/tea" = "0.16.0"
+"aqua:cli/cli" = "2.102.0"
+"aqua:openbao/openbao/bao" = "2.7.1"
 "aqua:ast-grep/ast-grep" = "0.42.0"
 "aqua:BurntSushi/ripgrep" = "15.1.0"
 "aqua:google/go-containerregistry" = "0.22.1"
@@ -52,6 +54,7 @@ teller = "2.0.7"
 fd = "10.5.0"
 sd = "1.1.0"
 yamllint = "1.38.0"
+shellcheck = "0.11.0"
 # mise-managed Python: the pypi backend (yamllint) resolves its dependency
 # graph with it. Without an interpreter, `mise install --locked yamllint`
 # aborts and the CI engine image cannot serve the gate toolchain.
@@ -181,6 +184,28 @@ description = "Authenticate Podman against local Forgejo registry"
 file = "mise/tasks/cluster/podman-login-forgejo"
 
 # ------------------------------------------------------------------------------
+# GitHub CLI (mirror-only origin policy lives in docs/conventions/github-cli-standard.md)
+# ------------------------------------------------------------------------------
+
+[tasks."gh:whoami"]
+description = "Show the active gh profile, host and account names (no token values)"
+file = "mise/tasks/system/gh-whoami"
+
+[tasks."gh:issue:new"]
+description = "Draft a GitHub issue (draft -> human confirm -> publish)"
+file = "mise/tasks/system/gh-issue-new"
+
+[tasks."gh:notify:poll"]
+description = "Poll GitHub notifications (C3 classic PAT) and print new thread ids"
+file = "mise/tasks/system/gh-notify-poll"
+
+[tasks."gh:notify:push"]
+description = "Poll GitHub notifications and push each new one to the ntfy topic"
+file = "mise/tasks/system/gh-notify-push"
+
+[tasks."gh:agent"]
+description = "Run a gh command with the agent credential materialized from OpenBao"
+file = "mise/tasks/system/gh-agent"
 # K3D disposable validation loop (T3.2 S3: up/validate/down + thin loop wrapper)
 # ------------------------------------------------------------------------------
 

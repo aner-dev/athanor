@@ -220,6 +220,17 @@ checksum = "sha256:c7c37a5f27ed2ae2d5495c6ddbecc61cebbb841508e77af3c131e96f005ed
 url = "https://github.com/cilium/hubble/releases/download/v1.19.4/hubble-linux-amd64.tar.gz"
 url_api = "https://api.github.com/repos/cilium/hubble/releases/assets/439544269"
 
+[[tools."github:containers/conmon-rs"]]
+version = "1.2.1"
+backend = "github:containers/conmon-rs"
+specifiers = ["1.2.1"]
+
+[tools."github:containers/conmon-rs"."platforms.linux-x64"]
+checksum = "sha256:89049506cbf06430e9ee75cd1296575456bbd6d4d9378351a9e8f42ff6228396"
+url = "https://github.com/containers/conmon-rs/releases/download/v1.2.1/conmonrs.amd64"
+url_api = "https://api.github.com/repos/containers/conmon-rs/releases/assets/668557088"
+provenance = "github-attestations"
+
 [[tools."github:fluxcd/flux-schema"]]
 version = "0.15.0"
 backend = "github:fluxcd/flux-schema"

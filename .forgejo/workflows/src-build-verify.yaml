@@ -49,7 +49,7 @@ jobs:
         run: |
           export ATHANOR_CI_GATE=1
           mise trust
-          mise install --locked github:mgoltzsche/podman-static zola
+          mise install --locked github:mgoltzsche/podman-static zola github:containers/conmon-rs
 
       # Fast content check: the site must render before we pay for layers.
       # zola 0.23.6 matches the Containerfile build stage (parity doctrine).
@@ -59,7 +59,6 @@ jobs:
           cd src/portfolio-site
           mise exec -- zola build --output-dir /tmp/zola-public
 
-      # Packaging check: full Containerfile build, OCI format per ADR-075.
       # Static podman (mgoltzsche, checksum-pinned in mise.lock: the default
       # backend ships podman-remote only, a client with no service inside a
       # job) with vfs storage: no daemon, no socket, no privileged needed.
@@ -68,16 +67,16 @@ jobs:
       # and it shadows the static binary under bare AND tool-scoped
       # `mise exec` (trial runs 327/329). `mise where` takes the exact spec,
       # so there is no ambiguity to resolve at exec time.
-      # `--isolation chroot`: the static bundle ships no conmon and jobs
-      # cannot install one (toolchain doctrine) — chroot runs RUN steps
-      # in-process without an OCI runtime or monitor. Valid here because
-      # the build is pure file ops (COPY + a static binary); no mounts,
-      # devices, or daemons. If a future Containerfile needs OCI runtime
-      # features, the fallback is baking conmon into debian-runner.
+      # conmon: the static bundle ships none and jobs cannot install
+      # packages — conmon-rs (static, pinned) symlinked to one of podman's
+      # compiled-in search paths (`/usr/local/bin/conmon`; jobs run as
+      # root so the link lands). Proven in workstation sim: build reaches
+      # and executes RUN steps (fails exactly at the RED line).
       - name: podman build (packaging)
         run: |
           export ATHANOR_CI_GATE=1
+          ln -sf "$(mise where github:containers/conmon-rs@1.2.1)/conmonrs.amd64" /usr/local/bin/conmon
           STATIC_PODMAN="$(mise where github:mgoltzsche/podman-static@6.1.4)/usr/local/bin/podman"
-          "$STATIC_PODMAN" --storage-driver vfs build --isolation chroot --format oci \
+          "$STATIC_PODMAN" --storage-driver vfs build --format oci \
             -t "portfolio-site:pr-$(git rev-parse --short HEAD)" \
             src/portfolio-site

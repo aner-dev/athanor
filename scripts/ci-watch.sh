@@ -160,6 +160,25 @@ while :; do
   # Conclusion is matched against the full output so both table and
   # key/value formats conclude; state words are the only match source here.
   status="$(printf '%s' "$out" | grep -oiE '"?(status|conclusion)"?[[:space:]]*[:=][[:space:]]*"?[a-z_]+"?' | head -5 | tr '\n' ' '; true)"
+  # Staleness guard: the tea view caches the run status (it reported
+  # run 310 `failure` while jobs were still running). Before concluding,
+  # ask fj-ex for the live per-job table; any running/waiting job means
+  # the run is in flight and the tea verdict is stale.
+  WATCH_INDEX_GUARD="$RUN_INDEX"
+  if [ -z "$WATCH_INDEX_GUARD" ]; then
+    WATCH_INDEX_GUARD="$(FORGEJO_URL="$FORGEJO_URL" "$FJ_EX" actions runs -H "$FORGEJO_URL" --repo "$REPO" --latest --json 2>/dev/null | python3 -c 'import json,sys; print(json.load(sys.stdin)["runs"][0]["runIndex"])' 2>/dev/null)" || true
+  fi
+  if [ -n "${WATCH_INDEX_GUARD:-}" ] && command -v "$FJ_EX" >/dev/null 2>&1; then
+    if FORGEJO_URL="$FORGEJO_URL" "$FJ_EX" actions jobs -H "$FORGEJO_URL" --repo "$REPO" --run-index "$WATCH_INDEX_GUARD" 2>/dev/null | grep -qiE 'running|waiting'; then
+      elapsed=$((elapsed + INTERVAL))
+      if [ "$elapsed" -ge "$TIMEOUT" ]; then
+        echo "ci-watch: timeout after ${TIMEOUT}s waiting for $REPO run" >&2
+        exit 1
+      fi
+      sleep "$INTERVAL"
+      continue
+    fi
+  fi
   if printf '%s' "$status $out" | grep -qiE '\bsuccess\b|\bconclusion[^\n]*success'; then
     echo "ci-watch: run concluded: success"
     exit 0

@@ -99,6 +99,39 @@ Four load-bearing details (each proven by experiment, do not "simplify"):
 3. **`mise trust` stays even though CI auto-trusts.** One line, zero cost, no
    dependence on the runner setting `CI=true`.
 
+## Checkout retry (ci-flake-hardening, ADR-101)
+
+Runner DNS flaps (~25 %/job, `Could not resolve host`, death in ~1 s).
+Every `uses:` checkout step is followed by ONE verbatim retry step with the
+job's SAME `with:` block (`ref`, `fetch-depth`, comments included — the
+retry must measure the same tree) and nothing else changed:
+
+```yaml
+      - name: Checkout
+        uses: forgejo_admin/athanor/.forgejo/actions/checkout@main # vendored v4.4.0 (11d5960a...)
+        with:
+          persist-credentials: false
+
+      # Flake retry (ci-flake-hardening): runs only when the checkout above
+      # failed; one verbatim retry takes 25% -> ~6%/job (fj-ex failed-only
+      # rerun covers the rest). Verbatim on purpose; do NOT factor into a
+      # reusable workflow.
+      - name: Checkout (retry on infra flake)
+        if: failure()
+        uses: forgejo_admin/athanor/.forgejo/actions/checkout@main # vendored v4.4.0 (11d5960a...)
+        with:
+          persist-credentials: false
+```
+
+Rules: `if: failure()` and nothing else gates the retry (no
+`continue-on-error` on the first checkout — a content failure in checkout
+is indistinguishable at this layer and the runbook classifies it, the
+workflow does not). One retry, not two (ADR-101: the second retry is the
+documented escalation, decided by evidence, not improvised). The retry
+covers checkout-time infra death only; jobs that run >10 s and fail on
+assertions are content failures — see
+[forgejo-ci-self-healing](forgejo-ci-self-healing.md) §7.
+
 ## Bake spec (the image behind `debian-slim`)
 
 Reproduce exactly; record the new digest + mise version per bake in

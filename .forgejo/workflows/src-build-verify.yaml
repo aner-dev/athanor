@@ -68,10 +68,16 @@ jobs:
       # and it shadows the static binary under bare AND tool-scoped
       # `mise exec` (trial runs 327/329). `mise where` takes the exact spec,
       # so there is no ambiguity to resolve at exec time.
+      # `--isolation chroot`: the static bundle ships no conmon and jobs
+      # cannot install one (toolchain doctrine) — chroot runs RUN steps
+      # in-process without an OCI runtime or monitor. Valid here because
+      # the build is pure file ops (COPY + a static binary); no mounts,
+      # devices, or daemons. If a future Containerfile needs OCI runtime
+      # features, the fallback is baking conmon into debian-runner.
       - name: podman build (packaging)
         run: |
           export ATHANOR_CI_GATE=1
           STATIC_PODMAN="$(mise where github:mgoltzsche/podman-static@6.1.4)/usr/local/bin/podman"
-          "$STATIC_PODMAN" --storage-driver vfs build --format oci \
+          "$STATIC_PODMAN" --storage-driver vfs build --isolation chroot --format oci \
             -t "portfolio-site:pr-$(git rev-parse --short HEAD)" \
             src/portfolio-site

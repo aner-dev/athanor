@@ -132,6 +132,27 @@ CI on a starved runner is an infra finding, never a code bug.
   installed every tool incl. `python3`). That green is evidence, not
   cosmetic.
 
+## 10. Quad9-poison: why a Blocky blip is a ~1 s death (ci-dns-blocky-ha)
+
+- Chain (measured 2026-10-28 inside a live job container): job resolv.conf
+  = ONLY `nameserver 10.89.16.1` (pasta forwarder) → host resolv.conf
+  (`Blocky .242` first, `Quad9 9.9.9.9` second). `--dns=` in runner
+  container.options is INERT under current pasta (does not appear).
+- Quad9 answers NXDOMAIN for `*.athanor.local` (measured, empty reply).
+  NXDOMAIN is definitive: glibc never fails over past it.
+- So ANY Blocky unavailability (single-replica restart, rollout, LB
+  handover — Blocky ran 1 replica) fails over to Quad9, which NXDOMAINs
+  the internal name, and the runner's pre-step fetch dies in ~1 s.
+  The workflow retry cannot cover this (steps never execute).
+- Durable fix (ADR-102, in-repo): Blocky 2 replicas + PDB.
+- Operator action (host file, NOT repo, NOT done by agents): decide on
+  `nameserver 9.9.9.9` in host `/etc/resolv.conf`. Removing it leaves
+  Blocky (which forwards externals itself) as the only resolver: internal
+  names survive every non-total Blocky state, at the cost of host external
+  DNS depending on Blocky alone. Keeping it keeps host external fallback
+  but preserves the poison path for jobs. Record the decision here when
+  taken.
+
 ## Checklist
 
 - [ ] Re-run count for this engagement is ≤ 2, all `--failed-only`.
@@ -140,3 +161,4 @@ CI on a starved runner is an infra finding, never a code bug.
 - [ ] No push/PR/merge, k3d, or credential handling without the human order.
 - [ ] No close+reopen while `fj-ex --failed-only` can reach the run.
 - [ ] Flake-vs-content classified by §7 (1 s vs >10 s + assertion) before any fix.
+- [ ] Layer-A death (pre-step fetch, steps never run) routed to §10, never to workflow edits.

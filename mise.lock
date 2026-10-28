@@ -43,6 +43,17 @@ checksum = "sha256:87d47d071f3c3bac939b1e9b2c63e45c299c9ad31cf8711f63dede614d0c6
 url = "https://github.com/alexpasmantier/television/releases/download/0.15.9/tv-0.15.9-x86_64-unknown-linux-gnu.tar.gz"
 url_api = "https://api.github.com/repos/alexpasmantier/television/releases/assets/447569483"
 
+[[tools."aqua:aquasecurity/trivy"]]
+version = "0.76.1"
+backend = "aqua:aquasecurity/trivy"
+specifiers = ["0.76.1"]
+
+[tools."aqua:aquasecurity/trivy"."platforms.linux-x64"]
+checksum = "sha256:c7cbe3137fb8a48a17574bede3dd6beb16742d1e9772929940fc90082c39d9c0"
+url = "https://github.com/aquasecurity/trivy/releases/download/v0.76.1/trivy_0.76.1_Linux-64bit.tar.gz"
+url_api = "https://api.github.com/repos/aquasecurity/trivy/releases/assets/662254617"
+provenance = "cosign"
+
 [[tools."aqua:ast-grep/ast-grep"]]
 version = "0.42.0"
 backend = "aqua:ast-grep/ast-grep"
@@ -117,6 +128,17 @@ specifiers = ["2.0.4"]
 checksum = "sha256:2a4e0ce4988554e39e66135f3e6894434e7c8629fb173f40bc4e160dbc7f3f25"
 url = "https://github.com/itaysk/kubectl-neat/releases/download/v2.0.4/kubectl-neat_linux_amd64.tar.gz"
 url_api = "https://api.github.com/repos/itaysk/kubectl-neat/releases/assets/179203183"
+
+[[tools."aqua:kubescape/kubescape"]]
+version = "4.0.16"
+backend = "aqua:kubescape/kubescape"
+specifiers = ["4.0.16"]
+
+[tools."aqua:kubescape/kubescape"."platforms.linux-x64"]
+checksum = "sha256:71ed716b13487a6fa57500af6b191ee7fd51eb0b31809ea5994a696b1f36f874"
+url = "https://github.com/kubescape/kubescape/releases/download/v4.0.16/kubescape_4.0.16_linux_amd64.tar.gz"
+url_api = "https://api.github.com/repos/kubescape/kubescape/releases/assets/640394575"
+provenance = "github-attestations"
 
 [[tools."aqua:openbao/openbao/bao"]]
 version = "2.7.1"

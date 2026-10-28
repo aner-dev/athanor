@@ -54,3 +54,74 @@ jobs:
           echo "=== TLS handshake (expect 401 = reachable, no creds sent) ==="
           curl -sS -o /dev/null -w "registry:%{http_code}\n" --max-time 15 https://registry.athanor.local/v2/
           curl -sS -o /dev/null -w "forgejo-control:%{http_code}\n" --max-time 15 https://forgejo.athanor.local/api/healthz
+
+  # T0-auth (needs REGISTRY_USER/REGISTRY_TOKEN repo secrets, owner-created).
+  # Proves the secrets' write:package validity from a job context via the
+  # publish-crds verbatim pattern. podman is deliberately NOT used here:
+  # mise.lock ships podman-remote only (client without a service inside the
+  # job); the container-image build question belongs to the T1 trial.
+  # Credential composition: podman<->registry interop is proven from the
+  # workstation, job->registry lane is proven by `probe` above (401), so a
+  # flux round-trip here closes the remaining unknown (scope validity) with
+  # the same creds, same HTTPS lane, same athanor/* namespace T2 will use.
+  # Scratch tag deleted best-effort at the end (Forgejo packages API); a
+  # leftover is one tiny manifest for the owner to one-click in the UI.
+  auth-push:
+    name: Registry auth round-trip (scratch artifact)
+    runs-on: debian-slim
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: write
+    env:
+      REGISTRY_USER: ${{ secrets.REGISTRY_USER }}
+      REGISTRY_TOKEN: ${{ secrets.REGISTRY_TOKEN }}
+    steps:
+      - name: Checkout (self only)
+        uses: forgejo_admin/athanor/.forgejo/actions/checkout@main # vendored v4.4.0 (11d5960a...)
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Checkout (retry on infra flake)
+        if: failure()
+        uses: forgejo_admin/athanor/.forgejo/actions/checkout@main # vendored v4.4.0 (11d5960a...)
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Setup mise toolchain
+        run: |
+          export ATHANOR_CI_GATE=1
+          mise trust
+          mise install --locked flux2
+
+      - name: Push scratch artifact (proves write:package)
+        run: |
+          export ATHANOR_CI_GATE=1
+          SHA_TAG="t0-$(git rev-parse --short HEAD)"
+          echo "tag=$SHA_TAG"
+          mise exec -- flux push artifact "oci://registry.athanor.local/athanor/pipeline-probe:${SHA_TAG}" \
+            --path="./t0-probe" \
+            --source="${{ github.server_url }}/${{ github.repository }}" \
+            --revision="feat/src-image-pipeline@sha1:${{ github.sha }}" \
+            --reproducible \
+            --creds "$REGISTRY_USER:$REGISTRY_TOKEN"
+
+      - name: Pull back (proves stored bytes round-trip)
+        run: |
+          export ATHANOR_CI_GATE=1
+          SHA_TAG="t0-$(git rev-parse --short HEAD)"
+          mise exec -- flux pull artifact "oci://registry.athanor.local/athanor/pipeline-probe:${SHA_TAG}" \
+            --output /tmp/probe-out \
+            --creds "$REGISTRY_USER:$REGISTRY_TOKEN"
+          ls -la /tmp/probe-out
+
+      - name: Delete scratch tag (best-effort cleanup)
+        run: |
+          SHA_TAG="t0-$(git rev-parse --short HEAD)"
+          curl -sS -X DELETE \
+            -H "Authorization: token $REGISTRY_TOKEN" \
+            "https://forgejo.athanor.local/api/v1/packages/athanor/container/pipeline-probe/${SHA_TAG}" \
+            && echo "deleted ${SHA_TAG}" \
+            || echo "WARN: scratch tag ${SHA_TAG} left for owner UI delete (one tiny manifest, zero operational impact)"

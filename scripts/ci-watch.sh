@@ -6,6 +6,9 @@
 # Usage:
 #   ./scripts/ci-watch.sh [--repo owner/repo] [--run-index INDEX | --latest]
 #                          [--interval SECS] [--timeout SECS]
+#   ./scripts/ci-watch.sh [--repo owner/repo] <SHA|INDEX> [--interval SECS]
+#                          (SHA = full or 7+ hex prefix; resolved to the latest
+#                          run with that commit_sha via the tea API)
 #   ./scripts/ci-watch.sh --dry-run [--repo owner/repo] [--latest]
 #
 # zsh-safe invocation (quote the substitution, split explicitly):
@@ -16,6 +19,8 @@ set -euo pipefail
 
 REPO=""
 RUN_INDEX=""
+SHA=""
+POSITIONAL=""
 LATEST=0
 INTERVAL=30
 TIMEOUT=1800
@@ -44,9 +49,26 @@ while [ $# -gt 0 ]; do
     --dry-run) DRY_RUN=1; shift ;;
     --print-repo) PRINT_REPO=1; shift ;;
     -h|--help) usage; exit 0 ;;
-    *) echo "ci-watch: unknown flag: $1 (see --help)" >&2; exit 2 ;;
+    -*) echo "ci-watch: unknown flag: $1 (see --help)" >&2; exit 2 ;;
+    *) if [ -n "$POSITIONAL" ]; then echo "ci-watch: extra positional: $1" >&2; exit 2; fi
+       POSITIONAL="$1"; shift ;;
   esac
 done
+
+# Positional <SHA|INDEX>: numeric -> run index; hex (7-40 chars) -> commit
+# SHA resolved to the latest run carrying it (SHA->run via the tea API:
+# /repos/{owner}/{repo}/actions/runs exposes commit_sha + index_in_repo;
+# the fj-ex runs table carries no SHA, so tea is the resolver here).
+if [ -n "${POSITIONAL:-}" ]; then
+  if printf '%s' "$POSITIONAL" | grep -qE '^[0-9]+$'; then
+    RUN_INDEX="$POSITIONAL"
+  elif printf '%s' "$POSITIONAL" | grep -qE '^[0-9a-f]{7,40}$'; then
+    SHA="$POSITIONAL"
+  else
+    echo "ci-watch: positional must be a run index or a commit SHA: $POSITIONAL" >&2
+    exit 2
+  fi
+fi
 
 if [ "$PRINT_REPO" -eq 1 ]; then
   derive_repo
@@ -64,6 +86,29 @@ fi
 TEA_WRAPPER="${TEA_WRAPPER:-$(dirname "$0")/tea-forgejo.sh}"
 USE_TEA_VIEW=0
 RUN_SELECTOR=()
+# SHA resolution (read-only, tea API): latest run whose commit_sha starts
+# with the prefix. Prints index or fails with a listed-candidates message.
+if [ -n "$SHA" ]; then
+  if [ -n "$RUN_INDEX" ] || [ "$LATEST" -eq 1 ]; then
+    echo "ci-watch: pass either a SHA or --run-index/--latest, not both" >&2
+    exit 2
+  fi
+  runs_json="$("$TEA_WRAPPER" api "/repos/$REPO/actions/runs?limit=100" 2>/dev/null)" || {
+    echo "ci-watch: SHA resolution failed (tea API unreachable)" >&2
+    exit 2
+  }
+  RUN_INDEX="$(printf '%s' "$runs_json" | python3 -c "
+import json,sys
+want='$SHA'
+rs=[r for r in json.load(sys.stdin)['workflow_runs'] if (r.get('commit_sha') or '').startswith(want)]
+if rs: print(max(rs, key=lambda r: r['index_in_repo'])['index_in_repo'])
+" 2>/dev/null)" || true
+  if [ -z "$RUN_INDEX" ]; then
+    echo "ci-watch: no run found for SHA prefix $SHA in $REPO" >&2
+    exit 2
+  fi
+  echo "ci-watch: SHA $SHA -> run index $RUN_INDEX"
+fi
 if [ -n "$RUN_INDEX" ]; then
   # fj-ex `actions runs` has no run selector: poll an indexed run through
   # tea, whose view endpoint resolves a run id (proven against run 283).
@@ -99,27 +144,71 @@ fi
 
 elapsed=0
 while :; do
-  out="$(FORGEJO_URL="$FORGEJO_URL" "${runs_cmd[@]}" 2>&1)" || {
+  # The tea view path prints the run status line and then 404s on the jobs
+  # endpoint (Gitea/Forgejo API divergence); that partial output still
+  # carries the verdict, so parse BEFORE treating rc!=0 as fatal.
+  out=""; rc=0
+  out="$(FORGEJO_URL="$FORGEJO_URL" "${runs_cmd[@]}" 2>&1)" || rc=$?
+  if printf '%s' "$out" | grep -qiE 'no stored.*cred|auth login|unauthori[sz]ed|cookie'; then
     echo "$out" >&2
-    if printf '%s' "$out" | grep -qiE 'no stored.*cred|auth login|unauthori[sz]ed|cookie'; then
-      echo "ci-watch: not authenticated — human-gated: fj-ex auth login -H $FORGEJO_URL" >&2
-      exit 2
-    fi
+    echo "ci-watch: not authenticated — human-gated: fj-ex auth login -H $FORGEJO_URL" >&2
     exit 2
-  }
+  fi
   printf '%s\n' "$out"
   # NOTE: grep finds nothing on table output (no `status:` key) -> `|| true`
   # keeps `set -euo pipefail` from killing the poll loop (fix L13).
   # Conclusion is matched against the full output so both table and
   # key/value formats conclude; state words are the only match source here.
   status="$(printf '%s' "$out" | grep -oiE '"?(status|conclusion)"?[[:space:]]*[:=][[:space:]]*"?[a-z_]+"?' | head -5 | tr '\n' ' '; true)"
+  # Staleness guard: the tea view caches the run status (it reported
+  # run 310 `failure` while jobs were still running). Before concluding,
+  # ask fj-ex for the live per-job table; any running/waiting job means
+  # the run is in flight and the tea verdict is stale.
+  WATCH_INDEX_GUARD="$RUN_INDEX"
+  if [ -z "$WATCH_INDEX_GUARD" ]; then
+    WATCH_INDEX_GUARD="$(FORGEJO_URL="$FORGEJO_URL" "$FJ_EX" actions runs -H "$FORGEJO_URL" --repo "$REPO" --latest --json 2>/dev/null | python3 -c 'import json,sys; print(json.load(sys.stdin)["runs"][0]["runIndex"])' 2>/dev/null)" || true
+  fi
+  if [ -n "${WATCH_INDEX_GUARD:-}" ] && command -v "$FJ_EX" >/dev/null 2>&1; then
+    if FORGEJO_URL="$FORGEJO_URL" "$FJ_EX" actions jobs -H "$FORGEJO_URL" --repo "$REPO" --run-index "$WATCH_INDEX_GUARD" 2>/dev/null | grep -qiE 'running|waiting'; then
+      elapsed=$((elapsed + INTERVAL))
+      if [ "$elapsed" -ge "$TIMEOUT" ]; then
+        echo "ci-watch: timeout after ${TIMEOUT}s waiting for $REPO run" >&2
+        exit 1
+      fi
+      sleep "$INTERVAL"
+      continue
+    fi
+  fi
   if printf '%s' "$status $out" | grep -qiE '\bsuccess\b|\bconclusion[^\n]*success'; then
     echo "ci-watch: run concluded: success"
     exit 0
   fi
   if printf '%s' "$status $out" | grep -qiE '\bfailure\b|\bcancelled\b|\btimed_out\b|\baction_required\b|\bstale\b'; then
-    echo "ci-watch: run concluded: failure (see ci-logs.sh)" >&2
+    echo "ci-watch: run concluded: failure" >&2
+    # Corte (runbook forgejo-ci-self-healing §7-§9): the API exposes no
+    # per-job durations, so the script prints the jobs table and the
+    # classification procedure instead of inventing a verdict. Authority is
+    # the per-job table, never the workflow-level duration (it lies).
+    WATCH_INDEX="$RUN_INDEX"
+    if [ -z "$WATCH_INDEX" ]; then
+      WATCH_INDEX="$(FORGEJO_URL="$FORGEJO_URL" "$FJ_EX" actions runs -H "$FORGEJO_URL" --repo "$REPO" --latest --json 2>/dev/null | python3 -c 'import json,sys; print(json.load(sys.stdin)["runs"][0]["runIndex"])' 2>/dev/null)" || true
+    fi
+    if [ -n "${WATCH_INDEX:-}" ]; then
+      FORGEJO_URL="$FORGEJO_URL" "$FJ_EX" actions jobs -H "$FORGEJO_URL" --repo "$REPO" --run-index "$WATCH_INDEX" 2>/dev/null || true
+    fi
+    cat >&2 <<'EOF'
+ci-watch corte: open each failed job's log (ci-logs.sh --run-index N --job-index J):
+  failed ~1s at Checkout, SAME job green at SAME SHA before/after -> INFRA FLAKE:
+    ./scripts/ci-rerun-failed.sh --repo REPO --run-index N --attempt 1   (dry-run default; --live queues)
+  failed >10s on a gate assertion -> CONTENT: fix in the branch, new commit.
+  EVERY job ~1s two rounds in a row -> OUTAGE: STOP, platform, report.
+EOF
     exit 1
+  fi
+  if [ "$rc" -ne 0 ]; then
+    printf '%s\n' "$out" >&2
+    echo "ci-watch: run query failed without a conclusive status (see above)" >&2
+    exit 2
   fi
   elapsed=$((elapsed + INTERVAL))
   if [ "$elapsed" -ge "$TIMEOUT" ]; then

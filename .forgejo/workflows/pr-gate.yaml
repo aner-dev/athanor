@@ -63,6 +63,21 @@ jobs:
           ref: ${{ github.base_ref }}
           persist-credentials: false
 
+      # Flake retry (ci-flake-hardening): runner DNS flaps (~25%/job,
+      # `Could not resolve host`, death in ~1s). Runs only when the checkout
+      # above failed; one verbatim retry takes 25% -> ~6%/job (fj-ex
+      # failed-only rerun covers the rest). Verbatim on purpose
+      # (ci-workflow-standard); do NOT factor into a reusable workflow.
+      - name: Checkout base for vocabulary (retry on infra flake)
+        if: failure()
+        uses: forgejo_admin/athanor/.forgejo/actions/checkout@main # vendored v4.4.0 (11d5960a...)
+        with:
+          # The vocabulary is read from the BASE ref, never the PR head: a PR
+          # must not widen its own gate by amending the table in its diff.
+          # A vocabulary amendment takes effect for later PRs once merged.
+          ref: ${{ github.base_ref }}
+          persist-credentials: false
+
       - name: Validate PR head ref against branch vocabulary (GATE — fail blocks merge)
         run: |
           # SSOT: docs/conventions/branch-worktree-naming.md (closed 13-prefix
@@ -109,6 +124,20 @@ jobs:
     timeout-minutes: 10
     steps:
       - name: Checkout PR head with full history
+        uses: forgejo_admin/athanor/.forgejo/actions/checkout@main # vendored v4.4.0 (11d5960a...)
+        with:
+          # Full history, not a shallow clone: their ancestry and tree checks
+          # are only meaningful against real history (ADR-087).
+          fetch-depth: 0
+          persist-credentials: false
+
+      # Flake retry (ci-flake-hardening): runner DNS flaps (~25%/job,
+      # `Could not resolve host`, death in ~1s). Runs only when the checkout
+      # above failed; one verbatim retry takes 25% -> ~6%/job (fj-ex
+      # failed-only rerun covers the rest). Verbatim on purpose
+      # (ci-workflow-standard); do NOT factor into a reusable workflow.
+      - name: Checkout PR head with full history (retry on infra flake)
+        if: failure()
         uses: forgejo_admin/athanor/.forgejo/actions/checkout@main # vendored v4.4.0 (11d5960a...)
         with:
           # Full history, not a shallow clone: their ancestry and tree checks
@@ -170,6 +199,17 @@ jobs:
         with:
           persist-credentials: false
 
+      # Flake retry (ci-flake-hardening): runner DNS flaps (~25%/job,
+      # `Could not resolve host`, death in ~1s). Runs only when the checkout
+      # above failed; one verbatim retry takes 25% -> ~6%/job (fj-ex
+      # failed-only rerun covers the rest). Verbatim on purpose
+      # (ci-workflow-standard); do NOT factor into a reusable workflow.
+      - name: Checkout (retry on infra flake)
+        if: failure()
+        uses: forgejo_admin/athanor/.forgejo/actions/checkout@main # vendored v4.4.0 (11d5960a...)
+        with:
+          persist-credentials: false
+
       - name: Setup mise toolchain
         run: |
           export ATHANOR_CI_GATE=1
@@ -213,6 +253,17 @@ jobs:
         with:
           persist-credentials: false
 
+      # Flake retry (ci-flake-hardening): runner DNS flaps (~25%/job,
+      # `Could not resolve host`, death in ~1s). Runs only when the checkout
+      # above failed; one verbatim retry takes 25% -> ~6%/job (fj-ex
+      # failed-only rerun covers the rest). Verbatim on purpose
+      # (ci-workflow-standard); do NOT factor into a reusable workflow.
+      - name: Checkout (retry on infra flake)
+        if: failure()
+        uses: forgejo_admin/athanor/.forgejo/actions/checkout@main # vendored v4.4.0 (11d5960a...)
+        with:
+          persist-credentials: false
+
       - name: Setup mise toolchain
         run: |
           export ATHANOR_CI_GATE=1
@@ -245,6 +296,17 @@ jobs:
         with:
           persist-credentials: false
 
+      # Flake retry (ci-flake-hardening): runner DNS flaps (~25%/job,
+      # `Could not resolve host`, death in ~1s). Runs only when the checkout
+      # above failed; one verbatim retry takes 25% -> ~6%/job (fj-ex
+      # failed-only rerun covers the rest). Verbatim on purpose
+      # (ci-workflow-standard); do NOT factor into a reusable workflow.
+      - name: Checkout (retry on infra flake)
+        if: failure()
+        uses: forgejo_admin/athanor/.forgejo/actions/checkout@main # vendored v4.4.0 (11d5960a...)
+        with:
+          persist-credentials: false
+
       - name: Setup mise toolchain
         run: |
           export ATHANOR_CI_GATE=1
@@ -267,6 +329,18 @@ jobs:
     timeout-minutes: 10
     steps:
       - name: Checkout
+        uses: forgejo_admin/athanor/.forgejo/actions/checkout@main # vendored v4.4.0 (11d5960a...)
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      # Flake retry (ci-flake-hardening): runner DNS flaps (~25%/job,
+      # `Could not resolve host`, death in ~1s). Runs only when the checkout
+      # above failed; one verbatim retry takes 25% -> ~6%/job (fj-ex
+      # failed-only rerun covers the rest). Verbatim on purpose
+      # (ci-workflow-standard); do NOT factor into a reusable workflow.
+      - name: Checkout (retry on infra flake)
+        if: failure()
         uses: forgejo_admin/athanor/.forgejo/actions/checkout@main # vendored v4.4.0 (11d5960a...)
         with:
           fetch-depth: 0
@@ -309,6 +383,17 @@ jobs:
         with:
           persist-credentials: false
 
+      # Flake retry (ci-flake-hardening): runner DNS flaps (~25%/job,
+      # `Could not resolve host`, death in ~1s). Runs only when the checkout
+      # above failed; one verbatim retry takes 25% -> ~6%/job (fj-ex
+      # failed-only rerun covers the rest). Verbatim on purpose
+      # (ci-workflow-standard); do NOT factor into a reusable workflow.
+      - name: Checkout (retry on infra flake)
+        if: failure()
+        uses: forgejo_admin/athanor/.forgejo/actions/checkout@main # vendored v4.4.0 (11d5960a...)
+        with:
+          persist-credentials: false
+
       - name: Setup mise toolchain
         run: |
           export ATHANOR_CI_GATE=1
@@ -341,6 +426,17 @@ jobs:
         with:
           persist-credentials: false
 
+      # Flake retry (ci-flake-hardening): runner DNS flaps (~25%/job,
+      # `Could not resolve host`, death in ~1s). Runs only when the checkout
+      # above failed; one verbatim retry takes 25% -> ~6%/job (fj-ex
+      # failed-only rerun covers the rest). Verbatim on purpose
+      # (ci-workflow-standard); do NOT factor into a reusable workflow.
+      - name: Checkout (retry on infra flake)
+        if: failure()
+        uses: forgejo_admin/athanor/.forgejo/actions/checkout@main # vendored v4.4.0 (11d5960a...)
+        with:
+          persist-credentials: false
+
       - name: Setup mise toolchain
         run: |
           export ATHANOR_CI_GATE=1
@@ -365,6 +461,17 @@ jobs:
     timeout-minutes: 10
     steps:
       - name: Checkout
+        uses: forgejo_admin/athanor/.forgejo/actions/checkout@main # vendored v4.4.0 (11d5960a...)
+        with:
+          persist-credentials: false
+
+      # Flake retry (ci-flake-hardening): runner DNS flaps (~25%/job,
+      # `Could not resolve host`, death in ~1s). Runs only when the checkout
+      # above failed; one verbatim retry takes 25% -> ~6%/job (fj-ex
+      # failed-only rerun covers the rest). Verbatim on purpose
+      # (ci-workflow-standard); do NOT factor into a reusable workflow.
+      - name: Checkout (retry on infra flake)
+        if: failure()
         uses: forgejo_admin/athanor/.forgejo/actions/checkout@main # vendored v4.4.0 (11d5960a...)
         with:
           persist-credentials: false
@@ -402,6 +509,17 @@ jobs:
     timeout-minutes: 10
     steps:
       - name: Checkout
+        uses: forgejo_admin/athanor/.forgejo/actions/checkout@main # vendored v4.4.0 (11d5960a...)
+        with:
+          persist-credentials: false
+
+      # Flake retry (ci-flake-hardening): runner DNS flaps (~25%/job,
+      # `Could not resolve host`, death in ~1s). Runs only when the checkout
+      # above failed; one verbatim retry takes 25% -> ~6%/job (fj-ex
+      # failed-only rerun covers the rest). Verbatim on purpose
+      # (ci-workflow-standard); do NOT factor into a reusable workflow.
+      - name: Checkout (retry on infra flake)
+        if: failure()
         uses: forgejo_admin/athanor/.forgejo/actions/checkout@main # vendored v4.4.0 (11d5960a...)
         with:
           persist-credentials: false
@@ -470,6 +588,20 @@ jobs:
     timeout-minutes: 20
     steps:
       - name: Checkout
+        uses: forgejo_admin/athanor/.forgejo/actions/checkout@main # vendored v4.4.0 (11d5960a...)
+        with:
+          # Full history: the path-gate below diffs origin/<base>...HEAD,
+          # which is meaningless on a shallow clone (ADR-087).
+          fetch-depth: 0
+          persist-credentials: false
+
+      # Flake retry (ci-flake-hardening): runner DNS flaps (~25%/job,
+      # `Could not resolve host`, death in ~1s). Runs only when the checkout
+      # above failed; one verbatim retry takes 25% -> ~6%/job (fj-ex
+      # failed-only rerun covers the rest). Verbatim on purpose
+      # (ci-workflow-standard); do NOT factor into a reusable workflow.
+      - name: Checkout (retry on infra flake)
+        if: failure()
         uses: forgejo_admin/athanor/.forgejo/actions/checkout@main # vendored v4.4.0 (11d5960a...)
         with:
           # Full history: the path-gate below diffs origin/<base>...HEAD,

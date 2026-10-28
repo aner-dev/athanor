@@ -74,9 +74,69 @@ CI on a starved runner is an infra finding, never a code bug.
 - **No secret values** anywhere in logs, alerts, or reports — names only
   (S8). `forgejo` remote is canonical.
 
+## 6. Checkout retry (S4.1, ADR-101)
+
+- Every `uses:` checkout in `.forgejo/workflows/` carries one verbatim
+  retry step (`Checkout (retry on infra flake)`, `if: failure()`, same
+  `with:` block as its job's checkout). One retry = 2 attempts: 25 %/job
+  → ~6 %/job, green-full/round 4 % → ~50 %.
+- The retry covers ONLY checkout-time infra death (DNS `Could not resolve
+  host`, ~1 s). Content failures happen in later steps and never trigger
+  it; a checkout that fails twice is classified by §2, not retried a third
+  time in the workflow (escalation is `fj-ex --failed-only`, §5).
+- Verbatim repetition is deliberate
+  (`docs/conventions/ci-workflow-standard.md`): do NOT factor the stanza
+  into a reusable workflow. The stanza lives in the standard; this file
+  owns the procedure around it.
+- If effect evidence (≥5 runs, same SHA) ever measures green-full/round
+  below ~50 %, the documented escalation is a second retry step, decided
+  by ADR amendment — not by improvising in the workflow.
+
+## 7. Flake signature vs content failure (S1)
+
+- **Infra flake:** job dies in ~1 s at Checkout with
+  `Could not resolve host: forgejo.athanor.local`, and the SAME job flips
+  to green at the SAME SHA in another round. Retry/rerun, never fix.
+- **Content failure:** job runs >10 s and a gate step fails with an
+  assertion (lint/test/schema finding). Fix in the branch as a new commit.
+- **Total outage:** EVERY job dies in ~1 s two rounds in a row. PARA and
+  report: it is the platform (runner DNS/gateway), not the PR. No third
+  round, no code change.
+
+## 8. Run recovery order (S2, S4.5)
+
+1. Record the verdict per §2 (F1/F2/B1/X1 with evidence lines).
+2. `fj-ex actions rerun --repo forgejo_admin/athanor --run-index <N>
+   --failed-only` (dry-run first). Per-job POST exists on this Forgejo
+   (`15.0.5+gitea-1.22.0`); `tea` list-only fallback never reruns (§5).
+3. close+reopen ONLY as last resort (rerun unavailable or the run itself
+   is corrupt): one PR at a time, never parallel across PRs — it re-runs
+   all 11 jobs (maximum exposure) and spams history.
+4. Attempt budget (§1) applies to the whole engagement: at most 2 live
+   re-runs, then STOP + `athanor-ci` alert. A 2nd identical failure is
+   never answered with a 3rd attempt under any flag.
+
+## 9. Zombie runs and lying durations (S1)
+
+- **Zombie run:** a run whose jobs never populate (run 294: 1 job, no
+  result). It is a platform artifact of close+reopen racing, not a verdict
+  on the PR. Ignore it, do not fix code against it, cite it in the trail.
+- **Workflow-level `stopped`/`duration` lies** (1 s while jobs run for
+  minutes). The authoritative signal is the combined status per context
+  (the per-job `Successful in Xs` lines with no `Failing`); never read a
+  glyph tally over the whole output — a watcher counting marks reports
+  green while `tea` prints failure, and the PR description documenting the
+  bug counts as a failure mark too.
+- Load-bearing green: a GATE job with no `continue-on-error` passing in CI
+  proves its checker exits 0 inside CI (vendored checkout resolved, setup
+  installed every tool incl. `python3`). That green is evidence, not
+  cosmetic.
+
 ## Checklist
 
 - [ ] Re-run count for this engagement is ≤ 2, all `--failed-only`.
 - [ ] Every re-run has a recorded verdict (F1/F2/B1/X1) with evidence lines.
 - [ ] STOP went to `athanor-ci` with run URL + job/step + excerpt; `athanor-critical` untouched.
 - [ ] No push/PR/merge, k3d, or credential handling without the human order.
+- [ ] No close+reopen while `fj-ex --failed-only` can reach the run.
+- [ ] Flake-vs-content classified by §7 (1 s vs >10 s + assertion) before any fix.

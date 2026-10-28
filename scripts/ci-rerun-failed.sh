@@ -7,7 +7,7 @@
 #
 # Usage:
 #   ./scripts/ci-rerun-failed.sh [--repo owner/repo] [--latest | --run-index INDEX]
-#                                [--attempt N] [--dry-run] [--live]
+#                                [--workflow NAME] [--attempt N] [--dry-run] [--live]
 #
 # zsh-safe invocation:
 #   ./scripts/ci-rerun-failed.sh --repo "forgejo_admin/athanor" --latest --dry-run
@@ -20,6 +20,7 @@ MAX_FIX_ATTEMPTS=2
 
 REPO=""
 RUN_INDEX=""
+WORKFLOW=""
 ATTEMPT=1
 DRY_RUN=1
 
@@ -40,6 +41,7 @@ while [ $# -gt 0 ]; do
     --repo) REPO="${2:-}"; shift 2 ;;
     --run-index) RUN_INDEX="${2:-}"; shift 2 ;;
     --latest) shift ;;
+    --workflow) WORKFLOW="${2:-}"; shift 2 ;;
     --attempt) ATTEMPT="${2:-1}"; shift 2 ;;
     --dry-run) DRY_RUN=1; shift ;;
     --live) DRY_RUN=0; shift ;;
@@ -63,9 +65,16 @@ fi
 
 RUN_SELECTOR=()
 if [ -n "$RUN_INDEX" ]; then
+  if [ -n "$WORKFLOW" ]; then
+    echo "ci-rerun-failed: --workflow only filters --latest, not --run-index" >&2
+    exit 2
+  fi
   RUN_SELECTOR=(--run-index "$RUN_INDEX")
 else
   RUN_SELECTOR=(--latest)
+  if [ -n "$WORKFLOW" ]; then
+    RUN_SELECTOR+=(--workflow "$WORKFLOW")
+  fi
 fi
 
 FJ_EX="${FJ_EX_BIN:-fj-ex}"

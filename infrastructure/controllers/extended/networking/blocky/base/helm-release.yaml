@@ -25,7 +25,15 @@ spec:
     controllers:
       blocky:
         type: deployment
-        replicas: 1
+        # HA for the cluster's DNS (ci-dns-blocky-ha): 1 replica made every
+        # restart/rollout a total internal-DNS outage; the CI runner's
+        # pre-step fetch then fell through to Quad9 (NXDOMAIN for
+        # *.athanor.local) and died in ~1s. PDB keeps 1/2 serving through
+        # voluntary disruptions.
+        replicas: 2
+        podDisruptionBudget:
+          enabled: true
+          maxUnavailable: 1
         annotations:
           reloader.stakater.com/auto: "true"
 

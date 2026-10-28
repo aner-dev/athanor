@@ -68,6 +68,7 @@ Start with [README](README.md), then [ADR-053](053-adr-lifecycle-standard.md) + 
 | [084](084-cnpg-operator-egress-clusterwide-contract.md) | CNPG Operator Egress as Clusterwide Contract (N-DB Scale) | Proposed | Operator → :8000 for N `<app>-db` via governed label; replaces per-app ns pins |
 | [085](085-app-template-workload-identity-standard.md) | app-template Workload Identity Standard (Label Override via extraSelectorLabels) | Accepted | Overrides release-name label to the semantic app name via a chart values knob (`global.nameOverride` on the pinned 3.7.3, `extraSelectorLabels` on ≥5.3.0); fixes silent selector failures |
 | [086](086-cilium-peer-selection-platform-actors.md) | Cilium Peer Selection for Platform Actors Without enforced-policy Identity | Accepted | Blesses SA key, defines tier hierarchy, converges 5 call sites |
+| [102](102-blocky-ha-ci-dns.md) | Blocky HA (2 Replicas + PDB) for CI-Critical DNS | Proposed | 1 replica = total internal-DNS outage per restart; Quad9 NXDOMAIN poison; Cilium discarded with evidence |
 
 ## Storage / Longhorn
 

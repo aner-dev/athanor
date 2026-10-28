@@ -15,10 +15,11 @@ spec:
         # Baseline Check: Controller Health
         - alert: CertManagerControllerDown
           expr: |
-            up{job="cert-manager"} == 0
+            up{job="cert-manager"} == 0 or absent(up{job="cert-manager"})
           for: 2m
           labels:
             severity: critical
+            job: "cert-manager"
           annotations:
             summary: "cert-manager controller is unreachable"
             description: "cert-manager controller on {{ $labels.instance }} is down. Certificate renewals are stalled."

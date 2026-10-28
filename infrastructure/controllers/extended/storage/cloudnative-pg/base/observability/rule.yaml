@@ -23,6 +23,7 @@ spec:
           for: 2m
           labels:
             severity: critical
+            job: "cnpg-controller-manager"
           annotations:
             summary: "CloudNativePG controller manager is down"
             description: "The CNPG operator pod in namespace {{ $labels.namespace }} has been unreachable or failing metrics collection for longer than 2 minutes."

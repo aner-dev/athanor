@@ -27,10 +27,11 @@ spec:
         # Host Node Exporter Down
         - alert: NodeExporterDown
           expr: |
-            up{job="node-exporter"} == 0
+            up{job="node-exporter"} == 0 or absent(up{job="node-exporter"})
           for: 3m
           labels:
             severity: critical
+            job: "node-exporter"
           annotations:
             summary: "node-exporter collector on {{ $labels.instance }} is down"
             description: "Host metrics collection for node {{ $labels.instance }} has stopped."

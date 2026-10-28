@@ -7,7 +7,12 @@ metadata:
 spec:
   port: "8080"
   evaluationInterval: 20s
-  selectAllByDefault: true
+  # B6/T4.4: selection is explicit, never implicit. With
+  # selectAllByDefault: true the ruleSelector below was ignored and EVERY
+  # VMRule in the cluster was evaluated - including ones nobody intended to
+  # load. The flip makes the label the only way in: a rule without
+  # `athanor.io/rule: "true"` is not evaluated at all.
+  selectAllByDefault: false
   ruleNamespaceSelector: {}
   ruleSelector:
     matchLabels:

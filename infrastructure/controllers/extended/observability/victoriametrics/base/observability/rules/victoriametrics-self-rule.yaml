@@ -18,10 +18,11 @@ spec:
       rules:
         - alert: VictoriaMetricsVMSingleDown
           expr: |
-            up{job="vmsingle"} == 0
+            up{job="vmsingle"} == 0 or absent(up{job="vmsingle"})
           for: 2m
           labels:
             severity: critical
+            job: "vmsingle"
           annotations:
             summary: "VMSingle TSDB engine is unreachable"
             description: "VictoriaMetrics TSDB instance on {{ $labels.instance }} is down. Primary metric ingestion and querying are halted."
@@ -46,10 +47,11 @@ spec:
       rules:
         - alert: VictoriaMetricsVMAgentDown
           expr: |
-            up{job="vmagent"} == 0
+            up{job="vmagent"} == 0 or absent(up{job="vmagent"})
           for: 2m
           labels:
             severity: critical
+            job: "vmagent"
           annotations:
             summary: "VMAgent metrics collector is unreachable"
             description: "VMAgent on {{ $labels.instance }} is down. Telemetry collection across the cluster is stopped."
@@ -74,10 +76,11 @@ spec:
       rules:
         - alert: VictoriaMetricsVMAlertDown
           expr: |
-            up{job="vmalert"} == 0
+            up{job="vmalert"} == 0 or absent(up{job="vmalert"})
           for: 2m
           labels:
             severity: critical
+            job: "vmalert"
           annotations:
             summary: "VMAlert rule engine is unreachable"
             description: "VMAlert on {{ $labels.instance }} is down. Prometheus rule evaluations and alert firing are completely suspended."
@@ -94,10 +97,11 @@ spec:
 
         - alert: VictoriaMetricsVMAlertmanagerDown
           expr: |
-            up{job="vmalertmanager"} == 0
+            up{job="vmalertmanager"} == 0 or absent(up{job="vmalertmanager"})
           for: 2m
           labels:
             severity: critical
+            job: "vmalertmanager"
           annotations:
             summary: "VMAlertmanager dispatch engine is unreachable"
             description: "VMAlertmanager on {{ $labels.instance }} is down. Active alerts cannot be routed, grouped, or dispatched."

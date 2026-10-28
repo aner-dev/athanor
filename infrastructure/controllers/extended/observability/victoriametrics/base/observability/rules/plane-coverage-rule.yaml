@@ -1,0 +1,66 @@
+# Plane coverage rules - the jobs the scrape plane owns but no workload owns.
+#
+# B4/T4.2: every REQUIRED job in tests/observability/expected-targets.yaml
+# needs a down rule (C5 in scripts/check-vmrules.sh). These four jobs are
+# scraped by repo-owned scrape objects (or, for the operator, by the
+# chart's own ServiceMonitor) and have no rule file next to the workload:
+# they belong to the plane, so their rules belong to the plane.
+#
+# B5/T4.2 shape: `up{job="X"} == 0 or absent(up{job="X"})` plus a static
+# `labels.job`, so the absent arm keeps the identity of the job.
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMRule
+metadata:
+  name: plane-coverage
+  namespace: victoriametrics
+  labels:
+    athanor.io/rule: "true"
+    athanor.io/environment: production
+    athanor.io/criticality: tier-1
+    athanor.io/network-zone: observability
+spec:
+  groups:
+    - name: plane.coverage.rules
+      interval: 30s
+      labels:
+        alertgroup: observability
+      rules:
+        - alert: VictoriaMetricsOperatorDown
+          expr: up{job="victoria-metrics-operator"} == 0 or absent(up{job="victoria-metrics-operator"})
+          for: 5m
+          labels:
+            severity: critical
+            job: "victoria-metrics-operator"
+          annotations:
+            summary: "The VictoriaMetrics operator is not reporting metrics"
+            description: "The operator's own scrape is down for more than 5 minutes. Every VM* custom resource in the cluster is un-reconciled."
+
+        - alert: HubbleMetricsDown
+          expr: up{job="hubble-metrics"} == 0 or absent(up{job="hubble-metrics"})
+          for: 10m
+          labels:
+            severity: warning
+            job: "hubble-metrics"
+          annotations:
+            summary: "The Hubble metrics endpoint is not reporting metrics"
+            description: "The hubble-metrics scrape is down for more than 10 minutes. Flow and DNS telemetry is missing."
+
+        - alert: OpenBaoTransitDown
+          expr: up{job="openbao-transit"} == 0 or absent(up{job="openbao-transit"})
+          for: 10m
+          labels:
+            severity: warning
+            job: "openbao-transit"
+          annotations:
+            summary: "The OpenBao transit helper is not reporting metrics"
+            description: "The openbao-transit scrape is down for more than 10 minutes."
+
+        - alert: OpenBaoServerDown
+          expr: up{job="openbao/openbao"} == 0 or absent(up{job="openbao/openbao"})
+          for: 10m
+          labels:
+            severity: critical
+            job: "openbao/openbao"
+          annotations:
+            summary: "The OpenBao server is not reporting metrics"
+            description: "The OpenBao server pod scrape is down for more than 10 minutes. Secret storage telemetry is missing."

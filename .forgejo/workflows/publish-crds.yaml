@@ -44,6 +44,17 @@ jobs:
           fetch-depth: 0
           persist-credentials: false # OCI push uses REGISTRY_* secrets, not the git credential helper
 
+      # Flake retry (ci-flake-hardening): runner DNS flaps (~25%/job,
+      # `Could not resolve host`, death in ~1s). Runs only when the checkout
+      # above failed; one verbatim retry takes 25% -> ~6%/job. Verbatim on
+      # purpose (ci-workflow-standard); do NOT factor into a reusable workflow.
+      - name: Checkout (retry on infra flake)
+        if: failure()
+        uses: forgejo_admin/athanor/.forgejo/actions/checkout@main # vendored v4.4.0 (11d5960a...)
+        with:
+          fetch-depth: 0
+          persist-credentials: false # OCI push uses REGISTRY_* secrets, not the git credential helper
+
       - name: Setup mise toolchain
         run: |
           export ATHANOR_CI_GATE=1

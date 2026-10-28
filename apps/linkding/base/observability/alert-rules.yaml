@@ -4,19 +4,27 @@ metadata:
   name: linkding-alerts
   namespace: linkding
   labels:
-    # This label must match the 'ruleSelector' in your VMAlert engine
+    # T4.4: with `selectAllByDefault: false` on the VMAlert engine, a rule
+    # is only evaluated when it carries `athanor.io/rule: "true"`. This file
+    # carried `role: alert-rules` instead, so nothing here was ever loaded.
+    athanor.io/rule: "true"
     role: alert-rules
 spec:
   groups:
     - name: linkding-health
       interval: 30s
+      labels:
+        alertgroup: apps
       rules:
         # 1. Availability Alert
+        # B5/T4.2: `up == 0` alone cannot see a target that stopped existing.
+        # The absent arm keeps the alert alive when the series disappears.
         - alert: LinkdingDown
-          expr: up{job="linkding"} == 0
+          expr: up{job="linkding"} == 0 or absent(up{job="linkding"})
           for: 2m
           labels:
             severity: critical
+            job: "linkding"
           annotations:
             summary: "Linkding instance is down"
             description: "The Linkding pod in {{ $labels.namespace }} has been unreachable for more than 2 minutes."

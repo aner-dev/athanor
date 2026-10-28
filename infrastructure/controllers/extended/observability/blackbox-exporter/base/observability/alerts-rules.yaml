@@ -16,10 +16,11 @@ spec:
         # Exporter Exectution Liveness
         - alert: BlackboxExporterDown
           expr: |
-            up{job="blackbox-exporter"} == 0
+            up{job="blackbox-exporter"} == 0 or absent(up{job="blackbox-exporter"})
           for: 2m
           labels:
             severity: critical
+            job: "blackbox-exporter"
           annotations:
             summary: "Blackbox Exporter instance is down"
             description: "The blackbox-exporter service in namespace {{ $labels.namespace }} has been unreachable for over 2 minutes. All active synthetic probes are blind."

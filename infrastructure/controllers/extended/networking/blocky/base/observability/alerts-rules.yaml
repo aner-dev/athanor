@@ -16,10 +16,11 @@ spec:
         # 1. DNS Service Liveness
         - alert: BlockyDown
           expr: |
-            up{job="blocky"} == 0
+            up{job="blocky"} == 0 or absent(up{job="blocky"})
           for: 2m
           labels:
             severity: critical
+            job: "blocky"
           annotations:
             summary: "Blocky DNS Resolver is offline"
             description: "Blocky instance in namespace blocky is unreachable. Cluster DNS resolution may be degraded."

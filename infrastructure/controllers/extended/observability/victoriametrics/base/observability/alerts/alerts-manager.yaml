@@ -8,10 +8,15 @@ spec:
   replicaCount: 1
   retention: "120h"
 
-  # Explicit discovery mechanism for VMAlertmanagerConfig CRDs
-  selectAllByDefault: true
+  # B6/T4.4: explicit selection, never implicit. With selectAllByDefault:
+  # true the operator merged EVERY VMAlertmanagerConfig it could find, from
+  # anywhere. Now only the configs labelled `athanor.io/config: "true"` are
+  # merged - the same discipline the VMAlert ruleSelector applies to rules.
+  selectAllByDefault: false
   configNamespaceSelector: {} # Selects across all namespaces
-  configSelector: {} # Matches any VMAlertmanagerConfig
+  configSelector:
+    matchLabels:
+      athanor.io/config: "true"
 
   # B2: the operator must not create a self-service VMServiceScrape for
   # vmalertmanager. The surviving lane is the repo-owned Service scrape

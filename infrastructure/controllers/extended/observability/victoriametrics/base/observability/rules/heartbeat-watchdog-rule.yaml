@@ -1,0 +1,43 @@
+# The watchdog - the always-firing assertion that the pipeline works.
+#
+# ADR-092 §4: one rule fires unconditionally (vector(1)). It is not an alert
+# about anything: it is the assertion that the alerting pipeline itself is
+# alive. If it STOPS firing, the receiver has gone quiet - the failure mode
+# no in-cluster rule can observe, because the thing that failed is the thing
+# that would have reported it.
+#
+# It therefore does NOT share a receiver with real alerts (ADR-092
+# Consequences): a receiver that fires constantly is a receiver people mute,
+# and a muted receiver cannot be a witness. The dedicated route is matched
+# by the `watchdog: "true"` label, not by severity.
+#
+# The witness is OUT of cluster: scripts/check-vm-heartbeat.sh polls this
+# rule's state and pushes to an external topic (docs/conventions/
+# watcher-scripts.md). A watchdog that dies with the cluster it monitors is
+# not a watchdog.
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMRule
+metadata:
+  name: heartbeat-watchdog
+  namespace: victoriametrics
+  labels:
+    athanor.io/rule: "true"
+    athanor.io/environment: production
+    athanor.io/criticality: tier-1
+    athanor.io/network-zone: observability
+spec:
+  groups:
+    - name: plane.heartbeat.rules
+      interval: 30s
+      labels:
+        alertgroup: observability
+      rules:
+        - alert: VictoriaMetricsHeartbeat
+          expr: vector(1)
+          labels:
+            severity: warning
+            job: "heartbeat"
+            watchdog: "true"
+          annotations:
+            summary: "The VictoriaMetrics alerting pipeline is alive"
+            description: "This alert is always firing by design. Its ABSENCE is the signal: the rule engine, the datasource or the dispatcher stopped, and the plane can no longer report anything."

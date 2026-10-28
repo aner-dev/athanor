@@ -1,0 +1,192 @@
+# Synthetic probe rules - the blackbox lane of the scrape plane.
+#
+# B4/T4.2: every REQUIRED job in tests/observability/expected-targets.yaml
+# needs a down rule (C5 in scripts/check-vmrules.sh). The synthetic jobs are
+# VMProbe targets, so their liveness is the probe scrape itself: the probe
+# target either answers (`up == 1`) or it does not, and when the probe
+# disappears from the plane entirely the series is gone - the case only
+# `absent()` can see.
+#
+# These rules live with the plane that owns the probes. `probe_success` says
+# whether the probed ENDPOINT is healthy; `up` says whether the probe itself
+# is being run and reported. Both matter: a probe that never fires is a
+# silent hole in the synthetic coverage.
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMRule
+metadata:
+  name: synthetic-probe
+  namespace: victoriametrics
+  labels:
+    athanor.io/rule: "true"
+    athanor.io/environment: production
+    athanor.io/criticality: tier-2
+    athanor.io/network-zone: observability
+spec:
+  groups:
+    - name: synthetic.probe.rules
+      interval: 30s
+      labels:
+        alertgroup: observability
+      rules:
+        - alert: SyntheticBlockyProbeDown
+          expr: up{job="blackbox-blocky"} == 0 or absent(up{job="blackbox-blocky"})
+          for: 10m
+          labels:
+            severity: warning
+            job: "blackbox-blocky"
+          annotations:
+            summary: "Synthetic probe of the Blocky DNS resolver is not running"
+            description: "The blackbox probe job \"blackbox-blocky\" reports no successful scrape for more than 10 minutes. The synthetic coverage of the Blocky DNS resolver is blind."
+        - alert: SyntheticCertManagerProbeDown
+          expr: up{job="blackbox-cert-manager"} == 0 or absent(up{job="blackbox-cert-manager"})
+          for: 10m
+          labels:
+            severity: warning
+            job: "blackbox-cert-manager"
+          annotations:
+            summary: "Synthetic probe of the cert-manager webhook is not running"
+            description: "The blackbox probe job \"blackbox-cert-manager\" reports no successful scrape for more than 10 minutes. The synthetic coverage of the cert-manager webhook is blind."
+        - alert: SyntheticCiliumOperatorProbeDown
+          expr: up{job="blackbox-cilium-operator"} == 0 or absent(up{job="blackbox-cilium-operator"})
+          for: 10m
+          labels:
+            severity: warning
+            job: "blackbox-cilium-operator"
+          annotations:
+            summary: "Synthetic probe of the Cilium operator is not running"
+            description: "The blackbox probe job \"blackbox-cilium-operator\" reports no successful scrape for more than 10 minutes. The synthetic coverage of the Cilium operator is blind."
+        - alert: SyntheticCnpgControllerManagerProbeDown
+          expr: up{job="blackbox-cnpg-controller-manager"} == 0 or absent(up{job="blackbox-cnpg-controller-manager"})
+          for: 10m
+          labels:
+            severity: warning
+            job: "blackbox-cnpg-controller-manager"
+          annotations:
+            summary: "Synthetic probe of the CloudNativePG controller manager is not running"
+            description: "The blackbox probe job \"blackbox-cnpg-controller-manager\" reports no successful scrape for more than 10 minutes. The synthetic coverage of the CloudNativePG controller manager is blind."
+        - alert: SyntheticExternalSecretsProbeDown
+          expr: up{job="blackbox-external-secrets"} == 0 or absent(up{job="blackbox-external-secrets"})
+          for: 10m
+          labels:
+            severity: warning
+            job: "blackbox-external-secrets"
+          annotations:
+            summary: "Synthetic probe of the External Secrets operator is not running"
+            description: "The blackbox probe job \"blackbox-external-secrets\" reports no successful scrape for more than 10 minutes. The synthetic coverage of the External Secrets operator is blind."
+        - alert: SyntheticFluxProbeDown
+          expr: up{job="blackbox-flux"} == 0 or absent(up{job="blackbox-flux"})
+          for: 10m
+          labels:
+            severity: warning
+            job: "blackbox-flux"
+          annotations:
+            summary: "Synthetic probe of the Flux control plane is not running"
+            description: "The blackbox probe job \"blackbox-flux\" reports no successful scrape for more than 10 minutes. The synthetic coverage of the Flux control plane is blind."
+        - alert: SyntheticForgejoProbeDown
+          expr: up{job="blackbox-forgejo"} == 0 or absent(up{job="blackbox-forgejo"})
+          for: 10m
+          labels:
+            severity: warning
+            job: "blackbox-forgejo"
+          annotations:
+            summary: "Synthetic probe of the Forgejo server is not running"
+            description: "The blackbox probe job \"blackbox-forgejo\" reports no successful scrape for more than 10 minutes. The synthetic coverage of the Forgejo server is blind."
+        - alert: SyntheticGlobalHttpProbeDown
+          expr: up{job="blackbox-global-http-2xx"} == 0 or absent(up{job="blackbox-global-http-2xx"})
+          for: 10m
+          labels:
+            severity: warning
+            job: "blackbox-global-http-2xx"
+          annotations:
+            summary: "Synthetic probe of the cluster-wide HTTP discovery probe is not running"
+            description: "The blackbox probe job \"blackbox-global-http-2xx\" reports no successful scrape for more than 10 minutes. The synthetic coverage of the cluster-wide HTTP discovery probe is blind."
+        - alert: SyntheticHubbleRelayProbeDown
+          expr: up{job="blackbox-hubble-relay"} == 0 or absent(up{job="blackbox-hubble-relay"})
+          for: 10m
+          labels:
+            severity: warning
+            job: "blackbox-hubble-relay"
+          annotations:
+            summary: "Synthetic probe of the Hubble relay is not running"
+            description: "The blackbox probe job \"blackbox-hubble-relay\" reports no successful scrape for more than 10 minutes. The synthetic coverage of the Hubble relay is blind."
+        - alert: SyntheticHubbleUiProbeDown
+          expr: up{job="blackbox-hubble-ui"} == 0 or absent(up{job="blackbox-hubble-ui"})
+          for: 10m
+          labels:
+            severity: warning
+            job: "blackbox-hubble-ui"
+          annotations:
+            summary: "Synthetic probe of the Hubble UI is not running"
+            description: "The blackbox probe job \"blackbox-hubble-ui\" reports no successful scrape for more than 10 minutes. The synthetic coverage of the Hubble UI is blind."
+        - alert: SyntheticLonghornUiProbeDown
+          expr: up{job="blackbox-longhorn-ui"} == 0 or absent(up{job="blackbox-longhorn-ui"})
+          for: 10m
+          labels:
+            severity: warning
+            job: "blackbox-longhorn-ui"
+          annotations:
+            summary: "Synthetic probe of the Longhorn UI is not running"
+            description: "The blackbox probe job \"blackbox-longhorn-ui\" reports no successful scrape for more than 10 minutes. The synthetic coverage of the Longhorn UI is blind."
+        - alert: SyntheticNtfyProbeDown
+          expr: up{job="blackbox-ntfy"} == 0 or absent(up{job="blackbox-ntfy"})
+          for: 10m
+          labels:
+            severity: warning
+            job: "blackbox-ntfy"
+          annotations:
+            summary: "Synthetic probe of the ntfy server is not running"
+            description: "The blackbox probe job \"blackbox-ntfy\" reports no successful scrape for more than 10 minutes. The synthetic coverage of the ntfy server is blind."
+        - alert: SyntheticOpenbaoProbeDown
+          expr: up{job="blackbox-openbao"} == 0 or absent(up{job="blackbox-openbao"})
+          for: 10m
+          labels:
+            severity: warning
+            job: "blackbox-openbao"
+          annotations:
+            summary: "Synthetic probe of the OpenBao server is not running"
+            description: "The blackbox probe job \"blackbox-openbao\" reports no successful scrape for more than 10 minutes. The synthetic coverage of the OpenBao server is blind."
+        - alert: SyntheticProbeStandardProbeDown
+          expr: up{job="blackbox-probe-standard"} == 0 or absent(up{job="blackbox-probe-standard"})
+          for: 10m
+          labels:
+            severity: warning
+            job: "blackbox-probe-standard"
+          annotations:
+            summary: "Synthetic probe of the standard Service discovery probe is not running"
+            description: "The blackbox probe job \"blackbox-probe-standard\" reports no successful scrape for more than 10 minutes. The synthetic coverage of the standard Service discovery probe is blind."
+        - alert: SyntheticReloaderProbeDown
+          expr: up{job="blackbox-reloader"} == 0 or absent(up{job="blackbox-reloader"})
+          for: 10m
+          labels:
+            severity: warning
+            job: "blackbox-reloader"
+          annotations:
+            summary: "Synthetic probe of the Stakater Reloader is not running"
+            description: "The blackbox probe job \"blackbox-reloader\" reports no successful scrape for more than 10 minutes. The synthetic coverage of the Stakater Reloader is blind."
+        - alert: SyntheticRustfsProbeDown
+          expr: up{job="blackbox-rustfs"} == 0 or absent(up{job="blackbox-rustfs"})
+          for: 10m
+          labels:
+            severity: warning
+            job: "blackbox-rustfs"
+          annotations:
+            summary: "Synthetic probe of the RustFS object storage is not running"
+            description: "The blackbox probe job \"blackbox-rustfs\" reports no successful scrape for more than 10 minutes. The synthetic coverage of the RustFS object storage is blind."
+        - alert: SyntheticTrustManagerProbeDown
+          expr: up{job="blackbox-trust-manager"} == 0 or absent(up{job="blackbox-trust-manager"})
+          for: 10m
+          labels:
+            severity: warning
+            job: "blackbox-trust-manager"
+          annotations:
+            summary: "Synthetic probe of the trust-manager controller is not running"
+            description: "The blackbox probe job \"blackbox-trust-manager\" reports no successful scrape for more than 10 minutes. The synthetic coverage of the trust-manager controller is blind."
+        - alert: SyntheticVictoriaMetricsProbeDown
+          expr: up{job="blackbox-victoriametrics"} == 0 or absent(up{job="blackbox-victoriametrics"})
+          for: 10m
+          labels:
+            severity: warning
+            job: "blackbox-victoriametrics"
+          annotations:
+            summary: "Synthetic probe of the VictoriaMetrics operator is not running"
+            description: "The blackbox probe job \"blackbox-victoriametrics\" reports no successful scrape for more than 10 minutes. The synthetic coverage of the VictoriaMetrics operator is blind."

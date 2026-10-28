@@ -103,7 +103,7 @@ rule; "human data vs machine data" is not.
 | Consumer | Classes | Home | Why |
 | :--- | :--- | :--- | :--- |
 | a pod in the cluster | C2, C3 (workload copy) | **OpenBao** → ESO → Secret | same failure domain: if the consumer runs, the store runs |
-| a process on the host (agent, scripts) | C1, C1a, C3 (host copy) | **OpenBao**, read at runtime → env | the token is machine material, and the doctrine says material lives in OpenBao only (ADR-086) |
+| a process on the host (agent, scripts) | C1, C1a, C3 (host copy) | **OpenBao**, read at runtime → env | the token is machine material, and the doctrine says material lives in OpenBao only (ADR-088) |
 | the human, interactively | C1 | **OpenBao** → env, or the keyring for genuinely interactive use | the keyring asks for access on every command and dies when the vault is closed (§1) |
 | OpenBao's own root of trust | root token, unseal key | **keyring** | cannot be circular: the store of the store cannot live in the store |
 

@@ -1,4 +1,4 @@
-# ADR-085: GitHub as Mirror and Portfolio, Credentials by Blast Radius
+# ADR-100: GitHub as Mirror and Portfolio, Credentials by Blast Radius
 
 ## Status
 

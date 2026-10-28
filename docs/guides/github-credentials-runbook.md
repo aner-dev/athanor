@@ -141,7 +141,7 @@ an agent that needs to open an issue on a third-party repository needs its
 ### Where it lands
 
 - **OpenBao**, in the host-plane agent record — never in the keyring, never
-  in git, never in SOPS (ADR-086 §6 rejects a SOPS material store).
+  in git, never in SOPS (ADR-088 §6 rejects a SOPS material store).
 
   ```
   path:     secret/data/host/agent/gh
@@ -262,7 +262,7 @@ works.
 ### Where it lands
 
 - **Never in the keyring** — that slot belongs to C1 for the same account.
-- **Never in git, never in SOPS**: ADR-086 §6 rejects a SOPS material store,
+- **Never in git, never in SOPS**: ADR-088 §6 rejects a SOPS material store,
   and material lives in OpenBao only.
 - **Canonical path**: OpenBao → env. For the in-cluster poller the payload is
   declared in the secret payload contract:
@@ -390,7 +390,7 @@ Never derive an expiry by reading a token. Read the header, or the
 
 - `docs/conventions/github-cli-standard.md` — the normative standard.
 - `docs/conventions/external-secrets-contract.md` and
-  `docs/adr/086-secret-payload-contract.md` — the payload contract and its
+  `docs/adr/088-secret-payload-contract.md` — the payload contract and its
   ADR. Both land with `feat/secrets-payload-contract`; until then the
   contract entry in the C3 section above is the shape to apply when it
   arrives.

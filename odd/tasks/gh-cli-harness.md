@@ -143,7 +143,7 @@ the token expiry-header check.
 | **T6b** | In-cluster CronJob: `src/gh-notify-poller/` (ADR-074 lane) + `apps/gh-notify-poller/` | S2 | delegated writer | `feat(gh): add notifications-to-ntfy poller` (planned, blocked — see L11) |
 | **T7** | Migrate `tea-core`/`tea-pr-workflow` from `.opencode/skills/` to `.agents/skills/` | S4 | inline | `docs(skills): unify skill root under .agents/skills` |
 | **T8** | ADR: "GitHub = mirror/portfolio, credential per blast radius" | S2,S3 | inline | `docs(adr): add GitHub credential-class ADR` (`796955d`) |
-| **T9** | **C1a**: the agent's own issue-filer credential in OpenBao; agent path never reads the keyring | S1,S2 | delegated writer -> inline fallback | `feat(gh): materialize the agent credential from OpenBao` (`2ac1d2d6`), `docs(gh): add the C1a agent credential class and the failure-domain rule` (`b4aafb3e`), `docs(gh): document the C1a provisioning, verification and rotation` (`8fda3f75`), `docs(adr): amend ADR-085 for the C1a class and the failure-domain rule` (`d2a40e34`), `docs(gh): update the skills for the C1a agent path` (`e442c4b0`) |
+| **T9** | **C1a**: the agent's own issue-filer credential in OpenBao; agent path never reads the keyring | S1,S2 | delegated writer -> inline fallback | `feat(gh): materialize the agent credential from OpenBao` (`2ac1d2d6`), `docs(gh): add the C1a agent credential class and the failure-domain rule` (`b4aafb3e`), `docs(gh): document the C1a provisioning, verification and rotation` (`8fda3f75`), `docs(adr): amend ADR-100 for the C1a class and the failure-domain rule` (`d2a40e34`), `docs(gh): update the skills for the C1a agent path` (`e442c4b0`) |
 
 ### T1 detail — `docs/conventions/github-cli-standard.md`
 
@@ -321,7 +321,7 @@ KeePassXC access dialog.
 | harness: `--credential c1a\|c3` materialises the agent credential from OpenBao and hands it to the child process as `GH_TOKEN`, agent profile forced; new `run` subcommand; `gh:agent` mise task; `bao` pinned | `2ac1d2d6` |
 | standard: class **C1a**, the "material lives by failure domain, not by product" rule, and the rule that the agent path never reads the keyring | `b4aafb3e` |
 | runbook: C1a provisioning, where it lands, verification, rotation, and the **OPEN** scope-verification probe | `8fda3f75` |
-| ADR-085 amended (C1a, failure domain, the accepted costs) + INDEX row | `d2a40e34` |
+| ADR-100 amended (C1a, failure domain, the accepted costs) + INDEX row | `d2a40e34` |
 | skills `gh-core` / `gh-issues` / `gh-notifications` updated for the C1a path | `e442c4b0` |
 
 **Verified** (with a stub `bao`, so no real credential was involved): the
@@ -394,7 +394,7 @@ without re-deriving it):
 | Possible decision | Impact here |
 | :--- | :--- |
 | Turn off access confirmation + expose only a dedicated machine-token group | **none** — host config only (`~/.config/keepassxc/keepassxc.ini`, chezmoi-managed) |
-| Move the agent plane's machine material to OpenBao (the repo's machine-material home, ADR-086) | `docs/conventions/github-cli-standard.md` §1/§2, `docs/guides/github-credentials-runbook.md` (C1 provision/rotate), `docs/adr/085` (C1 storage = keyring), and possibly `scripts/gh-harness.sh` (the `--profile human` path) plus the skills that reference them |
+| Move the agent plane's machine material to OpenBao (the repo's machine-material home, ADR-088) | `docs/conventions/github-cli-standard.md` §1/§2, `docs/guides/github-credentials-runbook.md` (C1 provision/rotate), `docs/adr/100` (C1 storage = keyring), and possibly `scripts/gh-harness.sh` (the `--profile human` path) plus the skills that reference them |
 | Anything touching the ntfy poller | none of the above; T6b stays blocked on `feat/secrets-payload-contract` and the ntfy token plane, which are unrelated |
 
 Nothing already delivered in T1-T8 depends on this decision: the issue flow,

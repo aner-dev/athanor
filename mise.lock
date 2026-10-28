@@ -220,6 +220,17 @@ checksum = "sha256:c7c37a5f27ed2ae2d5495c6ddbecc61cebbb841508e77af3c131e96f005ed
 url = "https://github.com/cilium/hubble/releases/download/v1.19.4/hubble-linux-amd64.tar.gz"
 url_api = "https://api.github.com/repos/cilium/hubble/releases/assets/439544269"
 
+[[tools."github:containers/aardvark-dns"]]
+version = "2.1.0"
+backend = "github:containers/aardvark-dns"
+specifiers = ["2.1.0"]
+
+[tools."github:containers/aardvark-dns"."platforms.linux-x64"]
+checksum = "sha256:a7bc5252ee0e083f3f46d5bb9dc5f0abdbaa31a70a5a19012412dc8055ac2976"
+url = "https://github.com/containers/aardvark-dns/releases/download/v2.1.0/aardvark-dns.gz"
+url_api = "https://api.github.com/repos/containers/aardvark-dns/releases/assets/503987018"
+provenance = "github-attestations"
+
 [[tools."github:containers/conmon-rs"]]
 version = "1.2.1"
 backend = "github:containers/conmon-rs"
@@ -229,6 +240,17 @@ specifiers = ["1.2.1"]
 checksum = "sha256:89049506cbf06430e9ee75cd1296575456bbd6d4d9378351a9e8f42ff6228396"
 url = "https://github.com/containers/conmon-rs/releases/download/v1.2.1/conmonrs.amd64"
 url_api = "https://api.github.com/repos/containers/conmon-rs/releases/assets/668557088"
+provenance = "github-attestations"
+
+[[tools."github:containers/netavark"]]
+version = "2.1.0"
+backend = "github:containers/netavark"
+specifiers = ["2.1.0"]
+
+[tools."github:containers/netavark"."platforms.linux-x64"]
+checksum = "sha256:39fb540daf7578a793510b27b592b10f17b5d9aa3b07bc5c3f40881f12d590bd"
+url = "https://github.com/containers/netavark/releases/download/v2.1.0/netavark.gz"
+url_api = "https://api.github.com/repos/containers/netavark/releases/assets/503989126"
 provenance = "github-attestations"
 
 [[tools."github:fluxcd/flux-schema"]]

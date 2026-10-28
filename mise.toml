@@ -68,6 +68,8 @@ kube-linter = "0.8.3"
 "github:mgoltzsche/podman-static" = "6.1.4"
 zola = "0.23.6"
 "github:containers/conmon-rs" = "1.2.1"
+"github:containers/netavark" = "2.1.0"
+"github:containers/aardvark-dns" = "2.1.0"
 
 # Environment
 [env]

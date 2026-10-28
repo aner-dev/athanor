@@ -46,3 +46,15 @@ variable "hostname" {
   type        = string
   default     = "portfolio.athanor.fyi"
 }
+
+variable "vpn_hostname" {
+  description = "Public tailnet hostname on the same tunnel (T1 headscale-access)."
+  type        = string
+  default     = "vpn.athanor.fyi"
+}
+
+variable "vpn_dns_record_id" {
+  description = "Existing DNS record ID for vpn.athanor.fyi, if any (API: GET zones/{zone_id}/dns_records?name=...; read-only). Empty when the record is absent and tofu should create it — leave the import in production/main.tf commented in that case."
+  type        = string
+  default     = ""
+}

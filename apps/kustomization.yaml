@@ -23,7 +23,7 @@ resources:
   # Passthroughs (uncommenting deploys base content):
   # - ./atuin/production/ # currently a not-adopted stub (resources: [])
   # - ./coder/production/ # currently a not-adopted stub (resources: [])
-  # - ./headscale/production/
+  - ./headscale/production/
   # - ./linkding/production/
   - ./observability/ntfy/production/
   - ./ddns-updater/production/ # T1(d): portfolio A-record drift updater (CronJob, no ingress)

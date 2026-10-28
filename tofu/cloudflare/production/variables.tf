@@ -14,3 +14,11 @@ variable "hostname" {
   type    = string
   default = "portfolio.athanor.fyi"
 }
+variable "vpn_hostname" {
+  type    = string
+  default = "vpn.athanor.fyi"
+}
+variable "vpn_dns_record_id" {
+  type    = string
+  default = ""
+}

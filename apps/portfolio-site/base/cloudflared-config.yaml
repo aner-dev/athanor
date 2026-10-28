@@ -24,4 +24,16 @@ data:
           # LE chains to public roots, so no private trust anchor is needed.
           # NEVER noTLSVerify (dashboard last-resort only): skipping origin
           # verification would accept ANY cert on the gateway path.
+      # T1 (headscale-access): additive public lane for the tailnet control
+      # plane. Shares this tunnel (one tunnel UUID, ingress fans out by
+      # hostname) — coupling is deliberate: a second cloudflared + token buys
+      # nothing. Origin is the external-gateway LB Service (.240 live).
+      - hostname: vpn.athanor.fyi
+        service: https://cilium-gateway-external-gateway.kube-system.svc.cluster.local:443
+        originRequest:
+          # SNI the Gateway expects; without it the Envoy listener has no
+          # matching filter chain and the handshake fails.
+          originServerName: vpn.athanor.fyi
+          # LE chains to public roots, so no private trust anchor is needed.
+          # NEVER noTLSVerify (dashboard last-resort only).
       - service: http_status:404

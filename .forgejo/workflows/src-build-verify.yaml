@@ -85,7 +85,7 @@ jobs:
           ln -sf "$(mise where github:containers/conmon-rs@1.2.1)/conmonrs.amd64" "${HELPER_DIR}/conmon"
           ln -sf "$(mise where github:containers/netavark@2.1.0)/netavark" "${HELPER_DIR}/netavark"
           ln -sf "$(mise where github:containers/aardvark-dns@2.1.0)/aardvark-dns" "${HELPER_DIR}/aardvark-dns"
-          printf '[engine]\nhelper_binaries_dir=["%s"]\nconmon_path="%s/conmon"\n' "$HELPER_DIR" "$HELPER_DIR" > /tmp/containers-ci.conf
+          printf '[engine]\nhelper_binaries_dir=["%s"]\nconmon_path=["%s/conmon"]\n' "$HELPER_DIR" "$HELPER_DIR" > /tmp/containers-ci.conf
           CONTAINERS_CONF=/tmp/containers-ci.conf "$STATIC_PODMAN" --storage-driver vfs build --network none --format oci \
             -t "portfolio-site:pr-$(git rev-parse --short HEAD)" \
             src/portfolio-site

@@ -6,7 +6,7 @@
 # as fix attempt N of MAX_FIX_ATTEMPTS=2 — the loop never runs a 3rd attempt.
 #
 # Usage:
-#   ./scripts/ci-rerun-failed.sh [--repo owner/repo] [--latest | --run-id ID]
+#   ./scripts/ci-rerun-failed.sh [--repo owner/repo] [--latest | --run-index INDEX]
 #                                [--attempt N] [--dry-run] [--live]
 #
 # zsh-safe invocation:
@@ -19,7 +19,7 @@ set -euo pipefail
 MAX_FIX_ATTEMPTS=2
 
 REPO=""
-RUN_ID=""
+RUN_INDEX=""
 ATTEMPT=1
 DRY_RUN=1
 
@@ -38,7 +38,7 @@ derive_repo() {
 while [ $# -gt 0 ]; do
   case "$1" in
     --repo) REPO="${2:-}"; shift 2 ;;
-    --run-id) RUN_ID="${2:-}"; shift 2 ;;
+    --run-index) RUN_INDEX="${2:-}"; shift 2 ;;
     --latest) shift ;;
     --attempt) ATTEMPT="${2:-1}"; shift 2 ;;
     --dry-run) DRY_RUN=1; shift ;;
@@ -62,14 +62,14 @@ if ! printf '%s' "$ATTEMPT" | grep -qE '^[0-9]+$' || [ "$ATTEMPT" -lt 1 ] || [ "
 fi
 
 RUN_SELECTOR=()
-if [ -n "$RUN_ID" ]; then
-  RUN_SELECTOR=(--run-id "$RUN_ID")
+if [ -n "$RUN_INDEX" ]; then
+  RUN_SELECTOR=(--run-index "$RUN_INDEX")
 else
   RUN_SELECTOR=(--latest)
 fi
 
 FJ_EX="${FJ_EX_BIN:-fj-ex}"
-FORGEJO_URL="${FORGEJO_URL:-https://forgejo.athanor.local:9443}"
+FORGEJO_URL="${FORGEJO_URL:-https://forgejo.athanor.local}"
 
 rerun_cmd=("$FJ_EX" actions rerun -H "$FORGEJO_URL" --repo "$REPO" "${RUN_SELECTOR[@]}" --failed-only)
 

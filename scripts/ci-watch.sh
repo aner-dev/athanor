@@ -4,7 +4,7 @@
 # Read-only: never triggers, reruns, or mutates CI state.
 #
 # Usage:
-#   ./scripts/ci-watch.sh [--repo owner/repo] [--run-id ID | --latest]
+#   ./scripts/ci-watch.sh [--repo owner/repo] [--run-index INDEX | --latest]
 #                          [--interval SECS] [--timeout SECS]
 #   ./scripts/ci-watch.sh --dry-run [--repo owner/repo] [--latest]
 #
@@ -15,7 +15,7 @@
 set -euo pipefail
 
 REPO=""
-RUN_ID=""
+RUN_INDEX=""
 LATEST=0
 INTERVAL=30
 TIMEOUT=1800
@@ -37,7 +37,7 @@ derive_repo() {
 while [ $# -gt 0 ]; do
   case "$1" in
     --repo) REPO="${2:-}"; shift 2 ;;
-    --run-id) RUN_ID="${2:-}"; shift 2 ;;
+    --run-index) RUN_INDEX="${2:-}"; shift 2 ;;
     --latest) LATEST=1; shift ;;
     --interval) INTERVAL="${2:-30}"; shift 2 ;;
     --timeout) TIMEOUT="${2:-1800}"; shift 2 ;;
@@ -61,20 +61,28 @@ if [ -z "$REPO" ]; then
   exit 2
 fi
 
+TEA_WRAPPER="${TEA_WRAPPER:-$(dirname "$0")/tea-forgejo.sh}"
+USE_TEA_VIEW=0
 RUN_SELECTOR=()
-if [ -n "$RUN_ID" ]; then
-  RUN_SELECTOR=(--run-id "$RUN_ID")
+if [ -n "$RUN_INDEX" ]; then
+  # fj-ex `actions runs` has no run selector: poll an indexed run through
+  # tea, whose view endpoint resolves a run id (proven against run 283).
+  USE_TEA_VIEW=1
 elif [ "$LATEST" -eq 1 ]; then
   RUN_SELECTOR=(--latest)
 else
-  echo "ci-watch: pass --latest or --run-id ID" >&2
+  echo "ci-watch: pass --latest or --run-index INDEX" >&2
   exit 2
 fi
 
 FJ_EX="${FJ_EX_BIN:-fj-ex}"
-FORGEJO_URL="${FORGEJO_URL:-https://forgejo.athanor.local:9443}"
+FORGEJO_URL="${FORGEJO_URL:-https://forgejo.athanor.local}"
 
-runs_cmd=("$FJ_EX" actions runs -H "$FORGEJO_URL" --repo "$REPO" "${RUN_SELECTOR[@]}")
+if [ "$USE_TEA_VIEW" -eq 1 ]; then
+  runs_cmd=("$TEA_WRAPPER" actions runs view "$RUN_INDEX" --repo "$REPO")
+else
+  runs_cmd=("$FJ_EX" actions runs -H "$FORGEJO_URL" --repo "$REPO" "${RUN_SELECTOR[@]}")
+fi
 
 if [ "$DRY_RUN" -eq 1 ]; then
   printf 'FORGEJO_URL=%s ' "$FORGEJO_URL"

@@ -15,6 +15,12 @@ spec:
       backoffLimit: 1
       activeDeadlineSeconds: 120
       template:
+        metadata:
+          # The ddns-updater-cnp endpointSelector keys off this label —
+          # without it job pods match nothing and default-deny drops all
+          # egress (proven 2026-10-29: api.ipify.org Host unreachable).
+          labels:
+            app.kubernetes.io/name: "ddns-updater"
         spec:
           serviceAccountName: default
           automountServiceAccountToken: false

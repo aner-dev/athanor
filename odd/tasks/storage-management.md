@@ -92,8 +92,21 @@ without operator order.
   Follow-up (live, human): BSL reachability, ESO sync of
   `k8s/velero/velero` s3 keys + `secrets/contract.yaml` entry +
   `bao:converge`, first backup + restore test on pilot.
-- [ ] **T5** — Close: full applicable checks, L-entries, commit evidence,
-  report + next step (review session in fresh context before PR).
+- [x] **T5** — Close: done 2026-10-29. Checks: base-integrity PASS
+  (base `d8b9e133`, 3 behind sin overlap; rebase al momento del PR),
+  `check-adr.sh` 7/7 PASS, kustomize + kubeconform GREEN en todo lo
+  tocado, árbol limpio, espejo memoria id 1242. RDD off: sin review
+  nativo. Live-side DIFERIDO a follow-up ODD (merge queue con muchos
+  worktrees; sin reconcile en este turno): converge pende de decisión
+  `token` velero (preserve sin record → converge atómico no escribe
+  nada; s3 keys atuin+velero minteadas y exportadas, listas para
+  re-correr); ESO atuin/velero NotFound esperado (sin wiring Flux);
+  go-live = uncomment `./velero/production` + verify BSL + pilot
+  backup+restore; onboarding atuin (wiring + `atuin-db-creds` +
+  borrar ES muerto `atuin-secrets`) va en su propio ODD. Evidencia:
+  `secrets/contract.yaml` (bloques operador, commit abajo) + skills
+  `secret-contract-proposal` + `shell-paste-harness`. Sin push/PR
+  (sin orden). Review en sesión fresca antes del PR.
 
 ## Log
 

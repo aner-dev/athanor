@@ -84,8 +84,11 @@ PLAN ONLY: no push/PR/merge without operator order.
   exemplar pointers); `external-app-exposure` DECIDED = no new skill
   (`website-exposure.md` owns it); 4 sibling dangling skills recorded
   as out-of-scope follow-up. Single new file, inline (no writer
-  trigger). T3 commit: PENDING.
-- [ ] **T4** — Diagrams (S6): `.d2` + SVG pairs, render-verified.
+  trigger). T3 commit: `033fe7ab`.
+- [x] **T4** — Diagrams (S6): 5 `.d2` + SVG pairs
+  (`docs/diagrams/`), all `d2 v0.9.0` render-verified, deny self-scan
+  clean; `mise.toml` pin + `mise.lock` update included in slice.
+  T4 commit: PENDING.
 - [ ] **T5** — Close: full applicable checks, L-entries, commit evidence,
   report + next step (review session in fresh context before PR).
 

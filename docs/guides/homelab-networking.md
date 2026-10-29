@@ -404,8 +404,11 @@ metrics, recorded numbers) or an explicit downgrade of the claim to
    `namespace-contract`, `app-template-workload`,
    `helmrelease-baseline` — all routed by `workload-decision-review`,
    all absent (verified by repo-wide filename search).
-4. **Diagrams (T4, S6)** — up to 5 D2 sources + rendered SVG, both
-   committed; `d2` pin required first (not in `mise.toml`).
+4. **Diagrams (T4, S6)** — [x] done: 5 `.d2` + rendered SVG in
+   `docs/diagrams/` (flow, A/B/C, selector tree, deny verdict,
+   tunnel-identity fix), deny-clean, `d2 v0.9.0` render-verified;
+   pin `aqua:d2lang/d2 = "0.9.0"` added to `mise.toml` (secret track
+   pin `a9ad8ec8` not in this branch history).
 5. **PROVISIONAL confirmations** — ADR-037 full read; tunnel-identity
   live behavior; any live-vs-cached drift (kubeconfig-gated, never in
    CI).

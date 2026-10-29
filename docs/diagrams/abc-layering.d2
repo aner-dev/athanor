@@ -1,0 +1,27 @@
+# A/B/C layering: global CCNP -> infra CCNPs -> per-workload CNP (S6-2)
+
+direction: down
+
+baseline: ccnp-global\nzero-trust baseline {
+  shape: hexagon
+  style.fill: "#282828"
+}
+baseline.desc: deny both ways\n(reserved:none)
+
+infra: Infrastructure CCNPs {
+  dns: DNS egress
+  obs: Observability gate
+  s3: S3 contract
+  ctrl: Controllers
+}
+infra.desc: platform lanes\nevery workload inherits
+
+workload: Per-workload CNP {
+  rule1: Peer A\n(singleton)
+  rule2: Peer class\n(open set)
+  rule3: Workload + placement\n(ANDed)
+}
+workload.desc: opens ONLY\nproven peers
+
+baseline -> infra: inherits
+infra -> workload: inherits

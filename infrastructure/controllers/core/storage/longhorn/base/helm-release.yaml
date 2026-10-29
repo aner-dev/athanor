@@ -39,6 +39,24 @@ spec:
                   metadata:
                     labels:
                       athanor.io/gateway: "internal"
+          # S3 substrate (2026-10-29): longhorn-manager pods run the backupstore
+          # engine binary (S3 dial-out to RustFS :9000). The rustfs-s3 egress +
+          # ingress contracts require pod label requires-s3 (ns s3-client alone
+          # is not enough); without it the ListObjects probe times out and the
+          # BackupTarget stays available:false. Per label-placement-protocol §4.
+          - target:
+              kind: DaemonSet
+              name: longhorn-manager
+            patch: |
+              apiVersion: apps/v1
+              kind: DaemonSet
+              metadata:
+                name: longhorn-manager
+              spec:
+                template:
+                  metadata:
+                    labels:
+                      athanor.io/requires-s3: "true"
 
   # -- Helm Values --
   values:
@@ -66,7 +84,10 @@ spec:
 
     # --- TOP-LEVEL BACKUPSTORE CONFIGURATION ---
     defaultBackupStore:
-      backupTarget: "s3://athanor-backups/longhorn@us-east-1/"
+      backupTarget: "s3://athanor-backups@us-east-1/longhorn/"
+      # Form is s3://<bucket>@<region>/<path> (bucket@region — the @ belongs
+      # after the BUCKET; a path@region URL parses with empty region and the
+      # SDK dies with "A region must be set" — proven 2026-10-29).
       backupTargetCredentialSecret: "longhorn-secrets"
       pollInterval: 300
 

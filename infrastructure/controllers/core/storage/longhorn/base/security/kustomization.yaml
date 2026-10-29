@@ -1,4 +1,8 @@
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 
-resources: []
+resources:
+  - external-secret.yaml
+  # TEMPORARY: drop with the file once Flux reconciles the helm value
+  # (see external-secret-compat.yaml header + substrate doc T3).
+  - external-secret-compat.yaml

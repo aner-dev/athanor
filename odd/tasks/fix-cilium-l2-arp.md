@@ -119,3 +119,6 @@ ADR-045 labels, read-only-FS /tmp, phantom secret). This doc tracks the hardened
   `athanor-ci`/`flux-alerts` -> 403): new SOPS Secret ntfy-watchdog-auth in
   kube-system + NTFY_TOKEN env. verify9: push 200, detection correct — 5/5 VIPs
   genuinely ARP-dark in steady state (true positive, red Job is the signal).
+- L13: pushed 2ac88341; PR #201
+  (https://forgejo.athanor.local/forgejo_admin/athanor/pulls/201), no conflicts.
+  Back-ports watchdog hardening #2 (root, stderr, token) + ntfy secret.

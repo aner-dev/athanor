@@ -64,9 +64,13 @@ PLAN ONLY: no push/PR/merge without operator order.
 
 ## Tasks
 
-- [ ] **T0** — Reconcile: fresh session, `mem_context` + `mem_search` +
-  read this doc through Log; verify inventory + verdicts still true on
-  `forgejo/main` tip; record base SHA.
+- [x] **T0** — Reconcile: fresh session, `mem_context` + `mem_search` +
+  read this doc through Log; inventory + verdicts still true on
+  `forgejo/main` @ `253f74d7`; `check-base-integrity.sh --base
+  forgejo/main --all` PASS (ancestry + tree-drift, head 1 ahead / 0
+  behind). Target file: expand `docs/guides/homelab-networking.md`
+  (28-line stub) into the comprehensive guide — no new filename.
+  T0 commit: PENDING (recorded at T1).
 - [ ] **T1** — Assembly (S1+S4): foundation + zero-trust HOW, linked.
 - [ ] **T2** — Honest appendix (S2+S3): marked claims + mesh-future plan.
 - [ ] **T3** — Skill (S5): author `design-cilium-policy`, decide
@@ -76,6 +80,23 @@ PLAN ONLY: no push/PR/merge without operator order.
   report + next step (review session in fresh context before PR).
 
 ## Log
+
+- **L2 (T0 reconcile, 2026-10-29, base `forgejo/main` @ `253f74d7`)**:
+  base-integrity PASS; ADRs 022/026/050/056/061/081/086 present;
+  `encryption.enabled:false` + `authentication.enabled:false` + SPIRE
+  SIGKILL-137 note verified in `cilium/base/helm-release.yaml:486-510`;
+  ADR-019 app-mTLS ban holds; Hubble redact block present (`:286-303`);
+  CCNP catalog = 8 files; `tests/network/zero-trust-smoke.sh` matrix
+  present (12 asserts); mesh-extension comparison table non-normative
+  (UNVERIFIED holds); Calico: sole repo hit is this doc (FICTION holds);
+  `design-cilium-policy` dangling confirmed (routed 4x in
+  `workload-decision-review/SKILL.md`, file absent);
+  `external-app-exposure`: zero hits (owed decision confirmed);
+  `docs/diagrams/` absent (T4 creates); `d2` NOT in `mise.toml`
+  (T4 must pin, secret-track precedent: `aqua:d2lang/d2 0.9.0`);
+  publishability deny-list = `docs/portfolio/content-spec.md` §2.1
+  (5 categories: IPs/CIDRs, hostnames/topology, versions, account IDs,
+  secret paths) — S6 guard for guide + diagrams.
 
 - **L1 (user verbatim, 2026-10-29)**: "ahora networking. cilium+gateway
   API es la core foundation, es adonde va el k8s networking moderno, y por

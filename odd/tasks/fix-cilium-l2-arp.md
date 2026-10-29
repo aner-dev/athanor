@@ -105,3 +105,6 @@ ADR-045 labels, read-only-FS /tmp, phantom secret). This doc tracks the hardened
   Fetch green at 253f74d7; all layers Ready; watchdog Job proves 5/5 VIPs truly ARP-dark
   in steady state (pre-existing beyond cold boot; agent healthy, frontends programmed,
   lease renewing) — reboot/agent-restart + ntfy token still pending (T6).
+- L11: pushed 940d643b; PR #199
+  (https://forgejo.athanor.local/forgejo_admin/athanor/pulls/199), no conflicts.
+  Back-ports the live fetch repair (URL + CCNP + tofu heredoc). Merge left to user.

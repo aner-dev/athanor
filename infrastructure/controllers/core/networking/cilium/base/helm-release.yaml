@@ -127,6 +127,14 @@ spec:
     # --- L2 announcements ---
     l2announcements:
       enabled: true
+      # Lease timings vs cold boot: the BPF L2 responder drops ARP while
+      # now - agent_liveness > leaseDuration (L2AnnouncementsMaxLiveness in
+      # the datapath config), and agent startup can exceed the 15s default
+      # (Longhorn mounts, k3s init). Renew/retry keep the classic 6:3:1
+      # ratio under the longer lease (30s < 5m, 10s < 30s).
+      leaseDuration: 5m
+      leaseRenewDeadline: 30s
+      leaseRetryPeriod: 10s
     l2NeighDiscovery:
       enabled: true
 

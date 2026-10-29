@@ -145,20 +145,20 @@ spec:
             container:
               network: ""
               docker_host: ""
-              # DNS for job containers (measured 2026-10-28 inside a live job
-              # container, ci-dns-blocky-ha E2): /etc/resolv.conf carries ONLY
-              # `nameserver 10.89.16.1` (pasta's embedded forwarder), which
-              # proxies to the HOST resolv.conf (Blocky .242 first, Quad9
-              # second). The `--dns` below does NOT appear there: pasta
-              # overrides it, so the flag is currently INERT — kept as intent
-              # and harmless, not as mechanism. The 2026-10-21 story (pasta
-              # gateway 169.254.1.1 prepending + NXDOMAIN) no longer matches
-              # what pasta renders; do not "fix" DNS here, fix the upstream
-              # it proxies to (Blocky HA, host resolv.conf — see the runbook).
-              # This is the Blocky resolver Service of this host, not a cluster
-              # ClusterIP: it cannot be derived from a manifest, and it is the
-              # single documented exception to S3.
-              options: "--dns=192.168.100.242"
+              # DNS for job containers (measured 2026-10-29, odd/tasks/ci-fetch-race.md L10-L16):
+              # netavark does NOT render this flag in the container resolv.conf
+              # (single aardvark gateway only), but aardvark USES it as its
+              # upstream, bypassing the host file entirely. Point it at the
+              # Blocky ClusterIP (10.43.174.174): reachable from host, pods
+              # and podman bridges alike (A/B/C matrix 2026-10-29: no-flag and
+              # ClusterIP-flag resolve instantly, .242-flag times out). Do NOT
+              # point it at the .242 LB IP: its host-local INPUT short-circuits
+              # Cilium eBPF LB translation for bridge sources (refused) while
+              # node/pod sources work — that asymmetry killed fetches for 15
+              # attempts. ClusterIP is stable for the Service lifetime; if the
+              # blocky Service is ever recreated with a new ClusterIP, re-pin
+              # here (same coupling class as the runner image digests below).
+              options: "--dns=10.43.174.174"
 
 
             cache:

@@ -70,8 +70,11 @@ PLAN ONLY: no push/PR/merge without operator order.
   forgejo/main --all` PASS (ancestry + tree-drift, head 1 ahead / 0
   behind). Target file: expand `docs/guides/homelab-networking.md`
   (28-line stub) into the comprehensive guide — no new filename.
-  T0 commit: PENDING (recorded at T1).
-- [ ] **T1** — Assembly (S1+S4): foundation + zero-trust HOW, linked.
+  T0 commit: `3bed0c9c`.
+- [x] **T1** — Assembly (S1+S4): foundation + zero-trust HOW, linked.
+  Scout `mvtvciw5-1-d1b0` (G1-G8) + 2 inline spot-checks; guide written
+  inline (single file, no writer trigger). Deny self-scan clean
+  (one `/29` historical literal removed). T1 commit: PENDING.
 - [ ] **T2** — Honest appendix (S2+S3): marked claims + mesh-future plan.
 - [ ] **T3** — Skill (S5): author `design-cilium-policy`, decide
   `external-app-exposure`.

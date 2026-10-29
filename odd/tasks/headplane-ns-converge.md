@@ -78,6 +78,29 @@ verifier (RDD off, change is YAML-only, differential render proves it).
 - L3 — API-key finding: operator-minted `headscale-sample-api-key` lives in
   `headscale-system`; cross-ns mount impossible → S3 dedicated Vault-backed key,
   not a copy mechanism (no precedent, no new dependency).
-- L4 — Route/size note: delegated-direct for the manifests unit (2 areas:
+- L4 — Route/size note (2026-10-29): delegated-direct for the manifests unit (2 areas:
   headplane app + headscale CNP lane); TDD disabled with source = this doc;
   worker runs offline only; live ceremony stays a named checkpoint.
+- L5 — Mint+converge ceremony (T3 operator checkpoint, NOT run by the worker):
+  1. mint: `headscale apikeys create` (long-lived dedicated key for headplane);
+  2. export: `HEADPLANE_API_KEY=<fresh key>` in the operator shell;
+  3. converge: `mise run bao:converge -- --rotate-external --rotate
+  k8s/headplane/headplane.api_key` (T2 contract entry declares
+  `generator: external:HEADPLANE_API_KEY`, `rotationClass: external`,
+  `rotationOwner: headscale`; the `--rotate-external` flag is the enforced
+  provider-first acknowledgement per contract §9);
+  4. audit: `mise run bao:audit --live` clean for the headplane scope;
+  5. Flux reconcile watch, live ESO sync + console health proof, old-ns remnants
+  removed (helm storage Secret + PVC in `headscale-system`, verify gone).
+- L6 — T1 verified parent-side (2026-10-29): spot diffs show only intended
+  ns/name/key/URL changes (incl. worker's required cross-ns FQDN fix
+  `headscale.headscale-system:8080`); `validate-kustomize.sh` PASS 163/0;
+  `validate-kubeconform.sh` 1437 valid / 0 invalid (10 fewer resources vs the
+  headscale-access worktree = that branch's T0–T2 manifests, not a loss);
+  `check-base-integrity.sh` PASS (1 ahead, 0 behind). Audit differential:
+  main's 3 headplane errors GONE (manifest now matches the contract path with
+  a mount-relative key); remaining 2 errors point exactly at the missing
+  contract declaration (`property-declared` + `target-keys` for `api_key`) +
+  the allowlist `missing-manifest` entry now silent-stale. Both are the T3
+  human lane (sensitive-path policy blocks agent edits to contract.yaml).
+  Worker scratch `/tmp/gpnZWeYy` removed by parent (recreated: it is $TMPDIR).

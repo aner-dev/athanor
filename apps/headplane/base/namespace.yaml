@@ -1,0 +1,14 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: headplane
+  labels:
+    athanor.io/network-zone: "infra"
+    # No athanor.io/gateway label: the internal-gateway selects
+    # allowedRoutes.namespaces from: All (verified in
+    # infrastructure/controllers/core/networking/cilium/base/networking/gateways/internal/gateway-internal.yaml),
+    # so the headscale-system mold's external-gateway label is not needed here.
+    pod-security.kubernetes.io/enforce: "baseline"
+    pod-security.kubernetes.io/enforce-version: "latest"
+    pod-security.kubernetes.io/warn: "baseline"
+    pod-security.kubernetes.io/warn-version: "latest"

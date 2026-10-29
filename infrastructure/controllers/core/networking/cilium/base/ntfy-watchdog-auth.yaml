@@ -1,0 +1,41 @@
+apiVersion: v1
+kind: Secret
+metadata:
+    name: ntfy-watchdog-auth
+    namespace: kube-system
+type: Opaque
+stringData:
+    NTFY_TOKEN: ENC[AES256_GCM,data:rwVswbRrh2OP6yrEgCXCu/2G5QfgYX3IMnf8rYD6IZM=,iv:m8hdZ+gsq7gat6i2yf4IrNwkqeIPzV1JCCWbiFAbm58=,tag:93jFNXmglMWOOHod0kJ6wA==,type:str]
+sops:
+    age:
+        - recipient: age1q7jd7racnk2j9jpktgkvlvgyz2mdll424dd0prlzzc65q97lzsvqv9q74l
+          enc: |
+            -----BEGIN AGE ENCRYPTED FILE-----
+            YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSBMUS9pTEtvZnRzeTZIRndS
+            dXRDYy9TMENnaU9YUVM3NHdMUDhlcHVRM1hjCnVrQmlQMHpzeGU0YXUwazBXMGFZ
+            bmcrK0NFR0hPR21UUXVvYXNvY1EzRzgKLS0tIFBXZHhEbWp4d1dMbFlnbFVYeXNx
+            UDlabGF4VmpJYkVKQXBOOUtVa2dPd1kKLoJ/aACw8Cw2mFL7SaSJv7PqxVtSPn39
+            MVi6JjbYb9dyHIco0sF7pxZGMl6FGOHAjY0UsrwQmhuHOVjdfE6E9w==
+            -----END AGE ENCRYPTED FILE-----
+        - recipient: age1mcrulh7q9sgx8kpp8fqv8ktmgarffp8rmre4t5f3cck7at29evnsskat65
+          enc: |
+            -----BEGIN AGE ENCRYPTED FILE-----
+            YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSBLbEppenlPVXBuRmQ1N21p
+            NllQbi95c1dUbzlFamRLMDZEYjdBa0x4TG5rCkVIbWtIN1BOUGttUVZ1RXhFK0ZK
+            aXFOZ0lqdHZ5ZGtDY0FvbE05cmgzZkkKLS0tIDVvWmlLNE5OTnFzSXlHYzM0Y05x
+            KzF6T213WjlCYXNZRjNWS3A0RllmM0kKAaeQzP11Grplsiuu4H2UaXtBKrgAQw6W
+            thYQKYpjg2n0HNp6Uj7ZMSoEwti84oqS6UkvyTLYaM5K2dRmaNgd/w==
+            -----END AGE ENCRYPTED FILE-----
+        - recipient: age1awc8zzu0u554z632ksf5cynrgtd2xhndagv7jzvlq4xv9nnxfucqw97j22
+          enc: |
+            -----BEGIN AGE ENCRYPTED FILE-----
+            YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSBjZGhlTmdqYnEvOUk2OFZ3
+            M2VNaEx2eTBqNEVJTU1OK2hJWXc4MnR5MmhFCks5ZG8vQ2lsTHRjS04weGJmRlZW
+            UzFnNDYxOUhjRStKOGtCSnN3T2I1WlEKLS0tIEhUdG5vZ1AyVDExc2FORWthMjRL
+            STJIb1dBVEppRVFhbkRPNGd5eEYwNlEKrWAh6jFucwilMwDrkCZj5IpcosOLrd12
+            ghc/j5UBBvz/R1bZf+IWsP0Z/JTtg6TZZZ8x1lPGMCAgg76c5GpOmg==
+            -----END AGE ENCRYPTED FILE-----
+    lastmodified: "2026-10-29T18:30:49Z"
+    mac: ENC[AES256_GCM,data:dMtOSSYi3ykqzV5NCu7N3EJGLrlYVnfurckKh9vSYohJ4BpIwcVhRIJuuh0TBdRSDibPzkO0Nkyg5+eK9J/N8Ef6E0jfwUzBQ466dhP01em5ayipD+bFjdOV+JwEGLDffzOYfCjDLK4htntId2KvthKYGsX+3DlFI9F8nKYIRvs=,iv:l1IXRLhB4/8ywkquvA3dyyBXQrVYZ2rBdY6MTuFBgc4=,tag:B3JyRwJUyT72F0WVsCtMWA==,type:str]
+    encrypted_regex: ^(data|stringData)$
+    version: 3.12.2

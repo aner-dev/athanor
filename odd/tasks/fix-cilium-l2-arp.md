@@ -68,9 +68,11 @@ ADR-045 labels, read-only-FS /tmp, phantom secret). This doc tracks the hardened
   (verified live 2026-10-29: ships `/usr/sbin/arping`, `/usr/bin/{curl,jq,python3}`;
   amd64 `sha256:147f2c4cb0aa7a741151bce2bfef71d9e1a04631636e24665ee2a5ed799feb47`);
   script travels with its CronJob via `configMapGenerator` (`scripts/arp-watchdog.sh` copy
-  removed); RBAC is read-only list on services+gateways; ntfy topic `athanor-ci`
-  (house CI topic) via in-cluster service; `automountServiceAccountToken: true` REQUIRED for
-  discovery (documented deviation from default-false).
+  removed); RBAC is read-only list on services+gateways; ntfy topic `athanor-flux`
+  (house Flux-alerts topic — the provisioned token is scoped to publish there,
+  verified 200; `athanor-ci`/`flux-alerts` return 403 for it) via in-cluster
+  service; `automountServiceAccountToken: true` REQUIRED for discovery
+  (documented deviation from default-false).
 - L5 (evidence): T-states below flip only on observed checks; commits recorded in T4.
 - L6 (2026-10-29 validation, committed slice @92cfb23b): shellcheck clean; bash -n
   OK; --help exit 0 / --bogus exit 2; kustomize build base+production OK
@@ -108,3 +110,12 @@ ADR-045 labels, read-only-FS /tmp, phantom secret). This doc tracks the hardened
 - L11: pushed 940d643b; PR #199
   (https://forgejo.athanor.local/forgejo_admin/athanor/pulls/199), no conflicts.
   Back-ports the live fetch repair (URL + CCNP + tofu heredoc). Merge left to user.
+- L12 (watchdog hardening #2 + ntfy, 2026-10-29): verify Jobs proved the original
+  non-root CronJob could never arping ("socket: Operation not permitted" — this
+  runtime does not honor NET_RAW for uid 65534, with or without privilege
+  escalation); pod now runs as root with NET_RAW only (documented deviation),
+  arping stderr is surfaced on failure so tool errors never masquerade as L2
+  silence. ntfy topic is `athanor-flux` (token scoped there, verified 200;
+  `athanor-ci`/`flux-alerts` -> 403): new SOPS Secret ntfy-watchdog-auth in
+  kube-system + NTFY_TOKEN env. verify9: push 200, detection correct — 5/5 VIPs
+  genuinely ARP-dark in steady state (true positive, red Job is the signal).

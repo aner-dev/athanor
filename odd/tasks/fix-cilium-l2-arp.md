@@ -83,3 +83,6 @@ ADR-045 labels, read-only-FS /tmp, phantom secret). This doc tracks the hardened
   script+CR form one runtime contract unsplittable without breaking it.
   No push, no PR (user decision). NOT live-validated: no LAN ARP run, no k3d
   (no cluster-lifecycle authorization); post-merge reboot test stays operator-owned.
+- L7: pushed 2026-10-29 to forgejo (u=forgejo/fix/cilium-L2-ARP); PR #196
+  (https://forgejo.athanor.local/forgejo_admin/athanor/pulls/196), no conflicts.
+  Merge left to the user per repo policy.

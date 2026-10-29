@@ -5,8 +5,13 @@ resources:
   - repository-oci.yaml
   - helm-release.yaml
   - namespace.yaml
+  - arp-watchdog-cronjob.yaml
   - networking
   - observability
+
+# The watchdog script travels with its CronJob: one ConfigMap, generated from
+# the file the offline checks (shellcheck, bash -n) exercise, mounted
+# read-only at /etc/arp-watchdog. The file is the single source.
 
 # --- Global Label Inheritance ---
 labels:
@@ -22,3 +27,10 @@ labels:
       athanor.io/criticality: "tier-1"
       athanor.io/owner: "aner"
       athanor.io/network-zone: "infra"
+
+configMapGenerator:
+  - name: arp-watchdog-script
+    files:
+      - arp-watchdog.sh
+    options:
+      disableNameSuffixHash: true

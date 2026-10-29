@@ -1,0 +1,130 @@
+# arp-watchdog — synthetic ARP probe for the Cilium L2 announcer.
+#
+# Design notes (deviations from the least-privilege default are intentional):
+# - hostNetwork: true is REQUIRED: ARP must leave via eth0. A pod-netns probe
+#   can never reach the LAN segment the VIPs live on.
+# - dnsPolicy ClusterFirstWithHostNet pairs with hostNetwork so the in-cluster
+#   ntfy service name still resolves.
+# - automountServiceAccountToken: true is REQUIRED: the script discovers VIPs
+#   from the K8s API (Services with athanor.io/l2-announced=true + Gateway
+#   statuses) instead of trusting a hardcoded list that rots when LB-IPAM
+#   reassigns pool addresses. The bound ClusterRole is read-only list on
+#   services + gateways: no secret access, no writes.
+# - No resource-level labels: ADR-045, the kustomization owns them.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: arp-watchdog
+  namespace: kube-system
+spec:
+  schedule: "*/5 * * * *"
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 120
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      activeDeadlineSeconds: 120
+      template:
+        spec:
+          serviceAccountName: arp-watchdog
+          # Discovery needs the API; the token is read-only and the bound
+          # ClusterRole grants list on services/gateways only.
+          automountServiceAccountToken: true
+          restartPolicy: Never
+          hostNetwork: true
+          dnsPolicy: ClusterFirstWithHostNet
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65534
+            runAsGroup: 65534
+            fsGroup: 65534
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: arp-watchdog
+              # Pinned by digest (immutable); the tag is cosmetic. No stable
+              # version tags exist upstream, so re-pin to move. Verified
+              # 2026-10-29 to ship /usr/sbin/arping (iputils), curl and jq.
+              # Index digest (multi-arch); amd64 manifest:
+              # sha256:147f2c4cb0aa7a741151bce2bfef71d9e1a04631636e24665ee2a5ed799feb47
+              image: docker.io/nicolaka/netshoot@sha256:b09d9b21381f47a79b3cbcb30da25266dc17186ea00ae65e99fdc51396f48e70
+              imagePullPolicy: IfNotPresent
+              args: ["/etc/arp-watchdog/arp-watchdog.sh"]
+              env:
+                - name: INTERFACE
+                  value: "eth0"
+                # In-cluster ntfy: the push leg (pod -> ClusterIP) survives an
+                # L2 outage, but phone delivery rides the Gateway VIPs, so a
+                # total outage delays human notification until recovery. The
+                # Job staying red is the durable signal meanwhile.
+                - name: NTFY_URL
+                  value: "http://ntfy.ntfy.svc.cluster.local:8080/athanor-ci"
+              resources:
+                requests:
+                  cpu: 10m
+                  memory: 32Mi
+                limits:
+                  cpu: 100m
+                  memory: 64Mi
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                runAsNonRoot: true
+                runAsUser: 65534
+                runAsGroup: 65534
+                capabilities:
+                  drop:
+                    - ALL
+                  add:
+                    - NET_RAW # arping crafts ARP frames
+              volumeMounts:
+                - name: script
+                  mountPath: /etc/arp-watchdog
+                  readOnly: true
+                - name: tmp
+                  mountPath: /tmp
+          volumes:
+            - name: script
+              configMap:
+                # Generated from ./arp-watchdog.sh via configMapGenerator
+                # (disableNameSuffixHash); the file is the single source.
+                name: arp-watchdog-script
+                defaultMode: 0555
+            - name: tmp
+              emptyDir: {}
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: arp-watchdog
+  namespace: kube-system
+---
+# Read-only discovery for the watchdog: list Services carrying
+# athanor.io/l2-announced=true plus Gateway statuses, across namespaces.
+# No get on individual objects beyond listing, no secrets, no writes.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: arp-watchdog-discovery
+rules:
+  - apiGroups: [""]
+    resources: ["services"]
+    verbs: ["list"]
+  - apiGroups: ["gateway.networking.k8s.io"]
+    resources: ["gateways"]
+    verbs: ["list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: arp-watchdog-discovery
+subjects:
+  - kind: ServiceAccount
+    name: arp-watchdog
+    namespace: kube-system
+roleRef:
+  kind: ClusterRole
+  name: arp-watchdog-discovery
+  apiGroup: rbac.authorization.k8s.io

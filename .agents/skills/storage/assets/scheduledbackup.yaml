@@ -1,0 +1,14 @@
+# ScheduledBackup baseline (HOW mold; WHAT: guide §5.3 WHEN table, §5.6 stagger).
+# Norm: 10:00 daily (`0 0 10 * * *`), after Longhorn night jobs, before Velero 11:00.
+# Pre-existing 02:00 schedules migrate at execution time after live verification, never silently.
+# Precedent: apps/linkding/base/storage/backup-pg.yaml (02:00, migrating to this norm).
+apiVersion: postgresql.cnpg.io/v1
+kind: ScheduledBackup
+metadata:
+  name: <app>-db-daily-backup
+  namespace: <app>
+spec:
+  immediate: true # take a backup immediately upon creation
+  schedule: "0 0 10 * * *"
+  cluster:
+    name: <cluster-name>

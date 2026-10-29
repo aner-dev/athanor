@@ -1,0 +1,106 @@
+---
+name: storage
+description: >
+  Trigger: storage class choice, PVC sizing, CNPG vs sqlite decision,
+  backup lane (Barman/Velero/Longhorn), VolumeSnapshotClass selection,
+  Longhorn RecurringJob authoring, longhorn-postgres migration, minimal-DB
+  backup floor, PVC lifecycle gates. Split-HOW owner for storage authoring;
+  WHAT lives in docs/guides/storage-management.md (never duplicated here).
+  Referenced from workload-decision-review triage Q0-Q2.
+license: Apache-2.0
+---
+
+# Storage
+
+Scope: homelab repo only. HOW-only skill: this file authors manifests;
+WHAT (rules, matrices, decision tree) lives in
+`docs/guides/storage-management.md` and is referenced, never restated.
+No secret MATERIAL anywhere (contract FORMA only: secret names + key names,
+never values). No push/PR/merge without an explicit order.
+
+## Authority order
+
+ADRs → `docs/guides/storage-management.md` → conventions → this skill.
+Class names only from
+`infrastructure/crds/system/storage-classes/storage-classes.yaml`
+(never bare names, never invented). Guide section links below are
+normative; this skill only shows how to write the YAML.
+
+## HOW pieces (one per guide gap; guide owns the rule)
+
+1. **Sizing** (guide §5.1): start from the closest precedent
+   (atuin `2Gi` minimal / linkding `5Gi+3Gi` WAL / forgejo `60Gi+20Gi` WAL /
+   headscale `5Gi` sqlite), adjust for measured data + retention window,
+   record the precedent name in the verdict. Expansion allowed
+   (`allowVolumeExpansion: true` on all Longhorn classes); shrinking is not.
+2. **CNPG-vs-sqlite matrix HOW** (guide §5.2): CNPG → full `Cluster`
+   baseline per `assets/cnpg-backup-stanza.yaml` (storage + walStorage on
+   `longhorn-postgres` + backup stanza). Sqlite → single PVC on
+   `longhorn-strict-local` + WAL-safe `.backup` copies, never live `tar`.
+   Cache/queue → `longhorn-media-xfs` / `longhorn-distributed`, snapshots
+   only. Ephemeral → `local-path-delete` (default) or `local-path-retain`.
+3. **Ownership arbiter SPLIT + 5-lane WHEN** (guide §5.3): Velero owns
+   transient CSI snapshots only (data-movement path); Longhorn owns
+   persistent/ops VSS; Barman is the ONLY Postgres plane; Velero+Kopia owns
+   file offsite. Apply the WHEN table: Barman continuous+scheduled →
+   `s3://athanor-backups/<app>/`; Velero file offsite 11:00 norm TTL 30d;
+   Longhorn daily snapshot `0 3 * * *` retain 7; weekly S3 `0 4 * * 0`
+   retain 4; pre-upgrade on demand. Never back up a byte twice (ADR-082).
+4. **VSC selection** (guide §5.4): exactly two classes —
+   `longhorn-snap` (local, pre-upgrade/rollback, Velero transient path) vs
+   `longhorn-bak` (ships deltas to S3, deleting the VS prunes S3 blocks).
+   Never `bak` for the Velero durable copy (Velero owns its transient
+   snapshots). `longhorn-snapshot-vsc` does not exist — grep before
+   authoring. Baseline: `assets/volumesnapshot.yaml`.
+5. **longhorn-postgres migration HOW** (guide §5.8): PVCs are immutable —
+   no in-place class change. Verify latest restorable Barman backup (§3
+   pre-window proof) → provision replacement on `longhorn-postgres` in a
+   staging namespace/overlay → Barman PITR recovery stanza into the new
+   volumes → verify via consumer path → cut over → delete old PVC/PV only
+   after nothing binds them. `existingClaim`-first (ADR-098 D3); never
+   assume rollback rebinds (D5). Live drift (3 clusters still on
+   `longhorn-strict-local`) resolves via the owning ADR (T3), not here.
+6. **Minimal-DB backup floor** (guide §5.5): every CNPG Cluster ships the
+   `assets/cnpg-backup-stanza.yaml` stanza (`retentionPolicy: "30d"`,
+   destination + endpoint + credentials; compression/WAL tuning optional).
+   A Cluster without `barmanObjectStore` does not merge.
+   `ScheduledBackup` baseline: `assets/scheduledbackup.yaml`
+   (10:00 stagger norm; pre-existing `02:00` migrates at execution time
+   after live verification, never silently).
+7. **Lifecycle-gate ownership** (guide §3, ADR-098): any change touching a
+   helm-managed PVC runs `docs/conventions/storage-pvc-lifecycle.md`
+   pre-change gates (resource-set diff, `keep` audit, ownership map,
+   pre-window proof), watches the first reconcile, confirms the live
+   binding. No `keep`, no data guarantee. Paste the evidence into the PR.
+8. **Class decision tree HOW** (guide §5.7): walk the tree top-down
+   (Q0 stateless → Q1 CNPG → Q2 shared → reconstructible → media →
+   `longhorn-strict-local` fallback), then author with the asset matching
+   the leaf. Sizes via piece 1; backup vehicle paired via piece 3, decided
+   together — never emit storage without a backup verdict.
+
+## Assets (baselines, repo defaults filled; secret names are refs only)
+
+| Asset | Use |
+|---|---|
+| `assets/cnpg-backup-stanza.yaml` | Minimal CNPG Cluster: `longhorn-postgres` storage+WAL, Barman floor stanza |
+| `assets/scheduledbackup.yaml` | `ScheduledBackup` daily base backup (10:00 stagger norm) |
+| `assets/volumesnapshot.yaml` | On-demand `VolumeSnapshot` on `longhorn-snap` + VSC selection note |
+| `assets/recurringjob.yaml` | Daily snapshot + weekly S3 `RecurringJob` pair (per-app group, `longhorn-system`) |
+| `assets/velero-schedule.yaml` | **TARGET-STATE** — Velero Schedule mold; live manifests land in T4b, do not apply from skill |
+| `assets/velero-bsl.yaml` | **TARGET-STATE** — Velero BSL mold (RustFS, Kopia); live manifests land in T4b, do not apply from skill |
+
+Conventions: per-app RecurringJob group (never `default`), jobs in
+`longhorn-system` via a pin-free overlay (guide §5.6 +
+`docs/conventions/longhorn-recurring-jobs.md`); Longhorn S3 needs no
+per-job wiring (cluster `defaultBackupStore`); Velero excludes CNPG data
+(volumePolicies match on the `longhorn-postgres` class name).
+
+## References (norms, never duplicated)
+
+- WHAT: `docs/guides/storage-management.md` (§5.1–§5.8)
+- Procedure: `docs/conventions/storage-pvc-lifecycle.md`
+- Schedules: `docs/conventions/longhorn-recurring-jobs.md`
+- Snippet convention: `docs/conventions/skill-snippet-assets.md`
+- Live precedents: `apps/linkding/base/storage/` (backup stanza,
+  ScheduledBackup), `apps/atuin/base/storage/cluster-postgresql.yaml`
+  (floor), `apps/headscale/storage/` (RecurringJob overlay mold)

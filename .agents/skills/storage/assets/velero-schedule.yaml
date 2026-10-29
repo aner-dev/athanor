@@ -1,0 +1,29 @@
+# TARGET-STATE — Velero Schedule mold. DO NOT APPLY FROM SKILL.
+# Live manifests land in T4b (odd/tasks/velero-backup-track.md); this file is the
+# authoring target so file-backup authors aim at the same place (guide §6).
+# WHAT: guide §5.3 (CNPG excluded — Barman owns DB data; Velero takes objects +
+# owned file PVCs only), §5.6 stagger (11:00 norm, after Barman; TTL 30d).
+# Mover: Kopia (uploaderType: kopia per ADR-082). Destination: RustFS BSL
+# s3://athanor-backups/<app>/velero/ (see assets/velero-bsl.yaml).
+apiVersion: velero.io/v1
+kind: Schedule
+metadata:
+  name: <app>-daily-file-offsite
+  namespace: velero
+spec:
+  schedule: "0 11 * * *"
+  template:
+    ttl: 720h # 30d
+    includedNamespaces:
+      - <app>
+    # CNPG data stays out: Barman owns it. Exclusion is enforced via
+    # volumePolicies matching the longhorn-postgres class name (guide §5.3)
+    # plus explicit resource excludes here as a belt:
+    excludedResources:
+      - clusters.postgresql.cnpg.io
+      - scheduledbackups.postgresql.cnpg.io
+    snapshotVolumes: true # transient CSI snapshots only (data-movement path)
+    defaultVolumesToFsBackup: true
+    storageLocation: default
+    volumeSnapshotLocations:
+      - default

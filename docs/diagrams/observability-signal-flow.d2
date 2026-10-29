@@ -1,0 +1,65 @@
+# End-to-end 3-signal observability flow (live 2026-10-26, soak-gated VT)
+# Sources: apps/observability/{otel-collector,victorialogs,victoriatraces,grafana}/base
+# Related: docs/guides/observability-stack.md:61-85 (metrics-only mermaid this closes)
+
+direction: right
+
+app_stdout: "app pods\nstdout" {
+  shape: cylinder
+}
+filelog: "otel-collector\nDaemonSet agent\nfilelog receiver" {
+  shape: rectangle
+}
+vl: "VictoriaLogs\n:9428\n7d / 10Gi" {
+  shape: cylinder
+}
+
+sdk: "app SDK\nOTLP emitters\n(opt-in)" {
+  shape: rectangle
+}
+sampler: "10% head\nsampler" {
+  shape: diamond
+}
+vt: "VictoriaTraces\n:10428\n7d + 10GiB" {
+  shape: cylinder
+}
+
+scrape: "scrape targets\nVMServiceScrape\n/pod / node" {
+  shape: rectangle
+}
+vmagent: "vmagent\nstateful 2Gi queue" {
+  shape: rectangle
+}
+vmsingle: "VMSingle\n20Gi / 3M" {
+  shape: cylinder
+}
+
+vmalert: "vmalert\n7 self-rules" {
+  shape: rectangle
+}
+vmam: "VMAlertmanager" {
+  shape: rectangle
+}
+ntfy: "ntfy\ncritical/system/services" {
+  shape: rectangle
+}
+
+grafana: "Grafana\nVM + VL + VT-Jaeger\n+ VT-Tempo trial" {
+  shape: rectangle
+}
+
+app_stdout -> filelog: "/var/log/pods"
+filelog -> vl: "otlphttp"
+vl -> grafana: "VL datasource"
+
+sdk -> sampler: ":4317/:4318"
+sampler -> vt: "kept spans"
+vt -> grafana: "Jaeger primary"
+
+scrape -> vmagent: "pull 30s"
+vmagent -> vmsingle: "remoteWrite"
+vmsingle -> vmalert: "query 20s"
+vmalert -> vmam: "notify"
+vmam -> ntfy: "webhook"
+
+vmsingle -> grafana: "default datasource"

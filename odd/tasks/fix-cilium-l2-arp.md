@@ -86,3 +86,11 @@ ADR-045 labels, read-only-FS /tmp, phantom secret). This doc tracks the hardened
 - L7: pushed 2026-10-29 to forgejo (u=forgejo/fix/cilium-L2-ARP); PR #196
   (https://forgejo.athanor.local/forgejo_admin/athanor/pulls/196), no conflicts.
   Merge left to the user per repo policy.
+- L8 (post-merge hotfix, unpushed): Flux layer-02 rejected the generated ConfigMap
+  (no namespace; server-side apply fails). Fix = entry-level
+  `namespace: kube-system` on the configMapGenerator entry (NOT under `options`,
+  which has no such field — verified by build). No kustomization-level namespace
+  (would retarget HelmRelease + all base resources).
+- L9: pushed hotfix 7c86ef6e; PR #198
+  (https://forgejo.athanor.local/forgejo_admin/athanor/pulls/198), no conflicts.
+  Delta vs main at open: 2 files, +6 (kustomization +1, doc +5). Merge left to user.

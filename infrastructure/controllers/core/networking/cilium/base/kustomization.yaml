@@ -30,6 +30,7 @@ labels:
 
 configMapGenerator:
   - name: arp-watchdog-script
+    namespace: kube-system
     files:
       - arp-watchdog.sh
     options:

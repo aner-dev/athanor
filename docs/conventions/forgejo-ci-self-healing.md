@@ -134,24 +134,11 @@ CI on a starved runner is an infra finding, never a code bug.
 
 ## 10. Quad9-poison: why a Blocky blip is a ~1 s death (ci-dns-blocky-ha)
 
-- Chain (measured 2026-10-28 inside a live job container): job resolv.conf
-  = ONLY `nameserver 10.89.16.1` (pasta forwarder) → host resolv.conf
-  (`Blocky .242` first, `Quad9 9.9.9.9` second). `--dns=` in runner
-  container.options is INERT under current pasta (does not appear).
-- Quad9 answers NXDOMAIN for `*.athanor.local` (measured, empty reply).
-  NXDOMAIN is definitive: glibc never fails over past it.
-- So ANY Blocky unavailability (single-replica restart, rollout, LB
-  handover — Blocky ran 1 replica) fails over to Quad9, which NXDOMAINs
-  the internal name, and the runner's pre-step fetch dies in ~1 s.
-  The workflow retry cannot cover this (steps never execute).
-- Durable fix (ADR-102, in-repo): Blocky 2 replicas + PDB.
-- Operator action (host file, NOT repo, NOT done by agents): decide on
-  `nameserver 9.9.9.9` in host `/etc/resolv.conf`. Removing it leaves
-  Blocky (which forwards externals itself) as the only resolver: internal
-  names survive every non-total Blocky state, at the cost of host external
-  DNS depending on Blocky alone. Keeping it keeps host external fallback
-  but preserves the poison path for jobs. Record the decision here when
-  taken.
+- Chain, corrected 2026-10-29 (ci-fetch-race L10–L17; supersedes the pasta story above): job resolv.conf = ONLY the aardvark gateway. The `--dns=` in runner container.options does NOT appear there — but aardvark USES it as its upstream, bypassing the host file entirely (A/B/C matrix: no-flag resolves, ClusterIP-flag resolves in 0.3 s, `.242`-flag times out). And `.242` itself refuses bridge sources (host-local /32 on eth0 misses Cilium eBPF LB translation; node/pod sources translate fine) while the Blocky ClusterIP (10.43.174.174) answers from host, pods and bridges alike. Node digs succeed while jobs die — test from a bridge container, never from the node.
+- Durable fix (in-repo): runner `--dns` → Blocky ClusterIP (commit `cad38758` on `fix/ci-fetch-race`, PR pending); Blocky 2 replicas + PDB (ADR-102, Flux drift noted: live is 1, repo says 2 — separate thread).
+- Operator action TAKEN 2026-10-29 (host file, NOT repo, human-executed): Quad9 line deleted from the static host `/etc/resolv.conf` (dhcpcd has `nohook resolv.conf`, so the file is hand-maintained; backup kept). Host verification green (internal → .241, externals resolve). Rollback: restore backup.
+- Known limitation (ci-fetch-race S5b, owned by this loop — don't redesign): the in-workflow `if: failure()` checkout retry fires but cannot save the job (later steps skip); only an attempt rerun (`fj-ex actions rerun --failed-only`) recovers. Sanctioned verification bar: ≥5 consecutive runs with zero fetch deaths.
+- Cold-reader (which layer?): fast NXDOMAIN = a poisoner answering (Quad9 era, pre-fix); slow timeout = nothing answering (bridge→LB path dead, post-fix parser); pre-step death (steps never run) = daemon/CoreDNS layer; checkout death = container/aardvark layer.
 
 ## Checklist
 

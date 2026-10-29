@@ -31,14 +31,15 @@ ADR-045 labels, read-only-FS /tmp, phantom secret). This doc tracks the hardened
 
 ## Tasks
 
-- T1 — S1 — route: inline — Lease values + ratio comment (renew < lease, retry < renew).
+- T1 — S1 — route: inline — Lease values + ratio comment (renew < lease, retry < renew). DONE (d5ebdeed).
 - T2 — S2,S4 — route: inline — CronJob rewrite (mounts, netshoot digest pin, RBAC, labels,
-  timeouts, ntfy env). Commit with T3 as one behavior unit.
+  timeouts, ntfy env). Commit with T3 as one behavior unit. DONE (92cfb23b).
 - T3 — S2,S3,S4 — route: inline — `arp-watchdog.sh` rewrite (API discovery, arping loop,
-  cooldown state on `/tmp` emptyDir, curl `--fail`, exit 2 on indeterminate). Same commit as T2.
+  cooldown state on `/tmp` emptyDir, curl `--fail`, exit 2 on indeterminate). Same commit as T2. DONE (92cfb23b).
 - T4 — S5,S6 — route: inline — TIL appendix; full validation
   (shellcheck, bash -n, `--help` smoke, kustomize base+production, kubeconform, kubelinter if
-  present, check-base-integrity, check-adr); record commit SHAs here.
+  present, check-base-integrity, check-adr); record commit SHAs here. DONE (evidence L6:
+  911ced6b tracking + d5ebdeed lease + 92cfb23b watchdog; all gates PASS on slice).
 - Sizing/route note: direct inline declared — prior session holds file:line evidence for all
   5 files (no mapping scout needed); ≤2 areas (cilium networking + colocated script);
   script↔CronJob share one runtime contract so a single author avoids interface drift
@@ -71,3 +72,14 @@ ADR-045 labels, read-only-FS /tmp, phantom secret). This doc tracks the hardened
   (house CI topic) via in-cluster service; `automountServiceAccountToken: true` REQUIRED for
   discovery (documented deviation from default-false).
 - L5 (evidence): T-states below flip only on observed checks; commits recorded in T4.
+- L6 (2026-10-29 validation, committed slice @92cfb23b): shellcheck clean; bash -n
+  OK; --help exit 0 / --bogus exit 2; kustomize build base+production OK
+  (leaseDuration: 5m present; CronJob+ClusterRole+generated ConfigMap present;
+  ConfigMap body byte-identical to arp-watchdog.sh); kubeconform 4/4 valid;
+  kube-linter: only the 2 probe checks that every house batch CronJob trips
+  (ddns-updater identical; SIGNAL-only, probes meaningless for run-to-completion);
+  check-base-integrity PASS (3 ahead, 0 behind, no drift) on slice;
+  check-adr PASS on slice. Slice = 610 insertions / 3 commits: kept whole because
+  script+CR form one runtime contract unsplittable without breaking it.
+  No push, no PR (user decision). NOT live-validated: no LAN ARP run, no k3d
+  (no cluster-lifecycle authorization); post-merge reboot test stays operator-owned.

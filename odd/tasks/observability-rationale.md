@@ -76,8 +76,9 @@ its T1–T7). PLAN ONLY: no push/PR/merge without operator order.
   troubleshooting page, key-metrics/SLO catalog. DONE 2026-10-29:
   `docs/research/observability-demand-audit.md` + `docs/guides/no-telemetry.md`
   + `docs/guides/key-metrics-catalog.md` (commit `02034459`).
-- [ ] **T3** — Standard (S4): new-workload lanes + dashboard-as-code
-  decision + gap owners.
+- [x] **T3** — Standard (S4): new-workload lanes + dashboard-as-code
+  decision + gap owners. DONE 2026-10-29:
+  `docs/guides/new-workload-observability-standard.md` (commit `73663b6a`).
 - [ ] **T4** — Diagrams (S5): `.d2` + SVG pairs, render-verified.
 - [ ] **T5** — Close: full applicable checks (incl. VT verdict if due),
   L-entries, commit evidence, report + next step.

@@ -113,3 +113,14 @@ without operator order.
   cluster/CI. Next step: fresh-context review session, then PR on order.
   Risk: none (docs/diagrams/pointers only; no MATERIAL, no contracts,
   no delivery changes).
+- **L7 (post-close, 2026-10-29)**: operator ordered d2 pin + T3 sign-off.
+  Pin: `"aqua:d2lang/d2" = "0.9.0"` in `mise.toml` + hand-added lock
+  stanza (`527a8287`); `mise lock` run had been reverted first — it churned
+  unrelated entries (dropped `tools.age`, re-resolved kubectl range).
+  Sign-off: Audit shrunk per approval; Rotate/Adding decided by
+  orchestrator per delegation — rule: taxonomy/definitions defer to guide
+  pieces, point-of-use safety stays inline (Rotate keeps the additive
+  invariant + command preconditions, refusal + rollback untouched; Adding
+  keeps 4 steps byte-identical, coverage warning survives as one-liner).
+  Skill commit `c5102e07` (+8/−8 prose, zero command lines removed,
+  verified via diff). No push/PR/merge — awaiting order.

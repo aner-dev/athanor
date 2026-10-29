@@ -91,7 +91,7 @@ PLAN ONLY: no push/PR/merge without operator order.
   T4 commit: `39a72845`.
 - [x] **T5** — Close: checks below (L3); pointer fix (5 ellipsis →
   full paths, 41/41 resolve); README descriptions updated for the
-  rewritten guide; T5 commit: PENDING (SHA recorded post-commit).
+  rewritten guide; T5 commit: `71464f74`.
 
 ## Log
 

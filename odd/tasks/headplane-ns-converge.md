@@ -92,6 +92,15 @@ verifier (RDD off, change is YAML-only, differential render proves it).
   4. audit: `mise run bao:audit --live` clean for the headplane scope;
   5. Flux reconcile watch, live ESO sync + console health proof, old-ns remnants
   removed (helm storage Secret + PVC in `headscale-system`, verify gone).
+- L7 — T3 Vault lane CLOSED (2026-10-29, operator-run): contract `api_key`
+  entry + allowlist removal applied by human in this worktree; converge
+  `--rotate-external --rotate k8s/headplane/headplane.api_key` wrote
+  `api_key created len=87` (`preserved=32`, additive, nothing rotated);
+  offline audit 0 errors + 3 pre-existing allowlisted warnings; `audit --live`
+  0 errors 0 warnings. Leaked keys (`MRBt…`, `5ldoP…`) expired server-side
+  before the final mint; final key never entered chat/history. REMAINING:
+  post-merge reconcile lane (Flux watch, live ESO sync in ns `headplane`,
+  console health, old-ns remnants) — runs after this PR merges.
 - L6 — T1 verified parent-side (2026-10-29): spot diffs show only intended
   ns/name/key/URL changes (incl. worker's required cross-ns FQDN fix
   `headscale.headscale-system:8080`); `validate-kustomize.sh` PASS 163/0;

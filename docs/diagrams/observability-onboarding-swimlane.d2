@@ -1,0 +1,48 @@
+# New-workload onboarding swimlane (docs/guides/new-workload-observability-standard.md)
+# Lanes 1-12 as author / platform / decision steps
+
+direction: right
+
+author_app: "Author:\napp logs\nto stdout" {
+  shape: rectangle
+}
+platform_logs: "Platform:\nfilelog -> VL\nautomatic" {
+  shape: rectangle
+}
+author_metrics: "Author:\n/metrics + VMServiceScrape\nOR declare absence" {
+  shape: diamond
+}
+platform_metrics: "Platform:\nvmagent scrapes\n-> VMSingle" {
+  shape: rectangle
+}
+author_traces: "Author:\nSDK opt-in?\n10% / override" {
+  shape: diamond
+}
+platform_traces: "Platform:\nOTLP -> VT" {
+  shape: rectangle
+}
+author_policy: "Author:\nCNP lanes +\nPSS restricted +\nprobes" {
+  shape: rectangle
+}
+author_dash: "Author:\ndashboard\nOR no-dashboard\nreason in README" {
+  shape: diamond
+}
+platform_dash: "Platform:\nPhase-C\nfile-provisioned" {
+  shape: rectangle
+}
+done: "Observable" {
+  shape: oval
+}
+
+author_app -> platform_logs
+platform_logs -> author_metrics
+author_metrics -> platform_metrics: "present"
+author_metrics -> author_traces: "absent (declared)"
+platform_metrics -> author_traces
+author_traces -> platform_traces: "SDK emits"
+author_traces -> author_policy: "no SDK (by design)"
+platform_traces -> author_policy
+author_policy -> author_dash
+author_dash -> platform_dash: "dashboard"
+author_dash -> done: "reason recorded"
+platform_dash -> done

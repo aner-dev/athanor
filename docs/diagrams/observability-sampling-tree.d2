@@ -1,0 +1,34 @@
+# Sampling decision tree (convention S3; collector helm-release.yaml:156-161)
+# 10% head default, per-workload override, gateway stays a scope-proposal
+
+direction: down
+
+start: "New trace starts\nin app SDK" {
+  shape: oval
+}
+q_traffic: "Low-traffic workload?\n(cronjob, admin UI,\ndebug session)" {
+  shape: diamond
+}
+override: "Per-workload SDK\nsampler override\n(up to 100%),\nnote in README" {
+  shape: rectangle
+}
+default10: "10% probabilistic\nhead sampler" {
+  shape: rectangle
+}
+q_tail: "Need tail-based\ndecision\n(see whole trace)?" {
+  shape: diamond
+}
+gateway: "Scope-proposal:\ncentral gateway\nwith evidence\n(NOT default)" {
+  shape: rectangle
+}
+vt: "VictoriaTraces\n10GiB cap" {
+  shape: cylinder
+}
+
+start -> q_traffic
+q_traffic -> override: "yes"
+q_traffic -> default10: "no"
+override -> vt
+default10 -> q_tail
+q_tail -> gateway: "yes"
+q_tail -> vt: "no (head suffices)"

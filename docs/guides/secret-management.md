@@ -2,8 +2,7 @@
 
 **Status:** Accepted assembly (S1). Links, doesn't rewrite: doctrine lives where
 it already lives; this page routes.
-**Covers ODD S1.** T2 pieces land separately (links below stay red until then —
-expected).
+**Covers ODD S1.** T2 pieces have landed (S2a–e, same branch); links below are live.
 
 ## Which standard a new workload follows
 
@@ -71,7 +70,7 @@ Operator HOW: [bao-operator skill](../../.agents/skills/bao-operator/SKILL.md)
   `bash scripts/validate-secrets-contract.sh` (contract ↔ live mount ↔
   manifests).
 
-## T2 pieces (land separately — links red until then, expected)
+## T2 pieces (landed in-branch — links live)
 
 - [SOPS implementation manual](sops-implementation-manual.md) (S2a)
 - [New-workload worked example](secret-worked-example.md) (S2b)

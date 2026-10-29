@@ -66,7 +66,7 @@ appendix (T2), not here.
 
 | Fact | Evidence |
 |---|---|
-| Two Envoy-backed Gateways, `internal` + `external`, both in `kube-system` | `.../gateways/internal/gateway-internal.yaml:2-13`, `.../gateways/external/gateway-external.yaml:2-13` |
+| Two Envoy-backed Gateways, `internal` + `external`, both in `kube-system` | `infrastructure/controllers/core/networking/cilium/base/networking/gateways/internal/gateway-internal.yaml:2-13`, `infrastructure/controllers/core/networking/cilium/base/networking/gateways/external/gateway-external.yaml:2-13` |
 | Internal listeners: HTTP 80, HTTPS 443 (terminate, per-zone wildcard), TCP 2222 (ssh), TCP 9444 (ntfy pure-L4 bypass) | `gateway-internal.yaml:17-62` |
 | External listeners: HTTP 80 + HTTPS 443, strict namespace selector | `gateway-external.yaml:18-45` |
 | GatewayClasses `cilium-internal` / `cilium-external` with config refs; both configs are `type: LoadBalancer` | `gateway-class-internal.yaml:2-10`, `gateway-class-external.yaml:2-10`, `gateways/gatewayclassconfig.yaml:2-15` |
@@ -91,7 +91,7 @@ path. That sentence is the whole honest state of encryption here.
 **VERIFIED.** ADR-026 puts every Gateway API resource and the wildcard
 TLS Secrets in `kube-system`; ADR-050 puts each Gateway behind a
 Cilium-managed LoadBalancer Service announced over L2 into a small
-LAN-carved pool (`infrastructure/.../cilium/production/ipam/ip-pool-lan.yaml:2-12`,
+LAN-carved pool (`infrastructure/controllers/core/networking/cilium/production/ipam/ip-pool-lan.yaml:2-12`,
 selected by the `l2-announced` label — pool bounds are literals, read
 them in the file, not here). The router's DHCP scope was shrunk to end
 before the pool to prevent L2 collisions (stale date in the old stub;
@@ -114,7 +114,7 @@ is where it starts.
 ## 4. CCNP catalog tour
 
 **VERIFIED.** Ten cluster-wide objects in eight files under
-`infrastructure/.../cilium/production/network-policies/`. Cluster-wide
+`infrastructure/controllers/core/networking/cilium/production/network-policies/`. Cluster-wide
 is the point: every workload inherits the baseline, none re-declares it.
 
 | Object (file) | Role |
@@ -143,7 +143,7 @@ for LAN-facing names (`docs/guides/blocky-deployment.md:146-154`,
 including the break-glass loop when Blocky is down). Client identity
 selects upstream groups (`blocky-deployment.md:19-31`). The Blocky
 workload's own CNP allows upstream DNS plus CoreDNS return traffic and
-nothing else (`infrastructure/.../blocky/base/networking/cnp.yaml:4-31`).
+nothing else (`infrastructure/controllers/extended/networking/blocky/base/networking/cnp.yaml:4-31`).
 The CoreDNS baseline is ADR-037
 (`docs/adr/037-cluster-wide-coredns-egress-ingress-baseline.md` —
 **PROVISIONAL**: existence confirmed via ADR-081 cross-reference, full
@@ -165,7 +165,7 @@ read owed).
 - Edge TLS terminates at Cloudflare; origin TLS terminates at the
   Gateway with a public LE wildcard (Full Strict). The Origin-CA path
   was replaced by in-cluster issuance
-  (`infrastructure/.../issuers/cluster-issuer-letsencrypt-cf.yaml:2`,
+  (`infrastructure/controllers/core/security/cert-manager/base/security/issuers/cluster-issuer-letsencrypt-cf.yaml:2`,
   `docs/conventions/dns-subdomains.md:34,40-41`,
   `docs/conventions/website-exposure.md:16`).
 - Backend CNPs allow the tunnel client and the Gateway ingress as

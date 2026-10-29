@@ -88,9 +88,10 @@ PLAN ONLY: no push/PR/merge without operator order.
 - [x] **T4** — Diagrams (S6): 5 `.d2` + SVG pairs
   (`docs/diagrams/`), all `d2 v0.9.0` render-verified, deny self-scan
   clean; `mise.toml` pin + `mise.lock` update included in slice.
-  T4 commit: PENDING.
-- [ ] **T5** — Close: full applicable checks, L-entries, commit evidence,
-  report + next step (review session in fresh context before PR).
+  T4 commit: `39a72845`.
+- [x] **T5** — Close: checks below (L3); pointer fix (5 ellipsis →
+  full paths, 41/41 resolve); README descriptions updated for the
+  rewritten guide; T5 commit: PENDING (SHA recorded post-commit).
 
 ## Log
 
@@ -111,7 +112,28 @@ PLAN ONLY: no push/PR/merge without operator order.
   (5 categories: IPs/CIDRs, hostnames/topology, versions, account IDs,
   secret paths) — S6 guard for guide + diagrams.
 
-- **L1 (user verbatim, 2026-10-29)**: "ahora networking. cilium+gateway
+- **L3 (T5 close, 2026-10-29)** — checks: `check-base-integrity.sh
+  --base forgejo/main --all` PASS (6 ahead / 3 behind `d8b9e133`, no
+  file overlap); guide+skill pointer audit 41/41 resolve with valid
+  line ranges (blocky CNP path corrected to
+  `controllers/extended/...`); `d2 v0.9.0` 5/5 renders observed;
+  deny self-scans clean (guide, skill, diagrams); mise pin installed
+  (`v0.9.0`, lock updated); skill needs no registry (catalog is
+  external-sources only); kustomize L2 N/A (no manifests touched);
+  live smoke NOT run (needs kubeconfig; never blind in CI) —
+  PROVISIONAL items stay marked in-guide. Commits: T0 `3bed0c9c`,
+  T1 `91afc57e`, T2 `18dc7426`, T3 `033fe7ab`, T4 `39a72845`.
+  Slice: 15 files, +1083/-40 (~1123 authored) → exceeds the ~400-line
+  delivery budget: chain strategy (`stacked-to-main` vs
+  `feature-branch-chain`) is the open decision for the review session.
+  External stale pointer (follow-up, other track):
+  `odd/tasks/headscale-deployment.md:10` cites the removed
+  `(subnets, LB pool ...)` stub content. `Risk: item 3` (guide rewrite
+  touched README-linked content) — mitigated inline (README
+  descriptions updated this slice), headscale pointer flagged, no
+  manifest/contract changes anywhere.
+  Next: review session in FRESH context before PR (doc + SHAs above
+  are the handoff); no push/PR/merge without operator order. cilium+gateway
   API es la core foundation, es adonde va el k8s networking moderno, y por
   eso la elegí. Ademas de ser la mas 'poderosa' y con mas potencial en
   terminos de funcionalidad y management. El enfoque es aprender lo que es

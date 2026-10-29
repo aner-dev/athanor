@@ -74,8 +74,11 @@ PLAN ONLY: no push/PR/merge without operator order.
 - [x] **T1** — Assembly (S1+S4): foundation + zero-trust HOW, linked.
   Scout `mvtvciw5-1-d1b0` (G1-G8) + 2 inline spot-checks; guide written
   inline (single file, no writer trigger). Deny self-scan clean
-  (one `/29` historical literal removed). T1 commit: PENDING.
-- [ ] **T2** — Honest appendix (S2+S3): marked claims + mesh-future plan.
+  (one `/29` historical literal removed). T1 commit: `91afc57e`.
+- [x] **T2** — Honest appendix (S2+S3): Appendix A (mTLS UNVERIFIED /
+  15x FICTION / ROI PARTIAL, closure criteria, no invented numbers) +
+  Appendix B (SPIRE tried→137→deferred, off-state, 5 owed gaps). BGP
+  absence verified by grep. Deny self-scan clean. T2 commit: PENDING.
 - [ ] **T3** — Skill (S5): author `design-cilium-policy`, decide
   `external-app-exposure`.
 - [ ] **T4** — Diagrams (S6): `.d2` + SVG pairs, render-verified.

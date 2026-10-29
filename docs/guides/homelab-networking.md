@@ -265,7 +265,132 @@ used.
 
 ---
 
-## Open gaps (fill in T2–T4, never silently)
+## Appendix A — Honest comparison (T2, S2)
+
+This appendix answers the user's comparison questions without
+rubber-stamping them. The honesty rule of this track: a claim marked
+UNVERIFIED or FICTION is documented as a gap with its closure
+criterion — it is never "improved" with invented numbers.
+
+### (a) "Cilium mTLS is better than Istio/Linkerd" — UNVERIFIED
+
+The only in-repo material is a non-normative feature table
+(`docs/guides/cilium-service-mesh-extension.md:1-7`): sidecars (Istio
+Envoy per Pod, Linkerd Rust per Pod) vs sidecarless (eBPF + shared
+Envoy). The same file asserts unmeasured quantities ("2GB of RAM on
+50 sidecars") with no measurement behind them — those numbers are
+rhetoric, not evidence, and this guide does not repeat them as fact.
+
+What is real: the *architectural* difference (one Envoy fleet owned
+by the CNI vs one proxy per workload) is deployed and cited above.
+What is missing: any recorded evaluation — no criteria, no bake-off,
+no mTLS handshake success/failure data, because mesh-mTLS itself was
+never enabled here (deferred, `§ Deployed reality`). And app-layer
+mTLS is banned outright (`docs/adr/019-*.md:17-20`), so "better" has
+no local referent at all.
+
+Closure criterion: a recorded evaluation with stated criteria
+(handshake coverage, failure modes, operational cost) on this
+cluster, or an explicit decision that the comparison is out of scope.
+Until then the claim stays UNVERIFIED and the guide recommends
+nothing on its basis.
+
+### (b) "Cilium is 15x more powerful than Flannel/Calico" — FICTION
+
+There is no bake-off anywhere. Calico has zero non-plan hits in the
+repo; no Flannel-vs-Cilium evaluation was ever recorded. The
+multiplier has no source and no measurement — it is FICTION, and
+repeating it would be fabrication.
+
+The real architectural difference, without multipliers:
+
+- eBPF datapath with identity-based policy (labels, not IPs) —
+  `docs/adr/022-*.md`, current form `061/081/086`.
+- Same-datapath Gateway: ingress terminates on the CNI's own Envoy
+  fleet instead of a separate ingress layer — `docs/adr/050-*.md`.
+- Flannel (and Calico in its default form) does not offer either as
+  one substrate. That is the whole honest delta — capability shape,
+  not a score.
+
+Closure criterion: a bake-off with stated workloads and metrics, or
+acceptance that the decision rests on architecture fit (recorded in
+ADRs) rather than on a contest that never happened.
+
+### (c) Resource ROI — PARTIAL
+
+Real: the shared-Envoy shape genuinely avoids per-workload proxies —
+that is deployed architecture, not marketing (`§ Deployed reality`,
+mesh-extension rationale). The steep learning curve that "paid off"
+is author experience (user L1 in `odd/tasks/networking-guide.md`),
+legitimate as history, not as measurement.
+
+Missing: every number. No CPU/RAM comparison was ever recorded — no
+sidecar-vs-shared measurement, no before/after, no utilization
+series. The claim "even more ROI in resources" therefore stays
+PARTIAL: mechanism real, magnitude unknown.
+
+Closure criterion: a measured comparison (stated workloads, stated
+metrics, recorded numbers) or an explicit downgrade of the claim to
+"architecturally cheaper by construction, unmeasured."
+
+---
+
+## Appendix B — Mesh-future note (T2, S3)
+
+### Tried → failed → deferred
+
+- **TRIED:** Cilium's bundled SPIRE server for mutual authentication
+  (the mesh-mTLS path the user probed in the past: config friction +
+  upstream beta instability, user L1).
+- **FAILED:** hard, with a mechanism — K8s probes on the SPIRE port
+  fail during SQLite init on cold boots (Longhorn volume mounts) and
+  the kubelet SIGKILLs the server (exit 137) roughly every two
+  minutes. The chart exposes no value keys for those probe
+  thresholds, so it is not tunable from values
+  (`cilium/base/helm-release.yaml:491-497`).
+- **DEFERRED, explicitly, with re-entry criteria** —
+  `docs/adr/061-*.md:39`: revisit on multi-node expansion, exposure
+  beyond the LAN, or a compliance requirement; cheaper prerequisite
+  first (transparent encryption for transit confidentiality at near-zero
+  operational cost). Defer is not abandon: the criteria are the gate.
+
+### Today's off-state (all VERIFIED by cited absence/values)
+
+- Mutual authentication: `enabled: false` (above).
+- Transparent encryption (WireGuard): `enabled: false` — single node,
+  no transit to protect (`helm-release.yaml:486-488`).
+- BGP: no session configured anywhere under the Cilium tree or the
+  cited ADRs (absence verified by grep, not assumed). L2 announcement
+  is label-selected pool membership, not peering.
+- L7 policy in workloads: none (pure-L4 CNPs, `§ Deployed reality`).
+
+### Owed work (gaps, each with its closure criterion)
+
+1. **WireGuard cost measurement on a single node** — enable
+   transparent encryption in a disposable validation loop (house
+   `k3d-local-dev`), record CPU/RAM/latency deltas, keep or revert
+   with numbers. Closes the "cheaper prerequisite first" clause
+   with evidence.
+2. **SPIRE re-enable patch design** — the Kustomize `op: add` JSON
+   patch for probe thresholds on the SPIRE StatefulSet inside the
+   HelmRelease postRenderers block (sketched in the helm-release
+   comment); untested. Closure: rendered + applied in validation,
+   server surviving cold boot.
+3. **Multi-node trigger definition** — what exact event (second node
+   enrolled? first beyond-LAN route?) flips the ADR-061 criteria from
+   deferred to active. Closure: one paragraph in ADR-061's
+   successor/amendment naming the trigger.
+4. **L7 policy pilot candidate** — which workload goes first if L7
+   ever returns (observability-gate backend? a Blocky lane?). No
+   candidate is named anywhere today. Closure: named candidate +
+   why, or explicit "no pilot until the trigger fires."
+5. **WireGuard/BGP re-entry statement** — under what condition each
+   flips on (WireGuard: compliance or beyond-LAN; BGP: multi-rack or
+   ECMP need). Closure: two lines referencing the ADR-061 gate.
+
+---
+
+## Open gaps (fill in T3–T4, never silently)
 
 1. **Honest appendix (T2, S2)** — the three marked claims: mesh-mTLS
    superiority (UNVERIFIED), the 15x figure (FICTION), resource ROI

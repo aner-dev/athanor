@@ -65,9 +65,10 @@ its T1–T7). PLAN ONLY: no push/PR/merge without operator order.
 
 ## Tasks
 
-- [ ] **T0** — Reconcile: fresh session, `mem_context` + `mem_search` +
+- [x] **T0** — Reconcile: fresh session, `mem_context` + `mem_search` +
   read this doc through Log; re-verify Engram-only rationales from files;
   record base SHA + VT-soak clock state.
+  DONE 2026-10-29 (see L2).
 - [ ] **T1** — Rationale report (S1+S2): recorded rationales + marked gaps.
 - [ ] **T2** — Demand audit + CREATEs (S3): per-demand verdicts,
   troubleshooting page, key-metrics/SLO catalog.
@@ -91,3 +92,29 @@ its T1–T7). PLAN ONLY: no push/PR/merge without operator order.
   demands obs documentation': [full demand list: collector role/processors/
   sampling; VM self-monitoring/alerts/retention; Grafana org/metrics/
   embedded docs; GitOps location; signal-flow diagram; no-data checklist]"
+
+## Log append (2026-10-29, T0 reconcile)
+
+- **L2 (T0 DONE)**: base `forgejo/main @d8b9e133`, HEAD `93acccba`
+  (+1/−0), `check-base-integrity.sh --base forgejo/main --all` PASS
+  (ancestry + tree-drift + stale SIGNAL no-overlap). Prior ODD
+  `observability-docs.md` T1–T7 LANDED in main (closure commits
+  `bc93412a/cbf5e1c8/227d65a5/69cde1d8` ancestors of base; T8 closed
+  via merge — nothing pending, no duplication). Engram-only rationales
+  re-verified from files: IDs 1155/1159/1160 match ADR-096 one-liners
+  (`docs/adr/096-observability-logs-traces-victoria-stack.md`) with two
+  honesty notes — (a) 1155 says "Tempo chosen, VT NOT chosen" but
+  1159 (same day, later) flips to "VT first, Tempo fallback": report
+  MUST present as superseded-sequence, not consensus; (b) S2(a) honest
+  gap CONFIRMED with nuance: ADR-062 HAS Loki numbers (single-binary
+  <1GB) and Quickwit-vs-Loki bench (40x–11000x search, 98% less query
+  CPU, 80% more ingest CPU) but NO VL-vs-Loki head-to-head — the
+  ABSENT item is the direct comparison, not all Loki numbers. Live
+  verified: VL `retentionPeriod: 7d` (helm-release.yaml:18) vs S1-DECIDED
+  30d — drift OPEN (S2b); VT 7d+10GiB caps live; collector 10% head
+  sampling live. VT soak clock: day-0 `b4959e38` 2026-10-26, today
+  2026-10-29 = day 3/7, verdict due 2026-11-02 PENDING (T5 owns it).
+  Publishability ref: `docs/guides/homelab-secret-management.md` §6
+  (name-only, verify-by-effect). Route note: S6 says delegated direct
+  but this runtime exposes NO subagent mechanism — T1–T4 run INLINE,
+  fallback recorded here per routing rules.

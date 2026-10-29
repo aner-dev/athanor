@@ -67,7 +67,7 @@ spec:
     # --- TOP-LEVEL BACKUPSTORE CONFIGURATION ---
     defaultBackupStore:
       backupTarget: "s3://athanor-backups/longhorn@us-east-1/"
-      backupTargetCredentialSecret: "longhorn-s3-secret"
+      backupTargetCredentialSecret: "longhorn-secrets"
       pollInterval: 300
 
     longhornManager:

@@ -69,7 +69,9 @@ its T1–T7). PLAN ONLY: no push/PR/merge without operator order.
   read this doc through Log; re-verify Engram-only rationales from files;
   record base SHA + VT-soak clock state.
   DONE 2026-10-29 (see L2).
-- [ ] **T1** — Rationale report (S1+S2): recorded rationales + marked gaps.
+- [x] **T1** — Rationale report (S1+S2): recorded rationales + marked gaps.
+  DONE 2026-10-29: `docs/research/observability-logs-traces-rationale.md`
+  (commit `a4b688e3`).
 - [ ] **T2** — Demand audit + CREATEs (S3): per-demand verdicts,
   troubleshooting page, key-metrics/SLO catalog.
 - [ ] **T3** — Standard (S4): new-workload lanes + dashboard-as-code

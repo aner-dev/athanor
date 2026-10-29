@@ -61,10 +61,17 @@ without operator order.
   Snippets decision: full YAML set in skill assets (T2). Velero scope
   decision: promote `velero-backup-track` to live in this ODD (T4b).
   ADR route decision: draft first, then choose amend vs supersede (T3).
-- [ ] **T2** — Author storage skill (S2), split-HOW only, referenced from
-  `workload-decision-review` (1-line hook, no duplication).
-- [ ] **T3** — Resolve ADR drift (S3): amend vs supersede per ADR-053;
-  draft via `adr-author`; atomic INDEX update.
+- [x] **T2** — Storage skill (S2): done 2026-10-29, evidence commit
+  `d8147ac7` (`feat(skill): storage HOW skill + 6 YAML baselines`).
+  Split-HOW only, WHAT stays in guide; 8 pieces covered; 6 assets
+  (Velero pair TARGET-STATE, do-not-apply); 1-line hook in
+  `workload-decision-review` (reference, no duplication). Validation:
+  17 referenced paths resolve, MATERIAL scan clean (refs only),
+  kubeconform PASS (placeholder-substituted), kustomize atuin+linkding OK.
+- [x] **T3** — ADR drift (S3): done 2026-10-29, evidence commit
+  `docs(adr)` below. Route: new ADR-103 (partial supersede of ADR-023
+  per ADR-053 §3 — Accepted text untouched; 082 related-only).
+  `scripts/check-adr.sh --base forgejo/main`: 7/7 PASS.
 - [x] **T4** — Manifest fixes (S4): done 2026-10-29, evidence commit
   `053ba20a` (`fix(storage): atuin Barman minimum + linkding VSC ref`).
   linkding VSC → `longhorn-snap`, source PVC kept (verified live).
@@ -95,3 +102,9 @@ without operator order.
   with `-ignore-missing-schemas`, CNPG/VSS CRD shapes unchecked against
   live schemas (no kubeconfig in sandbox); atuin S3 keys not verified
   live (contract blocked + bao:converge pending).
+- **L4 (T2+T3 evidence, 2026-10-29)**: T2 skill commit `d8147ac7`
+  (8 files, 271 insertions; kubeconform + MATERIAL scan clean).
+  T3 ADR-103 written + ADR-023 status flip + INDEX row + chain entry
+  (atomic per maintenance rule); `check-adr.sh --base forgejo/main`
+  7/7 PASS. 023 Context/Decision untouched (status line only).
+  Risk: none (docs-only; 103 Proposed until accepted).

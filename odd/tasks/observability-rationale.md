@@ -79,9 +79,12 @@ its T1–T7). PLAN ONLY: no push/PR/merge without operator order.
 - [x] **T3** — Standard (S4): new-workload lanes + dashboard-as-code
   decision + gap owners. DONE 2026-10-29:
   `docs/guides/new-workload-observability-standard.md` (commit `73663b6a`).
-- [ ] **T4** — Diagrams (S5): `.d2` + SVG pairs, render-verified.
-- [ ] **T5** — Close: full applicable checks (incl. VT verdict if due),
-  L-entries, commit evidence, report + next step.
+- [x] **T4** — Diagrams (S5): `.d2` + SVG pairs, render-verified.
+  DONE 2026-10-29: `docs/diagrams/observability-{signal-flow,
+  sampling-tree,onboarding-swimlane}.{d2,svg}` via
+  `mise x aqua:d2lang/d2@0.9.0` (v0.9.0, 3/3 RC=0; commit `1026c0e3`).
+- [x] **T5** — Close: full applicable checks (incl. VT verdict if due),
+  L-entries, commit evidence, report + next step. DONE 2026-10-29 (see L3).
 
 ## Log
 
@@ -123,3 +126,29 @@ its T1–T7). PLAN ONLY: no push/PR/merge without operator order.
   (name-only, verify-by-effect). Route note: S6 says delegated direct
   but this runtime exposes NO subagent mechanism — T1–T4 run INLINE,
   fallback recorded here per routing rules.
+
+## Log append (2026-10-29, T1–T5 close — L3)
+
+- **L3 (CLOSE)**: all tasks done, 8 commits on `feat/observability-docs`
+  (base `forgejo/main @d8b9e133`): `22eec1c3` T0/L2 · `a4b688e3` T1
+  rationale report · `9e0fffab` T1 evidence tick · `02034459` T2 audit +
+  2 CREATEs · `73663b6a` T3 standard · T3/T4 evidence ticks +
+  `1026c0e3` T4 diagrams (incl. ticks). Outputs: T1
+  `docs/research/observability-logs-traces-rationale.md`; T2
+  `docs/research/observability-demand-audit.md` +
+  `docs/guides/no-telemetry.md` + `docs/guides/key-metrics-catalog.md`;
+  T3 `docs/guides/new-workload-observability-standard.md` (dashboard-as-code
+  DECIDED: chart file-provisioned + author-owned, ConfigMaps rejected);
+  T4 `docs/diagrams/observability-{signal-flow,sampling-tree,
+  onboarding-swimlane}.{d2,svg}`. Checks (TDD off, verify-by-effect):
+  base-integrity PASS (9 ahead/0 behind, no overlap); d2 v0.9.0 3/3 RC=0
+  via `mise x aqua:d2lang/d2@0.9.0` (no repo tool mutation); all new-doc
+  internal links resolve (10/10); secret-material scan clean; CI pending
+  (PLAN ONLY — no push/PR/merge without order). **VT soak verdict:
+  PENDING, NOT due** — day-0 2026-10-26, today day 3/7, due 2026-11-02;
+  T5 records the clock, a later step owns the verdict + the conditional
+  `vt_rows_dropped_total` rule. Delivery note: the ~400-line slice warning
+  fires on pre-existing accumulated branch history vs `origin/main`, not on
+  this slice (8 small docs commits) — ask-on-risk: single PR on operator
+  order. Next step: operator reviews + orders push/PR (or a follow-up
+  session records the 2026-11-02 VT verdict).

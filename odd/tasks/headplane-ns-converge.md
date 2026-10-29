@@ -92,6 +92,12 @@ verifier (RDD off, change is YAML-only, differential render proves it).
   4. audit: `mise run bao:audit --live` clean for the headplane scope;
   5. Flux reconcile watch, live ESO sync + console health proof, old-ns remnants
   removed (helm storage Secret + PVC in `headscale-system`, verify gone).
+- L8 — PR #206 open (2026-10-29):
+  https://forgejo.athanor.local/forgejo_admin/athanor/pulls/206 — base
+  `main`, head `fix/headplane-ns-converge`, No Conflicts, body via
+  `--description-file`. Merge left to the user (repo policy); post-merge
+  reconcile lane (Flux watch, ESO sync, console, remnants) runs after it,
+  then PR #202 rebase unblocks its gate.
 - L7 — T3 Vault lane CLOSED (2026-10-29, operator-run): contract `api_key`
   entry + allowlist removal applied by human in this worktree; converge
   `--rotate-external --rotate k8s/headplane/headplane.api_key` wrote

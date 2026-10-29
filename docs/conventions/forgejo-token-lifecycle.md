@@ -34,8 +34,8 @@ until proven by a real operation and recorded with date).
 
 | login | user | repo | issue op | read:user | read:repository | read:issue | write:* |
 |---|---|---|---|---|---|---|---|
-| `athanor` (`:9443`, `forgejo_admin`) | admin svc | all | CI/agent default | M granted | M granted | M granted | ? unprobed |
-| `local` (`localhost:3000` via wrapper, `forgejo_admin`) | admin svc | all | wrapper default | M granted (added at 2026-10-24 rotation; `tea` requires it to validate a login) | M granted | M granted (read side) | `write:issue` M granted (2026-10-24 rotation, token `local-2026-10-24-e`); other writes ? unprobed |
+| `athanor` (`:443`, `forgejo_admin`) | admin svc | all | CI/agent default + wrapper default | M granted | M granted | M granted | `write:repository` M granted (2026-10-29, PR #200); other writes ? unprobed |
+| `local` (`localhost:3000` via retired tunnel, `forgejo_admin`) | admin svc | all | legacy (pre-2026-10-29 wrapper default; retired, never selected) | M granted (added at 2026-10-24 rotation; `tea` requires it to validate a login) | M granted | M granted (read side) | `write:issue` M granted (2026-10-24 rotation, token `local-2026-10-24-e`); other writes ? unprobed |
 
 The machine-readable copy of this table is
 `scripts/tea-check-scopes.manifest` (granted = listed; missing = fail closed).

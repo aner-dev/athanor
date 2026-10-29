@@ -24,6 +24,10 @@ spec:
       labels:
         app.kubernetes.io/name: cloudflared
     spec:
+      # Dedicated identity (serviceaccount.yaml). The tunnel client never
+      # calls the k8s API, so no token is mounted and no Role is bound.
+      serviceAccountName: cloudflared
+      automountServiceAccountToken: false
       securityContext:
         # Image default is already 65532:65532 (verified via podman inspect);
         # pin it so PSS restricted (namespace enforces) never depends on the

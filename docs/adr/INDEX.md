@@ -68,6 +68,7 @@ Start with [README](README.md), then [ADR-053](053-adr-lifecycle-standard.md) + 
 | [084](084-cnpg-operator-egress-clusterwide-contract.md) | CNPG Operator Egress as Clusterwide Contract (N-DB Scale) | Proposed | Operator → :8000 for N `<app>-db` via governed label; replaces per-app ns pins |
 | [085](085-app-template-workload-identity-standard.md) | app-template Workload Identity Standard (Label Override via extraSelectorLabels) | Accepted | Overrides release-name label to the semantic app name via a chart values knob (`global.nameOverride` on the pinned 3.7.3, `extraSelectorLabels` on ≥5.3.0); fixes silent selector failures |
 | [086](086-cilium-peer-selection-platform-actors.md) | Cilium Peer Selection for Platform Actors Without enforced-policy Identity | Accepted | Blesses SA key, defines tier hierarchy, converges 5 call sites |
+| [102](102-blocky-ha-ci-dns.md) | Blocky HA (2 Replicas + PDB) for CI-Critical DNS | Proposed | 1 replica = total internal-DNS outage per restart; Quad9 NXDOMAIN poison; Cilium discarded with evidence |
 | [103](103-lb-only-external-services.md) | LoadBalancer-Only for External Services (NodePort Rejected) | Proposed | Incident-probe exception only; norm in `docs/conventions/lb-over-nodeport.md`; complements 050 |
 
 ## Storage / Longhorn
@@ -121,10 +122,10 @@ Start with [README](README.md), then [ADR-053](053-adr-lifecycle-standard.md) + 
 | [016](016-observability-scrape-switching-strategy.md) | Observability Strategy (distributed scrapes) | Superseded by ADR-091 | The distributed model survives; the missing half (who collects, how a target resolves) is 091 |
 | [024](024-switching-to-centralized-observability-namespace.md) | Centralized Observability Namespace | Superseded by ADR-094 | Three namespaces stay; the zone labels are corrected; no workload moves |
 | [051](051-monitoring-architecture-standardization-for-cloudnativepg-databases.md) | Monitoring for CNPG vs Stateless | Accepted | One-way link to ADR-042 |
-| [060](060-observability-scrape-refinement.md) | Observability Scrape Refinement (016 ↔ 051) | Proposed | Related-only; no supersession |
+| [060](060-observability-scrape-refinement.md) | Observability Scrape Refinement (016 ↔ 051) | Accepted | Related-only; no supersession; re-verified 2026-10-21 |
 | [062](062-observability-logs-visualization-engines.md) | Observability Engines for Logs and Visualization (Loki + Grafana) | Proposed | Defers Quickwit/GreptimeDB/Perses with triggers; §logs partially superseded by ADR-096, Grafana half stays live; Grafana is gated behind a green plane |
 | [096](096-observability-logs-traces-victoria-stack.md) | Observability Logs + Traces on Victoria Stack (VL + VT) | Proposed | Partially supersedes ADR-062 §logs (Loki → VictoriaLogs); Grafana half stays live |
-| [063](063-scrape-label-selector-standard.md) | Scrape-Label Selector Standard (Closed Kind Lanes + Probe Lane) | Proposed | Related-only; retires ADR-016 §36 mandate |
+| [063](063-scrape-label-selector-standard.md) | Scrape-Label Selector Standard (Closed Kind Lanes + Probe Lane) | Accepted | Related-only; retires ADR-016 §36 mandate; re-verified 2026-10-21 |
 | [091](091-single-writer-collection-and-target-resolution.md) | Single-Writer Collection and Target Resolution | Proposed | Supersedes ADR-016; vmagent is the only collector; four-layer target contract |
 | [093](093-metrics-data-lifecycle.md) | Metrics Data Lifecycle | Proposed | Retention 3M, 50k series ceiling, daily backup with a freshness rule |
 | [094](094-observability-namespace-topology.md) | Observability Namespace Topology | Proposed | Supersedes ADR-024; three namespaces, one zone, PSS per namespace |
@@ -175,7 +176,7 @@ Bidirectional per ADR-053 §2 — each old ADR carries `Superseded by`, each new
 Related-only chains (explicitly non-superseding, both/all sides stay live):
 
 - `033 ↔ 039 ↔ 059`: ADR-033 (lifecycle/backup axis) and ADR-039 (topology/storage axis) linked by mutual `Related ADRs`; ADR-059 reconciles without superseding. All three agree both stay `Accepted` (059 itself `Proposed` until accepted).
-- `016 ↔ 051 ↔ 060` (plus `024` context): ADR-016 (distributed model) specialized per workload type by ADR-051; ADR-060 records the refinement verdict. All links `Related` only; 016 and 051 stay `Accepted`. One-way `051 → 042` reference (telemetry scraping background) has no back-link; tracked as residual debt.
+- `016 ↔ 051 ↔ 060` (plus `024` context): ADR-016 (distributed model) specialized per workload type by ADR-051; ADR-060 records the refinement verdict. All links `Related` only; 016 and 051 stay `Accepted`. One-way `051 → 042` reference (telemetry scraping background) has no back-link; tracked as residual debt. **Updated 2026-10-21:** ADR-016 is now `Superseded by ADR-091` (the collection model it never decided) and ADR-024 is `Superseded by ADR-094` (the topology it got wrong). The 016 ↔ 051 ↔ 060 refinement verdict itself is unchanged and now sits under ADR-091, which restates what still holds.
 - `050 ↔ 083`: ADR-083 (node-local consumption via ClusterIP) **reaffirms** ADR-050 instead of superseding it — the LoadBalancer/VIP exposure model stays load-bearing, and 083 adds its host-netns corollary plus the hostNetwork-mode rejection. ADR-050 carries no back-link yet: residual debt of the same kind as `051 → 042` above.
 - `088 ↔ 095`: ADR-095 (adopt alias) **amends** ADR-088's generator vocabulary by adding `adopt:<OLD>` without superseding it — the payload contract's Decision stays authoritative and both records stay `Accepted`.
 - `062 §logs ↔ 096`: ADR-096 **partially supersedes** ADR-062 §logs only (Loki choice replaced by VictoriaLogs; Grafana half stays live). ADR-062 Context/Decision untouched per ADR-053 §3; both records stay `Proposed`.

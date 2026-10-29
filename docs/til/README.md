@@ -70,4 +70,9 @@ One file per surprise. Small, dated, searchable. If it grows into a decision, it
 - 2026-10-21-vmsingle-scrapes-by-default.md
 - 2026-10-21-zero-of-zero-reads-as-health.md
 - 2026-10-22-gpg-pinentry-agent-signing.md
+- 2026-10-28-ci-zombie-run-close-reopen-race.md
+- 2026-10-28-ci-workflow-duration-lies-per-job-authority.md
+- 2026-10-28-quad9-nxdomain-poison-internal-zone.md
+- 2026-10-28-blocky-ha-for-ci-consumer.md
 - 2026-10-30-trickster-rejected-no-roi.md
+- 2026-10-29-ci-fetch-race-aardvark-upstream-override.md

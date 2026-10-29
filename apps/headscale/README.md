@@ -18,11 +18,11 @@ Self-hosted Tailscale control plane for the homelab WireGuard mesh. Single repli
 |-------|----------|
 | `version: v0.29.4`, `replicas: 1` | Pinned single instance; fits the single-node cluster, no HA to operate |
 | `persistent_volume_claim` (5Gi, `longhorn-strict-local`, Retain) | SQLite state survives pod rescheduling; deterministic size and class per ADR-079 |
-| `server_url: https://vpn.athanor.local` | LAN-first interim (no TLD yet): Blocky resolves it to the internal-gateway VIP with the OpenBao wildcard; public deSEC name per ADR-064 §1 when the zone lands |
+| `server_url: https://vpn.athanor.fyi` | Public flip (T1 headscale-access, 2026-10-28): external-gateway + LE wildcard + CF tunnel. Android trusts public roots only (user CAs ignored — tailscale#8085); the `.local` name stays on the internal route (dual routes, one backend). Zero nodes enrolled: free change. |
 | `listen_addr: 0.0.0.0:8080`, `grpc_listen_addr: 0.0.0.0:50443` + `grpc_allow_insecure: true` | Plaintext inside the cluster; Cilium Gateway owns the edge TLS boundary |
 | `database.type: sqlite` | SQLite over PostgreSQL per ADR-079; WAL-safe file backup, no CNPG Cluster |
 | `derp.server` (region 999 `athanor-relay`, STUN `:3478`) | Embedded relay configured but unexposed (deferred — see DERP section below) |
-| `dns` (`magic_dns: true`, `base_domain`) | Hostname-based node-to-node traffic instead of raw Tailscale IPs |
+| `dns` (`magic_dns: true`, `base_domain: ts.athanor.fyi`) | Hostname-based node-to-node traffic instead of raw Tailscale IPs. `dedyn` placeholder retired (never registered — verified NXDOMAIN); free change with zero nodes. |
 | `api_key.auto_manage` (operator API key: 90d expiry, 10d rotation buffer) | Admin API key rotates before it lapses; no manual reissue. Not for node enrollment — see pre-auth key standard below |
 
 ## Why `headscale-server.yaml` carries no `metadata.labels`
@@ -63,9 +63,9 @@ Three DNS planes, three owners. Blocky never substitutes MagicDNS — at most it
 
 | Plane | Owner | Scope |
 |-------|-------|-------|
-| Overlay (`*.internal.yourdomain.dedyn.io` → `100.x`) | MagicDNS (this stack) | Only nodes enrolled in the tailnet |
+| Overlay (`*.ts.athanor.fyi` → `100.x`) | MagicDNS (this stack) | Only nodes enrolled in the tailnet |
 | LAN (`*.athanor.local` → `192.168.100.241`) | Blocky (`customDNS` in `infrastructure/.../blocky/base/config.yaml:82-89`) | LAN + cluster via `192.168.100.242:53` |
-| Public (`vpn.yourdomain.dedyn.io`) | deSEC (per ADR-027 split) | Internet |
+| Public (`vpn.athanor.fyi`) | Cloudflare (proxied CNAME → tunnel → external-gateway) | Internet |
 
 Verified in-repo: Blocky answers DNS on LAN through a LoadBalancer (`helm-release.yaml`, `.242:53` UDP/TCP) with Quad9 encrypted upstreams, denylist blocking, and a hand-authored Deployment that meets `restricted` (`runAsNonRoot`, `RuntimeDefault` seccomp, `drop: ["ALL"]` + `NET_BIND_SERVICE`). It holds zero tailnet knowledge — no `100.x`, no `base_domain`, no headscale reference anywhere under `blocky/` or `blocky-ui/`.
 
@@ -80,11 +80,16 @@ Legitimate future combination (explicitly out of scope today — see `odd/tasks/
 1. Headscale announces Blocky as a tailnet nameserver (global or split-DNS for `athanor.local`), so roaming clients resolve LAN names and keep ad-blocking on the road. Prerequisites: real `base_domain` (placeholders still present), operator CRD support for `dns.nameservers` (verify against pinned chart 0.4.0; bump is a separate follow-up), and tailnet→LAN reachability via a subnet router advertising `192.168.100.0/24`. Without the router, announcing Blocky is useless.
 2. Headscale `dns.extra_records` for a handful of static tailnet names. Minor; only if a real need appears.
 
-Until then: MagicDNS names the overlay, Blocky filters the LAN, deSEC publishes the internet.
+Until then: MagicDNS names the overlay, Blocky filters the LAN, the CF tunnel serves the internet.
+
+Split-horizon for the public name (T1): Blocky `customDNS` maps `vpn.athanor.fyi`
+to the external-gateway VIP (`.240` live) so LAN clients skip the CF round-trip;
+off-LAN resolves via CF to the tunnel. Manifest line:
+`infrastructure/.../blocky/base/config.yaml` (`vpn.athanor.fyi: 192.168.100.240`).
 
 ## Follow-up: tailnet nameserver announcement (gated, not started)
 
-The future integration is planned in `odd/tasks/blocky-headscale-integration.md` (DRAFT — execution not authorized). Do not start it until ALL four gates clear, in order: G1 paid VPS with publicly reachable `server_url`; G2 deSEC track landed with a real `base_domain`; G3 remote tailnet login proven from outside; G4 operator CRD confirmed to support `dns.nameservers`. H1 (chart DNS surface) and H2 (subnet router, LAN-validable) are VPS-independent and may advance early; H3 (announcing Blocky as split-DNS) waits for all gates.
+The future integration is planned in `odd/tasks/blocky-headscale-integration.md` (DRAFT — execution not authorized). Do not start it until ALL four gates clear, in order: G1 paid VPS with publicly reachable `server_url`; G2 public zone landed (`athanor.fyi` via Cloudflare — the deSEC track is superseded, see the banner below); G3 remote tailnet login proven from outside; G4 operator CRD confirmed to support `dns.nameservers`. H1 (chart DNS surface) and H2 (subnet router, LAN-validable) are VPS-independent and may advance early; H3 (announcing Blocky as split-DNS) waits for all gates.
 
 ## DERP relay: configured but unexposed (deferred)
 
@@ -95,7 +100,7 @@ Current state (verified, not assumed):
 - `base/headscale-server.yaml:39-48` sets `derp.server.enabled: true` (region 999 `athanor-relay`, `stun_listen_addr: 0.0.0.0:3478`, `private_key_path` on the data volume). The process runs and the key persists — no boot error.
 - The relay is unreachable from outside: `base/service.yaml:15-20` exposes only `:8080` TCP (ClusterIP), `base/networking/route-http.yaml` routes only internal `vpn.athanor.local → :8080`, and `base/networking/cnp.yaml:11-41` admits ingress only to `:8080` TCP plus operator gRPC `:50443`. Gateways serve 80/443 only. No UDP `:3478` route, no `:41641` WireGuard exposure, no LB allocation. The CR also sets no public `ipv4`/`ipv6`, which upstream recommends for relay stability.
 
-Decision (agreed 2026-10-13): keep `enabled: true`, expose nothing. This matches ADR-064 §4 (control-plane-first, relay later) and is correct for LAN-first use, where peers connect directly. Rationale: on a single node, an exposed relay turns the box into the bottleneck for all relayed traffic while buying zero availability; upstream treats custom DERP as rarely needed and prefers peer relays when relaying is frequent.
+Decision (agreed 2026-10-13, re-confirmed T1 2026-10-28): keep `enabled: true`, expose nothing. Public Tailscale relays stay the fallback (zero infra, encrypted anyway); the embedded `athanor-relay` stays configured-but-unexposed. This matches ADR-064 §4 (control-plane-first, relay later) and is correct for LAN-first use, where peers connect directly. Rationale: on a single node, an exposed relay turns the box into the bottleneck for all relayed traffic while buying zero availability; upstream treats custom DERP as rarely needed and prefers peer relays when relaying is frequent.
 
 Reopen when the need knocks: remote login proven from outside (G3) AND `tailscale status` / `netcheck` showing peers falling back to relay (ideally to third-party DERPs). Then the mechanics are: set public `ipv4`/`ipv6` in `derp.server`, expose `udp/3478` + DERP over HTTPS `:443` with a valid certificate (`server_url` is already https, which DERP requires), add the Service ports, open the CNP UDP lane, allocate an LB address, and decide the DERP map (drop Tailscale public regions for full sovereignty vs keep them as fallback). Cost to budget: one LB address, one UDP policy lane, and relay bandwidth on the single node.
 
@@ -159,9 +164,18 @@ PAM here means identity-aware SSH without static keys (node-key auth, policy-dri
 
 Previous model: allow-all by absence (no `policy` block = no enforcement). Current: `config.policy.mode: database` + operator-pushed `acl_policy` (tag ownership + inline base, merged server-side). Shape: `group:admins` (today: `anerleon@`) reaches everything; personal SSH `:22` and media (`:4533`/`:8096`) target `tag:server`; everything else default-deny. Users are `username@` references (no IdP claims yet — remap on OIDC day). Extension points, all deferred: second human identity (additive groups, no rework), `ssh:` rules (PAM verdict), exit-node grants (no exit node), AutoApprover objects (no tagged fleet). Rollback: drop `acl_policy` + remove `policy.mode` → allow-all restored; kubectl/exec recovery never traverses the tailnet.
 
-## Backup & restore runbook (manual, event-driven)
+## Backup & restore runbook (automated schedule + manual offsite bundle)
 
-The database mutates only on enroll / key rotation / policy change — so backups run on those events (plus monthly), not on a schedule. No automation exists yet (Velero-kopia and Longhorn recurring are separate pending tracks); this runbook is the coverage until they land.
+Since T2 (headscale-access) the schedule is automated: `apps/headscale/storage/`
+holds two Longhorn RecurringJobs (group `headscale`) — daily local snapshot
+retain-7 + weekly S3 backup retain-4 to `s3://athanor-backups/longhorn`.
+Standard: `docs/conventions/longhorn-recurring-jobs.md`. The volume joins the
+group via one imperative label post-merge (Headscale CR exposes no PVC
+annotations; see `odd/tasks/headscale-access.md` L7). The schedule does NOT
+replace the manual bundle below (migration/offsite copy) or the drill.
+
+The database mutates only on enroll / key rotation / policy change — the manual
+bundle runs on those events (plus monthly).
 
 **0. Probe.** `kubectl -n headscale-system exec sts/headscale-sample -c headscale -- which sqlite3`. If absent, skip to step 4 (Longhorn snapshot path) and file the gap — do NOT install packages into the operator pod.
 
@@ -183,11 +197,11 @@ The database mutates only on enroll / key rotation / policy change — so backup
 - **Version doctrine: last-10 releases, no pinned floor.** Upstream supports the trailing window on every OS; old clients lose capabilities rather than hitting a magic number. Update via channel (mise pin for Linux mgmt hosts, store updates on phones) instead of pinning a minimum.
 - **Distribution:** Linux via mise (`aqua:tailscale/tailscale`, exact pin in `mise.toml`); Android via F-Droid (`com.tailscale.ipn`) or Play — either store works, neither changes TLS trust. F-Droid flags a Tracking anti-feature (vendor debug logs): review sharing/analytics settings on install.
 - **Enroll flows:** Linux headless `tailscale up --login-server <URL> --auth-key <KEY>` (interactive without key); Android fully in-app (⋮ → Accounts → alternate server + auth key).
-- **Prerequisite that matters:** Android requires a publicly-trusted `server_url` (user CAs ignored — tailscale#8085). LAN `.local` + private CA works for Linux with a trust anchor only. Decision: buy the TLD (deSEC track) to unlock phone enrollment off-LAN; `server_url` flips back to the public name when the zone lands.
+- **Prerequisite that matters:** Android requires a publicly-trusted `server_url` (user CAs ignored — tailscale#8085). LAN `.local` + private CA works for Linux with a trust anchor only. Resolved T1 (2026-10-28): the TLD is owned (`athanor.fyi` via Cloudflare) and `server_url` is `https://vpn.athanor.fyi` — phone enrollment off-LAN is unblocked pending reconcile.
 
 ## Security posture & future considerations (agreed 2026-10-14)
 
-- **Edge TLS, plaintext inside — by design.** Envoy terminates (OpenBao wildcard today, LE via deSEC when the TLD lands); in-cluster gRPC/HTTP run `insecure` per ADR-019 (no app-layer mTLS anywhere). Cilium transparent encryption is explicitly off (useless on a single node).
+- **Edge TLS, plaintext inside — by design.** Envoy terminates (OpenBao wildcard on internal, LE wildcard `athanor-public-wildcard-tls` on external — live since the portfolio T11 tunnel era); in-cluster gRPC/HTTP run `insecure` per ADR-019 (no app-layer mTLS anywhere). Cilium transparent encryption is explicitly off (useless on a single node).
 - **gRPC `:50443` threat split.** Unauthorized *connect* is blocked (operator-only CNP lane + default-deny). Passive *sniffing* is theoretically open (plaintext on the wire) but requires node compromise — at which point etcd and all Secrets are already owned. Marginal risk ≈ 0 today; the two threats must stay reasoned about separately.
 - **API key hygiene.** Sidecar-owned, 90d/10d rotation, Secret-mounted read-only, values never in git. Watch log output (a printed bearer lives up to 90 days).
 - **No rate limiting — deliberately.** Single user + internal-only + default-deny = nobody to throttle; DERP DoS mitigation is protocol-inherent (cookies). Revisit with public exposure (Envoy rate-limit filter becomes a phase requirement, not debt).
@@ -210,7 +224,13 @@ The database mutates only on enroll / key rotation / policy change — so backup
 |**`spec.config.prefixes`**|Dictates the exact internal IPv4 and IPv6 routing blocks allocated to your WireGuard overlay mesh.|Do these subnets intersect or collide with your existing K3s cluster pod/service CIDRs?|
 |**`spec.config.derp`**|Controls Design Encrypted Relay Protocol servers to bypass strict NAT firewalls when direct connections fail.|Should you disable global STUN paths and pin localized relay endpoints for security?|
 
-## Decision: public DNS + TLS via deSEC (DNS01)
+## Decision: public DNS + TLS via deSEC (DNS01) — SUPERSEDED by the tunnel era
+
+> 2026-10-28: the strategy below is historical. Public DNS is Cloudflare
+> (`tofu/cloudflare/`, proxied CNAMEs), edge TLS is the LE wildcard served by
+> the gateways, and off-LAN reachability rides the CF tunnel (portfolio T11,
+> headscale T1). The deSEC webhook path never became the edge. Kept for the
+> reasoning (DNS01 for wildcards, no private-CA distribution), not as a plan.
 
 **Why:** the tailnet control plane (`server_url`) and any future external route need a stable public name plus publicly trusted TLS. deSEC provides both for free: API-driven DNS (dynamic updates included), DNSSEC, and DNS01 challenges for Let's Encrypt — including wildcards, which HTTP01 cannot issue. The documented strategy is public LE certificates with split-brain DNS (Blocky) instead of distributing a private CA to every device (see `infrastructure/controllers/core/security/cert-manager/production/desec-webhook/README.md`).
 
@@ -221,7 +241,7 @@ The database mutates only on enroll / key rotation / policy change — so backup
 
 **Status (2026-10-11): integration in progress — webhook + ESO live per desec U1 (`odd/tasks/desec-io-integration.md`); issuer pending owned zone (`athanor.fyi` planned). Internal TLS still served by the OpenBao wildcard, untouched.**
 
-**Zone standard:** public names follow `<service>.athanor.<owned-zone>` delegated to deSEC; overlay (MagicDNS) names stay provider-free. `dedyn.io` new registrations are suspended upstream and were never used here (verified NXDOMAIN), so no existing name depends on it — switching zones later is a two-line change (`server_url` + issuer `dnsZones`).
+**Zone standard (current):** public names follow `<service>.athanor.fyi`, DNS managed by Cloudflare via `tofu/cloudflare/` (proxied CNAMEs to the tunnel); overlay (MagicDNS) names stay provider-free under `ts.athanor.fyi`. The deSEC delegation below is the superseded plan. `dedyn.io` new registrations are suspended upstream and were never used here (verified NXDOMAIN), so no existing name depends on it.
 
 ## Functionality: the `HeadscaleUser` email field
 

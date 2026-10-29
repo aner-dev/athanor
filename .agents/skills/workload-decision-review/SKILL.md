@@ -23,7 +23,7 @@ check → per-decision censuses with verdicts → recorded verdict table.
 The **HOW stays split** per workload area: this skill never authors YAML;
 each verdict names its owner skill, which owns the authoring conventions.
 Feeds `design-cilium-policy`, `app-template-workload`, `namespace-contract`,
-`internal-app-exposure`.
+`internal-app-exposure` (internal-ONLY; public sites: `docs/conventions/website-exposure.md`).
 
 ## The flow (combined WHAT)
 

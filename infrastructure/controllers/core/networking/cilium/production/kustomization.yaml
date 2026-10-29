@@ -7,6 +7,7 @@ resources:
   #- ./network-policies/ccnp-cloudnative-pg-operator-infrastructure.yaml
   - ./network-policies/ccnp-coredns.yaml
   - ./network-policies/ccnp-global-zero-trust-baseline.yaml
+  - ./network-policies/ccnp-flux-git-fetch-egress.yaml
   - ./network-policies/ccnp-infra-controllers.yaml
   - ./network-policies/ccnp-rustfs-s3-access.yaml
   - ./network-policies/ccnp-infra-observability-baseline.yaml

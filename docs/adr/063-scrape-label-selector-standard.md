@@ -2,11 +2,17 @@
 
 ## Status
 
-**Proposed**
+**Accepted**
 
 - **Date:** 2026-10-05
 - **Deciders:** Aner
 - **Technical Domain:** Observability
+- **Accepted:** 2026-10-21 - every clause was re-checked against the
+  running plane: the kind lane is on every scrape object, the probe
+  selector is the probe lane, the two ghost keys have zero live hits, and
+  the verifier (`scripts/check-scrape-labels.sh`) is a PR gate. The
+  complementary decision - who collects, and how a target resolves - is
+  [ADR-091](091-single-writer-collection-and-target-resolution.md).
 
 ## Context
 

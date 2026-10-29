@@ -34,11 +34,11 @@ snapshots (evidence: read-only review 2026-10-29).
 ## Tasks
 
 - [x] T1: register worktree, verify clean tree + base == forgejo/main tip
-- [ ] T2: fail-fast re-verification (UNIQUE hunks still absent on base)
-- [ ] T3: apply E5 (S1) + E1–E4+E6 (S2–S5), anchored, fail-closed
-- [ ] T4: gates green — `check-vmrules.sh`, `check-scrape-labels.sh`,
-  `check-adr.sh` (6/6), `check-base-integrity.sh --base forgejo/main --all`
-  (+ `--base` ADR check, docs/adr touched)
+- [x] T2: fail-fast re-verification (UNIQUE hunks still absent on base `98f2e00f`)
+- [x] T3: apply E5 (S1) + E1–E4+E6 (S2–S5), anchored, fail-closed (2 self-found defects repaired: INDEX chain duplication, double blank line)
+- [x] T4: gates green — `check-vmrules.sh` (0 NEW/0 stale), `check-scrape-labels.sh`,
+  `check-adr.sh` (6/6), `check-base-integrity.sh --base forgejo/main --all`,
+  `check-adr.sh --base forgejo/main` (7/7)
 - [ ] T5: work-unit commit (Conventional Commits) + push to `forgejo` only
 - [ ] T6: open `tea` PR against `forgejo`; report PR + merge/close steps
   (merge + `wt remove` stay human / fresh-session review per repo policy)

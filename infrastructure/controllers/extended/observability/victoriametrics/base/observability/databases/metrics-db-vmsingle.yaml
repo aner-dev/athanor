@@ -62,6 +62,9 @@ spec:
     - name: VM_SNAPSHOT_AUTH_KEY
       valueFrom:
         secretKeyRef:
+          # T8: the payload contract names the consumer Secret
+          # `victoriametrics-metrics` (secrets/contract.yaml). The old name
+          # (`vm-auth-credentials`) no longer exists on the base.
           name: victoriametrics-metrics
           key: VM_SNAPSHOT_AUTH_KEY
   #TODO: recap & study this snapshot logic

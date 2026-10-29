@@ -94,3 +94,14 @@ ADR-045 labels, read-only-FS /tmp, phantom secret). This doc tracks the hardened
 - L9: pushed hotfix 7c86ef6e; PR #198
   (https://forgejo.athanor.local/forgejo_admin/athanor/pulls/198), no conflicts.
   Delta vs main at open: 2 files, +6 (kustomization +1, doc +5). Merge left to user.
+- L10 (flux-source fetch repair, 2026-10-29, same branch): the #198 merge exposed that
+  source-controller could not fetch at all (SSH RST to .241:22 since 15:18Z — pod->LAN-VIP
+  hairpin flapping, unrelated to #198). Root causes: GitRepository URL missing :2222 since
+  the codeberg->forgejo switch, flux-system pods egress-denied to Forgejo backends
+  (ccnp-infra-controllers allows host+API only), known_hosts pinned to the LAN name.
+  Fix (live first, back-ported here): GitRepository URL -> in-cluster Service DNS :2222;
+  new CCNP ccnp-flux-git-fetch-egress (source-controller -> forgejo:2222); known_hosts
+  gains the svc-DNS line (same verified key); tofu default converted to heredoc + both lines.
+  Fetch green at 253f74d7; all layers Ready; watchdog Job proves 5/5 VIPs truly ARP-dark
+  in steady state (pre-existing beyond cold boot; agent healthy, frontends programmed,
+  lease renewing) — reboot/agent-restart + ntfy token still pending (T6).

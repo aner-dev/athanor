@@ -1,0 +1,29 @@
+# Allows the Flux source-controller to fetch git over SSH from the Forgejo
+# backend. Companion to the ingress allow on forgejo-server-app-cnp
+# (flux-system/source-controller -> :2222): Cilium enforces both directions,
+# and ccnp-infra-controllers only lets flux-system pods egress to host and
+# kube-apiserver, so without this rule every pod->Forgejo-backend SYN times
+# out silently. Narrow by construction: one source SA, one destination app,
+# one port. The GitRepository URL must use the in-cluster Service DNS on
+# :2222 (never an L2 VIP: pod->VIP hairpins flap and die with the announcer).
+apiVersion: cilium.io/v2
+kind: CiliumClusterwideNetworkPolicy
+metadata:
+  name: ccnp-flux-git-fetch-egress
+spec:
+  description: >-
+    Egress for Flux source-controller git fetch (SSH :2222) to the Forgejo
+    backend. Break-glass companion of the layer-02 fetch repair (2026-10-29):
+    without it the source-controller cannot reach any Forgejo backend path.
+  endpointSelector:
+    matchLabels:
+      io.cilium.k8s.policy.serviceaccount: source-controller
+      k8s:io.kubernetes.pod.namespace: flux-system
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: forgejo
+      toPorts:
+        - ports:
+            - port: "2222"
+              protocol: TCP

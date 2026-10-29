@@ -43,17 +43,36 @@ without operator order.
 
 ## Tasks
 
-- [ ] **T0** — Reconcile: fresh session, `mem_context` + `mem_search` +
-  read this doc through Log; verify the 8 gaps + drift evidence still true
-  on `forgejo/main` tip; record base SHA.
-- [ ] **T1** — Author `docs/guides/storage-management.md` (S1). Tests/docs
-  with behavior; Conventional Commit.
+- [x] **T0** — Reconcile: done 2026-10-29. Base `forgejo/main@253f74d7`
+  (`check-base-integrity.sh --base forgejo/main --all`: PASS ancestry +
+  tree-drift). 3 scouts returned file:line evidence: 8 live SCs +
+  1 reference-only; ADRs 023/041/079/082/098 summarized; guide + skill
+  confirmed absent; "Velero owns VSS" = NONE (ADR-082 says the opposite).
+  Drift confirmed: 3/3 CNPG pin `longhorn-strict-local` vs ADR-023
+  `longhorn-postgres`; forgejo double-label + Barman true; linkding VSC
+  ref nonexistent true / stale-PVC claim FALSE (name verified live);
+  atuin zero backup true; Velero zero live Schedule/Backup true.
+- [x] **T1** — Author `docs/guides/storage-management.md` (S1): done
+  2026-10-29, 313 lines, evidence commit `docs(storage)` below. Upstream
+  research (Velero CSI + Longhorn docs via explore worker) overturned the
+  "Velero owns VSS" hypothesis: Velero owns transient CSI snapshots only
+  (cascade-delete + data-movement required); Longhorn owns persistent/
+  ops VSS. SPLIT + 5-lane WHEN table adopted per operator decision.
+  Snippets decision: full YAML set in skill assets (T2). Velero scope
+  decision: promote `velero-backup-track` to live in this ODD (T4b).
+  ADR route decision: draft first, then choose amend vs supersede (T3).
 - [ ] **T2** — Author storage skill (S2), split-HOW only, referenced from
   `workload-decision-review` (1-line hook, no duplication).
 - [ ] **T3** — Resolve ADR drift (S3): amend vs supersede per ADR-053;
   draft via `adr-author`; atomic INDEX update.
-- [ ] **T4** — Manifest fixes (S4): linkding VSC ref + source name; atuin
-  backup stanza. Validate with applicable gates.
+- [x] **T4** — Manifest fixes (S4): done 2026-10-29, evidence commit
+  `053ba20a` (`fix(storage): atuin Barman minimum + linkding VSC ref`).
+  linkding VSC → `longhorn-snap`, source PVC kept (verified live).
+  atuin backup stanza added + `atuin-backup` ExternalSecret (refs only).
+  Validation: `kustomize build` atuin + linkding exit 0, kubeconform
+  `-strict -ignore-missing-schemas` clean. Follow-up (live, human):
+  `secrets/contract.yaml` atuin entry (safety-blocked in sandbox) +
+  `mise run bao:converge` + verify S3 keys exist in OpenBao.
 - [ ] **T5** — Close: full applicable checks, L-entries, commit evidence,
   report + next step (review session in fresh context before PR).
 
@@ -62,3 +81,17 @@ without operator order.
 - **L1 (user verbatim, 2026-10-29)**: "si, de acuerdo con todo, y tambien
   arreglá el drift de ADR, quiza incluso necesitemos crear una nueva ADR que
   la supersedée. Ejecutá esto de punta a punta"
+- **L2 (T0 evidence, 2026-10-29)**: base `forgejo/main@253f74d7`, integrity
+  PASS. Operator Q&A resolved: (a) VSS ownership = SPLIT (research
+  overturned Velero-owns-all; ownership-by-creator); (b) arbiter = 5-lane
+  WHEN table adopted; (c) snippets = full YAML set in skill assets;
+  (d) Velero scope = promote `velero-backup-track` to live (T4b);
+  (e) ADR route = draft first (T3). Operator verbatim follow-ups: Velero
+  confusion origin answered (transient-vs-persistent); confusion conceded,
+  opposite approach standardized.
+- **L3 (T1+T4 evidence, 2026-10-29)**: T4 commit `053ba20a`
+  (kustomize + kubeconform GREEN). T1 guide 313 lines committed below.
+  Risk: none for guide (docs-only); T4 Risk: item 6 — kubeconform ran
+  with `-ignore-missing-schemas`, CNPG/VSS CRD shapes unchecked against
+  live schemas (no kubeconfig in sandbox); atuin S3 keys not verified
+  live (contract blocked + bao:converge pending).

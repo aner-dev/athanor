@@ -33,15 +33,14 @@ depends on the sandbox setup.
 
 | Login | URL | User | Default |
 |---|---|---|---|
-| `codeberg` | `https://codeberg.org` | `aner` | `false` |
+| `athanor` | `https://forgejo.athanor.local` | `forgejo_admin` | `false` |
 | `local` | `http://localhost:3000` | `forgejo_admin` | `false` |
 
-The `athanor` login (if present) still points at the deleted `:9443` bypass
-lane — repoint it to `https://forgejo.athanor.local` (human step:
-`tea logins edit` takes no field flags) and keep its `ssh_host`.
-**No login is default.** A login pointing at `https://forgejo.athanor.local`
-works since the F4 revert (`:443` live `200`); §5 covers the supported
-access path.
+The `athanor` login points at `https://forgejo.athanor.local` (`:443`, live
+`200` since the F4 revert) and carries the write scopes (`write:repository`
+proven 2026-10-29, PR #200). The `local` login (`http://localhost:3000`,
+read-scoped) is RETIRED 2026-10-29 — kept in config, never selected.
+**No login is default**; §5 covers the supported access path.
 
 **Important**: The claim "no crear nunca un login contra `:9443`" is **superseded** by the design probe-first (S6): the original reason —that the lane dies con el revert— now passes to S12, where the login `athanor` reapunta a `https://forgejo.athanor.local` conservando `ssh_host`. The `:9443` lane is a temporary bypass; the persistent path is through `ssh_host` without a port.
 
@@ -51,9 +50,9 @@ Because nothing is default, a bare command does not reach Forgejo — it silentl
 NOTE: no login matched this repository, falling back to login 'codeberg' in non-interactive mode.
 ```
 
-Always pass `--login` explicitly, or let `scripts/tea-forgejo.sh` inject `--login local --repo <slug>` for you where the target subcommand declares them. When using the `athanor` login directly (`--login athanor`), `tea` bare commands will match the repo's SSH remote because `ssh_host` is `forgejo.athanor.local` (without :9443).
+Always pass `--login` explicitly, or let `scripts/tea-forgejo.sh` inject `--login athanor --repo <slug>` for you where the target subcommand declares them. When using the `athanor` login directly (`--login athanor`), `tea` bare commands will match the repo's SSH remote because `ssh_host` is `forgejo.athanor.local` (without :9443).
 
-The `logins status` command may report `✗ Login failed: token does not have at least one of required scope(s): [read:user]` for the `local` login. This is a **falso negativo por diseño**: Forgejo prohíbe `read:user` en tokens restringidos a repositorios, pero el token funciona para endpoints de repo normales. No es un diagnóstico de auth.
+The `logins status` command may report a false `read:user` failure even for working repo-scoped tokens. This is a **falso negativo por diseño**: Forgejo prohíbe `read:user` en tokens restringidos a repositorios, pero el token funciona para endpoints de repo normales. No es un diagnóstico de auth — usá `scripts/tea-forgejo.sh doctor`.
 
 Login names only — never print token values.
 
@@ -68,23 +67,20 @@ pre-check evidence before any rebase/merge/force-push.
 
 ## 4. Token redaction
 
-Print login names only (today: `codeberg`, `local`). Never print token values,
+Print login names only (today: `codeberg`, `athanor`). Never print token values,
 never `grep` inside `$XDG_CONFIG_HOME/tea`, never paste tokens into PR bodies,
 logs, or skill output (precedent: `docs/rotation-debt-2026-10-10.md` — a past
 `grep` leaked `tea` tokens).
 
-## 5. Access while the `:443` front door is down
+## 5. Access via `:443` (front door live since F4)
 
-`https://forgejo.athanor.local` (`:443`) returns **403 from the Gateway's
-Envoy** because cilium-envoy denies the upstream hop (upstream
-`cilium/cilium#49297`). Nothing routes to the cluster through it, which is
-exactly why no `tea` login points there. Two ways in, with very different
-lifetimes:
+`https://forgejo.athanor.local` (`:443`) is live **200** since the F4 revert.
+One supported way in:
 
 | Path | How | Survives the revert? |
 |---|---|---|
-| **`scripts/tea-forgejo.sh`** (preferred) | Ensures a port-forward to the in-cluster ClusterIP (`svc/forgejo-forgejo-http 3000:3000`), health-gates on `http://localhost:3000/api/healthz`, injects `--login local`/`--repo <slug>` only where the resolved leaf subcommand declares them, then `exec`s `tea`. | **Yes** — the ClusterIP and the `local` login are not part of the temporary workaround. |
-| A login against the `:9443` bypass lane (REVERTED 2026-10-27, F4/`6f826488` — lane deleted) | ~~`tea logins add --name <n> --url https://forgejo.athanor.local:9443 --token <...>`~~ — do not use; point logins at `https://forgejo.athanor.local` (`:443`, live `200`) instead | **N/A** — the `:9443` lane no longer exists; any script still using such a login is broken since the revert. |
+| **`scripts/tea-forgejo.sh`** (the supported path) | Health-gates `:443`, injects `--login athanor`/`--repo <slug>` only where the resolved leaf subcommand declares them, then `exec`s `tea`. No tunnel. If `:443` is unhealthy it fails fast — it never falls back to the retired `local` login. | **Yes** — direct over the front door, no bypass lane involved. |
+| (Deleted `:9443` bypass lane: reverted 2026-10-27, F4 — needs no row.) | — | — |
 
 Use the wrapper. `~/.local/bin/tea-forgejo` is a PATH shim for the same script,
 and it takes the same arguments as `tea`:
@@ -97,9 +93,9 @@ scripts/tea-forgejo.sh pulls create --title "fix: ..."   --description-file body
 Your own `--login`/`--repo` win over the injected ones, so the wrapper is safe
 to use for a one-off against another instance.
 
-Three footguns worth knowing up front. The port-forward is tracked with a
-**pidfile**, never `pkill -f 'kubectl port-forward'` (that pattern also matches
-the invoking shell's own command line and kills it). And `tea` declares
+Three footguns worth knowing up front. There is no tunnel anymore — the
+wrapper pins everything on the `:443` health-gate and fails fast when it is
+down. And `tea` declares
 `--login`/`--repo` **per leaf subcommand**, with Go's flag parser stopping at the
 first positional: those flags therefore only work *after* the leaf that declares
 them, which is why the wrapper injects each flag only where that leaf declares
@@ -121,7 +117,7 @@ reports `tea` misbehaving. All commands assume
 tea --version                          # expect 0.16.0 (pinned, §Re-pin)
 mise which tea                         # must resolve inside this repo
 mise install --locked                  # green: lockfile + checksums enforced
-tea logins list                        # codeberg + local, no athanor, no default
+tea logins list                        # codeberg + athanor (+ legacy local, retired), no default
 tea logins status                      # each login: valid or failed, names only
 ```
 
@@ -155,13 +151,13 @@ registry: `pkgs/gitea.com/gitea/tea/registry.yaml` upstream; checksums land in
 | Symptom | Cause / fix |
 |---|---|
 | `tea logins list` empty | `XDG_CONFIG_HOME` wrong or unset — re-export per §1 |
-| 403 from `https://forgejo.athanor.local` (`:443`) | The Gateway/Envoy bug (`cilium/cilium#49297`) — not an auth problem. Use `scripts/tea-forgejo.sh` (§5); do **not** mint a login for that URL |
-| `logins status` fails: "token does not have at least one of required scope(s): [read:user]" | The `local` token lacks `read:user`. It is **not** dead — `scripts/tea-forgejo.sh pulls list` still returns rows. Only endpoints requiring `read:user` are unavailable |
+| 403 from `https://forgejo.athanor.local` (`:443`) | The Gateway/Envoy bug (`cilium/cilium#49297`) is back — the wrapper fails fast by design. Do **not** resurrect the retired `local` login; fix the Gateway |
+| `logins status` fails: "token does not have at least one of required scope(s): [read:user]" | That check needs `read:user`; repo-scoped tokens fail it and still work. Diagnose with `scripts/tea-forgejo.sh doctor`, never by reading the token |
 | Mutating call fails mid-flight: "token does not have at least one of required scope(s): [write:issue]" (PRs #133/#134) | Missing scope discovered too late. Gate first: `mise run tea:check-scopes -- --login <name> --require <scope> [...]` (minute 1, with remedy). Normative lifecycle: `docs/conventions/forgejo-token-lifecycle.md` |
 | Bare command prints `falling back to login 'codeberg'` | Expected — no login is default (§2). Pass `--login`, or use the wrapper (§5) |
-| `--login athanor` fails, or `athanor` is missing from `logins list` | Expected — that login does not exist (§2). Reach Forgejo with `--login local` via the wrapper |
+| `--login athanor` fails, or `athanor` is missing from `logins list` | Unexpected — `athanor` must exist (§2). Human re-mints per `docs/conventions/forgejo-token-lifecycle.md`; never fall back to `local` |
 | `Error: No help topic` | Singular or `--help` form — use `tea <plural> <subcommand> -h` |
-| `tea-forgejo: port-forward ... never came up` | The wrapper could not bind the port or reach the pod. Read its log (`/tmp/tea-forgejo-forward-3000.log`) and the pidfile before retrying |
+| `tea-forgejo: ... is not healthy` | `:443` down — Gateway issue (see the 403 row). The wrapper opens no tunnels and offers no fallback |
 | `mise` fails on `read_file` age-key template | Sandbox `XDG_CONFIG_HOME` not set — re-export per §1 (pre-existing quirk) |
 | `mise registry tea` finds nothing | No short-name exists — the pin must use the full `aqua:gitea.com/gitea/tea` backend path |
 | Live `list` 403s but flags check out | Token lacks repo scope; flags stay valid, rows stay unverified until access is granted |
@@ -172,7 +168,8 @@ registry: `pkgs/gitea.com/gitea/tea/registry.yaml` upstream; checksums land in
 
 ### Cuando el lane `:9443` se revierte
 
-Cuando el lane TLS-passthrough `:9443` se revierte (S12), el login `athanor` se reapunta automáticamente a `https://forgejo.athanor.local` conservando su `ssh_host` (sin puerto). El wrapper `scripts/tea-forgejo.sh` sigue funcionando sin necesidad de login (tier 2 fallback).
+Cuando el lane TLS-passthrough `:9443` se revierte (S12), el login `athanor` se reapunta automáticamente a `https://forgejo.athanor.local` conservando su `ssh_host` (sin puerto). El wrapper `scripts/tea-forgejo.sh` inyecta `--login athanor` sobre `:443`
+(tier 2); ante `:443` caído falla rápido sin fallback a `local`.
 
 **Comandos en el runbook** (en `docs/guides/tea-agent-skills.md`):
 

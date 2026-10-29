@@ -67,6 +67,7 @@ kube-linter = "0.8.3"
 "cargo:forgejo-cli-ex" = "0.1.12"  # binary fj-ex; Forgejo actions runs/logs/rerun (T2, S2)
 "aqua:aquasecurity/trivy" = "0.76.1"
 "aqua:kubescape/kubescape" = "4.0.16"
+"aqua:d2lang/d2" = "0.9.0"  # secret-management diagrams (docs/diagrams/secret-*.d2)
 
 # Environment
 [env]

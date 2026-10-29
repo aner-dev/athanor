@@ -8,7 +8,9 @@
 #   /user = read:user | /repos/<o>/<r> = read:repository | .../labels = read:issue
 #
 # Measured 2026-10-24 (R on all three endpoints):
-athanor: read:user read:repository read:issue
+athanor: read:user read:repository read:issue write:repository
+# write:repository proven 2026-10-29 by a real operation (Forgejo PR #200
+# created via wrapper-injected --login athanor).
 # Measured 2026-10-24: /user -> 403 missing [read:user] (token alive, scope
 # absent); repo + labels 200. ROTATED 2026-10-24 (server-side path (b),
 # human-authorized): current token `local-2026-10-24-g` adds read:user (tea

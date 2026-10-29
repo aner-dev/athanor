@@ -390,17 +390,20 @@ metrics, recorded numbers) or an explicit downgrade of the claim to
 
 ---
 
-## Open gaps (fill in T3–T4, never silently)
+## Open gaps (fill in T4, never silently)
 
-1. **Honest appendix (T2, S2)** — the three marked claims: mesh-mTLS
-   superiority (UNVERIFIED), the 15x figure (FICTION), resource ROI
-   (PARTIAL). Load-bearing; must not be softened.
-2. **Mesh-future note (T2, S3)** — SPIRE tried→deferred with ADR-061
-   re-entry criteria; owed: WireGuard cost measurement, SPIRE
-   re-enable patch design, multi-node trigger definition, L7 pilot
-   candidate, WireGuard/BGP off-state + re-entry.
-3. **Skill (T3, S5)** — author `design-cilium-policy` (dangling ref
-   from `workload-decision-review`); decide `external-app-exposure`.
+1. [x] **Honest appendix (T2, S2)** — done (Appendix A).
+2. [x] **Mesh-future note (T2, S3)** — done (Appendix B).
+3. [x] **Skill (T3, S5)** — `design-cilium-policy` authored at
+   `.agents/skills/design-cilium-policy/SKILL.md` (081 Gates A/B/C +
+   061 lanes + 086 tiers + contract checklist). `external-app-exposure`:
+   DECIDED — no new skill; `docs/conventions/website-exposure.md`
+   (split + public-site checklist) already owns external exposure,
+   same precedent as the website-security track. Still owed (out of
+   this ODD's scope, follow-up): `internal-app-exposure`,
+   `namespace-contract`, `app-template-workload`,
+   `helmrelease-baseline` — all routed by `workload-decision-review`,
+   all absent (verified by repo-wide filename search).
 4. **Diagrams (T4, S6)** — up to 5 D2 sources + rendered SVG, both
    committed; `d2` pin required first (not in `mise.toml`).
 5. **PROVISIONAL confirmations** — ADR-037 full read; tunnel-identity

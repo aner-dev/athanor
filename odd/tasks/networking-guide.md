@@ -78,9 +78,13 @@ PLAN ONLY: no push/PR/merge without operator order.
 - [x] **T2** — Honest appendix (S2+S3): Appendix A (mTLS UNVERIFIED /
   15x FICTION / ROI PARTIAL, closure criteria, no invented numbers) +
   Appendix B (SPIRE tried→137→deferred, off-state, 5 owed gaps). BGP
-  absence verified by grep. Deny self-scan clean. T2 commit: PENDING.
-- [ ] **T3** — Skill (S5): author `design-cilium-policy`, decide
-  `external-app-exposure`.
+  absence verified by grep. Deny self-scan clean. T2 commit: `18dc7426`.
+- [x] **T3** — Skill (S5): authored `design-cilium-policy`
+  (081 Gates A/B/C + 061 lanes + 086 tiers + contract checklist +
+  exemplar pointers); `external-app-exposure` DECIDED = no new skill
+  (`website-exposure.md` owns it); 4 sibling dangling skills recorded
+  as out-of-scope follow-up. Single new file, inline (no writer
+  trigger). T3 commit: PENDING.
 - [ ] **T4** — Diagrams (S6): `.d2` + SVG pairs, render-verified.
 - [ ] **T5** — Close: full applicable checks, L-entries, commit evidence,
   report + next step (review session in fresh context before PR).

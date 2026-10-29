@@ -17,34 +17,33 @@ spec:
   values:
     podLabels:
 
-    #TODO: configure & set up kopia for velero
-    # Use the Kopia uploader
+    # Use the Kopia uploader (ADR-082: Kopia over Restic)
     configuration:
       uploaderType: kopia
-      # 2. Define your Rustfs S3 Storage
+      # Rustfs S3 Storage (canonical in-cluster endpoint, ADR-047 bucket)
       backupStorageLocation:
         - name: default
           provider: aws # Rustfs is S3-compatible
           bucket: athanor-backups
+          prefix: ""
           config:
             region: minio # Rustfs often uses minio or global as region
-            s3ForcePathStyle: true
+            s3ForcePathStyle: "true"
             s3Url: http://rustfs.rustfs.svc.cluster.local:9000 # Canonical in-cluster S3 (alias Service, chart-independent)
-      # 3. Enable CSI for Longhorn snapshots
+          # credential intentionally empty: server-level credentials.existingSecret covers it
+      # Enable CSI for Longhorn snapshots (transient data-movement path only)
       features: EnableCSI
-    # 4. Install the required Plugins
+      defaultSnapshotMoveData: true
+      defaultVolumesToFsBackup: true
+    # Install the required plugins. The CSI plugin merged into Velero core
+    # since 1.14 — no separate CSI initContainer needed.
     initContainers:
       - name: velero-plugin-for-aws
         image: velero/velero-plugin-for-aws:v1.10.0
         volumeMounts:
           - mountPath: /target
             name: plugins
-      - name: velero-plugin-for-csi
-        image: velero/velero-plugin-for-csi:v1.10.0
-        volumeMounts:
-          - mountPath: /target
-            name: plugins
-    # 5. Resource requests for your Ryzen 5 5600GT
+    # Server resources
     resources:
       requests:
         cpu: 500m
@@ -52,11 +51,17 @@ spec:
       limits:
         cpu: 1000m
         memory: 1Gi
-    # 6. Credentials Secret
+    # Credentials come from ESO-managed Secret velero-s3 (never inline values)
     credentials:
-      secretContents:
-        #TODO: this is wrong! I think..
-        cloud: |
-          [default]
-          aws_access_key_id = <YOUR_KEY>
-          aws_secret_access_key = <YOUR_SECRET>
+      useSecret: true
+      existingSecret: velero-s3
+    # Kopia data movement needs the node-agent DaemonSet (tarballs-only without it)
+    deployNodeAgent: true
+    nodeAgent:
+      resources:
+        requests:
+          cpu: 500m
+          memory: 512Mi
+        limits:
+          cpu: 1000m
+          memory: 1Gi

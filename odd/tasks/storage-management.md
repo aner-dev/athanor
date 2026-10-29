@@ -80,6 +80,18 @@ without operator order.
   `-strict -ignore-missing-schemas` clean. Follow-up (live, human):
   `secrets/contract.yaml` atuin entry (safety-blocked in sandbox) +
   `mise run bao:converge` + verify S3 keys exist in OpenBao.
+- [x] **T4b** — Velero live (promote `velero-backup-track`): done
+  2026-10-29, evidence commit `feat(velero)` below. existingSecret
+  `velero-s3` + templated `cloud` INI (refs only), node-agent on,
+  CSI initContainer removed (aws pin v1.10.0 chart-blessed),
+  `longhorn-snap` VSC label, pilot Schedule headscale-system 11:00
+  TTL 30d (CNPG excluded), production wires `../base`, vendored
+  `values-velero.yaml` deleted (ADR-065), track flipped In execution.
+  Validation: kustomize base (5 docs) + production exit 0, kubeconform
+  exit 0, secret scan clean, zero `values-velero` manifest refs.
+  Follow-up (live, human): BSL reachability, ESO sync of
+  `k8s/velero/velero` s3 keys + `secrets/contract.yaml` entry +
+  `bao:converge`, first backup + restore test on pilot.
 - [ ] **T5** — Close: full applicable checks, L-entries, commit evidence,
   report + next step (review session in fresh context before PR).
 
@@ -108,3 +120,7 @@ without operator order.
   (atomic per maintenance rule); `check-adr.sh --base forgejo/main`
   7/7 PASS. 023 Context/Decision untouched (status line only).
   Risk: none (docs-only; 103 Proposed until accepted).
+- **L5 (T4b evidence, 2026-10-29)**: velero-track T2 promoted per
+  operator order. Risk: item 6 — no kubeconfig in sandbox; BSL/ESO/first
+  backup+restore unverified live (human follow-up above). No MATERIAL
+  values in diff (refs + gopass names only).

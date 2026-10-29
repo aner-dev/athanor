@@ -32,6 +32,21 @@ spec:
   monitoring:
     enablePodMonitor: true
 
+  backup:
+    retentionPolicy: "30d"
+    barmanObjectStore:
+      destinationPath: "s3://athanor-backups/atuin/"
+      endpointURL: "http://rustfs.rustfs.svc.cluster.local:9000"
+      s3Credentials:
+        accessKeyId:
+          name: atuin-backup # App-specific secret (ExternalSecret below; contract entry + bao:converge pending)
+          key: S3_ACCESS_KEY
+        secretAccessKey:
+          name: atuin-backup
+          key: S3_SECRET_KEY
+      wal:
+        compression: gzip
+
   resources:
     requests:
       memory: "128Mi"

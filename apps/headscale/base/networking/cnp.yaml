@@ -21,9 +21,11 @@ spec:
         - ports:
             - port: "8080"
               protocol: TCP
-    # 1b. WORKAROUND cilium/cilium#49297 (revert when upstream fixes ingress-only):
-    # parallel Gateway route rule — ingress+world allows the Envoy 8->2 upstream
-    # pair on the UI port. Additive only; the envoy-pin above stays intact.
+    # 1b. L4-ONLY (no L7 http rules): the Cilium L7 proxy answers non-websocket
+    # Upgrade with 403 at a second layer (and leaves stale proxy-statistics
+    # ghosts that confuse forensics). Gateway Envoy already kills those
+    # upgrades first; keep this lane transparent TCP so future edge fixes
+    # need only one layer touched.
     - fromEntities:
         - ingress
         - world
@@ -31,9 +33,6 @@ spec:
         - ports:
             - port: "8080"
               protocol: TCP
-          rules:
-            http:
-              - {}
     # 2. Direct tailnet ingress (100.64.0.0/10 via the tailscale-overlay CIDRGroup)
     - fromCIDRSet:
         - cidrGroupRef: tailscale-overlay

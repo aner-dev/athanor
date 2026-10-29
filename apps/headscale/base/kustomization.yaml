@@ -8,6 +8,9 @@ resources:
   - headscale-server.yaml
   - headscale-user.yaml
   - service.yaml
+  # Plaintext LB entrypoint for TS2021 Noise (bypasses Gateway Envoy,
+  # which 403s non-websocket Upgrade). See service-plaintext.yaml.
+  - service-plaintext.yaml
   - observability/scrape-service.yaml
   - networking/
 

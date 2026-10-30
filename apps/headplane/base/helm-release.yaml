@@ -2,9 +2,9 @@ apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:
   name: headplane
-  namespace: headscale-system
+  namespace: headplane
 spec:
-  targetNamespace: headscale-system
+  targetNamespace: headplane
   interval: 30m
   chartRef:
     kind: OCIRepository
@@ -105,13 +105,13 @@ spec:
             readOnly: true
       api-key:
         type: secret
-        name: headscale-sample-api-key
+        name: headplane-cookie
         globalMounts:
           - path: /etc/headplane/api-key
             readOnly: true
       cookie:
         type: secret
-        name: headplane-cookie-secret
+        name: headplane-cookie
         globalMounts:
           - path: /etc/headplane/cookie
             readOnly: true

@@ -2,7 +2,7 @@ apiVersion: "cilium.io/v2"
 kind: CiliumNetworkPolicy
 metadata:
   name: headplane-cnp
-  namespace: headscale-system
+  namespace: headplane
 spec:
   description: "Enforce zero-trust ingress and egress isolation for headplane admin UI"
   endpointSelector:
@@ -21,7 +21,8 @@ spec:
             - port: "3000"
               protocol: TCP
   egress:
-    # 1. Headscale API only (same namespace). Selector pins the operator's
+    # 1. Headscale API only (cross-namespace: headplane -> headscale-system).
+    # Selector pins the operator's
     # exact pod labels (cf. apps/headscale/base/service.yaml selector) plus
     # the ADR-040/061 short namespace lane. No DNS block (ADR-037: inherited
     # via ccnp-global-dns-egress). No world egress (OIDC lands later).

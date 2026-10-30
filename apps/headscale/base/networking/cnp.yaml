@@ -34,14 +34,14 @@ spec:
           rules:
             http:
               - {}
-    # 1c. Headplane console (same namespace) -> :8080 API. Found missing live
+    # 1c. Headplane console (namespace headplane) -> :8080 API. Found missing live
     # 2026-10-28 (console logged "Headscale unreachable at boot" + restart):
     # the Envoy/world lanes never cover pod-to-pod (cluster entity) traffic
     # and default-deny drops the rest. Namespace short lane per ADR-040/061.
     - fromEndpoints:
         - matchLabels:
             app.kubernetes.io/name: "headplane"
-            k8s:io.kubernetes.pod.namespace: "headscale-system"
+            k8s:io.kubernetes.pod.namespace: "headplane"
       toPorts:
         - ports:
             - port: "8080"

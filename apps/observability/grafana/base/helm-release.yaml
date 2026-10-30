@@ -12,6 +12,16 @@ spec:
     namespace: flux-system
   # No install/upgrade.crds keys: chart ships zero CRDs (Class 3,
   # verified via `helm template ... | rg "^kind:"` at 13.2.7).
+  # Upgrade waits (T6 live 2026-10-30, HR gen 9): the default 5m timeout
+  # is too short for RWO + first PVC bind + image pull on this node — the
+  # rollout converged minutes after the waiter gave up, leaving the
+  # release terminally Stalled on an otherwise green Deployment. 10m
+  # covers a cold pull + Longhorn provision; 3 remediation retries make a
+  # transient stall self-heal instead of wedging future upgrades.
+  upgrade:
+    timeout: 10m
+    remediation:
+      retries: 3
   values:
     replicas: 1
 

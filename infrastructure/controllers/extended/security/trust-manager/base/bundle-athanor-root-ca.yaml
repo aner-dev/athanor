@@ -10,6 +10,10 @@ spec:
   target:
     secret:
       key: ca.crt
+    # Label-gated opt-in (ADR-070 amendment 2026-10-30, fix-image-automation-trio):
+    # any namespace carrying trust.athanor.io/root-ca: "true" receives the CA
+    # secret (name = this Bundle). Replaces the forgejo-runner-only pin; the
+    # runner namespace carries the same label, so its trust is preserved.
     namespaceSelector:
       matchLabels:
-        kubernetes.io/metadata.name: forgejo-runner
+        trust.athanor.io/root-ca: "true"

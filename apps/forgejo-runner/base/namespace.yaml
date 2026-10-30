@@ -7,6 +7,9 @@ metadata:
     athanor.io/network-zone: "apps"
     athanor.io/metrics-scrape: "true"
     athanor.io/s3-client: "true"
+    # Internal CA trust (ADR-070, label-gated): trust-manager writes the
+    # athanor-homelab-root-ca-bundle secret here; the runner mounts it.
+    trust.athanor.io/root-ca: "true"
     # --- 2. Pod Security Standards Admission (PSS) ---
     # enforce MUST stay privileged: the runner pod mounts the host podman
     # socket as a hostPath volume (/run/user/1000/podman, see

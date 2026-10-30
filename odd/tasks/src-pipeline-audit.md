@@ -111,7 +111,8 @@ Si el worker no puede responder estas preguntas con la documentación, el filtro
 - [ ] T2 — Implementar firma cosign en el workflow pre-push (S1 firma, S2).
   Route: decide-first — Ask custodia de claves ANTES de escribir; luego inline
   (workflow + docs, un solo comportamiento; Writer trigger no aplica: ≤2 archivos).
-  Recomendación del track (L4): opción (2) Actions secrets org-scope. Commit: _pending_.
+  Recomendación del track (L4): opción (2) Actions secrets org-scope. Commit: `3fc550a7`
+  (step SIGNAL + toolchain + docs; trial pendiente: secrets humanos + orden de push).
 - [ ] T3 — Implementar scan trivy/grype SIGNAL pre-push (S1 scan, S2).
   Route: inline (patrón de T2, entendido; SIGNAL-first obligatorio). Commit: _pending_.
 - [ ] T4 — Close-out: veredictos por pregunta del set (S1), failed/skipped/pending, prueba viva

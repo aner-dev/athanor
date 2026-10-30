@@ -155,6 +155,10 @@ jobs:
       ATHANOR_CI_GATE: "1"
       REGISTRY_USER: ${{ secrets.REGISTRY_USER }}
       REGISTRY_TOKEN: ${{ secrets.REGISTRY_TOKEN }}
+      # T2 — cosign key material (org-scope Actions secrets, names only;
+      # values never in git). Absent during trial → sign step fails SIGNAL.
+      COSIGN_PRIVATE_KEY: ${{ secrets.COSIGN_PRIVATE_KEY }}
+      COSIGN_PASSWORD: ${{ secrets.COSIGN_PASSWORD }}
     steps:
       - name: Checkout
         uses: forgejo_admin/athanor/.forgejo/actions/checkout@main # vendored v4.4.0 (11d5960a...)
@@ -173,7 +177,7 @@ jobs:
         run: |
           export ATHANOR_CI_GATE=1
           mise trust
-          mise install --locked github:mgoltzsche/podman-static zola aqua:static-web-server/static-web-server github:containers/conmon-rs github:containers/netavark github:containers/aardvark-dns
+          mise install --locked github:mgoltzsche/podman-static zola aqua:static-web-server/static-web-server github:containers/conmon-rs github:containers/netavark github:containers/aardvark-dns aqua:sigstore/cosign
 
       - name: zola build (content)
         run: |
@@ -213,3 +217,19 @@ jobs:
           "$STATIC_PODMAN" --storage-driver vfs tag "$IMG:$SHA" "$IMG:latest"
           "$STATIC_PODMAN" --storage-driver vfs push --format oci "$IMG:$SHA"
           "$STATIC_PODMAN" --storage-driver vfs push --format oci "$IMG:latest"
+
+      # T2 — cosign sign (SIGNAL trial). Signs the just-pushed tags with the
+      # org-scope key; a failure (missing secrets, flag drift, trust) NEVER
+      # blocks the push during trial. Promotion to hard-fail is a separate
+      # decision with trial evidence, not an edit to this flag in passing.
+      - name: cosign sign (SIGNAL trial)
+        continue-on-error: true
+        run: |
+          export ATHANOR_CI_GATE=1
+          IMG=registry.athanor.local/athanor/portfolio-site
+          SHA=$(git rev-parse --short HEAD)
+          printf '%s' "${COSIGN_PRIVATE_KEY}" > /tmp/cosign.key
+          chmod 600 /tmp/cosign.key
+          mise exec -- cosign sign --yes --key /tmp/cosign.key --tlog-upload=false "$IMG:$SHA"
+          mise exec -- cosign sign --yes --key /tmp/cosign.key --tlog-upload=false "$IMG:latest"
+          rm -f /tmp/cosign.key

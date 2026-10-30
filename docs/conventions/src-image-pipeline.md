@@ -123,8 +123,10 @@ digest-pinned; the CI PARITY comment binds the imported server binary
   in git; existence proven by listing names, never reading values
   (`forgejo-registry` skill §Auth; `tea`/`fj-ex` cannot list org scope —
   verified tool gap).
-- **Signing:** cosign pre-push (T2 of this round) — until landed, unsigned
-  is recorded here as in-flight, not accepted debt.
+- **Signing:** cosign 2.4.1 pre-push SIGNAL trial (T2): merge-push signs
+  `:SHA` + `:latest` with `COSIGN_PRIVATE_KEY`/`COSIGN_PASSWORD` org-scope
+  secrets (names only here, fail-closed login pattern); `continue-on-error`
+  until the trial proves stable. Keyless OIDC is a T4 follow-up, not this step.
 - **Scan:** trivy/grype SIGNAL pre-push (T3 of this round) — same status as
   signing.
 - **Pull / imagePullSecret:** required — ESO dockerconfigjson secret in the

@@ -77,6 +77,11 @@ Implementation pointers: VL
 PVC). If a value file disagrees with the table above, the table (S1 decision)
 wins — file a drift report, do not edit this doc to match the drift.
 
+> **OPEN DRIFT 2026-10-30:** live `retentionPeriod` is `7d`
+> (`helm-release.yaml:17-18`) vs the 30d decided above. The values bump
+> 7d→30d is a manifest change needing 48h disk evidence — tracked as soak
+> follow-up, NOT fixed here.
+
 ## S2 — Log format: JSON preferred, plain tolerated
 
 **Prefer JSON, tolerate plain text.** Rationale: most `*arr`/media-style apps

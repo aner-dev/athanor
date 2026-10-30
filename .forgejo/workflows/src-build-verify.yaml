@@ -49,7 +49,7 @@ jobs:
         run: |
           export ATHANOR_CI_GATE=1
           mise trust
-          mise install --locked github:mgoltzsche/podman-static zola github:containers/conmon-rs github:containers/netavark github:containers/aardvark-dns
+          mise install --locked github:mgoltzsche/podman-static zola github:containers/conmon-rs github:containers/netavark github:containers/aardvark-dns github:containers/fuse-overlayfs
 
       # Fast content check: the site must render before we pay for layers.
       # zola 0.23.6 matches the Containerfile build stage (parity doctrine).
@@ -88,6 +88,12 @@ jobs:
           ln -sf "$(mise where github:containers/conmon-rs@1.2.1)/conmonrs.amd64" "${HELPER_DIR}/conmon"
           ln -sf "$(mise where github:containers/netavark@2.1.0)/netavark" "${HELPER_DIR}/netavark"
           ln -sf "$(mise where github:containers/aardvark-dns@2.1.0)/aardvark-dns" "${HELPER_DIR}/aardvark-dns"
+          ln -sf "$(mise where github:containers/fuse-overlayfs@1.18)/fuse-overlayfs" "${HELPER_DIR}/fuse-overlayfs"
+          # attempt-16 RED cause: rootless-in-job buildah mounts kernel
+          # overlay with userxattr for the build context and the node
+          # kernel answers EINVAL ("invalid argument"); vfs storage does
+          # NOT avoid that mount. fuse-overlayfs in the helper dir gives
+          # podman the FUSE fallback (no kernel userxattr needed).
           printf '[engine]\nhelper_binaries_dir=["%s"]\nconmon_path=["%s/conmon"]\n' "$HELPER_DIR" "$HELPER_DIR" > /tmp/containers-ci.conf
           CONTAINERS_CONF=/tmp/containers-ci.conf "$STATIC_PODMAN" --storage-driver vfs build --network none --format oci \
             -t "portfolio-site:pr-$(git rev-parse --short HEAD)" \

@@ -70,6 +70,7 @@ zola = "0.23.6"
 "github:containers/conmon-rs" = "1.2.1"
 "github:containers/netavark" = "2.1.0"
 "github:containers/aardvark-dns" = "2.1.0"
+"github:containers/fuse-overlayfs" = "1.18" # T1: rootless-in-job builds need FUSE overlay (kernel userxattr EINVAL, attempt 16)
 
 # Environment
 [env]

@@ -1,0 +1,23 @@
+# TARGET-STATE — Velero BackupStorageLocation mold. DO NOT APPLY FROM SKILL.
+# Live manifests land in T4b (odd/tasks/velero-backup-track.md); this file is the
+# authoring target (guide §6). Secrets are refs only (credential secret name,
+# never values; ADR-088 contract FORMA).
+# Endpoint: canonical in-cluster RustFS http://rustfs.rustfs.svc.cluster.local:9000.
+# Bucket taxonomy per ADR-047: athanor-backups (prefix <app>/velero/).
+apiVersion: velero.io/v1
+kind: BackupStorageLocation
+metadata:
+  name: default
+  namespace: velero
+spec:
+  provider: aws
+  objectStorage:
+    bucket: athanor-backups
+    prefix: <app>/velero/
+  config:
+    region: minio
+    s3ForcePathStyle: "true"
+    s3Url: http://rustfs.rustfs.svc.cluster.local:9000
+  credential:
+    name: velero-rustfs-credentials # secret name ref only
+    key: cloud

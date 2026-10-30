@@ -1,0 +1,38 @@
+# RecurringJob pair baseline (HOW mold; WHAT: guide §5.6, docs/conventions/longhorn-recurring-jobs.md).
+# Rules: per-app group <app> (NEVER `default` — it would snapshot the fleet);
+# jobs MUST land in longhorn-system via a SEPARATE PIN-FREE overlay wired from
+# production/ next to ../base (a base/ `namespace:` pin rewrites them into the app
+# namespace where Longhorn ignores them). Verify: kustomize build shows
+# `namespace: longhorn-system` on the jobs. task backup needs no per-job S3 wiring
+# (cluster defaultBackupStore s3://athanor-backups/longhorn).
+# Post-merge: label the live volume ONCE (re-resolve the pvc-<uuid> name, never hardcode):
+#   kubectl label volumes.longhorn.io <volume> -n longhorn-system \
+#     recurring-job-group.longhorn.io/<app>=enabled
+# Precedent: apps/headscale/storage/ (overlay + jobs).
+apiVersion: longhorn.io/v1beta2
+kind: RecurringJob
+metadata:
+  name: <app>-daily-snapshot
+  namespace: longhorn-system
+spec:
+  name: <app>-daily-snapshot
+  groups:
+    - <app>
+  task: snapshot
+  cron: "0 3 * * *"
+  retain: 7
+  concurrency: 1
+---
+apiVersion: longhorn.io/v1beta2
+kind: RecurringJob
+metadata:
+  name: <app>-weekly-backup
+  namespace: longhorn-system
+spec:
+  name: <app>-weekly-backup
+  groups:
+    - <app>
+  task: backup
+  cron: "0 4 * * 0"
+  retain: 4
+  concurrency: 1

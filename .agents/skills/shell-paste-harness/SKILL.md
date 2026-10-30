@@ -1,0 +1,68 @@
+---
+name: shell-paste-harness
+description: >
+  Trigger: pasted multi-line shell block hangs, PS2 continuation prompt
+  (∙ or >), heredoc never terminates, <<EOF waits forever, pasted policy
+  JSON does not execute, zsh paste misbehaves. Rules for handing
+  multi-line commands to the human shell (zsh): heredoc terminator
+  discipline, printf single-line alternative, abort and verify steps.
+license: Apache-2.0
+---
+
+# Shell Paste Harness
+
+Scope: any multi-line shell text the agent hands to the human (zsh).
+The agent never pastes into the shell itself; it writes text the human
+pastes. A block that works in a file can hang when pasted. This skill
+owns the handoff format.
+
+## Diagnosis (what the human sees)
+
+- Secondary prompt (`∙`, `>`, or `❮` in this setup) after Enter =
+  the shell is waiting for more input, usually the heredoc terminator.
+  The block did NOT run (or ran partially: lines before the heredoc
+  already executed, lines after it are still pending).
+- `Ctrl-C` aborts the pending heredoc and returns to the primary
+  prompt. Nothing after the unclosed `<<EOF` ran — re-issue the whole
+  block, not just the tail.
+
+## Root causes (ordered by frequency)
+
+1. **Indented terminator.** zsh only accepts the heredoc word at
+   column 0 (`<<-` strips leading TABS only, and pastes carry spaces).
+   Chat/terminal rendering often indents `EOF` with the surrounding
+   block. Fix: terminator flush-left, or avoid heredocs entirely.
+2. **Terminator mismatch.** `<<'EOF'` must close with bare `EOF`
+   (no quotes, no trailing spaces, no `\r`). `cat -A` the pasted text
+   if unsure (`EOF$` = clean, `EOF $` / `EOF^M$` = broken).
+3. **Bracketed-paste split.** Very long pastes can split mid-block;
+   the shell executes the first half and waits inside the heredoc.
+   Fix: shorter blocks, or stage via a file the agent wrote.
+4. **zsh word-splitting/interactive quirks.** `read -p`, unquoted
+   `$VAR`, glob characters in pasted JSON — see `AGENTS.md`
+   (tooling section) for the standing list; do not duplicate it here.
+
+## Handoff rules (agent side)
+
+1. **Default to heredoc-free one-liners** for generated files:
+   `printf '%s\n' '<line1>' '<line2>' > /tmp/file` — single logical
+   line, no terminator to lose. Quote with single quotes; JSON
+   double quotes survive untouched.
+2. If a heredoc is unavoidable: fence it visibly, put the terminator
+   at column 0 with a comment (`# ^^^ EOF must start at column 0`),
+   and add the `Ctrl-C` + re-issue note.
+3. Never emit `read -p`/`read -rsp` (bash-isms die in zsh with
+   `-p: no coprocess` and an EMPTY variable); use
+   `read -s "VAR?prompt: "` or plain `export VAR=value`.
+4. After any paste that includes a heredoc, tell the human how to
+   verify: `cat /tmp/file` (or `head -c 200`) before the consuming
+   command runs.
+5. Keep blocks short: one heredoc per message max; credential minting
+   (user-shell step, MATERIAL-adjacent) always goes printf-style.
+
+## References
+
+- `AGENTS.md` tooling section (zsh: read, word-splitting, proving
+  the searcher matches) — the shell-truth SSOT, referenced not copied.
+- `docs/conventions/rustfs-ops.md` shell-gotcha note (the `read`
+  incident that motivated this skill).

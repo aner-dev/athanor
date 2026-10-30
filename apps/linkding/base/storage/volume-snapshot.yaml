@@ -4,6 +4,6 @@ metadata:
   name: linkding-manual-snap-01
   namespace: linkding
 spec:
-  volumeSnapshotClassName: longhorn-snapshot-vsc
+  volumeSnapshotClassName: longhorn-snap
   source:
     persistentVolumeClaimName: linkding-pvc-static

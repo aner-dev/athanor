@@ -106,6 +106,7 @@ Decide class + backup lane together. Never emit storage without backup verdict.
   - Vehicle: CNPG → Barman `ScheduledBackup`; owned canonical file → RustFS lane + Longhorn snapshots; re-downloadable → snapshots only, never S3.
   - NEVER `local-path-delete` for primary data; NEVER bare names.
 - Backup lane rule: DB/canonical requires RustFS lane (ADR-047). If the backup engine is not ready, declare the lane PROVISIONAL with follow-up, never silent.
+- Storage authoring HOW (sizing, CNPG-vs-sqlite, arbiter, VSC, migration, backup floor, lifecycle gates, decision tree): skill `storage` (`assets/` baselines); WHAT stays in `docs/guides/storage-management.md`.
 
 ## Execution steps
 

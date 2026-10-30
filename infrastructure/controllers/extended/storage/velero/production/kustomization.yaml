@@ -1,8 +1,6 @@
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
-# velero not adopted into production: ADR-082 is Proposed and
-# odd/tasks/velero-backup-track.md forbids editing its manifests until its
-# open questions are resolved. Stub kept valid-but-empty so layer-03 builds
-# green; fill with `resources: [../base]` if/when prod adoption is decided
-# (base/ also needs its own kustomization.yaml at that point).
-resources: []
+
+# Velero promoted to live manifests (storage-management T4b, 2026-10-29).
+resources:
+  - ../base

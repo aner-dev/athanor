@@ -21,7 +21,7 @@
 
 ## Tasks
 
-- [ ] T1 (S1,S6,S7 — inline): route → `grafana.athanor.local` + `server` block (`domain`, `root_url=https://grafana.athanor.local`) in `grafana.ini`. Checks: `kustomize build` base+prod, kubeconform, `scripts/check-adr.sh`.
+- [x] T1 (S1,S6,S7 — inline): route → `grafana.athanor.local` + `server` block (`domain`, `root_url=https://grafana.athanor.local`) in `grafana.ini`. Checks: `kustomize build` base+prod, kubeconform, `scripts/check-adr.sh`. → commit `e4033bdd`
 - [ ] T2 (S3,S8 — inline, storage gates): PVC `longhorn-strict-local` 5Gi (precedente headscale) + `keep` + backup lanes + ADR-098 gates with evidence pasted (resource-set diff, `keep` audit, ownership map, pre-window proof; watch first reconcile). Lane: k3d-local-dev. Skills: `storage`, `workload-decision-review` Q0–Q2.
 - [ ] T3 (S9 — inline): CNP egress lanes VL `:9428` + VT `:10428` + scrape verdict (add object or close lane with reason). Checks: `cilium-dbg preflight validate-cnp`, connectivity test in k3d. Skill: `design-cilium-policy`.
 - [ ] T4 (S2 — inline): datasource verdict Jaeger vs Tempo (explicit close criterion) + confirm backend `grafana:80` vs `helm template` of pin 13.2.7 + reconcile chart/image skew. Checks: datasource live green.
@@ -37,6 +37,7 @@
 
 ## Log
 
+- L5 (2026-10-30, T1 `e4033bdd`): route hostname `grafana.homelab.local` → `grafana.athanor.local` (route-http.yaml:13) + `grafana.ini.server` block (domain + root_url=https://grafana.athanor.local) in helm-release.yaml. Evidence: kustomize build base+prod OK (hostnames + server block present in render); `scripts/validate-kubeconform.sh` PASS 20/20 (4 overlays); `scripts/check-adr.sh` FAIL pre-existing on base (NNN 103 duplicate: 103-cnpg-class-governance-backup-ownership vs 103-lb-only-external-services) — reproduced with changes stashed, not caused by T1; flagged to user for a separate fix.
 - L1 (user 2026-10-30, verbatim): "grafana necesita un ODD de refine y terminar de integrarlo. Su HTTPRoute tiene 'homelab.local' e.g. Asi que tira un explore thoroughly y planeemos el ODD. Ya que necesito empezar a sacar screenshots de grafana UI para mi portfolio-site y tener https://grafana.athanor.local reachable everyday"
 - L2 (user 2026-10-30, verbatim scope+storage): S2 + S3 above; coordinator loaded `storage` skill + guide §5.1–§5.8 + registry mid-session (late — harness lesson: load `.atl/skill-registry.md` at explore start for storage-shaped asks).
 - L3 (user 2026-10-30, verbatim): S4 above. Coordinator delivered execution prompt; user corrected (S5): worktree + doc commit belong to this session. C0 covers T0 only.

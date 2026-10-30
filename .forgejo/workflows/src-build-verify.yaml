@@ -123,7 +123,7 @@ jobs:
           cp "$SWS_BIN" "$IMGROOT/static-web-server" && chmod 755 "$IMGROOT/static-web-server"
           cp -a /tmp/zola-public/. "$IMGROOT/public/"
           tar -C "$IMGROOT" -cf /tmp/rootfs.tar .
-          "$STATIC_PODMAN" --storage-driver vfs import --format oci \
+          "$STATIC_PODMAN" --storage-driver vfs import \
             --change 'USER 65532:65532' --change 'ENV SERVER_PORT=8080' --change 'EXPOSE 8080' \
             --change 'ENTRYPOINT ["/static-web-server"]' \
             /tmp/rootfs.tar "portfolio-site:pr-$(git rev-parse --short HEAD)"

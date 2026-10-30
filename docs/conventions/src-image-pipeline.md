@@ -20,8 +20,9 @@ without userxattr (runs 375/379), chroot `setgroups EPERM` (run 370), crun
 proc-mount EPERM (run 385), single-UID map with no `newuidmap` (run 403).
 Neither runtime (crun/runc) nor isolation (chroot/rootless) nor static-podman
 5.5.2 escapes it. So CI does **not** build: it assembles (native static build
-+ `podman import` of a root-owned rootfs tarball). The `Containerfile` stays
-the local-build contract — see the CI/local split below.
++ pull of the pinned upstream runtime image + create/cp/commit — the import
+pivot died 2026-10-30: dynamically-linked binary in an empty rootfs). The
+`Containerfile` stays the local-build contract — see the CI/local split below.
 
 ## Normative rules
 
@@ -47,9 +48,17 @@ the local-build contract — see the CI/local split below.
   commit re-pushes identical content over both tags (overwrite, idempotent —
   the digest does not change); there is no fail-on-rebuild.
 - **MUST:** CI assembly (never `podman build` in jobs): app-native static
-  build → rootfs tarball (app files + server binary, root-owned) →
-  `podman import` with `--change` flags (`USER`, `ENTRYPOINT`, `ENV`, `EXPOSE`)
-  → tag SHA+`latest` → push. Build secrets: none — the reference app
+  build + pull of the PINNED upstream runtime image (== `Containerfile`
+  stage digest, single source of truth) + `podman create` (no run) +
+  `podman cp` of the built site + `podman commit` with `--change` flags
+  (`USER`, `ENV`, `EXPOSE`; `ENTRYPOINT` inherited) → tag SHA+`latest` →
+  push. create/cp/commit are pure storage ops (same privilege level as the
+  retired import). WHY no import: the mise-shipped server binary is
+  dynamically linked → ENOENT in an empty rootfs (CrashLoop on first deploy,
+  fix-ci-image-assembly 2026-10-30). WHY no bare pull+tag: upstream runs
+  root:80; the deployment contract (USER 65532 + `SERVER_PORT`) MUST be
+  baked. Upstream layers are 1000-owned → `ignore_chown_errors=true` in
+  `[storage.options]` (files land root-owned, modes intact). Build secrets: none — the reference app
   (portfolio/zola) needs no secrets at build time, so nothing is passed and
   nothing leaks into layers. An app that DOES need build secrets MUST use
   `--secret` mounts (never ENV) and say so in its onboarding step.
@@ -57,9 +66,9 @@ the local-build contract — see the CI/local split below.
   missing `REGISTRY_USER`/`TOKEN` (org-scope Actions secrets) fails the job
   before any push, so a broken build provably leaves the registry untouched.
 - **MUST:** the app `Containerfile` keeps digest-pinned stages for LOCAL
-  builds, plus a CI PARITY comment binding the imported server binary
-  (mise pin, e.g. `s-s@2.44.1`) to the stage digest — bump both sides together
-  (precedent: portfolio-site `Containerfile`).
+  builds, plus a CI PARITY comment binding the workflow UPSTREAM to the
+  stage digest — bump both sides together (precedent: portfolio-site
+  `Containerfile`). Touching that comment fires merge-push: the proving run.
 - **MUST:** workflow split by event — verify job runs on PRs only
   (`if: github.event_name != 'push'`), merge-push job runs on `push: main`
   only (`if: == push`), both path-filtered to `src/<app>/**`. NEVER let the
@@ -98,13 +107,14 @@ plain-HTTP registries, and one build path. None of that holds here
 each answer is the response the auditor must be able to give from this doc.
 
 - **Build command:** CI runs NO container build — native static build +
-  `podman import` of a root-owned rootfs tarball (WHY: four verified walls).
+  pull/create/cp/commit of the pinned upstream image (WHY: four verified
+  walls for build, one for import).
   Local/reproducible builds use `podman build` on the app `Containerfile`.
   Choice reason: `podman build` is impossible in job sandboxes on this node;
   assembly is the proven-green primitive (runs 381-385).
 - **Digest pinning / reproducibility:** `Containerfile` stages are
-digest-pinned; the CI PARITY comment binds the imported server binary
-(mise pin) to the stage digest — bump both sides together. Same commit +
+digest-pinned; the CI PARITY comment binds the workflow UPSTREAM to the
+stage digest — bump both sides together. Same commit +
   same pins = same digest (overwrite, idempotent).
 - **Multi-stage / minimal final:** yes — build stage (zola) discarded, final
   stage is the static server on a minimal base, `USER 65532:65532`.

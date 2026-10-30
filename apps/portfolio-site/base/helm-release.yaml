@@ -106,6 +106,8 @@ spec:
     service:
       app:
         controller: portfolio-site
+        labels:
+          athanor.io/probe: blackbox
         ports:
           http:
             port: *port

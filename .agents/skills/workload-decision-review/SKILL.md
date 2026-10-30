@@ -23,7 +23,7 @@ check → per-decision censuses with verdicts → recorded verdict table.
 The **HOW stays split** per workload area: this skill never authors YAML;
 each verdict names its owner skill, which owns the authoring conventions.
 Feeds `design-cilium-policy`, `app-template-workload`, `namespace-contract`,
-`internal-app-exposure`.
+`internal-app-exposure` (internal-ONLY; public sites: `docs/conventions/website-exposure.md`).
 
 ## The flow (combined WHAT)
 
@@ -106,6 +106,25 @@ Decide class + backup lane together. Never emit storage without backup verdict.
   - Vehicle: CNPG → Barman `ScheduledBackup`; owned canonical file → RustFS lane + Longhorn snapshots; re-downloadable → snapshots only, never S3.
   - NEVER `local-path-delete` for primary data; NEVER bare names.
 - Backup lane rule: DB/canonical requires RustFS lane (ADR-047). If the backup engine is not ready, declare the lane PROVISIONAL with follow-up, never silent.
+- Storage authoring HOW (sizing, CNPG-vs-sqlite, arbiter, VSC, migration, backup floor, lifecycle gates, decision tree): skill `storage` (`assets/` baselines); WHAT stays in `docs/guides/storage-management.md`.
+
+## Observability triage (always paired with the workload verdict)
+
+New workloads get four observability answers, or an explicit absence:
+
+- Metrics: `/metrics` endpoint? → `VMServiceScrape` + label
+  `athanor.io/scrape-target: service`; pod without Service → `VMPodScrape`
+  (openbao-transit precedent); no endpoint → NO scrape, declared
+  (Headplane negative precedent). Media apps usually have no `/metrics` →
+  declare absence + README note.
+- Logs: stdout only, zero sidecars; `app`/`namespace` attrs automatic.
+- Traces: opt-in ONLY (needs app SDK); 10% head-sampling default, 100%
+  override for low-traffic debug (`docs/guides/logging-tracing-convention.md` S3).
+- Dashboard: author owns a dashboard OR records "no dashboard — reason"
+  in the README; provisioning per the Dashboard-as-code decision in
+  `docs/guides/new-workload-observability-standard.md`.
+- Standard HOW: `docs/guides/new-workload-observability-standard.md`;
+  log-format inventory SIGNAL: `scripts/check-log-format-inventory.sh`.
 
 ## Execution steps
 

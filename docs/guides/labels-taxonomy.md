@@ -96,12 +96,22 @@ A namespace carrying `metrics-scrape: "true"` is reachable; an object carrying `
 
 ## 5. Zone-enum reconciliation
 
-The contract enum wins: `athanor.io/network-zone ∈ {apps, infra, storage, observability}`. v3.3's `edge/infra/observability/workloads` described an older intent; live `namespace.yaml` files declare `apps` (5), `infra` (18), `storage` (1).
+The contract enum wins: `athanor.io/network-zone ∈ {apps, infra, storage, observability}`. v3.3's `edge/infra/observability/workloads` described an older intent; live `namespace.yaml` files declare `apps` (5), `infra` (15), `observability` (4), `storage` (1).
 
-Known anomaly (CLOSED 2026-10-06): exactly ONE namespace declares `observability`
-(`apps/observability/grafana/base/namespace.yaml:7`). Verdict: keep the Grafana
-label; infra-zone exporters (`victoriametrics`/`blackbox-exporter`/`node-exporter`) are scraped via
-`metrics-scrape` + `scrape-target`, not via zone — no relabeling (contract §7).
+Known anomaly (CLOSED 2026-10-06, REOPENED and CLOSED AGAIN 2026-10-21): the
+verdict "keep the Grafana label; infra-zone exporters
+(`victoriametrics`/`blackbox-exporter`/`node-exporter`) are scraped via
+`metrics-scrape` + `scrape-target`, not via zone - no relabeling" was
+correct about the SCRAPING lane and wrong about the ZONE. The three
+observability namespaces carried `network-zone: infra` while their pods
+carried `observability`, so every Cilium rule that selects the
+observability plane by NAMESPACE zone (`io.cilium.k8s.namespace.labels.
+athanor.io/network-zone: "observability"`) matched nothing - the Grafana
+ingress from vmagent, the linkding scrape lane, the headscale scrape lane.
+[ADR-094](../adr/094-observability-namespace-topology.md) corrects the
+zone: the three namespaces now declare `observability`, which is what those
+rules were written for. The scraping lane is unchanged - `metrics-scrape` +
+`scrape-target` still decide what is collected.
 
 ## 6. Where v4 overrules or nuances the scout verdicts
 
@@ -130,6 +140,9 @@ Evidence first, table second. Deviations, each with the proof:
   with the pending-writers gap recorded in contract §7 (DENIED-under-zero-trust,
   namespace-only relaxation explicitly deferred for user decision).
 - **CLOSED 2026-10-06**: `network-zone: observability` dead selector (verdict: keep Grafana label, scrape via planes — §5/contract §7); `metrics-scrape` non-canonical long-form variant (normalized to `io.cilium.k8s.*`, rejected by `check-namespaces.sh`).
+- **REOPENED and CLOSED 2026-10-21**: the `observability` zone selector was
+  not dead, it was mis-pointed — the observability namespaces sat in the
+  `infra` zone. ADR-094 moves them; see §5.
 
 ## Checklist
 

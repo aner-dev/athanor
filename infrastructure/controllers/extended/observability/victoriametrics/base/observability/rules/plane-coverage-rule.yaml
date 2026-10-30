@@ -64,3 +64,59 @@ spec:
           annotations:
             summary: "The OpenBao server is not reporting metrics"
             description: "The OpenBao server pod scrape is down for more than 10 minutes. Secret storage telemetry is missing."
+
+    # B8/T5.3/T5.5: the lifecycle rules. They read kube-state-metrics and
+    # the VMSingle's own counters, so they only say something while the
+    # substrate rules above are green.
+    - name: plane.lifecycle.rules
+      interval: 60s
+      labels:
+        alertgroup: observability
+      rules:
+        # The backup that silently stopped is worse than no backup: the
+        # metrics TSDB had no backup for 80 days and nothing said so. The
+        # window is 25h against a 24h schedule, so one missed run is
+        # tolerated and two are not. The absent arm covers the case where
+        # the CronJob has NEVER succeeded - a metric that does not exist
+        # yet is not a fresh metric.
+        - alert: MetricsBackupStale
+          expr: |
+            (time() - kube_cronjob_status_last_successful_time{namespace="victoriametrics", cronjob="vm-backup-athanor"} > 90000)
+            or
+            absent(kube_cronjob_status_last_successful_time{namespace="victoriametrics", cronjob="vm-backup-athanor"})
+          for: 15m
+          labels:
+            severity: critical
+            job: "vm-backup-athanor"
+          annotations:
+            summary: "The VictoriaMetrics backup is stale"
+            description: "The vm-backup-athanor CronJob has not completed successfully in the last 25 hours. The metrics TSDB has no fresh snapshot in RustFS."
+
+        # The TSDB volume is 20Gi and retention is 3M: the disk fills long
+        # before the retention window ends if the series count grows.
+        - alert: MetricsStorageNearFull
+          expr: |
+            kubelet_volume_stats_used_bytes{namespace="victoriametrics", persistentvolumeclaim=~"vmsingle-.*"}
+              /
+            kubelet_volume_stats_capacity_bytes{namespace="victoriametrics", persistentvolumeclaim=~"vmsingle-.*"} > 0.85
+          for: 10m
+          labels:
+            severity: warning
+            job: "vmsingle"
+          annotations:
+            summary: "The metrics TSDB volume is {{ $value | humanizePercentage }} full"
+            description: "The VictoriaMetrics PVC is above 85% of its capacity. Retention (3M) will start deleting the newest data when the disk fills."
+
+        # B7: the cardinality ceiling (50k active series). Above it, the
+        # index stops fitting the memory budget and the TSDB starts to
+        # suffer - the drop procedure lives in
+        # docs/conventions/metrics-cardinality.md.
+        - alert: MetricsCardinalityCeiling
+          expr: vm_active_series > 50000
+          for: 15m
+          labels:
+            severity: warning
+            job: "vmsingle"
+          annotations:
+            summary: "The metrics plane carries {{ $value }} active series"
+            description: "Above 50000 active series the TSDB index outgrows its memory budget. Follow the drop procedure in docs/conventions/metrics-cardinality.md."

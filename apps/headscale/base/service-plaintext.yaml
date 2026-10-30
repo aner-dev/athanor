@@ -1,0 +1,34 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: headscale-plaintext
+  namespace: headscale-system
+  labels:
+    # Pool IPAM + future L2 announcements: athanor-lan-lb-pool (.240-.254)
+    # only allocates to Services carrying this label (pool serviceSelector),
+    # and the CiliumL2AnnouncementPolicy keys off the same label.
+    athanor.io/l2-announced: "true"
+spec:
+  type: LoadBalancer
+  # No NodePorts: this Service must not open high ports on the node (LB-only
+  # entrypoint per the lb-over-nodeport standard). Cilium LB IPAM allocates
+  # NodePorts by default; opt out explicitly.
+  allocateLoadBalancerNodePorts: false
+  # Static request inside athanor-lan-lb-pool (verified free 2026-10-29).
+  # KEEP in sync with the manual /32 workaround until the L2 responder is
+  # fixed (cilium holds leases but emits no ARP post-reboot; see TIL
+  # 2026-10-29-tailscale-android-silent-death-cilium-edge.md §4).
+  loadBalancerIP: 192.168.100.244
+  selector:
+    app.kubernetes.io/instance: headscale-sample
+    app.kubernetes.io/managed-by: headscale-operator
+    app.kubernetes.io/name: headscale
+  ports:
+    - name: http
+      # Port 80 (not :30443): raw TCP straight to headscale:8080. No TLS, no
+      # Envoy: the TS2021 Noise upgrade (Upgrade: tailscale-control-protocol)
+      # that Gateway Envoy 403s passes through untouched. Clients use
+      # --login-server=http://192.168.100.244 (server_url stays https).
+      port: 80
+      targetPort: http
+      protocol: TCP

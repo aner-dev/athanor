@@ -20,7 +20,7 @@ variable "forgejo_repo" {
 
 variable "forgejo_known_hosts" {
   type        = string
-  description = "Verified SSH known_hosts entry for forgejo.athanor.local."
+  description = "Verified SSH known_hosts entries for Forgejo SSH on port 2222 (LAN name and in-cluster Service DNS; see production default)."
 }
 
 variable "age_private_key" {

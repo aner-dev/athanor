@@ -32,6 +32,17 @@ checksum = "sha256:87d47d071f3c3bac939b1e9b2c63e45c299c9ad31cf8711f63dede614d0c6
 url = "https://github.com/alexpasmantier/television/releases/download/0.15.9/tv-0.15.9-x86_64-unknown-linux-gnu.tar.gz"
 url_api = "https://api.github.com/repos/alexpasmantier/television/releases/assets/447569483"
 
+[[tools."aqua:aquasecurity/trivy"]]
+version = "0.76.1"
+backend = "aqua:aquasecurity/trivy"
+specifiers = ["0.76.1"]
+
+[tools."aqua:aquasecurity/trivy"."platforms.linux-x64"]
+checksum = "sha256:c7cbe3137fb8a48a17574bede3dd6beb16742d1e9772929940fc90082c39d9c0"
+url = "https://github.com/aquasecurity/trivy/releases/download/v0.76.1/trivy_0.76.1_Linux-64bit.tar.gz"
+url_api = "https://api.github.com/repos/aquasecurity/trivy/releases/assets/662254617"
+provenance = "cosign"
+
 [[tools."aqua:ast-grep/ast-grep"]]
 version = "0.42.0"
 backend = "aqua:ast-grep/ast-grep"
@@ -74,6 +85,16 @@ url = "https://github.com/cli/cli/releases/download/v2.102.0/gh_2.102.0_linux_am
 url_api = "https://api.github.com/repos/cli/cli/releases/assets/599854672"
 provenance = "github-attestations"
 
+[[tools."aqua:d2lang/d2"]]
+version = "0.9.0"
+backend = "aqua:d2lang/d2"
+specifiers = ["0.9.0"]
+
+[tools."aqua:d2lang/d2"."platforms.linux-x64"]
+checksum = "sha256:5669ddc46b99e942cc96078f4a4e36d5e62103348f4c05179ede27802fdd87a9"
+url = "https://github.com/d2lang/d2/releases/download/v0.9.0/d2-v0.9.0-linux-amd64.tar.gz"
+url_api = "https://api.github.com/repos/d2lang/d2/releases/assets/549448945"
+
 [[tools."aqua:gitea.com/gitea/tea"]]
 version = "0.16.0"
 backend = "aqua:gitea.com/gitea/tea"
@@ -112,6 +133,17 @@ specifiers = ["2.0.4"]
 checksum = "sha256:2a4e0ce4988554e39e66135f3e6894434e7c8629fb173f40bc4e160dbc7f3f25"
 url = "https://github.com/itaysk/kubectl-neat/releases/download/v2.0.4/kubectl-neat_linux_amd64.tar.gz"
 url_api = "https://api.github.com/repos/itaysk/kubectl-neat/releases/assets/179203183"
+
+[[tools."aqua:kubescape/kubescape"]]
+version = "4.0.16"
+backend = "aqua:kubescape/kubescape"
+specifiers = ["4.0.16"]
+
+[tools."aqua:kubescape/kubescape"."platforms.linux-x64"]
+checksum = "sha256:71ed716b13487a6fa57500af6b191ee7fd51eb0b31809ea5994a696b1f36f874"
+url = "https://github.com/kubescape/kubescape/releases/download/v4.0.16/kubescape_4.0.16_linux_amd64.tar.gz"
+url_api = "https://api.github.com/repos/kubescape/kubescape/releases/assets/640394575"
+provenance = "github-attestations"
 
 [[tools."aqua:openbao/openbao/bao"]]
 version = "2.7.1"
@@ -307,6 +339,17 @@ checksum_source = "mise-versions"
 url = "https://github.com/mgoltzsche/podman-static/releases/download/v5.5.2/podman-linux-amd64.tar.gz"
 url_api = "https://api.github.com/repos/mgoltzsche/podman-static/releases/assets/267292812"
 
+[[tools."github:slok/sloth"]]
+version = "0.16.0"
+backend = "github:slok/sloth"
+specifiers = ["0.16.0"]
+
+[tools."github:slok/sloth"."platforms.linux-x64"]
+checksum = "sha256:1cecaa50853abbb3669a928612b523df8174d258ea6f2a3c8f048e5fc5af90b2"
+checksum_source = "mise-versions"
+url = "https://github.com/slok/sloth/releases/download/v0.16.0/sloth-linux-amd64"
+url_api = "https://api.github.com/repos/slok/sloth/releases/assets/388523724"
+
 [[tools.helm]]
 version = "3.16.4"
 backend = "aqua:helm/helm"
@@ -371,11 +414,19 @@ url_api = "https://api.github.com/repos/yannh/kubeconform/releases/assets/438612
 [[tools.kubectl]]
 version = "1.35.9"
 backend = "aqua:kubernetes/kubernetes/kubectl"
-specifiers = ["1.35"]
 
 [tools.kubectl."platforms.linux-x64"]
 checksum = "sha256:3cfeaf80be482b435b0aa214aff6e0b2c312ee23c0ff20810c75517b6004c6eb"
 url = "https://dl.k8s.io/v1.35.9/bin/linux/amd64/kubectl"
+
+[[tools.kubectl]]
+version = "1.35.10"
+backend = "aqua:kubernetes/kubernetes/kubectl"
+specifiers = ["1.35"]
+
+[tools.kubectl."platforms.linux-x64"]
+checksum = "sha256:c49a28f1f4efc4d475ed05f47f2ce8e563bf7bef69ed77fe1b924ea6d83b6327"
+url = "https://dl.k8s.io/v1.35.10/bin/linux/amd64/kubectl"
 
 [[tools.kustomize]]
 version = "5.7.0"

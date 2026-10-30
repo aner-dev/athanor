@@ -92,7 +92,9 @@ is a separate ADR, not a quiet sidecar.
 
 - Jobs in group `default`; selectors on shared classes; one-off
   `VolumeSnapshot` manifests accumulating in Git for schedules.
-- `tar`/`cp` of a live WAL-mode sqlite file; plaintext key material or
-  `<AGE_RECIPIENT>` values in Git (TODO marker only — key arrives at drill
-  time via ceremony).
+- `tar`/`cp` of a live WAL-mode sqlite file; PRIVATE key material in Git (never —
+  private halves live in `~/.config/sops/age/` + KeePassXC). PUBLIC recipients
+  (age1...) DO live in the runbook — public keys are not secret (SOPS envelope
+  headers carry them); the headscale bundle recipient is the ADR-032
+  cold-storage key, wired 2026-10-29.
 - Retain volumes with zero snapshots and no file-level procedure.

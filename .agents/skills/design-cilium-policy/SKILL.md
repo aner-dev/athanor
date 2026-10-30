@@ -1,0 +1,133 @@
+---
+name: design-cilium-policy
+description: >
+  Trigger: author or edit a CiliumNetworkPolicy (CNP), peer selector
+  question, lane-form choice (short/long/ANDed), selector whitelist
+  check, Tier 0/1/2 platform-actor selection. The CNP HOW skill:
+  workload-decision-review owns the WHAT verdict, this skill owns the
+  authoring mechanics (ADR-081 Gates A/B/C, ADR-061 lanes, ADR-086 tiers).
+license: Apache-2.0
+---
+
+# Design Cilium Policy (CNP Authoring HOW)
+
+## Activation Contract
+
+Use this skill when authoring or editing a per-workload `CiliumNetworkPolicy`
+under `apps/` (or infra workloads with their own CNP). The WHAT arrives as a
+verdict from `workload-decision-review` (peer list + lane forms + provenance);
+this skill decides only the HOW (selector form, gate order, rule shape). Never
+re-decide the WHAT: genuine unknowns go back to the parent as open questions.
+
+## Hard Rules
+
+- **Fail loud (Gate B).** Every `matchLabels` key must trace to the
+  helm-release `labels:` list or Cilium's auto-added defaults before any
+  YAML is written. No trace → STOP, do not author. A selector on a
+  non-participating key is valid YAML that matches NOTHING, silently,
+  under default-deny.
+- **No per-workload DNS lane.** DNS egress is inherited from
+  `ccnp-global-dns-egress`. A workload CNP never opens `:53` itself
+  (exception: declared public-view DNS, ADR-081 corollary 5 — cite it).
+- **No per-workload metrics lane where the CCNP gate covers the
+  namespace.** Reachability to scrape targets is a CCNP property; check
+  the observability baseline first.
+- **Labels live in the Kustomization** (ADR-045). Policy files never
+  declare labels.
+- **Deny-list applies to examples.** Placeholders (`<ns>`, `<app>`),
+  never literals: no IPs/CIDRs, no internal hostnames, no versions.
+- **Single-value `In` is a review failure** — rewrite as `matchLabels`.
+  `In[]` is reserved for true categories that move together (versions,
+  tiers), never for enumerating peers (separate `fromEndpoints` /
+  `toEndpoints` entries with per-peer comments; OR semantics).
+- **Canonical short form carries the `k8s:` prefix**
+  (`k8s:io.kubernetes.pod.namespace`). Bare form is deprecated
+  normalization debt. Check: `rg '(?<!k8s:)io\.kubernetes\.pod\.namespace'
+  --glob '*.yaml' apps/ infrastructure/` must return zero hits outside
+  ADRs.
+- **`enableDefaultDeny` is untouched by policy authors.** No such value
+  key exists in-repo; its migration is chart hygiene gated on the smoke
+  matrix, not a per-policy control.
+
+## Decision Gates (ADR-081 A/B/C + ADR-061 lanes + ADR-086 tiers)
+
+**Gate A — exact vs set (count/operator test).** One exact value →
+`matchLabels`. `In` with 2+ values, any `NotIn`, `Exists` /
+`DoesNotExist` → `matchExpressions`.
+
+**Gate B — whitelist pre-check (fail-loud).** Trace each key to
+`infrastructure/controllers/core/networking/cilium/base/helm-release.yaml`
+`labels:` or the auto-added defaults (`reserved:.*`,
+`io.kubernetes.pod.namespace`, `io.cilium.k8s.namespace.labels`,
+`app.kubernetes.io`, policy cluster/serviceaccount). Adding a new prefix
+REQUIRES editing `labels:` first (agent+operator restart; NEW identities
+only).
+
+**Gate C — lane form (ADR-061 WHEN table).** Singleton platform peer →
+short (`k8s:io.kubernetes.pod.namespace: <name>`). Open set sharing a
+property → long (`io.cilium.k8s.namespace.labels.<key>: <val>`).
+Workload + placement constraint → both, ANDed.
+
+**Platform-actor tiers (ADR-086, most precise first).** Tier 0:
+`app.kubernetes.io/name` + namespace (peer HAS an app name). Tier 1:
+`io.cilium.k8s.policy.serviceaccount` + namespace (platform actor with
+a stable SA, no app name). Tier 2: namespace ONLY (dedicated
+single-purpose namespace; prefer Tier 1 where an SA exists).
+FORBIDDEN: `app.kubernetes.io/component` (taxonomy metadata-only WITH
+VIOLATIONS). Known drift (convergence mandate lives in ADR-086 §3,
+owned by its worktree — not fixed from here).
+
+## Execution Steps
+
+1. Take the WHAT verdict (peers + lane forms). If absent, stop and ask
+   the parent — do not invent peers.
+2. Apply Gate B first (whitelist trace). STOP on untraced keys.
+3. Apply Gate C + tiers to pick each selector form; apply Gate A for
+   exact-vs-set within each rule.
+4. Write the CNP against the contract checklist below. One rule per
+   peer with a WHY comment carrying file:line evidence.
+5. Run the checklist verifier: `check-namespaces.sh` (dead selectors),
+   the `k8s:`-prefix rg above, and the smoke matrix on the touched
+   workload (`tests/network/zero-trust-smoke.sh`).
+6. Report per-rule: peer → selector form → gate citations → smoke
+   result. Hubble DROPPED samples attached to every FAIL.
+
+## Contract Checklist (every per-workload CNP)
+
+- [ ] `endpointSelector` names the workload; namespace labels come from
+      the Kustomization (onboarding checklist in
+      `docs/guides/namespace-label-contract.md` — long lanes fail
+      closed on missing labels).
+- [ ] Ingress: Gateway Envoy via `fromEntities: ingress` ONLY (public
+      backends add the tunnel client as a SEPARATE peer — upstream
+      `cilium/cilium#19956`; exemplar
+      `apps/portfolio-site/base/networking/cnp.yaml:14-36`).
+- [ ] Egress: named peers + pinned ports only (exemplar
+      `apps/forgejo/base/networking/cnp.yaml:79-96`); API egress covers
+      ClusterIP `:443` AND node `:6443` (ADR-081 corollary).
+- [ ] Envoy CCNP rule carries NO `toPorts` (upstream
+      `cilium/cilium#49297`); per-workload rules pin ports.
+- [ ] No DNS lane, no metrics lane (covered above), no secret material,
+      labels only in Kustomization.
+
+## Output Contract
+
+Return: the CNP (or diff), per-rule gate citations (A/B/C + tier),
+verifier outputs (dead-selector check, prefix rg, smoke result), and any
+open WHAT question for the parent. Never return invented peers or
+unmeasured "better" claims.
+
+## References
+
+- ADR-081 (Gates A/B/C, corollaries, audit debt) supersedes ADR-040;
+  ADR-061 (lane WHEN table, mTLS deferral); ADR-086 (tiers,
+  convergence mandate); ADR-037 (DNS baseline).
+- `docs/guides/namespace-label-contract.md` — onboarding checklist.
+- `scripts/check-namespaces.sh` — dead-selector / typo guard.
+- Exemplars: `apps/forgejo/base/networking/cnp.yaml:79-96` (L4 rule 3),
+  `apps/portfolio-site/base/networking/cnp.yaml:14-36` (public-site
+  shape), `ccnp-rustfs-s3-access` (long lane), local-path CNP (Tier 1
+  reference).
+- `docs/guides/gateway-49297-world-workaround.md:11-24` — T11 8→2
+  proof; risk table `:38-50`.
+- `tests/network/zero-trust-smoke.sh` + `docs/conventions/netshoot-probe-standard.md:61`.

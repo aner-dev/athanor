@@ -7,10 +7,13 @@ Decision record: `docs/adr/077-headplane-ui-deployment.md` (Accepted).
 
 ## Architecture
 
-- Runs in namespace `headscale-system` (colocated with the control plane — Secrets
-  cannot mount cross-namespace, and Headplane's only secret dependency is the
-  auto-managed API-key Secret).
-- Talks to the headscale API over the in-cluster Service (`headscale:8080`).
+- Runs in namespace `headplane` (dedicated namespace per the payload contract:
+  ESO projects Vault `k8s/headplane/headplane` into `headplane/headplane-cookie`;
+  Secrets cannot mount cross-namespace, so the API key is a dedicated
+  Vault-backed value, not the operator-minted `headscale-sample-api-key` in
+  `headscale-system`).
+- Talks to the headscale API over the cluster Service (`headscale.headscale-system:8080`;
+  cross-namespace egress pinned in `headplane-cnp`, ingress lane 1c in `headscale-cnp`).
 - Stateful: `/var/lib/headplane` persists sessions, OIDC links, and agent state
   (`1Gi` `longhorn-strict-local` PVC).
 - Exposed internal-only via HTTPRoute (`:<port 3000>` backend); no external route
@@ -23,8 +26,7 @@ Decision record: `docs/adr/077-headplane-ui-deployment.md` (Accepted).
 
 | Secret | Owner / lifecycle | Consumed as |
 |---|---|---|
-| `headscale-sample-api-key` | apikey-manager sidecar (creates, rotates; operator deletes on teardown) | Read-only volume mount → Headplane `api_key_path`. No ESO, no copy — a mount follows rotation without contesting ownership |
-| `headplane-cookie-secret` | ESO from Vault `secret/data/k8s/headplane/headplane` (user ceremony, `creationPolicy: Owner` — atuin mold, ADR-078) | `cookie_secret` / `cookie_secret_path` for web session encoding |
+| `headplane-cookie` | ESO from Vault `k8s/headplane/headplane` (dedicated headscale API key + cookie secret, `creationPolicy: Owner` — atuin mold, ADR-078) | `api-key` → Headplane `api_key_path`; `cookie_secret` → `cookie_secret_path` for web session encoding |
 
 ## Configuration
 
@@ -34,7 +36,7 @@ Sensitive fields use the dual-mode pattern: direct value XOR `*_path` (never bot
 
 Key settings for this deployment:
 
-- `headscale.url`: `http://headscale:8080` (in-cluster; no TLS — mesh-internal).
+- `headscale.url`: `http://headscale.headscale-system:8080` (cross-namespace FQDN; no TLS — mesh-internal).
 - `headscale.api_key_path`: path of the mounted API-key Secret file.
 - `server.port`: `3000`.
 - OIDC block: **absent until an issuer exists** (ADR-064 §3). Interim auth = simplest
@@ -57,11 +59,13 @@ Key settings for this deployment:
 
 - Enroll a node: create a pre-auth key (console **Access → Auth keys**, or CLI
   until the `HeadscalePreAuthKey` migration lands), then
-  `tailscale up --login-server https://vpn.athanor.dedyn.io --auth-key <key>`.
-- Rotate the API key: nothing to do — the sidecar rotates, the mount follows.
-  If the console returns auth errors, check the Secret exists
-  (`kubectl -n headscale-system get secret headscale-sample-api-key`, names only)
-  and restart the Deployment.
+  `tailscale up --login-server https://vpn.athanor.fyi --auth-key <key>`.
+- Rotate the API key: mint a fresh key (`headscale apikeys create`), export it as
+  `HEADPLANE_API_KEY`, then `mise run bao:converge -- --rotate-external
+  --rotate k8s/headplane/headplane.api_key` (rotationClass `external` — converge
+  refuses without the flag). ESO refreshes `headplane-cookie` in `headplane` and
+  the mount follows. If the console returns auth errors, check the ESO sync status
+  (names/status only) and restart the Deployment.
 - ACL changes: console **Access → ACLs** edits tags/groups/policies; enforcement
   still requires `policy.mode=database` (follow-up, not this deployment).
 - OIDC day: add the issuer block + `world:443` egress; IdP login links to the

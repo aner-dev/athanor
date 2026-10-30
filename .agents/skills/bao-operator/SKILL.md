@@ -65,17 +65,16 @@ it, never treat it as proof of content.
 
 ## Audit
 
-`mise run bao:audit --live` is the only mode that inspects OpenBao. Without
-`--live` it compares the contract against rendered manifests and reports nothing
-about the live record. `INFO live-extra` lines are by design (ADR-095 legacy
-keys), not drift. Exit codes and label semantics:
+`mise run bao:audit --live` — live mode only inspects OpenBao. Semantics:
 `docs/conventions/external-secrets-contract.md` §10.
 
 ## Rotate, in the only correct order
 
-`mise run bao:converge` is additive: it never deletes and never rotates
-silently. For a `rotationClass: external` property the provider rotates first, then
-converge writes: rotate at the provider, export the fresh value into the environment,
+> Kinds and field semantics: `docs/guides/secret-rotation-decision-tree.md`;
+> `docs/conventions/external-secrets-contract.md` §8. `converge` stays
+> additive below — the flag is what authorizes the write.
+
+For a `rotationClass: external` property, rotate at the provider, export the fresh value into the environment,
 then `mise run bao:converge --rotate-external --rotate <path>.<property>`.
 
 Without `--rotate-external` converge refuses, because it can only write what the
@@ -98,10 +97,28 @@ and restart the consumer, verifying by effect (the runner logs
 3. Add the `ExternalSecret` with the contract's target name and mount-relative key; make it reachable from a `kustomization.yaml`.
 4. Run `mise run bao:audit --live` and confirm the entry passes before merging.
 
-The audit does **not** prove consumer-side key coverage (§10/§12): a workload can reference a key the projected Secret never carries and the audit stays silent.
+The audit does **not** prove consumer-side key coverage — confirm it yourself
+before merging. Details: contract §10/§12; end-to-end: `docs/guides/secret-worked-example.md`.
 
 ## Pointers
 
+- `docs/guides/secret-management.md` — the WHAT home (which standard a new
+  workload follows, unskippable agent/GitHub/exposure constraints). When this
+  skill and the guide disagree on WHAT, the guide wins for doctrine and this
+  skill gets fixed; this skill keeps the operator HOW.
 - `docs/conventions/external-secrets-contract.md` — §6 generators, §8 rotation
   fields, §9 converge, §10 audit, §11 adding a payload, §12 limits.
 - `mise/tasks/cluster/bao-converge`, `bao-audit`, `bao-auth` — the runners above.
+- T2 pieces (WHAT homes; this skill keeps only the commands):
+  - `docs/guides/sops-implementation-manual.md` — SOPS setup/rotation (S2a).
+  - `docs/guides/secret-worked-example.md` — end-to-end new-workload example (S2b).
+  - `docs/conventions/publish-redaction-rules.md` — publish/redaction boundary (S2c).
+  - `docs/guides/secret-rotation-decision-tree.md` — routine vs exposure vs
+    key-compromise + Reloader semantics (S2d).
+  - `docs/guides/human-vs-agentic-responsibility-matrix.md` — who mints/holds/rotates
+    per class (S2e).
+
+> Note (T3, refreshed at close): the central guide (T1) and the 5 T2 pieces
+> have landed (T1/T2 work-unit commits); the paths above are live WHAT homes.
+> The contract remains the normative payload source; the guide routes to it.
+> No operator command above changed in T3.

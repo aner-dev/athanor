@@ -1,0 +1,24 @@
+# Baseline-deny verdict path: unmatched traffic dies at the baseline (S6-4)
+
+direction: right
+
+pkt: Packet\n(source identity)
+baseline: Baseline CCNP\nboth directions {
+  shape: diamond
+}
+match: Matches an\nallow rule? {
+  shape: diamond
+}
+allow: ALLOW\nforward
+deny: DENY\nhere {
+  shape: hexagon
+}
+dropped: Hubble\nDROPPED sample {
+  shape: document
+}
+
+pkt -> baseline
+baseline -> match: evaluated
+match -> allow: yes
+match -> deny: no
+deny -> dropped: attached to\nsmoke FAIL

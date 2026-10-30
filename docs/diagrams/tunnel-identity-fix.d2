@@ -1,0 +1,23 @@
+# Tunnel-identity fix sequence: wrong source identity denied, two-rule fix (S6-5)
+# PROVISIONAL narrative (portfolio-site.md:545-553); shape is the lesson.
+
+direction: down
+
+edge: Edge\nterminates client TLS
+tunnel: Tunnel client\negress-only
+gateway: External Gateway\nterminates origin TLS
+policy: Backend CNP\npeer check {
+  shape: diamond
+}
+deny: 403 denied\nwrong identity {
+  shape: hexagon
+}
+fix: Two-rule fix\ntunnel client +\ningress, separate peers
+serve: 200 serve
+
+edge -> tunnel: encrypted stream
+tunnel -> gateway: origin TLS verify
+gateway -> policy: forward with\ntunnel source identity
+policy -> deny: identity\nnot listed
+deny -> fix: name both peers\n(cilium#19956)
+fix -> serve: re-probe green

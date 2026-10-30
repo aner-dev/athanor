@@ -1,0 +1,43 @@
+# Minimal CNPG Cluster baseline (HOW mold; WHAT: guide §5.1 sizing, §5.5 floor).
+# Class per ADR-023 (longhorn-postgres for storage + walStorage).
+# Secrets are refs only (names + keys, never values; ADR-088 contract FORMA).
+# Substitute <app> / <cluster-name> / sizes (size from closest §5.1 precedent, recorded).
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: <cluster-name>
+  namespace: <app>
+spec:
+  instances: 1 # single-node: no HA here (guide §1); PDB off, no anti-affinity
+  imageName: ghcr.io/cloudnative-pg/postgresql:16.1
+  priorityClassName: "app-stateful"
+  enablePDB: false
+  affinity:
+    enablePodAntiAffinity: false
+  storage:
+    size: 5Gi # §5.1 precedent (atuin 2Gi minimal / linkding 5Gi / forgejo 60Gi)
+    storageClass: longhorn-postgres
+  walStorage:
+    size: 3Gi # omit only for minimal-DB floor (atuin precedent: no WAL volume)
+    storageClass: longhorn-postgres
+  bootstrap:
+    initdb:
+      database: <app>
+      owner: <app>
+      secret:
+        name: <app>-db-creds
+      dataChecksums: true
+  backup:
+    retentionPolicy: "30d"
+    barmanObjectStore:
+      destinationPath: "s3://athanor-backups/<app>/"
+      endpointURL: "http://rustfs.rustfs.svc.cluster.local:9000"
+      s3Credentials:
+        accessKeyId:
+          name: <app>-backup # ExternalSecret name (refs only)
+          key: S3_ACCESS_KEY
+        secretAccessKey:
+          name: <app>-backup
+          key: S3_SECRET_KEY
+  monitoring:
+    enablePodMonitor: true

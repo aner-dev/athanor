@@ -1,0 +1,42 @@
+# Selector tree: short / long / both lanes + Gates A/B/C + Tiers (S6-3)
+
+direction: down
+
+peer: Peer shape? {
+  shape: diamond
+}
+
+singleton: Singleton peer\n(Flux, DNS) {
+  shape: rectangle
+}
+singleton.form: short\nk8s namespace name
+
+openset: Open set\n(S3 clients, zone) {
+  shape: rectangle
+}
+openset.form: long\nnamespace label category
+
+placed: Workload + placement {
+  shape: rectangle
+}
+placed.form: both, ANDed\nidentity x category
+
+peer -> singleton: unique → name it
+peer -> openset: property → categorize
+peer -> placed: least privilege
+
+gates: Gates (081) {
+  gateA: A — exact vs set
+  gateB: B — whitelist trace\n(STOP if untraced)
+  gateC: C — lane form
+}
+tiers: Tiers (086) {
+  t0: T0 app name + ns
+  t1: T1 serviceaccount + ns
+  t2: T2 namespace only
+}
+
+singleton -> gates
+openset -> gates
+placed -> gates
+gates -> tiers

@@ -2,8 +2,8 @@
 
 ## Status
 
-Draft. Do NOT branch a worktree or edit manifests from this file until the
-Open Questions below are resolved and the user promotes it to ready.
+In execution (promoted 2026-10-29 by storage-management T4b: live manifests, no live-proof — sandbox has no kubeconfig; backup+restore test stays human follow-up). Do NOT branch a worktree or edit manifests from this file until the
+remaining Open Questions below are resolved.
 
 ## Objective
 

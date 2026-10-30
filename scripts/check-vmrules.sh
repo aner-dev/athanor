@@ -5,13 +5,15 @@
 # Enforces the rule contract of docs/conventions/scrape-contract.md §5 and
 # B5 (absence semantics):
 #
-#   C1 absence-arm      a rule that tests `up{job="X"} == 0` must also carry
+#   C1 absence-arm      an alerting rule that tests `up{job="X"} == 0` must also carry
 #                        an `absent(up{job="X"})` arm for the SAME job
-#   C2 static-job-label an absent arm must be backed by a static
+#   C2 static-job-label an alerting rule's absent arm must be backed by a static
 #                        `labels: {job: "X"}` on the rule
-#   C3 alertgroup       the effective alertgroup must be in the closed enum
+#   C3 alertgroup       an alerting rule's effective alertgroup must be in the closed enum
 #   C4 unique-names     an alert name must be unique across all files
 #   C5 inventory-cover  every required inventory job must have a down rule
+#   C6 rule kind        a rule must carry `alert` or `record` (a typo'd key
+#                        would otherwise be read as a recording rule)
 #
 # Baseline: the repo's CI doctrine is "absolute green not required on a
 # known-red base, zero NEW failures vs baseline required" (see

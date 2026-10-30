@@ -30,10 +30,23 @@ spec:
         group_interval: "5m"
         repeat_interval: "24h"
 
+      # SLO page (T4/S5): explicit owner for the Sloth page alert. Placed
+      # before the generic `severity = critical` route so the SLO page has
+      # an explicit owner and cannot be shadowed by generic matching.
+      - receiver: "ntfy-critical"
+        matchers:
+          - sloth_severity = page
+
       # Route 1: Critical System & Storage Failures
       - receiver: "ntfy-critical"
         matchers:
           - severity = critical
+
+      # SLO ticket (T4/S5): product availability ticket to the app topic.
+      # Precedes the alertgroup routes so it does not rely on generic matching.
+      - receiver: "ntfy-services"
+        matchers:
+          - sloth_severity = ticket
 
       # Route 2: Core Infrastructure Controllers
       - receiver: "ntfy-system"

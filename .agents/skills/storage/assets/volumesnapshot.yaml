@@ -1,0 +1,17 @@
+# On-demand VolumeSnapshot baseline (HOW mold; WHAT: guide §5.4 VSC selection).
+# VSC note: exactly two classes exist (snapshot-class.yaml) —
+#   longhorn-snap (type: snap, NVMe-local; use here for pre-upgrade / rollback), or
+#   longhorn-bak  (type: bak, ships deltas to S3; deleting the VS prunes S3 blocks).
+# Never `bak` for the Velero durable copy (Velero owns its transient snapshots, §5.3).
+# `longhorn-snapshot-vsc` does not exist — grep before authoring.
+# Scheduled protection is NOT per-fire manifests in Git — use assets/recurringjob.yaml.
+# Precedent: apps/linkding/base/storage/volume-snapshot.yaml.
+apiVersion: snapshot.storage.k8s.io/v1
+kind: VolumeSnapshot
+metadata:
+  name: <app>-manual-snap-01
+  namespace: <app>
+spec:
+  volumeSnapshotClassName: longhorn-snap
+  source:
+    persistentVolumeClaimName: <source-pvc> # resolve live (kubectl get pvc -n <app>), never invent

@@ -2,11 +2,16 @@
 
 ## Status
 
-**Proposed**
+**Accepted**
 
 - **Date:** 2026-10-03
 - **Deciders:** Aner
 - **Technical Domain:** Observability (VictoriaMetrics)
+- **Accepted:** 2026-10-21 - the verdict below was re-checked against the
+  running plane (the lane selectors, the per-workload scrape objects and
+  the two checkers) and still describes what runs. The complementary
+  decision - who collects, and how a target resolves - is
+  [ADR-091](091-single-writer-collection-and-target-resolution.md).
 
 ## Context
 

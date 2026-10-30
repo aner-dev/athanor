@@ -4,7 +4,7 @@ How agents obtain a Forgejo credential with exactly the scope a track needs,
 use it, and let it die — without UI clicks, without a permanent god-mode
 token, and without the agent ever granting itself scopes.
 
-Normative. The fail-fast gate is `mise run tea:check-scopes`.
+Normative. The fail-fast gate is `mise run gt:check-scopes`.
 
 ## Why this exists
 
@@ -28,17 +28,25 @@ expires.
 
 ## Measured login x scope matrix
 
-Probed read-only 2026-10-24 via `scripts/tea-forgejo.sh api <GET> --login <name>`
+Probed read-only 2026-10-30 via `scripts/gt-forgejo.sh api <GET>`
 (`M` = measured; `?` = unprobed — probing a write mutates, so writes stay `?`
 until proven by a real operation and recorded with date).
 
-| login | user | repo | issue op | read:user | read:repository | read:issue | write:* |
+| account | user | repo | issue op | read:user | read:repository | read:issue | write:* |
 |---|---|---|---|---|---|---|---|
-| `athanor` (`:443`, `forgejo_admin`) | admin svc | all | CI/agent default + wrapper default | M granted | M granted | M granted | `write:repository` M granted (2026-10-29, PR #200); other writes ? unprobed |
-| `local` (`localhost:3000` via retired tunnel, `forgejo_admin`) | admin svc | all | legacy (pre-2026-10-29 wrapper default; retired, never selected) | M granted (added at 2026-10-24 rotation; `tea` requires it to validate a login) | M granted | M granted (read side) | `write:issue` M granted (2026-10-24 rotation, token `local-2026-10-24-e`); other writes ? unprobed |
+| `forgejo_admin` (`:443`, keyring) | admin svc | all | CI/agent default + wrapper default | M granted | M granted | M granted | `write:repository` M granted (2026-10-29, Forgejo PR #200); `read:package` M granted (2026-10-30, registry listing); other writes ? unprobed |
 
 The machine-readable copy of this table is
-`scripts/tea-check-scopes.manifest` (granted = listed; missing = fail closed).
+`scripts/gt-check-scopes.manifest` (granted = listed; missing = fail
+closed). Update both in the same commit when a scope is proven.
+
+Historical (`tea`, retired 2026-10-30): `athanor` carried
+`read:user read:repository read:issue write:repository`; `local`
+(read-scoped, retired 2026-10-29) carried `read:user read:repository
+read:issue write:issue`. See the pre-migration revision of this file.
+
+The machine-readable copy of this table is
+`scripts/gt-check-scopes.manifest` (granted = listed; missing = fail closed).
 Update both in the same commit when a scope is proven.
 
 ## Ephemeral lifecycle (mint-use-DELETE)
@@ -54,15 +62,14 @@ expiry:
    `repositories` restriction to `forgejo_admin/athanor` where the needed
    scopes allow it (`read`/`write:repository`, `read`/`write:issue` — verify
    against v15.0.5 before relying on it).
-2. **Session env var is transport, not storage — and `tea` cannot run
-   diskless** (verified 2026-10-25, tea 0.16.0: every operating command
-   authenticates via stored logins; `$GITEA_SERVER_TOKEN` feeds only
-   `logins add --token`, which persists to config). So the ephemeral
-   strategy is frequent standing-login rotation + audit + human DB cleanup —
-   NOT env-only operation. Per-session add/delete only removes the config
-   entry; the DB token outlives it until a password-authenticated DELETE.
-   (`~/.vault-token` and equivalents stay forbidden; chat pasting stays
-   forbidden.)
+2. **Session env var is transport — and `gt` CAN run diskless** (verified
+   2026-10-30, gt 0.2.0: `GITEA_TOKEN` + `GITEA_CLI_HOST` replace the stored
+   credential with no persisted login — resolves `gitea/tea#1149`). So the
+   ephemeral strategy is env-only operation: the minted value travels as a
+   session env var, is never written to disk, and DELETE still closes the
+   lifecycle (a token without a recorded delete is an incident, not tech
+   debt). (`~/.vault-token` and equivalents stay forbidden; chat pasting stays
+   forbidden. `gt auth token` PRINTS the token — never run it to "verify".)
 3. **DELETE after use.** The mint is not done until the delete is confirmed.
    A token without a recorded delete is an incident, not tech debt.
 
@@ -82,7 +89,11 @@ curl -s -u <user> -H "Content-Type: application/json" \
 ```
 
 The agent never sees the password; it receives only the minted value as a
-session env var, or the human exports it directly.
+session env var, or the human exports it directly. Register it env-only
+(no persisted login needed):
+`GITEA_TOKEN=<value> GITEA_CLI_HOST=https://forgejo.athanor.local gt issue list`
+— or persist it to the keyring (refreshing an existing login requires `--yes`):
+`gt auth login --host <instance> --with-token < token.txt`.
 
 ### (b) Bounded server-side mint (discovery phase only)
 
@@ -114,7 +125,8 @@ Anything outside needs a new explicit human order (path (a)).
 
 | track needs | scopes | path |
 |---|---|---|
-| read repo/PR/labels state | `read:repository`, `read:issue` | covered by existing logins, no mint |
+| read repo/PR/labels state | `read:repository`, `read:issue` | covered by existing account, no mint |
+| list registry packages | `read:package` | covered (fail-fast explicit, S5) |
 | set labels, comment, milestones | `write:issue` | (b) until sunset, then re-evaluate |
 | push branches, open/edit PRs | `write:repository` | (a) — never pre-approved for (b): push power + admin user is too wide for unattended mint |
 | anything else (`write:package`, `read:organization`, admin, `all`) | — | (a) only, per case |
@@ -127,7 +139,7 @@ proportional to blast radius.
 
 Path (b) exists because scope needs are front-loaded: discovery now, ~zero
 later. It retires by measurement, not by inertia: when
-`mise run tea:check-scopes` passes **10 consecutive agent sessions** with no
+`mise run gt:check-scopes` passes **10 consecutive agent sessions** with no
 new scope required, the next session re-evaluates — keep (b) with evidence,
 or retire it to path (a) only. The count lives in the broker plan's Log.
 

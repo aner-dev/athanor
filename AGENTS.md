@@ -81,10 +81,10 @@ Human interactive shell is **zsh**: any command handed to the user must be zsh-s
   merging a branch into it locally. Work reaches `main` only through a merged PR.
 - **ODD delegation is size-routed, not default.** Direct mode (no scouts): task touches ≤2 areas, or is recall/status/orientation, or the task file is <~20 lines. Full coordinator + parallel scouts only when: 3+ areas involved, unknown codebase region, or the task file explicitly mandates it. Orientation/recall questions NEVER spawn subagents — answer with `git log`, `git status`, and `git worktree list` (`git orient` alias).
 - **ODD tasks ship with delegation + committed base.** Every `odd/tasks/*.md` that mandates full delegation carries an explicit sub-agent delegation mandate (coordinator synthesizes, scouts explore). Hard gate: coordinator writes ZERO edits before parallel scouts return file:line evidence — scouts return evidence only, coordinator synthesizes. The task doc is the feature branch's first commit and reaches `main` with its PR; nothing is committed to `main` directly (see the mirror rule above). An uncommitted task still breaks Step 0.
-- **Worktree closure: fresh session, PR before merge.** When a worktree reports ready, open a NEW session (never reuse the ODD execution session) for the review: PR readiness, gaps, plan compliance. Merge from a `tea` PR, not with local `wt merge`.
+- **Worktree closure: fresh session, PR before merge.** When a worktree reports ready, open a NEW session (never reuse the ODD execution session) for the review: PR readiness, gaps, plan compliance. Merge from a `gt` PR, not with local `wt merge`.
 - **Git integration gate:** no-upstream/private → rebase allowed; pushed/shared/`main` → merge only, never rewrite. See `docs/conventions/update-strategy.md` rule 4.
 - Before ANY branch rebase, merge, or force-push, declare "private" or "shared", show `git rev-parse @{u}` output as evidence, and cite the rule. No evidence → no operation.
-- **Remotes: forgejo is canonical.** Push branches and open `tea` PRs against `forgejo` only. `github`, `github-backup`, and `origin` (codeberg) are mirrors/backups — never push feature work to them, never open PRs against them. Destination ambiguity is resolved by this line: do not ask which remote, ask only for push authorization.
+- **Remotes: forgejo is canonical.** Push branches and open `gt` PRs against `forgejo` only. `github`, `github-backup`, and `origin` (codeberg) are mirrors/backups — never push feature work to them, never open PRs against them. Destination ambiguity is resolved by this line: do not ask which remote, ask only for push authorization.
 
 
 ## References
@@ -138,7 +138,8 @@ while wiring the observability contracts:
   baseline that records findings also fails on a **stale** entry, so a base that moves under a slice turns the
   gate red with `0 NEW, N stale`, and the stale entries are the slice's to remove.
 
-## Tea-forgejo access (S11)
-- En este repo `tea` bare cae a `codeberg`; el camino es `scripts/tea-forgejo.sh` (o `tea-forgejo`).
-- `tea logins status` no es un health check — usá `scripts/tea-forgejo.sh doctor`.
-- El login `athanor` se accede con `--login athanor` y `ssh_host: forgejo.athanor.local` (sin puerto).
+## Gt-forgejo access (S11)
+- En este repo el camino a Forgejo es `scripts/gt-forgejo.sh` (o `gt-forgejo`): inyecta `--host/--user/-R` donde el subcomando los declara.
+- `gt auth status` sin `--verify` no es un health check — usá `scripts/gt-forgejo.sh doctor`.
+- Nunca ejecutes `gt auth token` (imprime el token). `tea` está retirado; ver `odd/tasks/gt-migration.md`.
+- La cuenta es `--user forgejo_admin` sobre `--host https://forgejo.athanor.local`.

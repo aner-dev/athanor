@@ -5,7 +5,7 @@ description: >
   Controlled detect → read logs → diagnose → fix → re-trigger loop for Forgejo
   CI on the homelab repo (MAX_FIX_ATTEMPTS=2, flake vs real bug, STOP + ntfy
   athanor-ci alert + blocked report on 2nd identical failure). Primary tool
-  fj-ex 0.1.12 (cookie auth, human-gated login); tea list-only fallback.
+  fj-ex 0.1.12 (cookie auth, human-gated login); gt list-only fallback.
 license: Apache-2.0
 ---
 
@@ -58,10 +58,11 @@ Auth is cookie-based against the `:9443` bypass lane
 Without login `fj-ex` fails clean (`No stored UI creds… Run fj-ex auth
 login first`); treat that as auth-missing (exit 2), not as CI-red.
 
-Fallback: **`tea` via `scripts/tea-forgejo.sh`, list-only.** `tea actions
-runs list` works; `runs view`/`logs` answer 404 on the jobs endpoint
-(Gitea/Forgejo API divergence, measured T1/L6) — exactly the gap `fj-ex`
-(UI scraping) covers. Never assume `tea` can fetch job logs or rerun.
+Fallback: **`gt` via `scripts/gt-forgejo.sh`, list-only.** `gt run list` and
+`gt workflow list` fail on Forgejo 15 (`repository ... not found`, S3,
+`gitea/cli#53`); `gt pr checks <n>` DOES list head-commit checks (the hole
+`tea` left). `.../runs/{id}/jobs` 404s too — exactly the gap `fj-ex`
+(UI scraping) covers. Never assume `gt` can fetch job logs or rerun.
 
 ## k3d gate row (S4 — cites k3d track S4, commit `835de85d`)
 

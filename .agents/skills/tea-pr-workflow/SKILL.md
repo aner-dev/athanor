@@ -1,24 +1,23 @@
 ---
-name: tea-pr-workflow
-description: "Trigger: tea pr, pull request, forgejo PR, PR review, merge PR, draft PR, PR template. Create, list, review, and merge Forgejo pull requests with the repo template body and branch-naming conventions."
+name: gt-pr-workflow
+description: "Trigger: gt pr, pull request, forgejo PR, PR review, merge PR, draft PR, PR template. Create, list, review, and merge Forgejo pull requests with the repo template body and branch-naming conventions."
 license: Apache-2.0
 metadata:
   author: aner
-  version: "0.0.1"
+  version: "0.1.0"
   status: experimental
-  tags: "tea,forgejo,pr,pull-request,merge,review"
+  tags: "gt,forgejo,pr,pull-request,merge,review"
   adr: ""                           # optional: governing ADR number
 ---
 
-# Tea PR Workflow
+# Gt PR Workflow
 
-Create, list, review, and merge Forgejo PRs with `tea pulls`. Assumes
-`tea-core` (XDG export, login selection, `forgejo` remote). All flags below
-verified against tea 0.16.0 via `tea pulls <subcommand> -h`.
+Create, list, review, and merge Forgejo PRs with `gt pr`. Assumes
+`gt-core` (host/user selection, `forgejo` remote). All flags below
+verified against gt 0.2.0 via `gt pr <subcommand> --help`.
 
-While the `:443` front door answers 403 (upstream `cilium/cilium#49297`), reach
-Forgejo through `scripts/tea-forgejo.sh` — it takes the same arguments as `tea`
-and injects `--login athanor --repo <slug>` for you
+Reach Forgejo through `scripts/gt-forgejo.sh` — it takes the same arguments
+as `gt` and injects `--host/--user/-R` for you
 (`docs/guides/tea-agent-skills.md` §5).
 
 ## Activation Contract
@@ -29,36 +28,37 @@ push the branch to the `forgejo` remote first, then create the PR.
 
 ## Hard Rules
 
-- **PR body comes from the template file, never inline `-d`.** Copy
+- **PR body comes from the template file, never inline `-b`.** Copy
   `.forgejo/PULL_REQUEST_TEMPLATE.md` to a temp file, fill every section (the
   `| File | Change |` table MUST match the diff scope), and pass
-  `--description-file <file>`. A PR opened with short `-d` or with missing
-  template sections is blocked until the body is completed
+  `--body-file <file>`. A PR opened with short `-b` or with missing template
+  sections is blocked until the body is completed
   (`docs/conventions/forgejo-pr-body.md`).
 - **Branch names follow the closed vocabulary.** `<type>/<slug>` per
   `docs/conventions/branch-worktree-naming.md`: `feat/`, `fix/`, `refine/`,
   `docs/`, `pilot/`, `chore/`. The squash-merge message follows Conventional
   Commits and the branch slug SHOULD match the commit scope. Never invent a
   new prefix without amending the convention.
-- **Use plural forms.** `tea pulls ...` everywhere: prefer plural forms
-  (`tea <plural> <subcommand> -h`, e.g. `tea pulls create -h`); singular
-  aliases resolve help but scripts use the plural for consistency.
-  `tea pr` / `tea pull` execute as aliases.
+- **Non-interactive by default in scripts.** On a terminal `gt pr create`
+  without flags asks for title/body/next-step; any flag (even `--head`)
+  skips the questions. A branch not on the remote yet is pushed after
+  confirmation — without a terminal pass `--yes`. Always pass `--no-input`
+  (or `--yes` where a push/confirmation is intended) in automation.
 - **Out of scope — do not document here:** wiki, SSH-keys, webhooks,
-  time-tracking, org-labels. (They exist as `tea` entities but belong to
+  time-tracking, org-labels. (They exist as `gt` entities but belong to
   other skills.)
 
 ## Decision Gates
 
 | Need | Decision | Command |
 |---|---|---|
-| Open a PR | `--title` + `--description-file`, `--base`/`--head` | `tea pulls create ...` |
-| Early / not ready | `--draft` (prepends `WIP: `) | create with `--draft`, or edit with `--draft` later |
-| Ready for review | Strip the `WIP:` prefix | `tea pulls edit <idx> --ready` |
-| Request reviewers | `--add-reviewers` / `--remove-reviewers` | `tea pulls edit <idx> --add-reviewers <users>` |
-| Approve / request changes | `approve [<comment>]` / `reject <reason>` (reason required) | `tea pulls approve 12`, `tea pulls reject 12 "reason"` |
-| Land it | `--style merge\|rebase\|squash\|rebase-merge` (default `merge`) | `tea pulls merge <idx> --style squash` |
-| Withdraw / restore | `close` / `reopen` | `tea pulls close 12`, `tea pulls reopen 12` |
+| Open a PR | `--title` + `--body-file`, `--base`/`--head` | `gt pr create ...` |
+| Early / not ready | `--draft` | create with `--draft`, or edit with `--draft` later |
+| Ready for review | Strip the `WIP:` prefix | `gt pr ready <n>` (or edit with `--ready`) |
+| Request reviewers | `--add-reviewer` / `--add-reviewer-team` | `gt pr edit <n> --add-reviewer <users>` |
+| Review: approve / changes / comment | `--approve` / `--request-changes` / `--comment` | `gt pr review <n> --approve --body ...` |
+| Land it | `--method/--squash/--rebase/--merge` (default: repo setting) | `gt pr merge <n> --squash` |
+| Withdraw / restore | `close` / `reopen` (`-c` leaves a comment first) | `gt pr close 12`, `gt pr reopen 12` |
 
 ## Execution Steps
 
@@ -66,50 +66,55 @@ push the branch to the `forgejo` remote first, then create the PR.
    ```sh
    cp .forgejo/PULL_REQUEST_TEMPLATE.md /tmp/opencode/pr-body.md
    # fill every section in /tmp/opencode/pr-body.md
-   tea pulls create --title "<scope>: short summary" \
-     --description-file /tmp/opencode/pr-body.md \
-     --base main --head <type>/<slug>
+   gt pr create --title "<scope>: short summary" \
+     --body-file /tmp/opencode/pr-body.md \
+     --base main --head <type>/<slug> --no-input
    ```
-   Verified create flags: `--head`, `--base/-b`, `--draft`, `--agit`,
-   `--topic`, `--edits/--allow-maintainer-edits`, plus shared
-   `--title/-t`, `--description/-d`, `--description-file`,
-   `--labels/-L`, `--assignees/-a`, `--milestone/-m`, `--deadline/-D`.
-   `--head` defaults to the current branch; `--base` defaults to the repo
-   default branch — pass both explicitly.
-2. **List and inspect.** `tea pulls list --state open --limit 10 -o simple`;
-   `tea pulls <idx>` shows detail. List supports `--fields/-f`, `--state
-   (all|open|closed)`, `--page/--limit`, `--login/--repo/--remote/--output`.
-3. **Check out for review.** `tea pulls checkout <idx> --branch/-b` creates
-   the local branch when missing. Interactive line review is `tea pulls
-   review <idx>`.
-4. **Edit metadata.** `tea pulls edit <idx>` — verified flags:
-   `--title`, `--description`, `--description-file`, `--add-labels/
-   --remove-labels`, `--set-assignees/--add-assignees/--remove-assignees`,
-   `--milestone`, `--deadline`, `--add-reviewers/--remove-reviewers`
-   (comma-separated usernames), `--draft` (idempotent `WIP:` prepend),
-   `--ready` (strips leading `WIP:`/`[WIP]`). Unset a property with an empty
-   string (e.g. `--milestone ""`).
-5. **Approve or reject.** `tea pulls approve <idx> [<comment>]`;
-   `tea pulls reject <idx> <reason>` — the reason is a required positional
-   argument. Both take `--login/--repo/--remote/--output` only.
-6. **Merge.** `tea pulls merge <idx> --style <merge|rebase|squash|
-   rebase-merge> --title "<msg>" --message "<body>"`. Default style is
-   `merge`; squash message follows Conventional Commits, no
-   `Co-Authored-By`.
-7. **Close/reopen without merging.** `tea pulls close <idx> [<idx>...]`,
-   `tea pulls reopen <idx> [<idx>...]`.
+   Verified create flags: `--head` (default: current branch), `--base`
+   (default: repo default branch — pass both explicitly), `--draft`,
+   `--title/-t`, `--body/-b`, `--body-file/-F` (file wins), `--label/-l`,
+   `--assignee/-a`, `--milestone/-m`, `--deadline`, `--reviewer/-r`,
+   `--reviewer-team`, `--project/-p`, `--allow-maintainer-edits`,
+   `--agit`, `--attachment`, `--editor/-e`, `--fill`, `--topic`, `--web`.
+2. **List and inspect.** `gt pr list --state open --limit 10`;
+   `gt pr view <n>` shows detail. List filters: `--author/--assignee/-A/-a`
+   (`@me`), `--base/-B`, `--head/-H`, `--label/-l` (`repo:`/`org:` prefixes),
+   `--milestone`, `--search`, `--sort`, `--state (open|closed|merged|all)`,
+   `--draft`, plus `--page/--limit/--json/--jq`.
+3. **Check out for review.** `gt pr checkout <n> --branch/-b` creates the
+   local branch when missing (`--detach`, `--update` available). Interactive
+   line review is `gt pr review <n>` (prompts on a terminal; pass an explicit
+   review type + `--body`/`--body-file` in scripts).
+4. **Edit metadata.** `gt pr edit <n>` — verified flags:
+   `--title`, `--body`, `--body-file`, `--add-label/--remove-label`,
+   `--set-labels`, `--set-assignees/--add-assignee/--remove-assignee`,
+   `--milestone` (title/ID, `0` clears), `--remove-milestone`,
+   `--deadline` (empty clears), `--add-reviewer/--remove-reviewer`,
+   `--add-reviewer-team/--remove-reviewer-team`, `--add-project/
+   --remove-project`, `--draft` (≡ `ready --undo`), `--ready`,
+   `--allow-maintainer-edit`, `--base`.
+5. **Review.** `gt pr review [<n>|<url>|<branch>] --approve |
+   --request-changes | --comment` with `--body/--body-file`. Subcommands:
+   `create`, `list`, `comments`, `reply`, `resolve`, `request`,
+   `cancel-request`, `dismiss`/`undismiss`, `delete`, `submit`. Without a
+   number, the PR of the current branch is selected.
+6. **Merge.** `gt pr merge [<n>|<url>|<branch>]` — `--method
+   {merge|rebase|rebase-merge|squash|fast-forward-only|manually-merged}`
+   (default: the repository's default style) or shortcuts `--merge/--rebase/
+   --squash`; `--title/-t`, `--message/-b`, `--message-file/-F`, `--editor`;
+   `--delete-branch`; `--auto` (merge once checks succeed).
+7. **Close/reopen without merging.** `gt pr close <n> [<n>...]`,
+   `gt pr reopen <n> [<n>...]` (both take `-c/--comment`).
 
 ## Output Contract
 
-Return: the PR index and URL; the `--base`/`--head` pair; the merge style
-used; whether the body came from `--description-file` (must always be yes
+Return: the PR index and URL; the `--base`/`--head` pair; the merge method
+used; whether the body came from `--body-file` (must always be yes
 for real PRs); the filled template file path.
 
 ## References
 
 - `.forgejo/PULL_REQUEST_TEMPLATE.md` — the single PR template (canonical body).
-- `docs/conventions/forgejo-pr-body.md` — `--description-file` enforcement, blocked definition.
-- `docs/conventions/branch-worktree-naming.md` — `<type>/<slug>` vocabulary, worktree closure via `tea` PR.
-- `tea pulls create -h`, `tea pulls edit -h`, `tea pulls merge -h`, `tea pulls checkout -h` (canonical flag source, tea 0.16.0).
-- deevus/tea-skills — upstream tea skill, read once for command coverage.
-- pkulik0/gitea-skill — upstream Gitea skill, read once for API patterns.
+- `docs/conventions/forgejo-pr-body.md` — `--body-file` enforcement, blocked definition.
+- `docs/conventions/branch-worktree-naming.md` — `<type>/<slug>` vocabulary, worktree closure via `gt` PR.
+- `gt pr create --help`, `gt pr edit --help`, `gt pr merge --help`, `gt pr checkout --help`, `gt pr review --help` (canonical flag source, gt 0.2.0).

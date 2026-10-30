@@ -69,6 +69,7 @@ Start with [README](README.md), then [ADR-053](053-adr-lifecycle-standard.md) + 
 | [085](085-app-template-workload-identity-standard.md) | app-template Workload Identity Standard (Label Override via extraSelectorLabels) | Accepted | Overrides release-name label to the semantic app name via a chart values knob (`global.nameOverride` on the pinned 3.7.3, `extraSelectorLabels` on ≥5.3.0); fixes silent selector failures |
 | [086](086-cilium-peer-selection-platform-actors.md) | Cilium Peer Selection for Platform Actors Without enforced-policy Identity | Accepted | Blesses SA key, defines tier hierarchy, converges 5 call sites |
 | [102](102-blocky-ha-ci-dns.md) | Blocky HA (2 Replicas + PDB) for CI-Critical DNS | Proposed | 1 replica = total internal-DNS outage per restart; Quad9 NXDOMAIN poison; Cilium discarded with evidence |
+| [103](103-lb-only-external-services.md) | LoadBalancer-Only for External Services (NodePort Rejected) | Proposed | Incident-probe exception only; norm in `docs/conventions/lb-over-nodeport.md`; complements 050 |
 
 ## Storage / Longhorn
 

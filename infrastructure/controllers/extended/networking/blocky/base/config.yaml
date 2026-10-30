@@ -97,6 +97,12 @@ customDNS:
     # cilium-gateway-external-gateway 192.168.100.240 serves :443). Off-LAN
     # resolves via CF to the tunnel. No CF round-trip at home.
     vpn.athanor.fyi: 192.168.100.240
+    # Tailnet MagicDNS mirror (headscale base_domain ts.athanor.fyi): static-DNS
+    # clients (phone WiFi .242, LAN) never consult tailnet DNS (100.100.100.100),
+    # so mirror known nodes here. IPs stable while headscale DB persists;
+    # add a line per new node that LAN/static clients must reach by name.
+    workstation-test.ts.athanor.fyi: 100.64.0.1
+    honor-x6a-plus.ts.athanor.fyi: 100.64.0.3
 
 #TODO: external devices (hardware) configuration
 # integrating the living television e.g.

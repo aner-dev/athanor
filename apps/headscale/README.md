@@ -183,7 +183,7 @@ bundle runs on those events (plus monthly).
 
 **2. Extract + verify.** `kubectl -n headscale-system cp headscale-system/headscale-sample-0:/tmp/db-backup.sqlite ./db-backup-YYYY-MM-DD.sqlite` then `sqlite3 ./db-backup-*.sqlite "PRAGMA integrity_check;"` (must print `ok`) and bundle `db-backup + noise_private.key + derp_server_private.key` (never the live keys — copy the same way). Archive mode `0600`.
 
-**3. Encrypt + push off-node.** `age -r <AGE_RECIPIENT> -o headscale-backup-YYYY-MM-DD.tar.gz.age <bundle>` then upload to `s3://athanor-backups/headscale/` (same RustFS endpoint/credentials pattern as forgejo backups; credentials via ceremony, never in this doc). Verify the object exists; delete local plaintext. `<AGE_RECIPIENT>` is a TODO — set your backup public key here.
+**3. Encrypt + push off-node.** `rage -r age1awc8zzu0u554z632ksf5cynrgtd2xhndagv7jzvlq4xv9nnxfucqw97j22 -o headscale-backup-YYYY-MM-DD.tar.gz.age <bundle>` then upload to `s3://athanor-backups/headscale/` (same RustFS endpoint/credentials pattern as forgejo backups; credentials via ceremony, never in this doc). Verify the object exists; delete local plaintext. Recipient is the ADR-032 cold-storage recovery key (public half in git — public keys are not secret; private stays in `~/.config/sops/age/` + KeePassXC, never in git). Ceremony recorded 2026-10-29 (rage, not age).
 
 **4. No-sqlite3 fallback.** Take a Longhorn snapshot of the headscale volume (UI/API) — crash-consistent; SQLite replays WAL on open. Weaker than `.backup` (no integrity proof), acceptable interim.
 

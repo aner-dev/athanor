@@ -88,6 +88,7 @@ spec:
 | `filterTags.pattern` | string | no | Regex to filter tags before policy applies |
 | `filterTags.extract` | string | no | Regex group to extract version from tag |
 | `digestReflectionPolicy` | string | no | `Never` (default), `IfNotPresent`, or `Always` — when to resolve digest |
+| `interval` | duration | conditional | REQUIRED when `digestReflectionPolicy` is `Always` (flux rejects the object without it; schema validators — kubeconform, flux-schema — do NOT catch this); otherwise optional |
 
 ### Policy Types
 

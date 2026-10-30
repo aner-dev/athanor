@@ -286,15 +286,15 @@ url = "https://github.com/home-operations/yayamlls/releases/download/0.3.2/yayam
 url_api = "https://api.github.com/repos/home-operations/yayamlls/releases/assets/593933781"
 
 [[tools."github:mgoltzsche/podman-static"]]
-version = "6.1.4"
+version = "5.5.2"
 backend = "github:mgoltzsche/podman-static"
-specifiers = ["6.1.4"]
+specifiers = ["5.5.2"]
 
 [tools."github:mgoltzsche/podman-static"."platforms.linux-x64"]
-checksum = "sha256:9dd51073fac5a1742f88cf3caff5554615cb4d67ba554d25e8807be635547af5"
+checksum = "sha256:add16fcc9740fc31c32e59d3de5c9d7a1e76a0338bd02219b3a85f1e99da2f70"
 checksum_source = "mise-versions"
-url = "https://github.com/mgoltzsche/podman-static/releases/download/v6.1.4/podman-linux-amd64.tar.gz"
-url_api = "https://api.github.com/repos/mgoltzsche/podman-static/releases/assets/635682357"
+url = "https://github.com/mgoltzsche/podman-static/releases/download/v5.5.2/podman-linux-amd64.tar.gz"
+url_api = "https://api.github.com/repos/mgoltzsche/podman-static/releases/assets/267292812"
 
 [[tools.helm]]
 version = "3.16.4"

@@ -76,7 +76,7 @@ jobs:
       - name: podman build (packaging)
         run: |
           export ATHANOR_CI_GATE=1
-          STATIC_ROOT="$(mise where github:mgoltzsche/podman-static@6.1.4)/usr/local/bin"
+          STATIC_ROOT="$(mise where github:mgoltzsche/podman-static@5.5.2)/usr/local/bin"
           STATIC_PODMAN="${STATIC_ROOT}/podman"
           HELPER_DIR=/tmp/podman-helpers
           mkdir -p "$HELPER_DIR"

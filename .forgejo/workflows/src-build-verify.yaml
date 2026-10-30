@@ -177,7 +177,7 @@ jobs:
         run: |
           export ATHANOR_CI_GATE=1
           mise trust
-          mise install --locked github:mgoltzsche/podman-static zola aqua:static-web-server/static-web-server github:containers/conmon-rs github:containers/netavark github:containers/aardvark-dns aqua:sigstore/cosign
+          mise install --locked github:mgoltzsche/podman-static zola aqua:static-web-server/static-web-server github:containers/conmon-rs github:containers/netavark github:containers/aardvark-dns aqua:sigstore/cosign aqua:aquasecurity/trivy
 
       - name: zola build (content)
         run: |
@@ -233,3 +233,14 @@ jobs:
           mise exec -- cosign sign --yes --key /tmp/cosign.key --tlog-upload=false "$IMG:$SHA"
           mise exec -- cosign sign --yes --key /tmp/cosign.key --tlog-upload=false "$IMG:latest"
           rm -f /tmp/cosign.key
+
+      # T3 — trivy fs scan (SIGNAL trial). Scans the assembled rootfs
+      # (/tmp/imgroot survives across steps of this job). Placed after push
+      # on purpose: the assemble+push step above is proven-green and stays
+      # untouched during trial. Promotion to a pre-push GATE reorders this
+      # before the push commands — separate decision with trial evidence.
+      - name: trivy fs scan (SIGNAL trial)
+        continue-on-error: true
+        run: |
+          export ATHANOR_CI_GATE=1
+          mise exec -- trivy fs --format table --exit-code 0 --scanners vuln /tmp/imgroot

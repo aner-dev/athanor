@@ -127,8 +127,9 @@ digest-pinned; the CI PARITY comment binds the imported server binary
   `:SHA` + `:latest` with `COSIGN_PRIVATE_KEY`/`COSIGN_PASSWORD` org-scope
   secrets (names only here, fail-closed login pattern); `continue-on-error`
   until the trial proves stable. Keyless OIDC is a T4 follow-up, not this step.
-- **Scan:** trivy/grype SIGNAL pre-push (T3 of this round) — same status as
-  signing.
+- **Scan:** trivy 0.76.1 fs-scan SIGNAL trial (T3) sobre el rootfs ensamblado
+  (`/tmp/imgroot`, `continue-on-error`, post-push durante el trial para no tocar
+  el step proven-green; la promoción a GATE pre-push reordena — decisión separada).
 - **Pull / imagePullSecret:** required — ESO dockerconfigjson secret in the
   app namespace, referenced from `defaultPodOptions.imagePullSecrets`
   (precedent `helm-release.yaml:94-95`) and from the ImageRepository

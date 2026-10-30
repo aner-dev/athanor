@@ -24,7 +24,7 @@
 # Environment (values, never secret material, in code):
 #   INTERFACE     L2 interface for ARP probes (default: eth0).
 #   NTFY_URL      topic URL for alerts
-#                 (default: http://ntfy.ntfy.svc.cluster.local:8080/athanor-ci).
+#                 (default: http://ntfy.ntfy.svc.cluster.local:8080/athanor-flux).
 #   NTFY_TOKEN    optional Bearer token; when empty the push is anonymous and
 #                 must be allowed by the ntfy ACL, else every run exits 2 until
 #                 a token is provisioned (fail-loud by design).
@@ -35,7 +35,7 @@
 set -euo pipefail
 
 INTERFACE="${INTERFACE:-eth0}"
-NTFY_URL="${NTFY_URL:-http://ntfy.ntfy.svc.cluster.local:8080/athanor-ci}"
+NTFY_URL="${NTFY_URL:-http://ntfy.ntfy.svc.cluster.local:8080/athanor-flux}"
 NTFY_TOKEN="${NTFY_TOKEN:-}"
 TIMEOUT="${TIMEOUT:-5}"
 ALERT_COOLDOWN="${ALERT_COOLDOWN:-300}"
@@ -52,7 +52,7 @@ Options:
   --vip IP              extra VIP to probe (repeatable; appended to discovery)
   --no-discover         skip K8s API discovery, probe --vip entries only
   --interface IFACE     L2 interface for ARP probes (default: eth0)
-  --ntfy-url URL        ntfy topic URL (default: in-cluster athanor-ci topic)
+  --ntfy-url URL        ntfy topic URL (default: in-cluster athanor-flux topic)
   --timeout SEC         per-VIP arping deadline in seconds (default: 5)
   --cooldown SEC        seconds between repeat alerts for one VIP (default: 300)
   --cooldown-dir DIR    alert-cooldown state directory (default: /tmp/arp-watchdog)
@@ -182,11 +182,16 @@ alert() {
 check_vip() {
     local vip="$1"
     local cooldown_file="$COOLDOWN_DIR/$vip"
-    if arping -c 3 -w "$TIMEOUT" -I "$INTERFACE" "$vip" >/dev/null 2>&1; then
+    local arping_out=""
+    if arping_out=$(arping -c 3 -w "$TIMEOUT" -I "$INTERFACE" "$vip" 2>&1); then
         rm -f "$cooldown_file" 2>/dev/null || true
         echo "OK: $vip answers ARP on $INTERFACE"
         return 0
     fi
+    # arping failed: keep its stderr visible. A capability/environment error
+    # (e.g. "socket: Operation not permitted") looks identical to silence
+    # without this, and must never be misread as an L2 outage.
+    echo "DEBUG arping exit=$? output: $arping_out" >&2
     echo "SILENT: $vip is not answering ARP on $INTERFACE" >&2
     local last_alert=0
     local now

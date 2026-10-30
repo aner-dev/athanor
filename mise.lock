@@ -12,6 +12,17 @@ checksum = "sha256:19d4525fb0d80ff50bd3252d3fa47ee1265a331fe4c39249ac65347e527e1
 url = "https://github.com/nektos/act/releases/download/v0.2.84/act_Linux_x86_64.tar.gz"
 url_api = "https://api.github.com/repos/nektos/act/releases/assets/335066655"
 
+[[tools.age]]
+version = "1.3.2"
+backend = "aqua:FiloSottile/age"
+specifiers = ["1.3.2"]
+
+[tools.age."platforms.linux-x64"]
+checksum = "sha256:cbe24006683f8eb669266162894b9a522a1af52f2665fbc63a4bb032ed26ac10"
+url = "https://github.com/FiloSottile/age/releases/download/v1.3.2/age-v1.3.2-linux-amd64.tar.gz"
+url_api = "https://api.github.com/repos/FiloSottile/age/releases/assets/535541903"
+provenance = "github-attestations"
+
 [[tools."aqua:BurntSushi/ripgrep"]]
 version = "15.1.0"
 backend = "aqua:BurntSushi/ripgrep"
@@ -79,12 +90,6 @@ version = "2.102.0"
 backend = "aqua:cli/cli"
 specifiers = ["2.102.0"]
 
-[tools."aqua:cli/cli"."platforms.linux-x64"]
-checksum = "sha256:bb766f710eef8ede859c18578c72c327597cd4c8a85b06001b1f3843c6019386"
-url = "https://github.com/cli/cli/releases/download/v2.102.0/gh_2.102.0_linux_amd64.tar.gz"
-url_api = "https://api.github.com/repos/cli/cli/releases/assets/599854672"
-provenance = "github-attestations"
-
 [[tools."aqua:d2lang/d2"]]
 version = "0.9.0"
 backend = "aqua:d2lang/d2"
@@ -92,7 +97,6 @@ specifiers = ["0.9.0"]
 
 [tools."aqua:d2lang/d2"."platforms.linux-x64"]
 checksum = "sha256:5669ddc46b99e942cc96078f4a4e36d5e62103348f4c05179ede27802fdd87a9"
-checksum_source = "mise-versions"
 url = "https://github.com/d2lang/d2/releases/download/v0.9.0/d2-v0.9.0-linux-amd64.tar.gz"
 url_api = "https://api.github.com/repos/d2lang/d2/releases/assets/549448945"
 
@@ -150,13 +154,6 @@ provenance = "github-attestations"
 version = "2.7.1"
 backend = "aqua:openbao/openbao/bao"
 specifiers = ["2.7.1"]
-
-[tools."aqua:openbao/openbao/bao"."platforms.linux-x64"]
-checksum = "sha256:0e2f1ce10d124e03112b50dd2fbec6b78003783253bc3a91587938f39d1e2243"
-url = "https://github.com/openbao/openbao/releases/download/v2.7.1/openbao_2.7.1_linux_amd64.tar.gz"
-url_api = "https://api.github.com/repos/openbao/openbao/releases/assets/603349367"
-provenance = "cosign"
-
 [[tools."aqua:str4d/rage"]]
 version = "0.12.1"
 backend = "aqua:str4d/rage"
@@ -239,7 +236,6 @@ backend = "forgejo:forgejo-contrib/forgejo-cli"
 specifiers = ["0.6.0"]
 
 [tools."forgejo:forgejo-contrib/forgejo-cli"."platforms.linux-x64"]
-checksum = "sha256:ea559da5449b6dd7e0dd9f7ea51c906b575696f782edd606b52adcf773602742"
 url = "https://codeberg.org/forgejo-contrib/forgejo-cli/releases/download/v0.6.0/forgejo-cli-x86_64-linux.tar.gz"
 url_api = "https://codeberg.org/attachments/f3ec0b2c-c4b8-4446-9df8-dee3b391fddd"
 
@@ -338,19 +334,11 @@ url_api = "https://api.github.com/repos/yannh/kubeconform/releases/assets/438612
 [[tools.kubectl]]
 version = "1.35.9"
 backend = "aqua:kubernetes/kubernetes/kubectl"
+specifiers = ["1.35"]
 
 [tools.kubectl."platforms.linux-x64"]
 checksum = "sha256:3cfeaf80be482b435b0aa214aff6e0b2c312ee23c0ff20810c75517b6004c6eb"
 url = "https://dl.k8s.io/v1.35.9/bin/linux/amd64/kubectl"
-
-[[tools.kubectl]]
-version = "1.35.10"
-backend = "aqua:kubernetes/kubernetes/kubectl"
-specifiers = ["1.35"]
-
-[tools.kubectl."platforms.linux-x64"]
-checksum = "sha256:c49a28f1f4efc4d475ed05f47f2ce8e563bf7bef69ed77fe1b924ea6d83b6327"
-url = "https://dl.k8s.io/v1.35.10/bin/linux/amd64/kubectl"
 
 [[tools.kustomize]]
 version = "5.7.0"
@@ -448,7 +436,6 @@ backend = "aqua:tellerops/teller"
 specifiers = ["2.0.7"]
 
 [tools.teller."platforms.linux-x64"]
-checksum = "sha256:3f4d13aeb516f3c330809f0dc22119d7b7bcb757c0c441431734c0746bf9684f"
 url = "https://github.com/tellerops/teller/releases/download/v2.0.7/teller-x86_64-linux.tar.xz"
 url_api = "https://api.github.com/repos/tellerops/teller/releases/assets/168973871"
 
@@ -481,7 +468,6 @@ specifiers = ["0.80.0"]
 checksum = "sha256:532ce3ed5eecb1be274c925b5887f61671e2434a4ca2561b9a8ac9379dbba199"
 url = "https://github.com/max-sixty/worktrunk/releases/download/v0.80.0/worktrunk-x86_64-unknown-linux-musl.tar.xz"
 signer = "sigstore-oidc:https://github.com/max-sixty/worktrunk/.github/workflows/release.yaml"
-repository_ids = { repository = "1078528927" }
 
 [[tools.yamllint]]
 version = "1.38.0"

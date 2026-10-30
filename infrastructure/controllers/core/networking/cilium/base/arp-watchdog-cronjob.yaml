@@ -35,11 +35,17 @@ spec:
           restartPolicy: Never
           hostNetwork: true
           dnsPolicy: ClusterFirstWithHostNet
+          # NOTE: this pod runs as root ON PURPOSE (deviation from the
+          # runAsNonRoot baseline, documented here): arping needs a raw socket,
+          # and this runtime demonstrably does not honor NET_RAW for uid 65534
+          # ("socket: Operation not permitted" with and without
+          # allowPrivilegeEscalation — probed 2026-10-29), while root+NET_RAW
+          # answers correctly. Capabilities stay minimal (NET_RAW only) and the
+          # filesystem stays read-only; /tmp is an emptyDir.
           securityContext:
-            runAsNonRoot: true
-            runAsUser: 65534
-            runAsGroup: 65534
-            fsGroup: 65534
+            runAsUser: 0
+            runAsGroup: 0
+            fsGroup: 0
             seccompProfile:
               type: RuntimeDefault
           containers:
@@ -55,12 +61,25 @@ spec:
               env:
                 - name: INTERFACE
                   value: "eth0"
-                # In-cluster ntfy: the push leg (pod -> ClusterIP) survives an
-                # L2 outage, but phone delivery rides the Gateway VIPs, so a
-                # total outage delays human notification until recovery. The
-                # Job staying red is the durable signal meanwhile.
+                # In-cluster ntfy, athanor-flux topic (the house Flux-alerts
+                # topic; the provisioned token is scoped to publish there —
+                # verified 2026-10-29: 200 on athanor-flux, 403 on
+                # athanor-ci/flux-alerts. Same credential pattern as the
+                # payload-audit watchdog). The push leg
+                # (pod -> ClusterIP) survives an L2 outage, but phone delivery
+                # rides the Gateway VIPs, so a total outage delays human
+                # notification until recovery. The Job staying red is the durable
+                # signal meanwhile; partial-outage alerts are unaffected.
                 - name: NTFY_URL
-                  value: "http://ntfy.ntfy.svc.cluster.local:8080/athanor-ci"
+                  value: "http://ntfy.ntfy.svc.cluster.local:8080/athanor-flux"
+                # Bearer token for ntfy publish (same house token as the
+                # flux-system ntfy-auth secret, re-scoped here for kube-system).
+                # SOPS-encrypted at rest; provisioned from the verified value.
+                - name: NTFY_TOKEN
+                  valueFrom:
+                    secretKeyRef:
+                      name: ntfy-watchdog-auth
+                      key: NTFY_TOKEN
               resources:
                 requests:
                   cpu: 10m
@@ -71,14 +90,14 @@ spec:
               securityContext:
                 allowPrivilegeEscalation: false
                 readOnlyRootFilesystem: true
-                runAsNonRoot: true
-                runAsUser: 65534
-                runAsGroup: 65534
+                runAsNonRoot: false
+                runAsUser: 0
+                runAsGroup: 0
                 capabilities:
                   drop:
                     - ALL
                   add:
-                    - NET_RAW # arping crafts ARP frames
+                    - NET_RAW # arping crafts ARP frames (needs a real root: see pod note)
               volumeMounts:
                 - name: script
                   mountPath: /etc/arp-watchdog

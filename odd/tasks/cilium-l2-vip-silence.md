@@ -72,3 +72,28 @@ Research-first slice: no fix is pre-decided.
   the selected interface MAC — consistent with upstream behavior). Pod-netns
   deafness stands as the SILENT mechanism. Node `ip neigh` holds no VIP
   entries (pod-table `.239 INCOMPLETE` explained).
+- L8 — T2 verdict reviewed; slice rebased onto `forgejo/main@87038d6a`
+  (was stale at #195, missing #201/#204/#206). Corrections to worker output:
+  (a) lease-5m claim REFUTED — no `leaseDuration` in our values (chart
+  defaults commented 15s/5s), so Q4's tradeoff dissolves (single-node
+  failover is moot anyway); (b) `.244` HAS a declarative owner now
+  (`apps/headscale/base/service-plaintext.yaml`, landed via #204);
+  (c) watchdog manifests ARE in-tree post-rebase (cronjob+script) and the
+  cronjob ALREADY runs `hostNetwork: true` — so pod-netns deafness cannot
+  explain SILENT. Refined mechanism: single-node self-probe blindness — the
+  lease-holder's own ARP broadcast never re-enters eth0 ingress, so the BPF
+  responder (which answers wire-arriving requests, proven by laptop 5/5)
+  never hears it. T3 DECISION (evidence-determined, no user question): fix
+  = TCP-health primary per VIP (node→VIP hairpin proven: `curl -sk
+  https://.240` → 404), ARP demoted to informational-only; no lease changes;
+  extend API discovery to fetch service ports per IP. T4 = single-file edit
+  (`arp-watchdog.sh`) + verify by effect (manual probes from node, script
+  `--no-discover` run, next CronJob green).
+- L9 — T4 implemented + verified by effect (2026-10-30, node vantage):
+  `bash -n` clean; full `--no-discover` run with per-VIP ports → EXIT=0,
+  5/5 TCP live (old script: EXIT=1 SILENT); discovery jq run against the
+  live API returns exact IP+ports (`.240 80,443` `.241 80,443,2222,9444`
+  `.242 53,4000` `.243 2222` `.244 80`); bare-VIP (no ports) → EXIT=1
+  fail-loud `no known service ports`, no silent green. CronJob-green on the
+  next scheduled run is the post-merge observation (not blocking).
+  Work unit: TCP-first watchdog commit on this branch (script + this doc).

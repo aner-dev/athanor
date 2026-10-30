@@ -58,9 +58,17 @@ Research-first slice: no fix is pre-decided.
   produced NO data (zsh autocorrected to `_arping`, binary likely absent on
   Debian slim — retry pending). Read: not node-specific (laptop also fails
   L3 to `.240`) while `.242` serves L7 → per-VIP state divergence, input to T2.
-- L5 — T1 retry COMPLETE: all 5 VIPs answer ARP from laptop (unicast,
-  `D8:43:AE:6E:7E:95`, 3/3 each). Verdict: node-vantage silence with
-  wire-audible replies + `.239` L3 anomaly. T2 research brief updated:
-  (a) identify reply MAC vs node eth0 / Cilium BPF, (b) identify `.239`
-  (redirect source; node `ip neigh` had it INCOMPLETE → not the node itself),
-  (c) explain pod-vantage deafness vs external audibility.
+- L6 — Correction to L5: `.239` IS the node itself (`eth0` =
+  `192.168.100.239/24`, MAC `d8:43:ae:6e:7e:95` = the ARP reply source).
+  The `.239 INCOMPLETE` entry was pod-netns vantage, not node-vantage.
+  Standing hypothesis: host kernel answers VIP ARP (check `proxy_arp`),
+  watchdog pod in separate netns is structurally deaf to host-MAC replies →
+  SILENT is a measurement artifact. Laptop `ping .240` failure is consistent
+  with LB VIPs having no ICMP backend (L4/L7 proven OK). T2 rebriefed:
+  confirm mechanism (proxy_arp vs Cilium L2 responder), upstream-correct
+  watchdog design (host-netns? TCP-health instead of ARP?).
+- L7 — `proxy_arp` reads 0 on `eth0` and `all`: kernel is NOT the answerer.
+  Answerer is almost certainly the Cilium agent L2 responder (replies carry
+  the selected interface MAC — consistent with upstream behavior). Pod-netns
+  deafness stands as the SILENT mechanism. Node `ip neigh` holds no VIP
+  entries (pod-table `.239 INCOMPLETE` explained).

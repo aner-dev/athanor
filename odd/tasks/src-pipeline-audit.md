@@ -103,10 +103,11 @@ Si el worker no puede responder estas preguntas con la documentación, el filtro
 
 ## Tasks
 
-- [ ] T0 — Racionalizar el set → checklist cluster-specific (S1; corrige las 4 premisas).
-  Route: inline (1 archivo docs, entendido, sin decisión abierta). Commit: _pending_.
-- [ ] T1 — Cerrar los gaps 1–6 en `src-image-pipeline.md` (S1; gaps del Context).
-  Route: inline (1 archivo, entendido). Commit: _pending_.
+- [x] T0 — Racionalizar el set → checklist cluster-specific (S1; corrige las 4 premisas).
+  Route: inline (1 archivo docs, entendido, sin decisión abierta). Commit: `c85e5fee`.
+- [x] T1 — Cerrar los gaps 1–6 en `src-image-pipeline.md` (S1; gaps del Context).
+  Route: inline (1 archivo, entendido). Commit: `c85e5fee` (gaps 1–5 + SemVer/VERSION
+  rationale en la checklist: tags salen del SHA de git en CI, single-user lane).
 - [ ] T2 — Implementar firma cosign en el workflow pre-push (S1 firma, S2).
   Route: decide-first — Ask custodia de claves ANTES de escribir; luego inline
   (workflow + docs, un solo comportamiento; Writer trigger no aplica: ≤2 archivos).
@@ -117,7 +118,7 @@ Si el worker no puede responder estas preguntas con la documentación, el filtro
   de firma+scan con run IDs, refresh del mirror Engram. Route: inline. Commit: _pending_.
 - [ ] T5 — Push-falla + GC: investigar qué deja un push parcial, documentar el comportamiento
   real + proponer política de GC/retención con dueño (S1 push-falla). Implementar solo con
-  orden explícita. Route: inline (research + docs). Commit: _pending_.
+  orden explícita. Route: inline (research + docs). Commit: _pending_ (en progreso).
 
 ## Log
 

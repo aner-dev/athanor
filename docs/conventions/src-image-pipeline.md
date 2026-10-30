@@ -164,6 +164,24 @@ digest-pinned; the CI PARITY comment binds the imported server binary
   that secrets are missing (doctrine now in `forgejo-registry` + `tea-core`
   skills — the 2026-10-30 lesson).
 
+## Push-failure residue + retention proposal (T5)
+
+Read from the merge-push job (code evidence, no live registry writes):
+
+- Fail BEFORE login → registry untouched (fail-closed; login is first).
+- Fail BETWEEN the two pushes (`:SHA` ok, `:latest` not) → `:latest` lags
+  one push behind; the next green push overwrites both tags with identical
+  content (idempotent), self-repairing. No manual fix.
+- Fail MID-BLOB → unreferenced blobs remain in registry storage with no
+  manifest pointing at them. No auto-GC is wired anywhere in this repo;
+  retention is parked (see Out of scope).
+
+Proposal (not implemented — needs explicit order): owner = platform lane
+(registry operator, NOT app lanes). Sketch: document the Forgejo registry
+GC/retention knob, set a keep-N-SHAs or prune-untagged-older-than-X rule,
+run it on a schedule. Deletion is high-risk (item 1) — explicit consent
+plus a dry-run listing unreferenced blobs first.
+
 ## Explicitly out of scope
 
 - Amending container-build-standard (owning lane).

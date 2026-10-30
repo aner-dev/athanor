@@ -30,3 +30,5 @@ proof_app_count = 0
 author_name = "Leandro Etcheverry"
 author_handle = "@aner / anerleon"
 contact_status = "deferred-post-delegation-replan"
+
+[INVALID_TOML_BREAK_T1_RED_TRIAL

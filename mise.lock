@@ -124,6 +124,17 @@ url = "https://github.com/openbao/openbao/releases/download/v2.7.1/openbao_2.7.1
 url_api = "https://api.github.com/repos/openbao/openbao/releases/assets/603349367"
 provenance = "cosign"
 
+[[tools."aqua:static-web-server/static-web-server"]]
+version = "2.44.1"
+backend = "aqua:static-web-server/static-web-server"
+specifiers = ["2.44.1"]
+
+[tools."aqua:static-web-server/static-web-server"."platforms.linux-x64"]
+checksum = "sha256:a71fb43143d0964f82417178fa56d8f6ee4b33f49ddde4b2263d97404fdfbbc4"
+checksum_source = "mise-versions"
+url = "https://github.com/static-web-server/static-web-server/releases/download/v2.44.1/static-web-server-v2.44.1-x86_64-unknown-linux-gnu.tar.gz"
+url_api = "https://api.github.com/repos/static-web-server/static-web-server/releases/assets/619716141"
+
 [[tools."aqua:str4d/rage"]]
 version = "0.12.1"
 backend = "aqua:str4d/rage"

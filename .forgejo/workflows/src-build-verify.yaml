@@ -50,7 +50,7 @@ jobs:
         run: |
           export ATHANOR_CI_GATE=1
           mise trust
-          mise install --locked github:mgoltzsche/podman-static zola github:containers/conmon-rs github:containers/netavark github:containers/aardvark-dns
+          mise install --locked github:mgoltzsche/podman-static zola aqua:static-web-server/static-web-server github:containers/conmon-rs github:containers/netavark github:containers/aardvark-dns
 
       # Fast content check: the site must render before we pay for layers.
       # zola 0.23.6 matches the Containerfile build stage (parity doctrine).
@@ -89,15 +89,16 @@ jobs:
         run: |
           export ATHANOR_CI_GATE=1
           STATIC_PODMAN="$(mise where github:mgoltzsche/podman-static@5.5.2)/usr/local/bin/podman"
-          # run-394 verdict: pull unpacks a 1000-owned layer but the job's
-          # static podman has only a single-UID map ("Using rootless single
-          # mapping" warning) — lchown(1000) EINVAL. Trial: grant root a
-          # subordinate range (the error's own suggestion). If the nested
-          # userns cannot subdivide (parent map too narrow), same error
-          # persists and the fallback is a mise-provided s-s binary + import
-          # (no foreign-owned layers at all).
-          echo "root:100000:65536" >> /etc/subuid
-          echo "root:100000:65536" >> /etc/subgid
+          # run-396 verdict: subuid entries make podman DEMAND newuidmap
+          # (absent from bundle/PATH) — subuid path dead AND harmful (every
+          # podman call hard-fails). REVERTED, no replacement: the import
+          # pivot below unpacks only root-owned files (single-UID map OK).
+          # run-394 verdict: pull unpacks a 1000-owned layer (s-s base) —
+          # single-UID map cannot lchown(1000). PIVOT: no foreign pull —
+          # mise-provided s-s binary (aqua 2.44.1 == Containerfile digest,
+          # verified by workstation inspect, zero drift) + site tarball →
+          # `podman import` (unpack of root-owned files only, no mounts,
+          # no container creation, no runtime validation surface).
           STATIC_ROOT="$(mise where github:mgoltzsche/podman-static@5.5.2)/usr/local/bin"
           # run-389 verdict: `create` also validates the OCI runtime binary
           # (never executes it) — restore crun+runc symlinks (jobs run as root).
@@ -114,12 +115,16 @@ jobs:
           printf '[engine]\nhelper_binaries_dir=["%s"]\nconmon_path=["%s/conmon"]\n' "$HELPER_DIR" "$HELPER_DIR" > /tmp/containers-ci.conf
           export CONTAINERS_CONF=/tmp/containers-ci.conf
           printf '{"default":[{"type":"insecureAcceptAnything"}]}' > /tmp/policy-ci.json
-          SWS_IMAGE="ghcr.io/static-web-server/static-web-server:2@sha256:94618e3d17802265a21926217e6f9e7832b311b6fbf5933684001739fafed06a"
-          "$STATIC_PODMAN" --storage-driver vfs pull --signature-policy /tmp/policy-ci.json "$SWS_IMAGE"
-          "$STATIC_PODMAN" --storage-driver vfs create --name pkgsite "$SWS_IMAGE"
-          "$STATIC_PODMAN" --storage-driver vfs cp /tmp/zola-public/. pkgsite:/public/
-          "$STATIC_PODMAN" --storage-driver vfs commit --format oci \
+          # Assemble the rootfs tarball: s-s binary (mise, root-owned) +
+          # built site. `podman import` unpacks root-owned files only —
+          # single-UID map suffices; no pull, no foreign ownership.
+          IMGROOT=/tmp/imgroot && rm -rf "$IMGROOT" && mkdir -p "$IMGROOT/public"
+          SWS_BIN="$(find "$(mise where aqua:static-web-server/static-web-server@2.44.1)" -name static-web-server -type f | head -n 1)"
+          cp "$SWS_BIN" "$IMGROOT/static-web-server" && chmod 755 "$IMGROOT/static-web-server"
+          cp -a /tmp/zola-public/. "$IMGROOT/public/"
+          tar -C "$IMGROOT" -cf /tmp/rootfs.tar .
+          "$STATIC_PODMAN" --storage-driver vfs import --format oci \
             --change 'USER 65532:65532' --change 'ENV SERVER_PORT=8080' --change 'EXPOSE 8080' \
-            -t "portfolio-site:pr-$(git rev-parse --short HEAD)" pkgsite
-          "$STATIC_PODMAN" --storage-driver vfs rm pkgsite
+            --change 'ENTRYPOINT ["/static-web-server"]' \
+            /tmp/rootfs.tar "portfolio-site:pr-$(git rev-parse --short HEAD)"
           "$STATIC_PODMAN" --storage-driver vfs images portfolio-site --format '{{.Repository}}:{{.Tag}} {{.Digest}}'

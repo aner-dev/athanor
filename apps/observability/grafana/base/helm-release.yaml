@@ -54,16 +54,24 @@ spec:
     # Longhorn group membership rides the PVC label (convention: author-the-
     # PVC path, Longhorn copies PVC labels onto the Volume). lookupVolumeName
     # stays at its default (true) so upgrades keep binding the same PV.
-    # Deployment + RWO single replica → Recreate (RollingUpdate surge would
-    # deadlock on the RWO attach). `rollingUpdate: null` is load-bearing:
-    # the chart renders strategy via toYaml with no rollingUpdate stanza,
-    # but the pre-merge release applied RollingUpdate — Flux upgrades via
-    # server-side apply, which retains the stale rollingUpdate field, and
-    # type=Recreate + rollingUpdate is rejected (T6 live: Stalled 2026-10-30).
-    # Explicit null is the SSA deletion directive.
+    # Deployment strategy — TWO-STEP SSA ownership maneuver (T6 live
+    # 2026-10-30, PR #219 failed): the pre-merge release ran RollingUpdate
+    # with API-defaulted rollingUpdate (maxSurge/maxUnavailable 25%), a
+    # field NOBODY owns via SSA (managedFields: helm-controller owns
+    # `strategy`, k3s Update owns the rest). SSA `null` cannot delete an
+    # unowned defaulted field, so `type: Recreate + rollingUpdate: null`
+    # is still rejected. STEP 1 (this commit): explicit RollingUpdate
+    # values — harmless no-op semantically (already the effective live
+    # strategy), but it transfers SSA ownership of `rollingUpdate` to
+    # helm-controller. STEP 2 (follow-up): flip to `type: Recreate +
+    # rollingUpdate: null`, which then deletes an OWNED field. End state
+    # stays Recreate: RWO + 1 replica, RollingUpdate surge would deadlock
+    # on attach once the PVC binds.
     deploymentStrategy:
-      type: Recreate
-      rollingUpdate: null
+      type: RollingUpdate
+      rollingUpdate:
+        maxSurge: 0
+        maxUnavailable: 1
     persistence:
       enabled: true
       type: pvc

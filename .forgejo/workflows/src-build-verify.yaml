@@ -49,7 +49,7 @@ jobs:
         run: |
           export ATHANOR_CI_GATE=1
           mise trust
-          mise install --locked github:mgoltzsche/podman-static zola github:containers/conmon-rs github:containers/netavark github:containers/aardvark-dns github:containers/fuse-overlayfs
+          mise install --locked github:mgoltzsche/podman-static zola
 
       # Fast content check: the site must render before we pay for layers.
       # zola 0.23.6 matches the Containerfile build stage (parity doctrine).
@@ -73,46 +73,28 @@ jobs:
       # one helper dir wired via containers.conf. No daemon, no socket,
       # no privileged, no image rebake. Proven stepwise in trial runs
       # 327 (shadowing) → 329 (conmon) → 335 (crun) → 337 (netavark).
-      - name: podman build (packaging)
+      # Packaging WITHOUT container execution (run-385 verdict): the job
+      # sandbox denies nested container creation (crun cannot mount proc,
+      # chroot cannot setgroups) and the node kernel lacks userxattr, so
+      # no RUN step can execute in CI under any runtime or isolation.
+      # Proven-green primitives only: native zola (content step above)
+      # builds the site; podman create/cp/commit assembles the runtime
+      # image from the pinned s-s base. No mounts, no userns execution,
+      # no daemon, no socket — same privilege level as pulls (proven in
+      # runs 381-385). The Containerfile keeps its build stage for
+      # local/reproducible builds (workstation kernel runs it fine); CI
+      # executes the equivalent assembly. T3 records the split + why.
+      - name: podman assemble (packaging, no RUN)
         run: |
           export ATHANOR_CI_GATE=1
-          STATIC_ROOT="$(mise where github:mgoltzsche/podman-static@5.5.2)/usr/local/bin"
-          STATIC_PODMAN="${STATIC_ROOT}/podman"
-          HELPER_DIR=/tmp/podman-helpers
-          mkdir -p "$HELPER_DIR"
-          # Network helpers + monitor resolve via containers.conf below.
-          # OCI runtimes resolve via $PATH (not the helper dir): link the
-          # bundle's pair into /usr/local/bin (jobs run as root).
-          ln -sf "${STATIC_ROOT}/crun" /usr/local/bin/crun
-          ln -sf "${STATIC_ROOT}/runc" /usr/local/bin/runc
-          ln -sf "$(mise where github:containers/conmon-rs@1.2.1)/conmonrs.amd64" "${HELPER_DIR}/conmon"
-          ln -sf "$(mise where github:containers/netavark@2.1.0)/netavark" "${HELPER_DIR}/netavark"
-          ln -sf "$(mise where github:containers/aardvark-dns@2.1.0)/aardvark-dns" "${HELPER_DIR}/aardvark-dns"
-          ln -sf "$(mise where github:containers/fuse-overlayfs@1.18)/fuse-overlayfs" "${HELPER_DIR}/fuse-overlayfs"
-          # attempt-16 RED cause: rootless-in-job buildah mounts kernel
-          # overlay with userxattr for the build context and the node
-          # kernel answers EINVAL ("invalid argument"); vfs storage does
-          # NOT avoid that mount. fuse-overlayfs in the helper dir gives
-          # podman the FUSE fallback (no kernel userxattr needed).
-          printf '[engine]\nhelper_binaries_dir=["%s"]\nconmon_path=["%s/conmon"]\n' "$HELPER_DIR" "$HELPER_DIR" > /tmp/containers-ci.conf
-          # Explicit storage conf: mount_program is a DOCUMENTED knob
-          # (containers-storage.conf) — unlike the automatic fallback the
-          # context-overlay path lacks (buildah #6890). If this buildah
-          # honors explicit config here, FUSE carries the context mount.
-          printf '[storage]\ndriver="vfs"\n[storage.options]\nmount_program="%s/fuse-overlayfs"\n' "$HELPER_DIR" > /tmp/storage-ci.conf
-          # run-375 verdict: IDENTICAL EINVAL with explicit mount_program —
-          # the context-overlay path ignores storage config entirely.
-          # Discriminator trial: copy the context to tmpfs and build from
-          # there. If the kernel only refuses overlay-OVER-overlay (lowerdir
-          # on the workspace volume), tmpfs-lowerdir mounts fine. If EINVAL
-          # persists, the node kernel lacks userxattr and the wall is
-          # node-level (operator escalation, out of this ODD).
-          BUILD_CTX=/dev/shm/ps-build
-          rm -rf "$BUILD_CTX" && cp -a src/portfolio-site "$BUILD_CTX"
+          STATIC_PODMAN="$(mise where github:mgoltzsche/podman-static@5.5.2)/usr/local/bin/podman"
           printf '{"default":[{"type":"insecureAcceptAnything"}]}' > /tmp/policy-ci.json
-          # Static bundle ships no containers policy: trust here is via
-          # digest-pinned bases (Containerfile), not sigstore — permissive
-          # policy file + explicit flag (run-381 verdict).
-          CONTAINERS_CONF=/tmp/containers-ci.conf CONTAINERS_STORAGE_CONF=/tmp/storage-ci.conf "$STATIC_PODMAN" --storage-driver vfs build --signature-policy /tmp/policy-ci.json --network none --format oci \
-            -t "portfolio-site:pr-$(git rev-parse --short HEAD)" \
-            "$BUILD_CTX"
+          SWS_IMAGE="ghcr.io/static-web-server/static-web-server:2@sha256:94618e3d17802265a21926217e6f9e7832b311b6fbf5933684001739fafed06a"
+          "$STATIC_PODMAN" --storage-driver vfs pull --signature-policy /tmp/policy-ci.json "$SWS_IMAGE"
+          "$STATIC_PODMAN" --storage-driver vfs create --name pkgsite "$SWS_IMAGE"
+          "$STATIC_PODMAN" --storage-driver vfs cp /tmp/zola-public/. pkgsite:/public/
+          "$STATIC_PODMAN" --storage-driver vfs commit --format oci \
+            --change 'USER 65532:65532' --change 'ENV SERVER_PORT=8080' --change 'EXPOSE 8080' \
+            -t "portfolio-site:pr-$(git rev-parse --short HEAD)" pkgsite
+          "$STATIC_PODMAN" --storage-driver vfs rm pkgsite
+          "$STATIC_PODMAN" --storage-driver vfs images portfolio-site --format '{{.Repository}}:{{.Tag}} {{.Digest}}'

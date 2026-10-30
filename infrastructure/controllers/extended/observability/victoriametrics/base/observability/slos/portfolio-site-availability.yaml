@@ -1,0 +1,41 @@
+# Portfolio-site availability SLO (Sloth spec, prometheus/v1).
+#
+# SSOT for the generated VMRule at
+# infrastructure/controllers/extended/observability/victoriametrics/base/observability/rules/slo-portfolio-site.yaml.
+# Regenerate with ./scripts/slo-generate.sh (drift check: ./scripts/slo-generate.sh --check).
+# ODD: odd/tasks/slo-portfolio-availability.md (T2), specs S1/S3.
+#
+# SLI rationale (S1): blackbox `probe_success` samples are 1 (2xx) or 0, so
+# `avg_over_time` over a window is the success ratio and `1 -` that is the
+# error ratio Sloth expects from a raw error_ratio_query.
+version: "prometheus/v1"
+service: portfolio-site
+slos:
+  - name: availability
+    description: "Web availability of portfolio-site measured with blackbox probe_success (30d window, 99.5% objective)."
+    objective: 99.5
+    sli:
+      raw:
+        error_ratio_query: 1 - avg_over_time(probe_success{job="blackbox-global-http-2xx", instance=~".*portfolio.*"}[{{.window}}])
+    alerting:
+      name: PortfolioSiteAvailability
+      labels:
+        category: availability
+      annotations:
+        summary: "Portfolio site availability burn rate is too fast."
+      page_alert:
+        labels:
+          severity: critical
+      ticket_alert:
+        labels:
+          severity: warning
+    plugins:
+      chain:
+        # S3: MetricsQL validation FIRST, replacing (not adding to) the
+        # default PromQL validator, so invalid VictoriaMetrics queries fail
+        # generation instead of shipping silent no-data alerts.
+        - id: sloth.dev/contrib/validate_victoria_metrics/v1
+          overridePrevious: true
+        - id: sloth.dev/core/sli_rules/v1
+        - id: sloth.dev/core/metadata_rules/v1
+        - id: sloth.dev/core/alert_rules/v1

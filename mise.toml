@@ -43,6 +43,10 @@ oras = "1.3.4"
 # K3D disposable validation loop (T3.2 `k3d:up` consumes; k3s image pinned to prod anecdotal v1.34.5-k3s1):
 # k3s image pin (documented only; --image flag lives in T3.2 up task): rancher/k3s:v1.34.5-k3s1
 k3d = "5.9.0"
+# SLO generation (odd/tasks/slo-portfolio-availability.md T2/T3): CLI generator only,
+# never the controller. Pinned to the release that ships the contrib
+# validate_victoria_metrics plugin (>= v0.13.0).
+"github:slok/sloth" = "0.16.0"
 # Podman-first bridge for T3.2 (do not export globally):
 # DOCKER_HOST=unix://$XDG_RUNTIME_DIR/podman/podman.sock
 # client only — engine is host podman.sock (forgejo-runner hostPath), never the daemon

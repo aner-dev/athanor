@@ -25,6 +25,9 @@ resources:
   - rules/platform-substrate-rule.yaml
   - rules/synthetic-probe-rule.yaml
   - rules/plane-coverage-rule.yaml
+  # ODD slo-portfolio-availability T2/T3: Sloth-generated SLO VMRule (see slos/README.md).
+  # S4: vmalert discovers this file via the athanor.io/rule label the generator stamps.
+  - rules/slo-portfolio-site.yaml
   # ADR-092 §4: the always-firing watchdog. Its ABSENCE is the signal.
   - rules/heartbeat-watchdog-rule.yaml
 

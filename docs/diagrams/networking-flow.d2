@@ -1,0 +1,23 @@
+# L2 -> LB -> Envoy -> HTTPRoute -> backend (S6-1)
+# Publishable: no IPs, no hostnames, no versions. See homelab-networking.md.
+
+direction: right
+
+client: Client {
+  shape: person
+}
+lan: LAN\ L2\ segment
+pool: L2-announced\nLB pool {
+  shape: cylinder
+}
+lbsvc: Gateway\nLoadBalancer\nService
+envoy: cilium-envoy\n(Gateway fleet)
+route: HTTPRoute\n(host + path match)
+backend: Backend\nPods
+
+client -> lan: frames
+lan -> pool: L2 announce
+pool -> lbsvc: VIP serve
+lbsvc -> envoy: redirect port
+envoy -> route: terminate TLS\nmatch host/path
+route -> backend: forward\nidentity-checked

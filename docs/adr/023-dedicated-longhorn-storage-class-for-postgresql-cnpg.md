@@ -1,7 +1,7 @@
 # ADR-023: Dedicated Longhorn Storage Class for PostgreSQL (CNPG)
 
 ## Status
-Superseded by ADR-103 (partial — class governance half only; performance rationale survives)
+Superseded by ADR-104 (partial — class governance half only; performance rationale survives)
 
 ## Context
 By default, the `athanor` homelab cluster shares a global `longhorn` storage class. While a multi-replica, distributed storage profile works well for generic, stateless, or simple stateful workloads, it introduces significant technical issues when paired with an advanced database engine like CloudNativePG (CNPG). 

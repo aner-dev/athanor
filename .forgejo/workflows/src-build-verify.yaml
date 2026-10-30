@@ -109,6 +109,10 @@ jobs:
           # node-level (operator escalation, out of this ODD).
           BUILD_CTX=/dev/shm/ps-build
           rm -rf "$BUILD_CTX" && cp -a src/portfolio-site "$BUILD_CTX"
-          CONTAINERS_CONF=/tmp/containers-ci.conf CONTAINERS_STORAGE_CONF=/tmp/storage-ci.conf "$STATIC_PODMAN" --storage-driver vfs build --network host --isolation chroot --format oci \
+          printf '{"default":[{"type":"insecureAcceptAnything"}]}' > /tmp/policy-ci.json
+          # Static bundle ships no containers policy: trust here is via
+          # digest-pinned bases (Containerfile), not sigstore — permissive
+          # policy file + explicit flag (run-381 verdict).
+          CONTAINERS_CONF=/tmp/containers-ci.conf CONTAINERS_STORAGE_CONF=/tmp/storage-ci.conf "$STATIC_PODMAN" --storage-driver vfs build --signature-policy /tmp/policy-ci.json --network host --isolation chroot --format oci \
             -t "portfolio-site:pr-$(git rev-parse --short HEAD)" \
             "$BUILD_CTX"

@@ -76,3 +76,4 @@ One file per surprise. Small, dated, searchable. If it grows into a decision, it
 - 2026-10-28-blocky-ha-for-ci-consumer.md
 - 2026-10-30-trickster-rejected-no-roi.md
 - 2026-10-29-ci-fetch-race-aardvark-upstream-override.md
+- 2026-10-30-ssa-null-cannot-delete-unowned-defaulted-fields.md

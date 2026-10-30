@@ -9,6 +9,11 @@ on:
   pull_request:
     paths:
       - "src/portfolio-site/**"
+  push:
+    branches:
+      - main
+    paths:
+      - "src/portfolio-site/**"
   workflow_dispatch: {}
 
 # Least privilege: read-only; this job verifies, never publishes.
@@ -24,6 +29,7 @@ env:
 jobs:
   build-verify:
     name: portfolio-site build (SIGNAL)
+    if: github.event_name != 'push' # PR sync + manual dispatch only; merge-push job owns main
     runs-on: debian-slim
     timeout-minutes: 15
     # SIGNAL, not GATE: a red build must never block the PR until the trial
@@ -133,3 +139,77 @@ jobs:
             --change 'ENTRYPOINT ["/static-web-server"]' \
             /tmp/rootfs.tar "portfolio-site:pr-$(git rev-parse --short HEAD)"
           "$STATIC_PODMAN" --storage-driver vfs images portfolio-site --format '{{.Repository}}:{{.Tag}} {{.Digest}}'
+
+  # T2 — merge push. Runs ONLY on main (guard below). Mirrors the SIGNAL
+  # assembly, then logs in and pushes short-SHA + latest in OCI format.
+  # Fail-closed: login happens FIRST — missing REGISTRY_* secrets fail the
+  # job before any push, so a broken build provably leaves the registry
+  # (and the pin) untouched. Secrets are operator-created Actions secrets
+  # (ci-oci-publish PAT, write:package); values never appear here.
+  merge-push:
+    name: portfolio-site push (merge)
+    if: github.event_name == 'push'
+    runs-on: debian-slim
+    timeout-minutes: 15
+    env:
+      ATHANOR_CI_GATE: "1"
+      REGISTRY_USER: ${{ secrets.REGISTRY_USER }}
+      REGISTRY_TOKEN: ${{ secrets.REGISTRY_TOKEN }}
+    steps:
+      - name: Checkout
+        uses: forgejo_admin/athanor/.forgejo/actions/checkout@main # vendored v4.4.0 (11d5960a...)
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Checkout (retry on infra flake)
+        if: failure()
+        uses: forgejo_admin/athanor/.forgejo/actions/checkout@main # vendored v4.4.0 (11d5960a...)
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Setup mise toolchain
+        run: |
+          export ATHANOR_CI_GATE=1
+          mise trust
+          mise install --locked github:mgoltzsche/podman-static zola aqua:static-web-server/static-web-server github:containers/conmon-rs github:containers/netavark github:containers/aardvark-dns
+
+      - name: zola build (content)
+        run: |
+          export ATHANOR_CI_GATE=1
+          cd src/portfolio-site
+          mise exec -- zola build --output-dir /tmp/zola-public
+
+      - name: podman assemble + push
+        run: |
+          export ATHANOR_CI_GATE=1
+          STATIC_PODMAN="$(mise where github:mgoltzsche/podman-static@5.5.2)/usr/local/bin/podman"
+          STATIC_ROOT="$(mise where github:mgoltzsche/podman-static@5.5.2)/usr/local/bin"
+          ln -sf "${STATIC_ROOT}/crun" /usr/local/bin/crun
+          ln -sf "${STATIC_ROOT}/runc" /usr/local/bin/runc
+          HELPER_DIR=/tmp/podman-helpers && mkdir -p "$HELPER_DIR"
+          ln -sf "$(mise where github:containers/conmon-rs@1.2.1)/conmonrs.amd64" "${HELPER_DIR}/conmon"
+          ln -sf "$(mise where github:containers/netavark@2.1.0)/netavark" "${HELPER_DIR}/netavark"
+          ln -sf "$(mise where github:containers/aardvark-dns@2.1.0)/aardvark-dns" "${HELPER_DIR}/aardvark-dns"
+          printf '[engine]\nhelper_binaries_dir=["%s"]\nconmon_path=["%s/conmon"]\n' "$HELPER_DIR" "$HELPER_DIR" > /tmp/containers-ci.conf
+          export CONTAINERS_CONF=/tmp/containers-ci.conf
+          mkdir -p /etc/containers
+          printf '{"default":[{"type":"insecureAcceptAnything"}]}' > /etc/containers/policy.json
+          # Login FIRST (fail-closed): no push without registry auth.
+          echo "${REGISTRY_TOKEN}" | "$STATIC_PODMAN" --storage-driver vfs login \
+            --username "${REGISTRY_USER}" --password-stdin registry.athanor.local
+          IMGROOT=/tmp/imgroot && rm -rf "$IMGROOT" && mkdir -p "$IMGROOT/public"
+          SWS_BIN="$(find "$(mise where aqua:static-web-server/static-web-server@2.44.1)" -name static-web-server -type f | head -n 1)"
+          cp "$SWS_BIN" "$IMGROOT/static-web-server" && chmod 755 "$IMGROOT/static-web-server"
+          cp -a /tmp/zola-public/. "$IMGROOT/public/"
+          tar -C "$IMGROOT" -cf /tmp/rootfs.tar .
+          IMG=registry.athanor.local/athanor/portfolio-site
+          SHA=$(git rev-parse --short HEAD)
+          "$STATIC_PODMAN" --storage-driver vfs import \
+            --change 'USER 65532:65532' --change 'ENV SERVER_PORT=8080' --change 'EXPOSE 8080' \
+            --change 'ENTRYPOINT ["/static-web-server"]' \
+            /tmp/rootfs.tar "$IMG:$SHA"
+          "$STATIC_PODMAN" --storage-driver vfs tag "$IMG:$SHA" "$IMG:latest"
+          "$STATIC_PODMAN" --storage-driver vfs push --format oci "$IMG:$SHA"
+          "$STATIC_PODMAN" --storage-driver vfs push --format oci "$IMG:latest"

@@ -17,5 +17,7 @@ spec:
             type: PathPrefix
             value: /
       backendRefs:
-        - name: grafana
+        # Service name is the chart fullname (grafana-grafana), not the
+        # release short name — T6 live: BackendNotFound 500 since 71594171.
+        - name: grafana-grafana
           port: 80

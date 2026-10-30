@@ -55,9 +55,15 @@ spec:
     # PVC path, Longhorn copies PVC labels onto the Volume). lookupVolumeName
     # stays at its default (true) so upgrades keep binding the same PV.
     # Deployment + RWO single replica → Recreate (RollingUpdate surge would
-    # deadlock on the RWO attach).
+    # deadlock on the RWO attach). `rollingUpdate: null` is load-bearing:
+    # the chart renders strategy via toYaml with no rollingUpdate stanza,
+    # but the pre-merge release applied RollingUpdate — Flux upgrades via
+    # server-side apply, which retains the stale rollingUpdate field, and
+    # type=Recreate + rollingUpdate is rejected (T6 live: Stalled 2026-10-30).
+    # Explicit null is the SSA deletion directive.
     deploymentStrategy:
       type: Recreate
+      rollingUpdate: null
     persistence:
       enabled: true
       type: pvc
@@ -101,7 +107,9 @@ spec:
             access: proxy
             isDefault: false
             editable: false
-            url: http://victorialogs-victoria-logs-single-server.victorialogs.svc.cluster.local:9428
+            # Live Service is the helm fullname with doubled prefix
+            # (T6 live 2026-10-30: single-prefix name NXDOMAIN).
+            url: http://victorialogs-victorialogs-victoria-logs-single-server.victorialogs.svc.cluster.local:9428
           # T4 (traces leg, S3): VictoriaTraces primary via the documented
           # Jaeger Query Service path (/select/jaeger serves /api/* —
           # docs.victoriametrics.com/victoriatraces/querying, verified

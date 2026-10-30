@@ -36,4 +36,4 @@ green):
 # Merge notes
 
 - Squash message follows Conventional Commits; branch slug SHOULD match scope; no `Co-Authored-By`.
-- In CLI, fill this full template and pass via `tea pr create --description-file <file>` (short `-d` loses the template; the web UI autocompletes it only from `main`).
+- In CLI, fill this full template and pass via `gt pr create --body-file <file>` (short `-b` loses the template; the web UI autocompletes it only from `main`).

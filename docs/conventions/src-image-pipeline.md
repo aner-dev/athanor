@@ -78,7 +78,11 @@ the local-build contract — see the CI/local split below.
    file in the app `kustomization.yaml`. The consumer MUST declare
    `imagePullSecrets` (precedent: `helm-release.yaml:94-95`
    `defaultPodOptions.imagePullSecrets: [portfolio-site-secrets]`) — without
-   it the pod cannot pull from the private registry.
+   it the pod cannot pull from the private registry. Trust (no CA handling):
+   label the app namespace `trust.athanor.io/root-ca: "true"` and keep the
+   trio's `certSecretRef: athanor-homelab-root-ca-bundle` line — trust-manager
+   (ADR-070) delivers and rotates the CA secret; never hand-copy CA material
+   into an app namespace.
 3. Extend the workflow: `src/<app>/**` in both path filters; mirror the
    assembly steps with the app's native build.
 4. Confirm `REGISTRY_USER`/`TOKEN` resolve (job fails closed at login if not).

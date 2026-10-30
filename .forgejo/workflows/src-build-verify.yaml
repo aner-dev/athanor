@@ -9,6 +9,7 @@ on:
   pull_request:
     paths:
       - "src/portfolio-site/**"
+  workflow_dispatch: {}
 
 # Least privilege: read-only; this job verifies, never publishes.
 permissions:

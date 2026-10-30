@@ -114,6 +114,11 @@ jobs:
           ln -sf "$(mise where github:containers/aardvark-dns@2.1.0)/aardvark-dns" "${HELPER_DIR}/aardvark-dns"
           printf '[engine]\nhelper_binaries_dir=["%s"]\nconmon_path=["%s/conmon"]\n' "$HELPER_DIR" "$HELPER_DIR" > /tmp/containers-ci.conf
           export CONTAINERS_CONF=/tmp/containers-ci.conf
+          # run-403 verdict: `podman import` ALSO reads policy (any store
+          # write does) — and it has no --signature-policy flag path we
+          # use, so write the permissive policy to a DEFAULT lookup path.
+          mkdir -p /etc/containers
+          printf '{"default":[{"type":"insecureAcceptAnything"}]}' > /etc/containers/policy.json
           printf '{"default":[{"type":"insecureAcceptAnything"}]}' > /tmp/policy-ci.json
           # Assemble the rootfs tarball: s-s binary (mise, root-owned) +
           # built site. `podman import` unpacks root-owned files only —

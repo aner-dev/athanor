@@ -10,7 +10,7 @@ spec:
       sectionName: websecure
 
   hostnames:
-    - "grafana.homelab.local"
+    - "grafana.athanor.local"
   rules:
     - matches:
         - path:

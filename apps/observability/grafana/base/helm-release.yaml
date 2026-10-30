@@ -668,6 +668,15 @@ spec:
             }
 
     grafana.ini:
+      # Server identity for the internal Gateway route (S6/S7):
+      # `domain` is the host Grafana expects (cookie scope, CSRF origin)
+      # and `root_url` is the externally reachable URL so redirects,
+      # absolute links and screenshot URLs render correctly behind the
+      # internal-gateway websecure listener. Both from SSOT
+      # `docs/conventions/dns-subdomains.md` (`*.athanor.local`).
+      server:
+        domain: grafana.athanor.local
+        root_url: https://grafana.athanor.local
       analytics:
         check_for_updates: false
       log:

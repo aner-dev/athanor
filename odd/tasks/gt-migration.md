@@ -42,24 +42,35 @@ PR contra `forgejo` salvo que el diff supere ~400 líneas.
 
 - [x] T0 — Probe + `gitea/cli#53` + este documento (padre, inline). Evidencia:
     commit del doc en la rama. Route: inline (read-only + 1 write).
-- [ ] T1 — Wrapper `scripts/gt-forgejo.sh` + `scripts/gt-check-scopes.sh`
+- [x] T1 — Wrapper `scripts/gt-forgejo.sh` + `scripts/gt-check-scopes.sh`
     (o equivalente) + `tests/scripts/test-gt-forgejo-wrapper.sh`. Debe cubrir
     `issue/pr/labels/release/api/package` + fail-fast de scopes + `doctor`.
-    Route: worker. Commit: work-unit con tests.
-- [ ] T2 — Skills: `tea-core`/`tea-pr-workflow` → `gt` (flags `--host/--user`,
+    Route: worker. Commit: `017173bf` (suite 22/22 verificada por el padre).
+- [x] T2 — Skills: `tea-core`/`tea-pr-workflow` → `gt` (flags `--host/--user`,
     `--repo/-R`, `--no-input/--json/--jq`, campo `tag` no `tag_name`),
     más refs en `worktrunk-tea-flow`, `forgejo-ci-self-healing`,
-    `forgejo-registry`. Route: worker. Commit con T1 o separado si >400 líneas.
-- [ ] T3 — Docs: `docs/guides/tea-agent-skills.md`,
+    `forgejo-registry`. Route: worker con T1 (misma unidad: docs + skills del mismo comportamiento).
+- [x] T3 — Docs: `docs/guides/tea-agent-skills.md`,
     `docs/conventions/forgejo-pr-body.md`, `forgejo-token-lifecycle.md`,
     `gateway-49297-world-workaround.md`, `ci-runner-images.md`, AGENTS.md S11.
     Route: worker con T2 (misma unidad: docs + skills del mismo comportamiento).
+    Commit: `5d8f340f` (incluye fix del padre: 2 refs `tea` operativas en AGENTS.md → `gt`).
 - [ ] T4 — Pin `gt` en `mise.toml` + runbook de re-verificación
     (versión, `auth status`, cobertura de comandos, `tea:check-scopes`
     análogo). Reutilizar `/tmp/gt-probe/gt` 0.2.0 para testear. Route: worker.
-- [ ] T5 — Cierre: suite nueva + existente en verde, probe vivo read-only
+    Estado: pin + `gt:check-scopes` en rama (commit pendiente); `mise install`
+    OK (`gt version 0.2.0` vía shim), lock modificado. `mise install --locked`
+    falla por `aqua:cilium/hubble@latest` — preexistente (idéntico en base,
+    ajeno a este diff).
+- [x] T5 — Cierre: suite nueva + existente en verde, probe vivo read-only
     contra Forgejo, `check-base-integrity.sh --base forgejo/main --all`,
-    `Risk:` por item. Route: worker, veredicto por S#.
+    `Risk:` por item. Route: worker, veredicto por S#. Estado: padre verificó
+    suite gt 22/22 + shellcheck + doctor + base-integrity PASS; tea-suite 28/8
+    idéntico en worktree descartable de forgejo/main (preexistente probado: la
+    suite espera el login `local` retirado, el wrapper inyecta `athanor`).
+    `Risk:` ningún item high-risk (sin secretos leídos/impresos, sin mutación
+    viva, sin writes fuera de superficie); el `mise install --locked` rojo es
+    preexistente (`aqua:cilium/hubble@latest` ajeno al diff).
 
 ## Log
 
@@ -77,3 +88,7 @@ PR contra `forgejo` salvo que el diff supere ~400 líneas.
 - L4 (2026-10-30): quirk `mise.toml` L96 — override de `XDG_CONFIG_HOME`
   rompe el template del age-key salvo `ATHANOR_CI_GATE=1` (sentinel
   documentado, no bug).
+- L5 (2026-10-30, padre): T1 suite/shellcheck/doctor/base-integrity
+  verificados inline; 2 refs `tea` operativas en AGENTS.md 84/87 → `gt`;
+  commits `017173bf` (T1) + `5d8f340f` (T2+T3). Delivery: single-PR
+  (`ask-once` del doc; ~440 líneas + lock, bajo el presupuesto).

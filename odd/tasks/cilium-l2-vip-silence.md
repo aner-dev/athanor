@@ -23,9 +23,14 @@ Research-first slice: no fix is pre-decided.
 
 ## Tasks
 
-- [ ] T1 — Collect laptop vantage verdict (BLOCKED: `arping -c 3` ×5 VIPs,
-  `nslookup forgejo.athanor.local .242`, `ssh -p 2222 git@.243`,
-  `ping -c2 .240`). Owner: human. Unblocks T2 interpretation.
+- [x] T1 — Laptop vantage verdict CLOSED (`.98/24`, 2026-10-30): `arping -c 3`
+  5/5 ANSWER, unicast replies from single MAC `D8:43:AE:6E:7E:95` (3–14ms);
+  `nslookup ... .242` OK (→ `.241`); `ssh -p 2222` L4 OK (`Permission denied
+  (publickey)`, expected); `ping .240` 100% loss with `Redirect Host` +
+  `Destination Host Unreachable` sourced from unknown `.239`. Owner: human.
+  Refines the problem: ARP replies EXIST on the wire (external vantage hears
+  them) while the node-local prober hears nothing; plus an L3 anomaly
+  (`.239` redirect) and a MAC to identify (node eth0? Cilium? third actor?).
 - [ ] T2 — Bounded research (delegated-direct, read-only): live BPF/LB-IPAM
   state (`cilium-dbg` LB map, L2 announcement lease objects, agent
   `enable-l2-announcements`/devices config, kube-proxy-replacement mode) +
@@ -46,3 +51,16 @@ Research-first slice: no fix is pre-decided.
 - L3 — Doc relocated to slice branch `fix/cilium-l2-vip-silence` as first
   commit; execution continues in a fresh session (resume via `mem_context` →
   `mem_search` → task file).
+- L4 — T1 partial (laptop `.98/24`, 2026-10-30): `nslookup ... .242` OK
+  (→ `.241`); `ssh -p 2222` L4 OK (`Permission denied (publickey)`, expected);
+  `ping .240` 100% loss with `Redirect Host (New nexthop: .240)` +
+  `Destination Host Unreachable` sourced from unknown `.239`; `arping`
+  produced NO data (zsh autocorrected to `_arping`, binary likely absent on
+  Debian slim — retry pending). Read: not node-specific (laptop also fails
+  L3 to `.240`) while `.242` serves L7 → per-VIP state divergence, input to T2.
+- L5 — T1 retry COMPLETE: all 5 VIPs answer ARP from laptop (unicast,
+  `D8:43:AE:6E:7E:95`, 3/3 each). Verdict: node-vantage silence with
+  wire-audible replies + `.239` L3 anomaly. T2 research brief updated:
+  (a) identify reply MAC vs node eth0 / Cilium BPF, (b) identify `.239`
+  (redirect source; node `ip neigh` had it INCOMPLETE → not the node itself),
+  (c) explain pod-vantage deafness vs external audibility.

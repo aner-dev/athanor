@@ -97,3 +97,7 @@ Research-first slice: no fix is pre-decided.
   fail-loud `no known service ports`, no silent green. CronJob-green on the
   next scheduled run is the post-merge observation (not blocking).
   Work unit: TCP-first watchdog commit on this branch (script + this doc).
+- L10 — Pushed + PR #208 opened against `main` (No Conflicts; L2 render
+  4/4, kubeconform 43/0/0). Merge on CI-green is the user's call;
+  post-merge verification (CronJob green on next schedule, ESO-style
+  Flux watch) runs after the merge event.

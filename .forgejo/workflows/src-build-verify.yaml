@@ -100,6 +100,15 @@ jobs:
           # context-overlay path lacks (buildah #6890). If this buildah
           # honors explicit config here, FUSE carries the context mount.
           printf '[storage]\ndriver="vfs"\n[storage.options]\nmount_program="%s/fuse-overlayfs"\n' "$HELPER_DIR" > /tmp/storage-ci.conf
+          # run-375 verdict: IDENTICAL EINVAL with explicit mount_program —
+          # the context-overlay path ignores storage config entirely.
+          # Discriminator trial: copy the context to tmpfs and build from
+          # there. If the kernel only refuses overlay-OVER-overlay (lowerdir
+          # on the workspace volume), tmpfs-lowerdir mounts fine. If EINVAL
+          # persists, the node kernel lacks userxattr and the wall is
+          # node-level (operator escalation, out of this ODD).
+          BUILD_CTX=/dev/shm/ps-build
+          rm -rf "$BUILD_CTX" && cp -a src/portfolio-site "$BUILD_CTX"
           CONTAINERS_CONF=/tmp/containers-ci.conf CONTAINERS_STORAGE_CONF=/tmp/storage-ci.conf "$STATIC_PODMAN" --storage-driver vfs build --network host --isolation chroot --format oci \
             -t "portfolio-site:pr-$(git rev-parse --short HEAD)" \
-            src/portfolio-site
+            "$BUILD_CTX"

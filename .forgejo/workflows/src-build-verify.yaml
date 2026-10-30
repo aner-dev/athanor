@@ -89,6 +89,11 @@ jobs:
         run: |
           export ATHANOR_CI_GATE=1
           STATIC_PODMAN="$(mise where github:mgoltzsche/podman-static@5.5.2)/usr/local/bin/podman"
+          STATIC_ROOT="$(mise where github:mgoltzsche/podman-static@5.5.2)/usr/local/bin"
+          # run-389 verdict: `create` also validates the OCI runtime binary
+          # (never executes it) — restore crun+runc symlinks (jobs run as root).
+          ln -sf "${STATIC_ROOT}/crun" /usr/local/bin/crun
+          ln -sf "${STATIC_ROOT}/runc" /usr/local/bin/runc
           # run-388 verdict: even `create` validates conmon — restore the
           # monitor symlink + containers.conf (no runtimes/network needed).
           HELPER_DIR=/tmp/podman-helpers && mkdir -p "$HELPER_DIR"

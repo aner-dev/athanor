@@ -1,0 +1,63 @@
+# apps/portfolio-site/base/image-automation.yaml
+#
+# ODD src-image-pipeline T2 — ImageRepository/Policy/Automation trio (portfolio
+# instance). The standard doc (T3) generalizes this per app.
+#
+# Design (decisions, 2026-10-30):
+# - Tags are short-SHA + `latest` (S3c); semver does not apply. The policy
+#   watches ONLY `latest` (filterTags, no extract) with alphabetical order —
+#   single candidate, always the freshest push — and digestReflectionPolicy:
+#   Always so the automation pins the exact digest it saw.
+# - Push goes straight to main (no push.branch): single-user lane, S3c. The
+#   automation reuses the flux-system GitRepository credentials (SSH key via
+#   OpenTofu managed_resources); write access is verified at T2 acceptance.
+# - Secret: portfolio-site-secrets (ESO dockerconfigjson for
+#   registry.athanor.local, same namespace) — no new credentials.
+# - Until the first T2 push creates :latest, the policy elects nothing and
+#   the automation no-ops: landing these manifests changes zero live behavior.
+
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImageRepository
+metadata:
+  name: portfolio-site
+  namespace: portfolio-site
+spec:
+  image: registry.athanor.local/athanor/portfolio-site
+  interval: 5m
+  secretRef:
+    name: portfolio-site-secrets
+---
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImagePolicy
+metadata:
+  name: portfolio-site
+  namespace: portfolio-site
+spec:
+  imageRepositoryRef:
+    name: portfolio-site
+  filterTags:
+    pattern: "^latest$"
+  policy:
+    alphabetical:
+      order: asc
+  digestReflectionPolicy: Always
+---
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImageUpdateAutomation
+metadata:
+  name: portfolio-site
+  namespace: portfolio-site
+spec:
+  interval: 5m
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+    namespace: flux-system
+  git:
+    commit:
+      author:
+        name: flux-bot
+        email: flux@example.com
+  update:
+    path: ./apps/portfolio-site/base
+    strategy: Setters

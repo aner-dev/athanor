@@ -12,17 +12,6 @@ checksum = "sha256:19d4525fb0d80ff50bd3252d3fa47ee1265a331fe4c39249ac65347e527e1
 url = "https://github.com/nektos/act/releases/download/v0.2.84/act_Linux_x86_64.tar.gz"
 url_api = "https://api.github.com/repos/nektos/act/releases/assets/335066655"
 
-[[tools.age]]
-version = "1.3.2"
-backend = "aqua:FiloSottile/age"
-specifiers = ["1.3.2"]
-
-[tools.age."platforms.linux-x64"]
-checksum = "sha256:cbe24006683f8eb669266162894b9a522a1af52f2665fbc63a4bb032ed26ac10"
-url = "https://github.com/FiloSottile/age/releases/download/v1.3.2/age-v1.3.2-linux-amd64.tar.gz"
-url_api = "https://api.github.com/repos/FiloSottile/age/releases/assets/535541903"
-provenance = "github-attestations"
-
 [[tools."aqua:BurntSushi/ripgrep"]]
 version = "15.1.0"
 backend = "aqua:BurntSushi/ripgrep"
@@ -90,6 +79,12 @@ version = "2.102.0"
 backend = "aqua:cli/cli"
 specifiers = ["2.102.0"]
 
+[tools."aqua:cli/cli"."platforms.linux-x64"]
+checksum = "sha256:bb766f710eef8ede859c18578c72c327597cd4c8a85b06001b1f3843c6019386"
+url = "https://github.com/cli/cli/releases/download/v2.102.0/gh_2.102.0_linux_amd64.tar.gz"
+url_api = "https://api.github.com/repos/cli/cli/releases/assets/599854672"
+provenance = "github-attestations"
+
 [[tools."aqua:d2lang/d2"]]
 version = "0.9.0"
 backend = "aqua:d2lang/d2"
@@ -154,6 +149,24 @@ provenance = "github-attestations"
 version = "2.7.1"
 backend = "aqua:openbao/openbao/bao"
 specifiers = ["2.7.1"]
+
+[tools."aqua:openbao/openbao/bao"."platforms.linux-x64"]
+checksum = "sha256:0e2f1ce10d124e03112b50dd2fbec6b78003783253bc3a91587938f39d1e2243"
+url = "https://github.com/openbao/openbao/releases/download/v2.7.1/openbao_2.7.1_linux_amd64.tar.gz"
+url_api = "https://api.github.com/repos/openbao/openbao/releases/assets/603349367"
+provenance = "cosign"
+
+[[tools."aqua:static-web-server/static-web-server"]]
+version = "2.44.1"
+backend = "aqua:static-web-server/static-web-server"
+specifiers = ["2.44.1"]
+
+[tools."aqua:static-web-server/static-web-server"."platforms.linux-x64"]
+checksum = "sha256:a71fb43143d0964f82417178fa56d8f6ee4b33f49ddde4b2263d97404fdfbbc4"
+checksum_source = "mise-versions"
+url = "https://github.com/static-web-server/static-web-server/releases/download/v2.44.1/static-web-server-v2.44.1-x86_64-unknown-linux-gnu.tar.gz"
+url_api = "https://api.github.com/repos/static-web-server/static-web-server/releases/assets/619716141"
+
 [[tools."aqua:str4d/rage"]]
 version = "0.12.1"
 backend = "aqua:str4d/rage"
@@ -236,6 +249,7 @@ backend = "forgejo:forgejo-contrib/forgejo-cli"
 specifiers = ["0.6.0"]
 
 [tools."forgejo:forgejo-contrib/forgejo-cli"."platforms.linux-x64"]
+checksum = "sha256:ea559da5449b6dd7e0dd9f7ea51c906b575696f782edd606b52adcf773602742"
 url = "https://codeberg.org/forgejo-contrib/forgejo-cli/releases/download/v0.6.0/forgejo-cli-x86_64-linux.tar.gz"
 url_api = "https://codeberg.org/attachments/f3ec0b2c-c4b8-4446-9df8-dee3b391fddd"
 
@@ -248,6 +262,50 @@ specifiers = ["1.19.4"]
 checksum = "sha256:c7c37a5f27ed2ae2d5495c6ddbecc61cebbb841508e77af3c131e96f005ed247"
 url = "https://github.com/cilium/hubble/releases/download/v1.19.4/hubble-linux-amd64.tar.gz"
 url_api = "https://api.github.com/repos/cilium/hubble/releases/assets/439544269"
+
+[[tools."github:containers/aardvark-dns"]]
+version = "2.1.0"
+backend = "github:containers/aardvark-dns"
+specifiers = ["2.1.0"]
+
+[tools."github:containers/aardvark-dns"."platforms.linux-x64"]
+checksum = "sha256:a7bc5252ee0e083f3f46d5bb9dc5f0abdbaa31a70a5a19012412dc8055ac2976"
+url = "https://github.com/containers/aardvark-dns/releases/download/v2.1.0/aardvark-dns.gz"
+url_api = "https://api.github.com/repos/containers/aardvark-dns/releases/assets/503987018"
+provenance = "github-attestations"
+
+[[tools."github:containers/conmon-rs"]]
+version = "1.2.1"
+backend = "github:containers/conmon-rs"
+specifiers = ["1.2.1"]
+
+[tools."github:containers/conmon-rs"."platforms.linux-x64"]
+checksum = "sha256:89049506cbf06430e9ee75cd1296575456bbd6d4d9378351a9e8f42ff6228396"
+url = "https://github.com/containers/conmon-rs/releases/download/v1.2.1/conmonrs.amd64"
+url_api = "https://api.github.com/repos/containers/conmon-rs/releases/assets/668557088"
+provenance = "github-attestations"
+
+[[tools."github:containers/fuse-overlayfs"]]
+version = "1.18"
+backend = "github:containers/fuse-overlayfs"
+specifiers = ["1.18"]
+
+[tools."github:containers/fuse-overlayfs"."platforms.linux-x64"]
+checksum = "sha256:56b0ae0aeb8abb308b068af2f137ed8d1bd239f4f27e21672ff0def861eea1e8"
+checksum_source = "mise-versions"
+url = "https://github.com/containers/fuse-overlayfs/releases/download/v1.18/fuse-overlayfs-x86_64"
+url_api = "https://api.github.com/repos/containers/fuse-overlayfs/releases/assets/536842445"
+
+[[tools."github:containers/netavark"]]
+version = "2.1.0"
+backend = "github:containers/netavark"
+specifiers = ["2.1.0"]
+
+[tools."github:containers/netavark"."platforms.linux-x64"]
+checksum = "sha256:39fb540daf7578a793510b27b592b10f17b5d9aa3b07bc5c3f40881f12d590bd"
+url = "https://github.com/containers/netavark/releases/download/v2.1.0/netavark.gz"
+url_api = "https://api.github.com/repos/containers/netavark/releases/assets/503989126"
+provenance = "github-attestations"
 
 [[tools."github:fluxcd/flux-schema"]]
 version = "0.15.0"
@@ -269,6 +327,17 @@ specifiers = ["0.3.2"]
 checksum = "sha256:f6dfd7aa573e46a37a0595ff9139eab8f76eae9af179617a4fcb5d707ecb4fe3"
 url = "https://github.com/home-operations/yayamlls/releases/download/0.3.2/yayamlls_0.3.2_linux_amd64.tar.gz"
 url_api = "https://api.github.com/repos/home-operations/yayamlls/releases/assets/593933781"
+
+[[tools."github:mgoltzsche/podman-static"]]
+version = "5.5.2"
+backend = "github:mgoltzsche/podman-static"
+specifiers = ["5.5.2"]
+
+[tools."github:mgoltzsche/podman-static"."platforms.linux-x64"]
+checksum = "sha256:add16fcc9740fc31c32e59d3de5c9d7a1e76a0338bd02219b3a85f1e99da2f70"
+checksum_source = "mise-versions"
+url = "https://github.com/mgoltzsche/podman-static/releases/download/v5.5.2/podman-linux-amd64.tar.gz"
+url_api = "https://api.github.com/repos/mgoltzsche/podman-static/releases/assets/267292812"
 
 [[tools."github:slok/sloth"]]
 version = "0.16.0"
@@ -345,11 +414,19 @@ url_api = "https://api.github.com/repos/yannh/kubeconform/releases/assets/438612
 [[tools.kubectl]]
 version = "1.35.9"
 backend = "aqua:kubernetes/kubernetes/kubectl"
-specifiers = ["1.35"]
 
 [tools.kubectl."platforms.linux-x64"]
 checksum = "sha256:3cfeaf80be482b435b0aa214aff6e0b2c312ee23c0ff20810c75517b6004c6eb"
 url = "https://dl.k8s.io/v1.35.9/bin/linux/amd64/kubectl"
+
+[[tools.kubectl]]
+version = "1.35.10"
+backend = "aqua:kubernetes/kubernetes/kubectl"
+specifiers = ["1.35"]
+
+[tools.kubectl."platforms.linux-x64"]
+checksum = "sha256:c49a28f1f4efc4d475ed05f47f2ce8e563bf7bef69ed77fe1b924ea6d83b6327"
+url = "https://dl.k8s.io/v1.35.10/bin/linux/amd64/kubectl"
 
 [[tools.kustomize]]
 version = "5.7.0"
@@ -447,6 +524,7 @@ backend = "aqua:tellerops/teller"
 specifiers = ["2.0.7"]
 
 [tools.teller."platforms.linux-x64"]
+checksum = "sha256:3f4d13aeb516f3c330809f0dc22119d7b7bcb757c0c441431734c0746bf9684f"
 url = "https://github.com/tellerops/teller/releases/download/v2.0.7/teller-x86_64-linux.tar.xz"
 url_api = "https://api.github.com/repos/tellerops/teller/releases/assets/168973871"
 
@@ -479,6 +557,7 @@ specifiers = ["0.80.0"]
 checksum = "sha256:532ce3ed5eecb1be274c925b5887f61671e2434a4ca2561b9a8ac9379dbba199"
 url = "https://github.com/max-sixty/worktrunk/releases/download/v0.80.0/worktrunk-x86_64-unknown-linux-musl.tar.xz"
 signer = "sigstore-oidc:https://github.com/max-sixty/worktrunk/.github/workflows/release.yaml"
+repository_ids = { repository = "1078528927" }
 
 [[tools.yamllint]]
 version = "1.38.0"
@@ -505,3 +584,14 @@ specifiers = ["4.52.2"]
 checksum = "sha256:a74bd266990339e0c48a2103534aef692abf99f19390d12c2b0ce6830385c459"
 url = "https://github.com/mikefarah/yq/releases/download/v4.52.2/yq_linux_amd64"
 url_api = "https://api.github.com/repos/mikefarah/yq/releases/assets/348814202"
+
+[[tools.zola]]
+version = "0.23.6"
+backend = "aqua:getzola/zola"
+specifiers = ["0.23.6"]
+
+[tools.zola."platforms.linux-x64"]
+checksum = "sha256:8f5132b3522412d04e395e0b25f6d68613ad272a873e54a2b3ebf664873024a4"
+url = "https://github.com/getzola/zola/releases/download/v0.23.6/zola-v0.23.6-x86_64-unknown-linux-gnu.tar.gz"
+url_api = "https://api.github.com/repos/getzola/zola/releases/assets/560029419"
+provenance = "github-attestations"

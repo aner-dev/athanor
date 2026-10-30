@@ -5,6 +5,7 @@ kind: Kustomization
 resources:
   - namespace.yaml
   - helm-release.yaml
+  - image-automation.yaml
   - externalsecret-registry.yaml
   - externalsecret-tunnel.yaml
   - cloudflared-config.yaml

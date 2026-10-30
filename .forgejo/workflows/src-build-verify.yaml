@@ -89,6 +89,15 @@ jobs:
         run: |
           export ATHANOR_CI_GATE=1
           STATIC_PODMAN="$(mise where github:mgoltzsche/podman-static@5.5.2)/usr/local/bin/podman"
+          # run-394 verdict: pull unpacks a 1000-owned layer but the job's
+          # static podman has only a single-UID map ("Using rootless single
+          # mapping" warning) — lchown(1000) EINVAL. Trial: grant root a
+          # subordinate range (the error's own suggestion). If the nested
+          # userns cannot subdivide (parent map too narrow), same error
+          # persists and the fallback is a mise-provided s-s binary + import
+          # (no foreign-owned layers at all).
+          echo "root:100000:65536" >> /etc/subuid
+          echo "root:100000:65536" >> /etc/subgid
           STATIC_ROOT="$(mise where github:mgoltzsche/podman-static@5.5.2)/usr/local/bin"
           # run-389 verdict: `create` also validates the OCI runtime binary
           # (never executes it) — restore crun+runc symlinks (jobs run as root).

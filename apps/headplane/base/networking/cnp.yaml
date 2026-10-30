@@ -9,13 +9,13 @@ spec:
     matchLabels:
       app.kubernetes.io/name: "headplane"
   ingress:
-    # 1. Ingress from Cilium Gateway API / Envoy Proxy (kube-system).
-    # Lanes per ADR-061 (namespaceSelector is nonexistent in the CNP API).
-    # kube-system carries zone `infra` live, so no zone gate here (singleton peer).
-    - fromEndpoints:
-        - matchLabels:
-            app.kubernetes.io/name: "cilium-envoy"
-            k8s:io.kubernetes.pod.namespace: "kube-system"
+    # 1. Ingress from the Cilium Gateway API data plane.
+    # Gateway-originated traffic arrives with the reserved `ingress`
+    # identity (Hubble-proven 2026-10-30: SYN from identity 8), NOT with
+    # the Envoy pod labels — `fromEndpoints: {cilium-envoy}` never matches
+    # and Envoy gets POLICY_DENIED (UI 503). Same pattern as forgejo.
+    - fromEntities:
+        - ingress
       toPorts:
         - ports:
             - port: "3000"

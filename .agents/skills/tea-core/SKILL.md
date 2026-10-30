@@ -86,6 +86,7 @@ create/edit/close/merge).
 | Wrong repo resolved from `$PWD` | Pin it: `--repo owner/name` or `--remote forgejo` | `tea pulls list --repo <owner>/<name>` |
 | Endpoint `tea` has no subcommand for | `tea api` with `{owner}`/`{repo}` placeholders | See Execution Steps §5 |
 | Auth broke (403/401) | Check login status, not the token value | `tea logins status` (names only) |
+| Claiming blocked on action secrets? | List names first (never values); empty repo list → check org scope — neither `tea` nor `fj-ex` can list org-level secrets | `tea actions secrets list --repo <owner>/<name>` |
 | Track needs scopes (labels, PR edits) | Fail fast in minute 1: gate the login before mutating | `mise run tea:check-scopes -- --login <name> --require <scope> [...]` (diagnoses + prints the exact remedy; never mints — see Execution Steps §11) |
 | Cut/tag a release with files | `--tag` + repeatable `--asset`, notes via `--note-file` | `tea releases create v1.2.0 --note-file notes.md -a dist/app.tar.gz` |
 | CI broke on Forgejo | Filter runs, then read the job log | `tea actions runs list --status failure --branch main`, `tea actions runs logs <id>` |

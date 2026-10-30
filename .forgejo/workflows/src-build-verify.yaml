@@ -95,6 +95,6 @@ jobs:
           # NOT avoid that mount. fuse-overlayfs in the helper dir gives
           # podman the FUSE fallback (no kernel userxattr needed).
           printf '[engine]\nhelper_binaries_dir=["%s"]\nconmon_path=["%s/conmon"]\n' "$HELPER_DIR" "$HELPER_DIR" > /tmp/containers-ci.conf
-          CONTAINERS_CONF=/tmp/containers-ci.conf "$STATIC_PODMAN" --storage-driver vfs build --network none --format oci \
+          CONTAINERS_CONF=/tmp/containers-ci.conf "$STATIC_PODMAN" --storage-driver vfs build --network none --isolation chroot --format oci \
             -t "portfolio-site:pr-$(git rev-parse --short HEAD)" \
             src/portfolio-site

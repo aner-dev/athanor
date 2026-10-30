@@ -58,6 +58,11 @@ spec:
     name: flux-system
     namespace: flux-system
   git:
+    # checkout.ref is REQUIRED: without it the controller fails with
+    # "push spec not provided, and cannot be inferred" (observed 2026-10-30).
+    checkout:
+      ref:
+        branch: main
     commit:
       author:
         name: flux-bot

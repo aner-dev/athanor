@@ -44,11 +44,29 @@ spec:
       limits:
         memory: 1Gi
 
-    # Ephemeral sqlite for Phase A; the provisioned datasource and the
-    # ESO-managed admin credentials survive restarts. PVC sizing is a
-    # later phase decision.
+    # Storage (T2, S3/S8 — storage-management guide §5.7): Grafana's
+    # sqlite holds canonical state (users/sessions/prefs), so the decision
+    # tree lands on `longhorn-strict-local` — same leaf as the headscale
+    # sqlite precedent (ADR-079), 5Gi. Chart-managed PVC (persistence.type:
+    # pvc) keeps the claim inside the release; ADR-098 requires the Helm 4
+    # prune shield (`helm.sh/resource-policy: keep` — the 13.2.7 pvc.yaml
+    # template does NOT ship it by default, verified via `helm pull`), and
+    # Longhorn group membership rides the PVC label (convention: author-the-
+    # PVC path, Longhorn copies PVC labels onto the Volume). lookupVolumeName
+    # stays at its default (true) so upgrades keep binding the same PV.
+    # Deployment + RWO single replica → Recreate (RollingUpdate surge would
+    # deadlock on the RWO attach).
+    deploymentStrategy:
+      type: Recreate
     persistence:
-      enabled: false
+      enabled: true
+      type: pvc
+      size: 5Gi
+      storageClassName: longhorn-strict-local
+      annotations:
+        helm.sh/resource-policy: keep
+      extraPvcLabels:
+        recurring-job-group.longhorn.io/grafana: enabled
 
     # VictoriaLogs log-exploration plugin (feat/victorialogs T5).
     # Install needs :443 world egress (grafana-cnp lane 3).

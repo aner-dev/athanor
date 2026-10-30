@@ -11,6 +11,11 @@ spec:
   ingress:
     # 1. Ingress from Cilium Gateway API / Envoy Proxy: specific workload
     # plus placement (ADR-061 row 3, ANDed short + workload identity).
+    # Both ports: Cilium ingress toPorts matches the CONTAINER port (3000)
+    # — the Service port (80) never appears on pod-bound packets (T6 live
+    # 2026-10-30: :80-only lane gave Envoy 503 with ready endpoints; same
+    # class as the T3 :8428/:8429 post-NAT discovery, longhorn precedent
+    # lists both 80+8000). Without :3000 the lane matches nothing.
     - fromEndpoints:
         - matchLabels:
             app.kubernetes.io/name: "cilium-envoy"
@@ -18,6 +23,8 @@ spec:
       toPorts:
         - ports:
             - port: "80"
+              protocol: TCP
+            - port: "3000"
               protocol: TCP
     # 2. Scrape/alert ingress: DELIBERATELY NOT declared (T3 verdict, S9).
     #    No scrape object exists for grafana (no ServiceMonitor/

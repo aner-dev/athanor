@@ -111,7 +111,7 @@ Si el worker no puede responder estas preguntas con la documentación, el filtro
 - [ ] T2 — Implementar firma cosign en el workflow pre-push (S1 firma, S2).
   Route: decide-first — Ask custodia de claves ANTES de escribir; luego inline
   (workflow + docs, un solo comportamiento; Writer trigger no aplica: ≤2 archivos).
-  Commit: _pending_.
+  Recomendación del track (L4): opción (2) Actions secrets org-scope. Commit: _pending_.
 - [ ] T3 — Implementar scan trivy/grype SIGNAL pre-push (S1 scan, S2).
   Route: inline (patrón de T2, entendido; SIGNAL-first obligatorio). Commit: _pending_.
 - [ ] T4 — Close-out: veredictos por pregunta del set (S1), failed/skipped/pending, prueba viva
@@ -133,6 +133,30 @@ Si el worker no puede responder estas preguntas con la documentación, el filtro
 - L2 — Decisiones 2026-10-30 (verbatim): Q1 "Implementar firma y scan"; Q2 "crea el ODD y
   commitealo, yo lo ejecuto en sesion fresca, dame el prompt para ese ejecutor".
   Handoff: el operador ejecuta en sesión fresca; este doc es el contrato del ejecutor.
+- L4 — Recomendación sesión audit 2026-10-30 (verbatim, derivada por el operador):
+```
+Recomendación: (2) privada+password como Actions secrets org-scope para desbloquear T2 ahora. Motivo:
+ - Es la única que cierra S2 sin violar tus restricciones: no toca infrastructure/, clusters/ ni
+   secrets/contract.yaml, no toca platform/PKI lane, y sigue el patrón ya probado de REGISTRY_TOKEN
+   (org-scope fail-closed).
+ - T0/T1 ya están en c85e5fee, T5 en 7c6e9ca0 — T2 puede ir inline (workflow + docs, ≤2 archivos) sin reabrir
+   scope.
+ - Implementalo SIGNAL-first (continue-on-error: true), con nombres de secrets solo por nombre en docs, nunca
+   valores. GATE solo tras trial estable con run IDs.
+ Por qué no las otras ahora:
+ - (1) keyless OIDC: linda a futuro, pero es spike, no implementación. Hay que verificar si el runner Forgejo
+   emite OIDC válido para Fulcio, egress a Fulcio/Rekor, y trust-root para verificar en cluster. Anotalo como
+   follow-up en T4, no bloquees T2 por esto.
+ - (3) OpenBao: viola tu constraint explícito — exige nuevo payload + secrets/contract.yaml, o sea tocar
+   platform/PKI. Queda como bloqueador reportado, solo con orden explícita tuya.
+ - (4) diferir firma: contradice Q1 "Implementar firma y scan" salvo que vos aceptes la deuda explícitamente.
+   Si elegís (2), no hace falta; T3 scan va igual SIGNAL-first en paralelo.
+ Siguiente paso del ejecutor: generar keypair fuera del runner (lado humano), guardar COSIGN_PRIVATE_KEY +
+ COSIGN_PASSWORD como org secrets, wirear step cosign sign pre-push SIGNAL + docs, sin push/PR/merge hasta tu
+ orden.
+```
+  Estado: PENDIENTE de adopción por el operador (esta sesión no genera ni pide valores de secretos;
+  el keypair + alta de secrets es ceremonia humana; el push de trial también requiere orden).
 - L3 — Amendment 2026-10-30 (misma sesión, pre-handoff): el audit pregunta-por-pregunta
   mostró 2 huecos sin tarea — racional SemVer/VERSION (absorbido en T1 como gap 6) y
   push-falla/GC (nueva T5: investigar + documentar + proponer, implementar solo con orden).

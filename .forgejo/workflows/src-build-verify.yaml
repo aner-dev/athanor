@@ -110,7 +110,13 @@ jobs:
           #   → executable for USER 65532). Proven by effect on workstation
           #   (pull/create/cp/commit/run/curl → 200) before this PR.
           UPSTREAM="ghcr.io/static-web-server/static-web-server:2@sha256:94618e3d17802265a21926217e6f9e7832b311b6fbf5933684001739fafed06a"
-          printf '[engine]\nhelper_binaries_dir=["%s"]\nconmon_path=["%s/conmon"]\n[storage.options]\nignore_chown_errors="true"\n' "$HELPER_DIR" "$HELPER_DIR" > /tmp/containers-ci.conf
+          printf '[engine]\nhelper_binaries_dir=["%s"]\nconmon_path=["%s/conmon"]\n' "$HELPER_DIR" "$HELPER_DIR" > /tmp/containers-ci.conf
+          # run-439 verdict: [storage.options] inside containers.conf is IGNORED
+          # (storage reads storage.conf, not containers.conf) — the knob never
+          # applied and pull died at lchown exactly like run-394. Dedicated
+          # storage.conf via CONTAINERS_STORAGE_CONF (documented mechanism).
+          printf '[storage.options]\nignore_chown_errors="true"\n' > /tmp/storage-ci.conf
+          export CONTAINERS_STORAGE_CONF=/tmp/storage-ci.conf
           STATIC_ROOT="$(mise where github:mgoltzsche/podman-static@5.5.2)/usr/local/bin"
           # run-389 verdict: `create` also validates the OCI runtime binary
           # (never executes it) — restore crun+runc symlinks (jobs run as root).
@@ -201,7 +207,13 @@ jobs:
           ln -sf "$(mise where github:containers/netavark@2.1.0)/netavark" "${HELPER_DIR}/netavark"
           ln -sf "$(mise where github:containers/aardvark-dns@2.1.0)/aardvark-dns" "${HELPER_DIR}/aardvark-dns"
           UPSTREAM="ghcr.io/static-web-server/static-web-server:2@sha256:94618e3d17802265a21926217e6f9e7832b311b6fbf5933684001739fafed06a"
-          printf '[engine]\nhelper_binaries_dir=["%s"]\nconmon_path=["%s/conmon"]\n[storage.options]\nignore_chown_errors="true"\n' "$HELPER_DIR" "$HELPER_DIR" > /tmp/containers-ci.conf
+          printf '[engine]\nhelper_binaries_dir=["%s"]\nconmon_path=["%s/conmon"]\n' "$HELPER_DIR" "$HELPER_DIR" > /tmp/containers-ci.conf
+          # run-439 verdict: [storage.options] inside containers.conf is IGNORED
+          # (storage reads storage.conf, not containers.conf) — the knob never
+          # applied and pull died at lchown exactly like run-394. Dedicated
+          # storage.conf via CONTAINERS_STORAGE_CONF (documented mechanism).
+          printf '[storage.options]\nignore_chown_errors="true"\n' > /tmp/storage-ci.conf
+          export CONTAINERS_STORAGE_CONF=/tmp/storage-ci.conf
           export CONTAINERS_CONF=/tmp/containers-ci.conf
           mkdir -p /etc/containers
           printf '{"default":[{"type":"insecureAcceptAnything"}]}' > /etc/containers/policy.json

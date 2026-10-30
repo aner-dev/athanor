@@ -116,7 +116,16 @@ cmd_check() {
 case "${1:---list}" in
   --list) DRY_RUN=1; cmd_list ;;
   --manifest) cmd_manifest ;;
-  --check) cmd_check | tee -a "$MANIFEST" ;;
+  --check)
+    out="$(mktemp)"
+    if cmd_check > "$out" 2>"$out.err"; then
+      cat "$out" | tee -a "$MANIFEST"
+    else
+      cat "$out" "$out.err" >&2
+      echo "manifest untouched (fix MISSING first)" >&2
+    fi
+    rm -f "$out" "$out.err"
+    ;;
   -h|--help) usage ;;
   *)
     echo "starting port-forward $BASE → svc/grafana-grafana:80 (Ctrl-C when done)" >&2

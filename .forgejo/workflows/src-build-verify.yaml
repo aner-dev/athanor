@@ -50,7 +50,7 @@ jobs:
         run: |
           export ATHANOR_CI_GATE=1
           mise trust
-          mise install --locked github:mgoltzsche/podman-static zola github:containers/conmon-rs
+          mise install --locked github:mgoltzsche/podman-static zola github:containers/conmon-rs github:containers/netavark github:containers/aardvark-dns
 
       # Fast content check: the site must render before we pay for layers.
       # zola 0.23.6 matches the Containerfile build stage (parity doctrine).
@@ -98,6 +98,10 @@ jobs:
           # monitor symlink + containers.conf (no runtimes/network needed).
           HELPER_DIR=/tmp/podman-helpers && mkdir -p "$HELPER_DIR"
           ln -sf "$(mise where github:containers/conmon-rs@1.2.1)/conmonrs.amd64" "${HELPER_DIR}/conmon"
+          # run-392 verdict: `create` also validates the network plugin —
+          # restore netavark (+aardvark-dns companion) symlinks.
+          ln -sf "$(mise where github:containers/netavark@2.1.0)/netavark" "${HELPER_DIR}/netavark"
+          ln -sf "$(mise where github:containers/aardvark-dns@2.1.0)/aardvark-dns" "${HELPER_DIR}/aardvark-dns"
           printf '[engine]\nhelper_binaries_dir=["%s"]\nconmon_path=["%s/conmon"]\n' "$HELPER_DIR" "$HELPER_DIR" > /tmp/containers-ci.conf
           export CONTAINERS_CONF=/tmp/containers-ci.conf
           printf '{"default":[{"type":"insecureAcceptAnything"}]}' > /tmp/policy-ci.json

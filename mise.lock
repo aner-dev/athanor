@@ -156,6 +156,16 @@ url = "https://github.com/openbao/openbao/releases/download/v2.7.1/openbao_2.7.1
 url_api = "https://api.github.com/repos/openbao/openbao/releases/assets/603349367"
 provenance = "cosign"
 
+[[tools."aqua:sigstore/cosign"]]
+version = "2.4.1"
+backend = "aqua:sigstore/cosign"
+specifiers = ["2.4.1"]
+
+[tools."aqua:sigstore/cosign"."platforms.linux-x64"]
+checksum = "sha256:8b24b946dd5809c6bd93de08033bcf6bc0ed7d336b7785787c080f574b89249b"
+url = "https://github.com/sigstore/cosign/releases/download/v2.4.1/cosign-linux-amd64"
+url_api = "https://api.github.com/repos/sigstore/cosign/releases/assets/196693045"
+
 [[tools."aqua:static-web-server/static-web-server"]]
 version = "2.44.1"
 backend = "aqua:static-web-server/static-web-server"
@@ -410,14 +420,6 @@ specifiers = ["0.8.0"]
 checksum = "sha256:9bc2bffbf71f261128533edaf912153948b7ff238f9a531ae6d34466ec287883"
 url = "https://github.com/yannh/kubeconform/releases/download/v0.8.0/kubeconform-linux-amd64.tar.gz"
 url_api = "https://api.github.com/repos/yannh/kubeconform/releases/assets/438612666"
-
-[[tools.kubectl]]
-version = "1.35.9"
-backend = "aqua:kubernetes/kubernetes/kubectl"
-
-[tools.kubectl."platforms.linux-x64"]
-checksum = "sha256:3cfeaf80be482b435b0aa214aff6e0b2c312ee23c0ff20810c75517b6004c6eb"
-url = "https://dl.k8s.io/v1.35.9/bin/linux/amd64/kubectl"
 
 [[tools.kubectl]]
 version = "1.35.10"

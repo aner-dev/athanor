@@ -43,11 +43,17 @@ the local-build contract — see the CI/local split below.
   the first push creates `:latest` (automation no-ops before that — landing
   the trio changes zero live behavior).
 - **MUST:** tags are short Git SHA + `latest`, pushed with
-  `podman push --format oci`. NEVER floating-only tags.
+  `podman push --format oci`. NEVER floating-only tags. Rebuilding the same
+  commit re-pushes identical content over both tags (overwrite, idempotent —
+  the digest does not change); there is no fail-on-rebuild.
 - **MUST:** CI assembly (never `podman build` in jobs): app-native static
   build → rootfs tarball (app files + server binary, root-owned) →
   `podman import` with `--change` flags (`USER`, `ENTRYPOINT`, `ENV`, `EXPOSE`)
-  → tag SHA+`latest` → push. The merge-push job is login-first fail-closed:
+  → tag SHA+`latest` → push. Build secrets: none — the reference app
+  (portfolio/zola) needs no secrets at build time, so nothing is passed and
+  nothing leaks into layers. An app that DOES need build secrets MUST use
+  `--secret` mounts (never ENV) and say so in its onboarding step.
+  The merge-push job is login-first fail-closed:
   missing `REGISTRY_USER`/`TOKEN` (org-scope Actions secrets) fails the job
   before any push, so a broken build provably leaves the registry untouched.
 - **MUST:** the app `Containerfile` keeps digest-pinned stages for LOCAL
@@ -69,13 +75,80 @@ the local-build contract — see the CI/local split below.
    digest-pinned; add the CI PARITY comment for the server binary).
 2. Copy the trio, renaming `portfolio-site` → `<app>` (3 names, secretRef,
    `update.path`); add markers on the consumer's tag+digest; register the
-   file in the app `kustomization.yaml`.
+   file in the app `kustomization.yaml`. The consumer MUST declare
+   `imagePullSecrets` (precedent: `helm-release.yaml:94-95`
+   `defaultPodOptions.imagePullSecrets: [portfolio-site-secrets]`) — without
+   it the pod cannot pull from the private registry.
 3. Extend the workflow: `src/<app>/**` in both path filters; mirror the
    assembly steps with the app's native build.
 4. Confirm `REGISTRY_USER`/`TOKEN` resolve (job fails closed at login if not).
 5. Merge → first merge-push run publishes `:latest` → Repository elects (≤5m)
    → Automation pins tag+digest in git → Flux syncs. Observe the pin before
    calling the app done (T2 acceptance per app).
+
+## Audit checklist (cluster-specific answers to the S1 set)
+
+The generic audit set assumes buildah/podman-build in CI, `latest` banned,
+plain-HTTP registries, and one build path. None of that holds here
+(measured 2026-10-30, see WHY). This checklist is the rationalized set —
+each answer is the response the auditor must be able to give from this doc.
+
+- **Build command:** CI runs NO container build — native static build +
+  `podman import` of a root-owned rootfs tarball (WHY: four verified walls).
+  Local/reproducible builds use `podman build` on the app `Containerfile`.
+  Choice reason: `podman build` is impossible in job sandboxes on this node;
+  assembly is the proven-green primitive (runs 381-385).
+- **Digest pinning / reproducibility:** `Containerfile` stages are
+digest-pinned; the CI PARITY comment binds the imported server binary
+(mise pin) to the stage digest — bump both sides together. Same commit +
+  same pins = same digest (overwrite, idempotent).
+- **Multi-stage / minimal final:** yes — build stage (zola) discarded, final
+  stage is the static server on a minimal base, `USER 65532:65532`.
+- **Build secrets:** none for the reference app; rule in Normative rules
+  (`--secret` mounts, never ENV) governs apps that need them.
+- **Root / rootless:** jobs run as root; the import unpacks root-owned files
+  only (single-UID map suffices, run-394/396). The IMAGE runs non-root
+  (`USER 65532:65532`, `runAsNonRoot` in the HelmRelease).
+- **Tag scheme:** short Git SHA + `latest`. `latest` is MANDATORY as the
+  tracking tag (Policy `filterTags: ^latest$`) — what is banned is
+  floating-ONLY tags. No SemVer (single-user lane, per-push deploys).
+- **Version source:** `git rev-parse --short HEAD` of the merge commit,
+  computed in the job. Rebuild of the same commit overwrites both tags with
+  identical content.
+- **Registry URL:** `registry.athanor.local/athanor/<app>` (canonical;
+  `oci-artifact-standard` for host doctrine, `forgejo-registry` skill for
+  the gateway-down alternates).
+- **Push auth:** `REGISTRY_USER`/`REGISTRY_TOKEN` org-scope Actions secrets
+  via `podman login --password-stdin`, login-first fail-closed. Values never
+  in git; existence proven by listing names, never reading values
+  (`forgejo-registry` skill §Auth; `tea`/`fj-ex` cannot list org scope —
+  verified tool gap).
+- **Signing:** cosign 2.4.1 pre-push SIGNAL trial (T2): merge-push signs
+  `:SHA` + `:latest` with `COSIGN_PRIVATE_KEY`/`COSIGN_PASSWORD` org-scope
+  secrets (names only here, fail-closed login pattern); `continue-on-error`
+  until the trial proves stable. Keyless OIDC is a T4 follow-up, not this step.
+- **Scan:** trivy 0.76.1 fs-scan SIGNAL trial (T3) sobre el rootfs ensamblado
+  (`/tmp/imgroot`, `continue-on-error`, post-push durante el trial para no tocar
+  el step proven-green; la promoción a GATE pre-push reordena — decisión separada).
+- **Pull / imagePullSecret:** required — ESO dockerconfigjson secret in the
+  app namespace, referenced from `defaultPodOptions.imagePullSecrets`
+  (precedent `helm-release.yaml:94-95`) and from the ImageRepository
+  `secretRef`.
+- **HTTP vs HTTPS:** HTTPS with the private Athanor Homelab Root CA — NO
+  `insecure-registry` on cluster paths. Trust: nodes carry the root CA in
+  the host store (ADR-070 records the host trusts it, so kubelet pulls
+  verify); the runner image bakes it (`ci-runner-images.md`); workstations
+  use the system bundle. `--tls-verify=false` stays NEVER (this doc).
+- **oras:** recorded, not omitted — `oras` 1.3.4 is a repo tool (`mise.toml`)
+  for inspection (`manifest fetch`, `discover`) and for attaching SBOMs/
+  signatures once T2/T3 produce them. Diagnostic-first until then.
+- **Flux wiring:** Image Automation watches `latest`, pins tag+digest via
+  Setters into `apps/<app>/base`; Flux syncs the pin. No manual manifest
+  edits after onboarding.
+- **Failed push / garbage:** fail-closed login means a broken build never
+  touches the registry; a mid-push failure can leave a partial tag pair —
+  the next green push overwrites both tags (idempotent), no GC step
+  (retention parked, see Out of scope).
 
 ## Known conflicts and gaps (named, not fixed here)
 
@@ -93,6 +166,24 @@ the local-build contract — see the CI/local split below.
   an empty repo-level `actions secrets list` means check the UI scope, not
   that secrets are missing (doctrine now in `forgejo-registry` + `tea-core`
   skills — the 2026-10-30 lesson).
+
+## Push-failure residue + retention proposal (T5)
+
+Read from the merge-push job (code evidence, no live registry writes):
+
+- Fail BEFORE login → registry untouched (fail-closed; login is first).
+- Fail BETWEEN the two pushes (`:SHA` ok, `:latest` not) → `:latest` lags
+  one push behind; the next green push overwrites both tags with identical
+  content (idempotent), self-repairing. No manual fix.
+- Fail MID-BLOB → unreferenced blobs remain in registry storage with no
+  manifest pointing at them. No auto-GC is wired anywhere in this repo;
+  retention is parked (see Out of scope).
+
+Proposal (not implemented — needs explicit order): owner = platform lane
+(registry operator, NOT app lanes). Sketch: document the Forgejo registry
+GC/retention knob, set a keep-N-SHAs or prune-untagged-older-than-X rule,
+run it on a schedule. Deletion is high-risk (item 1) — explicit consent
+plus a dry-run listing unreferenced blobs first.
 
 ## Explicitly out of scope
 

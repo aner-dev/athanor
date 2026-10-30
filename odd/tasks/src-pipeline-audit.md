@@ -78,7 +78,12 @@ Si el worker no puede responder estas preguntas con la documentación, el filtro
 - 5 gaps reales a cerrar: (1) `imagePullSecrets` en el checklist (portfolio lo tiene en
   `helm-release.yaml:94-95`, el estándar no lo menciona); (2) semántica de rebuild del
   mismo commit (sobrescribe — no escrito); (3) nota de confianza CA en nodos; (4) one-liner
-  de secretos-en-build (no hay — zola no los necesita); (5) sección oras u omisión registrada.
+  de secretos-en-build (no hay — zola no los necesita); (5) sección oras u omisión registrada;
+  (6) línea de racional por-qué-no-SemVer/VERSION (tags salen del SHA de git en CI).
+- Push-falla-midway/GC (pregunta S1 sin tarea): hoy sin historia — un push parcial deja blobs
+  sin referencia y no hay GC documentado (el estándar lo parkea). T5 investiga el
+  comportamiento real + documenta + propone política de GC/retención con dueño;
+  implementar solo con orden explícita (puede tocar platform/retention).
 - Firma+scan: cosign + trivy/grype funcionando en el workflow antes del push (S2).
   OPEN: custodia de la clave cosign (¿dónde vive la privada? OpenBao implica tocar
   platform/PKI lane: nuevo payload + `secrets/contract.yaml`). NO asumir — Ask trigger.
@@ -100,7 +105,7 @@ Si el worker no puede responder estas preguntas con la documentación, el filtro
 
 - [ ] T0 — Racionalizar el set → checklist cluster-specific (S1; corrige las 4 premisas).
   Route: inline (1 archivo docs, entendido, sin decisión abierta). Commit: _pending_.
-- [ ] T1 — Cerrar los 5 gaps en `src-image-pipeline.md` (S1; gaps 1–5 del Context).
+- [ ] T1 — Cerrar los gaps 1–6 en `src-image-pipeline.md` (S1; gaps del Context).
   Route: inline (1 archivo, entendido). Commit: _pending_.
 - [ ] T2 — Implementar firma cosign en el workflow pre-push (S1 firma, S2).
   Route: decide-first — Ask custodia de claves ANTES de escribir; luego inline
@@ -110,6 +115,9 @@ Si el worker no puede responder estas preguntas con la documentación, el filtro
   Route: inline (patrón de T2, entendido; SIGNAL-first obligatorio). Commit: _pending_.
 - [ ] T4 — Close-out: veredictos por pregunta del set (S1), failed/skipped/pending, prueba viva
   de firma+scan con run IDs, refresh del mirror Engram. Route: inline. Commit: _pending_.
+- [ ] T5 — Push-falla + GC: investigar qué deja un push parcial, documentar el comportamiento
+  real + proponer política de GC/retención con dueño (S1 push-falla). Implementar solo con
+  orden explícita. Route: inline (research + docs). Commit: _pending_.
 
 ## Log
 
@@ -124,3 +132,7 @@ Si el worker no puede responder estas preguntas con la documentación, el filtro
 - L2 — Decisiones 2026-10-30 (verbatim): Q1 "Implementar firma y scan"; Q2 "crea el ODD y
   commitealo, yo lo ejecuto en sesion fresca, dame el prompt para ese ejecutor".
   Handoff: el operador ejecuta en sesión fresca; este doc es el contrato del ejecutor.
+- L3 — Amendment 2026-10-30 (misma sesión, pre-handoff): el audit pregunta-por-pregunta
+  mostró 2 huecos sin tarea — racional SemVer/VERSION (absorbido en T1 como gap 6) y
+  push-falla/GC (nueva T5: investigar + documentar + proponer, implementar solo con orden).
+  Con esto el ODD cubre el 100% de S1.

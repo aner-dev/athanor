@@ -19,26 +19,15 @@ spec:
         - ports:
             - port: "80"
               protocol: TCP
-    # 2. Metrics scrape ingress from VictoriaMetrics Agent: workload plus
-    # zone category (ADR-061 row 3). Zero-drift: future observability-zone
-    # scrapers match with no policy edit.
-    - fromEndpoints:
-        - matchLabels:
-            app.kubernetes.io/name: "vmagent"
-            io.cilium.k8s.namespace.labels.athanor.io/network-zone: "observability"
-      toPorts:
-        - ports:
-            - port: "80"
-              protocol: TCP
-    # 3. Direct alert forwarding from VictoriaMetrics Alertmanager / VMAlert.
-    - fromEndpoints:
-        - matchLabels:
-            app.kubernetes.io/name: "vmalert"
-            io.cilium.k8s.namespace.labels.athanor.io/network-zone: "observability"
-      toPorts:
-        - ports:
-            - port: "80"
-              protocol: TCP
+    # 2. Scrape/alert ingress: DELIBERATELY NOT declared (T3 verdict, S9).
+    #    No scrape object exists for grafana (no ServiceMonitor/
+    #    VMServiceScrape in apps/observability/grafana/, chart
+    #    serviceMonitor.enabled=false at 13.2.7), grafana is NOT in the
+    #    scrape-contract SSOT tests/observability/expected-targets.yaml, and
+    #    the live vmagent target census (VMSingle api/v1/label/job/values,
+    #    2026-10-30) lists zero grafana job. The former vmagent+vmalert :80
+    #    lanes matched nothing under default-deny — dead weight, removed
+    #    instead of adding an unsolicited scrape contract entry.
   egress:
     # 1. DNS Resolution via CoreDNS: singleton platform peer, named by
     # namespace (ADR-061 row 1, k8s:-pinned short form).
@@ -52,10 +41,14 @@ spec:
               protocol: UDP
             - port: "53"
               protocol: TCP
-    # 2. Provisioned VictoriaMetrics datasource (Phase A): vmsingle :8428.
-    # Required under the cluster-wide default-deny egress CCNP; the
-    # victoriametrics-side ingress half already exists
-    # (cnp-victoriametrics-pipeline allows grafana/observability on :8428).
+    # 2. Provisioned VictoriaMetrics datasource (Phase A): vmsingle :8428
+    # + :8429. The Service exposes :8428 as an alias (targetPort 8429) and
+    # the container listens ONLY on 8429 (live pod spec 2026-10-30);
+    # Cilium evaluates toPorts POST-NAT, so a rule allowing only the svc
+    # port matches nothing — live-proven via cilium-dbg monitor on the
+    # agent: `egress deny ... -> 10.42.133.69:8429 tcp SYN` (match none).
+    # Both ports are required; the victoriametrics-side ingress half
+    # carries the same pair (cnp-victoriametrics-pipeline grafana lane).
     - toEndpoints:
         - matchLabels:
             app.kubernetes.io/instance: "athanor-metrics-db"
@@ -64,7 +57,36 @@ spec:
         - ports:
             - port: "8428"
               protocol: TCP
-    # 3. Outbound WAN access for plugin downloads and update checks
+            - port: "8429"
+              protocol: TCP
+    # 3. Provisioned VictoriaLogs datasource (T3, S9): victoria-logs-single
+    # :9428. Peer is the ingress half of VL's own grafana lane
+    # (apps/observability/victorialogs/base/networking/cnp.yaml rule 2 —
+    # same selector pair, one datapath). Tier 0 (app name + namespace);
+    # namespace pin MANDATORY (bare fromEndpoints resolves against this
+    # policy's own ns — VL CNP live-proven mold 2026-10-18).
+    - toEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: "victoria-logs-single"
+            k8s:io.kubernetes.pod.namespace: "victorialogs"
+      toPorts:
+        - ports:
+            - port: "9428"
+              protocol: TCP
+    # 4. Provisioned VictoriaTraces datasources (T3, S9): vt-single :10428
+    # (/select/jaeger + /select/tempo, T4 verifies which one wins). Peer is
+    # the ingress half of VT's grafana lane (victoriatraces-cnp). Tier 0
+    # (app name + namespace), ns pin mandatory as above. Live labels
+    # verified 2026-10-30 (vt-single pods carry app.kubernetes.io/name=vt-single).
+    - toEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: "vt-single"
+            k8s:io.kubernetes.pod.namespace: "victoriatraces"
+      toPorts:
+        - ports:
+            - port: "10428"
+              protocol: TCP
+    # 5. Outbound WAN access for plugin downloads and update checks
     - toEntities:
         - world
       toPorts:

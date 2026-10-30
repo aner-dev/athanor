@@ -1,0 +1,41 @@
+# T2 (grafana-polish, S3/S8): automated Longhorn protection for the grafana
+# sqlite volume. Mold: apps/headscale/storage/recurring-jobs.yaml + norms in
+# docs/conventions/longhorn-recurring-jobs.md (daily snapshot 0 3 * * * retain
+# 7; weekly S3 backup 0 4 * * 0 retain 4; concurrency 1; per-app group, never
+# `default`; cluster defaultBackupStore s3://athanor-backups/longhorn needs no
+# per-job wiring).
+#
+# Group membership rides the PVC label (declarative author-the-PVC path, §
+# Wiring step 1): the helm-managed PVC carries
+# recurring-job-group.longhorn.io/grafana=enabled (helm-release.yaml
+# persistence.extraPvcLabels) and Longhorn copies it onto the Volume. Unlike
+# headscale (operator-created PVC, no annotation surface → imperative volume
+# label), no post-merge label step is needed here — verify the Volume carries
+# the label and that both jobs fire after the first provision.
+apiVersion: longhorn.io/v1beta2
+kind: RecurringJob
+metadata:
+  name: grafana-daily-snapshot
+  namespace: longhorn-system
+spec:
+  name: grafana-daily-snapshot
+  groups:
+    - grafana
+  task: snapshot # fast local NVMe snapshot; offsite is the weekly job
+  cron: "0 3 * * *"
+  retain: 7
+  concurrency: 1
+---
+apiVersion: longhorn.io/v1beta2
+kind: RecurringJob
+metadata:
+  name: grafana-weekly-backup
+  namespace: longhorn-system
+spec:
+  name: grafana-weekly-backup
+  groups:
+    - grafana
+  task: backup # snapshot + incremental blocks to the cluster S3 backup target
+  cron: "0 4 * * 0"
+  retain: 4
+  concurrency: 1

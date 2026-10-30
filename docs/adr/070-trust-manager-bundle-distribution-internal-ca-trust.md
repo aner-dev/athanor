@@ -3,6 +3,21 @@
 ## Status
 Proposed
 
+## Amendment 2026-10-30 (fix-image-automation-trio, operator-authorized)
+
+The `namespaceSelector` is label-gated instead of pinned to one namespace:
+`matchLabels: trust.athanor.io/root-ca: "true"`. Rationale: the Flux
+image-reflector-controller (flux-system) serves ImageRepositories in EVERY
+app namespace, and each needs the CA via `certSecretRef` (secret must live
+in the object's namespace). A per-namespace pin scales O(N) edits; the
+opt-in label makes onboarding self-serve (label + `certSecretRef` line, zero
+CA handling — see `docs/conventions/src-image-pipeline.md` checklist) with
+a single central rotation point (OpenBao source). Precedent for labels on
+namespaces: `docs/guides/namespace-label-contract.md`. The `forgejo-runner`
+namespace carries the same label, so its existing trust is preserved by the
+migration (no behavior change for the runner). `authorizedSecrets` needs no
+change (name-only list, no namespace).
+
 ## Context
 The Forgejo Runner pod requires trust in the internal homelab Certificate Authority (Athanor Homelab Root CA) to verify the TLS certificate of `forgejo.athanor.local`. Currently, the runner fails with `x509: certificate signed by unknown authority` because the container's trust store does not include the internal CA. While the host trusts this CA, containers are isolated and do not inherit the host's trust store.
 

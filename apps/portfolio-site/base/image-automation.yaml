@@ -26,6 +26,13 @@ spec:
   interval: 5m
   secretRef:
     name: portfolio-site-secrets
+  # Trust: CA bundle delivered by trust-manager (ADR-070, label-gated via
+  # trust.athanor.io/root-ca on this namespace). Without it the reflector
+  # fails x509 against registry.athanor.local (observed 2026-10-30,
+  # fix-image-automation-trio T0). Rotation is central (OpenBao source),
+  # never hand-copied here.
+  certSecretRef:
+    name: athanor-homelab-root-ca-bundle
 ---
 apiVersion: image.toolkit.fluxcd.io/v1
 kind: ImagePolicy

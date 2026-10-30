@@ -1,4 +1,4 @@
-# ADR-103: CNPG Class Governance + Backup Ownership Arbiter
+# ADR-104: CNPG Class Governance + Backup Ownership Arbiter
 
 - **Status:** Proposed
 - **Date:** 2026-10-29

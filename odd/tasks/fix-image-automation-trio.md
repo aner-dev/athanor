@@ -1,0 +1,27 @@
+# ODD: fix-image-automation-trio — portfolio trio red post-merge
+
+**Objective:** layer-05-apps green: ImageRepository scan Ready, ImageUpdateAutomation checkout Ready, ImagePolicy con tags, pin-commit del flux-bot. Grafana verde, no tocar `apps/observability/grafana/`.
+
+**Branch:** `fix/image-automation-trio` (worktree `~/workspaces/homelab.fix-image-automation-trio`, base `forgejo/main@949dffa6`). SSOT del lane original: `odd/tasks/src-image-pipeline.md` (L30/L31 diagnóstico previo — verificar, no asumir).
+
+**Route:** diagnose-first (read-only live) → fix directo-inline (separable commits, ≤3 archivos por unidad) → PR a forgejo (merge humano) → verificación live. **TDD:** off; verificación por efecto (objetos Ready + layer-05 green + pin commit). **Delivery:** ask-on-risk. Push/PR solo con orden explícita.
+
+## Specs
+
+- **S1 (estado declarado, verificado live 2026-10-30).** "layer-05-apps en failed SOLO por 3 objetos portfolio-site en retry/failed (~2.5h en rojo)": ImageRepository `scan failed: x509 unknown authority` contra `https://registry.athanor.local/v2/`; ImageUpdateAutomation `dial tcp 10.43.171.148:2222: connect: connection timed out` (ssh://forgejo-forgejo-ssh.forgejo.svc.cluster.local:2222); ImagePolicy `no tags in database` (consecuencia). Grafana misma capa verde (HR gen 10 Ready, gateway 200).
+- **S2 (restricciones del operador, verbatim).** "no toques nada de apps/observability/grafana/". "Si el fix es un cambio de diseño o toca secretos/registry TLS de forma estructural: pará y reportá antes de implementar." "fixeá en commits Conventional Commits separables + PR a forgejo (merge lo hace el humano), y cerrá con evidencia live (objetos Ready + layer-05 green)".
+- **S3 (diagnóstico propio, verificado).** X509 causa raíz: Bundle `athanor-homelab-root-ca-bundle` con `namespaceSelector` solo `forgejo-runner`; el reflector corre en `flux-system` sin la CA; el trio no trae `certSecretRef`; no existe secreto CA en `portfolio-site` (único secret es `dockerconfigjson` de auth). SSH: NO es CNP (`flux-operator-cnp` selector `{}` + egress 2222 explícito), NO es server/DNS (source-controller sincroniza la misma URL SSH, artifact `949dffa6` 18:50 UTC); env de ambos controladores idéntico; sshd Forgejo sin tuning custom. Asimetría cliente go-git pendiente de sonda.
+- **S4 (decisiones del operador, 2026-10-30).** (1) Label opt-in `trust.athanor.io/root-ca: "true"` autorizado. (2) Este lane redacta la enmienda ADR-070 + cambio Bundle; platform/PKI revisa en el PR. (3) Sin pilot: estandarizar el mecanismo general de una pasada. (4) Sonda SSH autorizada, todo (pod efímero + revisión sshd). (5) Barra de cierre: scan Ready + automation Ready + policy con tags + pin-commit + layer-05 green; L2-render base-red out-of-scope.
+- **S5 (diseño elegido).** Extender Bundle ADR-070 con selector por label opt-in (refinación, no rediseño: ADR-070 proponía `namespaceSelector: {}`, lo implementado restringió a `forgejo-runner`; el label es el punto medio least-privilege, con precedente en `namespace-label-contract.md`). Descartadas: (b) secreto CA a mano + certSecretRef sin Bundle (el enfoque que ADR-070 rechazó: rotación manual, drift, escala O(N)); (c) mount directo en image-reflector-controller (segundo camino de trust fuera de trust-manager, pelea contra flux-operator en upgrades). Hallazgo a favor: `authorizedSecrets: [athanor-homelab-root-ca-bundle]` es solo por nombre (sin namespace) → el cambio label-gated NO requiere tocar el helm-release de trust-manager. El label vive en `apps/portfolio-site/base/namespace.yaml` (app-managed, con precedente de labels).
+
+## Tasks
+
+- [x] T0 — Sonda SSH (S3): root cause INGRESS CNP (no egres/transitorio). forgejo-server-app-cnp allowlista source-controller pero nunca automation → SYN dropped → dial timeout; probe pod replica el fallo; source OK por regla explícita. Commit `7ccd3074` (regla 1c, espejo de 1b).
+- [x] T1 — Enmienda ADR-070 + Bundle label-gated. Commit `dd3e142e` (Bundle + labels en forgejo-runner y portfolio-site + enmienda; helm-release intacto).
+- [x] T2 — Consumo: label ns + certSecretRef trio + checklist. Commit `a101efa0`.
+- [ ] T3 — PR + verificación live (S4.5): PR a forgejo, merge humano; evidenciar scan Ready + automation Ready + tags + pin-commit flux-bot + layer-05 green. L2-render base-red se registra, no se persigue.
+
+## Log
+
+- L1 — Pedido original del operador (2026-10-30, verbatim esencial): "Lane src-pipeline: image automation en rojo post-merge. Worktree nuevo desde forgejo/main (nunca el checkout principal, nunca cambies de branch donde te pongan). Doc SSOT: odd/tasks/src-image-pipeline.md — leelo entero hasta ## Log antes de tocar nada (más su mirror Engram si existe). [...] Grafana (misma capa) está verde: HR gen 10 Ready, gateway 200 — no toques nada de apps/observability/grafana/. Tarea: diagnosticá (¿cert del registry vs trust del controller? ¿SSH timeout transitorio o CNP/policy como el caso cilium-envoy hostNetwork de hoy?), fixeá en commits Conventional Commits separables + PR a forgejo (merge lo hace el humano), y cerrá con evidencia live (objetos Ready + layer-05 green). Si el fix es un cambio de diseño o toca secretos/registry TLS de forma estructural: pará y reportá antes de implementar."
+- L2 — Decisiones de diseño (2026-10-30): operador autoriza label `trust.athanor.io/root-ca: "true"`; este lane redacta enmienda ADR-070 (PKI revisa); sin pilot, mecanismo general de una pasada; sonda SSH autorizada; barra de cierre S4.5.

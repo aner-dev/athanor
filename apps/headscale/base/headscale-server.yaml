@@ -86,17 +86,45 @@ spec:
   # pushing. Strict JSON in `inline` (no comments/trailing commas) so it stays
   # `jq`-validatable. Users referenced as `username@` (no IdP: email claims
   # don't exist yet; OIDC day remaps to claim addresses). No `ssh:` rules
-  # (deferred per PAM verdict), no exit-node grants (no exit node exists).
+  # (deferred per PAM verdict).
+  #
+  # Grants policy (T1, 2026-10-30): legacy `acls` → `grants` — headscale docs
+  # recommend grants; ACLs are frozen legacy. In grants, `dst` carries the
+  # destination and `ip` carries ports (`tag:server:22` ACL legacy → `22`).
+  # Role tags: PC = `tag:exit` now (road exit), VPS = `tag:exit` later (HA;
+  # clients pick via `--exit-node=auto:any`), k3s host = `tag:router` for the
+  # 192.168.100.0/24 LAN route — never the roaming PC.
+  # EXIT-USAGE NOTE (headscale #3361): the v2 policy model surfaces exit-node
+  # selection ONLY through the explicit `autogroup:internet` grant — legacy
+  # ACL `dst ["*"]` covered internet-via-exit, grants do not (silent trap).
+  # The dedicated admin grant below is therefore REQUIRED, not redundant:
+  # without it the exit is approved but unusable. autoApprovers removes the
+  # manual approve hop (routes → tag:router, exitNode → tag:exit).
+  # nodeAttrs stamps `suggest-exit-node` on tag:exit peers; headscale surfaces
+  # it only while the peer actually serves an approved exit route. The GUI
+  # companion `suggest-exit-node-ui` is deliberately omitted (not requested).
   acl_policy:
     tag_owners:
       "tag:server":
         - group:admins
+      "tag:exit":
+        - group:admins
+      "tag:router":
+        - group:admins
     inline: |
       {
         "groups": {"group:admins": ["anerleon@"]},
-        "acls": [
-          {"action": "accept", "src": ["group:admins"], "dst": ["*"], "ports": ["*:*"]},
-          {"action": "accept", "src": ["anerleon@"], "dst": ["tag:server"], "ports": ["tag:server:22"]},
-          {"action": "accept", "src": ["group:admins", "anerleon@"], "dst": ["tag:server"], "ports": ["tag:server:4533", "tag:server:8096"]}
+        "grants": [
+          {"src": ["group:admins"], "dst": ["*"], "ip": ["*"]},
+          {"src": ["group:admins"], "dst": ["autogroup:internet"], "ip": ["*"]},
+          {"src": ["anerleon@"], "dst": ["tag:server"], "ip": ["22"]},
+          {"src": ["group:admins", "anerleon@"], "dst": ["tag:server"], "ip": ["4533", "8096"]}
+        ],
+        "autoApprovers": {
+          "routes": {"192.168.100.0/24": ["tag:router"]},
+          "exitNode": ["tag:exit"]
+        },
+        "nodeAttrs": [
+          {"target": ["tag:exit"], "attr": ["suggest-exit-node"]}
         ]
       }

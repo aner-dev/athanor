@@ -35,7 +35,18 @@ Every `odd/tasks/*.md` carries two header lines (header lines, never a new
 ```markdown
 Status: <Draft|Active|Closed>. Date: <YYYY-MM-DD> (last Status change).
 Supersedes: <odd/tasks/<older>.md — omit when N/A>. Superseded-by: <odd/tasks/<newer>.md — omit when N/A>.
+Lane: <L2-L3 local|instant|disposable-full|live|none> (why this lane for this diff).
 ```
+
+`Lane:` is required on Active plans and validated by `scripts/check-odd-plan.sh`
+(rule 7: value must be one of `L2-L3 local`, `instant`, `disposable-full`,
+`live`, `none`). The lane is the coordinator's routing verdict for the diff:
+docs/values-only → `L2-L3 local` (no cluster); app manifests → `instant` (bare
+k3s per worktree, flannel default, no Cilium); CNP/network/Flux-structure →
+`disposable-full` (Cilium + Flux bootstrap from the slice branch, CNP dry-run
+gate); live cluster → `live` (post-merge single-writer only); no manifests at
+all → `none` (with justification). Home of the routing rule:
+`.agents/skills/k3d-local-dev/SKILL.md` Decision Gates (link, never copy).
 
 | Status | Meaning |
 |---|---|
@@ -70,11 +81,12 @@ doctrine as S20).
 ## Artifacts
 
 - Template: `odd/TEMPLATE.md`
-- Check: `scripts/check-odd-plan.sh` — validates the harness shape plus two repo
+- Check: `scripts/check-odd-plan.sh` — validates the harness shape plus three repo
   rules: (a) a task marked `[x]` must have a `## Log` entry citing its handoff
   envelope (`odd/<feature>/handoff/<phase>`); (b) the header carries a valid
   `Status`/`Date` line and any `Supersedes`/`Superseded-by` path must exist
-  with a matching backlink. Enforcement is scoped (changed plans vs a base
+  with a matching backlink; (c) an Active plan carries a valid `Lane:` routing
+  verdict (closed vocabulary). Enforcement is scoped (changed plans vs a base
   ref, same doctrine as S20) — never repo-wide. Those two rules are what make
   the close-out obligation and the plan lifecycle unforgettable without
   repeating a paragraph in every plan.

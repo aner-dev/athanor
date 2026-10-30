@@ -63,9 +63,12 @@ Human interactive shell is **zsh**: any command handed to the user must be zsh-s
   rewrites SHAs, and the real cut has to start from a clean tip.
 - **Branches are born in worktrees, never in the principal checkout.** The principal worktree
   (`~/workspaces/homelab`) stays on `main` and is never a branch workspace. Never run
-  `git switch -c`, `git checkout -b`, `git branch <new>`, or `git switch <branch>` from it. The
-  human creates every feature worktree with `wt`; agents work only inside the worktree they
-  were placed in.
+  `git switch -c`, `git checkout -b`, `git branch <new>`, or `git switch <branch>` from it. Feature
+  worktrees are created with `wt` — by the human by default; the agent creates it under the authorized
+  S3 flow (feature decided → validate slug against `branch-worktree-naming.md` →
+  `wt switch --create <type>/<slug> --base forgejo/main` → plan as commit #1) once the human named
+  branch+base or authorized the session. Agents otherwise work only inside the worktree they
+  were placed in. `--base forgejo/main` is mandatory (local `main` may carry unreviewed commits).
 - **Base integrity is machine-verified, not assumed (ADR-087).** Before pushing, run
   `scripts/check-base-integrity.sh --base forgejo/main --all`: the branch must descend from
   `forgejo/main` (ancestry) and must not drop files the base has that the branch never deleted

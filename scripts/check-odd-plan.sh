@@ -6,8 +6,9 @@ set -euo pipefail
 # The shape is defined by the harness, not by this repo:
 #   <gentle-pi>/assets/orchestrator-memory.md § Organic feature continuity
 # This script asserts the harness's four parts (header, Specs, Tasks, Log) plus
-# TWO repo rules: S6 (a task marked done must cite its handoff envelope in the
-# Log) and the header-metadata rule (Status lifecycle). Those rules are what
+# THREE repo rules: S6 (a task marked done must cite its handoff envelope in the
+# Log), the header-metadata rule (Status lifecycle), and the lane rule (Active
+# plans carry a valid Lane: verdict). Those rules are what
 # make the close-out obligation and the plan lifecycle unforgettable WITHOUT
 # repeating a paragraph inside every plan. See
 # docs/conventions/odd-plan-standard.md.
@@ -149,6 +150,20 @@ for f in "${FILES[@]}"; do
       esac
     fi
   done
+
+  # 7. Lane: Active plans carry a routing verdict (docs/conventions/odd-plan-standard.md).
+  # Draft/Closed plans may carry it; Active plans must. Vocabulary is closed:
+  # L2-L3 local | instant | disposable-full | live | none.
+  LANELINE="$(awk -v l="^Lane:" '$0 ~ l {print; exit}' <<< "$HDR")"
+  ISACTIVE="$(grep -qE '^Status: Active([^A-Za-z]|$)' <<< "$STATUS" && echo yes || echo no)"
+  if [ -z "$LANELINE" ]; then
+    if [ "$ISACTIVE" = "yes" ]; then
+      ERRS+=("header: Active plan has no 'Lane:' line (expected 'Lane: L2-L3 local|instant|disposable-full|live|none')")
+    fi
+  else
+    grep -qE '^Lane: (L2-L3 local|instant|disposable-full|live|none)([^A-Za-z]|$)' <<< "$LANELINE" \
+      || ERRS+=("header: invalid Lane (expected 'Lane: L2-L3 local|instant|disposable-full|live|none', got '${LANELINE}')")
+  fi
 
   if [ "${#ERRS[@]}" -eq 0 ]; then
     printf 'PASS %s\n' "$f"

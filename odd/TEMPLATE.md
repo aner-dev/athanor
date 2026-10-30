@@ -6,6 +6,7 @@ Status: <Draft|Active|Closed>. Date: <YYYY-MM-DD> (last Status change).
 Supersedes: <odd/tasks/<older>.md — omit this line when N/A>. Superseded-by: <odd/tasks/<newer>.md — omit this line when N/A>.
 
 Branch `<type>/<slug>` from `forgejo/main` `<sha>`. Delivery: `<ask-on-risk|auto-chain|single-pr|exception-ok>`. Test runner: `<exact runner, or "none (<why>)">`.
+Lane: `<L2-L3 local|instant|disposable-full|live|none>` (<why this lane for this diff>).
 
 ## Problem
 

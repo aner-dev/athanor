@@ -12,6 +12,8 @@
 #   C3 alertgroup       an alerting rule's effective alertgroup must be in the closed enum
 #   C4 unique-names     an alert name must be unique across all files
 #   C5 inventory-cover  every required inventory job must have a down rule
+#   C6 rule kind        a rule must carry `alert` or `record` (a typo'd key
+#                        would otherwise be read as a recording rule)
 #
 # Baseline: the repo's CI doctrine is "absolute green not required on a
 # known-red base, zero NEW failures vs baseline required" (see

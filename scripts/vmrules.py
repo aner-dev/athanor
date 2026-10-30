@@ -22,6 +22,9 @@ rules that only carry `record`. C5 scans every rule's expression.
   C4 unique-names     an alert name must be unique across all files.
   C5 inventory-cover  every required job in the inventory must be referenced
                       by some rule's `up{job="X"}`.
+  C6 rule kind        a rule must carry `alert` or `record`. A typo'd key
+                      (`alrt:`) would otherwise be read as a recording rule
+                      and skip C1-C4 silently.
 
 Baseline: the repo's CI doctrine is "absolute green not required on a
 known-red base, zero NEW failures vs baseline required" (see
@@ -156,6 +159,17 @@ def findings_for(rules, inventory_jobs):
 
     for path, group, group_labels, name, record, labels, expr in rules:
         referenced.update(ANY_UP.findall(expr))
+
+        # A rule with neither key is a misspelled/missing `alert` (or
+        # `record`): silently treating it as a recording rule would switch
+        # every alerting check off for it (C6).
+        if not name and not record:
+            findings.append((
+                "%s|%s|C6-invalid-rule" % (path, expr[:40]),
+                "[C6] %s: rule has neither `alert` nor `record` - a typo'd key disables every "
+                "alerting check silently" % path,
+            ))
+            continue
 
         # Recording rules: no firing, no route, no alert identity. Only C5
         # (the up{job=...} coverage scan above) is meaningful for them.

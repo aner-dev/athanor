@@ -1,20 +1,24 @@
 #!/usr/bin/env python3
 """Check the alerting plane's rule contract.
 
-Checks, over every VMRule in the repo:
+Checks, over every VMRule in the repo. C1-C4 apply to ALERTING rules only:
+a recording rule never fires, is not routed, and its `record` name may
+legitimately repeat across groups, so those checks key on `alert` and skip
+rules that only carry `record`. C5 scans every rule's expression.
 
-  C1 absence-arm      a rule that tests `up{job="X"} == 0` must also carry an
+  C1 absence-arm      an alerting rule that tests `up{job="X"} == 0` must also carry an
                       `absent(up{job="X"})` arm for the SAME job. A bare
                       `up == 0` cannot fire when the target disappears - the
                       series stops existing, so the comparison never runs.
                       That is the silence B5 exists to end.
-  C2 static-job-label a rule with an `absent(up{job="X"})` arm must carry a
+  C2 static-job-label an alerting rule with an `absent(up{job="X"})` arm must carry a
                       static `labels: {job: "X"}` on the rule itself, so the
                       absent branch keeps the identity of the job it stands
                       for. Without it the absent branch fires with no job.
-  C3 alertgroup       the effective alertgroup (rule label, else group label)
-                      must be in the closed enum. A typo would otherwise
-                      fall through to the default receiver unnoticed.
+  C3 alertgroup       an alerting rule's effective alertgroup (rule label,
+                      else group label) must be in the closed enum. A typo
+                      would otherwise fall through to the default receiver
+                      unnoticed.
   C4 unique-names     an alert name must be unique across all files.
   C5 inventory-cover  every required job in the inventory must be referenced
                       by some rule's `up{job="X"}`.
@@ -114,7 +118,15 @@ def rule_files(roots):
 
 
 def collect_rules(roots):
-    """Return [(file, group_name, group_labels, rule_name, rule_labels, expr)]."""
+    """Return [(file, group, group_labels, alert_name, record_name, labels, expr)].
+
+    `alert_name` is empty for a recording rule; `record_name` is empty for an
+    alerting rule. C1/C2 (absence semantics), C3 (routing) and C4 (unique
+    names) are alerting-rule checks: a recording rule never fires and its
+    `record` name may legitimately repeat across groups, so keying those
+    checks on the absent `alert` field reported every recording rule as an
+    unnamed duplicate. C5 still scans every rule's expression.
+    """
     out = []
     for path in rule_files(roots):
         for doc in run_yq(os.path.join(REPO_ROOT, path)):
@@ -129,6 +141,7 @@ def collect_rules(roots):
                         group_name,
                         group_labels,
                         rule.get("alert") or "",
+                        rule.get("record") or "",
                         rule.get("labels") or {},
                         rule.get("expr") or "",
                     ))
@@ -141,8 +154,13 @@ def findings_for(rules, inventory_jobs):
     referenced = set()
     seen_names = {}
 
-    for path, group, group_labels, name, labels, expr in rules:
+    for path, group, group_labels, name, record, labels, expr in rules:
         referenced.update(ANY_UP.findall(expr))
+
+        # Recording rules: no firing, no route, no alert identity. Only C5
+        # (the up{job=...} coverage scan above) is meaningful for them.
+        if not name:
+            continue
 
         bare = BARE_DOWN.findall(expr)
         absent = ABSENT_ARM.findall(expr)

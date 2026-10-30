@@ -5,11 +5,11 @@
 # Enforces the rule contract of docs/conventions/scrape-contract.md §5 and
 # B5 (absence semantics):
 #
-#   C1 absence-arm      a rule that tests `up{job="X"} == 0` must also carry
+#   C1 absence-arm      an alerting rule that tests `up{job="X"} == 0` must also carry
 #                        an `absent(up{job="X"})` arm for the SAME job
-#   C2 static-job-label an absent arm must be backed by a static
+#   C2 static-job-label an alerting rule's absent arm must be backed by a static
 #                        `labels: {job: "X"}` on the rule
-#   C3 alertgroup       the effective alertgroup must be in the closed enum
+#   C3 alertgroup       an alerting rule's effective alertgroup must be in the closed enum
 #   C4 unique-names     an alert name must be unique across all files
 #   C5 inventory-cover  every required inventory job must have a down rule
 #

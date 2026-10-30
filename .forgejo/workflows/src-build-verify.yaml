@@ -50,7 +50,7 @@ jobs:
         run: |
           export ATHANOR_CI_GATE=1
           mise trust
-          mise install --locked github:mgoltzsche/podman-static zola
+          mise install --locked github:mgoltzsche/podman-static zola github:containers/conmon-rs
 
       # Fast content check: the site must render before we pay for layers.
       # zola 0.23.6 matches the Containerfile build stage (parity doctrine).
@@ -89,6 +89,12 @@ jobs:
         run: |
           export ATHANOR_CI_GATE=1
           STATIC_PODMAN="$(mise where github:mgoltzsche/podman-static@5.5.2)/usr/local/bin/podman"
+          # run-388 verdict: even `create` validates conmon — restore the
+          # monitor symlink + containers.conf (no runtimes/network needed).
+          HELPER_DIR=/tmp/podman-helpers && mkdir -p "$HELPER_DIR"
+          ln -sf "$(mise where github:containers/conmon-rs@1.2.1)/conmonrs.amd64" "${HELPER_DIR}/conmon"
+          printf '[engine]\nhelper_binaries_dir=["%s"]\nconmon_path=["%s/conmon"]\n' "$HELPER_DIR" "$HELPER_DIR" > /tmp/containers-ci.conf
+          export CONTAINERS_CONF=/tmp/containers-ci.conf
           printf '{"default":[{"type":"insecureAcceptAnything"}]}' > /tmp/policy-ci.json
           SWS_IMAGE="ghcr.io/static-web-server/static-web-server:2@sha256:94618e3d17802265a21926217e6f9e7832b311b6fbf5933684001739fafed06a"
           "$STATIC_PODMAN" --storage-driver vfs pull --signature-policy /tmp/policy-ci.json "$SWS_IMAGE"

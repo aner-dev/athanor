@@ -48,7 +48,7 @@ check: the file must be reachable from the layer root Flux builds.
 ## Tasks
 
 - T1 [x] S1-S2 — Wire the one line, delivery-path check, L2/L3 local pre-checks, base integrity. Route: inline (single kustomization file, values-like). Evidence: layer-root `kustomize build infrastructure/controllers/core` (what Flux builds) contains both CRs WITH `allocateLoadBalancerNodePorts: false`; scoped L2/L3 PASS (14 valid/0 invalid); commit to record.
-- T2 [ ] S2-S3 — Push to `forgejo`, open PR (`type:bug` per `fix/` prefix), stop for user merge. S3 live read runs post-merge (Flux reconciles main only). Route: inline.
+- T2 [x] S2-S3 — Push to `forgejo`, open PR (`type:bug` per `fix/` prefix), stop for user merge. S3 live read runs post-merge (Flux reconciles main only). Route: inline. Evidence: PR #244 (https://forgejo.athanor.local/forgejo_admin/athanor/pulls/244), mergeable yes, 11 checks pending at open. STOPPED for user merge per worktree skill §6.
 
 ## Log
 

@@ -1,0 +1,110 @@
+# forgejo-17-upgrade — upgrade Forgejo 15.0.5 → 17.x (PLAN; ejecuta sesión fresca)
+
+Feature branch: `feat/forgejo-17-upgrade` (base `forgejo/main` @ `e6724df1`).
+Target decidido por el humano 2026-10-31: **Forgejo app 17.x** (salto de 16,
+EOL 2026-10-29). Pins exactos (chart tag + `image.tag 17.x-rootless`) los
+fija T1 por descubrimiento runtime, no a ojo.
+
+TDD: off (fuente: sin runner configurado para manifests; precedentes
+`odd/tasks/gt-migration.md` y `odd/tasks/forgejo-16-upgrade.md`. Rigen
+checks funcionales ordinarios: L1→L4 + loop `k3d-local-dev` + probe
+read-only + `check-base-integrity.sh`). Runner de checks: `tests/scripts/`
+(shell; sin framework TDD).
+Delivery: `ask-on-risk` — un solo PR contra `forgejo` salvo diff >~400 líneas.
+
+## Specs
+
+- S1 (verbatim, 2026-10-31): "osea que ya hay incluso una 17.x? si es asi mejor aun! arrnaca la sesion con ese helm show values."
+- S2 (verbatim, 2026-10-31): "Todo listo para crear el plan ODD el worktree y commitear asi yo ejecuto en sesion fresca? si es asi ejecutálo"
+- S3 (decisión humana, 2026-10-31): target Forgejo app 17.x. Cierra T1 del
+  rationale (`odd/tasks/forgejo-16-upgrade.md`, rama `feat/forgejo-16-upgrade`):
+  15.0.11 LTS queda como fallback documentado, no como target.
+- S4 (contexto heredado): rationale con unknowns U1–U4 resueltos + plan de
+  validación/rollback en `odd/forgejo-16-upgrade/tasks` (Engram, proyecto
+  homelab) y rama `feat/forgejo-16-upgrade` (commit `46ffdefb`, local).
+  Leer ambos antes de T1. Nota de base: esta rama nace de `forgejo/main` @
+  `e6724df1` (incluye #241 tea-removal); la rama del rationale quedó en
+  `359addb3` — no cherry-pickear nada de ella, solo leerla.
+
+## Objetivo
+
+Subir Forgejo `15.0.5-rootless` (chart OCI `17.1.5`) a Forgejo app 17.x con
+chart verificado, validado en loop descartable y con rollback listo, para
+desbloquear API de Actions (`runs/{id}/jobs`, logs, cancel/rerun) para el
+tooling de agentes (`gt`).
+
+## Problema
+
+15.0.5 responde 200 en `actions/runs` pero 404 en `actions/workflows` y
+`runs/{id}/jobs` (probe 2026-10-30); `gt run/workflow` se degrada y los
+logs por job exigen `fj-ex`. Serie 16 (que trae esos endpoints) está EOL;
+17.0.1 stable vigente hasta 28-ene-2027.
+
+## Por qué
+
+Habilitador, no fix: nada roto hoy (veredicto rationale). Paga solo por
+(a) jobs/logs/cancel/rerun vía API, (b) Authorized Integrations,
+(c) salir de una serie sin soporte futuro. `workflows-list` (#15091)
+seguirá faltando en 17 — queda documentado, no bloquea.
+
+## Scope / no-scope
+
+Scope autorizado (sesión fresca): T1–T5 abajo. Superficies editables:
+`apps/forgejo/base/repository-oci.yaml` (tag chart),
+`apps/forgejo/base/helm-release.yaml` (+ `production/` si el bump lo
+exige), docs tocados por el cambio (README/notas). Commits unidad de
+trabajo en la rama; push/PR/merge los decide el humano.
+No-scope: tea-removal (cerrado en #241); runner (13.2.0 ya ≥13.2, sin
+bump); Cilium/OpenBao (sin cambio, solo validar); live cluster pre-merge;
+secretos MATERIAL (SOPS, `gt auth token`, root Bao); ramas remotas ajenas.
+
+## Constraints
+
+- Remoto canónico `forgejo`; base `--base forgejo/main`; antes de push:
+  `scripts/check-base-integrity.sh --base forgejo/main --all`.
+- ADR-065: pins + lookup runtime, sin snapshots de values.
+- Validación: L1→L4 gates + loop `k3d-local-dev`
+  (`.agents/skills/k3d-local-dev/SKILL.md`): cluster → bootstrap rama →
+  `cilium-dbg preflight validate-cnp` + `connectivity test` → SOPS
+  decrypt → probes → destruir. Lifecycles privilegiados los ejecuta el humano.
+- Rollback (del rationale): snapshot Longhorn PVC 50Gi (`resource-policy:
+  keep`) + backup CNPG + `forgejo dump` + `flush-queues`; ventana
+  human-gated post-merge single-writer; re-tag + restore (anti-downgrade DB).
+
+## Tasks
+
+- [ ] T1 — Fijar pins por descubrimiento. ARRANCAR con
+  `helm show values oci://code.forgejo.org/forgejo-helm/forgejo --version 17.3.2`
+  + `helm show chart` (leer `appVersion`) hasta hallar el chart que mapea
+  app 17 (último conocido 17.3.2→15.0.11; si no hay chart para 17, evaluar
+  override `image.tag 17.x-rootless` sobre chart 17.3.x). Registrar chart
+  tag + image tag/digest en este doc. Cierra gap #13031 de paso (¿15.0.11
+  trae jobs/logs? informativo). Route: direct inline (descubrimiento
+  runtime, ≤2 áreas). Sin commit (solo edita este doc).
+- [ ] T2 — Bump manifests (pins T1; values solo si el chart lo exige;
+  `checkDeprecation: true` ya vigila) + L1→L4 en verde. Route: direct
+  inline. Commit unidad #1.
+- [ ] T3 — Loop k3d completo + `forgejo doctor check --all` + probe
+  read-only (`runs` 200, `runs/{id}/jobs` 200 esperado, `workflows` 404
+  documentado hasta #15091) + Gateway :443/SSH 2222. Route: direct inline.
+  Commit unidad #2 (evidencia, no manifests vivos).
+- [ ] T4 — Backup + ventana human-gated + upgrade post-merge +
+  verificación viva; rollback armado. Route: direct inline (humano en
+  lifecycles). Commit unidad #3.
+- [ ] T5 — Cierre: suite shell en verde, `check-base-integrity`,
+  `Risk:` por ítem, PR contra `forgejo` (lo abre el humano). Route: direct.
+
+## Aceptación
+
+Pins fijados con evidencia (T1); L2/L3 gates verdes; k3d verde con jobs
+200 + workflows 404 documentado; backup/rollback listos y ventana
+coordinada; `Risk:` escrito; cero secretos impresos; cero writes fuera de
+superficie; cero push/PR/merge sin orden humana.
+
+## Log
+
+- L1 (verbatim, 2026-10-31): "osea que ya hay incluso una 17.x? si es asi mejor aun! arrnaca la sesion con ese helm show values. Todo listo para crear el plan ODD el worktree y commitear asi yo ejecuto en sesion fresca? si es asi ejecutálo"
+- L2 (2026-10-31, plan): plan creado sin colisiones (sin rama/doc/mirror
+  previos para 17-upgrade); worktree en
+  `~/workspaces/homelab.feat-forgejo-17-upgrade`, base `e6724df1`.
+  Primer comando de la sesión fresca: T1 (`helm show values … --version 17.3.2`).

@@ -59,3 +59,15 @@ spec:
         - ports:
             - port: "443"
               protocol: TCP
+    # fix-ci-runner-fetch-403 (2026-10-30): the daemon talks to Forgejo through
+    # the internal-gateway VIP (forgejo.athanor.local, world :443), NOT to the
+    # forgejo pods on :3000 directly. No rule covered that path: it survived on
+    # an established pre-policy connection until an identity flip (21:28, GC
+    # 21:58) denied the stale conn with per-request 403s. Pin the instance FQDN
+    # so the daemon path is explicitly allowed regardless of identity churn.
+    - toFQDNs:
+        - matchName: "forgejo.athanor.local"
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP

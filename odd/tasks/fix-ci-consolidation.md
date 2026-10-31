@@ -52,13 +52,28 @@ el humano (el agente nunca corre `wt remove`).
   parking semántico; C4 vela con su kustomization y rinde verde.
 - T2 (P0) — SIN OBJETO 2026-10-31: L2 verde en base actual (ver T1/L4). Si un PR
   futuro lo pone rojo, reabrir con nueva medición antes de tocar nada. S1.
-- T3 (P1) — T0 evidencia viva (humano) → decisión CNP (a)/(b)/(c) → commit separado
-  en esta rama. S3. Route: inline (1 archivo CNP + doc). Commit: _pending_
-  (`c856ac4d` ya existe como hipótesis, no mergear).
+- T3 (P1) — T0 evidencia viva (humano + agente autorizado solo-reads) → decisión CNP:
+  **(a) MERGEAR el FQDN como hardening explícito.** Evidencia 2026-10-31: endpoint 574
+  ident 108009 ready (estable ~24h, misma ident post-restart 30-oct); realized egress =
+  baseline + runner-cnp(:3000 a pods forgejo + :443 solo FQDNs públicas) + dns(:53);
+  la regla :443 NO contiene forgejo.athanor.local (handoff confirmado). Hubble via
+  relay: `FetchTask H2 → forgejo-pod:3000 FORWARDED` — el destino en wire es :3000
+  del backend (DNAT de la VIP .241 pre/post-evaluación), cubierto por la regla :3000
+  existente. Mecanismo Q1 resuelto: no hay hueco latente, el path pasa por DNAT→:3000
+  permitido. (c) rechazado: DNS funciona en todos lados, nada que enmendar.
+  (b) descartado a favor de (a): el allow es no-op observable hoy pero documenta
+  intención + future-proof ante cambio de datapath. Anotar en doc madre: NO evita
+  recurrencia por churn de identidad (lo cubre el watcher). S3. Route: inline.
+  Commit: `e33f19fe` ya en rama (hipótesis confirmada, no enmendar).
 - T4 (P2) — Coordinar follow-ups `save-extract` y `blindspots` (fuera de esta rama).
-  S2. Route: inline. Commit: n/a (docs de coordinación).
-- T5 (P1) — Close-out: veredictos por S#, failed/skipped/pending, refresh del mirror
-  Engram. S1-S5. Route: inline. Commit: _pending_.
+  Done 2026-10-31: boundary fijado — `save-extract` coordina con lane audit (ambos
+  tocan `src-build-verify.yaml`); `blindspots` independiente (SIGNAL, 33 líneas).
+  S2. Route: inline.
+- T5 (P1) — Close-out: veredictos S1 verde-en-main (sin objeto), S2 slices L2+CNP
+  (audit fuera), S3 (a) con evidencia, S4 boundary audit, S5 modo. Checks: L2 local
+  PASS 166/FAIL 0; Hubble FORWARDED fresco; Tier-1 4/4 removido + remota borrada;
+  wt-refine aplicado y verificado. Skipped: L3 kubeconform (sin medir), H1 desde pod
+  (innecesario: H2 daemon alcanza). Done 2026-10-31.
 
 ## Log
 
@@ -85,3 +100,10 @@ el humano (el agente nunca corre `wt remove`).
   base actual; el enrojecimiento conocido murió con el tree viejo (keda, CRs Flux,
   fósil `infrastructure/`). Premisa S1 queda histórica: vale para el período
   pre-#233/#234/#235, no para `main` actual.
+- L5 — T0 ejecutado 2026-10-31 (humano: pods wide, endpoint list, CiliumEndpoint CR;
+  agente autorizado solo-reads: `endpoint get 574` 448 líneas, realized egress,
+  Hubble via relay port-forward): ident 108009 estable, regla :443 sin FQDN interno,
+  FetchTask fresco FORWARDED a pod:3000. Veredicto: (a) mergear FQDN.
+- L6 — Close-out 2026-10-31: rama con `e33f19fe` (regla), `24b33279` (handoff),
+  consolidación, refine wt, marker-hygiene. Push/PR/merge = decisión del operador.
+  Sugerencia: un PR chico con todo (coherente) o partir AGENTS.md en PR propio.

@@ -57,9 +57,13 @@ changed lines (tea wrapper + suite deletion alone may exceed it; decide at commi
     (src-image-pipeline:181, gateway-49297:139); worktrunk-tea-flow STAYS
     (0 operative refs, all hits historical-exempt). Separate commit (T2 already
     landed as b8fa985d).
-- [ ] T4 — Closeout: gt suite green, live read-only probes, parity log,
+- [x] T4 — Closeout: gt suite green, live read-only probes, parity log,
     `check-base-integrity.sh --base forgejo/main --all`, `Risk:` per item.
-    Route: worker verdict + parent countersign.
+    Route: worker verdict + parent countersign. DONE 2026-10-31: verify
+    mvwky3dc-4-8eep all PASS (suite 22/22, doctor :443 200, runs list 200,
+    sweep clean excl. historical TIL path); parent: suite 22/22 rerun GREEN,
+    base-integrity PASS (ancestry + tree-drift; 9 behind, AGENTS.md conflict
+    candidate → rebase at PR time).
 
 ## Log
 
@@ -92,3 +96,12 @@ changed lines (tea wrapper + suite deletion alone may exceed it; decide at commi
   accepted). Delivery: ask-once single PR — deletions (~900 lines, one coherent
   unit) exceed the ~400 heuristic by nature; no chain (stacked slices of pure
   deletions add review cost, not focus). Slice boundary: T1+T2+T3 in one PR.
+- L7 (T4 done 2026-10-31, verify mvwky3dc-4-8eep + parent countersign):
+  S1 PASS (parity + live 200s + suite green), S2 PASS with boundary (per-job
+  logs fj-ex-only on both clients, no loss), S5 PASS (tea files absent, gt paths
+  present). `Risk:` T1 low (gt api+jq resolution; fj-ex still per-job truth);
+  T2 low (list-only fallback, exit shape kept; deletions versioned restorable);
+  T3 low (docs/renames only). Advisories (out of scope, untouched): gt suite
+  /tmp/opencode sandbox assumption; pre-existing `if ! cmd; then rc=$?` rc=0
+  quirk. Human-owned: ~/.local/bin/tea-forgejo shim removal, rebase onto
+  forgejo/main at PR time (AGENTS.md conflict candidate), push/PR/merge.

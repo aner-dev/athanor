@@ -44,10 +44,12 @@ changed lines (tea wrapper + suite deletion alone may exceed it; decide at commi
     Route: worker. Commit with parity evidence. DONE 2026-10-31: GT_WRAPPER +
     jq max_by; live parity 416bb86→451, 4714ed8→450, 1f016f3→446 identical;
     deadbee exit 2; run 451 full poll exit 1 + corte.
-- [ ] T2 — Port `scripts/ci-logs.sh` list-only fallback to `gt api`; delete
+- [x] T2 — Port `scripts/ci-logs.sh` list-only fallback to `gt api`; delete
     tea files + mise pin (parent refreshes lock via `mise install`); update
     docs per S5 with per-file verdict. Route: worker (+ parent lock).
-    Commit: deletions + docs.
+    Commit: deletions + docs. DONE 2026-10-31: fallback → gt api runs list;
+    git-rm 4 tea files; pin + tea:check-scopes block gone; lock refreshed
+    (tea entries removed); docs/skills deferred to T3.
 - [ ] T3 — Rename skill dirs + guide per S5; fix ALL refs (report count);
     human removes `~/.local/bin/tea-forgejo` shim (out of repo, not ours).
     Route: worker. Commit with T2 if under budget else separate.
@@ -72,3 +74,10 @@ changed lines (tea wrapper + suite deletion alone may exceed it; decide at commi
   →200; SHA filter jq startswith + max_by matches old python3 max (dup-SHA
   1f016f3→446 not 442); parent: bash -n OK, dry-run OK, tea refs gone except
   pre-existing fj-ex python3 guard.
+- L5 (T2 done 2026-10-31, worker mvwkry22-2-dldz + parent countersign + lock):
+  ci-logs fallback → `gt-forgejo.sh api "repos/$REPO/actions/runs?limit=20"`
+  (fj-ex primary untouched, exit shape preserved); live gt api limit=2 →200;
+  parent: bash -n OK, dry-run OK, scripts/+mise.toml clean of deleted-file refs
+  (only gt-forgejo.sh:5 successor note, T3 scope); `mise install` refreshed
+  lock (tea entries gone). Flagged pre-existing (untouched, for T4):
+  `if ! cmd; then rc=$?` yields rc=0 in failure branch.

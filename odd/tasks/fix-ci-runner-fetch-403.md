@@ -68,3 +68,7 @@ forgejo.athanor.local en la CNP (commit separable, sin push/PR sin orden).
   Daemon sin retry en Declare (exit 1 ante 503 con Forgejo caído) → 4 restarts hasta que Forgejo
   levantó; se auto-recuperó. Runs 443/445/446 ejecutaron (failures propios del src-pipeline).
   Identidad 108009 viva 14h, sin nuevo flip. Nodo sin reboot (Ready desde 12-oct).
+- L3 (2026-10-31, orden humana): pusheado doc+follow-up SIN el commit FQDN (rama
+  fix/ci-runner-cnp-fqdn preserva c856ac4d para discusión aparte); implementado
+  scripts/check-runner-path.sh (watcher workstation: 403-rate, stale-ID predictivo por
+  `identity get` autoritativo, Declare-fail; contrato watcher-scripts.md).

@@ -46,6 +46,14 @@ the local-build contract — see the CI/local split below.
   `podman push --format oci`. NEVER floating-only tags. Rebuilding the same
   commit re-pushes identical content over both tags (overwrite, idempotent —
   the digest does not change); there is no fail-on-rebuild.
+- **MUST:** CI owns `:latest` (and `:SHA` tags) under `athanor/<app>` — the
+  merge-push job is the SOLE writer. Humans NEVER `podman push` to an app
+  path: the Policy tracks `^latest$`, so any manual write hijacks the next
+  deploy (incident 2026-10-31: a manual `:0.1.0` rebuild moved `:latest` →
+  flux rolled the hand-built image to prod). Manual/experimental builds go to
+  scratch paths (e.g. `athanor/<app>-dev:<user>-*`, never watched by
+  automation) or ride CI (merge to main). Version releases, when needed, are
+  tags cut BY CI from git tags — never hand-pushed.
 - **MUST:** CI assembly (never `podman build` in jobs): app-native static
   build → rootfs tarball (app files + server binary, root-owned) →
   `podman import` with `--change` flags (`USER`, `ENTRYPOINT`, `ENV`, `EXPOSE`)

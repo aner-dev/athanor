@@ -37,7 +37,7 @@ use VIPs, node consumers use ClusterIPs (ADR-083). The current
 ## Tasks
 
 - T1 [x] S1 — Add the two lines to `gatewayclassconfig.yaml`. Route: inline (single manifest file, values-like). Evidence: commit to record; L2/L3 scoped PASS, render shows field on both configs, diff = 2 added lines.
-- T2 [ ] S2-S3 — L2/L3 local pre-checks, base integrity, push to `forgejo`, open PR (`type:bug` per `fix/` prefix), report live-read results post-merge. Route: inline.
+- T2 [x] S2-S3 — L2/L3 local pre-checks, base integrity, push to `forgejo`, open PR (`type:bug` per `fix/` prefix), report live-read results post-merge. Route: inline. Evidence: PR #242 (https://forgejo.athanor.local/forgejo_admin/athanor/pulls/242), base-integrity PASS at tip, scoped L2/L3 PASS. S3 live read pending post-merge (Flux reconciles main only).
 
 ## Log
 

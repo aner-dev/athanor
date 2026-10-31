@@ -134,6 +134,7 @@ Start with [README](README.md), then [ADR-053](053-adr-lifecycle-standard.md) + 
 | [092](092-absence-semantics-and-deadman-switch.md) | Absence Semantics and the Dead-Man Switch | Proposed | `up == 0` is blind to a vanished target; watchdog + out-of-cluster witness |
 | [105](105-vmui-exposure-and-vmanomaly-deferral.md) | Expose Embedded vmui, Defer vmanomaly | Accepted | vmui route planned (follow-up slice); vmanomaly deferred with falsifiable triggers |
 | [106](106-vmui-lane-shape-refinement.md) | vmui CNP Lane Shape Refinement | Accepted | Refines 105§2 (related-only, no supersession): fromEntities ingress + 8428/8429 |
+| [107](107-vmagent-ui-internal.md) | Expose Embedded vmagent UI Internal-Only (CORE Rationale) | Accepted | Mirrors 105/106 for vmagent: vmagent.athanor.local + fromEntities ingress → 8429 |
 
 ## Registry / OCI
 

@@ -92,3 +92,9 @@ PR contra `forgejo` salvo que el diff supere ~400 líneas.
   verificados inline; 2 refs `tea` operativas en AGENTS.md 84/87 → `gt`;
   commits `017173bf` (T1) + `5d8f340f` (T2+T3). Delivery: single-PR
   (`ask-once` del doc; ~440 líneas + lock, bajo el presupuesto).
+- L6 (2026-10-31, padre): push a `forgejo/feat/gt-migration` (5 commits) + PR
+  #234 creado con el propio wrapper (`gt pr create --body-file`, dogfood OK).
+  Login `write:repository` human-gated previo. Follow-ups fuera del slice:
+  (a) `gt-check-scopes.manifest` mezcla credenciales (write medido con login
+  tea, no con el token de gt — el gate dice OK y el servidor 403ea);
+  (b) borrar `tea` + su suite cuando el PR mergee; (c) `gitea/cli#53` abierto.

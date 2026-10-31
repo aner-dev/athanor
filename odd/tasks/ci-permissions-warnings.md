@@ -28,9 +28,9 @@ Adopting Authorized Integrations, `enable-openid-connect` wiring, runner bump, a
 
 | ID | Spec | Route | State |
 |----|------|-------|-------|
-| T1 | S1–S3, S5 | inline (≤2 areas: 3 workflows + 1 doc line; mechanical, already understood) | done for S1, S5; S3 acceptance pending T3 |
+| T1 | S1–S3, S5 | inline (≤2 areas: 3 workflows + 1 doc line; mechanical, already understood) | done (S1, S3, S5) |
 | T2 | S4, S5 | inline read-only research (no writes outside this doc) | done |
-| T3 | S2, S3 | requires human push/merge order — blocked | pending |
+| T3 | S2, S3 | requires human push/merge order — blocked | done 2026-10-31 (see L6) |
 
 ## T2 — verdict: do NOT adopt Authorized Integrations (now)
 
@@ -65,6 +65,7 @@ Adopting Authorized Integrations, `enable-openid-connect` wiring, runner bump, a
   - Not yet provable locally (S3): a PR run showing zero `permissions field` caveats and green CI — needs the push (T3).
 - L5 (base-integrity, pre-push gate): `scripts/check-base-integrity.sh --base forgejo/main --all` → PASS (ancestry + tree-drift), 0 intentional deletions. Re-run after the rebase before the push.
 - ODD slice metric note: the commit-msg hook reports ~194k authored lines "since origin/main" — that is the codeberg mirror, far behind; the real branch point is `forgejo/main`, so this slice is 2 commits / ~80 authored lines. No chained PR needed (delivery: single PR).
+- L6 (T3 closure, 2026-10-31): PR #254, pr-gate run index_in_repo 482 = 11/11 jobs success (same job names as pre-change run 479), merged into main as b9b4d1cc by forgejo_admin using the default merge style (not squash). Post-merge: `git grep -n '^\s*permissions:' forgejo/main -- .forgejo/` → no matches. Note: the Forgejo `permissions field` caveat banner is UI-only — absent from `GET /repos/.../actions/runs/{id}`.
 
 ## Risk
 

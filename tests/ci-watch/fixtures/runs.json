@@ -1,0 +1,32 @@
+{
+ "total_count": 3,
+ "workflow_runs": [
+  {
+   "id": 560,
+   "index_in_repo": 482,
+   "name": "pr-gate",
+   "head_branch": "fix/ci-permissions-warnings",
+   "status": "completed",
+   "conclusion": "success",
+   "commit_sha": "b9b4d1ccaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  },
+  {
+   "id": 559,
+   "index_in_repo": 481,
+   "name": "pr-gate",
+   "head_branch": "main",
+   "status": "completed",
+   "conclusion": "success",
+   "commit_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  },
+  {
+   "id": 558,
+   "index_in_repo": 480,
+   "name": "pr-gate",
+   "head_branch": "main",
+   "status": "completed",
+   "conclusion": "failure",
+   "commit_sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+  }
+ ]
+}

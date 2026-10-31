@@ -260,10 +260,14 @@ jobs:
           printf '%s' "${COSIGN_PRIVATE_KEY}" > /tmp/cosign.key
           chmod 600 /tmp/cosign.key
           # run-457 attempt-3 verdict: `podman login` writes podman's auth
-          # file, which cosign never reads — cosign needs ~/.docker/config.json.
-          mkdir -p ~/.docker
-          printf '{"auths":{"%s":{"auth":"%s"}}}' "registry.athanor.local" "$(printf '%s:%s' "${REGISTRY_USER}" "${REGISTRY_TOKEN}" | base64 -w0)" > ~/.docker/config.json
-          chmod 600 ~/.docker/config.json
+          # file, which cosign never reads — cosign needs docker-format auth.
+          # Neutral path via DOCKER_CONFIG (NOT ~/.docker — no Docker runs
+          # here; the format is docker by upstream constraint, the location
+          # is ours). Values never in git.
+          mkdir -p /tmp/ci-auth
+          printf '{"auths":{"%s":{"auth":"%s"}}}' "registry.athanor.local" "$(printf '%s:%s' "${REGISTRY_USER}" "${REGISTRY_TOKEN}" | base64 -w0)" > /tmp/ci-auth/config.json
+          chmod 600 /tmp/ci-auth/config.json
+          export DOCKER_CONFIG=/tmp/ci-auth
           mise exec -- cosign sign --yes --key /tmp/cosign.key --tlog-upload=false "$IMG:$SHA"
           mise exec -- cosign sign --yes --key /tmp/cosign.key --tlog-upload=false "$IMG:latest"
           rm -f /tmp/cosign.key

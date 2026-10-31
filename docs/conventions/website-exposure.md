@@ -87,6 +87,8 @@ Precedent: `apps/portfolio-site/` (first external site, live skeleton).
 No in-cluster policy engine (Kyverno/Gatekeeper deferred — single-node cost,
 no multi-dev pressure; PSS + CI lint instead). Revisit only on trigger: 3+
 dynamic workloads, 2 consecutive admitted-bad-deploys, or agents bypassing CI.
+Re-evaluated 2026-10-31 (cosign gap-review G1, single-operator threat model):
+discarded again, triggers unchanged — 2nd evaluation, no new trigger met.
 No operators in this flow (trivy-operator / Tetragon are Phase 4, trigger-gated).
 
 ## Cadence (decided T6, 2026-10-28 — no periodic CronJob, no operator)

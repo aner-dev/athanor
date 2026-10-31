@@ -177,7 +177,7 @@ stage digest — bump both sides together. Same commit +
   first (re-list runs before assuming the workflow broke).
 - **`tea`/`fj-ex` cannot list org-level action secrets** (verified tool gap):
   an empty repo-level `actions secrets list` means check the UI scope, not
-  that secrets are missing (doctrine now in `forgejo-registry` + `tea-core`
+  that secrets are missing (doctrine now in `forgejo-registry` + `gt-core`
   skills — the 2026-10-30 lesson).
 
 ## Push-failure residue + retention proposal (T5)

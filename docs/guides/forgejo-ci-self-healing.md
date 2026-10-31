@@ -115,7 +115,7 @@ or session. Without a login, `fj-ex` fails cleanly
 (`No stored UI creds… Run fj-ex auth login first`); the loop treats that as
 "auth missing", not as "CI red".
 
-Fallback: `tea` via `scripts/tea-forgejo.sh` lists runs only —
+Fallback: `gt api "repos/<owner>/<repo>/actions/runs?limit=20"` via `scripts/gt-forgejo.sh` lists runs only —
 `runs view`/`logs` answer 404 on the jobs endpoint (measured T1/L6). If the
 agent says it needs `fj-ex` logs, that is why.
 

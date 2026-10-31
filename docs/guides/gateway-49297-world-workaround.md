@@ -136,7 +136,7 @@ breakage is an auth problem, so do not mint logins or tokens to "fix" it:
   gateway is healthy; in-cluster Service DNS or a `localhost:3000` forward when
   it is not). Use that skill instead of inventing another hostname here.
 
-Agent doctrine: `docs/guides/tea-agent-skills.md` §5 and
+Agent doctrine: `docs/guides/gt-agent-skills.md` §5 and
 `docs/til/2026-10-18-tea-forgejo-clusterip-access.md`.
 
 ## Watching upstream

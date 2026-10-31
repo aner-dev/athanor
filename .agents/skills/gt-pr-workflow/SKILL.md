@@ -18,7 +18,7 @@ verified against gt 0.2.0 via `gt pr <subcommand> --help`.
 
 Reach Forgejo through `scripts/gt-forgejo.sh` — it takes the same arguments
 as `gt` and injects `--host/--user/-R` for you
-(`docs/guides/tea-agent-skills.md` §5).
+(`docs/guides/gt-agent-skills.md` §5).
 
 ## Activation Contract
 

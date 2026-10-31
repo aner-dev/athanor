@@ -3,7 +3,7 @@ set -euo pipefail
 
 # Pre-remove guard, run BLOCKING by the `wt pre-remove` hook before a worktree
 # and its branch are deleted. This is the repo's real post-merge event: closure
-# goes through a tea PR, not `wt merge`, so `pre-merge`/`post-merge` never fire
+# goes through a gt PR, not `wt merge`, so `pre-merge`/`post-merge` never fire
 # in the standard flow and the retirement step is where the work actually ends.
 #
 # Two jobs:

@@ -50,9 +50,13 @@ changed lines (tea wrapper + suite deletion alone may exceed it; decide at commi
     Commit: deletions + docs. DONE 2026-10-31: fallback → gt api runs list;
     git-rm 4 tea files; pin + tea:check-scopes block gone; lock refreshed
     (tea entries removed); docs/skills deferred to T3.
-- [ ] T3 — Rename skill dirs + guide per S5; fix ALL refs (report count);
+- [x] T3 — Rename skill dirs + guide per S5; fix ALL refs (report count);
     human removes `~/.local/bin/tea-forgejo` shim (out of repo, not ours).
-    Route: worker. Commit with T2 if under budget else separate.
+    Route: worker. Commit with T2 if under budget else separate. DONE 2026-10-31:
+    3 git-mv renames, 14 operative fixes across 9 files + 2 parent gaps
+    (src-image-pipeline:181, gateway-49297:139); worktrunk-tea-flow STAYS
+    (0 operative refs, all hits historical-exempt). Separate commit (T2 already
+    landed as b8fa985d).
 - [ ] T4 — Closeout: gt suite green, live read-only probes, parity log,
     `check-base-integrity.sh --base forgejo/main --all`, `Risk:` per item.
     Route: worker verdict + parent countersign.
@@ -81,3 +85,10 @@ changed lines (tea wrapper + suite deletion alone may exceed it; decide at commi
   (only gt-forgejo.sh:5 successor note, T3 scope); `mise install` refreshed
   lock (tea entries gone). Flagged pre-existing (untouched, for T4):
   `if ! cmd; then rc=$?` yields rc=0 in failure branch.
+- L6 (T3 done 2026-10-31, worker mvwku65l-3-d5ll + parent countersign):
+  renames clean (R/RM), rg operative-refs CLEAN excl. historical; bash -n OK;
+  pr-standard:10 rewrite accepted (gt label list rc=0 live); forgejo-ci-self-healing
+  §9 neutralized, AGENTS.md:128 anecdote kept as history (asymmetry flagged,
+  accepted). Delivery: ask-once single PR — deletions (~900 lines, one coherent
+  unit) exceed the ~400 heuristic by nature; no chain (stacked slices of pure
+  deletions add review cost, not focus). Slice boundary: T1+T2+T3 in one PR.

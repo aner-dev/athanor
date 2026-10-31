@@ -141,5 +141,5 @@ while wiring the observability contracts:
 ## Gt-forgejo access (S11)
 - En este repo el camino a Forgejo es `scripts/gt-forgejo.sh` (o `gt-forgejo`): inyecta `--host/--user/-R` donde el subcomando los declara.
 - `gt auth status` sin `--verify` no es un health check — usá `scripts/gt-forgejo.sh doctor`.
-- Nunca ejecutes `gt auth token` (imprime el token). `tea` está retirado; ver `odd/tasks/gt-migration.md`.
+- Nunca ejecutes `gt auth token` (imprime el token). `tea` está retirado, el CLI vigente es `gt`; ver `odd/tasks/gt-migration.md`.
 - La cuenta es `--user forgejo_admin` sobre `--host https://forgejo.athanor.local`.

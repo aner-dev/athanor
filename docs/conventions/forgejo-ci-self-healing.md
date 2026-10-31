@@ -51,15 +51,17 @@ series (`apps/forgejo-runner/base/observability/`). Pressure, throttling, or
 OOMKilled routes to F2 (infra path). Clean signals route to F1/B1/X1. A red
 CI on a starved runner is an infra finding, never a code bug.
 
-## 5. Tool priority + tea fallback limits (S2)
+## 5. Tool priority + gt fallback limits (S2)
 
 - Primary: `fj-ex` 0.1.12 (`cargo:forgejo-cli-ex = 0.1.12` in `mise.toml`):
   `actions runs --repo <owner/repo> --latest`,
   `actions logs job --repo <owner/repo> --latest --job-index 0`,
   `actions rerun --repo <owner/repo> --latest --failed-only`.
-- Fallback: `tea` via `scripts/tea-forgejo.sh`, **list-only**.
-  `runs view`/`logs` answer 404 on `/api/v1/repos/…/actions/runs/{id}/jobs`
-  (Gitea/Forgejo API divergence, measured T1/L6). Never assume `tea` can
+- Fallback: `gt api "repos/<owner>/<repo>/actions/runs?limit=20"` via
+  `scripts/gt-forgejo.sh`, **list-only** (`gt run` NOT usable — upstream gap
+  `gitea/cli#53`). `runs view`/`logs` answer 404 on
+  `/api/v1/repos/…/actions/runs/{id}/jobs` (Gitea/Forgejo API divergence,
+  measured T1/L6). Never assume `gt` can
   fetch job logs or re-run.
 - Auth is cookie-based (`fj-ex auth login`, human-gated). Missing login is an
   auth error (exit 2), not CI-red.
@@ -108,7 +110,7 @@ CI on a starved runner is an infra finding, never a code bug.
 1. Record the verdict per §2 (F1/F2/B1/X1 with evidence lines).
 2. `fj-ex actions rerun --repo forgejo_admin/athanor --run-index <N>
    --failed-only` (dry-run first). Per-job POST exists on this Forgejo
-   (`15.0.5+gitea-1.22.0`); `tea` list-only fallback never reruns (§5).
+   (`15.0.5+gitea-1.22.0`); `gt` list-only fallback never reruns (§5).
 3. close+reopen ONLY as last resort (rerun unavailable or the run itself
    is corrupt): one PR at a time, never parallel across PRs — it re-runs
    all 11 jobs (maximum exposure) and spams history.
@@ -125,7 +127,7 @@ CI on a starved runner is an infra finding, never a code bug.
   minutes). The authoritative signal is the combined status per context
   (the per-job `Successful in Xs` lines with no `Failing`); never read a
   glyph tally over the whole output — a watcher counting marks reports
-  green while `tea` prints failure, and the PR description documenting the
+  green while the failing job prints failure, and the PR description documenting the
   bug counts as a failure mark too.
 - Load-bearing green: a GATE job with no `continue-on-error` passing in CI
   proves its checker exits 0 inside CI (vendored checkout resolved, setup

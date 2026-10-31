@@ -9,6 +9,14 @@
 #   (alerts pipeline, telemetry pipeline) and blind-gating it would redden
 #   every PR until someone qualifies prose nobody asked to touch.
 #
+# TOOLING: grep, NOT rg. ripgrep is a dev-only tool in mise.toml and is absent
+#   from the CI image bake spec (docs/conventions/ci-workflow-standard.md), so a
+#   gate-family script (every scripts/check-*.sh, wired or not) that shells out
+#   to it dies in CI — tests/scripts/test-gates-image-tools.sh guards this.
+#   The -i flag preserves the old rg -S (smart-case) behavior: the alias pattern
+#   is all lowercase, so the original matched case-insensitively
+#   (Container-Pipeline, IMAGE-BUILD count as hits). INFO census uses -i too.
+#
 # WHY SIGNAL-first: a GATE job with no baseline mechanism cannot be wired as
 #   a GATE at all (repo doctrine: zero NEW failures vs a recorded baseline,
 #   never absolute green on a known-red base). Promotion to GATE happens only
@@ -30,8 +38,13 @@ SCOPE=(docs/ .agents/skills/ scripts/)
 PATTERN='container-pipeline|image-build|image_pipeline'
 # Self-exclusion: the script names the pattern it sweeps, and the glossary
 # SSOT names the forbidden aliases to forbid them (Avoid + Rejected rows).
-# Neither is a usage violation, so both are excluded from the FAIL scan.
-EXCLUDE_GLOBS=(--glob '!scripts/check-vocabulary.sh' --glob '!docs/conventions/ubiquitous-language.md')
+# Neither is a usage violation, so both are excluded from the FAIL scan
+# (--exclude matches basenames; both are unique in the swept scopes).
+# charts/ mirrors the root .ignore (`**/charts/`): the old rg-based scan never
+# saw vendored manifests via rg's implicit ignore rule, and the grep port must
+# not silently widen the scope.
+GREP_EXCLUDES=(--exclude=check-vocabulary.sh --exclude=ubiquitous-language.md
+  --exclude-dir=charts)
 BASELINE=""
 
 usage() {
@@ -64,15 +77,17 @@ fi
 HITS_FILE="$(mktemp)"
 trap 'rm -f "$HITS_FILE"' EXIT
 
-# Forbidden aliases: case-sensitive, exit 0 from rg means hits found.
-if rg -n --no-heading -S "$PATTERN" "${EXCLUDE_GLOBS[@]}" "${SCOPE[@]}" >"$HITS_FILE" 2>/dev/null; then
+# Forbidden aliases: grep -i preserves the old rg -S (smart-case) semantics —
+# the pattern is all lowercase, so uppercase variants count as hits. Exit 0
+# means hits found, 1 means no matches (same convention rg used).
+if grep -rnI -E -i "$PATTERN" "${GREP_EXCLUDES[@]}" "${SCOPE[@]}" >"$HITS_FILE" 2>/dev/null; then
   :
 else
-  rg_status=$?
-  if [[ $rg_status -eq 1 ]]; then
+  grep_status=$?
+  if [[ $grep_status -eq 1 ]]; then
     : >"$HITS_FILE" # no matches
   else
-    echo "rg failed (status $rg_status) — tooling error, not a vocabulary verdict" >&2
+    echo "grep failed (status $grep_status) — tooling error, not a vocabulary verdict" >&2
     exit 2
   fi
 fi
@@ -85,8 +100,15 @@ else
   cp "$HITS_FILE" "$NEW_FILE"
 fi
 
-# INFO-only: unqualified "pipeline" census (never gates).
-INFO_COUNT="$(rg -c --no-heading -S '[^a-z-]pipeline' "${SCOPE[@]}" 2>/dev/null | awk -F: '{s+=$NF} END {print s+0}')"
+# INFO-only: unqualified "pipeline" census (never gates; -i mirrors old rg -S).
+# --exclude-dir=charts mirrors .ignore like the old scan did; the two
+# self-excluded files ARE counted here, exactly as before (census never
+# excluded them). --exclude='*tfplan*' mirrors .gitignore (`*tfplan*`, verified
+# via rg --debug): docs/til/2026-01-31-tofu-apply-prod-tfplan.md is TRACKED but
+# matches gitignore, so rg hid it and grep counts its 2 mentions. INFO-only;
+# the FAIL scan intentionally has no such exclusion (a tracked file carrying a
+# real forbidden alias SHOULD be flagged — old hiding was tool accident).
+INFO_COUNT="$(grep -rc -E -i '[^a-z-]pipeline' --exclude-dir=charts --exclude='*tfplan*' "${SCOPE[@]}" 2>/dev/null | awk -F: '{s+=$NF} END {print s+0}')"
 
 NEW_COUNT="$(wc -l <"$NEW_FILE" | tr -d ' ')"
 TOTAL_COUNT="$(wc -l <"$HITS_FILE" | tr -d ' ')"

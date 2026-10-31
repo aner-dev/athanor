@@ -30,9 +30,9 @@ Delivery: one PR. Out of scope: Authorized Integrations adoption, `ci-oci-publis
 
 | ID | Spec | Route | State |
 |----|------|-------|-------|
-| T1 | S1 | delegated writer (script + tests; RED→GREEN with fake `gt-forgejo`) | pending |
-| T2 | S5 | delegated writer (3 docs, append-only; T4 stays unticked) | pending |
-| T3 | S2 | delegated writer (template merge-notes line) | pending |
+| T1 | S1 | delegated writer (script + tests; RED→GREEN with fake `gt-forgejo`) | done — `scripts/ci-watch.sh` + `tests/ci-watch/` |
+| T2 | S5 | delegated writer (3 docs, append-only; T4 stays unticked) | done — 3 docs, T4 unticked by design |
+| T3 | S2 | delegated writer (template merge-notes line) | done — PR template |
 | T4 | S5 | blocked: needs the human's verbatim T4 statement | pending |
 
 ## T1 — required behavior
@@ -47,3 +47,13 @@ Delivery: one PR. Out of scope: Authorized Integrations adoption, `ci-oci-publis
 - **L1** (user, verbatim): "que hacemos? cambiamos a squash o corregimos la linea? cual es la que tiene mas sentido y logica a largo plazo? no quiero 'parches rapidos'. Decidamos eso. 2: hace falta decidir algo mas? o podes luego de eso crear el slice en el worktree nuevo? deberiamos tambien incluir, o trataría de eso el worktree, el 'authorized integrations discard'? el retiro del PAT, el otro ODD, etc?"
 - **L2** (user answer, verbatim): "Sí, T4 ocurrió — te doy el detalle" / "2: Setting del repo `default_delete_branch_after_merge` … — decidilo ahora. Cual y porqué? ucal tiene mas logica? O no tenes la informacion suficiente para poder responderlo satisfactoriamente?"
 - L3 (evidence for the decisions): `docs/conventions/update-strategy.md:10`; `git log --first-parent` first-parent tally 52 merge / 8 non-merge over the last 60; `wt remove --help` ("delete branch if merged"); repo API `default_merge_style=merge`, `default_delete_branch_after_merge=false`; `gt pr merge --help` (`-d` default = repository setting).
+
+## Evidence (executed 2026-10-31)
+
+- **T1 RED (independently re-run by the parent, not just reported):** `git stash push -- scripts/ci-watch.sh` (base script) + `bash tests/ci-watch/run.sh` → `Results: Pass=15 Fail=5`; the failures are exactly the two spec'd defects (`1a` selector 560 polled a ghost index; `2` unmatched 999999 polled instead of failing), and the `--latest`/SHA cases already passed pre-change, proving those paths are untouched by design.
+- **T1 GREEN:** same command with the change → `Results: Pass=20 Fail=0 ALL GREEN`, exit 0.
+- **T1 checks:** `mise exec -- shellcheck scripts/ci-watch.sh` → 10 findings, byte-identical count for the base script (`git show HEAD:scripts/ci-watch.sh` into `shellcheck -`) ⇒ zero new; `bash -n` clean on the script and on all three harness files; the suite runs `env -i` with fake `gt`/`fj-ex` and asserts that no `trigger|rerun|cancel|dispatch|mutate` argv ever appears in either fake log (read-only invariant).
+- **Known limitation (accepted, documented not fixed):** the fix matches id **or** `index_in_repo` and takes the first match in list order. Forgejo ids and per-repo indices are different sequences today (id 560 ↔ index 482), so a collision is not reachable now; on a busy instance the ranges converge and a selector could match two runs. A tie-break (prefer exact id, warn on ambiguity) is a follow-up only if it ever bites.
+- **T2:** three docs, append-only — `ci-permissions-warnings.md` (T3/S3 row + `L6` closure with PR #254 / run 482 / merge `b9b4d1cc`), `forgejo-17-upgrade.md` (T5 ticked with its recorded gates as evidence; T4 left unticked + one appended line naming the missing human statement), `fix-ci.md` (appended superseded note, history untouched).
+- **T3:** `.forgejo/PULL_REQUEST_TEMPLATE.md` merge notes now state the policy actually in force (PR title = merge subject; `--no-ff`; squash only for trivial single-commit PRs).
+- `scripts/check-base-integrity.sh --base forgejo/main --all` → PASS (ancestry + tree-drift; no file overlap with the base's newer commits).

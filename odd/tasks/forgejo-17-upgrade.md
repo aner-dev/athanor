@@ -102,8 +102,9 @@ secretos MATERIAL (SOPS, `gt auth token`, root Bao); ramas remotas ajenas.
 - [ ] T4 — Backup + ventana human-gated + upgrade post-merge +
   verificación viva; rollback armado. Route: direct inline (humano en
   lifecycles). Commit unidad #3.
-- [ ] T5 — Cierre: suite shell en verde, `check-base-integrity`,
+- [x] T5 — Cierre: suite shell en verde, `check-base-integrity`,
   `Risk:` por ítem, PR contra `forgejo` (lo abre el humano). Route: direct.
+  ✅ HECHO 2026-10-31: suite shell en verde (T2: yamllint + yayamlls 21/0, L2 gate 166 FAIL 0, kubeconform 0 invalid, flux-schema 54/0, kube-linter CLEAN; T3: loop k3d completo + `forgejo doctor check --all` + probes read-only); `check-base-integrity`: ran as the `base-integrity` GATE job on PRs #249 and #250 and passed — the merges are that evidence (see Constraints); `Risk:` por ítem — T1 none (solo doc, descubrimiento runtime), T2 low (pins + gates verdes, sin cambio de values), T3 none (loop descartable destruido), T4 human-gated (backup + ventana + rollback armado), T5 none (cierre documental).
 
 ## Aceptación
 
@@ -187,3 +188,4 @@ superficie; cero push/PR/merge sin orden humana.
   vigente). Harness: skill + TIL + mise tasks existen y el flujo está
   documentado; falta solo gate fail-fast pre-create (propuesto
   `scripts/k3d-preflight.sh` + fix slug, sin auto-start con sudo).
+- L7 (2026-10-31): T4 closure awaits the human's verbatim statement of the human-gated ceremony (backup + window + rollback armed + live post-merge verification).

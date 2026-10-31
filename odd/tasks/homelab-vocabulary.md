@@ -1,0 +1,66 @@
+# ODD: homelab-vocabulary skill (project-scoped canonical vocabulary)
+
+- **Branch:** `feat/homelab-vocabulary` — **Base:** `forgejo/main @ 359addb3` (verified 2026-10-31; local `main` aligned, ancestry clean)
+- **Worktree:** `~/workspaces/homelab.feat-homelab-vocabulary` (created via `wt switch -c feat/homelab-vocabulary --base forgejo/main`)
+- **Route:** delegated direct (full coordinator + parallel scouts — 3 areas: `docs/conventions/`, `.agents/skills/`, `scripts/`). **Delegation mandate:** coordinator synthesizes, scouts explore; coordinator writes ZERO edits before parallel scouts return `file:line` evidence. Orientation/recall stays direct; implementation tasks go through scouts first.
+- **TDD:** disabled for vocabulary authoring (source: no runnable deterministic unit tests for glossary prose; runner: n/a). Ordinary functional checks apply: `rg` alias sweep + `scripts/check-vocabulary.sh` run + `scripts/check-base-integrity.sh --base forgejo/main --all` before push.
+- **Delivery:** `ask-on-risk` (default). Forecast: ~3 files, <400 authored lines → single PR expected, no chain.
+
+## Objective
+
+Ship a project-scoped vocabulary skill that fixes canonical homelab terms once (vocabulary-as-infrastructure), so agents and the dev team stop drifting on overloaded words. Seed with `image-pipeline`.
+
+## Problem
+
+Agents coin synonyms per session (`pipeline` / `container-pipeline` / `image-build` for one concept; `forgejo.athanor.local` vs `registry.athanor.local` precedent). Review misses them; debt compounds until a file reads foreign. No homelab SSOT records which word stays and which is forbidden.
+
+## Why (path C — custom, decided 2026-10-31)
+
+Research compared 4 references (evidence in parent session): Pocock `GLOSSARY.md` (MD contract format: `Avoid` + Relationships + Flagged ambiguities) + jscraik `ubiquitous-language` (extract→resolve→write + corrective-feedback pattern sweep with enforcement handoff) + ubilang governance (proposed/confirmed/rejected, human decides, rejected stays on record) + gentle-ai internal glossary (reference: embedded terms work, not a creation template). Adopt-none (no candidate is homelab-scoped + checkable); single-fork misses one of format/workflow/governance. Combination delivers project-scoped + enforceable + agent-consumable with zero new toolchain.
+
+## Scope (authorized)
+
+1. `.agents/skills/homelab-vocabulary/SKILL.md` (procedure; terms live in glossary, never duplicated).
+2. `docs/conventions/ubiquitous-language.md` (glossary SSOT; Pocock entry schema + `image-pipeline` seed).
+3. `scripts/check-vocabulary.sh` (SIGNAL-first alias sweep; promotable to GATE with its own change).
+4. One-line `AGENTS.md` pointer + registry refresh (no term duplication — `llm-usage-tracking.md` rot lesson).
+5. `odd/tasks/homelab-vocabulary.md` (this file) as feature-branch commit #1.
+
+Out of scope: renaming existing code/docs beyond the sweep dispositions; SKOS/YAML toolchain; second registry home; pushing/merging (user decisions).
+
+## Constraints
+
+- Principal worktree stays on `main`; all work in the feature worktree. No `wt merge`/`wt remove`, no branch ops in principal.
+- `forgejo` is canonical remote; push + `gt` PRs against `forgejo` only. Before any rebase/merge/force-push: declare private/shared with `git rev-parse @{u}` evidence (rule: `docs/conventions/update-strategy.md` §4).
+- Slug `feat/homelab-vocabulary` validated against `docs/conventions/branch-worktree-naming.md` (feat/ + 19-char slug, no consecutive hyphens).
+- Glossary entries: homelab-context terms only; 1–2 sentence definitions; every disputed term lists `Avoid` aliases; overloads get Flagged-ambiguity resolutions; rejected terms keep reason + date.
+- `image-pipeline` seed verbatim: build (buildah via `podman build`) → tag → push to Forgejo Container Registry, produces OCI artifacts; forbidden: "container-pipeline", "image-build", "pipeline" (unqualified); relations `image-pipeline` → `oci-artifacts` → `forgejo-registry`, distinct from `ci-pipeline` and `flux-reconciliation`; "pipeline" alone always qualified.
+
+## Tasks
+
+- [ ] **T1 (S1,S5)** — Scouts: map vocabulary-relevant surfaces. Route: delegated (mapping trigger: 4+ files). Areas: `docs/conventions/container-build-standard.md`, `docs/conventions/oci-artifact-standard.md`, `.agents/skills/forgejo-registry/SKILL.md`, `docs/conventions/ci-workflow-standard.md`, existing `pipeline`/`image-build` usages via `rg`. Return `file:line` evidence only. Commit: — (evidence handoff).
+- [ ] **T2 (S1,S2,S5)** — Author `.agents/skills/homelab-vocabulary/SKILL.md` from approved skeleton (frontmatter, intent, schema, workflow subset, enforcement). Route: delegated writer (bounded surface: `.agents/skills/homelab-vocabulary/**`). Commit: `feat(vocabulary): add homelab-vocabulary skill`.
+- [ ] **T3 (S3,S5)** — Author `docs/conventions/ubiquitous-language.md` with `image-pipeline` seed + relations + flagged ambiguity. Route: delegated writer (surface: `docs/conventions/ubiquitous-language.md`). Commit: `feat(vocabulary): seed ubiquitous-language glossary with image-pipeline`.
+- [ ] **T4 (S4,S5)** — Author `scripts/check-vocabulary.sh` (scoped `rg` sweep, baseline-aware exit codes, zero-NEW-failures doctrine). Route: inline or delegated (surface: `scripts/check-vocabulary.sh`). Checks: run sweep on self (must be clean), prove it flags a planted alias, remove plant. Commit: `feat(vocabulary): add vocabulary alias sweep script`.
+- [ ] **T5 (S4)** — Wire loading: `AGENTS.md` one-line pointer + `/skill-registry:refresh` + run `scripts/check-base-integrity.sh --base forgejo/main --all`. Route: inline (mechanical). Commit: `docs(vocabulary): point AGENTS.md at homelab vocabulary`.
+
+## Specs (verbatim user strings)
+
+- **S1** — "single source of truth for project-specific terminology — a local, versioned reference that fixes canonical terms for agents and the dev team".
+- **S2** — "project-scoped (not a general glossary), enforceable (aliases forbidden, ambiguities resolved), and consumable by agents (readable at task start, referencable in prompts)".
+- **S3** — `image-pipeline`: "build (buildah/podman) → tagging → push to Forgejo Container Registry; produces OCI artifacts" / forbidden "container-pipeline", "image-build", "pipeline" (unqualified) / relations "`image-pipeline` → `oci-artifacts` → `forgejo-registry`; distinct from `ci-pipeline` (tests/validation) and `flux-reconciliation` (GitOps deploy)" / "pipeline alone is ambiguous; always qualify".
+- **S4** — "Where it lives in the repo and how agents load it at task start (skill registry, `.atl/skill-registry.md`, or `AGENTS.md` pointer)".
+- **S5** — "Comparison table of the 4 references (structure, enforcement, fit for homelab). Recommended path (A/B/C) in 3 lines. Draft SKILL.md skeleton."
+
+## Acceptance criteria
+
+- [ ] Skill fires on vocabulary triggers; glossary is the only term SSOT (no duplication in SKILL.md or AGENTS.md).
+- [ ] `image-pipeline` entry matches S3 verbatim (definition, 3 forbidden aliases, 4 relations, ambiguity resolution).
+- [ ] Sweep script runs green on the repo and red on a planted alias (proven, plant removed).
+- [ ] `scripts/check-base-integrity.sh --base forgejo/main --all` green before push; PR against `forgejo` with `type:feature`.
+
+## Log
+
+- **L1 (2026-10-31, user, verbatim):** "# Task: Research & plan a project-scoped vocabulary skill for the homelab repo ..." (full brief in parent session; seed S3 + deliverables S5 as above).
+- **L2 (2026-10-31, user, verbatim):** "ok, algo mas para decidir y/o investigar? O con un analisis final ya tenes la informacion suficiente para crear el worktree y commitear el ODD asi yo ejecuto en sesion fresca? estas autorizado"
+- **L3 (2026-10-31, orchestrator):** Final analysis — no open product decisions; research complete (4 refs compared, path C chosen, skeleton drafted). Slug + base validated, worktree created, this doc is commit #1. Ready for fresh-session execution starting at T1.

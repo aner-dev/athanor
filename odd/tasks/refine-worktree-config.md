@@ -32,9 +32,14 @@ global del usuario, fuera del repo, y no se commitea). Scope: únicamente
   timeout-ms). S1. Done 2026-10-31 (scout docs + repros parent).
 - T2 (P0) — Aplicar `[list]` global + verificar pipes. S3. Done 2026-10-31
   (edit verificado; verificación con pipe real).
-- T3 (P2) — Higiene de alias: confirmar qué expande `wtl` (operador pega `alias wtl`);
-  si mete `--full`, definir `wtlf` explícito y dejar `wtl` sin `--full`. S2. Pending
-  (del operador, una línea).
+- T3 (P2) — Higiene de alias: DONE 2026-10-31. `alias wtl` = `wt list` pelado,
+  sin `--full`. Sin cambios necesarios. El costo observado (~15s, 1 core al 90%+)
+  es collect single-threaded sobre 52 árboles vivos — varios con diffs gigantes
+  (portfolio-website +955, voice-notes +1K, x402 +880) — más scan de 623/624
+  entradas rastreadas (incluye rancias: markers sin limpiar). No es instantáneo
+  por diseño: `wt list` ≠ `git worktree list` (computa status/divergencia/remoto
+  por árbol). El `timeout-ms` acota el peor caso; los marker clears pendientes
+  reducen las entradas rancias.
 
 ## Log
 

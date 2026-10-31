@@ -132,19 +132,23 @@ Traffic traversing this edge boundary relies on a dual-stage eBPF network policy
 
 ---
 
-## 🛠️ Future Proofing: Advanced Parameters Reference
+## 🛠️ Gateway API exposure standard (ADR-050, ADR-083)
 
-While our current single-node topology utilizes default behavior (inheriting native `Type: LoadBalancer` attributes via local L2 Announcements), advanced multi-subnet routing modifications or integration with upstream appliances (e.g., **OpenWrt**) may require parameter customization.
+Canonical model: `LoadBalancer` Service → Cilium LB IPAM → L2 announcement.
 
-The underlying configuration constraints are declared via the **`CiliumGatewayClassConfig`** CRD (`ciliumgatewayclassconfigs.cilium.io`).
+- `gatewayAPI.hostNetwork.enabled: false` (`base/helm-release.yaml` SSOT).
+- `spec.service.type: LoadBalancer` (`base/networking/gateways/gatewayclassconfig.yaml` SSOT).
+- `hostNetwork: true` and `NodePort` for Gateway listeners are **rejected** by ADR-050 (Accepted) and ADR-083 (Proposed, reaffirms 050). Do not enable them to solve host-local access; node consumes apps via ClusterIP (ADR-083).
 
-### Operational Parameters Blueprint
+Not to be confused with datapath `hostNetwork`: `cilium-agent` (and currently `cilium-envoy`) run `hostNetwork: true` at the pod level — that does NOT mean Gateway API host-network mode is enabled.
 
-Should your network engineering requirements shift, reference these fields within a custom configuration resource:
+### Advanced parameters (override reference only, not production targets)
+
+The underlying configuration constraints are declared via the **`CiliumGatewayClassConfig`** CRD (`ciliumgatewayclassconfigs.cilium.io`). Changing any of these breaks the ADR-050 standard — treat as intentional architecture decision, never as routine tuning.
 
 | Target Spec Parameter | Production Target Value | Strategic Intent / Rationale |
 | :--- | :--- | :--- |
-| **`spec.service.type`** | `NodePort` | Shifts traffic intake from virtual IPAM pools to direct host interface sockets. Useful if external upstream routers manage the VIP pool directly. |
+| **`spec.service.type`** | `LoadBalancer` (standard) | Canonical per ADR-050. `NodePort` rejected: bypasses LB IPAM pool. Only if external upstream routers manage the VIP pool directly, as explicit ADR amendment. |
 | **`spec.service.externalTrafficPolicy`** | `Local` | Disables internal packet masquerading, guaranteeing that backends receive clear visibility of the true client source IP. |
 | **`spec.service.loadBalancerSourceRanges`** | Array of CIDR Strings | Restricts edge connectivity at the data-plane layer, drop-filtering unauthorized subnets before they reach Envoy. |
 | **`spec.service.loadBalancerSourceRangesPolicy`**| `Allow` | Establishes a strict default-deny firewall posture for the defined input ranges. |

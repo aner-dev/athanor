@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# fake gt wrapper for ci-watch tests (read-only, offline).
+# Records argv to $GT_LOG; serves fixtures/runs.json for `api ...actions/runs`.
+set -euo pipefail
+FIXDIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../fixtures" && pwd)"
+LOG="${GT_LOG:-/dev/null}"
+printf '%s\n' "gt-fake argv: $*" >>"$LOG"
+if [ "${1:-}" = "api" ]; then
+  cat "$FIXDIR/runs.json"
+  exit 0
+fi
+echo "gt-fake: unexpected argv: $*" >&2
+exit 1

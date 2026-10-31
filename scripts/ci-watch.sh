@@ -4,12 +4,15 @@
 # Read-only: never triggers, reruns, or mutates CI state.
 #
 # Usage:
-#   ./scripts/ci-watch.sh [--repo owner/repo] [--run-index INDEX | --latest]
+#   ./scripts/ci-watch.sh [--repo owner/repo] [--run-index INDEX_OR_ID | --latest]
 #                          [--interval SECS] [--timeout SECS]
-#   ./scripts/ci-watch.sh [--repo owner/repo] <SHA|INDEX> [--interval SECS]
+#   ./scripts/ci-watch.sh [--repo owner/repo] <SHA|INDEX_OR_ID> [--interval SECS]
 #                          (SHA = full or 7+ hex prefix; resolved to the latest
 #                          run with that commit_sha via the gt API)
 #   ./scripts/ci-watch.sh --dry-run [--repo owner/repo] [--latest]
+#
+# Numeric selectors match the run id OR index_in_repo (the gt runs list
+# carries both); an unmatched selector exits 2 naming repo + selector.
 #
 # zsh-safe invocation (quote the substitution, split explicitly):
 #   repo="$(./scripts/ci-watch.sh --print-repo)"; ./scripts/ci-watch.sh --repo "$repo" --latest
@@ -55,9 +58,10 @@ while [ $# -gt 0 ]; do
   esac
 done
 
-# Positional <SHA|INDEX>: numeric -> run index; hex (7-40 chars) -> commit
+# Positional <SHA|INDEX_OR_ID>: numeric -> run id or index_in_repo;
+# hex (7-40 chars) -> commit SHA
 # SHA resolved to the latest run carrying it (SHA->run via the gt API:
-# /repos/{owner}/{repo}/actions/runs exposes commit_sha + index_in_repo;
+# /repos/{owner}/{repo}/actions/runs exposes commit_sha + id + index_in_repo;
 # the fj-ex runs table carries no SHA, so gt api is the resolver here).
 if [ -n "${POSITIONAL:-}" ]; then
   if printf '%s' "$POSITIONAL" | grep -qE '^[0-9]+$'; then
@@ -129,13 +133,34 @@ else
 fi
 
 # Single-run view over the gt API runs list (read-only). Emits the one
-# workflow_runs entry whose index_in_repo matches; empty object when the
-# index is absent from the fetched page.
+# workflow_runs entry whose index_in_repo OR id matches; empty object when
+# the selector is absent from the fetched page.
 view_indexed_run() {
   "$GT_WRAPPER" api "repos/$REPO/actions/runs?limit=100" 2>/dev/null \
     | jq --argjson index "$RUN_INDEX" \
-      '.workflow_runs | map(select(.index_in_repo == $index)) | .[0] // {}'
+      '.workflow_runs | map(select(.index_in_repo == $index or .id == $index)) | .[0] // {}'
 }
+
+# Fail fast on an unresolvable numeric selector (read-only, one gt API
+# fetch): exit 2 naming repo + selector instead of polling a ghost index
+# and exiting 0 as "inconclusive". Skipped for --dry-run (no fetch).
+if [ "$USE_GT_API_VIEW" -eq 1 ] && [ "$DRY_RUN" -eq 0 ]; then
+  if ! command -v jq >/dev/null 2>&1; then
+    echo "ci-watch: jq not found (selector check needs gt api + jq)" >&2
+    exit 2
+  fi
+  _runs_json="$("$GT_WRAPPER" api "repos/$REPO/actions/runs?limit=100" 2>/dev/null)" || {
+    echo "ci-watch: selector check failed (gt API unreachable) for selector $RUN_INDEX in $REPO" >&2
+    exit 2
+  }
+  _match_index="$(printf '%s' "$_runs_json" | jq -r --argjson index "$RUN_INDEX" \
+    '[.workflow_runs[] | select(.index_in_repo == $index or .id == $index)] | if length == 0 then empty else .[0].index_in_repo end' 2>/dev/null)" || true
+  if [ -z "${_match_index:-}" ]; then
+    echo "ci-watch: no run found for selector $RUN_INDEX in $REPO (not in the fetched page)" >&2
+    exit 2
+  fi
+  RESOLVED_INDEX="$_match_index"
+fi
 
 FJ_EX="${FJ_EX_BIN:-fj-ex}"
 FORGEJO_URL="${FORGEJO_URL:-https://forgejo.athanor.local}"
@@ -181,7 +206,7 @@ while :; do
   # run 310 `failure` while jobs were still running). Before concluding,
   # ask fj-ex for the live per-job table; any running/waiting job means
   # the run is in flight and the run-level verdict is stale.
-  WATCH_INDEX_GUARD="$RUN_INDEX"
+  WATCH_INDEX_GUARD="${RESOLVED_INDEX:-$RUN_INDEX}"
   if [ -z "$WATCH_INDEX_GUARD" ]; then
     WATCH_INDEX_GUARD="$(FORGEJO_URL="$FORGEJO_URL" "$FJ_EX" actions runs -H "$FORGEJO_URL" --repo "$REPO" --latest --json 2>/dev/null | python3 -c 'import json,sys; print(json.load(sys.stdin)["runs"][0]["runIndex"])' 2>/dev/null)" || true
   fi
@@ -206,7 +231,7 @@ while :; do
     # per-job durations, so the script prints the jobs table and the
     # classification procedure instead of inventing a verdict. Authority is
     # the per-job table, never the workflow-level duration (it lies).
-    WATCH_INDEX="$RUN_INDEX"
+    WATCH_INDEX="${RESOLVED_INDEX:-$RUN_INDEX}"
     if [ -z "$WATCH_INDEX" ]; then
       WATCH_INDEX="$(FORGEJO_URL="$FORGEJO_URL" "$FJ_EX" actions runs -H "$FORGEJO_URL" --repo "$REPO" --latest --json 2>/dev/null | python3 -c 'import json,sys; print(json.load(sys.stdin)["runs"][0]["runIndex"])' 2>/dev/null)" || true
     fi

@@ -10,7 +10,7 @@ list it) is referenced by nothing. Live CRs sit at `generation: 1` with
 `allocateLoadBalancerNodePorts: <none>`. One-line wiring fix, then prove
 Flux delivers the field.
 
-Status: Active. Date: 2026-10-31 (last Status change).
+Status: Closed. Date: 2026-10-31 (last Status change).
 Superseded-by: n/a. Predecessor: `odd/tasks/gateway-nodeports.md` (S3 FAIL, root cause here).
 
 Branch `fix/gateway-config-wiring` from `forgejo/main` `349e9a03`. Delivery: `single-pr`. Test runner: `none (manifest-only wiring change; checks are L2 render + L3 schema GATE in CI + post-merge live read S3)`.
@@ -54,3 +54,4 @@ check: the file must be reachable from the layer root Flux builds.
 
 - L1 (user, verbatim, 2026-10-31): "abrí el follow up con 'wts -c' y ejecutá con gentle-ai worker sub-agent de punta a punta, crea PR -> mergeo -> post-merge verify."
 - L2 (decision, 2026-10-31): no worker-subagent mechanism exists in this session (no subagent tool; `gentle-ai` CLI 4.3.1 has no `worker` command) — executing inline instead; the change is a one-line values-like wiring, inline route per ODD anyway. `wts -c` read as `wt switch --create`. New branch has no upstream → private (update-strategy rule 4). Merge stays user-owned per worktree skill §6: worker opens PR, user merges, post-merge verify after user confirms.
+- L3 (closeout, 2026-10-31): PR #244 merged as 484abc9e; all layers Ready=True at new rev; S3 PASS — CRs gen 2 WITH field, Services without :3xxxx (same VIPs/ports/ClusterIPs). F3 answered: flag released existing allocations, no Service recreate needed. Status -> Closed.

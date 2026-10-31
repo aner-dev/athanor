@@ -246,9 +246,11 @@ jobs:
           "$STATIC_PODMAN" --storage-driver vfs push --format oci "$IMG:latest"
 
       # T2 — cosign sign (SIGNAL trial). Signs the just-pushed tags with the
-      # org-scope key; a failure (missing secrets, flag drift, trust) NEVER
-      # blocks the push during trial. Promotion to hard-fail is a separate
-      # decision with trial evidence, not an edit to this flag in passing.
+      # repo-scope key (repo Settings → Actions secrets; org-scope does NOT
+      # reach user-owned repos — run-457 attempts 1-2 verdict); a failure
+      # (missing secrets, flag drift, trust) NEVER blocks the push during
+      # trial. Promotion to hard-fail is a separate decision with trial
+      # evidence, not an edit to this flag in passing.
       - name: cosign sign (SIGNAL trial)
         continue-on-error: true
         run: |
@@ -257,9 +259,18 @@ jobs:
           SHA=$(git rev-parse --short HEAD)
           printf '%s' "${COSIGN_PRIVATE_KEY}" > /tmp/cosign.key
           chmod 600 /tmp/cosign.key
+          # run-457 attempt-3 verdict: `podman login` writes podman's auth
+          # file, which cosign never reads — cosign needs docker-format auth.
+          # Neutral path via DOCKER_CONFIG (NOT ~/.docker — no Docker runs
+          # here; the format is docker by upstream constraint, the location
+          # is ours). Values never in git.
+          mkdir -p /tmp/ci-auth
+          printf '{"auths":{"%s":{"auth":"%s"}}}' "registry.athanor.local" "$(printf '%s:%s' "${REGISTRY_USER}" "${REGISTRY_TOKEN}" | base64 -w0)" > /tmp/ci-auth/config.json
+          chmod 600 /tmp/ci-auth/config.json
+          export DOCKER_CONFIG=/tmp/ci-auth
           mise exec -- cosign sign --yes --key /tmp/cosign.key --tlog-upload=false "$IMG:$SHA"
           mise exec -- cosign sign --yes --key /tmp/cosign.key --tlog-upload=false "$IMG:latest"
-          rm -f /tmp/cosign.key
+          rm -f /tmp/cosign.key /tmp/ci-auth/config.json
 
       # T3 — trivy image scan (SIGNAL trial). The committed :SHA image is
       # saved to a docker-archive tarball (no daemon in the job) and scanned
@@ -274,5 +285,10 @@ jobs:
           IMG=registry.athanor.local/athanor/portfolio-site
           SHA=$(git rev-parse --short HEAD)
           STATIC_PODMAN="$(mise where github:mgoltzsche/podman-static@5.5.2)/usr/local/bin/podman"
+          # run-457 verdict: each step is a fresh shell — the assemble step's
+          # `export CONTAINERS_CONF` does not cross over (files persist, env
+          # does not). Without it podman searches default conmon paths →
+          # exit 125 `could not find a working conmon binary`.
+          export CONTAINERS_CONF=/tmp/containers-ci.conf
           "$STATIC_PODMAN" --storage-driver vfs save "$IMG:$SHA" -o /tmp/img.tar
           mise exec -- trivy image --format table --exit-code 0 --scanners vuln --input /tmp/img.tar

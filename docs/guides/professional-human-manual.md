@@ -47,6 +47,12 @@ himalaya message read <id> -m inbox        # ver headers (List-Unsubscribe) + cu
 - Easy Apply vs Apply externo: el agente prepara el dry-run (qué pide, qué adjunta);
   vos submitís. Cada apply se registra en el tracker.
 - Nunca: auto-apply autónomo, credenciales en repo, `li_at` fuera de `pass`.
+- **Saved-list (limpieza una vez, vos en web + agente por CLI):** en LinkedIn
+  web → Jobs → Saved, abrí cada save y copiame el ID de la URL
+  (`jobs/view/<id>`); yo hago triage (`jobs get` en loop, máx 30/día,
+  filtro remoto-real/EOR/`applyMethod`); lo que no sirve lo desguardás
+  (unsave) vos en web. Regla: `location:<país>` sin "remote/EOR/contractor"
+  explícito se asume in-country hasta que el CLI pruebe lo contrario.
 
 ## GetOnBoard / Wellfound / Torre (tableros)
 

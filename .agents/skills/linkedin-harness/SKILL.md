@@ -5,7 +5,7 @@ license: Apache-2.0
 allowed-tools: "linkedin read-only verbs (jobs search/get, company get, geo, doctor, version) · --dry-run inspection · jq pipes"
 metadata:
   author: athanor-homelab
-  version: "1.0"
+  version: "1.1"
 ---
 
 # LinkedIn Harness — read-only first (T4)
@@ -78,6 +78,27 @@ linkedin jobs search --keywords go --remote --since 24h --dry-run   # inspect, s
   keep the exact commands in the session, rerun on demand — no daemon, no polling.
 - Every `jobs get` counts against the ~30/day cap: batch ids, prefer search-list
   fields, fetch detail only for shortlisted roles.
+
+## Saved-list triage (T5.1 — no CLI verb)
+
+Upstream verified 2026-10-31: this CLI has NO saved/bookmarks verb (only
+`jobs search`, `jobs get <id>`, `company get`, `geo`). Do not scrape Saved
+with a browser to save 10 minutes — ToS/ban surface for a one-time cleanup
+is a bad trade. Procedure, human + agent:
+
+1. **Human (once, ~10 min):** open LinkedIn web → Jobs → Saved, open each
+   save, copy the ID from the URL (`linkedin.com/jobs/view/<id>`), hand the
+   ID list to the agent.
+2. **Agent:** `linkedin jobs get <id> -o json` in a loop, respecting the
+   ~30/day job-detail cap (spread across days if needed).
+3. **Agent:** filter with jq on `workRemoteAllowed` + `location` +
+   `applyMethod`; report keep/discard per ID with one-line reason.
+4. **Human:** unsave discards in web UI; survivors go to the tracker, then
+   to apply-pack (T9 skill) one by one.
+
+Rule: automate the repeatable (saved searches), by hand the one-off (Saved
+cleanup). Heuristic until `jobs get` proves otherwise: `location:<país>`
+without explicit "remote/EOR/contractor" ≈ in-country.
 
 ## Boundaries (hard, T4+T5)
 

@@ -1,5 +1,6 @@
 # CI trial touch (post-#248): triggers merge-push to trial the trivy-export +
 # cosign DOCKER_CONFIG fixes. Comment-only, zero render effect.
+# Provenance trial (G5+G4): digest-sign + SBOM attest ride this run.
 # The base URL the site will be served from (content-spec §6).
 base_url = "https://portfolio.athanor.fyi"
 

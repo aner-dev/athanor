@@ -190,7 +190,7 @@ jobs:
         run: |
           export ATHANOR_CI_GATE=1
           mise trust
-          mise install --locked github:mgoltzsche/podman-static zola oras github:containers/conmon-rs github:containers/netavark github:containers/aardvark-dns aqua:sigstore/cosign aqua:aquasecurity/trivy
+          mise install --locked github:mgoltzsche/podman-static zola oras github:containers/conmon-rs github:containers/netavark github:containers/aardvark-dns aqua:sigstore/cosign aqua:aquasecurity/trivy aqua:google/go-containerregistry
 
       - name: zola build (content)
         run: |
@@ -251,6 +251,10 @@ jobs:
       # (missing secrets, flag drift, trust) NEVER blocks the push during
       # trial. Promotion to hard-fail is a separate decision with trial
       # evidence, not an edit to this flag in passing.
+      # G5 — sign the explicit digest (resolved via crane, DOCKER_CONFIG
+      # keychain), not just tags: tags are mutable, the digest is the
+      # immutable artifact. The digest is stashed to /tmp/img.digest for
+      # the attest step (files persist across steps, env does not).
       - name: cosign sign (SIGNAL trial)
         continue-on-error: true
         run: |
@@ -268,7 +272,9 @@ jobs:
           printf '{"auths":{"%s":{"auth":"%s"}}}' "registry.athanor.local" "$(printf '%s:%s' "${REGISTRY_USER}" "${REGISTRY_TOKEN}" | base64 -w0)" > /tmp/ci-auth/config.json
           chmod 600 /tmp/ci-auth/config.json
           export DOCKER_CONFIG=/tmp/ci-auth
-          mise exec -- cosign sign --yes --key /tmp/cosign.key --tlog-upload=false "$IMG:$SHA"
+          DIGEST=$(mise exec -- crane digest "$IMG:$SHA")
+          echo -n "$DIGEST" > /tmp/img.digest
+          mise exec -- cosign sign --yes --key /tmp/cosign.key --tlog-upload=false "$IMG@$DIGEST"
           mise exec -- cosign sign --yes --key /tmp/cosign.key --tlog-upload=false "$IMG:latest"
           rm -f /tmp/cosign.key /tmp/ci-auth/config.json
 
@@ -278,7 +284,9 @@ jobs:
       # fix-ci-image-assembly: the assembly itself is under trial, fail-closed
       # either way). Promotion to a pre-push GATE reorders this before the
       # push commands — separate decision with trial evidence.
-      - name: trivy image scan (SIGNAL trial)
+      # G4 — this step also emits + signs the SBOM (spdx-json predicate via
+      # cosign attest on the digest the sign step pinned). Same SIGNAL rule.
+      - name: trivy image scan + SBOM attest (SIGNAL trial)
         continue-on-error: true
         run: |
           export ATHANOR_CI_GATE=1
@@ -292,3 +300,18 @@ jobs:
           export CONTAINERS_CONF=/tmp/containers-ci.conf
           "$STATIC_PODMAN" --storage-driver vfs save "$IMG:$SHA" -o /tmp/img.tar
           mise exec -- trivy image --format table --exit-code 0 --scanners vuln --input /tmp/img.tar
+          # G4 — signed SBOM attestation (SIGNAL trial, same fail-open rule).
+          # Fresh shell again: re-export DOCKER_CONFIG + rebuild the key and
+          # digest from persisted files (env does not cross steps). trivy
+          # doubles as SBOM generator (no new toolchain): spdx-json predicate
+          # attached to the SAME digest the sign step pinned.
+          DIGEST=$(cat /tmp/img.digest)
+          mise exec -- trivy image --format spdx-json --output /tmp/sbom.spdx.json --scanners vuln --input /tmp/img.tar
+          printf '%s' "${COSIGN_PRIVATE_KEY}" > /tmp/cosign.key
+          chmod 600 /tmp/cosign.key
+          mkdir -p /tmp/ci-auth
+          printf '{"auths":{"%s":{"auth":"%s"}}}' "registry.athanor.local" "$(printf '%s:%s' "${REGISTRY_USER}" "${REGISTRY_TOKEN}" | base64 -w0)" > /tmp/ci-auth/config.json
+          chmod 600 /tmp/ci-auth/config.json
+          export DOCKER_CONFIG=/tmp/ci-auth
+          mise exec -- cosign attest --yes --predicate /tmp/sbom.spdx.json --type spdxjson --key /tmp/cosign.key --tlog-upload=false "$IMG@$DIGEST"
+          rm -f /tmp/cosign.key /tmp/ci-auth/config.json

@@ -6,8 +6,8 @@ allocated node ports — the same residue class ADR-103 / `lb-over-nodeport.md`
 already removed from `headscale-plaintext` (`:30443`). The CRD supports the
 fix natively. Two-line change, then prove the ports are gone.
 
-Status: Active. Date: 2026-10-31 (last Status change).
-Superseded-by: n/a.
+Status: Closed. Date: 2026-10-31 (last Status change).
+Superseded-by: n/a. Closed by: PR #242 (field) + PR #244 (delivery wiring); S3 PASS 2026-10-31 — Services on .240/.241 WITHOUT :3xxxx mappings, CRs gen 2 WITH the field, ACCEPTED True.
 
 Branch `fix/gateway-nodeports` from `forgejo/main` `b3970942`. Delivery: `single-pr`. Test runner: `none (manifest-only CR change; checks are L2 render + L3 schema GATE in CI + post-merge live read S3)`.
 Lane: `L2-L3 local` (CR instance change, values-like — no new workload, no policy authorship; behavioral proof is the post-merge live read in S3).
@@ -43,3 +43,4 @@ use VIPs, node consumers use ClusterIPs (ADR-083). The current
 
 - L1 (user, verbatim, 2026-10-31): "#237 mergeado. Tira un post-merge workflow para verificar, quiza encontramos otro fallo distinto que requiere otro worktree."
 - L2 (decision, 2026-10-31): user authorized evaluation-then-ODD ("si solo necesitas evaluacion tira el explore y/o analisis que necesites ahora para capturar la informacion necesaria. Si tenes todo para un ODD hace el 'wts -c' y commit del ODD que yo ejecuto"). Evidence captured before writing: CRD schema lists the field (cluster read 2026-10-31); live node-port allocations listed in Problem; repo grep for the six ports = zero matches; both GatewayClassConfigs ACCEPTED True, v2alpha1. Residual risk noted, not blocking: dropping the allocations breaks any undocumented nodeIP:highport consumer — mitigated by the empty grep + VIP/ClusterIP being the only documented paths.
+- L3 (closeout, 2026-10-31): S3 PASS after #244 (merged 484abc9e): live CRs gen 2 WITH `allocateLoadBalancerNodePorts: false`, Services `.240` 80/443 + `.241` 80/443/2222/9444 with NO node-port mappings. This doc's own change was correct; delivery failed (orphan, fixed by gateway-config-wiring). Status -> Closed.

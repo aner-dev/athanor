@@ -31,6 +31,16 @@ Obsidian, nunca en git.
   de volumen: aplicar solo si el rol es exacto, nunca dar datos sensibles.
 - Verificar el dominio del mail del recruiter contra la web de la empresa.
 
+## MCP / browser-driven apply (condicional, post-audit 2026-10-31)
+
+El loop de arriba no necesita browser automation: el CLI read-only + humano
+cubre todo. Solo si un apply EXIGE interacción browser que el humano no puede
+repetir a mano, se evalúa `mcp-server-linkedin` (solo herramientas read) o la
+propuesta Easy Apply (#175) si llega a shippear — siempre human-gated por tool,
+sin sesiones persistentes del agente, y nunca la clase autónoma AURA
+(auto-submit, CAPTCHAs, credenciales en CSV: rechazada, ver SKILL
+linkedin-harness). Por defecto: NO MCP.
+
 ## Rate-limits + ToS/ban (límites duros)
 
 - CLI: ban-safety default (delays 3–15s, 1 request en vuelo, tope ~30

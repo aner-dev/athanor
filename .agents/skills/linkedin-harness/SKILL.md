@@ -33,6 +33,22 @@ session (human-gated, below).
 `Linked-API/linkedin-cli` (SaaS API key, paid third-party — no SaaS doctrine).
 Revisit only with a read-only consumer the adopted CLI cannot serve.
 
+## Build vs adopt — why not MCP/browser agents (post-audit note, 2026-10-31)
+
+| Candidate | What it is | Verdict |
+|---|---|---|
+| `linkedin-mcp-automation` (PyPI v0.1.0b2, MIT) | MCP server: posts, profile edit, job search, Easy Apply via own logged-in browser (patchright) | NOT adopted: beta, writes by tool-call (no `--dry-run`-grade gate), third-party MCP holds the logged session |
+| `mcp-server-linkedin` (stickerdaniel, Apache-2.0) | Browser-session MCP (read profiles/companies/postings); Easy Apply only a Discussion #175 proposal, not shipped | CONDITIONAL: read tools only if T5 ever needs browser-driven context; Easy Apply proposal re-evaluated only if it ships + human gates it |
+| `job-hunt-agent` (PyPI v0.2.0, deepagents + JobSpy) | Search + tailored-CV subagent (human picks the job — no auto-submit) | NOT adopted: LLM-harness + scraper supply chain (langchain keys, JobSpy ToS surface) for what the assisted-apply loop already does with fewer moving parts |
+| AURA class (Zenodo preprint 2026-05-09 + auto-apply repos: CAPTCHA-solving, `logins.csv` passwords, mass-apply) | Fully autonomous application | REJECTED: violates the 0-submit boundary, ToS/ban suicide, credential-storing patterns, zero sovereignty |
+
+Criteria applied: ToS/ban (browser automation + CAPTCHA-solving burns the
+account faster than Voyager reads); third-party MCP supply-chain holding a
+logged-in session; gates (Go CLI `--dry-run`/consent vs model-invoked tools);
+sovereignty (static Go binary vs Python dep trees + browser profiles).
+**Standing verdict: Go CLI for read-only. MCP only if T5 needs browser-driven
+apply, human-gated per tool.**
+
 ## Auth (human-gated, once)
 
 ```bash

@@ -1,0 +1,26 @@
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: vmui-http
+  namespace: victoriametrics
+spec:
+  parentRefs:
+    - name: internal-gateway
+      namespace: kube-system
+      sectionName: websecure
+
+  hostnames:
+    # vmui.athanor.local: dominant internal precedent is `<app>.athanor.local`
+    # (grafana, hubble, ntfy, forgejo, linkding, headplane, blocky);
+    # atuin.homelab.local is the outlier. Satisfies S1/ADR-105 `.athanor.local`.
+    - "vmui.athanor.local"
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      backendRefs:
+        # VMSingle Service created by the operator chart (instance
+        # athanor-metrics-db); :8428 is the vmui/API alias (targetPort 8429).
+        - name: vmsingle-athanor-metrics-db
+          port: 8428

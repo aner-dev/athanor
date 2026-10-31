@@ -14,11 +14,10 @@ on:
   schedule:
     - cron: '17 3 * * *'
 
-# Least privilege (onedr0p renovate.yaml discipline): read-only by default;
-# no job below needs write (all push OCI/git writes: none — publish lives
-# in publish-crds.yaml).
-permissions:
-  contents: read
+# No `permissions:` block on purpose: Forgejo never implemented the
+# GitHub-style key — any workflow carrying one shows a "permissions field …
+# not supported in Forgejo and will be ignored" caveat on every run. Every job
+# here is read-only; all push writes live in publish-crds.yaml.
 
 # Sentinel at WORKFLOW level, not only in step shells. Every `uses:` action is
 # invoked as `node …/dist/index.js`, and `node` is a mise shim in the CI image

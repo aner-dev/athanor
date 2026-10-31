@@ -16,9 +16,10 @@ on:
       - "src/portfolio-site/**"
   workflow_dispatch: {}
 
-# Least privilege: read-only; this job verifies, never publishes.
-permissions:
-  contents: read
+# No `permissions:` block on purpose: Forgejo never implemented the
+# GitHub-style key — any workflow carrying one shows a "permissions field …
+# not supported in Forgejo and will be ignored" caveat on every run. This job
+# verifies, never publishes.
 
 # Same sentinel as pr-gate.yaml: `uses:` actions run `node`, a mise shim, and
 # the action post steps run with the workspace populated but outside any step

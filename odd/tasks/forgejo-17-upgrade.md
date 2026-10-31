@@ -93,10 +93,12 @@ secretos MATERIAL (SOPS, `gt auth token`, root Bao); ramas remotas ajenas.
   (yamllint + yayamlls 21/0); L2 gate PASS 166 FAIL 0; L3 gate
   kubeconform 0 invalid; flux-schema signal CLEAN 54/0; kube-linter
   signal CLEAN.
-- [ ] T3 — Loop k3d completo + `forgejo doctor check --all` + probe
+- [x] T3 — Loop k3d completo + `forgejo doctor check --all` + probe
   read-only (`runs` 200, `runs/{id}/jobs` 200 esperado, `workflows` 404
   documentado hasta #15091) + Gateway :443/SSH 2222. Route: direct inline.
   Commit unidad #2 (evidencia, no manifests vivos).
+  ✅ HECHO 2026-10-31 (ver `## T3 evidencia`). Gateway :443/SSH 2222
+  corresponden al momento post-merge (T4), no al loop.
 - [ ] T4 — Backup + ventana human-gated + upgrade post-merge +
   verificación viva; rollback armado. Route: direct inline (humano en
   lifecycles). Commit unidad #3.
@@ -134,6 +136,31 @@ superficie; cero push/PR/merge sin orden humana.
   al ROI de API Actions. #15091 (workflows-list) sigue abierto en todas
   las series.
 
+## T3 evidencia (loop k3d 2026-10-31)
+
+- Cluster descartable `feat-forgejo-17-upgrade` (k3s v1.35.5, lane
+  instant + flannel; socket rootful encendido por el humano 13:35;
+  variante sin-CNI descartada — sin red de pods y Cilium no corresponde
+  a este diff). Creado, usado, **destruido** (`k3d cluster list` vacío,
+  kubeconfig dedicado eliminado).
+- `helm install` chart 17.3.2 + `image.tag=17.0.1-rootless` (defaults
+  sqlite) `--wait` → pod 1/1 Running. `/api/v1/version`:
+  `17.0.1+gitea-1.22.0`.
+- Swagger: presentes `runs`, `runs/{id}`, `runs/{id}/jobs`,
+  `runs/{id}/logs`, `cancel`, `rerun`, `artifacts`, `jobs/{id}/logs`,
+  `tasks`. **Ausente `actions/workflows` list** (solo
+  `workflows/{filename}/dispatches`) → #15091 confirmado faltante en 17.
+- Probes con auth: `runs`→200 `[]`; `runs/1/jobs`→404 JSON `"run with
+  id 1: resource does not exist"` (**ruta existe** — contrasta con el
+  404 de ruta de 15.0.5); `workflows`→404 plano `page not found` (ruta
+  ausente). Sin auth: idéntico. Repo `k3d/probe` creado vía API OK.
+- `forgejo doctor check --all`: **FAIL exit 1** — [1] LFS `ERROR` sin
+  detalle; [2] FAIL en datadir fresco (`/data/log` inexistente; el path
+  de repos se materializa lazy al primer repo y luego pasa). Servidor
+  sano (API + creación de repos OK). Prod no afectado (el PVC trae los
+  dirs desde 15.x); sin cambio de values por un cosmético de fresh-install.
+- Nota: `helm template` con values exactos ya había dado exit 0 (T2).
+
 ## Log
 
 - L1 (verbatim, 2026-10-31): "osea que ya hay incluso una 17.x? si es asi mejor aun! arrnaca la sesion con ese helm show values. Todo listo para crear el plan ODD el worktree y commitear asi yo ejecuto en sesion fresca? si es asi ejecutálo"
@@ -150,3 +177,13 @@ superficie; cero push/PR/merge sin orden humana.
   eliminada (local Deleted `46ffdefb`, sin remoto). T2 intacto en working
   tree. Humano ordena single-writer: esta sesión continúa de punta a
   punta, la otra se retira de la rama.
+- L5 (2026-10-31, T2+T3): unidad #1 commiteada `79dd7460` (chart 17.3.2 +
+  image 17.0.1-rootless, L1→L4 verde). T3 parcial: slug derivado del
+  skill trae `-` final inválido (se usa literal
+  `feat-forgejo-17-upgrade`); k3d bloqueado por T3.4 (socket rootful
+  humano pendiente); `helm template` con values exactos verde.
+- L6 (2026-10-31, preflight T3): rootful OFF verificado (sin socket ni
+  listener; user socket vivo; cgroup probe FAIL = diagnóstico T3.4
+  vigente). Harness: skill + TIL + mise tasks existen y el flujo está
+  documentado; falta solo gate fail-fast pre-create (propuesto
+  `scripts/k3d-preflight.sh` + fix slug, sin auto-start con sudo).

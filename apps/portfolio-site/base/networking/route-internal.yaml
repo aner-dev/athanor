@@ -1,0 +1,38 @@
+# apps/portfolio-site/base/networking/route-internal.yaml
+#
+# Always-on internal preview: portfolio.athanor.local via internal-gateway.
+# Purpose: check the last pushed image without lifting `zola serve`.
+# Loop is edit → podman build+push → ImageAutomation pins digest → Flux
+# reconciles (≤15m) → refresh. Hot iteration still belongs to `zola serve`
+# until pipeline CI shortens build+push.
+#
+# Mold: apps/headscale/base/networking/route-http.yaml (internal-gateway,
+# websecure). No CNP change: cnp.yaml `fromEntities: ingress` already covers
+# remapped gateway traffic on either gateway. DNS: *.athanor.local resolves
+# via Blocky to the Envoy ingress (docs/conventions/dns-subdomains.md).
+# Tailnet reachability of this same hostname arrives with headscale-access
+# execution — no separate exposure plan needed (website-exposure standard).
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: portfolio-site-internal
+  namespace: portfolio-site
+spec:
+  parentRefs:
+    - group: gateway.networking.k8s.io
+      kind: Gateway
+      name: internal-gateway
+      namespace: kube-system
+      sectionName: websecure
+  hostnames:
+    - "portfolio.athanor.local"
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      backendRefs:
+        - group: ""
+          kind: Service
+          name: portfolio-site
+          port: 8080

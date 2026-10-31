@@ -35,5 +35,7 @@ green):
 
 # Merge notes
 
-- Squash message follows Conventional Commits; branch slug SHOULD match scope; no `Co-Authored-By`.
+- PR title is the merge subject → Conventional Commits (with `--no-ff` the PR title becomes the merge subject, so the enforceable rule is on the title).
+- Landing style is a merge commit `--no-ff` per `docs/conventions/update-strategy.md` rule 4; squash only for trivial single-commit PRs, never the default and never assumed.
+- Branch slug matches scope; no `Co-Authored-By`.
 - In CLI, fill this full template and pass via `gt pr create --body-file <file>` (short `-b` loses the template; the web UI autocompletes it only from `main`).

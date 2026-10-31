@@ -58,7 +58,9 @@ Read this whole file before touching either.
 ## Canonical pattern (copy-paste)
 
 ```yaml
-# workflow level, next to permissions: — NOT only inside the step shells
+# workflow level, not only inside the step shells. NO `permissions:` block:
+# Forgejo does not implement it (it warns and ignores it — see
+# odd/tasks/ci-permissions-warnings.md)
 env:
   ATHANOR_CI_GATE: "1"
 

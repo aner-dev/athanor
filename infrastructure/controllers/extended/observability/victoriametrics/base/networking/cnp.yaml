@@ -145,6 +145,23 @@ spec:
     matchLabels:
       app.kubernetes.io/name: "vmagent"
 
+  ingress:
+    # Ingress from the Cilium Gateway API data plane (vmagent UI via
+    # internal-gateway, hostname vmagent.athanor.local). ADR-106 lane shape:
+    # gateway-originated traffic arrives with the reserved `ingress` identity
+    # (NOT `fromEndpoints: {cilium-envoy}` — cilium-envoy runs hostNetwork
+    # with no endpoint identity, so envoy selectors never match; grafana-cnp
+    # rule 1, T6 live-proven 2026-10-30). Single port :8429: unlike vmsingle
+    # (Service :8428 alias → container :8429), the vmagent Service exposes
+    # :8429 with targetPort 8429 and the container listens on 8429
+    # (live svc + pod spec 2026-10-31); Cilium evaluates toPorts POST-NAT.
+    - fromEntities:
+        - ingress
+      toPorts:
+        - ports:
+            - port: "8429"
+              protocol: TCP
+
   egress:
     # 1. Host-network metrics (Cilium Agent :9962, Operator :9963, Kubelet
     # :10250) — owned by CCNP ccnp-vmagent-egress rule 3b (dedup 2026-10-06,

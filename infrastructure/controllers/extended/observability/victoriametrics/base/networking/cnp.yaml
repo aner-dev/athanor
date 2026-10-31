@@ -62,6 +62,23 @@ spec:
             - port: "8880"
               protocol: TCP
 
+    # Ingress from the Cilium Gateway API data plane (vmui via internal-gateway).
+    # Gateway-originated traffic arrives with the reserved `ingress` identity
+    # (NOT `fromEndpoints: {cilium-envoy}` — cilium-envoy runs hostNetwork with
+    # no endpoint identity, so envoy selectors never match; grafana-cnp rule 1,
+    # T6 live-proven 2026-10-30). :8428 rides alongside :8429: the vmsingle
+    # Service exposes :8428 as an alias (targetPort 8429) while the container
+    # listens ONLY on 8429 (live pod spec 2026-10-30); Cilium evaluates toPorts
+    # POST-NAT, so the svc port alone matches nothing.
+    - fromEntities:
+        - ingress
+      toPorts:
+        - ports:
+            - port: "8428"
+              protocol: TCP
+            - port: "8429"
+              protocol: TCP
+
     # Cross-Namespace Ingress: OTel collector agents pushing OTLP metrics
     # to VMSingle (live-proven 2026-10-27: otlp_http/vmsingle exporter timed
     # out — Cilium dropped at the DESTINATION because only intra-ns +

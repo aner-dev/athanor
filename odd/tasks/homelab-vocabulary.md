@@ -1,6 +1,6 @@
 # ODD: homelab-vocabulary skill (project-scoped canonical vocabulary)
 
-- **Branch:** `feat/homelab-vocabulary` — **Base:** `forgejo/main @ 359addb3` (verified 2026-10-31; local `main` aligned, ancestry clean)
+- **Branch:** `feat/homelab-vocabulary` — **Base:** `forgejo/main @ b3970942` (rebased 2026-10-31; via `c3a702f6`, fork `359addb3`; ancestry + tree-drift PASS, 0 behind)
 - **Worktree:** `~/workspaces/homelab.feat-homelab-vocabulary` (created via `wt switch -c feat/homelab-vocabulary --base forgejo/main`)
 - **Route:** delegated direct (full coordinator + parallel scouts — 3 areas: `docs/conventions/`, `.agents/skills/`, `scripts/`). **Delegation mandate:** coordinator synthesizes, scouts explore; coordinator writes ZERO edits before parallel scouts return `file:line` evidence. Orientation/recall stays direct; implementation tasks go through scouts first.
 - **TDD:** disabled for vocabulary authoring (source: no runnable deterministic unit tests for glossary prose; runner: n/a). Ordinary functional checks apply: `rg` alias sweep + `scripts/check-vocabulary.sh` run + `scripts/check-base-integrity.sh --base forgejo/main --all` before push.
@@ -38,11 +38,11 @@ Out of scope: renaming existing code/docs beyond the sweep dispositions; SKOS/YA
 
 ## Tasks
 
-- [ ] **T1 (S1,S5)** — Scouts: map vocabulary-relevant surfaces. Route: delegated (mapping trigger: 4+ files). Areas: `docs/conventions/container-build-standard.md`, `docs/conventions/oci-artifact-standard.md`, `.agents/skills/forgejo-registry/SKILL.md`, `docs/conventions/ci-workflow-standard.md`, existing `pipeline`/`image-build` usages via `rg`. Return `file:line` evidence only. Commit: — (evidence handoff).
-- [ ] **T2 (S1,S2,S5)** — Author `.agents/skills/homelab-vocabulary/SKILL.md` from approved skeleton (frontmatter, intent, schema, workflow subset, enforcement). Route: delegated writer (bounded surface: `.agents/skills/homelab-vocabulary/**`). Commit: `feat(vocabulary): add homelab-vocabulary skill`.
-- [ ] **T3 (S3,S5)** — Author `docs/conventions/ubiquitous-language.md` with `image-pipeline` seed + relations + flagged ambiguity. Route: delegated writer (surface: `docs/conventions/ubiquitous-language.md`). Commit: `feat(vocabulary): seed ubiquitous-language glossary with image-pipeline`.
-- [ ] **T4 (S4,S5)** — Author `scripts/check-vocabulary.sh` (scoped `rg` sweep, baseline-aware exit codes, zero-NEW-failures doctrine). Route: inline or delegated (surface: `scripts/check-vocabulary.sh`). Checks: run sweep on self (must be clean), prove it flags a planted alias, remove plant. Commit: `feat(vocabulary): add vocabulary alias sweep script`.
-- [ ] **T5 (S4)** — Wire loading: `AGENTS.md` one-line pointer + `/skill-registry:refresh` + run `scripts/check-base-integrity.sh --base forgejo/main --all`. Route: inline (mechanical). Commit: `docs(vocabulary): point AGENTS.md at homelab vocabulary`.
+- [x] **T1 (S1,S5)** — Scouts: map vocabulary-relevant surfaces. Route: delegated (mapping trigger: 4+ files). Areas: `docs/conventions/container-build-standard.md`, `docs/conventions/oci-artifact-standard.md`, `.agents/skills/forgejo-registry/SKILL.md`, `docs/conventions/ci-workflow-standard.md`, existing `pipeline`/`image-build` usages via `rg`. Return `file:line` evidence only. Commit: — (evidence handoff).
+- [x] **T2 (S1,S2,S5)** — Author `.agents/skills/homelab-vocabulary/SKILL.md` from approved skeleton (frontmatter, intent, schema, workflow subset, enforcement). Route: delegated writer (bounded surface: `.agents/skills/homelab-vocabulary/**`). Commit: `9c9cabc5` `feat(vocabulary): add homelab-vocabulary skill`.
+- [x] **T3 (S3,S5)** — Author `docs/conventions/ubiquitous-language.md` with `image-pipeline` seed + relations + flagged ambiguity. Route: delegated writer (surface: `docs/conventions/ubiquitous-language.md`). Commit: `4ad04ceb` `feat(vocabulary): seed ubiquitous-language glossary with image-pipeline`.
+- [x] **T4 (S4,S5)** — Author `scripts/check-vocabulary.sh` (scoped `rg` sweep, baseline-aware exit codes, zero-NEW-failures doctrine). Route: inline or delegated (surface: `scripts/check-vocabulary.sh`). Checks: run sweep on self (must be clean), prove it flags a planted alias, remove plant. Commit: `15202d03` `feat(vocabulary): add vocabulary alias sweep script`.
+- [x] **T5 (S4)** — Wire loading: `AGENTS.md` one-line pointer + `/skill-registry:refresh` + run `scripts/check-base-integrity.sh --base forgejo/main --all`. Route: inline (mechanical). Commit: `128b03d4` `docs(vocabulary): point AGENTS.md at homelab vocabulary`.
 
 ## Specs (verbatim user strings)
 
@@ -54,13 +54,14 @@ Out of scope: renaming existing code/docs beyond the sweep dispositions; SKOS/YA
 
 ## Acceptance criteria
 
-- [ ] Skill fires on vocabulary triggers; glossary is the only term SSOT (no duplication in SKILL.md or AGENTS.md).
-- [ ] `image-pipeline` entry matches S3 verbatim (definition, 3 forbidden aliases, 4 relations, ambiguity resolution).
-- [ ] Sweep script runs green on the repo and red on a planted alias (proven, plant removed).
-- [ ] `scripts/check-base-integrity.sh --base forgejo/main --all` green before push; PR against `forgejo` with `type:feature`.
+- [x] Skill fires on vocabulary triggers; glossary is the only term SSOT (no duplication in SKILL.md or AGENTS.md).
+- [x] `image-pipeline` entry matches S3 verbatim (definition, 3 forbidden aliases, 4 relations, ambiguity resolution).
+- [x] Sweep script runs green on the repo and red on a planted alias (proven, plant removed).
+- [x] `scripts/check-base-integrity.sh --base forgejo/main --all` green before push; PR against `forgejo` with `type:feature`.
 
 ## Log
 
 - **L1 (2026-10-31, user, verbatim):** "# Task: Research & plan a project-scoped vocabulary skill for the homelab repo ..." (full brief in parent session; seed S3 + deliverables S5 as above).
 - **L2 (2026-10-31, user, verbatim):** "ok, algo mas para decidir y/o investigar? O con un analisis final ya tenes la informacion suficiente para crear el worktree y commitear el ODD asi yo ejecuto en sesion fresca? estas autorizado"
 - **L3 (2026-10-31, orchestrator):** Final analysis — no open product decisions; research complete (4 refs compared, path C chosen, skeleton drafted). Slug + base validated, worktree created, this doc is commit #1. Ready for fresh-session execution starting at T1.
+- **L4 (2026-10-31, review session):** Fresh-session PR-readiness review — verdict ready-con-notas; all 4 acceptance boxes ticked. Evidence: `./scripts/check-vocabulary.sh` → `0 forbidden-alias hit(s), 0 NEW, clean exit 0`; pattern RED-proofed against isolated fixtures (`container-pipeline`, `image-build` both match); independent `rg` → zero hits outside `scripts/check-vocabulary.sh` + glossary (self-exclusions justified: SSOT must name aliases to forbid them). Base moved `359addb3 → c3a702f6` during review → rebased clean (6/6, AGENTS.md hunks disjoint as predicted); SHAs above refreshed post-rebase; base-integrity re-run green before push. Base moved again (`c3a702f6 → b3970942`, PR #237 cilium README, zero file overlap with this branch) → second clean rebase 6/6; SHAs refreshed again; force-push with lease to own private branch.

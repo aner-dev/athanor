@@ -82,7 +82,11 @@ The order is not a preference, it is a dependency:
 1. **The tracker's terminal state must be committed BEFORE the PR.** `wt remove`
    deletes the branch, so after merge `main`'s copy is frozen. A tracker merged
    mid-flight stays looking unfinished forever, and there is no branch left to
-   fix it on.
+   fix it on. **With auto-merge armed the deadline is green, not merge**: the PR
+   lands itself the moment the checks pass and the branch is deleted, so a
+   post-green push recreates the deleted ref and moves the merged PR's head
+   (measured 2026-10-31). Commit the terminal state before opening the PR —
+   anything discovered later goes in a follow-up PR.
 2. **Close the knowledge lifecycle BEFORE retiring the worktree.** The tracker,
    the evidence and the working state live in the worktree. `wt remove` first,
    and the raw material for the close-out is gone.

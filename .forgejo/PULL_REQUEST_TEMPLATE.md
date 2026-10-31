@@ -35,6 +35,7 @@ green):
 
 # Merge notes
 
+- **Auto-merge is armed**: this PR merges itself when the checks go green, and the branch is then deleted. Scope, tracker state and evidence must be final in the commits you push — a later push recreates the branch and moves this PR's `head.sha`.
 - PR title is the merge subject → Conventional Commits (with `--no-ff` the PR title becomes the merge subject, so the enforceable rule is on the title).
 - Landing style is a merge commit `--no-ff` per `docs/conventions/update-strategy.md` rule 4; squash only for trivial single-commit PRs, never the default and never assumed.
 - Branch slug matches scope; no `Co-Authored-By`.

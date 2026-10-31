@@ -33,10 +33,24 @@ Changing the auto-merge setting or the merge style; touching any workflow; rewri
 
 | ID | Spec | Route | State |
 |----|------|-------|-------|
-| T1 | S1, S2 | inline (3 doc edits; wording is policy, done by the parent) | pending |
-| T2 | S3 | inline (cherry-pick `62c64a66`) | pending |
+| T1 | S1, S2 | inline (3 doc edits; wording is policy, done by the parent) | done — see Evidence |
+| T2 | S3 | inline (cherry-pick `62c64a66`) | done — `4cc7b309` |
 
 ## Log
 
 - **L1** (user, verbatim): "ok, done? o queda algo mas en esta session y/o worktree?" → then "Limpiá el ref y armá el slice".
 - L2 (state before this slice): stale remote ref `fix/ci-permissions-warnings` (555618ed, survived the merge because auto-delete was still off then) deleted with `git push forgejo --delete`. Both earlier worktrees still exist; `homelab.fix-ci-watch-selector-drift` holds only the stranded `62c64a66`.
+
+## Evidence
+
+- `docs/conventions/branch-worktree-naming.md`: the closure bullet no longer assumes squash (it said "Squash message follows Conventional Commits" — the same stale assumption the PR template carried) and now states `merge --no-ff` (`update-strategy.md` rule 4), PR title as merge subject, auto-merge armed, branch deleted at merge, and that scope/evidence are final at push.
+- `docs/conventions/worktree-workflow.md`: the ordered-closure step that already said "terminal state before the PR" now names the sharpened deadline (green, not merge) and the post-green failure mode, with the measured incident.
+- `.forgejo/PULL_REQUEST_TEMPLATE.md`: one Merge-notes bullet so it is read where the PR body is written.
+- `odd/tasks/ci-watch-selector-drift.md`: the CI-evidence section that was stranded on the merged branch (`62c64a66`) rides here as `4cc7b309`.
+- `scripts/check-base-integrity.sh --base forgejo/main --all` → PASS before push.
+- `scripts/check-adr.sh`: n/a (no `docs/adr/**` change). L2/L3 render+schema gates: n/a (no manifest touched) — the PR gate still runs them.
+
+## Risk
+
+- **T1 — Risk: none.** Prose in two conventions files and the PR template. No setting, workflow, manifest or secret touched; the merge behavior itself is unchanged (it was already `--no-ff` + auto-merge — this only stops the docs from claiming otherwise and from implying a post-green window that does not exist).
+- **T2 — Risk: none.** Doc append already reviewed on its original branch; cherry-picked unchanged.

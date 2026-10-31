@@ -57,3 +57,12 @@ Delivery: one PR. Out of scope: Authorized Integrations adoption, `ci-oci-publis
 - **T2:** three docs, append-only — `ci-permissions-warnings.md` (T3/S3 row + `L6` closure with PR #254 / run 482 / merge `b9b4d1cc`), `forgejo-17-upgrade.md` (T5 ticked with its recorded gates as evidence; T4 left unticked + one appended line naming the missing human statement), `fix-ci.md` (appended superseded note, history untouched).
 - **T3:** `.forgejo/PULL_REQUEST_TEMPLATE.md` merge notes now state the policy actually in force (PR title = merge subject; `--no-ff`; squash only for trivial single-commit PRs).
 - `scripts/check-base-integrity.sh --base forgejo/main --all` → PASS (ancestry + tree-drift; no file overlap with the base's newer commits).
+
+## CI evidence (pushed 2026-10-31)
+
+- PR **#256**, `pr-gate` run **index 484 / id 562** on commit `2ee1fb9`: **11/11 jobs success**, workflow duration 150 s (previous PR's run: 3 m 40 s wall — same job set, no new failures).
+- Dogfood of the fix itself, on the two paths that matter:
+  - **SHA path** (`./scripts/ci-watch.sh --repo forgejo_admin/athanor 2ee1fb99`): resolved SHA → index 484, watched to `run concluded: success`, exit 0 — unchanged behavior, in production.
+  - **Numeric id path** (`./scripts/ci-watch.sh --repo forgejo_admin/athanor 562`): the exact class that used to print `{}` and never conclude → now resolves id 562 → index 484 and reports `run concluded: success`.
+- Repo setting observed during the run payload: `default_delete_branch_after_merge: true` — the decision recorded above is already in force (human action).
+- Merge was NOT performed by the agent: the slice was pushed and left green for a human merge decision.

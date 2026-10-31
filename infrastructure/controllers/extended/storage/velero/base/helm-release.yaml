@@ -51,10 +51,10 @@ spec:
       limits:
         cpu: 1000m
         memory: 1Gi
-    # Credentials come from ESO-managed Secret velero-s3 (never inline values)
+    # Credentials come from ESO-managed Secret velero-backup (never inline values)
     credentials:
       useSecret: true
-      existingSecret: velero-s3
+      existingSecret: velero-backup
     # Kopia data movement needs the node-agent DaemonSet (tarballs-only without it)
     deployNodeAgent: true
     nodeAgent:

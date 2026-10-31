@@ -56,7 +56,7 @@ changed lines (tea wrapper + suite deletion alone may exceed it; decide at commi
     3 git-mv renames, 14 operative fixes across 9 files + 2 parent gaps
     (src-image-pipeline:181, gateway-49297:139); worktrunk-tea-flow STAYS
     (0 operative refs, all hits historical-exempt). Separate commit (T2 already
-    landed as b8fa985d).
+    landed as b8fa985d; rebased onto forgejo/main@b3970942 as 06aafec9.)
 - [x] T4 — Closeout: gt suite green, live read-only probes, parity log,
     `check-base-integrity.sh --base forgejo/main --all`, `Risk:` per item.
     Route: worker verdict + parent countersign. DONE 2026-10-31: verify
@@ -99,9 +99,11 @@ changed lines (tea wrapper + suite deletion alone may exceed it; decide at commi
 - L7 (T4 done 2026-10-31, verify mvwky3dc-4-8eep + parent countersign):
   S1 PASS (parity + live 200s + suite green), S2 PASS with boundary (per-job
   logs fj-ex-only on both clients, no loss), S5 PASS (tea files absent, gt paths
-  present). `Risk:` T1 low (gt api+jq resolution; fj-ex still per-job truth);
-  T2 low (list-only fallback, exit shape kept; deletions versioned restorable);
-  T3 low (docs/renames only). Advisories (out of scope, untouched): gt suite
-  /tmp/opencode sandbox assumption; pre-existing `if ! cmd; then rc=$?` rc=0
-  quirk. Human-owned: ~/.local/bin/tea-forgejo shim removal, rebase onto
-  forgejo/main at PR time (AGENTS.md conflict candidate), push/PR/merge.
+  present). Post-rebase 2026-10-31: onto forgejo/main@b3970942 clean (5/5, no
+  conflicts); suite 22/22 rerun GREEN, sweep CLEAN, base-integrity PASS
+  (0 behind, no overlap). `Risk:` T1 low (gt api+jq resolution; fj-ex still
+  per-job truth); T2 low (list-only fallback, exit shape kept; deletions
+  versioned restorable); T3 low (docs/renames only). Advisories (out of scope,
+  untouched): gt suite /tmp/opencode sandbox assumption; pre-existing
+  `if ! cmd; then rc=$?` rc=0 quirk. Human-owned: ~/.local/bin/tea-forgejo
+  shim removed 2026-10-31 (`.bak` remains, human call); push/PR/merge.

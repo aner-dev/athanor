@@ -8,7 +8,7 @@
 #                          [--interval SECS] [--timeout SECS]
 #   ./scripts/ci-watch.sh [--repo owner/repo] <SHA|INDEX> [--interval SECS]
 #                          (SHA = full or 7+ hex prefix; resolved to the latest
-#                          run with that commit_sha via the tea API)
+#                          run with that commit_sha via the gt API)
 #   ./scripts/ci-watch.sh --dry-run [--repo owner/repo] [--latest]
 #
 # zsh-safe invocation (quote the substitution, split explicitly):
@@ -56,9 +56,9 @@ while [ $# -gt 0 ]; do
 done
 
 # Positional <SHA|INDEX>: numeric -> run index; hex (7-40 chars) -> commit
-# SHA resolved to the latest run carrying it (SHA->run via the tea API:
+# SHA resolved to the latest run carrying it (SHA->run via the gt API:
 # /repos/{owner}/{repo}/actions/runs exposes commit_sha + index_in_repo;
-# the fj-ex runs table carries no SHA, so tea is the resolver here).
+# the fj-ex runs table carries no SHA, so gt api is the resolver here).
 if [ -n "${POSITIONAL:-}" ]; then
   if printf '%s' "$POSITIONAL" | grep -qE '^[0-9]+$'; then
     RUN_INDEX="$POSITIONAL"
@@ -83,26 +83,28 @@ if [ -z "$REPO" ]; then
   exit 2
 fi
 
-TEA_WRAPPER="${TEA_WRAPPER:-$(dirname "$0")/tea-forgejo.sh}"
-USE_TEA_VIEW=0
+GT_WRAPPER="${GT_WRAPPER:-$(dirname "$0")/gt-forgejo.sh}"
+USE_GT_API_VIEW=0
 RUN_SELECTOR=()
-# SHA resolution (read-only, tea API): latest run whose commit_sha starts
+# SHA resolution (read-only, gt API): latest run whose commit_sha starts
 # with the prefix. Prints index or fails with a listed-candidates message.
 if [ -n "$SHA" ]; then
   if [ -n "$RUN_INDEX" ] || [ "$LATEST" -eq 1 ]; then
     echo "ci-watch: pass either a SHA or --run-index/--latest, not both" >&2
     exit 2
   fi
-  runs_json="$("$TEA_WRAPPER" api "/repos/$REPO/actions/runs?limit=100" 2>/dev/null)" || {
-    echo "ci-watch: SHA resolution failed (tea API unreachable)" >&2
+  if ! command -v jq >/dev/null 2>&1; then
+    echo "ci-watch: jq not found (SHA resolution needs gt api + jq)" >&2
+    exit 2
+  fi
+  runs_json="$("$GT_WRAPPER" api "repos/$REPO/actions/runs?limit=100" 2>/dev/null)" || {
+    echo "ci-watch: SHA resolution failed (gt API unreachable)" >&2
     exit 2
   }
-  RUN_INDEX="$(printf '%s' "$runs_json" | python3 -c "
-import json,sys
-want='$SHA'
-rs=[r for r in json.load(sys.stdin)['workflow_runs'] if (r.get('commit_sha') or '').startswith(want)]
-if rs: print(max(rs, key=lambda r: r['index_in_repo'])['index_in_repo'])
-" 2>/dev/null)" || true
+  RUN_INDEX="$(printf '%s' "$runs_json" | jq -r --arg sha "$SHA" '
+    [.workflow_runs[] | select((.commit_sha // "") | startswith($sha))]
+    | if length == 0 then empty else (max_by(.index_in_repo) | .index_in_repo) end
+  ' 2>/dev/null)" || true
   if [ -z "$RUN_INDEX" ]; then
     echo "ci-watch: no run found for SHA prefix $SHA in $REPO" >&2
     exit 2
@@ -111,8 +113,14 @@ if rs: print(max(rs, key=lambda r: r['index_in_repo'])['index_in_repo'])
 fi
 if [ -n "$RUN_INDEX" ]; then
   # fj-ex `actions runs` has no run selector: poll an indexed run through
-  # tea, whose view endpoint resolves a run id (proven against run 283).
-  USE_TEA_VIEW=1
+  # the gt API runs list filtered to that index (read-only). Per-job truth
+  # still comes from fj-ex (staleness guard below); per-job logs need fj-ex
+  # regardless of client.
+  if ! command -v jq >/dev/null 2>&1; then
+    echo "ci-watch: jq not found (indexed-run view needs gt api + jq)" >&2
+    exit 2
+  fi
+  USE_GT_API_VIEW=1
 elif [ "$LATEST" -eq 1 ]; then
   RUN_SELECTOR=(--latest)
 else
@@ -120,11 +128,20 @@ else
   exit 2
 fi
 
+# Single-run view over the gt API runs list (read-only). Emits the one
+# workflow_runs entry whose index_in_repo matches; empty object when the
+# index is absent from the fetched page.
+view_indexed_run() {
+  "$GT_WRAPPER" api "repos/$REPO/actions/runs?limit=100" 2>/dev/null \
+    | jq --argjson index "$RUN_INDEX" \
+      '.workflow_runs | map(select(.index_in_repo == $index)) | .[0] // {}'
+}
+
 FJ_EX="${FJ_EX_BIN:-fj-ex}"
 FORGEJO_URL="${FORGEJO_URL:-https://forgejo.athanor.local}"
 
-if [ "$USE_TEA_VIEW" -eq 1 ]; then
-  runs_cmd=("$TEA_WRAPPER" actions runs view "$RUN_INDEX" --repo "$REPO")
+if [ "$USE_GT_API_VIEW" -eq 1 ]; then
+  runs_cmd=(view_indexed_run)
 else
   runs_cmd=("$FJ_EX" actions runs -H "$FORGEJO_URL" --repo "$REPO" "${RUN_SELECTOR[@]}")
 fi
@@ -144,9 +161,9 @@ fi
 
 elapsed=0
 while :; do
-  # The tea view path prints the run status line and then 404s on the jobs
-  # endpoint (Gitea/Forgejo API divergence); that partial output still
-  # carries the verdict, so parse BEFORE treating rc!=0 as fatal.
+  # The gt API view emits the selected run entry as JSON; conclusion
+  # words are matched against it below, while live per-job truth comes
+  # from the fj-ex staleness guard (the run-level status can lag the jobs).
   out=""; rc=0
   out="$(FORGEJO_URL="$FORGEJO_URL" "${runs_cmd[@]}" 2>&1)" || rc=$?
   if printf '%s' "$out" | grep -qiE 'no stored.*cred|auth login|unauthori[sz]ed|cookie'; then
@@ -160,10 +177,10 @@ while :; do
   # Conclusion is matched against the full output so both table and
   # key/value formats conclude; state words are the only match source here.
   status="$(printf '%s' "$out" | grep -oiE '"?(status|conclusion)"?[[:space:]]*[:=][[:space:]]*"?[a-z_]+"?' | head -5 | tr '\n' ' '; true)"
-  # Staleness guard: the tea view caches the run status (it reported
+  # Staleness guard: the run-level status can lag the jobs (it reported
   # run 310 `failure` while jobs were still running). Before concluding,
   # ask fj-ex for the live per-job table; any running/waiting job means
-  # the run is in flight and the tea verdict is stale.
+  # the run is in flight and the run-level verdict is stale.
   WATCH_INDEX_GUARD="$RUN_INDEX"
   if [ -z "$WATCH_INDEX_GUARD" ]; then
     WATCH_INDEX_GUARD="$(FORGEJO_URL="$FORGEJO_URL" "$FJ_EX" actions runs -H "$FORGEJO_URL" --repo "$REPO" --latest --json 2>/dev/null | python3 -c 'import json,sys; print(json.load(sys.stdin)["runs"][0]["runIndex"])' 2>/dev/null)" || true

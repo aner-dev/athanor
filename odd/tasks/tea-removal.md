@@ -37,11 +37,13 @@ changed lines (tea wrapper + suite deletion alone may exceed it; decide at commi
 ## Tasks
 
 - [x] T0 — This doc + first commit (parent, inline).
-- [ ] T1 — Port `scripts/ci-watch.sh` SHA→run resolution (TEA_WRAPPER) to
+- [x] T1 — Port `scripts/ci-watch.sh` SHA→run resolution (TEA_WRAPPER) to
     `gt api .../actions/runs + jq`. Parity criterion (S1, MANDATORY): same
     sample of SHAs (incl. recent runs) resolves to identical run IDs via both
     paths; same exit codes/output shape. Remove TEA_WRAPPER after parity.
-    Route: worker. Commit with parity evidence.
+    Route: worker. Commit with parity evidence. DONE 2026-10-31: GT_WRAPPER +
+    jq max_by; live parity 416bb86→451, 4714ed8→450, 1f016f3→446 identical;
+    deadbee exit 2; run 451 full poll exit 1 + corte.
 - [ ] T2 — Port `scripts/ci-logs.sh` list-only fallback to `gt api`; delete
     tea files + mise pin (parent refreshes lock via `mise install`); update
     docs per S5 with per-file verdict. Route: worker (+ parent lock).
@@ -65,3 +67,8 @@ changed lines (tea wrapper + suite deletion alone may exceed it; decide at commi
 - L3 (2026-10-31): Forgejo 15→16 upgrade is a SEPARATE track (rationale prompt
   handed to fresh session; not this doc). #11915 (jobs endpoint) postdates our
   15.0.5 — upgrade is pure gain, pending its own ODD.
+- L4 (T1 done 2026-10-31, worker mvwko8hk-1-nimc + parent countersign):
+  `gt api "repos/$REPO/actions/runs?limit=100"` (no leading slash, -R injected)
+  →200; SHA filter jq startswith + max_by matches old python3 max (dup-SHA
+  1f016f3→446 not 442); parent: bash -n OK, dry-run OK, tea refs gone except
+  pre-existing fj-ex python3 guard.

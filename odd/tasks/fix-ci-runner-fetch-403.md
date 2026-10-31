@@ -62,3 +62,9 @@ forgejo.athanor.local en la CNP (commit separable, sin push/PR sin orden).
   alcance/prohibiciones, hipótesis en orden, cierre con run Running + doc + espejo.
 - 22:18–22:32 UTC: investigación + restart + verificación 445 Running. Sin valores de secretos
   impresos ni pedidos en ningún momento.
+- L2 (seguimiento +14h, 2026-10-31 12:21 UTC): sin recurrencia del 403 (FetchTask 200 cada 2s,
+  180/6m). Churn ajeno 12:00 UTC: forgejo/db/runner recreados (h pn Longhorn CSI "driver not
+  found" + ESO openbao-store not-ready transitorio, ambos recuperados: ES synced 12:03:33Z).
+  Daemon sin retry en Declare (exit 1 ante 503 con Forgejo caído) → 4 restarts hasta que Forgejo
+  levantó; se auto-recuperó. Runs 443/445/446 ejecutaron (failures propios del src-pipeline).
+  Identidad 108009 viva 14h, sin nuevo flip. Nodo sin reboot (Ready desde 12-oct).

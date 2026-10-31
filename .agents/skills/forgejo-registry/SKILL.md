@@ -6,7 +6,7 @@ description: >
   an agent must push or pull anything (runner images, app images, flux artifacts),
   needs registry credentials or hostnames, hits 401/403 on registry operations,
   or asks where an image/artifact lives. Covers podman and flux CLI flows, the
-  gateway-outage workarounds, and the tea-vs-forgejo-cli split.
+  gateway-outage workarounds, and the gt-vs-forgejo-cli split.
 license: Apache-2.0
 ---
 
@@ -50,10 +50,10 @@ are dead names from previous generations — never use, never reintroduce.
   for workstations). Do NOT mint a new PAT per task — token sprawl is how
   rotation becomes impossible. Never print, paste, or commit values.
 - **Prove secret existence by listing names, never by reading values — BEFORE
-  claiming blocked-on-secrets.** `tea actions secrets list --repo <owner>/<name>`
+  claiming blocked-on-secrets.** `gt secret list -R <owner>/<name>`
   returns names only (values never leave the server; output is safe to run and
   paste). An empty repo list does NOT mean absent: secrets may live at ORG
-  scope, which repo jobs resolve fine — and NEITHER `tea` NOR `fj-ex` can list
+  scope, which repo jobs resolve fine — and NEITHER `gt` NOR `fj-ex` can list
   org-level secrets (verified tool gap 2026-10-30; `fj-ex actions` has no
   secrets subcommand at all). The rule: repo-list first, then check the UI
   scope (repo vs org) or ask — never declare blocked-on-missing-secrets on an
@@ -85,10 +85,11 @@ digest (app-template precedent); `latest` is for humans.
 
 ## CLI split (do not standardize two CLIs for one job)
 
-- **`tea`** for everything repo/API-level: PRs, issues, releases, packages
-  listing, login sessions (`tea login`, incl. `localhost:3000` http logins).
+- **`gt`** for everything repo/API-level: PRs, issues, releases, packages
+  listing, `auth login` sessions (keyring-backed), env-only auth
+  (`GITEA_TOKEN` + `GITEA_CLI_HOST`, never `gt auth token` — it prints the secret).
 - **`forgejo-cli`** (pinned in mise, currently zero invocations): NOT
-  standardized. Adopt only with a demonstrated admin/actions-only gap `tea`
+  standardized. Adopt only with a demonstrated admin/actions-only gap `gt`
   cannot fill — and note `fj-cli` token activity 2026-10-10 as the open
   question to resolve before unpinning.
 

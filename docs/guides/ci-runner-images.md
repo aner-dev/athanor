@@ -123,7 +123,8 @@ direct path to Forgejo. It is NOT the Envoy L7 listener that answers 403.
 ### Reading a job log without touching the cluster
 
 This Forgejo build exposes no `/actions/runs/{id}/jobs` endpoint (404), so
-`tea actions runs view|logs` cannot show a job. The log is stored compressed on
+`gt run view|logs` cannot show a job (S3, `gitea/cli#53` — `tea actions runs`
+failed the same way). The log is stored compressed on
 disk in the Forgejo pod, next to the task id the daemon prints
 (`received task 893 of job branch-name`):
 

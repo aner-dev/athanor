@@ -4,6 +4,7 @@ kind: Kustomization
 resources:
   - cnp.yaml
   #- cnp-cilium-spire.yaml
+  - gateways/gatewayclassconfig.yaml
   - gateways/external/gateway-class-external.yaml
   - gateways/external/gateway-external.yaml
   - gateways/internal/gateway-class-internal.yaml

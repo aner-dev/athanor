@@ -38,6 +38,7 @@ Human interactive shell is **zsh**: any command handed to the user must be zsh-s
 - **Buckets:** 4-bucket taxonomy (`athanor-backups`, `athanor-vault`, `athanor-media`, `athanor-public`) (ADR-047).
 - **Paths:** Follow ADR-007 pathing convention for all IaC resources.
 - **Overlays:** `base/` is env-agnostic shape, `production/`/`staging/` hold env-only instantiating values. See `docs/conventions/kustomize-overlays.md` — read it before touching overlays.
+- **Vocabulary:** Canonical homelab terms live in `docs/conventions/ubiquitous-language.md` (procedure: `.agents/skills/homelab-vocabulary/SKILL.md`) — use the canonical term, never a forbidden alias.
 
 
 ## Operating Boundaries

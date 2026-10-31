@@ -14,13 +14,13 @@
   inalcanzable (org `athanor` vs repo de user `forgejo_admin` → valor vacío;
   audit doc L4). Tras crearlo a nivel repo, attempt-3 muestra key válida pero
   `UNAUTHORIZED` al registry: `podman login` no alimenta a cosign → este fix
-  escribe `~/.docker/config.json` desde `REGISTRY_USER/TOKEN` en el step (nunca
+  escribe `/tmp/ci-auth/config.json` (vía `DOCKER_CONFIG`) desde `REGISTRY_USER/TOKEN` en el step (nunca
   en git). Trivy 125 = falta `export CONTAINERS_CONF` (S1).
 
 ## Tasks
 
 - [x] T0 — Export CONTAINERS_CONF en el step trivy; yamllint + bash -n green.
-- [x] T0b — `~/.docker/config.json` en el step cosign (attempt-3: key OK, falta auth registry); lint+shell green.
+- [x] T0b — `/tmp/ci-auth/config.json` (vía `DOCKER_CONFIG`) en el step cosign (attempt-3: key OK, falta auth registry); lint+shell green.
 - [ ] T1 — PR + trial (merge-push on main) + log muestra sign y scan verdes.
 
 ## Log

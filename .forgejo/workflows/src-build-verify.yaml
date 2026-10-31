@@ -270,7 +270,7 @@ jobs:
           export DOCKER_CONFIG=/tmp/ci-auth
           mise exec -- cosign sign --yes --key /tmp/cosign.key --tlog-upload=false "$IMG:$SHA"
           mise exec -- cosign sign --yes --key /tmp/cosign.key --tlog-upload=false "$IMG:latest"
-          rm -f /tmp/cosign.key
+          rm -f /tmp/cosign.key /tmp/ci-auth/config.json
 
       # T3 — trivy image scan (SIGNAL trial). The committed :SHA image is
       # saved to a docker-archive tarball (no daemon in the job) and scanned

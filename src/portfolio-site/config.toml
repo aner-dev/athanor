@@ -1,3 +1,5 @@
+# CI trial touch (post-#248): triggers merge-push to trial the trivy-export +
+# cosign DOCKER_CONFIG fixes. Comment-only, zero render effect.
 # The base URL the site will be served from (content-spec §6).
 base_url = "https://portfolio.athanor.fyi"
 

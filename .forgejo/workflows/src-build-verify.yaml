@@ -274,5 +274,10 @@ jobs:
           IMG=registry.athanor.local/athanor/portfolio-site
           SHA=$(git rev-parse --short HEAD)
           STATIC_PODMAN="$(mise where github:mgoltzsche/podman-static@5.5.2)/usr/local/bin/podman"
+          # run-457 verdict: each step is a fresh shell — the assemble step's
+          # `export CONTAINERS_CONF` does not cross over (files persist, env
+          # does not). Without it podman searches default conmon paths →
+          # exit 125 `could not find a working conmon binary`.
+          export CONTAINERS_CONF=/tmp/containers-ci.conf
           "$STATIC_PODMAN" --storage-driver vfs save "$IMG:$SHA" -o /tmp/img.tar
           mise exec -- trivy image --format table --exit-code 0 --scanners vuln --input /tmp/img.tar

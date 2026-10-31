@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # gt-forgejo — run `gt` (gitea-cli 0.2.0) against Forgejo with host/user/repo injected.
 #
-# SSOT: scripts/gt-forgejo.sh in the homelab repo. Successor of
-# scripts/tea-forgejo.sh (retired with `tea`; see docs/guides/tea-agent-skills.md).
+# SSOT: scripts/gt-forgejo.sh in the homelab repo. Successor of the retired
+# tea wrapper (retired with `tea`; see docs/guides/gt-agent-skills.md).
 # `~/.local/bin/gt-forgejo` may be a PATH shim that execs this file.
 #
 # Why this exists: bare `gt` resolves instance/repo from git remotes, env, or

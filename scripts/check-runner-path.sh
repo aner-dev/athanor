@@ -16,6 +16,13 @@
 #   Plus one PREDICTIVE probe: conntrack entries whose SourceSecurityID no longer
 #   exists (stale identity). A stale entry fails closed at the next GC/reeval,
 #   so this fires up to ~30 min BEFORE the 403 loop starts.
+#   Plus one RESTART-DELTA probe: per-run pod UID + container restartCount.
+#   A new UID with restarts>0, or a restartCount increase on the same UID,
+#   means the kubelet restarted the daemon (2026-10-31 startup-dependency
+#   crashloop: Declare-503 exit 1, stable since). A Declare-503 signature in
+#   the previous container's logs folds into RECOVERED-RACE; OOMKilled /
+#   exit 137 raises a distinct OOMKILLED alert (no log access needed);
+#   anything else reports OTHER-ERROR with reason/exit verbatim.
 #
 # WHY IT LIVES ON THE WORKSTATION
 #   docs/conventions/watcher-scripts.md: reporters, never gates; workstation cron
@@ -37,6 +44,10 @@
 #   RUNNER_403_THRESHOLD       FetchTask failures in the window that trip DENIED (default 10)
 #   RUNNER_WINDOW              kubectl --since window for log probes (default 10m)
 #   CHECK_RUNNER_STATE_FILE    override the state file location (tests use a temp file)
+# State file (backward-compatible: line 1 is the verdict, as in legacy files):
+#   <STATE>
+#   uid=<pod UID>
+#   restarts=<container restartCount>
 #
 # Exit codes (watcher standard): 0 = check completed (any verdict); 2 = state
 # could not be determined (kubectl missing, API unreachable, output unparsable).
@@ -92,6 +103,49 @@ if [[ -n "$runner_ips" ]]; then
   fi
 fi
 
+# --- probe 4: restart-delta (startup-dependency crashloop) ---
+# Per-run pod UID + container restartCount under the same label selector.
+# A new UID with restarts>0, or a restartCount increase on the same UID,
+# means the kubelet restarted the daemon. Classification reads the PREVIOUS
+# container's lastState (reason/exitCode) plus a bounded tail of --previous
+# logs grepped for `fail to invoke Declare` + `503`:
+#   KNOWN-RACE  Declare-503 signature -> folds into RECOVERED-RACE semantics.
+#   OOMKILLED   reason OOMKilled or exit 137 -> distinct alert, no logs needed.
+#   OTHER-ERROR anything else -> reason/exit verbatim.
+restart_info="$(kubectl get pods -n "$NAMESPACE" -l "$LABEL" -o jsonpath='{.items[0].metadata.uid} {.items[0].status.containerStatuses[0].restartCount} {.items[0].status.containerStatuses[0].lastState.terminated.reason} {.items[0].status.containerStatuses[0].lastState.terminated.exitCode}' 2>/dev/null || true)"
+cur_uid=""; cur_restarts=""; cur_reason=""; cur_exit=""
+if [[ -n "$restart_info" ]]; then
+  read -r cur_uid cur_restarts cur_reason cur_exit <<<"$restart_info" || true
+fi
+prev_uid="$(grep -E '^uid=' "$STATE_FILE" 2>/dev/null | cut -d= -f2- || true)"
+prev_restarts="$(grep -E '^restarts=' "$STATE_FILE" 2>/dev/null | cut -d= -f2- || true)"
+is_num() { [[ "${1:-}" =~ ^[0-9]+$ ]]; }
+
+restart_event=0
+if [[ -n "$cur_uid" && -n "$prev_uid" ]] && is_num "$cur_restarts"; then
+  if [[ "$cur_uid" != "$prev_uid" ]]; then
+    if [[ "$cur_restarts" -gt 0 ]]; then restart_event=1; fi
+  elif is_num "$prev_restarts" && [[ "$cur_restarts" -gt "$prev_restarts" ]]; then
+    restart_event=1
+  fi
+fi
+
+restart_class=""
+if [[ "$restart_event" == 1 ]]; then
+  if [[ "$cur_reason" == "OOMKilled" || "$cur_exit" == "137" ]]; then
+    restart_class="OOMKILLED"  # reason/exit is enough: alerts without log access
+  else
+    prev_logs="$(kubectl logs -n "$NAMESPACE" -l "$LABEL" --previous --tail=200 2>/dev/null || true)"
+    if [[ -n "$prev_logs" ]] \
+      && grep -qF "fail to invoke Declare" <<<"$prev_logs" \
+      && grep -q "503" <<<"$prev_logs"; then
+      restart_class="KNOWN-RACE"
+    else
+      restart_class="OTHER-ERROR"
+    fi
+  fi
+fi
+
 # --- verdict ---
 state="OK"
 detail="runner polling, forgejo healthy, no stale identities"
@@ -105,14 +159,39 @@ elif [[ "$declare_fail" -gt 0 ]]; then
   state="RECOVERED-RACE"; detail="declare_fail_30m=$declare_fail but currently polling (startup race, self-recovered)"
 fi
 
+# --- restart-delta overrides (probe 4) ---
+if [[ "$restart_class" == "OOMKILLED" ]]; then
+  state="OOMKILLED"
+  detail="container OOMKilled (reason=${cur_reason} exit=${cur_exit}, restarts ${prev_restarts:-?}->${cur_restarts}); raise runner memory limit"
+elif [[ "$restart_class" == "OTHER-ERROR" ]]; then
+  if [[ "$state" != "FORGEJO-DOWN" && "$state" != "DENIED-WHILE-HEALTHY" ]]; then
+    state="OTHER-ERROR"
+    detail="restart-delta OTHER-ERROR (reason=${cur_reason:-unknown} exit=${cur_exit:-unknown}, restarts ${prev_restarts:-?}->${cur_restarts})"
+  fi
+elif [[ "$restart_class" == "KNOWN-RACE" ]]; then
+  if [[ "$state" == "OK" || "$state" == "STALE-IDENTITY" ]]; then
+    state="RECOVERED-RACE"
+    detail="restart-delta KNOWN-RACE (Declare-503 exit ${cur_exit:-unknown} crashloop, self-recovered; restarts ${prev_restarts:-?}->${cur_restarts})"
+  elif [[ "$state" == "RECOVERED-RACE" ]]; then
+    detail="restart-delta KNOWN-RACE (Declare-503 exit ${cur_exit:-unknown} crashloop, self-recovered; restarts ${prev_restarts:-?}->${cur_restarts}); declare_fail_30m=$declare_fail"
+  fi
+fi
+
 log "runner-path: $state — $detail"
 
-# --- transition push (cron only) ---
+# --- transition push (cron only) + restart tracking ---
 previous="unknown"
-if [[ -f "$STATE_FILE" ]]; then previous="$(cat "$STATE_FILE" 2>/dev/null || echo unknown)"; fi
-if [[ "$state" != "$previous" ]]; then
+if [[ -f "$STATE_FILE" ]]; then previous="$(head -n 1 "$STATE_FILE" 2>/dev/null || echo unknown)"; fi
+if [[ -z "$previous" ]]; then previous="unknown"; fi
+
+write_state() {  # $1 = verdict to persist, plus current restart tracking
+  local wuid="${cur_uid:-$prev_uid}" wrestarts="${cur_restarts:-$prev_restarts}"
   mkdir -p "$(dirname "$STATE_FILE")"
-  printf '%s\n' "$state" > "$STATE_FILE"
+  printf '%s\nuid=%s\nrestarts=%s\n' "$1" "$wuid" "$wrestarts" > "$STATE_FILE"
+}
+
+if [[ "$state" != "$previous" ]]; then
+  write_state "$state"
   if [[ "$CRON" == 1 ]]; then
     curl -sS --max-time 15 -H "Title: runner-path $previous -> $state" \
       --data-binary "runner-path $previous -> $state: $detail" \
@@ -120,5 +199,7 @@ if [[ "$state" != "$previous" ]]; then
       || { echo "ERROR: ntfy push failed."; exit 2; }
     echo "runner-path $previous -> $state: $detail"
   fi
+elif [[ -n "$cur_uid" && ( "$cur_uid" != "$prev_uid" || "$cur_restarts" != "$prev_restarts" ) ]]; then
+  write_state "$state"  # tracking refresh only: silent, no push
 fi
 exit 0

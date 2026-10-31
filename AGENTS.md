@@ -57,6 +57,7 @@ Human interactive shell is **zsh**: any command handed to the user must be zsh-s
   base, or has authorized it for the session. Cleanup is part of it: a dry-run left with an unmerged
   index makes `git worktree remove` refuse, so clear the index with `git read-tree --reset -u HEAD`
   (plumbing, not `git reset --hard`) and never reach for `--force`. Follow-on slices stack parent-first (`wt switch --create <type>/<slug> --base=@` + `git rebase --onto main <old-parent> <child>`; parent merges to `main` before the child) — never nest a worktree inside another (hard rule, `branch-worktree-naming.md`).
+- **Markers:** if you set a branch marker/vars, clear it when the work finishes (`wt config state marker clear --branch <branch>`); never leave markers on branches you no longer own. Retire-time clears stay human (`worktree-workflow.md` step 12).
 - **Prove a slice before you cut it.** Dry-run the slice's cherry-picks against the **tip of
   `forgejo/main`** first. That is how a wrong slice order surfaces — a commit that edits a file only
   a later slice adds — for seconds instead of a failed cut, and it is the cheapest place to notice
@@ -142,5 +143,5 @@ while wiring the observability contracts:
 ## Gt-forgejo access (S11)
 - En este repo el camino a Forgejo es `scripts/gt-forgejo.sh` (o `gt-forgejo`): inyecta `--host/--user/-R` donde el subcomando los declara.
 - `gt auth status` sin `--verify` no es un health check — usá `scripts/gt-forgejo.sh doctor`.
-- Nunca ejecutes `gt auth token` (imprime el token). `tea` está retirado; ver `odd/tasks/gt-migration.md`.
+- Nunca ejecutes `gt auth token` (imprime el token). `tea` está retirado, el CLI vigente es `gt`; ver `odd/tasks/gt-migration.md`.
 - La cuenta es `--user forgejo_admin` sobre `--host https://forgejo.athanor.local`.

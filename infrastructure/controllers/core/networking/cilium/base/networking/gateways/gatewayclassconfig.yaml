@@ -6,6 +6,7 @@ metadata:
 spec:
   service:
     type: LoadBalancer
+    allocateLoadBalancerNodePorts: false
 ---
 apiVersion: cilium.io/v2alpha1
 kind: CiliumGatewayClassConfig
@@ -15,3 +16,4 @@ metadata:
 spec:
   service:
     type: LoadBalancer
+    allocateLoadBalancerNodePorts: false

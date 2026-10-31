@@ -469,14 +469,14 @@ echo "${GH_HOST:-github.com}"     # must be in the allowlist (github.com)
 ## References
 
 - `odd/tasks/gh-cli-harness.md` — the tracker that owns this standard.
-- `docs/guides/tea-agent-skills.md` — the Forgejo-side twin of this document.
+- `docs/guides/gt-agent-skills.md` — the Forgejo-side twin of this document.
 - `docs/guides/ci/renovate-bot-rationale.md` — why GitHub is a portfolio
   mirror and carries no CI.
 - `docs/conventions/pr-standard.md` — the mirror/PR policy this document
   extends.
 - `.agents/skills/gh-ops/SKILL.md` — the superseded ad-hoc skill; its
   constraints are folded into §1-§6 above.
-- `scripts/tea-forgejo.sh` — the Forgejo access wrapper, the pattern the
+- `scripts/gt-forgejo.sh` — the Forgejo access wrapper, the pattern the
   `gh` wrapper mirrors.
 
 ## 8. Why not GitHub Actions?

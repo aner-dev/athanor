@@ -2,8 +2,7 @@
 
 Normative core for agents driving `gt` 0.2.0 (`gitea/cli`, the official
 successor to `tea`) in this repo. Command reference lives in the skills
-(`.agents/skills/tea-core` → `gt-core`, `.agents/skills/tea-pr-workflow` →
-`gt-pr-workflow` content; paths retained); this file owns the rules every
+(`.agents/skills/gt-core`, `.agents/skills/gt-pr-workflow`); this file owns the rules every
 agent session must follow. Operational runbook (re-verification, re-pin,
 troubleshooting) lands here in §6.
 
@@ -141,8 +140,8 @@ raw single-file asset renamed to the `gt` shim; checksums land in
 
 ## References
 
-- `.agents/skills/tea-core/SKILL.md` — `gt-core`: host/user/repo/api command reference.
-- `.agents/skills/tea-pr-workflow/SKILL.md` — `gt-pr-workflow`: template PR lifecycle.
+- `.agents/skills/gt-core/SKILL.md` — `gt-core`: host/user/repo/api command reference.
+- `.agents/skills/gt-pr-workflow/SKILL.md` — `gt-pr-workflow`: template PR lifecycle.
 - `scripts/gt-forgejo.sh` — `--host/--user/-R` injection wrapper (§5); `~/.local/bin/gt-forgejo` is a PATH shim for it.
 - `scripts/gt-forgejo.sh doctor` — read-only health + auth diagnostics.
 - `docs/conventions/forgejo-pr-body.md` — `--body-file` enforcement.

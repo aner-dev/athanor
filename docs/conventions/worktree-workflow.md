@@ -70,7 +70,7 @@ trackers accumulate. Every feature runs two lifecycles at once:
 
 | Lifecycle | Runs through | Ends when |
 |---|---|---|
-| **Code** | branch → worktree → work-unit commits → tea PR → merge | `wt remove` retires the worktree |
+| **Code** | branch → worktree → work-unit commits → gt PR → merge | `wt remove` retires the worktree |
 | **Knowledge** | ODD plan → execution → review → fix round → close | the tracker reaches a terminal state, the outcome is in Engram, and follow-ups are routed |
 
 They usually track 1:1, which is exactly why it is tempting to treat "PR
@@ -132,16 +132,16 @@ the worktree alive.
    changes, not "the tree is green" (scoped-gate doctrine; the baseline is green
    since the known-red closure, see `testing-and-validation.md`). Note this hook
    does NOT fire on the PR flow:
-   closure goes through a tea PR, not `wt merge`, so `wt hook pre-merge` is an
+   closure goes through a gt PR, not `wt merge`, so `wt hook pre-merge` is an
    on-demand command. CI is the gate that actually blocks.
-5. Push to Forgejo, open tea PR from the template, one `type:*` label.
+5. Push to Forgejo, open gt PR from the template, one `type:*` label.
 6. Fresh-session review in a NEW session, scoped to the diff. The verdict is
    `FIX ROUND: YES|NO`, not prose.
 7. **Commit the tracker's terminal state** (all tasks checked, final `## Log`
    verification entry) — before merging, because the branch dies at step 11.
    Terminal means nothing left that can be done pre-merge: a `## Post-merge
    (pending — PR #N)` section counts as terminal, not as unfinished (see §6).
-8. Merge the PR (`tea pr merge` or the Forgejo UI).
+8. Merge the PR (`gt pr merge` or the Forgejo UI).
 9. Sync local `main`: `git fetch forgejo && git merge --ff-only forgejo/main`.
 10. **Close the knowledge lifecycle**: record the outcome in Engram, route each
     follow-up to a draft task or drop it with a reason, advance the reviewed

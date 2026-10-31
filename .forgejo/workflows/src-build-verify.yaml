@@ -56,7 +56,7 @@ jobs:
         run: |
           export ATHANOR_CI_GATE=1
           mise trust
-          mise install --locked github:mgoltzsche/podman-static zola github:containers/conmon-rs github:containers/netavark github:containers/aardvark-dns
+          mise install --locked github:mgoltzsche/podman-static zola oras github:containers/conmon-rs github:containers/netavark github:containers/aardvark-dns
 
       # Fast content check: the site must render before we pay for layers.
       # zola 0.23.6 matches the Containerfile build stage (parity doctrine).
@@ -95,28 +95,19 @@ jobs:
         run: |
           export ATHANOR_CI_GATE=1
           STATIC_PODMAN="$(mise where github:mgoltzsche/podman-static@5.5.2)/usr/local/bin/podman"
-          # fix-ci-image-assembly verdict (run-424 autopsy + live CrashLoop
-          # 2026-10-30): the import pivot shipped a DYNAMICALLY-linked s-s
-          # binary (aqua gnu: ld-linux + libgcc_s/libm, proven by file(1)) into
-          # an EMPTY rootfs → kernel ENOENT on exec. T1 GREEN only proved
-          # import+tag, never exec; the first real run CrashLooped on deploy.
-          # PIVOT: pull the PINNED upstream image (== Containerfile stage-2
-          # digest, single source of truth, no second binary flavor) +
-          # create/cp/commit — pure storage ops, no RUN, no execution, same
-          # privilege level as the proven import (create validates only;
-          # helpers restored per run-388/389/392; fail-closed on error).
-          # - upstream layers are 1000-owned (run-394): single-UID map cannot
-          #   lchown → ignore_chown_errors (files land root-owned, 755 intact
-          #   → executable for USER 65532). Proven by effect on workstation
-          #   (pull/create/cp/commit/run/curl → 200) before this PR.
+          # fix-ci-image-save-extract (run-439/442 verdicts 2026-10-30):
+          # vfs unpack CANNOT lchown foreign-owned layers and NO knob covers
+          # it ([storage.options] in containers.conf is silently ignored;
+          # dedicated storage.conf IS read but vfs unpack still hard-fails).
+          # New constraint mapped: the job NEVER unpacks foreign layers.
+          # `oras manifest/blob fetch` copies blobs WITHOUT unpacking (no
+          # chown); plain tar + `chown -R 0:0` on the job fs (real root)
+          # yields the root-owned tarball that `podman import` accepts
+          # (proven-green 410/419). Single source of truth stays the pinned
+          # upstream digest — no second binary flavor, no toolchain fight.
           UPSTREAM="ghcr.io/static-web-server/static-web-server:2@sha256:94618e3d17802265a21926217e6f9e7832b311b6fbf5933684001739fafed06a"
           printf '[engine]\nhelper_binaries_dir=["%s"]\nconmon_path=["%s/conmon"]\n' "$HELPER_DIR" "$HELPER_DIR" > /tmp/containers-ci.conf
-          # run-439 verdict: [storage.options] inside containers.conf is IGNORED
-          # (storage reads storage.conf, not containers.conf) — the knob never
-          # applied and pull died at lchown exactly like run-394. Dedicated
-          # storage.conf via CONTAINERS_STORAGE_CONF (documented mechanism).
-          printf '[storage.options]\nignore_chown_errors="true"\n' > /tmp/storage-ci.conf
-          export CONTAINERS_STORAGE_CONF=/tmp/storage-ci.conf
+          UPSTREAM_REPO="${UPSTREAM%%@*}"
           STATIC_ROOT="$(mise where github:mgoltzsche/podman-static@5.5.2)/usr/local/bin"
           # run-389 verdict: `create` also validates the OCI runtime binary
           # (never executes it) — restore crun+runc symlinks (jobs run as root).
@@ -138,16 +129,28 @@ jobs:
           mkdir -p /etc/containers
           printf '{"default":[{"type":"insecureAcceptAnything"}]}' > /etc/containers/policy.json
           printf '{"default":[{"type":"insecureAcceptAnything"}]}' > /tmp/policy-ci.json
-          # Assemble: pull pinned base + create (no run) + cp site +
-          # commit with the deployment contract (USER/ENV/EXPOSE — the
-          # deployment sets runAsNonRoot 65532 and no SERVER_PORT env).
-          "$STATIC_PODMAN" --storage-driver vfs pull "$UPSTREAM"
-          "$STATIC_PODMAN" --storage-driver vfs create --name ci-pkg "$UPSTREAM"
-          "$STATIC_PODMAN" --storage-driver vfs cp /tmp/zola-public/. ci-pkg:/public
-          "$STATIC_PODMAN" --storage-driver vfs commit \
+          # Assemble: fetch blobs (no unpack) → extract → own → site →
+          # tarball → import with the deployment contract (USER/ENV/EXPOSE
+          # + ENTRYPOINT — the deployment sets runAsNonRoot 65532 and no
+          # SERVER_PORT env). Only layer tarballs unpack (config JSON fails
+          # the tar -t gate and is skipped); fail-closed on any real error.
+          rm -rf /tmp/uproot /tmp/imgroot && mkdir -p /tmp/uproot /tmp/imgroot/public
+          MANIFEST_JSON="$(mise exec -- oras manifest fetch --platform linux/amd64 "$UPSTREAM")"
+          i=0
+          for digest in $(echo "$MANIFEST_JSON" | grep -o '"digest": *"sha256:[0-9a-f]*"' | grep -o 'sha256:[0-9a-f]*'); do
+            i=$((i+1))
+            mise exec -- oras blob fetch --output "/tmp/uproot/$i.tar" "$UPSTREAM_REPO@$digest"
+          done
+          for t in /tmp/uproot/*.tar; do
+            if tar -tf "$t" >/dev/null 2>&1; then tar -xf "$t" -C /tmp/imgroot; fi
+          done
+          chown -R 0:0 /tmp/imgroot
+          cp -a /tmp/zola-public/. /tmp/imgroot/public/
+          tar -C /tmp/imgroot -cf /tmp/rootfs.tar .
+          "$STATIC_PODMAN" --storage-driver vfs import \
             --change 'USER 65532:65532' --change 'ENV SERVER_PORT=8080' --change 'EXPOSE 8080' \
-            ci-pkg "portfolio-site:pr-$(git rev-parse --short HEAD)"
-          "$STATIC_PODMAN" --storage-driver vfs rm ci-pkg
+            --change 'ENTRYPOINT ["/static-web-server"]' \
+            /tmp/rootfs.tar "portfolio-site:pr-$(git rev-parse --short HEAD)"
           "$STATIC_PODMAN" --storage-driver vfs images portfolio-site --format '{{.Repository}}:{{.Tag}} {{.Digest}}'
 
   # T2 — merge push. Runs ONLY on main (guard below). Mirrors the SIGNAL
@@ -187,7 +190,7 @@ jobs:
         run: |
           export ATHANOR_CI_GATE=1
           mise trust
-          mise install --locked github:mgoltzsche/podman-static zola github:containers/conmon-rs github:containers/netavark github:containers/aardvark-dns aqua:sigstore/cosign aqua:aquasecurity/trivy
+          mise install --locked github:mgoltzsche/podman-static zola oras github:containers/conmon-rs github:containers/netavark github:containers/aardvark-dns aqua:sigstore/cosign aqua:aquasecurity/trivy
 
       - name: zola build (content)
         run: |
@@ -208,30 +211,36 @@ jobs:
           ln -sf "$(mise where github:containers/aardvark-dns@2.1.0)/aardvark-dns" "${HELPER_DIR}/aardvark-dns"
           UPSTREAM="ghcr.io/static-web-server/static-web-server:2@sha256:94618e3d17802265a21926217e6f9e7832b311b6fbf5933684001739fafed06a"
           printf '[engine]\nhelper_binaries_dir=["%s"]\nconmon_path=["%s/conmon"]\n' "$HELPER_DIR" "$HELPER_DIR" > /tmp/containers-ci.conf
-          # run-439 verdict: [storage.options] inside containers.conf is IGNORED
-          # (storage reads storage.conf, not containers.conf) — the knob never
-          # applied and pull died at lchown exactly like run-394. Dedicated
-          # storage.conf via CONTAINERS_STORAGE_CONF (documented mechanism).
-          printf '[storage.options]\nignore_chown_errors="true"\n' > /tmp/storage-ci.conf
-          export CONTAINERS_STORAGE_CONF=/tmp/storage-ci.conf
+          UPSTREAM_REPO="${UPSTREAM%%@*}"
           export CONTAINERS_CONF=/tmp/containers-ci.conf
           mkdir -p /etc/containers
           printf '{"default":[{"type":"insecureAcceptAnything"}]}' > /etc/containers/policy.json
           # Login FIRST (fail-closed): no push without registry auth.
           echo "${REGISTRY_TOKEN}" | "$STATIC_PODMAN" --storage-driver vfs login \
             --username "${REGISTRY_USER}" --password-stdin registry.athanor.local
-          # Assemble (fix-ci-image-assembly: pull/create/cp/commit — see the
-          # build-verify job for the full why). Commit bakes the deployment
-          # contract; upstream ENTRYPOINT is inherited (proven by the old pod).
-          "$STATIC_PODMAN" --storage-driver vfs pull "$UPSTREAM"
-          "$STATIC_PODMAN" --storage-driver vfs create --name ci-pkg "$UPSTREAM"
-          "$STATIC_PODMAN" --storage-driver vfs cp /tmp/zola-public/. ci-pkg:/public
+          # Assemble (fix-ci-image-save-extract: oras fetch, never unpack
+          # foreign layers — see the build-verify job for the full why).
+          # Import bakes the deployment contract; upstream ENTRYPOINT is
+          # overridden explicitly (proven by the old human-built pod).
+          rm -rf /tmp/uproot /tmp/imgroot && mkdir -p /tmp/uproot /tmp/imgroot/public
+          MANIFEST_JSON="$(mise exec -- oras manifest fetch --platform linux/amd64 "$UPSTREAM")"
+          i=0
+          for digest in $(echo "$MANIFEST_JSON" | grep -o '"digest": *"sha256:[0-9a-f]*"' | grep -o 'sha256:[0-9a-f]*'); do
+            i=$((i+1))
+            mise exec -- oras blob fetch --output "/tmp/uproot/$i.tar" "$UPSTREAM_REPO@$digest"
+          done
+          for t in /tmp/uproot/*.tar; do
+            if tar -tf "$t" >/dev/null 2>&1; then tar -xf "$t" -C /tmp/imgroot; fi
+          done
+          chown -R 0:0 /tmp/imgroot
+          cp -a /tmp/zola-public/. /tmp/imgroot/public/
+          tar -C /tmp/imgroot -cf /tmp/rootfs.tar .
           IMG=registry.athanor.local/athanor/portfolio-site
           SHA=$(git rev-parse --short HEAD)
-          "$STATIC_PODMAN" --storage-driver vfs commit \
+          "$STATIC_PODMAN" --storage-driver vfs import \
             --change 'USER 65532:65532' --change 'ENV SERVER_PORT=8080' --change 'EXPOSE 8080' \
-            ci-pkg "$IMG:$SHA"
-          "$STATIC_PODMAN" --storage-driver vfs rm ci-pkg
+            --change 'ENTRYPOINT ["/static-web-server"]' \
+            /tmp/rootfs.tar "$IMG:$SHA"
           "$STATIC_PODMAN" --storage-driver vfs tag "$IMG:$SHA" "$IMG:latest"
           "$STATIC_PODMAN" --storage-driver vfs push --format oci "$IMG:$SHA"
           "$STATIC_PODMAN" --storage-driver vfs push --format oci "$IMG:latest"

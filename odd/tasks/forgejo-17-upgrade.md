@@ -82,9 +82,17 @@ secretos MATERIAL (SOPS, `gt auth token`, root Bao); ramas remotas ajenas.
   trae jobs/logs? informativo). Route: direct inline (descubrimiento
   runtime, ≤2 áreas). Sin commit (solo edita este doc).
   ✅ HECHO 2026-10-31 (evidencia abajo, `## T1 pins`).
-- [ ] T2 — Bump manifests (pins T1; values solo si el chart lo exige;
+- [x] T2 — Bump manifests (pins T1; values solo si el chart lo exige;
   `checkDeprecation: true` ya vigila) + L1→L4 en verde. Route: direct
   inline. Commit unidad #1.
+  ✅ HECHO 2026-10-31: `repository-oci.yaml` tag 17.1.5→17.3.2;
+  `helm-release.yaml` image.tag `"15.0.5-rootless"`→`"17.0.1-rootless"`
+  (+ comentario lookup 17.1.5→17.3.2, ADR-065). Sin cambios de values:
+  el chart acepta override literal (verificado `helm template`).
+  `production/` sin patch de imagen (solo hereda base). L1 signal pass
+  (yamllint + yayamlls 21/0); L2 gate PASS 166 FAIL 0; L3 gate
+  kubeconform 0 invalid; flux-schema signal CLEAN 54/0; kube-linter
+  signal CLEAN.
 - [ ] T3 — Loop k3d completo + `forgejo doctor check --all` + probe
   read-only (`runs` 200, `runs/{id}/jobs` 200 esperado, `workflows` 404
   documentado hasta #15091) + Gateway :443/SSH 2222. Route: direct inline.
@@ -136,3 +144,9 @@ superficie; cero push/PR/merge sin orden humana.
 - L3 (2026-10-31): rama `feat/forgejo-16-upgrade` eliminada por orden
   humana (solo era local, nunca pusheada); S4 actualizado a Engram-only.
   El prompt de sesión fresca sigue válido sin cambios.
+- L4 (2026-10-31, coordinación): el commit `a9c9a99d` lo hizo la sesión
+  principal barriendo mis hallazgos T1 sin commitear (docs mismo track,
+  sin daño, autoría reconocida por el otro writer). Rama 16 verificada
+  eliminada (local Deleted `46ffdefb`, sin remoto). T2 intacto en working
+  tree. Humano ordena single-writer: esta sesión continúa de punta a
+  punta, la otra se retira de la rama.

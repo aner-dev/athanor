@@ -91,7 +91,8 @@ spec:
         type: ClusterIP
         port: 3000
         labels:
-          app.kubernetes.io/component: web
+          # chart 17.3.2 sets app.kubernetes.io/component natively (http);
+          # duplicating the key here breaks Flux strict decode at post-render.
           athanor.io/probe: blackbox
       ssh: # ClusterIP service for the forgejo's built-in ssh daemon (git access)
         type: LoadBalancer

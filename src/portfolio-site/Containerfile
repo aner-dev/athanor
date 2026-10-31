@@ -8,14 +8,13 @@ RUN ["/zola", "build"]
 
 # Runtime stage: static file server, digest-pinned.
 # CI PARITY: the merge-push job does NOT `podman build` this file — it
-# pulls THIS exact digest + create/cp/commit (fix-ci-image-assembly: the
-# import pivot shipped a dynamically-linked mise binary into an empty rootfs
-# → ENOENT on exec, CrashLoop on first deploy 2026-10-30). The committed
-# image inherits this stage's ENTRYPOINT; commit only adds USER/ENV/EXPOSE
-# + /public. Upstream layers are 1000-owned: the job sets
-# ignore_chown_errors via a dedicated storage.conf (CONTAINERS_STORAGE_CONF
-# — [storage.options] inside containers.conf is silently ignored, run-439). Bump the digest here AND the workflow UPSTREAM together or the
-# registry image silently diverges from this pin.
+# fetches (oras, no unpack) THIS exact digest + extract/chown/import
+# (fix-ci-image-save-extract: vfs cannot unpack foreign-owned layers and no
+# knob covers it, runs 439/442 — the binary inside IS static, only the
+# layers' ownership blocks unpack). The imported image sets ENTRYPOINT +
+# USER/ENV/EXPOSE explicitly (proven by the old human-built pod). Bump the
+# digest here AND the workflow UPSTREAM together or the registry image
+# silently diverges from this pin.
 # (ODD src-image-pipeline T1: `podman build` is impossible in job sandboxes.)
 FROM ghcr.io/static-web-server/static-web-server:2@sha256:94618e3d17802265a21926217e6f9e7832b311b6fbf5933684001739fafed06a
 COPY --from=build /project/public /public

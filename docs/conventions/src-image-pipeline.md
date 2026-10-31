@@ -20,8 +20,9 @@ without userxattr (runs 375/379), chroot `setgroups EPERM` (run 370), crun
 proc-mount EPERM (run 385), single-UID map with no `newuidmap` (run 403).
 Neither runtime (crun/runc) nor isolation (chroot/rootless) nor static-podman
 5.5.2 escapes it. So CI does **not** build: it assembles (native static build
-+ pull of the pinned upstream runtime image + create/cp/commit — the import
-pivot died 2026-10-30: dynamically-linked binary in an empty rootfs). The
++ oras-fetch/extract/chown/`podman import` of the pinned upstream image —
+the pull/create/commit pivot died 2026-10-30: vfs cannot unpack foreign
+layers, runs 439/442). The
 `Containerfile` stays the local-build contract — see the CI/local split below.
 
 ## Normative rules
@@ -48,17 +49,15 @@ pivot died 2026-10-30: dynamically-linked binary in an empty rootfs). The
   commit re-pushes identical content over both tags (overwrite, idempotent —
   the digest does not change); there is no fail-on-rebuild.
 - **MUST:** CI assembly (never `podman build` in jobs): app-native static
-  build + pull of the PINNED upstream runtime image (== `Containerfile`
-  stage digest, single source of truth) + `podman create` (no run) +
-  `podman cp` of the built site + `podman commit` with `--change` flags
-  (`USER`, `ENV`, `EXPOSE`; `ENTRYPOINT` inherited) → tag SHA+`latest` →
-  push. create/cp/commit are pure storage ops (same privilege level as the
-  retired import). WHY no import: the mise-shipped server binary is
-  dynamically linked → ENOENT in an empty rootfs (CrashLoop on first deploy,
-  fix-ci-image-assembly 2026-10-30). WHY no bare pull+tag: upstream runs
-  root:80; the deployment contract (USER 65532 + `SERVER_PORT`) MUST be
-  baked. Upstream layers are 1000-owned → `ignore_chown_errors=true` in
-  `[storage.options]` (files land root-owned, modes intact). Build secrets: none — the reference app
+  build + `oras manifest/blob fetch` of the PINNED upstream runtime image
+  (== `Containerfile` stage digest, single source of truth — fetch copies
+  blobs WITHOUT unpacking, so foreign ownership never touches the sandbox)
+  + extract + `chown -R 0:0` on the job fs + site overlay + `podman import`
+  with `--change` flags (`USER`, `ENTRYPOINT`, `ENV`, `EXPOSE`) → tag
+  SHA+`latest` → push. WHY no pull/unpack: vfs cannot lchown foreign layers
+  and no knob covers it (runs 439/442); WHY no bare pull+tag: upstream runs
+  root:80, the deployment contract (USER 65532 + `SERVER_PORT`) MUST be
+  baked. Import of root-owned files is the proven primitive (410/419). Build secrets: none — the reference app
   (portfolio/zola) needs no secrets at build time, so nothing is passed and
   nothing leaks into layers. An app that DOES need build secrets MUST use
   `--secret` mounts (never ENV) and say so in its onboarding step.
@@ -107,8 +106,8 @@ plain-HTTP registries, and one build path. None of that holds here
 each answer is the response the auditor must be able to give from this doc.
 
 - **Build command:** CI runs NO container build — native static build +
-  pull/create/cp/commit of the pinned upstream image (WHY: four verified
-  walls for build, one for import).
+  oras-fetch/extract/chown/import of the pinned upstream image (WHY: four
+  verified walls for build, one for import, two for unpack).
   Local/reproducible builds use `podman build` on the app `Containerfile`.
   Choice reason: `podman build` is impossible in job sandboxes on this node;
   assembly is the proven-green primitive (runs 381-385).

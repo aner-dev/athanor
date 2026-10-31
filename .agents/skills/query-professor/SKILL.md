@@ -40,13 +40,14 @@ Never print secret values. All times UTC.
 | Question | UI | Backend : port | State |
 |---|---|---|---|
 | "What is stored / query it" (graphs, Explore, Top queries, Query Analyzer trace) | vmui `https://vmui.athanor.local` | vmsingle `:8428` (Service alias; container listens `:8429`) | LIVE |
-| "What is scraped / is my target up / what did discovery find" (`/targets`, `/service-discovery`) | vmagent UI `https://vmagent.athanor.local` | vmagent `:8429` | PENDING T1 route (probed 2026-10-31: `/targets` → 404; use `up{job="..."}` in vmui meanwhile) |
+| "What is scraped / is my target up / what did discovery find" (`/targets`, `/service-discovery`) | vmagent UI `https://vmagent.athanor.local` | vmagent `:8429` | LIVE (verified post-merge 2026-10-31: `/targets` → 200, 84 active targets = `up` n=84; `/service-discovery` Discovered empty by design, see next table) |
 | "Why is a series missing" | vmui Raw Query + `absent_over_time` | vmsingle | LIVE |
 
 **What's-empty-where-and-why (memorize this table):**
 
 | Empty where | Why (by design) | Confirm with |
 |---|---|---|
+| vmagent `/service-discovery` Discovered targets empty | By design: `-promscrape.dropOriginalLabels=true` drops `__meta_*`/discovered labels (memory/GC tradeoff on single-node, upstream [#9952](https://github.com/VictoriaMetrics/VictoriaMetrics/issues/9952)); relabel debug lives in `/api/v1/targets?state=dropped` instead | `discoveredLabels:{}` in active targets; revisit (dedicated slice setting the flag `false` + memory before/after) only if a missing target is in NEITHER active NOR dropped |
 | vmagent `/targets` shows a target DOWN / missing | Scrape failed or relabel dropped it — this is scrape-side | `up{job="<job>"} == 0` in vmui; check vmagent UI `/targets` last-error column |
 | `up{job="<job>"}` empty in vmui | No such job scraped (typo, or discovery never found it) — NOT a query bug | Step-0b job list; `count(up) by (job)` |
 | Instant query returns a point, range graph has gaps | Staleness: no raw sample inside a step bucket; rollup had nothing to aggregate | Raw Query for the raw samples; widen window or use `default` gap-fill |

@@ -2,9 +2,9 @@
 
 Same curated material as the `query-professor` agent skill, written for
 humans. UIs: **vmui** `https://vmui.athanor.local` (live, queries stored
-data) · **vmagent UI** `https://vmagent.athanor.local` (route pending T1 of
-`odd/tasks/vmagent-ui-skills.md`; `/targets` probed 2026-10-31 → 404 for
-now — use `up{job="..."}` in vmui meanwhile).
+data) · **vmagent UI** `https://vmagent.athanor.local` (LIVE since PR #236 —
+`/targets` → 200 post-merge; `/service-discovery` Discovered empty by design,
+see §1).
 
 All times UTC. All reads are GETs — nothing here mutates the cluster.
 
@@ -22,7 +22,10 @@ date -u +%FT%TZ   # bounds for every ranged read below
   Raw Query (raw samples as stored), Explore (top/active queries), Tools →
   trace checkbox → Query Analyzer.
 - **"What is scraped? Is my target up?"** → vmagent UI `/targets` and
-  `/service-discovery` (post-T1). Until then: `up{job="<job>"}` in vmui.
+  `/service-discovery` (LIVE since PR #236 — verified `/targets` → 200 post-merge).
+  Known limitation: `/service-discovery` Discovered targets are empty by design
+  (`-promscrape.dropOriginalLabels=true` trades the relabel-debug view for lower
+  memory/GC on single-node; debug drops via `/api/v1/targets?state=dropped`).
 - **"Why is a series missing?"** → vmui Raw Query + `absent_over_time`.
 
 ## 2. Instant vs range (the #1 confusion)

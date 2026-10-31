@@ -21,10 +21,10 @@ Delivery: `ask-on-risk` — un solo PR contra `forgejo` salvo diff >~400 líneas
   15.0.11 LTS queda como fallback documentado, no como target.
 - S4 (contexto heredado): rationale con unknowns U1–U4 resueltos + plan de
   validación/rollback en `odd/forgejo-16-upgrade/tasks` (Engram, proyecto
-  homelab) y rama `feat/forgejo-16-upgrade` (commit `46ffdefb`, local).
-  Leer ambos antes de T1. Nota de base: esta rama nace de `forgejo/main` @
-  `e6724df1` (incluye #241 tea-removal); la rama del rationale quedó en
-  `359addb3` — no cherry-pickear nada de ella, solo leerla.
+  homelab — ÚNICA copia vigente; la rama `feat/forgejo-16-upgrade` fue
+  eliminada 2026-10-31 por orden humana tras cumplir su rol).
+  Leer el mirror antes de T1. Nota de base: esta rama nace de
+  `forgejo/main` @ `e6724df1` (incluye #241 tea-removal).
 
 ## Objetivo
 
@@ -73,7 +73,7 @@ secretos MATERIAL (SOPS, `gt auth token`, root Bao); ramas remotas ajenas.
 
 ## Tasks
 
-- [ ] T1 — Fijar pins por descubrimiento. ARRANCAR con
+- [x] T1 — Fijar pins por descubrimiento. ARRANCAR con
   `helm show values oci://code.forgejo.org/forgejo-helm/forgejo --version 17.3.2`
   + `helm show chart` (leer `appVersion`) hasta hallar el chart que mapea
   app 17 (último conocido 17.3.2→15.0.11; si no hay chart para 17, evaluar
@@ -81,6 +81,7 @@ secretos MATERIAL (SOPS, `gt auth token`, root Bao); ramas remotas ajenas.
   tag + image tag/digest en este doc. Cierra gap #13031 de paso (¿15.0.11
   trae jobs/logs? informativo). Route: direct inline (descubrimiento
   runtime, ≤2 áreas). Sin commit (solo edita este doc).
+  ✅ HECHO 2026-10-31 (evidencia abajo, `## T1 pins`).
 - [ ] T2 — Bump manifests (pins T1; values solo si el chart lo exige;
   `checkDeprecation: true` ya vigila) + L1→L4 en verde. Route: direct
   inline. Commit unidad #1.
@@ -101,6 +102,30 @@ Pins fijados con evidencia (T1); L2/L3 gates verdes; k3d verde con jobs
 coordinada; `Risk:` escrito; cero secretos impresos; cero writes fuera de
 superficie; cero push/PR/merge sin orden humana.
 
+## T1 pins (descubrimiento runtime 2026-10-31)
+
+- Chart latest disponible: **17.3.2** (`appVersion: 15.0.11`, digest
+  `sha256:73accaef0604d6e701a7b141e71a8b9a007c1475807240403d8bca0aeda24b74`).
+  Probados 17.4.0, 17.5.0, 18.0.0, 18.1.0, 19.0.0, 19.1.0 → `not found`.
+  **No existe chart para app 16 ni 17** al día de hoy: rige el fallback del
+  plan (override `image.tag` sobre chart 17.3.x).
+- Imagen: **`17.0.1-rootless`** (digest
+  `sha256:5ef02fbcf22beef56b8c844952ffad58cfe177b6f98e46e6abb5df90b88dc8d3`,
+  idéntico al tag flotante `17.0-rootless`; serie 17.0.x es lo último
+  listado en `crane ls`). Tags `17`/`17-rootless` flotantes existen pero se
+  pinea el patch exacto. Soporte 17.0.1 stable hasta 28-ene-2027.
+- Mecánica del chart (verificada con `helm template`): `image.tag: ''` +
+  `rootless: true` rinde `:<appVersion>-rootless`; `tag: 17.0.1` +
+  `rootless: true` rinde `:17.0.1-rootless`; `tag: 17.0.1-rootless` +
+  `rootless: true` rinde lo mismo (sin doble sufijo). El repo ya pinea
+  literal (`"15.0.5-rootless"`), así que T2 pinea literal
+  `"17.0.1-rootless"` + `rootless: true` sin cambiar convención.
+- Gap #13031 (informativo, cerrado): PR backport jobs/logs a v15.0 →
+  `state: closed`, `merged: false` (API Codeberg, 2026-10-31). **15.0.11
+  NO trae `runs/{id}/jobs` ni logs**; el salto a 17.x es el único camino
+  al ROI de API Actions. #15091 (workflows-list) sigue abierto en todas
+  las series.
+
 ## Log
 
 - L1 (verbatim, 2026-10-31): "osea que ya hay incluso una 17.x? si es asi mejor aun! arrnaca la sesion con ese helm show values. Todo listo para crear el plan ODD el worktree y commitear asi yo ejecuto en sesion fresca? si es asi ejecutálo"
@@ -108,3 +133,6 @@ superficie; cero push/PR/merge sin orden humana.
   previos para 17-upgrade); worktree en
   `~/workspaces/homelab.feat-forgejo-17-upgrade`, base `e6724df1`.
   Primer comando de la sesión fresca: T1 (`helm show values … --version 17.3.2`).
+- L3 (2026-10-31): rama `feat/forgejo-16-upgrade` eliminada por orden
+  humana (solo era local, nunca pusheada); S4 actualizado a Engram-only.
+  El prompt de sesión fresca sigue válido sin cambios.

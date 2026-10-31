@@ -48,7 +48,7 @@ spec:
               repository: registry.athanor.local/athanor/portfolio-site
               tag: "latest" # {"$imagepolicy": "portfolio-site:portfolio-site:tag"}
               # Canonical pull: registry.athanor.local/athanor/portfolio-site@sha256:034c…
-              digest: "sha256:e3d252a853282f4e79f65d8c809a786fcad8b510acd6068cf8aa342851f0181b" # {"$imagepolicy": "portfolio-site:portfolio-site:digest"}
+              digest: "sha256:61b56d68018d92511a69b659cb2514f8a0fb7bbceccd93d66e2f5e2ef50d6c27" # {"$imagepolicy": "portfolio-site:portfolio-site:digest"}
             # No SERVER_PORT env: the image bakes ENV SERVER_PORT=8080 with
             # USER 65532:65532 (Containerfile) — SWS default :80 is root-only.
             probes:

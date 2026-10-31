@@ -132,6 +132,7 @@ Start with [README](README.md), then [ADR-053](053-adr-lifecycle-standard.md) + 
 | [094](094-observability-namespace-topology.md) | Observability Namespace Topology | Proposed | Supersedes ADR-024; three namespaces, one zone, PSS per namespace |
 | [071](071-alerts-notifications-pipeline-record.md) | Alerts-Notifications Pipeline Record (ntfy + Flux + VMA + Secrets) | Accepted (A) | ADR-029 companion; alerting-plane SOPS carve-out incl. `apps/observability/ntfy/**` |
 | [092](092-absence-semantics-and-deadman-switch.md) | Absence Semantics and the Dead-Man Switch | Proposed | `up == 0` is blind to a vanished target; watchdog + out-of-cluster witness |
+| [105](105-vmui-exposure-and-vmanomaly-deferral.md) | Expose Embedded vmui, Defer vmanomaly | Accepted | vmui route planned (follow-up slice); vmanomaly deferred with falsifiable triggers |
 
 ## Registry / OCI
 

@@ -1,0 +1,76 @@
+---
+name: linkedin-harness
+description: "Trigger: linkedin jobs search, linkedin company, job search CLI, Easy Apply vs external, li_at cookie, job tracker. Read-only LinkedIn harness: jjuanrivvera/linkedin-cli over Voyager with JSON pipes, pass-backed session, ban-safety defaults, dry-run inspection. Zero applys in this phase."
+license: Apache-2.0
+allowed-tools: "linkedin read-only verbs (jobs search/get, company get, geo, doctor, version) · --dry-run inspection · jq pipes"
+metadata:
+  author: athanor-homelab
+  version: "1.0"
+---
+
+# LinkedIn Harness — read-only first (T4)
+
+You search and inspect. The human applies. This CLI is read-only by construction
+(`jobs search/get`, `company get`, `geo`) — the only write-adjacent surface is
+`alias set`, blocked by `linkedin agent guard`.
+Doctrine: `docs/guides/professional-human-manual.md` (LinkedIn section),
+`docs/guides/professional-reference.md` (identity).
+
+## Tool (adopted T4, installed 2026-10-31)
+
+`jjuanrivvera/linkedin-cli` (Go, MIT, unofficial Voyager API): machine-first
+output (`-o json|yaml|csv|id`, `--jq`), `--dry-run` prints the exact request
+without sending it, ban-safety ON by default (human-paced 3–15s delays, one
+request in flight, ~30/day job-detail cap, no retry on throttle/challenge).
+Install: `go install github.com/jjuanrivvera/linkedin-cli/cmd/linkedin@latest`.
+Binary: `~/.local/bin/linkedin`. Proven: `version` + `doctor` green except
+session (human-gated, below).
+
+**Evaluated, rejected phase 1:** `swiftlysingh/lnk` (posts/messages = writes,
+2 stars), `yashiels/linkedin-cli` (applies from terminal = writes, 2 stars),
+`darwincr/linkedin-cli` (Playwright browser + connect/message writes, heavier),
+`bcharleson/linkedincli` (43 cmds incl. posts/messaging/connections),
+`Linked-API/linkedin-cli` (SaaS API key, paid third-party — no SaaS doctrine).
+Revisit only with a read-only consumer the adopted CLI cannot serve.
+
+## Auth (human-gated, once)
+
+```bash
+linkedin auth --cookie-from-browser chrome   # HUMAN runs it: li_at+JSESSIONID → OS keyring
+linkedin auth status                          # verify without printing values
+linkedin auth logout                          # remove
+```
+
+- Agent pattern (same as `BAO_TOKEN`): per-command env from `pass`, never a
+  stored export — `LI_AT="$(pass show <path> | tr -d '\n')" linkedin jobs search …`
+  inside one command, values never echoed, never in repo, never in skill output.
+- Headless fallback documented upstream: `LI_AT` / `JSESSIONID` env directly.
+
+## Read-only ops (the only verbs you run unasked)
+
+```bash
+linkedin doctor                       # local checks, no LinkedIn request
+linkedin jobs search --keywords "devops junior" --remote --since 7d -o json
+linkedin jobs search --keywords sre --job-type F,C --experience 2,3 --all -o id
+linkedin jobs get <id> -o json        # workRemoteAllowed, listedAt, applyMethod, description
+linkedin company get <slug> --jq '.name'
+linkedin geo "Bogota, Colombia"       # place → geoId for --location
+linkedin jobs search --keywords go --remote --since 24h --dry-run   # inspect, sends nothing
+```
+
+- Saved searches (junior/intern/trainee DevOps/SRE/platform, remoto LATAM primero):
+  keep the exact commands in the session, rerun on demand — no daemon, no polling.
+- Every `jobs get` counts against the ~30/day cap: batch ids, prefer search-list
+  fields, fetch detail only for shortlisted roles.
+
+## Boundaries (hard, T4+T5)
+
+- **Zero applys in this phase.** No Easy Apply clicks, no external form fills,
+  no messages, no connection requests. T5 owns the assisted-apply procedure;
+  until then the tracker only records `observado` rows.
+- **Ban-safety stays on.** Never raise `--daily-cap`, never script around the
+  pacer, never retry a 999/challenge — STOP and tell the human.
+- **Residential IP only**, own account, own machine. If the session leaves this
+  host, the harness does not follow without a new explicit grant.
+- **ToS honesty:** unofficial API, may violate the User Agreement; account
+  rate-limit/restriction/ban is a real outcome. Low volume, human-paced, or stop.

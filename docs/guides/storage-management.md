@@ -167,7 +167,7 @@ WHEN table (which lane fires when):
 | Lane | Trigger | Mechanism | Destination |
 |---|---|---|---|
 | Barman WAL + base | Continuous + scheduled (`ScheduledBackup`; linkding precedent `0 0 2 * * *`, migrating to 10:00 norm) | CNPG `barmanObjectStore` | `s3://athanor-backups/<app>/` |
-| Velero file offsite | Scheduled (11:00 norm, after Barman) + pre-upgrade on demand, TTL 30d | Velero Backup/Schedule + Kopia mover | RustFS BSL `s3://athanor-backups/<app>/velero/` |
+| Velero file offsite | Scheduled (11:00 norm, after Barman) + pre-upgrade on demand, TTL 30d | Velero Backup/Schedule + Kopia mover | RustFS BSL `s3://athanor-backups/velero/` (single shared prefix — one BSL cannot express per-app prefixes; never collides with Barman `<app>/` keys; split into per-app BSLs when a 2nd pilot lands) |
 | Longhorn daily snapshot | Scheduled daily (`0 3 * * *`, retain 7 — `docs/conventions/longhorn-recurring-jobs.md`) | RecurringJob `task: snapshot`, per-app group | Local NVMe (`longhorn-snap` class) |
 | Longhorn weekly S3 | Scheduled weekly (`0 4 * * 0`, retain 4) | RecurringJob `task: backup` | `s3://athanor-backups/longhorn` (cluster defaultBackupStore, no per-job wiring) |
 | Pre-upgrade / pre-change | On demand, before any storage-touching reconcile | Manual `VolumeSnapshot` (`snap`) or `bak` + verified restorable backup per §3 | Local, then S3 for `bak` |
@@ -196,8 +196,9 @@ Exactly two classes, defined in
 `longhorn-snapshot-vsc` does not exist. Any manifest citing it is drift
 (linkding `volume-snapshot.yaml` is wired at
 `apps/linkding/base/kustomization.yaml:20` on `longhorn-snap`; it builds
-but stays inert until the ADR-108 `snapshot-controller` lands — a runtime
-gap, not a kustomize miss). Grep for the string before authoring any snapshot manifest.
+but stays inert until the ADR-108 `snapshot-controller` proves `readyToUse`
+live — the controller lands in this branch, the live proof is the pending
+human rootful-loop gate, not a kustomize miss). Grep for the string before authoring any snapshot manifest.
 
 ### 5.5 Minimal-CNPG backup minimum
 
@@ -296,18 +297,20 @@ target so file-backup authors aim at the same place:
 
 - BSL: RustFS via canonical in-cluster endpoint
   `http://rustfs.rustfs.svc.cluster.local:9000`, bucket `athanor-backups`
-  per ADR-047 taxonomy (`s3://athanor-backups/<app>/velero/`).
+  per ADR-047 taxonomy (`s3://athanor-backups/velero/` — single shared
+  prefix; per-app `<app>/velero/` is the target shape once a 2nd pilot
+  forces per-app BSLs).
 - Mover: Kopia (`uploaderType: kopia`), node-agent on with real resources.
 - What goes in: Kubernetes objects + owned file PVCs. What stays out:
   CNPG data (Barman owns it, §5.3 exclusion).
-- Reference (as-built, excluded from Flux until T5):
+- Reference (as-built, reconciled by this branch):
   `infrastructure/controllers/extended/storage/velero/base/helm-release.yaml`
-  (chart `velero 7.1.0`: Kopia mover, canonical RustFS BSL, node-agent on
-  with resources, ESO `velero-backup` creds; no vendored values file) gated by
-  the commented `./velero/production` line in
-  `infrastructure/controllers/extended/storage/kustomization.yaml:7-8`.
-  T5 = uncomment + verify (per-app `prefix`, plugin-vs-chart compat, live
-  BSL/backup proof), not a repair of the ADR-082 Context defects.
+  (chart `velero 7.1.0`: Kopia mover, canonical RustFS BSL with single
+  `velero/` prefix, node-agent on with resources, ESO `velero-backup`
+  creds; no vendored values file) now reconciled via `./velero/production`
+  in `infrastructure/controllers/extended/storage/kustomization.yaml`.
+  Still pending post-merge: live BSL/backup proof (velero-track T4 owns it),
+  not a repair of the ADR-082 Context defects.
 
 ## 7. ntfy state: NONE
 

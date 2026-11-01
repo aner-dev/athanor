@@ -132,7 +132,13 @@ spec:
             runner:
               file: .runner
               timeout: 3h
-              capacity: 2
+              # ci-perf-cache: 2 -> 3 concurrent jobs. Jobs run on the host via
+              # podman socket (outside this pod's cgroup), so pod resources
+              # below bound only the daemon; host math per
+              # docs/conventions/hardware-limits.md (8 threads / 28 GB for
+              # workloads): 3 bursty kustomize/kubeconform jobs fit with
+              # headroom. 4+ waits for 48h metrics (hardware-limits §Ajuste).
+              capacity: 3
               labels:
                 - "ubuntu-latest:docker://forgejo.athanor.local/athanor/ci/ubuntu-runner@sha256:40855cec2b9c603213835a3ad7c55185fb728fb529417d552a278f4006fe9070"
                 - "ubuntu-noble:docker://forgejo.athanor.local/athanor/ci/ubuntu-runner@sha256:40855cec2b9c603213835a3ad7c55185fb728fb529417d552a278f4006fe9070"

@@ -162,3 +162,9 @@ Recomendación: (2) privada+password como Actions secrets org-scope para desbloq
   mostró 2 huecos sin tarea — racional SemVer/VERSION (absorbido en T1 como gap 6) y
   push-falla/GC (nueva T5: investigar + documentar + proponer, implementar solo con orden).
   Con esto el ODD cubre el 100% de S1.
+- L4 — Cosign 2026-10-31 (post-#239, run 457 + rerun): `invalid pem block` NO era el pegado.
+  Los secrets viven en la ORG `athanor`, pero el repo es del USER `forgejo_admin`
+  (la API lo confirma: `GetOrgByName forgejo_admin` 404, y las orgs reales son
+  `athanor`/`actions`) — los org-secrets solo llegan a repos DE esa org, así que
+  en este repo `COSIGN_PRIVATE_KEY` resuelve VACÍO → key de 0 bytes → PEM inválido.
+  Fix: crear ambos secrets a nivel REPO (repo Settings → Actions secrets), no org.

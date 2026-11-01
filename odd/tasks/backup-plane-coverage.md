@@ -48,11 +48,11 @@ Out: restoring anything; changing the 4-bucket taxonomy (ADR-047) or the Barman 
 | ID | Spec | Route | Risk | State |
 | ---- | ---- | ---- | ---- | ---- |
 | T1 | S4 | inline (docs) | none | pending — record `## Decision` into `docs/adr/` (new ADR) + point `storage-management.md` §5.3 at it and delete the dead-linkding claim or wire it |
-| T2 | S4, D1 | delegated writer (controller + RBAC + kustomization + k3d validation) | **5** (delivery/environment) | pending — deploy `snapshot-controller`, prove `VolumeSnapshot` reaches `readyToUse` on a throwaway PVC, keep `longhorn-snap`/`longhorn-bak` as-is |
+| T2 | S4, D1 | delegated writer (controller + RBAC + kustomization + k3d validation) | **5** (delivery/environment) | done (partial, `627f5c19`) — manifests green (kubeconform 6/6, dry-run + can-i yes, no CRD fight); live `readyToUse` gate NOT RUN, needs human rootful loop; `snapval` disposable still running (teardown human-owned) |
 | T3 | D3 | delegated writer (per-app `recurring-jobs.yaml` + kustomization) | **1** (data) / none for manifests | pending — decide lane per workload first: snapshots-only (victorialogs, victoriatraces, headplane, forgejo-runner, forgejo-data) vs Barman-owned (`forgejo-db-1*` = skip). Repair the dead `openbao-snapshot-backup` CronJob or delete it with a recorded reason |
 | T4 | D4, S7 | inline decision + delegated writer | **1** (data) | pending — direction (a) staged: atuin → linkding → forgejo via §5.8 Barman PITR, gated on T5 (skip rule goes live with Velero) + live backup proof; interim drift stays documented in §5.8 + ADR-104, never an ADR-023 edit |
 | T5 | D2, S6 | delegated writer | **5** (delivery/environment) | pending — ADR-082 T2: `deployNodeAgent` on with real resources, BSL to the canonical RustFS endpoint, ESO credentials, remove the nonexistent CSI initContainer pin, vendored values deletion. Defer only with a written reason and a date |
-| T6 | S5 | inline | none | pending — close: docs match reality, per-task `Risk:`, base integrity, PR |
+| T6 | S5 | inline | none | done — slices: `0b1f32ca` T1, `e1eb8ab1` T3 (Risk: none), `dfb072ba` T5 (Risk: item 5), `1fe7f478` T4-decision, `627f5c19` T2-partial (Risk: item 5); base-integrity + check-adr green; live gates (T2 readyToUse, T5 backup/restore) pending human post-merge; push/PR human-owned |
 
 ## Log
 

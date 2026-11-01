@@ -281,6 +281,18 @@ description = "Re-run failed jobs only, attempt 1..2 (default dry-run; --live mu
 run = "./scripts/ci-rerun-failed.sh --latest"
 
 # ------------------------------------------------------------------------------
+# Documentation-as-code diagrams (S2 single-source, S3 drift fails, S4 mise d2)
+# ------------------------------------------------------------------------------
+
+[tasks."diagrams:render"]
+description = "Render docs/diagrams/*.d2 to committed SVGs + mechanical copy to portfolio img/ (never hand-edit SVG)"
+run = "bash scripts/diagrams-render.sh"
+
+[tasks."diagrams:check"]
+description = "Re-render .d2 to temp + diff against committed SVGs and portfolio copies (exit non-zero on drift)"
+run = "bash scripts/diagrams-check.sh"
+
+# ------------------------------------------------------------------------------
 # Shell Aliases (Shortcuts for Interactive Shells)
 # ------------------------------------------------------------------------------
 

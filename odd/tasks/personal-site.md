@@ -34,9 +34,10 @@ demand-gated, never date-gated.
 | `www.athanor.fyi` | → apex redirect (P0 stretch) | Empty |
 | `contact@athanor.fyi` | Brand email (Proton forward) | Exists |
 
-DNS writer caveat: NS currently answers Cloudflare, but deSEC migration is
-in-flight in sibling docs — confirm the writer of record before creating apex
-records. No DNS mutation in P0 until confirmed.
+DNS writer (resolved 2026-11-01, portfolio L23 2026-10-26): Cloudflare is
+the writer of record (`tofu/cloudflare/`, `prevent_destroy`); deSEC is
+STANDBY (account kept, zone inactive — reactivation path only). No DNS
+mutation in P0 until apex records are authored in tofu (human apply).
 
 ## Course economics (research 2026-11-01, sources in Log)
 - **Udemy**: average instructor < USD 3,000/yr; a handful > USD 1M (star
@@ -117,7 +118,9 @@ records. No DNS mutation in P0 until confirmed.
   guide as content) are marketing with transparent disclosure, never gating.
 
 ## Risks
-- DNS writer ambiguity (CF vs deSEC migration) — confirm before T2, else STOP.
+- DNS: apex records still to author in `tofu/cloudflare/` (writer confirmed:
+  Cloudflare; deSEC standby) — human apply gates G1, no longer a STOP on
+  writer identity.
 - Scope creep into portfolio redesign — D3; portfolio is read-only for this feature.
 - Building P3 early (classroom before audience) — G3 is the circuit breaker.
 

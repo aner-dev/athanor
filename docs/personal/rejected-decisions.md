@@ -66,6 +66,19 @@ No entry is overturned by enthusiasm — only by its stated evidence.
   (b) a measured CF limit that bites (ToS, non-HTTP port); (c) measured
   LATAM latency the edge doesn't fix; (d) own-IP reputation needed for
   post-G3 classroom.
+- **R14 — In-cluster reverse proxy as Cloudflare replacement: NO.**
+  Decided 2026-11-01. Ingress has three layers: (1) DNS name→IP, (2) L7
+  Host→backend routing, (3) last-mile internet→home. Layer 2 is already
+  healthy (Cilium Envoy Gateway + HTTPRoutes); Traefik/Caddy/more Cilium
+  add surface with zero new capability. Layer 3 is the only broken one
+  (residential NAT/CGNAT, no inbound public IP — portfolio L22) and no
+  DNS record or in-cluster proxy fixes it: deSEC pointing at an
+  unreachable IP delivers zero packets; DERP relays authenticated tailnet
+  nodes only, never anonymous visitors. The only viable CF-free shape is
+  a public-IP VPS frontend + persistent home tunnel (WireGuard/frp) —
+  i.e. the R13 VPS with different storytelling, same negative ROI.
+  Overturn: public inbound IP at home (then plain A records + direct LE),
+  or a measured CF limit forcing exit (see R13 triggers).
 
 ## Security history
 

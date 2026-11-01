@@ -213,7 +213,7 @@ jobs:
         run: |
           export ATHANOR_CI_GATE=1
           mise trust
-          mise install --locked kustomize kubeconform yamllint kube-linter "github:home-operations/yayamlls@0.3.2" yq jq python
+          time -p mise install --locked kustomize kubeconform yamllint kube-linter "github:home-operations/yayamlls@0.3.2" yq jq python
 
       # The walker's own classification rules, before the walker runs: if a rule
       # regresses, this names it instead of leaving a confusing gate failure.
@@ -267,7 +267,7 @@ jobs:
         run: |
           export ATHANOR_CI_GATE=1
           mise trust
-          mise install --locked kustomize kubeconform yamllint kube-linter "github:home-operations/yayamlls@0.3.2" yq jq python
+          time -p mise install --locked kustomize kubeconform yamllint kube-linter "github:home-operations/yayamlls@0.3.2" yq jq python
 
       # The envelope-strip rules, including the two negative controls that keep
       # it from becoming a blanket exclusion. Fixtures only, in mktemp dirs.
@@ -310,7 +310,7 @@ jobs:
         run: |
           export ATHANOR_CI_GATE=1
           mise trust
-          mise install --locked kustomize kubeconform yamllint kube-linter "github:home-operations/yayamlls@0.3.2" yq jq python
+          time -p mise install --locked kustomize kubeconform yamllint kube-linter "github:home-operations/yayamlls@0.3.2" yq jq python
 
       # stdlib-only scan (scripts/check-values-subset.sh): the chart must
       # never render CiliumNetworkPolicy objects from values (decision S4,
@@ -349,7 +349,7 @@ jobs:
         run: |
           export ATHANOR_CI_GATE=1
           mise trust
-          mise install --locked kustomize kubeconform yamllint kube-linter "github:home-operations/yayamlls@0.3.2" yq jq python
+          time -p mise install --locked kustomize kubeconform yamllint kube-linter "github:home-operations/yayamlls@0.3.2" yq jq python
 
       - name: Detect docs/adr changes
         id: adr_changed
@@ -397,7 +397,7 @@ jobs:
         run: |
           export ATHANOR_CI_GATE=1
           mise trust
-          mise install --locked kustomize kubeconform yamllint kube-linter "github:home-operations/yayamlls@0.3.2" yq jq python
+          time -p mise install --locked kustomize kubeconform yamllint kube-linter "github:home-operations/yayamlls@0.3.2" yq jq python
 
       - name: yamllint + yayamlls (SIGNAL)
         continue-on-error: true
@@ -440,7 +440,7 @@ jobs:
         run: |
           export ATHANOR_CI_GATE=1
           mise trust
-          mise install --locked kustomize kubeconform yamllint kube-linter "github:home-operations/yayamlls@0.3.2" yq jq python
+          time -p mise install --locked kustomize kubeconform yamllint kube-linter "github:home-operations/yayamlls@0.3.2" yq jq python
 
       # Event-driven D2: fails VISIBLY when a rendered kind has no vendored
       # schema (staleness can no longer hide in remote-fallback). continue-on-error
@@ -479,7 +479,7 @@ jobs:
         run: |
           export ATHANOR_CI_GATE=1
           mise trust
-          mise install --locked kustomize kubeconform yamllint kube-linter "github:home-operations/yayamlls@0.3.2" yq jq python
+          time -p mise install --locked kustomize kubeconform yamllint kube-linter "github:home-operations/yayamlls@0.3.2" yq jq python
 
       # The alerting contract, enforced statically (no cluster, no kubeconfig —
       # L6 never runs in CI): absence semantics on every alert rule, the closed
@@ -527,7 +527,7 @@ jobs:
         run: |
           export ATHANOR_CI_GATE=1
           mise trust
-          mise install --locked kustomize kubeconform yamllint kube-linter "github:home-operations/yayamlls@0.3.2" yq jq python
+          time -p mise install --locked kustomize kubeconform yamllint kube-linter "github:home-operations/yayamlls@0.3.2" yq jq python
 
       # PROMOTED to a GATE here, which is the condition PR-1d wrote at this spot.
       # The checker had NO baseline mechanism — only the UNKNOWN allowlist, which
@@ -612,7 +612,7 @@ jobs:
         run: |
           export ATHANOR_CI_GATE=1
           mise trust
-          mise install --locked kustomize kubeconform yamllint kube-linter "github:home-operations/yayamlls@0.3.2" yq jq python
+          time -p mise install --locked kustomize kubeconform yamllint kube-linter "github:home-operations/yayamlls@0.3.2" yq jq python
 
       # Path gate (same detect-then-if pattern as adr-lint): the probes only
       # mean something when the guard or its scope inputs changed. Scheduled

@@ -5,6 +5,11 @@
   "branchPrefix": "chore/renovate-",
   "dependencyDashboard": true,
   "onboarding": false,
+  "rangeStrategy": "pin",
+  "pinDigests": true,
+  "minimumReleaseAge": "3 days",
+  "prConcurrentLimit": 5,
+  "prHourlyLimit": 2,
   "enabledManagers": ["github-actions", "helmv3", "docker", "mise", "terraform"],
   "ignorePaths": ["apps/portfolio-site/base/**", "odd/**", "docs/**"],
   "packageRules": [
@@ -41,6 +46,12 @@
       "description": "Tofu providers: grupo propio; verificar contra tofu lockfile en triage.",
       "matchManagers": ["terraform"],
       "groupName": "tofu"
+    },
+    {
+      "description": "Digest-only updates (pinDigests): one grouped PR, never automerge blind — digests change without release notes.",
+      "matchUpdateTypes": ["digest"],
+      "groupName": "digests",
+      "automerge": false
     },
     {
       "description": "Patch lane (T3): elegible para armar auto-merge per-PR por el operador. Renovate NO se auto-arma: el arming es la decisión de review.",

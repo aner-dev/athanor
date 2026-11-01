@@ -5,3 +5,4 @@ resources:
   - ./backup-s3.yaml
   - ./database-postgres.yaml
   - ./pvc.yaml
+  - ./recurring-jobs.yaml

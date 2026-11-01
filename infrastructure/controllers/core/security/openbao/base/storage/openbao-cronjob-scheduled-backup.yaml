@@ -4,6 +4,28 @@ metadata:
   name: openbao-backup-sa
   namespace: openbao
 ---
+# T3 (backup-plane-coverage, D3) decision: REPAIRED, not deleted.
+#
+# Lane verdict: the raft data volume (data-openbao-openbao-0, 15Gi) stays on
+# THIS CronJob (raft-native `bao operator raft snapshot`, application-
+# consistent via the API), NOT on a Longhorn volume-snapshot group. A crash-
+# consistent Longhorn snapshot of live raft/BoltDB risks mid-write capture,
+# and enrolling raft in a `backup`-task group would ship the same bytes
+# offsite twice (S6: no byte backed up twice — this job already targets
+# s3://athanor-backups/openbao/). The 24-day ImagePullBackOff that motivated
+# the repair-or-delete order was the unqualified `:latest` image below
+# (oci.openbao.org/openbao/openbao:latest — unpinned registry path + mutable
+# tag; nothing in the cluster can resolve that the way the server chart
+# does). Repaired 2026-11-01 by pinning to the exact image the sibling
+# server chart runs (base/helm-release.yaml: server.image =
+# openbao/openbao:2.6.2): same digest family, same `bao` CLI surface.
+#
+# openbao-transit-pvc (1Gi, transit-deployment.yaml) is NOT covered here:
+# it belongs in the Longhorn snapshot lane (crash-consistent is acceptable
+# for the auto-unseal helper state), but that needs a new
+# openbao-transit-daily-snapshot/-weekly-backup RecurringJob pair outside this
+# task's allowed edit surfaces — flagged as a GAP for the parent with the
+# spec sketched in the task handoff.
 apiVersion: batch/v1
 kind: CronJob
 metadata:
@@ -27,7 +49,7 @@ spec:
 
           initContainers:
             - name: snapshotter
-              image: oci.openbao.org/openbao/openbao:latest
+              image: openbao/openbao:2.6.2 # pinned to the server chart (base/helm-release.yaml); :latest + oci.openbao.org prefix never resolved (24d ImagePullBackOff)
               env:
                 - name: BAO_ADDR
                   value: "http://openbao-openbao-internal.openbao.svc.cluster.local:8200"

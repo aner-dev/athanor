@@ -4,3 +4,4 @@ kind: Kustomization
 resources:
   - external-secret.yaml
   - openbao-cronjob-scheduled-backup.yaml
+  - recurring-jobs-transit.yaml

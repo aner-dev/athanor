@@ -4,3 +4,6 @@ kind: Kustomization
 
 resources:
   - ../base
+  # T3 (backup-plane-coverage): Longhorn RecurringJobs live in longhorn-system
+  # (own overlay — base's file list must not gain a namespace pin over them).
+  - ../base/storage

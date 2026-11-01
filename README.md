@@ -186,9 +186,4 @@ post-merge, single-writer only.
 
 ---
 
-## 🙏 Gratitude and thanks
-
-Thanks to the [Home Operations](https://discord.gg/home-operations) community and to
-[onedr0p/home-ops](https://github.com/onedr0p/home-ops), whose README structure this
-file is modelled on. Check out [kubesearch.dev](https://kubesearch.dev/) for ideas on
-what to deploy next.
+Related: [onedr0p/home-ops](https://github.com/onedr0p/home-ops). For ideas on what to deploy next, check out [kubesearch.dev](https://kubesearch.dev/).

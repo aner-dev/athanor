@@ -10,9 +10,15 @@ metadata:
     athanor.io/gateway: internal
     athanor.io/metrics-scrape: "true"
     # --- Pod Security Standards Admission (PSS) ---
-    pod-security.kubernetes.io/enforce: "restricted"
+    # privileged (not baseline/restricted): the kopia node-agent is a
+    # restic-class host-access daemon (runAsUser 0 + hostPath data movement)
+    # and the chart ships empty pod/containerSecurityContexts (server,
+    # node-agent, kubectl upgrade-crds hook) — same class as longhorn-system
+    # and node-exporter. The pre-install upgrade-crds Job never schedules
+    # under restricted (post-#267 finding).
+    pod-security.kubernetes.io/enforce: "privileged"
     pod-security.kubernetes.io/enforce-version: "latest"
-    pod-security.kubernetes.io/warn: "restricted"
+    pod-security.kubernetes.io/warn: "privileged"
     pod-security.kubernetes.io/warn-version: "latest"
   annotations:
     # --- Governance Metadata (Non-workload) ---

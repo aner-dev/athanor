@@ -81,7 +81,7 @@ records. No DNS mutation in P0 until confirmed.
 
 ## Tasks
 ### P0 — Apex hub (executed 2026-11-01, direct-inline route)
-- [x] **T1 — Scaffold decoupled site.** `src/personal-site/` (Zola 0.23.6, pipeline mold reuse), hero + Start-Here + writing index + video shelf + waitlist stub, ES mirror (`.es.md`), RSS per language. Evidence: `zola build` green (2 pages, 9 sections), smoke 17/17 200s incl. `/es/` + `/es/atom.xml`, og:5 tags on all sampled routes, zero embeds. Commit: P0 slice below.
+- [x] **T1 — Scaffold decoupled site.** `src/personal-site/` (Zola 0.23.6, pipeline mold reuse), hero + Start-Here + writing index + video shelf + waitlist stub, ES mirror (`.es.md`), RSS per language. Evidence: `zola build` green (2 pages, 9 sections), smoke 17/17 200s incl. `/es/` + `/es/atom.xml`, og:5 tags on all sampled routes, zero embeds. Commit: `afeb0dbd` (P0 slice).
 - [x] **T2 — Exposure via portfolio mold.** `apps/personal-site/` (namespace PSS-restricted, HelmRelease Nano-tier, HTTPRoute apex+www on external-gateway http+websecure, internal preview route, CNP default-deny). Evidence: `kustomize build` base+prod exit 0, `kubectl apply --dry-run=client` 5/5 created, `kubeconform -strict` 5/5 valid vs vendored schemas. NOT shipped: apex DNS (writer-of-record unconfirmed — STOP stands), tunnel + image-automation + registry ESO (human steps, see `apps/personal-site/README.md`), aggregator entry (not adopted). Exposure doc amended with threat sketch (`docs/conventions/website-exposure.md`).
 - [x] **T3 — Smoke + close.** See T1/T2 evidence + G1 read below.
 

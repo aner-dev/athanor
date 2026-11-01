@@ -29,4 +29,4 @@ Branch: `feat/README`.
 - L3: banner + SIGNAL gate decided (static SVG simple+dark; ROI-negative call on animated).
 - L4: Mercury verdict YES (beginning/middle/end per Jung/Alchemical Studies; tria prima volatile spirit); alternatives rejected (☉ static goal, 🜍 one-sided, ouroboros overused).
 - L5 (2026-11-01): mapping table REJECTED per S5; src strategy delegated per S6 — combination of three.
-- Commits on feat/README: `ca7f813e` (banner+gate), `f73a0b47` (mercury redesign). Both pushed to forgejo. Pre-PR rebase required: pr-gate.yaml changed on both sides since fork (base-integrity warning 2026-11-01).
+- Commits on feat/README (all pushed to forgejo): `ca7f813e` (banner+gate), `f73a0b47` (mercury redesign), `f9f66e1b` (bowl straightened, wordmark halo), `1545e76a` (visual-identity + ladder + ADR-109 + public README trim). Pre-PR rebase still required: pr-gate.yaml changed on both sides since fork (base-integrity warning 2026-11-01).

@@ -8,7 +8,7 @@
 
 ## ⚗️ Athanor — Home Operations Repository 🚧
 
-_... a single-node homelab, kept at steady heat — managed with Flux, OpenTofu, and Forgejo Actions_ 🤖
+_... a GitOps single-node K8s homelab, managed with FluxCD — kept at steady heat_ 🤖
 
 ╌ ╌ ╌ 🔥 ╌ ╌ ╌
 
@@ -20,11 +20,11 @@ _... a single-node homelab, kept at steady heat — managed with Flux, OpenTofu,
 
 This is a mono repository for home infrastructure and a single-node Kubernetes cluster
 (`athanor`). It follows Infrastructure as Code (IaC) and GitOps practices using
-[Flux](https://fluxcd.io/),
-[OpenTofu](https://opentofu.org/),
-[Kustomize](https://kustomize.io/),
-[Cilium](https://cilium.io/),
-and [Forgejo Actions](https://forgejo.org/) for continuous integration.
+<img src="docs/media/logos/flux.svg" height="20" alt="Flux"/> [Flux](https://github.com/fluxcd/flux2),
+<img src="docs/media/logos/opentofu.svg" height="20" alt="OpenTofu"/> [OpenTofu](https://github.com/opentofu/opentofu),
+<img src="docs/media/logos/kustomize.png" height="20" alt="Kustomize"/> [Kustomize](https://github.com/kubernetes-sigs/kustomize),
+<img src="docs/media/logos/cilium.svg" height="20" alt="Cilium"/> [Cilium](https://github.com/cilium/cilium),
+and <img src="docs/media/logos/forgejo.svg" height="20" alt="Forgejo"/> [Forgejo Actions](https://codeberg.org/forgejo/forgejo) for continuous integration.
 
 The rule that shapes everything here:
 
@@ -83,20 +83,19 @@ interval, retry, prune, and wait semantics.
 
 Current workloads under `apps/`:
 
-```sh
-📁 apps
-├── 📁 atuin
-├── 📁 coder
-├── 📁 ddns-updater
-├── 📁 forgejo
-├── 📁 forgejo-runner
-├── 📁 headplane
-├── 📁 headscale
-├── 📁 linkding
-├── 📁 observability
-├── 📁 portfolio-site
-└── 📁 quartz-website
-```
+| | App | Upstream |
+|---|---|---|
+| <img src="docs/media/logos/atuin.svg" height="20" alt="Atuin"/> | `atuin` | [atuinsh/atuin](https://github.com/atuinsh/atuin) |
+| <picture><source media="(prefers-color-scheme: light)" srcset="docs/media/logos/coder-dark.svg" /><img src="docs/media/logos/coder-light.svg" height="20" alt="Coder"/></picture> | `coder` | [coder/coder](https://github.com/coder/coder) |
+| | `ddns-updater` | custom in-cluster CronJob, no upstream |
+| <img src="docs/media/logos/forgejo.svg" height="20" alt="Forgejo"/> | `forgejo` | [forgejo/forgejo](https://codeberg.org/forgejo/forgejo) |
+| <img src="docs/media/logos/forgejo.svg" height="20" alt="Forgejo"/> | `forgejo-runner` | [forgejo/runner](https://code.forgejo.org/forgejo/runner) |
+| <img src="docs/media/logos/headplane.svg" height="20" alt="Headplane"/> | `headplane` | [tale/headplane](https://github.com/tale/headplane) |
+| <img src="docs/media/logos/headscale.svg" height="20" alt="Headscale"/> | `headscale` | [juanfont/headscale](https://github.com/juanfont/headscale) |
+| <img src="docs/media/logos/linkding.svg" height="20" alt="linkding"/> | `linkding` | [sissbruecker/linkding](https://github.com/sissbruecker/linkding) |
+| <picture><source media="(prefers-color-scheme: light)" srcset="docs/media/logos/opentelemetry.svg" /><img src="docs/media/logos/opentelemetry-white.svg" height="20" alt="OpenTelemetry"/></picture> <img src="docs/media/logos/ntfy.png" height="20" alt="ntfy"/> | `observability` | [open-telemetry](https://github.com/open-telemetry) · [binwiederhier/ntfy](https://github.com/binwiederhier/ntfy) |
+| | `portfolio-site` | first-party, no upstream |
+| | `quartz-website` | [jackyzha0/quartz](https://github.com/jackyzha0/quartz) |
 
 ### Flux workflow
 
@@ -116,15 +115,16 @@ e.g. an app needing storage or networking waits on the controller layers first.
 
 ## 🔐 Secrets
 
-Secrets are encrypted at rest with SOPS and projected into the cluster from
-OpenBao via External Secrets — the rule is cleartext values never land in git.
+Secrets are encrypted at rest with [SOPS](https://github.com/mozilla/sops) and projected into the cluster from
+<picture><source media="(prefers-color-scheme: light)" srcset="docs/media/logos/openbao-black.svg" /><img src="docs/media/logos/openbao-white.svg" height="20" alt="OpenBao"/></picture> [OpenBao](https://github.com/openbao/openbao) via
+<img src="docs/media/logos/external-secrets.svg" height="20" alt="External Secrets"/> [External Secrets](https://github.com/external-secrets/external-secrets) — the rule is cleartext values never land in git.
 Contract: [`docs/guides/homelab-secret-management.md`](docs/guides/homelab-secret-management.md).
 
 ---
 
 ## 🌐 Networking
 
-- [Cilium](https://cilium.io/) provides eBPF-based networking; every
+- <img src="docs/media/logos/cilium.svg" height="20" alt="Cilium"/> [Cilium](https://github.com/cilium/cilium) provides eBPF-based networking; every
   `CiliumNetworkPolicy` uses namespace-prefixed `matchLabels`.
 - Gateway API resources and wildcard TLS certificates are consolidated per ADR-026.
 - Private wildcard DNS uses the `.internal` TLD (ADR-027).
@@ -146,9 +146,19 @@ Contract: [`docs/guides/homelab-secret-management.md`](docs/guides/homelab-secre
 ```
 
 - `flux-bootstrap` creates the cluster entrypoint Flux then reconciles.
-- `openbao` owns mounts, policies, auth backends, and Kubernetes auth roles;
+- `openbao` owns mounts, policies, auth backends, and Kubernetes auth roles — <picture><source media="(prefers-color-scheme: light)" srcset="docs/media/logos/openbao-black.svg" /><img src="docs/media/logos/openbao-white.svg" height="20" alt="OpenBao"/></picture> [OpenBao](https://github.com/openbao/openbao);
   everything else stays in YAML for Flux.
-- `cloudflare` and `codeberg-recovery` cover DNS/edge and mirror recovery.
+- `cloudflare` and `codeberg-recovery` cover DNS/edge and mirror recovery — <img src="docs/media/logos/cloudflare.svg" height="20" alt="Cloudflare"/> [Cloudflare](https://www.cloudflare.com/), <img src="docs/media/logos/codeberg.svg" height="20" alt="Codeberg"/> [Codeberg](https://codeberg.org/).
+
+---
+
+## 🖥️ Workstation
+
+Linux-first since day one: the operator seat is
+<picture><source media="(prefers-color-scheme: light)" srcset="docs/media/logos/arch-dark.svg" /><img src="docs/media/logos/arch-light.svg" height="20" alt="Arch Linux"/></picture> [Arch Linux](https://archlinux.org/) with
+<img src="docs/media/logos/omarchy.png" height="20" alt="Omarchy"/> [Omarchy](https://omarchy.org/) — systemd, because the ecosystem runs on it.
+Previously Artix + OpenRC (still the personal preference); that era is history,
+kept in git — not in the live config.
 
 ---
 

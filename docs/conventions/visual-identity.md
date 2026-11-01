@@ -47,6 +47,11 @@ the homelab *looks and names itself in prose* — never how it *runs*.
 - `docs/media/` holds the banner: `banner.svg` (dark, default) +
   `banner-light.svg` (light), 1600×640, hand-authored SVG text. SVG is
   preferred (diffable, tiny); PNG allowed by contract, binaries are not.
+- `docs/media/logos/` holds vendored upstream project icons (official SVG
+  where one exists; SOPS, ddns-updater, portfolio-site and quartz have
+  none and stay text-only). Icons that are invisible on one theme ship a
+  `<picture>` pair (`coder`, `openbao`, `opentelemetry`); the rest are
+  single color marks verified on dark + light.
 - The root README references them via `<picture>` (dark/light) with an
   `<img>` fallback — Forgejo support for `picture` is unverified, the
   fallback is the guarantee.

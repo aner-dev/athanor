@@ -167,7 +167,7 @@ WHEN table (which lane fires when):
 | Lane | Trigger | Mechanism | Destination |
 |---|---|---|---|
 | Barman WAL + base | Continuous + scheduled (`ScheduledBackup`; linkding precedent `0 0 2 * * *`, migrating to 10:00 norm) | CNPG `barmanObjectStore` | `s3://athanor-backups/<app>/` |
-| Velero file offsite | Scheduled (11:00 norm, after Barman) + pre-upgrade on demand, TTL 30d | Velero Backup/Schedule + Kopia mover | RustFS BSL `s3://athanor-backups/<app>/velero/` |
+| Velero file offsite | Scheduled (11:00 norm, after Barman) + pre-upgrade on demand, TTL 30d | Velero Backup/Schedule + Kopia mover | RustFS BSL `s3://athanor-backups/velero/` (single shared prefix — one BSL cannot express per-app prefixes; never collides with Barman `<app>/` keys; split into per-app BSLs when a 2nd pilot lands) |
 | Longhorn daily snapshot | Scheduled daily (`0 3 * * *`, retain 7 — `docs/conventions/longhorn-recurring-jobs.md`) | RecurringJob `task: snapshot`, per-app group | Local NVMe (`longhorn-snap` class) |
 | Longhorn weekly S3 | Scheduled weekly (`0 4 * * 0`, retain 4) | RecurringJob `task: backup` | `s3://athanor-backups/longhorn` (cluster defaultBackupStore, no per-job wiring) |
 | Pre-upgrade / pre-change | On demand, before any storage-touching reconcile | Manual `VolumeSnapshot` (`snap`) or `bak` + verified restorable backup per §3 | Local, then S3 for `bak` |
@@ -175,7 +175,9 @@ WHEN table (which lane fires when):
 CNPG is EXCLUDED from Velero per-DB coverage: Q1 forces Barman and
 prohibits Velero per-DB or VolumeSnapshot as primary. Velero
 volumePolicies match on the single `longhorn-postgres` class name for the
-skip rule (class comment in `storage-classes.yaml`).
+skip rule (class comment in `storage-classes.yaml`). Snapshot lane split
+(on-demand CSI vs scheduled Longhorn retention) is ADR-108; this section
+states ownership only.
 
 Longhorn-S3 is ON-DEMAND ONLY as a primary offsite story (ADR-082: Longhorn
 `backupTarget` rejected as primary — no object backup, no filtering, no
@@ -192,8 +194,11 @@ Exactly two classes, defined in
   deleting the VS prunes S3 blocks (`deletionPolicy: Delete`).
 
 `longhorn-snapshot-vsc` does not exist. Any manifest citing it is drift
-(T4 repointed linkding `volume-snapshot.yaml` to `longhorn-snap`; the
-source PVC name was verified live and kept). Grep for the string before authoring any snapshot manifest.
+(linkding `volume-snapshot.yaml` is wired at
+`apps/linkding/base/kustomization.yaml:20` on `longhorn-snap`; it builds
+but stays inert until the ADR-108 `snapshot-controller` proves `readyToUse`
+live — the controller lands in this branch, the live proof is the pending
+human rootful-loop gate, not a kustomize miss). Grep for the string before authoring any snapshot manifest.
 
 ### 5.5 Minimal-CNPG backup minimum
 
@@ -292,14 +297,20 @@ target so file-backup authors aim at the same place:
 
 - BSL: RustFS via canonical in-cluster endpoint
   `http://rustfs.rustfs.svc.cluster.local:9000`, bucket `athanor-backups`
-  per ADR-047 taxonomy (`s3://athanor-backups/<app>/velero/`).
+  per ADR-047 taxonomy (`s3://athanor-backups/velero/` — single shared
+  prefix; per-app `<app>/velero/` is the target shape once a 2nd pilot
+  forces per-app BSLs).
 - Mover: Kopia (`uploaderType: kopia`), node-agent on with real resources.
 - What goes in: Kubernetes objects + owned file PVCs. What stays out:
   CNPG data (Barman owns it, §5.3 exclusion).
-- Reference (as-built, known-broken until T2):
+- Reference (as-built, reconciled by this branch):
   `infrastructure/controllers/extended/storage/velero/base/helm-release.yaml`
-  (placeholder creds, unreachable `s3.athanor.home` BSL, CSI pin) and the
-  vendored `values-velero.yaml` (violates ADR-065, slated for deletion).
+  (chart `velero 7.1.0`: Kopia mover, canonical RustFS BSL with single
+  `velero/` prefix, node-agent on with resources, ESO `velero-backup`
+  creds; no vendored values file) now reconciled via `./velero/production`
+  in `infrastructure/controllers/extended/storage/kustomization.yaml`.
+  Still pending post-merge: live BSL/backup proof (velero-track T4 owns it),
+  not a repair of the ADR-082 Context defects.
 
 ## 7. ntfy state: NONE
 

@@ -4,5 +4,4 @@ kind: Kustomization
 resources:
   - ./rustfs/production
   - ./cloudnative-pg/production
-#  - ./velero/production
-# TODO: velero deployment is not ready yet
+  - ./velero/production

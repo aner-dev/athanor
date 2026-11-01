@@ -3,6 +3,12 @@ kind: PersistentVolumeClaim
 metadata:
   name: forgejo-data-pvc
   namespace: forgejo
+  labels:
+    # T3 (backup-plane-coverage, D3): Longhorn group membership, declarative
+    # author-the-PVC path (convention § Wiring step 1; Longhorn copies PVC
+    # labels onto the Volume). Enrolls this claim in the `forgejo`
+    # RecurringJob group (storage/recurring-jobs.yaml).
+    recurring-job-group.longhorn.io/forgejo: enabled
 spec:
   accessModes:
     - ReadWriteOnce

@@ -3,6 +3,8 @@ kind: PersistentVolumeClaim
 metadata:
   name: openbao-transit-pvc
   namespace: openbao
+  labels:
+    recurring-job-group.longhorn.io/openbao-transit: enabled
 spec:
   accessModes:
     - ReadWriteOnce

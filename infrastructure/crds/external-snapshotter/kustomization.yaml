@@ -4,3 +4,10 @@ resources:
   - volumesnapshotclasses.yaml
   - volumesnapshotcontents.yaml
   - volumesnapshots.yaml
+  # VolumeGroupSnapshot (beta, k8s 1.31+): the atomic multi-volume lane for
+  # db+wal pairs. Upstream external-snapshotter v8.7.0, byte-identical
+  # (verified 2026-11-01); completes the groupsnapshot RBAC already
+  # granted to snapshot-controller. Additive CRDs only — no data touched.
+  - volumegroupsnapshotclasses.yaml
+  - volumegroupsnapshotcontents.yaml
+  - volumegroupsnapshots.yaml

@@ -1,0 +1,43 @@
+# T3 (backup-plane-coverage, D3) GAP-2: automated Longhorn protection for the
+# openbao transit helper volume (openbao-transit-pvc, 1Gi).
+#
+# Mold: apps/headscale/storage/recurring-jobs.yaml + norms in
+# docs/conventions/longhorn-recurring-jobs.md (daily snapshot 0 3 * * * retain
+# 7; weekly S3 backup 0 4 * * 0 retain 4; concurrency 1; per-app group, never
+# `default`; cluster defaultBackupStore s3://athanor-backups/longhorn needs no
+# per-job wiring).
+#
+# Group membership rides the PVC label (declarative author-the-PVC path, §
+# Wiring step 1): openbao-transit-pvc (../transit-deployment.yaml) carries
+# recurring-job-group.longhorn.io/openbao-transit=enabled and Longhorn copies
+# it onto the Volume. Crash-consistent snapshots are acceptable here (file-
+# backed auto-unseal helper state, re-initializable via TRANSIT_TOKEN); the
+# raft volume deliberately stays on the raft-native CronJob, not in this
+# group (S6: no byte twice).
+apiVersion: longhorn.io/v1beta2
+kind: RecurringJob
+metadata:
+  name: openbao-transit-daily-snapshot
+  namespace: longhorn-system
+spec:
+  name: openbao-transit-daily-snapshot
+  groups:
+    - openbao-transit
+  task: snapshot # fast local NVMe snapshot; offsite is the weekly job
+  cron: "0 3 * * *"
+  retain: 7
+  concurrency: 1
+---
+apiVersion: longhorn.io/v1beta2
+kind: RecurringJob
+metadata:
+  name: openbao-transit-weekly-backup
+  namespace: longhorn-system
+spec:
+  name: openbao-transit-weekly-backup
+  groups:
+    - openbao-transit
+  task: backup # snapshot + incremental blocks to the cluster S3 backup target
+  cron: "0 4 * * 0"
+  retain: 4
+  concurrency: 1

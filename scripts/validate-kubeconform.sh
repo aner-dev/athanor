@@ -20,10 +20,11 @@ set -euo pipefail
 #   TODO: unskip once schemas are generated from our own CRDs.
 #
 # -schema-location order: default (natives via yannh) -> schemas/ (vendored
-#   CRDs, refreshed with scripts/vendor-crd-schemas.sh) -> datree catalog
-#   (fallback for kinds with no vendored file; -ignore-missing-schemas still
-#   covers the rest). Drop the fallback once cache observation proves zero
-#   remote hits (compare KUBECONFORM_CACHE mtimes across runs).
+#   CRDs, refreshed with scripts/vendor-crd-schemas.sh). Hermetic by design:
+#   NO remote datree fallback — every rendered non-native pair is either
+#   vendored (enforced by scripts/check-schema-coverage.sh, zero unexpected
+#   gaps) or in the D3 allowlist riding -ignore-missing-schemas. Natives
+#   still resolve via default (yannh) and warm the per-job KUBECONFORM_CACHE.
 #
 # sops envelope: FluxCD decrypts SOPS-encrypted manifests at reconcile
 #   (spec.decryption.provider: sops on layers 02/03/05), so the top-level
@@ -66,7 +67,6 @@ KUBECONFORM_FLAGS=(
   -skip=VMProbe,VMSingle
   -schema-location=default
   -schema-location='schemas/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json'
-  -schema-location='https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json'
 )
 
 # Drop a top-level `sops:` block (envelope metadata) from stdin; emit the rest

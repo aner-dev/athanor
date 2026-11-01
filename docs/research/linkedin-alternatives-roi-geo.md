@@ -16,6 +16,7 @@ junior sin experiencia = sin respaldo).
 | **Workana / Upwork** | lane 2 freelance (ver fees) | Upwork freelancer **0–15% por contrato** (`support.upwork.com`, fee fijado al aceptar); Workana cliente 4,5% + freelancer escalonada **hasta 5%** (`help.workana.com`) |
 | **Malt** | EU/vetted (prior) | Sin medición esta ronda |
 | **Otta→WTTJ** | prior confianza media | Absorción no re-verificada esta ronda; endurecer con passages si se usa |
+| **VC portfolio boards (Getro)** | DESCUBRIMIENTO complementario (addendum 2026-11-01, no reemplaza LinkedIn) | Misma vacante ID `78894674` en Viola + Khosla + Homebrew; portal Lever directo confirma legitimidad (ver §4) |
 | **Remotas agregadoras** (remoterocketship, remoshift, youhired, talentocasa) | Fuente de bandas, no canal principal | Bandas EU junior: España €23k/año; Polonia/Italia **remote-within-country** (no contratan AR) |
 
 `getonbrd.com/how-it-works` seguía sin verificarse (404 al momento del scout);
@@ -50,6 +51,36 @@ usar postings directos, no la página de proceso.
 - **Decisión:** geo sigue ABIERTO pero ordenado — LATAM-remoto (lane 1),
   USA-remoto (medir), EU-remoto-vía-EOR/contractor (requiere inglés C1+ y
   primer fixed como prueba). Revisar cuando haya 20+ applys con tasa respuesta.
+
+## 4. VC portfolio boards como capa discovery (addendum 2026-11-01)
+
+**Hallazgo:** los boards de portafolio VC sobre Getro agregan vacantes de un solo
+marketplace con IDs compartidos — la misma vacante aparece en varios VCs a la vez.
+Verificado con una vacante real (misma ID `78894674` en los 3 boards + portal Lever
+directo del empleador, JD completo abierto al momento de verificar):
+
+- `careers.viola-group.com` (Viola Group, IL) — ej. TrueML/TrueAccord Jr DevOps.
+- `jobs.khoslaventures.com` (Khosla Ventures) — misma vacante, misma banda.
+- `careers.homebrew.co` (Homebrew) — misma vacante (confirma red Getro).
+- Fuente directa: `jobs.lever.co/trueml` (portal del empleador).
+
+**Target concreto lane-1 (fixed primero):** TrueML Products **DevOps Engineer I**
+(listado como TrueAccord en los boards — rebrand, misma empresa). Remoto AR/MX,
+full-time, **USD 38–48k/año** (banda explícita). Requisitos: 1–2 años DevOps/SRE/SWE
+**o equivalent practical experience**, Terraform + AWS, GitHub Actions, ArgoCD,
+K8s/EKS, Python/Go/Bash. El homelab ES el "equivalent practical experience"
+(framing T9/apply-pack, sin inflar). Posteado may-2026 — **re-verificar vivo antes
+del apply-pack** (el Senior de la misma empresa en Khosla ya figura cerrado).
+
+**Nota ROI/comp:** los boards VC suelen publicar banda explícita (este caso:
+38–48k), así que son más señal que LinkedIn para research de comp. Pero es
+**1 datapoint por encima del techo T6** ($18–30k entry, techo $42k) — fintech US
+contratando AR-remoto, no nueva banda de mercado. No mueve la conclusión
+fixed-primero; la refuerza (hay fixed AR-remoto a 38k+ si el matching es exacto).
+
+**Boundary:** discovery read-only, sin scraping automation, sin dependencias nuevas.
+Si la empresa usa LinkedIn, el apply va por el flujo assisted T5; si es portal
+(Lever), el humano submitea igual (mismo STOP).
 
 ## Hechos vs supuestos (cierre)
 

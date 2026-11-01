@@ -21,6 +21,14 @@ secretos. El inventario real (direcciones, alias map) vive en Obsidian
 - Email profesional: ROL `linkedin-professional-anchor` (Proton, anchor por web).
   Valor en claro SOLO en Obsidian hasta grant S4/S11.
 
+## Canales discovery (para agentes)
+
+- LinkedIn (harness T4, primario) + GetOnBoard (mejor fit LATAM, T6).
+- VC portfolio boards (Getro, complementario, T6 §4): `careers.viola-group.com`,
+  `jobs.khoslaventures.com`, `careers.homebrew.co`; fuente directa
+  `jobs.lever.co/trueml`. Target lane-1 vigente: TrueML DevOps Engineer I
+  (remoto AR, USD 38–48k) — re-verificar vivo antes del pack.
+
 ## Posicionamiento (extraído de content-spec §4 — DRAFT, no aprobado)
 
 > Enfoque DevOps/SRE/platform junior: homelab Kubernetes single-node operado de

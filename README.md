@@ -183,7 +183,3 @@ and the [4-bucket taxonomy](docs/conventions/) (`athanor-backups`, `athanor-vaul
 Pre-merge Kubernetes validation runs through the disposable `k3d-local-dev` loop
 (Flux bootstrap from a test branch → validate → destroy). The live cluster is
 post-merge, single-writer only.
-
----
-
-Related: [onedr0p/home-ops](https://github.com/onedr0p/home-ops). For ideas on what to deploy next, check out [kubesearch.dev](https://kubesearch.dev/).

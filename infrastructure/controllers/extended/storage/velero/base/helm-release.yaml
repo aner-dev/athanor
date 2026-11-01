@@ -25,12 +25,23 @@ spec:
         - name: default
           provider: aws # Rustfs is S3-compatible
           bucket: athanor-backups
-          prefix: ""
+          # ADR-082 norm is s3://athanor-backups/<app>/velero/; a single shared
+          # BSL cannot express per-app prefixes, so all Velero keys live under
+          # velero/ (never collides with Barman <app>/ keys). Split into
+          # per-app BSLs when a second pilot lands.
+          prefix: "velero"
           config:
             region: minio # Rustfs often uses minio or global as region
             s3ForcePathStyle: "true"
             s3Url: http://rustfs.rustfs.svc.cluster.local:9000 # Canonical in-cluster S3 (alias Service, chart-independent)
           # credential intentionally empty: server-level credentials.existingSecret covers it
+      # VSL "default" must name a real provider: the chart renders an empty
+      # provider otherwise and the pilot Schedule's volumeSnapshotLocations
+      # would point at a provider-less VSL. Credential omitted like the BSL —
+      # the server-level velero-backup secret covers it.
+      volumeSnapshotLocation:
+        - name: default
+          provider: aws # Rustfs is S3-compatible; CSI snapshots are transient (data-movement path only)
       # Enable CSI for Longhorn snapshots (transient data-movement path only)
       features: EnableCSI
       defaultSnapshotMoveData: true

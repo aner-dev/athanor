@@ -56,6 +56,10 @@ Route declaration:
 ## Progress
 
 - 2026-11-01: worktree `feat/renovate-bot` creado sobre `forgejo/main` (3c845f6f). Doc creado, sin commits (revisión del usuario antes del commit #1).
+- 2026-11-01 T1: lifecycle exception (`ee093258`), contract payload `renovate/renovate` aplicado por humano + converge reportado (`24307917`), status server-17 registrado (`a57e2847`). Verify-by-effect vs 17 pendiente humano.
+- 2026-11-01 T2: runtime B en `apps/renovate/` (ns, CronJob `ghcr.io/renovatebot/renovate:44.199.0@sha256:76e0…`, ESO 1h, CNP egress-only, VMRule staleness) + registro comentado (`980e1074`); L2 render 5 recursos OK, L3 repo-way PASS 10/10. No adoptado.
+- 2026-11-01 T3: `docs/guides/ci/renovate-automerge-policy.md` (`8d3df8da`): `chore/renovate-` prefix, grouping por manager, patch/minor/major lanes, checks = jobs del pr-gate, merge-order, rollback revert.
+- 2026-11-01 T4 (veredicto capacity, fila de inventario): CronJob `renovate` Pequeño (requests 200m/256Mi, limits 500m/512Mi) vs headroom VM-plane 6900m/26Gi (~3% CPU / ~1% mem) → **fits**; excluido de steady-state por schedule (precedente vmbackup); ventana nocturna **no** (acceptance T2 es hourly). Snapshot `capacity-vm-plane.md` intocado (generado, VM-only, `--check` in sync); sin inventario apps-plane — esta fila es el registro.
 
 ## Next step
 

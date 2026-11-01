@@ -43,6 +43,10 @@ spec:
             image:
               repository: registry.athanor.local/athanor/personal-site
               tag: "latest" # {"$imagepolicy": "personal-site:personal-site:tag"}
+              # Pushed 2026-11-01 (:0.1.0 + :latest, same manifest). Digest is
+              # the identity until the image-automation trio lands (needs ESO
+              # contract k8s/personal-site/registry-pull + bao:converge).
+              digest: "sha256:e8eb3e6fab558d9e5c68ad34a725224d6390e21d9b56c66795575e151fe0cbfc" # {"$imagepolicy": "personal-site:personal-site:digest"}
             # No SERVER_PORT env: the image bakes ENV SERVER_PORT=8080 with
             # USER 65532:65532 (Containerfile) — SWS default :80 is root-only.
             probes:

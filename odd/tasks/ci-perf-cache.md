@@ -27,8 +27,8 @@ Optimización CI (no defecto): `pr-gate` 11 jobs verde consistente, feedback ~2:
 
 ## Tasks
 
-- [ ] T1 (S4/S7/S10, route: direct-inline): QUITADO del slice — `check-schema-coverage.sh` local prueba 8 gaps inesperados (ReferenceGrant, ImagePolicy/Repository/Automation, RecurringJob, ScheduledBackup, VolumeSnapshot, Schedule) que hoy cubre el fallback remoto datree. Quitar el fallback sin vendorarlos debilita el GATE (pasarían a `-ignore-missing-schemas` silencioso). Vendorarlos son 8 JSONs grandes → rompe presupuesto <400 líneas (S11). Follow-up separado. `validate-kubeconform.sh` queda SIN cambios (revertido y verificado).
-- [ ] T2 (S9/S10, route: direct-inline, evidencia: 1 área `apps/forgejo-runner/`, 1 archivo): `capacity: 2 → 3` en `apps/forgejo-runner/base/helm-release.yaml` + comentario hardware-limits. Implementado, `yq` + `kustomize build` OK. Commit: work-unit pendiente.
+- [x] T1-dropped (ver arriba): QUITADO del slice — `check-schema-coverage.sh` local prueba 8 gaps inesperados (ReferenceGrant, ImagePolicy/Repository/Automation, RecurringJob, ScheduledBackup, VolumeSnapshot, Schedule) que hoy cubre el fallback remoto datree. Quitar el fallback sin vendorarlos debilita el GATE (pasarían a `-ignore-missing-schemas` silencioso). Vendorarlos son 8 JSONs grandes → rompe presupuesto <400 líneas (S11). Follow-up separado. `validate-kubeconform.sh` queda SIN cambios (revertido y verificado).
+- [x] T2 (S9/S10, route: direct-inline, evidencia: 1 área `apps/forgejo-runner/`, 1 archivo): `capacity: 2 → 3` en `apps/forgejo-runner/base/helm-release.yaml` + comentario hardware-limits. Implementado, `yq` + `kustomize build` OK. Commit: `a1eb46aa`.
 - [ ] T3 (S11/S12, route: direct-inline): `check-base-integrity.sh --base forgejo/main --all`, PR único contra `forgejo/main`, <400 líneas. Workflows (`pr-gate.yaml`, `publish-crds.yaml`, `src-build-verify.yaml`) SIN cambios: checkout ya óptimo (D3), Setup verbatim por doctrina (D4). Commit: doc close.
 
 ## Log

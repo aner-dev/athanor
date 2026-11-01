@@ -156,12 +156,14 @@ verify-by-effect, `gt auth token` forbidden).
   `write:issue`, `read:user` (+ `read:package` only if changelog/registry
   reads require it; prove before adding).
 - Restriction: `repositories: [forgejo_admin/athanor]` where the needed scopes
-  allow it. Status 2026-11-01: declared, NOT yet verified on server 15.0.5
-  for a non-admin account with `write:repository`+`write:issue` — verify by
-effect (restricted token lists the repo OK, is rejected outside) before
-  relying on it. Re-verification is mandatory after the Forgejo server 17
-  upgrade (ODD `forgejo-server-17`), then record date+server here plus a row
-  in the measured matrix above.
+  allow it. Status 2026-11-01: declared, NOT yet verified for a non-admin
+  account with `write:repository`+`write:issue` — verify by effect
+  (restricted token lists the repo OK, is rejected outside) before relying
+  on it. Server is now 17.0.1+gitea-1.22.0 (ODD `forgejo-server-17` closed
+  T0-T3, `48d1a5b3`; peer-reported 2026-11-01: scope matrix re-measured
+  reads OK, writes unproven, S3 `gitea/cli#53` still reproduces on 17) —
+  so the pending verification runs directly against 17; then record
+  date+server here plus a row in the measured matrix above.
 - Rotation: 90d human ceremony (path (a)), `mise run bao:audit --live` green.
   Payload lives at OpenBao `secret/k8s/renovate/renovate` via contract + ESO
   (`refreshInterval: 1h`); see the `renovate/renovate` contract proposal

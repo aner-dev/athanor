@@ -37,7 +37,7 @@ copy changes.
   with the baseline argument). Checks: green on clean tree; red on
   synthetic drift (prove by temporarily editing one `.d2`, then revert);
   gate stays silent on unrelated PRs.
-- [ ] **T3 — `diagram-authoring` skill rule.** Route: inline. Short rule
+- [x] **T3 — `diagram-authoring` skill rule.** Route: inline. Done in 4d031eeb. Short rule
   text in the skills location: D2 for architecture/request-path in
   `docs/diagrams/` (never hand-edit SVG, never Excalidraw JSON in repo);
   Mermaid fenced blocks only for simple ADR/TIL diagrams (Forgejo renders

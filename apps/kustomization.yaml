@@ -28,7 +28,7 @@ resources:
   # - ./linkding/production/
   - ./observability/ntfy/production/
   - ./ddns-updater/production/ # T1(d): portfolio A-record drift updater (CronJob, no ingress)
-  # - ./renovate/production/ # feat/renovate-bot T2: uncomment to adopt (needs T7 config + human ceremony)
+  - ./renovate/production/ # feat/renovate-adoption: adopted (T7 config + ceremony complete, R-H6 verify-by-effect pending post-merge)
   # Stub (renders empty):
   # - ./quartz-website/production/ # not-adopted stub (resources: [])
   - ./observability/grafana/production/

@@ -1,0 +1,33 @@
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: layer-03b-velero-schedules
+  namespace: flux-system
+  labels:
+    athanor.io/layer: layer-03b-velero-schedules
+    athanor.io/tier: infrastructure
+    athanor.io/role: gitops-layer # Distinguishes the controller manifest
+    app.kubernetes.io/managed-by: flux
+spec:
+  commonMetadata:
+    labels:
+      athanor.io/layer: layer-03b-velero-schedules
+      athanor.io/tier: infrastructure
+  interval: 15m
+  retryInterval: 2m
+  prune: true
+  wait: true
+  timeout: 5m
+  # Velero Schedules (velero.io/v1) apply only once the chart — and its CRDs —
+  # is Ready. Same-Kustomization dry-run deadlocks (see #264: layer-03 False,
+  # layer-04 stalled); dependsOn is the ordering vehicle, not CRD duplication.
+  path: ./infrastructure/controllers/extended/storage/velero/base/schedules
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+  dependsOn:
+    - name: layer-03-controllers-extended
+  decryption:
+    provider: sops
+    secretRef:
+      name: sops-age

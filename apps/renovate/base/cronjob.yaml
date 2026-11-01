@@ -59,7 +59,7 @@ spec:
                 - name: RENOVATE_TOKEN
                   valueFrom:
                     secretKeyRef:
-                      name: renovate
+                      name: renovate-secrets
                       key: token
                 # Inert-by-default: no repositories allowlist until T7 fills
                 # renovate.json, so the first adopted runs change nothing.

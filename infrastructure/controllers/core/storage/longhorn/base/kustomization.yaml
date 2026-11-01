@@ -9,6 +9,7 @@ resources:
   - security
   - observability
   - storage
+  - snapshot-controller
 
 # --- Global Label Inheritance ---
 labels:

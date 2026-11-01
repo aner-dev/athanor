@@ -519,6 +519,45 @@ jobs:
           time -p mise exec -- bash scripts/check-schema-coverage.sh || true
           echo "::endgroup::"
 
+  media-signal:
+    name: Media contract (SIGNAL — never blocks)
+    runs-on: debian-slim
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: forgejo_admin/athanor/.forgejo/actions/checkout@main # vendored v4.4.0 (11d5960a...)
+        with:
+          persist-credentials: false
+
+      # Flake retry (ci-flake-hardening): runner DNS flaps (~25%/job,
+      # `Could not resolve host`, death in ~1s). Runs only when the checkout
+      # above failed; one verbatim retry takes 25% -> ~6%/job (fj-ex
+      # failed-only rerun covers the rest). Verbatim on purpose
+      # (ci-workflow-standard); do NOT factor into a reusable workflow.
+      - name: Checkout (retry on infra flake)
+        if: failure()
+        uses: forgejo_admin/athanor/.forgejo/actions/checkout@main # vendored v4.4.0 (11d5960a...)
+        with:
+          persist-credentials: false
+
+      - name: Setup mise toolchain
+        run: |
+          export ATHANOR_CI_GATE=1
+          mise trust
+          mise install --locked kustomize kubeconform yamllint kube-linter "github:home-operations/yayamlls@0.3.2" yq jq python
+
+      # docs/media/ contract: allowlisted extensions, 512 KiB cap,
+      # well-formed SVG, no dangling references. SIGNAL by design: it guards
+      # the front door, not cluster correctness. Promotion to GATE needs a
+      # recorded green streak on main first (new-gate doctrine).
+      - name: Media contract (SIGNAL)
+        continue-on-error: true
+        run: |
+          export ATHANOR_CI_GATE=1
+          echo "::group::check-media"
+          time -p mise exec -- bash scripts/check-media.sh || true
+          echo "::endgroup::"
+
   rule-contract:
     name: Rule contract (GATE)
     runs-on: debian-slim

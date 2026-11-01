@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1600" height="640" viewBox="0 0 1600 640" role="img" aria-label="Athanor — home operations. Steady heat, sealed vessel.">
   <defs>
     <radialGradient id="glow" cx="50%" cy="78%" r="55%">
-      <stop offset="0%" stop-color="#e8a33d" stop-opacity="0.28"/>
+      <stop offset="0%" stop-color="#e8a33d" stop-opacity="0.20"/>
       <stop offset="55%" stop-color="#e8a33d" stop-opacity="0.08"/>
       <stop offset="100%" stop-color="#e8a33d" stop-opacity="0"/>
     </radialGradient>
@@ -12,22 +12,22 @@
   <rect x="28" y="28" width="1544" height="584" fill="none" stroke="#8a6a2f" stroke-width="2" opacity="0.7"/>
   <rect x="40" y="40" width="1520" height="560" fill="none" stroke="#8a6a2f" stroke-width="1" opacity="0.4"/>
   <!-- Mercury ☿: crescent bowl, circle, cross (cf. Wikimedia Mercury symbol) -->
-  <g fill="none" stroke="#e8a33d" stroke-width="6" opacity="0.9">
-    <path d="M 740 130 A 60 60 0 0 0 860 130"/>
-    <line x1="740" y1="130" x2="733" y2="92"/>
-    <line x1="860" y1="130" x2="867" y2="92"/>
-    <circle cx="800" cy="250" r="60"/>
-    <line x1="800" y1="310" x2="800" y2="398"/>
-    <line x1="764" y1="350" x2="836" y2="350"/>
+  <g fill="none" stroke="#e8a33d" stroke-width="6" opacity="0.9" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M 736 132 A 64 64 0 0 0 864 132"/>
+    <line x1="736" y1="132" x2="736" y2="98"/>
+    <line x1="864" y1="132" x2="864" y2="98"/>
+    <circle cx="800" cy="256" r="58"/>
+    <line x1="800" y1="314" x2="800" y2="394"/>
+    <line x1="766" y1="348" x2="834" y2="348"/>
   </g>
   <circle cx="800" cy="245" r="150" fill="none" stroke="#8a6a2f" stroke-width="2" opacity="0.55"/>
   <!-- wordmark -->
-  <text x="800" y="490" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="112" letter-spacing="34" fill="#e8c87a">ATHANOR</text>
+  <text x="800" y="490" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="112" letter-spacing="34" fill="#f5d67f" stroke="#14100b" stroke-width="4" paint-order="stroke">ATHANOR</text>
   <!-- rules + tagline -->
   <g stroke="#8a6a2f" stroke-width="2" opacity="0.8">
     <line x1="380" y1="538" x2="700" y2="538"/>
     <line x1="900" y1="538" x2="1220" y2="538"/>
   </g>
   <rect x="792" y="530" width="16" height="16" transform="rotate(45 800 538)" fill="#e8a33d" opacity="0.9"/>
-  <text x="800" y="583" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="34" font-style="italic" letter-spacing="6" fill="#a08c5f">steady heat · sealed vessel</text>
+  <text x="800" y="583" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="34" font-style="italic" letter-spacing="6" fill="#b39a67" stroke="#14100b" stroke-width="3" paint-order="stroke">steady heat · sealed vessel</text>
 </svg>

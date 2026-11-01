@@ -86,7 +86,9 @@ Doctrine: `docs/guides/professional-reference.md` (identity, solo-rol).
 
 - **Cada submit humano = una fila el mismo día** en
   `docs/guides/apply-tracker.md` (Tabla 1 applys, Tabla 2 networking).
-  IDs secuenciales (`A-NNN`, `N-NNN`). Fila inventada = dato corrupto.
+  Vía preferida: `scripts/apply-add.sh job|contact ...` (auto-ID + fecha,
+  ver `--help`); fallback: decírselo al agente. IDs secuenciales (`A-NNN`,
+  `N-NNN`). Fila inventada = dato corrupto.
 - Anotar la variante usada (`cv`, `msg`), `stage: applied`,
   `response_type: none`. El resto lo actualiza el review semanal.
 - Personas con iniciales o rol, nunca nombre completo (boundary tracker).

@@ -39,7 +39,8 @@ assessment / interview / offer`. `cv`/`msg`: versión usada (ej. `cv-v1`,
 | A-001 | | | | | | | applied | none | | - |
 
 `channel`: `linkedin-assisted / getonboard / vc-board / torre / referral / directa`
-(`vc-board` cubre portales Lever de boards VC). `notes`: una línea, el "porqué"
+(`vc-board` cubre portales Lever de boards VC; networking suma `linkedin-dm /
+email / comunidad`). Ver `scripts/apply-add.sh --help` (la lista del script manda). `notes`: una línea, el "porqué"
 (ej. "pidieron Terraform, no está en CV", "banda explícita 38–48k") — alimenta la
 iteración, no los números.
 

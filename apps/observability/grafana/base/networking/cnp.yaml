@@ -9,15 +9,20 @@ spec:
     matchLabels:
       app.kubernetes.io/name: "grafana"
   ingress:
-    # 1. Ingress from Cilium Gateway API / Envoy Proxy: specific workload
-    # plus placement (ADR-061 row 3, ANDed short + workload identity).
-    - fromEndpoints:
-        - matchLabels:
-            app.kubernetes.io/name: "cilium-envoy"
-            k8s:io.kubernetes.pod.namespace: "kube-system"
+    # 1. Ingress from the Cilium Gateway API data plane.
+    # Gateway-originated traffic arrives with the reserved `ingress`
+    # identity (Hubble-proven: SYN from identity 8; headplane CNP carries
+    # the same note 2026-10-30, "same pattern as forgejo") — NOT with the
+    # Envoy pod labels: cilium-envoy runs hostNetwork (no endpoint
+    # identity), so `fromEndpoints: {cilium-envoy}` never matches and Envoy
+    # gets POLICY_DENIED (UI 503 with ready endpoints, T6 live 2026-10-30).
+    # toPorts is the CONTAINER port (3000); the Service port (80) never
+    # appears on pod-bound packets (same class as T3 :8428/:8429).
+    - fromEntities:
+        - ingress
       toPorts:
         - ports:
-            - port: "80"
+            - port: "3000"
               protocol: TCP
     # 2. Scrape/alert ingress: DELIBERATELY NOT declared (T3 verdict, S9).
     #    No scrape object exists for grafana (no ServiceMonitor/

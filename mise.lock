@@ -95,15 +95,6 @@ checksum = "sha256:5669ddc46b99e942cc96078f4a4e36d5e62103348f4c05179ede27802fdd8
 url = "https://github.com/d2lang/d2/releases/download/v0.9.0/d2-v0.9.0-linux-amd64.tar.gz"
 url_api = "https://api.github.com/repos/d2lang/d2/releases/assets/549448945"
 
-[[tools."aqua:gitea.com/gitea/tea"]]
-version = "0.16.0"
-backend = "aqua:gitea.com/gitea/tea"
-specifiers = ["0.16.0"]
-
-[tools."aqua:gitea.com/gitea/tea"."platforms.linux-x64"]
-checksum = "sha256:92e0c966c98be0c6ca4c80b1912d08ff7887c7cb55e123542fa541842d875149"
-url = "https://gitea.com/gitea/tea/releases/download/v0.16.0/tea-0.16.0-linux-amd64.xz"
-
 [[tools."aqua:go-task/task"]]
 version = "3.53.1"
 backend = "aqua:go-task/task"
@@ -262,6 +253,19 @@ specifiers = ["0.6.0"]
 checksum = "sha256:ea559da5449b6dd7e0dd9f7ea51c906b575696f782edd606b52adcf773602742"
 url = "https://codeberg.org/forgejo-contrib/forgejo-cli/releases/download/v0.6.0/forgejo-cli-x86_64-linux.tar.gz"
 url_api = "https://codeberg.org/attachments/f3ec0b2c-c4b8-4446-9df8-dee3b391fddd"
+
+[[tools."forgejo:gitea/cli"]]
+version = "0.2.0"
+backend = "forgejo:gitea/cli"
+specifiers = ["0.2.0"]
+
+[tools."forgejo:gitea/cli".options]
+api_url = "https://gitea.com/api/v1"
+
+[tools."forgejo:gitea/cli"."platforms.linux-x64"]
+checksum = "sha256:220f329cbc08f55f623aa0814000eabab2fe76271c57ffb12fdb6311ab358e36"
+url = "https://gitea.com/gitea/cli/releases/download/v0.2.0/gitea-cli-0.2.0-linux-amd64"
+url_api = "https://gitea.com/attachments/e784630e-c248-4f55-a270-7fdeb0a53bce"
 
 [[tools."github:cilium/hubble"]]
 version = "1.19.4"

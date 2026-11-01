@@ -83,3 +83,7 @@ Original `fix/ci` branch grew on a 39-commit orphan base (`101be89..f953c30`: mi
 - PR2 `fix/ci-gate` (stacked on hardening) → `052b2eb` (gate + naming + tracker from `5cfecc7`) + this docs commit
 - Adaptation (same pattern as T2/T3): `naming.md` also carries the 13-prefix vocabulary table (`9fad31f` + follow-ups) absent from main — required SSOT prerequisite for the gate's 13-count check
 - Verification: `git diff e38280c 963aa7c -- .forgejo/workflows/` empty; `git diff 5cfecc7 <gate> -- pr-gate/publish/naming` empty (tracker only); `validate-yaml.sh` pass on both branches
+
+## Superseded note (2026-10-31, appended — history above untouched)
+
+The `permissions:` blocks this doc added (Acceptance criteria line ~20, T1 lines ~35/36) were removed in b9b4d1cc (PR #254): Forgejo never implemented the key — it always ignored those blocks and warns about them since v17. See `odd/tasks/ci-permissions-warnings.md` (verdict: dead-key removal, no-adopt on Authorized Integrations).

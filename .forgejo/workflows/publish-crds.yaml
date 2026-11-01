@@ -18,10 +18,11 @@ on:
     paths:
       - "infrastructure/crds/**"
 
-# Least privilege (onedr0p renovate.yaml discipline): read at top level;
-# the publish job escalates to packages:write for the OCI push.
-permissions:
-  contents: read
+# No `permissions:` block on purpose (workflow or job level): Forgejo never
+# implemented the GitHub-style key — any workflow carrying one shows a
+# "permissions field … not supported in Forgejo and will be ignored" caveat on
+# every run. The OCI push below authenticates with the REGISTRY_* secrets, not
+# with the automatic token.
 
 # Same sentinel as pr-gate.yaml, at workflow level for the same measured reason:
 # `uses:` actions run `node`, which is a mise shim, and the post step runs with
@@ -34,9 +35,6 @@ jobs:
   publish:
     name: Push platform-crds artifact
     runs-on: debian-slim
-    permissions:
-      contents: read
-      packages: write
     steps:
       - name: Checkout
         uses: forgejo_admin/athanor/.forgejo/actions/checkout@main # vendored v4.4.0 (11d5960a...)

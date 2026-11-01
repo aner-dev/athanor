@@ -3,12 +3,12 @@
 ## Source of truth
 
 - **Forgejo is the PR SSOT**: `ssh://git@forgejo.athanor.local:2222/forgejo_admin/athanor.git`.
-  Open PRs with `tea`, from a branch based on verified `main` HEAD.
+  Open PRs with `gt` (via `scripts/gt-forgejo.sh`), from a branch based on verified `main` HEAD.
 - **Body** follows `.forgejo/PULL_REQUEST_TEMPLATE.md` (What / Why / L1-L4 evidence /
   Flux impact / Fresh-review). Fill every section from observed evidence; no invented greens.
 - **Exactly one `type:*` label** per PR (see prefix → label mapping in
-  `branch-worktree-naming.md`). Labels are currently degraded (`tea labels` returns
-  503 no healthy upstream) — re-verify before requesting review.
+  `branch-worktree-naming.md`). Labels live via `gt label list` (verified 2026-10-31) —
+  re-verify before requesting review.
 - **Required checks: L2 render + L3 schema (GATE)** per `.forgejo/workflows/pr-gate.yaml`
   and `docs/guides/testing-and-validation.md` (scoped-gate doctrine: zero NEW failures
   vs baseline; the baseline is green since the known-red closure, #107, and the doctrine

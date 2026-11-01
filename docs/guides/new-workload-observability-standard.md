@@ -79,3 +79,115 @@ Phase C file-provisioned pattern; ConfigMaps rejected.** Rationale:
 Names/refs only, never secret material — per
 [secret-management §6](homelab-secret-management.md#6-operating-rule-never-dereference-a-live-secret).
 Effect-proven examples only (this file cites live precedents, not plans).
+
+## Appendix A: Grafana provisioning vehicle (snippet-ready)
+
+Checkout procedure for a workload that needs Grafana visibility. Vehicle:
+chart file-provisioning in
+`apps/observability/grafana/base/helm-release.yaml` (chart 13.2.7) +
+`apps/observability/grafana/base/networking/cnp.yaml`. Everything below is
+live-quoted; adapt names/ports, keep the shapes.
+
+### A1. Datasource (only if VM/VL/VT don't already serve the signal)
+
+No `uid` field — Grafana resolves by `name`; dashboards reference it via
+the `${datasource}` template variable (§A2). `editable: false`, exactly one
+`isDefault: true` in the file. URL only, no credentials (token-based VMAuth
+wiring is deferred — no pattern recorded).
+
+```yaml
+# helm-release.yaml:115+ (datasources.datasources.yaml)
+- name: VictoriaMetrics        # referencable as ${datasource}
+  type: prometheus
+  access: proxy
+  isDefault: true
+  editable: false
+  url: http://vmsingle-athanor-metrics-db.victoriametrics.svc.cluster.local:8428
+```
+
+### A2. Dashboard (file-provisioned, never UI)
+
+Provider `default` serves `/var/lib/grafana/dashboards/default`
+(helm-release.yaml:161+). New dashboard = new key under `dashboards.default`,
+`uid` mandatory inside the JSON (stable, filename-safe — kiosk URLs and the
+screenshot pipeline key off it). Panels query via
+`"datasource": {"type": "prometheus", "uid": "${datasource}"}` — no
+datasource UID invention (helm-release.yaml:173+).
+
+```yaml
+# helm-release.yaml:173+ (dashboards.default.<key>)
+dashboards:
+  default:
+    <workload>-overview:
+      json: |
+        {
+          "title": "...",
+          "uid": "<workload>-overview",
+          "tags": ["..."],
+          "timezone": "browser",
+          "schemaVersion": 39,
+          "version": 1,
+          "time": {"from": "now-24h", "to": "now"},
+          "templating": { "list": [ {
+            "name": "datasource", "type": "datasource",
+            "query": "prometheus",
+            "current": {"selected": true, "text": "VictoriaMetrics",
+                           "value": "VictoriaMetrics"} } ] },
+          "panels": [ ... ]
+        }
+```
+
+### A3. CNP lanes (two golden rules)
+
+**Rule 1 — post-NAT:** Cilium evaluates `toPorts` AFTER Service NAT, so the
+lane carries the CONTAINER port, never the Service port (cnp.yaml:47-65:
+`:8428` svc / `:8429` container for VM select; same class `:9428` VL,
+`:10428` VT, gateway `:80` svc / `:3000` container).
+
+**Rule 2 — ingress entity, not endpoint:** cilium-envoy runs hostNetwork (no
+endpoint identity), so `fromEndpoints: {cilium-envoy}` NEVER matches —
+gateway traffic arrives as reserved identity `ingress` (Hubble-proven
+identity 8; T6 live 2026-10-30: wrong selector = Envoy 503 with ready
+endpoints and zero datapath flows). Ingress lane shape (cnp.yaml:21-25):
+
+```yaml
+# cnp.yaml ingress lane 1 — gateway data plane
+- fromEntities:
+    - ingress
+  toPorts:
+    - ports:
+        - port: "3000"   # CONTAINER port (Rule 1)
+          protocol: TCP
+```
+
+Egress toward a new backend = one lane per container port on the backend
+Service's backing pods (cnp.yaml:56-99 pattern); DNS `:53` + world `:443`
+lanes already exist, extend only if the backend needs more.
+
+### A4. Persistence + release lifecycle (only if Grafana itself stores it)
+
+Most workloads need NOTHING here — sqlite state stays in Grafana's own PVC
+(helm-release.yaml:78+: `longhorn-strict-local`, `helm.sh/resource-policy:
+keep`, `extraPvcLabels` for the `grafana` RecurringJob group, `Recreate`
+for RWO). Two lifecycle facts worth knowing before touching the HR:
+
+- Cold RWO rollouts (first PVC bind + image pull) exceed the default 5m
+  upgrade timeout; the release then sits terminally Stalled on an otherwise
+green Deployment. Fix in place (helm-release.yaml:21+):
+`upgrade: {timeout: 10m, remediation: {retries: 3}}`.
+- A terminally Stalled release does NOT recover with `flux reconcile` alone —
+  the controller refuses retries until a spec change; the fresh attempt after
+  one is a fast no-op success (T6 live 2026-10-30).
+
+### A5. Grafana users — ABSENT (no as-code vehicle)
+
+The chart provisions datasources/dashboards, NOT users; `access-control` files
+are roles, not identities. If a workload needs to authenticate against the
+Grafana API, the vehicle is a service-account token via API — no pattern
+recorded, owner: whoever needs it first. Do NOT invent a `users:` values
+block.
+
+### Gateway wiring (pointer, not duplicated)
+
+External URL = Gateway `HTTPRoute` backend + `grafana.ini` server `domain` / `root_url` (helm-release.yaml:716+); route mechanics per
+[httproute.md](httproute.md).

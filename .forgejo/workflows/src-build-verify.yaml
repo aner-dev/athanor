@@ -16,9 +16,10 @@ on:
       - "src/portfolio-site/**"
   workflow_dispatch: {}
 
-# Least privilege: read-only; this job verifies, never publishes.
-permissions:
-  contents: read
+# No `permissions:` block on purpose: Forgejo never implemented the
+# GitHub-style key — any workflow carrying one shows a "permissions field …
+# not supported in Forgejo and will be ignored" caveat on every run. This job
+# verifies, never publishes.
 
 # Same sentinel as pr-gate.yaml: `uses:` actions run `node`, a mise shim, and
 # the action post steps run with the workspace populated but outside any step
@@ -56,7 +57,7 @@ jobs:
         run: |
           export ATHANOR_CI_GATE=1
           mise trust
-          mise install --locked github:mgoltzsche/podman-static zola aqua:static-web-server/static-web-server github:containers/conmon-rs github:containers/netavark github:containers/aardvark-dns
+          mise install --locked github:mgoltzsche/podman-static zola oras github:containers/conmon-rs github:containers/netavark github:containers/aardvark-dns
 
       # Fast content check: the site must render before we pay for layers.
       # zola 0.23.6 matches the Containerfile build stage (parity doctrine).
@@ -95,16 +96,19 @@ jobs:
         run: |
           export ATHANOR_CI_GATE=1
           STATIC_PODMAN="$(mise where github:mgoltzsche/podman-static@5.5.2)/usr/local/bin/podman"
-          # run-396 verdict: subuid entries make podman DEMAND newuidmap
-          # (absent from bundle/PATH) — subuid path dead AND harmful (every
-          # podman call hard-fails). REVERTED, no replacement: the import
-          # pivot below unpacks only root-owned files (single-UID map OK).
-          # run-394 verdict: pull unpacks a 1000-owned layer (s-s base) —
-          # single-UID map cannot lchown(1000). PIVOT: no foreign pull —
-          # mise-provided s-s binary (aqua 2.44.1 == Containerfile digest,
-          # verified by workstation inspect, zero drift) + site tarball →
-          # `podman import` (unpack of root-owned files only, no mounts,
-          # no container creation, no runtime validation surface).
+          # fix-ci-image-save-extract (run-439/442 verdicts 2026-10-30):
+          # vfs unpack CANNOT lchown foreign-owned layers and NO knob covers
+          # it ([storage.options] in containers.conf is silently ignored;
+          # dedicated storage.conf IS read but vfs unpack still hard-fails).
+          # New constraint mapped: the job NEVER unpacks foreign layers.
+          # `oras manifest/blob fetch` copies blobs WITHOUT unpacking (no
+          # chown); plain tar + `chown -R 0:0` on the job fs (real root)
+          # yields the root-owned tarball that `podman import` accepts
+          # (proven-green 410/419). Single source of truth stays the pinned
+          # upstream digest — no second binary flavor, no toolchain fight.
+          UPSTREAM="ghcr.io/static-web-server/static-web-server:2@sha256:94618e3d17802265a21926217e6f9e7832b311b6fbf5933684001739fafed06a"
+          printf '[engine]\nhelper_binaries_dir=["%s"]\nconmon_path=["%s/conmon"]\n' "$HELPER_DIR" "$HELPER_DIR" > /tmp/containers-ci.conf
+          UPSTREAM_REPO="${UPSTREAM%%@*}"
           STATIC_ROOT="$(mise where github:mgoltzsche/podman-static@5.5.2)/usr/local/bin"
           # run-389 verdict: `create` also validates the OCI runtime binary
           # (never executes it) — restore crun+runc symlinks (jobs run as root).
@@ -120,20 +124,30 @@ jobs:
           ln -sf "$(mise where github:containers/aardvark-dns@2.1.0)/aardvark-dns" "${HELPER_DIR}/aardvark-dns"
           printf '[engine]\nhelper_binaries_dir=["%s"]\nconmon_path=["%s/conmon"]\n' "$HELPER_DIR" "$HELPER_DIR" > /tmp/containers-ci.conf
           export CONTAINERS_CONF=/tmp/containers-ci.conf
-          # run-403 verdict: `podman import` ALSO reads policy (any store
-          # write does) — and it has no --signature-policy flag path we
-          # use, so write the permissive policy to a DEFAULT lookup path.
+          # run-403 verdict: any store write reads policy — write the
+          # permissive policy to a DEFAULT lookup path (pull/import/commit
+          # all read it; none of them takes a --signature-policy flag here).
           mkdir -p /etc/containers
           printf '{"default":[{"type":"insecureAcceptAnything"}]}' > /etc/containers/policy.json
           printf '{"default":[{"type":"insecureAcceptAnything"}]}' > /tmp/policy-ci.json
-          # Assemble the rootfs tarball: s-s binary (mise, root-owned) +
-          # built site. `podman import` unpacks root-owned files only —
-          # single-UID map suffices; no pull, no foreign ownership.
-          IMGROOT=/tmp/imgroot && rm -rf "$IMGROOT" && mkdir -p "$IMGROOT/public"
-          SWS_BIN="$(find "$(mise where aqua:static-web-server/static-web-server@2.44.1)" -name static-web-server -type f | head -n 1)"
-          cp "$SWS_BIN" "$IMGROOT/static-web-server" && chmod 755 "$IMGROOT/static-web-server"
-          cp -a /tmp/zola-public/. "$IMGROOT/public/"
-          tar -C "$IMGROOT" -cf /tmp/rootfs.tar .
+          # Assemble: fetch blobs (no unpack) → extract → own → site →
+          # tarball → import with the deployment contract (USER/ENV/EXPOSE
+          # + ENTRYPOINT — the deployment sets runAsNonRoot 65532 and no
+          # SERVER_PORT env). Only layer tarballs unpack (config JSON fails
+          # the tar -t gate and is skipped); fail-closed on any real error.
+          rm -rf /tmp/uproot /tmp/imgroot && mkdir -p /tmp/uproot /tmp/imgroot/public
+          MANIFEST_JSON="$(mise exec -- oras manifest fetch --platform linux/amd64 "$UPSTREAM")"
+          i=0
+          for digest in $(echo "$MANIFEST_JSON" | grep -o '"digest": *"sha256:[0-9a-f]*"' | grep -o 'sha256:[0-9a-f]*'); do
+            i=$((i+1))
+            mise exec -- oras blob fetch --output "/tmp/uproot/$i.tar" "$UPSTREAM_REPO@$digest"
+          done
+          for t in /tmp/uproot/*.tar; do
+            if tar -tf "$t" >/dev/null 2>&1; then tar -xf "$t" -C /tmp/imgroot; fi
+          done
+          chown -R 0:0 /tmp/imgroot
+          cp -a /tmp/zola-public/. /tmp/imgroot/public/
+          tar -C /tmp/imgroot -cf /tmp/rootfs.tar .
           "$STATIC_PODMAN" --storage-driver vfs import \
             --change 'USER 65532:65532' --change 'ENV SERVER_PORT=8080' --change 'EXPOSE 8080' \
             --change 'ENTRYPOINT ["/static-web-server"]' \
@@ -177,7 +191,7 @@ jobs:
         run: |
           export ATHANOR_CI_GATE=1
           mise trust
-          mise install --locked github:mgoltzsche/podman-static zola aqua:static-web-server/static-web-server github:containers/conmon-rs github:containers/netavark github:containers/aardvark-dns aqua:sigstore/cosign aqua:aquasecurity/trivy
+          mise install --locked github:mgoltzsche/podman-static zola oras github:containers/conmon-rs github:containers/netavark github:containers/aardvark-dns aqua:sigstore/cosign aqua:aquasecurity/trivy aqua:google/go-containerregistry
 
       - name: zola build (content)
         run: |
@@ -196,18 +210,32 @@ jobs:
           ln -sf "$(mise where github:containers/conmon-rs@1.2.1)/conmonrs.amd64" "${HELPER_DIR}/conmon"
           ln -sf "$(mise where github:containers/netavark@2.1.0)/netavark" "${HELPER_DIR}/netavark"
           ln -sf "$(mise where github:containers/aardvark-dns@2.1.0)/aardvark-dns" "${HELPER_DIR}/aardvark-dns"
+          UPSTREAM="ghcr.io/static-web-server/static-web-server:2@sha256:94618e3d17802265a21926217e6f9e7832b311b6fbf5933684001739fafed06a"
           printf '[engine]\nhelper_binaries_dir=["%s"]\nconmon_path=["%s/conmon"]\n' "$HELPER_DIR" "$HELPER_DIR" > /tmp/containers-ci.conf
+          UPSTREAM_REPO="${UPSTREAM%%@*}"
           export CONTAINERS_CONF=/tmp/containers-ci.conf
           mkdir -p /etc/containers
           printf '{"default":[{"type":"insecureAcceptAnything"}]}' > /etc/containers/policy.json
           # Login FIRST (fail-closed): no push without registry auth.
           echo "${REGISTRY_TOKEN}" | "$STATIC_PODMAN" --storage-driver vfs login \
             --username "${REGISTRY_USER}" --password-stdin registry.athanor.local
-          IMGROOT=/tmp/imgroot && rm -rf "$IMGROOT" && mkdir -p "$IMGROOT/public"
-          SWS_BIN="$(find "$(mise where aqua:static-web-server/static-web-server@2.44.1)" -name static-web-server -type f | head -n 1)"
-          cp "$SWS_BIN" "$IMGROOT/static-web-server" && chmod 755 "$IMGROOT/static-web-server"
-          cp -a /tmp/zola-public/. "$IMGROOT/public/"
-          tar -C "$IMGROOT" -cf /tmp/rootfs.tar .
+          # Assemble (fix-ci-image-save-extract: oras fetch, never unpack
+          # foreign layers — see the build-verify job for the full why).
+          # Import bakes the deployment contract; upstream ENTRYPOINT is
+          # overridden explicitly (proven by the old human-built pod).
+          rm -rf /tmp/uproot /tmp/imgroot && mkdir -p /tmp/uproot /tmp/imgroot/public
+          MANIFEST_JSON="$(mise exec -- oras manifest fetch --platform linux/amd64 "$UPSTREAM")"
+          i=0
+          for digest in $(echo "$MANIFEST_JSON" | grep -o '"digest": *"sha256:[0-9a-f]*"' | grep -o 'sha256:[0-9a-f]*'); do
+            i=$((i+1))
+            mise exec -- oras blob fetch --output "/tmp/uproot/$i.tar" "$UPSTREAM_REPO@$digest"
+          done
+          for t in /tmp/uproot/*.tar; do
+            if tar -tf "$t" >/dev/null 2>&1; then tar -xf "$t" -C /tmp/imgroot; fi
+          done
+          chown -R 0:0 /tmp/imgroot
+          cp -a /tmp/zola-public/. /tmp/imgroot/public/
+          tar -C /tmp/imgroot -cf /tmp/rootfs.tar .
           IMG=registry.athanor.local/athanor/portfolio-site
           SHA=$(git rev-parse --short HEAD)
           "$STATIC_PODMAN" --storage-driver vfs import \
@@ -219,9 +247,15 @@ jobs:
           "$STATIC_PODMAN" --storage-driver vfs push --format oci "$IMG:latest"
 
       # T2 — cosign sign (SIGNAL trial). Signs the just-pushed tags with the
-      # org-scope key; a failure (missing secrets, flag drift, trust) NEVER
-      # blocks the push during trial. Promotion to hard-fail is a separate
-      # decision with trial evidence, not an edit to this flag in passing.
+      # repo-scope key (repo Settings → Actions secrets; org-scope does NOT
+      # reach user-owned repos — run-457 attempts 1-2 verdict); a failure
+      # (missing secrets, flag drift, trust) NEVER blocks the push during
+      # trial. Promotion to hard-fail is a separate decision with trial
+      # evidence, not an edit to this flag in passing.
+      # G5 — sign the explicit digest (resolved via crane, DOCKER_CONFIG
+      # keychain), not just tags: tags are mutable, the digest is the
+      # immutable artifact. The digest is stashed to /tmp/img.digest for
+      # the attest step (files persist across steps, env does not).
       - name: cosign sign (SIGNAL trial)
         continue-on-error: true
         run: |
@@ -230,17 +264,55 @@ jobs:
           SHA=$(git rev-parse --short HEAD)
           printf '%s' "${COSIGN_PRIVATE_KEY}" > /tmp/cosign.key
           chmod 600 /tmp/cosign.key
-          mise exec -- cosign sign --yes --key /tmp/cosign.key --tlog-upload=false "$IMG:$SHA"
+          # run-457 attempt-3 verdict: `podman login` writes podman's auth
+          # file, which cosign never reads — cosign needs docker-format auth.
+          # Neutral path via DOCKER_CONFIG (NOT ~/.docker — no Docker runs
+          # here; the format is docker by upstream constraint, the location
+          # is ours). Values never in git.
+          mkdir -p /tmp/ci-auth
+          printf '{"auths":{"%s":{"auth":"%s"}}}' "registry.athanor.local" "$(printf '%s:%s' "${REGISTRY_USER}" "${REGISTRY_TOKEN}" | base64 -w0)" > /tmp/ci-auth/config.json
+          chmod 600 /tmp/ci-auth/config.json
+          export DOCKER_CONFIG=/tmp/ci-auth
+          DIGEST=$(mise exec -- crane digest "$IMG:$SHA")
+          echo -n "$DIGEST" > /tmp/img.digest
+          mise exec -- cosign sign --yes --key /tmp/cosign.key --tlog-upload=false "$IMG@$DIGEST"
           mise exec -- cosign sign --yes --key /tmp/cosign.key --tlog-upload=false "$IMG:latest"
-          rm -f /tmp/cosign.key
+          rm -f /tmp/cosign.key /tmp/ci-auth/config.json
 
-      # T3 — trivy fs scan (SIGNAL trial). Scans the assembled rootfs
-      # (/tmp/imgroot survives across steps of this job). Placed after push
-      # on purpose: the assemble+push step above is proven-green and stays
-      # untouched during trial. Promotion to a pre-push GATE reorders this
-      # before the push commands — separate decision with trial evidence.
-      - name: trivy fs scan (SIGNAL trial)
+      # T3 — trivy image scan (SIGNAL trial). The committed :SHA image is
+      # saved to a docker-archive tarball (no daemon in the job) and scanned
+      # with --input. Placed after push during trial (assembling proven? no —
+      # fix-ci-image-assembly: the assembly itself is under trial, fail-closed
+      # either way). Promotion to a pre-push GATE reorders this before the
+      # push commands — separate decision with trial evidence.
+      # G4 — this step also emits + signs the SBOM (spdx-json predicate via
+      # cosign attest on the digest the sign step pinned). Same SIGNAL rule.
+      - name: trivy image scan + SBOM attest (SIGNAL trial)
         continue-on-error: true
         run: |
           export ATHANOR_CI_GATE=1
-          mise exec -- trivy fs --format table --exit-code 0 --scanners vuln /tmp/imgroot
+          IMG=registry.athanor.local/athanor/portfolio-site
+          SHA=$(git rev-parse --short HEAD)
+          STATIC_PODMAN="$(mise where github:mgoltzsche/podman-static@5.5.2)/usr/local/bin/podman"
+          # run-457 verdict: each step is a fresh shell — the assemble step's
+          # `export CONTAINERS_CONF` does not cross over (files persist, env
+          # does not). Without it podman searches default conmon paths →
+          # exit 125 `could not find a working conmon binary`.
+          export CONTAINERS_CONF=/tmp/containers-ci.conf
+          "$STATIC_PODMAN" --storage-driver vfs save "$IMG:$SHA" -o /tmp/img.tar
+          mise exec -- trivy image --format table --exit-code 0 --scanners vuln --input /tmp/img.tar
+          # G4 — signed SBOM attestation (SIGNAL trial, same fail-open rule).
+          # Fresh shell again: re-export DOCKER_CONFIG + rebuild the key and
+          # digest from persisted files (env does not cross steps). trivy
+          # doubles as SBOM generator (no new toolchain): spdx-json predicate
+          # attached to the SAME digest the sign step pinned.
+          DIGEST=$(cat /tmp/img.digest)
+          mise exec -- trivy image --format spdx-json --output /tmp/sbom.spdx.json --scanners vuln --input /tmp/img.tar
+          printf '%s' "${COSIGN_PRIVATE_KEY}" > /tmp/cosign.key
+          chmod 600 /tmp/cosign.key
+          mkdir -p /tmp/ci-auth
+          printf '{"auths":{"%s":{"auth":"%s"}}}' "registry.athanor.local" "$(printf '%s:%s' "${REGISTRY_USER}" "${REGISTRY_TOKEN}" | base64 -w0)" > /tmp/ci-auth/config.json
+          chmod 600 /tmp/ci-auth/config.json
+          export DOCKER_CONFIG=/tmp/ci-auth
+          mise exec -- cosign attest --yes --predicate /tmp/sbom.spdx.json --type spdxjson --key /tmp/cosign.key --tlog-upload=false "$IMG@$DIGEST"
+          rm -f /tmp/cosign.key /tmp/ci-auth/config.json

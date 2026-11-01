@@ -12,7 +12,7 @@ Single-node homelab k8s cluster. Search/edit/replace tooling is Rust-written rep
 
 Rust CLI replacements for Unix 70s tools (search/edit/replace): `rg` (grep), `fd` (find), `sd` (sed). Pinned via `mise.toml`; prefer `Edit` over `sed`/`sd`, reserve `sd` for scripts. See `docs/conventions/tooling-mise.md`.
 
-Human interactive shell is **zsh**: any command handed to the user must be zsh-safe. A bash-ism such as `read -p`/`read -rsp` fails with `-p: no coprocess` and leaves the variable EMPTY, so the real error surfaces two commands later (empty credential, nonexistent alias) and points at the wrong thing. Use `read -s "VAR?prompt: "` or command substitution; scripts declare their own shebang. And zsh does **not** word-split an unquoted `$VAR` (bash does): `for f in $LIST`, or `rg ... $FILES`, passes ONE argument — and with stderr suppressed the empty result reads as "no findings". Split explicitly (`$=VAR`, `xargs`, or `"$@"`), and never call a search clean without proving the searcher actually matches.
+Human interactive shell is **zsh**: any command handed to the user must be zsh-safe. A bash-ism such as `read -p`/`read -rsp` fails with `-p: no coprocess` and leaves the variable EMPTY, so the real error surfaces two commands later (empty credential, nonexistent alias) and points at the wrong thing. Use `read -s "VAR?prompt: "` or command substitution; scripts declare their own shebang. And zsh does **not** word-split an unquoted `$VAR` (bash does): `for f in $LIST`, or `rg ... $FILES`, passes ONE argument — and with stderr suppressed the empty result reads as "no findings". Split explicitly (`$=VAR`, `xargs`, or `"$@"`), and never call a search clean without proving the searcher actually matches. Handing multi-line shell to the human: heredoc/`<<EOF` blocks are banned (zsh paste hangs at the PS2 secondary prompt waiting for the terminator) — default to heredoc-free `printf '%s\n'` one-liners; see `.agents/skills/shell-paste-harness/SKILL.md` (handoff SSOT, referenced not copied).
 
 ## Repository Layout
 
@@ -38,6 +38,7 @@ Human interactive shell is **zsh**: any command handed to the user must be zsh-s
 - **Buckets:** 4-bucket taxonomy (`athanor-backups`, `athanor-vault`, `athanor-media`, `athanor-public`) (ADR-047).
 - **Paths:** Follow ADR-007 pathing convention for all IaC resources.
 - **Overlays:** `base/` is env-agnostic shape, `production/`/`staging/` hold env-only instantiating values. See `docs/conventions/kustomize-overlays.md` — read it before touching overlays.
+- **Vocabulary:** Canonical homelab terms live in `docs/conventions/ubiquitous-language.md` (procedure: `.agents/skills/homelab-vocabulary/SKILL.md`) — use the canonical term, never a forbidden alias.
 
 
 ## Operating Boundaries
@@ -56,6 +57,7 @@ Human interactive shell is **zsh**: any command handed to the user must be zsh-s
   base, or has authorized it for the session. Cleanup is part of it: a dry-run left with an unmerged
   index makes `git worktree remove` refuse, so clear the index with `git read-tree --reset -u HEAD`
   (plumbing, not `git reset --hard`) and never reach for `--force`. Follow-on slices stack parent-first (`wt switch --create <type>/<slug> --base=@` + `git rebase --onto main <old-parent> <child>`; parent merges to `main` before the child) — never nest a worktree inside another (hard rule, `branch-worktree-naming.md`).
+- **Markers:** if you set a branch marker/vars, clear it when the work finishes (`wt config state marker clear --branch <branch>`); never leave markers on branches you no longer own. Retire-time clears stay human (`worktree-workflow.md` step 12).
 - **Prove a slice before you cut it.** Dry-run the slice's cherry-picks against the **tip of
   `forgejo/main`** first. That is how a wrong slice order surfaces — a commit that edits a file only
   a later slice adds — for seconds instead of a failed cut, and it is the cheapest place to notice
@@ -82,10 +84,10 @@ Human interactive shell is **zsh**: any command handed to the user must be zsh-s
 - **ODD delegation is size-routed, not default.** Direct mode (no scouts): task touches ≤2 areas, or is recall/status/orientation, or the task file is <~20 lines. Full coordinator + parallel scouts only when: 3+ areas involved, unknown codebase region, or the task file explicitly mandates it. Orientation/recall questions NEVER spawn subagents — answer with `git log`, `git status`, and `git worktree list` (`git orient` alias).
 - **ODD tasks ship with delegation + committed base.** Every `odd/tasks/*.md` that mandates full delegation carries an explicit sub-agent delegation mandate (coordinator synthesizes, scouts explore). Hard gate: coordinator writes ZERO edits before parallel scouts return file:line evidence — scouts return evidence only, coordinator synthesizes. The task doc is the feature branch's first commit and reaches `main` with its PR; nothing is committed to `main` directly (see the mirror rule above). An uncommitted task still breaks Step 0.
 - **Skill/CLI currency in stale worktrees.** A worktree behind `forgejo/main` keeps retired skills, wrappers, and doctrine on disk with nothing warning you (precedent 2026-11-01: the `tea`→`gt` migration lived in main while a stale worktree still taught `tea`, and the session followed it). When `check-base-integrity.sh --all` reports the branch behind, verify tooling currency against main before executing repo tooling: `git ls-tree forgejo/main .agents/skills/` plus the S11 section of `git show forgejo/main:AGENTS.md`. Stale doctrine is not evidence. (Rebase note: main owns the `tea`→`gt` renames — keep main's hunks and this bullet.)
-- **Worktree closure: fresh session, PR before merge.** When a worktree reports ready, open a NEW session (never reuse the ODD execution session) for the review: PR readiness, gaps, plan compliance. Merge from a `tea` PR, not with local `wt merge`.
+- **Worktree closure: fresh session, PR before merge.** When a worktree reports ready, open a NEW session (never reuse the ODD execution session) for the review: PR readiness, gaps, plan compliance. Merge from a `gt` PR, not with local `wt merge`.
 - **Git integration gate:** no-upstream/private → rebase allowed; pushed/shared/`main` → merge only, never rewrite. See `docs/conventions/update-strategy.md` rule 4.
 - Before ANY branch rebase, merge, or force-push, declare "private" or "shared", show `git rev-parse @{u}` output as evidence, and cite the rule. No evidence → no operation.
-- **Remotes: forgejo is canonical.** Push branches and open `tea` PRs against `forgejo` only. `github`, `github-backup`, and `origin` (codeberg) are mirrors/backups — never push feature work to them, never open PRs against them. Destination ambiguity is resolved by this line: do not ask which remote, ask only for push authorization.
+- **Remotes: forgejo is canonical.** Push branches and open `gt` PRs against `forgejo` only. `github`, `github-backup`, and `origin` (codeberg) are mirrors/backups — never push feature work to them, never open PRs against them. Destination ambiguity is resolved by this line: do not ask which remote, ask only for push authorization.
 
 
 ## References
@@ -139,7 +141,8 @@ while wiring the observability contracts:
   baseline that records findings also fails on a **stale** entry, so a base that moves under a slice turns the
   gate red with `0 NEW, N stale`, and the stale entries are the slice's to remove.
 
-## Tea-forgejo access (S11)
-- En este repo `tea` bare cae a `codeberg`; el camino es `scripts/tea-forgejo.sh` (o `tea-forgejo`).
-- `tea logins status` no es un health check — usá `scripts/tea-forgejo.sh doctor`.
-- El login `athanor` se accede con `--login athanor` y `ssh_host: forgejo.athanor.local` (sin puerto).
+## Gt-forgejo access (S11)
+- En este repo el camino a Forgejo es `scripts/gt-forgejo.sh` (o `gt-forgejo`): inyecta `--host/--user/-R` donde el subcomando los declara.
+- `gt auth status` sin `--verify` no es un health check — usá `scripts/gt-forgejo.sh doctor`.
+- Nunca ejecutes `gt auth token` (imprime el token). `tea` está retirado, el CLI vigente es `gt`; ver `odd/tasks/gt-migration.md`.
+- La cuenta es `--user forgejo_admin` sobre `--host https://forgejo.athanor.local`.

@@ -9,6 +9,10 @@ metadata:
     # See docs/guides/namespace-label-contract.md §2.
     athanor.io/network-zone: "apps"
     athanor.io/gateway: external
+    # Internal CA trust (ADR-070, label-gated): trust-manager writes the
+    # athanor-homelab-root-ca-bundle secret here; the image trio consumes
+    # it via certSecretRef (fix-image-automation-trio).
+    trust.athanor.io/root-ca: "true"
     # --- Pod Security Standards Admission (PSS) ---
     pod-security.kubernetes.io/enforce: "restricted"
     pod-security.kubernetes.io/enforce-version: "latest"

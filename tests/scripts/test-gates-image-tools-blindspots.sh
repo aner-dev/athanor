@@ -50,25 +50,15 @@ snapshot() {
   printf '%s' "$d"
 }
 
-# expect_guard_fails <probe-name> <dir>
-#
-# Requires the guard to have RUN and to have named an assertion. Treating any
-# nonzero exit as "the guard failed" made this whole file vacuous when the guard
-# was absent: a missing script exits 127 and every probe reported `ok`.
-expect_guard_fails() {
-  PROBES=$((PROBES + 1))
-  local out rc
-  out="$( cd "$2" && bash tests/scripts/test-gates-image-tools.sh 2>&1 )" && rc=0 || rc=$?
-  if [[ "$rc" -eq 0 ]]; then
-    fail "$1: the guard PASSED with the defect re-introduced"
-  elif [[ "$rc" -eq 127 ]] || grep -q 'No such file or directory' <<<"$out"; then
-    fail "$1: the guard did not run (rc $rc), so this probe proves nothing"
-  elif ! grep -q '^FAIL' <<<"$out"; then
-    fail "$1: the guard failed without naming an assertion"
-  else
-    echo "ok $1"
-  fi
-}
+# Fixtures are built serially below (a snapshot costs ~0.5s); the guard then
+# runs in every fixture CONCURRENTLY and results print in probe order.
+# Same command as the old serial loop, only concurrent: the guard under test
+# is unchanged, each fixture is independent, and output buffering keeps the
+# `ok` contract ordered. Do not "optimize" this into per-assertion runs: the
+# full-suite-per-probe property is what keeps the probes self-maintaining when
+# assertions are added.
+declare -a PROBE_NAMES=() PROBE_DIRS=() PROBE_PIDS=()
+add_probe() { PROBE_NAMES+=("$1"); PROBE_DIRS+=("$2"); }
 
 # edit <file> <python-expression-pair>... — exact string replacement, so a probe
 # cannot silently stop applying if the file changes.
@@ -96,14 +86,14 @@ fi
 # --- 1. flag-first rg invocation ---------------------------------------------
 d="$(snapshot flag-first)"
 append "$d/scripts/check-namespaces.sh" "rg -l x apps/ >/dev/null 2>&1 || true"
-expect_guard_fails "flag-first rg is detected" "$d"
+add_probe "flag-first rg is detected" "$d"
 
 # --- 2. pattern-first rg invocation ------------------------------------------
 # The old assertion required the tool name to be followed by a flag, so
 # `rg 'pattern' dir` was invisible to it.
 d="$(snapshot pattern-first)"
 append "$d/scripts/check-namespaces.sh" "rg 'apiVersion' docs/ >/dev/null 2>&1 || true"
-expect_guard_fails "pattern-first rg is detected" "$d"
+add_probe "pattern-first rg is detected" "$d"
 
 # --- 3 + 4. a charts/ exclusion broken in each of the two ported checkers,
 # with the literal left behind in a comment (whole-line and trailing) ---------
@@ -112,7 +102,7 @@ for pair in "namespaces:scripts/check-namespaces.sh" "taxonomy:scripts/check-lab
   d="$(snapshot "charts-$name")"
   edit "$d/$f" "    -not -path '*/charts/*' \\" \
                "    # historical: -not -path '*/charts/*' (removed)"
-  expect_guard_fails "charts exclusion broken in check-$name (whole-line comment)" "$d"
+  add_probe "charts exclusion broken in check-$name (whole-line comment)" "$d"
 done
 
 # The trailing-comment variant is the one that stayed blind longest: stripping
@@ -121,18 +111,43 @@ d="$(snapshot charts-scrape-labels)"
 edit "$d/scripts/check-scrape-labels.sh" \
      "--exclude-dir=charts --exclude-dir=templates)" \
      "--exclude-dir=templates)  # was: --exclude-dir=charts"
-expect_guard_fails "charts exclusion broken in check-scrape-labels (trailing comment)" "$d"
+add_probe "charts exclusion broken in check-scrape-labels (trailing comment)" "$d"
 
 # --- 5. the secret/credential/key exclusions deleted -------------------------
 d="$(snapshot no-secret)"
 edit "$d/scripts/check-namespaces.sh" \
      "    -not -path '*secret*' -not -path '*credential*' -not -path '*key*' \\" ""
-expect_guard_fails "secret/credential/key exclusions deleted" "$d"
+add_probe "secret/credential/key exclusions deleted" "$d"
 
 # --- 6. a new directory pattern in .ignore ----------------------------------
 d="$(snapshot ignore-drift)"
 append "$d/.ignore" "**/generated/"
-expect_guard_fails "a new .ignore pattern is noticed" "$d"
+add_probe "a new .ignore pattern is noticed" "$d"
+
+# --- run the guard in all fixtures concurrently, report in order ----------
+for i in "${!PROBE_DIRS[@]}"; do
+  ( cd "${PROBE_DIRS[$i]}" && bash tests/scripts/test-gates-image-tools.sh ) >"$W/out-$i.log" 2>&1 &
+  PROBE_PIDS+=($!)
+done
+PROBE_STATUS=()
+for pid in "${PROBE_PIDS[@]}"; do
+  wait "$pid"; PROBE_STATUS+=($?)
+done
+for i in "${!PROBE_NAMES[@]}"; do
+  PROBES=$((PROBES + 1))
+  # Same strictness as the old serial expect_guard_fails, applied to the
+  # buffered log: the guard must have RUN (rc 127 / missing script is not a
+  # pass) and must have NAMED an assertion (^FAIL), not merely exited nonzero.
+  if [[ "${PROBE_STATUS[$i]}" -eq 0 ]]; then
+    fail "${PROBE_NAMES[$i]}: the guard PASSED with the defect re-introduced"
+  elif [[ "${PROBE_STATUS[$i]}" -eq 127 ]] || grep -q 'No such file or directory' "$W/out-$i.log"; then
+    fail "${PROBE_NAMES[$i]}: the guard did not run (rc ${PROBE_STATUS[$i]}), so this probe proves nothing"
+  elif ! grep -q '^FAIL' "$W/out-$i.log"; then
+    fail "${PROBE_NAMES[$i]}: the guard failed without naming an assertion"
+  else
+    echo "ok ${PROBE_NAMES[$i]}"
+  fi
+done
 
 if [[ "$FAILS" -eq 0 ]]; then
   echo "test-gates-image-tools-blindspots: PASS ($PROBES probes, guard failed on every one)"

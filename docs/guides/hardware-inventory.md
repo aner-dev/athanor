@@ -23,6 +23,10 @@ Verified from the running kernel on 2026-10-07. User-reported values are marked 
 
 > Note: `sda`–`sdf` VIRTUAL-DISK entries visible via `lsblk` in some shells are virtual/test devices, not physical host disks. The physical disk is `nvme0n1`.
 
+## Cluster consoles (bookmarks, internal-only)
+
+- vmui (stored-data queries, Explore, top/active queries): https://vmui.athanor.local — internal gateway, see ADR-105.
+
 ## Client endpoints (alerting plane)
 
 | Item | Value | Source |

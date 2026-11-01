@@ -5,3 +5,4 @@ resources:
   - ./cnp.yaml
   - ./cnp-cloudflared.yaml
   - ./route-external.yaml
+  - ./route-internal.yaml

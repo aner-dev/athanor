@@ -1,0 +1,15 @@
+# gt account -> granted scopes, measured read-only (see header).
+# Format: "<account>: <scope> <scope> ...". Listed = granted (measured date in
+# comment). Unlisted = NOT granted (fail closed). Write scopes are unprobed
+# (probing a write mutates) unless noted; to record one, verify with a real
+# operation once, then add it here with date. NEVER token values in this file.
+#
+# Legend: R = read probe via scripts/gt-forgejo.sh api (GET, safe).
+#   /user = read:user | /repos/<o>/<r> = read:repository | .../labels = read:issue
+#   package list --owner athanor = read:package (fail-fast explícito).
+#
+# Measured 2026-10-30 (R on issue/pr/labels/release/api/package + pr checks):
+forgejo_admin: read:user read:repository read:issue read:package write:repository
+# write:repository proven 2026-10-29 by a real operation (Forgejo PR #200,
+# created via tea wrapper; gt shares the token scope model on the same instance).
+# Other writes ? unprobed until proven by a real gt operation and recorded here.

@@ -20,8 +20,10 @@ without userxattr (runs 375/379), chroot `setgroups EPERM` (run 370), crun
 proc-mount EPERM (run 385), single-UID map with no `newuidmap` (run 403).
 Neither runtime (crun/runc) nor isolation (chroot/rootless) nor static-podman
 5.5.2 escapes it. So CI does **not** build: it assembles (native static build
-+ `podman import` of a root-owned rootfs tarball). The `Containerfile` stays
-the local-build contract — see the CI/local split below.
++ oras-fetch/extract/chown/`podman import` of the pinned upstream image —
+the pull/create/commit pivot died 2026-10-30: vfs cannot unpack foreign
+layers, runs 439/442). The
+`Containerfile` stays the local-build contract — see the CI/local split below.
 
 ## Normative rules
 
@@ -55,9 +57,15 @@ the local-build contract — see the CI/local split below.
   automation) or ride CI (merge to main). Version releases, when needed, are
   tags cut BY CI from git tags — never hand-pushed.
 - **MUST:** CI assembly (never `podman build` in jobs): app-native static
-  build → rootfs tarball (app files + server binary, root-owned) →
-  `podman import` with `--change` flags (`USER`, `ENTRYPOINT`, `ENV`, `EXPOSE`)
-  → tag SHA+`latest` → push. Build secrets: none — the reference app
+  build + `oras manifest/blob fetch` of the PINNED upstream runtime image
+  (== `Containerfile` stage digest, single source of truth — fetch copies
+  blobs WITHOUT unpacking, so foreign ownership never touches the sandbox)
+  + extract + `chown -R 0:0` on the job fs + site overlay + `podman import`
+  with `--change` flags (`USER`, `ENTRYPOINT`, `ENV`, `EXPOSE`) → tag
+  SHA+`latest` → push. WHY no pull/unpack: vfs cannot lchown foreign layers
+  and no knob covers it (runs 439/442); WHY no bare pull+tag: upstream runs
+  root:80, the deployment contract (USER 65532 + `SERVER_PORT`) MUST be
+  baked. Import of root-owned files is the proven primitive (410/419). Build secrets: none — the reference app
   (portfolio/zola) needs no secrets at build time, so nothing is passed and
   nothing leaks into layers. An app that DOES need build secrets MUST use
   `--secret` mounts (never ENV) and say so in its onboarding step.
@@ -65,9 +73,9 @@ the local-build contract — see the CI/local split below.
   missing `REGISTRY_USER`/`TOKEN` (org-scope Actions secrets) fails the job
   before any push, so a broken build provably leaves the registry untouched.
 - **MUST:** the app `Containerfile` keeps digest-pinned stages for LOCAL
-  builds, plus a CI PARITY comment binding the imported server binary
-  (mise pin, e.g. `s-s@2.44.1`) to the stage digest — bump both sides together
-  (precedent: portfolio-site `Containerfile`).
+  builds, plus a CI PARITY comment binding the workflow UPSTREAM to the
+  stage digest — bump both sides together (precedent: portfolio-site
+  `Containerfile`). Touching that comment fires merge-push: the proving run.
 - **MUST:** workflow split by event — verify job runs on PRs only
   (`if: github.event_name != 'push'`), merge-push job runs on `push: main`
   only (`if: == push`), both path-filtered to `src/<app>/**`. NEVER let the
@@ -86,7 +94,11 @@ the local-build contract — see the CI/local split below.
    file in the app `kustomization.yaml`. The consumer MUST declare
    `imagePullSecrets` (precedent: `helm-release.yaml:94-95`
    `defaultPodOptions.imagePullSecrets: [portfolio-site-secrets]`) — without
-   it the pod cannot pull from the private registry.
+   it the pod cannot pull from the private registry. Trust (no CA handling):
+   label the app namespace `trust.athanor.io/root-ca: "true"` and keep the
+   trio's `certSecretRef: athanor-homelab-root-ca-bundle` line — trust-manager
+   (ADR-070) delivers and rotates the CA secret; never hand-copy CA material
+   into an app namespace.
 3. Extend the workflow: `src/<app>/**` in both path filters; mirror the
    assembly steps with the app's native build.
 4. Confirm `REGISTRY_USER`/`TOKEN` resolve (job fails closed at login if not).
@@ -102,13 +114,14 @@ plain-HTTP registries, and one build path. None of that holds here
 each answer is the response the auditor must be able to give from this doc.
 
 - **Build command:** CI runs NO container build — native static build +
-  `podman import` of a root-owned rootfs tarball (WHY: four verified walls).
+  oras-fetch/extract/chown/import of the pinned upstream image (WHY: four
+  verified walls for build, one for import, two for unpack).
   Local/reproducible builds use `podman build` on the app `Containerfile`.
   Choice reason: `podman build` is impossible in job sandboxes on this node;
   assembly is the proven-green primitive (runs 381-385).
 - **Digest pinning / reproducibility:** `Containerfile` stages are
-digest-pinned; the CI PARITY comment binds the imported server binary
-(mise pin) to the stage digest — bump both sides together. Same commit +
+digest-pinned; the CI PARITY comment binds the workflow UPSTREAM to the
+stage digest — bump both sides together. Same commit +
   same pins = same digest (overwrite, idempotent).
 - **Multi-stage / minimal final:** yes — build stage (zola) discarded, final
   stage is the static server on a minimal base, `USER 65532:65532`.
@@ -182,7 +195,7 @@ digest-pinned; the CI PARITY comment binds the imported server binary
   first (re-list runs before assuming the workflow broke).
 - **`tea`/`fj-ex` cannot list org-level action secrets** (verified tool gap):
   an empty repo-level `actions secrets list` means check the UI scope, not
-  that secrets are missing (doctrine now in `forgejo-registry` + `tea-core`
+  that secrets are missing (doctrine now in `forgejo-registry` + `gt-core`
   skills — the 2026-10-30 lesson).
 
 ## Push-failure residue + retention proposal (T5)

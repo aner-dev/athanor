@@ -79,10 +79,10 @@ Start with [README](README.md), then [ADR-053](053-adr-lifecycle-standard.md) + 
 | [004](004-adding-longhorn-as-storage-provisioner.md) | Adding Longhorn as Storage Provisioner | Deprecated | Notes-only; decision lives in ADR-012/023 |
 | [006](006-hybrid-storage-approach.md) | Hybrid Secret Management Approach | Deprecated | Dual status + evaporated Vault context |
 | [012](012-longhorn-storage-bind-mount.md) | Longhorn Storage Bind Mount | Accepted | — |
-| [023](023-dedicated-longhorn-storage-class-for-postgresql-cnpg.md) | Dedicated Longhorn Class for CNPG | Superseded by ADR-103 | Partial — class governance in 103; performance rationale survives |
+| [023](023-dedicated-longhorn-storage-class-for-postgresql-cnpg.md) | Dedicated Longhorn Class for CNPG | Superseded by ADR-104 | Partial — class governance in 104; performance rationale survives |
 | [079](079-headscale-storage-sqlite-over-postgres.md) | Headscale Storage Strategy (SQLite over PostgreSQL) | Proposed | Closes ADR-064 storage gap; no CNPG for headscale |
 | [098](098-helm-managed-pvc-lifecycle-keep.md) | Helm-Managed PVC Lifecycle — `keep` Is Mandatory, Upgrades Prune | Proposed | Helm 4 prune-on-upgrade; keep audit + resource-set diff gate; see `docs/conventions/storage-pvc-lifecycle.md` |
-| [103](103-cnpg-class-governance-backup-ownership.md) | CNPG Class Governance + Backup Ownership Arbiter | Proposed | Partially supersedes ADR-023 (class governance + skip rule); Related-only to ADR-082; removes forgejo dead labels |
+| [104](104-cnpg-class-governance-backup-ownership.md) | CNPG Class Governance + Backup Ownership Arbiter | Proposed | Partially supersedes ADR-023 (class governance + skip rule); Related-only to ADR-082; removes forgejo dead labels |
 
 ## S3 / RustFS
 
@@ -132,6 +132,9 @@ Start with [README](README.md), then [ADR-053](053-adr-lifecycle-standard.md) + 
 | [094](094-observability-namespace-topology.md) | Observability Namespace Topology | Proposed | Supersedes ADR-024; three namespaces, one zone, PSS per namespace |
 | [071](071-alerts-notifications-pipeline-record.md) | Alerts-Notifications Pipeline Record (ntfy + Flux + VMA + Secrets) | Accepted (A) | ADR-029 companion; alerting-plane SOPS carve-out incl. `apps/observability/ntfy/**` |
 | [092](092-absence-semantics-and-deadman-switch.md) | Absence Semantics and the Dead-Man Switch | Proposed | `up == 0` is blind to a vanished target; watchdog + out-of-cluster witness |
+| [105](105-vmui-exposure-and-vmanomaly-deferral.md) | Expose Embedded vmui, Defer vmanomaly | Accepted | vmui route planned (follow-up slice); vmanomaly deferred with falsifiable triggers |
+| [106](106-vmui-lane-shape-refinement.md) | vmui CNP Lane Shape Refinement | Accepted | Refines 105§2 (related-only, no supersession): fromEntities ingress + 8428/8429 |
+| [107](107-vmagent-ui-internal.md) | Expose Embedded vmagent UI Internal-Only (CORE Rationale) | Accepted | Mirrors 105/106 for vmagent: vmagent.athanor.local + fromEntities ingress → 8429 |
 
 ## Registry / OCI
 
@@ -181,7 +184,7 @@ Related-only chains (explicitly non-superseding, both/all sides stay live):
 - `050 ↔ 083`: ADR-083 (node-local consumption via ClusterIP) **reaffirms** ADR-050 instead of superseding it — the LoadBalancer/VIP exposure model stays load-bearing, and 083 adds its host-netns corollary plus the hostNetwork-mode rejection. ADR-050 carries no back-link yet: residual debt of the same kind as `051 → 042` above.
 - `088 ↔ 095`: ADR-095 (adopt alias) **amends** ADR-088's generator vocabulary by adding `adopt:<OLD>` without superseding it — the payload contract's Decision stays authoritative and both records stay `Accepted`.
 - `062 §logs ↔ 096`: ADR-096 **partially supersedes** ADR-062 §logs only (Loki choice replaced by VictoriaLogs; Grafana half stays live). ADR-062 Context/Decision untouched per ADR-053 §3; both records stay `Proposed`.
-- `023 → 103`: ADR-103 **partially supersedes** ADR-023 (class-governance half: `longhorn-postgres` sole CNPG class + Velero skip rule; performance rationale survives). ADR-023 Context/Decision untouched per ADR-053 §3; 023 stays load-bearing history, 103 `Proposed`.
+- `023 → 104`: ADR-104 **partially supersedes** ADR-023 (class-governance half: `longhorn-postgres` sole CNPG class + Velero skip rule; performance rationale survives). ADR-023 Context/Decision untouched per ADR-053 §3; 023 stays load-bearing history, 104 `Proposed`.
 
 ## Deprecated records
 

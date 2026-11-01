@@ -1,0 +1,54 @@
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: vmui-http
+  namespace: victoriametrics
+spec:
+  parentRefs:
+    - name: internal-gateway
+      namespace: kube-system
+      sectionName: websecure
+
+  hostnames:
+    # vmui.athanor.local: dominant internal precedent is `<app>.athanor.local`
+    # (grafana, hubble, ntfy, forgejo, linkding, headplane, blocky);
+    # atuin.homelab.local is the outlier. Satisfies S1/ADR-105 `.athanor.local`.
+    - "vmui.athanor.local"
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      backendRefs:
+        # VMSingle Service created by the operator chart (instance
+        # athanor-metrics-db); :8428 is the vmui/API alias (targetPort 8429).
+        - name: vmsingle-athanor-metrics-db
+          port: 8428
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: vmagent-http
+  namespace: victoriametrics
+spec:
+  parentRefs:
+    - name: internal-gateway
+      namespace: kube-system
+      sectionName: websecure
+
+  hostnames:
+    # vmagent.athanor.local: dominant internal precedent is `<app>.athanor.local`
+    # (grafana, hubble, ntfy, forgejo, linkding, headplane, blocky, vmui);
+    # atuin.homelab.local is the outlier. User-confirmed 2026-10-31.
+    - "vmagent.athanor.local"
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      backendRefs:
+        # VMAgent Service created by the vm-operator (VMAgent/vmagent);
+        # svc :8429 → container :8429, no alias (live svc + pod spec
+        # 2026-10-31: containerPort 8429/http, probes :8429 /health).
+        - name: vmagent-vmagent
+          port: 8429

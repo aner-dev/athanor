@@ -12,6 +12,16 @@ spec:
     namespace: flux-system
   # No install/upgrade.crds keys: chart ships zero CRDs (Class 3,
   # verified via `helm template ... | rg "^kind:"` at 13.2.7).
+  # Upgrade waits (T6 live 2026-10-30, HR gen 9): the default 5m timeout
+  # is too short for RWO + first PVC bind + image pull on this node — the
+  # rollout converged minutes after the waiter gave up, leaving the
+  # release terminally Stalled on an otherwise green Deployment. 10m
+  # covers a cold pull + Longhorn provision; 3 remediation retries make a
+  # transient stall self-heal instead of wedging future upgrades.
+  upgrade:
+    timeout: 10m
+    remediation:
+      retries: 3
   values:
     replicas: 1
 
@@ -54,13 +64,14 @@ spec:
     # Longhorn group membership rides the PVC label (convention: author-the-
     # PVC path, Longhorn copies PVC labels onto the Volume). lookupVolumeName
     # stays at its default (true) so upgrades keep binding the same PV.
-    # Deployment + RWO single replica → Recreate (RollingUpdate surge would
-    # deadlock on the RWO attach). `rollingUpdate: null` is load-bearing:
-    # the chart renders strategy via toYaml with no rollingUpdate stanza,
-    # but the pre-merge release applied RollingUpdate — Flux upgrades via
-    # server-side apply, which retains the stale rollingUpdate field, and
-    # type=Recreate + rollingUpdate is rejected (T6 live: Stalled 2026-10-30).
-    # Explicit null is the SSA deletion directive.
+    # Deployment strategy — TWO-STEP SSA ownership maneuver (T6 live 2026-10-30):
+    # PR #219 (Recreate + null) failed: nobody owned `rollingUpdate` via SSA
+    # (API-defaulted, managedFields proof), and SSA null only deletes OWNED
+    # fields. PR #221 step 1 applied explicit RollingUpdate values, transfer-
+    # ring ownership to helm-controller (verified live). This commit (step 2)
+    # flips to Recreate; `rollingUpdate: null` now deletes an OWNED field.
+    # End state Recreate: RWO + 1 replica, RollingUpdate surge would deadlock
+    # on attach once the PVC binds.
     deploymentStrategy:
       type: Recreate
       rollingUpdate: null
@@ -73,6 +84,15 @@ spec:
         helm.sh/resource-policy: keep
       extraPvcLabels:
         recurring-job-group.longhorn.io/grafana: enabled
+
+    # initChownData OFF (T6 live 2026-10-30, HR gen 8): the chart's
+    # init-chown-data runs `chown -R 472:472` as root (needs CAP_CHOWN +
+    # runAsUser 0) and the grafana namespace enforces PSS restricted:latest
+    # (namespace.yaml) — ReplicaSet creation is rejected. Ownership is
+    # still correct without it: pod securityContext sets fsGroup 472, so
+    # kubelet chowns the fresh Longhorn volume on first mount.
+    initChownData:
+      enabled: false
 
     # VictoriaLogs log-exploration plugin (feat/victorialogs T5).
     # Install needs :443 world egress (grafana-cnp lane 3).

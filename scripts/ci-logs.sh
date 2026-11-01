@@ -2,7 +2,8 @@
 # ci-logs — fetch logs for a Forgejo Actions job (read-only).
 #
 # Primary: fj-ex (scrapes UI; covers the jobs endpoint where tea 404s — T1/L6).
-# Fallback (list-only): scripts/tea-forgejo.sh (view/logs 404 on jobs endpoint).
+# Fallback (list-only): scripts/gt-forgejo.sh api "repos/$REPO/actions/runs?limit=..."
+# (read-only runs list; gt run NOT usable — upstream gap gitea/cli#53).
 #
 # Usage:
 #   ./scripts/ci-logs.sh [--repo owner/repo] [--latest | --run-index INDEX]
@@ -72,7 +73,7 @@ fi
 if [ "$DRY_RUN" -eq 1 ]; then
   printf 'FORGEJO_URL=%s ' "$FORGEJO_URL"
   printf '%q ' "${logs_cmd[@]}"
-  printf '\n# fallback (list-only; jobs view/logs 404 — T1/L6): ./scripts/tea-forgejo.sh actions runs list --repo %q\n' "$REPO"
+  printf '\n# fallback (list-only; gt run unusable — gitea/cli#53): ./scripts/gt-forgejo.sh api "repos/%s/actions/runs?limit=20"\n' "$REPO"
   exit 0
 fi
 
@@ -84,6 +85,6 @@ fi
 
 if ! FORGEJO_URL="$FORGEJO_URL" "${logs_cmd[@]}"; then
   rc=$?
-  echo "ci-logs: fj-ex failed (rc=$rc); list-only fallback: ./scripts/tea-forgejo.sh actions runs list --repo $REPO" >&2
+  echo "ci-logs: fj-ex failed (rc=$rc); list-only fallback: ./scripts/gt-forgejo.sh api \"repos/$REPO/actions/runs?limit=20\"" >&2
   exit "$rc"
 fi

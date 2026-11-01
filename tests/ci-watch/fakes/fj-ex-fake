@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# fake fj-ex for ci-watch tests (read-only, offline).
+# Records argv to $FJ_LOG. Never triggers, reruns, or mutates.
+set -euo pipefail
+LOG="${FJ_LOG:-/dev/null}"
+printf '%s\n' "fj-ex-fake argv: $*" >>"$LOG"
+if printf '%s' "$*" | grep -q 'actions jobs'; then
+  printf '%s\n' 'JOB   STATUS    CONCLUSION'
+  printf '%s\n' 'gate  completed success'
+  exit 0
+fi
+if printf '%s' "$*" | grep -q 'actions runs'; then
+  printf '%s\n' 'RUN  STATUS     CONCLUSION'
+  printf '%s\n' '482  completed  success'
+  exit 0
+fi
+echo "fj-ex-fake: unexpected argv: $*" >&2
+exit 1

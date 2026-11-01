@@ -147,9 +147,19 @@ digest-pinned; the CI PARITY comment binds the imported server binary
   the host store (ADR-070 records the host trusts it, so kubelet pulls
   verify); the runner image bakes it (`ci-runner-images.md`); workstations
   use the system bundle. `--tls-verify=false` stays NEVER (this doc).
-- **oras:** recorded, not omitted — `oras` 1.3.4 is a repo tool (`mise.toml`)
-  for inspection (`manifest fetch`, `discover`) and for attaching SBOMs/
-  signatures once T2/T3 produce them. Diagnostic-first until then.
+- **oras + crane (procedural ladder, T6):** `crane` ships in the
+  `aqua:google/go-containerregistry` pin (no separate pin; `crane ls/digest/copy`
+  for discovery) — `migration-runbook` already uses it. `oras` 1.3.4 is the
+  manifest-level tool (`manifest fetch`, `discover`) and, post-T2/T3, the way to
+  attach SBOMs/signatures. `regctl` 0.11.2 is the tie-break third opinion.
+  Agent recipes: `forgejo-registry` skill (§Registry-inspection ladder +
+  `references/push-pull.md`). Verify commands (`cosign verify`, `trivy image`)
+  stay trial-gated until T2/T3 go green.
+- **nerdctl (explicitly NOT adopted, T6):** no job for it — CI has no container
+  runtime (assembly, not builds), local builds are `podman build`, k3d runs on
+  the podman provider, and inspection is covered by crane/oras/regctl. A third
+  runtime CLI would violate the one-CLI-per-job rule for zero new capability.
+  Revisit only with a demonstrated containerd-native gap none of the above fills.
 - **Flux wiring:** Image Automation watches `latest`, pins tag+digest via
   Setters into `apps/<app>/base`; Flux syncs the pin. No manual manifest
   edits after onboarding.

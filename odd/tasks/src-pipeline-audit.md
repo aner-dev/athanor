@@ -120,6 +120,12 @@ Si el worker no puede responder estas preguntas con la documentación, el filtro
 - [ ] T5 — Push-falla + GC: investigar qué deja un push parcial, documentar el comportamiento
   real + proponer política de GC/retención con dueño (S1 push-falla). Implementar solo con
   orden explícita. Route: inline (research + docs). Commit: _pending_ (en progreso).
+- [x] T6 — Estandarización procedural oras/crane + no-adopción nerdctl (extiende S1 oras).
+  Route: inline (docs + comments, un solo comportamiento). Ladder crane/oras/regctl en el
+  skill `forgejo-registry` + recetas en `references/push-pull.md`; `crane` documentado como
+  parte del bundle `go-containerregistry` (ya pineado, sin pin propio); `nerdctl`
+  explícitamente no adoptado (sin caso de uso: sin runtime en CI, podman local, k3d sobre
+  podman). Commit: slice T6 (sujeto `docs(src-pipeline): T6 oras/crane ladder`; SHA en log).
 
 ## Log
 
@@ -168,3 +174,13 @@ Recomendación: (2) privada+password como Actions secrets org-scope para desbloq
   `athanor`/`actions`) — los org-secrets solo llegan a repos DE esa org, así que
   en este repo `COSIGN_PRIVATE_KEY` resuelve VACÍO → key de 0 bytes → PEM inválido.
   Fix: crear ambos secrets a nivel REPO (repo Settings → Actions secrets), no org.
+- L5 — Repo-secrets + recovery + `tea`→`gt` (2026-11-01, sesión audit): `gt secret list`
+  confirmó `COSIGN_PRIVATE_KEY`/`COSIGN_PASSWORD` a scope ORG `athanor` (2026-10-30) y
+  repo `forgejo_admin/athanor` VACÍO → L4 seguía vigente; el operador los creó a nivel
+  repo 13:09 UTC (verificado por nombre vía `gt`, valores nunca tocados). Rama: el worktree
+  estaba en cadena stale sin ancestro común con el remoto (mismos mensajes, SHAs distintos,
+  firma ausente local); recovery opción A ejecutada por el operador:
+  `reset --hard forgejo/feat/src-pipeline-audit` + cherry-pick del commit L4
+  (`95e61358`→`ef0174cc`), diff de árboles vacío. `tea` retirado en main (gt-migration,
+  `gt` 0.2.0 vigente; `gt run/logs` 404ean por `gitea/cli#53` → `fj-ex` retenido para
+  Actions); este worktree enseñaba doctrina stale — precedente para T8.

@@ -83,6 +83,7 @@ Start with [README](README.md), then [ADR-053](053-adr-lifecycle-standard.md) + 
 | [079](079-headscale-storage-sqlite-over-postgres.md) | Headscale Storage Strategy (SQLite over PostgreSQL) | Proposed | Closes ADR-064 storage gap; no CNPG for headscale |
 | [098](098-helm-managed-pvc-lifecycle-keep.md) | Helm-Managed PVC Lifecycle — `keep` Is Mandatory, Upgrades Prune | Proposed | Helm 4 prune-on-upgrade; keep audit + resource-set diff gate; see `docs/conventions/storage-pvc-lifecycle.md` |
 | [104](104-cnpg-class-governance-backup-ownership.md) | CNPG Class Governance + Backup Ownership Arbiter | Proposed | Partially supersedes ADR-023 (class governance + skip rule); Related-only to ADR-082; removes forgejo dead labels |
+| [108](108-snapshot-lanes-csi-vs-longhorn-scheduler.md) | Snapshot Lanes — CSI VolumeSnapshot for On-Demand, Longhorn RecurringJob for Scheduled Retention | Proposed | S4 decision: CSI lane for on-demand/portable, Longhorn scheduler for retention; relates to 082/104 |
 
 ## S3 / RustFS
 

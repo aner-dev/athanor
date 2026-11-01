@@ -175,7 +175,9 @@ WHEN table (which lane fires when):
 CNPG is EXCLUDED from Velero per-DB coverage: Q1 forces Barman and
 prohibits Velero per-DB or VolumeSnapshot as primary. Velero
 volumePolicies match on the single `longhorn-postgres` class name for the
-skip rule (class comment in `storage-classes.yaml`).
+skip rule (class comment in `storage-classes.yaml`). Snapshot lane split
+(on-demand CSI vs scheduled Longhorn retention) is ADR-108; this section
+states ownership only.
 
 Longhorn-S3 is ON-DEMAND ONLY as a primary offsite story (ADR-082: Longhorn
 `backupTarget` rejected as primary — no object backup, no filtering, no
@@ -192,8 +194,10 @@ Exactly two classes, defined in
   deleting the VS prunes S3 blocks (`deletionPolicy: Delete`).
 
 `longhorn-snapshot-vsc` does not exist. Any manifest citing it is drift
-(T4 repointed linkding `volume-snapshot.yaml` to `longhorn-snap`; the
-source PVC name was verified live and kept). Grep for the string before authoring any snapshot manifest.
+(linkding `volume-snapshot.yaml` is wired at
+`apps/linkding/base/kustomization.yaml:20` on `longhorn-snap`; it builds
+but stays inert until the ADR-108 `snapshot-controller` lands — a runtime
+gap, not a kustomize miss). Grep for the string before authoring any snapshot manifest.
 
 ### 5.5 Minimal-CNPG backup minimum
 
@@ -296,10 +300,14 @@ target so file-backup authors aim at the same place:
 - Mover: Kopia (`uploaderType: kopia`), node-agent on with real resources.
 - What goes in: Kubernetes objects + owned file PVCs. What stays out:
   CNPG data (Barman owns it, §5.3 exclusion).
-- Reference (as-built, known-broken until T2):
+- Reference (as-built, excluded from Flux until T5):
   `infrastructure/controllers/extended/storage/velero/base/helm-release.yaml`
-  (placeholder creds, unreachable `s3.athanor.home` BSL, CSI pin) and the
-  vendored `values-velero.yaml` (violates ADR-065, slated for deletion).
+  (chart `velero 7.1.0`: Kopia mover, canonical RustFS BSL, node-agent on
+  with resources, ESO `velero-backup` creds; no vendored values file) gated by
+  the commented `./velero/production` line in
+  `infrastructure/controllers/extended/storage/kustomization.yaml:7-8`.
+  T5 = uncomment + verify (per-app `prefix`, plugin-vs-chart compat, live
+  BSL/backup proof), not a repair of the ADR-082 Context defects.
 
 ## 7. ntfy state: NONE
 

@@ -43,6 +43,12 @@ resource "cloudflare_dns_record" "portfolio" {
 # Cloudflare DNS). Neither record exists in CF today (verified 2026-11-01:
 # apex has NO record), so plan CREATES both — leave the imports in
 # production/main.tf commented unless a later read shows them live.
+# LIVE 2026-11-01 (tofu apply: 2 imported, 3 added, 0/0): apex id
+# `b80e41fc468fbc6e8aae948f447ec1ac`, www id `d4e20dd0794a795849ff07fbc11b8197`,
+# vpn id `207005cf25ced4c2fbcd0c99bf36aa11` (all CNAME → tunnel, proxied).
+# Edge verified same date: apex+www → CF anycast; curl -I https://athanor.fyi/
+# = 404 via tunnel (cf-ray EZE) — edge→tunnel path proven, catchall until
+# backend lands.
 resource "cloudflare_dns_record" "apex" {
   zone_id = var.cloudflare_zone_id
   name    = var.apex_hostname

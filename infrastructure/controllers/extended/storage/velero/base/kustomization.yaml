@@ -6,4 +6,8 @@ resources:
   - repository-helm.yaml
   - helm-release.yaml
   - security/
-  - schedules/
+  # NOTE: schedules/ lives in its own Flux layer (clusters/athanor/
+  # 03b-velero-schedules.yaml, dependsOn layer-03). A velero.io/v1 Schedule
+  # cannot dry-run in the same Kustomization that installs the chart
+  # owning those CRDs — that ordering deadlock stalled layer-03 + layer-04
+  # after #264.

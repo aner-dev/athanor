@@ -21,8 +21,8 @@ Split, don't duplicate: remove `schedules/` from `velero/base/kustomization.yaml
 
 | ID | Spec | Route | Risk | State |
 | ---- | ---- | ---- | ---- | ---- |
-| T1 | S3 | inline (3 files: base kustomization, new layer file, clusters kustomization) | **5** (delivery/environment) | pending — split Schedule to dependent layer; Flux owns ordering |
-| T2 | S4 | inline | none | pending — gates green (kustomize, kubeconform, adr, base-integrity, secrets-contract) |
+| T1 | S3 | inline (3 files: base kustomization, new layer file, clusters kustomization) | **5** (delivery/environment) | done — schedules split to `layer-03b-velero-schedules` (dependsOn layer-03); base tree has zero velero.io refs |
+| T2 | S4 | inline | none | done — kustomize 172/0, kubeconform 0 invalid, adr 7/7, base-integrity PASS, secrets-contract PASS; schedules dir builds standalone |
 | T3 | S2 | inline (live) | **1** (data) | pending — post-merge: layer-03 Ready, velero deploy + BSL Available, then T5 backup scratch ns + restore to new ns, verify marker, delete all |
 
 ## Log

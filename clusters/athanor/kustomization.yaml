@@ -7,5 +7,6 @@ resources:
   - 01-crds.yaml
   - 02-controllers-core.yaml
   - 03-controllers-extended.yaml
+  - 03b-velero-schedules.yaml
   - 04-configs.yaml
   - 05-applications.yaml

@@ -82,6 +82,15 @@ Doctrine: `docs/guides/professional-reference.md` (identity, solo-rol).
 - Recruiter-spam y scam: aplican los filtros de
   `linkedin-assisted-apply.md` antes de armar el pack.
 
+## Registro (tracker obligatorio)
+
+- **Cada submit humano = una fila el mismo día** en
+  `docs/guides/apply-tracker.md` (Tabla 1 applys, Tabla 2 networking).
+  IDs secuenciales (`A-NNN`, `N-NNN`). Fila inventada = dato corrupto.
+- Anotar la variante usada (`cv`, `msg`), `stage: applied`,
+  `response_type: none`. El resto lo actualiza el review semanal.
+- Personas con iniciales o rol, nunca nombre completo (boundary tracker).
+
 ## Apéndice — conocidos vs TO-FILL (el humano completa lo segundo)
 
 **Conocidos (ya en git, no re-debatir):** 20 años, AR, inglés B1/B2 hablado

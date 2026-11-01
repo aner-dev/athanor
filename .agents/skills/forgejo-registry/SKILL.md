@@ -93,6 +93,20 @@ digest (app-template precedent); `latest` is for humans.
   cannot fill — and note `fj-cli` token activity 2026-10-10 as the open
   question to resolve before unpinning.
 
+### Registry-inspection ladder (read-only; pick ONE per job)
+
+- **`crane`** (ships in the `aqua:google/go-containerregistry` pin — no separate
+  pin): discover/list/copy (`crane ls`, `crane digest`, `crane copy`). First
+  choice for tag discovery and digest reads.
+- **`oras`** (pinned): manifest-level inspection (`manifest fetch`, `discover`)
+  and, post-T2/T3, attaching SBOMs/signatures. Diagnostic-first until signing
+  produces artifacts to attach.
+- **`regctl`** (pinned): digest-level config reads when a second opinion on
+  crane/oras output is needed. Tie-break only, never the default.
+- **Verify (trial-gated):** `cosign verify` + `trivy image` against the registry
+  land in `references/push-pull.md` once T2/T3 go green; until then they are
+  SIGNAL-only in CI, not agent recipes.
+
 ## Procedures
 
 Load the reference for the task at hand; SKILL.md never carries full command

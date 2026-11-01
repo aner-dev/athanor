@@ -143,6 +143,30 @@ later. It retires by measurement, not by inertia: when
 new scope required, the next session re-evaluates — keep (b) with evidence,
 or retire it to path (a) only. The count lives in the broker plan's Log.
 
+## Persistent exception: renovate-bot (ODD renovate-bot-integration T1)
+
+Long-lived service credential for self-hosted Renovate (CronJob `renovate`,
+`platform=forgejo`). This is the only persistent exception to mint-use-DELETE:
+a service acts hourly, so per-session DELETE does not apply. Everything else
+in this document still holds (human ceremony, narrowest scopes, names-only,
+verify-by-effect, `gt auth token` forbidden).
+
+- Account: `renovate-bot` (non-admin, human-created). No admin identity.
+- Minimum scopes: `read:repository`, `write:repository`, `read:issue`,
+  `write:issue`, `read:user` (+ `read:package` only if changelog/registry
+  reads require it; prove before adding).
+- Restriction: `repositories: [forgejo_admin/athanor]` where the needed scopes
+  allow it. Status 2026-11-01: declared, NOT yet verified on server 15.0.5
+  for a non-admin account with `write:repository`+`write:issue` — verify by
+effect (restricted token lists the repo OK, is rejected outside) before
+  relying on it. Re-verification is mandatory after the Forgejo server 17
+  upgrade (ODD `forgejo-server-17`), then record date+server here plus a row
+  in the measured matrix above.
+- Rotation: 90d human ceremony (path (a)), `mise run bao:audit --live` green.
+  Payload lives at OpenBao `secret/k8s/renovate/renovate` via contract + ESO
+  (`refreshInterval: 1h`); see the `renovate/renovate` contract proposal
+  (human-applied, `mise run bao:converge`).
+
 ## Prohibited
 
 - A permanent god-mode token for agents.

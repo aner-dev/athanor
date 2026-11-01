@@ -2,7 +2,7 @@
 
 Objective: subir el server Forgejo 15.0.5-rootless → 17.x y refinar el `gt` harness contra el server nuevo, en un ODD separado del Renovate (blast radius stateful distinto).
 
-Problem: chart OCI ya en `17.1.5` (`apps/forgejo/base/repository-oci.yaml`) pero `image.tag` sigue en `15.0.5-rootless` (`apps/forgejo/base/helm-release.yaml:81`). Chart y server divergen; la matriz `gt-check-scopes` está medida contra server 15 y varias writes sin probar. Precedentes: #250 (postrender label, chart 17.3.2 mencionado vs ref 17.1.5 — drift a reconciliar), #254 (permissions muertos que Forgejo 17 advierte), T5 forgejo-17 cerrada con claims de permisos superseded.
+Problem (RECONCILIADO T0 2026-11-01): el premise original (chart 17.1.5 + image 15.0.5-rootless) está stale. Vivo: chart `17.3.2` (`repository-oci.yaml:10`) + `image.tag "17.0.1-rootless"` (`helm-release.yaml:81`) — bump hecho por `forgejo-17-upgrade.md:88-90` el 2026-10-31, live `17.0.1+gitea-1.22.0` (`doctor`). No hay segundo bump; queda verificar + auditar breaking + re-probar harness. La matriz `gt-check-scopes` sigue medida contra server 15 y varias writes sin probar. Precedentes: #250 (postrender label, reconciliado en 17.3.2), #254 (permissions removidos en b9b4d1cc; Forgejo 16/17 solo warnea), T5 forgejo-17 cerrada con claims de permisos superseded.
 
 Why: T1 del ODD `renovate-bot-integration` ("repo-restriction a verificar en server 15.0.5") se re-verifica contra el server nuevo; sin este ODD esa verificación quedaría huérfana. Además el harness `gt` (skills + `gt-forgejo.sh` + `gt-check-scopes.manifest`) debe re-medirse contra API v17.
 
@@ -35,8 +35,8 @@ Route declaration: coordinator planea (decisiones de producto y secuenciación s
 
 ## Tasks
 
-- [ ] T0 — Explore acotado (delegado, read-only): diff values chart 15→17 (`helm show values` ambas versiones), changelog upstream con breaking changes, reconciliar drift 17.1.5 vs mención 17.3.2, matriz de scopes/endpoints a re-probar en 17, estado S3 `gitea/cli#53`. Evidencia `file:line`, sin writes. Route: delegated-direct (mapping trigger: 4+ áreas).
-- [ ] T1 — Bump server 15.0.5 → 17.x: `image.tag` + values requeridos por schema 17.x, backup previo, ventana de bajo tráfico, smoke post-merge. Alto riesgo → commit aislado.
+- [x] T0 — Explore acotado (delegado, read-only): COMPLETO 2026-11-01, 3 scouts. Hallazgo clave: bump ya hecho en `forgejo-17-upgrade.md` (chart 17.3.2 + image 17.0.1-rootless vivo); doc original stale. Breaking 15→17: REVERSE_PROXY_TRUSTED_PROXIES, mirror SSRF, EXIF, hooks centralizados, permissions warn, /-links, durations estrictas, webhook action-run→workflow-run, JWT unificado. S3 `gitea/cli#53` UNVERIFIED (auth wall + Exa 429). Route: delegated-direct (mapping trigger: 4+ áreas).
+- [ ] T1 — RE-SCOPED (bump ya hecho): verificar server 17 vivo (`doctor` verde + `/api/v1/version` 17.x), reconciliar drift del doc (17.1.5/15.0.5 → 17.3.2/17.0.1-rootless), auditar breaking aplicables (REVERSE_PROXY, durations, JWT, webhooks) contra `helm-release.yaml`, smoke post-merge. Alto riesgo → commit aislado solo si hay cambio real; si solo doc, commit docs.
 - [ ] T2 — Harness refine: re-probe matriz contra server 17, actualizar `gt-core`/`gt-pr-workflow`/`gt-forgejo.sh` donde cambie la API, refrescar registry de skills.
 - [ ] T3 — Skill de ceremonia de tokens (nueva, `forgejo-token-ceremony` o extensión donde corresponda sin duplicar): Activation (mintear/rotar PAT de bot persistente), Hard Rules (humano mintea, agente plomero, nunca imprimir/persistir), Decision Gates (path (a) vs (b) por matriz de scopes), Execution Steps (coreografía ordenada 1–7 con gates: check-scopes → ceremonia humana → converge → ESO Ready → verify-by-effect → audit → anotar), Output Contract, References. Budget 180–450 tokens + `assets/` para plantillas + `references/` para rationale. Norma: `skill-creator` + `skill-style-guide.md`.
 
@@ -44,11 +44,13 @@ Route declaration: coordinator planea (decisiones de producto y secuenciación s
 
 - L1 (2026-11-01, sesión renovate): el usuario pide ODD paralelo para "update de forgejo server 15 → 17 & refine gt-harness" si hay info suficiente, y que el coordinador decida si planear directo o producir un prompt para que un agente planee. Decisión del coordinador: planear directo (las decisiones de producto y secuenciación son del parent; delegar el planeamiento pierde contexto y suma un round-trip). Lo desconocido va a T0 delegado, no bloquea la creación del plan.
 - L2: analogía "coreografía = SKILL.md" aceptada con matiz del estándar: SKILL.md es contrato runtime imperativo y conciso (cómo, ordenado, con gates); `docs/conventions/*.md` y ADRs son estándar declarativo (qué se permite). La excepción del PAT vive en lifecycle-doc/ADR; la coreografía ordenada vive en la skill. No duplicar entre ambas.
+- L3 (2026-11-01, T0 cierre): scouts A/B/C devuelven evidencia `file:line`. A confirma vivo `repository-oci.yaml:10 tag 17.3.2` + `helm-release.yaml:81 tag 17.0.1-rootless` — el premise 15.0.5 del doc está stale; el bump lo hizo `forgejo-17-upgrade.md:88-90` el 2026-10-31 (k3d probe `/api/v1/version: 17.0.1+gitea-1.22.0`). B aporta 10 breaking (ver síntesis en Progress). C mapea harness + matriz scopes vs 15 + S3 UNVERIFIED. Decisión parent: T1 pasa de "bump" a "verificar + reconciliar"; sin segundo bump.
 
 ## Progress
 
-- 2026-11-01: worktree `feat/forgejo-server-17` creado sobre `forgejo/main`. Doc creado; commit del plan pendiente en este mismo turno (autorizado por el usuario).
+- 2026-11-01: worktree `feat/forgejo-server-17` creado sobre `forgejo/main`. Doc creado; commit #1 `ae6d51ef`.
+- 2026-11-01 T0 cierre: A=`repository-oci.yaml:10` 17.3.2 + `helm-release.yaml:81` 17.0.1-rootless; B=10 breaking 15→17 (REVERSE_PROXY_TRUSTED_PROXIES #12782, mirror SSRF #13129, EXIF #13105, hooks #10397/#12335, permissions warn #13164, /-links #12939, durations #10273, webhook action-run→workflow-run #14351/#14356, JWT unificado #11194/#12307, DB auto-migrate + `flush-queues`/`doctor check --all`); C=harness `gt-forgejo.sh:1-14/75-122`, `gt-check-scopes.manifest:11-14`, skills `gt-core:18-32`/`gt-pr-workflow:20-31`, S3 UNVERIFIED. T1 re-scoped a verificación.
 
 ## Next step
 
-Commitear este plan (commit #1) y ejecutar T0 delegado en el worktree nuevo. Avisar a T1 de `renovate-bot-integration` cuando el server cambie, para su re-verificación.
+Ejecutar T1 re-scoped: `doctor` + versión viva + auditoría breaking contra `helm-release.yaml`. Avisar a T1 de `renovate-bot-integration` cuando el server se confirme en 17.

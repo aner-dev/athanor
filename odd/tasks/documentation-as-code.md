@@ -31,7 +31,7 @@ copy changes.
   `diagrams:check` (re-render to temp + diff, exit non-zero on drift).
   Checks: render is idempotent (second run = no diff); check fails when
   a `.d2` changes without re-render; `zola build` green after copy.
-- [ ] **T2 — CI drift gate.** Route: inline. Path-scoped job on
+- [x] **T2 — CI drift gate.** Route: inline. Done in cdca870f (SIGNAL, adr-lint detect-then-if pattern). Path-scoped job on
   `docs/diagrams/**` + `src/portfolio-site/static/img/**` running
   `diagrams:check` (SIGNAL or GATE per repo doctrine — record the choice
   with the baseline argument). Checks: green on clean tree; red on

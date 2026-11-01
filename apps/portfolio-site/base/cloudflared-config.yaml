@@ -36,4 +36,24 @@ data:
           originServerName: vpn.athanor.fyi
           # LE chains to public roots, so no private trust anchor is needed.
           # NEVER noTLSVerify (dashboard last-resort only).
+      # P0 (personal-site): additive public lane for the apex hub. Shares
+      # this tunnel (one tunnel UUID, ingress fans out by hostname) — same
+      # deliberate coupling as vpn.athanor.fyi above: a second cloudflared +
+      # token buys nothing. Origin is the external-gateway LB Service; the
+      # external-gateway HTTPRoute `personal-site` (apps/personal-site/)
+      # matches Host athanor.fyi / www.athanor.fyi. Until that backend lands
+      # (image push + adoption post-P0), these hostnames fall through to the
+      # 404 catchall — expected transient, not a bug.
+      - hostname: athanor.fyi
+        service: https://cilium-gateway-external-gateway.kube-system.svc.cluster.local:443
+        originRequest:
+          # SNI the Gateway expects; without it the Envoy listener has no
+          # matching filter chain and the handshake fails.
+          originServerName: athanor.fyi
+          # LE chains to public roots, so no private trust anchor is needed.
+          # NEVER noTLSVerify (dashboard last-resort only).
+      - hostname: www.athanor.fyi
+        service: https://cilium-gateway-external-gateway.kube-system.svc.cluster.local:443
+        originRequest:
+          originServerName: www.athanor.fyi
       - service: http_status:404

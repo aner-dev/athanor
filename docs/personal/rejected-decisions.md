@@ -46,6 +46,27 @@ No entry is overturned by enthusiasm — only by its stated evidence.
   chain data is re-downloadable bulk, not precious state. Overturn: serving
   SPV clients / research needing full history (different project).
 
+## Infrastructure & hosting
+
+- **R13 — Paid edge VPS before revenue: NO (Cloudflare free tier decided).**
+  Decided 2026-11-01. Tunnel + Porkbun (~$15/yr sunk) covers two static
+  sites + headscale; CF free adds DDoS/WAF/global edge at $0 (verified:
+  "free on every Cloudflare plan", developers.cloudflare.com/tunnel).
+  A VPS buys nothing needed today: static KBs need no compute, edge cache
+  makes origin location irrelevant, DERP rides 443 (covered). Price check
+  same date: Hetzner CX22 discontinued (CX23 €5.99/mo +VAT, two 2026 hikes);
+  1984 VPS entry $6–9.66/mo (NOT the $4.49 shared/promo figure in the
+  DeepSeek list — stale); AnonPort ~$7.50/mo; Njalla ~€15/mo. Privacy-VPS
+  premium (2–4x) buys identity dissociation, which contradicts personal-brand
+  building (name/face/WHOIS-public domain = attribution wanted). Hiring
+  signal: no recruiter cares where you host; the home-homelab edge IS the
+  differentiator — a rented VPS dilutes it. Real cost at $0 income is not
+  the fee but hardening/update/monitoring hours, better spent on vehicles
+  #1–#2 (role + audience). Overturn (any): (a) salary/MRR covering it 10x;
+  (b) a measured CF limit that bites (ToS, non-HTTP port); (c) measured
+  LATAM latency the edge doesn't fix; (d) own-IP reputation needed for
+  post-G3 classroom.
+
 ## Security history
 
 - **R12 — BFG history purge for Mar-2026 key exposure: NO.** Keys verified

@@ -372,6 +372,71 @@ jobs:
           time -p mise exec -- bash scripts/check-adr.sh --base origin/main
           echo "::endgroup::"
 
+  diagrams-drift:
+    name: Diagrams drift (SIGNAL — never blocks)
+    runs-on: debian-slim
+    # S3 drift-as-failure, SIGNAL first per repo doctrine: a checker with no
+    # baseline mechanism cannot be wired as a GATE, and no new gate blocks
+    # the PR until a trial proves it stable (src-build-verify precedent).
+    # Promotion to GATE is a separate decision with trial evidence, never an
+    # edit to the flag below in passing. Path-scoped: silent on unrelated PRs.
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: forgejo_admin/athanor/.forgejo/actions/checkout@main # vendored v4.4.0 (11d5960a...)
+        with:
+          # Full history: the path gate diffs origin/main...HEAD, which is
+          # meaningless on a shallow clone (ADR-087).
+          fetch-depth: 0
+          persist-credentials: false
+
+      # Flake retry (ci-flake-hardening): runner DNS flaps (~25%/job,
+      # `Could not resolve host`, death in ~1s). Runs only when the checkout
+      # above failed; one verbatim retry takes 25% -> ~6%/job (fj-ex
+      # failed-only rerun covers the rest). Verbatim on purpose
+      # (ci-workflow-standard); do NOT factor into a reusable workflow.
+      - name: Checkout (retry on infra flake)
+        if: failure()
+        uses: forgejo_admin/athanor/.forgejo/actions/checkout@main # vendored v4.4.0 (11d5960a...)
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Setup mise toolchain
+        run: |
+          export ATHANOR_CI_GATE=1
+          mise trust
+          time -p mise install --locked "aqua:d2lang/d2"
+
+      # Path gate (same detect-then-if pattern as adr-lint): drift only
+      # means something when a diagram source or its portfolio copy changed.
+      # Scheduled (nightly) runs always execute. Fail-open: if the diff
+      # itself errors, run the check — a wasted minute beats a silent skip.
+      - name: Detect diagram changes
+        id: diagrams_changed
+        run: |
+          set -euo pipefail
+          if [ "${{ github.event_name }}" = "schedule" ]; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          OUT="$(git diff --name-only "origin/main...HEAD" -- docs/diagrams/ src/portfolio-site/static/img/ scripts/diagrams-check.sh scripts/diagrams-render.sh mise.toml 2>&1)" \
+            || { echo "changed=true" >> "$GITHUB_OUTPUT"; echo "diff failed, running check (fail-open)"; exit 0; }
+          if printf '%s' "$OUT" | grep -q .; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: diagrams-check (SIGNAL)
+        if: steps.diagrams_changed.outputs.changed == 'true'
+        continue-on-error: true
+        run: |
+          export ATHANOR_CI_GATE=1
+          echo "::group::diagrams-check"
+          time -p mise exec -- bash scripts/diagrams-check.sh || true
+          echo "::endgroup::"
+
   lint-signal:
     name: Lint signal (SIGNAL — never blocks)
     runs-on: debian-slim

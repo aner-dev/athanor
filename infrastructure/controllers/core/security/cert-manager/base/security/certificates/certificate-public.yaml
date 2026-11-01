@@ -21,7 +21,7 @@ spec:
 
   dnsNames:
     - "athanor.fyi"
-    - "*.athanor.fyi" # Handled seamlessly by DNS-01 via deSEC webhook
+    - "*.athanor.fyi" # DNS-01 via Cloudflare API (letsencrypt-cf issuer above)
 
   privateKey:
     algorithm: ECDSA

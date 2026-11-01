@@ -18,6 +18,22 @@ variable "vpn_hostname" {
   type    = string
   default = "vpn.athanor.fyi"
 }
+variable "apex_hostname" {
+  type    = string
+  default = "athanor.fyi"
+}
+variable "www_hostname" {
+  type    = string
+  default = "www.athanor.fyi"
+}
+variable "apex_dns_record_id" {
+  type    = string
+  default = ""
+}
+variable "www_dns_record_id" {
+  type    = string
+  default = ""
+}
 variable "vpn_dns_record_id" {
   type    = string
   default = ""

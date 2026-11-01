@@ -53,6 +53,30 @@ variable "vpn_hostname" {
   default     = "vpn.athanor.fyi"
 }
 
+variable "apex_hostname" {
+  description = "Apex hub hostname on the same tunnel (P0 personal-site)."
+  type        = string
+  default     = "athanor.fyi"
+}
+
+variable "www_hostname" {
+  description = "www alias of the apex hub, same tunnel (P0 stretch)."
+  type        = string
+  default     = "www.athanor.fyi"
+}
+
+variable "apex_dns_record_id" {
+  description = "Existing DNS record ID for athanor.fyi, if any (API: GET zones/{zone_id}/dns_records?name=...; read-only). Empty when absent and tofu should create it — leave the import in production/main.tf commented in that case."
+  type        = string
+  default     = ""
+}
+
+variable "www_dns_record_id" {
+  description = "Existing DNS record ID for www.athanor.fyi, if any (same lookup as apex). Empty when absent and tofu should create it."
+  type        = string
+  default     = ""
+}
+
 variable "vpn_dns_record_id" {
   description = "Existing DNS record ID for vpn.athanor.fyi, if any (API: GET zones/{zone_id}/dns_records?name=...; read-only). Empty when the record is absent and tofu should create it — leave the import in production/main.tf commented in that case."
   type        = string

@@ -60,8 +60,14 @@ create/edit/close/merge). Never run `gt auth token` — it PRINTS the token.
   `-o go-template='{{range $k,$v := .data}}{{$k}}{{"\n"}}{{end}}'`.
 - **Actions runs/workflows are an upstream gap (S3, `gitea/cli#53`).**
   `gt run list/view/logs` and `gt workflow list` fail with
-  `repository <owner>/<name> not found` against Forgejo 15
-  (`actions/workflows` does not exist there; `.../runs/{id}/jobs` 404s too).
+  `repository <owner>/<name> not found` on Forgejo 15 and 17
+  (re-probed 2026-11-01 on 17.0.1+gitea-1.22.0 with gt 0.2.0; gt calls a
+  Gitea endpoint Forgejo lacks — `.../actions/workflows` 404s).
+  Read-only run/job listing works via the `gt api` fallback:
+  `gt api 'repos/{owner}/{repo}/actions/runs'`,
+  `gt api 'repos/{owner}/{repo}/actions/runs/{id}'`,
+  `gt api 'repos/{owner}/{repo}/actions/runs/{id}/jobs'`
+  (array of jobs), `gt api 'repos/{owner}/{repo}/actions/tasks'`.
   `gt pr checks <n>` DOES list the head-commit checks (the hole `tea` left).
   For job logs and reruns use `fj-ex` (`mise run ci:logs`,
   `mise run ci:rerun-failed`), retained for exactly this.

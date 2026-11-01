@@ -50,6 +50,7 @@ Route declaration: coordinator planea (decisiones de producto y secuenciación s
 
 - 2026-11-01: worktree `feat/forgejo-server-17` creado sobre `forgejo/main`. Doc creado; commit #1 `ae6d51ef`.
 - 2026-11-01 T0 cierre: A=`repository-oci.yaml:10` 17.3.2 + `helm-release.yaml:81` 17.0.1-rootless; B=10 breaking 15→17 (REVERSE_PROXY_TRUSTED_PROXIES #12782, mirror SSRF #13129, EXIF #13105, hooks #10397/#12335, permissions warn #13164, /-links #12939, durations #10273, webhook action-run→workflow-run #14351/#14356, JWT unificado #11194/#12307, DB auto-migrate + `flush-queues`/`doctor check --all`); C=harness `gt-forgejo.sh:1-14/75-122`, `gt-check-scopes.manifest:11-14`, skills `gt-core:18-32`/`gt-pr-workflow:20-31`, S3 UNVERIFIED. T1 re-scoped a verificación.
+- 2026-11-01 T2 probe (read-only, live 17.0.1+gitea-1.22.0, `doctor` verde): S3 REPRODUCE en 17 (`gt run list`, `gt workflow list` → `repository ... not found`; `.../actions/workflows` 404s) — no fixed en gt 0.2.0. Nuevo en 17: `gt api` corre para runs/jobs (`actions/runs`, `runs/{id}`, `runs/{id}/jobs`, `actions/tasks` OK). Scopes re-medidos vs 17: read:user/read:repository/read:issue/read:package OK; writes sin probar. Edits: `gt-forgejo.sh` S3 note, `gt-check-scopes.manifest` fecha, `gt-core` S3 bullet + fallback; `gt-pr-workflow` sin cambio (no menciona S3).
 
 ## Next step
 

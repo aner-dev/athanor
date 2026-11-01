@@ -11,21 +11,23 @@
   <!-- frame -->
   <rect x="28" y="28" width="1544" height="584" fill="none" stroke="#8a6a2f" stroke-width="2" opacity="0.7"/>
   <rect x="40" y="40" width="1520" height="560" fill="none" stroke="#8a6a2f" stroke-width="1" opacity="0.4"/>
-  <!-- alembic line-art: circle vessel, neck, fire triangle -->
-  <g fill="none" stroke="#e8a33d" stroke-width="5" opacity="0.9">
-    <circle cx="800" cy="252" r="72"/>
-    <rect x="786" y="130" width="28" height="52"/>
-    <line x1="772" y1="130" x2="828" y2="130" stroke-width="7"/>
-    <path d="M 800 296 L 772 344 L 828 344 Z" fill="#e8a33d" fill-opacity="0.85" stroke="none"/>
+  <!-- Mercury ☿: crescent bowl, circle, cross (cf. Wikimedia Mercury symbol) -->
+  <g fill="none" stroke="#e8a33d" stroke-width="6" opacity="0.9">
+    <path d="M 740 130 A 60 60 0 0 0 860 130"/>
+    <line x1="740" y1="130" x2="733" y2="92"/>
+    <line x1="860" y1="130" x2="867" y2="92"/>
+    <circle cx="800" cy="250" r="60"/>
+    <line x1="800" y1="310" x2="800" y2="398"/>
+    <line x1="764" y1="350" x2="836" y2="350"/>
   </g>
-  <circle cx="800" cy="252" r="118" fill="none" stroke="#8a6a2f" stroke-width="2" opacity="0.55"/>
+  <circle cx="800" cy="245" r="150" fill="none" stroke="#8a6a2f" stroke-width="2" opacity="0.55"/>
   <!-- wordmark -->
-  <text x="800" y="470" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="112" letter-spacing="34" fill="#e8c87a">ATHANOR</text>
+  <text x="800" y="490" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="112" letter-spacing="34" fill="#e8c87a">ATHANOR</text>
   <!-- rules + tagline -->
   <g stroke="#8a6a2f" stroke-width="2" opacity="0.8">
-    <line x1="380" y1="522" x2="700" y2="522"/>
-    <line x1="900" y1="522" x2="1220" y2="522"/>
+    <line x1="380" y1="538" x2="700" y2="538"/>
+    <line x1="900" y1="538" x2="1220" y2="538"/>
   </g>
-  <rect x="792" y="514" width="16" height="16" transform="rotate(45 800 522)" fill="#e8a33d" opacity="0.9"/>
-  <text x="800" y="572" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="34" font-style="italic" letter-spacing="6" fill="#a08c5f">steady heat · sealed vessel</text>
+  <rect x="792" y="530" width="16" height="16" transform="rotate(45 800 538)" fill="#e8a33d" opacity="0.9"/>
+  <text x="800" y="583" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="34" font-style="italic" letter-spacing="6" fill="#a08c5f">steady heat · sealed vessel</text>
 </svg>

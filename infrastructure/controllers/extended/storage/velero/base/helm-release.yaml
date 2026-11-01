@@ -62,14 +62,17 @@ spec:
       limits:
         cpu: 1000m
         memory: 1Gi
-    # CRD upgrade/cleanup job image (chart 7.1.0 default renders the cluster
-    # minor — bitnami/kubectl:1.34 — which does not exist upstream (404).
-    # registry.k8s.io/kubectl:v1.34.5 verified live via crane manifest +
-    # matches server v1.34.5 exactly. Rejected: bitnami :latest (mutable).
+    # CRD upgrade/cleanup job image. Chart 7.1.0 default renders the cluster
+    # minor (bitnami/kubectl:1.34 — 404 upstream). registry.k8s.io/kubectl
+    # was pinned first but is distroless (no /bin/sh) while the chart runs
+    # command: [/bin/sh] in the initContainer — PodInitializing forever.
+    # alpine/kubectl:1.34.2 verified live: crane manifest resolves AND the
+    # export contains /bin/sh + kubectl. Patch skew vs server 1.34.5 is
+    # irrelevant for kubectl apply of static CRDs. Rejected: bitnami :latest.
     kubectl:
       image:
-        repository: registry.k8s.io/kubectl
-        tag: v1.34.5
+        repository: docker.io/alpine/kubectl
+        tag: 1.34.2
     # Credentials come from ESO-managed Secret velero-backup (never inline values)
     credentials:
       useSecret: true

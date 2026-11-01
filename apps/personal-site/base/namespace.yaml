@@ -1,0 +1,22 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: personal-site
+  labels:
+    # Second external use in the cluster (odd/tasks/personal-site.md P0/T2).
+    # Consumed by external-gateway allowedRoutes namespace Selector
+    # (infrastructure/.../gateways/external/gateway-external.yaml).
+    # See docs/guides/namespace-label-contract.md §2.
+    athanor.io/network-zone: "apps"
+    athanor.io/gateway: external
+    # Internal CA trust (ADR-070, label-gated): trust-manager writes the
+    # athanor-homelab-root-ca-bundle secret here; the image trio consumes
+    # it via certSecretRef (portfolio fix-image-automation-trio precedent).
+    trust.athanor.io/root-ca: "true"
+    # --- Pod Security Standards Admission (PSS) ---
+    pod-security.kubernetes.io/enforce: "restricted"
+    pod-security.kubernetes.io/enforce-version: "latest"
+    pod-security.kubernetes.io/warn: "restricted"
+    pod-security.kubernetes.io/warn-version: "latest"
+  annotations:
+    athanor.io/owner: "aner"

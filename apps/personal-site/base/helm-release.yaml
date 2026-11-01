@@ -1,0 +1,101 @@
+# apps/personal-site/base/helm-release.yaml
+#
+# Static personal hub (odd/tasks/personal-site.md P0/T2) via the shared
+# bjw-s app-template chart (chartless app path — see helmrelease-baseline +
+# app-template-workload skills). Chart version is pinned once, centrally, in
+# infrastructure/controllers/core/system/app-template/base/repository-oci.yaml;
+# this release only references it via chartRef (no floating pins, no local copy).
+#
+# Image push is a HUMAN/parent step (registry auth): build from src/ and push
+#   podman build --format oci -t registry.athanor.local/athanor/personal-site:0.1.0 src/personal-site/
+#   podman login registry.athanor.local --authfile ~/.docker/config.json ...
+#   podman push registry.athanor.local/athanor/personal-site:0.1.0
+# then pin the returned digest below (image.digest). Until then the tag is the
+# only reference and Flux MUST NOT be relied on for the first deploy without it.
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: personal-site
+  namespace: personal-site
+spec:
+  targetNamespace: personal-site
+  interval: 15m
+  # Headroom carried from the portfolio precedent (2026-10-27): the first
+  # pull of a fresh digest over the :9443 passthrough lane exceeded helm's
+  # 5m default. 10m is headroom, not magic.
+  timeout: 10m
+  chartRef:
+    kind: OCIRepository
+    name: app-template
+    namespace: flux-system
+  # -- Helm Values (app-template) --
+  values:
+    global:
+      nameOverride: personal-site
+      fullnameOverride: personal-site
+    controllers:
+      personal-site:
+        type: deployment
+        replicas: 1
+        strategy: RollingUpdate
+        containers:
+          app:
+            image:
+              repository: registry.athanor.local/athanor/personal-site
+              tag: "latest" # {"$imagepolicy": "personal-site:personal-site:tag"}
+            # No SERVER_PORT env: the image bakes ENV SERVER_PORT=8080 with
+            # USER 65532:65532 (Containerfile) — SWS default :80 is root-only.
+            probes:
+              # SWS ships no /healthz endpoint; / IS the real endpoint
+              # (index page, 200 when the static root is served).
+              liveness:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /
+                    port: &port 8080
+                  initialDelaySeconds: 10
+                  periodSeconds: 20
+              readiness:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /
+                    port: *port
+                  initialDelaySeconds: 5
+                  periodSeconds: 10
+            resources:
+              # hardware-limits.md Nano tier (<1% of 8000m / 28GB available).
+              # Static file server: flat, tiny, no runtime work per request.
+              requests:
+                cpu: 50m
+                memory: 64Mi
+              limits:
+                cpu: 100m
+                memory: 128Mi
+            securityContext:
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities:
+                drop:
+                  - ALL
+    defaultPodOptions:
+      securityContext:
+        # Must match the image USER or the pod fails admission/startup:
+        # Containerfile sets USER 65532:65532 (upstream SWS runs root:80).
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+    service:
+      app:
+        controller: personal-site
+        labels:
+          athanor.io/probe: blackbox
+        ports:
+          http:
+            port: *port

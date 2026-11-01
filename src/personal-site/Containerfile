@@ -1,0 +1,26 @@
+# Build stage: pinned Zola release image (Zola publishes no `latest`).
+FROM ghcr.io/getzola/zola:v0.23.6@sha256:722c7af3c6a7c0ccc37f01d85d47ee3e8b53ea6399f2b7dd7f9b82af7624fd61 AS build
+COPY . /project
+WORKDIR /project
+# NOTE: upstream image is scratch-based; the binary is /zola (ENTRYPOINT),
+# not on PATH — invoke by absolute path.
+RUN ["/zola", "build"]
+
+# Runtime stage: static file server, digest-pinned.
+# CI PARITY: the merge-push job does NOT `podman build` this file — it
+# fetches (oras, no unpack) THIS exact digest + extract/chown/import
+# (fix-ci-image-save-extract: vfs cannot unpack foreign-owned layers and no
+# knob covers it, runs 439/442 — the binary inside IS static, only the
+# layers' ownership blocks unpack). The imported image sets ENTRYPOINT +
+# USER/ENV/EXPOSE explicitly (proven by the old human-built pod). Bump the
+# digest here AND the workflow UPSTREAM together or the registry image
+# silently diverges from this pin.
+# (ODD src-image-pipeline T1: `podman build` is impossible in job sandboxes.)
+FROM ghcr.io/static-web-server/static-web-server:2@sha256:94618e3d17802265a21926217e6f9e7832b311b6fbf5933684001739fafed06a
+COPY --from=build /project/public /public
+# ADR-075/container-build-standard: non-root USER (numeric). Upstream runs as
+# root on :80 by default; SERVER_PORT=8080 keeps us unprivileged (crane config
+# shows no User set; `static-web-server --help` documents SERVER_PORT).
+USER 65532:65532
+ENV SERVER_PORT=8080
+EXPOSE 8080

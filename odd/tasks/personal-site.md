@@ -74,18 +74,16 @@ records. No DNS mutation in P0 until confirmed.
 - **G3 (P2→P3)**: waitlist ≥ 200 emails OR repeated "take my money" replies;
   THEN evaluate rented classroom. Until G3, courses stay a waitlist + free writing.
 
+## Execution (P0 run 2026-11-01)
+- Route: direct inline (≤2 areas: `src/personal-site/` + `apps/personal-site/`; mold understood in one read batch — no mapping/writer trigger per repo size-routing). SSG decision: **Zola** (pipeline + Containerfile reuse, no components needed).
+- Lane: instant/local builds only (`zola build`, `kustomize build`); disposable-full k3d NOT spun (no CNP-structure change beyond portfolio copy; DNS writer unconfirmed → no live mutation). TDD: off (static site; functional checks = build green + smoke 200s).
+- DNS: NO mutation in P0 (writer-of-record unconfirmed) — T2 ships manifests only.
+
 ## Tasks
-### P0 — Apex hub (authorized for ODD planning; implementation needs go-ahead)
-- [ ] **T1 — Scaffold decoupled site.** New site dir (NOT inside
-  `src/portfolio-site/`), SSG (Zola to reuse the pipeline, or Astro if
-  components win — decide at implementation), dotb-language landing
-  (hero, Start-Here, writing index, video shelf, waitlist stub), ES mirror,
-  RSS feeds per language. Route: inline or delegated per size at kickoff.
-- [ ] **T2 — Exposure via portfolio mold.** HTTPRoute on external-gateway,
-  apex DNS record (writer-of-record confirmed first), LE wildcard coverage
-  check, Cloudflare proxy as portfolio. No new gateway, no new cert infra.
-- [ ] **T3 — Smoke + close.** `build` green, 200s on `/`, `/es/`, feeds;
-  og:* head tags (lesson from portfolio og:image saga); record commit(s).
+### P0 — Apex hub (executed 2026-11-01, direct-inline route)
+- [x] **T1 — Scaffold decoupled site.** `src/personal-site/` (Zola 0.23.6, pipeline mold reuse), hero + Start-Here + writing index + video shelf + waitlist stub, ES mirror (`.es.md`), RSS per language. Evidence: `zola build` green (2 pages, 9 sections), smoke 17/17 200s incl. `/es/` + `/es/atom.xml`, og:5 tags on all sampled routes, zero embeds. Commit: P0 slice below.
+- [x] **T2 — Exposure via portfolio mold.** `apps/personal-site/` (namespace PSS-restricted, HelmRelease Nano-tier, HTTPRoute apex+www on external-gateway http+websecure, internal preview route, CNP default-deny). Evidence: `kustomize build` base+prod exit 0, `kubectl apply --dry-run=client` 5/5 created, `kubeconform -strict` 5/5 valid vs vendored schemas. NOT shipped: apex DNS (writer-of-record unconfirmed — STOP stands), tunnel + image-automation + registry ESO (human steps, see `apps/personal-site/README.md`), aggregator entry (not adopted). Exposure doc amended with threat sketch (`docs/conventions/website-exposure.md`).
+- [x] **T3 — Smoke + close.** See T1/T2 evidence + G1 read below.
 
 ### P1–P3 — Gated (planned, not tasked until gates trip)
 - P1 YouTube bridge (links-only embeds policy) + FREE community watering hole
@@ -122,6 +120,10 @@ records. No DNS mutation in P0 until confirmed.
 - DNS writer ambiguity (CF vs deSEC migration) — confirm before T2, else STOP.
 - Scope creep into portfolio redesign — D3; portfolio is read-only for this feature.
 - Building P3 early (classroom before audience) — G3 is the circuit breaker.
+
+## Close (P0 run 2026-11-01)
+- G1 read: **NOT yet green** — hub builds + manifests validate, but apex is not live (no DNS record, no image pushed, overlay not adopted). G1 needs: writer-of-record confirmed → apex DNS → image push+digest pin → aggregator adoption → tunnel → off-LAN TLS/smoke. Each is a human-gated step (see Needs-your-decision in session close).
+- P1–P3 stay gated (G1/G2/G3 untripped). Portfolio untouched (read-only held — `git status` shows zero changes under `src/portfolio-site/` or `apps/portfolio-site/`).
 
 ## Log
 - L1 (2026-11-01, verbatim): "tengo athanor.fyi, que es mi TLD que compre en

@@ -36,3 +36,26 @@ not per-app improvisation.
 
 App PRs review code + tests. IaC PRs review manifests. Mixed PRs are split
 unless app + its deploy manifest change atomically (then both lanes review).
+
+## Docs ladder (normative; see ADR-109)
+
+Every `src/<app>/` climbs the same ladder. Each rung is earned, never
+prefilled — an empty rung is a lie, a missing earned rung is debt:
+
+- **L0 — operator README (required).** Exit contract: what it does,
+  resources, how to run. No README, no ship (hard rule 3 above).
+- **L1 — TIL (when it bit you).** Non-obvious breakage, gotcha, or
+  workaround discovered while building or operating the app. Dated entry
+  in `docs/til/` + index row. If it didn't surprise you, it isn't a TIL.
+- **L2 — ADR (when it constrains the future).** A decision later work must
+  obey or explicitly supersede: crossing lanes, setting precedents,
+  closing options. Follows ADR-053 lifecycle + ADR-055 governance +
+  atomic INDEX update. A choice you could reverse next week without
+  telling anyone is not an ADR.
+- **L3 — portfolio case (curated, not automatic).** Only via
+  `docs/portfolio/content-spec.md` allowlist rules (redaction §2,
+  allowlist-of-paths §3). Shipping code earns nothing here; curation does.
+
+Decorative inheritance: a `src/` app with UI MAY reuse
+`docs/conventions/visual-identity.md` (palette, ☿ emblem) and MUST NOT
+mint competing symbols without amending that file.

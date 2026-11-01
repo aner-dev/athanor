@@ -160,6 +160,7 @@ Start with [README](README.md), then [ADR-053](053-adr-lifecycle-standard.md) + 
 | [087](087-base-integrity-is-machine-verified.md) | Base Integrity Is Machine-Verified | Accepted | Gate: ancestry + tree-drift (GATE), staleness overlap (SIGNAL); ADR numbers checked against base |
 | [099](099-persistent-rootful-socket-k3d-validation.md) | Persistent Rootful Socket for K3D Validation | Proposed | Reverses TIL L14; per-run gate removed |
 | [101](101-checkout-retry-infra-flake.md) | Checkout Retry on Runner DNS Flake | Proposed | One verbatim `if: failure()` retry per checkout (11 pr-gate + 1 publish-crds); warmup/mirror-patch/runner-level discarded |
+| [109](109-src-project-documentation-strategy.md) | `src/` Project Documentation Strategy + Decorative Identity Governance | Proposed | Docs ladder L0–L3 in `src/AGENTS.md`; `visual-identity.md` is the normative decorative ref; vessel→workload mapping REJECTED |
 
 ## Supersession chains (all live pairs)
 

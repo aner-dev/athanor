@@ -116,18 +116,9 @@ e.g. an app needing storage or networking waits on the controller layers first.
 
 ## 🔐 Secrets
 
-Secrets follow SOPS + Teller, with OpenBao as the live secret store projected via
-External Secrets:
-
-- **Forma is readable, material is not.** `secrets/contract.yaml` (and the allowlist)
-  plus `ExternalSecret` manifests describe names and references only. Never print
-  SOPS-encrypted manifests, `.sops.yaml`, `.teller.yaml`, or live `Secret` `.data`.
-- **OpenBao payloads** follow the normative shape in
-  [`docs/conventions/external-secrets-contract.md`](docs/conventions/external-secrets-contract.md)
-  — change the contract, run `mise run bao:converge`, then land the manifest.
-- **OpenBao root token:** never fetch one without explicit authorisation for that
-  specific operation. Never leave one on disk and never print one.
-- Home reference: [`docs/guides/homelab-secret-management.md`](docs/guides/homelab-secret-management.md) §6.
+Secrets are encrypted at rest with SOPS and projected into the cluster from
+OpenBao via External Secrets — the rule is cleartext values never land in git.
+Contract: [`docs/guides/homelab-secret-management.md`](docs/guides/homelab-secret-management.md).
 
 ---
 

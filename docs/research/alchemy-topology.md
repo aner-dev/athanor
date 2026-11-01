@@ -1,5 +1,11 @@
 # Alchemy Topology — Platform Brand Reference
 
+> Note 2026-11-01: promoted to `docs/conventions/visual-identity.md`
+> (normative). Two amendments on promotion: the §Mapping vessel→workload
+> table is REJECTED (alchemy terminology inside technical documentation —
+> see ADR-109); the alembic motif (§Visual direction) is superseded by the
+> Mercury ☿ emblem. This file stays as history; authority moved forward.
+
 Status: research. Feeds the portfolio T2 brand layer (`odd/tasks/portfolio-site.md`
 L12), the future repo README track (Engram `repo-readme-brief`), and T9 content.
 Narrative layer only — see "Naming rules" for the hard boundary.

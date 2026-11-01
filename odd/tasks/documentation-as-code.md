@@ -25,7 +25,7 @@ copy changes.
 
 ## Tasks
 
-- [ ] **T1 — Render + check targets.** Route: inline. `mise run
+- [x] **T1 — Render + check targets.** Route: inline. Done in a94121a6. `mise run
   diagrams:render` (loop `d2` over `docs/diagrams/*.d2` + copy the
   portfolio-consumed SVGs to `src/portfolio-site/static/img/`) and
   `diagrams:check` (re-render to temp + diff, exit non-zero on drift).

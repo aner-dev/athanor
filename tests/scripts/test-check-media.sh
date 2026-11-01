@@ -52,5 +52,11 @@ rm "$FIX/docs/media/broken.svg"
 printf '# T\n\n![x](docs/media/ghost.svg)\n' > "$FIX/page.md"
 expect "dangling reference fails" 1
 
+# 6. directory reference resolves
+mkdir -p "$FIX/docs/media/logos"
+printf '%s' "$VALID_SVG" > "$FIX/docs/media/logos/x.svg"
+printf '# T\n\nSee docs/media/logos/ for icons.\n' > "$FIX/page.md"
+expect "directory reference passes" 0
+
 echo "RESULT: $FAIL failed, $PASS passed"
 [ "$FAIL" -eq 0 ]

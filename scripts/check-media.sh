@@ -9,7 +9,7 @@
 #   3. Every *.svg must be well-formed XML (python3 stdlib parser; the CI image
 #      ships python3 via apt, same as the other static checks).
 #   4. Every docs/media/<file> reference from a markdown file must resolve to
-#      a committed file (grep, not rg: gate-toolchain policy).
+#      a committed file or directory (grep, not rg: gate-toolchain policy).
 #
 # Read-only. No cluster, no secrets, no network.
 set -euo pipefail
@@ -53,10 +53,11 @@ while IFS= read -r f; do
   esac
 done < <(find "$MEDIA_DIR" -type f | sort)
 
-# Dangling references: every docs/media/<file> path named in markdown must exist.
+# Dangling references: every docs/media/<file> path named in markdown must exist
+# (a trailing directory name is fine — e.g. docs/media/logos/).
 while IFS= read -r ref; do
   [ -n "$ref" ] || continue
-  if [ ! -f "$ref" ]; then
+  if [ ! -f "$ref" ] && [ ! -d "$ref" ]; then
     echo "::error::check-media: dangling reference to $ref (no such file)."
     FAIL=1
   fi

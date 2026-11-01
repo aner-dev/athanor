@@ -1,0 +1,72 @@
+apiVersion: "cilium.io/v2"
+kind: CiliumNetworkPolicy
+metadata:
+  name: renovate-cnp
+  namespace: renovate
+spec:
+  description: >-
+    Egress-only isolation for the renovate CronJob: Forgejo API (instance
+    FQDN via the internal-gateway VIP, plus the forgejo pods backend port),
+    curated public HTTPS for changelogs (github.com, api.github.com) and OCI
+    registry metadata (docker.io, ghcr.io, quay.io, npm, pypi, go proxy —
+    same curated set the runner policy proves live, minus the runner's
+    host-side carve-out: renovate resolves registries in-pod). Explicit
+    kube-dns rule; DNS is additionally granted cluster-wide by
+    ccnp-global-dns-egress. No ingress: the job is never served. Registry
+    entries beyond this list land with T7 when managers are fixed.
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: "renovate"
+  ingress:
+    # Default-deny: no inbound to a CronJob that serves nothing.
+    - fromEndpoints:
+        - matchLabels:
+            "reserved:none": ""
+  egress:
+    # 1. Cluster DNS (explicit; ccnp-global-dns-egress also grants this).
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: "kube-system"
+            k8s:k8s-app: "kube-dns"
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: UDP
+            - port: "53"
+              protocol: TCP
+    # 2. Forgejo Server instance communication. The live path is the
+    # internal-gateway VIP (forgejo.athanor.local, :443 TLS terminated at
+    # Envoy) — proven by the runner CNP since #95 with CI green. The
+    # toEndpoints backend rule covers direct pod routing regardless of
+    # identity churn (fix-ci-runner-fetch-403 lesson, 2026-10-30).
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: "forgejo"
+            app.kubernetes.io/name: "forgejo"
+      toPorts:
+        - ports:
+            - port: "3000"
+              protocol: TCP
+    - toFQDNs:
+        - matchName: "forgejo.athanor.local"
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
+    # 3. Changelogs + registry metadata, HTTPS only. github.com entries are
+    # deliberately present here (unlike the runner carve-out): renovate
+    # fetches release notes and respects the GitHub token rate limit in-pod.
+    - toFQDNs:
+        - matchName: "github.com"
+        - matchName: "api.github.com"
+        - matchPattern: "*.docker.io"
+        - matchName: "registry-1.docker.io"
+        - matchName: "ghcr.io"
+        - matchName: "quay.io"
+        - matchName: "registry.npmjs.org"
+        - matchName: "pypi.org"
+        - matchName: "proxy.golang.org"
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP

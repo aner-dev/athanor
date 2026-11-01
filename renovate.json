@@ -1,0 +1,68 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "platform": "forgejo",
+  "repositories": ["forgejo_admin/athanor"],
+  "branchPrefix": "chore/renovate-",
+  "dependencyDashboard": true,
+  "onboarding": false,
+  "rangeStrategy": "pin",
+  "pinDigests": true,
+  "minimumReleaseAge": "3 days",
+  "prConcurrentLimit": 5,
+  "prHourlyLimit": 2,
+  "enabledManagers": ["github-actions", "helmv3", "docker", "mise", "terraform"],
+  "ignorePaths": ["apps/portfolio-site/base/**", "odd/**", "docs/**"],
+  "packageRules": [
+    {
+      "description": "Anti-duplicación T7: lo que Flux image-automation gestiona (first-party registry.athanor.local vía Setters en apps/portfolio-site/base) Renovate no lo toca.",
+      "matchPaths": ["apps/portfolio-site/base/**"],
+      "enabled": false
+    },
+    {
+      "description": "Helm charts (26 HelmReleases): un PR por update, majors solos.",
+      "matchManagers": ["helmv3"],
+      "groupName": "helm",
+      "separateMajorMinor": true,
+      "separateMultipleMajor": true
+    },
+    {
+      "description": "OCI / Docker tags: un PR por update, majors solos.",
+      "matchManagers": ["docker"],
+      "groupName": "oci-images",
+      "separateMajorMinor": true,
+      "separateMultipleMajor": true
+    },
+    {
+      "description": "Actions pins: primero en el merge-order (el gate corre sobre Actions).",
+      "matchManagers": ["github-actions"],
+      "groupName": "actions"
+    },
+    {
+      "description": "Toolchain mise (30+ tools): grupo propio,.blast radius del runner local.",
+      "matchManagers": ["mise"],
+      "groupName": "mise"
+    },
+    {
+      "description": "Tofu providers: grupo propio; verificar contra tofu lockfile en triage.",
+      "matchManagers": ["terraform"],
+      "groupName": "tofu"
+    },
+    {
+      "description": "Digest-only updates (pinDigests): one grouped PR, never automerge blind — digests change without release notes.",
+      "matchUpdateTypes": ["digest"],
+      "groupName": "digests",
+      "automerge": false
+    },
+    {
+      "description": "Patch lane (T3): elegible para armar auto-merge per-PR por el operador. Renovate NO se auto-arma: el arming es la decisión de review.",
+      "matchUpdateTypes": ["patch"],
+      "automerge": false
+    },
+    {
+      "description": "Major lane (T3): nunca automerge; review dedicada + plan de rollback en el body.",
+      "matchUpdateTypes": ["major"],
+      "automerge": false,
+      "separateMultipleMajor": true
+    }
+  ]
+}

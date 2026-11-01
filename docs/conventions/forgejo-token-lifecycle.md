@@ -143,6 +143,43 @@ later. It retires by measurement, not by inertia: when
 new scope required, the next session re-evaluates — keep (b) with evidence,
 or retire it to path (a) only. The count lives in the broker plan's Log.
 
+## Persistent exception: renovate-bot (ODD renovate-bot-integration T1)
+
+Long-lived service credential for self-hosted Renovate (CronJob `renovate`,
+`platform=forgejo`). This is the only persistent exception to mint-use-DELETE:
+a service acts hourly, so per-session DELETE does not apply. Everything else
+in this document still holds (human ceremony, narrowest scopes, names-only,
+verify-by-effect, `gt auth token` forbidden).
+
+- Account: `renovate-bot` (non-admin, human-created). No admin identity.
+- Minimum scopes: `read:repository`, `write:repository`, `read:issue`,
+  `write:issue` (+ `read:package` only if changelog/registry
+  reads require it; prove before adding). 2026-11-01 measured: with a
+  `repositories` restriction the Forgejo UI accepts ONLY these 4 scopes —
+  `read:user`, `read:package` and `organization:read` are rejected
+  (`"Access tokens with specified repositories can only be used with the
+  read:issue, write:issue, read:repository, and write:repository
+  scopes"`). `organization:read` is unneeded here anyway (repo owned by a
+  user, no org labels/teams). Token minted with these 4, restricted to
+  `forgejo_admin/athanor`; `bao:converge` done (human-reported), ESO sync
+  pending adoption (ns `renovate` not deployed, by design).
+- Restriction: `repositories: [forgejo_admin/athanor]` where the needed scopes
+  allow it. Status 2026-11-01: declared, NOT yet verified for a non-admin
+  account with `write:repository`+`write:issue` — verify by effect
+  (restricted token lists the repo OK, is rejected outside) before relying
+  on it. Server is now 17.0.1+gitea-1.22.0 (ODD `forgejo-server-17` closed
+  T0-T3, `48d1a5b3`, merged to main as `f15b9d77`; matrix re-measured reads
+  OK, writes unprobed) — so the pending verification runs directly against
+  17. Gate 2026-11-01: `mise run gt:check-scopes -- --user renovate-bot`
+  exits 1 (account not registered in the manifest) → path (b) human
+  ceremony per skill `forgejo-token-ceremony` (on main): human creates the
+  account, mints, converges; agent plumbs, never mints. Then record
+  date+server here plus a row in the measured matrix above.
+- Rotation: 90d human ceremony (path (a)), `mise run bao:audit --live` green.
+  Payload lives at OpenBao `secret/k8s/renovate/renovate` via contract + ESO
+  (`refreshInterval: 1h`); see the `renovate/renovate` contract proposal
+  (human-applied, `mise run bao:converge`).
+
 ## Prohibited
 
 - A permanent god-mode token for agents.

@@ -1,0 +1,34 @@
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMRule
+metadata:
+  name: renovate-alerts
+  namespace: renovate
+  labels:
+    # With `selectAllByDefault: false` on the engine, a rule loads only with
+    # athanor.io/rule: "true" (linkding T4.4 lesson: role-only never loads).
+    athanor.io/rule: "true"
+    role: alert-rules
+spec:
+  groups:
+    - name: renovate-health
+      interval: 60s
+      labels:
+        alertgroup: apps
+      rules:
+        # A silently stopped hourly scan is worse than no scan: drift
+        # accumulates with nothing saying so. 25h window against the hourly
+        # schedule tolerates one missed run, not two. The absent arm covers
+        # a CronJob that NEVER succeeded (nonexistent metric is not fresh).
+        # Shape copied from plane-coverage-rule MetricsBackupStale.
+        - alert: RenovateStale
+          expr: |
+            (time() - kube_cronjob_status_last_successful_time{namespace="renovate", cronjob="renovate"} > 90000)
+            or
+            absent(kube_cronjob_status_last_successful_time{namespace="renovate", cronjob="renovate"})
+          for: 15m
+          labels:
+            severity: critical
+            job: "renovate"
+          annotations:
+            summary: "Renovate hourly scan is stale"
+            description: "The renovate CronJob has not completed successfully in the last 25 hours. Third-party drift is accumulating silently."

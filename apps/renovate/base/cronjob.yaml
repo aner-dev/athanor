@@ -1,0 +1,93 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: renovate
+  namespace: renovate
+spec:
+  # Hourly scan with :23 offset: avoids the top-of-hour thundering herd
+  # (scrape/alert pipelines and other hourly jobs), stays inside the
+  # "corre hourly" acceptance of odd/tasks/renovate-bot-integration.md T2.
+  schedule: "23 * * * *"
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 120
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      # A full third-party scan (26+ HelmReleases, OCI tags, mise/tofu
+      # managers) takes minutes, not seconds: 10m ceiling, Forbid overlap.
+      activeDeadlineSeconds: 600
+      template:
+        metadata:
+          # The renovate-cnp endpointSelector keys off this label — without
+          # it job pods match nothing and default-deny drops all egress
+          # (same gotcha as ddns-updater, proven 2026-10-29).
+          labels:
+            app.kubernetes.io/name: "renovate"
+        spec:
+          serviceAccountName: default
+          automountServiceAccountToken: false
+          restartPolicy: Never
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65534
+            runAsGroup: 65534
+            fsGroup: 65534
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: renovate
+              # Digest resolved 2026-11-01 via `crane digest
+              # ghcr.io/renovatebot/renovate:44.199.0` (repo has no local
+              # renovate digest to reuse; T7+ tracks upgrades from here).
+              image: ghcr.io/renovatebot/renovate:44.199.0@sha256:76e0fb8c982004f8f9a6dd041a777f9c8aee6b4b852da862a1217c5ec550e6d9
+              imagePullPolicy: IfNotPresent
+              env:
+                # Admin config lives ONLY in env (renovate docs: self-hosted
+                # options in renovate.json are ignored and may raise a config
+                # error; T7 owns the repo-level renovate.json, never these).
+                - name: RENOVATE_PLATFORM
+                  value: "forgejo"
+                - name: RENOVATE_ENDPOINT
+                  # Runner-proven instance URL shape
+                  # (apps/forgejo-runner/base/helm-release.yaml:106); the
+                  # forgejo docs do not state whether /api/v1 is appended by
+                  # the client — confirm on the first dry run (T7 arms, human
+                  # verifies) before adoption.
+                  value: "https://forgejo.athanor.local"
+                - name: RENOVATE_TOKEN
+                  valueFrom:
+                    secretKeyRef:
+                      name: renovate-secrets
+                      key: token
+                # Inert-by-default: no repositories allowlist until T7 fills
+                # renovate.json, so the first adopted runs change nothing.
+                # Prevents PR noise on day one (rationale risk).
+                - name: RENOVATE_AUTODISCOVER
+                  value: "false"
+                - name: RENOVATE_BASE_DIR
+                  value: "/tmp/renovate"
+              securityContext:
+                readOnlyRootFilesystem: true
+                allowPrivilegeEscalation: false
+                capabilities:
+                  drop: ["ALL"]
+              resources:
+                # Pequeño per docs/conventions/hardware-limits.md (majority of
+                # apps); T4 refines against capacity-analyst headroom after the
+                # first measured runs.
+                requests:
+                  cpu: 200m
+                  memory: 256Mi
+                limits:
+                  cpu: 500m
+                  memory: 512Mi
+              volumeMounts:
+                - name: tmp
+                  mountPath: /tmp
+                  readOnly: false
+          volumes:
+            # Writable scratch for the renovate cache under a read-only rootfs.
+            - name: tmp
+              emptyDir: {}

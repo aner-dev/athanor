@@ -1,0 +1,10 @@
+# apps/personal-site/production/kustomization.yaml
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+# Passthrough: uncommenting this overlay in apps/kustomization.yaml deploys
+# base content to the live cluster. Stateless — no env-specific values.
+# NOT adopted yet (P0 ships manifests only — no aggregator entry, no DNS
+# mutation until the writer-of-record is confirmed).
+resources:
+  - ../base

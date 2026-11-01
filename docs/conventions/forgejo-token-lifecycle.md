@@ -160,9 +160,12 @@ verify-by-effect, `gt auth token` forbidden).
   account with `write:repository`+`write:issue` — verify by effect
   (restricted token lists the repo OK, is rejected outside) before relying
   on it. Server is now 17.0.1+gitea-1.22.0 (ODD `forgejo-server-17` closed
-  T0-T3, `48d1a5b3`; peer-reported 2026-11-01: scope matrix re-measured
-  reads OK, writes unproven, S3 `gitea/cli#53` still reproduces on 17) —
-  so the pending verification runs directly against 17; then record
+  T0-T3, `48d1a5b3`, merged to main as `f15b9d77`; matrix re-measured reads
+  OK, writes unprobed) — so the pending verification runs directly against
+  17. Gate 2026-11-01: `mise run gt:check-scopes -- --user renovate-bot`
+  exits 1 (account not registered in the manifest) → path (b) human
+  ceremony per skill `forgejo-token-ceremony` (on main): human creates the
+  account, mints, converges; agent plumbs, never mints. Then record
   date+server here plus a row in the measured matrix above.
 - Rotation: 90d human ceremony (path (a)), `mise run bao:audit --live` green.
   Payload lives at OpenBao `secret/k8s/renovate/renovate` via contract + ESO

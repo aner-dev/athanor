@@ -153,8 +153,16 @@ verify-by-effect, `gt auth token` forbidden).
 
 - Account: `renovate-bot` (non-admin, human-created). No admin identity.
 - Minimum scopes: `read:repository`, `write:repository`, `read:issue`,
-  `write:issue`, `read:user` (+ `read:package` only if changelog/registry
-  reads require it; prove before adding).
+  `write:issue` (+ `read:package` only if changelog/registry
+  reads require it; prove before adding). 2026-11-01 measured: with a
+  `repositories` restriction the Forgejo UI accepts ONLY these 4 scopes —
+  `read:user`, `read:package` and `organization:read` are rejected
+  (`"Access tokens with specified repositories can only be used with the
+  read:issue, write:issue, read:repository, and write:repository
+  scopes"`). `organization:read` is unneeded here anyway (repo owned by a
+  user, no org labels/teams). Token minted with these 4, restricted to
+  `forgejo_admin/athanor`; `bao:converge` done (human-reported), ESO sync
+  pending adoption (ns `renovate` not deployed, by design).
 - Restriction: `repositories: [forgejo_admin/athanor]` where the needed scopes
   allow it. Status 2026-11-01: declared, NOT yet verified for a non-admin
   account with `write:repository`+`write:issue` — verify by effect

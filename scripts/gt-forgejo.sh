@@ -36,9 +36,12 @@
 # an injected credential (there is none to echo: --host/--user/-R are names).
 #
 # Known upstream gap (S3, gitea/cli#53): `gt run list/view/logs` and
-# `gt workflow list` fail with `repository ... not found` (Forgejo 15 has no
-# actions/workflows endpoint; .../runs/{id}/jobs 404s too). For CI logs/rerun
-# use fj-ex (`mise run ci:logs`, `mise run ci:rerun-failed`); `gt pr checks`
+# `gt workflow list` fail with `repository ... not found` (verified on
+# Forgejo 15 and 17 — re-probed 2026-11-01 on 17.0.1+gitea-1.22.0; gt calls a
+# Gitea endpoint Forgejo lacks: .../actions/workflows 404s). Read-only
+# run/job listing works via `gt api` (.../actions/runs, .../runs/{id},
+# .../runs/{id}/jobs, .../actions/tasks). For CI logs/rerun use fj-ex
+# (`mise run ci:logs`, `mise run ci:rerun-failed`); `gt pr checks`
 # covers the head-commit check list that `tea` could not show.
 #
 # doctor subcommand (read-only): reports :443 health, `gt auth status`, and

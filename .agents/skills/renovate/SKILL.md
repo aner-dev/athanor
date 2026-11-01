@@ -57,8 +57,10 @@ decisions — no cluster mutation, no secret MATERIAL anywhere.
 
 ## Noise guardrails
 
-- `RENOVATE_AUTODISCOVER=false` until T7 arms the `repositories` allowlist;
-  the first adopted runs change nothing by design.
+- `RENOVATE_AUTODISCOVER=false` until the human ceremony completes
+  adoption (account + PAT + converge + verify-by-effect, T1); the config
+  allowlist (`renovate.json` `repositories`) is armed since T7, but the
+  runtime stays inert until then. Last verified 2026-11-01.
 - One missed hourly run is tolerated, two are not (`RenovateStale`, 25 h
   window). A stale alert means drift accumulates — investigate the CronJob,
   not the schedule.

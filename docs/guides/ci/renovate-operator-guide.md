@@ -9,8 +9,9 @@ agentic side lives in the `renovate-*` skill (T6); the merge rules in
 ## Install (one-time)
 
 1. Uncomment the adoption line in `apps/kustomization.yaml` (`./renovate/production/`).
-   Nothing else deploys it: the entry is commented until T7 arms the config
-   and you complete the ceremony below.
+   Nothing else deploys it: the entry stays commented until the human
+   ceremony completes (account + PAT + converge + verify-by-effect, T1)
+   and you choose to adopt. Last verified 2026-11-01.
 2. Print values, never secrets: `git diff --stat`, L2 `kustomize build
    apps/renovate/production`, L3 `bash scripts/validate-kubeconform.sh
    apps/renovate`. Then `scripts/check-base-integrity.sh --base forgejo/main --all`.

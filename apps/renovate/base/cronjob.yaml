@@ -68,6 +68,12 @@ spec:
                   value: "false"
                 - name: RENOVATE_BASE_DIR
                   value: "/tmp/renovate"
+                # Internal PKI (Gateway :443 usa CA interna): Node no lee el
+                # bundle del sistema; GIT_SSL_CAINFO cubre los clones de git.
+                - name: NODE_EXTRA_CA_CERTS
+                  value: "/etc/trust-manager/bundles/athanor-homelab-root-ca/ca.crt"
+                - name: GIT_SSL_CAINFO
+                  value: "/etc/trust-manager/bundles/athanor-homelab-root-ca/ca.crt"
               securityContext:
                 readOnlyRootFilesystem: true
                 allowPrivilegeEscalation: false
@@ -87,7 +93,15 @@ spec:
                 - name: tmp
                   mountPath: /tmp
                   readOnly: false
+                # CA interna (trust-manager la escribe por el label del ns).
+                - name: ca-bundle
+                  mountPath: /etc/trust-manager/bundles/athanor-homelab-root-ca
+                  readOnly: true
           volumes:
             # Writable scratch for the renovate cache under a read-only rootfs.
             - name: tmp
               emptyDir: {}
+            # Bundle de CA interna (ver label trust.athanor.io/root-ca en namespace.yaml).
+            - name: ca-bundle
+              secret:
+                secretName: athanor-homelab-root-ca-bundle

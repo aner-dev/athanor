@@ -101,9 +101,13 @@ spec:
                 # unfinished. The URL is the Gateway `:443` lane (Envoy deny
                 # fixed 2026-10-27 by dropping the ingress `toPorts` pin).
                 # See odd/tasks/ci-checkout-declarative.md (T6, L11, L12).
+                # TEMPORARY PLAINTEXT DOWNGRADE (gateway-envoy-repair R1):
+                # daemon talks ClusterIP plain HTTP to dodge the broken
+                # Envoy :443 leg. REVERT to https://forgejo.athanor.local/ when
+                # the Envoy leg in odd/tasks/gateway-envoy-repair.md is fixed.
                 exec forgejo-runner daemon \
                   --config=/prefix/etc/runner/config.yaml \
-                  --url=https://forgejo.athanor.local/ \
+                  --url=http://forgejo-forgejo-http.forgejo.svc.cluster.local:3000/ \
                   --uuid="$(cat /secrets/RUNNER_UUID)" \
                   --token-url=file:///secrets/RUNNER_TOKEN
               # PROBE EXEMPTION (documented, deliberate): this is a headless

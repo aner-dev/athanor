@@ -61,6 +61,22 @@ spec:
             - port: "2222"
               protocol: TCP
 
+    # 1d. Internal HTTP access from the Flux image-reflector-controller.
+    #     TEMPORARY (gateway-envoy-repair R2): the reflector scans the
+    #     registry over ClusterIP plain HTTP while the Envoy :443 leg is
+    #     broken; it was never on the allow-list (always via gateway).
+    #     Same lane as 1b/1c: Tier 1 SA + namespace pin per ADR-086.
+    #     REVERT (remove this rule) when the Envoy leg is fixed and the
+    #     ImageRepository points back at registry.athanor.local via gateway.
+    - fromEndpoints:
+        - matchLabels:
+            io.cilium.k8s.policy.serviceaccount: "image-reflector-controller"
+            k8s:io.kubernetes.pod.namespace: "flux-system"
+      toPorts:
+        - ports:
+            - port: "3000"
+              protocol: TCP
+
     # 2. Internal HTTP access from Forgejo Runner
     # Namespace-only match: runner pods carry the chart-generated name
     # (forgejo-runner-forgejo-runner-hr), never the bare app name, so a

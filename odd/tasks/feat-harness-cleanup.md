@@ -29,3 +29,4 @@ Lane: none (cero manifests; verificación = suites bash offline + shellcheck + s
 ## Log
 
 - L1 — Pedido original (verbatim): "con todo este workflow que hicismos y 'contexto curado' que creamos, crees tener sufiicente informacion para proponer: mejoras en el harness, constraints, cleanup SKILL.md, etc?" Autorización (verbatim): "ejecutemos todo, es una gran idea. Pero requiere su propio worktree. Asi que ejecuta hasta llegar a PR siguiendo estandares ('wts -c feat/<name>', etc etc)".
+- L2 — T6 verificación 2026-11-02: suite gt 22/0, shellcheck PASS, check-odd-plan PASS, authored +171/-5 (un solo PR), base-integrity PASS vs forgejo/main@058c38e7. Push BLOQUEADO: `git push forgejo` → `No route to host 192.168.100.243:2222` desde este host (SSH caído; :443 vive). Rama lista; falta push + PR (los hace el operador o cuando vuelva la ruta).

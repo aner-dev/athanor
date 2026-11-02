@@ -39,6 +39,11 @@ push the branch to the `forgejo` remote first, then create the PR.
   `docs/`, `pilot/`, `chore/`. The squash-merge message follows Conventional
   Commits and the branch slug SHOULD match the commit scope. Never invent a
   new prefix without amending the convention.
+- **Every commit signed and signed-off.** `git commit -S -s` always: GPG
+  signature + `Signed-off-by` trailer, author = human operator, no AI
+  `Co-Authored-By`. Before opening, verify
+  `git log --show-signature <base>...HEAD` is all `G`. Crypto is enforced
+  by Forgejo branch protection, never by a CI job.
 - **Non-interactive by default in scripts.** On a terminal `gt pr create`
   without flags asks for title/body/next-step; any flag (even `--head`)
   skips the questions. A branch not on the remote yet is pushed after
@@ -110,7 +115,8 @@ push the branch to the `forgejo` remote first, then create the PR.
 
 Return: the PR index and URL; the `--base`/`--head` pair; the merge method
 used; whether the body came from `--body-file` (must always be yes
-for real PRs); the filled template file path.
+for real PRs); the filled template file path; the signing check
+(`git log --show-signature` all `G` + `Signed-off-by` present).
 
 ## References
 

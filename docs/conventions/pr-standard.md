@@ -18,6 +18,11 @@
   (no `flux diff`, no kubeconfig, no cluster access in checks).
 - **Fresh-review gate**: diff read in a NEW session (never the implementation session),
   scope matches the linked task, no secret values (names only).
+- **Signed commits (GPG + DCO)**: every commit in the PR range is GPG-signed
+  (`git log --show-signature <base>...HEAD` all `G`) and carries `Signed-off-by:`
+  (`git commit -S -s`). Author = human operator; no AI `Co-Authored-By` trailers.
+  Crypto is enforced by Forgejo branch protection (`require_signed_commits`),
+  never by a CI job.
 
 ## Mirrors are main-only
 

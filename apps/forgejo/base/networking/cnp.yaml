@@ -75,10 +75,15 @@ spec:
               protocol: TCP
 
     # 3. HTTP UI/API/registry through the Gateway Envoy lanes (:80/:443).
-    # TLS terminates at the Gateway, so the backend sees plain HTTP and the
-    # L7 allow-all is restored (F2 ran pure-L4 here because Forgejo served
-    # TLS itself for the retired :9443 lane). `fromEntities` untouched — F1
-    # world handling is slice B, separate trigger.
+    # TLS terminates at the Gateway, so the backend sees plain HTTP.
+    # Pure L4 (no L7 `http: - {}`): the L7 allow-all added no security value
+    # (it allowed all HTTP anyway) but forced all host/world/ingress traffic
+    # through the Cilium Envoy L7 proxy (port 15565). On 2026-11-02 that proxy
+    # upstream broke cluster-wide (SYN_RECV pile-up, CT ProxyRedirect Tx 0,
+    # Envoy ingress-cluster cx_connect_fail, Gateway 503 global) while L4
+    # direct worked (kube-probe via L4, ClusterIP, vmagent). L4 restores
+    # readiness/endpoints without changing the allowed L3/L4 scope.
+    # `fromEntities` untouched — F1 world handling is slice B, separate trigger.
     - fromEntities:
         - ingress
         - world
@@ -87,9 +92,6 @@ spec:
         - ports:
             - port: "3000"
               protocol: TCP
-          rules:
-            http:
-              - {}
 
     # 4. Pure L4 SSH Traffic from World / Host LoadBalancer (2222 Forgejo SSH)
     - fromEntities:

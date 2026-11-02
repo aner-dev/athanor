@@ -1,0 +1,46 @@
+# fix/gateway-envoy-repair — Repair the gateway-Envoy→pod upstream leg
+
+Status: Active
+Lane: live post-merge single-writer for PROD READS ONLY; any prod write (BPF flush, restarts, CNP edits) is a new explicit human order per incident. k3d disposable-full for repro/validation per skill k3d-local-dev. Pre-merge live validation from here is a misroute — reroute to a lane.
+
+Supersedes: `fix/cilium-gateway-upstream` (diagnosis closed L10, clusters torn down, 14-behind base) — continued here on current main, not rebased there.
+
+## Objective
+
+Restore the gateway-Envoy→pod TCP upstream leg so Gateway 503s clear, the Forgejo runner fetches tasks, the registry scans, `layer-05-apps` converges, and CI gates can run. Decide: targeted datapath fix (BPF/TPROXY/config) vs Cilium upgrade; land the fix with green L2+L3.
+
+## Why
+
+Blast radius is now PROVEN wider than one service (all CNP-independent, same leg):
+- Gateway 503 global (forgejo + grafana), `upstream connect error ... connection timeout`, `cx_connect_fail` grows, `rq_success` 0 — pod SYN-ACKs, Envoy never ACKs.
+- Runner daemon poll dead: `failed to fetch task: deadline exceeded` every 30s → all 13 PR-#285 gates stuck `Waiting to run` (CI fully stalled; `fj-ex rerun` re-queues into the same void).
+- Registry scan dead: `registry.athanor.local:443` (.241) `dial tcp i/o timeout` → `ImageRepository/ImagePolicy portfolio-site` `InProgress` forever → `layer-05-apps` health-check timeout (5m) → Flux revision frozen (source already HAS the merge) → durable CNP converge blocked.
+- Direct-to-pod works (API 200 via port-forward, kubelet/ClusterIP/SSH healthy under L4) — the app plane is fine; only the Envoy upstream leg is broken.
+- Upstream: `cilium/cilium#49784` + `issuecomment-6583755313` (1.20.2 bisection: NOT a 1.20.3 regression) + `issuecomment-6584007872` (CNP-independence verdict, secondhand with permission).
+
+## Specs
+
+- S1: `curl -k https://forgejo.athanor.local/api/healthz` AND `https://grafana.athanor.local/api/health` return 200 via gateway (not direct-pod).
+- S2: Runner `failed to fetch task` errors stop; queued jobs get picked up (PR checks leave `Waiting to run`).
+- S3: `ImageRepository/ImagePolicy portfolio-site` reach `Ready=True` (registry scan completes).
+- S4: `layer-05-apps` reports the post-#285 revision (no manual live patch needed; pod stays 1/1 across reconciles).
+- S5: No change to allowed L3/L4 scope of any service CNP as a side effect (pure datapath/config/upgrade play).
+
+## Tasks
+
+- [ ] T1 (confirm leg): from the node (human root batch), reproduce exact failing flow gateway→pod with `cilium-dbg monitor`, `bpf ct list` for the backend 4-tuple, Envoy `cx_connect_fail`/`rq_success` during curl; record command outputs (no inferred evidence).
+- [ ] T2 (decide): targeted fix (TPROXY/mark/`cilium-config`/Envoy pin) vs Cilium upgrade — matrix with blast radius, rollback, validation gates. k3d 1.20.2 bisection already says patch-upgrade is hygiene, not cure.
+- [ ] T3 (implement): minimal change with L2+L3 scoped validation + base-integrity; k3d disposable-full first, prod only post-merge single-writer.
+- [ ] T4 (verify S1-S4): gateway 200s, runner fetching, ImagePolicy Ready, layer-05-apps converged, gates runnable on a canary PR.
+- [ ] T5 (close): upstream follow-up on #49784 with the fix + version; retire note; fresh-session review before any merge.
+
+## Constraints
+
+- Live node: reads (`kubectl`, `cilium-dbg`, `bpftool` dumps via human `doas`) freely; writes (flushes, restarts, applies) ONLY on explicit per-operation human order.
+- Secrets: names only, never print values. Token ceremony stays human-mints/agent-never-sees.
+- No L6 in CI; `forgejo` canonical remote; base integrity vs `forgejo/main` before push.
+- Single-writer live: coordinate with any holder of a manual L4 window (today: `fix/forgejo-cnp-l4` session) before touching Cilium/Gateway infra.
+
+## Log
+
+L1: 2026-11-02 handoff — new branch `fix/gateway-envoy-repair` from `forgejo/main@e8061e26` (post-#285). Prior art: `odd/tasks/cilium-gateway-upstream.md` L1-L10 (H1/H2 proxy stall, k3d repro, bisection, CNP-independence) + `odd/tasks/forgejo-cnp-l4.md` L1-L13 (live triage, #285 merge e8061e26 via token-ceremony, runner/registry victims, holding-window state). Executor: open a NEW session in this worktree, read both docs + the #49784 thread, then T1.

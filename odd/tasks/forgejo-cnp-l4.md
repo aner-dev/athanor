@@ -13,7 +13,7 @@ S3: No change to allowed sources: `ingress`, `world`, `host` on TCP 3000 remain 
 
 - [x] T1 (S1-S3): Remove L7 `rules: http: - {}` from rule 3 in `apps/forgejo/base/networking/cnp.yaml`, keep comment updated; commit as work-unit.
 - [ ] T2 (S1-S2): Verify via Flux reconcile: pod Ready, endpoints populated, kube-probe logs succeeding.
-- [ ] T3: Open PR against `forgejo/main` with `type:bug`, record gate results; do NOT merge from execution session. (Peer gateway-agent 2026-11-02: su lado cerrado sin fix del gateway — fue diagnóstico + #49784; el fix es nuestro L4. Nuestro PR NO espera por ellos; camino = ventana L4 manual + token-ceremony.)
+- [x] T3: Open PR against `forgejo/main` with `type:bug`, record gate results; do NOT merge from execution session. PR #285 `fix(forgejo): drop L7 allow-all on :3000, restore Ready via pure L4` abierto 2026-11-02 vía token-ceremony (port-forward directo al pod + GITEA_TOKEN env, gateway bypasseado). Gates: PENDIENTE pegar `pr checks 285`. Merge: sesión fresca de review, nunca esta.
 
 ## Log
 
@@ -33,3 +33,5 @@ L7: 2026-11-02 triage-B AUTORIZADO por el usuario (no esperar al gateway). `kube
 L8: 2026-11-02 peer `fix/cilium-gateway-upstream` responde: (1) no tocan el vivo, lado cerrado (L9), sin necesidad de ventana; (2) de su rama NO viene fix del gateway — diagnóstico + #49784; el fix es nuestro L4, nuestro PR no les espera; camino = ventana L4 manual + token-ceremony; (3) cruce k3d-pod→pod-L4-OK vs vivo-gateway→pod-KO-con-L4 aísla pierna rota a gateway-Envoy→pod (path ingress, mark 0x80000). Veredicto CNP-independencia con costo cero: la pierna falla con L7 (L5: EDS poblada + cx_connect_fail) y con L4 (triage: endpoints ready, direct-pod 200, gateway timeout) + gateway 503 para grafana (no pasa por nuestra CNP). Lectura actual: Flux ya revirtió a L7, pod 0/1 — revert confirmado. Push d194210f OK pre-revert; commit L8 local, push pendiente de próxima ventana L4.
 
 L9: Peer confirma sumado al #49784 como issuecomment-6584007872 con atribución (secondhand con permiso) y veredicto CNP-independiente; L10 en su doc. Issue con scope preciso: pierna (gateway-)Envoy→pod, no capa de policy. Coordinación cerrada — queda solo nuestro T3 vía token-ceremony.
+
+L10: 2026-11-02 PR #285 CREADO por el humano (token-ceremony single-use `all`, port-forward al pod + env, bypasseando gateway 503). Ventana L4 + push c8037f65 verificados pre-creación. Tokens single-use a borrar (dos minteados, uno quemado en chat). Merge pendiente: sesión fresca + gates verdes.

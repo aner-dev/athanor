@@ -97,6 +97,13 @@ customDNS:
     # cilium-gateway-external-gateway 192.168.100.240 serves :443). Off-LAN
     # resolves via CF to the tunnel. No CF round-trip at home.
     vpn.athanor.fyi: 192.168.100.240
+    # athanor.fyi + www.athanor.fyi -> .240: LAN split-horizon for the apex
+    # hub (P0 personal-site) — same pattern as vpn.athanor.fyi above.
+    # Off-LAN resolves via CF to the tunnel. No CF round-trip at home.
+    # TLS note: apex + www are SANs of athanor-public-wildcard-tls, so the
+    # external-gateway serves them on :443 with Full Strict intact.
+    athanor.fyi: 192.168.100.240
+    www.athanor.fyi: 192.168.100.240
     # Tailnet MagicDNS mirror (headscale base_domain ts.athanor.fyi): static-DNS
     # clients (phone WiFi .242, LAN) never consult tailnet DNS (100.100.100.100),
     # so mirror known nodes here. IPs stable while headscale DB persists;

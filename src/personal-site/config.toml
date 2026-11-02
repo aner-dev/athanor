@@ -1,0 +1,35 @@
+# The base URL the site will be served from.
+base_url = "https://athanor.fyi"
+
+title = "Athanor — Leandro Etcheverry"
+description = "Kubernetes, homelab and platform engineering — notes in English y español."
+
+default_language = "en"
+
+generate_feeds = true
+feed_filenames = ["atom.xml"]
+build_search_index = false
+
+taxonomies = [
+  { name = "tags", feed = true, paginate_by = 10 },
+]
+
+[markdown]
+bottom_footnotes = true
+
+[languages.es]
+title = "Athanor — Leandro Etcheverry"
+description = "Kubernetes, homelab e ingeniería de plataforma — notas en español e inglés."
+generate_feeds = true
+feed_filenames = ["atom.xml"]
+build_search_index = false
+taxonomies = [
+  { name = "tags", feed = true, paginate_by = 10 },
+]
+
+[extra]
+author_name = "Leandro Etcheverry"
+author_handle = "@aner / anerleon"
+contact_email = "contact@athanor.fyi"
+og_image = "/og-image.png"
+author = "Leandro Etcheverry"

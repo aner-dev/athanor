@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="{% if lang %}{{ lang }}{% else %}{{ config.default_language }}{% endif %}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  {# Every route renders og:title, og:description, og:url, og:type + shared og:image. #}
+  {% if page %}
+    <title>{{ page.title }} — {{ config.title }}</title>
+    <meta name="description" content="{{ page.description | default(value=config.description) }}">
+    <meta property="og:title" content="{{ page.title }}">
+    <meta property="og:description" content="{{ page.description | default(value=config.description) }}">
+    <meta property="og:url" content="{{ config.base_url | safe }}{{ page.path | safe }}">
+    <meta property="og:type" content="article">
+  {% elif section %}
+    <title>{{ section.title }} — {{ config.title }}</title>
+    <meta name="description" content="{{ section.description | default(value=config.description) }}">
+    <meta property="og:title" content="{{ section.title }}">
+    <meta property="og:description" content="{{ section.description | default(value=config.description) }}">
+    <meta property="og:url" content="{{ config.base_url | safe }}{{ section.path | safe }}">
+    <meta property="og:type" content="website">
+  {% else %}
+    <title>{{ config.title }}</title>
+    <meta name="description" content="{{ config.description }}">
+    <meta property="og:title" content="{{ config.title }}">
+    <meta property="og:description" content="{{ config.description }}">
+    <meta property="og:url" content="{{ config.base_url | safe }}/">
+    <meta property="og:type" content="website">
+  {% endif %}
+  <meta property="og:image" content="{{ config.base_url | safe }}{{ config.extra.og_image | safe }}">
+  <link rel="canonical" href="{% if page %}{{ config.base_url | safe }}{{ page.path | safe }}{% elif section %}{{ config.base_url | safe }}{{ section.path | safe }}{% else %}{{ config.base_url | safe }}/{% endif %}">
+  <link rel="stylesheet" href="{{ get_url(path='css/style.css') | safe }}">
+  <link rel="alternate" type="application/atom+xml" title="Atom feed" href="{{ get_url(path='atom.xml') | safe }}">
+</head>
+<body>
+  <header>
+    <nav>
+      <a href="{{ get_url(path='@/_index.md') | safe }}">Home</a>
+      <a href="{{ get_url(path='@/start-here/_index.md') | safe }}">Start-Here</a>
+      <a href="{{ get_url(path='@/writing/_index.md') | safe }}">Writing</a>
+      <a href="{{ get_url(path='@/videos/_index.md') | safe }}">Videos</a>
+      <a href="{{ get_url(path='@/waitlist/_index.md') | safe }}">Course waitlist</a>
+      <span class="lang-switch">
+        <a href="{{ config.base_url | safe }}/" hreflang="en">EN</a> /
+        <a href="{{ config.base_url | safe }}/es/" hreflang="es">ES</a>
+      </span>
+    </nav>
+  </header>
+  <main>
+    {% block content %}{% endblock content %}
+  </main>
+  <footer>
+    <p>Leandro Etcheverry ({{ config.extra.author_handle }}) — Kubernetes / homelab / platform. Contact: {{ config.extra.contact_email }}.</p>
+  </footer>
+</body>
+</html>

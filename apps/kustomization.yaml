@@ -18,6 +18,7 @@ resources:
   # odd/tasks/fix-gateway-403.md).
   - ./forgejo-runner/production/
   - ./portfolio-site/production/ # T4: first external exposure (digest pinned 2026-10-26)
+  - ./personal-site/production/ # P0 personal-site: apex hub adopted 2026-11-01 (DNS live, digest pinned)
 
   # --- NOT ADOPTED (uncomment when ready) ---
   # Passthroughs (uncommenting deploys base content):

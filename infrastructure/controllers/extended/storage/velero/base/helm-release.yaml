@@ -16,6 +16,12 @@ spec:
         namespace: flux-system
   values:
     podLabels:
+      # S3 lane enrolment: ccnp-rustfs-s3-access requires the pod label
+      # (ns s3-client alone is not enough — verified live i/o timeout).
+      # Applies to server Deployment AND node-agent DaemonSet (both
+      # templates honor top-level podLabels), covering BSL validation
+      # and kopia data movement. Precedents: longhorn, victoriametrics.
+      athanor.io/requires-s3: "true"
 
     # Use the Kopia uploader (ADR-082: Kopia over Restic)
     configuration:

@@ -48,6 +48,17 @@ Verification (per exposure change):
 Scope: public websites behind `external-gateway` + Cloudflare tunnel, multi-site long-term (S1).
 
 Precedent: `apps/portfolio-site/` (first external site, live skeleton).
+Second consumer: `apps/personal-site/` (apex hub, P0 manifests-only — not adopted).
+
+### New-surface amendment: personal-site (P0, 2026-11-01)
+
+Threat sketch: static read-only Zola hub, same class as portfolio. Reads:
+Markdown + RSS over HTTPS. Writes: none (no auth surface, no sessions, no
+backend, no embeds — video shelf is links-only, waitlist is a mailto stub).
+Blast radius of a route bypass: identical to portfolio — attacker serves the
+same public files. Verdict: public-class approved, same checklist rows apply
+(namespace → CNP → route → tunnel → hardening). Adoption (aggregator entry +
+DNS + tunnel) is a separate deploy decision, post writer-of-record confirmation.
 
 1. **Namespace** — PSS `restricted` (`enforce` + `warn`, `latest`); labels
    `athanor.io/network-zone: apps`, `athanor.io/gateway: external`; annotation

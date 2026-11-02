@@ -1,0 +1,51 @@
+# fix/cilium-gateway-upstream — Cilium ingress-reply root cause + fix/upgrade
+
+Status: Active
+Lane: disposable-full (k3d-local-dev S6: CNP/network/Flux-structure; app/instant lanes do NOT apply)
+
+## Objective
+
+Pinpoint why Gateway Envoy upstream TCP to pod backends never completes (SYN arrives, pod SYN-ACKs, Envoy never ACKs → `upstream connect ... reset reason: connection timeout`, `cx_connect_fail` grows, `rq_success` stays 0), while same-source-IP host/pod L4 flows complete. Decide: Cilium config fix vs version upgrade; file upstream issue with evidence.
+
+## Problem
+
+- Post-reboot 2026-11-02: all L7 `ProxyRedirect` flows stuck (SYN_RECV pile-up, BPF CT `Tx 0`), Gateway 503 global.
+- After reboot + Forgejo CNP L7→L4 (live): kubelet/ClusterIP/SSH healthy, Gateway→Grafana (L4) recovered, but Gateway→Forgejo still 503 with identical symptoms at TCP level.
+- Kernel proof: conntrack `mark=524288` (`0x80000` = identity `ingress << 16`) on all stuck flows; completed flows `mark=0`. Endpoint 471 BPF policy correct (ingress 3000 L4/NONE, verdict `allow`), endpoint `ready`, no failed controllers.
+- iptables/mangle/TPROXY base verified sane by human (`CILIUM_PRE_mangle` matching, NOTRACK rules present).
+- Remaining hypotheses: (H1) stale BPF-CT hijack of Envoy 4-tuples; (H2) reply-path drop for ingress-marked sockets (TPROXY/cgroup mark interaction); (H3) Cilium 1.20.3 + k3s 1.34 + TCX + external Envoy version bug.
+
+## Why
+
+Gateway is the only HTTPS/API ingress; with it partially down, Forgejo API/PR creation is blocked and every worktree's delivery loop is degraded. The Forgejo L4 CNP (branch `fix/forgejo-cnp-l4`, 7 commits pushed) removes the L7 SPOF but does NOT fix Gateway→pod TCP.
+
+## Scope
+
+- In: k3d repro (Cilium 1.20.3, Gateway API, L7 allow-all CNP vs L4 CNP), BPF CT/policy dumps of exact failing flows, `cilium.l7policy` upstream-filter behavior on gateway clusters, upgrade-or-config decision matrix, upstream issue draft.
+- Out: merging anything to `forgejo/main` from here; touching the live node beyond read-only `kubectl`/`cilium-dbg` (no BPF flushes, no restarts — done enough); secrets (name only, never print).
+
+## Constraints
+
+- Pre-merge validation runs ONLY in disposable k3d loop (skill k3d-local-dev); never against prod.
+- k3d fidelity limits (per skill): no main-only Gateway listeners, no prod DNS/tunnel/S3/Longhorn/single-node limits — a clean repro still proves the datapath bug; a non-repro does NOT disprove it (record either way).
+- Known k3d informational failures stay informational (cilium-cli#399, cilium/cilium#41979).
+- Live cluster is post-merge single-writer; this worktree never `kubectl apply`s to prod.
+
+## Tasks
+
+- [ ] T1 (repro): k3d disposable-full `fix-cilium-gateway-upstream` (k3s v1.34.5-k3s1, Cilium 1.20.3 per skill pins), Flux bootstrap of slice branch, deploy minimal backend (http-echo) + Gateway HTTPRoute + two CNPs (L7 allow-all vs L4). Reproduce: gateway→backend via L7-policy CNP. Record repro yes/no with Envoy `cx_connect_fail`/`rq_success`.
+- [ ] T2 (pinpoint): during repro gateway curl, capture `cilium-dbg bpf ct list` for backend IP + `bpftool map dump id <CT>` (human runs doas batch) + `cilium-dbg monitor --related-to <ep>`; classify H1/H2/H3. Human batch: `doas sh -c 'bpftool map dump id 44' | grep -B3 -A10 '<backend-ip>' | head -100` within 60s of the curl.
+- [ ] T3 (decision): config fix (TPROXY off / L4-only doctrine / Envoy version pin) vs Cilium upgrade — matrix with blast radius, rollback, validation gates.
+- [ ] T4 (upstream): draft issue for `cilium/cilium` with bundle (versions, `cilium status`, CNP pair, monitor excerpt, CT excerpt, marks). Human files it (or authorizes `gh issue create` — foreign repo, no local remote impact).
+- [ ] T5 (repo fix if config-side): minimal PR against `forgejo/main` with L2+L3 scoped validation + base-integrity; chained behind `fix/forgejo-cnp-l4` if still unmerged.
+
+## Acceptance
+
+- H-classification recorded with command outputs (no inferred evidence).
+- Either a validated repo-side fix with green L2+L3, or an upgrade proposal with rollback plan, or a filed upstream issue number — or an honest negative (no repro in k3d + documented limits).
+- Live node untouched by writes from this worktree.
+
+## Log
+
+L1: 2026-11-02 live incident (Forgejo 0/1 + Gateway 503 global) → reboot fixed host-L7 and gateway->Grafana; gateway->Forgejo still 503 with Envoy-specific SYN-ACK loss; evidence in `docs/til/2026-11-02-cilium-l7-proxy-outage.md` (branch fix/forgejo-cnp-l4) + Engram topic `cilium-l7-outage-2026-11-02`.
+L2: Worktree created from `forgejo/main@058c38e7`; lane disposable-full per k3d-local-dev S6/S4 (CNP/network). Human authorized session; privileged host commands stay human-executed.

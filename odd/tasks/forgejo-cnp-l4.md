@@ -12,8 +12,8 @@ S3: No change to allowed sources: `ingress`, `world`, `host` on TCP 3000 remain 
 ## Tasks
 
 - [x] T1 (S1-S3): Remove L7 `rules: http: - {}` from rule 3 in `apps/forgejo/base/networking/cnp.yaml`, keep comment updated; commit as work-unit.
-- [ ] T2 (S1-S2): Verify via Flux reconcile: pod Ready, endpoints populated, kube-probe logs succeeding.
-- [x] T3: Open PR against `forgejo/main` with `type:bug`, record gate results; do NOT merge from execution session. PR #285 `fix(forgejo): drop L7 allow-all on :3000, restore Ready via pure L4` abierto 2026-11-02 vía token-ceremony (port-forward directo al pod + GITEA_TOKEN env, gateway bypasseado). Gates: PENDIENTE pegar `pr checks 285`. Merge: sesión fresca de review, nunca esta.
+- [x] T2 (S1-S2) triage-verified 2026-11-02 (2 ventanas L4 en vivo: pod bc9zl 0/1→1/1, `forgejo-forgejo-http/ssh` poblados, SSH VIP OPEN, kubelet 200). Durable-vía-Flux-reconcile queda para post-merge del #285; Flux revierte el parche manual en minutos.
+- [x] T3: Open PR against `forgejo/main` with `type:bug`, record gate results; do NOT merge from execution session. PR #285 `fix(forgejo): drop L7 allow-all on :3000, restore Ready via pure L4` abierto 2026-11-02 vía token-ceremony (port-forward directo al pod + GITEA_TOKEN env, gateway bypasseado). Gates: `pr checks 285` ~14:51Z → 0 failing, 0 successful, 13 pending (`Waiting to run`), mergeable:yes. Runner `forgejo-runner-5cb4f46f87-bd569` 1/1 Running — jobs encolados; re-chequear en minutos (puede ser lag de scheduling) y si sigue trabado, loop forgejo-ci-self-healing vía lane :9443 (fj-ex, login human-gated). Merge: sesión fresca de review, nunca esta; merge directo RECHAZADO (gates sin verde + T3 + el merge no arregla el gateway, CNP-independiente probado).
 
 ## Log
 
@@ -35,3 +35,5 @@ L8: 2026-11-02 peer `fix/cilium-gateway-upstream` responde: (1) no tocan el vivo
 L9: Peer confirma sumado al #49784 como issuecomment-6584007872 con atribución (secondhand con permiso) y veredicto CNP-independiente; L10 en su doc. Issue con scope preciso: pierna (gateway-)Envoy→pod, no capa de policy. Coordinación cerrada — queda solo nuestro T3 vía token-ceremony.
 
 L10: 2026-11-02 PR #285 CREADO por el humano (token-ceremony single-use `all`, port-forward al pod + env, bypasseando gateway 503). Ventana L4 + push c8037f65 verificados pre-creación. Tokens single-use a borrar (dos minteados, uno quemado en chat). Merge pendiente: sesión fresca + gates verdes.
+
+L11: Gates #285 ~14:51Z: 13 pending / 0 failing / 0 successful, mergeable:yes. Runner 1/1 Running en cluster. Decisión: NO merge directo (gates pendientes + T3 + sesión fresca + el merge L4 no toca el 503 gateway). Camino CI: re-chequear `pr checks` (lag normal de scheduling) y si persiste, skill forgejo-ci-self-healing con fj-ex por lane :9443 — login human-gated, el agente no toca esas credenciales.

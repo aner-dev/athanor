@@ -19,3 +19,5 @@ S3: No change to allowed sources: `ingress`, `world`, `host` on TCP 3000 remain 
 
 L1: User 2026-11-02: "Forgejo esta caido, explorá y fixeá" + later: long-term root cause, document, learn, evaluate networking design change; authorized host debug + cilium-agent restart.
 L2: Evidence: pod 0/1, readiness timeout to podIP:3000/api/healthz; BPF CT shows L7 `ProxyRedirect` stuck (Tx 0) for host+ingress, L4 works; Envoy `ingress-cluster` cx_connect_fail; Gateway 503 global (all services); live L4 patch restored 1/1 + endpoints, Flux reverted.
+
+L3: 2026-11-02 push OK: `git push forgejo fix/forgejo-cnp-l4` (SSH via .243 after live L4 patch restored endpoints). Commits: 178d937f (docs plan), b98c0817 (fix CNP). Base integrity PASS vs forgejo/main 058c38e7. L2+L3 scoped validation PASS. PR creation BLOCKED: `gt doctor` HTTPS :443 000000 (gateway 503 global, same incident) — PR to be opened once gateway API recovers; branch is pushed and safe.

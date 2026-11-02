@@ -23,7 +23,7 @@ Lane: none (cero manifests; verificación = suites bash offline + shellcheck + s
 - [x] T2 — `scripts/worktree-cleanup-audit.sh` (solo diagnostica) + self-check corriéndolo en vivo. Route: inline. Commit: ae371f53 (tabla real + shellcheck PASS).
 - [x] T3 — Hook retire fail-soft + higiene `git worktree prune` (doc + cambio mínimo). Route: inline. Commit: 1d8eb0ce — guard probado: missing → warning + exit 0; presente → passthrough idéntico.
 - [x] T4 — Fix `mktemp -d` del test gt: RED (suite con TMPDIR limpio) → GREEN + comment del manifest. Route: inline, test-first real. Commit: 621daf6b — RED 7/15 sin /tmp/opencode, GREEN 22/0 post-fix.
-- [ ] T5 — Edits `shell-paste-harness` + decisión rename `worktrunk-tea-flow` + `docs/conventions/worktree-cleanup.md`. Route: inline.
+- [x] T5 — Edits `shell-paste-harness` + decisión rename `worktrunk-tea-flow` + `docs/conventions/worktree-cleanup.md`. Route: inline. Commit: 55b15f09 — rename: NO ( historic name, nota en el skill); regla 6 agregada.
 - [ ] T6 — Suites + shellcheck + check-odd-plan + check-base-integrity, push, PR draft. Route: inline.
 
 ## Log

@@ -49,3 +49,8 @@ Gateway is the only HTTPS/API ingress; with it partially down, Forgejo API/PR cr
 
 L1: 2026-11-02 live incident (Forgejo 0/1 + Gateway 503 global) → reboot fixed host-L7 and gateway->Grafana; gateway->Forgejo still 503 with Envoy-specific SYN-ACK loss; evidence in `docs/til/2026-11-02-cilium-l7-proxy-outage.md` (branch fix/forgejo-cnp-l4) + Engram topic `cilium-l7-outage-2026-11-02`.
 L2: Worktree created from `forgejo/main@058c38e7`; lane disposable-full per k3d-local-dev S6/S4 (CNP/network). Human authorized session; privileged host commands stay human-executed.
+
+## Log (cont.)
+
+L3: 2026-11-02 ~14:1xZ — Flux revirtió el live-L4 (CNP vuelve a L7, pod bc9zl 0/1, endpoints vacíos). Gateway 503 TOTAL otra vez (Forgejo Y Grafana) con el Envoy nuevo (gj7k8): sospecha de xDS `cilium.NetworkPolicy` incompleto en el Envoy nuevo (logs: `initial fetch timed out` para ese tipo) con filtro upstream `cilium.l7policy` en fail-closed para TODOS los backends. El dump `bpftool map dump id 44` vacío fue mapa equivocado: id 44 es `cilium_ct_any4_global` (no-TCP); los flujos TCP viven en `cilium_ct4_global` — buscar su id con `bpftool map show | grep -E 'ct4'` (suele ser `cilium_ct4_global`). La prueba de marks por kernel (`0x80000` = ingress trabado, `mark=0` completa) SIGUE válida y es la evidencia central.
+L4: push/SSH por `.243:2222` andan cuando el pod tiene endpoints (ventanas live-L4); la API/HTTPS (gateway) es lo caído. Rama `fix/forgejo-cnp-l4` (7 commits) pusheada, PR bloqueado por API.

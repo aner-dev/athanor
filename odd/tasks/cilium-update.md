@@ -1,0 +1,36 @@
+# cilium-update — Cilium 1.20.3 → 1.20.4 upgrade (Lane B)
+
+Branch `feat/cilium-update` from `forgejo/main` (`c8d0713b`).
+
+Status: Active. Date: 2026-11-03 (user-authorized plan; prep runs in parallel with Lane A diagnosis, live apply needs explicit order + window).
+Lane: disposable-full (Cilium datapath-affecting Helm change → k3d disposable-full validation per k3d-local-dev lane table; live cluster is post-merge single-writer only).
+
+## Objective
+
+Prepare and, on explicit human order with a maintenance window, apply the Cilium 1.20.3 → 1.20.4 upgrade; verify whether the gateway Envoy→pod upstream leg (S1 of `odd/tasks/gateway-envoy-repair.md`) recovers. 1.20.4 ships two fixes in the exact symptom area (#49568 Gateway forwarding regression, #49383 xDS listener handling) plus a Go security patch — upgrade has independent hygiene value even if it is not the cure.
+
+## Specs
+
+- **S1**: "no es mejor hacer upgrade a la latest? se supone que las updates traen fixes cierto?" — answer with evidence, not faith: installed 1.20.3 vs stable 1.20.4 (plus 1.21.0-pre.4 pre-release, out of scope); 1.20.4 notes verified 2026-11-03.
+- **S2**: Lane B runs in parallel with Lane A diagnosis; Lane C (workarounds) is dead by realm proof. If Lane A finds a config cause first, this lane becomes hygiene-scheduled; if not, it is the highest-probability fix attempt.
+- **S3**: Live apply ONLY on explicit human order + window (disruptive: agent restart, datapath flap). Prep (diff, k3d) needs no order. Single-writer coordination for any live write.
+- **S4**: Caveat carried from verification: cluster has ZERO BackendTLSPolicy objects, so #49568's documented trigger is absent — its fix may not cover this bug. #49383 (xDS listener handling) is the closer match to the observed EDS-flap/init_fetch_timeout signature.
+
+## Tasks
+
+- [ ] T1 (S1): values + images diff 1.20.3 → 1.20.4 (chart, agent/envoy/operator digests; list every Gateway/Envoy/xDS-related change). Route: direct inline (bounded reads). Validate: diff posted in task log, no unreviewed pins.
+- [ ] T2 (S1, S2): k3d disposable-full validation of the bumped chart (CNP dry-run gate, connectivity suite with the 2 known platform failures as informational, gateway smoke to the extent the lane allows — k3d cannot validate the Gateway VIP leg itself). Route: k3d-local-dev skill, disposable-full lane. Validate: lane gates green per skill.
+- [ ] T3 (S3): rollout plan with window, order of operations (operator → agents → envoy), rollback (previous chart version + values), and health gates post-restart (agent Ok count, EDS populate, S1 curl). Route: direct inline (doc-only). Validate: plan reviewed before any live step.
+- [ ] T4 (S3): LIVE APPLY — blocked until explicit human order names the window. NEVER auto-start. Route: human order required, single-writer lane.
+- [ ] T5 (S2): post-upgrade verify: `curl -k https://forgejo.athanor.local/api/healthz` (does S1 clear?), EDS/counters per-curl delta, runner + scans state. Route: direct inline (reads only). Validate: observed deltas, not assumptions.
+- [ ] T6: close — record version + evidence in `odd/tasks/gateway-envoy-repair.md` (S1 verdict), retire note, fresh-session review before any follow-up PR.
+
+## Constraints
+
+- No live writes (applies, restarts, deletes) without explicit per-operation human order; lane A diagnosis (reads) proceeds unaffected.
+- `forgejo` canonical; base integrity vs `forgejo/main` before push; PR + fresh review before merge per repo rule.
+- No secrets in docs or code; 1.21.x pre-releases are out of scope for prod.
+
+## Log
+
+- L1: User 2026-11-03 (verbatim order): "crea el 'wts -c feat/cilium-update' y commiteá el ODD de lane B asi lo pongo a ejecutar ahora en paralelo." Context: strategy decision A+B parallel, C dead; 1.20.4 notes verified (two relevant fixes #49568/#49383, zero BackendTLSPolicy objects live); installed 1.20.3 is one patch behind stable.

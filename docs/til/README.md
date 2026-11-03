@@ -80,4 +80,6 @@ One file per surprise. Small, dated, searchable. If it grows into a decision, it
 - 2026-10-30-grafana-init-chown-data-vs-restricted-pss.md
 - 2026-11-01-ci-setup-resolving-not-downloading.md
 - 2026-11-01-cloudflare-tunnel-outbound-only-no-desec-edge.md
+- 2026-11-02-cilium-l7-proxy-outage.md
 - 2026-11-02-renovate-auth-failure-is-tls.md
+- 2026-11-04-gateway-envoy-bpf-host-routing.md

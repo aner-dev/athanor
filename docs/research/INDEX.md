@@ -1,0 +1,41 @@
+# Research Index — `athanor` homelab
+
+Snapshot `2026-11-04`. Statuses mirror each file's own header; source of truth
+is the file itself, not this table. Rule: one row per doc, newest first within
+each section; incident chains stay together in timeline order with the verdict
+on one line. Engram mirror topic is noted where one exists (recovery path:
+`mem_context` → `mem_search` by topic → `mem_get_observation`).
+
+## Incident chain: gateway Envoy→pod stall (2026-11-02 → 2026-11-04)
+
+Read in timeline order. Verdict: BPF host routing drops the TPROXY reply;
+fix H1 `bpf.hostLegacyRouting: true` (PR #290). Engram topic:
+`gateway-envoy-2026-11`.
+
+| Date | Doc | One line |
+| ---- | --- | -------- |
+| 2026-11-02 | [TIL cilium-l7-proxy-outage](../til/2026-11-02-cilium-l7-proxy-outage.md) | Sibling CNP-leg view: L7 proxy stalls, L4 passes; live-patch proof |
+| 2026-11-03 | [cilium-envoy-human-guide](cilium-envoy-human-guide.md) | Mechanism deep-dive + recall drills (14 concepts, open threads) |
+| 2026-11-04 | [gateway-envoy-postmortem](gateway-envoy-postmortem.md) | **Start here**: timeline, 10-hypothesis ladder, fix, lessons |
+| 2026-11-04 | [TIL gateway-envoy-bpf-host-routing](../til/2026-11-04-gateway-envoy-bpf-host-routing.md) | One-idea version: identical xDS diff ⇒ reply-path; knob + precedents |
+
+Live trackers (ephemeral, retire with the worktrees): `odd/tasks/gateway-envoy-repair.md`
+(Lane A, L1–L30), `odd/tasks/cilium-update.md` (Lane B 1.20.4, L1–L11).
+Upstream: `cilium/cilium#49784` (ours, open), `#35559`/`#30510`/`#32592`
+(same-signature precedents).
+
+## Other research
+
+| Doc | About |
+| --- | ----- |
+| [alchemy-topology](alchemy-topology.md) | — |
+| [data-eng-narrative](data-eng-narrative.md) | — |
+| [linkedin-alternatives-roi-geo](linkedin-alternatives-roi-geo.md) | — |
+| [mutt-wizard-analysis](mutt-wizard-analysis.md) | — |
+| [observability-demand-audit](observability-demand-audit.md) | — |
+| [observability-logs-traces-rationale](observability-logs-traces-rationale.md) | — |
+| [pimalaya-delta-analysis](pimalaya-delta-analysis.md) | — |
+| [portfolio-gap-t1-5](portfolio-gap-t1-5.md) | — |
+| [professional-infra-curated-context](professional-infra-curated-context.md) | — |
+| [pulumi-agent-notes](pulumi-agent-notes.md) | — |
+| [zola-evaluation](zola-evaluation.md) | — |

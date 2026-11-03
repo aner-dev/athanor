@@ -18,7 +18,7 @@ Prepare and, on explicit human order with a maintenance window, apply the Cilium
 
 ## Tasks
 
-- [ ] T1 (S1): values + images diff 1.20.3 → 1.20.4 (chart, agent/envoy/operator digests; list every Gateway/Envoy/xDS-related change). Route: direct inline (bounded reads). Validate: diff posted in task log, no unreviewed pins.
+- [x] T1 (S1): values + images diff 1.20.3 → 1.20.4 (chart, agent/envoy/operator digests; list every Gateway/Envoy/xDS-related change). Route: direct inline (bounded reads). Validate: diff posted in L2, no unreviewed pins.
 - [ ] T2 (S1, S2): k3d disposable-full validation of the bumped chart (CNP dry-run gate, connectivity suite with the 2 known platform failures as informational, gateway smoke to the extent the lane allows — k3d cannot validate the Gateway VIP leg itself). Route: k3d-local-dev skill, disposable-full lane. Validate: lane gates green per skill.
 - [ ] T3 (S3): rollout plan with window, order of operations (operator → agents → envoy), rollback (previous chart version + values), and health gates post-restart (agent Ok count, EDS populate, S1 curl). Route: direct inline (doc-only). Validate: plan reviewed before any live step.
 - [ ] T4 (S3): LIVE APPLY — blocked until explicit human order names the window. NEVER auto-start. Route: human order required, single-writer lane.
@@ -34,3 +34,4 @@ Prepare and, on explicit human order with a maintenance window, apply the Cilium
 ## Log
 
 - L1: User 2026-11-03 (verbatim order): "crea el 'wts -c feat/cilium-update' y commiteá el ODD de lane B asi lo pongo a ejecutar ahora en paralelo." Context: strategy decision A+B parallel, C dead; 1.20.4 notes verified (two relevant fixes #49568/#49383, zero BackendTLSPolicy objects live); installed 1.20.3 is one patch behind stable.
+- L2: T1 diff 2026-11-03 — 1.20.4 es security patch (CVE-2026-111943, Go 1.26.10) + bugfixes. Gateway/Envoy/xDS: #49568 (Gateway BackendTLSPolicy regression de 1.20.3; trigger ausente en repo: cero manifests, solo schemas + docs), #49383 (Envoy xDS listener handling across restoration/address changes/rejected updates — match más cercano a EDS-flap/init_fetch_timeout), #49076 (CiliumEnvoyConfig solo redirige Services de su namespace). Otros: #49112 (DNS SERVFAIL startup), #48349 (terminating backends evictados con trafficDistribution), #49204 (IPv6 ClusterIP checksum <6.12), #49177 (NAT46 panic). Imágenes 1.20.4: cilium `20fe92e4…`, operator `f94e9812…`, hubble-relay `cb234082…` (full digests en release notes). Cambio en repo: un solo pin `repository-oci.yaml` tag 1.20.3→1.20.4; `helm-release.yaml` sin digest pins. Fuente: https://github.com/cilium/cilium/releases/tag/v1.20.4.

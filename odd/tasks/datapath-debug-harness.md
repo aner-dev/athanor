@@ -1,10 +1,9 @@
 # datapath-debug-harness — Agent host-level debug capability + triage doctrine
 
-Status: Planned — DO NOT IMPLEMENT in the authoring session/worktree
-(`fix/gateway-envoy-repair`, which owns only the incident). Implementation
-happens in a fresh worktree + fresh session, one task at a time, in T-order.
-Lane: docs → k3d/instant where applicable; live-cluster writes follow the
-single-writer rule and need their own per-operation order at that time.
+Branch `feat/datapath-debug-harness` from `forgejo/main` (`e8061e26`). Plan-only commit; per-task lanes at execution.
+
+Status: Active. Date: 2026-11-02 (user-authorized plan; implementation starts in a fresh session — never in the authoring session/worktree `fix/gateway-envoy-repair`).
+Lane: none (plan-only commit; per-task lanes declared at execution: T1 docs → L2-L3 local).
 
 ## Objective
 
@@ -24,10 +23,10 @@ before merging only GitOps config back.
 
 ## Specs
 
-- S1: "con todo este 'contexto curado' que creaste, tenes informacion suficiente para una mejora del harness y/o documentacion util para cambios arquitectonicos y de diseño del cluster? bpftool usage, agentic skills, cilium knowledge, constraints & disadvantages of the current setup."
-- S2: "Y lo mismo para lo positivo; reenforcement de current design patterns & standards, confirmacion de decisiones tomadas anteriormente, refinings y/o extensiones de current structure."
-- S3: "el 'doas manual dev command workflow' que pasamos fue cumbersome y MUY CONTRAPRODIVO; existe una manera de crear un entorno isolated donde el agente pueda fixear y tirar 'doas' commands sin requerir mi permiso? Requeriría quiza alguna logica VM? qemu, kata containers, etc, para 'simular' un entorno 'HOST' y despues de testear la config en ese host isolated 'mergear' la host config fixed?"
-- S4: "nada de implementar, estamos planeando y racionalizando la creacion e implementacion de esos features. Asi que primero analiza todos thoroughly, luego del deep-analysis dame las recomendaciones finales. Quiza se puede encapsular todo en un ODD plan para implementarlo en otro worktree; en ESTE y en ESTA Session NO sera ejecutado."
+- **S1**: "con todo este 'contexto curado' que creaste, tenes informacion suficiente para una mejora del harness y/o documentacion util para cambios arquitectonicos y de diseño del cluster? bpftool usage, agentic skills, cilium knowledge, constraints & disadvantages of the current setup."
+- **S2**: "Y lo mismo para lo positivo; reenforcement de current design patterns & standards, confirmacion de decisiones tomadas anteriormente, refinings y/o extensiones de current structure."
+- **S3**: "el 'doas manual dev command workflow' que pasamos fue cumbersome y MUY CONTRAPRODIVO; existe una manera de crear un entorno isolated donde el agente pueda fixear y tirar 'doas' commands sin requerir mi permiso? Requeriría quiza alguna logica VM? qemu, kata containers, etc, para 'simular' un entorno 'HOST' y despues de testear la config en ese host isolated 'mergear' la host config fixed?"
+- **S4**: "nada de implementar, estamos planeando y racionalizando la creacion e implementacion de esos features. Asi que primero analiza todos thoroughly, luego del deep-analysis dame las recomendaciones finales. Quiza se puede encapsular todo en un ODD plan para implementarlo en otro worktree; en ESTE y en ESTA Session NO sera ejecutado."
 
 ## Tasks
 
@@ -46,6 +45,6 @@ before merging only GitOps config back.
 
 ## Log
 
-L1: User 2026-11-02 (verbatim S1+S2): "con todo este "contexto curado" que creaste, tenes informacion suficiente para una mejora del harness y/o documentacion util para cambios arquitectonicos y de diseño del cluster? bpftool usage, agentic skills, cilium knowledge, constraints & disadvantages of the current setup. Y lo mismo para lo positivo; reenforcement de current design patterns & standards, confirmacion de decisiones tomadas anteriormente, refinings y/o extensiones de current structure. el 'doas manual dev command workflow' que pasamos fue cumbersome y MUY CONTRAPRODIVO; asi que, existe una manera de crear un entorno isolated donde el agente pueda fixear y tirar 'doas' commands sin requerir mi permiso? Requeriría quiza alguna logica VM? qemu, kata containers, etc, para "simular" un entorno "HOST" y despues de testear la config en ese host isolated "mergear" la host config fixed?"
-L2: User 2026-11-02 (verbatim S4): "nada de implementar, estamos planeando y racionalizando la creacion e implementacion de esos features. Asi que primero analiza todos thoroughly, luego del deep-analysis dame las recomendaciones finales. Quiza se puede encapsular todo en un ODD plan para implementarlo en otro worktree; en ESTE y en ESTA Session NO sera ejecutado."
-L3: Plan authored in `fix/gateway-envoy-repair` session (incident context owner). Pickup: branch `fix/gateway-envoy-repair` @ `dc4a4c2a`+ (this file), or `forgejo/main` after that branch merges. Implement in a fresh worktree + fresh session, T1→T4 in order. T4's upstream item belongs to the incident track; this plan only notes it.
+- L1: User 2026-11-02 (verbatim S1+S2): "con todo este "contexto curado" que creaste, tenes informacion suficiente para una mejora del harness y/o documentacion util para cambios arquitectonicos y de diseño del cluster? bpftool usage, agentic skills, cilium knowledge, constraints & disadvantages of the current setup. Y lo mismo para lo positivo; reenforcement de current design patterns & standards, confirmacion de decisiones tomadas anteriormente, refinings y/o extensiones de current structure. el 'doas manual dev command workflow' que pasamos fue cumbersome y MUY CONTRAPRODIVO; asi que, existe una manera de crear un entorno isolated donde el agente pueda fixear y tirar 'doas' commands sin requerir mi permiso? Requeriría quiza alguna logica VM? qemu, kata containers, etc, para "simular" un entorno "HOST" y despues de testear la config en ese host isolated "mergear" la host config fixed?"
+- L2: User 2026-11-02 (verbatim S4): "nada de implementar, estamos planeando y racionalizando la creacion e implementacion de esos features. Asi que primero analiza todos thoroughly, luego del deep-analysis dame las recomendaciones finales. Quiza se puede encapsular todo en un ODD plan para implementarlo en otro worktree; en ESTE y en ESTA Session NO sera ejecutado."
+- L3: Plan authored in `fix/gateway-envoy-repair` session (incident context owner). Pickup: branch `fix/gateway-envoy-repair` @ `dc4a4c2a`+ (this file), or `forgejo/main` after that branch merges. Implement in a fresh worktree + fresh session, T1→T4 in order. T4's upstream item belongs to the incident track; this plan only notes it.

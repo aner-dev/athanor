@@ -1,6 +1,9 @@
 # Tetragon — análisis de ROI para el homelab (borrador)
 
-**Estado:** borrador de evaluación. No hay decisión de despliegue tomada.
+**Estado:** borrador de evaluación. **Decisión del operador (2026-11-04):** no es mandatorio
+ahora ni es una necesidad funcional nacida de este incidente; despliegue previsto a corto plazo
+como **observación únicamente** (sin enforcement) y con resources declarados. Triggers de
+revisión en la sección 9.
 **Origen:** incidente del Gateway (2026-11-02 → 11-04). Ver
 `docs/research/postmortem-2026-11-04-gateway-proxy-return.md`.
 **Preguntas que responde:** ¿Tetragon habría acortado este incidente? ¿Este incidente *sube*
@@ -52,6 +55,23 @@ diagnóstico bajó sin desplegar nada.
 **Conclusión de esta sección:** el incidente mueve el ROI de "no justificado por debugging" a
 "levemente justificado por atribución repetida", que **sigue por debajo** del watcher de
 `kfree_skb`. No lo convierte en una compra obvia.
+
+### 2.1 Mandatorio vs. conveniente
+
+"Necesidad funcional" tiene un significado preciso: **sin esa pieza, algo que se requiere no se
+puede hacer**. Con ese criterio, este issue no crea ninguna necesidad funcional:
+
+| Requisito | ¿Se cumple sin Tetragon? |
+|---|---|
+| El gateway sirve | Sí — la regla de ruteo lo resolvió |
+| Diagnosticar esta familia de fallos | Sí — `ss`, `ip route get`, `/proc/net/*`, `monitor`, `kfree_skb` |
+| Prevenir la recurrencia del síntoma | Sí — la regla persiste por `local.d` |
+| Saber qué proceso conecta a qué pod, continuamente | **No** — y esa sí es la única casilla que Tetragon llena |
+
+La última fila es real pero **no bloquea nada**: es comodidad operativa, no capacidad faltante.
+Por eso la clasificación honesta es **conveniente con triggers claros**, no mandatorio — y
+tampoco "necesidad naciente", porque lo que este incidente demostró que faltaba
+(visibilidad de caída de paquetes en ruteo) no lo provee Tetragon.
 
 ---
 

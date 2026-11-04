@@ -49,10 +49,10 @@ Each entry uses: **Term / Status / Definition / Avoid / Relations / Flagged ambi
 
 ### postmortem — proposed (2026-11-04)
 
-- **Definition:** registro estructurado y blameless de un incidente: timeline, causa raíz, lecciones y acciones verificables.
+- **Definition:** registro estructurado y blameless de un incidente: timeline, causa raíz, lecciones y acciones verificables. Lleva dos campos obligatorios, ganados en el incidente del gateway de 2026-11-04: **gap de observabilidad** (qué no vio la telemetría, y por qué) y **desconocidos declarados** (lo que sigue sin explicación, con la hipótesis más fuerte y el dato que faltaría para probarla).
 - **Avoid:** "post-mortem" (con guión), "review", "autopsy".
-- **Relations:** child of `incident-closeout`; neighbour `TIL`; non-relation `blameless-retro-sin-artefacto` (a retro without artefact is not a postmortem).
-- **Flagged ambiguity:** bare "review" never means postmortem — always qualify; "autopsy" implies blame and is forbidden.
+- **Relations:** child of `incident-closeout`; neighbour `TIL`; non-relation `blameless-retro-sin-artefacto` (a retro without artefact is not a postmortem). Un postmortem sin gap de observabilidad es una narración, no un postmortem: cuenta el pasado sin prevenir el siguiente.
+- **Flagged ambiguity:** bare "review" never means postmortem — always qualify; "autopsy" implies blame and is forbidden. "Root cause" nunca se usa para tapar un desconocido: si el disparador no está probado, se declara como desconocido en vez de inferirse.
 
 ## Rejected terms
 

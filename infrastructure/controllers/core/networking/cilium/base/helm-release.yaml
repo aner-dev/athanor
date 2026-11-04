@@ -576,7 +576,7 @@ spec:
     bandwidthManager:
       enabled: true
       bbr: true
-      bbrHostNamespaceOnly: false
+      bbrHostNamespaceOnly: true # H2 narrower knob (A1=incrementing 2026-11-04): BBR host-ns only, pods fall back to cubic; rollback = false
     nodeinit:
       enabled: false
     preflight:

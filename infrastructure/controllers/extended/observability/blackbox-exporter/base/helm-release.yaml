@@ -76,6 +76,25 @@ spec:
             valid_http_versions: ["HTTP/1.1", "HTTP/2.0"]
             follow_redirects: true
             preferred_ip_protocol: "ip4"
+        # Ingress-leg probe (VMProbe forgejo-ingress-probe): the prober pod
+        # hits the Gateway VIP https://192.168.100.241/ with SNI/Host
+        # forgejo.athanor.local, exercising prober -> VIP:443 -> Envoy ->
+        # backend pod end to end. The 2026-11-04 proxy-return outage killed
+        # exactly this leg while the pod path stayed green. The wildcard cert
+        # is a private CA the prober cannot validate; the probe asserts the
+        # datapath leg, not the trust chain.
+        http_ingress_forgejo:
+          prober: http
+          timeout: 5s
+          http:
+            valid_http_versions: ["HTTP/1.1", "HTTP/2.0"]
+            follow_redirects: true
+            preferred_ip_protocol: "ip4"
+            headers:
+              Host: "forgejo.athanor.local"
+            tls_config:
+              server_name: "forgejo.athanor.local"
+              insecure_skip_verify: true
         # B3/T3.6: six probes ask for tcp_connect and three for dns_udp, but
         # the configmap defined ONLY http_2xx - a probe whose module does not
         # exist cannot run at all, however well its target resolves.

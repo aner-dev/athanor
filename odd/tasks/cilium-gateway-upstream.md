@@ -45,6 +45,52 @@ Gateway is the only HTTPS/API ingress; with it partially down, Forgejo API/PR cr
 - Either a validated repo-side fix with green L2+L3, or an upgrade proposal with rollback plan, or a filed upstream issue number — or an honest negative (no repro in k3d + documented limits).
 - Live node untouched by writes from this worktree.
 
+## Follow-ups (found during this incident, OUT of scope here)
+
+These are **not** part of this track's fix. They were discovered while validating
+the datapath and are recorded so they do not evaporate. Belongs to
+`fix/cilium-network-policies` (F1) and a small service-reconciliation task (F2).
+
+### F1 — `hubble-ui`: gateway 503 caused by POLICY, not by the datapath
+
+- Symptom: `https://hubble.athanor.local/` → 503 at 5.0s via gateway, while the
+  pod answers `200` directly (`curl http://10.42.81.59:8081/`).
+- Evidence (`cilium-dbg monitor --type drop` during one failing request):
+  `xx drop (Policy denied) ... identity ingress->79465: 10.42.61.59:45198 -> 10.42.81.59:8081 tcp SYN`.
+- Cause: CNP `kube-system/cnp-hubble-ui` (endpointSelector
+  `app.kubernetes.io/name: hubble-ui`) has no `fromEntities: ingress` rule for
+  port 8081, so the Gateway's L7 proxy identity is not admitted. The Service and
+  EndpointSlice are healthy (`10.42.81.59:8081`, `ready: true`).
+- Fix shape: add an `ingress` rule for port 8081 to `cnp-hubble-ui`; validate with
+  `cilium-dbg preflight validate-cnp` plus a live curl through the gateway.
+  Authoring must follow ADR-081 Gates A/B/C and the `design-cilium-policy` skill.
+- Unknown: whether this route ever worked. The denial is independent of the
+  2026-11-02 incident and of the proxy-return fix.
+
+### F2 — `longhorn-ui` and `openbao`: HTTPRoutes pointing at Services that do not exist
+
+- `https://longhorn.athanor.local/` → 503 at 5.0s; `kubectl -n longhorn-system get svc longhorn-ui`
+  → `NotFound` (the namespace holds only CSI controller pods).
+- `https://bao.athanor.local/` → 503 at 5.0s; `kubectl -n openbao get svc openbao`
+  → `NotFound`, while `openbao-openbao-0` is `1/1 Running`.
+- So both HTTPRoutes are dead references. This is not a datapath problem: the
+  Gateway cannot connect to a backend that has no Service/endpoints.
+- Fix shape: reconcile each route to the real Service name (or restore the
+  missing Service), confirm the EndpointSlice is non-empty, then curl through
+  the gateway. Do not "fix" these by loosening policy.
+
+### F3 — latent, unrelated: `SO_MARK 0x200` on a host socket breaks `connect()`
+
+- Observed during mark discrimination: a host socket with `SO_MARK 0x200`
+  connecting to a pod IP fails immediately with `OSError 101 ENETUNREACH`; the
+  same socket with `0x0`, `0x100`, `0x400`, `0x800`, `0xa00`, `0xe00`, `0x2000`
+  or `0x80000` returns `HTTP 200`.
+- Mechanism: `ip rule 9: fwmark 0x200/0xf00 → table 2004`, and table 2004 holds
+  only `local default dev lo` — a route type valid for inbound delivery and
+  unusable for OUTPUT.
+- Not on the gateway path (`cilium-envoy` uses `0x80b00`), so it did not cause
+  this incident. Worth a line in the upstream report; no action needed here.
+
 ## Log
 
 L1: 2026-11-02 live incident (Forgejo 0/1 + Gateway 503 global) → reboot fixed host-L7 and gateway->Grafana; gateway->Forgejo still 503 with Envoy-specific SYN-ACK loss; evidence in `docs/til/2026-11-02-cilium-l7-proxy-outage.md` (branch fix/forgejo-cnp-l4) + Engram topic `cilium-l7-outage-2026-11-02`.
@@ -68,3 +114,4 @@ L15: 2026-11-04 ~19:2xZ — Batch #3 (TRACE con `-A`, curl 503/5.00s): `dmesg | 
 L16: 2026-11-04 ~19:30Z — Serie discriminadora (doas read-only habilitado por el humano; `conntrack` no instalado, se usó `/proc` + `cilium-dbg`). (a) Contadores TCP del kernel durante 1 curl fallido vs baseline 6s: `Tcp:InErrs`, `InCsumErrors`, `AttemptFails`, `OutRsts`, `TcpExt:ListenDrops/ListenOverflows/TCPReqQFullDrop/TCPReqQFullDrop/BacklogDrop/RcvQDrop` todos +0 → el SYN-ACK no llega al stack TCP. (b) `mangle INPUT` y `FORWARD` VACÍAS; `filter` sin dropeadores; único `CILIUM_PRE_mangle` = `socket --transparent → MARK 0x200`. (c) Host→pod desde mi shell: `10.42.67.252:3000` → 200 en 0.8ms; grafana pod → 200 en 0.5ms; `cilium-envoy` DaemonSet hostNetwork=true (mismo netns que mi shell). (d) Barrido SO_MARK con socket de prueba (`/tmp/mark-test.py`): `0x0` → connect OK + HTTP 200; `0x80000` (identidad ingress) → connect OK + HTTP 200; `0x200` (proxy redirect) → `OSError 101 ENETUNREACH` (ip rule 9 → tabla 2004 sólo tiene `local default dev lo`, válida para entrega entrante, no para salida). ⇒ **la marca de identidad ingress NO es la causa**; `0x200` sí es un blackhole real de OUTPUT pero Envoy no lo usa (sus SYNs llegan al pod). (e) `/proc/net/tcp` (world-readable, hex little-endian `FC432A0A:0BB8`) durante curl fallido: los sockets de Envoy SÍ están en el netns del host (`local=10.42.61.59`, uid 0), conviviendo `st=06` TIME_WAIT (conexiones completadas: probes kubelet con identidad `host`) y `st=02` SYN_SENT (la de Envoy colgada). (f) Envoy metrics del cluster forgejo por request: `upstream_cx_total` +1, `upstream_cx_connect_fail` +1, `upstream_cx_connect_timeout` +1, `upstream_rq_pending_failure_eject` +1 → UN intento por request, sin reintentos, timeout real de 5s (no error inmediato). Estado: causa aislada al socket de Envoy mismo (misma netns/IP origen/destino que sockets que sí funcionan), no a Cilium/netfilter/ruteo/política/marca-ingress. Siguiente: barrido de marcas restantes (0xa00 proxy-return, 0xe00, 0x100, 0x400, 0x800, 0x2000) + `ss -tnpe` del socket SYN_SENT para leer su `mark` real y opciones; hipótesis líder = Envoy estampa una marca proxy (0xa00/0xe00) que rutea por tabla 2005 (`default via cilium_host`) y rompe la entrega del reply.
 L17: 2026-11-04 ~20:3xZ — Cierre de la serie de knobs (autorización humana "fixeá de punta a punta", merge delegado en esta sesión). Medición clave: `ip route get 10.42.61.59 mark X` → `0x0`/`0x80000`/`0x80b00` = `local ... dev lo table local` (entrega local OK); `0xa00` = `dev cilium_host table 2005` (se reenvía, NO se entrega); `0x200` = `local ... table 2004`. Socket colgado leído con `ss -tnpe`: `SYN-SENT ... users:(("cilium-envoy",pid=14323)) fwmark:0x80b00` → identidad `ingress` (0x80000) + magic de egress-proxy (0x0b00): un socket cuya identidad dice ingress lleva marca de proxy de egreso. Tres knobs probados EN VIVO con merge+reconcile+restart verificados uno por uno: (1) `bbrHostNamespaceOnly: true` (#292) → S1 sigue 503/5s (y los pods pierden BBR en silencio); (2) `hostLegacyRouting: true` (#295) → `Routing: Host: Legacy` confirmado live, mismo `fwmark:0x80b00`, 503/5s; (3) `tproxy: false` (#297) → `enable-bpf-tproxy=false` confirmado, 503 (uno en 0.12s por eject de pending, resto 5s), socket idéntico. Revert a baseline (#299): `tproxy: true`, `hostLegacyRouting: false`, `bbrHostNamespaceOnly: false`. Verificación final: direct-pod forgejo 200 en 0.8ms; SSH `192.168.100.243:2222` conecta; runner toma jobs (tasks 4541–4544, ~2min entre cada uno); gateway→forgejo y gateway→grafana SIGUEN 503/5.0s. Upstream: comentario nuevo en cilium/cilium#49784 (issuecomment-6641410316) con el bundle anterior + `fwmark:0x80b00`, el barrido de marcas, `ip route get`, Envoy counters y los tres knobs descartados. Veredicto: el defecto NO es configurable desde este repo — la marca la emite `cilium-envoy` y ninguna opción de datapath la cambia; el fix requiere lado Cilium (o un downgrade mayor de versión, decisión humana pendiente). Criterio de verde: 2 de 3 verdes (runner <2min, SSH); gateway 200 sigue rojo.
 L18: 2026-11-04 ~20:5xZ — **CAUSA RAÍZ ENCONTRADA Y FIX APLICADO.** Bug de integración conocido: cilium/cilium#46422 (misma marca `0x80b00`, misma firma). `cilium-envoy` estampa los upstream del listener L7 de Gateway/Ingress con `MARK_MAGIC_PROXY_EGRESS` (0x0b00) + identidad `ingress` (8<<16), y Cilium instala la `ip rule` correspondiente **sólo si hay IPsec/WireGuard** (`requireFromProxyRoutes`). Sin encriptación (nuestro caso) el reply marcado `0xa00` cae en la regla `0xa00/0xf00 → tabla 2005`, cuya única ruta es `default via <cilium_host> dev cilium_host`: el paquete se **reenvía** en vez de entregarse al socket, y el connect muere a los 5s. Silencio total por diseño: sin evento de drop, sin entrada NAT, sin contador netfilter, sin contadores TCP — por eso el incidente parecía inexplicable. FIX probado en vivo: `ip rule add priority 9 fwmark 0x0a00/0xfff000 lookup local` (desvía el proxy-return a la tabla local, donde espera el socket). Resultado inmediato: forgejo 200 (3.2ms, nueva conexión upstream confirmada `upstream_cx_total` 12→13), grafana 302, blocky 200, ntfy 200, rustfs 403, flux/headplane 404 (todo sano); SSH :2222 conecta; runner tomando jobs (4552, 4553). Riesgo evaluado: CERO políticas L7-egress en el cluster, así que ninguna ruta legítima depende de la tabla 2005; rollback = `ip rule del priority 9`. Los 503 remanentes son ajenos al incidente: hubble-ui = `Policy denied` en su CNP (`identity ingress` no listada), longhorn-ui y openbao = sus Services no existen. Codificado en `scripts/cilium-proxy-return-rule.sh` (status/add/remove, idempotente) para instalarse como `/etc/local.d/*.start` y sobrevivir reboots — que es justamente lo que lo disparó.
+L19: 2026-11-04 ~21:0xZ — Cierre operativo. Persistencia al boot instalada y verificada: `/etc/local.d/cilium-proxy-return-rule.start` (root:root 0755, `sh -n` OK, idempotente con `|| true`); el service `local` ya estaba habilitado en el runlevel default y hay precedente de otros dos scripts de cilium ahí (`cilium-mount-propagation.start`, `longhorn-mount-propagation.start`). No repitió la regla porque ya estaba presente ("local has already been started"). Hallazgos laterales registrados arriba como F1 (hubble-ui, policy denied), F2 (longhorn-ui/openbao, Services inexistentes) y F3 (SO_MARK 0x200 → ENETUNREACH, latente). F1 y F2 quedan para `fix/cilium-network-policies` / tarea de reconciliación; NO se tocan desde esta rama. Estado final del gateway: forgejo 200 en 3.5ms, grafana 200 en 3.9ms, runner tomando jobs (4554). Upstream cilium/cilium#49784 actualizado con la causa raíz confirmada y el workaround aplicado.

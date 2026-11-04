@@ -3,5 +3,6 @@ kind: Kustomization
 
 resources:
   - ./probe.yaml
+  - ./probe-ingress.yaml
   - ./rule.yaml
   - ./scrape-service.yaml

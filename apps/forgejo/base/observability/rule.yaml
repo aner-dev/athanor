@@ -33,3 +33,17 @@ spec:
           annotations:
             summary: "Forgejo HTTP blackbox probe failed"
             description: "Synthetic HTTP health check via Blackbox Exporter for Forgejo has failed for more than 3m."
+
+        # Ingress-leg probe (probe-ingress.yaml): prober pod -> Gateway VIP
+        # :443 with SNI/Host forgejo.athanor.local -> Envoy -> backend pod.
+        # The 2026-11-04 proxy-return outage killed this leg while the pod
+        # path stayed green, so a pod-path probe alone cannot page it.
+        - alert: ForgejoIngressDown
+          expr: |
+            probe_success{job="blackbox-forgejo-ingress"} == 0
+          for: 3m
+          labels:
+            severity: critical
+          annotations:
+            summary: "Forgejo ingress leg is down"
+            description: "HTTPS via the Gateway VIP (SNI forgejo.athanor.local) has failed for more than 3m while the pod path may still be green. Suspect the ingress datapath (Envoy upstream / proxy-return), not the app."

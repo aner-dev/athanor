@@ -46,6 +46,30 @@ Estas son reglas de arranque seguras. Ajuste basado en métricas reales de uso (
 | **Grande** | 1000m | 1024Mi | 2000m | 2048Mi | Workers de CI pesados, análisis de datos, transcoding (usar con extrema precaución) |
 | **Máximo Seguro** | 4000m | 14GB | 6000m | 16GB | Solo para workloads que se sabe que consumen muchos recursos y se ejecutan en horarios de baja carga (ej.: backups nocturnos) |
 
+### Agentes de nodo (DaemonSet) — dimensión distinta
+
+Los agentes que corren **uno por nodo** (`cilium`, `cilium-envoy`, un futuro
+agente de runtime security) no entran en la tabla de arriba: la tabla está
+dimensionada "por aplicación" y estos se dimensionan **por nodo**. Dos reglas
+propias:
+
+- El request debe cubrir el **uso sostenido en reposo**, no un pico de
+  compilación/flush de políticas; el limit absorbe el pico. Si el limit es
+  demasiado ajustado, el agente se reinicia justo cuando más se lo necesita —
+  durante un incidente.
+- Los mapas eBPF (per-CPU) escalan con la cantidad de **hilos** del nodo. En un
+  nodo de 12 hilos el footprint es chico; el problema de memoria por mapas se
+  documenta a partir de nodos de 32–128 CPUs (ver `cilium/tetragon#4394`), no acá.
+
+Referencia medida para un agente eBPF de observabilidad tipo Tetragon (nodo de
+12 hilos, pocas políticas activas): **~5–10m CPU en reposo, hasta ~180m con
+políticas de tracing activas, y ~95–280MiB de RSS** según la fuente y la carga.
+Encaja en la categoría **Pequeño** cuando se declara explícitamente (el chart de
+Tetragon trae `resources: {}` — sin requests ni limits — así que declararlos es
+obligatorio, no opcional). Fuentes: `safeguard.sh` (EKS, 24 TracingPolicies,
+180m/280MiB), benchmark Dedico (120 pods, 3 policies, 45m/95MiB),
+`tetragon#4394` (escalado por CPU), valores del chart oficial.
+
 ### Cálculo de Ejemplo (Forgejo Runner, capacity=2)
 - Disponible para workloads: 8 hilos CPU, 28 GB RAM
 - Runner es un daemon de CI con capacity=2 (dos jobs a la vez)

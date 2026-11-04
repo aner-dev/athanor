@@ -192,7 +192,7 @@ spec:
       preallocateMaps: true
       lbExternalClusterIP: true
       masquerade: true # Tells Cilium HOW to masquerade (using native eBPF)
-      hostLegacyRouting: true # Proxy-return replies (fwmark 0x80b00) must traverse netfilter/xt_socket to reach the Envoy upstream socket; BPF host routing drops them. Rollback = false
+      hostLegacyRouting: false # Bypasses netfilter/iptables host stack for raw eBPF speed
       tproxy: true # Optimizes L7 proxy rules via native eBPF routing
       monitorAggregation: "none"
       monitorInterval: "2s"

@@ -265,3 +265,19 @@ Envoy reusa conexiones y un `200` podía ser caché de un upstream que sobrevivi
 | Persistencia ante reboot | Cerrada — `local.d` instalado, falta confirmarlo en el próximo boot real |
 | Observabilidad de drops de ruteo | Abierta — ver `docs/research/tetragon-roi-deployment.md` |
 | F1/F2 (`hubble` policy, `longhorn`/`openbao` services) | Registrados en el tracker, corresponden a otras ramas |
+
+---
+
+## Véase también
+
+- `docs/adr/110-host-level-datapath-state-outside-gitops.md` — el `ip rule`
+  de la sección 7 como primera instancia de una clase: estado de datapath a
+  nivel de host que GitOps no posee; cómo se declara, se verifica tras cada
+  reboot y se retira cuando upstream instale la regla sin exigir cifrado.
+- `.agents/skills/cilium-datapath-debug/SKILL.md` — el ladder de evidencia
+  (8 escalones), los fingerprints por familia de fallo y los anti-patrones
+  que dejó este incidente, como skill de diagnóstico read-only.
+- `docs/til/2026-10-17-cilium-gateway-l7-unreachable-from-node-host-netns.md`
+  — el vecindario host-netns↔Gateway L7: un modo de fallo DIFERENTE (alcance
+  desde el host, ya corregido el 2026-10-17) que no debe confundirse con el
+  retorno de proxy roto de este postmortem.

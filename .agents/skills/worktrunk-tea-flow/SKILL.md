@@ -9,6 +9,11 @@ metadata:
 
 ## Activation Contract
 
+> Name debt (kept on purpose, 2026-11-02): `tea` in the skill name is historic
+> (retired in #241; closure is via `gt pr`). Renaming the directory would break
+> live references for zero functional gain, so the name stays and this note
+> records the decision.
+
 Use this skill when an agent must create, work inside, and close a feature worktree for ODD implementation (2+ non-trivial files, or stacked slices). Never use native `git worktree`; coordination (hooks, markers, `wt list`) requires `worktrunk` (pinned 0.80.0, `mise.toml`).
 
 Use when:

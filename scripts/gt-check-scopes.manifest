@@ -15,4 +15,6 @@
 forgejo_admin: read:user read:repository read:issue read:package write:repository
 # write:repository proven 2026-10-29 by a real operation (Forgejo PR #200,
 # created via tea wrapper; gt shares the token scope model on the same instance).
+# No gt-issued write observed yet: re-probe via gt and record here when the
+# first one lands (fail closed until then).
 # Other writes ? unprobed until proven by a real gt operation and recorded here.

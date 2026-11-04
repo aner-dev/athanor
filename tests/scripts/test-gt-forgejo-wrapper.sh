@@ -19,7 +19,11 @@ REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 WRAPPER="$REPO_ROOT/scripts/gt-forgejo.sh"
 
 # ---- sandbox stubs (in mktemp, never committed) ----
-SB="$(mktemp -d /tmp/opencode/gt-test.XXXXXX)"
+# Hermetic template on purpose: a hardcoded parent (e.g. /tmp/opencode/...) fails
+# the whole suite with permission errors on machines where it does not exist.
+# Plain `mktemp -d` respects $TMPDIR and always lands somewhere writable.
+SB="$(mktemp -d)"
+[ -n "${SB:-}" ] && [ -d "$SB" ] && [ -w "$SB" ] || { echo "test harness: mktemp sandbox unusable" >&2; exit 2; }
 mkdir -p "$SB/xdg"
 cleanup() { rm -rf "$SB"; }
 trap cleanup EXIT

@@ -61,6 +61,22 @@ spec:
             - port: "2222"
               protocol: TCP
 
+    # 1d. Internal HTTP access from the Flux image-reflector-controller.
+    #     TEMPORARY (gateway-envoy-repair R2): the reflector scans the
+    #     registry over ClusterIP plain HTTP while the Envoy :443 leg is
+    #     broken; it was never on the allow-list (always via gateway).
+    #     Same lane as 1b/1c: Tier 1 SA + namespace pin per ADR-086.
+    #     REVERT (remove this rule) when the Envoy leg is fixed and the
+    #     ImageRepository points back at registry.athanor.local via gateway.
+    - fromEndpoints:
+        - matchLabels:
+            io.cilium.k8s.policy.serviceaccount: "image-reflector-controller"
+            k8s:io.kubernetes.pod.namespace: "flux-system"
+      toPorts:
+        - ports:
+            - port: "3000"
+              protocol: TCP
+
     # 2. Internal HTTP access from Forgejo Runner
     # Namespace-only match: runner pods carry the chart-generated name
     # (forgejo-runner-forgejo-runner-hr), never the bare app name, so a
@@ -75,10 +91,15 @@ spec:
               protocol: TCP
 
     # 3. HTTP UI/API/registry through the Gateway Envoy lanes (:80/:443).
-    # TLS terminates at the Gateway, so the backend sees plain HTTP and the
-    # L7 allow-all is restored (F2 ran pure-L4 here because Forgejo served
-    # TLS itself for the retired :9443 lane). `fromEntities` untouched — F1
-    # world handling is slice B, separate trigger.
+    # TLS terminates at the Gateway, so the backend sees plain HTTP.
+    # Pure L4 (no L7 `http: - {}`): the L7 allow-all added no security value
+    # (it allowed all HTTP anyway) but forced all host/world/ingress traffic
+    # through the Cilium Envoy L7 proxy (port 15565). On 2026-11-02 that proxy
+    # upstream broke cluster-wide (SYN_RECV pile-up, CT ProxyRedirect Tx 0,
+    # Envoy ingress-cluster cx_connect_fail, Gateway 503 global) while L4
+    # direct worked (kube-probe via L4, ClusterIP, vmagent). L4 restores
+    # readiness/endpoints without changing the allowed L3/L4 scope.
+    # `fromEntities` untouched — F1 world handling is slice B, separate trigger.
     - fromEntities:
         - ingress
         - world
@@ -87,9 +108,6 @@ spec:
         - ports:
             - port: "3000"
               protocol: TCP
-          rules:
-            http:
-              - {}
 
     # 4. Pure L4 SSH Traffic from World / Host LoadBalancer (2222 Forgejo SSH)
     - fromEntities:

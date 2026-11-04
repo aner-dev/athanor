@@ -59,6 +59,12 @@ owns the handoff format.
    command runs.
 5. Keep blocks short: one heredoc per message max; credential minting
    (user-shell step, MATERIAL-adjacent) always goes printf-style.
+6. One action per paste: keep each pasted command to a single short line —
+   a `&&` chain that wraps visually can split on paste and execute as
+   fragments (observed twice with `git -C <dir>` losing its argument).
+   Prefer `cd <dir> && ...` over `git -C <dir>` in pastes. End every
+   destructive or multi-step paste with a verify-after
+   (`... || echo OK-<cosa>`) so a partial run is visible, never silent.
 
 ## References
 

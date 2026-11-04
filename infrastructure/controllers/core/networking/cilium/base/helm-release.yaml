@@ -193,7 +193,7 @@ spec:
       lbExternalClusterIP: true
       masquerade: true # Tells Cilium HOW to masquerade (using native eBPF)
       hostLegacyRouting: false # Bypasses netfilter/iptables host stack for raw eBPF speed
-      tproxy: true # Optimizes L7 proxy rules via native eBPF routing
+      tproxy: false # BPF TPROXY marks L7 proxy replies 0xa00, which policy table 2005 forwards to cilium_host instead of delivering locally; iptables TPROXY keeps xt_socket delivery. Rollback = true
       monitorAggregation: "none"
       monitorInterval: "2s"
       events:

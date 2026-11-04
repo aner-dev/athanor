@@ -47,6 +47,13 @@ Each entry uses: **Term / Status / Definition / Avoid / Relations / Flagged ambi
 - **Relations:** consumes digests from `oci-artifacts`; distinct from `image-pipeline` and `ci-pipeline`.
 - **Flagged ambiguity:** none.
 
+### postmortem — proposed (2026-11-04)
+
+- **Definition:** registro estructurado y blameless de un incidente: timeline, causa raíz, lecciones y acciones verificables.
+- **Avoid:** "post-mortem" (con guión), "review", "autopsy".
+- **Relations:** child of `incident-closeout`; neighbour `TIL`; non-relation `blameless-retro-sin-artefacto` (a retro without artefact is not a postmortem).
+- **Flagged ambiguity:** bare "review" never means postmortem — always qualify; "autopsy" implies blame and is forbidden.
+
 ## Rejected terms
 
 | Term | Reason | Date |

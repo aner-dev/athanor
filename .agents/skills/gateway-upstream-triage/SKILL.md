@@ -1,0 +1,100 @@
+---
+name: gateway-upstream-triage
+description: >
+  Trigger: gateway 503 global, Envoy upstream stall, pod con SYN_RECV
+  pile-up, CT ProxyRedirect con Tx 0, cx_connect_fail subiendo en
+  ingress-cluster. Triage ordenado de un stall gateway-Envoy→pod: EDS,
+  delta de contadores por curl, CT watch con sport fresco, monitor
+  filtrado, ss owner, iptables counters, ip route con iif, generaciones
+  bpftool. Baselines sanas pendientes de S1-green.
+license: Apache-2.0
+---
+
+# Gateway Upstream Triage
+
+Scope: un stall donde el proxy L7 de Cilium/Envoy no completa el
+handshake upstream con los pods (síntoma 2026-11-02: Forgejo `0/1`,
+endpoints vacíos, gateway 503 global, L4 directo sano). Cadena ordenada
+de efecto, de barato a invasivo. No muta nada: todo paso es lectura.
+
+## Hard rules
+
+- Read-only. Ningún paso reinicia Envoy/agent, flushea CT, ni live-patchea
+  CNPs. Esos son writes con dueño explícito, fuera de este skill.
+- Los comandos con raíz (`bpftool`, `iptables-save -c`, `ss -tnp`,
+  `cilium-dbg bpf`, `ptcpdump`) los ejecuta el humano vía
+  `shell-paste-harness` (el agent shell no tiene tty y `doas` siempre
+  pide clave). El agente prepara bloques de una línea, el humano pega.
+- Un curl = una conexión nueva con sport efímero fresco. Ese sport es
+  el correlador entre pasos 2–4. Sin sport fresco no hay delta confiable.
+- Nunca inferir salud desde `Gateway Programmed=True` ni desde el
+  status del objeto CEC: el reflector puede dropear la CEC entera por
+  un nombre xDS duplicado sin tocar el status (ver TIL
+  `2026-10-17-cilium-cec-duplicate-resource-name-drop.md`).
+
+## Cadena (en este orden)
+
+1. **EDS: clusters de Envoy.** `cilium-dbg envoy admin clusters`
+   (o `config_dump` para el listener). Mirar el `ingress-cluster` y los
+   clusters del backend sospechado: `cx_connect_fail` alto con
+   `rq_success=0` y `health_flags::healthy` = Envoy cree sano lo que no
+   conecta. Anotar los contadores ANTES del probe.
+2. **Delta de contadores por curl.** Un solo
+   `curl -sk -o /dev/null -w '%{http_code} %{time_total}\n' https://<host>/`
+   y releer los contadores. Si `cx_connect_fail` sube exactamente con el
+   probe, el stall es upstream Envoy→pod, no downstream cliente→Envoy.
+   Si no se mueve nada, el tráfico ni llega a Envoy (mirar CNP/LB).
+3. **CT watch con sport fresco.** `ss -tnp` local del curl da el sport
+   (o `curl --local-port` no existe: usar el sport efímero que elija el
+   kernel y leerlo con `ss`). Luego
+   `cilium-dbg bpf ct list global | grep <sport>` en loop corto.
+   Sano L4: `TxClosing` (ida y vuelta OK). Trabado L7: entrada
+   `ProxyRedirect` con `TxFlagsSeen=0x00`, `RxClosing`, `Packets=0`
+   (ver TIL `2026-11-02-proxyredirect-ct-tproxy-flows.md`).
+4. **`cilium-dbg monitor` filtrado.** Siempre con `--type` primero
+   (`--type drop`, `--type trace`, …) y acotado
+   (`... 2>&1 | head -N` o `timeout Ns ...`).
+   WARNING: `head -N` trunca el stream, no filtra — lo que queda fuera
+   del head nunca se vio. Filtrar en origen, acotar en destino, y decir
+   en voz alta qué filtro se usó antes de concluir "no hay drops".
+5. **`ss -tnp` owner check.** En el pod destino (`SYN_RECV` pile-up?) y
+   en el nodo: ¿quién tiene el socket? El 2026-11-02 todo el pile-up
+   venía de `10.42.61.59` (IP host de Cilium = origen de kubelet Y de
+   Envoy). Sin owner check, kubelet-probes y Envoy-upstream son
+   indistinguibles en la CT (ver TIL
+   `2026-11-02-kubelet-shares-cilium-host-src-ip.md`).
+6. **`iptables-save -c` counters.** Volcar antes y después de un probe
+   y difear: la regla/cadena que cuenta el probe dice por dónde pasó
+   (TPROXY redirect, NOTRACK, etc.). Cero movimiento en todas las
+   cadenas = el paquete murió antes de netfilter (socket-LB/BPF).
+7. **`ip route get ... iif <iface>`.** Siempre con `iif` del ingress
+   real (normalmente la física, `eth0`). Un `from <ip>` pelado sin `iif`
+   miente en presencia de policy routing / marcas TPROXY
+   (ver TIL `2026-11-02-ip-route-get-from-without-iif-lies.md`).
+8. **Generaciones `bpftool net` / `bpftool map`.**
+   `bpftool net show`, `bpftool map show`: programas detached o
+   generaciones viejas son INERTES hasta probar que la datapath los
+   consulta (ver TIL `2026-11-02-detached-bpf-generations-inert.md`).
+   Nombres truncados a 15 chars en `bpftool` (ver TIL
+   `2026-11-02-bpftool-15-char-truncation.md`): correlacionar por ID,
+   no por nombre.
+
+## Healthy baselines
+
+> PENDIENTE — se llena solo post S1-green (o en k3d). No inventar
+> números hasta entonces.
+
+Señales a registrar cuando el cluster esté verde:
+
+- [ ] gateway→forgejo `200` (vía `*.athanor.local`, timings)
+- [ ] gateway→grafana `200` (vía `*.athanor.local`, timings)
+- [ ] runner toma un job en <2min
+- [ ] cero CT `ProxyRedirect` trabadas (`TxFlagsSeen=0x00` + `Packets=0`)
+
+## References
+
+- `docs/til/2026-11-02-cilium-l7-proxy-outage.md` — el incidente que
+  originó esta cadena (evidencia por efecto, root cause, fix inmediato).
+- `docs/til/2026-11-02-*.md` (batch datapath) — un TIL por eslabón.
+- `.agents/skills/shell-paste-harness/SKILL.md` — formato de handoff
+  para los comandos con raíz (una línea, acotados, verificables).

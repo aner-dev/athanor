@@ -91,7 +91,7 @@ No new heavy skill. One normative standard + `gt` parity with `gh`:
 - T3 — expand `gt-core` SKILL + `docs/guides/gt-agent-skills.md` with the materialized path; reference the standard, duplicate nothing (S1, S3) · Route: inline · Status: done · Commit: (this commit)
 - T4 — migrate `podman-login-forgejo` from `secret-tool` to OpenBao (S1) · Route: inline · Status: done · Commit: (this commit)
 - T5 — `AGENTS.md` one-popup bullet + cross-links from the `gh`/`gt`/registry docs to the standard (S2) · Route: inline · Status: done · Commit: (this commit)
-- T6 — verification: `shellcheck` both harnesses, `gh:whoami` + `gt:doctor` green, harness refusal paths, `check-base-integrity.sh --all` green, human-gated live pop-up count test (exactly one, then zero) (S1) · Route: inline · Status: pending
+- T6 — verification: `shellcheck` both harnesses, `gh:whoami` + `gt:doctor`, harness refusal paths, `check-base-integrity.sh --all` green, human-gated live pop-up count test (exactly one, then zero) (S1) · Route: inline · Status: blocked on the human (live pop-up count test needs one authorized `bao:auth` plus the OpenBao port-forward; every automated check below is green)
 
 ### T1 detail
 
@@ -286,3 +286,57 @@ unchanged to any delegate: TDD off, shellcheck + harness runs.
   own keyring rule is now explicitly an application of the general one) and
   from References; `docs/guides/gt-agent-skills.md` and the `gt-core` skill
   were linked in T3. No document restates the rule.
+- L11 (T6, 2026-11-05): automated checks, all observed.
+  `shellcheck scripts/gh-harness.sh scripts/gt-harness.sh
+  mise/tasks/system/gh-agent mise/tasks/system/gt-agent
+  mise/tasks/system/gt-doctor mise/tasks/cluster/podman-login-forgejo
+  mise/tasks/cluster/bao-auth` → exit 0. `mise run gh:whoami` → exit 0,
+  `aner-dev` on github.com, keyring, no value printed. `mise run gt:doctor` →
+  credential plane green; `:443` health red (`code=000`, curl exit 28 — the
+  front door is down in the ongoing gateway incident, not this change) and
+  `gt doctor`'s own instance check red for the same reason; `gt doctor`
+  reported `Config ok`, `Account skipped while the instance does not answer`.
+  `scripts/check-base-integrity.sh --base forgejo/main --all` → PASS (ancestry
+  and tree drift; head 7 commits ahead, 0 behind, no file overlap).
+  `scripts/check-odd-plan.sh` → PASS. `scripts/check-vocabulary.sh` → 0 NEW.
+  Refusal paths re-proven: `run` with `BAO_TOKEN` unset, inherited
+  `GITEA_TOKEN`, `--credential env` without a token, `run auth token`,
+  `run auth login` — all exit 2, names only. Materialized run re-proven
+  against the mock OpenBao: `gt auth status` reports the `environment`
+  credential active, keyring account inactive, token value absent from output.
+- L12 (independent verification, 2026-11-05): `gentle-ai-verify` reviewed the
+  diff read-only (Risk item 2 — credential handling). Verdict: S1, S2, S3 met;
+  secret hygiene clean; OpenBao read form correct; route table matches the
+  implementation; all commits signed. One should-fix, which I confirmed by
+  measurement and fixed in `86634c9f`: `gt:doctor` promised "no pop-up" while
+  delegating to `gt auth status`, which resolves every stored credential
+  (measured with an unreachable D-Bus bus: every keyring account reports
+  `credential unavailable`, even when `GITEA_TOKEN` covers the target
+  instance). Doctor now owns its context plane (health probe + `gt doctor`,
+  which resolves no credential) and says out loud that account enumeration is
+  a human command; the standard, `gt-core` and `gt-agent-skills` were
+  corrected to stop recommending `gt auth status` to agents. Two nits: the
+  over-broad auth guard is fixed (`run auth --help` passes the guard and then
+  still needs a credential, as `run` always does); the record path/property
+  literals repeat in five files and stay as-is — the standard's §6 table is
+  the single documented source and each other copy sits next to the code that
+  must fail closed, so a rename is a five-file change by design, not rot.
+- L13 (delivery, 2026-11-05): strategy `single-pr` as declared. Real slice
+  against `forgejo/main`: 7 commits, 904 insertions / 21 deletions across 12
+  files (T0 doc + T1-T6). The post-commit hook reports ~2400 lines over ~33
+  commits because it measures against the **local** `main`, which is a stale
+  mirror (it sits at PR #297 while `forgejo/main` has #301/#302 and later);
+  the authoritative base is `forgejo/main`, and the branch is 0 behind it.
+  Nothing is pushed and no PR is open: both are the human's decision.
+- L14 (T6 open item, 2026-11-05): the live pop-up count test cannot run from
+  this session and was not faked. Two preconditions are outside the agent's
+  authority: (a) the human authorizes `bao:auth` once — that is the single
+  legitimate pop-up — and (b) the OpenBao port-forward to `127.0.0.1:8200` is
+  up (no listener at the time of writing). Then: `mise run gh:agent -- api
+  user` and `mise run gt:agent -- issue list --limit 1`, and the human
+  confirms the pop-up count (exactly one total, then zero). Also pending on
+  the human, and the only operational risk this branch introduces: seeding
+  `secret/data/host/agent/gt` with `forgejo_admin_token` and
+  `forgejo_registry_token`. Until it exists, `mise run gt:agent` and
+  `mise run podman:login` refuse (they no longer read the keyring), so the
+  record is a prerequisite for using either task after merge.

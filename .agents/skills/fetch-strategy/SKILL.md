@@ -1,0 +1,69 @@
+---
+name: fetch-strategy
+description: >
+  Ordered internet-fetch fallback for agents (cache → direct primary-source
+  fetch → local crawl4ai → private SearXNG → paid APIs last) with quota-guard
+  rules. Use when web_search hits a rate limit, a provider has no key, or a
+  research task needs resilient fetching without spending quota blindly.
+license: Apache-2.0
+---
+
+# Fetch Strategy
+
+You fetch through an ordered chain, cheapest-first. Never start at L3/L4 when
+L0–L2 can answer. Each layer's env keys are names only — values live in the
+operator's store (see Quota-guard), never in transcripts.
+
+## The chain
+
+- **L0 cache-then-network.** Normalized URL as key, TTL per host (docs/til:
+  24h; news: 1h). Serve hits without network. A miss is a fetch, not a failure.
+- **L1 direct primary-source fetch.** `fetch_content` (or curl with rotated UA)
+  against the cited host itself: repos, official docs, spec pages. Zero API
+  quota, freshest, TOS-cleanest. Prefer the primary source over any search
+  snippet — snippets are leads, not evidence.
+- **L2 local extraction.** crawl4ai on the workstation podman host for JS pages,
+  PDFs, Office docs. Concurrency 1–2, `--shm-size=1g`, memory 1.2–2G. No key.
+- **L3 private SearXNG.** `GET <SEARXNG_URL>/search?q=…&format=json`, conservative
+  engine set (see `references/engines.md`). Keyless, no per-query cost, no
+  third-party profiling. SIGNAL-first: fallback-only until its observation
+  window closes green.
+- **L4 paid APIs last.** Jina reader key (`JINA_API_KEY`, reader use only) first;
+  metered search (Exa/Tavily/Brave) only on L0–L3 miss AND explicit remaining
+  budget. Paid budget defaults to ZERO.
+
+## Quota-guard (hard rules)
+
+1. No L4 call without stating the remaining budget first. Default budget is 0.
+2. On budget breach (or any 429 on a paid key): abort the paid path immediately,
+   reroute to the cheapest layer that can answer (free-tier or local podman),
+   log the event (layer, provider, UTC time). Cents are fine; unbounded is not.
+3. Free-tier keys (Jina, Brave ≤1000/mo) are budget-tracked too: check remaining
+   before calling, never assume headroom.
+4. A value pasted into a transcript is a rotation event. Env names only, always.
+
+## Failure semantics per layer
+
+| Layer | Fails as | Agent does |
+| :--- | :--- | :--- |
+| L0 miss | normal | fetch through, populate cache |
+| L1 404/block | source-specific | try L2 extraction on the URL, else L3 |
+| L2 OOM/timeout | local | drop concurrency to 1, retry once, else L3 |
+| L3 CAPTCHA/empty | upstream block | log per-engine presence miss, narrow engines, else L4-if-budgeted |
+| L4 429/budget 0 | quota | abort paid, reroute free/local, log |
+
+## TOS note
+
+Scraping HTML endpoints goes against most upstreams' terms; rotation/proxies are
+the only lever and a single residential IP has a low ceiling. Prefer API-backed
+engines and primary-source fetches. This skill routes around fragility, not
+around consent: never defeat an explicit access control, only tolerate
+rate limits via the next free layer.
+
+## Pointers (doctrine, not duplication)
+
+- Stack rationale + research: `docs/research/agentic-fetch-resilience.md`.
+- Engine set + starting budgets: `references/engines.md`.
+- Execution ODD: `odd/tasks/fetch-resilience.md` (T0 = this skill).
+- Secret classes + who mints/holds/rotates:
+  `docs/guides/human-vs-agentic-responsibility-matrix.md`.

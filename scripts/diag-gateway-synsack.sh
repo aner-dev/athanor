@@ -19,6 +19,7 @@ set -u
 POD_IP="${POD_IP:-10.42.253.29}"
 PRE_PREFIX="GWDIAG-PRE: "
 POST_PREFIX="GWDIAG-POST: "
+FLT_PREFIX="GWDIAG-FLT: "
 
 die() { echo "gwdiag: $*" >&2; exit 1; }
 
@@ -46,6 +47,11 @@ log_on() {
     --dport "$sport" -j LOG --log-prefix "$PRE_PREFIX" --log-level 7
   iptables -t mangle -I INPUT -s "$POD_IP" -p tcp --sport 3000 \
     --dport "$sport" -j LOG --log-prefix "$POST_PREFIX" --log-level 7
+  # Third checkpoint: top of filter INPUT, i.e. BEFORE CILIUM_INPUT/ts-input.
+  # PRE+POST+FLT = reached filter; PRE+POST sin FLT = dropped inside mangle
+  # INPUT or between hooks; PRE sin POST = died before mangle INPUT.
+  iptables -t filter -I INPUT -s "$POD_IP" -p tcp --sport 3000 \
+    --dport "$sport" -j LOG --log-prefix "$FLT_PREFIX" --log-level 7
   echo "log-on sport=$sport"
 }
 
@@ -55,12 +61,15 @@ log_off() {
     --dport "$sport" -j LOG --log-prefix "$PRE_PREFIX" --log-level 7 2>/dev/null || true
   iptables -t mangle -D INPUT -s "$POD_IP" -p tcp --sport 3000 \
     --dport "$sport" -j LOG --log-prefix "$POST_PREFIX" --log-level 7 2>/dev/null || true
+  iptables -t filter -D INPUT -s "$POD_IP" -p tcp --sport 3000 \
+    --dport "$sport" -j LOG --log-prefix "$FLT_PREFIX" --log-level 7 2>/dev/null || true
   echo "log-off sport=$sport"
 }
 
 log_list() {
   iptables -t mangle -L PREROUTING --line-numbers -v -n 2>/dev/null | grep GWDIAG || true
   iptables -t mangle -L INPUT --line-numbers -v -n 2>/dev/null | grep GWDIAG || true
+  iptables -t filter -L INPUT --line-numbers -v -n 2>/dev/null | grep GWDIAG || true
 }
 
 # Read-only chain dumps. Covers the two chains this incident never inspected:
@@ -78,6 +87,11 @@ filter_dump() {
   iptables -t mangle -S PREROUTING 2>&1 | head -40
   echo "== filter -S INPUT (rule text)"
   iptables -t filter -S INPUT 2>&1 | head -40
+  for ch in CILIUM_INPUT ts-input KUBE-FIREWALL CILIUM_PRE_mangle; do
+    case "$ch" in CILIUM_PRE_mangle) t=mangle ;; *) t=filter ;; esac
+    echo "== $t -S $ch (rule text)"
+    iptables -t "$t" -S "$ch" 2>&1 | head -25
+  done
 }
 
 # The conntrack entry for the gateway upstream flow. [UNREPLIED] means the reply
@@ -91,15 +105,22 @@ ct_lines() {
   grep -F "$POD_IP" /proc/net/nf_conntrack | grep -F 'dport=3000' | head -10 || true
 }
 
-# Packet-counter delta of one chain dump between two snapshots. Rules are matched
-# by their text (everything from column 3 on), so counter changes are attributable
-# even when the chain is long.
+# Packet-counter delta between two `iptables-save -c` snapshots. Lines are
+# "[pkts:bytes] -A CHAIN ...rest"; rules are matched by their text, so a DROP
+# inside a sub-chain (CILIUM_INPUT, ts-input, KUBE-FIREWALL) is attributable.
 counters_delta() {
   before="$1"; after="$2"
-  awk 'FNR==NR { sub(/^ *[0-9]+ +[0-9]+ +/, ""); c[$0]=$1; next }
-       { line=$0; pk=$1; sub(/^ *[0-9]+ +[0-9]+ +/, "", line)
-         if (line in c && c[line] != pk) printf "%8s -> %-8s %s\n", c[line], pk, line }' \
-    "$before" "$after"
+  awk '
+    function pk(line,  c) { c = substr(line, 2, index(line, ":") - 2); return c }
+    function rule(line) { return substr(line, match(line, /\] /) + 2) }
+    FNR == NR {
+      if ($0 ~ /^\[[0-9]+:[0-9]+\] /) { base[rule($0)] = pk($0) }
+      next
+    }
+    $0 ~ /^\[[0-9]+:[0-9]+\] / {
+      r = rule($0); now = pk($0)
+      if ((r in base) && base[r] != now) printf "%6s -> %-6s %s\n", base[r], now, r
+    }' "$before" "$after"
 }
 
 route_marks() {
@@ -121,7 +142,7 @@ full_run() {
   }
   trap cleanup EXIT INT TERM
   snap_before="$(mktemp)"; snap_after="$(mktemp)"; ct_after="$(mktemp)"
-  iptables -t filter -L INPUT -v -n -x >"$snap_before" 2>&1 || true
+  iptables-save -c -t filter -t mangle >"$snap_before" 2>&1 || true
   curl -k -s -o /dev/null --max-time 10 "$url" &
   CURLPID=$!
   sport="$(wait_sport 6)" || {
@@ -131,18 +152,19 @@ full_run() {
   log_on "$sport"
   wait "$CURLPID" 2>/dev/null || true
   # Capture the flow's conntrack entry while the socket may still exist.
-  grep -F "$POD_IP" /proc/net/nf_conntrack 2>/dev/null | grep -F 'dport=3000' >"$ct_after" 2>/dev/null || true
+  grep -E "(src|dst)=$POD_IP .*sport=$sport |sport=3000 dport=$sport " /proc/net/nf_conntrack \
+    >"$ct_after" 2>/dev/null || true
   sleep 2
   log_off "$sport"
-  iptables -t filter -L INPUT -v -n -x >"$snap_after" 2>&1 || true
+  iptables-save -c -t filter -t mangle >"$snap_after" 2>&1 || true
   trap - EXIT INT TERM
   echo "--- GWDIAG sport=$sport"
-  dmesg | grep -E "GWDIAG-(PRE|POST): " | grep "DPT=$sport" | tail -12
-  echo "--- filter INPUT packet-counter deltas (only rules that moved)"
+  dmesg | grep -E "GWDIAG-(PRE|POST|FLT): " | grep "DPT=$sport" | tail -16
+  echo "--- filter+mangle packet-counter deltas (only rules that moved)"
   [ -s "$snap_before" ] || echo "gwdiag: WARN snapshot vacio (¿sin permiso?)"
   counters_delta "$snap_before" "$snap_after" | head -20
   echo "--- conntrack (gateway upstream flow)"
-  [ -s "$ct_after" ] && head -10 "$ct_after" || echo "(sin entry para $POD_IP:3000)"
+  [ -s "$ct_after" ] && head -6 "$ct_after" || echo "(SIN entry conntrack para sport=$sport)"
   rm -f "$snap_before" "$snap_after" "$ct_after"
 }
 

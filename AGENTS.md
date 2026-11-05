@@ -33,6 +33,7 @@ Human interactive shell is **zsh**: any command handed to the user must be zsh-s
 - **Tofu provisions, GitOps reconciles.** Never manage the same resource from both.
 - **Secrets:** SOPS + Teller. Never print values. Never read MATERIAL: SOPS-encrypted manifests, `.sops.yaml`, `.teller.yaml`, or live `Secret` `.data` (name it, never print/derive its value — `custom-columns='X:.data'` and `-o jsonpath='{.data}'` DO print it; key names need `-o go-template`). FORMA is readable: `secrets/contract.yaml`, `secrets/contract-allowlist.yaml`, and `ExternalSecret` manifests for names/refs only. Home: `docs/conventions/external-secrets-contract.md`. See `docs/guides/homelab-secret-management.md` §6.
 - **OpenBao root token:** Never fetch one without explicit authorisation for that specific operation. Never leave one on disk (`~/.vault-token`) and never print one. An empty or refused read is not a measurement: a `403` on `sys/internal/ui/mounts` means the path lacks its `secret/` mount, and the `sha256` of an empty read is `e3b0c44298fc1c14`. See `.agents/skills/bao-operator/SKILL.md`.
+- **Host credentials: one pop-up, and it is always the root token.** The only KeePassXC prompt an agent flow may produce is `openbao root token`, authorized by the human per operation. Every other token (`gh`, `gt`, `podman`) is read from OpenBao into one process's environment: `mise run gh:agent`, `mise run gt:agent`, `mise run podman:login`. Agents never read the OS keyring, never run `gh auth token` / `gt auth token`, and never use `secret-tool` outside `bao:auth`. Home: `docs/conventions/host-credential-standard.md`.
 - **Labels:** Kustomization is SSOT. Never duplicate label declarations in resources (ADR-045).
 - **Signed commits:** every commit GPG-signed + `Signed-off-by` (`git commit -S -s`). Author = human operator; no AI `Co-Authored-By` trailers. Crypto enforced by Forgejo branch protection, never by a CI job.
 - **Cilium:** Namespace-prefixed matchLabels mandatory (ADR-040).
@@ -145,6 +146,7 @@ while wiring the observability contracts:
 
 ## Gt-forgejo access (S11)
 - En este repo el camino a Forgejo es `scripts/gt-forgejo.sh` (o `gt-forgejo`): inyecta `--host/--user/-R` donde el subcomando los declara.
+- Con credencial es `mise run gt:agent -- <args>`: materializa `GITEA_TOKEN` desde OpenBao (`secret/data/host/agent/gt`), sin keyring y sin pop-up; `scripts/gt-forgejo.sh` solo aporta contexto. Diagnóstico: `mise run gt:doctor`. Regla: `docs/conventions/host-credential-standard.md`.
 - `gt auth status` sin `--verify` no es un health check — usá `scripts/gt-forgejo.sh doctor`.
 - Nunca ejecutes `gt auth token` (imprime el token). `tea` está retirado, el CLI vigente es `gt`; ver `odd/tasks/gt-migration.md`.
 - La cuenta es `--user forgejo_admin` sobre `--host https://forgejo.athanor.local`.

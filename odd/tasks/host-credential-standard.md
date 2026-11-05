@@ -90,7 +90,7 @@ No new heavy skill. One normative standard + `gt` parity with `gh`:
 - T2 — `scripts/gt-harness.sh` + `mise run gt:agent` / `gt:doctor` (parity with `gh-harness.sh`: OpenBao → env, preflight refusals, names-only output) (S1) · Route: inline · Status: done · Commit: (this commit)
 - T3 — expand `gt-core` SKILL + `docs/guides/gt-agent-skills.md` with the materialized path; reference the standard, duplicate nothing (S1, S3) · Route: inline · Status: done · Commit: (this commit)
 - T4 — migrate `podman-login-forgejo` from `secret-tool` to OpenBao (S1) · Route: inline · Status: done · Commit: (this commit)
-- T5 — `AGENTS.md` one-popup bullet + cross-links from the `gh`/`gt`/registry docs to the standard (S2) · Route: inline · Status: pending
+- T5 — `AGENTS.md` one-popup bullet + cross-links from the `gh`/`gt`/registry docs to the standard (S2) · Route: inline · Status: done · Commit: (this commit)
 - T6 — verification: `shellcheck` both harnesses, `gh:whoami` + `gt:doctor` green, harness refusal paths, `check-base-integrity.sh --all` green, human-gated live pop-up count test (exactly one, then zero) (S1) · Route: inline · Status: pending
 
 ### T1 detail
@@ -277,3 +277,12 @@ unchanged to any delegate: TDD off, shellcheck + harness runs.
   proof). `shellcheck` clean. `secret-tool` now survives in exactly one
   place, `mise run bao:auth`; the `forgejo-registry` skill's re-login bullet
   and the mise task description were corrected to match.
+- L10 (T5, 2026-11-05): `AGENTS.md` (repo root) gains the "Host credentials:
+  one pop-up, and it is always the root token" constraint — the three agent
+  entry points, the keyring ban, the two `auth token` bans, the
+  `secret-tool`-outside-`bao:auth` ban — plus one line in the Gt-forgejo
+  access (S11) block pointing at `mise run gt:agent` and `gt:doctor`.
+  `docs/conventions/github-cli-standard.md` links the standard from §1 (its
+  own keyring rule is now explicitly an application of the general one) and
+  from References; `docs/guides/gt-agent-skills.md` and the `gt-core` skill
+  were linked in T3. No document restates the rule.

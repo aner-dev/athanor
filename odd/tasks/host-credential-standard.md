@@ -89,7 +89,7 @@ No new heavy skill. One normative standard + `gt` parity with `gh`:
 - T1 — `docs/conventions/host-credential-standard.md`: the normative rule, per-CLI routes, authorization boundaries, forbidden list, host-plane seeding, verify-by-effect (S1, S2) · Route: inline · Status: done · Commit: `78bd1625`
 - T2 — `scripts/gt-harness.sh` + `mise run gt:agent` / `gt:doctor` (parity with `gh-harness.sh`: OpenBao → env, preflight refusals, names-only output) (S1) · Route: inline · Status: done · Commit: (this commit)
 - T3 — expand `gt-core` SKILL + `docs/guides/gt-agent-skills.md` with the materialized path; reference the standard, duplicate nothing (S1, S3) · Route: inline · Status: done · Commit: (this commit)
-- T4 — migrate `podman-login-forgejo` from `secret-tool` to OpenBao (S1) · Route: inline · Status: pending
+- T4 — migrate `podman-login-forgejo` from `secret-tool` to OpenBao (S1) · Route: inline · Status: done · Commit: (this commit)
 - T5 — `AGENTS.md` one-popup bullet + cross-links from the `gh`/`gt`/registry docs to the standard (S2) · Route: inline · Status: pending
 - T6 — verification: `shellcheck` both harnesses, `gh:whoami` + `gt:doctor` green, harness refusal paths, `check-base-integrity.sh --all` green, human-gated live pop-up count test (exactly one, then zero) (S1) · Route: inline · Status: pending
 
@@ -266,3 +266,14 @@ unchanged to any delegate: TDD off, shellcheck + harness runs.
   case (a `host-credential-broker` skill) would have had nothing to route to
   that the standard does not already own, and two CLIs do not justify a third
   layer. Nothing is duplicated from the standard — both files link it.
+- L9 (T4, 2026-11-05): `mise/tasks/cluster/podman-login-forgejo` migrated off
+  `secret-tool`: the registry PAT now comes from OpenBao
+  `secret/data/host/agent/gt` property `forgejo_registry_token` and reaches
+  `podman login --password-stdin` without touching the keyring. Proven against
+  the mock OpenBao on `:8200`: read at `/v1/secret/data/host/agent/gt`, refusal
+  with `BAO_TOKEN` unset (exit 2) and with a missing property (exit 2), and the
+  happy path pipes the PAT into podman (which then fails only because the
+  target registry `127.0.0.1:1` is unreachable — the auth attempt is the
+  proof). `shellcheck` clean. `secret-tool` now survives in exactly one
+  place, `mise run bao:auth`; the `forgejo-registry` skill's re-login bullet
+  and the mise task description were corrected to match.

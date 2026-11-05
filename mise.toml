@@ -203,7 +203,7 @@ file = "mise/tasks/system/gt-doctor"
 
 # -- Podman Forgejo PAT for forgejo container registry (`podman login forgejo.athanor.local`)
 [tasks."podman:login"]
-description = "Authenticate Podman against local Forgejo registry"
+description = "Authenticate Podman against local Forgejo registry (PAT from OpenBao, no keyring pop-up)"
 file = "mise/tasks/cluster/podman-login-forgejo"
 
 # ------------------------------------------------------------------------------

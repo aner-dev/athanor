@@ -48,4 +48,4 @@ Create `docs/testing/` as the decoupled home for testing doctrine, seeded from t
 ## Log
 
 L1: 2026-11-05 — user created worktree `feat/testing` from `forgejo/main` via `wts -c feat/testing --base forgejo/main`; ordered docs/testing creation + commit + fresh-session prompt in this session (S10 verbatim above). Curated context: postmortem 2026-11-04 + ADR-110 + cilium-datapath-debug skill + odd/tasks/cilium-gateway-upstream L18-L20 + Engram 1410/1415/1416/1417 + website-security-foundation + portfolio-site + slo-portfolio-availability + fix-ci-trivy-helpers.
-Commits: (pending)
+Commits: d0c41ecf docs(testing): decoupled docs/testing home with security cadence and OWASP mapping (8 files, +293; T1-T3 + OWASP-2025 correction, T4 vocab pending)

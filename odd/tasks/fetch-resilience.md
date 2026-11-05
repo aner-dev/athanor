@@ -65,4 +65,4 @@ Verdict: SearXNG primary; Degoog is the documented fallback if SearXNG presence/
 ## Log
 
 L1: 2026-11-05 — operator answered Q1–Q5 (podman rootless; Jina free key approved for reader path; weeks-long observation REQUIRED with per-layer observability; quota-guard with hard-abort on paid spend added as scope; Q3 delegated to re-analysis → D1 SearXNG-primary/Degoog-fallback, documented above). Branch `feat/fetch-resilience` created via `wt switch --create feat/fetch-resilience --base forgejo/main` (c2445cad); this plan is commit #1. Curated context: `docs/research/agentic-fetch-resilience.md` (stack L0–L4, scout mw3nmx62) + T1 scout mw3nvqx0 (ceilings, sizing, skill-spec, kinorai budgets) + alternatives scout mw3nx10f (Degoog-adopt-hybrid, SlopSearX-consider, Websurfx/Blend-reject, Mojeek-upstream-correction). Push/PR/merge human.
-Commits: (pending #1 below)
+Commits: f47849a5 docs(odd): fetch-resilience execution plan with T0-T7 (plan as commit #1, +68).

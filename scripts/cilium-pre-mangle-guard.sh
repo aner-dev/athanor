@@ -29,6 +29,12 @@
 # Cilium already excludes 0xe00/0xf00 and 0x800/0xf00 in that same rule; 0x0f00
 # is the hole.
 #
+# HOW IT RUNS (OpenRC host, no systemd)
+# cronie, every minute, as the operator, through a narrow doas exception:
+#   * * * * * doas -n /usr/local/sbin/cilium-pre-mangle-guard converge
+#   permit nopass aner cmd /usr/local/sbin/cilium-pre-mangle-guard
+# The crontab snippet ships as scripts/cron/cilium-pre-mangle-guard.cron.
+#
 # WHY A RECONCILER AND NOT A BOOT HOOK
 # This state lives INSIDE a Cilium-owned chain, so it is lost whenever the agent
 # rebuilds its ruleset (any agent restart, image bump, rollout) — not only at
@@ -65,6 +71,12 @@ CHAIN=CILIUM_PRE_mangle
 MARK='0x0f00/0x0f00'
 # iptables -S prints the mark without leading zeros ("0xf00/0xf00").
 MARK_RE='--mark 0x0?f00/0x0?f00'
+# doas strips the environment, so an ntfy endpoint cannot ride in on the crontab
+# export: it has to come from a root-owned file the script reads itself.
+if [ -z "${NTFY_URL:-}" ] && [ -r /etc/cilium-pre-mangle-guard.env ]; then
+  # shellcheck disable=SC1091
+  . /etc/cilium-pre-mangle-guard.env
+fi
 STATE_DIR="${STATE_DIRECTORY:-/var/lib/cilium-pre-mangle-guard}"
 STATE_FILE="$STATE_DIR/last-outcome"
 RETRIES=3

@@ -179,7 +179,7 @@ full_run() {
 }
 
 usage() {
-  echo "uso: $0 {sport [timeout]|log-on <sport>|log-off <sport>|log-list|route-marks|filter|ct|mark-probe|full-run [url]}" >&2
+  echo "uso: $0 {sport [timeout]|log-on <sport>|log-off <sport>|log-list|route-marks|filter|ct|mark-probe|probe-trace [transparent|plain] [sport]|full-run [url]}" >&2
   exit 2
 }
 
@@ -214,6 +214,39 @@ for label, mark in marks:
 PYEOF
 }
 
+# Same TCP connect as mark-probe, but with a FIXED source port so the reply is
+# covered by the GWDIAG checkpoints, and with the socket attribute Envoy actually
+# has: IP_TRANSPARENT. Compares a transparent socket against a plain one on the
+# identical route/mark, and shows whether the reply still reaches mangle INPUT.
+probe_trace() {
+  mode="${1:-transparent}"
+  sport="${2:-45600}"
+  is_num "$sport" || die "sport no numerico"
+  log_on "$sport"
+  python3 - "$POD_IP" "$sport" "$mode" <<'PYEOF'
+import socket, sys
+pod, sport, mode = sys.argv[1], int(sys.argv[2]), sys.argv[3]
+s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+try:
+    if mode == "transparent":
+        s.setsockopt(socket.IPPROTO_IP, 19, 1)          # IP_TRANSPARENT
+    s.setsockopt(socket.SOL_SOCKET, 36, 0x80b00)        # SO_MARK (Envoy's SYN mark)
+    s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    s.bind(("", sport))
+    s.settimeout(3)
+    s.connect((pod, 3000))
+    print("probe mode=%s sport=%s -> OK (established)" % (mode, sport))
+except Exception as e:
+    print("probe mode=%s sport=%s -> FAIL %s" % (mode, sport, e))
+finally:
+    s.close()
+PYEOF
+  sleep 2
+  log_off "$sport"
+  echo "--- GWDIAG para sport=$sport (mode=$mode)"
+  dmesg | grep -E "GWDIAG-(PRE|POST|FLT|END): " | grep "DPT=$sport" | tail -10
+}
+
 cmd="${1:-}"; case "$cmd" in
   sport) wait_sport "${2:-8}" ;;
   log-on) log_on "${2:-}" ;;
@@ -224,5 +257,6 @@ cmd="${1:-}"; case "$cmd" in
   filter) filter_dump ;;
   ct) ct_lines ;;
   mark-probe) mark_probe ;;
+  probe-trace) probe_trace "${2:-transparent}" "${3:-45600}" ;;
   *) usage ;;
 esac

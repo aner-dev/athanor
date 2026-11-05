@@ -6,7 +6,8 @@ One file per surprise. Small, dated, searchable. If it grows into a decision, it
 
 - Filename: `YYYY-MM-DD-slug.md`. The date is the day you learned it (for old files: git birth date).
 - One idea per file. A clear H1 title.
-- Three loose sections: context, surprise, what to do next time. No heavy frontmatter.
+- Three loose sections: context, surprise, what to do next time. No heavy frontmatter (sole exception: the minimal RSS tags line below).
+- RSS-intended files carry minimal frontmatter (`tags: [RSS]`, list form so it stays extensible) plus a `## Operator's words` section holding an unfilled `[ ]` block. The frontmatter is machine-grepable (`rg -l 'tags: \[RSS\]' docs/til/`); the section is the human writing surface. No retrofit: only RSS-intended files carry the tag, the other 70+ stay untouched.
 - Never empty files. Never `latest` without a pin nearby (see `2026-02-26-regressions.md` for why).
 
 ## Index

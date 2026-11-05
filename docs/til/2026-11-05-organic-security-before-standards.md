@@ -1,3 +1,7 @@
+---
+tags: [RSS]
+---
+
 # I converged on CIS/NSA controls before reading CIS/NSA
 
 ## Context

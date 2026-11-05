@@ -57,9 +57,11 @@ create/edit/close/merge). Never run `gt auth token` — it PRINTS the token.
   keyring slot stays with the human login.
 - **Never print a credential, and never ask gt to print one.**
   `gt auth token` prints the access token — never call it, never wrap it.
-  `gt auth status [--verify]` shows accounts and validity (names only); with
-  `--json` it exits 0 either way (read `credential_available`, `verified`,
-  `error`). Every example in this repo uses placeholders (`<token>`,
+  `gt auth status [--verify]` shows accounts and validity (names only), but it
+  resolves every stored credential to do so, which means one keyring read per
+  account: it is a human command. An agent diagnoses with
+  `mise run gt:doctor` instead. With `--json`, `auth status` exits 0 either way
+  (read `credential_available`, `verified`, `error`). Every example in this repo uses placeholders (`<token>`,
   `<run-id>`, `<owner>/<name>`) — never a real token. Verify by **effect**
   (health endpoint, HTTP status, the consumer's log), never by reading a
   credential.
@@ -101,7 +103,7 @@ create/edit/close/merge). Never run `gt auth token` — it PRINTS the token.
 | Read-only list in scripts | `--limit` + `--json`/`--jq` (or TSV default) | `gt issue list --limit 5 --json number,title` |
 | Wrong repo resolved from `$PWD` | Pin it: `-R owner/name` or `--remote forgejo` | `gt pr list -R <owner>/<name>` |
 | Endpoint `gt` has no subcommand for | `gt api` with `{owner}`/`{repo}` placeholders | See Execution Steps §5 |
-| Auth broke (403/401) | Check account validity, not the token value | `gt auth status --verify` (names only) |
+| Auth broke (403/401) | Check account validity, not the token value | `mise run gt:doctor` (agent) / `gt auth status --verify` (human — resolves each stored credential) |
 | Track needs scopes (labels, PR edits) | Fail fast in minute 1: gate the account before mutating | `mise run gt:check-scopes -- --user <name> --require <scope> [...]` (diagnoses + prints the exact remedy; never mints — see Execution Steps §11) |
 | Cut/tag a release with files | Positional `<tag>` + repeatable `--asset`, notes via `--notes-file` | `gt release create v1.2.0 --notes-file notes.md dist/app.tar.gz` |
 | CI broke on Forgejo | List head checks, then read the job log | `gt pr checks <n>` (works), `mise run ci:logs` (fj-ex; `gt run logs` 404s — S3) |

@@ -14,7 +14,10 @@ a private file with `--credential-store file`). There is no single env var
 that hides all accounts — instance selection is explicit per command (§2).
 
 - `gt auth status` — shows every account gt can use, the active one per
-  instance, and how each authenticates. Tokens are never printed.
+  instance, and how each authenticates. Tokens are never printed, but every
+  stored credential is resolved to report validity — so it reads the keyring
+  once per account and is a **human** command. An agent diagnoses with
+  `mise run gt:doctor`.
 - `gt auth status --verify` — checks each credential against its instance
   (fails with exit 4 when a credential is missing or rejected; with `--json`
   it exits 0 either way — read `credential_available`, `verified`, `error`).

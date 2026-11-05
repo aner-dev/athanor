@@ -91,7 +91,13 @@ and they exec the child CLI with the credential in its environment.
   the defect, not the workaround.
 - Any agent command whose credential resolution ends in the OS keyring.
 - `gh auth token` and `gt auth token` — both print the secret. Diagnose auth
-  with `gh auth status` / `gt auth status [--verify]` (names only).
+  with `gh auth status` (names only) or `mise run gt:doctor`.
+- **`gt auth status` from an agent flow.** It prints no value, but it resolves
+  every stored credential to report validity, so it reads the Secret Service
+  once per account (measured 2026-11-05: with an unreachable D-Bus session bus
+  it reports each keyring account as `credential unavailable`, and it does so
+  even when `GITEA_TOKEN` covers the target instance). That makes it a human
+  command — `scripts/gt-forgejo.sh doctor` — not an agent diagnostic.
 - Tokens in argv, stdout, stderr, logs, PR bodies, commit messages, TILs,
   Engram, or chat. Placeholders (`<token>`) in every example.
 - Reading a secret value to "verify" it. Verify by effect (§7).

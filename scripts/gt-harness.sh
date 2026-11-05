@@ -33,6 +33,9 @@
 #      a stored credential — a human act). `auth status` passes through.
 #   5. No token value is ever printed, logged or written. Errors name paths,
 #      properties, files and exit codes only.
+#   6. `doctor` never enumerates accounts: `gt auth status` resolves every
+#      stored credential, so it reads the Secret Service per invocation. That
+#      command belongs to the human (`scripts/gt-forgejo.sh doctor`).
 #
 # Repo context (--host/--user/-R injection) is NOT this wrapper's job: `run`
 # execs scripts/gt-forgejo.sh, which owns it. Credential plane here, context
@@ -40,7 +43,7 @@
 #
 # Usage:
 #   gt-harness status                     # instance, account, credential source (names only)
-#   gt-harness doctor                     # credential plane + gt-forgejo doctor
+#   gt-harness doctor                     # credential plane + context health (never `gt auth status`)
 #   gt-harness run issue list --limit 1   # exec gt with GITEA_TOKEN from OpenBao
 #   gt-harness --credential env run api user
 #
@@ -141,8 +144,8 @@ refuse_persisted_auth() {
   case "${2:-}" in
     status) return 0 ;;
     token)
-      die 2 "refusing 'gt auth token': it prints the access token. Diagnose with 'mise run gt:doctor' or 'gt auth status --verify' (names only)" ;;
-    "")
+      die 2 "refusing 'gt auth token': it prints the access token. Diagnose with 'mise run gt:doctor' (names only)" ;;
+    ""|-h|--help)
       return 0 ;;
     *)
       die 2 "refusing 'gt auth ${2}': it persists or drops a stored credential. Logging in is a human act (docs/conventions/forgejo-token-lifecycle.md); the agent path is 'mise run gt:agent'" ;;
@@ -192,8 +195,9 @@ cmd_status() {
 }
 
 cmd_doctor() {
+  local rc=0
   printf '==> credential plane (gt-harness)\n'
-  cmd_status || true
+  cmd_status || rc=1
 
   # Record reachability is probed only when the human already authorized
   # OpenBao in this shell: a doctor run must never trigger the pop-up, and
@@ -207,18 +211,44 @@ cmd_doctor() {
         printf 'property:   %s present\n' "${token_property}"
       else
         printf 'property:   %s MISSING or empty\n' "${token_property}" >&2
+        rc=1
       fi
     else
       printf 'record:     unreadable or missing (%s) — seed it (standard §6)\n' "${token_path}" >&2
+      rc=1
     fi
   else
     printf 'record:     not probed (BAO_TOKEN unset — a doctor run never opens a pop-up)\n'
   fi
 
-  printf '\n==> context plane (gt-forgejo doctor)\n'
-  [[ -x "${CONTEXT_WRAPPER}" ]] \
-    || die 127 "context wrapper not executable: ${CONTEXT_WRAPPER}"
-  exec "${CONTEXT_WRAPPER}" doctor
+  printf '\n==> context plane\n'
+  # Account enumeration is deliberately NOT part of this doctor: `gt auth
+  # status` resolves every stored credential, so a keyring-backed account makes
+  # it read the Secret Service on every invocation (measured: with an
+  # unreachable D-Bus session bus it reports each keyring account as
+  # "credential unavailable", and it does that even when GITEA_TOKEN covers the
+  # target instance). An agent diagnostic must not open that pop-up.
+  # `scripts/gt-forgejo.sh doctor` stays the human's deeper check.
+  if curl -sf -o /dev/null --max-time 2 "${host}/api/healthz" 2>/dev/null; then
+    printf 'health:     %s reachable (:443)\n' "${host}"
+  else
+    printf 'health:     %s unreachable or unhealthy (:443)\n' "${host}" >&2
+    rc=1
+  fi
+
+  if command -v gt >/dev/null 2>&1; then
+    # `gt doctor` checks config, instance reachability, repository and git
+    # setup, and resolves no credential (its Account check is skipped while the
+    # instance does not answer), so it is safe on the agent path.
+    printf 'gt doctor:  config, instance, repository, git\n'
+    gt doctor 2>&1 | sed 's/^/  /' || true
+  else
+    printf 'gt doctor:  skipped (gt not found in PATH)\n' >&2
+    rc=127
+  fi
+
+  printf "\nAccount enumeration is a human command: \`gt auth status [--verify]\` resolves every stored credential (keyring included) and therefore belongs to \`scripts/gt-forgejo.sh doctor\`, never to an agent flow.\n"
+  return "${rc}"
 }
 
 main() {

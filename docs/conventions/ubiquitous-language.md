@@ -82,6 +82,20 @@ Each entry uses: **Term / Status / Definition / Avoid / Relations / Flagged ambi
 - **Relations:** follows `validation`; lanes: disposable-k3d, post-reconcile smoke, `continuous` watchers (report-only witnesses for the 2026-11-04 family: `kfree_skb` datapath watch + gateway-legs probes per postmortem §§4–5/7 — pod vantage cannot see L7, hence PR #302 reverted the in-cluster probe); neighbour F1 `hubble-ui` policy-denied (postmortem §9: policy finding, not datapath); Tetragon stays outside the cadence until a §9 trigger fires.
 - **Flagged ambiguity:** green smoke never implies the next render is valid; watchers poll, they never gate.
 
+### fetch-stack — proposed (2026-11-05)
+
+- **Definition:** the ordered L0→L4 internet-fetch chain (cache, direct primary-source fetch, local crawl4ai, private metasearch, paid APIs last) with fallback and quota-guard rules; the system the `fetch-strategy` skill operates.
+- **Avoid:** "search infra" (vague); "SearXNG setup" (one layer, not the stack); "proxy" (implies traffic interception, which the stack never does).
+- **Relations:** operated by the `fetch-strategy` skill; runs on `workstation-plane`; L3 engine set in the skill's `references/`; graduates via the fetch-resilience ODD T6 drill.
+- **Flagged ambiguity:** bare "search" never means `fetch-stack` — always qualify (the `web_search` tool vs the `fetch-stack` chain).
+
+### workstation-plane — proposed (2026-11-05)
+
+- **Definition:** everything the operator runs on workstation podman (`fetch-stack`, future harnesses); explicitly NOT cluster workloads — no Flux, no Helm, no CNP/storage/secrets domains.
+- **Avoid:** bare "local" (ambiguous: local cluster? localhost?); `apps/` (cluster-plane by definition); "self-hosted" as a distinguisher (everything here is self-hosted — the plane is the distinction).
+- **Relations:** opposite of cluster-plane (implicit: everything under Flux/GitOps); home of operator tooling; SearXNG/crawl4ai run here via `podman run`/quadlets.
+- **Flagged ambiguity:** "deploy to `workstation-plane`" never means a HelmRelease — it means a podman unit; cluster deployment analysis (app-template, CNP, PVC, ESO) never applies here.
+
 ### postmortem — proposed (2026-11-04)
 
 - **Definition:** registro estructurado y blameless de un incidente: timeline, causa raíz, lecciones y acciones verificables. Lleva dos campos obligatorios, ganados en el incidente del gateway de 2026-11-04: **gap de observabilidad** (qué no vio la telemetría, y por qué) y **desconocidos declarados** (lo que sigue sin explicación, con la hipótesis más fuerte y el dato que faltaría para probarla).

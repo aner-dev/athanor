@@ -1,0 +1,51 @@
+# feat/testing — standardized test suite for athanor
+
+Status: Active
+Branch: `feat/testing` (base `forgejo/main@c2445cad`)
+Lane: docs-only (no cluster writes; L1-L4 local checks only)
+
+## Objective
+
+Create `docs/testing/` as the decoupled home for testing doctrine, seeded from the curated gateway-incident context, and close the vocabulary gap for CI terms. No runtime change, no operator, no gate wired in this slice.
+
+## Specs
+
+- S1: "he estudiado el testing y he llegado a la conclusion y/o conocimiento objetivo de que super relevante y REQUERIDO. Ni siquiera lo veo como una 'mejora', si no como un REQUERIMIENTO de un projecto de programacion moderno sea cual sea el landscape."
+- S2: "guarda esto como 'philosophical user perspective' o algo así en el e.g. 'docs/testing.md' que creemos como documentacion despues de ersta request."
+- S3: "señala este issue una necesidad de mejorar y extender significativamente el apartado del testing del cluster? o no neceasriamente? analizalo tambien independientemente del issue, explore y analisis general y global del cluster para crear una 'standardized test suite' para athanor. ESE es el goal de esta sesion."
+- S4: "lee 'k3d-local-dev', ya que hace 'cilium connectivity test', quiza se relacione. Y tambien lee el ODD de 'feat/datapath-debug-harness', se relaciona creo."
+- S5: "hay varios dirs en docs/, asi que elegí uno para testing. O quiza es buena idea crear un decoupled docs/testing/."
+- S6: "hace read de 'src/portfolio-site' y los ODD de worktrees asociados a el. Ya que habia implementado una 'cybersecurity' worktree que quiza sea funcional para el cluster en si. usaba prowler-cli, habia analizado kubescape y descartado, y usaba trivy, el trivy-operator no recuerdo si era WORTH-IT desplegarlo."
+- S7: "con respecto a la cybersecurity, que es parecido pero diferente al 'testing' en si. testing == \"esto anda?\" vs. cybersecurity == \"esto es seguro cuando anda?\"."
+- S8: "deberia quiza centrarme mas en SRE y DevSecOps principles en lugar de prowler-cli y ese enfoque? o no necesariamente? es decir, quiza es un orden invertido, y es mejor estudiar OWASP y aplicarlas con DevSecOps practices en vez de prowler-cli e.g."
+- S9: "DevSecOps, OWASP Top 10 k8s, añadicion a 'homelab-vocabulary.md' de loss CI terms, <- eso es lo que 'higlighté' mentalmente."
+- S10: "hace una cosa: crea los files .md que propusiste ahí y commitealos, y dame un prompt para seguir racionalizando sobre todo este contexto 'curado' en ese worktree en sesion fresca."
+
+## Tasks
+
+- [ ] T1 (S1+S2+S5): `docs/testing/README.md` + `principles.md` — decoupled home decision, testing-as-requirement axiom (Engram obs 1417), gate/signal/planned vocabulary. Route: inline (docs-only).
+- [ ] T2 (S3+S4): `docs/testing/validation.md` + `disposable-k3d.md` + `post-reconcile.md` + `continuous.md` — L1-L4 gates (existing), k3d lanes (instant vs disposable-full S6, validate-cnp GATE, connectivity informational per #41979/cli#399), post-reconcile smoke gap (zero-trust fail-open, L6 planned), watchers (kfree_skb + gateway legs, external sink). Route: delegated writer, Allowed edit surfaces: `docs/testing/**`.
+- [ ] T3 (S6+S7+S8+S9): `docs/testing/security-cadence.md` — website-security-foundation L9-L12 evidence (trivy 0.76.1 clean, kubescape NSA 100% manifests, prowler deferred, no trivy-operator per Phase-4 triggers), testing-vs-security oracle distinction, SRE/DevSecOps order (threat-model → baseline-as-code → supply-chain → shift-left → admin-run → SLO), OWASP Kubernetes Top 10 mapping with sources, no new gate/operator. Route: delegated writer, Allowed edit surfaces: `docs/testing/**`.
+- [ ] T4 (S9): promote `ci-pipeline` + add `gate`/`signal`/`planned` + `validation-vs-testing` entries in `docs/conventions/ubiquitous-language.md` per homelab-vocabulary skill (no duplication elsewhere). Route: inline single-file edit.
+- [ ] T5: verify (L2 render of touched docs not applicable — markdown; `scripts/validate-yaml.sh` if frontmatter touched, `git status` clean except intended), commit slice(s) with `git commit -S -s`, record SHAs here. Route: inline.
+
+## Constraints
+
+- Read-only cluster: no kubectl writes, no k3d lifecycle, no Flux apply. Docs-only lane.
+- No secrets in docs/code; names only.
+- No gate wired, no operator installed, no engine re-litigation without trigger.
+- Vocabulary: terms live ONLY in `docs/conventions/ubiquitous-language.md`; skill/AGENTS/docs never duplicate definitions.
+- Artifacts default English; conversation Rioplatense Spanish.
+- Commits: `git commit -S -s`, Conventional Commits, no AI trailer. Push/PR/merge stay human.
+
+## Acceptance
+
+- `docs/testing/` exists with README + 5 files named above; each answers its contract with file:line or live evidence.
+- `security-cadence.md` cites ODD evidence (website-security-foundation L9-L12) + OWASP Kubernetes Top 10 with sources; wires no gate.
+- Vocabulary diff touches ONLY the glossary file, follows Pocock schema (Term/Status/Definition/Avoid/Relations/Flagged ambiguity).
+- Working tree clean except committed slice(s); SHAs recorded below.
+
+## Log
+
+L1: 2026-11-05 — user created worktree `feat/testing` from `forgejo/main` via `wts -c feat/testing --base forgejo/main`; ordered docs/testing creation + commit + fresh-session prompt in this session (S10 verbatim above). Curated context: postmortem 2026-11-04 + ADR-110 + cilium-datapath-debug skill + odd/tasks/cilium-gateway-upstream L18-L20 + Engram 1410/1415/1416/1417 + website-security-foundation + portfolio-site + slo-portfolio-availability + fix-ci-trivy-helpers.
+Commits: (pending)

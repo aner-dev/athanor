@@ -30,6 +30,8 @@ Re-analysis against both scouts (mw3nmx62 findings + mw3nx10f verification). Dim
 
 Verdict: SearXNG primary; Degoog is the documented fallback if SearXNG presence/latency fails the T4 thresholds after the observation window (fallback criterion, not a second deployment). SlopSearX stays on watch-list; re-evaluate at maturity (maintainer count >1, 6+ months activity).
 
+Addendum 2026-11-05 (cluster-vs-workstation, decided): SearXNG does NOT go to `apps/` — with one known consumer (operator agents + phone via tailnet), cluster deployment is negative ROI (full apps/ ceremony vs ~zero collectible benefit; tailnet access works identically from workstation via `tailscale serve` — uptime decides plane, not VPN). Workstation decision is REVERSIBLE via explicit promotion gate: second real consumer or availability requirement with workstation off → dedicated `apps/searxng` ODD (app-template, CNP, storage, ESO) using the k8s reference repo as migration pattern. Learning-driven cluster deploy budgets as hobby, never as infra.
+
 ## Constraints
 
 - Podman rootless on the workstation ONLY (S3, cluster standard: docker never in cluster; these are operator tools, not cluster workloads — no Flux, no manifests). Autostart via quadlets; secrets via 600 env files, never in repo; image/container configs without secrets may live in repo.

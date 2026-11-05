@@ -50,4 +50,4 @@ Complete the cosign integration (today a SIGNAL-only trial) by promoting signatu
 ## Log
 
 L1: 2026-11-05 — operator authorized full flow ("elegi el nombre y crea el worktree, autorizado a todo"); branch `feat/cosign-graduation` created via `wt switch --create feat/cosign-graduation --base forgejo/main` (c2445cad); this plan is commit #1. Curated context: `odd/tasks/testing.md` L3 (SLSA-L1 analysis) + L8 (8-item checklist + scout mw3mnsue sources: sigstore/cosign/SLSA/in-toto docs) + `docs/testing/scorecard-replication.md` (Signed-Releases PARTIAL-VIA-TRIAL) + `docs/conventions/src-image-pipeline.md` (T2 trial, T4 keyless, oras attach path) + `odd/tasks/src-image-pipeline.md` (T2 push-proof GREEN, T4 close-out) + `.forgejo/workflows/src-build-verify.yaml:172-180,249-280,289-318`. Push/PR/merge stay human — "todo" covered creation + commits, not publishing.
-Commits: (pending #1 below)
+Commits: ab9253e4 docs(odd): cosign graduation plan with T0-T8 promotion criteria (plan as commit #1, +53).

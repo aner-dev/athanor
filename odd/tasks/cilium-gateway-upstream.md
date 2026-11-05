@@ -1,6 +1,7 @@
 # fix/cilium-gateway-upstream — Cilium ingress-reply root cause + fix/upgrade
 
-Status: Active
+Status: Active — Date: 2026-11-06
+Branch `fix/cilium-gateway-upstream`
 Lane: disposable-full (k3d-local-dev S6: CNP/network/Flux-structure; app/instant lanes do NOT apply)
 
 ## Objective
@@ -30,6 +31,23 @@ Gateway is the only HTTPS/API ingress; with it partially down, Forgejo API/PR cr
 - k3d fidelity limits (per skill): no main-only Gateway listeners, no prod DNS/tunnel/S3/Longhorn/single-node limits — a clean repro still proves the datapath bug; a non-repro does NOT disprove it (record either way).
 - Known k3d informational failures stay informational (cilium-cli#399, cilium/cilium#41979).
 - Live cluster is post-merge single-writer; this worktree never `kubectl apply`s to prod.
+
+## Specs
+
+Verbatim from the operator, in the order they arrived. S7/S8 supersede the
+delivery scope of S6 (a draft PR became a ready PR once the A/B pinned the
+mechanism).
+
+- **S1** (scope of the arc): "Próximo paso: full-run del wrapper ya instalado."
+- **S2** (doas): "no debemos expandir el timeout time de 'doas'? asi no tengo que re-poner la password cada 5 min!"
+- **S3** (autonomy): "neceistas algo mas? o podes seguir fixeando de punta a punta?"
+- **S4** (durability): "la verdad que 'B' parece la mejor opcion, implementala de punta a punta."
+- **S5** (upstream): "si, hace el pr."
+- **S6** (privilege scope): "hace todos esos comandos vos, hagamos los comandos para permitirte usar doas."
+- **S7** (alert topic): "dame el name del topic y repetí el doas sh -c command, lee los estandares de alerts pipeline cluster para eso."
+- **S8** (documentation): "deberiamos extender el alerts pipeline standard y/o docs? o precisamente esta muy optimo y nos previno de hacer algo mal? si fue asi, tambien va a docs/til o algo documentable"
+- **S9** (delivery): "Dos PRs encadenados".
+- **S10** (platform): "aun NO estoy en arch linux, estamos en openrc."
 
 ## Tasks
 
@@ -176,3 +194,5 @@ L49: 2026-11-06 — **MECANISMO PINCHADO CON A/B LIMPIO.** Con la guarda removid
  ACTUALIZADO AGUAS ARRIBA: cuerpo del PR 49872 reescrito con el A/B y el dato de Tailscale, y **sacado de draft** (`gh pr ready`); comentario nuevo en #49784 con la tabla y el detalle del `all` vs por-dispositivo: issuecomment-6670000237.
  EXPERIMENTO EJECUTADO CON LOS PERMISOS NUEVOS (3 comandos humanos): dos líneas `permit nopass aner cmd sysctl args -w net.ipv4.conf.all.src_valid_mark=0|1` (clave y valor exactos, nada más) y `chown aner` del archivo del topic. La guarda se removió ~15s en cada corrida y se repuso con `converge` al terminar; el cron tambien la repuso una vez (`repairs so far` subio a 4 con las dos corridas). Restaurado `src_valid_mark=1`.
  PENDIENTE DE HIGIENE: esas dos líneas de `sysctl` son de experimento; si `=0` no se adopta como fix, se borran de `/etc/doas.conf`. Y sigue abierto T7 (55+ commits, ~2570 lineas).
+
+L50: 2026-11-06 — Alineacion del documento al esquema ODD vigente: se agrega linea `Branch` y seccion `## Specs` con las peticiones del operador citadas verbatim (S1-S10), que es lo que le faltaba para que un reviewer de #304/#305 sepa que significaba "hecho" sin leer 49 entradas de log. Aviso honesto: `check-odd-plan.sh` tambien exige que la PRIMERA entrada del Log sea `L1` con la peticion original del operador, y eso no se puede reconstruir: el track nacio el 2026-11-04 en una sesion anterior y sus primeras entradas son L19+. Inventar un L1 seria falsear el registro, asi que queda declarado como desviacion conocida. `check-odd-plan` NO esta cableado en ningun workflow de `.forgejo/workflows/` (verificado), asi que no afecta a los PRs; el archivo sigue en la lista de 190 planes legacy no conformes, sin sumar fallas nuevas.

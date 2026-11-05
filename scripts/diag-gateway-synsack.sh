@@ -21,6 +21,7 @@ PRE_PREFIX="GWDIAG-PRE: "
 POST_PREFIX="GWDIAG-POST: "
 FLT_PREFIX="GWDIAG-FLT: "
 END_PREFIX="GWDIAG-END: "
+POSTPRE_PREFIX="GWDIAG-PRE2: "
 
 die() { echo "gwdiag: $*" >&2; exit 1; }
 
@@ -58,6 +59,11 @@ log_on() {
   # survived filter; FLT sin END = dropped inside filter INPUT.
   iptables -t filter -A INPUT -s "$POD_IP" -p tcp --sport 3000 \
     --dport "$sport" -j LOG --log-prefix "$END_PREFIX" --log-level 7
+  # Fifth checkpoint: APPENDED to mangle PREROUTING, so it runs AFTER
+  # CILIUM_PRE_mangle and AFTER the CONNMARK restore. This is the first point
+  # where a mark rewritten by Cilium's transparent-socket rule is visible.
+  iptables -t mangle -A PREROUTING -s "$POD_IP" -p tcp --sport 3000 \
+    --dport "$sport" -j LOG --log-prefix "$POSTPRE_PREFIX" --log-level 7
   echo "log-on sport=$sport"
 }
 
@@ -71,6 +77,8 @@ log_off() {
     --dport "$sport" -j LOG --log-prefix "$FLT_PREFIX" --log-level 7 2>/dev/null || true
   iptables -t filter -D INPUT -s "$POD_IP" -p tcp --sport 3000 \
     --dport "$sport" -j LOG --log-prefix "$END_PREFIX" --log-level 7 2>/dev/null || true
+  iptables -t mangle -D PREROUTING -s "$POD_IP" -p tcp --sport 3000 \
+    --dport "$sport" -j LOG --log-prefix "$POSTPRE_PREFIX" --log-level 7 2>/dev/null || true
   echo "log-off sport=$sport"
 }
 
@@ -169,7 +177,7 @@ full_run() {
   iptables-save -c -t mangle >>"$snap_after" 2>&1 || true
   trap - EXIT INT TERM
   echo "--- GWDIAG sport=$sport"
-  dmesg | grep -E "GWDIAG-(PRE|POST|FLT|END): " | grep "DPT=$sport" | tail -20
+  dmesg | grep -E "GWDIAG-(PRE|PRE2|POST|FLT|END): " | grep "DPT=$sport" | tail -24
   echo "--- filter+mangle packet-counter deltas (only rules that moved)"
   [ -s "$snap_before" ] || echo "gwdiag: WARN snapshot vacio (¿sin permiso?)"
   counters_delta "$snap_before" "$snap_after" | head -20
@@ -244,7 +252,7 @@ PYEOF
   sleep 2
   log_off "$sport"
   echo "--- GWDIAG para sport=$sport (mode=$mode)"
-  dmesg | grep -E "GWDIAG-(PRE|POST|FLT|END): " | grep "DPT=$sport" | tail -10
+  dmesg | grep -E "GWDIAG-(PRE|PRE2|POST|FLT|END): " | grep "DPT=$sport" | tail -12
 }
 
 cmd="${1:-}"; case "$cmd" in

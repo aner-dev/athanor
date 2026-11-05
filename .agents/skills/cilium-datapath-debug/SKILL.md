@@ -2,10 +2,12 @@
 name: cilium-datapath-debug
 description: >
   Trigger: gateway 503, upstream connect timeout, cx_connect_fail, datapath,
-  fingerprint, ip rule, fwmark, skb, reply lost, kfree_skb. Read-only
+  fingerprint, ip rule, fwmark, skb, reply lost, kfree_skb, martian source,
+  in_martian_src, IP_TRANSPARENT, src_valid_mark. Read-only
   live-node diagnosis of Cilium datapath failures: symptom fingerprints, the
   8-rung evidence ladder, and the anti-patterns earned in the 2026-11-04
-  proxy-return incident. Diagnosis only.
+  proxy-return incident and the 2026-11-06 transparent-socket mark clobber.
+  Diagnosis only.
 license: Apache-2.0
 ---
 
@@ -53,6 +55,7 @@ roulette spin, not a diagnostic step.
 | 503 immediate (<1s) | Rung 4 (policy drops) | Fast fail = no endpoints, rejected connect, or an explicit deny |
 | `000`/timeout, no HTTP status at all | Rung 0 (VIP without SNI) | Listener may be dead; a 404 in ~ms proves listener + TLS alive and moves diagnosis upstream |
 | `curl` from node host netns to VIP:443 fails, pod reaches it fine | Not this skill's ladder — see the TIL below | Host-netns vs Gateway L7 is a separate neighbourhood with its own history |
+| Reply logged at mangle PREROUTING but never at mangle INPUT, mark differs between the two hooks (`0x35550f01` → `0x80200`), `cilium-dbg monitor` shows zero drops, no TCP error counter moves | Rung 2b, then 5b | Silent martian: `fib_validate_source` resolves the **source** with the skb mark; a `LOCAL`-type result is `-EINVAL` and the skb dies between the hooks, counted only in `rt_cache` |
 
 ## Evidence Ladder (climb in order, cheapest first)
 
@@ -61,9 +64,11 @@ roulette spin, not a diagnostic step.
 | 0 | Is the listener alive? | `curl -k` the VIP **without SNI** (`https://<VIP>/`) | seconds, no root |
 | 1 | Who fails, toward where? | `ss -tnpe \| grep <pod-ip>` — process, pid, cgroup, **fwmark** in one line | seconds, no root |
 | 2 | What does the mark imply? | `ip route get <dst> mark <M>` per mark seen | seconds, no root |
+| 2b | Does the **source** validate under that mark? | `/proc/net/stat/rt_cache`, column `in_martian_src`: delta across one controlled connection vs an idle window | seconds, no root |
 | 3 | Did it reach the TCP stack? | `/proc/net/snmp` + `/proc/net/netstat` delta, idle vs failing window | no root |
 | 4 | What did the policy engine say? | `cilium-dbg monitor --type drop`, `--related-to <ep>` | via agent |
 | 5 | Where did the skb die? | `tracepoint:skb:kfree_skb` (`location` + `reason`) | root, punctual |
+| 5b | Between which two hooks? | `-j LOG` **inserted** at mangle PREROUTING pos 1, **appended** to the same chain (after the suspect rule), plus mangle INPUT, filter INPUT pos 1 and appended | root, punctual |
 | 6 | What does the proxy say? | `cilium-dbg envoy admin clusters/metrics` (`cx_connect_fail` vs `cx_total`) | via agent |
 | 7 | What do the host rules say? | `ip rule show`, tables 2004/2005/2006 | read needs no root |
 
@@ -87,6 +92,18 @@ upstream — avoiding an hour of listener panic.
 - `ip route get <dst> mark <M>` translates any mark to its routing fate in
   milliseconds (e.g. mark `0xa00` → `dev cilium_host table 2005` =
   re-forwarded, never delivered).
+- Clobber family: `CILIUM_PRE_mangle` carries
+  `-m socket --transparent ... -j MARK --set-xmark 0x200/0xffffffff`
+  ("any->pod redirect proxied traffic to host proxy"). It matches any
+  transport socket that is `IP_TRANSPARENT` — including a **connecting**
+  upstream socket — and overwrites the mark. The `CONNMARK --restore-mark`
+  that follows then re-ORs the connmark's `0xff0000` bits, so
+  `0x35550f01` becomes `0x80200`, whose `0x200` routes to table 2004
+  (`local default dev lo`) and fails source validation.
+  Guard that fixes it (narrow, reversible):
+  `iptables -t mangle -I CILIUM_PRE_mangle 1 -m mark --mark 0x0f00/0x0f00 -j RETURN`
+  — a packet already carrying a Cilium identity magic must not be rewritten.
+  Cilium excludes `0xe00/0xf00` and `0x800/0xf00` there but not `0x0f00`.
 
 ## Anti-Patterns (each earned in the incident)
 
@@ -98,6 +115,21 @@ upstream — avoiding an hour of listener panic.
 - Reasoning about *configuration* when the fault is in the *observation
   plane*: three green dashboards coexisted with a total outage.
 - Assuming "pod healthy ⇒ path healthy" (see Hard Rules).
+- **Trusting `ip route get` for an INPUT packet.** Without `from <src>` it
+  answers the locally-generated case; with `from` it returns
+  `Network is unreachable` for marks whose packets are in fact delivered.
+  Three wrong conclusions in one incident came from this command alone. For
+  input fate use rung 2b (`in_martian_src`) and rung 5b (per-hook LOGs).
+- **Logging before the suspect rule.** A `-I` LOG at position 1 only shows
+  the mark *entering* the chain, so a clobber in the chain is invisible by
+  construction. Always add an **appended** checkpoint in the same chain.
+- **Reading only `/proc/net/snmp` for drops.** Source-validation martians are
+  not counted there; they land in `/proc/net/stat/rt_cache` as
+  `in_martian_src`. "All snmp counters flat" is not "no drop".
+- **Assuming the marked socket is the difference.** The right A/B is a socket
+  you control with the same mark and the same missing attribute
+  (`IP_TRANSPARENT` = 19) on a fixed source port; that reproduces a proxy bug
+  without the proxy.
 
 ## Escalation (when this stops being debugging)
 

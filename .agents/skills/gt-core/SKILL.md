@@ -4,7 +4,7 @@ description: "Trigger: gt, gitea-cli, forgejo CLI, gitea CLI, GITEA_TOKEN, gt-fo
 license: Apache-2.0
 metadata:
   author: aner
-  version: "0.1.0"
+  version: "0.2.0"
   status: experimental
   tags: "gt,gitea-cli,forgejo,gitea,cli,auth,host,user,repo"
   adr: ""                           # optional: governing ADR number
@@ -45,6 +45,16 @@ create/edit/close/merge). Never run `gt auth token` — it PRINTS the token.
   credential for that instance — resolves the original `gitea/tea#1149`
   request. The token must belong to the account `--user`/`GITEA_CLI_USER`
   names. Transport only: never persist it, never print it.
+- **An agent's credential comes from OpenBao, never from the keyring.** A
+  keyring-backed `gt` reads the token on every invocation, so it asks
+  KeePassXC for access once per command — the pop-up that
+  `docs/conventions/host-credential-standard.md` exists to remove. The agent
+  path is `mise run gt:agent -- <gt args>` (`scripts/gt-harness.sh`): it reads
+  `secret/data/host/agent/gt` property `forgejo_admin_token` from OpenBao and
+  hands it to the child process as `GITEA_TOKEN`, with `GITEA_CLI_HOST` and
+  `GITEA_CLI_USER` pinned. Env-only, exactly one credential in play, no
+  keyring fallback: a missing record refuses instead of degrading. The
+  keyring slot stays with the human login.
 - **Never print a credential, and never ask gt to print one.**
   `gt auth token` prints the access token — never call it, never wrap it.
   `gt auth status [--verify]` shows accounts and validity (names only); with
@@ -86,6 +96,8 @@ create/edit/close/merge). Never run `gt auth token` — it PRINTS the token.
 | Which instance/account am I using? | Stored accounts, no values | `gt auth status` (`--verify` checks against the instance) |
 | Need Forgejo from this machine | `scripts/gt-forgejo.sh <same args as gt>` — `--host/--user/-R` injection | See Execution Steps §10 |
 | Env-only session (no persisted login) | `GITEA_TOKEN` + `GITEA_CLI_HOST` | `GITEA_TOKEN=... GITEA_CLI_HOST=https://forgejo.athanor.local gt issue list` |
+| Need a Forgejo credential with no KeePassXC pop-up | OpenBao → `GITEA_TOKEN`, instance + account pinned | `mise run gt:agent -- issue list --limit 1` |
+| Diagnose the credential plane | Names only; never opens a pop-up | `mise run gt:doctor` |
 | Read-only list in scripts | `--limit` + `--json`/`--jq` (or TSV default) | `gt issue list --limit 5 --json number,title` |
 | Wrong repo resolved from `$PWD` | Pin it: `-R owner/name` or `--remote forgejo` | `gt pr list -R <owner>/<name>` |
 | Endpoint `gt` has no subcommand for | `gt api` with `{owner}`/`{repo}` placeholders | See Execution Steps §5 |
@@ -142,10 +154,14 @@ create/edit/close/merge). Never run `gt auth token` — it PRINTS the token.
     the injected ones. Use it exactly like `gt`:
 
     ```sh
-    scripts/gt-forgejo.sh issue list --limit 1
+    mise run gt:agent -- issue list --limit 1   # credential from OpenBao
+    scripts/gt-forgejo.sh issue list --limit 1  # context only: token comes from the keyring
     ```
 
-    `~/.local/bin/gt-forgejo` is a PATH shim for the same script.
+    `mise run gt:agent` is the agent entry point: it materializes
+    `GITEA_TOKEN` from OpenBao and then runs this same wrapper, so context and
+    credential stay in one place each. `~/.local/bin/gt-forgejo` is a PATH shim
+    for the bare wrapper.
 
     Injection is conditional: `gt auth ...` (credential management) gets no
     injection; `package list --owner/--org` and `label ... --org` are
@@ -176,6 +192,11 @@ the exact command run (tokens redacted); list output in the requested format.
   `gt help environment` (globals + env vars), `gt help exit-codes`.
 - `scripts/gt-forgejo.sh` — `--host/--user/-R` injection wrapper; the supported
   way to reach Forgejo from this machine.
+- `scripts/gt-harness.sh` — credential plane: OpenBao → `GITEA_TOKEN`, then
+  `scripts/gt-forgejo.sh`; `status` / `doctor` / `run` (`mise run gt:agent`,
+  `mise run gt:doctor`).
+- `docs/conventions/host-credential-standard.md` — the one-pop-up rule, the
+  per-CLI routes, the forbidden list (normative; this skill never restates it).
 - `scripts/gt-forgejo.sh doctor` — read-only health + auth diagnostics.
 - `docs/conventions/forgejo-pr-body.md` — PR body enforcement (consumer).
 - `docs/conventions/branch-worktree-naming.md` — branch vocabulary (consumer).

@@ -88,7 +88,7 @@ No new heavy skill. One normative standard + `gt` parity with `gh`:
 - T0 — this ODD document + Engram mirror + commit (S4, S5) · Route: inline · Status: done · Commit: `2cd80f10`
 - T1 — `docs/conventions/host-credential-standard.md`: the normative rule, per-CLI routes, authorization boundaries, forbidden list, host-plane seeding, verify-by-effect (S1, S2) · Route: inline · Status: done · Commit: `78bd1625`
 - T2 — `scripts/gt-harness.sh` + `mise run gt:agent` / `gt:doctor` (parity with `gh-harness.sh`: OpenBao → env, preflight refusals, names-only output) (S1) · Route: inline · Status: done · Commit: (this commit)
-- T3 — expand `gt-core` SKILL + `docs/guides/gt-agent-skills.md` with the materialized path; reference the standard, duplicate nothing (S1, S3) · Route: inline · Status: pending
+- T3 — expand `gt-core` SKILL + `docs/guides/gt-agent-skills.md` with the materialized path; reference the standard, duplicate nothing (S1, S3) · Route: inline · Status: done · Commit: (this commit)
 - T4 — migrate `podman-login-forgejo` from `secret-tool` to OpenBao (S1) · Route: inline · Status: pending
 - T5 — `AGENTS.md` one-popup bullet + cross-links from the `gh`/`gt`/registry docs to the standard (S2) · Route: inline · Status: pending
 - T6 — verification: `shellcheck` both harnesses, `gh:whoami` + `gt:doctor` green, harness refusal paths, `check-base-integrity.sh --all` green, human-gated live pop-up count test (exactly one, then zero) (S1) · Route: inline · Status: pending
@@ -255,3 +255,14 @@ unchanged to any delegate: TDD off, shellcheck + harness runs.
   `-mount=X <path>` with a mount-relative path, so it would report every
   record as `live-missing-record`. Pre-existing, unrelated to this feature —
   recorded here for a follow-up task, not fixed in this branch.
+- L8 (T3, 2026-11-05): the skill analysis S3 asked for landed as an
+  expansion, not a new skill. `.agents/skills/gt-core/SKILL.md` (0.1.0 →
+  0.2.0) gains the "credential comes from OpenBao, never the keyring" Hard
+  Rule, two Decision-Gate rows (`gt:agent`, `gt:doctor`), the two-layer form
+  of Execution Step §10, and the standard + harness in References.
+  `docs/guides/gt-agent-skills.md` gains the agent paragraph in §2, the
+  credential-plane row in §5, `mise run gt:doctor` in the runbook, two
+  troubleshooting rows, and the same references. No new skill: the router
+  case (a `host-credential-broker` skill) would have had nothing to route to
+  that the standard does not already own, and two CLIs do not justify a third
+  layer. Nothing is duplicated from the standard — both files link it.

@@ -20,6 +20,7 @@ POD_IP="${POD_IP:-10.42.253.29}"
 PRE_PREFIX="GWDIAG-PRE: "
 POST_PREFIX="GWDIAG-POST: "
 FLT_PREFIX="GWDIAG-FLT: "
+END_PREFIX="GWDIAG-END: "
 
 die() { echo "gwdiag: $*" >&2; exit 1; }
 
@@ -52,6 +53,11 @@ log_on() {
   # INPUT or between hooks; PRE sin POST = died before mangle INPUT.
   iptables -t filter -I INPUT -s "$POD_IP" -p tcp --sport 3000 \
     --dport "$sport" -j LOG --log-prefix "$FLT_PREFIX" --log-level 7
+  # Fourth checkpoint: APPENDED, so it is the last rule of filter INPUT. A packet
+  # dropped by CILIUM_INPUT/ts-input/KUBE-FIREWALL never reaches it. FLT+END =
+  # survived filter; FLT sin END = dropped inside filter INPUT.
+  iptables -t filter -A INPUT -s "$POD_IP" -p tcp --sport 3000 \
+    --dport "$sport" -j LOG --log-prefix "$END_PREFIX" --log-level 7
   echo "log-on sport=$sport"
 }
 
@@ -63,6 +69,8 @@ log_off() {
     --dport "$sport" -j LOG --log-prefix "$POST_PREFIX" --log-level 7 2>/dev/null || true
   iptables -t filter -D INPUT -s "$POD_IP" -p tcp --sport 3000 \
     --dport "$sport" -j LOG --log-prefix "$FLT_PREFIX" --log-level 7 2>/dev/null || true
+  iptables -t filter -D INPUT -s "$POD_IP" -p tcp --sport 3000 \
+    --dport "$sport" -j LOG --log-prefix "$END_PREFIX" --log-level 7 2>/dev/null || true
   echo "log-off sport=$sport"
 }
 
@@ -142,7 +150,8 @@ full_run() {
   }
   trap cleanup EXIT INT TERM
   snap_before="$(mktemp)"; snap_after="$(mktemp)"; ct_after="$(mktemp)"
-  iptables-save -c -t filter -t mangle >"$snap_before" 2>&1 || true
+  iptables-save -c -t filter >"$snap_before" 2>&1 || true
+  iptables-save -c -t mangle >>"$snap_before" 2>&1 || true
   curl -k -s -o /dev/null --max-time 10 "$url" &
   CURLPID=$!
   sport="$(wait_sport 6)" || {
@@ -156,10 +165,11 @@ full_run() {
     >"$ct_after" 2>/dev/null || true
   sleep 2
   log_off "$sport"
-  iptables-save -c -t filter -t mangle >"$snap_after" 2>&1 || true
+  iptables-save -c -t filter >"$snap_after" 2>&1 || true
+  iptables-save -c -t mangle >>"$snap_after" 2>&1 || true
   trap - EXIT INT TERM
   echo "--- GWDIAG sport=$sport"
-  dmesg | grep -E "GWDIAG-(PRE|POST|FLT): " | grep "DPT=$sport" | tail -16
+  dmesg | grep -E "GWDIAG-(PRE|POST|FLT|END): " | grep "DPT=$sport" | tail -20
   echo "--- filter+mangle packet-counter deltas (only rules that moved)"
   [ -s "$snap_before" ] || echo "gwdiag: WARN snapshot vacio (¿sin permiso?)"
   counters_delta "$snap_before" "$snap_after" | head -20
@@ -169,8 +179,39 @@ full_run() {
 }
 
 usage() {
-  echo "uso: $0 {sport [timeout]|log-on <sport>|log-off <sport>|log-list|route-marks|filter|ct|full-run [url]}" >&2
+  echo "uso: $0 {sport [timeout]|log-on <sport>|log-off <sport>|log-list|route-marks|filter|ct|mark-probe|full-run [url]}" >&2
   exit 2
+}
+
+# Controlled A/B on the mark alone: a plain TCP connect to the pod, once per mark,
+# with SO_MARK set. Same route, same source IP, same destination as Envoy; the
+# ONLY variable is the mark. Bisects an observed mark-dependent loss.
+mark_probe() {
+  python3 - "$POD_IP" <<'PYEOF'
+import socket, sys
+pod, port, SO_MARK = sys.argv[1], 3000, 36
+marks = [("0x0", 0x0), ("0x80b00 envoy-SYN", 0x80b00), ("0xa00 rule9-proxy-egress", 0xa00),
+         ("0x200 rule-2004", 0x200), ("0x80000 tailscale-mask", 0x80000),
+         ("0x35550f01 reply-PRE", 0x35550f01), ("0x35080f01 reply-POST", 0x35080f01)]
+def attempt(mark, timeout=1.5):
+    s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    try:
+        if mark:
+            s.setsockopt(socket.SOL_SOCKET, SO_MARK, mark)
+        s.settimeout(timeout)
+        s.connect((pod, port))
+        return "OK"
+    except PermissionError:
+        return "EPERM (SO_MARK needs root)"
+    except socket.timeout:
+        return "TIMEOUT"
+    except OSError as e:
+        return "ERR %s %s" % (e.errno, e.strerror)
+    finally:
+        s.close()
+for label, mark in marks:
+    print("mark=%-24s -> %s" % (label, attempt(mark)))
+PYEOF
 }
 
 cmd="${1:-}"; case "$cmd" in
@@ -182,5 +223,6 @@ cmd="${1:-}"; case "$cmd" in
   full-run) full_run "${2:-}" ;;
   filter) filter_dump ;;
   ct) ct_lines ;;
+  mark-probe) mark_probe ;;
   *) usage ;;
 esac

@@ -40,7 +40,7 @@ Verdict: SearXNG primary; Degoog is the documented fallback if SearXNG presence/
 
 ## Tasks
 
-- [ ] T0 (S1): `fetch-strategy` skill — L0→L4 fallback order, per-provider env keys, cache-then-network rule, robots/TOS note. Spec-conformant per agentskills.io (name `fetch-strategy` == dir, required name+description only, machine values in `metadata/` or `references/`, NO new frontmatter keys, body <5000 tokens, engine tables in `references/`). Validate with `skills-ref validate`. Route: inline (single doc + refs).
+- [x] T0 (S1): `fetch-strategy` skill — LANDED f17bfba4 (SKILL.md + references/engines.md). Validated manually against agentskills.io (name==dir, required fields only, description 303ch, body <5000w); `skills-ref` not installed — validation is manual until the runner exists. Route: inline (single doc + refs).
 - [ ] T1 (S4): Jina reader path — human mints/stores free-tier key (10M tokens, reader use only: `r.jina.ai`, never as search backend); skill uses env name; validate with a real read + RPM observation. Evidence: successful read log, quota untouched beyond free tier.
 - [ ] T2 (S5): crawl4ai on podman — rootless container, `--shm-size=1g`, `limits.memory 1.2–2G`, `max_concurrent=1–2`, memory dispatcher on. Post-deploy operator pastes: `free -h`, `nproc`, `docker/podman info`, `loadavg`, container stats at concurrency 1 vs 2. Evidence: stats + 2-green/... runs.
 - [ ] T3 (S5+D1): SearXNG on podman — private instance, JSON enabled, conservative engine set (duckduckgo, mojeek, wikipedia/wikidata; brave ONLY if its free key exists per Q2; bing only if residential IP proves clean; google OUT day one). Limiter off (single-operator private instance). Evidence: `/health` + JSON query log.

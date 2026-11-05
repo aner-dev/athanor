@@ -11,3 +11,4 @@ for the layer model: [testing-and-validation.md](../guides/testing-and-validatio
 | [post-reconcile.md](post-reconcile.md) | Post-reconcile behavior: zero-trust smoke matrix, L6 observability rows, Longhorn smoke. |
 | [continuous.md](continuous.md) | Workstation-cron watchers: report-only, out-of-cluster witnesses. |
 | [security-cadence.md](security-cadence.md) | Security cadence: trivy/kubescape/prowler evidence, OWASP mapping, revisit triggers. See also [website-exposure.md ## Cadence](../conventions/website-exposure.md) for the decided pre-exposure cadence. |
+| [cncf-events.md](cncf-events.md) | External event standards: CloudEvents/CDEvents status, SIG-Interop archived, adoption level (reference only — not local terms). |

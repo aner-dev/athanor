@@ -1,0 +1,258 @@
+#!/usr/bin/env bash
+# gt-harness — drive the `gt` CLI against Forgejo with the credential
+# materialized from OpenBao.
+#
+# SSOT: scripts/gt-harness.sh in the homelab repo. `~/.local/bin/gt-harness`
+# may be a thin shim that execs this file, so the wrapper is versioned and any
+# clone can read it instead of depending on one machine's home directory.
+#
+# Normative source: docs/conventions/host-credential-standard.md (the one
+# pop-up rule, the routes, the forbidden list) and docs/guides/gt-agent-skills.md
+# (`gt` rules). scripts/gh-harness.sh is the sibling for GitHub; this file
+# mirrors its shape on purpose.
+#
+# Why this exists: `gt` keeps account tokens in the system keyring and reads
+# them on every invocation, so a keyring-backed `gt` asks KeePassXC for access
+# once per command (per-D-Bus-connection authorization — the same model as
+# `gh`, keepassxreboot/keepassxc#7464). The agent path never touches the
+# keyring: the token is read from OpenBao and handed to the child process as
+# GITEA_TOKEN, which `gt` uses instead of any stored credential (env-only, no
+# persisted login — docs/conventions/forgejo-token-lifecycle.md).
+#
+# Rules this wrapper enforces:
+#   1. Exactly one credential in play: an inherited GITEA_TOKEN is refused
+#      under the default mode rather than silently overridden, and required
+#      under --credential env.
+#   2. No keyring fallback: a missing or empty OpenBao record exits non-zero
+#      and names the record path and property. The child never runs
+#      credential-less, because a credential-less `gt` resolves the keyring.
+#   3. Instance and account are pinned (GITEA_CLI_HOST, GITEA_CLI_USER), so the
+#      token's identity and the resolved account cannot drift apart.
+#   4. `gt auth token` never runs (it prints the access token) and
+#      `gt auth login|refresh|logout|switch` are refused (they persist or drop
+#      a stored credential — a human act). `auth status` passes through.
+#   5. No token value is ever printed, logged or written. Errors name paths,
+#      properties, files and exit codes only.
+#
+# Repo context (--host/--user/-R injection) is NOT this wrapper's job: `run`
+# execs scripts/gt-forgejo.sh, which owns it. Credential plane here, context
+# plane there, one SSOT each.
+#
+# Usage:
+#   gt-harness status                     # instance, account, credential source (names only)
+#   gt-harness doctor                     # credential plane + gt-forgejo doctor
+#   gt-harness run issue list --limit 1   # exec gt with GITEA_TOKEN from OpenBao
+#   gt-harness --credential env run api user
+#
+# Credential sources (--credential):
+#   bao  the Forgejo credential is read from OpenBao and handed to the child
+#        process as GITEA_TOKEN (default; the agent path)
+#   env  the inherited GITEA_TOKEN is used as-is — for a human who exported an
+#        ephemeral minted token per docs/conventions/forgejo-token-lifecycle.md
+#
+# Environment:
+#   GT_AGENT_TOKEN_PATH      OpenBao KVv2 record (default secret/data/host/agent/gt)
+#   GT_AGENT_TOKEN_PROPERTY  property holding the token (default forgejo_admin_token)
+#   GT_FORGEJO_HOST          instance URL (default https://forgejo.athanor.local)
+#   GT_FORGEJO_USER          account name (default forgejo_admin)
+#   BAO_ADDR / BAO_TOKEN     OpenBao endpoint and token (eval "$(mise run bao:auth)")
+set -euo pipefail
+
+readonly DEFAULT_HOST="https://forgejo.athanor.local"
+readonly DEFAULT_USER="forgejo_admin"
+
+# Host-plane agent material. The record lives in OpenBao (the repo's
+# machine-material home); one record, one property per consumer. The gh
+# sibling is secret/data/host/agent/gh.
+readonly TOKEN_PATH_DEFAULT="secret/data/host/agent/gt"
+readonly TOKEN_PROPERTY_DEFAULT="forgejo_admin_token"
+
+script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+readonly CONTEXT_WRAPPER="${script_dir}/gt-forgejo.sh"
+
+host="${GT_FORGEJO_HOST:-${DEFAULT_HOST}}"
+user="${GT_FORGEJO_USER:-${DEFAULT_USER}}"
+token_path="${GT_AGENT_TOKEN_PATH:-${TOKEN_PATH_DEFAULT}}"
+token_property="${GT_AGENT_TOKEN_PROPERTY:-${TOKEN_PROPERTY_DEFAULT}}"
+credential_source="bao"
+
+die() {
+  # die <exit-code> <message...> — names the cause, never a credential.
+  local code="$1"
+  shift
+  printf 'gt-harness: %s\n' "$*" >&2
+  exit "$code"
+}
+
+usage() {
+  sed -n '/^# Usage:/,/^# Environment:/p' "$0" | sed 's/^# \{0,1\}//'
+}
+
+read_openbao_token() {
+  # Prints the property value on stdout for the caller to capture. Nothing in
+  # this function writes to stderr except a names-only diagnostic.
+  command -v bao >/dev/null 2>&1 || die 127 "bao (OpenBao CLI) not found in PATH"
+  command -v jq >/dev/null 2>&1 || die 127 "jq not found in PATH"
+  [[ -n "${BAO_TOKEN:-}" ]] \
+    || die 2 "BAO_TOKEN is unset — the OpenBao root token is the one authorized pop-up: run 'eval \"\$(mise run bao:auth)\"' in this shell, then retry"
+
+  local raw value
+  if ! raw="$(bao kv get -format=json -mount=secret "${token_path}" 2>/dev/null)"; then
+    die 2 "cannot read the Forgejo credential from OpenBao (${token_path}) — check BAO_ADDR (${BAO_ADDR:-unset}) and BAO_TOKEN, and that the OpenBao port-forward is up. A missing record is a refusal, never a keyring fallback: seed ${token_path} property '${token_property}' (docs/conventions/host-credential-standard.md §6)"
+  fi
+  if ! value="$(printf '%s' "${raw}" | jq -er --arg p "${token_property}" '.data.data[$p] // empty' 2>/dev/null)"; then
+    die 2 "property '${token_property}' not found in OpenBao (${token_path}) — seed it or point GT_AGENT_TOKEN_PROPERTY at the right one"
+  fi
+  [[ -n "${value}" ]] || die 2 "property '${token_property}' is empty in OpenBao (${token_path})"
+  printf '%s' "${value}"
+}
+
+pin_context() {
+  # The instance and the account are part of the decision, not an accident of
+  # hosts.yml: exporting them also suppresses gt-forgejo's own --host/--user
+  # injection (same values, one source).
+  export GITEA_CLI_HOST="${host}"
+  export GITEA_CLI_USER="${user}"
+}
+
+materialize_bao_credential() {
+  # Exactly one credential in play: an inherited env token is refused rather
+  # than silently overridden.
+  if [[ -n "${GITEA_TOKEN:-}" ]]; then
+    die 2 "an env token (GITEA_TOKEN) is already set — unset it before asking for the OpenBao credential, so exactly one credential is in play"
+  fi
+  local token
+  if ! token="$(read_openbao_token)"; then
+    exit 2
+  fi
+  export GITEA_TOKEN="${token}"
+  unset token
+}
+
+require_env_credential() {
+  [[ -n "${GITEA_TOKEN:-}" ]] \
+    || die 2 "--credential env requires GITEA_TOKEN to be set (env-only transport; see docs/conventions/forgejo-token-lifecycle.md)"
+}
+
+refuse_persisted_auth() {
+  # `gt auth token` PRINTS the access token; login/refresh/logout/switch write
+  # or delete a stored credential. Neither is an agent operation.
+  [[ "${1:-}" == "auth" ]] || return 0
+  case "${2:-}" in
+    status) return 0 ;;
+    token)
+      die 2 "refusing 'gt auth token': it prints the access token. Diagnose with 'mise run gt:doctor' or 'gt auth status --verify' (names only)" ;;
+    "")
+      return 0 ;;
+    *)
+      die 2 "refusing 'gt auth ${2}': it persists or drops a stored credential. Logging in is a human act (docs/conventions/forgejo-token-lifecycle.md); the agent path is 'mise run gt:agent'" ;;
+  esac
+}
+
+cmd_run() {
+  [[ $# -gt 0 ]] || die 2 "run requires a gt command (e.g. run issue list --limit 1)"
+  refuse_persisted_auth "$@"
+  case "${credential_source}" in
+    bao) materialize_bao_credential ;;
+    env) require_env_credential ;;
+    *) die 2 "unknown credential source '${credential_source}': expected bao or env" ;;
+  esac
+  pin_context
+  [[ -x "${CONTEXT_WRAPPER}" ]] \
+    || die 127 "context wrapper not executable: ${CONTEXT_WRAPPER} (the credential plane and the context plane are separate scripts)"
+  exec "${CONTEXT_WRAPPER}" "$@"
+}
+
+cmd_status() {
+  printf 'instance:   %s\n' "${host}"
+  printf 'account:    %s\n' "${user}"
+  printf 'record:     %s (property %s)\n' "${token_path}" "${token_property}"
+
+  if [[ -n "${GITEA_TOKEN:-}" ]]; then
+    # An env credential replaces the stored one, so `gt auth status` would show
+    # the account's keyring entry as inactive while the env token works. Name
+    # the source instead of pretending to read a value.
+    printf 'credential: env (GITEA_TOKEN set, never printed)\n'
+  else
+    printf 'credential: none in this environment (agent path: mise run gt:agent)\n'
+  fi
+
+  if [[ -n "${BAO_TOKEN:-}" ]]; then
+    printf 'openbao:    BAO_TOKEN set (BAO_ADDR=%s)\n' "${BAO_ADDR:-unset}"
+  else
+    printf "openbao:    BAO_TOKEN unset — one authorized pop-up: eval \"\$(mise run bao:auth)\"\n"
+  fi
+
+  if command -v gt >/dev/null 2>&1; then
+    printf 'gt:         %s\n' "$(gt --version 2>&1 | head -n 1)"
+  else
+    printf 'gt:         not found in PATH\n' >&2
+    return 127
+  fi
+}
+
+cmd_doctor() {
+  printf '==> credential plane (gt-harness)\n'
+  cmd_status || true
+
+  # Record reachability is probed only when the human already authorized
+  # OpenBao in this shell: a doctor run must never trigger the pop-up, and
+  # property NAMES are the only thing read out of the record.
+  if [[ -n "${BAO_TOKEN:-}" ]]; then
+    local raw keys
+    if raw="$(bao kv get -format=json -mount=secret "${token_path}" 2>/dev/null)"; then
+      keys="$(printf '%s' "${raw}" | jq -r '.data.data | keys | join(",")' 2>/dev/null || true)"
+      printf 'record:     reachable; properties: %s\n' "${keys:-<none>}"
+      if printf '%s' "${raw}" | jq -e --arg p "${token_property}" '.data.data[$p] | type == "string" and length > 0' >/dev/null 2>&1; then
+        printf 'property:   %s present\n' "${token_property}"
+      else
+        printf 'property:   %s MISSING or empty\n' "${token_property}" >&2
+      fi
+    else
+      printf 'record:     unreadable or missing (%s) — seed it (standard §6)\n' "${token_path}" >&2
+    fi
+  else
+    printf 'record:     not probed (BAO_TOKEN unset — a doctor run never opens a pop-up)\n'
+  fi
+
+  printf '\n==> context plane (gt-forgejo doctor)\n'
+  [[ -x "${CONTEXT_WRAPPER}" ]] \
+    || die 127 "context wrapper not executable: ${CONTEXT_WRAPPER}"
+  exec "${CONTEXT_WRAPPER}" doctor
+}
+
+main() {
+  # The global flag may appear before OR after the subcommand; the first
+  # non-flag argument is the subcommand and everything else belongs to it.
+  local rest=() arg sub=""
+  while [[ $# -gt 0 ]]; do
+    arg="$1"
+    case "${arg}" in
+      --credential) credential_source="${2:-}"; shift 2 ;;
+      --credential=*) credential_source="${arg#--credential=}"; shift ;;
+      *)
+        if [[ -z "${sub}" ]]; then
+          sub="${arg}"
+        else
+          rest+=("${arg}")
+        fi
+        shift ;;
+    esac
+  done
+  set -- "${rest[@]:-}"
+
+  case "${credential_source}" in
+    bao|env) ;;
+    *) die 2 "unknown credential source '${credential_source}': expected bao or env" ;;
+  esac
+
+  case "${sub}" in
+    status) cmd_status ;;
+    doctor) cmd_doctor ;;
+    run) cmd_run "$@" ;;
+    ""|-h|--help|help) usage ;;
+    *) usage; die 2 "unknown subcommand: ${sub}" ;;
+  esac
+}
+
+main "$@"

@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+#MISE description="Run a gt command with the Forgejo credential materialized from OpenBao"
+#MISE alias="gt:agent"
+#
+# The agent path never reads the OS keyring: the credential is read from
+# OpenBao (the repo's machine-material home) and handed to the child process
+# as GITEA_TOKEN. Instance and account are pinned, so the keyring slot stays
+# with the human login.
+#
+#   mise run gt:agent -- issue list --limit 1
+#   mise run gt:agent -- pr checks 14
+#
+# Requires: BAO_ADDR (repo default http://127.0.0.1:8200), BAO_TOKEN
+# (eval "$(mise run bao:auth)") and the OpenBao port-forward up.
+#
+# Normative source: docs/conventions/host-credential-standard.md, section 3.
+
+set -euo pipefail
+
+exec scripts/gt-harness.sh --credential bao run "$@"

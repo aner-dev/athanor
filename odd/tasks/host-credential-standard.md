@@ -86,8 +86,8 @@ No new heavy skill. One normative standard + `gt` parity with `gh`:
 ## Tasks
 
 - T0 — this ODD document + Engram mirror + commit (S4, S5) · Route: inline · Status: done · Commit: `2cd80f10`
-- T1 — `docs/conventions/host-credential-standard.md`: the normative rule, per-CLI routes, authorization boundaries, forbidden list, host-plane seeding, verify-by-effect (S1, S2) · Route: inline · Status: pending
-- T2 — `scripts/gt-harness.sh` + `mise run gt:agent` / `gt:doctor` (parity with `gh-harness.sh`: OpenBao → env, preflight refusals, names-only output) (S1) · Route: inline · Status: pending
+- T1 — `docs/conventions/host-credential-standard.md`: the normative rule, per-CLI routes, authorization boundaries, forbidden list, host-plane seeding, verify-by-effect (S1, S2) · Route: inline · Status: done · Commit: `78bd1625`
+- T2 — `scripts/gt-harness.sh` + `mise run gt:agent` / `gt:doctor` (parity with `gh-harness.sh`: OpenBao → env, preflight refusals, names-only output) (S1) · Route: inline · Status: done · Commit: (this commit)
 - T3 — expand `gt-core` SKILL + `docs/guides/gt-agent-skills.md` with the materialized path; reference the standard, duplicate nothing (S1, S3) · Route: inline · Status: pending
 - T4 — migrate `podman-login-forgejo` from `secret-tool` to OpenBao (S1) · Route: inline · Status: pending
 - T5 — `AGENTS.md` one-popup bullet + cross-links from the `gh`/`gt`/registry docs to the standard (S2) · Route: inline · Status: pending
@@ -217,3 +217,41 @@ unchanged to any delegate: TDD off, shellcheck + harness runs.
   reconciles what already exists before writing anything. Engram mirror
   under `odd/host-credential-standard/tasks` (holds the T0 commit hash).
   T1–T6 + T6 human-gated live test await the fresh session.
+- L4 (execution session, 2026-11-05): reconciliation before writing. The branch
+  holds only the T0 commit against `forgejo/main` (2 commits, 375 authored
+  lines), so nothing from T1–T6 existed: the standard, `gt-harness.sh`,
+  `gt:agent`/`gt:doctor` were all absent. T0's plan shape failed
+  `scripts/check-odd-plan.sh` (no `Status:`/`Branch ` header line, `- **L1**`
+  instead of `- L1`); fixed in the T1 commit — the plan now PASSes. Route
+  stayed inline as declared (each task ≤2 areas, one behaviour unit); no
+  handoff envelopes exist because no task was delegated.
+- L5 (T1, 2026-11-05): `docs/conventions/host-credential-standard.md` written
+  (S1, S2). Carries the S1 quote verbatim, the per-CLI route table, the
+  authorization boundaries (per-operation root token, env-only transport,
+  on-demand `bao:auth`, exactly one credential in play), the forbidden list,
+  host-plane seeding outside the ESO contract, and pop-up accounting as the
+  acceptance test. `check-vocabulary.sh` clean (0 NEW). Commit `78bd1625`.
+- L6 (T2, 2026-11-05): `scripts/gt-harness.sh` + `mise/tasks/system/gt-agent`
+  + `mise/tasks/system/gt-doctor` + `mise.toml` registrations. Design: the
+  harness owns the credential plane and `exec`s `scripts/gt-forgejo.sh`, which
+  keeps owning the context plane (`--host/--user/-R`); `GITEA_CLI_HOST`/
+  `GITEA_CLI_USER` are exported so the two planes cannot disagree and
+  gt-forgejo's injection stays suppressed (no duplicated flags).
+  Verified without the vault, against a local mock OpenBao on `:8200`:
+  the record is fetched at `/v1/secret/data/host/agent/gt` (the KV v2 API
+  path, so `-mount=secret` + the explicit `data/` segment is correct — probe
+  evidence below), `gt auth status` then reports the `environment` credential
+  as active and the keyring account as inactive (proof by effect that the env
+  token replaces the stored one), and the token value never appears in output
+  (grep count 0). Refusal paths proven, each exit 2 with a names-only message:
+  `run` with `BAO_TOKEN` unset, inherited `GITEA_TOKEN` under the default
+  source, `--credential env` without a token, `run auth token`,
+  `run auth login`, unknown `--credential` value. `shellcheck` clean.
+- L7 (side finding, out of scope, 2026-11-05): OpenBao 2.7.1 `kv get` uses
+  `-mount` only for the mounts lookup and takes the key verbatim as the API
+  path (probed against a mock server: `-mount=secret k8s/atuin/atuin` requests
+  `/v1/k8s/atuin/atuin`, while `-mount=secret secret/data/host/agent/gt`
+  requests `/v1/secret/data/host/agent/gt`). `mise run bao:audit --live` builds
+  `-mount=X <path>` with a mount-relative path, so it would report every
+  record as `live-missing-record`. Pre-existing, unrelated to this feature —
+  recorded here for a follow-up task, not fixed in this branch.

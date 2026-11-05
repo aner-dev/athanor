@@ -41,4 +41,6 @@ Exactly three follow-ups, all owning lane: **platform**:
 2. `SECURITY.md`: one small doc in the platform lane (out of scope for this file).
 3. Webhook audit: notification-controller Providers + Forgejo webhooks inventory, secret names only — never print values.
 
-Not adopted: no GitHub-mirror Scorecard run (mirror-only policy; could never gate PRs).
+## Discarded option: GitHub-mirror Scorecard run (rejected 2026-11-05)
+
+Benefit: official score + badge with zero implementation effort (all 20 checks in one run). Costs: (1) mirror-only policy — canonical remote is Forgejo, GitHub is a backup mirror; (2) post-merge only — mirrors sync after merge, so it could never gate a PR, only comment ex post; (3) score low-by-design — Code-Review + Contributors fail for a single operator, so the badge would misrepresent a healthy repo; (4) split-brain CI — a second CI home outside the Forgejo gate file. Verdict: rejected. Revisit only as an explicit portfolio/badge decision with eyes open, never as engineering.

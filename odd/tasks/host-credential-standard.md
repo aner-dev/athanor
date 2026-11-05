@@ -1,12 +1,9 @@
 # ODD: host-credential-standard — one KeePassXC pop-up, everything else from OpenBao
 
-**Feature:** `host-credential-standard`
-**Branch:** `fix/keepassxc-bao-secrets-cli` — execution happens in a fresh
-session inside this worktree, NOT the authoring session.
-**Status:** Planned (T0 done — this document is committed on this branch;
-T1–T6 await the fresh session).
-**Author:** aner
-**Delivery:** single-pr. Forecast ~450 authored lines (standard ~150,
+**Feature:** `host-credential-standard`. **Author:** aner. Branch `fix/keepassxc-bao-secrets-cli` — T0 was authored in a separate session; T1–T6 execute in a fresh session inside this worktree.
+Status: Active. Date: 2026-11-05 (Draft → Active when the execution session started T1).
+Lane: none (docs + host-side scripts; no cluster manifest, no live cluster touched).
+Delivery: single-pr. Forecast ~450 authored lines (standard ~150,
 gt-harness.sh ~150, mise tasks ~60, gt-core expansion ~80, podman migration
 ~20, AGENTS.md + cross-links ~10). Running count: T0 docs-only.
 
@@ -88,15 +85,13 @@ No new heavy skill. One normative standard + `gt` parity with `gh`:
 
 ## Tasks
 
-| ID | Task | Specs | Route | Commit |
-| :--- | :--- | :--- | :--- | :--- |
-| **T0** | This ODD document + Engram mirror + branch-first commit | S4,S5 | inline | (this commit) |
-| **T1** | `docs/conventions/host-credential-standard.md` (normative: 1-popup rule, per-op auth, env-only transport, keyring ban for agents, redaction, verify-by-effect) | S1,S2 | inline | pending |
-| **T2** | `scripts/gt-harness.sh` + `mise/tasks/system/gt-agent` (parity with `gh-harness.sh`: OpenBao → env, preflight refusals, no token echoed) | S1 | inline | pending |
-| **T3** | Expand `gt-core` SKILL + `docs/guides/gt-agent-skills.md` with the materialized path; reference the standard, duplicate nothing | S1,S3 | inline | pending |
-| **T4** | Migrate `podman-login-forgejo` from `secret-tool` to OpenBao | S1 | inline | pending |
-| **T5** | `AGENTS.md` one-popup bullet + cross-links from `gh`/`gt` docs to the standard | S2 | inline | pending |
-| **T6** | Verification: `shellcheck` both harnesses, `gh:whoami` + `gt doctor` green, `check-base-integrity.sh --all` green, human-gated live pop-up count test (exactly one, then zero) | S1 | inline | pending |
+- T0 — this ODD document + Engram mirror + commit (S4, S5) · Route: inline · Status: done · Commit: `2cd80f10`
+- T1 — `docs/conventions/host-credential-standard.md`: the normative rule, per-CLI routes, authorization boundaries, forbidden list, host-plane seeding, verify-by-effect (S1, S2) · Route: inline · Status: pending
+- T2 — `scripts/gt-harness.sh` + `mise run gt:agent` / `gt:doctor` (parity with `gh-harness.sh`: OpenBao → env, preflight refusals, names-only output) (S1) · Route: inline · Status: pending
+- T3 — expand `gt-core` SKILL + `docs/guides/gt-agent-skills.md` with the materialized path; reference the standard, duplicate nothing (S1, S3) · Route: inline · Status: pending
+- T4 — migrate `podman-login-forgejo` from `secret-tool` to OpenBao (S1) · Route: inline · Status: pending
+- T5 — `AGENTS.md` one-popup bullet + cross-links from the `gh`/`gt`/registry docs to the standard (S2) · Route: inline · Status: pending
+- T6 — verification: `shellcheck` both harnesses, `gh:whoami` + `gt:doctor` green, harness refusal paths, `check-base-integrity.sh --all` green, human-gated live pop-up count test (exactly one, then zero) (S1) · Route: inline · Status: pending
 
 ### T1 detail
 
@@ -200,7 +195,7 @@ unchanged to any delegate: TDD off, shellcheck + harness runs.
 
 ## Log
 
-- **L1** (verbatim, user, 2026-11-05): "'gh' usage by an agent me pide
+- L1 (verbatim, user, 2026-11-05): "'gh' usage by an agent me pide
   pop-up en keepassxc en cada comando. Lo mismo con 'gt' usage, el token de
   keepassxc. ya tuvimos varios worktrees y semanas lidiando y fixeando esto,
   hagamos este worktree el final para terminar de declarar el estandard. La
@@ -211,10 +206,10 @@ unchanged to any delegate: TDD off, shellcheck + harness runs.
   en un .md standard, y en el AGENTS.md. el analisis de una posible creacion
   de agentic skill y/o expansion de una currently present es una tarea
   obligatoria. Empeza este explore y deep-analysis."
-- **L2** (verbatim, user, 2026-11-05): "si, si ya tenes todo racionalizado y
+- L2 (verbatim, user, 2026-11-05): "si, si ya tenes todo racionalizado y
   la ifnormacion necesaria para crear el ODD, hacelo. Y commitealo, que yo lo
   ejecuto en sesion fresca de este mismo worktree, NO en esta"
-- **L3** (authoring session, 2026-11-05): explore + deep-analysis delivered in
+- L3 (authoring session, 2026-11-05): explore + deep-analysis delivered in
   chat (mapping table per CLI, skill verdict: expand `gt-core`, no new heavy
   skill). T0: this document created and committed on this branch — which
   already holds prior keepassxc work (27 commits / ~1698 lines vs main at T0

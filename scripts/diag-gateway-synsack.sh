@@ -7,7 +7,8 @@
 # the single doas.d line. The agent NEVER edits the installed copy.
 #
 # What root CAN do through this wrapper: -j LOG inserts/deletes with the fixed
-# GWDIAG- prefixes, ip/dmesg/ss reads. What it CANNOT do: any other iptables
+# GWDIAG- prefixes, ip/dmesg/ss reads, and READ-ONLY chain/counter/conntrack
+# dumps (subcommands `filter` and `ct`). What it CANNOT do: any other iptables
 # target, any ip mutation, anything outside the subcommands below.
 # full-run always removes its LOG rules (trap EXIT/INT/TERM).
 #
@@ -62,6 +63,45 @@ log_list() {
   iptables -t mangle -L INPUT --line-numbers -v -n 2>/dev/null | grep GWDIAG || true
 }
 
+# Read-only chain dumps. Covers the two chains this incident never inspected:
+# filter INPUT (DROP between mangle-INPUT and the socket) and the rule TEXT that
+# makes the reply mark mutate (Cilium CONNMARK restore in mangle PREROUTING).
+# Counters use -x (exact integers) so deltas are computable.
+filter_dump() {
+  echo "== filter INPUT (-x)"
+  iptables -t filter -L INPUT --line-numbers -v -n -x 2>&1 | head -40
+  echo "== mangle PREROUTING (-x)"
+  iptables -t mangle -L PREROUTING --line-numbers -v -n -x 2>&1 | head -40
+  echo "== raw PREROUTING"
+  iptables -t raw -L PREROUTING --line-numbers -v -n -x 2>&1 | head -20
+  echo "== mangle -S PREROUTING (rule text)"
+  iptables -t mangle -S PREROUTING 2>&1 | head -40
+  echo "== filter -S INPUT (rule text)"
+  iptables -t filter -S INPUT 2>&1 | head -40
+}
+
+# The conntrack entry for the gateway upstream flow. [UNREPLIED] means the reply
+# never passed the PREROUTING conntrack hook; ASSURED means it did. `mark=` is
+# the ctmark Cilium saved (identity bits live in 0xff0000).
+ct_lines() {
+  echo "== nf_conntrack for $POD_IP:3000"
+  if [ ! -r /proc/net/nf_conntrack ]; then
+    echo "gwdiag: /proc/net/nf_conntrack no legible (correr via doas)"; return 0
+  fi
+  grep -F "$POD_IP" /proc/net/nf_conntrack | grep -F 'dport=3000' | head -10 || true
+}
+
+# Packet-counter delta of one chain dump between two snapshots. Rules are matched
+# by their text (everything from column 3 on), so counter changes are attributable
+# even when the chain is long.
+counters_delta() {
+  before="$1"; after="$2"
+  awk 'FNR==NR { sub(/^ *[0-9]+ +[0-9]+ +/, ""); c[$0]=$1; next }
+       { line=$0; pk=$1; sub(/^ *[0-9]+ +[0-9]+ +/, "", line)
+         if (line in c && c[line] != pk) printf "%8s -> %-8s %s\n", c[line], pk, line }' \
+    "$before" "$after"
+}
+
 route_marks() {
   for m in 0x35550f01 0x35080f01 0x80a00 0xa00 0x80b00; do
     echo "== mark $m"; ip route get 10.42.61.59 mark "$m"
@@ -71,8 +111,17 @@ route_marks() {
 full_run() {
   url="${1:-https://forgejo.athanor.local/}"
   sport=""
-  cleanup() { [ -n "$sport" ] && log_off "$sport" >/dev/null 2>&1; return 0; }
+  snap_before=""; snap_after=""; ct_after=""
+  cleanup() {
+    [ -n "$sport" ] && log_off "$sport" >/dev/null 2>&1
+    [ -n "$snap_before" ] && rm -f "$snap_before"
+    [ -n "$snap_after" ] && rm -f "$snap_after"
+    [ -n "$ct_after" ] && rm -f "$ct_after"
+    return 0
+  }
   trap cleanup EXIT INT TERM
+  snap_before="$(mktemp)"; snap_after="$(mktemp)"; ct_after="$(mktemp)"
+  iptables -t filter -L INPUT -v -n -x >"$snap_before" 2>&1 || true
   curl -k -s -o /dev/null --max-time 10 "$url" &
   CURLPID=$!
   sport="$(wait_sport 6)" || {
@@ -81,15 +130,24 @@ full_run() {
   }
   log_on "$sport"
   wait "$CURLPID" 2>/dev/null || true
+  # Capture the flow's conntrack entry while the socket may still exist.
+  grep -F "$POD_IP" /proc/net/nf_conntrack 2>/dev/null | grep -F 'dport=3000' >"$ct_after" 2>/dev/null || true
   sleep 2
   log_off "$sport"
+  iptables -t filter -L INPUT -v -n -x >"$snap_after" 2>&1 || true
   trap - EXIT INT TERM
   echo "--- GWDIAG sport=$sport"
-  dmesg | grep -E "GWDIAG-(PRE|POST): " | grep "DPT=$sport" | tail -6
+  dmesg | grep -E "GWDIAG-(PRE|POST): " | grep "DPT=$sport" | tail -12
+  echo "--- filter INPUT packet-counter deltas (only rules that moved)"
+  [ -s "$snap_before" ] || echo "gwdiag: WARN snapshot vacio (¿sin permiso?)"
+  counters_delta "$snap_before" "$snap_after" | head -20
+  echo "--- conntrack (gateway upstream flow)"
+  [ -s "$ct_after" ] && head -10 "$ct_after" || echo "(sin entry para $POD_IP:3000)"
+  rm -f "$snap_before" "$snap_after" "$ct_after"
 }
 
 usage() {
-  echo "uso: $0 {sport [timeout]|log-on <sport>|log-off <sport>|log-list|route-marks|full-run [url]}" >&2
+  echo "uso: $0 {sport [timeout]|log-on <sport>|log-off <sport>|log-list|route-marks|filter|ct|full-run [url]}" >&2
   exit 2
 }
 
@@ -100,5 +158,7 @@ cmd="${1:-}"; case "$cmd" in
   log-list) log_list ;;
   route-marks) route_marks ;;
   full-run) full_run "${2:-}" ;;
+  filter) filter_dump ;;
+  ct) ct_lines ;;
   *) usage ;;
 esac

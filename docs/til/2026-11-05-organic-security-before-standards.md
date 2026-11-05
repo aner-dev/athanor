@@ -45,3 +45,13 @@ earned and which were copied.
   pre-reconcile. Earned controls become enforced controls.
 - Operator note (RSS seed): the story "I built it alone, the standards
   agreed with me" is only tellable once — this file is its receipt.
+
+## Operator's words (RSS seed — personal, in your voice)
+
+[ ] Fill this in by hand before publishing. Prompts: what did it feel like
+to discover the guides prescribed your controls — vindication, suspicion that
+you'd been reinventing, both? Which control cost the most to earn (name the
+incident or the long night)? What would you tell someone starting their own
+homelab tomorrow — adopt the guides on day one, or walk the manual path first
+and why? One paragraph is enough; human rationale lives here, not in the
+sections above.

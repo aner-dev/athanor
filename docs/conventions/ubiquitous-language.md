@@ -33,19 +33,54 @@ Each entry uses: **Term / Status / Definition / Avoid / Relations / Flagged ambi
 - **Relations:** stores `oci-artifacts` built by `image-pipeline`.
 - **Flagged ambiguity:** none.
 
-### ci-pipeline — proposed
+### ci-pipeline — confirmed
 
 - **Definition:** Tests and validation (L1–L4) that verify changes without building or publishing OCI artifacts.
 - **Avoid:** "image-pipeline", "build pipeline" for validation-only runs.
-- **Relations:** distinct from `image-pipeline`; runs before publish.
+- **Relations:** distinct from `image-pipeline` (build/push) and `flux-reconciliation` (GitOps deploy); runs before publish; runs `validation` (L1–L4), never `testing`.
 - **Flagged ambiguity:** "pipeline" alone always qualified — use `ci-pipeline` for validation, `image-pipeline` for build/push.
 
 ### flux-reconciliation — proposed
 
 - **Definition:** GitOps deploy path in which Flux consumes pinned OCI digests and reconciles cluster state.
 - **Avoid:** "deploy pipeline", "CD pipeline" as synonyms.
-- **Relations:** consumes digests from `oci-artifacts`; distinct from `image-pipeline` and `ci-pipeline`.
+- **Relations:** consumes digests from `oci-artifacts`; distinct from `image-pipeline` and `ci-pipeline`; `testing` proves behavior after this path reconciles, `validation` proves manifests before it.
 - **Flagged ambiguity:** none.
+
+### gate — proposed (2026-11-05)
+
+- **Definition:** A check that must pass before progress; red blocks the change (merge, reconcile, or lane advance).
+- **Avoid:** "signal", "watcher verdict", "planned" for a blocking check; "gate" for a report-only check.
+- **Relations:** enforced inside `ci-pipeline` and disposable lanes (e.g. `validate-cnp` GATE in the disposable-full lane); opposite of `signal`; a `planned` row becomes a `gate` or `signal` only after producing a real verdict on a real reconcile.
+- **Flagged ambiguity:** bare "check" never means gate — always qualify `gate` vs `signal`.
+
+### signal — proposed (2026-11-05)
+
+- **Definition:** A report-only check; red is information, never a block.
+- **Avoid:** "gate" for an advisory check; "pass" for a signal that stayed silent by design.
+- **Relations:** opposite of `gate`; e.g. kube-linter report-only pilot, L1 yamllint signals; watchers are signals taken to their limit (poll external state, alert on transition, never mutate).
+- **Flagged ambiguity:** a green week of silence is the feature (quiet on steady state), not missing evidence — see `continuous` watchers.
+
+### planned — proposed (2026-11-05)
+
+- **Definition:** Agreed and specified, not yet implemented; a row that has never produced a real verdict on a real reconcile.
+- **Avoid:** "signal" or "gate" for a row with no verdict yet; silently dropping a row that cannot run reliably instead of keeping it `planned`.
+- **Relations:** graduates to `signal` or `gate` only on a real verdict; e.g. L6 observability rows and the server-side diff row stay `planned` until they judge a real reconcile.
+- **Flagged ambiguity:** none.
+
+### validation — proposed (2026-11-05)
+
+- **Definition:** Proving manifests correct *before* Flux reconciles (well-formed, renderable, schema-valid); runs on the workstation, no cluster.
+- **Avoid:** "testing" for pre-reconcile proof; "validation" for post-reconcile behavior.
+- **Relations:** what `ci-pipeline` runs (L1–L4); opposite of `testing`; answers "is this YAML well-formed, renderable, schema-valid?" while `testing` answers "does it work?".
+- **Flagged ambiguity:** green `validation` never implies behavior — qualify the runtime (workstation vs cluster).
+
+### testing — proposed (2026-11-05)
+
+- **Definition:** Proving the cluster behaves *after* Flux reconciles ("does it work?"); runs against a live or disposable cluster, never as a render check.
+- **Avoid:** "validation" for post-reconcile behavior; "monitoring" for a bounded post-reconcile verdict; "security" for the adjacent oracle ("is it safe when it works?").
+- **Relations:** follows `validation`; lanes: disposable-k3d, post-reconcile smoke, `continuous` watchers (report-only witnesses for the 2026-11-04 family: `kfree_skb` datapath watch + gateway-legs probes per postmortem §§4–5/7 — pod vantage cannot see L7, hence PR #302 reverted the in-cluster probe); neighbour F1 `hubble-ui` policy-denied (postmortem §9: policy finding, not datapath); Tetragon stays outside the cadence until a §9 trigger fires.
+- **Flagged ambiguity:** green smoke never implies the next render is valid; watchers poll, they never gate.
 
 ### postmortem — proposed (2026-11-04)
 

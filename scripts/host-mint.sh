@@ -195,13 +195,15 @@ api_error_hint() {
 }
 
 api_create() {
-  # api_create <account> <purpose> <scope...> — prints "<token-id> <value>" on
-  # stdout. The body never touches disk: it lives in one shell variable.
-  local account="$1" purpose="$2"
-  shift 2
+  # api_create <admin-token> <account> <purpose> <scope...> — prints
+  # "<token-id> <value>" on stdout. The body never touches disk: it lives in one
+  # shell variable. The admin token arrives as an argument because this runs in
+  # a command substitution, where a `die` would only kill the subshell — the
+  # refusal must happen in the caller (cmd_mint), not in here.
+  local admin="$1" account="$2" purpose="$3"
+  shift 3
   require_tools curl jq
-  local admin name json scopes_json resp code body id value
-  admin="$(read_admin_token)"
+  local name json scopes_json resp code body id value
 
   name="$(token_name_for "${purpose}")"
   scopes_json="$(printf '%s\n' "$@" | jq -R . | jq -cs .)"
@@ -232,10 +234,11 @@ api_create() {
 }
 
 api_delete() {
-  local account="$1" id="$2"
+  # api_delete <admin-token> <account> <id> — the token arrives as an argument
+  # because the refusal to read it belongs to the caller (cmd_revoke).
+  local admin="$1" account="$2" id="$3"
   require_tools curl
-  local admin code
-  admin="$(read_admin_token)"
+  local code
   if ! code="$(curl -sS --max-time 15 -o /dev/null -w '%{http_code}' \
         -X DELETE "${base_url}/api/v1/admin/users/${account}/tokens/${id}" \
         -H "Authorization: token ${admin}" 2>/dev/null)"; then
@@ -337,10 +340,19 @@ cmd_mint() {
   [[ "${ACK}" == "${nonce}" ]] \
     || die 2 "--ack does not match this request (expected the nonce 'host-mint request' prints for account '${ACCOUNT}', these scopes and this purpose). A changed request needs a new request and a new human yes"
 
+  # The vault read happens in the caller, not inside the command substitution
+  # below: a `die` in a subshell only kills the subshell, and an empty admin
+  # token would then be sent as a credential-less request.
+  local admin
+  if ! admin="$(read_admin_token)"; then
+    exit 2
+  fi
+
   local result id value fingerprint
-  if ! result="$(api_create "${ACCOUNT}" "${PURPOSE}" "${SCOPES[@]}")"; then
+  if ! result="$(api_create "${admin}" "${ACCOUNT}" "${PURPOSE}" "${SCOPES[@]}")"; then
     exit 1
   fi
+  unset admin
   id="${result%% *}"
   value="${result#* }"
   [[ -n "${id}" && -n "${value}" && "${id}" != "${value}" ]] \
@@ -367,7 +379,12 @@ cmd_revoke() {
   [[ "${id}" =~ ^[0-9]+$ ]] || die 2 "--id must be numeric, got '${id}' (the id is in the audit line, not the token value)"
   [[ -n "${BAO_TOKEN:-}" ]] \
     || die 2 "BAO_TOKEN is unset — the OpenBao root token is the one authorized pop-up: run 'eval \"\$(mise run bao:auth)\"' in this shell, then retry"
-  api_delete "${account}" "${id}"
+  local admin
+  if ! admin="$(read_admin_token)"; then
+    exit 2
+  fi
+  api_delete "${admin}" "${account}" "${id}"
+  unset admin
   printf 'audit: revoked token %s on account %s\n' "${id}" "${account}" >&2
 }
 

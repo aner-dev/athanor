@@ -1,0 +1,224 @@
+# ODD: host-credential-standard — one KeePassXC pop-up, everything else from OpenBao
+
+**Feature:** `host-credential-standard`
+**Branch:** `fix/keepassxc-bao-secrets-cli` — execution happens in a fresh
+session inside this worktree, NOT the authoring session.
+**Status:** Planned (T0 done — this document is committed on this branch;
+T1–T6 await the fresh session).
+**Author:** aner
+**Delivery:** single-pr. Forecast ~450 authored lines (standard ~150,
+gt-harness.sh ~150, mise tasks ~60, gt-core expansion ~80, podman migration
+~20, AGENTS.md + cross-links ~10). Running count: T0 docs-only.
+
+## Objective
+
+Declare and enforce the end state for host CLI credentials: the ONLY
+KeePassXC pop-up an agent flow may ever produce is the `openbao root token`
+(manually allowed by the human, per operation). Every other token — `gh`,
+`gt`, `podman`, whatever comes next — is looked up from OpenBao by the agent
+after that one authorization, never from the keyring, never via a second
+`secret-tool` pop-up. Reflected in one normative `.md` standard, one
+`AGENTS.md` bullet, and a mandatory skill analysis (expand vs create).
+
+## Specs (verbatim, user)
+
+- **S0:** "'gh' usage by an agent me pide pop-up en keepassxc en cada comando.
+  Lo mismo con 'gt' usage, el token de keepassxc. ya tuvimos varios worktrees
+  y semanas lidiando y fixeando esto, hagamos este worktree el final para
+  terminar de declarar el estandard."
+- **S1:** "La idea y goal principal: el unico keepassxc pop-up DEBE ser
+  siempre el 'openbao root token'. Si PERMITO y ACEPTO, yo como dev
+  manualmente, ese pop-up, el agente debe hacer el lookup del token, sea cual
+  sea (gt, gh, tea, etc), desde 'bao'/openbao directamente."
+- **S2:** "Esto tiene que ir reflejado en un .md standard, y en el AGENTS.md."
+- **S3:** "el analisis de una posible creacion de agentic skill y/o expansion
+  de una currently present es una tarea obligatoria."
+- **S4:** "Empeza este explore y deep-analysis."
+- **S5:** "si, si ya tenes todo racionalizado y la ifnormacion necesaria para
+  crear el ODD, hacelo. Y commitealo, que yo lo ejecuto en sesion fresca de
+  este mismo worktree, NO en esta"
+
+## Framing (load-bearing)
+
+- `gh` reads the keyring on EVERY invocation; each `gh` process is a new
+  Secret Service client and KeePassXC 2.7 authorises per D-Bus connection
+  (keepassxreboot/keepassxc#7464) — "Allow always" lasts one process. Every
+  keyring-backed `gh` command = one pop-up. (`gh-core` SKILL, §Profiles.)
+- `gt` is identical: accounts in `hosts.yml`, tokens in the system keyring
+  (`gt auth status` shows `forgejo_admin ... keyring`). Every keyring-backed
+  `gt` command = one pop-up. (`gt-core` SKILL, Hard Rules.)
+- An empty agent profile + `GH_HOST` set is NOT isolation: `gh` falls back to
+  the OS keyring and acts as the human account while `gh auth status` reports
+  "not logged in" (gh 2.102.0, standard §1).
+- The `gh` OpenBao path ALREADY exists (`gh-harness.sh --credential
+  c1/c1a/c3` → `GH_TOKEN` env + agent profile forced; `mise run gh:agent`).
+  Gap is enforcement, not tooling.
+- The `gt` OpenBao path does NOT exist: `scripts/gt-forgejo.sh` injects only
+  names (`--host/--user/-R`), never materializes a secret. Env-only
+  `GITEA_TOKEN + GITEA_CLI_HOST` is verified (gt 0.2.0, resolves
+  `gitea/tea#1149`) but no wrapper reads it from OpenBao. This is the main
+  pain (S0).
+- `mise/tasks/cluster/podman-login-forgejo` violates the goal directly:
+  `secret-tool lookup Title "forgejo podman PAT"` = a second illegitimate
+  pop-up (S1).
+- `mise/tasks/cluster/bao-auth` (`secret-tool lookup Title 'openbao root
+  token'`) is the SOLE legitimate pop-up.
+
+## Decision
+
+No new heavy skill. One normative standard + `gt` parity with `gh`:
+
+1. New SSOT `docs/conventions/host-credential-standard.md` (S2); `gh`/`gt`/
+   `podman` docs reference it, never duplicate it.
+2. `scripts/gt-harness.sh` + `mise run gt:agent` mirroring `gh-harness.sh`
+   (S1): `bao kv get → GITEA_TOKEN + GITEA_CLI_HOST`, env-only, exactly one
+   credential in play, `gt auth token` forbidden.
+3. Expand `gt-core` + `gt-agent-skills.md` with the materialized path (S3);
+   if a skill is wanted at all, a thin `host-credential-broker` router only.
+
+## Design (per-CLI routes, for T1–T5)
+
+| Consumer | After this feature | Via |
+| :--- | :--- | :--- |
+| human `gh` interactive | keyring OR OpenBao → env (human choice) | `gh` + human profile |
+| agent `gh` | OpenBao → `GH_TOKEN`, agent profile forced, never keyring | `mise run gh:agent` / `gh-harness.sh --credential` |
+| agent `gt` | OpenBao → `GITEA_TOKEN` + `GITEA_CLI_HOST`, env-only, never keyring | NEW `mise run gt:agent` / `gt-harness.sh` |
+| `podman login` | OpenBao → stdin, no `secret-tool` | migrated `podman-login-forgejo` |
+| `bao` root | sole `secret-tool` pop-up, per-op human auth, never `export`-persisted | `mise run bao:auth` / inline substitution |
+
+## Tasks
+
+| ID | Task | Specs | Route | Commit |
+| :--- | :--- | :--- | :--- | :--- |
+| **T0** | This ODD document + Engram mirror + branch-first commit | S4,S5 | inline | (this commit) |
+| **T1** | `docs/conventions/host-credential-standard.md` (normative: 1-popup rule, per-op auth, env-only transport, keyring ban for agents, redaction, verify-by-effect) | S1,S2 | inline | pending |
+| **T2** | `scripts/gt-harness.sh` + `mise/tasks/system/gt-agent` (parity with `gh-harness.sh`: OpenBao → env, preflight refusals, no token echoed) | S1 | inline | pending |
+| **T3** | Expand `gt-core` SKILL + `docs/guides/gt-agent-skills.md` with the materialized path; reference the standard, duplicate nothing | S1,S3 | inline | pending |
+| **T4** | Migrate `podman-login-forgejo` from `secret-tool` to OpenBao | S1 | inline | pending |
+| **T5** | `AGENTS.md` one-popup bullet + cross-links from `gh`/`gt` docs to the standard | S2 | inline | pending |
+| **T6** | Verification: `shellcheck` both harnesses, `gh:whoami` + `gt doctor` green, `check-base-integrity.sh --all` green, human-gated live pop-up count test (exactly one, then zero) | S1 | inline | pending |
+
+### T1 detail
+
+Sections: the rule (S1 verbatim) → per-CLI route table (§Design) →
+authorization boundaries (per-op root-token auth; `BAO_TOKEN="$(...)"` inline
+per command; `eval`/`export` never survives; `~/.vault-token` forbidden) →
+forbidden list (`secret-tool` for anything but the root token; keyring reads
+by agents; `gh auth token`; `gt auth token`; tokens in argv/stdout/logs/PRs/
+Engram) → verify-by-effect. Reference, don't copy, from: `github-cli-standard
+§1–§2`, `forgejo-token-lifecycle` (env-only, mint-use-DELETE),
+`human-vs-agentic-responsibility-matrix` (ceremony vs plumbing).
+
+### T2 detail
+
+Mirror `scripts/gh-harness.sh` conventions: header SSOT comment,
+`set -euo pipefail`, names-only errors. Preflights: refuse env token +
+human-profile mix; refuse run when the profile owns no entry (no silent
+keyring fallback); refuse double materialization (exactly one credential).
+Subcommands minimum: `doctor`/`status` (names only) + `run` (exec `gt` with
+the injected env). Never print, persist, or wrap `gt auth token`.
+
+### T6 detail (human-gated)
+
+The fresh session may NOT mint tokens or touch the vault to "verify". Live
+proof needs the human: (1) human authorizes `bao:auth` once (one pop-up);
+(2) agent runs `gh:agent -- api user` + `gt:agent issue list --limit 1`;
+(3) human confirms pop-up count (exactly one total, then zero). Record the
+confirmation + date in this file's Log before closing T6.
+
+## Delegation mandate (size-routed, repo gate)
+
+Each task touches ≤2 areas and is one behavior unit → **direct inline** in
+the fresh session. No mapping trigger (evidence below already gathered by the
+authoring session; fresh session does at most one spot check, no scout).
+Writer trigger never fires (no task spans 2+ non-trivial source files; T2's
+task shim is mechanical). If the fresh session finds a task is actually
+multi-file non-trivial, it re-routes that task to one bounded writer with
+narrow Allowed edit surfaces and records it here — executing past a fired
+trigger inline is a routing defect even if the work succeeds.
+
+## Acceptance criteria
+
+- Agent `gh`/`gt` calls never touch the keyring: harness + OpenBao env only.
+- At most one KeePassXC pop-up per session (root token, explicitly
+  authorized); zero pop-ups after `BAO_TOKEN` is set.
+- `podman:login` reads from OpenBao; no `secret-tool` outside `bao:auth`.
+- `gt:agent` exists with `gh:agent` parity; `gt-core` documents it; the
+  standard references both; no duplicated doctrine.
+- `AGENTS.md` carries the one-popup rule.
+- Checks: `shellcheck` green on both harnesses; `mise run gh:whoami` +
+  `gt doctor` green; `check-base-integrity.sh --base forgejo/main --all`
+  green before push; T6 human confirmation recorded.
+
+## Constraints
+
+- Secrets: SOPS + Teller; never print MATERIAL; FORMA readable
+  (`secrets/contract.yaml`, `ExternalSecret` refs); live `Secret` `.data`
+  never dereferenced; root token per explicit operation only, never on disk.
+- Signed commits: `git commit -S -s`; no AI `Co-Authored-By` trailers.
+- `forgejo` canonical; feature work + PRs via `gt` PR only (`wt merge`
+  forbidden); mirrors never receive feature branches.
+- Stay in this worktree; principal checkout untouched; human owns
+  `wt remove`; clear any branch marker when done.
+- `scripts/check-base-integrity.sh --base forgejo/main --all` before push
+  (+ `check-adr.sh` if `docs/adr/` changed).
+- This doc + mirror update after every task transition; hashes recorded as
+  evidence; no TDD inventing — TDD is OFF (see below).
+
+## Evidence (route declaration, read-only, gathered by authoring session)
+
+- `.agents/skills/gh-core/SKILL.md` — per-process keyring reads; per-D-Bus
+  auth; empty-profile fallback; OpenBao agent path.
+- `docs/conventions/github-cli-standard.md` §1–§2 — profiles, classes,
+  failure-domain rule, preflight refusals.
+- `scripts/gh-harness.sh` — `materialize_agent_credential`, preflight, `run`.
+- `mise/tasks/system/gh-agent` — agent shim (default `c1a`).
+- `.agents/skills/gt-core/SKILL.md` — keyring model; env-only
+  `GITEA_TOKEN + GITEA_CLI_HOST`; `gt auth token` forbidden.
+- `scripts/gt-forgejo.sh` — names-only injection; never mints/prints/reads.
+- `docs/conventions/forgejo-token-lifecycle.md` — env-only verified
+  2026-10-30; mint-use-DELETE; pre-approved matrix.
+- `docs/guides/gt-agent-skills.md` — normative `gt` rules + runbook.
+- `mise/tasks/cluster/bao-auth` — sole legitimate `secret-tool` lookup.
+- `mise/tasks/cluster/podman-login-forgejo` — direct `secret-tool` violation.
+- `.agents/skills/bao-operator/SKILL.md` — per-command inline substitution;
+  `~/.vault-token` forbidden; mount-flag reads.
+- `docs/guides/human-vs-agentic-responsibility-matrix.md` — ceremony vs
+  plumbing; per-op authorization.
+- `.agents/skills/forgejo-token-ceremony/SKILL.md` — human mints, agent
+  plumbs; gates.
+
+## TDD
+
+OFF. Source: no TDD config or unit runner for shell/docs in this repo
+(`tests/` holds smoke/validation manifests, not script unit tests). Mode and
+runner problem: none to resolve — ordinary functional checks apply, and the
+fresh session must NOT invent a test harness. Verification per task: focused
+`shellcheck` + harness `whoami`/`doctor` runs; T6 runs the full local
+pre-merge loop documentation (`check-base-integrity.sh --all`) once. Forward
+unchanged to any delegate: TDD off, shellcheck + harness runs.
+
+## Log
+
+- **L1** (verbatim, user, 2026-11-05): "'gh' usage by an agent me pide
+  pop-up en keepassxc en cada comando. Lo mismo con 'gt' usage, el token de
+  keepassxc. ya tuvimos varios worktrees y semanas lidiando y fixeando esto,
+  hagamos este worktree el final para terminar de declarar el estandard. La
+  idea y goal principal: el unico keepassxc pop-up DEBE ser siempre el
+  'openbao root token'. Si PERMITO y ACEPTO, yo como dev manualmente, ese
+  pop-up, el agente debe hacer el lookup del token, sea cual sea (gt, gh,
+  tea, etc), desde 'bao'/openbao directamente. Esto tiene que ir reflejado
+  en un .md standard, y en el AGENTS.md. el analisis de una posible creacion
+  de agentic skill y/o expansion de una currently present es una tarea
+  obligatoria. Empeza este explore y deep-analysis."
+- **L2** (verbatim, user, 2026-11-05): "si, si ya tenes todo racionalizado y
+  la ifnormacion necesaria para crear el ODD, hacelo. Y commitealo, que yo lo
+  ejecuto en sesion fresca de este mismo worktree, NO en esta"
+- **L3** (authoring session, 2026-11-05): explore + deep-analysis delivered in
+  chat (mapping table per CLI, skill verdict: expand `gt-core`, no new heavy
+  skill). T0: this document created and committed on this branch — which
+  already holds prior keepassxc work (27 commits / ~1698 lines vs main at T0
+  time, so this doc is NOT the branch's first commit); the fresh session
+  reconciles what already exists before writing anything. Engram mirror
+  under `odd/host-credential-standard/tasks` (holds the T0 commit hash).
+  T1–T6 + T6 human-gated live test await the fresh session.

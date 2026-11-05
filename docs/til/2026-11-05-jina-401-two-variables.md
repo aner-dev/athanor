@@ -42,6 +42,10 @@ variables (pegar 53 pelados → probe) sigue pendiente y es de 2 minutos.
   no se asume — y una vez probado, no se propone "sync script" para un
   problema de contenido.
 
+## Desenlace (mismo día, post-cierre)
+
+El test sin gate lo resolvió: `len=65` + `probe:402`. 402 = key VÁLIDA, cuenta sin fondos (distinto de 401 = key mala — distinción que habría ahorrado tres rounds). Correcciones al cuerpo: el supuesto 53 era obsoleto (keys nuevas: 65); el pegado manual arrastraba junk, el botón copiar no. La free tier existe (keyless 20 RPM, probado en vivo); la key con 500 RPM necesita fondeo y el fondeo contradice el quota-guard → keyless pasa de degradación a decisión final. T1 cerrado.
+
 ## Operator's words
 
 [ ]

@@ -28,9 +28,7 @@ operator's store (see Quota-guard), never in transcripts.
   engine set (see `references/engines.md`). Keyless, no per-query cost, no
   third-party profiling. SIGNAL-first: fallback-only until its observation
   window closes green.
-- **L4 paid APIs last.** Jina reader key (`JINA_API_KEY`, reader use only) first;
-  metered search (Exa/Tavily/Brave) only on L0–L3 miss AND explicit remaining
-  budget. Paid budget defaults to ZERO.
+- **L4 paid APIs last.** Jina reader keyless by default (`r.jina.ai`, 20 RPM, no key — enough at agent rates); `JINA_API_KEY` only if the operator ever funds the account (new keys ship inactive until top-up; funding is a quota-guard budget decision, never automatic). Metered search (Exa/Tavily/Brave) only on L0–L3 miss AND explicit remaining budget. Paid budget defaults to ZERO.
 
 ## Quota-guard (hard rules)
 

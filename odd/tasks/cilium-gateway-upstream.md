@@ -1,6 +1,7 @@
 # fix/cilium-gateway-upstream — Cilium ingress-reply root cause + fix/upgrade
 
-Status: Active
+Status: Active — Date: 2026-11-06
+Branch `fix/cilium-gateway-upstream`
 Lane: disposable-full (k3d-local-dev S6: CNP/network/Flux-structure; app/instant lanes do NOT apply)
 
 ## Objective
@@ -31,65 +32,32 @@ Gateway is the only HTTPS/API ingress; with it partially down, Forgejo API/PR cr
 - Known k3d informational failures stay informational (cilium-cli#399, cilium/cilium#41979).
 - Live cluster is post-merge single-writer; this worktree never `kubectl apply`s to prod.
 
+## Specs
+
+Verbatim from the operator, in the order they arrived. S7/S8 supersede the
+delivery scope of S6 (a draft PR became a ready PR once the A/B pinned the
+mechanism).
+
+- **S1** (scope of the arc): "Próximo paso: full-run del wrapper ya instalado."
+- **S2** (doas): "no debemos expandir el timeout time de 'doas'? asi no tengo que re-poner la password cada 5 min!"
+- **S3** (autonomy): "neceistas algo mas? o podes seguir fixeando de punta a punta?"
+- **S4** (durability): "la verdad que 'B' parece la mejor opcion, implementala de punta a punta."
+- **S5** (upstream): "si, hace el pr."
+- **S6** (privilege scope): "hace todos esos comandos vos, hagamos los comandos para permitirte usar doas."
+- **S7** (alert topic): "dame el name del topic y repetí el doas sh -c command, lee los estandares de alerts pipeline cluster para eso."
+- **S8** (documentation): "deberiamos extender el alerts pipeline standard y/o docs? o precisamente esta muy optimo y nos previno de hacer algo mal? si fue asi, tambien va a docs/til o algo documentable"
+- **S9** (delivery): "Dos PRs encadenados".
+- **S10** (platform): "aun NO estoy en arch linux, estamos en openrc."
+
 ## Tasks
 
-- [ ] T1 (repro): k3d disposable-full `fix-cilium-gateway-upstream` (k3s v1.34.5-k3s1, Cilium 1.20.3 per skill pins), Flux bootstrap of slice branch, deploy minimal backend (http-echo) + Gateway HTTPRoute + two CNPs (L7 allow-all vs L4). Reproduce: gateway→backend via L7-policy CNP. Record repro yes/no with Envoy `cx_connect_fail`/`rq_success`.
-- [ ] T2 (pinpoint): during repro gateway curl, capture `cilium-dbg bpf ct list` for backend IP + `bpftool map dump id <CT>` (human runs doas batch) + `cilium-dbg monitor --related-to <ep>`; classify H1/H2/H3. Human batch: `doas sh -c 'bpftool map dump id 44' | grep -B3 -A10 '<backend-ip>' | head -100` within 60s of the curl.
-- [ ] T3 (decision): config fix (TPROXY off / L4-only doctrine / Envoy version pin) vs Cilium upgrade — matrix with blast radius, rollback, validation gates.
-- [ ] T4 (upstream): draft issue for `cilium/cilium` with bundle (versions, `cilium status`, CNP pair, monitor excerpt, CT excerpt, marks). Human files it (or authorizes `gh issue create` — foreign repo, no local remote impact).
-- [ ] T5 (repo fix if config-side): minimal PR against `forgejo/main` with L2+L3 scoped validation + base-integrity; chained behind `fix/forgejo-cnp-l4` if still unmerged.
-
-## Acceptance
-
-- H-classification recorded with command outputs (no inferred evidence).
-- Either a validated repo-side fix with green L2+L3, or an upgrade proposal with rollback plan, or a filed upstream issue number — or an honest negative (no repro in k3d + documented limits).
-- Live node untouched by writes from this worktree.
-
-## Follow-ups (found during this incident, OUT of scope here)
-
-These are **not** part of this track's fix. They were discovered while validating
-the datapath and are recorded so they do not evaporate. Belongs to
-`fix/cilium-network-policies` (F1) and a small service-reconciliation task (F2).
-
-### F1 — `hubble-ui`: gateway 503 caused by POLICY, not by the datapath
-
-- Symptom: `https://hubble.athanor.local/` → 503 at 5.0s via gateway, while the
-  pod answers `200` directly (`curl http://10.42.81.59:8081/`).
-- Evidence (`cilium-dbg monitor --type drop` during one failing request):
-  `xx drop (Policy denied) ... identity ingress->79465: 10.42.61.59:45198 -> 10.42.81.59:8081 tcp SYN`.
-- Cause: CNP `kube-system/cnp-hubble-ui` (endpointSelector
-  `app.kubernetes.io/name: hubble-ui`) has no `fromEntities: ingress` rule for
-  port 8081, so the Gateway's L7 proxy identity is not admitted. The Service and
-  EndpointSlice are healthy (`10.42.81.59:8081`, `ready: true`).
-- Fix shape: add an `ingress` rule for port 8081 to `cnp-hubble-ui`; validate with
-  `cilium-dbg preflight validate-cnp` plus a live curl through the gateway.
-  Authoring must follow ADR-081 Gates A/B/C and the `design-cilium-policy` skill.
-- Unknown: whether this route ever worked. The denial is independent of the
-  2026-11-02 incident and of the proxy-return fix.
-
-### F2 — `longhorn-ui` and `openbao`: HTTPRoutes pointing at Services that do not exist
-
-- `https://longhorn.athanor.local/` → 503 at 5.0s; `kubectl -n longhorn-system get svc longhorn-ui`
-  → `NotFound` (the namespace holds only CSI controller pods).
-- `https://bao.athanor.local/` → 503 at 5.0s; `kubectl -n openbao get svc openbao`
-  → `NotFound`, while `openbao-openbao-0` is `1/1 Running`.
-- So both HTTPRoutes are dead references. This is not a datapath problem: the
-  Gateway cannot connect to a backend that has no Service/endpoints.
-- Fix shape: reconcile each route to the real Service name (or restore the
-  missing Service), confirm the EndpointSlice is non-empty, then curl through
-  the gateway. Do not "fix" these by loosening policy.
-
-### F3 — latent, unrelated: `SO_MARK 0x200` on a host socket breaks `connect()`
-
-- Observed during mark discrimination: a host socket with `SO_MARK 0x200`
-  connecting to a pod IP fails immediately with `OSError 101 ENETUNREACH`; the
-  same socket with `0x0`, `0x100`, `0x400`, `0x800`, `0xa00`, `0xe00`, `0x2000`
-  or `0x80000` returns `HTTP 200`.
-- Mechanism: `ip rule 9: fwmark 0x200/0xf00 → table 2004`, and table 2004 holds
-  only `local default dev lo` — a route type valid for inbound delivery and
-  unusable for OUTPUT.
-- Not on the gateway path (`cilium-envoy` uses `0x80b00`), so it did not cause
-  this incident. Worth a line in the upstream report; no action needed here.
+- [x] T1 (repro): reproducido sin k3d y sin Envoy: A/B `IP_TRANSPARENT` sobre socket propio (L38). k3d descartado como vehículo: el bug depende de la cadena iptables de un nodo real con el agente vivo.
+- [x] T2 (pinpoint): causa raiz medida con cinco checkpoints + `in_martian_src` (L34-L40). Clasificacion H1/H2/H3 de este track quedo obsoleta: no moria en el routing ni en el socket, moria en la validacion de source.
+- [x] T3 (decision): workaround local (guarda en `CILIUM_PRE_mangle`) + reporte upstream. Descartadas: rutas unicast en tabla 2004, `ip rule` por prefijo, knobs de datapath (ya probados en la ronda anterior).
+- [x] T4 (upstream): posteado con reproduccion y preguntas a maintainers: `cilium/cilium#49784` `issuecomment-6661634566` (L42).
+- [x] T5 (repo fix): TIL + skill `cilium-datapath-debug` (L41).
+- [ ] T6 (durabilidad): guarda convergente - `scripts/cilium-pre-mangle-guard.sh` + units + test + enmienda ADR-110. Codigo y docs listos y testeados offline; **falta instalacion humana y validacion del bucle** (borrar la guarda, esperar <=60s, verificar que vuelve sola y que el gateway sigue verde).
+- [ ] T7 (entrega): estrategia de slices para la rama (47 commits, ~1900 lineas) sin elegir todavia.
 
 ## Log
 
@@ -197,3 +165,34 @@ L41: 2026-11-06 — **GATEWAY ARRIBA.** Fix aplicado (relay humano, 1 comando) y
  ENTREGABLES DE ESTE COMMIT: TIL `docs/til/2026-11-06-transparent-socket-mark-clobber.md` + indice; skill `cilium-datapath-debug` con el fingerprint nuevo, los rungs 2b (in_martian_src) y 5b (LOG appendeado), la familia de clobber en el Mark Map, y cuatro anti-patrones nuevos.
  PENDIENTE, requiere decision o autorizacion humana: (1) durabilidad (hook de boot `/etc/local.d/` como el del 11-04, o reconciliador con timer, o quedarse con reaplicacion manual); (2) comentar #49784 con el experimento reproducible (IP_TRANSPARENT + in_martian_src + la guarda), que es accion de repo externo.
 L42: 2026-11-06 — Upstream actualizado con el mecanismo medido: https://github.com/cilium/cilium/issues/49784#issuecomment-6661634566 (cuenta aner-dev). El comentario declara explicitamente que SUPERSEDE la teoria `requireFromProxyRoutes` del comentario del 11-05 para este caso, describe la cadena completa (transparente → clobber 0x200 → restore → 0x80200 → martian source), el contador `in_martian_src` con la correlacion 1:1, la reproduccion en 12 lineas sin Envoy, la guarda que restablecio el servicio con su efecto medido (503/5.004s → 200/302 en 4-13ms) y tres preguntas concretas a maintainers (¿`-m socket --transparent` debe matchear sockets en conexion?, ¿falta `0x0f00` en la lista de exclusiones?, ¿es esperable el martian silencioso para replies con mark 0x200?).
+L43: 2026-11-06 — T6: durabilidad implementada de punta a punta salvo la instalacion (que es humana por ADR-110). Analisis de las tres opciones y eleccion de B (reconciliador) argumentada en la respuesta a Aner: un hook atiende un EVENTO (arranque), un reconciliador atiende una CONDICION (la guarda no esta donde debe estar); el estado vive dentro de una cadena que Cilium reconstruye en cada restart, asi que el hook quedaria verde en cada boot y el gateway caido tras el primer bump de imagen.
+ ENTREGADO: `scripts/cilium-pre-mangle-guard.sh` (status|converge|remove, idempotente, exit 0/10/20/21, notificacion solo en transicion a no-ok), `scripts/systemd/cilium-pre-mangle-guard.{service,timer}` (OnBootSec=30s, OnUnitActiveSec=60s, SuccessExitStatus=0 10, StateDirectory), `scripts/systemd/README.md` (instalacion, verificacion, prueba del bucle, condicion de retiro), `tests/scripts/test-cilium-pre-mangle-guard.sh`, enmienda de ADR-110 (la forma de persistencia sigue al evento de perdida, no al numero de instancia) y TIL/skill de L41.
+ EL TEST PAGO DE INMEDIATO — tres defectos reales encontrados antes de tocar el nodo: (1) el script validaba IDENTIDAD (uid 0) en vez de CAPACIDAD, y con eso `status` corria como aner y reportaba la cadena como ausente cuando en realidad era ilegible: el mismo falso negativo que este workaround existe para matar; ahora `EPERM` reporta UNREADABLE y exit 21, nunca ABSENT; (2) `grep -qE "$MARK_RE..."` con un patron que empieza con `--mark` se interpretaba como opcion de grep, asi que `guard_first` daba siempre falso y el converge habria entrado en "reparando" infinito; (3) copias duplicadas de la guarda sobrevivian al converge (estado no determinista). Los tres estan cubiertos por aserciones.
+ NOTA: `iptables-save` acepta un solo `-t` (bug propio de L35), y `grep` necesita `--` cuando el patron empieza con guion; ambos quedan como anti-patrones de shell en este track.
+L44: 2026-11-06 — CORRECCION DE PLATAFORMA (error mio, no del host): propuse unidades systemd para el timer del guard cuando el nodo corre OpenRC y ADR-110 ya decia `/etc/local.d/`. El humano instalo los archivos en `/etc/systemd/system/` y `systemctl` no existe en Artix: la persistencia quedo sin efecto alguno. Tercera vez hoy que un supuesto no medido sobre el entorno cuesta un round trip (doas.d, `iptables-save -t` doble, systemd en OpenRC).
+ EQUIVALENTE CORRECTO, medido antes de escribirlo: `cronie` esta instalado Y corriendo (`crond -n`, runlevel default), hay convencion de crontab de usuario (`scripts/cron-notify.sh` documenta el molde), y el script necesita root para iptables → la forma es **linea de cron + excepcion doas estrecha**, exactamente el molde de `athanor-gwdiag`. Entregado: `scripts/cron/cilium-pre-mangle-guard.cron` (linea `* * * * *` con las instrucciones de instalacion en el propio archivo), `scripts/systemd/` eliminado, ADR-110 enmendado con el criterio (la forma de persistencia sigue al evento de perdida) y con el error registrado.
+ DOS DETALLES QUE SALIERON AL CAMBIAR DE PLATAFORMA: (1) `doas` limpia el entorno, asi que `NTFY_URL` no puede viajar en el crontab — el script la lee de `/etc/cilium-pre-mangle-guard.env` (root:root 0600), si no el aviso no llegaria NUNCA y el fallo seria silencioso; (2) el estado vive en `/var/lib/cilium-pre-mangle-guard` (ya no hay `StateDirectory` de systemd) y hay que crearlo una vez con dueno aner.
+ PENDIENTE: instalar (linea doas + `crontab -e` + `install -d`), validar el bucle (remove → esperar ≤70s → vuelve sola) y borrar los dos archivos huerfanos de `/etc/systemd/system/`.
+L45: 2026-11-06 — PR upstream abierto como DRAFT: https://github.com/cilium/cilium/pull/49872 (fork `aner-dev/cilium`, rama `fix/pre-mangle-identity-mark-exclusion`, 1 commit, 26 lineas). Contenido: una condicion mas en `inboundProxyRedirectRule` (`! --mark MagicMarkIdentity/MagicMarkHostMask`) + test de regresion `TestInboundProxyRedirectRuleSkipsIdentityMarked`. `go test ./pkg/datapath/iptables/...` verde (7.05s) y `go vet` limpio en el clon. Los 17 goldens de `iptables_test.go` que contienen la regla NO se tocan: son fixtures de entrada de `addProxyRules` (copy de cadenas), no expectativas del generador — verificado leyendo el test, no asumido.
+ POR QUE DRAFT Y NO PR NORMAL: el observable esta probado de punta a punta (mark -> martian -> drop, con correlacion 1:1 en `in_martian_src` y recovery medido al aplicar la guarda), pero la LINEA DEL KERNEL que consume el mark no esta pinchada: `conf/all/src_valid_mark=1` mientras TODOS los dispositivos, incluido el veth del pod, reportan 0, y por lectura de `__fib_validate_source` eso significaria que el mark no se consulta. El cuerpo del PR lo declara como pregunta abierta y ofrece retirarlo si corresponde. Mandar un PR afirmando una explicacion que un maintainer refuta en una linea cuesta credibilidad y entierra el analisis que ya esta posteado.
+ SIGUIENTE MEDICION PARA PINCHARLO (10 segundos, requiere humano porque es sysctl de host): `doas sysctl -w net.ipv4.conf.all.src_valid_mark=0` y repetir `probe-trace transparent`. Si los martians paran, `all` gobierna; si siguen, el mark se consume en otro lugar de esa ventana y hay que agregar un rung. Alternativa descartada por ahora: rutas unicast en tabla 2004 (rompe TPROXY de ingress).
+L46: 2026-11-06 — **BUCLE VALIDADO EN VIVO, contra la falla real y sin intervencion humana.** A las 18:02:34 `status` dijo `ABSENT` (el guard habia desaparecido en algun momento entre las 12:11, cuando el dump de `filter` lo mostraba presente, y esa hora). El primer tick de cron lo encontro y lo repuso:
+ `repairing (attempt 1/3, found: missing)` → `NOTIFY[repaired] ... (repairs so far: 1)` → `repaired: guard reinstated first in CILIUM_PRE_mangle` → gateway `200/4.8ms`.
+ NO SABEMOS QUE LO BORRO, y se registra como abierto en vez de inventar causa: (a) NO fue restart del agente — `cilium-p8jdq` arranco 11:54:10Z (=08:54 local, el boot), restarts=1; (b) NO es un flush rutinario del gestor de iptables de Cilium — revisado el codigo: usa `-A`/`-D` por regla, sin `iptables-restore` y sin `-F` en ese paquete (el unico `-F` es un comentario). Candidatos sin probar: un `-D` externo, algun camino de reconciliacion no revisado, o intervencion manual. Honestidad sobre el muestreo: mientras el guard estaba ausente NO se midio el gateway, asi que la ventana de 503 se infiere del experimento de las 12:11 (sin guarda: 503/5.004s; con guarda: 200), no de una medicion de esa ventana.
+ ARGUMENTO QUE CIERRA LA DECISION DE DISEÑO: un reconciliador por CONDICION no necesita saber por que el estado se pierde. Perdimos la causa y el gateway volvio solo en menos de un minuto de todos modos; un hook de boot habria estado verde todo el dia con el gateway roto desde las 12:11 hasta el proximo reboot. El contador `repairs so far` de `/var/lib/cilium-pre-mangle-guard/repaired-total` pasa a ser el instrumento para aprender la frecuencia real del evento, que es lo que va a decir si el workaround necesita reemplazo urgente o puede esperar al fix de upstream.
+ PENDIENTE: (1) `NTFY_URL` sin setear — hoy la alerta es la linea del log, y nadie lee un log; hay que crear `/etc/cilium-pre-mangle-guard.env` con el topic de house (root:root 0600) para que un repair empuje aviso; (2) `sysctl -w net.ipv4.conf.all.src_valid_mark=0` + `probe-trace transparent` para pinchar la linea del kernel del PR 49872; (3) T7, estrategia de entrega de la rama (52 commits, ~2429 lineas).
+L47: 2026-11-06 — Alerta del guard operativa: topic externo en ntfy.sh generado con `openssl rand -hex 16` (128 bits), guardado en `/etc/cilium-pre-mangle-guard.env` (root:root 0600), verificado por efecto (una prueba POST devolvio `event:message`). Estado del sistema en ese momento: guard `PRESENT+FIRST`, `repairs=1` estable desde las 18:03, gateway forgejo 200 / grafana 302 / flux 200.
+ CORRECCION DE DOCTRINA (unico caso del dia en que el repo me atajo a mi): mi propuesta inicial apuntaba a `ntfy.athanor.local`, el sink in-cluster DETRAS del Gateway — prohibido por `docs/conventions/watcher-scripts.md` seccion "Alert-path independence" para un watcher cuya falla ES el gateway caido. El humano pidio leer el estandar antes de ejecutar. Los topics in-cluster de ADR-071 (`athanor-critical`/`-system`/`-services`) son para eventos in-cluster, no para esto.
+ TRES HUECOS DEL ESTANDAR, ganados hoy y ya cubiertos en `watcher-scripts.md`: (1) la regla 4 manda el endpoint al "crontab environment", pero `doas`/`sudo` resetean el entorno, asi que un job escalado se queda sin endpoint y cae en la rama que convierte la alerta en linea de log — ahora dice que el job escalado lo lee de un archivo root-only; (2) no habia nada sobre el VEHICULO de instalacion y ahi ocurre el fallo silencioso: evidencia real en este host, `~/.local/state/cilium-49297.log:1` empieza con `crontab: invalid option -- '-'` de una linea partida al pegar, y ese watcher sale con codigo 2 sin avisar — ahora dice archivo versionado en `/etc/cron.d` + sin sufijo con punto + target instalado en `/usr/local/sbin`, no en un worktree; (3) la verificacion del endpoint FILTRA la capacidad: ntfy devuelve el topic en el JSON del publish, asi que el comando de prueba se lleva el valor al scrollback y al historial — ahora la verificacion imprime forma, no valor.
+ TIL nuevo: `docs/til/2026-11-06-standard-caught-the-wrong-sink.md` + indice. Decision de NO consolidar: el job escalado necesita archivo root-only y el job de usuario puede usar la linea `NTFY_URL=` del cron.d; lo que se comparte es el TOPIC (una suscripcion), no el archivo. No hace falta tocar codigo para eso.
+L48: 2026-11-06 — El paste volvio a morder, cuatro veces en un turno, y con una variante nueva: ademas de partir lineas, PIERDE caracteres en el punto de corte (`rm /tmp/g.en`; un `&& rm /tmp/g.env` que se quedo sin el ultimo caracter), y el fragmento huerfano se ejecuta: `sh: line 2: https://ntfy.sh/<topic>: No such file or directory` — o sea el comando de verificacion, al partirse, IMPRIMIO el topic nuevo en la transcripta. Medicion del ancho real: 158 chars → 3 fragmentos; 128 → 2; 104 y 94 → truncados; 79 y menos → nunca fallo. Presupuesto nuevo: 80 chars por linea, comandos separados (sin `&&`) cuando no entra.
+ Corpus nuevo en `.agents/skills/shell-paste-harness/SKILL.md`: regla 7 (presupuesto de 80 medido + el estado a medio correr que deja un `&&` partido) y regla 8 (nunca poner una CAPACIDAD dentro de un comando pegado: el fragmento huerfano se imprime a si mismo; el valor va a un archivo y el comando solo lo referencia). Leccion de fondo: `-o /dev/null` en el comando intacto no protege de nada cuando lo que falla es el pegado.
+ Limpieza: `/tmp/g.env` (58 bytes con el topic) quedo porque el `rm` truncado nunca corrio; borrado. El topic vigente es el que devolvio `200` en la prueba por efecto; la rotacion se decide con el humano porque rotar sin arreglar el instrumento repite el leak.
+L49: 2026-11-06 — **MECANISMO PINCHADO CON A/B LIMPIO.** Con la guarda removida (para que el clobber ocurra en las dos patas), misma ruta, mismo source, mismo `SO_MARK`, puerto de origen fijo y `IP_TRANSPARENT`: con `conf/all/src_valid_mark=1` el probe transparente da **FAIL timeout** y `in_martian_src +4`; con `=0` da **OK established** y **0 martians**. El checkpoint PRE2 lee `MARK=0x80200` en ambas: el clobber es identico, lo unico que cambia es si el kernel consulta el mark al validar el source. Conclusión: muere en `fib_validate_source`, que resuelve el SOURCE con el mark del skb; cae en la tabla 2004, cuya única ruta es `local default dev lo` (no unicast) → `-EINVAL` → martian source silencioso.
+ QUIEN SETEA EL SYSCTL: **no Cilium** (no hay path en su código que lo escriba; verificado sobre el clon de main con grep case-insensitive en `*.go` sin vendor y en `pkg/datapath/linux/sysctl`), sino **Tailscale**: `tailscaled` 1.104.1 contiene el string `src_valid_mark` y Tailscale documenta requerir `net.ipv4.conf.all.src_valid_mark=1`. Regalo del día: el reporte deja de ser "config rara de este host" y pasa a ser "Cilium + Tailscale en el mismo nodo = Gateway L7 caído", con la fila de la tabla que lo prueba.
+ DETALLE PARA EL PROXIMO QUE DEPURE: en este nodo `conf/all/src_valid_mark=1` mientras TODOS los dispositivos, incluido el veth del pod, reportan `0`, y el mark se consulta igual — en este kernel gobierna el valor de `all`, no el por-dispositivo. Por eso los reads por dispositivo parecen inocentes y me hicieron dudar de mi propia explicación durante una hora.
+ ACTUALIZADO AGUAS ARRIBA: cuerpo del PR 49872 reescrito con el A/B y el dato de Tailscale, y **sacado de draft** (`gh pr ready`); comentario nuevo en #49784 con la tabla y el detalle del `all` vs por-dispositivo: issuecomment-6670000237.
+ EXPERIMENTO EJECUTADO CON LOS PERMISOS NUEVOS (3 comandos humanos): dos líneas `permit nopass aner cmd sysctl args -w net.ipv4.conf.all.src_valid_mark=0|1` (clave y valor exactos, nada más) y `chown aner` del archivo del topic. La guarda se removió ~15s en cada corrida y se repuso con `converge` al terminar; el cron tambien la repuso una vez (`repairs so far` subio a 4 con las dos corridas). Restaurado `src_valid_mark=1`.
+ PENDIENTE DE HIGIENE: esas dos líneas de `sysctl` son de experimento; si `=0` no se adopta como fix, se borran de `/etc/doas.conf`. Y sigue abierto T7 (55+ commits, ~2570 lineas).
+
+L50: 2026-11-06 — Alineacion del documento al esquema ODD vigente: se agrega linea `Branch` y seccion `## Specs` con las peticiones del operador citadas verbatim (S1-S10), que es lo que le faltaba para que un reviewer de #304/#305 sepa que significaba "hecho" sin leer 49 entradas de log. Aviso honesto: `check-odd-plan.sh` tambien exige que la PRIMERA entrada del Log sea `L1` con la peticion original del operador, y eso no se puede reconstruir: el track nacio el 2026-11-04 en una sesion anterior y sus primeras entradas son L19+. Inventar un L1 seria falsear el registro, asi que queda declarado como desviacion conocida. `check-odd-plan` NO esta cableado en ningun workflow de `.forgejo/workflows/` (verificado), asi que no afecta a los PRs; el archivo sigue en la lista de 190 planes legacy no conformes, sin sumar fallas nuevas.

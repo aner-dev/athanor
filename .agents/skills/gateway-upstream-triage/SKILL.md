@@ -81,15 +81,22 @@ de efecto, de barato a invasivo. No muta nada: todo paso es lectura.
 
 ## Healthy baselines
 
-> PENDIENTE — se llena solo post S1-green (o en k3d). No inventar
-> números hasta entonces.
+> S1-green parcial 2026-11-06 (incident track declara L7 fixeado;
+> verificado desde agent shell). Dos señales con número propio, dos
+> pendientes explícitas — no inventar las que faltan.
 
-Señales a registrar cuando el cluster esté verde:
-
-- [ ] gateway→forgejo `200` (vía `*.athanor.local`, timings)
-- [ ] gateway→grafana `200` (vía `*.athanor.local`, timings)
-- [ ] runner toma un job en <2min
-- [ ] cero CT `ProxyRedirect` trabadas (`TxFlagsSeen=0x00` + `Packets=0`)
+- [x] gateway→forgejo `200` en 5.4ms (`curl -sk
+  https://forgejo.athanor.local/`, 2026-11-06, sin stall de 5s).
+- [x] gateway→grafana `302` en 5.2ms (`curl -sk
+  https://grafana.athanor.local/` → redirect a `/login`, respuesta
+  sana sin autenticar; el `200` lo sirve `/login` al browser).
+- [ ] runner toma un job en <2min — PARCIAL: runs del 2026-11-06
+  picked-up y ejecutados (17:27→17:57, 30min wall = el runner toma
+  trabajo). Falta precisión del pickup (<2min) y hay nota de
+  "CI runner-auth block" en un título de run: confirmar con humano.
+- [ ] cero CT `ProxyRedirect` trabadas (`TxFlagsSeen=0x00` +
+  `Packets=0`) — PENDIENTE batch en nodo (`cilium-dbg bpf ct list
+  global | grep ProxyRedirect`, humano, 1 curl en vuelo).
 
 ## References
 

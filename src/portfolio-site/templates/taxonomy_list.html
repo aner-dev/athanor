@@ -1,9 +1,11 @@
 {% extends "base.html" %}
 {% block content %}
-<h1>Tags</h1>
-<ul>
+<div class="taxonomy-list">
+<h1 class="taxonomy-title">Tags</h1>
+<ul class="taxonomy-terms">
   {% for term in terms %}
-  <li><a href="{{ term.permalink | safe }}">{{ term.name }}</a> ({{ term.pages | length }})</li>
+  <li class="taxonomy-item"><a class="taxonomy-link" href="{{ term.permalink | safe }}">{{ term.name }}</a> <span class="muted">({{ term.pages | length }})</span></li>
   {% endfor %}
 </ul>
+</div>
 {% endblock content %}

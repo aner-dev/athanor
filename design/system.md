@@ -57,6 +57,13 @@ identifiers or architecture.
 Everything in this section is provisional — invented for the starter, T9
 owns ratification. None of it is a project token.
 
+- CSS property names for the two Source A muted values, which the source
+  lists as values only: `--muted: #a78e9b`, `--muted-dim: #76616b`.
+  Provisional names, sourced values.
+- CSS property names for the Source B palette: `--ember`, `--parchment`,
+  `--umber`, `--bronze`, `--flame`, `--gold`, `--near-black`. Provisional
+  names, sourced values.
+
 - Type scale (mono stack from Source A): step-down `0.8125rem`, body `1rem`
   (line-height 1.6), large `1.25rem`, h3 `1.25rem`, h2 `1.625rem`,
   h1 `2.25rem` (headings line-height 1.2). Provisional.
@@ -80,6 +87,16 @@ owns ratification. None of it is a project token.
 - Link rule: links use rose `--herdr-accent`, underline on hover and focus.
   Provisional.
 
+## Wiring
+
+- Both site stylesheets open with the same `:root` block — Source A tokens in
+  source order, then the Source B palette — after a short header comment. The
+  block is byte-identical in `src/portfolio-site/static/css/style.css` and
+  `src/personal-site/static/css/style.css`; a reviewer diffs the two blocks and
+  sees zero divergence. Layout, measure, nav shape, and copy stay per site.
+- Every rule that rests on a provisional value above carries a
+  `/* provisional (T9) */` comment at the point of use.
+
 ## Gaps
 
 1. No `og-image.png` asset exists though templates reference a shared
@@ -88,7 +105,9 @@ owns ratification. None of it is a project token.
    `color-scheme` is dark; Source B names a light variant (umber on
    parchment) but no site wires it.
 3. `portfolio-site` vs `personal-site` divergence: measure `65ch` vs
-   `44rem`; hero, footer, and 404 copy still `TODO-T9` in the skeleton
-   stylesheets.
-4. The personal site's bilingual nav switcher has no token rules yet:
-   no active-language marker, no spacing rule, no muted-vs-accent decision.
+   `44rem` (kept, not converged); footer identity is now wired from
+   `config.extra.author_name`/`author_handle` on the portfolio site and
+   stays a per-site line on the personal site; the portfolio 404 copy is
+   real, the hero/landing copy is still `TODO-T9`.
+4. No `aria-current="page"` marker on nav links yet: the nav rule names it,
+   but wiring it needs per-route current-page logic that T9 owns.

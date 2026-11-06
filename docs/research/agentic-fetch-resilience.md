@@ -12,7 +12,9 @@ Status: in progress (ODD feature `feat/fetch-resilience`, see `odd/tasks/fetch-r
 
 ## Decision D1 (S7): L3 = SearXNG primary, Degoog documented fallback
 
-See `odd/tasks/fetch-resilience.md` Decision D1. SearXNG primary; Degoog fallback if SearXNG presence/latency fails T4 thresholds. SlopSearX on watch-list.
+Rationale (full record: `odd/tasks/fetch-resilience.md` Decision D1): SearXNG wins on maturity/risk (decade of blocking-behavior knowledge vs months-old Degoog), engine breadth (~261 services), and SearXNG-compatible JSON as the de-facto agent-search API (keeps a future SlopSearX swap shape-stable). Degoog is the documented fallback if SearXNG presence/latency fails the T4 thresholds — fallback criterion, not a second deployment.
+
+Promotion gate (reversible): SearXNG stays on workstation podman until a second real consumer or a workstation-off availability requirement forces a dedicated `apps/searxng` ODD (see TIL `2026-11-05-no-searxng-in-k8s`). Learning-driven cluster deploys budget as hobby, never as infra.
 
 ## Deploy (workstation podman, rootless)
 
@@ -47,7 +49,7 @@ Skill-level rules landed in `fetch-strategy` SKILL.md. Drill (budget=0, prove pa
 
 Exa disabled, real research task, per-layer hit-rates. Pending.
 
-## Watch-list
+## Watch-list (dated 2026-11-06)
 
-- SlopSearX (infant, ~10★, Valkey + key-gated verticals) — re-evaluate at maturity.
+- SlopSearX (infant, ~10★, Valkey + key-gated verticals) — re-evaluate at maturity (maintainer count >1, 6+ months activity).
 - Degoog fallback — evaluate if SearXNG presence/latency fails T4 thresholds.

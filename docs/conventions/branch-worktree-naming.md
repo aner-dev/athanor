@@ -82,6 +82,15 @@ slicing pass; if no cohesive split fits, report the overage and follow `pr-stand
 - Landing style is a merge commit (`--no-ff`, `update-strategy.md` rule 4) and the **PR title is the merge subject** → Conventional Commits on the title; branch slug SHOULD match the commit scope (`refine/victoriametrics` → `refactor(observability): …`). Squash only for a trivial single-commit PR.
 - Delete the branch on merge (`remove.delete-branch` default). Stale branches are not archives — history lives in `main` + ADRs.
 
+## Naming authority (agent decides, human overrides)
+
+The agent always proposes the `<type>/<slug>` before `wt switch --create`
+(validated: closed type set, slug regex, under ~30 chars, no redundant scope
+like `victoriametrics-observability`). Creation needs human authorization, but
+the name itself is agent work — never ask the human to author branch names or
+slugs as a permission prompt. Explicitly naming branch+base is a human
+override, not the default input.
+
 ## Examples
 
 Good: `feat/headscale`, `refine/victoriametrics`, `fix/vmagent-selectors`, `docs/adr-audit`, `pilot/kopiur-eval`

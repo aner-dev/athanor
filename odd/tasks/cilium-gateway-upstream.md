@@ -57,7 +57,7 @@ mechanism).
 - [x] T4 (upstream): posteado con reproduccion y preguntas a maintainers: `cilium/cilium#49784` `issuecomment-6661634566` (L42).
 - [x] T5 (repo fix): TIL + skill `cilium-datapath-debug` (L41).
 - [ ] T6 (durabilidad): guarda convergente - `scripts/cilium-pre-mangle-guard.sh` + units + test + enmienda ADR-110. Codigo y docs listos y testeados offline; **falta instalacion humana y validacion del bucle** (borrar la guarda, esperar <=60s, verificar que vuelve sola y que el gateway sigue verde).
-- [ ] T7 (entrega): estrategia de slices para la rama (47 commits, ~1900 lineas) sin elegir todavia.
+- [x] T7 (entrega): slices elegidos — PRs 304 y 305 mergeados (8b0dfa99); slice actual 7 ahead de forgejo/main, 465 insertions, base-integrity PASS.
 
 ## Log
 

@@ -36,17 +36,18 @@ L33–L51 es bitácora, no narrativa. Obs 1439/1441 piden el cierre.
 ## Tasks
 
 - [x] T1 (track): este documento + todo visible.
-- [ ] T2 (postmortem): `docs/research/postmortem-2026-11-06-gateway-mark-clobber.md`
+- [x] T2 (postmortem): `docs/research/postmortem-2026-11-06-gateway-mark-clobber.md`
       — arco 11-02 (proxy-return) → 11-06 (mark clobber), 5 capas, 3 conclusiones
-      falsas, A/Bs, Q1–Q3, lecciones de instrumento. Commit 1.
-- [ ] T3 (til-rss): `docs/til/2026-11-06-cilium-tailscale-combination-kills-gateway.md`
+      falsas, A/Bs, Q1–Q3, lecciones de instrumento. Commit 2b37d54e.
+- [x] T3 (til-rss): `docs/til/2026-11-06-cilium-tailscale-combination-kills-gateway.md`
       — corto, ángulo combinación-mortal, checklist, link al TIL de mecanismo.
-      Commit 2 (con T2 si el slice queda chico, o separado).
-- [ ] T4 (upstream-draft): `docs/upstream/49872-reply-joestringer-draft.md` — respuesta
-      técnica + estado del template (Fixes, release-note, AIL). Sin postear. Commit 2/3.
-- [ ] T5 (harness): línea AGENTS.md con el molde L49 (excepción angosta, temporal,
+      Commit 2b37d54e + index README.
+- [x] T4 (upstream-draft): `docs/upstream/49872-reply-joestringer-draft.md` — respuesta
+      técnica + estado del template (Fixes, release-note, AIL). Posteado
+      issuecomment-6691726517 (AIL:3). Commit b13e2e97.
+- [x] T5 (harness): línea AGENTS.md con el molde L49 (excepción angosta, temporal,
       revocada) + commit del fix `scripts/diag-gateway-synsack.sh:21` (POD_IP viva).
-      Commit 3.
+      Commit 2211b98a.
 - [ ] T6 (mirror): Engram bajo `odd/gateway-mark-clobber-docs` + update 1441 al cerrar.
 
 ## Log

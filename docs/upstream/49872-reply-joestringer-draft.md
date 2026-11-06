@@ -48,3 +48,5 @@ reply must carry to-proxy, tell me the layer and I'll rework to table 2004.
 - [x] AI disclosure: **AIL:3** — AI drafted prose inside a structure I fully
   laid out, from measurements I ran and observed myself. I take personal
   responsibility for the content.
+
+Posted as `issuecomment-6691726517` (AIL:3, 2026-11-06). No repostear; esperar respuesta joestringer.

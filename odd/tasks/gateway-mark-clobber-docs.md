@@ -19,7 +19,9 @@ L33–L51 es bitácora, no narrativa. Obs 1439/1441 piden el cierre.
 ## Scope
 
 - In: postmortem 11-02→11-06, TIL RSS, draft upstream, línea AGENTS.md (molde L49),
-  commit del fix POD_IP-discovery (uncommitted), mirror Engram.
+  ritual rotación topic (`docs/conventions/watcher-scripts.md`, commit 2af8aece) +
+  regla 9 tee silenciado (`.agents/skills/shell-paste-harness/SKILL.md`, commit
+  17c2b99b), commit del fix POD_IP-discovery, mirror Engram.
 - Out: postear a upstream (decisión humana); pushear (decisión humana); merge (humano).
 
 ## Specs
@@ -46,8 +48,10 @@ L33–L51 es bitácora, no narrativa. Obs 1439/1441 piden el cierre.
       técnica + estado del template (Fixes, release-note, AIL). Posteado
       issuecomment-6691726517 (AIL:3). Commit b13e2e97.
 - [x] T5 (harness): línea AGENTS.md con el molde L49 (excepción angosta, temporal,
-      revocada) + commit del fix `scripts/diag-gateway-synsack.sh:21` (POD_IP viva).
-      Commit 2211b98a.
+      revocada) + ritual rotación topic (`docs/conventions/watcher-scripts.md`,
+      commit 2af8aece) + regla 9 tee silenciado (`shell-paste-harness`,
+      commit 17c2b99b) + fix `scripts/diag-gateway-synsack.sh:21` (POD_IP viva).
+      AGENTS.md + POD_IP en commit 2211b98a.
 - [ ] T6 (mirror): Engram bajo `odd/gateway-mark-clobber-docs` + update 1441 al cerrar.
 
 ## Log

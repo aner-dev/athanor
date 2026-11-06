@@ -20,12 +20,20 @@
 #   scripts/gateway-l7-k3d-repro.sh preflight        # tools, runtime, fixtures, schema
 #   scripts/gateway-l7-k3d-repro.sh up               # create the disposable cluster
 #   scripts/gateway-l7-k3d-repro.sh apply            # CRDs + fixtures, wait Programmed
-#   scripts/gateway-l7-k3d-repro.sh baseline         # expect 200 (lane health check)
+#   scripts/gateway-l7-k3d-repro.sh mechanism          # the A/B that reproduces the class (works)
+#   scripts/gateway-l7-k3d-repro.sh baseline         # Gateway HTTP surface: expect 200 (see LIMITATION)
 #   scripts/gateway-l7-k3d-repro.sh inject           # src_valid_mark=1 in the node netns
 #   scripts/gateway-l7-k3d-repro.sh repro            # expect 503/~5s + martians > 0
 #   scripts/gateway-l7-k3d-repro.sh guard            # narrow guard, expect 200 + 0 martians
 #   scripts/gateway-l7-k3d-repro.sh revert           # remove guard, restore sysctl
 #   scripts/gateway-l7-k3d-repro.sh all              # baseline -> inject -> repro -> guard -> revert
+#
+# KNOWN LIMITATION (2026-11-06, measured): the HTTP-level legs need traffic to
+# reach cilium-envoy, and in this k3d lane it does not. With host-network Gateway
+# mode Cilium creates the gateway Service as type NodePort, which drops the
+# `l7-load-balancer` BPF entry (verified in `cilium-dbg bpf lb list`: the entry
+# carries no proxy port and no backend), so the ClusterIP becomes non-routable
+# and the nodePort answers RST. The mechanic itself is proven by `mechanism`.
 #   scripts/gateway-l7-k3d-repro.sh --verdict-from F --stage baseline|repro|guard
 #
 # Automation: manual pre-merge lane — NOT wired into CI (no cluster in any job),
@@ -117,6 +125,14 @@ KUBECONFIG_FILE="${MISE_CONFIG_ROOT:-$ROOT}/.k3d-${SLUG}.kubeconfig"
 NODE="k3d-${SLUG}-server-0"
 export KUBECONFIG="$KUBECONFIG_FILE"
 CONTAINER_CLI="${CONTAINER_CLI:-podman}"
+# podman and docker disagree on how a remote/rootful socket is selected: docker reads
+# DOCKER_HOST, podman reads --url/CONTAINER_HOST. The lane runs against a rootful
+# podman socket started by the human, so derive the flag instead of assuming.
+PODMAN_URL_ARGS=()
+case "${DOCKER_HOST:-}" in
+  unix://*) PODMAN_URL_ARGS=(--url "$DOCKER_HOST") ;;
+esac
+pexec() { "$CONTAINER_CLI" "${PODMAN_URL_ARGS[@]}" exec "$NODE" "$@"; }
 
 need_kubeconfig() {
   if [ ! -r "$KUBECONFIG_FILE" ]; then
@@ -137,7 +153,7 @@ need_kubeconfig() {
 MARTIAN_AWK='NR==1{for(i=1;i<=NF;i++) if($i=="in_martian_src") c=i; next}
 c{print "0x" $c}'
 read_martians() {
-  "$CONTAINER_CLI" exec "$NODE" sh -c "awk '$MARTIAN_AWK' /proc/net/stat/rt_cache" |
+  pexec sh -c "awk '$MARTIAN_AWK' /proc/net/stat/rt_cache" |
     while read -r v; do printf '%d\n' "$v"; done |
     awk '{s+=$1} END{print s+0}'
 }
@@ -154,9 +170,9 @@ observe() { # $1=stage ; writes observation to $2
   read -r code elapsed <<<"$(probe)"
   after="$(read_martians || echo 0)"
   guard=0
-  "$CONTAINER_CLI" exec "$NODE" iptables -t mangle -S CILIUM_PRE_mangle 2>/dev/null |
+  pexec iptables -t mangle -S CILIUM_PRE_mangle 2>/dev/null |
     grep -q '0x0f00/0x0f00' && guard=1
-  svm="$("$CONTAINER_CLI" exec "$NODE" cat /proc/sys/net/ipv4/conf/all/src_valid_mark 2>/dev/null | tr -d '[:space:]')"
+  svm="$(pexec cat /proc/sys/net/ipv4/conf/all/src_valid_mark 2>/dev/null | tr -d '[:space:]')"
   {
     printf 'stage=%s\n' "$stage"
     printf 'http_code=%s\n' "$code"
@@ -209,7 +225,10 @@ cmd_up() { ( cd "$ROOT" && mise run k3d:up ); }
 
 cmd_apply() {
   need_kubeconfig
-  kubectl apply -f "$ROOT/infrastructure/crds/gateway-api/crds.yaml" >/dev/null
+  # Server-side apply: the vendored Gateway API CRDs carry annotations larger than
+  # the 262144-byte client-side limit (`metadata.annotations: Too long`), which is
+  # how Flux applies them too. Found by running the lane, not by reading it.
+  kubectl apply --server-side --force-conflicts -f "$ROOT/infrastructure/crds/gateway-api/crds.yaml" >/dev/null
   kubectl apply -f "$FIXTURES"
   kubectl -n "$NS" wait --for=condition=Available deploy --all --timeout=180s
   kubectl -n "$NS" wait --for=condition=Programmed "gateway/$GATEWAY" --timeout=180s
@@ -220,16 +239,16 @@ cmd_baseline() { need_kubeconfig; observe baseline "${TMP_OBS:-/tmp/l7-baseline.
 
 cmd_inject() {
   need_kubeconfig
-  "$CONTAINER_CLI" exec "$NODE" sh -c 'echo 1 > /proc/sys/net/ipv4/conf/all/src_valid_mark'
+  pexec sh -c 'echo 1 > /proc/sys/net/ipv4/conf/all/src_valid_mark'
   printf 'src_valid_mark=%s (Tailscale does this in production)\n' \
-    "$("$CONTAINER_CLI" exec "$NODE" cat /proc/sys/net/ipv4/conf/all/src_valid_mark)"
+    "$(pexec cat /proc/sys/net/ipv4/conf/all/src_valid_mark)"
 }
 
 cmd_repro() { need_kubeconfig; observe repro "${TMP_OBS:-/tmp/l7-repro.obs}" >/dev/null; verdict repro "${TMP_OBS:-/tmp/l7-repro.obs}"; }
 
 cmd_guard() {
   need_kubeconfig
-  "$CONTAINER_CLI" exec "$NODE" iptables -t mangle -I CILIUM_PRE_mangle 1 \
+  pexec iptables -t mangle -I CILIUM_PRE_mangle 1 \
     -m mark --mark 0x0f00/0x0f00 -j RETURN
   observe guard "${TMP_OBS:-/tmp/l7-guard.obs}" >/dev/null
   verdict guard "${TMP_OBS:-/tmp/l7-guard.obs}"
@@ -237,11 +256,71 @@ cmd_guard() {
 
 cmd_revert() {
   need_kubeconfig
-  "$CONTAINER_CLI" exec "$NODE" iptables -t mangle -D CILIUM_PRE_mangle \
+  pexec iptables -t mangle -D CILIUM_PRE_mangle \
     -m mark --mark 0x0f00/0x0f00 -j RETURN 2>/dev/null || true
-  "$CONTAINER_CLI" exec "$NODE" sh -c 'echo 0 > /proc/sys/net/ipv4/conf/all/src_valid_mark' || true
+  pexec sh -c 'echo 0 > /proc/sys/net/ipv4/conf/all/src_valid_mark' || true
   printf 'reverted: guard removed, src_valid_mark=%s\n' \
-    "$("$CONTAINER_CLI" exec "$NODE" cat /proc/sys/net/ipv4/conf/all/src_valid_mark)"
+    "$(pexec cat /proc/sys/net/ipv4/conf/all/src_valid_mark)"
+}
+
+# ------------------------------------------------------------ mechanism probe
+probe_socket() { # $1=mode(transparent|plain) -> one probe run in the node netns
+  local mode="$1" sport podip
+  sport=$(( 45000 + RANDOM % 2000 ))
+  podip="$(kubectl -n "$NS" get pod -l app=l7-echo -o jsonpath='{.items[0].status.podIP}' 2>/dev/null)"
+  if [ -z "$podip" ]; then printf 'RESULT=no_backend DELTA=-1 transparent=%s\n' "$mode"; return 0; fi
+  "$CONTAINER_CLI" "${PODMAN_URL_ARGS[@]}" run --rm \
+    --network "container:$NODE" --cap-add NET_ADMIN \
+    -v "$ROOT/tests/gateway-l7/datapath-probe.py:/dp.py:ro" \
+    "${PROBE_IMAGE:-docker.io/python:3.13-alpine}" \
+    python /dp.py "$podip" 80 "$sport" "$mode" 2>&1 | tail -1
+}
+
+set_svm() { pexec sh -c "echo $1 > /proc/sys/net/ipv4/conf/all/src_valid_mark"; }
+
+# The mechanism A/B. This is the part of the lane that reproduced on 2026-11-06
+# in k3d with Cilium 1.20.4: the trigger is src_valid_mark, the required socket
+# property is transparency, the effect is martian drops, and the guard clears it.
+# It runs the probe in the k3d node's network namespace, which is where Cilium's
+# mark rules and ip rules live, so it measures the real datapath without needing
+# the Gateway ingress hop.
+cmd_mechanism() {
+  need_kubeconfig
+  local rc=0 r delta
+  guard_cleanup() {
+    pexec iptables -t mangle -D CILIUM_PRE_mangle -m mark --mark 0x0f00/0x0f00 -j RETURN 2>/dev/null || true
+    set_svm 0
+  }
+  trap guard_cleanup EXIT
+
+  check() { # $1=label $2=observation $3=want_result $4=want_delta_gt0|eq0
+    local label="$1" obs="$2" want="$3" dmax="$4" got delta
+    got="$(printf '%s' "$obs" | sed -n 's/.*RESULT=\([a-zA-Z_]*\).*/\1/p')"
+    delta="$(printf '%s' "$obs" | sed -n 's/.*DELTA=\(-\{0,1\}[0-9]*\).*/\1/p')"
+    local ok=1
+    [ "$got" = "$want" ] || ok=0
+    if [ "$dmax" = "gt0" ]; then [ "${delta:-0}" -gt 0 ] 2>/dev/null || ok=0
+    else [ "${delta:-1}" -eq 0 ] 2>/dev/null || ok=0; fi
+    if [ "$ok" -eq 1 ]; then printf 'PASS %-42s %s\n' "$label" "$obs"
+    else printf 'FAIL %-42s %s (want result=%s delta_%s)\n' "$label" "$obs" "$want" "$dmax"; rc=1; fi
+  }
+
+  echo '-- leg 1: trigger absent, transparent socket (control) --'
+  set_svm 0; r="$(probe_socket transparent)"; check 'svm=0 transparent' "$r" connected eq0
+
+  echo '-- leg 2: trigger present (Tailscale condition), transparent socket --'
+  set_svm 1; r="$(probe_socket transparent)"; check 'svm=1 transparent (the class)' "$r" timeout gt0
+
+  echo '-- leg 3: trigger present + narrow guard --'
+  pexec iptables -t mangle -I CILIUM_PRE_mangle 1 -m mark --mark 0x0f00/0x0f00 -j RETURN
+  r="$(probe_socket transparent)"; check 'svm=1 transparent + guard' "$r" connected eq0
+  pexec iptables -t mangle -D CILIUM_PRE_mangle -m mark --mark 0x0f00/0x0f00 -j RETURN || rc=1
+
+  echo '-- leg 4: trigger present, plain socket (transparency is required) --'
+  r="$(probe_socket plain)"; check 'svm=1 plain (control)' "$r" connected eq0
+
+  printf '\nmechanism verdict: %s\n' "$([ "$rc" -eq 0 ] && echo 'class reproduced and cleared in this cluster' || echo 'NOT reproduced as expected — see legs above')"
+  return "$rc"
 }
 
 cmd_all() {
@@ -266,6 +345,7 @@ fi
 
 case "${1:-}" in
   preflight) cmd_preflight ;;
+  mechanism) cmd_mechanism ;;
   up) cmd_up ;;
   apply) cmd_apply ;;
   baseline) cmd_baseline ;;

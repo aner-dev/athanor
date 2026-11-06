@@ -1,0 +1,27 @@
+# The lane's own GatewayClass, mirroring production's shape: the GatewayClass
+# points at a CiliumGatewayClassConfig that asks for a LoadBalancer Service
+# (production uses the same mechanism, with one class per trust zone).
+# No parametersRef-free default is used on purpose: a bare `cilium` class makes
+# Cilium create a NodePort Service, which drops the L7 load-balancer entry.
+apiVersion: gateway.networking.k8s.io/v1
+kind: GatewayClass
+metadata:
+  name: cilium-l7-lane
+spec:
+  controllerName: io.cilium/gateway-controller
+  description: Cilium GatewayClass for the disposable L7 pipeline lane
+  parametersRef:
+    group: cilium.io
+    kind: CiliumGatewayClassConfig
+    name: cilium-l7-lane-config
+    namespace: kube-system
+---
+apiVersion: cilium.io/v2alpha1
+kind: CiliumGatewayClassConfig
+metadata:
+  name: cilium-l7-lane-config
+  namespace: kube-system
+spec:
+  service:
+    type: LoadBalancer
+    allocateLoadBalancerNodePorts: false

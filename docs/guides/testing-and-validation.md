@@ -106,7 +106,7 @@ backend is mapped in
 | Part | Question it answers | Runs where | Status |
 |---|---|---|---|
 | Structural inventory | Does every route still attach to the listener and backend the inventory pins, and claim each hostname once? (It does not resolve Services: a dangling backend that matches the pin passes — this is a drift and duplicate gate, not an existence gate.) | `scripts/check-gateway-l7-map.py` against `tests/gateway-l7/expected-routes.yaml` — offline, no cluster, CI-runnable | specified, fixture-verified offline |
-| Datapath repro | Does an HTTPS lane survive the mark-clobber class? | `scripts/gateway-l7-k3d-repro.sh` on lane A (`disposable-full`, Cilium at the live pin) with fixtures in `tests/gateway-l7/k3d/` | implemented, end-to-end verdict pending — see the runtime prerequisite below |
+| Datapath repro | Does an HTTPS lane survive the mark-clobber class? | `scripts/gateway-l7-k3d-repro.sh mechanism` on lane A (`disposable-full`, Cilium at the live pin); fixtures in `tests/gateway-l7/k3d/` | mechanism verified in k3d (4-leg A/B, 2026-11-06); HTTP surface pending — see below |
 | Paging signal | Is production dropping Envoy upstream replies right now? | `scripts/check-gateway-martians.sh` on the workstation: `in_martian_src` delta plus `src_valid_mark`, report-only | fixture-verified offline; cron install is human-owned |
 
 The lane's verdict table refuses to call a 503 "reproduced" unless the kernel
@@ -114,12 +114,30 @@ counter moved **and** the trigger sysctl was set **and** the failure was slow:
 a fast 4xx, or a 503 with zero martians, is a different bug. That refusal is
 tested offline (`tests/gateway-l7/test-verdict.sh`) because CI has no cluster.
 
-**Runtime prerequisite (blocks the datapath half).** `k3d:up` fail-fasts unless
-the user can create subcgroups under `/sys/fs/cgroup` (k3d's entrypoint helper and
-kubelet both need it — see the k3d-local-dev skill, T3.4). On an OpenRC host with
-no systemd user delegation, unblocking is a one-time **host-root** action or an
-ephemeral rootful podman socket; both are human-executed, and `preflight` prints
-the recipe and exits 1 rather than starting a cluster that would roll back silently.
+**Runtime prerequisite.** `k3d:up` fail-fasts unless the user can create
+subcgroups under `/sys/fs/cgroup` (k3d's entrypoint helper and kubelet both need
+it — see the k3d-local-dev skill, T3.4). On an OpenRC host with no systemd user
+delegation the unblock is a one-time **host-root** action or an ephemeral rootful
+podman socket (`doas rc-service podman-rootful-k3d start`, then
+`DOCKER_HOST=unix:///run/podman-rootful/podman.sock`); both are human-executed, and
+`preflight` prints the recipe and exits 1 rather than starting a cluster that
+would roll back silently.
+
+**Measured in k3d on 2026-11-06 (Cilium 1.20.4, rootful podman).** With the
+trigger injected, the class reproduces at the datapath layer and the guard clears
+it — four legs, one command: `svm=0`+transparent+mark connects with no martians;
+`svm=1` on the same socket times out and `in_martian_src` jumps; the narrow guard
+restores it; and the same `svm=1` on a **plain** socket still connects, which is
+what proves transparency (not the mark alone) is the required property.
+
+**Known limitation: the HTTP surface is not reachable in this lane yet.** With
+host-network Gateway mode Cilium creates the gateway Service as type `NodePort`,
+which drops the `l7-load-balancer` BPF entry — the entry then carries no proxy
+port and no backend, the ClusterIP becomes non-routable and the nodePort answers
+RST, so no request ever reaches Envoy. Proven by `cilium-dbg bpf lb list` and
+`cilium-dbg envoy admin listeners` (the listener exists at `127.0.0.1:19801`;
+nothing redirects into it). Until that is solved the lane proves the *mechanism*
+(the kernel drop that produced the 503), not the HTTP code.
 
 **What this lane never proves.** DNS and tunnel reachability, real certificates,
 production policy state, and the live node's own sysctl writers — that is the

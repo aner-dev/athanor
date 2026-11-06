@@ -101,12 +101,26 @@ operador 2026-11-06. Gap conocido: k3d no tiene Tailscale → inyectar
   fixtures válidos `Summary: 6 resources ... Valid: 6, Invalid: 0, Skipped: 0`
   contra los schemas vendorizados de Gateway API; shellcheck limpio. Paridad:
   `mise/tasks/k3d/up` 1.20.3 → 1.20.4 (el pin vivo). Commit `dc290fc7`.
-- [ ] T6e (veredicto end-to-end en k3d): **BLOQUEADO** por prerrequisito de
-  host, no por producto: `/sys/fs/cgroup` no es escribible para el usuario ⇒
-  los nodos k3d no arrancan (T3.4). Desbloqueo = acción humana privilegiada
-  (delegar un cgroup leaf, o socket podman rootful efímero). `preflight` imprime
-  la receta y sale 1 en vez de arrancar un cluster que rollbackea en silencio.
-  Comando único cuando exista runtime: `scripts/gateway-l7-k3d-repro.sh all`.
+- [x] T6e (veredicto en k3d): **REPRODUCIDO Y LIMPIADO** en el cluster
+  disposable con Cilium 1.20.4 (socket rootful arrancado por el humano). A/B de
+  4 patas, un comando (`scripts/gateway-l7-k3d-repro.sh mechanism`): svm=0 +
+  transparente + mark → conecta, Δ0; **svm=1 misma socket → timeout, Δ martians
+  +7**; svm=1 + guarda angosta → conecta, Δ0; svm=1 socket **plain** → conecta
+  (prueba que la propiedad requerida es la transparencia, no el mark solo).
+  Probador: `tests/gateway-l7/datapath-probe.py` corriendo en el netns del nodo
+  k3d (donde viven las cadenas y reglas de Cilium).
+- [ ] T9 (gap abierto, lane A): la **superficie HTTP** no es alcanzable en este
+  modo. Cilium crea el Service del Gateway como `NodePort`, lo que descarta la
+  entrada BPF `l7-load-balancer` (sin proxy port ni backend), el ClusterIP queda
+  non-routable y el nodePort responde RST ⇒ ningún request llega a Envoy.
+  Evidencia: `cilium-dbg bpf lb list` (entradas sin flag L7), `cilium-dbg envoy
+  admin listeners` (listener `127.0.0.1:19801` presente), TPROXY instalado
+  (`CILIUM_PRE_mangle` → 19801 con mark 0x594d0200). Candidatos: CiliumGatewayClassConfig
+  con `service.type: LoadBalancer` (probado, no aplicó en hostNetwork mode),
+  modo dedicado con `gatewayAPI.hostNetwork.enabled=false` (no materializa
+  Deployment de Envoy), o CEC. **No bloquea el veredicto de la clase**: la
+  mecanica (el drop del kernel que produce el 503) está probada.
+
 - [x] T7 (memory): recall hecho. Constraints para T6: obs 1410 — paging
   futuro = node-watcher o scrape Envoy `:9964`, NUNCA blackbox VIP probe
   (arquitecturalmente ciega al L7). Precaución: obs 1420 — runner CI con
@@ -170,3 +184,4 @@ L5: 2026-11-06 — Sesión fresca autorizada por el operador con instrucción ex
 L6: 2026-11-06 — Corpus: doc vivo verificado contra `forgejo/main@799f571b`. Hallazgos nuevos de la sesión fresca: (a) el pin vivo de Cilium es **chart 1.20.4** (`infrastructure/controllers/core/networking/cilium/base/repository-oci.yaml:10`), mientras `.agents/skills/k3d-local-dev/SKILL.md` instruye 1.20.3 — la lane exige paridad con el pin vivo ⇒ T6 fija 1.20.4 y la skill se corrige; (b) `envoyConfig.enabled: false` (`.../cilium/base/helm-release.yaml:279`) y cero `:9964`/ServiceMonitor de Envoy en el repo ⇒ el scrape de Envoy no es una señal disponible hoy, la señal accionable es el watcher de nodo; (c) CI: `:443` responde 200 y el runner vivo toma tareas, pero los últimos runs completados están rojos en TODOS los jobs — incluidos los triviales (Branch name) y los SIGNAL — firma de run que no corrió un check; la API de Forgejo devuelve timestamps `null`, así que la duración no es medible desde acá ⇒ CI declarada NO CONFIABLE para esta lane (detalle en T6).
 L7: 2026-11-06 — Ejecución de T5 y T6 en sesión fresca. **CI declarada NO CONFIABLE para esta lane** (no se apoyó nada en CI): `gt-forgejo doctor` → `:443` HTTP 200 y el runner vivo toma tareas (log `received task ... git clone`), pero los últimos runs completados están rojos en TODOS los jobs, incluidos los triviales (`Branch name (GATE)`) y los SIGNAL, que es la firma de un job que no llegó a correr un check; la API de Forgejo devuelve `created_at`/`started_at`/`completed_at` en `null`, así que la duración no es medible desde acá y la línea exacta del fallo no se pudo leer (`fj-ex` arma la URL con el índice de lista y recibe 404). Consecuencia: todas las verificaciones de esta sesión son locales. **T6e bloqueado por runtime**: el probe de cgroup del skill falla (`/sys/fs/cgroup` no escribible para `aner`), `/run/podman` es 0700 root, y el host es OpenRC sin sesión systemd ⇒ no hay delegación posible sin acción humana privilegiada. `preflight` corre completo y lo reporta con la receta. Lo que sí quedó probado offline: veredicto 13/13, inventario 9/9 + repo real limpio, watcher 11/11, fixtures 6/6 válidos contra schemas vendorizados, shellcheck limpio en 4 scripts. Delivery sin tocar: rama private, sin push, sin PR, sin merge (propiedad del operador).
 L8: 2026-11-06 — Verificación independiente (read-only, gentle-ai-verify) de los 5 commits: **sin bloqueantes, 3 advisories**. (1) cerró con `tests/scripts/test-k3d-cilium-parity.sh` (nada assertaba paridad del pin Cilium contra `repository-oci.yaml` ⇒ riesgo item 6 real; ahora falla ruidoso si el parse desaparece en vez de skipear); (2) cerrado en la suite del watcher — ACTIVE→ACTIVE steady no se asertaba, un defecto de cron que re-alertara en cada corrida de tormenta sostenida habría quedado verde (caso nuevo, `PASS 12 / FAIL 0`); (3) era defecto de *claim*, no de código: ambos docs decían que el gate de inventario prueba que el `service:port` existe, y no: diffea contra el inventario pineado, así que detecta drift/duplicados/huérfanos y un backend inexistente pero pineado pasa — corregido en los dos textos. El verificador midió además que los dos lectores de `in_martian_src` (watcher y repro) coinciden exactamente contra el `/proc` real (2789 = 2789, columna derivada del header, no hardcodeada) y que el live watcher reporta LATENT (`src_valid_mark=1`, delta 0) en esta workstation. Commit `e30e8f04`.
+L9: 2026-11-06 — T6e ejecutado con el socket rootful que arrancó el operador (`doas rc-service podman-rootful-k3d start`; `DOCKER_HOST=unix:///run/podman-rootful/podman.sock`). Cluster en 11s, Cilium 1.20.4 + KPR. La clase **reproduce en k3d**: A/B de 4 patas con `mechanism` (svm=0 transparente conecta Δ0 / svm=1 transparente **timeout Δ+7** / svm=1+guarda conecta Δ0 / svm=1 plain conecta) — mismo resultado que el nodo de producción el 2026-11-06. En el camino, hallazgos que quedan como evidencia: (1) los CRDs vendorizados de Gateway API requieren `--server-side` (client-side revienta por annotations > 262144 bytes); (2) `cilium install` no habilita Gateway API: hay que `cilium upgrade --set gatewayAPI.enabled=true` y reiniciar agent+operator, si no el Gateway queda "Waiting for controller"; (3) `cilium install` se niega a reusar un release existente ⇒ `upgrade`; (4) el Gateway necesita `spec.infrastructure.labels` para que el Service generado caiga en el pool de LB IPAM y en la política L2 (mecanismo que usa producción); (5) `podman` remoto necesita `--url`, no `DOCKER_HOST` — bug real del script, corregido; (6) LB IPAM v2 usa `spec.blocks`, no `spec.cidrs`; (7) **la superficie HTTP no rutea** en hostNetwork Gateway mode: Service tipo NodePort ⇒ Cilium descarta la entrada `l7-load-balancer` (sin proxy port, sin backend), ClusterIP non-routable, nodePort RST, y el listener de Envoy (`127.0.0.1:19801`) no recibe nada aunque el TPROXY esté instalado. Abierto como T9. El lane no miente: `mechanism` prueba la mecánica, `baseline/repro/guard` siguen ahí y fallan por la razón documentada.

@@ -12,7 +12,13 @@ metadata:
   labels:
     app.kubernetes.io/part-of: gateway-l7-pipeline
 spec:
-  gatewayClassName: cilium
+  gatewayClassName: cilium-l7-lane
+  infrastructure:
+    labels:
+      # Propagated onto the generated Service, which is how the VIP pool and the
+      # L2 announcement policy both find it (production labels its Gateways the
+      # same way).
+      l7-pipeline.athanor.io/l2-announced: "true"
   listeners:
     - name: http
       protocol: HTTP

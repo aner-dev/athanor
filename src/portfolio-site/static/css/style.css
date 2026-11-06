@@ -157,7 +157,8 @@ a:focus {
 }
 
 .footer-tagline {
-  color: var(--muted-dim);
+  /* AA: --muted-dim is 3.09:1 on surface0, large/display text only; 13px needs --muted (5.85:1). */
+  color: var(--muted);
 }
 
 /* Code rule: inline code rose on surface1; blocks add radius and border. */

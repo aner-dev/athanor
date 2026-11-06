@@ -67,12 +67,16 @@ operador 2026-11-06. Gap conocido: k3d no tiene Tailscale → inyectar
   archivos con este track (`docs/guides/` + scripts/tests). T6 consume su
   `disposable-k3d.md` como input de lane; coordinación = leerlo, no mergear
   tracks.
-- [ ] T4 (lane): cerrar A/B/C con el operador. BLOQUEA T6.
-- [ ] T5 (hierarchy-ref): `backends hierarchy reference.md` en `docs/guides/`
-  (decisión agente vs `docs/README.md`: es reference descriptiva, no norma;
-  promoción a `conventions/` solo si un gate la enforcea algún día; sin
-  `docs/<dir>` nuevo — `guides/` ya cubre references). No se halló doc "flux
-  orchestration layers" con ese nombre — citar pendiente del operador.
+- [x] T4 (lane): A/B/C cerrado con el operador. P1=A (k3d, ver `## Lane`); P2+P3 delegadas al agente y resueltas en L3. Evidencia: L3.
+- [x] T5 (hierarchy-ref): `docs/guides/gateway-backends-hierarchy.md`
+  (`docs/guides/` = reference descriptiva según `docs/README.md`; índice
+  `docs/guides/README.md` actualizado; sin `docs/<dir>` nuevo). Contenido: 4
+  capas (GatewayClass→Gateway→Route→Service), 2 Gateways con listeners/TLS/
+  allowedRoutes, mapa completo hostname→route→backend (18 internos + 3 hosts
+  externos + 2 TCP), rationale (TLS en listener no en route; backends
+  same-namespace ⇒ 1 solo ReferenceGrant; dos dominios = frontera de confianza;
+  sin CiliumEnvoyConfig), y 3 anomalías observadas sin autorización de fix
+  (blocky duplicado, `atuin.homelab.local` outlier, externos sin redirect 80→443).
 - [ ] T6 (pipeline): diseñar + implementar según lane.
 - [x] T7 (memory): recall hecho. Constraints para T6: obs 1410 — paging
   futuro = node-watcher o scrape Envoy `:9964`, NUNCA blackbox VIP probe
@@ -89,3 +93,5 @@ L1: 2026-11-06 — "ok, listos para el 'wt remove'? tenemos un testing infra par
 L2: 2026-11-06 — Sesión anterior: acuerdo con split (racionalizar allá, cambios acá), nombre propuesto `test/gateway-l7-pipeline` vs `feat/l7-testing` del operador (sin cerrar), A/B/C abierta. Worktree creado `wt switch --create feat/l7-testing --base forgejo/main` (private, base `799f571b` post-#308). TLS verificado en listeners (Terminate ambos), no en routes — el operador tenía razón.
 L3: 2026-11-06 — Operador: P1=A, P2+P3 decisión agente. P2: `docs/guides/` (ver arriba). P3: se KEEPEA `feat/l7-testing` — renombrar post-creación desyncroniza dir worktrunk (`wt remove` es humano-only, no puedo recrear); el fix real es que el agente proponga el nombre ANTES de crear (skill ya enmendada). Rama sigue private, sin pushear.
 L4: 2026-11-06 — T2/T3/T7 curación pre-ejecución cerrada en esta sesión (lecturas + rg, sin writes fuera del doc). T5/T6 quedan para sesión fresca como se acordó.
+L5: 2026-11-06 — Sesión fresca autorizada por el operador con instrucción explícita: "T5: write the backends hierarchy reference at docs/guides/ … Record the file path in the feature doc."; "T6: design + implement the Gateway L7 traffic pipeline per lane A: reproduce the 503/5s class in k3d (Cilium 1.20.4 parity; inject net.ipv4.conf.all.src_valid_mark=1 + transparent test sockets, since k3d has no Tailscale)"; "HARD CONSTRAINTS (Engram obs 1410): the paging signal is a node-level watcher or an Envoy :9964 scrape — NEVER a blackbox VIP probe"; "Check CI runner health first (recent :443 flakiness, obs 1420); if unhealthy, report it and continue with local checks only"; "NO push, NO PR, NO merge — the human owns delivery. No secret values, names and refs only. Scope: no changes to live Gateways/routes/backends, no edits under docs/testing/**". El operador además marcó T1-T4 y T7-T8 como DONE (T4 = decisión de lane ya registrada en L3).
+L6: 2026-11-06 — Corpus: doc vivo verificado contra `forgejo/main@799f571b`. Hallazgos nuevos de la sesión fresca: (a) el pin vivo de Cilium es **chart 1.20.4** (`infrastructure/controllers/core/networking/cilium/base/repository-oci.yaml:10`), mientras `.agents/skills/k3d-local-dev/SKILL.md` instruye 1.20.3 — la lane exige paridad con el pin vivo ⇒ T6 fija 1.20.4 y la skill se corrige; (b) `envoyConfig.enabled: false` (`.../cilium/base/helm-release.yaml:279`) y cero `:9964`/ServiceMonitor de Envoy en el repo ⇒ el scrape de Envoy no es una señal disponible hoy, la señal accionable es el watcher de nodo; (c) CI: `:443` responde 200 y el runner vivo toma tareas, pero los últimos runs completados están rojos en TODOS los jobs — incluidos los triviales (Branch name) y los SIGNAL — firma de run que no corrió un check; la API de Forgejo devuelve timestamps `null`, así que la duración no es medible desde acá ⇒ CI declarada NO CONFIABLE para esta lane (detalle en T6).

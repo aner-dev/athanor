@@ -57,7 +57,7 @@ mechanism).
 - [x] T4 (upstream): posteado con reproduccion y preguntas a maintainers: `cilium/cilium#49784` `issuecomment-6661634566` (L42).
 - [x] T5 (repo fix): TIL + skill `cilium-datapath-debug` (L41).
 - [ ] T6 (durabilidad): guarda convergente - `scripts/cilium-pre-mangle-guard.sh` + units + test + enmienda ADR-110. Codigo y docs listos y testeados offline; **falta instalacion humana y validacion del bucle** (borrar la guarda, esperar <=60s, verificar que vuelve sola y que el gateway sigue verde).
-- [ ] T7 (entrega): estrategia de slices para la rama (47 commits, ~1900 lineas) sin elegir todavia.
+- [x] T7 (entrega): slices elegidos — PRs 304 y 305 mergeados (8b0dfa99); slice actual docs-only (solo docs/skills/scripts/odd, sin manifiestos; ver `--stat` en PR 308), base-integrity PASS.
 
 ## Log
 
@@ -196,3 +196,4 @@ L49: 2026-11-06 — **MECANISMO PINCHADO CON A/B LIMPIO.** Con la guarda removid
  PENDIENTE DE HIGIENE: esas dos líneas de `sysctl` son de experimento; si `=0` no se adopta como fix, se borran de `/etc/doas.conf`. Y sigue abierto T7 (55+ commits, ~2570 lineas).
 
 L50: 2026-11-06 — Alineacion del documento al esquema ODD vigente: se agrega linea `Branch` y seccion `## Specs` con las peticiones del operador citadas verbatim (S1-S10), que es lo que le faltaba para que un reviewer de #304/#305 sepa que significaba "hecho" sin leer 49 entradas de log. Aviso honesto: `check-odd-plan.sh` tambien exige que la PRIMERA entrada del Log sea `L1` con la peticion original del operador, y eso no se puede reconstruir: el track nacio el 2026-11-04 en una sesion anterior y sus primeras entradas son L19+. Inventar un L1 seria falsear el registro, asi que queda declarado como desviacion conocida. `check-odd-plan` NO esta cableado en ningun workflow de `.forgejo/workflows/` (verificado), asi que no afecta a los PRs; el archivo sigue en la lista de 190 planes legacy no conformes, sin sumar fallas nuevas.
+L51: 2026-11-06 — Entrega cerrada: PRs #304 (diagnostico) y #305 (guarda) mergeados a `forgejo/main` con override explícito del operador (CI en rojo por flake de infra probado — clone runner→forgejo:443 timeout 135s tambien en `main` run 562 — con L1-L4 verde en local). Merge commits `b2714190` (#304) y `d16bb736` (#305), landing `--no-ff`. Post-merge verificado: `forgejo/main` en `d16bb736`, gateway forgejo 200 / grafana 302 / flux 200, guard PRESENT+FIRST, scripts y cron del guard presentes en `main`. Ramas slice borradas del remoto. sysctl `src_valid_mark` restaurado a 1 y permiso `doas` de experimento revocado (verificado `Authentication required`).

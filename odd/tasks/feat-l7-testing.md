@@ -124,7 +124,7 @@ una con un costo y una promesa distintos:
 
 | Parte | Pregunta | Corre en | Puede ser gate |
 |---|---|---|---|
-| Inventario estructural (`check-gateway-l7-map.py`) | ¿Cada route cuelga de un listener que existe, apunta a un `service:port` que existe y reclama el hostname una sola vez? | workstation / CI, offline | sí (determinista, sin cluster) |
+| Inventario estructural (`check-gateway-l7-map.py`) | ¿Cada route sigue colgando del listener y del backend que el inventario pinea, y reclama el hostname una sola vez? (No resuelve Services: un backend pineado pero inexistente pasa — es un gate de drift y duplicados, no de existencia) | workstation / CI, offline | sí (determinista, sin cluster) |
 | Repro de datapath (`gateway-l7-k3d-repro.sh`) | ¿La lane L7 sobrevive el mark clobber? | k3d disposable-full (lane A) | no: pre-merge manual |
 | Señal de paging (`check-gateway-martians.sh`) | ¿Producción está dropeando replies de Envoy ahora? | workstation cron | no: watcher report-only |
 

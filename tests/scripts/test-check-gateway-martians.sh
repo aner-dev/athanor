@@ -119,6 +119,22 @@ PROC_ROOT="$WORK/latent" MARTIAN_INTERVAL=0 "$WATCHER" --cron >/dev/null 2>&1
 PROC_ROOT="$WORK/latent" MARTIAN_INTERVAL=0 "$WATCHER" --cron >/dev/null 2>&1
 if [[ "$(curl_count)" -eq 0 ]]; then ok "steady state pushes nothing"; else bad "steady quiet" "pushes=$(curl_count)"; fi
 
+# 4b. ongoing storm dedup: previous state ACTIVE and still ACTIVE -> no second push
+#     (the advisory this closes: without it, a cron defect that re-alerts on every
+#     steady ACTIVE run would stay green)
+mkproc "$WORK/active2" 1 0
+export STATE_FILE="$WORK/state-active2.state" NTFY_URL="https://ntfy.sh/example-topic"
+printf 'ACTIVE\n' > "$STATE_FILE"
+reset_curl
+( sleep 0.4; mkproc "$WORK/active2" 1 21 ) &
+code=0; PROC_ROOT="$WORK/active2" MARTIAN_INTERVAL=1 "$WATCHER" --cron >"$WORK/c4b.log" 2>&1 || code=$?
+wait || true
+if [[ $code -eq 0 && "$(curl_count)" -eq 0 && ! -s "$WORK/c4b.log" ]]; then
+  ok "ongoing storm does not re-alert"
+else
+  bad "ongoing storm dedup" "exit=$code pushes=$(curl_count) log=$(cat "$WORK/c4b.log")"
+fi
+
 # 6. unreadable proc -> exit 2
 code=0; out="$(PROC_ROOT="$WORK/does-not-exist" "$WATCHER" 2>&1)" || code=$?
 if [[ $code -eq 2 ]]; then ok "unreadable proc exit 2"; else bad "unreadable proc" "exit=$code out=$out"; fi

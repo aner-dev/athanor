@@ -105,7 +105,7 @@ backend is mapped in
 
 | Part | Question it answers | Runs where | Status |
 |---|---|---|---|
-| Structural inventory | Does every route attach to a listener that exists, point at a `service:port` that exists, and claim each hostname once? | `scripts/check-gateway-l7-map.py` against `tests/gateway-l7/expected-routes.yaml` — offline, no cluster, CI-runnable | specified, fixture-verified offline |
+| Structural inventory | Does every route still attach to the listener and backend the inventory pins, and claim each hostname once? (It does not resolve Services: a dangling backend that matches the pin passes — this is a drift and duplicate gate, not an existence gate.) | `scripts/check-gateway-l7-map.py` against `tests/gateway-l7/expected-routes.yaml` — offline, no cluster, CI-runnable | specified, fixture-verified offline |
 | Datapath repro | Does an HTTPS lane survive the mark-clobber class? | `scripts/gateway-l7-k3d-repro.sh` on lane A (`disposable-full`, Cilium at the live pin) with fixtures in `tests/gateway-l7/k3d/` | implemented, end-to-end verdict pending — see the runtime prerequisite below |
 | Paging signal | Is production dropping Envoy upstream replies right now? | `scripts/check-gateway-martians.sh` on the workstation: `in_martian_src` delta plus `src_valid_mark`, report-only | fixture-verified offline; cron install is human-owned |
 

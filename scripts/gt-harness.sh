@@ -100,7 +100,7 @@ read_openbao_token() {
     || die 2 "BAO_TOKEN is unset — the OpenBao root token is the one authorized pop-up: run 'eval \"\$(mise run bao:auth)\"' in this shell, then retry"
 
   local raw value
-  if ! raw="$(bao kv get -format=json -mount=secret "${token_path}" 2>/dev/null)"; then
+  if ! raw="$(bao read -format=json "${token_path}" 2>/dev/null)"; then
     die 2 "cannot read the Forgejo credential from OpenBao (${token_path}) — check BAO_ADDR (${BAO_ADDR:-unset}) and BAO_TOKEN, and that the OpenBao port-forward is up. A missing record is a refusal, never a keyring fallback: seed ${token_path} property '${token_property}' (docs/conventions/host-credential-standard.md §6)"
   fi
   if ! value="$(printf '%s' "${raw}" | jq -er --arg p "${token_property}" '.data.data[$p] // empty' 2>/dev/null)"; then
@@ -204,7 +204,7 @@ cmd_doctor() {
   # property NAMES are the only thing read out of the record.
   if [[ -n "${BAO_TOKEN:-}" ]]; then
     local raw keys
-    if raw="$(bao kv get -format=json -mount=secret "${token_path}" 2>/dev/null)"; then
+    if raw="$(bao read -format=json "${token_path}" 2>/dev/null)"; then
       keys="$(printf '%s' "${raw}" | jq -r '.data.data | keys | join(",")' 2>/dev/null || true)"
       printf 'record:     reachable; properties: %s\n' "${keys:-<none>}"
       if printf '%s' "${raw}" | jq -e --arg p "${token_property}" '.data.data[$p] | type == "string" and length > 0' >/dev/null 2>&1; then

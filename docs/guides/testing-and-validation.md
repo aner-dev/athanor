@@ -92,6 +92,40 @@ rendered overlay: it proves the API server accepts every object, and nothing
 about behaviour. `flux diff` does not help here — it compares the cluster
 against the Flux artifact of `main`, so it cannot see branch content.
 
+### Gateway L7 datapath lane (pre-merge, k3d)
+
+Everything above validates objects. The Gateway's own 2026-11-06 failure — every
+route answering `503` after ~5s, one `ip rule` and one sysctl below any object
+these layers read — is invisible to L1–L4 and to server dry-run, and it survived
+a green PR gate ([postmortem](../research/postmortem-2026-11-06-gateway-mark-clobber.md),
+[TIL](../til/2026-11-06-transparent-socket-mark-clobber.md)). The Gateway L7
+pipeline covers that hole in three parts. Which hostname answers from which
+backend is mapped in
+[gateway-backends-hierarchy.md](gateway-backends-hierarchy.md).
+
+| Part | Question it answers | Runs where | Status |
+|---|---|---|---|
+| Structural inventory | Does every route attach to a listener that exists, point at a `service:port` that exists, and claim each hostname once? | `scripts/check-gateway-l7-map.py` against `tests/gateway-l7/expected-routes.yaml` — offline, no cluster, CI-runnable | specified, fixture-verified offline |
+| Datapath repro | Does an HTTPS lane survive the mark-clobber class? | `scripts/gateway-l7-k3d-repro.sh` on lane A (`disposable-full`, Cilium at the live pin) with fixtures in `tests/gateway-l7/k3d/` | implemented, end-to-end verdict pending — see the runtime prerequisite below |
+| Paging signal | Is production dropping Envoy upstream replies right now? | `scripts/check-gateway-martians.sh` on the workstation: `in_martian_src` delta plus `src_valid_mark`, report-only | fixture-verified offline; cron install is human-owned |
+
+The lane's verdict table refuses to call a 503 "reproduced" unless the kernel
+counter moved **and** the trigger sysctl was set **and** the failure was slow:
+a fast 4xx, or a 503 with zero martians, is a different bug. That refusal is
+tested offline (`tests/gateway-l7/test-verdict.sh`) because CI has no cluster.
+
+**Runtime prerequisite (blocks the datapath half).** `k3d:up` fail-fasts unless
+the user can create subcgroups under `/sys/fs/cgroup` (k3d's entrypoint helper and
+kubelet both need it — see the k3d-local-dev skill, T3.4). On an OpenRC host with
+no systemd user delegation, unblocking is a one-time **host-root** action or an
+ephemeral rootful podman socket; both are human-executed, and `preflight` prints
+the recipe and exits 1 rather than starting a cluster that would roll back silently.
+
+**What this lane never proves.** DNS and tunnel reachability, real certificates,
+production policy state, and the live node's own sysctl writers — that is the
+post-merge moment. And it replaces none of the layers above: a green datapath
+lane with a red schema gate is still red.
+
 ## Storage Smoke Testing (Longhorn)
 
 ### The Objective

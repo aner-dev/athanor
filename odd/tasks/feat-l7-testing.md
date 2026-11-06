@@ -77,7 +77,36 @@ operador 2026-11-06. Gap conocido: k3d no tiene Tailscale → inyectar
   same-namespace ⇒ 1 solo ReferenceGrant; dos dominios = frontera de confianza;
   sin CiliumEnvoyConfig), y 3 anomalías observadas sin autorización de fix
   (blocky duplicado, `atuin.homelab.local` outlier, externos sin redirect 80→443).
-- [ ] T6 (pipeline): diseñar + implementar según lane.
+- [x] T6a (diseño, cubre S1+S2): pipeline en 3 partes — inventario estructural
+  offline (CI-capable), repro de datapath en k3d (lane A), señal de paging de
+  nodo. Racional y límites en `## Design` abajo.
+- [x] T6b (inventario, cubre S1+S2): `scripts/check-gateway-l7-map.py` +
+  `tests/gateway-l7/expected-routes.yaml` (25 records derivados de los
+  manifiestos) + `tests/gateway-l7/test-check-gateway-l7-map.sh`. Evidencia:
+  RED `PASS 0 / FAIL 9` (checker ausente) → GREEN `PASS 9 / FAIL 0`; repo real
+  `OK new=0 missing=0 changed=0 duplicate=0 allowed=1` (allowance = blocky
+  duplicado). Commit `33c9ba13`.
+- [x] T6c (paging, cubre S2+T7): `scripts/check-gateway-martians.sh` (lee
+  `in_martian_src` de `/proc/net/stat/rt_cache` como delta + `src_valid_mark`;
+  4 estados HEALTHY/LATENT/ACTIVE/UNDETERMINED; report-only, sin privilegios,
+  NUNCA blackbox VIP) + `tests/scripts/test-check-gateway-martians.sh` +
+  `scripts/cron/gateway-martians.cron` + task `check:gateway-martians`.
+  Evidencia: RED exit 127 (watcher ausente) → GREEN `PASS 11 / FAIL 0`;
+  shellcheck limpio. Commit `44e7b65a`.
+- [x] T6d (repro datapath, cubre S2): `scripts/gateway-l7-k3d-repro.sh`
+  (baseline → inject `src_valid_mark=1` → repro → guarda → revert) + fixtures
+  `tests/gateway-l7/k3d/` (Gateway/HTTPRoute/backend/client propios, cero
+  referencias a prod) + `tests/gateway-l7/test-verdict.sh`. Evidencia: RED
+  `PASS 0 / FAIL 13` → GREEN `PASS 13 / FAIL 0`; `preflight` corre y reporta;
+  fixtures válidos `Summary: 6 resources ... Valid: 6, Invalid: 0, Skipped: 0`
+  contra los schemas vendorizados de Gateway API; shellcheck limpio. Paridad:
+  `mise/tasks/k3d/up` 1.20.3 → 1.20.4 (el pin vivo). Commit `dc290fc7`.
+- [ ] T6e (veredicto end-to-end en k3d): **BLOQUEADO** por prerrequisito de
+  host, no por producto: `/sys/fs/cgroup` no es escribible para el usuario ⇒
+  los nodos k3d no arrancan (T3.4). Desbloqueo = acción humana privilegiada
+  (delegar un cgroup leaf, o socket podman rootful efímero). `preflight` imprime
+  la receta y sale 1 en vez de arrancar un cluster que rollbackea en silencio.
+  Comando único cuando exista runtime: `scripts/gateway-l7-k3d-repro.sh all`.
 - [x] T7 (memory): recall hecho. Constraints para T6: obs 1410 — paging
   futuro = node-watcher o scrape Envoy `:9964`, NUNCA blackbox VIP probe
   (arquitecturalmente ciega al L7). Precaución: obs 1420 — runner CI con
@@ -87,6 +116,50 @@ operador 2026-11-06. Gap conocido: k3d no tiene Tailscale → inyectar
   (`branch-worktree-naming.md` + `AGENTS.md`); queda como evidencia, no
   re-trabajar.
 
+## Design — Gateway L7 traffic pipeline
+
+Probado: el 503/5s vive por debajo de todo objeto que L1-L4 validan, así que
+ningún gate de manifests lo ve. La pipeline cubre el hueco en tres partes, cada
+una con un costo y una promesa distintos:
+
+| Parte | Pregunta | Corre en | Puede ser gate |
+|---|---|---|---|
+| Inventario estructural (`check-gateway-l7-map.py`) | ¿Cada route cuelga de un listener que existe, apunta a un `service:port` que existe y reclama el hostname una sola vez? | workstation / CI, offline | sí (determinista, sin cluster) |
+| Repro de datapath (`gateway-l7-k3d-repro.sh`) | ¿La lane L7 sobrevive el mark clobber? | k3d disposable-full (lane A) | no: pre-merge manual |
+| Señal de paging (`check-gateway-martians.sh`) | ¿Producción está dropeando replies de Envoy ahora? | workstation cron | no: watcher report-only |
+
+Decisiones que sostienen el diseño:
+
+1. **El veredicto del repro se niega a mentir.** Un 503 se declara "reproducido"
+   solo si (a) el contador de kernel se movió, (b) el trigger estaba puesto y
+   (c) falló lento. Un 4xx rápido, o un 503 con cero martians, es otro bug y se
+   reporta `inconclusive`. Eso está cubierto por test offline (13 casos) porque
+   el cluster no existe en CI.
+2. **La señal de paging es de nodo, nunca un probe blackbox del VIP** (obs 1410,
+   T7). Un probe al VIP no distingue una respuesta L7 de una L4 y por eso la
+   clase entera le es invisible. `in_martian_src` es el único contador que se
+   movió 1:1 en el incidente.
+3. **Delta, no absoluto.** El contador es acumulativo por CPU y puede tener
+   historia (192 martians en esta workstation antes de empezar): se mide delta
+   entre dos lecturas, con el índice de columna tomado del header (en este
+   kernel `in_martian_src` es la columna 8, no la 5) y valores hex parseados.
+4. **Paridad de versión o no vale.** El lane instala el mismo Cilium que el pin
+   vivo (1.20.4); validar otro datapath prueba el datapath equivocado. Costo
+   declarado: el baseline de `cilium connectivity test` (77/79) se midió en
+   1.20.3 y queda sin re-medir en este pin.
+5. **Los fixtures no tocan producción.** Gateway/HTTPRoute/backend/client son
+   propios, en su namespace, y este directorio no está en ninguna Kustomization:
+   Flux nunca los ve.
+
+Presupuesto de review: 3 commits de unidad (`33c9ba13`, `44e7b65a`, `dc290fc7`)
+y ~1591 líneas de proceso nuevas contadas en archivos; el commit más grande, el
+inventario, son 875 líneas (449 del checker incluyen un parser YAML mínimo
+porque PyYAML no es importable acá — riesgo de review: ese parser es el punto
+frágil, no la lógica de diff). Acumulado de la rama: 2530 líneas autoradas en 19
+commits desde `main`. Delivery: **propiedad del operador** (esta sesión tiene
+prohibido push/PR/merge), así que no se aplica estrategia de chain acá: los
+límites de slice son los commits de arriba, en orden.
+
 ## Log
 
 L1: 2026-11-06 — "ok, listos para el 'wt remove'? tenemos un testing infra para testear todos los https del gateway envoy? desde este issue me gustaria mejorar lo mas posible la 'testing infrastrcutre' del homelab, y espeicifcamente usar este worktree para la 'gateway L7 traffic pipeline' sub-rama de esa 'testing ingra' ."
@@ -95,3 +168,4 @@ L3: 2026-11-06 — Operador: P1=A, P2+P3 decisión agente. P2: `docs/guides/` (v
 L4: 2026-11-06 — T2/T3/T7 curación pre-ejecución cerrada en esta sesión (lecturas + rg, sin writes fuera del doc). T5/T6 quedan para sesión fresca como se acordó.
 L5: 2026-11-06 — Sesión fresca autorizada por el operador con instrucción explícita: "T5: write the backends hierarchy reference at docs/guides/ … Record the file path in the feature doc."; "T6: design + implement the Gateway L7 traffic pipeline per lane A: reproduce the 503/5s class in k3d (Cilium 1.20.4 parity; inject net.ipv4.conf.all.src_valid_mark=1 + transparent test sockets, since k3d has no Tailscale)"; "HARD CONSTRAINTS (Engram obs 1410): the paging signal is a node-level watcher or an Envoy :9964 scrape — NEVER a blackbox VIP probe"; "Check CI runner health first (recent :443 flakiness, obs 1420); if unhealthy, report it and continue with local checks only"; "NO push, NO PR, NO merge — the human owns delivery. No secret values, names and refs only. Scope: no changes to live Gateways/routes/backends, no edits under docs/testing/**". El operador además marcó T1-T4 y T7-T8 como DONE (T4 = decisión de lane ya registrada en L3).
 L6: 2026-11-06 — Corpus: doc vivo verificado contra `forgejo/main@799f571b`. Hallazgos nuevos de la sesión fresca: (a) el pin vivo de Cilium es **chart 1.20.4** (`infrastructure/controllers/core/networking/cilium/base/repository-oci.yaml:10`), mientras `.agents/skills/k3d-local-dev/SKILL.md` instruye 1.20.3 — la lane exige paridad con el pin vivo ⇒ T6 fija 1.20.4 y la skill se corrige; (b) `envoyConfig.enabled: false` (`.../cilium/base/helm-release.yaml:279`) y cero `:9964`/ServiceMonitor de Envoy en el repo ⇒ el scrape de Envoy no es una señal disponible hoy, la señal accionable es el watcher de nodo; (c) CI: `:443` responde 200 y el runner vivo toma tareas, pero los últimos runs completados están rojos en TODOS los jobs — incluidos los triviales (Branch name) y los SIGNAL — firma de run que no corrió un check; la API de Forgejo devuelve timestamps `null`, así que la duración no es medible desde acá ⇒ CI declarada NO CONFIABLE para esta lane (detalle en T6).
+L7: 2026-11-06 — Ejecución de T5 y T6 en sesión fresca. **CI declarada NO CONFIABLE para esta lane** (no se apoyó nada en CI): `gt-forgejo doctor` → `:443` HTTP 200 y el runner vivo toma tareas (log `received task ... git clone`), pero los últimos runs completados están rojos en TODOS los jobs, incluidos los triviales (`Branch name (GATE)`) y los SIGNAL, que es la firma de un job que no llegó a correr un check; la API de Forgejo devuelve `created_at`/`started_at`/`completed_at` en `null`, así que la duración no es medible desde acá y la línea exacta del fallo no se pudo leer (`fj-ex` arma la URL con el índice de lista y recibe 404). Consecuencia: todas las verificaciones de esta sesión son locales. **T6e bloqueado por runtime**: el probe de cgroup del skill falla (`/sys/fs/cgroup` no escribible para `aner`), `/run/podman` es 0700 root, y el host es OpenRC sin sesión systemd ⇒ no hay delegación posible sin acción humana privilegiada. `preflight` corre completo y lo reporta con la receta. Lo que sí quedó probado offline: veredicto 13/13, inventario 9/9 + repo real limpio, watcher 11/11, fixtures 6/6 válidos contra schemas vendorizados, shellcheck limpio en 4 scripts. Delivery sin tocar: rama private, sin push, sin PR, sin merge (propiedad del operador).

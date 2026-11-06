@@ -39,11 +39,9 @@ los cambios viven acá.
 
 ## Lane
 
-PENDIENTE — decisión A/B/C del operador (bloquea el diseño):
-A) pre-merge en k3d (lane `disposable-full`, repro 503/5s);
-B) smoke post-merge en vivo (todos los HTTPS); C) proposal primero.
-Gap conocido para A: k3d no tiene Tailscale → inyectar `src_valid_mark=1`
-+ sockets transparentes a mano.
+A) pre-merge en k3d (lane `disposable-full`, repro 503/5s) — decidido por el
+operador 2026-11-06. Gap conocido: k3d no tiene Tailscale → inyectar
+`src_valid_mark=1` + sockets transparentes a mano. B) queda como slice 2.
 
 ## Tasks
 
@@ -54,13 +52,19 @@ Gap conocido para A: k3d no tiene Tailscale → inyectar `src_valid_mark=1`
   route, `backendRefs` (Service real tras cada hostname).
 - [ ] T3 (coord): leer alcance de `feat/testing` (`9c05a52b`) → stack vs sibling.
 - [ ] T4 (lane): cerrar A/B/C con el operador. BLOQUEA T6.
-- [ ] T5 (hierarchy-ref): `backends hierarchy reference.md` — home pendiente
-  (`docs/research/` vs `guides/` vs `conventions/`); no se halló doc "flux
-  orchestration layers" con ese nombre.
+- [ ] T5 (hierarchy-ref): `backends hierarchy reference.md` en `docs/guides/`
+  (decisión agente vs `docs/README.md`: es reference descriptiva, no norma;
+  promoción a `conventions/` solo si un gate la enforcea algún día; sin
+  `docs/<dir>` nuevo — `guides/` ya cubre references). No se halló doc "flux
+  orchestration layers" con ese nombre — citar pendiente del operador.
 - [ ] T6 (pipeline): diseñar + implementar según lane.
 - [ ] T7 (memory): recall Engram (gateway/testing) antes de diseñar.
+- [ ] T8 (skill-gap, este track): regla naming-authority ya aplicada
+  (`branch-worktree-naming.md` + `AGENTS.md`); queda como evidencia, no
+  re-trabajar.
 
 ## Log
 
 L1: 2026-11-06 — "ok, listos para el 'wt remove'? tenemos un testing infra para testear todos los https del gateway envoy? desde este issue me gustaria mejorar lo mas posible la 'testing infrastrcutre' del homelab, y espeicifcamente usar este worktree para la 'gateway L7 traffic pipeline' sub-rama de esa 'testing ingra' ."
 L2: 2026-11-06 — Sesión anterior: acuerdo con split (racionalizar allá, cambios acá), nombre propuesto `test/gateway-l7-pipeline` vs `feat/l7-testing` del operador (sin cerrar), A/B/C abierta. Worktree creado `wt switch --create feat/l7-testing --base forgejo/main` (private, base `799f571b` post-#308). TLS verificado en listeners (Terminate ambos), no en routes — el operador tenía razón.
+L3: 2026-11-06 — Operador: P1=A, P2+P3 decisión agente. P2: `docs/guides/` (ver arriba). P3: se KEEPEA `feat/l7-testing` — renombrar post-creación desyncroniza dir worktrunk (`wt remove` es humano-only, no puedo recrear); el fix real es que el agente proponga el nombre ANTES de crear (skill ya enmendada). Rama sigue private, sin pushear.

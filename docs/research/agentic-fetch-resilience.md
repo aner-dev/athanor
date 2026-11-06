@@ -18,7 +18,7 @@ See `odd/tasks/fetch-resilience.md` Decision D1. SearXNG primary; Degoog fallbac
 
 ### crawl4ai (T2)
 
-Image: `docker.io/unclecode/crawl4ai:latest`. Deployed 2026-11-05 with `--shm-size=1g --network=host -e CRAWL4AI_API_TOKEN=...`. Auth via Bearer static token (AuthGateMiddleware).
+Image pinned by digest: `docker.io/unclecode/crawl4ai@sha256:0b05666882bfb67f45d559a5b827839c54127b74aedd723f8ab338a3571b5fc9` (never `:latest`). Deployed 2026-11-05 with `--shm-size=1g --network=host -e CRAWL4AI_API_TOKEN=...`. Auth via Bearer static token (AuthGateMiddleware).
 
 Evidence (T2):
 - 2-green crawls against `https://example.com` (success:true).
@@ -28,7 +28,7 @@ Evidence (T2):
 
 ### SearXNG (T3)
 
-Image: `docker.io/searxng/searxng:latest`. Config: `use_default_settings: true`, limiter off, json format enabled, google disabled day one. Deployed 2026-11-05 with `--network=host` and settings mount.
+Image pinned by digest: `docker.io/searxng/searxng@sha256:ffad724acd87b8dd312328d18da88ddd42e5c4b1d23231594662620053c13cae` (never `:latest`). Config: `use_default_settings: true`, limiter off, json format enabled, google disabled day one. Deployed 2026-11-05 with `--network=host` and settings mount.
 
 Evidence (T3):
 - `/healthz` → 200.

@@ -16,6 +16,9 @@
 # (retry loop) instead of sampling ss before curl connects.
 set -u
 
+# Pod IP is resolved live (pod churns across reboots); doas strips the
+# environment so callers cannot inject it. Fallback is the incident-day IP.
+POD_IP="${POD_IP:-$(kubectl get pod -n forgejo -l app=forgejo -o jsonpath='{.items[0].status.podIP}' 2>/dev/null)}"
 POD_IP="${POD_IP:-10.42.253.29}"
 PRE_PREFIX="GWDIAG-PRE: "
 POST_PREFIX="GWDIAG-POST: "

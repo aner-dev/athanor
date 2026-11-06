@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#1a1218">
+<title>Provisional design system — starter</title>
+<style>
+:root {
+  color-scheme: dark;
+  --st-base: #1a1218;
+  --st-surface0: #20161e;
+  --st-surface1: #241822;
+  --st-overlay0: #342230;
+  --herdr-text: #f6eff3;
+  --muted: #a78e9b;
+  --muted-dim: #76616b;
+  --gentlepi-logo-fresh: #ff8ace;
+  --herdr-accent: #f095c8;
+  --ember: #e8a33d;
+  --parchment: #f3ecdd;
+  --umber: #4a3418;
+  --bronze: #8a6a2f;
+  --flame: #b3551e;
+  --gold: #f5d67f;
+  --near-black: #14100b;
+  --font-mono: "IosevkaTerm NF", "JetBrains Mono", ui-monospace, monospace;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--st-base);
+  color: var(--herdr-text);
+  font-family: var(--font-mono);
+  font-size: 1rem;
+  line-height: 1.6;
+  max-width: 65ch;
+  margin-inline: auto;
+  padding: 1rem 1.5rem 4rem;
+}
+a { color: var(--herdr-accent); }
+a:hover { text-decoration-thickness: 2px; }
+:focus-visible { outline: 2px solid var(--gentlepi-logo-fresh); outline-offset: 2px; }
+.skip { display: inline-block; margin-bottom: 1rem; }
+.site-nav {
+  display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; align-items: baseline;
+  border: 1px solid var(--st-overlay0); border-radius: 8px;
+  background: var(--st-surface0); padding: 0.5rem 1rem; margin: 1rem 0 2.5rem;
+}
+.site-nav .brand { color: var(--gold); font-weight: 700; margin-right: auto; }
+.site-nav a[aria-current="page"] {
+  color: var(--gentlepi-logo-fresh); text-decoration: underline;
+  text-decoration-thickness: 2px; text-underline-offset: 4px;
+}
+.badge {
+  display: inline-block; font-size: 0.8125rem; border-radius: 4px;
+  padding: 0.25rem 0.5rem; border: 1px solid var(--st-overlay0);
+  background: var(--st-surface1); color: var(--gold);
+}
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr)); gap: 1rem; }
+.swatch { border: 1px solid var(--st-overlay0); border-radius: 8px; overflow: hidden; }
+.swatch .chip { padding: 1.5rem 1rem; font-weight: 700; }
+.swatch .meta { padding: 0.5rem 1rem 1rem; background: var(--st-surface0); }
+.swatch .meta small { display: block; color: var(--muted); }
+section { margin-bottom: 2.5rem; }
+h1 { font-size: 2.25rem; line-height: 1.2; margin: 1.5rem 0 1rem; }
+h2 { font-size: 1.625rem; line-height: 1.2; margin: 2.5rem 0 1rem; border-bottom: 1px solid var(--st-overlay0); padding-bottom: 0.5rem; }
+h3 { font-size: 1.25rem; line-height: 1.2; }
+.muted { color: var(--muted); }
+.dim { color: var(--muted); }
+code, pre { font-family: var(--font-mono); }
+code.inline { background: var(--st-surface1); color: var(--gentlepi-logo-fresh); padding: 0.1rem 0.35rem; border-radius: 4px; }
+pre.block {
+  background: var(--st-surface1); color: var(--herdr-text);
+  border: 1px solid var(--st-overlay0); border-radius: 8px;
+  padding: 1rem; overflow-x: auto;
+}
+pre.block .r { color: var(--gentlepi-logo-fresh); }
+.nest { border-radius: 8px; border: 1px solid var(--st-overlay0); padding: 1rem; }
+.nest .l0 { background: var(--st-base); }
+.nest .l1 { background: var(--st-surface0); }
+.nest .l2 { background: var(--st-surface1); }
+.nest .l3 { background: var(--st-overlay0); color: var(--herdr-text); }
+.nest div { border-radius: 8px; border: 1px solid var(--st-overlay0); padding: 1rem; margin: 0.5rem 0; }
+.scale-row { display: flex; align-items: baseline; gap: 1rem; border-bottom: 1px solid var(--st-overlay0); padding: 0.5rem 0; }
+.bars div { background: var(--st-surface1); border: 1px solid var(--st-overlay0); border-radius: 4px; color: var(--muted); padding: 0.25rem 0.5rem; margin-bottom: 0.5rem; }
+footer.page { border: 1px solid var(--st-overlay0); border-radius: 8px; background: var(--st-surface0); padding: 1rem; color: var(--muted); }
+footer.page a { color: var(--herdr-accent); }
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header>
+<nav class="site-nav" aria-label="Primary">
+<span class="brand">Aner — portfolio</span>
+<a href="/" aria-current="page">home</a>
+<a href="/cv">cv</a>
+<a href="/architecture">architecture</a>
+<a href="/decisions">decisions</a>
+<a href="/incidents">incidents</a>
+<a href="/projects">projects</a>
+<a href="/status">status</a>
+<a href="/writing">writing</a>
+<a href="/about">about</a>
+<a href="/colophon">colophon</a>
+</nav>
+</header>
+<main id="main">
+<h1>Provisional starter design system</h1>
+<p>Status provisional, 2026-11-06, owners T9. Seeded only from two sources; every invented value carries a <span class="badge">provisional — T9 owns ratification</span> badge.</p>
+
+<section aria-labelledby="sourced">
+<h2 id="sourced">Sourced colour tokens</h2>
+<div class="grid">
+<div class="swatch"><div class="chip" style="background:#1a1218;color:#f6eff3">base</div><div class="meta">--st-base · #1a1218<small>Source A — fetched raw 2026-11-06</small></div></div>
+<div class="swatch"><div class="chip" style="background:#20161e;color:#f6eff3">surface0</div><div class="meta">--st-surface0 · #20161e<small>Source A — fetched raw 2026-11-06</small></div></div>
+<div class="swatch"><div class="chip" style="background:#241822;color:#f6eff3">surface1</div><div class="meta">--st-surface1 · #241822<small>Source A — fetched raw 2026-11-06</small></div></div>
+<div class="swatch"><div class="chip" style="background:#342230;color:#f6eff3">overlay0</div><div class="meta">--st-overlay0 · #342230<small>Source A — fetched raw 2026-11-06</small></div></div>
+<div class="swatch"><div class="chip" style="background:#f6eff3;color:#1a1218">text</div><div class="meta">--herdr-text · #f6eff3<small>Source A — fetched raw 2026-11-06</small></div></div>
+<div class="swatch"><div class="chip" style="background:#1a1218;color:#a78e9b">muted</div><div class="meta">muted · #a78e9b<small>Source A — fetched raw 2026-11-06</small></div></div>
+<div class="swatch"><div class="chip" style="background:#1a1218;color:#76616b">muted-dim</div><div class="meta">muted-dim · #76616b<small>Source A — fetched raw 2026-11-06</small></div></div>
+<div class="swatch"><div class="chip" style="background:#ff8ace;color:#1a1218">rose</div><div class="meta">--gentlepi-logo-fresh · #ff8ace<small>Source A — fetched raw 2026-11-06</small></div></div>
+<div class="swatch"><div class="chip" style="background:#f095c8;color:#1a1218">accent</div><div class="meta">--herdr-accent · #f095c8<small>Source A — fetched raw 2026-11-06</small></div></div>
+<div class="swatch"><div class="chip" style="background:#e8a33d;color:#14100b">ember</div><div class="meta">ember · #e8a33d<small>Source B — visual-identity palette</small></div></div>
+<div class="swatch"><div class="chip" style="background:#f3ecdd;color:#14100b">parchment</div><div class="meta">parchment · #f3ecdd<small>Source B — visual-identity palette</small></div></div>
+<div class="swatch"><div class="chip" style="background:#4a3418;color:#f6eff3">umber</div><div class="meta">umber · #4a3418<small>Source B — visual-identity palette</small></div></div>
+<div class="swatch"><div class="chip" style="background:#8a6a2f;color:#f6eff3">bronze</div><div class="meta">bronze · #8a6a2f<small>Source B — visual-identity palette</small></div></div>
+<div class="swatch"><div class="chip" style="background:#b3551e;color:#f6eff3">flame</div><div class="meta">flame · #b3551e<small>Source B — visual-identity palette</small></div></div>
+<div class="swatch"><div class="chip" style="background:#f5d67f;color:#14100b">gold</div><div class="meta">wordmark gold · #f5d67f<small>Source B — visual-identity palette</small></div></div>
+<div class="swatch"><div class="chip" style="background:#14100b;color:#f5d67f">near-black</div><div class="meta">near-black · #14100b<small>Source B — visual-identity palette</small></div></div>
+</div>
+<p class="muted">Tagline (Source B): steady heat · sealed vessel.</p>
+</section>
+
+<section aria-labelledby="type">
+<h2 id="type">Mono type scale <span class="badge">provisional — T9 owns ratification</span></h2>
+<div class="scale-row"><span style="font-size:2.25rem">Aa</span><span>h1 · 2.25rem — Incident review: gateway 503 at 03:12</span></div>
+<div class="scale-row"><span style="font-size:1.625rem">Aa</span><span>h2 · 1.625rem — Architecture notes for the status page</span></div>
+<div class="scale-row"><span style="font-size:1.25rem">Aa</span><span>h3 · 1.25rem — Decisions carry their context with them</span></div>
+<div class="scale-row"><span style="font-size:1rem">Aa</span><span>body · 1rem/1.6 — The deploy finished in eleven minutes with no drift.</span></div>
+<div class="scale-row"><span style="font-size:0.8125rem">Aa</span><span>small · 0.8125rem — Colophon: set in a monospace stack, rendered static.</span></div>
+</section>
+
+<section aria-labelledby="space">
+<h2 id="space">Spacing and radius <span class="badge">provisional — T9 owns ratification</span></h2>
+<div class="bars">
+<div style="max-width:2rem">0.25</div>
+<div style="max-width:4rem">0.50</div>
+<div style="max-width:8rem">1.00</div>
+<div style="max-width:12rem">1.50</div>
+<div style="max-width:20rem">2.50</div>
+<div style="max-width:28rem">4.00</div>
+</div>
+<p>Radius: <span style="border:1px solid #342230;border-radius:4px;padding:0.1rem 0.4rem">4px</span> <span style="border:1px solid #342230;border-radius:8px;padding:0.1rem 0.4rem">8px</span> <span style="border:1px solid #342230;border-radius:12px;padding:0.1rem 0.4rem">12px</span></p>
+</section>
+
+<section aria-labelledby="surface">
+<h2 id="surface">Surface hierarchy</h2>
+<div class="nest"><div class="l0">base #1a1218 — page ground
+<div class="l1">surface0 #20161e — cards, nav, footer
+<div class="l2">surface1 #241822 — code blocks, raised wells
+<div class="l3">overlay0 #342230 — borders, hover wash, deepest layer</div>
+</div></div></div>
+</div>
+</section>
+
+<section aria-labelledby="comp">
+<h2 id="comp">Core component rules</h2>
+<h3>Body text and headings</h3>
+<p>Body text at 1rem with 1.6 line height. The CV page lists three roles, newest first, each with one measurable outcome. <span class="muted">Muted note: last deploy verified with a clean build.</span></p>
+<h3>Link and inline code</h3>
+<p>Read the <a href="/decisions">decision log</a> before changing the build, then run <code class="inline">zola build</code> from the site root.</p>
+<h3>Code block</h3>
+<pre class="block"><code><span class="r">$</span> zola build
+Building site...
+Checking 10 routes: /cv /projects /status — done</code></pre>
+<h3>Provisional badge</h3>
+<p>Unratified tokens are labelled inline: <span class="badge">provisional — T9 owns ratification</span></p>
+</section>
+</main>
+<footer class="page">
+<p>steady heat · sealed vessel — <a href="/about">about</a> · <a href="/colophon">colophon</a> · <a href="/status">status</a></p>
+<p>Provisional starter, 2026-11-06, owners T9. Surface rules provisional.</p>
+</footer>
+</body>
+</html>

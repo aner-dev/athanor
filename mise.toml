@@ -130,6 +130,10 @@ run = "kubectl -n flux-system logs -f deployment/kustomize-controller --tail=50 
 description = "Report cilium/cilium#49297 state + local Cilium version (revert stays human)"
 run = "./scripts/check-upstream-49297.sh"
 
+[tasks."check:gateway-martians"]
+description = "Report Gateway L7 martian-drop state (trigger + in_martian_src delta; report-only)"
+run = "./scripts/check-gateway-martians.sh"
+
 # ------------------------------------------------------------------------------
 # OpenTofu Task Cookbook (Explicit Sub-Tasks)
 # ------------------------------------------------------------------------------

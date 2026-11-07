@@ -1,0 +1,24 @@
+# Quadlet unit for SearXNG (L3 private metasearch).
+# Install: copy to ~/.config/containers/systemd/ then
+#   systemctl --user daemon-reload && systemctl --user enable --now searxng.service
+# Settings: host config mounted read-only; its secret_key must be replaced from
+# the operator's secret store before first start (see searxng.settings.yml template).
+
+[Unit]
+Description=SearXNG (L3 private metasearch, fetch-strategy)
+After=network-online.target
+Wants=network-online.target
+
+[Container]
+Image=docker.io/searxng/searxng@sha256:ffad724acd87b8dd312328d18da88ddd42e5c4b1d23231594662620053c13cae
+ContainerName=searxng
+Network=host
+Memory=2g
+Volume=%h/.config/searxng/settings.yml:/etc/searxng/settings.yml:ro,Z
+
+[Service]
+Restart=on-failure
+TimeoutStartSec=120
+
+[Install]
+WantedBy=default.target

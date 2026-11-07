@@ -47,6 +47,27 @@ by design. Consequences:
 One topic per source, namespaced: `homelab-upstream-*`, `homelab-certs-*`,
 and so on. Unpredictable names; auth where the server supports it.
 
+### Topic rotation (human ritual)
+
+Minting and subscribing are human hands, never agent output: the topic is a
+capability from birth, so it must never travel through chat, tickets, or
+commits. The handoff file is runtime data under XDG state, namespaced per
+job, with a `.new` suffix meaning "minted, not yet subscribed":
+
+```sh
+openssl rand -hex 16 > ~/.local/state/<job>.topic.new   # e.g. cilium-pre-mangle-guard.topic.new
+chmod 600 ~/.local/state/<job>.topic.new
+```
+
+Then, in order: one `cat` with human eyes → type into the reader (ntfy
+app "add a topic") → install into `/etc/<job>.env` with stdout silenced
+(`... | sudo tee /etc/<job>.env >/dev/null`, never bare `tee`) → verify by
+effect (a real transition, e.g. remove+converge, observed on the reader
+itself) → `rm` the handoff file. The `.new` file must never be committed
+(state dir, not repo), never pasted, and never reused: one rotation, one
+file, one deletion. A generic name (`ntfy-topic.new`) collides at two jobs;
+the `<job>.topic.new` form is the convention.
+
 ## Scheduling
 
 Workstation cron against the long-lived checkout, never a worktree and never

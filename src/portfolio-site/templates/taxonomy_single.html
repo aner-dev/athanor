@@ -1,9 +1,11 @@
 {% extends "base.html" %}
 {% block content %}
-<h1>Tag: {{ taxonomy.name }}</h1>
-<ul>
+<div class="taxonomy-single">
+<h1 class="taxonomy-title">Tag: {{ taxonomy.name }}</h1>
+<ul class="taxonomy-terms">
   {% for post in term.pages %}
-  <li><a href="{{ post.permalink | safe }}">{{ post.title }}</a></li>
+  <li class="taxonomy-item"><a class="taxonomy-link" href="{{ post.permalink | safe }}">{{ post.title }}</a></li>
   {% endfor %}
 </ul>
+</div>
 {% endblock content %}

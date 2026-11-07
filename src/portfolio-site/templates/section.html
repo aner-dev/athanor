@@ -1,20 +1,24 @@
 {% extends "base.html" %}
 {% block content %}
-<h1>{{ section.title }}</h1>
+<div class="section-list">
+<h1 class="section-title">{{ section.title }}</h1>
+<div class="section-content">
 {{ section.content | safe }}
+</div>
 {% if section.pages %}
-<ul>
+<ul class="section-pages">
   {% for sub in section.pages %}
-  <li><a href="{{ sub.permalink | safe }}">{{ sub.title }}</a></li>
+  <li class="section-item"><a class="section-link" href="{{ sub.permalink | safe }}">{{ sub.title }}</a></li>
   {% endfor %}
 </ul>
 {% endif %}
 {% if section.subsections %}
-<ul>
+<ul class="section-subsections">
   {% for path in section.subsections %}
   {% set sub = get_section(path=path) %}
-  <li><a href="{{ sub.permalink | safe }}">{{ sub.title }}</a></li>
+  <li class="section-item"><a class="section-link" href="{{ sub.permalink | safe }}">{{ sub.title }}</a></li>
   {% endfor %}
 </ul>
 {% endif %}
+</div>
 {% endblock content %}

@@ -84,6 +84,12 @@ owns the handoff format.
    (tokens, topic URLs, passwords) go into a file the human writes with a
    short command that never echoes them; the pasted commands only
    reference the file.
+9. **Silence writers that echo: `tee` prints what it writes.**
+   `... | sudo tee /etc/<file>` without `>/dev/null` prints the secret
+   to stdout — the same live topic leaked a second time, after rule 8
+   was already written, on 2026-11-06. Root-file writes go
+   `... | sudo tee /etc/<file> >/dev/null`, and the verify-after is
+   shape-only (`stat -c '%a %U'`, byte count, `http_code`), never the value.
 
 ## References
 

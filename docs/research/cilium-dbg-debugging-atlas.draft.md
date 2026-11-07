@@ -302,3 +302,24 @@ cambio en vivo.
 falló — el `$?` del pipe es el de `tail`. Es la trampa #2 aplicada a la
 herramienta que usamos para todo: **cuando el objetivo es el exit code, nunca
 pipear a `tail`**; redirigir a archivo y leer, o usar `PIPESTATUS`.
+
+### 4.2 Lane rootful de podman para k3d (operativo, 2026-11-07)
+
+El lane k3d **no** corre sobre el socket rootless del usuario: falla por cgroups.
+El repo ya trae un servicio dedicado, `/etc/init.d/podman-rootful-k3d`, que
+levanta un API rootful efímero:
+
+```
+command="/usr/bin/podman system service --time 0 unix:///run/podman-rootful/podman.sock"
+start_pre:  /run/podman-rootful root:aner 0750
+start_post: chown root:aner + chmod 0770 del socket
+```
+
+- Arranque (humano, root): `doas rc-service podman-rootful-k3d start` — idempotente,
+  si ya estaba levantado no hace nada.
+- Uso desde el agente: `export DOCKER_HOST=unix:///run/podman-rootful/podman.sock`.
+- Verificación de que es el daemon correcto:
+  `podman --remote --url unix:///run/podman-rootful/podman.sock info --format 'rootless={{.Host.Security.Rootless}}'`
+  → debe imprimir `rootless=false`.
+- El socket rootless del usuario (`/run/user/1000/podman/podman.sock`) sigue siendo
+  el que consume el **runner de CI**; no son intercambiables.

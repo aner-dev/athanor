@@ -22,3 +22,4 @@ Single-node Kubernetes homelab (`athanor`), fully GitOps-managed. Two doors.
 - [conventions/](conventions/) — naming, labels, file structure, tooling standards.
 - [guides/](guides/) — runbooks, references, proposals + guided tour.
 - [til/](til/) — dated learnings + contract + index.
+- [research/](research/) — deep-dives + postmortems + [index](research/INDEX.md).

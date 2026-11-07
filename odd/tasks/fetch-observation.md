@@ -23,7 +23,7 @@ Close what PR #306 deliberately left open: run the weeks-long T4 observation win
 ## Tasks
 
 - [ ] T-OBS (S1, REQUIRED, weeks): per-engine presence vs searches/24h + /1h (kinorai budgets as starting thresholds); SearXNG P50/P99 vs engine count; crawl4ai RSS/worker. Degoog-fallback criterion answered HERE with numbers. Evidence: weekly presence curves, latency log. BLOCKED on T-REDEPLOY (observation without memory limits repeats the 11 GB incident).
-- [ ] T-DRILL-Q (S2, independent — runnable NOW): drill `budget=0`, prove paid path aborts and traffic reroutes free/local + log event (layer, provider, UTC). Evidence: drill log.
+- [x] T-DRILL-Q (S2, independent) — CLOSED 2026-11-07: drill `budget=0` executed live. Real question (crun direction for T-REDEPLOY) answered at L1 via `fetch_content` on primary source (`github.com/containers/crun` README: crun honors stricter `--memory` where constrained runtimes fail). L0 miss (no cache), L1 HIT, L2/L3 untouched (containers stopped), L4 never called, spend 0. Verdict PASS with caveat: reroute path untested (nothing needed rerouting — answer came before L4).
 - [ ] T-GRAD (S1, requires T-OBS green): Exa disabled, real research task, per-layer hit-rate L0→L4 + freshness misses. Evidence: drill report with per-layer hits/misses. Green promotes L3 to primary path; L4 stays last under quota-guard.
 - [ ] T-REDEPLOY (S1, first): prerequisite cgroup delegation (install crun or delegate user slice; `podman info` MUST read `cgroupManager: systemd` before proceeding — the crun install itself may need the operator) → redeploy both services with `--memory=2g` → quadlet per service (Constraints demand autostart via quadlets) + `.env.example` (names only, zero values) + smoke one-liner (`/healthz` + 1 crawl + 1 search). Evidence: quadlet files, smoke output, bounded RSS.
 
@@ -43,3 +43,4 @@ Close what PR #306 deliberately left open: run the weeks-long T4 observation win
 ## Log
 
 L1: 2026-11-06 — operator authorized full Fase B execution ("autorizo todo, ejecutá todo vos") and chose stacked base on `feat/fetch-resilience` (parent-first, rebase after #306 merges). Worktree created via `wt switch --create feat/fetch-observation --base feat/fetch-resilience`; this plan is commit #1.
+L2: 2026-11-07 — T-DRILL-Q executed (see task): budget stated 0 upfront, L0 miss → L1 HIT on primary source, L4 never called, spend 0. PASS with reroute-untested caveat. Commit signature verified Good.

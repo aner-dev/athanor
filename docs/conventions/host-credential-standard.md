@@ -144,14 +144,16 @@ docs or a review: a human who wants a hard stop removes the capability.
 | Record (API path) | Properties | Consumer |
 |---|---|---|
 | `secret/data/host/agent/gh` | `github_human_token`, `github_issue_filer_token`, `github_notifications_token`, `github_app_private_key`, `github_app_id`, `github_app_installation_id` | `scripts/gh-harness.sh` (runbook: `docs/guides/github-credentials-runbook.md`) |
-| `secret/data/host/agent/gt` | `forgejo_admin_token` (the `gt` CLI credential for account `forgejo_admin`), `forgejo_registry_token` (the registry PAT `podman login` uses) | `scripts/gt-harness.sh`, `mise run podman:login` |
+| `secret/data/host/agent/gt` | `forgejo_admin_token` (the `gt` CLI credential for account `forgejo_admin`; UI-issued with the 7-scope bootstrap set: the manifest ceiling six plus `write:admin`, which the `/admin` token routes require), `forgejo_registry_token` (the registry PAT `podman login` uses) | `scripts/gt-harness.sh`, `mise run podman:login` |
 
-The canonical read, verified by request-path probe (OpenBao 2.7.1: `-mount`
-selects the mounts lookup only, the key is used verbatim as the API path, so
-the `data/` segment is explicit):
+The `write:admin` on the stored credential is a human-issued exception, not a ceiling line: it is never minteable (the wrapper refuses the admin group structurally for every `--scope`), and it is strictly more powerful than anything the wrapper can create — the safe direction. Rationale and API evidence: lifecycle doc admin-route section, ADR-111 D3.
+
+The canonical read, verified live 2026-11-06 against CLI 2.7.1 / server 2.6.2
+(`bao kv get` preflights `sys/internal/ui/mounts` even with `-mount=` and
+even as root, so it never reads; `bao read` is a direct GET):
 
 ```sh
-bao kv get -format=json -mount=secret secret/data/host/agent/gt \
+bao read -format=json secret/data/host/agent/gt \
   | jq -r '.data.data | keys[]'          # property NAMES only, never values
 ```
 
@@ -171,8 +173,10 @@ mise run host:mint -- status             # ceilings, vault gate, granted ⊆ cei
 
 A successful API call **is** the proof the credential worked. Two measured
 traps: an empty read is not a measurement (`sha256` of empty input is
-`e3b0c44298fc1c14`), and a `403` on `sys/internal/ui/mounts` means the path
-lacks its `secret/` mount rather than "no credential".
+`e3b0c44298fc1c14`), and a `403` on `sys/internal/ui/mounts` from `bao kv`
+commands is the CLI's mounts preflight (CLI ≥2.7.1 sends it even with `-mount=`
+and even as root — use `bao read` for a direct GET), not proof of a missing
+credential.
 
 **Pop-up accounting is the acceptance test.** One prompt at most for
 `bao:auth`, zero for every command that runs while that export lives, and zero

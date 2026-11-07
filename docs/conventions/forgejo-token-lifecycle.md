@@ -97,7 +97,16 @@ DELETE /api/v1/admin/users/{username}/tokens/{id} revoke by id
 Admin-token-authenticated and explicitly **not** requiring Basic auth
 (`routers/api/v1/admin/user_token.go` and its route registration in
 `routers/api/v1/api.go`, verified at tag `v17.0.1`). No password, no UI, no
-cluster write. The older claim in this file — "with a token alone, the agent
+cluster write. The whole `/admin` group additionally requires the **Admin
+scope category** on the calling token (`tokenRequiresScopes(Admin)` in the
+same file) at Write level for POST/DELETE (`requiredScopeLevel`).
+Consequence, measured live 2026-11-06: the stored bootstrap credential must
+carry `write:admin` — a site-admin account alone answers 403. That scope is
+human-issued only (UI, once): it is never minteable — the structural refusal
+of the admin group covers every `--scope` the wrapper accepts — and the
+seven-scope bootstrap set is `read:user read:repository read:issue
+read:package write:repository write:issue write:admin` (§6 of the host
+credential standard). The older claim in this file — "with a token alone, the agent
 **cannot** mint" — was true of `POST /users/:name/tokens` (which does require
 the user's password, `codeberg.org/forgejo/forgejo/pulls/9070`) and false of
 the admin route; it is corrected here because a stale prohibition sends agents

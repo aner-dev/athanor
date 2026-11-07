@@ -370,6 +370,15 @@ case_err_has "status names the drifting account" "holds scopes outside the ceili
 HOST_MINT_MANIFEST="$REAL_MANIFEST" "$MINT" status > "$SB/out" 2> "$SB/err" || true
 if [ -s "$FAKE_CURL_LOG" ]; then fail "status never calls the API" "curl was invoked"; else pass "status never calls the API"; fi
 
+# M19 — a ceiling without a measurement is named, not dropped (S9).
+HOST_MINT_MANIFEST="$REAL_MANIFEST" "$MINT" status > "$SB/out" 2> "$SB/err" || true
+OUT="$(cat "$SB/out")"
+if printf '%s' "$OUT" | grep -q 'renovate-bot.*drift unknown'; then
+  pass "status names a ceiling without a measurement"
+else
+  fail "status names a ceiling without a measurement" "got: $(printf '%s' "$OUT" | grep -i renovate)"
+fi
+
 # ============================================================ host-seed ======
 unset FAKE_BAO_MODE
 SEED_VAULT="$SB/seed-record.json"

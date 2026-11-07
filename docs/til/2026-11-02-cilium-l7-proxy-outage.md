@@ -40,3 +40,7 @@ Esto devuelve pod Ready/endpoints/SSH/runner de forma durable. **No** arregla el
 - `kubectl -n kube-system exec <agent> -- cilium-dbg bpf ct list global | grep ProxyRedirect` → `TxFlagsSeen=0x00`.
 - `kubectl -n kube-system exec <agent> -- cilium-dbg envoy admin clusters | grep cx_connect_fail` → `ingress-cluster` alto.
 - `curl -sk https://<svc>.athanor.local/` → 503 en todos; `wget` a ClusterIP desde pod permitido → 200.
+
+## Seguimiento 2026-11-07
+
+La misma pata rota frenó después a CI (fetch del daemon, timeout 133s) y se rodeó sin tocar el datapath (LANE-C: ambos knobs al IP literal del ClusterIP, run 594 13/13). Detalle en `odd/tasks/gateway-envoy-repair.md` L43 y TIL `docs/til/2026-11-07-ci-fetch-via-clusterip-lane-c.md`.

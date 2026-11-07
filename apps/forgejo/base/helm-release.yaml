@@ -90,6 +90,17 @@ spec:
       http:
         type: ClusterIP
         port: 3000
+        # WORKAROUND (gateway-envoy-repair LANE-C, cilium upstream
+        # cilium/cilium#49784): pin the ClusterIP so the LANE-C knobs
+        # (server DEFAULT_ACTIONS_URL + runner --url, both set to the
+        # http://<this-IP>:3000 literal because the runner only sends its
+        # token on string equality) survive Service recreations. Without
+        # the pin, a recreate assigns a new ClusterIP and CI silently
+        # breaks the same way (daemon fetch timeout). REVERT (remove this
+        # line) when the Envoy leg is fixed and both knobs return to
+        # https://forgejo.athanor.local/ (see odd/tasks/gateway-envoy-repair.md
+        # L43 + docs/til/2026-11-07-ci-fetch-via-clusterip-lane-c.md).
+        clusterIP: 10.43.122.247
         labels:
           # chart 17.3.2 sets app.kubernetes.io/component natively (http);
           # duplicating the key here breaks Flux strict decode at post-render.
@@ -325,12 +336,25 @@ spec:
           # docs/guides/ci-runner-images.md. Changing this pointer cannot break
           # anything that works today: every short-form `uses:` on this instance
           # is already dead.
-          # The URL is the internal-zone name, NOT the ClusterIP Service FQDN:
-          # job containers run on the host podman outside cluster DNS and cannot
-          # resolve `*.svc.cluster.local` (measured 2026-10-21, NXDOMAIN), while
-          # the internal zone answers. Same reasoning as the runner `--url`
-          # (odd/tasks/ci-checkout-declarative.md, T6/L12).
-          DEFAULT_ACTIONS_URL: "https://forgejo.athanor.local"
+          # The URL is the ClusterIP IP literal, NOT the internal-zone name
+          # and NOT the Service FQDN (LANE-C, gateway-envoy-repair): the
+          # daemon fetches `uses:` from here out of a POD (cluster DNS OK,
+          # pod->ClusterIP:3000 = 200/9ms measured 2026-11-07), but the SAME
+          # string is compared verbatim against the runner's `--url` for the
+          # same-instance token gate (`actionHostedOnSameInstanceAsWorkflow`,
+          # forgejo/runner v13.2.0: token is sent ONLY on string equality, and
+          # the auth header is scoped to this URL, so a mismatch silently
+          # de-auths the fetch -> 401). Job containers run on host podman
+          # outside cluster DNS (Blocky NXDOMAIN for *.svc.cluster.local,
+          # re-measured 2026-11-07; host->10.43.122.247:3000 = 200/1ms, no
+          # DNS needed). The IP literal is the only form that satisfies the
+          # pod leg, the host leg, and the string-equality gate at once.
+          # COUPLING: re-pin if forgejo-forgejo-http is ever recreated with a
+          # new ClusterIP (same class as the Blocky DNS pin in the runner
+          # values; follow-up: freeze via spec.clusterIP). REVERT to
+          # "https://forgejo.athanor.local" when the Envoy leg in
+          # odd/tasks/gateway-envoy-repair.md is fixed.
+          DEFAULT_ACTIONS_URL: "http://10.43.122.247:3000"
           ARTIFACT_RETENTION_DAYS: "30"
           LOG_RETENTION_DAYS: "90"
           LOG_COMPRESSION: "zstd"

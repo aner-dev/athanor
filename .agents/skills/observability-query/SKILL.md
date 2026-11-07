@@ -14,9 +14,10 @@ upstream [`VictoriaMetrics/skills`](https://github.com/VictoriaMetrics/skills)
 query plugin (`victoriametrics-query`, `victorialogs-query`,
 `victoriatraces-query`, `alertmanager-query` + `api-reference.md`
 pattern; Apache-2.0): the **shape** (env-var base URLs, curl-config-file
-auth, per-backend skill-to-API mapping, never cross APIs) is upstream's;
+auth with `curl -q`, per-backend skill-to-API mapping) is upstream's;
 the **endpoints, auth refs, and CNP lanes** are house-authored in
-`references/endpoints.md`. MCP is 0-active here — every check is curl.
+`references/endpoints.md` (house rule below stays stricter than upstream:
+upstream documents an AM-down fallback to the metrics API). MCP is 0-active here — every check is curl.
 
 ## Activation Contract
 
@@ -34,9 +35,10 @@ is firing, or back an `observability-audit` cell with by-effect evidence.
   unset (upstream default `/dev/null`); remote/gateway access uses the
   house secret ref named in `references/endpoints.md` (name only).
 - Base URLs via env vars (`$VM_METRICS_URL`, `$VM_LOGS_URL`,
-  `$VM_TRACES_URL`, `$VM_ALERTMANAGER_URL`). Never cross APIs between
-  backends (metrics→`$VM_METRICS_URL` only, logs→`$VM_LOGS_URL` only,
-  traces→`$VM_TRACES_URL` only, alerts→`$VM_ALERTMANAGER_URL` only).
+  `$VM_TRACES_URL`, `$VM_ALERTMANAGER_URL`). House rule: one backend per
+  env var, with the two named exceptions in `references/api-reference.md`:
+  vmalert rules via the metrics path, and the upstream AM-down fallback
+  (metrics `/api/v1/alerts`).
 - Endpoints in `references/endpoints.md` carry a status
   (`proven-live` + date, or `manifest-only`). If `manifest-only`, run
   the query but report the result as `UNPROVEN-ENDPOINT` alongside —
@@ -51,7 +53,7 @@ is firing, or back an `observability-audit` cell with by-effect evidence.
    load its env var + endpoint row from `references/endpoints.md`.
 2. Build the curl from `references/api-reference.md` (instant/range,
    LogsQL select, Jaeger trace search, AM alerts list) with
-   `--config "$VM_CURL_CONFIG"` (or `/dev/null` local).
+   `curl -q --config "$VM_CURL_CONFIG"` (or `/dev/null` local).
 3. Run, capture HTTP status + trimmed body; on empty, run the
    discovery variant first (labels/fields/services) to separate "no
    data" from "wrong filter".
@@ -72,9 +74,11 @@ count, sample (≤5 lines/series), and endpoint status
 
 ## Attribution
 
-Query shape, env-var + curl-config auth pattern, and skill-to-API
-mapping adapted from `VictoriaMetrics/skills` (Apache-2.0):
+Query shape, env-var + `curl -q` curl-config auth pattern, and skill-to-API
+mapping adapted (modified/condensed) from `VictoriaMetrics/skills` (Apache-2.0,
+https://github.com/VictoriaMetrics/skills, snapshot 2026-11; no NOTICE to retain):
 `plugins/query/skills/victoriametrics-query`,
 `victorialogs-query`, `victoriatraces-query`, `alertmanager-query`,
 and their `references/api-reference.md`. House endpoints, auth refs,
-CNP lanes, and all examples are original to this repo.
+CNP lanes, Tempo subset, `manifest-only`/`proven-live` gate, no-silences gate,
+and all examples are original to this repo.

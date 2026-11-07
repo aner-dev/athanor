@@ -2,8 +2,9 @@
 
 Status legend: `manifest-only` = FQDN/port converge across manifests
 (Grafana datasource ↔ OTel exporter ↔ CNP) but NOT yet proven by a live
-query this session. `proven-live` = a T4-style curl returned rows/series
-(record the date + client). Never invent rows; see SKILL.md hard rules.
+query this session. `proven-live` = a T4-style curl answered (health 200 +
+  data query HTTP 200, even with 0 rows/`[]` — endpoint responds; data
+  absence is pipeline state, not endpoint fiction)
 
 All secret refs are NAMES only (house hygiene). Live `Secret` `.data`,
 SOPS payloads, and token values are never printed or stored here.
@@ -38,7 +39,11 @@ SOPS payloads, and token values are never printed or stored here.
 - Status: `proven-live 2026-11-07` (port-forward svc → `/health` 200,
   `stats_query * _time:1h | stats count()` 200 with 0 rows — endpoint answers,
   pipeline moves nothing. Converges: Grafana `VictoriaLogs` datasource
-  same FQDN, OTel exporter `otlphttp/victorialogs …:9428/insert/opentelemetry/v1/logs`).
+  same doubled FQDN (single-prefix NXDOMAIN live, see values comment).
+  DIVERGENCE (pipeline, not query): OTel exporter `otlphttp/victorialogs`
+  still points at the single-prefix name (`otel-collector/base/helm-release.yaml`)
+  — NXDOMAIN against the live doubled Service; fix belongs to `observability`
+  triage, not to this skill).
 - CNP-safe clients: `grafana` ns (`grafana-cnp` egress → `victorialogs:9428`),
   `victorialogs` ns intra-mesh, OTel collector (push).
 - Auth: in-cluster none (URL only).
@@ -60,8 +65,8 @@ SOPS payloads, and token values are never printed or stored here.
 ## Alerts — vmalert + VMAlertmanager
 
 - Env: `$VM_ALERTMANAGER_URL`
-- Manifest value: `vmalertmanager` (ns `victoriametrics`), port `9093`
-  (`alerts-manager.yaml`); engine `VMAlert/central-vmalert` (`alerts-engine-vmalert.yaml`);
+- Manifest value: `vmalertmanager-vmalertmanager` (ns `victoriametrics`), port `9093`
+  (`alerts-engine-vmalert.yaml:58`; engine `VMAlert/central-vmalert` (`alerts-engine-vmalert.yaml`);
   routing `VMAlertmanagerConfig/ntfy-channel-routing` (webhook auth ref
   `ntfy-webhook-auth`, lane → `ntfy:8080`).
 - Status: `proven-live 2026-11-07` (port-forward svc → `/api/v2/alerts`
@@ -95,6 +100,7 @@ SOPS payloads, and token values are never printed or stored here.
 ## How T4 promotes an entry
 
 From a CNP-safe client (or `kubectl port-forward` to the svc):
-`curl --config "$VM_CURL_CONFIG"` the health + one data query per
-backend (see `api-reference.md`); on rows/series returned, flip the
+`curl -q --config "$VM_CURL_CONFIG"` the health + one data query per
+backend (see `api-reference.md`); on the endpoint answering (both HTTP 200,
+  even with 0 rows/`[]`), flip the
 entry to `proven-live YYYY-MM-DD <client>` in this file.

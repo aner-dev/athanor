@@ -3,15 +3,16 @@
 Adapted from upstream `VictoriaMetrics/skills`
 `plugins/query/skills/*/references/api-reference.md` (Apache-2.0). Auth
 and base URLs follow the upstream shape (`$VM_*_URL` +
-`--config "$VM_CURL_CONFIG"`); paths and examples are house-local.
-Never cross APIs between backends.
+`curl -q --config "$VM_CURL_CONFIG"`); paths and examples are house-local.
+House rule: one backend per env var, with two named exceptions: vmalert
+rules via `$VM_METRICS_URL` (below) and the upstream AM-down fallback.
 
 ## Metrics — MetricsQL on vmsingle (`$VM_METRICS_URL`)
 
 Instant: `GET $VM_METRICS_URL/api/v1/query?query=<expr>`
 
 ```bash
-curl --config "${VM_CURL_CONFIG:-/dev/null}" -G \
+curl -q --config "${VM_CURL_CONFIG:-/dev/null}" -G \
   "$VM_METRICS_URL/api/v1/query" \
   --data-urlencode 'query=up{job="headscale"}'
 ```
@@ -19,7 +20,7 @@ curl --config "${VM_CURL_CONFIG:-/dev/null}" -G \
 Range: `GET $VM_METRICS_URL/api/v1/query_range?query=<expr>&start=<RFC3339>&end=<RFC3339>&step=1m`
 
 ```bash
-curl --config "${VM_CURL_CONFIG:-/dev/null}" -G \
+curl -q --config "${VM_CURL_CONFIG:-/dev/null}" -G \
   "$VM_METRICS_URL/api/v1/query_range" \
   --data-urlencode 'query=sum(increase(llm_usage_spend_usd_total[24h]))' \
   --data-urlencode "start=$(date -u -d '24 hours ago' +%FT%TZ)" \
@@ -36,10 +37,10 @@ House starters: `up{job="headscale"}` (T4Workshop: expect 1),
 
 ## Logs — LogsQL on VictoriaLogs (`$VM_LOGS_URL`)
 
-Select: `GET/POST $VM_LOGS_URL/select/logsql/query?query=<LogsQL>`
+Select: `GET/POST $VM_LOGS_URL/select/logsql/query?query=<LogsQL>` — ALWAYS pass a `_time:` filter or `start`/`end`: omitting it scans ALL stored data (extremely expensive, upstream `victorialogs-query`).
 
 ```bash
-curl --config "${VM_CURL_CONFIG:-/dev/null}" -G \
+curl -q --config "${VM_CURL_CONFIG:-/dev/null}" -G \
   "$VM_LOGS_URL/select/logsql/query" \
   --data-urlencode 'query=* _time:5m headscale'
 ```
@@ -59,15 +60,17 @@ search: `GET $VM_TRACES_URL/api/traces?service=<svc>`; one trace:
 `GET $VM_TRACES_URL/api/traces/<id>`.
 
 ```bash
-curl --config "${VM_CURL_CONFIG:-/dev/null}" \
+curl -q --config "${VM_CURL_CONFIG:-/dev/null}" \
   "$VM_TRACES_URL/api/services"
-curl --config "${VM_CURL_CONFIG:-/dev/null}" -G \
+curl -q --config "${VM_CURL_CONFIG:-/dev/null}" -G \
   "$VM_TRACES_URL/api/traces" \
   --data-urlencode 'service=headscale'
 ```
 
-Tempo subset (`…/select/tempo`): `/api/search?service.name=<svc>`.
+Tempo subset (`…/select/tempo`, house addition — no upstream equivalent): `/api/search?service.name=<svc>`.
 Note: headscale ships no spans — expect `[]`/empty here (N/A, not error).
+
+Search units (upstream `victoriatraces-query`): `start`/`end` = Unix microseconds, deps = milliseconds, `minDuration`/`maxDuration` = duration strings (e.g. `500ms`); 404 rides in the `errors` array; out-of-retention returns plain text. Never re-add `/select/jaeger` — it lives in the base URL.
 
 ## Alerts — vmalert + VMAlertmanager (`$VM_ALERTMANAGER_URL`)
 
@@ -76,7 +79,7 @@ silences (read): `GET $VM_ALERTMANAGER_URL/api/v2/silences`.
 Writing silences is HUMAN-GATED (see SKILL.md) — read shape only here.
 
 ```bash
-curl --config "${VM_CURL_CONFIG:-/dev/null}" \
+curl -q --config "${VM_CURL_CONFIG:-/dev/null}" \
   "$VM_ALERTMANAGER_URL/api/v2/alerts" | jq '.[:5]'
 ```
 

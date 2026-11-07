@@ -40,9 +40,15 @@
 #   host-seed request --path <api-path> --property <name> [--property ...] [--rotate]
 #   host-seed seed    --path <api-path> --property <name> [--property ...] [--rotate] --ack <nonce>
 #
-#   printf '%s\n' "forgejo_admin_token=<value>" \
-#     | mise run host:seed -- seed --path secret/data/host/agent/gt \
-#         --property forgejo_admin_token --ack <nonce>
+#   Values arrive on stdin, never argv (argv leaks into usage errors and
+#   shell history — observed live 2026-11-06). Under `mise run` stdin is not
+#   forwarded, so invoke the script directly with a redirect:
+#
+#   umask 077
+#   printf '%s\n' "forgejo_admin_token=<value>" > /tmp/seedval
+#   ./scripts/host-seed.sh seed --path secret/data/host/agent/gt \
+#       --property forgejo_admin_token --ack <nonce> < /tmp/seedval
+#   rm -f /tmp/seedval
 #
 # Subcommands:
 #   request  print the dry plan (record present/absent, per-property state) and
@@ -229,7 +235,7 @@ parse_args() {
       --property) PROPS+=("${2:-}"); shift 2 ;;
       --rotate) ROTATE=1; shift ;;
       --ack) ACK="${2:-}"; shift 2 ;;
-      *) die 2 "unknown argument '$1' (see the Usage block: --path, --property, --rotate, --ack)" ;;
+      *) die 2 "unknown argument (not shown: argv is never echoed — a value passed as argv would leak into diagnostics and shell history; see the Usage block: --path, --property, --rotate, --ack)" ;;
     esac
   done
   [[ -n "${path}" ]] || die 2 "missing --path (the KVv2 API path, e.g. secret/data/host/agent/gt)"
@@ -368,7 +374,7 @@ main() {
     request) cmd_request "$@" ;;
     seed) cmd_seed "$@" ;;
     ""|-h|--help|help) usage ;;
-    *) usage; die 2 "unknown subcommand: ${sub}" ;;
+    *) usage; die 2 "unknown subcommand (not shown: argv is never echoed)" ;;
   esac
 }
 

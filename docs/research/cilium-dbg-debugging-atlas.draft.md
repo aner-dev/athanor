@@ -251,3 +251,54 @@ en el payload de la task, construido por Forgejo desde `ROOT_URL`.
 - `docs/research/gateway-envoy-postmortem.md` (síntesis del incidente).
 - Engram: obs 1410 (pod→Gateway estructural), 1415 (knobs sin efecto),
   1465 (veredicto post-power-cycle), 1469 (mirror del feature document).
+
+### 3.3 Hipótesis fuerte y concreta: socket-LB sólo en host-ns
+
+Config viva el 2026-11-07 (`cilium-config`):
+
+```
+kube-proxy-replacement            true
+bpf-lb-sock                       false
+bpf-lb-sock-hostns-only           true
+enable-bpf-tproxy                 true     # default upstream: false (iptables)
+enable-l7-proxy                   true
+enable-envoy-config               true
+enable-gateway-api                true
+enable-xt-socket-fallback         true
+```
+
+Lectura: `bpf-lb-sock-hostns-only: true` habilita socket-LB **sólo para el netns
+del host** y lo deja apagado para pods. Eso reproduce exactamente la asimetría
+medida:
+
+| Cliente | socket-LB aplica | Resultado |
+|---|---|---|
+| proceso/contenedor del host | sí (hostns-only) | el `connect()` al VIP se redirige al proxy port de Envoy → **funciona** |
+| pod | **no** | sin redirección en `connect()`; el camino TC no tiene backend ruteable para el servicio L7 → SYN muerto, sin traza |
+
+Y la doc de Gateway API suma el otro ingrediente: el reenvío al proxy es
+**TPROXY**, que con el default `bpf.tproxy=false` lo implementa **iptables** —
+acá está en `true`, o sea eBPF. O sea: dos desvíos del default
+(`bpf-lb-sock-hostns-only`, `enable-bpf-tproxy`) sobre el mismo camino.
+
+**Predicción falsable:** con `bpf.lbSock: true` (socket-LB para pods), un pod
+alcanza `https://<gateway VIP>:443` y, por lo tanto, el runner puede clonar.
+Si no se cumple, el sospechoso pasa a `enable-bpf-tproxy`.
+
+**Nota de calibración:** esto NO se probó todavía. Falta el paso previo en k3d,
+bloqueado por cgroups (ver §4.1).
+
+### 4.1 Bloqueo del lane k3d (2026-11-07)
+
+`mise run k3d:up` falla en Stage 1/6: `/sys/fs/cgroup is not writable (no cgroup
+delegation for this session)`. No es un bug del repo: es un prerequisito de host
+que **sólo root puede resolver** (delegar una hoja de cgroup al usuario y
+habilitar `cpu,cpuset,io,memory,pids` en `subtree_control`), o levantar un socket
+podman rootful efímero. Sin eso, k3d no levanta y no hay validación previa al
+cambio en vivo.
+
+**Lección de método (nueva trampa #8):** el job se lanzó como
+`mise run k3d:up 2>&1 | tail -40` y el runner reportó **exit 0** aunque la tarea
+falló — el `$?` del pipe es el de `tail`. Es la trampa #2 aplicada a la
+herramienta que usamos para todo: **cuando el objetivo es el exit code, nunca
+pipear a `tail`**; redirigir a archivo y leer, o usar `PIPESTATUS`.

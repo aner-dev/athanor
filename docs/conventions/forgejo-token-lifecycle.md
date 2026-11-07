@@ -112,11 +112,15 @@ mise run host:mint -- mint --account forgejo_admin \
   --scope write:issue --purpose "odd/foo T3" --ack <nonce>
 ```
 
-What is enforced, in order, before any network call: `BAO_TOKEN` present (one
-authorized unlock); the target account present in `scripts/host-mint.manifest`;
-every requested scope inside that account's ceiling; the `--ack` nonce matching
-the request recomputed from these arguments; the admin credential present in
-OpenBao (`secret/data/host/agent/gt`, `forgejo_admin_token`). Each refusal is
+What is enforced, in order, before any network call: the ceiling manifest present
+(`scripts/host-mint.manifest`); the scope syntax (`all`, the `admin` group and
+wildcards refused structurally); the target account present in the manifest and
+every requested scope inside that account's ceiling; `BAO_TOKEN` present (one
+authorized unlock); the `--ack` nonce matching the request recomputed from these
+arguments; the admin credential present in OpenBao (`secret/data/host/agent/gt`,
+`forgejo_admin_token`). Steps 1-3 are argument validation over a public file and
+leak nothing, so an impossible request is refused without costing a human pop-up;
+the gate still precedes any network call and any vault read. Each refusal is
 exit 2 with a names-only message.
 
 **An ack is a decision, not a control** (ADR-111 D2). It records that a human

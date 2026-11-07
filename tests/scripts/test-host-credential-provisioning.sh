@@ -110,12 +110,12 @@ if [ "$method" = "DELETE" ]; then
   exit 0
 fi
 case "$mode" in
-  ok) printf '{"id":7,"name":"host-mint-x","token":"FAKE-MINTED-DO-NOT-USE-0001","scopes":["write:issue"]}\n201' ;;
+  ok) printf '{"id":7,"name":"host-mint-x","sha1":"FAKE-MINTED-DO-NOT-USE-0001","scopes":["write:issue"]}\n201' ;;
   unauthorized) printf '{"message":"unauthorized"}\n403' ;;
-  noid) printf '{"token":"FAKE-MINTED-DO-NOT-USE-0001"}\n201' ;;
+  noid) printf '{"sha1":"FAKE-MINTED-DO-NOT-USE-0001"}\n201' ;;
   novalue) printf '{"id":7,"name":"x"}\n201' ;;
   unreachable) exit 7 ;;
-  *) printf '{"id":7,"token":"FAKE-MINTED-DO-NOT-USE-0001"}\n201' ;;
+  *) printf '{"id":7,"sha1":"FAKE-MINTED-DO-NOT-USE-0001"}\n201' ;;
 esac
 STUB_CURL
 chmod +x "$SB/bin/bao" "$SB/bin/curl"

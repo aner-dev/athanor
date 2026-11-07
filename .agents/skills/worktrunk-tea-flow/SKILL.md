@@ -46,6 +46,7 @@ Do not use for:
 | Abandoned worktree / stale marker / collision | `wt list`; clear marker; ask human |
 | Stale base (local `main` behind `forgejo/main`) | `git fetch forgejo`; never commit onto stale base |
 | Slice on top of an existing slice | No nesting; parent merges first, child rebases (`--base=@`) |
+| Round on an existing feature branch (review findings, fix round) | Extend `odd/tasks/<slug>.md`: new task IDs + one verbatim `## Log` entry. Never a second live document for one branch (`branch-worktree-naming.md`) |
 | Kubernetes pre-merge validation slice | Via `k3d-local-dev`: classify lane per diff (docs/values→L2-L3 local; app→instant bare k3s; CNP/net/Flux-structure→disposable-full; live→post-merge only), record `lane:` in feature doc; then create → bootstrap Flux → validate CNPs/connectivity → SOPS decrypt → destroy |
 | Live cluster access | Post-merge single-writer only (one writer at a time by convention); pre-merge live from a second worktree is a misroute — reroute to a lane above |
 

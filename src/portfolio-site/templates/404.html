@@ -1,6 +1,8 @@
 {% extends "base.html" %}
 {% block content %}
-<h1>Not found</h1>
-<p>TODO-T9: 404 copy.</p>
+<div class="not-found">
+<h1 class="not-found-title">Not found</h1>
+<p class="muted">That page does not exist.</p>
 <p><a href="{{ config.base_url | safe }}/">Back to the landing page</a>.</p>
+</div>
 {% endblock content %}

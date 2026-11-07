@@ -384,3 +384,13 @@ port-forward (`https://0.0.0.0:46027`) si no se le pasan `k8sServiceHost`/
 `k8sServicePort` explícitos → el operator entra en CrashLoop y el GatewayClass
 queda `Accepted=Unknown`. Es la trampa que la skill `k3d-local-dev` ya documenta
 para `install`, y aplica igual a `upgrade`.
+
+### 3.5 Bisect 1.20.1–1.20.3: negativo (2026-11-07)
+
+Mismo clúster k3d, mismos manifiestos, mismo probe `pod → Gateway L7
+ClusterIP:80`: 1.20.1=timeout, 1.20.2=timeout, 1.20.3=timeout; control
+`pod → echo:8080` OK en los tres. Como prod-10-17 alcanzaba L7 con 1.20.2
+(mañana) y 1.20.3 (tarde, tras el fix CEC `7e8eacf`), la conclusión es que el
+fallo NO es una regresión de versión en este rango. Siguiente: discriminar
+modo/config (L2/VIP, flags gatewayAPI extra de prod, tproxy/external-envoy),
+no seguir bajando versiones.

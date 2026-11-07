@@ -231,6 +231,37 @@ RC=$?; OUT="$(cat "$SB/out")"; ERR="$(cat "$SB/err")"
 case_rc "mint refuses write:admin even when the ceiling permits it" 2
 case_err_has "mint names the admin-group refusal" "the admin group is never mintable here"
 
+# S8 — structural refusals fire BEFORE the vault gate: with BAO_TOKEN unset the
+# impossible request is still refused by name, never by the gate.
+env -u BAO_TOKEN "$MINT" request --account ghost --scope write:issue --purpose "odd/x T3" > "$SB/out" 2> "$SB/err"
+RC=$?; OUT="$(cat "$SB/out")"; ERR="$(cat "$SB/err")"
+case_rc "mint (no BAO_TOKEN) refuses an account with no ceiling" 2
+case_err_has "mint (no BAO_TOKEN) names the denied account" "account 'ghost' has no ceiling"
+env -u BAO_TOKEN "$MINT" request --account renovate-bot --scope write:package --purpose "odd/x T3" > "$SB/out" 2> "$SB/err"
+RC=$?; OUT="$(cat "$SB/out")"; ERR="$(cat "$SB/err")"
+case_rc "mint (no BAO_TOKEN) refuses a scope above the ceiling" 2
+case_err_has "mint (no BAO_TOKEN) names the ceiling violation" "is outside the ceiling of account 'renovate-bot'"
+env -u BAO_TOKEN "$MINT" request --account forgejo_admin --scope all --purpose "odd/x T3" > "$SB/out" 2> "$SB/err"
+RC=$?; OUT="$(cat "$SB/out")"; ERR="$(cat "$SB/err")"
+case_rc "mint (no BAO_TOKEN) refuses the god-mode scope 'all'" 2
+case_err_has "mint (no BAO_TOKEN) names the 'all' refusal" "refusing scope 'all'"
+env -u BAO_TOKEN "$MINT" request --account forgejo_admin --scope write:repository:extra --purpose "odd/x T3" > "$SB/out" 2> "$SB/err"
+RC=$?; OUT="$(cat "$SB/out")"; ERR="$(cat "$SB/err")"
+case_rc "mint (no BAO_TOKEN) refuses a malformed scope" 2
+case_err_has "mint (no BAO_TOKEN) names the scope shape" "expected read:<group> or write:<group>"
+env -u BAO_TOKEN "$MINT" request --account forgejo_admin --scope "write:issue,write:repository" --purpose "odd/x T3" > "$SB/out" 2> "$SB/err"
+RC=$?; OUT="$(cat "$SB/out")"; ERR="$(cat "$SB/err")"
+case_rc "mint (no BAO_TOKEN) refuses a comma-joined scope value" 2
+HOST_MINT_MANIFEST="$ADMIN_MANIFEST" env -u BAO_TOKEN "$MINT" request --account forgejo_admin --scope write:admin --purpose "odd/x T3" > "$SB/out" 2> "$SB/err"
+RC=$?; OUT="$(cat "$SB/out")"; ERR="$(cat "$SB/err")"
+case_rc "mint (no BAO_TOKEN) refuses write:admin even when the ceiling permits it" 2
+case_err_has "mint (no BAO_TOKEN) names the admin-group refusal" "the admin group is never mintable here"
+# and the manifest itself must be present before anything else:
+env -u BAO_TOKEN HOST_MINT_MANIFEST=/no/such/manifest "$MINT" request --account forgejo_admin --scope write:issue --purpose "odd/x T3" > "$SB/out" 2> "$SB/err"
+RC=$?; OUT="$(cat "$SB/out")"; ERR="$(cat "$SB/err")"
+case_rc "mint (no BAO_TOKEN) refuses a missing manifest" 2
+case_err_has "mint (no BAO_TOKEN) names the missing manifest" "ceiling manifest not found"
+
 # M6 — request has no side effects: it prints a plan and a nonce, mints nothing.
 run "$EMPTY" "$MINT" request "${MINT_ARGS[@]}"
 case_rc "mint/request is read-only" 0

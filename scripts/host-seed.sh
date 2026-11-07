@@ -29,6 +29,13 @@
 # exist) and the rotate path uses `-cas=<version read>` (write only if nobody
 # rotated since). A lost race is a refusal, never a silent overwrite.
 #
+# Known behaviour, stated rather than hidden: the batch is fully validated before
+# the FIRST write (names, values, rotate guard, ack), but each property is one
+# vault call, so a vault failure mid-batch leaves the properties already written
+# in place and exits 1. Every successful property prints its own line first, so
+# the operator sees exactly which ones landed; a read-then-rewrite of the whole
+# record would trade that visibility for a wider failure surface.
+#
 # Usage:
 #   host-seed request --path <api-path> --property <name> [--property ...] [--rotate]
 #   host-seed seed    --path <api-path> --property <name> [--property ...] [--rotate] --ack <nonce>

@@ -101,8 +101,10 @@ ID    Frontend                   Service Type   Backend
   prueba alcanzabilidad**; el 2026-11-07 el gateway estaba `Programmed=True`
   mientras el camino desde pods estaba muerto.
 - `ss -tlnp` en el host revela los proxy ports de Envoy
-  (`127.0.0.1:18166`, `127.0.0.1:11809`): un listener loopback-only es la pista
-  de que el backend L7 no es alcanzable desde fuera del netns del host.
+  (`127.0.0.1:18166`, `127.0.0.1:11809`). **CORREGIDO (ver §3.1):** no leerlo
+  como "DNAT a loopback". Es el puerto del proxy decodificado; la entrega real
+  es redirect/TPROXY. Sirve para confirmar que Envoy escucha, no para inferir
+  ruteo.
 - `cilium-dbg statedb dump` sirve para services/endpoints, pero **no** para el
   cache FQDN; no asumir que un `rg` sobre él responde preguntas de `toFQDNs`.
 
@@ -141,11 +143,13 @@ Estado medido el 2026-11-07 (Cilium v1.20.4):
 - Los listeners L7 del Gateway tienen como backend el **proxy port de Envoy en
   loopback del host**: `192.168.100.241:443 → 127.0.0.1:18166`,
   `192.168.100.240:443 → 127.0.0.1:11809`.
-- Consecuencia por clase de cliente:
+- Consecuencia por clase de cliente (modelo vigente tras §3.1):
   - **host netns** (procesos del nodo, contenedores podman del host): funciona —
-    la entrega a `127.0.0.1` ocurre en el netns correcto.
-  - **netns de un pod**: el DNAT a `127.0.0.1` apunta al loopback del propio pod,
-    donde nadie escucha ⇒ SYN muerto, sin traza en hubble, timeout del cliente.
+    la redirección al proxy se resuelve en el netns correcto.
+  - **netns de un pod**: la redirección al proxy NO se completa ⇒ SYN muerto,
+    sin traza en hubble, timeout del cliente. **No describirlo como "DNAT a su
+    propio loopback"**: el display `127.0.0.1:<puerto>` es el proxy port
+    decodificado, no el destino del paquete.
 - **CORREGIDO (2026-11-07):** el TIL
   `docs/til/2026-10-17-cilium-gateway-l7-unreachable-from-node-host-netns.md`
   documentó **lo inverso**: el host netns NO alcanzaba los listeners L7 y los
@@ -227,21 +231,37 @@ en el payload de la task, construido por Forgejo desde `ROOT_URL`.
 
 ## 5. Preguntas abiertas para completar este borrador
 
-- [ ] Reproducir en k3d (Cilium 1.20.4, Gateway + HTTPRoute, **sin VIP**: medir
-      `pod → Gateway ClusterIP:443`, que es el camino que falla en vivo). Si
-      reproduce, el caso va a upstream con esta evidencia; si no reproduce, se
-      biseca la config (lb-sock / bpf-tproxy / external-envoy-proxy).
+- [x] Reproducir en k3d (2026-11-07, L38): HECHO. Cilium 1.20.3 con defaults
+      reproduce `pod → Gateway L7 ClusterIP:80` = timeout; socket-LB y tproxy
+      quedan falsados. Siguiente: bisect de versión (ver §5.1).
 - [ ] Confirmar qué versión de Cilium corría el 2026-10-17, cuando el TIL dice
-      que los pods SÍ alcanzaban los listeners L7.
-- [ ] Segundo defecto sin explicar: pod→VIP `:9444` (backend **pod real**, no
-      loopback) también falla con policy abierta. Puede ser una capa distinta
-      (routing a IP del nodo desde netns de pod) o la misma mal medida.
-      Verificar con policy abierta y captura en `cilium_host`.
+      que los pods SÍ alcanzaban los listeners L7. (Explorer en curso; registrar
+      chart + imagen + commit.)
+- [ ] Segundo defecto sin explicar: pod→VIP `:9444` (backend **pod real**) también
+      falla con policy abierta. Puede ser una capa distinta (routing a IP del
+      nodo desde netns de pod) o la misma mal medida. Verificar con policy
+      abierta y captura en `cilium_host`.
 - [ ] ¿Cómo estaba CI verde el 2026-11-03 si el camino pod→Gateway hoy no existe?
       El TIL del 10-17 dice que los pods SÍ llegaban: cerrar la línea de tiempo.
 - [ ] Contrato de `toFQDNs` + DNS proxy: por qué el cache tenía entradas y aun
       así el test con `toCIDR` explícito no cambió nada (probablemente porque el
       bloqueo real nunca fue policy — ver §1.4).
+
+## 5.1 Bisect de versión en k3d (plan vigente)
+
+Objetivo: convertir "nos pasa" en "se rompió entre X e Y".
+
+- Punto de referencia sano: versión que corría el 2026-10-17 (TIL dice pods SÍ
+  llegaban). Candidata a confirmar por el explorer (timeline de chart/imagen).
+- Punto roto: 1.20.3 (repro de L38) y 1.20.4 en vivo (misma firma).
+- Método por versión candidata: `cilium install --version <v>` en clúster k3d
+  limpio + CRDs Gateway API v1.5.0 experimental (`--server-side`, por el límite
+  de annotations) + `gatewayAPI.enabled=true` con `k8sServiceHost/Port`
+  explícitos (trampa #9) + manifiestos `/tmp/gw-repro/` + probe
+  `pod → Gateway ClusterIP:80`.
+- Criterio de parada: primera versión sana encontrada → reportar rango a
+  upstream con esta evidencia; si ninguna versión vieja sana aparece, el caso
+  es "siempre roto en este modo" y se documenta como tal.
 
 ## 6. Procedencia
 
@@ -250,7 +270,8 @@ en el payload de la task, construido por Forgejo desde `ROOT_URL`.
 - `docs/research/hostlegacyrouting-roi.md` (por qué H1 no es el fix).
 - `docs/research/gateway-envoy-postmortem.md` (síntesis del incidente).
 - Engram: obs 1410 (pod→Gateway estructural), 1415 (knobs sin efecto),
-  1465 (veredicto post-power-cycle), 1469 (mirror del feature document).
+  1465 (veredicto post-power-cycle), 1469 (mirror del feature document),
+  1483 (inversión de alcanzabilidad pod→Gateway desde el 2026-10-17).
 
 ### 3.3 Hipótesis fuerte y concreta: socket-LB sólo en host-ns
 
@@ -285,8 +306,10 @@ acá está en `true`, o sea eBPF. O sea: dos desvíos del default
 alcanza `https://<gateway VIP>:443` y, por lo tanto, el runner puede clonar.
 Si no se cumple, el sospechoso pasa a `enable-bpf-tproxy`.
 
-**Nota de calibración:** esto NO se probó todavía. Falta el paso previo en k3d,
-bloqueado por cgroups (ver §4.1).
+**FALSADA (2026-11-07, L38, k3d):** con `bpf-lb-sock=true` +
+`hostns-only=false` el pod sigue sin llegar; y con `enable-bpf-tproxy` en
+default (iptables) el fallo aparece igual. Ver §3.4. No reabrir sin evidencia
+nueva.
 
 ### 4.1 Bloqueo del lane k3d (2026-11-07)
 

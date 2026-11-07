@@ -33,6 +33,7 @@ Blast radius is now PROVEN wider than one service (all CNP-independent, same leg
 - [ ] T3 (implement): minimal change with L2+L3 scoped validation + base-integrity; k3d disposable-full first, prod only post-merge single-writer.
 - [ ] T4 (verify S1-S4): gateway 200s, runner fetching, ImagePolicy Ready, layer-05-apps converged, gates runnable on a canary PR. PARTIAL 2026-11-07 post-power-cycle: S1 GREEN (6/6 × 200, 3–4 ms), S2 fetching but NO job verdict lands (new, non-datapath fault — see L31), S3/S4 not re-measured. Gates NOT runnable yet, so T4 stays open.
 - [ ] T5 (close): upstream follow-up on #49784 with the fix + version; retire note; fresh-session review before any merge.
+- [ ] T6 (bisect lab, k3d disposable-full): reproducir `pod → Gateway L7 ClusterIP` en versiones candidatas de Cilium (referencia sana 2026-10-17 vs 1.20.3 roto confirmado L38) con Gateway API v1.5.0 experimental + `k8sServiceHost/Port` explícitos; registrar tabla versión→resultado; si aparece rango de ruptura, elevar a upstream con evidencia; si no, documentar "siempre roto en este modo".
 
 ## Constraints
 

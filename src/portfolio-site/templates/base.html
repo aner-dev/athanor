@@ -29,29 +29,33 @@
     <meta property="og:type" content="website">
   {% endif %}
   <meta property="og:image" content="{{ config.base_url | safe }}/og-image.png">
+  <meta name="theme-color" content="#14122b">
+  <meta name="color-scheme" content="dark">
   <link rel="canonical" href="{% if page %}{{ config.base_url | safe }}{{ page.path | safe }}{% elif section %}{{ config.base_url | safe }}{{ section.path | safe }}{% else %}{{ config.base_url | safe }}/{% endif %}">
   <link rel="stylesheet" href="{{ get_url(path='css/style.css') | safe }}">
   <link rel="alternate" type="application/atom+xml" title="Atom feed" href="{{ get_url(path='atom.xml') | safe }}">
 </head>
-<body>
-  <header>
-    <nav>
-      <a href="{{ get_url(path='@/_index.md') | safe }}">Home</a>
-      <a href="{{ get_url(path='@/about/_index.md') | safe }}">About</a>
-      <a href="{{ get_url(path='@/architecture/_index.md') | safe }}">Architecture</a>
-      <a href="{{ get_url(path='@/projects/_index.md') | safe }}">Projects</a>
-      <a href="{{ get_url(path='@/decisions/_index.md') | safe }}">Decisions</a>
-      <a href="{{ get_url(path='@/incidents/_index.md') | safe }}">Incidents</a>
-      <a href="{{ get_url(path='@/writing/_index.md') | safe }}">Writing</a>
-      <a href="{{ get_url(path='@/status/_index.md') | safe }}">Status</a>
-      <a href="{{ get_url(path='@/colophon/_index.md') | safe }}">Colophon</a>
+<body class="site">
+  <a class="skip-link" href="#main-content">Skip to content</a>
+  <header class="site-header">
+    <nav class="site-nav" aria-label="Primary">
+      <a class="site-name" href="{{ get_url(path='@/_index.md') | safe }}">Home</a>
+      <a class="nav-link" href="{{ get_url(path='@/about/_index.md') | safe }}">About</a>
+      <a class="nav-link" href="{{ get_url(path='@/architecture/_index.md') | safe }}">Architecture</a>
+      <a class="nav-link" href="{{ get_url(path='@/projects/_index.md') | safe }}">Projects</a>
+      <a class="nav-link" href="{{ get_url(path='@/decisions/_index.md') | safe }}">Decisions</a>
+      <a class="nav-link" href="{{ get_url(path='@/incidents/_index.md') | safe }}">Incidents</a>
+      <a class="nav-link" href="{{ get_url(path='@/writing/_index.md') | safe }}">Writing</a>
+      <a class="nav-link" href="{{ get_url(path='@/status/_index.md') | safe }}">Status</a>
+      <a class="nav-link" href="{{ get_url(path='@/colophon/_index.md') | safe }}">Colophon</a>
     </nav>
   </header>
-  <main>
+  <main class="site-main" id="main-content">
     {% block content %}{% endblock content %}
   </main>
-  <footer>
-    <p>TODO-T9: footer — identity line (Leandro Etcheverry, @aner/anerleon) + colophon link.</p>
+  <footer class="site-footer">
+    <p class="footer-identity">{{ config.extra.author_name }} {{ config.extra.author_handle }} — <a href="{{ get_url(path='@/colophon/_index.md') | safe }}">Colophon</a></p>
+    <p class="footer-tagline">steady heat · sealed vessel</p>
   </footer>
 </body>
 </html>

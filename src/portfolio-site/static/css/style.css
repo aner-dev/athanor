@@ -1,40 +1,30 @@
-/* Portfolio-site foundation stylesheet (odd/tasks/website-foundation.md T3, S3-S5).
- * Tokens sourced from design/system.md Source A (fetched raw 2026-11-06).
+/* Portfolio-site foundation stylesheet (odd/tasks/website-foundation.md T3, S2-S4).
+ * Tokens from design/system.md Wiring (authored 2026-11-07 (L10), S2).
  * Provisional rules (T9 owns ratification) are marked inline.
  * Content in English. No emojis. No external URLs, imports, fonts, or scripts.
  */
 
-/* Sourced tokens, verbatim names/values/order from design/system.md Source A. */
+/* Canonical :root block — byte-identical in both site stylesheets. */
 :root {
-  /* Shared foundation token block — byte-identical in both site stylesheets.
-     Source A: design/system.md, observed at gentlemanprogramming.com (fetched raw 2026-11-06).
-     Source B: docs/conventions/visual-identity.md:32-38. */
   color-scheme: dark;
-  --st-base: #1a1218;
-  --gentlepi-logo-fresh: #ff8ace;
-  --herdr-accent: #f095c8;
-  --st-surface0: #20161e;
-  --st-surface1: #241822;
-  --st-overlay0: #342230;
-  --herdr-text: #f6eff3;
-  --muted: #a78e9b; /* provisional name (T9): source gives the value, not a property name */
-  --muted-dim: #76616b; /* provisional name (T9): source gives the value, not a property name */
+  --bg-base: #14122b;
+  --bg-surface0: #1b1840;
+  --bg-surface1: #232055;
+  --bg-overlay: #38336f;
+  --text: #edeafa;
+  --muted: #aaa5d2;
+  --muted-dim: #76616b;
+  --accent-violet: #a78bfa;
+  --accent-blue: #7aa8ff;
   --font-mono: "IosevkaTerm NF", "JetBrains Mono", ui-monospace, monospace;
-  --ember: #e8a33d;
-  --parchment: #f3ecdd;
-  --umber: #4a3418;
-  --bronze: #8a6a2f;
-  --flame: #b3551e;
-  --gold: #f5d67f;
-  --near-black: #14100b;
 }
 
 /* Base reset: border-box keeps padding inside the measure. */
 *, *::before, *::after { box-sizing: border-box; } /* provisional (T9) */
 
 html {
-  background-color: var(--st-base);
-  color: var(--herdr-text);
+  background-color: var(--bg-base);
+  color: var(--text);
 }
 
 /* Body and measure: dark base, mono stack, readable line length. */
@@ -45,29 +35,29 @@ body {
   font-family: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 1rem; /* provisional (T9) */
   line-height: 1.6; /* provisional (T9) */
-  background-color: var(--st-base);
-  color: var(--herdr-text);
+  background-color: var(--bg-base);
+  color: var(--text);
 }
 
 /* Surface hierarchy: base page, raised header/footer, card sections. */
 .site-header,
 .site-footer {
-  background-color: var(--st-surface0);
-  border-bottom: 1px solid var(--st-overlay0); /* provisional (T9) */
+  background-color: var(--bg-surface0);
+  border-bottom: 1px solid var(--bg-overlay); /* provisional (T9) */
   border-radius: 8px; /* provisional (T9) */
   padding: 1rem; /* provisional (T9) */
 }
 
 .site-footer {
   border-bottom: none;
-  border-top: 1px solid var(--st-overlay0); /* provisional (T9) */
+  border-top: 1px solid var(--bg-overlay); /* provisional (T9) */
   margin-top: 2.5rem; /* provisional (T9) */
   color: var(--muted);
   font-size: 0.8125rem; /* provisional (T9) */
 }
 
 .site-main {
-  background-color: var(--st-base);
+  background-color: var(--bg-base);
   padding-top: 1.5rem; /* provisional (T9) */
   padding-bottom: 1.5rem; /* provisional (T9) */
 }
@@ -77,8 +67,8 @@ body {
 .page,
 .section-list,
 .taxonomy-list {
-  background-color: var(--st-surface0); /* surface hierarchy per design/system.md */
-  border: 1px solid var(--st-overlay0); /* provisional (T9) */
+  background-color: var(--bg-surface0); /* surface hierarchy per design/system.md */
+  border: 1px solid var(--bg-overlay); /* provisional (T9) */
   border-radius: 8px; /* provisional (T9) */
   padding: 1.5rem; /* provisional (T9) */
   margin-bottom: 1.5rem; /* provisional (T9) */
@@ -88,7 +78,7 @@ body {
 h1, h2, h3 {
   font-family: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   line-height: 1.2; /* provisional (T9) */
-  color: var(--herdr-text);
+  color: var(--text);
   margin-top: 2.5rem; /* provisional (T9) */
   margin-bottom: 1rem; /* provisional (T9) */
 }
@@ -103,9 +93,9 @@ h3 { font-size: 1.25rem; } /* provisional (T9) */
   color: var(--muted);
 }
 
-/* Link rule: rose accent, underline on hover and focus. */
+/* Link rule: blue accent, underline on hover and focus. */
 a {
-  color: var(--herdr-accent); /* link rule per design/system.md */
+  color: var(--accent-blue); /* link rule per design/system.md */
   text-decoration: none;
 }
 
@@ -125,7 +115,7 @@ a:focus {
 
 .site-nav .site-name {
   margin-right: auto; /* provisional (T9): name left, links right */
-  color: var(--herdr-text);
+  color: var(--text);
   font-weight: 700; /* provisional (T9) */
 }
 
@@ -136,13 +126,13 @@ a:focus {
 
 .site-nav .nav-link:hover,
 .site-nav .nav-link:focus {
-  color: var(--herdr-accent);
+  color: var(--accent-blue);
 }
 
 .site-nav .nav-link[aria-current="page"] {
-  color: var(--herdr-accent);
-  text-decoration: underline; /* provisional (T9): rose underline on active link */
-  text-decoration-color: var(--gentlepi-logo-fresh);
+  color: var(--accent-blue);
+  text-decoration: underline; /* provisional (T9): violet underline on active link */
+  text-decoration-color: var(--accent-violet);
   text-underline-offset: 0.25rem; /* provisional (T9) */
 }
 
@@ -153,26 +143,26 @@ a:focus {
 
 .site-footer a:hover,
 .site-footer a:focus {
-  color: var(--herdr-accent);
+  color: var(--accent-blue);
 }
 
 .footer-tagline {
-  /* AA: --muted-dim is 3.09:1 on surface0, large/display text only; 13px needs --muted (5.85:1). */
+  /* AA: --muted-dim is 3.97:1 on surface0, large/display text only; small text needs --muted. */
   color: var(--muted);
 }
 
-/* Code rule: inline code rose on surface1; blocks add radius and border. */
+/* Code rule: inline code violet on surface1; blocks add radius and border. */
 code {
   font-family: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  background-color: var(--st-surface1); /* code rule per design/system.md */
-  color: var(--gentlepi-logo-fresh); /* code rule per design/system.md */
+  background-color: var(--bg-surface1); /* code rule per design/system.md */
+  color: var(--accent-violet); /* code rule per design/system.md */
   border-radius: 4px; /* provisional (T9) */
   padding: 0.125rem 0.25rem; /* provisional (T9) */
 }
 
 pre {
-  background-color: var(--st-surface1);
-  border: 1px solid var(--st-overlay0); /* provisional (T9): code blocks add overlay border */
+  background-color: var(--bg-surface1);
+  border: 1px solid var(--bg-overlay); /* provisional (T9): code blocks add overlay border */
   border-radius: 8px; /* provisional (T9): code blocks add medium radius */
   padding: 1rem; /* provisional (T9) */
   overflow-x: auto; /* provisional (T9) */
@@ -194,8 +184,8 @@ pre code {
   position: absolute; /* provisional (T9) */
   left: -9999px; /* provisional (T9) */
   top: 0;
-  background-color: var(--st-surface1);
-  color: var(--herdr-accent);
+  background-color: var(--bg-surface1);
+  color: var(--accent-blue);
   padding: 0.5rem 1rem; /* provisional (T9) */
 }
 
@@ -203,8 +193,8 @@ pre code {
   left: 0;
 }
 
-/* Focus ring: rose outline, always visible on keyboard focus. */
+/* Focus ring: violet outline, always visible on keyboard focus. */
 :focus-visible {
-  outline: 2px solid var(--gentlepi-logo-fresh); /* provisional (T9) */
+  outline: 2px solid var(--accent-violet); /* provisional (T9) */
   outline-offset: 2px; /* provisional (T9) */
 }

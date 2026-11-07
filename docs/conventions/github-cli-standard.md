@@ -57,7 +57,9 @@ for access on every single command (KeePassXC 2.7 authorises per D-Bus
 connection — keepassxreboot/keepassxc#7464). The agent credential is
 therefore materialised from OpenBao and handed to the child process as
 `GH_TOKEN`, with the agent profile forced. The keyring slot stays with the
-human login.
+human login. The general rule, its per-CLI routes and the forbidden list live
+in `docs/conventions/host-credential-standard.md`; this document only applies
+it to `gh`.
 
 ```sh
 # agent profile (default for agents)
@@ -469,6 +471,10 @@ echo "${GH_HOST:-github.com}"     # must be in the allowlist (github.com)
 ## References
 
 - `odd/tasks/gh-cli-harness.md` — the tracker that owns this standard.
+- `docs/conventions/host-credential-standard.md` — the one-pop-up rule that
+  governs every host CLI credential (`gh`, `gt`, `podman`): the keyring ban for
+  agents, env-only transport, and the verify-by-effect rules this document
+  assumes in §1-§2.
 - `docs/guides/gt-agent-skills.md` — the Forgejo-side twin of this document.
 - `docs/guides/ci/renovate-bot-rationale.md` — why GitHub is a portfolio
   mirror and carries no CI.

@@ -1,38 +1,48 @@
-# Provisional starter design system — portfolio-site + personal-site
+# Design system — own blue-violet foundation for `src/` sites
 
-Status: provisional. Date: 2026-11-06. Owners: T9.
+Status: provisional. Date: 2026-11-07. Owners: T9.
 Spec reference: `odd/tasks/website-foundation.md` S1-S2.
-This file supersedes nothing because no prior system existed: today neither
-site has a single CSS custom property.
+History: the prior pink-on-dark starter direction is fully replaced and superseded by this foundation.
 
 Content in English. No emojis.
 
 ## Sources
 
-Only two sources seed this file. Every token below cites its source as a
-`path` or a `URL (fetched raw 2026-11-06)`. No value in the sourced sections
-was invented.
+Only two sources seed the normative tokens below.
 
-## Source A — observed foundation (https://gentlemanprogramming.com, fetched raw 2026-11-06)
+- Source A (normative foundation): authored 2026-11-07 (L10), dark-first mono
+  system, blue-based leaning violet. Contrast measured by the coordinator.
+- Source B (project palette): `docs/conventions/visual-identity.md:32-38`.
 
-| Token | Value | Source |
-|---|---|---|
-| `color-scheme` | `dark` | https://gentlemanprogramming.com (fetched raw 2026-11-06) |
-| `theme-color` | `#1a1218` | https://gentlemanprogramming.com (fetched raw 2026-11-06) |
-| `--st-base` | `#1a1218` | https://gentlemanprogramming.com (fetched raw 2026-11-06) |
-| `--gentlepi-logo-fresh` | `#ff8ace` | https://gentlemanprogramming.com (fetched raw 2026-11-06) |
-| `--herdr-accent` | `#f095c8` | https://gentlemanprogramming.com (fetched raw 2026-11-06) |
-| `--st-surface0` | `#20161e` | https://gentlemanprogramming.com (fetched raw 2026-11-06) |
-| `--st-surface1` | `#241822` | https://gentlemanprogramming.com (fetched raw 2026-11-06) |
-| `--st-overlay0` | `#342230` | https://gentlemanprogramming.com (fetched raw 2026-11-06) |
-| `--herdr-text` | `#f6eff3` | https://gentlemanprogramming.com (fetched raw 2026-11-06) |
-| muted text | `#a78e9b` | https://gentlemanprogramming.com (fetched raw 2026-11-06) |
-| muted-dim text | `#76616b` | https://gentlemanprogramming.com (fetched raw 2026-11-06) |
-| `--font-mono` | `"IosevkaTerm NF", "JetBrains Mono", ui-monospace, monospace` | https://gentlemanprogramming.com (fetched raw 2026-11-06) |
+No other source was used. No external URL, CDN, remote font, or copied artboard
+is part of this foundation.
 
-Usage notes (observed, not invented): dark-first mono system; rose is the
-accent; base-to-overlay is the surface hierarchy; muted tones are secondary
-text only.
+## Normative tokens (Source A — authored 2026-11-07 (L10))
+
+| Token | Value | Source | Role |
+|---|---|---|---|
+| `color-scheme` | `dark` | authored 2026-11-07 (L10) | page scheme |
+| `theme-color` | `#14122b` | authored 2026-11-07 (L10) | browser chrome |
+| `--bg-base` | `#14122b` | authored 2026-11-07 (L10) | page ground |
+| `--bg-surface0` | `#1b1840` | authored 2026-11-07 (L10) | cards, nav, footer |
+| `--bg-surface1` | `#232055` | authored 2026-11-07 (L10) | raised wells, code blocks |
+| `--bg-overlay` | `#38336f` | authored 2026-11-07 (L10) | borders, hover wash |
+| `--text` | `#edeafa` | authored 2026-11-07 (L10) | body text |
+| `--muted` | `#aaa5d2` | authored 2026-11-07 (L10) | secondary text |
+| `--muted-dim` | `#76616b` | authored 2026-11-07 (L10) | large/display text only, fails AA-normal |
+| `--accent-violet` | `#a78bfa` | authored 2026-11-07 (L10) | inline code text, focus ring, active-nav underline |
+| `--accent-blue` | `#7aa8ff` | authored 2026-11-07 (L10) | links |
+| `--font-mono` | `"IosevkaTerm NF", "JetBrains Mono", ui-monospace, monospace` | authored 2026-11-07 (L10) | mono stack (generic stack, kept) |
+
+Measured contrast (coordinator-verified, all AA-normal except dim):
+text/base 15.42, text/surface0 14.19, muted/surface0 7.21, muted/base 7.84,
+blue/base 7.71, blue/surface0 7.09, violet/surface1 5.48, violet/surface0 6.17,
+dim/surface0 3.97 (large/display only).
+
+Role mapping (normative): links use accent-blue; inline code text uses
+accent-violet on surface1; the focus ring is 2px accent-violet with 2px offset;
+the active-nav underline is accent-violet; the footer tagline uses `--muted`
+because dim fails AA at small sizes.
 
 ## Source B — project palette (docs/conventions/visual-identity.md:32-38)
 
@@ -57,14 +67,7 @@ identifiers or architecture.
 Everything in this section is provisional — invented for the starter, T9
 owns ratification. None of it is a project token.
 
-- CSS property names for the two Source A muted values, which the source
-  lists as values only: `--muted: #a78e9b`, `--muted-dim: #76616b`.
-  Provisional names, sourced values.
-- CSS property names for the Source B palette: `--ember`, `--parchment`,
-  `--umber`, `--bronze`, `--flame`, `--gold`, `--near-black`. Provisional
-  names, sourced values.
-
-- Type scale (mono stack from Source A): step-down `0.8125rem`, body `1rem`
+- Type scale (mono stack `--font-mono`): step-down `0.8125rem`, body `1rem`
   (line-height 1.6), large `1.25rem`, h3 `1.25rem`, h2 `1.625rem`,
   h1 `2.25rem` (headings line-height 1.2). Provisional.
 - Spacing scale: `0.25rem`, `0.5rem`, `1rem`, `1.5rem`, `2.5rem`, `4rem`.
@@ -73,41 +76,50 @@ owns ratification. None of it is a project token.
 - Measure: body text `65ch` for `portfolio-site`, `44rem` for
   `personal-site` (records the current divergence; T9 picks one or ratifies
   both). Provisional.
-- Borders: `1px solid` using `--st-overlay0` on dark surfaces.
+- Borders: `1px solid` using `--bg-overlay` on dark surfaces.
   Provisional.
-- Focus ring: `2px solid` rose `--gentlepi-logo-fresh` with `2px` offset,
+- Focus ring: `2px solid` accent-violet `--accent-violet` with `2px` offset,
   always visible on `:focus-visible`. Provisional.
 - Nav rule: mono nav bar, site name left, route links right, current route
-  marked with `aria-current="page"`, rose underline on the active link.
+  marked with `aria-current="page"`, accent-violet underline on the active
+  link. Provisional.
+- Footer rule: mono footer with tagline `steady heat · sealed vessel`
+  set in `--muted` on `--bg-surface0`, plus route links and a colophon link.
   Provisional.
-- Footer rule: mono footer with tagline `steady heat · sealed vessel`,
-  route links, and a colophon link; muted text on base. Provisional.
-- Code rule: inline code uses the mono stack on `--st-surface1` with rose
-  text; code blocks add medium radius and overlay border. Provisional.
-- Link rule: links use rose `--herdr-accent`, underline on hover and focus.
+- Code rule: inline code uses the mono stack on `--bg-surface1` with
+  accent-violet text; code blocks add medium radius and an overlay border.
   Provisional.
+- Link rule: links use accent-blue `--accent-blue`, underline on hover and
+  focus. Provisional.
 
 ## Wiring
 
-- Both site stylesheets open with the same `:root` block — Source A tokens in
-  source order, then the Source B palette — after a short header comment. The
-  block is byte-identical in `src/portfolio-site/static/css/style.css` and
-  `src/personal-site/static/css/style.css`; a reviewer diffs the two blocks and
-  sees zero divergence. Layout, measure, nav shape, and copy stay per site.
-- Every rule that rests on a provisional value above carries a
-  `/* provisional (T9) */` comment at the point of use.
+The canonical `:root` block both sites share:
+
+```css
+:root {
+  color-scheme: dark;
+  --bg-base: #14122b;
+  --bg-surface0: #1b1840;
+  --bg-surface1: #232055;
+  --bg-overlay: #38336f;
+  --text: #edeafa;
+  --muted: #aaa5d2;
+  --muted-dim: #76616b;
+  --accent-violet: #a78bfa;
+  --accent-blue: #7aa8ff;
+  --font-mono: "IosevkaTerm NF", "JetBrains Mono", ui-monospace, monospace;
+}
+```
+
+`theme-color` is `#14122b`. Footer tagline uses `--muted`, never
+`--muted-dim`, at small sizes.
 
 ## Gaps
 
 1. No `og-image.png` asset exists though templates reference a shared
    `og:image`; social previews fail closed until an image ships.
-2. No light-mode direction decided: Source A is dark-first and the
-   `color-scheme` is dark; Source B names a light variant (umber on
+2. `aria-current` marking on the active nav link is still pending per site.
+3. No light-mode direction decided: this foundation is dark-first with
+   `color-scheme: dark`; Source B names a light variant (umber on
    parchment) but no site wires it.
-3. `portfolio-site` vs `personal-site` divergence: measure `65ch` vs
-   `44rem` (kept, not converged); footer identity is now wired from
-   `config.extra.author_name`/`author_handle` on the portfolio site and
-   stays a per-site line on the personal site; the portfolio 404 copy is
-   real, the hero/landing copy is still `TODO-T9`.
-4. No `aria-current="page"` marker on nav links yet: the nav rule names it,
-   but wiring it needs per-route current-page logic that T9 owns.

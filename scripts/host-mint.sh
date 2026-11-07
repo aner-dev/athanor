@@ -52,7 +52,8 @@
 #            network: a status probe must never mint or leak.
 #
 # Environment:
-#   HOST_MINT_FORGEJO_URL    instance base URL (default https://forgejo.athanor.local:9443)
+#   HOST_MINT_FORGEJO_URL    instance base URL (default https://forgejo.athanor.local;
+#                            live 2026-11-06: :9443 is dead post-incident, :443 serves)
 #   HOST_MINT_MANIFEST       ceiling file (default scripts/host-mint.manifest)
 #   HOST_MINT_ADMIN_RECORD   OpenBao KVv2 record holding the admin PAT
 #                            (default secret/data/host/agent/gt)
@@ -69,7 +70,7 @@ readonly SCRIPT_DIR="${script_dir}"
 readonly MANIFEST_DEFAULT="${SCRIPT_DIR}/host-mint.manifest"
 readonly MEASURED_MANIFEST="${SCRIPT_DIR}/gt-check-scopes.manifest"
 
-base_url="${HOST_MINT_FORGEJO_URL:-https://forgejo.athanor.local:9443}"
+base_url="${HOST_MINT_FORGEJO_URL:-https://forgejo.athanor.local}"
 manifest="${HOST_MINT_MANIFEST:-${MANIFEST_DEFAULT}}"
 admin_record="${HOST_MINT_ADMIN_RECORD:-secret/data/host/agent/gt}"
 admin_property="${HOST_MINT_ADMIN_PROPERTY:-forgejo_admin_token}"
@@ -197,7 +198,7 @@ token_name_for() {
 
 api_error_hint() {
   case "$1" in
-    401|403) printf 'the admin credential is not authorized for the admin token routes — check the account behind %s and that it is a site admin\n' "${admin_property}" ;;
+    401|403) printf 'the admin credential is not authorized for the admin token routes — check the account behind %s, that it is a site admin, and that it carries write:admin (the /admin routes require the Admin scope category at Write level for POST/DELETE — api.go v17.0.1)\n' "${admin_property}" ;;
     404) printf 'the target account or token id does not exist on %s\n' "${base_url}" ;;
     422) printf 'the instance rejected the request payload — check the token name length and the scope vocabulary on this server version\n' ;;
     000) printf 'no HTTP response — %s unreachable (front door down, tunnel closed, or wrong HOST_MINT_FORGEJO_URL)\n' "${base_url}" ;;
@@ -234,10 +235,13 @@ api_create() {
     die 1 "the instance refused the mint (HTTP ${code}): $(api_error_hint "${code}") — no credential was created"
   fi
 
+  # Wire name is `sha1` (Go field Token, json:"sha1" — modules/structs/user_app.go
+  # v17.0.1; confirmed live 2026-11-06 after two valueless mints). `.token`
+  # stays as fallback for tolerance.
   if ! id="$(printf '%s' "${body}" | jq -er '.id // empty' 2>/dev/null)" || [[ -z "${id}" ]]; then
     die 1 "the instance answered HTTP ${code} without a token id — treat this as an unrecorded mint on account '${account}' and list the account's tokens before retrying (D7: a token without a recorded delete is an incident)"
   fi
-  if ! value="$(printf '%s' "${body}" | jq -er '.token // empty' 2>/dev/null)" || [[ -z "${value}" ]]; then
+  if ! value="$(printf '%s' "${body}" | jq -er '.sha1 // .token // empty' 2>/dev/null)" || [[ -z "${value}" ]]; then
     die 1 "token id ${id} was created but the response carried no value — delete it now: mise run host:revoke -- --account ${account} --id ${id}"
   fi
   body=""
@@ -287,7 +291,7 @@ parse_mint_args() {
       --scope) SCOPES+=("${2:-}"); shift 2 ;;
       --purpose) PURPOSE="${2:-}"; shift 2 ;;
       --ack) ACK="${2:-}"; shift 2 ;;
-      *) die 2 "unknown argument '$1' (see the Usage block: --account, --scope, --purpose, --ack)" ;;
+      *) die 2 "unknown argument (not shown: argv is never echoed — a value passed as argv would leak into diagnostics and shell history; see the Usage block: --account, --scope, --purpose, --ack)" ;;
     esac
   done
   [[ -n "${ACCOUNT}" ]] || die 2 "missing --account (the token's owner; the ceiling is looked up per account)"
@@ -386,7 +390,7 @@ cmd_revoke() {
     case "$1" in
       --account) account="${2:-}"; shift 2 ;;
       --id) id="${2:-}"; shift 2 ;;
-      *) die 2 "unknown argument '$1' (revoke takes --account and --id)" ;;
+      *) die 2 "unknown argument (not shown: argv is never echoed; revoke takes --account and --id)" ;;
     esac
   done
   [[ -n "${account}" ]] || die 2 "missing --account (the token's owner; revoke addresses /admin/users/<account>/tokens/<id>)"
@@ -488,7 +492,7 @@ main() {
     revoke) cmd_revoke "$@" ;;
     status) cmd_status ;;
     ""|-h|--help|help) usage ;;
-    *) usage; die 2 "unknown subcommand: ${sub}" ;;
+    *) usage; die 2 "unknown subcommand (not shown: argv is never echoed)" ;;
   esac
 }
 

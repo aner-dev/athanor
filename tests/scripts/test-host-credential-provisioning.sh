@@ -44,6 +44,7 @@ sub=""; path=""; cas=""; pairs=(); got_path=0
 while [ "$#" -gt 0 ]; do
   case "$1" in
     kv) sub="${2:-}"; shift 2 ;;
+    read) sub="read"; shift ;;  # live T13: wrappers read via `bao read` (direct GET, no mounts preflight)
     -format=*|-mount=*) shift ;;
     -cas=*) cas="${1#-cas=}"; shift ;;
     -*) shift ;;
@@ -51,7 +52,7 @@ while [ "$#" -gt 0 ]; do
   esac
 done
 case "$sub" in
-  get)
+  read|get)
     if [ "${FAKE_BAO_MODE:-}" = "unreadable" ]; then
       printf 'Error making API request: permission denied\n' >&2; exit 2
     fi

@@ -323,3 +323,41 @@ start_post: chown root:aner + chmod 0770 del socket
   → debe imprimir `rootless=false`.
 - El socket rootless del usuario (`/run/user/1000/podman/podman.sock`) sigue siendo
   el que consume el **runner de CI**; no son intercambiables.
+
+### 3.4 Reproducción aislada en k3d (2026-11-07) — el fallo NO es de nuestra config
+
+Clúster efímero `fix-gateway-envoy-repair` (k3d v5.9.0 + k3s v1.34.5 + Cilium
+**1.20.3 con defaults**, sin Flux, sin L2 announcer, sin VIP, sin nada del stack
+de producción), con Gateway API v1.5.0 experimental (¡ojo: Cilium 1.20 exige
+`tlsroutes`/`referencegrants` en **v1**, que recién existen en v1.5.0; con v1.2.1
+o v1.4.0 el operator no levanta el controlador de Gateway).
+
+| Medición | Resultado |
+|---|---|
+| `pod → Gateway L7 ClusterIP:80` con defaults (`bpf-lb-sock=false`, `hostns-only=true`) | **timeout** (reproduce producción) |
+| `pod → Service ClusterIP normal` (echo:8080) | **OK** (la red del pod está sana) |
+| `pod → Gateway L7 ClusterIP:80` con `bpf-lb-sock=true` + `hostns-only=false` | **sigue timeout** |
+
+**Consecuencia: la hipótesis de socket-LB queda FALSADA.** No es
+`bpf-lb-sock`, no es `bpf-lb-sock-hostns-only`, y como en k3d `enable-bpf-tproxy`
+está en el default (`false`, iptables) y el fallo igual aparece, tampoco es
+`enable-bpf-tproxy`. El fallo del camino **pod → Gateway L7** se reproduce sin
+ninguna de las desviaciones de producción ⇒ es de la implementación, no de
+nuestra config.
+
+Servicio tal como lo ve Cilium en k3d: `10.43.54.40:80/TCP ClusterIP 1 =>
+127.0.0.1:17663/TCP (active)`, y Envoy sí tiene el listener
+(`gw-repro/cilium-gateway-repro-gw/listener::127.0.0.1:17663`). O sea: el
+frontend existe, el listener existe, y el tráfico de un pod igual no llega.
+
+**Confinador metodológico a corregir antes de concluir más:** en k3d el "host" es
+el contenedor del nodo, así que `ss` en la estación de trabajo NO ve los proxy
+ports (son del netns del nodo de k3d). Cualquier comparación host-vs-pod dentro
+de k3d exige `podman exec <nodo-k3d> ss -tlnp`, no `ss` local. Las mediciones de
+"host" hechas desde la estación no son evidencia de la clase host-ns de prod.
+
+**Trampa #9 (nueva):** `cilium upgrade` (cilium-cli) hornea el endpoint del
+port-forward (`https://0.0.0.0:46027`) si no se le pasan `k8sServiceHost`/
+`k8sServicePort` explícitos → el operator entra en CrashLoop y el GatewayClass
+queda `Accepted=Unknown`. Es la trampa que la skill `k3d-local-dev` ya documenta
+para `install`, y aplica igual a `upgrade`.

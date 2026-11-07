@@ -67,6 +67,9 @@ case "$sub" in
     if [ "${FAKE_BAO_MODE:-}" = "casfail" ]; then
       printf 'check-and-set parameter did not match\n' >&2; exit 2
     fi
+    if [ -n "${FAKE_BAO_FAIL_ON:-}" ] && [ "${prop}" = "${FAKE_BAO_FAIL_ON}" ]; then
+      printf 'check-and-set parameter did not match\n' >&2; exit 2
+    fi
     if [ "$sub" = "put" ]; then
       if [ -f "$VAULT" ] && [ "$cas" = "0" ]; then
         printf 'check-and-set parameter did not match\n' >&2; exit 2
@@ -212,6 +215,22 @@ run "$EMPTY" "$MINT" request --account forgejo_admin --scope write:repository:ex
 case_rc "mint refuses a malformed scope" 2
 case_err_has "mint names the scope shape" "expected read:<group> or write:<group>"
 
+# M5b — a smuggled multi-scope value cannot become two scopes.
+run "$EMPTY" "$MINT" request --account forgejo_admin --scope "write:issue write:repository" --purpose "odd/x T3"
+case_rc "mint refuses a space-joined scope value" 2
+case_err_has "mint names the shape for the space-joined value" "expected read:<group> or write:<group>"
+run "$EMPTY" "$MINT" request --account forgejo_admin --scope "write:issue,write:repository" --purpose "odd/x T3"
+case_rc "mint refuses a comma-joined scope value" 2
+
+# M5c — the admin group is refused structurally, even when a ceiling line lists
+# it: a ceiling edited by mistake must not hand out site administration.
+ADMIN_MANIFEST="$SB/admin.manifest"
+printf '# test\nforgejo_admin: read:issue write:issue write:admin\n' > "$ADMIN_MANIFEST"
+HOST_MINT_MANIFEST="$ADMIN_MANIFEST" "$MINT" request --account forgejo_admin --scope write:admin --purpose "odd/x T3" > "$SB/out" 2> "$SB/err"
+RC=$?; OUT="$(cat "$SB/out")"; ERR="$(cat "$SB/err")"
+case_rc "mint refuses write:admin even when the ceiling permits it" 2
+case_err_has "mint names the admin-group refusal" "the admin group is never mintable here"
+
 # M6 — request has no side effects: it prints a plan and a nonce, mints nothing.
 run "$EMPTY" "$MINT" request "${MINT_ARGS[@]}"
 case_rc "mint/request is read-only" 0
@@ -322,7 +341,8 @@ if [ -s "$FAKE_CURL_LOG" ]; then fail "status never calls the API" "curl was inv
 
 # ============================================================ host-seed ======
 unset FAKE_BAO_MODE
-export FAKE_VAULT="$SB/seed-record.json"
+SEED_VAULT="$SB/seed-record.json"
+export FAKE_VAULT="$SEED_VAULT"
 rm -f "$FAKE_VAULT"
 SEED_PATH="secret/data/host/agent/gt"
 SEED_ARGS=(--path "$SEED_PATH" --property forgejo_admin_token)
@@ -427,6 +447,34 @@ case_rc "seed refuses when the CAS precondition fails" 1
 case_err_has "seed names the CAS guard" "the record was rotated since the plan"
 case_file_unchanged "seed CAS refusal left the record untouched" "$FAKE_VAULT" "$BEFORE"
 unset FAKE_BAO_MODE
+
+# S13b — documented mid-batch behaviour: the properties already written stay
+# written, each one printed its own line before the failure, and the exit code
+# says so. Pinned so a future refactor cannot turn it into a silent partial
+# batch. FAKE_BAO_FAIL_ON makes the SECOND property fail, which is the only way
+# to reach a partial batch.
+MB_VAULT="$SB/midbatch.json"
+printf '{"version":1,"data":{"a":"FAKE-A"}}' > "$MB_VAULT"
+MB_PROPS=(--path secret/data/host/agent/mb --property a --property b)
+MB_NONCE="$(FAKE_VAULT="$MB_VAULT" "$SEED" request "${MB_PROPS[@]}" --rotate | sed -n 's/^ *nonce: *//p')"
+printf '%s\n' 'a=FAKE-A2' 'b=FAKE-B' > "$SB/values-mb.txt"
+export FAKE_VAULT="$MB_VAULT"
+export FAKE_BAO_FAIL_ON="b"
+run "$SB/values-mb.txt" "$SEED" seed "${MB_PROPS[@]}" --rotate --ack "$MB_NONCE"
+unset FAKE_BAO_FAIL_ON
+case_rc "seed mid-batch vault failure exits 1" 1
+case_err_has "seed mid-batch failure names the CAS guard" "the record was rotated since the plan"
+if printf '%s' "$OUT" | grep -q 'rotated path=.* property=a'; then
+  pass "seed mid-batch failure reports the property that did land"
+else
+  fail "seed mid-batch failure reports the property that did land" "got: $(printf '%s' "$OUT" | head -n 1)"
+fi
+if [ "$(jq -r '.data.b // "absent"' "$MB_VAULT")" = "absent" ]; then
+  pass "seed mid-batch failure left the failed property unwritten"
+else
+  fail "seed mid-batch failure left the failed property unwritten" "record: $(jq -c .data "$MB_VAULT")"
+fi
+export FAKE_VAULT="$SEED_VAULT"
 
 # S14 — an unreadable vault is not "record absent": refuse instead of creating.
 export FAKE_BAO_MODE="unreadable"

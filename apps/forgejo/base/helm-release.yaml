@@ -90,6 +90,17 @@ spec:
       http:
         type: ClusterIP
         port: 3000
+        # WORKAROUND (gateway-envoy-repair LANE-C, cilium upstream
+        # cilium/cilium#49784): pin the ClusterIP so the LANE-C knobs
+        # (server DEFAULT_ACTIONS_URL + runner --url, both set to the
+        # http://<this-IP>:3000 literal because the runner only sends its
+        # token on string equality) survive Service recreations. Without
+        # the pin, a recreate assigns a new ClusterIP and CI silently
+        # breaks the same way (daemon fetch timeout). REVERT (remove this
+        # line) when the Envoy leg is fixed and both knobs return to
+        # https://forgejo.athanor.local/ (see odd/tasks/gateway-envoy-repair.md
+        # L43 + docs/til/2026-11-07-ci-fetch-via-clusterip-lane-c.md).
+        clusterIP: 10.43.122.247
         labels:
           # chart 17.3.2 sets app.kubernetes.io/component natively (http);
           # duplicating the key here breaks Flux strict decode at post-render.

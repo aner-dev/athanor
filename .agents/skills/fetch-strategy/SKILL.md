@@ -2,7 +2,7 @@
 name: fetch-strategy
 description: >
   Ordered internet-fetch fallback for agents (cache → direct primary-source
-  fetch → local crawl4ai → private SearXNG → paid APIs last) with quota-guard
+  fetch → local CRW (fastCRW) → private SearXNG → paid APIs last) with quota-guard
   rules. Use when web_search hits a rate limit, a provider has no key, or a
   research task needs resilient fetching without spending quota blindly.
 license: Apache-2.0

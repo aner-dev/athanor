@@ -35,8 +35,7 @@ ID    Frontend                   Service Type   Backend
 - **No imprime nombres de Service.** Columnas: `ID`, `Frontend`, `Service
   Type`, `Backend`. Para mapear nombre→entrada, primero sacar ClusterIP/LB IP
   con `kubectl get svc` y después buscar **por IP**, nunca por nombre.
-- Un backend `127.0.0.1:<puerto>` es el **proxy port de Envoy en el netns del
-  host** (L7 LB). Ver §3: no es alcanzable desde el netns de un pod.
+- Un backend `127.0.0.1:<puerto>` es el **proxy port de Envoy** (L7 LB). **No es un backend ruteable**: el campo que lo contiene guarda el puerto del proxy en network byte order y `cilium-dbg` lo decodifica para mostrarlo (upstream PR #31503 y PR #47164). Es decir: `127.0.0.1:18166` **no** significa "DNAT a loopback", significa "esta entrada L7 apunta al proxy port 18166 de Envoy". Ver §3 para la corrección de la corrección.
 - Backend vacío = sin endpoints. `(active)` / `(inactive)` es salud del backend.
 - Medido: 109 líneas el 2026-11-07; dos gateways programados idénticamente.
 
@@ -156,11 +155,37 @@ Estado medido el 2026-11-07 (Cilium v1.20.4):
   comportamiento entre el 2026-10-17 y el 2026-11-07 en cómo se representa y se
   alcanza el backend L7**, y es el candidato fuerte a causa raíz. No asumir que
   ninguno de los dos TIL/diagnósticos vale para la otra fecha.
-- Sospecha concreta a validar: `bpf-lb-sock` ("socketLB") está en `false` en
-  `cilium-config`. El socket-LB es el mecanismo que redirige en `connect()` al
-  proxy port de loopback; sin él, un pod que resuelve a `127.0.0.1:<port>` por
-  DNAT de TC no tiene a dónde ir. **[SOSPECHA — falta contrastar con la doc de
-  la versión y reproducir.]**
+- **CORREGIDO (2026-11-07):** el TIL
+  `docs/til/2026-10-17-cilium-gateway-l7-unreachable-from-node-host-netns.md`
+  documentó **lo inverso**: el host netns NO alcanzaba los listeners L7 y los
+  **pods sí**. Ese TIL registra además que en esa fecha los frontends L7
+  aparecían **sin backends** en `cilium-dbg service list`. Hoy aparecen con
+  backend `127.0.0.1:<proxy-port>` y los pods no llegan. **Hay un cambio de
+  comportamiento entre el 2026-10-17 y el 2026-11-07 en cómo se representa y se
+  alcanza el backend L7**. Verificar qué versión de Cilium corría el 10-17.
+
+### 3.1 Segunda corrección del mismo día — el "loopback" era un artefacto de display
+
+Escribí arriba que el backend `127.0.0.1:<puerto>` era la causa ("DNAT a
+loopback del pod"). **Es falso como mecanismo.** Upstream lo aclara:
+
+- Para servicios con flag `l7-load-balancer`, el campo `BackendID` **no es un
+  backend**: almacena el **puerto del proxy de Envoy** en network byte order, y
+  las versiones recientes de `cilium-dbg` lo decodifican y lo imprimen como
+  `127.0.0.1:<puerto>` (PR #31503, PR #47164). La salida cruda histórica era
+  `0.0.0.0:0 (30) (0) [.., l7-load-balancer]`; ambas formas son la misma cosa.
+- La entrega real al proxy es un **redirect/TPROXY**, no un DNAT: la doc de
+  Gateway API dice que el tráfico que llega al Service se reenvía a Envoy
+  transparentemente por `TPROXY`, y que con `bpf.tproxy=false` (default) el
+  TPROXY lo implementa iptables, así que el nodo necesita iptables.
+- Por lo tanto lo que está roto es **la redirección al proxy para tráfico
+  originado en pods**, no un destino ruteable mal elegido. Clase upstream ya
+  reportada: #39531 (l7lb, pod-to-service intermitente), #44187 y #47400
+  (asimetrías de alcanzabilidad del Gateway).
+
+Sospechosos concretos a probar en k3d (no en vivo): `bpf-lb-sock: false`,
+`enable-bpf-tproxy: true` + `external-envoy-proxy: true`, y la versión exacta
+(1.20.4) contra la que corría el 2026-10-17. **[SOSPECHA — sin confirmar.]**
 
 ## 4. Adyacencias de CI (podman del host)
 
@@ -182,12 +207,32 @@ Estado medido el 2026-11-07 (Cilium v1.20.4):
 - Los timestamps `Exited (0) 292 years ago` son `FinishedAt` en cero: **artefacto
   de display de podman**, no corrupción ni skew de reloj.
 
+## 3.2 Pista A (esquivar el Gateway en CI) NO es viable — verificado
+
+El `clone_url` que el runner usa no es configurable del lado del runner: viene
+en el payload de la task, construido por Forgejo desde `ROOT_URL`.
+
+- Medido leyendo el payload real que el runner extrajo al contenedor del job:
+  `podman exec <c> cat /var/run/act/workflow/event.json` →
+  `repository.clone_url = https://forgejo.athanor.local/forgejo_admin/athanor.git`.
+- El clone lo hace **el runner** (no el job): el log muestra
+  `git ... -C /data/.cache/act/<hash> ...` con prefijo `⚙️ [runner]:`.
+- Forgejo solo documenta `[server] ROOT_URL` y `[server] LOCAL_ROOT_URL`.
+  `ROOT_URL` gobierna el `clone_url`; cambiarlo rompe browsers/TLS/cookies.
+  `LOCAL_ROOT_URL` es para los workers internos de Forgejo, **no** para el
+  runner. No hay override de clone URL para runners en el cheat sheet.
+- Conclusión: **no existe una Pista A limpia.** Mientras pod→Gateway L7 esté
+  roto, la CI no puede clonar. El único camino a CI verde es arreglar el
+  datapath (o esperar un fix upstream).
+
 ## 5. Preguntas abiertas para completar este borrador
 
-- [ ] ¿Qué cambió entre 1.20.x y v1.20.4 en la representación del backend L7
-      (`sin backend` → `127.0.0.1:<proxy-port>`)? Revisar release notes/upstream.
-- [ ] ¿`bpf.lbSock: true` restaura el camino pod→L7 sin romper TPROXY ni las
-      políticas L7 existentes? Requiere prueba controlada + canary.
+- [ ] Reproducir en k3d (Cilium 1.20.4, Gateway + HTTPRoute, **sin VIP**: medir
+      `pod → Gateway ClusterIP:443`, que es el camino que falla en vivo). Si
+      reproduce, el caso va a upstream con esta evidencia; si no reproduce, se
+      biseca la config (lb-sock / bpf-tproxy / external-envoy-proxy).
+- [ ] Confirmar qué versión de Cilium corría el 2026-10-17, cuando el TIL dice
+      que los pods SÍ alcanzaban los listeners L7.
 - [ ] Segundo defecto sin explicar: pod→VIP `:9444` (backend **pod real**, no
       loopback) también falla con policy abierta. Puede ser una capa distinta
       (routing a IP del nodo desde netns de pod) o la misma mal medida.

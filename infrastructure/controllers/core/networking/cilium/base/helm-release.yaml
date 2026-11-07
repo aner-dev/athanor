@@ -192,7 +192,7 @@ spec:
       preallocateMaps: true
       lbExternalClusterIP: true
       masquerade: true # Tells Cilium HOW to masquerade (using native eBPF)
-      hostLegacyRouting: false # Bypasses netfilter/iptables host stack for raw eBPF speed
+      hostLegacyRouting: true # gateway-envoy fix (odd/tasks/gateway-envoy-repair.md L29+): BPF host routing pierde el reply TPROXY del upstream Envoy (SYN-ACK llega al stack, el socket jamás completa; firma idéntica a cilium/cilium#35559, workaround bpf.hostLegacyRouting:true vía #30510). Volver a netfilter/host-stack para el reply-path; reversible. Si S1 no limpia, revert + H2 (bandwidthManager/BBR).
       tproxy: true # Optimizes L7 proxy rules via native eBPF routing
       monitorAggregation: "none"
       monitorInterval: "2s"

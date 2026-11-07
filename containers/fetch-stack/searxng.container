@@ -10,7 +10,7 @@ After=network-online.target
 Wants=network-online.target
 
 [Container]
-Image=docker.io/searxng/searxng@sha256:ffad724acd87b8dd312328d18da88ddd42e5c4b1d23231594662620053c13cae
+Image=registry.athanor.local/athanor/searxng@sha256:ffad724acd87b8dd312328d18da88ddd42e5c4b1d23231594662620053c13cae
 ContainerName=searxng
 Network=host
 Memory=2g

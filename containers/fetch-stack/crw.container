@@ -10,7 +10,7 @@ After=network-online.target
 Wants=network-online.target
 
 [Container]
-Image=ghcr.io/fastcrw/crw@sha256:21d9f9d4f9cca98f4c2e2499e5c00e14034f7395db07fef49ac86ecdb139175d
+Image=registry.athanor.local/athanor/crw@sha256:21d9f9d4f9cca98f4c2e2499e5c00e14034f7395db07fef49ac86ecdb139175d
 ContainerName=crw
 PublishPort=3000:3000
 Memory=2g

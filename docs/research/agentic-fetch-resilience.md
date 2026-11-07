@@ -86,3 +86,19 @@ Exa disabled, real research task, per-layer hit-rates. Pending.
 
 - SlopSearX (infant, ~10★, Valkey + key-gated verticals) — re-evaluate at maturity (maintainer count >1, 6+ months activity).
 - Degoog fallback — evaluate if SearXNG presence/latency fails T4 thresholds.
+
+## Local vs Brave pago — tradeoff (2026-11-07, responde S2)
+
+Pregunta operador: "perdemos advantages vs pagar un brave API search pago e.g.? velocidad, performance, disponibility, etc."
+
+Lo medido local (no repetir): CRW 8 MB imagen, ~11 MB RSS bajo `--memory=2g`, latencia autor-reportada ~0.8-1.9 s (sesgo posible, validar en T-OBS); SearXNG `/healthz` 200 + 44 resultados ejemplo, RSS ~118-146 MB bajo 2g, google apagado día uno; Jina keyless 20 RPM FINAL (402 = válida-sin-fondos ≠ 401); Exa 429 stalls motivaron el stack.
+
+| Dimensión | Local (CRW+SearXNG) hoy | Brave pago (externo, sin medir acá) |
+|---|---|---|
+| Velocidad | L2 ~1-2 s + L3 depende de engines (P50/P99 pendientes T-OBS) | Índice centralizado, típicamente más rápido en p50 frío; sin números propios — no asumir |
+| Performance / rate-limit | Sin rate-limit de proveedor (límite = hardware, concurrencia 1-2) | Cuota por plan/RPM + tope de gasto; quota-guard debe abortar en budget=0 (drill T-DRILL-Q) |
+| Disponibilidad | Single-node workstation: off/sleep = down; sin SLO | SLO del proveedor + internet + DNS; cae distinto, no menos |
+| Costo | Marginal 0, costo hundido luz/hardware; mantenimiento lo pagás vos | Por llamada/mes + riesgo spend ilimitado si no hay guard |
+| Privacidad | Queries se quedan en casa (tailnet/localhost) | Queries egresan a tercero (dato = telemetría ajena) |
+
+Veredicto operativo: local gana en costo-marginal-cero, sin-rate-limit y privacidad; Brave gana en velocidad fría probable y en no operar nada. No hay ganador absoluto hasta T-OBS/T-GRAD con números (presencia por engine, P50/P99, hit-rate L0→L4, freshness misses). Hasta entonces L3 queda fallback-only (SIGNAL-first) y L4 última con budget 0.

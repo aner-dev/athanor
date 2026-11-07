@@ -87,7 +87,13 @@ normative.
    granted scopes (a different question: what the account holds, not what it may
    be given); the two cannot drift silently because `scripts/host-mint.sh
    status` asserts granted ⊆ ceiling for every measured account and exits
-   non-zero on a violation.
+   non-zero on a violation. The ceiling governs what may be *minted*. What the
+   wrapper *reads* with — the stored bootstrap credential — is human-issued
+   (UI, once) and necessarily carries `write:admin`, because the `/admin`
+   token routes require the Admin scope category at Write level for
+   POST/DELETE (live 2026-11-06; lifecycle doc). That scope is never minteable
+   and never appears in this file: the minting key stays strictly more
+   powerful than anything it can create.
 4. **D4 — Standing token per consumer, not per-session ephemerals.** Default:
    one stored credential per consumer (`forgejo_admin_token`,
    `forgejo_registry_token`), rotated on a 90-day human-triggered cycle.

@@ -88,14 +88,19 @@ require_vault_gate() {
 }
 
 assert_path() {
-  # The KVv2 API path, verbatim (OpenBao 2.7.1 uses the key as the API path;
-  # `-mount` only selects the mounts lookup). A mount-relative key would create
-  # a *different* record, silently — the trap that makes /data/ mandatory here.
+  # The KVv2 API path, verbatim (it must contain /data/). NOTE (live
+  # 2026-11-06): `-mount` does NOT make a full API path safe — CLI 2.7.1
+  # preflights sys/internal/ui/mounts for `kv get` even with -mount= and
+  # even as root. Reads therefore use `bao read` on this full path, while
+  # writes use the mount-relative key (see rel_key); both forms address the
+  # same record, and a key from another mount is refused below.
   local path="$1"
   [[ "${path}" =~ ^[A-Za-z0-9._/-]+$ ]] \
     || die 2 "--path '${path}' has characters outside [A-Za-z0-9._/-] — refusing to build a request from it"
   [[ "${path}" == *"/data/"* ]] \
     || die 2 "--path '${path}' is not a KVv2 API path (expected <mount>/data/<key>, e.g. secret/data/host/agent/gt). A mount-relative key resolves to a different record"
+  [[ "${path}" == "${mount}"/data/* ]] \
+    || die 2 "--path '${path}' is not under mount '${mount}' (expected ${mount}/data/<key>). A key from another mount combined with -mount=${mount} would address a different record"
   [[ "${path}" != *".."* ]] \
     || die 2 "--path '${path}' contains '..' — refusing"
   # Host plane only (D6): this wrapper never touches a k8s/ payload path.
@@ -129,7 +134,12 @@ read_record() {
   err_file="$(mktemp)"
   # shellcheck disable=SC2064
   trap "rm -f '${err_file}'" RETURN
-  if raw="$("${bao_bin}" kv get -format=json -mount="${mount}" "${path}" 2>"${err_file}")"; then
+  # NOTE (live 2026-11-06, CLI 2.7.1 vs server 2.6.2): `bao kv get` preflights
+  # sys/internal/ui/mounts even with -mount= and even as root (403), dying
+  # before it reads. `bao read` is a direct GET on the full API path and
+  # answers 'No value found at <path>' (rc=2) for a missing key — which is
+  # exactly the string the classification below matches on.
+  if raw="$("${bao_bin}" read -format=json "${path}" 2>"${err_file}")"; then
     RECORD_STATE="present"
     RECORD_JSON="${raw}"
     RECORD_VERSION="$(printf '%s' "${raw}" | jq -er '.data.metadata.version // empty' 2>/dev/null || true)"
@@ -314,8 +324,13 @@ cmd_seed() {
   # An absent record takes exactly one `put -cas=0` (create-only) and every
   # later property of the same batch a `patch` at the bumped version; a present
   # record goes straight to `patch`.
-  local record_exists=0 cur_version value args i
+  local record_exists=0 cur_version value args i rel_key
   [[ "${RECORD_STATE}" == "present" ]] && record_exists=1
+  # Writes use the mount-relative key (proven live 2026-11-06: `kv put/patch`
+  # with -mount + relative key succeed where `kv get` with a full API path
+  # 403s on the mounts preflight). assert_path already refused keys outside
+  # this mount, so the strip cannot escape it.
+  rel_key="${path#"${mount}"/data/}"
   cur_version="${RECORD_VERSION:-0}"
   for i in "${!PROPS[@]}"; do
     prop="${PROPS[i]}"
@@ -323,11 +338,11 @@ cmd_seed() {
     args=("${prop}=-")
     if [[ "${record_exists}" -eq 0 ]]; then
       # -cas=0 = write only if the record still does not exist.
-      printf '%s' "${value}" | "${bao_bin}" kv put -mount="${mount}" -cas=0 "${path}" "${args[@]}" >/dev/null \
+      printf '%s' "${value}" | "${bao_bin}" kv put -mount="${mount}" -cas=0 "${rel_key}" "${args[@]}" >/dev/null \
         || die 1 "the vault refused the create of '${prop}' in ${path} (CAS=0: the record appeared since the plan, or the token lacks write policy). Nothing was overwritten"
       record_exists=1
     else
-      printf '%s' "${value}" | "${bao_bin}" kv patch -mount="${mount}" -cas="${cur_version}" "${path}" "${args[@]}" >/dev/null \
+      printf '%s' "${value}" | "${bao_bin}" kv patch -mount="${mount}" -cas="${cur_version}" "${rel_key}" "${args[@]}" >/dev/null \
         || die 1 "the vault refused the write of '${prop}' in ${path} (CAS=${cur_version}: the record was rotated since the plan, or the token lacks write policy). Nothing was overwritten blindly"
     fi
     cur_version=$((cur_version + 1))

@@ -127,3 +127,13 @@ client → :443 → TPROXY redirect → Envoy (hostNetwork, mark 0x200/0x800)
 - **Single-writer + explicit orders held throughout** (reads anyone, writes on
   order, merges human) — the incident never metastasized into a config war
   between lanes.
+
+## Follow-up 2026-11-07 — CI ran green without touching the datapath (LANE-C)
+
+The same dead leg later stalled CI itself (runner daemon fetch timeout) and
+was routed around, not fixed: server `DEFAULT_ACTIONS_URL` + runner `--url`
+both pinned to the ClusterIP IP literal (run 594: 13/13 success). Full
+account in `odd/tasks/gateway-envoy-repair.md` L43, mechanism TIL in
+`docs/til/2026-11-07-ci-fetch-via-clusterip-lane-c.md`, human-oriented
+version in `docs/research/ci-recovery-lane-c-human-explanation.md`.
+Revert condition for the pins: the Envoy leg above being fixed.

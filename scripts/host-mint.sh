@@ -148,11 +148,14 @@ assert_within_ceiling() {
 read_admin_token() {
   # Prints the admin PAT on stdout for the caller to capture. Names-only
   # diagnostics: an empty read is never treated as a measurement.
+  # NOTE (live 2026-11-06, CLI 2.7.1 vs server 2.6.2): `bao kv get`
+  # preflights sys/internal/ui/mounts even with -mount= and even as root
+  # (403). `bao read` is a direct GET on the full API path.
   require_tools bao jq
   [[ -n "${BAO_TOKEN:-}" ]] \
     || die 2 "BAO_TOKEN is unset — the OpenBao root token is the one authorized pop-up: run 'eval \"\$(mise run bao:auth)\"' in this shell, then retry (ADR-111 D1: no vault unlock, no mint)"
   local raw value
-  if ! raw="$(bao kv get -format=json -mount=secret "${admin_record}" 2>/dev/null)"; then
+  if ! raw="$(bao read -format=json "${admin_record}" 2>/dev/null)"; then
     die 2 "cannot read the admin credential from OpenBao (${admin_record}) — check BAO_ADDR (${BAO_ADDR:-unset}) and BAO_TOKEN, and that the OpenBao port-forward is up. Seed the record first (docs/conventions/host-credential-standard.md §6)"
   fi
   if ! value="$(printf '%s' "${raw}" | jq -er --arg p "${admin_property}" '.data.data[$p] // empty' 2>/dev/null)"; then

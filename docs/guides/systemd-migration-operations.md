@@ -20,10 +20,10 @@ Under systemd, the user manager creates a delegated `user@<uid>.service` slice w
 2. Enable and start the user manager: `systemctl --user enable --now` for services; `loginctl enable-linger aner`.
 3. Verify delegation: `podman info` must report `cgroupManager: systemd` (not `cgroupfs`).
 4. Move fetch quadlets from rootful (system units in `/etc/containers/systemd/`) to rootless (user units in `~/.config/containers/systemd/`):
-   - `cp /etc/containers/systemd/{crawl4ai,searxng}.container ~/.config/containers/systemd/`
+   - `cp /etc/containers/systemd/{crw,searxng}.container ~/.config/containers/systemd/`
    - `systemctl --user daemon-reload`
-   - `systemctl --user enable --now crawl4ai searxng`
-5. Stop and remove the rootful containers: `doas podman rm -f crawl4ai searxng` (rootful socket).
+   - `systemctl --user enable --now crw searxng`
+5. Stop and remove the rootful containers: `doas podman rm -f crw searxng` (rootful socket).
 6. Verify rootless enforce: `podman run --rm --memory=50m ...` must OOM-kill. Run `containers/fetch-stack/smoke.sh`.
 7. Remove the rootful workaround and the doas session toolkit (`rm /etc/doas.d/99-fetch-session.conf`).
 8. Remove the dedicated cgroup: `rmdir /sys/fs/cgroup/podman-aner` (or reboot clears it).

@@ -23,8 +23,8 @@
 #   1. `BAO_TOKEN` gate — one authorized vault unlock, nothing runs without it.
 #   2. `scripts/host-mint.manifest` — per-account ceiling, deny-by-default. An
 #      account absent from the file cannot be minted for; a scope outside its
-#      line is refused before any network call. `all` and admin-class scopes are
-#      refused structurally.
+#      line is refused before any network call. `all` and the `admin` group are
+#      refused structurally, whatever a ceiling line says.
 #   3. Audit line — account, scopes, purpose, token id and a 12-hex fingerprint
 #      of the value, so every mint has a DELETE target (D7).
 #
@@ -114,13 +114,20 @@ ceiling_of() {
 }
 
 assert_scope_syntax() {
-  # Structural refusals first: `all` is never mintable, and a scope outside the
-  # read:/write: vocabulary is a typo or an escalation attempt, not a request.
+  # Structural refusals first: `all` is never mintable, the `admin` group is
+  # never mintable, and a scope outside the read:/write: vocabulary is a typo or
+  # an escalation attempt, not a request. These hold whatever a ceiling line
+  # says — a human who widens a ceiling by mistake must still not get site
+  # administration out of it.
   local scope="$1"
   [[ "${scope}" != "all" ]] \
     || die 2 "refusing scope 'all': the ceiling is a list of individual scopes, and a god-mode token is prohibited (docs/conventions/forgejo-token-lifecycle.md)"
+  case "${scope}" in
+    read:admin|write:admin)
+      die 2 "refusing scope '${scope}': the admin group is never mintable here, whatever a ceiling line says (ADR-111 D3). Site administration belongs to the provider, not to an acked mint" ;;
+  esac
   [[ "${scope}" =~ ^(read|write):[a-z]+$ ]] \
-    || die 2 "refusing scope '${scope}': expected read:<group> or write:<group> (admin-class and wildcard scopes are never mintable here)"
+    || die 2 "refusing scope '${scope}': expected read:<group> or write:<group> (wildcard scopes are never mintable here)"
 }
 
 assert_within_ceiling() {

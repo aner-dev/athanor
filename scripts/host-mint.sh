@@ -424,7 +424,13 @@ cmd_status() {
 
   # Drift: what an account HOLDS must sit inside what it MAY be given. A scope
   # granted outside the ceiling is a manifest disagreement, not a style opinion.
+  # Two classes of rows:
+  #   - measured accounts: granted ⊆ ceiling is checkable (rc=1 on a violation);
+  #   - ceiling accounts with NO measurement: drift unknown — the ceiling exists
+  #     but nothing records what the account actually holds, so the row is
+  #     printed (non-fatal) instead of being silently dropped (S9).
   printf '\ndrift (granted ⊆ ceiling):\n'
+  local measured_names=" "
   if [[ -f "${MEASURED_MANIFEST}" ]]; then
     while IFS= read -r line; do
       case "${line}" in
@@ -432,6 +438,7 @@ cmd_status() {
       esac
       name="${line%%:*}"
       scopes="${line#*:}"
+      measured_names+="${name} "
       ceiling="$(ceiling_of "${name}")"
       if [[ -z "${ceiling// /}" ]]; then
         printf '  %-20s WARN measured but no ceiling line (unmintable until a human order adds one)\n' "${name}"
@@ -454,6 +461,18 @@ cmd_status() {
   else
     printf '  (no measured manifest at %s — drift not checked)\n' "${MEASURED_MANIFEST}"
   fi
+  # Ceiling accounts with no dated measurement: name them instead of dropping
+  # them, so a ceiling without evidence is visible (renovate-bot today).
+  while IFS= read -r line; do
+    case "${line}" in
+      ''|\#*) continue ;;
+    esac
+    name="${line%%:*}"
+    case " ${measured_names} " in
+      *" ${name} "*) continue ;;
+    esac
+    printf '  %-20s drift unknown — no dated measurement in %s\n' "${name}" "${MEASURED_MANIFEST}"
+  done < "${manifest}"
   return "${rc}"
 }
 

@@ -14,7 +14,10 @@ a private file with `--credential-store file`). There is no single env var
 that hides all accounts — instance selection is explicit per command (§2).
 
 - `gt auth status` — shows every account gt can use, the active one per
-  instance, and how each authenticates. Tokens are never printed.
+  instance, and how each authenticates. Tokens are never printed, but every
+  stored credential is resolved to report validity — so it reads the keyring
+  once per account and is a **human** command. An agent diagnoses with
+  `mise run gt:doctor`.
 - `gt auth status --verify` — checks each credential against its instance
   (fails with exit 4 when a credential is missing or rejected; with `--json`
   it exits 0 either way — read `credential_available`, `verified`, `error`).
@@ -43,6 +46,16 @@ always scope explicitly in scripts (`--host`, `-R`), or let
 
 Account names only — never print token values.
 
+**An agent never reads that keyring.** Every keyring-backed `gt` invocation
+resolves the token again, which is one KeePassXC prompt per command. The agent
+path is `mise run gt:agent -- <gt args>`: `scripts/gt-harness.sh` reads
+`secret/data/host/agent/gt` property `forgejo_admin_token` from OpenBao and
+hands it to the child process as `GITEA_TOKEN`, with `GITEA_CLI_HOST` and
+`GITEA_CLI_USER` pinned so the credential and the account cannot disagree.
+Env-only, exactly one credential in play, and a missing record refuses rather
+than falling back to the keyring. The keyring stays with the human login.
+Normative rule and boundaries: `docs/conventions/host-credential-standard.md`.
+
 ## 3. `forgejo` remote is canonical
 
 `git remote -v` shows `forgejo` (canonical) plus `github`, `github-backup`,
@@ -61,11 +74,13 @@ output (precedent: `docs/rotation-debt-2026-10-10.md` — a past `grep` leaked
 
 ## 5. Access via `:443` (front door live)
 
-`https://forgejo.athanor.local` (`:443`) is live **200**. One supported way in:
+`https://forgejo.athanor.local` (`:443`) is live **200**. Two layers, one
+credential plane and one context plane:
 
 | Path | How | Survives gateway incidents? |
 |---|---|---|
-| **`scripts/gt-forgejo.sh`** (the supported path) | Injects `--host/--user` (global) plus `-R <slug>` only where the resolved leaf declares `-R/--repo`, then `exec`s `gt`. No tunnel. `auth` paths get no injection; org-scoped (`--owner/--org`) and repo-less `api` endpoints skip `-R`. | **Yes** — direct over the front door, no bypass lane involved. |
+| **`mise run gt:agent -- <args>`** (the agent path) | `scripts/gt-harness.sh`: materializes `GITEA_TOKEN` from OpenBao, pins instance + account, then runs `scripts/gt-forgejo.sh`. No keyring read, no pop-up. | **Yes** — same front door, direct. |
+| **`scripts/gt-forgejo.sh`** (context only) | Injects `--host/--user` (global) plus `-R <slug>` only where the resolved leaf declares `-R/--repo`, then `exec`s `gt`. No tunnel. `auth` paths get no injection; org-scoped (`--owner/--org`) and repo-less `api` endpoints skip `-R`. The credential, when no `GITEA_TOKEN` is exported, comes from the keyring. | **Yes** — direct over the front door, no bypass lane involved. |
 
 Use the wrapper. `~/.local/bin/gt-forgejo` is a PATH shim for the same script,
 and it takes the same arguments as `gt`:
@@ -100,6 +115,7 @@ mise install --locked                  # green: lockfile + checksums enforced
 gt auth status                          # forgejo_admin on forgejo.athanor.local, keyring
 gt auth status --verify                 # each credential valid, names only
 scripts/gt-forgejo.sh doctor            # :443 health + auth + gt doctor, read-only
+mise run gt:doctor                      # credential plane (OpenBao record names) + the above
 ```
 
 ### Re-verify command coverage
@@ -131,6 +147,8 @@ raw single-file asset renamed to the `gt` shim; checksums land in
 | Symptom | Cause / fix |
 |---|---|
 | `gt auth status` empty or exit 4 | No account stored — human runs `gt auth login --host <url> --with-token` (refresh needs `--yes`); env-only alternative is `GITEA_TOKEN` + `GITEA_CLI_HOST` |
+| `gt-harness: cannot read the Forgejo credential from OpenBao` | The host record is missing, `BAO_TOKEN` expired, or the port-forward is down. `mise run gt:doctor` names which; seed `secret/data/host/agent/gt` property `forgejo_admin_token` (`docs/conventions/host-credential-standard.md` §6). Never "fix" it by exporting a keyring token |
+| `gt-harness: an env token (GITEA_TOKEN) is already set` | Exactly one credential in play: unset it, or ask for it explicitly with `--credential env` |
 | `auth status --verify` fails for a repo-scoped token | Same class as the old `tea logins status` false negative: diagnose with `scripts/gt-forgejo.sh doctor`, never by reading the token |
 | Mutating call fails mid-flight: missing scope | Missing scope discovered too late. Gate first: `mise run gt:check-scopes -- --user <name> --require <scope> [...]` (minute 1, with remedy). Normative lifecycle: `docs/conventions/forgejo-token-lifecycle.md` |
 | `gt run list` / `gt workflow list`: `repository ... not found` | Upstream gap S3 (`gitea/cli#53`), not auth. Use `gt pr checks` + `fj-ex` (`mise run ci:logs`) |
@@ -143,6 +161,8 @@ raw single-file asset renamed to the `gt` shim; checksums land in
 - `.agents/skills/gt-core/SKILL.md` — `gt-core`: host/user/repo/api command reference.
 - `.agents/skills/gt-pr-workflow/SKILL.md` — `gt-pr-workflow`: template PR lifecycle.
 - `scripts/gt-forgejo.sh` — `--host/--user/-R` injection wrapper (§5); `~/.local/bin/gt-forgejo` is a PATH shim for it.
+- `scripts/gt-harness.sh` — credential plane: OpenBao → `GITEA_TOKEN`, then `scripts/gt-forgejo.sh` (`mise run gt:agent`, `mise run gt:doctor`).
+- `docs/conventions/host-credential-standard.md` — the one-pop-up rule and the per-CLI routes (normative).
 - `scripts/gt-forgejo.sh doctor` — read-only health + auth diagnostics.
 - `docs/conventions/forgejo-pr-body.md` — `--body-file` enforcement.
 - `docs/conventions/branch-worktree-naming.md` — `<type>/<slug>` vocabulary, closure via `gt` PR.

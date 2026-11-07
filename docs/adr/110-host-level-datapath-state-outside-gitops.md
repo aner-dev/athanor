@@ -75,6 +75,52 @@ the first instance, not the subject.
    boundary. The operator applies, verifies, and retires it; the repo
    records the declaration, the risk, and the removal condition.
 
+### Amendment 2026-11-06 — second instance: converging persistence
+
+Decision element 1 fixed the persistence form as a boot hook. That holds for the
+first instance and does **not** hold for the second: the 2026-11-06 Gateway
+outage (`docs/til/2026-11-06-transparent-socket-mark-clobber.md`) is fixed by a
+rule that lives **inside `CILIUM_PRE_mangle`**, a chain the Cilium agent rebuilds
+whenever it reinstalls its iptables ruleset — on any agent restart, image bump or
+rollout, not only at boot.
+
+The persistence form follows the loss event, not the instance number:
+
+- state lost at boot only → `local.d` boot hook (instance 1);
+- state lost at an arbitrary moment → an idempotent `converge` on a schedule,
+  which subsumes the boot case. A hook would be green at every boot and still
+  leave the Gateway down after the first image bump.
+
+On this node the schedule is `cronie` (the host runs OpenRC, not systemd): one
+crontab line, `* * * * *`, invoking the installed script through a narrow `doas`
+exception — the same shape as `athanor-gwdiag`. A first draft of this amendment
+specified systemd units; that was wrong for this host and is recorded here
+because the mistake is instructive: ADR-110's own text said `local.d`, and the
+platform has to be read before the persistence mechanism is chosen, exactly like
+the `doas.d` drop-in that a previous session assumed and this one measured to be
+inert.
+
+Instance 2 sources: `scripts/cilium-pre-mangle-guard.sh` (the executable
+`status` / `converge` / `remove` form required by element 1) and
+`scripts/cron/cilium-pre-mangle-guard.cron` (the crontab line plus its install
+notes). Two properties are part of the declaration because they are what make
+the reconciler trustworthy rather than decorative:
+
+- a refused read (`EPERM` on the chain) reports `UNREADABLE` and exits 21; it is
+  never reported as a missing rule. Silence must not be read as health — the
+  rule this ADR exists for was invisible for exactly that reason. The same
+  applies to the scheduler: `doas` strips the environment, so the ntfy endpoint
+  is read by the script from `/etc/cilium-pre-mangle-guard.env`, never exported
+  from the crontab where it would silently never arrive.
+- notification fires only when a run **enters** a non-ok outcome. A silent repair
+  would delete the evidence that the state keeps being lost, which is the signal
+  that the upstream bug is still live.
+
+Removal condition (instance 2): remove the guard, its units and this amendment
+when a Cilium version stops clobbering the mark (the `IP_TRANSPARENT`
+reproduction leaves `in_martian_src` flat and `PRE2 MARK` at `0x35080f01`), or
+when Cilium drops iptables — `converge` then exits 20 on every run and says so.
+
 ## Consequences
 
 ### Positive
@@ -123,3 +169,12 @@ the first instance, not the subject.
   same signature).
 - `scripts/cilium-proxy-return-rule.sh` (executable declaration),
   `/etc/local.d/cilium-proxy-return-rule.start` (boot persistence).
+- Instance 2: `scripts/cilium-pre-mangle-guard.sh`,
+  `scripts/cron/cilium-pre-mangle-guard.cron`,
+  `tests/scripts/test-cilium-pre-mangle-guard.sh`.
+- `docs/til/2026-11-06-transparent-socket-mark-clobber.md` (mechanism, the
+  `in_martian_src` instrument, the `IP_TRANSPARENT` reproduction).
+- Upstream comment with the reproduction and this guard:
+  `cilium/cilium#49784` (`issuecomment-6661634566`), plus `#16166` (netfilter
+  interop umbrella) and `#12879` (Cilium intends to remove iptables — the day
+  that lands, instance 2 retires itself with exit 20).

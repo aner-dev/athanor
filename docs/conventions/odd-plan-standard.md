@@ -77,6 +77,7 @@ doctrine as S20).
 | Session handoff and close-out obligation (until the dedicated standard lands; tracked in `odd/tasks/agentic-harness-standard.md` T4) | `odd/TEMPLATE.md` `## Log` rule + `scripts/check-odd-plan.sh` S6 |
 | Delegation triggers and routing | `AGENTS.md` |
 | Branch vocabulary, worktree rules, post-merge phase | `docs/conventions/branch-worktree-naming.md`, `docs/conventions/worktree-workflow.md` |
+| Feature identity: one live document per branch, rounds extend, `Parent track:` | `docs/conventions/branch-worktree-naming.md` |
 
 ## Artifacts
 

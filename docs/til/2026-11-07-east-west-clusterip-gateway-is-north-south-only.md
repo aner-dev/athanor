@@ -35,15 +35,17 @@ everything it serves stays healthy.
 - Single-URL convenience remains fine for humans and external systems; the
   rule binds **cluster-internal clients only**.
 
-## Open application (staged, not implemented)
+## Open application — ATTEMPTED 2026-11-07, FALSIFIED live
 
-Registry scans (`ImageRepository/portfolio-site`) still go through the
-gateway and stall on the token realm. The reflector already targets the
-ClusterIP (R2), but its `dockerconfigjson` is keyed to
-`registry.athanor.local`, so requests arrive anonymous and detour to the
-gateway realm. Fix direction: a second `auths` entry keyed to the
-in-cluster host with the same Vault-sourced credentials (template-only
-change in `apps/portfolio-site/base/externalsecret-registry.yaml`, no new
-secret values). Verify live: ESO refresh → `ImageRepository Ready=True`.
-Needs its own lane + human order (secret-adjacent, wider blast radius than
-CI).
+Registry scans (`ImageRepository/portfolio-site`) stall on the gateway
+token realm. The reflector already targets the ClusterIP (R2) but its
+`dockerconfigjson` was keyed to `registry.athanor.local`, so requests
+arrived anonymous. Attempt: second `auths` entry keyed to the in-cluster
+host, same Vault creds (repo commit, then reverted via `git revert`, no
+rewrite). Live result: ESO synced both entries, the reflector retried and
+STILL detoured to `https://forgejo.athanor.local/v2/token` → timeout.
+Mechanism corrected: Forgejo demands the Bearer token flow against the
+ROOT_URL-derived realm even when Basic creds are presented — no
+client-side credential arrangement avoids the gateway. S3 genuinely waits
+on the gateway fix (upstream `cilium/cilium#49784`); the reverted commit
+stays in history as evidence.

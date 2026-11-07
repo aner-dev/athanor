@@ -20,11 +20,12 @@
 # the derivation call needs no password, no UI and no shell in the pod.
 #
 # What is ENFORCED (the real controls, ADR-111 D2):
-#   1. `BAO_TOKEN` gate — one authorized vault unlock, nothing runs without it.
-#   2. `scripts/host-mint.manifest` — per-account ceiling, deny-by-default. An
-#      account absent from the file cannot be minted for; a scope outside its
-#      line is refused before any network call. `all` and the `admin` group are
-#      refused structurally, whatever a ceiling line says.
+#   1. `scripts/host-mint.manifest` present, then scope syntax (`all`, the
+#      `admin` group and wildcards refused structurally), then per-account
+#      ceiling (deny-by-default). These are argument validation over a public
+#      file and leak nothing, so an impossible request costs no pop-up.
+#   2. `BAO_TOKEN` gate — one authorized vault unlock; nothing runs without it,
+#      and it still precedes any network call or vault read.
 #   3. Audit line — account, scopes, purpose, token id and a 12-hex fingerprint
 #      of the value, so every mint has a DELETE target (D7).
 #
@@ -293,9 +294,11 @@ parse_mint_args() {
 
 preflight() {
   # Order is the documented one (docs/conventions/forgejo-token-lifecycle.md):
-  # vault gate, account ceiling, scope ceiling, then the caller's own ack.
-  [[ -n "${BAO_TOKEN:-}" ]] \
-    || die 2 "BAO_TOKEN is unset — the OpenBao root token is the one authorized pop-up: run 'eval \"\$(mise run bao:auth)\"' in this shell, then retry (ADR-111 D1: no vault unlock, no mint)"
+  # (1) manifest present, (2) scope syntax, (3) account + scope ceiling,
+  # (4) BAO_TOKEN vault gate, (5) the caller's own ack (checked in cmd_mint).
+  # Steps 1-3 are argument validation over a public file and leak nothing, so
+  # an impossible request is refused without costing a human pop-up (S8). The
+  # gate still precedes any network call and any vault read.
   [[ -f "${manifest}" ]] || die 2 "ceiling manifest not found: ${manifest}"
   local scope
   for scope in "${SCOPES[@]}"; do
@@ -309,6 +312,8 @@ preflight() {
   for scope in "${SCOPES[@]}"; do
     assert_within_ceiling "${ACCOUNT}" "${scope}"
   done
+  [[ -n "${BAO_TOKEN:-}" ]] \
+    || die 2 "BAO_TOKEN is unset — the OpenBao root token is the one authorized pop-up: run 'eval \"\$(mise run bao:auth)\"' in this shell, then retry (ADR-111 D1: no vault unlock, no mint)"
 }
 
 cmd_request() {

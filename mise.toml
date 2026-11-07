@@ -197,9 +197,17 @@ run = "tofu -chdir=tofu/codeberg-recovery apply -auto-approve"
 description = "Fail-fast: verify a gt account covers the scopes a track needs (diagnoses, never mints)"
 run = "scripts/gt-check-scopes.sh"
 
+[tasks."gt:agent"]
+description = "Run a gt command with the Forgejo credential materialized from OpenBao"
+file = "mise/tasks/system/gt-agent"
+
+[tasks."gt:doctor"]
+description = "Show the gt credential plane and the Forgejo context plane (names only, no pop-up)"
+file = "mise/tasks/system/gt-doctor"
+
 # -- Podman Forgejo PAT for forgejo container registry (`podman login forgejo.athanor.local`)
 [tasks."podman:login"]
-description = "Authenticate Podman against local Forgejo registry"
+description = "Authenticate Podman against local Forgejo registry (PAT from OpenBao, no keyring pop-up)"
 file = "mise/tasks/cluster/podman-login-forgejo"
 
 # ------------------------------------------------------------------------------

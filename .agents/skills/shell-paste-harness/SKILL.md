@@ -59,6 +59,37 @@ owns the handoff format.
    command runs.
 5. Keep blocks short: one heredoc per message max; credential minting
    (user-shell step, MATERIAL-adjacent) always goes printf-style.
+6. One action per paste: keep each pasted command to a single short line —
+   a `&&` chain that wraps visually can split on paste and execute as
+   fragments (observed twice with `git -C <dir>` losing its argument).
+   Prefer `cd <dir> && ...` over `git -C <dir>` in pastes. End every
+   destructive or multi-step paste with a verify-after
+   (`... || echo OK-<cosa>`) so a partial run is visible, never silent.
+7. **Budget the width: 80 characters per pasted line, measured.** The
+   clipboard path renders narrow, and the failure is not only a split —
+   it is character LOSS at the wrap point. Measured on 2026-11-06, same
+   human, same terminal, one session: 158 chars → three fragments; 128 →
+   two; 104 and 94 → truncated mid-token (`rm /tmp/g.en`, a command
+   ending in `&& rm /tmp/g.env` that lost its last character); 79 and
+   below → never failed. A wrapped `&&` chain leaves a HALF-RUN state:
+   the first command applied, the cleanup never ran. Count the line
+   before sending it; if it does not fit, split it into separate
+   independent commands (no `&&`) and say "una por una".
+8. **Never put a capability inside a pasted command.** A broken paste
+   executes its own fragments, so the fragment itself is printed by the
+   shell: a torn `curl ... "$URL"` produced
+   `sh: line 2: https://ntfy.sh/<topic>: No such file or directory` and
+   leaked a live ntfy topic into the transcript — a leak that no
+   `-o /dev/null` on the *intact* command would have prevented. Values
+   (tokens, topic URLs, passwords) go into a file the human writes with a
+   short command that never echoes them; the pasted commands only
+   reference the file.
+9. **Silence writers that echo: `tee` prints what it writes.**
+   `... | sudo tee /etc/<file>` without `>/dev/null` prints the secret
+   to stdout — the same live topic leaked a second time, after rule 8
+   was already written, on 2026-11-06. Root-file writes go
+   `... | sudo tee /etc/<file> >/dev/null`, and the verify-after is
+   shape-only (`stat -c '%a %U'`, byte count, `http_code`), never the value.
 
 ## References
 

@@ -9,6 +9,11 @@ metadata:
 
 ## Activation Contract
 
+> Name debt (kept on purpose, 2026-11-02): `tea` in the skill name is historic
+> (retired in #241; closure is via `gt pr`). Renaming the directory would break
+> live references for zero functional gain, so the name stays and this note
+> records the decision.
+
 Use this skill when an agent must create, work inside, and close a feature worktree for ODD implementation (2+ non-trivial files, or stacked slices). Never use native `git worktree`; coordination (hooks, markers, `wt list`) requires `worktrunk` (pinned 0.80.0, `mise.toml`).
 
 Use when:
@@ -41,6 +46,7 @@ Do not use for:
 | Abandoned worktree / stale marker / collision | `wt list`; clear marker; ask human |
 | Stale base (local `main` behind `forgejo/main`) | `git fetch forgejo`; never commit onto stale base |
 | Slice on top of an existing slice | No nesting; parent merges first, child rebases (`--base=@`) |
+| Round on an existing feature branch (review findings, fix round) | Extend `odd/tasks/<slug>.md`: new task IDs + one verbatim `## Log` entry. Never a second live document for one branch (`branch-worktree-naming.md`) |
 | Kubernetes pre-merge validation slice | Via `k3d-local-dev`: classify lane per diff (docs/values→L2-L3 local; app→instant bare k3s; CNP/net/Flux-structure→disposable-full; live→post-merge only), record `lane:` in feature doc; then create → bootstrap Flux → validate CNPs/connectivity → SOPS decrypt → destroy |
 | Live cluster access | Post-merge single-writer only (one writer at a time by convention); pre-merge live from a second worktree is a misroute — reroute to a lane above |
 

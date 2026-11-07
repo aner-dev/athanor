@@ -65,6 +65,13 @@ Verified for Forgejo: `forgejo-forgejo-http` ClusterIP `10.43.122.247:3000` (HTT
 - `odd/tasks/fix-gateway-403.md` — SSOT for live state and revert order.
 - Upstream: `cilium/cilium#49297` (ingress→world 8→2 deny), `cilium/cilium#45913` (passthrough on non-standard port, fixed in 1.20).
 
+## Véase también
+
+Dos modos de fallo DIFERENTES en el mismo vecindario host-netns↔Gateway:
+
+- `docs/research/postmortem-2026-11-04-gateway-proxy-return.md` — outage total del ingreso HTTPS (503 a 5.0s) por reply de proxy ruteado a `cilium_host` en vez de entregado al socket (`fwmark 0x80b00`, sin regla de egress-proxy sin cifrado). El pod y el listener estaban sanos; este TIL trata del alcance del host, aquél del retorno del proxy.
+- `docs/adr/110-host-level-datapath-state-outside-gitops.md` — cómo se declara, verifica y retira el estado de datapath a nivel de host (la `ip rule` es su primera instancia) que GitOps no puede poseer.
+
 ## CORRECTION (2026-10-17, later the same day) — the node DOES reach this Gateway's L7 listeners
 
 The table above was measured while `CiliumEnvoyConfig/kube-system/cilium-gateway-internal-gateway`

@@ -394,3 +394,22 @@ ClusterIP:80`: 1.20.1=timeout, 1.20.2=timeout, 1.20.3=timeout; control
 fallo NO es una regresión de versión en este rango. Siguiente: discriminar
 modo/config (L2/VIP, flags gatewayAPI extra de prod, tproxy/external-envoy),
 no seguir bajando versiones.
+
+### 3.6 Deltas de modo/config: ninguno restaura (2026-11-07)
+
+Probados de a uno en k3d 1.20.3 (con backend L7 confirmado activo antes de medir):
+`gateway-api-alpn/app-protocol=true` → timeout; `bpf-masquerade=true` +
+`devices=eth0` → timeout; `bpf-tproxy=true` → inconcluyente (pierde la
+programación del backend en la ventana medida, revertido). Asimetría
+host-vs-pod replicada: pod normal = timeout sin traza, pod hostNetwork =
+refused inmediato, con Envoy `upstream_cx_total 0` en ambos casos.
+
+### 4.3 Operativa del lab: la programación del backend L7 flapea con cada restart
+
+Tras `rollout restart ds/cilium`, `cilium-dbg service list` muestra el frontend
+del Gateway SIN backend durante un rato (probe = `refused`). Medir en esa
+ventana produce un dato falso. Procedimiento obligatorio: confirmar backend
+`1 => 127.0.0.1:<proxy> (active)` antes de cada probe; si no vuelve solo,
+`rollout restart deploy/cilium-operator` + espera. **TRAMPA #10:** un `refused`
+con backend vacío es artefacto de ventana de reprogramación, no evidencia de
+clase de fallo.

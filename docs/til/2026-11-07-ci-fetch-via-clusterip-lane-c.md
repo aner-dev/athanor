@@ -44,9 +44,10 @@
    Follow-up: freeze it via `spec.clusterIP`.
 2. **Revert condition**: both knobs back to `https://forgejo.athanor.local/`
    when the Envoy gateway leg is fixed (upstream `cilium/cilium#49784`).
-3. **Alert gap**: nothing watches this coupling or the underlying leg today
-   (proposal: watcher with ClusterIP-drift + pod→gateway canary + stuck-job
-   verdict latency → ntfy; see `odd/tasks/gateway-envoy-repair.md` L43).
+3. **Alert gap** (covered 2026-11-07): `scripts/check-ci-fetch-route.sh`
+   (`mise run ci:fetch-route`, daily cron while the event unfolds) watches
+   pin-drift, daemon `ls-remote` failures and stalled scans; external ntfy
+   sink, report-only.
 
 ## Repro / verify
 

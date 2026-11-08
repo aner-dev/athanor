@@ -56,8 +56,9 @@ Human interactive shell is **zsh**: any command handed to the user must be zsh-s
   work in the principal checkout. Two narrow exceptions, and only these: (a) a **detached
   throwaway worktree under `mktemp -d`** for a read-only dry-run — it creates no branch and touches
   no provided worktree, and it must be removed afterwards; (b) the agent **may** create the feature
-  worktree with `wt switch -c <branch> --base <ref>` once the human has named the branch and the
-  base, or has authorized it for the session. Cleanup is part of it: a dry-run left with an unmerged
+  worktree with `wt switch -c <branch> --base <ref>` once the human has authorized the session —
+  the agent proposes the convention-checked name (`branch-worktree-naming.md`); the human names
+  branch+base only as an override. Cleanup is part of it: a dry-run left with an unmerged
   index makes `git worktree remove` refuse, so clear the index with `git read-tree --reset -u HEAD`
   (plumbing, not `git reset --hard`) and never reach for `--force`. Follow-on slices stack parent-first (`wt switch --create <type>/<slug> --base=@` + `git rebase --onto main <old-parent> <child>`; parent merges to `main` before the child) — never nest a worktree inside another (hard rule, `branch-worktree-naming.md`).
 - **Markers:** if you set a branch marker/vars, clear it when the work finishes (`wt config state marker clear --branch <branch>`); never leave markers on branches you no longer own. Retire-time clears stay human (`worktree-workflow.md` step 12).

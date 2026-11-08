@@ -229,9 +229,29 @@ cmd_apply() {
   # the 262144-byte client-side limit (`metadata.annotations: Too long`), which is
   # how Flux applies them too. Found by running the lane, not by reading it.
   kubectl apply --server-side --force-conflicts -f "$ROOT/infrastructure/crds/gateway-api/crds.yaml" >/dev/null
-  kubectl apply -f "$FIXTURES"
+  # 05-gatewayclass.yaml carries CiliumGatewayClassConfig, whose CRD only exists
+  # with gatewayAPI.enabled=true. The lane does not enable it (T9: the HTTP
+  # surface is out of scope; the mechanism is the owned proof), so that one
+  # decorative resource is tolerated here - any other apply error still fails.
+  local apply_out other_errors
+  apply_out="$(mktemp)"
+  if kubectl apply -f "$FIXTURES" >"$apply_out" 2>&1; then
+    cat "$apply_out"
+  else
+    cat "$apply_out"
+    other_errors="$(grep '^error:' "$apply_out" | grep -v 'CiliumGatewayClassConfig' || true)"
+    if [ -n "$other_errors" ]; then
+      rm -f "$apply_out"; return 1
+    fi
+    echo "note: CiliumGatewayClassConfig skipped (no gatewayAPI controller; T9)"
+  fi
+  rm -f "$apply_out"
   kubectl -n "$NS" wait --for=condition=Available deploy --all --timeout=180s
-  kubectl -n "$NS" wait --for=condition=Programmed "gateway/$GATEWAY" --timeout=180s
+  if kubectl get crd ciliumgatewayclassconfigs.cilium.io >/dev/null 2>&1; then
+    kubectl -n "$NS" wait --for=condition=Programmed "gateway/$GATEWAY" --timeout=180s
+  else
+    echo "note: gateway Programmed wait skipped (no gatewayAPI controller; T9)"
+  fi
   kubectl -n "$NS" get gateway,httproute -o wide
 }
 

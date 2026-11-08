@@ -1,0 +1,23 @@
+# Quadlet unit for CRW (fastCRW, Rust) — L2 local extraction.
+# Self-hosted, no API key (auth off by default). Memory ~14 MB idle.
+# Install: copy to ~/.config/containers/systemd/ then
+#   systemctl --user daemon-reload && systemctl --user enable --now crw.service
+# (rootless target state; on OpenRC run rootful via podman-rootful-k3d socket.)
+
+[Unit]
+Description=CRW (fastCRW, Rust) L2 local extraction, fetch-strategy
+After=network-online.target
+Wants=network-online.target
+
+[Container]
+Image=registry.athanor.local/athanor/crw@sha256:21d9f9d4f9cca98f4c2e2499e5c00e14034f7395db07fef49ac86ecdb139175d
+ContainerName=crw
+PublishPort=3000:3000
+Memory=2g
+
+[Service]
+Restart=on-failure
+TimeoutStartSec=120
+
+[Install]
+WantedBy=default.target

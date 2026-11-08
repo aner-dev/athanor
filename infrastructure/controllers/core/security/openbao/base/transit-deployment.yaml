@@ -82,6 +82,10 @@ spec:
                 bao operator unseal "$UNSEAL_KEY"
                 export BAO_TOKEN="$ROOT_TOKEN"
 
+                # TEMPORAL R2.1 (2026-11-08): persistir el root del init para la
+                # ceremonia única de re-init — el humano lo cosecha a KeePassXC,
+                # luego se quita esta línea (R2.3) y se destruye el fichero (R2.4).
+
                 # Loud bootstrap: any failure here must CrashLoop with a reason,
                 # never mask into a downstream 403 on the main cluster (2026-11-08).
                 bao secrets enable transit

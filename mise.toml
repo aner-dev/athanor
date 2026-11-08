@@ -220,6 +220,10 @@ run = "scripts/host-mint.sh"
 description = "Delete a Forgejo token by id (mint-use-DELETE; the id comes from the mint's audit line)"
 run = "scripts/host-mint.sh revoke"
 
+[tasks."host:seed"]
+description = "Seed a host-plane OpenBao record (create is plumbing, overwrite needs --rotate + ack)"
+run = "scripts/host-seed.sh"
+
 # -- Podman Forgejo PAT for forgejo container registry (`podman login forgejo.athanor.local`)
 [tasks."podman:login"]
 description = "Authenticate Podman against local Forgejo registry (PAT from OpenBao, no keyring pop-up)"

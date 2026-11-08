@@ -48,10 +48,16 @@ spec:
         athanor.io/gateway: "internal" # Attached directly to the Pod template metadata (required for the openbao UI)
 
       # --- AUTOMATED UNSEAL ENVIRONMENT BINDING ---
+      # BAO_TOKEN feeds the transit seal (openbao.org/docs/configuration/seal/transit:
+      # token may be BAO_TOKEN env; file literals strongly discouraged). Single origin:
+      # Secret openbao-transit-token (tofu-managed), read here and by transit bootstrap.
       extraSecretEnvironmentVars:
         - envName: BAO_UNSEAL_KEY
           secretName: openbao-auto-unseal
           secretKey: unseal-key
+        - envName: BAO_TOKEN
+          secretName: openbao-transit-token
+          secretKey: token
 
       # --- STORAGE BACKEND (Aligned Mount Path) ---
       dataStorage:
@@ -186,7 +192,6 @@ spec:
               mount_path      = "transit/"
               key_name        = "autounseal-key"
               tls_skip_verify = "true"
-              token           = "transit-root-token"
             }
 
             service_registration "kubernetes" {}

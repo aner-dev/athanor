@@ -1,7 +1,7 @@
 # Ephemeral Privileged Debug Pod — Usage and Disposal Runbook
 
 Contract: **ephemeral by design**. A standing privileged pod is a different
-proposal and is NOT authorized (ADR-111, Proposed). Every session ends with
+proposal and is NOT authorized (ADR-112, Proposed). Every session ends with
 DELETE.
 
 The reference manifest (`debug-pod-ephemeral-reference.yaml`, same directory)

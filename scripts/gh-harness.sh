@@ -372,7 +372,7 @@ resolve_agent_token() {
   command -v bao >/dev/null 2>&1 || die 127 "bao (OpenBao CLI) not found in PATH"
 
   local raw
-  if ! raw="$(bao kv get -format=json -mount=secret "${path}" 2>/dev/null)"; then
+  if ! raw="$(bao read -format=json "${path}" 2>/dev/null)"; then
     die 2 "cannot read the agent credential from OpenBao (${path}) — check BAO_ADDR (${BAO_ADDR:-unset}), BAO_TOKEN (eval \"\$(mise run bao:auth)\") and that the OpenBao port-forward is up"
   fi
 
@@ -453,7 +453,7 @@ cmd_token() {
   command -v bao >/dev/null 2>&1 || die 127 "bao (OpenBao CLI) not found in PATH"
 
   local raw
-  if ! raw="$(bao kv get -format=json -mount=secret "${path}" 2>/dev/null)"; then
+  if ! raw="$(bao read -format=json "${path}" 2>/dev/null)"; then
     die 2 "cannot read broker credentials from OpenBao (${path}) — check BAO_ADDR, BAO_TOKEN (eval \"$(mise run bao:auth)\") and port-forward"
   fi
 

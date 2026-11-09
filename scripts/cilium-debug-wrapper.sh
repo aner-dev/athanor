@@ -8,7 +8,7 @@
 #
 # Usage: cilium-debug-wrapper.sh <subcommand>
 #
-# ADR: docs/adr/111-scoped-debug-capability.md (Proposed).
+# ADR: docs/adr/112-scoped-debug-capability.md (Proposed).
 #
 set -eu
 

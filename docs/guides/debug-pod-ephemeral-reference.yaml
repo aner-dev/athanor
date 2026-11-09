@@ -5,7 +5,7 @@
 # (docs/guides/debug-pod-ephemeral-runbook.md) and is applied by hand with
 # `kubectl apply -f` on demand, then DELETEd on close.
 #
-# ADR: docs/adr/111-scoped-debug-capability.md (Proposed).
+# ADR: docs/adr/112-scoped-debug-capability.md (Proposed).
 apiVersion: v1
 kind: Pod
 metadata:

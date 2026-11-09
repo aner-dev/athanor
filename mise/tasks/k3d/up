@@ -6,7 +6,7 @@
 set -euo pipefail
 
 K3S_IMAGE="rancher/k3s:v1.34.5-k3s1"
-CILIUM_VERSION="1.20.3"
+CILIUM_VERSION="1.20.4"  # parity with the live GitOps pin (repository-oci.yaml tag)
 DRY_RUN="${DRY_RUN:-0}"
 if [[ "${1:-}" == "--dry-run" ]]; then
   DRY_RUN=1

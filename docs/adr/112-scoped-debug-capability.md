@@ -1,4 +1,4 @@
-# ADR-111: Scoped Agent Debug Capability (Read-Only Doas Wrapper + Ephemeral Privileged Debug Pod)
+# ADR-112: Scoped Agent Debug Capability (Read-Only Doas Wrapper + Ephemeral Privileged Debug Pod)
 
 - **Status:** Proposed
 - **Date:** 2026-11-05

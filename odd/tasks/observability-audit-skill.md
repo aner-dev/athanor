@@ -33,16 +33,16 @@ vmanomaly out; upstream patterns vendored with attribution, never reinvented.
 
 ## Tasks
 
-- [ ] T1 — Inventory live query endpoints + auth + CNP-safe paths
+- [x] T1 — Inventory live query endpoints + auth + CNP-safe paths
   (vmsingle/VL/VT/Alertmanager/Grafana). No fiction: every endpoint proven
   by effect before the skill names it. (S2)
-- [ ] T2 — Author `observability-audit/SKILL.md` (trigger, per-pillar
+- [x] T2 — Author `observability-audit/SKILL.md` (trigger, per-pillar
   checklist, N/A reasoning, output contract, triage boundary). (S1, S4)
-- [ ] T3 — Author `observability-query/SKILL.md` + references (adapted VM
+- [x] T3 — Author `observability-query/SKILL.md` + references (adapted VM
   query pattern, house endpoints). (S5)
-- [ ] T4 — Self-test both skills against headscale (the workload that
+- [x] T4 — Self-test both skills against headscale (the workload that
   birthed the checklist: scrape ✓, no rules, no dashboard, traces N/A).
-- [ ] T5 — skill-registry update + review pass. (S6)
+- [x] T5 — skill-registry update + review pass. (S6)
 
 ## Log
 
@@ -63,3 +63,4 @@ vmanomaly out; upstream patterns vendored with attribution, never reinvented.
 - L4 — T4 self-test headscale BY EFFECT (2026-11-07, live cluster, read-only port-forwards; post cold-boot state, node reboot ~165m prior, 44 restarts on pipeline pods): metrics EMIT ok (svc endpoints live 10.42.189.130:9090) but COLLECT BROKEN — vmagent `serviceScrape/headscale-system/headscale-scrape/0` DOWN, `up{job="headscale"}`=0 both series, lastError `no route to host` → handoff `observability` triage (S4 boundary held); parse UNKNOWN behind collect; alert GAP (no VMRule in apps/headscale/, cluster-wide VMRule list confirms none for headscale); dashboard GAP (file-seeded dashboards only vm-seed-overview/llm-usage/slo-portfolio-site). Logs EMIT ok (`kubectl logs` streams) but COLLECT BROKEN — VL `stats * _time:1h`=0 rows, headscale 24h empty → triage handoff. Traces N/A confirmed (VT `/api/services`=[] + no instrumentation point, na-catalog entry stands). Infra findings (out of scope, handed to triage, not repaired here): `VictoriaTracesDown` FIRING (victoriatraces-0 unresponsive per vmalert, yet pod Running + Jaeger API 200 — probe-vs-API split), `vm-backup` pod CreateContainerConfigError 97d. Endpoints.md: all four backends promoted manifest-only→proven-live 2026-11-07 (endpoints ANSWER; data-absence is pipeline state, not endpoint fiction).
 - L5 — T5 done 2026-11-07: registry verified current (rows 71-72, no edit needed), secret scan clean, S1-S6 all covered; work-unit commit 9901b9ed (signed) holds T1-T5. No push/PR — human decision per repo policy.
 - L6 — Review fixes 2026-11-07 (review 9901b9ed+005a7730): `curl -q` en 6 calls (api-reference + SKILL paso 2 + endpoints T4), warning `start`/`_time` VL, unidades traza + no re-agregar `/select/jaeger`, Tempo marcado house-only, cross-API como house rule con 2 excepciones (atribución corrige misattribution + snapshot/nota modified), leyenda `proven-live`=endpoint responde (0 filas/`[]` no es ficción), VL doblado confirmado live (`kubectl get svc -n victorialogs` + grafana values:143-147; OTel simple declarado DIVERGENCIA a triage), vmalertmanager nombre completo (`alerts-engine-vmalert.yaml:58`). Checks: secret scan limpio, frontmatter válido, base-integrity PASS (36 behind sin overlap).
+- L7 — Fix-round cierre (review PR #320, merge-only, SIN rewrite: rama compartida con escritor activo, update-strategy regla 4): scaffold d34c3ea1 queda sin Signed-off-by (desviación aceptada y registrada; attestation del PR corregida en el body); boxes T1–T5 tickeados; registry aclarado (`.agents/skills/catalog.yaml` = Catalog Flux upstream, 13 líneas, sin índice house que editar — corrige «rows 71-72» de L5); rama sincronizada con main vía merge 58bcf383 (merge-base 970a668c); scope del PR intacto (7 archivos) + este commit.

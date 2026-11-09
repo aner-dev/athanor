@@ -402,12 +402,6 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      - name: Setup mise toolchain
-        run: |
-          export ATHANOR_CI_GATE=1
-          mise trust
-          time -p mise install --locked "aqua:d2lang/d2"
-
       # Path gate (same detect-then-if pattern as adr-lint): drift only
       # means something when a diagram source or its portfolio copy changed.
       # Scheduled (nightly) runs always execute. Fail-open: if the diff
@@ -427,6 +421,15 @@ jobs:
           else
             echo "changed=false" >> "$GITHUB_OUTPUT"
           fi
+
+      # Setup AFTER the path gate (ci-cache-waste): a skipped job must not
+      # pay the install. Content stays verbatim per ci-workflow-standard.md.
+      - name: Setup mise toolchain
+        if: steps.diagrams_changed.outputs.changed == 'true'
+        run: |
+          export ATHANOR_CI_GATE=1
+          mise trust
+          time -p mise install --locked "aqua:d2lang/d2"
 
       - name: diagrams-check (SIGNAL)
         if: steps.diagrams_changed.outputs.changed == 'true'
@@ -712,12 +715,6 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      - name: Setup mise toolchain
-        run: |
-          export ATHANOR_CI_GATE=1
-          mise trust
-          time -p mise install --locked kustomize kubeconform yamllint kube-linter "github:home-operations/yayamlls@0.3.2" yq jq python
-
       # Path gate (same detect-then-if pattern as adr-lint): the probes only
       # mean something when the guard or its scope inputs changed. Scheduled
       # (nightly) runs always execute. Fail-open: if the diff itself errors,
@@ -739,6 +736,15 @@ jobs:
           else
             echo "changed=false" >> "$GITHUB_OUTPUT"
           fi
+
+      # Setup AFTER the path gate (ci-cache-waste): a skipped job must not
+      # pay the install. Content stays verbatim per ci-workflow-standard.md.
+      - name: Setup mise toolchain
+        if: steps.fals_changed.outputs.changed == 'true'
+        run: |
+          export ATHANOR_CI_GATE=1
+          mise trust
+          time -p mise install --locked kustomize kubeconform yamllint kube-linter "github:home-operations/yayamlls@0.3.2" yq jq python
 
       - name: Blindspot falsification probes (SIGNAL)
         if: steps.fals_changed.outputs.changed == 'true'

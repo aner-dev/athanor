@@ -165,7 +165,18 @@ spec:
           retry_on_failure:
             enabled: true
         otlphttp/vmsingle:
-          endpoint: http://vmsingle-athanor-metrics-db.victoriametrics.svc.cluster.local:8428/opentelemetry/api/v1/push
+          # The otlphttp exporter APPENDS the signal path (`/v1/metrics`) to
+          # `endpoint`. Writing the full ingest path here concatenated the two
+          # into `/opentelemetry/api/v1/push/v1/metrics`, which VMSingle answers
+          # with "unsupported path requested" -- and because the exporter
+          # retries, the failure looked like a timeout, not a wrong URL.
+          # Measured 2026-11-09 (odd/tasks/otel-collector-exporter-paths.md):
+          # receiver accepted 580,050 metric points, exporter sent 0, failed
+          # 564,364 -- every OTLP metric in the cluster was being dropped.
+          # The prefix below resolves to `/opentelemetry/v1/metrics`, a path
+          # probed live (HTTP 400 "json encoding isn't supported" = path valid,
+          # encoding rejected; the collector sends protobuf).
+          endpoint: http://vmsingle-athanor-metrics-db.victoriametrics.svc.cluster.local:8428/opentelemetry
           retry_on_failure:
             enabled: true
         # T3 (traces leg, S2): agent-direct export to VictoriaTraces

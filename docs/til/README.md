@@ -85,6 +85,7 @@ One file per surprise. Small, dated, searchable. If it grows into a decision, it
 - 2026-11-04-gateway-envoy-bpf-host-routing.md
 - 2026-11-04-empty-telemetry-is-not-health.md
 - 2026-11-04-gateway-503-triage-tree.md
+- 2026-11-04-gateway-envoy-bpf-host-routing.md
 - 2026-11-04-reading-cilium-skb-marks.md
 - 2026-11-05-an-ack-is-a-decision-not-a-control.md
 - 2026-11-05-forgejo-admin-token-api-route.md

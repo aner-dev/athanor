@@ -178,6 +178,14 @@ this doc's DEFERRED list. Docs + scouts are cheap and reversible; code starts
 at P0 testnets only. Anything heavy without a tripped gate is a finding,
 not a plan.
 
+## Cards on file (ledger — human-maintained)
+
+| Card | Via | On file at | Since | Cap / note |
+|---|---|---|---|---|
+| TakeCard (VISA, USA) | Takenos | — (none yet) | — | Spending dollars abroad; NEVER the first card on any metered API without a T6-measured need + explicit quota-guard budget. Virtual/limited-cap preferred over the physical card for API files. |
+
+Rule: adding a card to a metered API is a quota-guard budget decision (owning ODD + number), never a signup reflex. "Free tier with card" usually means auto-charge on overage — check overage behavior BEFORE filing, at T6 time, not now.
+
 ## Open items (human)
 
 1. Install Rabby Mobile + offline seed backup (pending, user).

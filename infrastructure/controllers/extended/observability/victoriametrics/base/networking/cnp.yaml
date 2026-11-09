@@ -47,8 +47,10 @@ spec:
     # monitor (`egress deny ... -> :8429 tcp SYN`, match none) and the
     # provisioned VictoriaMetrics datasource red in Grafana
     # (`dial tcp :8428: i/o timeout`). Source half mirrors in grafana-cnp
-    # rule 2. (Same alias bug exists in the otel-collector lane below —
-    # recorded as drift for its owning ODD, not fixed here.)
+    # rule 2. The otel-collector lane below carries the same pair since
+    # fix/vmsingle-otel-cnp-port-alias (2026-11-09): it had :8428 alone, so
+    # every OTLP metric export was dropped at the DNAT exactly like Grafana's
+    # query was, and it surfaced the same way — `i/o timeout`, never a 4xx.
     - fromEndpoints:
         - matchLabels:
             app.kubernetes.io/name: "grafana"
@@ -91,7 +93,12 @@ spec:
             io.cilium.k8s.namespace.labels.athanor.io/network-zone: "observability"
       toPorts:
         - ports:
+            # Both ports, post-NAT rule above: the collector POSTs to the
+            # Service :8428 and the packet is evaluated as :8429. One port
+            # here means a silent drop and an `i/o timeout` in the exporter.
             - port: "8428"
+              protocol: TCP
+            - port: "8429"
               protocol: TCP
 
   egress:

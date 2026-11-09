@@ -145,6 +145,23 @@ create/edit/close/merge). Never run `gt auth token` — it PRINTS the token.
    Forgejo 15 (S3, `gitea/cli#53`) — do not script them. `gt pr checks
    [<n>|<url>|<branch>]` shows each check of the head commit (exit 8 pending,
    1 failed, like `gh`); `--watch` waits for completion.
+
+8b. **Register an Actions runner without UI clicks.** `gt runner` has
+list/view/enable/disable/delete/token but NO create — use the `gt api`
+escape hatch with the body on stdin (never argv). Needs `GITEA_TOKEN`
+with `write:user` (human-issued; `mise run gt:agent` materializes it):
+
+    ```sh
+    resp="$(printf '%s' "{\"name\":\"$RUNNER\"}" | gt api 'user/actions/runners' -X POST --input @-)"
+    uuid="$(printf '%s' "$resp" | jq -er .uuid)"; token="$(printf '%s' "$resp" | jq -er .token)"; unset resp
+    ```
+
+    Hand both to OpenBao with the `scripts/host-seed.sh` stdin mold
+    (request → nonce → `seed ... < /tmp/seedval`, values never in argv),
+    then `force-sync` the ExternalSecret and restart the daemon.
+    Verify by effect: the daemon logs `declared successfully`.
+    Scope choice (global `/admin/...` with `write:admin` vs user with
+    `write:user`) is a pending human decision — see the runner README.
 9. **Shape JSON with --jq.** Prefer `gt ... --json fields --jq ...` (jq
    built in, no install needed) over scraping human tables in scripts.
 10. **Reach Forgejo from this machine.** The `:443` front door

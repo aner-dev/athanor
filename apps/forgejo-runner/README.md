@@ -34,7 +34,11 @@ never interactive UI clicks. Rationale: headless, reproducible, scriptable;
 UI registration cannot run in a GitOps flow. One slot = one UUID/token pair
 = one OpenBao entry; sharing a pair across daemons makes both fight over
 `Declare`. Full ceremony (register, full-set put, force-sync, restart) lives
-in `odd/tasks/mise-runner-seed-hygiene.md`.
+in `odd/tasks/mise-runner-seed-hygiene.md`. Concrete agent path (no new CLI):
+`gt api 'user/actions/runners' -X POST` with the body on stdin, then the
+`host-seed.sh` stdin mold for `runner_uuid`/`runner_token` (see `gt-core`
+SKILL.md step 8b). Needs a token with `write:user`; global (`/admin/...`,
+`write:admin`) vs user scope is a pending human decision.
 
 ## Networking strategy
 

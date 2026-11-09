@@ -89,5 +89,5 @@ legacy value — use the provider ceremony, then restore the real generator.
   consumer's own log (runner `declared successfully`, API 200, alert
   arrives).
 - [ ] `mise run bao:audit --live` green (names only).
-- [ ] Leaked value revoked at its source (GitHub tokens UI / provider),
-  not just overwritten locally.
+- [ ] Leaked value revoked at its source (GitHub tokens UI / deSEC panel-or-API
+  with a managing token / Cloudflare dashboard-or-API), not just overwritten locally.

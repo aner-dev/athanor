@@ -22,6 +22,8 @@ values-subset (GATE) job in `.forgejo/workflows/pr-gate.yaml`.
 
 ## Normative rules
 
+0. **Default vehicle (ADR-113).** A workload with no vendor chart uses this chart; a non-app-template raw manifest requires a recorded reason (CronJob/static-route class, `docs/conventions/chart-vehicle.md`).
+
 1. **NEVER key: `networkpolicies`.** No app-template HelmRelease values anywhere
    in `apps/`, `clusters/`, `infrastructure/` may contain it, at any nesting
    depth or chart version. Network policy for a workload is authored as a

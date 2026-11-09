@@ -142,5 +142,39 @@ for args in "" "frobnicate" "scrape"; do
   fi
 done
 
+# 7. call logging (metrics) — fresh stubs (case 5 killed the first pair)
+Q1="$(pick_port)"; Q2="$(pick_port)"
+python3 "$FIX/stub.py" "$Q1" >/dev/null 2>&1 &
+S3=$!
+python3 "$FIX/stub.py" "$Q2" >/dev/null 2>&1 &
+S4=$!
+if ! wait_up "$Q1" || ! wait_up "$Q2"; then bad "logging stubs never came up"; echo "RESULT: $FAIL failed, $PASS passed"; exit 1; fi
+export FETCH_LOG="$FIX/calls.log"
+export SEARXNG_URL="http://127.0.0.1:$Q1"
+export CRW_URL="http://127.0.0.1:$Q2"
+run search "logged-q" >/dev/null 2>&1
+if [ "$(jq -s 'length' "$FETCH_LOG" 2>/dev/null)" -eq 1 ] && jq -s -e '.[0] | .cmd == "search" and .exit == 0 and .layer == "L3" and (.latency_ms | type == "number")' "$FETCH_LOG" >/dev/null; then
+  ok "call logged on L3 hit"
+else
+  bad "call logged on L3 hit"
+fi
+run search "logged-q" >/dev/null 2>&1
+if jq -s -e '.[1] | .layer == "L0" and .exit == 0' "$FETCH_LOG" >/dev/null; then
+  ok "repeat call logged as L0"
+else
+  bad "repeat call logged as L0"
+fi
+PDEAD2="$(pick_port)"
+if CRW_URL="http://127.0.0.1:$PDEAD2" run scrape "http://example.test/logged-dead" >/dev/null 2>&1; then
+  bad "dead scrape should exit 1"
+else
+  if jq -s -e '.[2] | .exit == 1 and .layer == "L2"' "$FETCH_LOG" >/dev/null; then
+    ok "failed call logged with exit 1"
+  else
+    bad "failed call logged with exit 1"
+  fi
+fi
+kill "$S3" "$S4" 2>/dev/null || true
+
 echo "RESULT: $FAIL failed, $PASS passed"
 [ "$FAIL" -eq 0 ]

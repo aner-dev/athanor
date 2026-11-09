@@ -61,7 +61,8 @@ Restore the daily raft snapshot plane: `openbao-snapshot-backup`
 - L2 evidence: `kubectl get jobs -n openbao` (3 Failed),
   `kubectl get job ... -o jsonpath='{.status.conditions}'`
   (`BackoffLimitExceeded`), ES/SA/Binding checks above.
+- L4 (2026-11-09): policy HCL verificada suficiente; rol+policy OK → causa = red. Lado agente: mi shell no tiene BAO_TOKEN (el root vive en el shell humano tras su pop-up; probado `eval bao:auth` desde mi lado → 403). One-liners Vault-side = humanos.
 - L3 (2026-11-09): rol verificado EXISTE (humano); CNP: baseline default-deny +
   job pods sin labels → egress denegado + ingress del server sin allowlist.
   Fix = authoring CNP (skill `design-cilium-policy`), validación `k3d-local-dev`.
-  Falta HCL de la policy para descartar scope corto en el snapshot save.
+- S7 (policy HCL, salida humana 2026-11-09, sin valores): `path "sys/storage/raft/snapshot" { capabilities = ["read"] }`, v1 del 2026-11-08. Suficiente: el save es un GET que streamea y el login k8s no requiere policy. Lado Vault (rol S4 + policy S7) completo y correcto → el bloqueo es solo red (S6).

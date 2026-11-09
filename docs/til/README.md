@@ -95,5 +95,14 @@ One file per surprise. Small, dated, searchable. If it grows into a decision, it
 - 2026-11-06-transparent-socket-mark-clobber.md
 - 2026-11-06-cilium-tailscale-combination-kills-gateway.md
 - 2026-11-06-standard-caught-the-wrong-sink.md
+- 2026-11-02-ptcpdump-tc-ingress-blindness.md
+- 2026-11-02-doas-no-persist-tty-tickets.md
+- 2026-11-02-ip-route-get-from-without-iif-lies.md
+- 2026-11-02-bpftool-15-char-truncation.md
+- 2026-11-02-detached-bpf-generations-inert.md
+- 2026-11-02-proxyredirect-ct-tproxy-flows.md
+- 2026-11-02-notrack-zero-kernel-syn-sent-normal.md
+- 2026-11-02-kubelet-shares-cilium-host-src-ip.md
+- 2026-11-02-envoy-metrics-colon-vs-underscore.md
 - 2026-11-07-ci-fetch-via-clusterip-lane-c.md
 - 2026-11-07-east-west-clusterip-gateway-is-north-south-only.md

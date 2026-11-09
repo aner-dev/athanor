@@ -37,5 +37,6 @@ the agent path worked and the `eval` path did not.
   - T6 — done (`655ebd7c`): the `bao-operator` agent bullet notes the `raw = true` requirement; the human bullet is untouched.
 - L5 — Verification (single pass): `bash -n` clean on both touched scripts; `shellcheck -S style` exit 0 on both; `scripts/check-base-integrity.sh --base forgejo/main --all` PASS at `c2d58710` (ancestry PASS, tree-drift PASS; branch is 3 commits behind `forgejo/main`, no file overlap). Live by effect, no value printed: with `BAO_TOKEN` unset, `eval "$(mise run bao:auth)"` leaves a non-empty `BAO_TOKEN` (`EXPORT_OK`), and the Hint no longer appears on the non-TTY path.
 - L6 — Preserved: the human interactive path still prints the export line and the Hint (the `[[ -t 1 ]]` branch), verified structurally only — running it under a pty would print the token into this transcript, which L2 forbids.
+- L7 — Rebase onto `forgejo/main` (`62bb1775`) before PR: clean 5/5, no conflicts; SHAs above are pre-rebase (`594ad065` was `c2d58710`, `5256e178` was `f5ddddf5`, `34d70e5d` was `f1090be5`, `287e6b2c` was `655ebd7c`, `a72f1493` was `625a76f9`); `check-base-integrity` re-PASSes at 0 behind with no file overlap.
 
 Risk: item 2 (credential plumbing; verification: EXPORT_OK live effect + shellcheck + base-integrity).

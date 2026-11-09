@@ -50,7 +50,7 @@ Restore the daily raft snapshot plane: `openbao-snapshot-backup`
 ## Tasks
 
 - [x] T1 Record Vault-side verdict: EXISTE (bound openbao-backup-sa/openbao, policy backup-executor-policy, ttl 1h — salida humana 2026-11-09, sin valores).
-- [ ] T2 CNP authoring per `design-cilium-policy` (skill dueño; este lane no escribe policy): permitir egress del snapshotter a server:8200 + rustfs:9000 (+DNS si falta) o etiquetar los pods del Job; validar en `k3d-local-dev`; apply = orden humana (prod write).
+- [x] T2 CNP fix authored + reviewed (worker mw9ksu6w, design-cilium-policy): CronJob pod-template lleva `component=snapshot-backup` + `requires-s3=true`; regla 6 ingress en cnp-openbao-core (:8200 desde job pods); CNP nueva `cnp-openbao-snapshot-backup` (egress solo a server:8200; S3 vía contrato SSOT ccnp-rustfs-s3-access, DNS vía ccnp-global-dns-egress). Additive-only, 2 ficheros +71. L2/L3 scoped PASS (2/2, 10/10 schema-valid incl. 4 CNPs+CronJob), kubeconform 19 valid (1 error preexistente VMProbe sin schema), yamllint 0, taxonomy sin NEW. k3d NO corrido: cgroup sin delegación (requiere root humano, ver risks del worker). Sin commit del worker — revisado por coordinador en diff.
 - [ ] T3 Verify: next scheduled run (10:00) or one human-triggered manual job
   `Complete` + object present in `s3://athanor-backups/openbao/` (key name only).
 - [ ] T4 Push, PR (`type:bug`), green gates, fresh-session review, merge, close.
@@ -62,6 +62,7 @@ Restore the daily raft snapshot plane: `openbao-snapshot-backup`
   `kubectl get job ... -o jsonpath='{.status.conditions}'`
   (`BackoffLimitExceeded`), ES/SA/Binding checks above.
 - L4 (2026-11-09): policy HCL verificada suficiente; rol+policy OK → causa = red. Lado agente: mi shell no tiene BAO_TOKEN (el root vive en el shell humano tras su pop-up; probado `eval bao:auth` desde mi lado → 403). One-liners Vault-side = humanos.
+- L5 (2026-11-09): T2 ejecutado de punta a punta hasta PR: worker authoring + revisión coordinador + static gates verdes; k3d bloqueado por host (cgroup, root humano); apply = merge vía Flux (live directo prohibido).
 - L3 (2026-11-09): rol verificado EXISTE (humano); CNP: baseline default-deny +
   job pods sin labels → egress denegado + ingress del server sin allowlist.
   Fix = authoring CNP (skill `design-cilium-policy`), validación `k3d-local-dev`.

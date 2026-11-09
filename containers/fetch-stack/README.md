@@ -37,3 +37,14 @@ Skill: `fetch-strategy` (L0→L4, paid budget defaults to ZERO).
   (registry image + `settings.yml` bind).
 
 Rootless without cgroup delegation ignores `--memory` (known TIL); harmless here (CRW ~14 MB idle).
+
+## Engine presence probe (T4 feed)
+
+`probe.sh` runs the fixed query set × 7 engines and appends one JSON line per
+(query, engine) to `${XDG_STATE_HOME:-$HOME/.local/state}/fetch-stack/engine-probe.log`
+(override with `PROBE_LOG`). Empty results are logged as presence misses;
+exit is 0 if the stack answered at least once, 1 only when unreachable.
+Cron (daily, main checkout):
+`30 6 * * * /home/aner/workspaces/homelab/containers/fetch-stack/probe.sh >/dev/null 2>&1`
+Install the cron line only after this file exists on `main` (post-merge).
+Read back: `jq -s 'group_by(.engine) | map({engine: .[0].engine, runs: length, hits: map(select(.results > 0)) | length})' <log>`

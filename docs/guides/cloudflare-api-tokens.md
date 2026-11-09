@@ -50,3 +50,24 @@ Gotchas (measured or documented):
 | `secret/k8s/cloudflared/tunnel-token` | cloudflared run-token (dashboard-issued) | Tunnel `portfolio-site` |
 | `secret/k8s/cloudflare/origin-cert` | Origin cert+key (dashboard-issued, T11; superseded by LE-CF lane) | `*.athanor.fyi` |
 | `secret/k8s/cloudflare/api-token` | cert-manager + future tofu/ESO automation | DNS Edit + Zone Read on `athanor.fyi` |
+
+## Mint/rotate without the dashboard (API + `cf` CLI)
+
+Tokens are fully API-managed (`/user/tokens`: list/get/create/update/delete/roll,
+`GET .../verify`; account mirror under `/accounts/{id}/tokens`), and the
+official `cf` CLI (beta, pin exact in `mise.toml`, auth via
+`CLOUDFLARE_API_TOKEN` env, `--dry-run` before any write) covers
+`cf user|accounts tokens list|get|create|update|delete|roll|verify` and
+`cf dns records *`. `wrangler` has no dns/zones/tokens surface (and is on its
+way out); `flarectl` is dead — do not pin either. Researched 2026-11-09,
+not executed live: re-verify subcommands against the pinned beta.
+
+Tension with this doc: minting needs `User | API Tokens Write`, which the
+*Never grant* list above forbids as wildcard power. Coherent exits: a
+short-TTL, IP-filtered, human-gated minting token revoked after the
+operation — or keep long-lived tokens manual and automate only `roll`.
+
+Agent-to-agent: no. The dashboard copilot is not API/CLI-exposed; the Agents
+SDK hosts *your own* agents (not Cloudflare's); the Cloudflare MCP server
+with a bearer token is real but overkill here — tofu already owns the 4
+CNAMEs and the tunnel needs no DNS agent (outbound-only).

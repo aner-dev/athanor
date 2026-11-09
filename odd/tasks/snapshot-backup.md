@@ -31,21 +31,26 @@ Restore the daily raft snapshot plane: `openbao-snapshot-backup`
 - S3 (k8s side healthy, live 2026-11-09): ES `rustfs-secrets` + `rustfs-credentials`
   `SecretSynced True` (25m); SA `openbao-backup-sa` exists (77d);
   `openbao-openbao-server-binding` (auth-delegator) present.
-- S4 (prime suspect, UNVERIFIED): post-rebuild reseed covered KV records;
-  the Vault k8s auth **role** `backup-executor` (+ policy) is auth config,
-  not a KV record — may not have been recreated in R3. Verify with
-  `bao read auth/kubernetes/role/backup-executor` (human shell, names only).
+- S4 (VEREDICTO T1, 2026-11-09): el rol SI existe — `bound_service_account_names: [openbao-backup-sa]`, namespaces `[openbao]`, `token_policies: [backup-executor-policy]`, ttl 1h. Hipótesis (a) muerta.
+- S6 (diagnóstico CNP, 2026-11-09, config-level, sin ladder de nodo):
+  `ccnp-global-zero-trust-baseline` (`endpointSelector: {}`, allow solo
+  `reserved:none`) = default-deny ingress+egress cluster-wide. Los pods del
+  Job NO llevan `app.kubernetes.io/name: openbao` (el CronJob no pone labels)
+  → `cnp-openbao-core` no los selecciona → su egress (vault:8200, rustfs:9000)
+  denegado por el baseline sin excepción. Y del otro lado, el ingress del server
+  (`cnp-openbao-core`, selector `name=openbao` verificado vivo en `openbao-openbao-0`)
+  no lista job-pods en ningún `fromEndpoints` → doble bloqueo. El `no route to host`
+  del checklist calza con egress denegado al headless `:8200`. Falta HCL de
+  `backup-executor-policy` (humano: `bao read sys/policy/backup-executor-policy`)
+  para descartar scope corto en `operator raft snapshot save`.
 - S5 (scope): raft data volume stays on THIS CronJob (T3 decision in the
   manifest, ADR against Longhorn crash-consistent snapshots of live raft);
   `openbao-transit-pvc` (1Gi) explicitly out of scope here.
 
 ## Tasks
 
-- [ ] T1 Record Vault-side verdict: does `auth/kubernetes/role/backup-executor`
-  exist (bound SA, policies, TTLs — names only, never values)?
-- [ ] T2 If role missing: recreate role+policy (human order, exact commands
-  recorded here first); if present: packet path pod→headless:8200 via
-  `cilium-datapath-debug` (8-rung ladder, read-only).
+- [x] T1 Record Vault-side verdict: EXISTE (bound openbao-backup-sa/openbao, policy backup-executor-policy, ttl 1h — salida humana 2026-11-09, sin valores).
+- [ ] T2 CNP authoring per `design-cilium-policy` (skill dueño; este lane no escribe policy): permitir egress del snapshotter a server:8200 + rustfs:9000 (+DNS si falta) o etiquetar los pods del Job; validar en `k3d-local-dev`; apply = orden humana (prod write).
 - [ ] T3 Verify: next scheduled run (10:00) or one human-triggered manual job
   `Complete` + object present in `s3://athanor-backups/openbao/` (key name only).
 - [ ] T4 Push, PR (`type:bug`), green gates, fresh-session review, merge, close.
@@ -56,3 +61,7 @@ Restore the daily raft snapshot plane: `openbao-snapshot-backup`
 - L2 evidence: `kubectl get jobs -n openbao` (3 Failed),
   `kubectl get job ... -o jsonpath='{.status.conditions}'`
   (`BackoffLimitExceeded`), ES/SA/Binding checks above.
+- L3 (2026-11-09): rol verificado EXISTE (humano); CNP: baseline default-deny +
+  job pods sin labels → egress denegado + ingress del server sin allowlist.
+  Fix = authoring CNP (skill `design-cilium-policy`), validación `k3d-local-dev`.
+  Falta HCL de la policy para descartar scope corto en el snapshot save.

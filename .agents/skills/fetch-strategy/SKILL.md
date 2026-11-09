@@ -14,6 +14,11 @@ You fetch through an ordered chain, cheapest-first. Never start at L3/L4 when
 L0–L2 can answer. Each layer's env keys are names only — values live in the
 operator's store (see Quota-guard), never in transcripts.
 
+**Primary caller.** Prefer `scripts/fetch.sh search|scrape` from the repo root:
+it implements L0/L2/L3 below with budget-zero enforced in code (cache → CRW →
+SearXNG, paid path absent). Hand-rolled curl against the endpoints is the
+fallback for when the script cannot run.
+
 ## The chain
 
 - **L0 cache-then-network.** Normalized URL as key, TTL per host (docs/til:
@@ -23,10 +28,13 @@ operator's store (see Quota-guard), never in transcripts.
   quota, freshest, TOS-cleanest. Prefer the primary source over any search
   snippet — snippets are leads, not evidence.
 - **L2 local extraction.** CRW (fastCRW, Rust) on the workstation podman host for JS pages,
-  PDFs, Office docs. Self-hosted, no API key (auth off by default). `POST /v1/scrape`
+  PDFs, Office docs. Self-hosted, no API key (auth off by default). Default
+  `http://127.0.0.1:3001` (`CRW_URL`); `:3000` is reserved on the workstation
+  (forgejo port-forward). `POST {CRW_URL}/v1/scrape`
   with `{"url":...,"formats":["markdown"]}`. ~14 MB RAM idle, 8 MB image, fits in
   `--memory=2g` trivially. crawl4ai retained as fallback (deploy-proven, Apache-2.0).
-- **L3 private SearXNG.** `GET <SEARXNG_URL>/search?q=…&format=json`, conservative
+- **L3 private SearXNG.** Default `http://127.0.0.1:8080` (`SEARXNG_URL`):
+  `GET {SEARXNG_URL}/search?q=…&format=json`, conservative
   engine set (see `references/engines.md`). Keyless, no per-query cost, no
   third-party profiling. SIGNAL-first: fallback-only until its observation
   window closes green.

@@ -12,6 +12,11 @@ This file owns the *why* and the boundaries. It owns no command reference:
 `.agents/skills/bao-operator/SKILL.md`. Those documents link here; none of them
 restates this rule.
 
+Scope claims in this file carry their measured date (a 403 from a listed
+route re-measures them on the spot — never defend a documented scope
+against a live denial). Volatile numbers owned elsewhere (capacities,
+counts, digests) are referenced, never restated: one SSOT, links outward.
+
 ## 1. The rule
 
 > el unico keepassxc pop-up DEBE ser siempre el 'openbao root token'. Si

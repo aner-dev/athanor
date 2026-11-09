@@ -33,12 +33,28 @@ Offline CLI (`forgejo forgejo-cli actions register`) or Admin API POST —
 never interactive UI clicks. Rationale: headless, reproducible, scriptable;
 UI registration cannot run in a GitOps flow. One slot = one UUID/token pair
 = one OpenBao entry; sharing a pair across daemons makes both fight over
-`Declare`. Full ceremony (register, full-set put, force-sync, restart) lives
-in `odd/tasks/mise-runner-seed-hygiene.md`. Concrete agent path (no new CLI):
-`gt api 'user/actions/runners' -X POST` with the body on stdin, then the
-`host-seed.sh` stdin mold for `runner_uuid`/`runner_token` (see `gt-core`
-SKILL.md step 8b). Needs a token with `write:user`; global (`/admin/...`,
-`write:admin`) vs user scope is a pending human decision.
+`Declare`. Concrete agent path (no new CLI — `gt` 0.2.0 has no `runner`
+subcommand): `gt api 'admin/actions/runners' -X POST -f name=<slot>
+(never `--input @-` under `mise run`: stdin is not forwarded; `-f` builds
+the JSON body without stdin), capture `uuid`/`token` into shell vars, seed
+via `bao:converge -- --rotate <path>.runner_uuid --rotate <path>.runner_token
+--rotate-external` (`host-seed.sh` refuses `k8s/*`, ADR-111 D6), then
+`force-sync` the ExternalSecret and restart the daemon (see `gt-core`
+SKILL.md step 8b). Scope default is Global (`/admin/...`, token needs
+`write:admin` via a seed property); user scope only for a migration window.
+
+## Migration / retire runbook
+
+Migrate or retire a slot without ever leaving zero live runners:
+
+1. List both scopes (`user/` + `admin/`); every `offline` row without a
+   declaring daemon is a delete candidate after uuid-verify.
+2. Replacement declares FIRST: register the new row, converge, force-sync,
+   restart, and confirm the daemon logs `declared successfully` AND the new
+   row reads `idle`.
+3. Delete SECOND: dead rows by id (`-X DELETE`, `204` = gone), the old live
+   row only after step 2 is green.
+4. Steady state: one `idle` row per slot, zero `offline` rows.
 
 ## Networking strategy
 

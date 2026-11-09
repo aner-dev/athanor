@@ -19,6 +19,13 @@ Template: `.forgejo/PULL_REQUEST_TEMPLATE.md` (single template, must land in
 A PR missing template sections, with an empty table, or opened via short
 `-b` instead of `--body-file`, is blocked until the body is completed.
 
+## Docs-only scopes
+
+No manifests, no contract, no code: L1-L4 entries are honestly `n/a` with
+the reason (nothing in scope for the checker to render). The CI PR Gate
+(L2/L3) running green on the branch IS the evidence — never invent local
+checker output, and never skip the gate.
+
 ## Example
 
 ```sh

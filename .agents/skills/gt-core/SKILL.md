@@ -158,22 +158,35 @@ create/edit/close/merge). Never run `gt auth token` — it PRINTS the token.
    [<n>|<url>|<branch>]` shows each check of the head commit (exit 8 pending,
    1 failed, like `gh`); `--watch` waits for completion.
 
-8b. **Register an Actions runner without UI clicks.** `gt runner` has
-list/view/enable/disable/delete/token but NO create — use the `gt api`
-escape hatch with the body on stdin (never argv). Needs `GITEA_TOKEN`
-with `write:user` (human-issued; `mise run gt:agent` materializes it):
+8b. **Register an Actions runner without UI clicks.** `gt` 0.2.0 has NO
+`runner` subcommand (`gt runner list` → `unknown command`) — every runner
+op goes through the `gt api` escape hatch. List both scopes read-only
+(names/ids only, safe to show): `api 'user/actions/runners'` and
+`api 'admin/actions/runners'`. Scope default is Global (decided 2026-11-09,
+see the runner naming convention); user scope only for a migration window.
+Scope needs: user routes `write:user`, admin routes `write:admin` (a
+UI-issued seed property via `GT_AGENT_TOKEN_PROPERTY`, never the keyring).
+
+    Register with `-f` fields (never argv for secrets; never `--input @-`
+    under `mise run` — stdin is not forwarded and it fails with
+    `open @-: no such file or directory`; tempfile `--input <file>` only
+    for raw `gt` outside mise):
 
     ```sh
-    resp="$(printf '%s' "{\"name\":\"$RUNNER\"}" | gt api 'user/actions/runners' -X POST --input @-)"
+    resp="$(mise run gt:agent -- api 'admin/actions/runners' -X POST -f name=athanor-runner-01)"
     uuid="$(printf '%s' "$resp" | jq -er .uuid)"; token="$(printf '%s' "$resp" | jq -er .token)"; unset resp
     ```
 
-    Hand both to OpenBao with the `scripts/host-seed.sh` stdin mold
-    (request → nonce → `seed ... < /tmp/seedval`, values never in argv),
-    then `force-sync` the ExternalSecret and restart the daemon.
-    Verify by effect: the daemon logs `declared successfully`.
-    Scope choice (global `/admin/...` with `write:admin` vs user with
-    `write:user`) is a pending human decision — see the runner README.
+    Seed the pair by record class: `k8s/*` records converge from the
+    contract (`FORGEJO_RUNNER_UUID`/`FORGEJO_RUNNER_TOKEN` in env +
+    `bao:converge -- --rotate <path>.runner_uuid --rotate <path>.runner_token
+    --rotate-external`) — `host-seed.sh` REFUSES `k8s/*` (ADR-111 D6);
+    host-plane records use the `host-seed.sh` stdin mold. Then `force-sync`
+    the ExternalSecret and restart the daemon.
+    Verify by effect: the daemon logs `declared successfully` AND the new
+    row reads `idle`. Delete dead rows by id only after uuid-verify
+    (`-X DELETE -i --silent`, `204` = gone) — and never delete the last
+    live row: replacement declares first, deletion second.
 9. **Shape JSON with --jq.** Prefer `gt ... --json fields --jq ...` (jq
    built in, no install needed) over scraping human tables in scripts.
 10. **Reach Forgejo from this machine.** The `:443` front door

@@ -298,6 +298,11 @@ file = "mise/tasks/cluster/bao-audit"
 [tasks."bao:auth"]
 description = "Print OpenBao auth exports from KeePassXC (eval the output)"
 file = "mise/tasks/cluster/bao-auth"
+# raw = true connects the task stdout directly to the parent, skipping mise's
+# prefix/capture/redact step. Without it `eval "$(mise run bao:auth)"` in a
+# non-interactive (agent) shell receives prefixed output with *_TOKEN redacted
+# by the global `redactions` above, so BAO_TOKEN stays unset.
+raw = true
 
 [tasks."ci:watch"]
 description = "Poll latest Forgejo Actions run until conclusion (read-only)"

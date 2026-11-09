@@ -16,4 +16,8 @@ fi
 
 # Hex tokens contain no quotes; single-quoting is safe here.
 printf "export BAO_TOKEN='%s' VAULT_TOKEN='%s'\n" "${token}" "${token}"
-echo "Hint: run as eval \"\$(mise run bao:auth)\" so the exports land in your shell." >&2
+# Hint only for a human at a terminal: under `eval "$(…)"` or a pipe this
+# stderr line would be noise (and the eval path must stay silent).
+if [[ -t 1 ]]; then
+  echo "Hint: run as eval \"\$(mise run bao:auth)\" so the exports land in your shell." >&2
+fi

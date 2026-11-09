@@ -255,9 +255,14 @@ mise run gh:token -- --purpose mirror-sync
 Or directly:
 
 ```sh
-eval "$(mise run bao:auth)"
-scripts/gh-harness.sh --credential broker token --purpose labels --ttl 10
+# Agent / non-interactive shell: inline the substitution, no `eval`.
+# (`mise run bao:auth` is raw=true, but each agent shell call is a fresh
+# process, so an export never survives to the next call.)
+BAO_TOKEN="$(secret-tool lookup Title 'openbao root token')" \
+  scripts/gh-harness.sh --credential broker token --purpose labels --ttl 10
 ```
+
+A human at a terminal may still `eval "$(mise run bao:auth)"` first.
 
 ### Purpose table (deny-by-default)
 

@@ -28,7 +28,10 @@ skill disagree, doctrine wins and this skill gets fixed.
   — command substitution, never echoed, inside one command — and only when that
   specific operation was explicitly authorised. Every agent shell call is a fresh
   process: an `eval`/`export` never survives to the next call, so inline the
-  substitution each time instead of trying to keep a session alive.
+  substitution each time instead of trying to keep a session alive. A
+  non-interactive shell also needs the `raw = true` stanza on `bao:auth` in
+  `mise.toml`: without it mise prefixes, captures and redacts (`*_TOKEN`) the
+  task stdout, so `eval "$(mise run bao:auth)"` stays empty.
 - **`~/.vault-token` must NOT exist.** It makes a non-expiring root token ambient
   to every process of that user — an always-on credential with no authorisation
   step.

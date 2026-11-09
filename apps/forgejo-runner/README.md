@@ -87,7 +87,7 @@ together:
 | `forgejo_ci_job_cpu_cores` | cores in use, from the podman stats pre/post counter pair |
 | `forgejo_ci_job_memory_working_set_bytes` | cgroup usage minus inactive file cache |
 | `forgejo_ci_job_memory_limit_bytes` | cgroup limit |
-| `forgejo_ci_sampler_jobs` | job containers sampled this cycle |
+| `forgejo_ci_sampler_jobs` | job containers that produced a reading this cycle |
 | `forgejo_ci_sampler_heartbeat` | constant 1 — its absence is the failure signal |
 
 Identity rides on the data points: `ci_task_id` (the runner's task id, kept
@@ -101,6 +101,11 @@ because a pushed series has no `up{job}` to test and silence is the failure
 mode. `observability/service-scrape.yaml` and `probe.yaml` stay deliberately
 empty: there is no listener to scrape (`vm-crd-standard.md` §5). Dashboard:
 the `ci-jobs` entry in the Grafana values.
+
+`forgejo_ci_job_memory_limit_bytes` is emitted but has no dashboard panel on
+purpose: the pilot asks what a job *uses*, not what headroom it had. It is the
+series a capacity question would need, so it stays in the contract and in the
+README table rather than being dropped and reinvented later.
 
 The sampler's own logs go to the same VictoriaLogs lane (stderr, one line per
 cycle that actually sampled a job; every failed cycle is logged).

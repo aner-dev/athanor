@@ -33,7 +33,7 @@ Emission contract (alert + dashboard depend on these names):
   forgejo_ci_job_cpu_cores                 gauge, cores used in the last window
   forgejo_ci_job_memory_working_set_bytes  gauge, usage minus inactive file cache
   forgejo_ci_job_memory_limit_bytes        gauge, cgroup limit
-  forgejo_ci_sampler_jobs                  gauge, job containers sampled this cycle
+  forgejo_ci_sampler_jobs                  gauge, job containers with a reading this cycle
   forgejo_ci_sampler_heartbeat             gauge, constant 1 (silence detector)
 """
 
@@ -238,7 +238,11 @@ def collect(client, time_ns):
             working_set_points.append(int_point(working_set, time_ns, attributes))
         if limit:
             limit_points.append(int_point(limit, time_ns, attributes))
-        sampled += 1
+        # Count only containers that actually produced a reading: a job whose
+        # counters are unusable must not inflate "sampled" and mask a
+        # half-working sampler.
+        if cores is not None or working_set is not None:
+            sampled += 1
 
     sampler_attributes = [string_attr("pod", POD_NAME)]
     metrics = []

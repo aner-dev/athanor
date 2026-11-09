@@ -35,9 +35,34 @@ Agents call `scripts/fetch.sh search|scrape` and get local answers or a clean fa
 
 - [x] T1 (S2): CLI + tests per contract above — DONE inline (writer delegation refused by runtime; frozen contract kept). Evidence: RED observed (missing script, exit 1), GREEN 8/8 exit 0, shellcheck clean, live wiring vs real stack proven.
 - [x] T2 (S1+S2): sync `fetch-strategy` SKILL.md (+ `references/engines.md` if touched) with real endpoints, `scripts/fetch.sh` as primary caller, `:3000`-reserved note, smoke pointer — DONE inline.
-- [ ] T3: focused checks (shellcheck, test run, live smoke vs real stack) + work-unit commit + base integrity + push + PR (gt flow, template body, `type:feature`).
+- [x] T3: focused checks (shellcheck, test run, live smoke vs real stack) + work-unit commit + base integrity + push + PR (gt flow, template body, `type:feature`) — DONE as PR #355, merged 2166341a.
+- [x] T4: full test pass + mini-T6 drill + metrics documentation (this slice, PR docs/).
 
 ## Log
 
 L1: 2026-11-09 — operator asked verbatim S1 (harness gap: agents don't know the podman stack vs "out of Exa"), confirmed the gap by grep (skill has `<SEARXNG_URL>` placeholder, no CRW endpoint anywhere), offered skill-only vs skill+CLI, accepted S2 `skill-cli`. Worktree `feat/fetch-cli` created via `wt switch --create feat/fetch-cli --base forgejo/main`. Route per task recorded above.
 L2: 2026-11-09 — writer delegation refused twice by the runtime (first: missing `## Allowed edit surfaces` heading; second: unit lacks backstop/spec-line, instructed to write inline, no retry). T1 goes inline with the frozen contract unchanged; skill sync (T2) stays separate and follows the same contract.
+L3: 2026-11-09 — PR #355 merged (2166341a). Full module test pass same day, all green (see Metrics).
+
+## Metrics (2026-11-09, post-merge, operator workstation)
+
+Unit + smoke (hermetic where marked):
+
+| Check | Result | Time |
+|---|---|---|
+| `bash tests/scripts/test-fetch.sh` (stub servers) | 8/8 pass, exit 0 | 0.64s |
+| `containers/fetch-stack/smoke.sh` (live stack) | SMOKE GREEN, exit 0 | 1.06s |
+| `shellcheck -S warning` on both scripts | CLEAN | — |
+| `rc-service fetch-stack status` | `started`, exit 0 | — |
+| cron `@reboot` fallback | present (1 line) | — |
+
+Mini-T6 drill (real queries, `fetch.sh` only, isolated cache dir, no `web_search`):
+
+| Query | Cold (L3) | Repeat (L0) | Results |
+|---|---|---|---|
+| SearXNG settings.yml limiter | 1018ms, exit 0 | 8ms, exit 0 | 37 |
+| Cilium Gateway API TLS route | 896ms, exit 0 | 9ms, exit 0 | 34 |
+| Podman 5.6 release notes | 1131ms, exit 0 | 9ms, exit 0 | 36 |
+| L2 scrape (top Q1 URL, github) | 779ms, exit 0 | — | 29479 chars md |
+
+Hit-rate: L3 3/3 cold, L0 3/3 repeat (~100x faster). No paid calls made (v1 has no paid path). Freshness boundary not stressed (all queries had indexed answers); weeks-long T4/T5 observation per `fetch-resilience.md` still pending.

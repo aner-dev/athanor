@@ -72,6 +72,27 @@ Ceiling: `scripts/host-mint.manifest` (listed = mintable, else refuse).
    tokens die here; a standing token is declared in the plan and rotates on its
    cycle.
 
+## Revoke Sweeps (dead UI tokens)
+
+Single-use track tokens (`*-single-use`, `cli-*-bypass-*`, dated names)
+accumulate in the provider UI long after their track closes. Sweep them, one
+by one, never in bulk:
+
+1. **List** (human pastes the UI token table, or names + last-used only —
+   never values). Filter: name matches a dead track AND (`last used` older
+   than the track's close date, or `No recent activity` with a standing
+   successor in place).
+2. **Prove disuse.** The token's purpose must resolve to a closed track
+   (odd Log, merged PR) or a superseded standing credential. "Probably
+   unused" is not proof — skip it and name it in the report.
+3. **Revoke by origin.** Manifest-minted (audit id on file) →
+   `mise run host:revoke -- --account <name> --id <id>`.
+   UI-issued without an audit id → the human deletes it in the UI (human
+   act, like the ack); the agent never asks for the value.
+4. **Verify.** Re-list; the row is gone. One revocation that breaks a live
+   consumer is rolled back by re-minting inside the ceiling (steps 2–5),
+   then recorded as a lesson — never by widening anything.
+
 ## Output Contract
 
 Return: route (a/b/c); scopes required vs held vs minted; the ack Log entry

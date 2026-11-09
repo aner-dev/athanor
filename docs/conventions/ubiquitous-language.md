@@ -103,6 +103,13 @@ Each entry uses: **Term / Status / Definition / Avoid / Relations / Flagged ambi
 - **Relations:** child of `incident-closeout`; neighbour `TIL`; non-relation `blameless-retro-sin-artefacto` (a retro without artefact is not a postmortem). Un postmortem sin gap de observabilidad es una narración, no un postmortem: cuenta el pasado sin prevenir el siguiente.
 - **Flagged ambiguity:** bare "review" never means postmortem — always qualify; "autopsy" implies blame and is forbidden. "Root cause" nunca se usa para tapar un desconocido: si el disparador no está probado, se declara como desconocido en vez de inferirse.
 
+### k8s-envelope — proposed
+
+- **Definition:** the mandatory wrapper every homelab workload carries: storage + security + observability + networking decisions plus chart vehicle, PriorityClass, probes, and image pin.
+- **Avoid:** "envelope" (unqualified), "wrapper", "helm envelope".
+- **Relations:** decided by `workload-decision-review`; authored by `design-cilium-policy` / `app-template-workload` / `namespace-contract`.
+- **Flagged ambiguity:** never means upstream envelope encryption — always qualify as `k8s-envelope`.
+
 ## Rejected terms
 
 | Term | Reason | Date |

@@ -713,6 +713,101 @@ spec:
               ]
             }
 
+        # Jev shadow router T3 collection curve (docs/conventions/ntfy-pipeline-decisions.md D1).
+        # The producer lives on the host and pushes these gauges via the
+        # VictoriaMetrics import API, all series labelled source="jev-shadow".
+        jev-shadow:
+          json: |
+            {
+              "title": "Jev shadow router (T3 collection)",
+              "uid": "jev-shadow",
+              "tags": [
+                "jev",
+                "shadow-router",
+                "host-agent"
+              ],
+              "timezone": "browser",
+              "schemaVersion": 39,
+              "version": 1,
+              "time": {
+                "from": "now-7d",
+                "to": "now"
+              },
+              "templating": {
+                "list": [
+                  {
+                    "name": "datasource",
+                    "type": "datasource",
+                    "query": "prometheus",
+                    "current": {
+                      "selected": true,
+                      "text": "VictoriaMetrics",
+                      "value": "VictoriaMetrics"
+                    }
+                  }
+                ]
+              },
+              "panels": [
+                {
+                  "title": "Pairs / decisions / actions (collection curve)",
+                  "type": "timeseries",
+                  "datasource": {
+                    "type": "prometheus",
+                    "uid": "${datasource}"
+                  },
+                  "gridPos": {
+                    "h": 8,
+                    "w": 24,
+                    "x": 0,
+                    "y": 0
+                  },
+                  "targets": [
+                    {
+                      "refId": "A",
+                      "expr": "jev_shadow_pairs_total",
+                      "datasource": {
+                        "type": "prometheus",
+                        "uid": "${datasource}"
+                      },
+                      "legendFormat": "{{__name__}}"
+                    },
+                    {
+                      "refId": "B",
+                      "expr": "jev_shadow_decisions_total",
+                      "datasource": {
+                        "type": "prometheus",
+                        "uid": "${datasource}"
+                      },
+                      "legendFormat": "{{__name__}}"
+                    },
+                    {
+                      "refId": "C",
+                      "expr": "jev_shadow_actions_total",
+                      "datasource": {
+                        "type": "prometheus",
+                        "uid": "${datasource}"
+                      },
+                      "legendFormat": "{{__name__}}"
+                    }
+                  ],
+                  "fieldConfig": {
+                    "defaults": {
+                      "unit": "short",
+                      "custom": {
+                        "drawStyle": "line",
+                        "fillOpacity": 0,
+                        "lineWidth": 1,
+                        "showPoints": "never",
+                        "stacking": {
+                          "mode": "none"
+                        }
+                      }
+                    },
+                    "overrides": []
+                  }
+                }
+              ]
+            }
         # Per-job CI metrics (odd/tasks/ci-job-metrics.md T4.4). Series come
         # from the runner sidecar sampler over OTLP, so there is no scrape job
         # and no exporter to point at. CPU-seconds are derived with

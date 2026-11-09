@@ -224,6 +224,10 @@ run = "scripts/host-mint.sh revoke"
 description = "Seed a host-plane OpenBao record (create is plumbing, overwrite needs --rotate + ack)"
 run = "scripts/host-seed.sh"
 
+[tasks."ntfy:topics"]
+description = "List canonical ntfy topics + in-repo usages (read-only; ntfy has no topic-inventory API)"
+run = "scripts/ntfy-topics.sh"
+
 # -- Podman Forgejo PAT for forgejo container registry (`podman login forgejo.athanor.local`)
 [tasks."podman:login"]
 description = "Authenticate Podman against local Forgejo registry (PAT from OpenBao, no keyring pop-up)"

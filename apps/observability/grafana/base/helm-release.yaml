@@ -713,6 +713,172 @@ spec:
               ]
             }
 
+        # Per-job CI metrics (odd/tasks/ci-job-metrics.md T4.4). Series come
+        # from the runner sidecar sampler over OTLP, so there is no scrape job
+        # and no exporter to point at. CPU-seconds are derived with
+        # integrate() over the cores gauge because a job container is
+        # short-lived: a cumulative counter would restart at zero and any
+        # increase() over it would be fiction.
+        ci-jobs:
+          json: |
+            {
+              "title": "CI jobs \u2014 per-job CPU and memory",
+              "uid": "ci-jobs",
+              "tags": ["ci", "forgejo", "jobs"],
+              "timezone": "browser",
+              "schemaVersion": 39,
+              "version": 1,
+              "time": {"from": "now-6h", "to": "now"},
+              "templating": {
+                "list": [
+                  {
+                    "name": "datasource",
+                    "type": "datasource",
+                    "query": "prometheus",
+                    "current": {
+                      "selected": true,
+                      "text": "VictoriaMetrics",
+                      "value": "VictoriaMetrics"
+                    }
+                  }
+                ]
+              },
+              "panels": [
+                {
+                  "title": "Jobs sampled now",
+                  "description": "Job containers the sampler is currently reading on the podman socket.",
+                  "type": "stat",
+                  "datasource": {"type": "prometheus", "uid": "${datasource}"},
+                  "gridPos": {"h": 6, "w": 8, "x": 0, "y": 0},
+                  "targets": [
+                    {
+                      "refId": "A",
+                      "expr": "sum(forgejo_ci_sampler_jobs)",
+                      "datasource": {"type": "prometheus", "uid": "${datasource}"}
+                    }
+                  ],
+                  "fieldConfig": {
+                    "defaults": {
+                      "unit": "short",
+                      "thresholds": {
+                        "mode": "absolute",
+                        "steps": [{"color": "text", "value": null}]
+                      }
+                    },
+                    "overrides": []
+                  }
+                },
+                {
+                  "title": "Sampler heartbeat",
+                  "description": "Red means the sidecar stopped pushing; the ForgejoCiSamplerSilent rule pages on the same series after 10m.",
+                  "type": "stat",
+                  "datasource": {"type": "prometheus", "uid": "${datasource}"},
+                  "gridPos": {"h": 6, "w": 8, "x": 8, "y": 0},
+                  "targets": [
+                    {
+                      "refId": "A",
+                      "expr": "sum(forgejo_ci_sampler_heartbeat)",
+                      "datasource": {"type": "prometheus", "uid": "${datasource}"}
+                    }
+                  ],
+                  "fieldConfig": {
+                    "defaults": {
+                      "unit": "short",
+                      "thresholds": {
+                        "mode": "absolute",
+                        "steps": [
+                          {"color": "red", "value": null},
+                          {"color": "green", "value": 1}
+                        ]
+                      }
+                    },
+                    "overrides": []
+                  }
+                },
+                {
+                  "title": "CPU cores per job (top 10)",
+                  "description": "Instantaneous cores, from the podman stats pre/post counter pair. A job that burns more than one core shows above 1.",
+                  "type": "timeseries",
+                  "datasource": {"type": "prometheus", "uid": "${datasource}"},
+                  "gridPos": {"h": 9, "w": 24, "x": 0, "y": 6},
+                  "targets": [
+                    {
+                      "refId": "A",
+                      "expr": "topk(10, forgejo_ci_job_cpu_cores)",
+                      "legendFormat": "task {{ci_task_id}}",
+                      "datasource": {"type": "prometheus", "uid": "${datasource}"}
+                    }
+                  ],
+                  "fieldConfig": {
+                    "defaults": {
+                      "unit": "short",
+                      "custom": {
+                        "drawStyle": "line",
+                        "fillOpacity": 10,
+                        "lineWidth": 2,
+                        "showPoints": "never"
+                      }
+                    },
+                    "overrides": []
+                  }
+                },
+                {
+                  "title": "Memory working set per job (top 10)",
+                  "description": "cgroup usage minus inactive file cache, so page cache does not masquerade as job memory.",
+                  "type": "timeseries",
+                  "datasource": {"type": "prometheus", "uid": "${datasource}"},
+                  "gridPos": {"h": 9, "w": 24, "x": 0, "y": 15},
+                  "targets": [
+                    {
+                      "refId": "A",
+                      "expr": "topk(10, forgejo_ci_job_memory_working_set_bytes)",
+                      "legendFormat": "task {{ci_task_id}}",
+                      "datasource": {"type": "prometheus", "uid": "${datasource}"}
+                    }
+                  ],
+                  "fieldConfig": {
+                    "defaults": {
+                      "unit": "bytes",
+                      "custom": {
+                        "drawStyle": "line",
+                        "fillOpacity": 10,
+                        "lineWidth": 2,
+                        "showPoints": "never"
+                      }
+                    },
+                    "overrides": []
+                  }
+                },
+                {
+                  "title": "CPU-seconds per job (10m window)",
+                  "description": "integrate() over the cores gauge: the honest CPU-time of a short-lived job container, which a cumulative counter cannot express.",
+                  "type": "timeseries",
+                  "datasource": {"type": "prometheus", "uid": "${datasource}"},
+                  "gridPos": {"h": 9, "w": 24, "x": 0, "y": 24},
+                  "targets": [
+                    {
+                      "refId": "A",
+                      "expr": "sum by (ci_task_id) (integrate(forgejo_ci_job_cpu_cores[10m]))",
+                      "legendFormat": "task {{ci_task_id}}",
+                      "datasource": {"type": "prometheus", "uid": "${datasource}"}
+                    }
+                  ],
+                  "fieldConfig": {
+                    "defaults": {
+                      "unit": "s",
+                      "custom": {
+                        "drawStyle": "line",
+                        "fillOpacity": 10,
+                        "lineWidth": 2,
+                        "showPoints": "never"
+                      }
+                    },
+                    "overrides": []
+                  }
+                }
+              ]
+            }
+
     grafana.ini:
       # Server identity for the internal Gateway route (S6/S7):
       # `domain` is the host Grafana expects (cookie scope, CSRF origin)

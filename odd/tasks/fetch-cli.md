@@ -28,6 +28,7 @@ Agents call `scripts/fetch.sh search|scrape` and get local answers or a clean fa
 - Layer order + cache: file cache `${FETCH_CACHE_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}/fetch-stack}` (URL/query hash key, 24h TTL). `search`: cache → SearXNG. `scrape`: cache → CRW.
 - Env: `SEARXNG_URL` (default `http://127.0.0.1:8080`), `CRW_URL` (default `http://127.0.0.1:3001`), `FETCH_TIMEOUT` (default 30), `FETCH_CACHE_DIR`.
 - Paid path: v1 has none. On all-local-exhausted, exit 1 with stderr `all local layers exhausted; paid path requires explicit budget (see fetch-strategy skill)`. No `--paid` flag in v1.
+- Metrics: every invocation appends one JSON line to `${FETCH_LOG:-$STATE_HOME/fetch-stack/calls.log}` — `{ts, cmd, arg, layer (L0/L2/L3), results (count or md chars), latency_ms, exit}`. Logging never fails the call (`|| true` + `mkdir || return 0`).
 - Usage errors → exit 2 with stderr usage.
 - Tests `tests/scripts/test-fetch.sh` (house pattern: mktemp fixtures, `ok`/`bad` counters, `RESULT:` line): stub SearXNG + CRW via `python3 -m http.server`-style canned JSON on ephemeral ports; cases: search hit (exit 0 + result fields), search empty (exit 1), scrape hit (exit 0 + markdown), CRW down (exit 1), cache hit with servers killed (exit 0, proves cache), env override respected, no-args (exit 2). RED observed before GREEN.
 

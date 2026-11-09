@@ -39,6 +39,12 @@ spec:
       v4: 100.64.0.0/10
       v6: fd7a:115c:a1e0::/48
     # ENABLE: Turn on internal overlays and relay networks
+    # NOTE (audit 2026-11-02): no public `ipv4`/`ipv6` on purpose — the
+    # relay is configured-but-unexposed by decision (see README.md "DERP
+    # relay": single node, public relays are the fallback). Setting it
+    # without a UDP ingress path (Service + CNP lane + LB), which no Gateway
+    # HTTPRoute can provide, changes nothing. Re-add together with that
+    # exposure when the documented reopen triggers hit.
     derp:
       server:
         enabled: true

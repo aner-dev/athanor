@@ -1,0 +1,71 @@
+---
+name: vault-batch
+description: >
+  Trigger: any agent task that reads OpenBao (BAO_TOKEN, bao read, host:seed,
+  gh:agent, gt:agent, token ceremony, secret rotation). Batch all vault reads
+  into ONE shell call with ONE secret-tool lookup so KeePassXC prompts once
+  per task instead of once per command. Fresh agent processes never inherit
+  exports — plan the batch, don't assume it.
+license: Apache-2.0
+metadata:
+  author: aner
+  version: "0.1.0"
+  status: experimental
+  tags: "openbao,bao,vault,keepassxc,secret-tool,pop-up,agents"
+  adr: ""
+---
+
+# Vault Batch
+
+One KeePassXC approval per task, not per command. Every agent tool call is a
+fresh process: `export` dies with it, and every `secret-tool lookup` opens a
+new D-Bus connection that prompts again (upstream KeePassXC authorizes per
+connection — "Allow always" does not persist, `keepassxreboot/keepassxc#7464`).
+So the cost unit is the **call that touches the vault**, never the command.
+
+## The rule
+
+**At most ONE `secret-tool lookup` per agent tool call.** Everything that
+needs vault material in that task goes inside the same `bash -c`, chained
+with `&&`. Commands that need no secrets (`rg`, `git log`, `shellcheck`,
+file reads) cost zero pop-ups and go in their own calls.
+
+## Pattern (copy it)
+
+```sh
+bash -c '
+export BAO_TOKEN="$(secret-tool lookup Title "openbao root token")"
+bao read -format=json secret/data/host/agent/gh | jq -r ".data.data | keys"   # names only
+mise run gh:agent -- issue view 123 --json url                                # resolves its own token, no extra prompt
+unset BAO_TOKEN VAULT_TOKEN; echo CLEANED'
+```
+
+Notes that matter:
+
+- `eval "$(mise run bao:auth)"` works in non-interactive shells (raw stdout
+  since `fix/mise` #333) — one lookup, same cost. Prefer it when the whole
+  batch is `mise run` commands; prefer inline substitution when mixing raw
+  `bao read`/`curl` calls.
+- Never `export BAO_TOKEN` expecting it to survive to your next tool call.
+  It won't. Each call starts unset.
+- Values live in shell vars and die with `unset` in the same call. Never
+  `echo`/`printf` a value, never put one in argv (`-H "Token $T"` via var
+  is fine — the var never prints), never paste one into chat/transcripts.
+- Read-only first: `keys` listings, `.../verify` endpoints, `GET` lists.
+  Writes (seed/rotate/create/revoke) need explicit human authorization per
+  operation class — batching is not authorization.
+- One lookup failing (timeout, no prompt answered) aborts the whole batch:
+  report it once, do not retry in a loop (every retry is another pop-up).
+
+## Anti-patterns (each costs pop-ups or leaks)
+
+- N tool calls each starting with their own lookup → N prompts. Regroup.
+- `mise run bao:auth` bare on a terminal and copying the output → the root
+  token lands in a transcript = rotation event. `eval` it or don't run it.
+- `bao kv get -mount=secret <full-api-path>` → 403 preflight on CLI ≥2.7.1.
+  Use `bao read -format=json <full-api-path>` (direct GET, same `.data.data`).
+- Assuming the DB unlock lasts: unlock idle-timeout only skips the *unlock*
+  prompt, never the per-connection *access* prompt. Zero-prompt operation
+  needs `keepassxc-cli`+keyfile or `ConfirmAccessItem=false` on a
+  machine-only group — both live in `~/sysadmin`, see
+  `docs/research/keepassxc-zero-prompts.md`.

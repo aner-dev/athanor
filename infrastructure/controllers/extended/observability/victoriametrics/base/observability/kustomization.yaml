@@ -16,6 +16,7 @@ resources:
   - probes/victoriametrics-self-probe.yaml
 
   # RULES
+  - rules/jev-shadow-rules.yaml
   - rules/llm-usage-rules.yaml
   - rules/victoriametrics-self-rule.yaml
   # B5/T4.2: the substrate, synthetic-probe and plane-coverage rule files

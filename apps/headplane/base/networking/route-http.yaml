@@ -11,6 +11,19 @@ spec:
   hostnames:
     - "headplane.athanor.local"
   rules:
+    # Root has no content: the app serves the console under /admin/
+    # (basename router) and answers 404 elsewhere. Redirect bare / there.
+    - matches:
+        - path:
+            type: Exact
+            value: /
+      filters:
+        - type: RequestRedirect
+          requestRedirect:
+            path:
+              type: ReplaceFullPath
+              replaceFullPath: /admin/
+            statusCode: 302
     - matches:
         - path:
             type: PathPrefix

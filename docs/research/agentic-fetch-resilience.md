@@ -18,7 +18,7 @@ Promotion gate (reversible): SearXNG stays on workstation podman until a second 
 
 ## Deploy (workstation podman, rootless)
 
-### crawl4ai (T2)
+### crawl4ai (T2) — SUPERSEDED 2026-11-07
 
 Image pinned by digest: `docker.io/unclecode/crawl4ai@sha256:0b05666882bfb67f45d559a5b827839c54127b74aedd723f8ab338a3571b5fc9` (never `:latest`). Deployed 2026-11-05 with `--shm-size=1g --network=host -e CRAWL4AI_API_TOKEN=...`. Auth via Bearer static token (AuthGateMiddleware).
 
@@ -28,6 +28,10 @@ Evidence (T2):
 - RSS observed: ~11.3 GB without memory limit (container reports 11.33GB/29.31GB).
 - Memory limit NOT applied: rootless podman lacks cgroup delegation in this environment (no crun, no user slice). Redeploy with `--memory=2g` once cgroup delegation is enabled.
 
+**Superseded by CRW (fastCRW) on 2026-11-07.** Rationale: crawl4ai's RSS (~11 GB observed, ~300 MB+ idle) is disproportionate for a single-purpose L2 extraction layer on a memory-constrained workstation. CRW (Rust, single binary) offers equivalent functionality (JS rendering, markdown extraction, crawl, map, search) at ~6.6–14 MB RAM and 8 MB Docker image, with no local token required (self-host has no auth by default). L2's original choice of crawl4ai was made without alternative analysis (the alternatives scout focused on L3). See "L2 alternative analysis" below.
+
+crawl4ai remains deploy-proven (T2 closed) and is the documented fallback if CRW proves unstable.
+
 ### SearXNG (T3)
 
 Image pinned by digest: `docker.io/searxng/searxng@sha256:ffad724acd87b8dd312328d18da88ddd42e5c4b1d23231594662620053c13cae` (never `:latest`). Config: `use_default_settings: true`, limiter off, json format enabled, google disabled day one. Deployed 2026-11-05 with `--network=host` and settings mount.
@@ -36,6 +40,35 @@ Evidence (T3):
 - `/healthz` → 200.
 - JSON query `?q=example&format=json` → 44 results.
 - RSS observed: ~10.6 GB without memory limit.
+
+## L2 alternative analysis (2026-11-07)
+
+The original T2 chose crawl4ai (Python + Playwright) for L2 without a deep alternative comparison (the alternatives scout mw3nx10f focused on L3). On 2026-11-07 the operator questioned this and requested a Rust-based alternative review.
+
+### Candidates evaluated
+
+| Tool | Lang | Docker image | RAM idle | Latency p50 | License | Maturity |
+|---|---|---|---|---|---|---|
+| crawl4ai | Python | ~2 GB | ~300 MB+ (observed 11 GB) | ~3.2 s | Apache-2.0 | 58k+ stars, 2+ yr |
+| **CRW (fastCRW)** | **Rust** | **8 MB** | **~6.6–14 MB** | **~0.8–1.9 s** | **AGPL-3.0 (engine) / MIT (SDKs)** | **New (2026), few thousand stars** |
+| PageSift | Rust | — | ~218 MB | sub-ms extraction | — | Very new (Oct 2026) |
+| Spider | Rust | — | — | — | — | Hosted API + crate |
+
+### Decision: CRW (fastCRW) for L2
+
+**Rationale:**
+- **Resource fit:** L2 runs on a memory-constrained workstation (observed 11 GB RSS with crawl4ai). CRW's ~14 MB idle fits trivially in `--memory=2g`, eliminating the memory incident risk that blocked T4/T7.
+- **No local token:** self-hosted CRW requires no API key (no auth by default). Removes `CRAWL4AI_API_TOKEN` and the associated secret management.
+- **API compatibility:** Firecrawl-compatible REST (`/v1/scrape`, `/v1/crawl`, `/v1/map`, `/v1/search`). Drop-in for the fetch-strategy skill's L2 call shape.
+- **Single binary:** no Python/Playwright runtime, smaller attack surface, faster cold start.
+- **JS rendering:** V8 embedded (no Chromium), handles JS-heavy pages like crawl4ai.
+
+**Tradeoffs accepted:**
+- AGPL-3.0 license (engine): acceptable for self-hosting without modification. If we ever modify and distribute, AGPL applies. Engine/MCP are AGPL; SDKs are MIT.
+- Younger project (2026), less battle-tested. Benchmarks are author-sourced (potential bias). crawl4ai remains the documented fallback if CRW proves unstable.
+- Less community documentation than crawl4ai.
+
+**Crawl4ai status:** Deploy-proven (T2 closed, 2-green crawls). Retained as fallback. Not removed from repo history.
 
 ## Observation (T4) — pending
 
@@ -53,3 +86,19 @@ Exa disabled, real research task, per-layer hit-rates. Pending.
 
 - SlopSearX (infant, ~10★, Valkey + key-gated verticals) — re-evaluate at maturity (maintainer count >1, 6+ months activity).
 - Degoog fallback — evaluate if SearXNG presence/latency fails T4 thresholds.
+
+## Local vs Brave pago — tradeoff (2026-11-07, responde S2)
+
+Pregunta operador: "perdemos advantages vs pagar un brave API search pago e.g.? velocidad, performance, disponibility, etc."
+
+Lo medido local (no repetir): CRW 8 MB imagen, ~11 MB RSS bajo `--memory=2g`, latencia autor-reportada ~0.8-1.9 s (sesgo posible, validar en T-OBS); SearXNG `/healthz` 200 + 44 resultados ejemplo, RSS ~118-146 MB bajo 2g, google apagado día uno; Jina keyless 20 RPM FINAL (402 = válida-sin-fondos ≠ 401); Exa 429 stalls motivaron el stack.
+
+| Dimensión | Local (CRW+SearXNG) hoy | Brave pago (externo, sin medir acá) |
+|---|---|---|
+| Velocidad | L2 ~1-2 s + L3 depende de engines (P50/P99 pendientes T-OBS) | Índice centralizado, típicamente más rápido en p50 frío; sin números propios — no asumir |
+| Performance / rate-limit | Sin rate-limit de proveedor (límite = hardware, concurrencia 1-2) | Cuota por plan/RPM + tope de gasto; quota-guard debe abortar en budget=0 (drill T-DRILL-Q) |
+| Disponibilidad | Single-node workstation: off/sleep = down; sin SLO | SLO del proveedor + internet + DNS; cae distinto, no menos |
+| Costo | Marginal 0, costo hundido luz/hardware; mantenimiento lo pagás vos | Por llamada/mes + riesgo spend ilimitado si no hay guard |
+| Privacidad | Queries se quedan en casa (tailnet/localhost) | Queries egresan a tercero (dato = telemetría ajena) |
+
+Veredicto operativo: local gana en costo-marginal-cero, sin-rate-limit y privacidad; Brave gana en velocidad fría probable y en no operar nada. No hay ganador absoluto hasta T-OBS/T-GRAD con números (presencia por engine, P50/P99, hit-rate L0→L4, freshness misses). Hasta entonces L3 queda fallback-only (SIGNAL-first) y L4 última con budget 0.

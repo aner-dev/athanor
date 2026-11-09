@@ -34,6 +34,25 @@ spec:
             - port: "3000"
               protocol: TCP
 
+    # Per-job CI metrics (odd/tasks/ci-job-metrics.md T4.2). The sampler
+    # sidecar pushes OTLP/HTTP to the collector's headless Service on :4318.
+    # Named peer, pinned port: both selector keys are the chart's own labels
+    # (verified against svc-agents.yaml selector), so this lane matches the
+    # pods that actually listen. Only THIS side needs a line -- the collector
+    # already admits `fromEntities: cluster` on :4317/:4318
+    # (apps/observability/otel-collector/base/networking/cnp.yaml), and the
+    # FQDN resolves through the cluster-wide DNS lane, never a per-workload
+    # rule. A selector that matched nothing here would silently drop every
+    # sample while the sampler logged success.
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: "otel-collector"
+            app.kubernetes.io/name: "opentelemetry-collector"
+      toPorts:
+        - ports:
+            - port: "4318"
+              protocol: TCP
+
     # External HTTP/HTTPS (Public dependencies, OCI actions, pull external registries)
     - toFQDNs:
         # NO data.forgejo.org: the runner used to clone the action repository

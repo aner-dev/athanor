@@ -130,6 +130,9 @@ run = "kubectl -n flux-system logs -f deployment/kustomize-controller --tail=50 
 description = "Report cilium/cilium#49297 state + local Cilium version (revert stays human)"
 run = "./scripts/check-upstream-49297.sh"
 
+[tasks."check:gateway-martians"]
+description = "Report Gateway L7 martian-drop state (trigger + in_martian_src delta; report-only)"
+run = "./scripts/check-gateway-martians.sh"
 [tasks."ci:fetch-route"]
 description = "Report CI fetch-route state: ClusterIP pin drift, daemon fetch failures, stalled registry scans (report-only, never a gate)"
 run = "./scripts/check-ci-fetch-route.sh"
@@ -205,6 +208,26 @@ file = "mise/tasks/system/gt-agent"
 description = "Show the gt credential plane and the Forgejo context plane (names only, no pop-up)"
 file = "mise/tasks/system/gt-doctor"
 
+# -- Host credential provisioning (ADR-111: one authorized unlock, acked mints) --
+# The write side of the credential plane. `scripts/host-mint.sh` header is the
+# flag SSOT; the ceiling lives in `scripts/host-mint.manifest`.
+
+[tasks."host:mint"]
+description = "Mint a scoped Forgejo token via the admin API (request/mint/status; value on stdout once)"
+run = "scripts/host-mint.sh"
+
+[tasks."host:revoke"]
+description = "Delete a Forgejo token by id (mint-use-DELETE; the id comes from the mint's audit line)"
+run = "scripts/host-mint.sh revoke"
+
+[tasks."host:seed"]
+description = "Seed a host-plane OpenBao record (create is plumbing, overwrite needs --rotate + ack)"
+run = "scripts/host-seed.sh"
+
+[tasks."ntfy:topics"]
+description = "List canonical ntfy topics + in-repo usages (read-only; ntfy has no topic-inventory API)"
+run = "scripts/ntfy-topics.sh"
+
 # -- Podman Forgejo PAT for forgejo container registry (`podman login forgejo.athanor.local`)
 [tasks."podman:login"]
 description = "Authenticate Podman against local Forgejo registry (PAT from OpenBao, no keyring pop-up)"
@@ -279,6 +302,11 @@ file = "mise/tasks/cluster/bao-audit"
 [tasks."bao:auth"]
 description = "Print OpenBao auth exports from KeePassXC (eval the output)"
 file = "mise/tasks/cluster/bao-auth"
+# raw = true connects the task stdout directly to the parent, skipping mise's
+# prefix/capture/redact step. Without it `eval "$(mise run bao:auth)"` in a
+# non-interactive (agent) shell receives prefixed output with *_TOKEN redacted
+# by the global `redactions` above, so BAO_TOKEN stays unset.
+raw = true
 
 [tasks."ci:watch"]
 description = "Poll latest Forgejo Actions run until conclusion (read-only)"

@@ -4,7 +4,7 @@ description: "Trigger: gt, gitea-cli, forgejo CLI, gitea CLI, GITEA_TOKEN, gt-fo
 license: Apache-2.0
 metadata:
   author: aner
-  version: "0.2.0"
+  version: "0.2.1"
   status: experimental
   tags: "gt,gitea-cli,forgejo,gitea,cli,auth,host,user,repo"
   adr: ""                           # optional: governing ADR number
@@ -83,6 +83,17 @@ create/edit/close/merge). Never run `gt auth token` — it PRINTS the token.
   `gt pr checks <n>` DOES list the head-commit checks (the hole `tea` left).
   For job logs and reruns use `fj-ex` (`mise run ci:logs`,
   `mise run ci:rerun-failed`), retained for exactly this.
+- **PAT revoke is CLI-only via `gt api`, and DELETE needs basic auth.**
+  `gt` has no token subcommand (gap, probed 2026-11-09 on gt 0.2.0 +
+  Forgejo 17): list with names/dates only —
+  `scripts/gt-forgejo.sh api users/<user>/tokens --jq '.[] | {id, name}'`
+  (IDs are safe; never print values). Delete by ID (name fallback) —
+  `DELETE /users/{username}/tokens/{token}` (swagger: "identified by ID
+  and if not available by name"). Token auth is rejected on DELETE
+  (`auth method not allowed`, 2026-11-09) — retry with basic auth and the
+  admin password from KeePassXC in the human shell (`unset` after), never
+  a token. Verify by re-listing. Lifecycle:
+  `docs/conventions/forgejo-token-lifecycle.md`.
 - **Refresh of a stored login requires `--yes`.** Re-running
   `gt auth login --host <instance> --with-token` against an account gt already
   has replaces the credential only after confirmation (or `--yes`).
@@ -103,6 +114,7 @@ create/edit/close/merge). Never run `gt auth token` — it PRINTS the token.
 | Read-only list in scripts | `--limit` + `--json`/`--jq` (or TSV default) | `gt issue list --limit 5 --json number,title` |
 | Wrong repo resolved from `$PWD` | Pin it: `-R owner/name` or `--remote forgejo` | `gt pr list -R <owner>/<name>` |
 | Endpoint `gt` has no subcommand for | `gt api` with `{owner}`/`{repo}` placeholders | See Execution Steps §5 |
+| Revoke a PAT, CLI-only (no UI) | List names/dates, DELETE by ID; basic auth required | `gt api users/<user>/tokens --jq '.[] | {id, name}'`, then basic-auth `DELETE users/<user>/tokens/<id>` |
 | Auth broke (403/401) | Check account validity, not the token value | `mise run gt:doctor` (agent) / `gt auth status --verify` (human — resolves each stored credential) |
 | Track needs scopes (labels, PR edits) | Fail fast in minute 1: gate the account before mutating | `mise run gt:check-scopes -- --user <name> --require <scope> [...]` (diagnoses + prints the exact remedy; never mints — see Execution Steps §11) |
 | Cut/tag a release with files | Positional `<tag>` + repeatable `--asset`, notes via `--notes-file` | `gt release create v1.2.0 --notes-file notes.md dist/app.tar.gz` |
@@ -145,6 +157,36 @@ create/edit/close/merge). Never run `gt auth token` — it PRINTS the token.
    Forgejo 15 (S3, `gitea/cli#53`) — do not script them. `gt pr checks
    [<n>|<url>|<branch>]` shows each check of the head commit (exit 8 pending,
    1 failed, like `gh`); `--watch` waits for completion.
+
+8b. **Register an Actions runner without UI clicks.** `gt` 0.2.0 has NO
+`runner` subcommand (`gt runner list` → `unknown command`) — every runner
+op goes through the `gt api` escape hatch. List both scopes read-only
+(names/ids only, safe to show): `api 'user/actions/runners'` and
+`api 'admin/actions/runners'`. Scope default is Global (decided 2026-11-09,
+see the runner naming convention); user scope only for a migration window.
+Scope needs: user routes `write:user`, admin routes `write:admin` (a
+UI-issued seed property via `GT_AGENT_TOKEN_PROPERTY`, never the keyring).
+
+    Register with `-f` fields (never argv for secrets; never `--input @-`
+    under `mise run` — stdin is not forwarded and it fails with
+    `open @-: no such file or directory`; tempfile `--input <file>` only
+    for raw `gt` outside mise):
+
+    ```sh
+    resp="$(mise run gt:agent -- api 'admin/actions/runners' -X POST -f name=athanor-runner-01)"
+    uuid="$(printf '%s' "$resp" | jq -er .uuid)"; token="$(printf '%s' "$resp" | jq -er .token)"; unset resp
+    ```
+
+    Seed the pair by record class: `k8s/*` records converge from the
+    contract (`FORGEJO_RUNNER_UUID`/`FORGEJO_RUNNER_TOKEN` in env +
+    `bao:converge -- --rotate <path>.runner_uuid --rotate <path>.runner_token
+    --rotate-external`) — `host-seed.sh` REFUSES `k8s/*` (ADR-111 D6);
+    host-plane records use the `host-seed.sh` stdin mold. Then `force-sync`
+    the ExternalSecret and restart the daemon.
+    Verify by effect: the daemon logs `declared successfully` AND the new
+    row reads `idle`. Delete dead rows by id only after uuid-verify
+    (`-X DELETE -i --silent`, `204` = gone) — and never delete the last
+    live row: replacement declares first, deletion second.
 9. **Shape JSON with --jq.** Prefer `gt ... --json fields --jq ...` (jq
    built in, no install needed) over scraping human tables in scripts.
 10. **Reach Forgejo from this machine.** The `:443` front door

@@ -194,6 +194,16 @@ Contract:
   `~/sysadmin/odd/tasks/openrouter-harness.md`; this file is updated to match,
   never used as the correction's home.
 
+## 8. Reachability note (2026-11-09, measured)
+
+The transport in §6 assumes the host reaches the ClusterIP **name**. Measured
+2026-11-09 (PR #340 delivery): the host has **no cluster DNS**
+(`.svc.cluster.local` does not resolve: `getent` 2, curl 6) but **does** route
+to ClusterIPs (HTTP 200 to the IP directly). Producer pattern: resolve via
+`kubectl` at runtime with an env override, DNS name as fallback. Precedent:
+`~/bin/jev-shadow-push.sh` (`JEV_VM_IMPORT` + `kubectl get svc … -o jsonpath`).
+Re-measure before assuming otherwise on a new host.
+
 ## Related
 
 - `docs/conventions/watcher-scripts.md` — watcher placement and the

@@ -1,0 +1,18 @@
+# gateway-martians — weekly node-level watch for the Gateway L7
+# transparent-socket mark-clobber outage class (2026-11-06: every Gateway
+# route 503 after exactly 5s; Tailscale src_valid_mark=1 + Cilium mangle
+# clobber -> in_martian_src drops). Report-only; the human decides.
+#
+# WHY NOT IN-CLUSTER: this is a cluster-health signal, so it pushes to an
+# EXTERNAL ntfy topic (pattern homelab-gateway-martians-<random>), never to
+# the in-cluster ntfy behind the Gateway it watches. Topic minting is a human
+# ritual (see docs/conventions/watcher-scripts.md); the secret part of the
+# URL lives only in the installed crontab environment, never in this repo.
+#
+# INSTALL (installed form carries the real topic URL; this file is the
+# versioned template — do NOT paste the line, install the file):
+#   install -m 644 scripts/cron/gateway-martians.cron /etc/cron.d/gateway-martians
+# with NTFY_URL set to the minted topic in the installed copy.
+#
+# Log destination: /home/aner/.local/state/gateway-martians.log
+0 11 * * 1 aner NTFY_URL=https://ntfy.sh/homelab-gateway-martians-REPLACE-WITH-MINTED-TOPIC /home/aner/workspaces/homelab/scripts/check-gateway-martians.sh --cron >> /home/aner/.local/state/gateway-martians.log 2>&1

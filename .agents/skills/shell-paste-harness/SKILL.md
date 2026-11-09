@@ -90,6 +90,21 @@ owns the handoff format.
    was already written, on 2026-11-06. Root-file writes go
    `... | sudo tee /etc/<file> >/dev/null`, and the verify-after is
    shape-only (`stat -c '%a %U'`, byte count, `http_code`), never the value.
+10. Never background a command that may prompt (`&`, `nohup ... &`).
+   A backgrounded `doas`/password read gets SIGTTIN/SIGTTOU-stopped:
+   it does not fail, it hangs forever in the job table with no error.
+   Privileged reads run foreground only, with the prompt announced up
+   front; compress latency by batching MORE commands per paste, never
+   by backgrounding. (Standing wall: agent shell has no tty, `doas`
+   has no persist — see
+   `docs/til/2026-11-02-doas-no-persist-tty-tickets.md`.)
+11. Bound every streaming or long capture before handing it over
+   (`... 2>&1 | head -N`, `timeout Ns ... | head -N`). An unbounded
+   `cilium-dbg monitor`, `tcpdump`, or `watch` paste floods/wraps the
+   chat and truncates mid-line, destroying the evidence it was meant
+   to carry. `head -N` bounds the paste, it does not filter the
+   source — say which source-side filter (`--type`, BPF expr) was
+   used, or "no drops seen" means "nothing beyond line N was seen".
 
 ## References
 

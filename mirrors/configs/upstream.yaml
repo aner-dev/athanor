@@ -1,0 +1,23 @@
+apiVersion: mirror.plugin.fluxcd.io/v1beta1
+kind: Config
+# Población air-gap para el fetch-stack workstation (ghcr.io/docker.io → registry local).
+# Doctrina: docs/conventions/oci-mirror-standard.md + oci-artifact-standard.md
+# Destino canónico registry.athanor.local, layout athanor/<name>, semver+limit (nunca pins exactos).
+# Digest pins viven en los consumidores (quadlets), no acá.
+charts: []
+artifacts:
+  - source: ghcr.io/fastcrw/crw
+    destination: registry.athanor.local/athanor/crw
+    selector:
+      semver: ">=0.0.0"
+      limit: 2
+  - source: docker.io/searxng/searxng
+    destination: registry.athanor.local/athanor/searxng
+    selector:
+      semver: ">=0.0.0"
+      limit: 2
+hosts:
+  - host: registry.athanor.local
+    username: ${REGISTRY_USER}
+    credential:
+      value: ${REGISTRY_TOKEN}

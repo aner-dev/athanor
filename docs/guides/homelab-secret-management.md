@@ -217,6 +217,18 @@ Do not "make Reloader more aggressive" with `syncAfterRestart: true`: paired wit
 `reloadOnCreate`, it re-evaluates every tracked workload on each Reloader restart and re-rolls the
 whole cluster (stakater/Reloader#1016).
 
+**deSEC API tokens (provider-managed, `rotationClass: external`).**
+Workload tokens are created/scoped/revoked through the deSEC REST API
+(`POST|GET|DELETE /api/v1/auth/tokens/`, per-rrset `policies`), never the
+web UI. The managing token itself needs `perm_manage_tokens` and is minted
+once by a human (UI or one API call); workload tokens keep it `false`.
+Rotation = provider ceremony first, then
+`mise run bao:converge -- --rotate-external --rotate k8s/<ns>/<app>.<prop>`
+(§C), force-sync, verify by effect (ESO `Ready`, a DNS write succeeds).
+Live probe 2026-11-09: the cert-manager DNS-only token answers the token
+endpoint with `403 Invalid token` — expected without `perm_manage_tokens`,
+not proof the token is dead (check ESO sync for that).
+
 ## 8. Payload contract
 
 Every payload ESO projects into the cluster has its **shape** declared in git, in one file:

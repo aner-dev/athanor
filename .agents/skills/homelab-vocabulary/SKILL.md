@@ -57,6 +57,8 @@ Every glossary entry follows this shape:
 
 ## Workflow (extract → resolve → write + sweep handoff)
 
+0. **Upstream-first filter** — Before creating a homelab term, prove NO upstream globally-standardized definition exists (K8s/CNCF/Sigstore docs). If one exists, cite it and discard the homelab addition. Only create our own if none exists.
+
 1. **Extract** — collect candidate terms and observed aliases from the task
    (`rg` for the bare word and its synonyms; record `file:line` evidence).
 2. **Resolve** — pick one canonical term per concept; list the rest under

@@ -19,5 +19,15 @@
 
 set -euo pipefail
 
-eval "$(mise run bao:auth)"
+# Direct secret-tool lookup, not `eval "$(mise run bao:auth)"`: mise prefixes,
+# captures and redacts task stdout, so the eval receives nothing usable from a
+# non-interactive shell. Inline substitution is the agent-safe path.
+token="$(secret-tool lookup Title 'openbao root token')"
+if [[ -z "${token}" ]]; then
+  echo "Error: failed to fetch 'openbao root token' from KeePassXC." >&2
+  exit 1
+fi
+export BAO_TOKEN="${token}" VAULT_TOKEN="${token}"
+unset token
+
 exec scripts/gh-harness.sh --credential broker token "$@"

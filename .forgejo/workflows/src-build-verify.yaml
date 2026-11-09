@@ -316,3 +316,68 @@ jobs:
           export DOCKER_CONFIG=/tmp/ci-auth
           mise exec -- cosign attest --yes --predicate /tmp/sbom.spdx.json --type spdxjson --key /tmp/cosign.key --tlog-upload=false "$IMG@$DIGEST"
           rm -f /tmp/cosign.key /tmp/ci-auth/config.json
+
+  # T1 — cosign verify (SIGNAL trial). Separate job from merge-push on
+  # purpose: it NEVER carries COSIGN_PRIVATE_KEY (pubkey only), so a verify
+  # compromise cannot mint signatures (in-toto functionary rule —
+  # separation otherwise theater). Pins $IMG@$DIGEST resolved via crane
+  # (never tag); carries --insecure-ignore-tlog while T3 is tlog-off
+  # (risk-accepted in writing — a deliberate documented downgrade per T7).
+  # Trial-gated per S4: continue-on-error stays true until T8 stability;
+  # promotion to required is a separate decision with evidence, not an edit
+  # to this flag in passing. Note: sign :latest is a duplicate sig on one
+  # digest, not independent coverage — verifying the digest covers it;
+  # red-team accordingly (odd/tasks/cosign-graduation.md T1).
+  cosign-verify:
+    name: cosign verify (SIGNAL trial)
+    if: github.event_name == 'push'
+    needs: merge-push
+    runs-on: debian-slim
+    timeout-minutes: 10
+    # SIGNAL, not GATE: trial-gated per S4, required only after T8.
+    continue-on-error: true
+    env:
+      ATHANOR_CI_GATE: "1"
+      REGISTRY_USER: ${{ secrets.REGISTRY_USER }}
+      REGISTRY_TOKEN: ${{ secrets.REGISTRY_TOKEN }}
+      # Pubkey only — NO COSIGN_PRIVATE_KEY in this job, ever.
+      COSIGN_PUBLIC_KEY: ${{ secrets.COSIGN_PUBLIC_KEY }}
+    steps:
+      - name: Checkout
+        uses: forgejo_admin/athanor/.forgejo/actions/checkout@main # vendored v4.4.0 (11d5960a...)
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Checkout (retry on infra flake)
+        if: failure()
+        uses: forgejo_admin/athanor/.forgejo/actions/checkout@main # vendored v4.4.0 (11d5960a...)
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Setup mise toolchain
+        run: |
+          export ATHANOR_CI_GATE=1
+          mise trust
+          mise install --locked aqua:sigstore/cosign aqua:google/go-containerregistry
+
+      # T1 gate command (trial): --key <pub> + $IMG@$DIGEST resolved via
+      # crane (same resolution the sign step used), --insecure-ignore-tlog
+      # while T3 is tlog-off. Fresh shell per step: rebuild DOCKER_CONFIG
+      # (docker-format auth cosign reads; podman login output is NOT read
+      # by cosign — run-457 verdict) and the pubkey file each run.
+      - name: cosign verify (SIGNAL trial)
+        run: |
+          export ATHANOR_CI_GATE=1
+          IMG=registry.athanor.local/athanor/portfolio-site
+          SHA=$(git rev-parse --short HEAD)
+          printf '%s' "${COSIGN_PUBLIC_KEY}" > /tmp/cosign.pub
+          chmod 600 /tmp/cosign.pub
+          mkdir -p /tmp/ci-auth
+          printf '{"auths":{"%s":{"auth":"%s"}}}' "registry.athanor.local" "$(printf '%s:%s' "${REGISTRY_USER}" "${REGISTRY_TOKEN}" | base64 -w0)" > /tmp/ci-auth/config.json
+          chmod 600 /tmp/ci-auth/config.json
+          export DOCKER_CONFIG=/tmp/ci-auth
+          DIGEST=$(mise exec -- crane digest "$IMG:$SHA")
+          mise exec -- cosign verify --key /tmp/cosign.pub --insecure-ignore-tlog "$IMG@$DIGEST"
+          rm -f /tmp/cosign.pub /tmp/ci-auth/config.json

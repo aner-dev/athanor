@@ -33,19 +33,68 @@ Each entry uses: **Term / Status / Definition / Avoid / Relations / Flagged ambi
 - **Relations:** stores `oci-artifacts` built by `image-pipeline`.
 - **Flagged ambiguity:** none.
 
-### ci-pipeline — proposed
+### ci-pipeline — confirmed
 
 - **Definition:** Tests and validation (L1–L4) that verify changes without building or publishing OCI artifacts.
 - **Avoid:** "image-pipeline", "build pipeline" for validation-only runs.
-- **Relations:** distinct from `image-pipeline`; runs before publish.
+- **Relations:** distinct from `image-pipeline` (build/push) and `flux-reconciliation` (GitOps deploy); runs before publish; runs `validation` (L1–L4), never `testing`.
 - **Flagged ambiguity:** "pipeline" alone always qualified — use `ci-pipeline` for validation, `image-pipeline` for build/push.
 
 ### flux-reconciliation — proposed
 
 - **Definition:** GitOps deploy path in which Flux consumes pinned OCI digests and reconciles cluster state.
 - **Avoid:** "deploy pipeline", "CD pipeline" as synonyms.
-- **Relations:** consumes digests from `oci-artifacts`; distinct from `image-pipeline` and `ci-pipeline`.
+- **Relations:** consumes digests from `oci-artifacts`; distinct from `image-pipeline` and `ci-pipeline`; `testing` proves behavior after this path reconciles, `validation` proves manifests before it.
 - **Flagged ambiguity:** none.
+
+### gate — proposed (2026-11-05)
+
+- **Definition:** A check that must pass before progress; red blocks the change (merge, reconcile, or lane advance).
+- **Avoid:** "signal", "watcher verdict", "planned" for a blocking check; "gate" for a report-only check.
+- **Relations:** enforced inside `ci-pipeline` and disposable lanes (e.g. `validate-cnp` GATE in the disposable-full lane); opposite of `signal`; a `planned` row becomes a `gate` or `signal` only after producing a real verdict on a real reconcile.
+- **Flagged ambiguity:** bare "check" never means gate — always qualify `gate` vs `signal`.
+
+### signal — proposed (2026-11-05)
+
+- **Definition:** A report-only check; red is information, never a block.
+- **Avoid:** "gate" for an advisory check; "pass" for a signal that stayed silent by design.
+- **Relations:** opposite of `gate`; e.g. kube-linter report-only pilot, L1 yamllint signals; watchers are signals taken to their limit (poll external state, alert on transition, never mutate).
+- **Flagged ambiguity:** a green week of silence is the feature (quiet on steady state), not missing evidence — see `continuous` watchers.
+
+### planned — proposed (2026-11-05)
+
+- **Definition:** Agreed and specified, not yet implemented; a row that has never produced a real verdict on a real reconcile.
+- **Avoid:** "signal" or "gate" for a row with no verdict yet; silently dropping a row that cannot run reliably instead of keeping it `planned`.
+- **Relations:** graduates to `signal` or `gate` only on a real verdict; e.g. L6 observability rows and the server-side diff row stay `planned` until they judge a real reconcile.
+- **Flagged ambiguity:** none.
+
+### validation — proposed (2026-11-05)
+
+- **Definition:** Proving manifests correct *before* Flux reconciles (well-formed, renderable, schema-valid); runs on the workstation, no cluster.
+- **Avoid:** "testing" for pre-reconcile proof; "validation" for post-reconcile behavior.
+- **Relations:** what `ci-pipeline` runs (L1–L4); opposite of `testing`; answers "is this YAML well-formed, renderable, schema-valid?" while `testing` answers "does it work?".
+- **Flagged ambiguity:** green `validation` never implies behavior — qualify the runtime (workstation vs cluster).
+
+### testing — proposed (2026-11-05)
+
+- **Definition:** Proving the cluster behaves *after* Flux reconciles ("does it work?"); runs against a live or disposable cluster, never as a render check.
+- **Avoid:** "validation" for post-reconcile behavior; "monitoring" for a bounded post-reconcile verdict; "security" for the adjacent oracle ("is it safe when it works?").
+- **Relations:** follows `validation`; lanes: disposable-k3d, post-reconcile smoke, `continuous` watchers (report-only witnesses for the 2026-11-04 family: `kfree_skb` datapath watch + gateway-legs probes per postmortem §§4–5/7 — pod vantage cannot see L7, hence PR #302 reverted the in-cluster probe); neighbour F1 `hubble-ui` policy-denied (postmortem §9: policy finding, not datapath); Tetragon stays outside the cadence until a §9 trigger fires.
+- **Flagged ambiguity:** green smoke never implies the next render is valid; watchers poll, they never gate.
+
+### fetch-stack — proposed (2026-11-05)
+
+- **Definition:** the ordered L0→L4 internet-fetch chain (cache, direct primary-source fetch, local crawl4ai, private metasearch, paid APIs last) with fallback and quota-guard rules; the system the `fetch-strategy` skill operates.
+- **Avoid:** "search infra" (vague); "SearXNG setup" (one layer, not the stack); "proxy" (implies traffic interception, which the stack never does).
+- **Relations:** operated by the `fetch-strategy` skill; runs on `workstation-plane`; L3 engine set in the skill's `references/`; graduates via the fetch-resilience ODD T6 drill.
+- **Flagged ambiguity:** bare "search" never means `fetch-stack` — always qualify (the `web_search` tool vs the `fetch-stack` chain).
+
+### workstation-plane — proposed (2026-11-05)
+
+- **Definition:** everything the operator runs on workstation podman (`fetch-stack`, future harnesses); explicitly NOT cluster workloads — no Flux, no Helm, no CNP/storage/secrets domains.
+- **Avoid:** bare "local" (ambiguous: local cluster? localhost?); `apps/` (cluster-plane by definition); "self-hosted" as a distinguisher (everything here is self-hosted — the plane is the distinction).
+- **Relations:** opposite of cluster-plane (implicit: everything under Flux/GitOps); home of operator tooling; SearXNG/crawl4ai run here via `podman run`/quadlets.
+- **Flagged ambiguity:** "deploy to `workstation-plane`" never means a HelmRelease — it means a podman unit; cluster deployment analysis (app-template, CNP, PVC, ESO) never applies here.
 
 ### postmortem — proposed (2026-11-04)
 
@@ -53,6 +102,13 @@ Each entry uses: **Term / Status / Definition / Avoid / Relations / Flagged ambi
 - **Avoid:** "post-mortem" (con guión), "review", "autopsy".
 - **Relations:** child of `incident-closeout`; neighbour `TIL`; non-relation `blameless-retro-sin-artefacto` (a retro without artefact is not a postmortem). Un postmortem sin gap de observabilidad es una narración, no un postmortem: cuenta el pasado sin prevenir el siguiente.
 - **Flagged ambiguity:** bare "review" never means postmortem — always qualify; "autopsy" implies blame and is forbidden. "Root cause" nunca se usa para tapar un desconocido: si el disparador no está probado, se declara como desconocido en vez de inferirse.
+
+### k8s-envelope — proposed
+
+- **Definition:** the mandatory wrapper every homelab workload carries: storage + security + observability + networking decisions plus chart vehicle, PriorityClass, probes, and image pin.
+- **Avoid:** "envelope" (unqualified), "wrapper", "helm envelope".
+- **Relations:** decided by `workload-decision-review`; authored by `design-cilium-policy` / `app-template-workload` / `namespace-contract`.
+- **Flagged ambiguity:** never means upstream envelope encryption — always qualify as `k8s-envelope`.
 
 ## Rejected terms
 

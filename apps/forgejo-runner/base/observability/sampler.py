@@ -12,8 +12,9 @@ How it works
   * This sidecar walks the libpod API, keeps only job containers
     (FORGEJO-ACTIONS-TASK-*, the runner's naming), and reads each container's
     stats endpoint.
-  * CPU cores are derived from libpod's own precpu_stats/cpu_stats pair, so
-    the sampler holds NO cross-cycle state: a sidecar restart loses nothing.
+  * CPU cores come from libpod's own per-payload `cpu` percentage
+    (100 = one core), so the sampler holds NO cross-cycle state: a sidecar
+    restart loses nothing.
   * Samples are pushed as OTLP/HTTP JSON gauges to the in-cluster
     otel-collector agent, which fans out to VMSingle.
 
@@ -128,39 +129,28 @@ def job_identity(entry):
     return None
 
 
-def online_cpus(cpu_stats):
-    value = cpu_stats.get("online_cpus")
-    if isinstance(value, int) and value > 0:
-        return value
-    percpu = (cpu_stats.get("cpu_usage") or {}).get("percpu_usage") or []
-    if percpu:
-        return len(percpu)
-    return os.cpu_count() or 1
-
-
 def cpu_cores(stats):
-    """Cores in use, from the same payload's pre/post counters (podman's own math).
+    """Cores in use, from libpod's own per-payload computation.
 
-    A fresh container reports zeroed previous counters, so the first sample
-    spans the container's whole life and reads near zero -- the same thing
-    `podman stats` prints on its first line. That is a real (tiny) measurement,
-    not a fabricated zero, so it is emitted.
+    `cpu_stats.cpu` is the CPU percentage podman itself computed for this
+    window (100 = one core; it exceeds 100 on multi-core jobs, exactly like
+    `podman stats` prints). Cores are that value over 100. The sampler keeps
+    no cross-cycle state, so a restart loses nothing.
+
+    Why not the pre/post counter pair: libpod's `precpu_stats` carries NO
+    `system_cpu_usage` and its `cpu_usage.total_usage` is always 0 (measured
+    live 2026-11-09: `precpu` keys are only cpu/cpu_usage/throttling_data).
+    The Docker-style delta math this function originally used therefore
+    returned None for every real container — memory flowed, CPU never did.
+    A missing or non-numeric `cpu` field is "no measurement", never zero.
     """
     current = stats.get("cpu_stats") or {}
-    previous = stats.get("precpu_stats") or {}
-    total = (current.get("cpu_usage") or {}).get("total_usage")
-    previous_total = (previous.get("cpu_usage") or {}).get("total_usage")
-    system = current.get("system_cpu_usage")
-    previous_system = previous.get("system_cpu_usage")
-    if total is None or previous_total is None or system is None or previous_system is None:
+    percent = current.get("cpu")
+    if isinstance(percent, bool) or not isinstance(percent, (int, float)):
         return None
-    delta_cpu = total - previous_total
-    delta_system = system - previous_system
-    # A container that vanished mid-read reports wrapped counters: that is
-    # "no measurement", never a reading.
-    if delta_cpu < 0 or delta_system <= 0:
+    if percent < 0:
         return None
-    return (delta_cpu / delta_system) * online_cpus(current)
+    return float(percent) / 100.0
 
 
 def memory_bytes(stats):

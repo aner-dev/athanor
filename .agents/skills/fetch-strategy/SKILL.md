@@ -2,7 +2,7 @@
 name: fetch-strategy
 description: >
   Ordered internet-fetch fallback for agents (cache → direct primary-source
-  fetch → local crawl4ai → private SearXNG → paid APIs last) with quota-guard
+  fetch → local CRW (fastCRW) → private SearXNG → paid APIs last) with quota-guard
   rules. Use when web_search hits a rate limit, a provider has no key, or a
   research task needs resilient fetching without spending quota blindly.
 license: Apache-2.0
@@ -22,8 +22,10 @@ operator's store (see Quota-guard), never in transcripts.
   against the cited host itself: repos, official docs, spec pages. Zero API
   quota, freshest, TOS-cleanest. Prefer the primary source over any search
   snippet — snippets are leads, not evidence.
-- **L2 local extraction.** crawl4ai on the workstation podman host for JS pages,
-  PDFs, Office docs. Concurrency 1–2, `--shm-size=1g`, memory 1.2–2G. No key.
+- **L2 local extraction.** CRW (fastCRW, Rust) on the workstation podman host for JS pages,
+  PDFs, Office docs. Self-hosted, no API key (auth off by default). `POST /v1/scrape`
+  with `{"url":...,"formats":["markdown"]}`. ~14 MB RAM idle, 8 MB image, fits in
+  `--memory=2g` trivially. crawl4ai retained as fallback (deploy-proven, Apache-2.0).
 - **L3 private SearXNG.** `GET <SEARXNG_URL>/search?q=…&format=json`, conservative
   engine set (see `references/engines.md`). Keyless, no per-query cost, no
   third-party profiling. SIGNAL-first: fallback-only until its observation

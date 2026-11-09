@@ -90,6 +90,20 @@ spec:
             - port: "3000"
               protocol: TCP
 
+    # 2b. Internal HTTP access from Renovate CronJob.
+    # Namespace-only match (ADR-040 style, same as rule 2): the renovate
+    # namespace holds only the CronJob, so namespace IS the trust boundary.
+    # Proven by cilium-dbg monitor: `Policy denied ... identity
+    # 118266->79189 ... -> :3000 tcp SYN` at the forgejo endpoint while the
+    # renovate egress map already allowed :3000 (renovate CNP toEndpoints).
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: "renovate"
+      toPorts:
+        - ports:
+            - port: "3000"
+              protocol: TCP
+
     # 3. HTTP UI/API/registry through the Gateway Envoy lanes (:80/:443).
     # TLS terminates at the Gateway, so the backend sees plain HTTP.
     # Pure L4 (no L7 `http: - {}`): the L7 allow-all added no security value

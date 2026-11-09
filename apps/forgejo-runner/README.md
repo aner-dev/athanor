@@ -55,6 +55,9 @@ north-south traffic. See ADR-069.
   is lightweight; jobs run outside the pod via the podman socket, so pod
   limits never give jobs more RAM. See `docs/conventions/hardware-limits.md`
   for the sizing math.
+- **Sampler sidecar:** `requests: cpu: 10m, memory: 32Mi`,
+  `limits: cpu: 100m, memory: 64Mi` — a 15 s loop over one socket and one
+  HTTP POST (see Observability Strategy). It adds nothing to the job budget.
 - **Log configuration:** level `info` (`debug` for tracing), JSON format for
   VictoriaLogs ingestion (ADR-096).
 
@@ -67,9 +70,45 @@ credentials and config already live in etcd-backed secrets/configmaps.
 ## Observability Strategy
 
 Daemon logs to stdout (shipped by the OTel collector filelog lane to
-VictoriaLogs per ADR-096). No runner metrics; job success/failure comes from
-Forgejo itself. The scrape/alert manifests under `observability/` are
-scaffolding until the pipeline lands.
+VictoriaLogs per ADR-096). The daemon itself exposes **no** metrics —
+`forgejo/runner` 13.2.0 has neither a metrics endpoint nor a hook — so per-job
+CPU and memory come from a SIDECAR sampler rather than a scrape:
+`observability/sampler.py` reads the libpod stats of the job containers the
+daemon runs on the host podman socket and pushes OTLP gauges to the in-cluster
+collector (`otel-collector-agents.otel-collector.svc.cluster.local:4318`,
+admitted on this side by `networking/cnp.yaml`). No credential is involved: it
+reuses the socket the pod already mounts, under the same uid 1000.
+
+Series — a contract shared by the alert and the dashboard, so rename all three
+together:
+
+| Series | Meaning |
+|---|---|
+| `forgejo_ci_job_cpu_cores` | cores in use, from the podman stats pre/post counter pair |
+| `forgejo_ci_job_memory_working_set_bytes` | cgroup usage minus inactive file cache |
+| `forgejo_ci_job_memory_limit_bytes` | cgroup limit |
+| `forgejo_ci_sampler_jobs` | job containers that produced a reading this cycle |
+| `forgejo_ci_sampler_heartbeat` | constant 1 — its absence is the failure signal |
+
+Identity rides on the data points: `ci_task_id` (the runner's task id, kept
+raw for the phase-2 join against the Forgejo API queue/setup/step timings) and
+the raw `container_name`. Gauges, not counters: a job container is created and
+destroyed, so CPU-seconds are derived with `integrate()` over the cores gauge
+instead of a cumulative counter that would restart at zero.
+
+`observability/rule.yaml` carries `ForgejoCiSamplerSilent` — an `absent()` rule,
+because a pushed series has no `up{job}` to test and silence is the failure
+mode. `observability/service-scrape.yaml` and `probe.yaml` stay deliberately
+empty: there is no listener to scrape (`vm-crd-standard.md` §5). Dashboard:
+the `ci-jobs` entry in the Grafana values.
+
+`forgejo_ci_job_memory_limit_bytes` is emitted but has no dashboard panel on
+purpose: the pilot asks what a job *uses*, not what headroom it had. It is the
+series a capacity question would need, so it stays in the contract and in the
+README table rather than being dropped and reinvented later.
+
+The sampler's own logs go to the same VictoriaLogs lane (stderr, one line per
+cycle that actually sampled a job; every failed cycle is logged).
 
 ## Security Strategy
 

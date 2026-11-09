@@ -1,0 +1,27 @@
+# ci-job-metrics — pilot: per-job CI metric emission vehicles
+
+Pilot (time-boxed evaluation, report-only first — no enforcement, no new alerts/rules/dashboards until the vehicle decision lands).
+Evaluation question: which emission vehicle gives per-CI-job CPU/timing metrics with job identity cheapest, without new secrets unless explicitly budgeted?
+Branch: `pilot/ci-job-metrics` from `forgejo/main@76db1122`. Worktree: `~/workspaces/homelab.pilot-ci-job-metrics`.
+Parent tracks: `odd/tasks/ci-perf-cache.md`, `odd/tasks/ci-cache-waste.md` (PR #338 merged).
+TDD: n/a (read-only research; no runner). Delivery: none yet — verdict first, implementation slice later as separate decision.
+
+## Specs
+
+- S1 (RSS TIL request): "gracias al ruido de mi CPU + el CPU al 100% de polybar + dias de CI jobs sin ninguno de esos 2 sintomas llegué a esta investigacion e implementacion de una personalized observability en forgejo-runner y mi CI local. <- guarda eso en docs/til en ingles que es content para un RSS."
+- S2 (ODD worktree + research-first): "2: tenes contenido suficente para crear el ODD worktree y comitear asi ejecuto entonces? hace el research primero!"
+- S3 (research verdicts, explorer evidence): textfile GO cheapest; API timing GO but credential red flag; podman-socket sidecar GO for real per-job CPU, no secret; OTLP-from-job BLOCKED (headless svc, no DNS, no CNP admission); runner daemon native metrics NO-GO at 13.2.0.
+- S4 (open fork — user decision, not assumed): credential budget for any new secret material; writer placement (out-of-repo host cron vs in-cluster sidecar).
+
+## Tasks
+
+- [x] T1 (S2; route: delegated-direct; trigger evidence: mapping trigger — 5 vehicles across runner/collector/API/CNP docs): emission-vehicle research via one `gentle-ai-explore` (read-only, web allowed). Evidence in Log L3. Commit: pending (this doc is the commit).
+- [ ] T2 (S3Q3; route: direct-inline; trigger evidence: single read-only API probe): settle whether live Forgejo 17.0.1 populates step timings (`GET` single job) and whether `ci-watch.sh:230-233` is stale. Blocked on: human-gated auth for the probe (fj-ex cookie or token — S4). Commit: pending.
+- [ ] T3 (S4; route: Ask — open product decision): user decides credential budget + writer placement. No assumption; pilot stops here until answered. Commit: n/a.
+- [ ] T4 (deferred): verdict + implementation slice (vehicle, rule-contract wiring, dashboard) as separate authorized scope. Not started.
+
+## Log
+
+- L1 (2026-11-09, request verbatim): "gracias al ruido de mi CPU + el CPU al 100% de polybar + dias de CI jobs sin ninguno de esos 2 sintomas llegué a esta investigacion e implementacion de una personalized observability en forgejo-runner y mi CI local. <- guarda eso en docs/til en ingles que es content para un RSS."
+- L2 (2026-11-09, request verbatim): "2: tenes contenido suficente para crear el ODD worktree y comitear asi ejecuto entonces? hace el research primero!"
+- L3 (2026-11-09, T1 research): runner 13.2.0 has no metrics endpoint/hook (config.example + config.go zero matches; Gitea-fork monitoring docs do NOT apply — watch item). textfile: collector default-enabled upstream but no `--collector.textfile.directory` in node-exporter extraArgs (chart 4.56.1); hostRootFs mounted so `/var/lib/node_exporter/textfile` readable with arg only; writer = CI step needs runner `container.options` volume (blast radius all jobs) vs host cron (new out-of-repo actor). OTLP: svc-agents headless + no cluster DNS from jobs + CNP `fromEntities: cluster` only + default-deny baseline. API: v17.0.1 structs carry step Started/Stopped (`"Set up job"` index 0 → queue/setup derivable); fj-ex scrapes UI, cannot deliver; API reads need new auth (renovate cronjob + external-secret precedent). Sidecar: podman socket already in pod (hostPath + DOCKER_HOST); FORGEJO-ACTIONS-TASK-<id> naming free; CPU needs live sampling; needs CNP egress lane + task→run mapping via API. Rejected: pushgateway (absent), cAdvisor (blind to host podman), Forgejo /metrics (no job identity), SQL exporter (DB creds), log-derived metrics (no vehicle). Full handoff in subagent result; uncertainties: host-source CNP entity unmeasured, sidecar headless reachability reasoned-not-measured, libpod stats-on-exit semantics unfetched.

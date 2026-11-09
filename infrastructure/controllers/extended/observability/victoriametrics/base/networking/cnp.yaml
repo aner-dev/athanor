@@ -47,10 +47,13 @@ spec:
     # monitor (`egress deny ... -> :8429 tcp SYN`, match none) and the
     # provisioned VictoriaMetrics datasource red in Grafana
     # (`dial tcp :8428: i/o timeout`). Source half mirrors in grafana-cnp
-    # rule 2. The otel-collector lane below carries the same pair since
-    # fix/vmsingle-otel-cnp-port-alias (2026-11-09): it had :8428 alone, so
-    # every OTLP metric export was dropped at the DNAT exactly like Grafana's
-    # query was, and it surfaced the same way — `i/o timeout`, never a 4xx.
+    # rule 2. The otel-collector lane below carries the same pair per the
+    # standing rules, not per this branch: docs/guides/new-workload-
+    # observability-standard.md Rule 1 (post-NAT — the lane names the
+    # CONTAINER port, never the Service port) and ADR-106 (the port pair is
+    # the norm every new lane copies). It had :8428 alone until 2026-11-09,
+    # so every OTLP metric export was dropped at the DNAT exactly like
+    # Grafana's query was — same symptom, `i/o timeout`, never a 4xx.
     - fromEndpoints:
         - matchLabels:
             app.kubernetes.io/name: "grafana"
@@ -93,9 +96,12 @@ spec:
             io.cilium.k8s.namespace.labels.athanor.io/network-zone: "observability"
       toPorts:
         - ports:
-            # Both ports, post-NAT rule above: the collector POSTs to the
-            # Service :8428 and the packet is evaluated as :8429. One port
-            # here means a silent drop and an `i/o timeout` in the exporter.
+            # Both ports per Rule 1 (post-NAT, above): the collector POSTs to
+            # the Service :8428 and the packet is evaluated as :8429. One port
+            # here is a silent drop and an `i/o timeout` in the exporter.
+            # Selector untouched (Gate B: app.kubernetes.io auto-default +
+            # athanor.io/network-zone from the labels list); ADR-086 Tier 0
+            # form (app name + placement) preserved.
             - port: "8428"
               protocol: TCP
             - port: "8429"

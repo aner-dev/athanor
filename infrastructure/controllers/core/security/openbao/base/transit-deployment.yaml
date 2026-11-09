@@ -82,14 +82,16 @@ spec:
                 bao operator unseal "$UNSEAL_KEY"
                 export BAO_TOKEN="$ROOT_TOKEN"
 
-                bao secrets enable transit || true
-                bao write -f transit/keys/autounseal-key || true
+                # Loud bootstrap: any failure here must CrashLoop with a reason,
+                # never mask into a downstream 403 on the main cluster (2026-11-08).
+                bao secrets enable transit
+                bao write -f transit/keys/autounseal-key
 
                 echo 'path "transit/encrypt/autounseal-key" { capabilities = ["update", "read"] }' > /tmp/autounseal.hcl
                 echo 'path "transit/decrypt/autounseal-key" { capabilities = ["update", "read"] }' >> /tmp/autounseal.hcl
 
                 bao policy write autounseal /tmp/autounseal.hcl
-                bao token create -id="$TRANSIT_TOKEN" -policy=autounseal -orphan || true
+                bao token create -id="$TRANSIT_TOKEN" -policy=autounseal -orphan
               elif [ $STATUS -eq 2 ]; then
                 if [ -f /openbao/data/unseal.key ]; then
                   UNSEAL_KEY=$(cat /openbao/data/unseal.key)

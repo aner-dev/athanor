@@ -117,6 +117,7 @@ Start with [README](README.md), then [ADR-053](053-adr-lifecycle-standard.md) + 
 | [100](100-github-mirror-credential-classes.md) | GitHub as Mirror and Portfolio, Credentials by Blast Radius | Proposed | Also GitOps/Flux; C1/C1a/C2/C3 credential classes, material by failure domain |
 | [088](088-secret-payload-contract.md) | Secret Payload Contract | Accepted | Supersedes ADR-018, ADR-048; partially supersedes ADR-035 (split-by-responsibility survives) |
 | [095](095-openbao-adopt-alias-without-rotation.md) | Adopt Alias Without Rotation | Accepted | Amends ADR-088's generator vocabulary with `adopt:<OLD>`; supersedes nothing |
+| [111](111-host-credential-provisioning-under-one-unlock.md) | Host Credential Provisioning Under One Authorized Unlock | Proposed | Agents seed host-plane records and mint scoped Forgejo tokens under one unlocked vault; controls are the manifest ceiling + vault gate + audit line, the ack is a decision record (D2), `contract.yaml` untouched (D6) |
 
 ## Observability
 

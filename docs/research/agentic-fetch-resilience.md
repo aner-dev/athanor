@@ -1,49 +1,104 @@
-# Agentic fetch resilience — research
+# Agentic fetch resilience — stack L0→L4
 
-Status: Researched 2026-11-05 (scout mw3nmx62). No implementation yet.
-Home decision: single doc under `docs/research/`; promote to `docs/gaps/` only when 3+ harness-gap docs with this shape exist (rule of three — no premature taxonomy).
+Status: in progress (ODD feature `feat/fetch-resilience`, see `odd/tasks/fetch-resilience.md`).
 
-## Necessity (operator's words)
+## Stack
 
-- "Que sentido tiene que un agente tenga rate limits para fetchear internet? quiza es rate limit del 'tool usage' que hace para ese internet fetching especifico?"
-- "no deberiamos tener un workaround para permitir que una vez alcanzado el rate limit el agente use un .md agentic skill y/o harness local para mejorar su internet fetching y SIN rate limiting?"
-- "hay que crear un 'docs/<dir>' especifico para los 'gaps funcionales' que encuentro en gentle-shell y CLI agentic workflow en general"
+- **L0 cache-then-network.** Normalized URL as key, TTL per host (docs 24h, news 1h).
+- **L1 direct primary-source fetch.** `fetch_content` against the cited host. Zero quota.
+- **L2 local extraction.** crawl4ai on workstation podman. Concurrency 1–2, `--shm-size=1g`.
+- **L3 private SearXNG.** `GET <SEARXNG_URL>/search?q=…&format=json`, conservative engine set.
+- **L4 paid APIs last.** Jina reader keyless (20 RPM); paid budget defaults to 0.
 
-Mechanism (established this session): limits are per-backend API quotas (provider-side, key/tier/window) — Exa HTTP 429 stalls the session; unkeyed providers are dead, not degraded; `web_search` has no automatic fallback. The fragility is architectural (single path, no cache, no local-first), not a permission problem. Fix = fallback chain, not entitlement.
+## Decision D1 (S7): L3 = SearXNG primary, Degoog documented fallback
 
-## Findings (primary sources)
+Rationale (full record: `odd/tasks/fetch-resilience.md` Decision D1): SearXNG wins on maturity/risk (decade of blocking-behavior knowledge vs months-old Degoog), engine breadth (~261 services), and SearXNG-compatible JSON as the de-facto agent-search API (keeps a future SlopSearX swap shape-stable). Degoog is the documented fallback if SearXNG presence/latency fails the T4 thresholds — fallback criterion, not a second deployment.
 
-- **SearXNG** (`github.com/searxng/searxng`, `docs.searxng.org`): metasearch over ~261 services, no own index; agent API `GET /search?q=…&format=json` (must be enabled in `settings.yml`; public instances often disable JSON). Single-node cost: Python + Granian/uWSGI + Valkey, sub-GB idle, official Compose. Self-hosting does NOT remove upstream blocking: docs state SearXNG "is classified as a bot itself… receives a CAPTCHA or is blocked" (`admin/searx.limiter.html`); private instances get control but IP-reputation stays (`own-instance.html`); CAPTCHA-solving via SOCKS/SSH tunnel documented (`admin/answer-captcha.html`). Stable set from a homelab IP: Bing/Brave/Mojeek/DuckDuckGo HTML + verticals (Wikipedia/StackExchange/arXiv); Google unreliable. Scraping HTML endpoints is against upstream TOS — rotation/proxies the only lever, low ceiling on one residential IP.
-- **YaCy** (`github.com/yacy/yacy_search_server`): true P2P index + crawler/Solr, Java, heavy for what it gives; independent 2025–26 assessments converge: tiny/stale index. Niche: scoped corpora (intranet, curated seeds), NOT open-web search. Rejected for this need.
-- **Jina Reader** (`github.com/jina-ai/reader`): `GET r.jina.ai/<url>` → LLM markdown; `s.jina.ai/<query>` → search+top-5. Limits (`jina.ai/api-dashboard/rate-limit/`): reader 20 RPM keyless → 500 RPM free key → 5000 premium; search 100 RPM fixed. A free key (email) removes the practical reading ceiling. Self-host OSS exists (stateless or MinIO cache) but advanced paths (proxies, Cloudflare rendering, VLM) assume third-party keys.
-- **Firecrawl** (`github.com/firecrawl/firecrawl`): self-host = API + workers + Playwright + Redis + RabbitMQ + Postgres (+optional FoundationDB); no minimum host size published; screenshots/page-actions/Agent/Browser are Cloud-only or separately operated (`#1028`, `#1222`). Heaviest option with capability gaps — skip unless its API shape is required.
-- **crawl4ai** (`github.com/unclecode/crawl4ai`, Apache-2.0): library or Docker server, local Playwright rendering, `result.markdown`, no key for local use; cloud only adds managed browsers/proxies + search (1000 free credits/mo). Best zero-quota local story; cost = CPU/RAM, fine at agent rates (1–2 concurrent crawls).
-- **MCP fallback harnesses**: `charley-forey/web-search-mcp` (multi-provider `tavily|brave|exa|serper|duckduckgo|searxng`, `SEARCH_PROVIDER_FALLBACK` chain + ensembling, SSRF-safe fetch, SQLite memory, injection-defense wrapping — exactly the requested pattern); `SK-DEV-AI/websearch` (parallel fan-out + consensus-merge + local rerank); `sailaoda/search-fusion-mcp` (priority routing + failover); `DmitriyOT/mcp-web-search` (fallback vs merge modes, stealth pool, proxy support). Reference servers (`modelcontextprotocol/servers:src/fetch`) are fetch-only — fallback/caching lives in third-party servers.
-- **Skill packaging**: open standard `agentskills.io` (spec + Anthropic rationale): dir + `SKILL.md` (frontmatter `name` ≤64ch matching dir + `description` ≤1024ch what+when + optional `license|compatibility|metadata|allowed-tools`) + `scripts/|references/|assets/`; discovery preloads name+description (~100 tokens). No named "fetch-strategy" standard exists, but the mechanism fits exactly (crawl4ai already ships an AI-Assistant Skill); validate with `skills-ref validate`.
+Promotion gate (reversible): SearXNG stays on workstation podman until a second real consumer or a workstation-off availability requirement forces a dedicated `apps/searxng` ODD (see TIL `2026-11-05-no-searxng-in-k8s`). Learning-driven cluster deploys budget as hobby, never as infra.
 
-## Recommended stack (single node, privacy-sensitive, cost-aware)
+## Deploy (workstation podman, rootless)
 
-- **L0 cache-then-network**: SQLite/KV keyed by normalized URL + TTLs; hits serve zero network.
-- **L1 direct primary-source fetch**: `fetch_content`/curl with UA rotation against cited hosts (repos, docs, specs). Zero quota, freshest, TOS-cleanest. Local markdown extraction (trafilatura/readability-equivalent).
-- **L2 local extraction**: crawl4ai library/server on-node for JS pages, PDFs, Office. CPU/RAM only. (Jina OSS container optional.)
-- **L3 self-hosted SearXNG**: private Docker, JSON enabled, conservative engine set, Valkey limiter on. Keyless metasearch, no per-query $, no third-party profiling. Residual: upstream CAPTCHA/IP blocks.
-- **L4 paid APIs last**: Jina free key (reader 500 RPM) first; metered search (Exa/Tavily/Brave) only on L0–L3 miss. Keys via SOPS/Teller, never printed.
-- Self-host cache + SearXNG + crawl4ai; pay nothing initially; mint only Jina free tier early. Skip Firecrawl self-host and YaCy-for-open-web.
+### crawl4ai (T2) — SUPERSEDED 2026-11-07
 
-## Honest residual limits (no stack removes these)
+Image pinned by digest: `docker.io/unclecode/crawl4ai@sha256:0b05666882bfb67f45d559a5b827839c54127b74aedd723f8ab338a3571b5fc9` (never `:latest`). Deployed 2026-11-05 with `--shm-size=1g --network=host -e CRAWL4AI_API_TOKEN=...`. Auth via Bearer static token (AuthGateMiddleware).
 
-Upstream blocking of datacenter/single IPs; JS/bot-wall pages needing residential proxies; index freshness (metasearch inherits it); site TOS on scraping; provider 429s without multi-key rotation.
+Evidence (T2):
+- 2-green crawls against `https://example.com` (success:true).
+- Health: container up, application startup complete.
+- RSS observed: ~11.3 GB without memory limit (container reports 11.33GB/29.31GB).
+- Memory limit NOT applied: rootless podman lacks cgroup delegation in this environment (no crun, no user slice). Redeploy with `--memory=2g` once cgroup delegation is enabled.
 
-## Roadmap (not authorized — decision pending)
+**Superseded by CRW (fastCRW) on 2026-11-07.** Rationale: crawl4ai's RSS (~11 GB observed, ~300 MB+ idle) is disproportionate for a single-purpose L2 extraction layer on a memory-constrained workstation. CRW (Rust, single binary) offers equivalent functionality (JS rendering, markdown extraction, crawl, map, search) at ~6.6–14 MB RAM and 8 MB Docker image, with no local token required (self-host has no auth by default). L2's original choice of crawl4ai was made without alternative analysis (the alternatives scout focused on L3). See "L2 alternative analysis" below.
 
-1. L0+L1 as a `fetch-strategy` skill (ordered procedure + per-provider env keys + cache rule + robots/TOS note), spec-conformant, validated.
-2. L2 crawl4ai on-node (library first, server if concurrent use justifies).
-3. L3 private SearXNG with measured per-engine CAPTCHA/block rates over weeks (open question from scout).
-4. L4 keys only on L0–L3 miss evidence; Jina free key first.
+crawl4ai remains deploy-proven (T2 closed) and is the documented fallback if CRW proves unstable.
 
-## Open questions
+### SearXNG (T3)
 
-- Per-engine usability from a homelab IP over weeks (measured block rates)?
-- SearXNG fan-out/latency budget keeping agent UX acceptable (3–5 engines)?
-- crawl4ai concurrency ceiling on this node before RAM/PSI degrades?
-- Does Pi skill discovery accept `allowed-tools`/fallback-order fields as written?
+Image pinned by digest: `docker.io/searxng/searxng@sha256:ffad724acd87b8dd312328d18da88ddd42e5c4b1d23231594662620053c13cae` (never `:latest`). Config: `use_default_settings: true`, limiter off, json format enabled, google disabled day one. Deployed 2026-11-05 with `--network=host` and settings mount.
+
+Evidence (T3):
+- `/healthz` → 200.
+- JSON query `?q=example&format=json` → 44 results.
+- RSS observed: ~10.6 GB without memory limit.
+
+## L2 alternative analysis (2026-11-07)
+
+The original T2 chose crawl4ai (Python + Playwright) for L2 without a deep alternative comparison (the alternatives scout mw3nx10f focused on L3). On 2026-11-07 the operator questioned this and requested a Rust-based alternative review.
+
+### Candidates evaluated
+
+| Tool | Lang | Docker image | RAM idle | Latency p50 | License | Maturity |
+|---|---|---|---|---|---|---|
+| crawl4ai | Python | ~2 GB | ~300 MB+ (observed 11 GB) | ~3.2 s | Apache-2.0 | 58k+ stars, 2+ yr |
+| **CRW (fastCRW)** | **Rust** | **8 MB** | **~6.6–14 MB** | **~0.8–1.9 s** | **AGPL-3.0 (engine) / MIT (SDKs)** | **New (2026), few thousand stars** |
+| PageSift | Rust | — | ~218 MB | sub-ms extraction | — | Very new (Oct 2026) |
+| Spider | Rust | — | — | — | — | Hosted API + crate |
+
+### Decision: CRW (fastCRW) for L2
+
+**Rationale:**
+- **Resource fit:** L2 runs on a memory-constrained workstation (observed 11 GB RSS with crawl4ai). CRW's ~14 MB idle fits trivially in `--memory=2g`, eliminating the memory incident risk that blocked T4/T7.
+- **No local token:** self-hosted CRW requires no API key (no auth by default). Removes `CRAWL4AI_API_TOKEN` and the associated secret management.
+- **API compatibility:** Firecrawl-compatible REST (`/v1/scrape`, `/v1/crawl`, `/v1/map`, `/v1/search`). Drop-in for the fetch-strategy skill's L2 call shape.
+- **Single binary:** no Python/Playwright runtime, smaller attack surface, faster cold start.
+- **JS rendering:** V8 embedded (no Chromium), handles JS-heavy pages like crawl4ai.
+
+**Tradeoffs accepted:**
+- AGPL-3.0 license (engine): acceptable for self-hosting without modification. If we ever modify and distribute, AGPL applies. Engine/MCP are AGPL; SDKs are MIT.
+- Younger project (2026), less battle-tested. Benchmarks are author-sourced (potential bias). crawl4ai remains the documented fallback if CRW proves unstable.
+- Less community documentation than crawl4ai.
+
+**Crawl4ai status:** Deploy-proven (T2 closed, 2-green crawls). Retained as fallback. Not removed from repo history.
+
+## Observation (T4) — pending
+
+Requires weeks of per-engine presence curves + P50/P99 latency. Not automatable in a single session.
+
+## Quota-guard (T5) — pending
+
+Skill-level rules landed in `fetch-strategy` SKILL.md. Drill (budget=0, prove paid abort + reroute) pending.
+
+## Graduation drill (T6) — pending
+
+Exa disabled, real research task, per-layer hit-rates. Pending.
+
+## Watch-list (dated 2026-11-06)
+
+- SlopSearX (infant, ~10★, Valkey + key-gated verticals) — re-evaluate at maturity (maintainer count >1, 6+ months activity).
+- Degoog fallback — evaluate if SearXNG presence/latency fails T4 thresholds.
+
+## Local vs Brave pago — tradeoff (2026-11-07, responde S2)
+
+Pregunta operador: "perdemos advantages vs pagar un brave API search pago e.g.? velocidad, performance, disponibility, etc."
+
+Lo medido local (no repetir): CRW 8 MB imagen, ~11 MB RSS bajo `--memory=2g`, latencia autor-reportada ~0.8-1.9 s (sesgo posible, validar en T-OBS); SearXNG `/healthz` 200 + 44 resultados ejemplo, RSS ~118-146 MB bajo 2g, google apagado día uno; Jina keyless 20 RPM FINAL (402 = válida-sin-fondos ≠ 401); Exa 429 stalls motivaron el stack.
+
+| Dimensión | Local (CRW+SearXNG) hoy | Brave pago (externo, sin medir acá) |
+|---|---|---|
+| Velocidad | L2 ~1-2 s + L3 depende de engines (P50/P99 pendientes T-OBS) | Índice centralizado, típicamente más rápido en p50 frío; sin números propios — no asumir |
+| Performance / rate-limit | Sin rate-limit de proveedor (límite = hardware, concurrencia 1-2) | Cuota por plan/RPM + tope de gasto; quota-guard debe abortar en budget=0 (drill T-DRILL-Q) |
+| Disponibilidad | Single-node workstation: off/sleep = down; sin SLO | SLO del proveedor + internet + DNS; cae distinto, no menos |
+| Costo | Marginal 0, costo hundido luz/hardware; mantenimiento lo pagás vos | Por llamada/mes + riesgo spend ilimitado si no hay guard |
+| Privacidad | Queries se quedan en casa (tailnet/localhost) | Queries egresan a tercero (dato = telemetría ajena) |
+
+Veredicto operativo: local gana en costo-marginal-cero, sin-rate-limit y privacidad; Brave gana en velocidad fría probable y en no operar nada. No hay ganador absoluto hasta T-OBS/T-GRAD con números (presencia por engine, P50/P99, hit-rate L0→L4, freshness misses). Hasta entonces L3 queda fallback-only (SIGNAL-first) y L4 última con budget 0.

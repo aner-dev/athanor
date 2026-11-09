@@ -60,6 +60,8 @@ Two consequences, both mandatory:
 | agent `gt` | OpenBao `secret/data/host/agent/gt` → `GITEA_TOKEN` + `GITEA_CLI_HOST` + `GITEA_CLI_USER`, env-only | `mise run gt:agent -- <gt args>` (`scripts/gt-harness.sh run`) | keyring, `gt auth token`, `gt auth login` |
 | `podman login` | OpenBao `secret/data/host/agent/gt`, property `forgejo_registry_token` → stdin | `mise run podman:login` | `secret-tool` |
 | `bao` root | KeePassXC entry `openbao root token`, per operation | `eval "$(mise run bao:auth)"` | a persisted token, an rc-file export |
+| host-plane record (write) | OpenBao `secret/data/host/agent/*`, properties written in place | `mise run host:seed` (create is plumbing; overwrite needs `--rotate` + ack) | a blind `bao kv put`, a value in argv |
+| Forgejo scoped token (create/delete) | minted through the v17 admin API, bounded by `scripts/host-mint.manifest` | `mise run host:mint`, `mise run host:revoke` | a UI PAT, a scope above the ceiling, a token with no recorded DELETE |
 
 The two materializers (`gh-harness.sh`, `gt-harness.sh`) are the *only* places
 a credential is read from OpenBao for a CLI. They print names, never values,
@@ -79,8 +81,13 @@ and they exec the child CLI with the credential in its environment.
 - **Exactly one credential in play.** A materializer refuses to run when a
   token is already set in the environment (`GH_TOKEN`, `GITHUB_TOKEN`,
   `GITEA_TOKEN`) instead of silently overriding it.
-- **Ceremony is human, plumbing is the agent's.** The human mints, rotates and
-  authorizes; the agent reads, injects into one process, and never prints.
+- **Ceremony is human where only a human can do it; plumbing is the agent's.**
+  Creating a Forgejo account, a provider-UI PAT, or anything gated by someone
+  else's 2FA stays human. Seeding a host-plane record and minting a scoped
+  Forgejo token from an existing admin credential are plumbing and may be done
+  by the agent under the same single unlock — bounded by ADR-111 (see §6), not
+  by an honour system. The human act that remains is the authorization: the
+  unlock, plus an acknowledgement per minted credential.
   See `docs/guides/human-vs-agentic-responsibility-matrix.md` and
   `.agents/skills/forgejo-token-ceremony/SKILL.md`.
 
@@ -104,27 +111,55 @@ and they exec the child CLI with the credential in its environment.
 - An empty-profile fallback: "no record found" must exit non-zero and name the
   path and the property, never resolve a different credential.
 
-## 6. Seeding the host plane (human ceremony)
+## 6. Seeding and minting the host plane (agent plumbing, ADR-111)
 
 The host plane lives **outside** the cluster payload contract: `secrets/
 contract.yaml` describes `k8s/...` records that External Secrets Operator
-projects into namespaces, and host-plane records are never ESO-projected. They
-are written once by the human with `bao kv put` (values never echoed, never
-pasted) and rotated by the human.
+projects into namespaces, and host-plane records are never ESO-projected
+(ADR-111 D6). They are written by whoever holds `BAO_TOKEN` — which, after the
+one authorized unlock, is the agent.
+
+Two wrappers, one rule each:
+
+- **`mise run host:seed`** writes properties. An absent record or an absent
+  property is **plumbing** and needs no acknowledgement. A **present** property
+  is a rotation: `--rotate` plus an ack, because a blind overwrite silently
+  invalidates whatever consumer already holds that value (ADR-111 D5, the same
+  guard `bao:converge` carries per ADR-088 §9). Values arrive on stdin as
+  `NAME=value` lines and reach `bao` as `name=-`, so no value is ever in argv.
+- **`mise run host:mint`** creates a Forgejo token through the admin API and
+  `mise run host:revoke` deletes it by id. The bounds are the per-account
+  ceiling in `scripts/host-mint.manifest`, the `BAO_TOKEN` gate and an audit
+  line carrying the token id; the minted value goes to stdout exactly once for
+  the calling process. `mise run host:mint -- status` prints ceilings and
+  vault-gate state and asserts granted ⊆ ceiling, so the bound and the
+  measurement cannot drift.
+
+**An acknowledgement is a decision, not a control** (ADR-111 D2). It records
+that a human saw the exact request — account, scopes, purpose, delete plan — in
+the driving plan's Log. What actually bounds the operation is the ceiling, the
+vault gate and the audit line. Never describe the ack as enforcement in code,
+docs or a review: a human who wants a hard stop removes the capability.
 
 | Record (API path) | Properties | Consumer |
 |---|---|---|
 | `secret/data/host/agent/gh` | `github_human_token`, `github_issue_filer_token`, `github_notifications_token`, `github_app_private_key`, `github_app_id`, `github_app_installation_id` | `scripts/gh-harness.sh` (runbook: `docs/guides/github-credentials-runbook.md`) |
-| `secret/data/host/agent/gt` | `forgejo_admin_token` (the `gt` CLI credential for account `forgejo_admin`), `forgejo_registry_token` (the registry PAT `podman login` uses) | `scripts/gt-harness.sh`, `mise run podman:login` |
+| `secret/data/host/agent/gt` | `forgejo_admin_token` (the `gt` CLI credential for account `forgejo_admin`; UI-issued with the 7-scope bootstrap set: the manifest ceiling six plus `write:admin`, which the `/admin` token routes require), `forgejo_registry_token` (the registry PAT `podman login` uses) | `scripts/gt-harness.sh`, `mise run podman:login` |
 
-The canonical read, verified by request-path probe (OpenBao 2.7.1: `-mount`
-selects the mounts lookup only, the key is used verbatim as the API path, so
-the `data/` segment is explicit):
+The `write:admin` on the stored credential is a human-issued exception, not a ceiling line: it is never minteable (the wrapper refuses the admin group structurally for every `--scope`), and it is strictly more powerful than anything the wrapper can create — the safe direction. Rationale and API evidence: lifecycle doc admin-route section, ADR-111 D3.
+
+The canonical read, verified live 2026-11-06 against CLI 2.7.1 / server 2.6.2
+(`bao kv get` preflights `sys/internal/ui/mounts` even with `-mount=` and
+even as root, so it never reads; `bao read` is a direct GET):
 
 ```sh
-bao kv get -format=json -mount=secret secret/data/host/agent/gt \
+bao read -format=json secret/data/host/agent/gt \
   | jq -r '.data.data | keys[]'          # property NAMES only, never values
 ```
+
+That read is a diagnostic. Filling the record is `mise run host:seed`, and the
+names above are exactly what `--property` accepts; a `k8s/*` path is refused by
+the wrapper, because those are converged from the contract (D6).
 
 ## 7. Verification (by effect, never by value)
 
@@ -133,12 +168,15 @@ mise run gh:whoami                       # profile, host, account — no values
 mise run gt:doctor                       # :443 health + gt auth status — no values
 mise run gt:agent -- issue list --limit 1
 mise run podman:login                    # succeeds without a secret-tool read
+mise run host:mint -- status             # ceilings, vault gate, granted ⊆ ceiling
 ```
 
 A successful API call **is** the proof the credential worked. Two measured
 traps: an empty read is not a measurement (`sha256` of empty input is
-`e3b0c44298fc1c14`), and a `403` on `sys/internal/ui/mounts` means the path
-lacks its `secret/` mount rather than "no credential".
+`e3b0c44298fc1c14`), and a `403` on `sys/internal/ui/mounts` from `bao kv`
+commands is the CLI's mounts preflight (CLI ≥2.7.1 sends it even with `-mount=`
+and even as root — use `bao read` for a direct GET), not proof of a missing
+credential.
 
 **Pop-up accounting is the acceptance test.** One prompt at most for
 `bao:auth`, zero for every command that runs while that export lives, and zero
@@ -150,7 +188,9 @@ for the materializers themselves (they read OpenBao, not the keyring).
   classes, redaction, preflight refusals.
 - `docs/guides/gt-agent-skills.md` — `gt` rules, wrapper, runbook.
 - `docs/conventions/forgejo-token-lifecycle.md` — env-only operation,
-  mint-use-DELETE, the pre-approved scope matrix.
+  mint-use-DELETE, the pre-approved scope matrix, the admin mint route.
+- `docs/adr/111-host-credential-provisioning-under-one-unlock.md` — D1-D8: what
+  the one unlock authorizes, and which parts are controls versus records.
 - `.agents/skills/bao-operator/SKILL.md` — authenticating without leaking a
   token, KV v2 reads, rotation and rollback.
 - `.agents/skills/forgejo-token-ceremony/SKILL.md` — human mints, agent

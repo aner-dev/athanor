@@ -4,7 +4,7 @@ description: "Trigger: gt pr, pull request, forgejo PR, PR review, merge PR, dra
 license: Apache-2.0
 metadata:
   author: aner
-  version: "0.1.0"
+  version: "0.2.0"
   status: experimental
   tags: "gt,forgejo,pr,pull-request,merge,review"
   adr: ""                           # optional: governing ADR number
@@ -49,6 +49,14 @@ push the branch to the `forgejo` remote first, then create the PR.
   skips the questions. A branch not on the remote yet is pushed after
   confirmation — without a terminal pass `--yes`. Always pass `--no-input`
   (or `--yes` where a push/confirmation is intended) in automation.
+- **Metadata defaults: assignee + one `type:*` label, always.** Every PR
+  leaves with `--assignee <creator>` and exactly one `type:*` label derived
+  from the branch prefix via
+  `docs/conventions/branch-worktree-naming.md` (Prefix → commit-type →
+  PR-label mapping; e.g. `fix/` → `type:bug`). Verify the label exists with
+  `gt label list` first — never invent a label; if the mapped one is missing,
+  create the PR without it and note the gap. Reviewers, milestone and project
+  stay opt-in only (never invented): most tracks use none.
 - **Out of scope — do not document here:** wiki, SSH-keys, webhooks,
   time-tracking, org-labels. (They exist as `gt` entities but belong to
   other skills.)
@@ -71,9 +79,11 @@ push the branch to the `forgejo` remote first, then create the PR.
    ```sh
    cp .forgejo/PULL_REQUEST_TEMPLATE.md /tmp/opencode/pr-body.md
    # fill every section in /tmp/opencode/pr-body.md
+   # label from the branch prefix mapping; check it exists: gt label list
    gt pr create --title "<scope>: short summary" \
      --body-file /tmp/opencode/pr-body.md \
-     --base main --head <type>/<slug> --no-input
+     --base main --head <type>/<slug> \
+     --assignee <creator> --label <type:*> --no-input
    ```
    Verified create flags: `--head` (default: current branch), `--base`
    (default: repo default branch — pass both explicitly), `--draft`,

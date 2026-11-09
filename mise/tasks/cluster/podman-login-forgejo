@@ -48,7 +48,7 @@ command -v podman >/dev/null 2>&1 || die 127 "podman not found in PATH"
   || die 2 "BAO_TOKEN is unset — the OpenBao root token is the one authorized pop-up: run 'eval \"\$(mise run bao:auth)\"' in this shell, then retry"
 
 echo "==> Reading the Forgejo registry PAT from OpenBao (${path}, property ${property})..."
-if ! raw="$(bao kv get -format=json -mount=secret "${path}" 2>/dev/null)"; then
+if ! raw="$(bao read -format=json "${path}" 2>/dev/null)"; then
   die 2 "cannot read ${path} — check BAO_ADDR (${BAO_ADDR:-unset}) and BAO_TOKEN, and that the OpenBao port-forward is up. Seed ${path} property '${property}' (docs/conventions/host-credential-standard.md §6); never fall back to a keyring entry"
 fi
 if ! pat="$(printf '%s' "${raw}" | jq -er --arg p "${property}" '.data.data[$p] // empty' 2>/dev/null)"; then

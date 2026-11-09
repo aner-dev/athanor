@@ -6,7 +6,8 @@ One file per surprise. Small, dated, searchable. If it grows into a decision, it
 
 - Filename: `YYYY-MM-DD-slug.md`. The date is the day you learned it (for old files: git birth date).
 - One idea per file. A clear H1 title.
-- Three loose sections: context, surprise, what to do next time. No heavy frontmatter.
+- Three loose sections: context, surprise, what to do next time. No heavy frontmatter (sole exception: the minimal RSS tags line below).
+- RSS-intended files carry minimal frontmatter (`tags: [RSS]`, list form so it stays extensible) plus a `## Operator's words` section holding an unfilled `[ ]` block. The frontmatter is machine-grepable (`rg -l 'tags: \[RSS\]' docs/til/`); the section is the human writing surface. No retrofit: only RSS-intended files carry the tag, the other 70+ stay untouched.
 - Never empty files. Never `latest` without a pin nearby (see `2026-02-26-regressions.md` for why).
 
 ## Index
@@ -85,9 +86,23 @@ One file per surprise. Small, dated, searchable. If it grows into a decision, it
 - 2026-11-04-gateway-envoy-bpf-host-routing.md
 - 2026-11-04-empty-telemetry-is-not-health.md
 - 2026-11-04-gateway-503-triage-tree.md
+- 2026-11-04-gateway-envoy-bpf-host-routing.md
 - 2026-11-04-reading-cilium-skb-marks.md
+- 2026-11-05-organic-security-before-standards.md
+- 2026-11-05-an-ack-is-a-decision-not-a-control.md
+- 2026-11-05-forgejo-admin-token-api-route.md
+- 2026-11-05-overwrite-is-rotation.md
 - 2026-11-06-transparent-socket-mark-clobber.md
 - 2026-11-06-cilium-tailscale-combination-kills-gateway.md
 - 2026-11-06-standard-caught-the-wrong-sink.md
+- 2026-11-02-ptcpdump-tc-ingress-blindness.md
+- 2026-11-02-doas-no-persist-tty-tickets.md
+- 2026-11-02-ip-route-get-from-without-iif-lies.md
+- 2026-11-02-bpftool-15-char-truncation.md
+- 2026-11-02-detached-bpf-generations-inert.md
+- 2026-11-02-proxyredirect-ct-tproxy-flows.md
+- 2026-11-02-notrack-zero-kernel-syn-sent-normal.md
+- 2026-11-02-kubelet-shares-cilium-host-src-ip.md
+- 2026-11-02-envoy-metrics-colon-vs-underscore.md
 - 2026-11-07-ci-fetch-via-clusterip-lane-c.md
 - 2026-11-07-east-west-clusterip-gateway-is-north-south-only.md

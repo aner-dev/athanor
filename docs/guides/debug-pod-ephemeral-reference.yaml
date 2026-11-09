@@ -1,0 +1,42 @@
+# Ephemeral privileged debug pod — REFERENCE ONLY.
+#
+# NEVER place under apps/, clusters/, infrastructure/ or tofu/: Flux must
+# never reconcile this manifest. It lives next to the runbook
+# (docs/guides/debug-pod-ephemeral-runbook.md) and is applied by hand with
+# `kubectl apply -f` on demand, then DELETEd on close.
+#
+# ADR: docs/adr/112-scoped-debug-capability.md (Proposed).
+apiVersion: v1
+kind: Pod
+metadata:
+  name: net-debug-ephemeral
+  namespace: kube-system
+  labels:
+    app.kubernetes.io/name: net-debug-ephemeral
+    app.kubernetes.io/part-of: debug-harness
+spec:
+  hostNetwork: true
+  hostPID: true
+  restartPolicy: Never
+  containers:
+    - name: debug
+      image: nicolaka/netshoot:latest
+      command: ["sleep", "infinity"]
+      securityContext:
+        privileged: true
+        runAsUser: 0
+        capabilities:
+          add: ["SYS_ADMIN", "NET_ADMIN", "NET_RAW", "SYS_PTRACE"]
+      volumeMounts:
+        - name: bpffs
+          mountPath: /sys/fs/bpf
+        - name: hostproc
+          mountPath: /hostproc
+          readOnly: true
+  volumes:
+    - name: bpffs
+      hostPath:
+        path: /sys/fs/bpf
+    - name: hostproc
+      hostPath:
+        path: /proc

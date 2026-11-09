@@ -1,0 +1,36 @@
+#!/sbin/openrc-run
+# shellcheck shell=sh
+# OpenRC service for the operator fetch stack (Artix, no systemd).
+# Starts/stops the rootless podman containers as the operator user.
+# Quadlets (*.container) need systemd and are ignored on this host.
+#
+# Human install (root, once):
+#   doas cp openrc/fetch-stack /etc/init.d/fetch-stack \
+#     && doas chmod +x /etc/init.d/fetch-stack \
+#     && doas rc-update add fetch-stack default \
+#     && loginctl enable-linger aner
+# Lingering is required: rootless podman needs a user manager at boot.
+# Cron `@reboot podman start searxng crw` stays as fallback until then.
+
+# shellcheck disable=SC2034 # consumed by rc-service, not by this script
+description="Operator fetch stack: searxng (L3) + crw (L2), rootless podman"
+
+# Account owning the rootless containers. Ports must match the quadlets
+# and smoke.sh (crw :3001 — :3000 is the forgejo port-forward; searxng :8080).
+FETCH_USER="aner"
+
+depend() {
+	need localmount net
+}
+
+start() {
+	ebegin "Starting fetch-stack (searxng, crw) as ${FETCH_USER}"
+	su -s /bin/sh "${FETCH_USER}" -c 'XDG_RUNTIME_DIR=/run/user/$(id -u) /usr/bin/podman start searxng crw'
+	eend $?
+}
+
+stop() {
+	ebegin "Stopping fetch-stack (searxng, crw)"
+	su -s /bin/sh "${FETCH_USER}" -c 'XDG_RUNTIME_DIR=/run/user/$(id -u) /usr/bin/podman stop searxng crw'
+	eend $?
+}

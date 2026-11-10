@@ -113,6 +113,7 @@ When creating an ADR, follow ADR-053 lifecycle + ADR-055 governance + atomic IND
 ### Other References
 - **Conventions:** `docs/conventions/` — naming, labels, file structure, manifest patterns.
 - **Guides:** `docs/guides/` — operational procedures (networking, secrets, storage, CI).
+- **Choosing a torrent provider (trackers):** `docs/guides/torrent-provider-criteria.md` is the decision filter every provider must pass (five hard gates, then scoring); the only sanctioned source of domains is the Prowlarr indexer definition. Read it before proposing, agreeing to, or wiring any tracker — and never tick a row for the operator. Terms: `torrent-provider`, `tracker`, `indexer`, `coverage-gap`, `domain-surface`, `seed-obligation` in `docs/conventions/ubiquitous-language.md`.
 - **TILs:** `docs/til/` — non-obvious learnings and gotchas.
 - **Deployment Intent:** `docs/conventions/deployment-intent.md` — paste at session start when onboarding a workload; `workload-decision-review` Q-1 skips rediscovery when present.
 - **Host-level agent / LLM config — the SSOT lives OUTSIDE this repo.** Read these before touching any model, provider, price, or agent-config decision. **Reference the paths; never copy their content here** — a duplicate in this repo rots (`docs/conventions/llm-usage-tracking.md` is the cautionary example: it under-reported spend 3x and named the wrong default model).

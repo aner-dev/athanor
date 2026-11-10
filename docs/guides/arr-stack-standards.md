@@ -24,6 +24,7 @@ Scope: Todo el arr-stack, independiente de pelis/series/música. Shapes, no valo
 - Prowlarr = SSOT de trackers (Sync Level `Add and Remove Only` vs `Full Sync`; URLs + API keys por app). Indexers se syncean por capabilities/categorías.
 - Boundary: **Prowlarr NO syncea download clients** (wiki `prowlarr/settings#applications`). qBit se configura en cada Radarr/Sonarr/Lidarr. Esperar grab end-to-end de `feat/prowlarr` es error de slice.
 - `Full Sync` hace a Prowlarr SSOT y choca con config-as-code posterior (Recyclarr/Guide-Sync). Decidir antes de click-ops.
+- Criterio de selección: `docs/guides/torrent-provider-criteria.md` (firewall de 5 gates + scoring). Ningún provider se admite sin un `coverage-gap` con nombre, y los dominios salen solo de la `indexer-definition`.
 
 ## L3a pelis & series (feat/radarr, Sonarr fase 2)
 - Hardlinks + atomic moves default, mismo FS obligatorio; Remote Path Mapping es "DUMB search/replace" y rara vez needed en containers — si lo necesitás, divergieron los mount roots (regresión decisión 2).

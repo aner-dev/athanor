@@ -136,6 +136,9 @@ run = "./scripts/check-gateway-martians.sh"
 [tasks."ci:fetch-route"]
 description = "Report CI fetch-route state: ClusterIP pin drift, daemon fetch failures, stalled registry scans (report-only, never a gate)"
 run = "./scripts/check-ci-fetch-route.sh"
+[tasks."check:ci-job-cost"]
+description = "Report week-over-week Forgejo CI per-job CPU cost drift (report-only, never a gate)"
+run = "./scripts/check-ci-job-cost.sh"
 
 # ------------------------------------------------------------------------------
 # OpenTofu Task Cookbook (Explicit Sub-Tasks)

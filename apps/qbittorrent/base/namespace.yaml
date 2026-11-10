@@ -9,13 +9,15 @@ metadata:
     # No athanor.io/gateway label: qBit gets NO HTTPRoute (Tailnet-only /
     # port-forward per S4). No athanor.io/s3-client: no S3 lane in this slice.
     # --- 2. Pod Security Standards Admission (PSS) ---
-    # enforce MUST stay baseline (not restricted): the gluetun container
-    # needs NET_ADMIN for the WireGuard kill-switch firewall, which PSS
-    # restricted forbids (only NET_BIND_SERVICE addable). Precedent for a
-    # lowered enforce with reason: forgejo-runner stays privileged for its
-    # hostPath podman socket (apps/forgejo-runner/base/namespace.yaml).
+    # enforce MUST stay privileged (not baseline, not restricted): the
+    # gluetun container needs NET_ADMIN for the WireGuard kill-switch
+    # firewall, and baseline ALSO forbids non-default capability adds
+    # (live-proven 2026-11-10: ReplicaSet FailedCreate xN, `container
+    # "gluetun" must not include "NET_ADMIN"`. Precedent for privileged
+    # enforce with reason: forgejo-runner stays privileged for its hostPath
+    # podman socket (apps/forgejo-runner/base/namespace.yaml).
     # warn stays restricted so violations keep surfacing as warnings.
-    pod-security.kubernetes.io/enforce: "baseline"
+    pod-security.kubernetes.io/enforce: "privileged"
     pod-security.kubernetes.io/enforce-version: "latest"
     pod-security.kubernetes.io/warn: "restricted"
     pod-security.kubernetes.io/warn-version: "latest"

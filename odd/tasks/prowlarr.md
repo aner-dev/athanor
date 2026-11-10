@@ -1,8 +1,10 @@
 # ODD: feat/prowlarr — L2 indexer SSOT (analyze first, then implement)
 
-Status: Active. Branch: `feat/prowlarr` (base `forgejo/main`, fresh).
-Lane: `k3d-local-dev` — namespace+CNP+storage only; Prowlarr gets NO HTTPRoute
-(Tailnet-only per constraint 6). No live pre-merge access from worktree.
+Status: Active. Date: 2026-11-10 (last Status change: T1 analysis landed).
+Branch `feat/prowlarr` (base `forgejo/main` `5cdbcaff`, fresh).
+Lane: disposable-full — namespace + CNP + storage for one workload: the Cilium
+CNP needs the dry-run gate from the slice branch. No live pre-merge cluster
+access from this worktree, and Prowlarr gets NO HTTPRoute (Tailnet-only, S6).
 TDD: disabled (manifests/shell/docs; verify by effect, never invent RED).
 Delivery: `ask-on-risk`.
 Worktree: `~/workspaces/homelab.feat-prowlarr`. Read this file until `## Log`
@@ -10,49 +12,221 @@ before any work.
 
 ## Specs
 
-- S1 (foundation scope, verbatim `arr-stack-first-deployment.md:110`):
+- **S1** (foundation scope, verbatim `arr-stack-first-deployment.md:110`):
   "Second flow `arr-stack baseline deploy` installs only
   `gluetun + qbittorrent + prowlarr + one *arr` (music-first: Lidarr) +
   one consumer (Navidrome) against the 7 decisions above."
   Note: music-first is STALE there; movies-first (Radarr) is DECIDED. Prowlarr
   itself is unaffected by that dispute.
-- S2 (user verbatim 2026-11-10): "crea el worktree y commitea el ODD para
+- **S2** (user verbatim 2026-11-10): "crea el worktree y commitea el ODD para
   analizar prowlarr en sesion fresca ahora, no en esta".
-- S3 (L0.5 DECIDED 2026-11-10): single `media` namespace for the whole family.
-  Prowlarr lives in `media`. See `docs/guides/arr-stack-storage-strategy.md`.
-- S4 (L2 invariants): Prowlarr is the tracker/indexer SSOT, Sync Level
+- **S3** (L0.5 DECIDED 2026-11-10): single `media` namespace for the whole family.
+  Prowlarr lives in `media`. (Citation amended 2026-11-10 by T1 — the
+  `arr-stack-storage-strategy.md` / ADR-114 pair this line originally pointed
+  at does not exist in-tree nor on `forgejo/main`; the volume decision lives
+  in `odd/tasks/arr-stack-first-deployment.md` constraint 1 and the family
+  invariants in `docs/guides/arr-stack-standards.md` L0. The namespace
+  decision itself has no durable home yet — see F4 and T2.)
+- **S4** (L2 invariants): Prowlarr is the tracker/indexer SSOT, Sync Level
   `Add and Remove Only`. Prowlarr does NOT sync download clients — qBit is
   configured per *arr later, so end-to-end grab is NOT proven in L2.
   Prowlarr mounts NO `/data`; its sqlite goes on `longhorn-strict-local`.
-- S5 (secrets): values never in git. Prowlarr API key + indexer keys go via
+- **S5** (secrets): values never in git. Prowlarr API key + indexer keys go via
   contract entry (human applies with `secret-contract-proposal`) →
   `mise run bao:converge` → `ExternalSecret` → `bao:audit --live`.
-- S6 (explicit NON-goals for this slice): NO Jackett as base (Prowlarr is the
+- **S6** (explicit NON-goals for this slice): NO Jackett as base (Prowlarr is the
   SSOT; Generic Torznab only if a private tracker is missing), NO qbit_manage
   here (L1.5 before first VPN burn), NO download-client wiring (per-*arr),
   NO HTTPRoute (Tailnet-only), NO `/data` mount.
 
+## T1 findings (2026-11-10, fresh session, read-only census)
+
+Evidence is `path:line` in-repo; `[web]` marks external primary-source
+citations that the repo cannot answer (allowed only where the task doc
+admits an open question; no manifest was written from them).
+
+### F1 — Vehicle: app-template 5.3.0 (no vendor chart, no official image)
+
+- Doctrine: vendor chart wins when it exists, else bjw-s app-template, raw
+  manifests only for the CronJob/static-route class (`docs/conventions/chart-vehicle.md:6-16`,
+  `docs/adr/113-chart-vehicle-default.md:13`).
+- Prowlarr has **no first-party chart**: upstream repo has no `charts/` or
+  `Chart.yaml`, the wiki install page lists Docker only, `prowlarr.com/helm-charts/`
+  is a stub [web: github.com/Prowlarr/Prowlarr tree, Servarr/Wiki `prowlarr/installation.md`].
+  Community charts exist (`media-servarr/prowlarr`, `bdclark/prowlarr`) and are
+  third-party; `k8s-at-home/charts` is archived since 2022 [web: api.github.com].
+- Repo pin to reuse: `oci://ghcr.io/bjw-s-labs/helm/app-template` `5.3.0` + digest
+  (`infrastructure/controllers/core/system/app-template/base/repository-oci.yaml:12,16,21`).
+  Envelope to copy: `apps/qbittorrent/base/helm-release.yaml:1-17`.
+- **Decision:** vehicle = app-template, no new chart source, no `mirrors/` entry
+  (`mirrors/configs/upstream.yaml:6` holds no charts).
+
+### F2 — Image: linuxserver, pinned tag+digest resolved at T3
+
+- Servarr publishes no official image; the wiki names exactly two maintained
+  third parties [web: Servarr/Wiki `prowlarr/installation/docker.md`]:
+  `lscr.io/linuxserver/prowlarr` and `ghcr.io/hotio/prowlarr`. Latest upstream
+  release at analysis time `v2.7.0.5723` (2026-10-27) [web: api.github.com releases].
+- Repo precedent for the LinuxServer class + identity env:
+  `apps/qbittorrent/base/helm-release.yaml:110-121` (`PUID`/`PGID`/`UMASK 002`),
+  identity block `:270-272` (runAsUser/fsGroup 568).
+- **Decision:** `lscr.io/linuxserver/prowlarr`, `/config` only, `PUID=PGID=568`,
+  `UMASK=002`. Tag+digest are read from the registry at T3 authoring time —
+  never an invented tag (ADR-015 exact pin, `renovate.json:9` `pinDigests`).
+
+### F3 — Port and probes: 9696, keyless `/ping`
+
+- Default port `9696`, base URL blank [web: Servarr/Wiki `prowlarr/settings.md`,
+  `ConfigFileProvider.cs`]. `GET /ping` is `[AllowAnonymous]` and returns 200
+  `{"status":"OK"}` (500 on DB/config failure) [web: `Prowlarr.Http/Ping/PingController.cs`].
+  There is no root `/health`; `/api/v1/health` and `/api/v1/system/status` are
+  API-keyed [web: `Prowlarr.Api.V1/openapi.json`].
+- **Decision:** liveness + readiness on `/ping:9696`, `custom: true` probe idiom
+  (`apps/headplane/base/helm-release.yaml:47-60`). No keyed readiness probe —
+  that would put the API key in a probe spec.
+
+### F4 — The `media` namespace does not exist, and S3 is unbacked
+
+- No `media` namespace manifest, no `namespace: media` anywhere; 16 app
+  namespaces only, `apps/` has no `media/` dir. `media` today is only a
+  `part-of` label value (`apps/qbittorrent/base/kustomization.yaml:19`).
+- Creation precedent to copy: `apps/qbittorrent/base/namespace.yaml:1-27`
+  (`athanor.io/network-zone: apps`, `athanor.io/metrics-scrape: "true"`, no
+  `gateway`/`s3-client`, owner + docs-reference annotations); enrollment in
+  `apps/kustomization.yaml:23`; label contract `docs/guides/namespace-label-contract.md:24-27`.
+- **S3 is a dead citation:** `docs/guides/arr-stack-storage-strategy.md` is
+  absent from this branch **and** from `forgejo/main`; ADR-114 does not exist
+  (`docs/adr/` stops at 113). `odd/tasks/arr-stack-first-deployment.md`
+  constraint 1 decides the *volume*, not the namespace, and `:45-47` still
+  lists the namespace set as UNDECIDED. So the L0.5 single-`media`-ns decision
+  lives only in this ODD doc and in conversation.
+- **Consequence:** T0 writes the namespace decision into the L0 section of
+  `docs/guides/arr-stack-standards.md` (plus this doc's citations) before T2
+  authors a namespace on a citation that resolves to nothing.
+- PSS: no convention fixes a level, only per-namespace files (headplane
+  `baseline` `apps/headplane/base/namespace.yaml:8-11`, qbittorrent `privileged`
+  with a recorded reason `:17-23`). **Decision:** `baseline` enforce, with the
+  reason recorded in the manifest comment; `restricted` is a later stretch,
+  not a T2 requirement (LSIO supports `--user`/read-only rootfs [web: docs.linuxserver.io]).
+
+### F5 — Storage: 1Gi `/config` on `longhorn-strict-local`, own RecurringJob group
+
+- Class shape: `infrastructure/crds/system/storage-classes/storage-classes.yaml:63-75`
+  (replicas 1, `Retain`, `strict-local`, ext4); role row
+  `docs/guides/storage-management.md:24` ("stateful single-node canonical sqlite").
+- Backup is opt-in per app, never class-wide: `docs/conventions/longhorn-recurring-jobs.md:20-26,66-70`;
+  working exemplar `apps/headplane/base/storage/recurring-jobs.yaml:28-52`;
+  lane norms daily snapshot `0 3 * * *` retain 7 / weekly S3 `0 4 * * 0` retain 4
+  (`docs/guides/storage-management.md:171-172`).
+- Sizing by closest precedent, not by guess: 1Gi (headplane
+  `apps/headplane/base/helm-release.yaml:96`, atuin `:101`, forgejo-runner
+  `:281`); growth rule `docs/guides/storage-management.md:116-135`.
+- **Decision:** one PVC `/config` 1Gi `longhorn-strict-local`, `strategy: Recreate`
+  (`apps/qbittorrent/base/helm-release.yaml:27-31`), RecurringJob group
+  `prowlarr`. **No `/data` PVC** — S4/S6 hold, and Prowlarr needs no media mount.
+  Side effect to know: an opt-in S3 backup of `/config` also captures indexer
+  credentials typed in the UI (see F7).
+
+### F6 — CNP: `toFQDNs` is legal; the tracker list is the one open product question
+
+- Default-deny baseline `infrastructure/controllers/core/networking/cilium/production/network-policies/ccnp-global-zero-trust-baseline.yaml:2-20`;
+  DNS inherited from `ccnp-coredns.yaml:2-25` and a workload CNP never opens
+  `:53` (`design-cilium-policy/SKILL.md:35-37`).
+- `toFQDNs` in-house precedents: `apps/ddns-updater/base/networkpolicy.yaml:33-42`,
+  `apps/renovate/base/networkpolicy.yaml:50-68` (`matchName` + `matchPattern`).
+- Prowlarr's own default egress, evidenced upstream: `indexers.prowlarr.com`
+  (definition sync), `prowlarr.servarr.com` (update/cloud API),
+  `releases.servarr.com`, all 443 [web: `IndexerDefinitionUpdateService.cs`,
+  `ProwlarrCloudRequestBuilder.cs`]. Blocking them costs fresh indexer
+  definitions and update checks; the app still serves.
+- **Tracker domains: nothing recorded.** No domain list exists in `mirrors/`,
+  `.agents/skills/torrent-plane/`, or the arr docs; the only tracker-class
+  precedent is entity-wide, port-pinned egress
+  (`apps/qbittorrent/base/networking/cnp.yaml:30-42`, `toEntities: [world]` 443).
+- **Open question (blocks only the last CNP rule, not the skeleton):** either
+  (a) the human names the indexers → precise `toFQDNs` list, or (b) the tracker
+  class follows the qbittorrent `toEntities: [world]` 443 precedent with a
+  written reason. T2 lands default-deny + DNS + the three Prowlarr hosts either way.
+- **Metrics: absent, and the T2 "metrics scrape label" was wrong.** Prowlarr
+  exposes no `/metrics` — the string is absent from the API surface and there
+  is no metrics controller [web: `Prowlarr.Api.V1/openapi.json`,
+  `Prowlarr.Http` tree]. Family rule for that case: declare the absence in the
+  app README (`docs/guides/arr-stack-standards.md:17`, headplane precedent).
+  **Decision:** do **not** set `athanor.io/metrics-scrape` on the `media`
+  namespace — the label only opens `ccnp-metrics-target-ingress`
+  (`…/ccnp-infra-observability-baseline.yaml:150-180`) for a target that does
+  not exist.
+
+### F7 — Secrets: contract shape known, API-key generator is the T4 decision
+
+- Path/payload contract: `k8s/<namespace>/<app>` mount-relative, `secret/data/…`
+  is API-level only (`docs/conventions/external-secrets-contract.md:31-43,105-125`);
+  entry fields `:46-60`; name `<app>-<responsibility>` `:70-78`;
+  `responsibility: secrets` is in the closed vocabulary `:44`.
+- Manifest template (names/refs only): `apps/qbittorrent/base/security/external-secret.yaml:1-41`
+  (`external-secrets.io/v1`, `refreshInterval: 1h`, `ClusterSecretStore openbao-store`,
+  `creationPolicy: Owner`, per-key `data[]`). House form is `data[]`, not `dataFrom.extract`.
+- Prowlarr **generates its own API key on first run**
+  (`ApiKey => _authOptions.ApiKey ?? GetValue("ApiKey", GenerateApiKey())`)
+  [web: `ConfigFileProvider.cs`], so T4 must pick one of:
+  (a) seed it from the contract — requires the env-var spelling for the options
+  binding, **which is unverified** and must be proven by rendering/reading the
+  image before it is written into a manifest; or
+  (b) leave generation to the app, adopt the value once from `/config/config.xml`,
+  record it as `generator: preserve` with an external rotation owner.
+- Second-order consequence (decide with F5): indexer API keys typed in the UI
+  live in Prowlarr's sqlite, so an S3 backup of `/config` carries them into
+  `athanor-backups`. Mitigation options: exclude `/config` from the S3 lane, or
+  own indexer credentials in the contract and drive indexers as code later
+  (`docs/guides/arr-stack-standards.md:24-25`).
+
 ## Tasks
 
-- [ ] T1 — Analyze (ACTIVE for fresh session, read-only, no manifests):
-  census Prowlarr image/chart options and resolve vehicle per ADR-113
-  (vendor chart → native, else bjw-s app-template ≥5.3.0 pin);
-  list indexer egress domains the CNP must allow (open question — record
-  unknowns, do not invent); shape the secret contract (API key + which
-  indexer keys, names/refs only); size sqlite on strict-local; confirm
-  placement in `media` ns with UID:GID 568:568. Output: findings + refined
-  T2–T5 plan written into this doc. Checks: evidence is path:line only.
-- [ ] T2 — Namespace + labels + CNP (pending, refine after T1): baseline
-  enforce, no gateway label, default-deny + world-egress only to decided
-  indexer domains + DNS inherited, metrics scrape label. Checks: L1 signal,
-  L2/L3 kubeconform, values-subset GATE.
-- [ ] T3 — sqlite PVC + HelmRelease app-template (pending): Recreate single
-  controller, extraSelectorLabels (ADR-085 A), pinned images, probes on real
-  endpoints. Checks: helm template vs pin schema clean, L1–L3 green.
-- [ ] T4 — Secret contract proposal (pending): `ExternalSecret` names/refs
-  only; human applies contract + converge + audit --live.
-- [ ] T5 — Verify by effect + PR (pending): render/schema/gate evidence;
-  live curl deferred post-merge per lane rules; push needs human unlock.
+Refined by T1. Mapping from the original plan: old T2 → T3, old T3 → T4,
+old T4 → T5, old T5 → T6. T2 is new and blocking (F4). Every task is a
+signed (`git commit -S -s`) work-unit commit on `feat/prowlarr`.
+
+- T1 [x] S1, S3, S4, S5 — Analyze (read-only census): vehicle per ADR-113, image/probes, indexer egress, secret shape, sqlite sizing, `media` placement. Route: delegated (3 read-only `gentle-ai-explore`: in-repo census A + B, upstream primary sources). Evidence: L2 + `odd/prowlarr/handoff/t1-analysis`.
+
+  Output is F1–F7 above plus this plan. Nothing was written outside this doc,
+  and no other line started with `- T` because none of it is forward work.
+- T2 [ ] S3 — Docs home for the namespace decision + citation repair. Route: inline (one mechanical doc edit, already understood).
+
+  Append the single-`media`-ns invariant to the L0 section of
+  `docs/guides/arr-stack-standards.md` and record the `/config`-backup
+  consequence (F7) beside it. Blocks T3.
+  Checks: read-back of the anchors it cites; `check-adr.sh` n/a (no
+  `docs/adr/**`); `check-base-integrity.sh` at close.
+- T3 [ ] S3, S6 — `media` namespace + labels + CNP (was T2). Route: delegated (one bounded writer, surfaces `apps/media/**` + `apps/kustomization.yaml`; inline only if it stays one namespace + one CNP).
+
+  `baseline` enforce with the reason in-file, `network-zone: apps`, **no**
+  `gateway` and **no** `metrics-scrape` label (F6), enrolled in
+  `apps/kustomization.yaml`; CNP = default-deny-shaped egress + DNS inherited
+  + `toFQDNs` 443 to `indexers.prowlarr.com`, `prowlarr.servarr.com`,
+  `releases.servarr.com`. The tracker rule lands only after the open question
+  is answered (F6).
+  Checks: L1 `validate-kustomize.sh`, L2/L3 `validate-kubeconform.sh`,
+  `check-values-subset.sh` GATE, ADR-040/081 selector gates, CNP dry-run.
+- T4 [ ] S4 — `/config` PVC + RecurringJobs + HelmRelease app-template (was T3). Route: delegated (one bounded writer, surfaces `apps/media/base/**`).
+
+  1Gi `longhorn-strict-local`, RecurringJob group `prowlarr` (daily snapshot /
+  weekly S3 per lane norms), `strategy: Recreate`, `extraSelectorLabels`
+  (ADR-085 A), LSIO image pinned tag+digest resolved from the registry at
+  authoring time, `PUID/PGID 568` + `UMASK 002`, probes on `/ping:9696`.
+  Checks: `helm template` against the pinned app-template schema clean,
+  L1–L3 green, values-subset GATE.
+- T5 [ ] S5 — Secret contract proposal + `ExternalSecret` (was T4). Route: inline (proposal block + one manifest).
+
+  `k8s/media/prowlarr`, `<app>-<responsibility>` naming, per-key `data[]`,
+  names/refs only. The open decision inside this task = API-key generator
+  (seed vs `preserve`, F7) and the `/config`-backup mitigation. Human applies
+  contract + `bao:converge` + `bao:audit --live` — the agent never writes the
+  contract file.
+- T6 [ ] S1, S2, S6 — Verify by effect + PR (was T5). Route: inline (coordinator synthesis, no source edits).
+
+  Render/schema/gate evidence, README declaring the metrics absence (F6);
+  live `curl /ping` deferred post-merge per lane rules; push needs the human's
+  authorization.
 
 ## Checks applicable to every task
 
@@ -65,10 +239,16 @@ commit `git commit -S -s`.
 
 - `odd/tasks/arr-stack-first-deployment.md` (7 constraints; 5 UNDECIDED VPN,
   7 UNDECIDED overlays/pinning — resolve only what L2 needs)
-- `docs/guides/arr-stack-storage-strategy.md` + ADR-114 (single /data,
-  longhorn-media-retain, L0.5 single `media` ns)
+- `docs/guides/arr-stack-standards.md` L0 (single `/data` + `media-retain`
+  verdicts, sqlite on `longhorn-strict-local`, identity 568, CNP mold, no
+  `/metrics` rule) — **this is the in-tree storage reference**; the previously
+  cited `arr-stack-storage-strategy.md` / ADR-114 do not exist (F4)
 - `.agents/skills/arr-movies-series/SKILL.md` (L2+L3a invariants)
 - `docs/conventions/chart-vehicle.md` + ADR-113 (vehicle doctrine)
+- `docs/conventions/external-secrets-contract.md` + ADR-088 (payload shape,
+  generator vocab, converge/audit ceremony)
+- `.agents/skills/design-cilium-policy/SKILL.md` (CNP gates, no `:53`, no
+  per-workload metrics lane)
 
 ## Log
 
@@ -79,3 +259,32 @@ commit `git commit -S -s`.
   its agent told to stand down; storage decision closed in ADR-114 (Proposed).
   Scope authorized: this doc as commit #1; T1 analysis in a fresh session;
   no implementation, no push until T1 findings land.
+- L2 — T1 analysis landed (2026-11-10, fresh session in
+  `~/workspaces/homelab.feat-prowlarr`). Method: 3 delegated read-only
+  explorations (in-repo census ×2 via `gentle-ai-explore`, upstream primary
+  sources via the same agent) — no manifest written, nothing pushed.
+  Verdicts: vehicle = app-template 5.3.0 (F1); image = `lscr.io/linuxserver/prowlarr`
+  pinned at authoring time (F2); probes = keyless `/ping:9696` (F3); storage =
+  1Gi `/config` strict-local + opt-in RecurringJob group `prowlarr` (F5).
+  Two defects found in this doc's own premises: (i) S3 pointed at
+  `docs/guides/arr-stack-storage-strategy.md` and ADR-114, neither of which
+  exists on this branch or on `forgejo/main`, so the single-`media`-ns
+  decision had no durable home — new blocking task T2 writes it into
+  `arr-stack-standards.md` L0; (ii) "metrics scrape label" in old-T2 is void
+  because Prowlarr ships no `/metrics` (F6), so the namespace must **not**
+  carry `athanor.io/metrics-scrape`.
+  Open questions for the human (neither blocks T2–T4 scaffolding):
+  (1) tracker egress — name the indexers for a precise `toFQDNs` list, or
+  accept the qbittorrent `toEntities: [world]` 443 precedent; (2) T5 only —
+  seed the Prowlarr API key from the contract (env spelling unverified) or
+  let the app generate it and `preserve` it, and whether `/config` (which
+  then holds indexer keys) belongs in the S3 backup lane.
+  Commit: this doc's T1 update (`docs(odd): prowlarr T1 analysis`).
+  Handoff envelope (T1): `odd/prowlarr/handoff/t1-analysis` — raw explorer
+  returns, incl. the upstream URLs the plan compresses.
+- L3 (handoff, 2026-11-10, T1): envelope written at `odd/prowlarr/handoff/t1-analysis`
+  (three explorer returns E1/E2/E3 + the four carried unknowns). Branch was 3
+  commits behind `forgejo/main` (`5cdbcaff`) at analysis time; zero file overlap
+  with the base changes, rebase before the PR.
+  Branch was 3 commits behind `forgejo/main` at analysis time (5cdbcaff);
+  no overlapping files, rebase before the PR.

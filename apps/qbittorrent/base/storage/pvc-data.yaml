@@ -19,10 +19,13 @@ spec:
   storageClassName: longhorn-media-retain
   resources:
     requests:
-      # Sizing: chart default n/a (greenfield media library). 250Gi =
-      # 5 manual movies (~10GB each) + first paid-burst headroom (~200GB
-      # per qbitrr-research burst math) inside the 290Gi avail on /home
-      # (810G total, 480G used). allowVolumeExpansion is true on this
-      # class, so growth is expansion, never shrink. Recorded per
-      # storage-management.md §5.1 (deliberate size + precedent).
-      storage: 250Gi
+      # Sizing (corrected 2026-11-10, live-proven): 60Gi. The original
+      # 250Gi never scheduled — Longhorn ReplicaSchedulingFailure
+      # (insufficient storage): node accounting is NOT df-avail.
+      # Measured 2026-11-10: storageAvailable 349G − storageReserved
+      # 260G ≈ 89G schedulable (462G already scheduled by other
+      # replicas). 60Gi fits with margin; allowVolumeExpansion stays
+      # true so paid-burst growth lands later via expansion, never
+      # shrink. Covers 5 manual movies (~50GB) for the ROI slice.
+      # Recorded per storage-management.md §5.1.
+      storage: 60Gi

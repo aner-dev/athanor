@@ -10,6 +10,8 @@
 #     && doas rc-update add fetch-stack default \
 #     && loginctl enable-linger aner
 # Lingering is required: rootless podman needs a user manager at boot.
+# Ordering: tailscaled must be up first — pasta snapshots host resolvers at
+# container start (2026-11-10 race: 1s gap → 10s DNS → CRW 500s).
 # Cron `@reboot podman start searxng crw` stays as fallback until then.
 
 # shellcheck disable=SC2034 # consumed by rc-service, not by this script
@@ -20,7 +22,8 @@ description="Operator fetch stack: searxng (L3) + crw (L2), rootless podman"
 FETCH_USER="aner"
 
 depend() {
-	need localmount net
+	need localmount net-online tailscaled
+	after k3s
 }
 
 start() {

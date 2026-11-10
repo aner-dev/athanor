@@ -6,3 +6,6 @@ kind: Kustomization
 # this slice (kustomize-overlays.md: base=shape, production=instance).
 resources:
   - ../base
+  # Longhorn RecurringJobs (pin-escape): whole storage overlay, NOT via base/
+  # (base carries the `qbittorrent` namespace pin). Keeps longhorn-system.
+  - ../base/storage

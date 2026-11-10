@@ -90,6 +90,13 @@ spec:
             # firewall itself (no VPN = no egress, proven by effect in T5).
             securityContext:
               allowPrivilegeEscalation: false
+              # Root uid REQUIRED (live-proven 2026-11-10, pod logs post-#373):
+              # the gluetun entrypoint runs `iptables ...` and dies with
+              # "Permission denied (you must be root)" because the pod-level
+              # runAsUser 568 still applied to this container. Container-scoped
+              # override only; the blocking firewall remains the containment.
+              runAsNonRoot: false
+              runAsUser: 0
               # Writable rootfs REQUIRED (live-proven 2026-11-10): gluetun
               # manages iptables via /run/xtables.lock and exits otherwise
               # ("no iptables supported found ... Read-only file system").
@@ -161,6 +168,12 @@ spec:
               runAsNonRoot: false
               runAsUser: 0
               capabilities:
+                # drop ALL strips root of the uid/gid-switch caps, so s6
+                # cannot hand off to PUID/PGID 568 (live-proven 2026-11-10:
+                # "s6-overlay-suexec: fatal: unable to setgid to root").
+                # Add back exactly the caps s6 needs to chown /config and
+                # switch identity, then drop everything else.
+                add: ["CHOWN", "DAC_OVERRIDE", "FOWNER", "SETGID", "SETUID"]
                 drop: ["ALL"]
             resources:
               # Small tier (hardware-limits.md): idle client + WebUI.

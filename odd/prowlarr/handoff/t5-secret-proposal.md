@@ -101,3 +101,46 @@ Indexer API keys typed in the Prowlarr UI live in its sqlite. The durable fix is
 not "encrypt the backup" but moving indexers to config-as-code (Recyclarr /
 Guide-Sync class), which the arr-stack standards already flag as the future
 direction (`docs/guides/arr-stack-standards.md` L3a). Out of scope here (S6).
+
+---
+
+## Approved ceremony (operator 2026-11-10) — exact sequence and conditions
+
+Approved as proposed (`preserve` + human ceremony), with three conditions.
+
+**Sequence** (each step is observable; stop at the first non-zero):
+
+1. **Deploy without the secret.** The workload references nothing from
+   `prowlarr-secrets`: `/config` starts empty, Prowlarr mints its own key, the
+   pod is Ready on `/ping`. Nothing may hard-require the projected Secret — so
+   if a later slice adds `env`/`envFrom` from that Secret, it must be optional,
+   and that constraint belongs beside the reference, not only here.
+2. **Extract over the tailnet** — the human reads the key in the Prowlarr UI
+   (Settings → General) via port-forward; the agent never reads
+   `/config/config.xml` or the Secret (material).
+3. **`bao kv patch -mount=secret k8s/media/prowlarr api_key=-`** from stdin —
+   human-executed, one explicit per-operation root-token authorization, value
+   never in argv, `patch` never `put`.
+4. **`mise run bao:converge`** — no longer refuses the `preserve` property; it
+   keeps the value it finds.
+5. **`mise run bao:audit --live`** — contract ↔ record ↔ manifest agree.
+6. **`ExternalSecret` in the same commit** as the contract's effect (a manifest
+   before the payload is an `unknown-manifest` audit ERROR).
+7. **Restart** (`kubectl -n media rollout restart deploy/prowlarr`) and **verify
+   by effect**: `curl -H "X-Api-Key: <contract key>" localhost:9696/api/v1/system/status`
+   over the port-forward returns 200. A 401 means the adopted value is not the
+   live one — re-run the ceremony, do not "fix" it in the contract.
+
+**Re-ceremony trigger (must be known before it bites):** the key lives in
+Prowlarr's sqlite. Any wipe of `/config` — deleting and recreating the PVC,
+restoring the volume from an older snapshot, or a fresh `emptyDir`-style
+misconfiguration — makes Prowlarr generate a **new** key on boot, while the
+contract still holds the old one. Symptom: every consumer reading the contract
+gets 401 while Prowlarr itself is healthy. Detection is cheap: step 7's
+`/api/v1/system/status` call with the contract value. Recovery is steps 2–7
+again, and the procedure is the same for a deliberate rotation performed in the
+Prowlarr UI.
+
+**Boundary:** nothing in `secrets/contract.yaml` is written by an agent, and no
+token is fetched by an agent. Both are human actions under the per-operation
+root-token rule.

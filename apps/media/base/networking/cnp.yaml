@@ -69,8 +69,17 @@ spec:
     # 2. PENDING — tracker/indexer egress. Deliberately NOT written yet: this
     #    repo records no indexer domain list anywhere (no mirror, no docs, no
     #    skill), and inventing one would be a security policy built on a guess.
-    #    The owner supplies the indexer list and this becomes either a
-    #    `toFQDNs` block above (preferred) or, if the list is unstable, the
-    #    port-pinned `toEntities: [world]` 443 lane qBittorrent uses. Until
-    #    then Prowlarr starts, serves and updates definitions, and cannot
-    #    index. See odd/tasks/prowlarr.md F6 + T3.
+    #    The owner supplies the indexer list (public + private accounts) and
+    #    each one becomes an explicit `matchName`/`matchPattern` entry in a
+    #    second `toFQDNs` block on 443/TCP.
+    #    ENUMERATE, never `toEntities: [world]` (operator decision 2026-11-10):
+    #    qBittorrent holds the world lane because it talks to arbitrary peers,
+    #    trackers and DHT — that argument does not transfer. Prowlarr's peer set
+    #    is finite and known in config, it concentrates every indexer API key
+    #    (maximum value ⇒ minimum privilege), and the perceived toil is phantom:
+    #    changing indexers is already a config commit, and this policy lives
+    #    next to it. The only documented exception is a single indexer whose
+    #    domains rotate non-enumerably — recorded per indexer with its reason,
+    #    never a blanket world rule.
+    #    Until the list lands Prowlarr starts, serves and updates definitions,
+    #    and cannot index. See odd/tasks/prowlarr.md F6, S8, T3.

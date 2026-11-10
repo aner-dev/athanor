@@ -78,5 +78,10 @@ slice adds an HTTPRoute.
 **Tracker egress is not written yet.** This repo records no indexer domain list,
 and inventing one would be policy built on a guess. With only these rules
 Prowlarr starts, serves, updates definitions — and cannot index. The owner
-supplies the indexer list (or accepts the port-pinned `toEntities: [world]` 443
-lane qBittorrent uses) and that becomes the second egress rule.
+supplies the indexer list (public and private) and each one becomes an explicit
+`matchName`/`matchPattern` entry; this CNP is **enumerated, never
+`toEntities: [world]`** — qBittorrent holds the world lane because it talks to
+arbitrary peers, trackers and DHT, and that argument does not transfer to a
+service that concentrates every indexer API key. A single indexer with
+non-enumerable rotating domains may get a documented per-indexer exception; a
+blanket world rule never.

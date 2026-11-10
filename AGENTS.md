@@ -148,8 +148,9 @@ while wiring the observability contracts:
   gate red with `0 NEW, N stale`, and the stale entries are the slice's to remove.
 
 ## Gt-forgejo access (S11)
-- En este repo el camino a Forgejo es `scripts/gt-forgejo.sh` (o `gt-forgejo`): inyecta `--host/--user/-R` donde el subcomando los declara.
-- Con credencial es `mise run gt:agent -- <args>`: materializa `GITEA_TOKEN` desde OpenBao (`secret/data/host/agent/gt`), sin keyring y sin pop-up; `scripts/gt-forgejo.sh` solo aporta contexto. Diagnóstico: `mise run gt:doctor`. Regla: `docs/conventions/host-credential-standard.md`.
+- Comando canónico de agente: `mise run gt:agent -- <gt args>`. Materializa `GITEA_TOKEN` desde OpenBao (`secret/data/host/agent/gt`), sin keyring y sin pop-up, y adentro corre `scripts/gt-forgejo.sh`, que inyecta `--host/--user` y `-R` donde el subcomando lo declara.
+- Nunca anides el wrapper como argumentos de gt (`mise run gt:agent -- scripts/gt-forgejo.sh ...`): no inyecta nada. El wrapper suelto (`scripts/gt-forgejo.sh` o `gt-forgejo`) es el camino de shell humana, con credencial del keyring.
+- Pasá siempre `-R` explícito (`-R forgejo_admin/athanor`): sin repo resuelto, `pr create`/`pr edit` falla con `read:organization`, y el remedio es `-R`, nunca más scopes.
 - `gt auth status` sin `--verify` no es un health check — usá `scripts/gt-forgejo.sh doctor`.
 - Nunca ejecutes `gt auth token` (imprime el token). `tea` está retirado, el CLI vigente es `gt`; ver `odd/tasks/gt-migration.md`.
 - La cuenta es `--user forgejo_admin` sobre `--host https://forgejo.athanor.local`.

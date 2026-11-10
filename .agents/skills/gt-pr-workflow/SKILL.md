@@ -16,9 +16,19 @@ Create, list, review, and merge Forgejo PRs with `gt pr`. Assumes
 `gt-core` (host/user selection, `forgejo` remote). All flags below
 verified against gt 0.2.0 via `gt pr <subcommand> --help`.
 
-Reach Forgejo through `scripts/gt-forgejo.sh` — it takes the same arguments
-as `gt` and injects `--host/--user/-R` for you
+Reach Forgejo agent-first: **`mise run gt:agent -- <gt args>`** is the one
+canonical agent command. `scripts/gt-forgejo.sh` runs INSIDE `gt-agent` — it
+materializes the credential from OpenBao and then injects `--host/--user/-R`,
+so **never pass the wrapper path as gt arguments**
+(`mise run gt:agent -- scripts/gt-forgejo.sh pr create ...` nests the wrapper in
+the materializer, which injects nothing). The bare wrapper
+(`scripts/gt-forgejo.sh <gt args>`) is the human-shell path
 (`docs/guides/gt-agent-skills.md` §5).
+
+Always pass **explicit `-R <owner>/<repo>`** (`-R forgejo_admin/athanor` in this
+repo) on `pr create`/`pr edit`. Symptom `read:organization` on `pr create` or
+`pr edit` = the repo was not resolved, not a missing scope: the remedy is the
+explicit `-R`, never more scopes.
 
 ## Activation Contract
 
@@ -65,7 +75,7 @@ push the branch to the `forgejo` remote first, then create the PR.
 
 | Need | Decision | Command |
 |---|---|---|
-| Open a PR | `--title` + `--body-file`, `--base`/`--head` | `gt pr create ...` |
+| Open a PR | `--title` + `--body-file`, `--base`/`--head`, `-R` | `gt pr create ...` |
 | Early / not ready | `--draft` | create with `--draft`, or edit with `--draft` later |
 | Ready for review | Strip the `WIP:` prefix | `gt pr ready <n>` (or edit with `--ready`) |
 | Request reviewers | `--add-reviewer` / `--add-reviewer-team` | `gt pr edit <n> --add-reviewer <users>` |
@@ -80,12 +90,15 @@ push the branch to the `forgejo` remote first, then create the PR.
    cp .forgejo/PULL_REQUEST_TEMPLATE.md /tmp/opencode/pr-body.md
    # fill every section in /tmp/opencode/pr-body.md
    # label from the branch prefix mapping; check it exists: gt label list
-   gt pr create --title "<scope>: short summary" \
+   mise run gt:agent -- pr create -R forgejo_admin/athanor \
+     --title "<scope>: short summary" \
      --body-file /tmp/opencode/pr-body.md \
      --base main --head <type>/<slug> \
      --assignee <creator> --label <type:*> --no-input
    ```
-   Verified create flags: `--head` (default: current branch), `--base`
+   Verified create flags: `-R/--repo` (always pass it explicitly; omitting it
+   on an SSH-remote checkout surfaces as `read:organization`), `--head`
+   (default: current branch), `--base`
    (default: repo default branch — pass both explicitly), `--draft`,
    `--title/-t`, `--body/-b`, `--body-file/-F` (file wins), `--label/-l`,
    `--assignee/-a`, `--milestone/-m`, `--deadline`, `--reviewer/-r`,
@@ -100,7 +113,9 @@ push the branch to the `forgejo` remote first, then create the PR.
    local branch when missing (`--detach`, `--update` available). Interactive
    line review is `gt pr review <n>` (prompts on a terminal; pass an explicit
    review type + `--body`/`--body-file` in scripts).
-4. **Edit metadata.** `gt pr edit <n>` — verified flags:
+4. **Edit metadata.** `gt pr edit <n> -R <owner>/<repo>` — a missing `-R`
+   here reports `read:organization` (same unresolved-repo symptom as create;
+   fix it with `-R`, not with more scopes). Verified flags:
    `--title`, `--body`, `--body-file`, `--add-label/--remove-label`,
    `--set-labels`, `--set-assignees/--add-assignee/--remove-assignee`,
    `--milestone` (title/ID, `0` clears), `--remove-milestone`,
@@ -133,4 +148,5 @@ for real PRs); the filled template file path; the signing check
 - `.forgejo/PULL_REQUEST_TEMPLATE.md` — the single PR template (canonical body).
 - `docs/conventions/forgejo-pr-body.md` — `--body-file` enforcement, blocked definition.
 - `docs/conventions/branch-worktree-naming.md` — `<type>/<slug>` vocabulary, worktree closure via `gt` PR.
+- `docs/guides/gt-agent-skills.md` — §5 two-layer access (agent shape vs human-shell wrapper).
 - `gt pr create --help`, `gt pr edit --help`, `gt pr merge --help`, `gt pr checkout --help`, `gt pr review --help` (canonical flag source, gt 0.2.0).

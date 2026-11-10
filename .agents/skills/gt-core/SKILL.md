@@ -33,7 +33,8 @@ create/edit/close/merge). Never run `gt auth token` — it PRINTS the token.
   `--no-input`, `--json/--jq`. Instance resolution order: repo URL, `--host`,
   `GITEA_CLI_HOST`/`GITEA_INSTANCE_URL`, `default_host`, the only instance
   with an account. Always pass `--host` explicitly in scripts, or reach
-  Forgejo through `scripts/gt-forgejo.sh` (Execution Steps §10), which injects
+  Forgejo through `mise run gt:agent -- <gt args>`, which
+  runs `scripts/gt-forgejo.sh` (Execution Steps §10) and injects
   `--host/--user/-R` for you.
 - **The Forgejo account is `forgejo_admin` on `https://forgejo.athanor.local`.**
   `gt auth status` shows `forgejo_admin ... keyring` (verified 2026-10-30).
@@ -107,7 +108,7 @@ create/edit/close/merge). Never run `gt auth token` — it PRINTS the token.
 | Need | Decision | Command |
 |---|---|---|
 | Which instance/account am I using? | Stored accounts, no values | `gt auth status` (`--verify` checks against the instance) |
-| Need Forgejo from this machine | `scripts/gt-forgejo.sh <same args as gt>` — `--host/--user/-R` injection | See Execution Steps §10 |
+| Need Forgejo from this machine | agent: `mise run gt:agent -- <gt args>` (wrapper runs inside it); human shell: `scripts/gt-forgejo.sh <same args as gt>` | See Execution Steps §10 |
 | Env-only session (no persisted login) | `GITEA_TOKEN` + `GITEA_CLI_HOST` | `GITEA_TOKEN=... GITEA_CLI_HOST=https://forgejo.athanor.local gt issue list` |
 | Need a Forgejo credential with no KeePassXC pop-up | OpenBao → `GITEA_TOKEN`, instance + account pinned | `mise run gt:agent -- issue list --limit 1` |
 | Diagnose the credential plane | Names only; never opens a pop-up | `mise run gt:doctor` |
@@ -195,17 +196,26 @@ UI-issued seed property via `GT_AGENT_TOKEN_PROPERTY`, never the keyring).
     `--host/--user` (global) and `-R <slug>` (where the resolved leaf
     declares `-R/--repo`), then `exec`s `gt`. No tunnel, no port-forward.
     Your own `--host/--user/-R/--remote` (or the `GITEA_*` env vars) win over
-    the injected ones. Use it exactly like `gt`:
+    the injected ones. Agent form first, human-shell wrapper after it:
 
     ```sh
+    mise run gt:agent -- pr create -R forgejo_admin/athanor --title "<scope>: ..." --body-file body.md --base main --head <type>/<slug>
     mise run gt:agent -- issue list --limit 1   # credential from OpenBao
-    scripts/gt-forgejo.sh issue list --limit 1  # context only: token comes from the keyring
+    scripts/gt-forgejo.sh issue list --limit 1  # human shell: context only, token from the keyring
     ```
 
-    `mise run gt:agent` is the agent entry point: it materializes
-    `GITEA_TOKEN` from OpenBao and then runs this same wrapper, so context and
-    credential stay in one place each. `~/.local/bin/gt-forgejo` is a PATH shim
-    for the bare wrapper.
+    `mise run gt:agent -- <gt args>` is the canonical agent command and comes
+    first: it materializes `GITEA_TOKEN` from OpenBao and then runs this same
+    wrapper, so context and credential stay in one place each. `~/.local/bin/gt-forgejo`
+    is a PATH shim for the bare wrapper (human shell).
+
+    **Never pass the wrapper path as gt arguments** —
+    `mise run gt:agent -- scripts/gt-forgejo.sh pr create ...` nests the wrapper
+    inside the credential materializer, which injects nothing. **Always pass
+    explicit `-R <owner>/<repo>`** (`-R forgejo_admin/athanor` here): on an
+    SSH-remote checkout a missing `-R` surfaces as a misleading
+    `read:organization` scope error, and the remedy is the explicit `-R`, never
+    more scopes.
 
     Injection is conditional: `gt auth ...` (credential management) gets no
     injection; `package list --owner/--org` and `label ... --org` are

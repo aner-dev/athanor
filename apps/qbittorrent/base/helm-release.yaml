@@ -103,6 +103,13 @@ spec:
               # NET_ADMIN + drop ALL + no-new-privs still hold; the firewall
               # itself is the containment (blocking mode, S5).
               readOnlyRootFilesystem: false
+              # Restored 2026-11-10: NET_ADMIN is what lets the root uid
+              # actually program iptables/nft (round-2 probe showed the
+              # stanza missing — root without the cap still dies with
+              # "you must be root"). Drop everything else.
+              capabilities:
+                add: ["NET_ADMIN"]
+                drop: ["ALL"]
             resources:
               requests:
                 cpu: 50m

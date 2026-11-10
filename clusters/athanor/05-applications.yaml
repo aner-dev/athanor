@@ -17,7 +17,15 @@ spec:
   interval: 15m
   retryInterval: 2m
   prune: true
-  wait: true
+  # TEMPORARY workaround 2026-11-10 (revert when the gateway pod-to-VIP:443
+  # break is repaired — see odd/tasks/gateway-envoy-repair.md L46): the
+  # image-reflector registry scan has been wedged since 11-02 (dial
+  # 192.168.100.241:443 i/o timeout), keeping ImageRepository/ImagePolicy
+  # portfolio-site InProgress and failing this Kustomization's health check
+  # (wait:true + timeout 5m), which blocks ALL app reconciliations.
+  # wait:false lets manifests apply without waiting on image automation;
+  # the scan stays red until the gateway is fixed. Do NOT extend — revert.
+  wait: false
   timeout: 5m
   path: ./apps
   # SOPS decryption (ADR-029/071-A): first SOPS-encrypted manifest lands in

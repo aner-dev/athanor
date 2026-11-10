@@ -3,7 +3,10 @@
 ## Source of truth
 
 - **Forgejo is the PR SSOT**: `ssh://git@forgejo.athanor.local:2222/forgejo_admin/athanor.git`.
-  Open PRs with `gt` (via `scripts/gt-forgejo.sh`), from a branch based on verified `main` HEAD.
+  Open PRs with `gt`, always with explicit `-R forgejo_admin/athanor` (`-R <owner>/<repo>` in generic text),
+  from a branch based on verified `main` HEAD. Agent shape is `mise run gt:agent -- pr create ...` — the wrapper
+  `scripts/gt-forgejo.sh` runs inside `gt-agent`, never as its args; humans use the bare wrapper `scripts/gt-forgejo.sh`.
+  A `read:organization` error on `pr create`/`pr edit` means the repo was not resolved: add `-R`, never more scopes.
 - **Body** follows `.forgejo/PULL_REQUEST_TEMPLATE.md` (What / Why / L1-L4 evidence /
   Flux impact / Fresh-review). Fill every section from observed evidence; no invented greens.
 - **Exactly one `type:*` label** per PR (see prefix → label mapping in

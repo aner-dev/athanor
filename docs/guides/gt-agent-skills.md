@@ -41,8 +41,9 @@ PR #200). Selection per command: `--host` (instance URL), `--user` (account),
 no persisted login needed (resolves `gitea/tea#1149`).
 
 Because bare commands resolve instance/repo from the environment and remotes,
-always scope explicitly in scripts (`--host`, `-R`), or let
-`scripts/gt-forgejo.sh` inject `--host/--user/-R` for you (§5).
+always scope explicitly in scripts (`--host`, `-R`). An agent goes through
+`mise run gt:agent -- <gt args>`, which runs `scripts/gt-forgejo.sh` and injects
+`--host/--user/-R` for it; the bare wrapper is the human-shell path (§5).
 
 Account names only — never print token values.
 
@@ -80,14 +81,24 @@ credential plane and one context plane:
 | Path | How | Survives gateway incidents? |
 |---|---|---|
 | **`mise run gt:agent -- <args>`** (the agent path) | `scripts/gt-harness.sh`: materializes `GITEA_TOKEN` from OpenBao, pins instance + account, then runs `scripts/gt-forgejo.sh`. No keyring read, no pop-up. | **Yes** — same front door, direct. |
-| **`scripts/gt-forgejo.sh`** (context only) | Injects `--host/--user` (global) plus `-R <slug>` only where the resolved leaf declares `-R/--repo`, then `exec`s `gt`. No tunnel. `auth` paths get no injection; org-scoped (`--owner/--org`) and repo-less `api` endpoints skip `-R`. The credential, when no `GITEA_TOKEN` is exported, comes from the keyring. | **Yes** — direct over the front door, no bypass lane involved. |
+| **`scripts/gt-forgejo.sh`** (human shell; context only) | Injects `--host/--user` (global) plus `-R <slug>` only where the resolved leaf declares `-R/--repo`, then `exec`s `gt`. No tunnel. `auth` paths get no injection; org-scoped (`--owner/--org`) and repo-less `api` endpoints skip `-R`. The credential, when no `GITEA_TOKEN` is exported, comes from the keyring. | **Yes** — direct over the front door, no bypass lane involved. |
 
-Use the wrapper. `~/.local/bin/gt-forgejo` is a PATH shim for the same script,
-and it takes the same arguments as `gt`:
+**Agent path first: `mise run gt:agent -- <gt args>`.** `scripts/gt-harness.sh`
+materializes `GITEA_TOKEN` from OpenBao and then runs `scripts/gt-forgejo.sh`,
+so an agent never names the wrapper: passing it as gt args
+(`mise run gt:agent -- scripts/gt-forgejo.sh pr create ...`) nests the wrapper
+inside the materializer, which injects nothing and leaves `pr create` with no
+repo resolved. Always pass explicit `-R <owner>/<repo>` too — without it an
+SSH-remote checkout reports `read:organization` on `pr create`/`pr edit`, and
+the remedy is the explicit `-R`, never more scopes.
+
+**Human shell keeps the bare wrapper.** `~/.local/bin/gt-forgejo` is a PATH shim
+for the same script, and it takes the same arguments as `gt`:
 
 ```sh
-scripts/gt-forgejo.sh issue list --limit 1
-scripts/gt-forgejo.sh pr create --title "fix: ..." --body-file body.md --base main --head fix/foo
+mise run gt:agent -- issue list --limit 1        # agent shape (canonical)
+scripts/gt-forgejo.sh issue list --limit 1       # human shell, token from the keyring
+scripts/gt-forgejo.sh pr create -R forgejo_admin/athanor --title "fix: ..." --body-file body.md --base main --head fix/foo
 ```
 
 Your own `--host/--user/-R/--remote` (or the `GITEA_*` env vars) win over the
@@ -154,6 +165,7 @@ raw single-file asset renamed to the `gt` shim; checksums land in
 | `gt run list` / `gt workflow list`: `repository ... not found` | Upstream gap S3 (`gitea/cli#53`), not auth. Use `gt pr checks` + `fj-ex` (`mise run ci:logs`) |
 | `gt package list`: needs scope error | `read:package` missing — fail-fast explicit (S5). Gate with `gt:check-scopes` |
 | `gt-forgejo: ... needs a repo slug` | No `forgejo` remote in `$PWD` and `GT_FORGEJO_REPO` unset — fix one, or pass `-R` |
+| `pr create`/`pr edit` fails with `read:organization` | The repo was never resolved (typically an SSH-remote checkout with no `-R`), not a missing scope. Add explicit `-R <owner>/<repo>`; never grant more scopes |
 | `mise` fails on `read_file` age-key template | Sandbox `XDG_CONFIG_HOME` not set — export per the old §1 pattern (pre-existing quirk) |
 
 ## References

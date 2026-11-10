@@ -56,7 +56,7 @@ Do not use for:
 2. Work inside the new worktree; never checkout another branch in it.
 3. Per unit: edit, test (`wt hook pre-merge --dry-run`), commit (Conventional Commit).
 4. Before push: `check-base-integrity.sh --base forgejo/main --all`; record the commit in `odd/tasks/<feature>.md`.
-5. Push to `forgejo`; open the PR with `gt pr create` (template plus one `type:*` label).
+5. Push to `forgejo`; open the PR with `gt pr create` (template plus one `type:*` label). Command shape and flags: `gt-pr-workflow` — agent form is `mise run gt:agent -- pr create -R forgejo_admin/athanor ...` (never nest `scripts/gt-forgejo.sh` inside `gt:agent`; explicit `-R` always).
 6. Wait for CI green plus fresh-session review (§4). Never merge from the execution session.
 7. Merge via `gt` (or UI) once review passed and the human authorized the order; confirm `forgejo/main` advances.
 8. Post-merge: fast-forward local main, `wt remove`, clear marker, log in the feature doc.

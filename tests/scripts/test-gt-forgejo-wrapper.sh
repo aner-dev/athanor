@@ -240,6 +240,15 @@ run_case "$WRAPPER" issue list
 a9="$(argv_line)"; unset GT_REPO
 printf '%s\n' "$a9" | grep -q -- '\-R custom/org' && ok "A9 env slug wins" || bad "A9 argv" "$a9"
 
+echo "--- A10: pr create gets -R injected (agent shape: mise run gt:agent -- pr create) ---"
+GT_HOST="" GT_REPO=""
+run_case "$WRAPPER" pr create --title "docs: shape" --body-file /tmp/pr-body.md --base main --head docs/foo --no-input; a10rc=$?
+a10="$(argv_line)"
+echo "  argv: $a10  [exit=$a10rc]"
+printf '%s\n' "$a10" | grep -q -- "\-R $SLUG" && ok "A10 -R injected for pr create" || bad "A10 -R injection" "$a10"
+printf '%s\n' "$a10" | grep -q -- '--host .* --user forgejo_admin pr create' && ok "A10 --host/--user before path" || bad "A10 global flags" "$a10"
+[ "$a10rc" = 0 ] && ok "A10 exit 0" || bad "A10 exit" "$a10rc"
+
 # =========================================================================
 echo
 echo "--- B1: doctor is read-only diagnostics ---"
@@ -254,7 +263,7 @@ grep -q 'gt auth token' "$SB/capture.out" && ok "B1 warns never to print token" 
 echo
 echo "--- C1: wrapper never echoes credentials or token material ---"
 combined="$SB/o_combined.txt"; : > "$combined"
-for v in a1 a2 a3 a4 a5 a6 a7 a8 a9; do val="${!v:-}"; printf '%s\n' "$val" >> "$combined"; done
+for v in a1 a2 a3 a4 a5 a6 a7 a8 a9 a10; do val="${!v:-}"; printf '%s\n' "$val" >> "$combined"; done
 if rg -l '[0-9a-f]{40}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}' "$combined" >/dev/null 2>&1; then
   bad "C1 no token-shaped strings in argv" "found"; else ok "C1 no token-shaped strings in argv"; fi
 wtext="$(cat "$WRAPPER")"

@@ -190,7 +190,7 @@ signed (`git commit -S -s`) work-unit commit on `feat/prowlarr`.
 
   Output is F1–F7 above plus this plan. Nothing was written outside this doc,
   and no other line started with `- T` because none of it is forward work.
-- T2 [ ] S3 — Docs home for the namespace decision + citation repair. Route: inline (one mechanical doc edit, already understood).
+- T2 [x] S3 — Docs home for the namespace decision + citation repair. Route: inline (one mechanical doc edit, already understood).
 
   Append the single-`media`-ns invariant to the L0 section of
   `docs/guides/arr-stack-standards.md` and record the `/config`-backup
@@ -286,5 +286,6 @@ commit `git commit -S -s`.
   (three explorer returns E1/E2/E3 + the four carried unknowns). Branch was 3
   commits behind `forgejo/main` (`5cdbcaff`) at analysis time; zero file overlap
   with the base changes, rebase before the PR.
+- L4 (handoff, 2026-11-10, T2): decision landed at docs/guides/arr-stack-standards.md:13 (L0 list) — single `media` namespace for the family plus the `/config`-holds-indexer-keys consequence. Evidence trail: `odd/prowlarr/handoff/t1-analysis` (F4). `check-vocabulary.sh` clean (0 NEW), `check-odd-plan.sh` PASS.
   Branch was 3 commits behind `forgejo/main` at analysis time (5cdbcaff);
   no overlapping files, rebase before the PR.

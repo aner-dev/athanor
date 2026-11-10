@@ -10,6 +10,7 @@ Scope: Todo el arr-stack, independiente de pelis/series/música. Shapes, no valo
 - Lifecycle: `incomplete/` sin backup + limpieza qBit/cron, `complete/` snapshots only, `media/` Retain + snapshots. `longhorn-recurring-jobs.md:68-70` prohíbe selectores class-wide; jobs por grupo `<app>`, nunca `default`.
 - Red: CNP molde ntfy (`apps/observability/ntfy/base/networking/cnp.yaml:4-41`), DNS heredado vía `ccnp-global-dns-egress` (nunca `:53` per-workload), labels en Kustomization (ADR-045), `base/` shape vs `production/` instancia (ADR-072).
 - Secreto: `contract.yaml → bao:converge → ExternalSecret → bao:audit --live` (convention §11). SOPS nunca en `apps/` (ADR-032). Pin exacto (ADR-015). `app-stateful` para datos (precedente forgejo/atuin/linkding).
+- Namespace: **una sola namespace `media` para toda la familia** (L0.5, DECIDED 2026-11-10). Prowlarr es el primer workload que la habita; qBit precede a la decisión y sigue en su propia ns hasta que un slice lo migre (no decidido). Por qué: cada `apps/<app>/base/networking/cnp.yaml` se escribe una vez por familia, no por app. Consecuencia a tener presente: el sqlite de Prowlarr (`/config`) guarda las API keys de los indexers cargados por UI, así que si ese PVC entra en la lane S3 esas credenciales viajan al bucket `athanor-backups` — decidir al agregar el RecurringJob.
 - Observabilidad: media apps sin `/metrics` → declarar ausencia + README (precedente headplane). `PurgeMissing: never` mientras un manager mueva archivos.
 
 ## L1 plano torrent (feat/qbittorrent-server)

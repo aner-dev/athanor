@@ -229,7 +229,11 @@ spec:
         size: 5Gi
         annotations:
           helm.sh/resource-policy: keep
-        extraPvcLabels:
+        # NOTE: app-template 5.3.0 schema has no `extraPvcLabels` (that key
+        # belongs to native charts, e.g. grafana) — the schema-correct knob
+        # is `labels`, applied to the provisioned PVC (CI Helm install
+        # failed on extraPvcLabels, run 656+). Group enrollment preserved.
+        labels:
           recurring-job-group.longhorn.io/qbittorrent: enabled
         globalMounts:
           - path: /config

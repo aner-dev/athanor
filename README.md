@@ -162,6 +162,160 @@ kept in git — not in the live config.
 
 ---
 
+## 📦 Hardware requirements
+
+Single node = the cluster. These numbers come from the reference box (`docs/guides/hardware-inventory.md`) and the workload budget (`docs/conventions/hardware-limits.md`).
+
+| | Item | Reference build | Minimum to run it | Why |
+|---|---|---|---|---|
+| ⚙️ | CPU | Ryzen 5 5600GT, 6C/12T | 6C/12T (8 threads floor) | 2 cores / 4 threads + 4 GB are reserved for the system; ~8000m left for workloads |
+| 🧠 | RAM | 32 GB (27 GiB usable) | 32 GB; 16 GB only for a trimmed stack | 4 GB reserve → 28 GB workload budget; VM plane alone is 1100m / 2 Gi + 24 Gi PVCs |
+| 💾 | Storage | 1 TB NVMe (953 GB) | 1 TB NVMe SSD | `/var/lib/longhorn` bind-mount (ADR-012) + Longhorn needs shared mounts + `open-iscsi` |
+| 🚫 | GPU | none (integrated Vega) | none | CPU-only by design |
+| 🌐 | Network | Realtek 1 GbE wired | 1 GbE wired | Cilium L2 announcements / Gateway LB |
+| 🐧 | OS / init | Arch Linux + Omarchy, systemd, cgroup v2 | Any Linux, kernel ≥ 5.4, cgroup v2, systemd **or** OpenRC | Checked by `mise/tasks/k3d/up` preflight |
+| 🔒 | Firmware | UEFI, LUKS/LVM | UEFI, LUKS/LVM layout recommended | Matches `hardware-inventory.md` disk layout |
+
+What doesn't matter: GPU, Wi-Fi, Bluetooth. What does: wired Ethernet, fast NVMe, enough RAM.
+
+---
+
+## 🚀 Setup instructions (Linux)
+
+> **Linux-only.** This repo pins `lockfile_platforms = ["linux-x64"]` in `mise.toml`. There is no Windows adaptation and none is planned. WSL is not supported — you need a real Linux host with cgroup v2 and BPF.
+
+### 0. 🔍 Host preflight
+
+```sh
+uname -r
+# want: >= 5.4
+
+mount | rg -- ' /sys/fs/bpf '
+# want: type bpf
+
+mount | rg -- ' /sys/fs/cgroup '
+# want: type cgroup2
+```
+
+If BPF or cgroup v2 is missing, stop here — k3s/Cilium won't run.
+
+### 1. 🧰 Install the toolchain
+
+All versions are pinned in `mise.toml` / `mise.lock`. Never `mise install --bump`.
+
+```sh
+mise install --locked
+mise exec -- flux check --pre
+mise exec -- podman --version
+mise exec -- k3d --version
+```
+
+You get: `helm`, `kubectl`, `kustomize`, `flux2`, `opentofu`, `sops`/`rage`, `k3d`, `podman`, `cilium-cli`, `kubeconform`, `yamllint`, `shellcheck`, plus Python 3.13 for the `yamllint` backend. See `docs/conventions/tooling-mise.md`.
+
+### 2. 📥 Clone
+
+`forgejo` is canonical. `main` is a read-only mirror — work happens on feature branches in worktrees.
+
+```sh
+git clone <forgejo-url>/athanor.git
+cd athanor
+git fetch forgejo
+```
+
+Before pushing, verify base integrity:
+
+```sh
+scripts/check-base-integrity.sh --base forgejo/main --all
+```
+
+See `docs/conventions/update-strategy.md` (rule 4) and ADR-087.
+
+### 3. 🔑 Secrets bootstrap (minimum, names only)
+
+You need three age identities in `~/.config/sops/age/` (see `docs/guides/sops-implementation-manual.md`):
+
+- `aner-artix-athanor`
+- `flux-operator-athanor`
+- `athanor-backup-key`
+
+`.sops.yaml` uses a multi-recipient rule. Export the key file location:
+
+```sh
+export SOPS_AGE_KEY_FILE=~/.config/sops/age/keys.txt
+```
+
+And `mise.toml` injects the Flux age key via `TF_VAR_age_private_key` (empty under `ATHANOR_CI_GATE=1`, so CI never touches workstation keys).
+
+Default secret vehicle is ESO + OpenBao, not SOPS (SOPS is the alerting-path exception). Contract lives in `secrets/contract.yaml` — propose changes via the `secret-contract-proposal` skill, never edit it directly. Payload shape: `docs/conventions/external-secrets-contract.md` (ADR-088).
+
+Never print secret values. Never read live `Secret` `.data`.
+
+### 4. ✅ Validate without a cluster (L1–L4)
+
+```sh
+./scripts/validate-changed.sh
+```
+
+This runs the scoped L1–L3 fail-fast chain (`validate-yaml`, `validate-kustomize`, `kubeconform`, `kube-linter`, `flux-schema`). Full ladder L1→L6: `docs/guides/testing-and-validation.md`.
+
+### 5. 🧪 Disposable cluster first (recommended)
+
+Podman-first. Rootless for the runner socket, rootful on-demand for k3d (ADR-099).
+
+```sh
+mise run k3d:up
+mise run k3d:validate
+mise run k3d:down
+```
+
+What `up` does: creates a per-branch k3d cluster (`rancher/k3s:v1.34.5-k3s1`), installs Cilium, bootstraps Flux from the slice branch, validates CNPs (`cilium-dbg preflight validate-cnp`, `cilium connectivity test`) + SOPS decrypt. Full loop: `.agents/skills/k3d-local-dev/SKILL.md`.
+
+Pre-session socket recipe (rootful):
+
+```sh
+export DOCKER_HOST=unix:///run/podman-rootful/podman.sock
+```
+
+See `docs/k3d/session-start.sh` and `docs/adr/099-persistent-rootful-socket-k3d-validation.md`.
+
+### 6. 🏭 Production bootstrap
+
+Only after the disposable loop is green:
+
+```sh
+mise run tofu:flux:init
+mise run tofu:flux:plan
+mise run tofu:flux:apply
+```
+
+This reconciles `clusters/athanor` via `clusters/athanor/flux-system/flux-instance.yaml` (Flux 2.9.1, sync from Forgejo SSH). Then converge OpenBao payloads:
+
+```sh
+mise run bao:converge
+mise run bao:audit
+```
+
+Rationale: ADR-030 (cluster entrypoint), `tofu/flux-bootstrap/`.
+
+### 7. 🌙 Day-2 checks
+
+```sh
+mise run bao:audit
+scripts/check-base-integrity.sh --base forgejo/main --all
+mise run ci:watch
+```
+
+### ✅ Checklist
+
+- [ ] Linux, kernel ≥ 5.4, `/sys/fs/bpf` type `bpf`, cgroup v2
+- [ ] `mise install --locked` green + `flux check --pre` green
+- [ ] Three age keys present, `SOPS_AGE_KEY_FILE` exported
+- [ ] `validate-changed.sh` green
+- [ ] `k3d:up → validate → down` green
+- [ ] `tofu:flux:apply` + `bao:converge` + `bao:audit` green (prod only)
+
+---
+
 ## 📚 Docs
 
 Start at [`docs/`](docs/) — two doors, per [`docs/README.md`](docs/README.md):

@@ -1,0 +1,53 @@
+apiVersion: "cilium.io/v2"
+kind: CiliumNetworkPolicy
+metadata:
+  name: prowlarr-cnp
+  namespace: media
+spec:
+  description: >-
+    Zero-trust isolation for Prowlarr (the tracker/indexer SSOT). Egress only to
+    the hosts Prowlarr itself owns — indexer-definition sync, cloud/update API
+    and release artifacts — over HTTPS. No ingress: Prowlarr is consumed over
+    Tailnet / kubectl port-forward, never through a Gateway route (S6). DNS is
+    inherited from ccnp-global-dns-egress and is never opened per workload;
+    every other direction stays under ccnp-global-zero-trust-baseline.
+  # Identity: app-template pins app.kubernetes.io/name to the semantic app name
+  # via extraSelectorLabels (ADR-085 mechanism A on the 5.3.0 pin), which is
+  # what this endpointSelector, the Service and any future scrape read. Gate B:
+  # key traced to the Cilium auto-added namespace default
+  # (k8s:io.kubernetes.pod.namespace) + the app label set in the base
+  # Kustomization (ADR-045).
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: "prowlarr"
+  ingress:
+    # No ingress lanes: no HTTPRoute, no metrics scrape, no in-cluster
+    # consumer. Kubelet probes bypass CNP evaluation and need no lane
+    # (qbittorrent precedent).
+    []
+  egress:
+    # DNS inherited via CCNP ccnp-global-dns-egress — never duplicated here
+    # (design-cilium-policy hard rule).
+    # 1. Hosts Prowlarr contacts on its own, evidenced upstream:
+    #    indexers.prowlarr.com  -> indexer definition list/single/package zip
+    #                              (falls back to definitions on disk)
+    #    prowlarr.servarr.com   -> cloud API (update check / services ping)
+    #    releases.servarr.com   -> release artifacts
+    #    Blocking these costs fresh definitions and update checks; the app
+    #    still serves. Nothing here is a tracker.
+    - toFQDNs:
+        - matchName: "indexers.prowlarr.com"
+        - matchName: "prowlarr.servarr.com"
+        - matchName: "releases.servarr.com"
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
+    # 2. PENDING — tracker/indexer egress. Deliberately NOT written yet: this
+    #    repo records no indexer domain list anywhere (no mirror, no docs, no
+    #    skill), and inventing one would be a security policy built on a guess.
+    #    The owner supplies the indexer list and this becomes either a
+    #    `toFQDNs` block above (preferred) or, if the list is unstable, the
+    #    port-pinned `toEntities: [world]` 443 lane qBittorrent uses. Until
+    #    then Prowlarr starts, serves and updates definitions, and cannot
+    #    index. See odd/tasks/prowlarr.md F6 + T3.

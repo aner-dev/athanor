@@ -1,0 +1,24 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+# One namespace for the whole arr family (L0.5 decision, recorded in
+# docs/guides/arr-stack-standards.md L0). Prowlarr is the first workload it
+# hosts; qBit precedes the decision and keeps its own namespace until a slice
+# migrates it (not decided).
+#
+# storage/ is deliberately NOT in this resources list: the RecurringJobs live
+# in longhorn-system, and the namespace pin below would rewrite them into
+# `media` (pin-escape rule, docs/conventions/longhorn-recurring-jobs.md). They
+# are wired from production/kustomization.yaml instead.
+namespace: media
+resources:
+  - namespace.yaml
+  - helm-release.yaml
+  - networking
+
+labels:
+  - includeSelectors: false
+    pairs:
+      app.kubernetes.io/name: "prowlarr"
+      app.kubernetes.io/part-of: "media-stack"
+      app.kubernetes.io/managed-by: "flux"

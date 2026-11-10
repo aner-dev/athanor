@@ -197,7 +197,7 @@ signed (`git commit -S -s`) work-unit commit on `feat/prowlarr`.
   consequence (F7) beside it. Blocks T3.
   Checks: read-back of the anchors it cites; `check-adr.sh` n/a (no
   `docs/adr/**`); `check-base-integrity.sh` at close.
-- T3 [ ] S3, S6 — `media` namespace + labels + CNP (was T2). Route: delegated (one bounded writer, surfaces `apps/media/**` + `apps/kustomization.yaml`; inline only if it stays one namespace + one CNP).
+- T3 [x] S3, S6 — `media` namespace + labels + CNP (was T2). Route: inline (the writer launch was refused by the harness for a missing `Spec:` marker and the harness directed the parent to write it; one namespace + one CNP made that the cheap path). Evidence: L5.
 
   `baseline` enforce with the reason in-file, `network-zone: apps`, **no**
   `gateway` and **no** `metrics-scrape` label (F6), enrolled in
@@ -207,7 +207,7 @@ signed (`git commit -S -s`) work-unit commit on `feat/prowlarr`.
   is answered (F6).
   Checks: L1 `validate-kustomize.sh`, L2/L3 `validate-kubeconform.sh`,
   `check-values-subset.sh` GATE, ADR-040/081 selector gates, CNP dry-run.
-- T4 [ ] S4 — `/config` PVC + RecurringJobs + HelmRelease app-template (was T3). Route: delegated (one bounded writer, surfaces `apps/media/base/**`).
+- T4 [x] S4 — `/config` PVC + RecurringJobs + HelmRelease app-template (was T3). Route: inline (same launch refusal; donor files read and copied). Evidence: L6.
 
   1Gi `longhorn-strict-local`, RecurringJob group `prowlarr` (daily snapshot /
   weekly S3 per lane norms), `strategy: Recreate`, `extraSelectorLabels`
@@ -221,7 +221,10 @@ signed (`git commit -S -s`) work-unit commit on `feat/prowlarr`.
   names/refs only. The open decision inside this task = API-key generator
   (seed vs `preserve`, F7) and the `/config`-backup mitigation. Human applies
   contract + `bao:converge` + `bao:audit --live` — the agent never writes the
-  contract file.
+  contract file. **Analysis done (L7)**, decision = `preserve` + documented
+  adoption ceremony; the `ExternalSecret` lands with the human's contract
+  application, never before (a manifest without a payload is an
+  `unknown-manifest` ERROR).
 - T6 [ ] S1, S2, S6 — Verify by effect + PR (was T5). Route: inline (coordinator synthesis, no source edits).
 
   Render/schema/gate evidence, README declaring the metrics absence (F6);
@@ -289,3 +292,5 @@ commit `git commit -S -s`.
 - L4 (handoff, 2026-11-10, T2): decision landed at docs/guides/arr-stack-standards.md:13 (L0 list) — single `media` namespace for the family plus the `/config`-holds-indexer-keys consequence. Evidence trail: `odd/prowlarr/handoff/t1-analysis` (F4). `check-vocabulary.sh` clean (0 NEW), `check-odd-plan.sh` PASS.
   Branch was 3 commits behind `forgejo/main` at analysis time (5cdbcaff);
   no overlapping files, rebase before the PR.
+- L5 (handoff, 2026-11-10, T3): `apps/media/base/{namespace.yaml,kustomization.yaml,networking/{cnp.yaml,kustomization.yaml},README.md}` + `apps/media/production/kustomization.yaml` + enrolment in `apps/kustomization.yaml`. Evidence trail: `odd/prowlarr/handoff/t1-analysis` E1/E2 (namespace mold, `toFQDNs` mold, pin-escape rule). Namespace: `network-zone: apps`, PSS `baseline` with the reason in-file, **no** `gateway` and **no** `metrics-scrape` label. CNP: `[]` ingress, egress only `toFQDNs` 443 to `indexers.prowlarr.com` / `prowlarr.servarr.com` / `releases.servarr.com`; the tracker rule is left as a written PENDING block because the owner's indexer list has not arrived — no invented domains. Checks: `validate-kustomize.sh` PASS 187/FAIL 0 (the first run failed on missing dir `kustomization.yaml` files in `networking/` and `storage/`, added), `check-namespaces.sh` PASS (33 namespaces, selector cross-reference OK), `check-label-taxonomy.sh` FAIL 1 on `infrastructure/.../alerts-manager-ntfy.yaml:10` — **pre-existing**, the same hit exists on `forgejo/main` and is not in this diff.
+- L6 (handoff, 2026-11-10, T4; evidence `odd/prowlarr/handoff/t1-analysis` E1/E3): `apps/media/base/helm-release.yaml` (app-template via `chartRef` OCIRepository `app-template`/`flux-system`) + `apps/media/base/storage/{recurring-jobs.yaml,kustomization.yaml}`. Controller `prowlarr`: Recreate, `extraSelectorLabels` ADR-085 A, image `lscr.io/linuxserver/prowlarr:2.7.0` + digest `sha256:431d7ef…` (crane-verified 2026-11-10, upstream `2.7.0.5723-ls167`, amd64+arm64), `PUID/PGID 568` + `UMASK 002` + `TZ`, probes on keyless `/ping:9696`, ClusterIP 9696, `runAsNonRoot` + fsGroup 568 + seccomp RuntimeDefault + cap drop ALL, no scrape/probe labels (no metrics ingress), no HTTPRoute. Deviation from the task text: `/config` is a **chart-managed** 1Gi PVC (`persistence.config` with `storageClass`, `size`, `helm.sh/resource-policy: keep`, `recurring-job-group.longhorn.io/prowlarr: enabled`) instead of a hand-authored PVC manifest — qbittorrent precedent for `/config`, same result, one ownership surface instead of two. RecurringJobs group `prowlarr`: daily snapshot retain 7 + weekly S3 backup retain 4, wired from `production/` (pin-escape). `/config` is **in** the S3 lane per the owner's decision (recoverability of the app-minted key + indexer config), with the credential-exfiltration consequence written next to the job. Checks: `validate-kubeconform.sh` PASS (187 overlays, 1672 valid, 0 invalid, 0 errors), `check-values-subset.sh` OK (10 app-template HelmReleases, 0 NEVER-key hits), `check-scrape-labels.sh` PASS, `helm template` against the pulled app-template 5.3.0 exit 0 (renders image `…:2.7.0@sha256:431d7ef…`, `strategy: Recreate`, `runAsUser: 568`, Service 9696, PVC `longhorn-strict-local` + group label, `/ping` probes). Unknown #4 from the envelope is settled: `image.digest` **is** schema-legal on 5.3.0 (declared inside `allOf` in `values.schema.json`), so `apps/headplane/base/helm-release.yaml:34-41` is wrong about the pin and qbittorrent's usage is right — out of this slice's surfaces, recorded for a later docs fix.

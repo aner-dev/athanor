@@ -1,0 +1,76 @@
+# Prowlarr — tracker/indexer SSOT (arr-stack L2)
+
+Workload: `prowlarr` in namespace `media`, deployed as an app-template
+HelmRelease. Plan and evidence: `odd/tasks/prowlarr.md`.
+
+## Why app-template and not a chart
+
+Prowlarr ships no first-party Helm chart and no official image: the upstream
+repo has no `charts/` or `Chart.yaml`, `prowlarr.com/helm-charts/` is a stub, and
+the Servarr wiki documents Docker only, naming exactly two maintained third-party
+images. ADR-113 then points at bjw-s `app-template` on the shared OCI pin, which
+is what this manifest uses. There is no chart source or mirror entry to add.
+
+Image: `lscr.io/linuxserver/prowlarr` (LinuxServer.io). Tag and digest are read
+from the registry at authoring time, never guessed — Renovate keeps them honest.
+
+## Access
+
+**No HTTPRoute.** Prowlarr is Tailnet-only by decision (S6): it serves nothing to
+the internet and has no consumer inside the cluster yet. Reach it with
+
+```sh
+kubectl -n media port-forward svc/prowlarr 9696:9696
+```
+
+or over the tailnet. Health is `GET /ping` (anonymous, 200 `{"status":"OK"}`);
+`/api/v1/*` requires the API key.
+
+## Observability: metrics absence declared
+
+Prowlarr exposes **no** `/metrics` endpoint — upstream has no metrics controller
+and no Prometheus surface. Per the family rule (headplane precedent) the absence
+is declared here instead of faked:
+
+- the `media` namespace deliberately does **not** carry
+  `athanor.io/metrics-scrape`, because that label opens `ccnp-metrics-target-ingress`
+  for a target that does not exist;
+- there is no `VMServiceScrape`/`VMPodScrape` and no blackbox probe label;
+- what you *can* observe: pod liveness/readiness on `/ping`, and container logs
+  through the standard pipeline.
+
+## Storage and backup
+
+`/config` is a chart-managed 1Gi PVC on `longhorn-strict-local` (sqlite belongs
+on strict-local, never on the media class), kept across `helm uninstall` by
+`helm.sh/resource-policy: keep`, and enrolled in the `prowlarr` Longhorn
+RecurringJob group (daily snapshot, retain 7; weekly S3 backup, retain 4).
+
+Prowlarr mounts **no** `/data`: it indexes, it does not move files.
+
+Decided trade-off: `/config` *is* in the weekly S3 lane, because it holds the
+app-minted API key, the indexer set and the sync level — losing the node would
+otherwise mean rebuilding indexers by hand with nothing to restore. The accepted
+consequence is that indexer credentials typed in the UI live in that sqlite and
+therefore travel to `athanor-backups` until indexers move to contract-driven
+config (recorded in `docs/guides/arr-stack-standards.md` L0).
+
+## Secrets
+
+The Prowlarr API key is **minted by the app on first boot**, not by us
+(`ApiKey => _authOptions.ApiKey ?? GetValue("ApiKey", GenerateApiKey())`). The
+`ExternalSecret` and the adoption ceremony land in T5 of the feature document;
+nothing in this slice carries secret material.
+
+## Egress: one rule still pending
+
+The CNP allows 443 to the three hosts Prowlarr contacts on its own —
+`indexers.prowlarr.com` (definition sync), `prowlarr.servarr.com` (cloud/update
+API), `releases.servarr.com`. DNS is inherited cluster-wide and never opened per
+workload.
+
+**Tracker egress is not written yet.** This repo records no indexer domain list,
+and inventing one would be policy built on a guess. With only these rules
+Prowlarr starts, serves, updates definitions — and cannot index. The owner
+supplies the indexer list (or accepts the port-pinned `toEntities: [world]` 443
+lane qBittorrent uses) and that becomes the second egress rule.

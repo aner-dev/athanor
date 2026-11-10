@@ -90,10 +90,12 @@ spec:
             # firewall itself (no VPN = no egress, proven by effect in T5).
             securityContext:
               allowPrivilegeEscalation: false
-              readOnlyRootFilesystem: true
-              capabilities:
-                add: ["NET_ADMIN"]
-                drop: ["ALL"]
+              # Writable rootfs REQUIRED (live-proven 2026-11-10): gluetun
+              # manages iptables via /run/xtables.lock and exits otherwise
+              # ("no iptables supported found ... Read-only file system").
+              # NET_ADMIN + drop ALL + no-new-privs still hold; the firewall
+              # itself is the containment (blocking mode, S5).
+              readOnlyRootFilesystem: false
             resources:
               requests:
                 cpu: 50m
@@ -152,6 +154,12 @@ spec:
             securityContext:
               allowPrivilegeEscalation: false
               readOnlyRootFilesystem: false # LSIO writes /config on first boot
+              # LSIO s6 preinit must start as root (live-proven 2026-11-10:
+              # "preinit: fatal: /run belongs to uid 0 instead of 568").
+              # Overrides the pod-level 568: s6 drops to PUID/PGID 568 itself;
+              # fsGroup 568 keeps /data ownership. Container-scoped only.
+              runAsNonRoot: false
+              runAsUser: 0
               capabilities:
                 drop: ["ALL"]
             resources:

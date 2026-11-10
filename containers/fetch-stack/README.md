@@ -21,7 +21,7 @@ Skill: `fetch-strategy` (L0→L4, paid budget defaults to ZERO).
 
 - Artix/OpenRC (this host): `openrc/fetch-stack` — human install, needs root once
   (see the header of that file: `doas cp`, `rc-update add`, `loginctl enable-linger`).
-  Cron `@reboot podman start searxng crw` stays as fallback until then.
+  Cron `@reboot podman start searxng crw` stays as fallback (idempotent: start on running exits 0).
 - Arch/systemd (after migration): copy `*.container` to `~/.config/containers/systemd/`,
   then `systemctl --user daemon-reload && systemctl --user enable --now searxng.service crw.service`.
 
@@ -31,10 +31,14 @@ Skill: `fetch-strategy` (L0→L4, paid budget defaults to ZERO).
 
 ## Recreate (if a container is ever deleted)
 
-- CRW (proven 2026-11-09):
-  `podman run -d --name crw --memory=2g -p 127.0.0.1:3001:3000 <image@digest from crw.container>`
-- SearXNG persists; on a new host define it from `searxng.container`
-  (registry image + `settings.yml` bind).
+DNS is pinned on both (not host resolvers): boot-order race 2026-11-10
+(containers beat tailscaled by 1s → 10s DNS → CRW 500s). blocky skipped:
+boot-ordered too, and filtering can break page loads.
+
+- CRW:
+  `podman run -d --name crw --memory=2g -p 127.0.0.1:3001:3000 --dns=1.1.1.1 --dns=100.100.100.100 <image@digest from crw.container>`
+- SearXNG:
+  `podman run -d --name searxng --memory=2g -p 127.0.0.1:8080:8080 --dns=1.1.1.1 --dns=100.100.100.100 -v ~/.config/searxng/settings.yml:/etc/searxng/settings.yml:ro,Z <image@digest from searxng.container>`
 
 Rootless without cgroup delegation ignores `--memory` (known TIL); harmless here (CRW ~14 MB idle).
 

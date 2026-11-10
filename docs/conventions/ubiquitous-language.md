@@ -110,6 +110,27 @@ Each entry uses: **Term / Status / Definition / Avoid / Relations / Flagged ambi
 - **Relations:** decided by `workload-decision-review`; authored by `design-cilium-policy` / `app-template-workload` / `namespace-contract`.
 - **Flagged ambiguity:** never means upstream envelope encryption — always qualify as `k8s-envelope`.
 
+### torrent-plane — proposed (2026-11-10)
+
+- **Definition:** L1 of the arr-stack: gluetun (kill-switch VPN) + qBittorrent sharing one netns; categories `complete/` + `incomplete/` on the single `/data` filesystem so *arr imports are hardlinks, not copies.
+- **Avoid:** "download-stack", "qbittorrent-setup" for the whole plane; "VPN" alone for gluetun's firewall role.
+- **Relations:** feeds `media-library` via *arr import; owned by `arr-movies-series` (L2/L3a) + `torrent-plane` skill; port-forward handoff via `/tmp/gluetun/forwarded_port`.
+- **Flagged ambiguity:** none.
+
+### media-stack — proposed (2026-11-10)
+
+- **Definition:** The full *arr family (torrent-plane + Prowlarr + Radarr/Sonarr/Lidarr + consumers Jellyfin/Navidrome) on one `/data` volume, Tailnet-only UIs, ESO secrets.
+- **Avoid:** "arr-stack" for a single app; "media-server" for the whole family.
+- **Relations:** contains `torrent-plane`; libraries live in `media-library`.
+- **Flagged ambiguity:** none.
+
+### media-library — proposed (2026-11-10)
+
+- **Definition:** `/data/media/{movies,tv,music}` on `longhorn-media-retain` (Retain + snapshots); managers RW, consumers RO; never split per type or per namespace.
+- **Avoid:** one PVC per media type; cross-namespace PVC sharing.
+- **Relations:** stored by `media-stack` managers; read by Jellyfin/Navidrome.
+- **Flagged ambiguity:** none.
+
 ## Rejected terms
 
 | Term | Reason | Date |

@@ -69,6 +69,12 @@ The CNP allows 443 to the three hosts Prowlarr contacts on its own —
 API), `releases.servarr.com`. DNS is inherited cluster-wide and never opened per
 workload.
 
+Inbound, the only admitted peer is the arr family itself: pods in namespace
+`media` on `9696/TCP`, selected by the ADR-040 namespace sub-prefix. There is no
+family-level CCNP and none is planned — network policy does not govern mounts,
+and every CCNP in this repo is platform. A Gateway lane exists only if a future
+slice adds an HTTPRoute.
+
 **Tracker egress is not written yet.** This repo records no indexer domain list,
 and inventing one would be policy built on a guess. With only these rules
 Prowlarr starts, serves, updates definitions — and cannot index. The owner

@@ -180,13 +180,22 @@ the incident window; no manifest, scrape, or rule was changed. Symptom:
    API calls; the precedent was measured against the ClusterIP with no gateway
    in the path (`odd/tasks/renovate-endpoint-clusterip.md:16`), and an
    authenticated `200` through the same gateway confirms the leg was healthy.
-7. **Collection gap (stated, not fixed — the observability lane owns it).**
-   `infrastructure/controllers/core/networking/cilium/base/observability/scrapes/`
-   covers agent, operator, hubble and hubble-relay only: there is **no** scrape
-   for `cilium-envoy`, while `alerts-rules/cilium-rules.yaml` already
-   references `envoy_*` series (`envoy_http_downstream_rq_xx`, L83–L85). Rules
+7. **Collection gap — found here, closed the same day.** At the time of the
+   incident `infrastructure/controllers/core/networking/cilium/base/observability/scrapes/`
+   covered agent, operator, hubble and hubble-relay only: there was **no**
+   scrape for `cilium-envoy`, while `alerts-rules/cilium-rules.yaml` already
+   referenced `envoy_*` series (`envoy_http_downstream_rq_xx`, L83–L85). Rules
    on uncollected series cannot fire, which is why this window was found by an
    agent tripping over it instead of by an alert.
+   **Closed 2026-11-11 (PR #381), verified after the merge, in this order:**
+   the `VMServiceScrape` and the `VMRule` reconciled within 15 s;
+   `count(envoy_cluster_upstream_cx_total)` went from 0 to **25 series** ~60 s
+   later (the keep-list, not all ~700 Envoy series); `up{job="cilium-envoy"}` =
+   **1**; vmalert reports group `cilium.envoy.upstream.rules` with **4 rules,
+   `health: ok`, `state: inactive`**, evaluated every 30 s, and the previously
+   dormant `cilium.envoy.rules` group now evaluates too. An empty `envoy_*`
+   query is now a collection defect with an alert (`CiliumEnvoyScrapeDown`)
+   instead of a silent reading.
 
 **Not established by this evidence.** Why readiness flapped in that minute:
 EndpointSlice history is not retained, and the kubelet event aged past the

@@ -71,6 +71,26 @@ push the branch to the `forgejo` remote first, then create the PR.
   time-tracking, org-labels. (They exist as `gt` entities but belong to
   other skills.)
 
+## When the HTTP edge is down
+
+Measured on 2026-11-11, and the asymmetry is the diagnosis:
+
+- **`git push` over `ssh://…:2222` succeeds while `https://forgejo.athanor.local/api/…`
+  fails.** That pair isolates the fault to the gateway→pod HTTP leg — never the server,
+  never the credential. Do not go hunting for scopes, tokens or `auth status` on a 5xx.
+- **`503`** means no healthy upstream behind the Gateway. The documented fingerprint is the
+  ~60 s settling window after `kubectl -n kube-system rollout restart ds/cilium`: 503 at
+  ~5.0 s with `connect_fail`. Retry after the window; it clears without intervention
+  (`odd/tasks/gateway-envoy-repair.md` L47).
+- **`403` in single-digit milliseconds** is not an outage: you reached Envoy and/or the app,
+  and something answered. Treat it as authorization or routing.
+- **`404` on `http://` but a `403`/`200` on `https://`** is a scheme error — the Gateway route
+  is TLS-only.
+- **There is no verified fallback for `gt pr create` during a true HTTP outage.** The branch
+  survives on the remote because the SSH push works, so the recoverable unit is only the PR
+  object: create it when the edge returns. Do not invent a substitute path (no
+  `--host`-to-ClusterIP recipe is verified here) — record the gap instead.
+
 ## Decision Gates
 
 | Need | Decision | Command |

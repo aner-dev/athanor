@@ -249,6 +249,15 @@ printf '%s\n' "$a10" | grep -q -- "\-R $SLUG" && ok "A10 -R injected for pr crea
 printf '%s\n' "$a10" | grep -q -- '--host .* --user forgejo_admin pr create' && ok "A10 --host/--user before path" || bad "A10 global flags" "$a10"
 [ "$a10rc" = 0 ] && ok "A10 exit 0" || bad "A10 exit" "$a10rc"
 
+echo "--- A11: a leading 'gt' is refused, because the wrapper already IS gt ---"
+GT_HOST="" GT_REPO=""
+run_case "$WRAPPER" gt pr create --title "x" --body-file /tmp/pr-body.md --base main --head docs/foo; a11rc=$?
+a11="$(argv_line)"
+echo "  argv: ${a11:-<gt not invoked>}  [exit=$a11rc]"
+[ "$a11rc" = 2 ] && ok "A11 exit 2" || bad "A11 exit" "$a11rc"
+[ -z "$a11" ] && ok "A11 gt never invoked" || bad "A11 gt invoked" "$a11"
+grep -q "drop the leading 'gt'" "$SB/capture.err" && ok "A11 names the fix" || bad "A11 message" "$(cat "$SB/capture.err" 2>/dev/null)"
+
 # =========================================================================
 echo
 echo "--- B1: doctor is read-only diagnostics ---"

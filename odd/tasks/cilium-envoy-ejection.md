@@ -24,7 +24,7 @@ Lane: disposable-full (el fault inducido rompe un backend del Gateway y toca red
 - T1 [ ] S6 — fault inducido en disposable-full: pending->firing->vmalert->alertmanager->ntfy con receta exacta. Route: delegated (lane k3d + 3+ áreas: CNP/red/Flux/alertas).
 - T2 [ ] S7 (ruteo) — capturar notificación real en athanor-system, no curl al topic. Route: delegated (requiere cluster vivo del lane + contracts ntfy).
 - T3 [ ] S7 (calibración) — decidir 0.005 req/s y for:5m con números medidos, registrar antes/después. Route: inline (decisión desde datos de T1-T2).
-- T4 [ ] S8 (clase 1-min) — traer opciones a/b/c con costo de ruido medido para decisión del dueño. Route: inline (pregunta al dueño, no elige el agente).
+- T4 [x] S8 (clase 1-min) — traer opciones a/b/c con costo de ruido medido para decisión del dueño. Route: inline (pregunta al dueño, no elige el agente).
 - T5 [x] S8 (dashboard+runbook) — panel tres contadores por cluster + árbol contador->modo->arco en gateway-upstream-triage. Route: delegated (2+ archivos no-triviales: dashboard + skill).
 - T6 [ ] S8 (cierre) — gates L2-L4, check-odd-plan S6, PR vía gt sin "gt" inicial, reporte con evidencia. Route: inline (cierre del coordinador).
 
@@ -35,3 +35,4 @@ Lane: disposable-full (el fault inducido rompe un backend del Gateway y toca red
 - L3 (evidence, 2026-11-11): T0 done. Handoff odd/cilium-envoy-ejection/handoff/t0-retire-fix.md (T0): retire.sh tag -m verificado con probe bajo tag.gpgsign true + remoto refine/harness borrado (`- [deleted]`).
 - L4 (evidence, 2026-11-11): T1+T2+T3+T4 parcial-bloqueado. Handoff odd/cilium-envoy-ejection/handoff/t1-t2-fault-attempt.md (T1,T2,T3,T4): k3d:up + cilium status verdes, 836 series con ingress-cluster presente, teardown hecho; firing+ntfy NO probados (gateway controller idle: GatewayClass Waiting for controller, causa raíz abierta + receta del próximo experimento); umbrales sin mover (sin datos); T4 opciones a/b/c con costos acotados para decisión del dueño.
 - L5 (evidence, 2026-11-11): T5 done. Handoff odd/cilium-envoy-ejection/handoff/t5-dashboard.md (T5): dashboard uid gateway-envoy-upstream (4 panels, no thresholds), alerts→step pointer in gateway-upstream-triage step 1b, kustomize/kubeconform/kube-linter green.
+- L6 (decision+evidence, 2026-11-11): T4 done como (b) record-only. Owner verbatim: "elegi la mas optima para T4 y ejecutá vos" (delega la elección; revierte la restricción de no-elegir). Handoff odd/cilium-envoy-ejection/handoff/t4-decision.md (T4): record envoy_gateway_upstream_none_healthy_1m (ventana 1m, event-only), check-vmrules 126 rules 0 NEW, validate-changed L2+L3 PASS.

@@ -34,10 +34,17 @@ spec:
         # `warning` on purpose: route 1 matches `severity = critical` FIRST
         # and would divert these to athanor-critical.
         # NOTE (2026-11-11, measured): this group-level label arrives on the alert
-        # as `exported_alertgroup` (VM injects `alertgroup: <group-name>`), so it does
-        # NOT route — the firing alert fell to blackhole. Routing depends on the
-        # per-alert `alertgroup: networking` labels on each rule below (alert-level
-        # labels pass through unmangled: `severity`/`job` survived intact).
+        # as `exported_alertgroup` (vmalert injects `alertgroup: <group-name>` and keeps
+        # colliding labels with an `exported_` prefix), so it does NOT route — the firing
+        # alert fell to blackhole; per-alert `alertgroup` dies the same way (that key is
+        # vmalert-owned). Routing depends on the per-alert `namespace: victoriametrics`
+        # labels on each rule below: the operator wraps this VMAlertmanagerConfig in a
+        # `namespace="victoriametrics"` matcher and only matching alerts pass the gate
+        # (proven: StorageSlow rides the gated default receiver ntfy-system the same way).
+        # Unmatched-by-subroute alerts fall to the gated root default: ntfy-system.
+        # Honest objection, recorded: envoy lives in kube-system, so the label is a
+        # routing vehicle, and it joins `group_by`. Revisit only with a matcher on a
+        # label vmalert does not own (e.g. `exported_alertgroup`).
         alertgroup: networking
       rules:
         # The scrape itself. Without this arm the collection defect that
@@ -51,7 +58,7 @@ spec:
           for: 10m
           labels:
             severity: warning
-            alertgroup: networking
+            namespace: victoriametrics
             job: "cilium-envoy"
           annotations:
             summary: "cilium-envoy metrics are not being collected"
@@ -76,7 +83,7 @@ spec:
           for: 5m
           labels:
             severity: warning
-            alertgroup: networking
+            namespace: victoriametrics
             job: "cilium-envoy"
           annotations:
             summary: "Gateway refused requests - no healthy upstream in {{ $labels.envoy_cluster_name }}"
@@ -98,7 +105,7 @@ spec:
           for: 5m
           labels:
             severity: warning
-            alertgroup: networking
+            namespace: victoriametrics
             job: "cilium-envoy"
           annotations:
             summary: "Gateway upstream returning 5xx for {{ $labels.envoy_cluster_name }}"
@@ -121,7 +128,7 @@ spec:
           for: 5m
           labels:
             severity: warning
-            alertgroup: networking
+            namespace: victoriametrics
             job: "cilium-envoy"
           annotations:
             summary: "Gateway cannot connect to its upstream {{ $labels.envoy_cluster_name }}"

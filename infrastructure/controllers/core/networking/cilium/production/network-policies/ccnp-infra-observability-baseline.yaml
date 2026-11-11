@@ -113,10 +113,11 @@ spec:
               protocol: TCP
 
     # 3b. Host Control-Plane Scrapes (Cilium Agent :9962, Operator :9963,
-    # Kubelet :10250). Promoted 2026-10-06 from CNP cnp-vmagent-scraper so
-    # the CCNP owns all cross-namespace vmagent egress (single owner per
-    # dedup rule); identical lane, same vmagent source identity. Live Cilium
-    # agent/operator VMServiceScrapes depend on these ports.
+    # Envoy :9964, Kubelet :10250). Promoted 2026-10-06 from CNP
+    # cnp-vmagent-scraper so the CCNP owns all cross-namespace vmagent egress
+    # (single owner per dedup rule); identical lane, same vmagent source
+    # identity. Live Cilium agent/operator VMServiceScrapes depend on these
+    # ports.
     - toEntities:
         - host
         - remote-node
@@ -125,6 +126,14 @@ spec:
             - port: "9962"
               protocol: TCP
             - port: "9963"
+              protocol: TCP
+            # 9964 envoy metrics: the cilium-envoy DaemonSet publishes
+            # envoy-metrics:9964 and svc/cilium-envoy fronts it. No scrape
+            # consumed it until 2026-11-11, while cilium-rules.yaml already
+            # referenced envoy_* series — VictoriaMetrics returned zero for
+            # envoy_cluster_upstream_cx_total against a positive control of
+            # eight cilium_agent_* series, so those rules could never fire.
+            - port: "9964"
               protocol: TCP
             # 9965 hubble metrics: the hubble-metrics Service fronts the
             # cilium-agent's host-network port 9965 (live-proven unreachable

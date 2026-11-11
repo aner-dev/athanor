@@ -29,8 +29,8 @@ render + schema, and k3d CNP validation is available if the CNP form is conteste
 ## Tasks
 
 - T1 [x] S1–S4 — Feature doc como commit #1. Route: inline.
-- T2 [ ] S2 — `VMServiceScrape` de `cilium-envoy` (`k8s-app: cilium-envoy`, puerto `envoy-metrics`, path `/metrics`) + entrada en el kustomization. Route: inline (un archivo + una línea).
-- T3 [ ] S2 — CNP: permitir vmagent → `9964` en `production/network-policies/ccnp-infra-observability-baseline.yaml`, que ya documenta puertos excluidos y por qué. Route: inline.
+- T2 [x] S2 — `VMServiceScrape` de `cilium-envoy` (`k8s-app: cilium-envoy`, puerto `envoy-metrics`, path `/metrics`) + entrada en el kustomization. Route: inline (un archivo + una línea).
+- T3 [x] S2 — CNP: permitir vmagent → `9964` en `production/network-policies/ccnp-infra-observability-baseline.yaml`, que ya documenta puertos excluidos y por qué. Route: inline.
 - T4 [ ] S1,S3,S4 — VMRule de los tres contadores upstream con ventana sostenida (sin flappear en el asentamiento EDS de ~60 s), ruteada a ntfy `athanor-system`. Route: delegated writer (archivo de reglas nuevo + elección razonada de umbrales).
 - T5 [ ] S3 — Documentar lo que costó la ausencia: el README de observability declara el scrape, la alerta y la lección de las series vacías. Route: delegated writer (misma unidad que T4).
 - T6 [ ] S1 — Gates (`validate-kustomize`, `validate-kubeconform`, `check-base-integrity`) + PR vía `gt`. Route: inline.
@@ -50,3 +50,5 @@ render + schema, and k3d CNP validation is available if the CNP form is conteste
   `none_healthy` burst exists in the documented post-restart EDS settling window (~60 s), so the rule
   requires a sustained window before paging `athanor-system`; the spike stays visible in the metric
   without waking a human every rollout.
+- L6 (handoff, T2): `odd/cilium-envoy-observability/handoff/t2-t3-scrape-cnp.md` — `VMServiceScrape` `k8s-app: cilium-envoy` / `envoy-metrics` / `/metrics` con keep-list de familias (no las ~700 series), registrada en el kustomization. L2 `PASS 110 | FAIL 0`, L3 `Invalid: 0, Errors: 0`.
+- L7 (handoff, T3): `odd/cilium-envoy-observability/handoff/t2-t3-scrape-cnp.md` — `port: "9964"` agregado al lane 3b del CCNP (`toEntities: host, remote-node`, junto a 9962/9963/9965): un puerto más en un allowlist existente, sin peer class nuevo ni label de namespace.

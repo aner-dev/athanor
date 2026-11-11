@@ -15,6 +15,7 @@ resources:
   - namespace.yaml
   - helm-release.yaml
   - networking
+  - security
 
 labels:
   - includeSelectors: false

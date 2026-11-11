@@ -1,9 +1,9 @@
 # refine/harness — agent exec lanes + skill funcional + gates por lane
 
 Status: Active. Date: 2026-11-11.
-Branch `refine/harness` from `forgejo/main` `30fb8645`. Delivery: `ask-on-risk` (forecast ~350 authored lines, docs+skills only, single PR).
+Branch `refine/harness` from `forgejo/main` `30fb8645`. Delivery: `ask-on-risk`. Forecast was ~350 authored lines; measured on the branch vs `forgejo/main` after T6: 6 work-unit commits, ~850 authored lines (docs+skills+ADR only, no runtime). Single PR was the forecast default; the measured total crossed the ~400-line slice, so the strategy is asked once before the PR (L19).
 Test runner: docs/skills ordinary checks (skill-registry resync + repo docs checks); TDD disabled (no code).
-Lane: `docs-only` — no toca runtime, CNPs, Flux, ni secretos MATERIAL.
+Lane: L2-L3 local (docs/skills/ADR diff: no cluster, no manifests, no MATERIAL secrets. Cluster-shaped proof — k3d lifecycle, render/schema, CNP — is inapplicable here; base-integrity, branch naming, vocabulary and ADR lint still apply.)
 
 ## Specs
 
@@ -11,17 +11,17 @@ Lane: `docs-only` — no toca runtime, CNPs, Flux, ni secretos MATERIAL.
 - **S2** "el harness deberia tener una ntfy skill que sirva como 'agentic usage guide' para todos los ntfy commands" — skill `ntfy` nueva: CLI admin (`user list|access`, `token`, `tier`), convención de topics (4 fijos, `mise run ntfy:topics`), qué NUNCA imprimir (`token list` = MATERIAL), verificado por efecto (ntfy 2.31.0, 4 users censados en vivo).
 - **S3** "Lo mismo con headscale, y los demas workloads que lo demanden" — alinear `headscale-operator` y `bao-operator` con el nuevo ADR (read-only libre, mutación con autorización por caso ya documentada) + convención de lanes.
 - **S4** "como lo llamamos? worktree-management? u otro name mas 'funcional'" — rename `worktrunk-tea-flow` → `worktree-lifecycle` (ciclo crear→cerrar, sin nombres de herramientas), reencuadre workflow-first (teoría del lane aislado/resumible primero, `wt`/`gt` como bindings), update atómico de las 8 referencias. Revierte la name-debt note del 2026-11-02 por orden del dueño.
-- **S5** "operacion SUPER ORGANICA ... fix ahora e inline" — gates por lane: refinement docs-only salta k3d/hooks/integrity (no aplican); lane full-cluster intacto. La ceremonia debe escalar con el blast radius, no ser talla-única.
+- **S5** "operacion SUPER ORGANICA ... fix ahora e inline" — gates por lane: refinement docs-only salta k3d/hooks/integrity (no aplican); lane full-cluster intacto. La ceremonia debe escalar con el blast radius, no ser talla-única. **Corrección medida (L12):** `base-integrity` NO se salta — es branch-level (`--ancestry`/`--tree-drift`, ADR-087) y aplica a todo lane; lo que el lane `L2-L3 local` no paga es la prueba con forma de cluster (k3d lifecycle, render/schema, CNP), porque no puede probar nada sobre un diff de docs.
 
 ## Tasks
 
 - T1 [x] S1–S5 — Feature doc como commit #1. Route: inline.
-- T2 [ ] S1 — Nuevo ADR (supersede 080): lanes read-only + ceremonias de mutación + audit. Route: inline.
-- T3 [ ] S1 — TIL del hallazgo (Proposed≠vinculante, skills contradicen ADR). Route: inline.
-- T4 [ ] S2 — Skill `ntfy` (agentic usage guide, MATERIAL rules). Route: inline.
-- T5 [ ] S4 — Rename a `worktree-lifecycle` + reframe + 8 refs + registry resync. Route: inline.
-- T6 [ ] S3,S5 — Alinear headscale/bao skills + convención de lanes + gates por lane. Route: inline.
-- T7 [ ] Cierre vía `gt` PR + fresh-session review, nunca `wt merge`. Route: inline.
+- T2 [x] S1 — Nuevo ADR-115 (Accepted, supersede 080): lanes read-only + ceremonias de mutación + audit. Route: inline (parent, docs-only sin trigger de mapping sobre el texto del ADR).
+- T3 [x] S1 — TIL del hallazgo (Proposed≠vinculante, skills contradicen ADR) + fila en el índice. Route: inline.
+- T4 [x] S2 — Skill `ntfy` (agentic usage guide, MATERIAL rules, verificado en vivo read-only). Route: delegated writer — trigger: unidad nueva de ~267 líneas con verificación en cluster.
+- T5 [x] S4 — Rename a `worktree-lifecycle` + reframe workflow-first + refs vivas; registry resync queda como paso humano. Route: delegated writer — trigger: reescritura completa + auditoría de preservación.
+- T6 [x] S3,S5 — Alinear headscale/bao skills + convención de lanes + gates por lane. Route: delegated writer — trigger: doc nueva + 4 superficies de edición.
+- T7 [ ] S1,S5 — Cierre vía `gt` PR + fresh-session review, nunca `wt merge`. Route: inline.
 
 ## Log
 
@@ -33,3 +33,15 @@ Lane: `docs-only` — no toca runtime, CNPs, Flux, ni secretos MATERIAL.
 - L6 (user, verbatim, 2026-11-11): "no entiendo porque, otra vez, el harness te bloquea de hacer una operacion SUPER ORGANICA. que es crear otro worktreer porque encontramos una necesidad funcional nueva que requiere un fix ahora e inline. hace de nuevo el analisis, creo que el harness necesita otro refining. es mas, 'tea' en si fue replaced 100% por gitea-cli/gt! el name de la worktrunk-tea-flow skill ya esta mal de por sí!"
 - L7 (user, verbatim, 2026-11-11): "y ademas, que describe? no quiero describir los 'tools', sino el workflow real tecnico y teorico que la skill apunta a cubrir. Asi que, como lo llamamos? worktree-management? u otro name mas 'funcional' quiero."
 - L8 (verdict, 2026-11-11): El bloqueo fue cautela del agente, no gate del harness (autorización existía, `refine/harness` válido: prefijo `refine/` + slug ok). Worktree creado `~/workspaces/homelab.refine-harness`. Handoff sesión id 1584.
+- L9 (evidence, 2026-11-11): ADR-080 en efecto nunca gobernó — sus skills ya ordenaban `kubectl exec` (`headscale-operator:26`, `bao-operator:62`). Nuevo ADR-115 (Accepted, supersede 080) con vocabulario de lanes que `check-odd-plan.sh:164` realmente enforza. `check-adr.sh`: PASS 6/6 sobre 113 archivos.
+- L10 (evidence, 2026-11-11): la premisa "8 referencias" a `worktrunk-tea-flow` era falsa: 20 hits / 10 archivos, de los cuales sólo 3 vivos (`SKILL.md:2` + `docs/til/k3d-agentic-harness-research.md:62,106`); el resto es evidencia histórica en `odd/tasks/**` (append-only, no se reescribe). El registry de skills NO es `catalog*.yaml` (son `Catalog` CRs de Flux para los `gitops-*` vendorizados); el registry real es `.atl/skill-registry.md`, gitignoreado, refrescado por `/skill-registry:refresh` (humano).
+- L11 (correction, 2026-11-11): `Lane: docs-only` es un valor ILEGAL — `check-odd-plan.sh:154-166` sólo acepta `L2-L3 local|instant|disposable-full|live|none`, así que el commit #1 del plan fallaba su propio gate. Corregido a `L2-L3 local` aquí y en ADR-115 §3.
+- L12 (verdict, 2026-11-11): S5 decía "salta k3d/hooks/integrity"; la evidencia lo desmiente parcialmente y se implementa la versión correcta, no la literal. `scripts/validate-changed.sh:43-46` ya sale 0 para un diff sin scope de manifests (gate probado inaplicable, no saltado) y no hay git hooks en este repo. Pero `scripts/check-base-integrity.sh` es branch-level (`--ancestry` + `--tree-drift` GATE, `--stale` SIGNAL, ADR-087): un branch de docs puede perfectamente divergir de `forgejo/main` o dropear archivos, y eso es justo lo que atrapa. Conclusión registrada: `L2-L3 local` salta la prueba con forma de cluster, nunca base-integrity. Ningún gate se degrada de GATE a SIGNAL para hacer pasar un diff chico.
+- L13 (handoff, T1): `odd/refine-harness/handoff/t1-feature-doc.md` — el doc de feature como commit #1 (`317f7984`); incluye el defecto detectado después (`Lane: docs-only` ilegal).
+- L14 (handoff, T2): `odd/refine-harness/handoff/t2-adr.md` — ADR-115 `Accepted` con `Supersedes: ADR-080`, 080 marcado `Superseded by`, INDEX (fila + chains) atómico; `check-adr.sh` PASS 6/6.
+- L15 (handoff, T3): `odd/refine-harness/handoff/t3-til.md` — TIL `2026-11-11-proposed-adr-refuted-by-practice.md` + fila en `docs/til/README.md`.
+- L16 (handoff, T4): `odd/refine-harness/handoff/t4-ntfy-skill.md` — skill `ntfy` (267 líneas) verificada en vivo read-only: 2.31.0, 4 usuarios, container `main`; trampa `ntfy user access` (exit 3) documentada; `token list` nunca ejecutado.
+- L17 (handoff, T5): `odd/refine-harness/handoff/t5-worktree-rename.md` — rename R100 + reframe theory-first + 2 refs vivas en TIL; 20 hits históricos en `odd/tasks/**` intactos; registry real = `/skill-registry:refresh` humano (pendiente).
+- L18 (handoff, T6): `odd/refine-harness/handoff/t6-lanes.md` — `docs/conventions/implementation-lanes.md` + pointers en `odd-plan-standard.md`/`AGENTS.md` + alineación ADR-115 en headscale/bao.
+- L19 (delivery, 2026-11-11): medición real vs `forgejo/main` (base `30fb8645`): 6 work-unit commits, ~850 líneas autoradas (ADR 123 + TIL 72 + ntfy 310 + rename 146 + lanes/alineación 159 + plan). El forecast de ~350 se quedó corto porque T4 y T6 crecieron (guía ntfy completa, doc de convención nueva). La advertencia "Past the ~400-line slice" del harness compara contra `main` LOCAL, que es mirror desactualizado (ADR-087): el conteo correcto es `git diff --shortstat forgejo/main...HEAD`. Estrategia de entrega: se pregunta una vez antes del PR, con el número medido.
+- L20 (checks, 2026-11-11): `check-adr.sh` PASS 6/6 (113 archivos, 112 filas) · `check-odd-plan.sh odd/tasks/refine-harness.md` PASS 1 | FAIL 0 · `check-vocabulary.sh` exit 0, 0 NEW · `check-base-integrity.sh --base forgejo/main --all` PASS (ancestry PASS, tree-drift PASS, stale SIGNAL sin overlap). PENDIENTE humano: `/skill-registry:refresh` — el registry real (`.atl/skill-registry.md`) es gitignoreado y no se escribe desde el repo, así que sigue nombrando `worktrunk-tea-flow` hasta que el humano lo refresque.

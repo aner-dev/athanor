@@ -32,4 +32,5 @@ Route: delegated-direct (mapping fired: 4+ files). Evidence budget fired → exp
 ## Log
 
 - L1 — User verbatim 2026-11-11 17:48: shell paste roto por salto línea + /tmp ocupado. Fix: one-liner con `;` + `rm -rf /tmp/flaccheck` previo o reuse, `--path` con arg completo.
+- L3 — Token ack 2026-11-11 (PR track): human acked host-mint request nonce 8fb99cd23ee2 (forgejo_admin, write:repository, ephemeral mint-use-DELETE, no OpenBao record). Mint id=50 OK, pr create refused (needs read:user), revoked clean. Re-ack nonce 149cbefb4a06 (read:user,write:repository, same purpose). Gate gt:check-scopes exit 0 route (a) imposible sin valor sembrado → path (b) dentro del techo.
 - L2 — Scout mapping DONE: tabla sync (arr-music parcial, torrent-plane sí, ADR-116 sí con grieta Opus, mise hueco), diseño skill 6 pasos, comando cargo correcto (no publicado en crates.io, solo git+path).

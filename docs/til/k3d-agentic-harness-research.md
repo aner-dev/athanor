@@ -59,7 +59,7 @@ Determinar la arquitectura y el flujo de trabajo óptimos para usar K3D como ent
 ### A5. Integración con el harness agéntico
 
 - Comandos que un agente debe orquestar: `k3d cluster create|delete`, `flux bootstrap git|check|create source git|create kustomization|reconcile`, `cilium install|status|connectivity test|preflight validate-cnp`, `kubectl` (vía kubeconfig/contexto K3D), `kubectl -n flux-system create secret generic sops-age`.
-- Skills: **no existe** skill dedicada `local-test`/K3D en el ecosistema gentle-shell/Pi actual (catalog: `worktrunk-tea-flow`, `gitops-knowledge`, `gitops-cluster-debug`, `gitops-repo-audit`, etc.). Otras referencias: Kyma `local-kyma` (ARCHIVED), `flux-local-dev` (usa Kind), `soperator local-dev` (usa Kind).
+- Skills: **no existe** skill dedicada `local-test`/K3D en el ecosistema gentle-shell/Pi actual (catalog: `worktree-lifecycle`, `gitops-knowledge`, `gitops-cluster-debug`, `gitops-repo-audit`, etc.). Otras referencias: Kyma `local-kyma` (ARCHIVED), `flux-local-dev` (usa Kind), `soperator local-dev` (usa Kind).
 - ODD: sugerencia de tarea T7 (crear clúster → aplicar → verificar → destruir).
 
 ### A6. Comparación con alternativas
@@ -103,7 +103,7 @@ Determinar la arquitectura y el flujo de trabajo óptimos para usar K3D como ent
 
 ## Próximos pasos sugeridos
 
-1. Crear skill `local-test` (o extender `worktrunk-tea-flow`/`gitops-knowledge`) con el ciclo create→bootstrap→validate→delete.
+1. Crear skill `local-test` (o extender `worktree-lifecycle`/`gitops-knowledge`) con el ciclo create→bootstrap→validate→delete.
 2. Task ODD: T7 — clúster K3D de test, aplicar manifests, validar CNPs, destruir.
 3. Definir rama de test (p. ej. `pr/agentic-k3d`) y flujo de PR a esa rama.
 

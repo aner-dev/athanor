@@ -35,6 +35,40 @@ spec:
         extraSelectorLabels:
           app.kubernetes.io/name: qbittorrent
 
+        initContainers:
+          # D2: kubelet does not create subdirs under a single mount —
+          # without this qBit aborts on missing save path. Reuses the pinned
+          # python image (no new pin, ADR-015). Runs as root to chown to
+          # 568:568; fsGroup 568 keeps ownership on restart.
+          init-data-dirs:
+            image:
+              repository: docker.io/library/python
+              tag: 3.13-alpine
+              digest: sha256:bf12ecc0bea3f171d55145dd02c78b5eeb09f30ee2ac9cc2b4c9e4e8f5e30741
+            command:
+              - sh
+              - -ec
+            args:
+              - |
+                mkdir -p /data/torrents/incomplete /data/torrents/complete /data/media
+                chown -R 568:568 /data/torrents /data/media
+                chmod -R 775 /data/torrents /data/media
+            securityContext:
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              runAsNonRoot: false
+              runAsUser: 0
+              capabilities:
+                add: ["CHOWN", "DAC_OVERRIDE", "FOWNER"]
+                drop: ["ALL"]
+            resources:
+              requests:
+                cpu: 10m
+                memory: 32Mi
+              limits:
+                cpu: 100m
+                memory: 64Mi
+
         containers:
           # -- gluetun: VPN kill-switch (blocking firewall, never disabled) --
           gluetun:
@@ -272,18 +306,17 @@ spec:
           recurring-job-group.longhorn.io/qbittorrent: enabled
         globalMounts:
           - path: /config
-      # /data: the L0 single-filesystem PVC (T2 author-the-PVC path).
-      # subPath per role: incomplete/ (no backup) + complete/ (snapshots)
-      # + media/ (Retain library). Same-FS hardlinks preserved (Q2e).
+      # /data: L0 single-filesystem PVC, single vfsmount (D2 Option A DECIDED
+      # 2026-11-11). One mount at /data with plain subdirs — NOT three
+      # subPath mounts (that shape returns EXDEV on link(2), live-proven
+      # post-#374, defeats Q2e hardlinks for *arr imports). Dir layout:
+      # torrents/incomplete/ (no backup) + torrents/complete/ (snapshots)
+      # + media/ (Retain library). Created by init-data-dirs below (kubelet
+      # only auto-creates dirs for subPath mounts, not for single mount).
       data:
         existingClaim: qbittorrent-data
         globalMounts:
-          - path: /data/torrents/incomplete
-            subPath: incomplete
-          - path: /data/torrents/complete
-            subPath: complete
-          - path: /data/media
-            subPath: media
+          - path: /data
       # PF handoff between gluetun and pf-update (skill: emptyDir with
       # /tmp/gluetun/forwarded_port, never a PV).
       gluetun-tmp:

@@ -30,6 +30,61 @@ Objective: one login covers every homelab UI; arr-wave UIs land SSO-native; brea
 - [x] T7 — Conventions + skills (S7): UI-auth decision recorded (workload-decision-review), SSO operator skill or section, vocabulary terms if coined. Route: inline docs. Checks: rg new terms; skill loads. **Done:** `docs/conventions/ui-authentication.md` (per-route procedure, never-protect table, verification matrix), `docs/guides/README.md` rows, and three `ubiquitous-language.md` entries (`identity-plane`, `protected-route`, `break-glass-revert`). No separate skill created: the procedure is one page and the operator surface is `apps/authelia/README.md`; a skill would restate them. Remaining bit of the original wording — the `workload-decision-review` hook — is folded into T10 below rather than silently dropped.
 - [ ] T8 — Gate evidence per task: L2 render + L3 schema green on every slice; check-base-integrity + check-adr where touched; fresh-session review before each merge (house rule).
 - [ ] T9 — Runtime proof for T2 (S4): apply the two `authelia-*` payload proposals to `secrets/contract.yaml` (owner — harness-blocked for agents), `mise run bao:converge`, then `mise run bao:audit --live`, then the k3d apply: pod boots non-root on the Longhorn RWO volume (`fsGroup: 1000`), SQLite initialises, backup RecurringJob fires. **Also carries the T5 drill** (filter applied → Authelia down → 403 → route-scoped revert → native login works, both timings recorded). **Blocked on owner action + authorized root-token unlock.**
+  **Proposal to unblock it** (owner applies; the payload-contract file is harness-blocked for agents; no value below is real — `<generated>`/`<ceremony>` are placeholders). Append to the contract's payload list:
+
+```yaml
+    - namespace: authelia
+      path: k8s/authelia/authelia
+      responsibility: secrets
+      target:
+        secretName: authelia-secrets
+        keys:
+          session_secret: session_secret
+          storage_encryption_key: storage_encryption_key
+          jwt_secret: jwt_secret
+          oidc_hmac_secret: oidc_hmac_secret
+          oidc_issuer_private_key: oidc_issuer_private_key
+      properties:
+        - name: session_secret
+          generator: random:hex32
+          rotationClass: generated
+          rotationOwner: converge
+        - name: storage_encryption_key
+          generator: random:hex32
+          rotationClass: generated
+          rotationOwner: converge
+        - name: jwt_secret
+          generator: random:hex32
+          rotationClass: generated
+          rotationOwner: converge
+        - name: oidc_hmac_secret
+          generator: random:hex32
+          rotationClass: generated
+          rotationOwner: converge
+        - name: oidc_issuer_private_key
+          generator: human-ceremony
+          rotationClass: external
+          rotationOwner: operator
+      consumers:
+        - apps/authelia/base/helm-release.yaml
+    - namespace: authelia
+      path: k8s/authelia/authelia
+      responsibility: config
+      target:
+        secretName: authelia-config
+        keys:
+          users_database_yml: users_database.yml
+      properties:
+        - name: users_database_yml
+          generator: human-ceremony
+          rotationClass: external
+          rotationOwner: operator
+      consumers:
+        - apps/authelia/base/helm-release.yaml
+```
+
+  Then: `mise run bao:converge` (creates the record + the four generated properties), supply the two ceremony properties by hand (`openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048` for the OIDC signing key — RSA >= 2048 or the release fails at boot; `authelia crypto hash generate argon2` for each user hash), then `mise run bao:audit --live`. Never through git, never through chat.
+
 - [ ] T10 — Deferred by sequencing (S1,S3,S6): T4 pilots (OIDC clients for Grafana + Forgejo, then the first `ExternalAuth` filter on a read-only UI) and T6 rollout can only land after T9 proves the engine answers on a live cluster — ADR-117 §8 puts route protection after the engine, and shipping a filter first would fail closed on every bound UI. Also carries the `workload-decision-review` hook for UI auth (T7 remainder).
 
 ## Log

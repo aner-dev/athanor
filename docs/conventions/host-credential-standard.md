@@ -74,8 +74,10 @@ and they exec the child CLI with the credential in its environment.
 
 ## 4. Authorization boundaries
 
-- **The root token is the human's act, per operation.** The agent asks; it
-  never assumes an authorization carries over to the next operation.
+- **The root token is the human's act, per operation, and the pop-up is the ask.** The
+  agent runs `eval "$(mise run bao:auth)"` directly and the human allows or denies it in
+  KeePassXC; a prose permission question beforehand is redundant, and a dismissed dialog
+  is the denial. The authorization never carries over to the next operation.
 - **`BAO_TOKEN` is transport, not state.** `eval "$(mise run bao:auth)"` in
   the shell that runs the operation, or an inline substitution for a single
   command. The export dies with the process that owns it; it is never written

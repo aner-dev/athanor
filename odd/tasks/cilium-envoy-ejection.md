@@ -25,7 +25,7 @@ Lane: disposable-full (el fault inducido rompe un backend del Gateway y toca red
 - T2 [ ] S7 (ruteo) — capturar notificación real en athanor-system, no curl al topic. Route: delegated (requiere cluster vivo del lane + contracts ntfy).
 - T3 [ ] S7 (calibración) — decidir 0.005 req/s y for:5m con números medidos, registrar antes/después. Route: inline (decisión desde datos de T1-T2).
 - T4 [ ] S8 (clase 1-min) — traer opciones a/b/c con costo de ruido medido para decisión del dueño. Route: inline (pregunta al dueño, no elige el agente).
-- T5 [ ] S8 (dashboard+runbook) — panel tres contadores por cluster + árbol contador->modo->arco en gateway-upstream-triage. Route: delegated (2+ archivos no-triviales: dashboard + skill).
+- T5 [x] S8 (dashboard+runbook) — panel tres contadores por cluster + árbol contador->modo->arco en gateway-upstream-triage. Route: delegated (2+ archivos no-triviales: dashboard + skill).
 - T6 [ ] S8 (cierre) — gates L2-L4, check-odd-plan S6, PR vía gt sin "gt" inicial, reporte con evidencia. Route: inline (cierre del coordinador).
 
 ## Log
@@ -33,3 +33,5 @@ Lane: disposable-full (el fault inducido rompe un backend del Gateway y toca red
 - L1 (user, verbatim, 2026-11-11): "Eso me dio el refine/harness agente, pero el worktree fue removido y estoy algo confuso, usalo de prompt y sigamos para ejecutar todo lo que queda ahi y terminar esto."
 - L2 (decision, 2026-11-11): rama `feat/cilium-envoy-ejection` creada con `wt switch -c feat/cilium-envoy-ejection --base forgejo/main --no-cd` (base `89e99ba2`), autorizada por el dueño en questionnaire (Crear worktree ahora). Lane `disposable-full` por k3d-local-dev Decision Gates (fault toca red/CNP/Flux). Fix retire.sh va dentro del mismo plan (T0) por decisión del dueño. Borrado del remoto `forgejo/refine/harness` autorizado explícitamente (Sí, borrar remoto) con evidencia `- e4ec62fb` patch-equivalente. Principal sucio no se toca (No tocar nada) por decisión del dueño.
 - L3 (evidence, 2026-11-11): T0 done. Handoff odd/cilium-envoy-ejection/handoff/t0-retire-fix.md (T0): retire.sh tag -m verificado con probe bajo tag.gpgsign true + remoto refine/harness borrado (`- [deleted]`).
+- L4 (evidence, 2026-11-11): T1+T2+T3+T4 parcial-bloqueado. Handoff odd/cilium-envoy-ejection/handoff/t1-t2-fault-attempt.md (T1,T2,T3,T4): k3d:up + cilium status verdes, 836 series con ingress-cluster presente, teardown hecho; firing+ntfy NO probados (gateway controller idle: GatewayClass Waiting for controller, causa raíz abierta + receta del próximo experimento); umbrales sin mover (sin datos); T4 opciones a/b/c con costos acotados para decisión del dueño.
+- L5 (evidence, 2026-11-11): T5 done. Handoff odd/cilium-envoy-ejection/handoff/t5-dashboard.md (T5): dashboard uid gateway-envoy-upstream (4 panels, no thresholds), alerts→step pointer in gateway-upstream-triage step 1b, kustomize/kubeconform/kube-linter green.

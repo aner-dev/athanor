@@ -63,6 +63,20 @@ de efecto, de barato a invasivo. No muta nada: todo paso es lectura.
    contadores subiendo por request: un `rq_timeout` en cero la excluye. Y un
    `503` inmediato también puede ser `none_healthy` — no siempre es un drop de
    política, así que esta lectura va antes de atribuir al datapath.
+
+   **Alertas que ya consumen estos contadores**
+   (`infrastructure/controllers/core/networking/cilium/base/observability/alerts-rules/envoy-upstream-rules.yaml`):
+
+   | Alerta | Paso de esta cadena |
+   |---|---|
+   | `CiliumGatewayUpstreamNoneHealthy` | 1b fila `cx_none_healthy` → readiness/EDS (paso 1) |
+   | `CiliumGatewayUpstream5xxRateHigh` | 1b fila `rq_timeout`/`rq_success` → logs del pod destino |
+   | `CiliumGatewayUpstreamConnectFail` | 1b fila `cx_connect_fail` → pasos 3–6 |
+   | `CiliumEnvoyScrapeDown` | ningún paso: es defecto de colección (VMServiceScrape `envoy-metrics` 9964), no datapath |
+
+   Dashboard `gateway-envoy-upstream` (Grafana) sigue los tres contadores por
+   cluster sin bajar al nodo.
+
 2. **Delta de contadores por curl.** Un solo
    `curl -sk -o /dev/null -w '%{http_code} %{time_total}\n' https://<host>/`
    y releer los contadores. Si `cx_connect_fail` sube exactamente con el

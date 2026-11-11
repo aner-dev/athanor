@@ -31,8 +31,8 @@ render + schema, and k3d CNP validation is available if the CNP form is conteste
 - T1 [x] S1–S4 — Feature doc como commit #1. Route: inline.
 - T2 [x] S2 — `VMServiceScrape` de `cilium-envoy` (`k8s-app: cilium-envoy`, puerto `envoy-metrics`, path `/metrics`) + entrada en el kustomization. Route: inline (un archivo + una línea).
 - T3 [x] S2 — CNP: permitir vmagent → `9964` en `production/network-policies/ccnp-infra-observability-baseline.yaml`, que ya documenta puertos excluidos y por qué. Route: inline.
-- T4 [ ] S1,S3,S4 — VMRule de los tres contadores upstream con ventana sostenida (sin flappear en el asentamiento EDS de ~60 s), ruteada a ntfy `athanor-system`. Route: delegated writer (archivo de reglas nuevo + elección razonada de umbrales).
-- T5 [ ] S3 — Documentar lo que costó la ausencia: el README de observability declara el scrape, la alerta y la lección de las series vacías. Route: delegated writer (misma unidad que T4).
+- T4 [x] S1,S3,S4 — VMRule de los tres contadores upstream con ventana sostenida (sin flappear en el asentamiento EDS de ~60 s), ruteada a ntfy `athanor-system`. Route: delegated writer (archivo de reglas nuevo + elección razonada de umbrales).
+- T5 [x] S3 — Documentar lo que costó la ausencia: el README de observability declara el scrape, la alerta y la lección de las series vacías. Route: delegated writer (misma unidad que T4).
 - T6 [ ] S1 — Gates (`validate-kustomize`, `validate-kubeconform`, `check-base-integrity`) + PR vía `gt`. Route: inline.
 
 ## Log
@@ -52,3 +52,7 @@ render + schema, and k3d CNP validation is available if the CNP form is conteste
   without waking a human every rollout.
 - L6 (handoff, T2): `odd/cilium-envoy-observability/handoff/t2-t3-scrape-cnp.md` — `VMServiceScrape` `k8s-app: cilium-envoy` / `envoy-metrics` / `/metrics` con keep-list de familias (no las ~700 series), registrada en el kustomization. L2 `PASS 110 | FAIL 0`, L3 `Invalid: 0, Errors: 0`.
 - L7 (handoff, T3): `odd/cilium-envoy-observability/handoff/t2-t3-scrape-cnp.md` — `port: "9964"` agregado al lane 3b del CCNP (`toEntities: host, remote-node`, junto a 9962/9963/9965): un puerto más en un allowlist existente, sin peer class nuevo ni label de namespace.
+- L8 (handoff, T4): `odd/cilium-envoy-observability/handoff/t4-t5-vmrule.md` — 4 alertas con política de ventana (3m rate vs 5m `for`, para no paginar en el asentamiento EDS de ~60 s), ruteo matched a `athanor-system` por `alertgroup: networking` + `severity: warning` (critical lo desviaría a `athanor-critical` por la ruta 1).
+- L9 (handoff, T5): `odd/cilium-envoy-observability/handoff/t4-t5-vmrule.md` — README con el mapa de scrapes y la lección "una query `envoy_*` vacía es defecto de colección, no salud".
+- L10 (decision, 2026-11-11): cierre del hallazgo del writer sobre `expected-targets.yaml`. `cilium-envoy` agregado con `required: true` (52 jobs requeridos, era 51) + entrada en `unknown-allowlist.yaml` con la verificación viva del binding + `CiliumEnvoyScrapeDown` como cuarta regla. Sin eso, un scrape roto vuelve a ser silencioso: el mismo defecto que este feature existe para arreglar.
+- L11 (checks, 2026-11-11): `check-vmrules` 125 reglas / 0 NEW · `check-scrape-labels` PASS · L2 `PASS 110 | FAIL 0` · L3 `1433 recursos, Valid 1233, Invalid 0, Errors 0` (antes de registrar el archivo era 1425/1225, prueba de que ahora sí entra al bundle).

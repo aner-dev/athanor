@@ -3,6 +3,7 @@ kind: Kustomization
 
 resources:
   - alerts-rules/cilium-rules.yaml
+  - alerts-rules/envoy-upstream-rules.yaml
   - probes/probe-cilium-operator.yaml
   - probes/probe-hubble-ui.yaml
   - probes/probe-hubble-relay.yaml

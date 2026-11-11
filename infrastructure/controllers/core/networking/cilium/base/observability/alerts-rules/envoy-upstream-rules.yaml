@@ -1,0 +1,119 @@
+# cilium/base/observability/alerts-rules/envoy-upstream-rules.yaml
+#
+# The Gateway-Envoy UPSTREAM leg: the counters that named the 2026-11-02 stall
+# (cx_connect_fail 132/142, rq_success 0) and the 2026-11-11 refusal
+# (cx_none_healthy 12 with rq_timeout 0). They are readable only because
+# scrapes/scrape-envoy.yaml collects svc/cilium-envoy port envoy-metrics
+# (9964); until 2026-11-11 nothing scraped it and every envoy_* rule in this
+# repo was dormant by construction (see README.md, "empty is not healthy").
+#
+# THRESHOLD POLICY (deliberate, not compiled-in defaults): a `none_healthy`
+# burst is EXPECTED for ~60 s after `rollout restart ds/cilium` while EDS
+# settles (odd/tasks/gateway-envoy-repair.md L47), so no rule here may fire on
+# a single episode. Every expression uses a rate window (3m) deliberately
+# SHORTER than its pending `for` (5m): a ~60 s burst leaves the window about
+# four minutes after it starts and the pending timer never completes, while a
+# leg that keeps failing past five minutes pages once.
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMRule
+metadata:
+  name: cilium-envoy-upstream-alerts
+  namespace: kube-system
+  labels:
+    athanor.io/environment: "production"
+    athanor.io/criticality: "tier-1"
+    athanor.io/network-zone: "infra"
+    athanor.io/rule: "true"
+spec:
+  groups:
+    - name: cilium.envoy.upstream.rules
+      interval: 30s
+      labels:
+        # Route 2 of alerts-manager-ntfy.yaml: alertgroup networking ->
+        # receiver ntfy-system -> topic athanor-system. Severity stays
+        # `warning` on purpose: route 1 matches `severity = critical` FIRST
+        # and would divert these to athanor-critical.
+        alertgroup: networking
+      rules:
+        # The scrape itself. Without this arm the collection defect that
+        # started all of this is silent again: no `up{job="cilium-envoy"}`
+        # series means no envoy_* series, and a rule that cannot be evaluated
+        # looks exactly like a healthy Gateway. required: true in
+        # tests/observability/expected-targets.yaml makes this rule a contract,
+        # not a courtesy.
+        - alert: CiliumEnvoyScrapeDown
+          expr: up{job="cilium-envoy"} == 0 or absent(up{job="cilium-envoy"})
+          for: 10m
+          labels:
+            severity: warning
+            job: "cilium-envoy"
+          annotations:
+            summary: "cilium-envoy metrics are not being collected"
+            description: "No `up{job=\"cilium-envoy\"}` series means every envoy_* rule in this repo is blind: check the VMServiceScrape selector (k8s-app: cilium-envoy), the 9964 egress lane in ccnp-infra-observability-baseline.yaml 3b, and vmagent's targets page. An empty envoy_* query is a collection defect, never health."
+
+        # Cluster scope: the ORIGINAL_DST ingress listener clusters plus the
+        # per-backend Gateway clusters named
+        # `<ns>/cilium-gateway-<gw>/<svc>_<port>`. Egress/policy clusters are
+        # excluded - they are not on the Gateway path.
+        #
+        # cx_none_healthy counts requests Envoy REFUSED because every endpoint
+        # in the cluster was unhealthy. Threshold is zero: a refusal is never
+        # normal, and the settling-window protection lives in the window/for
+        # pair above rather than in a tolerance.
+        - alert: CiliumGatewayUpstreamNoneHealthy
+          expr: |
+            sum by (envoy_cluster_name) (
+              rate(envoy_cluster_upstream_cx_none_healthy{
+                envoy_cluster_name=~"ingress-cluster(-tls)?|.*/cilium-gateway-.*"
+              }[3m])
+            ) > 0
+          for: 5m
+          labels:
+            severity: warning
+            job: "cilium-envoy"
+          annotations:
+            summary: "Gateway refused requests - no healthy upstream in {{ $labels.envoy_cluster_name }}"
+            description: "For over 5 minutes Envoy answered from the no-healthy-upstream path: connections were refused, not attempted. First check `cilium-dbg envoy admin clusters` for this cluster's health_flags, then the backend EndpointSlice readiness."
+        # Upstream 5xx: the backend answered and the answer was an error.
+        # This is NOT the downstream 5xx arm in cilium-rules.yaml (that one
+        # counts what Envoy returned to the client).
+        #
+        # `> 0.005` req/s sustained ~= 2 failing requests per 5-minute window,
+        # held long enough to total ~4 before paging: one bad probe (0.003)
+        # decays out instead of paging, a backend that keeps erroring does not.
+        - alert: CiliumGatewayUpstream5xxRateHigh
+          expr: |
+            sum by (envoy_cluster_name) (
+              rate(envoy_cluster_upstream_rq_5xx{
+                envoy_cluster_name=~"ingress-cluster(-tls)?|.*/cilium-gateway-.*"
+              }[3m])
+            ) > 0.005
+          for: 5m
+          labels:
+            severity: warning
+            job: "cilium-envoy"
+          annotations:
+            summary: "Gateway upstream returning 5xx for {{ $labels.envoy_cluster_name }}"
+            description: "The backend behind this Gateway cluster is answering 5xx. First read the backend pod's own logs; if its logs are clean, compare cx_connect_fail and upstream_rq_timeout for the same cluster - the leg, not the app, is then the suspect."
+        # cx_connect_fail is the SYN that never completed Envoy -> backend.
+        # The 2026-11-02 TIL records this alert as the one that never existed,
+        # so it is the single most load-bearing rule in this file.
+        #
+        # `> 0.005` req/s for the same reason as the 5xx arm: a pod restart
+        # costs one or two failed connects and decays out of the 3m window,
+        # while a broken upstream leg keeps failing every probe (the incident
+        # measured 132 fails on the forgejo cluster, 142 on ingress-cluster).
+        - alert: CiliumGatewayUpstreamConnectFail
+          expr: |
+            sum by (envoy_cluster_name) (
+              rate(envoy_cluster_upstream_cx_connect_fail{
+                envoy_cluster_name=~"ingress-cluster(-tls)?|.*/cilium-gateway-.*"
+              }[3m])
+            ) > 0.005
+          for: 5m
+          labels:
+            severity: warning
+            job: "cilium-envoy"
+          annotations:
+            summary: "Gateway cannot connect to its upstream {{ $labels.envoy_cluster_name }}"
+            description: "Envoy emits the SYN and the connection never completes. Work the gateway-upstream-triage ladder: the cluster's cx_connect_fail vs connect_timeout in `cilium-dbg envoy admin clusters`, then the conntrack entry for a fresh curl (ProxyRedirect with Tx 0), then the socket owner."

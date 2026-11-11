@@ -54,7 +54,7 @@ else
   if git rev-parse --verify --quiet "refs/tags/${TAG}" >/dev/null; then
     echo "worktree-retire: '${BRANCH}' NOT merged; backup ref ${TAG} already exists — work preserved." >&2
   else
-    git tag "$TAG" "$TIP"
+    git tag -m "backup of '${BRANCH}' at ${TIP} (unmerged work preservation)" "$TAG" "$TIP"
     echo "worktree-retire: '${BRANCH}' NOT merged into ${TARGET}. Created ${TAG} so the work cannot become unreachable." >&2
   fi
 fi

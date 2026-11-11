@@ -20,7 +20,7 @@ Lane: disposable-full (el fault inducido rompe un backend del Gateway y toca red
 
 ## Tasks
 
-- T0 [ ] S1 + S2 + S3 + S4 — fix retire.sh tag -m + borrar remoto huérfano con autorización. Route: inline (1 archivo no-trivial + delete remoto verificado patch-equivalente).
+- T0 [x] S1 + S2 + S3 + S4 — fix retire.sh tag -m + borrar remoto huérfano con autorización. Route: inline (1 archivo no-trivial + delete remoto verificado patch-equivalente).
 - T1 [ ] S6 — fault inducido en disposable-full: pending->firing->vmalert->alertmanager->ntfy con receta exacta. Route: delegated (lane k3d + 3+ áreas: CNP/red/Flux/alertas).
 - T2 [ ] S7 (ruteo) — capturar notificación real en athanor-system, no curl al topic. Route: delegated (requiere cluster vivo del lane + contracts ntfy).
 - T3 [ ] S7 (calibración) — decidir 0.005 req/s y for:5m con números medidos, registrar antes/después. Route: inline (decisión desde datos de T1-T2).
@@ -32,3 +32,4 @@ Lane: disposable-full (el fault inducido rompe un backend del Gateway y toca red
 
 - L1 (user, verbatim, 2026-11-11): "Eso me dio el refine/harness agente, pero el worktree fue removido y estoy algo confuso, usalo de prompt y sigamos para ejecutar todo lo que queda ahi y terminar esto."
 - L2 (decision, 2026-11-11): rama `feat/cilium-envoy-ejection` creada con `wt switch -c feat/cilium-envoy-ejection --base forgejo/main --no-cd` (base `89e99ba2`), autorizada por el dueño en questionnaire (Crear worktree ahora). Lane `disposable-full` por k3d-local-dev Decision Gates (fault toca red/CNP/Flux). Fix retire.sh va dentro del mismo plan (T0) por decisión del dueño. Borrado del remoto `forgejo/refine/harness` autorizado explícitamente (Sí, borrar remoto) con evidencia `- e4ec62fb` patch-equivalente. Principal sucio no se toca (No tocar nada) por decisión del dueño.
+- L3 (evidence, 2026-11-11): T0 done. Handoff odd/cilium-envoy-ejection/handoff/t0-retire-fix.md (T0): retire.sh tag -m verificado con probe bajo tag.gpgsign true + remoto refine/harness borrado (`- [deleted]`).

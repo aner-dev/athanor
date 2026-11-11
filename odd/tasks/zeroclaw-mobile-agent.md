@@ -12,9 +12,9 @@ S6: Phone prerequisites are human lanes: Honor re-enroll on tailnet (last census
 S7: A phone→host intake does not exist (phone is `ro` today; needs a new `wo` publisher user + command topic + host subscriber with registry rows per `ntfy-topics-and-auth.md` convention §4). Termux census/ROI stays pending and out of phase 1.
 
 ## Tasks
-T1: Refresh install via yay + schema 3→4 + retire manual clone. Route: delegated-direct (writer, disjoint: host packages only). Status: pending.
-T2: Provider opencode Go slot + verify model list against live endpoint. Route: inline (config names only). Status: pending.
-T3: Gateway on tailnet + pairing + supervised policy. Route: inline. Status: pending.
+T1: Refresh install via yay + schema 3→4 + retire manual clone. Route: inline (single host pkg; writer trigger does not fire). Status: blocked — 0.8.7-1 built ok in ~/.cache/yay, `sudo` install interactive-blocked; `cron` section malformed confirms migrate pending; retire of ~/zeroclaw (0.1.7) deferred until 0.8.7 live.
+T2: Provider opencode Go slot + verify model list against live endpoint. Route: inline (config names only). Status: in_progress — base `https://opencode.ai/zen/go/v1` + env `OPENCODE_API_KEY` confirmed (usage URL `.../zen/go/v1/usage`, provider family `opencode` w/ alias `opencode-zen`); slot `[providers.models.opencode.*]` + `uri` override pending `zeroclaw config migrate`.
+T3: Gateway on tailnet + pairing + supervised policy. Route: inline. Status: pending (evidence: port 42617, host 127.0.0.1, allow_public_bind=false, pairing required; tailnet Honor offline 8d).
 T4: Command topic + phone `wo` user + host subscriber + registry rows. Route: delegated-direct (writer). Status: pending.
 T5: Phone lanes (re-enroll, Doze, subscribe) verified by effect. Route: inline-human. Status: pending.
 T6: Matrix extension design (deferred; config-only when activated). Route: inline. Status: pending (deferred).
@@ -23,3 +23,4 @@ T6: Matrix extension design (deferred; config-only when activated). Route: inlin
 L1: "necesito un agente en mi celular, la `mobile -> gentle-shell agentic harness integration` seria algo INCREIBLE de setupear. analicemos como podemos hacerlo. mi mente: 'zeroclaw' es the way to go, tiene incluso termux integration (pero esta en beta). lanza scouters y explorá"
 L2: "quiero usar opencode Go de provider"
 L3: "no confio tanto en signal, creo que no lo usare, parece ser no optimo por ahora, matrix esta pending, aunque puedo instalarme element y/o algun matrix integration. es mejor empezar con ntfy + gateway y despues 'extenderlo' a matrix y/o demas es facil relativametne?"
+L4: 2026-11-11 execution evidence — cargo zeroclaw 0.8.5 live, yay zeroclaw-bin 0.8.7-1 built-not-installed (sudo TTY block); config schema_version=3 + cron malformed → migrate required; gateway 42617/127.0.0.1/pairing-on; Honor X6a+ offline 8d; ntfy §4 runbook + both registry tables located (observability-stack.md:137-142, ntfy README:218-224).

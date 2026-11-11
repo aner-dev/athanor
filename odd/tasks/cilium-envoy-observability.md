@@ -1,0 +1,52 @@
+# feat/cilium-envoy-observability — the envoy_* series nobody collects
+
+Status: Active. Date: 2026-11-11.
+Branch `feat/cilium-envoy-observability` from `forgejo/main` `35ff18f0`. Delivery: `ask-on-risk`
+(forecast ~120 authored lines, manifests + docs, single PR).
+Test runner: `scripts/validate-kustomize.sh` (L2) + `scripts/validate-kubeconform.sh` (L3) scoped to
+`infrastructure/controllers/core/networking/cilium`; TDD disabled (no code, declarative manifests).
+Lane: disposable-full (the diff includes a CNP edit, so the lane is the network one; local proof is
+render + schema, and k3d CNP validation is available if the CNP form is contested).
+
+## Specs
+
+- **S1** (user, verbatim, 2026-11-11) "Quiza debemos expandir la obsrebvabilidad de cilium usando
+  cilium-dbg envoy admin metrics + alerts pipeline o algo asi?" — the Envoy upstream counters must
+  become collected metrics with an alert path, not a CLI-only debugging surface.
+- **S2** (measured, 2026-11-11) `svc/cilium-envoy` exists in `kube-system` (selector
+  `k8s-app: cilium-envoy`, `envoy-metrics:9964→9964`); the DaemonSet container declares
+  `envoy-metrics:9964` and `envoy-admin:9901`. Cilium scrapes today are agent (`VMPodScrape`),
+  operator, hubble, hubble-relay — **there is no scrape for cilium-envoy**.
+- **S3** (measured, 2026-11-11) `count(envoy_cluster_upstream_cx_total)` = **0 series** in
+  VictoriaMetrics, with a positive control `count(cilium_agent_api_process_time_seconds_count)` =
+  **8 series** on the same endpoint. Consequence: `alerts-rules/cilium-rules.yaml` L83-L85 reference
+  `envoy_http_downstream_rq_xx`, and the 2026-11-02 TIL documents alerting on
+  `envoy_cluster_upstream_cx_connect_fail` — **those rules cannot fire**.
+- **S4** (user, verbatim, 2026-11-11) "Sí, arrancá el lane ahora en paralelo" — plus the stated
+  caution: turning the scrape on wakes the dormant `envoy_*` rules, so the alert thresholds must be
+  deliberate rather than whatever compiles.
+
+## Tasks
+
+- T1 [x] S1–S4 — Feature doc como commit #1. Route: inline.
+- T2 [ ] S2 — `VMServiceScrape` de `cilium-envoy` (`k8s-app: cilium-envoy`, puerto `envoy-metrics`, path `/metrics`) + entrada en el kustomization. Route: inline (un archivo + una línea).
+- T3 [ ] S2 — CNP: permitir vmagent → `9964` en `production/network-policies/ccnp-infra-observability-baseline.yaml`, que ya documenta puertos excluidos y por qué. Route: inline.
+- T4 [ ] S1,S3,S4 — VMRule de los tres contadores upstream con ventana sostenida (sin flappear en el asentamiento EDS de ~60 s), ruteada a ntfy `athanor-system`. Route: delegated writer (archivo de reglas nuevo + elección razonada de umbrales).
+- T5 [ ] S3 — Documentar lo que costó la ausencia: el README de observability declara el scrape, la alerta y la lección de las series vacías. Route: delegated writer (misma unidad que T4).
+- T6 [ ] S1 — Gates (`validate-kustomize`, `validate-kubeconform`, `check-base-integrity`) + PR vía `gt`. Route: inline.
+
+## Log
+
+- L1 (user, verbatim, 2026-11-11): "Quiza debemos expandir la obsrebvabilidad de cilium usando
+  cilium-dbg envoy admin metrics + alerts pipeline o algo asi?"
+- L2 (user, verbatim, 2026-11-11): "Sí, arrancá el lane ahora en paralelo".
+- L3 (measurement, 2026-11-11): the scrape gap was proven, not inferred — `svc/cilium-envoy` exists
+  with `envoy-metrics:9964`, no `VMServiceScrape` selects it, and VictoriaMetrics returns 0 series for
+  `envoy_cluster_upstream_cx_total` against a positive control of 8 series. Triggering incident: a
+  ~1 min 503 on forgejo where Envoy reported `upstream_cx_none_healthy=12` and nobody was alerted
+  (`docs/research/gateway-envoy-postmortem.md` §2026-11-11).
+- L5 (handoff, T1): `odd/cilium-envoy-observability/handoff/t1-feature-doc.md` — el doc de feature como commit #1, con S1-S4 citando al dueño y las mediciones que prueban el hueco.
+- L4 (decision, 2026-11-11): alert thresholds must be deliberate, not compiled-in defaults. A
+  `none_healthy` burst exists in the documented post-restart EDS settling window (~60 s), so the rule
+  requires a sustained window before paging `athanor-system`; the spike stays visible in the metric
+  without waking a human every rollout.

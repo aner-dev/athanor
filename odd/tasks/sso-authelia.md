@@ -13,6 +13,12 @@ Objective: one login covers every homelab UI; arr-wave UIs land SSO-native; brea
 - S6 (sequencing): "quizas es mejor hacerlo ahora que antes del siguiente 70% workload del arr stack" → SSO pilot merges BEFORE arr UIs; arr UI tasks bind to SSO instead of inventing auth. Lanes may run parallel (disjoint surfaces); merge order is what sequences.
 - S7 (scope): "es mejor empezar un ODD thorough definitivo de su deployment" → ADR + conventions + skills included (T1, T7), no pilot-only shortcut.
 
+## Delivery
+
+- **Strategy: `single-pr`** for this first slice, decided 2026-11-11 (session start). Reason: the engine, its gateway pattern and its two grants are one behaviour — an identity plane with no route and no grant cannot be exercised at all, and the docs (convention + runbook) are the reviewer's map of it. Measured size of the slice: `git diff --shortstat forgejo/main...HEAD` → 22 files, +1142/-2.
+- **Slice 1 (this branch so far):** T1 + T2 + T3 + T5(runbook) + T7(docs). Commits `d6746f13` (ADR-117), `9de16083` (Authelia deployment), `24f74fc9` (gateway pattern), `2f3be792` (docs).
+- **Slice 2 (blocked):** T9 runtime proof + the T5 drill, then T4/T6 route protection as one follow-up — **not** merged before the engine answers on a live cluster, because a filter on an unproven engine fails closed on every bound UI.
+
 ## Tasks
 
 - [x] T1 — ADR auth architecture (S1,S3,S5,S6): engine choice (Authelia vs alternatives), hybrid model, break-glass design, rollout order. Route: delegated scout → coordinator synthesizes. Checks: ADR lifecycle (053/055), INDEX atomic update. **Done:** `docs/adr/117-identity-plane-authelia-hybrid-sso.md` + INDEX row; `scripts/check-adr.sh --base forgejo/main` 7/7 PASS.

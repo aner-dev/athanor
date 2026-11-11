@@ -46,7 +46,9 @@ k3s per worktree, flannel default, no Cilium); CNP/network/Flux-structure →
 `disposable-full` (Cilium + Flux bootstrap from the slice branch, CNP dry-run
 gate); live cluster → `live` (post-merge single-writer only); no manifests at
 all → `none` (with justification). Home of the routing rule:
-`.agents/skills/k3d-local-dev/SKILL.md` Decision Gates (link, never copy).
+`.agents/skills/k3d-local-dev/SKILL.md` Decision Gates (link, never copy). What each
+lane may touch, who executes it, and the gates it must prove:
+`docs/conventions/implementation-lanes.md` (link, never copy).
 
 | Status | Meaning |
 |---|---|
@@ -72,6 +74,7 @@ doctrine as S20).
 | Fact | Home |
 |---|---|
 | Validation layers L1–L6 and the scoped-gate doctrine | `docs/guides/testing-and-validation.md` |
+| Lane taxonomy, gates per lane, and the declaration recipe | `docs/conventions/implementation-lanes.md` |
 | PR body, evidence fields, `Risk:` | `.forgejo/PULL_REQUEST_TEMPLATE.md`, `docs/conventions/pr-standard.md` |
 | RDD/TDD baseline and the risk-class list | ADR-089 |
 | Session handoff and close-out obligation (until the dedicated standard lands; tracked in `odd/tasks/agentic-harness-standard.md` T4) | `odd/TEMPLATE.md` `## Log` rule + `scripts/check-odd-plan.sh` S6 |

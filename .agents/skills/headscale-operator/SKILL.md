@@ -75,6 +75,12 @@ list` prints a `Key/Prefix` column. Both outputs are bearer tokens:
 
 ## Read-only vs mutating
 
+ADR-115 owns the authorization split; this skill names the read-only class. A command
+is read-only because this list names it, not because an agent judged it harmless
+(ADR-115 §2). Mutating grants are per operation, never standing: one authorisation,
+one command, one object, recorded verbatim — no batch approvals, no speculative
+minting (ADR-115 §4).
+
 Agent-runnable any time (read-only): `nodes list|list-routes`, `users
 list`, `policy get|check`, `version`, `configtest`, `--help` of anything.
 

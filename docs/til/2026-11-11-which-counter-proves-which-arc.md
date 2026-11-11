@@ -82,6 +82,13 @@ en un minuto estaba disponible en el pod y no en el plano de observabilidad.
 La ventana se encontró porque un agente tropezó con ella, no porque un alert
 la levantara.
 
+Ese hueco se cerró el mismo día (PR #381) y quedó medido después del merge: el
+scrape y la regla reconciliaron en 15 s, `count(envoy_cluster_upstream_cx_total)`
+pasó de 0 a **25 series** en ~60 s, `up{job="cilium-envoy"}` = **1**, y vmalert
+evalúa el grupo `cilium.envoy.upstream.rules` cada 30 s con 4 reglas en
+`health: ok`. La lección se mantiene al revés: ahora una query `envoy_*` vacía
+significa scrape roto, y hay un `CiliumEnvoyScrapeDown` que lo dice.
+
 ## Qué hacer la próxima vez
 
 1. Ante un `503` de Gateway, leer primero los tres contadores del cluster

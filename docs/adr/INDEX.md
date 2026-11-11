@@ -114,13 +114,14 @@ Start with [README](README.md), then [ADR-053](053-adr-lifecycle-standard.md) + 
 | [048](048-openbao-secrets-path-standardization.md) | Namespace Isolation for KVv2 Paths | Superseded by ADR-088 | Mount-relative path family survives as the canonical spelling; truncated tail — see audit report |
 | [059](059-openbao-dr-divergence-reconciliation.md) | Reconcile OpenBao DR Divergence (033 ↔ 039) | Proposed | Related-only; no supersession |
 | [070](070-trust-manager-bundle-distribution-internal-ca-trust.md) | Trust Manager Bundle Distribution for Internal CA Trust | Proposed | Automates CA distribution to Forgejo Runner via trust-manager Bundle |
-| [080](080-agent-observer-read-only-access.md) | Read-Only Observer Identity for AI Agents | Proposed | Eyes-without-hands RBAC; per-session bound tokens |
+| [080](080-agent-observer-read-only-access.md) | Read-Only Observer Identity for AI Agents | Superseded by ADR-115 | Eyes-without-hands RBAC survives as optional hardening; the blanket `pods/exec` denial is replaced by a named read-only exec class per lane |
 | [100](100-github-mirror-credential-classes.md) | GitHub as Mirror and Portfolio, Credentials by Blast Radius | Proposed | Also GitOps/Flux; C1/C1a/C2/C3 credential classes, material by failure domain |
 | [088](088-secret-payload-contract.md) | Secret Payload Contract | Accepted | Supersedes ADR-018, ADR-048; partially supersedes ADR-035 (split-by-responsibility survives) |
 | [095](095-openbao-adopt-alias-without-rotation.md) | Adopt Alias Without Rotation | Accepted | Amends ADR-088's generator vocabulary with `adopt:<OLD>`; supersedes nothing |
 | [111](111-host-credential-provisioning-under-one-unlock.md) | Host Credential Provisioning Under One Authorized Unlock | Proposed | Agents seed host-plane records and mint scoped Forgejo tokens under one unlocked vault; controls are the manifest ceiling + vault gate + audit line, the ack is a decision record (D2), `contract.yaml` untouched (D6) |
 | [113](113-chart-vehicle-default.md) | Chart Vehicle Default (native vs app-template vs raw) | Proposed | Vendor chart wins; else bjw-s app-template; raw only CronJob/static class; ADR-085 is identity-only |
 | [112](112-scoped-debug-capability.md) | Scoped Agent Debug Capability (Read-Only Doas Wrapper + Ephemeral Debug Pod) | Proposed | Read-only wrapper allowlist + ephemeral pod; scopes k3d-local-dev never-sudo; related 080, 110 |
+| [115](115-agent-exec-lanes.md) | Agent Exec Lanes — Read-Only by Default, Mutation by Ceremony | Accepted | Supersedes ADR-080; read-only exec named per lane, mutation by per-operation ceremony; host plane stays ADR-112 |
 
 ## Observability
 
@@ -180,6 +181,7 @@ Bidirectional per ADR-053 §2 — each old ADR carries `Superseded by`, each new
 | ADR-020 (Metadata Lifecycle Governance) | ADR-058 (Label SSOT Consolidation) | 020 → 058: authority consolidated into ADR-045 (transformer/SSOT) + ADR-036 (`part-of` scope) |
 | ADR-034 (S3 Taxonomy, 2-bucket) | ADR-047 (Bucket Taxonomy Expansion, 4-bucket) | 034 → 047: back-reference added on ADR-034; forward `Supersedes` already on ADR-047 |
 | ADR-077 §5 (`cookie_secret` via SOPS) | ADR-078 (`cookie_secret` via ESO + OpenBao) | 077 §5 → 078: app-secret norm is ESO + OpenBao (5 sibling precedents); SOPS is bootstrap-layer per ADR-032 |
+| ADR-080 (Read-Only Observer Identity) | ADR-115 (Agent Exec Lanes) | 080 → 115: the blanket `pods/exec` denial is refuted by the house skills that already order read-only in-pod CLI reads; replaced by a named read-only class per lane + per-operation mutation ceremony. 080 §1 (no admin kubeconfig in a sandbox) is carried forward unchanged |
 | ADR-040 (Namespace-Prefixed matchLabels) | ADR-081 (Selector Implementation Standard) | 040 → 081: format-only rule subsumed by executable gates (exact/set + whitelist pre-check); lanes stay ADR-061 |
 | ADR-018 (Naming for ExternalSecrets Kinds) | ADR-088 (Secret Payload Contract) | 018 → 088: single-bundle `<app>-secrets` replaced by `<app>-<responsibility>` over a closed vocabulary |
 | ADR-048 (Namespace Isolation for KVv2 Paths) | ADR-088 (Secret Payload Contract) | 048 → 088: the mount-relative `k8s/<ns>/<app>` path family survives as the canonical manifest spelling |

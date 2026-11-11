@@ -33,6 +33,11 @@ spec:
         # receiver ntfy-system -> topic athanor-system. Severity stays
         # `warning` on purpose: route 1 matches `severity = critical` FIRST
         # and would divert these to athanor-critical.
+        # NOTE (2026-11-11, measured): this group-level label arrives on the alert
+        # as `exported_alertgroup` (VM injects `alertgroup: <group-name>`), so it does
+        # NOT route — the firing alert fell to blackhole. Routing depends on the
+        # per-alert `alertgroup: networking` labels on each rule below (alert-level
+        # labels pass through unmangled: `severity`/`job` survived intact).
         alertgroup: networking
       rules:
         # The scrape itself. Without this arm the collection defect that
@@ -46,6 +51,7 @@ spec:
           for: 10m
           labels:
             severity: warning
+            alertgroup: networking
             job: "cilium-envoy"
           annotations:
             summary: "cilium-envoy metrics are not being collected"
@@ -70,6 +76,7 @@ spec:
           for: 5m
           labels:
             severity: warning
+            alertgroup: networking
             job: "cilium-envoy"
           annotations:
             summary: "Gateway refused requests - no healthy upstream in {{ $labels.envoy_cluster_name }}"
@@ -91,6 +98,7 @@ spec:
           for: 5m
           labels:
             severity: warning
+            alertgroup: networking
             job: "cilium-envoy"
           annotations:
             summary: "Gateway upstream returning 5xx for {{ $labels.envoy_cluster_name }}"
@@ -113,6 +121,7 @@ spec:
           for: 5m
           labels:
             severity: warning
+            alertgroup: networking
             job: "cilium-envoy"
           annotations:
             summary: "Gateway cannot connect to its upstream {{ $labels.envoy_cluster_name }}"

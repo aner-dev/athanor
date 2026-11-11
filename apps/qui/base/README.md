@@ -18,8 +18,11 @@ ships Docker images only, no chart, so there is nothing to vendor or mirror).
 The `/data` mount that would actually enable Local Filesystem Access is
 deliberately **not** present yet: it grants qui write/delete reach over the
 media volume, which is a separate authorization. Enabling it is one edit
-(`persistence.data.existingClaim: qbittorrent-data` with the same subPaths
-`apps/qbittorrent/base/helm-release.yaml` uses).
+(`persistence.data.existingClaim: qbittorrent-data` with a **single**
+`globalMounts: [{path: /data}]` — the three-subPath shape returns `EXDEV` on
+`link(2)` and breaks hardlinks, D2 Option A / #389). The `torrents/complete`,
+`torrents/incomplete` and `media` directories already exist under that mount
+(qBit's `init-data-dirs` creates them).
 
 ## Exposure
 

@@ -198,12 +198,14 @@ spec:
         globalMounts:
           - path: /config
       # DEFERRED (documented, not an omission): qBit's `qbittorrent-data` PVC is
-      # NOT mounted here yet. Mounting it at identical paths (/data/torrents/
-      # complete, /data/torrents/incomplete, /data/media) is what enables Local
-      # Filesystem Access, and it grants qui write/delete reach over the media
-      # volume. That is a separate authorization, not implied by this deploy;
-      # it is one edit (persistence.existingClaim: qbittorrent-data with the
-      # same subPaths qbittorrent/base/helm-release.yaml uses) once decided.
+      # NOT mounted here yet. Mounting it at `existingClaim: qbittorrent-data`
+      # with `globalMounts: [{path: /data}]` (SINGLE mount — the three-subPath
+      # shape returns EXDEV on link(2) and defeats the hardlinks *arr imports
+      # rely on; D2 Option A, #389) is what enables Local Filesystem Access,
+      # and it grants qui write/delete reach over the media volume. That is a
+      # separate authorization, not implied by this deploy: one edit once
+      # decided, and the dir layout (torrents/complete, torrents/incomplete,
+      # media) already exists under that mount thanks to qBit's init-data-dirs.
 
     defaultPodOptions:
       automountServiceAccountToken: false # no Kubernetes API access needed

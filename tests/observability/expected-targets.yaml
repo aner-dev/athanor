@@ -205,6 +205,15 @@ jobs:
     tier: controller
     required: true
     notes: "port name must be metrics; the chart names it that way (T3.1)"
+  - job: cilium-envoy
+    target: serviceScrape/kube-system/cilium-envoy-scrape
+    kind: service
+    namespace: kube-system
+    source: infrastructure/controllers/core/networking/cilium/base/observability/scrapes/scrape-envoy.yaml
+    tier: controller
+    required: true
+    notes: "port name must be envoy-metrics; selector is k8s-app, NOT io.cilium/app"
+
   - job: cilium-agent
     target: podScrape/kube-system/cilium-agent
     kind: pod

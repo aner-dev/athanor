@@ -131,6 +131,55 @@ Each entry uses: **Term / Status / Definition / Avoid / Relations / Flagged ambi
 - **Relations:** stored by `media-stack` managers; read by Jellyfin/Navidrome.
 - **Flagged ambiguity:** none.
 
+### torrent-provider — proposed (2026-11-10)
+
+- **Definition:** A source a torrent client stack can obtain releases from over BitTorrent — public, semi-private or private trackers, plus their mirrors. It is the decision unit of `docs/guides/torrent-provider-criteria.md`: a provider is admitted or rejected as a whole, not per domain.
+- **Avoid:** `provider` unqualified, `torrent indexer`, `source` (overloaded), and `tracker` when the umbrella is meant (Usenet indexers are providers of a different protocol, so the umbrella must be protocol-agnostic and explicit).
+- **Relations:** implemented as one or more `indexer` entries; the site itself is a `tracker`; contributes a `domain-surface` and a `seed-obligation`. Upstream check: Prowlarr/Radarr/Sonarr standardise `indexer`, the BT ecosystem standardises `tracker` — no upstream term covers the public/private/Usenet decision unit, so this umbrella is ours.
+- **Flagged ambiguity:** "provider" alone in this repo also names a VPN provider and an LLM provider; always qualify as `torrent-provider`.
+
+### tracker — proposed (2026-11-10)
+
+- **Definition:** The site or community endpoint that indexes torrents and tracks peers (public, semi-private, private). It is the thing you have an account or no account with.
+- **Avoid:** using `tracker` for the Prowlarr configuration object (that is an `indexer`), and `tracker` for an entire source family (that is a `torrent-provider`).
+- **Relations:** one `tracker` may be represented by several `indexer` definitions (e.g. two Kickass clones); several trackers may share one definition file family.
+- **Flagged ambiguity:** "tracker" also appears in issue/incident contexts meaning a work tracker; qualify it there.
+
+### indexer — proposed (2026-11-10)
+
+- **Definition:** The Prowlarr configuration object bound to exactly one `indexer-definition`; the unit the *arr apps query, the unit that carries a priority, and the unit the CNP enumerates for egress. Upstream-standardised term (Prowlarr/Radarr/Sonarr), used here in the upstream sense.
+- **Avoid:** `indexer` meaning the website (that is the `tracker`) and `indexer` meaning the upstream file (that is the `indexer-definition`).
+- **Relations:** instantiated from an `indexer-definition`; belongs to a `torrent-provider`; sync level for downstream apps is `Add and Remove Only`.
+- **Flagged ambiguity:** none when the Prowlarr object is meant; otherwise say tracker or definition.
+
+### indexer-definition — proposed (2026-11-10)
+
+- **Definition:** The upstream file that declares an indexer's links, privacy class and category mappings — a YAML file under `Prowlarr/Indexers/definitions/v11/` or a native C# class under `Prowlarr/src/NzbDrone.Core/Indexers/Definitions/`. It is the **only** sanctioned source of domains for CNP authoring.
+- **Avoid:** inventing or copying domains from a website, a forum or a search result when a definition exists.
+- **Relations:** source of truth for `indexer` identity and for the `domain-surface`; its active field is `links:` (YAML) / `IndexerUrls` (C#), never `legacylinks:`.
+- **Flagged ambiguity:** none.
+
+### coverage-gap — proposed (2026-11-10)
+
+- **Definition:** A named, concrete release or artefact the operator cannot obtain with the currently admitted providers — the admission test for a new `torrent-provider` (gate G4 of the criteria guide). A category ("more music") is not a coverage-gap.
+- **Avoid:** `need`, `interest`, `want` as substitutes for a named artefact.
+- **Relations:** required input to provider admission; recorded in the ODD feature document with the admitted provider that closed it.
+- **Flagged ambiguity:** none.
+
+### domain-surface — proposed (2026-11-10)
+
+- **Definition:** The complete set of active domains a `torrent-provider` contributes to the enumerated egress policy — exactly the `links:` list of its `indexer-definition`, excluding `legacylinks:`. It is both the CNP size and the future-maintenance cost of that provider.
+- **Avoid:** `footprint`, `attack surface` (means something else here), and counting retired mirrors.
+- **Relations:** consumed by the `toFQDNs` egress rule of the app's CNP; a large domain-surface is a scoring penalty in provider admission.
+- **Flagged ambiguity:** none.
+
+### seed-obligation — proposed (2026-11-10)
+
+- **Definition:** The ongoing discipline a `tracker` requires to keep an account in good standing — minimum ratio, hit-and-run window, minimum seed time, freeleech share, bonus points. It is a recurring cost in disk and uptime, and the decisive gate when the node has one line and one shared disk.
+- **Avoid:** `ratio economy`, `ratio` alone (ratio is one component), and `cost` unqualified (money is a separate axis).
+- **Relations:** gate G3 of provider admission; interacts with the shared `/data` PVC budget and with the `torrent-plane` kill-switch means no-membership-without-VPN.
+- **Flagged ambiguity:** "obligation" alone is overloaded with contract obligations; always qualify as `seed-obligation`.
+
 ## Rejected terms
 
 | Term | Reason | Date |

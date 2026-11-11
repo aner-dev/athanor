@@ -1,0 +1,29 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: media
+  labels:
+    # --- 1. Architectural Perimeter (Cilium Namespace Selectors) ---
+    athanor.io/network-zone: "apps"
+    # No athanor.io/metrics-scrape: Prowlarr exposes no /metrics endpoint
+    # (upstream has no metrics controller and no Prometheus surface), so the
+    # namespace must NOT open ccnp-metrics-target-ingress for a target that
+    # does not exist. Absence is declared in README.md instead (family rule in
+    # docs/guides/arr-stack-standards.md L0, headplane precedent).
+    # No athanor.io/gateway label: Prowlarr gets NO HTTPRoute (Tailnet-only /
+    # kubectl port-forward per S6). No athanor.io/s3-client: no S3 lane here.
+    # --- 2. Pod Security Standards Admission (PSS) ---
+    # baseline enforce: this slice runs one stock LinuxServer.io Prowlarr with
+    # no added capabilities, and baseline is the tightest level the LSIO image
+    # class is proven at in this repo (precedent: headplane). restricted is a
+    # later stretch — it needs read-only rootfs + a non-root /run, unproven for
+    # this image without a cluster. warn stays restricted so violations of the
+    # stricter level keep surfacing as warnings.
+    pod-security.kubernetes.io/enforce: "baseline"
+    pod-security.kubernetes.io/enforce-version: "latest"
+    pod-security.kubernetes.io/warn: "restricted"
+    pod-security.kubernetes.io/warn-version: "latest"
+  annotations:
+    # --- 3. Governance Metadata (Non-workload) ---
+    athanor.io/owner: "aner"
+    athanor.io/docs-reference: "odd/tasks/prowlarr.md"

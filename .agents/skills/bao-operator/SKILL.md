@@ -26,7 +26,9 @@ skill disagree, doctrine wins and this skill gets fixed.
   from KeePassXC via `secret-tool` and dies with that shell.
 - **Agent:** `BAO_TOKEN="$(secret-tool lookup Title 'openbao root token')" bao <cmd>`
   — command substitution, never echoed, inside one command — and only when that
-  specific operation was explicitly authorised. Every agent shell call is a fresh
+  specific operation was explicitly authorised. ADR-115 owns the authorization
+  split; this skill names the read-only class and its mutating operations, and a
+  grant is one operation, never standing authority. Every agent shell call is a fresh
   process: an `eval`/`export` never survives to the next call, so inline the
   substitution each time instead of trying to keep a session alive. A
   non-interactive shell also needs the `raw = true` stanza on `bao:auth` in

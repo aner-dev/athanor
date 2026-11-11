@@ -207,6 +207,15 @@ if [ "$path_len" -gt 0 ] && [ "$is_auth_path" -eq 0 ]; then
   fi
 else
   if [ "$path_len" -eq 0 ]; then
+    if [ "${args[0]:-}" = "gt" ]; then
+      # The wrapper IS gt: every argument it receives is already a gt argument.
+      # A leading 'gt' is read as the subcommand path and injects nothing, which
+      # used to surface as a confusing second error from the real CLI.
+      echo "gt-forgejo: drop the leading 'gt' — this wrapper already runs gt, so every" >&2
+      echo "  argument is a gt argument. Use 'mise run gt:agent -- pr create …', never" >&2
+      echo "  'mise run gt:agent -- gt pr create …'." >&2
+      exit 2
+    fi
     echo "gt-forgejo: could not identify a gt subcommand in the arguments (they start" >&2
     echo "  with a flag or name no subcommand), so nothing was injected. Put the" >&2
     echo "  subcommand first, e.g. 'gt-forgejo issue list', or call gt directly." >&2

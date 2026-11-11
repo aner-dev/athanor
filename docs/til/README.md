@@ -106,3 +106,4 @@ One file per surprise. Small, dated, searchable. If it grows into a decision, it
 - 2026-11-02-envoy-metrics-colon-vs-underscore.md
 - 2026-11-07-ci-fetch-via-clusterip-lane-c.md
 - 2026-11-07-east-west-clusterip-gateway-is-north-south-only.md
+- 2026-11-11-proposed-adr-refuted-by-practice.md

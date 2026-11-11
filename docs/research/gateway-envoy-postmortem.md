@@ -127,8 +127,6 @@ client → :443 → TPROXY redirect → Envoy (hostNetwork, mark 0x200/0x800)
 - **Single-writer + explicit orders held throughout** (reads anyone, writes on
   order, merges human) — the incident never metastasized into a config war
   between lanes.
-<<<<<<< HEAD
-=======
 
 ## Follow-up 2026-11-07 — CI ran green without touching the datapath (LANE-C)
 
@@ -139,4 +137,58 @@ account in `odd/tasks/gateway-envoy-repair.md` L43, mechanism TIL in
 `docs/til/2026-11-07-ci-fetch-via-clusterip-lane-c.md`, human-oriented
 version in `docs/research/ci-recovery-lane-c-human-explanation.md`.
 Revert condition for the pins: the Envoy leg above being fixed.
->>>>>>> forgejo/main
+
+## 2026-11-11 — a `none_healthy` recurrence, measured
+
+**Status: MEASURED.** Every value below was observed live, read-only, during
+the incident window; no manifest, scrape, or rule was changed. Symptom:
+`https://forgejo.athanor.local` returned HTTP `503` for ~1 minute around
+12:20Z, while `git push` over `ssh://…:2222` worked in the same minute.
+
+1. **The application never saw the 503.**
+   `kubectl -n forgejo logs deploy/forgejo-forgejo --since=110m --timestamps`
+   → 11393 lines total (the searcher was proven to match before absence was
+   concluded). Inside the 12:18–12:32Z window: `200` responses from the
+   workstation `192.168.100.239` (`gt/0.2.0`; `GET /api/v1/users/forgejo_admin`
+   200 at 12:19:38, `GET /user/events` 200 at 12:25:05) and **zero 5xx lines**.
+   The `503` was minted before the application.
+2. **The counter names the mode.**
+   `kubectl -n kube-system exec cilium-kn7sv -c cilium-agent -- cilium-dbg envoy admin metrics`,
+   cluster `kube-system/cilium-gateway-internal-gateway/forgejo_forgejo-forgejo-http_3000`:
+   `upstream_cx_none_healthy=12`, `upstream_cx_connect_fail=5`,
+   `upstream_rq_timeout=0`, `upstream_cx_total=102`.
+   `none_healthy` climbing means EDS had no healthy host, so no connection was
+   attempted at all; `rq_timeout=0` rules out the pod→VIP hairpin arc of §1
+   (deterministic 5.0 s upstream connect timeout from a pod).
+3. **CLI surface, measured.** `cilium-dbg envoy admin` has exactly these
+   subcommands: `certs`, `clusters`, `config`, `listeners`, `logging`,
+   `metrics`, `serverinfo`. There is no `stats` subcommand —
+   `cilium-dbg envoy admin stats` prints usage.
+4. **Why SSH could not fail with it.** `:2222` is served by a `TCPRoute`
+   (pure eBPF LB; `cilium-envoy` never sees that traffic —
+   `apps/forgejo/base/networking/route-tcp-ssh.yaml`), while `websecure` is an
+   `HTTPRoute` → EDS cluster → upstream socket to
+   `forgejo-forgejo-http:3000`. Two different legs: a passing SSH push says
+   nothing about HTTP health.
+5. **Not the documented post-restart settling window.** That one is ~60 s
+   immediately after `kubectl -n kube-system rollout restart ds/cilium`
+   (`odd/tasks/gateway-envoy-repair.md` L47). The measured cilium start was
+   11:08:02Z, over 70 minutes earlier ⇒ this is a **recurrence of the same
+   `none_healthy` mode**: ~1 min, self-clearing, no restart, no recorded event.
+6. **The `403` seen afterwards is benign.** `service.REQUIRE_SIGNIN_VIEW: true`
+   (`apps/forgejo/base/helm-release.yaml:247`) makes Forgejo reject anonymous
+   API calls; the precedent was measured against the ClusterIP with no gateway
+   in the path (`odd/tasks/renovate-endpoint-clusterip.md:16`), and an
+   authenticated `200` through the same gateway confirms the leg was healthy.
+7. **Collection gap (stated, not fixed — the observability lane owns it).**
+   `infrastructure/controllers/core/networking/cilium/base/observability/scrapes/`
+   covers agent, operator, hubble and hubble-relay only: there is **no** scrape
+   for `cilium-envoy`, while `alerts-rules/cilium-rules.yaml` already
+   references `envoy_*` series (`envoy_http_downstream_rq_xx`, L83–L85). Rules
+   on uncollected series cannot fire, which is why this window was found by an
+   agent tripping over it instead of by an alert.
+
+**Not established by this evidence.** Why readiness flapped in that minute:
+EndpointSlice history is not retained, and the kubelet event aged past the
+~1 h event TTL before it was read. This section records the measured mode and
+its discriminator, not a root cause.

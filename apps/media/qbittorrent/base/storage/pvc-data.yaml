@@ -2,12 +2,23 @@ apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
   name: qbittorrent-data
-  namespace: qbittorrent
+  # Namespace `media` (family migration, L0.5 / ADR-114). The claim NAME is
+  # unchanged so the HelmRelease `persistence.data.existingClaim` keeps
+  # pointing at it. A PVC's namespace is immutable: this object is a NEW
+  # claim in the new namespace, not a rename. The 60Gi PV behind it is
+  # Retain-reclaimed, so the cutover is PV claimRef surgery plus a re-created
+  # claim bound to that PV — human runbook step, recorded in
+  # odd/tasks/qbittorrent-post-vpn.md (no in-manifest data move exists).
+  namespace: media
   labels:
-    # Longhorn group membership, declarative author-the-PVC path (Longhorn
-    # copies PVC labels onto the Volume). Enrolls this claim in the
-    # `qbittorrent` RecurringJob group (never `default` per
-    # longhorn-recurring-jobs.md:68-70). Precedent:
+    # Longhorn group membership. Longhorn copies PVC labels onto the Volume,
+    # so try to enroll this claim in the `qbittorrent` RecurringJob group
+    # (never `default` per longhorn-recurring-jobs.md:68-70). CAVEAT
+    # (live-proven 2026-11-11, pre-migration): the copy does not happen for a
+    # PVC whose label is added after provisioning — the Volume for the
+    # current claim carries only the `default` group and ZERO snapshots exist.
+    # Step 2 of the same convention (imperative label on the Volume CR) is
+    # therefore part of the migration human steps. Precedent:
     # apps/linkding/base/storage/pvc.yaml.
     recurring-job-group.longhorn.io/qbittorrent: enabled
 spec:

@@ -1,11 +1,22 @@
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 
-# Production passthrough: base holds the full shape (namespace + CNP +
-# HelmRelease); no env-only instantiating values in this slice
-# (kustomize-overlays.md: base=shape, production=instance).
+# Production passthrough for the whole `media` family (L0.5): ONE layer-05
+# entry point deploys every workload that shares the namespace, because the
+# namespace, its PSS level (ADR-117) and its Cilium perimeter are family-wide
+# objects. Two single-workload bases, never merged: base/ pins
+# `app.kubernetes.io/name: prowlarr` and qbittorrent/base/ pins
+# `app.kubernetes.io/name: qbittorrent`, which is exactly what each CNP
+# endpointSelector and each Service reads (a shared base would mislabel one
+# of them).
+#
+# base=shape, production=instance (kustomize-overlays.md): no env-only
+# instantiating values in this slice.
 resources:
-  - ../base
-  # Longhorn RecurringJobs live in longhorn-system (own overlay — base's
-  # `namespace: media` pin would rewrite them; pin-escape rule).
+  - ../base # Prowlarr (L2 indexer SSOT)
+  - ../qbittorrent/base # torrent plane: gluetun + qBit + pf-update (L1)
+  # Longhorn RecurringJobs live in longhorn-system (own overlays — the bases'
+  # `namespace: media` pin would rewrite them; pin-escape rule). Groups stay
+  # per-app: `prowlarr`, `qbittorrent` (never `default`).
   - ../base/storage
+  - ../qbittorrent/base/storage

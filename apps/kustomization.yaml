@@ -19,8 +19,10 @@ resources:
   - ./forgejo-runner/production/
   - ./portfolio-site/production/ # T4: first external exposure (digest pinned 2026-10-26)
   - ./personal-site/production/ # P0 personal-site: apex hub adopted 2026-11-01 (DNS live, digest pinned)
-  - ./qbittorrent/production/ # feat/qbittorrent-server: L0/L1 torrent plane adopted post-#360 (gluetun+qBit idle pre-purchase, no HTTPRoute)
-  - ./media/production/ # feat/prowlarr: L2 indexer SSOT in the single media ns (app-template, no HTTPRoute, no /data)
+  # Torrent plane (gluetun+qBit, L1) is NOT listed on its own line any more:
+  # it migrated out of the `qbittorrent` namespace into the family namespace
+  # `media` (L0.5 / ADR-114) and deploys from ./media/production/ below.
+  - ./media/production/ # feat/prowlarr L2 indexer SSOT + L1 torrent plane, single media ns (app-template, no HTTPRoute, no /data for Prowlarr)
 
   # --- NOT ADOPTED (uncomment when ready) ---
   # Passthroughs (uncommenting deploys base content):

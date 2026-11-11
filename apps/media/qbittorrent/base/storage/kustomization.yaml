@@ -6,7 +6,8 @@ kind: Kustomization
 # `longhorn-system` (pin-escape rule in
 # docs/conventions/longhorn-recurring-jobs.md; mold:
 # apps/linkding/base/storage/kustomization.yaml). Wire from
-# apps/qbittorrent/production/kustomization.yaml alongside ../base:
+# apps/media/qbittorrent/production/kustomization.yaml (and that overlay from
+# apps/media/production/kustomization.yaml) alongside ../base:
 #   - ../base/storage
 resources:
   - ./recurring-jobs.yaml

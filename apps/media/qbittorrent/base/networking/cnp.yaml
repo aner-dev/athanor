@@ -1,0 +1,76 @@
+apiVersion: "cilium.io/v2"
+kind: CiliumNetworkPolicy
+metadata:
+  name: qbittorrent-cnp
+  namespace: media
+spec:
+  description: >-
+    Zero-trust isolation for the torrent plane (gluetun + qBit) in the shared
+    media family namespace. Egress only to the world lanes torrents need —
+    trackers/provider APIs over 443/TCP and the WireGuard handshake on
+    51820/UDP. No ingress: qBit WebUI is consumed over Tailnet /
+    kubectl port-forward, never through a Gateway route (S4). DNS is inherited
+    from ccnp-global-dns-egress, and metrics ingress from
+    ccnp-metrics-target-ingress via the namespace scrape label; neither is
+    duplicated here.
+  # Identity: app-template pins app.kubernetes.io/name to the semantic app
+  # name via global.nameOverride (ADR-085 mechanism B on the 5.3.0 pin) and
+  # extraSelectorLabels (mechanism A) on the primary controller, which is what
+  # this endpointSelector, the Service and the blackbox target read. Gate B:
+  # key traced to the Cilium auto-added namespace default
+  # (k8s:io.kubernetes.pod.namespace) + the app label set in this base's
+  # Kustomization (ADR-045). The sibling prowlarr-cnp selects
+  # `app.kubernetes.io/name: prowlarr`, so the two policies never overlap.
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: "qbittorrent"
+  ingress:
+    # NO ingress lanes. qBit WebUI is Tailnet / kubectl port-forward only
+    # (S4), so no Gateway/Envoy lane exists until a slice adds an HTTPRoute.
+    # Family-internal ingress is NOT opened here either: no other pod in
+    # `media` talks to qBit today (Prowlarr does not sync download clients —
+    # L2 boundary; each *arr app configures qBit in its own slice, and that
+    # slice adds the lane with an explicit port). Kubelet probes bypass CNP
+    # evaluation and need no lane. Metrics/blackbox ingress arrives
+    # cluster-wide via ccnp-metrics-target-ingress (the `media` namespace
+    # carries athanor.io/metrics-scrape).
+    []
+  egress:
+    # DNS inherited via CCNP ccnp-global-dns-egress — never duplicated here
+    # (design-cilium-policy hard rule; ADR-081 corollary 5).
+    # 1. Trackers / provider APIs / image-adjacent HTTPS. Pinned port, named
+    #    peer (world). This is the ONLY egress that works pre-VPN-purchase:
+    #    gluetun runs in blocking firewall mode (kill-switch, never disabled
+    #    per torrent-plane skill), so without VPN credentials the pod has no
+    #    internet and this lane stays idle — storage/CNP/wiring is still
+    #    provable without leaking the real IP.
+    - toEntities:
+        - world
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
+    # 2. WireGuard handshake to the VPN provider (default port; providers
+    #    vary — re-verify the exact port against the provider docs immediately
+    #    before buying per S5, and widen this lane then if the provider uses
+    #    something else). Separated from rule 1 so the purchase-time diff is
+    #    one lane, not a rewrite.
+    - toEntities:
+        - world
+      toPorts:
+        - ports:
+            - port: "51820"
+              protocol: UDP
+    # NOTE (deferred, not widened now): torrent peer traffic uses negotiated
+    # ports after the VPN is up. Widening world TCP/UDP to the swarm happens
+    # in the VPN-purchase slice together with FIREWALL_OUTBOUND_SUBNETS, not
+    # here — a wide-open egress on an idle pre-purchase stack would be dead
+    # surface, not defense in depth.
+    #
+    # WHY the world lane stays here and NOT in the prowlarr shape: this is the
+    # only workload in the family whose peer set is genuinely unbounded
+    # (arbitrary peers, trackers, DHT). Prowlarr's rule set is enumerated by
+    # decision (odd/tasks/prowlarr.md F6/S8/T3) and must never copy this
+    # lane. Teardown note: when the VPN purchase slice lands, the tunnel range
+    # must not overlap FIREWALL_OUTBOUND_SUBNETS (gluetun#3013) — that is a
+    # values change, not a policy change.

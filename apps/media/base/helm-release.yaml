@@ -110,9 +110,11 @@ spec:
                 memory: 768Mi
 
     # Stable in-cluster endpoint (Tailnet / kubectl port-forward only — NO
-    # ingress or route keys anywhere in this manifest; S6). No
-    # athanor.io/probe: blackbox label: this namespace opens no metrics
-    # ingress, so a blackbox target would be dead configuration.
+    # ingress or route keys anywhere in this manifest; S6). Still no
+    # athanor.io/probe: blackbox label: Prowlarr has no HTTP health surface
+    # worth probing and no /metrics, so a blackbox target here would be dead
+    # configuration. The namespace-level athanor.io/metrics-scrape label is
+    # carried for the sibling qBit workload's probe, not for this Service.
     service:
       main:
         controller: prowlarr

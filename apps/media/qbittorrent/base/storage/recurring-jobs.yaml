@@ -1,4 +1,4 @@
-# qbittorrent Longhorn protection (single 250Gi `longhorn-media-retain` volume).
+# qbittorrent Longhorn protection (single 60Gi `longhorn-media-retain` volume).
 #
 # Mold: apps/linkding/base/storage/recurring-jobs.yaml + norms in
 # docs/conventions/longhorn-recurring-jobs.md (daily snapshot 0 3 * * * retain
@@ -11,10 +11,10 @@
 # onto the Volume). No post-merge label step.
 #
 # WIRING NOTE: this file is NOT listed in base/storage/kustomization.yaml and
-# must never be pulled through base/ (base carries the `qbittorrent` namespace
-# pin). Wire pin-free from apps/qbittorrent/production/kustomization.yaml as a
-# direct file resource so the jobs keep their source `longhorn-system`
-# (pin-escape rule; same effect as the linkding overlay).
+# must never be pulled through base/ (base carries the `media` namespace
+# pin). Wire pin-free from apps/media/qbittorrent/production/kustomization.yaml
+# as a `../base/storage` resource so the jobs keep their source
+# `longhorn-system` (pin-escape rule; same effect as the linkding overlay).
 #
 # Single-volume tradeoff (honest): one PVC holds incomplete/ + complete/ +
 # media/, so snapshots cover all three prefixes. incomplete/ churn rides along

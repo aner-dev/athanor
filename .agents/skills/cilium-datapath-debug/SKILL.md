@@ -2,7 +2,8 @@
 name: cilium-datapath-debug
 description: >
   Trigger: gateway 503, upstream connect timeout, cx_connect_fail, datapath,
-  fingerprint, ip rule, fwmark, skb, reply lost, kfree_skb, martian source,
+  cx_none_healthy, none_healthy, envoy admin metrics, fingerprint, ip rule,
+  fwmark, skb, reply lost, kfree_skb, martian source,
   in_martian_src, IP_TRANSPARENT, src_valid_mark. Read-only
   live-node diagnosis of Cilium datapath failures: symptom fingerprints, the
   8-rung evidence ladder, and the anti-patterns earned in the 2026-11-04
@@ -52,10 +53,34 @@ roulette spin, not a diagnostic step.
 | Symptom | First rung | Why |
 |---|---|---|
 | Every HTTPS route 503 at exactly 5.0s, `upstream_cx_connect_fail == upstream_cx_total` (+1 per request) | Rung 1 (`ss -tnpe`) | Deterministic Envoy upstream timeout = the proxy's socket never completes, not L3 |
-| 503 immediate (<1s) | Rung 4 (policy drops) | Fast fail = no endpoints, rejected connect, or an explicit deny |
+| 503 immediate (<1s) | Rung 6 **before** rung 4 | Fast fail has two families: an explicit policy deny, OR `upstream_cx_none_healthy` climbing (EDS had no healthy host, so Envoy never attempted a connection). The counter tells them apart in one command; rung 4 alone will find nothing in the second case |
 | `000`/timeout, no HTTP status at all | Rung 0 (VIP without SNI) | Listener may be dead; a 404 in ~ms proves listener + TLS alive and moves diagnosis upstream |
 | `curl` from node host netns to VIP:443 fails, pod reaches it fine | Not this skill's ladder — see the TIL below | Host-netns vs Gateway L7 is a separate neighbourhood with its own history |
 | Reply logged at mangle PREROUTING but never at mangle INPUT, mark differs between the two hooks (`0x35550f01` → `0x80200`), `cilium-dbg monitor` shows zero drops, no TCP error counter moves | Rung 2b, then 5b | Silent martian: `fib_validate_source` resolves the **source** with the skb mark; a `LOCAL`-type result is `-EINVAL` and the skb dies between the hooks, counted only in `rt_cache` |
+
+## `cilium-dbg envoy admin` — what the surface actually is (measured 2026-11-11)
+
+Rung 6 runs through this command, so know its real shape before betting a
+diagnosis on it:
+
+```
+cilium-dbg envoy admin <subcommand>
+  certs  clusters  config  listeners  logging  metrics  serverinfo
+```
+
+- **There is no `stats` subcommand.** `cilium-dbg envoy admin stats` prints
+  usage; the counters live under `metrics`. A triage that "read stats" and got
+  usage output has measured nothing.
+- `metrics` reports the counters per cluster under the short admin names
+  (`upstream_cx_none_healthy`, `upstream_cx_connect_fail`, `rq_timeout`);
+  the same counters scraped into Prometheus carry the sanitized
+  `envoy_cluster_upstream_*` spelling (see
+  `docs/til/2026-11-02-envoy-metrics-colon-vs-underscore.md`). Grep each
+  surface with its own spelling or you will report a counter as absent.
+- Read the three upstream counters together, never one alone: `none_healthy`
+  (no host to connect to), `connect_fail` (connect attempted, not completed),
+  `rq_timeout` (connected, reply late). `rq_timeout = 0` while `none_healthy`
+  climbs excludes the 5.0 s deterministic timeout family by construction.
 
 ## Evidence Ladder (climb in order, cheapest first)
 

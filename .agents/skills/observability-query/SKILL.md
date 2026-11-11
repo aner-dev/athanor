@@ -67,6 +67,42 @@ Return per query: backend, full URL path (base + endpoint), result
 count, sample (≤5 lines/series), and endpoint status
 (`proven-live`/`manifest-only`). No secret material, ever.
 
+## Cilium Envoy upstream counters (ready-to-run MetricsQL)
+
+Three counters discriminate which arc failed behind a Gateway `503` —
+mechanism and the measured incident in
+`docs/til/2026-11-11-which-counter-proves-which-arc.md`:
+
+```promql
+# EDS had no healthy host: no connection was attempted at all
+sum(rate(envoy_cluster_upstream_cx_none_healthy[5m]))
+
+# A connection was attempted and did not complete
+sum(rate(envoy_cluster_upstream_cx_connect_fail[5m]))
+
+# Connected, but the reply missed its deadline
+sum(rate(envoy_cluster_upstream_rq_timeout[5m]))
+```
+
+Reading: `none_healthy` ⇒ discovery/readiness arc (EndpointSlice, pod
+readiness); `connect_fail` ⇒ the Envoy→pod socket; `rq_timeout` ⇒
+request/reply. A flat `rq_timeout` next to a climbing `none_healthy` is
+explicitly NOT the pod→VIP hairpin arc (that one is a deterministic 5.0 s
+timeout). Names here are the **scraped** spelling; the Envoy admin dump prints
+`cx_none_healthy` (see
+`docs/til/2026-11-02-envoy-metrics-colon-vs-underscore.md`).
+
+**These series are NOT scraped in this cluster today, so an empty result is
+the expected outcome — not a health signal.**
+`infrastructure/controllers/core/networking/cilium/base/observability/scrapes/`
+contains `scrape-agent.yaml`, `scrape-operator.yaml`, `scrape-hubble.yaml`,
+`scrape-hubble-relay.yaml` and **no `cilium-envoy` scrape**, while
+`.../alerts-rules/cilium-rules.yaml` already references `envoy_*` series
+(`envoy_http_downstream_rq_xx`, L83–L85). A rule over an uncollected series
+cannot fire. Read an empty result as "the scrape is missing", never as
+"Envoy is healthy"; closing that gap (VMServiceScrape + rule) is the
+observability lane's work, not this query's.
+
 ## References
 
 - `references/endpoints.md` — house endpoints + how to reach them.

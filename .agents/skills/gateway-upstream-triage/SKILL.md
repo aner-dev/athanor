@@ -2,8 +2,9 @@
 name: gateway-upstream-triage
 description: >
   Trigger: gateway 503 global, Envoy upstream stall, pod con SYN_RECV
-  pile-up, CT ProxyRedirect con Tx 0, cx_connect_fail subiendo en
-  ingress-cluster. Triage ordenado de un stall gateway-Envoy→pod: EDS,
+  pile-up, CT ProxyRedirect con Tx 0, cx_connect_fail o cx_none_healthy
+  subiendo en ingress-cluster (503 inmediato sin upstream sano). Triage
+  ordenado de un stall gateway-Envoy→pod: EDS,
   delta de contadores por curl, CT watch con sport fresco, monitor
   filtrado, ss owner, iptables counters, ip route con iif, generaciones
   bpftool. Baselines sanas pendientes de S1-green.
@@ -27,6 +28,9 @@ de efecto, de barato a invasivo. No muta nada: todo paso es lectura.
   pide clave). El agente prepara bloques de una línea, el humano pega.
 - Un curl = una conexión nueva con sport efímero fresco. Ese sport es
   el correlador entre pasos 2–4. Sin sport fresco no hay delta confiable.
+- El contador decide el arco antes que nada: `cx_none_healthy` ⇒ readiness/EDS,
+  `cx_connect_fail` ⇒ socket Envoy→pod, `rq_timeout` ⇒ request/reply. Ver paso
+  1b; es el único paso que puede cerrar un arco sin bajar al nodo.
 - Nunca inferir salud desde `Gateway Programmed=True` ni desde el
   status del objeto CEC: el reflector puede dropear la CEC entera por
   un nombre xDS duplicado sin tocar el status (ver TIL
@@ -39,6 +43,26 @@ de efecto, de barato a invasivo. No muta nada: todo paso es lectura.
    clusters del backend sospechado: `cx_connect_fail` alto con
    `rq_success=0` y `health_flags::healthy` = Envoy cree sano lo que no
    conecta. Anotar los contadores ANTES del probe.
+1b. **El contador nombra el arco (tabla de decisión).** Antes de bajar al
+   datapath, leer los tres contadores del cluster upstream en
+   `cilium-dbg envoy admin metrics` (no existe `envoy admin stats`: los
+   subcomandos son `certs`, `clusters`, `config`, `listeners`, `logging`,
+   `metrics`, `serverinfo`). Medido 2026-11-11 en
+   `...forgejo_forgejo-forgejo-http_3000`: `cx_none_healthy=12`,
+   `cx_connect_fail=5`, `rq_timeout=0`, `cx_total=102` ⇒ no fue timeout,
+   fue ausencia de upstream sano.
+
+   | Firma | Modo | Arco / dueño | Próxima medición |
+   |---|---|---|---|
+   | `cx_none_healthy` sube | EDS sin ningún host sano: **no se intentó conexión** | descubrimiento/readiness (kubelet + EDS, no Envoy) | `kubectl get endpointslice -n <ns>`, readiness del pod, `cilium-dbg envoy admin clusters` (`health_flags`) |
+   | `cx_connect_fail` sube uno por request | se intentó conectar y no cerró el handshake | socket Envoy→pod | pasos 3–6 de esta cadena (`ss -tnp`, CT, monitor, iptables) |
+   | `rq_timeout` sube | conexión establecida, respuesta fuera de deadline | request/reply (app o datapath) | logs de la app del pod destino + delta de `rq_success` |
+   | `rq_timeout = 0` con `none_healthy` subiendo | no hubo timeout **ni intento** | explícitamente **NO** el hairpin pod→VIP | nada: el hairpin queda descartado, no es un candidato débil |
+
+   La firma del hairpin pod→VIP es un timeout **determinista de 5.0 s** con
+   contadores subiendo por request: un `rq_timeout` en cero la excluye. Y un
+   `503` inmediato también puede ser `none_healthy` — no siempre es un drop de
+   política, así que esta lectura va antes de atribuir al datapath.
 2. **Delta de contadores por curl.** Un solo
    `curl -sk -o /dev/null -w '%{http_code} %{time_total}\n' https://<host>/`
    y releer los contadores. Si `cx_connect_fail` sube exactamente con el

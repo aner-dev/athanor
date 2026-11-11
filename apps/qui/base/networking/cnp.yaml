@@ -1,0 +1,48 @@
+apiVersion: "cilium.io/v2"
+kind: CiliumNetworkPolicy
+metadata:
+  name: qui-cnp
+  namespace: qbittorrent
+spec:
+  description: "qui (S9): ingress from the internal gateway only, on 7476; egress to the qBit API in this namespace and to world 443 for tracker icons + peer client logos. DNS inherited via CCNP. Metrics port 9074 stays closed until basic-auth is configured (S9)."
+  # Identity via global.nameOverride (ADR-085 B) + extraSelectorLabels (A):
+  # both carry app.kubernetes.io/name=qui, so this selector matches the pods
+  # and nothing else in the namespace.
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: "qui"
+  ingress:
+    # 1. The internal gateway (Envoy in kube-system) is the only HTTP caller.
+    #    Kubelet probes bypass CNP evaluation, and they are loopback exec
+    #    probes anyway (see helm-release.yaml), so no probe lane is needed.
+    - fromEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: "cilium-envoy"
+            k8s:io.kubernetes.pod.namespace: "kube-system"
+      toPorts:
+        - ports:
+            - port: "7476"
+              protocol: TCP
+  egress:
+    # 1. The qBittorrent Web API (S7: qui talks to qbit DIRECT). Same namespace,
+    #    so the peer is identified by the namespace-prefixed name label
+    #    (ADR-040). The matching allowance on the qbit side lives in
+    #    apps/qbittorrent/base/networking/cnp.yaml.
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: "qbittorrent"
+            app.kubernetes.io/name: "qbittorrent"
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
+    # 2. Runtime downloads: tracker icons and peer-client logos
+    #    (QUI__TRACKER_ICONS_FETCH_ENABLED defaults to true). Without this lane
+    #    the UI silently loses its icons. DNS inherited via CCNP (ADR-081
+    #    corollary 5) — never duplicated here.
+    - toEntities:
+        - world
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP

@@ -21,6 +21,7 @@ resources:
   - ./personal-site/production/ # P0 personal-site: apex hub adopted 2026-11-01 (DNS live, digest pinned)
   - ./qbittorrent/production/ # feat/qbittorrent-server: L0/L1 torrent plane adopted post-#360 (gluetun+qBit idle pre-purchase, no HTTPRoute)
   - ./media/production/ # feat/prowlarr: L2 indexer SSOT in the single media ns (app-template, no HTTPRoute, no /data)
+  - ./qui/production/ # feat/qui: modern qBit UI in the qbittorrent ns (app-template, internal HTTPRoute, Forms auth; *arr still talk to qbit direct)
 
   # --- NOT ADOPTED (uncomment when ready) ---
   # Passthroughs (uncommenting deploys base content):

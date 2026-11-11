@@ -974,6 +974,117 @@ spec:
               ]
             }
 
+        # Gateway-Envoy upstream leg (odd/tasks/cilium-envoy-ejection.md T5, S8).
+        # The three counters that name a stall, one panel each, with the exprs
+        # of alerts-rules/envoy-upstream-rules.yaml copied verbatim (only
+        # whitespace collapsed to one line: matcher, rate window and operator
+        # are the rule's own). Timescale stays 6h so the ~1-minute episode of
+        # 2026-11-11 stays visible; there is no measured baseline yet, so no
+        # panel carries a threshold line.
+        gateway-envoy-upstream:
+          json: |
+            {
+              "title": "Gateway Envoy upstream",
+              "uid": "gateway-envoy-upstream",
+              "tags": ["cilium", "envoy", "gateway", "upstream"],
+              "timezone": "browser",
+              "schemaVersion": 39,
+              "version": 1,
+              "time": {"from": "now-6h", "to": "now"},
+              "templating": {
+                "list": [
+                  {
+                    "name": "datasource",
+                    "type": "datasource",
+                    "query": "prometheus",
+                    "current": {
+                      "selected": true,
+                      "text": "VictoriaMetrics",
+                      "value": "VictoriaMetrics"
+                    }
+                  }
+                ]
+              },
+              "panels": [
+                {
+                  "title": "Refused requests \u2014 no healthy upstream",
+                  "description": "Answers: is the Gateway refusing requests because every endpoint in this cluster is unhealthy? cx_none_healthy counts requests Envoy refused, never connections it attempted. The expression keeps the rule's own '> 0' filter, so an empty panel means no refusal in the window \u2014 read it next to the heartbeat panel, never alone.",
+                  "type": "timeseries",
+                  "datasource": {"type": "prometheus", "uid": "${datasource}"},
+                  "gridPos": {"h": 9, "w": 12, "x": 0, "y": 0},
+                  "targets": [
+                    {
+                      "refId": "A",
+                      "expr": "sum by (envoy_cluster_name) (rate(envoy_cluster_upstream_cx_none_healthy{envoy_cluster_name=~\"ingress-cluster(-tls)?|.*/cilium-gateway-.*\"}[3m])) > 0",
+                      "legendFormat": "{{envoy_cluster_name}}",
+                      "datasource": {"type": "prometheus", "uid": "${datasource}"}
+                    }
+                  ],
+                  "fieldConfig": {
+                    "defaults": {"unit": "reqps"},
+                    "overrides": []
+                  }
+                },
+                {
+                  "title": "Upstream 5xx \u2014 backend answered an error",
+                  "description": "Answers: is the backend behind this Gateway cluster answering 5xx? This is the upstream leg (what the backend returned to Envoy), not the downstream 5xx arm in cilium-rules.yaml.",
+                  "type": "timeseries",
+                  "datasource": {"type": "prometheus", "uid": "${datasource}"},
+                  "gridPos": {"h": 9, "w": 12, "x": 12, "y": 0},
+                  "targets": [
+                    {
+                      "refId": "A",
+                      "expr": "sum by (envoy_cluster_name) (rate(envoy_cluster_upstream_rq_5xx{envoy_cluster_name=~\"ingress-cluster(-tls)?|.*/cilium-gateway-.*\"}[3m])) > 0.005",
+                      "legendFormat": "{{envoy_cluster_name}}",
+                      "datasource": {"type": "prometheus", "uid": "${datasource}"}
+                    }
+                  ],
+                  "fieldConfig": {
+                    "defaults": {"unit": "reqps"},
+                    "overrides": []
+                  }
+                },
+                {
+                  "title": "Upstream connect failures \u2014 SYN never completed",
+                  "description": "Answers: are Envoy's SYNs to the backend never completing? cx_connect_fail is the counter whose absence made the 2026-11-02 stall invisible; when it moves, the ladder is gateway-upstream-triage steps 3-6, not the app.",
+                  "type": "timeseries",
+                  "datasource": {"type": "prometheus", "uid": "${datasource}"},
+                  "gridPos": {"h": 9, "w": 12, "x": 0, "y": 9},
+                  "targets": [
+                    {
+                      "refId": "A",
+                      "expr": "sum by (envoy_cluster_name) (rate(envoy_cluster_upstream_cx_connect_fail{envoy_cluster_name=~\"ingress-cluster(-tls)?|.*/cilium-gateway-.*\"}[3m])) > 0.005",
+                      "legendFormat": "{{envoy_cluster_name}}",
+                      "datasource": {"type": "prometheus", "uid": "${datasource}"}
+                    }
+                  ],
+                  "fieldConfig": {
+                    "defaults": {"unit": "reqps"},
+                    "overrides": []
+                  }
+                },
+                {
+                  "title": "envoy metrics scrape heartbeat",
+                  "description": "Answers: is envoy metrics collection alive? Zero or an empty panel means every envoy_* panel above is blind by construction, not healthy \u2014 the CiliumEnvoyScrapeDown alert pages on this same series after 10m.",
+                  "type": "timeseries",
+                  "datasource": {"type": "prometheus", "uid": "${datasource}"},
+                  "gridPos": {"h": 9, "w": 12, "x": 12, "y": 9},
+                  "targets": [
+                    {
+                      "refId": "A",
+                      "expr": "up{job=\"cilium-envoy\"}",
+                      "legendFormat": "{{instance}}",
+                      "datasource": {"type": "prometheus", "uid": "${datasource}"}
+                    }
+                  ],
+                  "fieldConfig": {
+                    "defaults": {"unit": "short"},
+                    "overrides": []
+                  }
+                }
+              ]
+            }
+
     grafana.ini:
       # Server identity for the internal Gateway route (S6/S7):
       # `domain` is the host Grafana expects (cookie scope, CSRF origin)

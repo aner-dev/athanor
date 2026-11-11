@@ -70,18 +70,79 @@ such field (ADR-117 Context §1). Authelia unreachable ⇒ every attached route
 returns 403. Break-glass is the GitOps revert of one filter on one route
 (T5), never a gateway-scoped switch.
 
-## No route and no CNP yet (T3 owns both)
+## Gateway wiring (T3)
 
-Today this namespace has **no HTTPRoute and no CiliumNetworkPolicy**. That is the
-ADR-117 §8 rollout order — engine live with nothing protected yet — and not an
-oversight:
+`auth.athanor.local` is the portal: every protected route redirects the browser
+here (`?rd=`), and the post-login redirect lands back on the requested route. DNS
+and TLS are inherited, not added — Blocky resolves `*.athanor.local` to the
+internal gateway VIP (`infrastructure/controllers/extended/networking/blocky/base/config.yaml:89`)
+and `athanor-internal-wildcard-tls` already carries the `*.athanor.local` SAN.
 
-- `auth.athanor.local` does not resolve into the cluster yet; the portal is
-  reachable in-cluster as `authelia.authelia:9091` (or by port-forward).
-- The gateway egress lane does **not** allow `9091` today; T3 extends
-  `ccnp-entity-ingress-gateway-envoy` and authors this namespace's CNP.
-- `NetworkPolicy` is left disabled in the chart (`networkPolicy.enabled: false`):
-  policy is the CNP's job here (`design-cilium-policy`), never a chart value.
+Three files make that work, and each answers a different question:
+
+| File | Question it answers |
+|------|--------------------|
+| `base/networking/route-http.yaml` | How the browser reaches the login page (internal gateway, `websecure`, no `ExternalAuth` filter — the login page cannot be behind the login) |
+| `base/networking/cnp.yaml` | Who may talk to this pod: Gateway Envoy only, on `9091`, as `[ingress, world, host]` (cilium#49297 upstream hop, forgejo precedent) |
+| `base/networking/reference-grant.yaml` | Which namespaces may reference this Service from outside: the Gateway itself, plus each namespace whose route carries an `externalAuth` filter |
+
+One cluster-wide policy line accompanies them:
+`ccnp-entity-ingress-gateway-envoy.yaml` gains **`9091`** in its `world` egress
+lane, because the ext-authz hop is a route port and that list is meant to be
+legible per purpose (ADR-117 §9).
+
+### Protecting a route
+
+Add the filter to the rule that serves the UI, and add the route's namespace to
+`reference-grant.yaml`. Nothing else — no per-app auth integration, and the
+application's own login stays configured as the fallback (S2):
+
+```yaml
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      # ADR-117 §4: GEP-1494 ExternalAuth. `protocol: HTTP` + the `http:`
+      # stanza are both mandatory (CEL-validated), and there is no `failOpen`
+      # field anywhere in the CRD: an unreachable Authelia is a 403.
+      filters:
+        - type: ExternalAuth
+          externalAuth:
+            protocol: HTTP
+            backendRef:
+              name: authelia
+              namespace: authelia
+              port: 9091
+            http:
+              # Prefix; the original request path is appended, which is what
+              # Authelia's ExtAuthz implementation expects.
+              path: /api/authz/ext-authz/
+              # `Cookie` is NOT in the always-sent set (Host, Method, Path,
+              # Content-Length, Authorization), so the session cookie must be
+              # named explicitly or every request looks anonymous.
+              allowedHeaders:
+                - "Cookie"
+                - "X-Forwarded-Proto"
+                - "X-Forwarded-Host"
+                - "X-Forwarded-For"
+              allowedResponseHeaders:
+                - "Remote-User"
+                - "Remote-Groups"
+                - "Remote-Name"
+                - "Remote-Email"
+      backendRefs:
+        - name: <app-service>
+          port: <app-port>
+```
+
+Do **not** attach the filter to: `bao.athanor.local` (the break-glass root of
+trust that also feeds this deployment), `ntfy.athanor.local` and
+`registry.athanor.local` (machine clients carrying bearer tokens, never a
+cookie), the L4 lanes (`forgejo` SSH `:2222`, `ntfy-tls` `:9444` — `ExternalAuth`
+is HTTP-only), or the external plane (`*.athanor.fyi`: public sites and the
+headscale API). ADR-117 §7 records why; `access_control` already carries the
+matching `bypass` rules so a mis-attached filter cannot lock out a path.
 
 ## Backup lane
 
@@ -126,6 +187,9 @@ absence is declared here instead of being advertised by a label with no target
 
 ## Follow-ups (NOT this deployment)
 
-Gateway `ExternalAuth` filter template + ReferenceGrant (T3), first protected
-routes and OIDC clients (T4), break-glass drill (T5), remaining UIs (T6),
-Prometheus scrape contract, and a tested restore of the session volume.
+First protected routes and OIDC clients (T4), break-glass drill (T5), remaining
+UIs (T6, each one a filter plus a ReferenceGrant line), Prometheus scrape
+contract, and a tested restore of the session volume.
+
+`NetworkPolicy` is left disabled in the chart (`networkPolicy.enabled: false`):
+policy is the CNP's job here (`design-cilium-policy`), never a chart value.

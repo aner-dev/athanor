@@ -8,6 +8,7 @@ resources:
   - repository-helm.yaml
   - helm-release.yaml
   - external-secret.yaml
+  - networking/
   # NOTE: ./storage/ is deliberately NOT listed here. Those Longhorn
   # RecurringJobs live in longhorn-system, and the namespace pin above would
   # rewrite them into `authelia`, where Longhorn ignores them (pin-escape rule,

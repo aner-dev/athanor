@@ -1,6 +1,6 @@
 # UI Authentication — protecting a route with the identity plane
 
-**Decision:** ADR-118 (Authelia as single identity plane, hybrid OIDC + edge
+**Decision:** ADR-119 (Authelia as single identity plane, hybrid OIDC + edge
 ext-authz). **This file owns the procedure.** It adds no new decision; if they
 disagree, the ADR wins and this file is the defect.
 
@@ -70,7 +70,7 @@ likely cause of a route that authenticates nobody.
 
 ## Related
 
-- ADR-118 (decision, exclusions, rollout order), ADR-050/026 (exposure and
+- ADR-119 (decision, exclusions, rollout order), ADR-050/026 (exposure and
   gateway placement), ADR-061/081 (CNP lanes), ADR-088 (secret payloads).
 - `apps/authelia/README.md` (the engine's operations and filter template),
   `docs/guides/sso-break-glass.md` (what to do when it is down),

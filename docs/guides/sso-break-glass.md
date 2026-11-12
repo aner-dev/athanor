@@ -1,6 +1,6 @@
 # SSO break-glass — getting back in when the identity plane is down
 
-**Read this before you need it.** The identity plane (ADR-118) is fail-closed:
+**Read this before you need it.** The identity plane (ADR-119) is fail-closed:
 if Authelia is unreachable, every route carrying an `ExternalAuth` filter returns
 `403`. That is correct behaviour, and it is also why recovery must not depend on
 the thing that is broken.

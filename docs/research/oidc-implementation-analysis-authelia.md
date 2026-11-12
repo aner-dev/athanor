@@ -1,8 +1,8 @@
 # OIDC implementation analysis — Authelia (single-user + Jellyfin/Roku)
 
 Date: 2026-11-12. Companion to `sso-engines-dev-prod-2026-11.md` and
-ADR-118 (`docs/adr/118-identity-plane-authelia-hybrid-sso.md`).
-Status: decisions recorded; ADR-118 §7 amendment proposed (not yet applied).
+ADR-119 (`docs/adr/119-identity-plane-authelia-hybrid-sso.md`).
+Status: decisions recorded; ADR-119 §7 amendment proposed (not yet applied).
 
 ## Operator constraints (verbatim)
 
@@ -20,7 +20,7 @@ and cannot complete the interactive redirect to `auth.athanor.local` nor
 present the Authelia session cookie. Attaching an `ExternalAuth` filter to the
 Jellyfin route would break login on the TV.
 
-This is the same exclusion class ADR-118 §7 already records for ntfy and
+This is the same exclusion class ADR-119 §7 already records for ntfy and
 registry ("no machine client can complete an interactive redirect").
 Jellyfin-with-Roku belongs in that list. Control stays where it already is:
 Jellyfin native auth (one admin unlock, per-profile PIN/password).
@@ -60,7 +60,7 @@ Why defer for a single-user household:
   login; app knows *who* via claims for Grafana role mapping), not access
   control — there is nobody to map roles for yet.
 - The edge pattern (forward-auth on read-only, currently-unauthenticated UIs)
-  is where the perimeter pays first (ADR-118 §8 order); OIDC binds naturally
+  is where the perimeter pays first (ADR-119 §8 order); OIDC binds naturally
   after the engine answers (T9d), never before.
 - Jellyfin core speaks no OIDC (only a third-party plugin — rejected as an
   identity-plane dependency), so nothing in the deferred set unblocks the
@@ -80,6 +80,6 @@ groups), `claims_policy` only if the app needs group names for role mapping
 ## Sources
 
 - Operator statements above (2026-11-12 session).
-- ADR-118 §§2–3, 7–8; `apps/authelia/base/helm-release.yaml` (`access_control`,
+- ADR-119 §§2–3, 7–8; `apps/authelia/base/helm-release.yaml` (`access_control`,
   `clients: []`); `sso-engines-dev-prod-2026-11.md` §1b (blast-radius context
   for per-client tokens).

@@ -182,9 +182,9 @@ Each entry uses: **Term / Status / Definition / Avoid / Relations / Flagged ambi
 
 ### identity-plane — proposed (2026-11-11)
 
-- **Definition:** The single deployment that answers the authentication question for the internal plane — `/api/authz/ext-authz` for edge enforcement plus the OIDC provider for apps that speak it — governed by one `access_control` policy in git. Today it is Authelia (`apps/authelia/`, ADR-118).
+- **Definition:** The single deployment that answers the authentication question for the internal plane — `/api/authz/ext-authz` for edge enforcement plus the OIDC provider for apps that speak it — governed by one `access_control` policy in git. Today it is Authelia (`apps/authelia/`, ADR-119).
 - **Avoid:** `SSO stack`, `auth proxy` (that is one mechanism, not the plane), `IdP` alone (describes only the OIDC half), and naming a product when the architectural role is meant.
-- **Relations:** fronted by the `portal` host `auth.athanor.local`; enforces `protected-route`s; consumes `secret-payload` material via ESO; the exclusion list in ADR-118 §7 is part of its definition, not an exception to it.
+- **Relations:** fronted by the `portal` host `auth.athanor.local`; enforces `protected-route`s; consumes `secret-payload` material via ESO; the exclusion list in ADR-119 §7 is part of its definition, not an exception to it.
 - **Flagged ambiguity:** "SSO" alone is overloaded — it names the user-visible outcome (one login), not the component. Say `identity-plane` for the component.
 
 ### protected-route — proposed (2026-11-11)

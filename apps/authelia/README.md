@@ -1,7 +1,7 @@
 # Authelia — single identity plane for the homelab
 
 Forward-auth + OIDC provider for every internal UI (`*.athanor.local`).
-Decision record: `docs/adr/118-identity-plane-authelia-hybrid-sso.md`
+Decision record: `docs/adr/119-identity-plane-authelia-hybrid-sso.md`
 (hybrid model: OIDC native where the app speaks it, edge `ExternalAuth` for
 the rest, **one** `access_control` policy behind both).
 ODD plan: `odd/tasks/sso-authelia.md` (T2 = this deployment, T3 = gateway
@@ -16,7 +16,7 @@ wiring, T4 = first protected routes).
   (the session DB is on a `ReadWriteOnce` volume).
 - Listens on **`tcp://0.0.0.0:9091`** (chart value `configMap.server.port`,
   Authelia's documented default), and the `Service` exposes **9091** — the
-  gateway's `ExternalAuth` backend dials that port (ADR-118 §9).
+  gateway's `ExternalAuth` backend dials that port (ADR-119 §9).
 - Two jobs in one process: `/api/authz/ext-authz/` as an `ExtAuthz`
   implementation (`configMap.server.endpoints.authz.ext-authz`) **and** an
   OpenID Connect 1.0 provider (`configMap.identity_providers.oidc`).
@@ -51,12 +51,12 @@ Consequences worth knowing before an incident:
 `base/helm-release.yaml` → `configMap.access_control`, one ordered list,
 `default_policy: deny`:
 
-1. `bypass` — ADR-118 §7 exclusions: `bao.athanor.local` (break-glass root of
+1. `bypass` — ADR-119 §7 exclusions: `bao.athanor.local` (break-glass root of
    trust, and the store that feeds Authelia's own secrets — gating it would make
    recovery circular), `ntfy.athanor.local` and `registry.athanor.local`
    (machine clients with bearer tokens, never a cookie).
 2. `bypass` — the external plane (`athanor.fyi`, `*.athanor.fyi`): public sites
-   and the headscale API, out of scope by ADR-118 §3.
+   and the headscale API, out of scope by ADR-119 §3.
 3. `one_factor` — `athanor.local` and `*.athanor.local`: the single verification
    step the ODD asks for (S1).
 
@@ -66,7 +66,7 @@ exists. **No `clients` are defined yet** — T4 binds Grafana and Forgejo, one
 OIDC client each.
 
 There is deliberately no `failOpen` anywhere: Cilium's `ExternalAuth` CRD has no
-such field (ADR-118 Context §1). Authelia unreachable ⇒ every attached route
+such field (ADR-119 Context §1). Authelia unreachable ⇒ every attached route
 returns 403. Break-glass is the GitOps revert of one filter on one route
 (T5), never a gateway-scoped switch.
 
@@ -89,7 +89,7 @@ Three files make that work, and each answers a different question:
 One cluster-wide policy line accompanies them:
 `ccnp-entity-ingress-gateway-envoy.yaml` gains **`9091`** in its `world` egress
 lane, because the ext-authz hop is a route port and that list is meant to be
-legible per purpose (ADR-118 §9).
+legible per purpose (ADR-119 §9).
 
 ### Protecting a route
 
@@ -103,7 +103,7 @@ application's own login stays configured as the fallback (S2):
         - path:
             type: PathPrefix
             value: /
-      # ADR-118 §4: GEP-1494 ExternalAuth. `protocol: HTTP` + the `http:`
+      # ADR-119 §4: GEP-1494 ExternalAuth. `protocol: HTTP` + the `http:`
       # stanza are both mandatory (CEL-validated), and there is no `failOpen`
       # field anywhere in the CRD: an unreachable Authelia is a 403.
       filters:
@@ -141,7 +141,7 @@ trust that also feeds this deployment), `ntfy.athanor.local` and
 `registry.athanor.local` (machine clients carrying bearer tokens, never a
 cookie), the L4 lanes (`forgejo` SSH `:2222`, `ntfy-tls` `:9444` — `ExternalAuth`
 is HTTP-only), or the external plane (`*.athanor.fyi`: public sites and the
-headscale API). ADR-118 §7 records why; `access_control` already carries the
+headscale API). ADR-119 §7 records why; `access_control` already carries the
 matching `bypass` rules so a mis-attached filter cannot lock out a path.
 
 ## Backup lane

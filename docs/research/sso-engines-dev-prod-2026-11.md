@@ -5,7 +5,7 @@ Question: should `feat/sso-authelia` be wiped for Kanidm + oauth2-proxy?
 Short answer: **no** — see §5. This doc validates a DeepSeek-side analysis
 point by point (§1), then ranks the four engines by real-world usage (§2–§4).
 
-Related: `docs/adr/118-identity-plane-authelia-hybrid-sso.md` (decision),
+Related: `docs/adr/119-identity-plane-authelia-hybrid-sso.md` (decision),
 `odd/tasks/sso-authelia.md` (slice state), `docs/conventions/ui-authentication.md`.
 
 ## 1. DeepSeek claim check vs. this worktree
@@ -21,7 +21,7 @@ directory, it does not *serve* LDAP/RADIUS/PAM itself.
 
 Verdict for this repo: correct fact, wrong fight. S1 asks for "one
 verification step opens every UI" on `*.athanor.local`, not for Unix/PAM/RADIUS.
-ADR-118 already priced this: Kanidm's IdM richness buys nothing for the
+ADR-119 already priced this: Kanidm's IdM richness buys nothing for the
 arr-wave UIs, while its missing edge half costs a whole second component.
 
 ### 1b. "oauth2-proxy token architecture has a smaller blast radius than Authelia's root-domain cookie" — ATTRIBUTED, with the maintainer's own words
@@ -39,7 +39,7 @@ Two corrections to the DeepSeek wording:
 
 - The cookie critique applies to Authelia's *forward-auth session* design, not
   to its OIDC half: OIDC-native apps (Grafana, Forgejo in our S3) get
-  per-client tokens either way. ADR-118 §6 accepts the 403-everywhere failure
+  per-client tokens either way. ADR-119 §6 accepts the 403-everywhere failure
   mode explicitly; the mitigation is route-scoped GitOps revert (break-glass),
   not a smaller blast radius.
 - `oauth2-proxy` **does** support forward-auth mode (nginx `auth_request`,
@@ -64,8 +64,8 @@ cookie secret, per-resource OAuth2 client + scope mapping). Community middleware
 
 For this repo the cost is concrete, not abstract: the proven pattern is Cilium
 1.20.4 `ExternalAuth` HTTPRoute filter → Authelia `ExtAuthz`
-(`helm-release.yaml:130-138`, ADR-118 §4). oauth2-proxy "is not an `ExtAuthz`
-implementation either" (ADR-118 Considered Options) — swapping engines means
+(`helm-release.yaml:130-138`, ADR-119 §4). oauth2-proxy "is not an `ExtAuthz`
+implementation either" (ADR-119 Considered Options) — swapping engines means
 re-proving a different hop on a Cilium feature that merged 2026-05-21 and is
 unproven until the k3d 200/302/401/403 matrix runs (T9d).
 
@@ -119,7 +119,7 @@ is "replace OpenLDAP/FreeIPA", not "replace the edge gate".
 
 ## 3. What the worktree already decided (so this is not re-litigated per app)
 
-ADR-118 picks Authelia 4.39.x (chart `authelia 0.11.22`) as the single identity
+ADR-119 picks Authelia 4.39.x (chart `authelia 0.11.22`) as the single identity
 plane, hybrid by app capability and uniform by policy: OIDC-native where the
 app speaks it (Forgejo, Grafana), `ExternalAuth` filter at the edge everywhere
 else, one `access_control`, `default_policy: deny`, cookie domain
@@ -141,7 +141,7 @@ cluster; the k3d lane honestly cannot prove pod boot/ESO/SQLite).
 ## 4. Cost of wiping the slice for Kanidm + oauth2-proxy
 
 1. Discards landed, audited work: 22 files (+1142/-2 at slice-1 measurement),
-   ADR-118, `apps/authelia/` (14 files), CNP + ReferenceGrants + 9091 lane
+   ADR-119, `apps/authelia/` (14 files), CNP + ReferenceGrants + 9091 lane
    edit, ESO contract entries + six live properties, two conventions + runbook.
 2. Replaces a one-process hybrid with a two-process chain (Kanidm IdP +
    oauth2-proxy gate per host/ingress) that matches neither the Cilium
@@ -163,7 +163,7 @@ cost it names lands directly on the slice's critical path. Keep the Authelia
 hybrid; finish T9d on the live cluster (engine answers → pilots → drill), then
 bind arr UIs at creation.
 
-Revisit trigger (already in ADR-118): if the edge half is ever declared
+Revisit trigger (already in ADR-119): if the edge half is ever declared
 unnecessary — every protected UI speaks OIDC natively and no filter remains —
 re-open the bake-off with Kanidm as the Rust-footprint candidate against
 Authelia's OIDC half. Until then, Kanidm + oauth2-proxy is more moving parts

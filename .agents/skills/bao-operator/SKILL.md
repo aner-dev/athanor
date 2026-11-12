@@ -110,6 +110,41 @@ and restart the consumer, verifying by effect (the runner logs
 The audit does **not** prove consumer-side key coverage — confirm it yourself
 before merging. Details: contract §10/§12; end-to-end: `docs/guides/secret-worked-example.md`.
 
+## Root replacement without quorum (verified 2026-11-12)
+
+`generate-root` and `rotate-keys` verify the same quorum: with a mixed or lost
+share set, both stay blocked and neither can bootstrap the other. If a valid
+root still exists, it can mint its own replacement — no shares needed
+(verified: `bao token create -policy=root -orphan` yields `duration ∞`,
+non-renewable, the exact shape of an init-minted root):
+
+1. Mint to a 0600 file, never to chat, argv, or a terminal render:
+   `bao token create -policy=root -orphan -display-name="<reason>" > <file>`.
+   Prove shape without printing: byte count (26) and `s.` prefix only.
+2. The human stores the value in KeePassXC (main entry + machine DB via
+   `keepassxc-cli edit ... -p`, blind prompt). Never copy shares or tokens
+   line-by-line out of rendered terminal text — extract byte-exact with
+   `secret-tool lookup <title> | sed -n '<N>p' | awk '{print $NF}'` and pipe in.
+3. Verify BEFORE shredding, all without printing values: digest-compare
+   file-vs-entry, then the normal path
+   (`eval "$(mise run bao:auth)"` + `bao token lookup -field=accessor` —
+   never bare `lookup`, it prints the token in `id`), new accessor, no pop-up.
+4. Revoke the old root by accessor only, shred the file, clear scrollback.
+
+A first-submit `1/3` proves nothing alone; only `3/3` validates. Repeated
+third-share failures against one verified pair mean a mixed set, not copy
+error. A failed submit resets displayed progress — `cancel` and fresh `-init`
+(fresh nonce + OTP) rather than continuing a tainted attempt.
+
+## generate-root ceremony (authenticated endpoint, v2.6+)
+
+- `-init` prints nonce + OTP only; it never outputs keys. The OTP decodes at
+  the end; a cancelled or superseded attempt burns its OTP.
+- Progress consumes one recovery key per call. Prefer the TTY prompt over
+  argv (history), or `-` to read the key from stdin for byte-exact piping.
+- `-status` inspects; `-cancel` resets. A mismatch error names no values —
+  report progress numbers only.
+
 ## Pointers
 
 - `docs/guides/secret-management.md` — the WHAT home (which standard a new

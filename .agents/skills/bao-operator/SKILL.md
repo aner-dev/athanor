@@ -37,7 +37,8 @@ skill disagree, doctrine wins and this skill gets fixed.
   order is the keyfile-only machine DB first (`keepassxc-cli show -s`, no D-Bus,
   no per-call access prompt) and `secret-tool lookup` only as the fallback while
   `~/.config/keepassxc/machine.{kdbx,keyx}` are not provisioned — a dialog today
-  means the machine DB is missing, not that the token moved.
+  means the machine DB is missing, not that the token moved. Full command
+  reference (hands-on verified, ADR-015): sysadmin `skills/keepassxc-cli/SKILL.md`.
 - **`~/.vault-token` must NOT exist.** It makes a non-expiring root token ambient
   to every process of that user — an always-on credential with no authorisation
   step.

@@ -15,13 +15,45 @@ spec:
     # atuin.homelab.local is the outlier. Satisfies S1/ADR-105 `.athanor.local`.
     - "vmui.athanor.local"
   rules:
+    # SSO pilot T3: machine clients without a cookie (check-ci-job-cost.sh,
+    # query-professor skill) use /api/v1/query. Gateway API precedence is
+    # longest-prefix-wins, so this rule stays open while / below is filtered.
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /api/v1/query
+      backendRefs:
+        # VMSingle Service created by the operator chart (instance
+        # athanor-metrics-db); :8428 is the vmui/API alias (targetPort 8429).
+        - name: vmsingle-athanor-metrics-db
+          port: 8428
     - matches:
         - path:
             type: PathPrefix
             value: /
+      # Edge ExternalAuth (ADR-119 §4). Unreachable Authelia ⇒ 403.
+      # Break-glass = revert this block.
+      filters:
+        - type: ExternalAuth
+          externalAuth:
+            protocol: HTTP
+            backendRef:
+              name: authelia-authelia
+              namespace: authelia
+              port: 9091
+            http:
+              path: /api/authz/ext-authz/
+              allowedHeaders:
+                - "Cookie"
+                - "X-Forwarded-Proto"
+                - "X-Forwarded-Host"
+                - "X-Forwarded-For"
+              allowedResponseHeaders:
+                - "Remote-User"
+                - "Remote-Groups"
+                - "Remote-Name"
+                - "Remote-Email"
       backendRefs:
-        # VMSingle Service created by the operator chart (instance
-        # athanor-metrics-db); :8428 is the vmui/API alias (targetPort 8429).
         - name: vmsingle-athanor-metrics-db
           port: 8428
 ---

@@ -36,6 +36,9 @@ spec:
             http:
               path: /api/authz/ext-authz/
               allowedHeaders:
+                # `accept` must be visible: without Accept: text/html Authelia
+                # answers 401, never the 302 login redirect (post-#425 proof).
+                - "accept"
                 - "Cookie"
                 - "X-Forwarded-Proto"
                 - "X-Forwarded-Host"

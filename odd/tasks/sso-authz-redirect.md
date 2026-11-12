@@ -11,9 +11,9 @@ Parent track: post-merge proof of PR #425 (filters programmed, anonymous → 407
 
 ## Tasks
 
-- [ ] T1 — helm-release: dropear `HeaderProxyAuthorization` (decidía el 407). Efecto colateral bueno: nueva revisión del HR limpia el Stalled de #421.
-- [ ] T2 — `accept` en `allowedHeaders` de hubble, flux-operator, vmui (sin `Accept: text/html` visible Authelia responde 401, nunca 302).
-- [ ] T3 — Validar L2/L3 + base-integrity; commits; push; PR. Merge humano.
+- [x] T1 — helm-release: dropeado `HeaderProxyAuthorization` (decidía el 407). Efecto colateral bueno: nueva revisión del HR limpia el Stalled de #421.
+- [x] T2 — `accept` en `allowedHeaders` de hubble, flux-operator, vmui (render: 1× cada uno).
+- [x] T3 — L2 PASS 23/0, L3 258 válidas, base-integrity PASS; commits; push; PR. Merge humano.
 - [ ] T4 — Post-merge en sesión fresca: `curl -H "Accept: text/html"` anónimo → 302 + Location; login real (humano, T5).
 
 ## Log

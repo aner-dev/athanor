@@ -105,6 +105,51 @@ and restart the consumer, verifying by effect (the runner logs
 The audit does **not** prove consumer-side key coverage — confirm it yourself
 before merging. Details: contract §10/§12; end-to-end: `docs/guides/secret-worked-example.md`.
 
+## Root replacement without quorum (verified 2026-11-12)
+
+`generate-root` and `rotate-keys` verify the same quorum: with a mixed or lost
+share set, both stay blocked and neither can bootstrap the other. If a valid
+root still exists, it can mint its own replacement directly — no shares
+needed (verified: `bao token create -policy=root -orphan` yields `duration
+∞`, non-renewable, the exact shape of an init-minted root). Order: mint to a
+0600 file (never chat, argv, or terminal render) → human stores the value in
+KeePassXC plus the machine DB → verify the new accessor zero-dialog → revoke
+the old root by accessor → shred the file, clear scrollback and clipboard.
+The `-a Password` selector belongs to the machine-DB lookup lane
+(`keepassxc-cli show -a Password -s`; main's `bao-auth` is secret-tool-only
+until that lane lands) — without it the extraction returns an entry dump and
+everything downstream 403s.
+
+## generate-root ceremony (authenticated endpoint, v2.6+)
+
+- `-init` prints nonce + OTP only; it never outputs keys. The OTP decodes at
+  the end; a cancelled or superseded attempt burns its OTP.
+- Progress consumes one recovery key per call. Prefer the TTY prompt over
+  argv (history survives argv, not keystrokes), or `-` to read the key from
+  stdin for byte-exact piping.
+- `-status` inspects; `-cancel` resets. A mismatch error names no values —
+  report progress numbers only.
+
+## Quorum triage (mixed or lost share set)
+
+- A first-submit `1/3` proves nothing alone (a single share cannot verify
+  against nothing); only `3/3` validates. A failed submit resets displayed
+  progress — `cancel` and fresh `-init` (fresh nonce + OTP) rather than
+  continuing a tainted attempt.
+- Three third-share failures against one verified pair (all byte-exact, no
+  clipboard involved) mean a mixed set, not copy error. Then: complete the
+  ceremony with any verifying triple if one exists, else declare quorum lost
+  and switch to root-mints-root above.
+- Never copy shares line-by-line out of rendered terminal text; extract with
+  `secret-tool lookup <title> | sed -n '<N>p' | awk '{print $NF}'` and pipe in.
+
+## Stale machine DB diagnosis (no values)
+
+Shape check passes (single value, no dump markers) but live lookup 403s →
+the stored value is not a currently valid token → reprovision the entry,
+don't debug the network. `mise run bao:verify` automates exactly this
+(shape gate + live gate, exit 0/1, accessor only).
+
 ## Pointers
 
 - `docs/guides/secret-management.md` — the WHAT home (which standard a new

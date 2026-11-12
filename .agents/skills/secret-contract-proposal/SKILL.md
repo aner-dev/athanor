@@ -87,9 +87,59 @@ mise run contract:ceremony -- --proposal /tmp/x.yaml --ceremony-map /tmp/x.map -
 ```
 
 - One ordered chain, each step gated on the previous exit 0: apply dry-run →
-  apply → ceremony puts → `bao:converge` → `validate` → `bao:audit` → `--live`.
+  apply → ceremony probe + put/patch → `bao:converge` → `validate` → `bao:audit`
+  → `--live`.
+- Step [c] probes `bao kv metadata get` first. A record that does not exist yet
+  is created by `put` of the FIRST staged property and the rest are patched:
+  `kv patch` on KVv2 answers 404 before the path exists (first measured on
+  `feat/sso-authelia`), so a first-time app cannot be patched onto nothing. An
+  existing record stays patch-only. Any other probe failure refuses before a
+  single value is written.
 - `--approved-diff` + digest is the write gate; a proposal edited after the approved diff is refused.
 - The operator stages each `human-ceremony` value in `/tmp`; the map holds
   `KEY:/tmp/path` and the value reaches OpenBao only by stdin redirection
   (`key=- < /tmp/x`). Logs carry path, property and length, never a value;
   `--strict-material` is refused because it contradicts the ceremony it feeds.
+- After a successful insert the script stages that one file itself
+  (`git add -- <contract>`, logged) and never commits; `--no-stage` opts out.
+
+### One map per proposal
+
+A proposal owns exactly one target Secret, so `--ceremony-map` accepts only
+properties declared by THAT proposal. A map naming a second payload is refused
+before anything runs:
+
+```
+ERROR ceremony-map: <path>.<property> is not on the proposal path <proposal path>
+```
+
+Split a multi-Secret onboarding into one proposal, and one map, per target
+Secret.
+
+### Resume after a partial run
+
+`[b]` writes the contract; `[c]` can still fail (a missing `/tmp` file, a `bao`
+error, a dismissed pop-up). Re-running refuses with `duplicate target …`, so
+resume instead: `--resume` re-validates the proposal, proves the live entry is
+byte-identical to the anchored insert `[b]` produced (the same diff, expected
+empty), skips `[b]` and continues at `[c]`.
+
+```sh
+mise run contract:ceremony -- --proposal /tmp/x.yaml --contract secrets/contract.yaml \
+  --ceremony-map /tmp/x.map --resume --approved-diff --proposal-sha256 <digest>
+```
+
+`--dry-run --resume` proves the entry without running anything live. An entry
+that drifted from the anchored insert refuses instead: the lane never adopts
+drift silently.
+
+### What the agent still must not do
+
+The staging above lives in reviewed script code (the harness guard inspects agent
+commands, not the scripts they run). The agent itself never:
+
+- runs `git add`, `git checkout`, `git restore` or any command naming the
+  contract — the lane stages it;
+- names a `/tmp` path in an agent-launched `bao` command, `/tmp/*.pem`
+  included: a value travels only map → stdin redirection, executed by the lane;
+- commits. Staging is enough; the commit follows the normal flow.

@@ -3,108 +3,73 @@ name: secret-contract-proposal
 description: >
   Trigger: secrets/contract.yaml needs a new entry, atuin/velero/backup
   keys missing from contract, bao:converge follow-up, ExternalSecret
-  references a secret with no contract entry. The contract file is
-  blocked for agent reads (read tool) and edits by harness safety, so
-  the agent NEVER writes it directly — instead it delivers a structured
-  proposal block (file, anchor lines, exact YAML, why) the human applies.
-  WHAT lives in docs/conventions/external-secrets-contract.md (ADR-088).
+  references a secret with no contract entry. The contract holds FORMA only
+  (paths, names, generators) yet the harness blocks direct agent writes, so
+  the path is a brokered apply: /tmp proposal -> contract:apply --dry-run ->
+  human approves the diff -> human applies -> converge -> audit. WHAT lives
+  in docs/conventions/external-secrets-contract.md (ADR-088).
 license: Apache-2.0
 ---
 
 # Secret Contract Proposal
 
-Scope: homelab repo only. This skill produces a human-applied edit plan
-for `secrets/contract.yaml` (SecretPayloadContract, ADR-088). The file
-holds shape only (paths, names, generators) — never MATERIAL — but the
-harness blocks agent access, so all changes go through the proposal
-template below. No push/PR/merge without an explicit order.
+Scope: homelab repo only. `secrets/contract.yaml` is the SecretPayloadContract
+(ADR-088): shape only, never material. The harness denies the `read`/`edit`
+tools on it, so the agent never writes, edits, greps or seds that file — the
+broker does the write:
 
-## Why the file is agent-blocked
+```
+agent writes a proposal YAML under /tmp
+  -> mise run contract:apply -- --proposal /tmp/<x>.yaml --dry-run
+  -> human reads the unified diff and approves it
+  -> human runs the same command without --dry-run
+  -> mise run bao:converge            (material; the operator's risk decision)
+  -> bash scripts/validate-secrets-contract.sh && mise run bao:audit
+  -> ESO Ready + the consumer reads the projected Secret
+```
 
-Gentle safety policy denies the `read`/`edit` tools on `secrets/contract.yaml`
-(and live `Secret` data). The project declares the contract FORMA
-(`docs/conventions/external-secrets-contract.md`), but the harness filter
-wins: never attempt to bypass it with `read`, and never `edit`/`write` the
-contract. Inspect structure only via `grep`/`sed` line ranges (names and
-generators, never values — the file contains none).
+Accepting the shape is the developer's risk decision, taken when they approve
+the diff and when converge runs. No push/PR/merge without an explicit order.
 
 ## Procedure
 
-1. **Locate the mold.** `grep -n "secretName: <nearest-app>-backup"` (or the
-   closest same-`responsibility` entry). Read its full stanza via
-   `sed -n '<start>,<end>p'` — typically 15–20 lines covering
-   `namespace`, `path`, `responsibility`, `target.secretName`,
-   `target.keys`, `properties[]`, `consumers[]`, `notes`.
-2. **Check for drift first.** `grep -n "namespace: <app>\|path: k8s/<app>/"`
-   — if the app already has entries, the new payload may extend one
-   instead of opening a section. If the ExternalSecret exists with no
-   contract entry, say so: that is itself drift.
-3. **Pick the generator from the closed vocabulary** (never invent one):
+1. **Write the proposal to /tmp** (never into the repo). Fields: `namespace`;
+   `path: k8s/<ns>/<app>`; `responsibility`; `target.secretName`
+   (`<app>-<responsibility>`) with `target.keys`; `properties[]` carrying
+   `name`, `generator`, `rotationClass`, `rotationOwner`; `consumers[]`;
+   optional `notes`. Shape only: a `value:`/`data:`/`material:` field is
+   refused on arrival. Full file shape: convention §2.
+2. **Pick the generator from the closed vocabulary** (never invent one):
    | Generator | Meaning | rotationClass / rotationOwner |
    |---|---|---|
-   | `external:<VAR>` | Provider-minted outside OpenBao (RustFS, desec, Cloudflare) | `external` / provider name (`rustfs`, `desec`, `cloudflare`) |
-   | `random:b64-32`, `random:hex32` | Generated at converge | per entry |
-   | `preserve` | Live value kept as-is, never generated/rotated | `none` / `none` |
-   | `human-ceremony` | Issued in a logged ceremony | per entry |
-   | `adopt:<old>` | ADR-095 alias copy, server-side, no value handling | `external` / provider |
-   Unsure which applies → `preserve` (non-destructive) + flag the
-   operator to confirm. Bucket-scoped RustFS S3 keys always mirror the
-   `forgejo-backup` mold (`external:<APP>_S3_*`, owner `rustfs`).
-4. **Find the anchor.** Sections are alphabetical by app
-   (`# --- <app> ---` banners). New first-app → insert before the
-   current first section; new last-app → append after the file's final
-   `notes:` line. Report exact line numbers from `grep -n` + `wc -l`.
-5. **Emit the proposal** using the template below — file, anchor (quote
-   2–3 lines above/below), exact YAML, why (consuming manifest path:line,
-   ESO `secretKey` names it must match, ADR-088 rule), and apply steps.
-6. **Apply steps (human):** insert block → `mise run bao:converge`
-   (+ `--adopt-alias old=new` when using `adopt:`) → verify ESO sync
-   (`kubectl get externalsecret -n <ns>`) → verify consumer (CNPG backup,
-   Velero BSL, chart secretRef). Never paste secret values into chat;
-   the proposal carries names only.
-
-## Proposal template (copy, fill, hand to human)
-
-```markdown
-### Contract proposal: <app> / <secretName>
-
-File: `secrets/contract.yaml`
-Anchor: <BEFORE line N `...` / AFTER line M `...`> (action: insert
-before L26 | append after L432 | extend section `<app>` at Lx)
-
-\`\`\`yaml
-    # --- <app> ------------------------------------------------------------
-    - namespace: <ns>
-      path: k8s/<ns>/<record>
-      responsibility: backup
-      target:
-        secretName: <secret>
-        keys:
-          <property>: <SECRET_KEY>
-      properties:
-        - name: <property>
-          generator: <vocabulary value>
-          rotationClass: <class>
-          rotationOwner: <owner>
-      consumers:
-        - <Kind> <name> (<usage>)
-      notes: <origin + rotation procedure>
-\`\`\`
-
-Why: <manifest path:line> references secret `<secret>` keys
-`<SECRET_KEY>` via ExternalSecret `<es-name>` (refs only); contract has
-<no entry for <app> / entry lacks <property>> → ESO sync + converge
-have no declared payload (ADR-088 violation).
-Mold: `<nearest-app>-backup` (contract.yaml:<lines>).
-Generator rationale: <why this generator, or what operator must confirm>.
-Apply: insert → `mise run bao:converge` → verify ESO + consumer.
-Risk: none (names only, no MATERIAL) | item 1 if generator choice
-forces a rotation (adopts/externals need provider-side action first).
-```
+   | `external:<VAR>` | provider-minted outside OpenBao (RustFS, desec, Cloudflare) | `external` / provider name |
+   | `random:b64-32`, `random:hex32` | generated at converge | `generated` / `converge` |
+   | `preserve` | live value kept as-is, never generated/rotated | `none` / `none` |
+   | `human-ceremony` | supplied by the operator, never by the broker | per entry |
+   | `adopt:<OLD>` | ADR-095 alias copy, server-side, no value handling | `external` / provider |
+   Unsure → `preserve` (non-destructive) and flag the operator to confirm.
+   Bucket-scoped RustFS S3 keys mirror the `forgejo-backup` mold
+   (`external:<APP>_S3_*`, owner `rustfs`).
+3. **Dry-run and hand over the diff.** The broker validates the closed
+   vocabulary, the `<app>-<responsibility>` target name, `snake_case`
+   properties, target-key coverage, rotation fields and duplicate targets,
+   then computes the alphabetical `# --- <app> ---` anchor at runtime and
+   prints the unified diff. Show that diff; never try to apply it yourself and
+   never hand-edit the file to "finish" the job.
+4. **Refusals are answers, not obstacles.** A refusal names the exact flag or
+   property and writes nothing. Fix the proposal; do not reach for
+   `--strict-material`, which refuses precisely what the ceremony supplies.
+5. **Apply (human):** approve diff → run without `--dry-run` → `mise run
+   bao:converge` (+ `--adopt-alias OLD=NEW` for `adopt:`) → `mise run
+   bao:audit` → verify ESO sync → verify the consumer. The ceremony supplies
+   `human-ceremony` values on stdin (`bao kv put ... key=-`); never paste a
+   value into chat.
 
 ## References
 
-- Norm: `docs/conventions/external-secrets-contract.md` (ADR-088)
-- Generator aliasing: ADR-095 (`adopt:<old>`, server-side copy)
-- Rotation lane: `mise run bao:converge` (+ skill `bao-operator` for
-  live reads — token rules apply, MATERIAL never printed)
+- Norm: `docs/conventions/external-secrets-contract.md` (ADR-088, §11 agent path)
+- Broker: `scripts/contract-apply.sh` — task `cluster:contract-apply`, aliased
+  `contract:apply`; gate `bash scripts/validate-secrets-contract.sh`
+- Generator aliasing: ADR-095 (`adopt:<OLD>`, server-side copy)
+- Rotation lane: `mise run bao:converge` (+ skill `bao-operator` for live
+  reads — token rules apply, MATERIAL never printed)

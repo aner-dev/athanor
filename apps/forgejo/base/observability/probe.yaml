@@ -16,14 +16,16 @@ spec:
   # `too many colons in address`; (2) the serving path needs a content
   # check anyway. Reachability itself is governed by blackbox-cnp egress
   # (needs athanor.io/scrape-target on the target pod) + CCNP
-  # metrics-target-ingress — see deployment.labels in helm-release.yaml.
+  # metrics-target-ingress — see spec.postRenderers in helm-release.yaml
+  # (chart 17.3.2 has no pod-only label knob: deployment.labels also feeds
+  # the immutable selector, so the label lands via postRenderers patch).
   module: http_2xx
   vmProberSpec:
     url: blackbox-exporter.blackbox-exporter.svc.cluster.local:9115
     scheme: http
     path: /probe
   interval: 30s
-  scrapeTimeout: 5s
+  scrapeTimeout: 10s
   honorTimestamps: true
   targets:
     kubernetes:

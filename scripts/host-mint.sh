@@ -157,7 +157,7 @@ read_admin_token() {
     || die 2 "BAO_TOKEN is unset — the OpenBao root token is the one authorized pop-up: run 'eval \"\$(mise run bao:auth)\"' in this shell, then retry (ADR-111 D1: no vault unlock, no mint)"
   local raw value
   if ! raw="$(bao read -format=json "${admin_record}" 2>/dev/null)"; then
-    die 2 "cannot read the admin credential from OpenBao (${admin_record}) — check BAO_ADDR (${BAO_ADDR:-unset}) and BAO_TOKEN, and that the OpenBao port-forward is up. Seed the record first (docs/conventions/host-credential-standard.md §6)"
+    die 2 "cannot read the admin credential from OpenBao (${admin_record}) — check BAO_ADDR (${BAO_ADDR:-unset}) and BAO_TOKEN. Connectivity first move is the declarative route: BAO_ADDR=https://bao.athanor.local (no port-forward needed); the manual forward (kubectl port-forward -n openbao svc/openbao-openbao 8200:8200) is break-glass only. Seed the record first (docs/conventions/host-credential-standard.md §6)"
   fi
   if ! value="$(printf '%s' "${raw}" | jq -er --arg p "${admin_property}" '.data.data[$p] // empty' 2>/dev/null)"; then
     die 2 "property '${admin_property}' not found in OpenBao (${admin_record}) — see the standard's seeding section"

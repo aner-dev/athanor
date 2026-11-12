@@ -382,7 +382,7 @@ Never derive an expiry by reading a token. Read the header, or the
 | `gh api notifications` → 403 | fine-grained token; the API needs a classic `notifications` PAT (C3) |
 | `gh api` → 401 right after injecting a token | wrong env var name, or `GITHUB_TOKEN` shadowed `GH_TOKEN`; set exactly one |
 | every `gh` command pops a KeePassXC access dialog | the credential comes from the keyring: `gh` reads it per process, and KeePassXC 2.7 authorises per D-Bus connection. Use the agent path (`--credential c1a`/`c3`), which reads OpenBao instead — standard §1 |
-| `cannot read the agent credential from OpenBao` | `BAO_ADDR` / `BAO_TOKEN` missing, or the OpenBao port-forward is down (agent: inline `BAO_TOKEN="$(secret-tool lookup Title 'openbao root token')"` in the same command; human: `eval "$(mise run bao:auth)"`) |
+| `cannot read the agent credential from OpenBao` | Check reachability before the token: `export BAO_ADDR=https://bao.athanor.local` and retry — the declarative route needs no port-forward. Loopback (`http://127.0.0.1:8200`) only works with a manual forward up, so it is break-glass. Token last (agent: inline `BAO_TOKEN="$(secret-tool lookup Title 'openbao root token')"` in the same command; human: `eval "$(mise run bao:auth)"`) |
 | `an env token (GH_TOKEN/GITHUB_TOKEN) is already set` | exactly one credential in play: unset the inherited token, or ask for the class you want |
 | `gh` fails with `{"message": "Requires authentication"}` | the credential is in the keyring and the vault is closed: the Secret Service exposes nothing. Use the OpenBao path (`--credential c1`/`c1a`/`c3`) |
 

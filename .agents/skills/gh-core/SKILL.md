@@ -228,7 +228,7 @@ There is no `.github/workflows` in this repo; CI lives in
 | `gh api` → 401 right after OpenBao injection | wrong env var name, or `GITHUB_TOKEN` shadowed `GH_TOKEN`; set exactly one |
 | every `gh` command pops a KeePassXC access dialog | the credential comes from the keyring: `gh` reads it per process, and KeePassXC 2.7 authorises per D-Bus connection. Use the OpenBao path (`--credential c1`/`c1a`/`c3`) (§Profiles) |
 | `gh` fails with `{"message": "Requires authentication"}` | the credential is in the keyring and the vault is closed: the Secret Service exposes nothing. Use the OpenBao path |
-| `cannot read the agent credential from OpenBao` | `BAO_ADDR` / `BAO_TOKEN` missing, or the OpenBao port-forward is down (`eval "$(mise run bao:auth)"` for the token) |
+| `cannot read the agent credential from OpenBao` | Check reachability before the token: `export BAO_ADDR=https://bao.athanor.local` and retry — that is the declarative route, no port-forward needed. Only if the route itself is down, fall back to the loopback default (`http://127.0.0.1:8200`) plus `kubectl port-forward -n openbao svc/openbao-openbao 8200:8200` as break-glass. Token last: `eval "$(mise run bao:auth)"` |
 | Mirror push asks for credentials | SSH keys are not loaded; `gh` auth is not the mirror mechanism |
 | `gh agent-task create` unknown subcommand | preview feature; use `gh api` |
 

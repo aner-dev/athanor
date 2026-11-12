@@ -157,7 +157,7 @@ read_record() {
   if grep -qi 'no value found' "${err_file}"; then
     return 0
   fi
-  die 2 "cannot read ${path} and the failure is not 'record absent' (vault unreachable, sealed, or the token lacks permission). Run 'bao status' first: a blind write here is how a live credential is replaced (D5)"
+  die 2 "cannot read ${path} and the failure is not 'record absent' (vault unreachable, sealed, or the token lacks permission). Check connectivity first with the declarative route — BAO_ADDR=https://bao.athanor.local, no port-forward needed — and only then 'bao status'. Run no blind write here: it is how a live credential is replaced (D5)"
 }
 
 prop_present() {

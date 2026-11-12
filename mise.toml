@@ -88,9 +88,10 @@ _.file = { path = ".env", redact = true }
 # Cluster Context
 KUBECONFIG = "{{env.HOME}}/.kube/config"
 
-# OpenBao / Vault Endpoints (Local host access for OpenTofu)
+# OpenBao / Vault Endpoints (ADR-118: workstation client default is the
+# declarative route; OpenTofu keeps its own loopback pins, transit has no route)
 VAULT_ADDR = "http://127.0.0.1:8200"
-BAO_ADDR = "http://127.0.0.1:8200"
+BAO_ADDR = "https://bao.athanor.local"
 TF_VAR_openbao_addr = "http://127.0.0.1:8200"
 TF_VAR_transit_openbao_addr = "http://127.0.0.1:8201"
 

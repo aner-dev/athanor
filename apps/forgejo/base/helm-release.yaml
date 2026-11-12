@@ -10,6 +10,31 @@ spec:
     kind: OCIRepository
     name: forgejo-oci-chart
     namespace: flux-system
+  # Pod-only labels. Chart 17.3.2 has no pod-only knob: `deployment.labels`
+  # feeds Deployment metadata + `spec.selector.matchLabels` + the pod template,
+  # so it cannot carry a pod-only label (matchLabels is immutable). The
+  # monitoring-contract enrollment label is therefore injected AFTER rendering,
+  # on `spec.template.metadata.labels` only — selector and metadata untouched.
+  # Same mold as postRenderers in
+  # infrastructure/controllers/core/storage/longhorn/base/helm-release.yaml
+  # (ADR-022).
+  postRenderers:
+    - kustomize:
+        patches:
+          - target:
+              kind: Deployment
+              name: forgejo-forgejo
+            patch: |
+              apiVersion: apps/v1
+              kind: Deployment
+              metadata:
+                name: forgejo-forgejo
+              spec:
+                template:
+                  metadata:
+                    labels:
+                      athanor.io/scrape-target: "pod"
+
   values:
     installCRDs: false
     createNamespace: false
@@ -38,16 +63,12 @@ spec:
 
     # -- Deployment Configuration --
     deployment:
-      labels: # `spec.template.spec.labels` pod level labeling (map: chart 17.x schema wants object, not list)
+      # Kept byte-identical to the live selector (S3): chart 17.3.2 also renders
+      # this map into `spec.selector.matchLabels`, which is IMMUTABLE, so a new
+      # key here fails the upgrade with `spec.selector: Invalid value: ... field
+      # is immutable` (the #410 stall). Pod-only labels go to `postRenderers`.
+      labels: # map: chart 17.x schema wants object, not list
         app.kubernetes.io.component: "server"
-        # Enrolls the app pod in the monitoring contract: blackbox-cnp
-        # egress (78d platform file, untouched) allows probes only to
-        # pods carrying athanor.io/scrape-target, and CCNP
-        # metrics-target-ingress admits vmagent + blackbox to them.
-        # Without this label the probe SYN times out after 5s even though
-        # the app is healthy (measured 2026-11-12 via /probe?debug=true).
-        # NOTE: triggers a Recreate rollout on next Flux reconcile.
-        athanor.io/scrape-target: "pod"
       annotations:
         reloader.stakater.com/auto: "true"
       terminationGracePeriodSeconds: 60

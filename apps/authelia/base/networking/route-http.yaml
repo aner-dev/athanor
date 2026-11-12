@@ -25,5 +25,9 @@ spec:
             type: PathPrefix
             value: /
       backendRefs:
-        - name: authelia
+        # Chart fullname rule: release `authelia` + chart `authelia` serves
+        # as Service `authelia-authelia` (never bare `authelia`). The bare
+        # name resolved to BackendNotFound and the portal answered envoy
+        # 500 with a healthy pod behind it (post-#421 proof 2026-11-12).
+        - name: authelia-authelia
           port: 9091

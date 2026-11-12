@@ -94,12 +94,19 @@ spec:
                   failureThreshold: 3
             securityContext:
               allowPrivilegeEscalation: false
-              # LSIO images write their s6 scaffolding under /run and seed
-              # /config on first boot, so a read-only rootfs is not provable
-              # without a cluster (qbittorrent precedent, same image class).
-              # Recorded as a post-merge verification item, not claimed here.
-              readOnlyRootFilesystem: false
+              # LSIO s6 preinit must start as root (live-proven 2026-11-10 on
+              # qbittorrent, same fatal `/run belongs to uid 0 instead of 568`;
+              # reproduced on prowlarr post-#388): s6 drops to PUID/PGID 568
+              # itself; fsGroup 568 keeps /config ownership. Container-scoped
+              # override only; the pod-level 568 identity below still holds.
+              readOnlyRootFilesystem: false # LSIO seeds /config on first boot
+              runAsNonRoot: false
+              runAsUser: 0
               capabilities:
+                # drop ALL strips root of the uid/gid-switch caps, so s6
+                # cannot hand off to PUID/PGID 568 — add back exactly the
+                # caps it needs (qbittorrent mold), drop everything else.
+                add: ["CHOWN", "DAC_OVERRIDE", "FOWNER", "SETGID", "SETUID"]
                 drop: ["ALL"]
             resources:
               # Small tier: one .NET indexer manager, idle most of the time.

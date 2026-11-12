@@ -60,9 +60,12 @@ Human interactive shell is **zsh**: any command handed to the user must be zsh-s
   no provided worktree, and it must be removed afterwards; (b) the agent **may** create the feature
   worktree with `wt switch -c <branch> --base <ref>` once the human has authorized the session —
   the agent proposes the convention-checked name (`branch-worktree-naming.md`); the human names
-  branch+base only as an override. Cleanup is part of it: a dry-run left with an unmerged
-  index makes `git worktree remove` refuse, so clear the index with `git read-tree --reset -u HEAD`
-  (plumbing, not `git reset --hard`) and never reach for `--force`. Follow-on slices stack parent-first (`wt switch --create <type>/<slug> --base=@` + `git rebase --onto main <old-parent> <child>`; parent merges to `main` before the child) — never nest a worktree inside another (hard rule, `branch-worktree-naming.md`).
+  branch+base only as an override. Creating the lane is **plumbing the agent
+  executes** — the human authorizes the session, never each command — and so are
+  the push and `pr create` that follow (remotes bullet below). Cleanup is part
+  of it: a dry-run left with an unmerged index makes `git worktree remove`
+  refuse, so clear the index with `git read-tree --reset -u HEAD` (plumbing, not
+  `git reset --hard`) and never reach for `--force`. Follow-on slices stack parent-first (`wt switch --create <type>/<slug> --base=@` + `git rebase --onto main <old-parent> <child>`; parent merges to `main` before the child) — never nest a worktree inside another (hard rule, `branch-worktree-naming.md`).
 - **Markers:** if you set a branch marker/vars, clear it when the work finishes (`wt config state marker clear --branch <branch>`); never leave markers on branches you no longer own. Retire-time clears stay human (`worktree-workflow.md` step 12).
 - **Prove a slice before you cut it.** Dry-run the slice's cherry-picks against the **tip of
   `forgejo/main`** first. That is how a wrong slice order surfaces — a commit that edits a file only
@@ -93,7 +96,7 @@ Human interactive shell is **zsh**: any command handed to the user must be zsh-s
 - **Worktree closure: fresh session, PR before merge.** When a worktree reports ready, open a NEW session (never reuse the ODD execution session) for the review: PR readiness, gaps, plan compliance. Merge from a `gt` PR, not with local `wt merge`.
 - **Git integration gate:** no-upstream/private → rebase allowed; pushed/shared/`main` → merge only, never rewrite. See `docs/conventions/update-strategy.md` rule 4.
 - Before ANY branch rebase, merge, or force-push, declare "private" or "shared", show `git rev-parse @{u}` output as evidence, and cite the rule. No evidence → no operation.
-- **Remotes: forgejo is canonical.** Push branches and open `gt` PRs against `forgejo` only. `github`, `github-backup`, and `origin` (codeberg) are mirrors/backups — never push feature work to them, never open PRs against them. Destination ambiguity is resolved by this line: do not ask which remote, ask only for push authorization.
+- **Remotes: forgejo is canonical.** Push branches and open `gt` PRs against `forgejo` only. `github`, `github-backup`, and `origin` (codeberg) are mirrors/backups — never push feature work to them, never open PRs against them. Destination ambiguity is resolved by this line: do not ask which remote, ask only for push authorization. That authorization covers the whole step: `git push forgejo <branch>` and `mise run gt:agent -- pr create -R forgejo_admin/athanor` are plumbing the agent executes under the authorized session; **merging stays the human's**, ordered after a fresh-session review.
 
 
 ## References

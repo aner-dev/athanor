@@ -974,8 +974,10 @@ spec:
               ]
             }
 
-        # Gateway-Envoy upstream leg (odd/tasks/cilium-envoy-ejection.md T5, S8).
-        # The three counters that name a stall, one panel each, with the exprs
+        # Gateway-Envoy upstream leg (odd/tasks/cilium-envoy-ejection.md T5, S8;
+        # extended 2026-11-12 with the timeout leg: odd/tasks/forgejo-observability.md T4).
+        # The five counters that name a stall, one panel each, with the exprs
+        # of alerts-rules/envoy-upstream-rules.yaml copied verbatim (only
         # of alerts-rules/envoy-upstream-rules.yaml copied verbatim (only
         # whitespace collapsed to one line: matcher, rate window and operator
         # are the rule's own). Timescale stays 6h so the ~1-minute episode of
@@ -1054,6 +1056,44 @@ spec:
                     {
                       "refId": "A",
                       "expr": "sum by (envoy_cluster_name) (rate(envoy_cluster_upstream_cx_connect_fail{envoy_cluster_name=~\"ingress-cluster(-tls)?|.*/cilium-gateway-.*\"}[3m])) > 0.005",
+                      "legendFormat": "{{envoy_cluster_name}}",
+                      "datasource": {"type": "prometheus", "uid": "${datasource}"}
+                    }
+                  ],
+                  "fieldConfig": {
+                    "defaults": {"unit": "reqps"},
+                    "overrides": []
+                  }
+                },
+                {
+                  "title": "Upstream reply timeouts \u2014 deadline missed",
+                  "description": "Answers: did the backend connect but answer too late? rq_timeout is the counter behind self-healing `connection timeout` episodes (the ~10s forgejo stalls). Needs the extended keep-list in scrape-envoy.yaml; an empty panel with a live heartbeat means no timeouts in the window.",
+                  "type": "timeseries",
+                  "datasource": {"type": "prometheus", "uid": "${datasource}"},
+                  "gridPos": {"h": 9, "w": 12, "x": 0, "y": 18},
+                  "targets": [
+                    {
+                      "refId": "A",
+                      "expr": "sum by (envoy_cluster_name) (rate(envoy_cluster_upstream_rq_timeout{envoy_cluster_name=~\"ingress-cluster(-tls)?|.*/cilium-gateway-.*\"}[3m])) > 0.005",
+                      "legendFormat": "{{envoy_cluster_name}}",
+                      "datasource": {"type": "prometheus", "uid": "${datasource}"}
+                    }
+                  ],
+                  "fieldConfig": {
+                    "defaults": {"unit": "reqps"},
+                    "overrides": []
+                  }
+                },
+                {
+                  "title": "Upstream connect timeouts \u2014 SYN never established",
+                  "description": "Answers: are Envoy's connection attempts timing out before establishing? cx_connect_timeout names the connect-attempt leg, distinct from cx_connect_fail. Same keep-list dependency as the rq_timeout panel.",
+                  "type": "timeseries",
+                  "datasource": {"type": "prometheus", "uid": "${datasource}"},
+                  "gridPos": {"h": 9, "w": 12, "x": 12, "y": 18},
+                  "targets": [
+                    {
+                      "refId": "A",
+                      "expr": "sum by (envoy_cluster_name) (rate(envoy_cluster_upstream_cx_connect_timeout{envoy_cluster_name=~\"ingress-cluster(-tls)?|.*/cilium-gateway-.*\"}[3m])) > 0.005",
                       "legendFormat": "{{envoy_cluster_name}}",
                       "datasource": {"type": "prometheus", "uid": "${datasource}"}
                     }

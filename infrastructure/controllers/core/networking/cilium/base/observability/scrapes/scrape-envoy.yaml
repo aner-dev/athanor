@@ -38,6 +38,11 @@ spec:
         # upstream health/rq families the rules actually read, plus the
         # server/heatbeat series that prove the target is alive; drop the
         # rest so this does not become the largest tenant in VMSingle.
+        # 2026-11-12: + cx_connect_timeout (the counter that names a
+        # `connection timeout` refusal) and the rq_time histogram family
+        # (bucket/count/sum) so a 10s upstream stall is visible as latency
+        # even when it ends in 200. ~21 series x cluster, bounded: the
+        # `> 0` / threshold filters live in the rules and panels, not here.
         - sourceLabels: [__name__]
-          regex: "^(envoy_cluster_upstream_(cx_none_healthy|cx_connect_fail|cx_total|rq_5xx|rq_timeout|rq_total)|envoy_server_(uptime|memory_allocated)|envoy_http_downstream_rq_xx)$"
+          regex: "^(envoy_cluster_upstream_(cx_none_healthy|cx_connect_fail|cx_connect_timeout|cx_total|rq_5xx|rq_timeout|rq_total)|envoy_cluster_upstream_rq_time.*|envoy_server_(uptime|memory_allocated)|envoy_http_downstream_rq_xx)$"
           action: keep

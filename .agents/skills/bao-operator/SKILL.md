@@ -33,7 +33,12 @@ skill disagree, doctrine wins and this skill gets fixed.
   substitution each time instead of trying to keep a session alive. A
   non-interactive shell also needs the `raw = true` stanza on `bao:auth` in
   `mise.toml`: without it mise prefixes, captures and redacts (`*_TOKEN`) the
-  task stdout, so `eval "$(mise run bao:auth)"` stays empty.
+  task stdout, so `eval "$(mise run bao:auth)"` stays empty. The task's attempt
+  order is the keyfile-only machine DB first (`keepassxc-cli show -s`, no D-Bus,
+  no per-call access prompt) and `secret-tool lookup` only as the fallback while
+  `~/.config/keepassxc/machine.{kdbx,keyx}` are not provisioned — a dialog today
+  means the machine DB is missing, not that the token moved. Full command
+  reference (hands-on verified, ADR-015): sysadmin `skills/keepassxc-cli/SKILL.md`.
 - **`~/.vault-token` must NOT exist.** It makes a non-expiring root token ambient
   to every process of that user — an always-on credential with no authorisation
   step.
@@ -109,16 +114,27 @@ before merging. Details: contract §10/§12; end-to-end: `docs/guides/secret-wor
 
 `generate-root` and `rotate-keys` verify the same quorum: with a mixed or lost
 share set, both stay blocked and neither can bootstrap the other. If a valid
-root still exists, it can mint its own replacement directly — no shares
-needed (verified: `bao token create -policy=root -orphan` yields `duration
-∞`, non-renewable, the exact shape of an init-minted root). Order: mint to a
-0600 file (never chat, argv, or terminal render) → human stores the value in
-KeePassXC plus the machine DB → verify the new accessor zero-dialog → revoke
-the old root by accessor → shred the file, clear scrollback and clipboard.
-The `-a Password` selector belongs to the machine-DB lookup lane
-(`keepassxc-cli show -a Password -s`; main's `bao-auth` is secret-tool-only
-until that lane lands) — without it the extraction returns an entry dump and
-everything downstream 403s.
+root still exists, it can mint its own replacement — no shares needed
+(verified: `bao token create -policy=root -orphan` yields `duration ∞`,
+non-renewable, the exact shape of an init-minted root):
+
+1. Mint to a 0600 file, never to chat, argv, or a terminal render:
+   `bao token create -policy=root -orphan -display-name="<reason>" > <file>`.
+   Prove shape without printing: byte count (26) and `s.` prefix only.
+2. The human stores the value in KeePassXC (main entry + machine DB via
+   `keepassxc-cli edit ... -p`, blind prompt). Never copy shares or tokens
+   line-by-line out of rendered terminal text — extract byte-exact with
+   `secret-tool lookup <title> | sed -n '<N>p' | awk '{print $NF}'` and pipe in.
+3. Verify BEFORE shredding, all without printing values: digest-compare
+   file-vs-entry, then the normal path
+   (`eval "$(mise run bao:auth)"` + `bao token lookup -field=accessor` —
+   never bare `lookup`, it prints the token in `id`), new accessor, no pop-up.
+4. Revoke the old root by accessor only, shred the file, clear scrollback.
+
+A first-submit `1/3` proves nothing alone; only `3/3` validates. Repeated
+third-share failures against one verified pair mean a mixed set, not copy
+error. A failed submit resets displayed progress — `cancel` and fresh `-init`
+(fresh nonce + OTP) rather than continuing a tainted attempt.
 
 ## generate-root ceremony (authenticated endpoint, v2.6+)
 

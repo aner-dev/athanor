@@ -12,7 +12,9 @@ resources:
   # It lives pin-free in ./sources/ instead, wired from
   # ../production/kustomization.yaml (same pin-escape rule as ./storage/).
   - helm-release.yaml
-  - external-secret.yaml
+  # ESO projections live under ./security/ (house standard: atuin, forgejo,
+  # media, qui) — never flat in base/ next to the release.
+  - security
   - networking/
   # NOTE: ./storage/ is deliberately NOT listed here. Those Longhorn
   # RecurringJobs live in longhorn-system, and the namespace pin above would

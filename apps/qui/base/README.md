@@ -36,7 +36,8 @@ basic-auth is configured for them.
 1. Reconcile, then open `https://qui.athanor.local` (internal network).
 2. Create the single user account in the UI (qui keeps one user; the password
    lives as a hash in `qui.db` and in KeePassXC, never in git).
-3. Add the qBit instance: `http://qbittorrent.qbittorrent.svc.cluster.local:8080`
+3. Add the qBit instance (field-by-field reference in `ui-settings.md`):
+   `http://qbittorrent.qbittorrent.svc.cluster.local:8080`
    with the credentials from `qbittorrent-secrets`.
 4. After a `/config` snapshot exists, run the restore drill from
    `odd/tasks/qui.md` T5.

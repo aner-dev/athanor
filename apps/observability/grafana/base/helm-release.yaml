@@ -978,7 +978,6 @@ spec:
         # extended 2026-11-12 with the timeout leg: odd/tasks/forgejo-observability.md T4).
         # The five counters that name a stall, one panel each, with the exprs
         # of alerts-rules/envoy-upstream-rules.yaml copied verbatim (only
-        # of alerts-rules/envoy-upstream-rules.yaml copied verbatim (only
         # whitespace collapsed to one line: matcher, rate window and operator
         # are the rule's own). Timescale stays 6h so the ~1-minute episode of
         # 2026-11-11 stays visible; there is no measured baseline yet, so no

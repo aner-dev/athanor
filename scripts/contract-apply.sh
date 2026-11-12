@@ -18,7 +18,7 @@
 # `generator: human-ceremony` and supplied later by the operator on stdin (S7).
 #
 # Usage: scripts/contract-apply.sh --proposal FILE [--contract FILE]
-#                                  [--dry-run] [--strict-material]
+#                                  [--dry-run] [--strict-material] [--resume-check]
 #
 # Gate: bash scripts/validate-secrets-contract.sh (after the insert).
 
@@ -32,10 +32,12 @@ CONTRACT="secrets/contract.yaml"
 PROPOSAL=""
 DRY_RUN=0
 STRICT_MATERIAL=0
+RESUME_CHECK=0
 
 usage() {
   cat <<'EOF'
 usage: contract-apply.sh --proposal FILE [--contract FILE] [--dry-run] [--strict-material]
+                         [--resume-check]
 
   --proposal FILE    proposal YAML: one contract payload entry (shape only)
   --contract FILE    payload contract (default: secrets/contract.yaml)
@@ -45,6 +47,12 @@ usage: contract-apply.sh --proposal FILE [--contract FILE] [--dry-run] [--strict
                      preserve on a payload that does not declare it). Off by
                      default: declaring the shape before the ceremony is the
                      point of the broker.
+  --resume-check     the entry already ran through this applier in an earlier
+                     attempt: re-validate the proposal and prove the live entry
+                     is byte-identical to the anchored insert (the same diff,
+                     expected empty). Writes nothing; a diverged entry refuses
+                     instead of adopting the drift. Used by
+                     scripts/contract-ceremony.sh --resume.
 
 The proposal carries names, paths, generators and rotation fields. Any
 value-carrying field is refused, because this applier handles no material.
@@ -76,6 +84,10 @@ while [[ $# -gt 0 ]]; do
       ;;
     --strict-material)
       STRICT_MATERIAL=1
+      shift
+      ;;
+    --resume-check)
+      RESUME_CHECK=1
       shift
       ;;
     -h|--help)
@@ -245,24 +257,34 @@ dupe="$(jq -r '[(.properties // [])[].name] | group_by(.) | map(select(length > 
 # Collision with the contract as it stands
 ###############################################################################
 
+target_present=0
 if jq -e --arg id "${id}" \
   'any(.spec.payloads[]?; (.namespace + "/" + .target.secretName) == $id)' \
   <<<"${contract_json}" >/dev/null; then
-  die "duplicate target ${id}; one payload per Secret"
+  target_present=1
+  [[ "${RESUME_CHECK}" -eq 1 ]] \
+    || die "duplicate target ${id}; one payload per Secret"
+  info "resume: ${id} is already declared in ${CONTRACT}; proving the entry, not adding it"
+elif [[ "${RESUME_CHECK}" -eq 1 ]]; then
+  die "resume: ${id} is not in ${CONTRACT}; there is nothing to resume — run without --resume"
 fi
 
-while IFS='|' read -r name generator rotation_class; do
-  [[ -n "${name}" ]] || continue
-  declared="$(jq -r --arg p "${path}" --arg n "${name}" \
-    '[.spec.payloads[]? | select(.path == $p) | .properties[]? | select(.name == $n)
-      | [.generator, (.rotationClass // "")] | join("|")] | first // ""' <<<"${contract_json}")"
-  [[ -n "${declared}" ]] || continue
-  declared_generator="${declared%%|*}"
-  declared_class="${declared#*|}"
-  [[ "${declared_generator}" == "${generator}" && "${declared_class}" == "${rotation_class}" ]] \
-    || die "contract: ${path}.${name} is declared with conflicting generators"
-  die "contract: ${path}.${name} is already declared by the contract; this applier adds payloads, it never amends them"
-done < <(jq -r '(.properties // [])[] | [.name, .generator, (.rotationClass // "")] | join("|")' <<<"${entry}")
+# Every property the entry would add is declared already, so this refusal is
+# exactly what a resumed attempt expects to see.
+if [[ "${target_present}" -eq 0 ]]; then
+  while IFS='|' read -r name generator rotation_class; do
+    [[ -n "${name}" ]] || continue
+    declared="$(jq -r --arg p "${path}" --arg n "${name}" \
+      '[.spec.payloads[]? | select(.path == $p) | .properties[]? | select(.name == $n)
+        | [.generator, (.rotationClass // "")] | join("|")] | first // ""' <<<"${contract_json}")"
+    [[ -n "${declared}" ]] || continue
+    declared_generator="${declared%%|*}"
+    declared_class="${declared#*|}"
+    [[ "${declared_generator}" == "${generator}" && "${declared_class}" == "${rotation_class}" ]] \
+      || die "contract: ${path}.${name} is declared with conflicting generators"
+    die "contract: ${path}.${name} is already declared by the contract; this applier adds payloads, it never amends them"
+  done < <(jq -r '(.properties // [])[] | [.name, .generator, (.rotationClass // "")] | join("|")' <<<"${entry}")
+fi
 
 ###############################################################################
 # Build the block
@@ -278,12 +300,95 @@ scalar() {
   fi
 }
 
+###############################################################################
+# Resume check: prove the live entry is the anchored insert (S11)
+###############################################################################
+
+# `--resume-check` answers one question: is the entry already in the file exactly
+# as the insert below would put it? It drops the target record from a scratch
+# copy, replays the very same insertion on that copy and compares the result
+# with the live file: an empty diff is the proof, any difference is drift and
+# refuses. Drift is never silently adopted.
+strip_target_record() {
+  local src="$1" out="$2" start="" end="" ds de
+  read -r start end < <(awk -v wp="${path}" -v wn="${secret_name}" '
+    function close_rec() {
+      if (!in_rec) return
+      n++
+      rs[n] = rec_start
+      re[n] = NR - 1
+      rp[n] = cur_path
+      rn[n] = cur_name
+      in_rec = 0
+    }
+    # A section banner belongs to the record that follows it: the insert always
+    # writes its banner with the block, so the banner has to leave with it.
+    /^[[:space:]]*# --- / {
+      close_rec()
+      pending_banner = NR
+      next
+    }
+    /^    - / {
+      close_rec()
+      in_rec = 1
+      rec_start = (pending_banner ? pending_banner : NR)
+      pending_banner = 0
+      cur_path = ""
+      cur_name = ""
+    }
+    in_rec {
+      line = $0
+      if (line ~ /^      path: /) {
+        sub(/^      path: /, "", line); gsub(/"/, "", line); cur_path = line
+      }
+      if (line ~ /^        secretName: /) {
+        sub(/^        secretName: /, "", line); gsub(/"/, "", line); cur_name = line
+      }
+    }
+    END {
+      if (in_rec) { n++; rs[n] = rec_start; re[n] = NR; rp[n] = cur_path; rn[n] = cur_name }
+      for (i = 1; i <= n; i++) {
+        if (rp[i] == wp && rn[i] == wn) { print rs[i], re[i]; exit }
+      }
+    }
+  ' "${src}")
+  [[ -n "${start}" && -n "${end}" ]] || return 1
+
+  # The insertion glues a blank line on each side of the block. Dropping the
+  # same glue restores the file the insert started from, so replaying the
+  # insert on it must reproduce the live bytes.
+  ds="${start}"
+  de="${end}"
+  local prev_blank next_blank
+  read -r prev_blank next_blank < <(awk -v s="${start}" -v e="${end}" '
+    { lines[NR] = $0 }
+    END {
+      pb = 0; nb = 0
+      if (s > 1) { t = lines[s-1]; gsub(/[[:space:]]/, "", t); if (t == "") pb = 1 }
+      if (e < NR) { t = lines[e+1]; gsub(/[[:space:]]/, "", t); if (t == "") nb = 1 }
+      print pb, nb
+    }
+  ' "${src}")
+  [[ "${prev_blank}" -eq 1 ]] && ds=$((start - 1))
+  [[ "${next_blank}" -eq 1 ]] && de=$((end + 1))
+
+  awk -v ds="${ds}" -v de="${de}" 'NR < ds || NR > de' "${src}" > "${out}"
+  [[ -s "${out}" ]] || return 1
+  return 0
+}
+
 work="$(mktemp -d)"
 cleanup() { rm -rf "${work}"; }
 trap cleanup EXIT
 
 block="${work}/block.yaml"
 candidate="${work}/candidate.yaml"
+anchor_base="${CONTRACT}"
+if [[ "${RESUME_CHECK}" -eq 1 ]]; then
+  anchor_base="${work}/resume-base.yaml"
+  strip_target_record "${CONTRACT}" "${anchor_base}" \
+    || die "resume: cannot locate the ${id} record in ${CONTRACT}; nothing written"
+fi
 
 prefix="    # --- ${app} "
 pad=$((75 - ${#prefix}))
@@ -347,7 +452,7 @@ while IFS=: read -r line_no line_text; do
   insert_line="${line_no}"
   insert_app="${banner_app}"
   break
-done < <(grep -n '^[[:space:]]*# --- ' "${CONTRACT}" || true)
+done < <(grep -n '^[[:space:]]*# --- ' "${anchor_base}" || true)
 
 if [[ -n "${insert_line}" ]]; then
   info "anchor: insert before '# --- ${insert_app} ---' at line ${insert_line}:${path}"
@@ -362,12 +467,12 @@ if [[ -n "${insert_line}" ]]; then
       next
     }
     { print; prev = $0 }
-  ' "${CONTRACT}" > "${candidate}"
+  ' "${anchor_base}" > "${candidate}"
 else
   info "anchor: append after the final section: ${path}"
   {
-    cat "${CONTRACT}"
-    [[ -z "$(tail -c 1 "${CONTRACT}")" ]] || printf '\n'
+    cat "${anchor_base}"
+    [[ -z "$(tail -c 1 "${anchor_base}")" ]] || printf '\n'
     printf '\n'
     cat "${block}"
   } > "${candidate}"
@@ -382,8 +487,15 @@ merged_json="$(yq -o=json '.' "${candidate}" 2>/dev/null)" \
 
 old_count="$(jq -r '.spec.payloads | length' <<<"${contract_json}")"
 new_count="$(jq -r '.spec.payloads | length' <<<"${merged_json}")"
-[[ "${new_count}" -eq $((old_count + 1)) ]] \
-  || die "yaml: expected one new payload, found $((new_count - old_count)); nothing written"
+if [[ "${RESUME_CHECK}" -eq 1 ]]; then
+  # The live file already holds the entry, so the replay must land on the same
+  # count: one more means the record was not dropped, one less that it was.
+  [[ "${new_count}" -eq "${old_count}" ]] \
+    || die "resume: replaying the insert changes the payload count (${old_count} -> ${new_count}); nothing written"
+else
+  [[ "${new_count}" -eq $((old_count + 1)) ]] \
+    || die "yaml: expected one new payload, found $((new_count - old_count)); nothing written"
+fi
 jq -e --arg id "${id}" \
   '[.spec.payloads[]? | select((.namespace + "/" + .target.secretName) == $id)] | length == 1' \
   <<<"${merged_json}" >/dev/null \
@@ -403,7 +515,16 @@ label="${CONTRACT}"
 if [[ "${CONTRACT}" == "${ROOT}/"* ]]; then
   label="${CONTRACT#${ROOT}/}"
 fi
-diff -u --label "current: ${label}" --label "proposed: ${label}" "${CONTRACT}" "${candidate}" || true
+candidate_label="proposed: ${label}"
+[[ "${RESUME_CHECK}" -eq 1 ]] && candidate_label="replayed insert: ${label}"
+diff -u --label "current: ${label}" --label "${candidate_label}" "${CONTRACT}" "${candidate}" || true
+
+if [[ "${RESUME_CHECK}" -eq 1 ]]; then
+  cmp -s "${candidate}" "${CONTRACT}" \
+    || die "resume: ${id} is in ${label} but not as the anchored insert of this proposal; the drift is not adopted — restore the entry, or remove it and run again without --resume (diff above)"
+  info "resume: ${id} in ${label} is byte-identical to the anchored insert; nothing written"
+  exit 0
+fi
 
 while IFS='|' read -r name generator rotation_class rotation_owner; do
   [[ -n "${name}" ]] || continue

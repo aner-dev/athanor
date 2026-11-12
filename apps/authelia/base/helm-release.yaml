@@ -247,30 +247,17 @@ spec:
           enabled: true
           filename: "/config/notification.txt"
 
-      identity_providers:
-        oidc:
-          # ADR-119 §2/§3: the same process issues OIDC tokens for the apps that
-          # speak OIDC. T4 binds Forgejo/Grafana; this slice only stands the
-          # provider up, so `clients` stays empty (see the note below).
-          enabled: true
-          hmac_secret:
-            secret_name: "authelia-secrets"
-            path: "oidc_hmac_secret"
-          # Key path form taken from the chart's own values.yaml example
-          # (jwks[].key.path → '/secrets/oidc.jwk.RS256.pem'), i.e. a pod-absolute
-          # file that Authelia's config template reads with {{ secret "..." }}.
-          # At least one RS256 key is required by the chart (RSA >= 2048 bit).
-          jwks:
-            - key_id: "authelia-oidc-rs256"
-              algorithm: "RS256"
-              use: "sig"
-              key:
-                path: "/secrets/authelia-secrets/oidc_issuer_private_key"
-          enforce_pkce: "public_clients_only"
-          # No clients yet, deliberately. T4 (S1/S6) binds the first OIDC-native
-          # apps (Grafana, Forgejo) one client per app, each with its own
-          # client_secret from OpenBao — never a shared client.
-          clients: []
+      # No identity_providers stanza: Authelia 4.39.x fatals on an oidc block
+      # with zero clients (T9d engine proof 2026-11-12: CrashLoopBackOff,
+      # "option 'clients' must have one or more clients configured"). OIDC
+      # stays off by decision (ADR-119 §8 rollout step 1: engine with no
+      # protected route); T4 restores this stanza together with the first
+      # client (Grafana/Forgejo, one client_secret per app from OpenBao).
+      # Key path form for that day, taken from the chart's own values.yaml
+      # example: jwks[].key.path → '/secrets/oidc.jwk.RS256.pem', a pod-absolute
+      # file read through Authelia's config template ({{ secret "..." }}),
+      # RSA >= 2048 bit, key_id "authelia-oidc-rs256", enforce_pkce
+      # "public_clients_only".
 
       # Kept at chart defaults (INFO logs, no /metrics endpoint): a scrape
       # contract is a separate decision (namespace has no

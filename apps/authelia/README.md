@@ -62,8 +62,10 @@ Consequences worth knowing before an incident:
 
 Rules are first-match-wins. What actually protects a route is the `ExternalAuth`
 filter attached to it (T3/T4); this list is what the proxy answers once a filter
-exists. **No `clients` are defined yet** — T4 binds Grafana and Forgejo, one
-OIDC client each.
+exists. **No `identity_providers` stanza exists yet** — an `oidc` block with
+zero clients is fatal at boot (T9d proof 2026-11-12), so the stanza lands
+with T4 together with the first clients (Grafana and Forgejo, one OIDC
+client each).
 
 There is deliberately no `failOpen` anywhere: Cilium's `ExternalAuth` CRD has no
 such field (ADR-119 Context §1). Authelia unreachable ⇒ every attached route

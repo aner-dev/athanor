@@ -46,6 +46,10 @@ Notes that matter:
   since `fix/mise` #333) — one lookup, same cost. Prefer it when the whole
   batch is `mise run` commands; prefer inline substitution when mixing raw
   `bao read`/`curl` calls.
+- Credential order is keyfile-only machine DB first (`keepassxc-cli show -s`,
+  no D-Bus, no access prompt), then `secret-tool lookup` while that DB is
+  unprovisioned — so today's pop-up means the machine DB is missing, not that
+  batching failed (`docs/research/keepassxc-zero-prompts.md` option 1).
 - Never `export BAO_TOKEN` expecting it to survive to your next tool call.
   It won't. Each call starts unset.
 - Values live in shell vars and die with `unset` in the same call. Never

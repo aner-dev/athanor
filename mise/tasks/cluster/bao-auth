@@ -7,7 +7,25 @@ set -euo pipefail
 # On-demand only: never ambient via _.source or shell rc — the root token
 # must not live in every shell. Usage:
 #   eval "$(mise run bao:auth)"
-token="$(secret-tool lookup Title 'openbao root token')"
+#
+# Attempt order (docs/research/keepassxc-zero-prompts.md, option 1):
+# 1. keyfile-only machine DB via `keepassxc-cli show -s` — no D-Bus
+#    connection, so no per-connection access prompt (keepassxc#7464).
+# 2. `secret-tool lookup` — D-Bus path, kept as fallback until the machine DB
+#    is provisioned (~/sysadmin, human lane); it prompts per call.
+machine_db="${KEEPASSXC_MACHINE_DB:-${HOME}/.config/keepassxc/machine.kdbx}"
+machine_keyfile="${KEEPASSXC_MACHINE_KEYFILE:-${HOME}/.config/keepassxc/machine.keyx}"
+
+token=""
+if [[ -r "${machine_db}" && -r "${machine_keyfile}" ]] && command -v keepassxc-cli >/dev/null 2>&1; then
+  # stdin from /dev/null: a password-protected DB fails fast instead of waiting
+  # on a prompt; stderr is dropped so the fallback turns on the exit status.
+  token="$(keepassxc-cli show -s --key-file "${machine_keyfile}" "${machine_db}" 'openbao root token' 2>/dev/null </dev/null || true)"
+fi
+
+if [[ -z "${token}" ]]; then
+  token="$(secret-tool lookup Title 'openbao root token' || true)"
+fi
 
 if [[ -z "${token}" ]]; then
   echo "Error: failed to fetch 'openbao root token' from KeePassXC." >&2

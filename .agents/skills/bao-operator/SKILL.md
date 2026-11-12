@@ -33,7 +33,11 @@ skill disagree, doctrine wins and this skill gets fixed.
   substitution each time instead of trying to keep a session alive. A
   non-interactive shell also needs the `raw = true` stanza on `bao:auth` in
   `mise.toml`: without it mise prefixes, captures and redacts (`*_TOKEN`) the
-  task stdout, so `eval "$(mise run bao:auth)"` stays empty.
+  task stdout, so `eval "$(mise run bao:auth)"` stays empty. The task's attempt
+  order is the keyfile-only machine DB first (`keepassxc-cli show -s`, no D-Bus,
+  no per-call access prompt) and `secret-tool lookup` only as the fallback while
+  `~/.config/keepassxc/machine.{kdbx,keyx}` are not provisioned — a dialog today
+  means the machine DB is missing, not that the token moved.
 - **`~/.vault-token` must NOT exist.** It makes a non-expiring root token ambient
   to every process of that user — an always-on credential with no authorisation
   step.

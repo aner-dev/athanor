@@ -157,6 +157,16 @@ failure modes and troubleshooting order live in
 [alerts pipeline](alerts-pipeline.md); topic/credential rules in
 [ntfy topics and auth](../conventions/ntfy-topics-and-auth.md).
 
+### Phone command intake (non-alert lane, T4)
+
+| Topic | Producer (`wo`) | Subscriber (`ro`) | Purpose |
+|---|---|---|---|
+| `athanor-commands` | `phone-cmd` (phone ntfy app) | `zeroclaw-sub` (host) | phone→host commands; no alert flow, no Priority |
+
+Not an alert receiver: nothing here fires from VMAlertmanager or Flux.
+Reachability from tailnet (serve vehicle) is proven in T5; until then the
+topic exists but the phone cannot publish to it.
+
 ### What is scraped
 
 | Layer | Manifests | Decision |

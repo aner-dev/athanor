@@ -62,7 +62,7 @@ the diff and when converge runs. No push/PR/merge without an explicit order.
 5. **Apply (human):** approve diff → run without `--dry-run` → `mise run
    bao:converge` (+ `--adopt-alias OLD=NEW` for `adopt:`) → `mise run
    bao:audit` → verify ESO sync → verify the consumer. The ceremony supplies
-   `human-ceremony` values on stdin (`bao kv put ... key=-`); never paste a
+   `human-ceremony` values on stdin (`bao kv patch ... key=-`); never paste a
    value into chat.
 
 ## References
@@ -73,3 +73,23 @@ the diff and when converge runs. No push/PR/merge without an explicit order.
 - Generator aliasing: ADR-095 (`adopt:<OLD>`, server-side copy)
 - Rotation lane: `mise run bao:converge` (+ skill `bao-operator` for live
   reads — token rules apply, MATERIAL never printed)
+
+## Authorized lane (`contract:ceremony`)
+
+With explicit per-operation authorization the whole ceremony runs in ONE shell;
+the `bao:auth` pop-up IS that authorization, and the lane never authenticates.
+
+```sh
+eval "$(mise run bao:auth)"   # the pop-up authorizes this operation
+mise run contract:ceremony -- --proposal /tmp/x.yaml --ceremony-map /tmp/x.map --dry-run
+# operator reads the diff, then reruns with the printed digest
+mise run contract:ceremony -- --proposal /tmp/x.yaml --ceremony-map /tmp/x.map --approved-diff --proposal-sha256 <digest>
+```
+
+- One ordered chain, each step gated on the previous exit 0: apply dry-run →
+  apply → ceremony puts → `bao:converge` → `validate` → `bao:audit` → `--live`.
+- `--approved-diff` + digest is the write gate; a proposal edited after the approved diff is refused.
+- The operator stages each `human-ceremony` value in `/tmp`; the map holds
+  `KEY:/tmp/path` and the value reaches OpenBao only by stdin redirection
+  (`key=- < /tmp/x`). Logs carry path, property and length, never a value;
+  `--strict-material` is refused because it contradicts the ceremony it feeds.

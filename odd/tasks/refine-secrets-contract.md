@@ -12,6 +12,7 @@ Header: el guard `secrets/` bloquea FORMA (contrato) junto a MATERIAL; el paste 
 - S6: `debemos analizar de cambiar el .ts file? o con el refactor de config + issue upstream estamos 100% done?` — decisión: NO tocar `.ts` local (fuera del repo, se pisa en update); SÍ broker en-repo + issue upstream con patch propuesto.
 - S7: broker nunca lee/imprime MATERIAL; sólo nombres/generadores; ceremonia humana aporta valores por stdin (`key=-`), agente sólo declara `generator: human-ceremony`.
 - S8: verificación obligatoria por task: `bash scripts/validate-secrets-contract.sh` + `mise run bao:audit` (offline); `--live` sólo con `bao:auth` popeado humano.
+- S9: `toda la ceremonia debe ser hecha por el agente una vez tenida mi autorizacion` — con autorización explícita por operación (pop-up `bao:auth`), el agente corre en UNA sola shell: `contract:apply` (dry-run→apply) + puts de ceremonia por stdin (`key=- < /tmp/...`, sin imprimir valores) + `bao:converge` + `bao:audit --live`. Sin autorización no hay corrida live.
 
 ## Tasks
 
@@ -20,6 +21,7 @@ Header: el guard `secrets/` bloquea FORMA (contrato) junto a MATERIAL; el paste 
 - [x] T3 — actualizar skill `secret-contract-proposal` + convención §11 (delegated writer; specs S3,S4). Hecho: SKILL 75L flujo broker; §11 +14L agent path.
 - [ ] T4 — issue tracking Forgejo + propuesta patch upstream `gentle-ai.ts` (delegated direct; specs S5,S6). BLOQUEADO: cuerpo en /tmp/refine-contract-issue.md; `gt:agent issue create` murió en `bao:auth` (timeout 120s esperando pop-up KeePassXC, sin reintento).
 - [ ] T5 — verificación final y cierre (inline; specs S8). Parcial: validate PASS (0e/2W allowlisted), broker --help exit 0, `mise run contract:apply` resuelve, base integrity PASS vs forgejo/main (45a3f3d2, 0 ahead/6 behind, sin overlap). Pendiente humano: issue create, `bao:audit --live`, converge.
+- [x] T6 — lane de ceremonia por agente autorizada (specs S9; route: un writer, un behavior con su test en /tmp). Hecho: scripts/contract-ceremony.sh (369L, cadena a–g con gates) + wrapper + wiring mise.toml; fixture /tmp 39/39; SKILL +20L; §11 +10L. Corrección documentada: ceremonia usa `bao kv patch` (no `put`; `put` reemplazaría el record y borraría hermanas — til 2026-11-05). Issue #399 ya creado.
 
 ## Log
 
@@ -28,4 +30,6 @@ Header: el guard `secrets/` bloquea FORMA (contrato) junto a MATERIAL; el paste 
 - L3: decisión T2-route: 2026-11-12 — mapping trigger (4+ files: skill, convención, bao-audit:568L, bao-converge:351L, validate.sh, pr-gate.yaml) + writer trigger (broker + skill + docs = 3 superficies no-triviales) → delegación obligatoria; parent no edita inline.
 - L4: decisión S6: NO editar `.ts` (vive en `/home/aner/.gentle-shell/.../gentle-pi/extensions/gentle-ai.ts:2021-2031,2091-2094`, fuera del repo, sin versionar, se pisa en cada update; violaría "Stay inside this repo"). SÍ: broker en-repo (hoy) + issue con patch exacto propuesto (destino). 100% done = broker mergeado + issue abierto + doctrina actualizada; el merge upstream ya no nos bloquea.
 - L5: 2026-11-12 — worker T2-T3 done (S1-S4,S7; S5/S6→T4, S8→T5); parent sumó wiring `contract:apply` en mise.toml (verificado `mise tasks ls` + `--help` exit 0). Checks: validate PASS, base integrity PASS. Issue: cuerpo listo en /tmp/refine-contract-issue.md pero create bloqueado en auth (120s). Pregunta 2 respondida: con broker + issue estamos 100% done en este repo; el .ts no se toca local.
+- L7: `no teniamos planeado refinar el contrato para que el agente pueda correr converge y audit --live? hagamos eso, toda la ceremonia debe ser hecha por el agente una vez tenida mi autorizacion. 2: si, abri el issue.`
+- L8: 2026-11-12 — T6 verificado por parent (help + dry-run fixture exit 0, validate PASS). Issue #399 creado (https://forgejo.athanor.local/forgejo_admin/athanor/issues/399). Work-unit fef50e99 (6 files, +425/-2: ceremony 369L + wrapper + wiring + SKILL + §11 + este doc). Misma frontera de slice: segunda conducta del feature (lane sobre broker).
 - L6: 2026-11-12 — work-unit commit dc38ecee (6 files, +545/-90 aprox: broker 427L + wrapper + SKILL rewrite + §11 + wiring + este doc). Slice >400 heurístico pero una sola conducta coherente (código+docs+skill del mismo broker; la regla writer prohíbe separarlos); no se pica. Próxima frontera de slice: este commit.

@@ -338,6 +338,30 @@ silent, because the consumer side is not part of the contract's own shape.
    key; make it reachable from a `kustomization.yaml`.
 4. Run `mise run bao:audit --live` and confirm the entry passes before merging.
 
+### Agent path (brokered)
+
+An agent never writes this file: it writes a shape-only proposal under `/tmp`.
+
+- `mise run contract:apply -- --proposal /tmp/<x>.yaml --dry-run` validates the
+  vocabulary, naming, `snake_case`, target keys, rotation and duplicate targets,
+  then prints the diff against the alphabetical `# --- <app> ---` anchor computed
+  at runtime; a refusal names the flag or property and writes nothing.
+- The operator approves the diff and reruns without `--dry-run` (FORMA only;
+  accepting it and `mise run bao:converge` is their risk decision).
+- `generator: human-ceremony` is declared by the agent, the value supplied by the
+  operator on stdin (`bao kv patch ... key=-`); verification stays
+  `scripts/validate-secrets-contract.sh`, `mise run bao:audit`, ESO `Ready`.
+
+### Authorized lane (agent runs the chain)
+
+Under explicit per-operation authorization (the `bao:auth` pop-up), an agent runs
+the whole chain in one shell: `mise run contract:ceremony -- --proposal <f>
+[--ceremony-map <f>] --dry-run`, then the same command with `--approved-diff
+--proposal-sha256 <digest printed by the dry-run>`. The human still owns the diff
+approval and stages each `human-ceremony` value in a `/tmp` file the map points
+at; the value reaches OpenBao only by stdin redirection. Without that
+authorization nothing live runs.
+
 ## 12. Limits
 
 - Single-node homelab; the store is `ClusterSecretStore` and the ESO policy can

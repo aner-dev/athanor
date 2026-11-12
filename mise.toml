@@ -302,6 +302,14 @@ file = "mise/tasks/cluster/bao-seed-all"
 description = "Audit the payload contract against rendered manifests and OpenBao (read-only)"
 file = "mise/tasks/cluster/bao-audit"
 
+[tasks."contract:apply"]
+description = "Apply a contract proposal through the broker (validate + anchored diff + insert)"
+file = "mise/tasks/cluster/contract-apply"
+
+[tasks."contract:ceremony"]
+description = "Run the authorized contract ceremony lane (apply -> ceremony stdin -> converge -> validate -> audit)"
+file = "mise/tasks/cluster/contract-ceremony"
+
 [tasks."bao:auth"]
 description = "Print OpenBao auth exports from KeePassXC (eval the output)"
 file = "mise/tasks/cluster/bao-auth"

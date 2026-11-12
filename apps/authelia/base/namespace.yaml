@@ -5,10 +5,10 @@ metadata:
   labels:
     # --- 1. Architectural Perimeter (Cilium Namespace Selectors) ---
     # "infra": the identity plane is not one app in one zone — it fronts the
-    # apps, observability and storage zones alike (ADR-117 §3), so it is
+    # apps, observability and storage zones alike (ADR-118 §3), so it is
     # platform infrastructure. Same zone as headplane/forgejo-runner.
     athanor.io/network-zone: "infra"
-    # Protected routes live on internal-gateway (ADR-117 §3, *.athanor.local
+    # Protected routes live on internal-gateway (ADR-118 §3, *.athanor.local
     # only). Recorded here so the gateway/CNP slice (T3) starts from the same
     # statement, not from a guess.
     athanor.io/gateway: internal

@@ -1,4 +1,4 @@
-# ADR-117: Identity Plane — Authelia as Single Login, Hybrid OIDC + Edge Ext-Authz
+# ADR-118: Identity Plane — Authelia as Single Login, Hybrid OIDC + Edge Ext-Authz
 
 **Status:** Proposed
 **Date:** 2026-11-11

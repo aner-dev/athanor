@@ -86,7 +86,7 @@ spec:
     service:
       # The container listens on 9091 (configMap.server.port below). The Service
       # must expose the same number: the gateway's ExternalAuth backendRef dials
-      # this Service, and ADR-117 §9 records the 9091 egress-lane extension for
+      # this Service, and ADR-118 §9 records the 9091 egress-lane extension for
       # exactly that hop (the chart default of 80 would silently contradict it).
       port: 9091
 
@@ -113,7 +113,7 @@ spec:
       # mounts it, and storage.local.path below writes there.
       enabled: true
       storageClass: "longhorn-strict-local"  # ADR-023/104: single-node local class for hot small state
-      size: "1Gi"  # sessions + SQLite; one operator, measured correction later per ADR-117 "What stays unmeasured"
+      size: "1Gi"  # sessions + SQLite; one operator, measured correction later per ADR-118 "What stays unmeasured"
       accessModes:
         - ReadWriteOnce
       annotations:
@@ -127,10 +127,10 @@ spec:
 
     configMap:
       server:
-        port: 9091  # Authelia's documented default; the CNP egress lane gains it in T3 (ADR-117 §9)
+        port: 9091  # Authelia's documented default; the CNP egress lane gains it in T3 (ADR-118 §9)
         endpoints:
           authz:
-            # ADR-117 §4 / GEP-1494: Cilium 1.20.4 ExternalAuth calls
+            # ADR-118 §4 / GEP-1494: Cilium 1.20.4 ExternalAuth calls
             # /api/authz/ext-authz/. Key path verified in the chart:
             # configMap.server.endpoints.authz.<name>.implementation, rendered via
             # files/configuration.server.endpoints.authz.yaml.
@@ -174,7 +174,7 @@ spec:
         cookies:
           # `domain` is the cookie domain shared by every UI on the internal
           # plane — this is what makes one verification step cover all of them
-          # (ADR-117 §3). Written without a leading dot: RFC 6265 §5.2.3 makes
+          # (ADR-118 §3). Written without a leading dot: RFC 6265 §5.2.3 makes
           # Domain=athanor.local cover every subdomain, and the obsolete leading
           # dot is ignored by all current browsers. The chart also derives
           # authelia_url from `subdomain` + `domain`, which is why a literal
@@ -187,7 +187,7 @@ spec:
 
       storage:
         # SQLite on the PVC mounted at /config — no Redis, no PostgreSQL
-        # (ADR-117 §5): one node, one operator, no second failure domain.
+        # (ADR-118 §5): one node, one operator, no second failure domain.
         local:
           enabled: true
           path: "/config/db.sqlite3"
@@ -198,7 +198,7 @@ spec:
       authentication_backend:
         # Users + argon2id hashes live in the ESO-projected Secret, mounted at
         # /config/users_database.yml (pod.extraVolumeMounts in this file). The
-        # hash file never enters git (ADR-117 §5).
+        # hash file never enters git (ADR-118 §5).
         file:
           enabled: true
           path: "/config/users_database.yml"
@@ -209,11 +209,11 @@ spec:
               variant: "argon2id"
 
       access_control:
-        # ADR-117 §2: one ordered policy in git, default deny. Rules are
+        # ADR-118 §2: one ordered policy in git, default deny. Rules are
         # first-match-wins, so the bypasses come before the catch-all.
         default_policy: "deny"
         rules:
-          # 1. Excluded surfaces, ADR-117 §7 — recorded so a mistakenly attached
+          # 1. Excluded surfaces, ADR-118 §7 — recorded so a mistakenly attached
           #    filter cannot lock out a path that must stay reachable:
           #    bao.athanor.local is the break-glass root of trust that also feeds
           #    Authelia's own secrets (circular gating), and registry/ntfy serve
@@ -224,7 +224,7 @@ spec:
               - "registry.athanor.local"
             policy: "bypass"
           # 2. The external plane (*.athanor.fyi + apex) is out of scope: public
-          #    static sites and the headscale API route (ADR-117 §3, §7). Two
+          #    static sites and the headscale API route (ADR-118 §3, §7). Two
           #    registrable domains cannot share one cookie.
           - domain:
               - "athanor.fyi"
@@ -249,7 +249,7 @@ spec:
 
       identity_providers:
         oidc:
-          # ADR-117 §2/§3: the same process issues OIDC tokens for the apps that
+          # ADR-118 §2/§3: the same process issues OIDC tokens for the apps that
           # speak OIDC. T4 binds Forgejo/Grafana; this slice only stands the
           # provider up, so `clients` stays empty (see the note below).
           enabled: true

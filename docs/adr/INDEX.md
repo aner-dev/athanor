@@ -122,7 +122,8 @@ Start with [README](README.md), then [ADR-053](053-adr-lifecycle-standard.md) + 
 | [113](113-chart-vehicle-default.md) | Chart Vehicle Default (native vs app-template vs raw) | Proposed | Vendor chart wins; else bjw-s app-template; raw only CronJob/static class; ADR-085 is identity-only |
 | [112](112-scoped-debug-capability.md) | Scoped Agent Debug Capability (Read-Only Doas Wrapper + Ephemeral Debug Pod) | Proposed | Read-only wrapper allowlist + ephemeral pod; scopes k3d-local-dev never-sudo; related 080, 110 |
 | [115](115-agent-exec-lanes.md) | Agent Exec Lanes — Read-Only by Default, Mutation by Ceremony | Accepted | Supersedes ADR-080; read-only exec named per lane, mutation by per-operation ceremony; host plane stays ADR-112 |
-| [117](117-identity-plane-authelia-hybrid-sso.md) | Identity Plane — Authelia as Single Login, Hybrid OIDC + Edge Ext-Authz | Proposed | One process behind one policy: `/api/authz/ext-authz` on routes + OIDC for Forgejo/Grafana; cookie domain `.athanor.local`; fail-closed, break-glass = route-scoped GitOps revert; OpenBao UI, ntfy, registry and L4 lanes excluded by design |
+| [117](117-media-capability-class-pss.md) | Capability-Class Privileged for the Media Namespace | Proposed | `media` enforce privileged + warn restricted for gluetun NET_ADMIN (no node access); CI gate substitutes admission; relates ADR-094/114 |
+| [118](118-identity-plane-authelia-hybrid-sso.md) | Identity Plane — Authelia as Single Login, Hybrid OIDC + Edge Ext-Authz | Proposed | One process behind one policy: `/api/authz/ext-authz` on routes + OIDC for Forgejo/Grafana; cookie domain `.athanor.local`; fail-closed, break-glass = route-scoped GitOps revert; OpenBao UI, ntfy, registry and L4 lanes excluded by design |
 
 ## Observability
 

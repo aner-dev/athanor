@@ -9,6 +9,14 @@ set -euo pipefail
 # policies, ttl). Usage (one auth per shell, then verify as often as needed):
 #   eval "$(mise run bao:auth)" && mise run bao:verify
 #
+# Reachability first move is the declarative route: BAO_ADDR=https://bao.athanor.local
+# (no port-forward needed). The repo default http://127.0.0.1:8200 needs a manual
+# forward, so it is the break-glass path when the route itself is down.
+# Default is the declarative route (`mise.toml [env]`, ADR-118): no export or
+# forward needed. Break-glass (route down): forward up + call the underlying
+# script directly with BAO_ADDR=http://127.0.0.1:8200 (`mise run` always
+# applies [env] over exports, so only direct scripts honor the override).
+#
 # Gate A (shape): BAO_TOKEN must be a single-line value with no entry-dump
 # markers. A multiline dump means the extraction regressed (see the -a Password
 # selector in mise/tasks/cluster/bao-auth); empty means no credential at all.
@@ -30,7 +38,7 @@ fi
 
 lookup_err="$(mktemp)"
 if ! accessor="$(bao token lookup -field=accessor 2>"${lookup_err}")"; then
-  echo "BAO_VERIFY=BAD STALE: live lookup failed — stale/revoked token or unreachable server. Bao said:" >&2
+  echo "BAO_VERIFY=BAD STALE: live lookup failed — stale/revoked token or unreachable server. Order the checks: BAO_ADDR first (route https://bao.athanor.local, no port-forward; loopback only with a forward up), then the token. Bao said:" >&2
   head -n 4 "${lookup_err}" >&2 || true
   rm -f "${lookup_err}"
   exit 1

@@ -158,7 +158,7 @@ raw single-file asset renamed to the `gt` shim; checksums land in
 | Symptom | Cause / fix |
 |---|---|
 | `gt auth status` empty or exit 4 | No account stored — human runs `gt auth login --host <url> --with-token` (refresh needs `--yes`); env-only alternative is `GITEA_TOKEN` + `GITEA_CLI_HOST` |
-| `gt-harness: cannot read the Forgejo credential from OpenBao` | The host record is missing, `BAO_TOKEN` expired, or the port-forward is down. `mise run gt:doctor` names which; seed `secret/data/host/agent/gt` property `forgejo_admin_token` (`docs/conventions/host-credential-standard.md` §6). Never "fix" it by exporting a keyring token |
+| `gt-harness: cannot read the Forgejo credential from OpenBao` | The host record is missing, `BAO_TOKEN` expired, or the vault is unreachable at `BAO_ADDR` (first move: `BAO_ADDR=https://bao.athanor.local`; the manual port-forward is break-glass only). `mise run gt:doctor` names which; seed `secret/data/host/agent/gt` property `forgejo_admin_token` (`docs/conventions/host-credential-standard.md` §6). Never "fix" it by exporting a keyring token |
 | `gt-harness: an env token (GITEA_TOKEN) is already set` | Exactly one credential in play: unset it, or ask for it explicitly with `--credential env` |
 | `auth status --verify` fails for a repo-scoped token | Same class as the old `tea logins status` false negative: diagnose with `scripts/gt-forgejo.sh doctor`, never by reading the token |
 | Mutating call fails mid-flight: missing scope | Missing scope discovered too late. Gate first: `mise run gt:check-scopes -- --user <name> --require <scope> [...]` (minute 1, with remedy). Normative lifecycle: `docs/conventions/forgejo-token-lifecycle.md` |

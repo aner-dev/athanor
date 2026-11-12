@@ -43,6 +43,41 @@ skill disagree, doctrine wins and this skill gets fixed.
   to every process of that user — an always-on credential with no authorisation
   step.
 
+## Connectivity: the route first, the forward as break-glass
+
+Reaching this instance is a **declarative route**, not a manual port-forward — and the
+first move for any agent is the route:
+
+```sh
+export BAO_ADDR=https://bao.athanor.local    # route first: no port-forward, no -k
+bao status                                    # Sealed false is the health read
+```
+
+- The route exists in git: `HTTPRoute openbao`
+  (`infrastructure/controllers/core/security/openbao/base/networking/route-http.yaml:1-30`),
+  hostname `bao.athanor.local`, parent `internal-gateway`/`kube-system`/`websecure`,
+  backend `openbao-openbao:8200`. DNS is the `*.athanor.local` wildcard
+  (`docs/conventions/dns-subdomains.md:19-20`) resolving to `192.168.100.241` via
+  Blocky at `.242`; TLS is the internal wildcard, so `-k` is never needed.
+- Verified by effect 2026-11-12 (no forward running): `GET /v1/sys/health` → `200`
+  without `-k`, `sealed:false`, and `BAO_ADDR=https://bao.athanor.local bao status`
+  → `Sealed false`. A first-request Envoy `503` followed by `200` is a recorded
+  flap — retry once before calling it an outage.
+- The repo default `BAO_ADDR=http://127.0.0.1:8200` (`mise.toml [env]`) only answers
+  while a **manual** forward is up
+  (`kubectl port-forward -n openbao svc/openbao-openbao 8200:8200`). That forward is
+  **break-glass only**: use it when the route itself is down, and never as the first
+  thing you ask a human to run. This skill is messaging, not policy: changing the
+  `[env]` default is metadata work and needs its own ADR.
+- A permanent forward unit is not the fix. Escalation rule, the trade-offs, and the
+  evidence: `docs/til/2026-11-12-port-forward-vs-declarative-route.md`.
+- Route is the default for everything mise-mediated (`mise.toml [env]`, ADR-118):
+  `mise run` needs no export, no forward. Bare `bao` outside mise keeps its
+  compiled loopback default — keep the one-line export from the block above.
+  Break-glass (route down) is forward up + direct script with
+  `BAO_ADDR=http://127.0.0.1:8200` — `mise run` applies `[env]` over exports,
+  so only direct scripts honor the override (verified 2026-11-12).
+
 ## Two false readings to never repeat
 
 **A `403` is usually a wrong path — or a preflight that cannot resolve sub-paths.** A `bao` call on a path without its mount

@@ -45,9 +45,10 @@ bao-live / tofu-state / in-cluster anchor / workstation store.
 
 | Symptom | Action |
 |---|---|
-| TLS fail + port-forward down (`curl 127.0.0.1:8200` → 000) | Fix connectivity first: `kubectl port-forward -n openbao svc/openbao-openbao-active 8200:8200`. Not a credential problem. |
-| `bao read …/host/agent/gt` fails after forward is up | Record/property genuinely missing → `host:seed` (create) or `--rotate` + ack (overwrite). Never keyring fallback. |
-| x509 unknown authority, forward is up | This skill: fingerprint census → authority proof → redistribute. |
+| TLS fail + route down (`curl https://bao.athanor.local/v1/sys/health` → non-2xx with `BAO_ADDR` set to the route) | Fix connectivity first — the route is the primary move: `export BAO_ADDR=https://bao.athanor.local`, no port-forward, no `-k` (a first-request `503` then `200` is a known Envoy flap: retry once). Not a credential problem. |
+| TLS fail + route healthy, loopback `BAO_ADDR` (`curl 127.0.0.1:8200` → 000) | **Break-glass only**, behind the route health check above and only once the route itself is down: `kubectl port-forward -n openbao svc/openbao-openbao 8200:8200` (same backend the route uses). Fix the route instead of parking a permanent forward. |
+| `bao read …/host/agent/gt` fails after the route answers | Record/property genuinely missing → `host:seed` (create) or `--rotate` + ack (overwrite). Never keyring fallback. |
+| x509 unknown authority, route answers | This skill: fingerprint census → authority proof → redistribute. |
 | SKID(root-live) == AKID(int-live) | Live root is authoritative. Anchor + workstation + stale exports align TO it. |
 | Anchor already == live root | Skip replacement; the breakage is workstation-only (or a stale file like `~/athanor-root-ca.crt`). |
 

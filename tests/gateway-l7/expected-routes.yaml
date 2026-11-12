@@ -17,13 +17,13 @@ routes:
     hostname: flux.athanor.local
     backend: "flux-system-flux-operator:9080"
     file: infrastructure/controllers/core/system/flux-operator/base/networking/route-http.yaml
-  - name: linkding
-    namespace: linkding
-    kind: HTTPRoute
-    parents: internal-gateway/websecure
-    hostname: linkding.athanor.local
-    backend: "linkding:9090"
-    file: apps/linkding/base/networking/route-http.yaml
+#   - name: linkding
+#     namespace: linkding
+#     kind: HTTPRoute
+#     parents: internal-gateway/websecure
+#     hostname: linkding.athanor.local
+#     backend: "linkding:9090"
+#     file: apps/linkding/base/networking/route-http.yaml
   - name: blocky
     namespace: blocky
     kind: HTTPRoute

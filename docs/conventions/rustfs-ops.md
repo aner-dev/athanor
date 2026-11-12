@@ -121,10 +121,14 @@ proving them against RustFS, never improvised from upstream docs mid-task.
     ESO form doubles the segment:
     `404 ... /v1/secret/data/data/k8s/<ns>/<app>`.
 
-  `patch` also needs a live OpenBao session (`kubectl port-forward -n openbao
-  svc/openbao-openbao 8200:8200` plus a token); without it the failure is
-  `connection refused`, which is NOT a path problem — order the checks: refused =
-  transport, 404 = path, 403 = token/policy.
+  `patch` also needs a live OpenBao session, and the address ordering matters:
+  first move is the declarative route, `BAO_ADDR=https://bao.athanor.local` (a
+  token plus the route, no port-forward). The loopback default
+  `http://127.0.0.1:8200` only answers with a forward up, so it is break-glass:
+  `kubectl port-forward -n openbao svc/openbao-openbao 8200:8200` when the route
+  itself is down. Without a session the failure is transport — `connection refused`
+  on loopback, `503`/DNS/TLS on the route — which is NOT a path problem. Order the
+  checks: transport = address, 404 = path, 403 = token/policy.
 
   **Rotating the value is only half the job: the consumer caches credentials at
   process start.** Verified 2026-10-17: after the OpenBao write landed

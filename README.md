@@ -92,7 +92,7 @@ Current workloads under `apps/`:
 | <img src="docs/media/logos/forgejo.svg" height="20" alt="Forgejo"/> | `forgejo-runner` | [forgejo/runner](https://code.forgejo.org/forgejo/runner) |
 | <img src="docs/media/logos/headplane.svg" height="20" alt="Headplane"/> | `headplane` | [tale/headplane](https://github.com/tale/headplane) |
 | <img src="docs/media/logos/headscale.svg" height="20" alt="Headscale"/> | `headscale` | [juanfont/headscale](https://github.com/juanfont/headscale) |
-| <img src="docs/media/logos/linkding.svg" height="20" alt="linkding"/> | `linkding` | [sissbruecker/linkding](https://github.com/sissbruecker/linkding) |
+<!-- linkding deshabilitado hasta su deployment | <img src="docs/media/logos/linkding.svg" height="20" alt="linkding"/> | `linkding` | [sissbruecker/linkding](https://github.com/sissbruecker/linkding) | -->
 | <picture><source media="(prefers-color-scheme: light)" srcset="docs/media/logos/opentelemetry.svg" /><img src="docs/media/logos/opentelemetry-white.svg" height="20" alt="OpenTelemetry"/></picture> <img src="docs/media/logos/ntfy.png" height="20" alt="ntfy"/> | `observability` | [open-telemetry](https://github.com/open-telemetry) · [binwiederhier/ntfy](https://github.com/binwiederhier/ntfy) |
 | | `portfolio-site` | first-party, no upstream |
 | | `quartz-website` | [jackyzha0/quartz](https://github.com/jackyzha0/quartz) |

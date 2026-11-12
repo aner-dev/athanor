@@ -373,7 +373,7 @@ resolve_agent_token() {
 
   local raw
   if ! raw="$(bao read -format=json "${path}" 2>/dev/null)"; then
-    die 2 "cannot read the agent credential from OpenBao (${path}) — check BAO_ADDR (${BAO_ADDR:-unset}), BAO_TOKEN (eval \"\$(mise run bao:auth)\") and that the OpenBao port-forward is up"
+    die 2 "cannot read the agent credential from OpenBao (${path}) — check BAO_ADDR (${BAO_ADDR:-unset}) and BAO_TOKEN (eval \"\$(mise run bao:auth)\"). Connectivity first move is the declarative route: BAO_ADDR=https://bao.athanor.local (no port-forward needed). The manual forward is break-glass only, when the route itself is down: kubectl port-forward -n openbao svc/openbao-openbao 8200:8200"
   fi
 
   local value
@@ -454,7 +454,7 @@ cmd_token() {
 
   local raw
   if ! raw="$(bao read -format=json "${path}" 2>/dev/null)"; then
-    die 2 "cannot read broker credentials from OpenBao (${path}) — check BAO_ADDR, BAO_TOKEN (eval \"$(mise run bao:auth)\") and port-forward"
+    die 2 "cannot read broker credentials from OpenBao (${path}) — check BAO_ADDR and BAO_TOKEN (eval \"$(mise run bao:auth)\"). Connectivity first move is the declarative route (BAO_ADDR=https://bao.athanor.local); the manual port-forward is break-glass only"
   fi
 
   local private_key app_id installation_id

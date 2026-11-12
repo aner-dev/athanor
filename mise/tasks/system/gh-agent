@@ -14,8 +14,18 @@
 #   c1a  the agent issue-filer credential (default here)
 #   c3   the agent notifications credential
 #
-# Requires: BAO_ADDR (repo default http://127.0.0.1:8200), BAO_TOKEN
-# (eval "$(mise run bao:auth)") and the OpenBao port-forward up.
+# Requires: BAO_TOKEN, and a reachable OpenBao. The first move is the
+# declarative route — `export BAO_ADDR=https://bao.athanor.local` (LAN host
+# .241 behind Blocky .242, valid internal TLS, no port-forward needed). The
+# repo default `http://127.0.0.1:8200` only works while a manual forward is up,
+# so treat `kubectl port-forward -n openbao svc/openbao-openbao 8200:8200` as
+# break-glass for when the route itself is down. The token itself:
+# `eval "$(mise run bao:auth)"`.
+#
+# Default is the declarative route (`mise.toml [env]`, ADR-118): no export or
+# forward needed. Break-glass (route down): forward up + call the underlying
+# script directly with BAO_ADDR=http://127.0.0.1:8200 (`mise run` always
+# applies [env] over exports, so only direct scripts honor the override).
 #
 # Normative source: docs/conventions/github-cli-standard.md, section 2.
 

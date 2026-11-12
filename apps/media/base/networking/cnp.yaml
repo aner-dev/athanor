@@ -7,8 +7,9 @@ spec:
   description: >-
     Zero-trust isolation for Prowlarr (the tracker/indexer SSOT). Egress only to
     the hosts Prowlarr itself owns — indexer-definition sync, cloud/update API
-    and release artifacts — over HTTPS. No ingress: Prowlarr is consumed over
-    Tailnet / kubectl port-forward, never through a Gateway route (S6). DNS is
+    and release artifacts — over HTTPS. Ingress only from the arr family
+    itself and from the internal Gateway (Tailnet, T7) — never an external
+    route. DNS is
     inherited from ccnp-global-dns-egress and is never opened per workload;
     every other direction stays under ccnp-global-zero-trust-baseline.
   # Identity: app-template pins app.kubernetes.io/name to the semantic app name
@@ -59,8 +60,9 @@ spec:
             - port: "9696"
               protocol: TCP
     # Kubelet probes bypass CNP evaluation and need no lane (qbittorrent
-    # precedent); no Gateway/Envoy lane exists because Prowlarr has no
-    # HTTPRoute (S6), and no metrics lane because it exposes no /metrics.
+    # precedent); the Gateway/Envoy lane is internal-only (HTTPRoute
+    # prowlarr.athanor.local on internal-gateway, T7), and no metrics lane
+    # because it exposes no /metrics.
   egress:
     # DNS inherited via CCNP ccnp-global-dns-egress — never duplicated here
     # (design-cilium-policy hard rule).

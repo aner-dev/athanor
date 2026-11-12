@@ -7,9 +7,9 @@ spec:
   description: >-
     Zero-trust isolation for Prowlarr (the tracker/indexer SSOT). Egress only to
     the hosts Prowlarr itself owns — indexer-definition sync, cloud/update API
-    and release artifacts — plus the enumerated tracker set (17 FQDNs across
+    and release artifacts — plus the enumerated tracker set (18 FQDNs across
     Nyaa.si, YTS, LimeTorrents and AnimeTosho, one explicit matchName per
-    definition link) over HTTPS. Ingress only from the arr family
+    definition link or API host) over HTTPS. Ingress only from the arr family
     itself and from the internal Gateway (Tailnet, T7) — never an external
     route. DNS is inherited from ccnp-global-dns-egress and is never opened
     per workload; every other direction stays under
@@ -87,10 +87,12 @@ spec:
             - port: "443"
               protocol: TCP
     # 2. Tracker/indexer egress — the written set (S1, operator decision
-    #    2026-11-12: "ok, confirmao la toFQDNs de 17, ejecuta"): 17 FQDNs over
-    #    four public indexers. Every entry below is a verbatim `links:` value of
-    #    the Prowlarr indexer definition named above its group — no domain is
-    #    inferred, and the four definitions are the only source. Public only:
+    #    2026-11-12: "ok, confirmao la toFQDNs de 17, ejecuta", amended L16
+    #    with the YTS API host): 18 FQDNs over four public indexers. Every
+    #    entry below is a verbatim value of the Prowlarr indexer definition
+    #    named above its group (`links:`, or the definition's own API-host
+    #    default for YTS) — no domain is inferred, and the four definitions
+    #    are the only source. Public only:
     #    there are zero private tracker accounts (S2, 2026-11-12), so no private
     #    tracker domain appears here until one is ticked.
     #    ENUMERATE, never `toEntities: [world]` (operator decision 2026-11-10):
@@ -134,11 +136,16 @@ spec:
         - matchName: "nyaa.media"
         # YTS — definitions/v11/yts.yml (2026-10-01). Movies only; the
         # cheapest per-movie footprint (small 720/1080/2160 encodes).
+        # NOTE (L16): YTS searches https://{{ .Config.apiurl }}/api/v2/…, whose
+        # default is verbatim `movies-api.accel.li` — NOT one of the site
+        # `links:`. Without this entry every YTS query dies on egress while
+        # the site links stay green.
         - matchName: "yts.gg"
         - matchName: "yts.ninjaproxy1.com"
         - matchName: "yts.proxyninja.org"
         - matchName: "yts.torrentbay.st"
         - matchName: "yts.torrentsbay.org"
+        - matchName: "movies-api.accel.li"
         # LimeTorrents — definitions/v11/limetorrents.yml, links re-verified
         # 2026-11-12. Maps Movies and TV/Anime. The `www.` prefix on the first
         # host is verbatim (the definition lists it that way), not a typo.

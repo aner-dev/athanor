@@ -18,6 +18,12 @@
 # break-glass for when the route itself is down. The token itself:
 # `eval "$(mise run bao:auth)"`.
 #
+# Boundary (verified 2026-11-12): `mise run` applies `mise.toml [env]`, which
+# pins BAO_ADDR to loopback even when exported — direct `bao` honors the
+# export, this task does not (yet). Until the default changes (needs ADR),
+# this task still needs the forward up; the no-forward bypass is direct `bao`
+# plus the underlying script (see vault-batch).
+#
 # Normative source: docs/conventions/host-credential-standard.md, section 3.
 
 set -euo pipefail

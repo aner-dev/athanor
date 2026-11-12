@@ -41,10 +41,10 @@ loopback default `http://127.0.0.1:8200` is break-glass (it needs
 ```sh
 bash -c '
 _prev_bao_addr="${BAO_ADDR:-__unset__}"
-export BAO_ADDR=https://bao.athanor.local        # declarative route: no port-forward, no -k
+export BAO_ADDR=https://bao.athanor.local        # direct bao honors this (route, no forward); mise-run lines below do NOT (mise.toml [env] pins loopback — verified 2026-11-12)
 export BAO_TOKEN="$(secret-tool lookup Title "openbao root token")"
-bao read -format=json secret/data/host/agent/gh | jq -r ".data.data | keys"   # names only
-mise run gh:agent -- issue view 123 --json url                                # resolves its own token, no extra prompt
+bao read -format=json secret/data/host/agent/gh | jq -r ".data.data | keys"   # names only, via route
+mise run gh:agent -- issue view 123 --json url                                # still loopback-pinned: needs the forward up until the default changes (needs ADR), or call scripts/gh-harness.sh directly with the token from the line above (same shell, no second lookup)
 if [ "${_prev_bao_addr}" = "__unset__" ]; then unset BAO_ADDR; else export BAO_ADDR="${_prev_bao_addr}"; fi
 unset _prev_bao_addr BAO_TOKEN VAULT_TOKEN; echo CLEANED'
 ```

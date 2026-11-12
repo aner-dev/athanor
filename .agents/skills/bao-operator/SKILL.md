@@ -71,6 +71,12 @@ bao status                                    # Sealed false is the health read
   `[env]` default is metadata work and needs its own ADR.
 - A permanent forward unit is not the fix. Escalation rule, the trade-offs, and the
   evidence: `docs/til/2026-11-12-port-forward-vs-declarative-route.md`.
+- Boundary inside `mise run` (verified 2026-11-12): `mise.toml [env]` pins
+  `BAO_ADDR` to loopback for every `mise run` task, discarding any export — so
+  `mise run gh:agent/gt:agent/bao:verify/...` still dial loopback even with the
+  route exported. Route-first holds for direct `bao`; for those tasks use the
+  forward or the direct-script bypass in `vault-batch` until the default changes
+  (needs ADR, out of scope here).
 
 ## Two false readings to never repeat
 

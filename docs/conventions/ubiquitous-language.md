@@ -180,6 +180,27 @@ Each entry uses: **Term / Status / Definition / Avoid / Relations / Flagged ambi
 - **Relations:** gate G3 of provider admission; interacts with the shared `/data` PVC budget and with the `torrent-plane` kill-switch means no-membership-without-VPN.
 - **Flagged ambiguity:** "obligation" alone is overloaded with contract obligations; always qualify as `seed-obligation`.
 
+### identity-plane — proposed (2026-11-11)
+
+- **Definition:** The single deployment that answers the authentication question for the internal plane — `/api/authz/ext-authz` for edge enforcement plus the OIDC provider for apps that speak it — governed by one `access_control` policy in git. Today it is Authelia (`apps/authelia/`, ADR-119).
+- **Avoid:** `SSO stack`, `auth proxy` (that is one mechanism, not the plane), `IdP` alone (describes only the OIDC half), and naming a product when the architectural role is meant.
+- **Relations:** fronted by the `portal` host `auth.athanor.local`; enforces `protected-route`s; consumes `secret-payload` material via ESO; the exclusion list in ADR-119 §7 is part of its definition, not an exception to it.
+- **Flagged ambiguity:** "SSO" alone is overloaded — it names the user-visible outcome (one login), not the component. Say `identity-plane` for the component.
+
+### protected-route — proposed (2026-11-11)
+
+- **Definition:** A route rule that carries an `ExternalAuth` filter (GEP-1494), so a browser request reaches the backend only after the identity plane answers `200`. Scoped **per route and per rule**, not per gateway and not per host.
+- **Avoid:** `secured route`, `auth route`, `locked UI` — they hide which scope is meant.
+- **Relations:** requires a `ReferenceGrant` line in `apps/authelia/base/networking/reference-grant.yaml` and a CNP lane admitting `fromEntities: [ingress, world, host]`; never applies to a host on the never-protect list (`docs/conventions/ui-authentication.md`).
+- **Flagged ambiguity:** a host can serve a `protected-route` and an unprotected route at once (Forgejo UI vs its git API), so "protected host" is meaningless — always name the route rule.
+
+### break-glass-revert — proposed (2026-11-11)
+
+- **Definition:** The recovery operation for a `protected-route`: a git-committed removal of one route's `ExternalAuth` filter, reconciled by Flux, which restores that app's native login. Route-scoped by construction — there is no gateway-scoped equivalent, and adding one is a different decision with its own ADR.
+- **Avoid:** `bypass`, `disable SSO` (unqualified), `fail-open` — the last one also names a behaviour the Gateway API does not define.
+- **Relations:** the first recovery step in `docs/guides/sso-break-glass.md`; paired with per-app credentials staying configured (spec S2) so the reverted route is usable immediately.
+- **Flagged ambiguity:** "break-glass" alone covers several mechanisms here (portal access, OpenBao root token, port-forward). Qualify the one meant.
+
 ## Rejected terms
 
 | Term | Reason | Date |

@@ -46,3 +46,10 @@ spec:
               protocol: TCP
             - port: "9080"
               protocol: TCP
+            # 9091: Authelia's ext-authz endpoint. The Gateway Envoy dials it for
+            # every protected route's ExternalAuth filter and for the
+            # auth.athanor.local portal route (ADR-119 §9). Same world-lane
+            # argument as every other number here (cilium#49297): the backend
+            # ClusterIP evaluates as world on the upstream hop.
+            - port: "9091"
+              protocol: TCP

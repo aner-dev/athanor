@@ -77,7 +77,7 @@ Everything a later session needs to answer search questions without re-discoveri
 |---|---|---|---|
 | SearXNG (L3) | `127.0.0.1:8080` | podman `searxng` | OpenRC `fetch-stack` service; `:8080` all-interfaces by design |
 | CRW (L2) | `127.0.0.1:3001` | podman `crw` | `:3000` reserved by the forgejo kubectl port-forward — do not "fix" back |
-| OpenBao (secrets plane) | `127.0.0.1:8200` | kubectl port-forward (manual) | `bao:auth` pop-up flow; unrelated to search but adjacent |
+| OpenBao (secrets plane) | `https://bao.athanor.local` | `HTTPRoute openbao` (declarative) | route first: no port-forward, no `-k`. The loopback `127.0.0.1:8200` only works behind a manual `kubectl port-forward` and is break-glass. `bao:auth` pop-up flow; unrelated to search but adjacent |
 | Agent call log (this slice) | `$STATE/fetch-stack/calls.log` | `scripts/fetch.sh` | one JSON line per invocation (see Metrics) |
 | Engine probe log | `$STATE/fetch-stack/engine-probe.log` | `probe.sh` + daily cron | T4 feed; install cron post-merge |
 | Pi sessions (forensic) | `/home/aner/.gentle-shell/agent/sessions/*/*.jsonl` | Pi runtime | `toolName:"web_search"` + `Providers used:` line |

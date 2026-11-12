@@ -120,9 +120,11 @@ Start with [README](README.md), then [ADR-053](053-adr-lifecycle-standard.md) + 
 | [095](095-openbao-adopt-alias-without-rotation.md) | Adopt Alias Without Rotation | Accepted | Amends ADR-088's generator vocabulary with `adopt:<OLD>`; supersedes nothing |
 | [111](111-host-credential-provisioning-under-one-unlock.md) | Host Credential Provisioning Under One Authorized Unlock | Proposed | Agents seed host-plane records and mint scoped Forgejo tokens under one unlocked vault; controls are the manifest ceiling + vault gate + audit line, the ack is a decision record (D2), `contract.yaml` untouched (D6) |
 | [113](113-chart-vehicle-default.md) | Chart Vehicle Default (native vs app-template vs raw) | Proposed | Vendor chart wins; else bjw-s app-template; raw only CronJob/static class; ADR-085 is identity-only |
+| [118](118-mise-env-bao-addr-route-default.md) | mise [env] BAO_ADDR Route Default | Accepted | Workstation client default is the declarative route; VAULT_ADDR/TF_VAR/transit deliberately untouched; break-glass is forward + direct script |
 | [112](112-scoped-debug-capability.md) | Scoped Agent Debug Capability (Read-Only Doas Wrapper + Ephemeral Debug Pod) | Proposed | Read-only wrapper allowlist + ephemeral pod; scopes k3d-local-dev never-sudo; related 080, 110 |
 | [115](115-agent-exec-lanes.md) | Agent Exec Lanes — Read-Only by Default, Mutation by Ceremony | Accepted | Supersedes ADR-080; read-only exec named per lane, mutation by per-operation ceremony; host plane stays ADR-112 |
 | [117](117-media-capability-class-pss.md) | Capability-Class Privileged for the Media Namespace | Proposed | `media` enforce privileged + warn restricted for gluetun NET_ADMIN (no node access); CI gate substitutes admission; relates ADR-094/114 |
+| [119](119-identity-plane-authelia-hybrid-sso.md) | Identity Plane — Authelia as Single Login, Hybrid OIDC + Edge Ext-Authz | Proposed | One process behind one policy: `/api/authz/ext-authz` on routes + OIDC for Forgejo/Grafana; cookie domain `athanor.local`; fail-closed, break-glass = route-scoped GitOps revert; OpenBao UI, ntfy, registry and L4 lanes excluded by design |
 
 ## Observability
 

@@ -25,6 +25,11 @@ resources:
   # qui moved with it (same PR): the human WebUI for qBit also lives in
   # `media` now, so no ./qui/production/ line either.
   - ./media/production/ # feat/prowlarr L2 indexer SSOT + L1 torrent plane + qui UI, single media ns (app-template, internal HTTPRoutes only, no /data for Prowlarr)
+  # T2 sso-authelia (ADR-119): identity plane adopted with NO protected route
+  # yet — rollout step 1 of ADR-119 §8. The ext-authz filter and the route
+  # bindings land in T3/T4; adopting the deployment now is what makes that
+  # wiring measurable on a live process.
+  - ./authelia/production/
 
   # --- NOT ADOPTED (uncomment when ready) ---
   # Passthroughs (uncommenting deploys base content):

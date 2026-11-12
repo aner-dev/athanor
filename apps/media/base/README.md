@@ -68,12 +68,17 @@ The Prowlarr API key is **minted by the app on first boot**, not by us
 `ExternalSecret` and the adoption ceremony land in T5 of the feature document;
 nothing in this slice carries secret material.
 
-## Egress: one rule still pending
+## Egress: enumerated tracker set
 
-The CNP allows 443 to the three hosts Prowlarr contacts on its own —
-`indexers.prowlarr.com` (definition sync), `prowlarr.servarr.com` (cloud/update
-API), `releases.servarr.com`. DNS is inherited cluster-wide and never opened per
-workload.
+The CNP allows 443 to two disjoint host sets. First, the three hosts Prowlarr
+contacts on its own — `indexers.prowlarr.com` (definition sync),
+`prowlarr.servarr.com` (cloud/update API), `releases.servarr.com`. Second, the
+**17 tracker FQDNs** of the written indexer set (S1, operator decision
+2026-11-12): Nyaa.si 5, YTS 5, LimeTorrents 5, AnimeTosho 2 — the last pair
+includes `feed.animetosho.net`, the definition's API host, which is *not* in its
+`links:` and therefore gets its own entry. Every FQDN is a verbatim `links:`
+value of the Prowlarr definition named in the CNP comment; nothing is inferred.
+DNS is inherited cluster-wide and never opened per workload.
 
 Inbound, the only admitted peer is the arr family itself: pods in namespace
 `media` on `9696/TCP`, selected by the ADR-040 namespace sub-prefix. There is no
@@ -81,13 +86,23 @@ family-level CCNP and none is planned — network policy does not govern mounts,
 and every CCNP in this repo is platform. A Gateway lane exists only if a future
 slice adds an HTTPRoute.
 
-**Tracker egress is not written yet.** This repo records no indexer domain list,
-and inventing one would be policy built on a guess. With only these rules
-Prowlarr starts, serves, updates definitions — and cannot index. The owner
-supplies the indexer list (public and private) and each one becomes an explicit
-`matchName`/`matchPattern` entry; this CNP is **enumerated, never
-`toEntities: [world]`** — qBittorrent holds the world lane because it talks to
-arbitrary peers, trackers and DHT, and that argument does not transfer to a
-service that concentrates every indexer API key. A single indexer with
-non-enumerable rotating domains may get a documented per-indexer exception; a
-blanket world rule never.
+**Tracker egress is written.** Prowlarr starts, serves, updates definitions, and
+can index the four ticked trackers. The set is **enumerated, never
+`toEntities: [world]`** (S8): qBittorrent holds the world lane because it talks
+to arbitrary peers, trackers and DHT, and that argument does not transfer to a
+service that concentrates every indexer API key. All four indexers are
+**public**, matching the current account posture — zero private torrent or arr
+accounts as of 2026-11-12 (S2) — so no private-tracker domain appears until one
+is ticked.
+
+Deliberately out of the rule, each with a recorded reason: **1337x** stays
+behind the deferred FlareSolverr workload (T12/S4 — its definition reports
+sustained IP blocking and an unauthenticated fetch got HTTP 403, and a solver is
+an unenumerable egress by construction, so it lands as its own workload or not
+at all); **The Pirate Bay** (18 links) and the two **Kickass** clones are Phase
+2, opened only on measured misses, never preemptively; **EZTV** is TV-only;
+**Tokyo Toshokan** / **ShanaProject** are outside the S1 set; and
+**TorrentGalaxy**, **RARBG**, **BitSearch**, **SolidTorrents**, **SubsPlease**,
+**Nyaa Pantsu** and **AniDex** have no definition in Prowlarr today, so there is
+no host to enumerate. A single indexer with non-enumerable rotating domains may
+later get a documented per-indexer exception; a blanket world rule never.

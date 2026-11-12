@@ -18,8 +18,8 @@ metadata:
     # (ccnp-metrics-target-ingress rule 1 pins no port); the target set is
     # still gated by per-workload scrape objects, of which Prowlarr has none.
     athanor.io/metrics-scrape: "true"
-    # No athanor.io/gateway label: no workload in this namespace has an
-    # HTTPRoute (Prowlarr S6, qBit S4 — Tailnet / kubectl port-forward only).
+    # No athanor.io/gateway label: the only Gateway workloads in this
+    # namespace are internal-only HTTPRoutes (prowlarr, qui — never external).
     # No athanor.io/s3-client: no S3 lane here.
     # --- 2. Pod Security Standards Admission (PSS) ---
     # enforce MUST be privileged (ADR-117, capability-class privileged):
@@ -50,4 +50,5 @@ metadata:
     athanor.io/owner: "aner"
     athanor.io/docs-reference: "odd/tasks/prowlarr.md"
     # Family occupants: prowlarr (prowlarr.md), qbittorrent torrent plane
-    # (odd/tasks/qbittorrent-post-vpn.md — namespace migration slice).
+    # (odd/tasks/qbittorrent-post-vpn.md — namespace migration slice) and
+    # qui, the human WebUI for qBit (internal HTTPRoute only).

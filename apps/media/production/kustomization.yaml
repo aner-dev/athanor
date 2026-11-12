@@ -15,8 +15,10 @@ kind: Kustomization
 resources:
   - ../base # Prowlarr (L2 indexer SSOT)
   - ../qbittorrent/base # torrent plane: gluetun + qBit + pf-update (L1)
+  - ../qui/base # qui: human WebUI for qBit (internal HTTPRoute only)
   # Longhorn RecurringJobs live in longhorn-system (own overlays — the bases'
   # `namespace: media` pin would rewrite them; pin-escape rule). Groups stay
   # per-app: `prowlarr`, `qbittorrent` (never `default`).
   - ../base/storage
   - ../qbittorrent/base/storage
+  - ../qui/base/storage

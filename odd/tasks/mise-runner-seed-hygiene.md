@@ -18,7 +18,7 @@ Extirpar la credencial del runner hardcodeada en `bao-seed-all` y dejar ceremoni
 ## Constraints
 - No leer ni imprimir valores de secretos. Nombres y líneas solamente.
 - Preservar todos los demás seeds. No tocar `mise.toml` salvo que el wiring lo exija (no lo exige).
-- Prohibido `wt switch/merge/remove` y `git worktree`: el humano provee el worktree, el agente trabaja adentro.
+- Prohibido `wt merge/remove` y `git worktree` fuera del lane asignado. [SUPERSEDED 2026-11-12: ver `AGENTS.md:61-63` — `wt switch -c --base forgejo/main` es plumbing del agente bajo sesión autorizada; `wt merge/remove` siguen prohibidos.] El humano provee el worktree por defecto, el agente trabaja adentro del que se le asignó.
 
 ## Delegation mandate
 Coordinador sintetiza, scouts exploran. Coordinador escribe CERO ediciones antes de que los scouts devuelvan evidencia file:line (bloque seed, wiring, scope de fix-openbao-transit, ceremonia en secrets-ops-skills). Scouts devuelven evidencia solamente. Sin subagentes, ejecutar inline en orden y registrar el fallback.

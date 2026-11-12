@@ -46,6 +46,11 @@ Notes that matter:
   since `fix/mise` #333) — one lookup, same cost. Prefer it when the whole
   batch is `mise run` commands; prefer inline substitution when mixing raw
   `bao read`/`curl` calls.
+- Credential order is keyfile-only machine DB first (`keepassxc-cli show -s`,
+  no D-Bus, no access prompt), then `secret-tool lookup` while that DB is
+  unprovisioned — so today's pop-up means the machine DB is missing, not that
+  batching failed (sysadmin ADR-015).
+- Full `keepassxc-cli` command reference (hands-on verified, dummy data only): sysadmin `skills/keepassxc-cli/SKILL.md` — invocation shape, verified table, value-move ceremony.
 - Never `export BAO_TOKEN` expecting it to survive to your next tool call.
   It won't. Each call starts unset.
 - Values live in shell vars and die with `unset` in the same call. Never
@@ -67,5 +72,5 @@ Notes that matter:
 - Assuming the DB unlock lasts: unlock idle-timeout only skips the *unlock*
   prompt, never the per-connection *access* prompt. Zero-prompt operation
   needs `keepassxc-cli`+keyfile or `ConfirmAccessItem=false` on a
-  machine-only group — both live in `~/sysadmin`, see
-  `docs/research/keepassxc-zero-prompts.md`.
+  machine-only group — both live in `~/sysadmin`; machine-DB path per
+  sysadmin ADR-015 (the `keepassxc-zero-prompts.md` research note never landed on disk).

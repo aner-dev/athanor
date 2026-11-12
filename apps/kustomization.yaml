@@ -22,7 +22,9 @@ resources:
   # Torrent plane (gluetun+qBit, L1) is NOT listed on its own line any more:
   # it migrated out of the `qbittorrent` namespace into the family namespace
   # `media` (L0.5 / ADR-114) and deploys from ./media/production/ below.
-  - ./media/production/ # feat/prowlarr L2 indexer SSOT + L1 torrent plane, single media ns (app-template, no HTTPRoute, no /data for Prowlarr)
+  # qui moved with it (same PR): the human WebUI for qBit also lives in
+  # `media` now, so no ./qui/production/ line either.
+  - ./media/production/ # feat/prowlarr L2 indexer SSOT + L1 torrent plane + qui UI, single media ns (app-template, internal HTTPRoutes only, no /data for Prowlarr)
 
   # --- NOT ADOPTED (uncomment when ready) ---
   # Passthroughs (uncommenting deploys base content):

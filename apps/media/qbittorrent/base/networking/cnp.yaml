@@ -6,10 +6,11 @@ metadata:
 spec:
   description: >-
     Zero-trust isolation for the torrent plane (gluetun + qBit) in the shared
-    media family namespace. Egress only to the world lanes torrents need —
+    media family namespace. Ingress: qui only (same-namespace Web API
+    client, 8080). Egress only to the world lanes torrents need —
     trackers/provider APIs over 443/TCP and the WireGuard handshake on
-    51820/UDP. No ingress: qBit WebUI is consumed over Tailnet /
-    kubectl port-forward, never through a Gateway route (S4). DNS is inherited
+    51820/UDP plus the 1637/UDP provider lane (S2/S4: additive, 51820
+    removal is the purchase-slice cutover). No Gateway route (S4). DNS is inherited
     from ccnp-global-dns-egress, and metrics ingress from
     ccnp-metrics-target-ingress via the namespace scrape label; neither is
     duplicated here.
@@ -25,16 +26,23 @@ spec:
     matchLabels:
       app.kubernetes.io/name: "qbittorrent"
   ingress:
-    # NO ingress lanes. qBit WebUI is Tailnet / kubectl port-forward only
-    # (S4), so no Gateway/Envoy lane exists until a slice adds an HTTPRoute.
-    # Family-internal ingress is NOT opened here either: no other pod in
-    # `media` talks to qBit today (Prowlarr does not sync download clients —
-    # L2 boundary; each *arr app configures qBit in its own slice, and that
-    # slice adds the lane with an explicit port). Kubelet probes bypass CNP
-    # evaluation and need no lane. Metrics/blackbox ingress arrives
-    # cluster-wide via ccnp-metrics-target-ingress (the `media` namespace
-    # carries athanor.io/metrics-scrape).
-    []
+    # 1. qui -> qBit Web API (S7: *arr keep talking to qbit DIRECT; qui is
+    #    the other direct client). Same namespace, so the peer is identified
+    #    by the namespace-prefixed name label (ADR-040). The reciprocal
+    #    egress lane lives in apps/media/qui/base/networking/cnp.yaml; both
+    #    halves are required — Cilium admits a connection only when BOTH ends
+    #    allow it. Kubelet probes bypass CNP evaluation and need no lane.
+    #    No Gateway/Envoy lane: qBit has no HTTPRoute (S4). Metrics/blackbox
+    #    ingress arrives cluster-wide via ccnp-metrics-target-ingress (the
+    #    `media` namespace carries athanor.io/metrics-scrape).
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: "media"
+            app.kubernetes.io/name: "qui"
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
   egress:
     # DNS inherited via CCNP ccnp-global-dns-egress — never duplicated here
     # (design-cilium-policy hard rule; ADR-081 corollary 5).
@@ -60,6 +68,23 @@ spec:
       toPorts:
         - ports:
             - port: "51820"
+              protocol: UDP
+    # 3. WireGuard handshake to the CHOSEN provider (AirVPN, S2). AirVPN's
+    #    WireGuard entry points listen on 1637/UDP; the port is verified
+    #    against two independent client implementations (vopono
+    #    airvpn/wireguard.rs and serversathome/airvpn-wg.sh) and against
+    #    AirVPN's own generator, which answers "zero files in package" for
+    #    every other port including 51820 — so this lane, not rule 2, is the
+    #    one the tunnel uses.
+    #    ADDITIVE by S4: 51820 is NOT removed here. Removing a lane is the
+    #    purchase-slice cutover (after a live handshake proves 1637 is the
+    #    lane in use); until then the pod holds both and one of them is dead
+    #    surface, which is cheaper than a pre-purchase rewrite.
+    - toEntities:
+        - world
+      toPorts:
+        - ports:
+            - port: "1637"
               protocol: UDP
     # NOTE (deferred, not widened now): torrent peer traffic uses negotiated
     # ports after the VPN is up. Widening world TCP/UDP to the swarm happens

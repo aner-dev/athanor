@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+#MISE description="Run the authorized contract ceremony lane (apply -> ceremony stdin -> converge -> validate -> audit)"
+#MISE alias="contract:ceremony"
+#
+# Thin wrapper. The lane is scripts/contract-ceremony.sh: it refuses without an
+# approved diff digest, refuses a ceremony path outside /tmp or a property that
+# is not declared human-ceremony, refuses to authenticate, and never prints a
+# value. Every step is gated on the previous exit 0.
+#
+# mise names this task `cluster:contract-ceremony` from the path. The `alias`
+# directive adds the short documented form, so `mise run contract:ceremony --
+# --proposal /tmp/x.yaml --dry-run` and the full name are the same task.
+
+set -euo pipefail
+
+exec "$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)/scripts/contract-ceremony.sh" "$@"

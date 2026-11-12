@@ -52,7 +52,7 @@ case "$STAGE" in
     # down, then exit with validate's code first, down's second.
     LOOP_STATUS=0
     mise run k3d:validate "${EXTRA[@]}" || LOOP_STATUS=$?
-    echo "==> [k3d:loop] 4/4 down (cleanup owner: always runs, even when validate fails)"
+    echo "==> [k3d:loop] 4/4 down (always runs, even when validate fails — agent-owned once validated)"
     DOWN_STATUS=0
     mise run k3d:down "${EXTRA[@]}" || DOWN_STATUS=$?
     if [[ "$LOOP_STATUS" -ne 0 ]]; then

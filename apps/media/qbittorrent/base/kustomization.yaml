@@ -24,6 +24,23 @@ resources:
   # the bare `storage` dir here — the namespace pin would follow it.
   - storage/pvc-data.yaml
 
+# pf-update sidecar script (odd/tasks/airvpn-prep.md T2), same idiom as the
+# forgejo-runner sampler: the script stays a REAL file instead of an inline
+# YAML blob so it can be compiled and functionally exercised outside the
+# cluster (tests/scripts/test-pf-update.sh), and the generator embeds it in
+# the SAME manifest set Flux reconciles.
+# disableNameSuffixHash: the HelmRelease persistence references the ConfigMap
+# by name (qbittorrent-pf-update), so the name must not move per build.
+# generator `namespace: media`: the ConfigMap lands where this base lands
+# (family namespace after the L0.5 migration).
+configMapGenerator:
+  - name: qbittorrent-pf-update
+    namespace: media
+    files:
+      - pf-update.py
+generatorOptions:
+  disableNameSuffixHash: true
+
 labels:
   - includeSelectors: false
     pairs:

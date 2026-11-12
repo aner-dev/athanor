@@ -209,7 +209,7 @@ commits landed out of band and `A..B` no longer means "this slice".
 - L4 (review, 2026-10-22): R7 fresh-session verdict "ready to merge" — handoff envelope `odd/victoriametrics-round-fix/handoff/review` (Engram) covers T8. Q1..Q6 PASS; the full table is preserved below.
 - L5 (evidence, 2026-10-22): PR-1a delivered as #112 — handoff envelope `odd/victoriametrics-round-fix/handoff/worker` covers T4 T9. The pushed branch carried the whole feature branch and was replaced by a re-cut from `main`, never rewritten (D-2).
 - L6 (evidence, 2026-10-22): PR-1b cut and gated, PR #117 open — handoff envelope `odd/victoriametrics-round-fix/handoff/worker` covers T10. One gate is red on `main` itself and belongs to PR-1c (D-7).
-- L7 (open, 2026-10-22): T11–T17 remain. T17 (PR-0) needs its own worktree, which is a human-only action (`wt switch -c docs/victoriametrics-plan-record --base forgejo/main`). PR-2's live proof also waits on the `blocky` regression that #113 left on `main`.
+- L7 (open, 2026-10-22): T11–T17 remain. T17 (PR-0) needs its own worktree [SUPERSEDED 2026-11-12: ver `AGENTS.md:61-63` — `wt switch -c` es plumbing del agente bajo sesión autorizada] (`wt switch -c docs/victoriametrics-plan-record --base forgejo/main`). PR-2's live proof also waits on the `blocky` regression that #113 left on `main`.
 - L9 (correction, 2026-10-22): **`blocky` is not broken and blocks nothing — L7's clause about it is superseded.** Measured live: `HelmRelease/blocky/blocky` Ready `True` (`Helm upgrade succeeded … v19`), release history v17/v18 `failed` at 20:01:10Z/20:01:16Z and **v19 `deployed` at `2026-10-22T20:19:12Z`**, Deployment `blocky` `creationTimestamp` the same second (it was **recreated**, not patched), pod `1/1 Running` with 0 restarts, `dig @192.168.100.242 example.com` answering, and **all five Flux layers `True`**. No commit touched blocky after `8a3a268e`, so the recovery was operational, and v19 succeeding proves the chart-rendered selector already equals the live one. The R5.1 row below stays as the measurement it was; the regression it named is resolved. My flag came from reading a historical `layer-03 False` as current state — the correction is recorded rather than the claim deleted.
 - L8 (evidence, 2026-10-22): T17 cut and published — the human created the worktree and PR-0 is open as **#118** (`docs/victoriametrics-plan-record`, one commit `8056ce7e`, both files materialized verbatim from `fe4a26d2`). Gates 4/4: `check-odd-plan.sh` `PASS 2 | FAIL 0`, `check-adr.sh` PASS 7/7, `check-base-integrity.sh --all` PASS, `validate-changed.sh` nothing to prove (no manifest). CI run 183: **8/8 green, 0 failures**. T17 stays `[ ]` until the merge lands.
 - L10 (evidence, 2026-10-23): the four merged slices and the record — handoff envelope `odd/victoriametrics-round-fix/handoff/close` covers T11 T12 T13 T17 T18. #119 (`334106b6` `da9fcfc1`, 7 files +716/−78), #120 (`5684e84f` `b3555a8d` `deae0aa9` `ff847fc6`, 9 files +569), #122 (the 9 picks `bdb1eae3`…`a63dc214` plus `1cf8708f` and `a7045328`, 54 files +615/−188) and #118 (`8056ce7e`); every run **10/10 `Successful`** read from the job list, never a glyph tally. The record slice is PR **#124**. Two more landed in the same window: #121 (`7c99ec8e` `c010ccc1`, the `AGENTS.md` refinement) and #123 (`30ba599d` `70e39a97`, the `rg` policy resolution, D-18). **T3.8's post-merge live proof is the one item still open on T13** — PR-2 is on `main` now, so only the cluster read remains, and it needs its own authorization.
@@ -686,7 +686,7 @@ The pushed branch is shared history: merge-only, never force-push (Rule 4). A ne
 current `main` is the only route that produces a real slice.
 
 ```
-wt switch -c feat/observability-plane-restore-v2 --base forgejo/main   # human-only; agents never run wt
+wt switch -c feat/observability-plane-restore-v2 --base forgejo/main   # [SUPERSEDED 2026-11-12: ver AGENTS.md:61-63 — plumbing del agente bajo sesión autorizada]
 mise trust && mise install --locked
 git cherry-pick 6ec4577f f56ca339 2795c35a 8282dd8e ae98eb95 158e0541 0806589c
 ```
@@ -1332,7 +1332,7 @@ plans to the harness shape, or land them legacy-shape with the debt recorded lik
 Suggested cut once it is decided (docs-only, independent of PR-1b):
 
 ```
-wt switch -c docs/victoriametrics-plan-record --base forgejo/main   # human-only
+wt switch -c docs/victoriametrics-plan-record --base forgejo/main   # [SUPERSEDED 2026-11-12: ver AGENTS.md:61-63]
 ```
 
 One commit taking both files' final state from `feat/victoriametrics` (`eae33a27`), gates `check-adr.sh` +

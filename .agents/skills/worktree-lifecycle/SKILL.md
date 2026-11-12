@@ -37,6 +37,7 @@ A feature lane is an isolated, resumable working tree on its own branch, opened 
 - **Branch names follow `branch-worktree-naming.md`** (closed set of 13 prefixes, `<type>/<slug>`, slug under ~30 chars). The agent proposes the name; the human overrides only by naming branch+base.
 - **Never nest worktrees inside the repo** — it pollutes Flux `kustomization` globs and `rg` results. Sibling directories only.
 - **Work inside the lane you were given; never switch branches inside it.** The agent never checks out a different branch in the tree it was placed in.
+- **Plumbing is the agent's; decisions are the human's.** Opening the lane (`wt switch --create --base forgejo/main`), pushing it (`git push forgejo <branch>`) and opening its PR (`mise run gt:agent -- pr create -R forgejo_admin/athanor`) are agent steps once the session is authorized — the human authorizes the session or the operation, never each command (`AGENTS.md` "Worktrees: the human's are human-only", L61-63; "Remotes: forgejo is canonical", L99). Still prohibited to the agent: `wt merge`, `wt remove`, checking out another branch in the tree it was given, working in the principal checkout, and merging — the merge is human-ordered, after a fresh-session review.
 - **Private/shared is declared, not assumed.** Before any rebase, merge, or force-push: declare `private` or `shared`, show `git rev-parse @{u}` as evidence, cite `update-strategy.md` rule 4 (pushed/shared/`main` → merge only, never rewrite).
 - **One live feature document per branch.** `odd/tasks/<slug>.md` is the branch's commit #1 with `Status: Active` + `Lane:` (`odd-plan-standard.md` rule 7). A round on the same branch extends it (new task IDs, one verbatim `## Log` entry) — never a second live document.
 - **Markers are cleared on completion.** Never leave a marker on a branch you no longer own; retire-time clears stay human (`worktree-workflow.md` step 12).
@@ -51,8 +52,8 @@ A feature lane is an isolated, resumable working tree on its own branch, opened 
 |---|---|---|
 | Analysis ready, feature decided (phase 1→2 trigger) | Validate the slug against `branch-worktree-naming.md` (13 prefixes) → open the lane off `forgejo/main` (base mandatory) → write `odd/tasks/<slug>.md` as commit #1 with `Status: Active` + `Lane:` → record the `lane:` verdict; state the trigger, never an `@` invocation | `wt switch --create <type>/<slug> --base forgejo/main` |
 | Feature branch, 2+ files | Open a lane off `forgejo/main` | `wt switch --create --base forgejo/main` |
-| PR ready, green gates, fresh review done | Open the PR → review → merge → retire the lane | `gt pr create` → `gt pr merge` → `wt remove` |
-| Trivial docs, single commit, justified in the PR | Local merge allowed (exception) | `wt merge` |
+| PR ready, green gates, fresh review done | Open and push the PR (agent) → fresh-session review → merge + retire (human) | `gt pr create` → `gt pr merge` → `wt remove` |
+| Trivial docs, single commit, justified in the PR | Local merge allowed (exception; human-run — the agent never runs `wt merge`) | `wt merge` |
 | Abandoned lane / stale marker / collision | Inspect lane state; clear the marker; ask the human | `wt list`, `wt config state marker clear` |
 | Stale base (local `main` behind `forgejo/main`) | Fetch the canonical remote; never commit onto a stale base | `git fetch forgejo` |
 | Slice on top of an existing slice | No nesting; parent merges first, child rebases | `--base=@` |
@@ -67,14 +68,14 @@ The lane model above is the contract; these are the commands this repo currently
 | Phase | Lane action | Command |
 |---|---|---|
 | 1. Declare | Classify the branch private/shared with upstream evidence; validate the slug | `git rev-parse @{u}` + `branch-worktree-naming.md` |
-| 2. Open | Create the lane off the canonical base | `wt switch --create --base forgejo/main -- '<task-slug>'` |
+| 2. Open | Create the lane off the canonical base (agent, under the authorized session) | `wt switch --create --base forgejo/main -- '<task-slug>'` |
 | 3. Occupy | Work inside the new tree; never check out another branch in it | — |
 | 4. Per work unit | Edit, test, commit (Conventional Commit); preview the local gates | `wt hook pre-merge --dry-run` |
 | 5. Pre-push | Base-integrity and ADR checks; record the commit in the feature doc | `scripts/check-base-integrity.sh --base forgejo/main --all` |
-| 6. Publish | Push to `forgejo`; open the PR with the template plus one `type:*` label. Agent form is `mise run gt:agent -- pr create -R forgejo_admin/athanor ...` — never nest `scripts/gt-forgejo.sh` inside `gt:agent`, and pass `-R` explicitly | `gt pr create` (shape and flags: `gt-pr-workflow`) |
+| 6. Publish | Push to `forgejo`; open the PR with the template plus one `type:*` label (agent step under the authorized session). Agent form is `mise run gt:agent -- pr create -R forgejo_admin/athanor ...` — never nest `scripts/gt-forgejo.sh` inside `gt:agent`, and pass `-R` explicitly | `gt pr create` (shape and flags: `gt-pr-workflow`) |
 | 7. Prove | Wait for CI green **plus** fresh-session review; never merge from the execution session | — |
-| 8. Land | Merge once review passed and the human authorized the order; confirm `forgejo/main` advanced | `gt pr merge` (or the UI) |
-| 9. Retire | Fast-forward local `main`, remove the tree, clear the marker, log the close in the feature doc | `wt remove`, `wt config state marker clear` |
+| 8. Land | Human step: merge once review passed and the human authorized the order; confirm `forgejo/main` advanced | `gt pr merge` (or the UI) |
+| 9. Retire | Human step: fast-forward local `main`, remove the tree, clear the marker, log the close in the feature doc | `wt remove`, `wt config state marker clear` |
 | 10. Verify | Anything that needs a new session gets one; never reuse the execution session | — |
 
 Pin note: `worktrunk` 0.80.0 via `mise.toml`. Verify hooks by effect (`wt hook show`), not by reading `worktrunk-standard.md` — that file records an 18-day window where the doc asserted hooks that did not exist.

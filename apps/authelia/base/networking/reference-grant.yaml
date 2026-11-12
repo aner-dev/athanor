@@ -46,7 +46,17 @@ spec:
     - group: gateway.networking.k8s.io
       kind: HTTPRoute
       namespace: victoriametrics
+    # SSO pilot (hubble, flux-operator): each consuming namespace is named,
+    # no wildcards in `from`.
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      namespace: kube-system
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      namespace: flux-system
   to:
     - group: ""
       kind: Service
-      name: authelia
+      # Chart fullname: release `authelia` + chart `authelia` serves as
+      # `authelia-authelia` (bare `authelia` matched nothing → BackendNotFound).
+      name: authelia-authelia

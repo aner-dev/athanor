@@ -10,11 +10,16 @@
 #   NTFY_URL=https://ntfy.sh/<long-random-topic> mise run gh:notify:push
 #   mise run gh:notify:push -- --since 2026-10-01T00:00:00Z
 #
-# Requires the C3 credential (classic PAT, `notifications` scope only) in
-# GH_TOKEN or GITHUB_TOKEN, and the agent profile in GH_CONFIG_DIR.
+# Agent-safe and OpenBao-only: the C3 credential (classic PAT, `notifications`
+# scope only) is materialized from `secret/data/host/agent/gh` (property
+# `github_notifications_token`) by scripts/gh-harness.sh and handed to the
+# child process as GH_TOKEN. The OS keyring is never read, so a push raises no
+# KeePassXC dialog; the keyring is reachable only by asking for it, with
+# `--credential human`.
 #
+# Requires BAO_TOKEN once per shell: eval "$(mise run bao:auth)".
 # Normative source: docs/conventions/github-cli-standard.md, section 2 (C3).
 
 set -euo pipefail
 
-exec scripts/gh-harness.sh notify-push "$@"
+exec scripts/gh-harness.sh --credential c3 notify-push "$@"

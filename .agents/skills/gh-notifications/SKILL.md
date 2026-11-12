@@ -12,8 +12,8 @@ license: Apache-2.0
 
 # GitHub Notifications → ntfy
 
-You read GitHub notifications with `gh api notifications` and hand the new
-ones to the ntfy pipeline. Doctrine lives in
+You read GitHub notifications through the harness-wrapped `gh api notifications`
+and hand the new ones to the ntfy pipeline. Doctrine lives in
 `docs/conventions/github-cli-standard.md` (§2 C3, §5) and
 `docs/conventions/watcher-scripts.md`; THIS skill is the executable layer.
 
@@ -44,7 +44,10 @@ the human account. Poll with the agent profile, and note that the agent
 profile must OWN a `hosts.yml` entry for `github.com`: an empty profile dir
 is not isolation, because with `GH_HOST` set `gh` falls back to the OS
 keyring credential for that host. The wrapper refuses to run in that case
-(exit 2) instead of acting as the human account.
+(exit 2) instead of acting as the human account. That guard covers the
+**un-materialised** path; once `--credential c3` has put the OpenBao token in
+the child's environment and forced the agent profile, there is no keyring
+lookup left to guard against.
 
 **The agent path never reads the keyring.** The C3 token lives in OpenBao
 and the harness materialises it for the child process, so no `gh` command
@@ -60,16 +63,24 @@ The record is `secret/data/host/agent/gh`, property
 **workload** copy, projected by ESO from the payload contract — two
 records, one rotation ceremony: mint once, write to both.
 
+The class is **always named**, never inherited: `notify-poll` and
+`notify-push` default to C3, but naming it keeps the credential visible in
+the command and stops a copy-pasted sibling subcommand from silently
+inheriting the issue-filer class (C1a), which the Notifications API rejects
+with a 403. When the read fails the harness dies naming
+`secret/data/host/agent/gh` + `github_notifications_token` — it never falls
+back to the keyring.
+
 ## Poll it
 
 ```sh
-mise run gh:notify:poll
+mise run gh:notify:poll -- --credential c3
 ```
 
 or directly:
 
 ```sh
-scripts/gh-harness.sh notify-poll --since 2026-10-01T00:00:00Z
+scripts/gh-harness.sh --credential c3 notify-poll --since 2026-10-01T00:00:00Z
 ```
 
 Output is one line per **new** thread:
@@ -90,7 +101,7 @@ Options:
 ## Push to ntfy
 
 ```sh
-NTFY_URL=https://ntfy.sh/<long-random-topic> mise run gh:notify:push
+NTFY_URL=https://ntfy.sh/<long-random-topic> mise run gh:notify:push -- --credential c3
 ```
 
 Each NEW thread becomes one ntfy message on that topic: `Title` is the
@@ -152,7 +163,7 @@ prefix or a private URL fragment in a payload.
 ```sh
 # crontab (runtime config, never committed)
 NTFY_URL=https://ntfy.sh/<long-random-topic>
-*/15 * * * * /home/aner/workspaces/homelab/scripts/cron-notify.sh gh-notify-push -- /home/aner/workspaces/homelab/mise/tasks/system/gh-notify-push >> ~/.local/state/gh-notify-push.log 2>&1
+*/15 * * * * /home/aner/workspaces/homelab/scripts/cron-notify.sh gh-notify-push -- /home/aner/workspaces/homelab/mise/tasks/system/gh-notify-push --credential c3 >> ~/.local/state/gh-notify-push.log 2>&1
 ```
 
 `cron-notify.sh` wraps the push so a failed run is loud on the same topic.
@@ -167,6 +178,7 @@ this skill.
 | 403 from `gh api notifications` | the token is fine-grained (`github_pat_`); use a classic PAT with `notifications` scope (C3) |
 | 401 | the env var name is wrong, or `GITHUB_TOKEN` shadowed `GH_TOKEN`; set exactly one |
 | `gh-harness: refusing to run: an env token ... human profile` | the poll was started on the human profile; use `GH_CONFIG_DIR=~/.config/gh-agent` |
+| a KeePassXC dialog appears during a poll | the poll bypassed the harness and `gh` fell back to the keyring. Re-run it as `mise run gh:notify:poll -- --credential c3` |
 | `notify-push requires NTFY_URL` | the topic URL is missing — a run with nowhere to push would fail silently; export it in the crontab |
 | `ntfy POST failed for thread <id>` | the thread is already marked as seen and is NOT retried; the stderr line is the alert |
 | no output, no error | every thread was already seen — check the state file, and use `--since` to widen the window |

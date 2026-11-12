@@ -1,11 +1,21 @@
 #!/usr/bin/env bash
-#MISE description="Show the active gh profile, host and account names (no token values)"
+#MISE description="Show the gh profile, host and account names from the agent credential (no token values)"
 #MISE alias="gh:whoami"
 #
-# Prints names and hosts only. Never a token value: `gh auth token` is not
-# run and no credential store is read. Normative source:
-# docs/conventions/github-cli-standard.md
+# Agent-safe and OpenBao-only: scripts/gh-harness.sh materializes the credential
+# from `secret/data/host/agent/gh` and hands it to the child process as
+# GH_TOKEN, so the OS keyring is never read and no KeePassXC dialog is
+# raised. Prints the profile, the host, the gh version, the account name and
+# the record path — never a token value (`gh auth token` is not run).
+#
+#   mise run gh:whoami                         # c1a, the agent issue-filer credential
+#   mise run gh:whoami -- --credential c1      # the human acting account, from OpenBao
+#   mise run gh:whoami -- --credential human   # explicit keyring path (human only)
+#
+# Requires BAO_TOKEN once per shell: eval "$(mise run bao:auth)".
+# Normative source: docs/conventions/github-cli-standard.md, section 2.
 
 set -euo pipefail
 
-exec scripts/gh-harness.sh whoami "$@"
+# An explicit --credential in "$@" wins over this default (last flag wins).
+exec scripts/gh-harness.sh --credential "${GH_CREDENTIAL_CLASS:-c1a}" whoami "$@"

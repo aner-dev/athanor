@@ -98,7 +98,7 @@ Research snapshot 2026-10-12 — re-verify official monthly-ticket price + PF do
 
 ### Candidate snapshot (research, not purchase order)
 
-- AirVPN: PASS all unskippables. P2P everywhere, free PF up to 20 static ports, WireGuard, ~EUR 7 single month / ~EUR 2.75/mo longest term. Cons: Italy (14-eyes), no published no-logs audit, small network. Best cheap+functional fit; static port survives idle months.
+- AirVPN: PASS all unskippables. P2P everywhere, free PF: 5 static ports for accounts created after 2023-06-24 (managed ONLY via Client Area /ports/, no API), WireGuard, ~EUR 7 single month / ~EUR 2.75/mo longest term. Cons: Italy (14-eyes), no published no-logs audit, small network. Best cheap+functional fit; port reservation is lost when the plan lapses (re-reserve each ticket; no idle-month survival).
 - ProtonVPN Plus: PASS with friction. Native gluetun NAT-PMP PF, audited Swiss, but p2p-subset servers only + dynamic port + pricier (guide cites ~USD 4.49/mo easy path). Pick if audit matters over price.
 - PIA: PASS technical, FAIL ethical filter for this operator. Native PF, P2P everywhere, cheapest long-term (~USD 1.99/mo), but Kape-owned (Express/CyberGhost family) — discarded under Hated One ownership lens unless budget overrides.
 - Windscribe Pro: CONDITIONAL PASS. Ephemeral PF 7 days on Pro monthly/yearly only (Build-A-Plan excluded); permanent PF needs paid Static IP extra. P2P on most paid locations (in-app icon authoritative). Extra cost + renewal friction kills USD 2 goal — verify math before considering.

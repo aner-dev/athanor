@@ -64,6 +64,7 @@ pass — the namespace label and the hostname — and neither is implied by the 
 
 | Hostname | Route file | Backend Service:port |
 |---|---|---|
+| `auth.athanor.local` | `apps/authelia/base/networking/route-http.yaml` | `authelia:9091` (portal, deliberately no ExternalAuth filter) |
 | `forgejo.athanor.local` | `apps/forgejo/base/networking/route-http-ui.yaml` | `forgejo-forgejo-http:3000` |
 | `registry.athanor.local` | `apps/forgejo/base/networking/route-http-registry.yaml` | `forgejo-forgejo-http:3000` |
 | `grafana.athanor.local` | `apps/observability/grafana/base/networking/route-http.yaml` | `grafana-grafana:80` |

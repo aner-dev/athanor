@@ -43,4 +43,4 @@ metadata:
     pod-security.kubernetes.io/warn-version: "latest"
   annotations:
     athanor.io/owner: "aner"
-    athanor.io/docs-reference: "docs/adr/117-identity-plane-authelia-hybrid-sso.md"
+    athanor.io/docs-reference: "docs/adr/118-identity-plane-authelia-hybrid-sso.md"

@@ -1,7 +1,7 @@
 # Authelia — single identity plane for the homelab
 
 Forward-auth + OIDC provider for every internal UI (`*.athanor.local`).
-Decision record: `docs/adr/117-identity-plane-authelia-hybrid-sso.md`
+Decision record: `docs/adr/118-identity-plane-authelia-hybrid-sso.md`
 (hybrid model: OIDC native where the app speaks it, edge `ExternalAuth` for
 the rest, **one** `access_control` policy behind both).
 ODD plan: `odd/tasks/sso-authelia.md` (T2 = this deployment, T3 = gateway

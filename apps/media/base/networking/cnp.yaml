@@ -21,6 +21,19 @@ spec:
     matchLabels:
       app.kubernetes.io/name: "prowlarr"
   ingress:
+    # Allow the internal Gateway (user traffic over the Tailnet). Mold:
+    # apps/linkding/base/networking/cnp.yaml rule 1 — the Gateway runs as
+    # Envoy pods (app.kubernetes.io/name: cilium-envoy) in kube-system.
+    # Scoped to the API port, never to the whole pod. No external Gateway
+    # lane exists (S1).
+    - fromEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: "cilium-envoy"
+            k8s:io.kubernetes.pod.namespace: "kube-system"
+      toPorts:
+        - ports:
+            - port: "9696"
+              protocol: TCP
     # Allow-arr-family-internal. The family shares ONE namespace (L0.5), so the
     # namespace sub-prefix below IS the family selector — and it is the
     # ADR-040 form for a peer (k8s: prefix mandatory on cross-endpoint

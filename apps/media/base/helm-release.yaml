@@ -61,14 +61,20 @@ spec:
             # {"status":"OK"} (500 when the DB or config cannot load). There is
             # no root /health; /api/v1/health is API-keyed and must not appear
             # in a probe spec. custom:true passes the raw spec through.
+            # exec via localhost (not httpGet): Prowlarr's HostFilteringMiddleware
+            # rejects the kubelet's Pod-IP Host header with 400 (measured
+            # 2026-11-12: Liveness/Readiness 400 x11, exec curl localhost 200).
+            # Both curl and wget exist in the LSIO image; curl -fs is the probe.
             probes:
               liveness:
                 enabled: true
                 custom: true
                 spec:
-                  httpGet:
-                    path: /ping
-                    port: 9696
+                  exec:
+                    command:
+                      - /usr/bin/curl
+                      - -fs
+                      - http://localhost:9696/ping
                   initialDelaySeconds: 30
                   periodSeconds: 30
                   timeoutSeconds: 5
@@ -77,9 +83,11 @@ spec:
                 enabled: true
                 custom: true
                 spec:
-                  httpGet:
-                    path: /ping
-                    port: 9696
+                  exec:
+                    command:
+                      - /usr/bin/curl
+                      - -fs
+                      - http://localhost:9696/ping
                   initialDelaySeconds: 15
                   periodSeconds: 10
                   timeoutSeconds: 5

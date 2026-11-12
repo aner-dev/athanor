@@ -38,4 +38,5 @@ Upstream: `cilium/cilium#49784` (ours, open), `#35559`/`#30510`/`#32592`
 | [portfolio-gap-t1-5](portfolio-gap-t1-5.md) | — |
 | [professional-infra-curated-context](professional-infra-curated-context.md) | — |
 | [pulumi-agent-notes](pulumi-agent-notes.md) | — |
+| [sso-engines-dev-prod-2026-11](sso-engines-dev-prod-2026-11.md) | Kanidm vs Authelia vs Authentik vs Keycloak: DeepSeek claim check + dev/prod usage; verdict keep feat/sso-authelia |
 | [zola-evaluation](zola-evaluation.md) | — |

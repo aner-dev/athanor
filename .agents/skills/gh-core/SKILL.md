@@ -29,14 +29,19 @@ only — feature work, PRs and reviews live on Forgejo (`tea-core`,
 mise run gh:whoami
 ```
 
-It prints the active profile dir, the target host, the `gh` version and the
-account **names** — never a token value. If it reports no authenticated
-account, the profile is wrong (see *Profiles* below), not the credential.
+It materialises the agent credential from OpenBao and prints the profile dir,
+the target host, the `gh` version, the **credential origin** (the OpenBao
+record path and property, never a value) and the account **name**. If it dies
+naming `secret/data/host/agent/gh`, the credential could not be read: check
+`BAO_TOKEN` and reachability (declarative route first, forward as
+break-glass) — the profile dir is not the problem, and there is no keyring
+failsafe behind it.
 
 Direct invocation works too and takes the same arguments as `gh`:
 
 ```sh
-scripts/gh-harness.sh whoami
+scripts/gh-harness.sh whoami                          # agent-first default: C1a
+scripts/gh-harness.sh --credential human whoami       # the explicit keyring path
 ```
 
 ## Profiles (the footgun)
@@ -70,13 +75,22 @@ GH_CONFIG_DIR=<empty-dir> GH_HOST=github.com gh api user   # authenticates
 GH_CONFIG_DIR=<empty-dir>               gh api user        # exit 4, no login
 ```
 
+That block is a **measurement of the forbidden path**, not an example to
+copy: it is a bare `gh` with an unprovisioned profile crossing into the
+keyring credential. The harness guard refuses that case (exit 2, naming the
+profile dir and the host) so the crossing cannot happen by accident; the
+supported way to run `gh` is the harness prefix (`mise run gh:agent -- …` or
+`scripts/gh-harness.sh --credential …`), never the bare binary.
+
 So: the active profile MUST own a `hosts.yml` entry for the target host, and
 the acting account MUST be resolved before any write. The harness enforces
 both — it refuses to run when the profile has no entry for the host, and
 `issue-new` names the acting account before publishing.
 
-**No `gh` command reads the OS keyring.** `gh` reads the keyring on every
-invocation, and every `gh` process is a new Secret Service client:
+**No harness-mediated `gh` invocation reads the OS keyring.** The invariant
+holds in exactly one case: the credential was materialised. A bare `gh` reads
+the keyring on every invocation, and every `gh` process is a new Secret
+Service client:
 KeePassXC 2.7 authorises per D-Bus connection
 (keepassxreboot/keepassxc#7464), so a keyring-backed credential asks for
 access **on every command** — "Allow always" only lasted for that one
@@ -98,6 +112,13 @@ a machine credential ends up acting as the human account with no visible
 boundary. Use the agent profile, or unset the token. It also refuses to
 materialise a class when an env token is already set, so exactly one
 credential is ever in play.
+
+The default class is **agent-first**: an invocation with no explicit
+`--credential` materialises the agent credential from OpenBao, or **dies**
+naming the OpenBao path and property it could not read — it never falls back
+to the keyring. The keyring is reached only by asking for it
+(`--credential human` / `--profile human`), which is the human's interactive
+choice, not an agent's.
 
 ## Choosing a credential class
 
@@ -156,18 +177,29 @@ env-var credential shows up as `credential: env (GH_TOKEN)` in
 
 ## `gh api` — the universal escape hatch
 
-The harness does not wrap every command. For anything not in the native
-subcommand list, reach for `gh api`:
+The harness does not wrap every command — it wraps the **credential**, and
+`gh api` is just the command you hand it. `mise run gh:agent --` appends the
+harness `run` pass-through, so everything after `--` is exactly `gh`'s
+argument list:
 
 ```sh
-gh api repos/{owner}/{repo}                     # GET
-gh api --method POST repos/{owner}/{repo}/issues -f title="..." -f body="..."
-gh api graphql -f query='...'                   # Discussions and friends
-gh api notifications                            # no native subcommand exists
+mise run gh:agent -- api repos/{owner}/{repo}                     # GET
+mise run gh:agent -- api --method POST repos/{owner}/{repo}/issues -f title="..." -f body="..."
+mise run gh:agent -- api graphql -f query='...'                   # Discussions and friends
+mise run gh:agent -- api notifications                            # no native subcommand exists
 ```
 
-`gh api` obeys the same profile, credential-class and remote rules as the
-native subcommands: it is not a bypass.
+For an explicit class, call the wrapper directly and name `run` yourself —
+the form stays unambiguous because `run` is the pass-through subcommand:
+
+```sh
+scripts/gh-harness.sh --credential c3 run api notifications          # C3, notifications scope
+scripts/gh-harness.sh --credential c1a run api repos/{owner}/{repo}  # C1a, agent issue-filer
+```
+
+There is no bare `gh api` example in this skill on purpose: a bare `gh` is
+the keyring path. `gh api` obeys the same profile, credential-class and
+remote rules as the native subcommands: it is not a bypass.
 
 ## Capability map (short form)
 
@@ -182,6 +214,11 @@ native subcommands: it is not a bypass.
 | Security | `gh api dependabot\|code-scanning\|secret-scanning` |
 | Discussions | `gh api graphql` |
 | Agent tasks | `gh agent-task create` (preview) |
+
+Every row names a `gh` subcommand; the invocation is always prefixed —
+`mise run gh:agent -- issue list --repo OWNER/NAME`,
+`mise run gh:agent -- api notifications`. The prefix carries the credential;
+the subcommand carries the intent.
 
 ## Redaction — the forbidden list
 
@@ -226,7 +263,8 @@ There is no `.github/workflows` in this repo; CI lives in
 | `gh auth status` shows the wrong account | wrong profile dir is active |
 | `gh api notifications` → 403 | fine-grained token (`github_pat_` prefix); the API needs a classic PAT with `notifications` scope (C3) |
 | `gh api` → 401 right after OpenBao injection | wrong env var name, or `GITHUB_TOKEN` shadowed `GH_TOKEN`; set exactly one |
-| every `gh` command pops a KeePassXC access dialog | the credential comes from the keyring: `gh` reads it per process, and KeePassXC 2.7 authorises per D-Bus connection. Use the OpenBao path (`--credential c1`/`c1a`/`c3`) (§Profiles) |
+| every `gh` command pops a KeePassXC access dialog | the credential comes from the keyring: `gh` reads it per process, and KeePassXC 2.7 authorises per D-Bus connection. Run the command through the harness instead of the bare binary (`mise run gh:agent -- <cmd>`, `scripts/gh-harness.sh --credential c1a|c3 run <cmd>`) (§Profiles) |
+| a bare `gh <cmd>` pops a KeePassXC dialog | the invocation bypassed the harness, so the credential came from the keyring. Never run the bare form: prefix it (`mise run gh:agent -- <cmd>`), and if a skill or script shows the bare form, fix that skill |
 | `gh` fails with `{"message": "Requires authentication"}` | the credential is in the keyring and the vault is closed: the Secret Service exposes nothing. Use the OpenBao path |
 | `cannot read the agent credential from OpenBao` | Check reachability before the token: `export BAO_ADDR=https://bao.athanor.local` and retry — that is the declarative route, no port-forward needed. Only if the route itself is down, fall back to the loopback default (`http://127.0.0.1:8200`) plus `kubectl port-forward -n openbao svc/openbao-openbao 8200:8200` as break-glass. Token last: `eval "$(mise run bao:auth)"` |
 | Mirror push asks for credentials | SSH keys are not loaded; `gh` auth is not the mirror mechanism |
@@ -235,7 +273,7 @@ There is no `.github/workflows` in this repo; CI lives in
 ## References
 
 - `docs/conventions/github-cli-standard.md` — the normative standard.
-- `scripts/gh-harness.sh` — the wrapper (`whoami`, `issue-new`, `notify-poll`, `token`).
+- `scripts/gh-harness.sh` — the wrapper (`whoami`, `issue-new`, `notify-poll`, `notify-push`, `token`, `run`).
 - `.agents/skills/gh-issues/SKILL.md` — the issue flow.
 - `.agents/skills/gh-notifications/SKILL.md` — the notifications poller.
 - `docs/guides/tea-agent-skills.md` — the Forgejo-side twin.

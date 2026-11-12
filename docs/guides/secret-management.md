@@ -42,6 +42,10 @@ Operator HOW: [bao-operator skill](../../.agents/skills/bao-operator/SKILL.md)
 - **Root token:** only for the explicitly authorised operation, inline
   substitution in one command, never on disk (`~/.vault-token` must not exist).
   See the bao-operator skill.
+- **Privileged ceremonies:** the agent executes, the human gates — no
+  human-relay loops. Pre-brief, one shell, shape-only outputs, file handoffs,
+  verify-before-shred.
+  Home: `docs/conventions/agent-privileged-ceremonies.md`.
 - **`mise` backends only** — no bare `npx`/`npm`.
 - ESO path gotcha: the mount is `secret/` — `k8s/...` 403s, use
   `-mount=secret k8s/<ns>/<app>`; a `403` is a wrong path, not a permissions

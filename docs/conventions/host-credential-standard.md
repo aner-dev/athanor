@@ -96,7 +96,10 @@ and they exec the child CLI with the credential in its environment.
   by an honour system. The human act that remains is the authorization: the
   unlock, plus an acknowledgement per minted credential.
   See `docs/guides/human-vs-agentic-responsibility-matrix.md` and
-  `.agents/skills/forgejo-token-ceremony/SKILL.md`.
+  `.agents/skills/forgejo-token-ceremony/SKILL.md`. The execution model for
+  privileged ceremonies (relay-vs-execution default, pre-brief, batching,
+  shape-only outputs) lives in
+  `docs/conventions/agent-privileged-ceremonies.md`.
 
 ## 5. Forbidden
 

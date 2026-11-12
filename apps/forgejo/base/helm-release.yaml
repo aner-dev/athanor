@@ -40,6 +40,14 @@ spec:
     deployment:
       labels: # `spec.template.spec.labels` pod level labeling (map: chart 17.x schema wants object, not list)
         app.kubernetes.io.component: "server"
+        # Enrolls the app pod in the monitoring contract: blackbox-cnp
+        # egress (78d platform file, untouched) allows probes only to
+        # pods carrying athanor.io/scrape-target, and CCNP
+        # metrics-target-ingress admits vmagent + blackbox to them.
+        # Without this label the probe SYN times out after 5s even though
+        # the app is healthy (measured 2026-11-12 via /probe?debug=true).
+        # NOTE: triggers a Recreate rollout on next Flux reconcile.
+        athanor.io/scrape-target: "pod"
       annotations:
         reloader.stakater.com/auto: "true"
       terminationGracePeriodSeconds: 60

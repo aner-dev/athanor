@@ -136,14 +136,15 @@ spec:
             # files/configuration.server.endpoints.authz.yaml.
             ext-authz:
               implementation: "ExtAuthz"
-              # Explicit, not inherited: the strategies decide what a proxied
-              # request may authenticate WITH. Browser session cookie first, then
-              # a proxy-authorization header (CLI/curl against a protected route).
+              # CookieSession must be the deciding strategy: it is the only
+              # one whose failure action is a redirect to the login page.
+              # HeaderProxyAuthorization (dropped here) decided instead and
+              # answered 407 Proxy Authentication Required — a Basic dialog,
+              # never the login page (post-#425 proof 2026-11-12). CLI/curl
+              # against a protected route uses /api/v1/query-style carve-outs
+              # or a session cookie, not proxy-auth.
               authn_strategies:
                 - name: "CookieSession"
-                - name: "HeaderProxyAuthorization"
-                  schemes:
-                    - "Basic"
 
       # NOT a second-factor requirement: the access_control policy below is
       # one_factor everywhere, so 2FA is never demanded for a login. This value

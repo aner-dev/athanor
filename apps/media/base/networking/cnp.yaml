@@ -23,14 +23,17 @@ spec:
       app.kubernetes.io/name: "prowlarr"
   ingress:
     # Allow the internal Gateway (user traffic over the Tailnet). Mold:
-    # apps/linkding/base/networking/cnp.yaml rule 1 — the Gateway runs as
-    # Envoy pods (app.kubernetes.io/name: cilium-envoy) in kube-system.
-    # Scoped to the API port, never to the whole pod. No external Gateway
-    # lane exists (S1).
-    - fromEndpoints:
-        - matchLabels:
-            app.kubernetes.io/name: "cilium-envoy"
-            k8s:io.kubernetes.pod.namespace: "kube-system"
+    # portfolio-site (forgejo precedent, measured 2026-10-27): fromEndpoints
+    # cilium-envoy is DEAD on the Gateway datapath — with L7 proxying Cilium
+    # preserves the ORIGINAL client identity end-to-end (Envoy logs "Pod
+    # policy DENY ..." while the backend is healthy), and the gateway Envoy
+    # here runs hostNetwork:true anyway (no pod-label identity). fromEntities
+    # ingress covers only remapped gateway traffic. Separate list item on
+    # purpose: same-rule fromEndpoints+fromEntities AND/OR semantics are
+    # ambiguous upstream (cilium#19922); distinct items are ORed. No external
+    # Gateway lane exists (S1).
+    - fromEntities:
+        - ingress
       toPorts:
         - ports:
             - port: "9696"

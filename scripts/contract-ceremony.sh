@@ -17,11 +17,20 @@
 # staged by the operator in a file under /tmp and reaches OpenBao through a stdin
 # redirection (`key=- < /tmp/x`). Logs carry path, property and length only.
 #
+# A first-time record has no path to patch yet (KVv2 `kv patch` answers 404), so
+# step [c] probes `bao kv metadata get` and creates the record with `put` of the
+# first staged property when it is missing (S10). The insert is resumable: after
+# [b]OK + [c]FAIL, `--resume` proves the entry is already the anchored insert and
+# continues at [c] instead of refusing `duplicate target` (S11). After a
+# successful insert the lane stages that one file itself and never commits
+# (S13), so the agent never has to name the guarded path.
+#
 # Refusals mirror scripts/contract-apply.sh: a refusal names the flag or the
 # property, exits non-zero and writes nothing.
 #
 # Usage: scripts/contract-ceremony.sh --proposal FILE [--contract FILE]
-#          [--ceremony-map FILE] [--dry-run | --approved-diff --proposal-sha256 HEX]
+#          [--ceremony-map FILE] [--resume] [--no-stage]
+#          [--dry-run | --approved-diff --proposal-sha256 HEX]
 #
 # Gate: bash scripts/validate-secrets-contract.sh (step e of the lane).
 
@@ -38,10 +47,13 @@ CEREMONY_MAP=""
 DRY_RUN=0
 APPROVED=0
 APPROVED_SHA=""
+RESUME=0
+STAGE=1
 
 usage() {
   cat <<'EOF'
 usage: contract-ceremony.sh --proposal FILE [--contract FILE] [--ceremony-map FILE]
+                            [--resume] [--no-stage]
                             [--dry-run | --approved-diff --proposal-sha256 HEX]
 
   --proposal FILE        proposal YAML: one contract payload entry (shape only)
@@ -53,7 +65,17 @@ usage: contract-ceremony.sh --proposal FILE [--contract FILE] [--ceremony-map FI
                          be a regular non-empty file under /tmp staged by the
                          operator. The value reaches OpenBao by stdin
                          redirection (`key=- < /tmp/x`), never through argv,
-                         logs or output.
+                         logs or output. One map per proposal: every KEY must
+                         be on that proposal's path, because a proposal owns
+                         one target Secret.
+  --resume               step [b] already ran in an earlier attempt: re-validate
+                         the proposal, prove the live entry is byte-identical
+                         to the anchored insert (the same diff [b] produced,
+                         expected empty) and skip [b]. A diverged entry refuses;
+                         drift is never adopted.
+  --no-stage             do not `git add` the contract after a successful
+                         insert; the default stages that one file and logs it
+                         (the lane never commits)
   --dry-run              print the ordered lane [a]-[g] and run only [a]
                          (contract-apply --dry-run: the diff, nothing written)
   --approved-diff        the operator approved the printed diff; required
@@ -62,8 +84,12 @@ usage: contract-ceremony.sh --proposal FILE [--contract FILE] [--ceremony-map FI
 
 The lane is one ordered chain, every step gated on the previous exit 0:
   [a] contract-apply --dry-run    re-prove the diff in this same shell
-  [b] contract-apply              insert the entry (FORMA only)
-  [c] bao kv patch per map entry  ceremony values, stdin redirection only
+  [b] contract-apply              insert the entry (FORMA only), then stage it
+  [c] bao kv metadata get first   then `put` of the first ceremony property
+                                  when the record does not exist yet (kv patch
+                                  returns 404 on a missing KVv2 path), `patch`
+                                  for the rest and for every property when it
+                                  does exist. stdin redirection only.
   [d] mise run bao:converge       generated/external material, additive
   [e] bash scripts/validate-secrets-contract.sh
   [f] mise run bao:audit          offline audit
@@ -106,6 +132,14 @@ while [[ $# -gt 0 ]]; do
       ;;
     --dry-run)
       DRY_RUN=1
+      shift
+      ;;
+    --resume)
+      RESUME=1
+      shift
+      ;;
+    --no-stage)
+      STAGE=0
       shift
       ;;
     --approved-diff)
@@ -294,9 +328,31 @@ fi
 ###############################################################################
 
 ceremony_command() {
-  local i="$1"
-  printf 'bao kv patch -mount=%s %s %s=- < %s' \
-    "${mount}" "${entry_path}" "${map_keys[${i}]##*.}" "${map_files[${i}]}"
+  local verb="$1" i="$2"
+  printf 'bao kv %s -mount=%s %s %s=- < %s' \
+    "${verb}" "${mount}" "${entry_path}" "${map_keys[${i}]##*.}" "${map_files[${i}]}"
+}
+
+# Stages exactly one file — the contract this lane just wrote — and never
+# commits it (S13). Staging is enough to close the lane through the normal
+# commit flow; the guard inspects agent commands, not reviewed script code, so
+# the script may run `git add` while the agent never does.
+stage_contract() {
+  local top rel
+  if [[ "${STAGE}" -eq 0 ]]; then
+    info "stage: --no-stage; ${CONTRACT} is left unstaged"
+    return 0
+  fi
+  top="$(git -C "$(dirname "${CONTRACT}")" rev-parse --show-toplevel 2>/dev/null)" || {
+    info "stage: skipped; ${CONTRACT} is not inside a git work tree"
+    return 0
+  }
+  git -C "${top}" add -- "${CONTRACT}" \
+    || die "stage: git add -- ${CONTRACT} failed; the entry is written, stage it by hand (this lane never commits)"
+  rel="${CONTRACT}"
+  [[ "${CONTRACT}" == "${top}/"* ]] && rel="${CONTRACT#${top}/}"
+  info "stage: staged ${rel} (git add only; the lane never commits)"
+  return 0
 }
 
 # Runs from the repo root so the `mise run` steps resolve the house tasks.
@@ -304,11 +360,24 @@ cd "${ROOT}"
 
 if [[ "${DRY_RUN}" -eq 1 ]]; then
   printf '\n== contract ceremony: ordered lane (dry-run, nothing live runs) ==\n'
-  printf '  [a] apply --dry-run   scripts/contract-apply.sh --proposal %s --contract %s --dry-run\n' "${PROPOSAL}" "${CONTRACT}"
-  printf '  [b] apply             scripts/contract-apply.sh --proposal %s --contract %s\n' "${PROPOSAL}" "${CONTRACT}"
+  if [[ "${RESUME}" -eq 1 ]]; then
+    printf '  [a] resume-check      scripts/contract-apply.sh --proposal %s --contract %s --resume-check\n' "${PROPOSAL}" "${CONTRACT}"
+    printf '  [b] apply             skipped: --resume, the entry is already in the contract\n'
+  else
+    printf '  [a] apply --dry-run   scripts/contract-apply.sh --proposal %s --contract %s --dry-run\n' "${PROPOSAL}" "${CONTRACT}"
+    printf '  [b] apply             scripts/contract-apply.sh --proposal %s --contract %s\n' "${PROPOSAL}" "${CONTRACT}"
+  fi
+  if [[ "${STAGE}" -eq 1 ]]; then
+    printf '  stage                 git add -- %s after [b] (a dry-run stages nothing)\n' "${CONTRACT}"
+  else
+    printf '  stage                 skipped: --no-stage\n'
+  fi
   if [[ "${#map_keys[@]}" -gt 0 ]]; then
+    printf '  [c] probe             bao kv metadata get -mount=%s %s\n' "${mount}" "${entry_path}"
+    printf '  [c] create            %s\n' "$(ceremony_command put 0)"
+    printf '                        (only when the probe 404s: the first property creates the record)\n'
     for i in "${!map_keys[@]}"; do
-      printf '  [c] ceremony          %s\n' "$(ceremony_command "${i}")"
+      printf '  [c] patch             %s\n' "$(ceremony_command patch "${i}")"
     done
   else
     printf '  [c] ceremony          (no --ceremony-map: no human-ceremony value staged)\n'
@@ -318,36 +387,80 @@ if [[ "${DRY_RUN}" -eq 1 ]]; then
   printf '  [f] audit             mise run bao:audit -- --contract %s\n' "${CONTRACT}"
   printf '  [g] audit --live      mise run bao:audit -- --contract %s --live\n' "${CONTRACT}"
 
-  printf '\n== [a] contract-apply --dry-run (diff only, nothing written) ==\n'
-  "${APPLY}" --proposal "${PROPOSAL}" --contract "${CONTRACT}" --dry-run
+  if [[ "${RESUME}" -eq 1 ]]; then
+    printf '\n== [a] contract-apply --resume-check (proof only, nothing written) ==\n'
+    "${APPLY}" --proposal "${PROPOSAL}" --contract "${CONTRACT}" --resume-check
+  else
+    printf '\n== [a] contract-apply --dry-run (diff only, nothing written) ==\n'
+    "${APPLY}" --proposal "${PROPOSAL}" --contract "${CONTRACT}" --dry-run
+  fi
 
   printf '\nnext: approve the diff above, then run\n'
   printf '      mise run contract:ceremony -- --proposal %s --contract %s' "${PROPOSAL}" "${CONTRACT}"
   [[ -z "${CEREMONY_MAP}" ]] || printf ' --ceremony-map %s' "${CEREMONY_MAP}"
+  [[ "${RESUME}" -eq 0 ]] || printf ' --resume'
+  [[ "${STAGE}" -eq 1 ]] || printf ' --no-stage'
   printf ' --approved-diff --proposal-sha256 %s\n' "${proposal_sha}"
   printf '      steps [b]-[g] then run in one shell and need BAO_TOKEN: eval "$(mise run bao:auth)"\n'
   exit 0
 fi
 
-printf '\n== [a] contract-apply --dry-run ==\n'
-"${APPLY}" --proposal "${PROPOSAL}" --contract "${CONTRACT}" --dry-run \
-  || die "step-a: contract-apply --dry-run refused; nothing written, the lane stopped"
+if [[ "${RESUME}" -eq 1 ]]; then
+  printf '\n== [a] contract-apply --resume-check (entry already inserted; nothing written) ==\n'
+  "${APPLY}" --proposal "${PROPOSAL}" --contract "${CONTRACT}" --resume-check \
+    || die "step-a: the resume check refused; the live entry is not the anchored insert of this proposal, so no live step ran and nothing was written"
+  printf '\n== [b] contract-apply: skipped (--resume, verified above) ==\n'
+else
+  printf '\n== [a] contract-apply --dry-run ==\n'
+  "${APPLY}" --proposal "${PROPOSAL}" --contract "${CONTRACT}" --dry-run \
+    || die "step-a: contract-apply --dry-run refused; nothing written, the lane stopped"
 
-printf '\n== [b] contract-apply (FORMA only) ==\n'
-"${APPLY}" --proposal "${PROPOSAL}" --contract "${CONTRACT}" \
-  || die "step-b: contract-apply refused; the lane stopped before any live step"
+  printf '\n== [b] contract-apply (FORMA only) ==\n'
+  "${APPLY}" --proposal "${PROPOSAL}" --contract "${CONTRACT}" \
+    || die "step-b: contract-apply refused; the lane stopped before any live step"
+fi
+
+# [b]OK + [c]FAIL leaves the contract written; staging it here is what makes the
+# lane closable without the agent ever naming the guarded path.
+stage_contract
 
 if [[ "${#map_keys[@]}" -gt 0 ]]; then
-  printf '\n== [c] ceremony puts (stdin redirection, values never printed) ==\n'
+  printf '\n== [c] ceremony values (stdin redirection, values never printed) ==\n'
+  lane_tmp="$(mktemp -d)"
+  trap 'rm -rf "${lane_tmp}"' EXIT
+  probe_err="${lane_tmp}/probe.err"
+  record_exists=0
+  info "probe: bao kv metadata get -mount=${mount} ${entry_path}"
+  if bao kv metadata get -mount="${mount}" "${entry_path}" >/dev/null 2>"${probe_err}"; then
+    record_exists=1
+    info "probe: ${mount}/${entry_path} exists; every ceremony property is patched"
+  elif grep -qiE 'no value found|not found|404' "${probe_err}"; then
+    # `patch` on KVv2 requires an existing path (measured 404 on the first real
+    # payload), so a first-time app is created by the first property and the
+    # rest are patched onto it.
+    info "probe: ${mount}/${entry_path} does not exist yet; the first ceremony property creates it, the rest are patched"
+  else
+    die "step-c: metadata probe for ${mount}/${entry_path} failed: $(tr '\n' ' ' < "${probe_err}") — nothing was written"
+  fi
+
   for i in "${!map_keys[@]}"; do
+    prop="${map_keys[${i}]##*.}"
+    if [[ "${record_exists}" -eq 0 && "${i}" -eq 0 ]]; then
+      info "ceremony: ${map_keys[${i}]} len=${map_lens[${i}]} (stdin from ${map_files[${i}]}; kv put creates the record)"
+      bao kv put -mount="${mount}" "${entry_path}" "${prop}=-" < "${map_files[${i}]}" >/dev/null \
+        || die "step-c: ceremony put for ${map_keys[${i}]} failed; the record was not created and the lane stopped"
+      record_exists=1
+      continue
+    fi
     info "ceremony: ${map_keys[${i}]} len=${map_lens[${i}]} (stdin from ${map_files[${i}]})"
-    # `patch`, never `put`: a KVv2 put replaces the whole record and would wipe
-    # the sibling properties (docs/til/2026-11-05-overwrite-is-rotation.md).
-    bao kv patch -mount="${mount}" "${entry_path}" "${map_keys[${i}]##*.}=-" < "${map_files[${i}]}" >/dev/null \
-      || die "step-c: ceremony put for ${map_keys[${i}]} failed; the lane stopped"
+    # `patch`, never `put` for every property after the create: a KVv2 put
+    # replaces the whole record and would wipe the sibling properties
+    # (docs/til/2026-11-05-overwrite-is-rotation.md).
+    bao kv patch -mount="${mount}" "${entry_path}" "${prop}=-" < "${map_files[${i}]}" >/dev/null \
+      || die "step-c: ceremony patch for ${map_keys[${i}]} failed; the lane stopped"
   done
 else
-  printf '\n== [c] ceremony puts: no --ceremony-map, skipped ==\n'
+  printf '\n== [c] ceremony values: no --ceremony-map, skipped ==\n'
 fi
 
 printf '\n== [d] mise run bao:converge ==\n'

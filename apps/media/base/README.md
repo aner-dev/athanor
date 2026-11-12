@@ -73,11 +73,13 @@ nothing in this slice carries secret material.
 The CNP allows 443 to two disjoint host sets. First, the three hosts Prowlarr
 contacts on its own — `indexers.prowlarr.com` (definition sync),
 `prowlarr.servarr.com` (cloud/update API), `releases.servarr.com`. Second, the
-**17 tracker FQDNs** of the written indexer set (S1, operator decision
-2026-11-12): Nyaa.si 5, YTS 5, LimeTorrents 5, AnimeTosho 2 — the last pair
-includes `feed.animetosho.net`, the definition's API host, which is *not* in its
-`links:` and therefore gets its own entry. Every FQDN is a verbatim `links:`
-value of the Prowlarr definition named in the CNP comment; nothing is inferred.
+**18 tracker FQDNs** of the written indexer set (S1, operator decision
+2026-11-12, amended L16): Nyaa.si 5, YTS 6, LimeTorrents 5, AnimeTosho 2 — the
+AnimeTosho pair includes `feed.animetosho.net`, the definition's API host,
+which is *not* in its `links:`, and YTS brings `movies-api.accel.li`, its
+definition's API-host default (L16 finding), likewise not a site `links:`
+entry. Every FQDN is a verbatim value of the Prowlarr definition named in
+the CNP comment; nothing is inferred.
 DNS is inherited cluster-wide and never opened per workload.
 
 Inbound, the only admitted peer is the arr family itself: pods in namespace

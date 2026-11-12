@@ -108,4 +108,7 @@ One file per surprise. Small, dated, searchable. If it grows into a decision, it
 - 2026-11-07-east-west-clusterip-gateway-is-north-south-only.md
 - 2026-11-11-proposed-adr-refuted-by-practice.md
 - 2026-11-11-which-counter-proves-which-arc.md
+- 2026-11-12-gateway-ingress-entity-not-envoy-endpoints.md
+- 2026-11-12-ci-sees-the-branch-not-your-worktree.md
+- 2026-11-12-flux-terminal-retries-need-reset.md
 - 2026-11-11-lsio-s6-must-start-as-root.md

@@ -39,4 +39,5 @@ Upstream: `cilium/cilium#49784` (ours, open), `#35559`/`#30510`/`#32592`
 | [professional-infra-curated-context](professional-infra-curated-context.md) | — |
 | [pulumi-agent-notes](pulumi-agent-notes.md) | — |
 | [sso-engines-dev-prod-2026-11](sso-engines-dev-prod-2026-11.md) | Kanidm vs Authelia vs Authentik vs Keycloak: DeepSeek claim check + dev/prod usage; verdict keep feat/sso-authelia |
+| [oidc-implementation-analysis-authelia](oidc-implementation-analysis-authelia.md) | OIDC deferral + Jellyfin/Roku edge exclusion: single-user household decisions (D1–D4) |
 | [zola-evaluation](zola-evaluation.md) | — |

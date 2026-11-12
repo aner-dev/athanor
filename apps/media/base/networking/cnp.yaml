@@ -7,8 +7,9 @@ spec:
   description: >-
     Zero-trust isolation for Prowlarr (the tracker/indexer SSOT). Egress only to
     the hosts Prowlarr itself owns — indexer-definition sync, cloud/update API
-    and release artifacts — over HTTPS. No ingress: Prowlarr is consumed over
-    Tailnet / kubectl port-forward, never through a Gateway route (S6). DNS is
+    and release artifacts — over HTTPS. Ingress only from the arr family
+    itself and from the internal Gateway (Tailnet, T7) — never an external
+    route. DNS is
     inherited from ccnp-global-dns-egress and is never opened per workload;
     every other direction stays under ccnp-global-zero-trust-baseline.
   # Identity: app-template pins app.kubernetes.io/name to the semantic app name
@@ -21,6 +22,19 @@ spec:
     matchLabels:
       app.kubernetes.io/name: "prowlarr"
   ingress:
+    # Allow the internal Gateway (user traffic over the Tailnet). Mold:
+    # apps/linkding/base/networking/cnp.yaml rule 1 — the Gateway runs as
+    # Envoy pods (app.kubernetes.io/name: cilium-envoy) in kube-system.
+    # Scoped to the API port, never to the whole pod. No external Gateway
+    # lane exists (S1).
+    - fromEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: "cilium-envoy"
+            k8s:io.kubernetes.pod.namespace: "kube-system"
+      toPorts:
+        - ports:
+            - port: "9696"
+              protocol: TCP
     # Allow-arr-family-internal. The family shares ONE namespace (L0.5), so the
     # namespace sub-prefix below IS the family selector — and it is the
     # ADR-040 form for a peer (k8s: prefix mandatory on cross-endpoint
@@ -46,8 +60,9 @@ spec:
             - port: "9696"
               protocol: TCP
     # Kubelet probes bypass CNP evaluation and need no lane (qbittorrent
-    # precedent); no Gateway/Envoy lane exists because Prowlarr has no
-    # HTTPRoute (S6), and no metrics lane because it exposes no /metrics.
+    # precedent); the Gateway/Envoy lane is internal-only (HTTPRoute
+    # prowlarr.athanor.local on internal-gateway, T7), and no metrics lane
+    # because it exposes no /metrics.
   egress:
     # DNS inherited via CCNP ccnp-global-dns-egress — never duplicated here
     # (design-cilium-policy hard rule).

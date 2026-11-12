@@ -31,6 +31,9 @@ spec:
         # Recreate, never RollingUpdate (a surge would deadlock on the RWO
         # attach and a second writer against sqlite WAL is corruption, S4).
         strategy: Recreate
+        annotations:
+          # Credentials arrive through ExternalSecret qui-secrets; reload pod on change (mold: apps/media/base/helm-release.yaml).
+          reloader.stakater.com/auto: "true"
         # ADR-085 mechanism A: same closed set as B, explicit on the primary
         # controller. Both carry the same value, so selectors agree.
         extraSelectorLabels:

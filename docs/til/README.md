@@ -113,3 +113,4 @@ One file per surprise. Small, dated, searchable. If it grows into a decision, it
 - 2026-11-12-flux-terminal-retries-need-reset.md
 - 2026-11-11-lsio-s6-must-start-as-root.md
 - 2026-11-12-secrets-contract-guard-is-path-based.md
+- 2026-11-12-port-forward-vs-declarative-route.md

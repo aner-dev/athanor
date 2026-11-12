@@ -12,8 +12,13 @@
 # root token (`mise run bao:auth`), and a second entry is the defect this
 # migration removed.
 #
-# Requires: BAO_ADDR (repo default http://127.0.0.1:8200), BAO_TOKEN
-# (eval "$(mise run bao:auth)") and the OpenBao port-forward up.
+# Requires: BAO_TOKEN, and a reachable OpenBao. The first move is the
+# declarative route — `export BAO_ADDR=https://bao.athanor.local` (LAN host
+# .241 behind Blocky .242, valid internal TLS, no port-forward needed). The
+# repo default `http://127.0.0.1:8200` only works while a manual forward is up,
+# so treat `kubectl port-forward -n openbao svc/openbao-openbao 8200:8200` as
+# break-glass for when the route itself is down. The token itself:
+# `eval "$(mise run bao:auth)"`.
 #
 # Environment:
 #   PODMAN_REGISTRY_TOKEN_PATH      OpenBao record (default secret/data/host/agent/gt)
@@ -49,7 +54,7 @@ command -v podman >/dev/null 2>&1 || die 127 "podman not found in PATH"
 
 echo "==> Reading the Forgejo registry PAT from OpenBao (${path}, property ${property})..."
 if ! raw="$(bao read -format=json "${path}" 2>/dev/null)"; then
-  die 2 "cannot read ${path} — check BAO_ADDR (${BAO_ADDR:-unset}) and BAO_TOKEN, and that the OpenBao port-forward is up. Seed ${path} property '${property}' (docs/conventions/host-credential-standard.md §6); never fall back to a keyring entry"
+  die 2 "cannot read ${path} — check BAO_ADDR (${BAO_ADDR:-unset}) and BAO_TOKEN. Connectivity first move is the declarative route (BAO_ADDR=https://bao.athanor.local, no port-forward needed); the manual forward is break-glass only. Seed ${path} property '${property}' (docs/conventions/host-credential-standard.md §6); never fall back to a keyring entry"
 fi
 if ! pat="$(printf '%s' "${raw}" | jq -er --arg p "${property}" '.data.data[$p] // empty' 2>/dev/null)"; then
   die 2 "property '${property}' not found in OpenBao (${path})"

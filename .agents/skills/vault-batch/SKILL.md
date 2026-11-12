@@ -30,14 +30,21 @@ needs vault material in that task goes inside the same `bash -c`, chained
 with `&&`. Commands that need no secrets (`rg`, `git log`, `shellcheck`,
 file reads) cost zero pop-ups and go in their own calls.
 
+Reaching the vault is not part of that cost: the declarative route
+`BAO_ADDR=https://bao.athanor.local` answers with no port-forward, so put it
+in the same batch instead of waiting for a human to raise a forward. The
+loopback default `http://127.0.0.1:8200` is break-glass (it needs
+`kubectl port-forward -n openbao svc/openbao-openbao 8200:8200`).
+
 ## Pattern (copy it)
 
 ```sh
 bash -c '
+export BAO_ADDR=https://bao.athanor.local        # declarative route: no port-forward, no -k
 export BAO_TOKEN="$(secret-tool lookup Title "openbao root token")"
 bao read -format=json secret/data/host/agent/gh | jq -r ".data.data | keys"   # names only
 mise run gh:agent -- issue view 123 --json url                                # resolves its own token, no extra prompt
-unset BAO_TOKEN VAULT_TOKEN; echo CLEANED'
+unset BAO_ADDR BAO_TOKEN VAULT_TOKEN; echo CLEANED'
 ```
 
 Notes that matter:

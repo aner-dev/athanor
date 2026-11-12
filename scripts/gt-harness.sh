@@ -101,7 +101,7 @@ read_openbao_token() {
 
   local raw value
   if ! raw="$(bao read -format=json "${token_path}" 2>/dev/null)"; then
-    die 2 "cannot read the Forgejo credential from OpenBao (${token_path}) — check BAO_ADDR (${BAO_ADDR:-unset}) and BAO_TOKEN, and that the OpenBao port-forward is up. A missing record is a refusal, never a keyring fallback: seed ${token_path} property '${token_property}' (docs/conventions/host-credential-standard.md §6)"
+    die 2 "cannot read the Forgejo credential from OpenBao (${token_path}) — check BAO_ADDR (${BAO_ADDR:-unset}) and BAO_TOKEN. Connectivity first move is the declarative route: BAO_ADDR=https://bao.athanor.local (no port-forward needed); the manual forward (kubectl port-forward -n openbao svc/openbao-openbao 8200:8200) is break-glass only. A missing record is a refusal, never a keyring fallback: seed ${token_path} property '${token_property}' (docs/conventions/host-credential-standard.md §6)"
   fi
   if ! value="$(printf '%s' "${raw}" | jq -er --arg p "${token_property}" '.data.data[$p] // empty' 2>/dev/null)"; then
     die 2 "property '${token_property}' not found in OpenBao (${token_path}) — seed it or point GT_AGENT_TOKEN_PROPERTY at the right one"

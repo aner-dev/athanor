@@ -141,9 +141,30 @@ error. A failed submit resets displayed progress — `cancel` and fresh `-init`
 - `-init` prints nonce + OTP only; it never outputs keys. The OTP decodes at
   the end; a cancelled or superseded attempt burns its OTP.
 - Progress consumes one recovery key per call. Prefer the TTY prompt over
-  argv (history), or `-` to read the key from stdin for byte-exact piping.
+  argv (history survives argv, not keystrokes), or `-` to read the key from
+  stdin for byte-exact piping.
 - `-status` inspects; `-cancel` resets. A mismatch error names no values —
   report progress numbers only.
+
+## Quorum triage (mixed or lost share set)
+
+- A first-submit `1/3` proves nothing alone (a single share cannot verify
+  against nothing); only `3/3` validates. A failed submit resets displayed
+  progress — `cancel` and fresh `-init` (fresh nonce + OTP) rather than
+  continuing a tainted attempt.
+- Three third-share failures against one verified pair (all byte-exact, no
+  clipboard involved) mean a mixed set, not copy error. Then: complete the
+  ceremony with any verifying triple if one exists, else declare quorum lost
+  and switch to root-mints-root above.
+- Never copy shares line-by-line out of rendered terminal text; extract with
+  `secret-tool lookup <title> | sed -n '<N>p' | awk '{print $NF}'` and pipe in.
+
+## Stale machine DB diagnosis (no values)
+
+Shape check passes (single value, no dump markers) but live lookup 403s →
+the stored value is not a currently valid token → reprovision the entry,
+don't debug the network. `mise run bao:verify` automates exactly this
+(shape gate + live gate, exit 0/1, accessor only).
 
 ## Pointers
 

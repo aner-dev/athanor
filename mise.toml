@@ -319,6 +319,13 @@ file = "mise/tasks/cluster/bao-auth"
 # by the global `redactions` above, so BAO_TOKEN stays unset.
 raw = true
 
+[tasks."bao:verify"]
+description = "Verify OpenBao root-token health without printing values (exit 0/1)"
+file = "mise/tasks/cluster/bao-verify"
+# No raw = true here on purpose: this task prints human/agent-readable status
+# lines (never values), so mise's prefix is welcome. Callers authenticate once
+# per shell: eval "$(mise run bao:auth)" && mise run bao:verify.
+
 [tasks."ci:watch"]
 description = "Poll latest Forgejo Actions run until conclusion (read-only)"
 run = "./scripts/ci-watch.sh --latest"

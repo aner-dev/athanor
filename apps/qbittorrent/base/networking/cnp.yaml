@@ -53,16 +53,33 @@ spec:
         - ports:
             - port: "443"
               protocol: TCP
-    # 2. WireGuard handshake to the VPN provider (default port; providers
-    #    vary — re-verify the exact port against the provider docs immediately
-    #    before buying per S5, and widen this lane then if the provider uses
-    #    something else). Separated from rule 1 so the purchase-time diff is
-    #    one lane, not a rewrite.
+    # 2. WireGuard handshake on the DEFAULT port (51820). Kept only because
+    #    S4 forbids removing an egress lane in this slice: AirVPN does not
+    #    serve 51820 at all (its generator answers "zero files in package"),
+    #    so this lane is dead surface today and goes in the purchase-slice
+    #    cutover, once a live handshake proves rule 3 is the lane in use.
     - toEntities:
         - world
       toPorts:
         - ports:
             - port: "51820"
+              protocol: UDP
+    # 3. WireGuard handshake to the CHOSEN provider (AirVPN, S2). AirVPN's
+    #    WireGuard entry points listen on 1637/UDP; the port is verified
+    #    against two independent client implementations (vopono
+    #    airvpn/wireguard.rs and serversathome/airvpn-wg.sh) and against
+    #    AirVPN's own generator, which answers "zero files in package" for
+    #    every other port including 51820 — so this lane, not the one above,
+    #    is the one the tunnel uses.
+    #    ADDITIVE by S4: 51820 is NOT removed here. Removing a lane is the
+    #    purchase-slice cutover (after a live handshake proves 1637 is the
+    #    lane in use); until then the pod holds both and one of them is dead
+    #    surface, which is cheaper than a pre-purchase rewrite.
+    - toEntities:
+        - world
+      toPorts:
+        - ports:
+            - port: "1637"
               protocol: UDP
     # NOTE (deferred, not widened now): torrent peer traffic uses negotiated
     # ports after the VPN is up. Widening world TCP/UDP to the swarm happens

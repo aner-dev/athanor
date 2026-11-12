@@ -40,11 +40,13 @@ loopback default `http://127.0.0.1:8200` is break-glass (it needs
 
 ```sh
 bash -c '
+_prev_bao_addr="${BAO_ADDR:-__unset__}"
 export BAO_ADDR=https://bao.athanor.local        # declarative route: no port-forward, no -k
 export BAO_TOKEN="$(secret-tool lookup Title "openbao root token")"
 bao read -format=json secret/data/host/agent/gh | jq -r ".data.data | keys"   # names only
 mise run gh:agent -- issue view 123 --json url                                # resolves its own token, no extra prompt
-unset BAO_ADDR BAO_TOKEN VAULT_TOKEN; echo CLEANED'
+if [ "${_prev_bao_addr}" = "__unset__" ]; then unset BAO_ADDR; else export BAO_ADDR="${_prev_bao_addr}"; fi
+unset _prev_bao_addr BAO_TOKEN VAULT_TOKEN; echo CLEANED'
 ```
 
 Notes that matter:

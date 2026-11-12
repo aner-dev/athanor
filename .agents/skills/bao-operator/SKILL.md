@@ -54,7 +54,7 @@ bao status                                    # Sealed false is the health read
 ```
 
 - The route exists in git: `HTTPRoute openbao`
-  (`infrastructure/controllers/core/security/openbao/base/networking/route-http.yaml:4-30`),
+  (`infrastructure/controllers/core/security/openbao/base/networking/route-http.yaml:1-30`),
   hostname `bao.athanor.local`, parent `internal-gateway`/`kube-system`/`websecure`,
   backend `openbao-openbao:8200`. DNS is the `*.athanor.local` wildcard
   (`docs/conventions/dns-subdomains.md:19-20`) resolving to `192.168.100.241` via

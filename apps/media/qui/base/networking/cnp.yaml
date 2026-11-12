@@ -2,7 +2,7 @@ apiVersion: "cilium.io/v2"
 kind: CiliumNetworkPolicy
 metadata:
   name: qui-cnp
-  namespace: qbittorrent
+  namespace: media
 spec:
   description: "qui (S9): ingress from the internal gateway only, on 7476; egress to the qBit API in this namespace and to world 443 for tracker icons + peer client logos. DNS inherited via CCNP. Metrics port 9074 stays closed until basic-auth is configured (S9)."
   # Identity via global.nameOverride (ADR-085 B) + extraSelectorLabels (A):
@@ -28,13 +28,13 @@ spec:
             - port: "7476"
               protocol: TCP
   egress:
-    # 1. The qBittorrent Web API (S7: qui talks to qbit DIRECT). Same namespace,
-    #    so the peer is identified by the namespace-prefixed name label
-    #    (ADR-040). The matching allowance on the qbit side lives in
-    #    apps/qbittorrent/base/networking/cnp.yaml.
+    # 1. The qBittorrent Web API (S7: qui talks to qbit DIRECT). Same namespace
+    #    (`media`), so the peer is identified by the namespace-prefixed name
+    #    label (ADR-040). The matching allowance on the qbit side lives in
+    #    apps/media/qbittorrent/base/networking/cnp.yaml.
     - toEndpoints:
         - matchLabels:
-            k8s:io.kubernetes.pod.namespace: "qbittorrent"
+            k8s:io.kubernetes.pod.namespace: "media"
             app.kubernetes.io/name: "qbittorrent"
       toPorts:
         - ports:

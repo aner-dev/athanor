@@ -26,7 +26,7 @@ qui talks to qBit DIRECT (S7 — never through the `/proxy/:key` endpoint).
 | Field | Value |
 | ----- | ----- |
 | Instance name | `athanor` (free label) |
-| URL | `http://qbittorrent.qbittorrent.svc.cluster.local:8080` |
+| URL | `http://qbittorrent.media.svc.cluster.local:8080` |
 | Authentication type | `username and password` |
 | Username / Password | from `qbittorrent-secrets` (OpenBao + KeePassXC entry — reuse it, do not duplicate it) |
 | HTTP basic authentication | off (qBit sits direct, behind no basic-auth proxy) |

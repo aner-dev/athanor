@@ -2,9 +2,9 @@ apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:
   name: qui
-  namespace: qbittorrent
+  namespace: media
 spec:
-  targetNamespace: qbittorrent
+  targetNamespace: media
   interval: 1h
   chartRef:
     kind: OCIRepository

@@ -1,12 +1,21 @@
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 
-# T1 slice: namespace + networking only. storage/ lands in T2,
-# helm-release.yaml + security/ in T3/T4 (kustomize fails on missing
-# resources, so entries are added with their files, never ahead).
-namespace: qbittorrent
+# Torrent plane (gluetun + qBit) inside the single family namespace `media`
+# (L0.5 / ADR-114: PVC locality — a claim cannot be mounted cross-namespace,
+# so the workload that writes /data must live where the claim lives).
+#
+# This base is the qBit SIBLING of `apps/media/base` (Prowlarr), never wired
+# through it: that base pins `app.kubernetes.io/name: prowlarr` on every
+# object it owns, and a shared base would hand that label to qBit pods and
+# break both CNP endpointSelectors. Two single-workload bases, one namespace,
+# both wired from `apps/media/production/kustomization.yaml`.
+#
+# Namespace object lives in `apps/media/base/namespace.yaml` (one Namespace
+# per family, PSS privileged + warn restricted per ADR-117). This directory
+# carries NO namespace.yaml on purpose.
+namespace: media
 resources:
-  - namespace.yaml
   - helm-release.yaml
   - networking
   - security
@@ -22,16 +31,11 @@ resources:
 # the SAME manifest set Flux reconciles.
 # disableNameSuffixHash: the HelmRelease persistence references the ConfigMap
 # by name (qbittorrent-pf-update), so the name must not move per build.
-# generatorOptions.namespace: `namespace` is a per-generator field, not a
-# generatorOptions one (kustomize 5.7.0 rejects it there). This base also pins
-# the top-level `namespace: qbittorrent` above, but a generated object carries
-# no metadata.namespace of its own, so spelling it here keeps the ConfigMap's
-# landing namespace a property of this generator rather than of the overlay
-# that happens to build it (the ntfy 2026-10-18 incident was exactly that
-# shape: CrashLoopBackOff on an unmountable path).
+# generator `namespace: media`: the ConfigMap lands where this base lands
+# (family namespace after the L0.5 migration).
 configMapGenerator:
   - name: qbittorrent-pf-update
-    namespace: qbittorrent
+    namespace: media
     files:
       - pf-update.py
 generatorOptions:

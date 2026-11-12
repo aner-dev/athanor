@@ -32,12 +32,18 @@ Prowlarr exposes **no** `/metrics` endpoint — upstream has no metrics controll
 and no Prometheus surface. Per the family rule (headplane precedent) the absence
 is declared here instead of faked:
 
-- the `media` namespace deliberately does **not** carry
-  `athanor.io/metrics-scrape`, because that label opens `ccnp-metrics-target-ingress`
-  for a target that does not exist;
-- there is no `VMServiceScrape`/`VMPodScrape` and no blackbox probe label;
+- there is no `VMServiceScrape`/`VMPodScrape` for Prowlarr and no
+  `athanor.io/probe: blackbox` on its Service, because there is nothing to
+  scrape and no HTTP listener worth probing;
 - what you *can* observe: pod liveness/readiness on `/ping`, and container logs
   through the standard pipeline.
+
+Note the namespace-level split: `media` **does** now carry
+`athanor.io/metrics-scrape: "true"`, but not for Prowlarr — that label exists
+because the sibling workload (qBit) holds a real blackbox target, and
+`ccnp-metrics-target-ingress` is keyed on the namespace label, not on the
+workload. It admits vmagent + blackbox into the namespace; nothing is collected
+from Prowlarr until a scrape object exists here.
 
 ## Storage and backup
 

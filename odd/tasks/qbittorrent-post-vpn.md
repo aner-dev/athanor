@@ -6,6 +6,10 @@ handoff; the frozen history lives in `odd/tasks/qbittorrent-server.md`
 (L5 verdicts, L6 freeze). Read that file until `## Log` before any edit,
 then this file.
 
+Namespace-migration slice authored on branch `feat/qbittorrent-ns-migration`
+(manifests + docs only, nothing applied): see *Namespace migration* below.
+D1/D3 (VPN purchase + secret wiring) are NOT in that slice.
+
 ## Why this exists
 
 User verbatim (2026-11-10): "voy a torrentear masivamente/high-throughput
@@ -26,6 +30,101 @@ run without provider credentials, the kill-switch has no runner, and the
 - Merged: #356 (slice), #362 (production passthrough), #363 (PVC labels),
   #364 (PSS privileged), #372 (60Gi), #373 (writable /run, LSIO root),
   #374 (gluetun root uid + NET_ADMIN restore, s6 caps), #375 (this freeze).
+
+## Namespace migration to `media` (authored 2026-11-11, NOT applied)
+
+Why now: L0.5 puts the whole family in one namespace and ADR-114 forbids
+cross-namespace claims, so the torrent plane cannot stay in `qbittorrent`
+while Prowlarr already lives in `media`. ADR-117 (capability-class
+privileged) exists because of this move: `media` was `enforce: baseline` and
+cannot host gluetun's `NET_ADMIN`.
+
+What the slice changes (all manifests, no cluster mutation):
+
+- `apps/qbittorrent/{base,production}` → `apps/media/qbittorrent/{base,production}`
+  (git mv), namespace retargeted to `media` in HelmRelease (`metadata` +
+  `targetNamespace`), CNP, ExternalSecret and the 60Gi claim. The old
+  `apps/qbittorrent/base/namespace.yaml` is deleted: one Namespace for the
+  family, owned by `apps/media/base/namespace.yaml`.
+- `apps/media/base/namespace.yaml`: `enforce: privileged` + `warn: restricted`
+  (ADR-117) **and** `athanor.io/metrics-scrape: "true"`, which the qBit
+  blackbox target needs and the family did not carry (Prowlarr has no
+  /metrics, so the label was absent by design until a real target arrived).
+- `apps/media/qbittorrent/base/networking/cnp.yaml`: same world lanes
+  (443/TCP + 51820/UDP), empty ingress, media-family shape/comments.
+- `apps/media/production/kustomization.yaml`: single layer-05 entry point for
+  both bases + both pin-free RecurringJob overlays.
+- RecurringJob group stays `qbittorrent` (never `default`); jobs keep
+  `longhorn-system`.
+- ExternalSecret store path UNCHANGED (`k8s/qbittorrent/qbittorrent`):
+  renaming it needs the contract edit + converge + audit, so it is a human
+  step, not a manifest diff.
+
+### Human steps (in order, live cluster, do NOT delegate to Flux)
+
+1. **`/data` claim surgery (data at risk — dry-run the diff first).** A PVC's
+   namespace is immutable and `pvc-be004cc8-7bb2-4746-89ef-4e2a3a4e8d0d`
+   (60Gi, `longhorn-media-retain`, reclaim `Retain`) is Bound to
+   `qbittorrent/qbittorrent-data`. Cutover: scale the release down, delete the
+   old claim, strip `claimRef` from the retained PV, create the new claim in
+   `media` bound to that PV by `volumeName` (same name `qbittorrent-data`, so
+   `persistence.data.existingClaim` keeps working), then let the release
+   re-apply. Verify the mount and the hardlink probe (`ln` across
+   `torrents/complete` → `media` must succeed) before declaring the move done.
+   No in-manifest data move exists; there is nothing to invent.
+2. **`/config` (5Gi chart-managed) does not follow either.** It is recreated
+   empty in `media` (`longhorn-strict-local`), so qBit re-initialises: WebUI
+   prefs, categories and the resume DB are lost unless copied deliberately.
+   The old claim survives (`helm.sh/resource-policy: keep`) and must be
+   deleted by hand afterwards.
+3. **Longhorn group membership is NOT automatic** (live-proven 2026-11-11):
+   the Volume for `qbittorrent-data` carries only
+   `recurring-job-group.longhorn.io/default=enabled` although the PVC carries
+   the `qbittorrent` group label, and **zero snapshots exist** for it. Same
+   for `prowlarr` in `media`. The label copy does not happen for a PVC
+   labelled after provisioning, so after the cutover apply step 2 of
+   `docs/conventions/longhorn-recurring-jobs.md`:
+   `kubectl label volumes.longhorn.io <resolved-volume> -n longhorn-system
+   recurring-job-group.longhorn.io/qbittorrent=enabled`, then verify a firing
+   (snapshot listed) — never assume the label took.
+4. **Secrets (S8, names only):** the ESO stays on
+   `k8s/qbittorrent/qbittorrent`. To reach the consistent
+   `k8s/media/qbittorrent`, the human edits `secrets/contract.yaml`, runs
+   `mise run bao:converge` and `bao:audit --live` — same ceremony as D3, one
+   reshape of an existing path. Until then the qBit auth properties keep
+   syncing from the old path into the new namespace (paths are logical
+   labels, not namespace-scoped).
+5. **Order matters:** the namespace/PSS/label change is what makes gluetun
+   admissible; applying the moved manifests before the claim surgery leaves
+   the pod on a missing claim (stay bound to the old claim by keeping the old
+   claim alive until the PV is re-homed).
+
+### Follow-up docs sweep (explicitly OUT of this slice's scope)
+
+Stale path references left by the `git mv`, for a separate doc commit:
+`docs/guides/arr-stack-pending-operations-analysis.md:8,11,15` (item 6 still
+calls the L0.5 migration Open), `docs/guides/torrent-provider-criteria.md:139`,
+`docs/guides/trash-guides-principles.md:34`, `.agents/skills/torrent-plane/SKILL.md`,
+`.opencode/skills/workload-decision-review/SKILL.md`. Within this slice,
+`apps/media/base/{README.md,helm-release.yaml,kustomization.yaml}` and
+`apps/kustomization.yaml` were updated in the same change so no false statement
+about the namespace, PSS level or metrics label ships with the move.
+
+### Evidence gathered pre-window (read-only)
+
+- `kubectl get pvc -n qbittorrent`: `qbittorrent-data` **Bound**, 60Gi, RWO,
+  `longhorn-media-retain`; `qbittorrent` (/config) **Bound**, 5Gi,
+  `longhorn-strict-local`.
+- `kubectl get pv pvc-be004cc8-…`: RECLAIM POLICY **Retain**, STATUS **Bound**,
+  claim `qbittorrent/qbittorrent-data` — the surgery in step 1 is viable.
+- `kubectl get volumes.longhorn.io -l recurring-job-group.longhorn.io/qbittorrent=enabled`:
+  **empty** → group membership inert (step 3).
+- `kubectl get snapshots.longhorn.io -n longhorn-system`: no snapshot for
+  `pvc-be004cc8-…` (matches the inert group).
+- `kubectl get ns media`: `enforce=baseline`, no `metrics-scrape` — the two
+  labels this slice adds.
+- `kubectl get ns qbittorrent`: `enforce=privileged`,
+  `athanor.io/metrics-scrape=true` — what the family must inherit.
 
 ## Pending decisions (in order)
 

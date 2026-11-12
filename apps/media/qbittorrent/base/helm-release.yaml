@@ -2,9 +2,13 @@ apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:
   name: qbittorrent
-  namespace: qbittorrent
+  # Namespace `media` (L0.5 / ADR-114): the torrent plane shares the family
+  # namespace with Prowlarr so /data and the *arr imports stay on one
+  # filesystem. PSS for that namespace is `privileged` + `warn: restricted`
+  # per ADR-117 (capability-class privileged, gluetun NET_ADMIN).
+  namespace: media
 spec:
-  targetNamespace: qbittorrent
+  targetNamespace: media
   interval: 1h
   chartRef:
     kind: OCIRepository

@@ -132,12 +132,12 @@ entries:
     reason: "the chart owns the Service; live verification 2026-10-20: kube-system/kube-system-stakater-reloader-hr-reloader publishes port(s) http while the scrape asks for http-metrics - repaired in this branch (T3.1/T3.7), re-verify after the merge"
     owner: aner
     expires: 2026-12-31
-#   - id: linkding-linkding-scrape
-#     target: serviceScrape/linkding/linkding-scrape
-#     chart: chart:linkding
-#     reason: "not deployed in this cluster: no linkding scrape object exists and the workload is absent, so the binding cannot be decided from the repo. Kept as the contract for when the app lands"
-#     owner: aner
-#     expires: 2026-12-31
+  - id: linkding-linkding-scrape
+    target: serviceScrape/linkding/linkding-scrape
+    chart: chart:linkding
+    reason: "not deployed in this cluster: no linkding scrape object exists and the workload is absent, so the binding cannot be decided from the repo. Kept as the contract for when the app lands"
+    owner: aner
+    expires: 2026-12-31
   - id: longhorn-system-longhorn-backend-scrape
     target: serviceScrape/longhorn-system/longhorn-backend-scrape
     chart: chart:longhorn

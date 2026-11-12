@@ -76,3 +76,15 @@ Every task is a signed (`git commit -S -s`) work-unit commit on
   FlareSolverr stays deferred) → user verbatim: "ok, confirmao la toFQDNs
   de 17, ejecuta". Scope authorized: this doc as commit #1; rule + README as
   commit #2; push + PR; merge stays the operator's.
+- L2 — Post-merge PR 420 (`45be1800`) + agentic API attempt (2026-11-12):
+  reconcile green (all layers @ merge), CNP live with 20 FQDNs (3+17),
+  pod 1/1, `/ping` 200. Indexer add via API solved without UI
+  (`POST /indexer/test` validates w/o persisting; needs `appProfileId: 1`
+  + `definitionFile`; YAML defaults apply) but create/test is blocked:
+  Prowlarr downloads definitions from `indexers.prowlarr.com:443` on cache
+  miss and cluster-wide external egress is down (`Errno 113` in prowlarr
+  AND in untouched ddns-updater; DNS ok — platform incident, out of slice).
+  Finding from the YAML read: YTS queries `https://{{ .Config.apiurl }}/…`
+  (default verbatim `movies-api.accel.li`), not the site links — added here
+  as the 18th FQDN (3+18 = 21 total on merge). Live indexer test rides
+  post-egress.

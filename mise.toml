@@ -317,6 +317,10 @@ file = "mise/tasks/cluster/bao-auth"
 # prefix/capture/redact step. Without it `eval "$(mise run bao:auth)"` in a
 # non-interactive (agent) shell receives prefixed output with *_TOKEN redacted
 # by the global `redactions` above, so BAO_TOKEN stays unset.
+# Credential order inside the task: keyfile-only machine DB first
+# (`keepassxc-cli show -s --no-password`, no D-Bus, no per-call access prompt), then
+# `secret-tool lookup` while `~/.config/keepassxc/machine.{kdbx,keyx}` are not
+# yet provisioned (sysadmin ADR-015).
 raw = true
 
 [tasks."ci:watch"]

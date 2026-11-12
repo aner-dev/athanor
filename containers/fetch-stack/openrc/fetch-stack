@@ -23,7 +23,10 @@ FETCH_USER="aner"
 
 depend() {
 	need localmount net-online tailscaled
-	after k3s
+	# NOTE (2026-11-11): no `after k3s` — with local's `after *` + k3s's
+	# `need local` it forms a local→fetch-stack→k3s→local cycle and OpenRC
+	# breaks k3s's `need local` (rc.log: `cannot start k3s as local
+	# would not start`). fetch-stack is rootless podman, needs no k3s.
 }
 
 start() {

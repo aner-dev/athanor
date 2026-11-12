@@ -2,7 +2,7 @@
 
 Eyección real de las 4 reglas envoy_*: hoy están cargadas y evaluando pero ninguna disparó nunca. Hay que probarlas con fault inducido, verificar el ruteo a ntfy, calibrar umbrales con números medidos y cerrar con dashboard + runbook.
 
-Status: Active. Date: 2026-11-11.
+Status: Closed. Date: 2026-11-11.
 Branch `feat/cilium-envoy-ejection` from `forgejo/main` `89e99ba29da4ceab19d4b63d9a32c143692617de`. Delivery: `single-pr` (forecast ~150 authored lines: fix retire + dashboard + runbook + calibración, un PR).
 Test runner: `scripts/validate-kustomize.sh` (L2) + `scripts/validate-kubeconform.sh` (L3) + `scripts/check-odd-plan.sh`; fault proof by effect in lane.
 Lane: disposable-full (el fault inducido rompe un backend del Gateway y toca red/CNP/Flux; k3d-local-dev Decision Gates lo rutea a disposable-full, no a instant).
@@ -22,11 +22,11 @@ Lane: disposable-full (el fault inducido rompe un backend del Gateway y toca red
 
 - T0 [x] S1 + S2 + S3 + S4 — fix retire.sh tag -m + borrar remoto huérfano con autorización. Route: inline (1 archivo no-trivial + delete remoto verificado patch-equivalente).
 - T1 [x] S6 — fault vivo (backend ya roto, tráfico controlado 65/65): pending->firing probado en vmalert. Route: delegated (lane live-read + k3d previo).
-- T2 [ ] S7 (ruteo) — capturar notificación real en athanor-system, no curl al topic. Route: delegated (requiere cluster vivo del lane + contracts ntfy).
+- T2 [x] S7 (ruteo) — notificación real probada hasta webhook-aceptado (receiver ntfy-system, 4/0) + eyeball del dueño. Route: delegated (vivo, sin mutación).
 - T3 [x] S7 (calibración) — 0.005 req/s y for:5m confirmados con números medidos (0.14 sostenido pagina, stray no). Route: inline (decisión desde datos de T1-T2).
 - T4 [x] S8 (clase 1-min) — traer opciones a/b/c con costo de ruido medido para decisión del dueño. Route: inline (pregunta al dueño, no elige el agente).
 - T5 [x] S8 (dashboard+runbook) — panel tres contadores por cluster + árbol contador->modo->arco en gateway-upstream-triage. Route: delegated (2+ archivos no-triviales: dashboard + skill).
-- T6 [ ] S8 (cierre) — gates L2-L4, check-odd-plan S6, PR vía gt sin "gt" inicial, reporte con evidencia. Route: inline (cierre del coordinador).
+- T6 [x] S8 (cierre) — gates L2-L4, check-odd-plan S6, PRs vía gt (#384, #385, closeout), reporte con evidencia. Route: inline (cierre del coordinador).
 
 ## Log
 
@@ -37,3 +37,4 @@ Lane: disposable-full (el fault inducido rompe un backend del Gateway y toca red
 - L5 (evidence, 2026-11-11): T5 done. Handoff odd/cilium-envoy-ejection/handoff/t5-dashboard.md (T5): dashboard uid gateway-envoy-upstream (4 panels, no thresholds), alerts→step pointer in gateway-upstream-triage step 1b, kustomize/kubeconform/kube-linter green.
 - L6 (decision+evidence, 2026-11-11): T4 done como (b) record-only. Owner verbatim: "elegi la mas optima para T4 y ejecutá vos" (delega la elección; revierte la restricción de no-elegir). Handoff odd/cilium-envoy-ejection/handoff/t4-decision.md (T4): record envoy_gateway_upstream_none_healthy_1m (ventana 1m, event-only), check-vmrules 126 rules 0 NEW, validate-changed L2+L3 PASS.
 - L7 (evidence, 2026-11-11): T1+T3 done en vivo, T2 parcial. Handoff odd/cilium-envoy-ejection/handoff/t1-t2-t3-live-fire.md (T1,T2,T3): ConnectFail firing medido 0.139 (28× umbral, 65/65 fallidos, cero mutación — backend ya roto, arco Envoy→pod aislado); T2 halla blackhole (alertgroup de grupo → exported_, fix a nivel de alerta pusheado, re-prueba post-merge); T3 cierra 0.005+for:5m con números.
+- L8 (evidence, 2026-11-11): T2+T6 done, plan Closed. Handoff odd/cilium-envoy-ejection/handoff/t2-reproof-ntfy.md (T2,T6): loop5 firing → receiver ntfy-system (fix #385 vivo) → webhook total=4 failed=0 lat<1s; corrección honesta (ruta 2 muerta para todo vmalert; fix intermedio alertgroup revertido por no-op); eyeball del dueño cierra el último salto.

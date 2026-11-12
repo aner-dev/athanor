@@ -1,0 +1,103 @@
+apiVersion: "cilium.io/v2"
+kind: CiliumNetworkPolicy
+metadata:
+  name: prowlarr-cnp
+  namespace: media
+spec:
+  description: >-
+    Zero-trust isolation for Prowlarr (the tracker/indexer SSOT). Egress only to
+    the hosts Prowlarr itself owns — indexer-definition sync, cloud/update API
+    and release artifacts — over HTTPS. Ingress only from the arr family
+    itself and from the internal Gateway (Tailnet, T7) — never an external
+    route. DNS is
+    inherited from ccnp-global-dns-egress and is never opened per workload;
+    every other direction stays under ccnp-global-zero-trust-baseline.
+  # Identity: app-template pins app.kubernetes.io/name to the semantic app name
+  # via extraSelectorLabels (ADR-085 mechanism A on the 5.3.0 pin), which is
+  # what this endpointSelector, the Service and any future scrape read. Gate B:
+  # key traced to the Cilium auto-added namespace default
+  # (k8s:io.kubernetes.pod.namespace) + the app label set in the base
+  # Kustomization (ADR-045).
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: "prowlarr"
+  ingress:
+    # Allow the internal Gateway (user traffic over the Tailnet). Mold:
+    # portfolio-site (forgejo precedent, measured 2026-10-27): fromEndpoints
+    # cilium-envoy is DEAD on the Gateway datapath — with L7 proxying Cilium
+    # preserves the ORIGINAL client identity end-to-end (Envoy logs "Pod
+    # policy DENY ..." while the backend is healthy), and the gateway Envoy
+    # here runs hostNetwork:true anyway (no pod-label identity). fromEntities
+    # ingress covers only remapped gateway traffic. Separate list item on
+    # purpose: same-rule fromEndpoints+fromEntities AND/OR semantics are
+    # ambiguous upstream (cilium#19922); distinct items are ORed. No external
+    # Gateway lane exists (S1).
+    - fromEntities:
+        - ingress
+      toPorts:
+        - ports:
+            - port: "9696"
+              protocol: TCP
+    # Allow-arr-family-internal. The family shares ONE namespace (L0.5), so the
+    # namespace sub-prefix below IS the family selector — and it is the
+    # ADR-040 form for a peer (k8s: prefix mandatory on cross-endpoint
+    # matchLabels). Scoped to the API port, never to the whole pod.
+    # Why not app.kubernetes.io/name lists or app.kubernetes.io/part-of: the
+    # `part-of` label is set by the base Kustomization with
+    # includeSelectors: false, which in kustomize v5 lands on object metadata
+    # only (no includeTemplates in this repo), so no pod template carries it;
+    # and an explicit app-name list would silently stop admitting the next
+    # *arr app the day it is added. If a future slice splits the family across
+    # namespaces, this rule gains an explicit per-namespace entry rather than a
+    # wildcard.
+    # No CCNP for the arr family: a cluster-wide family policy has zero
+    # precedent here (the nine CCNPs are platform: coredns, flux, controllers,
+    # observability, s3) and ccnp-infra-controllers itself warns against broad
+    # heterogeneous rules. Network policy also cannot govern mounts — volume
+    # isolation is K8s/RBAC and intra-namespace by construction.
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: media
+      toPorts:
+        - ports:
+            - port: "9696"
+              protocol: TCP
+    # Kubelet probes bypass CNP evaluation and need no lane (qbittorrent
+    # precedent); the Gateway/Envoy lane is internal-only (HTTPRoute
+    # prowlarr.athanor.local on internal-gateway, T7), and no metrics lane
+    # because it exposes no /metrics.
+  egress:
+    # DNS inherited via CCNP ccnp-global-dns-egress — never duplicated here
+    # (design-cilium-policy hard rule).
+    # 1. Hosts Prowlarr contacts on its own, evidenced upstream:
+    #    indexers.prowlarr.com  -> indexer definition list/single/package zip
+    #                              (falls back to definitions on disk)
+    #    prowlarr.servarr.com   -> cloud API (update check / services ping)
+    #    releases.servarr.com   -> release artifacts
+    #    Blocking these costs fresh definitions and update checks; the app
+    #    still serves. Nothing here is a tracker.
+    - toFQDNs:
+        - matchName: "indexers.prowlarr.com"
+        - matchName: "prowlarr.servarr.com"
+        - matchName: "releases.servarr.com"
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
+    # 2. PENDING — tracker/indexer egress. Deliberately NOT written yet: this
+    #    repo records no indexer domain list anywhere (no mirror, no docs, no
+    #    skill), and inventing one would be a security policy built on a guess.
+    #    The owner supplies the indexer list (public + private accounts) and
+    #    each one becomes an explicit `matchName`/`matchPattern` entry in a
+    #    second `toFQDNs` block on 443/TCP.
+    #    ENUMERATE, never `toEntities: [world]` (operator decision 2026-11-10):
+    #    qBittorrent holds the world lane because it talks to arbitrary peers,
+    #    trackers and DHT — that argument does not transfer. Prowlarr's peer set
+    #    is finite and known in config, it concentrates every indexer API key
+    #    (maximum value ⇒ minimum privilege), and the perceived toil is phantom:
+    #    changing indexers is already a config commit, and this policy lives
+    #    next to it. The only documented exception is a single indexer whose
+    #    domains rotate non-enumerably — recorded per indexer with its reason,
+    #    never a blanket world rule.
+    #    Until the list lands Prowlarr starts, serves and updates definitions,
+    #    and cannot index. See odd/tasks/prowlarr.md F6, S8, T3.

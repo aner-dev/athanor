@@ -35,6 +35,40 @@ spec:
         extraSelectorLabels:
           app.kubernetes.io/name: qbittorrent
 
+        initContainers:
+          # D2: kubelet does not create subdirs under a single mount —
+          # without this qBit aborts on missing save path. Reuses the pinned
+          # python image (no new pin, ADR-015). Runs as root to chown to
+          # 568:568; fsGroup 568 keeps ownership on restart.
+          init-data-dirs:
+            image:
+              repository: docker.io/library/python
+              tag: 3.13-alpine
+              digest: sha256:bf12ecc0bea3f171d55145dd02c78b5eeb09f30ee2ac9cc2b4c9e4e8f5e30741
+            command:
+              - sh
+              - -ec
+            args:
+              - |
+                mkdir -p /data/torrents/incomplete /data/torrents/complete /data/media
+                chown -R 568:568 /data/torrents /data/media
+                chmod -R 775 /data/torrents /data/media
+            securityContext:
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              runAsNonRoot: false
+              runAsUser: 0
+              capabilities:
+                add: ["CHOWN", "DAC_OVERRIDE", "FOWNER"]
+                drop: ["ALL"]
+            resources:
+              requests:
+                cpu: 10m
+                memory: 32Mi
+              limits:
+                cpu: 100m
+                memory: 64Mi
+
         containers:
           # -- gluetun: VPN kill-switch (blocking firewall, never disabled) --
           gluetun:
@@ -54,9 +88,13 @@ spec:
               # buying (S5); do NOT buy annual upfront.
               - name: VPN_TYPE
                 value: wireguard
-              # PF auto mode (torrent-plane skill): the pf-update sidecar
-              # reads the real port from /tmp/gluetun/forwarded_port. Never
-              # set VPN_PORT_FORWARDING_LISTENING_PORTS with torrent clients
+              # Provider PF toggle (torrent-plane skill): native PF is a
+              # provider feature. AirVPN has none — gluetun logs that and
+              # ignores the toggle — so this stays "on" only as the shape any
+              # native-PF provider would need; it forwards nothing here and
+              # the pf-update sidecar no longer reads any gluetun handoff (see
+              # the pf-update comment below). Never set
+              # VPN_PORT_FORWARDING_LISTENING_PORTS with torrent clients
               # (kills PF, skill invariant).
               - name: VPN_PORT_FORWARDING
                 value: "on"
@@ -191,7 +229,7 @@ spec:
                 cpu: 1000m
                 memory: 1024Mi
 
-          # -- pf-update: port-forward handoff (loopback POST, skill) --
+          # -- pf-update: keep qBit's listen_port on AirVPN's static port --
           pf-update:
             image:
               # Reuses the exact python digest apps/forgejo-runner already
@@ -199,30 +237,47 @@ spec:
               repository: docker.io/library/python
               tag: 3.13-alpine
               digest: sha256:bf12ecc0bea3f171d55145dd02c78b5eeb09f30ee2ac9cc2b4c9e4e8f5e30741
-            # Watches the emptyDir handoff (/tmp/gluetun/forwarded_port) and
-            # POSTs listen_port + interface + random/upnp=false to qBit over
-            # loopback (shared netns). DOWN / missing file resets
-            # listen_port:0. No-ops until T4 credentials exist (idle slice).
+            # The script is a real file embedded by the kustomize
+            # configMapGenerator (base/kustomization.yaml ->
+            # qbittorrent-pf-update) and mounted read-only at /opt/pf-update by
+            # the `pf-update-script` persistence below.
             command:
-              - sh
-              - -ec
-            args:
-              - |
-                while true; do
-                  if [ -f /tmp/gluetun/forwarded_port ]; then
-                    PORT=$(cat /tmp/gluetun/forwarded_port)
-                    if [ -n "${PORT}" ]; then
-                      echo "forwarded port: ${PORT}"
-                      python3 -c 'import json,sys,urllib.parse,urllib.request; p=sys.argv[1]; payload=json.dumps({"listen_port": int(p), "upnp": False, "random_port": False}); req=urllib.request.Request("http://127.0.0.1:8080/api/v2/app/setPreferences", data=urllib.parse.urlencode({"json": payload}).encode(), headers={"Content-Type": "application/x-www-form-urlencoded"}); print(urllib.request.urlopen(req, timeout=10).status)' "${PORT}" || echo "pf-update: POST failed, will retry in 45s"
-                    else
-                      echo "forwarded port: down (empty handoff file)"
-                    fi
-                  else
-                    echo "forwarded port: down (no handoff file yet)"
-                  fi
-                  sleep 45
-                done
-            # PROBE EXEMPTION (documented, deliberate): 45s poll loop with no
+              - python3
+              - -u
+              - /opt/pf-update/pf-update.py
+            env:
+              # T2 rewrite (odd/tasks/airvpn-prep.md). The previous sidecar was
+              # a STUB: it cat'd /tmp/gluetun/forwarded_port, a file that never
+              # exists here. AirVPN exposes NO port-forwarding API, and gluetun
+              # implements native PF only for PIA / Perfect Privacy /
+              # PrivateVPN / ProtonVPN — those providers hand gluetun a port,
+              # it writes /tmp/gluetun/forwarded_port and honours
+              # VPN_PORT_FORWARDING_UP_COMMAND. For AirVPN neither mechanism
+              # exists: no handoff file, no hook. The port is a VALUE — the
+              # operator reserves 5 static ports in the Client Area and one of
+              # them is the listen port for the plan's life — so this sidecar's
+              # whole job is keeping qBit in agreement with it.
+              # Shared netns with gluetun/qBit: loopback IS the WebUI.
+              - name: QBIT_BASE_URL
+                value: http://127.0.0.1:8080
+              # The WireGuard device qBit should bind (gluetun's tunnel iface).
+              - name: QBIT_LISTEN_INTERFACE
+                value: wg0
+              - name: POLL_INTERVAL_SECONDS
+                value: "30"
+              # Re-assert cadence: a qBit restart must not silently drop the
+              # port, so agreement is re-established, never assumed.
+              - name: REASSERT_INTERVAL_SECONDS
+                value: "300"
+              # ABSENT on purpose until the purchase slice (S4, hard):
+              # VPN_PORT, QBIT_USERNAME and QBIT_PASSWORD arrive with the
+              # ESO-provided Secrets once the credentials exist. A
+              # secretKeyRef to a not-yet-synced Secret would leave the pod in
+              # CreateContainerConfigError and stop the kill-switch slice from
+              # proving anything. With VPN_PORT unset the script logs its idle
+              # state once and posts nothing, so this container is harmless
+              # now and needs no wiring until then.
+            # PROBE EXEMPTION (documented, deliberate): a polling loop with no
             # listener — same exemption class as the forgejo-runner sampler
             # (observability via logs, not a listener).
             securityContext:
@@ -272,24 +327,33 @@ spec:
           recurring-job-group.longhorn.io/qbittorrent: enabled
         globalMounts:
           - path: /config
-      # /data: the L0 single-filesystem PVC (T2 author-the-PVC path).
-      # subPath per role: incomplete/ (no backup) + complete/ (snapshots)
-      # + media/ (Retain library). Same-FS hardlinks preserved (Q2e).
+      # /data: L0 single-filesystem PVC, single vfsmount (D2 Option A DECIDED
+      # 2026-11-11). One mount at /data with plain subdirs — NOT three
+      # subPath mounts (that shape returns EXDEV on link(2), live-proven
+      # post-#374, defeats Q2e hardlinks for *arr imports). Dir layout:
+      # torrents/incomplete/ (no backup) + torrents/complete/ (snapshots)
+      # + media/ (Retain library). Created by init-data-dirs below (kubelet
+      # only auto-creates dirs for subPath mounts, not for single mount).
       data:
         existingClaim: qbittorrent-data
         globalMounts:
-          - path: /data/torrents/incomplete
-            subPath: incomplete
-          - path: /data/torrents/complete
-            subPath: complete
-          - path: /data/media
-            subPath: media
-      # PF handoff between gluetun and pf-update (skill: emptyDir with
-      # /tmp/gluetun/forwarded_port, never a PV).
-      gluetun-tmp:
-        type: emptyDir
-        globalMounts:
-          - path: /tmp/gluetun
+          - path: /data
+      # pf-update script: the kustomize configMapGenerator (base/
+      # kustomization.yaml) builds `qbittorrent-pf-update` from pf-update.py.
+      # Mounted into the sidecar ONLY (advancedMounts): neither gluetun nor
+      # qBit has any use for it. The path is a coupling with the container's
+      # `command:` above. The old /tmp/gluetun emptyDir is GONE with it — it
+      # existed only as the gluetun -> pf-update handoff, and AirVPN never
+      # writes a forwarded port there (no native PF), so the mount was a
+      # dependency on a file that could not appear.
+      pf-update-script:
+        type: configMap
+        name: qbittorrent-pf-update
+        advancedMounts:
+          qbittorrent:
+            pf-update:
+              - path: /opt/pf-update
+                readOnly: true
 
     defaultPodOptions:
       # Blackbox probe egress selects the destination POD by this label

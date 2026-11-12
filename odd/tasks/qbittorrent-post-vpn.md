@@ -42,18 +42,24 @@ run without provider credentials, the kill-switch has no runner, and the
 - Output: provider name + plan + tunnel range + PF docs link, recorded here
   before any manifest edit.
 
-### D2 — `/data` mount: single mount vs subPaths (design, decides backup)
+### D2 — `/data` mount: single mount vs subPaths — DECIDED Option A (2026-11-11)
 
 - Fact: hardlink probe FAILED post-#374 — `ln` across subPath mounts gives
   `EXDEV` (same device, different vfsmount). S3's subPath-per-role design
   defeats the Q2e hardlink goal that *arr imports need.
-- Option A (recommended): single mount of the whole PVC at `/data`, plain
+- Verdict: **Option A** — single mount of the whole PVC at `/data`, plain
   subdirs (`torrents/incomplete|complete`, `media`). Hardlinks work.
-  Reopens per-dir backup policy (incomplete-no-backup vs media-retain).
-- Option B: keep subPaths, accept copy-instead-of-link for *arr imports.
-  Slower, more I/O, but zero redesign.
-- Output: verdict + backup-policy note, then implement with the purchase
-  slice (single pod restart, not two).
+  Confirms L0.5 single `media` ns + ADR-114 single PVC `longhorn-media-retain`;
+  clarifies `arr-stack-standards.md:7` (subPath as dir layout, not three
+  volumeMounts — the mounts were the EXDEV cause).
+- Backup-policy note: RecurringJob snapshots are volume-granular, so
+  `incomplete/` churn rides along either way (`recurring-jobs.yaml:20-23`);
+  per-dir policy is doc-only until a qBit cleanup cron lands.
+- Implemented: `apps/qbittorrent/base/helm-release.yaml` (`data` single
+  `/data` mount + `init-data-dirs` mkdir/chown 568:568/chmod 775, reuses
+  pinned python image). Lands with the purchase slice (single pod restart).
+- Option B (rejected): keep subPaths, accept copy-instead-of-link. Slower,
+  more I/O, defeats Q2e.
 
 ### D3 — Secret wiring (purchase slice)
 

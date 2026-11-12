@@ -283,7 +283,7 @@ description = "Instant bare-k3s lane per worktree (flannel default, no Cilium/Fl
 file = "mise/tasks/k3d/instant"
 
 [tasks."k3d:instant-down"]
-description = "Delete instant bare-k3s cluster (cleanup owner: slice close)"
+description = "Delete instant bare-k3s cluster (agent-owned once its result is captured)"
 run = "mise run k3d:instant down"
 
 # ------------------------------------------------------------------------------

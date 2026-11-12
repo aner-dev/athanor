@@ -12,10 +12,10 @@ set -euo pipefail
 # Reachability first move is the declarative route: BAO_ADDR=https://bao.athanor.local
 # (no port-forward needed). The repo default http://127.0.0.1:8200 needs a manual
 # forward, so it is the break-glass path when the route itself is down.
-# Boundary (verified 2026-11-12): `mise run` applies `mise.toml [env]`, which
-# pins BAO_ADDR to loopback even when exported — direct `bao` honors the
-# export, this task does not (yet). Until the default changes (needs ADR),
-# this task still needs the forward up.
+# Default is the declarative route (`mise.toml [env]`, ADR-118): no export or
+# forward needed. Break-glass (route down): forward up + call the underlying
+# script directly with BAO_ADDR=http://127.0.0.1:8200 (`mise run` always
+# applies [env] over exports, so only direct scripts honor the override).
 #
 # Gate A (shape): BAO_TOKEN must be a single-line value with no entry-dump
 # markers. A multiline dump means the extraction regressed (see the -a Password

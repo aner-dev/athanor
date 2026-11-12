@@ -71,12 +71,12 @@ bao status                                    # Sealed false is the health read
   `[env]` default is metadata work and needs its own ADR.
 - A permanent forward unit is not the fix. Escalation rule, the trade-offs, and the
   evidence: `docs/til/2026-11-12-port-forward-vs-declarative-route.md`.
-- Boundary inside `mise run` (verified 2026-11-12): `mise.toml [env]` pins
-  `BAO_ADDR` to loopback for every `mise run` task, discarding any export — so
-  `mise run gh:agent/gt:agent/bao:verify/...` still dial loopback even with the
-  route exported. Route-first holds for direct `bao`; for those tasks use the
-  forward or the direct-script bypass in `vault-batch` until the default changes
-  (needs ADR, out of scope here).
+- Route is the default for everything mise-mediated (`mise.toml [env]`, ADR-118):
+  `mise run` needs no export, no forward. Bare `bao` outside mise keeps its
+  compiled loopback default — keep the one-line export from the block above.
+  Break-glass (route down) is forward up + direct script with
+  `BAO_ADDR=http://127.0.0.1:8200` — `mise run` applies `[env]` over exports,
+  so only direct scripts honor the override (verified 2026-11-12).
 
 ## Two false readings to never repeat
 

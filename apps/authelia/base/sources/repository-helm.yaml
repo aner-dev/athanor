@@ -1,0 +1,11 @@
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: HelmRepository
+metadata:
+  name: authelia
+  namespace: flux-system
+spec:
+  interval: 2h
+  # Verified 2026-11-11: https://charts.authelia.com/index.yaml serves the
+  # `authelia` chart (0.11.22 → appVersion 4.39.24), published from
+  # github.com/authelia/chartrepo. Same shape as apps/linkding/base/repository-helm.yaml.
+  url: https://charts.authelia.com

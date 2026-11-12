@@ -17,9 +17,9 @@ Parent track: T9d re-proof GREEN post-#423 (engine live, portal 200, OIDC off).
 
 ## Tasks
 
-- [ ] T1 — hubble (`hubble.athanor.local`): filtro + regla access_control + grant si falta.
-- [ ] T2 — flux-operator (`flux.athanor.local`): idem.
-- [ ] T3 — vmui (`vmui.athanor.local`): idem (ns victoriametrics ya cubierto por el grant).
+- [x] T1 — hubble (`hubble.athanor.local`): filtro + grant (kube-system, flux-system; to.name authelia-authelia). Sin cambio access_control (responde el catch-all).
+- [x] T2 — flux-operator (`flux.athanor.local`): filtro (grant ya cubierto).
+- [x] T3 — vmui (`vmui.athanor.local`): filtro solo en `/`, carve-out `/api/v1/query` para machine clients (ns victoriametrics ya cubierto).
 - [ ] T4 — Validar L2/L3 + base-integrity; commits por UI; push; PR. Merge humano.
 - [ ] T5 — Post-merge en sesión fresca con humano: matriz 302→login por UI, login real (humano), drill break-glass con timings.
 

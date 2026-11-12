@@ -113,7 +113,9 @@ application's own login stays configured as the fallback (S2):
           externalAuth:
             protocol: HTTP
             backendRef:
-              name: authelia
+              # Chart fullname: release + chart = `authelia-authelia`.
+              # Bare `authelia` matches no Service → BackendNotFound (post-#421).
+              name: authelia-authelia
               namespace: authelia
               port: 9091
             http:

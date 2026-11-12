@@ -49,7 +49,7 @@ Notes that matter:
 - Credential order is keyfile-only machine DB first (`keepassxc-cli show -s`,
   no D-Bus, no access prompt), then `secret-tool lookup` while that DB is
   unprovisioned — so today's pop-up means the machine DB is missing, not that
-  batching failed (`docs/research/keepassxc-zero-prompts.md` option 1).
+  batching failed (sysadmin ADR-015).
 - Never `export BAO_TOKEN` expecting it to survive to your next tool call.
   It won't. Each call starts unset.
 - Values live in shell vars and die with `unset` in the same call. Never
@@ -71,5 +71,5 @@ Notes that matter:
 - Assuming the DB unlock lasts: unlock idle-timeout only skips the *unlock*
   prompt, never the per-connection *access* prompt. Zero-prompt operation
   needs `keepassxc-cli`+keyfile or `ConfirmAccessItem=false` on a
-  machine-only group — both live in `~/sysadmin`, see
-  `docs/research/keepassxc-zero-prompts.md`.
+  machine-only group — both live in `~/sysadmin`; machine-DB path per
+  sysadmin ADR-015 (the `keepassxc-zero-prompts.md` research note never landed on disk).

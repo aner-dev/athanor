@@ -8,8 +8,8 @@ set -euo pipefail
 # must not live in every shell. Usage:
 #   eval "$(mise run bao:auth)"
 #
-# Attempt order (docs/research/keepassxc-zero-prompts.md, option 1):
-# 1. keyfile-only machine DB via `keepassxc-cli show -s` — no D-Bus
+# Attempt order (sysadmin ADR-015, keyfile-only machine DB):
+# 1. keyfile-only machine DB via `keepassxc-cli show -s --no-password` — no D-Bus
 #    connection, so no per-connection access prompt (keepassxc#7464).
 # 2. `secret-tool lookup` — D-Bus path, kept as fallback until the machine DB
 #    is provisioned (~/sysadmin, human lane); it prompts per call.
@@ -18,9 +18,10 @@ machine_keyfile="${KEEPASSXC_MACHINE_KEYFILE:-${HOME}/.config/keepassxc/machine.
 
 token=""
 if [[ -r "${machine_db}" && -r "${machine_keyfile}" ]] && command -v keepassxc-cli >/dev/null 2>&1; then
-  # stdin from /dev/null: a password-protected DB fails fast instead of waiting
-  # on a prompt; stderr is dropped so the fallback turns on the exit status.
-  token="$(keepassxc-cli show -s --key-file "${machine_keyfile}" "${machine_db}" 'openbao root token' 2>/dev/null </dev/null || true)"
+  # `--no-password` deactivates the password key: without it the CLI prompts
+  # even for a passwordless DB. stdin from /dev/null fails fast instead of
+  # waiting on a prompt; stderr is dropped so the fallback turns on the exit status.
+  token="$(keepassxc-cli show -s --no-password --key-file "${machine_keyfile}" "${machine_db}" 'openbao root token' 2>/dev/null </dev/null || true)"
 fi
 
 if [[ -z "${token}" ]]; then

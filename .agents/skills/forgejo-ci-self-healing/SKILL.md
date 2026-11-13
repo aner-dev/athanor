@@ -61,8 +61,42 @@ login first`); treat that as auth-missing (exit 2), not as CI-red.
 Fallback: **`gt` via `scripts/gt-forgejo.sh`, list-only.** `gt run list` and
 `gt workflow list` fail on Forgejo 15 (`repository ... not found`, S3,
 `gitea/cli#53`); `gt pr checks <n>` DOES list head-commit checks (the hole
-`tea` left). `.../runs/{id}/jobs` 404s too — exactly the gap `fj-ex`
-(UI scraping) covers. Never assume `gt` can fetch job logs or rerun.
+`tea` left). Never assume `gt` can fetch job logs or rerun.
+
+**Why they fail, measured 2026-11-13 (gt 0.2.0, Forgejo 15).** The message lies:
+the repository exists. `gt run list --debug` shows it calls
+`GET /api/v1/repos/{o}/{r}/actions/workflows`, which this version does not
+implement (a bare `404 page not found`, not an API error), and gt maps **any**
+404 to `repository <o>/<r> not found`. It is not a token scope either: the same
+run answers `200` on `/actions/runs` and `.../runs/{id}/jobs` with the standard
+`forgejo_admin` credential, and `repo view` reports `actions_enabled: true`.
+
+**Working read paths (verified, no `fj-ex` needed):**
+
+- `mise run ci:watch -- --latest` — repo-native; polls `/actions/runs` via
+  `gt api` and prints `<run> <status> <pr>`.
+- `gt api "repos/<o>/<r>/actions/runs?limit=100"` — run list, and each entry
+  carries `id`, `index_in_repo`, `status`, `commit_sha`.
+- `gt api "repos/<o>/<r>/actions/runs/<id>/jobs"` — **job list with per-job
+  `name` + `status`**, returned as a bare array (no `.jobs` wrapper). This is
+  what corrects the older note that the jobs route 404s: it does not; only
+  `/actions/workflows` does. Per-job durations are not in this payload — use
+  `html_url` or `ci:watch`'s `fj-ex` job probe for timings.
+
+Fix path when it is worth it: `gt` 1.0.0 is the current stable (0.2.0 predates
+it) and may drop the `/actions/workflows` call — validate in its own lane, since
+`gt` is pinned in `mise.toml` and every `gt` consumer moves with it.
+
+## Capacity: a queue is not a defect (measured 2026-11-13)
+
+`pr-gate.yaml` fans out **13-14 jobs per PR** against **one serial runner**.
+Five PRs in fifteen minutes is ~65 queued jobs, over 40 minutes of wall time per
+PR. A push does not jump the queue, it lengthens it for everyone.
+
+So: `pending` with **zero red jobs** and `mergeable: yes` is normally **queue
+position, not failure**. Read the per-job result lines (`.../jobs/<n>` and the
+`N × Successful in Xs` durations), never a glyph tally, and never conclude red
+from a run-level status that lags its jobs.
 
 ## k3d gate row (S4 — cites k3d track S4, commit `835de85d`)
 

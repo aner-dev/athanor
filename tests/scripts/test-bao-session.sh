@@ -17,6 +17,8 @@
 #   - an absent / expired / near-expiry session is re-minted;
 #   - the cache file is 0600 and a wrong-mode cache is never trusted;
 #   - a session that fails its own lookup is never written (verify-before-write);
+#   - the self lookup/revoke calls use the bare form the shipped `bao` accepts
+#     (`token lookup` / `token revoke`), never the nonexistent `-self` flag;
 #   - minting without the admin token fails closed and names the pop-up command;
 #   - no code path prints the token (only accessor, TTL, policy and path).
 
@@ -50,6 +52,21 @@ cat > "$SB/bin/bao" <<'STUB_BAO'
 #!/usr/bin/env bash
 set -uo pipefail
 printf '%s\n' "$*" >> "${FAKE_BAO_LOG}"
+# The CLI contract, as measured on the shipped build: there is no `-self` flag
+# on token subcommands (`bao` prints `flag provided but not defined: -self` and
+# exits 2). The self forms are the bare ones — `token lookup` and `token revoke`
+# with no target argument hit the lookup-self / revoke-self endpoints. A script
+# that passes `-self` is not "slightly off": its verify-before-write step breaks
+# and every mint fails, so the stub refuses the flag instead of accepting a
+# shape the real binary rejects.
+for _arg in "$@"; do
+  case "${_arg}" in
+    -self)
+      printf 'flag provided but not defined: -self\n' >&2
+      exit 2
+      ;;
+  esac
+done
 case "${1:-}" in
   token)
     case "${2:-}" in
@@ -67,7 +84,8 @@ case "${1:-}" in
           *) printf 'Error: permission denied\n' >&2; exit 2 ;;
         esac
         ;;
-      revoke) exit 0 ;;
+      revoke) [[ -z "${3:-}" || "${3:-}" == "-format=json" ]] || { printf 'stub: unexpected revoke argument %s\n' "$3" >&2; exit 2; }
+              exit 0 ;;
       *) printf 'stub: unexpected token subcommand\n' >&2; exit 2 ;;
     esac
     ;;
@@ -175,7 +193,8 @@ expect_has "mint: names the cache path" "$OUT" "$CACHE"
 expect_has "mint: reports the remaining TTL" "$OUT" "6h"
 expect_has "mint: the mint used the scoped policy" "$(cat "$LOG")" "token create -policy=agent-session-reader"
 expect_has "mint: the mint used the 6h TTL" "$(cat "$LOG")" "-ttl=6h"
-expect_has "mint: verifies the child token before writing it" "$(cat "$LOG")" "token lookup -self"
+expect_has "mint: verifies the child token before writing it" "$(cat "$LOG")" "token lookup"
+expect_hasnt "mint: the verify lookup carries no -self flag" "$(cat "$LOG")" "-self"
 expect_no_token_printed "mint"
 expect_eq "mint: the cache holds the token" "$(jq -r '.token' < "$CACHE")" "$TOKEN"
 
@@ -273,7 +292,8 @@ BASE_ENV+=("FAKE_BAO_LOOKUP_MODE=fail")
 run mint
 expect_rc "mint: a failed self-lookup exits 1" 1
 expect_eq "mint: a failed self-lookup writes no cache" "$(file_mode "$CACHE")" "absent"
-expect_has "mint: a failed self-lookup revokes the orphan token" "$(cat "$LOG")" "token revoke -self"
+expect_has "mint: a failed self-lookup revokes the orphan token" "$(cat "$LOG")" "token revoke"
+expect_hasnt "mint: the orphan revoke carries no -self flag" "$(cat "$LOG")" "-self"
 expect_no_token_printed "mint with a failed self-lookup"
 
 # A child token without the expected policy is not cached either.
@@ -311,6 +331,34 @@ expect_eq "status: never mints" "$(mints)" "0"
 expect_has "status: names the policy" "$OUT" "agent-session-reader"
 expect_has "status: names the cache path" "$OUT" "$CACHE"
 expect_no_token_printed "status"
+
+# ---- the CLI contract itself ------------------------------------------------
+# The stub's job is to be the shipped binary, not a wishful one. If it accepted
+# `-self` the suite would stay green on a script that cannot mint at all, which
+# is exactly the bug this case exists for: nothing above proves the *shape* of
+# the call unless the stub refuses the shape the real `bao` refuses.
+reset_env
+env -i "${BASE_ENV[@]}" "$SB/bin/bao" token lookup > "$SB/out" 2> "$SB/err"
+RC=$?
+OUT="$(cat "$SB/out")"
+ERR="$(cat "$SB/err")"
+expect_rc "cli: bare 'token lookup' is the self form" 0
+env -i "${BASE_ENV[@]}" "$SB/bin/bao" token lookup -self > "$SB/out" 2> "$SB/err"
+RC=$?
+OUT="$(cat "$SB/out")"
+ERR="$(cat "$SB/err")"
+expect_rc "cli: 'token lookup -self' is rejected like the real build" 2
+expect_has "cli: names the undefined flag" "$ERR" "flag provided but not defined: -self"
+env -i "${BASE_ENV[@]}" "$SB/bin/bao" token revoke > "$SB/out" 2> "$SB/err"
+RC=$?
+OUT="$(cat "$SB/out")"
+ERR="$(cat "$SB/err")"
+expect_rc "cli: bare 'token revoke' is the self form" 0
+env -i "${BASE_ENV[@]}" "$SB/bin/bao" token revoke -self > "$SB/out" 2> "$SB/err"
+RC=$?
+OUT="$(cat "$SB/out")"
+ERR="$(cat "$SB/err")"
+expect_rc "cli: 'token revoke -self' is rejected like the real build" 2
 
 # path prints the resolved cache path (the only way a caller learns it without
 # duplicating the resolution rule).

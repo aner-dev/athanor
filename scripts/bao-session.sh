@@ -22,10 +22,11 @@
 #      print the accessor, the policy, the TTL and the path; only the machine
 #      subcommand `token` hands the value to a caller that captures it into an
 #      environment variable. `bao` never receives it on a command line.
-#   3. Verify before write: the child must answer its own `token lookup -self`,
-#      report the scoped policy and a live TTL *before* it is cached. A child
-#      that fails any check is revoked, so a broken mint never becomes a stale
-#      cache that keeps failing silently for six hours.
+#   3. Verify before write: the child must answer its own `token lookup` (the
+#      bare form is the self lookup; this build has no `-self` flag), report the
+#      scoped policy and a live TTL *before* it is cached. A child that fails any
+#      check is revoked, so a broken mint never becomes a stale cache that keeps
+#      failing silently for six hours.
 #   4. Never ambient: nothing here writes a shell rc, `~/.vault-token` or any
 #      path outside `$XDG_RUNTIME_DIR` (0600, session-scoped) and its `TMPDIR`
 #      fallback at the same mode.
@@ -201,7 +202,8 @@ write_cache() {
 
 revoke_child() {
   # Best effort: a child that cannot be cached must not stay alive for 6h.
-  BAO_TOKEN="$1" "${bao_bin}" token revoke -self >/dev/null 2>&1 || true
+  # Bare `token revoke` is the self form (this build rejects `-self`).
+  BAO_TOKEN="$1" "${bao_bin}" token revoke >/dev/null 2>&1 || true
 }
 
 report_session() {
@@ -277,9 +279,10 @@ cmd_mint() {
   [[ -n "${token}" ]] \
     || die 1 "token create returned no client_token — nothing was written"
 
-  # Verify before write: the child answers its own lookup, carries the scoped
+  # Verify before write: the child answers its own lookup (bare `token lookup`
+  # is the self form — this build has no `-self` flag), carries the scoped
   # policy, and reports the TTL it was actually granted.
-  if ! self="$(BAO_TOKEN="${token}" "${bao_bin}" token lookup -self -format=json 2>/dev/null)"; then
+  if ! self="$(BAO_TOKEN="${token}" "${bao_bin}" token lookup -format=json 2>/dev/null)"; then
     revoke_child "${token}"
     die 1 "the minted token failed its own lookup (auth/token/lookup-self) — revoked, nothing cached"
   fi

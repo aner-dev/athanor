@@ -9,6 +9,7 @@
   A `read:organization` error on `pr create`/`pr edit` means the repo was not resolved: add `-R`, never more scopes.
 - **Body** follows `.forgejo/PULL_REQUEST_TEMPLATE.md` (What / Why / L1-L4 evidence /
   Flux impact / Fresh-review). Fill every section from observed evidence; no invented greens.
+- **Title carries the branch** (Forgejo list hides source branch since #5009/#6522, only `opened by` discriminates): `Title: <type>(<scope>): <subject> [<type>/<slug>]` — e.g. `docs(odd): close tracker [docs/fqdn-egress-postmerge]`. Gate-safe (no title job; conventional regex tolerates trailing text); cost: suffix lands in the `--no-ff` merge subject.
 - **Exactly one `type:*` label** per PR (see prefix → label mapping in
   `branch-worktree-naming.md`). Labels live via `gt label list` (verified 2026-10-31) —
   re-verify before requesting review.

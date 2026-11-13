@@ -99,13 +99,17 @@ Gateway.
 timeout 5s, 3 failures (`helm-release.yaml:209-231`).
 
 `/health` is what upstream's own Dockerfile `HEALTHCHECK` uses **with
-`--start-period=60m`** (`helm-release.yaml:201-208`), i.e. it waits for the
-Soulseek connection to be established before it can ever pass. In a `no-connect`
-release that endpoint fails forever, and a probe pointed at it would restart a
-perfectly healthy daemon on a loop. `/` answers 200 the moment the HTTP server is
-up, which is the honest readiness signal for a release whose entire purpose is that
-server. Kubelet probes bypass CNP evaluation, so neither lane needs a probe rule
-(`networking/cnp.yaml:28-32`).
+`--start-period=60m`** (`helm-release.yaml:201-210`), and it is **not** unusable
+here: measured live on 2026-11-13 after the merge, `GET /health` answered `200
+Healthy` while `SLSKD_NO_CONNECT=true`. An earlier draft of this README claimed
+the opposite — that it would fail forever while disconnected — and that claim was
+wrong; it is called out here so nobody re-derives it from the Dockerfile's
+start-period, which is a startup grace for a *connected* release.
+
+`/` stays the probe because it is the surface this release exists to serve:
+`GET /` returning 200 means the HTTP server and its sign-in flow are up, and it
+does not move with upstream's health-aggregate shape. Kubelet probes bypass CNP
+evaluation, so neither lane needs a probe rule (`networking/cnp.yaml:28-32`).
 
 Not exposed, and not needed: no `startupProbe` is declared, because a failed
 liveness probe is already the slow-start guard here.
@@ -191,8 +195,9 @@ secret nobody rotates and a login nobody tested; it enters with the VPN month.
    `helm-release.yaml:132-144`). The scrape path belongs to the VictoriaMetrics
    plane; leaving the second basic-auth pair on would create a rotation coupling for
    zero added protection behind the CNP.
-3. **`/health` is not probed** — see Probes. Revisit only if a future image lets the
-   probe ignore the network session.
+3. **`/health` is not probed, but it does answer** — see Probes: `200 Healthy`
+   while disconnected (measured 2026-11-13). Revisit the probe choice only if the
+   UI entry point stops being the thing this release exists to serve.
 4. **README-recorded fallback for a read-only rootfs failure** (lane decision, *not*
    in the manifest, never applied silently): if the pod crash-loops on an
    `EROFS`/permission error against the rootfs, the fallback is

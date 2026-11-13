@@ -64,8 +64,9 @@ Two consequences, both mandatory:
 | agent `gh` | OpenBao `secret/data/host/agent/gh` → `GH_TOKEN`, agent profile forced | `mise run gh:agent -- <gh args>` (`scripts/gh-harness.sh --credential c1a\|c3 run`) | keyring, empty-profile fallback |
 | agent `gt` | OpenBao `secret/data/host/agent/gt` → `GITEA_TOKEN` + `GITEA_CLI_HOST` + `GITEA_CLI_USER`, env-only | `mise run gt:agent -- <gt args>` (`scripts/gt-harness.sh run`) | keyring, `gt auth token`, `gt auth login` |
 | `podman login` | OpenBao `secret/data/host/agent/gt`, property `forgejo_registry_token` → stdin | `mise run podman:login` | `secret-tool` |
+| agent ntfy read (`ntfy:agent`) | OpenBao `secret/data/host/agent/ntfy-reader`, property `token` → one `curl` header, process-scoped | `mise run cluster:bao-session`, then `eval "$(mise run bao:auth)"`, then `mise run ntfy:agent -- poll <topic> [since]` | `ntfy token list`, a token pasted from chat or stored in an rc file |
 | `bao` root | KeePassXC entry `openbao root token`, per operation | `eval "$(mise run bao:auth -- --root)"` | a persisted token, an rc-file export |
-| agent lookups (`gh`, `gt`, `podman`, `host:mint`) | OpenBao **session child** — policy `agent-session-reader`, TTL 6h — cached at `$XDG_RUNTIME_DIR/bao-session-token` (0600) | `mise run cluster:bao-session`, then the materializers | a token file anywhere else, an rc-file export |
+| agent lookups (`gh`, `gt`, `podman`, `host:mint`, `ntfy:agent`) | OpenBao **session child** — policy `agent-session-reader`, TTL 6h — cached at `$XDG_RUNTIME_DIR/bao-session-token` (0600) | `mise run cluster:bao-session`, then the materializers | a token file anywhere else, an rc-file export |
 | host-plane record (write) | OpenBao `secret/data/host/agent/*`, properties written in place | `mise run host:seed` (create is plumbing; overwrite needs `--rotate` + ack) | a blind `bao kv put`, a value in argv |
 | Forgejo scoped token (create/delete) | minted through the v17 admin API, bounded by `scripts/host-mint.manifest` | `mise run host:mint`, `mise run host:revoke` | a UI PAT, a scope above the ceiling, a token with no recorded DELETE |
 
@@ -91,9 +92,13 @@ and they exec the child CLI with the credential in its environment.
   (`policy agent-session-reader`, TTL 6h) and caches it at
   `$XDG_RUNTIME_DIR/bao-session-token` (mode 0600; `TMPDIR` fallback at the same
   mode). Within its window that child satisfies the lookup gates — `gh`, `gt`,
-  `podman`, `host:mint` — with no KeePassXC dialog, which is what "one unlock
-  per day" means mechanically. It carries **no** `sudo`, nothing outside
-  `secret/data/host/agent/*`, and it never replaces the root token for a write:
+  `podman`, `host:mint`, `ntfy:agent` — with no KeePassXC dialog, which is what
+  "one unlock per day" means mechanically. `ntfy:agent` is on that list because
+  the `agent-session-reader` policy grants `read` on `secret/data/host/agent/*`:
+  any host-plane **read** record under that prefix is inside the child's window,
+  while a `host:seed` write still needs the root pop-up. It carries **no**
+  `sudo`, nothing outside `secret/data/host/agent/*`, and it never replaces the
+  root token for a write:
   `host:seed`, `contract:ceremony`, `bao:converge` and every provisioning step
   still require the pop-up. `bao:auth` serves the child while it is live and
   `bao:auth -- --root` bypasses it. The root-token transport rules above are
@@ -185,6 +190,7 @@ docs or a review: a human who wants a hard stop removes the capability.
 | `secret/data/host/agent/gh` | `github_human_token`, `github_issue_filer_token`, `github_notifications_token`, `github_app_private_key`, `github_app_id`, `github_app_installation_id` | `scripts/gh-harness.sh` (runbook: `docs/guides/github-credentials-runbook.md`) |
 | `secret/data/host/agent/gt` | `forgejo_admin_token` (the `gt` CLI credential for account `forgejo_admin`; UI-issued token `gt-agents` (Forgejo UI, all-repos access, scopes `all` — human-issued exception, never minteable; rotated 2026-11-10 over `agent-gt-seed` via `host:seed --rotate`)), `forgejo_agent_seed_token` (UI-issued token carrying `write:admin` for the `/admin` runner routes; selected via `GT_AGENT_TOKEN_PROPERTY=forgejo_agent_seed_token`), `forgejo_registry_token` (the registry PAT `podman login` uses) | `scripts/gt-harness.sh`, `mise run podman:login` |
 | `secret/data/host/agent/desec` | `desec_management_token` (human-minted once with `perm_manage_tokens`; agents look it up for token ceremony, never for DNS writes — workload tokens stay in `k8s/*`) | `curl` against `https://desec.io/api/v1` per `.agents/skills/desec-io/SKILL.md` |
+| `secret/data/host/agent/ntfy-reader` | `token` (the `agent-reader` ntfy access token, `ro` on the four alert topics; CLI-issued in the ntfy pod, never in git) | `mise run ntfy:agent` (attended, report-only reads of the four alert topics; runbook: `docs/guides/agent-ntfy-reader.md`) |
 
 The `write:admin` on the stored credential is a human-issued exception, not a ceiling line: it is never minteable (the wrapper refuses the admin group structurally for every `--scope`), and it is strictly more powerful than anything the wrapper can create — the safe direction. Rationale and API evidence: lifecycle doc admin-route section, ADR-111 D3.
 

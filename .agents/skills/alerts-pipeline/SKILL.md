@@ -40,6 +40,7 @@ Lee esta skill antes de agregar CUALQUIER alerta, dashboard, métrica o topic.
 | Regla | `infrastructure/.../observability/rules/<name>-rules.yaml` + registro en lista RULES del `kustomization.yaml` | Copiar `llm-usage-rules.yaml`; `athanor.io/rule: "true"`; nombres únicos repo-wide; `scripts/check-vmrules.sh` debe dar 0 NEW |
 | Route → topic | `.../observability/alerts/alerts-manager-ntfy.yaml` (routes por `alertgroup`/`severity`) | El topic NO va en annotations. `observability` → default `ntfy-system`; `apps` → `ntfy-services`; `critical` → `ntfy-critical` |
 | Phone | usuario `phone`, `ro`, token CLI out-of-band (nunca en git) | Convención §3/§5 para rotación y re-issue triggers |
+| Agent reader | usuario `agent-reader`, `ro` en los cuatro topics de alerta, token en el plano host de OpenBao (`secret/data/host/agent/ntfy-reader`, nunca en git) | Report-only: lee y propone, jamás actúa. Receta y contrato de salida: `docs/guides/agent-ntfy-reader.md` |
 
 ## 2. Split host/cluster (límite que más se viola)
 

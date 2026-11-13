@@ -1,4 +1,4 @@
-# ADR-125: Alert-Plane Consumer Legitimacy — Standing Read-Only Agent Lane, Repair Gated
+# ADR-126: Alert-Plane Consumer Legitimacy — Standing Read-Only Agent Lane, Repair Gated
 
 - **Status:** Proposed
 - **Date:** 2026-11-13

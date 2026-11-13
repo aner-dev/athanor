@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # contract-apply.sh — brokered applier for the payload contract (FORMA only).
 #
-# `secrets/contract.yaml` holds shape (paths, property names, generators,
+# `contracts/contract.yaml` holds shape (paths, property names, generators,
 # rotation fields, targets, consumers) and never MATERIAL; material lives only
 # in OpenBao. The harness blocks agents from writing that file, and the manual
 # paste ceremony that replaced the write was friction without a security gain
@@ -28,7 +28,7 @@ set -euo pipefail
 export LC_ALL=C
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-CONTRACT="secrets/contract.yaml"
+CONTRACT="contracts/contract.yaml"
 PROPOSAL=""
 DRY_RUN=0
 STRICT_MATERIAL=0
@@ -40,7 +40,7 @@ usage: contract-apply.sh --proposal FILE [--contract FILE] [--dry-run] [--strict
                          [--resume-check]
 
   --proposal FILE    proposal YAML: one contract payload entry (shape only)
-  --contract FILE    payload contract (default: secrets/contract.yaml)
+  --contract FILE    payload contract (default: contracts/contract.yaml)
   --dry-run          print the unified diff and write nothing
   --strict-material  also refuse the properties converge would refuse right
                      now (human-ceremony, external: with the variable unset,
@@ -105,7 +105,7 @@ done
 [[ -n "${PROPOSAL}" ]] || { echo "ERROR usage: --proposal is required" >&2; usage >&2; exit 2; }
 
 # A path given relative to the caller's cwd wins; otherwise it resolves against
-# the repo root, so `--contract secrets/contract.yaml` works from anywhere.
+# the repo root, so `--contract contracts/contract.yaml` works from anywhere.
 resolve_path() {
   local given="$1"
   if [[ "${given}" == /* ]]; then

@@ -1124,6 +1124,143 @@ spec:
               ]
             }
 
+        # FQDN egress (odd/tasks/fqdn-egress-observability.md S1/S2): the L7
+        # path that fails silently. Labels are the ones the agent actually
+        # emits (`proxy_type` + `rule`, measured 2026-11-13) - not `type`.
+        # Panel 2 is the incident signature: selectors > 0 with identities at
+        # 0 means the cache drained; panel 1 stays flat at zero through it.
+        fqdn-egress:
+          json: |
+            {
+              "title": "FQDN egress (DNS proxy + canary)",
+              "uid": "fqdn-egress",
+              "tags": ["cilium", "fqdn", "egress", "dns"],
+              "timezone": "browser",
+              "schemaVersion": 39,
+              "version": 1,
+              "time": {"from": "now-6h", "to": "now"},
+              "refresh": "1m",
+              "templating": {
+                "list": [
+                  {
+                    "name": "datasource",
+                    "type": "datasource",
+                    "query": "prometheus",
+                    "current": {
+                      "selected": true,
+                      "text": "VictoriaMetrics",
+                      "value": "VictoriaMetrics"
+                    }
+                  }
+                ]
+              },
+              "panels": [
+                {
+                  "title": "FQDN proxy responses (rate)",
+                  "description": "Answers: is the FQDN proxy processing DNS responses at all? received is what the proxy saw, forwarded what it passed, denied what policy refused. All three flat at zero with selectors loaded is the missing-redirect signature - not health.",
+                  "type": "timeseries",
+                  "datasource": {"type": "prometheus", "uid": "${datasource}"},
+                  "gridPos": {"h": 9, "w": 12, "x": 0, "y": 0},
+                  "targets": [
+                    {
+                      "refId": "A",
+                      "expr": "sum(rate(cilium_policy_l7_total{proxy_type=\"fqdn\",rule=\"received\"}[5m]))",
+                      "legendFormat": "received",
+                      "datasource": {"type": "prometheus", "uid": "${datasource}"}
+                    },
+                    {
+                      "refId": "B",
+                      "expr": "sum(rate(cilium_policy_l7_total{proxy_type=\"fqdn\",rule=\"forwarded\"}[5m]))",
+                      "legendFormat": "forwarded",
+                      "datasource": {"type": "prometheus", "uid": "${datasource}"}
+                    },
+                    {
+                      "refId": "C",
+                      "expr": "sum(rate(cilium_policy_l7_total{proxy_type=\"fqdn\",rule=\"denied\"}[5m]))",
+                      "legendFormat": "denied",
+                      "datasource": {"type": "prometheus", "uid": "${datasource}"}
+                    }
+                  ],
+                  "fieldConfig": {
+                    "defaults": {"unit": "reqps"},
+                    "overrides": []
+                  }
+                },
+                {
+                  "title": "FQDN selectors vs fqdn identities",
+                  "description": "Answers: are the toFQDNs selectors still programmed while their identities disappear? Selectors above zero with identities at zero is the drained cache - the state that blackholes allowed FQDNs silently.",
+                  "type": "timeseries",
+                  "datasource": {"type": "prometheus", "uid": "${datasource}"},
+                  "gridPos": {"h": 9, "w": 12, "x": 12, "y": 0},
+                  "targets": [
+                    {
+                      "refId": "A",
+                      "expr": "sum(cilium_fqdn_selectors)",
+                      "legendFormat": "selectors",
+                      "datasource": {"type": "prometheus", "uid": "${datasource}"}
+                    },
+                    {
+                      "refId": "B",
+                      "expr": "sum(cilium_identity_label_sources{source=\"fqdn\"})",
+                      "legendFormat": "fqdn identities",
+                      "datasource": {"type": "prometheus", "uid": "${datasource}"}
+                    }
+                  ],
+                  "fieldConfig": {
+                    "defaults": {"unit": "short"},
+                    "overrides": []
+                  }
+                },
+                {
+                  "title": "Identity label sources by source",
+                  "description": "Answers: which identity sources carry the cache? fqdn is the one the egress policies depend on; a collapse across every source instead points at the ipcache, not at DNS.",
+                  "type": "timeseries",
+                  "datasource": {"type": "prometheus", "uid": "${datasource}"},
+                  "gridPos": {"h": 9, "w": 12, "x": 0, "y": 9},
+                  "targets": [
+                    {
+                      "refId": "A",
+                      "expr": "sum by (source) (cilium_identity_label_sources)",
+                      "legendFormat": "{{source}}",
+                      "datasource": {"type": "prometheus", "uid": "${datasource}"}
+                    }
+                  ],
+                  "fieldConfig": {
+                    "defaults": {"unit": "short"},
+                    "overrides": []
+                  }
+                },
+                {
+                  "title": "Canary seconds since last success",
+                  "description": "Answers: does an allowed FQDN resolve and fetch end to end? The */5 CronJob runs getent + curl under its own CNP; no successful timestamp (or one older than 900s) is the end-to-end failure, and an empty panel means no canary is reporting at all.",
+                  "type": "stat",
+                  "datasource": {"type": "prometheus", "uid": "${datasource}"},
+                  "gridPos": {"h": 9, "w": 12, "x": 12, "y": 9},
+                  "targets": [
+                    {
+                      "refId": "A",
+                      "expr": "time() - kube_cronjob_status_last_successful_time{namespace=\"victoriametrics\",cronjob=\"fqdn-egress-canary\"}",
+                      "legendFormat": "seconds",
+                      "datasource": {"type": "prometheus", "uid": "${datasource}"}
+                    }
+                  ],
+                  "fieldConfig": {
+                    "defaults": {
+                      "unit": "s",
+                      "thresholds": {
+                        "mode": "absolute",
+                        "steps": [
+                          {"color": "green", "value": null},
+                          {"color": "red", "value": 900}
+                        ]
+                      }
+                    },
+                    "overrides": []
+                  }
+                }
+              ]
+            }
+
     # OIDC client credential for identity_providers.oidc.clients[grafana] on
     # Authelia. Env only — never inline in grafana.ini — so no material reaches
     # git or the rendered ConfigMap (ADR-088). Grafana maps every

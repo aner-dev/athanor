@@ -10,6 +10,26 @@ spec:
     kind: OCIRepository
     name: forgejo-oci-chart
     namespace: flux-system
+
+  # Safety net earned by the 2026-11-13 incident (PR #430): the chart runs
+  # `gitea admin auth add-oauth` from the configure-gitea init container, that CLI
+  # rejected the flags, and because this workload is `Recreate` the forge went
+  # down until a human ran `helm rollback`. `remediation.strategy: rollback` makes
+  # Flux perform that rollback itself: a failed upgrade returns to the previous
+  # known-good revision with no intervention.
+  #
+  # `retries: 3` absorbs a transient failure (image pull, cold PVC) before the
+  # rollback fires, and 10m covers a cold start on this node — the same reasoning
+  # recorded on the grafana HR, which is this repo's reference shape.
+  #
+  # `Recreate` is deliberately NOT part of this change: single writer over the git
+  # datadir plus level queues on a RWO volume. See
+  # docs/til/2026-11-13-recreate-es-la-estrategia-honesta.md.
+  upgrade:
+    timeout: 10m
+    remediation:
+      strategy: rollback
+      retries: 3
   # Pod-only labels. Chart 17.3.2 has no pod-only knob: `deployment.labels`
   # feeds Deployment metadata + `spec.selector.matchLabels` + the pod template,
   # so it cannot carry a pod-only label (matchLabels is immutable). The

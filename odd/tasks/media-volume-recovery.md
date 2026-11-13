@@ -2,7 +2,7 @@
 
 The media claim `media/qbittorrent-data` (60 GiB, `longhorn-media-retain`) is `detached`/`faulted` with zero live replicas: Longhorn reports `no data exists` when it tries to auto-salvage, and it refuses to place a new replica (`insufficient storage`). Every workload that mounts it is Pending — `qbittorrent` since before the Soulseek merge, `navidrome` for three hours, and the two new `slskd`/`soularr` pods since their HelmRelease was created. The Soulseek lane (PR #446) therefore cannot run its deferred post-merge acceptance (T3 in `odd/tasks/soulseek-lane.md`), and the block is in the storage plane, not in those manifests.
 
-Status: Active. Date: 2026-11-13 (last Status change).
+Status: Closed. Date: 2026-11-13 (last Status change).
 
 Branch `docs/odd-media-volume-recovery` from `forgejo/main` `480fa8a0`. Delivery: `ask-on-risk`. Test runner: none (the work is live-cluster state and read-only probes; no runnable unit).
 Lane: live (post-merge single-writer only — the recovery mutates live Longhorn/Kubernetes state, and there is no pre-merge shape of it to validate in k3d).
@@ -59,7 +59,7 @@ warning Precheck failed for creating new replica pvc-bf273f81-…-r-<id>: insuff
 - T6 [x] S6+S7 — Headroom arithmetic and consumers back. Route: inline. Evidence: L4 (arithmetic) + L6 (all six `media` pods `Running`, `slskd`/`soularr` `Ready` at 0 restarts, volume `attached`/`healthy`, no manifest change needed).
 - T7 [x] S8 — The lane's deferred acceptance. Route: inline. Evidence: `odd/tasks/soulseek-lane.md` L11, four observed results.
 - T8 [x] S9 — Durability gap's home. Route: inline. Evidence: L7 — thresholds declared in the Longhorn chart's `defaultSettings` + a TIL for the trap. The **backup-group** half stays open on purpose: separate `fix/` slice, not smuggled into a recovery PR.
-- T9 [ ] S10 — Close: PR for this plan and the lane document's T3 box ticked with evidence. Route: inline. Evidence: pending — the T3 box is already ticked and the PR is the last step of this branch.
+- T9 [x] S10 — Close: PR **#460** (`fix/media-recovery-postmerge`) with the T3 box already ticked in the lane document. Route: inline. Evidence: this branch, two commits + this one.
 
 ## Log
 
@@ -76,3 +76,4 @@ warning Precheck failed for creating new replica pvc-bf273f81-…-r-<id>: insuff
 - L8 (process/coordination, 2026-11-13): the scale-to-0 and the PVC recreate were **not mine**. `orchestrator_list` showed 12 peers; messages with a proposed single-writer split went to `homelab.feat-lidarr-deployment` and `homelab.feat-navidrome` (both of which mount or will mount this claim). No session had answered by the time the blocker had to be cleared, so the change was made, recorded here with its rollback, and announced. **Open, for the humans:** whoever ran the recreate should say so — the old volume no longer exists, and Longhorn had already answered `no data exists` for it before the recreate, so the pre-existing `media/music` content was unrecoverable from the cluster regardless. The remaining rule stands: no agent deletes a volume, replica or PVC on this plane without its own authorization.
 - L9 (state, 2026-11-13): **S1–S8 discharged, S9 half discharged, S10 honoured** (this branch was cut from `forgejo/main` after the plan merged, and the execution is recorded here rather than in the session that opened the plan). Status set to `Closed` with the two open follow-ups named above rather than hidden: the claim's backup group and the authorship of the recreate.
 - L10 (handoff, 2026-11-13): phase envelopes recorded under `odd/media-volume-recovery/handoff/` — `diagnosis.md` (T1, T2, T3: the arithmetic, the zero restore points, the 29 GiB cleanup verdict), `recovery.md` (T4, T5: the three patches with their rollback numbers and the scale that Helm needed), `verification.md` (T6, T7: pods, volume health, the lane's four acceptance results), `durability.md` (T8: the chart declaration, the TIL, and the deferred backup-group slice).
+- L11 (handoff, 2026-11-13): close envelope recorded at `odd/media-volume-recovery/handoff/close.md` alongside T9 — PR **#460**, status flipped to Closed, and the two open items (missing backup group, authorship of the 19:57Z recreate) named instead of buried.

@@ -78,6 +78,59 @@ spec:
         - apps/authelia/base/helm-release.yaml
       notes: "argon2id hash file the file authentication backend reads; hashes never enter git"
 
+    # --- authelia --------------------------------------------------------
+    - namespace: authelia
+      path: k8s/authelia/authelia
+      responsibility: cookie
+      target:
+        secretName: authelia-cookie
+        keys:
+          oidc_client_grafana_secret: oidc_client_grafana_secret
+          oidc_client_forgejo_secret: oidc_client_forgejo_secret
+      properties:
+        - name: oidc_client_grafana_secret
+          generator: external:AUTHELIA_OIDC_GRAFANA_CLIENT_SECRET
+          rotationClass: external
+          rotationOwner: operator
+        - name: oidc_client_forgejo_secret
+          generator: external:AUTHELIA_OIDC_FORGEJO_CLIENT_SECRET
+          rotationClass: external
+          rotationOwner: operator
+      consumers:
+        - apps/authelia/base/helm-release.yaml
+
+    # --- forgejo ---------------------------------------------------------
+    - namespace: forgejo
+      path: k8s/forgejo/forgejo
+      responsibility: cookie
+      target:
+        secretName: forgejo-cookie
+        keys:
+          oidc_client_secret: secret
+      properties:
+        - name: oidc_client_secret
+          generator: external:AUTHELIA_OIDC_FORGEJO_CLIENT_SECRET
+          rotationClass: external
+          rotationOwner: operator
+      consumers:
+        - apps/forgejo/base/helm-release.yaml
+
+    # --- grafana ---------------------------------------------------------
+    - namespace: grafana
+      path: k8s/grafana/grafana
+      responsibility: secrets
+      target:
+        secretName: grafana-secrets
+        keys:
+          oidc_client_secret: client_secret
+      properties:
+        - name: oidc_client_secret
+          generator: external:AUTHELIA_OIDC_GRAFANA_CLIENT_SECRET
+          rotationClass: external
+          rotationOwner: operator
+      consumers:
+        - apps/observability/grafana/base/helm-release.yaml
+
     # --- media ------------------------------------------------------------
     - namespace: media
       path: k8s/media/prowlarr
@@ -495,6 +548,33 @@ spec:
       consumers:
         - OpenBao scheduled-backup CronJob (openbao namespace)
       notes: Projection of the rustfs record; same properties, second target Secret.
+
+    # --- slskd -----------------------------------------------------------
+    - namespace: media
+      path: k8s/media/slskd
+      responsibility: secrets
+      target:
+        secretName: slskd-secrets
+        keys:
+          api_key: API_KEY
+          web_password: WEB_PASSWORD
+          jwt_key: JWT_KEY
+      properties:
+        - name: api_key
+          generator: random:hex32
+          rotationClass: generated
+          rotationOwner: converge
+        - name: web_password
+          generator: random:b64-32
+          rotationClass: generated
+          rotationOwner: converge
+        - name: jwt_key
+          generator: random:b64-32
+          rotationClass: generated
+          rotationOwner: converge
+      consumers:
+        - soularr
+      notes: "slskd has no YAML config vehicle in this repo: every option is a SLSKD_* environment variable, and no option that must be secret is file-only in this release. api_key is the primary /api/v0 key soularr presents as X-API-Key; web_password is the Web UI login (username is a plain env value, slskd); jwt_key keeps an issued session valid across a pod restart (upstream otherwise generates a fresh signing key every start). Soulseek NETWORK credentials (slskd.soulseek.username/password) are deliberately absent: the release runs with flags.no-connect, so it presents no Soulseek identity until the paid VPN month lands the tunnel-routed shape. Generation is additive and converge never rotates silently; a rotation of api_key needs soularr restarted, because its config.ini is rendered at pod start."
 
     # --- victoriametrics --------------------------------------------------
     - namespace: victoriametrics

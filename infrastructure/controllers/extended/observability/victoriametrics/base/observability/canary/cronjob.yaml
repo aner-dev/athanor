@@ -1,0 +1,169 @@
+# fqdn-egress-canary — every 5 minutes, prove the FQDN egress datapath works
+# end to end: DNS resolution of an external name PLUS an HTTPS request to a
+# destination allowed ONLY by `toFQDNs` in this Job's own CNP
+# (networking/cnp-fqdn-egress-canary.yaml).
+#
+# WHY AN EXTERNAL NAME AND NOT A *.athanor.local ONE
+#   The first version probed forgejo.athanor.local, which resolves to the
+#   internal-gateway VIP. Measured 2026-11-13 with `cilium-dbg monitor --type
+#   trace`: a pod's SYN to that VIP is redirected into the gateway's Envoy
+#   (`-> proxy port 18035`, see `cilium-dbg service list`:
+#   `192.168.100.241:443 LoadBalancer => 127.0.0.1:18035`) and never leaves for
+#   the network, while the same pod reaches the node's LAN IP
+#   (`192.168.100.239:10250` → `-> stack, identity host`, SYN-ACK), internet
+#   (200) and ClusterIPs (200). So the LAN is fine and the VIP path hangs; the
+#   canary was asserting that AND the FQDN path at once, and could never go
+#   green with the FQDN fix alone. The pod→gateway-VIP axis is its own ODD
+#   (odd/tasks/pod-gateway-vip.md); this Job now probes one axis only.
+#
+# WHY THIS JOB EXISTS
+#   On this single node Cilium's FQDN/DNS proxy has been receiving ZERO DNS
+#   responses (the datapath redirect is missing), so `toFQDNs` identities
+#   never populate and egress to those names breaks. Measured live before this
+#   canary landed: `cilium_fqdn_selectors` = 32 while
+#   `cilium_policy_l7_total{proxy_type="fqdn",rule="received"}` = 0.
+#   Nothing detected it; a human found it reading `cilium-dbg monitor`.
+#   The canary therefore exercises the FQDN path SPECIFICALLY — a generic
+#   `toEntities: [world]` probe would stay green through the whole incident.
+#
+# SIGNAL — this pod pushes NO metric.
+#   The signal is the Job itself going red. The VMRule `CiliumFqdnCanaryStale`
+#   (task T2 of odd/tasks/fqdn-egress-observability.md) alerts on
+#   `kube_cronjob_status_last_successful_time{namespace="victoriametrics",cronjob="fqdn-egress-canary"}`
+#   going stale. Do not add a push from inside the container: one durable
+#   timestamp owned by the kubelet/CronJob controller is the whole contract,
+#   and it cannot lie about a step this Job skipped.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: fqdn-egress-canary
+  namespace: victoriametrics
+spec:
+  schedule: "*/5 * * * *"
+  # One probe in flight at a time: overlapping runs would stack red Jobs and
+  # make the last-successful timestamp harder to read (same intent as
+  # apps/renovate/base/cronjob.yaml:12).
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 120
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      # A canary that retries is a canary that hides a flapping datapath:
+      # one attempt per tick, and the schedule itself is the retry.
+      backoffLimit: 0
+      activeDeadlineSeconds: 60
+      ttlSecondsAfterFinished: 3600
+      template:
+        metadata:
+          # The one label this pod MUST carry: it is the endpointSelector key
+          # of networking/cnp-fqdn-egress-canary.yaml. Drop it and the pod
+          # matches that policy not at all, falls back to cluster default-deny,
+          # and every probe fails for the wrong reason (same gotcha as
+          # apps/renovate/base/cronjob.yaml:26-29). No other labels: ADR-045
+          # keeps resource labels in the Kustomization.
+          labels:
+            app.kubernetes.io/name: "fqdn-egress-canary"
+        spec:
+          automountServiceAccountToken: false
+          # VictoriaMetrics-tier scheduling (infrastructure/crds/system/
+          # priority-classes.yaml:20): a 5-minute probe must not be evicted
+          # behind an app, and it must not preempt the platform either.
+          priorityClassName: infra-operations
+          restartPolicy: Never
+          securityContext:
+            runAsNonRoot: true
+            # curlimages/curl ships `curl_user` at uid/gid 100 (verified on
+            # this workstation 2026-11-13 with podman).
+            runAsUser: 100
+            runAsGroup: 100
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: canary
+              # Digest-pinned (no tag), repo precedent
+              # infrastructure/controllers/core/networking/cilium/base/
+              # arp-watchdog-cronjob.yaml:58. Verified 2026-11-13 with podman:
+              # this image ships BOTH `getent` and `curl`, which is what makes
+              # the two-step probe below satisfiable from one small image.
+              image: docker.io/curlimages/curl@sha256:ed154ad601683a2a85f8634398a6fbefd64d624df7b8432bbad512f8b8bfbf93
+              imagePullPolicy: IfNotPresent
+              command:
+                - "sh"
+                - "-c"
+              args:
+                - |
+                  set -eu
+
+                  # Step 1 — DNS leg. `getent hosts` goes through the cluster
+                  # resolver, so it fails when the FQDN path is broken even
+                  # though the name is an internal one.
+                  echo "step 1: resolving quay.io (DNS leg)"
+                  # Same contract as the request leg below: the alert points the
+                  # operator at THIS log, so a failed resolution has to say it
+                  # failed. A bare `getent` under `set -eu` dies with exit 2 and
+                  # prints nothing but the banner - measured in the k3d lane
+                  # (2026-11-13), where the Job log was exactly one line and
+                  # could not tell a broken resolver from a broken policy.
+                  dns_rc=0
+                  getent hosts quay.io || dns_rc=$?
+                  if [ "${dns_rc}" -ne 0 ]; then
+                    echo "canary: FAIL (DNS leg broken: getent exit ${dns_rc} for quay.io - the cluster resolver did not answer)" >&2
+                    exit 1
+                  fi
+                  echo "step 1: OK (name resolved)"
+
+                  # Step 2 — request leg, over the SAME name, allowed only by
+                  # the toFQDNs lane in this Job's own CNP. A 2xx/3xx answer
+                  # means a populated FQDN identity AND a working redirect.
+                  #
+                  # Target and path were both chosen by measurement on
+                  # 2026-11-13, from a pod with generic world egress:
+                  # `https://quay.io/` answers 200 (ghcr.io 301,
+                  # registry-1.docker.io/v2 401 — a 2xx/3xx gate would red a
+                  # healthy path on those), and the previous internal target
+                  # (forgejo.athanor.local → gateway VIP) is unreachable from
+                  # EVERY pod, so it could never go green. Transport failure
+                  # reads as status 000 (measured: timeout against an
+                  # unreachable target → 000, curl exit 28), which is the
+                  # state a missing FQDN identity produces.
+                  #
+                  # `-k` is DELIBERATE: this probes the DNS/FQDN-egress
+                  # datapath, not TLS trust. The homelab CA is not in this
+                  # image, and a certificate failure would otherwise mask a
+                  # green datapath as a red canary (a false alarm is as
+                  # expensive as a missed one here).
+                  echo "step 2: HTTPS GET / (FQDN egress leg)"
+                  # curl's own stderr is KEPT (no 2>/dev/null) and its exit code
+                  # is logged. The alert points the operator at this Job's log,
+                  # so the log has to say WHY the leg failed (DNS, TLS,
+                  # timeout) and not only that it did: "status 000" alone
+                  # cannot tell a missing FQDN identity from a bad target.
+                  curl_rc=0
+                  code=$(curl -sS -k --max-time 5 -o /dev/null \
+                    -w '%{http_code}' \
+                    https://quay.io/) || curl_rc=$?
+                  echo "step 2: HTTP status ${code:-none} (curl exit ${curl_rc})"
+                  if [ "${curl_rc}" -eq 0 ]; then
+                    case "${code:-none}" in
+                      2??|3??)
+                        echo "canary: OK (FQDN egress path green)"
+                        exit 0
+                        ;;
+                    esac
+                  fi
+                  echo "canary: FAIL (FQDN egress path broken: curl exit ${curl_rc}, status ${code:-none})" >&2
+                  exit 1
+              resources:
+                requests:
+                  cpu: "10m"
+                  memory: "16Mi"
+                limits:
+                  cpu: "100m"
+                  memory: "64Mi"
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop:
+                    - ALL

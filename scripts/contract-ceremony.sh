@@ -317,7 +317,15 @@ if [[ "${DRY_RUN}" -eq 0 ]]; then
 
   # The lane never authenticates: it refuses and names the hint instead.
   if [[ -z "${BAO_TOKEN:-}${VAULT_TOKEN:-}" ]]; then
-    die "bao-token: BAO_TOKEN is unset; run eval \"\$(mise run bao:auth)\" in this shell first (the KeePassXC pop-up is the authorization for this operation) and rerun"
+    # A live session cache does not help here: the cached child is read-only
+    # (`agent-session-reader`) and this lane writes payloads, so adopting it
+    # would fail mid-write instead of up front. Name the difference.
+    session_note="no live session cache either"
+    if [[ -x "${ROOT}/scripts/bao-session.sh" ]] \
+      && bash "${ROOT}/scripts/bao-session.sh" token >/dev/null 2>&1; then
+      session_note="a live session cache exists, but it carries the read-only policy agent-session-reader and this lane writes"
+    fi
+    die "bao-token: BAO_TOKEN is unset and ${session_note}; run eval \"\$(mise run bao:auth)\" in this shell first (the KeePassXC pop-up is the authorization for this operation) and rerun"
   fi
 elif [[ "${APPROVED}" -eq 1 || -n "${APPROVED_SHA}" ]]; then
   info "ceremony: --dry-run ignores --approved-diff/--proposal-sha256; nothing is written"

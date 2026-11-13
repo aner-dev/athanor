@@ -16,9 +16,16 @@ resources:
   - ../base # Prowlarr (L2 indexer SSOT)
   - ../qbittorrent/base # torrent plane: gluetun + qBit + pf-update (L1)
   - ../qui/base # qui: human WebUI for qBit (internal HTTPRoute only)
+  - ../navidrome/base # navidrome: music server, RO subPath of qbittorrent-data
+  - ../slskd/base # slskd: Soulseek daemon, idle (no-connect) until the VPN month
+  - ../soularr/base # soularr: Lidarr<->slskd bridge, idle until L3b lands Lidarr
   # Longhorn RecurringJobs live in longhorn-system (own overlays — the bases'
   # `namespace: media` pin would rewrite them; pin-escape rule). Groups stay
-  # per-app: `prowlarr`, `qbittorrent` (never `default`).
+  # per-app: `prowlarr`, `qbittorrent`, `qui`, `navidrome`, `slskd`
+  # (never `default`). soularr has no PVC of its own: its only state is the
+  # rendered config.ini, rebuilt from the contract on every start.
   - ../base/storage
   - ../qbittorrent/base/storage
   - ../qui/base/storage
+  - ../navidrome/base/storage
+  - ../slskd/base/storage

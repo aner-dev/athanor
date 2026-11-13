@@ -232,6 +232,10 @@ run = "scripts/host-seed.sh"
 description = "List canonical ntfy topics + in-repo usages (read-only; ntfy has no topic-inventory API)"
 run = "scripts/ntfy-topics.sh"
 
+[tasks."ntfy:agent"]
+description = "Poll one ntfy alert topic with the read-only agent-reader token from OpenBao"
+file = "mise/tasks/cluster/ntfy-agent"
+
 # -- Podman Forgejo PAT for forgejo container registry (`podman login forgejo.athanor.local`)
 [tasks."podman:login"]
 description = "Authenticate Podman against local Forgejo registry (PAT from OpenBao, no keyring pop-up)"
@@ -323,6 +327,10 @@ file = "mise/tasks/cluster/bao-auth"
 # `secret-tool lookup` while `~/.config/keepassxc/machine.{kdbx,keyx}` are not
 # yet provisioned (sysadmin ADR-015).
 raw = true
+
+[tasks."bao:session"]
+description = "Mint or reuse the 6h OpenBao session child (one pop-up per window)"
+file = "mise/tasks/cluster/bao-session"
 
 [tasks."bao:verify"]
 description = "Verify OpenBao root-token health without printing values (exit 0/1)"

@@ -1,0 +1,37 @@
+apiVersion: "cilium.io/v2"
+kind: CiliumNetworkPolicy
+metadata:
+  name: soularr-cnp
+  namespace: media
+spec:
+  description: "soularr (S3): no ingress at all (it serves nothing — web UI disabled, no Service); egress only to the slskd API in this namespace on 5030. The Lidarr lane arrives with the L3b workload that gives it a peer."
+  # Identity via global.nameOverride (ADR-085 B) + base kustomization labels:
+  # app.kubernetes.io/name=soularr is carried by this workload and nothing else.
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: "soularr"
+  # INGRESS: the key is absent, not empty. Nothing in the cluster has a reason
+  # to open a connection to this pod, so default-deny is the correct and
+  # complete policy; a probe lane is unnecessary because the probes are
+  # deliberately disabled (see the PROBE EXEMPTION in helm-release.yaml).
+  egress:
+    # 1. slskd's API (`/api/v0`, X-API-Key). Same namespace (`media`), so the
+    #    peer is identified by the namespace-prefixed name label (ADR-040); the
+    #    matching allowance on the slskd side lives in
+    #    apps/media/slskd/base/networking/cnp.yaml.
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: "media"
+            app.kubernetes.io/name: "slskd"
+      toPorts:
+        - ports:
+            - port: "5030"
+              protocol: TCP
+    # 2. Lidarr (`/api/v1/wanted/*`, DownloadedAlbumsScan) is NOT listed: the
+    #    L3b lane deploys Lidarr and adds its lane with the workload it can
+    #    actually reach. A lane to a Service that does not exist reads as a
+    #    working integration and cannot be distinguished from one.
+    #
+    # DNS is inherited from the cluster-wide baseline (ccnp-coredns, ADR-081
+    # corollary 5) and is never duplicated per workload, so it is not listed
+    # here either.

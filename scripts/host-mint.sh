@@ -59,7 +59,8 @@
 #                            (default secret/data/host/agent/gt)
 #   HOST_MINT_ADMIN_PROPERTY property holding the admin PAT (default forgejo_admin_token)
 #   HOST_MINT_AUDIT_FILE     optional path to append the audit line to (stderr always)
-#   BAO_ADDR / BAO_TOKEN     OpenBao endpoint and token (eval "$(mise run bao:auth)")
+#   BAO_ADDR / BAO_TOKEN     OpenBao endpoint and token (eval "$(mise run bao:auth)",
+#                            or the cached 6h read-only child from mise run cluster:bao-session)
 #
 # Exit: 0 success; 1 the API refused or the record is invalid; 2 any preflight
 # refusal or a usage error; 127 a required tool is missing from PATH.
@@ -93,6 +94,28 @@ require_tools() {
   for tool in "$@"; do
     command -v "${tool}" >/dev/null 2>&1 || die 127 "${tool} not found in PATH"
   done
+}
+
+adopt_session_token() {
+  # Session cache first (docs/conventions/host-credential-standard.md §4/§6):
+  # this wrapper only *reads* host-plane records, which is exactly the one
+  # capability the 6h child carries, so a mint or a revoke no longer needs a
+  # fresh KeePassXC dialog while a session is live. scripts/bao-session.sh owns
+  # that file (0600, path, reuse floor); this wrapper never re-reads it itself.
+  if [[ -n "${BAO_TOKEN:-}" ]]; then
+    return 0
+  fi
+  [[ -x "${SCRIPT_DIR}/bao-session.sh" ]] || return 0
+  local session
+  session="$(bash "${SCRIPT_DIR}/bao-session.sh" token 2>/dev/null || true)"
+  [[ -n "${session}" ]] || return 0
+  export BAO_TOKEN="${session}"
+  unset session
+}
+
+vault_gate_message() {
+  # One wording for every gate in this file, so the fix named is the same one.
+  printf '%s' "BAO_TOKEN is unset and no live session cache exists — one authorized pop-up: run 'mise run cluster:bao-session' (mints the 6h read-only child used for the host-plane read below) or 'eval \"\$(mise run bao:auth)\"' for a root token in this shell, then retry"
 }
 
 # ---------------------------------------------------------------- manifest ---
@@ -153,8 +176,9 @@ read_admin_token() {
   # preflights sys/internal/ui/mounts even with -mount= and even as root
   # (403). `bao read` is a direct GET on the full API path.
   require_tools bao jq
+  adopt_session_token
   [[ -n "${BAO_TOKEN:-}" ]] \
-    || die 2 "BAO_TOKEN is unset — the OpenBao root token is the one authorized pop-up: run 'eval \"\$(mise run bao:auth)\"' in this shell, then retry (ADR-111 D1: no vault unlock, no mint)"
+    || die 2 "$(vault_gate_message) (ADR-111 D1: no vault unlock, no mint)"
   local raw value
   if ! raw="$(bao read -format=json "${admin_record}" 2>/dev/null)"; then
     die 2 "cannot read the admin credential from OpenBao (${admin_record}) — check BAO_ADDR (${BAO_ADDR:-unset}) and BAO_TOKEN. Connectivity first move is the declarative route: BAO_ADDR=https://bao.athanor.local (no port-forward needed); the manual forward (kubectl port-forward -n openbao svc/openbao-openbao 8200:8200) is break-glass only. Seed the record first (docs/conventions/host-credential-standard.md §6)"
@@ -319,8 +343,9 @@ preflight() {
   for scope in "${SCOPES[@]}"; do
     assert_within_ceiling "${ACCOUNT}" "${scope}"
   done
+  adopt_session_token
   [[ -n "${BAO_TOKEN:-}" ]] \
-    || die 2 "BAO_TOKEN is unset — the OpenBao root token is the one authorized pop-up: run 'eval \"\$(mise run bao:auth)\"' in this shell, then retry (ADR-111 D1: no vault unlock, no mint)"
+    || die 2 "$(vault_gate_message) (ADR-111 D1: no vault unlock, no mint)"
 }
 
 cmd_request() {
@@ -396,8 +421,9 @@ cmd_revoke() {
   [[ -n "${account}" ]] || die 2 "missing --account (the token's owner; revoke addresses /admin/users/<account>/tokens/<id>)"
   [[ -n "${id}" ]] || die 2 "missing --id (the token id from the mint's audit line)"
   [[ "${id}" =~ ^[0-9]+$ ]] || die 2 "--id must be numeric, got '${id}' (the id is in the audit line, not the token value)"
+  adopt_session_token
   [[ -n "${BAO_TOKEN:-}" ]] \
-    || die 2 "BAO_TOKEN is unset — the OpenBao root token is the one authorized pop-up: run 'eval \"\$(mise run bao:auth)\"' in this shell, then retry"
+    || die 2 "$(vault_gate_message)"
   local admin
   if ! admin="$(read_admin_token)"; then
     exit 2
@@ -413,10 +439,11 @@ cmd_status() {
   printf 'measured scopes:  %s\n' "${MEASURED_MANIFEST}"
   printf 'instance:         %s\n' "${base_url}"
   printf 'admin record:     %s (property %s)\n' "${admin_record}" "${admin_property}"
+  adopt_session_token
   if [[ -n "${BAO_TOKEN:-}" ]]; then
     printf 'vault gate:       BAO_TOKEN set (BAO_ADDR=%s)\n' "${BAO_ADDR:-unset}"
   else
-    printf "vault gate:       closed — one authorized pop-up: eval \"\$(mise run bao:auth)\"\n"
+    printf "vault gate:       closed — run 'mise run cluster:bao-session' (6h read-only child) or eval \"\$(mise run bao:auth)\"\n"
   fi
 
   printf '\nceilings (deny by default; an account absent here cannot be minted for):\n'

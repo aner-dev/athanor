@@ -10,6 +10,35 @@ spec:
     kind: OCIRepository
     name: forgejo-oci-chart
     namespace: flux-system
+
+  # Safety net earned by the 2026-11-13 incident (PR #430): the chart runs
+  # `gitea admin auth add-oauth` from the configure-gitea init container, that CLI
+  # rejected the flags, and because this workload is `Recreate` the forge went
+  # down until a human ran `helm rollback`. `remediation.strategy: rollback` makes
+  # Flux perform that rollback itself: a failed upgrade returns to the previous
+  # known-good revision with no intervention.
+  #
+  # `retries: 3` absorbs a transient failure (image pull, cold PVC) before the
+  # rollback fires, and 10m covers a cold start on this node — the same reasoning
+  # recorded on the grafana HR, which is this repo's reference shape.
+  #
+  # `Recreate` is deliberately NOT part of this change: single writer over the git
+  # datadir plus level queues on a RWO volume. See
+  # docs/til/2026-11-13-recreate-es-la-estrategia-honesta.md.
+  # Time-to-rollback budget, not "a generous timeout". Helm waits the FULL
+  # timeout before it declares a failed upgrade, so the arithmetic that matters is
+  # `timeout x (retries + 1)`: the 10m x 4 this repo shipped meant up to ~40
+  # minutes of a down forge before Flux rolled back, which on a `Recreate`
+  # workload is indistinguishable from no safety net (measured 2026-11-13, twice).
+  # 5m covers the observed cold start (~2m: image pull + PVC attach + init
+  # containers) with margin, and 0 retries makes the rollback immediate instead of
+  # retrying a release that is already known broken. A transient failure is
+  # recovered by reconciling again, not by burning the outage budget.
+  upgrade:
+    timeout: 5m
+    remediation:
+      strategy: rollback
+      retries: 0
   # Pod-only labels. Chart 17.3.2 has no pod-only knob: `deployment.labels`
   # feeds Deployment metadata + `spec.selector.matchLabels` + the pod template,
   # so it cannot carry a pod-only label (matchLabels is immutable). The
@@ -401,12 +430,29 @@ spec:
           REQUEST_ID_HEADERS: "X-Request-ID,X-Correlation-ID"
         "log.console":
           COLORIZE: "false"
-      #NOTE: future `authelia` deployment configuration
-      # oauth:
-      #   - name: "Authelia"
-      #     provider: "openidConnect" # This tells Forgejo to speak OIDC to Authelia
-      #     existingSecret: "forgejo-oauth-secret" # Stored in OpenBao, synced by ESO
-      #     autoDiscoverUrl: "https://auth.local.domain/.well-known/openid-configuration"
+      #NOTE: `gitea.oauth` is DELIBERATELY absent. PR #430 wired it and took the
+      #forge down: the chart runs `gitea admin auth add-oauth` from the
+      #configure-gitea init container, and two things in that invocation are wrong
+      #for Forgejo 17.0.1-rootless (both measured in a throwaway container):
+      #
+      #  1. `provider` must be `openidConnect` (lowercase `d`), not `openIdConnect`.
+      #     The wrong case does not say "unknown provider": it surfaces as
+      #     `Command error: auth source is not activated`, which reads like a
+      #     permissions problem and sends you hunting in the wrong place.
+      #  2. For `openIdConnect` the CLI ignores `--use-custom-urls` and still demands
+      #     `--auto-discover-url` (`Command error: invalid Auto Discovery URL`), so the
+      #     pod must fetch https://auth.athanor.local/.well-known/openid-configuration
+      #     server-side: that needs `athanor.local` DNS, the internal CA in the image's
+      #     trust store and an egress lane. None of that exists for this workload yet.
+      #
+      # The rollback is the whole block, not a value: with `oauth` empty the init
+      # script only prints "no oauth configuration... skipping." and the pod boots.
+      # Follow-up lane: wire it back with autoDiscoverUrl plus DNS/CA/egress, and
+      # prove it in the k3d loop — the render-only proof of PR #430 could not catch a
+      # runtime CLI rejection, which is exactly what took the forge down.
+      # The `forgejo-cookie` ExternalSecret and its contract payload stay in place:
+      # the credential is the one that follow-up will consume, and removing the
+      # payload needs a contract deletion the broker does not perform.
 
       # -- Logging (greptimedb) --
       ## @param gitea.ssh.logLevel Configure OpenSSH's log level. Only available for root-based Forgejo image.

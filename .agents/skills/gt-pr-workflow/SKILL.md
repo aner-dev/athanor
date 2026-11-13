@@ -111,11 +111,12 @@ Measured on 2026-11-11, and the asymmetry is the diagnosis:
    # fill every section in /tmp/opencode/pr-body.md
    # label from the branch prefix mapping; check it exists: gt label list
    mise run gt:agent -- pr create -R forgejo_admin/athanor \
-     --title "<scope>: short summary" \
+     --title "<type>(<scope>): short summary [<type>/<slug>]" \
      --body-file /tmp/opencode/pr-body.md \
      --base main --head <type>/<slug> \
      --assignee <creator> --label <type:*> --no-input
    ```
+   Title suffix `[<type>/<slug>]` is mandatory: Forgejo list hides source branch (#5009/#6522).
    Verified create flags: `-R/--repo` (always pass it explicitly; omitting it
    on an SSH-remote checkout surfaces as `read:organization`), `--head`
    (default: current branch), `--base`

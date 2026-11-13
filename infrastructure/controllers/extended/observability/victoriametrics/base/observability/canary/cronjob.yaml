@@ -86,7 +86,18 @@ spec:
                   # resolver, so it fails when the FQDN path is broken even
                   # though the name is an internal one.
                   echo "step 1: resolving forgejo.athanor.local (DNS leg)"
-                  getent hosts forgejo.athanor.local
+                  # Same contract as the request leg below: the alert points the
+                  # operator at THIS log, so a failed resolution has to say it
+                  # failed. A bare `getent` under `set -eu` dies with exit 2 and
+                  # prints nothing but the banner - measured in the k3d lane
+                  # (2026-11-13), where the Job log was exactly one line and
+                  # could not tell a broken resolver from a broken policy.
+                  dns_rc=0
+                  getent hosts forgejo.athanor.local || dns_rc=$?
+                  if [ "${dns_rc}" -ne 0 ]; then
+                    echo "canary: FAIL (DNS leg broken: getent exit ${dns_rc} for forgejo.athanor.local - the cluster resolver did not answer)" >&2
+                    exit 1
+                  fi
                   echo "step 1: OK (name resolved)"
 
                   # Step 2 — request leg, over the SAME name, allowed only by

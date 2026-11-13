@@ -108,3 +108,15 @@ Dos trampas secundarias que el caso deja en evidencia:
 - Guard `scripts/check-longhorn-health.sh` (faulted / 0 réplicas / grupo
   sin disparos, con baseline si se cablea a CI; si no, SIGNAL report-only).
 - Fuente de FLAC reales para `media/music` (humano) y verify T4 por efecto.
+
+## Cierre 2026-11-13 (lane soulseek, citar `odd/tasks/media-volume-recovery.md` + PR #460)
+
+Dos correcciones a mi primera versión, ambas medidas por el otro lane: (1) la
+reserva congelada era 243 GiB con piso 25% (ventana 70 GiB vs piso 202 GiB:
+cero volúmenes de cualquier tamaño); el fix bajó reserva a ~40.5 GiB y piso a
+10, con rollback registrado; (2) la poda de huérfanos nunca fue la causa (todo
+Longhorn: 29 GiB sparse) — descartada por medición, no por headroom posterior.
+Árbol final verificado por ambos lanes: raíz 0:568 intacta, `media` y `music`
+en 568:568 con permisos 775 (el init recursivo limpió el setgid inicial, sin
+efecto porque los escritores son 568:568). Detalle de propiedad y permisos en
+el doc del lane soulseek; no se repite el diagnóstico acá.

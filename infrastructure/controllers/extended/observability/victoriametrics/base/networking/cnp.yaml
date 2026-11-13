@@ -11,13 +11,27 @@ metadata:
 spec:
   description: "Unified zero-trust policy for VMSingle, VMAlert, and Alertmanager."
 
-  # Exclude vmagent from this base policy to avoid over-privileged rules
+  # Exclude vmagent from this base policy to avoid over-privileged rules.
+  #
+  # `fqdn-egress-canary` is excluded for the SAME reason but for a sharper
+  # one: egress rule 2 below grants `toEntities: [world]` on 80/443. If the
+  # canary were also selected by this policy, that generic world lane would
+  # carry its HTTPS request through even when the FQDN/DNS-proxy path is
+  # broken — the Job would go green and the `CiliumFqdnCanaryStale` signal
+  # would be worthless. The canary must be governed ONLY by
+  # cnp-fqdn-egress-canary.yaml (`toFQDNs`, :443).
+  #
+  # No existing workload is affected: the victoriametrics pods are
+  # victoria-metrics-operator, vmagent, vmalert, vmalertmanager and vmsingle
+  # (measured 2026-11-13), so `vmagent` was the only name reaching this list
+  # before the canary existed.
   endpointSelector:
     matchExpressions:
       - key: app.kubernetes.io/name
         operator: NotIn
         values:
           - "vmagent"
+          - "fqdn-egress-canary"
 
   ingress:
     # 1. Intra-namespace mesh

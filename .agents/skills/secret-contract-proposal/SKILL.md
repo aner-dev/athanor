@@ -1,7 +1,7 @@
 ---
 name: secret-contract-proposal
 description: >
-  Trigger: secrets/contract.yaml needs a new entry, atuin/velero/backup
+  Trigger: contracts/contract.yaml needs a new entry, atuin/velero/backup
   keys missing from contract, bao:converge follow-up, ExternalSecret
   references a secret with no contract entry. The contract holds FORMA only
   (paths, names, generators) yet the harness blocks direct agent writes, so
@@ -13,7 +13,7 @@ license: Apache-2.0
 
 # Secret Contract Proposal
 
-Scope: homelab repo only. `secrets/contract.yaml` is the SecretPayloadContract
+Scope: homelab repo only. `contracts/contract.yaml` is the SecretPayloadContract
 (ADR-088): shape only, never material. The harness denies the `read`/`edit`
 tools on it, so the agent never writes, edits, greps or seds that file — the
 broker does the write:
@@ -125,7 +125,7 @@ byte-identical to the anchored insert `[b]` produced (the same diff, expected
 empty), skips `[b]` and continues at `[c]`.
 
 ```sh
-mise run contract:ceremony -- --proposal /tmp/x.yaml --contract secrets/contract.yaml \
+mise run contract:ceremony -- --proposal /tmp/x.yaml --contract contracts/contract.yaml \
   --ceremony-map /tmp/x.map --resume --approved-diff --proposal-sha256 <digest>
 ```
 

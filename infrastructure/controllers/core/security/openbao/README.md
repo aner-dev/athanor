@@ -49,7 +49,7 @@ kubectl create serviceaccount openbao-backup-sa -n openbao
 ```
 
 The `rustfs-secrets` Secret is projected by the ExternalSecret in this directory
-from the payload contract (`secrets/contract.yaml`). Do not create it by hand.
+from the payload contract (`contracts/contract.yaml`). Do not create it by hand.
 
 # OpenBao Security Architecture (`athanor` cluster)
 

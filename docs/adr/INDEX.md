@@ -71,6 +71,7 @@ Start with [README](README.md), then [ADR-053](053-adr-lifecycle-standard.md) + 
 | [102](102-blocky-ha-ci-dns.md) | Blocky HA (2 Replicas + PDB) for CI-Critical DNS | Proposed | 1 replica = total internal-DNS outage per restart; Quad9 NXDOMAIN poison; Cilium discarded with evidence |
 | [103](103-lb-only-external-services.md) | LoadBalancer-Only for External Services (NodePort Rejected) | Proposed | Incident-probe exception only; norm in `docs/conventions/lb-over-nodeport.md`; complements 050 |
 | [110](110-host-level-datapath-state-outside-gitops.md) | Host-Level Datapath State Outside GitOps Ownership | Proposed | Declares/verifies/retires kernel-runtime state GitOps cannot own (first instance: proxy-return `ip rule`); removal tied to upstream #49784/#46422 |
+| [122](122-l7-dns-egress-standard.md) | L7 DNS Egress Standard (DNS-only, rules.dns + toFQDNs) | Proposed | rules.http explicitly out; live use gated on green canary (B/B0 red 2026-11-13) |
 
 ## Storage / Longhorn
 

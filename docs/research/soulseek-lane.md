@@ -25,7 +25,14 @@ Cliente GTK desktop (estable 3.3.11). Existe `--headless` básico pero **sin doc
 
 Lidarr define el wanted → slskd busca/descarga (estado en PVC `/app`, cache disco) → soularr taggea + dispara `DownloadedAlbumsScan` → Lidarr importa → Beets (clásica) → Navidrome. Observabilidad: `/metrics` slskd + logs soularr (no hay job-events). `listen_port` estático con forward real en el borde; VPN reusando gluetun.
 
-## 5. Abierto para el lane (no para hoy)
+## 5. Cuatro repos fuera del scout (análisis 2026-11-13, operador)
+
+- **Tubifarry (`TypNull/Tubifarry`, MIT) — alternativa al bridge que hay que mirar en serio.** Plugin de Lidarr (install por URL en `System → Plugins`): Slskd como **indexer + download client dentro de Lidarr** (nativo-ish, sin script externo), más Queue Cleaner, Codec Tinker (conversión FFmpeg por reglas), Lyrics Fetcher (LRCLIB/Genius, `.lrc` + embed), Search Sniper, MetaMix (Discogs/Deezer/Last.fm) y listas Arr-Soundtracks. Requiere Lidarr con soporte de plugins (= nightly, mismo costo que `Lidarr.Plugin.Slskd`). **Riesgo propio**: Codec Tinker convierte formatos — para FLAC puro debe estar OFF o auditado. Revisa el orden slice 1: soularr (externo, corre en stable) vs Tubifarry (integrado, más rico, pide nightly + disciplina de no-conversión).
+- **sockseek (`fiso64/sockseek`, ex-`sldl`) — batch manual, no pipeline.** CLI C# scriptable: query, playlists Spotify/YT, CSV, URLs MusicBrainz/Bandcamp/SoundCloud, ranking con `--pref-format flac`, modo daemon/remote (`:5030`). No comparte (v4 promete cliente completo + UI) → exige cuenta separada si corrés otro cliente. Encaje: **herramienta de burst por wantlist** (CSV o colección MB → flac) con import posterior vía Manual Import/beets. Fricción: Spotify exige app propia con Premium del dueño.
+- **aurral (`lklynet/aurral`) — capa discovery, evaluar después.** "Find new music, get it, play it, on your own server": discovery con razones, Flows (playlists programadas que se descargan solas), import Spotify/YT/Last.fm/ListenBrainz, biblioteca propia (**Lidarr opcional**), descargas vía yt-dlp/slskd/Usenet/Tidarr/deemix, escucha por browser/Subsonic/carpeta a Navidrome-Plex-Jellyfin. Hoy no decide nada; cuando L3b ande se evalúa si compite o complementa a Lidarr.
+- **SeekerAndroid (`jackBonadies/SeekerAndroid`, GPL-3.0-only) — herramienta de bolsillo.** Cliente Soulseek completo para Android (búsqueda, wishlist, descarga, share, chat, port forwarding; Play + IzzyOnDroid). No es infra: es rescate manual desde el teléfono; lo descargado cae en el teléfono, no en el pipeline.
+
+## 6. Abierto para el lane (no para hoy)
 
 Imagen exacta (`slskd/slskd` Docker Hub vs `ghcr.io/slskd/slskd` vista solo en terceros); CPU/RAM medidos en k8s; comando de import de slusk (¿`DownloadedAlbumsScan`?); versión de Nicotine+ con `--headless`. Estado slskd→PVC y `fsGroup` compartido se fijan al escribir manifests.
 

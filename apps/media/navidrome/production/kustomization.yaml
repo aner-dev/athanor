@@ -7,3 +7,6 @@ kind: Kustomization
 # so the overlay only selects the pieces to compose.
 resources:
   - ../base
+  # Longhorn RecurringJobs (pin-escape): whole storage overlay, NOT via base/
+  # (base carries the `media` namespace pin). Keeps longhorn-system.
+  - ../base/storage

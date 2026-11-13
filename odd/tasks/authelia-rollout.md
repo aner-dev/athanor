@@ -15,6 +15,7 @@ Parent tracks: engine (#393) → boot fix (#421) → route fix (#423) → pilot 
 - [x] Fase 1 — Reset de credenciales. Login real verificado por el humano 2026-11-13 (hubble → portal → adentro). Incidente `kv put` destructivo en el camino, recuperado (v5 whole, audit 0 errores).
 - [ ] Fase 2 — OIDC nativo: Grafana + Forgejo. **Implementada y commiteada 2026-11-13 (4 commits + contrato); merge pendiente.** Hecho y probado: stanza OIDC con los 2 clients, 4 propiedades de contrato aplicadas y convergidas, 3 ExternalSecrets sincronizando en vivo (pares con hash idéntico), renders de los 3 charts, `kustomize build`, audit offline y live en 0 errores. Falta: merge → roll de pods → login nativo real (humano) y matriz 302/200. Diseño y evidencia en «Fase 2 — plan» abajo (T2.1–T2.7).
 - [ ] Fase 3 — Read-only restantes, una por una con auditoría machine-client (grep hostname en `scripts/` + skills; carve-out o filtro pleno): `vmagent`, `blocky`, `longhorn`, `rustfs`. (`headplane` se decide en la fase: tiene redirect + sesión propia.)
+- [ ] Fase 5 — **Deuda declarada (bloquea el próximo bump de Authelia):** los `client_secret` OIDC viajan en claro. 4.39.24 arranca y funciona, pero avisa dos veces al boot: *"option 'client_secret' is plaintext … should be a hashed value … will be removed in the near future"*. Cuando eso se remueva, los dos logins nativos se caen. Forma correcta: el IdP guarda un digest (`authelia crypto hash generate pbkdf2`) y la app el plaintext — dos valores derivados de uno, por lo que la ceremonia suma un paso de hash. Requiere cambiar el `generator:` de las 2 props de `k8s/authelia/authelia` (el applier del broker no edita entradas existentes: hace falta una entrada nueva o una edición humana del contrato) y reintroducir la rotación documentada en `apps/authelia/README.md`.
 - [ ] Fase 4 — Arr/media (`prowlarr`, `qui`): auditar si *arr habla a `qui.athanor.local/api` directo.
 - [ ] T5 — Login real humano + drill break-glass con timings (sesión con humano).
 
@@ -32,7 +33,7 @@ Filtro ExternalAuth + `from` en grant + catch-all existente + L2/L3 + matriz viv
 | T2.4 | HECHO | ES `authelia-cookie` `SecretSynced True`, 2 keys. |
 | T2.5 | HECHO | `helm template grafana`: sección `[auth.generic_oauth]` + `GF_AUTH_GENERIC_OAUTH_CLIENT_SECRET` desde `grafana-secrets`. ES sincronizado. |
 | T2.6 | HECHO | `helm template forgejo`: `add-oauth/update-oauth --use-custom-urls` + `checksum/oauth_0`. ES `forgejo-cookie` sincronizado con keys `key`(12) y `secret`(88) — el template de ESO con self-reference funciona. |
-| T2.7 | PARCIAL | Probado: renders ×3, `kustomize build` (authelia/forgejo/grafana production), audit 0 errores, pares con sha256 idéntico (grafana y forgejo MATCH), `check-base-integrity` PASS. Pendiente: merge → roll (RollingUpdate mantiene el pod viejo sirviendo si el nuevo no monta) → login nativo real de las dos apps. |
+| T2.7 | PARCIAL | Probado: renders ×3, `kustomize build` (authelia/forgejo/grafana production), audit 0 errores, pares con sha256 idéntico (grafana y forgejo MATCH), `check-base-integrity` PASS. Verificación profunda pre-merge (2026-11-13, abajo en «Verificación profunda»): 23/23 checks del proveedor en contenedor + 48/48 checks de integración. Pendiente: merge → roll (RollingUpdate mantiene el pod viejo sirviendo si el nuevo no monta) → login nativo real de las dos apps. |
 
 Estado que el gate de contrato reportaba antes de aplicar las entradas (honesto y esperado):
 `3 error(s)` `unknown-manifest` para los tres targets nuevos; después, `0 error(s), 0 warning(s)`.
@@ -41,6 +42,50 @@ Entrega: `single-pr` contra `forgejo/main`. Medición real `git diff --shortstat
 = 11 archivos / 456 inserciones / 22 borrados. El aviso de «~400 líneas» del harness mide contra
 `main` local y cuenta los 29 commits del lane completo (incluye docs de fases ya mergeadas): no es el
 slice de esta entrega. No se parte en PRs encadenados.
+
+## Verificación profunda pre-merge (2026-11-13)
+
+Dos suites, ninguna de ellas un "miré el YAML". Ambas reproducibles con la receta que sigue.
+
+**A. Proveedor real en contenedor — 23/23 PASS** (`authelia/authelia:4.39.24`, fixture con material
+desechable en `/tmp`, config = el ConfigMap renderizado por el chart, byte a byte).
+- `config validate` exit 0 (con las 2 advertencias de la Fase 5); `config template` resuelve los
+  `{{ secret "/secrets/authelia-cookie/…" }}` desde los archivos montados.
+- Discovery: issuer, authorization/token/userinfo endpoints, `jwks_uri`, scopes (incl. `groups`),
+  `response_types code`. JWKS: `kid authelia-oidc-rs256`, `alg RS256`, `kty RSA`.
+- Autorización: clientes registrados → `302 … /?flow=openid_connect&flow_id=…` (entra al login
+  único); redirect no registrado → `error=invalid_request`, nunca toca al cliente; cliente
+  desconocido → `error=invalid_client`. Token sin credenciales o con secreto erróneo → 401.
+  Userinfo con bearer falso → 400.
+- **Leg server-to-server sin headers de proxy** (lo que hacen las apps contra el Service
+  in-cluster): token y userinfo responden y rechazan bien, sin error de issuer. Es la prueba
+  de que el diseño de endpoints partidos funciona; el log del server sí registra el intento
+  de resolver issuer en userinfo, pero el cliente recibe un 4xx correcto.
+
+**B. Integración estática + cluster vivo — 48/48 PASS.**
+- Selectores CNP resuelven contra pods reales (`grafana` 1, `authelia` 1, `forgejo` 2) y todas
+  las peering reglas llevan el pin de namespace.
+- Las 12 referencias `secretKeyRef` de los pods NUEVOS existen ya en el cluster (incluidas
+  `forgejo-cookie/key` y `/secret`): ningún pod nuevo puede morir por un mount faltante.
+- Consistencia IdP↔app: `client_id`, redirect URIs (`/login/generic_oauth` y
+  `/user/oauth2/Authelia/callback`), `authorization_policy`, `consent_mode`, `require_pkce`,
+  `root_url` de Grafana, `ROOT_URL` de Forgejo, y ausencia de `client_secret` inline en `grafana.ini`.
+
+**Reproducción**: el proveedor se levanta con la imagen `ghcr.io/authelia/authelia:4.39.24`, el
+config del render (`helm template` con los values del HelmRelease), cuatro variables
+`AUTHELIA_*_FILE` apuntando a archivos desechables, `X_AUTHELIA_CONFIG_FILTERS=template`,
+`AUTHELIA_NTP_DISABLE_STARTUP_CHECK=true`, y cada request OIDC con `-H 'X-Forwarded-Proto: https'
+-H 'X-Forwarded-Host: auth.athanor.local'` (sin ellos Authelia no puede determinar el issuer y
+rechaza: medido).
+
+**Verificador independiente** (agente separado, read-only) reprodujo A y B, coincidió con las tres
+decisiones discutibles (sin filtro en `forgejo-http`; dos records con un `external:`; clear-text
+como deuda y no blocker) y no encontró blockers. Su único pedido — dejar la deuda del digest como
+ítem trackeado y no como línea de log — quedó como **Fase 5**.
+
+**Riesgos que ningún check local puede cerrar**: el intercambio de código real, el mapeo de claims
+(`preferred_username`, `groups`) y el alta automática de usuarios en ambas apps. Eso lo prueba el
+login humano, no un fixture.
 
 ## Fase 2 — plan (T2.1–T2.7)
 
@@ -134,3 +179,4 @@ mise run bao:audit --live
 - L3 (2026-11-13): Fase 1 CERRADA — login real OK en `hubble.athanor.local` (redirect → portal → sesión válida). Handoff a sesión fresca para Fases 2–4 + T5.
 - L2 (2026-11-13): humano autoriza activar OIDC (Fase 2): stanza `oidc` con los primeros clients = Grafana + Forgejo (namespaces ya cubiertos por el grant). Hash interactivo requiere TTY: `podman run -it ... generate argon2` (sin `-it` falla con 'must either use an interactive terminal'). Fase 1 (digest nuevo) sigue bloqueando la verificación de todo lo demás.
 - L4 (2026-11-13, sesión fresca): Fase 2 implementada. Los tres unknowns del handoff se cerraron leyendo los charts (`helm pull authelia@0.11.22`, `helm template forgejo@17.3.2`, `helm show values grafana@13.2.7`) en vez de adivinar. Dos correcciones de diseño que sólo aparecieron al ejecutar: (a) el applier de contrato rechaza `path` fuera de `k8s/<namespace>/` (`key-form`), así que el par OIDC se guarda dos veces y lo escribe UNA variable de entorno (`external:`), no un record único proyectado; (b) `forgejo-http` no lleva filtro: ADR-119 §7 lo excluye y los paths de git (`/owner/repo.git/info/refs`) no se pueden carvear por prefijo. Los 3 ES nuevos se aplicaron a mano en el cluster vivo sólo para probar la proyección (additive, sin tocar pods); los HR —que sí rolan pods— esperan el merge.
+- L5 (2026-11-13, pedido humano «testing deeply antes del merge»): verificación profunda. Proveedor real en contenedor (23/23) + integración estática/cluster (48/48) + verificador independiente. Tres hallazgos que no salieron de leer YAML: (a) Authelia rechaza cualquier request OIDC cuyo `X-Forwarded-Proto`/`Host` no coincida con el issuer configurado — razón de más para que el leg del navegador vaya por el Gateway y los legs server-side directo al Service; (b) `state` con menos de 8 caracteres se rechaza como entropía insuficiente (afecta a cualquier test futuro, no al producto); (c) Authelia 4.39.24 avisa que el `client_secret` en claro está deprecado y «will be removed in the near future» → deuda declarada como Fase 5. Un cuarto punto queda como riesgo residual real: `skip_org_role_sync` sin `role_attribute_path` no está probado en vivo.

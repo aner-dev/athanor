@@ -21,6 +21,14 @@ Apply when creating or upgrading any Flux HelmRelease. Vehicle routing is HARD (
 - **NEVER keys:** `createNamespace: true` (namespaces owned by Flux/Kustomize); `skipCRDs` (deprecated upstream); `values.installCRDs` as lifecycle strategy (chart-scoped value, orthogonal to Flux `crds` policy).
 - **Defaults satisfy kube-linter by construction:** runAsNonRoot (run-as-non-root) + readOnlyRootFilesystem (no-read-only-root-fs) + drop ALL (no-privilege-escalation / drop-all) live in values or pod defaults; liveness + readiness probes (liveness/readiness checks) use real endpoints.
 
+## Upgrade Remediation (auto-rollback budget)
+
+Set `spec.upgrade.remediation` on any release whose startup path can fail after the old pod is gone; omit it only with a reason, never by default (`strategy: rollback` is the Flux default, so an explicit block is what makes the retry count and the budget reviewable).
+
+- **The governing number is time-to-rollback, not `retries`.** Worst case before Flux restores the last good revision is roughly `upgrade.timeout × (remediation.retries + 1)`. Measured 2026-11-13 on Forgejo: `timeout: 10m` with `retries: 3` ≈ **40 minutes** to an automatic rollback.
+- **That budget must fit the workload's tolerance.** For a `Recreate` workload there is no old pod serving during the attempt, so every minute of that product is an outage minute; 40 minutes is not a safety net, it is an outage with a timer. Use an order-of-minutes timeout, `retries: 0–1`, and let the startup probe be the fast failure signal instead of a long timeout.
+- Reference: `docs/til/2026-11-13-no-pod-route-to-internal-gateway.md` (second Forgejo outage, `Ready=Unknown` with `Running 'upgrade' action with timeout of 10m`, manual `helm rollback` because no remediation existed) and `docs/til/2026-11-13-recreate-es-la-estrategia-honesta.md`.
+
 ## Decision Gates
 
 | Situation | Action |
@@ -30,6 +38,7 @@ Apply when creating or upgrading any Flux HelmRelease. Vehicle routing is HARD (
 | Class 1: chart-owned CRDs (Cilium, cert-manager, operators) | `CreateReplace` + `CreateReplace` |
 | Class 2: layer-01-owned CRDs (`infrastructure/crds/`) | `Skip` + `Skip` with comment pointing at the owning path; bare `Skip` is a defect |
 | Class 3: chart ships no CRDs (verified-absent) | Omit both keys; never omit from uncertainty |
+| Release whose startup path can fail (`Recreate`, init container, bootstrap CLI) | Set `upgrade.remediation` with `strategy: rollback`; bound `upgrade.timeout × (retries + 1)` by the workload's tolerance as above |
 
 ## Execution Steps
 

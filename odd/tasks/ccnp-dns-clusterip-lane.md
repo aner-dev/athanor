@@ -273,3 +273,38 @@ sólo la global, `dns_rc=2` porque CoreDNS queda sin egress propio).
   Nota: la primera versión del test falló su propio GREEN porque `grep toServices`
   matcheaba el comentario que explica por qué está afuera — el mismo error de búsqueda
   que el punto 1, corregido strippeando comentarios antes de matchear claves.
+- L18 (post-merge, 2026-11-13): **mergeado en `main` como `c5df5f20`** (merge commit,
+  PR #461). Verificación post-merge, read-only sobre el cluster live:
+
+  | Chequeo | Antes (`5442d3a5`) | Después (`c5df5f20`) |
+  |---|---|---|
+  | Flux | reconciliando `5442d3a5` | tomó el SHA nuevo en **~40 s** |
+  | `ccnp-global-dns-egress` viva | sólo `toEndpoints` | + `toCIDRSet 10.43.0.0/16` :53 UDP/TCP |
+  | `ccnp-coredns-server` viva | sólo `toEntities` | + `toCIDRSet 10.43.0.1/32` :443/:6443 |
+  | `cilium-dbg preflight validate-cnp` | — | "All CCNPs and CNPs valid!" |
+  | DNS desde pods vivos (`ntfy`, `navidrome`) | resuelven | resuelven (`10.43.0.1`) |
+  | CoreDNS errores de API (15 min) | 0 | 0 |
+  | `policy-verdict` 30 s | 918 flujos DNS, 0 denies `:53`, 0 dst `10.43.x` | 1005 flujos, **0 denies**, **0 dst `10.43.x`** |
+  | guard de regresión | **FAIL** (`exit=1`) contra el contenido pre-merge | **PASS**, sin tocarlo |
+
+  Prueba de que la lane entró **cargada y sin estrenar** (mapa de política del endpoint,
+  no inferencia por timeout):
+  - workload (`cilium-dbg bpf policy get 1294`, pod `ntfy`): `cidr:10.43.0.0/16` en
+    `53/TCP` y `53/UDP`, la lane de identidad `k8s:k8s-app=kube-dns` intacta, y **ninguna
+    fila con puerto 9153** — la superficie quedó acotada a `:53`;
+  - CoreDNS (`bpf policy get 4050`): `cidr:10.43.0.1/32` en `443/TCP` y `6443/TCP`, más
+    las entidades `host`/`remote-node` intactas.
+  - `0` destinos en `10.43.x` en la captura: prod sigue traduciendo el ClusterIP antes
+    del chequeo, así que la lane es seguro y reserva.
+- L19 (evidence, 2026-11-13): nota metodológica que este ODD deja para el próximo: probar
+  el cierre de `:9153` con `wget` desde un pod de prod da **timeout sin verdicto ni drop**
+  (`/tmp/pv-probe.log` con 1922 líneas de actividad y ninguna para ese destino), así que
+  el timeout **no** es prueba de política. La evidencia válida es el mapa de política del
+  endpoint (`cilium-dbg bpf policy get <id>`), que lista lo permitido en vez de inferirlo.
+  El lane descartable sí puede probarlo con verdicto (`deny, match none`, `rc=28`), porque
+  ahí el paquete llega crudo al chequeo.
+- L20 (cross-lane, 2026-11-13): el lane de Authelia citó esta medición en su PR #466
+  (`docs/til/2026-11-13-no-pod-route-to-internal-gateway.md`), incluyendo el negativo de
+  `toServices` y el caso L7 LB del gateway interno. Su TIL decía "propuesta, no vigente"
+  hasta este merge; se le pasó el merge commit `c5df5f20` para que la cita sobreviva a un
+  rebase.

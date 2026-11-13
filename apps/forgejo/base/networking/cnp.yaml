@@ -4,7 +4,7 @@ metadata:
   name: forgejo-server-app-cnp
   namespace: forgejo
 spec:
-  description: "Ingress and egress rules for Forgejo server application."
+  description: "Ingress rules for Forgejo server application."
   endpointSelector:
     matchLabels:
       app.kubernetes.io/name: "forgejo"
@@ -153,39 +153,6 @@ spec:
       toPorts:
         - ports:
             - port: "3000"
-              protocol: TCP
-
-  # Egress. The cluster is already default-deny outbound
-  # (ccnp-global-zero-trust-baseline) and DNS is inherited from
-  # ccnp-global-dns-egress (ADR-037), so there is deliberately nothing for :53
-  # here. A CNP egress section is an ALLOW-list: this block can only add lanes,
-  # never remove one another policy already grants.
-  #
-  # The one call the pod never made before is the OIDC discovery fetch. Native
-  # login is added through `gitea admin auth add-oauth` in the `configure-gitea`
-  # init container, and for OpenID Connect the CLI ignores `--use-custom-urls`:
-  # it demands `--auto-discover-url` and fetches
-  # https://auth.athanor.local/.well-known/openid-configuration ITSELF, from
-  # inside this pod. A render-only check cannot see that fetch, which is how the
-  # first attempt took the forge down; the lane has to exist or the init
-  # container fails and (strategy: Recreate) the forge stays down.
-  #
-  # `auth.athanor.local` is served by the INTERNAL Gateway, so the destination is
-  # the Gateway VIP and not a Service: an LB-pool address outside cluster
-  # identity space (world) whose listener is carried by the cilium-envoy pods
-  # (reserved ingress entity). Both identities are admitted rather than betting
-  # on which one the DNAT settles on — the same world+ingress pairing the
-  # Gateway hop itself needs in this cluster (guide:
-  # docs/guides/gateway-49297-world-workaround.md, policy:
-  # ccnp-entity-ingress-gateway-envoy.yaml). Port stays pinned to 443
-  # (`websecure`); :80 is not needed by the discovery fetch.
-  egress:
-    - toEntities:
-        - world
-        - ingress
-      toPorts:
-        - ports:
-            - port: "443"
               protocol: TCP
 ---
 apiVersion: "cilium.io/v2"

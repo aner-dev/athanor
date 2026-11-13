@@ -115,3 +115,4 @@ One file per surprise. Small, dated, searchable. If it grows into a decision, it
 - 2026-11-12-secrets-contract-guard-is-path-based.md
 - 2026-11-12-port-forward-vs-declarative-route.md
 - 2026-11-12-mise-env-overrides-exported-bao-addr.md
+- 2026-11-13-clusterip-evaluated-as-world.md

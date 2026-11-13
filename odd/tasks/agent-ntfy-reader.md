@@ -67,6 +67,16 @@ Chain C — CEREMONY (solo con autorización explícita por operación, humano p
 # 3. revoke/rotate solo con su propio ack
 ```
 
+## Delivery
+
+Strategy `ask-on-risk`, no slicing needed: measured against the branch point
+`forgejo/main` the slice is 4 commits / 388 authored changed lines across 10
+files (`git diff --numstat forgejo/main...HEAD`). Note for anyone re-measuring:
+the harness line-count warning compares against the LOCAL `main`, which is a
+read-only mirror and sits behind `forgejo/main` (ADR-087), so it reports
+thousands of lines that belong to already-merged PRs. The honest base is
+`forgejo/main`.
+
 ## Log
 
 - L1 (user, verbatim, 2026-11-13): "carga la skill y contexto de alerts y guiame en la sub en ntfy."

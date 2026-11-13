@@ -40,6 +40,8 @@ init murió con `dial tcp 192.168.100.241:443: i/o timeout` y el forge quedó en
 | pod → ClusterIP | 200 (vmsingle `:8428`) | mismo ODD |
 | Estrategia del Deployment | `Recreate` | `apps/forgejo/base/helm-release.yaml` |
 | Intentos previos | #430 caída, #442 caída, #448 revert | `git log -- apps/forgejo/base/helm-release.yaml` |
+| Ingress al Authelia desde `forgejo` | **ya permitido** (`fromEndpoints` con `k8s:io.kubernetes.pod.namespace: forgejo`) | `apps/authelia/base/networking/cnp.yaml:45-52` |
+| Probe desde `victoriametrics` al ClusterIP de Authelia | `status 000` a 6s, **drop silencioso** (el ingress de Authelia no incluye ese namespace) | medido 2026-11-13 con una CNP de egress temporal, borrada en el mismo minuto |
 
 ## Opciones
 
@@ -58,7 +60,7 @@ del datapath está cerca.
 
 - **S1** El re-land no puede depender del VIP del gateway. Check: el URL de discovery no contiene `auth.athanor.local`, o hay un mecanismo explícito (alias) que lo resuelve fuera del VIP; declarado en el comentario del bloque.
 - **S2** Prueba runtime antes del merge. Check: desde un pod con la lane nueva, `curl` al URL de discovery devuelve 200 y un JSON con `"issuer":"https://auth.athanor.local"`; la salida queda pegada en el PR. Una prueba render-only **no** cuenta (lección de #430/#442).
-- **S3** Lane mínima. Check: el CNP de Forgejo gana sólo lo necesario para S1 (egress al namespace de Authelia en `:9091`), sin ampliar a `world` si el fetch deja de necesitarlo; `cilium-dbg preflight validate-cnp` verde en el loop.
+- **S3** Lane mínima. Check: el CNP de Forgejo gana sólo lo necesario para S1 — egress al namespace de Authelia en `:9091`; **el lado destino ya está** (Authelia permite `forgejo` por `fromEndpoints`), así que no se toca el CNP de Authelia —, sin ampliar a `world` si el fetch deja de necesitarlo; `cilium-dbg preflight validate-cnp` verde en el loop. Nota medida: un ingress-side deny en este cluster es **silencioso** (sin ICMP), así que un timeout de 6s contra un ClusterIP suele ser esto y no un problema de ruta.
 - **S4** Rollback probado. Check: el PR documenta que vaciar `gitea.oauth` devuelve el pod a "no oauth configuration found… skipping" y que el forge arranca; nadie descubre el rollback en caliente.
 - **S5** Un intento, una prueba. Check: si el rollout falla igual, el PR no se reintenta a ciegas: se vuelve atrás y se documenta qué medición faltó.
 
@@ -75,3 +77,4 @@ del datapath está cerca.
 - L1 (user, verbatim, 2026-11-13): "crea el worktree de forgejo OIDC asi racionalizo con el entre A-B-C".
 - L2 (evidence, 2026-11-13): tabla de hechos medidos; el bloque está fuera de main por #448 y el motivo citado en ese revert ("until the egress path is proven") es exactamente lo que el ODD `pod-gateway-vip` mide.
 - L3 (decision, 2026-11-13): ODD y worktree propios, sin tocar valores todavía: primero se elige A/B/C y se mide el fetch, después se escribe el cambio.
+- L4 (measurement, 2026-11-13): la prueba de la opción A se intentó desde un pod en `victoriametrics` con una CNP de egress temporal y **falló con timeout de 6s**: Authelia sólo admite ingress desde `forgejo`/`grafana`, y el drop del lado destino no emite ICMP. Con eso, A queda en **una** lane (egress del CNP de Forgejo a `:9091`) y la prueba runtime honesta tiene que correrse desde el propio pod de Forgejo, no desde un namespace cualquiera.

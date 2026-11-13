@@ -56,6 +56,10 @@ snapshot of a running sqlite (WAL) volume restores consistently through
 Longhorn, but it is not a portable logical backup; the RustFS verdict for this
 app stays open until that is answered.
 
+## Observability
+
+**Sin métricas por diseño.** Navidrome expone Prometheus solo con `ND_PROMETHEUS_ENABLED=true` (default false) y v1 lo deja apagado: no hay `/metrics` esperado, no hay `VMServiceScrape`, no hay label `athanor.io/metrics-scrape` en el Service, no hay label `athanor.io/gateway` (reserved-pending). Tampoco hay probe `blackbox` dedicado — readiness/liveness van a `GET /ping` en 4533.
+
 ## CNP
 
 Ingress on 4533 from two lanes: the reserved `ingress` entity (gateway traffic

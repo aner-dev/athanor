@@ -108,21 +108,27 @@ spec:
             # does not block readiness and the Route does not 503 meanwhile).
             probes:
               liveness:
-                httpGet:
-                  path: /ping
-                  port: 4533
-                initialDelaySeconds: 15
-                periodSeconds: 30
-                timeoutSeconds: 5
-                failureThreshold: 3
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /ping
+                    port: 4533
+                  initialDelaySeconds: 15
+                  periodSeconds: 30
+                  timeoutSeconds: 5
+                  failureThreshold: 3
               readiness:
-                httpGet:
-                  path: /ping
-                  port: 4533
-                initialDelaySeconds: 5
-                periodSeconds: 10
-                timeoutSeconds: 5
-                failureThreshold: 3
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /ping
+                    port: 4533
+                  initialDelaySeconds: 5
+                  periodSeconds: 10
+                  timeoutSeconds: 5
+                  failureThreshold: 3
             securityContext:
               allowPrivilegeEscalation: false
               # S3: the image has no PUID/PGID entrypoint (upstream issue #531

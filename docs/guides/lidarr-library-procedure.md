@@ -143,9 +143,17 @@ proven before the VPN month; the grab half cannot.
 
 ## 10. Open, recorded — never silent
 
-- **Beets vehicle** decided as a suspended CronJob (S10); the manifest is T5.
-  Until it runs, classical albums import with release tags only and will look
-  wrong in Navidrome. That is expected, not a bug to work around by hand.
+- **Beets vehicle** landed as the suspended toolbox (S10):
+  `apps/media/beets/base/` — a `batch/v1` CronJob that is `suspend: true` on a
+  31-February schedule, run on demand with `mise run beets:run`. It tags **in
+  place** (never moves, copies or renames — Lidarr is the only renamer per §5)
+  and must only run on files that are **no longer seeding**: retagging rewrites
+  the inode qBittorrent is hashing, which kills the seed. Its state (library
+  db) lives at `/data/media/.beets` inside the `qbittorrent-data` claim, and
+  `base/config.yaml` enables MusicBrainz + the `parentwork` plugin — the §5
+  work-level tags (`work`/`mb_workid`/`movement`) come from there. Until an
+  operator runs it, classical albums import with release tags only and will
+  look wrong in Navidrome. That is expected, not a bug to work around by hand.
 - **aurral** (discovery) is explicitly out of scope until L3b proves itself
   (`music-acquisition-rationale.md` Q3).
 - Nothing here authorizes a tracker, an indexer, or a private account: that

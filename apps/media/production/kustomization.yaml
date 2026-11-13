@@ -18,6 +18,7 @@ resources:
   - ../qui/base # qui: human WebUI for qBit (internal HTTPRoute only)
   - ../navidrome/base # navidrome: music server, RO subPath of qbittorrent-data
   - ../lidarr/base # lidarr: music library manager (L3b), idle until the VPN month
+  - ../beets/base # beets: suspended tag-writer toolbox (S10), never scheduled — manual only
   - ../slskd/base # slskd: Soulseek daemon, idle (no-connect) until the VPN month
   - ../soularr/base # soularr: Lidarr<->slskd bridge, idle until L3b lands Lidarr
   # Longhorn RecurringJobs live in longhorn-system (own overlays — the bases'

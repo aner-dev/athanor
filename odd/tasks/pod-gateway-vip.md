@@ -8,7 +8,7 @@ rollout de Forgejo (su init crea el provider OIDC contra `auth.athanor.local`)
 y dejó el canario de observabilidad FQDN en rojo estructural
 (`odd/tasks/fqdn-egress-observability.md` L19-L20).
 
-Status: Active. Date: 2026-11-13 (last Status Date).
+Status: Active — **causa raíz todavía abierta**, con dos hipótesis refutadas y una viva. Date: 2026-11-13 (last Status Date).
 
 Branch TBD (`wt switch -c <type>/<slug> --base forgejo/main`). Delivery:
 `ask-on-risk`. Test runner: ninguno unitario — diagnóstico de datapath
@@ -19,30 +19,40 @@ cualquier cambio de Gateway/Envoy es post-merge single-writer con gate humano.
 ## Problem
 
 Medido 2026-11-13 sobre el live (`KubeProxyReplacement: True`, `Socket LB:
-Enabled`, `Proxy Status: OK … 12 redirects active`, `routingMode: native`):
+Enabled`, `Proxy Status: OK … 12 redirects active`, `routingMode: native`).
 
-| Desde el pod `vmalert`, con captura `cilium-dbg monitor --type trace` | Traza |
+**Lo que está probado (tres corridas reproducibles, curl con status explícito
+desde pods con egress `world`):**
+
+| Probe desde un pod | Resultado |
 |---|---|
-| → `192.168.100.241:443` (VIP interno) | `<- endpoint 300 … SYN` luego `-> proxy port 18035 flow … state new`; **nunca** `-> network … ifindex eth0`. Cliente: timeout, status 000. |
-| → `192.168.100.240:443` (VIP externo) | igual; `cilium-dbg service list` mapea `.240:443 => 127.0.0.1:10917` |
-| → `192.168.100.239:10250` (IP LAN del **nodo**) | `-> stack, identity 125131->host` + `SYN, ACK` de vuelta → **conecta** |
-| → `1.1.1.1:443` | `-> network … identity …->world` + `SYN, ACK` → 200 |
-| → ClusterIP vmsingle `:8428` | 200 |
+| `https://forgejo.athanor.local/api/healthz` (VIP interno, SNI correcto) | `status=000` a los 6.0s |
+| `https://192.168.100.241/` (VIP por IP) | `curl: (28)` timeout |
+| `https://quay.io/` (control internet) | `status=200` en 0.76s |
+| `https://192.168.100.239:10250` (IP LAN del nodo) | traza `-> stack, identity host` + `SYN, ACK` → conecta |
+| ClusterIP vmsingle `:8428` | 200 |
 
-O sea: **la LAN no está rota**. Lo que cuelga es el VIP del gateway, y el
-síntoma es "el proxy acepta y no hay upstream". Consecuencia ya materializada:
-el init container de Forgejo (`configure-gitea`), que resuelve
-`auth.athanor.local` → `.241`, muere con `dial tcp 192.168.100.241:443: i/o
-timeout` y el rollout queda en 503 hasta converger.
+Traza (`cilium-dbg monitor --type trace`) del flujo al VIP: el SYN entra como
+`<- endpoint 300 … -> 192.168.100.241:443` y va a `-> proxy port 18035`; **nunca**
+aparece `-> network ifindex eth0`, y se repiten retransmisiones con flow-ids
+distintos. `cilium-dbg service list` mapea `.241:{80,443} => 127.0.0.1:18035` y
+`.240:{80,443} => 127.0.0.1:10917`.
 
-Nota de método (L3): una primera medición mía afirmó "ningún pod alcanza
-`192.168.100.0/24`" y era falsa — el probe usaba `wget` sin capturar status, así
-que cualquier exit≠0 se leía como timeout. La captura de traza es la que zanjó
-la diferencia entre "LAN rota" y "VIP colgado".
+**Lo que quedó refutado (no repetir):**
+
+1. "Ningún pod alcanza `192.168.100.0/24`" — falso: el IP LAN del nodo responde con SYN-ACK. El primer probe usaba `wget` sin captura de status y leía cualquier exit≠0 como timeout.
+2. "Falta la entidad `ingress` en el CNP" — refutado: con una CNP temporal que admitía `toEntities: [world, ingress]` sobre `:443` (creada, probada y borrada en el mismo minuto) el VIP **siguió** colgando con `status 000`.
+
+**Y es intermitente, no determinista:** Forgejo está arriba y su init container
+sólo pasa si el fetch de discovery a `auth.athanor.local` (el mismo VIP) tuvo
+exito; hoy falló en un rollout y volvió a pasar minutos después, mientras mis
+cinco probes posteriores seguían colgando. Eso lo pone en la clase de incidente
+de datapath ya documentada en el repo (2026-11-04 proxy-return, 2026-11-06
+mark clobber), no en la de "política mal escrita".
 
 ## Specs
 
-- **S1** Caracterizar el cuelgue. Check: queda identificado **dónde** se pierde la conexión con evidencia del datapath: (a) el Envoy acepta el SYN y no tiene filter chain/upstream para ese tráfico (comparar el `CiliumEnvoyConfig`/listener del gateway con la request del pod), o (b) el upstream del Envoy se re-captura a sí mismo (hairpin), o (c) el SYN del pod se redirige en origen (socket LB) a un listener que no aplica. Cada hipótesis con su comando y su salida.
+- **S1** Caracterizar el cuelgue intermitente, con la escalera de `.agents/skills/cilium-datapath-debug/SKILL.md` como procedimiento dueño. Check: la causa queda identificada con una medición que distinga: (a) Envoy acepta y no responde porque no hay filter chain / upstream sano para ese listener — `cilium-envoy` admin `stats` y `config_dump` del listener del gateway interno; (b) el upstream del Envoy se re-captura (hairpin) — `cx_connect_fail`/`upstream_rq_timeout` por cluster en las mismas stats; (c) el redirect en origen (socket LB) apunta a un listener que no responde — comparar `127.0.0.1:18035` contra el estado del pod de Envoy. Se espera que la respuesta esté en (a)/(b): los contadores de Envoy son la única capa que no se miró todavía.
 - **S2** Veredicto de diseño: ¿pod → VIP debe funcionar? Check: el ODD cierra con una salida explícita — **(A)** es defecto de configuración del Gateway/Envoy → cambio propuesto con blast radius y gate humano, o **(B)** es un límite conocido: se documenta en `docs/conventions/` que un cliente **in-cluster** usa ClusterIP y nunca `*.athanor.local`, con la lista de consumidores que hoy lo violan.
 - **S3** Blast radius enumerado. Check: manifiestos con `*.athanor.local` que se resuelven desde dentro del cluster, cada uno con veredicto medido (funciona / roto / no aplica). Precedente a favor de (B): `apps/renovate/base/cronjob.yaml:59` ya usa `http://forgejo-forgejo-http.forgejo.svc.cluster.local:3000` como `RENOVATE_ENDPOINT` y sus Jobs completan.
 - **S4** Caso vivo de Forgejo. Check: el provider OIDC deja de depender de un destino que cuelga desde el pod (URL in-cluster, o resolución del nombre a un destino alcanzable), y un rollout de Forgejo converge sin crash-loop del init.
@@ -69,3 +79,5 @@ la diferencia entre "LAN rota" y "VIP colgado".
 - L2 (evidence, 2026-11-13): tabla de arriba, con capturas `monitor --type trace` para VIP interno, IP del nodo y control a internet; el canario fue retargetado a `quay.io` porque su target interno no podía ponerse verde (L20 de `fqdn-egress-observability.md`).
 - L3 (correction, 2026-11-13): mi primera conclusión ("ningún pod alcanza la LAN") era un artefacto de probe: `wget` sin `-S`/status convierte cualquier exit≠0 en "timeout". La traza mostró `SYN, ACK` desde el IP del nodo y proyección a `proxy port 18035` para el VIP. Corregido acá y en los comentarios del canario y de su CNP antes de mergear el PR que los toca.
 - L4 (decision, 2026-11-13): ODD propio porque el arreglo puede tocar Gateway/Envoy en prod y el caso de login de Forgejo merece su propio PR con gate humano.
+- L5 (correction, 2026-11-13): dos hipótesis mías murieron con medición antes de proponer arreglo: "la LAN es inalcanzable" (falso: el IP del nodo da SYN-ACK) y "falta la entidad `ingress`" (falso: con `world`+`ingress` admitidos el VIP sigue colgando). La que sobrevive es "el redirect al Envoy local no completa", y el carácter **intermitente** (Forgejo pasó, mis probes no) la alinea con la clase de incidente de datapath que la skill ya documenta. Regla de método que costó tres iteraciones: un probe cuyo resultado se lee por exit code sin capturar status convierte cualquier fallo en "timeout" y me hizo afirmar dos cosas falsas; desde acá se mide siempre con status + tiempo explícitos.
+- L6 (note, 2026-11-13): el probe de `ingress` se hizo con una CNP temporal `probe-ingress-entity-test` en `victoriametrics` (aditiva, no puede quitar lanes) y se borró en el mismo minuto; verificado que el namespace quedó con sus tres CNP originales.

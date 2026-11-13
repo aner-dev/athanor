@@ -13,20 +13,65 @@ set -euo pipefail
 #    connection, so no per-connection access prompt (keepassxc#7464).
 # 2. `secret-tool lookup` — D-Bus path, kept as fallback until the machine DB
 #    is provisioned (~/sysadmin, human lane); it prompts per call.
+#
+# The machine-DB path is diagnosed out loud on stderr (names and paths only,
+# never values) instead of being swallowed by `|| true`: a silent failure here
+# is what turned the single daily root-token pop-up into one pop-up per command.
+# `KEEPASSXC_REQUIRE_MACHINE_DB=1` makes the secret-tool fallback a fatal error
+# (fail-closed) instead of a warning.
 machine_db="${KEEPASSXC_MACHINE_DB:-${HOME}/.config/keepassxc/machine.kdbx}"
 machine_keyfile="${KEEPASSXC_MACHINE_KEYFILE:-${HOME}/.config/keepassxc/machine.keyx}"
+entry_title='openbao root token'
+require_machine_db="${KEEPASSXC_REQUIRE_MACHINE_DB:-}"
 
 token=""
-if [[ -r "${machine_db}" && -r "${machine_keyfile}" ]] && command -v keepassxc-cli >/dev/null 2>&1; then
-  # `--no-password` deactivates the password key: without it the CLI prompts
-  # even for a passwordless DB. stdin from /dev/null fails fast instead of
-  # waiting on a prompt; stderr is dropped so the fallback turns on the exit status.
-  # -a Password selecciona solo el valor del password; sin eso `show -s` vuelca el entry
-  # completo multi-línea y BAO_TOKEN queda inválido. stdin desde /dev/null falla rápido
-  token="$(keepassxc-cli show -a Password -s --no-password --key-file "${machine_keyfile}" "${machine_db}" 'openbao root token' 2>/dev/null </dev/null || true)"
+# Why the zero-dialog path did not yield a token. Carries entry names and file
+# paths only — a value never reaches this variable.
+machine_db_why=""
+
+if ! command -v keepassxc-cli >/dev/null 2>&1; then
+  machine_db_why="keepassxc-cli not found on PATH"
+elif [[ ! -r "${machine_db}" ]]; then
+  machine_db_why="machine DB missing or unreadable: ${machine_db}"
+elif [[ ! -r "${machine_keyfile}" ]]; then
+  machine_db_why="machine keyfile missing or unreadable: ${machine_keyfile}"
+else
+  # Read-only probe of the DB itself: `ls` prints entry names and nothing else,
+  # so its merged output is safe to read. It separates the two failures the old
+  # `|| true` collapsed into one: "the composite key does not open this DB"
+  # (password-protected DB reached with a keyfile only) and "the DB opens but
+  # the entry/attribute is not there". stdin from /dev/null fails fast instead
+  # of waiting on a password prompt.
+  if ! db_listing="$(keepassxc-cli ls --no-password --key-file "${machine_keyfile}" "${machine_db}" 2>&1 </dev/null)"; then
+    case "${db_listing}" in
+      *"Invalid credentials"*|*"HMAC mismatch"*|*[Ii]nvalid*[Pp]assword*)
+        machine_db_why="machine DB rejected keyfile-only credentials: db=${machine_db} keyfile=${machine_keyfile}" ;;
+      *)
+        machine_db_why="keepassxc-cli could not read machine DB: ${machine_db}" ;;
+    esac
+  elif [[ $'\n'"${db_listing}"$'\n' != *$'\n'"${entry_title}"$'\n'* ]]; then
+    machine_db_why="entry not found: '${entry_title}' in ${machine_db}"
+  else
+    # `--no-password` deactivates the password key: without it the CLI prompts
+    # even for a passwordless DB. -a Password selects only the password value;
+    # without it `show -s` dumps the whole multi-line entry and BAO_TOKEN
+    # becomes invalid. stderr is dropped on the value-carrying call and the
+    # reason is classified by the probe above instead.
+    token="$(keepassxc-cli show -a Password -s --no-password --key-file "${machine_keyfile}" "${machine_db}" "${entry_title}" 2>/dev/null </dev/null || true)"
+    if [[ -z "${token}" ]]; then
+      machine_db_why="entry '${entry_title}' in ${machine_db} has no readable Password attribute"
+    fi
+  fi
 fi
 
 if [[ -z "${token}" ]]; then
+  if [[ "${require_machine_db}" == "1" ]]; then
+    echo "bao-auth: error: machine DB path failed: ${machine_db_why}" >&2
+    echo "bao-auth: error: KEEPASSXC_REQUIRE_MACHINE_DB=1 forbids the secret-tool fallback (fail-closed)." >&2
+    exit 1
+  fi
+  echo "bao-auth: warning: machine DB path failed: ${machine_db_why}" >&2
+  echo "bao-auth: warning: falling back to secret-tool — a D-Bus connection where KeePassXC prompts once per command. Set KEEPASSXC_REQUIRE_MACHINE_DB=1 to fail closed instead." >&2
   token="$(secret-tool lookup Title 'openbao root token' || true)"
 fi
 

@@ -84,7 +84,7 @@ command -v bao >/dev/null 2>&1 || die 127 "bao (OpenBao CLI) not found in PATH"
 command -v jq >/dev/null 2>&1 || die 127 "jq not found in PATH"
 command -v curl >/dev/null 2>&1 || die 127 "curl not found in PATH"
 [[ -n "${BAO_TOKEN:-}" ]] \
-  || die 2 "BAO_TOKEN is unset — the OpenBao root token is the one authorized pop-up: run 'eval \"\$(mise run bao:auth)\"' in this shell, then retry (batch every topic read into the same shell)"
+  || die 2 "BAO_TOKEN is unset — this read needs the OpenBao session child, never the root token: 'mise run cluster:bao-session' then 'eval \"\$(mise run bao:auth)\"' (batch every topic read in the same shell)"
 
 raw=""
 token=""

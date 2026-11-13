@@ -53,12 +53,18 @@ deliberately mechanical so the summary is comparable between sessions.
    ntfy has no topic-inventory API, so this prints the normative list plus the
    in-repo usages of each topic.
 
-2. **One pop-up per shell, then batch every read into it.** The OpenBao root
-   token is the only authorized KeePassXC entry:
+2. **One credential window per task, then batch every read into it.** The
+   reader never needs the root token: the OpenBao session child carries
+   `read` on `secret/data/host/agent/*` for 6h (`agent-session-reader` policy),
+   which is exactly this record.
 
    ```sh
-   eval "$(mise run bao:auth)"
+   mise run cluster:bao-session   # 6h child, cached 0600; no pop-up while live
+   eval "$(mise run bao:auth)"    # exports it into this shell
    ```
+
+   `bao:auth` serves the live child and only opens the KeePassXC dialog when
+   there is none; `bao:auth -- --root` is the sibling that bypasses it.
 
 3. **First read of the window** — the 12h cache (`cache-duration: "12h"`):
 
@@ -121,7 +127,7 @@ message bodies can carry user content, so quote only what the summary needs.
 kubectl -n ntfy exec deploy/ntfy -c main -- ntfy access agent-reader
 
 # the credential works, end to end, against a topic that has traffic
-eval "$(mise run bao:auth)"
+mise run cluster:bao-session && eval "$(mise run bao:auth)"
 mise run ntfy:agent -- poll athanor-system all | head -1
 ```
 
@@ -131,8 +137,10 @@ MATERIAL and is never the check — it prints bearer credentials.
 ## Rotation and removal
 
 Rotating or removing the reader is a convention §4 ceremony: mint/revoke in the
-pod, re-seed the host-plane record (`mise run host:seed`, overwrite needs
-`--rotate`), and verify by effect. Removing the identity is a SOPS edit — once
+pod, re-seed the host-plane record (`mise run host:seed`, an overwrite also
+needs `--rotate`), and verify by effect. The seed is a **write**: the session
+child cannot do it, so it needs the root pop-up
+(`eval "$(mise run bao:auth -- --root)"`). Removing the identity is a SOPS edit — once
 `agent-reader` is in `NTFY_AUTH_USERS` it is a *provisioned* user, so deleting
 it from the config deletes it from the database at the next restart
 (<https://docs.ntfy.sh/config/>); a CLI `user remove` would simply be

@@ -1,0 +1,67 @@
+# Cilium Issues Index — standing reference
+
+One page: every Cilium issue this repo has touched, with the local verdict.
+Open/actionable first; ruled-out collapsed to one-liners (complete, no noise).
+Source of truth is the linked file, not this table. Live states verified
+2026-11-13 (UTC); historical verdicts carry their own dates.
+
+## Live now: FQDN egress blackhole (the open incident)
+
+`CiliumFqdnProxySilent` **firing** since 2026-11-13T14:30Z, `CiliumFqdnCanaryStale`
+**firing** (absent arm), `CiliumFqdnCacheDrained` inactive. Canary CronJob
+`ddns-updater */5` failing continuously; FQDN cache empty; redirect installs
+but the proxy stays mute (EAI_AGAIN) with `xt_TPROXY` loaded AND with
+`accept_local=1` on 69 `lxc*` (two 3.5-min canaries, 2026-11-13). Rule:
+`infrastructure/.../cilium/base/observability/alerts-rules/fqdn-egress-rules.yaml`
+(VMRule `cilium-fqdn-egress-alerts`, kube-system, operational). Standard:
+ADR-122 (DNS-only `rules.dns` + `toFQDNs`, `rules.http` out, green-canary gate).
+Upstream report drafted but PARKED (operator boundary: Cilium ignores
+AI-written issues, operator won't file manually).
+
+## Open upstream (ours, with local position)
+
+| Upstream | Signature | Local verdict |
+| --- | --- | --- |
+| `cilium/cilium#49297` | Every HTTPRoute 403, monitor `verdict Denied`, identity 8→2 | Open; workaround landed (world+ingress peers), revert gated on closed+live+probe. `docs/guides/cilium-options.md:69` |
+| `#49434` | Duplicate xDS cluster name drops whole CEC, Gateway stays `Programmed=True` | Filed, contested upstream; local CEC-ingestion lane fixed it. `docs/til/2026-10-17-cilium-cec-duplicate-resource-name-drop.md:1` |
+| `#49784` | Envoy→pod L7 SYN stalls, `cx_connect_fail` grows, L4 fine | Ours, open; two host root causes found+fixed (`ip rule` prio 9, pre-mangle guard). `docs/research/postmortem-2026-11-06-gateway-mark-clobber.md:12` |
+| `#49872` (PR) | One-line exclusion of `-m socket --transparent` mark clobber + test | Ours, OPEN, out of draft; reply `issuecomment-6691726517` posted; cron guard deployed instead. Same postmortem `:186` |
+| `#49962` | pod→Gateway L7: backend `127.0.0.1:<proxy-port>` unreachable, `upstream_cx_total 0` | Ours, OPEN (posted 11-11), upstream-paced; mitigations LANE-C + PR #360 `wait:false`. `docs/research/gateway-l7-issues-state.md:18` |
+| `tailscale/tailscale#19796` | Tailscale sets `src_valid_mark=1` globally; Cilium mark rewrite ⇒ silent martian drop | Open, acknowledged upstream; local fix = pre-mangle guard. Same postmortem `:165` |
+| `cilium-cli#3333` | `connectivity test --junit-file` malformed XML | Ours, filed 2026-11-03; no local dependency. `odd/tasks/cilium-update.md:46` |
+| local-only ARP silence | LB VIPs `.240–.244` silent from node vantage only | Watch proven post-#201; narrowed to node-vantage prober (T1 laptop arping 5/5); T2/T3 parked. `odd/tasks/cilium-l2-vip-silence.md:5` |
+
+## Open upstream (family cited for the FQDN incident)
+
+| Upstream | Why it matters here |
+| --- | --- |
+| `#48706` + `#46260` + `#47591` + `#46284` | `src_valid_mark=1` ∧ `accept_local=0` + EAI_AGAIN, fixed by `accept_local` on k3s single-node. **Refuted on this node** 2026-11-13 (B0 canary red). `odd/tasks/fqdn-egress-recovery.md` L5/L6 |
+| `#46422` | Same `0x80b00`/`0xa00` mark, missing egress-proxy route. Precedent → ADR-110 instance 1. `docs/adr/110-host-level-datapath-state-outside-gitops.md:25` |
+| `#16166` / `#12855` | Netfilter-interop umbrella; Cilium removing iptables. Retirement triggers for both host-state instances. ADR-110 `:178` |
+
+## Ruled out (one line each, do not reopen without new evidence)
+
+- `#43130` TLS secret-sync race — fixed in 1.20.x, live sync healthy. `odd/tasks/fix-gateway-403.md:288`
+- `#35559`+`#30510`+`#32592` Envoy 503/hostNetwork hairpin — H1 `hostLegacyRouting:true` measured zero-effect, reverted. `docs/research/postmortem-2026-11-10-gateway-pod-to-vip-hairpin.md:33`
+- `#39531`/`#44187`/`#47400` L7LB same-pod class — scoping citations for #49962, not our defect. Same postmortem `:5`
+- `#49383`/`#49568` 1.20.4 xDS/BackendTLSPolicy — 1.20.4 changed nothing live. `odd/tasks/cilium-update.md:45`
+- `#44982` WireGuard-netdev VIP blackhole — pre-Envoy signature, bounds `bpf.tproxy` risk only. `docs/guides/cilium-options.md:40`
+- `#45913` (fixed by `#44889`) TLS-passthrough port bind — superseded premise; hostNetwork rejected in ADR-083. `docs/adr/083-node-local-consumption-via-clusterip.md:110`
+- `#38223`/`#40735` L2 announcements stop — comparators only; real cause was liveness-lease race. `docs/til/2026-10-29-cilium-l2-announcer-silent-after-reboot.md:91`
+- `#48016` agent fatal on kernel 7.2 — resolved via Cilium ≥1.20.2/kernel hold. `odd/tasks/fix-cilium-probe.md:10`
+
+## Constraints and decoders (not defects)
+
+- `#19956` CNP peer AND/OR ambiguity → separate peers per requirement. `design-cilium-policy` skill `:103`
+- `#33155` (PR `#46473`) `enable-ipv6=false` → Hubble L3 noise, expected. `docs/til/2026-10-16-hubble-ipv6-unsupported-l3-noise.md:17`
+- PR `#31503`/`#47164`: `127.0.0.1:<port>` = decoded Envoy proxy port, not routable DNAT. `docs/research/cilium-dbg-debugging-atlas.draft.md:38`
+- `#43656` CLOSED `not_planned` — provenance citation for the policy skill. `odd/tasks/refine-cilium-skills.md:47`
+- `#41979`, `cilium-cli#399` — k3d-lane environment notes, not failures. `k3d-local-dev` skill `:44`
+
+## Where the record lives
+
+Decisions: ADR-122 (FQDN standard), ADR-110 (host state outside GitOps),
+ADR-083 (no hostNetwork), ADR-053/055 (lifecycle/governance). Evidence:
+`odd/tasks/fqdn-egress-recovery.md` L1–L8, `odd/tasks/fqdn-egress-observability.md:55`
+(alert firing log), TILs 2026-11-13 (standalone-ROI, B0-refuted). Live signal:
+VMRule `cilium-fqdn-egress-alerts` + canary CronJob (both #439).

@@ -199,8 +199,9 @@ Eso corrige tres cosas de lo que escribí más arriba:
   `127.0.0.1:18035` no emite veredicto sobre la dirección del ClusterIP. Eso explica el "ni drop ni
   veredicto" que reporté: no significaba que la política estuviera bien, significaba que estaba
   mirando un flujo que no aparece ahí.
-- Lo que sí matchea es una **lane de dirección**. Forma exacta que usa ese lane para DNS (mismo
-  mecanismo, otro destino):
+- Lo que sí matchea es una **lane de dirección**. Forma propuesta por ese lane para DNS (mismo
+  mecanismo, otro destino) — propuesta, no vigente: vive en su PR #461, todavía abierto, así que la CCNP
+  viva al momento de escribir sigue teniendo sólo la lane de identidad:
 
 ```yaml
     - toCIDRSet:

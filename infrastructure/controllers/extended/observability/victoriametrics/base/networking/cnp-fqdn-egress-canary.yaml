@@ -2,7 +2,7 @@
 #
 # WHAT IT PROVES
 #   `fqdn-egress-canary` (observability/canary/cronjob.yaml) resolves
-#   forgejo.athanor.local and then makes one HTTPS request to it. This policy
+#   quay.io and then makes one HTTPS request to it. This policy
 #   is the ONLY lane that allows that request, and the lane is `toFQDNs`: if
 #   the FQDN/DNS-proxy path is broken, no FQDN identity exists, this lane
 #   matches nothing, and the probe fails — which is exactly the signal
@@ -36,7 +36,7 @@ metadata:
   name: cnp-fqdn-egress-canary
   namespace: victoriametrics
 spec:
-  description: "Egress-only policy for the fqdn-egress-canary CronJob: forgejo.athanor.local on :443 through toFQDNs only, so a broken FQDN/DNS-proxy path fails the probe instead of being masked by a generic world lane. No ingress (the Job serves nothing)."
+  description: "Egress-only policy for the fqdn-egress-canary CronJob: quay.io on :443 through toFQDNs only, so a broken FQDN/DNS-proxy path fails the probe instead of being masked by a generic world lane. No ingress (the Job serves nothing)."
   endpointSelector:
     matchLabels:
       app.kubernetes.io/name: "fqdn-egress-canary"
@@ -44,12 +44,17 @@ spec:
   ingress: []
   egress:
     # 1. The single probe target, pinned to the FQDN identity. Shape copied
-    #    from apps/renovate/base/networkpolicy.yaml:55-60 (the Forgejo
-    #    instance FQDN via the internal-gateway VIP, TLS terminated at Envoy).
+    #    from apps/renovate/base/networkpolicy.yaml:55-75 (a toFQDNs lane to a
+    #    registry over :443), which is also this repo's precedent for the
+    #    destination class: quay.io is already allowed by workload CNPs.
     #    One lane, one port: adding a second destination would blur what a red
     #    Job means.
+    #    NOTE the target is external on purpose. The first version pinned the
+    #    internal-gateway VIP name and measured 2026-11-13 that no pod on this
+    #    cluster can reach 192.168.100.0/24 at all, so that target was red for
+    #    a reason unrelated to the FQDN path (odd/tasks/pod-lan-egress.md).
     - toFQDNs:
-        - matchName: "forgejo.athanor.local"
+        - matchName: "quay.io"
       toPorts:
         - ports:
             - port: "443"

@@ -1,7 +1,18 @@
 # fqdn-egress-canary — every 5 minutes, prove the FQDN egress datapath works
-# end to end: DNS resolution of an internal name PLUS an HTTPS request to a
+# end to end: DNS resolution of an external name PLUS an HTTPS request to a
 # destination allowed ONLY by `toFQDNs` in this Job's own CNP
 # (networking/cnp-fqdn-egress-canary.yaml).
+#
+# WHY AN EXTERNAL NAME AND NOT A *.athanor.local ONE
+#   The first version probed forgejo.athanor.local, which resolves to the
+#   internal-gateway VIP. Measured 2026-11-13: NO pod on this cluster can
+#   reach anything in 192.168.100.0/24 — the two gateway VIPs (.240/.241),
+#   the node's own LAN address (.239:10250), all of them time out — while the
+#   same pod reaches ClusterIPs and the internet (github.com 200, quay.io 200)
+#   and no policy-verdict event is even emitted for the LAN SYNs. The canary
+#   was therefore asserting two things at once and could never go green even
+#   with the FQDN path fixed. The pod->LAN axis is its own ODD
+#   (odd/tasks/pod-lan-egress.md); this Job now probes one axis only.
 #
 # WHY THIS JOB EXISTS
 #   On this single node Cilium's FQDN/DNS proxy has been receiving ZERO DNS
@@ -85,7 +96,7 @@ spec:
                   # Step 1 — DNS leg. `getent hosts` goes through the cluster
                   # resolver, so it fails when the FQDN path is broken even
                   # though the name is an internal one.
-                  echo "step 1: resolving forgejo.athanor.local (DNS leg)"
+                  echo "step 1: resolving quay.io (DNS leg)"
                   # Same contract as the request leg below: the alert points the
                   # operator at THIS log, so a failed resolution has to say it
                   # failed. A bare `getent` under `set -eu` dies with exit 2 and
@@ -93,9 +104,9 @@ spec:
                   # (2026-11-13), where the Job log was exactly one line and
                   # could not tell a broken resolver from a broken policy.
                   dns_rc=0
-                  getent hosts forgejo.athanor.local || dns_rc=$?
+                  getent hosts quay.io || dns_rc=$?
                   if [ "${dns_rc}" -ne 0 ]; then
-                    echo "canary: FAIL (DNS leg broken: getent exit ${dns_rc} for forgejo.athanor.local - the cluster resolver did not answer)" >&2
+                    echo "canary: FAIL (DNS leg broken: getent exit ${dns_rc} for quay.io - the cluster resolver did not answer)" >&2
                     exit 1
                   fi
                   echo "step 1: OK (name resolved)"
@@ -104,21 +115,23 @@ spec:
                   # the toFQDNs lane in this Job's own CNP. A 2xx/3xx answer
                   # means a populated FQDN identity AND a working redirect.
                   #
-                  # The path is /api/healthz, NOT /api/v1/version: measured
-                  # 2026-11-13, the anonymous API root answers 403 (fine for a
-                  # datapath test, useless as a pass criterion — it would red
-                  # the canary on an auth policy change), while /api/healthz
-                  # answers 200 anonymously. Transport failure reads as status
-                  # 000 (measured: timeout against an unroutable IP → 000,
-                  # curl exit 28), which is the state a missing FQDN identity
-                  # produces.
+                  # Target and path were both chosen by measurement on
+                  # 2026-11-13, from a pod with generic world egress:
+                  # `https://quay.io/` answers 200 (ghcr.io 301,
+                  # registry-1.docker.io/v2 401 — a 2xx/3xx gate would red a
+                  # healthy path on those), and the previous internal target
+                  # (forgejo.athanor.local → gateway VIP) is unreachable from
+                  # EVERY pod, so it could never go green. Transport failure
+                  # reads as status 000 (measured: timeout against an
+                  # unreachable target → 000, curl exit 28), which is the
+                  # state a missing FQDN identity produces.
                   #
                   # `-k` is DELIBERATE: this probes the DNS/FQDN-egress
                   # datapath, not TLS trust. The homelab CA is not in this
                   # image, and a certificate failure would otherwise mask a
                   # green datapath as a red canary (a false alarm is as
                   # expensive as a missed one here).
-                  echo "step 2: HTTPS GET /api/healthz (FQDN egress leg)"
+                  echo "step 2: HTTPS GET / (FQDN egress leg)"
                   # curl's own stderr is KEPT (no 2>/dev/null) and its exit code
                   # is logged. The alert points the operator at this Job's log,
                   # so the log has to say WHY the leg failed (DNS, TLS,
@@ -127,7 +140,7 @@ spec:
                   curl_rc=0
                   code=$(curl -sS -k --max-time 5 -o /dev/null \
                     -w '%{http_code}' \
-                    https://forgejo.athanor.local/api/healthz) || curl_rc=$?
+                    https://quay.io/) || curl_rc=$?
                   echo "step 2: HTTP status ${code:-none} (curl exit ${curl_rc})"
                   if [ "${curl_rc}" -eq 0 ]; then
                     case "${code:-none}" in

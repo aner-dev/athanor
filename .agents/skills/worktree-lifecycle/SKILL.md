@@ -28,7 +28,7 @@ A feature lane is an isolated, resumable working tree on its own branch, opened 
 - **The principal checkout stays on `main`.** `~/workspaces/homelab` is a read-only mirror of `forgejo/main` (ADR-087). Branch work never happens there, so "what is on my desk" and "what is on the trunk" can never be confused for one another.
 - **A lane is isolated.** Its commits, its gates, its `odd/tasks/<slug>.md` and its working state live in one place and nowhere else. Two lanes touching overlapping paths is a collision, not parallelism.
 - **A lane is resumable.** Someone who was not in the original session — a fresh review session, an agent after a compaction — can read exactly one feature document plus the lane state and continue. That is why the tracker is commit #1 and why markers record who runs where.
-- **One writer per live cluster.** The live cluster is post-merge single-writer only (convention; no lockfile until an incident proves the need). A second lane probing it pre-merge is a misroute, rerouted to a disposable validation lane.
+- **One writer per live cluster.** The live cluster is post-merge single-writer only (convention; no lockfile until an incident proves the need — verdict 2026-11-13: the host-spike incident was CPU/IO contention, not a write conflict, so the need is still not proven; see `odd/tasks/agent-churn-guards.md` L6). A second lane probing it pre-merge is a misroute, rerouted to a disposable validation lane.
 - **A lane closes by a merged PR, never by a local merge.** Two lifecycles end at different moments: the *code* lifecycle ends at the merge, the *knowledge* lifecycle ends when the tracker reaches a terminal state and follow-ups are routed (`worktree-workflow.md` §6). The tracker's terminal state is committed **before** the PR, because retiring the tree deletes the branch the tracker would have to be fixed on.
 
 ## Invariants
@@ -45,6 +45,8 @@ A feature lane is an isolated, resumable working tree on its own branch, opened 
 - **Close only after fresh-session review.** New session (never the execution session): diff read fresh, scope matches the linked task, no secret values, green L2+L3, then merge.
 - **Secrets are named, never printed.** `AGENTS.md` boundary and `docs/guides/homelab-secret-management.md` apply inside every lane.
 - **Cluster lifecycles only inside the `k3d-local-dev` disposable loop**; never outside without session/worktree authorization (S8). Live cluster access is post-merge single-writer only.
+- **Heavy loops are staggered, not parallel.** Before starting a host-heavy loop — `validate-*` suites, `cilium connectivity test`, CCNP variant cycling, multi-deploy scaling — check `ps` for sibling heavy loops in other lanes and stagger yours. Concurrent loops spiked the host to load 20 with swap-thrash on 2026-11-13 (`odd/tasks/agent-churn-guards.md`). No lockfile script: compliance would be equally voluntary and it adds stale-lock/deadlock modes for a first-time event; convention + the recorded lesson is the proportionate guard until a second incident says otherwise.
+- **Live ops are recorded, read-only kubectl is free.** `get`/`describe`/`logs` against any context need no ceremony. Every live *mutation* (patch, scale, rollout, delete) goes in the lane's feature doc with the ceremony that authorized it (ADR-115 §4) — an unrecorded live mutation is a lane defect, even when the outcome was correct.
 
 ## Decision Gates
 

@@ -154,6 +154,56 @@ spec:
         - ports:
             - port: "3000"
               protocol: TCP
+
+  # EGRESS
+  #
+  # Adding an `egress:` block to a policy that had none does NOT widen this pod:
+  # `ccnp-global-zero-trust-baseline` already denies all egress cluster-wide, so
+  # every lane absent from this list is denied today and stays denied. What this
+  # block does is publish the ONE outbound hop the native OIDC login needs.
+  #
+  # 1. OIDC discovery document, served in-cluster (odd/tasks/forgejo-oidc-discovery.md
+  #    S1 + S3). `configure-gitea` runs `gitea admin auth add-oauth
+  #    --auto-discover-url` and the `openidConnect` provider IGNORES
+  #    `--use-custom-urls`, so the fetch is unconditional and server-side. It
+  #    used to target https://auth.athanor.local, i.e. the internal Gateway VIP
+  #    (192.168.100.241), and pod -> VIP is measured broken/intermittent
+  #    (`odd/tasks/pod-gateway-vip.md`: SYN to `-> proxy port 18035` and never to
+  #    `-> network`; 0 packets captured at the VIP), which is what took the forge
+  #    down twice (#430, #442 -> #448). It now targets a Service in this same
+  #    namespace, so the hop is pod -> ClusterIP, the one path measured at 200
+  #    from a pod in this cluster.
+  #
+  #    `toServices` (not `toEndpoints`): the destination is the Service VIP, the
+  #    document is the only thing served there, and no pod label of the
+  #    discovery Deployment is allowed to become part of Forgejo's policy
+  #    surface. `k8sService` carries the namespace, so the peer stays pinned to
+  #    `forgejo` (ADR-040 namespacing).
+  #
+  #    DNS rides `ccnp-global-dns-egress` (ADR-037) — no per-workload DNS block.
+  #    The destination side is `forgejo-oidc-discovery-cnp` in this same file:
+  #    an ingress deny on the far end is SILENT (no ICMP), so a 6s timeout here
+  #    would read as a route problem while the drop happened at the other pod.
+  #
+  #    DELIBERATELY NOT HERE: the token/userinfo/jwks legs, which resolve to
+  #    `authelia-authelia.authelia.svc.cluster.local:9091` through the endpoints
+  #    this document advertises. Authelia's side of that lane already exists
+  #    (`authelia-cnp` ingress rule 2 admits `app.kubernetes.io/name: forgejo` in
+  #    namespace `forgejo` on :9091), but Forgejo's side does not: default-deny
+  #    drops it. Discovery alone succeeds without it; a completed login that
+  #    verifies a token needs `toServices: {serviceName: authelia-authelia,
+  #    namespace: authelia} :9091`. That lane is a separate, reviewed addition,
+  #    gated on S2 evidence (the probe must show whether the flow reaches it)
+  #    rather than folded into this one blind.
+  egress:
+    - toServices:
+        - k8sService:
+            serviceName: "authelia-oidc-discovery"
+            namespace: "forgejo"
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
 ---
 apiVersion: "cilium.io/v2"
 kind: CiliumNetworkPolicy
@@ -183,4 +233,44 @@ spec:
       toPorts:
         - ports:
             - port: "8000"
+              protocol: TCP
+---
+apiVersion: "cilium.io/v2"
+kind: CiliumNetworkPolicy
+metadata:
+  # The DESTINATION half of the lane whose source half is the `egress:` block in
+  # `forgejo-server-app-cnp` above. `ccnp-global-zero-trust-baseline` denies
+  # ingress to every pod cluster-wide, so a source-only rule publishes nothing:
+  # the SYN is dropped at this endpoint and the far end sees a silent timeout
+  # (measured lesson, odd/tasks/forgejo-oidc-discovery.md L4 — an ingress deny in
+  # this cluster emits no ICMP).
+  #
+  # Its own document, not a rule inside `forgejo-server-app-cnp`: that policy's
+  # endpointSelector is `app.kubernetes.io/name: forgejo`, and this endpoint is
+  # the discovery Deployment with its own pinned label. Adding the rule there
+  # would be inert for exactly the reason ADR-085 documents (selector matches
+  # nothing -> silence, not an error).
+  #
+  # Nothing else may reach it and it reaches nothing: the container serves one
+  # read-only file, runs stdlib python with no egress, and its kubelet probes
+  # bypass CNP evaluation.
+  name: forgejo-oidc-discovery-cnp
+  namespace: forgejo
+spec:
+  description: "Ingress to the in-cluster OIDC discovery document, from Forgejo pods only."
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: "authelia-oidc-discovery"
+  ingress:
+    # The only client: the Forgejo pod whose init container runs
+    # `gitea admin auth add-oauth --auto-discover-url`. Name + namespace pin
+    # (Tier 0) — a bare fromEndpoints resolves against this policy's own
+    # namespace and would silently admit anything named `forgejo` elsewhere.
+    - fromEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: "forgejo"
+            k8s:io.kubernetes.pod.namespace: "forgejo"
+      toPorts:
+        - ports:
+            - port: "8080"
               protocol: TCP

@@ -430,29 +430,65 @@ spec:
           REQUEST_ID_HEADERS: "X-Request-ID,X-Correlation-ID"
         "log.console":
           COLORIZE: "false"
-      #NOTE: `gitea.oauth` is DELIBERATELY absent. PR #430 wired it and took the
-      #forge down: the chart runs `gitea admin auth add-oauth` from the
-      #configure-gitea init container, and two things in that invocation are wrong
-      #for Forgejo 17.0.1-rootless (both measured in a throwaway container):
+      # -- Native OIDC login (Authelia) --
+      # Re-lands the login that #430 and #442 rolled back, with the discovery fetch
+      # removed from the Gateway VIP path (odd/tasks/forgejo-oidc-discovery.md
+      # S1 + S3). Two facts about the CLI stay load-bearing, both measured against
+      # code.forgejo.org/forgejo/forgejo:17.0.1-rootless in a throwaway container:
       #
-      #  1. `provider` must be `openidConnect` (lowercase `d`), not `openIdConnect`.
-      #     The wrong case does not say "unknown provider": it surfaces as
+      #  1. `provider` MUST be `openidConnect` (lowercase `d`). `openIdConnect` does
+      #     not say "unknown provider": the init script dies with
       #     `Command error: auth source is not activated`, which reads like a
-      #     permissions problem and sends you hunting in the wrong place.
-      #  2. For `openIdConnect` the CLI ignores `--use-custom-urls` and still demands
-      #     `--auto-discover-url` (`Command error: invalid Auto Discovery URL`), so the
-      #     pod must fetch https://auth.athanor.local/.well-known/openid-configuration
-      #     server-side: that needs `athanor.local` DNS, the internal CA in the image's
-      #     trust store and an egress lane. None of that exists for this workload yet.
+      #     permissions problem and sends the reader hunting in the wrong place.
+      #  2. For OpenID Connect the CLI IGNORES `--use-custom-urls` and requires
+      #     `--auto-discover-url`, so only `autoDiscoverUrl` is set here and the pod
+      #     performs that fetch itself.
       #
-      # The rollback is the whole block, not a value: with `oauth` empty the init
-      # script only prints "no oauth configuration... skipping." and the pod boots.
-      # Follow-up lane: wire it back with autoDiscoverUrl plus DNS/CA/egress, and
-      # prove it in the k3d loop — the render-only proof of PR #430 could not catch a
-      # runtime CLI rejection, which is exactly what took the forge down.
-      # The `forgejo-cookie` ExternalSecret and its contract payload stay in place:
-      # the credential is the one that follow-up will consume, and removing the
-      # payload needs a contract deletion the broker does not perform.
+      # S1 — no public hostname and no VIP in that fetch. It targets
+      # `authelia-oidc-discovery`, a Deployment in THIS namespace serving a derived
+      # snapshot of the real document (base/discovery/configmap.yaml) over plain
+      # HTTP on :8080, over pod -> ClusterIP (measured 200 in this cluster, unlike
+      # pod -> VIP, which is why #442 died with `dial tcp 192.168.100.241:443: i/o
+      # timeout`). Egress is one `toServices` lane in networking/cnp.yaml; the far
+      # end is `forgejo-oidc-discovery-cnp` in the same file. No internal CA is
+      # mounted on purpose: every endpoint this block reaches from the pod speaks
+      # plain HTTP in-cluster, so the trust-store plumbing of #442 is not needed.
+      # The browser leg does not change: the served document keeps
+      # `issuer: https://auth.athanor.local` and an https `authorization_endpoint`,
+      # so the registered redirect URI
+      # (/user/oauth2/Authelia/callback) stays valid.
+      #
+      # PENDING (S2, runtime — the #430/#442 lesson is that a render proves
+      # nothing): go-oidc compares the document's `issuer` against the discovery URL
+      # it was handed. This block hands it an in-cluster URL while the document says
+      # https://auth.athanor.local, and if equality is enforced the init container
+      # fails with `oidc: issuer did not match the issuer returned by provider`.
+      # Prove the CLI accepts it from a pod carrying `app.kubernetes.io/name=forgejo`
+      # BEFORE these values go live: this workload is `Recreate`, so a rejected init
+      # container is an outage, not a degraded state. If it rejects, fall back to
+      # ODD option B (hostAliases pinning the issuer name to the Authelia ClusterIP
+      # plus the real HTTPS document) instead of retrying the same block.
+      #
+      # ROLLBACK: the whole block, not a value. With `oauth` empty the init script
+      # only prints "no oauth configuration... skipping." and the pod boots — the
+      # state this file is in on main today. Test it before wiring the login; never
+      # discover the rollback hot (S4).
+      #
+      # No secret material here on purpose: `existingSecret: forgejo-cookie`
+      # (ExternalSecret in this namespace, keys `key` and `secret`) makes the chart
+      # emit --secret ${GITEA_OAUTH_SECRET_0} and reference the Secret by name, so
+      # the value never transits a manifest. `key` is the OAuth CLIENT ID, not a
+      # credential — it is the same public string Authelia's client registration
+      # carries.
+      oauth:
+        - name: "Authelia"
+          provider: "openidConnect"
+          key: "forgejo"
+          existingSecret: "forgejo-cookie"
+          # In-cluster Service FQDN only. Coupling: the Service name is pinned by
+          # global.fullnameOverride in base/discovery/helm-release.yaml and the CNP
+          # `toServices` names it too — renaming it breaks all three silently.
+          autoDiscoverUrl: "http://authelia-oidc-discovery.forgejo.svc.cluster.local:8080/.well-known/openid-configuration"
 
       # -- Logging (greptimedb) --
       ## @param gitea.ssh.logLevel Configure OpenSSH's log level. Only available for root-based Forgejo image.

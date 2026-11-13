@@ -1,0 +1,158 @@
+# Static OIDC discovery document server for Forgejo (odd/tasks/
+# forgejo-oidc-discovery.md, T2/S1 + S3). Chart: the shared bjw-s app-template
+# OCI (mold: apps/headplane/base/helm-release.yaml — app-template 5.3.0, same
+# chartRef, same extraSelectorLabels mechanism). Chartless-app path per ADR-113:
+# this is one file served over HTTP, so there is nothing to build and no image
+# to publish.
+#
+# WHY A SECOND POD INSTEAD OF POINTING FORGEJO AT AUTHELIA
+# Authelia's own /.well-known/openid-configuration returns 400 to a plain-HTTP
+# in-cluster call: it validates the request scheme against the https issuer
+# (measured 2026-11-13, ODD L5). Serving the derived document here keeps the
+# Forgejo-side fetch inside the cluster (no Gateway VIP, no athanor.local DNS,
+# no internal CA) while leaving `issuer` — and therefore the browser leg and the
+# registered redirect URI — untouched. The document itself, its provenance and
+# the three repointed endpoints are documented in ./configmap.yaml; the go-oidc
+# issuer-equality risk that gates the rollout is recorded there too.
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: authelia-oidc-discovery
+  namespace: forgejo
+spec:
+  targetNamespace: forgejo
+  interval: 30m
+  chartRef:
+    kind: OCIRepository
+    name: app-template
+    namespace: flux-system
+
+  # CRD policy: crds keys deliberately omitted — app-template ships no crds/
+  # directory (templates/ is templates/common.yaml). Class 3 (verified-absent)
+  # per ADR-066, same as every sibling app-template release.
+  #
+  # Observability: deliberately NONE. The process serves one static JSON file and
+  # exposes no metrics endpoint, so a VMServiceScrape here would only produce
+  # noisy targets; ADR-063 lanes are declared per workload, and the namespace's
+  # `athanor.io/metrics-scrape: "true"` label is a namespace contract, not a
+  # per-Service obligation. Health is observed where it matters: the kubelet
+  # probes below, and the Forgejo login itself (S2).
+
+  values:
+    global:
+      # Pin resource naming (Service/Deployment/SA) to the semantic app name.
+      # The Service name is load-bearing: the CNP egress lane is a `toServices`
+      # on `authelia-oidc-discovery` in this namespace, and Forgejo's
+      # autoDiscoverUrl is that same Service FQDN. Rename this and both break
+      # silently.
+      nameOverride: "authelia-oidc-discovery"
+      fullnameOverride: "authelia-oidc-discovery"
+
+    controllers:
+      authelia-oidc-discovery:
+        type: deployment
+        replicas: 1
+        strategy: RollingUpdate
+        # ADR-085 mechanism A (chart >= 5.3.0): without this the pods carry the
+        # release-derived `app.kubernetes.io/name: forgejo-authelia-oidc-discovery`
+        # and the CNP endpointSelector below matches NOTHING — the failure is
+        # silent (no policy realized, traffic dropped by the cluster-wide
+        # default-deny instead of allowed).
+        extraSelectorLabels:
+          app.kubernetes.io/name: "authelia-oidc-discovery"
+        annotations:
+          # A ConfigMap edit must roll this pod, or the served document keeps
+          # the old bytes until someone touches the Deployment by hand.
+          reloader.stakater.com/auto: "true"
+        containers:
+          app:
+            image:
+              # Reuses the python:3.13-alpine digest already pinned for
+              # ddns-updater, qbittorrent, slskd and the CI sampler — no new
+              # image to vet (ADR-015). app-template 5.3.0's values schema has
+              # no `image.digest` key (additionalProperties: false; same bound
+              # recorded on headplane), so the digest rides in the tag.
+              repository: docker.io/library/python
+              tag: "3.13-alpine@sha256:bf12ecc0bea3f171d55145dd02c78b5eeb09f30ee2ac9cc2b4c9e4e8f5e30741"
+            # stdlib only: no package install, no shell, no egress. Serves the
+            # mounted document directory as static files, so the request path
+            # /.well-known/openid-configuration maps 1:1 to the ConfigMap key.
+            command:
+              - python3
+              - -m
+              - http.server
+            args:
+              - "8080"
+              - --bind
+              - "0.0.0.0"
+              - --directory
+              - /srv
+            env:
+              # readOnlyRootFilesystem below: keep the interpreter from trying
+              # to write __pycache__ next to the stdlib.
+              - name: PYTHONDONTWRITEBYTECODE
+                value: "1"
+            probes:
+              # The document IS the health signal: if it stops being served the
+              # Forgejo init container would fail, so readiness must be the real
+              # path, not a synthetic one. Kubelet probes bypass CNP evaluation,
+              # so no probe lane is needed in the CNP.
+              liveness:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /.well-known/openid-configuration
+                    port: 8080
+                  initialDelaySeconds: 5
+                  periodSeconds: 20
+              readiness:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /.well-known/openid-configuration
+                    port: 8080
+                  initialDelaySeconds: 2
+                  periodSeconds: 10
+            resources:
+              requests:
+                cpu: 10m
+                memory: 16Mi
+              limits:
+                memory: 64Mi
+            securityContext:
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities:
+                drop:
+                  - ALL
+
+    defaultPodOptions:
+      securityContext:
+        # Namespace enforces PSS `restricted`; :8080 is unprivileged, so no
+        # reason to run as root. The ConfigMap mount is world-readable.
+        runAsNonRoot: true
+        runAsUser: 65534
+        runAsGroup: 65534
+        seccompProfile:
+          type: RuntimeDefault
+
+    service:
+      app:
+        controller: authelia-oidc-discovery
+        ports:
+          http:
+            port: 8080
+
+    persistence:
+      discovery:
+        type: configMap
+        name: authelia-oidc-discovery
+        globalMounts:
+          # File mount (subPath), not a directory mount: the served path is the
+          # exact OIDC well-known path and nothing else in the pod's root
+          # filesystem should be writable or visible from here.
+          - path: /srv/.well-known/openid-configuration
+            subPath: openid-configuration
+            readOnly: true

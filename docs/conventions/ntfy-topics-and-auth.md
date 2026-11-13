@@ -42,7 +42,13 @@ anonymous window and none is hardcoded.
 | `flux-producer` | user | `wo` on `athanor-flux` |
 | `vma-producer` | user | `wo` on `athanor-critical`, `athanor-system`, `athanor-services` |
 | `phone` | user | `ro` on all four topics |
+| `agent-reader` | user | `ro` on all four topics (attended agent sessions, report-only) |
 | anonymous | — | no permissions |
+
+The command lane's pair — `phone-cmd` (`wo`) and `zeroclaw-sub` (`ro`) on
+`athanor-commands` — is an alert-free lane documented in the command-intake
+table of `docs/guides/observability-stack.md`; it is not a routing actor and is
+deliberately absent from this table.
 
 Provisioning is **declarative**: users, ACLs and the **producer** tokens
 arrive through the upstream `NTFY_AUTH_USERS` / `NTFY_AUTH_ACCESS` /
@@ -50,7 +56,11 @@ arrive through the upstream `NTFY_AUTH_USERS` / `NTFY_AUTH_ACCESS` /
 `ntfy-server-auth` Secret (`helm-release.yaml:104-119`). The sync reconciles
 only the entries it provisioned: removing one from the config deletes it on the
 next restart, while a CLI-issued token (the `phone` one, §3) is not provisioned
-and is left untouched. `server.yaml` ships as the plaintext `ntfy-config`
+and is left untouched. Upstream "upgrades" a CLI-created user to *provisioned*
+the moment it appears in the config (<https://docs.ntfy.sh/config/>), so
+`agent-reader` — created with `ntfy user add`, then declared here — is removed
+by deleting its config entry, never by `ntfy user remove`, which the next
+restart would simply undo. `server.yaml` ships as the plaintext `ntfy-config`
 ConfigMap and carries **zero** secret material.
 
 ### The standard

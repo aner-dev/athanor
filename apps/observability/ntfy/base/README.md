@@ -223,7 +223,10 @@ plane, never to the in-cluster sink.
 | ntfy.sh watcher topic | external | workstation cron watchers | runtime config (`aner`) |
 
 Subscriber: `phone` (`ro` on the four alert topics) + `zeroclaw-sub` (`ro`
-on `athanor-commands`, host-side). Admin `aner` is CLI-only.
+on `athanor-commands`, host-side). `agent-reader` is the attended agent lane:
+`ro` on the four alert topics, token in the host-plane record
+`secret/data/host/agent/ntfy-reader`, never shared with `phone` (recipe:
+`docs/guides/agent-ntfy-reader.md`). Admin `aner` is CLI-only.
 
 Routing table source of truth: `docs/guides/observability-stack.md` (not
 redesigned here). Receiver definitions: `alerts-manager-ntfy.yaml:29-56`.

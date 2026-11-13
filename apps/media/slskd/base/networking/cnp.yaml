@@ -1,0 +1,73 @@
+apiVersion: "cilium.io/v2"
+kind: CiliumNetworkPolicy
+metadata:
+  name: slskd-cnp
+  namespace: media
+spec:
+  description: "slskd (S2/S4 + T1): ingress on 5030 from the internal gateway and from the media family (soularr, future automation). EGRESS: none beyond the cluster-wide DNS baseline — the Soulseek world lane is deliberately absent in this slice (see the T1 decision at the bottom of this file)."
+  # Identity via global.nameOverride (ADR-085 B) + base kustomization labels:
+  # app.kubernetes.io/name=slskd is carried by the pods and by nothing else in
+  # this namespace, so this selector cannot widen.
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: "slskd"
+  ingress:
+    # 1. The internal gateway is the only HTTP caller from outside the family.
+    #    Gateway-originated traffic arrives with the reserved `ingress`
+    #    identity (Hubble-proven: SYN from identity 8; same note in qui's,
+    #    grafana's and navidrome's CNP) — NOT with the Envoy pod labels:
+    #    cilium-envoy runs hostNetwork (no endpoint identity), so
+    #    `fromEndpoints: {cilium-envoy}` never matches and Envoy gets
+    #    POLICY_DENIED.
+    - fromEntities:
+        - ingress
+      toPorts:
+        - ports:
+            - port: "5030"
+              protocol: TCP
+    # 2. Family lane (S3): soularr lives in `media` too and drives slskd's API
+    #    with X-API-Key. Namespace-scoped, so it cannot reach outside the
+    #    family perimeter; the matching allowance on the soularr side is its
+    #    own egress lane (apps/media/soularr/base/networking/cnp.yaml).
+    #    Kubelet probes bypass CNP evaluation entirely, so no probe lane.
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: "media"
+      toPorts:
+        - ports:
+            - port: "5030"
+              protocol: TCP
+  # NO WORLD LANE, in either direction. This is the T1 decision, and it is a
+  # decision rather than an omission:
+  #
+  #   * Downstream (egress): slskd.soulseek.listen_port is frozen at 50300 and
+  #     flags.no-connect is set, so this pod never dials the Soulseek server
+  #     (default vps.slsknet.org:2271) and never opens a peer connection.
+  #     Nothing in the idle release needs an off-cluster destination, so a
+  #     `toEntities: world` lane here would be a door opened for traffic that
+  #     cannot be justified yet.
+  #   * Upstream (ingress): world:50300/TCP is what peers dial to fetch from
+  #     us. It stays closed — an open port advertises an address we are not
+  #     willing to expose without the tunnel.
+  #
+  # WHY NOT "just pin the ports" (the qBittorrent precedent): qBittorrent holds
+  # its world lane for a FINITE, pinnable set (443 for trackers, 51820/1637 for
+  # the VPN plane). Soulseek peer transfers are the opposite shape — the client
+  # connects to arbitrary peer IPs on the arbitrary ports those peers listen
+  # on, so the only faithful egress rule is all-ports to world, which is
+  # exactly the un-reviewable rule this repo refuses to write.
+  #
+  # THE SANCTIONED PURCHASE-TIME SHAPE (recorded, not implemented): slskd runs
+  # in the VPN pod's network namespace — the qbittorrent/gluetun mold
+  # (apps/media/qbittorrent) — so off-cluster traffic leaves with the TUNNEL's
+  # identity and the world lane belongs to the tunnel policy, never to this
+  # pod; slskd's native gluetun integration (`integrations.vpn`) then reads the
+  # forwarded listen port from the control server instead of hard-coding one.
+  # The rejected alternative is direct world egress + world:50300 ingress on
+  # this pod, which exposes the home IP and buys nothing the tunnel does not do
+  # better. Removing `flags.no-connect` without that shape is the one thing
+  # this policy is written to prevent.
+  #
+  # DNS is inherited from the cluster-wide baseline (ccnp-coredns, ADR-081
+  # corollary 5) — never duplicated per workload, which is why there is no
+  # `egress:` key at all rather than an empty one.

@@ -39,14 +39,15 @@ users:
 ```
 
 (displayname/email ajustables; reemplazo total: el username desconocido de T9b desaparece, era inutilizable.)
-3. En UN shell (el token muere con el shell): `eval "$(mise run bao:auth)"` (pop-up KeePassXC) y exportar el valor:
+3. LECCIÓN 2026-11-13 (incidente real, recuperado): `bao kv put` directo NO es aditivo — un put con una sola property BORRA las demás del record (pasó: v4 dejó solo `users_database_yml`, audit cantó 5 `live-missing-property`). Converge sí es aditivo, pero `human-ceremony` muere en converge por diseño. El flujo correcto para human-ceremony es: leer las properties vivas al shell, re-escribir el record COMPLETO (viejas + nueva) en un solo put, verificar, y recién entonces shred. Nunca un put parcial.
+4. En UN shell (el token muere con el shell): `eval "$(mise run bao:auth)"` (pop-up KeePassXC) y exportar el valor:
 
 ```zsh
 AUTHELIA_USERS_DB="$(cat /tmp/authelia-users.yml)"
 ```
 
 (OJO zsh: nada de `read -p`; sustitución directa, sin prompts. Si converge espera otro nombre de variable, `mise run bao:converge --help` lo dice — usá ese y avisame para corregir el doc.)
-4. Aplicar valor + converger (misma shell del paso 3):
+5. Aplicar valor + converger (misma shell del paso 4). Si el put es parcial, ROTO (ver lección arriba) — el record se reescribe entero con las 6 properties (5 vivas leídas al shell + `users_database_yml` nuevo):
 
 ```zsh
 mise run bao:converge --rotate-external --rotate k8s/authelia/authelia.users_database_yml
@@ -54,7 +55,7 @@ mise run bao:audit --live
 ```
 
 (Property `users_database_yml` tomada del ExternalSecret; si converge rehúsa o la llama de otra forma, pegame el error SIN valores y lo ajusto contra `secrets/contract.yaml`, que vos sí podés leer.)
-5. `shred -u /tmp/authelia-users.yml` + limpiar scrollback. Verificación del agente: timestamp de sync del ES + vos probás el login real (T5 adelantado para Fase 1).
+6. `shred -u /tmp/authelia-users.yml` + limpiar scrollback. Verificación del agente: timestamp de sync del ES + vos probás el login real (T5 adelantado para Fase 1).
 
 ## Log
 

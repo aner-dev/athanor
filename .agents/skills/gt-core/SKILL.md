@@ -37,7 +37,10 @@ create/edit/close/merge). Never run `gt auth token` — it PRINTS the token.
   runs `scripts/gt-forgejo.sh` (Execution Steps §10) and injects
   `--host/--user/-R` for you.
 - **The Forgejo account is `forgejo_admin` on `https://forgejo.athanor.local`.**
-  `gt auth status` shows `forgejo_admin ... keyring` (verified 2026-10-30).
+  An agent confirms it with `mise run gt:doctor` — instance, account and
+  credential source, names only, no keyring read. The stored login is
+  `forgejo_admin ... keyring` (verified 2026-10-30); `gt auth status` is the
+  human command that shows it, at the pop-up cost named in the rule above.
   Repo scoping: `-R OWNER/REPO`, `GITEA_CLI_REPO`, `git config gt.repository`,
   or a git remote (`--remote forgejo` for feature work; `forgejo` is canonical,
   `github`/`github-backup`/`origin` are mirrors).
@@ -107,7 +110,7 @@ create/edit/close/merge). Never run `gt auth token` — it PRINTS the token.
 
 | Need | Decision | Command |
 |---|---|---|
-| Which instance/account am I using? | Stored accounts, no values | `gt auth status` (`--verify` checks against the instance) |
+| Which instance/account am I using? | Names only; never opens a pop-up | `mise run gt:doctor` (agent) / `gt auth status` (human — resolves each stored credential, one keyring read per account) |
 | Need Forgejo from this machine | agent: `mise run gt:agent -- <gt args>` (wrapper runs inside it); human shell: `scripts/gt-forgejo.sh <same args as gt>` | See Execution Steps §10 |
 | Env-only session (no persisted login) | `GITEA_TOKEN` + `GITEA_CLI_HOST` | `GITEA_TOKEN=... GITEA_CLI_HOST=https://forgejo.athanor.local gt issue list` |
 | Need a Forgejo credential with no KeePassXC pop-up | OpenBao → `GITEA_TOKEN`, instance + account pinned | `mise run gt:agent -- issue list --limit 1` |
@@ -123,9 +126,13 @@ create/edit/close/merge). Never run `gt auth token` — it PRINTS the token.
 
 ## Execution Steps
 
-1. **Verify auth.** `gt auth status` — expect `forgejo_admin` on
-   `https://forgejo.athanor.local` with keyring credential. `--verify` checks
-   each credential against its instance.
+1. **Verify auth — agent path: `mise run gt:doctor`.** It prints the pinned
+   instance/account, the credential source (`GITEA_TOKEN` from OpenBao, or the
+   keyring the human logged into) and the OpenBao record's property names; it
+   reads no credential, so it opens no pop-up. `gt auth status [--verify]` is
+   the human's deeper check and is deliberately NOT an agent step: it resolves
+   every stored credential, i.e. one keyring read (KeePassXC pop-up) per
+   account, on every invocation.
 2. **List with paging and format.** Every list takes `--page`/`--limit`
    (1..1000, default 30) and `--json fields`/`--jq expr` (TSV default):
    `gt issue list --limit 5 --json number,title`,
@@ -133,10 +140,12 @@ create/edit/close/merge). Never run `gt auth token` — it PRINTS the token.
 3. **Scope explicitly.** `--host <URL>` selects the instance;
    `--user <name>` the account; `-R <owner>/<repo>` pins the repository slug;
    `--remote <name>` discovers the repo from a git remote (use `forgejo`).
-4. **Manage logins.** `gt auth login`: interactive, or `--host <url>
-   --with-token < token.txt`, `--oauth`, `--credential-store {keyring|file}`.
-   Companion: `logout`, `switch`, `refresh`, `setup-git`, `status`, `token`
-   (NEVER run `token` — it prints the secret).
+4. **Manage logins (human act).** `gt auth login`: interactive, or `--host
+   <url> --with-token < token.txt`, `--oauth`,
+   `--credential-store {keyring|file}`. Companion: `logout`, `switch`,
+   `refresh`, `setup-git`, `status`, `token` — `token` PRINTS the secret
+   (never run it, never wrap it) and `status` enumerates stored accounts by
+   resolving each credential (never an agent step: `mise run gt:doctor`).
 5. **Fall through to `gt api`.** Authenticated requests under `/api/v1`;
    `{owner}`/`{repo}`/`{branch}` expand from repo context. Method is GET, or
    POST when fields/`--input` supply a body; `-X` selects another. `-f/--raw-field`
@@ -251,6 +260,8 @@ the exact command run (tokens redacted); list output in the requested format.
   `mise run gt:doctor`).
 - `docs/conventions/host-credential-standard.md` — the one-pop-up rule, the
   per-CLI routes, the forbidden list (normative; this skill never restates it).
-- `scripts/gt-forgejo.sh doctor` — read-only health + auth diagnostics.
+- `scripts/gt-forgejo.sh doctor` — read-only health + credential-source
+  diagnostics (health, `GITEA_TOKEN`/`BAO_TOKEN` presence, `gt doctor`); it
+  never runs `gt auth status`, so no keyring read and no pop-up.
 - `docs/conventions/forgejo-pr-body.md` — PR body enforcement (consumer).
 - `docs/conventions/branch-worktree-naming.md` — branch vocabulary (consumer).

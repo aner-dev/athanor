@@ -111,7 +111,7 @@ assert_path() {
     || die 2 "--path '${path}' contains '..' — refusing"
   # Host plane only (D6): this wrapper never touches a k8s/ payload path.
   [[ "${path}" != */data/k8s/* ]] \
-    || die 2 "--path '${path}' is a cluster payload (k8s/*, ADR-088): those are converged from secrets/contract.yaml by 'mise run bao:converge', never hand-seeded here (ADR-111 D6)"
+    || die 2 "--path '${path}' is a cluster payload (k8s/*, ADR-088): those are converged from contracts/contract.yaml by 'mise run bao:converge', never hand-seeded here (ADR-111 D6)"
 }
 
 assert_props() {

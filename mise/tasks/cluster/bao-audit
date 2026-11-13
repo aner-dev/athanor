@@ -6,7 +6,7 @@
 
 set -euo pipefail
 
-CONTRACT="secrets/contract.yaml"
+CONTRACT="contracts/contract.yaml"
 ALLOWLIST=""
 MANIFESTS=()
 ROOT=""
@@ -16,7 +16,7 @@ usage() {
   cat <<'EOF'
 usage: bao-audit [--contract FILE] [--allowlist FILE] [--manifests FILE]... [--root DIR] [--live]
 
-  --contract FILE    payload contract (default: secrets/contract.yaml)
+  --contract FILE    payload contract (default: contracts/contract.yaml)
   --allowlist FILE   contract allowlist (default: contract-allowlist.yaml next to the contract)
   --manifests FILE   rendered or raw YAML to inspect (repeatable)
   --root DIR         scan a tree for ExternalSecret and SecretStore manifests
@@ -62,8 +62,8 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
-# The allowlist lives next to the contract: `secrets/contract.yaml` pairs with
-# `secrets/contract-allowlist.yaml`.
+# The allowlist lives next to the contract: `contracts/contract.yaml` pairs with
+# `contracts/contract-allowlist.yaml`.
 if [[ -z "${ALLOWLIST}" ]]; then
   ALLOWLIST="$(dirname "${CONTRACT}")/contract-allowlist.yaml"
 fi

@@ -41,7 +41,7 @@ export LC_ALL=C
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 APPLY="${ROOT}/scripts/contract-apply.sh"
-CONTRACT="secrets/contract.yaml"
+CONTRACT="contracts/contract.yaml"
 PROPOSAL=""
 CEREMONY_MAP=""
 DRY_RUN=0
@@ -57,7 +57,7 @@ usage: contract-ceremony.sh --proposal FILE [--contract FILE] [--ceremony-map FI
                             [--dry-run | --approved-diff --proposal-sha256 HEX]
 
   --proposal FILE        proposal YAML: one contract payload entry (shape only)
-  --contract FILE        payload contract (default: secrets/contract.yaml)
+  --contract FILE        payload contract (default: contracts/contract.yaml)
   --ceremony-map FILE    ceremony staging, one `KEY:/tmp/path` per line; blank
                          lines and `#` comments are ignored. KEY is
                          <contract path>.<property> and must be declared
@@ -167,7 +167,7 @@ done
 [[ -n "${PROPOSAL}" ]] || usage_die "--proposal is required"
 
 # A path given relative to the caller's cwd wins; otherwise it resolves against
-# the repo root, so `--contract secrets/contract.yaml` works from anywhere.
+# the repo root, so `--contract contracts/contract.yaml` works from anywhere.
 resolve_path() {
   local given="$1"
   if [[ "${given}" == /* ]]; then

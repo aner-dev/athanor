@@ -1,4 +1,4 @@
-# ADR-123: Agent Credential Session Cache — One Pop-up per 6h Window
+# ADR-124: Agent Credential Session Cache — One Pop-up per 6h Window
 
 - **Status:** Proposed
 - **Date:** 2026-11-13

@@ -199,9 +199,8 @@ Eso corrige tres cosas de lo que escribí más arriba:
   `127.0.0.1:18035` no emite veredicto sobre la dirección del ClusterIP. Eso explica el "ni drop ni
   veredicto" que reporté: no significaba que la política estuviera bien, significaba que estaba
   mirando un flujo que no aparece ahí.
-- Lo que sí matchea es una **lane de dirección**. Forma propuesta por ese lane para DNS (mismo
-  mecanismo, otro destino) — propuesta, no vigente: vive en su PR #461, todavía abierto, así que la CCNP
-  viva al momento de escribir sigue teniendo sólo la lane de identidad:
+- Lo que sí matchea es una **lane de dirección**. Forma **vigente desde el merge `c5df5f20`** (PR #461)
+  para DNS — mismo mecanismo, otro destino:
 
 ```yaml
     - toCIDRSet:
@@ -229,7 +228,29 @@ Orden correcto para diagnosticar esto: `cilium-dbg monitor --type drop` y `--typ
 el **source port**, más `ip route get <dst>`. Regla que me costó tres intentos: **no autorizar política
 contra un flujo que no ves en un veredicto** — primero hay que encontrar dónde se ve.
 
-Atribución: mediciones y forma de la lane del lane `chore/k3d-dns-parity` — PR #461, commit `81ff3049`,
+### Cómo se verifica que la lane entró (y cómo NO)
+
+El par que vale como evidencia es un guard en RED antes y GREEN después, sobre los mismos datos: el
+check fallaba con `exit=1` («lost the address lane») contra el `main` previo y pasó sin tocarlo cuando
+entró `c5df5f20`. Eso prueba que el merge aplicó lo que se creía aplicado; un «ya lo mergeé» no prueba
+nada, y ese día dos veces no coincidió con el estado real.
+
+Medición post-merge, read-only:
+
+- `cilium-dbg bpf policy get <endpoint de un workload>`: filas `cidr:10.43.0.0/16` en `53/TCP` y
+  `53/UDP`, la lane de identidad intacta, y **ninguna fila con puerto 9153** — la superficie quedó
+  acotada a `:53`.
+- `cilium-dbg bpf policy get <endpoint de CoreDNS>`: `cidr:10.43.0.1/32` en `443` y `6443`, más `host`
+  y `remote-node` intactas.
+- 30 s de `policy-verdict`: 1005 flujos DNS, **0 denies de `:53`** y **0 destinos en `10.43.x`** — la
+  lane entró **cargada y sin estrenar**, porque producción sigue traduciendo el ClusterIP antes del
+  chequeo.
+
+**El método que no sirve**: probar «esto sigue cerrado» con un `wget` desde un pod vivo. Da timeout sin
+veredicto y sin drop — la misma huella que me hizo perseguir un fantasma. La evidencia válida es el mapa
+del endpoint (`cilium-dbg bpf policy get`): la lista de lo *permitido*, no una inferencia por timeout.
+
+Atribución: mediciones y forma de la lane del lane `chore/k3d-dns-parity` — PR #461, **merge commit `c5df5f20`** (rama `81ff3049`),
 su TIL `docs/til/2026-11-13-clusterip-evaluated-as-world.md` y la tabla de las cuatro formas
 (`toEndpoints` / `toServices` / `toCIDRSet /16` / `/32`) en `odd/tasks/ccnp-dns-clusterip-lane.md` (L5).
 La corrección de `toServices` también es suya; este TIL la citaba mal.

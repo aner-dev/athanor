@@ -8,7 +8,7 @@ rollout de Forgejo (su init crea el provider OIDC contra `auth.athanor.local`)
 y dejó el canario de observabilidad FQDN en rojo estructural
 (`odd/tasks/fqdn-egress-observability.md` L19-L20).
 
-Status: Active — **causa raíz todavía abierta**, con dos hipótesis refutadas y una viva. Date: 2026-11-13 (last Status Date).
+Status: Active — **mecanismo medido y fix propuesto** (PR que toca valores de Cilium: requiere ventana humana). Date: 2026-11-13 (last Status Date).
 
 Branch TBD (`wt switch -c <type>/<slug> --base forgejo/main`). Delivery:
 `ask-on-risk`. Test runner: ninguno unitario — diagnóstico de datapath
@@ -60,7 +60,7 @@ mark clobber), no en la de "política mal escrita".
 
 ## Tasks
 
-- T1 [ ] S1 — Leer `.agents/skills/cilium-datapath-debug/SKILL.md` y correr la escalera sobre el cuelgue del VIP (empezando por el lado Envoy: listener/filter chains y el upstream del route). Route: live read-only.
+- T1 [x] S1 — Leer `.agents/skills/cilium-datapath-debug/SKILL.md` y correr la escalera sobre el cuelgue del VIP. Route: live read-only. Evidencia en L6/L7: el paquete muere antes de Envoy.
 - T2 [ ] S3 — Enumerar consumidores in-cluster de `*.athanor.local` y clasificarlos con medición. Route: inline.
 - T3 [ ] S1-S2 — Veredicto (defecto vs límite documentado) con la evidencia de T1. Route: inline + decisión humana.
 - T4 [ ] S2 — Entregable según veredicto: propuesta de Gateway/Envoy (A) o convención + lista (B). Route: docs/PR.
@@ -81,3 +81,5 @@ mark clobber), no en la de "política mal escrita".
 - L4 (decision, 2026-11-13): ODD propio porque el arreglo puede tocar Gateway/Envoy en prod y el caso de login de Forgejo merece su propio PR con gate humano.
 - L5 (correction, 2026-11-13): dos hipótesis mías murieron con medición antes de proponer arreglo: "la LAN es inalcanzable" (falso: el IP del nodo da SYN-ACK) y "falta la entidad `ingress`" (falso: con `world`+`ingress` admitidos el VIP sigue colgando). La que sobrevive es "el redirect al Envoy local no completa", y el carácter **intermitente** (Forgejo pasó, mis probes no) la alinea con la clase de incidente de datapath que la skill ya documenta. Regla de método que costó tres iteraciones: un probe cuyo resultado se lee por exit code sin capturar status convierte cualquier fallo en "timeout" y me hizo afirmar dos cosas falsas; desde acá se mide siempre con status + tiempo explícitos.
 - L6 (note, 2026-11-13): el probe de `ingress` se hizo con una CNP temporal `probe-ingress-entity-test` en `victoriametrics` (aditiva, no puede quitar lanes) y se borró en el mismo minuto; verificado que el namespace quedó con sus tres CNP originales.
+- L6 (evidence, 2026-11-13): rung de Envoy ejecutado sin mutar el pod de plataforma. `kubectl debug` sí corrió (exitCode 0, logs en `-c debugger-4bwqv`) y confirmó admin en **9901** (200), 9902 cerrado. Un pod **hostNetwork** efímero (creado en `kube-system`, borrado al terminar) leyó las stats: `cluster.kube-system/cilium-gateway-internal-gateway/forgejo_forgejo-forgejo-http_3000.upstream_cx_connect_fail: 84` y `...upstream_cx_none_healthy: 4`. **Durante una probe desde un pod que dio timeout a 8 s esos contadores no se movieron (84→84)**, y en la misma ventana el host tardó **11 ms** en dar 200. Conclusión: la request del pod **nunca llega a Envoy**; el upstream del gateway no tiene nada que ver con este cuelgue (los 84 fallos son históricos, de las caídas del forge).
+- L7 (mechanism + fix, 2026-11-13): el live corre con `Socket LB Coverage: **Hostns-only**` (`cilium-dbg status --verbose`), el agente recibe sólo `--config-dir=/tmp/cilium/config-map`, y `cilium-config` **no** tiene claves `socket-lb` ⇒ es el default del chart 1.20.4. Los frontends del gateway son loopback (`192.168.100.241:{80,443} => 127.0.0.1:18035`), así que sin traducción en el pod el SYN se reescribe a `127.0.0.1` **dentro del netns del propio pod** y desaparece: por eso no hay paquetes en `eth0`/`lo`, no hay verdicto y Envoy no ve nada. Contrasta con pod→**ClusterIP**, que sí funciona (path BPF LB). Fix propuesto: `socketLB.hostNamespaceOnly: false` (una línea en los valores de Cilium). **No validable en k3d**: ahí socket-LB no setupea por cgroups (límite documentado en #454). Validación = ventana en vivo con rollback = volver el valor a `true`.

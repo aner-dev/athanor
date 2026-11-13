@@ -35,3 +35,4 @@ Pasos para el humano:
 ## Log
 
 - L1 (2026-11-13): el humano pide rollout total + plan para sesión fresca en `feat/authelia`; reporta `user:authelia | pass:authelia` que no funcionan y sospecha que un agente creó otros. Diagnóstico con logs: `user not found` para input `authelia` (11:40 UTC) — el archivo aplicado en T9b trae otro username; agentes nunca tuvieron plaintext (solo placeholders). Password+hash `--random` pegados en chat → quemados, regenerar ambos.
+- L2 (2026-11-13): humano autoriza activar OIDC (Fase 2): stanza `oidc` con los primeros clients = Grafana + Forgejo (namespaces ya cubiertos por el grant). Hash interactivo requiere TTY: `podman run -it ... generate argon2` (sin `-it` falla con 'must either use an interactive terminal'). Fase 1 (digest nuevo) sigue bloqueando la verificación de todo lo demás.

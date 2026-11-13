@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #MISE description="Converge OpenBao payloads from the contract (additive; names and lengths only)"
 #
-# Shape comes from `secrets/contract.yaml`; material lives only in OpenBao.
+# Shape comes from `contracts/contract.yaml`; material lives only in OpenBao.
 # Missing properties are created. Existing properties are preserved unless
 # explicitly rotated with `--rotate <path>.<property>`.
 #
@@ -9,7 +9,7 @@
 
 set -euo pipefail
 
-CONTRACT="secrets/contract.yaml"
+CONTRACT="contracts/contract.yaml"
 ROTATE=()
 ROTATE_EXTERNAL=0
 declare -A ADOPT_ALIAS=()
@@ -18,7 +18,7 @@ usage() {
   cat <<'EOF'
 usage: bao-converge [--contract FILE] [--rotate PATH.PROPERTY]... [--rotate-external]... [--adopt-alias OLD=NEW]...
 
-  --contract FILE          payload contract (default: secrets/contract.yaml)
+  --contract FILE          payload contract (default: contracts/contract.yaml)
   --rotate PATH.PROPERTY   regenerate a single declared property (repeatable)
   --rotate-external        acknowledge rotating a rotationClass external property.
                            Its material is issued by the PROVIDER: rotate there

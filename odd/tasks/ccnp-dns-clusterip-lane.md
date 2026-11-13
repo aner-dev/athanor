@@ -236,3 +236,10 @@ sólo la global, `dns_rc=2` porque CoreDNS queda sin egress propio).
   de cuatro formas.
 - L14 (evidence, 2026-11-13, suite informacional): `cilium connectivity test --single-node` **no se puede usar en esta configuración y no es una regresión de este cambio**. Con el par de DNS aplicado solo, `endpointSelector: {}` convierte la política en un default-deny DNS-only, así que el setup del suite muere antes de correr un test (`timeout reached waiting for lookup … client → echo-same-node`). Verificado diferencialmente: con el **archivo previo** al cambio (`81ff3049^`) el suite falla exactamente igual. El GATE real del lane (`cilium-dbg preflight validate-cnp`) sí corrió y dio verde.
 - L15 (evidence, 2026-11-13, teardown): cluster `fix-ccnp-dns-clusterip-lane` destruido con `mise run k3d:down` después de escribir esta evidencia; `k3d cluster list` vacío; el stack de pruebas (`cilium-test-*`) se fue con el cluster; socket rootful intacto (del humano).
+- L16 (evidence, 2026-11-13): PR **#461** abierto contra `main` desde
+  `fix/ccnp-dns-dns-egress-lane`. El push a `fix/ccnp-dns-clusterip-lane` era
+  non-fast-forward (se había pusheado stacked, después rebaseó sobre main con #454 ya
+  mergeado); el humano autorizó `--force-with-lease` pero el guard de runtime de la
+  sesión bloqueó el comando destructivo, así que se pusheó la misma historia a una
+  rama nueva sin rewrite. El ref viejo queda apuntando a la versión stacked y su
+  borrado es decisión del humano.

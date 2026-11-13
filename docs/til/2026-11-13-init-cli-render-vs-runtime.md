@@ -1,3 +1,7 @@
+---
+tags: [RSS]
+---
+
 # Un flag que el chart emite no es un flag que el binario acepta
 
 ## Contexto
@@ -59,3 +63,7 @@ Prevención, en orden de costo:
 3. Un mensaje de error que no nombra la causa hay que leerlo como "esta capa no es la
    que falló". En CLIs con identificadores, probá el identificador antes de dudar de
    permisos.
+
+## Operator's words
+
+[ ]

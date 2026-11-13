@@ -6,6 +6,12 @@ each section; incident chains stay together in timeline order with the verdict
 on one line. Engram mirror topic is noted where one exists (recovery path:
 `mem_context` → `mem_search` by topic → `mem_get_observation`).
 
+## Standing references
+
+| Doc | About |
+| --- | ----- |
+| [cilium-issues-index](cilium-issues-index.md) | Every Cilium issue touched: live FQDN state, open upstream with local verdicts, ruled-out one-liners, decoders |
+
 ## Incident chain: gateway Envoy→pod stall (2026-11-02 → 2026-11-04)
 
 Read in timeline order. Verdict: BPF host routing drops the TPROXY reply;

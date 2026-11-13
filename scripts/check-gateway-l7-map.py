@@ -25,7 +25,7 @@ import re
 import subprocess
 import sys
 
-SKIP_FILENAMES = (".sops.yaml", ".teller.yaml", "secrets/contract.yaml")
+SKIP_FILENAMES = (".sops.yaml", ".teller.yaml", "contracts/contract.yaml")
 EXPECTATION_REL = os.path.join("tests", "gateway-l7", "expected-routes.yaml")
 
 

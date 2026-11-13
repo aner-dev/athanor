@@ -9,7 +9,7 @@ it already lives; this page routes.
 Default: **ESO + OpenBao via the payload contract.** SOPS only for the
 alerting path.
 
-1. Declare shape in `secrets/contract.yaml` per the
+1. Declare shape in `contracts/contract.yaml` per the
    [payload contract standard](../conventions/external-secrets-contract.md)
    ([ADR-088](../adr/088-secret-payload-contract.md)).
 2. Converge: `mise run bao:converge` creates the OpenBao entry from that shape.

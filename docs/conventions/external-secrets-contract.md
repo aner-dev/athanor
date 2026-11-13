@@ -2,7 +2,7 @@
 
 **Status:** Accepted (ADR-088)
 **Owner:** Secrets plane (OpenBao + External Secrets Operator)
-**Machine-readable source:** `secrets/contract.yaml`
+**Machine-readable source:** `contracts/contract.yaml`
 **Verification:** `mise run bao:audit` and `bash scripts/validate-secrets-contract.sh`
 
 ## 1. What this standard governs
@@ -24,7 +24,7 @@ Three concerns have three homes:
 
 | Concern | Content | Home |
 | :--- | :--- | :--- |
-| K1 shape | paths, properties, generators, rotation, targets | `secrets/contract.yaml` |
+| K1 shape | paths, properties, generators, rotation, targets | `contracts/contract.yaml` |
 | K2 material | the values | OpenBao only |
 | K3 projection | `ExternalSecret` manifests | git, derived from K1 |
 
@@ -86,7 +86,7 @@ halves of that ownership:
 - a contract payload with no manifest is `missing-manifest`.
 
 Both are **errors**: they make the audit exit non-zero. The only exception is
-`secrets/contract-allowlist.yaml`, a bounded and named list of known gaps:
+`contracts/contract-allowlist.yaml`, a bounded and named list of known gaps:
 
 - one entry per id, **no wildcards**, no namespace or name patterns;
 - `id` is `<namespace>/<target Secret name>`;
@@ -99,8 +99,8 @@ An allowlisted id stays a `WARN`; an id that is **not** on the list is an
 while the gap is real, and removing the entry is part of closing the gap.
 The audit does **not** currently detect an entry whose gap has already closed:
 a stale entry stays silent until someone removes it. The audit reads the file
-that sits next to the contract (`secrets/contract-allowlist.yaml` for
-`secrets/contract.yaml`); `--allowlist FILE` points it elsewhere.
+that sits next to the contract (`contracts/contract-allowlist.yaml` for
+`contracts/contract.yaml`); `--allowlist FILE` points it elsewhere.
 
 ## 4. Path and key form
 

@@ -4,7 +4,7 @@ metadata:
   name: forgejo-server-app-cnp
   namespace: forgejo
 spec:
-  description: "Ingress and egress rules for Forgejo server application."
+  description: "Ingress rules for Forgejo server application."
   endpointSelector:
     matchLabels:
       app.kubernetes.io/name: "forgejo"
@@ -153,50 +153,6 @@ spec:
       toPorts:
         - ports:
             - port: "3000"
-              protocol: TCP
-
-  # Egress. The cluster is already default-deny outbound
-  # (ccnp-global-zero-trust-baseline admits nothing: its egress allow-list is
-  # `reserved:none`), and DNS is inherited from ccnp-global-dns-egress
-  # (ADR-037), so there is deliberately nothing for :53 here. A CNP egress
-  # section is an ALLOW-list: it can only add lanes, never remove one another
-  # policy already grants.
-  egress:
-    # 1. OIDC discovery fetch to Authelia (odd/tasks/forgejo-oidc-discovery
-    #    S1/S3). This is the one call the pod never made under policy: for
-    #    `openidConnect` the CLI ignores `--use-custom-urls` and demands
-    #    `--auto-discover-url`, so the `configure-gitea` init container fetches
-    #    the document ITSELF, from inside this pod (see the `gitea.oauth`
-    #    comment in base/helm-release.yaml).
-    #
-    #    The destination is the Authelia ClusterIP on :9091, NOT
-    #    `auth.athanor.local`: that name resolves to the internal Gateway VIP
-    #    (192.168.100.241) and pod->VIP hangs intermittently
-    #    (odd/tasks/pod-gateway-vip.md). That is how #442 took the forge down —
-    #    `dial tcp 192.168.100.241:443: i/o timeout` from this init container —
-    #    so S1 forbids re-introducing the VIP here.
-    #
-    #    Tier 0 per ADR-086 (the peer HAS an app name) ANDed with the namespace
-    #    pin, which is mandatory twice over: ADR-040 requires it, and a bare
-    #    `toEndpoints` resolves against THIS policy's own namespace, where it
-    #    would match nothing and drop the fetch silently under default-deny.
-    #    Labels traced to the peer's own selectors, not guessed: the endpoint
-    #    selector in apps/authelia/base/networking/cnp.yaml:8-10 and its Service
-    #    port 9091 (apps/authelia/base/helm-release.yaml:86-91).
-    #
-    #    The destination side already permits this call — Authelia's ingress
-    #    rule 2 admits `app.kubernetes.io/name: forgejo` +
-    #    `k8s:io.kubernetes.pod.namespace: forgejo` on :9091
-    #    (apps/authelia/base/networking/cnp.yaml:45-55) — so that CNP is NOT
-    #    touched. Narrow on purpose: no `world`, no `:443`, no `cluster`
-    #    entity; this lane is only as wide as the discovery fetch.
-    - toEndpoints:
-        - matchLabels:
-            app.kubernetes.io/name: "authelia"
-            k8s:io.kubernetes.pod.namespace: "authelia"
-      toPorts:
-        - ports:
-            - port: "9091"
               protocol: TCP
 ---
 apiVersion: "cilium.io/v2"

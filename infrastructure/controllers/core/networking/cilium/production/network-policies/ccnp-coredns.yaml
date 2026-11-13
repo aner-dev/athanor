@@ -22,9 +22,15 @@ spec:
     # and `toServices` both deny (a `toServices` peer compiles to the same
     # `any:k8s-app: kube-dns` selector), while this lane allows (`L3-L4`).
     # Scope is the DNS plane and nothing else: port 53 over the k3s Service range
-    # (`10.43.0.0/16`, a recorded cluster anchor, not a per-Service allocation), and
-    # the only Services exposing :53 are the resolvers themselves (kube-dns,
-    # blocky) — blocky's own ingress already accepts `cluster`.
+    # (`10.43.0.0/16`, a recorded cluster anchor, not a per-Service allocation).
+    # The only Services that expose :53 are the resolvers themselves — kube-dns
+    # (the k3s addon) and blocky, whose own ingress already accepts `cluster`
+    # (`infrastructure/controllers/extended/networking/blocky/base/networking/cnp.yaml:18-27`)
+    # — so this lane grants nothing beyond the plane it names. Five per-workload
+    # `:53` egress lanes still exist under `apps/` (`rg -n 'port: "53"' apps/`:
+    # renovate, victorialogs, grafana, ddns-updater, otel-collector); they are the
+    # DNS-duplication debt recorded in `odd/tasks/cilium-policy-refining.md`, not a
+    # widening of this lane, and they stay redundant until that debt is paid.
     # Rationale and full matrix: docs/til/2026-11-13-clusterip-evaluated-as-world.md
     - toCIDRSet:
         - cidr: 10.43.0.0/16

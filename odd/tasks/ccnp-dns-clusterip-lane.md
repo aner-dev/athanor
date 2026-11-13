@@ -68,13 +68,13 @@ que nadie cambie una línea de YAML.
   literalmente iguales salvo lo que S1 exija. Check: diff del archivo limitado a la
   regla de DNS de `ccnp-global-dns-egress`; CoreDNS sigue resolviendo y sigue
   llegando al apiserver en el lane.
-- **S3** Prohibido resolver esto con literales de red. Sin `toCIDR` /
+- **S3 (SUPERSEDIDA por medición, L5/L7)** Prohibido resolver esto con literales de red. Sin `toCIDR` /
   `toCIDRSet` a `10.43.0.0/16`, sin `world` + puerto 53. Fundamento:
   `.agents/skills/design-cilium-policy/SKILL.md` (deny-list de IPs/CIDRs) y la
   superficie: un `world:53` autoriza cualquier resolver de internet a todo el
   cluster. Check: la política final no introduce ningún CIDR nuevo ni la entidad
   `world` en la regla de DNS de pods.
-- **S4** La prueba que el padre no pudo hacer, ahora sí: la forma Service **es
+- **S4 (parcialmente refutada en L5: `toServices` no es medible porque no matchea)** La prueba que el padre no pudo hacer, ahora sí: la forma Service **es
   medible en el lane** porque el ClusterIP queda resoluble en política. Check:
   matriz de cuatro combinaciones (ambos / sólo `ccnp-global-dns-egress` / sólo
   `ccnp-coredns-server` / ninguno) en un cluster descartable, cada combinación con
@@ -135,11 +135,18 @@ preferencia:
      mueva": un acoplamiento silencioso nuevo de la misma clase, en la única política
      cuya falla es cluster-wide.
    - **La superficie está acotada y es medible.** En prod sólo **2 de 77** Services
-     exponen el puerto 53 (kube-dns `10.43.0.10`, blocky `10.43.174.174`), ningún
-     manifiesto de `apps/` declara `port: 53` (`rg -l 'port: 53' apps/` = vacío), y
-     el CNP de blocky ya acepta `fromEntities: cluster` con `port: 53`
+     exponen el puerto 53 (`kubectl --context athanor get svc -A -o json` + filtro
+     python por `spec.ports[].port == 53`: kube-dns `10.43.0.10`, blocky
+     `10.43.174.174`; denominador = 77 Services totales), y el CNP de blocky ya
+     acepta `fromEntities: cluster` con `port: 53`
      (`infrastructure/controllers/extended/networking/blocky/base/networking/cnp.yaml:18-27`)
      — o sea que el grant sólo completa una intención ya declarada por el par.
+     **Corrección (L17):** decir "ningún manifiesto de `apps/` declara `port: 53`"
+     era **falso** — cinco CNP de workload siguen teniendo su lane `:53` a kube-dns
+     (`rg -n 'port: "53"' apps/`: renovate, victorialogs, grafana, ddns-updater,
+     otel-collector). Son deuda de duplicación ya registrada
+     (`odd/tasks/cilium-policy-refining.md`), no Services que expongan 53: no
+     amplían esta lane, y quedan redundantes hasta que se pague esa deuda.
    - **No amplía fuera del plano DNS.** Medido: con la política final, un pod sigue
      sin poder hablarle a `10.43.0.10:9153` (`curl` → timeout, `rc=28`). El grant es
      puerto 53 y nada más.
@@ -243,3 +250,26 @@ sólo la global, `dns_rc=2` porque CoreDNS queda sin egress propio).
   sesión bloqueó el comando destructivo, así que se pusheó la misma historia a una
   rama nueva sin rewrite. El ref viejo queda apuntando a la versión stacked y su
   borrado es decisión del humano.
+- L17 (verification, 2026-11-13): verificación independiente del diff (`gentle-ai-verify`):
+  **CONDITIONAL PASS**. PASS en semántica del YAML (aditivo, lanes de identidad intactas
+  byte a byte, puertos pinneados), anclas `10.43.0.0/16` / `10.43.0.1` sin contradicción,
+  consistencia interna de la skill y alternativas rechazadas con razón. Tres defectos,
+  todos corregidos acá:
+  1. **Over-claim de superficie:** "ningún manifiesto de `apps/` declara `port: 53`" era
+     falso — la búsqueda `rg -l 'port: 53' apps/` sale vacía porque el repo escribe
+     `port: "53"`. Cinco CNP de workload sí tienen lane `:53` (renovate, victorialogs,
+     grafana, ddns-updater, otel-collector): es la deuda de duplicación de
+     `odd/tasks/cilium-policy-refining.md`, no un Service que exponga 53, así que no
+     amplía esta lane. Corregido en el comentario del CCNP y en esta decisión.
+  2. **"2 de 77 Services" sin comando registrado:** ahora sí está el comando (arriba).
+  3. **S3/S4 quedaban como specs incumplidas en silencio:** marcadas SUPERSEDIDA /
+     parcialmente refutada, ya que la medición las revirtió y el humano decidió en
+     consecuencia (L7).
+  Además se agregó el guard de regresión que pide: `tests/scripts/test-ccnp-coredns-address-lanes.sh`
+  (estático, sin cluster) — afirma las dos lanes de dirección con sus puertos, la
+  presencia de las de identidad, que `toServices` **no** vuelva, y que el número de
+  lanes CIDR en el archivo sea exactamente 2. Probado con dos mutaciones (quitar la
+  lane de dirección ⇒ FAIL; re-agregar `toServices` ⇒ FAIL) y verde en el estado actual.
+  Nota: la primera versión del test falló su propio GREEN porque `grep toServices`
+  matcheaba el comentario que explica por qué está afuera — el mismo error de búsqueda
+  que el punto 1, corregido strippeando comentarios antes de matchear claves.

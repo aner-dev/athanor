@@ -47,6 +47,7 @@ post-merge third moment (`worktree-workflow.md` §6), not a fix round.
 | Flux source branch | Slice branch itself as test branch via GitRepository `ref.branch` |
 | kube-proxy-free variant | `cilium install` with `kubeProxyReplacement=true`, `ipam.operator.clusterPoolIPv4PodCIDRList` |
 | Lane routing (S4: coordinator classifies per diff, records `lane:` in feature doc) | docs/values-only → L2-L3 local (no cluster); app manifests → instant bare-k3s lane (S2/S5, flannel default, no Cilium); CNP/network/Flux-structure → disposable-full (S6); live cluster → post-merge single-writer only |
+| A chart value that changes an `initContainer` or the chart's startup script | **Never** L2/L3 local: run the command with the pinned image in a throwaway container, then this lane when it touches DNS/TLS/egress/policy, and read the init container's log — the render cannot fail on a rejected flag (`docs/conventions/chart-vehicle.md` rule 4, `docs/til/2026-11-13-init-cli-render-vs-runtime.md`) |
 | k3d validation as CI-loop step | Session/worktree-authorized escalation only — never auto-spin a cluster; per-run human gate removed (S8: persistent rootful socket on distinct path, started manually per session). Teardown is agent-owned on the same terms (Execution Steps §6). Conditional on T3.4 outcome: CNP validation green, 2 known platform connectivity failures (ODD L31-L32). Cites S4. |
 
 ## Instant lane (S2/S5: app manifests, bare k3s + flannel default)

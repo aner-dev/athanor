@@ -1,3 +1,7 @@
+---
+tags: [RSS]
+---
+
 # `Recreate` no es un descuido en Forgejo: es la estrategia honesta
 
 **Resumen (para RSS):** un merge dejó Forgejo caído 3m20s. La causa fue un CLI de
@@ -77,3 +81,7 @@ indisponibilidad, la respuesta **no** es `RollingUpdate`: es una arquitectura co
 réplicas y almacenamiento compartido (RWX u object storage para los repos) o el forge
 fuera de este clúster. Cambiar la estrategia sola cambiaría un síntoma visible por un
 riesgo de datos que nadie va a ver a tiempo.
+
+## Operator's words
+
+[ ]

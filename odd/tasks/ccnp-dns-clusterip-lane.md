@@ -98,23 +98,72 @@ que nadie cambie una línea de YAML.
 
 ## Tasks
 
-- T1 [ ] S1-S3 — Leer `design-cilium-policy` (gates A/B/C), el CCNP actual y
+- T1 [x] S1-S3 — Leer `design-cilium-policy` (gates A/B/C), el CCNP actual y
   confirmar el soporte de `toServices` en Cilium `v1.20.4` (CRD + `cilium-dbg
   policy get`); fijar la forma exacta de la regla y su orden respecto de la
   existente. Route: inline; delega explore si abre 4+ archivos.
-- T2 [ ] S1,S4 — Cluster descartable (`mise run k3d:up`): RED con la forma actual
+- T2 [x] S1,S4 — Cluster descartable (`mise run k3d:up`): RED con la forma actual
   (reusar la medición del padre, no re-medir a ciegas) y GREEN con la forma nueva;
   capturar ambos `policy-verdict` completos. Route: lane de la skill.
-- T3 [ ] S1,S2,S3 — Implementar el cambio del CCNP con la evidencia de T2 al lado;
+- T3 [x] S1,S2,S3 — Implementar el cambio del CCNP con la evidencia de T2 al lado;
   `cilium-dbg preflight validate-cnp` verde y diff acotado a la regla de DNS.
   Route: lane de la skill. Risk: item 2 (política de seguridad cluster-wide).
-- T4 [ ] S4,S2 — Matriz de cuatro combinaciones + `cilium connectivity test`
+- T4 [x] S4,S2 — Matriz de cuatro combinaciones + `cilium connectivity test`
   informacional con `--single-node`; verificar que CoreDNS conserva apiserver y
   upstream. Route: lane de la skill.
-- T5 [ ] S5 — Rollback escrito, teardown con evidencia, PR (merge lo decide el
+- T5 [x] S5 — Rollback escrito, teardown con evidencia, PR (merge lo decide el
   humano) y verificación post-merge read-only en prod. Route: inline.
-- T6 [ ] S6 — Regla de forma en `design-cilium-policy` + cross-ref al TIL.
+- T6 [x] S6 — Regla de forma en `design-cilium-policy` + cross-ref al TIL.
   Route: inline.
+
+## Decisión cerrada (2026-11-13)
+
+Las dos alternativas que el ODD dejaba abiertas se resolvieron por medición, no por
+preferencia:
+
+1. **`toServices` queda fuera.** No es un grant sobre el Service: compila al mismo
+   selector `any:k8s-app: kube-dns` que `toEndpoints`, no crea entrada de ipcache
+   para el ClusterIP y deniega igual (L5). Dejarlo sería un segundo item de YAML
+   que produce una sola regla y sugiere una garantía que no da.
+2. **Forma dirección-based: `toCIDRSet 10.43.0.0/16` + puerto 53**, junto a la lane
+   de identidad. Razones, en orden de peso:
+   - **Depende de un ancla del cluster, no de una asignación.** `10.43.0.0/16` está
+     registrado como ancla conocida del repo (`odd/tasks/headscale-061-upgrade.md:17`,
+     `docs/adr/064-headscale-deployment-decisions.md:18`) y sobrevive que el resolver
+     se mude (NodeLocal DNSCache, un segundo resolver). Un `/32` sobre `10.43.0.10`
+     cambiaría "depende de que socket-LB corra" por "depende de que ese IP nunca se
+     mueva": un acoplamiento silencioso nuevo de la misma clase, en la única política
+     cuya falla es cluster-wide.
+   - **La superficie está acotada y es medible.** En prod sólo **2 de 77** Services
+     exponen el puerto 53 (kube-dns `10.43.0.10`, blocky `10.43.174.174`), ningún
+     manifiesto de `apps/` declara `port: 53` (`rg -l 'port: 53' apps/` = vacío), y
+     el CNP de blocky ya acepta `fromEntities: cluster` con `port: 53`
+     (`infrastructure/controllers/extended/networking/blocky/base/networking/cnp.yaml:18-27`)
+     — o sea que el grant sólo completa una intención ya declarada por el par.
+   - **No amplía fuera del plano DNS.** Medido: con la política final, un pod sigue
+     sin poder hablarle a `10.43.0.10:9153` (`curl` → timeout, `rc=28`). El grant es
+     puerto 53 y nada más.
+   - Es la lectura zero-trust que ADR-037 ya usa (`037:27`: "DNS resolution (port 53)
+     is a lookup mechanism, not an unvetted data path"), extendida a la capa que el
+     datapath realmente evalúa. **No requiere ADR nuevo**: ADR-037:17 pide "egress to
+     `k8s-app: kube-dns`"; esa lane sigue existiendo, la dirección la hace sobrevivir.
+     Si el humano quiere registrarlo a nivel ADR, es un PR de una frase
+     (`scripts/check-adr.sh` corre en ese caso), no un requisito de este cambio.
+
+### Segunda instancia del mismo defecto (entra en el mismo PR)
+
+Con sólo las lanes de identidad, **CoreDNS pierde el apiserver** (`plugin/kubernetes
+… dial tcp 10.43.0.1:443: i/o timeout`, 25 líneas en el lane): `10.43.0.1` también es
+un ClusterIP pre-DNAT, y `toEntities: kube-apiserver` no lo matchea por el mismo
+motivo. Medido que la lane de dirección lo arregla: tras agregar
+`toCIDRSet 10.43.0.1/32` + `443/6443` a `ccnp-coredns-server`, CoreDNS resolvió un
+Service **creado 4 segundos antes** (`getent hosts dnstest-apipath…` → IP nueva,
+`rc=0`) y dejó de loguear errores de API (0 en 60 s). `10.43.0.1` es la primera
+dirección del rango de Services por diseño, no una asignación.
+
+Se incluye porque sin ella la validación de este ODD queda incompleta: el par
+`global-dns-egress` + `coredns-server` es load-bearing (la matriz lo muestra: con
+sólo la global, `dns_rc=2` porque CoreDNS queda sin egress propio).
 
 ## Decisiones que este ODD NO puede tomar solo
 
@@ -157,3 +206,31 @@ que nadie cambie una línea de YAML.
   Mecanismo: `cilium-dbg policy get` muestra que `toServices` compila al mismo selector `any:k8s-app: kube-dns`; `cilium-dbg ipcache list` sigue sin entradas `10.43.x`; el mapa LB sí tiene `10.43.0.10:53 → 10.0.0.30:53`. O sea: `toServices` es azúcar sobre identidad de backend, no un grant sobre el ClusterIP.
 - L6 (evidence, prior art dentro del repo, 2026-11-13): `apps/headscale/base/networking/cnp.yaml:88-100` ya había medido el mismo negativo para el VIP del apiserver — "this datapath DNATs the 10.43.0.1 VIP to 192.168.100.239:6443 before the verdict: neither the reserved kube-apiserver entity nor toServices matched live". Confirma que la traducción pre-verdicto es lo que sostiene ambas formas, y que `toServices` no la reemplaza.
 - L7 (corrected, 2026-11-13): la recomendación del padre y del TIL ("preferí `toServices`") quedó corregida en `docs/til/2026-11-13-clusterip-evaluated-as-world.md` (commit `9265d4a6`, rama padre). El hijo rebaseó sobre ese commit.
+- L8 (evidence, 2026-11-13): forma final implementada en
+  `infrastructure/controllers/core/networking/cilium/production/network-policies/ccnp-coredns.yaml`
+  — lane de dirección `toCIDRSet 10.43.0.0/16` + `53` UDP/TCP **y** lane de identidad
+  `toEndpoints kube-dns` (sin `toServices`), cada una con el porqué escrito arriba de
+  ella. `cilium-dbg preflight validate-cnp`: **"All CCNPs and CNPs valid!"** (GATE
+  verde). `scripts/validate-kubeconform.sh`: 211 overlays, 1874 resources valid,
+  0 invalid, PASS.
+- L9 (evidence, 2026-11-13, S4 — matriz con el archivo final, cluster
+  `fix-ccnp-dns-clusterip-lane`): ambos → `dns_rc=0`; sólo `ccnp-global-dns-egress` →
+  `dns_rc=2` (CoreDNS queda sin egress propio: es el par el que sostiene el DNS, no
+  cada política por separado); sólo `ccnp-coredns-server` → `dns_rc=0`; ninguno →
+  `dns_rc=0`. Verdictos: `allow L3-L4` hacia `10.43.0.10:53` en el caso "ambos".
+- L10 (evidence, 2026-11-13, S2): con el archivo final, un pod sigue **sin** poder
+  usar el resto del plano de servicios (`curl http://10.43.0.10:9153/metrics` →
+  `000`, `rc=28` timeout). El grant quedó acotado a `:53`.
+- L11 (evidence, 2026-11-13, S2): CoreDNS conserva el apiserver — resolvió un Service
+  creado 4 s antes (`dnstest-apipath` → `10.43.60.179`, `rc=0`) y no logueó errores
+  de API en los 60 s siguientes (0 líneas `dial tcp 10.43.0.1:443`). Antes de la
+  lane de dirección del apiserver: 25 líneas de `i/o timeout` en el mismo cluster.
+- L12 (evidence, 2026-11-13, S6): la regla de forma quedó en
+  `.agents/skills/design-cilium-policy/SKILL.md` (Hard Rules: "a peer that names a
+  Service or its endpoints asserts that translation runs…"), con la excepción única
+  documentada al deny-list de CIDR y su criterio de aceptación (comentario + puerto
+  pinneado + prueba de que sólo el plano buscado expone ese puerto), más el
+  checklist de egress actualizado.
+- L13 (evidence, 2026-11-13): el TIL del padre está corregido (commit `9265d4a6`) —
+  la afirmación "preferí `toServices`" era falsa y ahora dice lo medido, con la tabla
+  de cuatro formas.

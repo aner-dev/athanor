@@ -182,7 +182,7 @@ topics exist; the four below plus the alert-free command lane.
 | infrastructure / security / networking / storage | `athanor-system` | `vma-producer` | `wo` |
 | application (Forgejo, Miniflux, …) | `athanor-services` | `vma-producer` | `wo` |
 | Flux / GitOps reconciliation events | `athanor-flux` | `flux-producer` | `wo` |
-| *subscriber* (the phone) | all four | `phone` | `ro` |
+| *subscribers* (the phone, the attended `agent-reader` lane) | all four | `phone`, `agent-reader` | `ro` |
 
 Routing is encoded in the VMAlertmanager routes, not in topic names
 (`infrastructure/…/alerts/alerts-manager-ntfy.yaml`): `severity=critical` and
@@ -221,7 +221,7 @@ by `token list`.
 | Situation | Gate |
 | :--- | :--- |
 | Need a user or ACL for a new producer | Edit SOPS `ntfy-server-auth` (`NTFY_AUTH_*`) + convention §2 tables. Do not CLI-write a provisioned identity. |
-| Need a subscriber credential (phone) | Human-lane `token add phone` under explicit authorisation; placeholder output only. |
+| Need a subscriber credential (phone, agent reader) | Phone: human-lane `token add phone` under explicit authorisation; placeholder output only. Reader: mint with `ntfy token add agent-reader`, seed the host-plane record with `mise run host:seed` (stdin, never argv), verify by a successful poll — never `ntfy token list`. |
 | Tempted to read tokens | Stop. `token list` is MATERIAL — there is no read-only use of it. |
 | Need a new topic | Convention §4 runbook first (name → ACL in SOPS → producer pointer → both registry tables → subscribe → prove). No CLI, no fifth topic. |
 | "Which topics exist?" | `mise run ntfy:topics` (read-only, no server contact). No `ntfy topic` command exists. |

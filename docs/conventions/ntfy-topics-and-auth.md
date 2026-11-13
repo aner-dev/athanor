@@ -87,8 +87,8 @@ being silently redefined.
 The deviation is **closed**: the leaked shared bearer was rotated, the
 `alerting` identity was deleted, and the declared model is now one `wo` user
 per producer plus a distinct `ro` subscriber (`flux-producer`, `vma-producer`,
-`phone`; admin remains `aner`). No producer or subscriber uses the admin
-identity. Change owned by T10.0 of `odd/tasks/fix-alerts-pipeline.md`.
+`phone`, `agent-reader`; admin remains `aner`). No producer or subscriber uses
+the admin identity. Change owned by T10.0 of `odd/tasks/fix-alerts-pipeline.md`.
 
 ## 3. Credentials
 
@@ -126,8 +126,11 @@ credential exists.
    alert or per producer instance.
 2. **Grant the ACL** in `NTFY_AUTH_ACCESS` inside the SOPS
    `ntfy-server-auth` Secret: one `wo` entry for the producer user and one
-   `ro` entry for the subscriber (`phone`). No wildcard, no `rw`. Write it with
-   `sops set --value-stdin`, never by editing the decrypted file.
+   `ro` entry for each subscriber (`phone`, the device, and `agent-reader`, the
+   attended read lane). No wildcard, no `rw`. Write it with
+   `sops set --value-stdin`, never by editing the decrypted file. The reader's
+   token does not go into `NTFY_AUTH_TOKENS`: it is CLI-issued and host-plane
+   seated, exactly like the phone's.
 3. **Point the producer at it**: Flux `Provider.spec.address`
    (`…/provider-api/flux-ntfy-alerts.yaml`) or the VMAlertmanager receiver
    `webhook_configs[].url` (`…/alerts/alerts-manager-ntfy.yaml`).

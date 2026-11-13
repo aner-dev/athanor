@@ -41,6 +41,39 @@ per ADR-033).
 - `:9444` TCP lane does not verify from the workstation: the chain serves `leaf + Athanor Homelab Intermediate CA` and the local pool answers `Verify return code: 20 (unable to get local issuer certificate)`; the portless `:443` lane answers `200` for `/v1/health` and for an authenticated `/json?poll=1` read, so the reader defaults to `:443` and the `cilium#49297 403` note in the skill is stale for this path. The chain/root mismatch is `pki-rotation` class work, unowned here.
 - A fifth topic exists: `athanor-commands` (`phone-cmd` `wo` → `zeroclaw-sub` `ro`), documented in `apps/observability/ntfy/base/README.md` and `docs/guides/observability-stack.md` but absent from convention §2 and from the skill's baseline. The skill's "four topics, there is no fifth" and "4 users censused" statements were measurably false (7 users) — corrected in the skill, and both registry tables now say `agent-reader`; the command lane is pointed at from §2 instead of being re-specified there.
 
+## Documentation surface (why this feature touched more than its own guide)
+
+The first cut was incomplete and a review caught it: a new host-plane credential
+was created and never registered, and four documents still described the phone as
+the alert plane's only consumer. Corrected in the same PR before merge:
+
+| Surface | What it now says |
+| :--- | :--- |
+| `docs/conventions/host-credential-standard.md` §3/§4/§6 | the read route, `ntfy:agent` as a fifth consumer of the session child (with the policy reason), and the record `secret/data/host/agent/ntfy-reader` in the registry |
+| `docs/guides/human-vs-agentic-responsibility-matrix.md` | new row: who mints, who holds, who rotates, what an agent may do |
+| `docs/conventions/ntfy-topics-and-auth.md` §2/§4 | subscriber enumeration and the runbook step both name the reader, and record that its token is not in `NTFY_AUTH_TOKENS` |
+| `docs/guides/alerts-pipeline.md` | the sink has two consumers; the diagram carries the report-only edge |
+| `.agents/skills/alerts-pipeline/SKILL.md` | consumer row for the attended lane |
+| `.agents/skills/ntfy/SKILL.md` | subscriber row and decision gate cover both subscribers |
+
+Two things the audit settled about this repo's own practice, so nobody re-derives
+them from scratch:
+
+- **There is no general ADR threshold.** ADR-053/055 govern lifecycle and
+  metadata only; the threshold appears as per-topic negations ("no ADR:
+  convention-owned"). Precedent is unambiguous: `phone` and `zeroclaw-sub` — both
+  consumer identities — have **no ADR**; only the plane and the transport do
+  (ADR-111, ADR-118, ADR-124). A per-subscriber ADR would be inflation.
+- **Nothing in CI enforces any of this.** `pr-gate.yaml` runs ADR lint only when
+  `docs/adr/` changed, and `check-vocabulary.sh` / `check-odd-plan.sh` are not
+  wired into any workflow. An unregistered credential and doctrine that
+  contradicts the system both merge green.
+
+What the audit did find is a decision nobody recorded — whether an autonomous
+process is a legitimate standing consumer of the alert plane, and where the repair
+boundary sits with its revisit conditions. That is an ADR, delivered separately so
+that reviewing a working lane is not entangled with reviewing a standing decision.
+
 ## Command chains (fresh session; read-only unless marked CEREMONY)
 
 Chain A — read-only proofs (no credential values):
@@ -88,3 +121,5 @@ thousands of lines that belong to already-merged PRs. The honest base is
 - L7 (decision, 2026-11-13): ODD creado por el padre + lane feat/agent-ntfy-reader abierto + doc como commit #1; la ejecución (T1–T4) vive en sesión fresca. Token model: token ⇒ user ⇒ ACL rows ⇒ topics (convention §2; skill "one access token per user"). Sin engine nuevo. Sin auto-fix en este ODD.
 - L8 (user, verbatim, 2026-11-13): "ejecutá odd/tasks/agent-ntfy-reader.md"
 - L9 (decision, 2026-11-13): ruta T1 = **CLI ahora + SOPS declarativo**, elegida por el humano entre tres opciones. Motivo: el cluster vivo reconcilia sólo `main`, así que sin mutación CLI la identidad no existe en producción y T3 no se puede cerrar; la declaración en SOPS queda como verdad durable y el startup sync upsertea los mismos valores. Evidencia upstream que fijó el formato: `auth-users` = `<username>:<password-hash>:<role>` (3 campos, bcrypt) y `auth-access` = `<username>:<topic>:<access>` — el "formato token-only de 2 campos" citado en `odd/tasks/ntfy-feat.md` no está documentado y se descartó. Un usuario creado por CLI y luego declarado pasa a *provisioned*, y quitarlo de la config lo borra del DB en el próximo restart.
+- L10 (user, verbatim, 2026-11-13): "esto requiere documentacion deeply, no necesita ADR? docs/conventiosn? un updatre de la skill del alerts pipeline ?Hace explore y analysis de todo eso, creo que falta documentacion en este PR."
+- L11 (decision, 2026-11-13): la audit separó dos cosas y el humano eligió entregarlas por separado — (a) los seis defectos de registro/prosa van en el PR #457; (b) el ADR del consumidor agente y del borde del auto-fix va en su propio PR, porque el Status de un ADR es una decisión del humano y no un artefacto de implementación. Hallazgos que fundamentaron la decisión: no existe umbral general de ADR en el repo; ninguna identidad consumidora previa (`phone`, `zeroclaw-sub`) tiene ADR; CI no valida prosa ni registros de credenciales.

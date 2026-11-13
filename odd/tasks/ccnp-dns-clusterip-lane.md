@@ -145,3 +145,15 @@ que nadie cambie una línea de YAML.
 - L2 (evidence, 2026-11-13): input completo del padre en
   `odd/tasks/k3d-dns-clusterip-parity.md` (S1-S5, Resultado, L4-L13) y
   `docs/til/2026-11-13-clusterip-evaluated-as-world.md`. No se re-mide: se cita.
+- L3 (user, verbatim, 2026-11-13): "ok, perfectamente razonable, si, cambiemos a toServices + toEndpoints. te hace falta algo mas? o podes empezar a ejecutar la impleemtacion y crear el PR despues de testearla? si hace falta K3D, analiza"
+- L4 (decision, 2026-11-13): forma elegida por el humano = `toServices` + `toEndpoints`. **La medición la refuta** (L5): `toServices` no cambia nada. La decisión de forma vuelve al humano con la evidencia (ver "Decisiones que este ODD NO puede tomar solo").
+- L5 (evidence, 2026-11-13, cluster `fix-ccnp-dns-clusterip-lane`, k3s v1.35.5, Cilium 1.20.4 = pin de prod, tunnel default, kube-dns ClusterIP 10.43.0.10, endpoint 10.0.0.30). Se reemplazó **sólo el peer** de la regla de DNS y se midió cada forma:
+  | peer | `getent` | verdicto egress |
+  |---|---|---|
+  | `toEndpoints` kube-dns (RED, forma actual del repo) | `dns_rc=2` | `deny, world, match none` → `10.43.0.10:53` |
+  | `toServices` k8sService {kube-dns, kube-system} | `dns_rc=2` | `deny, world, match none` → `10.43.0.10:53` (repetido 2×) |
+  | `toCIDRSet 10.43.0.0/16` + 53 UDP/TCP | `dns_rc=0` | `allow, L3-L4` → `10.43.0.10:53` (18 verdictos) |
+  | `toCIDRSet 10.43.0.10/32` + 53 UDP/TCP | `dns_rc=0` | `allow, L3-L4` → `10.43.0.10:53` (18 verdictos) |
+  Mecanismo: `cilium-dbg policy get` muestra que `toServices` compila al mismo selector `any:k8s-app: kube-dns`; `cilium-dbg ipcache list` sigue sin entradas `10.43.x`; el mapa LB sí tiene `10.43.0.10:53 → 10.0.0.30:53`. O sea: `toServices` es azúcar sobre identidad de backend, no un grant sobre el ClusterIP.
+- L6 (evidence, prior art dentro del repo, 2026-11-13): `apps/headscale/base/networking/cnp.yaml:88-100` ya había medido el mismo negativo para el VIP del apiserver — "this datapath DNATs the 10.43.0.1 VIP to 192.168.100.239:6443 before the verdict: neither the reserved kube-apiserver entity nor toServices matched live". Confirma que la traducción pre-verdicto es lo que sostiene ambas formas, y que `toServices` no la reemplaza.
+- L7 (corrected, 2026-11-13): la recomendación del padre y del TIL ("preferí `toServices`") quedó corregida en `docs/til/2026-11-13-clusterip-evaluated-as-world.md` (commit `9265d4a6`, rama padre). El hijo rebaseó sobre ese commit.

@@ -13,7 +13,7 @@ Parent tracks: engine (#393) → boot fix (#421) → route fix (#423) → pilot 
 ## Phases
 
 - [x] Fase 1 — Reset de credenciales. Login real verificado por el humano 2026-11-13 (hubble → portal → adentro). Incidente `kv put` destructivo en el camino, recuperado (v5 whole, audit 0 errores).
-- [ ] Fase 2 — OIDC nativo: Grafana + Forgejo. Restaura `identity_providers.oidc` CON los primeros clients (reversión deliberada del fix #421); client_secrets en OpenBao vía broker; config lado app (Grafana generic_oauth, `gitea.oauth` de Forgejo); logins nativos quedan. Desglose y diseño en «Fase 2 — plan» abajo (T2.1–T2.7).
+- [ ] Fase 2 — OIDC nativo: Grafana + Forgejo. **Implementada y commiteada 2026-11-13 (4 commits + contrato); merge pendiente.** Hecho y probado: stanza OIDC con los 2 clients, 4 propiedades de contrato aplicadas y convergidas, 3 ExternalSecrets sincronizando en vivo (pares con hash idéntico), renders de los 3 charts, `kustomize build`, audit offline y live en 0 errores. Falta: merge → roll de pods → login nativo real (humano) y matriz 302/200. Diseño y evidencia en «Fase 2 — plan» abajo (T2.1–T2.7).
 - [ ] Fase 3 — Read-only restantes, una por una con auditoría machine-client (grep hostname en `scripts/` + skills; carve-out o filtro pleno): `vmagent`, `blocky`, `longhorn`, `rustfs`. (`headplane` se decide en la fase: tiene redirect + sesión propia.)
 - [ ] Fase 4 — Arr/media (`prowlarr`, `qui`): auditar si *arr habla a `qui.athanor.local/api` directo.
 - [ ] T5 — Login real humano + drill break-glass con timings (sesión con humano).
@@ -21,6 +21,26 @@ Parent tracks: engine (#393) → boot fix (#421) → route fix (#423) → pilot 
 ## Receta por ruta (probada 3×)
 
 Filtro ExternalAuth + `from` en grant + catch-all existente + L2/L3 + matriz viva (302 anónimo / 200 logueado / 200 API máquina). Commits por UI. PRs chicos. Merge humano.
+
+## Fase 2 — estado de ejecución (2026-11-13)
+
+| ID | Estado | Evidencia |
+| --- | --- | --- |
+| T2.1 | HECHO | 3 dry-runs verdes, luego `contract:apply` de las 3 entradas; `git status` limpio tras el commit del contrato. |
+| T2.2 | HECHO | `bao:converge`: `created=0 added=4 rotated=0 preserved=48` (solo las 4 props nuevas, nada más tocado). `bao:audit` 0 errores offline y `--live`. |
+| T2.3 | HECHO | `helm template authelia` con los values del repo: `identity_providers.oidc.clients[0]` con `authorization_policy: 'one_factor'`, `consent_mode: 'implicit'`, `client_secret: '{{ secret "/secrets/authelia-cookie/…" }}'`, redirect URIs por app. |
+| T2.4 | HECHO | ES `authelia-cookie` `SecretSynced True`, 2 keys. |
+| T2.5 | HECHO | `helm template grafana`: sección `[auth.generic_oauth]` + `GF_AUTH_GENERIC_OAUTH_CLIENT_SECRET` desde `grafana-secrets`. ES sincronizado. |
+| T2.6 | HECHO | `helm template forgejo`: `add-oauth/update-oauth --use-custom-urls` + `checksum/oauth_0`. ES `forgejo-cookie` sincronizado con keys `key`(12) y `secret`(88) — el template de ESO con self-reference funciona. |
+| T2.7 | PARCIAL | Probado: renders ×3, `kustomize build` (authelia/forgejo/grafana production), audit 0 errores, pares con sha256 idéntico (grafana y forgejo MATCH), `check-base-integrity` PASS. Pendiente: merge → roll (RollingUpdate mantiene el pod viejo sirviendo si el nuevo no monta) → login nativo real de las dos apps. |
+
+Estado que el gate de contrato reportaba antes de aplicar las entradas (honesto y esperado):
+`3 error(s)` `unknown-manifest` para los tres targets nuevos; después, `0 error(s), 0 warning(s)`.
+
+Entrega: `single-pr` contra `forgejo/main`. Medición real `git diff --shortstat forgejo/main...HEAD`
+= 11 archivos / 456 inserciones / 22 borrados. El aviso de «~400 líneas» del harness mide contra
+`main` local y cuenta los 29 commits del lane completo (incluye docs de fases ya mergeadas): no es el
+slice de esta entrega. No se parte en PRs encadenados.
 
 ## Fase 2 — plan (T2.1–T2.7)
 
@@ -113,3 +133,4 @@ mise run bao:audit --live
 - L1 (2026-11-13): el humano pide rollout total + plan para sesión fresca en `feat/authelia`; reporta `user:authelia | pass:authelia` que no funcionan y sospecha que un agente creó otros. Diagnóstico con logs: `user not found` para input `authelia` (11:40 UTC) — el archivo aplicado en T9b trae otro username; agentes nunca tuvieron plaintext (solo placeholders). Password+hash `--random` pegados en chat → quemados, regenerados (digest nuevo recibido, par viejo revocado por reemplazo).
 - L3 (2026-11-13): Fase 1 CERRADA — login real OK en `hubble.athanor.local` (redirect → portal → sesión válida). Handoff a sesión fresca para Fases 2–4 + T5.
 - L2 (2026-11-13): humano autoriza activar OIDC (Fase 2): stanza `oidc` con los primeros clients = Grafana + Forgejo (namespaces ya cubiertos por el grant). Hash interactivo requiere TTY: `podman run -it ... generate argon2` (sin `-it` falla con 'must either use an interactive terminal'). Fase 1 (digest nuevo) sigue bloqueando la verificación de todo lo demás.
+- L4 (2026-11-13, sesión fresca): Fase 2 implementada. Los tres unknowns del handoff se cerraron leyendo los charts (`helm pull authelia@0.11.22`, `helm template forgejo@17.3.2`, `helm show values grafana@13.2.7`) en vez de adivinar. Dos correcciones de diseño que sólo aparecieron al ejecutar: (a) el applier de contrato rechaza `path` fuera de `k8s/<namespace>/` (`key-form`), así que el par OIDC se guarda dos veces y lo escribe UNA variable de entorno (`external:`), no un record único proyectado; (b) `forgejo-http` no lleva filtro: ADR-119 §7 lo excluye y los paths de git (`/owner/repo.git/info/refs`) no se pueden carvear por prefijo. Los 3 ES nuevos se aplicaron a mano en el cluster vivo sólo para probar la proyección (additive, sin tocar pods); los HR —que sí rolan pods— esperan el merge.

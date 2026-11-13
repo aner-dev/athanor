@@ -146,19 +146,37 @@ verdict reads `allow L3-L4`. Then decide:
   check the live cluster first (`policy-verdict`: are there flows whose destination
   is in the service CIDR at all?). If production shows none, production translates
   and the lane is measuring a path production does not take.
-- **A rule that names a Service's endpoints is contingent on the translation.**
-  Where the intent is "this workload may use the cluster DNS (or that Service)",
-  prefer the form that survives a missing translation: Cilium's `toServices` peer
-  names the Service itself, so the ClusterIP is policy-resolvable instead of
-  falling back to `world`. Reserve `toEndpoints` for the case where you genuinely
-  mean the pods, and know you are also asserting "socket-LB will run".
+- **`toServices` does *not* rescue this — measured, not assumed.** It compiles down
+  to the same backend-identity selector as `toEndpoints`: after applying a
+  `toServices: k8sService {kube-dns, kube-system}` variant, `cilium-dbg policy get`
+  still shows `any:k8s-app: kube-dns`, `cilium-dbg ipcache list` still has **no**
+  `10.43.x` entry, and the pod is denied `world, match none` exactly as before. The
+  repo already knew this: `apps/headscale/base/networking/cnp.yaml:93` records
+  "neither the reserved kube-apiserver entity nor toServices matched live".
+- **Only an address-based peer matches the pre-DNAT ClusterIP.** Measured in the
+  same lane, on the same cluster, replacing only the peer:
+
+  | peer form | `getent` | verdict |
+  | --- | --- | --- |
+  | `toEndpoints` (kube-dns) | `dns_rc=2` | `deny, world, match none` → `10.43.0.10:53` |
+  | `toServices` (kube-dns/kube-system) | `dns_rc=2` | `deny, world, match none` → `10.43.0.10:53` |
+  | `toCIDRSet 10.43.0.0/16` + `53` | `dns_rc=0` | `allow, L3-L4` → `10.43.0.10:53` |
+  | `toCIDRSet 10.43.0.10/32` + `53` | `dns_rc=0` | `allow, L3-L4` → `10.43.0.10:53` |
+
+  So the choice is a real tradeoff, not a style call: an identity peer means "I
+  assert socket-LB runs before the policy check"; an address peer means "I grant
+  the service network on this port" and survives a node that does not translate.
+  The address peer costs breadth (any Service in the CIDR on `:53`, or a pinned
+  ClusterIP that breaks silently if it moves). There is no selector-only form that
+  matches a pre-DNAT ClusterIP — that is the finding.
 - **Before trusting any local Cilium verdict, check the socket-LB capability**:
   `cilium-dbg ipcache list | rg '<service-cidr>'` (empty is normal), the LB map
   (`cilium-dbg bpf lb list | rg '<clusterip>'`, must map to a backend), and the
   agent log for a cgroup path provider. A missing provider means socket-LB is
   inert regardless of `kubeProxyReplacement`.
 - Graduation candidate: if the CCNP change ships, the *policy-form* rule
-  (`toServices` over `toEndpoints` when the peer is a Service) belongs in
+  ("a peer naming a Service or its endpoints is an assertion that translation runs;
+  only an address peer covers a pre-DNAT ClusterIP") belongs in
   `.agents/skills/design-cilium-policy/SKILL.md`, next to the existing
   `cilium/cilium#49297` world-workaround precedent documented in
   `ccnp-entity-ingress-gateway-envoy.yaml:26-29`.

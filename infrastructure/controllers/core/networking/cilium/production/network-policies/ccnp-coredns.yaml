@@ -12,6 +12,38 @@ spec:
   endpointSelector: {}
 
   egress:
+    # ADDRESS LANE — added 2026-11-13 (ODD ccnp-dns-clusterip-parity / ccnp-dns-clusterip-lane).
+    # A pod's resolver dials the kube-dns ClusterIP (10.43.0.10), and that ClusterIP
+    # only becomes policy-resolvable as an ADDRESS: it has no ipcache entry, so
+    # without translation Cilium evaluates it as identity `world` and any
+    # identity-based peer below matches nothing (`deny, match none`) — which takes
+    # DNS down for every workload and, in cascade, CoreDNS's access to the API.
+    # Measured: on a node where socket-level load balancing is inert, `toEndpoints`
+    # and `toServices` both deny (a `toServices` peer compiles to the same
+    # `any:k8s-app: kube-dns` selector), while this lane allows (`L3-L4`).
+    # Scope is the DNS plane and nothing else: port 53 over the k3s Service range
+    # (`10.43.0.0/16`, a recorded cluster anchor, not a per-Service allocation).
+    # The only Services that expose :53 are the resolvers themselves — kube-dns
+    # (the k3s addon) and blocky, whose own ingress already accepts `cluster`
+    # (`infrastructure/controllers/extended/networking/blocky/base/networking/cnp.yaml:18-27`)
+    # — so this lane grants nothing beyond the plane it names. Five per-workload
+    # `:53` egress lanes still exist under `apps/` (`rg -n 'port: "53"' apps/`:
+    # renovate, victorialogs, grafana, ddns-updater, otel-collector); they are the
+    # DNS-duplication debt recorded in `odd/tasks/cilium-policy-refining.md`, not a
+    # widening of this lane, and they stay redundant until that debt is paid.
+    # Rationale and full matrix: docs/til/2026-11-13-clusterip-evaluated-as-world.md
+    - toCIDRSet:
+        - cidr: 10.43.0.0/16
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: UDP
+            - port: "53"
+              protocol: TCP
+    # IDENTITY LANE — the post-DNAT form: matches once the ClusterIP has been
+    # rewritten to a CoreDNS backend, which is what the production datapath shows
+    # today (every live policy verdict on :53 carries the CoreDNS pod IP). Kept so
+    # the rule still names the resolver pods explicitly; it is not sufficient alone.
     - toEndpoints:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: kube-system
@@ -62,6 +94,20 @@ spec:
               protocol: TCP
 
   egress:
+    # ADDRESS LANE for the API (same defect class as the DNS egress lane above):
+    # CoreDNS dials the apiserver through its ClusterIP (10.43.0.1:443), which the
+    # datapath only DNATs to the node IP before the verdict when socket-level LB
+    # runs. Without it the flow is `world` and the entity peer below never matches,
+    # so CoreDNS loses its kubernetes plugin and serves stale records only.
+    # 10.43.0.1 is the first address of the Service range by design, not an allocation.
+    - toCIDRSet:
+        - cidr: 10.43.0.1/32
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
+            - port: "6443"
+              protocol: TCP
     # Forward unresolved queries upstream to Public Internet AND Local Host
     - toEntities:
         - world

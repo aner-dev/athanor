@@ -29,6 +29,20 @@ re-decide the WHAT: genuine unknowns go back to the parent as open questions.
 - **No per-workload DNS lane.** DNS egress is inherited from
   `ccnp-global-dns-egress`. A workload CNP never opens `:53` itself
   (exception: declared public-view DNS, ADR-081 corollary 5 — cite it).
+- **A peer that names a Service or its endpoints asserts that translation runs.**
+  `toEndpoints`, and `toServices` too (it compiles to the same backend-identity
+  selector), only match *after* the datapath rewrites the ClusterIP into a backend
+  IP. On a node where socket-level load balancing is inert, a pod dialing the
+  ClusterIP is evaluated as identity `world` and denied `match none` — measured for
+  real; see `docs/til/2026-11-13-clusterip-evaluated-as-world.md`. So when the
+  destination is a **Service ClusterIP** and a deny would be cluster-wide (the DNS
+  resolver, the API the resolver itself needs), the rule needs an **address lane**
+  (`toCIDRSet` over the Service range, or the pinned VIP) *alongside* the identity
+  lane. This is the single documented exception to the CIDR deny-list below, and it
+  is only acceptable with (a) a comment in the YAML stating the scope and the
+  measurement, (b) a port-pinned `toPorts`, and (c) proof that only the intended
+  plane exposes that port. Exemplar:
+  `infrastructure/controllers/core/networking/cilium/production/network-policies/ccnp-coredns.yaml`.
 - **No per-workload metrics lane where the CCNP gate covers the
   namespace.** Reachability to scrape targets is a CCNP property; check
   the observability baseline first.
@@ -36,6 +50,8 @@ re-decide the WHAT: genuine unknowns go back to the parent as open questions.
   declare labels.
 - **Deny-list applies to examples.** Placeholders (`<ns>`, `<app>`),
   never literals: no IPs/CIDRs, no internal hostnames, no versions.
+  Exception, and only this one: the address lane described above, which is an
+  address on purpose.
 - **Single-value `In` is a review failure** — rewrite as `matchLabels`.
   `In[]` is reserved for true categories that move together (versions,
   tiers), never for enumerating peers (separate `fromEndpoints` /
@@ -104,7 +120,8 @@ owned by its worktree — not fixed from here).
       `apps/portfolio-site/base/networking/cnp.yaml:14-36`).
 - [ ] Egress: named peers + pinned ports only (exemplar
       `apps/forgejo/base/networking/cnp.yaml:79-96`); API egress covers
-      ClusterIP `:443` AND node `:6443` (ADR-081 corollary).
+      ClusterIP `:443` AND node `:6443` (ADR-081 corollary), with an address
+      lane when the caller is a cluster-wide baseline (Hard Rules above).
 - [ ] Envoy CCNP rule carries NO `toPorts` (upstream
       `cilium/cilium#49297`); per-workload rules pin ports.
 - [ ] No DNS lane, no metrics lane (covered above), no secret material,

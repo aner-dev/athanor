@@ -150,6 +150,7 @@ Start with [README](README.md), then [ADR-053](053-adr-lifecycle-standard.md) + 
 | [105](105-vmui-exposure-and-vmanomaly-deferral.md) | Expose Embedded vmui, Defer vmanomaly | Accepted | vmui route planned (follow-up slice); vmanomaly deferred with falsifiable triggers |
 | [106](106-vmui-lane-shape-refinement.md) | vmui CNP Lane Shape Refinement | Accepted | Refines 105§2 (related-only, no supersession): fromEntities ingress + 8428/8429 |
 | [107](107-vmagent-ui-internal.md) | Expose Embedded vmagent UI Internal-Only (CORE Rationale) | Accepted | Mirrors 105/106 for vmagent: vmagent.athanor.local + fromEntities ingress → 8429 |
+| [125](125-alert-plane-agent-consumer-legitimacy.md) | Alert-Plane Consumer Legitimacy — Standing Read-Only Agent Lane, Repair Gated | Proposed | Two consumer classes (device, agent-read) with four legitimacy conditions (ro ACL proven by a refused publish, host-plane token, report-only output, attended start); autonomous repair deferred behind a cumulative bar — a venue surviving ADR-033's nightly sleep, a standing-grant ADR of its own, and a bounded runbook class; identity register stays in conventions, never in an immutable record (related 029/071/092/111/115/124) |
 
 ## Registry / OCI
 

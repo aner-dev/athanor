@@ -12,6 +12,8 @@ Contract:
   * a token whose variable is UNSET renders as an empty string and is
     reported on stderr (the Lidarr key is legitimately absent until L3b —
     a hard failure there would make the pod unstartable for no reason);
+  * comment lines (leading ``#`` or ``;``) are passed through untouched, so
+    prose about tokens is never substituted;
   * the output is written atomically (tmp + rename) with mode 0640;
   * exit code is non-zero only for I/O problems, so a bad template fails the
     init container instead of starting soularr against a half-written file.
@@ -42,7 +44,20 @@ def render(template_text, environ):
         # an env value is the realistic case (echo without -n).
         return value.strip("\r\n")
 
-    return TOKEN.sub(substitute, template_text), missing
+    # Comment lines are passed through untouched. Measured 2026-11-13: the
+    # template's own prose mentioned a `__NAME__`-shaped token, the regex below
+    # happily substituted it, and the renderer logged a confusing
+    # "NAME is unset" for a line that was only a comment. Prose about tokens is
+    # not a token, and a template should not need to police its own comments.
+    rendered_lines = []
+    for line in template_text.splitlines(keepends=True):
+        stripped = line.lstrip()
+        if stripped.startswith(("#", ";")):
+            rendered_lines.append(line)
+        else:
+            rendered_lines.append(TOKEN.sub(substitute, line))
+
+    return "".join(rendered_lines), missing
 
 
 def main(argv):

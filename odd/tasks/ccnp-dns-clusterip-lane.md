@@ -1,0 +1,147 @@
+# ccnp-dns-clusterip-lane — darle al DNS un grant que sobreviva a la falta de traducción pre-política
+
+El ODD padre (`odd/tasks/k3d-dns-clusterip-parity.md`, PR #454) midió que
+`ccnp-global-dns-egress` sólo permite DNS cuando algo traduce el ClusterIP de
+kube-dns a la IP del endpoint **antes** del chequeo L3, y que en prod eso ocurre
+mientras en el nodo k3d no ocurre nunca: la regla es correcta sólo por
+contingencia. Este ODD decide y ejecuta la forma de política que expresa la
+intención de verdad, con la evidencia del padre como input y **sin volver a
+medir** lo ya medido.
+
+Status: Open. Date: 2026-11-13 (last Status Date).
+Branch: `fix/ccnp-dns-clusterip-lane` (creada en worktree, stacked sobre
+`chore/k3d-dns-parity` / PR #454 — parent-first: el padre mergea antes).
+Delivery: `ask-on-risk`. Lane: `disposable-full` (CNP/network). Test runner: loop
+`k3d-local-dev` + `cilium-dbg preflight validate-cnp` (GATE) +
+`cilium connectivity test` (INFORMATIONAL). Prerequisito de host: socket rootful
+`DOCKER_HOST=unix:///run/podman-rootful/podman.sock DOCKER_SOCK=/run/podman-rootful/podman.sock`
+(lo arranca el humano).
+
+## Problem
+
+`ccnp-global-dns-egress` grantea DNS con un peer de **identidad de endpoint**:
+
+```yaml
+endpointSelector: {}
+egress:
+  - toEndpoints:
+      - matchLabels:
+          k8s:io.kubernetes.pod.namespace: kube-system
+          k8s:k8s-app: kube-dns
+```
+
+Los pods resuelven contra `nameserver 10.43.0.10`, o sea el **Service**, no el pod
+de CoreDNS. La regla matchea sólo si socket-level LB reescribe el ClusterIP antes
+del chequeo L3 (`cil_sock4_connect` / `cil_sock4_sendmsg`). Cuando eso no pasa —nodo
+sin proveedor de cgroup, resolución por socket no conectado, o cualquier camino que
+no pase por los hooks de cgroup— el paquete llega con el ClusterIP, que **no tiene
+entrada en ipcache**, Cilium lo clasifica `world` y ninguna regla matchea: `deny,
+match none`.
+
+Medido en el padre (no repetir): misma política y mismo puerto, ClusterIP → `deny
+world`, IP del endpoint → `allow L3-L4`; idéntico en tunnel y en native con paridad
+del live; idéntico sumando `bpf.tproxy`, `bpf.masquerade`,
+`hostLegacyRouting=false`, `bpf.lbExternalClusterIP` y `rules: dns`; idéntico para
+UDP y para **TCP**. Prod, en cambio, traduce pre-política: 115 s de
+`policy-verdict` con 0 flujos hacia `10.43.x` y 0 denies de `:53`.
+
+Consecuencia arquitectural: el grant de DNS del cluster entero — la dependencia de
+bootstrap de todo workload y del propio CoreDNS hacia el apiserver — descansa sobre
+una propiedad del datapath que la política no declara y que el nodo puede perder sin
+que nadie cambie una línea de YAML.
+
+## Specs
+
+- **S1** La política expresa el grant de DNS en la capa en la que el cluster
+  reenvía: el **Service**, no sólo sus endpoints. Forma primaria: peer tipo Service
+  (`toServices` con la referencia al Service `kube-system/kube-dns`), que Cilium
+  resuelve a las identidades de backend al calcular la política y por lo tanto
+  **no** depende de la traducción por paquete. La lane `toEndpoints` existente se
+  conserva (no se reemplaza: sigue siendo la forma correcta para el chequeo
+  post-DNAT y para el ingress de `ccnp-coredns-server`). Check: con la política
+  nueva, en el cluster descartable un pod no exceptuado resuelve por ClusterIP
+  (`dns_rc=0`) y el verdicto de la regla nueva **no** es `world/match none`.
+- **S2** Nada más del par DNS cambia: el ingress `:53` de `ccnp-coredns-server`
+  (`fromEndpoints: - {}`), su egress upstream (`toEntities: world, host`), su egress
+  a Blocky (`toEndpoints` ns+name), y el egress de CoreDNS al apiserver
+  (`toEntities: kube-apiserver, host, remote-node` a `:443`/`:6443`) quedan
+  literalmente iguales salvo lo que S1 exija. Check: diff del archivo limitado a la
+  regla de DNS de `ccnp-global-dns-egress`; CoreDNS sigue resolviendo y sigue
+  llegando al apiserver en el lane.
+- **S3** Prohibido resolver esto con literales de red. Sin `toCIDR` /
+  `toCIDRSet` a `10.43.0.0/16`, sin `world` + puerto 53. Fundamento:
+  `.agents/skills/design-cilium-policy/SKILL.md` (deny-list de IPs/CIDRs) y la
+  superficie: un `world:53` autoriza cualquier resolver de internet a todo el
+  cluster. Check: la política final no introduce ningún CIDR nuevo ni la entidad
+  `world` en la regla de DNS de pods.
+- **S4** La prueba que el padre no pudo hacer, ahora sí: la forma Service **es
+  medible en el lane** porque el ClusterIP queda resoluble en política. Check:
+  matriz de cuatro combinaciones (ambos / sólo `ccnp-global-dns-egress` / sólo
+  `ccnp-coredns-server` / ninguno) en un cluster descartable, cada combinación con
+  su `policy-verdict` capturado y su `dns_rc`, más `cilium-dbg preflight
+  validate-cnp` verde (GATE). Si el verdicto nuevo sigue leyendo `world`, eso es un
+  hallazgo que se reporta, no un pass.
+- **S5** Alcance y seguridad. El cambio es una política cluster-wide de DNS: si sale
+  mal, el cluster entero pierde resolución. Reglas: cero cambios fuera de
+  `infrastructure/controllers/core/networking/cilium/production/network-policies/ccnp-coredns.yaml`
+  y la skill de políticas; verificación post-merge **read-only** en prod
+  (`policy-verdict` con allows de `:53` y `getent` desde un pod existente no
+  exceptuado, sin crear pods en prod); rollback = revert del commit y `flux
+  reconcile`, con el rollback escrito antes de mergear. Teardown del lane
+  obligatorio con la evidencia ya escrita.
+- **S6** La regla de forma queda documentada donde se autora política:
+  `.agents/skills/design-cilium-policy/SKILL.md` gana la regla "cuando el peer es un
+  Service, la forma es `toServices`; `toEndpoints` es una aserción de que socket-LB
+  corre", junto al precedente ya documentado de `cilium/cilium#49297`
+  (`ccnp-entity-ingress-gateway-envoy.yaml:26-29`). Check: la skill cita la regla y
+  el TIL `docs/til/2026-11-13-clusterip-evaluated-as-world.md`.
+
+## Tasks
+
+- T1 [ ] S1-S3 — Leer `design-cilium-policy` (gates A/B/C), el CCNP actual y
+  confirmar el soporte de `toServices` en Cilium `v1.20.4` (CRD + `cilium-dbg
+  policy get`); fijar la forma exacta de la regla y su orden respecto de la
+  existente. Route: inline; delega explore si abre 4+ archivos.
+- T2 [ ] S1,S4 — Cluster descartable (`mise run k3d:up`): RED con la forma actual
+  (reusar la medición del padre, no re-medir a ciegas) y GREEN con la forma nueva;
+  capturar ambos `policy-verdict` completos. Route: lane de la skill.
+- T3 [ ] S1,S2,S3 — Implementar el cambio del CCNP con la evidencia de T2 al lado;
+  `cilium-dbg preflight validate-cnp` verde y diff acotado a la regla de DNS.
+  Route: lane de la skill. Risk: item 2 (política de seguridad cluster-wide).
+- T4 [ ] S4,S2 — Matriz de cuatro combinaciones + `cilium connectivity test`
+  informacional con `--single-node`; verificar que CoreDNS conserva apiserver y
+  upstream. Route: lane de la skill.
+- T5 [ ] S5 — Rollback escrito, teardown con evidencia, PR (merge lo decide el
+  humano) y verificación post-merge read-only en prod. Route: inline.
+- T6 [ ] S6 — Regla de forma en `design-cilium-policy` + cross-ref al TIL.
+  Route: inline.
+
+## Decisiones que este ODD NO puede tomar solo
+
+- **Forma final de la regla** (T1): `toServices` sola, o `toServices` **y**
+  `toEndpoints` juntas. Recomendación de quien abre el ODD: las dos, con
+  `toServices` como el grant que sobrevive y `toEndpoints` como el que documenta la
+  intención post-DNAT; si el diff queda más chico con una sola, `toServices` sola.
+  La decisión se toma con el verdicto de T2 en la mano, no antes.
+- **Ventana de aplicación**: el cambio toca DNS de todo el cluster; el humano
+  decide cuándo entra (post-merge single-writer).
+
+## Alternativas rechazadas (y por qué)
+
+- **Alinear el lane a los valores del live** (alinear `mise/tasks/k3d/up`): medido y
+  **insuficiente** — el eje no es `routingMode` ni el resto de los `--set`
+  (padre L9). No arregla nada y esconde el límite del lane.
+- **`toCIDR`/`world` + `:53`**: viola la deny-list de la skill de políticas y
+  autoriza cualquier resolver externo a todo el cluster. Es el workaround que el
+  repo ya usó para el hop Gateway→backend ClusterIP (`cilium/cilium#49297`), pero
+  ahí el peer es un backend puntual del Gateway y acá sería DNS para todos.
+- **Cambiar el resolver de los pods** (`dnsConfig` con IP de endpoint): convierte un
+  problema de política en uno de configuración por workload, y el ClusterIP sigue
+  siendo el camino por defecto de todo pod nuevo.
+
+## Log
+
+- L1 (user, verbatim, 2026-11-13): "ok, documenta esto thoroughly, y explicame algo mas arquitectural y funcionalmenme porque requiere un CCNP change. si tenes ya info suficiente, crea el worktree y commitea el ODD asi lo ejecuto en paralelo a tu explicacion"
+- L2 (evidence, 2026-11-13): input completo del padre en
+  `odd/tasks/k3d-dns-clusterip-parity.md` (S1-S5, Resultado, L4-L13) y
+  `docs/til/2026-11-13-clusterip-evaluated-as-world.md`. No se re-mide: se cita.

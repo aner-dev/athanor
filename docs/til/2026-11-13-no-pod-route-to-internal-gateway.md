@@ -170,3 +170,34 @@ Además, `cilium-dbg policy trace` **no existe en esta versión** del agente (s�
 Regla para el próximo intento: aplicar la regla candidata, correr `policy-verdict`, conectar desde el
 pod etiquetado, y recién entonces leer el resultado. Y registrar qué se midió con la regla puesta y qué
 sin ella, porque las dos cosas se confunden fácil.
+
+## Corrección de otro lane, medida en prod el mismo día
+
+El método de arriba quedó incompleto, y conviene saber por qué antes de repetirlo. Medición del lane
+`chore/k3d-dns-parity` sobre el clúster vivo (Cilium 1.20.4, el pin de producción):
+
+```
+cilium-dbg bpf lb list   | rg 249.204   ->  10.43.249.204:443/TCP [ClusterIP, l7-load-balancer] (L7LB Proxy Port: 18035)
+cilium-dbg service list  | rg 249.204   ->  10.43.249.204:443/TCP => 127.0.0.1:18035/TCP (active)
+```
+
+El ClusterIP del gateway interno **no es un DNAT a pods: es un L7 LB de Cilium**, y su destino es el
+proxy Envoy local (`127.0.0.1:18035`). Eso corrige tres cosas de lo que escribí más arriba:
+
+- **No hay identidad de backend que nombrar.** `toEndpoints`, `toServices` y `toEntities: cluster` no
+  matchean nunca ese destino: el egress del llamante se evalúa contra el ClusterIP y cae en `world`.
+- **`--type policy-verdict` no alcanza para este destino**, porque la pata redirigida a
+  `127.0.0.1:18035` no emite veredicto sobre la dirección del ClusterIP. Eso explica el "ni drop ni
+  veredicto" que reporté: no significaba que la política estuviera bien, significaba que estaba
+  mirando un flujo que no aparece ahí.
+- Lo que sí matchea es una **lane de dirección**: `toCIDRSet` al ClusterIP (o a `10.43.0.0/16`) con su
+  puerto. El mismo patrón ya estaba medido para DNS —`toServices` sobre el Service de kube-dns compila
+  al mismo selector de endpoints y no resuelve; el repo lo tenía registrado en
+  `apps/headscale/base/networking/cnp.yaml:93`.
+
+Orden correcto para diagnosticar esto: `cilium-dbg monitor --type drop` y `--type trace` filtrados por
+el **source port**, más `ip route get <dst>`. Regla que me costó tres intentos: **no autorizar política
+contra un flujo que no ves en un veredicto** — primero hay que encontrar dónde se ve.
+
+Atribución: mediciones del lane `chore/k3d-dns-parity` (sesión `01a1d618`), 2026-11-13, incluida la
+corrección de `toServices`, que vive en su PR #461; este TIL la citaba mal.

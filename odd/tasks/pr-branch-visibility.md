@@ -22,3 +22,4 @@ TDD: off (docs-only, no runner). Checks: branch-name GATE + base-integrity (mach
 
 - L1 verbatim original: "Esa es forgejo UI, pero al trabajr en paralelo en multipels worktrees, me gustaria ver el nombre de la rama en el PR, lo que NO puedo ver ahora. Solo veo 'opened by forgejo_admin', lo que no sirve de casi nada. Se puede cambiar eso through config? O deberiamos abrir issue en forgejo?"
 - L2 decision: suffix `[<type>/<slug>]` in title (not body/template) because list shows title only; template/body invisible in list. Tracker commit d28b3a2c; standards commit 59a19f3e. Upstream: Codeberg GET 200, POST-noauth 401, no host PAT — manual create required.
+- L3 2026-11-13 pending-ops: created `docs/codeberg-pending-operations.md` (P1 PAT `codeberg-issue-filer` pending, P2 upstream POST pending-policy per Codeberg 2026-07 AI-repo motions; `tea` retired → `gt`).

@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+#MISE description="Mint or reuse the 6h OpenBao session child the agent plane reads (one pop-up per day)"
+#MISE alias="bao-session"
+#
+# Thin wrapper on purpose: the logic is scripts/bao-session.sh (single SSOT,
+# unit-tested offline by tests/scripts/test-bao-session.sh). This file only
+# gives it a task name.
+#
+# Registered name: `mise run cluster:bao-session` — file tasks at
+# mise/tasks/<dir>/<file> auto-discover as <dir>:<file>. `bao:auth` is the
+# sibling that opens the one authorized KeePassXC pop-up; this one converts that
+# unlock into a 6h child so the rest of the day is pop-up free.
+#
+#   eval "$(mise run bao:auth)"      # the one pop-up: root token in this shell
+#   mise run cluster:bao-session     # mint the 6h read-only child, cached 0600
+#   mise run gh:agent -- <args>      # ... and from here on: no pop-up
+#
+# Requirements: BAO_TOKEN for a mint (the reuse path needs none), jq, bao, and
+# policy `agent-session-reader` applied from tofu/openbao/base/policies.tf.
+# Normative source: docs/conventions/host-credential-standard.md §4, §6, §7.
+
+set -euo pipefail
+
+script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+exec bash "${script_dir}/../../../scripts/bao-session.sh" "$@"

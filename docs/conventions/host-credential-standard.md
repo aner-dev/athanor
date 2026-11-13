@@ -64,7 +64,8 @@ Two consequences, both mandatory:
 | agent `gh` | OpenBao `secret/data/host/agent/gh` → `GH_TOKEN`, agent profile forced | `mise run gh:agent -- <gh args>` (`scripts/gh-harness.sh --credential c1a\|c3 run`) | keyring, empty-profile fallback |
 | agent `gt` | OpenBao `secret/data/host/agent/gt` → `GITEA_TOKEN` + `GITEA_CLI_HOST` + `GITEA_CLI_USER`, env-only | `mise run gt:agent -- <gt args>` (`scripts/gt-harness.sh run`) | keyring, `gt auth token`, `gt auth login` |
 | `podman login` | OpenBao `secret/data/host/agent/gt`, property `forgejo_registry_token` → stdin | `mise run podman:login` | `secret-tool` |
-| `bao` root | KeePassXC entry `openbao root token`, per operation | `eval "$(mise run bao:auth)"` | a persisted token, an rc-file export |
+| `bao` root | KeePassXC entry `openbao root token`, per operation | `eval "$(mise run bao:auth -- --root)"` | a persisted token, an rc-file export |
+| agent lookups (`gh`, `gt`, `podman`, `host:mint`) | OpenBao **session child** — policy `agent-session-reader`, TTL 6h — cached at `$XDG_RUNTIME_DIR/bao-session-token` (0600) | `mise run cluster:bao-session`, then the materializers | a token file anywhere else, an rc-file export |
 | host-plane record (write) | OpenBao `secret/data/host/agent/*`, properties written in place | `mise run host:seed` (create is plumbing; overwrite needs `--rotate` + ack) | a blind `bao kv put`, a value in argv |
 | Forgejo scoped token (create/delete) | minted through the v17 admin API, bounded by `scripts/host-mint.manifest` | `mise run host:mint`, `mise run host:revoke` | a UI PAT, a scope above the ceiling, a token with no recorded DELETE |
 
@@ -85,6 +86,18 @@ and they exec the child CLI with the credential in its environment.
   `~/.vault-token` stays forbidden.
 - **`bao:auth` is on-demand only.** It is never sourced ambiently (`_.source`,
   shell rc, direnv): the root token must not be present in every shell.
+- **The session cache is the one bounded carry-over, and it is read-only.**
+  `mise run cluster:bao-session` mints a **child** of the authorized unlock
+  (`policy agent-session-reader`, TTL 6h) and caches it at
+  `$XDG_RUNTIME_DIR/bao-session-token` (mode 0600; `TMPDIR` fallback at the same
+  mode). Within its window that child satisfies the lookup gates — `gh`, `gt`,
+  `podman`, `host:mint` — with no KeePassXC dialog, which is what "one unlock
+  per day" means mechanically. It carries **no** `sudo`, nothing outside
+  `secret/data/host/agent/*`, and it never replaces the root token for a write:
+  `host:seed`, `contract:ceremony`, `bao:converge` and every provisioning step
+  still require the pop-up. `bao:auth` serves the child while it is live and
+  `bao:auth -- --root` bypasses it. The root-token transport rules above are
+  unchanged — the child is a separate, narrower credential, not a second root.
 - **Exactly one credential in play.** A materializer refuses to run when a
   token is already set in the environment (`GH_TOKEN`, `GITHUB_TOKEN`,
   `GITEA_TOKEN`) instead of silently overriding it.
@@ -120,6 +133,10 @@ and they exec the child CLI with the credential in its environment.
 - Reading a secret value to "verify" it. Verify by effect (§7).
 - An empty-profile fallback: "no record found" must exit non-zero and name the
   path and the property, never resolve a different credential.
+- A session token written anywhere other than
+  `$XDG_RUNTIME_DIR/bao-session-token` (0600, `TMPDIR` fallback at the same mode),
+  or exported into a shell rc. The session file is a cache of the unlock that
+  authorized it, never a credential the human keeps.
 
 ## 6. Seeding and minting the host plane (agent plumbing, ADR-111)
 
@@ -144,6 +161,18 @@ Two wrappers, one rule each:
   the calling process. `mise run host:mint -- status` prints ceilings and
   vault-gate state and asserts granted ⊆ ceiling, so the bound and the
   measurement cannot drift.
+- **`mise run cluster:bao-session`** mints the session child described in §4:
+  `scripts/bao-session.sh` calls `bao token create -policy=agent-session-reader
+  -ttl=6h`, verifies the child answers its own `token lookup -self` **before**
+  caching it (a child that fails the check is revoked, so a broken mint never
+  becomes a six-hour stale cache), and writes one 0600 record atomically. It
+  reuses a live child whose remaining TTL is above a 30-minute floor, and it is
+  the **only** reader of that file — the gates call it, they do not re-derive
+  the path, the mode or the TTL. The policy lives in
+  `tofu/openbao/base/policies.tf` and is applied by the provisioning lane, never
+  minted by the script. Recovery when a child was revoked server-side before its
+  TTL ran out: `mise run cluster:bao-session -- mint --force` (still needs the
+  root token: a replacement child is a mint, not a read).
 
 **An acknowledgement is a decision, not a control** (ADR-111 D2). It records
 that a human saw the exact request — account, scopes, purpose, delete plan — in
@@ -175,6 +204,7 @@ the wrapper, because those are converged from the contract (D6).
 ## 7. Verification (by effect, never by value)
 
 ```sh
+mise run cluster:bao-session           # mint/reuse the 6h read-only child (names only)
 mise run gh:whoami                       # profile, host, account — no values
 mise run gt:doctor                       # :443 health + gt auth status — no values
 mise run gt:agent -- issue list --limit 1
@@ -189,9 +219,13 @@ commands is the CLI's mounts preflight (CLI ≥2.7.1 sends it even with `-mount=
 and even as root — use `bao read` for a direct GET), not proof of a missing
 credential.
 
-**Pop-up accounting is the acceptance test.** One prompt at most for
-`bao:auth`, zero for every command that runs while that export lives, and zero
-for the materializers themselves (they read OpenBao, not the keyring).
+**Pop-up accounting is the acceptance test.** One prompt at most per 6h
+session window for `bao:auth` (zero while `mise run cluster:bao-session`'s child
+is live), zero for every command that runs after it, and zero for the
+materializers themselves (they read OpenBao, not the keyring). A prompt on every
+command is the defect, and `mise run cluster:bao-session status` is how the
+cache is measured: policy, accessor, remaining TTL and path — names and shapes,
+never a value.
 
 ## References
 
@@ -209,5 +243,10 @@ for the materializers themselves (they read OpenBao, not the keyring).
 - `docs/guides/human-vs-agentic-responsibility-matrix.md` — ceremony vs
   plumbing, per-operation authorization.
 - `scripts/gh-harness.sh`, `scripts/gt-harness.sh` — the materializers.
+- `scripts/bao-session.sh` — mints/reuses/reads the session child; the only
+  reader of `$XDG_RUNTIME_DIR/bao-session-token`. Offline proof:
+  `bash tests/scripts/test-bao-session.sh`.
+- `tofu/openbao/base/policies.tf` — `agent-session-reader`, the one policy a
+  session child may carry (read-only, `host/agent` subtree only).
 - `odd/tasks/host-credential-standard.md` — the change that produced this
   standard (specs, decisions, log).

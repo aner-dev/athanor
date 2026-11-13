@@ -324,6 +324,10 @@ file = "mise/tasks/cluster/bao-auth"
 # yet provisioned (sysadmin ADR-015).
 raw = true
 
+[tasks."bao:session"]
+description = "Mint or reuse the 6h OpenBao session child (one pop-up per window)"
+file = "mise/tasks/cluster/bao-session"
+
 [tasks."bao:verify"]
 description = "Verify OpenBao root-token health without printing values (exit 0/1)"
 file = "mise/tasks/cluster/bao-verify"

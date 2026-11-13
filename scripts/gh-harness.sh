@@ -63,12 +63,15 @@
 #   GH_HARNESS_STATE_DIR  dedupe state dir (default: $XDG_STATE_HOME/gh-harness)
 #   NTFY_URL  ntfy topic URL for notify-push (required there, never printed)
 #   GH_AGENT_TOKEN_PATH  OpenBao KVv2 record holding the agent credentials
-#   BAO_ADDR / BAO_TOKEN  OpenBao endpoint and token (eval "$(mise run bao:auth)")
+#   BAO_ADDR / BAO_TOKEN  OpenBao endpoint and token (eval "$(mise run bao:auth)",
+#                         or the 6h cached child: mise run cluster:bao-session)
 set -euo pipefail
 
 readonly ALLOWED_HOSTS="github.com"
 readonly HUMAN_PROFILE="$HOME/.config/gh"
 readonly AGENT_PROFILE="$HOME/.config/gh-agent"
+
+script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 
 # Host-plane agent material. The record lives in OpenBao (the repo's
 # machine-material home); one record, one property per credential class.
@@ -91,6 +94,9 @@ credential_class=""
 # Human-readable origin of the materialized credential (record path +
 # property, never a value). Empty on the human/keyring path.
 credential_origin=""
+# Where BAO_TOKEN came from: none (unset, no cache), env (the caller set it),
+# or cache (adopted from the 6h read-only session child). Names only.
+session_source="none"
 # broker mode: when --credential broker, we mint installation tokens
 broker_mode=0
 
@@ -107,6 +113,27 @@ usage() {
   # sentinel: later comment blocks in this file (cmd_token's) also start with
   # `# Usage:` and must not leak into --help.
   awk '/^# Usage:/{seen=1} seen{print} /^# Environment:/{exit}' "$0" | sed 's/^# \{0,1\}//'
+}
+
+adopt_session_token() {
+  # Session cache first (docs/conventions/host-credential-standard.md §4/§6):
+  # while a 6h read-only child minted by `mise run cluster:bao-session` is live,
+  # the agent lookups below run with no KeePassXC dialog. scripts/bao-session.sh
+  # owns that file, its 0600 rule, its path and its reuse floor, so none of that
+  # is re-implemented here; the helper never mints and never touches the keyring.
+  if [[ -n "${BAO_TOKEN:-}" ]]; then
+    if [[ "${session_source}" == "none" ]]; then
+      session_source="env"
+    fi
+    return 0
+  fi
+  [[ -x "${script_dir}/bao-session.sh" ]] || return 0
+  local session
+  session="$(bash "${script_dir}/bao-session.sh" token 2>/dev/null || true)"
+  [[ -n "${session}" ]] || return 0
+  export BAO_TOKEN="${session}"
+  unset session
+  session_source="cache"
 }
 
 preflight() {
@@ -404,10 +431,15 @@ resolve_agent_token() {
   property="$(agent_property_for "${class}")"
 
   command -v bao >/dev/null 2>&1 || die 127 "bao (OpenBao CLI) not found in PATH"
+  adopt_session_token
+  # Explicit gate: before this, an unset token fell through to the read and sent
+  # an unauthenticated request at the vault. Refuse first, name the fix.
+  [[ -n "${BAO_TOKEN:-}" ]] \
+    || die 2 "BAO_TOKEN is unset and no live session cache exists — one authorized pop-up: run 'mise run cluster:bao-session' (mints the 6h read-only child and caches it 0600) or 'eval \"\$(mise run bao:auth)\"' for a root token in this shell, then retry"
 
   local raw
   if ! raw="$(bao read -format=json "${path}" 2>/dev/null)"; then
-    die 2 "cannot read property '${property}' from OpenBao (${path}) — the agent path has no keyring fallback. Check BAO_ADDR (${BAO_ADDR:-unset}) and BAO_TOKEN (eval \"\$(mise run bao:auth)\"). Connectivity first move is the declarative route: BAO_ADDR=https://bao.athanor.local (no port-forward needed). The manual forward is break-glass only, when the route itself is down: kubectl port-forward -n openbao svc/openbao-openbao 8200:8200"
+    die 2 "cannot read property '${property}' from OpenBao (${path}) — the agent path has no keyring fallback. Check BAO_ADDR (${BAO_ADDR:-unset}) and BAO_TOKEN: run 'mise run cluster:bao-session' (one authorized pop-up, 6h read-only child cached 0600) or 'eval \"\$(mise run bao:auth)\"' for a root token in this shell. Connectivity first move is the declarative route: BAO_ADDR=https://bao.athanor.local (no port-forward needed). The manual forward is break-glass only, when the route itself is down: kubectl port-forward -n openbao svc/openbao-openbao 8200:8200"
   fi
 
   local value
@@ -503,10 +535,11 @@ cmd_token() {
   # Read broker credentials from OpenBao
   local path="${GH_AGENT_TOKEN_PATH:-${BROKER_TOKEN_PATH_DEFAULT}}"
   command -v bao >/dev/null 2>&1 || die 127 "bao (OpenBao CLI) not found in PATH"
+  adopt_session_token
 
   local raw
   if ! raw="$(bao read -format=json "${path}" 2>/dev/null)"; then
-    die 2 "cannot read broker credentials from OpenBao (${path}) — check BAO_ADDR and BAO_TOKEN (eval \"\$(mise run bao:auth)\"). Connectivity first move is the declarative route (BAO_ADDR=https://bao.athanor.local); the manual port-forward is break-glass only"
+    die 2 "cannot read broker credentials from OpenBao (${path}) — check BAO_ADDR and BAO_TOKEN (run 'mise run cluster:bao-session' for the 6h read-only child, or eval \"\$(mise run bao:auth)\" for a root token). Connectivity first move is the declarative route (BAO_ADDR=https://bao.athanor.local); the manual port-forward is break-glass only"
   fi
 
   local private_key app_id installation_id

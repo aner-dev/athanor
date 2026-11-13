@@ -1,14 +1,20 @@
 #!/usr/bin/env bash
-#MISE description="Print export lines for OpenBao auth from KeePassXC (eval the output, exports die with this process)"
+#MISE description="Print export lines for OpenBao auth from the session cache or KeePassXC (eval the output, exports die with this process)"
 #MISE alias="bao-auth"
 
 set -euo pipefail
 
 # On-demand only: never ambient via _.source or shell rc — the root token
 # must not live in every shell. Usage:
-#   eval "$(mise run bao:auth)"
+#   eval "$(mise run bao:auth)"              # session cache first, pop-up only if none
+#   eval "$(mise run bao:auth -- --root)"    # always the root token (cache bypassed)
 #
-# Attempt order (sysadmin ADR-015, keyfile-only machine DB):
+# Attempt order:
+# 0. The cached session child (scripts/bao-session.sh: policy
+#    agent-session-reader, TTL 6h, file 0600 under $XDG_RUNTIME_DIR). While it is
+#    live this task opens no KeePassXC dialog at all — that is the point of the
+#    child: one pop-up per day, not one per command. The child is read-only, so
+#    a lane that writes (host:seed, contract:ceremony, converge) needs --root.
 # 1. keyfile-only machine DB via `keepassxc-cli show -a Password -s --no-password` — no D-Bus
 #    connection, so no per-connection access prompt (keepassxc#7464).
 # 2. `secret-tool lookup` — D-Bus path, kept as fallback until the machine DB
@@ -23,6 +29,42 @@ machine_db="${KEEPASSXC_MACHINE_DB:-${HOME}/.config/keepassxc/machine.kdbx}"
 machine_keyfile="${KEEPASSXC_MACHINE_KEYFILE:-${HOME}/.config/keepassxc/machine.keyx}"
 entry_title='openbao root token'
 require_machine_db="${KEEPASSXC_REQUIRE_MACHINE_DB:-}"
+
+# Pure-bash path resolution (no `dirname`): this task is exercised by an
+# offline suite whose PATH is a hermetic sandbox of four core tools.
+script_dir="$(cd -- "${BASH_SOURCE[0]%/*}" && pwd)"
+session_helper="${script_dir}/../../../scripts/bao-session.sh"
+force_root=0
+for arg in "$@"; do
+  case "${arg}" in
+    --root) force_root=1 ;;
+    -h|--help)
+      printf '%s\n' "Usage: mise run bao:auth [-- --root]" \
+        "  (no flag)  session cache first: a live 6h child means no KeePassXC dialog," \
+        "             falling back to the machine DB / secret-tool path" \
+        "  --root     skip the session cache and always read the root token"
+      exit 0 ;;
+    *)
+      printf 'bao-auth: error: unknown argument %s (the only flag is --root)\n' "${arg}" >&2
+      exit 2 ;;
+  esac
+done
+
+# Cache-first: scripts/bao-session.sh is the only reader of that file, so the
+# 0600 rule, the TTL floor and the path resolution are not re-implemented here.
+# The helper prints the value and exits 0 only for a usable session; it is
+# silent when there is none, and it never mints (minting needs --root anyway).
+if [[ "${force_root}" -eq 0 && -x "${session_helper}" ]]; then
+  session_token="$(bash "${session_helper}" token 2>/dev/null || true)"
+  if [[ -n "${session_token}" ]]; then
+    # Hex tokens contain no quotes; single-quoting is safe here.
+    printf "export BAO_TOKEN='%s' VAULT_TOKEN='%s'\n" "${session_token}" "${session_token}"
+    if [[ -t 1 ]]; then
+      echo "Hint: serving the cached session child (policy agent-session-reader, read-only). A root token needs: eval \"\$(mise run bao:auth -- --root)\"" >&2
+    fi
+    exit 0
+  fi
+fi
 
 token=""
 # Why the zero-dialog path did not yield a token. Carries entry names and file

@@ -76,14 +76,26 @@ spec:
               # not a default.
               - name: ND_SCANNER_PURGEMISSING
                 value: "never"
-              # S4: group-writable files under /data (shared with the 568
-              # family identity), same rule as qui.
-              - name: ND_UMASK
-                value: "002"
-              # S3: documented guard — refuse to run as uid 0. Stated
-              # explicitly because the upstream image ships `User:` unset
-              # (verified with `crane config`), so nothing but this manifest
-              # and the pod securityContext below keeps it non-root.
+              # S4: no group-writable knob exists. Navidrome has NO umask
+              # option (verified against the upstream options table
+              # 2026-11-13) — an `ND_UMASK` here would be dead config that
+              # reads like a guarantee. Ownership under /data comes from the
+              # pod fsGroup below, and /music is read-only.
+              # S4: NO external agents in v1 — no Deezer, Last.fm,
+              # ListenBrainz or Spotify keys, so the pod needs no egress at
+              # all (the CNP's egress stance). Explicitly OFF because upstream
+              # ships EnableExternalServices=true and defaults
+              # ND_AGENTS=deezer,lastfm,listenbrainz: with egress denied those
+              # lookups would each pay a DNS resolve + connect timeout on the
+              # artwork path instead of failing fast. Turning an agent on later
+              # is a new authorization: it opens world egress and adds a
+              # credential.
+              - name: ND_ENABLEEXTERNALSERVICES
+                value: "false"
+              # S3: documented guard — refuse to run as uid 0. Upstream
+              # defaults this to FALSE, and the image ships `User:` unset
+              # (verified with `crane config`), so nothing but this line and
+              # the pod securityContext below keeps the process non-root.
               - name: ND_ENFORCENONROOTUSER
                 value: "true"
               # S4: NO external agents in v1 — no Deezer, Last.fm, Spotify or

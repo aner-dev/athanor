@@ -14,7 +14,8 @@ value and was explicitly excluded.
 |---|---|---|
 | Vehicle | bjw-s `app-template` 5.3.0 via shared OCI pin | ADR-113: no upstream chart exists |
 | Image | `deluan/navidrome:0.64.2` + digest | re-read with `crane digest` at authoring; never `:latest` |
-| Identity | `568:568`, `fsGroup 568`, `UMASK 002`, `EnforceNonRootUser` | image has no PUID/PGID — it runs as the `user:` it is given (upstream #531) |
+| Identity | `568:568`, `fsGroup 568`, `EnforceNonRootUser=true` | image has no PUID/PGID — it runs as the `user:` it is given (upstream #531); there is no umask option upstream, so ownership comes from `fsGroup` |
+| External services | `EnableExternalServices=false` | upstream defaults to on (`ND_AGENTS=deezer,lastfm,listenbrainz`); with no egress allowed each lookup would burn a DNS+connect timeout |
 | Strategy | `Recreate` | RWO sqlite volume + RWO media claim shared with the torrent plane |
 | `/data` | `longhorn-strict-local` 2Gi, `keep`, group `navidrome` | `navidrome.db` holds playlists/starred/playcounts — NOT regenerable from files |
 | `/music` | `subPath media/music` of `qbittorrent-data`, **read-only** | producer-owned volume (`storage-management.md` Q2); writing there would break the *arr hardlink contract |
@@ -47,10 +48,13 @@ Provisional lane (T3): Longhorn daily snapshot + weekly S3 backup for the
 the whole v1 safety net for playlists/starred/playcounts.
 
 **OPEN (never silent):** whether the sqlite file should additionally get a
-logical dump (`.backup`/VACUUM INTO) into the `athanor-vault` RustFS lane is
-still undecided. A volume snapshot of a running sqlite (WAL) volume restores
-consistently through Longhorn, but it is not a portable logical backup; the
-RustFS verdict for this app stays open until that is answered.
+logical backup — Navidrome ships its own `Backup.Path` / `Backup.Schedule` /
+`Backup.Count` options (verified upstream 2026-11-13) which write sqlite copies
+inside `DataFolder`, i.e. on the same volume a Longhorn snapshot already
+covers — or a portable dump into the `athanor-vault` RustFS lane. A volume
+snapshot of a running sqlite (WAL) volume restores consistently through
+Longhorn, but it is not a portable logical backup; the RustFS verdict for this
+app stays open until that is answered.
 
 ## CNP
 

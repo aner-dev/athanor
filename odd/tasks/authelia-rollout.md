@@ -1,0 +1,37 @@
+# Authelia full rollout — every browser UI behind one login
+
+Status: Active. Base: `forgejo/main` (57441b99). Branch: `feat/authelia`.
+Parent tracks: engine (#393) → boot fix (#421) → route fix (#423) → pilot 3 UIs (#425) → 302 redirect (#427). Portal 200, pilot 302s verified live.
+
+## Specs
+
+- S1: un solo login en `auth.athanor.local` abre TODAS las UIs de browser (hubble, flux, vmui ya; resto en este lane).
+- S2: fallback nativo donde exista; break-glass = revert route-scoped; `openbao`, `ntfy`, `registry`, L4/SSH, sitios públicos: EXCLUIDOS por ADR-119 §7, no se re-litiga.
+- S3: OIDC nativo donde la app lo hable (Grafana, Forgejo); forward-auth edge para el resto.
+- S5: fail-closed siempre; sin `failOpen` en ningún lado.
+
+## Phases
+
+- [ ] Fase 1 — Reset de credenciales (ceremonia abajo). Bloquea todo login real. El `users_database.yml` aplicado en T9b trae un username distinto de `authelia` (log 2026-11-13: `user not found` para input `authelia`); ningún agente creó usuarios (solo hubo placeholders).
+- [ ] Fase 2 — OIDC nativo: Grafana + Forgejo. Restaura `identity_providers.oidc` CON los primeros clients (reversión deliberada del fix #421); client_secrets en OpenBao vía broker; config lado app (`GF_AUTH_GENERIC_OAUTH`, `[oauth2]` Forgejo); logins nativos quedan. Ruta forgejo-http: carve-out `*.git/info/refs`, `git-upload-pack`, `git-receive-pack` (git-over-HTTPS sigue con tokens).
+- [ ] Fase 3 — Read-only restantes, una por una con auditoría machine-client (grep hostname en `scripts/` + skills; carve-out o filtro pleno): `vmagent`, `blocky`, `longhorn`, `rustfs`. (`headplane` se decide en la fase: tiene redirect + sesión propia.)
+- [ ] Fase 4 — Arr/media (`prowlarr`, `qui`): auditar si *arr habla a `qui.athanor.local/api` directo.
+- [ ] T5 — Login real humano + drill break-glass con timings (sesión con humano).
+
+## Receta por ruta (probada 3×)
+
+Filtro ExternalAuth + `from` en grant + catch-all existente + L2/L3 + matriz viva (302 anónimo / 200 logueado / 200 API máquina). Commits por UI. PRs chicos. Merge humano.
+
+## Fase 1 — ceremonia de reset (ONGING)
+
+Estado: el humano generó password+hash con `--random` y los pegó en el chat → SE CONSIDERAN EXPUESTOS (historial shell `~/.zsh_history`, scrollback, transcript). Debe regenerar AMBOS. El digest solo no es sensible (es el verificador); el password sí.
+
+Pasos para el humano:
+1. Borrar la línea del historial: `history -d <n>` en la sesión + quitarla de `~/.zsh_history` + limpiar scrollback. Reemplazar la entrada KeePassXC cuando llegue el nuevo password.
+2. Regenerar SIN que se imprima: `podman run ghcr.io/authelia/authelia:4.39.24 authelia crypto hash generate argon2` (prompt interactivo, no `--random`), guardar el password SOLO en KeePassXC.
+3. Pegar acá SOLO el nuevo Digest (`$argon2id$...`). Jamás el password.
+4. El agente arma `users_database.yml` propuesto (usuario `authelia`, displayname, email, password = nuevo hash) → broker `contract:apply --dry-run` → humano aprueba → humano aplica → `bao:converge` → `bao:audit --live` → login real verifica (T5 adelantado para Fase 1).
+
+## Log
+
+- L1 (2026-11-13): el humano pide rollout total + plan para sesión fresca en `feat/authelia`; reporta `user:authelia | pass:authelia` que no funcionan y sospecha que un agente creó otros. Diagnóstico con logs: `user not found` para input `authelia` (11:40 UTC) — el archivo aplicado en T9b trae otro username; agentes nunca tuvieron plaintext (solo placeholders). Password+hash `--random` pegados en chat → quemados, regenerar ambos.

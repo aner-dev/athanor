@@ -421,29 +421,69 @@ spec:
           REQUEST_ID_HEADERS: "X-Request-ID,X-Correlation-ID"
         "log.console":
           COLORIZE: "false"
-      #NOTE: `gitea.oauth` is DELIBERATELY absent. PR #430 wired it and took the
-      #forge down: the chart runs `gitea admin auth add-oauth` from the
-      #configure-gitea init container, and two things in that invocation are wrong
-      #for Forgejo 17.0.1-rootless (both measured in a throwaway container):
+      # -- Native OIDC login (Authelia), re-landed on the ClusterIP path --
+      # This is the block #448 reverted, with ONE difference that is the whole
+      # point of odd/tasks/forgejo-oidc-discovery.md: the discovery URL no longer
+      # points at the internal Gateway VIP.
       #
-      #  1. `provider` must be `openidConnect` (lowercase `d`), not `openIdConnect`.
-      #     The wrong case does not say "unknown provider": it surfaces as
-      #     `Command error: auth source is not activated`, which reads like a
-      #     permissions problem and sends you hunting in the wrong place.
-      #  2. For `openIdConnect` the CLI ignores `--use-custom-urls` and still demands
-      #     `--auto-discover-url` (`Command error: invalid Auto Discovery URL`), so the
-      #     pod must fetch https://auth.athanor.local/.well-known/openid-configuration
-      #     server-side: that needs `athanor.local` DNS, the internal CA in the image's
-      #     trust store and an egress lane. None of that exists for this workload yet.
+      # Two CLI facts, both measured against the pinned image
+      # (code.forgejo.org/forgejo/forgejo:17.0.1-rootless in a throwaway
+      # container), and both already fatal once (#430, #442):
       #
-      # The rollback is the whole block, not a value: with `oauth` empty the init
-      # script only prints "no oauth configuration... skipping." and the pod boots.
-      # Follow-up lane: wire it back with autoDiscoverUrl plus DNS/CA/egress, and
-      # prove it in the k3d loop — the render-only proof of PR #430 could not catch a
-      # runtime CLI rejection, which is exactly what took the forge down.
-      # The `forgejo-cookie` ExternalSecret and its contract payload stay in place:
-      # the credential is the one that follow-up will consume, and removing the
-      # payload needs a contract deletion the broker does not perform.
+      #  1. `provider` MUST be `openidConnect` (lowercase `d`). The wrong case does
+      #     not say "unknown provider": it surfaces as `Command error: auth source
+      #     is not activated`, which reads like a permissions problem and sends you
+      #     hunting in the wrong place.
+      #  2. For `openidConnect` the CLI IGNORES `--use-custom-urls` and still
+      #     demands `--auto-discover-url` (`Command error: invalid Auto Discovery
+      #     URL`), so NO custom/auth/token/userinfo URL keys appear here — only
+      #     `autoDiscoverUrl`. The document is fetched SERVER-SIDE, by the
+      #     `configure-gitea` init container, from inside this pod, which is why a
+      #     render-only proof cannot see it fail.
+      #
+      # S1 — no dependency on the Gateway VIP. `auth.athanor.local` resolves to
+      # 192.168.100.241, the internal Gateway VIP, and pod->VIP hangs
+      # intermittently (odd/tasks/pod-gateway-vip.md); that is exactly how #442
+      # took the forge down: `dial tcp 192.168.100.241:443: i/o timeout` from this
+      # init container. The URL below is therefore the Authelia ClusterIP —
+      # `http://` because TLS terminates at the Gateway and the Service itself is
+      # plain HTTP on 9091 (apps/authelia/base/helm-release.yaml:86-91) — and it
+      # contains no `auth.athanor.local` and no VIP. The ISSUER the document
+      # advertises is still `https://auth.athanor.local`: Authelia derives it from
+      # the session cookie `domain: athanor.local` + `subdomain: auth`
+      # (apps/authelia/base/helm-release.yaml:191-192), so the browser-facing flow
+      # is unchanged and only the pod-side fetch moves.
+      #
+      # INSEPARABLE from the `:9091` egress lane to the `authelia` namespace in
+      # networking/cnp.yaml (S3). The cluster is default-deny outbound
+      # (ccnp-global-zero-trust-baseline), so without that lane this fetch is
+      # dropped and — with `strategy: Recreate` — the forge stays DOWN instead of
+      # degraded. No CA is mounted for this path: plain HTTP over the ClusterIP has
+      # no certificate to validate, so the trust-manager mount and the
+      # `trust.athanor.io/root-ca` namespace label that #442 carried stay out until
+      # an https://auth.athanor.local fetch is used again.
+      #
+      # No secret material here on purpose: `existingSecret: forgejo-cookie`
+      # (ExternalSecret in this namespace, keys `key` and `secret`) makes the chart
+      # reference the Secret by name, so the value never transits a manifest. `key`
+      # is the OAuth CLIENT ID, not a credential — the same public string Authelia's
+      # client registration carries
+      # (apps/authelia/base/helm-release.yaml:298-310, client_id `forgejo`).
+      #
+      # ROLLBACK (S4) is the whole block, not a value: with `oauth` empty the init
+      # script prints "no oauth configuration... skipping." and the pod boots.
+      # Before this lands it must be proven at runtime (S2): a pod with identity
+      # `forgejo` fetching the URL below and printing the document. The render-only
+      # proofs of #430/#442 are what made this block take the forge down twice.
+      oauth:
+        - name: "Authelia"
+          provider: "openidConnect"
+          key: "forgejo"
+          existingSecret: "forgejo-cookie"
+          # ClusterIP path (S1): no VIP, no public hostname, no CA validation.
+          # `issuer` in the document stays https://auth.athanor.local (browser
+          # flow unchanged); only this fetch is cluster-local.
+          autoDiscoverUrl: "http://authelia-authelia.authelia.svc.cluster.local:9091/.well-known/openid-configuration"
 
       # -- Logging (greptimedb) --
       ## @param gitea.ssh.logLevel Configure OpenSSH's log level. Only available for root-based Forgejo image.

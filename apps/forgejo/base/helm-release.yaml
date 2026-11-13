@@ -401,12 +401,28 @@ spec:
           REQUEST_ID_HEADERS: "X-Request-ID,X-Correlation-ID"
         "log.console":
           COLORIZE: "false"
-      #NOTE: future `authelia` deployment configuration
-      # oauth:
-      #   - name: "Authelia"
-      #     provider: "openidConnect" # This tells Forgejo to speak OIDC to Authelia
-      #     existingSecret: "forgejo-oauth-secret" # Stored in OpenBao, synced by ESO
-      #     autoDiscoverUrl: "https://auth.local.domain/.well-known/openid-configuration"
+      # ADR-119 §8 step 2: Forgejo learns to authenticate against the identity
+      # plane, with its own login left enabled (failure mode = log in the old
+      # way). This is NOT app.ini: the chart's startup script runs
+      # `gitea admin auth add-oauth` (and `update-oauth` when the source already
+      # exists), so the auth source is reconciled on every pod start and the
+      # `checksum/oauth_0` annotation rolls the pod when these values change.
+      #
+      # `useCustomUrls` on purpose: the authorization leg is the browser's and
+      # must be the public URL, while token/profile/email are server-side and
+      # dial the in-cluster Service. That skips server-side discovery, so the
+      # container needs no `athanor.local` DNS, no Gateway hop and no internal
+      # TLS chain (see the plan's residual-risk note).
+      oauth:
+        - name: "Authelia"
+          provider: "openIdConnect"
+          key: "forgejo"
+          existingSecret: "forgejo-cookie"
+          useCustomUrls: true
+          customAuthUrl: "https://auth.athanor.local/api/oidc/authorization"
+          customTokenUrl: "http://authelia-authelia.authelia.svc.cluster.local:9091/api/oidc/token"
+          customProfileUrl: "http://authelia-authelia.authelia.svc.cluster.local:9091/api/oidc/userinfo"
+          customEmailUrl: "http://authelia-authelia.authelia.svc.cluster.local:9091/api/oidc/userinfo"
 
       # -- Logging (greptimedb) --
       ## @param gitea.ssh.logLevel Configure OpenSSH's log level. Only available for root-based Forgejo image.

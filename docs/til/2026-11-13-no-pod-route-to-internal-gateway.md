@@ -147,3 +147,26 @@ workload (ver `2026-11-13-recreate-es-la-estrategia-honesta.md`).
 ## Operator's words
 
 [ ]
+
+## Método de veredicto (corregido el mismo día)
+
+El primer intento de veredicto usó `cilium-dbg monitor --type drop` filtrando por la IP y **no imprimió
+nada**, aunque la conexión fallaba. Conclusión: las denegaciones por política no aparecen como *drop*
+de datapath, aparecen como **veredicto de política**. El comando correcto es
+
+```
+kubectl -n kube-system exec ds/cilium -c cilium-agent -- cilium-dbg monitor --type policy-verdict
+```
+
+y hay que leerlo **con la regla candidata aplicada**: sin la regla de egress en el CNP, el resultado es
+«bloqueado» por default-deny y no distingue «la regla no alcanza» de «no hay regla». Segunda medición
+del mismo día, ya con el revert aplicado, confirmó ese falso negativo: con el CNP sin sección `egress`,
+el pod etiquetado no alcanza ni la VIP (`192.168.100.241:443`) ni el ClusterIP del gateway interno
+(`10.43.249.204:443`), mientras el DNS (`:53`) sigue funcionando por el baseline.
+
+Además, `cilium-dbg policy trace` **no existe en esta versión** del agente (sólo `get`, `selectors`,
+`subject-selectors`, `wait`): cualquier plan que lo asuma está roto de entrada.
+
+Regla para el próximo intento: aplicar la regla candidata, correr `policy-verdict`, conectar desde el
+pod etiquetado, y recién entonces leer el resultado. Y registrar qué se midió con la regla puesta y qué
+sin ella, porque las dos cosas se confunden fácil.

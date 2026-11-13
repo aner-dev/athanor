@@ -401,28 +401,29 @@ spec:
           REQUEST_ID_HEADERS: "X-Request-ID,X-Correlation-ID"
         "log.console":
           COLORIZE: "false"
-      # ADR-119 §8 step 2: Forgejo learns to authenticate against the identity
-      # plane, with its own login left enabled (failure mode = log in the old
-      # way). This is NOT app.ini: the chart's startup script runs
-      # `gitea admin auth add-oauth` (and `update-oauth` when the source already
-      # exists), so the auth source is reconciled on every pod start and the
-      # `checksum/oauth_0` annotation rolls the pod when these values change.
+      #NOTE: `gitea.oauth` is DELIBERATELY absent. PR #430 wired it and took the
+      #forge down: the chart runs `gitea admin auth add-oauth` from the
+      #configure-gitea init container, and two things in that invocation are wrong
+      #for Forgejo 17.0.1-rootless (both measured in a throwaway container):
       #
-      # `useCustomUrls` on purpose: the authorization leg is the browser's and
-      # must be the public URL, while token/profile/email are server-side and
-      # dial the in-cluster Service. That skips server-side discovery, so the
-      # container needs no `athanor.local` DNS, no Gateway hop and no internal
-      # TLS chain (see the plan's residual-risk note).
-      oauth:
-        - name: "Authelia"
-          provider: "openIdConnect"
-          key: "forgejo"
-          existingSecret: "forgejo-cookie"
-          useCustomUrls: true
-          customAuthUrl: "https://auth.athanor.local/api/oidc/authorization"
-          customTokenUrl: "http://authelia-authelia.authelia.svc.cluster.local:9091/api/oidc/token"
-          customProfileUrl: "http://authelia-authelia.authelia.svc.cluster.local:9091/api/oidc/userinfo"
-          customEmailUrl: "http://authelia-authelia.authelia.svc.cluster.local:9091/api/oidc/userinfo"
+      #  1. `provider` must be `openidConnect` (lowercase `d`), not `openIdConnect`.
+      #     The wrong case does not say "unknown provider": it surfaces as
+      #     `Command error: auth source is not activated`, which reads like a
+      #     permissions problem and sends you hunting in the wrong place.
+      #  2. For `openIdConnect` the CLI ignores `--use-custom-urls` and still demands
+      #     `--auto-discover-url` (`Command error: invalid Auto Discovery URL`), so the
+      #     pod must fetch https://auth.athanor.local/.well-known/openid-configuration
+      #     server-side: that needs `athanor.local` DNS, the internal CA in the image's
+      #     trust store and an egress lane. None of that exists for this workload yet.
+      #
+      # The rollback is the whole block, not a value: with `oauth` empty the init
+      # script only prints "no oauth configuration... skipping." and the pod boots.
+      # Follow-up lane: wire it back with autoDiscoverUrl plus DNS/CA/egress, and
+      # prove it in the k3d loop — the render-only proof of PR #430 could not catch a
+      # runtime CLI rejection, which is exactly what took the forge down.
+      # The `forgejo-cookie` ExternalSecret and its contract payload stay in place:
+      # the credential is the one that follow-up will consume, and removing the
+      # payload needs a contract deletion the broker does not perform.
 
       # -- Logging (greptimedb) --
       ## @param gitea.ssh.logLevel Configure OpenSSH's log level. Only available for root-based Forgejo image.

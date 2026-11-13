@@ -26,11 +26,35 @@ Filtro ExternalAuth + `from` en grant + catch-all existente + L2/L3 + matriz viv
 
 Estado: el humano generó password+hash con `--random` y los pegó en el chat → SE CONSIDERAN EXPUESTOS (historial shell `~/.zsh_history`, scrollback, transcript). Debe regenerar AMBOS. El digest solo no es sensible (es el verificador); el password sí.
 
-Pasos para el humano:
-1. Borrar la línea del historial: `history -d <n>` en la sesión + quitarla de `~/.zsh_history` + limpiar scrollback. Reemplazar la entrada KeePassXC cuando llegue el nuevo password.
-2. Regenerar SIN que se imprima: `podman run ghcr.io/authelia/authelia:4.39.24 authelia crypto hash generate argon2` (prompt interactivo, no `--random`), guardar el password SOLO en KeePassXC.
-3. Pegar acá SOLO el nuevo Digest (`$argon2id$...`). Jamás el password.
-4. El agente arma `users_database.yml` propuesto (usuario `authelia`, displayname, email, password = nuevo hash) → broker `contract:apply --dry-run` → humano aprueba → humano aplica → `bao:converge` → `bao:audit --live` → login real verifica (T5 adelantado para Fase 1).
+Pasos para el humano (el digest NUEVO ya fue recibido 2026-11-13; el par `--random` viejo queda revocado por reemplazo):
+1. Higiene del par quemado: `history -d <n>` + quitar la línea de `~/.zsh_history` + limpiar scrollback. La entrada KeePassXC ya guarda el password nuevo (ese sí vale).
+2. Crear `/tmp/authelia-users.yml` con este contenido exacto, pegando el digest NUEVO donde indica (tu terminal lo tiene; jamás pasó por el repo):
+
+```yaml
+users:
+  authelia:
+    displayname: "Aner"
+    password: "<PEGAR-DIGEST-NUEVO-AQUI>"
+    email: "dev-aner@proton.me"
+```
+
+(displayname/email ajustables; reemplazo total: el username desconocido de T9b desaparece, era inutilizable.)
+3. En UN shell (el token muere con el shell): `eval "$(mise run bao:auth)"` (pop-up KeePassXC) y exportar el valor:
+
+```zsh
+AUTHELIA_USERS_DB="$(cat /tmp/authelia-users.yml)"
+```
+
+(OJO zsh: nada de `read -p`; sustitución directa, sin prompts. Si converge espera otro nombre de variable, `mise run bao:converge --help` lo dice — usá ese y avisame para corregir el doc.)
+4. Aplicar valor + converger (misma shell del paso 3):
+
+```zsh
+mise run bao:converge --rotate-external --rotate k8s/authelia/authelia.users_database_yml
+mise run bao:audit --live
+```
+
+(Property `users_database_yml` tomada del ExternalSecret; si converge rehúsa o la llama de otra forma, pegame el error SIN valores y lo ajusto contra `secrets/contract.yaml`, que vos sí podés leer.)
+5. `shred -u /tmp/authelia-users.yml` + limpiar scrollback. Verificación del agente: timestamp de sync del ES + vos probás el login real (T5 adelantado para Fase 1).
 
 ## Log
 

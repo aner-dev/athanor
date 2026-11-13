@@ -15,6 +15,12 @@ resources:
   - probes/blackbox-discovery-probe.yaml
   - probes/victoriametrics-self-probe.yaml
 
+  # CANARY
+  # FQDN egress canary: `getent` + `curl` to a name allowed only by its own
+  # `toFQDNs` CNP (networking/cnp-fqdn-egress-canary.yaml). A red Job is the
+  # signal `CiliumFqdnCanaryStale` (rules/, task T2) alerts on.
+  - canary/cronjob.yaml
+
   # RULES
   - rules/jev-shadow-rules.yaml
   - rules/llm-usage-rules.yaml

@@ -13,7 +13,7 @@ Parent tracks: engine (#393) → boot fix (#421) → route fix (#423) → pilot 
 ## Phases
 
 - [x] Fase 1 — Reset de credenciales. Login real verificado por el humano 2026-11-13 (hubble → portal → adentro). Incidente `kv put` destructivo en el camino, recuperado (v5 whole, audit 0 errores).
-- [ ] Fase 2 — OIDC nativo: Grafana + Forgejo. Restaura `identity_providers.oidc` CON los primeros clients (reversión deliberada del fix #421); client_secrets en OpenBao vía broker; config lado app (`GF_AUTH_GENERIC_OAUTH`, `[oauth2]` Forgejo); logins nativos quedan. Ruta forgejo-http: carve-out `*.git/info/refs`, `git-upload-pack`, `git-receive-pack` (git-over-HTTPS sigue con tokens).
+- [ ] Fase 2 — OIDC nativo: Grafana + Forgejo. Restaura `identity_providers.oidc` CON los primeros clients (reversión deliberada del fix #421); client_secrets en OpenBao vía broker; config lado app (Grafana generic_oauth, `gitea.oauth` de Forgejo); logins nativos quedan. Desglose y diseño en «Fase 2 — plan» abajo (T2.1–T2.7).
 - [ ] Fase 3 — Read-only restantes, una por una con auditoría machine-client (grep hostname en `scripts/` + skills; carve-out o filtro pleno): `vmagent`, `blocky`, `longhorn`, `rustfs`. (`headplane` se decide en la fase: tiene redirect + sesión propia.)
 - [ ] Fase 4 — Arr/media (`prowlarr`, `qui`): auditar si *arr habla a `qui.athanor.local/api` directo.
 - [ ] T5 — Login real humano + drill break-glass con timings (sesión con humano).
@@ -22,7 +22,58 @@ Parent tracks: engine (#393) → boot fix (#421) → route fix (#423) → pilot 
 
 Filtro ExternalAuth + `from` en grant + catch-all existente + L2/L3 + matriz viva (302 anónimo / 200 logueado / 200 API máquina). Commits por UI. PRs chicos. Merge humano.
 
-## Fase 1 — ceremonia de reset (ONGING)
+## Fase 2 — plan (T2.1–T2.7)
+
+Diseño cerrado 2026-11-13 con evidencia de chart leída localmente (`helm pull authelia@0.11.22`,
+`helm template forgejo@17.3.2`, `helm show values grafana@13.2.7`). Las tres dudas de chart que
+traía el handoff quedaron contestadas y no se decide nada «a ojo»:
+
+- **Forgejo**: `gitea.oauth[]` NO es app.ini; el chart corre `gitea admin auth add-oauth` en el
+  arranque (env `GITEA_OAUTH_KEY_N`/`GITEA_OAUTH_SECRET_N` desde `existingSecret`). `useCustomUrls`
+  + `customAuthUrl`/`customTokenUrl`/`customProfileUrl`/`customEmailUrl` renderizan
+  `--use-custom-urls`, así que el discovery server-side se evita.
+- **Grafana**: el chart 13.2.7 soporta `envValueFrom` (mapa) y `grafana.ini` es passthrough;
+  `client_secret` va por env desde un Secret, nunca inline.
+- **Authelia**: `configMap.identity_providers.oidc.clients[]` renderiza
+  `files/configuration.oidc.client.yaml` (`client_secret: {path: ...}` → `{{ secret }}`,
+  `authorization_policy` default `two_factor` ⇒ hay que declarar `one_factor`, `consent_mode`).
+
+Decisiones de esta fase (con su razón):
+
+1. **Un valor, dos records, un generador.** El applier rechaza una entrada cuyo `path` no empiece por
+   `k8s/<namespace>/` (`key-form`, medido 2026-11-13), así que el material de un par OIDC no puede
+   projectarse desde el record del proveedor: cada app guarda el suyo. Las dos copias las escribe
+   **una** variable de entorno: `generator: external:AUTHELIA_OIDC_<APP>_CLIENT_SECRET` declarado
+   igual en `k8s/authelia/authelia` y en el record de la app. No hay drift posible y la rotación es
+   una operación deliberada sobre los dos paths:
+   `mise run bao:converge -- --rotate-external --rotate k8s/authelia/authelia.oidc_client_grafana_secret --rotate k8s/grafana/grafana.oidc_client_secret`
+   (ídem forgejo). Valores llegan por `.env` (gitignored, `redact = true` en `mise.toml`).
+2. **Endpoints partidos.** `auth_url` (navegador) = `https://auth.athanor.local`; `token_url` y
+   `api_url`/`profile`/`email` (server-side) = `http://authelia-authelia.authelia.svc.cluster.local:9091`.
+   Evita tres riesgos de una sola vez: DNS de `athanor.local` desde pods, hop por el gateway y
+   cadena de confianza TLS interna en imágenes que no la traen. Costo declarado: el canje de token
+   viaja sin TLS dentro del cluster (default-deny + CNP de 2 peers). Mejora pendiente anotada abajo.
+3. **`forgejo-http` NO lleva filtro forward-auth.** ADR-119 §7 excluye el host de Forgejo (git-over-HTTPS
+   con tokens + L4 SSH); un carve-out por path es imposible de expresar correcto acá: los paths de git
+   son `/owner/repo.git/info/refs`, no un prefijo fijo. La protección es login nativo
+   (`REQUIRE_SIGNIN_VIEW` ya está en true).
+
+| ID | Tarea | Superficie | Commit |
+| --- | --- | --- | --- |
+| T2.1 | Propuesta de contrato: 2 props `oidc_client_{grafana,forgejo}_secret` en `k8s/authelia/authelia` (target `authelia-cookie`) + `oidc_client_secret` en `k8s/grafana/grafana` (target `grafana-secrets`) y en `k8s/forgejo/forgejo` (target `forgejo-cookie`), las cuatro `external:` con 2 env vars | `/tmp` + `contract:apply --dry-run` (3 diffs verdes) | (humano aplica) |
+| T2.2 | Converge + audit live de las 2 props | `mise run bao:converge`, `bao:audit --live` | — |
+| T2.3 | Stanza `identity_providers.oidc` (2 clients, `one_factor`, `implicit`) + `additionalSecrets.authelia-cookie` | `apps/authelia/base/helm-release.yaml` | sí |
+| T2.4 | ES `authelia-cookie` (2 keys para el config del proveedor) | `apps/authelia/base/security/external-secret.yaml` | sí (con T2.3) |
+| T2.5 | Grafana: ES `grafana-secrets`, `auth.generic_oauth`, `envValueFrom` del secret, egress `:9091` | `apps/observability/grafana/base/{helm-release,security/external-secret,networking/cnp}.yaml` | sí |
+| T2.6 | Forgejo: ES `forgejo-cookie` (`key` por template + `secret`), `gitea.oauth[]`, egress `:9091` | `apps/forgejo/base/{helm-release,security/external-secret,networking/cnp}.yaml` | sí |
+| T2.7 | Prueba: `helm template` de los 3 charts con los values del repo, `kustomize build`, L1–L4, ESO Ready, matriz 302/200, login nativo humano | comandos locales + cluster | sí |
+
+Orden obligatorio: **T2.2 antes del merge de T2.3–T2.6**. La stanza monta `/secrets/authelia-cookie/`;
+si el Secret no existe, el pod del engine no arranca y el login único se cae para todas las UIs.
+Riesgo residual aceptado (mejora futura, no de esta fase): TLS interno para el canje de token
+(bundle de trust-manager + `hostAliases` al gateway) y plano de control de consentimiento explícito.
+
+## Fase 1 — ceremonia de reset (CERRADA 2026-11-13)
 
 Estado: el humano generó password+hash con `--random` y los pegó en el chat → SE CONSIDERAN EXPUESTOS (historial shell `~/.zsh_history`, scrollback, transcript). Debe regenerar AMBOS. El digest solo no es sensible (es el verificador); el password sí.
 

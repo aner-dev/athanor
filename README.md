@@ -246,7 +246,7 @@ export SOPS_AGE_KEY_FILE=~/.config/sops/age/keys.txt
 
 And `mise.toml` injects the Flux age key via `TF_VAR_age_private_key` (empty under `ATHANOR_CI_GATE=1`, so CI never touches workstation keys).
 
-Default secret vehicle is ESO + OpenBao, not SOPS (SOPS is the alerting-path exception). Contract lives in `secrets/contract.yaml` — propose changes via the `secret-contract-proposal` skill, never edit it directly. Payload shape: `docs/conventions/external-secrets-contract.md` (ADR-088).
+Default secret vehicle is ESO + OpenBao, not SOPS (SOPS is the alerting-path exception). Contract lives in `contracts/contract.yaml` — propose changes via the `secret-contract-proposal` skill, never edit it directly. Payload shape: `docs/conventions/external-secrets-contract.md` (ADR-088).
 
 Never print secret values. Never read live `Secret` `.data`.
 

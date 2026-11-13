@@ -38,6 +38,15 @@ spec:
   # Same mold as postRenderers in
   # infrastructure/controllers/core/storage/longhorn/base/helm-release.yaml
   # (ADR-022).
+  #
+  # This patch carries the LABEL and nothing else. The internal-CA trust for the
+  # native OIDC login is injected through chart values (`extraVolumes` +
+  # `extraInitVolumeMounts` + `extraContainerVolumeMounts` + `deployment.env`,
+  # below): a strategic-merge patch HOISTS any patched list item to the front of
+  # its list (measured with kustomize against this chart's 17.3.2 render — patching
+  # `configure-gitea` alone reorders initContainers to [configure-gitea,
+  # init-directories, init-app-ini]), and that order is load-bearing, so no list
+  # patch belongs here.
   postRenderers:
     - kustomize:
         patches:
@@ -81,6 +90,36 @@ spec:
 
     clusterDomain: cluster.local
 
+    # -- Internal CA trust for the native OIDC login --
+    # Injected through chart values on purpose — NO postRenderer list patch. A
+    # strategic-merge patch hoists any patched list item to the front of its list
+    # (measured with kustomize against this chart's 17.3.2 render: patching
+    # `configure-gitea` alone reorders initContainers to [configure-gitea,
+    # init-directories, init-app-ini]), and that order is load-bearing because
+    # configure_gitea.sh opens with `gitea migrate`, which reads the app.ini that
+    # init-app-ini writes. With these keys the chart renders the mounts in place, so
+    # a chart bump that adds an init container needs NO roster update here.
+    #
+    # Who gets what: `deployment.env` below lands on every init container plus the
+    # main one; `extraInitVolumeMounts` lands on the init containers that use the
+    # chart's additional-mounts helper (here init-directories, init-app-ini,
+    # configure-gitea). Only `configure-gitea` — where `gitea admin auth add-oauth
+    # --auto-discover-url` fetches https://auth.athanor.local server-side — and
+    # `forgejo` do TLS, so the extra read-only mount on the other two is inert, not
+    # a grant.
+    extraVolumes:
+      - name: trust-manager-root-ca
+        secret:
+          secretName: athanor-homelab-root-ca-bundle
+    extraInitVolumeMounts:
+      - name: trust-manager-root-ca
+        mountPath: /etc/trust-manager/bundles/athanor-homelab-root-ca
+        readOnly: true
+    extraContainerVolumeMounts:
+      - name: trust-manager-root-ca
+        mountPath: /etc/trust-manager/bundles/athanor-homelab-root-ca
+        readOnly: true
+
     # -- Deployment Configuration --
     deployment:
       # Kept byte-identical to the live selector (S3): chart 17.3.2 also renders
@@ -118,6 +157,14 @@ spec:
             secretKeyRef:
               name: forgejo-metrics
               key: token
+        # Internal CA trust for the pod-side OIDC discovery fetch (mounts above).
+        # Same pair, same paths, as apps/forgejo-runner/base/helm-release.yaml:
+        # SSL_CERT_FILE is Go's crypto/x509 trust (the `gitea admin auth` CLI), and
+        # REQUESTS_CA_BUNDLE the Python tooling in the same lane.
+        - name: SSL_CERT_FILE
+          value: /etc/trust-manager/bundles/athanor-homelab-root-ca/ca.crt
+        - name: REQUESTS_CA_BUNDLE
+          value: /etc/trust-manager/bundles/athanor-homelab-root-ca/ca.crt
 
     # deployment strategy
     strategy:
@@ -421,29 +468,42 @@ spec:
           REQUEST_ID_HEADERS: "X-Request-ID,X-Correlation-ID"
         "log.console":
           COLORIZE: "false"
-      #NOTE: `gitea.oauth` is DELIBERATELY absent. PR #430 wired it and took the
-      #forge down: the chart runs `gitea admin auth add-oauth` from the
-      #configure-gitea init container, and two things in that invocation are wrong
-      #for Forgejo 17.0.1-rootless (both measured in a throwaway container):
+      # -- Native OIDC login (Authelia) --
+      # Re-lands the login PR #430 rolled back, now with the two CLI facts it got
+      # wrong (both measured against the pinned image
+      # code.forgejo.org/forgejo/forgejo:17.0.1-rootless in a throwaway container):
       #
-      #  1. `provider` must be `openidConnect` (lowercase `d`), not `openIdConnect`.
-      #     The wrong case does not say "unknown provider": it surfaces as
+      #  1. `provider` MUST be `openidConnect` (lowercase `d`). `openIdConnect`
+      #     does not say "unknown provider": the chart's init script then dies with
       #     `Command error: auth source is not activated`, which reads like a
-      #     permissions problem and sends you hunting in the wrong place.
-      #  2. For `openIdConnect` the CLI ignores `--use-custom-urls` and still demands
-      #     `--auto-discover-url` (`Command error: invalid Auto Discovery URL`), so the
-      #     pod must fetch https://auth.athanor.local/.well-known/openid-configuration
-      #     server-side: that needs `athanor.local` DNS, the internal CA in the image's
-      #     trust store and an egress lane. None of that exists for this workload yet.
+      #     permissions problem and sends the reader hunting in the wrong place.
+      #  2. For OpenID Connect the CLI IGNORES `--use-custom-urls` and requires
+      #     `--auto-discover-url`, so NO custom/auth/token/userinfo URL keys appear
+      #     here — only `autoDiscoverUrl`. The consequence is a pod-side fetch of
+      #     https://auth.athanor.local/.well-known/openid-configuration, which is
+      #     why this values block is inseparable from three other pieces: the
+      #     `trust.athanor.io/root-ca` namespace label (the internal CA lands in the
+      #     trust store), the `extraVolumes` + `extraInitVolumeMounts` /
+      #     `extraContainerVolumeMounts` + `deployment.env` pair above (mount and
+      #     `SSL_CERT_FILE` on every container of the pod, including the
+      #     `configure-gitea` init container where this CLI actually runs) and the
+      #     `:443` egress lane in networking/cnp.yaml. Drop one and the init
+      #     container fails the upgrade instead of the login.
       #
-      # The rollback is the whole block, not a value: with `oauth` empty the init
-      # script only prints "no oauth configuration... skipping." and the pod boots.
-      # Follow-up lane: wire it back with autoDiscoverUrl plus DNS/CA/egress, and
-      # prove it in the k3d loop — the render-only proof of PR #430 could not catch a
-      # runtime CLI rejection, which is exactly what took the forge down.
-      # The `forgejo-cookie` ExternalSecret and its contract payload stay in place:
-      # the credential is the one that follow-up will consume, and removing the
-      # payload needs a contract deletion the broker does not perform.
+      # No secret material here on purpose: `existingSecret: forgejo-cookie`
+      # (ExternalSecret in this namespace, keys `key` and `secret`) makes the chart
+      # emit --secret ${GITEA_OAUTH_SECRET_0} and reference the Secret by name, so
+      # the value never transits a manifest. `key` is the OAuth CLIENT ID, not a
+      # credential — it is the same public string Authelia's client registration
+      # carries.
+      oauth:
+        - name: "Authelia"
+          provider: "openidConnect"
+          key: "forgejo"
+          existingSecret: "forgejo-cookie"
+          # The Gateway-served internal host: Forgejo resolves it and validates
+          # the document against the mounted internal CA (the trust values above).
+          autoDiscoverUrl: "https://auth.athanor.local/.well-known/openid-configuration"
 
       # -- Logging (greptimedb) --
       ## @param gitea.ssh.logLevel Configure OpenSSH's log level. Only available for root-based Forgejo image.

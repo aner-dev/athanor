@@ -5,14 +5,16 @@
 #
 # WHY AN EXTERNAL NAME AND NOT A *.athanor.local ONE
 #   The first version probed forgejo.athanor.local, which resolves to the
-#   internal-gateway VIP. Measured 2026-11-13: NO pod on this cluster can
-#   reach anything in 192.168.100.0/24 — the two gateway VIPs (.240/.241),
-#   the node's own LAN address (.239:10250), all of them time out — while the
-#   same pod reaches ClusterIPs and the internet (github.com 200, quay.io 200)
-#   and no policy-verdict event is even emitted for the LAN SYNs. The canary
-#   was therefore asserting two things at once and could never go green even
-#   with the FQDN path fixed. The pod->LAN axis is its own ODD
-#   (odd/tasks/pod-lan-egress.md); this Job now probes one axis only.
+#   internal-gateway VIP. Measured 2026-11-13 with `cilium-dbg monitor --type
+#   trace`: a pod's SYN to that VIP is redirected into the gateway's Envoy
+#   (`-> proxy port 18035`, see `cilium-dbg service list`:
+#   `192.168.100.241:443 LoadBalancer => 127.0.0.1:18035`) and never leaves for
+#   the network, while the same pod reaches the node's LAN IP
+#   (`192.168.100.239:10250` → `-> stack, identity host`, SYN-ACK), internet
+#   (200) and ClusterIPs (200). So the LAN is fine and the VIP path hangs; the
+#   canary was asserting that AND the FQDN path at once, and could never go
+#   green with the FQDN fix alone. The pod→gateway-VIP axis is its own ODD
+#   (odd/tasks/pod-gateway-vip.md); this Job now probes one axis only.
 #
 # WHY THIS JOB EXISTS
 #   On this single node Cilium's FQDN/DNS proxy has been receiving ZERO DNS

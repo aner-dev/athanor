@@ -50,9 +50,12 @@ spec:
     #    One lane, one port: adding a second destination would blur what a red
     #    Job means.
     #    NOTE the target is external on purpose. The first version pinned the
-    #    internal-gateway VIP name and measured 2026-11-13 that no pod on this
-    #    cluster can reach 192.168.100.0/24 at all, so that target was red for
-    #    a reason unrelated to the FQDN path (odd/tasks/pod-lan-egress.md).
+    #    internal-gateway VIP name, and measurement (2026-11-13) showed that
+    #    pod->VIP traffic hangs inside the gateway's Envoy redirect
+    #    (`-> proxy port 18035`, never `-> network`), while the same pod does
+    #    reach the node's LAN IP, ClusterIPs and the internet. So that target
+    #    was red for a reason unrelated to the FQDN path
+    #    (odd/tasks/pod-gateway-vip.md).
     - toFQDNs:
         - matchName: "quay.io"
       toPorts:

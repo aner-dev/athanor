@@ -198,14 +198,17 @@ spec:
               # them). They enter the contract with the VPN month — a
               # credential that exists before the network does is a secret
               # nobody rotates and a login nobody tested.
-            # S2: /health is NOT the probe. Upstream's own Docker HEALTHCHECK
-            # uses /health with --start-period=60m, i.e. it waits for the
-            # Soulseek connection to be established before it can pass; in a
-            # `no-connect` release that endpoint would fail forever and the
-            # kubelet would restart a perfectly healthy daemon. `/` is the UI
-            # entry point: it answers 200 as soon as the HTTP server (and this
-            # pod's whole purpose) is up, which is the honest readiness signal
-            # here — the same reasoning as navidrome's /ping.
+            # S2: the probes hit `/`, not `/health`.
+            # CORRECTED 2026-11-13 (post-merge T3, measured live): `/health`
+            # answers 200 `Healthy` even with SLSKD_NO_CONNECT=true. The claim
+            # that stood here before — that it "would fail forever" while
+            # disconnected — was WRONG, and it is corrected rather than left
+            # standing as a plausible-sounding justification. `/` stays the
+            # probe because it is the UI entry point this release exists to
+            # serve: `GET /` 200 means the HTTP server and its sign-in flow are
+            # up. `/health` is upstream's own aggregate and may change shape
+            # between versions; the Dockerfile's `--start-period=60m` is a
+            # startup grace for a CONNECTED release, not evidence about this one.
             probes:
               liveness:
                 enabled: true

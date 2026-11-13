@@ -11,13 +11,14 @@ Objective: make branch visible in Forgejo PR list despite upstream removal of so
 
 ## Tasks
 
-- [ ] T1 (S1,S2,S4, route:inline): pr-standard.md + forgejo-pr-body.md — mandate `Title: <type>(<scope>): <subject> [<type>/<slug>]`, commit:
-- [ ] T2 (S2,S4, route:inline): gt-pr-workflow SKILL.md — update `pr create --title` example + verification note, commit:
-- [ ] T3 (S3, route:inline): AGENTS.md — one-line pointer in PR lane (remotes-canonical bullet), commit:
-- [ ] T4 (S3, route:inline): upstream Codeberg issue attempt — no host-plane token exists (gt=Forgejo-only, gh=github.com-only), record attempt + manual command, commit:
+- [x] T1 (S1,S2,S4, route:inline): pr-standard.md + forgejo-pr-body.md — mandate `Title: <type>(<scope>): <subject> [<type>/<slug>]`, commit: 59a19f3e
+- [x] T2 (S2,S4, route:inline): gt-pr-workflow SKILL.md — update `pr create --title` example + verification note, commit: 59a19f3e
+- [x] T3 (S3, route:inline): AGENTS.md — one-line pointer in PR lane (remotes-canonical bullet), commit: 59a19f3e
+- [x] T4 (S3, route:inline): upstream Codeberg issue attempt — GET /repos/forgejo/forgejo 200 OK; POST /issues without token 401 `token is required`; no host-plane Codeberg token exists (gt=Forgejo-only, gh=github.com-only, mise codeberg token commented out), so no authenticated POST attempted — manual command below, commit: (this update)
 
 TDD: off (docs-only, no runner). Checks: branch-name GATE + base-integrity (machine-verified); L1-L4 n/a (docs-only, no manifests).
 
 ## Log
 
 - L1 verbatim original: "Esa es forgejo UI, pero al trabajr en paralelo en multipels worktrees, me gustaria ver el nombre de la rama en el PR, lo que NO puedo ver ahora. Solo veo 'opened by forgejo_admin', lo que no sirve de casi nada. Se puede cambiar eso through config? O deberiamos abrir issue en forgejo?"
+- L2 decision: suffix `[<type>/<slug>]` in title (not body/template) because list shows title only; template/body invisible in list. Tracker commit d28b3a2c; standards commit 59a19f3e. Upstream: Codeberg GET 200, POST-noauth 401, no host PAT — manual create required.

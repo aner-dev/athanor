@@ -107,7 +107,13 @@ the class count honest. D2(d) rules out scheduled reads, so a "poll the alerts o
 a timer and push a digest" idea is out of order until D3 is revisited, even
 though it needs no repair authority. That is intentional: an unattended reader is
 the first component of an unattended actor, and the two would arrive in the same
-review.
+review. D2 also makes the lane invisible to GitOps: the reader runs on the
+workstation, no `Kustomization` reconciles it and no Flux health check watches
+it, so its only health signal is the poll failing (exit 3 with the HTTP class).
+That is a silent breakage mode and it is named here rather than discovered later
+— the alternative, a reconciler-managed reader, would need a cluster-side
+credential, which D2(b) forbids, and would put the consumer inside the failure
+domain it is meant to observe.
 
 **What this record does not decide.** The credential transport (ADR-111,
 ADR-124), the topic taxonomy and routing (ADR-071, convention §1), absence

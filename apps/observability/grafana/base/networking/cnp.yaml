@@ -91,7 +91,20 @@ spec:
         - ports:
             - port: "10428"
               protocol: TCP
-    # 5. Outbound WAN access for plugin downloads and update checks
+    # 5. OIDC server-side legs to the identity plane (Fase 2): the token and
+    #    userinfo calls go straight to the Authelia Service, not through the
+    #    Gateway, so no world/ingress entity applies and no TLS chain is needed.
+    #    The browser's authorization leg is the user's own traffic and never
+    #    originates here. Peer is the ingress half in authelia-cnp rule 2.
+    - toEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: "authelia"
+            k8s:io.kubernetes.pod.namespace: "authelia"
+      toPorts:
+        - ports:
+            - port: "9091"
+              protocol: TCP
+    # 6. Outbound WAN access for plugin downloads and update checks
     - toEntities:
         - world
       toPorts:

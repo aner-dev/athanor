@@ -1124,6 +1124,16 @@ spec:
               ]
             }
 
+    # OIDC client credential for identity_providers.oidc.clients[grafana] on
+    # Authelia. Env only — never inline in grafana.ini — so no material reaches
+    # git or the rendered ConfigMap (ADR-088). Grafana maps every
+    # GF_AUTH_GENERIC_OAUTH_* variable onto the [auth.generic_oauth] section.
+    envValueFrom:
+      GF_AUTH_GENERIC_OAUTH_CLIENT_SECRET:
+        secretKeyRef:
+          name: grafana-secrets
+          key: client_secret
+
     grafana.ini:
       # Server identity for the internal Gateway route (S6/S7):
       # `domain` is the host Grafana expects (cookie scope, CSRF origin)
@@ -1138,3 +1148,28 @@ spec:
         check_for_updates: false
       log:
         mode: console
+      # ADR-119 §8 step 2: native OIDC against the identity plane, with the
+      # native login left enabled (Grafana also has local admin) so the failure
+      # mode stays "log in the old way". Three legs, three hosts on purpose:
+      # the browser is redirected to the public auth_url, while the token and
+      # userinfo calls are server-side and dial the in-cluster Service. That
+      # keeps the exchange off `athanor.local` DNS, off the Gateway hop and off
+      # the internal TLS chain (see the plan's residual-risk note in
+      # odd/tasks/authelia-rollout.md).
+      auth.generic_oauth:
+        enabled: true
+        name: Authelia
+        allow_sign_up: true
+        client_id: grafana
+        scopes: openid profile email groups
+        auth_url: https://auth.athanor.local/api/oidc/authorization
+        token_url: http://authelia-authelia.authelia.svc.cluster.local:9091/api/oidc/token
+        api_url: http://authelia-authelia.authelia.svc.cluster.local:9091/api/oidc/userinfo
+        # The IdP answers `sub`, `preferred_username`, `name`, `email`, `groups`.
+        login_attribute_path: preferred_username
+        name_attribute_path: name
+        email_attribute_path: email
+        # No JMESPath role mapping exists to assert: keep the org role the user
+        # is assigned and never grant Grafana admin from a token claim.
+        skip_org_role_sync: true
+        allow_assign_grafana_admin: false

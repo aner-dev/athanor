@@ -1,7 +1,8 @@
 # OIDC Strategy — 100% Authelia, No Separate Engine
 
 **Status:** normative for this homelab. Engine live (portal 200, edge 302s verified);
-OIDC stanza lands with the first clients in rollout Fase 2 (not active yet).
+OIDC stanza and its first two clients (`grafana`, `forgejo`) land with PR #430 —
+active once that merges, native login verified per app after the roll.
 Decided in ADR-119; researched in `docs/research/oidc-implementation-analysis-authelia.md`
 and `docs/research/sso-engines-dev-prod-2026-11.md`.
 
@@ -57,10 +58,12 @@ public sites. These are exclusions by design, not TODOs.
 
 ## Current state vs target
 
-- TODAY: engine live, edge enforced on hubble/flux-operator/vmui, OIDC stanza ABSENT
-  (removed as crash fix; returns WITH the first clients).
+- TODAY (PR #430 open): the stanza is back with the two clients, the four client
+  credentials are in OpenBao and materialized, and both apps carry their native
+  OIDC config. Pending after merge: the pod roll and the human login test per app.
 - FASE 2: restore `identity_providers.oidc` with Grafana + Forgejo clients, wire
-  app-side config, prove code-flow login per app.
+  app-side config, prove code-flow login per app. (Implementation in PR #430;
+  the login proof is the only step that stays open.)
 - FASE 3–4: remaining UIs ride the edge (not OIDC) unless an app speaks it natively
   AND the ROI holds — OIDC-native is preferred, never mandatory per app.
 

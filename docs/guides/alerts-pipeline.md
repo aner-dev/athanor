@@ -144,7 +144,12 @@ The absent arm keeps the job's identity: a rule carrying an
 absent branch fires with no job and a receiver that routes by job cannot tell
 which target went missing. The contract is mechanical and enforced by
 `scripts/check-vmrules.sh` (C1 absence arm, C2 static job label, C3
-alertgroup, C4 unique names, C5 inventory coverage); the scrape inventory
+alertgroup, C4 unique names, C5 inventory coverage). Ojo con el alcance de C3: el
+`alertgroup` declarado en `spec.groups[].labels` llega a la alerta como
+`exported_alertgroup` (vmalert es dueño de la key `alertgroup`) y por lo tanto
+**no rutea** — la alerta cae en el receiver `blackhole`. La forma que rutea es
+`severity: critical` o el label `namespace` por-alerta; medido 2026-11-11 y
+re-medido 2026-11-13 durante la prueba de entrega.; the scrape inventory
 (`tests/observability/expected-targets.yaml`) is the SSOT for what MUST be
 scraped.
 

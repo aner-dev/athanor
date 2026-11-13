@@ -12,7 +12,7 @@ Parent tracks: engine (#393) → boot fix (#421) → route fix (#423) → pilot 
 
 ## Phases
 
-- [ ] Fase 1 — Reset de credenciales (ceremonia abajo). Bloquea todo login real. El `users_database.yml` aplicado en T9b trae un username distinto de `authelia` (log 2026-11-13: `user not found` para input `authelia`); ningún agente creó usuarios (solo hubo placeholders).
+- [x] Fase 1 — Reset de credenciales. Login real verificado por el humano 2026-11-13 (hubble → portal → adentro). Incidente `kv put` destructivo en el camino, recuperado (v5 whole, audit 0 errores).
 - [ ] Fase 2 — OIDC nativo: Grafana + Forgejo. Restaura `identity_providers.oidc` CON los primeros clients (reversión deliberada del fix #421); client_secrets en OpenBao vía broker; config lado app (`GF_AUTH_GENERIC_OAUTH`, `[oauth2]` Forgejo); logins nativos quedan. Ruta forgejo-http: carve-out `*.git/info/refs`, `git-upload-pack`, `git-receive-pack` (git-over-HTTPS sigue con tokens).
 - [ ] Fase 3 — Read-only restantes, una por una con auditoría machine-client (grep hostname en `scripts/` + skills; carve-out o filtro pleno): `vmagent`, `blocky`, `longhorn`, `rustfs`. (`headplane` se decide en la fase: tiene redirect + sesión propia.)
 - [ ] Fase 4 — Arr/media (`prowlarr`, `qui`): auditar si *arr habla a `qui.athanor.local/api` directo.
@@ -59,5 +59,6 @@ mise run bao:audit --live
 
 ## Log
 
-- L1 (2026-11-13): el humano pide rollout total + plan para sesión fresca en `feat/authelia`; reporta `user:authelia | pass:authelia` que no funcionan y sospecha que un agente creó otros. Diagnóstico con logs: `user not found` para input `authelia` (11:40 UTC) — el archivo aplicado en T9b trae otro username; agentes nunca tuvieron plaintext (solo placeholders). Password+hash `--random` pegados en chat → quemados, regenerar ambos.
+- L1 (2026-11-13): el humano pide rollout total + plan para sesión fresca en `feat/authelia`; reporta `user:authelia | pass:authelia` que no funcionan y sospecha que un agente creó otros. Diagnóstico con logs: `user not found` para input `authelia` (11:40 UTC) — el archivo aplicado en T9b trae otro username; agentes nunca tuvieron plaintext (solo placeholders). Password+hash `--random` pegados en chat → quemados, regenerados (digest nuevo recibido, par viejo revocado por reemplazo).
+- L3 (2026-11-13): Fase 1 CERRADA — login real OK en `hubble.athanor.local` (redirect → portal → sesión válida). Handoff a sesión fresca para Fases 2–4 + T5.
 - L2 (2026-11-13): humano autoriza activar OIDC (Fase 2): stanza `oidc` con los primeros clients = Grafana + Forgejo (namespaces ya cubiertos por el grant). Hash interactivo requiere TTY: `podman run -it ... generate argon2` (sin `-it` falla con 'must either use an interactive terminal'). Fase 1 (digest nuevo) sigue bloqueando la verificación de todo lo demás.

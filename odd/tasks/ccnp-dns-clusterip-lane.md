@@ -234,3 +234,5 @@ sólo la global, `dns_rc=2` porque CoreDNS queda sin egress propio).
 - L13 (evidence, 2026-11-13): el TIL del padre está corregido (commit `9265d4a6`) —
   la afirmación "preferí `toServices`" era falsa y ahora dice lo medido, con la tabla
   de cuatro formas.
+- L14 (evidence, 2026-11-13, suite informacional): `cilium connectivity test --single-node` **no se puede usar en esta configuración y no es una regresión de este cambio**. Con el par de DNS aplicado solo, `endpointSelector: {}` convierte la política en un default-deny DNS-only, así que el setup del suite muere antes de correr un test (`timeout reached waiting for lookup … client → echo-same-node`). Verificado diferencialmente: con el **archivo previo** al cambio (`81ff3049^`) el suite falla exactamente igual. El GATE real del lane (`cilium-dbg preflight validate-cnp`) sí corrió y dio verde.
+- L15 (evidence, 2026-11-13, teardown): cluster `fix-ccnp-dns-clusterip-lane` destruido con `mise run k3d:down` después de escribir esta evidencia; `k3d cluster list` vacío; el stack de pruebas (`cilium-test-*`) se fue con el cluster; socket rootful intacto (del humano).

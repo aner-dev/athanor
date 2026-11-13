@@ -232,6 +232,10 @@ run = "scripts/host-seed.sh"
 description = "List canonical ntfy topics + in-repo usages (read-only; ntfy has no topic-inventory API)"
 run = "scripts/ntfy-topics.sh"
 
+[tasks."ntfy:agent"]
+description = "Poll one ntfy alert topic with the read-only agent-reader token from OpenBao"
+file = "mise/tasks/cluster/ntfy-agent"
+
 # -- Podman Forgejo PAT for forgejo container registry (`podman login forgejo.athanor.local`)
 [tasks."podman:login"]
 description = "Authenticate Podman against local Forgejo registry (PAT from OpenBao, no keyring pop-up)"

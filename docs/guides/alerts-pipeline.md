@@ -1,7 +1,10 @@
 # Cluster alerts pipeline — producers, transport, and the why
 
 The `athanor` incident-response path: two independent producer lanes converge
-on one self-hosted `ntfy` sink, and the maintainer's phone is the last hop.
+on one self-hosted `ntfy` sink, and that sink has two consumers — the
+maintainer's phone and, since 2026-11-13, an attended read-only agent lane that
+reads the four alert topics and proposes next actions but never acts
+([agent ntfy reader](agent-ntfy-reader.md)).
 This guide records **why** the pipeline is shaped this way, with `file:line` or
 live evidence per claim. Topic and credential rules live in
 [ntfy topics and auth](../conventions/ntfy-topics-and-auth.md); the workload
@@ -19,12 +22,14 @@ flowchart LR
     end
     SINK[ntfy :8080<br/>deny-all + require-login]
     PHONE[phone · native ntfy app]
+    AGENT[agent-reader · attended CLI<br/>report-only]
     WATCH[workstation cron watchers]
     EXTERNAL[external ntfy.sh topic]
 
     NC -->|generic Provider, Bearer header| SINK
     VMA -->|3 webhook receivers, Bearer| SINK
     SINK --> PHONE
+    SINK -->|poll, report-only| AGENT
     WATCH --> EXTERNAL
 ```
 

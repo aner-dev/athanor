@@ -108,20 +108,26 @@ spec:
                   # green datapath as a red canary (a false alarm is as
                   # expensive as a missed one here).
                   echo "step 2: HTTPS GET /api/healthz (FQDN egress leg)"
+                  # curl's own stderr is KEPT (no 2>/dev/null) and its exit code
+                  # is logged. The alert points the operator at this Job's log,
+                  # so the log has to say WHY the leg failed (DNS, TLS,
+                  # timeout) and not only that it did: "status 000" alone
+                  # cannot tell a missing FQDN identity from a bad target.
+                  curl_rc=0
                   code=$(curl -sS -k --max-time 5 -o /dev/null \
                     -w '%{http_code}' \
-                    https://forgejo.athanor.local/api/healthz 2>/dev/null \
-                    || true)
-                  echo "step 2: HTTP status ${code:-none}"
-                  case "${code:-none}" in
-                    2??|3??)
-                      echo "canary: OK (FQDN egress path green)"
-                      ;;
-                    *)
-                      echo "canary: FAIL (FQDN egress path broken: status ${code:-none})" >&2
-                      exit 1
-                      ;;
-                  esac
+                    https://forgejo.athanor.local/api/healthz) || curl_rc=$?
+                  echo "step 2: HTTP status ${code:-none} (curl exit ${curl_rc})"
+                  if [ "${curl_rc}" -eq 0 ]; then
+                    case "${code:-none}" in
+                      2??|3??)
+                        echo "canary: OK (FQDN egress path green)"
+                        exit 0
+                        ;;
+                    esac
+                  fi
+                  echo "canary: FAIL (FQDN egress path broken: curl exit ${curl_rc}, status ${code:-none})" >&2
+                  exit 1
               resources:
                 requests:
                   cpu: "10m"

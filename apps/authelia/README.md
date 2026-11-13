@@ -33,7 +33,22 @@ ExternalSecret (`creationPolicy: Owner`):
 | Secret | OpenBao path | Keys | Consumed as |
 |---|---|---|---|
 | `authelia-secrets` | `k8s/authelia/authelia` | `session_secret`, `storage_encryption_key`, `jwt_secret`, `oidc_hmac_secret`, `oidc_issuer_private_key` | mounted at `/secrets/authelia-secrets/` and passed to the process as `AUTHELIA_*_FILE` variables by the chart; the OIDC signing key is read through Authelia's config template (`jwks[].key.path`) |
+| `authelia-cookie` | `k8s/authelia/authelia` | `oidc_client_grafana_secret`, `oidc_client_forgejo_secret` | mounted at `/secrets/authelia-cookie/`; read by the config template through `identity_providers.oidc.clients[].client_secret.path` |
 | `authelia-config` | `k8s/authelia/authelia` | `users_database_yml` → Secret key `users_database.yml` | mounted read-only at `/config/users_database.yml` (`authentication_backend.file.path`) |
+
+One client credential, three records. The contract applier refuses a payload path
+outside the entry's namespace (`key-form`), so the provider's copy cannot be the
+one the apps project: `k8s/authelia/authelia` holds the value Authelia verifies
+and each app's record holds the value the app sends. Both are declared with the
+same `generator: external:AUTHELIA_OIDC_<APP>_CLIENT_SECRET`, so a single
+environment variable writes both halves and they cannot drift. Rotating one half
+alone locks that app out; rotate both in one converge:
+
+```
+mise run bao:converge -- --rotate-external \
+  --rotate k8s/authelia/authelia.oidc_client_grafana_secret \
+  --rotate k8s/grafana/grafana.oidc_client_secret
+```
 
 Consequences worth knowing before an incident:
 
@@ -62,10 +77,14 @@ Consequences worth knowing before an incident:
 
 Rules are first-match-wins. What actually protects a route is the `ExternalAuth`
 filter attached to it (T3/T4); this list is what the proxy answers once a filter
-exists. **No `identity_providers` stanza exists yet** — an `oidc` block with
-zero clients is fatal at boot (T9d proof 2026-11-12), so the stanza lands
-with T4 together with the first clients (Grafana and Forgejo, one OIDC
-client each).
+exists. **OIDC is on since Fase 2**: `identity_providers.oidc` carries exactly two
+clients, `grafana` and `forgejo`, `authorization_policy: one_factor` and
+`consent_mode: implicit` (a second consent prompt per app would break S1). An
+`oidc` block with zero clients is fatal at boot (T9d proof 2026-11-12), so the
+stanza and its first clients must always land together. `forgejo-http` carries no
+forward-auth filter on purpose: ADR-119 §7 excludes the host (git-over-HTTPS with
+tokens, L4 SSH), and git's paths (`/owner/repo.git/info/refs`) cannot be carved
+out by prefix — Forgejo's own `REQUIRE_SIGNIN_VIEW` is the protection there.
 
 There is deliberately no `failOpen` anywhere: Cilium's `ExternalAuth` CRD has no
 such field (ADR-119 Context §1). Authelia unreachable ⇒ every attached route

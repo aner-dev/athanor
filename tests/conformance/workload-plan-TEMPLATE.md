@@ -72,16 +72,17 @@ Every assertion below cites a row here. No row, no assertion.
 
 ## 4. Assertions
 
-| W# | Business question | Command (exact, from repo root) | Expected | Class | Lane | Cannot prove |
-|---|-------------------|--------------------------------|----------|-------|------|--------------|
-| W1 | | | | | | |
-| W2 | | | | | | |
+| W# | Business question | Command (exact, from repo root) | Expected | Class | Lane | Fetch | Cannot prove |
+|---|-------------------|--------------------------------|----------|-------|------|-------|--------------|
+| W1 | | | | | | F1 | |
+| W2 | | | | | | F1 | |
 
 > `W#` consecutive, unique to this workload, never reused from another plan.
 > `Command` is pasteable and read-only unless `Class` is `lane-mutation`
 > (`instant`/`disposable-full`; live needs the human). `Expected` is an
 > observable value — status code, row count, log field — never "works".
 > `Class` ∈ `api-read` | `log-assert` | `lane-mutation` | `human-attest`.
+> `Fetch` cites the fetch-log row(s) the assertion draws on (`F#`, §4.3: no fetch row, no assertion).
 > Secret paths and env var names only; a command that would print a value is a
 > defect in this row.
 

@@ -300,6 +300,7 @@ SEG_STATUS=""
 check_segment() {
   local tag="$1" seg="$2"
   SEG_STATUS="bad"
+  FETCH_IDS=""
 
   # --- 2. phase (§2): one phase, and it is the pre-PR one --------------------
   local phase_raw has_t0=0 has_full=0
@@ -389,6 +390,10 @@ check_segment() {
       fi
       for ((i = 0; i < ${#ROWS[@]}; i++)); do
         check_row_filled "${ROWS[$i]}" "$HDR_LINE" "${tag}fetch log row $((i + 1))"
+        fid="$(printf '%s\n' "${ROWS[$i]}" | awk -F"$US" '{print $2}' | sed -E 's/[*` ]//g')"
+        if printf '%s' "$fid" | grep -qE '^F[0-9]+$'; then
+          FETCH_IDS="${FETCH_IDS} ${fid}"
+        fi
         if [ -n "$layer_col" ]; then
           local -a rcells=()
           IFS="$US" read -r -a rcells <<< "${ROWS[$i]}"
@@ -480,15 +485,16 @@ check_segment() {
   elif [ -n "$as" ]; then
     parse_table "$as" "${tag}assertions"
     if [ -n "$HDR_LINE" ]; then
-      local q_col c_col e_col k_col l_col p_col need
+      local q_col c_col e_col k_col l_col f_col p_col need
       q_col="$(col_index "$HDR_LINE" 'business question')" || q_col=""
       c_col="$(col_index "$HDR_LINE" 'command')" || c_col=""
       e_col="$(col_index "$HDR_LINE" 'expected')" || e_col=""
       k_col="$(col_index "$HDR_LINE" 'class')" || k_col=""
       l_col="$(col_index "$HDR_LINE" 'lane')" || l_col=""
+      f_col="$(col_index "$HDR_LINE" '^fetch')" || f_col=""
       p_col="$(col_index "$HDR_LINE" 'cannot prove')" || p_col=""
       for need in "business question:$q_col" "command:$c_col" "expected:$e_col" \
-        "class:$k_col" "lane:$l_col" "cannot prove:$p_col"; do
+        "class:$k_col" "lane:$l_col" "fetch:$f_col" "cannot prove:$p_col"; do
         if [ -z "${need#*:}" ]; then
           ERRS+=("${tag}assertions: table header has no '${need%%:*}' column (standard §3)")
         fi
@@ -524,6 +530,20 @@ check_segment() {
           lval="$(printf '%s' "$(cell_value "${rcells[$l_col]:-}")" | tr '[:upper:]' '[:lower:]')"
           if ! printf '%s' "$lval" | grep -qE '(l2-l3 local|instant|disposable-full|live)([^a-z]|$)'; then
             ERRS+=("${tag}assertions ${wid}: lane '${lval}' is not L2-L3 local | instant | disposable-full | live")
+          fi
+        fi
+        if [ -n "$f_col" ]; then
+          local fval fref
+          fval="$(cell_value "${rcells[$f_col]:-}")"
+          if [ -z "$(printf '%s' "$fval" | grep -oE 'F[0-9]+')" ]; then
+            ERRS+=("${tag}assertions ${wid}: fetch cites no F# row — every assertion points back to a fetch-log row (§4.3)")
+          else
+            for fref in $(printf '%s' "$fval" | grep -oE 'F[0-9]+'); do
+              case " ${FETCH_IDS} " in
+                *" ${fref} "*) ;;
+                *) ERRS+=("${tag}assertions ${wid}: fetch cites '${fref}' with no such row in the fetch log (§4.3)") ;;
+              esac
+            done
           fi
         fi
       done

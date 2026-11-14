@@ -1,0 +1,244 @@
+#!/usr/bin/env bash
+# fetch-smart.sh — L3.5 "smart search": SearXNG → CRW → OpenRouter rerank → top-N.
+#
+# Pipeline (odd/tasks/fetch-l35-rerank.md T3, pilot; una invocación, sin estado compartido):
+#   1. scripts/fetch.sh search "$query"      SearXNG (L0/L3, budget-zero) → RERANK_SEARCH_DEPTH candidatos
+#   2. scripts/fetch.sh scrape <url>         CRW markdown (L0/L2)         → RERANK_DOC_DEPTH documentos
+#   3. rerank OpenRouter (free-first)                                     → top --top (default 5)
+#   4. stdout: {"query":"…","results":[{"title","url","score"}]}  + JSONL a $SMART_LOG
+#
+# GUARDS (en este orden, TODOS antes de cualquier llamada de red):
+#   a. RERANK_MODEL default `nvidia/nemotron-3.5-rerank-8b:free` (free-first; ver
+#      docs/research/rerank-openrouter-roi-analysis.md §4).
+#   b. Si RERANK_MODEL no termina en `:free` y RERANK_BUDGET_USD (default 0) no es > 0
+#      → exit 3, mensaje de budget, cero red (fetch-strategy quota-guard: paid budget default ZERO).
+#   c. RERANK_MAX_CALLS (default 30) = techo de llamadas por día UTC; al alcanzarlo → exit 3.
+#   d. OPENROUTER_API_KEY sólo desde env; vacío → exit 2. Nunca se imprime, loguea ni
+#      se reporta su longitud (ADR-009: la key vive en el harness, este proceso la recibe por env).
+#
+# EXIT CODES: 0 ok | 1 upstream/rerank falló | 2 config/key faltante | 3 guard de budget/techo
+#
+# TEST SEAMS (sin red; usados por tests/scripts/test-fetch-smart.sh):
+#   CANDIDATES_FILE=/path/candidates.json   candidatos pre-enlatados, salta SearXNG+CRW
+#                                           ({"results":[…]}, items {title,url,content})
+#   RERANK_ENDPOINT=file:///path/fixture.json   salta el transporte HTTP y lee la respuesta
+#
+# PENDIENTE-LIVE — RERANK_REQUEST_SHAPE y endpoint real:
+#   `scripts/fetch.sh scrape https://openrouter.ai/docs/api-reference/rerank` devolvió la
+#   página 404 ("# Page Not Found"), así que el shape NO está verificado contra la doc.
+#   Por eso el default de RERANK_ENDPOINT es DELIBERADAMENTE inusable
+#   (http://127.0.0.1:1/rerank: nada escucha, falla cerrado) — un default "que parece
+#   correcto" sería peor: gastaría (o no) sin evidencia. El humano valida y setea
+#   RERANK_ENDPOINT en su shell. Shape hipotético que manda este script:
+#     POST $RERANK_ENDPOINT
+#     Authorization: Bearer $OPENROUTER_API_KEY   (sólo header, nunca en el body)
+#     Content-Type: application/json
+#     {"model":"<RERANK_MODEL>","query":"<query>","documents":["<doc>",…],"top_n":<N>}
+#   Respuesta esperada: {"results":[{"index":<i>,"relevance_score":<s>}, …]}
+#   (se tolera {"data":[…]} y la clave `score` como alias de `relevance_score`).
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+FETCH_SH="${FETCH_SH:-$SCRIPT_DIR/fetch.sh}"
+
+STATE_HOME="${XDG_STATE_HOME:-$HOME/.local/state}"
+SMART_LOG="${FETCH_SMART_LOG:-$STATE_HOME/fetch-smart/calls.log}"
+
+RERANK_MODEL="${RERANK_MODEL:-nvidia/nemotron-3.5-rerank-8b:free}"
+RERANK_BUDGET_USD="${RERANK_BUDGET_USD:-0}"
+RERANK_MAX_CALLS="${RERANK_MAX_CALLS:-30}"
+# PENDIENTE-LIVE: fail-closed a propósito (nada escucha en el puerto 1). Ver header.
+RERANK_ENDPOINT="${RERANK_ENDPOINT:-http://127.0.0.1:1/rerank}"
+RERANK_TIMEOUT="${RERANK_TIMEOUT:-30}"
+RERANK_SEARCH_DEPTH="${RERANK_SEARCH_DEPTH:-30}"
+RERANK_DOC_DEPTH="${RERANK_DOC_DEPTH:-10}"
+RERANK_MAX_DOC_CHARS="${RERANK_MAX_DOC_CHARS:-4000}"
+
+TOP=5
+DRY_RUN=0
+QUERY=""
+
+usage() { echo "usage: fetch-smart.sh \"query\" [--top N] [--dry-run] [--help]" >&2; }
+
+is_uint() { case "$1" in ''|*[!0-9]*) return 1;; *) return 0;; esac; }
+
+ms_since() { echo $(( ($(date +%s%N) - $1) / 1000000 )); }
+
+log_call() { # $1=candidates $2=documents $3=results $4=latency_ms $5=exit — nunca falla la llamada
+  local dir
+  dir="$(dirname "$SMART_LOG")"
+  mkdir -p "$dir" 2>/dev/null || return 0
+  printf '{"ts":"%s","provider":"openrouter","model":%s,"layer":"L3.5","query":%s,"candidates":%s,"documents":%s,"results":%s,"latency_ms":%s,"exit":%s}\n' \
+    "$(date -u +%FT%TZ)" "$(jq -n --arg m "$RERANK_MODEL" '$m')" \
+    "$(jq -n --arg q "$QUERY" '$q')" "$1" "$2" "$3" "$4" "$5" >>"$SMART_LOG" 2>/dev/null || true
+}
+
+# --- guards (orden fijo, todos antes de red) ---------------------------------
+budget_positive() {
+  awk -v v="$RERANK_BUDGET_USD" 'BEGIN { if (v !~ /^[0-9]+(\.[0-9]+)?$/) exit 1; exit !(v + 0 > 0) }'
+}
+
+calls_today() {
+  local d c
+  d="$(date -u +%F)"
+  if [ ! -r "$SMART_LOG" ]; then printf '0'; return 0; fi
+  c="$(grep -c -- "\"ts\":\"$d" "$SMART_LOG" 2>/dev/null || true)"
+  printf '%s' "${c:-0}"
+}
+
+guard_budget() {
+  case "$RERANK_MODEL" in
+    *:free) return 0 ;;
+  esac
+  if budget_positive; then return 0; fi
+  { echo "fetch-smart: RERANK_MODEL='$RERANK_MODEL' no termina en ':free' y RERANK_BUDGET_USD='$RERANK_BUDGET_USD' (budget-zero)."
+    echo "  quota-guard: el budget pagado default es ZERO (skill fetch-strategy). Seteá RERANK_BUDGET_USD > 0"
+    echo "  de forma explícita para el tier pagado (docs/research/rerank-openrouter-roi-analysis.md §2)"
+    echo "  o usá un modelo ':free'. Abortado antes de cualquier llamada de red."; } >&2
+  exit 3
+}
+
+guard_calls() {
+  local n
+  n="$(calls_today)"
+  if [ "$n" -ge "$RERANK_MAX_CALLS" ]; then
+    { echo "fetch-smart: techo RERANK_MAX_CALLS=$RERANK_MAX_CALLS alcanzado ($n llamadas hoy UTC en $SMART_LOG)."
+      echo "  Techo free-tier del modelo ':free': 20 req/min y 50 req/día (rerank-openrouter-roi-analysis.md)."
+      echo "  Abortado antes de cualquier llamada de red."; } >&2
+    exit 3
+  fi
+}
+
+guard_key() {
+  if [ -z "${OPENROUTER_API_KEY:-}" ]; then
+    { echo "fetch-smart: OPENROUTER_API_KEY no está seteada en el env."
+      echo "  ADR-009: la key vive en el harness y este proceso la recibe por env; nunca se imprime"
+      echo "  ni se loguea. Exportala en tu shell para esta ejecución."
+      echo "  Abortado antes de cualquier llamada de red."; } >&2
+    exit 2
+  fi
+}
+
+validate_endpoint() {
+  case "$RERANK_ENDPOINT" in
+    file://*|https://*|http://127.0.0.1:*|http://localhost:*) return 0 ;;
+    *) echo "fetch-smart: RERANK_ENDPOINT no soportado (https://…, http://127.0.0.1:<port>, o file:// para tests)" >&2; exit 2 ;;
+  esac
+}
+
+# --- pipeline ----------------------------------------------------------------
+load_candidates() { # stdout: array JSON de {title,url,content}, recortado a RERANK_SEARCH_DEPTH
+  local raw
+  if [ -n "${CANDIDATES_FILE:-}" ]; then
+    [ -r "$CANDIDATES_FILE" ] || { echo "fetch-smart: CANDIDATES_FILE no legible: $CANDIDATES_FILE" >&2; exit 1; }
+    raw="$(jq -c 'if type == "array" then . else (.results // []) end' "$CANDIDATES_FILE" 2>/dev/null)" \
+      || { echo "fetch-smart: CANDIDATES_FILE no es JSON válido: $CANDIDATES_FILE" >&2; exit 1; }
+  else
+    [ -x "$FETCH_SH" ] || { echo "fetch-smart: fetch.sh no ejecutable en $FETCH_SH" >&2; exit 1; }
+    raw="$("$FETCH_SH" search "$QUERY" 2>/dev/null | jq -c '.results // []')" \
+      || { echo "fetch-smart: fetch.sh search agotó L0/L3 para: $QUERY" >&2; exit 1; }
+  fi
+  printf '%s' "$raw" | jq -c --argjson d "$RERANK_SEARCH_DEPTH" \
+    '.[: $d] | map({title: (.title // ""), url: (.url // ""), content: (.content // "")})'
+}
+
+build_documents() { # $1=candidates json; stdout: array JSON de strings (documentos del rerank)
+  local candidates="$1" n k i url md doc docs="[]"
+  n="$(printf '%s' "$candidates" | jq 'length')"
+  k="$RERANK_DOC_DEPTH"
+  [ "$k" -le "$n" ] || k="$n"
+  for ((i = 0; i < k; i++)); do
+    url="$(printf '%s' "$candidates" | jq -r --argjson i "$i" '.[$i].url')"
+    md=""
+    if [ -z "${CANDIDATES_FILE:-}" ] && [ -n "$url" ]; then
+      md="$("$FETCH_SH" scrape "$url" 2>/dev/null | jq -r '.markdown // empty' 2>/dev/null)" || md=""
+    fi
+    if [ -n "$md" ]; then
+      doc="$(printf '%s' "$candidates" | jq -r --argjson i "$i" '"\(.[$i].title)\n\(.[$i].url)"')"$'\n\n'"${md:0:$RERANK_MAX_DOC_CHARS}"
+    else
+      # Sin markdown (CRW miss o seam CANDIDATES_FILE): se rerankea el snippet de SearXNG.
+      doc="$(printf '%s' "$candidates" | jq -r --argjson i "$i" '"\(.[$i].title)\n\(.[$i].url)\n\(.[$i].content)"')"
+      doc="${doc:0:$RERANK_MAX_DOC_CHARS}"
+    fi
+    docs="$(printf '%s' "$docs" | jq -c --arg d "$doc" '. + [$d]')"
+  done
+  printf '%s' "$docs"
+}
+
+rerank() { # $1=documents json; stdout: respuesta JSON; return 1 si transporte/shape falla
+  local docs="$1" payload resp f
+  payload="$(jq -c -n --arg m "$RERANK_MODEL" --arg q "$QUERY" --argjson d "$docs" --argjson n "$TOP" \
+    '{model: $m, query: $q, documents: $d, top_n: $n}')"
+  case "$RERANK_ENDPOINT" in
+    file://*)
+      f="${RERANK_ENDPOINT#file://}"
+      [ -r "$f" ] || { echo "fetch-smart: fixture de RERANK_ENDPOINT ilegible: $f" >&2; return 1; }
+      resp="$(jq -c '.' "$f" 2>/dev/null)" \
+        || { echo "fetch-smart: fixture de RERANK_ENDPOINT no es JSON: $f" >&2; return 1; }
+      ;;
+    *)
+      resp="$(curl -fsS --max-time "$RERANK_TIMEOUT" -X POST \
+        -H "Authorization: Bearer $OPENROUTER_API_KEY" \
+        -H 'Content-Type: application/json' \
+        -d "$payload" "$RERANK_ENDPOINT" 2>/dev/null)" \
+        || { echo "fetch-smart: rerank falló en $RERANK_ENDPOINT (model=$RERANK_MODEL)" >&2; return 1; }
+      ;;
+  esac
+  printf '%s' "$resp" | jq -e . >/dev/null 2>&1 \
+    || { echo "fetch-smart: respuesta de rerank no es JSON" >&2; return 1; }
+  printf '%s' "$resp"
+}
+
+# --- main --------------------------------------------------------------------
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --help|-h) usage; exit 0 ;;
+    --dry-run) DRY_RUN=1; shift ;;
+    --top) [ $# -ge 2 ] || { usage; exit 2; }; TOP="$2"; shift 2 ;;
+    -*) usage; exit 2 ;;
+    *) [ -z "$QUERY" ] || usage; QUERY="$1"; shift ;;
+  esac
+done
+
+is_uint "$TOP" && [ "$TOP" -ge 1 ] || { echo "fetch-smart: --top requiere un entero >= 1" >&2; exit 2; }
+is_uint "$RERANK_MAX_CALLS" || { echo "fetch-smart: RERANK_MAX_CALLS debe ser un entero" >&2; exit 2; }
+is_uint "$RERANK_SEARCH_DEPTH" && [ "$RERANK_SEARCH_DEPTH" -ge 1 ] \
+  || { echo "fetch-smart: RERANK_SEARCH_DEPTH debe ser un entero >= 1" >&2; exit 2; }
+is_uint "$RERANK_DOC_DEPTH" && [ "$RERANK_DOC_DEPTH" -ge 1 ] \
+  || { echo "fetch-smart: RERANK_DOC_DEPTH debe ser un entero >= 1" >&2; exit 2; }
+is_uint "$RERANK_MAX_DOC_CHARS" && [ "$RERANK_MAX_DOC_CHARS" -ge 1 ] \
+  || { echo "fetch-smart: RERANK_MAX_DOC_CHARS debe ser un entero >= 1" >&2; exit 2; }
+
+if [ "$DRY_RUN" -eq 1 ]; then
+  echo "fetch-smart dry-run: model=$RERANK_MODEL endpoint=$RERANK_ENDPOINT budget_usd=$RERANK_BUDGET_USD max_calls=$RERANK_MAX_CALLS top=$TOP depth=$RERANK_SEARCH_DEPTH docs=$RERANK_DOC_DEPTH log=$SMART_LOG candidates=${CANDIDATES_FILE:-<searxng+crw>} (sin red, sin secretos)"
+  exit 0
+fi
+
+[ -n "$QUERY" ] || { usage; exit 2; }
+guard_budget
+guard_calls
+guard_key
+validate_endpoint
+
+T0=$(date +%s%N)
+candidates="$(load_candidates)" || exit 1
+docs="$(build_documents "$candidates")"
+n_candidates="$(printf '%s' "$candidates" | jq 'length')"
+n_docs="$(printf '%s' "$docs" | jq 'length')"
+
+if ! resp="$(rerank "$docs")"; then
+  log_call "$n_candidates" "$n_docs" 0 "$(ms_since "$T0")" 1
+  exit 1
+fi
+
+scores="$(printf '%s' "$resp" | jq -c '(.results // .data // []) | map({index: (.index // 0), score: (.relevance_score // .score // 0)})')"
+results="$(printf '%s' "$candidates" | jq -c --argjson s "$scores" --argjson k "$n_docs" --argjson top "$TOP" '
+  .[: $k] as $c
+  | [ range(0; ($c | length)) as $i
+      | { title: $c[$i].title, url: $c[$i].url,
+          score: (($s | map(select(.index == $i)) | .[0].score) // 0) } ]
+  | sort_by(-.score) | .[: $top]')"
+
+out="$(jq -c -n --arg q "$QUERY" --argjson r "$results" '{query: $q, results: $r}')"
+printf '%s\n' "$out"
+log_call "$n_candidates" "$n_docs" "$(printf '%s' "$results" | jq 'length')" "$(ms_since "$T0")" 0

@@ -28,8 +28,8 @@ Medir primero (Track A: observability de L4/rate-limits/spend), construir despu�
 
 - [x] T0 explore FOSS + ROI + nombres (este doc lo registra). Route: inline delegación explorer. Acceptance: 6 vecinos, veredicto ROI 3 bullets, 3 nombres con collision-check.
 - [x] T1 este doc como commit #1 + `scripts/fetch-l4.sh` skeleton Track A. Route: inline (sin doc previo no hay writer). Acceptance: doc con S1-S5 verbatim, script ejecutable, `bash -n` verde, `--help`/`--dry-run` verdes sin red, cero secretos.
-- [ ] T2 Track A real: gateway L4 que loguea `{ts,provider,model,queries,credits,latency_ms,exit429}` + agresión `jq` → `fetch_l4_total{provider,model,exit}` + p50/p99 + spend vs budget + 429/día. No implementado en este slice. Siguiente PR.
-- [ ] T3 Track B pilot: `fetch-smart.sh search` = SearXNG top-30 → CRW → rerank OpenRouter (Voyage-lite default costo) top-5. Criterio: top-1 útil ≥90% Exa Auto en queries reales a <10% costo. No implementado. Requiere T2 verde + decisión key-proxy (D4).
+- [x] T2 Track A real: `fetch-l4.sh report` agrega los 3 JSONL → counts por provider/model/layer/exit + p50/p99. Verificado 2026-11-14: 45/45 + 11/11 + shellcheck limpio, RED observado antes (35 failed/10 passed). Route: writer delegado.
+- [x] T3 Track B pilot: `fetch-smart.sh search` = SearXNG top-30 → CRW → rerank OpenRouter → top-5, guards (free default, paid exige RERANK_BUDGET_USD, techo 30/día, key solo de env) + seams CANDIDATES_FILE/file:// + suite hermética. Implementado y verde offline 2026-11-14. PENDIENTE-LIVE: request-shape sin verificar (default fail-closed a 127.0.0.1:1) + aceptación top-1 ≥90% requiere queries reales en shell del humano (key fuera del alcance del agente, ADR-009).
 - [ ] T4 PR `gt` a `forgejo`. Push lo hace el padre bajo sesión autorizada; merge humano.
 
 ## Acceptance (este slice)
@@ -43,4 +43,5 @@ Medir primero (Track A: observability de L4/rate-limits/spend), construir despu�
 
 - L1 (2026-11-14): S5 origina el proyecto (A observability + B infra local + OpenRouter rerank).
 - L2 (2026-11-14): "si, me parece perfecto, pero seguro que no tenemos que hacer otro explore para projectos de github relacionados? quizas es ROI negativo usar searxng? o al contrario? analiza eso." + "no es momento de darle un nombre artistico? busca si hay projectos como este." + S4 FOSS replacement. Explore delegado y registrado en D1-D3/D6.
-- L3 (2026-11-14): "pero entonces, no deberiamos usar otra alternativa a searxng? o incluso cambiar de searxng a la otra alternativa on-demand? se puede hacer eso? y no seria ideal ?" + "nucifraga, elegido!" Decisión: Nucifraga LOCKED como marca (D6). Switch on-demand: sí se puede, como fallback, no como reemplazo todavía (ver respuesta en sesión).
+- L3 (2026-11-14): "pero entonces, no deberiamos usar otra alternativa a searxng? o incluso cambiar de searxng a la otra alternativa on-demand? se puede hacer eso? y no seria ideal ?" + "nucifraga, elegido!" Decisión: Nucifraga LOCKED como marca (D6). Switch on-demand: sí se puede, como fallback, no como reemplazo todavía.
+- L4 (2026-11-14): "OPENROUTER_API_KEY env varibale ya esta exportada. dsi, segui con el lane y todos los T* que puedas, ejecutemos." Key ausente en shells del agente por diseño (ADR-009 + aislamiento de sesión): worker implementó T2+T3 offline-verificable (RED 35/10 → GREEN 45/45, shellcheck limpio, suite previa 11/11 intacta); live queda en shell del humano.

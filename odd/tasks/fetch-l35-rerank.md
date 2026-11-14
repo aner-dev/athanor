@@ -1,0 +1,45 @@
+# feat/fetch-l35-rerank — L3.5 local + OpenRouter rerank (FOSS Tavily-like)
+
+Status: In progress. Branch: `feat/fetch-l35-rerank` (base `forgejo/main`). Lane: operator workstation (podman, rootless) — NOT cluster workloads. No Flux, no k3d.
+Parent tracks: `odd/tasks/fetch-resilience.md`, `odd/tasks/fetch-observation.md`, `odd/tasks/fintech-observability.md`.
+
+## Objective
+
+Medir primero (Track A: observability de L4/rate-limits/spend), construir después (Track B pilot: `SearXNG→CRW→rerank OpenRouter` como reemplazo FOSS de Tavily/Exa AI search con la sola API key que el dev ya paga). Sin medición no hay decisión de pago.
+
+## Specs (verbatim usuario)
+
+- S1: "si, me parece perfecto, pero seguro que no tenemos que hacer otro explore para projectos de github relacionados?"
+- S2: "quizas es ROI negativo usar searxng? o al contrario? analiza eso."
+- S3: "no es momento de darle un nombre artistico? busca si hay projectos como este."
+- S4: "Quiza estoy construyendo un FOSS replacement a tavily AI web API keys donde la gente puede ahorrar mucho dinero y usarlo 'agenticamente' con solo una api key que todo dev moderno paga!"
+- S5 (previo): "juntar ambas cosas en el mismo proyecto o expanding de fetch-stack: A: observability de rate limit de Exa y promedio y data exacta de cuantas queries hago, para medir las metrics. B: crear la infraestructura local necesaria, para que junto al openrouter model, poder replicar un brave/tavily AI web search functionality al 100% o al maximo que se pueda, de forma mucho mas barata."
+
+## Decisions
+
+- D1 (explore hecho): vecinos FOSS — Perplexica→Vane (MIT, answer engine, no es pipe), searxng-rank (MIT, retrieve+extract+rerank+iterate vía LLM OpenAI-compatible, prior art más cercano, vendoreable), butterscout (NOASSERTION, bloqueado para fork), SlopSearX (AGPL, reemplaza L3, rerank engine-side), Firecrawl (AGPL + peso Redis/Playwright, CRW 11MB gana), Crawl4AI+DIY rerank (dueño del glue = lo que L3.5 sería). Ninguno es `fetch.sh rerank` de un CLI call: el hueco existe.
+- D2 (ROI SearXNG): gana cuando volumen/privacidad dominan (Tavily $8/1000 basic, Exa Lite $4/1000, Auto $7/1000, free tiers cubren cientos/mes; el ROI real es ausencia de techo 429, no plata). Pierde cuando recall neural manda (índice neural vs lexical; Google bloqueado single-IP, DDG CAPTCHA, Brave 429→180s). Costo oculto = mantenimiento de presencia por engine, no RAM (SearXNG ~119-150MB medido). Sin T-OBS/T4 (BLOCKED semanas) el rerank no es atribuible: primero medir L3.
+- D3 (rerank metered): un rerank OpenRouter convierte capa cero-costo en metered; contradice "paid budget ZERO". Por eso es subcomando opt-in separado (`fetch.sh rerank` / `fetch-l4.sh`), nunca paso silencioso dentro de `search`.
+- D4 (la key no se mueve): AGENTS.md + sysadmin ADR-009 — la inference API key vive solo en Pi `auth.json`, nunca se exporta/copia/seed en OpenBao ni en contenedores. El rerank corre in-process donde la key ya está (CLI/agente) o vía proxy que nunca la persiste. Un servicio containerizado con OPENROUTER_API_KEY propia viola ADR-009.
+- D5 (contratos): airgap `fetch-airgap-tradeoff.md` (registry local, digest pin, upstream.yaml); envelope `{query,results[]}` de `fetch-cli.md` aditivo; fixtures `tests/scripts/test-fetch.sh` sobreviven.
+- D6 (nombre): path funcional se queda (`containers/fetch-stack`, `scripts/fetch*.sh`). Codename artístico solo como marca del producto FOSS, no rename de paths. Candidatos libres en GitHub name-search: **Nucifraga** (cascanueces: cachea miles de semillas, recall espacial), **Cotinga** (pájaro, corto), **Cucurbit** (el vaso dentro del athanor que refina — historia nativa del homelab). Rechazados: Winnow (504 repos + colisión conceptual), Shrike (511 repos). Verificar crates.io/PyPI/npm/DNS antes de lock.
+
+## Tasks
+
+- [x] T0 explore FOSS + ROI + nombres (este doc lo registra). Route: inline delegación explorer. Acceptance: 6 vecinos, veredicto ROI 3 bullets, 3 nombres con collision-check.
+- [x] T1 este doc como commit #1 + `scripts/fetch-l4.sh` skeleton Track A. Route: inline (sin doc previo no hay writer). Acceptance: doc con S1-S5 verbatim, script ejecutable, `bash -n` verde, `--help`/`--dry-run` verdes sin red, cero secretos.
+- [ ] T2 Track A real: gateway L4 que loguea `{ts,provider,model,queries,credits,latency_ms,exit429}` + agresión `jq` → `fetch_l4_total{provider,model,exit}` + p50/p99 + spend vs budget + 429/día. No implementado en este slice. Siguiente PR.
+- [ ] T3 Track B pilot: `fetch-smart.sh search` = SearXNG top-30 → CRW → rerank OpenRouter (Voyage-lite default costo) top-5. Criterio: top-1 útil ≥90% Exa Auto en queries reales a <10% costo. No implementado. Requiere T2 verde + decisión key-proxy (D4).
+- [ ] T4 PR `gt` a `forgejo`. Push lo hace el padre bajo sesión autorizada; merge humano.
+
+## Acceptance (este slice)
+
+- `odd/tasks/fetch-l35-rerank.md` existe con S1-S5 verbatim.
+- `scripts/fetch-l4.sh` existe, ejecutable, `bash -n` + `--dry-run` verdes sin red.
+- `git status` en este worktree muestra solo estos 2 archivos nuevos.
+- Cero secretos en repo (solo nombres env).
+
+## Log
+
+- L1 (2026-11-14): S5 origina el proyecto (A observability + B infra local + OpenRouter rerank).
+- L2 (2026-11-14): "si, me parece perfecto, pero seguro que no tenemos que hacer otro explore para projectos de github relacionados? quizas es ROI negativo usar searxng? o al contrario? analiza eso." + "no es momento de darle un nombre artistico? busca si hay projectos como este." + S4 FOSS replacement. Explore delegado y registrado en D1-D3/D6.

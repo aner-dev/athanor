@@ -4,7 +4,7 @@ metadata:
   name: soularr-cnp
   namespace: media
 spec:
-  description: "soularr (S3): no ingress at all (it serves nothing — web UI disabled, no Service); egress only to the slskd API in this namespace on 5030. The Lidarr lane arrives with the L3b workload that gives it a peer."
+  description: "soularr (S3): no ingress at all (it serves nothing — web UI disabled, no Service); egress to the slskd API on 5030 and to the Lidarr 8686 API, both in this namespace. The credentials half (LIDARR_API_KEY) still waits on a Lidarr contract payload."
   # Identity via global.nameOverride (ADR-085 B) + base kustomization labels:
   # app.kubernetes.io/name=soularr is carried by this workload and nothing else.
   endpointSelector:
@@ -27,10 +27,31 @@ spec:
         - ports:
             - port: "5030"
               protocol: TCP
-    # 2. Lidarr (`/api/v1/wanted/*`, DownloadedAlbumsScan) is NOT listed: the
-    #    L3b lane deploys Lidarr and adds its lane with the workload it can
-    #    actually reach. A lane to a Service that does not exist reads as a
-    #    working integration and cannot be distinguished from one.
+    # 2. Lidarr (`/api/v1/wanted/*`, `DownloadedAlbumsScan`) — opened
+    #    2026-11-14, when Lidarr actually landed in `media`: measured from the
+    #    soularr pod, the call to `/api/v1/system/status` was timing out because
+    #    this lane did not exist yet (policy DENY reads as a timeout, not as a
+    #    refusal). The reciprocal ingress half is already in Lidarr's own CNP
+    #    (`apps/media/lidarr/base/networking/cnp.yaml`: family lane on 8686), so
+    #    this item is the only piece that was missing on the policy side.
+    #
+    #    STILL MISSING, and not policy: `LIDARR_API_KEY`. Lidarr has no contract
+    #    payload yet (`apps/media/lidarr/` carries no `security/`, and
+    #    `media/lidarr-secrets` does not exist), so there is nothing to project —
+    #    wiring `secretKeyRef` against a missing Secret would replace this
+    #    workload's honest timeout with a `CreateContainerConfigError`. The
+    #    precedent to follow is prowlarr's: a `k8s/media/lidarr` payload with
+    #    `api_key` (app-minted on first boot, generator `preserve`) plus a
+    #    `secretKeyRef` here, in the same diff. Until then the loop reaches
+    #    Lidarr and gets an auth failure, which is the honest state.
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: "media"
+            app.kubernetes.io/name: "lidarr"
+      toPorts:
+        - ports:
+            - port: "8686"
+              protocol: TCP
     #
     # DNS is inherited from the cluster-wide baseline (ccnp-coredns, ADR-081
     # corollary 5) and is never duplicated per workload, so it is not listed

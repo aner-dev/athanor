@@ -143,12 +143,25 @@ toServices matched live"). Sólo un peer de **dirección** matchea un ClusterIP 
 
 ## DESCONOCIDOS DECLARADOS
 
-1. **Qué componente de producción hace la traducción pre-política no está aislado.**
-   Producción corre `bpf-lb-sock: false` con `bpf-lb-sock-hostns-only: true`, así que la
-   explicación por socket-LB no cierra del todo. El dato que falta: una traza del **primer**
-   paquete de un pod de workload hacia un ClusterIP en producción, con la config de socket-LB
-   tal como está. Hasta tenerla, "producción traduce" es un hecho medido y "socket-LB lo hace"
-   es una hipótesis.
+1. **Qué componente de producción hace la traducción pre-política sigue sin aislarse, y la
+   config cambió mientras este documento estaba en `main`.** Al escribir esto, producción
+   corría `bpf-lb-sock: false` con `bpf-lb-sock-hostns-only: true`; desde `285afbb2`
+   (`fix(cilium): let socket LB cover pods so gateway VIPs work in-cluster`, 2026-11-14
+   18:30-18:37 UTC) la config efectiva es `bpf-lb-sock-hostns-only: **false**`, con el agent
+   reiniciado a las 18:34:40 UTC. O sea: la premisa con la que se escribió este desconocido
+   ya no describe el cluster.
+   El dato que falta sigue siendo el mismo: una traza del **primer** paquete de un pod de
+   workload hacia un ClusterIP. Y hay una medición posterior al cambio que **no** lo cierra
+   pero lo acota: 30 s de `cilium-dbg monitor --type trace` a las 19:2x UTC dieron 1103
+   líneas con `:53`, destino la IP del **pod** de CoreDNS (`10.42.243.226:53`), y **0**
+   líneas con proxy port. Es decir, con `hostns-only: false` aplicado la traducción
+   pre-política **sigue ocurriendo** y el DNS no se movió; lo que no se sabe es si ahora la
+   hace el mismo componente o uno distinto que produce el mismo efecto observable. Hasta
+   tener la traza, "producción traduce" es un hecho medido y "lo hace X" es hipótesis —
+   con la variante nueva (socket LB cubriendo pods) como hipótesis principal.
+   Si algún día aparecen destinos `10.43.x` en un `policy-verdict` de producción, es la
+   señal de que la traducción dejó de ocurrir: ese es el disparador que este desconocido
+   deja definido.
 2. **Un `wget` desde un pod vivo a `10.43.0.10:9153` dio timeout sin verdicto de política y
    sin evento de drop.** Queda sin explicación y se registra como **no probado**, no como
    deny: un timeout sin verdicto no es evidencia de política (la evidencia válida es el mapa

@@ -154,8 +154,9 @@ else
   bad "budget refusal writes no log and no stdout"
 fi
 
-# A positive budget lets the paid model through — and the fail-closed default
-# endpoint (127.0.0.1:1) then fails the call instead of reaching the internet.
+# (c1) The budget guard is decisive even with a reachable endpoint: an explicit
+# loopback endpoint (127.0.0.1:1, nothing listens) plus a paid model and budget
+# zero must still refuse with exit 3 BEFORE any transport attempt.
 cat > "$FIX/candidates.json" <<'EOF'
 {"results":[
   {"title":"A","url":"https://a.test/1","content":"alpha"},
@@ -166,15 +167,68 @@ cat > "$FIX/candidates.json" <<'EOF'
   {"title":"F","url":"https://f.test/6","content":"zeta"}
 ]}
 EOF
+rm -f "$FIX/prefix.log"
+capture env RERANK_MODEL=mongodb/rerank-2.5-lite RERANK_BUDGET_USD=0 \
+  RERANK_ENDPOINT=http://127.0.0.1:1/rerank RERANK_TIMEOUT=2 \
+  CANDIDATES_FILE="$FIX/candidates.json" OPENROUTER_API_KEY="$DUMMY_KEY" \
+  FETCH_SMART_LOG="$FIX/prefix.log" bash "$SMART" "any query"
+if [ "$CODE" -eq 3 ] && grep -qF "RERANK_BUDGET_USD" <<<"$ERR"; then
+  ok "budget guard precedes transport (paid model, no budget, endpoint set -> exit 3)"
+else
+  bad "budget guard precedes transport (paid model, no budget, endpoint set -> exit 3) (got $CODE)"
+fi
+[ ! -e "$FIX/prefix.log" ] && [ -z "$OUT" ] \
+  && ok "budget guard precedes transport: no log, no stdout" \
+  || bad "budget guard precedes transport: no log, no stdout"
+
+# (c2) The default endpoint is the verified OpenRouter rerank URL (no network:
+# --dry-run prints config and exits before any request or guard).
+capture env -u RERANK_ENDPOINT bash "$SMART" "any query" --dry-run
+if [ "$CODE" -eq 0 ] && grep -qF "endpoint=https://openrouter.ai/api/v1/rerank" <<<"$OUT"; then
+  ok "RERANK_ENDPOINT defaults to the verified OpenRouter rerank URL"
+else
+  bad "RERANK_ENDPOINT defaults to the verified OpenRouter rerank URL (exit $CODE; OUT=$OUT)"
+fi
+
+# (c3) Request-shape fields (model/query/documents/top_n) are exercised through the
+# file:// seam: the fixture answers with the `data` wrapper and `score` alias that the
+# official snippet left ambiguous, and the script must still rank and truncate.
+cat > "$FIX/rerank-data-score.json" <<'EOF'
+{"data":{"results":[{"index":0,"score":0.11},
+                    {"index":1,"score":0.91},
+                    {"index":2,"score":0.55},
+                    {"index":3,"score":0.77},
+                    {"index":4,"score":0.23},
+                    {"index":5,"score":0.66}]}}
+EOF
+rm -f "$FIX/shape.log"
+capture env CANDIDATES_FILE="$FIX/candidates.json" \
+  RERANK_ENDPOINT="file://$FIX/rerank-data-score.json" \
+  OPENROUTER_API_KEY="$DUMMY_KEY" FETCH_SMART_LOG="$FIX/shape.log" \
+  bash "$SMART" "shape query" --top 3
+shape_order="https://b.test/2 https://d.test/4 https://f.test/6"
+if [ "$CODE" -eq 0 ]; then ok "payload shape via seams (exit 0)"; else bad "payload shape via seams (exit $CODE)"; fi
+[ "$(jq -r '[.results[].url] | join(" ")' <<<"$OUT" 2>/dev/null || true)" = "$shape_order" ] \
+  && ok "data wrapper + score alias parse and rank correctly" \
+  || bad "data wrapper + score alias parse and rank correctly (got: $(jq -r '[.results[].url] | join(" ")' <<<"$OUT" 2>/dev/null || true))"
+if [ -f "$FIX/shape.log" ] && jq -s -e 'length == 1 and (.[0] | .documents == 6 and .results == 3 and .candidates == 6)' "$FIX/shape.log" >/dev/null 2>&1; then
+  ok "documents array built from candidates (6 docs) and top_n honored (3 results)"
+else
+  bad "documents array built from candidates (6 docs) and top_n honored (3 results)"
+fi
+
+# Transport failure stays exit 1 and logged: an explicit unreachable loopback
+# endpoint, paid model with budget granted, no fixture.
 rm -f "$FIX/paid.log"
 capture env RERANK_MODEL=mongodb/rerank-2.5-lite RERANK_BUDGET_USD=0.50 RERANK_TIMEOUT=2 \
+  RERANK_ENDPOINT=http://127.0.0.1:1/rerank \
   CANDIDATES_FILE="$FIX/candidates.json" OPENROUTER_API_KEY="$DUMMY_KEY" \
   FETCH_SMART_LOG="$FIX/paid.log" bash "$SMART" "any query"
 if [ "$CODE" -eq 1 ] && [ -f "$FIX/paid.log" ] \
   && jq -s -e '.[0] | .exit == 1' "$FIX/paid.log" >/dev/null 2>&1; then
-  ok "paid model with budget hits fail-closed default endpoint (exit 1, logged)"
+  ok "paid model with budget hits unreachable endpoint (exit 1, logged)"
 else
-  bad "paid model with budget hits fail-closed default endpoint (exit $CODE)"
+  bad "paid model with budget hits unreachable endpoint (exit 1, logged) (exit $CODE)"
 fi
 
 # ---------------------------------------------- (d) pipeline through seams

@@ -23,19 +23,21 @@
 #                                           ({"results":[…]}, items {title,url,content})
 #   RERANK_ENDPOINT=file:///path/fixture.json   salta el transporte HTTP y lee la respuesta
 #
-# PENDIENTE-LIVE — RERANK_REQUEST_SHAPE y endpoint real:
-#   `scripts/fetch.sh scrape https://openrouter.ai/docs/api-reference/rerank` devolvió la
-#   página 404 ("# Page Not Found"), así que el shape NO está verificado contra la doc.
-#   Por eso el default de RERANK_ENDPOINT es DELIBERADAMENTE inusable
-#   (http://127.0.0.1:1/rerank: nada escucha, falla cerrado) — un default "que parece
-#   correcto" sería peor: gastaría (o no) sin evidencia. El humano valida y setea
-#   RERANK_ENDPOINT en su shell. Shape hipotético que manda este script:
-#     POST $RERANK_ENDPOINT
-#     Authorization: Bearer $OPENROUTER_API_KEY   (sólo header, nunca en el body)
-#     Content-Type: application/json
-#     {"model":"<RERANK_MODEL>","query":"<query>","documents":["<doc>",…],"top_n":<N>}
-#   Respuesta esperada: {"results":[{"index":<i>,"relevance_score":<s>}, …]}
-#   (se tolera {"data":[…]} y la clave `score` como alias de `relevance_score`).
+# VERIFICADO — RERANK_ENDPOINT, request shape y response shape:
+#   Fuentes (docs oficiales de OpenRouter):
+#     https://openrouter.ai/docs/api/api-reference/rerank/submit-a-rerank-request
+#     https://openrouter.ai/docs/cookbook/evaluate-and-optimize/rag
+#   POST https://openrouter.ai/api/v1/rerank   (default; RERANK_ENDPOINT lo overridea)
+#   Headers: Authorization: Bearer $OPENROUTER_API_KEY  (sólo header, nunca en el body
+#            ni en log), Content-Type: application/json.
+#            Opcionales: HTTP-Referer, X-OpenRouter-Title.
+#   Body: {"model":"<RERANK_MODEL>","query":"<query>","documents":["<doc>",…],"top_n":<N>}
+#   Respuesta: {"id":"gen-rerank-…","model":"…",
+#               "results":[{"index":<i>,"relevance_score":<s>,"document":{"text":"…"}}]}
+#   El parser tolera `score` como alias de `relevance_score` y `data` como envoltura de
+#   `results` (el snippet oficial llegó truncado). Guard riesgo/red: con el endpoint real
+#   la seguridad sigue en los guards (b-d) — el endpoint no gasta solo: sin key exit 2,
+#   paid sin budget exit 3, techo alcanzado exit 3, todo antes de cualquier red.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -47,8 +49,9 @@ SMART_LOG="${FETCH_SMART_LOG:-$STATE_HOME/fetch-smart/calls.log}"
 RERANK_MODEL="${RERANK_MODEL:-nvidia/nemotron-3.5-rerank-8b:free}"
 RERANK_BUDGET_USD="${RERANK_BUDGET_USD:-0}"
 RERANK_MAX_CALLS="${RERANK_MAX_CALLS:-30}"
-# PENDIENTE-LIVE: fail-closed a propósito (nada escucha en el puerto 1). Ver header.
-RERANK_ENDPOINT="${RERANK_ENDPOINT:-http://127.0.0.1:1/rerank}"
+# Default verificado contra la doc de OpenRouter (ver bloque VERIFICADO del header);
+# RERANK_ENDPOINT en el env lo overridea (file:// para tests, http://127.0.0.1:* local).
+RERANK_ENDPOINT="${RERANK_ENDPOINT:-https://openrouter.ai/api/v1/rerank}"
 RERANK_TIMEOUT="${RERANK_TIMEOUT:-30}"
 RERANK_SEARCH_DEPTH="${RERANK_SEARCH_DEPTH:-30}"
 RERANK_DOC_DEPTH="${RERANK_DOC_DEPTH:-10}"
@@ -231,7 +234,10 @@ if ! resp="$(rerank "$docs")"; then
   exit 1
 fi
 
-scores="$(printf '%s' "$resp" | jq -c '(.results // .data // []) | map({index: (.index // 0), score: (.relevance_score // .score // 0)})')"
+scores="$(printf '%s' "$resp" | jq -c '
+  def items: (.results // .data) as $r
+    | if ($r | type) == "object" then ($r.results // []) else ($r // []) end;
+  items | map({index: (.index // 0), score: (.relevance_score // .score // 0)})')"
 results="$(printf '%s' "$candidates" | jq -c --argjson s "$scores" --argjson k "$n_docs" --argjson top "$TOP" '
   .[: $k] as $c
   | [ range(0; ($c | length)) as $i

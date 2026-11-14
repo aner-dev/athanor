@@ -43,12 +43,38 @@ pero indistinguible de "no hay red".
 |---|---|---|
 | `/.well-known/openid-configuration` | **400** | necesita el issuer |
 | `/api/oidc/authorization` | **400** | necesita el issuer |
-| `/api/oidc/token` | 401 con credenciales erradas (correcto) | autentica por client_secret, no por issuer |
+| `/api/oidc/token` | 401 con credenciales **erradas** | esa 401 es una salida **temprana** por credencial inválida, antes del chequeo de issuer — **no** prueba que el token no necesite el issuer (ver corrección abajo) |
 | `/api/oidc/userinfo` | 400 con bearer falso (correcto) | autentica por token |
 
 Esa asimetría es la que habilita el diseño de endpoints partidos que ya usa Grafana: el navegador va
 al issuer público (el Gateway manda los `X-Forwarded-*`), y las llamadas server-to-server van al
 Service in-cluster por HTTP.
+
+## Corrección (2026-11-14, en vivo): el token SÍ necesita el issuer
+
+Este TIL afirmaba que `token` y `userinfo` no necesitaban el issuer porque respondían 401/400 sin
+headers de proxy. Eso era una lectura equivocada: **esas respuestas son salidas tempranas por
+credencial inválida**, antes de que Authelia determine el issuer. Con un cliente válido y un código
+real, el chequeo ocurre y **rechaza**:
+
+```
+level=error msg="Access Request could not be processed"
+  error="invalid X-Forwarded-Proto header value 'http'" method=POST path=/api/oidc/token remote_ip=10.42.x.x
+```
+
+Lo que el usuario ve del otro lado es el error genérico de go-oauth2:
+`invalid_request ... Make sure that the client you are using has exactly whitelisted the redirect_uri`
+— que apunta al `redirect_uri` y **no** al problema real. Es la segunda vez en dos días que un mensaje
+de Authelia señala la capa equivocada.
+
+Consecuencia de diseño: **"todo por HTTP plano al Service in-cluster" no es una opción para ninguna pata
+server-side.** Un documento de discovery derivado que anuncie `token_endpoint`/`userinfo_endpoint` en el
+Service HTTP queda inalcanzable por esta razón, así que el discovery estático sólo sirve si sus
+endpoints siguen siendo los públicos por HTTPS.
+
+Lección de método, más general que este caso: **un 4xx temprano no demuestra nada sobre las capas
+posteriores de validación.** Para saber si una capa exige algo, hay que llegar hasta ella con una
+request que pase las anteriores.
 
 ## Qué hacer la próxima vez
 

@@ -154,6 +154,78 @@ spec:
         - ports:
             - port: "3000"
               protocol: TCP
+
+  # EGRESS
+  #
+  # Adding an `egress:` block to a policy that had none does NOT widen this pod:
+  # `ccnp-global-zero-trust-baseline` already denies all egress cluster-wide, so
+  # every lane absent from this list is denied today and stays denied. What this
+  # block does is publish the outbound hops the native OIDC login needs: the
+  # discovery document it fetches, and the Authelia legs it calls to complete the
+  # login (two rules, both `toServices`, both in-cluster).
+  #
+  # 1. OIDC discovery document, served in-cluster (odd/tasks/forgejo-oidc-discovery.md
+  #    S1 + S3). `configure-gitea` runs `gitea admin auth add-oauth
+  #    --auto-discover-url` and the `openidConnect` provider IGNORES
+  #    `--use-custom-urls`, so the fetch is unconditional and server-side. It
+  #    used to target https://auth.athanor.local, i.e. the internal Gateway VIP
+  #    (192.168.100.241), and pod -> VIP is measured broken/intermittent
+  #    (`odd/tasks/pod-gateway-vip.md`: SYN to `-> proxy port 18035` and never to
+  #    `-> network`; 0 packets captured at the VIP), which is what took the forge
+  #    down twice (#430, #442 -> #448). It now targets a Service in this same
+  #    namespace, so the hop is pod -> ClusterIP, the one path measured at 200
+  #    from a pod in this cluster.
+  #
+  #    `toServices` (not `toEndpoints`): the destination is the Service VIP, the
+  #    document is the only thing served there, and no pod label of the
+  #    discovery Deployment is allowed to become part of Forgejo's policy
+  #    surface. `k8sService` carries the namespace, so the peer stays pinned to
+  #    `forgejo` (ADR-040 namespacing).
+  #
+  #    DNS rides `ccnp-global-dns-egress` (ADR-037) — no per-workload DNS block.
+  #    The destination side is `forgejo-oidc-discovery-cnp` in this same file:
+  #    an ingress deny on the far end is SILENT (no ICMP), so a 6s timeout here
+  #    would read as a route problem while the drop happened at the other pod.
+  #
+  # 2. The token/userinfo/jwks legs, which resolve to
+  #    `authelia-authelia.authelia.svc.cluster.local:9091` through the three
+  #    endpoints the served document repoints (./discovery/configmap.yaml). Rule 1
+  #    alone is enough to land the login form and NOT enough to finish it: the
+  #    authorization-code exchange calls the token endpoint, which default-deny
+  #    dropped here and which `authelia-cnp` ingress rule 2 already admits at the
+  #    far end — so the pair was half-open, and that half-open state is the
+  #    failure mode that looks like "OIDC is broken" (Authelia answers
+  #    POLICY_DENIED from another namespace: silent, no ICMP, a 6s timeout). Both
+  #    halves are now in git and the pair is CLOSED: this rule is the Forgejo side
+  #    (`toServices: {serviceName: authelia-authelia, namespace: authelia} :9091`)
+  #    and the destination side is `authelia-cnp` rule 2 in
+  #    apps/authelia/base/networking/cnp.yaml, which already pins
+  #    `app.kubernetes.io/name: forgejo` in namespace `forgejo` on :9091 (Tier 0,
+  #    name + namespace: a bare fromEndpoints there would resolve against
+  #    `authelia` and match nothing). No change on the Authelia side.
+  #
+  #    One rule for all three legs on purpose: token, userinfo and jwks share the
+  #    same host and the same port, and they are the same hop (pod -> Authelia
+  #    ClusterIP, plain HTTP — Authelia's :9091 has no TLS). Splitting them would
+  #    publish three policies for one lane and invite the reader to think the
+  #    ports differ.
+  egress:
+    - toServices:
+        - k8sService:
+            serviceName: "authelia-oidc-discovery"
+            namespace: "forgejo"
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
+    - toServices:
+        - k8sService:
+            serviceName: "authelia-authelia"
+            namespace: "authelia"
+      toPorts:
+        - ports:
+            - port: "9091"
+              protocol: TCP
 ---
 apiVersion: "cilium.io/v2"
 kind: CiliumNetworkPolicy
@@ -183,4 +255,44 @@ spec:
       toPorts:
         - ports:
             - port: "8000"
+              protocol: TCP
+---
+apiVersion: "cilium.io/v2"
+kind: CiliumNetworkPolicy
+metadata:
+  # The DESTINATION half of the lane whose source half is the `egress:` block in
+  # `forgejo-server-app-cnp` above. `ccnp-global-zero-trust-baseline` denies
+  # ingress to every pod cluster-wide, so a source-only rule publishes nothing:
+  # the SYN is dropped at this endpoint and the far end sees a silent timeout
+  # (measured lesson, odd/tasks/forgejo-oidc-discovery.md L4 — an ingress deny in
+  # this cluster emits no ICMP).
+  #
+  # Its own document, not a rule inside `forgejo-server-app-cnp`: that policy's
+  # endpointSelector is `app.kubernetes.io/name: forgejo`, and this endpoint is
+  # the discovery Deployment with its own pinned label. Adding the rule there
+  # would be inert for exactly the reason ADR-085 documents (selector matches
+  # nothing -> silence, not an error).
+  #
+  # Nothing else may reach it and it reaches nothing: the container serves one
+  # read-only file, runs stdlib python with no egress, and its kubelet probes
+  # bypass CNP evaluation.
+  name: forgejo-oidc-discovery-cnp
+  namespace: forgejo
+spec:
+  description: "Ingress to the in-cluster OIDC discovery document, from Forgejo pods only."
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: "authelia-oidc-discovery"
+  ingress:
+    # The only client: the Forgejo pod whose init container runs
+    # `gitea admin auth add-oauth --auto-discover-url`. Name + namespace pin
+    # (Tier 0) — a bare fromEndpoints resolves against this policy's own
+    # namespace and would silently admit anything named `forgejo` elsewhere.
+    - fromEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: "forgejo"
+            k8s:io.kubernetes.pod.namespace: "forgejo"
+      toPorts:
+        - ports:
+            - port: "8080"
               protocol: TCP

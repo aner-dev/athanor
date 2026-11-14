@@ -9,6 +9,11 @@ resources:
   - security/
   - observability/
   - storage/
+  # In-cluster OIDC discovery document for the native login
+  # (odd/tasks/forgejo-oidc-discovery.md, T2). Own workload, own CNP: it serves
+  # one static file so the Forgejo init container never has to reach the
+  # Gateway VIP.
+  - discovery/
 
 # --- Global Label Inheritance ---
 labels:

@@ -11,6 +11,25 @@ spec:
     name: forgejo-oci-chart
     namespace: flux-system
 
+  # Readiness ordering for the native OIDC login (odd/tasks/forgejo-oidc-discovery.md
+  # S1/S3; review of #498). `configure-gitea` fetches the discovery document from
+  # the `authelia-oidc-discovery` release in THIS namespace, and this workload is
+  # `Recreate`: an init container that runs before the document is served fails the
+  # upgrade and the forge goes down, which is exactly how #430/#442 died. helm-controller
+  # holds this release until the dependency reports Ready, and that release's
+  # readinessProbe IS the document path (base/discovery/helm-release.yaml), so the
+  # gate closes on the served bytes and not on a running container.
+  #
+  # `name` is `authelia-oidc-discovery` — the HelmRelease name, not the CNP names.
+  # The decoy is real: `forgejo-oidc-discovery-cnp` / `forgejo-server-app-cnp` live in
+  # networking/cnp.yaml, and a dependsOn naming a release that does not exist leaves
+  # this upgrade waiting on a dependency that will never appear (stall, not error).
+  # `namespace` is explicit so that mismatch is visible at review time instead of being
+  # inherited silently.
+  dependsOn:
+    - name: authelia-oidc-discovery
+      namespace: forgejo
+
   # Safety net earned by the 2026-11-13 incident (PR #430): the chart runs
   # `gitea admin auth add-oauth` from the configure-gitea init container, that CLI
   # rejected the flags, and because this workload is `Recreate` the forge went
@@ -449,10 +468,14 @@ spec:
       # snapshot of the real document (base/discovery/configmap.yaml) over plain
       # HTTP on :8080, over pod -> ClusterIP (measured 200 in this cluster, unlike
       # pod -> VIP, which is why #442 died with `dial tcp 192.168.100.241:443: i/o
-      # timeout`). Egress is one `toServices` lane in networking/cnp.yaml; the far
-      # end is `forgejo-oidc-discovery-cnp` in the same file. No internal CA is
-      # mounted on purpose: every endpoint this block reaches from the pod speaks
-      # plain HTTP in-cluster, so the trust-store plumbing of #442 is not needed.
+      # timeout`). Egress is two `toServices` lanes in networking/cnp.yaml: the
+      # document (far end `forgejo-oidc-discovery-cnp` in the same file) and
+      # `authelia-authelia` in namespace `authelia` on :9091 for the token/userinfo/jwks
+      # legs this document repoints at the ClusterIP (far end already in git:
+      # `authelia-cnp` rule 2 admits `app.kubernetes.io/name: forgejo` on :9091, so that
+      # pair is closed and a completed login never leaves the cluster either). No
+      # internal CA is mounted on purpose: every endpoint this block reaches from the
+      # pod speaks plain HTTP in-cluster, so the trust-store plumbing of #442 is not needed.
       # The browser leg does not change: the served document keeps
       # `issuer: https://auth.athanor.local` and an https `authorization_endpoint`,
       # so the registered redirect URI

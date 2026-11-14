@@ -160,7 +160,9 @@ spec:
   # Adding an `egress:` block to a policy that had none does NOT widen this pod:
   # `ccnp-global-zero-trust-baseline` already denies all egress cluster-wide, so
   # every lane absent from this list is denied today and stays denied. What this
-  # block does is publish the ONE outbound hop the native OIDC login needs.
+  # block does is publish the outbound hops the native OIDC login needs: the
+  # discovery document it fetches, and the Authelia legs it calls to complete the
+  # login (two rules, both `toServices`, both in-cluster).
   #
   # 1. OIDC discovery document, served in-cluster (odd/tasks/forgejo-oidc-discovery.md
   #    S1 + S3). `configure-gitea` runs `gitea admin auth add-oauth
@@ -185,16 +187,28 @@ spec:
   #    an ingress deny on the far end is SILENT (no ICMP), so a 6s timeout here
   #    would read as a route problem while the drop happened at the other pod.
   #
-  #    DELIBERATELY NOT HERE: the token/userinfo/jwks legs, which resolve to
-  #    `authelia-authelia.authelia.svc.cluster.local:9091` through the endpoints
-  #    this document advertises. Authelia's side of that lane already exists
-  #    (`authelia-cnp` ingress rule 2 admits `app.kubernetes.io/name: forgejo` in
-  #    namespace `forgejo` on :9091), but Forgejo's side does not: default-deny
-  #    drops it. Discovery alone succeeds without it; a completed login that
-  #    verifies a token needs `toServices: {serviceName: authelia-authelia,
-  #    namespace: authelia} :9091`. That lane is a separate, reviewed addition,
-  #    gated on S2 evidence (the probe must show whether the flow reaches it)
-  #    rather than folded into this one blind.
+  # 2. The token/userinfo/jwks legs, which resolve to
+  #    `authelia-authelia.authelia.svc.cluster.local:9091` through the three
+  #    endpoints the served document repoints (./discovery/configmap.yaml). Rule 1
+  #    alone is enough to land the login form and NOT enough to finish it: the
+  #    authorization-code exchange calls the token endpoint, which default-deny
+  #    dropped here and which `authelia-cnp` ingress rule 2 already admits at the
+  #    far end — so the pair was half-open, and that half-open state is the
+  #    failure mode that looks like "OIDC is broken" (Authelia answers
+  #    POLICY_DENIED from another namespace: silent, no ICMP, a 6s timeout). Both
+  #    halves are now in git and the pair is CLOSED: this rule is the Forgejo side
+  #    (`toServices: {serviceName: authelia-authelia, namespace: authelia} :9091`)
+  #    and the destination side is `authelia-cnp` rule 2 in
+  #    apps/authelia/base/networking/cnp.yaml, which already pins
+  #    `app.kubernetes.io/name: forgejo` in namespace `forgejo` on :9091 (Tier 0,
+  #    name + namespace: a bare fromEndpoints there would resolve against
+  #    `authelia` and match nothing). No change on the Authelia side.
+  #
+  #    One rule for all three legs on purpose: token, userinfo and jwks share the
+  #    same host and the same port, and they are the same hop (pod -> Authelia
+  #    ClusterIP, plain HTTP — Authelia's :9091 has no TLS). Splitting them would
+  #    publish three policies for one lane and invite the reader to think the
+  #    ports differ.
   egress:
     - toServices:
         - k8sService:
@@ -203,6 +217,14 @@ spec:
       toPorts:
         - ports:
             - port: "8080"
+              protocol: TCP
+    - toServices:
+        - k8sService:
+            serviceName: "authelia-authelia"
+            namespace: "authelia"
+      toPorts:
+        - ports:
+            - port: "9091"
               protocol: TCP
 ---
 apiVersion: "cilium.io/v2"

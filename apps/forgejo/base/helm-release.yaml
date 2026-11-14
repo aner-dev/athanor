@@ -11,25 +11,6 @@ spec:
     name: forgejo-oci-chart
     namespace: flux-system
 
-  # Readiness ordering for the native OIDC login (odd/tasks/forgejo-oidc-discovery.md
-  # S1/S3; review of #498). `configure-gitea` fetches the discovery document from
-  # the `authelia-oidc-discovery` release in THIS namespace, and this workload is
-  # `Recreate`: an init container that runs before the document is served fails the
-  # upgrade and the forge goes down, which is exactly how #430/#442 died. helm-controller
-  # holds this release until the dependency reports Ready, and that release's
-  # readinessProbe IS the document path (base/discovery/helm-release.yaml), so the
-  # gate closes on the served bytes and not on a running container.
-  #
-  # `name` is `authelia-oidc-discovery` — the HelmRelease name, not the CNP names.
-  # The decoy is real: `forgejo-oidc-discovery-cnp` / `forgejo-server-app-cnp` live in
-  # networking/cnp.yaml, and a dependsOn naming a release that does not exist leaves
-  # this upgrade waiting on a dependency that will never appear (stall, not error).
-  # `namespace` is explicit so that mismatch is visible at review time instead of being
-  # inherited silently.
-  dependsOn:
-    - name: authelia-oidc-discovery
-      namespace: forgejo
-
   # Safety net earned by the 2026-11-13 incident (PR #430): the chart runs
   # `gitea admin auth add-oauth` from the configure-gitea init container, that CLI
   # rejected the flags, and because this workload is `Recreate` the forge went
@@ -109,6 +90,36 @@ spec:
 
     clusterDomain: cluster.local
 
+    # -- Internal CA trust for the native OIDC login --
+    # Injected through chart values on purpose — NO postRenderer list patch. A
+    # strategic-merge patch hoists any patched list item to the front of its list
+    # (measured with kustomize against this chart's 17.3.2 render: patching
+    # `configure-gitea` alone reorders initContainers to [configure-gitea,
+    # init-directories, init-app-ini]), and that order is load-bearing because
+    # configure_gitea.sh opens with `gitea migrate`, which reads the app.ini that
+    # init-app-ini writes. With these keys the chart renders the mounts in place, so
+    # a chart bump that adds an init container needs NO roster update here.
+    #
+    # Who gets what: `deployment.env` below lands on every init container plus the
+    # main one; `extraInitVolumeMounts` lands on the init containers that use the
+    # chart's additional-mounts helper (here init-directories, init-app-ini,
+    # configure-gitea). Only `configure-gitea` — where `gitea admin auth add-oauth
+    # --auto-discover-url` fetches https://auth.athanor.local server-side — and
+    # `forgejo` do TLS, so the extra read-only mount on the other two is inert, not
+    # a grant.
+    extraVolumes:
+      - name: trust-manager-root-ca
+        secret:
+          secretName: athanor-homelab-root-ca-bundle
+    extraInitVolumeMounts:
+      - name: trust-manager-root-ca
+        mountPath: /etc/trust-manager/bundles/athanor-homelab-root-ca
+        readOnly: true
+    extraContainerVolumeMounts:
+      - name: trust-manager-root-ca
+        mountPath: /etc/trust-manager/bundles/athanor-homelab-root-ca
+        readOnly: true
+
     # -- Deployment Configuration --
     deployment:
       # Kept byte-identical to the live selector (S3): chart 17.3.2 also renders
@@ -146,6 +157,13 @@ spec:
             secretKeyRef:
               name: forgejo-metrics
               key: token
+        # Internal CA trust for the pod-side OIDC legs (mounts above).
+        # SSL_CERT_FILE is Go's crypto/x509 trust (the `gitea admin auth` CLI), and
+        # REQUESTS_CA_BUNDLE the Python tooling in the same lane.
+        - name: SSL_CERT_FILE
+          value: /etc/trust-manager/bundles/athanor-homelab-root-ca/ca.crt
+        - name: REQUESTS_CA_BUNDLE
+          value: /etc/trust-manager/bundles/athanor-homelab-root-ca/ca.crt
 
     # deployment strategy
     strategy:
@@ -449,19 +467,25 @@ spec:
           REQUEST_ID_HEADERS: "X-Request-ID,X-Correlation-ID"
         "log.console":
           COLORIZE: "false"
-      # -- Native OIDC login: ABSENT on purpose (reverted 2026-11-14) --
+      # -- Native OIDC login via the public issuer (option 1, re-land 2026-11-14) --
       # The derived-discovery shape cannot work: Authelia derives the issuer from
       # `X-Forwarded-Proto`, so a plain-HTTP call to the in-cluster Service is
-      # rejected at BOTH the discovery and the token endpoint ("invalid
-      # X-Forwarded-Proto header value 'http'"), which the user sees as go-oauth2's
-      # generic `invalid_request` blaming the redirect_uri. Measured:
-      # docs/til/2026-11-13-authelia-discovery-needs-the-issuer.md.
-      # Re-land shape: every leg on the public issuer over HTTPS through the internal
-      # Gateway, with the internal CA trusted in this pod and an egress lane that
-      # names an ADDRESS (toCIDRSet to the Gateway ClusterIP on 443) — the Gateway
-      # ClusterIP is a Cilium L7 LB with no backend pod, so no peer selector can match
-      # it. Proof required before a merge: a completed login (token endpoint 200),
+      # rejected at BOTH the discovery and the token endpoint (measured:
+      # docs/til/2026-11-13-authelia-discovery-needs-the-issuer.md; TIL corrected
+      # in #508). Every leg here goes to the public issuer over HTTPS through the
+      # internal Gateway, the pod trusts the internal CA (values above + namespace
+      # label), and the egress lane names an ADDRESS (toCIDRSet to the Gateway
+      # ClusterIP on 443 in networking/cnp.yaml — no peer selector can match it).
+      # Proof required before a merge: a completed login (token endpoint 200),
       # never a discovery 200.
+      oauth:
+        - name: "Authelia"
+          provider: "openidConnect"
+          key: "forgejo"
+          existingSecret: "forgejo-cookie"
+          # The Gateway-served internal host: Forgejo resolves it and validates
+          # the document against the mounted internal CA (the trust values above).
+          autoDiscoverUrl: "https://auth.athanor.local/.well-known/openid-configuration"
 
       # -- Logging (greptimedb) --
       ## @param gitea.ssh.logLevel Configure OpenSSH's log level. Only available for root-based Forgejo image.

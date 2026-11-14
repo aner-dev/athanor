@@ -144,6 +144,9 @@ surface — see §6.
 
 Every assertion points back to a fetch-log row. No fetch row, no assertion: an
 assertion whose surface was never looked up is a guess with a command attached.
+Machine-checked: the assertions table carries a `Fetch` column citing `F#` rows,
+and `scripts/check-workload-plan.sh` fails a `W#` with no `F#` citation or with a
+dangling one (no such row in the fetch log).
 
 ## 5. Evidence classes and lanes
 
@@ -240,11 +243,12 @@ assertion appears in both.
 | envelope half runs, fail-closed | yes | `scripts/check-testing-contract.sh` (exit 0/1/2/3) |
 | plan file exists for the branch | yes | `scripts/check-workload-plan.sh` via `mise run testing:workload` (exit 0/1/2/3) |
 | plan is filled (full phase, no empty assertion row) | yes | `scripts/check-workload-plan.sh` via `mise run testing:workload` |
+| every assertion cites its fetch-log source (§4.3) | yes | `scripts/check-workload-plan.sh` via `mise run testing:workload` (`Fetch` column, `F#` must exist in the fetch log) |
 | no assertion duplicated across halves | **no** — the fix-locus test is a reviewer's question | this file, §1 |
 | `unverifiable` recorded when no surface exists | **no** — review | this file, §6 |
 
-The two plan-side checks (file presence and filled assertion table) landed as
-`scripts/check-workload-plan.sh` (`mise run testing:workload`). A green
+The three plan-side checks (file presence, filled assertion table, and the
+§4.3 fetch-link) landed as `scripts/check-workload-plan.sh` (`mise run testing:workload`). A green
 `check-testing-contract` still says *the envelope is proven*, never *the workload
 is accepted* — pre-PR is the pair, and the plan is what the reviewer reads to see
 the difference.

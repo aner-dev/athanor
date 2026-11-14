@@ -34,3 +34,5 @@ Lane: `disposable-full` (baseline debe probar en k3d porque CI no tiene cluster 
 - L4 (evidence, 2026-11-14): T3 done — workload-conformance-standard.md (259L) + workload-plan-TEMPLATE.md (114L), fix-locus decoupling, T0 skeleton + post-exec full. Wiring done — mise testing:contract + verifier-registry row + lane order, run exit 2 INCOMPLETE (2 PASS/5 SKIP). T4 done — net-probe untouched, CI sin cluster intacto. Commit: slice 2.
 
 - L5 (evidence, 2026-11-14): slice 3 done — scripts/check-workload-plan.sh (670L, RED 27 fixtures + GREEN filled shapes) + mise testing:workload + registry S4/S5 row + README pair + S9 un-staled. Pair run: contract INCOMPLETE 2/5/0 + workload INCOMPLETE (no plan on branch). Handoffs: plan-check.md, slice3-wiring.md. Commit: slice 3.
+
+- L6 (delivery, 2026-11-14): pushed feat/testing-harness (3 commits, all G + Signed-off-by), base-integrity PASS vs forgejo/main. PR #482 https://forgejo.athanor.local/forgejo_admin/athanor/pulls/482 (type:feature). L2/L3 n/a (no manifests). Merge stays human after fresh-session review.

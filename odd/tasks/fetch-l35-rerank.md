@@ -22,7 +22,7 @@ Medir primero (Track A: observability de L4/rate-limits/spend), construir despu�
 - D3 (rerank metered): un rerank OpenRouter convierte capa cero-costo en metered; contradice "paid budget ZERO". Por eso es subcomando opt-in separado (`fetch.sh rerank` / `fetch-l4.sh`), nunca paso silencioso dentro de `search`.
 - D4 (la key no se mueve): AGENTS.md + sysadmin ADR-009 — la inference API key vive solo en Pi `auth.json`, nunca se exporta/copia/seed en OpenBao ni en contenedores. El rerank corre in-process donde la key ya está (CLI/agente) o vía proxy que nunca la persiste. Un servicio containerizado con OPENROUTER_API_KEY propia viola ADR-009.
 - D5 (contratos): airgap `fetch-airgap-tradeoff.md` (registry local, digest pin, upstream.yaml); envelope `{query,results[]}` de `fetch-cli.md` aditivo; fixtures `tests/scripts/test-fetch.sh` sobreviven.
-- D6 (nombre): path funcional se queda (`containers/fetch-stack`, `scripts/fetch*.sh`). Codename artístico solo como marca del producto FOSS, no rename de paths. Candidatos libres en GitHub name-search: **Nucifraga** (cascanueces: cachea miles de semillas, recall espacial), **Cotinga** (pájaro, corto), **Cucurbit** (el vaso dentro del athanor que refina — historia nativa del homelab). Rechazados: Winnow (504 repos + colisión conceptual), Shrike (511 repos). Verificar crates.io/PyPI/npm/DNS antes de lock.
+- D6 (nombre): LOCKED **Nucifraga** (2026-11-14, decisión usuario). Path funcional se queda (`containers/fetch-stack`, `scripts/fetch*.sh`); Nucifraga es marca del producto FOSS, no rename de paths. GitHub name-search libre en este espacio; pendiente verificar crates.io/PyPI/npm/DNS antes de publicar. Descartados: Cotinga, Cucurbit (quedan como alternos), Winnow/Shrike (colisión).
 
 ## Tasks
 
@@ -43,3 +43,4 @@ Medir primero (Track A: observability de L4/rate-limits/spend), construir despu�
 
 - L1 (2026-11-14): S5 origina el proyecto (A observability + B infra local + OpenRouter rerank).
 - L2 (2026-11-14): "si, me parece perfecto, pero seguro que no tenemos que hacer otro explore para projectos de github relacionados? quizas es ROI negativo usar searxng? o al contrario? analiza eso." + "no es momento de darle un nombre artistico? busca si hay projectos como este." + S4 FOSS replacement. Explore delegado y registrado en D1-D3/D6.
+- L3 (2026-11-14): "pero entonces, no deberiamos usar otra alternativa a searxng? o incluso cambiar de searxng a la otra alternativa on-demand? se puede hacer eso? y no seria ideal ?" + "nucifraga, elegido!" Decisión: Nucifraga LOCKED como marca (D6). Switch on-demand: sí se puede, como fallback, no como reemplazo todavía (ver respuesta en sesión).

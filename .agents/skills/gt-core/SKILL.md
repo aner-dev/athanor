@@ -4,7 +4,7 @@ description: "Trigger: gt, gitea-cli, forgejo CLI, gitea CLI, GITEA_TOKEN, gt-fo
 license: Apache-2.0
 metadata:
   author: aner
-  version: "0.2.1"
+  version: "0.2.2"
   status: experimental
   tags: "gt,gitea-cli,forgejo,gitea,cli,auth,host,user,repo"
   adr: ""                           # optional: governing ADR number
@@ -12,8 +12,9 @@ metadata:
 
 # Gt Core
 
-`gt` 0.2.0 (`gitea/cli`, the official successor to `tea`) is the CLI for
-Forgejo/Gitea. This skill covers login, instance selection, repo scoping,
+`gt` 1.2.0 (`gitea/cli`, the official successor to `tea`) is the CLI for
+Forgejo/Gitea (pinned in `mise.toml`; re-probed 2026-11-13 on
+17.0.1+gitea-1.22.0). This skill covers login, instance selection, repo scoping,
 global flags, and the `api` escape hatch. PR work lives in
 `gt-pr-workflow`.
 
@@ -48,7 +49,11 @@ create/edit/close/merge). Never run `gt auth token` — it PRINTS the token.
   with `GITEA_CLI_HOST` (or `GITEA_INSTANCE_URL`) replaces the stored
   credential for that instance — resolves the original `gitea/tea#1149`
   request. The token must belong to the account `--user`/`GITEA_CLI_USER`
-  names. Transport only: never persist it, never print it.
+  names. Since 1.x the pairing is mandatory and fail-fast: a token with no
+  host exits 2 with `GITEA_TOKEN requires GITEA_CLI_HOST or
+  GITEA_INSTANCE_URL naming its instance` (re-probed 2026-11-13 on gt 1.2.0),
+  so any script that sets the token alone breaks on the bump.
+  Transport only: never persist it, never print it.
 - **An agent's credential comes from OpenBao, never from the keyring.** A
   keyring-backed `gt` reads the token on every invocation, so it asks
   KeePassXC for access once per command — the pop-up that
@@ -74,22 +79,35 @@ create/edit/close/merge). Never run `gt auth token` — it PRINTS the token.
   `-o jsonpath='{.data}'` and `-o custom-columns='KEYS:.data'` **dereference the
   map and print the values**. Key *names* only, via
   `-o go-template='{{range $k,$v := .data}}{{$k}}{{"\n"}}{{end}}'`.
-- **Actions runs/workflows are an upstream gap (S3, `gitea/cli#53`).**
-  `gt run list/view/logs` and `gt workflow list` fail with
-  `repository <owner>/<name> not found` on Forgejo 15 and 17
-  (re-probed 2026-11-01 on 17.0.1+gitea-1.22.0 with gt 0.2.0; gt calls a
-  Gitea endpoint Forgejo lacks — `.../actions/workflows` 404s).
-  Read-only run/job listing works via the `gt api` fallback:
+- **Actions runs/workflows are a PARTIAL upstream gap (S3, `gitea/cli#53`):
+  `run list` was fixed, `run view`/`run logs` were not.** gt 1.2.0 no longer
+  aborts run listing when the server lacks `GET /actions/workflows`: `gt run
+  list` prints the run table on stdout and the warning `! workflow listing is
+  unsupported: the server does not provide
+  GET /repos/{owner}/{repo}/actions/workflows` on **stderr**, exit 0
+  (re-probed 2026-11-13 on 17.0.1+gitea-1.22.0 with gt 1.2.0). Still broken,
+  and broken **differently** on that probe: `gt run view <id>` and `gt run
+  logs <id>` exit 1 with `Gitea returned an invalid JSON response`, and `gt
+  workflow list` exits 1 with the explicit `workflow listing is unsupported`
+  message. On gt 0.2.0 all four failed as `repository <owner>/<name> not
+  found`, because that client mapped the `.../actions/workflows` 404 onto a
+  repo error (the misleading fingerprint the TIL
+  `docs/til/2026-11-13-gt-run-list-404-is-not-the-repo.md` records).
+  Read-only run/job JSON still goes through the `gt api` fallback:
   `gt api 'repos/{owner}/{repo}/actions/runs'`,
   `gt api 'repos/{owner}/{repo}/actions/runs/{id}'`,
   `gt api 'repos/{owner}/{repo}/actions/runs/{id}/jobs'`
-  (array of jobs), `gt api 'repos/{owner}/{repo}/actions/tasks'`.
+  (array of jobs), `gt api 'repos/{owner}/{repo}/actions/tasks'`,
+  `gt api 'user/actions/runners'` (verified on gt 1.2.0).
   `gt pr checks <n>` DOES list the head-commit checks (the hole `tea` left).
   For job logs and reruns use `fj-ex` (`mise run ci:logs`,
   `mise run ci:rerun-failed`), retained for exactly this.
 - **PAT revoke is CLI-only via `gt api`, and DELETE needs basic auth.**
-  `gt` has no token subcommand (gap, probed 2026-11-09 on gt 0.2.0 +
-  Forgejo 17): list with names/dates only —
+  `gt` has no PAT-management subcommand (re-probed 2026-11-13 on gt 1.2.0 +
+  Forgejo 17: the only `token` leaves are `gt auth token`, which PRINTS the
+  account's access token, and `gt runner token`, which PRINTS a runner
+  registration secret — both are forbidden, never run, never wrap): list with
+  names/dates only —
   `scripts/gt-forgejo.sh api users/<user>/tokens --jq '.[] | {id, name}'`
   (IDs are safe; never print values). Delete by ID (name fallback) —
   `DELETE /users/{username}/tokens/{token}` (swagger: "identified by ID
@@ -122,7 +140,7 @@ create/edit/close/merge). Never run `gt auth token` — it PRINTS the token.
 | Auth broke (403/401) | Check account validity, not the token value | `mise run gt:doctor` (agent) / `gt auth status --verify` (human — resolves each stored credential) |
 | Track needs scopes (labels, PR edits) | Fail fast in minute 1: gate the account before mutating | `mise run gt:check-scopes -- --user <name> --require <scope> [...]` (diagnoses + prints the exact remedy; never mints — see Execution Steps §11) |
 | Cut/tag a release with files | Positional `<tag>` + repeatable `--asset`, notes via `--notes-file` | `gt release create v1.2.0 --notes-file notes.md dist/app.tar.gz` |
-| CI broke on Forgejo | List head checks, then read the job log | `gt pr checks <n>` (works), `mise run ci:logs` (fj-ex; `gt run logs` 404s — S3) |
+| CI broke on Forgejo | List head checks, then read the job log | `gt pr checks <n>` (works), `mise run ci:logs` (fj-ex; `gt run logs` fails `invalid JSON` — S3) |
 
 ## Execution Steps
 
@@ -163,14 +181,23 @@ create/edit/close/merge). Never run `gt auth token` — it PRINTS the token.
    `--asset <file>` (repeatable), `--verify-tag`. Read side:
    `gt release list` (JSON field is `tag`, not `tag_name`). Push commits/tags
    first — gt never pushes.
-8. **Follow Actions runs.** `gt run list` / `gt workflow list` FAIL on
-   Forgejo 15 (S3, `gitea/cli#53`) — do not script them. `gt pr checks
+8. **Follow Actions runs.** `gt run list` works on gt 1.2.0 (S3,
+   `gitea/cli#53`): the run table is stdout, exit 0, and the
+   `workflow listing is unsupported` warning goes to **stderr** — script it
+   only if that stderr noise is acceptable. `gt run view`/`run logs` and
+   `gt workflow list` still fail. `gt pr checks
    [<n>|<url>|<branch>]` shows each check of the head commit (exit 8 pending,
    1 failed, like `gh`); `--watch` waits for completion.
 
-8b. **Register an Actions runner without UI clicks.** `gt` 0.2.0 has NO
-`runner` subcommand (`gt runner list` → `unknown command`) — every runner
-op goes through the `gt api` escape hatch. List both scopes read-only
+8b. **Register an Actions runner without UI clicks.** gt 1.2.0 added a
+`runner` group (`list`/`view`/`token`/`enable`/`disable`/`delete`), but it is
+not usable on this instance yet (measured 2026-11-13 on gt 1.2.0 + Forgejo
+17): repo-scoped `gt runner list -R <repo>` exits 1 with `Gitea returned an
+invalid JSON response`, `--global` is rejected once the wrapper injects `-R`
+(`--global cannot be combined with --repo`), and `gt runner token` PRINTS a
+registration secret (same forbidden class as `gt auth token`). So every
+runner op still goes through the `gt api` escape hatch. List both scopes
+read-only
 (names/ids only, safe to show): `api 'user/actions/runners'` and
 `api 'admin/actions/runners'`. Scope default is Global (decided 2026-11-09,
 see the runner naming convention); user scope only for a migration window.
@@ -251,7 +278,7 @@ the exact command run (tokens redacted); list output in the requested format.
 
 ## References
 
-- `gt <command> <subcommand> --help` (canonical flag source, gt 0.2.0);
+- `gt <command> <subcommand> --help` (canonical flag source, gt 1.2.0);
   `gt help environment` (globals + env vars), `gt help exit-codes`.
 - `scripts/gt-forgejo.sh` — `--host/--user/-R` injection wrapper; the supported
   way to reach Forgejo from this machine.

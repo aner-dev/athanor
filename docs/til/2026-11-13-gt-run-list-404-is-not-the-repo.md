@@ -49,9 +49,33 @@ que un agente concluyera "no puedo leer jobs" cuando sí puede.
 3. Caminos que sí funcionan hoy, sin `fj-ex`:
    `mise run ci:watch -- --latest`, `gt api "repos/<o>/<r>/actions/runs?limit=100"`
    y `gt api "repos/<o>/<r>/actions/runs/<id>/jobs"`.
-4. Fix de fondo: subir `gt` a 1.0.0 (estable; 0.2.0 lo precede) en su propio
-   lane, porque está pinneado en `mise.toml` y todos los consumidores se mueven
-   con él.
+4. Fix de fondo: **hecho el 2026-11-13** — `gt` subió de 0.2.0 a 1.2.0
+   (`mise.toml` + `mise.lock` refrescado) en su propio lane, porque está
+   pinneado en `mise.toml` y todos los consumidores se mueven con él.
+
+## Epílogo: el bump a 1.2.0 y qué cambió (medido)
+
+Re-probado el 2026-11-13 sobre `17.0.1+gitea-1.22.0` con `gt` 1.2.0: el 404 de
+`/actions/workflows` ya no aborta el listado. `gt run list -R
+forgejo_admin/athanor -L 2` sale **0**, imprime la tabla en stdout y avisa en
+**stderr**:
+
+```
+! workflow listing is unsupported: the server does not provide GET /repos/{owner}/{repo}/actions/workflows
+```
+
+`gt workflow list` falla con ese mismo mensaje explícito (exit 1) — ya no
+reporta `repository ... not found`, así que el fingerprint mentiroso
+desapareció de esa ruta. Lo que **no** se arregló: `gt run view <id>` y `gt run
+logs <id>` siguen rotos, pero distinto — `Gitea returned an invalid JSON
+response` — así que logs y reruns siguen en `fj-ex`, y el `gt api` de arriba
+sigue siendo el camino para JSON de runs/jobs.
+
+Cambio de contrato 1.x que sí importa a los consumidores: `GITEA_TOKEN` exige
+`GITEA_CLI_HOST` (o `GITEA_INSTANCE_URL`) y falla rápido sin él
+(`Error: GITEA_TOKEN requires GITEA_CLI_HOST or GITEA_INSTANCE_URL naming its
+instance`, exit 2). `scripts/gt-harness.sh` exporta los dos, así que el
+harness queda cubierto; una invocación cruda con el token solo, no.
 
 ## Operator's words
 

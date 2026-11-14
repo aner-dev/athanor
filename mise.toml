@@ -27,7 +27,7 @@ flux-operator-mcp = "0.61.0"
 yazi = "26.1.22"
 atuin = "18.23.0"
 "forgejo:forgejo-contrib/forgejo-cli" = "0.6.0"
-"forgejo:gitea/cli" = { version = "0.2.0", api_url = "https://gitea.com/api/v1", rename_exe = "gt" }  # gt (gitea-cli, tea successor); binary `gt` via rename_exe; refresh mise.lock after bump
+"forgejo:gitea/cli" = { version = "1.2.0", api_url = "https://gitea.com/api/v1", rename_exe = "gt" }  # gt (gitea-cli, tea successor); binary `gt` via rename_exe; refresh mise.lock after bump
 "aqua:cli/cli" = "2.102.0"
 "aqua:openbao/openbao/bao" = "2.7.1"
 "aqua:ast-grep/ast-grep" = "0.42.0"

@@ -144,6 +144,7 @@ Upstream: `cilium/cilium#49784` (ours, open), `#35559`/`#30510`/`#32592`
 | [data-eng-narrative](data-eng-narrative.md) | — |
 | [linkedin-alternatives-roi-geo](linkedin-alternatives-roi-geo.md) | — |
 | [mutt-wizard-analysis](mutt-wizard-analysis.md) | — |
+| [ernie-5.5-flash-preview-worker-analysis](ernie-5.5-flash-preview-worker-analysis.md) | ERNIE 5.5 Flash as an ODD worker: agentic-strong, general-knowledge-weak; reasoning starves the answer at low `max_tokens`; blocked on the Baidu ZDR precedent |
 | [observability-demand-audit](observability-demand-audit.md) | — |
 | [observability-logs-traces-rationale](observability-logs-traces-rationale.md) | — |
 | [pimalaya-delta-analysis](pimalaya-delta-analysis.md) | — |

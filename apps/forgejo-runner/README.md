@@ -15,7 +15,7 @@ Ubuntu what runs on Debian.
 |---|---|
 |`ubuntu-latest` / `ubuntu-noble`|`sha256:40855cec2b9c603213835a3ad7c55185fb728fb529417d552a278f4006fe9070`|
 |`alpine-latest`|`sha256:1af954b263c7f6ec166379b5147e608183282f6be17fb78a1001a3a2e937995e`|
-|`debian-slim`|`sha256:f4d13f9fb4155cbed42de8ce3bc90b96cdd5ab55a9236ef51c9bb2b13191c756`|
+|`debian-slim`|`sha256:db03dacebe6d71bf4d70e49a0bdd4a915e5847e161e2df816570bd7d5065d7bc`|
 |`wolfi-base`|`sha256:10b4d2f998d05003b57748e857ebbaadad49647d3e67588666688882090bd3e6`|
 |`gpu-latest`|`docker://forgejo.athanor.local/athanor/ci/gpu-runner@<digest>`|
 

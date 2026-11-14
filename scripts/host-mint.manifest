@@ -24,7 +24,7 @@
 # forgejo_admin — the site-admin service account the agent path already spends
 # via `mise run gt:agent`. Its write:repository is what lets it push branches and
 # open PRs; write:issue is what labels issues without a UI visit.
-forgejo_admin: read:user read:repository read:issue read:package write:repository write:issue
+forgejo_admin: read:user read:repository read:issue read:package write:repository write:issue read:organization
 
 # renovate-bot — non-admin service account (ODD renovate-bot-integration).
 # The four scopes are the exact set Forgejo accepts together with a

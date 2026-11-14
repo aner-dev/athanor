@@ -17,7 +17,7 @@ Parent track: odd/tasks/ci-cache-waste.md (merged PR #338, T1-T3 done; este es f
 - [x] T2 (S1-S2, S5, route: direct-inline): re-verificar en worktree nuevo. Evidencia 2026-11-14: 13 jobs, cero `actions/cache`, `capacity: 3` stale, drift `db03dace` vs `f4d13f9f`, 222 kustomizations, triple render (`validate-kustomize.sh:88-92`, `validate-kubeconform.sh:99-126`, `check-schema-coverage.sh:73`), 12 `mise install`, 2-3 jobs vivos, Setup ya con `time -p`.
 - [x] T3 (S1-S3, route: direct-inline, single slice): fix grande CI — `capacity: 3->2` + comentario hardware-limits, README digest `f4d13f9f->db03dace`; sin `actions/cache` vendoring ni coalesce de renders (follow-ups, no se finge ganancia). Checks: `yq OK`, `kustomize build apps/forgejo-runner/base OK`.
 - [x] T4 (S3, route: direct-inline): TIL thorough `docs/til/2026-11-14-ci-cache-cpu-recurrence.md` (context/surprise/next-time).
-- [ ] T5 (S4, route: direct-inline): `check-base-integrity.sh --base forgejo/main --all` + `check-adr.sh` si toca adr + push + PR único forgejo (merge queda humano).
+- [x] T5 (S4, route: direct-inline): `check-base-integrity.sh --base forgejo/main --all` PASS (ancestry + tree-drift, 4 ahead 0 behind) + push + PR único forgejo. PR: #499. Merge queda humano.
 
 ## Log
 

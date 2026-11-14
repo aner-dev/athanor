@@ -48,6 +48,18 @@ spec:
         - ports:
             - port: "8686"
               protocol: TCP
+    # 3. soularr -> Lidarr API (L3b, S13/S16): the Soulseek bridge polls Lidarr
+    #    for the wanted list and hands back finished imports. Reciprocal egress
+    #    half lives in apps/media/soularr/base/networking/cnp.yaml — both ends
+    #    must allow, or the bridge reads POLICY_DENIED against a healthy pod.
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: "media"
+            app.kubernetes.io/name: "soularr"
+      toPorts:
+        - ports:
+            - port: "8686"
+              protocol: TCP
     # Kubelet probes bypass CNP evaluation and need no lane (repo precedent).
   egress:
     # DNS inherited via CCNP ccnp-global-dns-egress — never duplicated here

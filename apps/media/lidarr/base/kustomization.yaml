@@ -13,6 +13,7 @@ namespace: media
 resources:
   - helm-release.yaml
   - networking
+  - security
   # storage/ is intentionally NOT listed here: it holds Longhorn RecurringJobs
   # that must keep their source namespace `longhorn-system`. It is wired
   # pin-free from production/kustomization.yaml instead (pin-escape rule).

@@ -131,6 +131,24 @@ spec:
       consumers:
         - apps/observability/grafana/base/helm-release.yaml
 
+    # --- lidarr ----------------------------------------------------------
+    - namespace: media
+      path: k8s/media/lidarr
+      responsibility: secrets
+      target:
+        secretName: lidarr-secrets
+        keys:
+          api_key: API_KEY
+      properties:
+        - name: api_key
+          generator: random:hex32
+          rotationClass: generated
+          rotationOwner: converge
+      consumers:
+        - apps/media/lidarr/base/helm-release.yaml
+        - apps/media/soularr/base/config/render-config.py
+      notes: "Lidarr API key, generated at converge and consumed twice from ONE record so the manager and the Soulseek bridge can never disagree: Lidarr receives it as LIDARR__AUTH__APIKEY (Servarr <APP>__SECTION__KEY), soularr as LIDARR_API_KEY. Never adopted from /config/config.xml — that read is MATERIAL and creates a split-brain key. 32 hex characters matches the ApiKey shape the app itself mints. Ordering: this record must exist BEFORE the ExternalSecret and the env reference land, or the Lidarr pod parks in CreateContainerConfigError (fail-closed by design)."
+
     # --- media ------------------------------------------------------------
     - namespace: media
       path: k8s/media/prowlarr

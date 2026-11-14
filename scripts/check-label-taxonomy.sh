@@ -163,10 +163,74 @@ done <<< "$REPO_KEYS"
 #  (c) inside a selector block (*Selector except endpointSelector,
 #      toEndpoints, fromEndpoints, allowedRoutes).
 # ---------------------------------------------------------------------------
+TMPDIR_BATCH="$(mktemp -d)"
+trap 'rm -rf "${TMPDIR_BATCH:-}"' EXIT
+
+# Batched consumer scan (perf fix for the 99%-CPU single awk incident).
+# Check 2 used to run 3 full-tree scans PER enforced key (11 keys => ~33
+# passes, one single-thread `xargs awk` over ~500 YAMLs). Now: 3 scans total
+# over the tree, then cheap per-key filtering of the small result files.
+# Semantics are unchanged: each batch file is a superset of the per-key
+# matches, and consumer_hits() re-applies the exact per-key predicate.
+BAT_A="$TMPDIR_BATCH/hit_a_all.txt"
+BAT_B="$TMPDIR_BATCH/hit_b_all.txt"
+BAT_C="$TMPDIR_BATCH/hit_c_all.txt"
+: > "$BAT_A"; : > "$BAT_B"; : > "$BAT_C"
+if [[ -n "${ENFORCED_KEYS:-}" ]]; then
+  LC_ALL=C printf '%s\n' "$ENFORCED_KEYS" | sed 's/^/namespace.labels./' > "$TMPDIR_BATCH/ns_patterns.txt"
+  LC_ALL=C printf '%s\n' "$YAML_FILES" | LC_ALL=C xargs grep -nF -f "$TMPDIR_BATCH/ns_patterns.txt" > "$BAT_A" 2>/dev/null || true
+  # Superset of every per-key hit_b: any `- key:` line qualifies, the exact
+  # per-key regex is re-applied in consumer_hits().
+  LC_ALL=C printf '%s\n' "$YAML_FILES" | LC_ALL=C xargs grep -nE -- '-\s*key:' > "$BAT_B" 2>/dev/null || true
+  # Candidate files for the selector awk: must contain a selector-shape token
+  # ([Ss]elector covers `selector:` and `*Selector`; endpointSelector files
+  # stay in as a harmless superset, awk still excludes them) AND one of the
+  # enforced keys (literal). A file lacking either can never emit a hit.
+  LC_ALL=C printf '%s\n' "$YAML_FILES" \
+    | LC_ALL=C xargs grep -lE -- 'toEndpoints|fromEndpoints|allowedRoutes|[Ss]elector' 2>/dev/null \
+    | LC_ALL=C xargs grep -lF -f <(LC_ALL=C printf '%s\n' "$ENFORCED_KEYS") 2>/dev/null > "$TMPDIR_BATCH/cand.txt" || true
+  if [[ -s "$TMPDIR_BATCH/cand.txt" ]]; then
+    ENFORCED_NL="$(printf '%s' "$ENFORCED_KEYS")"
+    LC_ALL=C xargs -a "$TMPDIR_BATCH/cand.txt" awk -v KEYS="$ENFORCED_NL" '
+      BEGIN { n = split(KEYS, arr, "\n") }
+      FNR == 1 { top = 0 }
+      /^---([[:space:]]|$)/ { top = 0; next }
+      /^[[:space:]]*#/ { next }
+      {
+        line = $0
+        if (match(line, /[A-Za-z0-9_.\/-]+:[[:space:]]*(#.*)?$/)) {
+          kstart = RSTART
+          hdr = substr(line, RSTART, RLENGTH)
+          sub(/:[[:space:]]*(#.*)?$/, "", hdr)
+          m = split(hdr, parts, /[[:space:]-]/)
+          hdr = parts[m]
+          while (top > 0 && spos[top] >= kstart) top--
+          top++; spos[top] = kstart; skey[top] = hdr
+        } else if (match(line, /[A-Za-z0-9_.\/-]+:/)) {
+          kstart = RSTART
+          while (top > 0 && spos[top] >= kstart) top--
+        }
+        in_cons = 0; has_ep = 0
+        for (i = 1; i <= top; i++) {
+          k = skey[i]
+          if (k == "endpointSelector") has_ep = 1
+          else if (k == "toEndpoints" || k == "fromEndpoints" || k == "allowedRoutes") in_cons = 1
+          else if (k ~ /[Ss]elector$/) in_cons = 1
+        }
+        if (in_cons && !has_ep) {
+          for (j = 1; j <= n; j++) {
+            if (index(line, arr[j])) print arr[j] "\x1f" FILENAME ":" FNR ":" line
+          }
+        }
+      }
+    ' > "$BAT_C" 2>/dev/null || true
+  fi
+fi
+
 consumer_hits() {
   local key="$1" esc hit_a hit_b hit_c
   esc="$(printf '%s' "$key" | sed -e 's/\./\\./g')"
-  hit_a="$(printf '%s\n' "$YAML_FILES" | xargs grep -nF -- "namespace.labels.${key}" || true)"
+  hit_a="$(LC_ALL=C grep -F -- "namespace.labels.${key}" "$BAT_A" || true)"
   # hit_b is a latent-bug fix that rode on the rg→grep port, and it is written
   # down rather than left silent. At baseline this line was
   #   rg -n --no-heading -E -- "$pat" 2>/dev/null
@@ -176,35 +240,8 @@ consumer_hits() {
   # empty result" shape as the CI failure this port exists to fix. The `- key:`
   # consumer path was therefore dead code. `grep -nE` makes it live, which is
   # what this function's docstring above already documents as consumer form (b).
-  hit_b="$(printf '%s\n' "$YAML_FILES" | xargs grep -nE -- "-\s*key:\s*\S*${esc}([\"']|[[:space:]]|$)" || true)"
-  hit_c="$(printf '%s\n' "$YAML_FILES" | xargs awk -v KEY="$key" '
-    FNR == 1 { top = 0 }
-    /^---([[:space:]]|$)/ { top = 0; next }
-    /^[[:space:]]*#/ { next }
-    {
-      line = $0
-      if (match(line, /[A-Za-z0-9_.\/-]+:[[:space:]]*(#.*)?$/)) {
-        kstart = RSTART
-        hdr = substr(line, RSTART, RLENGTH)
-        sub(/:[[:space:]]*(#.*)?$/, "", hdr)
-        n = split(hdr, parts, /[[:space:]-]/)
-        hdr = parts[n]
-        while (top > 0 && spos[top] >= kstart) top--
-        top++; spos[top] = kstart; skey[top] = hdr
-      } else if (match(line, /[A-Za-z0-9_.\/-]+:/)) {
-        kstart = RSTART
-        while (top > 0 && spos[top] >= kstart) top--
-      }
-      in_cons = 0; has_ep = 0
-      for (i = 1; i <= top; i++) {
-        k = skey[i]
-        if (k == "endpointSelector") has_ep = 1
-        else if (k == "toEndpoints" || k == "fromEndpoints" || k == "allowedRoutes") in_cons = 1
-        else if (k ~ /[Ss]elector$/) in_cons = 1
-      }
-      if (in_cons && !has_ep && index(line, KEY)) print FILENAME ":" FNR ":" line
-    }
-  ' 2>/dev/null || true)"
+  hit_b="$(LC_ALL=C grep -E -- "-\s*key:\s*\S*${esc}([\"']|[[:space:]]|$)" "$BAT_B" || true)"
+  hit_c="$(LC_ALL=C awk -F'\x1f' -v K="$key" '$1==K { sub(/^[^\x1f]*\x1f/, ""); print }' "$BAT_C" || true)"
   printf '%s\n%s\n%s\n' "$hit_a" "$hit_b" "$hit_c" | grep -v '^$' | sort -u || true
 }
 
@@ -219,14 +256,22 @@ done <<< "$ENFORCED_KEYS"
 # --- Check 3: retired keys have zero hits (minus allowlist) ---
 # Allowlist: consumer-side lines only, never setters.
 ALLOWLIST="scrape-pod.yaml:7 scrape-pod.yaml:18"
+BAT_R="$TMPDIR_BATCH/retired_all.txt"
+: > "$BAT_R"
+if [[ -n "${RETIRED_ROWS:-}" ]]; then
+  RET_ALT="$(printf '%s\n' "$RETIRED_ROWS" | cut -d $'\x1f' -f1 | sed -e 's/\./\\./g' | LC_ALL=C sort -u | paste -sd '|' -)"
+  if [[ -n "$RET_ALT" ]]; then
+    LC_ALL=C printf '%s\n' "$YAML_FILES" | LC_ALL=C xargs grep -nE -- "(${RET_ALT})([^A-Za-z0-9_-]|$)" > "$BAT_R" 2>/dev/null || true
+  fi
+fi
 retired_hits() {
   local key="$1" qual="$2" pat
   if [[ -n "$qual" ]]; then
     esc="$(printf '%s' "$key" | sed -e 's/\./\\./g')"
     pat="${esc}[\"']?[[:space:]]*:[[:space:]]*[\"']?${qual}([^A-Za-z0-9_-]|\$)"
-    printf '%s\n' "$YAML_FILES" | xargs grep -nE -- "$pat" || true
+    LC_ALL=C grep -E -- "$pat" "$BAT_R" || true
   else
-    printf '%s\n' "$YAML_FILES" | xargs grep -nE -- "$(printf '%s' "$key" | sed -e 's/\./\\./g')([^A-Za-z0-9_-]|\$)" || true
+    LC_ALL=C grep -E -- "$(printf '%s' "$key" | sed -e 's/\./\\./g')([^A-Za-z0-9_-]|\$)" "$BAT_R" || true
   fi
 }
 while IFS=$'\x1f' read -r key qual; do

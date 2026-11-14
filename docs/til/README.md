@@ -146,3 +146,4 @@ One file per surprise. Small, dated, searchable. If it grows into a decision, it
 - 2026-11-13-opencode-400-vs-ctx-bar.md
 - 2026-11-13-tofu-state-vs-stateless-put.md
 - 2026-11-14-host-dns-deadlock-recall.md
+- 2026-11-14-label-taxonomy-single-awk-hotspot.md

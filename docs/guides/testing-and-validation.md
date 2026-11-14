@@ -144,6 +144,37 @@ production policy state, and the live node's own sysctl writers — that is the
 post-merge moment. And it replaces none of the layers above: a green datapath
 lane with a red schema gate is still red.
 
+### Post-merge verification of a cluster-wide Cilium policy change
+
+Objects and lanes cannot answer whether a policy that just landed grants what it means
+to grant on the live node: the new lane may be loaded and unused, or the datapath may
+never take the path it names. Six steps, in order. Worked example:
+[`odd/tasks/ccnp-dns-clusterip-lane.md`](../../odd/tasks/ccnp-dns-clusterip-lane.md) L18
+(the DNS address lanes, merge `c5df5f20`).
+
+1. **Prove the merge and the Flux revision.** `git branch -r --contains <sha>` for the
+   merge, then the Flux Kustomization's applied revision — never from a caller's claim
+   that it merged, and a reconciling Kustomization can still be on the old SHA (Flux
+   picked the new one in ~40 s in the worked example).
+2. **Read the live object.** `kubectl get ccnp <name> -o yaml` must show the new rule:
+   the repository is not the cluster, and the reconciled object is the thing that
+   decides grants.
+3. **Validate the policy set.** `cilium-dbg preflight validate-cnp` — a GATE, not a
+   signal; a green run on the live agent is evidence the policy compiled.
+4. **Probe behaviour from a pre-existing pod**, never a fresh one unless the netshoot
+   standard allows it (`docs/conventions/netshoot-probe-standard.md`, "Probe
+   reliability": create from a manifest, wait for the phase, read logs; an empty read is
+   never a negative measurement).
+5. **Capture a bounded `cilium-dbg monitor --type policy-verdict` window** and count the
+   denies inside the destination CIDR the change touches (~30 s was enough in the
+   example). Zero denies proves the policy is not rejecting; zero destinations proves
+   the lane is loaded and unused — safe and reserve — which is a different statement
+   from proven.
+6. **Read the endpoint policy map as the breadth proof**:
+   `cilium-dbg bpf policy get <endpoint-id>` per affected endpoint lists the allowed
+   peers and ports, closing over what a single probe can only sample (the only artifact
+   that shows what an endpoint may do instead of inferring it from a timeout).
+
 ## Pre-PR testing contract (lane-local, never in CI)
 
 Two lane-local pre-PR gates enforce `odd/tasks/testing-harness.md` S1 before

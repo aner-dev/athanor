@@ -1,6 +1,6 @@
 # ADR-126: Alert-Plane Consumer Legitimacy — Standing Read-Only Agent Lane, Repair Gated
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-11-13
 - **Deciders:** Aner
 - **Technical Domain:** Observability (alert plane), Agent Harness, Security (host credentials)

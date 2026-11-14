@@ -33,6 +33,7 @@ with an owner and an expiry, and an expired entry fails.
 | [scrape-contract.md](scrape-contract.md) — four-layer scrape binding, lane labels, probe targets | `scripts/check-scrape-labels.sh` | `static-with-unknowns` | **Gate** | That anything is up, scraped, or received. It proves the discovery selectors match, that every lane label resolves to exactly its lane, and that a scrape's selector and endpoint port names agree with an in-repo Service. It cannot prove a chart-owned Service actually publishes the port name the scrape expects (UNKNOWN), nor that any target is alive. |
 | [scrape-contract.md](scrape-contract.md) §4 — the inventory is the SSOT, and every job has a down rule | `scripts/check-vmrules.sh` | `static` | **Gate** | That the alert fires. It proves absence semantics survive (`up == 0` never appears without an `absent()` arm), that the alertgroup enum is closed, that alert names are unique across files, and that every inventory job has a down rule. It cannot prove the rule is evaluated, reaches the notifier, or that anyone reads it. |
 | [tests/observability/expected-targets.yaml](../../tests/observability/expected-targets.yaml) — the inventory parses and is well-formed | `scripts/expected_targets.py` | `static` | **Gate** (via `check-vmrules.sh` and `check-scrape-labels.sh`) | That the inventory is *correct*. It proves the file parses under the flat-subset schema, that no key is missing or unknown, that the enums hold and that job labels are unique. It cannot prove the list matches reality - only the behavioural diff against `vmagent /targets` can. |
+| [testing-harness.md](../../odd/tasks/testing-harness.md) S1/S2/S3 — the mandatory pre-PR testing phase over the fixed seven-probe `k8s-envelope` checklist | `scripts/check-testing-contract.sh` (via `mise run testing:contract`) | `behavioral` (five of the seven probes carry a `static` half; the verdict itself is reachable only with a cluster) | **Gate**, lane-local and pre-PR only — never a CI job | That the checklist is *sufficient*. It proves the seven probes that did run passed and that the list is still seven long, and it fails closed on a missing tool, inventory or verifier. A probe whose behavioural half is not yet wired SKIPs, so the best offline verdict is `INCOMPLETE` (exit 2), never `PASS`; and the runner reads no cluster of its own, because `CONFORMANCE_CLUSTER` is *declared* by the lane. It cannot prove an application behaves — that is `workload-conformance`, generated at runtime per workload in `odd/<feat>/testing-plan.md`, with no assertion shared with this checklist. |
 
 ## The behavioural gap
 
@@ -56,6 +57,36 @@ behavioural column is unanswerable for branch content. The strongest
 pre-merge substitute is `kubectl apply --dry-run=server` (server-side
 admission of every rendered object) - it catches admission failures, and it
 proves nothing about behaviour.
+
+## Where the testing contract runs (lane order)
+
+The pre-PR testing phase (`odd/tasks/testing-harness.md` S1) is enforced by
+**lane position**, not by a CI job: CI runs with no cluster, no kubeconfig and no
+`flux diff` on purpose (`.forgejo/workflows/pr-gate.yaml:41`), so a testing gate
+that needs a cluster cannot live there. The order below is the enforcement, and
+the steps are not reorderable:
+
+| # | Step | Vehicle | Declared lane | What a verdict there means |
+|---|------|---------|---------------|----------------------------|
+| 1 | **Worktree** | `mise run testing:contract` in the feature worktree | `CONFORMANCE_CLUSTER=none` (default) | The static halves run and their failures are real defects. `INCOMPLETE` (exit 2) is the expected offline outcome and is **not** a pass — the phase has started, not finished. |
+| 2 | **k3d** | the disposable lane: `mise run k3d:up`, then `CONFORMANCE_CLUSTER=k3d mise run testing:contract`, then `mise run k3d:down` | `k3d` | The behavioural halves of the probes that declare `k3d` may run. This is the **only** place a pre-merge `PASS` is reachable. A `FAIL` here blocks the push. |
+| 3 | **Push** | `git push forgejo <branch>` | — | The branch is published; nothing about testing is proven by the push itself. |
+| 4 | **CI validation** | `.forgejo/workflows/pr-gate.yaml` (L1/L2/L3, contract and inventory gates) | none — offline by charter | Manifests render and validate. It never proves behaviour, and it never gains a cluster, a kubeconfig, or a `flux diff` to do so. |
+| 5 | **Merge** | `gt` PR against `forgejo`, human-merged after a fresh-session review | — | PR merge is a human decision; the pre-PR verdict from step 2 is its testing evidence, not CI's green. |
+| 6 | **Post-merge live testing** | the reconciled cluster | `CONFORMANCE_CLUSTER=live` | Answers the two questions with no offline equivalent — data arrival (P3) and backup freshness (P6) — plus `zero-trust-smoke.sh` on the datapath. Flux reconciles `main` only, so this is the first moment branch content can be observed running. |
+
+Consequences worth stating plainly:
+
+- **The worktree step never satisfies S1 on its own.** It runs the static halves
+  and reports `INCOMPLETE`; only step 2 can turn that into `PASS`, so the k3d lane
+  is not optional decoration in this order.
+- **`CONFORMANCE_CLUSTER` is declared, never discovered.** No step may probe for
+  a cluster, and the wrapper task sets no `KUBECONFIG` - it passes the lane's
+  declaration through to the runner and propagates the runner's exit code
+  unchanged (`0 PASS | 1 FAIL | 2 INCOMPLETE | 3 usage`).
+- **Adding cluster access to a Forgejo workflow is out of bounds.** It would break
+  the offline charter of every job and move a `behavioral` verifier into CI, which
+  rule 5 below forbids.
 
 ## Rules for adding a verifier
 

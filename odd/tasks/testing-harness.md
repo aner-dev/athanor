@@ -21,8 +21,8 @@ Lane: `disposable-full` (baseline debe probar en k3d porque CI no tiene cluster 
 
 - T1 [x] S6 — vocabulary: `conformance` + `workload-conformance` en ubiquitous-language. Route: delegated (worker). Evidence: handoff odd/testing-harness/handoff/T1.md.
 - T2 [x] S1,S2,S3 — baseline skeleton: `scripts/check-testing-contract.sh` + `tests/conformance/README.md`. Route: delegated (worker). Evidence: INCOMPLETE 2 PASS/5 SKIP/0 FAIL, bash -n rc=0.
-- T3 [ ] S4,S5 — workload-conformance runtime plan contract (doc-only este slice). Route: inline. Pendiente con razon.
-- T4 [ ] S7 — declarar net-probe fuera de alcance + follow-up. Route: inline.
+- T3 [x] S4,S5 — workload-conformance runtime plan contract (standard + TEMPLATE). Route: delegated (worker). Evidence: handoff odd/testing-harness/handoff/T3.md.
+- T4 [x] S7 — declarar net-probe fuera de alcance + follow-up. Route: inline. Evidence: no net-probe touch, no .forgejo diff.
 
 ## Log
 
@@ -30,3 +30,5 @@ Lane: `disposable-full` (baseline debe probar en k3d porque CI no tiene cluster 
 - L2 (decision, 2026-11-14): terminologia upstream puro (conformance / workload-conformance), enforcement = CI offline + lane k3d pre-push (no cluster en CI por pr-gate.yaml:41), timing = T0 skeleton + post-exec full. Base forgejo/main c6c7f4b6. Worktree homelab.feat-testing-harness creado via wt switch -c.
 
 - L3 (evidence, 2026-11-14): T1 done — conformance + workload-conformance proposed entries (85,92), schema 116 fields/29 terms, no dupes. T2 done — scripts/check-testing-contract.sh fail-closed + tests/conformance/README.md 7 probes, run exit 2 INCOMPLETE. Handoff: odd/testing-harness/handoff/T1.md. Commit: pendiente en este slice.
+
+- L4 (evidence, 2026-11-14): T3 done — workload-conformance-standard.md (259L) + workload-plan-TEMPLATE.md (114L), fix-locus decoupling, T0 skeleton + post-exec full. Wiring done — mise testing:contract + verifier-registry row + lane order, run exit 2 INCOMPLETE (2 PASS/5 SKIP). T4 done — net-probe untouched, CI sin cluster intacto. Commit: slice 2.

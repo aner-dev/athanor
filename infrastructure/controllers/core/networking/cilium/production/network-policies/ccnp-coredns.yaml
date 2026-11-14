@@ -40,6 +40,22 @@ spec:
               protocol: UDP
             - port: "53"
               protocol: TCP
+          # L7 DNS SNOOP — WHY THE ADDRESS LANE CARRIES IT TOO (2026-11-15): Cilium
+          # installs the DNS proxy redirect on the `:53` egress entry that carries
+          # `rules.dns`. An allow without it interposes no proxy, so the FQDN cache
+          # never fills and every `toFQDNs` egress is denied. This policy has two
+          # `:53` entries because two datapath variants exist (pre-DNAT ClusterIP
+          # vs post-DNAT backend), so the redirect must hang off both: attached to
+          # only one, it vanishes on whichever variant the node actually runs.
+          # `matchPattern: "*"` widens no permission — `:53` to the resolver was
+          # already allowed here, and per-name gating stays in each workload's own
+          # `toFQDNs`. Provenance: re-applies the intent of `4c3127b9` from stale
+          # branch `fix/cilium-fqdn-dns-rule` (279 commits behind, structurally
+          # superseded by this two-lane layout, never merged).
+          # Mechanism and discrimination: docs/til/2026-11-15-dns-proxy-engage.md
+          rules:
+            dns:
+              - matchPattern: "*"
     # IDENTITY LANE — the post-DNAT form: matches once the ClusterIP has been
     # rewritten to a CoreDNS backend, which is what the production datapath shows
     # today (every live policy verdict on :53 carries the CoreDNS pod IP). Kept so
@@ -54,6 +70,17 @@ spec:
               protocol: UDP
             - port: "53"
               protocol: TCP
+          # L7 DNS SNOOP — same rule as the address lane above, for the same
+          # reason: the proxy redirect attaches to the `:53` entry that carries
+          # `rules.dns`, and THIS is the entry that matches on the production
+          # datapath (the ClusterIP arrives already DNAT'd to a CoreDNS pod IP).
+          # Without it here the live lane allows `:53` with no proxy at all, which
+          # is exactly the measured defect. Provenance: `4c3127b9`, stale branch
+          # (see the address lane comment).
+          # Mechanism: docs/til/2026-11-15-dns-proxy-engage.md
+          rules:
+            dns:
+              - matchPattern: "*"
 
 ---
 apiVersion: cilium.io/v2

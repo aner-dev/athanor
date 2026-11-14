@@ -19,9 +19,9 @@ Base: forgejo/main (9ceff413)
 | ID | Spec | Route | Status |
 |----|------|-------|--------|
 | T1 | S2,S3 | inline (inventario human steps con evidencia file:line) | done — ver Log L4 |
-| T2 | S1,S5 | inline (reescribir `branch-worktree-naming.md` closure + `worktree-workflow.md` checklist + `pr-standard.md`: approval token + CLI execution) | pending |
-| T3 | S4 | inline (documentar close-out `mem_session_summary` + resumen didáctico + `limpia` como autorización scopada por lane) | pending |
-| T4 | S5,S6 | inline (push + PR piloto de este slice, `check-base-integrity --all`, sin auto-merge armado en este PR) | pending |
+| T2 | S1,S5 | inline (reescribir `branch-worktree-naming.md` closure + `worktree-workflow.md` checklist + `pr-standard.md`: approval token + CLI execution) | done — ver Evidence |
+| T3 | S4 | inline (documentar close-out `mem_session_summary` + resumen didáctico + `limpia` como autorización scopada por lane) | done — `worktree-workflow.md` paso 10 |
+| T4 | S5,S6 | inline (push + PR piloto de este slice, `check-base-integrity --all`, sin auto-merge armado en este PR) | in_progress |
 
 ## Log
 
@@ -35,6 +35,8 @@ Base: forgejo/main (9ceff413)
 
 - Lane: `wt switch --create feat/agentic-merge-harness --base forgejo/main --no-cd` → `~/workspaces/homelab.feat-agentic-merge-harness` @ `9ceff413`.
 - T1: lecturas `docs/conventions/branch-worktree-naming.md`, `docs/conventions/worktree-workflow.md`, `docs/conventions/pr-standard.md`, `.agents/skills/worktree-lifecycle/SKILL.md`, `odd/tasks/auto-merge-contract.md`.
+- T2: `branch-worktree-naming.md` (Worktree rules + Naming authority: merge/retire/marker-clear/branch-delete son del agente bajo la sesión; el humano aporta el token `mergeá`/`apruebo`/`limpia`); `worktree-workflow.md` (pasos 8-9-11-12: `gt pr merge` por CLI, sync ff-only como agente, retire completo con `limpia`); `pr-standard.md` (bullet Merge execution agentic).
+- T3: `worktree-workflow.md` paso 10 (`mem_session_summary` + resumen didáctico + token `limpia`).
 
 ## Risk
 

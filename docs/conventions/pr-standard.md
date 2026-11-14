@@ -22,6 +22,7 @@
   (no `flux diff`, no kubeconfig, no cluster access in checks).
 - **Fresh-review gate**: diff read in a NEW session (never the implementation session),
   scope matches the linked task, no secret values (names only).
+- **Merge execution (agentic)**: the human approves by voice/chat token (`mergeá`/`apruebo`); the agent executes `gt pr merge` through CLI. The Forgejo UI is never the merge path. Risk tier changes which gates and evidence were required, never who executes the merge.
 - **Signed commits (GPG + DCO)**: every commit in the PR range is GPG-signed
   (`git log --show-signature <base>...HEAD` all `G`) and carries `Signed-off-by:`
   (`git commit -S -s`). Author = human operator; no AI `Co-Authored-By` trailers.

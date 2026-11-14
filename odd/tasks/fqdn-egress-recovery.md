@@ -28,6 +28,7 @@ Veredicto vigente: config nuestra en L1 (CNPs sin `rules.dns`), plataforma abier
 - T1 [ ] S1, S2 — Recon host read-only (chain A): reglas TPROXY en mangle/nat, `xt_TPROXY` cargado o no, sysctls `src_valid_mark`/`accept_local`. Route: fresh-session inline (humano presente por si `doas` pide pop-up).
 - T2 [ ] S2, S4 — Trial B0 primero (favorito upstream): `sysctl -w net.ipv4.conf.lxc*.accept_local=1` (medido: all.src_valid_mark=1, lxc accept_local=0; familia #48706/#46260 con EAI_AGAIN idéntico, fixeado con accept_local solo en k3s single-node) + canario ddns + medir 3 min; rollback `=0`. Si B0 no mueve nada, trial B (modprobe). Route: fresh-session inline, auth por comando.
 - T3 [ ] S4, S5 — Decisión de fix-path con evidencia T1–T2: (a) merge rules.dns si el canario da verde; (b) reescribir issue upstream con L1+L2 si el proxy sigue mudo; (c) `toCIDRSet` acotado solo si el humano lo ordena. Route: fresh-session inline (decision, no code). Background upstream review se pliega aquí.
+- T-rules-dns [x] S5 — Re-aplicar `rules.dns` sobre el layout de dos lanes (branch `fix/dns-proxy-engage`, base `3dfd1c2a`, 2026-11-15): authored en `ccnp-coredns.yaml` (ambas lanes `:53` del `ccnp-global-dns-egress`). Live acceptance sigue pendiente y corre en orden — criterios y rollback en la sección fechada de abajo. Reabre T3(a) sobre el layout vigente (L6 midió ese canario contra un CNP de workload de una sola lane).
 - T4 [ ] S3 — Draft ADR estándar L7-DNS (leer skill `adr-author` + ADR-053/055 primero; scope DNS-only por defecto). Route: fresh-session inline (nueva rama `docs/` del humano).
 - T5 [ ] S1–S5 — Closeout: verificar verde (caché + ddns + monitor), mirror al día, reportar, `wt remove` de worktrees mergeados (retiro humano). Route: fresh-session inline.
 
@@ -75,3 +76,90 @@ Chain C — solo si A/B no concluyen (diseñar en fresca): trazar el dial upstre
 - L6 (evidence+decision, 2026-11-13, live session con humano presente): B NEGATIVO 13:33–13:37 (modprobe xt_TPROXY + matchPattern `*`: caché vacía, EAI_AGAIN, job Failed) con rollback verificado; B0 NEGATIVO 13:56–13:58 (accept_local=1 en 69 lxc* + mismo canario: caché vacía, mismo EAI_AGAIN, job Failed; monitor 60s = 100 líneas de ruido datapath normal sin drop ni proxy verdict para el pod; agent-log window = solo queue-full self-noise del propio monitor) con rollback a 0 verificado. Flux NO revirtió el patch en ninguna ventana de 3.5 min (canario estable sin tocar flux). Job manual borrado y CNP limpia verificada en ambos; host revertido y verificado (módulo fuera, 69 lxc*=0). Issue upstream drafteado en /tmp/cilium-fqdn-upstream-draft.md pero PARKED por boundary filosófico del operador (Cilium no lee issues IA; el operador no postea manual). Decisión T3: (a) descartado, (b) en pausa, (c) solo con orden explícita. TILs: standalone-ROI-negativo + accept_local-B0-refutado. Next: T4 ADR.
 - L7 (evidence, 2026-11-13): T4 cerrado de punta a punta en lane docs/adr-dns-egress-standard (base forgejo/main 1f366a7d; NNN 120/121 ocupados por #437 → ADR-122 Proposed DNS-only). Commit 25b16b96 firmado G + Signed-off-by, push forgejo, PR #441 open (label type:docs, assignee forgejo_admin, mergeable yes, 13 checks pending; base-integrity + check-adr PASS pre-commit). Merge + wt remove quedan humanos tras fresh-session review.
 - L8 (evidence, 2026-11-13): Post-merge #441 GREEN. Tip forgejo/main 78c6f222 = merge #441; ADR-122 + INDEX row verificados en main; PR state merged (author forgejo_admin, 0 comments); check-adr 7/7 + base-integrity PASS en throwaway de 78c6f222 (removido). Retiro 2026-11-13 hecho por el agente bajo orden explícita: rama remota borrada en servidor (auto-delete) + ref stale podado, rama local y worktree removidos por wt remove (dir fuera), marker nunca existió (get vacío, clear no-op). Base movió: #438 y #439 (feat/fqdn-observability: VMRule + dashboard + canario CronJob) también mergeados; el canario observability ahora corre en cluster y es la próxima fuente de señal.
+
+## Rules.dns re-applied on the two-lane layout (2026-11-15)
+
+Lane: `fix/dns-proxy-engage` (repo-only; the live cluster is not touched from this
+worktree). One file changes:
+`infrastructure/controllers/core/networking/cilium/production/network-policies/ccnp-coredns.yaml`.
+
+### Defect
+
+The DNS proxy of the cilium-agent never sees pod DNS traffic, so `toFQDNs`
+selectors are loaded but never populated and every `toFQDNs` egress is denied.
+Cilium installs the proxy redirect only for a `:53` egress entry that carries
+`toPorts[].rules.dns`. `ccnp-global-dns-egress` has two `:53` allow entries — the
+ADDRESS lane (`toCIDRSet: 10.43.0.0/16`, for the datapath variant where the
+ClusterIP is not translated before the policy check) and the IDENTITY lane
+(`toEndpoints` kube-dns, the post-DNAT form that matches in production) — and
+neither carried the rule. An allow without `rules.dns` interposes no proxy, so the
+cache stays empty and the identity never materializes.
+
+### Evidence chain
+
+- `cilium_policy_l7_total{proxy_type="fqdn"}` = `received=0`, `forwarded=0`,
+  `denied=0`, `parse_errors=0` — agent metrics, live cluster: the proxy has never
+  seen a query.
+- `cilium_fqdn_selectors=34` and
+  `cilium_identity_label_sources{source="fqdn"}=34` — agent metrics: 34 selectors
+  and 34 FQDN identities are loaded and waiting.
+- `cilium_feature_network_policies_fqdn_policies_total{action="add"}=12` — agent
+  metrics: 12 policies carrying `toFQDNs` were accepted. Counts policy adds, not
+  proxy traffic, so it is green in a fully broken cluster.
+- `cilium-dbg fqdn cache list` → empty — CLI on the agent: nothing was learned.
+- `cilium-dbg monitor --type trace --related-to <lidarr endpoint>` during
+  `getent hosts api.lidarr.audio` inside the pod → no `-> proxy port` decoration
+  for `:53`; the response arrives from `10.42.80.71:53`, the CoreDNS **pod IP**,
+  i.e. the kube-dns ClusterIP is DNAT'd before any L7 hook.
+- Workload symptom: `curl https://api.lidarr.audio` and
+  `https://indexers.prowlarr.com` return `000` while DNS resolves fine; with
+  `policyDenyResponse=icmp` the denial surfaces as an instant `EHOSTUNREACH`,
+  which reads like "no route" rather than a policy miss.
+
+### Decision
+
+Add `rules: {dns: [{matchPattern: "*"}]}` to the `toPorts` entry of **both**
+lanes, keeping the existing ports. The redirect has to be attached to whichever
+entry matches, and the two entries exist precisely because two datapath variants
+exist; attached to one lane only it is silently absent on the other.
+
+### Why the stale branch was not merged, and what was carried from it
+
+Commit `4c3127b9` ("fix(cilium): engage DNS proxy on global DNS egress for
+toFQDNs learning") on branch `fix/cilium-fqdn-dns-rule` is **279 commits behind**
+`forgejo/main` and its version of this policy predates the two-lane layout, so it
+is structurally superseded: merging it would either conflict or re-introduce the
+single-lane file. What was carried forward is the intent and the reasoning — the
+`rules.dns` entry, `matchPattern: "*"`, and the observation that `:53` to the
+resolver was already allowed so the pattern widens no permission — re-expressed
+on the current layout, with the provenance recorded in the file itself.
+
+### Acceptance criteria (in this order)
+
+1. `cilium_policy_l7_total{proxy_type="fqdn",rule="received"} > 0` — the proxy is
+   in the path at all.
+2. `forwarded > 0` **and** `cilium-dbg fqdn cache list` non-empty — answers are
+   being observed and learned, not just received.
+3. Lidarr and Prowlarr `curl https://api.lidarr.audio` / `https://indexers.prowlarr.com`
+   go `000` → `200` — the end-to-end effect.
+4. Differential `cilium-dbg monitor --type trace --related-to <ep>` trace during a
+   pod `getent`: `-> proxy port` present on the `:53` flow (absent before this
+   change).
+
+### Risk
+
+- The DNS proxy is now engaged cluster-wide for every pod: one more component in
+  the DNS path, added latency per query, cache memory per endpoint, and a new way
+  for DNS to fail (the previously measured `rules.dns` canary installed the
+  redirect and still returned EAI_AGAIN — see L3/L6 — so criterion 1 is not
+  sufficient on its own and DNS must survive while criteria 1–4 are measured).
+- `matchPattern: "*"` widens **no** permission: `:53` to the resolver was already
+  allowed by this policy, and per-name gating stays in each workload's own
+  `toFQDNs` selectors.
+
+### Rollback
+
+Remove the two `rules` blocks: delete the `rules:` key under each `toPorts` list
+item of `ccnp-global-dns-egress` (or `git revert` the commit if it is already
+merged). The redirect disappears with them and the cluster returns to today's
+behavior — degraded for `toFQDNs`, no outage anywhere else.

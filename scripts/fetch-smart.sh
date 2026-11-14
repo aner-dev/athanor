@@ -5,12 +5,17 @@
 #   1. scripts/fetch.sh search "$query"      SearXNG (L0/L3, budget-zero) → RERANK_SEARCH_DEPTH candidatos
 #   2. scripts/fetch.sh scrape <url>         CRW markdown (L0/L2)         → RERANK_DOC_DEPTH documentos
 #   3. rerank OpenRouter (free-first)                                     → top --top (default 5)
-#   4. stdout: {"query":"…","results":[{"title","url","score"}]}  + JSONL a $SMART_LOG
+#   4. stdout: {"query":"…","results":[{"title","url","score"}],"thin":false} + JSONL a $SMART_LOG
 #      Una línea JSONL por llamada, con lo que hace diagnosticable un miss sin
 #      re-correr la query (eval v2, docs/research/nucifraga-eval-methodology.md):
 #      {ts,provider,model,layer,query,candidates,documents,results,
-#       score_min,score_max,latency_ms,exit}
+#       score_min,score_max,thin,latency_ms,exit}
 #      score_min/score_max = extremos de score del top-N devuelto; null si no hubo results.
+#      thin = true cuando la extracción devolvió menos de RERANK_MIN_DOCS documentos
+#      (ver guard e); false en toda llamada que sí llegó al rerank. El campo es aditivo
+#      y SIEMPRE presente en el envelope y en el JSONL: un consumidor puede leerlo sin
+#      distinguir "ausente" de "false", y los envelopes previos {query,results} siguen
+#      siendo válidos (sus consumidores leen .query/.results, no la igualdad del objeto).
 #
 # GUARDS (en este orden, TODOS antes de cualquier llamada de red):
 #   a. RERANK_MODEL default `nvidia/nemotron-3.5-rerank-8b:free` (free-first; ver
@@ -20,8 +25,16 @@
 #   c. RERANK_MAX_CALLS (default 30) = techo de llamadas por día UTC; al alcanzarlo → exit 3.
 #   d. OPENROUTER_API_KEY sólo desde env; vacío → exit 2. Nunca se imprime, loguea ni
 #      se reporta su longitud (ADR-009: la key vive en el harness, este proceso la recibe por env).
+#   e. RERANK_MIN_DOCS (default 5) = piso de documentos para rerankear. Ya extraídos los
+#      documentos y ANTES de cualquier llamada HTTP: si documents < RERANK_MIN_DOCS el
+#      rerank NO se llama y la llamada termina como VEREDICTO, no como error:
+#      stdout {"query":…,"results":[],"thin":true}, JSONL con exit=0 y thin=true, exit 0.
+#      Motivo (eval v2): un miss de retrieval con 1-2 candidatos gasta una llamada del
+#      techo free-tier para puntuar ruido; lo correcto es decirlo en el acto. Los guards
+#      a-d siguen corriendo antes (son config, no red), y el registro thin cuenta para
+#      RERANK_MAX_CALLS igual que una llamada fallida, porque calls_today cuenta registros.
 #
-# EXIT CODES: 0 ok | 1 upstream/rerank falló | 2 config/key faltante | 3 guard de budget/techo
+# EXIT CODES: 0 ok (incluye el veredicto thin) | 1 upstream/rerank falló | 2 config/key faltante | 3 guard de budget/techo
 #
 # TEST SEAMS (sin red; usados por tests/scripts/test-fetch-smart.sh):
 #   CANDIDATES_FILE=/path/candidates.json   candidatos pre-enlatados, salta SearXNG+CRW
@@ -58,6 +71,7 @@ RERANK_MAX_CALLS="${RERANK_MAX_CALLS:-30}"
 # RERANK_ENDPOINT en el env lo overridea (file:// para tests, http://127.0.0.1:* local).
 RERANK_ENDPOINT="${RERANK_ENDPOINT:-https://openrouter.ai/api/v1/rerank}"
 RERANK_TIMEOUT="${RERANK_TIMEOUT:-30}"
+RERANK_MIN_DOCS="${RERANK_MIN_DOCS:-5}"
 RERANK_SEARCH_DEPTH="${RERANK_SEARCH_DEPTH:-30}"
 RERANK_DOC_DEPTH="${RERANK_DOC_DEPTH:-10}"
 RERANK_MAX_DOC_CHARS="${RERANK_MAX_DOC_CHARS:-4000}"
@@ -72,13 +86,13 @@ is_uint() { case "$1" in ''|*[!0-9]*) return 1;; *) return 0;; esac; }
 
 ms_since() { echo $(( ($(date +%s%N) - $1) / 1000000 )); }
 
-log_call() { # $1=candidates $2=documents $3=results $4=latency_ms $5=exit $6=score_min $7=score_max — nunca falla la llamada
+log_call() { # $1=candidates $2=documents $3=results $4=latency_ms $5=exit $6=score_min $7=score_max $8=thin — nunca falla la llamada
   local dir
   dir="$(dirname "$SMART_LOG")"
   mkdir -p "$dir" 2>/dev/null || return 0
-  printf '{"ts":"%s","provider":"openrouter","model":%s,"layer":"L3.5","query":%s,"candidates":%s,"documents":%s,"results":%s,"score_min":%s,"score_max":%s,"latency_ms":%s,"exit":%s}\n' \
+  printf '{"ts":"%s","provider":"openrouter","model":%s,"layer":"L3.5","query":%s,"candidates":%s,"documents":%s,"results":%s,"score_min":%s,"score_max":%s,"thin":%s,"latency_ms":%s,"exit":%s}\n' \
     "$(date -u +%FT%TZ)" "$(jq -n --arg m "$RERANK_MODEL" '$m')" \
-    "$(jq -n --arg q "$QUERY" '$q')" "$1" "$2" "$3" "${6:-null}" "${7:-null}" "$4" "$5" >>"$SMART_LOG" 2>/dev/null || true
+    "$(jq -n --arg q "$QUERY" '$q')" "$1" "$2" "$3" "${6:-null}" "${7:-null}" "$8" "$4" "$5" >>"$SMART_LOG" 2>/dev/null || true
 }
 
 # --- guards (orden fijo, todos antes de red) ---------------------------------
@@ -216,11 +230,13 @@ is_uint "$RERANK_SEARCH_DEPTH" && [ "$RERANK_SEARCH_DEPTH" -ge 1 ] \
   || { echo "fetch-smart: RERANK_SEARCH_DEPTH debe ser un entero >= 1" >&2; exit 2; }
 is_uint "$RERANK_DOC_DEPTH" && [ "$RERANK_DOC_DEPTH" -ge 1 ] \
   || { echo "fetch-smart: RERANK_DOC_DEPTH debe ser un entero >= 1" >&2; exit 2; }
+is_uint "$RERANK_MIN_DOCS" \
+  || { echo "fetch-smart: RERANK_MIN_DOCS debe ser un entero >= 0" >&2; exit 2; }
 is_uint "$RERANK_MAX_DOC_CHARS" && [ "$RERANK_MAX_DOC_CHARS" -ge 1 ] \
   || { echo "fetch-smart: RERANK_MAX_DOC_CHARS debe ser un entero >= 1" >&2; exit 2; }
 
 if [ "$DRY_RUN" -eq 1 ]; then
-  echo "fetch-smart dry-run: model=$RERANK_MODEL endpoint=$RERANK_ENDPOINT budget_usd=$RERANK_BUDGET_USD max_calls=$RERANK_MAX_CALLS top=$TOP depth=$RERANK_SEARCH_DEPTH docs=$RERANK_DOC_DEPTH log=$SMART_LOG candidates=${CANDIDATES_FILE:-<searxng+crw>} (sin red, sin secretos)"
+  echo "fetch-smart dry-run: model=$RERANK_MODEL endpoint=$RERANK_ENDPOINT budget_usd=$RERANK_BUDGET_USD max_calls=$RERANK_MAX_CALLS top=$TOP depth=$RERANK_SEARCH_DEPTH docs=$RERANK_DOC_DEPTH min_docs=$RERANK_MIN_DOCS log=$SMART_LOG candidates=${CANDIDATES_FILE:-<searxng+crw>} (sin red, sin secretos)"
   exit 0
 fi
 
@@ -236,8 +252,18 @@ docs="$(build_documents "$candidates")"
 n_candidates="$(printf '%s' "$candidates" | jq 'length')"
 n_docs="$(printf '%s' "$docs" | jq 'length')"
 
+# Guard thin: la extracción ya terminó y todavía no hubo ninguna llamada HTTP.
+# Menos documentos que el piso es un veredicto ("este corpus no justifica un rerank"),
+# no un error: exit 0, envelope con thin:true y el registro JSONL correspondiente.
+if [ "$n_docs" -lt "$RERANK_MIN_DOCS" ]; then
+  out="$(jq -c -n --arg q "$QUERY" '{query: $q, results: [], thin: true}')"
+  printf '%s\n' "$out"
+  log_call "$n_candidates" "$n_docs" 0 "$(ms_since "$T0")" 0 '' '' true
+  exit 0
+fi
+
 if ! resp="$(rerank "$docs")"; then
-  log_call "$n_candidates" "$n_docs" 0 "$(ms_since "$T0")" 1
+  log_call "$n_candidates" "$n_docs" 0 "$(ms_since "$T0")" 1 '' '' false
   exit 1
 fi
 
@@ -252,9 +278,9 @@ results="$(printf '%s' "$candidates" | jq -c --argjson s "$scores" --argjson k "
           score: (($s | map(select(.index == $i)) | .[0].score) // 0) } ]
   | sort_by(-.score) | .[: $top]')"
 
-out="$(jq -c -n --arg q "$QUERY" --argjson r "$results" '{query: $q, results: $r}')"
+out="$(jq -c -n --arg q "$QUERY" --argjson r "$results" '{query: $q, results: $r, thin: false}')"
 printf '%s\n' "$out"
 # Extremos del top-N devuelto: el log debe explicar un score bajo sin re-correr la query.
 score_extremes="$(printf '%s' "$results" | jq -c 'if length == 0 then {min: null, max: null} else {min: (map(.score) | min), max: (map(.score) | max)} end')"
 log_call "$n_candidates" "$n_docs" "$(printf '%s' "$results" | jq 'length')" "$(ms_since "$T0")" 0 \
-  "$(printf '%s' "$score_extremes" | jq -c '.min')" "$(printf '%s' "$score_extremes" | jq -c '.max')"
+  "$(printf '%s' "$score_extremes" | jq -c '.min')" "$(printf '%s' "$score_extremes" | jq -c '.max')" false

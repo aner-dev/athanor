@@ -310,10 +310,10 @@ if [ "$CODE" -eq 0 ] && jq -e '(.results | length) == 0' >/dev/null 2>&1 <<<"$OU
 else
   bad "empty candidate set yields an empty results envelope (exit $CODE)"
 fi
-if [ -f "$FIX/noscores.log" ] && jq -s -e 'length == 1 and (.[0] | has("score_min") and has("score_max") and .candidates == 0 and .documents == 0 and .results == 0 and .score_min == null and .score_max == null)' "$FIX/noscores.log" >/dev/null 2>&1; then
-  ok "empty results log score_min/score_max as null"
+if [ -f "$FIX/noscores.log" ] && jq -s -e 'length == 1 and (.[0] | has("score_min") and has("score_max") and .candidates == 0 and .documents == 0 and .results == 0 and .score_min == null and .score_max == null and .thin == true)' "$FIX/noscores.log" >/dev/null 2>&1; then
+  ok "empty results log score_min/score_max as null (thin verdict)"
 else
-  bad "empty results log score_min/score_max as null (got: $(jq -c . "$FIX/noscores.log" 2>/dev/null || echo missing))"
+  bad "empty results log score_min/score_max as null (thin verdict) (got: $(jq -c . "$FIX/noscores.log" 2>/dev/null || echo missing))"
 fi
 # Same for the failure path ($FIX/paid.log, written by the transport-failure case).
 if [ -f "$FIX/paid.log" ] && jq -s -e 'length == 1 and (.[0] | has("score_min") and has("score_max") and .exit == 1 and .score_min == null and .score_max == null)' "$FIX/paid.log" >/dev/null 2>&1; then
@@ -325,19 +325,24 @@ fi
 # ------------------------------- (d'') fetch-eval.sh log line (eval v2 fields)
 EVAL="$REPO/scripts/fetch-eval.sh"
 if bash -n "$EVAL" 2>/dev/null; then ok "bash -n $(basename "$EVAL")"; else bad "bash -n $(basename "$EVAL")"; fi
-cat > "$FIX/candidates4.json" <<'EOF'
+cat > "$FIX/candidates-5.json" <<'EOF'
 {"results":[
   {"title":"A","url":"https://a.test/1","content":"alpha"},
   {"title":"B","url":"https://b.test/2","content":"beta"},
   {"title":"C","url":"https://c.test/3","content":"gamma"},
-  {"title":"D","url":"https://d.test/4","content":"delta"}
+  {"title":"D","url":"https://d.test/4","content":"delta"},
+  {"title":"E","url":"https://e.test/5","content":"epsilon"}
 ]}
 EOF
+
+# 5 documents = RERANK_MIN_DOCS default, so the low/mid band cases below exercise
+# the rerank path (a smaller corpus would now be a thin verdict, not a scored miss).
 cat > "$FIX/scores-low.json" <<'EOF'
 {"results":[{"index":0,"relevance_score":0.05},
             {"index":1,"relevance_score":0.09},
             {"index":2,"relevance_score":0.02},
-            {"index":3,"relevance_score":0.07}]}
+            {"index":3,"relevance_score":0.07},
+            {"index":4,"relevance_score":0.04}]}
 EOF
 cat > "$FIX/scores-mid.json" <<'EOF'
 {"results":[{"index":0,"relevance_score":0.18},
@@ -351,7 +356,7 @@ EOF
 # Low band (top-1 0.09 < 0.10): low_confidence true, extremes and counts propagated.
 printf '%s\n' "eval low query" > "$FIX/q-low.txt"
 rm -f "$FIX/eval-low.log" "$FIX/smart-eval-low.log"
-capture env CANDIDATES_FILE="$FIX/candidates4.json" RERANK_ENDPOINT="file://$FIX/scores-low.json" \
+capture env CANDIDATES_FILE="$FIX/candidates-5.json" RERANK_ENDPOINT="file://$FIX/scores-low.json" \
   OPENROUTER_API_KEY="$DUMMY_KEY" FETCH_SMART_LOG="$FIX/smart-eval-low.log" \
   EVAL_LOG="$FIX/eval-low.log" bash "$EVAL" "$FIX/q-low.txt"
 if [ "$CODE" -eq 0 ] && jq -s -e 'length == 1 and (.[0] | .query == "eval low query" and .exit == 0 and .low_confidence == true)' "$FIX/eval-low.log" >/dev/null 2>&1; then
@@ -359,7 +364,7 @@ if [ "$CODE" -eq 0 ] && jq -s -e 'length == 1 and (.[0] | .query == "eval low qu
 else
   bad "eval marks low_confidence=true when top-1 score < 0.10 (got: $(jq -c . "$FIX/eval-low.log" 2>/dev/null || echo missing))"
 fi
-if jq -s -e 'length == 1 and (.[0] | .candidates == 4 and .documents == 4 and .score_min == 0.02 and .score_max == 0.09 and (.top5 | length) == 4 and (.top1.url | type) == "string" and (.ms | type) == "number" and (.top1.score == 0.09))' "$FIX/eval-low.log" >/dev/null 2>&1; then
+if jq -s -e 'length == 1 and (.[0] | .candidates == 5 and .documents == 5 and .score_min == 0.02 and .score_max == 0.09 and (.top5 | length) == 5 and (.top1.url | type) == "string" and (.ms | type) == "number" and (.top1.score == 0.09))' "$FIX/eval-low.log" >/dev/null 2>&1; then
   ok "eval log propagates candidates/documents + score_min/score_max"
 else
   bad "eval log propagates candidates/documents + score_min/score_max (got: $(jq -c . "$FIX/eval-low.log" 2>/dev/null || echo missing))"
@@ -387,6 +392,105 @@ if jq -s -e 'length == 1 and (.[0] | .exit == 0 and .low_confidence == true and 
   ok "eval marks low_confidence=true when there are no results (no score)"
 else
   bad "eval marks low_confidence=true when there are no results (no score) (got: $(jq -c . "$FIX/eval-empty.log" 2>/dev/null || echo missing))"
+fi
+
+# ---------------------- (d''') thin guard: fewer than RERANK_MIN_DOCS documents
+# A sparse retrieval is a verdict, not an error: below RERANK_MIN_DOCS (default 5)
+# documents -- counted after extraction, before any HTTP call -- the rerank is never
+# invoked, stdout is {"query","results":[],"thin":true}, the JSONL record carries
+# exit=0 + thin=true, and the exit code is 0.
+# Proof that no request was made: the endpoint is an unreachable loopback
+# (http://127.0.0.1:1, nothing listens there) and any transport attempt exits 1
+# with a "rerank falló" message. Exit 0 therefore cannot have come from HTTP.
+cat > "$FIX/candidates-2.json" <<'EOF'
+{"results":[
+  {"title":"A","url":"https://a.test/1","content":"alpha"},
+  {"title":"B","url":"https://b.test/2","content":"beta"}
+]}
+EOF
+cat > "$FIX/candidates-10.json" <<'EOF'
+{"results":[
+  {"title":"A","url":"https://a.test/1","content":"alpha"},
+  {"title":"B","url":"https://b.test/2","content":"beta"},
+  {"title":"C","url":"https://c.test/3","content":"gamma"},
+  {"title":"D","url":"https://d.test/4","content":"delta"},
+  {"title":"E","url":"https://e.test/5","content":"epsilon"},
+  {"title":"F","url":"https://f.test/6","content":"zeta"},
+  {"title":"G","url":"https://g.test/7","content":"eta"},
+  {"title":"H","url":"https://h.test/8","content":"theta"},
+  {"title":"I","url":"https://i.test/9","content":"iota"},
+  {"title":"J","url":"https://j.test/10","content":"kappa"}
+]}
+EOF
+cat > "$FIX/scores-10.json" <<'EOF'
+{"results":[{"index":0,"relevance_score":0.10},
+            {"index":1,"relevance_score":0.91},
+            {"index":2,"relevance_score":0.55},
+            {"index":3,"relevance_score":0.77},
+            {"index":4,"relevance_score":0.23},
+            {"index":5,"relevance_score":0.66},
+            {"index":6,"relevance_score":0.41},
+            {"index":7,"relevance_score":0.85},
+            {"index":8,"relevance_score":0.32},
+            {"index":9,"relevance_score":0.71}]}
+EOF
+
+rm -f "$FIX/thin.log"
+capture env CANDIDATES_FILE="$FIX/candidates-2.json" \
+  RERANK_ENDPOINT=http://127.0.0.1:1/rerank RERANK_TIMEOUT=2 \
+  OPENROUTER_API_KEY="$DUMMY_KEY" FETCH_SMART_LOG="$FIX/thin.log" \
+  bash "$SMART" "thin query"
+if [ "$CODE" -eq 0 ]; then
+  ok "thin corpus (2 documents) exits 0 with an unreachable endpoint"
+else
+  bad "thin corpus (2 documents) exits 0 with an unreachable endpoint (exit $CODE; ERR=$ERR)"
+fi
+if jq -e '.query == "thin query" and .thin == true and (.results | length) == 0' >/dev/null 2>&1 <<<"$OUT"; then
+  ok "thin corpus prints {query, results:[], thin:true}"
+else
+  bad "thin corpus prints {query, results:[], thin:true} (got: ${OUT:-<empty>})"
+fi
+if [ -z "$ERR" ]; then
+  ok "thin verdict writes no stderr (a refusal is not an error)"
+else
+  bad "thin verdict writes no stderr (a refusal is not an error) (stderr: $ERR)"
+fi
+if [ -f "$FIX/thin.log" ] && jq -s -e 'length == 1 and (.[0] | .exit == 0 and .thin == true and .candidates == 2 and .documents == 2 and .results == 0 and .score_min == null and .score_max == null)' "$FIX/thin.log" >/dev/null 2>&1; then
+  ok "thin verdict logs one JSONL record with exit 0 + thin true"
+else
+  bad "thin verdict logs one JSONL record with exit 0 + thin true (got: $(jq -c . "$FIX/thin.log" 2>/dev/null || echo missing))"
+fi
+
+# Above the threshold the normal path is untouched: 10 documents still rerank and
+# the envelope carries the field with thin:false.
+rm -f "$FIX/normal10.log"
+capture env CANDIDATES_FILE="$FIX/candidates-10.json" RERANK_ENDPOINT="file://$FIX/scores-10.json" \
+  OPENROUTER_API_KEY="$DUMMY_KEY" FETCH_SMART_LOG="$FIX/normal10.log" \
+  bash "$SMART" "fat query"
+normal10_order="https://b.test/2 https://h.test/8 https://d.test/4 https://j.test/10 https://f.test/6"
+if [ "$CODE" -eq 0 ] && jq -e '.thin == false and (.results | length) == 5' >/dev/null 2>&1 <<<"$OUT" \
+  && [ "$(jq -r '[.results[].url] | join(" ")' <<<"$OUT" 2>/dev/null || true)" = "$normal10_order" ]; then
+  ok "10 documents keep the rerank path and rank by score (thin:false)"
+else
+  bad "10 documents keep the rerank path and rank by score (thin:false) (exit $CODE; got: $(jq -r '[.results[].url] | join(" ")' <<<"$OUT" 2>/dev/null || true))"
+fi
+if [ -f "$FIX/normal10.log" ] && jq -s -e 'length == 1 and (.[0] | .exit == 0 and .thin == false and .documents == 10 and .results == 5 and .score_min == 0.66 and .score_max == 0.91)' "$FIX/normal10.log" >/dev/null 2>&1; then
+  ok "10-document call logs thin false with its score extremes"
+else
+  bad "10-document call logs thin false with its score extremes (got: $(jq -c . "$FIX/normal10.log" 2>/dev/null || echo missing))"
+fi
+
+# The threshold is configurable: RERANK_MIN_DOCS=2 makes the same 2-document corpus
+# thin-free, so the guard compares documents against the configured value.
+rm -f "$FIX/min2.log"
+capture env RERANK_MIN_DOCS=2 CANDIDATES_FILE="$FIX/candidates-2.json" \
+  RERANK_ENDPOINT="file://$FIX/scores-10.json" \
+  OPENROUTER_API_KEY="$DUMMY_KEY" FETCH_SMART_LOG="$FIX/min2.log" \
+  bash "$SMART" "threshold query"
+if [ "$CODE" -eq 0 ] && jq -e '.thin == false and (.results | length) == 2' >/dev/null 2>&1 <<<"$OUT"; then
+  ok "RERANK_MIN_DOCS=2 keeps a 2-document corpus on the rerank path"
+else
+  bad "RERANK_MIN_DOCS=2 keeps a 2-document corpus on the rerank path (exit $CODE; got: ${OUT:-<empty>})"
 fi
 
 # A refused call (ceiling 0) still logs the query with null metadata.

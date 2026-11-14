@@ -196,6 +196,21 @@ base, not the engine this spec describes.
 2. **Real PR run**: after push + digest bump, a PR must show GATE jobs green
    end-to-end (scoped-gate doctrine still applies on known-red base).
 
+## Push discipline (fewer synchronizes per PR)
+
+Every push to a PR branch runs the full gate (13 jobs pre-render-once,
+11 after) — three bookkeeping pushes burn ~40 job executions. So:
+
+- Local gates before FIRST push: `yq` parse + the touched gate script(s) +
+  `check-base-integrity.sh --base forgejo/main --all` must pass in the
+  worktree. Never push to discover a failure the workstation could catch.
+- Batch bookkeeping into work-unit commits: tracker checkoffs, TILs and
+  convention notes ride the behavior commit, they never get their own push.
+  (Precedent: fix/ci-cache burned 3 pushes on tracker churn alone.)
+- `[skip ci]` for docs-only pushes is PROPOSED, not yet verified: the next
+  docs-only push carries `[skip ci]` in the head commit message and observes
+  zero new runs within 3 min. If a run appears, drop this bullet.
+
 ## Explicitly out of scope
 
 - `publish-crds.yaml` rewrite (broken by design: nonexistent `flux run login`,

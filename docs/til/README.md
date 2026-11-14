@@ -137,3 +137,6 @@ One file per surprise. Small, dated, searchable. If it grows into a decision, it
 - 2026-11-13-recreate-es-la-estrategia-honesta.md
 - 2026-11-13-standalone-dns-proxy-roi-negativo.md
 - k3d-agentic-harness-research.md
+- 2026-11-13-authelia-discovery-needs-the-issuer.md
+- 2026-11-13-hand-maintained-index-is-a-cache.md
+- 2026-11-13-longhorn-insufficient-storage-is-a-frozen-reservation.md

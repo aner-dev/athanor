@@ -32,3 +32,5 @@ Lane: `disposable-full` (baseline debe probar en k3d porque CI no tiene cluster 
 - L3 (evidence, 2026-11-14): T1 done — conformance + workload-conformance proposed entries (85,92), schema 116 fields/29 terms, no dupes. T2 done — scripts/check-testing-contract.sh fail-closed + tests/conformance/README.md 7 probes, run exit 2 INCOMPLETE. Handoff: odd/testing-harness/handoff/T1.md. Commit: pendiente en este slice.
 
 - L4 (evidence, 2026-11-14): T3 done — workload-conformance-standard.md (259L) + workload-plan-TEMPLATE.md (114L), fix-locus decoupling, T0 skeleton + post-exec full. Wiring done — mise testing:contract + verifier-registry row + lane order, run exit 2 INCOMPLETE (2 PASS/5 SKIP). T4 done — net-probe untouched, CI sin cluster intacto. Commit: slice 2.
+
+- L5 (evidence, 2026-11-14): slice 3 done — scripts/check-workload-plan.sh (670L, RED 27 fixtures + GREEN filled shapes) + mise testing:workload + registry S4/S5 row + README pair + S9 un-staled. Pair run: contract INCOMPLETE 2/5/0 + workload INCOMPLETE (no plan on branch). Handoffs: plan-check.md, slice3-wiring.md. Commit: slice 3.

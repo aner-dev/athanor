@@ -24,6 +24,22 @@ scripts/check-testing-contract.sh            # CONFORMANCE_CLUSTER defaults to n
 CONFORMANCE_CLUSTER=k3d scripts/check-testing-contract.sh   # inside the k3d lane
 ```
 
+Or through the mise tasks, which are thin wrappers on the same scripts (arguments
+go after `--`; exit codes propagate unchanged):
+
+```sh
+mise run testing:contract        # the envelope half, same runner, cluster declared by the lane
+mise run testing:workload        # the plan half: odd/*/testing-plan.md, no cluster at all
+```
+
+**A pre-PR testing verdict is the pair** — the envelope runner
+(`testing:contract`, this checklist) **plus** the plan checker
+(`testing:workload`, the workload-conformance plan). Neither half is the phase:
+the envelope proves every workload's plumbing and never that an application
+behaves; the plan proves an application-shaped plan exists and is filled and
+never that its commands run. `INCOMPLETE` on either side (exit 2)
+is a gap the human resolves before `pr create`.
+
 | Exit | Verdict | Meaning |
 |---|---|---|
 | 0 | `PASS` | all seven probes ran and passed — **requires a cluster**, so it is unreachable offline by construction |

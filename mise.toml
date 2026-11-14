@@ -302,6 +302,10 @@ run = "mise run k3d:instant down"
 description = "Run the pre-PR conformance checklist (fail-closed; INCOMPLETE, never PASS, without a declared cluster lane)"
 file = "mise/tasks/testing/contract"
 
+[tasks."testing:workload"]
+description = "Run the plan-side (application half) testing gate over odd/*/testing-plan.md (fail-closed; INCOMPLETE when the plan is absent)"
+file = "mise/tasks/testing/workload"
+
 # ------------------------------------------------------------------------------
 # Security & OpenBao Management
 # ------------------------------------------------------------------------------

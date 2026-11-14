@@ -238,16 +238,16 @@ assertion appears in both.
 | Rule | Machine-checked today | Where |
 |---|---|---|
 | envelope half runs, fail-closed | yes | `scripts/check-testing-contract.sh` (exit 0/1/2/3) |
-| plan file exists for the branch | **no** — review obligation at `pr create` | this file, §2 |
-| plan is filled (full phase, no empty assertion row) | **no** — review | this file, §3 |
+| plan file exists for the branch | yes | `scripts/check-workload-plan.sh` via `mise run testing:workload` (exit 0/1/2/3) |
+| plan is filled (full phase, no empty assertion row) | yes | `scripts/check-workload-plan.sh` via `mise run testing:workload` |
 | no assertion duplicated across halves | **no** — the fix-locus test is a reviewer's question | this file, §1 |
 | `unverifiable` recorded when no surface exists | **no** — review | this file, §6 |
 
-The two plan-side checks that are cheap to automate (file presence for an `odd/tasks/*.md`
-with a workload, and a filled assertion table) are deliberate follow-ups of
-`odd/tasks/testing-harness.md`, not claims made here. Until they land, a green
-`check-testing-contract` says *the envelope is proven*, never *the workload is
-accepted* — and the plan is what the reviewer reads to see the difference.
+The two plan-side checks (file presence and filled assertion table) landed as
+`scripts/check-workload-plan.sh` (`mise run testing:workload`). A green
+`check-testing-contract` still says *the envelope is proven*, never *the workload
+is accepted* — pre-PR is the pair, and the plan is what the reviewer reads to see
+the difference.
 
 ## Related
 

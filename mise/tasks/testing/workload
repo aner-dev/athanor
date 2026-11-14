@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+#MISE description="Run the plan-side (application half) testing gate over odd/*/testing-plan.md (fail-closed; INCOMPLETE when the plan is absent)"
+#
+# The other half of the mandatory pre-PR testing phase. Contract:
+# odd/tasks/testing-harness.md S1 (the phase is mandatory before PR creation),
+# S4 (nothing is vendored per workload) and S5 (the plan lives in
+# odd/<feat>/testing-plan.md, decoupled from the envelope half). Procedure:
+# docs/conventions/workload-conformance-standard.md §2, §3, §6, §9. Lane order:
+# docs/conventions/verifier-registry.md § "Where the testing contract runs".
+#
+# A thin wrapper on purpose: it owns no rule and no plan, and does not read one.
+# `scripts/check-workload-plan.sh` is the SSOT for what is checked and is
+# fail-closed — an absent plan, a stub or a `T0 skeleton` is INCOMPLETE, never a
+# pass, and a malformed plan is a VIOLATION.
+#
+# Offline by construction, and this wrapper adds nothing: the runner reads one
+# Markdown file per `odd/<feat>/testing-plan.md` and nothing else — no cluster
+# access, no `kubectl`, no kubeconfig, no secret read, no network. So this task
+# sets no `KUBECONFIG`, reads no kubeconfig and never looks for a cluster; the
+# plan half has no cluster dimension at all (`CONFORMANCE_CLUSTER` belongs to the
+# envelope runner, `mise run testing:contract`, and is not used here).
+#
+# Exit codes are the script's and propagate unchanged, so a lane step can branch
+# on them: 0 FILLED | 1 VIOLATION | 2 INCOMPLETE | 3 usage (also `--help`). The
+# pre-PR phase is the PAIR — this verdict plus the envelope verdict — and
+# INCOMPLETE on either side stays a gap for the human.
+#
+# Arguments are forwarded verbatim, which mise requires after `--`:
+#   mise run testing:workload                 # every odd/*/testing-plan.md
+#   mise run testing:workload -- <plan.md>    # one plan file
+#   mise run testing:workload -- --help       # the runner's own usage text
+# (bare `mise run testing:workload --help` is mise's task help, not the runner's.)
+
+set -euo pipefail
+
+exec scripts/check-workload-plan.sh "$@"

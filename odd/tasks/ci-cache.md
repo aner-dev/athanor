@@ -13,7 +13,7 @@ Parent track: odd/tasks/ci-cache-waste.md (merged PR #338, T1-T3 done; este es f
 
 ## Tasks
 
-- [x] T1 (S3, route: direct-inline): crear worktree `fix/ci-cache` off `forgejo/main`, escribir este doc, commit como commit #1. Commit: `1fcc3005`.
+- [x] T1 (S3, route: direct-inline): crear worktree `fix/ci-cache` off `forgejo/main`, escribir este doc, commit como commit #1. Commit: `14956caa` (post-rebase; pre-rebase `1fcc3005`).
 - [x] T2 (S1-S2, S5, route: direct-inline): re-verificar en worktree nuevo. Evidencia 2026-11-14: 13 jobs, cero `actions/cache`, `capacity: 3` stale, drift `db03dace` vs `f4d13f9f`, 222 kustomizations, triple render (`validate-kustomize.sh:88-92`, `validate-kubeconform.sh:99-126`, `check-schema-coverage.sh:73`), 12 `mise install`, 2-3 jobs vivos, Setup ya con `time -p`.
 - [x] T3 (S1-S3, route: direct-inline, single slice): fix grande CI — `capacity: 3->2` + comentario hardware-limits, README digest `f4d13f9f->db03dace`; sin `actions/cache` vendoring ni coalesce de renders (follow-ups, no se finge ganancia). Checks: `yq OK`, `kustomize build apps/forgejo-runner/base OK`.
 - [x] T4 (S3, route: direct-inline): TIL thorough `docs/til/2026-11-14-ci-cache-cpu-recurrence.md` (context/surprise/next-time).
@@ -25,3 +25,4 @@ Parent track: odd/tasks/ci-cache-waste.md (merged PR #338, T1-T3 done; este es f
 - L2 (2026-11-14, request verbatim): "que raro, hice un worktree de 'fix/ci-cache', se supone que deberiamos estar aprovehcando el cache de forgejo optimaimetne. hace otro explore y analisis thorough, creo que necestiamos un fix/ worktree para mejorar esta PERF ISSUE!"
 - L3 (2026-11-14, request verbatim): "si, pero preferiria que sean pocos slices y los menos PRs posibles, un fix grande de CI ejecutado de punta a putna, autorizado. Pero asegurate de crear docs/til y doceumtnar thoroughly esto!"
 - L4 (2026-11-14, plan): previo `perf/ci-cache-waste` merged (#338) — TIL 2026-11-09 + Setup-after-path-gate; recurrencia con load 24/12, swap llena, triple render. Nuevo branch `fix/ci-cache` (usuario autorizó nombre; `perf/` sería semánticamente mejor pero se honra override). Doc nuevo `odd/tasks/ci-cache.md` con Parent track, single-pr elegido por usuario.
+- L5 (2026-11-14, rebase): `forgejo/main` avanzó `027387c4 -> bafc6878 (#497 soularr CNP) -> 81376867 (#496 gt bump)` durante el fix; rama privada sin upstream (`fatal: no upstream`), rebase permitido; post-rebase `14956caa/5b0946d5/feb8aa23`, diff vs tip 4 archivos 63+/8-.

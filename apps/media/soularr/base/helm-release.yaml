@@ -66,9 +66,24 @@ spec:
                   secretKeyRef:
                     name: slskd-secrets
                     key: API_KEY
-              # LIDARR_API_KEY is deliberately NOT projected: no Lidarr exists
-              # (L3b). The renderer logs the missing token and emits an empty
-              # key instead of failing the start.
+              # L3b: the Lidarr side of the same idea, and the ordering rule
+              # that came with it. `lidarr-secrets` is materialised by Lidarr's
+              # own ExternalSecret (`apps/media/lidarr/base/security/`), from the
+              # `k8s/media/lidarr` record — one record, one rotation, and this
+              # pod owns no copy.
+              #
+              # It is projected HERE, in the init container, on purpose: with a
+              # `secretKeyRef` at this level a missing Secret is a
+              # `CreateContainerConfigError` before a line runs. In the main
+              # container the renderer would instead write `api_key = ` empty and
+              # log "LIDARR_API_KEY is unset, rendered as empty" — a line that
+              # reads like success. Wiring this before the Secret existed is
+              # exactly what this placement makes loud instead of silent.
+              - name: LIDARR_API_KEY
+                valueFrom:
+                  secretKeyRef:
+                    name: lidarr-secrets
+                    key: API_KEY
             securityContext:
               allowPrivilegeEscalation: false
               readOnlyRootFilesystem: true

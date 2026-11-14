@@ -6,11 +6,11 @@
 # ConfigMap (a ConfigMap is not a secret store: it is world-readable to anyone
 # with get/list on the namespace).
 #
-# Lidarr section: L3b owns the Lidarr workload. Until it lands, host_url
-# resolves to nothing and __LIDARR_API_KEY__ has no source, so the renderer
-# emits an empty key — soularr then logs a failed sync and retries on the next
-# interval instead of exiting (run.sh is a supervisor loop). That is exactly
-# the intended idle behaviour, not a broken deployment.
+# Lidarr section: the API key comes from the `k8s/media/lidarr` record via
+# the same projection as slskd's (init container, `secretKeyRef` →
+# `lidarr-secrets`/`API_KEY`). It is never read from Lidarr's
+# `/config/config.xml`: that file is MATERIAL, and reading it is how a
+# split-brain key starts.
 [Lidarr]
 # Get from Lidarr: Settings > General > Security. Empty until L3b.
 api_key = __LIDARR_API_KEY__

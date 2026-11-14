@@ -93,6 +93,18 @@ yq -o=json '.spec.values.dashboards.default' <helm-release> | python3 -c \
    definir "par/completo" con exclusiones antes de pushear (precedente: D1).
 5. Commits sin trailer sign-off: precedente aceptado (#337); no reescribir
    historia con `reset --hard` para cosmética (bloqueado por policy).
+6. **`alertgroup` a nivel de grupo no rutea**: vmalert inyecta su propio
+   `alertgroup: <group-name>` y el label que pongas en `spec.groups[].labels`
+   llega a la alerta como **`exported_alertgroup`**. Las rutas de
+   `alerts-manager-ntfy.yaml` matchean `alertgroup`, así que una alerta así cae
+   en **`blackhole`**. Lo mismo con un `alertgroup` por-regla: esa key es de
+   vmalert. Medido 2026-11-11 (`envoy-upstream-rules.yaml:36-43`) y re-medido
+   2026-11-13 probando la entrega: la regla de prueba terminó en `blackhole`
+   hasta que cambió a `severity: critical` (ruta 1, que matchea antes). Para
+   probar entrega de verdad: `severity: critical` o el label `namespace`
+   por-alerta; y el veredicto se lee en `Alertmanager /api/v2/alerts`
+   (`receivers`), no en un timeout.
+
 
 ## Output Contract
 

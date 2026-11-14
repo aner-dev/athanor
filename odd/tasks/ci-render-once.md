@@ -14,12 +14,12 @@ Parent track: odd/tasks/ci-cache.md (PR #499 merged; capacity 3→2 live; este s
 ## Tasks
 
 - [ ] T1 (S1, route: direct-inline): worktree + este doc, commit #1.
-- [ ] T2 (S3, route: explore): walker compartido, orden de fases, tests que invocan los 3 scripts, paridad de veredictos.
-- [ ] T3 (S2-S3, route: bounded writer o inline según explore): fusionar scripts + jobs, actualizar tests, `yq`+`kustomize`+paridad local.
+- [x] T2 (S3, route: explore-inline — gentle-ai-explore rate_limit, fallback previsto): walker, fases y semántica. (a) Walkers difieren: kustomize `is_parked` semántico + Flux-CR check; kubeconform `[ ! -s ]` size + SKIP-build; coverage `[ -s ] || continue` silencioso. (b) kubeconform YA hace render-once a bundle en disco + fase 2 per-overlay solo en falla. (c) Coverage PROHÍBE bundle-en-memoria (OOM 27G 2026-10-12): el merge stremea por overlay a 3 consumidores (veredicto, bundle en disco, pairs a archivo). (d) Semántica exit: kustomize/kubeconform exit 1 = GATE; coverage corre con `|| true` en workflow (SIGNAL) — el merge multiplexa adentro (gaps → WARN sin fallar). Diseño en L3.
+- [x] T3 (S2-S3, route: direct-inline): `scripts/validate-render-once.sh` nuevo (1 walker, 1 build/overlay, triple consumo en streaming; bundle/pairs en disco, nunca bundle en memoria); jobs render+schema+schema-coverage → 1 job `render` (13→11 jobs, setups 12→10); scripts viejos intactos (contract + fixture-tests los exigen). Paridad 2026-11-14: unión de veredictos idéntica, summaries byte-idénticos (L2 219/0/4, kubeconform 2135/1928/0/0/207 + 219/1/3, coverage 45/42/3-aceptados/0-huérfanos, rc 0 los 4); fixture-tests ALL PASSED x2. Commit: pendiente.
 - [ ] T4 (S4, route: direct-inline): TIL + norma harness (skip-ci verificado o registrado como follow-up).
 - [ ] T5 (S5, route: direct-inline): base-integrity + push + PR único (merge humano).
 
 ## Log
 
 - L1 (2026-11-14, request verbatim): "entonces, deberiamos quiza refinar el harness para que los agentes hagan menos push? o que? es ROI positivo ese slice del render? si es así, hagamoslo!"
-- L2 (2026-11-14, ROI): explorer rankeó triple-render como costo #1; kubeconform ya usa schemas/ locales (nada que cachear); setup es resolving-bound (TIL 2026-11-01). El ahorro real es no repetir trabajo, no cachearlo.
+- L3 (2026-11-14, diseño): `validate-render-once.sh`: un walker (semántica is_parked + Flux-CR check de kustomize), por overlay UN `kustomize build`: veredicto capa 2 + append stripped al bundle en disco + scan de pairs a archivo; al final un kubeconform sobre bundle + fase 2 atribución en falla + scan coverage con WARN-no-fail. Jobs render+schema+schema-coverage → 1 job GATE (13→11 jobs, 3 setups→1). Tests que invocan scripts viejos se actualizan en el mismo slice.

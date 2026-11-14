@@ -6,6 +6,11 @@
 #   2. scripts/fetch.sh scrape <url>         CRW markdown (L0/L2)         → RERANK_DOC_DEPTH documentos
 #   3. rerank OpenRouter (free-first)                                     → top --top (default 5)
 #   4. stdout: {"query":"…","results":[{"title","url","score"}]}  + JSONL a $SMART_LOG
+#      Una línea JSONL por llamada, con lo que hace diagnosticable un miss sin
+#      re-correr la query (eval v2, docs/research/nucifraga-eval-methodology.md):
+#      {ts,provider,model,layer,query,candidates,documents,results,
+#       score_min,score_max,latency_ms,exit}
+#      score_min/score_max = extremos de score del top-N devuelto; null si no hubo results.
 #
 # GUARDS (en este orden, TODOS antes de cualquier llamada de red):
 #   a. RERANK_MODEL default `nvidia/nemotron-3.5-rerank-8b:free` (free-first; ver
@@ -67,13 +72,13 @@ is_uint() { case "$1" in ''|*[!0-9]*) return 1;; *) return 0;; esac; }
 
 ms_since() { echo $(( ($(date +%s%N) - $1) / 1000000 )); }
 
-log_call() { # $1=candidates $2=documents $3=results $4=latency_ms $5=exit — nunca falla la llamada
+log_call() { # $1=candidates $2=documents $3=results $4=latency_ms $5=exit $6=score_min $7=score_max — nunca falla la llamada
   local dir
   dir="$(dirname "$SMART_LOG")"
   mkdir -p "$dir" 2>/dev/null || return 0
-  printf '{"ts":"%s","provider":"openrouter","model":%s,"layer":"L3.5","query":%s,"candidates":%s,"documents":%s,"results":%s,"latency_ms":%s,"exit":%s}\n' \
+  printf '{"ts":"%s","provider":"openrouter","model":%s,"layer":"L3.5","query":%s,"candidates":%s,"documents":%s,"results":%s,"score_min":%s,"score_max":%s,"latency_ms":%s,"exit":%s}\n' \
     "$(date -u +%FT%TZ)" "$(jq -n --arg m "$RERANK_MODEL" '$m')" \
-    "$(jq -n --arg q "$QUERY" '$q')" "$1" "$2" "$3" "$4" "$5" >>"$SMART_LOG" 2>/dev/null || true
+    "$(jq -n --arg q "$QUERY" '$q')" "$1" "$2" "$3" "${6:-null}" "${7:-null}" "$4" "$5" >>"$SMART_LOG" 2>/dev/null || true
 }
 
 # --- guards (orden fijo, todos antes de red) ---------------------------------
@@ -249,4 +254,7 @@ results="$(printf '%s' "$candidates" | jq -c --argjson s "$scores" --argjson k "
 
 out="$(jq -c -n --arg q "$QUERY" --argjson r "$results" '{query: $q, results: $r}')"
 printf '%s\n' "$out"
-log_call "$n_candidates" "$n_docs" "$(printf '%s' "$results" | jq 'length')" "$(ms_since "$T0")" 0
+# Extremos del top-N devuelto: el log debe explicar un score bajo sin re-correr la query.
+score_extremes="$(printf '%s' "$results" | jq -c 'if length == 0 then {min: null, max: null} else {min: (map(.score) | min), max: (map(.score) | max)} end')"
+log_call "$n_candidates" "$n_docs" "$(printf '%s' "$results" | jq 'length')" "$(ms_since "$T0")" 0 \
+  "$(printf '%s' "$score_extremes" | jq -c '.min')" "$(printf '%s' "$score_extremes" | jq -c '.max')"

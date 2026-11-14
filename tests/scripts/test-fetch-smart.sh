@@ -285,6 +285,122 @@ else
   bad "--top 2 limits and keeps ordering (exit $CODE)"
 fi
 
+# ------------------- (d') call log carries the scores of the returned top-N
+# eval v2 diagnoses a miss from the log alone, so the record needs the score
+# extremes next to candidates/documents (odd/tasks/fetch-l35-rerank.md L7 gap).
+rm -f "$FIX/logfields.log"
+capture env CANDIDATES_FILE="$FIX/candidates.json" RERANK_ENDPOINT="file://$FIX/rerank.json" \
+  OPENROUTER_API_KEY="$DUMMY_KEY" FETCH_SMART_LOG="$FIX/logfields.log" \
+  bash "$SMART" "log fields query"
+# top-5 of the 6-doc fixture: 0.91 0.77 0.66 0.55 0.23 -> min 0.23, max 0.91
+if [ -f "$FIX/logfields.log" ] && jq -s -e 'length == 1 and (.[0] | .candidates == 6 and .documents == 6 and .results == 5 and .score_min == 0.23 and .score_max == 0.91)' "$FIX/logfields.log" >/dev/null 2>&1; then
+  ok "JSONL log carries score_min/score_max of the returned top-N"
+else
+  bad "JSONL log carries score_min/score_max of the returned top-N (got: $(jq -c . "$FIX/logfields.log" 2>/dev/null || echo missing))"
+fi
+
+# No candidates -> no results -> the score extremes are JSON null, not 0.
+printf '%s\n' '{"results":[]}' > "$FIX/no-candidates.json"
+rm -f "$FIX/noscores.log"
+capture env CANDIDATES_FILE="$FIX/no-candidates.json" RERANK_ENDPOINT="file://$FIX/rerank.json" \
+  OPENROUTER_API_KEY="$DUMMY_KEY" FETCH_SMART_LOG="$FIX/noscores.log" \
+  bash "$SMART" "no candidates query"
+if [ "$CODE" -eq 0 ] && jq -e '(.results | length) == 0' >/dev/null 2>&1 <<<"$OUT"; then
+  ok "empty candidate set yields an empty results envelope (exit 0)"
+else
+  bad "empty candidate set yields an empty results envelope (exit $CODE)"
+fi
+if [ -f "$FIX/noscores.log" ] && jq -s -e 'length == 1 and (.[0] | has("score_min") and has("score_max") and .candidates == 0 and .documents == 0 and .results == 0 and .score_min == null and .score_max == null)' "$FIX/noscores.log" >/dev/null 2>&1; then
+  ok "empty results log score_min/score_max as null"
+else
+  bad "empty results log score_min/score_max as null (got: $(jq -c . "$FIX/noscores.log" 2>/dev/null || echo missing))"
+fi
+# Same for the failure path ($FIX/paid.log, written by the transport-failure case).
+if [ -f "$FIX/paid.log" ] && jq -s -e 'length == 1 and (.[0] | has("score_min") and has("score_max") and .exit == 1 and .score_min == null and .score_max == null)' "$FIX/paid.log" >/dev/null 2>&1; then
+  ok "failed call logs score_min/score_max as null"
+else
+  bad "failed call logs score_min/score_max as null (got: $(jq -c . "$FIX/paid.log" 2>/dev/null || echo missing))"
+fi
+
+# ------------------------------- (d'') fetch-eval.sh log line (eval v2 fields)
+EVAL="$REPO/scripts/fetch-eval.sh"
+if bash -n "$EVAL" 2>/dev/null; then ok "bash -n $(basename "$EVAL")"; else bad "bash -n $(basename "$EVAL")"; fi
+cat > "$FIX/candidates4.json" <<'EOF'
+{"results":[
+  {"title":"A","url":"https://a.test/1","content":"alpha"},
+  {"title":"B","url":"https://b.test/2","content":"beta"},
+  {"title":"C","url":"https://c.test/3","content":"gamma"},
+  {"title":"D","url":"https://d.test/4","content":"delta"}
+]}
+EOF
+cat > "$FIX/scores-low.json" <<'EOF'
+{"results":[{"index":0,"relevance_score":0.05},
+            {"index":1,"relevance_score":0.09},
+            {"index":2,"relevance_score":0.02},
+            {"index":3,"relevance_score":0.07}]}
+EOF
+cat > "$FIX/scores-mid.json" <<'EOF'
+{"results":[{"index":0,"relevance_score":0.18},
+            {"index":1,"relevance_score":0.25},
+            {"index":2,"relevance_score":0.12},
+            {"index":3,"relevance_score":0.20},
+            {"index":4,"relevance_score":0.15},
+            {"index":5,"relevance_score":0.22}]}
+EOF
+
+# Low band (top-1 0.09 < 0.10): low_confidence true, extremes and counts propagated.
+printf '%s\n' "eval low query" > "$FIX/q-low.txt"
+rm -f "$FIX/eval-low.log" "$FIX/smart-eval-low.log"
+capture env CANDIDATES_FILE="$FIX/candidates4.json" RERANK_ENDPOINT="file://$FIX/scores-low.json" \
+  OPENROUTER_API_KEY="$DUMMY_KEY" FETCH_SMART_LOG="$FIX/smart-eval-low.log" \
+  EVAL_LOG="$FIX/eval-low.log" bash "$EVAL" "$FIX/q-low.txt"
+if [ "$CODE" -eq 0 ] && jq -s -e 'length == 1 and (.[0] | .query == "eval low query" and .exit == 0 and .low_confidence == true)' "$FIX/eval-low.log" >/dev/null 2>&1; then
+  ok "eval marks low_confidence=true when top-1 score < 0.10"
+else
+  bad "eval marks low_confidence=true when top-1 score < 0.10 (got: $(jq -c . "$FIX/eval-low.log" 2>/dev/null || echo missing))"
+fi
+if jq -s -e 'length == 1 and (.[0] | .candidates == 4 and .documents == 4 and .score_min == 0.02 and .score_max == 0.09 and (.top5 | length) == 4 and (.top1.url | type) == "string" and (.ms | type) == "number" and (.top1.score == 0.09))' "$FIX/eval-low.log" >/dev/null 2>&1; then
+  ok "eval log propagates candidates/documents + score_min/score_max"
+else
+  bad "eval log propagates candidates/documents + score_min/score_max (got: $(jq -c . "$FIX/eval-low.log" 2>/dev/null || echo missing))"
+fi
+
+# Mid band (0.12-0.25): low_confidence false.
+printf '%s\n' "eval mid query" > "$FIX/q-mid.txt"
+rm -f "$FIX/eval-mid.log" "$FIX/smart-eval-mid.log"
+capture env CANDIDATES_FILE="$FIX/candidates.json" RERANK_ENDPOINT="file://$FIX/scores-mid.json" \
+  OPENROUTER_API_KEY="$DUMMY_KEY" FETCH_SMART_LOG="$FIX/smart-eval-mid.log" \
+  EVAL_LOG="$FIX/eval-mid.log" bash "$EVAL" "$FIX/q-mid.txt"
+if [ "$CODE" -eq 0 ] && jq -s -e 'length == 1 and (.[0] | .exit == 0 and .low_confidence == false and .candidates == 6 and .documents == 6 and .score_min == 0.15 and .score_max == 0.25 and (.top5 | length) == 5)' "$FIX/eval-mid.log" >/dev/null 2>&1; then
+  ok "eval marks low_confidence=false when top-1 score >= 0.10"
+else
+  bad "eval marks low_confidence=false when top-1 score >= 0.10 (got: $(jq -c . "$FIX/eval-mid.log" 2>/dev/null || echo missing))"
+fi
+
+# No results at all: no score -> low_confidence true, extremes null.
+printf '%s\n' "eval empty query" > "$FIX/q-empty.txt"
+rm -f "$FIX/eval-empty.log" "$FIX/smart-eval-empty.log"
+capture env CANDIDATES_FILE="$FIX/no-candidates.json" RERANK_ENDPOINT="file://$FIX/rerank.json" \
+  OPENROUTER_API_KEY="$DUMMY_KEY" FETCH_SMART_LOG="$FIX/smart-eval-empty.log" \
+  EVAL_LOG="$FIX/eval-empty.log" bash "$EVAL" "$FIX/q-empty.txt"
+if jq -s -e 'length == 1 and (.[0] | .exit == 0 and .low_confidence == true and .score_min == null and .score_max == null and .candidates == 0 and .documents == 0 and .top1 == null and (.top5 | length) == 0)' "$FIX/eval-empty.log" >/dev/null 2>&1; then
+  ok "eval marks low_confidence=true when there are no results (no score)"
+else
+  bad "eval marks low_confidence=true when there are no results (no score) (got: $(jq -c . "$FIX/eval-empty.log" 2>/dev/null || echo missing))"
+fi
+
+# A refused call (ceiling 0) still logs the query with null metadata.
+printf '%s\n' "eval refused query" > "$FIX/q-refused.txt"
+rm -f "$FIX/eval-refused.log" "$FIX/smart-eval-refused.log"
+capture env CANDIDATES_FILE="$FIX/candidates.json" RERANK_ENDPOINT="file://$FIX/rerank.json" \
+  OPENROUTER_API_KEY="$DUMMY_KEY" FETCH_SMART_LOG="$FIX/smart-eval-refused.log" RERANK_MAX_CALLS=0 \
+  EVAL_LOG="$FIX/eval-refused.log" bash "$EVAL" "$FIX/q-refused.txt"
+if jq -s -e 'length == 1 and (.[0] | .query == "eval refused query" and .exit == 3 and .low_confidence == true and .candidates == null and .documents == null and .score_min == null and .score_max == null)' "$FIX/eval-refused.log" >/dev/null 2>&1; then
+  ok "eval logs a refused call with exit 3 and null metadata"
+else
+  bad "eval logs a refused call with exit 3 and null metadata (got: $(jq -c . "$FIX/eval-refused.log" 2>/dev/null || echo missing))"
+fi
+
 # RERANK_MAX_CALLS ceiling: one call already logged today blocks the next.
 capture env CANDIDATES_FILE="$FIX/candidates.json" RERANK_ENDPOINT="file://$FIX/rerank.json" \
   OPENROUTER_API_KEY="$DUMMY_KEY" FETCH_SMART_LOG="$FIX/smart.log" RERANK_MAX_CALLS=1 \

@@ -31,9 +31,13 @@ spec:
     #    2026-11-14, when Lidarr actually landed in `media`: measured from the
     #    soularr pod, the call to `/api/v1/system/status` was timing out because
     #    this lane did not exist yet (policy DENY reads as a timeout, not as a
-    #    refusal). The reciprocal ingress half is already in Lidarr's own CNP
-    #    (`apps/media/lidarr/base/networking/cnp.yaml`: family lane on 8686), so
-    #    this item is the only piece that was missing on the policy side.
+    #    refusal). The reciprocal ingress half is NOT in Lidarr's CNP today:
+    #    that policy pins peers explicitly by label (prowlarr only) rather than
+    #    admitting the whole `media` family, so soularr needs its own rule
+    #    there — it lands in the Lidarr lane's PR (`fix/media-lidarr-apikey`),
+    #    and Cilium requires BOTH halves before a connection is admitted. This
+    #    comment claimed the opposite on 2026-11-14 and was corrected by the
+    #    lane that owns that file: verified, its CNP admits `prowlarr` by label.
     #
     #    STILL MISSING, and not policy: `LIDARR_API_KEY`. Lidarr has no contract
     #    payload yet (`apps/media/lidarr/` carries no `security/`, and

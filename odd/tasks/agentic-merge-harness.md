@@ -1,7 +1,7 @@
 # Agentic merge harness — human approves by voice, agent merges by CLI
 
 Status: Active
-Lane: /home/aner/workspaces/homelab.feat-agentic-merge-harness
+Lane: ../homelab.feat-agentic-merge-harness
 Branch: feat/agentic-merge-harness
 Base: forgejo/main (9ceff413)
 
@@ -22,6 +22,7 @@ Base: forgejo/main (9ceff413)
 | T2 | S1,S5 | inline (reescribir `branch-worktree-naming.md` closure + `worktree-workflow.md` checklist + `pr-standard.md`: approval token + CLI execution) | done — ver Evidence |
 | T3 | S4 | inline (documentar close-out `mem_session_summary` + resumen didáctico + `limpia` como autorización scopada por lane) | done — `worktree-workflow.md` paso 10 |
 | T4 | S5,S6 | inline (push + PR piloto de este slice, `check-base-integrity --all`, sin auto-merge armado en este PR) | done — PR #480, `check-base-integrity --all` PASS, firma G+G |
+| T5 | S5 | inline (alinear `worktree-lifecycle/SKILL.md` a doctrina agentic + nota superseded en `branch-worktree-naming.md` + portabilizar `Lane:`) | done — ver Evidence |
 
 ## Log
 
@@ -30,6 +31,7 @@ Base: forgejo/main (9ceff413)
 - **L3** (user, verbatim): "todos los 'human step' son harness viejo creados por un agente cunado EMPECE a usar gentle-shell y que nunca analicé, asi que claramente necesita un big refactor! dado esto, cambia tu plan mecanico? quiero que el harness sea muy agentic-based, el 'human step UI merge' no tiene NADA de sentido y es 100% objetivamente negativo"
 - **L4** (agent 2026-11-14): inventario human steps — `branch-worktree-naming.md` Worktree rules ("Push and PR creation are the agent's under the authorized session; `wt merge` and `wt remove` stay human", "the merge does not — it stays human"); `worktree-workflow.md` checklist pasos 8-9-11 (merge/sync/retire como humano); `.agents/skills/worktree-lifecycle/SKILL.md` Invariants ("Plumbing is the agent's; decisions are the human's", "merging — the merge is human-ordered, after a fresh-session review") y Bindings pasos 8-9 ("Human step: merge", "Human step: retire"). Este slice los reemplaza por S5.
 - **L5** (user, verbatim): "dale, me parece perfecto, pero el 'human step' NO debe significar YO yendo a UI, sino yo diciendo 'mergeá, apruebo', y que el agente mergee through CLI independeintemente del riesgo. Asegura eso y arranca con toda la implementacion en un worktree nuevo"
+- **L6** (reviewer, verbatim): "Spec: odd/tasks/agentic-merge-harness.md, T5 (nuevo), S5. Leé hasta ## Log. Alineá .agents/skills/worktree-lifecycle/SKILL.md a la doctrina agentic: Invariants + Decision Gates + Bindings 8-9 pasan a 'el humano da el token mergeá/apruebo/limpia por voz/chat, el agente ejecuta gt pr merge / wt remove / marker clear / push --delete por CLI, UI nunca es vía'. Sacá la prohibición de merge/retiro al agente. Aclarás en branch-worktree-naming.md que el párrafo de auto-merge quedó superseded por approval-token, no lo borres. Portabilizás Lane: en odd/tasks a relativo/wt list, nada de /home/... absoluto. Extendés el feature doc con T5 + L6 verbatim de este pedido. Sin secretos, sin workflows, Risk: por tarea. Devolvé qué S# cubriste y diff --stat."
 
 ## Evidence
 
@@ -37,12 +39,14 @@ Base: forgejo/main (9ceff413)
 - T1: lecturas `docs/conventions/branch-worktree-naming.md`, `docs/conventions/worktree-workflow.md`, `docs/conventions/pr-standard.md`, `.agents/skills/worktree-lifecycle/SKILL.md`, `odd/tasks/auto-merge-contract.md`.
 - T2: `branch-worktree-naming.md` (Worktree rules + Naming authority: merge/retire/marker-clear/branch-delete son del agente bajo la sesión; el humano aporta el token `mergeá`/`apruebo`/`limpia`); `worktree-workflow.md` (pasos 8-9-11-12: `gt pr merge` por CLI, sync ff-only como agente, retire completo con `limpia`); `pr-standard.md` (bullet Merge execution agentic).
 - T3: `worktree-workflow.md` paso 10 (`mem_session_summary` + resumen didáctico + token `limpia`).
+- T5: `worktree-lifecycle/SKILL.md` (Invariants: merge/retiro/branch-delete pasan al agente bajo token, prohibidos restantes solo checkout ajeno + principal; `Close only after fresh-session review` termina en token + merge CLI; Decision Gates fila PR-ready y excepción `wt merge` como agent-executed; Bindings 8-9 como agent steps con `gt pr merge` / `wt remove + marker clear + push --delete`); `branch-worktree-naming.md` (párrafo auto-merge conservado + nota superseded por approval-token); `Lane:` portabilizado a `../homelab.feat-agentic-merge-harness` (forma `wt list`, sin `/home/...` absoluto).
 
 ## Risk
 
 - **T1 — Risk: none.** Solo lecturas + este documento. Ningún workflow, manifiesto o secreto tocado.
 - **T2/T3 — Risk: none.** Prosa en dos conventions + un bullet en `pr-standard.md`. No cambia settings, workflows, manifiestos ni secretos; el comportamiento de merge en sí no cambia hasta que un PR futuro lo ejecute (este PR #480 NO tiene auto-merge armado).
 - **T4 — Risk: none.** Push + PR piloto con `check-base-integrity --all` PASS, commits firmados GPG + `Signed-off-by`, sin secretos. Auto-merge deliberadamente NO armado en este PR: espera tu token.
+- **T5 — Risk: none.** Prosa en un skill + una nota en una convention + campos del feature doc. Sin secretos, sin workflows, sin manifiestos; ningún comportamiento de merge cambia hasta que un PR futuro lo ejecute.
 
 ## Post-merge (pending — PR #480)
 

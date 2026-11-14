@@ -170,3 +170,87 @@ Además, `cilium-dbg policy trace` **no existe en esta versión** del agente (s�
 Regla para el próximo intento: aplicar la regla candidata, correr `policy-verdict`, conectar desde el
 pod etiquetado, y recién entonces leer el resultado. Y registrar qué se midió con la regla puesta y qué
 sin ella, porque las dos cosas se confunden fácil.
+
+## Corrección de otro lane, medida en prod el mismo día
+
+El método de arriba quedó incompleto, y conviene saber por qué antes de repetirlo. Medición del lane
+`chore/k3d-dns-parity` sobre el clúster vivo, 2026-11-13 ~20:35Z, read-only, Cilium 1.20.4 (el pin de
+producción):
+
+```
+$ cilium-dbg bpf lb list | rg '249\.204'
+10.43.249.204:443/TCP (0)   0.0.0.0:0 (103) (0) [ClusterIP, l7-load-balancer] (L7LB Proxy Port: 18035)
+10.43.249.204:0/ANY (0)     0.0.0.0:0 (0) (0)   [ClusterIP, non-routable]
+10.43.249.204:9444/TCP (1)  10.42.197.245:8443/TCP (105) (1)
+
+$ cilium-dbg service list | rg '249\.204'
+102  10.43.249.204:80/TCP    ClusterIP  1 => 127.0.0.1:18035/TCP (active)
+103  10.43.249.204:443/TCP   ClusterIP  1 => 127.0.0.1:18035/TCP (active)
+104  10.43.249.204:2222/TCP  ClusterIP  1 => 10.42.209.60:2222/TCP (active)
+105  10.43.249.204:9444/TCP  ClusterIP  1 => 10.42.197.245:8443/TCP (active)
+```
+
+**`:80` y `:443` no tienen backend pod**: el DNAT target es `127.0.0.1:18035`, el proxy Envoy del L7 LB.
+Eso corrige tres cosas de lo que escribí más arriba:
+
+- **No hay identidad de backend que nombrar.** `toEndpoints`, `toServices` y `toEntities: cluster` no
+  matchean nunca ese destino: el egress del llamante se evalúa contra el ClusterIP y cae en `world`.
+- **`--type policy-verdict` no alcanza para este destino**, porque la pata redirigida a
+  `127.0.0.1:18035` no emite veredicto sobre la dirección del ClusterIP. Eso explica el "ni drop ni
+  veredicto" que reporté: no significaba que la política estuviera bien, significaba que estaba
+  mirando un flujo que no aparece ahí.
+- Lo que sí matchea es una **lane de dirección**. Forma **vigente desde el merge `c5df5f20`** (PR #461)
+  para DNS — mismo mecanismo, otro destino:
+
+```yaml
+    - toCIDRSet:
+        - cidr: 10.43.0.0/16      # rango de Services de k3s; para un caller puntual, el /32
+      toPorts:
+        - ports:
+            - port: "53"          # los puertos van entre comillas: `rg 'port: 53'` da vacío y miente
+              protocol: UDP
+            - port: "53"
+              protocol: TCP
+```
+
+Reglas de forma: `toCIDRSet` sobre la dirección, `toPorts` **siempre** pinneado (una lane sin puertos es
+un agujero), y la lane de identidad se deja **al lado**, no se reemplaza: si el destino es un Service con
+backend pod real, la post-DNAT es la que matchea y conviene tener las dos.
+
+Dos caveats al lado de la cita, porque los dos confunden:
+
+- **Los pod IP de `:2222`/`:9444` se mueven** (rotaron con el incidente del forge ese mismo día). La
+  clase L7 (`:80`/`:443` → sin backend) es estructural; la clase passthrough está atada a pods que ruedan.
+- **`18035` no es `13042`.** `18035` es el proxy del L7 LB; `13042` es el redirect TPROXY del hop a
+  backend (`ccnp-entity-ingress-gateway-envoy.yaml:12`). Son dos puertos distintos del mismo mecanismo.
+
+Orden correcto para diagnosticar esto: `cilium-dbg monitor --type drop` y `--type trace` filtrados por
+el **source port**, más `ip route get <dst>`. Regla que me costó tres intentos: **no autorizar política
+contra un flujo que no ves en un veredicto** — primero hay que encontrar dónde se ve.
+
+### Cómo se verifica que la lane entró (y cómo NO)
+
+El par que vale como evidencia es un guard en RED antes y GREEN después, sobre los mismos datos: el
+check fallaba con `exit=1` («lost the address lane») contra el `main` previo y pasó sin tocarlo cuando
+entró `c5df5f20`. Eso prueba que el merge aplicó lo que se creía aplicado; un «ya lo mergeé» no prueba
+nada, y ese día dos veces no coincidió con el estado real.
+
+Medición post-merge, read-only:
+
+- `cilium-dbg bpf policy get <endpoint de un workload>`: filas `cidr:10.43.0.0/16` en `53/TCP` y
+  `53/UDP`, la lane de identidad intacta, y **ninguna fila con puerto 9153** — la superficie quedó
+  acotada a `:53`.
+- `cilium-dbg bpf policy get <endpoint de CoreDNS>`: `cidr:10.43.0.1/32` en `443` y `6443`, más `host`
+  y `remote-node` intactas.
+- 30 s de `policy-verdict`: 1005 flujos DNS, **0 denies de `:53`** y **0 destinos en `10.43.x`** — la
+  lane entró **cargada y sin estrenar**, porque producción sigue traduciendo el ClusterIP antes del
+  chequeo.
+
+**El método que no sirve**: probar «esto sigue cerrado» con un `wget` desde un pod vivo. Da timeout sin
+veredicto y sin drop — la misma huella que me hizo perseguir un fantasma. La evidencia válida es el mapa
+del endpoint (`cilium-dbg bpf policy get`): la lista de lo *permitido*, no una inferencia por timeout.
+
+Atribución: mediciones y forma de la lane del lane `chore/k3d-dns-parity` — PR #461, **merge commit `c5df5f20`** (rama `81ff3049`),
+su TIL `docs/til/2026-11-13-clusterip-evaluated-as-world.md` y la tabla de las cuatro formas
+(`toEndpoints` / `toServices` / `toCIDRSet /16` / `/32`) en `odd/tasks/ccnp-dns-clusterip-lane.md` (L5).
+La corrección de `toServices` también es suya; este TIL la citaba mal.

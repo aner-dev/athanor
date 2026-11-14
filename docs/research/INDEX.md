@@ -30,6 +30,14 @@ Live trackers (ephemeral, retire with the worktrees): `odd/tasks/gateway-envoy-r
 Upstream: `cilium/cilium#49784` (ours, open), `#35559`/`#30510`/`#32592`
 (same-signature precedents).
 
+## Incident chain: pod→proxy L7 hand-off (2026-11-13 → 2026-11-15)
+
+| Doc | About |
+| --- | ------ |
+| `postmortem-2026-11-15-datapath-handoff.md` | Dos caídas de DNS cluster-wide y una del ingress causadas por enganchar proxies cuyo hand-off pod→L7 está roto; los tres valores de Cilium que no eran el fix; el lazo DNS→Flux→artefacto viejo; espacio de soluciones S1-S5 |
+| `cilium-issues-index.md` | Sección `Pending (NOT FILED)` actualizada: mecanismo medido (`transparent=null` + TPROXY contando), contrapruebas y los cuatro valores retirados |
+| `cilium-gateway-l7-upstream-issue.draft.md` | Draft parkeado (Cilium no procesa issues de IA); update 2026-11-15 con el mecanismo y la nota de alcance DNS |
+
 ## Other research
 
 | Doc | About |

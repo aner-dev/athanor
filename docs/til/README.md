@@ -151,3 +151,5 @@ One file per surprise. Small, dated, searchable. If it grows into a decision, it
 - 2026-11-14-ci-cache-cpu-recurrence.md
 - 2026-11-14-rag-readiness-topic-vs-token.md
 - 2026-11-15-dns-proxy-engage.md
+- 2026-11-15-cilium-config-needs-agent-restart.md
+- 2026-11-14-render-once-parity.md

@@ -292,6 +292,21 @@ description = "Delete instant bare-k3s cluster (agent-owned once its result is c
 run = "mise run k3d:instant down"
 
 # ------------------------------------------------------------------------------
+# Testing contract — the pre-PR conformance phase (odd/tasks/testing-harness.md S1)
+# Lane order: docs/conventions/verifier-registry.md § "Where the testing contract runs".
+# Lane-local gate only: never wired into a Forgejo workflow (CI has no cluster, no
+# kubeconfig — .forgejo/workflows/pr-gate.yaml:41).
+# ------------------------------------------------------------------------------
+
+[tasks."testing:contract"]
+description = "Run the pre-PR conformance checklist (fail-closed; INCOMPLETE, never PASS, without a declared cluster lane)"
+file = "mise/tasks/testing/contract"
+
+[tasks."testing:workload"]
+description = "Run the plan-side (application half) testing gate over odd/*/testing-plan.md (fail-closed; INCOMPLETE when the plan is absent)"
+file = "mise/tasks/testing/workload"
+
+# ------------------------------------------------------------------------------
 # Security & OpenBao Management
 # ------------------------------------------------------------------------------
 

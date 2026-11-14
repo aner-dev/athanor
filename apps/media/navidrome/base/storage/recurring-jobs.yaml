@@ -1,4 +1,10 @@
 # Navidrome protection (single 2Gi `longhorn-strict-local` /data volume).
+# CORRECTION 2026-11-13 (measured): the sentence below is WRONG. Longhorn does
+# not copy a PVC label (or annotation) onto the Volume, so these jobs have NO
+# members and this group protects nothing by itself. Every volume in the
+# cluster sits in `default`, which no job serves. Enrolment is the imperative
+# Volume label (docs/conventions/longhorn-recurring-jobs.md step 2), re-applied
+# after any reprovision. Census + repair: odd/tasks/longhorn-recurring-job-membership.md.
 #
 # Mold: apps/media/qui/base/storage/recurring-jobs.yaml + norms in
 # docs/conventions/longhorn-recurring-jobs.md (daily snapshot 0 3 * * * retain

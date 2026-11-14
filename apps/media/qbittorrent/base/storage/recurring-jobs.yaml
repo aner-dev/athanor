@@ -6,9 +6,16 @@
 # `default`; cluster defaultBackupStore s3://athanor-backups/longhorn needs no
 # per-job wiring).
 #
-# Group membership rides the PVC label (pvc-data.yaml carries
-# recurring-job-group.longhorn.io/qbittorrent=enabled and Longhorn copies it
-# onto the Volume). No post-merge label step.
+# Group membership does NOT ride the PVC label. Measured 2026-11-13: Longhorn
+# copies neither the PVC label nor a PVC annotation onto the Volume, so every
+# volume in this cluster carries only `recurring-job-group.longhorn.io/default`
+# and this group has no members at all. The media claim's volume was enrolled by
+# hand (step 2 of docs/conventions/longhorn-recurring-jobs.md:
+# `kubectl label volumes.longhorn.io <vol> -n longhorn-system
+# recurring-job-group.longhorn.io/qbittorrent=enabled`, applied 2026-11-13 to
+# pvc-81e01195-5265-499f-a9ec-ca7ef9e5a00f). Re-resolve the volume id after any
+# reprovision — a recreated claim is a NEW volume with no membership.
+# Fleet-wide repair: odd/tasks/longhorn-recurring-job-membership.md.
 #
 # WIRING NOTE: this file is NOT listed in base/storage/kustomization.yaml and
 # must never be pulled through base/ (base carries the `media` namespace

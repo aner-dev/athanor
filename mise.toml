@@ -134,6 +134,10 @@ run = "./scripts/check-upstream-49297.sh"
 [tasks."check:gateway-martians"]
 description = "Report Gateway L7 martian-drop state (trigger + in_martian_src delta; report-only)"
 run = "./scripts/check-gateway-martians.sh"
+
+[tasks."check:longhorn-health"]
+description = "Report Longhorn faulted/unschedulable volumes + disk headroom (report-only, never a gate)"
+run = "./scripts/check-longhorn-health.sh"
 [tasks."ci:fetch-route"]
 description = "Report CI fetch-route state: ClusterIP pin drift, daemon fetch failures, stalled registry scans (report-only, never a gate)"
 run = "./scripts/check-ci-fetch-route.sh"

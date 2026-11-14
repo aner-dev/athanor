@@ -86,13 +86,13 @@ is_uint() { case "$1" in ''|*[!0-9]*) return 1;; *) return 0;; esac; }
 
 ms_since() { echo $(( ($(date +%s%N) - $1) / 1000000 )); }
 
-log_call() { # $1=candidates $2=documents $3=results $4=latency_ms $5=exit $6=score_min $7=score_max $8=thin — nunca falla la llamada
+log_call() { # $1=candidates $2=documents $3=results $4=latency_ms $5=exit $6=score_min $7=score_max $8=thin $9=http_code — nunca falla la llamada
   local dir
   dir="$(dirname "$SMART_LOG")"
   mkdir -p "$dir" 2>/dev/null || return 0
-  printf '{"ts":"%s","provider":"openrouter","model":%s,"layer":"L3.5","query":%s,"candidates":%s,"documents":%s,"results":%s,"score_min":%s,"score_max":%s,"thin":%s,"latency_ms":%s,"exit":%s}\n' \
+  printf '{"ts":"%s","provider":"openrouter","model":%s,"layer":"L3.5","query":%s,"candidates":%s,"documents":%s,"results":%s,"score_min":%s,"score_max":%s,"thin":%s,"http_code":%s,"latency_ms":%s,"exit":%s}\n' \
     "$(date -u +%FT%TZ)" "$(jq -n --arg m "$RERANK_MODEL" '$m')" \
-    "$(jq -n --arg q "$QUERY" '$q')" "$1" "$2" "$3" "${6:-null}" "${7:-null}" "$8" "$4" "$5" >>"$SMART_LOG" 2>/dev/null || true
+    "$(jq -n --arg q "$QUERY" '$q')" "$1" "$2" "$3" "${6:-null}" "${7:-null}" "$8" "${9:-null}" "$4" "$5" >>"$SMART_LOG" 2>/dev/null || true
 }
 
 # --- guards (orden fijo, todos antes de red) ---------------------------------
@@ -188,7 +188,7 @@ build_documents() { # $1=candidates json; stdout: array JSON de strings (documen
 }
 
 rerank() { # $1=documents json; stdout: respuesta JSON; return 1 si transporte/shape falla
-  local docs="$1" payload resp f
+  local docs="$1" payload resp f code body rc
   payload="$(jq -c -n --arg m "$RERANK_MODEL" --arg q "$QUERY" --argjson d "$docs" --argjson n "$TOP" \
     '{model: $m, query: $q, documents: $d, top_n: $n}')"
   case "$RERANK_ENDPOINT" in
@@ -197,18 +197,27 @@ rerank() { # $1=documents json; stdout: respuesta JSON; return 1 si transporte/s
       [ -r "$f" ] || { echo "fetch-smart: fixture de RERANK_ENDPOINT ilegible: $f" >&2; return 1; }
       resp="$(jq -c '.' "$f" 2>/dev/null)" \
         || { echo "fetch-smart: fixture de RERANK_ENDPOINT no es JSON: $f" >&2; return 1; }
+      printf '%s' "$resp"
       ;;
     *)
-      resp="$(curl -fsS --max-time "$RERANK_TIMEOUT" -X POST \
+      resp="$(curl -sS --max-time "$RERANK_TIMEOUT" -X POST \
         -H "Authorization: Bearer $OPENROUTER_API_KEY" \
         -H 'Content-Type: application/json' \
-        -d "$payload" "$RERANK_ENDPOINT" 2>/dev/null)" \
-        || { echo "fetch-smart: rerank falló en $RERANK_ENDPOINT (model=$RERANK_MODEL)" >&2; return 1; }
+        -d "$payload" -w '\n%{http_code}' "$RERANK_ENDPOINT" 2>/dev/null)"
+      rc=$?
+      code="$(printf '%s' "${resp##*$'\n'}" | tr -cd '0-9')"
+      body="${resp%$'\n'*}"
+      case "$code" in ???) ;; *) code="000";; esac
+      printf '%s\n' "$code"
+      if [ "$rc" -ne 0 ] || [ "${code#2}" = "$code" ]; then
+        echo "fetch-smart: rerank falló en $RERANK_ENDPOINT (model=$RERANK_MODEL, http=$code)" >&2
+        return 1
+      fi
+      printf '%s' "$body" | jq -e . >/dev/null 2>&1 \
+        || { echo "fetch-smart: respuesta de rerank no es JSON" >&2; return 1; }
+      printf '%s\n%s' "$code" "$body"
       ;;
   esac
-  printf '%s' "$resp" | jq -e . >/dev/null 2>&1 \
-    || { echo "fetch-smart: respuesta de rerank no es JSON" >&2; return 1; }
-  printf '%s' "$resp"
 }
 
 # --- main --------------------------------------------------------------------
@@ -258,12 +267,20 @@ n_docs="$(printf '%s' "$docs" | jq 'length')"
 if [ "$n_docs" -lt "$RERANK_MIN_DOCS" ]; then
   out="$(jq -c -n --arg q "$QUERY" '{query: $q, results: [], thin: true}')"
   printf '%s\n' "$out"
-  log_call "$n_candidates" "$n_docs" 0 "$(ms_since "$T0")" 0 '' '' true
+  log_call "$n_candidates" "$n_docs" 0 "$(ms_since "$T0")" 0 '' '' true null
   exit 0
 fi
 
-if ! resp="$(rerank "$docs")"; then
-  log_call "$n_candidates" "$n_docs" 0 "$(ms_since "$T0")" 1 '' '' false
+if raw="$(rerank "$docs")"; then
+  case "$RERANK_ENDPOINT" in
+    file://*) code_json=null; resp="$raw" ;;
+    *) code="$(printf '%s' "$raw" | head -n 1)"; resp="$(printf '%s' "$raw" | tail -n +2)"
+       case "$code" in [0-9][0-9][0-9]) code_json="\"$code\"";; *) code_json=null;; esac ;;
+  esac
+else
+  code="$(printf '%s' "${raw:-}" | head -n 1 | tr -cd '0-9')"
+  case "$code" in ???) code_json="\"$code\"";; *) code_json=null;; esac
+  log_call "$n_candidates" "$n_docs" 0 "$(ms_since "$T0")" 1 '' '' false "$code_json"
   exit 1
 fi
 
@@ -283,4 +300,4 @@ printf '%s\n' "$out"
 # Extremos del top-N devuelto: el log debe explicar un score bajo sin re-correr la query.
 score_extremes="$(printf '%s' "$results" | jq -c 'if length == 0 then {min: null, max: null} else {min: (map(.score) | min), max: (map(.score) | max)} end')"
 log_call "$n_candidates" "$n_docs" "$(printf '%s' "$results" | jq 'length')" "$(ms_since "$T0")" 0 \
-  "$(printf '%s' "$score_extremes" | jq -c '.min')" "$(printf '%s' "$score_extremes" | jq -c '.max')" false
+  "$(printf '%s' "$score_extremes" | jq -c '.min')" "$(printf '%s' "$score_extremes" | jq -c '.max')" false "$code_json"

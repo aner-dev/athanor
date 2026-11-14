@@ -461,6 +461,25 @@ else
   bad "thin verdict logs one JSONL record with exit 0 + thin true (got: $(jq -c . "$FIX/thin.log" 2>/dev/null || echo missing))"
 fi
 
+# Transport failures log the HTTP status instead of a bare exit 1: unreachable
+# loopback pays "000", a real provider refusal would pay its 4xx/5xx.
+rm -f "$FIX/httpcode.log"
+capture env CANDIDATES_FILE="$FIX/candidates-10.json" \
+  RERANK_MODEL=mongodb/rerank-2.5-lite RERANK_BUDGET_USD=1 \
+  RERANK_ENDPOINT=http://127.0.0.1:1/rerank RERANK_TIMEOUT=2 \
+  OPENROUTER_API_KEY="$DUMMY_KEY" FETCH_SMART_LOG="$FIX/httpcode.log" \
+  bash "$SMART" "unreachable query"
+if [ "$CODE" -eq 1 ]; then
+  ok "unreachable rerank endpoint exits 1"
+else
+  bad "unreachable rerank endpoint exits 1 (got $CODE)"
+fi
+if [ -f "$FIX/httpcode.log" ] && jq -s -e 'length == 1 and (.[0] | .exit == 1 and .http_code == "000")' "$FIX/httpcode.log" >/dev/null 2>&1; then
+  ok "transport failure logs http_code 000 (conn refused, not bare exit 1)"
+else
+  bad "transport failure logs http_code 000 (got: $(jq -c . "$FIX/httpcode.log" 2>/dev/null || echo missing))"
+fi
+
 # Above the threshold the normal path is untouched: 10 documents still rerank and
 # the envelope carries the field with thin:false.
 rm -f "$FIX/normal10.log"
@@ -478,6 +497,16 @@ if [ -f "$FIX/normal10.log" ] && jq -s -e 'length == 1 and (.[0] | .exit == 0 an
   ok "10-document call logs thin false with its score extremes"
 else
   bad "10-document call logs thin false with its score extremes (got: $(jq -c . "$FIX/normal10.log" 2>/dev/null || echo missing))"
+fi
+if jq -s -e '(.[0] | .http_code == null)' "$FIX/normal10.log" >/dev/null 2>&1; then
+  ok "file:// fixture success logs http_code null (no HTTP happened)"
+else
+  bad "file:// fixture success logs http_code null"
+fi
+if jq -s -e '(.[0] | .http_code == null)' "$FIX/normal10.log" >/dev/null 2>&1; then
+  ok "file:// fixture success logs http_code null (no HTTP happened)"
+else
+  bad "file:// fixture success logs http_code null"
 fi
 
 # The threshold is configurable: RERANK_MIN_DOCS=2 makes the same 2-document corpus

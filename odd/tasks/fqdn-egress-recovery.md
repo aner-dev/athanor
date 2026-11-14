@@ -163,3 +163,28 @@ Remove the two `rules` blocks: delete the `rules:` key under each `toPorts` list
 item of `ccnp-global-dns-egress` (or `git revert` the commit if it is already
 merged). The redirect disappears with them and the cluster returns to today's
 behavior — degraded for `toFQDNs`, no outage anywhere else.
+
+## INCIDENT 2026-11-15: rules.dns engaged the proxy and took pod DNS down
+
+`#510` merged and applied: the two `:53` lanes went out with `rules.dns` and Flux
+applied them. Result within a minute: **pod DNS broke cluster-wide** —
+`getent hosts` returned rc=2 in `victoriametrics`, `kube-system` and `default` —
+while the host kept resolving. The FQDN proxy counted `received=0` throughout,
+so the redirect was installed and the queries were delivered nowhere: the same
+pod -> L7 proxy hand-off defect measured for the gateway VIP
+(`odd/tasks/pod-gateway-vip.md` L11-L12, Envoy listener without
+`IP_TRANSPARENT`). Before this change DNS worked precisely because it was
+*not* proxied.
+
+Mitigation: the CCNP was re-applied from the pre-`#510` revision (`059f83f5^`)
+on the live cluster; DNS recovered immediately (verified in two namespaces).
+This revert makes that durable in git.
+
+Consequence for the plan: **B cannot land before A.** Engaging a proxy whose
+hand-off is broken converts "toFQDNs silently deny" into "DNS dies". The order
+is therefore A (fix the hand-off) → then re-attempt B with the acceptance
+criteria starting at `received > 0`.
+
+What is kept from `#510`: the TIL, the acceptance-criteria ordering and the
+retro-correction of L5 — all still correct. What is withdrawn: the policy
+change, until the hand-off works.

@@ -61,6 +61,21 @@ securityContext-only delta wipes the image.
 - Every FAIL attaches `hubble observe --verdict DROPPED --since 5m`
   (see `attach_hubble`). The probe is the stimulus; hubble is the verdict.
 
+## Probe reliability
+
+Three rules, all earned by reading a silence as a measurement:
+
+1. **For evidence, never `kubectl run -i`.** Create the Pod from a manifest,
+   `kubectl wait --for=jsonpath='{.status.phase}'=Succeeded pod/<name>`, then
+   read `kubectl logs <name>` — `-i` intermittently returns nothing, and that
+   empty output reads as a result.
+2. **Verify the pod you are probing still exists and is the one you measured.**
+   A rescheduled pod's old name returns silence, which reads as an empty
+   result.
+3. **An empty read is never a negative measurement.** No output is not
+   "denied", not "no route", not "no verdict": re-measure before concluding
+   anything.
+
 ## Prohibitions
 
 - Never `--privileged`. Never `hostNetwork` except node-debug with explicit

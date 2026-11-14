@@ -34,6 +34,7 @@ Upstream: `cilium/cilium#49784` (ours, open), `#35559`/`#30510`/`#32592`
 
 | Doc | About |
 | --- | ----- |
+| [postmortem-2026-11-14-contingent-dns-grant](postmortem-2026-11-14-contingent-dns-grant.md) | DNS granted by identity only worked while the node translated the ClusterIP pre-policy; address lanes shipped (`c5df5f20`), no outage |
 | [alchemy-topology](alchemy-topology.md) | — |
 | [data-eng-narrative](data-eng-narrative.md) | — |
 | [linkedin-alternatives-roi-geo](linkedin-alternatives-roi-geo.md) | — |

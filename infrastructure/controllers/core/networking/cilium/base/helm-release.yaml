@@ -23,6 +23,31 @@ spec:
       retries: 3
 
   # --- Helm Values ---
+  # Socket LB must cover PODS, not only the host namespace: the Gateway VIPs
+  # are fronted by a loopback-bound Envoy backend (127.0.0.1:18035) that a pod
+  # cannot reach while translation stays in the host namespace - its SYN is
+  # rewritten to 127.0.0.1 inside its own netns and vanishes before any host
+  # interface or policy evaluation (pod-gateway-vip.md L6-L9).
+  #
+  # Neither chart value can express this: with `gatewayAPI.enabled: true` the
+  # cilium chart HARD-CODES `bpf-lb-sock-hostns-only: "true"` and drops
+  # `socketLB.hostNamespaceOnly`, and putting the key in `extraConfig` fails the
+  # release outright ("mapping key already defined") because the chart already
+  # emits it. So the override is a post-render kustomize patch on the rendered
+  # ConfigMap - the same mold as the forgejo HR (ADR-022).
+  postRenderers:
+    - kustomize:
+        patches:
+          - target:
+              kind: ConfigMap
+              name: cilium-config
+            patch: |
+              apiVersion: v1
+              kind: ConfigMap
+              metadata:
+                name: cilium-config
+              data:
+                bpf-lb-sock-hostns-only: "false"
   values:
     # --- Cluster name ---
     cluster:
@@ -242,16 +267,6 @@ spec:
         burst: 100
 
     extraConfig:
-      # Socket LB must cover PODS, not only the host namespace: the Gateway
-      # VIPs are fronted by a loopback-bound Envoy backend (127.0.0.1:18035)
-      # that a pod cannot reach when translation stays in the host namespace -
-      # its SYN is rewritten to 127.0.0.1 inside its own netns and vanishes.
-      # With `gatewayAPI.enabled: true` the chart HARD-CODES this key to "true"
-      # and silently ignores `socketLB.hostNamespaceOnly` (cilium 1.20
-      # templates/cilium-configmap.yaml), so the override has to live here:
-      # `extraConfig` is rendered last and wins. PR #469 shipped only the
-      # decorative key and changed nothing; the post-merge test caught it.
-      bpf-lb-sock-hostns-only: "false"
       api-rate-limit: "endpoint-create=rate-limit:4/s,rate-burst:15"
       bpf-fragments-map-max: "8192"
 

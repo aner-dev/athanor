@@ -14,7 +14,8 @@ metadata:
 
 Create, list, review, and merge Forgejo PRs with `gt pr`. Assumes
 `gt-core` (host/user selection, `forgejo` remote). All flags below
-verified against gt 0.2.0 via `gt pr <subcommand> --help`.
+verified against gt 1.2.0 (re-probed 2026-11-13) via
+`gt pr <subcommand> --help`.
 
 Reach Forgejo agent-first: **`mise run gt:agent -- <gt args>`** is the one
 canonical agent command. `scripts/gt-forgejo.sh` runs INSIDE `gt-agent` — it
@@ -170,4 +171,4 @@ for real PRs); the filled template file path; the signing check
 - `docs/conventions/forgejo-pr-body.md` — `--body-file` enforcement, blocked definition.
 - `docs/conventions/branch-worktree-naming.md` — `<type>/<slug>` vocabulary, worktree closure via `gt` PR.
 - `docs/guides/gt-agent-skills.md` — §5 two-layer access (agent shape vs human-shell wrapper).
-- `gt pr create --help`, `gt pr edit --help`, `gt pr merge --help`, `gt pr checkout --help`, `gt pr review --help` (canonical flag source, gt 0.2.0).
+- `gt pr create --help`, `gt pr edit --help`, `gt pr merge --help`, `gt pr checkout --help`, `gt pr review --help` (canonical flag source, gt 1.2.0).

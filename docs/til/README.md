@@ -86,7 +86,6 @@ One file per surprise. Small, dated, searchable. If it grows into a decision, it
 - 2026-11-04-gateway-envoy-bpf-host-routing.md
 - 2026-11-04-empty-telemetry-is-not-health.md
 - 2026-11-04-gateway-503-triage-tree.md
-- 2026-11-04-gateway-envoy-bpf-host-routing.md
 - 2026-11-04-reading-cilium-skb-marks.md
 - 2026-11-05-organic-security-before-standards.md
 - 2026-11-05-an-ack-is-a-decision-not-a-control.md
@@ -142,3 +141,8 @@ One file per surprise. Small, dated, searchable. If it grows into a decision, it
 - 2026-11-13-longhorn-insufficient-storage-is-a-frozen-reservation.md
 - 2026-11-14-adr-number-collision.md
 - 2026-11-14-forgejo-ci-measurement-traps.md
+- 2026-11-13-gt-run-list-404-is-not-the-repo.md
+- 2026-11-13-longhorn-qbittorrent-data-faulted.md
+- 2026-11-13-opencode-400-vs-ctx-bar.md
+- 2026-11-13-tofu-state-vs-stateless-put.md
+- 2026-11-14-host-dns-deadlock-recall.md

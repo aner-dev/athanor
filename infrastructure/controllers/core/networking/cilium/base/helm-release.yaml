@@ -193,6 +193,18 @@ spec:
       lbExternalClusterIP: true
       masquerade: true # Tells Cilium HOW to masquerade (using native eBPF)
       hostLegacyRouting: false # Bypasses netfilter/iptables host stack for raw eBPF speed
+
+    # Socket-level load-balancing must cover PODS too, not just the host
+    # namespace. The Gateway VIPs are fronted by a loopback-bound Envoy
+    # backend (`cilium-dbg service list`: 192.168.100.241:443 => 127.0.0.1:18035),
+    # which a pod cannot reach when translation happens only for the host
+    # namespace: the pod's SYN is rewritten to 127.0.0.1 inside its OWN netns
+    # and disappears before any host interface or policy evaluation.
+    # Measured 2026-11-13 (odd/tasks/pod-gateway-vip.md): pod -> VIP times out
+    # with zero packets on eth0/lo and zero Envoy upstream counters, while
+    # host -> VIP answers in 11ms; pod -> ClusterIP works (BPF LB path).
+    socketLB:
+      hostNamespaceOnly: false
       tproxy: true # Optimizes L7 proxy rules via native eBPF routing
       monitorAggregation: "none"
       monitorInterval: "2s"

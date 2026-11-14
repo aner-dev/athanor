@@ -54,20 +54,19 @@ Human interactive shell is **zsh**: any command handed to the user must be zsh-s
 - **Disposable validation loop:** Kubernetes pre-merge validation runs through the `k3d-local-dev` house skill (`.agents/skills/k3d-local-dev/SKILL.md`): create K3D cluster → bootstrap Flux from a test branch → apply → validate Cilium CNPs (`cilium-dbg preflight validate-cnp`, `cilium connectivity test`) → SOPS decrypt (`sops-age`) → destroy. Never run cluster lifecycles outside this loop without human authorization.
 - **Cilium datapath debug:** read-only live-node diagnosis of Gateway/Envoy datapath failures via `.agents/skills/cilium-datapath-debug/SKILL.md` (symptom fingerprints + 8-rung evidence ladder; an empty `monitor --type drop` is not health). Diagnosis only — CNP authoring stays in `design-cilium-policy`, pre-merge validation in `k3d-local-dev`.
 - **Live cluster is post-merge single-writer only.** One writer at a time by convention (no lockfile until an incident proves need); pre-merge live access from a second worktree is a misroute — reroute to a lane (`k3d-local-dev` lane routing; taxonomy and gates per lane: `docs/conventions/implementation-lanes.md`). Privileged host commands (`rc-service`/`systemctl start`) stay human-executed. Exception mold (precedent 2026-11-06 sysctl A/B): narrow `doas` lines naming command + exact args, only for the named experiment, revoked when it closes — never a blanket `permit`.
-- **Worktrees: the human's are human-only; throwaway ones are not.** Never run `wt merge` or
-  `wt remove`, never check out a different branch inside the worktree you were given, and never
-  work in the principal checkout. Two narrow exceptions, and only these: (a) a **detached
+- **Worktrees: the human's are human-only; throwaway ones are not.** Never check out a different branch inside the worktree you were given, and never
+  work in the principal checkout. `wt merge`/`wt remove`/marker clear/branch delete and `gt pr merge` are agent steps once the human gave the voice/chat token (`mergeá`/`apruebo` for merge, `limpia` for retire) — the UI is never the path (see `docs/conventions/worktree-workflow.md` steps 8-9-11). Two narrow exceptions, and only these: (a) a **detached
   throwaway worktree under `mktemp -d`** for a read-only dry-run — it creates no branch and touches
   no provided worktree, and it must be removed afterwards; (b) the agent **may** create the feature
   worktree with `wt switch -c <branch> --base <ref>` once the human has authorized the session —
   the agent proposes the convention-checked name (`branch-worktree-naming.md`); the human names
   branch+base only as an override. Creating the lane is **plumbing the agent
   executes** — the human authorizes the session, never each command — and so are
-  the push and `pr create` that follow (remotes bullet below). Cleanup is part
+  the push, `pr create`, `pr merge`, `wt remove`, marker clear and branch delete that follow once the human gave the token (remotes bullet below). Cleanup is part
   of it: a dry-run left with an unmerged index makes `git worktree remove`
   refuse, so clear the index with `git read-tree --reset -u HEAD` (plumbing, not
   `git reset --hard`) and never reach for `--force`. Follow-on slices stack parent-first (`wt switch --create <type>/<slug> --base=@` + `git rebase --onto main <old-parent> <child>`; parent merges to `main` before the child) — never nest a worktree inside another (hard rule, `branch-worktree-naming.md`).
-- **Markers:** if you set a branch marker/vars, clear it when the work finishes (`wt config state marker clear --branch <branch>`); never leave markers on branches you no longer own. Retire-time clears stay human (`worktree-workflow.md` step 12).
+- **Markers:** if you set a branch marker/vars, clear it when the work finishes (`wt config state marker clear --branch <branch>`); never leave markers on branches you no longer own. Retire-time clears are agent steps under the `limpia` token (`worktree-workflow.md` step 11).
 - **Prove a slice before you cut it.** Dry-run the slice's cherry-picks against the **tip of
   `forgejo/main`** first. That is how a wrong slice order surfaces — a commit that edits a file only
   a later slice adds — for seconds instead of a failed cut, and it is the cheapest place to notice
@@ -97,7 +96,7 @@ Human interactive shell is **zsh**: any command handed to the user must be zsh-s
 - **Worktree closure: fresh session, PR before merge.** When a worktree reports ready, open a NEW session (never reuse the ODD execution session) for the review: PR readiness, gaps, plan compliance. Merge from a `gt` PR, not with local `wt merge`.
 - **Git integration gate:** no-upstream/private → rebase allowed; pushed/shared/`main` → merge only, never rewrite. See `docs/conventions/update-strategy.md` rule 4.
 - Before ANY branch rebase, merge, or force-push, declare "private" or "shared", show `git rev-parse @{u}` output as evidence, and cite the rule. No evidence → no operation.
-- **Remotes: forgejo is canonical.** Push branches and open `gt` PRs against `forgejo` only. `github`, `github-backup`, and `origin` (codeberg) are mirrors/backups — never push feature work to them, never open PRs against them. Destination ambiguity is resolved by this line: do not ask which remote, ask only for push authorization. That authorization covers the whole step: `git push forgejo <branch>` and `mise run gt:agent -- pr create -R forgejo_admin/athanor` are plumbing the agent executes under the authorized session; **merging stays the human's**, ordered after a fresh-session review. PR titles carry the visible branch suffix `[<type>/<slug>]` (Forgejo list hides source branch, #5009/#6522); norm in `docs/conventions/pr-standard.md`.
+- **Remotes: forgejo is canonical.** Push branches and open `gt` PRs against `forgejo` only. `github`, `github-backup`, and `origin` (codeberg) are mirrors/backups — never push feature work to them, never open PRs against them. Destination ambiguity is resolved by this line: do not ask which remote, ask only for push authorization. That authorization covers the whole step: `git push forgejo <branch>` and `mise run gt:agent -- pr create -R forgejo_admin/athanor` are plumbing the agent executes under the authorized session once the human gave the voice/chat token (`mergeá`/`apruebo` for merge, `limpia` for retire); the human never clicks UI. Merging stays ordered after a fresh-session review. PR titles carry the visible branch suffix `[<type>/<slug>]` (Forgejo list hides source branch, #5009/#6522); norm in `docs/conventions/pr-standard.md`.
 
 
 ## References

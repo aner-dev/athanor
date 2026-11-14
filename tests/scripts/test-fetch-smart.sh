@@ -321,5 +321,27 @@ if [ "$CODE" -eq 0 ] && grep -qF "usage:" <<<"$ERR"; then ok "--help exits 0 wit
 capture env -u OPENROUTER_API_KEY bash "$SMART"
 if [ "$CODE" -eq 2 ]; then ok "missing query exits 2"; else bad "missing query exits 2 (got $CODE)"; fi
 
+capture env -u OPENROUTER_API_KEY bash "$SMART" "a" "b"
+if [ "$CODE" -eq 2 ] && grep -qF "usage:" <<<"$ERR"; then
+  ok "duplicate positional query exits 2 with usage"
+else
+  bad "duplicate positional query exits 2 with usage (exit $CODE)"
+fi
+
+rm -f "$FIX/smart.log"
+capture env CANDIDATES_FILE="$FIX/candidates.json" RERANK_ENDPOINT="file://$FIX/rerank.json" \
+  OPENROUTER_API_KEY="$DUMMY_KEY" FETCH_SMART_LOG="$FIX/smart.log" \
+  bash "$SMART" search "test query" --top 2
+if [ "$CODE" -eq 0 ] && ! grep -qF "usage:" <<<"$ERR"; then
+  ok "leading 'search' subcommand accepted without usage noise"
+else
+  bad "leading 'search' subcommand accepted without usage noise (exit $CODE)"
+fi
+if jq -e '.query == "test query"' >/dev/null 2>&1 <<<"$OUT"; then
+  ok "leading 'search' keeps the real query"
+else
+  bad "leading 'search' keeps the real query"
+fi
+
 echo "RESULT: $FAIL failed, $PASS passed"
 [ "$FAIL" -eq 0 ]

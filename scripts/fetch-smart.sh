@@ -199,7 +199,9 @@ while [ $# -gt 0 ]; do
     --dry-run) DRY_RUN=1; shift ;;
     --top) [ $# -ge 2 ] || { usage; exit 2; }; TOP="$2"; shift 2 ;;
     -*) usage; exit 2 ;;
-    *) [ -z "$QUERY" ] || usage; QUERY="$1"; shift ;;
+    *) if [ "$1" = search ] && [ -z "$QUERY" ]; then shift
+       elif [ -z "$QUERY" ]; then QUERY="$1"; shift
+       else usage; exit 2; fi ;;
   esac
 done
 

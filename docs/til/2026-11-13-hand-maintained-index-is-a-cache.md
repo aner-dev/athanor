@@ -38,13 +38,17 @@ o sea que el índice no estaba incompleto, estaba **mintiendo por omisión** sob
 
 ## Cómo se arregla y cómo se detecta
 
-Detección, una línea (y sirve para cualquier índice de un directorio):
+Detección: `scripts/check-til-index.sh`. Compara el índice contra el directorio y cubre **tres** clases
+de deriva, no una:
 
-```
-# el índice vs el directorio
-comm -23 <(ls docs/til/*.md | xargs -n1 basename | grep -v README.md | sort) \
-         <(grep -oP '^- \K\S+\.md$' docs/til/README.md | sort)
-```
+- notas en disco sin bullet (la que me costó 21 entradas);
+- bullets que apuntan a archivos inexistentes;
+- notas listadas dos veces.
+
+El `comm -23` de una línea que publiqué primero **sólo ve la primera clase**: con un duplicado en el
+índice no reporta nada y con un bullet huérfano lo reporta como si la nota faltara. Lo escribí acá, un
+worker lo midió y lo dejó en el script; la regla que queda es que el detector sea código ejecutable, no
+un one-liner copiado en un documento.
 
 Arreglo: indexar lo que falta, y después cambiar el hábito, no la herramienta: **la línea del índice se
 agrega en el mismo commit que la nota**. Si se deja «para después», el después es un incidente, y el

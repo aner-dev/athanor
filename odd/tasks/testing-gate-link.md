@@ -15,7 +15,7 @@ Branch `fix/testing-gate-link` from `forgejo/main` `4550ec6f`. Delivery: `single
 - T1 [x] S1,S2,S3 — doc ODD commit #1. Evidence: este archivo.
 - T2 [x] S1 — `AGENTS.md` linea orden testing→review. Evidence: AGENTS.md:96 testing-first pair quote.
 - T3 [x] S2 — template columna `Fetch (F#)` + runner check + fixtures RED/GREEN. Evidence: filled+F1 PASS, no-Fetch-col VIOLATION, F9-dangling VIOLATION §4.3 (/tmp fixtures).
-- T4 [ ] S2,S3 — standard §4.3/§9 + verificacion runners + commit + push. Evidence: standard §9 nueva fila fetch-link yes.
+- T4 [x] S2,S3 — standard §4.3/§9 + verificacion runners + commit + push. Evidence: standard §9 nueva fila fetch-link yes.
 
 ## Log
 

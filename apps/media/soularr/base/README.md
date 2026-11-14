@@ -139,16 +139,16 @@ constraints, three of which are already written into this envelope:
    `path does not exist`.
 3. **Same `568:568` + `fsGroup` identity**, because the files are written by slskd
    with `umask 002` (`apps/media/slskd/base/helm-release.yaml:109-110`).
-4. **One addition this slice still cannot make**: `LIDARR_API_KEY`. The egress
-   lane `soularr → lidarr:8686` is now open (`networking/cnp.yaml`, 2026-11-14,
-   when Lidarr actually landed — measured first as a *timeout*, because policy
-   DENY reads like one); Lidarr's own CNP already allows the family on 8686, so
-   that half is closed. The key is not: `apps/media/lidarr/` carries no
-   `security/` and `media/lidarr-secrets` does not exist, so there is nothing to
-   project — a `secretKeyRef` against a missing Secret would turn this pod's
-   honest timeout into a `CreateContainerConfigError`. Follow prowlarr's
-   precedent: a `k8s/media/lidarr` payload with `api_key` (app-minted on first
-   boot, generator `preserve`) plus the `secretKeyRef` here, in one diff.
+4. **Both additions are now in place** (2026-11-14): the egress lane
+   `soularr → lidarr:8686` (`networking/cnp.yaml`, when Lidarr actually landed —
+   it measured first as a *timeout*, because policy DENY reads like one), and
+   `LIDARR_API_KEY` projected from `lidarr-secrets` in the **init container**.
+   That placement is deliberate: a missing Secret is a
+   `CreateContainerConfigError` before anything runs, where the main container
+   would have rendered an empty key and logged it in a line that reads like
+   success. The key comes from the `k8s/media/lidarr` record and never from
+   Lidarr's `/config/config.xml` — that file is MATERIAL, and reading it is how
+   a split-brain key starts.
 
 ## Exposure: none, by decision
 

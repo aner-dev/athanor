@@ -1,0 +1,27 @@
+# ci-cache — PERF ISSUE CPU saturada por CI sin cache real
+
+Objective: bajar CPU host (load 24 en 12 cores, swap llena) eliminando renders/scans repetidos y documentando thoroughly. Branch: `fix/ci-cache` from `forgejo/main`. Delivery: `delivery_strategy=single-pr` (usuario eligió 1 PR grande, pocos slices; aumenta carga de review, se mitiga con commits por work-unit). TDD off para YAML (sin runner local; precedente ci-perf-cache.md S12); checks: yq + kustomize build + check-base-integrity.
+Parent track: odd/tasks/ci-cache-waste.md (merged PR #338, T1-T3 done; este es follow-up por recurrencia).
+
+## Specs
+
+- S1: "porque la CPU esta tan cargada en todos los threads y ralentizando mi PC? durante semanas forgejo runner CI estuvieron corriendo sin ralentizar nada ni mostrar spikes en PC. asi que, investiga eso y demas procesos activos, yo use recien 'btm' (bottom). quiza no estmaos aprovechando el cache en CI? etc"
+- S2: "que raro, hice un worktree de 'fix/ci-cache', se supone que deberiamos estar aprovehcando el cache de forgejo optimaimetne. hace otro explore y analisis thorough, creo que necestiamos un fix/ worktree para mejorar esta PERF ISSUE!"
+- S3: "si, pero preferiria que sean pocos slices y los menos PRs posibles, un fix grande de CI ejecutado de punta a putna, autorizado. Pero asegurate de crear docs/til y doceumtnar thoroughly esto!"
+- S4 (alcance autorizado): un solo PR grande contra `forgejo/main`, con commits por work-unit; TIL thorough obligatorio; no expandir a k3d-local-dev ni a gates L1-L4 fuera de CPU/cache.
+- S5 (evidencia ya verificada, no nuevo requisito): `pr-gate.yaml` 13 jobs, `capacity: 3`, cero `actions/cache`, `mise install --locked` por job, `/tmp` efímero, triple `kustomize build` (~190 overlays x2-3 renders), `tar/cp -r` solo en tests, digest drift README vs helm-release, swap 4.1G llena. Explorer `gentle-ai-explore` 2026-11-14.
+
+## Tasks
+
+- [ ] T1 (S3, route: direct-inline): crear worktree `fix/ci-cache` off `forgejo/main`, escribir este doc, commit como commit #1.
+- [ ] T2 (S1-S2, S5, route: direct-inline): re-verificar en worktree nuevo (podman ps, pr-gate jobs, runner capacity, digest, scripts pesados) y anotar evidencia.
+- [ ] T3 (S1-S3, route: direct-inline, single slice): fix grande CI — coalescer renders, bajar presión CPU (capacity/concurrency), alinear digest, instrumentar Setup con `time -p`, path-gates faltantes; sin `actions/cache` vendoring (fuera de slice, follow-up).
+- [ ] T4 (S3, route: direct-inline): TIL thorough `docs/til/2026-11-14-*.md` (context/surprise/next-time) + actualizar índice si aplica.
+- [ ] T5 (S4, route: direct-inline): `check-base-integrity.sh --base forgejo/main --all` + `check-adr.sh` si toca adr + push + PR único forgejo (merge queda humano).
+
+## Log
+
+- L1 (2026-11-14, request verbatim): "porque la CPU esta tan cargada en todos los threads y ralentizando mi PC? durante semanas forgejo runner CI estuvieron corriendo sin ralentizar nada ni mostrar spikes en PC. asi que, investiga eso y demas procesos activos, yo use recien 'btm' (bottom). quiza no estmaos aprovechando el cache en CI? etc"
+- L2 (2026-11-14, request verbatim): "que raro, hice un worktree de 'fix/ci-cache', se supone que deberiamos estar aprovehcando el cache de forgejo optimaimetne. hace otro explore y analisis thorough, creo que necestiamos un fix/ worktree para mejorar esta PERF ISSUE!"
+- L3 (2026-11-14, request verbatim): "si, pero preferiria que sean pocos slices y los menos PRs posibles, un fix grande de CI ejecutado de punta a putna, autorizado. Pero asegurate de crear docs/til y doceumtnar thoroughly esto!"
+- L4 (2026-11-14, plan): previo `perf/ci-cache-waste` merged (#338) — TIL 2026-11-09 + Setup-after-path-gate; recurrencia con load 24/12, swap llena, triple render. Nuevo branch `fix/ci-cache` (usuario autorizó nombre; `perf/` sería semánticamente mejor pero se honra override). Doc nuevo `odd/tasks/ci-cache.md` con Parent track, single-pr elegido por usuario.

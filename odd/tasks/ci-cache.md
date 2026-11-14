@@ -13,7 +13,7 @@ Parent track: odd/tasks/ci-cache-waste.md (merged PR #338, T1-T3 done; este es f
 
 ## Tasks
 
-- [ ] T1 (S3, route: direct-inline): crear worktree `fix/ci-cache` off `forgejo/main`, escribir este doc, commit como commit #1.
+- [x] T1 (S3, route: direct-inline): crear worktree `fix/ci-cache` off `forgejo/main`, escribir este doc, commit como commit #1. Commit: `1fcc3005`.
 - [ ] T2 (S1-S2, S5, route: direct-inline): re-verificar en worktree nuevo (podman ps, pr-gate jobs, runner capacity, digest, scripts pesados) y anotar evidencia.
 - [ ] T3 (S1-S3, route: direct-inline, single slice): fix grande CI — coalescer renders, bajar presión CPU (capacity/concurrency), alinear digest, instrumentar Setup con `time -p`, path-gates faltantes; sin `actions/cache` vendoring (fuera de slice, follow-up).
 - [ ] T4 (S3, route: direct-inline): TIL thorough `docs/til/2026-11-14-*.md` (context/surprise/next-time) + actualizar índice si aplica.

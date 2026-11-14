@@ -1,6 +1,6 @@
 # Agentic merge harness — human approves by voice, agent merges by CLI
 
-Status: Active
+Status: Closed
 Lane: ../homelab.feat-agentic-merge-harness
 Branch: feat/agentic-merge-harness
 Base: forgejo/main (9ceff413)
@@ -24,6 +24,7 @@ Base: forgejo/main (9ceff413)
 | T4 | S5,S6 | inline (push + PR piloto de este slice, `check-base-integrity --all`, sin auto-merge armado en este PR) | done — PR #480, `check-base-integrity --all` PASS, firma G+G |
 | T5 | S5 | inline (alinear `worktree-lifecycle/SKILL.md` a doctrina agentic + nota superseded en `branch-worktree-naming.md` + portabilizar `Lane:`) | done — ver Evidence |
 | T6 | S5 | inline (review fresco PR #480: alinear `AGENTS.md` Worktrees/Markers/Remotes a token + CLI, sin UI) | done — ver Evidence T6 |
+| T7 | S4 | inline (flip Post-merge pending→done con evidencia observada + Status Closed + retiro del lane muerto) | done — ver Evidence |
 
 ## Log
 
@@ -35,6 +36,7 @@ Base: forgejo/main (9ceff413)
 - **L6** (reviewer, verbatim): "Spec: odd/tasks/agentic-merge-harness.md, T5 (nuevo), S5. Leé hasta ## Log. Alineá .agents/skills/worktree-lifecycle/SKILL.md a la doctrina agentic: Invariants + Decision Gates + Bindings 8-9 pasan a 'el humano da el token mergeá/apruebo/limpia por voz/chat, el agente ejecuta gt pr merge / wt remove / marker clear / push --delete por CLI, UI nunca es vía'. Sacá la prohibición de merge/retiro al agente. Aclarás en branch-worktree-naming.md que el párrafo de auto-merge quedó superseded por approval-token, no lo borres. Portabilizás Lane: en odd/tasks a relativo/wt list, nada de /home/... absoluto. Extendés el feature doc con T5 + L6 verbatim de este pedido. Sin secretos, sin workflows, Risk: por tarea. Devolvé qué S# cubriste y diff --stat."
 - **L7** (user, verbatim): "hace esos cambios menores vos, pusheá y cuando CI verde mergeo"
 - **L8** (agent 2026-11-14): review fresco PR #480 — tabla File|Change sin fila de `.agents/skills/worktree-lifecycle/SKILL.md`; evidencia `head 2 ahead` desactualizada (son 4 commits); `AGENTS.md` Worktrees/Markers/Remotes aún prohibía `wt merge/remove` y merge humano vs doctrina S5. T6 lo alinea sin tocar workflows/manifiestos/secretos.
+- **L9** (user, verbatim): "hace 1 y 2 vos, tengo otra idea que necesito comunicarte, pero necesito que ejecutes todo lo pending que queda"
 
 ## Evidence
 
@@ -43,15 +45,16 @@ Base: forgejo/main (9ceff413)
 - T2: `branch-worktree-naming.md` (Worktree rules + Naming authority: merge/retire/marker-clear/branch-delete son del agente bajo la sesión; el humano aporta el token `mergeá`/`apruebo`/`limpia`); `worktree-workflow.md` (pasos 8-9-11-12: `gt pr merge` por CLI, sync ff-only como agente, retire completo con `limpia`); `pr-standard.md` (bullet Merge execution agentic).
 - T3: `worktree-workflow.md` paso 10 (`mem_session_summary` + resumen didáctico + token `limpia`).
 - T6: `AGENTS.md` (Worktrees: prohibición reducida a checkout ajeno + principal, merge/retiro/branch-delete al agente bajo token; Markers: retire-time clears al agente bajo `limpia` step 11; Remotes: push/pr create/pr merge/remove/marker clear/branch delete plumbing bajo token, nunca UI); base `forgejo/main 9ceff413`, ancestry OK, 4 ahead.
+- T7: `git ls-remote` sin ref (branch remota borrada por auto-delete); 6/6 commits `G` en `forgejo/main`; spot-check doctrina en `main` (5 archivos con marcadores approval-token); merge `--no-ff` bajo branch protection = GATE L2/L3 verdes; lane `feat/agentic-merge-harness` retirado (`wt remove`, marker clear, `wt list` limpio) con `limpia` de esta sesión; `mem_save` Engram id 1746.
 
 ## Risk
 
 - **T1 — Risk: none.** Solo lecturas + este documento. Ningún workflow, manifiesto o secreto tocado.
 - **T2/T3 — Risk: none.** Prosa en dos conventions + un bullet en `pr-standard.md`. No cambia settings, workflows, manifiestos ni secretos; el comportamiento de merge en sí no cambia hasta que un PR futuro lo ejecute (este PR #480 NO tiene auto-merge armado).
 - **T4 — Risk: none.** Push + PR piloto con `check-base-integrity --all` PASS, commits firmados GPG + `Signed-off-by`, sin secretos. Auto-merge deliberadamente NO armado en este PR: espera tu token.
-- **T6 — Risk: none.** Prosa en `AGENTS.md` + campos del feature doc. No cambia settings, workflows, manifiestos ni secretos; ningún comportamiento de merge cambia hasta que un PR futuro lo ejecute bajo token.
+- **T7 — Risk: none.** Un campo de estado + una fila + una entrada de Log + un bullet de evidencia en el feature doc. Sin secretos, sin workflows, sin manifiestos; la branch vieja ya está mergeada y borrada, nada que romper.
 
-## Post-merge (pending — PR #480)
+## Post-merge (done 2026-11-14)
 
-- Verificar: PR #480 mergeado a `main`, `forgejo/main` avanzó, `wt list` sin el lane tras tu `limpia`.
-- Cierre de conocimiento: `mem_session_summary` + resumen didáctico al quedarte sin follow-ups.
+- PR #480 mergeado a `main` (`1e5847da`, `--no-ff`); `forgejo/main` avanzó con 6 commits firmados G (T1–T6); branch remota borrada (`ls-remote` vacío); spot-check de doctrina en `main` (5 archivos con marcadores approval-token); merge bajo branch protection = GATE L2/L3 verdes.
+- Cierre de conocimiento: `mem_save` Engram id 1746 + resumen didáctico entregado; flip a done en micro-lane `docs/postmerge-480-close` (T7); lane muerto retirado con `limpia` de esta sesión (`wt list` limpio).

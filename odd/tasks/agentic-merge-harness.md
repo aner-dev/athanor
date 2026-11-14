@@ -21,7 +21,7 @@ Base: forgejo/main (9ceff413)
 | T1 | S2,S3 | inline (inventario human steps con evidencia file:line) | done — ver Log L4 |
 | T2 | S1,S5 | inline (reescribir `branch-worktree-naming.md` closure + `worktree-workflow.md` checklist + `pr-standard.md`: approval token + CLI execution) | done — ver Evidence |
 | T3 | S4 | inline (documentar close-out `mem_session_summary` + resumen didáctico + `limpia` como autorización scopada por lane) | done — `worktree-workflow.md` paso 10 |
-| T4 | S5,S6 | inline (push + PR piloto de este slice, `check-base-integrity --all`, sin auto-merge armado en este PR) | in_progress |
+| T4 | S5,S6 | inline (push + PR piloto de este slice, `check-base-integrity --all`, sin auto-merge armado en este PR) | done — PR #480, `check-base-integrity --all` PASS, firma G+G |
 
 ## Log
 
@@ -41,3 +41,10 @@ Base: forgejo/main (9ceff413)
 ## Risk
 
 - **T1 — Risk: none.** Solo lecturas + este documento. Ningún workflow, manifiesto o secreto tocado.
+- **T2/T3 — Risk: none.** Prosa en dos conventions + un bullet en `pr-standard.md`. No cambia settings, workflows, manifiestos ni secretos; el comportamiento de merge en sí no cambia hasta que un PR futuro lo ejecute (este PR #480 NO tiene auto-merge armado).
+- **T4 — Risk: none.** Push + PR piloto con `check-base-integrity --all` PASS, commits firmados GPG + `Signed-off-by`, sin secretos. Auto-merge deliberadamente NO armado en este PR: espera tu token.
+
+## Post-merge (pending — PR #480)
+
+- Verificar: PR #480 mergeado a `main`, `forgejo/main` avanzó, `wt list` sin el lane tras tu `limpia`.
+- Cierre de conocimiento: `mem_session_summary` + resumen didáctico al quedarte sin follow-ups.

@@ -144,6 +144,19 @@ production policy state, and the live node's own sysctl writers — that is the
 post-merge moment. And it replaces none of the layers above: a green datapath
 lane with a red schema gate is still red.
 
+## Pre-PR testing contract (lane-local, never in CI)
+
+Two lane-local pre-PR gates enforce `odd/tasks/testing-harness.md` S1 before
+`pr create`. They are `behavioral`/`static` verifiers with lane-local status:
+proven in worktree/k3d, never wired into `.forgejo/workflows/pr-gate.yaml`
+(which is offline by charter), per `docs/conventions/verifier-registry.md`
+rule 3 (exempt class) and rule 5 (this section is the rule-5 record).
+
+| Gate | Verifier | Status |
+|---|---|---|
+| Envelope half (`conformance`, S1/S2/S3) | `scripts/check-testing-contract.sh` via `mise run testing:contract` — fixed seven-probe `k8s-envelope` checklist, fail-closed (`0 PASS \| 1 FAIL \| 2 INCOMPLETE \| 3 usage`); `CONFORMANCE_CLUSTER` declared by the lane, never discovered | lane-proven (worktree `INCOMPLETE 2 PASS/5 SKIP`, k3d is the only pre-merge `PASS` lane) |
+| Plan half (`workload-conformance`, S4/S5) | `scripts/check-workload-plan.sh` via `mise run testing:workload` — `odd/<feat>/testing-plan.md` presence + filled shape (full phase, fetch/census/assertions/verdict complete, §6 fail-closed) | lane-proven (27-fixture RED/GREEN + `FILLED` shape) |
+
 ## Storage Smoke Testing (Longhorn)
 
 ### The Objective

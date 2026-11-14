@@ -367,10 +367,22 @@ check_segment() {
   else
     parse_table "$fl" "${tag}fetch log"
     if [ -n "$HDR_LINE" ]; then
-      local layer_col i lreason
+      local layer_col src_col fetched_col decided_col i lreason
       layer_col="$(col_index "$HDR_LINE" '^layer')" || layer_col=""
+      src_col="$(col_index "$HDR_LINE" '^source')" || src_col=""
+      fetched_col="$(col_index "$HDR_LINE" '^fetched')" || fetched_col=""
+      decided_col="$(col_index "$HDR_LINE" 'what it decided')" || decided_col=""
       if [ -z "$layer_col" ]; then
         ERRS+=("${tag}fetch log: table header has no 'Layer' column (standard §3)")
+      fi
+      if [ -z "$src_col" ]; then
+        ERRS+=("${tag}fetch log: table header has no 'Source' column (standard §3)")
+      fi
+      if [ -z "$fetched_col" ]; then
+        ERRS+=("${tag}fetch log: table header has no 'Fetched' column (standard §3)")
+      fi
+      if [ -z "$decided_col" ]; then
+        ERRS+=("${tag}fetch log: table header has no 'What it decided' column (standard §3)")
       fi
       if [ "${#ROWS[@]}" -eq 0 ]; then
         ERRS+=("${tag}fetch log: no row — every assertion must cite a source (§4.3)")
@@ -404,6 +416,9 @@ check_segment() {
       e_col="$(col_index "$HDR_LINE" '^evidence')" || e_col=""
       if [ -z "$s_col" ] || [ -z "$p_col" ]; then
         ERRS+=("${tag}census: table header needs 'Surface' and 'Present' columns (§4.2)")
+      fi
+      if [ -z "$e_col" ]; then
+        ERRS+=("${tag}census: table header needs 'Evidence' column (§4.2 — cite the source that decided it)")
       fi
       if [ "${#ROWS[@]}" -eq 0 ]; then
         ERRS+=("${tag}census: no row — §6 is only auditable against a full census (§4.2)")
@@ -563,6 +578,18 @@ check_segment() {
     fi
     if ! printf '%s\n' "$ve" | grep -qiE '^[[:space:]]*\|[[:space:]]*`?\**[Pp]re-PR phase'; then
       ERRS+=("${tag}verdict: no 'Pre-PR phase' row — the phase verdict is the pair, plan + envelope (§3)")
+    fi
+    if ! printf '%s\n' "$ve" | grep -qiE '^[[:space:]]*\|[[:space:]]*`?\**Assertions'; then
+      ERRS+=("${tag}verdict: no 'Assertions' row (expected '<n passed / n failed / n not-run>', §3)")
+    fi
+    if ! printf '%s\n' "$ve" | grep -qiE '^[[:space:]]*\|[[:space:]]*`?\**Unverifiable surfaces'; then
+      ERRS+=("${tag}verdict: no 'Unverifiable surfaces' row (§3)")
+    fi
+    if ! printf '%s\n' "$ve" | grep -qiE '^[[:space:]]*\|[[:space:]]*`?\**Blocked assertions'; then
+      ERRS+=("${tag}verdict: no 'Blocked assertions' row (§3)")
+    fi
+    if ! printf '%s\n' "$ve" | grep -qiE '^[[:space:]]*\|[[:space:]]*`?\**Envelope verdict'; then
+      ERRS+=("${tag}verdict: no 'Envelope verdict' row (this plan's envelope half, §3)")
     fi
   fi
 

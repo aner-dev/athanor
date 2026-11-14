@@ -19,10 +19,11 @@
 # PASS requires all seven probes to have actually run and passed, which is
 # impossible without a cluster. INCOMPLETE means "not tested yet", not "fine".
 #
-# Offline however is not the same as unprovable: five of the seven probes carry
-# a static half that runs here with no cluster (S3: "cada probe tiene comando
-# offline o k3d"). Their behavioural half stays SKIP until the disposable lane
-# is declared.
+# Offline however is not the same as unprovable: four of the seven probes carry
+# a static half that runs here with no cluster (P1/P2 static-only; P4/P7 static
+# half of a k3d probe). P3/P5/P6 are cluster-only with no offline equivalent
+# (S3) and SKIP without a declared lane. Their behavioural half stays SKIP until
+# the disposable lane is declared.
 #
 # Cluster access is DECLARED, never discovered: the runner performs zero cluster
 # reads, zero applies, and touches no kubeconfig. The lane runner sets
@@ -63,8 +64,8 @@ Runs the fixed seven-probe conformance checklist (odd/tasks/testing-harness.md
 S1/S2/S3) and prints PASS / SKIP / FAIL per probe.
 
 Probes:
-  P1 vmservicescrape   static + cluster
-  P2 vmprobe           static + cluster
+  P1 vmservicescrape   static (offline, no cluster half)
+  P2 vmprobe           static (offline, no cluster half)
   P3 data-sources      live cluster only (VMSingle / vmui)
   P4 cnp-connectivity  static + k3d cluster
   P5 storage           k3d cluster only (PVC bind)

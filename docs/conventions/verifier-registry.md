@@ -101,6 +101,30 @@ Consequences worth stating plainly:
   the offline charter of every job and move a `behavioral` verifier into CI, which
   rule 5 below forbids.
 
+### Docs-only exception (declared, never discovered)
+
+A change whose diff touches nothing outside `docs/**`, `odd/**`, `.agents/skills/**`
+and root-level `*.md` has no envelope half (nothing renders, no datapath) and no plan
+half (there is no workload to plan). The pair still runs — and still reports
+`INCOMPLETE`, because that verdict is what the worktree step emits and no docs change
+can reach lane position 2. What the exception adds is the way to close it honestly,
+not a way to silence it:
+
+- the verdict is accepted only with the diff that proves the class, pasted in the PR
+  body: `git diff --name-only <base>...HEAD`, and
+- an explicit line in the same body: `Testing: N/A (docs-only) — <the command and its
+  output>`.
+
+The verdict **never** becomes `PASS`, and nothing in a runner may decide this by
+itself: like `CONFORMANCE_CLUSTER`, the class is *declared* by the author and checked
+by the reviewer against the pasted diff. A runner that inspects its own diff to skip
+the phase is a gate that can silence itself — the failure this whole section exists to
+prevent. No exit code is added: `0 PASS | 1 FAIL | 2 INCOMPLETE | 3 usage` stays the
+contract.
+
+Precedent (2026-11-14): PR #489, a postmortem plus six documentation edits, ran the
+pair, reported `INCOMPLETE` on both halves and cited this class with its diff.
+
 ## Rules for adding a verifier
 
 1. One contract, one verifier. If a script checks two unrelated contracts,

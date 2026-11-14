@@ -48,6 +48,13 @@ spec:
                 name: cilium-config
               data:
                 bpf-lb-sock-hostns-only: "false"
+                # The gateway hand-off needs the BPF TPROXY path: with the
+                # iptables path the SYN is marked and the TPROXY rule fires,
+                # but Envoy's listener is not "transparent" (config_dump:
+                # transparent=null), so the kernel has no socket to deliver
+                # the flow to and consumes it silently. Measured
+                # 2026-11-14 (pod-gateway-vip.md L12).
+                enable-bpf-tproxy: "true"
   values:
     # --- Cluster name ---
     cluster:

@@ -139,10 +139,16 @@ constraints, three of which are already written into this envelope:
    `path does not exist`.
 3. **Same `568:568` + `fsGroup` identity**, because the files are written by slskd
    with `umask 002` (`apps/media/slskd/base/helm-release.yaml:109-110`).
-4. **Two additions this slice cannot make for it**: the Lidarr egress lane on
-   soularr's CNP (`networking/cnp.yaml:30-34` — the lane is absent, not empty, and
-   arrives with the workload that gives it a peer) and `LIDARR_API_KEY` in Lidarr's
-   own contract payload, projected into this pod's env in the same diff.
+4. **One addition this slice still cannot make**: `LIDARR_API_KEY`. The egress
+   lane `soularr → lidarr:8686` is now open (`networking/cnp.yaml`, 2026-11-14,
+   when Lidarr actually landed — measured first as a *timeout*, because policy
+   DENY reads like one); Lidarr's own CNP already allows the family on 8686, so
+   that half is closed. The key is not: `apps/media/lidarr/` carries no
+   `security/` and `media/lidarr-secrets` does not exist, so there is nothing to
+   project — a `secretKeyRef` against a missing Secret would turn this pod's
+   honest timeout into a `CreateContainerConfigError`. Follow prowlarr's
+   precedent: a `k8s/media/lidarr` payload with `api_key` (app-minted on first
+   boot, generator `preserve`) plus the `secretKeyRef` here, in one diff.
 
 ## Exposure: none, by decision
 

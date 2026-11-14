@@ -139,6 +139,8 @@ One file per surprise. Small, dated, searchable. If it grows into a decision, it
 - 2026-11-13-authelia-discovery-needs-the-issuer.md
 - 2026-11-13-hand-maintained-index-is-a-cache.md
 - 2026-11-13-longhorn-insufficient-storage-is-a-frozen-reservation.md
+- 2026-11-14-adr-number-collision.md
+- 2026-11-14-forgejo-ci-measurement-traps.md
 - 2026-11-13-gt-run-list-404-is-not-the-repo.md
 - 2026-11-13-longhorn-qbittorrent-data-faulted.md
 - 2026-11-13-opencode-400-vs-ctx-bar.md

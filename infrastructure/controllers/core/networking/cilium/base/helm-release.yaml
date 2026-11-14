@@ -193,6 +193,27 @@ spec:
       lbExternalClusterIP: true
       masquerade: true # Tells Cilium HOW to masquerade (using native eBPF)
       hostLegacyRouting: false # Bypasses netfilter/iptables host stack for raw eBPF speed
+
+    # Socket-level load-balancing must cover PODS too, not just the host
+    # namespace. The Gateway VIPs are fronted by a loopback-bound Envoy
+    # backend (`cilium-dbg service list`: 192.168.100.241:443 => 127.0.0.1:18035),
+    # which a pod cannot reach when translation happens only for the host
+    # namespace: the pod's SYN is rewritten to 127.0.0.1 inside its OWN netns
+    # and disappears before any host interface or policy evaluation.
+    # Measured 2026-11-13 (odd/tasks/pod-gateway-vip.md): pod -> VIP times out
+    # with zero packets on eth0/lo and zero Envoy upstream counters, while
+    # host -> VIP answers in 11ms; pod -> ClusterIP works (BPF LB path).
+    #
+    # NOTE: `socketLB.hostNamespaceOnly` below is DECORATIVE and must stay for
+    # documentation only. With `gatewayAPI.enabled: true` (line ~113) the chart
+    # hard-codes `bpf-lb-sock-hostns-only: "true"` and silently discards the
+    # value (cilium 1.20 `templates/cilium-configmap.yaml`: the gatewayAPI
+    # branch forces "true"). The effective override is the `extraConfig` entry
+    # at the end of this values block, which the chart renders LAST so it wins.
+    # PR #469 shipped only the decorative key and changed nothing - caught by
+    # the post-merge test, which is why the override exists.
+    socketLB:
+      hostNamespaceOnly: false
       tproxy: true # Optimizes L7 proxy rules via native eBPF routing
       monitorAggregation: "none"
       monitorInterval: "2s"
@@ -221,6 +242,16 @@ spec:
         burst: 100
 
     extraConfig:
+      # Socket LB must cover PODS, not only the host namespace: the Gateway
+      # VIPs are fronted by a loopback-bound Envoy backend (127.0.0.1:18035)
+      # that a pod cannot reach when translation stays in the host namespace -
+      # its SYN is rewritten to 127.0.0.1 inside its own netns and vanishes.
+      # With `gatewayAPI.enabled: true` the chart HARD-CODES this key to "true"
+      # and silently ignores `socketLB.hostNamespaceOnly` (cilium 1.20
+      # templates/cilium-configmap.yaml), so the override has to live here:
+      # `extraConfig` is rendered last and wins. PR #469 shipped only the
+      # decorative key and changed nothing; the post-merge test caught it.
+      bpf-lb-sock-hostns-only: "false"
       api-rate-limit: "endpoint-create=rate-limit:4/s,rate-burst:15"
       bpf-fragments-map-max: "8192"
 

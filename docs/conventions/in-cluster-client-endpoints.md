@@ -7,10 +7,10 @@ the target by its **ClusterIP** (or `svc.ns.svc.cluster.local`), never by a
 **Why.** On this datapath, a pod-originated flow to a Gateway **L7** listener does
 not complete: the kernel redirects it (`-> proxy port <n>` in
 `cilium-dbg monitor --type trace`, and the `CILIUM_PRE_mangle` TPROXY rule counts
-traffic), routes it to Envoy's loopback listener — and the listener, which has no
-`IP_TRANSPARENT` socket (`transparent=null`, `use_original_dst=null` in
-`config_dump`), cannot accept a captured flow. The kernel consumes it: no RST, no
-`downstream_cx_total`, no upstream connection. Traffic from the **host** is
+traffic), routes it to Envoy's loopback listener — and the flow does not complete:
+no RST, no `downstream_cx_total`, no upstream connection, with the policy allowing
+it. The exact cause is still open (`transparent=null` was proposed and **refuted**;
+see the postmortem §8 — the leading hypothesis is mark/route validation). Traffic from the **host** is
 unaffected (200 in ~11 ms against the same VIP), which is why this reads as a
 mystery until you compare the two clients. Measured 2026-11-15; mechanism and
 counterproofs in `docs/research/postmortem-2026-11-15-datapath-handoff.md` and the

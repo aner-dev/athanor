@@ -6,8 +6,11 @@
 # What happened: `rules.dns` (L7) was added to `ccnp-global-dns-egress` to make the
 # FQDN proxy see the queries. The redirect installed, but the proxy never received
 # a single query (`policy_l7_total{proxy_type="fqdn",rule="received"} = 0`) because
-# the pod→L7 hand-off does not complete on this datapath: the Envoy listener is not
-# `IP_TRANSPARENT`, so a captured flow is consumed silently. The result was not a
+# the pod→L7 hand-off does not complete on this datapath: the flow arrives at the
+# redirect and never reaches the proxy (no RST, `downstream_cx_total` flat, with the
+# policy allowing it). The exact cause is still open — the original
+# "listener is not IP_TRANSPARENT" reading was REFUTED, see the LIFTING CONDITION
+# below. The result was not a
 # denied egress — it was a cluster-wide DNS outage in under a minute, in every
 # namespace, while the node itself kept resolving.
 #
@@ -19,10 +22,12 @@
 # LIFTING CONDITION (declared, never discovered).
 #
 # This prohibition is CORRECT only while the pod→L7 hand-off does not complete:
-# the kernel redirects the flow and the Envoy listener has no `IP_TRANSPARENT`
-# socket, so a captured flow is consumed silently (`transparent=null`;
-# docs/research/postmortem-2026-11-15-datapath-handoff.md §4a, upstream
-# cilium/cilium#49962). The day that is fixed, this gate is no longer a truth and
+# the kernel redirects the flow and it does not arrive (no RST, no
+# `downstream_cx_total`, with the policy allowing it). The exact cause is OPEN —
+# the original `transparent=null` attribution was REFUTED
+# (docs/research/postmortem-2026-11-15-datapath-handoff.md §8), and upstream
+# cilium/cilium#49962 is CLOSED as not_planned. The day the hand-off works, this
+# gate is no longer a truth and
 # MUST be lifted — lifting it is part of the PR that fixes the hand-off, not a
 # separate heroic act, and not a reason to weaken the assertions.
 #
@@ -70,7 +75,7 @@ for doc in $(seq 0 $((docs - 1))); do
   # `rules:` under a toPorts entry is the L7 switch. Any of it on the DNS plane
   # installs an HTTP/DNS proxy hop that this datapath cannot complete.
   if printf '%s\n' "$body" | sed 's/[[:space:]]*#.*//' | grep -Eq '^[[:space:]]+rules:'; then
-    fail "${name}: carries an L7 'rules:' block — the DNS path must stay L4 until the pod→L7 hand-off completes (transparent=null). See docs/research/postmortem-2026-11-15-datapath-handoff.md §4a; lifting this gate is part of the PR that fixes the hand-off, and the re-land still proves received > 0 first (odd/tasks/fqdn-egress-recovery.md, order A→B). — re-land only with received > 0 first, then delete this gate (order A→B: odd/tasks/fqdn-egress-recovery.md)"
+    fail "${name}: carries an L7 'rules:' block — the DNS path must stay L4 until the pod→L7 hand-off completes . See docs/research/postmortem-2026-11-15-datapath-handoff.md §4a; lifting this gate is part of the PR that fixes the hand-off, and the re-land still proves received > 0 first (odd/tasks/fqdn-egress-recovery.md, order A→B). — re-land only with received > 0 first, then delete this gate (order A→B: odd/tasks/fqdn-egress-recovery.md)"
   else
     ok "${name}: no L7 rules block"
   fi
@@ -93,7 +98,7 @@ code "$POLICY" | grep -q '"53"' \
 [ "$FAILED" -eq 0 ] && ok "both L4 lanes and the :53 pin are intact"
 
 if [ "$FAILED" -ne 0 ]; then
-  echo "FAIL: the DNS plane is not in its safe shape — the pod→L7 hand-off is still broken (transparent=null), so engaging a proxy here takes DNS down cluster-wide. Postmortem: docs/research/postmortem-2026-11-15-datapath-handoff.md §4a. Lift this gate only in the PR that fixes the hand-off, and only after received > 0 on the engaged proxy (order A→B: odd/tasks/fqdn-egress-recovery.md)." >&2
+  echo "FAIL: the DNS plane is not in its safe shape — the pod→L7 hand-off is still broken , so engaging a proxy here takes DNS down cluster-wide. Postmortem: docs/research/postmortem-2026-11-15-datapath-handoff.md §4a. Lift this gate only in the PR that fixes the hand-off, and only after received > 0 on the engaged proxy (order A→B: odd/tasks/fqdn-egress-recovery.md)." >&2
   exit 1
 fi
 echo "PASS: DNS plane stays L4-only (no L7 rules, no FQDN selectors)"

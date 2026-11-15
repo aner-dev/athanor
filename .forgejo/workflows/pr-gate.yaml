@@ -246,8 +246,8 @@ jobs:
       # it is not), so it needs no baseline to be a GATE.
       #
       # LIFTING CONDITION: this holds only while the pod→L7 hand-off does not
-      # complete (transparent=null; docs/research/postmortem-2026-11-15-datapath-handoff.md
-      # §4a, upstream cilium/cilium#49962). Lifting it belongs to the PR that fixes
+      # complete (cause still open; docs/research/postmortem-2026-11-15-datapath-handoff.md
+      # §8; upstream cilium/cilium#49962 is closed as not_planned). Lifting it belongs to the PR that fixes
       # the hand-off — never to a PR that weakens the assertions to get green.
       - name: DNS plane stays L4-only (GATE until the pod→L7 hand-off works)
         run: |

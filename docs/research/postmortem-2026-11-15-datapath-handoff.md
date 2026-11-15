@@ -10,9 +10,10 @@ INCIDENT, `odd/tasks/forgejo-oidc-discovery.md`) y en los PRs citados acá.
 
 Un pod **no puede hablar con ningún servicio del gateway** (`*.athanor.local`).
 El tráfico del pod llega a la redirección del kernel — se marca, la regla TPROXY
-dispara, el listener de Envoy existe y escucha — y **muere ahí**, porque ese
-listener no acepta conexiones capturadas (`transparent=null` en `config_dump`:
-sin socket `IP_TRANSPARENT` el kernel no tiene dónde entregar el flujo).
+dispara, el listener de Envoy existe y escucha — y **muere ahí**: el flujo no
+completa el hand-off (sin RST, sin `downstream_cx_total`, con la política
+permitiendo). **La causa exacta está abierta**; ver §8: la atribución original a un
+listener sin `IP_TRANSPARENT` quedó **refutada**.
 
 Consecuencia que se descubrió por las malas: **cualquier cosa que enganche un
 proxy L7 rompe el tráfico que antes funcionaba sin proxy**. El DNS funcionaba
@@ -52,8 +53,10 @@ está bloqueado por el mismo defecto, sin valor de Cilium que lo arregle.
    muere; los contadores del upstream de Envoy **no se mueven** (84→84).
 7. `iptables -t mangle -L CILIUM_PRE_mangle -v`: la regla TPROXY **sí dispara**
    (delta 7 en la probe fallida, 0 con el control a `quay.io`).
-8. `config_dump` del listener del gateway: **`transparent=null`,
-   `use_original_dst=null`**. Ahí termina la historia: el kernel consume el flujo.
+8. `config_dump` del listener del gateway: `transparent=null`,
+   `use_original_dst=null`. **Interpretación original, hoy refutada** (§8): esos
+   campos los deja así todo listener generado por Cilium, y `IP_TRANSPARENT` lo
+   aplica incondicionalmente el filtro `cilium.bpf_metadata` al crear el socket.
 9. **#510** `rules.dns` en el CCNP de DNS → DNS caído cluster-wide en <1 min.
    `received` sigue en 0: el redirect existe y no entrega nada.
 10. **#505** `enable-bpf-tproxy: true` → `EnableBPFTProxy: true`, y el
@@ -69,7 +72,9 @@ reproducible en `odd/tasks/pod-gateway-vip.md` L6-L12. Un pod llega hasta
 existe, escucha y responde a clientes del host — no tiene socket transparente.
 **No es configuración nuestra**: los cuatro valores que se probaron (socket LB,
 hostns-only, extraConfig, BPF TPROXY) mueven *cómo* se intenta el redirect, no
-*si el listener acepta* el flujo. Está en el índice upstream como `#49962`.
+*si el listener acepta* el flujo. Está en el índice upstream como `#49962`, **cerrado como `not_planned`** el
+2026-11-12 (un único comentario del bot por faltar la plantilla: sin diagnóstico de
+maintainer y sin fix).
 
 **(b) Una trampa de plataforma que hizo todo inmedible.** El DaemonSet de Cilium
 **no lleva checksum del `cilium-config`**. Un cambio de config no reinicia el
@@ -118,9 +123,9 @@ completo. **Es implementable por el operador, sin upstream.**
 
 **S3 — Reporte upstream del hand-off.** Ya hay paquete verificado y parkeado
 (`docs/research/cilium-gateway-l7-upstream-issue.draft.md`) y una fila en el
-índice (`#49962`). El defecto es de Cilium (el datapath *intenta* redirigir a
-pods; el listener no acepta el flujo). Condición para desbloquear `toFQDNs` y los
-VIPs desde pods.
+índice (`#49962`, cerrado `not_planned`). El defecto es de Cilium (el datapath
+*intenta* redirigir y el flujo no completa), pero **la causa exacta sigue abierta**
+(§8). Condición para desbloquear `toFQDNs` y los VIPs desde pods.
 
 **S4 — Cerrar el gap del checksum del DaemonSet.** Antes de **cualquier** nuevo
 experimento de config de Cilium: sin esto, todo es inmedible. Un postRenderer que
@@ -142,15 +147,27 @@ Para **S2** (OIDC), en este orden y los cuatro desde el pod de Forgejo:
    `1/1 Ready` **con** el bloque `oauth` presente.
 
 Para **S3** (upstream): un repro mínimo (un pod + un Gateway + un HTTPRoute)
-donde el cliente del host recibe 200 y el cliente del pod recibe timeout, con
-`config_dump` mostrando `transparent=null` y el contador TPROXY incrementando.
+donde el cliente del host recibe 200 y el cliente del pod recibe timeout, con el
+contador TPROXY incrementando y `downstream_cx_total` plano. No usar
+`transparent=null` como evidencia: es el valor normal de todo listener de Cilium.
 
 ## 8. Desconocidos declarados
 
-- Por qué Cilium genera el listener **sin** `transparent` con
-  `external-envoy-proxy: true` no está establecido desde el código: se infiere de
-  `config_dump` + el delta del contador TPROXY. El repo no tiene el chart
-  vendorizado para leer el template.
+- ~~Por qué Cilium genera el listener sin `transparent`~~ — **REFUTADO el
+  2026-11-16** por lectura de source (v1.20.4) y medición del nodo por el lane del
+  datapath: `Listener.transparent` y `UseOriginalDst` **no los setea ningún camino
+  de código de Cilium**, así que `transparent=null` es lo normal y no una señal de
+  defecto; `IP_TRANSPARENT` lo aplica **incondicionalmente** el filtro
+  `cilium.bpf_metadata` al crear el socket (`bpf_metadata.cc` +
+  `socket_option_ip_transparent.cc`, `STATE_PREBIND`), y `external-envoy-proxy`
+  sólo cambia quién arranca Envoy (`pkg/envoy/cell.go:147`). En el nodo hay **4
+  listeners de loopback con `transparent` seteado** y `fwmark:0xa00/0xb00`.
+- **Hipótesis líder hoy (misma familia que el mark clobber del 2026-11-06):**
+  `net.ipv4.conf.all.src_valid_mark = 1` (lo pone Tailscale) y `rp_filter = 0`
+  medidos en el nodo, con los listeners del proxy marcados con `fwmark`. El flujo
+  moriría en la **validación de marca / ruta de respuesta**, no por un socket
+  faltante. Ver `docs/til/2026-11-06-transparent-socket-mark-clobber.md`,
+  `scripts/cilium-pre-mangle-guard.sh` y `tailscale/tailscale#19796` en el índice.
 - Los constantes BPF por endpoint no se pudieron muestrear (el buffer del log
   rotó); su universalidad está argumentada estructuralmente, no medida.
 - El "éxito intermitente" de Forgejo visto el 13-11 no quedó explicado: el host

@@ -173,7 +173,12 @@ contador TPROXY incrementando y `downstream_cx_total` plano. No usar
   más el guard de pre-mangle, documentados en
   `docs/research/postmortem-2026-11-06-gateway-mark-clobber.md`. Si el hand-off
   fuera el mismo clobber, ya estaría arreglado: se midió roto el 13 y el 15 de
-  noviembre, **después** del fix. Dos preguntas abiertas antes de apostar: (i) ¿el
+  noviembre, **después** del fix. **Con una salvedad que importa: ese fix NO es
+  GitOps.** Se materializa con `scripts/cron/cilium-pre-mangle-guard.cron` (un
+  cron del host) más un archivo en `/etc/local.d/`, así que su vigencia no es
+  verificable desde el repo y no se re-aplica al reconciliar. Si el cron no está
+  instalado en el nodo, la corrección existe sólo en el repo — y esa es una falla
+  independiente con su propio documento pendiente. Dos preguntas abiertas antes de apostar: (i) ¿el
   guard está vigente? no hay CronJob en el cluster que lo ejecute
   (`kubectl get cronjob -A`), así que un script en el repo no prueba enforcement;
   (ii) los cuatro listeners medidos con `transparent`/`fwmark` son de **loopback**,

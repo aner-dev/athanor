@@ -55,6 +55,29 @@ síntoma persiste) y `enable-bpf-tproxy: true` (`EnableBPFTProxy: true`, el sín
 persiste y el ingress se cae). PRs `#469`, `#487`, `#491`, `#505`, retirados en
 `#517`.
 
+**Impacto medido, y por qué no es un problema por app (2026-11-15).** Tres
+workloads **independientes**, con CNPs propias y ninguna configuración en común,
+fallan igual sobre `toFQDNs` mientras las lanes `toEndpoints` funcionan:
+
+| Workload | Destino | Firma |
+| --- | --- | --- |
+| `lidarr` | `api.lidarr.audio:443` | lookup 503 |
+| `prowlarr` | `indexers.prowlarr.com` | ídem |
+| `beets` (no es un servarr) | `musicbrainz.org:443` | `ConnectionError … [Errno 113] Host is unreachable` |
+
+La firma del tercero **desambigua el modo de falla y no es un timeout**: `113
+EHOSTUNREACH` es el veredicto de **deny** aflorando a la aplicación, es decir el IP
+destino no tiene identidad en el ipcache porque el mapeo nombre→IP nunca se
+aprendió — el proxy FQDN no vio la consulta (`received = 0`). Es una falla
+**distinta en manifestación** de la del Gateway (que es silencio: consume el flujo
+sin RST y sin contadores): misma raíz (el proxy no recibe), distinta superficie.
+
+Consecuencia para la aceptación: `fqdn cache list` no vacía y `rule=forwarded > 0`
+son necesarias y **no suficientes**; la primera condición sigue siendo
+`received > 0` con el proxy enganchado, y después una prueba a nivel workload
+(p. ej. el lookup de Lidarr pasando de 503 a 200) como segunda opinión
+independiente de la métrica interna.
+
 **Firma para buscar/issues relacionados:** `pod` + Gateway API L7 + timeout +
 `transparent=null` en el listener + TPROXY contando + `downstream_cx_total` sin
 moverse. El único issue con firma exacta (`#49962`) fue cerrado en otra instancia

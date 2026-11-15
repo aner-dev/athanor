@@ -31,12 +31,13 @@
 #   fixed, and the only exit: `received > 0` on the engaged proxy, then the A->B
 #   order below - never a field in `config_dump`.
 #
-#   The listener socket: Cilium does set `IP_TRANSPARENT` on its proxy sockets
-#   (source v1.20.4 + `ss` on the node), so a MISSING socket option is a dead end.
-#   Whether the Gateway's own listener is one of those sockets is NOT yet tied to
-#   the failing flow: measure `bpf lb list` -> `127.0.0.1:<port>` -> `ss` on THAT
-#   port. The open hypotheses live in response-path mark validation
-#   (`src_valid_mark = 1`, proxy `fwmark`); see
+#   The listener socket is NOT the problem, and that is measured, not assumed:
+#   the Gateway maps to `127.0.0.1:12759` (`cilium-dbg service list`:
+#   192.168.100.241:443 -> 127.0.0.1:12759) and that exact socket carries
+#   `transparent` (`ss -lntOe --inet-sockopt` -> inet-sockopt: (... transparent ...),
+#   fwmark:0xb00). Cilium never sets the config_dump field; cilium-envoy sets the
+#   socket option. So do not go looking for a missing socket option: what is open is
+#   the response path (mark validation / reverse NAT); see
 #   docs/research/postmortem-2026-11-15-datapath-handoff.md §8.
 #
 # Lifting this gate belongs to the PR that fixes the hand-off, not to a PR that

@@ -188,13 +188,19 @@ contador TPROXY incrementando y `downstream_cx_total` plano. No usar
   - En el nodo, `ss -lnptOe --inet-sockopt` (desde el agent hostNetwork) muestra
     **4 listeners de loopback con `transparent`**: `127.0.0.1:18962 fwmark:0xa00`,
     `:45447` (`cilium-agent`), `:12713`, `:12759` con `fwmark:0xb00`.
-  - **Límite honesto de esa medición, declarado por quien la hizo:** ninguno de esos
-    cuatro puertos es el del proxy del Gateway (`18035`/`14596` observados), y el
-    vínculo "el listener del Gateway es uno de ellos" **no está probado**. Cierra la
-    cadena con: puerto actual del Gateway (`cilium-dbg service list`/`bpf lb list`
-    para `10.43.249.204:443`), `ss` de **ese** puerto con una probe en curso, y
-    comparación aritmética `packet_mark & rule_mask` contra el `fwmark` de la regla
-    (`ip rule show`), no una igualdad cruda entre marcas de distinta longitud.
+  - **Cadena cerrada el 2026-11-16, medido por las dos partes:** el listener del
+    Gateway **es** `127.0.0.1:12759` — `cilium-dbg service list` mapea
+    `192.168.100.241:443 → 127.0.0.1:12759` (y también
+    `10.43.249.204:443 → 127.0.0.1:12759`) — y **ese socket** reporta
+    `inet-sockopt: (is_icsk mc_loop transparent mc_all)` con `fwmark:0xb00`
+    (`ss -lntOe --inet-sockopt` dentro del agent hostNetwork). El puerto **no** rota
+    entre `18035` y `14596`: eso era otra ventana de lectura. Con esto la capa del
+    listener queda **descartada para el flujo que falla**, no sólo "no probada": el
+    socket transparente está, el redirect dispara, y el flujo no llega. Lo abierto
+    es el **reply path** (marca / reverse NAT), con las trampas de medición anotadas:
+    `packet_mark & rule_mask` contra el `fwmark` de la regla (`ip rule show`), nunca
+    igualdades crudas entre marcas de distinto ancho, y el CT del par exacto
+    (`cilium-dbg bpf ct list`).
 - **Hipótesis líder hoy (misma familia que el mark clobber del 2026-11-06):**
   `net.ipv4.conf.all.src_valid_mark = 1` (lo pone Tailscale) y `rp_filter = 0`
   medidos en el nodo, con los listeners del proxy marcados con `fwmark`. El flujo
@@ -206,18 +212,17 @@ contador TPROXY incrementando y `downstream_cx_total` plano. No usar
   más el guard de pre-mangle, documentados en
   `docs/research/postmortem-2026-11-06-gateway-mark-clobber.md`. Si el hand-off
   fuera el mismo clobber, ya estaría arreglado: se midió roto el 13 y el 15 de
-  noviembre, **después** del fix. **Con una salvedad que importa: ese fix NO es
-  GitOps.** Se materializa con `scripts/cron/cilium-pre-mangle-guard.cron` (un
-  cron del host) más un archivo en `/etc/local.d/`, así que su vigencia no es
-  verificable desde el repo y no se re-aplica al reconciliar. Si el cron no está
-  instalado en el nodo, la corrección existe sólo en el repo — y esa es una falla
-  independiente con su propio documento pendiente. Dos preguntas abiertas antes de apostar: (i) ¿el
-  guard está vigente? no hay CronJob en el cluster que lo ejecute
-  (`kubectl get cronjob -A`), así que un script en el repo no prueba enforcement;
-  (ii) los cuatro listeners medidos con `transparent`/`fwmark` son de **loopback**,
-  y el listener del Gateway cambia de puerto por restart — hay que confirmar que es
-  uno de ellos antes de conectar la evidencia. Si al activar el guard el hand-off se
-  pinta, el guard pasa de mitigación a **fix** y el §6 se reescribe.
+  noviembre, **después** del fix. **Medido el 2026-11-16: la regla del guard está
+  puesta hoy** — primera del chain, `-A CILIUM_PRE_mangle -m mark --mark
+  0xf00/0xf00 -j RETURN`. Eso **debilita** la hipótesis del clobber como causa única.
+  Lo que sigue sin ser observable es **si el cron la mantiene**: el fix no es
+  GitOps, se materializa con `scripts/cron/cilium-pre-mangle-guard.cron` (cron del
+  host) más un archivo en `/etc/local.d/`, no se re-aplica al reconciliar y su
+  vigencia no es verificable desde el repo. Un fix que nadie ejecuta es peor que no
+  tenerlo, porque genera confianza falsa; el ODD propio va con un criterio concreto:
+  **la vigencia tiene que ser observable desde fuera del host** (una métrica o un
+  check que falle cuando el cron deja de correr), no un `crontab -l` que dice
+  "instalado".
 - Los constantes BPF por endpoint no se pudieron muestrear (el buffer del log
   rotó); su universalidad está argumentada estructuralmente, no medida.
 - El "éxito intermitente" de Forgejo visto el 13-11 no quedó explicado: el host

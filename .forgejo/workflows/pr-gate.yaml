@@ -239,6 +239,18 @@ jobs:
           time -p mise exec -- bash tests/scripts/test-validate-kubeconform-sops.sh
           echo "::endgroup::"
 
+      # The DNS plane carries no L7 rules and no FQDN selectors: the 2026-11-15
+      # outage came from `rules.dns` on `ccnp-global-dns-egress`, which installed a
+      # proxy hop this datapath cannot complete and took DNS down in every
+      # namespace. Static, no cluster. An absolute invariant (a key is present or
+      # it is not), so it needs no baseline to be a GATE.
+      - name: DNS plane stays L4-only (GATE — fail blocks merge)
+        run: |
+          export ATHANOR_CI_GATE=1
+          echo "::group::test-ccnp-dns-l7-absent"
+          time -p mise exec -- bash tests/scripts/test-ccnp-dns-l7-absent.sh
+          echo "::endgroup::"
+
       - name: L2+L3 render once (GATE — fail blocks merge)
         run: |
           export ATHANOR_CI_GATE=1

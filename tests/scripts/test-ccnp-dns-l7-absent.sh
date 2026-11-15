@@ -1,0 +1,74 @@
+#!/usr/bin/env bash
+# tests/scripts/test-ccnp-dns-l7-absent.sh
+#
+# Regression probe for the 2026-11-15 cluster-wide DNS outage.
+#
+# What happened: `rules.dns` (L7) was added to `ccnp-global-dns-egress` to make the
+# FQDN proxy see the queries. The redirect installed, but the proxy never received
+# a single query (`policy_l7_total{proxy_type="fqdn",rule="received"} = 0`) because
+# the pod→L7 hand-off does not complete on this datapath: the Envoy listener is not
+# `IP_TRANSPARENT`, so a captured flow is consumed silently. The result was not a
+# denied egress — it was a cluster-wide DNS outage in under a minute, in every
+# namespace, while the node itself kept resolving.
+#
+# The property that must never silently regress: the DNS plane carries NO L7 rules
+# and NO FQDN selectors. Engaging a proxy on the DNS path can only be re-landed
+# together with a measured `received > 0` on that proxy (the four-check gate in
+# odd/tasks/forgejo-oidc-discovery.md), never as a policy edit alone.
+#
+# Static check by design: runs pre-merge, no cluster, no kubeconfig.
+# Set CCNP_DNS_POLICY to point the probe at another file (used to prove the probe
+# actually fails on the pre-revert shape).
+
+set -uo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+POLICY="${CCNP_DNS_POLICY:-$ROOT/infrastructure/controllers/core/networking/cilium/production/network-policies/ccnp-coredns.yaml}"
+
+fail() { echo "FAIL: $*" >&2; FAILED=1; }
+ok()   { echo "ok: $*"; }
+FAILED=0
+
+[ -f "$POLICY" ] || { echo "FAIL: missing $POLICY" >&2; exit 1; }
+echo "policy: $POLICY"
+
+# Comments explain WHY the rule is absent; matching that prose would make the
+# explanation indistinguishable from the key coming back. Assert on code only.
+code() { sed 's/[[:space:]]*#.*//' "$1" | sed '/^[[:space:]]*$/d'; }
+
+# --- 1. no L7 rules on the DNS path -----------------------------------------
+for doc in 0 1; do
+  body=$(awk -v n="$doc" 'BEGIN{c=0} /^---$/{c++; next} c==n' "$POLICY")
+  [ -n "$body" ] || continue
+  name=$(printf '%s\n' "$body" | awk '/^  name: /{print $2; exit}')
+
+  # `rules:` under a toPorts entry is the L7 switch. Any of it on the DNS plane
+  # installs an HTTP/DNS proxy hop that this datapath cannot complete.
+  if printf '%s\n' "$body" | sed 's/[[:space:]]*#.*//' | grep -Eq '^[[:space:]]+rules:'; then
+    fail "${name}: carries an L7 'rules:' block — the DNS path must stay L4 (see the 2026-11-15 outage)"
+  else
+    ok "${name}: no L7 rules block"
+  fi
+done
+
+# --- 2. no FQDN selectors on the DNS path ------------------------------------
+if code "$POLICY" | grep -Eq 'toFQDNs|matchName|matchPattern'; then
+  fail "the DNS policy carries an FQDN selector — the FQDN proxy never receives on this datapath (measured: received=0)"
+else
+  ok "no FQDN selector on the DNS path"
+fi
+
+# --- 3. the L4 lanes are still there (the revert must not have emptied it) ---
+code "$POLICY" | grep -q 'cidr: 10.43.0.0/16' \
+  || fail "ccnp-global-dns-egress lost its address lane (cidr: 10.43.0.0/16)"
+code "$POLICY" | grep -q 'k8s:k8s-app: kube-dns' \
+  || fail "ccnp-global-dns-egress lost its identity lane (k8s:k8s-app: kube-dns)"
+code "$POLICY" | grep -q '"53"' \
+  || fail "ccnp-global-dns-egress lost its :53 port pin"
+[ "$FAILED" -eq 0 ] && ok "both L4 lanes and the :53 pin are intact"
+
+if [ "$FAILED" -ne 0 ]; then
+  echo "FAIL: the DNS plane is not in its safe shape" >&2
+  exit 1
+fi
+echo "PASS: DNS plane stays L4-only (no L7 rules, no FQDN selectors)"

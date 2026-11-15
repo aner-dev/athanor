@@ -63,6 +63,38 @@ C sólo cuando `pod-gateway-vip` cierre S1-S2.
 ## Specs
 
 - **S1** El re-land no puede depender del VIP del gateway. Check: el URL de discovery no contiene `auth.athanor.local`, o hay un mecanismo explícito (alias) que lo resuelve fuera del VIP; declarado en el comentario del bloque.
+
+## Qué significa exactamente "un login completo" (criterio de re-land, 2026-11-15)
+
+La frase vieja era vaga. El criterio operativo son **cuatro** verificaciones, y
+las cuatro desde el **pod de Forgejo** salvo la última:
+
+1. `curl -sk https://<host>/.well-known/openid-configuration` → **200** y el
+   cuerpo trae `"issuer":"https://auth.athanor.local"` (un discovery 200 con otro
+   issuer no sirve: el login fallaría después).
+2. Un POST/GET al **`token_endpoint`** que anuncia ese documento devuelve una
+   respuesta del endpoint (400/401 con cuerpo de OAuth son respuesta; timeout o
+   RST no lo son). Esto es lo que el init NO prueba.
+3. El init `configure-gitea` instala el provider **y el pod llega a 1/1 Ready**
+   con el bloque `oauth` presente en los valores.
+4. Un **login real** desde el navegador termina con sesión en Forgejo.
+
+Por qué 1 no alcanza: el flujo OIDC hace **dos** llamadas server-side distintas
+(discovery y token) y el navegador una tercera; un discovery 200 con el token
+endpoint inalcanzable produce un login que falla con un error genérico de OAuth
+— exactamente lo que ya pasó dos veces.
+
+## Opciones implementables hoy (no dependen del upstream)
+
+| | Qué es | Quién lo hace | Qué cuesta |
+|---|---|---|---|
+| **S2** | **Endpoint TLS in-cluster para el issuer**: un listener dentro del cluster que sirva `auth.athanor.local` con el certificado wildcard (Authelia con TLS propio, o un proxy mínimo con el cert), alcanzable por ClusterIP, más `hostAliases` en el pod de Forgejo apuntando a ese Service y una lane de CNP forgejo→Service:443 | el operador (no requiere upstream) | el cert ya existe; falta el Service + TLS + alias + lane, y probar los cuatro puntos de arriba |
+| **S3** | Esperar el fix del hand-off (índice `#49962`, draft parkeado) | Cilium | bloqueado, sin fecha |
+| **S4** | Convención: el forge queda **sin OIDC** y se entra con password/2FA local | ya aplicado (`#518`) | pierde el SSO; es el estado actual |
+
+**S2 es la única que puede cerrar esto sin upstream**, y es la razón por la que
+este ODD sigue Active en vez de Closed: el trabajo pendiente es de plataforma
+(Service + TLS + alias), no de Forgejo.
 - **S2** Prueba runtime antes del merge, desde identidad `forgejo`. Check: desde un pod con `app.kubernetes.io/name=forgejo` en ns `forgejo` y la lane nueva, `curl` al URL de discovery devuelve 200 y un JSON con `"issuer":"https://auth.athanor.local"` (y `authorization_endpoint`/`token_endpoint` en FQDN pública); la salida queda pegada en el PR. Una prueba render-only **no** cuenta (lección de #430/#442); un probe desde otro namespace **tampoco** (falso negativo L4).
 - **S3** Lane mínima que se añade. Check: el CNP de Forgejo gana sólo lo necesario para S1 — egress al namespace de Authelia en `:9091`; **el lado destino ya está** (Authelia permite `forgejo` por `fromEndpoints`), así que no se toca el CNP de Authelia —; `cilium-dbg preflight validate-cnp` verde en el loop. Nota medida: un ingress-side deny en este cluster es **silencioso** (sin ICMP), así que un timeout de 6s contra un ClusterIP suele ser esto y no un problema de ruta.
 - **S4** Rollback probado. Check: el PR documenta que vaciar `gitea.oauth` devuelve el pod a "no oauth configuration found… skipping" y que el forge arranca; nadie descubre el rollback en caliente.

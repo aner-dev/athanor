@@ -18,6 +18,48 @@ ADR-122 (DNS-only `rules.dns` + `toFQDNs`, `rules.http` out, green-canary gate).
 Upstream report drafted but PARKED (operator boundary: Cilium ignores
 AI-written issues, operator won't file manually).
 
+## Pending (NOT FILED): el hand-off pod→proxy L7 — evidencia cerrada 2026-11-15
+
+El paquete está completo y **no se posteó**: Cilium no procesa issues generados
+por IA y el operador no escribe uno a mano (regla vigente desde 2026-11-07). Este
+bloque existe para que el posteo humano, si ocurre, no requiera reconstruir nada.
+
+**Mecanismo, medido en el nodo vivo (no inferido):**
+
+1. Un pod abre conexión al VIP del Gateway. `cilium-dbg monitor --type trace`
+   muestra el SYN decorado `-> proxy port <n>` — **el datapath sí intenta
+   redirigir**.
+2. `iptables -t mangle -L CILIUM_PRE_mangle -v` alrededor de la probe: la regla
+   `TPROXY ... mark 0x4390200` **dispara** (delta 7 en la probe fallida; 0 con el
+   control a `quay.io`). La ruta `fwmark 0x200 → table 2004 → local default lo`
+   existe y `ss` muestra a Envoy **LISTEN** en `127.0.0.1:<proxy-port>`.
+3. `config_dump` del listener del gateway interno:
+   **`transparent=null`, `use_original_dst=null`** ⇒ sin socket `IP_TRANSPARENT`
+   el kernel no tiene dónde entregar un flujo capturado por TPROXY: lo consume en
+   silencio (sin RST, sin incrementar `downstream_cx_total`).
+4. Contadores del cluster upstream de Envoy **planos** (84→84) durante la probe
+   fallida: el hand-off muere antes del upstream, así que no es un stall de Envoy.
+
+**Contrapruebas que acotan el alcance:**
+
+- clientes del **host**: 200 en ~11 ms contra el mismo VIP;
+- pod → **ClusterIP** (L4): 200 — el path BPF LB funciona;
+- pod → frontend con backend **pod IP** (`.241:9444`): el hand-off de socket LB
+  completa y después decide la política (fail-closed, no blackhole).
+
+**Los cuatro valores que no son el fix** (probados y retirados):
+`socketLB.hostNamespaceOnly` (hard-codeado por el chart con `gatewayAPI.enabled`),
+el mismo par en `extraConfig` (rompe el release: clave duplicada),
+`bpf-lb-sock-hostns-only: false` vía postRenderers (aplica, cubre pods, el
+síntoma persiste) y `enable-bpf-tproxy: true` (`EnableBPFTProxy: true`, el síntoma
+persiste y el ingress se cae). PRs `#469`, `#487`, `#491`, `#505`, retirados en
+`#517`.
+
+**Firma para buscar/issues relacionados:** `pod` + Gateway API L7 + timeout +
+`transparent=null` en el listener + TPROXY contando + `downstream_cx_total` sin
+moverse. El único issue con firma exacta (`#49962`) fue cerrado en otra instancia
+por el bot de triage por faltar la plantilla.
+
 ## Open upstream (ours, with local position)
 
 | Upstream | Signature | Local verdict |
@@ -26,7 +68,7 @@ AI-written issues, operator won't file manually).
 | `#49434` | Duplicate xDS cluster name drops whole CEC, Gateway stays `Programmed=True` | Filed, contested upstream; local CEC-ingestion lane fixed it. `docs/til/2026-10-17-cilium-cec-duplicate-resource-name-drop.md:1` |
 | `#49784` | Envoy→pod L7 SYN stalls, `cx_connect_fail` grows, L4 fine | Ours, open; two host root causes found+fixed (`ip rule` prio 9, pre-mangle guard). `docs/research/postmortem-2026-11-06-gateway-mark-clobber.md:12` |
 | `#49872` (PR) | One-line exclusion of `-m socket --transparent` mark clobber + test | Ours, OPEN, out of draft; reply `issuecomment-6691726517` posted; cron guard deployed instead. Same postmortem `:186` |
-| `#49962` | pod→Gateway L7: backend `127.0.0.1:<proxy-port>` unreachable, `upstream_cx_total 0` | Ours, OPEN (posted 11-11), upstream-paced; mitigations LANE-C + PR #360 `wait:false`. `docs/research/gateway-l7-issues-state.md:18` |
+| `#49962` | pod→Gateway L7: backend `127.0.0.1:<proxy-port>` unreachable, `upstream_cx_total 0` | Ours, OPEN (posted 11-11), upstream-paced; mitigations LANE-C + PR #360 `wait:false`. Mecanismo medido 11-15 y agregado abajo. `docs/research/gateway-l7-issues-state.md:18` |
 | `tailscale/tailscale#19796` | Tailscale sets `src_valid_mark=1` globally; Cilium mark rewrite ⇒ silent martian drop | Open, acknowledged upstream; local fix = pre-mangle guard. Same postmortem `:165` |
 | `cilium-cli#3333` | `connectivity test --junit-file` malformed XML | Ours, filed 2026-11-03; no local dependency. `odd/tasks/cilium-update.md:46` |
 | local-only ARP silence | LB VIPs `.240–.244` silent from node vantage only | Watch proven post-#201; narrowed to node-vantage prober (T1 laptop arping 5/5); T2/T3 parked. `odd/tasks/cilium-l2-vip-silence.md:5` |

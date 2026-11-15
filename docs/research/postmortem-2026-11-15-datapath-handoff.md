@@ -168,6 +168,18 @@ contador TPROXY incrementando y `downstream_cx_total` plano. No usar
   moriría en la **validación de marca / ruta de respuesta**, no por un socket
   faltante. Ver `docs/til/2026-11-06-transparent-socket-mark-clobber.md`,
   `scripts/cilium-pre-mangle-guard.sh` y `tailscale/tailscale#19796` en el índice.
+  **Contra-evidencia anotada el 2026-11-16 (sin descartar la hipótesis):** esa
+  familia *ya fue corregida* en este cluster el 2026-11-06 — `ip rule` prioridad 9
+  más el guard de pre-mangle, documentados en
+  `docs/research/postmortem-2026-11-06-gateway-mark-clobber.md`. Si el hand-off
+  fuera el mismo clobber, ya estaría arreglado: se midió roto el 13 y el 15 de
+  noviembre, **después** del fix. Dos preguntas abiertas antes de apostar: (i) ¿el
+  guard está vigente? no hay CronJob en el cluster que lo ejecute
+  (`kubectl get cronjob -A`), así que un script en el repo no prueba enforcement;
+  (ii) los cuatro listeners medidos con `transparent`/`fwmark` son de **loopback**,
+  y el listener del Gateway cambia de puerto por restart — hay que confirmar que es
+  uno de ellos antes de conectar la evidencia. Si al activar el guard el hand-off se
+  pinta, el guard pasa de mitigación a **fix** y el §6 se reescribe.
 - Los constantes BPF por endpoint no se pudieron muestrear (el buffer del log
   rotó); su universalidad está argumentada estructuralmente, no medida.
 - El "éxito intermitente" de Forgejo visto el 13-11 no quedó explicado: el host

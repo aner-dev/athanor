@@ -176,3 +176,14 @@ Riesgos residuales de esta recomendación (declarados, no medidos acá): cadenci
 | tuwunel | <https://github.com/matrix-construct/tuwunel> | VERIFIED existencia; **OPEN** liveness al desplegar |
 
 Lo que este doc **no** mide: rendimiento real de Synapse con la carga de este hogar, tiempo de `media_retention` sobre 20Gi, y el datapath de federación. Los tres son de T5, no de una auditoría de escritorio.
+
+## 9. Addendum — acceso por tailnet (headscale) desde el celu (T5)
+
+**Sí: el celu accede por headscale, sin exponer nada.** Headscale ya corre en el clúster (`apps/headscale/base/`, prefijo tailnet `100.64.0.0/10` en `headscale-server.yaml:38-39`, MagicDNS activo `:66`). Es el artifact #1 del threat model (network path): Element en el celu → app Tailscale contra tu headscale → hostname interno. Sin 8448 público, sin certs públicos, sin `well-known` público — y sin registro en Certificate Transparency que filtre el dominio.
+
+Por qué conviene: E2EE intacto (llaves en devices, tailnet solo transporte); esquiva la fricción Element-detrás-de-Authelia (OPEN de §7); llamadas de voz/video van peer-to-peer por WireGuard.
+
+Matices:
+- **Sin federación** (uso personal/familia): tailnet-only es el modo más limpio. Ni DNS público ni `server_name` público apuran.
+- **Con federación**: el server igual necesita 8448 público para otros servers, pero tus clientes siguen por tailnet — se expone el server, no tus devices.
+- **Push sin Google**: por tailnet no hay FCM; la respuesta es UnifiedPush con tu ntfy como distributor (el alerts pipeline y el chat comparten la pieza). **OPEN** hasta probar Element X + ntfy-UP en este tailnet.

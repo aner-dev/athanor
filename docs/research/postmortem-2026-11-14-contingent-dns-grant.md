@@ -162,6 +162,17 @@ toServices matched live"). Sólo un peer de **dirección** matchea un ClusterIP 
    Si algún día aparecen destinos `10.43.x` en un `policy-verdict` de producción, es la
    señal de que la traducción dejó de ocurrir: ese es el disparador que este desconocido
    deja definido.
+   **Reformulado el 2026-11-15:** la hipótesis "socket-LB cubriendo pods es lo que traduce"
+   quedó **refutada** por
+   [`postmortem-2026-11-15-datapath-handoff.md`](postmortem-2026-11-15-datapath-handoff.md)
+   §5: con `Socket LB Coverage: Full` el SYN ya se redirige y el flujo muere igual, porque
+   el hand-off al listener L7 es lo que está roto (`transparent=null`, sin socket
+   `IP_TRANSPARENT`). Ese documento también prueba lo que este postmortem advirtió sin
+   poder medir: enganchar el proxy DNS (`rules.dns`, PR #510) tumbó el DNS cluster-wide en
+   menos de un minuto y se revirtió (#514). Lo que queda de este desconocido ya no es *quién
+   traduce* sino **por qué el camino que funciona es el que no pasa por el proxy**:
+   in-cluster por ClusterIP, que es exactamente lo que las lanes de dirección de `#461`
+   dejan cubierto por política.
 2. **Un `wget` desde un pod vivo a `10.43.0.10:9153` dio timeout sin verdicto de política y
    sin evento de drop.** Queda sin explicación y se registra como **no probado**, no como
    deny: un timeout sin verdicto no es evidencia de política (la evidencia válida es el mapa

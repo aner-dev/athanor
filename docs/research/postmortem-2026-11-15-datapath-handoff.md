@@ -215,14 +215,21 @@ contador TPROXY incrementando y `downstream_cx_total` plano. No usar
   noviembre, **después** del fix. **Medido el 2026-11-16: la regla del guard está
   puesta hoy** — primera del chain, `-A CILIUM_PRE_mangle -m mark --mark
   0xf00/0xf00 -j RETURN`. Eso **debilita** la hipótesis del clobber como causa única.
-  Lo que sigue sin ser observable es **si el cron la mantiene**: el fix no es
-  GitOps, se materializa con `scripts/cron/cilium-pre-mangle-guard.cron` (cron del
-  host) más un archivo en `/etc/local.d/`, no se re-aplica al reconciliar y su
-  vigencia no es verificable desde el repo. Un fix que nadie ejecuta es peor que no
-  tenerlo, porque genera confianza falsa; el ODD propio va con un criterio concreto:
-  **la vigencia tiene que ser observable desde fuera del host** (una métrica o un
-  check que falle cuando el cron deja de correr), no un `crontab -l` que dice
-  "instalado".
+  **Y no está "presente" por inercia: está presente porque se repara.** Medido en
+  el nodo (este host): `/etc/cron.d/cilium-pre-mangle-guard` (5-11) +
+  `/usr/local/sbin/cilium-pre-mangle-guard` con **sha256 idéntico** al del repo
+  (`583bed786102b6e8`), `last-outcome: ok`, y **`repaired-total: 226` en 9 días** —
+  el chain lo reconstruye el agente y el cron lo vuelve a poner, ~una vez por hora
+  de media. Eso prueba que la corrección es **necesaria de forma continua**, no que
+  esté garantizada.
+  El mecanismo **sí está gobernado**: ADR-110 (estado de datapath a nivel host
+  fuera de GitOps) con su enmienda 2026-11-06 que cubre exactamente este guard y su
+  crontab. Lo que falta no es el registro, es la **observabilidad de su salud**: no
+  hay check ni gate que lea `repaired-total` o la edad de `last-outcome`, así que si
+  el cron dejara de correr el Gateway se degradaría sin que nada del repo lo note.
+  Criterio para el ODD que corresponde (propio, no adhesivo a este): la vigencia
+  **observable desde fuera del host** — una serie temporal o un watcher que alerte
+  cuando `last-outcome` envejece o las reparaciones se detienen.
 - Los constantes BPF por endpoint no se pudieron muestrear (el buffer del log
   rotó); su universalidad está argumentada estructuralmente, no medida.
 - El "éxito intermitente" de Forgejo visto el 13-11 no quedó explicado: el host

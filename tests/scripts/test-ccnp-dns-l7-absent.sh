@@ -26,6 +26,13 @@
 # MUST be lifted — lifting it is part of the PR that fixes the hand-off, not a
 # separate heroic act, and not a reason to weaken the assertions.
 #
+# Lifting it is ALSO not enough on its own: the A→B order still holds, and it is
+# written down in odd/tasks/fqdn-egress-recovery.md — "B cannot land before A.
+# Engaging a proxy whose hand-off is broken converts 'toFQDNs silently deny' into
+# 'DNS dies' … acceptance criteria starting at `received > 0`". So the re-land of
+# `rules.dns` proves `received > 0` on the engaged proxy FIRST, and deleting this
+# gate is the last step of that PR, never the first.
+#
 # If you are reading this because the gate is red and you want it green: the gate
 # is not the problem. Read the FAIL message, then the postmortem.
 #
@@ -63,7 +70,7 @@ for doc in $(seq 0 $((docs - 1))); do
   # `rules:` under a toPorts entry is the L7 switch. Any of it on the DNS plane
   # installs an HTTP/DNS proxy hop that this datapath cannot complete.
   if printf '%s\n' "$body" | sed 's/[[:space:]]*#.*//' | grep -Eq '^[[:space:]]+rules:'; then
-    fail "${name}: carries an L7 'rules:' block — the DNS path must stay L4 until the pod→L7 hand-off completes (transparent=null). See docs/research/postmortem-2026-11-15-datapath-handoff.md §4a; lifting this gate is part of the PR that fixes the hand-off."
+    fail "${name}: carries an L7 'rules:' block — the DNS path must stay L4 until the pod→L7 hand-off completes (transparent=null). See docs/research/postmortem-2026-11-15-datapath-handoff.md §4a; lifting this gate is part of the PR that fixes the hand-off, and the re-land still proves received > 0 first (odd/tasks/fqdn-egress-recovery.md, order A→B). — re-land only with received > 0 first, then delete this gate (order A→B: odd/tasks/fqdn-egress-recovery.md)"
   else
     ok "${name}: no L7 rules block"
   fi
@@ -71,7 +78,7 @@ done
 
 # --- 2. no FQDN selectors on the DNS path ------------------------------------
 if code "$POLICY" | grep -Eq 'toFQDNs|matchName|matchPattern'; then
-  fail "the DNS policy carries an FQDN selector — the FQDN proxy never receives on this datapath (measured: received=0) until the pod→L7 hand-off completes; see docs/research/postmortem-2026-11-15-datapath-handoff.md §4a"
+  fail "the DNS policy carries an FQDN selector — the FQDN proxy never receives on this datapath (measured: received=0) until the pod→L7 hand-off completes; see docs/research/postmortem-2026-11-15-datapath-handoff.md §4a — re-land only with received > 0 first, then delete this gate (order A→B: odd/tasks/fqdn-egress-recovery.md)"
 else
   ok "no FQDN selector on the DNS path"
 fi
@@ -86,7 +93,7 @@ code "$POLICY" | grep -q '"53"' \
 [ "$FAILED" -eq 0 ] && ok "both L4 lanes and the :53 pin are intact"
 
 if [ "$FAILED" -ne 0 ]; then
-  echo "FAIL: the DNS plane is not in its safe shape — the pod→L7 hand-off is still broken (transparent=null), so engaging a proxy here takes DNS down cluster-wide. Postmortem: docs/research/postmortem-2026-11-15-datapath-handoff.md §4a. Lift this gate only in the PR that fixes the hand-off." >&2
+  echo "FAIL: the DNS plane is not in its safe shape — the pod→L7 hand-off is still broken (transparent=null), so engaging a proxy here takes DNS down cluster-wide. Postmortem: docs/research/postmortem-2026-11-15-datapath-handoff.md §4a. Lift this gate only in the PR that fixes the hand-off, and only after received > 0 on the engaged proxy (order A→B: odd/tasks/fqdn-egress-recovery.md)." >&2
   exit 1
 fi
 echo "PASS: DNS plane stays L4-only (no L7 rules, no FQDN selectors)"

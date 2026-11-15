@@ -6,8 +6,11 @@
 # What happened: `rules.dns` (L7) was added to `ccnp-global-dns-egress` to make the
 # FQDN proxy see the queries. The redirect installed, but the proxy never received
 # a single query (`policy_l7_total{proxy_type="fqdn",rule="received"} = 0`) because
-# the pod→L7 hand-off does not complete on this datapath: the Envoy listener is not
-# `IP_TRANSPARENT`, so a captured flow is consumed silently. The result was not a
+# the pod→L7 hand-off does not complete on this datapath: the flow arrives at the
+# redirect and never reaches the proxy (no RST, `downstream_cx_total` flat, with the
+# policy allowing it). The exact cause is still open — the original
+# "listener is not IP_TRANSPARENT" reading was REFUTED, see the LIFTING CONDITION
+# below. The result was not a
 # denied egress — it was a cluster-wide DNS outage in under a minute, in every
 # namespace, while the node itself kept resolving.
 #
@@ -15,6 +18,42 @@
 # and NO FQDN selectors. Engaging a proxy on the DNS path can only be re-landed
 # together with a measured `received > 0` on that proxy (the four-check gate in
 # odd/tasks/forgejo-oidc-discovery.md), never as a policy edit alone.
+#
+# LIFTING CONDITION (declared, never discovered).
+#
+# This prohibition is CORRECT only while the pod→L7 hand-off does not complete.
+# The condition names HOW TO KNOW, never a cause - the cause is not isolated.
+#
+#   still broken, measured: `received = 0` with the policy engaged, the TPROXY
+#   counter incrementing, and `downstream_cx_total` flat: the flow is redirected
+#   and never arrives (no RST, with the policy allowing it).
+#
+#   fixed, and the only exit: `received > 0` on the engaged proxy, then the A->B
+#   order below - never a field in `config_dump`.
+#
+#   The listener socket is NOT the problem, and that is measured, not assumed:
+#   the Gateway maps to `127.0.0.1:12759` (`cilium-dbg service list`:
+#   192.168.100.241:443 -> 127.0.0.1:12759) and that exact socket carries
+#   `transparent` (`ss -lntOe --inet-sockopt` -> inet-sockopt: (... transparent ...),
+#   fwmark:0xb00). Cilium never sets the config_dump field; cilium-envoy sets the
+#   socket option. So do not go looking for a missing socket option: what is open is
+#   the response path (mark validation / reverse NAT); see
+#   docs/research/postmortem-2026-11-15-datapath-handoff.md §8.
+#
+# Lifting this gate belongs to the PR that fixes the hand-off, not to a PR that
+# weakens the assertions, and not a separate heroic act. Upstream
+# cilium/cilium#49962 is CLOSED as not_planned, so there is nothing to wait for
+# from there either.
+#
+# Lifting it is ALSO not enough on its own: the A→B order still holds, and it is
+# written down in odd/tasks/fqdn-egress-recovery.md — "B cannot land before A.
+# Engaging a proxy whose hand-off is broken converts 'toFQDNs silently deny' into
+# 'DNS dies' … acceptance criteria starting at `received > 0`". So the re-land of
+# `rules.dns` proves `received > 0` on the engaged proxy FIRST, and deleting this
+# gate is the last step of that PR, never the first.
+#
+# If you are reading this because the gate is red and you want it green: the gate
+# is not the problem. Read the FAIL message, then the postmortem.
 #
 # Static check by design: runs pre-merge, no cluster, no kubeconfig.
 # Set CCNP_DNS_POLICY to point the probe at another file (used to prove the probe
@@ -50,7 +89,7 @@ for doc in $(seq 0 $((docs - 1))); do
   # `rules:` under a toPorts entry is the L7 switch. Any of it on the DNS plane
   # installs an HTTP/DNS proxy hop that this datapath cannot complete.
   if printf '%s\n' "$body" | sed 's/[[:space:]]*#.*//' | grep -Eq '^[[:space:]]+rules:'; then
-    fail "${name}: carries an L7 'rules:' block — the DNS path must stay L4 (see the 2026-11-15 outage)"
+    fail "${name}: carries an L7 'rules:' block — the DNS path must stay L4 until the pod→L7 hand-off completes . See docs/research/postmortem-2026-11-15-datapath-handoff.md §4a; lifting this gate is part of the PR that fixes the hand-off, and the re-land still proves received > 0 first (odd/tasks/fqdn-egress-recovery.md, order A→B). — re-land only with received > 0 first, then delete this gate (order A→B: odd/tasks/fqdn-egress-recovery.md)"
   else
     ok "${name}: no L7 rules block"
   fi
@@ -58,7 +97,7 @@ done
 
 # --- 2. no FQDN selectors on the DNS path ------------------------------------
 if code "$POLICY" | grep -Eq 'toFQDNs|matchName|matchPattern'; then
-  fail "the DNS policy carries an FQDN selector — the FQDN proxy never receives on this datapath (measured: received=0)"
+  fail "the DNS policy carries an FQDN selector — the FQDN proxy never receives on this datapath (measured: received=0) until the pod→L7 hand-off completes; see docs/research/postmortem-2026-11-15-datapath-handoff.md §4a — re-land only with received > 0 first, then delete this gate (order A→B: odd/tasks/fqdn-egress-recovery.md)"
 else
   ok "no FQDN selector on the DNS path"
 fi
@@ -73,7 +112,7 @@ code "$POLICY" | grep -q '"53"' \
 [ "$FAILED" -eq 0 ] && ok "both L4 lanes and the :53 pin are intact"
 
 if [ "$FAILED" -ne 0 ]; then
-  echo "FAIL: the DNS plane is not in its safe shape" >&2
+  echo "FAIL: the DNS plane is not in its safe shape — the pod→L7 hand-off is still broken , so engaging a proxy here takes DNS down cluster-wide. Postmortem: docs/research/postmortem-2026-11-15-datapath-handoff.md §4a. Lift this gate only in the PR that fixes the hand-off, and only after received > 0 on the engaged proxy (order A→B: odd/tasks/fqdn-egress-recovery.md)." >&2
   exit 1
 fi
 echo "PASS: DNS plane stays L4-only (no L7 rules, no FQDN selectors)"

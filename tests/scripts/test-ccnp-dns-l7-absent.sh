@@ -29,9 +29,13 @@
 #   and never arrives (no RST, with the policy allowing it).
 #
 #   fixed, and the only exit: `received > 0` on the engaged proxy, then the A->B
-#   order below. NOT a field in `config_dump` - the listener has `IP_TRANSPARENT`
-#   set (verified with `ss` on the node), so searching for a missing socket option
-#   is a dead end. The open hypotheses live in response-path mark validation
+#   order below - never a field in `config_dump`.
+#
+#   The listener socket: Cilium does set `IP_TRANSPARENT` on its proxy sockets
+#   (source v1.20.4 + `ss` on the node), so a MISSING socket option is a dead end.
+#   Whether the Gateway's own listener is one of those sockets is NOT yet tied to
+#   the failing flow: measure `bpf lb list` -> `127.0.0.1:<port>` -> `ss` on THAT
+#   port. The open hypotheses live in response-path mark validation
 #   (`src_valid_mark = 1`, proxy `fwmark`); see
 #   docs/research/postmortem-2026-11-15-datapath-handoff.md §8.
 #

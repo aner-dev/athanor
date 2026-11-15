@@ -37,10 +37,15 @@ echo "policy: $POLICY"
 code() { sed 's/[[:space:]]*#.*//' "$1" | sed '/^[[:space:]]*$/d'; }
 
 # --- 1. no L7 rules on the DNS path -----------------------------------------
-for doc in 0 1; do
+# Iterate EVERY document, not a fixed pair: a guard that only looks at the first
+# two documents lets a third one reintroduce the outage and report green (found
+# by independent verification on the first version of this probe).
+docs=$(awk '/^---$/{c++} END{print c+1}' "$POLICY")
+for doc in $(seq 0 $((docs - 1))); do
   body=$(awk -v n="$doc" 'BEGIN{c=0} /^---$/{c++; next} c==n' "$POLICY")
-  [ -n "$body" ] || continue
+  [ -n "$(printf '%s' "$body" | tr -d '[:space:]')" ] || continue
   name=$(printf '%s\n' "$body" | awk '/^  name: /{print $2; exit}')
+  [ -n "$name" ] || name="document $doc"
 
   # `rules:` under a toPorts entry is the L7 switch. Any of it on the DNS plane
   # installs an HTTP/DNS proxy hop that this datapath cannot complete.

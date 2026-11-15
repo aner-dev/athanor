@@ -163,14 +163,38 @@ contador TPROXY incrementando y `downstream_cx_total` plano. No usar
 ## 8. Desconocidos declarados
 
 - ~~Por qué Cilium genera el listener sin `transparent`~~ — **REFUTADO el
-  2026-11-16** por lectura de source (v1.20.4) y medición del nodo por el lane del
-  datapath: `Listener.transparent` y `UseOriginalDst` **no los setea ningún camino
-  de código de Cilium**, así que `transparent=null` es lo normal y no una señal de
-  defecto; `IP_TRANSPARENT` lo aplica **incondicionalmente** el filtro
-  `cilium.bpf_metadata` al crear el socket (`bpf_metadata.cc` +
-  `socket_option_ip_transparent.cc`, `STATE_PREBIND`), y `external-envoy-proxy`
-  sólo cambia quién arranca Envoy (`pkg/envoy/cell.go:147`). En el nodo hay **4
-  listeners de loopback con `transparent` seteado** y `fwmark:0xa00/0xb00`.
+  2026-11-16** con evidencia de código y de nodo, por el lane del datapath
+  (mediciones citadas literales, crédito suyo). Cilium **v1.20.4**, `cilium/proxy`
+  según `go.mod:25`:
+  - El listener del Gateway no declara transparencia: los literales están en
+    `operator/pkg/model/translation/envoy_listener.go:309` (combinado) y
+    `:438`/`:483`/`:515` (por puerto); el único socket option aplicado ahí es
+    keepalive (`:244`). Los listeners L7 se construyen en
+    `pkg/envoy/xds_server_ads.go:413` (`getListenerConf`) → `:440`
+    (`GetListenerFilter`). `Listener.transparent` y `UseOriginalDst` no aparecen en
+    ningún camino de código (0 matches en `pkg/envoy/**` y `operator/**` fuera del
+    `listener.pb.go` generado). **`transparent=null` es la forma normal.**
+  - `IP_TRANSPARENT` lo aplica **cilium-envoy, incondicionalmente**, vía el filtro
+    `cilium.bpf_metadata`: `pkg/envoy/model.go:159-175`
+    (`UseOriginalSourceAddress`), aplicado en
+    `pkg/ciliumenvoyconfig/cec_resource_parser.go:520`/`:613`; del lado C++,
+    `cilium/bpf_metadata.cc` ("Set the SO_MARK …, IP_TRANSPARENT & SO_REUSEADDR for
+    the listen socket") + `socket_option_ip_transparent.cc:23-45` (`STATE_PREBIND`).
+  - `external-envoy-proxy` **no participa**: única lectura en `pkg/envoy/cell.go:147`
+    (`if !option.Config.ExternalEnvoyProxy { return &onDemandXdsStarter{...} }`), o
+    sea sólo decide quién arranca Envoy. No aparece en `pkg/envoy/xds_server*.go`,
+    `pkg/envoy/model.go`, `operator/pkg/model/translation/*` ni
+    `pkg/ciliumenvoyconfig/*`.
+  - En el nodo, `ss -lnptOe --inet-sockopt` (desde el agent hostNetwork) muestra
+    **4 listeners de loopback con `transparent`**: `127.0.0.1:18962 fwmark:0xa00`,
+    `:45447` (`cilium-agent`), `:12713`, `:12759` con `fwmark:0xb00`.
+  - **Límite honesto de esa medición, declarado por quien la hizo:** ninguno de esos
+    cuatro puertos es el del proxy del Gateway (`18035`/`14596` observados), y el
+    vínculo "el listener del Gateway es uno de ellos" **no está probado**. Cierra la
+    cadena con: puerto actual del Gateway (`cilium-dbg service list`/`bpf lb list`
+    para `10.43.249.204:443`), `ss` de **ese** puerto con una probe en curso, y
+    comparación aritmética `packet_mark & rule_mask` contra el `fwmark` de la regla
+    (`ip rule show`), no una igualdad cruda entre marcas de distinta longitud.
 - **Hipótesis líder hoy (misma familia que el mark clobber del 2026-11-06):**
   `net.ipv4.conf.all.src_valid_mark = 1` (lo pone Tailscale) y `rp_filter = 0`
   medidos en el nodo, con los listeners del proxy marcados con `fwmark`. El flujo

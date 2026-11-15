@@ -8,7 +8,7 @@ rollout de Forgejo (su init crea el provider OIDC contra `auth.athanor.local`)
 y dejó el canario de observabilidad FQDN en rojo estructural
 (`odd/tasks/fqdn-egress-observability.md` L19-L20).
 
-Status: Active — **mecanismo medido y fix propuesto** (PR que toca valores de Cilium: requiere ventana humana). Date: 2026-11-13 (last Status Date).
+Status: Active — **defecto confirmado, sin fix por valor de Cilium**; el paquete upstream está parkeado y la salida operativa es la convención ClusterIP. Date: 2026-11-15 (last Status Date).
 
 Branch TBD (`wt switch -c <type>/<slug> --base forgejo/main`). Delivery:
 `ask-on-risk`. Test runner: ninguno unitario — diagnóstico de datapath
@@ -96,3 +96,38 @@ mark clobber), no en la de "política mal escrita".
   **LEVER: `enable-bpf-tproxy: true`** (via `postRenderers`, per L10) — predicted: `EnableBPFTProxy: true`, listener `transparent: true`, pod→VIP **200**. Falsifier: `EnableBPFTProxy` still false after the flip ⇒ the break is Envoy-side listener transparency and no Cilium value fixes it.
   Cleanup: `dbg-vip-tpx-*`, `dbg-vip-ctl-*`, `dbg-envoy-cfg3-*` deleted (0 leftovers), `/tmp/cd3-*.json` removed; no manifest, CNP or HelmRelease touched.
 - L13 (lever, 2026-11-14): el worker cerró el punto exacto. `enable-bpf-tproxy` está **ausente** del ConfigMap (⇒ false; corrige mi lectura previa de L8-L9 que lo daba por `true` — error mío). Con TPROXY por iptables: el SYN del pod se marca (`mark 0x4390200`), la regla `CILIUM_PRE_mangle` **sí dispara** (delta 7 durante la probe fallida, 0 con el control a `quay.io`), la ruta `fwmark 0x200 → table 2004 → local default lo` existe y Envoy **escucha** en `127.0.0.1:14596`… pero el listener tiene `transparent=null`/`use_original_dst=null`: sin socket `IP_TRANSPARENT` el kernel consume el SYN en silencio. **LEVER: `enable-bpf-tproxy: "true"`** (mismo patch postRenderers). Predicción falsable: `cilium-dbg config` muestra `EnableBPFTProxy: true`, caen las reglas TPROXY de iptables, **y pod→VIP devuelve 200** (más el criterio del lane Lidarr: `fqdn cache list` no vacía y `rule=forwarded` > 0). Falsificador: si `EnableBPFTProxy` queda en false, el problema es la transparencia del listener de Envoy y **ningún valor de Cilium lo arregla** → clase upstream, y la salida es la convención "in-cluster usa ClusterIP" (opción B del ODD).
+
+## Cierre del ciclo de intentos (2026-11-15) — el balance honesto
+
+Cuatro valores de chart probados contra el hand-off. **Ninguno lo arregla**, y dos
+costaron una caída:
+
+| PR | Valor | Qué pasó |
+|---|---|---|
+| `#469` | `socketLB.hostNamespaceOnly: false` | no-op: con `gatewayAPI.enabled: true` el chart hard-codea `bpf-lb-sock-hostns-only`. Además corrompió el `extraConfig:` del `helm-release.yaml` (se tragó sus hijos) — corregido en `#517` |
+| `#487` | el mismo par dentro de `extraConfig` | el release falla: `mapping key already defined` |
+| `#491` | `postRenderers` → `bpf-lb-sock-hostns-only: "false"` | el ConfigMap cambia y tras reiniciar el agente aparece `Socket LB Coverage: Full`… y el síntoma **sigue** |
+| `#505` | `enable-bpf-tproxy: true` | `EnableBPFTProxy: true` verificado en el binario, síntoma **idéntico**, y **se cae el ingress completo** (`forgejo`/`authelia`/`grafana` en `000`) |
+
+`#517` (`c464e97e`) retira todo y deja Cilium en los defaults del chart, con el
+`helm-release.yaml` restaurado byte a byte desde `0783341e`.
+
+**Dos hallazgos que valen más que los intentos:**
+
+1. **El DS de cilium no tiene checksum del `cilium-config`** — medido: las
+   annotations del pod template son sólo `restartedAt` y `prometheus.io/*`. Sin
+   `rollout restart` manual, un cambio de config **no** reinicia el agente, así
+   que el experimento parece inerte (`kubectl rollout status` dice *successfully
+   rolled out* sin haber roleado nada). TIL
+   `docs/til/2026-11-15-cilium-config-needs-agent-restart.md`.
+2. **El mecanismo, cerrado**: TPROXY dispara (delta 7 vs 0 control), la ruta
+   `fwmark 2004` existe, Envoy escucha, y el listener tiene `transparent=null`,
+   `use_original_dst=null` ⇒ el kernel consume el flujo capturado. Los valores
+   mueven *cómo* se intenta el redirect, no *si el listener acepta*.
+
+**Salida adoptada:** convención
+`docs/conventions/in-cluster-client-endpoints.md` (un cliente in-cluster usa
+ClusterIP, nunca el VIP) + reporte upstream parkeado en
+`docs/research/cilium-issues-index.md` → `Pending (NOT FILED)` (`#49962`, open,
+sin fecha). Postmortem completo:
+`docs/research/postmortem-2026-11-15-datapath-handoff.md` (PR `#519`).

@@ -188,3 +188,40 @@ criteria starting at `received > 0`.
 What is kept from `#510`: the TIL, the acceptance-criteria ordering and the
 retro-correction of L5 — all still correct. What is withdrawn: the policy
 change, until the hand-off works.
+
+## Estado final del incidente (2026-11-15, tarde)
+
+Lo que se estabilizó y lo que quedó abierto, medido al cierre:
+
+- **Cilium**: defaults del chart (`#517`, `c464e97e`). Dos experimentos retirados
+  (socket-LB, BPF TPROXY), un tercero nunca aplicado (`rules.dns` ya revertido en
+  `#514`). El ConfigMap vivo no lleva ninguna clave propia.
+- **DNS**: sano en `victoriametrics`, `flux-system` y `kube-system`
+  (`getent hosts quay.io` → OK desde un pod de cada uno).
+- **Ingress**: `forgejo` 200, `authelia` 200, `grafana` 200.
+- **Forgejo**: recuperado **desde git** con `#518` (bloque `gitea.oauth`
+  retirado). El HR quedó `Ready=True` con el `oauth` **ausente en el spec**, pod
+  1/1. El bloque no vuelve hasta que exista un login completo (los cuatro
+  chequeos de `odd/tasks/forgejo-oidc-discovery.md`).
+- **`toFQDNs`**: tan roto como antes de la sesión. `received = 0` sigue siendo el
+  síntoma del hand-off, no de la política.
+- **Guard nuevo**: `tests/scripts/test-ccnp-dns-l7-absent.sh` como GATE en
+  `pr-gate.yaml` (`#522`) — el plano DNS no puede volver a llevar L7 ni selectores
+  FQDN sin que el gate lo nombre. RED contra `38f480cb^`, GREEN contra `main`.
+
+### Lecciones de método (costaron caídas, no líneas)
+
+1. **Un valor de chart no está probado hasta verlo en el ConfigMap renderizado y
+   en el efecto medido**, y con el agente reiniciado. Los gates de schema no ven
+   ninguna de las dos cosas.
+2. **Enganchar un proxy con el hand-off roto no "no arregla": rompe lo que
+   funcionaba.** Orden A → B, con `received > 0` como primera condición de B.
+3. **Un `probe` se lee con status y tiempo, nunca por exit code.** Tres veces un
+   `wget`/`python` sin captura convirtió una falla en "timeout" y produjo dos
+   afirmaciones falsas.
+4. **DNS roto ⇒ Flux no fetchea ⇒ re-aplica el artefacto viejo** (que contiene la
+   política rota). El corte es suspender la capa, arreglar el objeto vivo, esperar
+   que el **source** avance, reanudar.
+5. **Con Forgejo caído no se puede pushear el fix** (su frontend SSH queda sin
+   backend) **ni Flux puede clonar**: el círculo se rompe parcheando el HR vivo
+   primero.

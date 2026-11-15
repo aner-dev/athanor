@@ -21,15 +21,24 @@
 #
 # LIFTING CONDITION (declared, never discovered).
 #
-# This prohibition is CORRECT only while the pod→L7 hand-off does not complete:
-# the kernel redirects the flow and it does not arrive (no RST, no
-# `downstream_cx_total`, with the policy allowing it). The exact cause is OPEN —
-# the original `transparent=null` attribution was REFUTED
-# (docs/research/postmortem-2026-11-15-datapath-handoff.md §8), and upstream
-# cilium/cilium#49962 is CLOSED as not_planned. The day the hand-off works, this
-# gate is no longer a truth and
-# MUST be lifted — lifting it is part of the PR that fixes the hand-off, not a
-# separate heroic act, and not a reason to weaken the assertions.
+# This prohibition is CORRECT only while the pod→L7 hand-off does not complete.
+# The condition names HOW TO KNOW, never a cause - the cause is not isolated.
+#
+#   still broken, measured: `received = 0` with the policy engaged, the TPROXY
+#   counter incrementing, and `downstream_cx_total` flat: the flow is redirected
+#   and never arrives (no RST, with the policy allowing it).
+#
+#   fixed, and the only exit: `received > 0` on the engaged proxy, then the A->B
+#   order below. NOT a field in `config_dump` - the listener has `IP_TRANSPARENT`
+#   set (verified with `ss` on the node), so searching for a missing socket option
+#   is a dead end. The open hypotheses live in response-path mark validation
+#   (`src_valid_mark = 1`, proxy `fwmark`); see
+#   docs/research/postmortem-2026-11-15-datapath-handoff.md §8.
+#
+# Lifting this gate belongs to the PR that fixes the hand-off, not to a PR that
+# weakens the assertions, and not a separate heroic act. Upstream
+# cilium/cilium#49962 is CLOSED as not_planned, so there is nothing to wait for
+# from there either.
 #
 # Lifting it is ALSO not enough on its own: the A→B order still holds, and it is
 # written down in odd/tasks/fqdn-egress-recovery.md — "B cannot land before A.

@@ -42,6 +42,7 @@ Upstream: `cilium/cilium#49784` (ours, open), `#35559`/`#30510`/`#32592`
 
 | Doc | About |
 | --- | ----- |
+| [matrix-selfhost-audit](matrix-selfhost-audit.md) | Matrix selfhost pre-deploy audit: k8s vs host, Synapse vs Dendrite vs Conduit-family — verdict Synapse monolith + CNPG, docs-only |
 | [postmortem-2026-11-14-contingent-dns-grant](postmortem-2026-11-14-contingent-dns-grant.md) | DNS granted by identity only worked while the node translated the ClusterIP pre-policy; address lanes shipped (`c5df5f20`), no outage |
 | [soulseek-ui](soulseek-ui.md) | ¿Nicotine+ es la mejor UI de Soulseek? Verdict: Nicotine+ desktop, slskd server/web |
 | [bitmagnet](bitmagnet.md) | Bitmagnet as Prowlarr indexer — verdict DEFER, with trigger |

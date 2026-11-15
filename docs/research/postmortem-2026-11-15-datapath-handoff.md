@@ -30,7 +30,7 @@ está bloqueado por el mismo defecto, sin valor de Cilium que lo arregle.
 |---|---|---|---|
 | `#510` (`rules.dns`) | **DNS de pods, cluster-wide** (`getent` rc=2 en 3 namespaces; el host seguía resolviendo) | ~5 min hasta la primera mitigación; volvió a caer por re-aplicación | CCNP re-aplicado desde `059f83f5^`; después revert `#514` |
 | `#510` ciclo 2 | DNS otra vez, + **source de Flux Not Ready** (no resolvía `forgejo-forgejo-ssh.svc` ni `ghcr.io`) | ~10 min | suspender `layer-02`, arreglar el objeto vivo, esperar que el source avance, reanudar |
-| `#505` (`enable-bpf-tproxy`) | **Ingress completo**: `forgejo`, `authelia`, `grafana` en `000`; DNS caído otra vez | ~15 min | `rollout restart ds/cilium-envoy` (el agente solo no alcanzó) + revert `#517` |
+| `#505` (`enable-bpf-tproxy`) | **Ingress completo**: `forgejo`, `authelia`, `grafana` en `000`; DNS caído otra vez. **Atribución corregida el 2026-11-16: NO fue ese valor** — ver nota al pie del timeline | ~15 min | `rollout restart ds/cilium-envoy` + revert `#517` |
 | Forgejo (concurrente) | `forgejo.athanor.local` **503**, HR `UpgradeFailed/Stalled`, sin rollback automático | ~2 h (con reintentos) | sacar el bloque `gitea.oauth` en vivo + `flux reconcile --reset`, después `#518` desde git |
 
 ## 3. Línea de tiempo (lo que cambió el rumbo)
@@ -59,8 +59,17 @@ está bloqueado por el mismo defecto, sin valor de Cilium que lo arregle.
    aplica incondicionalmente el filtro `cilium.bpf_metadata` al crear el socket.
 9. **#510** `rules.dns` en el CCNP de DNS → DNS caído cluster-wide en <1 min.
    `received` sigue en 0: el redirect existe y no entrega nada.
-10. **#505** `enable-bpf-tproxy: true` → `EnableBPFTProxy: true`, y el
-    **ingress** se cae. `#517` retira las dos claves; Cilium vuelve a defaults.
+10. **#505** `enable-bpf-tproxy: true` — **atribución retirada el 2026-11-16**:
+    ese PR (`aa57847b`) **sólo agregó un comentario**, no cambió ningún valor;
+    `git diff --stat 0783341e..main -- helm-release.yaml` es **vacío** (main es
+    byte a byte la base previa) y `bpf.tproxy: true` estaba **antes** del
+    experimento. Verificado hoy: el ConfigMap vivo lleva `enable-bpf-tproxy:
+    "true"`, el agente reporta `EnableBPFTProxy: true` (`cilium-dbg config --all`)
+    y el ingress está **sano** (`forgejo` 200, `authelia` 200, `grafana` 200). O
+    sea: **ese valor no tumba el ingress**, y la caída de esa ventana quedó sin
+    causa atribuida — se correlacionó con el reconcile, no con la clave. Lección
+    aplicada al revés de como la escribí: atribuir por correlación también me pasó
+    a mí.
 11. **#518** retira el bloque OIDC de Forgejo (tercera caída del forge por ese
     bloque) y el forge vuelve, ya desde git.
 
@@ -100,7 +109,7 @@ clonar — huevo y gallina que sólo se rompe parcheando el HR en vivo primero.
 | "el backend loopback es la causa" | el frontend `.241:2222` (backend **pod IP**) también cuelga; lo que cambia es qué frena: política, no datapath |
 | "es un upstream stall de Envoy" | contadores del cluster de forgejo planos durante la probe |
 | "el proxy FQDN no recibe por falta de `rules.dns`" | con `rules.dns` aplicado, `received` sigue en **0** y encima el DNS se cae |
-| "`enable-bpf-tproxy` arregla el hand-off" | `EnableBPFTProxy: true` y el ingress se cae |
+| "`enable-bpf-tproxy` arregla el hand-off" | sigue roto con `EnableBPFTProxy: true` activo — **y el valor estaba activo desde antes**: no arregla ni rompe (corregido 2026-11-16) |
 | "es la cobertura de socket LB" | con `Full`, el SYN ya se redirige… y muere igual |
 
 ## 6. Espacio de soluciones, con condiciones

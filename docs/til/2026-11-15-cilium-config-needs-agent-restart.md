@@ -33,3 +33,9 @@ Detalle completo en `docs/research/postmortem-2026-11-15-datapath-handoff.md` §
 **La regla que queda:** un valor de chart no está probado hasta que aparece en el
 ConfigMap **renderizado** *y* el agente reinició. Los gates de schema y el
 `validate-kustomize` no ven ninguna de las dos cosas.
+
+**Corroborado en un segundo entorno (2026-11-15).** El lane de validación k3d
+llegó al mismo muro por su cuenta: en un cluster descartable las mediciones
+también salían "inertes" hasta hacer `kubectl rollout restart ds/cilium` a mano,
+y ahora sabe por qué hacía falta. Dos entornos distintos, mismo síntoma: no es un
+accidente de este cluster, es cómo se comporta el chart.

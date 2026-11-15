@@ -16,6 +16,19 @@
 # together with a measured `received > 0` on that proxy (the four-check gate in
 # odd/tasks/forgejo-oidc-discovery.md), never as a policy edit alone.
 #
+# LIFTING CONDITION (declared, never discovered).
+#
+# This prohibition is CORRECT only while the pod→L7 hand-off does not complete:
+# the kernel redirects the flow and the Envoy listener has no `IP_TRANSPARENT`
+# socket, so a captured flow is consumed silently (`transparent=null`;
+# docs/research/postmortem-2026-11-15-datapath-handoff.md §4a, upstream
+# cilium/cilium#49962). The day that is fixed, this gate is no longer a truth and
+# MUST be lifted — lifting it is part of the PR that fixes the hand-off, not a
+# separate heroic act, and not a reason to weaken the assertions.
+#
+# If you are reading this because the gate is red and you want it green: the gate
+# is not the problem. Read the FAIL message, then the postmortem.
+#
 # Static check by design: runs pre-merge, no cluster, no kubeconfig.
 # Set CCNP_DNS_POLICY to point the probe at another file (used to prove the probe
 # actually fails on the pre-revert shape).
@@ -50,7 +63,7 @@ for doc in $(seq 0 $((docs - 1))); do
   # `rules:` under a toPorts entry is the L7 switch. Any of it on the DNS plane
   # installs an HTTP/DNS proxy hop that this datapath cannot complete.
   if printf '%s\n' "$body" | sed 's/[[:space:]]*#.*//' | grep -Eq '^[[:space:]]+rules:'; then
-    fail "${name}: carries an L7 'rules:' block — the DNS path must stay L4 (see the 2026-11-15 outage)"
+    fail "${name}: carries an L7 'rules:' block — the DNS path must stay L4 until the pod→L7 hand-off completes (transparent=null). See docs/research/postmortem-2026-11-15-datapath-handoff.md §4a; lifting this gate is part of the PR that fixes the hand-off."
   else
     ok "${name}: no L7 rules block"
   fi
@@ -58,7 +71,7 @@ done
 
 # --- 2. no FQDN selectors on the DNS path ------------------------------------
 if code "$POLICY" | grep -Eq 'toFQDNs|matchName|matchPattern'; then
-  fail "the DNS policy carries an FQDN selector — the FQDN proxy never receives on this datapath (measured: received=0)"
+  fail "the DNS policy carries an FQDN selector — the FQDN proxy never receives on this datapath (measured: received=0) until the pod→L7 hand-off completes; see docs/research/postmortem-2026-11-15-datapath-handoff.md §4a"
 else
   ok "no FQDN selector on the DNS path"
 fi
@@ -73,7 +86,7 @@ code "$POLICY" | grep -q '"53"' \
 [ "$FAILED" -eq 0 ] && ok "both L4 lanes and the :53 pin are intact"
 
 if [ "$FAILED" -ne 0 ]; then
-  echo "FAIL: the DNS plane is not in its safe shape" >&2
+  echo "FAIL: the DNS plane is not in its safe shape — the pod→L7 hand-off is still broken (transparent=null), so engaging a proxy here takes DNS down cluster-wide. Postmortem: docs/research/postmortem-2026-11-15-datapath-handoff.md §4a. Lift this gate only in the PR that fixes the hand-off." >&2
   exit 1
 fi
 echo "PASS: DNS plane stays L4-only (no L7 rules, no FQDN selectors)"

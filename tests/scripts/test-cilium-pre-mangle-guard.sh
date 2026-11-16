@@ -22,6 +22,13 @@
 #      outage: the first copy still returns, but a pile must not survive)
 #   7. a repair that keeps failing exits 21 and notifies ONCE, not once per tick
 #   8. remove clears every copy and status then reports ABSENT
+#   9. every run publishes itself as a textfile-collector artifact, because the
+#      guard's health is otherwise invisible: if the cron dies the Gateway
+#      degrades and no series anywhere notices (see
+#      odd/tasks/host-plane-guard-observability.md). The artifact must be
+#      world-readable (node-exporter reads it as uid 65534), atomic (a
+#      half-written file breaks the whole scrape, not one series), and it must
+#      carry the outcome as a number so `0` is a measurement, not an absence
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -146,6 +153,46 @@ printf 'GUARD\nOTHER\nGUARD\n' >"$FAKE_STATE"
 env FAKE_MODE=ok "$GUARD" remove >/dev/null 2>&1
 [ "$(grep -cx GUARD "$FAKE_STATE")" = 0 ] || { echo "FAIL [remove]: copies left"; fails=$((fails + 1)); }
 check "status after remove -> ABSENT" 1 "ABSENT" env FAKE_MODE=ok "$GUARD" status
+
+# 9. health published as a textfile-collector artifact
+PROM="$STATE_DIRECTORY/metrics.prom"
+printf 'OTHER\n' >"$FAKE_STATE"; rm -rf "$STATE_DIRECTORY"
+env FAKE_MODE=ok "$GUARD" converge >/dev/null 2>&1 || true
+if [ ! -f "$PROM" ]; then
+  echo "FAIL [metrics]: no metrics.prom after a converged run"; fails=$((fails + 1))
+else
+  grep -qE '^cilium_pre_mangle_guard_last_run_timestamp_seconds [0-9]{10}$' "$PROM" \
+    || { echo "FAIL [metrics]: timestamp series missing or not an epoch"; fails=$((fails + 1)); }
+  # the first run REPAIRED, and a successful repair leaves the guard in place:
+  # reporting 0 there would page on every legitimate repair
+  grep -qE '^cilium_pre_mangle_guard_in_place 1$' "$PROM" \
+    || { echo "FAIL [metrics]: a successful repair did not export in_place 1"; fails=$((fails + 1)); }
+  want_rt="$(cat "$STATE_DIRECTORY/repaired-total" 2>/dev/null || echo 0)"
+  have_rt="$(awk '/^cilium_pre_mangle_guard_repaired_total /{print $2}' "$PROM")"
+  [ "$want_rt" = "$have_rt" ] \
+    || { echo "FAIL [metrics]: repaired_total $have_rt, state says $want_rt"; fails=$((fails + 1)); }
+  mode="$(stat -c '%a' "$PROM")"
+  [ "$mode" = "644" ] \
+    || { echo "FAIL [metrics]: mode $mode, must be 644 or node-exporter (65534) cannot read it"; fails=$((fails + 1)); }
+  if ls "$STATE_DIRECTORY"/metrics.prom.tmp >/dev/null 2>&1; then
+    echo "FAIL [metrics]: temp file left behind (write is not atomic)"; fails=$((fails + 1))
+  fi
+  # the timestamp is a clock, not a constant: a run advances it, and that
+  # advance is the whole signal the staleness alert rides on
+  t1="$(awk '/^cilium_pre_mangle_guard_last_run_timestamp_seconds /{print $2}' "$PROM")"
+  sleep 1
+  env FAKE_MODE=ok "$GUARD" converge >/dev/null 2>&1 || true
+  t2="$(awk '/^cilium_pre_mangle_guard_last_run_timestamp_seconds /{print $2}' "$PROM")"
+  [ "$t2" -gt "$t1" ] \
+    || { echo "FAIL [metrics]: timestamp did not advance ($t1 -> $t2)"; fails=$((fails + 1)); }
+  # an unreadable/failed run must publish 0: the alert distinguishes "guard
+  # says it is broken" from "nothing is publishing at all"
+  printf 'OTHER\n' >"$FAKE_STATE"
+  env FAKE_MODE=insertfail "$GUARD" converge >/dev/null 2>&1 || true
+  grep -qE '^cilium_pre_mangle_guard_in_place 0$' "$PROM" \
+    || { echo "FAIL [metrics]: a failed run still claims the guard is in place"; fails=$((fails + 1)); }
+  [ "$fails" -eq 0 ] && echo "ok   [metrics artifact: epoch, counter, in_place, mode 644, atomic, advancing]"
+fi
 
 echo
 if [ "$fails" -eq 0 ]; then echo "PASS: all cilium-pre-mangle-guard properties hold"; else echo "FAIL: $fails assertion(s)"; exit 1; fi

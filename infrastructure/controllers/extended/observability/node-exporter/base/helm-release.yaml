@@ -91,3 +91,14 @@ spec:
       - --no-collector.zfs
       - "--collector.filesystem.mount-points-exclude=^/(dev|proc|sys|var/lib/docker/.+|var/lib/kubelet/.+|var/lib/longhorn/.+)($|/)"
       - "--collector.filesystem.fs-types-exclude=^(autofs|binfmt_misc|bpf|cgroup2?|configfs|debugfs|devpts|devtmpfs|fusectl|hugetlbfs|iso9660|mqueue|nsfs|overlay|proc|procfs|pstore|securityfs|selinuxfs|shm|sysfs|tmpfs|tracefs)$"
+      # Textfile collector, pointed at the state dir of the host-plane
+      # cilium-pre-mangle-guard. That guard keeps the transparent-socket mark
+      # rule first in CILIUM_PRE_mangle and has repaired 226 times in nine days;
+      # it now writes metrics.prom next to its own state, and this reads it.
+      #
+      # WHY THIS PATH AND NOT A MOUNT: hostRootFsMount already puts the host root
+      # at /host/root for --path.rootfs, so this needs no extra volume, no extra
+      # capability and no second process on the node - the guard's own dir is
+      # 0755 and its artefact 0644, both readable by the uid 65534 we run as
+      # (odd/tasks/host-plane-guard-observability.md S3).
+      - "--collector.textfile.directory=/host/root/var/lib/cilium-pre-mangle-guard"

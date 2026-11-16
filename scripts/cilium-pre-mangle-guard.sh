@@ -196,6 +196,44 @@ record_outcome() {
   [ -r "$STATE_FILE" ] && prev="$(cat "$STATE_FILE" 2>/dev/null || true)"
   [ "$prev" = "$outcome" ] || notify "$outcome" "$detail"
   printf '%s\n' "$outcome" >"$STATE_FILE" 2>/dev/null || true
+  export_metrics "$outcome"
+}
+
+# --- Observability ------------------------------------------------------------
+# Why this exists: the counter above reached 226 repairs in nine days and NOTHING
+# read it. The guard is the only thing standing between a rebuilt chain and a
+# total Gateway outage, so its own liveness has to be a series, not a file you
+# cat by hand. See odd/tasks/host-plane-guard-observability.md.
+#
+# Why a textfile and not an exporter: node-exporter already mounts the host root
+# (hostRootFsMount) and runs as uid 65534, so this directory is readable without
+# a new mount, a new credential or a new process on the node.
+#
+# Why atomic and 0644: a half-written file breaks the WHOLE scrape, not one
+# series; and 65534 cannot read a 0600 artefact.
+METRICS_FILE="$STATE_DIR/metrics.prom"
+export_metrics() {
+  local outcome="$1" in_place=0 stamp
+  stamp="$(date +%s)"
+  # A repair that succeeded left the guard in place: `repaired` is success, and
+  # only `unreadable`/`absent`/`cannot` mean the chain is unprotected right now.
+  case "$outcome" in ok|repaired) in_place=1 ;; esac
+  mkdir -p "$STATE_DIR" 2>/dev/null || true
+  {
+    printf '%s\n' \
+      '# HELP cilium_pre_mangle_guard_last_run_timestamp_seconds Unix time of the last completed converge run.' \
+      '# TYPE cilium_pre_mangle_guard_last_run_timestamp_seconds gauge' \
+      "cilium_pre_mangle_guard_last_run_timestamp_seconds $stamp" \
+      '# HELP cilium_pre_mangle_guard_repaired_total Repairs performed since the state dir was created.' \
+      '# TYPE cilium_pre_mangle_guard_repaired_total counter' \
+      "cilium_pre_mangle_guard_repaired_total $(repaired_total)" \
+      '# HELP cilium_pre_mangle_guard_in_place 1 when the guard is first in the chain after this run, 0 when the chain is unprotected.' \
+      '# TYPE cilium_pre_mangle_guard_in_place gauge' \
+      "cilium_pre_mangle_guard_in_place $in_place"
+  } >"$METRICS_FILE.tmp" 2>/dev/null \
+    && chmod 644 "$METRICS_FILE.tmp" 2>/dev/null \
+    && mv "$METRICS_FILE.tmp" "$METRICS_FILE" 2>/dev/null \
+    || true
 }
 
 cmd_status() {

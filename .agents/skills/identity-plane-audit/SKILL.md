@@ -61,6 +61,28 @@ curl -sk -o /dev/null -w '%{http_code} %{redirect_url}\n' https://<host>/
 Accepted green for `edge`: **`302` to `https://auth.athanor.local`**. Everything else is a finding:
 `200` means open, `5xx` means the route is broken (and a broken route is not a protected route).
 
+## Phase 2b — attach mechanics, before blaming the network
+
+A `500` from the gateway after attaching the filter is **not** a policy verdict. It is one of two
+mechanical misses, and the route status tells them apart in one command:
+
+```bash
+kubectl -n <ns> get httproute <route> -o json \
+  | jq -r '.status.parents[]?.conditions[]? | "\(.type)=\(.status) \(.reason)"'
+```
+
+| Status | Meaning | Fix |
+|--------|---------|-----|
+| `ResolvedRefs=False RefNotPermitted` | The `ExternalAuth.backendRef` crosses namespaces and no `ReferenceGrant` names this namespace | add the namespace to `allow-externalauth-routes` in `apps/authelia/base/networking/reference-grant.yaml` |
+| `ResolvedRefs=True` and still `500` | The check is being dropped on the wire, usually egress in a restrictive namespace | add an egress lane to the IdP on `9091` in that namespace's CNP |
+| `ResolvedRefs=True` and `302` | Correct. Authelia answered; the console asks for the second factor | nothing |
+
+Corroborate with Authelia's own log: if it logs the authorization decision for the host, the filter
+works and the request arrived. **No log line at all** means the request never left the namespace.
+
+Also verify the ACL half independently — a `302` proves attach, not policy. Grep the rendered
+`access_control` order for the host and confirm the explicit rule precedes the wildcard.
+
 ## Phase 3 — prove policy
 
 Read `access_control` in `apps/authelia/base/helm-release.yaml`. Check, in order:

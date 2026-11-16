@@ -15,6 +15,26 @@ A hostname missing from this table is a defect, not an omission: the gate fails 
 
 Layer A is the actual control. Layer B only executes if A invokes it.
 
+## Attaching a route is four things, not one
+
+Measured on 2026-11-16 while gating the Longhorn console: the ACL rule and the filter went
+in first, and the console answered **500** for two consecutive merges. Each missing piece fails
+differently, and the failure modes are easy to misread as a network problem:
+
+| # | Piece | Where | Failure signature when missing |
+|---|-------|-------|--------------------------------|
+| 1 | ACL rule with the right policy | `apps/authelia/base/helm-release.yaml` | The wildcard answers `one_factor`; a privileged surface silently downgrades. Nothing fails loudly. |
+| 2 | `ExternalAuth` filter on the route | The `HTTPRoute` rule that serves the host | The route stays open (`200`). Authelia is never consulted. |
+| 3 | **`ReferenceGrant`** naming the route's namespace | `apps/authelia/base/networking/reference-grant.yaml` | Route status `ResolvedRefs=False  RefNotPermitted  "Cross namespace references are not allowed"`; the gateway answers **500** and Authelia logs **nothing at all**. |
+| 4 | Egress lane to the IdP (when the namespace restricts egress) | The app namespace's CNP | Same `500`, but this time the check leaves the namespace and is dropped. Distinguish from (3) by the route status: `ResolvedRefs=True` here. |
+
+Diagnostic order, and it is cheap: read the route's `status.parents[].conditions` **before** touching
+any policy. `RefNotPermitted` is a grant problem, never a CNP problem, and the gateway's `500` is
+generic for both.
+
+Success signature: anonymous `GET` answers `302` to `https://auth.athanor.local/?rd=...`, and
+Authelia logs the authorization decision for that host.
+
 ## Vocabulary (fixed)
 
 `class` — who authenticates:
@@ -47,7 +67,7 @@ Layer A is the actual control. Layer B only executes if A invokes it.
 | hubble.athanor.local | edge | one-factor | ✅ 302 → auth | ADR-119 §8.3 read-only UI |
 | vmui.athanor.local | edge | one-factor | ✅ 302 → auth | ADR-119 §8.3 read-only UI |
 | vmagent.athanor.local | edge | one-factor | ❌ **200** | ADR-119 §8.3 names it; filter never attached (T4) |
-| longhorn.athanor.local | edge | **two-factor** | ❌ **200** | Manages volumes, snapshots, replicas. Unclassified in ADR-119 (T4, T7) |
+| longhorn.athanor.local | edge | **two-factor** | ✅ 302 → auth | Manages volumes, snapshots, replicas. Gated 2026-11-16; step-up proven by the operator |
 | grafana.athanor.local | oidc | one-factor | n/a (302 → own login) | OIDC client `grafana`; token leg pending bridge wiring (T5) |
 | forgejo.athanor.local | oidc | one-factor | n/a (200, own login) | OIDC client `forgejo`; git-over-HTTPS shares the host (ADR-119 §7) |
 | auth.athanor.local | edge | one-factor | n/a (self) | The IdP itself; enrolment and step-up live here |

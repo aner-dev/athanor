@@ -14,11 +14,11 @@ Branch: `feat/homelab-dashboard`. Research: `docs/research/homelab-dashboard.md`
 
 ## Tasks
 
-- [x] T1 (S1,S5): relevar patrón app-template + lanes — scout + lecturas navidrome/qui/linkding — no commit
-- [x] T2 (S1): research doc + INDEX — `docs/research/homelab-dashboard.md` — uncommitted
-- [x] T3 (S1,S6): andamiar `apps/dashboard/homepage/` (ns dashboard, helm-release app-template 5.3.0, config ConfigMap services/settings/bookmarks/widgets/kubernetes) — builds OK x3
-- [x] T4 (S6): wirear route-http internal + forward-auth + reference-grant + CNP + Authelia grant dashboard + `apps/kustomization.yaml` — base-integrity PASS
-- [x] T5 (S6): validar L1-L4 estático — `testing:contract` INCOMPLETE (2 PASS/5 SKIP sin cluster, fail-closed) — k3d lane pendiente post-commit
+- [x] T1 (S1,S5): relevar patrón — `649982f4` (contenido en research, sin commit propio)
+- [x] T2 (S1): research doc + INDEX — `23d654d4`
+- [x] T3+T4 (S1,S6): andamiar + wirear — `71e745d1` (383 líneas, 17 files)
+- [x] T5 (S6): `testing:contract` INCOMPLETE (2 PASS/5 SKIP sin cluster, fail-closed), `testing:workload` INCOMPLETE (sin testing-plan), base-integrity PASS — k3d lane pendiente (requiere push + `k3d:loop`)
+- [ ] T6: cierre + PR (requiere token push/PR del humano)
 - [ ] T6 (S6): work-unit commits firmados + cierre — Risk por slice
 
 ## Log

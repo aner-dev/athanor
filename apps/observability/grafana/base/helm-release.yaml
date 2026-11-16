@@ -30,6 +30,26 @@ spec:
     automountServiceAccountToken: false
     enableServiceLinks: false
 
+    # T12 (S11) — the OIDC token/userinfo legs below dial `auth.athanor.local`
+    # over HTTPS, so THIS pod has to resolve that name to the in-cluster TLS
+    # bridge instead of the Gateway: Service `authelia-in-cluster-issuer` in
+    # namespace `authelia`, ClusterIP 10.43.250.10:443, leaf from
+    # `ClusterIssuer/openbao-pki-issuer`, forwarding to
+    # `authelia-authelia:9091` with `Host: auth.athanor.local` +
+    # `X-Forwarded-Proto: https`. Chart 13.2.7 exposes this as the TOP-LEVEL
+    # `hostAliases` value (`values.yaml:313-317`), which `templates/_pod.tpl`
+    # renders verbatim into the pod spec (`_pod.tpl:17-20`) — NOT
+    # `global.hostAliases`, which this chart has no key for. Only the pod's own
+    # name resolution is redirected; the browser still reaches
+    # `auth.athanor.local` through the Gateway.
+    # COUPLING: the ClusterIP is allocated by the Service; re-pin here if
+    # `authelia-in-cluster-issuer` is ever recreated (same class of pin as the
+    # Blocky/Forgejo ClusterIPs in the runner).
+    hostAliases:
+      - ip: "10.43.250.10"
+        hostnames:
+          - auth.athanor.local
+
     # Probes: real /api/health endpoints on the named `grafana` port.
     # Chart 13.2.7 defaults (templates/_pod.tpl renders top-level
     # livenessProbe/readinessProbe into the main container); pinned here
@@ -1134,6 +1154,29 @@ spec:
           name: grafana-secrets
           key: client_secret
 
+    # T12 (S11): the bridge behind `hostAliases` presents a leaf from the
+    # internal PKI, so the container must trust it or every server-side OIDC
+    # call dies on `x509: certificate signed by unknown authority`. The
+    # namespace carries `trust.athanor.io/root-ca: "true"` (namespace.yaml),
+    # so trust-manager materialises Secret `athanor-homelab-root-ca-bundle`
+    # (key `ca.crt`) here (ADR-070). The image is distroless — no shell, no
+    # package manager — so the pod spec is the ONLY lever: Go reads
+    # SSL_CERT_FILE at process start. Chart keys used, verified against
+    # 13.2.7 `values.yaml`: `env` (:642, a plain map) and `extraSecretMounts`
+    # (:691-698; mount at `templates/_pod.tpl:1384-1389`, volume at
+    # `_pod.tpl:1704-1725`). The whole Secret is mounted as a DIRECTORY so the
+    # bundle's key stays the file name the path names — matching the retrofit
+    # every other labeled namespace uses
+    # (`/etc/trust-manager/bundles/athanor-homelab-root-ca/ca.crt`).
+    env:
+      SSL_CERT_FILE: /etc/trust-manager/bundles/athanor-homelab-root-ca/ca.crt
+    extraSecretMounts:
+      - name: ca-bundle
+        mountPath: /etc/trust-manager/bundles/athanor-homelab-root-ca
+        secretName: athanor-homelab-root-ca-bundle
+        readOnly: true
+        defaultMode: 420
+
     grafana.ini:
       # Server identity for the internal Gateway route (S6/S7):
       # `domain` is the host Grafana expects (cookie scope, CSRF origin)
@@ -1150,12 +1193,22 @@ spec:
         mode: console
       # ADR-119 §8 step 2: native OIDC against the identity plane, with the
       # native login left enabled (Grafana also has local admin) so the failure
-      # mode stays "log in the old way". Three legs, three hosts on purpose:
-      # the browser is redirected to the public auth_url, while the token and
-      # userinfo calls are server-side and dial the in-cluster Service. That
-      # keeps the exchange off `athanor.local` DNS, off the Gateway hop and off
-      # the internal TLS chain (see the plan's residual-risk note in
-      # odd/tasks/authelia-rollout.md).
+      # mode stays "log in the old way". All three legs are
+      # `https://auth.athanor.local` on purpose — the browser is redirected to
+      # the public auth_url, and the two server-side legs reach the SAME name
+      # through the in-cluster TLS bridge because `hostAliases` above points it
+      # at 10.43.250.10 inside this pod only.
+      #
+      # T12 (S11) — the server-side legs used to be plain HTTP against
+      # `authelia-authelia.authelia.svc.cluster.local:9091` and Authelia
+      # answered 400 at the token endpoint: `invalid X-Forwarded-Proto header
+      # value 'http'`. Authelia derives the OIDC issuer from
+      # X-Forwarded-Proto, so a plain-HTTP call advertises an issuer the client
+      # never registered and the exchange fails AFTER the browser leg already
+      # succeeded — the whole login breaks one hop after it looks like it
+      # worked. Measured on Forgejo in exactly this situation; the fix is the
+      # same shape Forgejo's OIDC client uses (TLS bridge + `hostAliases` +
+      # `SSL_CERT_FILE` at the trust-manager bundle).
       auth.generic_oauth:
         enabled: true
         name: Authelia
@@ -1163,8 +1216,8 @@ spec:
         client_id: grafana
         scopes: openid profile email groups
         auth_url: https://auth.athanor.local/api/oidc/authorization
-        token_url: http://authelia-authelia.authelia.svc.cluster.local:9091/api/oidc/token
-        api_url: http://authelia-authelia.authelia.svc.cluster.local:9091/api/oidc/userinfo
+        token_url: https://auth.athanor.local/api/oidc/token
+        api_url: https://auth.athanor.local/api/oidc/userinfo
         # The IdP answers `sub`, `preferred_username`, `name`, `email`, `groups`.
         login_attribute_path: preferred_username
         name_attribute_path: name

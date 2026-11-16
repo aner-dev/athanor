@@ -89,8 +89,21 @@ require_tools() {
 }
 
 require_vault_gate() {
-  [[ -n "${BAO_TOKEN:-}" ]] \
-    || die 2 "BAO_TOKEN is unset — the OpenBao root token is the one authorized pop-up: run 'eval \"\$(mise run bao:auth)\"' in this shell, then retry (ADR-111 D1: no vault unlock, no seeding)"
+  if [[ -n "${BAO_TOKEN:-}" ]]; then
+    return 0
+  fi
+  # A live session cache does NOT satisfy this gate. The cached child carries the
+  # read-only policy `agent-session-reader` (it exists so lookups stop asking for
+  # KeePassXC) and seeding is a write, so adopting it would turn today's clear
+  # refusal into a 403 halfway through a batch. Naming that difference is the
+  # point: the operator minting a session first would still need the pop-up.
+  local session_script reason
+  session_script="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)/bao-session.sh"
+  reason="no live session cache either"
+  if [[ -x "${session_script}" ]] && bash "${session_script}" token >/dev/null 2>&1; then
+    reason="a live session cache exists, but it carries the read-only policy agent-session-reader and seeding writes"
+  fi
+  die 2 "BAO_TOKEN is unset and ${reason} — this lane needs the root token: run 'eval \"\$(mise run bao:auth)\"' in this shell (the one authorized KeePassXC pop-up), then retry (ADR-111 D1: no vault unlock, no seeding)"
 }
 
 assert_path() {
@@ -111,7 +124,7 @@ assert_path() {
     || die 2 "--path '${path}' contains '..' — refusing"
   # Host plane only (D6): this wrapper never touches a k8s/ payload path.
   [[ "${path}" != */data/k8s/* ]] \
-    || die 2 "--path '${path}' is a cluster payload (k8s/*, ADR-088): those are converged from secrets/contract.yaml by 'mise run bao:converge', never hand-seeded here (ADR-111 D6)"
+    || die 2 "--path '${path}' is a cluster payload (k8s/*, ADR-088): those are converged from contracts/contract.yaml by 'mise run bao:converge', never hand-seeded here (ADR-111 D6)"
 }
 
 assert_props() {

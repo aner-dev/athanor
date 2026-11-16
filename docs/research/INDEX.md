@@ -6,6 +6,12 @@ each section; incident chains stay together in timeline order with the verdict
 on one line. Engram mirror topic is noted where one exists (recovery path:
 `mem_context` → `mem_search` by topic → `mem_get_observation`).
 
+## Standing references
+
+| Doc | About |
+| --- | ----- |
+| [cilium-issues-index](cilium-issues-index.md) | Every Cilium issue touched: live FQDN state, open upstream with local verdicts, ruled-out one-liners, decoders |
+
 ## Incident chain: gateway Envoy→pod stall (2026-11-02 → 2026-11-04)
 
 Read in timeline order. Verdict: BPF host routing drops the TPROXY reply;
@@ -24,10 +30,24 @@ Live trackers (ephemeral, retire with the worktrees): `odd/tasks/gateway-envoy-r
 Upstream: `cilium/cilium#49784` (ours, open), `#35559`/`#30510`/`#32592`
 (same-signature precedents).
 
+## Incident chain: pod→proxy L7 hand-off (2026-11-13 → 2026-11-15)
+
+| Doc | About |
+| --- | ------ |
+| `postmortem-2026-11-16-forgejo-oidc-rollout.md` | Tres caídas completas del forge (#430, #442, 2026-11-15) por poner el fetch OIDC en un init con `strategy: Recreate`; por qué la VIP, el HTTP in-cluster y el ClusterIP solo fallaron cada uno en distinto punto; el endpoint TLS in-cluster con ClusterIP pinneada; los cuatro chequeos previos y la receta de revert
+| `postmortem-2026-11-15-datapath-handoff.md` | Dos caídas de DNS cluster-wide y una del ingress causadas por enganchar proxies cuyo hand-off pod→L7 está roto; los tres valores de Cilium que no eran el fix; el lazo DNS→Flux→artefacto viejo; espacio de soluciones S1-S5 |
+| `cilium-issues-index.md` | Sección `Pending (NOT FILED)` actualizada: mecanismo medido (`transparent=null` + TPROXY contando), contrapruebas y los cuatro valores retirados |
+| `cilium-gateway-l7-upstream-issue.draft.md` | Draft parkeado (Cilium no procesa issues de IA); update 2026-11-15 con el mecanismo y la nota de alcance DNS |
+
 ## Other research
 
 | Doc | About |
 | --- | ----- |
+| [matrix-selfhost-audit](matrix-selfhost-audit.md) | Matrix selfhost pre-deploy audit: k8s vs host, Synapse vs Dendrite vs Conduit-family — verdict Synapse monolith + CNPG, docs-only |
+| [postmortem-2026-11-14-contingent-dns-grant](postmortem-2026-11-14-contingent-dns-grant.md) | DNS granted by identity only worked while the node translated the ClusterIP pre-policy; address lanes shipped (`c5df5f20`), no outage |
+| [soulseek-ui](soulseek-ui.md) | ¿Nicotine+ es la mejor UI de Soulseek? Verdict: Nicotine+ desktop, slskd server/web |
+| [bitmagnet](bitmagnet.md) | Bitmagnet as Prowlarr indexer — verdict DEFER, with trigger |
+| [floci-vs-opencloud](floci-vs-opencloud.md) | floci vs OpenCloud for a selfhosted cloud in the homelab |
 | [alchemy-topology](alchemy-topology.md) | — |
 | [data-eng-narrative](data-eng-narrative.md) | — |
 | [linkedin-alternatives-roi-geo](linkedin-alternatives-roi-geo.md) | — |

@@ -1,0 +1,57 @@
+#!/usr/sbin/nft -f
+#
+# VPS edge firewall — default-deny inbound, one public service.
+#
+# This file is a TEMPLATE. Render it before installing:
+#
+#   VPS_SSH_SOURCES='203.0.113.7/32' \
+#   envsubst '${VPS_SSH_SOURCES}' \
+#     < hosts/vps-edge/firewall.nft.template | doas nft -f -
+#
+# Rules out of scope here on purpose (see odd/tasks/haproxy-vps-edge.md):
+#   3478/udp (own DERP) ships with the DERP follow-up, not with this cutover.
+#
+# No `log` statements anywhere (S5): a firewall log is a record of who tried,
+# with their address attached. Counters are enough to answer "did anything hit
+# a closed port", and `nft list ruleset` shows them.
+
+flush ruleset
+
+table inet edge {
+    # SSH is key-only, single user, no root login, no password (sshd hardening
+    # lives in the README). The source set exists so the port is not public by
+    # default; pass a comma-separated list at render time.
+    set ssh_sources {
+        type ipv4_addr
+        flags interval
+        elements = { ${VPS_SSH_SOURCES} }
+    }
+
+    chain input {
+        type filter hook input priority filter; policy drop;
+
+        # Replies to our own outbound connections (package manager, ACME,
+        # headscale -> elsewhere) are not new inbound traffic.
+        ct state established,related accept
+        ct state invalid drop
+
+        iifname "lo" accept
+
+        # ICMP is load-bearing, not a courtesy: without PMTU discovery a TCP
+        # tunnel silently stalls on paths with a smaller MTU than ours.
+        ip protocol icmp accept
+        ip6 nexthdr ipv6-icmp accept
+
+        tcp dport 22 ip saddr @ssh_sources accept comment "ssh: key-only, one user"
+        tcp dport 443 accept comment "the only public service: headscale control"
+    }
+
+    # The box is not a router. Anything "forwarded" is a misconfiguration.
+    chain forward {
+        type filter hook forward priority filter; policy drop;
+    }
+
+    chain output {
+        type filter hook output priority filter; policy accept;
+    }
+}

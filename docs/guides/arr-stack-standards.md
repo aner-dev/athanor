@@ -20,6 +20,7 @@ Scope: Todo el arr-stack, independiente de pelis/series/música. Shapes, no valo
 - PF = POST loopback `127.0.0.1:8080/api/v2/app/setPreferences` (`listen_port + current_network_interface + random_port false + upnp false`, requiere `bypass_local_auth`; DOWN resetea `listen_port:0`). Solo anda compartiendo netns. `VPN_PORT_FORWARDING_LISTENING_PORTS` prohibido con torrent clients.
 - Trampas k8s: regla IPv6 stale `table 51820` en restart brusco → `strategy: Recreate + postStart ip rule del`; gluetun como initContainer restartable solo en k8s ≥1.29 (versión del cluster PROVISIONAL).
 - Handoff a *arr por `emptyDir` con `/tmp/gluetun/forwarded_port` (puerto real), no PV extra. `qbit_manage`/categorías: Exa rate-limit 429, sin evidencia primaria — queda como gap.
+- Tor no es plano de torrent (no transporta UDP; torsocks lo bloquea) y usarlo para BitTorrent daña la red común: torrent va por VPN L3 (AirVPN/WireGuard en gluetun, port-forward en Client Area), Tor queda para TCP sensible por compartimento. Ver `docs/til/2026-11-16-tor-is-not-for-torrenting.md`.
 
 ## L2 indexers (feat/prowlarr)
 - Prowlarr = SSOT de trackers (Sync Level `Add and Remove Only` vs `Full Sync`; URLs + API keys por app). Indexers se syncean por capabilities/categorías.

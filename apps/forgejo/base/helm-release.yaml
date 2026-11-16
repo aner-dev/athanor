@@ -10,6 +10,35 @@ spec:
     kind: OCIRepository
     name: forgejo-oci-chart
     namespace: flux-system
+
+  # Safety net earned by the 2026-11-13 incident (PR #430): the chart runs
+  # `gitea admin auth add-oauth` from the configure-gitea init container, that CLI
+  # rejected the flags, and because this workload is `Recreate` the forge went
+  # down until a human ran `helm rollback`. `remediation.strategy: rollback` makes
+  # Flux perform that rollback itself: a failed upgrade returns to the previous
+  # known-good revision with no intervention.
+  #
+  # `retries: 3` absorbs a transient failure (image pull, cold PVC) before the
+  # rollback fires, and 10m covers a cold start on this node — the same reasoning
+  # recorded on the grafana HR, which is this repo's reference shape.
+  #
+  # `Recreate` is deliberately NOT part of this change: single writer over the git
+  # datadir plus level queues on a RWO volume. See
+  # docs/til/2026-11-13-recreate-es-la-estrategia-honesta.md.
+  # Time-to-rollback budget, not "a generous timeout". Helm waits the FULL
+  # timeout before it declares a failed upgrade, so the arithmetic that matters is
+  # `timeout x (retries + 1)`: the 10m x 4 this repo shipped meant up to ~40
+  # minutes of a down forge before Flux rolled back, which on a `Recreate`
+  # workload is indistinguishable from no safety net (measured 2026-11-13, twice).
+  # 5m covers the observed cold start (~2m: image pull + PVC attach + init
+  # containers) with margin, and 0 retries makes the rollback immediate instead of
+  # retrying a release that is already known broken. A transient failure is
+  # recovered by reconciling again, not by burning the outage budget.
+  upgrade:
+    timeout: 5m
+    remediation:
+      strategy: rollback
+      retries: 0
   # Pod-only labels. Chart 17.3.2 has no pod-only knob: `deployment.labels`
   # feeds Deployment metadata + `spec.selector.matchLabels` + the pod template,
   # so it cannot carry a pod-only label (matchLabels is immutable). The
@@ -42,7 +71,15 @@ spec:
     priorityClassName: "app-stateful"
     global:
       storageClass: "longhorn-strict-local"
-      hostAliases: []
+      # In-cluster OIDC issuer endpoint (odd/tasks/forgejo-oidc-in-cluster-endpoint.md):
+      # resolves the issuer name to the local TLS terminator, so the server-side OIDC
+      # legs never touch the Gateway VIP. Paired with the ClusterIP pinned in
+      # apps/authelia/base/networking/in-cluster-issuer/service.yaml - changing one
+      # without the other breaks the login, and the comment there says the same.
+      hostAliases:
+        - ip: "10.43.250.10"
+          hostnames:
+            - "auth.athanor.local"
       imageRegistry: ""
       imagePullSecrets: []
 
@@ -60,6 +97,36 @@ spec:
         helm.sh/resource-policy: keep # IMPORTANT: Prevents accidental repo's data deletion during `helm uninstall`
 
     clusterDomain: cluster.local
+
+    # -- Internal CA trust for the native OIDC login --
+    # Injected through chart values on purpose — NO postRenderer list patch. A
+    # strategic-merge patch hoists any patched list item to the front of its list
+    # (measured with kustomize against this chart's 17.3.2 render: patching
+    # `configure-gitea` alone reorders initContainers to [configure-gitea,
+    # init-directories, init-app-ini]), and that order is load-bearing because
+    # configure_gitea.sh opens with `gitea migrate`, which reads the app.ini that
+    # init-app-ini writes. With these keys the chart renders the mounts in place, so
+    # a chart bump that adds an init container needs NO roster update here.
+    #
+    # Who gets what: `deployment.env` below lands on every init container plus the
+    # main one; `extraInitVolumeMounts` lands on the init containers that use the
+    # chart's additional-mounts helper (here init-directories, init-app-ini,
+    # configure-gitea). Only `configure-gitea` — where `gitea admin auth add-oauth
+    # --auto-discover-url` fetches https://auth.athanor.local server-side — and
+    # `forgejo` do TLS, so the extra read-only mount on the other two is inert, not
+    # a grant.
+    extraVolumes:
+      - name: trust-manager-root-ca
+        secret:
+          secretName: athanor-homelab-root-ca-bundle
+    extraInitVolumeMounts:
+      - name: trust-manager-root-ca
+        mountPath: /etc/trust-manager/bundles/athanor-homelab-root-ca
+        readOnly: true
+    extraContainerVolumeMounts:
+      - name: trust-manager-root-ca
+        mountPath: /etc/trust-manager/bundles/athanor-homelab-root-ca
+        readOnly: true
 
     # -- Deployment Configuration --
     deployment:
@@ -98,6 +165,13 @@ spec:
             secretKeyRef:
               name: forgejo-metrics
               key: token
+        # Internal CA trust for the pod-side OIDC legs (mounts above).
+        # SSL_CERT_FILE is Go's crypto/x509 trust (the `gitea admin auth` CLI), and
+        # REQUESTS_CA_BUNDLE the Python tooling in the same lane.
+        - name: SSL_CERT_FILE
+          value: /etc/trust-manager/bundles/athanor-homelab-root-ca/ca.crt
+        - name: REQUESTS_CA_BUNDLE
+          value: /etc/trust-manager/bundles/athanor-homelab-root-ca/ca.crt
 
     # deployment strategy
     strategy:
@@ -427,28 +501,31 @@ spec:
           REQUEST_ID_HEADERS: "X-Request-ID,X-Correlation-ID"
         "log.console":
           COLORIZE: "false"
-      # ADR-119 §8 step 2: Forgejo learns to authenticate against the identity
-      # plane, with its own login left enabled (failure mode = log in the old
-      # way). This is NOT app.ini: the chart's startup script runs
-      # `gitea admin auth add-oauth` (and `update-oauth` when the source already
-      # exists), so the auth source is reconciled on every pod start and the
-      # `checksum/oauth_0` annotation rolls the pod when these values change.
+      # -- Native OIDC login: re-landed 2026-11-16 over the in-cluster issuer endpoint --
+      # The name `auth.athanor.local` resolves, inside this pod, to the in-cluster
+      # TLS endpoint `authelia-in-cluster-issuer` (10.43.250.10) via `hostAliases`
+      # below, so no server-side leg ever crosses the Gateway VIP. The endpoint
+      # terminates TLS with the internal certificate and forwards to Authelia with
+      # `Host` + `X-Forwarded-Proto: https`, which is what makes the issuer come out
+      # as https://auth.athanor.local.
       #
-      # `useCustomUrls` on purpose: the authorization leg is the browser's and
-      # must be the public URL, while token/profile/email are server-side and
-      # dial the in-cluster Service. That skips server-side discovery, so the
-      # container needs no `athanor.local` DNS, no Gateway hop and no internal
-      # TLS chain (see the plan's residual-risk note).
+      # Measured before re-landing (odd/tasks/forgejo-oidc-in-cluster-endpoint.md):
+      # discovery 200 WITH the right issuer and the token endpoint answering 401,
+      # both from a pod carrying this namespace's `forgejo` identity. The CA trust
+      # below is the same root that signs the endpoint (fingerprint C4:A1:22:41...).
+      #
+      # Guard: with `strategy: Recreate` a failing init takes the forge DOWN, not
+      # degraded (three times: #430, #442, 2026-11-15). Revert is the block below,
+      # commented, and it has been exercised.
       oauth:
         - name: "Authelia"
-          provider: "openIdConnect"
+          provider: "openidConnect"
           key: "forgejo"
           existingSecret: "forgejo-cookie"
-          useCustomUrls: true
-          customAuthUrl: "https://auth.athanor.local/api/oidc/authorization"
-          customTokenUrl: "http://authelia-authelia.authelia.svc.cluster.local:9091/api/oidc/token"
-          customProfileUrl: "http://authelia-authelia.authelia.svc.cluster.local:9091/api/oidc/userinfo"
-          customEmailUrl: "http://authelia-authelia.authelia.svc.cluster.local:9091/api/oidc/userinfo"
+          autoDiscoverUrl: "https://auth.athanor.local/.well-known/openid-configuration"
+
+      # Revert this slice by restoring the comment block above and removing
+      # `hostAliases`; the forge then serves without OIDC as it did from #518.
 
       # -- Logging (greptimedb) --
       ## @param gitea.ssh.logLevel Configure OpenSSH's log level. Only available for root-based Forgejo image.

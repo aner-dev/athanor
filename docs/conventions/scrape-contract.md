@@ -156,3 +156,40 @@ label it was about to set.
 So: when a scrape carries its own `relabelConfigs` that touch `job`, it must
 read from the surviving label (`job`) or from a `__meta_kubernetes_*` source,
 never from a label the operator already consumed.
+
+## 6. Productores host-plane (textfile)
+
+Estado que vive en el nodo, fuera del cluster, también es fuente de scrape. El
+camino aprobado es **textfile collector de node-exporter**, y el motivo es que no
+agrega nada: `hostRootFsMount` ya monta `/` en `/host/root`, así que
+`--collector.textfile.directory=/host/root/<dir>` da acceso de lectura sin volumen
+nuevo, sin capability, sin credencial y sin un proceso más en el nodo. Lo único
+que hay que respetar es el uid: node-exporter corre como **65534**, así que el
+directorio tiene que ser traversable y el artefacto `0644`.
+
+Cómo se hace (precedente `scripts/cilium-pre-mangle-guard.sh`,
+`odd/tasks/host-plane-guard-observability.md`):
+
+- **un solo escritor**: quien ya produce el estado escribe el `.prom` en la misma
+  pasada (`record_outcome`), no un segundo cron que lo re-lea;
+- **escritura atómica** (`tmp` + `mv`): un archivo a medio escribir rompe el scrape
+  entero, no una serie;
+- **el artefacto lleva `# HELP` y `# TYPE`**, siempre;
+- **tres series como mínimo** para cualquier productor programado: marca de tiempo
+  de la última corrida, contador de trabajo acumulado, y un booleano del veredicto
+  ("protegido/no protegido", no "ok/no ok" — un `0` tiene que ser una medición).
+
+**Blast radius que hay que conocer.** Un directorio textfile es un *namespace
+compartido*: si otro archivo declara el mismo nombre de métrica con un `# HELP`
+distinto (o sin `# HELP`), client_golang **rechaza el gather completo**, con el
+endpoint respondiendo `200` y todas las series del collector desapareciendo. Por
+eso el artefacto va en un subdirectorio propio cuando el directorio no es
+exclusivo, y por eso la alerta `absent()` no es opcional: es la única que puede
+ver un gather roto, porque con cero series ninguna regla de staleness dispara.
+
+**Runbook de referencia.** `docs/guides/host-plane-guard-operations.md` — install,
+verificación por efecto, qué significa cada alerta, rollback y modos de fallo.
+
+**Regla de oro.** Un productor que corre solo y escribe estado que nadie lee es
+una dependencia invisible. Si el estado importa, la serie también
+(`docs/adr/110-host-level-datapath-state-outside-gitops.md`, enmienda 2026-11-16).

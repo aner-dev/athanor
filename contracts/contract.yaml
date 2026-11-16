@@ -131,6 +131,24 @@ spec:
       consumers:
         - apps/observability/grafana/base/helm-release.yaml
 
+    # --- lidarr ----------------------------------------------------------
+    - namespace: media
+      path: k8s/media/lidarr
+      responsibility: secrets
+      target:
+        secretName: lidarr-secrets
+        keys:
+          api_key: API_KEY
+      properties:
+        - name: api_key
+          generator: random:hex32
+          rotationClass: generated
+          rotationOwner: converge
+      consumers:
+        - apps/media/lidarr/base/helm-release.yaml
+        - apps/media/soularr/base/config/render-config.py
+      notes: "Lidarr API key, generated at converge and consumed twice from ONE record so the manager and the Soulseek bridge can never disagree: Lidarr receives it as LIDARR__AUTH__APIKEY (Servarr <APP>__SECTION__KEY), soularr as LIDARR_API_KEY. Never adopted from /config/config.xml — that read is MATERIAL and creates a split-brain key. 32 hex characters matches the ApiKey shape the app itself mints. Ordering: this record must exist BEFORE the ExternalSecret and the env reference land, or the Lidarr pod parks in CreateContainerConfigError (fail-closed by design)."
+
     # --- media ------------------------------------------------------------
     - namespace: media
       path: k8s/media/prowlarr
@@ -486,6 +504,23 @@ spec:
         - "HelmRelease qui (QUI__SESSION_SECRET)"
       notes: "Namespace migration (L0.5, verdict B): qui moved qbittorrent -> media with qBit. Old record never held a value (adopt refused: nothing to adopt), so converge generates once (>=32 chars), then static. NEVER rotate (rotationClass none on purpose)."
 
+    # --- radarr ----------------------------------------------------------
+    - namespace: media
+      path: k8s/media/radarr
+      responsibility: secrets
+      target:
+        secretName: radarr-secrets
+        keys:
+          api_key: API_KEY
+      properties:
+        - name: api_key
+          generator: random:hex32
+          rotationClass: generated
+          rotationOwner: converge
+      consumers:
+        - apps/media/radarr/base/helm-release.yaml
+      notes: "Radarr API key, generated at converge. Consumed as RADARR__AUTH__APIKEY (Servarr <APP>__SECTION__KEY) and, from the same record, by Prowlarr when it is configured to push the indexer sync into Radarr — one key so the manager and the indexer hub can never disagree. Never adopted from /config/config.xml: that read is MATERIAL and would create a split-brain key. 32 hex characters matches the ApiKey shape the app itself mints. Ordering: this record and the ExternalSecret land in ONE change, because the contract gate is bidirectional (a record without a manifest is missing-manifest, a manifest without a record is unknown-manifest) and a secretKeyRef to an unsynced Secret parks the pod in CreateContainerConfigError."
+
     # --- rustfs -----------------------------------------------------------
     - namespace: rustfs
       path: k8s/rustfs/rustfs
@@ -548,6 +583,33 @@ spec:
       consumers:
         - OpenBao scheduled-backup CronJob (openbao namespace)
       notes: Projection of the rustfs record; same properties, second target Secret.
+
+    # --- slskd -----------------------------------------------------------
+    - namespace: media
+      path: k8s/media/slskd
+      responsibility: secrets
+      target:
+        secretName: slskd-secrets
+        keys:
+          api_key: API_KEY
+          web_password: WEB_PASSWORD
+          jwt_key: JWT_KEY
+      properties:
+        - name: api_key
+          generator: random:hex32
+          rotationClass: generated
+          rotationOwner: converge
+        - name: web_password
+          generator: random:b64-32
+          rotationClass: generated
+          rotationOwner: converge
+        - name: jwt_key
+          generator: random:b64-32
+          rotationClass: generated
+          rotationOwner: converge
+      consumers:
+        - soularr
+      notes: "slskd has no YAML config vehicle in this repo: every option is a SLSKD_* environment variable, and no option that must be secret is file-only in this release. api_key is the primary /api/v0 key soularr presents as X-API-Key; web_password is the Web UI login (username is a plain env value, slskd); jwt_key keeps an issued session valid across a pod restart (upstream otherwise generates a fresh signing key every start). Soulseek NETWORK credentials (slskd.soulseek.username/password) are deliberately absent: the release runs with flags.no-connect, so it presents no Soulseek identity until the paid VPN month lands the tunnel-routed shape. Generation is additive and converge never rotates silently; a rotation of api_key needs soularr restarted, because its config.ini is rendered at pod start."
 
     # --- victoriametrics --------------------------------------------------
     - namespace: victoriametrics

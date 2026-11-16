@@ -255,17 +255,17 @@ url = "https://codeberg.org/forgejo-contrib/forgejo-cli/releases/download/v0.6.0
 url_api = "https://codeberg.org/attachments/f3ec0b2c-c4b8-4446-9df8-dee3b391fddd"
 
 [[tools."forgejo:gitea/cli"]]
-version = "0.2.0"
+version = "1.2.0"
 backend = "forgejo:gitea/cli"
-specifiers = ["0.2.0"]
+specifiers = ["1.2.0"]
 
 [tools."forgejo:gitea/cli".options]
 api_url = "https://gitea.com/api/v1"
 
 [tools."forgejo:gitea/cli"."platforms.linux-x64"]
-checksum = "sha256:220f329cbc08f55f623aa0814000eabab2fe76271c57ffb12fdb6311ab358e36"
-url = "https://gitea.com/gitea/cli/releases/download/v0.2.0/gitea-cli-0.2.0-linux-amd64"
-url_api = "https://gitea.com/attachments/e784630e-c248-4f55-a270-7fdeb0a53bce"
+checksum = "sha256:342ee8b77badceef5304c45ed189dad673a196b31605e8a0f623c36f9076e6fb"
+url = "https://gitea.com/gitea/cli/releases/download/v1.2.0/gitea-cli-1.2.0-linux-amd64"
+url_api = "https://gitea.com/attachments/f1bc739f-2503-477e-a02f-10eaf5e3bc7b"
 
 [[tools."github:cilium/hubble"]]
 version = "1.19.4"

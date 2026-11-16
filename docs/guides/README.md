@@ -24,6 +24,7 @@ Day-to-day runbooks and references:
 - [Node maintenance](node-maintenance.md)
 - [Observability stack](observability-stack.md)
 - [Alerts pipeline](alerts-pipeline.md) (Flux + VMAlertmanager + ntfy, and every why)
+- [Agent ntfy reader](agent-ntfy-reader.md) (attended, report-only reads of the four alert topics; `mise run ntfy:agent`)
 - [SLO runbook — portfolio availability](slo-portfolio-availability-runbook.md) (what fires, first queries, regeneration; policy in [conventions/slo-policy.md](../conventions/slo-policy.md))
 - [Testing and validation](testing-and-validation.md)
 - [Secret management](homelab-secret-management.md)

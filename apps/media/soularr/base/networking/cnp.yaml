@@ -1,0 +1,62 @@
+apiVersion: "cilium.io/v2"
+kind: CiliumNetworkPolicy
+metadata:
+  name: soularr-cnp
+  namespace: media
+spec:
+  description: "soularr (S3): no ingress at all (it serves nothing — web UI disabled, no Service); egress to the slskd API on 5030 and to the Lidarr 8686 API, both in this namespace. The credentials half (LIDARR_API_KEY) still waits on a Lidarr contract payload."
+  # Identity via global.nameOverride (ADR-085 B) + base kustomization labels:
+  # app.kubernetes.io/name=soularr is carried by this workload and nothing else.
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: "soularr"
+  # INGRESS: the key is absent, not empty. Nothing in the cluster has a reason
+  # to open a connection to this pod, so default-deny is the correct and
+  # complete policy; a probe lane is unnecessary because the probes are
+  # deliberately disabled (see the PROBE EXEMPTION in helm-release.yaml).
+  egress:
+    # 1. slskd's API (`/api/v0`, X-API-Key). Same namespace (`media`), so the
+    #    peer is identified by the namespace-prefixed name label (ADR-040); the
+    #    matching allowance on the slskd side lives in
+    #    apps/media/slskd/base/networking/cnp.yaml.
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: "media"
+            app.kubernetes.io/name: "slskd"
+      toPorts:
+        - ports:
+            - port: "5030"
+              protocol: TCP
+    # 2. Lidarr (`/api/v1/wanted/*`, `DownloadedAlbumsScan`) — opened
+    #    2026-11-14, when Lidarr actually landed in `media`: measured from the
+    #    soularr pod, the call to `/api/v1/system/status` was timing out because
+    #    this lane did not exist yet (policy DENY reads as a timeout, not as a
+    #    refusal). The reciprocal ingress half is NOT in Lidarr's CNP today:
+    #    that policy pins peers explicitly by label (prowlarr only) rather than
+    #    admitting the whole `media` family, so soularr needs its own rule
+    #    there — it lands in the Lidarr lane's PR (`fix/media-lidarr-apikey`),
+    #    and Cilium requires BOTH halves before a connection is admitted. This
+    #    comment claimed the opposite on 2026-11-14 and was corrected by the
+    #    lane that owns that file: verified, its CNP admits `prowlarr` by label.
+    #
+    #    STILL MISSING, and not policy: `LIDARR_API_KEY`. Lidarr has no contract
+    #    payload yet (`apps/media/lidarr/` carries no `security/`, and
+    #    `media/lidarr-secrets` does not exist), so there is nothing to project —
+    #    wiring `secretKeyRef` against a missing Secret would replace this
+    #    workload's honest timeout with a `CreateContainerConfigError`. The
+    #    precedent to follow is prowlarr's: a `k8s/media/lidarr` payload with
+    #    `api_key` (app-minted on first boot, generator `preserve`) plus a
+    #    `secretKeyRef` here, in the same diff. Until then the loop reaches
+    #    Lidarr and gets an auth failure, which is the honest state.
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: "media"
+            app.kubernetes.io/name: "lidarr"
+      toPorts:
+        - ports:
+            - port: "8686"
+              protocol: TCP
+    #
+    # DNS is inherited from the cluster-wide baseline (ccnp-coredns, ADR-081
+    # corollary 5) and is never duplicated per workload, so it is not listed
+    # here either.

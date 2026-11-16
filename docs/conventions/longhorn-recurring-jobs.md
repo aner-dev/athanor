@@ -47,7 +47,18 @@ headscale T2 (`apps/headscale/storage/`, `odd/tasks/headscale-access.md` L7).
 
 ## Wiring: how a volume joins a group (in order)
 
-1. **PVC annotation, when you author the PVC.** Preferred, fully declarative.
+1. **A PVC label or annotation does NOT enroll the volume — measured, 2026-11-13.**
+   This step used to say "PVC annotation, when you author the PVC. Preferred,
+   fully declarative", and the whole fleet was built on it. It is false on this
+   cluster: a 1 GiB probe PVC carrying
+   `recurring-job-group.longhorn.io/slskd: enabled` as an **annotation**
+   provisioned a volume whose only group label was `default` — identical to the
+   **label** form every app in this repo writes. Every volume in
+   `longhorn-system` therefore sits in `default`, and **no RecurringJob targets
+   `default`**, so the per-app jobs have no members and the declaration protects
+   nothing. Keep the PVC entry as documentation of intent if you like, but never
+   read it as coverage; the membership that fires is step 2, applied to the
+   volume. Fleet census and repair: `odd/tasks/longhorn-recurring-job-membership.md`.
 2. **Operator-created PVC (no annotation surface — verify with
    `kubectl explain <cr>.spec.<pvc-block>`): exactly ONE imperative label on
    the live Volume CR**, same key pattern the provisioner stamps:

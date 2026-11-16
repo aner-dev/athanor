@@ -144,6 +144,10 @@ with the date and the measured duration, the first time the drill runs.
 Grouping is `alertname, namespace, job` with `group_wait: 30s`,
 `group_interval: 5m`, `repeat_interval: 12h` — pages once, then silence.
 
+Readers of the four alert topics: the phone app (`phone`, `ro`) and the attended
+agent lane (`agent-reader`, `ro`, report-only) — recipe and output contract in
+[agent ntfy reader](agent-ntfy-reader.md).
+
 ### Flux GitOps alerts (independent lane)
 
 The Flux `notification-controller` POSTs reconciliation errors straight to

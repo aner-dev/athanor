@@ -1,0 +1,68 @@
+apiVersion: "cilium.io/v2"
+kind: CiliumNetworkPolicy
+metadata:
+  name: beets-cnp
+  namespace: media
+spec:
+  description: >-
+    Egress-only isolation for the beets toolbox (L3b tag writer, S4/S10). The
+    job is a manual one-shot that serves nothing, so there is NO ingress lane at
+    all — only the default-deny item below, which is a lane that can never
+    match (ddns-updater mold). Egress is the MusicBrainz API plus Cover Art
+    Archive over HTTPS, both enumerated. DNS is inherited cluster-wide from
+    ccnp-global-dns-egress and is never opened per workload; every other
+    direction stays under ccnp-global-zero-trust-baseline.
+  # Identity from the CronJob's pod template label (ADR-045 pairs are
+  # includeSelectors: false, so the pod template stamps it explicitly — the
+  # ddns-updater lesson: a job pod without the label matches no policy and
+  # dies on the cluster default-deny egress). Gate B: the namespace-prefixed
+  # key is the Cilium auto-added default.
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: "beets"
+  ingress:
+    # Default-deny, stated rather than implied: nothing may reach this pod.
+    # No Service, no Gateway route, no kubelet probe (probes bypass CNP
+    # anyway). `reserved:none` matches no identity, so the lane is a
+    # declaration of intent, not a hole.
+    - fromEndpoints:
+        - matchLabels:
+            "reserved:none": ""
+  egress:
+    # DNS inherited via CCNP ccnp-global-dns-egress — never duplicated here
+    # (design-cilium-policy hard rule; ADR-081 corollary 5).
+    # 1. Metadata plane, evidenced by the beets config (base/config.yaml:
+    #    musicbrainz enabled + the parentwork plugin, which resolves parent
+    #    works through the same API):
+    #      musicbrainz.org      -> ws/2 and /ws/2 lookups (artist, release
+    #                              group, release, recording, work)
+    #      coverartarchive.org  -> the matching-artwork lookup CAA fronts
+    #    ENUMERATE, never `toEntities: [world]` (operator decision 2026-11-10,
+    #    prowlarr precedent): the peer set is two known FQDNs, and the pod
+    #    holds the library's filesystem — minimum privilege, not toil.
+    #
+    #    OUT of this rule, with its reason: the Cover Art Archive IMAGE payload
+    #    is served from archive.org object hosts (a redirect off
+    #    coverartarchive.org). The `coverart` plugin is NOT enabled in
+    #    base/config.yaml today, so those hosts would be a lane nothing uses —
+    #    and CAA's object hostnames are not enumerable per request. Enabling
+    #    `coverart` later means adding its host set here first, in the same
+    #    diff, never widening to world.
+    # 1b. gost forward proxy (arr-forward-proxy S1): metadata bypass.
+    #    The toFQDNs rule below is mute (FQDN proxy received=0), so lookups
+    #    ride the proxy env to gost:8888 instead. Same-ns toEndpoints.
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: "media"
+            app.kubernetes.io/name: "gost"
+      toPorts:
+        - ports:
+            - port: "8888"
+              protocol: TCP
+    - toFQDNs:
+        - matchName: "musicbrainz.org"
+        - matchName: "coverartarchive.org"
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP

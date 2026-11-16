@@ -27,7 +27,7 @@ flux-operator-mcp = "0.61.0"
 yazi = "26.1.22"
 atuin = "18.23.0"
 "forgejo:forgejo-contrib/forgejo-cli" = "0.6.0"
-"forgejo:gitea/cli" = { version = "0.2.0", api_url = "https://gitea.com/api/v1", rename_exe = "gt" }  # gt (gitea-cli, tea successor); binary `gt` via rename_exe; refresh mise.lock after bump
+"forgejo:gitea/cli" = { version = "1.2.0", api_url = "https://gitea.com/api/v1", rename_exe = "gt" }  # gt (gitea-cli, tea successor); binary `gt` via rename_exe; refresh mise.lock after bump
 "aqua:cli/cli" = "2.102.0"
 "aqua:openbao/openbao/bao" = "2.7.1"
 "aqua:ast-grep/ast-grep" = "0.42.0"
@@ -134,6 +134,10 @@ run = "./scripts/check-upstream-49297.sh"
 [tasks."check:gateway-martians"]
 description = "Report Gateway L7 martian-drop state (trigger + in_martian_src delta; report-only)"
 run = "./scripts/check-gateway-martians.sh"
+
+[tasks."check:longhorn-health"]
+description = "Report Longhorn faulted/unschedulable volumes + disk headroom (report-only, never a gate)"
+run = "./scripts/check-longhorn-health.sh"
 [tasks."ci:fetch-route"]
 description = "Report CI fetch-route state: ClusterIP pin drift, daemon fetch failures, stalled registry scans (report-only, never a gate)"
 run = "./scripts/check-ci-fetch-route.sh"
@@ -232,6 +236,10 @@ run = "scripts/host-seed.sh"
 description = "List canonical ntfy topics + in-repo usages (read-only; ntfy has no topic-inventory API)"
 run = "scripts/ntfy-topics.sh"
 
+[tasks."ntfy:agent"]
+description = "Poll one ntfy alert topic with the read-only agent-reader token from OpenBao"
+file = "mise/tasks/cluster/ntfy-agent"
+
 # -- Podman Forgejo PAT for forgejo container registry (`podman login forgejo.athanor.local`)
 [tasks."podman:login"]
 description = "Authenticate Podman against local Forgejo registry (PAT from OpenBao, no keyring pop-up)"
@@ -288,6 +296,21 @@ description = "Delete instant bare-k3s cluster (agent-owned once its result is c
 run = "mise run k3d:instant down"
 
 # ------------------------------------------------------------------------------
+# Testing contract — the pre-PR conformance phase (odd/tasks/testing-harness.md S1)
+# Lane order: docs/conventions/verifier-registry.md § "Where the testing contract runs".
+# Lane-local gate only: never wired into a Forgejo workflow (CI has no cluster, no
+# kubeconfig — .forgejo/workflows/pr-gate.yaml:41).
+# ------------------------------------------------------------------------------
+
+[tasks."testing:contract"]
+description = "Run the pre-PR conformance checklist (fail-closed; INCOMPLETE, never PASS, without a declared cluster lane)"
+file = "mise/tasks/testing/contract"
+
+[tasks."testing:workload"]
+description = "Run the plan-side (application half) testing gate over odd/*/testing-plan.md (fail-closed; INCOMPLETE when the plan is absent)"
+file = "mise/tasks/testing/workload"
+
+# ------------------------------------------------------------------------------
 # Security & OpenBao Management
 # ------------------------------------------------------------------------------
 
@@ -323,6 +346,10 @@ file = "mise/tasks/cluster/bao-auth"
 # `secret-tool lookup` while `~/.config/keepassxc/machine.{kdbx,keyx}` are not
 # yet provisioned (sysadmin ADR-015).
 raw = true
+
+[tasks."bao:session"]
+description = "Mint or reuse the 6h OpenBao session child (one pop-up per window)"
+file = "mise/tasks/cluster/bao-session"
 
 [tasks."bao:verify"]
 description = "Verify OpenBao root-token health without printing values (exit 0/1)"

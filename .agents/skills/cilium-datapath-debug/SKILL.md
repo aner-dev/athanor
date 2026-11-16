@@ -50,6 +50,13 @@ roulette spin, not a diagnostic step.
 - **Verify with new connections, never reused ones.** Envoy pools upstreams;
   a `200` may be a surviving connection. Confirm `upstream_cx_total`
   increments before calling anything green.
+- **The authoritative artifact for "what is this endpoint allowed to do" is the
+  endpoint policy map**: `cilium-dbg bpf policy get <endpoint-id>` lists the
+  allowed peers and ports. A probe that times out with no `policy-verdict` line
+  and no drop event is **not** proof of a policy deny (re-measure; see the
+  probe-reliability rules in `docs/conventions/netshoot-probe-standard.md`), and
+  a probe that succeeds is **not** proof the intent is right — an address lane
+  can allow something the policy meant to name by identity.
 
 ## Fingerprints (symptom → first rung)
 

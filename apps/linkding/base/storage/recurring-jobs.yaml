@@ -1,4 +1,10 @@
 # T3 (backup-plane-coverage, D3): automated Longhorn protection for the
+# CORRECTION 2026-11-13 (measured): the sentence below is WRONG. Longhorn does
+# not copy a PVC label (or annotation) onto the Volume, so these jobs have NO
+# members and this group protects nothing by itself. Every volume in the
+# cluster sits in `default`, which no job serves. Enrolment is the imperative
+# Volume label (docs/conventions/longhorn-recurring-jobs.md step 2), re-applied
+# after any reprovision. Census + repair: odd/tasks/longhorn-recurring-job-membership.md.
 # linkding file volume (linkding-pvc-static, 2Gi).
 #
 # Mold: apps/headscale/storage/recurring-jobs.yaml + norms in

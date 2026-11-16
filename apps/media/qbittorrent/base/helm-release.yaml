@@ -29,6 +29,16 @@ spec:
     controllers:
       qbittorrent:
         type: deployment
+        # DOWN BY DECISION until the paid VPN exists (2026-11-13). The
+        # placeholder is not a runnable state: gluetun cannot start without a
+        # provider, and with `VPN_TYPE=wireguard` and no provider it falls back
+        # to upstream's default (PIA) and exits — measured as a CrashLoop with
+        # 6+ restarts, i.e. a pod that reports Running while never transferring
+        # and restarts forever. The kill-switch is the point of this workload,
+        # so "no VPN" really does mean "cannot transfer"; the honest state is
+        # 0 replicas, not a restart loop. Flip this to 1 in the purchase slice,
+        # in the same diff that lands the provider credentials.
+        replicas: 0
         # Single RWO PVC + WireGuard stale-rule trap (torrent-plane skill):
         # Recreate, never RollingUpdate (surge would deadlock on attach and
         # resurrect the table-51820 ghost rule).

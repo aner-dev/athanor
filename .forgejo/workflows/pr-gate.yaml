@@ -189,9 +189,14 @@ jobs:
           echo "::endgroup::"
 
   render:
-    name: L2 render (GATE)
+    name: L2+L3 render once (GATE)
     runs-on: debian-slim
-    timeout-minutes: 10
+    # Single-pass L2+L3 (perf/ci-render-once): one kustomize build per overlay
+    # feeds layer-2 verdicts, the kubeconform bundle and the schema-coverage
+    # scan. Replaces the retired `schema` and `schema-coverage` jobs
+    # (13 -> 11 jobs, ~660 -> ~222 builds per run). Timeout covers one full
+    # pass instead of three overlapped passes.
+    timeout-minutes: 15
     steps:
       - name: Checkout
         uses: forgejo_admin/athanor/.forgejo/actions/checkout@main # vendored v4.4.0 (11d5960a...)
@@ -225,11 +230,37 @@ jobs:
           time -p mise exec -- bash tests/scripts/test-validate-classification.sh
           echo "::endgroup::"
 
-      - name: L2 kustomize build (GATE — fail blocks merge)
+      # SOPS strip rules (moved verbatim from the retired `schema` job —
+      # fixtures only, tests the untouched helper in validate-kubeconform.sh).
+      - name: L3 SOPS strip tests (GATE — fail blocks merge)
         run: |
           export ATHANOR_CI_GATE=1
-          echo "::group::validate-kustomize"
-          time -p mise exec -- bash scripts/validate-kustomize.sh
+          echo "::group::test-validate-kubeconform-sops"
+          time -p mise exec -- bash tests/scripts/test-validate-kubeconform-sops.sh
+          echo "::endgroup::"
+
+      # The DNS plane carries no L7 rules and no FQDN selectors: the 2026-11-15
+      # outage came from `rules.dns` on `ccnp-global-dns-egress`, which installed a
+      # proxy hop this datapath cannot complete and took DNS down in every
+      # namespace. Static, no cluster. An absolute invariant (a key is present or
+      # it is not), so it needs no baseline to be a GATE.
+      #
+      # LIFTING CONDITION: this holds only while the pod→L7 hand-off does not
+      # complete (cause still open; docs/research/postmortem-2026-11-15-datapath-handoff.md
+      # §8; upstream cilium/cilium#49962 is closed as not_planned). Lifting it belongs to the PR that fixes
+      # the hand-off — never to a PR that weakens the assertions to get green.
+      - name: DNS plane stays L4-only (GATE until the pod→L7 hand-off works)
+        run: |
+          export ATHANOR_CI_GATE=1
+          echo "::group::test-ccnp-dns-l7-absent"
+          time -p mise exec -- bash tests/scripts/test-ccnp-dns-l7-absent.sh
+          echo "::endgroup::"
+
+      - name: L2+L3 render once (GATE — fail blocks merge)
+        run: |
+          export ATHANOR_CI_GATE=1
+          echo "::group::validate-render-once"
+          time -p mise exec -- bash scripts/validate-render-once.sh
           echo "::endgroup::"
 
       # Contract gate: offline tooling tests, the in-cluster audit script, the
@@ -242,48 +273,6 @@ jobs:
           time -p mise exec -- bash scripts/validate-secrets-contract.sh
           echo "::endgroup::"
 
-  schema:
-    name: L3 schema (GATE)
-    runs-on: debian-slim
-    timeout-minutes: 10
-    steps:
-      - name: Checkout
-        uses: forgejo_admin/athanor/.forgejo/actions/checkout@main # vendored v4.4.0 (11d5960a...)
-        with:
-          persist-credentials: false
-
-      # Flake retry (ci-flake-hardening): runner DNS flaps (~25%/job,
-      # `Could not resolve host`, death in ~1s). Runs only when the checkout
-      # above failed; one verbatim retry takes 25% -> ~6%/job (fj-ex
-      # failed-only rerun covers the rest). Verbatim on purpose
-      # (ci-workflow-standard); do NOT factor into a reusable workflow.
-      - name: Checkout (retry on infra flake)
-        if: failure()
-        uses: forgejo_admin/athanor/.forgejo/actions/checkout@main # vendored v4.4.0 (11d5960a...)
-        with:
-          persist-credentials: false
-
-      - name: Setup mise toolchain
-        run: |
-          export ATHANOR_CI_GATE=1
-          mise trust
-          time -p mise install --locked kustomize kubeconform yamllint kube-linter "github:home-operations/yayamlls@0.3.2" yq jq python
-
-      # The envelope-strip rules, including the two negative controls that keep
-      # it from becoming a blanket exclusion. Fixtures only, in mktemp dirs.
-      - name: L3 SOPS strip tests (GATE — fail blocks merge)
-        run: |
-          export ATHANOR_CI_GATE=1
-          echo "::group::test-validate-kubeconform-sops"
-          time -p mise exec -- bash tests/scripts/test-validate-kubeconform-sops.sh
-          echo "::endgroup::"
-
-      - name: L3 kubeconform (GATE — fail blocks merge)
-        run: |
-          export ATHANOR_CI_GATE=1
-          echo "::group::validate-kubeconform"
-          time -p mise exec -- bash scripts/validate-kubeconform.sh
-          echo "::endgroup::"
 
   values-subset:
     name: app-template values-subset guard (GATE)
@@ -483,44 +472,6 @@ jobs:
           time -p mise exec -- bash scripts/validate-kubelinter.sh || true
           echo "::endgroup::"
 
-  schema-coverage:
-    name: Schema coverage (SIGNAL — never blocks)
-    runs-on: debian-slim
-    timeout-minutes: 10
-    steps:
-      - name: Checkout
-        uses: forgejo_admin/athanor/.forgejo/actions/checkout@main # vendored v4.4.0 (11d5960a...)
-        with:
-          persist-credentials: false
-
-      # Flake retry (ci-flake-hardening): runner DNS flaps (~25%/job,
-      # `Could not resolve host`, death in ~1s). Runs only when the checkout
-      # above failed; one verbatim retry takes 25% -> ~6%/job (fj-ex
-      # failed-only rerun covers the rest). Verbatim on purpose
-      # (ci-workflow-standard); do NOT factor into a reusable workflow.
-      - name: Checkout (retry on infra flake)
-        if: failure()
-        uses: forgejo_admin/athanor/.forgejo/actions/checkout@main # vendored v4.4.0 (11d5960a...)
-        with:
-          persist-credentials: false
-
-      - name: Setup mise toolchain
-        run: |
-          export ATHANOR_CI_GATE=1
-          mise trust
-          time -p mise install --locked kustomize kubeconform yamllint kube-linter "github:home-operations/yayamlls@0.3.2" yq jq python
-
-      # Event-driven D2: fails VISIBLY when a rendered kind has no vendored
-      # schema (staleness can no longer hide in remote-fallback). continue-on-error
-      # keeps it SIGNAL. Full kustomize render ≈ L2 cost — accepted: homelab PR
-      # rate is low and the check is exact; revisit with evidence if it stings.
-      - name: Vendored-schema coverage (SIGNAL)
-        continue-on-error: true
-        run: |
-          export ATHANOR_CI_GATE=1
-          echo "::group::check-schema-coverage"
-          time -p mise exec -- bash scripts/check-schema-coverage.sh || true
-          echo "::endgroup::"
 
   media-signal:
     name: Media contract (SIGNAL — never blocks)

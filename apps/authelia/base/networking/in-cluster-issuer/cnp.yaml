@@ -1,0 +1,41 @@
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: authelia-in-cluster-issuer-cnp
+  namespace: authelia
+spec:
+  description: >-
+    Network lane for the in-cluster OIDC issuer endpoint
+    (odd/tasks/forgejo-oidc-in-cluster-endpoint.md). Forgejo reaches the proxy,
+    the proxy reaches Authelia. Both legs are identity lanes: the proxy has pods
+    behind its Service, so the flow is DNAT'd to a pod IP and evaluated post-DNAT
+    against the identity - an address lane (toCIDRSet) would match the ClusterIP
+    before translation and miss.
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: "authelia-in-cluster-issuer"
+
+  ingress:
+    # Forgejo is the only consumer today. The browser leg never comes here: it
+    # still goes to the Gateway, which is the public path and stays untouched.
+    - fromEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: "forgejo"
+            k8s:io.kubernetes.pod.namespace: "forgejo"
+      toPorts:
+        - ports:
+            - port: "8443"
+              protocol: TCP
+
+  egress:
+    # Authelia itself: the discovery document and the token exchange, still plain
+    # HTTP inside the namespace. Host + X-Forwarded-Proto are what make the issuer
+    # come out as https://auth.athanor.local.
+    - toEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: "authelia"
+            k8s:io.kubernetes.pod.namespace: "authelia"
+      toPorts:
+        - ports:
+            - port: "9091"
+              protocol: TCP

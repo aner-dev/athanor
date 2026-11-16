@@ -1,7 +1,8 @@
 # ODD: Navidrome music lane — paper decisions (no cluster)
 
 Status: PAPER. No manifests in this slice — decisions only, so the deploy
-slice lands once with a library. Base `forgejo/main`. Depends on: D2
+slice lands once with a library. Deploy ODD: `odd/tasks/navidrome-deployment.md`
+(branch `feat/navidrome`). Base `forgejo/main`. Depends on: D2
 (landed as `feat/qbittorrent-d2-single-mount`), `feat/prowlarr` merged
 (`media` ns exists), ns-migration of qBit into `media`, seed of
 `media/music`.

@@ -1,0 +1,144 @@
+# Unit tests for the VictoriaMetrics backup alerts.
+#
+# Rule under test: `plane-coverage-rule.yaml`, group `plane.lifecycle.rules`.
+# Runner: `tests/observability/run-rule-tests.sh` (extracts `.spec.groups` from
+# the VMRule and runs vmalert-tool against it; this file declares the scratch
+# name `rules.yaml`).
+#
+# WHAT THESE TESTS EXIST TO PREVENT
+#   kube-state-metrics exports `kube_cronjob_status_last_successful_time` only
+#   AFTER the first successful Job. A rule that folds "the series is absent"
+#   into a staleness check therefore fires forever on a backup that never
+#   worked, and a permanently red critical is indistinguishable from noise.
+#   That is exactly what happened: `vm-backup-athanor` reported `stale` for 104
+#   days while its true state was "never ran", and nobody noticed.
+#
+#   So "never succeeded", "stopped succeeding" and "the CronJob is gone" are
+#   three different facts, asserted separately below. The grace window is 25h
+#   against a 24h schedule: one missed daily run must NOT alert.
+# vmalert-tool exports the rule group's own labels with an `exported_` prefix, so
+# `alertgroup` arrives here as `exported_alertgroup`. That is a harness quirk,
+# not something the production rule does.
+#
+# CLOCK: vmalert-tool evaluates with the REAL wall clock (`time()`), and
+# `eval_time` only positions the input series. "Recent" is therefore expressed
+# as the far-future timestamp 9999999999, so `time() - value` is negative and
+# the `> 90000` comparison is deterministically false however the calendar is
+# set. These tests assert the comparison and the label-set logic, not a date.
+rule_files:
+  - rules.yaml
+evaluation_interval: 1m
+tests:
+  # ---------------------------------------------------------------- state (a)
+  # Never succeeded, older than the grace window: the backup is not wired at
+  # all. Only NeverSucceeded may fire; reporting this as "stale" is the bug.
+  - name: never succeeded beyond the grace window fires NeverSucceeded only
+    interval: 1m
+    input_series:
+      - series: 'kube_cronjob_created{namespace="victoriametrics",cronjob="vm-backup-athanor"}'
+        values: '1000+0x1700'
+    alert_rule_test:
+      - eval_time: 27h
+        alertname: MetricsBackupNeverSucceeded
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              job: vm-backup-athanor
+              namespace: victoriametrics
+              cronjob: vm-backup-athanor
+              exported_alertgroup: observability
+            exp_annotations:
+              summary: "The VictoriaMetrics backup has never completed a run"
+              description: "vm-backup-athanor has existed for more than 25 hours without a single successful Job, so there is no snapshot of the metrics TSDB in RustFS at all. This is a wiring or scheduling failure, not staleness: check whether the CronJob is creating Jobs before looking at S3."
+      - eval_time: 27h
+        alertname: MetricsBackupStale
+        exp_alerts: []
+      - eval_time: 27h
+        alertname: MetricsBackupCronJobMissing
+        exp_alerts: []
+
+  # ---------------------------------------------------------------- boundary
+  # Never succeeded but still inside the grace window: a freshly created
+  # CronJob must not alert. One missed daily run is tolerated, not reported.
+  - name: never succeeded inside the grace window stays silent
+    interval: 1m
+    input_series:
+      - series: 'kube_cronjob_created{namespace="victoriametrics",cronjob="vm-backup-athanor"}'
+        values: '9999999999+0x1700'
+    alert_rule_test:
+      - eval_time: 27h
+        alertname: MetricsBackupNeverSucceeded
+        exp_alerts: []
+      - eval_time: 27h
+        alertname: MetricsBackupStale
+        exp_alerts: []
+
+  # ---------------------------------------------------------------- state (b)
+  # Succeeded an hour ago: healthy, nothing fires.
+  - name: a fresh successful run keeps every backup alert silent
+    interval: 1m
+    input_series:
+      - series: 'kube_cronjob_created{namespace="victoriametrics",cronjob="vm-backup-athanor"}'
+        values: '1000+0x1700'
+      - series: 'kube_cronjob_status_last_successful_time{namespace="victoriametrics",cronjob="vm-backup-athanor"}'
+        values: '9999999999+0x1700'
+    alert_rule_test:
+      - eval_time: 27h
+        alertname: MetricsBackupStale
+        exp_alerts: []
+      - eval_time: 27h
+        alertname: MetricsBackupNeverSucceeded
+        exp_alerts: []
+
+  # ---------------------------------------------------------------- state (c)
+  # It used to succeed and stopped: THAT is staleness, and it is the only case
+  # that may use the word.
+  - name: a success older than the window fires Stale and not NeverSucceeded
+    interval: 1m
+    input_series:
+      - series: 'kube_cronjob_created{namespace="victoriametrics",cronjob="vm-backup-athanor"}'
+        values: '1000+0x1700'
+      - series: 'kube_cronjob_status_last_successful_time{namespace="victoriametrics",cronjob="vm-backup-athanor"}'
+        values: '1000+0x1700'
+    alert_rule_test:
+      - eval_time: 27h
+        alertname: MetricsBackupStale
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              job: vm-backup-athanor
+              namespace: victoriametrics
+              cronjob: vm-backup-athanor
+              exported_alertgroup: observability
+            exp_annotations:
+              summary: "The VictoriaMetrics backup is stale"
+              description: "The last successful vm-backup-athanor Job is more than 25 hours old, so the snapshot in RustFS is not fresh. It has succeeded before, so the wiring works and the regression is recent."
+      - eval_time: 27h
+        alertname: MetricsBackupNeverSucceeded
+        exp_alerts: []
+
+  # ---------------------------------------------------------------- state (d)
+  # The object is gone: no rule can read it. If this case is not its own
+  # alert, deleting the CronJob would silence every backup alert - the same
+  # failure mode the absent() arm caused, one level up.
+  - name: a missing CronJob is reported as missing, not as stale
+    interval: 1m
+    input_series:
+      - series: 'up{job="kube-state-metrics"}'
+        values: '1+0x1700'
+    alert_rule_test:
+      - eval_time: 27h
+        alertname: MetricsBackupCronJobMissing
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              job: vm-backup-athanor
+              namespace: victoriametrics
+              cronjob: vm-backup-athanor
+              exported_alertgroup: observability
+            exp_annotations:
+              summary: "The VictoriaMetrics backup CronJob does not exist"
+              description: "kube-state-metrics reports no CronJob named vm-backup-athanor in namespace victoriametrics, so nothing schedules the metrics snapshot and no freshness rule has anything to read."
+      - eval_time: 27h
+        alertname: MetricsBackupStale
+        exp_alerts: []

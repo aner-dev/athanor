@@ -1,0 +1,38 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+# Beets lives in the `media` family namespace (L0.5 / ADR-114): its state is a
+# plain subdir of the producer-owned `qbittorrent-data` claim
+# (/data/media/.beets), and a PVC cannot be mounted cross-namespace.
+#
+# No namespace.yaml here on purpose: the `media` Namespace object is owned by
+# apps/media/base/namespace.yaml (one Namespace per family, ADR-117). This
+# kustomization only pins the namespace of its own namespaced resources.
+#
+# No storage/ directory either: this workload creates NO PVC (the raw-manifest
+# reason in cronjob.yaml's header is exactly that — beets' state rides the
+# existing family claim instead of a new Longhorn volume).
+namespace: media
+
+resources:
+  - cronjob.yaml
+  - networking
+
+# beets config as a REAL file (config.yaml) embedded in the manifest set Flux
+# reconciles, same idiom as qbittorrent's pf-update script: diffable, lintable,
+# and exercisable outside the cluster.
+# disableNameSuffixHash: the CronJob references the ConfigMap by name
+# (volumes[].configMap.name), so the name must not move per build.
+configMapGenerator:
+  - name: beets-config
+    files:
+      - config.yaml
+generatorOptions:
+  disableNameSuffixHash: true
+
+labels:
+  - includeSelectors: false
+    pairs:
+      app.kubernetes.io/name: "beets"
+      app.kubernetes.io/part-of: "media-stack"
+      app.kubernetes.io/managed-by: "flux"

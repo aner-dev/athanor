@@ -49,6 +49,13 @@ spec:
         - matchLabels:
             app.kubernetes.io/name: "forgejo"
             k8s:io.kubernetes.pod.namespace: "forgejo"
+        # The in-cluster issuer proxy sits in this namespace and forwards the
+        # discovery and token legs to 9091 (odd/tasks/forgejo-oidc-in-cluster-endpoint.md).
+        # Namespace label mandatory: a bare fromEndpoints resolves against THIS
+        # policy's own namespace and silently matches nothing.
+        - matchLabels:
+            app.kubernetes.io/name: "authelia-in-cluster-issuer"
+            k8s:io.kubernetes.pod.namespace: "authelia"
       toPorts:
         - ports:
             - port: "9091"

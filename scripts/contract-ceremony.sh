@@ -41,7 +41,7 @@ export LC_ALL=C
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 APPLY="${ROOT}/scripts/contract-apply.sh"
-CONTRACT="secrets/contract.yaml"
+CONTRACT="contracts/contract.yaml"
 PROPOSAL=""
 CEREMONY_MAP=""
 DRY_RUN=0
@@ -57,7 +57,7 @@ usage: contract-ceremony.sh --proposal FILE [--contract FILE] [--ceremony-map FI
                             [--dry-run | --approved-diff --proposal-sha256 HEX]
 
   --proposal FILE        proposal YAML: one contract payload entry (shape only)
-  --contract FILE        payload contract (default: secrets/contract.yaml)
+  --contract FILE        payload contract (default: contracts/contract.yaml)
   --ceremony-map FILE    ceremony staging, one `KEY:/tmp/path` per line; blank
                          lines and `#` comments are ignored. KEY is
                          <contract path>.<property> and must be declared
@@ -167,7 +167,7 @@ done
 [[ -n "${PROPOSAL}" ]] || usage_die "--proposal is required"
 
 # A path given relative to the caller's cwd wins; otherwise it resolves against
-# the repo root, so `--contract secrets/contract.yaml` works from anywhere.
+# the repo root, so `--contract contracts/contract.yaml` works from anywhere.
 resolve_path() {
   local given="$1"
   if [[ "${given}" == /* ]]; then
@@ -317,7 +317,15 @@ if [[ "${DRY_RUN}" -eq 0 ]]; then
 
   # The lane never authenticates: it refuses and names the hint instead.
   if [[ -z "${BAO_TOKEN:-}${VAULT_TOKEN:-}" ]]; then
-    die "bao-token: BAO_TOKEN is unset; run eval \"\$(mise run bao:auth)\" in this shell first (the KeePassXC pop-up is the authorization for this operation) and rerun"
+    # A live session cache does not help here: the cached child is read-only
+    # (`agent-session-reader`) and this lane writes payloads, so adopting it
+    # would fail mid-write instead of up front. Name the difference.
+    session_note="no live session cache either"
+    if [[ -x "${ROOT}/scripts/bao-session.sh" ]] \
+      && bash "${ROOT}/scripts/bao-session.sh" token >/dev/null 2>&1; then
+      session_note="a live session cache exists, but it carries the read-only policy agent-session-reader and this lane writes"
+    fi
+    die "bao-token: BAO_TOKEN is unset and ${session_note}; run eval \"\$(mise run bao:auth)\" in this shell first (the KeePassXC pop-up is the authorization for this operation) and rerun"
   fi
 elif [[ "${APPROVED}" -eq 1 || -n "${APPROVED_SHA}" ]]; then
   info "ceremony: --dry-run ignores --approved-diff/--proposal-sha256; nothing is written"

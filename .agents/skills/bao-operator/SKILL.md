@@ -24,24 +24,25 @@ skill disagree, doctrine wins and this skill gets fixed.
 
 - **Human, per session:** `eval "$(mise run cluster:bao-auth)"`. The token comes
   from KeePassXC via `secret-tool` and dies with that shell.
-- **Agent:** `BAO_TOKEN="$(secret-tool lookup Title 'openbao root token')" bao <cmd>`
-  — command substitution, never echoed, inside one command — and only when that
-  specific operation was explicitly authorised. ADR-115 owns the authorization
-  split; this skill names the read-only class and its mutating operations, and a
-  grant is one operation, never standing authority. Every agent shell call is a fresh
-  process: an `eval`/`export` never survives to the next call, so inline the
-  substitution each time instead of trying to keep a session alive. A
-  non-interactive shell also needs the `raw = true` stanza on `bao:auth` in
-  `mise.toml`: without it mise prefixes, captures and redacts (`*_TOKEN`) the
-  task stdout, so `eval "$(mise run bao:auth)"` stays empty. The task's attempt
-  order is the keyfile-only machine DB first (`keepassxc-cli show -s`, no D-Bus,
-  no per-call access prompt) and `secret-tool lookup` only as the fallback while
-  `~/.config/keepassxc/machine.{kdbx,keyx}` are not provisioned — a dialog today
-  means the machine DB is missing, not that the token moved. Full command
-  reference (hands-on verified, ADR-015): sysadmin `skills/keepassxc-cli/SKILL.md`.
+- **Agent:** prefer the session child — `eval "$(mise run bao:auth)"` serves the cached 6h child with zero prompt when live (`mise run bao:session status`), minted explicitly with `mise run bao:session` (one pop-up per 6h window). Operations that write (`host:seed`, `contract:ceremony`, converge, `tofu apply`, `bao policy write`) need root: `eval "$(mise run bao:auth -- --root)"` in that shell. Never `secret-tool lookup Title ...` in an agent shell (human-only per sysadmin doctrine); never `~/.vault-token`; never keep an export across calls (fresh process per call). Attempt order inside `bao-auth`: live session cache → keyfile-only machine DB (`keepassxc-cli show -s --no-password --key-file`, no D-Bus, no per-call dialog) → `secret-tool` fallback, loud on stderr. Full command reference (hands-on verified, ADR-015): sysadmin `skills/keepassxc-cli/SKILL.md`.
 - **`~/.vault-token` must NOT exist.** It makes a non-expiring root token ambient
   to every process of that user — an always-on credential with no authorisation
   step.
+
+## Session child vs root (6h cache)
+
+| Operation | Credential | Why |
+|---|---|---|
+| `gh`/`gt`/`podman` lookups, `bao audit --live`, reads | session child (default) | read-only, least privilege, zero pop-up while live |
+| `host:mint`, `host:revoke` | session child | reads the admin PAT from the vault; Forgejo calls use the PAT's scopes, not root |
+| `host:seed`, `contract:ceremony`, `converge --rotate*`, `tofu apply`, `bao policy write` | root (`-- --root`) | they write: a read-only child turns a clear refusal into a mid-write 403 |
+
+Mint explicitly (`mise run bao:session`, one pop-up per 6h window); verify with
+`mise run bao:session status` (policy, accessor, remaining TTL — shapes only).
+The cache file (`$XDG_RUNTIME_DIR/bao-session-token`, 0600) is runtime state,
+never committed, never copied. If a rotation or incident invalidates the child,
+the next command re-mints with one pop-up — that is the designed recovery, not
+a failure.
 
 ## Connectivity: the route first, the forward as break-glass
 
@@ -78,6 +79,25 @@ bao status                                    # Sealed false is the health read
   `BAO_ADDR=http://127.0.0.1:8200` — `mise run` applies `[env]` over exports,
   so only direct scripts honor the override (verified 2026-11-12).
 
+## Host-plane records (outside the contract)
+
+`secret/host/agent/*` holds machine credentials (`gh`, `gt`, `desec`, registry)
+and is NOT in `contracts/contract.yaml`: no `converge`, no audit coverage for
+its values, no ESO projection. It is the only surface a 6h session child can
+read — plan exposure accordingly (a leaked child reads exactly this subtree).
+
+Patch values only via stdin, never argv/chat/env-files:
+
+```sh
+bao kv patch secret/host/agent/<rec> <prop>=- < /tmp/new-value && shred -u /tmp/new-value
+```
+
+Orient by names/versions only: `bao kv list secret/host/agent`,
+`bao kv metadata get secret/host/agent/<rec>`, digests via
+`bao kv get -field=<prop> ... | sha256sum` (never print the field).
+A value rotated at the provider first (external class) is patched the same way;
+`converge --rotate*` does not apply here — it only writes contract payloads.
+
 ## Two false readings to never repeat
 
 **A `403` is usually a wrong path — or a preflight that cannot resolve sub-paths.** A `bao` call on a path without its mount
@@ -107,6 +127,22 @@ kubectl -n <ns> exec deploy/<app> -- sh -c 'tr -d "\n" < /secrets/<KEY>' | sha25
 Equal prefixes mean the consumer holds the current value; a mismatch means the sync
 never landed. `bao kv metadata get` lists versions and timestamps only — orient with
 it, never treat it as proof of content.
+
+## Policy writes (additive, idempotent)
+
+Render the HCL from `tofu/openbao/base/policies.tf` (FORMA only: paths +
+capabilities, never values), write it, verify the write:
+
+```sh
+bao policy write <name> <rendered.hcl>   # PUT = upsert, no state needed
+bao policy read <name>                    # prints rules = shape, safe to show
+```
+
+Vault `PUT` is idempotent: a CLI-written policy and a later `tofu apply` of
+the same HCL converge without state debt. Never `tofu apply` a full module
+from a stateless checkout: with empty state every resource reads as "to add"
+(measured 2026-11-13: 28 to-add including mounts and PKI). The policy is live
+the moment the write succeeds — no merge, no reconcile, no waiting.
 
 ## Audit
 

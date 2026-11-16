@@ -1,0 +1,35 @@
+# The stable address of the in-cluster issuer endpoint (S5).
+#
+# Why `clusterIP` is pinned and not left to the allocator: the Forgejo pod
+# reaches this endpoint through `hostAliases`, which maps a NAME to a LITERAL IP
+# — it cannot read a Service, and a reassigned ClusterIP would silently point the
+# issuer name at nothing (the exact failure class that took the forge down three
+# times, #430/#442/#518). Pinning the address makes the pod-side alias and the
+# Service one reviewable pair instead of two facts that drift.
+#
+# 10.43.250.10 is inside the cluster's Service CIDR (10.43.0.0/16) and was
+# verified free before this manifest was written (2026-11-16). Alternative
+# rejected: a CoreDNS rewrite of the name — cluster-wide blast radius, already
+# the cause of two outages (odd/tasks/forgejo-oidc-in-cluster-endpoint.md §T2).
+#
+# Retire together with the Deployment: when the pod→L7 hand-off is fixed
+# (odd/tasks/pod-gateway-vip.md), this endpoint is deleted and the public name
+# is dialled directly again.
+apiVersion: v1
+kind: Service
+metadata:
+  name: authelia-in-cluster-issuer
+spec:
+  type: ClusterIP
+  # Pinned on purpose — see the header. Changing it is a coordinated two-file
+  # change (this line + `global.hostAliases` in apps/forgejo), never one of them.
+  clusterIP: 10.43.250.10
+  selector:
+    app.kubernetes.io/name: authelia-in-cluster-issuer
+  ports:
+    # Name is required by convention for a multi-port-capable Service and gives
+    # the CNP lane a stable token to reference.
+    - name: https
+      port: 443
+      targetPort: 8443
+      protocol: TCP

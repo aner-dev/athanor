@@ -32,6 +32,42 @@ apuntada a una lane resolvió a `athanor`; lo frenó el guard de
 default falla abierto: sin decisión explícita, el target es el cluster de
 producción.
 
+## Inventory (T1)
+
+Derived by reading every file under `mise/tasks/**` and `scripts/**` that
+`rg -l 'kubectl|flux |helm |k3d |cilium '` reports, plus the wrappers those files
+shell out to. Mentions inside comments, help text and echo strings are NOT
+counted as cluster verbs — that distinction is what shrinks this list from
+"13 tasks" to two real findings.
+
+| File | Cluster verbs | Target it needs | How it resolves today | Risk if misrouted |
+| ---- | ------------- | --------------- | --------------------- | ----------------- |
+| `mise/tasks/cluster/rotate-unseal:22` | `kubectl create secret generic openbao-auto-unseal` | live | inherits mise `[env] KUBECONFIG` (live) | **mutates live**: writes a Secret into the unseal path from any shell, including a lane-pointed one |
+| `mise/tasks/radarr/profiles:280` | `kubectl -n media get secret … -o go-template` (value piped into the app API, never printed) | live | inherits mise `[env] KUBECONFIG` (live) | reads a live Secret value and pushes it at whatever Radarr answers; from a lane shell it reads the lane's namespace instead |
+| `mise/tasks/k3d/up:110-111` | `k3d cluster create`, `cilium install` | lane | exports its own `K3D_KUBECONFIG` + `KUBECONFIG` | none — pinned, and the file documents the hazard at :103 |
+| `mise/tasks/k3d/validate:37-42` | `flux check`, `cilium status`, `kubectl apply --dry-run=server` / `kubectl apply` + in-pod preflight | lane | exports its own kubeconfig, aborts when the dedicated file is missing | none — pinned |
+| `mise/tasks/k3d/instant:45-46` | `k3d cluster`, `k3d kubeconfig`, `kubectl delete` | lane | exports its own `K3D_INSTANT_KUBECONFIG` | none — pinned |
+| `mise/tasks/k3d/down` | `k3d cluster delete <name>`, `k3d cluster list` | none | takes the cluster name; reads no kubeconfig | none — no kubeconfig in play |
+| `mise/tasks/k3d/loop` | none (prose only: "flux bootstrap … never kubectl apply") | none | delegates to the stages above | none |
+| `mise/tasks/beets/run` | none (comments only, :22-31) | none | renders manifests, prints the kubectl commands for a human | none — no cluster access |
+| `mise/tasks/cluster/podman-login-forgejo:19` | none (comment only) | none | reads OpenBao over HTTPS, no cluster target | none |
+| `mise/tasks/system/gt-agent:17`, `system/gh-agent:21` | none (comments only) | none | read OpenBao over HTTPS, no cluster target | none |
+| `mise/tasks/testing/contract` | none (k3d mentioned in prose) | none | runs the static probes; a behavioural probe inherits the environment (see below) | indirect: it EXECUTES a script that may mutate — the near miss of L2 |
+| `mise/tasks/testing/workload` | none | none | reads `odd/*/testing-plan.md` | none |
+| `scripts/zero-trust-smoke.sh` | `kubectl apply`, in-pod `cilium-dbg preflight` | lane | `K3D_KUBECONFIG` wins, then a `k3d-*` context guard (fails closed) | none — guarded at :120-134 |
+| `scripts/gateway-l7-k3d-repro.sh` | `kubectl apply`, `kubectl delete` | lane | carries its own kubeconfig/context guard (2 guard lines) | none — guarded |
+| every other `scripts/*` | none | none | static validators (kustomize/kubeconform/render) | none |
+
+### Findings
+
+- **The real blast radius is two commands, not nine tasks**: `cluster/rotate-unseal:22` (mutates) and `radarr/profiles:280` (reads a live Secret value). T2 fixes those two first; everything else that looked dangerous is a comment, a name-only command, or already pinned.
+- **`testing/contract` is the indirect path**: it runs child scripts, and a child that does not pin a kubeconfig inherits live. That is precisely the L2 near miss, and it is why S4 (a signal over scripts, not only over tasks) is the durable half rather than the per-task edits.
+- **Two hand-written guards already exist** (`scripts/zero-trust-smoke.sh:120-134`, `scripts/gateway-l7-k3d-repro.sh`), so T3 folds them into one helper instead of inventing a third convention.
+- **Nine files look cluster-touching by name and are not** (`beets/run`, `podman-login-forgejo`, `gt-agent`, `gh-agent`, `k3d/loop`, `k3d/down`, `testing/*`, plus the portable-safe script set). They must be listed here so nobody "fixes" them into needing a guard.
+- **`k3d/down` is a reminder that a target is not always a kubeconfig**: it targets by cluster NAME, so the guard for name-addressed tools belongs in the check's exclusions, not in the helper.
+- Uncertain, stated rather than assumed: `cluster/rotate-unseal` writes a Secret whose consumer is the in-cluster unseal path; whether a lane run would be harmless or destructive is not established here — the guard should refuse it either way, and the doc should not claim more.
+
+
 ## Specs
 
 - **S1** Ningún target por ambiente: toda invocación que muta un cluster declara

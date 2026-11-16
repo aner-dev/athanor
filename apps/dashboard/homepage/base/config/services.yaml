@@ -10,6 +10,7 @@
         serverMonitoring:
           type: ping
           host: navidrome.media.svc.cluster.local
+          port: 4533
     - Prowlarr:
         icon: prowlarr.png
         href: https://prowlarr.athanor.local
@@ -17,6 +18,7 @@
         serverMonitoring:
           type: ping
           host: prowlarr.media.svc.cluster.local
+          port: 9696
     - Radarr:
         icon: radarr.png
         href: https://radarr.athanor.local
@@ -24,6 +26,7 @@
         serverMonitoring:
           type: ping
           host: radarr.media.svc.cluster.local
+          port: 7878
     - Lidarr:
         icon: lidarr.png
         href: https://lidarr.athanor.local
@@ -31,6 +34,7 @@
         serverMonitoring:
           type: ping
           host: lidarr.media.svc.cluster.local
+          port: 8686
     - qui:
         icon: qbittorrent.png
         href: https://qui.athanor.local
@@ -38,6 +42,7 @@
         serverMonitoring:
           type: ping
           host: qui.media.svc.cluster.local
+          port: 7476
     - Jellyfin:
         icon: jellyfin.png
         href: https://jellyfin.athanor.local

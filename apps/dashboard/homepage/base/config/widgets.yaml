@@ -7,7 +7,5 @@
       dateStyle: short
       timeStyle: short
       hourCycle: h23
-- resources:
-    cpu: true
-    memory: true
-    disk: /
+# resources (cpu/mem/disco) requiere socket-proxy Docker — fuera de Fase 1.
+# Vuelve con su lane; hoy mostraría API Error permanente (S2).

@@ -171,6 +171,21 @@ spec:
         - ports:
             - port: "443"
               protocol: TCP
+    # 2. In-cluster OIDC issuer endpoint (odd/tasks/forgejo-oidc-in-cluster-endpoint.md):
+    # an nginx proxy inside ns authelia terminates TLS for auth.athanor.local with
+    # the internal certificate and forwards to Authelia, so the issuer survives
+    # without ever touching the Gateway VIP. Identity lane: the proxy Service has
+    # pods behind it, so the flow is DNAT'd to a pod IP and the policy is evaluated
+    # post-DNAT against that identity (an address lane would match pre-DNAT and miss).
+    # This lane is additive: rule 1 above stays until the hand-off works.
+    - toEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: "authelia-in-cluster-issuer"
+            k8s:io.kubernetes.pod.namespace: "authelia"
+      toPorts:
+        - ports:
+            - port: "8443"
+              protocol: TCP
 ---
 apiVersion: "cilium.io/v2"
 kind: CiliumNetworkPolicy

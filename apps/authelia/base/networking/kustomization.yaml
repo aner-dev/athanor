@@ -5,3 +5,6 @@ resources:
   - cnp.yaml
   - route-http.yaml
   - reference-grant.yaml
+  # In-cluster TLS endpoint for the OIDC issuer name (hostAliases + pinned
+  # ClusterIP), so a pod fetches the discovery document without the VIP.
+  - in-cluster-issuer/

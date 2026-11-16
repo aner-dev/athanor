@@ -22,7 +22,7 @@ invented (skill rule: `.agents/skills/workload-decision-review/SKILL.md`).
 | `longhorn-media-xfs` | driver.longhorn.io | Delete | Immediate | replicas 1, xfs, best-effort | Reproducible media and download queues (re-downloadable) |
 | `longhorn-media-retain` | driver.longhorn.io | Retain | Immediate | replicas 1, xfs, best-effort | Owned irreplaceable personal libraries, Audiobookshelf |
 | `longhorn-strict-local` | driver.longhorn.io | Retain | WaitForFirstConsumer | replicas 1, ext4, strict-local, revision counter off | Stateful single-node canonical sqlite; OpenBao (ADR-041 storage option 2) |
-| `longhorn-rwx-shared` | driver.longhorn.io | Delete | Immediate | replicas 1, ext4, disabled locality, NFS 4.1 | One writer + RO readers across layers (`subPath` per role) |
+| `longhorn-rwx-shared` | driver.longhorn.io | Delete | Immediate | replicas 1, ext4, disabled locality, NFS 4.1 | One writer + RO readers across layers (`subPath` for RO readers only — a writing importer needs the whole volume, or `link(2)` returns EXDEV) |
 | `longhorn-postgres` | driver.longhorn.io | Retain | WaitForFirstConsumer | replicas 1, ext4, strict-local, revision counter off | ALL CNPG database workloads (ADR-023). One shared class for every Cluster; per-workload isolation comes from separate PVCs/namespaces. Velero volumePolicies match on exactly this class name for the CNPG skip rule |
 
 Reference template (parameter catalog, never applied directly):
@@ -105,7 +105,11 @@ without a backup verdict.
   producer-vs-consumer ownership; Q2b reconstructible (snapshots only, never
   S3) vs canonical (RustFS lane required); Q2c shared mount
   (`longhorn-rwx-shared` or existingClaim RO, never owned RW over producer
-  data); Q2e single-volume constraint (one volume, `subPath` per role:
+  data); Q2e single-volume constraint (one volume, and **`subPath` only for
+  READERS**: a writer that imports into the same pipeline — download client,
+  library manager — MUST mount the whole volume, because a `subPath` mount is a
+  separate filesystem view and `link(2)` across it returns `EXDEV`, silently
+  turning a hardlink import into a 2x copy that orphans the seed;
   `incomplete/` no backup, `complete/` snapshots only, library Retain); Q2d
   class + size. NEVER `local-path-delete` for primary data.
 
@@ -248,7 +252,7 @@ Q1 CNPG Postgres? ──yes──▶ longhorn-postgres (storage + walStorage) + 
 │
 no
 │
-Q2 shared mount (writer + RO readers)? ──yes──▶ longhorn-rwx-shared (subPath per role)
+Q2 shared mount (writer + RO readers)? ──yes──▶ longhorn-rwx-shared (subPath for RO readers only; writers mount the whole volume — EXDEV)
 │
 no
 │

@@ -15,7 +15,7 @@ Scope: homelab repo only. L1 del arr-stack (gluetun + qBit). Kill-switch es ipta
 - `FIREWALL_INPUT_PORTS` para sidecars k8s; `FIREWALL_OUTBOUND_SUBNETS` sin pisar túnel (mata PF NAT-PMP).
 - PF = POST `127.0.0.1:8080/api/v2/app/setPreferences` (`listen_port + interface + random false + upnp false`, `bypass_local_auth`); DOWN resetea `listen_port:0`. `VPN_PORT_FORWARDING_LISTENING_PORTS` prohibido con torrent clients.
 - `strategy: Recreate + postStart ip rule del table 51820`; initContainer restartable solo k8s ≥1.29 (PROVISIONAL).
-- Handoff por `emptyDir /tmp/gluetun/forwarded_port`; identidad 568 + `fsGroup`; `/data` single PVC Retain con subPaths (ver arr-stack-standards L0).
+- Handoff por `emptyDir /tmp/gluetun/forwarded_port`; identidad 568 + `fsGroup`; `/data` single PVC Retain montada **entera, sin `subPath`** (ver arr-stack-standards L0): el plano torrent y el library manager escriben en el mismo volume justamente para hardlinkear, y un `subPath` devuelve `EXDEV` en `link(2)` y convierte el import en copia.
 
 ## Procedimiento
 1. Verificá kill-switch por efecto (sin credencial VPN el pod no tiene egress) antes de cablear *arr.

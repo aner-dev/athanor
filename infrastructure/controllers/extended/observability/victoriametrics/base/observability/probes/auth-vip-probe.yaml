@@ -42,6 +42,10 @@ spec:
     # Static on purpose: the condition is about ONE address (the Gateway VIP),
     # and no Kubernetes object carries it - a Service/Ingress selector would
     # discover something else and answer a different question.
+    # vm-operator parses this through a webhook, not a schema: the accepted field
+    # is staticConfig.targets. `staticConfig.static` is rejected with
+    # `json: unknown field "static"`, which surfaces as an unready Kustomization
+    # rather than a lint error - hence the dry-run in the PR description.
     staticConfig:
-      static:
+      targets:
         - "https://192.168.100.241/"

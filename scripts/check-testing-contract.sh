@@ -203,17 +203,22 @@ fi
 
 # ---- the fixed checklist (S2/S3), seven probes ------------------------------
 # Fields: id | probe | needs(none|k3d|live) | static command | what a PASS proves
-#         | what a PASS cannot prove
+#         | what a PASS cannot prove | behavioural command
 # The invariable list is the contract: probes are never added or skipped
 # per workload. `needs` names the smallest vehicle that could prove the
 # behavioural half; an empty command means no offline half exists at all.
+# `behavioural command` runs ONLY when the lane declares a qualifying cluster
+# (CONFORMANCE_CLUSTER), and an empty one is reported as NOT WIRED — never as a
+# silent PASS. A row whose prose names a verifier that does not exist is a lie
+# the verdict cannot survive: that is why the cnp-connectivity row now points at
+# a real script and the rows that still have no behavioural runner say so.
 echo
 echo "== conformance probes (${PROBE_COUNT_EXPECTED} fixed; identical for every workload)"
 
 TOTAL=0
 SEEN_IDS=""
 
-while IFS='|' read -r pid pname pneeds pcmd pproves pcannot; do
+while IFS='|' read -r pid pname pneeds pcmd pproves pcannot pbehaviour; do
   case "$pid" in ''|\#*) continue ;; esac
   TOTAL=$((TOTAL + 1))
 
@@ -256,19 +261,29 @@ while IFS='|' read -r pid pname pneeds pcmd pproves pcannot; do
     live) [ "$CONFORMANCE_CLUSTER" = "live" ] && cluster_available=1 ;;
   esac
 
+  if [ "$cluster_available" -eq 1 ] && [ -n "$pbehaviour" ]; then
+    if out="$(bash -c "$pbehaviour" 2>&1)"; then
+      ok "${label}: ${pproves} — behavioural half ran on the lane"
+    else
+      fail "${label}: behavioural command failed: ${pbehaviour}"
+      printf '%s\n' "$out" | tail -n 12 | sed 's/^/      /'
+    fi
+    continue
+  fi
+
   if [ "$cluster_available" -eq 1 ]; then
-    skip "${label}: behavioural half NOT WIRED in this slice — ${pneeds} declared, nothing executed; static half ${static_status:-absent}. Cannot prove: ${pcannot}"
+    skip "${label}: behavioural half NOT WIRED (no behavioural command in this row); ${pneeds} declared, nothing executed; static half ${static_status:-absent}. Cannot prove: ${pcannot}"
   else
     skip "${label}: needs a ${pneeds} cluster, CONFORMANCE_CLUSTER=${CONFORMANCE_CLUSTER}; static half ${static_status:-absent}. Cannot prove: ${pcannot}"
   fi
 done <<'PROBES'
-P1|vmservicescrape|static|bash scripts/check-scrape-labels.sh|every VMAgent/VMAlert discovery selector matches >=1 object, every lane label resolves to exactly its lane, and each VM*Scrape kind agrees with its lane key|that any target is up or scraped; chart-owned Services stay UNKNOWN
-P2|vmprobe|static|python3 tests/observability/test_expected_targets_wiring.py|every repo-owned inventory entry (probe jobs included) is reachable from a reconciled root and names the object it promises|that the probe fires or the endpoint answers
-P3|data-sources|live||that VMSingle holds the series and vmui can read them back|no offline claim at all: data arrival has no static equivalent, so this probe can only ever SKIP without a cluster
-P4|cnp-connectivity|k3d|bash scripts/check-namespaces.sh|every long-form CNP/CCNP selector key exists on a namespace (dead-selector guard) and every capability label has a consumer|that a packet is admitted or dropped — that is zero-trust-smoke.sh on the lane
-P5|storage|k3d||that a PVC on the class the workloads actually use binds and survives a write|no offline claim at all: a bound PVC is a scheduler plus CSI outcome
-P6|backup|live||that the snapshot landed in the bucket and is fresh|no offline claim at all: freshness is a wall-clock fact about a remote object
-P7|secrets|k3d|bash scripts/validate-secrets-contract.sh|contract, manifests and naming agree, the in-cluster audit script is valid sh, and the contract still renders (names only, no values)|that OpenBao serves the payload and ExternalSecret projects it into the cluster
+P1|vmservicescrape|static|bash scripts/check-scrape-labels.sh|every VMAgent/VMAlert discovery selector matches >=1 object, every lane label resolves to exactly its lane, and each VM*Scrape kind agrees with its lane key|that any target is up or scraped; chart-owned Services stay UNKNOWN|
+P2|vmprobe|static|python3 tests/observability/test_expected_targets_wiring.py|every repo-owned inventory entry (probe jobs included) is reachable from a reconciled root and names the object it promises|that the probe fires or the endpoint answers|
+P3|data-sources|live||that VMSingle holds the series and vmui can read them back|no offline claim at all: data arrival has no static equivalent, so this probe can only ever SKIP without a cluster|
+P4|cnp-connectivity|k3d|bash scripts/check-namespaces.sh|every long-form CNP/CCNP selector key exists on a namespace (dead-selector guard), every capability label has a consumer, AND every policy compiles and is admitted by the live agent on the lane (scripts/zero-trust-smoke.sh)|that any particular packet is admitted or dropped: the per-lane traffic differential is still unwired|bash scripts/zero-trust-smoke.sh
+P5|storage|k3d||that a PVC on the class the workloads actually use binds and survives a write|no offline claim at all: a bound PVC is a scheduler plus CSI outcome|
+P6|backup|live||that the snapshot landed in the bucket and is fresh|no offline claim at all: freshness is a wall-clock fact about a remote object|
+P7|secrets|k3d|bash scripts/validate-secrets-contract.sh|contract, manifests and naming agree, the in-cluster audit script is valid sh, and the contract still renders (names only, no values)|that OpenBao serves the payload and ExternalSecret projects it into the cluster|
 PROBES
 
 # The checklist itself is a contract: a shortened list is a FAIL, not a PASS.
@@ -288,7 +303,7 @@ fi
 
 if [ "$SKIPS" -gt 0 ]; then
   printf 'verdict: INCOMPLETE — %d probe(s) need a cluster (%s).\n' \
-    "$SKIPS" "$([ "$CONFORMANCE_CLUSTER" = "none" ] && printf 'declare CONFORMANCE_CLUSTER=k3d|live in the lane' || printf 'behavioural halves still unwired')"
+    "$SKIPS" "$([ "$CONFORMANCE_CLUSTER" = "none" ] && printf 'declare CONFORMANCE_CLUSTER=k3d|live in the lane' || printf 'the remaining skips are rows with no behavioural command, or probes that need a live cluster')"
   echo "A pre-PR testing verdict is NEVER PASS without the cluster half (S1 fail-closed)."
   exit 2
 fi

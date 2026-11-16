@@ -18,6 +18,21 @@ Scope: homelab repo only. Prowlarr (L2) + Radarr/Sonarr (L3a) + Jellyfin (L4). S
 - Quality: Quality > CF > protocolo > indexer; Proper "Do Not Prefer"; perfil HD Bluray+WEB 6–15GB/1080p (Remux 20–40GB pega en 810GB).
 - **Configuración como código, no Recyclarr (decidido 2026-11-15)**: Recyclarr descarga sus templates por HTTPS, así que con el defecto de egress FQDN vigente es un pod que nunca puede poblar nada. El vehículo es **JSON vendorizado + script**: `apps/media/radarr/profiles/cf/*.json` (byte-idénticos a TRaSH, con `sha256` y `trash_id` en `PROVENANCE.md`) y `mise run radarr:profiles`, idempotente y con `--dry-run` que no abre un socket. Reconsiderar Recyclarr cuando el egress sane.
 
+## Metadata egress (the proxy plane, 2026-11-16)
+
+`toFQDNs` es una **caché**, no una regla: cuando el proxy FQDN de Cilium está
+mudo (`received=0`, caché vacía) las APIs de metadata mueren con
+`EHOSTUNREACH 113` aunque el DNS resuelva, y la política se lee como si cubriera
+al peer. La respuesta del stack es un forward proxy en el mismo namespace
+(`apps/media/gost`: HTTP CONNECT `:8888` + SOCKS5 `:1080`), `HTTP_PROXY` /
+`HTTPS_PROXY` / `NO_PROXY` en el cliente y una lane `toEndpoints` al proxy en el
+CNP del cliente. Nunca lo "arregles" abriéndole `toEntities: world` al cliente, y
+nunca borres la regla `toFQDNs`: se queda para el día que el datapath se repare.
+La prueba es un par: un lookup autenticado desde el pod del cliente devuelve 200
+**y** el log del proxy muestra `[http] <podIP> -> http://:8888 -> <host>:443`.
+El razonamiento completo, incluido el caveat de k3d (probar contra el pod IP,
+nunca contra el ClusterIP): `docs/til/2026-11-16-cilium-fqdn-proxy-mute-forward-proxy.md`.
+
 ## Procedimiento
 1. Prowlarr primero (indexers + Sync Level), después Radarr (movies-first), Jellyfin monta `media/` RO por `http` en LAN.
 2. Jellyfin admin + *arr UIs Tailnet-only; solo consumers con `*.athanor.local`.

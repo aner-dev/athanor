@@ -161,4 +161,5 @@ One file per surprise. Small, dated, searchable. If it grows into a decision, it
 - 2026-11-16-messaging-consent-lives-on-sender.md
 - 2026-11-16-textfile-dir-is-a-shared-namespace.md
 - 2026-11-16-tor-is-not-for-torrenting.md
+- 2026-11-16-cilium-fqdn-proxy-mute-forward-proxy.md
 - k3d-agentic-harness-research.md

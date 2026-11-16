@@ -45,6 +45,20 @@ spec:
             - port: "443"
               protocol: TCP
 
+    # Authelia edge-authorization lane (ADR-119 §4). The Gateway evaluates the
+    # ExternalAuth filter for this namespace's routes in this namespace's policy
+    # context, so the identity check needs its own egress path to the IdP.
+    # Measured 2026-11-16 after attaching the filter: without this rule the
+    # console answered 500 at the gateway and Authelia logged nothing at all —
+    # the request never left the namespace.
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: "authelia"
+      toPorts:
+        - ports:
+            - port: "9091"
+              protocol: TCP
+
   # iSCSI Initiator (host) -> Longhorn Target Engine
   ingress:
     - fromEntities:

@@ -490,5 +490,7 @@
     "That JSON's formatItems map contains only 9 Custom Formats (the 6 tiers + 3 repacks) while the page calls 36 \"required\" (it also lists the Unwanted and Streaming Services groups). This spec follows the PAGE for the set and the JSON for the qualities: the 9 JSON entries are a subset of the 36 here.",
     "The Audio Formats group is explicitly NOT used by this profile (\"HD Bluray Encodes do not often come with HD audio\"), and the HDR Formats group belongs to the UHD profiles. Neither is vendored, and neither has a score for this profile in the guide.",
     "Scores are published in the profile's tables, not inside the CF JSON. A CF's trash_scores.default is what this profile's table reads; where a CF has no trash_scores at all (the 14 streaming rows with no entry) the table hardcodes 0, and PLAY only carries a score in the SQP-4 profile (1040), not here."
-  ]
+  ],
+  "rootFolder": "/data/media/movies",
+  "_rootFolder_why": "Radarr does not discover root folders: the init container creates the directory on the claim, and the library manager must be told it is a root folder. Declared here so the whole configuration is reproducible from this file, not from a click in the UI. Path must stay inside the single /data mount so imports hardlink instead of copying."
 }

@@ -40,15 +40,25 @@ change means a new PVC plus a data copy
 
 ## Partitioning by workload (how isolation works)
 
-Isolation is the mount, not a permission:
+Isolation is the mount, and **managers and consumers are partitioned
+ differently** — this is measured, not stylistic:
 
-1. One PVC, mounted via `existingClaim` with one `globalMounts` entry per
-   `subPath` (`incomplete/`, `complete/`, `media/`).
-2. Each workload mounts only its subpath. Consumers mount read-only:
-   Navidrome mounts `media/music` `readOnly: true`, so it never sees `comics/`
-   — the path is not in its filesystem at all.
-3. The single shared namespace (pending L0.5) plus UID:GID `568:568` +
-   `fsGroup` + `umask 002` and per-namespace CNPs complete the isolation.
+1. One PVC (`qbittorrent-data`, bound through StorageClass
+   `longhorn-media-retain`, xfs + Retain) mounted via `existingClaim`.
+2. **Library managers and the torrent plane mount the WHOLE claim at `/data`,
+   with no `subPath`** — qBittorrent, Radarr, Lidarr. A `subPath` is a separate
+   filesystem view, so `link(2)` across `torrents/complete` → `media/<kind>`
+   returns `EXDEV`, the import silently degrades into a 2× copy and the seeded
+   torrent is left orphaned. Nothing errors; the seed just stops matching.
+   Verificado por efecto: dentro del pod, un hardlink entre `/data/torrents/complete`
+   y `/data/media/music` da el mismo `stat -c %d` y el **mismo inodo**, con link
+   count 2 (`odd/tasks/lidarr-deployment.md`, L16). Repetir ese probe es la
+   verificación de cualquier cambio de storage.
+3. **Consumers MAY mount a subpath read-only**, because a reader never
+   hardlinks: Navidrome mounts `media/music` at `/music` with `readOnly: true`,
+   so it never sees `comics/` — the path is not in its filesystem at all.
+4. The single shared namespace (L0.5) plus UID:GID `568:568` + `fsGroup` +
+   `umask 002` and per-namespace CNPs complete the isolation.
 
 ## Layout
 
@@ -75,8 +85,9 @@ Isolation is the mount, not a permission:
 Single `media` namespace for the whole family (qBit + Prowlarr + *arr +
 consumers). Forced by what is already decided: the single PVC is RWO and
 namespaced, no pod from another namespace can mount it, and without the same
-filesystem there are no hardlinks. Partition is by `subPath` + `readOnly`
-(see above), never by namespace. Consequence: `qbittorrent-data` migrates
+filesystem there are no hardlinks. Partition is by **mount shape** (whole
+claim for managers, read-only subpath for consumers) plus `readOnly`, never by
+namespace. Consequence: `qbittorrent-data` migrates
 `qbittorrent` → `media` (greenfield recreate, no data to nurse) together
 with adoption (`production/` + aggregator + RecurringJob) on a new post-L0.5
 branch.

@@ -50,6 +50,13 @@ touched on inference; the open-PR branch is never touched at all.
   hook degrades to a warning there (verify the merge manually) instead
   of aborting with 127 — see `.config/wt.toml`. A present guard script
   that fails still blocks.
+- **Post-merge evidence: fold it, don't fork a PR.** A merged PR's branch is
+  deleted, so ANY later push recreates the branch and needs its own PR — a
+  docs-only commit "recording the evidence" becomes a second review cycle
+  (happened twice on 2026-11-16: #546 and #558). When post-merge evidence has to
+  be written down (a live probe result, a gate verdict), fold it into the **next
+  queued slice's** commit. A standalone docs PR only when nothing is queued, and
+  the PR body says why.
 - Paste cleanup chains one action per message (see
   `.agents/skills/shell-paste-harness/SKILL.md` rule 6) with a
   verify-after close, so partial runs stay visible.

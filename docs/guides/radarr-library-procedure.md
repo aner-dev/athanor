@@ -238,9 +238,12 @@ torrent is burnt, the exact failure the hardlink layout exists to prevent. Remov
 from the queue with the blocklist flag; let the upgrade path replace library
 files; never `rm` under `/data/media` to "fix" a grab.
 
-Idle-until-VPN (S7): none of this runs until the VPN month opens. The acceptance
-for this slice is a healthy envelope, an applied profile, and **zero grabs** — a
-queue that is empty because nothing was asked for, not because nothing works.
+Idle-until-VPN (S7): lookups are live via the gost proxy, but nothing downloads
+until the VPN month opens. The acceptance for this slice is a healthy envelope,
+an applied profile, live lookups, and **zero grabs** — a queue that is empty
+because nothing was asked for, not because nothing works. Indexer-synced search
+(T2b) stays deferred: Prowlarr has no proxy lane, so the wanted list cannot be
+proven yet.
 
 ---
 
@@ -248,9 +251,9 @@ queue that is empty because nothing was asked for, not because nothing works.
 
 Source for the shape: `odd/tasks/radarr-deployment.md` S1 (movies-first; the
 5-film ROI proves Prowlarr → Radarr → qBittorrent → import → Jellyfin), S7
-(zero downloads pre-VPN). **The titles are the operator's pick — this page
-delivers the five criteria, because a title chosen by an agent proves nothing
-about the chain.**
+(zero downloads pre-VPN). **The titles are the operator's pick in §7.1 below —
+the table above stays as the reusable rule**, because a title chosen by an agent
+proves nothing about the chain.
 
 Each slot exists to break one link if the link is broken. Run them in order; the
 first failure names the layer.
@@ -345,10 +348,9 @@ heaviest last means a chain problem never hides behind a rare-seed problem.
 6. **`PLAY` carries a score only in the SQP-4 profile** (`trash_scores` has
    `sqp-4-ma-hybrid: 1040` and no `default`); for HD Bluray + WEB its table row is
    literally `0`, and that is what the spec encodes.
-7. **The five film titles are not chosen here** (§7). The criteria are; picking
-   titles is the operator's decision and depends on what the indexers actually
-   carry on the VPN day.
-8. **The apply script's live API shape is verified against Radarr v3 only by its
-   own schema**, not by a live instance: it reads quality ids, groups and the
+7. **The five film titles are chosen in §7.1** (operator decision 2026-11-15). The criteria in §7 stay as the reusable rule; picking titles for future runs is still the operator's decision and depends on what the indexers actually carry on the VPN day.
+8. **The apply script reads quality ids, groups and the
    language object from `GET /api/v3/qualityprofile/schema` instead of hardcoding
    them, so an API rename surfaces as a named error rather than as a wrong id.
+   Live shape proven in T2a (2026-11-15) against the real API: 36 Custom Formats,
+   profile HD Bluray + WEB, root folder present.

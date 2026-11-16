@@ -131,3 +131,38 @@ ClusterIP, nunca el VIP) + reporte upstream parkeado en
 `docs/research/cilium-issues-index.md` → `Pending (NOT FILED)` (`#49962`, open,
 sin fecha). Postmortem completo:
 `docs/research/postmortem-2026-11-15-datapath-handoff.md` (PR `#519`).
+
+## Handoff (2026-11-15) — estado curado para la sesión `fix/L7-gateway`
+
+Esta sesión cierra por presupuesto de contexto. Lo de abajo es lo que **no hay que re-medir** y lo que falta.
+
+### Refutado hoy, con su comando (no repetir)
+
+| Hipótesis | Comando que la refutó | Resultado |
+|---|---|---|
+| El listener no tiene `IP_TRANSPARENT` | `cilium-dbg service list` → `192.168.100.241:443 => 127.0.0.1:12759`; luego `ss -lntOe --inet-sockopt` en **ese** puerto | `127.0.0.1:12759 fwmark:0xb00 transparent` — el listener sí lo tiene |
+| `enable-bpf-tproxy` arregla el hand-off | `cilium-dbg config --all` → `EnableBPFTProxy: true`; `iptables-save -t mangle \| grep -c TPROXY` → 0 | BPF path activo y el flujo **igual** muere |
+| martian / `src_valid_mark` mata el reply | deltas de `nstat` en un probe fallido | **0/0** en `TcpInErrs`, `IpInAddrErrors`, `TCPReqQFullDrop` |
+| mark clobber como causa única | guard vigente (regla primera del chain, `iptables -C` = 0) | con la corrección puesta el flujo sigue muriendo |
+| "el guard no lo ejecuta nadie" | `/etc/cron.d/cilium-pre-mangle-guard`, `sha256` del binario == repo, `repaired-total: 226` | está instalado y ha reparado 226 veces |
+
+### Las dos hipótesis vivas, y el orden exacto
+
+1. **¿El SYN llega al socket del proxy?** Probe en loop al VIP, y en paralelo `ss -tn` sobre `127.0.0.1:12759` (**Recv-Q**) y Envoy admin `:9901` (`downstream_cx_total` del listener `127.0.0.1_12759`).
+   - Recv-Q **no se mueve** → el problema está en el **redirect** (antes del socket).
+   - Recv-Q **se mueve** → el problema está en la **respuesta**.
+2. **CT / reverse NAT**: `cilium-dbg bpf ct list` del par exacto, con `ip rule show` **leído**: comparar `packet_mark & rule_mask` contra `rule_fwmark`, y **por separado** el `fwmark` del socket. Nunca `fwmark == mark`.
+
+### Restricciones
+
+- El lane OIDC es hoy el **escritor del cluster vivo**: el fix se prueba primero en **lane descartable**; la ventana se coordina.
+- Orden **A→B**: `rules.dns` no se re-intenta hasta `received > 0`.
+- Este ODD se lee **desde `forgejo/main`**, nunca desde un worktree viejo.
+
+### Compromiso de salida
+
+Si el veredicto es **"no tiene fix en este cluster"** (upstream `#49962 CLOSED not_planned`), decilo explícito y con evidencia: es el insumo para que la convención ClusterIP y el proxy in-cluster pasen de parche a solución permanente. No lo declares sin el dato.
+
+### Contexto en memoria (Engram)
+
+`cilium/pod-gateway-handoff-rootcause` (obs 1780) · `cilium/k3d-clusterip-policy-translation` · `cilium/ccnp-dns-address-lanes`

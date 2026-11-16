@@ -61,6 +61,10 @@ spec:
     - group: gateway.networking.k8s.io
       kind: HTTPRoute
       namespace: longhorn-system
+    # Homepage Fase 1 (feat/homelab-dashboard): forward-auth, sin login propio.
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      namespace: dashboard
     # T5: browser-only app UIs gated at the edge. `media` covers the *arr/qui
     # family routes; `headplane` covers the headscale console. Named
     # explicitly, no wildcards — a consumer that gains a filter adds its line.

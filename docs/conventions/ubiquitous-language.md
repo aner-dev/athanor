@@ -215,6 +215,36 @@ Each entry uses: **Term / Status / Definition / Avoid / Relations / Flagged ambi
 - **Relations:** the first recovery step in `docs/guides/sso-break-glass.md`; paired with per-app credentials staying configured (spec S2) so the reverted route is usable immediately.
 - **Flagged ambiguity:** "break-glass" alone covers several mechanisms here (portal access, OpenBao root token, port-forward). Qualify the one meant.
 
+### library-manager — confirmed
+
+- **Definition:** the `*arr` app that owns one library's *decisions* — Radarr (films), Sonarr (series), Lidarr (music). It monitors wanted items, scores releases against a quality profile, hands the chosen release to a download client, then imports and renames the result. Indexing (Prowlarr), downloading (qBittorrent + gluetun) and playback (Jellyfin/Navidrome) are other planes.
+- **Avoid:** "media server" (that is the consumer), "downloader", "indexer".
+- **Relations:** `prowlarr` → `library-manager` → `download-client` → `consumer`. A `library-manager` is blind without metadata egress: a failed lookup is an egress question before it is a configuration question.
+
+### quality-profile — confirmed
+
+- **Definition:** the named policy a library manager applies to decide acceptability: the enabled quality ladder in order, the `cutoff`, `minFormatScore`, `cutoffFormatScore`, upgrade flags and language. Shipped as data (`apps/media/radarr/profiles/hd-bluray-web.spec.json`) and applied by `mise run radarr:profiles`, never clicked in.
+- **Avoid:** "quality preset", "profile settings".
+- **Relations:** a `quality-profile` carries one score per `custom-format`.
+
+### custom-format — confirmed
+
+- **Definition:** a named predicate over release attributes (title regex, resolution, codec, HDR, edition, group) carrying a score. Without the score it means nothing; the scores together are the algebra.
+- **Avoid:** the bare initialism in prose; "filter", "rule".
+- **Relations:** many `custom-format`s → one `quality-profile`. Negative scores (e.g. `BR-DISK`, `LQ`, `x265 (HD)` at −10000) are the blocklist half.
+
+### cutoff — confirmed
+
+- **Definition:** the quality at which upgrades stop for a profile.
+- **Avoid:** "max quality", "target quality".
+- **Flagged ambiguity:** `cutoff` (a quality) and `cutoffFormatScore` (a number) are different thresholds; always say which one is meant.
+
+### root-folder — confirmed
+
+- **Definition:** a directory a library manager is allowed to import into. It is **not discovered**: the directory existing on the claim is not enough, the manager must be told. Our apply script reconciles it from the spec.
+- **Avoid:** "library path", "media folder".
+- **Relations:** a `root-folder` lives inside the single `/data` mount so imports stay hardlinks (a `subPath` mount breaks that with `EXDEV`).
+
 ## Rejected terms
 
 | Term | Reason | Date |

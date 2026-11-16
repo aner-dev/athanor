@@ -44,9 +44,9 @@
 #   RADARR_API_KEY=... mise run radarr:profiles --base-url http://127.0.0.1:17878
 #
 # The key comes from the environment only. The canonical source in this repo is
-# the ESO-projected `radarr-api-key` secret in namespace `media`; export it into
+# the ESO-projected `radarr-secrets` secret in namespace `media`; export it into
 # this one process, never into a file and never into the shell history:
-#   RADARR_API_KEY="$(kubectl -n media get secret radarr-api-key -o go-template='{{.data.API_KEY|base64decode}}')" \
+#   RADARR_API_KEY="$(kubectl -n media get secret radarr-secrets -o go-template='{{.data.API_KEY|base64decode}}')" \
 #     mise run radarr:profiles
 #
 # Tooling: jq + yq are pinned in mise.toml and come from the mise environment
@@ -277,7 +277,7 @@ if [ -z "${api_key}" ]; then
 radarr:profiles: RADARR_API_KEY is not set — refusing to run.
   The key is read from the environment only (never from a file, never echoed).
   In this repo it comes from the ESO-projected secret in namespace `media`:
-    RADARR_API_KEY="$(kubectl -n media get secret radarr-api-key -o go-template='{{.data.API_KEY|base64decode}}')" \
+    RADARR_API_KEY="$(kubectl -n media get secret radarr-secrets -o go-template='{{.data.API_KEY|base64decode}}')" \
       mise run radarr:profiles
   Preview without a key: mise run radarr:profiles --dry-run
 EOF

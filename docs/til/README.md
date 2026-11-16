@@ -13,12 +13,6 @@ One file per surprise. Small, dated, searchable. If it grows into a decision, it
 ## Index
 
 - 2026-11-16-deleted-account-leaves-an-orphan-cookie.md
-- 2026-11-16-a-consumer-flip-needs-a-cutover-order.md
-- 2026-11-16-a-fix-that-repairs-hourly-is-a-dependency.md
-- 2026-11-16-clusterip-internal-upgrade.md
-- 2026-11-16-messaging-consent-lives-on-sender.md
-- 2026-11-16-textfile-dir-is-a-shared-namespace.md
-- 2026-11-16-tor-is-not-for-torrenting.md
 - 2026-01-27-cnpg-ghost-pvc-expansion.md
 - 2026-01-27-curl-manifest-discovery.md
 - 2026-01-29-debugging-zsh-startup-leak.md
@@ -142,7 +136,6 @@ One file per surprise. Small, dated, searchable. If it grows into a decision, it
 - 2026-11-13-no-pod-route-to-internal-gateway.md
 - 2026-11-13-recreate-es-la-estrategia-honesta.md
 - 2026-11-13-standalone-dns-proxy-roi-negativo.md
-- k3d-agentic-harness-research.md
 - 2026-11-13-authelia-discovery-needs-the-issuer.md
 - 2026-11-13-hand-maintained-index-is-a-cache.md
 - 2026-11-13-longhorn-insufficient-storage-is-a-frozen-reservation.md
@@ -161,3 +154,16 @@ One file per surprise. Small, dated, searchable. If it grows into a decision, it
 - 2026-11-16-service-port-is-not-the-cnp-port.md
 - 2026-11-15-cilium-config-needs-agent-restart.md
 - 2026-11-14-render-once-parity.md
+- 2026-11-15-trash-export-is-not-the-api-shape.md
+- 2026-11-15-root-folders-are-not-discovered.md
+- 2026-11-15-env-applies-at-container-start.md
+- 2026-11-16-a-consumer-flip-needs-a-cutover-order.md
+- 2026-11-16-a-fix-that-repairs-hourly-is-a-dependency.md
+- 2026-11-16-clusterip-internal-upgrade.md
+- 2026-11-16-messaging-consent-lives-on-sender.md
+- 2026-11-16-textfile-dir-is-a-shared-namespace.md
+- 2026-11-16-tor-is-not-for-torrenting.md
+- 2026-11-16-cilium-fqdn-proxy-mute-forward-proxy.md
+- k3d-agentic-harness-research.md
+- 2026-11-16-mise-cluster-target.md
+- 2026-11-16-plan-output-that-mimics-side-effects.md

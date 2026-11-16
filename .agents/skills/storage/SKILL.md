@@ -28,6 +28,15 @@ normative; this skill only shows how to write the YAML.
 
 ## HOW pieces (one per guide gap; guide owns the rule)
 
+0. **`subPath` is for readers, not for writers** (guide Q2e, measured 2026-11-15):
+   a `subPath` mount is a separate filesystem view, so `link(2)` across it
+   returns `EXDEV` — an import that should hardlink silently becomes a 2x copy
+   and the seeded/queued source is orphaned, with no error surfaced anywhere.
+   A writing importer (download client, library manager) mounts the **whole**
+   volume; a RO consumer may take a subpath (a player mounting `media/music`),
+   and backup scoping uses subpaths too. Verification: inside the pod, hardlink
+   across the two paths and compare `stat -c '%d %i'` — same device, same inode.
+
 1. **Sizing** (guide §5.1): start from the closest precedent
    (atuin `2Gi` minimal / linkding `5Gi+3Gi` WAL / forgejo `60Gi+20Gi` WAL /
    headscale `5Gi` sqlite), adjust for measured data + retention window,

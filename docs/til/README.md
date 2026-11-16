@@ -12,12 +12,6 @@ One file per surprise. Small, dated, searchable. If it grows into a decision, it
 
 ## Index
 
-- 2026-11-16-a-consumer-flip-needs-a-cutover-order.md
-- 2026-11-16-a-fix-that-repairs-hourly-is-a-dependency.md
-- 2026-11-16-clusterip-internal-upgrade.md
-- 2026-11-16-messaging-consent-lives-on-sender.md
-- 2026-11-16-textfile-dir-is-a-shared-namespace.md
-- 2026-11-16-tor-is-not-for-torrenting.md
 - 2026-01-27-cnpg-ghost-pvc-expansion.md
 - 2026-01-27-curl-manifest-discovery.md
 - 2026-01-29-debugging-zsh-startup-leak.md
@@ -170,4 +164,5 @@ One file per surprise. Small, dated, searchable. If it grows into a decision, it
 - 2026-11-16-tor-is-not-for-torrenting.md
 - 2026-11-16-cilium-fqdn-proxy-mute-forward-proxy.md
 - k3d-agentic-harness-research.md
+- 2026-11-16-mise-cluster-target.md
 - 2026-11-16-plan-output-that-mimics-side-effects.md

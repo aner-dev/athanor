@@ -98,14 +98,21 @@ counted as cluster verbs — that distinction is what shrinks this list from
 
 ## Tasks
 
-- T1 [ ] S1 — Inventario: tabla de cada `mise/tasks/*` y `scripts/*` que invoca un
+- T1 [x] S1 — Inventario: tabla de cada `mise/tasks/*` y `scripts/*` que invoca un
   verbo de cluster, el target que necesita y cómo resuelve hoy. Artefacto en este
   documento. Route: worker (`gentle-ai-worker`), superficie = este doc.
-- T2 [ ] S1-S2 — Declarar targets: sacar el default global y poner la intención
-  por tarea con su rechazo.
-- T3 [ ] S3 — Helper de guard compartido + adopción en los scripts que mutan.
-- T4 [ ] S4 — Check SIGNAL del olvido.
-- T5 [ ] S5 — Doctrina (TIL/convención/skill) + ADR si corresponde.
+  Corrección 2026-11-16 (sesión fresca, explorer): `rotate-unseal:22` es
+  `--dry-run=client` (no muta) y `radarr/profiles:280` es heredoc de ayuda;
+  el mutador real es `beets/run` (`create job --from`, `create -f`).
+- T2 [x] S1-S2 — Declarar targets: sacar el default global y poner la intención
+  por tarea con su rechazo. Hecho: sin KUBECONFIG en `[env]` de `mise.toml` ni
+  en host (`~/.config/mise/config.toml` + SSOT); 5 tareas live declaradas.
+- T3 [x] S3 — Helper de guard compartido + adopción en los scripts que mutan.
+  Hecho: `scripts/cluster-target-guard.sh` + adopción en 2 scripts, `--selftest` verde.
+- T4 [x] S4 — Check SIGNAL del olvido. Hecho: `scripts/check-cluster-target.sh`
+  + baseline (3 declared, 0 undeclared) + job SIGNAL en pr-gate.
+- T5 [x] S5 — Doctrina (TIL/convención/skill) + ADR si corresponde. Hecho: TIL
+  `2026-11-16-mise-cluster-target.md`, viñeta, link en skill, ADR-127 + fila.
 
 ## Log
 
@@ -126,3 +133,6 @@ counted as cluster verbs — that distinction is what shrinks this list from
   lo necesita), 9 no. No hay `.env` en el checkout, así que `_.file` de `[env]` no
   inyecta nada hoy (patrón latente, no fuga activa).
 - L4 (handoff, 2026-11-16): T1 cerrado inline. La sesión que abrió la lane **no pudo delegar**: `subagent_run(gentle-ai-worker)` devuelve `Writer session Git authority changed before admission` y `session_worktree_register` responde `Session Git identity changed` (la identidad git de esa sesión quedó atada al worktree de `arr-forward-proxy`, ya retirado). Por eso T2-T5, que son Risk item 3 + item 2 y exigen verificador independiente, pasan a una **sesión fresca** apuntada a este worktree. Estado al transferir: rama limpia y pusheada, sin PR; T2 debe atacar SOLO los dos comandos del inventario (`cluster/rotate-unseal:22`, `radarr/profiles:280`) y usar el guard de `scripts/zero-trust-smoke.sh:120-134` como molde a plegar en T3.
+- L5 (decision, 2026-11-16, sesión fresca): re-alcance autorizado por el operador (rescoped). Explorer verifica que `rotate-unseal:22` es `--dry-run=client` y `radarr:280` es heredoc: T1 sobrestima. T2 declara live solo con verbo real (flux:logs, 3 lectores live, beets:run mutador real) y quita el default global repo + host.
+- L6 (evidence, 2026-11-16): host `~/.config/mise/config.toml` + SSOT `~/sysadmin/configs/mise-config.toml` sin KUBECONFIG (línea removida, resto preservado); `mise env --json` → false; `testing:contract` sigue INCOMPLETE exit 2; `check-cluster-target` 3/0/0 exit 0; guard `--selftest` PASS; `check-til-index` 152/152; `check-adr` 7/7.
+- L7 (verify, 2026-11-16): verificador independiente `gentle-ai-verify` PASS S1-S5 read-only. Lagunas: job CI no ejecutado en runner; ADR-127 queda Proposed hasta el merge. Sin commit: rama con cambios sin commitear, lista para work-unit commits + PR.

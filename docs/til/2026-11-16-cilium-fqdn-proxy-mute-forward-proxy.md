@@ -52,6 +52,12 @@ cluster's FQDN machinery is then out of the path entirely, which is the point.
   Service ClusterIP before the L3 policy check, so a ClusterIP verdict there is
   untrustworthy (`docs/til/2026-11-13-no-pod-route-to-internal-gateway.md` has
   the relative).
+- **`mise.toml` pins `KUBECONFIG=$HOME/.kube/config` for every task it runs**,
+  so a lane invocation that exports only `KUBECONFIG` is silently redirected at
+  the LIVE cluster. Export the lane file as `K3D_KUBECONFIG` and make the lane
+  script prefer it over `KUBECONFIG` — and keep a context guard in the script,
+  because the guard is what caught this on a run aimed at a lane
+  (`context 'athanor'`).
 - **.NET reads the uppercase trio on Unix; Python's `requests` prefers
   lowercase.** That is why lidarr/radarr set `HTTP_PROXY` and beets sets both
   cases — it is the runtime's asymmetry, not an oversight.

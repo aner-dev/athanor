@@ -238,9 +238,12 @@ torrent is burnt, the exact failure the hardlink layout exists to prevent. Remov
 from the queue with the blocklist flag; let the upgrade path replace library
 files; never `rm` under `/data/media` to "fix" a grab.
 
-Idle-until-VPN (S7): none of this runs until the VPN month opens. The acceptance
-for this slice is a healthy envelope, an applied profile, and **zero grabs** — a
-queue that is empty because nothing was asked for, not because nothing works.
+Idle-until-VPN (S7): lookups are live via the gost proxy, but nothing downloads
+until the VPN month opens. The acceptance for this slice is a healthy envelope,
+an applied profile, live lookups, and **zero grabs** — a queue that is empty
+because nothing was asked for, not because nothing works. Indexer-synced search
+(T2b) stays deferred: Prowlarr has no proxy lane, so the wanted list cannot be
+proven yet.
 
 ---
 
@@ -248,9 +251,9 @@ queue that is empty because nothing was asked for, not because nothing works.
 
 Source for the shape: `odd/tasks/radarr-deployment.md` S1 (movies-first; the
 5-film ROI proves Prowlarr → Radarr → qBittorrent → import → Jellyfin), S7
-(zero downloads pre-VPN). **The titles are the operator's pick — this page
-delivers the five criteria, because a title chosen by an agent proves nothing
-about the chain.**
+(zero downloads pre-VPN). **The titles are the operator's pick in §7.1 below —
+the table above stays as the reusable rule**, because a title chosen by an agent
+proves nothing about the chain.
 
 Each slot exists to break one link if the link is broken. Run them in order; the
 first failure names the layer.

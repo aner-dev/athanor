@@ -20,17 +20,25 @@ Layer map and the surrounding pipeline: `docs/guides/arr-stack-standards.md`
   pointed at that category — it is a click-ops precondition, not a manifest,
   and it does not exist yet (qBit is frozen until the VPN month).
 - **TMDB reachability.** Radarr is blind without the metadata plane; "Radarr
-  cannot find the movie" is a question about the FQDN egress path, not about
-  Radarr configuration. That path is inert today (below), so it is the first
-  thing to re-test after the fix — never a reason to widen the policy.
+  cannot find the movie" is a question about the egress path, not about
+  Radarr configuration. Radarr's own metadata plane is live via the gost
+  forward proxy (`HTTP_PROXY=http://gost.media.svc.cluster.local:8888`,
+  proven `GET /api/v3/movie/lookup?term=inception → 200` with gost logging
+  `api.radarr.video:443` — `odd/tasks/arr-forward-proxy.md` L12). What stays
+  blocked is the indexer sync: Prowlarr has no proxy envs and only `toFQDNs`
+  lanes (`apps/media/base/networking/cnp.yaml`), so T2b is never marked done
+  while that stands — never a reason to widen the policy.
 
 ## Idle-until-VPN posture (S7)
 
 Nothing downloads before the VPN month: qBittorrent's replicas stay at 0, the
 download client is not configured, and Radarr idles with an empty library. The
-acceptance for this slice is the envelope being healthy — that is the whole of
-it. Indexers synced and the wanted list are deferred (T2b) and never marked
-done while the FQDN defect stands.
+acceptance for this slice is a healthy envelope, an applied profile, live
+lookups via the gost proxy, and **zero grabs** — a queue that is empty because
+nothing was asked for, not because nothing works. Indexers synced and the
+wanted list are deferred (T2b) and never marked done while Prowlarr has no
+proxy lane (its `toFQDNs` set is inert); Radarr lookups are no longer gated by
+that defect.
 
 ## Invariants (do not "optimise" these)
 
@@ -44,26 +52,32 @@ done while the FQDN defect stands.
 - **The root folder is created by the init container**
   (`init-media-movies`), not by hand and not by Jellyfin: kubelet does not
   create subdirs under a single mount, so the writer owns its own root.
-- **No API key in this envelope, on purpose (S6).** `RADARR__AUTH__APIKEY` is
-  absent because the key arrives with its contract record
-  (`k8s/media/radarr`, property `api_key`) and its ExternalSecret, in a
-  separate change. A `secretKeyRef` to an unsynced Secret parks the pod in
-  `CreateContainerConfigError`; absent is fail-closed on *nothing*, where a
-  dangling reference is fail-closed on a missing object. Never read the
-  app-minted key back out of `/config/config.xml` — that read is MATERIAL and
-  creates a split-brain key.
+- **API key arrives by contract, never in cleartext (S6).** `RADARR__AUTH__APIKEY`
+  is a `secretKeyRef` to the ESO-projected `radarr-secrets` (record
+  `k8s/media/radarr`, property `api_key`), landed in the same change as the
+  ExternalSecret so the bidirectional gate never sees half of it. A `secretKeyRef`
+  to an unsynced Secret parks the pod in `CreateContainerConfigError`; never read
+  the app-minted key back out of `/config/config.xml` — that read is MATERIAL and
+  creates a split-brain key. Never print the value.
 - **stable only.** `7.0.3.10918-ls328` is the release channel; `develop` and
   `nightly` migrate the DB one way.
 
-## Metadata FQDN lane is inert today
+## Metadata path: `toFQDNs` inert, gost live
 
 The `toFQDNs` egress lane (`api.radarr.video`, `api.themoviedb.org`,
 `radarr.servarr.com`, `releases.servarr.com`) is declared and **does not
 work**: every FQDN lane in this cluster is dead under the platform hand-off
 defect (`EHOSTUNREACH` with `cilium_fqdn_selectors > 0` and zero proxy
-receipts — `odd/tasks/fqdn-egress-recovery.md`). The lane is in place so the
+receipts — `odd/tasks/fqdn-egress-recovery.md`). The lane stays in place so the
 datapath fix needs no manifest change. Do not cite it as reachability, and do
 not replace it with a world lane to "make it work".
+
+The live path is the gost forward proxy (`arr-forward-proxy` S5): Radarr sets
+`HTTP_PROXY/HTTPS_PROXY=http://gost.media.svc.cluster.local:8888` with the
+cluster `NO_PROXY` set, and its CNP grants `toEndpoints` gost `:8888`. Proven
+by effect post-merge (`GET /api/v3/movie/lookup → 200`, gost log shows
+`api.radarr.video:443`). Prowlarr is explicitly out of that plane (no proxy
+envs, `toFQDNs`-only CNP), which is why T2b stays deferred.
 
 ## Not here on purpose
 

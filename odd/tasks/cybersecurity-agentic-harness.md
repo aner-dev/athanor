@@ -33,8 +33,10 @@ Route declaration: direct inline for all tasks. No scouts (evidence pre-gathered
 
 ## Tasks
 
-- [ ] T1 (S1) — Docs contract: cadence wire section + verifier-registry row + schema pointer to audit §6.
-- [ ] T2 (S2, S3) — Checker + baseline + fixtures test + CI SIGNAL job with SARIF artifact. Covers S2+S3 (one behavior: version-check as SIGNAL).
+- [x] T1 (S1) — Docs contract: cadence wire section + verifier-registry row + schema pointer to audit §6.
+  - Done 2026-11-16 in worktree: `security-cadence.md` §Wire kernel-range SIGNAL (proxy) + registry row (Signal, proxy caveat, promotion condition). Checks: validate-yaml pass. Commit: (this work-unit).
+- [x] T2 (S2, S3) — Checker + baseline + fixtures test + CI SIGNAL job with SARIF artifact. Covers S2+S3 (one behavior: version-check as SIGNAL).
+  - Done 2026-11-16 in worktree: `scripts/check-kernel-range.sh` (grep/sed/awk/sort only; exit 0 clean/accepted, 1 NEW/STALE, 2 usage; `--sarif` one-rule SARIF), `tests/security/kernel-range.yaml` (CVE-2026-98432 range + accepted 7.1.9-artix1-2, red-by-design PENDING), `tests/scripts/test-check-kernel-range.sh` 8/8 (RED probe: unaccepted vulnerable kernel exits 1), `pr-gate.yaml` `kernel-range-signal` job (path-gated, continue-on-error, no toolchain install). Checks: fixtures test 8/8, shellcheck clean, validate-yaml pass. Commit: (this work-unit).
 
 ## Log
 

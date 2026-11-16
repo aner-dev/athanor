@@ -1,0 +1,15 @@
+# kernel-range.yaml — vulnerable host-kernel ranges + accepted (grandfathered) entries.
+#
+# NEW = measured kernel in a range minus an exact accepted `kernel:` match.
+# STALE = measured kernel outside every range while accepted entries remain
+# (prune them when the node updates). Red by design while the host is PENDING
+# (see docs/research/cybersecurity-host-operations.md): the accepted entry
+# below documents the known-vulnerable node, it does not fix it.
+ranges:
+  - cve: CVE-2026-98432
+    introduced: "6.19"
+    fixed: "7.2.10"
+accepted:
+  - kernel: "7.1.9-artix1-2"
+    cve: CVE-2026-98432
+    reason: "host PENDING, update+reboot deferred by operator"

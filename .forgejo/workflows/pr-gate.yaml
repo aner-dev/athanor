@@ -494,6 +494,69 @@ jobs:
           time -p mise exec -- bash scripts/validate-kubelinter.sh || true
           echo "::endgroup::"
 
+  kernel-range-signal:
+    name: Kernel range (SIGNAL — never blocks)
+    runs-on: debian-slim
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: forgejo_admin/athanor/.forgejo/actions/checkout@main # vendored v4.4.0 (11d5960a...)
+        with:
+          # Full history: the path-gate below diffs origin/<base>...HEAD,
+          # which is meaningless on a shallow clone (ADR-087).
+          fetch-depth: 0
+          persist-credentials: false
+
+      # Flake retry (ci-flake-hardening): runner DNS flaps (~25%/job,
+      # `Could not resolve host`, death in ~1s). Runs only when the checkout
+      # above failed; one verbatim retry takes 25% -> ~6%/job (fj-ex
+      # failed-only rerun covers the rest). Verbatim on purpose
+      # (ci-workflow-standard); do NOT factor into a reusable workflow.
+      - name: Checkout (retry on infra flake)
+        if: failure()
+        uses: forgejo_admin/athanor/.forgejo/actions/checkout@main # vendored v4.4.0 (11d5960a...)
+        with:
+          # Full history: the path-gate below diffs origin/<base>...HEAD,
+          # which is meaningless on a shallow clone (ADR-087).
+          fetch-depth: 0
+          persist-credentials: false
+
+      # Path gate (same detect-then-if pattern as adr-lint): the check only
+      # means something when the checker, its baseline, or its wiring
+      # changed. Scheduled (nightly) runs always execute. Fail-open: if the
+      # diff itself errors, run — a wasted minute beats a silently untested
+      # guard. Proxy notice: this measures the runner kernel, not the node
+      # (docs/testing/security-cadence.md §Wire); node measurement is the
+      # documented promotion condition, not this job.
+      - name: Detect kernel-check-relevant changes
+        id: kr_changed
+        run: |
+          set -euo pipefail
+          if [ "${{ github.event_name }}" = "schedule" ]; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          BASE="${{ github.base_ref }}"
+          if [ -z "$BASE" ]; then BASE="main"; fi
+          OUT="$(git diff --name-only "origin/$BASE...HEAD" -- scripts/check-kernel-range.sh tests/security/kernel-range.yaml tests/scripts/test-check-kernel-range.sh .forgejo/workflows/pr-gate.yaml 2>&1)" \
+            || { echo "changed=true" >> "$GITHUB_OUTPUT"; echo "diff failed, running check (fail-open)"; exit 0; }
+          if printf '%s' "$OUT" | grep -q .; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      # No toolchain setup: bash/grep/awk/sort/uname are base-image tools
+      # (a skipped job must not pay the install, ci-cache-waste).
+      - name: kernel-range check + fixtures test (SIGNAL)
+        if: steps.kr_changed.outputs.changed == 'true'
+        continue-on-error: true
+        run: |
+          export ATHANOR_CI_GATE=1
+          echo "::group::check-kernel-range"
+          bash scripts/check-kernel-range.sh --sarif /tmp/kernel-range.sarif || true
+          bash tests/scripts/test-check-kernel-range.sh || true
+          echo "::endgroup::"
 
   media-signal:
     name: Media contract (SIGNAL — never blocks)

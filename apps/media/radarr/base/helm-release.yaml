@@ -119,6 +119,21 @@ spec:
                   secretKeyRef:
                     name: radarr-secrets
                     key: API_KEY
+              # arr-forward-proxy S5: metadata plane via the in-family gost
+              # forward proxy (the toFQDNs lane below is mute — FQDN proxy
+              # received=0, empty cache — so every SkyHook/TMDB lookup died
+              # with SocketException 113 while DNS resolved). HTTP(S)_PROXY
+              # only; NO_PROXY keeps cluster + in-family peers direct
+              # (Lidarr#5354: the UI bypass is unreliable in some builds, so
+              # the env-level exclusion is the load-bearing part). No
+              # lowercase mirror: Radarr is .NET and reads the uppercase trio
+              # on Unix — same reasoning recorded in lidarr's envelope.
+              - name: HTTP_PROXY
+                value: "http://gost.media.svc.cluster.local:8888"
+              - name: HTTPS_PROXY
+                value: "http://gost.media.svc.cluster.local:8888"
+              - name: NO_PROXY
+                value: "localhost,127.0.0.1,10.42.0.0/16,10.43.0.0/16,.svc,.local"
             # LSIO serves the WebUI at `/` on 7878 (no dedicated /healthz).
             # httpGet treats any 2xx AND 3xx as success, so the login redirect
             # is a healthy answer and auth is never a probe dependency.

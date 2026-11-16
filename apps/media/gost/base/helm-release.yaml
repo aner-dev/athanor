@@ -48,6 +48,17 @@ spec:
               - http://:8888
               - -L
               - socks5://:1080
+            # Nano class (docs/conventions/hardware-limits.md): the proxy
+            # forwards sockets and keeps nothing — no cache, no queue, no
+            # resident index. Request = limit ceiling of the class, so it is
+            # the first thing the node evicts under pressure.
+            resources:
+              requests:
+                cpu: 50m
+                memory: 64Mi
+              limits:
+                cpu: 100m
+                memory: 128Mi
             securityContext:
               runAsNonRoot: true
               runAsUser: 568

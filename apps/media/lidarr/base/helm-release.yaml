@@ -122,6 +122,10 @@ spec:
               # received=0). HTTP(S)_PROXY only; NO_PROXY keeps cluster +
               # qbit/prowlarr direct (Lidarr#5354: the UI bypass is unreliable
               # in some builds, so the env-level exclusion is load-bearing).
+              # No lowercase mirror here on purpose: Lidarr is .NET and reads
+              # the uppercase trio on Unix, while beets sets both cases
+              # because Python's `requests` prefers lowercase. The asymmetry
+              # is the runtime's, not an oversight.
               - name: HTTP_PROXY
                 value: "http://gost.media.svc.cluster.local:8888"
               - name: HTTPS_PROXY

@@ -1,6 +1,6 @@
 ---
 name: identity-plane-audit
-description: Trigger: identity plane audit, authelia coverage, is this UI gated, new UI onboarding, OIDC client review, oauth/oidc audit, who can reach this host, policy column, two-factor surface. Audit and classify every internal hostname against ADR-119 and the coverage contract, by inventory, classification, attach proof, policy proof and OIDC client checks.
+description: "Trigger: identity plane audit, authelia coverage, is this UI gated, new UI onboarding, OIDC client review, oauth/oidc audit, who can reach this host, policy column, two-factor surface. Audit and classify every internal hostname against ADR-119 and the coverage contract, by inventory, classification, attach proof, policy proof and OIDC client checks."
 ---
 
 # Identity plane audit

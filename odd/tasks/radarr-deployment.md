@@ -1,9 +1,9 @@
 # ODD: Radarr movies-first deployment + TRaSH procedure
 
 Status: Active. Date: 2026-11-13.
-Branch `feat/radarr-deployment` (base `forgejo/main`).
-Lane: instant (local validators L1-L3; k3d only if CNP changes demand it; no live cluster).
-Worktree: `~/workspaces/homelab.feat-radarr-deployment` (registered). Fresh session: read until `## Log` before any edit.
+Branch `feat/radarr-envelope` (base `forgejo/main`); the earlier doc-only branch `feat/radarr-deployment` is superseded — see L2.
+Lane: live (envelope verified on the cluster by effect: API key, root folder, storage invariants; local validators L1-L3; k3d only if CNP shape demands it).
+Worktree: `~/workspaces/homelab.feat-radarr-envelope` (registered). Fresh session: read until `## Log` before any edit.
 Scope: Radarr stable envelope + TRaSH-guided quality procedure, movies-first (5 pelis ROI). NO downloads until VPN month. NO Sonarr/Bazarr/Jellyfin changes (their lanes own them). NO qBit changes (frozen).
 TDD: disabled (manifests/docs; verify by effect). Delivery: `ask-on-risk`.
 
@@ -32,3 +32,5 @@ TDD: disabled (manifests/docs; verify by effect). Delivery: `ask-on-risk`.
 ## Log
 
 - L1 — 2026-11-13 (parent session): branch cut from `forgejo/main`; scope envelope+TRaSH-procedure, zero downloads pre-VPN; Jellyfin L4 downstream untouched; manga/comics research runs in parent (different shape, not *arr). Fresh session executes T0→T3.
+
+- L2 — 2026-11-15 (lane moved, and three decisions opened): the doc arrived here alone on the old branch, so this lane was cut fresh from `forgejo/main` and the doc commit was cherry-picked (signature re-applied: a cherry-pick alone does not carry GPG). Base integrity PASS; slice so far 34 authored lines. Rationalisation against the current tree: the envelope mold is app-agnostic and already proven by Lidarr (single `/data` mount with no subPath — `dev=2048` and an identical inode measured across `/data/torrents/complete` and `/data/media/music`; `/config` on `longhorn-strict-local` with the ADR-098 keep annotation and a per-app recurring-job group), and the Prowlarr peer half has a written precedent at `apps/media/base/networking/cnp.yaml:167-181` (Prowlarr pushes the indexer sync into the library manager; reciprocal ingress half lives in the app). **Three decisions are open and belong to the operator, not to momentum**: (D1) how TRaSH is applied — vendored profile/CF JSON plus a `mise` apply script, a Recyclarr CronJob, or click-ops with a recorded checklist — noting Recyclarr fetches its templates over HTTPS, i.e. it would be dead on arrival under the FQDN defect; (D2) whether T2's indexer-sync acceptance is deferred, since Prowlarr cannot sync anything until the datapath hand-off lands; (D3) whether the additive peer halves go into the Prowlarr CCNP and the qBittorrent CNP despite S4's "NO qBit changes (frozen)" — Cilium admits a connection only when both ends allow, so without them Radarr is born `POLICY_DENIED`. What CAN be proven with zero metadata egress: envelope health, the contract-generated API key, root-folder creation, the storage invariants, and the quality profile plus Custom Formats applied through Radarr's own API.

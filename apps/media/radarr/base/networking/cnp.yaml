@@ -110,6 +110,19 @@ spec:
     #    in config, and it holds indexer credentials. qBittorrent keeps the
     #    world lane because it talks to arbitrary peers/DHT — that argument
     #    does not transfer.
+    # 2b. gost forward proxy (arr-forward-proxy S5): metadata bypass.
+    #    The toFQDNs rule below stays as written for the day the datapath is
+    #    fixed, but today it admits nothing (received=0), so the lookups ride
+    #    HTTP_PROXY to gost:8888 instead. Same-ns toEndpoints matches the
+    #    post-DNAT identity (the robust form per ccnp-dns-address-lanes).
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: "media"
+            app.kubernetes.io/name: "gost"
+      toPorts:
+        - ports:
+            - port: "8888"
+              protocol: TCP
     - toFQDNs:
         - matchName: "api.radarr.video"
         - matchName: "api.themoviedb.org"

@@ -92,7 +92,6 @@ One host per row, on purpose: a cell listing several hosts cannot be checked mec
 | portfolio.athanor.fyi | public | public | n/a | Static public site |
 | personal-site.athanor.local | public | public | n/a | Static public site |
 | portfolio.athanor.local | public | public | n/a | Static public site |
-| echo-repro.athanor.local | app-login | n/a | no filter | Leftover test route answering 404; delete it |
 
 ## Authoring rules
 

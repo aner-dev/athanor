@@ -80,7 +80,9 @@ class (no proxy may be engaged on a path whose hand-off is broken). There is no
 automated gate for the VIP half yet: the honest detector is a probe from a pod
 against the name, which is a live check, not a pre-merge one.
 
-**Related.** `docs/conventions/cilium-network-policy-manifests.md`,
+**Related.** `docs/research/postmortem-2026-11-16-forgejo-oidc-rollout.md` (the
+three outages this pattern ended, and why the two earlier attempts failed in
+different places), `docs/conventions/cilium-network-policy-manifests.md`,
 `docs/guides/cilium-options.md`, `docs/til/2026-11-15-cilium-config-needs-agent-restart.md`
 (a Cilium config change does not restart the agent — verify `cilium-dbg config`
 after a manual rollout, never the YAML).

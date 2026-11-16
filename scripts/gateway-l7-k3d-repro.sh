@@ -134,18 +134,20 @@ case "${DOCKER_HOST:-}" in
 esac
 pexec() { "$CONTAINER_CLI" "${PODMAN_URL_ARGS[@]}" exec "$NODE" "$@"; }
 
+# need_kubeconfig — the declared target, checked by the shared guard (S3).
+# This script's target is exactly one context: the lane named after the branch
+# slug, in the kubeconfig it exported above. That file is passed explicitly
+# because this script never falls back to an ambient one. `cannot evaluate` and
+# `refusing` are exit 2 here (this script's convention), so the helper's 3 is
+# mapped; its message names the context it found and the one declared here.
 need_kubeconfig() {
   if [ ! -r "$KUBECONFIG_FILE" ]; then
     printf 'cannot evaluate: %s missing — run `mise run k3d:up` first (dedicated kubeconfig, never the default context)\n' \
       "$KUBECONFIG_FILE" >&2
     exit 2
   fi
-  local cur
-  cur="$(kubectl config current-context 2>/dev/null || true)"
-  case "$cur" in
-    k3d-"$SLUG") : ;;
-    *) printf 'refusing to run against context %q (expected k3d-%s)\n' "$cur" "$SLUG" >&2; exit 2 ;;
-  esac
+  "$ROOT/scripts/cluster-target-guard.sh" \
+      --expect "k3d-$SLUG" --kubeconfig "$KUBECONFIG_FILE" || exit 2
 }
 
 # in_martian_src is a real counter only for this class (docs/til mark-clobber):

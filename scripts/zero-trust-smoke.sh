@@ -25,15 +25,17 @@ set -euo pipefail
 #
 # SAFETY
 #   This script MUTATES the target cluster (it applies policies). It therefore
-#   refuses any context whose name does not start with `k3d-`, and it never
-#   falls back to an ambient or default kubeconfig — the same S4(b) contract the
-#   k3d lane scripts enforce. There is no override flag: a prod target is a
-#   mistake, not an option.
+#   declares its target — a lane — and hands it to the shared guard
+#   `scripts/cluster-target-guard.sh`, which refuses any context whose name does
+#   not start with `k3d-` and never falls back to a default kubeconfig (S3).
+#   There is no override flag: a prod target is a mistake, not an option.
 #
 # USAGE
 #   K3D_KUBECONFIG=<lane file> scripts/zero-trust-smoke.sh [scope-dir ...]
-#   Default scope: apps. Prefer K3D_KUBECONFIG: mise pins KUBECONFIG to the live
-#   cluster for every task, so KUBECONFIG alone can mean prod.
+#   Default scope: apps. Name the lane file with K3D_KUBECONFIG: the guard
+#   resolves it ahead of the ambient KUBECONFIG and refuses anything that is not
+#   a `k3d-*` lane, so a shell pointed at the live cluster cannot aim this at
+#   prod by accident.
 #
 # EXIT
 #   0  every policy compiled and was admitted by the agent
@@ -51,37 +53,26 @@ for tool in kubectl; do
   command -v "$tool" >/dev/null 2>&1 || { err "missing required tool: $tool"; exit 3; }
 done
 
-# ---- target guard: lane cluster only ---------------------------------------
-# K3D_KUBECONFIG wins over KUBECONFIG, deliberately and unlike the usual
-# precedence: `mise.toml` pins `KUBECONFIG=$HOME/.kube/config` (the LIVE cluster)
-# for every task it runs, so a lane invocation that exports only KUBECONFIG gets
-# silently redirected to prod. Measured 2026-11-16: the guard below caught it —
-# context `athanor` on a run the operator had pointed at the lane — which is the
-# only reason this precedence exists as code and not as a comment.
-if [ -n "${K3D_KUBECONFIG:-}" ]; then
-  KCFG="$K3D_KUBECONFIG"
-  export KUBECONFIG="$K3D_KUBECONFIG"
-elif [ -n "${KUBECONFIG:-}" ]; then
-  KCFG="$KUBECONFIG"
-else
-  err "no KUBECONFIG/K3D_KUBECONFIG set — this script applies policies and will not guess a target"
-  exit 3
-fi
-if [ ! -f "$KCFG" ]; then
-  err "kubeconfig not found: $KCFG"
-  exit 3
-fi
+# ---- target guard: one declaration, one shared helper (S3) -----------------
+# This script MUTATES the target (it applies policies), so the target it declares
+# is a lane: the helper refuses every context whose name does not start with
+# `k3d-` before anything is applied. It also resolves the kubeconfig — a lane
+# file (K3D_KUBECONFIG) wins over the ambient KUBECONFIG, because the ambient one
+# is whatever the calling shell was pointed at — and prints the file it verified,
+# which this script exports for every kubectl call below.
+#   Measured 2026-11-16: a run the operator had pointed at the lane resolved to
+#   context `athanor` (the live cluster) and this guard is the only reason no
+#   policy was applied. There is no override flag: a live target is a mistake,
+#   not an option.
+# Exit 3 is this script's own convention for a usage/environment error; the
+# helper's message names the context it found and the target declared here.
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+KCFG="$("$SCRIPT_DIR/cluster-target-guard.sh" --expect lane --print-kubeconfig)" || exit 3
+export KUBECONFIG="$KCFG"
+# The guard already accepted this context; re-read it for the log line.
 CTX="$(kubectl config current-context 2>/dev/null || true)"
-case "$CTX" in
-  k3d-*)
-    echo "==> target context '$CTX' (lane cluster) — policies will be APPLIED here"
-    ;;
-  *)
-    err "refusing to run against context '$CTX': name does not start with 'k3d-'."
-    err "this script mutates the target by applying policies; a live cluster is not a valid target."
-    exit 3
-    ;;
-esac
+[ -n "$CTX" ] || { err "could not re-read the current context from $KCFG"; exit 3; }
+echo "==> target context '$CTX' (lane cluster) — policies will be APPLIED here"
 
 if ! kubectl -n kube-system get ds/cilium >/dev/null 2>&1; then
   err "no cilium agent DaemonSet in kube-system — cannot reach the semantic gate (is Cilium installed?)"

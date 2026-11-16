@@ -71,11 +71,31 @@ no cluster access in any job — see `.forgejo/workflows/pr-gate.yaml`).
 | L6 targets | Which scrape jobs resolve zero targets, and which are DOWN? | `vmagent /targets` diffed against `tests/observability/expected-targets.yaml` | planned |
 | L6 liveness | Is the target up and scraped? | `up{job="X"}` against the live VMSingle | planned |
 | L6 pipeline | Is the remote-write queue draining? | `vm_persistentqueue_bytes_pending` | planned |
-| L6 rules | Did an alert fire and reach the notifier? | `vmalert /api/v1/rules` + Alertmanager | planned |
+| L6 rules | Did an alert fire and reach the notifier? | a synthetic `ALERTS{...}` in VMSingle after injecting the trigger (box below) | planned |
 | L6 backup | Did the snapshot land, and is it fresh? | snapshot object in `s3://athanor-backups/victoriametrics/`; `kube_cronjob_status_last_successful_time` | planned |
 
 Status `planned` means the check is agreed and specified but has not yet
-proven itself end to end. A row is promoted to `signal` only after it has
+proven itself end to end.
+
+**Verifying that a rule fires (measured once, 2026-11-16).** `vmalert`'s
+`/api/v1/rules` is not reachable at a guessed hostname, and the practical ground
+truth for "did it fire" is the `ALERTS` series in VMSingle — it is the same plane
+dashboards read, and it carries `alertname` and `alertstate`. The recipe, which
+does not require stopping the producer:
+
+1. inject the condition the rule watches, as a **synthetic series carrying a
+   distinguishing label** (`sim="true"`) so no notification can be mistaken for
+   the real failure;
+2. poll `ALERTS{alertname="<Rule>"}` until `alertstate` goes `pending` → `firing`,
+   which also proves the `for:` clause;
+3. remove the injected series and poll until the alert disappears — resolution is
+   half the assertion and is the half that gets skipped.
+
+Two traps, both measured. A synthetic file that declares an existing metric name
+**must repeat the identical `# HELP` and `# TYPE`**, or client_golang rejects the
+whole gather and nothing arrives (`docs/conventions/scrape-contract.md` §6). And
+"no data" is not "not working": with a 30s scrape interval plus ingestion, a query
+issued immediately after injecting will legitimately return nothing. A row is promoted to `signal` only after it has
 produced a real verdict on a real reconcile; a row that cannot be run
 reliably stays `planned` rather than being quietly dropped.
 

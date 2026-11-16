@@ -53,6 +53,17 @@ Lee esta skill antes de agregar CUALQUIER alerta, dashboard, métrica o topic.
 - Productor host aprobado va en `~/bin/` (precedente colectores) o
   `~/sysadmin/scripts/`; `scripts/` + mise de este repo es la incubadora
   (`watcher-scripts.md` placement). Registrar cron con log a `~/.local/state/`.
+- **Si el estado ya existe en el nodo** (un cron host-plane con su state dir), el
+  camino más barato es **no agregar productor**: que el que ya escribe el estado
+  escriba también un `.prom`, y node-exporter lo recolecte con
+  `--collector.textfile.directory=/host/root/<dir>` (el `hostRootFsMount` ya está
+  montado ⇒ cero volumen, capability o credencial nueva; el proceso corre como
+  uid 65534 ⇒ dir traversable y artefacto `0644`). Precedente:
+  `scripts/cilium-pre-mangle-guard.sh`,
+  `odd/tasks/host-plane-guard-observability.md`, contrato en
+  `docs/conventions/scrape-contract.md` §6. Esto NO reemplaza al productor host
+  de telemetría de progreso: aplica a estado **propio del host** que el cluster
+  solo necesita leer.
 
 ## 3. Reachability host→cluster (lo medido, no lo asumido)
 
@@ -82,6 +93,16 @@ yq -o=json '.spec.values.dashboards.default' <helm-release> | python3 -c \
   (matriz de scopes; el agente jamás se auto-otorga scopes).
 
 ## 6. Gotchas curados (los que ya costaron turnos)
+
+- **Un directorio textfile es un namespace compartido con blast radius de scrape
+  completo**: otro `.prom` con el mismo nombre de métrica y `# HELP` distinto (o
+  sin `# HELP`) hace que client_golang rechace **todo el gather** — el endpoint
+  responde 200 y desaparecen todas las series del collector. Artefacto en
+  subdirectorio propio cuando el dir no es exclusivo. Y por eso `absent()` no es
+  ceremonia: con cero series, ninguna regla de staleness puede disparar.
+- **Un `for:` no se valida leyendo el YAML**: la única prueba es ver
+  `pending` → `firing` → resolved con una serie sintética marcada (`sim="true"`)
+  y después retirarla.
 
 1. Serie intermitente (push por cron): usar `last_over_time(m[2h])`, no valor
    instantáneo; staleness sin `absent()` no dispara si la serie nunca existió.

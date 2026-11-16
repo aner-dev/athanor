@@ -119,6 +119,15 @@ When creating an ADR, follow ADR-053 lifecycle + ADR-055 governance + atomic IND
 - **Guides:** `docs/guides/` — operational procedures (networking, secrets, storage, CI).
 - **Choosing a torrent provider (trackers):** `docs/guides/torrent-provider-criteria.md` is the decision filter every provider must pass (five hard gates, then scoring); the only sanctioned source of domains is the Prowlarr indexer definition. Read it before proposing, agreeing to, or wiring any tracker — and never tick a row for the operator. Terms: `torrent-provider`, `tracker`, `indexer`, `coverage-gap`, `domain-surface`, `seed-obligation` in `docs/conventions/ubiquitous-language.md`.
 - **TILs:** `docs/til/` — non-obvious learnings and gotchas.
+- **Host-plane state the cluster has to see:** publish it as a series from the
+  writer that already produces it (node-exporter textfile collector over the
+  existing host-root mount, no new volume or credential) — contract and blast
+  radius in `docs/conventions/scrape-contract.md` §6, class in ADR-110. A cron
+  that writes state nobody reads is an invisible dependency: the pre-mangle
+  guard repaired 236 times in nine days before anything watched it.
+- **A pod that dials an internal public name** is a bug unless it is an OIDC
+  issuer: use a ClusterIP (or the in-cluster TLS endpoint pinned to one) and
+  `hostAliases` — `docs/conventions/in-cluster-client-endpoints.md`.
 - **Deployment Intent:** `docs/conventions/deployment-intent.md` — paste at session start when onboarding a workload; `workload-decision-review` Q-1 skips rediscovery when present.
 - **Host-level agent / LLM config — the SSOT lives OUTSIDE this repo.** Read these before touching any model, provider, price, or agent-config decision. **Reference the paths; never copy their content here** — a duplicate in this repo rots (`docs/conventions/llm-usage-tracking.md` is the cautionary example: it under-reported spend 3x and named the wrong default model).
   - `~/sysadmin/docs/guides/openrouter-provider-economics.md` — how to evaluate an OpenRouter provider without fooling yourself: the seven traps, the cache-hit crossover, the candidate-test protocol.

@@ -37,9 +37,32 @@ ClusterIP. The pattern is a **local TLS endpoint that serves the same name**:
 something inside the cluster terminates TLS for that name with the existing
 internal certificate, is reachable by ClusterIP, and the consuming pod carries
 `hostAliases` pointing the name at that Service. The pod never touches the VIP,
-and the issuer stays correct. Options and the acceptance gate:
-`odd/tasks/forgejo-oidc-discovery.md` (S2, plus the four checks a discovery 200
-does not prove).
+and the issuer stays correct.
+
+**It is shipped, so copy it instead of inventing a fifth variant.**
+`apps/authelia/base/networking/in-cluster-issuer/` is the reference
+implementation: nginx-unprivileged terminating TLS with the internal certificate,
+forwarding to Authelia with `Host` plus `X-Forwarded-Proto: https` (which is how
+Authelia derives the issuer — the same thing the Gateway does), a **pinned**
+ClusterIP, and two identity lanes. Verified from a pod carrying the consumer's
+namespace identity, 2026-11-16: discovery `200` with
+`"issuer":"https://auth.athanor.local"`, the advertised token endpoint answering
+`401`, and Forgejo's own init completing the install
+(`forgejo admin auth list` → `Authelia / OAuth2 / true`). The proxy's access log
+carrying a `Go-http-client/1.1` discovery fetch is what proves the traffic took
+the in-cluster path rather than the VIP.
+
+Pinning the ClusterIP is not cosmetic: `hostAliases` takes a literal IP, so the
+two manifests are coupled — changing one without the other breaks the login.
+CoreDNS rewriting was rejected: cluster-wide blast radius, and it has already
+cost two outages.
+
+Four checks, because a discovery `200` alone proves nothing (the list lives in
+`odd/tasks/forgejo-oidc-discovery.md`, closed 2026-11-16): the discovery carries
+the exact issuer, the **token endpoint answers**, the consumer is `1/1` with the
+block applied AND the provider registered, and a real browser login completes.
+The third is the one everyone skips and the one that took the forge down three
+times.
 
 **Audit.** Anything in this repo that a pod dials and that carries an internal
 public name:

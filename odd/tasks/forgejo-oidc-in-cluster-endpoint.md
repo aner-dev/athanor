@@ -6,7 +6,7 @@ alcanzado por ClusterIP desde el pod vía `hostAliases`. Es la opción S2 que qu
 escrita en `odd/tasks/forgejo-oidc-discovery.md`, con los cuatro chequeos como
 criterio de aceptación.
 
-Status: Active — T2 decidido (proxy TLS mínimo), implementación en curso. Date: 2026-11-16 (last Status Date).
+Status: Active — implementado y verificado S1-S3 en vivo; falta **S4 (login desde el navegador)**, que sólo puede hacer el humano. Date: 2026-11-16 (last Status Date).
 
 ## Specs
 
@@ -79,11 +79,11 @@ Detalles que la implementación debe respetar:
 | --- | --- | --- | --- | --- |
 | T1 | Inventario: Service de Authelia, soporte TLS del chart, origen del certificado, precedente de `hostAliases`, lane CNP, forma del bloque `oauth` removido | S1-S8 | explore (delegado) | pending |
 | T2 | Decidir vehículo del endpoint (TLS propio de Authelia vs proxy mínimo con el cert) con el inventario en mano | S1, S5, S6 | decisión humana | pending |
-| T3 | Implementar el Service TLS in-cluster + `hostAliases` en el pod de Forgejo | S1, S5, S6 | writer | pending |
-| T4 | CNP de la lane Forgejo→endpoint | S8 | skill `design-cilium-policy` | pending |
-| T5 | Re-landear el bloque `gitea.oauth` apuntando al endpoint, con el revert listo | S3, S7 | writer | pending |
-| T6 | Verificación por efecto: S1-S4 desde el pod y desde el navegador | S1-S4 | inline + humana (login) | pending |
-| T7 | Cerrar el ODD `forgejo-oidc-discovery` como resuelto por S2, con evidencia | S1-S4 | inline | pending |
+| T3 | Endpoint TLS in-cluster + `hostAliases` en el pod | S1, S5, S6 | writer + inline | `#527` (`01ea5531`) |
+| T4 | Lanes de red (proxy↔authelia, forgejo↔proxy) | S8 | inline | `#527` (`01ea5531`) |
+| T5 | Re-land del bloque `gitea.oauth` con el revert al lado | S3, S7 | inline | `#529` (`61629a2d`) |
+| T6 | Verificación por efecto S1-S3 | S1-S3 | inline | evidencia abajo |
+| T7 | Cerrar el ODD `forgejo-oidc-discovery` como resuelto por S2 | S1-S4 | inline | este commit |
 
 ## Log
 
@@ -107,3 +107,21 @@ Detalles que la implementación debe respetar:
   Authelia solo admite las identidades `grafana` y `forgejo` (`fromEntities: world` no
   cubre pods de otros namespaces). Probarlo requiere una identidad autorizada; el
   proxy será la primera.
+
+## Evidencia de cierre (2026-11-16, medido en vivo)
+
+- **S1** — desde un pod con identidad `forgejo` (label + ns, ejercitando la lane):
+  `status=200` y `"issuer":"https://auth.athanor.local"`.
+- **S2** — `token_endpoint_status=401`: respuesta del endpoint, no timeout.
+- **S3** — pod `1/1 Running` **con el bloque aplicado**; `forgejo admin auth list`
+  devuelve `39  Authelia  OAuth2  true`; el init imprimió
+  `No oauth configuration found with name 'Authelia'. Installing it now... ...installed.`
+- **Prueba de que el tráfico va por el proxy y no por el VIP**: el access log de
+  nginx muestra `GET /.well-known/openid-configuration 200` con user-agent
+  **`Go-http-client/1.1`** a las 12:27:44Z — ese es el init de Forgejo.
+- **CA**: fingerprint del endpoint `C4:A1:22:41…` idéntico al root que el pod ya
+  montaba (`SSL_CERT_FILE`), así que las patas server-side verifican sin excepciones.
+- **Revert**: ejercitado antes (`#518`); la receta está escrita al lado del bloque.
+
+**Pendiente único: S4**, el login real desde el navegador. No es verificable por un
+agente: es la pieza que el humano tiene que cerrar.

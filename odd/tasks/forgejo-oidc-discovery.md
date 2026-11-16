@@ -6,7 +6,7 @@ egress path is proven`, #448), y este ODD existe para que el próximo intento no
 vuelva a tumbar el forge: el fetch de discovery es una llamada **server-side,
 desde el pod**, y ese camino está medido como roto/intermitente.
 
-Status: Active. Date: 2026-11-13 (last Status Date).
+Status: **Closed** — resuelto por S2 (endpoint TLS in-cluster), implementado y verificado en `odd/tasks/forgejo-oidc-in-cluster-endpoint.md` (PRs `#527`/`#529`). Date: 2026-11-16 (last Status Date).
 
 Branch: `fix/forgejo-oidc-discovery`. Delivery: `ask-on-risk`. Test runner:
 ninguno unitario; la prueba es **runtime** (un pod hace el mismo fetch), porque
@@ -117,3 +117,12 @@ este ODD sigue Active en vez de Closed: el trabajo pendiente es de plataforma
 - L4 (measurement, 2026-11-13): la prueba de la opción A se intentó desde un pod en `victoriametrics` con una CNP de egress temporal y **falló con timeout de 6s**: Authelia sólo admite ingress desde `forgejo`/`grafana`, y el drop del lado destino no emite ICMP. Con eso, A queda en **una** lane (egress del CNP de Forgejo a `:9091`) y la prueba runtime honesta tiene que correrse desde el propio pod de Forgejo, no desde un namespace cualquiera.
 - L6 (decision, 2026-11-13): humana elige **A**; se ejecuta T2-T5 hasta PR con evidencia runtime.
 - L5 (rationalization, 2026-11-13): se corrigió la fila de egress (no existe `toEntities [world, ingress] :443`; el CNP no tiene `egress:` y rige default-deny; la cita era la regla 3 de ingress → `:3000`); S2 exige identidad `forgejo`, S3 dice "se añade"; B pasa a descarte salvo preferencia explícita y C a bloqueada hasta que `pod-gateway-vip` cierre S1-S2. Falta T1: decisión humana A/B.
+
+## Cierre 2026-11-16
+
+Las opciones A y B siguen refutadas por medición (discovery in-cluster plano → 400 de
+Authelia; issuer público → VIP roto). **S2 las reemplaza**: un endpoint TLS local sirve
+el mismo nombre por ClusterIP, así que el issuer queda intacto y el pod nunca cruza el
+VIP. Verificado en vivo: discovery 200 con el issuer correcto, token endpoint 401,
+provider instalado en Forgejo (`forgejo admin auth list` → `Authelia / OAuth2 / true`).
+Detalle y evidencia: `odd/tasks/forgejo-oidc-in-cluster-endpoint.md`.

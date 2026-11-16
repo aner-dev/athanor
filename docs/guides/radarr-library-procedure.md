@@ -282,6 +282,41 @@ three):
    `GET /api/v3/queue` — one grab, one release name, and (after import) an
    identical inode in `/data/torrents/complete` and `/data/media/movies`.
 
+## 7.1 The operator's five (decided 2026-11-15)
+
+The titles are the operator's, and they map onto the five slots above as
+follows. The `TMDB id` column is what must be recorded when each film is added:
+searching by title is how the wrong entry gets added, and this list has three
+films where that is a live risk.
+
+| # | film | slot it fills | the trap it carries |
+| --- | --- | --- | --- |
+| 1 | **Kill Bill** (2003) | 1 — the full chain on an easy WEB-DL | There is **no single "Kill Bill"**: Vol. 1 and Vol. 2 are separate entries, and *The Whole Bloody Affair* is a third. Pick one deliberately and record why; if the search returns three results, that is the film doing its job. |
+| 2 | **The Killing** (1956, Kubrick) | 2 — older film whose best fit is **Bluray-1080p**, so the upgrade and the **cutoff** get exercised | B&W 1h25 with a Criterion Blu-ray: small file, few candidates. If nothing better than WEB-DL appears, the upgrade half of the slot goes untested and that must be recorded, not assumed. |
+| 3 | **Alice in Wonderland** (1951, Disney — not Pixar, which did not exist until 1995) | 3 — the **negative** half: animation attracts x265 encodes, LQ groups and full-disc ISOs | Remake flood: 1915, 1933, 1951, 2010 all share the title. Year alone is weak here — TMDB id or nothing. If a 1080p Bluray-rip from a good group is abundant, the `-10000` blocklist never fires and the slot proves nothing. |
+| 4 | **The Shining** (1980, Kubrick) | 4 — **two editions**: the 146-minute US cut and the 119-minute European cut | Both cuts circulate as 1080p Bluray. This is the film that proves `{{Edition Tags}}` and that Jellyfin keeps two versions apart; a rename that collapses them is the failure this slot exists to catch. |
+| 4b | **Napoléon** (1927, Abel Gance) | 4 in its hardest form — **more than two editions**: the Coppola restoration (~4h), the Brownlow restoration (~5.5h), the BFI reconstruction, plus the triptych finale | Also the heaviest and rarest thing on the list: silent, hours long, restorations with their own rights, and thin seeding. Run it **last**, not first — it is the case most likely to look like a chain failure when it is an availability fact. |
+
+### The honest gap
+
+**None of the five is a REPACK case (slot 5).** A `Repack/Proper` cannot be
+chosen in advance: it depends on what the indexers currently circulate, and
+manufacturing the condition would prove nothing. So slot 5 is **opportunistic**:
+when a REPACK appears for any of these five during the ROI window, that is the
+run, and `Repack/Proper` scoring gets its proof then. Recorded here so nobody
+later reads "five films, five slots" as full coverage.
+
+Second gap, smaller: **no non-English title**. The profile pins
+`language: Original`, and subtitle handling downstream (Jellyfin) is therefore
+untested by this list. Add one when the chain is green; do not let a first
+contact with the chain be a film whose only copies are dubbed.
+
+### Order to run them
+
+`Kill Bill` → `The Killing` → `Alice` → `The Shining` → `Napoléon`. Each one
+fails in a different layer, so the first failure names the layer; running the
+heaviest last means a chain problem never hides behind a rare-seed problem.
+
 ---
 
 ## 8. Where the guide was silent or ambiguous (recorded, not filled)

@@ -153,3 +153,9 @@ One file per surprise. Small, dated, searchable. If it grows into a decision, it
 - 2026-11-15-dns-proxy-engage.md
 - 2026-11-15-cilium-config-needs-agent-restart.md
 - 2026-11-14-render-once-parity.md
+- 2026-11-16-a-consumer-flip-needs-a-cutover-order.md
+- 2026-11-16-a-fix-that-repairs-hourly-is-a-dependency.md
+- 2026-11-16-clusterip-internal-upgrade.md
+- 2026-11-16-messaging-consent-lives-on-sender.md
+- 2026-11-16-textfile-dir-is-a-shared-namespace.md
+- 2026-11-16-tor-is-not-for-torrenting.md

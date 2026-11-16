@@ -235,8 +235,16 @@ spec:
       session:
         name: "authelia_session"
         same_site: "lax"
-        expiration: "1 hour"
-        inactivity: "5 minutes"
+        # One login must unlock the whole internal plane for as long as the
+        # machine is up (ADR-119 Amendment 2026-11-16 §4). The window is a UX
+        # setting with a security price: every second of it is a second an
+        # unlocked browser keeps the plane open, and the second factor of a
+        # `two_factor` route rides the same session, so a week here is a week of
+        # elevated Longhorn. 5 minutes of inactivity was below the cost of
+        # reading one log — the session died mid-task and every UI asked again,
+        # which reads as "SSO is broken" when SSO is working exactly as written.
+        expiration: "7 days"
+        inactivity: "12 hours"
         remember_me: "1 month"
         encryption_key:
           secret_name: "authelia-secrets"
@@ -252,8 +260,8 @@ spec:
           - domain: "athanor.local"
             subdomain: "auth"  # → authelia_url https://auth.athanor.local
             same_site: "lax"
-            inactivity: "5 minutes"
-            expiration: "1 hour"
+            expiration: "7 days"
+            inactivity: "12 hours"
 
       storage:
         # SQLite on the PVC mounted at /config — no Redis, no PostgreSQL

@@ -95,6 +95,19 @@ original text left unclassified.
    container port on its own egress list — `toPorts` matches post-DNAT). **Retirement condition**: the
    bridge and its lanes are deleted once pod-to-Gateway works; it is a workaround with an expiry, not
    architecture.
+7. **The session window is a product decision with a security price.** The decision above made one
+   login cover the plane by sharing the cookie domain (`athanor.local`), but the window shipped at
+   `inactivity: 5 minutes` / `expiration: 1 hour` — shorter than reading one log, so the session died
+   mid-task and every UI asked again. Measured symptom: "I have to log in twenty times", while the
+   mechanism was working exactly as configured. The window is now `inactivity: 12 hours` /
+   `expiration: 7 days` / `remember_me: 1 month`, and both browsers must let the cookie survive a
+   restart: `content.cookies.store: true` in qutebrowser (its global `accept: never` still bounds
+   *which* sites may set a cookie, so persistence does not widen the surface) and
+   `privacy.clearOnShutdown_v2.cookiesAndStorage: false` in Zen. Two consequences are accepted
+   knowingly: an unlocked or stolen browser profile keeps the internal plane open for the window, and
+   the second factor of a `two_factor` route rides the same session, so seven days is also seven days
+   of elevated Longhorn. There is no machine-uptime concept to bind to; a long absolute expiration is
+   the honest mapping of "until the machine shuts down".
 
 ## Related ADRs
 

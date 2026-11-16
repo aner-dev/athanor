@@ -122,6 +122,13 @@ spec:
         globalMounts:
           - path: /app/config
             readOnly: true
+      # Homepage v2.3.0 hace mkdir /app/config/logs al arrancar (Next.js).
+      # /app/config es ConfigMap ro + readOnlyRootFilesystem → ENOENT + 500.
+      # emptyDir efímero hace shadow del subpath; logs no son estado (ver S1).
+      logs:
+        type: emptyDir
+        globalMounts:
+          - path: /app/config/logs
       tmp:
         type: emptyDir
         globalMounts:

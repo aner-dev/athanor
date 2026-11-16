@@ -44,9 +44,9 @@ existe (sin manifests ni namespace): no es un bypass disponible.
 ## Tasks
 
 - T1 [x] S1-S4 — ODD como commit 1. Route: inline.
-- T2 [ ] S1-S2 — Slice gost en `media`: Deployment+Service+CNP (app-template, Nano). Route: writer.
-- T3 [ ] S1-S3 — Lanes lidarr/beets: env `HTTP_PROXY/HTTPS_PROXY` + `NO_PROXY` + egress `toEndpoints` al proxy. Route: writer.
-- T4 [ ] S1 — Gates + PR: kubeconform, `preflight validate-cnp`, prueba por efecto, rollback = quitar envs. Route: inline + gate humano.
+- T2 [x] S1-S2 — Slice gost en `media`: Deployment+Service+CNP (app-template, Nano). Route: inline (molde slskd); commit `8c20de2f`; kustomize build ok (base 2 recursos, production ok); digest `ginuerzh/gost:2.12.0` verificado por regctl.
+- T3 [x] S1-S3 — Lanes lidarr/beets: env `HTTP_PROXY/HTTPS_PROXY` + `NO_PROXY` + egress `toEndpoints` al proxy. Route: inline; commit `07090851`; kustomize build ok en ambas bases + production.
+- T4 [ ] S1 — Gates + PR: kubeconform (CNP sin schema local — documentado, gate real es `preflight validate-cnp` en lane con cilium-dbg), `preflight validate-cnp` pendiente (sin `cilium-dbg` en este shell), prueba por efecto pendiente en vivo (lookup 200 desde el pod), rollback = quitar envs. Route: gate humano.
 
 ## Log
 

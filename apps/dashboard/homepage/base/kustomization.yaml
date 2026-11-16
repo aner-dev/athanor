@@ -16,6 +16,7 @@ configMapGenerator:
       - config/bookmarks.yaml
       - config/widgets.yaml
       - config/kubernetes.yaml
+      - config/docker.yaml
 generatorOptions:
   disableNameSuffixHash: true
 

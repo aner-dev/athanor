@@ -51,7 +51,7 @@ lo nota — y el contador que lo delataría ya existe y no lo mira nadie.
 | T4 | 4 alertas (stale, in_place, churn, absent) con umbral declarado | S2 | inline | slice 2, tras el install |
 | T5 | Enmienda ADR-110 + TIL del hallazgo | S3, S4 | skill `adr-author` | este PR |
 | T6 | Verificación por efecto (pending → firing → resolved) | S1, S2 | inline, con serie sintética | evidencia abajo |
-| T7 | Aislar el artefacto en un subdirectorio propio del textfile (ver hallazgo H1) | S1, S3 | decisión futura | **abierto** |
+| T7 | Artefacto en subdirectorio propio + runbook operativo | S1, S3 | inline | este PR |
 
 ## Decisión T2 — textfile collector de node-exporter (2026-11-16)
 
@@ -142,3 +142,16 @@ Mitigación declarada (T7, no urgente): escribir el artefacto en un subdirectori
 propio (`$STATE_DIR/textfile/`) y apuntar el flag ahí, para que el blast radius del
 directorio compartido desaparezca. Cuesta otro install del script en el host, así que
 va junto al próximo cambio de ese script, no como operación suelta.
+
+## T7 cerrado (2026-11-16)
+
+El artefacto vive ahora en `$STATE_DIR/textfile/metrics.prom` (dir `0755`, archivo
+`0644`) y el flag de node-exporter apunta a ese subdirectorio, que solo escribe este
+script. Con eso el blast radius del hallazgo H1 queda fuera del alcance: un `.prom`
+ajeno ya no puede tumbar las series del guard, porque no comparte directorio.
+
+El procedimiento operativo que estaba repartido entre el `.cron`, la enmienda de
+ADR-110 y este ODD (que se cierra) ahora es `docs/guides/host-plane-guard-operations.md`:
+install, verificación por efecto, significado de cada alerta con primera acción,
+rollback y modos de fallo. Un runbook que vive en un documento cerrado es el
+incidente de la próxima sesión.

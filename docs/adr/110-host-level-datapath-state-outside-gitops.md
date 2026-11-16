@@ -135,9 +135,12 @@ Decision element 3 already said the declaration must not introduce new privilege
 or credentials. The export therefore rides the path that exists: the guard writes
 `metrics.prom` into its own state directory (atomically, mode `0644`), and
 node-exporter collects it with
-`--collector.textfile.directory=/host/root/var/lib/cilium-pre-mangle-guard`
+`--collector.textfile.directory=/host/root/var/lib/cilium-pre-mangle-guard/textfile`
 through the host-root mount it already had for `--path.rootfs`. No new volume,
-no new capability, no second process on the node, no credential.
+no new capability, no second process on the node, no credential. The trailing
+subdirectory is not tidiness: a textfile directory is a shared namespace, and one
+foreign `.prom` with a conflicting `# HELP` makes client_golang reject the whole
+gather, so the artifact gets a directory only this script writes.
 
 The alerting contract is part of the declaration, because a threshold nobody
 wrote down is a threshold that gets "tuned" the first time it is inconvenient:
@@ -221,6 +224,8 @@ either is reverted out from under the cluster.
   own counter is the alarm, and how the thresholds were derived).
 - `odd/tasks/host-plane-guard-observability.md` (the work this amendment
   records).
+- `docs/guides/host-plane-guard-operations.md` (install, verify, alert meanings,
+  rollback, known failure modes).
 - `docs/til/2026-11-06-transparent-socket-mark-clobber.md` (mechanism, the
   `in_martian_src` instrument, the `IP_TRANSPARENT` reproduction).
 - Upstream comment with the reproduction and this guard:

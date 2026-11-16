@@ -211,14 +211,24 @@ record_outcome() {
 #
 # Why atomic and 0644: a half-written file breaks the WHOLE scrape, not one
 # series; and 65534 cannot read a 0600 artefact.
-METRICS_FILE="$STATE_DIR/metrics.prom"
+#
+# Why its OWN subdirectory: a textfile directory is a shared namespace, not a
+# private one. A foreign .prom declaring the same metric name with a different
+# `# HELP` makes client_golang reject the ENTIRE gather - every series the
+# collector emits disappears while the endpoint still answers 200 (measured
+# 2026-11-16, docs/til/2026-11-16-textfile-dir-is-a-shared-namespace.md). The
+# subdirectory is the isolation: only this script writes there, so nothing else
+# on the node can take the guard's own health down with it. Mode 0755 because
+# node-exporter traverses it as 65534.
+METRICS_FILE="$STATE_DIR/textfile/metrics.prom"
 export_metrics() {
   local outcome="$1" in_place=0 stamp
   stamp="$(date +%s)"
   # A repair that succeeded left the guard in place: `repaired` is success, and
   # only `unreadable`/`absent`/`cannot` mean the chain is unprotected right now.
   case "$outcome" in ok|repaired) in_place=1 ;; esac
-  mkdir -p "$STATE_DIR" 2>/dev/null || true
+  mkdir -p "$STATE_DIR/textfile" 2>/dev/null || true
+  chmod 755 "$STATE_DIR/textfile" 2>/dev/null || true
   {
     printf '%s\n' \
       '# HELP cilium_pre_mangle_guard_last_run_timestamp_seconds Unix time of the last completed converge run.' \

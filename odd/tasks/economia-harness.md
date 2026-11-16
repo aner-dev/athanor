@@ -19,10 +19,10 @@
 
 ## Tasks
 
-- [ ] **T1 — Skill agente-contador.** Route: worker. Surfaces: `.agents/skills/economia-contador/**`. Specs: S1,S2,S3,S7. Skill LLM-first (180-450 tokens, frontmatter con trigger), boundaries: educativo, cita ARCA/BCRA con fecha, nunca interpreta ley ni reemplaza firma; cero PII en git.
-- [ ] **T2 — Research doc document-management.** Route: worker. Surfaces: `docs/research/document-management-alternatives.md`. Specs: S4,S5,S6,S8. Tabla paperless-ngx vs papiro vs nexpaper vs godocs vs autofile vs toolkit-CLI actual; footprint CPU/RAM medido, deps, backup RustFS, API agente; elegida 1 + rationale; decisión deploy-ahora vs fase-2 long-term.
-- [ ] **T3 — Estrategia estudio Factura E.** Route: worker (con T1). Surfaces: `docs/research/factura-e-study-strategy.md`. Specs: S7. Orden CUIT→punto venta E→MiPyME→prueba; criterios tutorial YouTube (2025+, exportación servicios, pantalla Facturador real, no vende app); links oficiales.
-- [ ] **T4 — Pilot paperless-like.** Route: worker, solo vía `k3d-local-dev` lane, report-only primero. Surfaces: `odd/tasks/economia-harness.md` (reporte), sin tocar `apps/` ni `infrastructure/` live. Specs: S8. Pregunta evaluación + default no-enforcement; si hay deploy real va en slice aparte con autorización explícita.
+- [x] **T1 — Skill agente-contador.** DONE 2026-11-16 worker A. `.agents/skills/economia-contador/SKILL.md` (57 líneas, frontmatter válido, cero PII). Specs: S1,S2,S3,S7.
+- [x] **T2 — Research doc document-management.** DONE 2026-11-16 worker B. `docs/research/document-management-alternatives.md` (163 líneas, elegida 1 = toolkit-CLI + carpeta, papiro piloto fase-2, paperless-ngx descartada ahora). Specs: S4,S5,S6,S8.
+- [x] **T3 — Estrategia estudio Factura E.** DONE 2026-11-16 worker A. `docs/research/factura-e-study-strategy.md` (126 líneas, orden CUIT→PV E→MiPyME→prueba, filtro tutorial sin video afirmado). Specs: S7.
+- [x] **T4 — Pilot paperless-like.** DONE report-only 2026-11-16 worker B (§6 del doc T2, pregunta falsable + gates G0-G4, default no-enforcement, cero PII, sin tocar `apps/` ni `infrastructure/`). Specs: S8.
 
 ## Log
 

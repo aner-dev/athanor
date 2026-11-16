@@ -129,3 +129,4 @@ existe (sin manifests ni namespace): no es un bypass disponible.
   muestran `SocketException (113): Host is unreachable` /
   `(101): Network unreachable`. Prowlarr queda explícitamente fuera de este
   slice.
+- L11 (evidence, 2026-11-16): T5 medido. `kustomize build apps/media/radarr/base` → OK; `scripts/validate-changed.sh forgejo/main` → `Scoped L2+L3 PASS` (4 overlays, 12 recursos, 0 invalid). Lane k3d (Cilium 1.20.4 + k3s v1.34.5-k3s1, socket rootful ADR-099): `radarr-cnp` aplicado → `cilium-dbg preflight validate-cnp` in-pod → `Validation OK!` para `media/radarr-cnp` y `All CCNPs and CNPs valid!`. Cluster bajado (`k3d cluster list` vacío). Queda para post-merge: el lookup 200 desde el pod de radarr en producción, con el log de gost mostrando `api.radarr.video:443` — la prueba en vivo del plano, igual que se hizo con lidarr.

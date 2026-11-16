@@ -5,8 +5,8 @@ GitOps, ya gobernado por ADR-110. Lo que falta no es el registro: es que **su sa
 está en ninguna serie ni alerta**. Este ODD cubre esa observabilidad, no la existencia
 del guard.
 
-Status: Active — T1-T5 hechos; el export del host y la VMRule esperan el install con root (una
-línea doas) para poder verificar por efecto. Date: 2026-11-16 (last Status Date).
+Status: **Cerrado** — T1-T6 verificados por efecto (PRs `#533`, `#534`, instalación en el host).
+T7 queda como mejora declarada, no como deuda silenciosa. Date: 2026-11-16 (last Status Date).
 
 ## Specs
 
@@ -50,7 +50,8 @@ lo nota — y el contador que lo delataría ya existe y no lo mira nadie.
 | T3b | `--collector.textfile.directory=/host/root/var/lib/cilium-pre-mangle-guard` | S1, S3 | writer | este PR |
 | T4 | 4 alertas (stale, in_place, churn, absent) con umbral declarado | S2 | inline | slice 2, tras el install |
 | T5 | Enmienda ADR-110 + TIL del hallazgo | S3, S4 | skill `adr-author` | este PR |
-| T6 | Verificación por efecto | S1, S2 | ventana | pending |
+| T6 | Verificación por efecto (pending → firing → resolved) | S1, S2 | inline, con serie sintética | evidencia abajo |
+| T7 | Aislar el artefacto en un subdirectorio propio del textfile (ver hallazgo H1) | S1, S3 | decisión futura | **abierto** |
 
 ## Decisión T2 — textfile collector de node-exporter (2026-11-16)
 
@@ -97,3 +98,47 @@ debilita en la primera semana.
   **repara**, así que su outcome es `repaired`, no `ok`. Exportar `in_place=0` ahí
   habría paginado en cada reparación legítima (≈1/hora). La serie se llama
   `cilium_pre_mangle_guard_in_place` y vale 1 para `ok|repaired`.
+
+## Verificación por efecto (2026-11-16, en vivo)
+
+**Productor.** Tras el install (sha256 `840b665d…` idéntico al repo), la siguiente
+corrida del cron escribió `metrics.prom`, y la serie apareció en VictoriaMetrics:
+`in_place = 1`, `repaired_total = 236`, `time() - last_run_timestamp_seconds = 24.3s`.
+
+**Consumidor.** Con un `.prom` sintético (marcador `athanor_textfile_probe`):
+`node_textfile_mtime_seconds` mostró el archivo, el marcador llegó a `vmsingle`
+como `athanor_textfile_probe = 1`, y desapareció de la serie al retirar el archivo.
+
+**Alerta.** Serie sintética `cilium_pre_mangle_guard_last_run_timestamp_seconds{sim="true"}`
+con timestamp de hace 600s:
+`ninguna → CiliumPreMangleGuardStopped/pending → …/firing → (retiro) → ninguna`.
+Es el ciclo completo: parseo, evaluación, `for: 2m`, disparo, notificación y
+resolución. En estado sano, ninguna alerta `CiliumPreMangle*` existe.
+
+## Hallazgo H1 — un `.prom` ajeno puede tumbar el gather ENTERO
+
+El primer intento del probe no llegó a VictoriaMetrics, y la causa no era la regla:
+mi archivo declaraba el mismo nombre de métrica **sin la línea `# HELP`**. node-exporter
+respondió, en cada scrape:
+
+```
+error gathering metrics: [from Gatherer #2] collected metric
+cilium_pre_mangle_guard_last_run_timestamp_seconds label:{name:"sim" value:"true"}
+gauge:{...} has help "Metric read from /host/root/.../metrics.prom, /host/root/.../zz-sim.prom"
+but should have "Unix time of the last completed converge run."
+```
+
+client_golang rechaza el gather completo cuando dos samples del mismo nombre declaran
+HELP distinto. Consecuencias, ambas importan:
+
+1. **El directorio del textfile es un namespace compartido con blast radius de scrape
+   completo.** Cualquier archivo ajeno con un nombre de métrica en conflicto borra
+   *todas* las series del collector, no solo la suya.
+2. **Eso es exactamente lo que `absent()` atrapa.** La cuarta alerta no es ceremonia:
+   es la única que ve este modo de fallo, porque con el gather roto no hay serie que
+   pueda estar stale.
+
+Mitigación declarada (T7, no urgente): escribir el artefacto en un subdirectorio
+propio (`$STATE_DIR/textfile/`) y apuntar el flag ahí, para que el blast radius del
+directorio compartido desaparezca. Cuesta otro install del script en el host, así que
+va junto al próximo cambio de ese script, no como operación suelta.

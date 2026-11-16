@@ -80,7 +80,7 @@ One host per row, on purpose: a cell listing several hosts cannot be checked mec
 | qui.athanor.local | edge | one-factor | filter added (verify 302 post-merge) | Browser-only qBittorrent UI; the filter also covers its SSE stream (T5) |
 | slskd.athanor.local | app-login | n/a | no filter | Excluded by decision (T5): served by a native client that authenticates with its own credentials, not a browser session |
 | navidrome.athanor.local | app-login | n/a | no filter | Excluded by decision (T5): serves Subsonic API clients that authenticate with their own per-client credentials, not a browser session |
-| linkding.athanor.local | app-login | n/a | no filter | Excluded by decision (T5): a browser extension authenticates with its own API token, not a session cookie |
+| linkding.athanor.local | app-login | n/a | no filter | Excluded by decision (T5): a browser extension authenticates with its own API token, not a session cookie. The route currently answers 404 — no backend is deployed; deploy is under analysis, so neither reconcile nor removal is pending |
 | blocky.athanor.local | edge | one-factor | filter added (verify 302 post-merge) | Browser-only DNS admin UI; both the live route and the dormant blocky-ui duplicate carry the filter (T5) |
 | rustfs.athanor.local | bypass | bypass | no filter | Machine endpoint, S3 credentials |
 | bao.athanor.local | bypass | bypass | no filter | ADR-119 §7: break-glass root of trust, feeds Authelia's own secrets |

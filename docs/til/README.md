@@ -12,6 +12,7 @@ One file per surprise. Small, dated, searchable. If it grows into a decision, it
 
 ## Index
 
+- 2026-11-16-deleted-account-leaves-an-orphan-cookie.md
 - 2026-11-16-a-consumer-flip-needs-a-cutover-order.md
 - 2026-11-16-a-fix-that-repairs-hourly-is-a-dependency.md
 - 2026-11-16-clusterip-internal-upgrade.md

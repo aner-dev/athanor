@@ -48,6 +48,17 @@ spec:
     #    and CAA's object hostnames are not enumerable per request. Enabling
     #    `coverart` later means adding its host set here first, in the same
     #    diff, never widening to world.
+    # 1b. gost forward proxy (arr-forward-proxy S1): metadata bypass.
+    #    The toFQDNs rule below is mute (FQDN proxy received=0), so lookups
+    #    ride the proxy env to gost:8888 instead. Same-ns toEndpoints.
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: "media"
+            app.kubernetes.io/name: "gost"
+      toPorts:
+        - ports:
+            - port: "8888"
+              protocol: TCP
     - toFQDNs:
         - matchName: "musicbrainz.org"
         - matchName: "coverartarchive.org"

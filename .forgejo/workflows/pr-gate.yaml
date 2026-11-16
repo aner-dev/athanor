@@ -791,3 +791,48 @@ jobs:
           echo "::group::check-doc-links"
           time -p bash scripts/check-doc-links.sh
           echo "::endgroup::"
+
+  # Cluster target declaration (odd/tasks/mise-cluster-target.md S4): a cluster
+  # MUTATION verb with no declared target resolves its cluster from the
+  # environment — the live cluster included. T2 removed the global
+  # `[env] KUBECONFIG` from mise.toml and T3 folded the hand-written guards into
+  # scripts/cluster-target-guard.sh; this job is the half that covers the file
+  # nobody has written yet. SIGNAL by construction and by doctrine: it is
+  # written against a baseline (scripts/check-cluster-target-baseline.txt), so
+  # `continue-on-error: true` is not a temporary grace period — a SIGNAL cannot
+  # block a merge, and a checker that can block is a GATE, which requires a
+  # promotion decision recorded here first.
+  #
+  # PROMOTION CONDITION (GATE): the check reports `NEW 0 | stale 0` on main for
+  # 10 consecutive nightly runs, AND the baseline is empty of `undeclared`
+  # entries (every cluster verb declared in-tree). Only then does this become
+  # `cluster-target (GATE)`, dropping `continue-on-error`. A stale baseline
+  # entry blocks promotion just like a NEW hit: an entry nobody removed is
+  # amnesty, and amnesty is what makes a baseline rot.
+  #
+  # Cheap by design — bash + awk + grep, no mise install, no cluster, no
+  # kubeconfig — so it cannot become a queue head or an L6 leak.
+  cluster-target-signal:
+    name: Cluster target declaration (SIGNAL — never blocks)
+    runs-on: debian-slim
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: forgejo_admin/athanor/.forgejo/actions/checkout@main # vendored v4.4.0 (11d5960a...)
+        with:
+          persist-credentials: false
+
+      # Flake retry (ci-flake-hardening), verbatim, same reason as above.
+      - name: Checkout (retry on infra flake)
+        if: failure()
+        uses: forgejo_admin/athanor/.forgejo/actions/checkout@main # vendored v4.4.0 (11d5960a...)
+        with:
+          persist-credentials: false
+
+      - name: Every cluster mutation verb declares a target (SIGNAL)
+        continue-on-error: true
+        run: |
+          export ATHANOR_CI_GATE=1
+          echo "::group::check-cluster-target"
+          time -p bash scripts/check-cluster-target.sh
+          echo "::endgroup::"

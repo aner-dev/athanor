@@ -87,4 +87,5 @@ Return: cluster name, branch validated, gate results, teardown status.
 ## References
 
 - `docs/til/k3d-agentic-harness-research.md`
+- [2026-11-16-mise-cluster-target.md](../../../docs/til/2026-11-16-mise-cluster-target.md) — why a lane run must never inherit a live kubeconfig, and the declared-target / shared-guard / SIGNAL contract that keeps it that way
 - `docs/conventions/worktrunk-standard.md`

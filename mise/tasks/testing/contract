@@ -15,7 +15,14 @@
 # Cluster access is DECLARED, never discovered, and this wrapper never declares
 # it: `CONFORMANCE_CLUSTER` passes through from the lane (default `none`, set by
 # the script). The wrapper sets no KUBECONFIG, reads no kubeconfig, performs zero
-# cluster reads and never looks for a cluster. Running it in a bare worktree
+# cluster reads and never looks for a cluster. Since T2 removed the global
+# `[env] KUBECONFIG` from mise.toml (odd/tasks/mise-cluster-target.md S2) nothing
+# injects a live kubeconfig here either: whatever the caller's shell exported
+# reaches the child scripts unchanged, which is what lets their target guards see
+# the lane instead of a mise-pinned prod kubeconfig. So this task declares no
+# target of its own and carries no `[tasks."testing:contract".env]` block — the
+# behavioural probes' targets belong to the child scripts, whose guards T3/S3
+# folds into one shared helper. Running it in a bare worktree
 # therefore yields INCOMPLETE (exit 2) — the honest verdict, not a pass. Only the
 # k3d step of the lane may export `CONFORMANCE_CLUSTER=k3d`, and post-merge live
 # testing may export `live`.

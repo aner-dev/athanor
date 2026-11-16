@@ -19,6 +19,12 @@ echo "Generating raw 32-byte cryptographic material..."
 openssl rand -out unseal.key 32
 
 echo "Generating unencrypted manifest template..."
+# Client-side only: --dry-run=client renders the Secret locally and never reaches
+# an API server, so this task has no cluster target to declare (T2/S2: live intent
+# is declared per task, and this is not one — no [tasks.env] block, deliberately).
+# If the flag is ever dropped, the create below becomes a live mutation of
+# namespace `openbao` and the task MUST gain a KUBECONFIG declaration plus the
+# target guard (odd/tasks/mise-cluster-target.md S1-S2).
 kubectl create secret generic openbao-auto-unseal \
   --namespace openbao \
   --from-file=unseal-key=./unseal.key \

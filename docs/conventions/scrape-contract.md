@@ -187,6 +187,9 @@ eso el artefacto va en un subdirectorio propio cuando el directorio no es
 exclusivo, y por eso la alerta `absent()` no es opcional: es la única que puede
 ver un gather roto, porque con cero series ninguna regla de staleness dispara.
 
+**Runbook de referencia.** `docs/guides/host-plane-guard-operations.md` — install,
+verificación por efecto, qué significa cada alerta, rollback y modos de fallo.
+
 **Regla de oro.** Un productor que corre solo y escribe estado que nadie lee es
 una dependencia invisible. Si el estado importa, la serie también
 (`docs/adr/110-host-level-datapath-state-outside-gitops.md`, enmienda 2026-11-16).

@@ -154,8 +154,11 @@ env FAKE_MODE=ok "$GUARD" remove >/dev/null 2>&1
 [ "$(grep -cx GUARD "$FAKE_STATE")" = 0 ] || { echo "FAIL [remove]: copies left"; fails=$((fails + 1)); }
 check "status after remove -> ABSENT" 1 "ABSENT" env FAKE_MODE=ok "$GUARD" status
 
-# 9. health published as a textfile-collector artifact
-PROM="$STATE_DIRECTORY/metrics.prom"
+# 9. health published as a textfile-collector artifact, in its OWN subdirectory:
+# a textfile dir is a shared namespace, and one foreign .prom with a conflicting
+# HELP makes client_golang reject the whole gather (see
+# docs/til/2026-11-16-textfile-dir-is-a-shared-namespace.md).
+PROM="$STATE_DIRECTORY/textfile/metrics.prom"
 printf 'OTHER\n' >"$FAKE_STATE"; rm -rf "$STATE_DIRECTORY"
 env FAKE_MODE=ok "$GUARD" converge >/dev/null 2>&1 || true
 if [ ! -f "$PROM" ]; then
@@ -174,7 +177,10 @@ else
   mode="$(stat -c '%a' "$PROM")"
   [ "$mode" = "644" ] \
     || { echo "FAIL [metrics]: mode $mode, must be 644 or node-exporter (65534) cannot read it"; fails=$((fails + 1)); }
-  if ls "$STATE_DIRECTORY"/metrics.prom.tmp >/dev/null 2>&1; then
+  dirmode="$(stat -c '%a' "$STATE_DIRECTORY/textfile" 2>/dev/null)"
+  [ "$dirmode" = "755" ] \
+    || { echo "FAIL [metrics]: dir mode ${dirmode:-ausente}, must be 755 or node-exporter (65534) cannot traverse it"; fails=$((fails + 1)); }
+  if ls "$STATE_DIRECTORY/textfile"/metrics.prom.tmp >/dev/null 2>&1; then
     echo "FAIL [metrics]: temp file left behind (write is not atomic)"; fails=$((fails + 1))
   fi
   # the timestamp is a clock, not a constant: a run advances it, and that

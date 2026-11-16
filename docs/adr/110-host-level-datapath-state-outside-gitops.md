@@ -121,6 +121,51 @@ when a Cilium version stops clobbering the mark (the `IP_TRANSPARENT`
 reproduction leaves `in_martian_src` flat and `PRE2 MARK` at `0x35080f01`), or
 when Cilium drops iptables — `converge` then exits 20 on every run and says so.
 
+### Amendment 2026-11-16 — instance 2 is observable, not just declared
+
+The 2026-11-06 amendment declared instance 2 and its removal condition. What it
+did not establish is that anyone would ever know it stopped working. Measured on
+2026-11-16: `/var/lib/cilium-pre-mangle-guard/repaired-total` reached **236**
+(226 at the nine-day mark, roughly one repair per hour), and **no series, gate,
+check or test in this repo read it**. The state existed, wrote itself correctly
+every minute, and was invisible. An hourly dependency observable only by catting
+a file on the node is not governed; it is hoped for.
+
+Decision element 3 already said the declaration must not introduce new privilege
+or credentials. The export therefore rides the path that exists: the guard writes
+`metrics.prom` into its own state directory (atomically, mode `0644`), and
+node-exporter collects it with
+`--collector.textfile.directory=/host/root/var/lib/cilium-pre-mangle-guard`
+through the host-root mount it already had for `--path.rootfs`. No new volume,
+no new capability, no second process on the node, no credential.
+
+The alerting contract is part of the declaration, because a threshold nobody
+wrote down is a threshold that gets "tuned" the first time it is inconvenient:
+
+- **staleness** — `time() - cilium_pre_mangle_guard_last_run_timestamp_seconds >
+  300` (five consecutive missed runs of a one-minute cron) is critical: while it
+  does not run, a rebuilt chain leaves the Gateway unprotected and silent;
+- **in place** — `cilium_pre_mangle_guard_in_place == 0` is critical. This is the
+  script's own verdict, and `0` is a measurement: `UNREADABLE` must never be
+  reported as health, which is the failure mode this ADR was born from;
+- **churn** — `increase(cilium_pre_mangle_guard_repaired_total[1h]) > 10` is a
+  *warning*, deliberately well above the measured ~1/hour baseline. Repairing is
+  normal here; only the rate is informative, and it points at agent restarts,
+  not at the guard;
+- **absence** — `absent(...)` is critical after 15m. Absence is not health: while
+  there is no series at all, the staleness rule cannot fire, so the guard's
+  health becomes unobservable rather than fine.
+
+What this amendment does **not** do: it does not move the guard into GitOps.
+Element 4 is unchanged, and the reason is now measured — the counter rises
+*because* the agent rebuilds the chain, so a guard that ran inside
+reconciliation would compete with the agent that deletes it.
+
+Removal condition: the same as instance 2, plus the series. When the guard
+retires, its artefact and this amendment retire together; while the script is
+installed and the export flag remains, the `absent` rule is what notices if
+either is reverted out from under the cluster.
+
 ## Consequences
 
 ### Positive
@@ -172,6 +217,10 @@ when Cilium drops iptables — `converge` then exits 20 on every run and says so
 - Instance 2: `scripts/cilium-pre-mangle-guard.sh`,
   `scripts/cron/cilium-pre-mangle-guard.cron`,
   `tests/scripts/test-cilium-pre-mangle-guard.sh`.
+- `docs/til/2026-11-16-a-fix-that-repairs-hourly-is-a-dependency.md` (why its
+  own counter is the alarm, and how the thresholds were derived).
+- `odd/tasks/host-plane-guard-observability.md` (the work this amendment
+  records).
 - `docs/til/2026-11-06-transparent-socket-mark-clobber.md` (mechanism, the
   `in_martian_src` instrument, the `IP_TRANSPARENT` reproduction).
 - Upstream comment with the reproduction and this guard:

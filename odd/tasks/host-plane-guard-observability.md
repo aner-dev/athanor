@@ -5,7 +5,8 @@ GitOps, ya gobernado por ADR-110. Lo que falta no es el registro: es que **su sa
 está en ninguna serie ni alerta**. Este ODD cubre esa observabilidad, no la existencia
 del guard.
 
-Status: Active — inventario medido, vehículo por decidir. Date: 2026-11-16 (last Status Date).
+Status: Active — T1-T5 hechos; el export del host y la VMRule esperan el install con root (una
+línea doas) para poder verificar por efecto. Date: 2026-11-16 (last Status Date).
 
 ## Specs
 
@@ -43,12 +44,32 @@ lo nota — y el contador que lo delataría ya existe y no lo mira nadie.
 
 | ID | Tarea | Spec | Ruta | Commit |
 | --- | --- | --- | --- | --- |
-| T1 | Inventario del mecanismo con `path:line` (script, cron, env, estado) y confirmar que no hay otro lector | S1 | inline | pending |
-| T2 | Decidir el vehículo de export (textfile collector de node_exporter, si existe en el stack, vs watcher que ya corre) | S1, S3 | decisión humana | pending |
-| T3 | Implementar el export de `last-outcome` (como timestamp) y `repaired-total` (contador) | S1 | writer | pending |
-| T4 | VMRule con las dos alertas y umbral declarado; exclusión de la alerta ruidosa si la reparación es normal | S2 | skill `alerts-pipeline` | pending |
-| T5 | Enmienda a ADR-110 (la salud ahora es observable) + TIL del hallazgo de las 226 reparaciones | S3, S4 | skill `adr-author` | pending |
-| T6 | Verificación por efecto: parar el cron en una ventana controlada y ver la alerta disparar y resolverse | S1, S2 | lane descartable / ventana | pending |
+| T1 | Inventario con `path:line` y confirmar que no hay otro lector | S1 | inline | este PR |
+| T2 | Vehículo: **textfile collector de node-exporter** (ver abajo) | S1, S3 | inline, decisión registrada | este PR |
+| T3 | Export de `last_run_timestamp_seconds`, `repaired_total` e `in_place` | S1 | test-first horizontal | este PR |
+| T3b | `--collector.textfile.directory=/host/root/var/lib/cilium-pre-mangle-guard` | S1, S3 | writer | este PR |
+| T4 | 4 alertas (stale, in_place, churn, absent) con umbral declarado | S2 | inline | slice 2, tras el install |
+| T5 | Enmienda ADR-110 + TIL del hallazgo | S3, S4 | skill `adr-author` | este PR |
+| T6 | Verificación por efecto | S1, S2 | ventana | pending |
+
+## Decisión T2 — textfile collector de node-exporter (2026-11-16)
+
+Las dos opciones que el ODD dejaba abiertas, medidas:
+
+| Candidato | Estado medido |
+| --- | --- |
+| textfile collector de node-exporter | node-exporter corre con `hostRootFsMount.enabled: true` y `--path.rootfs=/host/root`, como uid 65534. El directorio de estado del guard es `aner:aner 0755` ⇒ agregar `--collector.textfile.directory=/host/root/var/lib/cilium-pre-mangle-guard` **no requiere mount nuevo, ni capability, ni credencial** |
+| watcher que ya corre | **no existe**: ningún watcher del host lee `/var/lib/cilium-pre-mangle-guard`; el único lector del log es el humano |
+| exporter propio en el nodo | descartado por S3: proceso y acceso nuevos al host por un dato de dos enteros |
+
+Elegido el primero. La escritura queda en **el único escritor que ya existe** (el
+guard, dentro de `record_outcome`), no en un segundo cron: dos productores del mismo
+dato es cómo se desincronizan sin avisar.
+
+**Orden de entrega, no negociable**: el script del host se instala **antes** de
+mergear la VMRule. Al revés, `CiliumPreMangleGuardSeriesMissing` dispara un critical
+que nadie puede resolver hasta que exista el `.prom` — un alerta que nace roja se
+debilita en la primera semana.
 
 ## Log
 
@@ -65,3 +86,14 @@ lo nota — y el contador que lo delataría ya existe y no lo mira nadie.
 - **L4** (2026-11-16, decisión de alcance): el guard **no** se mueve a GitOps en este
   ODD (S4). El contador sube porque el agente reconstruye el chain; un guard que
   corriera dentro de la reconciliación competiría con el agente que lo borra.
+
+- **L5** (2026-11-16, ejecución): T1 re-medido en el nodo — el cron corre cada minuto,
+  `last-outcome: ok` a las 10:44:11-03:00 (3s antes de mirar), `repaired-total: 236`
+  (eran 226). El guard **no** está caído: una alarma previa por mtime fue una lectura
+  de zona horaria, no un hallazgo.
+- **L6** (2026-11-16, decisión T2): textfile collector de node-exporter sobre el
+  directorio de estado del guard; cero privilegio nuevo. Registro arriba.
+- **L7** (2026-11-16, corrección de diseño que hizo el test): la primera corrida
+  **repara**, así que su outcome es `repaired`, no `ok`. Exportar `in_place=0` ahí
+  habría paginado en cada reparación legítima (≈1/hora). La serie se llama
+  `cilium_pre_mangle_guard_in_place` y vale 1 para `ok|repaired`.

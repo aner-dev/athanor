@@ -1,0 +1,51 @@
+# The identity-plane retirement watcher (feat/authelia).
+#
+# Today a pod-originated request to the internal Gateway VIP (192.168.100.241)
+# does not complete, so Authelia is published to in-cluster OIDC clients through
+# a TLS bridge (`authelia-in-cluster-issuer`, ClusterIP 10.43.250.10) plus
+# `hostAliases` in the consumers. The bridge is a workaround with a retirement
+# condition, and nothing told anyone when that condition arrived:
+# docs/research/postmortem-2026-11-15-datapath-handoff.md §6 S2/S3.
+#
+# This probe IS the condition, measured: a static target on the VIP, probed with
+# the `auth_vip_tls_host` module (Host + SNI auth.athanor.local, 3s timeout).
+# `probe_success{job="blackbox-auth-vip"} == 1` means pod → VIP → Gateway →
+# Authelia completes on the real hostname, which is exactly what the bridge
+# substitutes for. Red is the CURRENT, expected state; the positive rule reads
+# the flip.
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMProbe
+metadata:
+  name: auth-vip-probe
+  namespace: victoriametrics
+  labels:
+    # The discovery label VMAgent's probeSelector matches
+    # (alerts/vmagent-metrics-collector.yaml), same as every sibling probe.
+    athanor.io/probe: blackbox
+    app.kubernetes.io/name: auth-vip-probe
+    athanor.io/role: identity-plane-watch
+spec:
+  # Names the watcher, not the target: it reads "the gateway VIP path for the
+  # identity plane", and the rule that consumes it greps this exact job name.
+  jobName: "blackbox-auth-vip"
+  module: "auth_vip_tls_host"
+  vmProberSpec:
+    url: "blackbox-exporter.blackbox-exporter.svc.cluster.local:9115"
+    scheme: "http"
+    path: "/probe"
+  # Same cadence as its siblings: 30s sampling, and the module's own 3s timeout
+  # bounds a probe that is expected to be dropped rather than answered.
+  interval: "30s"
+  scrapeTimeout: "5s"
+  honorTimestamps: true
+  targets:
+    # Static on purpose: the condition is about ONE address (the Gateway VIP),
+    # and no Kubernetes object carries it - a Service/Ingress selector would
+    # discover something else and answer a different question.
+    # vm-operator parses this through a webhook, not a schema: the accepted field
+    # is staticConfig.targets. `staticConfig.static` is rejected with
+    # `json: unknown field "static"`, which surfaces as an unready Kustomization
+    # rather than a lint error - hence the dry-run in the PR description.
+    staticConfig:
+      targets:
+        - "https://192.168.100.241/"

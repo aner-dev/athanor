@@ -85,7 +85,7 @@ fi
 
 # Unique, sortable job name: the Job spec is immutable, so every run is a new
 # object. -u so the name never depends on the operator's local timezone.
-job="beets-manual-$(date -u +%Y%m%dT%H%M%SZ)"
+job="beets-manual-$(date -u +%Y%m%d%H%M%S)"
 
 # Clone the declared spec (kubectl renders the CronJob's jobTemplate) and keep
 # it client-side until the create succeeds. --dry-run=client means a bad CronJob

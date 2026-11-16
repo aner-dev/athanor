@@ -43,6 +43,19 @@ re-decide the WHAT: genuine unknowns go back to the parent as open questions.
   measurement, (b) a port-pinned `toPorts`, and (c) proof that only the intended
   plane exposes that port. Exemplar:
   `infrastructure/controllers/core/networking/cilium/production/network-policies/ccnp-coredns.yaml`.
+- **`toPorts` matches the container port, never the Service port.** Cilium
+  evaluates the port after DNAT, against the pod, so the number to write is the
+  one the process listens on. A Service exposing `443` over a container on `8443`
+  needs `port: "8443"`; writing `443` produces a rule that looks correct,
+  references the right peer, and silently drops the flow. Measured while wiring
+  Grafana's OIDC client to the in-cluster issuer bridge — the login hung a minute
+  and then reported `Failed to get token from provider`, an application-shaped
+  error for a dropped packet. Client-side failure signature: a hang plus a
+  timeout, never a `403`. See
+  `docs/til/2026-11-16-service-port-is-not-the-cnp-port.md`, and remember the
+  companion rule: an identity-plane client owes **two** lanes when it reaches the
+  issuer through a proxy (its identity on the IdP, and the bridge's container
+  port on its own egress list).
 - **No per-workload metrics lane where the CCNP gate covers the
   namespace.** Reachability to scrape targets is a CCNP property; check
   the observability baseline first.

@@ -41,6 +41,18 @@ existe (sin manifests ni namespace): no es un bypass disponible.
   `feat/zeroclaw-mobile-agent` (ellos inbound tailnet→cluster, nosotros
   outbound pods→internet; confirmado por esa lane).
 
+- **S5** Radarr entra al plano de metadata (extensión, 2026-11-16): mismo
+  molde que lidarr, porque su CNP enumera `toFQDNs` (`api.radarr.video`,
+  `api.themoviedb.org`, `radarr.servarr.com`, `releases.servarr.com`) y el
+  path sigue mudo. Check: un lookup de película desde el pod de radarr
+  devuelve 200 y el log de gost muestra la conexión a `api.radarr.video:443`
+  / `api.themoviedb.org:443` saliendo por `:8888`; `HTTP(S)_PROXY` +
+  `NO_PROXY` con los mismos cinco tokens que lidarr; lane `toEndpoints`
+  gost :8888 en el CNP de radarr; la regla `toFQDNs` existente NO se toca
+  (queda como el día que el datapath se arregle). Prowlarr queda fuera:
+  su política vive en `apps/media/base/networking/cnp.yaml` y no hay
+  medición que lo muestre degradado igual.
+
 ## Tasks
 
 - T1 [x] S1-S4 — ODD como commit 1. Route: inline.
@@ -48,6 +60,12 @@ existe (sin manifests ni namespace): no es un bypass disponible.
 - T3 [x] S1-S3 — Lanes lidarr/beets: env `HTTP_PROXY/HTTPS_PROXY` + `NO_PROXY` + egress `toEndpoints` al proxy. Route: inline; commit `07090851`; kustomize build ok en ambas bases + production.
 - T4 [x] S1 — Gates + PR. Static: `scripts/validate-changed.sh forgejo/main` → 12/12 overlays PASS, 73 recursos, 0 invalid. `mise run testing:contract` → INCOMPLETE en las dos declaraciones (`none` y `k3d`): las mitades comportamentales del contrato no están cableadas (`behavioural halves NOT WIRED`), así que su veredicto no puede ser PASS por más que la lane exista — lo que sí es un gap del slice es lo ya medido abajo. Cluster half (k3d, Cilium 1.20.4 + k3s v1.34.5-k3s1 sobre el socket rootful de ADR-099): `cilium-dbg preflight validate-cnp` → "All CCNPs and CNPs valid!" (gost/lidarr/beets Validation OK); prueba por efecto → HTTP CONNECT `200` en `musicbrainz.org/ws/2` y SOCKS5 `404` de `api.lidarr.audio` (túnel OK, el endpoint pide API key); denegación cruzada `timeout` con egress concedido. CNP de gost sin schema local (documentado; el gate real es el preflight). Rollback = quitar los envs de lidarr/beets (el proxy queda inerte sin clientes). Route: gate humano. Evidencia: L4-L6.
 
+
+- T5 [ ] S5 — Radarr al proxy: envs `HTTP_PROXY`/`HTTPS_PROXY`/`NO_PROXY`
+  en el HelmRelease + lane `toEndpoints` gost :8888 en su CNP. Route:
+  writer delegado (`gentle-ai-worker`), gates inline. Gate: `validate-changed.sh`
+  + `preflight validate-cnp` en lane k3d + lookup 200 desde el pod. Rollback:
+  quitar las envs.
 ## Log
 
 - L1 (user, verbatim, 2026-11-16): "entonces, como proseguimos con esto de gost?"
@@ -103,3 +121,13 @@ existe (sin manifests ni namespace): no es un bypass disponible.
     El socket rootful sigue arriba: su stop es del operador (ADR-099).
 - L7 (delivery, 2026-11-16): PR #541 (https://forgejo.athanor.local/forgejo_admin/athanor/pulls/541) con body final que incluye la evidencia de lane; los 11 checks del PR Gate en verde (10 success + L2+L3 render 42s; base integrity 15s; media contract y las 4 señales verdes). Auto-merge NO armado: queda en manos del operador, y el review de sesión fresca es previo al merge.
 - L8 (verify, 2026-11-16): verificación independiente del slice mergeado (`bc6f5383`), read-only. S1 PASS, S3 PASS, S4 PASS (pin re-verificado: `regctl image digest docker.io/ginuerzh/gost:2.12.0` = `sha256:d4506de1...07fcc4`, igual al manifest), S2 FAIL por un defecto real: la HelmRelease no declaraba `resources:` y S2 pide clase Nano. Arreglado en el follow-up: `requests 50m/64Mi`, `limits 100m/128Mi` (`docs/conventions/hardware-limits.md`:43). Advisories cerrados: A2 (asimetría de caja en las envs — Lidarr .NET lee las mayúsculas, beets Python necesita ambas) documentada en el comentario del HelmRelease de lidarr; A1 (no hay evidencia en-repo de que el proceso de Lidarr honre `HTTP_PROXY` — lo probado fue `curl -x`) queda como único ítem no probado y se cierra post-merge con un lookup real de SkyHook tras el reconcile.
+- L9 (user, verbatim, 2026-11-16): "si"
+- L10 (decision, 2026-11-16): el slice se extiende a radarr con el molde de
+  lidarr (S5/T5). Evidencia que lo dispara: `deployment.apps/radarr` corre
+  desde #540 sin ninguna env de proxy, su CNP enumera `toFQDNs`
+  (`apps/media/radarr/base/networking/cnp.yaml`:114-117) y sus logs ya
+  muestran `SocketException (113): Host is unreachable` /
+  `(101): Network unreachable`. Prowlarr queda explícitamente fuera de este
+  slice.
+- L11 (evidence, 2026-11-16): T5 medido. `kustomize build apps/media/radarr/base` → OK; `scripts/validate-changed.sh forgejo/main` → `Scoped L2+L3 PASS` (4 overlays, 12 recursos, 0 invalid). Lane k3d (Cilium 1.20.4 + k3s v1.34.5-k3s1, socket rootful ADR-099): `radarr-cnp` aplicado → `cilium-dbg preflight validate-cnp` in-pod → `Validation OK!` para `media/radarr-cnp` y `All CCNPs and CNPs valid!`. Cluster bajado (`k3d cluster list` vacío). Queda para post-merge: el lookup 200 desde el pod de radarr en producción, con el log de gost mostrando `api.radarr.video:443` — la prueba en vivo del plano, igual que se hizo con lidarr.
+- L12 (evidence, live, 2026-11-16): S5 probado en producción tras el merge de #556 (`b96ea492`). Flux aplicó la revisión y el Deployment de radarr tomó las envs (`rollout status` → successfully rolled out). `api/v3/movie/lookup?term=inception` desde el pod → **200** (y de paso prueba que la API key del contrato de #549 entra: antes del merge la misma sonda daba 401). gost logueó la conexión saliendo por el proxy: `[http] 10.42.195.248 -> http://:8888 -> api.radarr.video:443` y `[http] ... <-> api.radarr.video:443`. Con esto el plano de metadata de lidarr, beets y radarr comparte una sola salida probada.

@@ -185,6 +185,41 @@ spec:
         skew: 1
         secret_size: 32
 
+      # WebAuthn posture, decided now and inert until a credential exists.
+      #
+      # Correction to an earlier assumption worth keeping: Authelia has NO
+      # `rp_id` / `origin` setting. The relying party is DERIVED from the request
+      # origin, so "declare the RP" is not a two-line change — the RP binding is
+      # whatever hostname the browser used, and the negative test is therefore
+      # "register through auth.athanor.local, then reach the portal through any
+      # other name and the ceremony must fail". Verified against the chart's own
+      # values at the 0.11.22 pin (no such key in the webauthn subtree).
+      #
+      # Values chosen for the operator's stated posture, each inert without a key:
+      # - display_name is what the authenticator shows and what the operator will
+      #   read on a phone screen, so it names the plane, not the vendor default.
+      # - attestation none: an attestation statement carries the AAGUID, which
+      #   identifies the make and model of the key. Refusing it is what keeps the
+      #   second factor from reporting hardware identity to the server.
+      # - user_verification required: a PIN on the key. Required rather than
+      #   preferred so a credential cannot be used on touch alone.
+      # - prohibit_backup_eligibility: refuses synced passkeys, i.e. a credential
+      #   that silently lives in a cloud keychain. A hardware key is not
+      #   backup-eligible, so this only excludes the shapes the operator excluded.
+      # - metadata disabled is the chart default and is kept deliberately: AAGUID
+      #   metadata lookups would leave the cluster.
+      # - passkey-as-first-factor stays disabled: experimental at 4.39.
+      webauthn:
+        disable: false
+        enable_passkey_login: false
+        display_name: "athanor.local"
+        attestation_conveyance_preference: "none"
+        timeout: "60 seconds"
+        selection_criteria:
+          user_verification: "required"
+        filtering:
+          prohibit_backup_eligibility: true
+
       identity_validation:
         reset_password:
           # Authelia's reset-password JWT signing secret (the option older docs
@@ -257,6 +292,13 @@ spec:
               - "bao.athanor.local"
               - "ntfy.athanor.local"
               - "registry.athanor.local"
+              # Machine endpoints the coverage contract already classified as bypass:
+              # rustfs serves S3 to backup clients and longhorn's backupstore, and
+              # vpn.athanor.local is the headscale API. Both authenticate with tokens,
+              # not a session cookie, so a one_factor answer here is drift (found by
+              # tests/scripts/test-identity-plane-coverage.sh).
+              - "rustfs.athanor.local"
+              - "vpn.athanor.local"
             policy: "bypass"
           # 2. The external plane (*.athanor.fyi + apex) is out of scope: public
           #    static sites and the headscale API route (ADR-119 §3, §7). Two

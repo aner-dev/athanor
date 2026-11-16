@@ -61,6 +61,28 @@ curl -sk -o /dev/null -w '%{http_code} %{redirect_url}\n' https://<host>/
 Accepted green for `edge`: **`302` to `https://auth.athanor.local`**. Everything else is a finding:
 `200` means open, `5xx` means the route is broken (and a broken route is not a protected route).
 
+## Phase 2b — attach mechanics, before blaming the network
+
+A `500` from the gateway after attaching the filter is **not** a policy verdict. It is one of two
+mechanical misses, and the route status tells them apart in one command:
+
+```bash
+kubectl -n <ns> get httproute <route> -o json \
+  | jq -r '.status.parents[]?.conditions[]? | "\(.type)=\(.status) \(.reason)"'
+```
+
+| Status | Meaning | Fix |
+|--------|---------|-----|
+| `ResolvedRefs=False RefNotPermitted` | The `ExternalAuth.backendRef` crosses namespaces and no `ReferenceGrant` names this namespace | add the namespace to `allow-externalauth-routes` in `apps/authelia/base/networking/reference-grant.yaml` |
+| `ResolvedRefs=True` and still `500` | The check is being dropped on the wire, usually egress in a restrictive namespace | add an egress lane to the IdP on `9091` in that namespace's CNP |
+| `ResolvedRefs=True` and `302` | Correct. Authelia answered; the console asks for the second factor | nothing |
+
+Corroborate with Authelia's own log: if it logs the authorization decision for the host, the filter
+works and the request arrived. **No log line at all** means the request never left the namespace.
+
+Also verify the ACL half independently — a `302` proves attach, not policy. Grep the rendered
+`access_control` order for the host and confirm the explicit rule precedes the wildcard.
+
 ## Phase 3 — prove policy
 
 Read `access_control` in `apps/authelia/base/helm-release.yaml`. Check, in order:
@@ -71,7 +93,6 @@ Read `access_control` in `apps/authelia/base/helm-release.yaml`. Check, in order
 4. Every `bypass`/`public` row has a rule or an ADR-119 §7 sentence with the reason.
 
 ## Phase 4 — the four checks, for every `oidc` client
-
 Discovery 200 is not a login. All four, in order, and stop at the first failure:
 
 | # | Check | How |
@@ -85,6 +106,19 @@ Check (b) is the one everybody skips and the one that has taken a production UI 
 times. A client pod reaching the issuer needs either a ClusterIP reachable issuer (the TLS bridge,
 `authelia-in-cluster-issuer`) plus `hostAliases`, or a working pod→Gateway path — which does not
 exist. See `docs/research/postmortem-2026-11-15-datapath-handoff.md`.
+
+### When the token leg hangs instead of answering
+
+A hang followed by a client-side timeout (`Failed to get token from provider`, `context deadline
+exceeded`) is a dropped packet, not an application bug. Two identity lanes are owed and both are
+often missing:
+
+1. the **bridge's ingress** must name this client's pods (`fromEndpoints` with the client namespace);
+2. the **client's egress** must allow the bridge, and the port is the **container** port (`8443`),
+   not the Service port (`443`) — Cilium matches `toPorts` post-DNAT against the pod.
+
+An existing egress rule for `authelia:9091` looks like it covers "the identity plane" and does not.
+Measured twice; see `docs/til/2026-11-16-service-port-is-not-the-cnp-port.md`.
 
 ## Report format
 

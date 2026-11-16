@@ -93,7 +93,6 @@ Read `access_control` in `apps/authelia/base/helm-release.yaml`. Check, in order
 4. Every `bypass`/`public` row has a rule or an ADR-119 §7 sentence with the reason.
 
 ## Phase 4 — the four checks, for every `oidc` client
-
 Discovery 200 is not a login. All four, in order, and stop at the first failure:
 
 | # | Check | How |
@@ -107,6 +106,19 @@ Check (b) is the one everybody skips and the one that has taken a production UI 
 times. A client pod reaching the issuer needs either a ClusterIP reachable issuer (the TLS bridge,
 `authelia-in-cluster-issuer`) plus `hostAliases`, or a working pod→Gateway path — which does not
 exist. See `docs/research/postmortem-2026-11-15-datapath-handoff.md`.
+
+### When the token leg hangs instead of answering
+
+A hang followed by a client-side timeout (`Failed to get token from provider`, `context deadline
+exceeded`) is a dropped packet, not an application bug. Two identity lanes are owed and both are
+often missing:
+
+1. the **bridge's ingress** must name this client's pods (`fromEndpoints` with the client namespace);
+2. the **client's egress** must allow the bridge, and the port is the **container** port (`8443`),
+   not the Service port (`443`) — Cilium matches `toPorts` post-DNAT against the pod.
+
+An existing egress rule for `authelia:9091` looks like it covers "the identity plane" and does not.
+Measured twice; see `docs/til/2026-11-16-service-port-is-not-the-cnp-port.md`.
 
 ## Report format
 

@@ -81,6 +81,32 @@ spec:
         - path:
             type: PathPrefix
             value: /
+      # ADR-119 §8.3 names vmagent among the read-only UIs with no native login
+      # to lose, so the edge must consult Authelia before vmagent answers. It was
+      # the last accepted-red row in the identity coverage baseline; attaching the
+      # filter is what closes it (tests/scripts/test-identity-plane-coverage.sh).
+      filters:
+        - type: ExternalAuth
+          externalAuth:
+            protocol: HTTP
+            backendRef:
+              kind: Service
+              name: authelia-authelia
+              namespace: authelia
+              port: 9091
+            http:
+              path: /api/authz/ext-authz/
+              allowedHeaders:
+                - accept
+                - Cookie
+                - X-Forwarded-Proto
+                - X-Forwarded-Host
+                - X-Forwarded-For
+              allowedResponseHeaders:
+                - Remote-User
+                - Remote-Groups
+                - Remote-Name
+                - Remote-Email
       backendRefs:
         # VMAgent Service created by the vm-operator (VMAgent/vmagent);
         # svc :8429 → container :8429, no alias (live svc + pod spec

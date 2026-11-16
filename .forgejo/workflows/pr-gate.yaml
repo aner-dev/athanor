@@ -266,7 +266,9 @@ jobs:
       # Identity plane coverage: the contract table cross-checked against the route
       # filters and the rendered access_control rules (docs/conventions/identity-plane-coverage.md).
       #
-      # SIGNAL on purpose for its first runs, then promoted to GATE. The checker
+      # Promoted to GATE after run 986 printed the expected result inside CI mode
+      # (`PASS 11 | FAIL 1 | baselined 1 | NEW 0 | STALE 0`, exit 0), which is the
+      # proof that the mise toolchain resolves here. The checker
       # consumes yq and jq from the mise toolchain, and a tool that is missing in
       # this image would fail the step for the wrong reason — the repo has already
       # paid for that mistake with a gate that was red at cut time and blocked
@@ -276,8 +278,7 @@ jobs:
       # PROMOTION CONDITION: one green run in CI mode, then drop continue-on-error
       # and rename the step to "(GATE)". Only the PR that satisfies the condition
       # may promote it; never a PR that relaxes the checker to get green.
-      - name: Identity plane coverage (SIGNAL — promote to GATE after one green CI run)
-        continue-on-error: true
+      - name: Identity plane coverage (GATE — fail blocks merge)
         run: |
           export ATHANOR_CI_GATE=1
           echo "::group::test-identity-plane-coverage"

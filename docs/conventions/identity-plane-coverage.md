@@ -76,6 +76,7 @@ One host per row, on purpose: a cell listing several hosts cannot be checked mec
 | headplane.athanor.local | app-login | n/a | no filter | Its own admin login; removal contingent on headscale's user model |
 | prowlarr.athanor.local | app-login | n/a | no filter | ADR-119 §8.4 "bound at route creation"; retrofit pending |
 | lidarr.athanor.local | app-login | n/a | no filter | Same as prowlarr |
+| radarr.athanor.local | app-login | n/a | no filter | Same as prowlarr; route landed on main after the census |
 | qui.athanor.local | app-login | n/a | no filter | Same as prowlarr |
 | slskd.athanor.local | app-login | n/a | no filter | Same as prowlarr |
 | navidrome.athanor.local | app-login | n/a | no filter | Same as prowlarr |

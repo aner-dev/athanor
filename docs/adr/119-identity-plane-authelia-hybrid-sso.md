@@ -56,6 +56,46 @@ The cluster is single-node, secrets flow through ESO + OpenBao (ADR-088), storag
 - **oauth2-proxy + any IdP** — the classic shape, but it puts the redirect/cookie semantics in a third component, and it is not an `ExtAuthz` implementation either.
 - **No SSO; keep per-app logins** — honest, zero new blast radius, and it is the status quo today. Rejected because the arr wave would multiply the per-app tax by ~13 and leave the unauthenticated UIs unauthenticated.
 
+## Amendment 2026-11-16 — enforcement, classification and the second factor
+
+The decision above did not change. What follows records how it became enforceable, and the cases the
+original text left unclassified.
+
+1. **§4 is now executable, not aspirational.** `docs/conventions/identity-plane-coverage.md` holds one
+   row per internal hostname with a **mandatory** `policy` column, and
+   `tests/scripts/test-identity-plane-coverage.sh` cross-checks that table against the route filters
+   and the rendered `access_control` rules. It runs as a **GATE** in `pr-gate.yaml` under the
+   repository's baseline doctrine (zero NEW failures; a stale baseline entry also fails). A route
+   that lands without a contract row or without its filter cannot merge. The first runs found
+   `rustfs`/`vpn.athanor.local` drifted to `one_factor` while the contract calls them machine
+   endpoints, `vmagent` named in §8.3 with no filter, and a route (`radarr`) that arrived on main
+   after the census.
+2. **Attaching a route is four things.** The ACL rule, the `ExternalAuth` filter, a `ReferenceGrant`
+   naming the consumer namespace (Gateway API refuses a cross-namespace `backendRef`), and — only
+   where the namespace restricts egress — an egress lane to the IdP. Every missing piece presents as
+   a gateway `500`; only the route status separates them. Measured twice on 2026-11-16.
+3. **§8.3 is complete.** `vmui`, `vmagent`, `hubble-ui` and `flux` are gated. `longhorn.athanor.local`
+   is hereby classified, which the original text omitted: it manages volumes, snapshots and replicas,
+   so it is `two_factor`, not a read-only surface. It is gated and the step-up is proven.
+4. **Second-factor scope and cost.** Authelia offers TOTP (enrolled, no hardware) and WebAuthn
+   (posture declared: attestation `none`, `user_verification` required, backup eligibility prohibited,
+   passkey-as-first-factor still experimental and off). The scope is deliberately narrow: exactly one
+   surface, the Longhorn console, demands `two_factor`. The operational demand is governed by session
+   lifetime and `remember_me`, not by the number of gated apps — the prompt appears on entry to a
+   `two_factor` rule, not on every app. There is no `rp_id`/`origin` setting: the relying party is
+   derived from the request origin.
+5. **Storage consequence.** Second-factor enrolments live only in Authelia's `db.sqlite3`, which also
+   holds OIDC session state. That database is therefore a backup target: losing it invalidates
+   sessions and forces re-enrolment. No external store exists for TOTP secrets.
+6. **OIDC-native clients need a pod-reachable issuer.** The Gateway is an L7 load balancer that
+   pod-originated traffic cannot reach (upstream hand-off open, no date), so an in-cluster TLS
+   endpoint serves `https://auth.athanor.local` by ClusterIP with the same `Host` and
+   `X-Forwarded-Proto` the Gateway would set. Each `oidc` client consumes it with `hostAliases`, CA
+   trust from trust-manager, and **two** identity lanes (its identity on the issuer, and the bridge's
+   container port on its own egress list — `toPorts` matches post-DNAT). **Retirement condition**: the
+   bridge and its lanes are deleted once pod-to-Gateway works; it is a workaround with an expiry, not
+   architecture.
+
 ## Related ADRs
 
 - ADR-050 (exposure axis) and ADR-026 (gateway placement) — the routes gaining filters sit on `internal-gateway`, not the internet-reachable external one.

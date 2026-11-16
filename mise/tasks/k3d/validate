@@ -83,8 +83,27 @@ if command -v cilium-dbg >/dev/null 2>&1; then
   else
     run cilium-dbg preflight validate-cnp "${CNP_FILES[@]}"
   fi
+elif kubectl -n kube-system get ds/cilium >/dev/null 2>&1; then
+  # The real gate, with no host binary needed: cilium-dbg ships in the agent
+  # image, and `preflight validate-cnp` READS THE POLICIES FROM THE CLUSTER, so
+  # the files must be applied for real first. That is safe here and only here —
+  # this stage already refused to run without the dedicated k3d kubeconfig
+  # (S4(b) guard above), so the target is the ephemeral lane, never prod.
+  # Why this branch exists: the old code fell straight to a server-side dry-run
+  # whenever the host lacked cilium-dbg (no mise pin — T3.4), which proves shape
+  # only. The arr-forward-proxy slices ran the semantic gate by hand twice; this
+  # is the toil it removes.
+  echo "==> validator: in-pod cilium-dbg preflight validate-cnp (host binary absent; policies applied to the lane cluster first)"
+  if [[ "${#CNP_FILES[@]}" -eq 0 ]]; then
+    echo "==> [k3d:validate] no CNP files discovered; nothing to validate"
+  else
+    APPLY_ARGS=()
+    for f in "${CNP_FILES[@]}"; do APPLY_ARGS+=(-f "$f"); done
+    run kubectl apply "${APPLY_ARGS[@]}"
+    run kubectl -n kube-system exec ds/cilium -- cilium-dbg preflight validate-cnp
+  fi
 else
-  echo "==> validator fallback: kubectl apply --dry-run=server (no mise pin exists for cilium-dbg; see T3.4 findings)"
+  echo "==> validator fallback: kubectl apply --dry-run=server (no cilium agent DaemonSet and no host cilium-dbg; shape check only)"
   if [[ "${#CNP_FILES[@]}" -eq 0 ]]; then
     echo "==> [k3d:validate] no CNP files discovered; skipping static validation (live connectivity test still runs)"
   else

@@ -265,7 +265,31 @@ spec:
               - "athanor.fyi"
               - "*.athanor.fyi"
             policy: "bypass"
-          # 3. Everything internal: one factor, i.e. the single verification step.
+          # 3. Privileged surfaces: two factors. S3 (odd/tasks/identity-plane-coverage.md)
+          #    reserves two_factor for what manages privileged state; Longhorn
+          #    manages volumes, snapshots and replicas, i.e. the storage control
+          #    plane, where a hijacked one-factor session can destroy data.
+          #
+          #    It CANNOT inherit rule 4: that rule is one_factor, so inheriting
+          #    silently *downgrades* a two_factor surface (authoring rule 3 of
+          #    docs/conventions/identity-plane-coverage.md). Hence an explicit
+          #    rule, placed before the wildcard because rules are
+          #    first-match-wins — after it, this rule would never be reached.
+          #
+          #    Bootstrap consequence: the first visit to
+          #    https://longhorn.athanor.local is where the operator registers
+          #    TOTP — without a two_factor rule the portal offers no enrolment.
+          #    Recovery is never lost: the IdP itself (auth.athanor.local) stays
+          #    one_factor under rule 4, so enrolment and step-up are reachable
+          #    even while this surface is locked, and the route filter that
+          #    enforces this rule is revertable per route (docs/guides/sso-break-glass.md).
+          #    Blast radius while enforced: if Authelia is unreachable this host
+          #    answers 403 (ADR-119 §6), recovered through the IdP, never
+          #    through another gated app.
+          - domain:
+              - "longhorn.athanor.local"
+            policy: "two_factor"
+          # 4. Everything internal: one factor, i.e. the single verification step.
           #    Per-route scope is the actual control (T3/T4 attach the filter);
           #    this rule is what answers once a filter is attached. Forgejo's
           #    git-over-HTTPS API shares its host with the UI, so it is scoped by

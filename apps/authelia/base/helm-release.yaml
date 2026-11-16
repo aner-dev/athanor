@@ -257,6 +257,13 @@ spec:
               - "bao.athanor.local"
               - "ntfy.athanor.local"
               - "registry.athanor.local"
+              # Machine endpoints the coverage contract already classified as bypass:
+              # rustfs serves S3 to backup clients and longhorn's backupstore, and
+              # vpn.athanor.local is the headscale API. Both authenticate with tokens,
+              # not a session cookie, so a one_factor answer here is drift (found by
+              # tests/scripts/test-identity-plane-coverage.sh).
+              - "rustfs.athanor.local"
+              - "vpn.athanor.local"
             policy: "bypass"
           # 2. The external plane (*.athanor.fyi + apex) is out of scope: public
           #    static sites and the headscale API route (ADR-119 §3, §7). Two

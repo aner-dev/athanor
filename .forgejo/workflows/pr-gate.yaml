@@ -705,3 +705,67 @@ jobs:
           echo "::group::test-gates-image-tools-blindspots"
           time -p mise exec -- bash tests/scripts/test-gates-image-tools-blindspots.sh
           echo "::endgroup::"
+
+  # The TIL index is a hand-maintained list of every note in docs/til. It had
+  # drifted to 141 entries for 147 files because the script enforcing it
+  # existed but was never wired here (2026-11-15). The script is green on the
+  # slice that fixed the index, which is what makes it a GATE rather than a
+  # SIGNAL: no baseline is needed when the check currently passes. Cheap by
+  # design — bash + grep, no mise install, so it cannot become a slow queue
+  # head.
+  til-index:
+    name: TIL index (GATE)
+    runs-on: debian-slim
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: forgejo_admin/athanor/.forgejo/actions/checkout@main # vendored v4.4.0 (11d5960a...)
+        with:
+          persist-credentials: false
+
+      # Flake retry (ci-flake-hardening): runner DNS flaps (~25%/job,
+      # `Could not resolve host`, death in ~1s). Verbatim on purpose
+      # (ci-workflow-standard); do NOT factor into a reusable workflow.
+      - name: Checkout (retry on infra flake)
+        if: failure()
+        uses: forgejo_admin/athanor/.forgejo/actions/checkout@main # vendored v4.4.0 (11d5960a...)
+        with:
+          persist-credentials: false
+
+      - name: Every note indexed, every entry resolves (GATE — fail blocks merge)
+        run: |
+          export ATHANOR_CI_GATE=1
+          echo "::group::check-til-index"
+          time -p bash scripts/check-til-index.sh
+          echo "::endgroup::"
+
+  # Documentation links: a dead relative link or a path reference to a file
+  # that moved is invisible in review and silently teaches a path that no
+  # longer exists. SIGNAL, not GATE, because the corpus carries 201 findings
+  # recorded in scripts/doc-links.baseline — the doctrine is zero NEW failures
+  # against a recorded baseline, and the baseline refuses to rot (a stale entry
+  # fails too). Promotion to GATE when the baseline reaches zero.
+  doc-links:
+    name: Doc links (SIGNAL — never blocks)
+    runs-on: debian-slim
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: forgejo_admin/athanor/.forgejo/actions/checkout@main # vendored v4.4.0 (11d5960a...)
+        with:
+          persist-credentials: false
+
+      # Flake retry (ci-flake-hardening), verbatim, same reason as above.
+      - name: Checkout (retry on infra flake)
+        if: failure()
+        uses: forgejo_admin/athanor/.forgejo/actions/checkout@main # vendored v4.4.0 (11d5960a...)
+        with:
+          persist-credentials: false
+
+      - name: Relative links and in-repo paths resolve (SIGNAL)
+        continue-on-error: true
+        run: |
+          export ATHANOR_CI_GATE=1
+          echo "::group::check-doc-links"
+          time -p bash scripts/check-doc-links.sh
+          echo "::endgroup::"

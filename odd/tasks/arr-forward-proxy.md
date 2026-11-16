@@ -101,3 +101,4 @@ existe (sin manifests ni namespace): no es un bypass disponible.
     de este slice: la mitad comportamental se ejecutó a mano arriba.
   - Teardown: `mise run k3d:down` → cluster borrado, `k3d cluster list` vacío.
     El socket rootful sigue arriba: su stop es del operador (ADR-099).
+- L7 (delivery, 2026-11-16): PR #541 (https://forgejo.athanor.local/forgejo_admin/athanor/pulls/541) con body final que incluye la evidencia de lane; los 11 checks del PR Gate en verde (10 success + L2+L3 render 42s; base integrity 15s; media contract y las 4 señales verdes). Auto-merge NO armado: queda en manos del operador, y el review de sesión fresca es previo al merge.

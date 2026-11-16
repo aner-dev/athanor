@@ -10,6 +10,7 @@ should reference this directory.
 | `haproxy.cfg.template` | HAProxy `mode tcp` config, rendered per host (`${VPS_EDGE_BIND}`, `${VPS_TS_BACKEND_ADDR}`) |
 | `haproxy-edge.service` | systemd unit, non-root + one capability (`CAP_NET_BIND_SERVICE`) |
 | `firewall.nft.template` | nftables default-deny, `443/tcp` public, `22/tcp` from a rendered source set |
+| `check-byte-preservation.sh` | the RED/GREEN proof that the edge preserves the ts2021 handshake (T3) |
 
 Read `docs/guides/haproxy-vps-edge.md` first: it explains *why* this edge exists
 and what it refuses to do. This README is the mechanical half.
@@ -34,6 +35,27 @@ identity.
   peer as `127.0.0.1`. That is intentional (S5) and the price of keeping the
   edge byte-transparent. If per-client attribution is ever needed, terminate
   TLS at headscale and use headscale's own logs, not an L4 header.
+
+## Prove it locally, before buying anything
+
+`check-byte-preservation.sh` is the executable version of the claim above. It
+needs `podman` and `python3` on a workstation and no VPS at all:
+
+```
+bash hosts/vps-edge/check-byte-preservation.sh
+```
+
+It renders the template, runs that exact rendered config in the pinned HAProxy
+image, and drives one `POST /ts2021` handshake through two vehicles:
+
+| Vehicle | Expectation |
+|---|---|
+| The rendered edge (`mode tcp`) | backend receives the request **byte for byte** (sha256 equal), `Upgrade: tailscale-control-protocol` intact, `101` comes back |
+| A stripping middlebox (drops `Upgrade`/`Connection`, like Cloudflare/Envoy) | backend receives **different** bytes and no `Upgrade` header |
+
+The second vehicle is not decoration: if the harness cannot fail, a passing
+first vehicle proves nothing. Last measured run (three consecutive runs, same
+hashes): 233 B preserved through the edge, 175 B after stripping.
 
 ## Render and install
 
@@ -107,7 +129,9 @@ Rendered with the values above, then:
 | Checker actually parses | same command on a config with a missing `default_backend` | `[ALERT] unable to find required default_backend` + `exit 1` |
 | nftables syntax | `unshare -rn nft --check -f edge.nft` | `exit 0` |
 | nftables checker actually parses | same command on an unbalanced rule | `Error: syntax error, unexpected end of file` + `exit 1` |
-| Unit hardening flags present | structural assertion over the unit file | see below |
+| Unit hardening flags present | structural assertion over the unit file | 17 flags present, 0 missing |
+| Unit assertion can fail | same assertion over a unit with three flags removed | 3 `MISSING` + `exit 1` |
+| Byte preservation (T3) | `bash hosts/vps-edge/check-byte-preservation.sh` | `exit 0`, 4 PASS, 0 FAIL — identical sha256 through the edge, different sha256 + no `Upgrade` through the stripping vehicle |
 | `systemd-analyze verify` | — | **not run**: no systemd on the development workstation; run it once on the VPS as the first post-purchase step |
 
 Both validators got a negative control, because "printed nothing" and "found
@@ -127,3 +151,7 @@ nothing" are the same output.
 - No `PrivateUsers=yes` in the unit, on purpose: inside a user namespace the
   process stops holding `CAP_NET_BIND_SERVICE` over the host network namespace and
   `:443` fails with `EACCES`.
+- The admin socket needs its directory to exist before HAProxy starts. On the VPS
+  `RuntimeDirectory=haproxy` creates it owned by the unit's user; the proof script
+  stands in with a writable mount, which is also how that requirement was found
+  (the first run of the proof failed with `cannot bind UNIX socket`).

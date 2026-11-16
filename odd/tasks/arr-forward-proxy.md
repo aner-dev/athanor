@@ -46,7 +46,7 @@ existe (sin manifests ni namespace): no es un bypass disponible.
 - T1 [x] S1-S4 — ODD como commit 1. Route: inline.
 - T2 [x] S1-S2 — Slice gost en `media`: Deployment+Service+CNP (app-template, Nano). Route: inline (molde slskd); commit `8c20de2f`; kustomize build ok (base 2 recursos, production ok); digest `ginuerzh/gost:2.12.0` verificado por regctl.
 - T3 [x] S1-S3 — Lanes lidarr/beets: env `HTTP_PROXY/HTTPS_PROXY` + `NO_PROXY` + egress `toEndpoints` al proxy. Route: inline; commit `07090851`; kustomize build ok en ambas bases + production.
-- T4 [ ] S1 — Gates + PR. Part A (static, done): `scripts/validate-changed.sh forgejo/main` → 12/12 overlays PASS, 73 recursos, 0 invalid; `mise run testing:contract` → INCOMPLETE (2 PASS / 5 SKIP, P3-P7 need a cluster, `CONFORMANCE_CLUSTER=none`). Part B (cluster half, blocked): `preflight validate-cnp` needs the k3d lane, and `k3d:up` fail-fastea en este shell (`/sys/fs/cgroup` read-only → sin delegación cgroup); el desbloqueo es el socket rootful de ADR-099, arranque humano (`rc-service podman-rootful-k3d start`). Pendiente tras eso: preflight, prueba por efecto (lookup 200 vía proxy desde pod), `testing:contract` con `CONFORMANCE_CLUSTER=k3d`, `k3d:down`. Rollback = quitar envs. Route: gate humano.
+- T4 [x] S1 — Gates + PR. Static: `scripts/validate-changed.sh forgejo/main` → 12/12 overlays PASS, 73 recursos, 0 invalid. `mise run testing:contract` → INCOMPLETE en las dos declaraciones (`none` y `k3d`): las mitades comportamentales del contrato no están cableadas (`behavioural halves NOT WIRED`), así que su veredicto no puede ser PASS por más que la lane exista — lo que sí es un gap del slice es lo ya medido abajo. Cluster half (k3d, Cilium 1.20.4 + k3s v1.34.5-k3s1 sobre el socket rootful de ADR-099): `cilium-dbg preflight validate-cnp` → "All CCNPs and CNPs valid!" (gost/lidarr/beets Validation OK); prueba por efecto → HTTP CONNECT `200` en `musicbrainz.org/ws/2` y SOCKS5 `404` de `api.lidarr.audio` (túnel OK, el endpoint pide API key); denegación cruzada `timeout` con egress concedido. CNP de gost sin schema local (documentado; el gate real es el preflight). Rollback = quitar los envs de lidarr/beets (el proxy queda inerte sin clientes). Route: gate humano. Evidencia: L4-L6.
 
 ## Log
 
@@ -71,3 +71,33 @@ existe (sin manifests ni namespace): no es un bypass disponible.
   `stopped`, el socket no existe). `cilium-dbg` tampoco está en PATH del
   host (no hay pin en mise), así que el gate real se corre in-pod:
   `kubectl -n kube-system exec ds/cilium -- cilium-dbg preflight validate-cnp`.
+- L6 (evidence, 2026-11-16): T4 Part B medido en la lane k3d (cluster efímero
+  `feat-arr-forward-proxy`, Cilium 1.20.4 pin-parity + k3s v1.34.5-k3s1, sobre
+  el socket rootful de ADR-099 que arrancó el operador). Objetos del slice
+  aplicados tal cual (`gost`, `lidarr`, `beets` CNP + namespace `media`) más
+  los CCNP que la lane necesita para ser fiel (`ccnp-global-dns-egress`,
+  `ccnp-coredns-server`, `ccnp-global-zero-trust-baseline`):
+  - Gate estático: `kubectl apply --dry-run=server` → created (server dry run)
+    para los tres; `kubectl -n kube-system exec ds/cilium -- cilium-dbg
+    preflight validate-cnp` → `Validation OK!` ×3 y `All CCNPs and CNPs
+    valid!`.
+  - S1 efecto (HTTP CONNECT): pod con label `app.kubernetes.io/name=lidarr` en
+    `media` → `curl -x http://<gostPodIP>:8888 https://musicbrainz.org/ws/2/
+    artist?...` → `code=200`.
+  - S4 SOCKS5: con el egress a `:1080` concedido, `curl --socks5-hostname
+    <gostPodIP>:1080 https://api.lidarr.audio/...` → `code=404` (el túnel
+    forwardea; el endpoint responde 404 sin API key). Sin ese grant, el pod
+    `lidarr` choca con su propio CNP (`:8888` only) → timeout: el scope
+    cliente-side es el declarado.
+  - Denegación cruzada aislada: pod en `default` con un CNP scratch que le
+    concede egress a `gost:8888` → `curl -m 8` → timeout. El egress no es el
+    bloqueo: lo deniega el ingress de `gost` (media-only). Los CNP scratch
+    viven sólo en el cluster efímero, nunca en el repo.
+  - Caveat de lane respetada: todas las pruebas de política fueron al **pod
+    IP**, nunca al Service ClusterIP (`k3d-dns-clusterip-parity`: el veredicto
+    de política sobre ClusterIP no es confiable en k3d).
+  - `CONFORMANCE_CLUSTER=k3d mise run testing:contract` → mismo INCOMPLETE:
+    `behavioural half NOT WIRED in this slice`. Es un límite del contrato, no
+    de este slice: la mitad comportamental se ejecutó a mano arriba.
+  - Teardown: `mise run k3d:down` → cluster borrado, `k3d cluster list` vacío.
+    El socket rootful sigue arriba: su stop es del operador (ADR-099).

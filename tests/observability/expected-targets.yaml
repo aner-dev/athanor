@@ -362,6 +362,14 @@ jobs:
     tier: synthetic
     required: true
     notes: "discovery probe: every Service that opts into the probe lane, cluster-wide"
+  - job: blackbox-auth-vip
+    target: probe/victoriametrics/auth-vip-probe
+    kind: probe
+    namespace: victoriametrics
+    source: infrastructure/controllers/extended/observability/victoriametrics/base/observability/probes/auth-vip-probe.yaml
+    tier: synthetic
+    required: true
+    notes: "feat/authelia: the retirement condition of the identity-plane TLS bridge, measured - static target on the internal Gateway VIP 192.168.100.241 with Host/SNI auth.athanor.local (module auth_vip_tls_host). Red is the expected state today; the positive rule AuthVipHandoffWorking reads the flip"
   - job: blackbox-global-http-2xx
     target: probe/blackbox-exporter/global-internal-http-probe
     kind: probe

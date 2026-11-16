@@ -1,0 +1,6 @@
+# Accepted-red findings for tests/scripts/test-identity-plane-coverage.sh.
+# One entry per line: <check-id><TAB><hostname><TAB><why it is accepted and what closes it>
+#
+# The doctrine is zero NEW failures against a recorded baseline, never absolute green on a known-red
+# base. An entry that no longer fails is STALE and fails the check too, so a fix must delete its line.
+attach	vmagent.athanor.local	ADR-119 §8.3 names it; the filter is not attached yet. Closes with the T4 follow-up: filter + ReferenceGrant check + egress lane, per the four-piece table in the contract.

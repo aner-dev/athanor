@@ -85,6 +85,18 @@ spec:
         - ports:
             - port: "9696"
               protocol: TCP
+    # 2b. gost forward proxy (arr-forward-proxy S1): metadata bypass.
+    #    The toFQDNs rule below is mute (FQDN proxy received=0, cache empty),
+    #    so lookups ride HTTP_PROXY to gost:8888 instead. Same-ns toEndpoints
+    #    matches post-DNAT identity (the robust form per ccnp-dns-address-lanes).
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: "media"
+            app.kubernetes.io/name: "gost"
+      toPorts:
+        - ports:
+            - port: "8888"
+              protocol: TCP
     # 3. Lidarr's own metadata + update plane, evidenced upstream (Lidarr
     #    docs/source): api.lidarr.audio is the SkyHook metadata proxy every
     #    artist/album/release lookup goes through (T1 carries its health

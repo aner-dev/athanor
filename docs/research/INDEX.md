@@ -34,6 +34,7 @@ Upstream: `cilium/cilium#49784` (ours, open), `#35559`/`#30510`/`#32592`
 
 | Doc | About |
 | --- | ------ |
+| `postmortem-2026-11-16-forgejo-oidc-rollout.md` | Tres caídas completas del forge (#430, #442, 2026-11-15) por poner el fetch OIDC en un init con `strategy: Recreate`; por qué la VIP, el HTTP in-cluster y el ClusterIP solo fallaron cada uno en distinto punto; el endpoint TLS in-cluster con ClusterIP pinneada; los cuatro chequeos previos y la receta de revert
 | `postmortem-2026-11-15-datapath-handoff.md` | Dos caídas de DNS cluster-wide y una del ingress causadas por enganchar proxies cuyo hand-off pod→L7 está roto; los tres valores de Cilium que no eran el fix; el lazo DNS→Flux→artefacto viejo; espacio de soluciones S1-S5 |
 | `cilium-issues-index.md` | Sección `Pending (NOT FILED)` actualizada: mecanismo medido (`transparent=null` + TPROXY contando), contrapruebas y los cuatro valores retirados |
 | `cilium-gateway-l7-upstream-issue.draft.md` | Draft parkeado (Cilium no procesa issues de IA); update 2026-11-15 con el mecanismo y la nota de alcance DNS |

@@ -71,7 +71,15 @@ spec:
     priorityClassName: "app-stateful"
     global:
       storageClass: "longhorn-strict-local"
-      hostAliases: []
+      # In-cluster OIDC issuer endpoint (odd/tasks/forgejo-oidc-in-cluster-endpoint.md):
+      # resolves the issuer name to the local TLS terminator, so the server-side OIDC
+      # legs never touch the Gateway VIP. Paired with the ClusterIP pinned in
+      # apps/authelia/base/networking/in-cluster-issuer/service.yaml - changing one
+      # without the other breaks the login, and the comment there says the same.
+      hostAliases:
+        - ip: "10.43.250.10"
+          hostnames:
+            - "auth.athanor.local"
       imageRegistry: ""
       imagePullSecrets: []
 
@@ -467,21 +475,31 @@ spec:
           REQUEST_ID_HEADERS: "X-Request-ID,X-Correlation-ID"
         "log.console":
           COLORIZE: "false"
-      # -- Native OIDC login: WITHDRAWN 2026-11-15, third outage --
-      # Both shapes are measured-broken, and both for the same platform reason:
-      #   * the derived in-cluster discovery is rejected by Authelia (it derives
-      #     the issuer from X-Forwarded-Proto, so a plain-HTTP call from a pod gets
-      #     400 at the discovery endpoint - measured, TIL
-      #     2026-11-13-authelia-discovery-needs-the-issuer.md, corrected in #508);
-      #   * the public issuer goes through the internal Gateway VIP, and pod -> VIP
-      #     traffic is consumed by the gateway hand-off (odd/tasks/pod-gateway-vip.md:
-      #     Envoy listener without IP_TRANSPARENT).
-      # So the init container's server-side fetch cannot succeed either way, and
-      # with `strategy: Recreate` a failing init means the forge is DOWN, not
-      # degraded. This has now happened three times (#430, #442, 2026-11-15) and the
-      # helm release reached UpgradeFailed/Stalled with no automatic rollback.
-      # Re-land condition: a completed login (token endpoint 200) from inside the
-      # pod - never a discovery 200. Until then the forge serves without OIDC.
+      # -- Native OIDC login: re-landed 2026-11-16 over the in-cluster issuer endpoint --
+      # The name `auth.athanor.local` resolves, inside this pod, to the in-cluster
+      # TLS endpoint `authelia-in-cluster-issuer` (10.43.250.10) via `hostAliases`
+      # below, so no server-side leg ever crosses the Gateway VIP. The endpoint
+      # terminates TLS with the internal certificate and forwards to Authelia with
+      # `Host` + `X-Forwarded-Proto: https`, which is what makes the issuer come out
+      # as https://auth.athanor.local.
+      #
+      # Measured before re-landing (odd/tasks/forgejo-oidc-in-cluster-endpoint.md):
+      # discovery 200 WITH the right issuer and the token endpoint answering 401,
+      # both from a pod carrying this namespace's `forgejo` identity. The CA trust
+      # below is the same root that signs the endpoint (fingerprint C4:A1:22:41...).
+      #
+      # Guard: with `strategy: Recreate` a failing init takes the forge DOWN, not
+      # degraded (three times: #430, #442, 2026-11-15). Revert is the block below,
+      # commented, and it has been exercised.
+      oauth:
+        - name: "Authelia"
+          provider: "openidConnect"
+          key: "forgejo"
+          existingSecret: "forgejo-cookie"
+          autoDiscoverUrl: "https://auth.athanor.local/.well-known/openid-configuration"
+
+      # Revert this slice by restoring the comment block above and removing
+      # `hostAliases`; the forge then serves without OIDC as it did from #518.
 
       # -- Logging (greptimedb) --
       ## @param gitea.ssh.logLevel Configure OpenSSH's log level. Only available for root-based Forgejo image.

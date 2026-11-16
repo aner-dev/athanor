@@ -126,10 +126,13 @@ The `two-factor` policy is not free, and the cost must be stated rather than dis
   factor is demanded **on entry to that surface** — not on every UI, and not again for the next app
   the same session opens.
 - **The prompt count is governed by the session, not by the number of protected apps.** The levers
-  are `session.expiration` (1 hour), `session.inactivity` (5 minutes) and, decisively, `remember_me`
-  (`1 month` in `apps/authelia/base/helm-release.yaml`). With `remember_me` accepted, a per-session
-  code becomes roughly a **monthly** prompt. Tuning the session is the honest lever; weakening the
-  factor is not.
+  are `session.expiration` (`7 days`), `session.inactivity` (`12 hours`) and `remember_me`
+  (`1 month`) in `apps/authelia/base/helm-release.yaml`. With `remember_me` accepted, a per-session
+  code becomes roughly a **monthly** prompt, and an elevated session lasts the whole window — so the
+  seven days are also seven days of elevated Longhorn. Tuning the session is the honest lever;
+  weakening the factor is not. The window was 5 minutes / 1 hour until 2026-11-16, which is shorter
+  than reading one log: it produced "twenty logins a day" while the mechanism was correct
+  (ADR-119 Amendment §7).
 - **Cost accepted:** typing six digits when managing volumes, snapshots and replicas. That is a
   control plane touched a handful of times a month — a monthly prompt there is not friction, it is
   the price of the surface.

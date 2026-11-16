@@ -54,6 +54,13 @@ spec:
     - group: gateway.networking.k8s.io
       kind: HTTPRoute
       namespace: flux-system
+    # Longhorn console (T4): privileged surface, gated with two_factor. Named
+    # explicitly, same rule as every other consumer — no wildcards in `from`.
+    # Without this entry the route's ExternalAuth backendRef is refused with
+    # RefNotPermitted and the gateway answers 500 instead of redirecting.
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      namespace: longhorn-system
   to:
     - group: ""
       kind: Service

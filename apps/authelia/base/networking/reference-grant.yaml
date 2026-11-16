@@ -61,6 +61,19 @@ spec:
     - group: gateway.networking.k8s.io
       kind: HTTPRoute
       namespace: longhorn-system
+    # T5: browser-only app UIs gated at the edge. `media` covers the *arr/qui
+    # family routes; `headplane` covers the headscale console. Named
+    # explicitly, no wildcards — a consumer that gains a filter adds its line.
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      namespace: media
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      namespace: headplane
+    # DNS admin UI (T5): the blocky route lives in its own namespace.
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      namespace: blocky
   to:
     - group: ""
       kind: Service

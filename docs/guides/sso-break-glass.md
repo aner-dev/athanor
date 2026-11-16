@@ -17,6 +17,7 @@ route-scoped, in git, and reversible the same way.
 | One UI `403`s, others fine | that route's filter or its ReferenceGrant/CNP lane | §3 |
 | Login page loads, credentials rejected | users file (ESO/OpenBao) stale or hash rotated | §2 |
 | `auth.athanor.local` 404s / no route | route detached (namespace label, Gateway selector) | §3 |
+| **One app answers `401 Credentials are incorrect or have expired` on `/`, while the same URL returns `200` to `curl`** | **orphaned session cookie in the browser** — the principal it names was deleted or renamed | §4 |
 
 Fast check:
 
@@ -74,6 +75,31 @@ or a password into this repository.
 - **Host on the bypass list** (`bao`, `ntfy`, `registry`, the external plane):
   the request should pass unauthenticated by design
   (`docs/conventions/ui-authentication.md` §Never protect these).
+
+## 4. One app rejects the browser but answers `200` to curl
+
+Measured 2026-11-16: Forgejo answered `401 Credentials are incorrect or have expired` on `/` to the
+operator's browser while the same URL returned `200` to a clean client, and a private window logged
+in normally.
+
+That signature is an **orphaned session**, not a broken route: the browser is presenting a cookie for
+a principal that no longer exists (a deleted or renamed account), and the app's web-auth path answers
+401 because a credential was presented and it resolves to nobody.
+
+```bash
+curl -sk -o /dev/null -w '%{http_code}\n' https://<app>.athanor.local/    # 200 ⇒ the app is fine
+```
+
+The fix is a client-side purge, and it is operational — the cookie is persistent by design, because
+that persistence is what single sign-on is:
+
+```bash
+# close the browser first
+~/sysadmin/scripts/sso-session-purge.sh athanor.local
+```
+
+**Whenever an identity-plane account is deleted or renamed, plan the purge with it.** The same class
+applies to `db.sqlite3` restores: sessions that name vanished principals are cookies nobody cleans.
 
 ## Out-of-band access that does not involve the gateway
 

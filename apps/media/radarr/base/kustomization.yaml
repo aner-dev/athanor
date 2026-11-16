@@ -13,18 +13,7 @@ namespace: media
 resources:
   - helm-release.yaml
   - networking
-  # security/ is absent on purpose in this slice (S6): there is no
-  # ExternalSecret yet, so there is no secret surface to declare. The API key
-  # arrives in a separate change together with its contract record; a
-  # `secretKeyRef` to an unsynced Secret parks the pod in
-  # CreateContainerConfigError (see helm-release.yaml, DELIBERATE ABSENCE).
-  # storage/ is intentionally NOT listed here: it holds Longhorn RecurringJobs
-  # that must keep their source namespace `longhorn-system`. It is wired
-  # pin-free from production/kustomization.yaml instead (pin-escape rule).
-
-labels:
-  - includeSelectors: false
-    pairs:
-      app.kubernetes.io/name: "radarr"
-      app.kubernetes.io/part-of: "media-stack"
-      app.kubernetes.io/managed-by: "flux"
+  - security
+  # security/ carries the ExternalSecret for the contract-generated API key
+  # (`k8s/media/radarr`). The record and this manifest are ONE change: the
+  # payload gate checks both directions, so either half alone fails.

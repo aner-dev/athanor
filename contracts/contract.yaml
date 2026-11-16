@@ -504,6 +504,23 @@ spec:
         - "HelmRelease qui (QUI__SESSION_SECRET)"
       notes: "Namespace migration (L0.5, verdict B): qui moved qbittorrent -> media with qBit. Old record never held a value (adopt refused: nothing to adopt), so converge generates once (>=32 chars), then static. NEVER rotate (rotationClass none on purpose)."
 
+    # --- radarr ----------------------------------------------------------
+    - namespace: media
+      path: k8s/media/radarr
+      responsibility: secrets
+      target:
+        secretName: radarr-secrets
+        keys:
+          api_key: API_KEY
+      properties:
+        - name: api_key
+          generator: random:hex32
+          rotationClass: generated
+          rotationOwner: converge
+      consumers:
+        - apps/media/radarr/base/helm-release.yaml
+      notes: "Radarr API key, generated at converge. Consumed as RADARR__AUTH__APIKEY (Servarr <APP>__SECTION__KEY) and, from the same record, by Prowlarr when it is configured to push the indexer sync into Radarr — one key so the manager and the indexer hub can never disagree. Never adopted from /config/config.xml: that read is MATERIAL and would create a split-brain key. 32 hex characters matches the ApiKey shape the app itself mints. Ordering: this record and the ExternalSecret land in ONE change, because the contract gate is bidirectional (a record without a manifest is missing-manifest, a manifest without a record is unknown-manifest) and a secretKeyRef to an unsynced Secret parks the pod in CreateContainerConfigError."
+
     # --- rustfs -----------------------------------------------------------
     - namespace: rustfs
       path: k8s/rustfs/rustfs

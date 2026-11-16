@@ -1,0 +1,30 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+# Radarr lives in the `media` family namespace (L0.5 / ADR-114): its library
+# root is a plain subdir of the producer-owned `qbittorrent-data` claim, and a
+# PVC cannot mount cross-namespace.
+#
+# No namespace.yaml here on purpose: the `media` Namespace object is owned by
+# apps/media/base/namespace.yaml (one Namespace per family, ADR-117). This
+# kustomization only pins the namespace of its own namespaced resources.
+namespace: media
+
+resources:
+  - helm-release.yaml
+  - networking
+  # security/ is absent on purpose in this slice (S6): there is no
+  # ExternalSecret yet, so there is no secret surface to declare. The API key
+  # arrives in a separate change together with its contract record; a
+  # `secretKeyRef` to an unsynced Secret parks the pod in
+  # CreateContainerConfigError (see helm-release.yaml, DELIBERATE ABSENCE).
+  # storage/ is intentionally NOT listed here: it holds Longhorn RecurringJobs
+  # that must keep their source namespace `longhorn-system`. It is wired
+  # pin-free from production/kustomization.yaml instead (pin-escape rule).
+
+labels:
+  - includeSelectors: false
+    pairs:
+      app.kubernetes.io/name: "radarr"
+      app.kubernetes.io/part-of: "media-stack"
+      app.kubernetes.io/managed-by: "flux"

@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: dashboard
+  labels:
+    athanor.io/network-zone: "apps"
+    athanor.io/metrics-scrape: "true"
+    athanor.io/gateway: internal
+    pod-security.kubernetes.io/enforce: "restricted"
+    pod-security.kubernetes.io/enforce-version: "latest"
+    pod-security.kubernetes.io/warn: "restricted"
+    pod-security.kubernetes.io/warn-version: "latest"
+  annotations:
+    athanor.io/owner: "aner"
+    athanor.io/docs-reference: "docs/research/homelab-dashboard.md Fase 1 Homepage"

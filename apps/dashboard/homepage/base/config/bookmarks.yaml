@@ -1,0 +1,7 @@
+- Homelab:
+    - Flux:
+        - icon: flux.png
+          href: https://forgejo.athanor.local
+    - Authelia:
+        - icon: authelia.png
+          href: https://authelia.athanor.local

@@ -1,0 +1,5 @@
+mode: cluster
+namespaces:
+  - media
+  - dashboard
+  - longhorn-system

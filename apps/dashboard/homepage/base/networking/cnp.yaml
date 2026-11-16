@@ -1,0 +1,24 @@
+apiVersion: "cilium.io/v2"
+kind: CiliumNetworkPolicy
+metadata:
+  name: homepage-cnp
+  namespace: dashboard
+spec:
+  description: "Homepage Fase 1: ingress 3000 desde internal gateway y familia dashboard. Egress ausente a propósito — solo DNS baseline cluster-wide. Widgets con API keys y lanes a media/longhorn/kube-apiserver llegan en follow-up."
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: "homepage"
+  ingress:
+    - fromEntities:
+        - ingress
+      toPorts:
+        - ports:
+            - port: "3000"
+              protocol: TCP
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: "dashboard"
+      toPorts:
+        - ports:
+            - port: "3000"
+              protocol: TCP

@@ -46,10 +46,28 @@ existe (sin manifests ni namespace): no es un bypass disponible.
 - T1 [x] S1-S4 — ODD como commit 1. Route: inline.
 - T2 [x] S1-S2 — Slice gost en `media`: Deployment+Service+CNP (app-template, Nano). Route: inline (molde slskd); commit `8c20de2f`; kustomize build ok (base 2 recursos, production ok); digest `ginuerzh/gost:2.12.0` verificado por regctl.
 - T3 [x] S1-S3 — Lanes lidarr/beets: env `HTTP_PROXY/HTTPS_PROXY` + `NO_PROXY` + egress `toEndpoints` al proxy. Route: inline; commit `07090851`; kustomize build ok en ambas bases + production.
-- T4 [ ] S1 — Gates + PR: kubeconform (CNP sin schema local — documentado, gate real es `preflight validate-cnp` en lane con cilium-dbg), `preflight validate-cnp` pendiente (sin `cilium-dbg` en este shell), prueba por efecto pendiente en vivo (lookup 200 desde el pod), rollback = quitar envs. Route: gate humano.
+- T4 [ ] S1 — Gates + PR. Part A (static, done): `scripts/validate-changed.sh forgejo/main` → 12/12 overlays PASS, 73 recursos, 0 invalid; `mise run testing:contract` → INCOMPLETE (2 PASS / 5 SKIP, P3-P7 need a cluster, `CONFORMANCE_CLUSTER=none`). Part B (cluster half, blocked): `preflight validate-cnp` needs the k3d lane, and `k3d:up` fail-fastea en este shell (`/sys/fs/cgroup` read-only → sin delegación cgroup); el desbloqueo es el socket rootful de ADR-099, arranque humano (`rc-service podman-rootful-k3d start`). Pendiente tras eso: preflight, prueba por efecto (lookup 200 vía proxy desde pod), `testing:contract` con `CONFORMANCE_CLUSTER=k3d`, `k3d:down`. Rollback = quitar envs. Route: gate humano.
 
 ## Log
 
 - L1 (user, verbatim, 2026-11-16): "entonces, como proseguimos con esto de gost?"
 - L2 (user, verbatim, 2026-11-16): "si, autorizado todo"
 - L3 (decision, 2026-11-16): rama `feat/arr-forward-proxy` sobre `forgejo/main`, ODD como commit 1; motor gost por intent long-term Tor/VPN (SOCKS5 quasi-requisito), decoupled de zeroclaw confirmado por esa lane.
+
+- L4 (evidence, 2026-11-16): T4 Part A medido. `scripts/validate-changed.sh
+  forgejo/main` → "Scoped L2+L3 PASS", 12/12 overlays, 73 recursos válidos,
+  0 invalid, 0 build-skip. `mise run testing:contract` → verdict INCOMPLETE
+  (PASS 2 / SKIP 5 / FAIL 0): P3-P7 requieren cluster y el probe declarado es
+  `CONFORMANCE_CLUSTER=none`; la mitad estática de P4 (cnp-connectivity) ya
+  pasa. Fail-closed por diseño: ningún veredicto pre-PR es PASS sin la mitad
+  de cluster.
+- L5 (blocker, 2026-11-16): la mitad de cluster no es alcanzable desde este
+  shell. `mise run k3d:up` corta en Stage 1/6: `/sys/fs/cgroup` es
+  read-only (uid 1000, cgroup `/4`, sin delegación), y el probe estático de
+  `k3d:up` solo es válido para daemon rootless — está bien que falle. La vía
+  del repo es el socket rootful persistente de ADR-099
+  (`/run/podman-rootful/podman.sock`, único step humano:
+  `rc-service podman-rootful-k3d start`; hoy el servicio existe y está
+  `stopped`, el socket no existe). `cilium-dbg` tampoco está en PATH del
+  host (no hay pin en mise), así que el gate real se corre in-pod:
+  `kubectl -n kube-system exec ds/cilium -- cilium-dbg preflight validate-cnp`.

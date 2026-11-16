@@ -60,7 +60,6 @@ docs/conventions/gateway-tcp-workaround.md	dead-path-reference	base/networking/k
 docs/conventions/gateway-tcp-workaround.md	dead-path-reference	.opencode/skills/cilium-gateway-workaround/SKILL.md
 docs/conventions/gateway-tcp-workaround.md	dead-path-reference	references/gateway-tcp-bypass.md
 docs/conventions/github-cli-standard.md	dead-path-reference	.agents/skills/gh-ops/SKILL.md
-docs/conventions/identity-plane-coverage.md	dead-path-reference	tests/scripts/test-identity-plane-coverage.sh
 docs/conventions/kustomize-overlays.md	dead-path-reference	base/kustomization.yaml
 docs/conventions/ntfy-pipeline-decisions.md	dead-path-reference	infrastructure/.../observability/rules/llm-usage-rules.yaml
 docs/conventions/ntfy-pipeline-decisions.md	dead-path-reference	odd/tasks/jev-shadow-router.md

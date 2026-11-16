@@ -58,6 +58,13 @@ spec:
                   httpGet:
                     path: /
                     port: 3000
+                    # Homepage rejects requests whose Host is not in
+                    # HOMEPAGE_ALLOWED_HOSTS (400 "Host validation failed"),
+                    # and the probe reaches the pod by IP, so the header must
+                    # carry the public host explicitly.
+                    httpHeaders:
+                      - name: Host
+                        value: homepage.athanor.local
                   initialDelaySeconds: 15
                   periodSeconds: 30
                   timeoutSeconds: 5
@@ -69,6 +76,9 @@ spec:
                   httpGet:
                     path: /
                     port: 3000
+                    httpHeaders:
+                      - name: Host
+                        value: homepage.athanor.local
                   initialDelaySeconds: 5
                   periodSeconds: 10
                   timeoutSeconds: 5

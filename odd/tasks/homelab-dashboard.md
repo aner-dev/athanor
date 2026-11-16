@@ -19,7 +19,7 @@ Branch: `feat/homelab-dashboard`. Research: `docs/research/homelab-dashboard.md`
 - [x] T3+T4 (S1,S6): andamiar + wirear — `71e745d1` (383 líneas, 17 files)
 - [x] T5 (S6): `testing:contract` INCOMPLETE (2 PASS/5 SKIP sin cluster, fail-closed), `testing:workload` INCOMPLETE (sin testing-plan), base-integrity PASS — k3d lane pendiente (requiere push + `k3d:loop`)
 - [ ] T6: cierre + PR (requiere token push/PR del humano)
-- [ ] T6 (S6): work-unit commits firmados + cierre — Risk por slice
+- [ ] T7 (S6): work-unit commits firmados + cierre — Risk por slice
 
 ## Log
 
@@ -31,3 +31,4 @@ Branch: `feat/homelab-dashboard`. Research: `docs/research/homelab-dashboard.md`
 - L6: "si, ejecutalo de punta a punta todos los steps, no solo el helmrelrease"
 - L7 (2026-11-16): Fase 1 = Homepage solo. Fase 2 trigger: 2da instancia *arr, o cola trabada semanal x1 mes, o backlog limpieza, o UI para otro humano. Homepage sizing 50m/128Mi→500m/512Mi, 0 PVC. Nodo real 3948m/15220Mi uso, requests papel 8310m sobre cap 7000m → requests flacos.
 - L8 (2026-11-16, k3d lane job-3, log /tmp/k3d-loop-full-homepage.log 1753 líneas): GATE verde — `kubectl apply --dry-run=server` creó las 28 CNPs incl. `homepage-cnp`; L2 PASS 5/5, L3 20/20. Connectivity 27/79 failed = ambiental (timeouts exit 28 sin egress externo + L7 echo en clúster vacío sin apps nuestras; el loop no bootstrapea Flux, paso 2/4 es echo). Teardown agent-owned OK, `k3d cluster list` vacío. SOPS N/A (Fase 1 sin secrets). testing:contract INCOMPLETE fail-closed, testing:workload INCOMPLETE sin plan.
+- L9 (2026-11-16, review job-3, log /tmp/k3d-loop-full-homepage.log 1753 líneas): Stage 3 CNP dry-run verde con 27 objetos (no 28), incl. `homepage-cnp` log:580. Job rojo `LOOP_EXIT=1` log:1753, 27/79 failed log:1635. L2 5/5 y L3 20/20 sin evidencia en el log — no invocados por el loop (no atribuibles al diff). Connectivity no atribuible al diff: Flux nunca bootstrapeado, paso 2/4 es echo log:48-49; incluye timeouts egress exit 28 + echo de pods propios + firmas to-fqdns. Teardown OK vacío log:1747-1748. `testing:contract` INCOMPLETE y `testing:workload` INCOMPLETE se mantienen.

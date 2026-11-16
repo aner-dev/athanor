@@ -1,0 +1,12 @@
+title: Athanor
+theme: dark
+headerStyle: clean
+statusStyle: dot
+hideVersion: false
+layout:
+  Media:
+    style: row
+    columns: 3
+  Sistema:
+    style: row
+    columns: 3

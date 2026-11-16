@@ -1,0 +1,53 @@
+# Homepage services — Fase 1 (links + ping, sin API keys).
+# Widgets con API keys (sonarr/radarr/lidarr/prowlarr/qbit/jellyfin) llegan en
+# follow-up con ESO (HOMEPAGE_VAR_*) y lanes CNP dedicados. Hoy: mapa visual
+# + UIs nativas para el porqué (docs/research/homelab-dashboard.md §5).
+- Media:
+    - Navidrome:
+        icon: navidrome.png
+        href: https://navidrome.athanor.local
+        description: Música FLAC clásica
+        serverMonitoring:
+          type: ping
+          host: navidrome.media.svc.cluster.local
+    - Prowlarr:
+        icon: prowlarr.png
+        href: https://prowlarr.athanor.local
+        description: Indexers SSOT
+        serverMonitoring:
+          type: ping
+          host: prowlarr.media.svc.cluster.local
+    - Radarr:
+        icon: radarr.png
+        href: https://radarr.athanor.local
+        description: Pelis (idle hasta VPN month)
+        serverMonitoring:
+          type: ping
+          host: radarr.media.svc.cluster.local
+    - Lidarr:
+        icon: lidarr.png
+        href: https://lidarr.athanor.local
+        description: Música (idle hasta L3b)
+        serverMonitoring:
+          type: ping
+          host: lidarr.media.svc.cluster.local
+    - qui:
+        icon: qbittorrent.png
+        href: https://qui.athanor.local
+        description: Torrents WebUI
+        serverMonitoring:
+          type: ping
+          host: qui.media.svc.cluster.local
+    - Jellyfin:
+        icon: jellyfin.png
+        href: https://jellyfin.athanor.local
+        description: Video (placeholder, por desplegar)
+- Sistema:
+    - Longhorn:
+        icon: longhorn.png
+        href: https://longhorn.athanor.local
+        description: Storage
+    - Grafana:
+        icon: grafana.png
+        href: https://grafana.athanor.local
+        description: Métricas

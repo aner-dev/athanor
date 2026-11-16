@@ -30,6 +30,7 @@ resources:
   # bindings land in T3/T4; adopting the deployment now is what makes that
   # wiring measurable on a live process.
   - ./authelia/production/
+  - ./dashboard/production/ # feat/homelab-dashboard Fase 1: Homepage panel único (internal, Authelia forward-auth)
 
   # --- NOT ADOPTED (uncomment when ready) ---
   # Passthroughs (uncommenting deploys base content):

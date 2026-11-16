@@ -61,6 +61,10 @@ spec:
     - group: gateway.networking.k8s.io
       kind: HTTPRoute
       namespace: longhorn-system
+    # Homepage Fase 1 (feat/homelab-dashboard): forward-auth, sin login propio.
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      namespace: dashboard
   to:
     - group: ""
       kind: Service

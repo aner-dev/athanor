@@ -56,6 +56,22 @@ spec:
         - ports:
             - port: "8080"
               protocol: TCP
+    # 3. radarr -> qBit Web API (S11, additive): the movies library manager
+    #    sends the grab DIRECT, exactly like lidarr — Prowlarr never proxies a
+    #    download (S2). Peer pinned to the app label, not the family, because
+    #    only the direct clients talk to the client. Reciprocal egress half:
+    #    apps/media/radarr/base/networking/cnp.yaml. Both ends must allow —
+    #    Cilium admits a connection only when both do. Additive on purpose:
+    #    qBittorrent's behaviour is frozen pre-VPN (replicas 0, no values
+    #    change); this is a policy block, not a change to the workload.
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: "media"
+            app.kubernetes.io/name: "radarr"
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
   egress:
     # DNS inherited via CCNP ccnp-global-dns-egress — never duplicated here
     # (design-cilium-policy hard rule; ADR-081 corollary 5).

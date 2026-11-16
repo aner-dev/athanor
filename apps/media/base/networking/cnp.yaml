@@ -179,3 +179,18 @@ spec:
         - ports:
             - port: "8686"
               protocol: TCP
+    # 4. radarr (S11, additive): same push, same level — Prowlarr PUSHES the
+    #    indexer sync into the library manager over its API (`Add and Remove
+    #    Only`, S2). Cluster-internal peer on the API port; the tracker FQDNs
+    #    above stay Prowlarr's alone, because Radarr searches the Torznab
+    #    proxies Prowlarr hands it and never talks to a tracker directly.
+    #    Reciprocal ingress half: apps/media/radarr/base/networking/cnp.yaml.
+    #    Both ends must allow — Cilium admits a connection only when both do.
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: "media"
+            app.kubernetes.io/name: "radarr"
+      toPorts:
+        - ports:
+            - port: "7878"
+              protocol: TCP

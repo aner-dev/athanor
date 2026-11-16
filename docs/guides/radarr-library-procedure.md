@@ -345,10 +345,9 @@ heaviest last means a chain problem never hides behind a rare-seed problem.
 6. **`PLAY` carries a score only in the SQP-4 profile** (`trash_scores` has
    `sqp-4-ma-hybrid: 1040` and no `default`); for HD Bluray + WEB its table row is
    literally `0`, and that is what the spec encodes.
-7. **The five film titles are not chosen here** (§7). The criteria are; picking
-   titles is the operator's decision and depends on what the indexers actually
-   carry on the VPN day.
-8. **The apply script's live API shape is verified against Radarr v3 only by its
-   own schema**, not by a live instance: it reads quality ids, groups and the
+7. **The five film titles are chosen in §7.1** (operator decision 2026-11-15). The criteria in §7 stay as the reusable rule; picking titles for future runs is still the operator's decision and depends on what the indexers actually carry on the VPN day.
+8. **The apply script reads quality ids, groups and the
    language object from `GET /api/v3/qualityprofile/schema` instead of hardcoding
    them, so an API rename surfaces as a named error rather than as a wrong id.
+   Live shape proven in T2a (2026-11-15) against the real API: 36 Custom Formats,
+   profile HD Bluray + WEB, root folder present.

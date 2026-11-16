@@ -324,11 +324,31 @@ api_expect GET /api/v3/customformat "${tmp}/cf-before.json"
 jq -e 'type == "array"' "${tmp}/cf-before.json" >/dev/null || die "/api/v3/customformat did not return an array"
 jq -r '.[] | [.name, (.id | tostring)] | @tsv' "${tmp}/cf-before.json" >"${tmp}/cf-ids-before.tsv"
 
+# Radarr's v3 API takes `specifications[].fields` as an ARRAY of {name, value};
+# TRaSH exports it as an OBJECT ({value: 95}). The UI's own importer performs
+# that translation, which is why the vendored files cannot be POSTed verbatim —
+# sending them as-is earns HTTP 400 `$.specifications[0].fields` ("could not be
+# converted to List<Field>"), measured against radarr 7.0.3 on 2026-11-15.
+readonly cf_norm_jq='
+def fields_arr:
+  (.fields // {})
+  | if type == "array" then (map({name: .name, value: .value}) | sort_by(.name))
+    else (to_entries | map({name: .key, value: .value}) | sort_by(.name))
+    end;
+{name: .name,
+ includeCustomFormatWhenRenaming: (.includeCustomFormatWhenRenaming // false),
+ specifications: [(.specifications // [])[]
+   | {name: .name, implementation: .implementation,
+      negate: (.negate // false), required: (.required // false),
+      fields: ([fields_arr] | .[0])}]}
+'
 created=0 updated=0 unchanged=0
 while IFS=$'\t' read -r i name slug _score _tid; do
   existing_id="$(awk -F'\t' -v n="${name}" '$1 == n { print $2; exit }' "${tmp}/cf-ids-before.tsv")"
   if [ -z "${existing_id}" ]; then
-    api_expect POST /api/v3/customformat "${tmp}/cf-post.json" "${tmp}/cf-${i}.json"
+    jq "${cf_norm_jq}" "${tmp}/cf-${i}.json" >"${tmp}/cf-${i}.payload.json" ||
+      die "cannot project ${name} into the API shape"
+    api_expect POST /api/v3/customformat "${tmp}/cf-post.json" "${tmp}/cf-${i}.payload.json"
     created=$((created + 1))
     echo "  create   Custom Format ${name}"
     continue
@@ -336,16 +356,14 @@ while IFS=$'\t' read -r i name slug _score _tid; do
   # Compare the projection Radarr owns: name, rename flag, specifications.
   # A stored CF that already matches is not rewritten — that is the idempotency.
   jq -c --arg n "${name}" '.[] | select(.name == $n)' "${tmp}/cf-before.json" >"${tmp}/cf-current.json"
-  proj='{name: .name, includeCustomFormatWhenRenaming: (.includeCustomFormatWhenRenaming // false),
-         specifications: [(.specifications // [])[] | {name: .name, implementation: .implementation,
-           negate: (.negate // false), required: (.required // false), value: (.fields.value // null)}]}'
-  jq -S "${proj}" "${tmp}/cf-current.json" >"${tmp}/cf-current.norm.json"
-  jq -S "${proj}" "${tmp}/cf-${i}.json" >"${tmp}/cf-desired.norm.json"
+  jq -S "${cf_norm_jq}" "${tmp}/cf-current.json" >"${tmp}/cf-current.norm.json"
+  jq -S "${cf_norm_jq}" "${tmp}/cf-${i}.json" >"${tmp}/cf-desired.norm.json"
+  jq "${cf_norm_jq}" "${tmp}/cf-${i}.json" >"${tmp}/cf-${i}.payload.json"
   if cmp -s "${tmp}/cf-current.norm.json" "${tmp}/cf-desired.norm.json"; then
     unchanged=$((unchanged + 1))
     continue
   fi
-  jq --argjson id "${existing_id}" '. + {id: $id}' "${tmp}/cf-${i}.json" >"${tmp}/cf-put.json"
+  jq --argjson id "${existing_id}" '. + {id: $id}' "${tmp}/cf-${i}.payload.json" >"${tmp}/cf-put.json"
   api_expect PUT "/api/v3/customformat/${existing_id}" "${tmp}/cf-put-resp.json" "${tmp}/cf-put.json"
   updated=$((updated + 1))
   echo "  update   Custom Format ${name} (id ${existing_id})"
@@ -447,6 +465,28 @@ else
     jq --argjson id "${profile_id}" '. + {id: $id}' "${tmp}/profile-payload.json" >"${tmp}/profile-put.json"
     api_expect PUT "/api/v3/qualityprofile/${profile_id}" "${tmp}/profile-put-resp.json" "${tmp}/profile-put.json"
     echo "  update   quality profile ${profile_name} (id ${profile_id})"
+  fi
+fi
+
+# Root folder: Radarr does not discover them. The init container creates
+# /data/media/movies on the claim; unless the library manager is told it is a
+# root folder, "add movie" has nowhere to import to and Manual Import offers
+# nothing. Declared in the spec so this stays reproducible from code.
+root_folder="$(jq -r '.rootFolder // ""' "${tmp}/spec.json")"
+if [ -n "${root_folder}" ]; then
+  api_expect GET /api/v3/rootfolder "${tmp}/rootfolders.json"
+  jq -e 'type == "array"' "${tmp}/rootfolders.json" >/dev/null ||
+    die "/api/v3/rootfolder did not return an array"
+  if jq -e --arg p "${root_folder}" 'any(.[]; .path == $p)' "${tmp}/rootfolders.json" >/dev/null; then
+    echo "  unchanged root folder ${root_folder}"
+  else
+    jq -nc --arg p "${root_folder}" '{path: $p}' >"${tmp}/rootfolder-post.json"
+    if [ "${dry_run}" -eq 1 ]; then
+      echo "  plan     create root folder ${root_folder}"
+    else
+      api_expect POST /api/v3/rootfolder "${tmp}/rootfolder-post-resp.json" "${tmp}/rootfolder-post.json"
+      echo "  create   root folder ${root_folder}"
+    fi
   fi
 fi
 

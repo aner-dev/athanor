@@ -103,7 +103,7 @@ Decide class + backup lane together. Never emit storage without backup verdict.
   - Q2a Ownership (producer vs consumer)? Consumer-only data gets NO PVC and NO backup in this scope; reference the owner's claim.
   - Q2b Reconstructible? Re-downloadable (pipelines, queues, cache): snapshots only, never S3. Canonical/irreplaceable: RustFS lane required.
   - Q2c Shared mount? One layer writes, another reads RO: `longhorn-rwx-shared` or existingClaim with explicit `accessModes` + `readOnly` mount; never an owned RW PVC over producer data.
-  - Q2e Single-volume constraint (hardlinks/atomic moves)? Sharing pipelines MUST share ONE volume/filesystem (`subPath` per role: high-churn `incomplete/` no backup, staging `complete/` snapshots only, library Retain).
+  - Q2e Single-volume constraint (hardlinks/atomic moves)? Sharing pipelines MUST share ONE volume/filesystem — but **`subPath` only for READERS**: the writing importer (download client, library manager) mounts the whole volume, because `subPath` is a separate filesystem view and `link(2)` across it returns `EXDEV`, turning a hardlink import into a 2x copy and orphaning the seed. Subpaths are for RO consumers (a player mounting `media/music`) and for backup scoping (high-churn `incomplete/` no backup, staging `complete/` snapshots only, library Retain).
   - Q2d Class + size: single-node canonical sqlite → `longhorn-strict-local`; owned irreplaceable media → `longhorn-media-retain`; reproducible media/queues → `longhorn-media-xfs`. Size from chart defaults plus growth headroom, recorded.
   - Vehicle: CNPG → Barman `ScheduledBackup`; owned canonical file → RustFS lane + Longhorn snapshots; re-downloadable → snapshots only, never S3.
   - NEVER `local-path-delete` for primary data; NEVER bare names.

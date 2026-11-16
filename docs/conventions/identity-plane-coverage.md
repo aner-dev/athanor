@@ -78,6 +78,7 @@ One host per row, on purpose: a cell listing several hosts cannot be checked mec
 | lidarr.athanor.local | edge | one-factor | filter added (verify 302 post-merge) | Browser-only WebUI, same shape as prowlarr (T5) |
 | radarr.athanor.local | edge | one-factor | filter added (verify 302 post-merge) | Browser-only WebUI, same shape as prowlarr; route landed on main after the census (T5) |
 | qui.athanor.local | edge | one-factor | filter added (verify 302 post-merge) | Browser-only qBittorrent UI; the filter also covers its SSE stream (T5) |
+| homepage.athanor.local | edge | one-factor | filter added (verify 302 post-merge) | Browser-only Homepage panel; edge filter supersedes no login (Fase 1) |
 | slskd.athanor.local | app-login | n/a | no filter | Excluded by decision (T5): served by a native client that authenticates with its own credentials, not a browser session |
 | navidrome.athanor.local | app-login | n/a | no filter | Excluded by decision (T5): serves Subsonic API clients that authenticate with their own per-client credentials, not a browser session |
 | linkding.athanor.local | app-login | n/a | no filter | Excluded by decision (T5): a browser extension authenticates with its own API token, not a session cookie |

@@ -32,6 +32,8 @@ when a route lands without it. Owner lane: `feat/authelia`. Base: `forgejo/main`
   mi user es forgejo_admin! ... deberia estar able para entrar en cualquiera de los 3 users".
 - **S10** — The second-factor rationale is a committed guide, and the scratch draft is removed:
   "crea el .md y wipeá el borrador /tmp".
+- **S11** — Grafana's OIDC login resolves through the in-cluster TLS bridge, so its token and userinfo
+  legs reach the issuer with the right scheme: "ejecutá grafana en paralelo con sub-agente".
 
 ## Tasks
 
@@ -47,6 +49,7 @@ when a route lands without it. Owner lane: `feat/authelia`. Base: `forgejo/main`
 | T8 | S8 | enable `totp` in the Authelia HelmRelease (no policy change) | — |
 | T9 | S9 | Forgejo `[oauth2_client]`: `USERNAME = preferred_username`, `ACCOUNT_LINKING = auto`; report the stray account, never delete a user | — |
 | T10 | S10 | `docs/guides/identity-plane-second-factor.md` from the scratch draft, then remove the draft | — |
+| T12 | S11 | Grafana: `hostAliases` to the bridge, `token_url`/`api_url` on `https://auth.athanor.local`, CA trust from the namespace label, then the four checks | — |
 
 ## Log
 

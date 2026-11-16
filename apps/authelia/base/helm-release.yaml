@@ -159,6 +159,32 @@ spec:
       # only names the method Authelia offers if a user later enrols one.
       default_2fa_method: "totp"
 
+      # S8 (odd/tasks/identity-plane-coverage.md): TOTP is offered as the second
+      # factor so the operator can enrol with no hardware purchase.
+      #
+      # Key path is the chart's own, verified at the 0.11.22 pin: `configMap.totp`
+      # in values.yaml (`issuer`/`skew`/`secret_size`/`algorithm`/`digits`/
+      # `period`), rendered into the top-level Authelia `totp:` block by
+      # templates/configMap.yaml. It is NOT free-form Authelia config here, and
+      # `values.schema.json` for that subtree is `additionalProperties: false`,
+      # so a wrong key name fails the release instead of silently doing nothing.
+      #
+      # issuer → the label the authenticator app shows; period 30s and skew 1 are
+      # the documented/chart defaults (one step either side); secret_size 32 is
+      # the default 160-bit secret (the documented minimum is 20).
+      #
+      # Enabling the METHOD changes no policy: `access_control` below stays
+      # one_factor everywhere, so nothing demands a code until a rule says
+      # two_factor (T4 adds exactly one, for longhorn). Enrolment happens at
+      # https://auth.athanor.local, and the enrolment (the TOTP shared secret)
+      # lives in Authelia's db.sqlite3 — which makes the persistence PVC below
+      # the backup target, not the users file.
+      totp:
+        issuer: "athanor.local"
+        period: 30
+        skew: 1
+        secret_size: 32
+
       identity_validation:
         reset_password:
           # Authelia's reset-password JWT signing secret (the option older docs

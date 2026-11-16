@@ -232,6 +232,32 @@ spec:
           CONTAINER_ENABLE_SEARCH: true # Enables /v2/_catalog for OCI queries
         storage:
           STORAGE_TYPE: "local"
+        # S9 (odd/tasks/identity-plane-coverage.md): resolves a login through
+        # Authelia to the operator's OWN Forgejo account instead of minting a new
+        # one named after the IdP.
+        #
+        # Keys/casing are the `[oauth2_client]` option set of the image tag above
+        # (Forgejo 17.0.1 — `ACCOUNT_LINKING`, `USERNAME`, `ENABLE_AUTO_REGISTRATION`,
+        # `REGISTER_EMAIL_CONFIRM`, `UPDATE_AVATAR`, `OPENID_CONNECT_SCOPES`
+        # uppercase; values `auto`/`preferred_username` lowercase). The chart does
+        # not rename them: a nested map under `gitea.config` is rendered verbatim
+        # as one app.ini section (chart 17.3.2 templates/_helpers.tpl,
+        # `gitea.inline_configuration`), so this block becomes `[oauth2_client]`.
+        #
+        # `ACCOUNT_LINKING = auto` is what fixes the symptom (the login landed as
+        # a fresh user named `authelia`): AUTO links an incoming OIDC login to the
+        # EXISTING local account whose email matches the `email` claim from
+        # Authelia's userinfo, so the operator lands back in his own account. The
+        # precondition is therefore the email, not the username: the local
+        # account's address must equal the Authelia user's, otherwise AUTO has no
+        # candidate and the login falls through to a new account (the IdP's
+        # `preferred_username`, hence `authelia`).
+        #
+        # One Authelia identity maps to at most one Forgejo account (the email
+        # link is 1:1). "Any of the three users" therefore needs three distinct
+        # Authelia users whose emails match the three Forgejo accounts, or manual
+        # linking per account: `ACCOUNT_LINKING = login` matches on the username
+        # instead of the email.
         oauth2_client:
           ENABLE_AUTO_REGISTRATION: true
           ACCOUNT_LINKING: "auto"

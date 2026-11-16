@@ -22,7 +22,7 @@ VPS purchase is the only live blocker; architecture + templates land first.
 - [ ] T5 — Cilium upstream issue (needs human "publicá"). Route: human-lane. Draft ready (`/tmp/cilium-issue.ll9NKA3D/body.md`), dup-search clean, form `feature_template.yaml` honored, agent account `aner-dev`. Checks: returned URL + readback.
 
 Scope: VPS edge for headscale only. Explicitly OUT: arr-stack egress (gost lane owns it, decoupled), DERP exposure (follow-up after road green), OIDC, Blocky split-DNS H3.
-TDD: T3 is the RED/GREEN gate (proof before cutover). Delivery: `ask-on-risk`. Branch: `feat/haproxy-vps-edge` (private, no upstream); this doc is first commit, rides the PR to main.
+TDD: T3 is the RED/GREEN gate (proof before cutover). Delivery: `ask-on-risk`. Branch: `feat/haproxy-vps-edge` (tracks `forgejo/feat/haproxy-vps-edge`, in sync); this doc is first commit, rides the PR to main.
 
 ## Log
 

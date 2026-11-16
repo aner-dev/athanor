@@ -69,6 +69,12 @@ VPS_EDGE_BIND=0.0.0.0:443 VPS_TS_BACKEND_ADDR=127.0.0.1:8443 envsubst '${VPS_EDG
 VPS_SSH_SOURCES='203.0.113.7/32' envsubst '${VPS_SSH_SOURCES}' < hosts/vps-edge/firewall.nft.template | doas tee /etc/nftables.conf > /dev/null
 ```
 
+> `flush ruleset` por SSH te puede dejar afuera si `${VPS_SSH_SOURCES}` sale
+> mal. Antes del `-f`, corré `doas nft -c -f /etc/nftables.conf` y tené la
+> consola del proveedor a mano. `ssh_sources` es solo IPv4 (`type ipv4_addr` +
+> `ip saddr`): SSH por v6 queda denegado a propósito hasta que se decida lo
+> contrario.
+
 ```
 doas haproxy -c -f /etc/haproxy/haproxy.cfg
 ```

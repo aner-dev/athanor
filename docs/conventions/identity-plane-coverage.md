@@ -73,15 +73,15 @@ One host per row, on purpose: a cell listing several hosts cannot be checked mec
 | auth.athanor.local | edge | one-factor | n/a (self) | The IdP; keeps one_factor so recovery is always reachable |
 | grafana.athanor.local | oidc | n/a | n/a (oidc) | OIDC client `grafana`; token leg moving to the bridge (T12) |
 | forgejo.athanor.local | oidc | n/a | n/a (oidc) | OIDC client `forgejo`; git-over-HTTPS shares the host (ADR-119 §7) |
-| headplane.athanor.local | app-login | n/a | no filter | Its own admin login; removal contingent on headscale's user model |
-| prowlarr.athanor.local | app-login | n/a | no filter | ADR-119 §8.4 "bound at route creation"; retrofit pending |
-| lidarr.athanor.local | app-login | n/a | no filter | Same as prowlarr |
-| radarr.athanor.local | app-login | n/a | no filter | Same as prowlarr; route landed on main after the census |
-| qui.athanor.local | app-login | n/a | no filter | Same as prowlarr |
-| slskd.athanor.local | app-login | n/a | no filter | Same as prowlarr |
-| navidrome.athanor.local | app-login | n/a | no filter | Same as prowlarr |
-| linkding.athanor.local | app-login | n/a | no filter | Route existed without a contract row; found by this check |
-| blocky.athanor.local | app-login | n/a | no filter | DNS admin UI |
+| headplane.athanor.local | edge | one-factor | filter added (verify 302 post-merge) | Browser-only headscale console; the edge filter supersedes its own admin login (T5) |
+| prowlarr.athanor.local | edge | one-factor | filter added (verify 302 post-merge) | Browser-only WebUI; the ADR-119 §8.4 retrofit landed (T5) |
+| lidarr.athanor.local | edge | one-factor | filter added (verify 302 post-merge) | Browser-only WebUI, same shape as prowlarr (T5) |
+| radarr.athanor.local | edge | one-factor | filter added (verify 302 post-merge) | Browser-only WebUI, same shape as prowlarr; route landed on main after the census (T5) |
+| qui.athanor.local | edge | one-factor | filter added (verify 302 post-merge) | Browser-only qBittorrent UI; the filter also covers its SSE stream (T5) |
+| slskd.athanor.local | app-login | n/a | no filter | Excluded by decision (T5): served by a native client that authenticates with its own credentials, not a browser session |
+| navidrome.athanor.local | app-login | n/a | no filter | Excluded by decision (T5): serves Subsonic API clients that authenticate with their own per-client credentials, not a browser session |
+| linkding.athanor.local | app-login | n/a | no filter | Excluded by decision (T5): a browser extension authenticates with its own API token, not a session cookie |
+| blocky.athanor.local | edge | one-factor | filter added (verify 302 post-merge) | Browser-only DNS admin UI; both the live route and the dormant blocky-ui duplicate carry the filter (T5) |
 | rustfs.athanor.local | bypass | bypass | no filter | Machine endpoint, S3 credentials |
 | bao.athanor.local | bypass | bypass | no filter | ADR-119 §7: break-glass root of trust, feeds Authelia's own secrets |
 | ntfy.athanor.local | bypass | bypass | no filter | ADR-119 §7: bearer tokens, never a session cookie |

@@ -19,8 +19,16 @@ Scope: skill agéntica repo-only + preset mínimo + fail-closed Jellyfin (L4 uns
 
 - T1 (S8): abrir lane `feat/youtube-vendor` con `wt switch --create feat/youtube-vendor --base forgejo/main`, sin tocar el checkout principal. Route: infra/worktree. Commit: n/a (plumbing).
 - T2 (S8): este documento como commit #1 del branch. Route: inline. Commit: este commit.
-- T3 (S1,S2,S3,S4,S5,S6,S7): autorear `.agents/skills/youtube-vendor/SKILL.md` (trigger/input/output/invariants/procedimiento, backend `ytdl-sub dl --preset`, naming+NFO Jellyfin, nota PKM inbox, fail-closed scan) + `references/ytdl-sub-preset.md` (preset mínimo + ejemplos `dl`/`view`). Route: inline. Commit: pendiente.
-- T4 (S5,S8,S9): validar gates repo (vocabulary, kustomize/build si aplica, base-integrity) y dejar scan PKM/Jellyfin como pendiente explícito post-L4. Route: inline. Commit: con T3 o follow-up.
+- T3 (S1,S2,S3,S4,S5,S6,S7): autorear `.agents/skills/youtube-vendor/SKILL.md` (trigger/input/output/invariants/procedimiento, backend `ytdl-sub dl --preset`, naming+NFO Jellyfin, nota PKM inbox, fail-closed scan) + `references/ytdl-sub-preset.md` (preset mínimo + ejemplos `dl`/`view`). Route: inline. Commit: `6d5333455`.
+- T4 (S5,S8,S9): validar gates repo (vocabulary, kustomize/build si aplica, base-integrity) y dejar scan PKM/Jellyfin como pendiente explícito post-L4. Route: inline. Commit: este commit (tracker-only).
+
+## Evidencia de cierre
+
+- Vocabulary: `bash scripts/check-vocabulary.sh` → clean, 0 NEW (207 unqualified-pipeline info-only).
+- Base integrity: `bash scripts/check-base-integrity.sh --base forgejo/main --all` → PASS (ancestry + tree-drift, 0 behind).
+- `check-odd-plan.sh` sobre este doc: FAIL de forma (pide `Branch`, `Date`, `Lane`, `- **S1**`), idéntico FAIL en `manga-comics-reader.md` ya mergeado → checker desalineado con la convención vigente de `odd/tasks/`, INFORMATIONAL.
+- Sin manifests: no aplica kustomize/kubeconform/CNP preflight (cero cambios en `apps/`).
+- Pendientes fuera del slice: registrar `media/youtube/` en topology + ADR-114; scan Jellyfin real al desplegar L4.
 
 ## Log
 

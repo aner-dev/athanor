@@ -401,7 +401,7 @@ on the missing base:
 
 To generate the per-artifact Kustomizations automatically instead of writing one per app,
 pair the generator with a `ResourceSetInputProvider` of `type: ExternalArtifact` and a
-`ResourceSet` — load `references/monorepo-delivery.md`.
+`ResourceSet` — load `monorepo-delivery.md`.
 
 **Key spec fields:**
 

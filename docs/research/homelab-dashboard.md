@@ -58,6 +58,6 @@ El visual que necesitás el día 0 ya lo tenés: UIs nativas de Sonarr/Radarr/Pr
 ## Fuentes
 
 - `gethomepage/homepage` tags (80MB amd64), `gethomepage.dev/installation/{,k8s/,docker/}`, widgets `services/` + `info/` (kubernetes, longhorn, sonarr/radarr/lidarr/prowlarr/bazarr/seerr/navidrome/qbit).
-- `Kha-kis/arr-dashboard` README + `docker-compose.yml` (`--max-old-space-size=768` x2, 1 API por DB, #829), wiki Authentication-Guide (OIDC), `docs/QUI.md` (federación qui), issue #427 OOM, releases v2.17.0–v2.24.1.
+- `Kha-kis/arr-dashboard` README + `docker-compose.yml` (`--max-old-space-size=768` x2, 1 API por DB, #829), wiki Authentication-Guide (OIDC), `arr-dashboard:docs/QUI.md` (federación qui), issue #427 OOM, releases v2.17.0–v2.24.1.
 - `Kazwahs/arrvantage` README/SETUP/`app.py` (sin OIDC, `config.json` plano). `tomsparkbox.com` + `loponai/arrstack` (appliance, no chart).
 - Local: `docs/conventions/hardware-limits.md`, `kubectl top node` + `top pods -n media` 2026-11-16.

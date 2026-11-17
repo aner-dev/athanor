@@ -2,7 +2,7 @@
 # Widgets with API keys (sonarr/radarr/lidarr/prowlarr/qbit/jellyfin) land in
 # a follow-up with ESO (HOMEPAGE_VAR_*) and dedicated CNP lanes. Today: visual
 # map + native UIs for the why (docs/research/homelab-dashboard.md §5).
-# 1:1 map with the cluster HTTPRoutes: 27 routes, 24 cards (gost/soularr with
+# 1:1 map with the cluster HTTPRoutes: 28 routes, 24 cards (gost/soularr with
 # no route = pure backend; jellyfin placeholder not deployed). Ports verified
 # live with `kubectl get svc` per namespace (2026-11-17). Ping = TCP to the
 # declared port.
@@ -59,6 +59,14 @@
         icon: jellyfin.png
         href: https://jellyfin.athanor.local
         description: Video (placeholder, not deployed yet)
+    - Komga:
+        icon: komga.png
+        href: https://komga.athanor.local
+        description: Comics + manga reader
+        serverMonitoring:
+          type: ping
+          host: komga.media.svc.cluster.local
+          port: 25600
 - System:
     - Forgejo:
         icon: forgejo.png

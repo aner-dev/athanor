@@ -51,4 +51,4 @@ Esto importa más que el layout en sí: cada decisión reduce una clase de error
 - `docs/guides/arr-stack-standards.md` L0 (invariantes)
 - `docs/guides/arr-stack-storage-strategy.md` (clase + lifecycle + L0.5)
 - `odd/tasks/arr-stack-first-deployment.md` (7 constraints)
-- Research input: `/tmp/manga-comics-research.md` (borrador, no commiteado)
+- Research input (commiteado): `docs/research/manga-comics-lane.md` — veredictos Komga/Kavita/Komelia/toolkit fase 2

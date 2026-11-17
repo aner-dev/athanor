@@ -133,16 +133,16 @@ Each entry uses: **Term / Status / Definition / Avoid / Relations / Flagged ambi
 
 ### media-stack — proposed (2026-11-10)
 
-- **Definition:** The full *arr family (torrent-plane + Prowlarr + Radarr/Sonarr/Lidarr + consumers Jellyfin/Navidrome) on one `/data` volume, Tailnet-only UIs, ESO secrets.
+- **Definition:** The full *arr family (torrent-plane + Prowlarr + Radarr/Sonarr/Lidarr + consumers Jellyfin/Navidrome/Komga) on one `/data` volume, Tailnet-only UIs, ESO secrets.
 - **Avoid:** "arr-stack" for a single app; "media-server" for the whole family.
 - **Relations:** contains `torrent-plane`; libraries live in `media-library`.
 - **Flagged ambiguity:** none.
 
 ### media-library — proposed (2026-11-10)
 
-- **Definition:** `/data/media/{movies,tv,music}` on `longhorn-media-retain` (Retain + snapshots); managers RW, consumers RO; never split per type or per namespace.
+- **Definition:** `/data/media/{movies,tv,music,comics,manga}` on `longhorn-media-retain` (Retain + snapshots); managers RW, consumers RO; never split per type or per namespace. `comics/` + `manga/` are active (DECIDED 2026-11-16, SSOT `docs/guides/arr-stack-topology.md`); `anime/books/audiobooks` are reserved names, unscheduled.
 - **Avoid:** one PVC per media type; cross-namespace PVC sharing.
-- **Relations:** stored by `media-stack` managers; read by Jellyfin/Navidrome.
+- **Relations:** stored by `media-stack` managers; read by Jellyfin/Navidrome/Komga.
 - **Flagged ambiguity:** none.
 
 ### torrent-provider — proposed (2026-11-10)

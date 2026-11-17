@@ -7,9 +7,10 @@ propio sobre GitHub/registry/docs upstream el 2026-11-16 (todo leído en la
 fuente, nada de memoria). Alcance del slice: **reader RO solamente** — sin
 enrichment (komf/comictagger) y sin adquisición (Mylar3/Suwayomi).
 
-La taxonomía `{movies,tv,music,comics,manga}` es SSOT de S2 y vive en un
-arr-stack-topology.md de docs/guides que todavía no está commiteado en este base
-(sigue en el checkout principal, L1 del ODD); este doc no la reescribe, la usa.
+La taxonomía `{movies,tv,music,comics,manga}` es SSOT de S2 y vive en
+`docs/guides/arr-stack-topology.md`, commiteado en este mismo slice (commit
+`docs(arr-stack): topology SSOT + L0 comics/manga + Komga decidido`); este doc
+no la reescribe, la usa.
 
 ## 1. Requisitos que deciden
 

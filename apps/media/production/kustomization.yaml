@@ -17,6 +17,7 @@ resources:
   - ../qbittorrent/base # torrent plane: gluetun + qBit + pf-update (L1)
   - ../qui/base # qui: human WebUI for qBit (internal HTTPRoute only)
   - ../navidrome/base # navidrome: music server, RO subPath of qbittorrent-data
+  - ../komga/base # komga: comics/manga reader (RO subPath of qbittorrent-data), reader-only slice
   - ../lidarr/base # lidarr: music library manager (L3b), idle until the VPN month
   - ../radarr/base # radarr: movies library manager (S4/T0), idle until the VPN month
   - ../beets/base # beets: suspended tag-writer toolbox (S10), never scheduled — manual only
@@ -28,10 +29,18 @@ resources:
   # per-app: `prowlarr`, `qbittorrent`, `qui`, `navidrome`, `lidarr`, `radarr`,
   # `slskd` (never `default`). soularr has no PVC of its own: its only state is
   # the rendered config.ini, rebuilt from the contract on every start.
+  # `komga` protects its /config database (libraries, read progress, users).
   - ../base/storage
   - ../qbittorrent/base/storage
   - ../qui/base/storage
   - ../navidrome/base/storage
+  - ../komga/base/storage
   - ../lidarr/base/storage
   - ../radarr/base/storage
   - ../slskd/base/storage
+
+# INVARIANT (double-wiring): these pin-escape lines must never share a parent
+# with a per-app instance overlay like `../komga/production` — each of those
+# wires its own `../base/storage`, so listing both would emit the same
+# RecurringJob IDs (kustomize id collision). One wiring per build: either the
+# `../<app>/base/storage` line here, or the `../<app>/production` overlay.

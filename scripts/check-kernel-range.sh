@@ -74,9 +74,14 @@ done < <(awk '
 ' "$BASELINE" | tr -d '"')
 
 ACCEPTED=0
-if grep -q "kernel:[[:space:]]*\"$MEASURED\"" "$BASELINE"; then
-  ACCEPTED=1
-fi
+# Exact string match only: $MEASURED is never interpolated as regex
+# (a '.' in the kernel would otherwise match any char in the baseline).
+while IFS= read -r _accepted_kernel; do
+  if [ "${_accepted_kernel}" = "${MEASURED}" ]; then
+    ACCEPTED=1
+    break
+  fi
+done < <(sed -n 's/^[[:space:]]*- kernel:[[:space:]]*"\(.*\)"[[:space:]]*$/\1/p' "$BASELINE")
 HAS_ACCEPTED=0
 if grep -q "^[[:space:]]*- kernel:" "$BASELINE"; then
   HAS_ACCEPTED=1

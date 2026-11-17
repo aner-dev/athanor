@@ -29,7 +29,7 @@ Route declaration: direct inline for all tasks. No scouts (evidence pre-gathered
 
 - S1 (docs): wire section in `security-cadence.md` + verifier-registry row naming `kernel-range-signal` as SIGNAL proxy with promotion condition (node-kernel measurement).
 - S2 (checker): `scripts/check-kernel-range.sh` with `--baseline <file>` (grandfathered in-range entry, exact-match; NEW = in-range minus baseline) and `--sarif <file>` (rule `kernel-cve-range`); exit 0 clean, 1 NEW in-range, 2 usage error; grep tooling only (no rg, per `check-vocabulary.sh` CI-image rule).
-- S3 (CI): `kernel-range-signal` job in `pr-gate.yaml`, path-gated like `toolchain-falsification`, `continue-on-error: true`, uploads SARIF as artifact (no Forgejo ingest — artifact only).
+- S3 (CI): `kernel-range-signal` job in `pr-gate.yaml`, path-gated like `toolchain-falsification`, `continue-on-error: true`, writes SARIF to `/tmp/kernel-range.sarif` (no upload — only `checkout` is vendored under `.forgejo/actions/`; /tmp artifact only).
 
 ## Tasks
 

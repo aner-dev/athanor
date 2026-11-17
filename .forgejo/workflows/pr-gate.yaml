@@ -548,6 +548,7 @@ jobs:
 
       # No toolchain setup: bash/grep/awk/sort/uname are base-image tools
       # (a skipped job must not pay the install, ci-cache-waste).
+      # No upload: only checkout is vendored, so the SARIF stays in /tmp.
       - name: kernel-range check + fixtures test (SIGNAL)
         if: steps.kr_changed.outputs.changed == 'true'
         continue-on-error: true

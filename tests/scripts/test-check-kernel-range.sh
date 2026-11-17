@@ -60,5 +60,12 @@ else
   bad "repo baseline accepts the PENDING node kernel"
 fi
 
+# 8. regex chars in the measured kernel must not false-accept (exact-match guard:
+#    old grep interpolated $MEASURED as regex, so '.' matched 'X'/'Y')
+mkbase "$FIX/regex.yaml" '  - kernel: "7X1Y9-artix1-2"
+    cve: CVE-2026-98432
+    reason: "regex guard"'
+expect "regex-char kernel does not false-accept" 1 "7.1.9-artix1-2" "$FIX/regex.yaml"
+
 echo "RESULT: $FAIL failed, $PASS passed"
 [ "$FAIL" -eq 0 ]

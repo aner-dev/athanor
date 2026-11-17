@@ -16,6 +16,9 @@ Contexto verificado antes de escribir (evidencia, no supuesto): **no existe** ni
 - S7: `G:  'hardware reference.md' busca en el host, y tiene que haber una .md note que compare el potencial del current hardware con todos los juegos. Es decir, que tan viable es jugar red dead redemption 2 de PS4 con mi hardware?` — nota de referencia hardware↔juego, con veredicto por título/plataforma. RDR2 es el caso de prueba nombrado.
 - S8: `G1: voy a comprar una GPU bastante buena para correr buenos LLM locales, pero el ROI de videogame tambien es relevante, aunque es a futuro y mas secundario. Si queres crea un 'pilot .md analysis' sobre una de 16 GB.` — pilot de GPU 16 GB: qué habilita para LLM local y qué habilita para juegos, con ROI de videojuego como criterio secundario.
 - S9: `H: decidi la topologia siguiendo arr stack stadnard, y expandí y refiná el standard cambiandole el diseño si lo encontras necesario!` — topología de la pata juegos dentro del estándar existente, con autorización explícita a rediseñar el estándar si el diseño actual no soporta el caso.
+- S10: `documentá deeply, esto requiere mucha docuemntacion y estandares.` — profundidad documental y estándar, no prosa: la decisión arquitectónica de la pata se eleva a ADR y la index de fuentes se vuelve un registro con compuerta, no una lista.
+- S11: `ANaliza agentic skills relacioandas a este videogams arr stack pata.` — la pata necesita su skill de agente, coherente con `arr-movies-series` y `arr-music`, registrada en el catálogo.
+- S12: `si terminaste, pushea y crea PR` — push a `forgejo` y PR contra `forgejo_admin/athanor`; merge no.
 
 Invariantes heredados que S9 no puede violar sin spec nuevo: un solo PVC `qbittorrent-data`, managers sin `subPath` (EXDEV/hardlink), consumers RO por `subPath`, namespace `media` única, `longhorn-media-retain` replica 1 (`docs/guides/arr-stack-standards.md:7,13`).
 
@@ -33,6 +36,9 @@ Invariantes heredados que S9 no puede violar sin spec nuevo: un solo PVC `qbitto
 - T10 (S5,S6): `docs/research/videogames-lane.md`. Route: inline. **Commit: `419a8439c`.**
 - T11 (S7,S8): `docs/research/games-hardware-viability.md` + `docs/research/gpu-16gb-pilot.md` + corrección del drift en `docs/conventions/hardware-limits.md`. Route: inline. **Commits: `a2ce54900`, `7e4cac9b9`.**
 - T12 (S9): topología — `games/` en `arr-stack-topology.md` + L0/L3c del estándar. Route: inline. **Commit: ver `docs(arr-stack): pata games`.**
+- T13 (S10): ADR de la pata — decisión arquitectónica en `docs/adr/` + INDEX. Route: worker.
+- T14 (S10): `docs/research/videogames-sources-index.md` — registro curado de fuentes con compuerta R7, no una lista de links. Route: worker.
+- T15 (S11): skill `.agents/skills/arr-games/SKILL.md` + registro en el catálogo. Route: worker.
 
 ## Log
 

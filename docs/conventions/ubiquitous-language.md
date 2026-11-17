@@ -133,16 +133,16 @@ Each entry uses: **Term / Status / Definition / Avoid / Relations / Flagged ambi
 
 ### media-stack — proposed (2026-11-10)
 
-- **Definition:** The full *arr family (torrent-plane + Prowlarr + Radarr/Sonarr/Lidarr + consumers Jellyfin/Navidrome) on one `/data` volume, Tailnet-only UIs, ESO secrets.
+- **Definition:** The full *arr family (torrent-plane + Prowlarr + Radarr/Sonarr/Lidarr + consumers Jellyfin/Navidrome/Komga) on one `/data` volume, Tailnet-only UIs, ESO secrets.
 - **Avoid:** "arr-stack" for a single app; "media-server" for the whole family.
 - **Relations:** contains `torrent-plane`; libraries live in `media-library`.
 - **Flagged ambiguity:** none.
 
 ### media-library — proposed (2026-11-10)
 
-- **Definition:** `/data/media/{movies,tv,music}` on `longhorn-media-retain` (Retain + snapshots); managers RW, consumers RO; never split per type or per namespace.
+- **Definition:** `/data/media/{movies,tv,music,comics,manga}` on `longhorn-media-retain` (Retain + snapshots); managers RW, consumers RO; never split per type or per namespace. `comics/` + `manga/` are active (DECIDED 2026-11-16, SSOT `docs/guides/arr-stack-topology.md`); `anime/books/audiobooks` are reserved names, unscheduled.
 - **Avoid:** one PVC per media type; cross-namespace PVC sharing.
-- **Relations:** stored by `media-stack` managers; read by Jellyfin/Navidrome.
+- **Relations:** stored by `media-stack` managers; read by Jellyfin/Navidrome/Komga.
 - **Flagged ambiguity:** none.
 
 ### torrent-provider — proposed (2026-11-10)
@@ -244,6 +244,20 @@ Each entry uses: **Term / Status / Definition / Avoid / Relations / Flagged ambi
 - **Definition:** a directory a library manager is allowed to import into. It is **not discovered**: the directory existing on the claim is not enough, the manager must be told. Our apply script reconciles it from the spec.
 - **Avoid:** "library path", "media folder".
 - **Relations:** a `root-folder` lives inside the single `/data` mount so imports stay hardlinks (a `subPath` mount breaks that with `EXDEV`).
+
+### homepage — proposed (2026-11-17)
+
+- **Definition:** the single internal startpage panel (`gethomepage/homepage`, namespace `dashboard`, host `homepage.athanor.local` behind the `identity-plane`); the only dashboard `src/` workloads link into.
+- **Avoid:** "dashboard" unqualified (Grafana also serves dashboards); `phosphor-icons/homepage` (an icon-family marketing site, not a panel).
+- **Relations:** entries live in `apps/dashboard/homepage/base/config/services.yaml` / `bookmarks.yaml`; enforced by `protected-route`; `src/AGENTS.md` defines when an entry is owed vs declared absence.
+- **Flagged ambiguity:** the Homepage `resources:` widget reports the panel container, never host hardware — host graphs belong in Grafana.
+
+### dashboard-entry — proposed (2026-11-17)
+
+- **Definition:** one Homepage card or bookmark pointing at a `src/` workload (`url:` + reachability), or a declared absence with reason in the operator README when the app has no HTTP UI.
+- **Avoid:** inventing a Homepage service widget for an app that exposes no matching API; demanding an entry as a ship gate.
+- **Relations:** child of `homepage`; alternative to silence is declared absence, never an empty card.
+- **Flagged ambiguity:** none.
 
 ## Rejected terms
 

@@ -1,0 +1,27 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+# Komga lives in the `media` family namespace (L0.5 / ADR-114): its libraries
+# are read-only subPaths of the producer-owned `qbittorrent-data` claim, and a
+# PVC cannot mount cross-namespace.
+#
+# No namespace.yaml here on purpose: the `media` Namespace object is owned by
+# apps/media/base/namespace.yaml (one Namespace per family, ADR-114 L0.5). This
+# kustomization only pins the namespace of its own namespaced resources.
+# (ADR-117 is the PSS level of that namespace, a different question.)
+namespace: media
+
+resources:
+  - helm-release.yaml
+  - networking
+  # storage/ is intentionally NOT listed here: it holds Longhorn RecurringJobs
+  # that must keep their source namespace `longhorn-system`. It is wired
+  # pin-free from production/kustomization.yaml instead (pin-escape rule).
+
+# ADR-045: labels live ONLY here, never duplicated in the resources.
+labels:
+  - includeSelectors: false
+    pairs:
+      app.kubernetes.io/name: "komga"
+      app.kubernetes.io/part-of: "media-stack"
+      app.kubernetes.io/managed-by: "flux"

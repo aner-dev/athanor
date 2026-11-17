@@ -108,6 +108,7 @@ upstream and is exempt; its redirect target is matched by a gated rule.
 | portfolio.athanor.fyi | public | public | n/a | Static public site |
 | personal-site.athanor.local | public | public | n/a | Static public site |
 | portfolio.athanor.local | public | public | n/a | Static public site |
+| komga.athanor.local | app-login | n/a | no filter | Excluded by decision (S1/T5): serves the Komelia reference client over Komga's own users + API keys; an Authelia hop would break every non-browser client |
 
 ## Authoring rules
 

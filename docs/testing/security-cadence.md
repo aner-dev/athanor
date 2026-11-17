@@ -88,3 +88,16 @@ the runner kernel, not the node, so it is a proxy by construction.
 Promotion to GATE requires a node-kernel measurement path (hostPath,
 node-exporter, or admin-run) plus its own baseline file — a separate change.
 Schema for URL-to-report triage: `docs/research/cve-2026-98432-audit.md` §6.
+Índice curado de fuentes y prácticas (estándares, por qué cada decisión, mapa del repo): `docs/security/index.md`.
+
+## Wire (trivy-config-signal): IaC misconfigs over `apps/**` as SIGNAL
+
+`trivy-config-signal` (checker `scripts/check-trivy-config.sh`, baseline
+`tests/security/trivy-config-accepted.yaml`) runs `trivy config
+--severity HIGH,CRITICAL` over `apps/` and reports findings not covered by
+the baseline. Trial 2026-11-17 (trivy 0.76.1): 183 targets, 0 CRITICAL, 2
+HIGH — both accepted by design (`DS-0002` executor-image root, `KSV-0053`
+runner `pods/exec`; reasons in the baseline file). It is a SIGNAL
+(`continue-on-error: true`), never a gate: NEW = fix or accept with reason,
+STALE = prune the entry. Promotion to GATE is a separate slice with its own
+trial — never an edit to the flag below in passing.

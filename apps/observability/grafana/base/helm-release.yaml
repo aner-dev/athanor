@@ -1280,6 +1280,420 @@ spec:
                 }
               ]
             }
+        node-host:
+          json: |
+            {
+              "title": "Node host - hardware level resources",
+              "uid": "node-host",
+              "tags": ["node", "hardware", "host", "node-exporter"],
+              "timezone": "browser",
+              "schemaVersion": 39,
+              "version": 1,
+              "time": {"from": "now-6h", "to": "now"},
+              "refresh": "30s",
+              "templating": {
+                "list": [
+                  {
+                    "name": "datasource",
+                    "type": "datasource",
+                    "query": "prometheus",
+                    "current": {
+                      "selected": true,
+                      "text": "VictoriaMetrics",
+                      "value": "VictoriaMetrics"
+                    }
+                  }
+                ]
+              },
+              "panels": [
+                {
+                  "title": "CPU busy",
+                  "description": "Answers: what share of total CPU time is non-idle across all cores?",
+                  "type": "stat",
+                  "datasource": {"type": "prometheus", "uid": "${datasource}"},
+                  "gridPos": {"h": 6, "w": 6, "x": 0, "y": 0},
+                  "targets": [
+                    {
+                      "refId": "A",
+                      "expr": "100 - avg(rate(node_cpu_seconds_total{mode=\"idle\"}[5m])) * 100",
+                      "datasource": {"type": "prometheus", "uid": "${datasource}"}
+                    }
+                  ],
+                  "fieldConfig": {
+                    "defaults": {"unit": "percent"},
+                    "overrides": []
+                  }
+                },
+                {
+                  "title": "Load (1m)",
+                  "description": "Answers: how many threads are runnable or waiting right now?",
+                  "type": "stat",
+                  "datasource": {"type": "prometheus", "uid": "${datasource}"},
+                  "gridPos": {"h": 6, "w": 6, "x": 6, "y": 0},
+                  "targets": [
+                    {
+                      "refId": "A",
+                      "expr": "node_load1",
+                      "datasource": {"type": "prometheus", "uid": "${datasource}"}
+                    }
+                  ],
+                  "fieldConfig": {
+                    "defaults": {"unit": "short"},
+                    "overrides": []
+                  }
+                },
+                {
+                  "title": "Memory used",
+                  "description": "Answers: what share of RAM is not available to new work?",
+                  "type": "stat",
+                  "datasource": {"type": "prometheus", "uid": "${datasource}"},
+                  "gridPos": {"h": 6, "w": 6, "x": 12, "y": 0},
+                  "targets": [
+                    {
+                      "refId": "A",
+                      "expr": "100 * (1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)",
+                      "datasource": {"type": "prometheus", "uid": "${datasource}"}
+                    }
+                  ],
+                  "fieldConfig": {
+                    "defaults": {"unit": "percent"},
+                    "overrides": []
+                  }
+                },
+                {
+                  "title": "Uptime",
+                  "description": "Answers: how long ago did this node boot?",
+                  "type": "stat",
+                  "datasource": {"type": "prometheus", "uid": "${datasource}"},
+                  "gridPos": {"h": 6, "w": 6, "x": 18, "y": 0},
+                  "targets": [
+                    {
+                      "refId": "A",
+                      "expr": "time() - node_boot_time_seconds",
+                      "datasource": {"type": "prometheus", "uid": "${datasource}"}
+                    }
+                  ],
+                  "fieldConfig": {
+                    "defaults": {"unit": "s"},
+                    "overrides": []
+                  }
+                },
+                {
+                  "title": "CPU busy % (total)",
+                  "description": "Answers: is the busy share a spike or a sustained climb over 6h?",
+                  "type": "timeseries",
+                  "datasource": {"type": "prometheus", "uid": "${datasource}"},
+                  "gridPos": {"h": 9, "w": 12, "x": 0, "y": 6},
+                  "targets": [
+                    {
+                      "refId": "A",
+                      "expr": "100 - avg(rate(node_cpu_seconds_total{mode=\"idle\"}[5m])) * 100",
+                      "legendFormat": "busy",
+                      "datasource": {"type": "prometheus", "uid": "${datasource}"}
+                    }
+                  ],
+                  "fieldConfig": {
+                    "defaults": {"unit": "percent"},
+                    "overrides": []
+                  }
+                },
+                {
+                  "title": "Load vs threads",
+                  "description": "Answers: does runnable pressure exceed the thread count of this 12-thread node?",
+                  "type": "timeseries",
+                  "datasource": {"type": "prometheus", "uid": "${datasource}"},
+                  "gridPos": {"h": 9, "w": 12, "x": 12, "y": 6},
+                  "targets": [
+                    {
+                      "refId": "A",
+                      "expr": "node_load1",
+                      "legendFormat": "load1",
+                      "datasource": {"type": "prometheus", "uid": "${datasource}"}
+                    },
+                    {
+                      "refId": "B",
+                      "expr": "node_load5",
+                      "legendFormat": "load5",
+                      "datasource": {"type": "prometheus", "uid": "${datasource}"}
+                    },
+                    {
+                      "refId": "C",
+                      "expr": "count(node_cpu_seconds_total{mode=\"idle\"})",
+                      "legendFormat": "threads",
+                      "datasource": {"type": "prometheus", "uid": "${datasource}"}
+                    }
+                  ],
+                  "fieldConfig": {
+                    "defaults": {"unit": "short"},
+                    "overrides": []
+                  }
+                },
+                {
+                  "title": "Memory",
+                  "description": "Answers: is RAM growth used, cached, or leaking into swap pressure?",
+                  "type": "timeseries",
+                  "datasource": {"type": "prometheus", "uid": "${datasource}"},
+                  "gridPos": {"h": 9, "w": 12, "x": 0, "y": 15},
+                  "targets": [
+                    {
+                      "refId": "A",
+                      "expr": "node_memory_MemTotal_bytes - node_memory_MemAvailable_bytes",
+                      "legendFormat": "used",
+                      "datasource": {"type": "prometheus", "uid": "${datasource}"}
+                    },
+                    {
+                      "refId": "B",
+                      "expr": "node_memory_Cached_bytes + node_memory_Buffers_bytes",
+                      "legendFormat": "cache+buffers",
+                      "datasource": {"type": "prometheus", "uid": "${datasource}"}
+                    },
+                    {
+                      "refId": "C",
+                      "expr": "node_memory_MemAvailable_bytes",
+                      "legendFormat": "available",
+                      "datasource": {"type": "prometheus", "uid": "${datasource}"}
+                    }
+                  ],
+                  "fieldConfig": {
+                    "defaults": {"unit": "bytes"},
+                    "overrides": []
+                  }
+                },
+                {
+                  "title": "Swap used",
+                  "description": "Answers: is the box paging at all (4.1G full swap was the ci-cache precedent)?",
+                  "type": "timeseries",
+                  "datasource": {"type": "prometheus", "uid": "${datasource}"},
+                  "gridPos": {"h": 9, "w": 12, "x": 12, "y": 15},
+                  "targets": [
+                    {
+                      "refId": "A",
+                      "expr": "node_memory_SwapTotal_bytes - node_memory_SwapFree_bytes",
+                      "legendFormat": "swap used",
+                      "datasource": {"type": "prometheus", "uid": "${datasource}"}
+                    }
+                  ],
+                  "fieldConfig": {
+                    "defaults": {"unit": "bytes"},
+                    "overrides": []
+                  }
+                },
+                {
+                  "title": "Pressure stalls (PSI)",
+                  "description": "Answers: are tasks stalled waiting on CPU, memory, or IO right now?",
+                  "type": "timeseries",
+                  "datasource": {"type": "prometheus", "uid": "${datasource}"},
+                  "gridPos": {"h": 9, "w": 12, "x": 0, "y": 24},
+                  "targets": [
+                    {
+                      "refId": "A",
+                      "expr": "rate(node_pressure_cpu_waiting_seconds_total[5m])",
+                      "legendFormat": "cpu",
+                      "datasource": {"type": "prometheus", "uid": "${datasource}"}
+                    },
+                    {
+                      "refId": "B",
+                      "expr": "rate(node_pressure_memory_waiting_seconds_total[5m])",
+                      "legendFormat": "memory",
+                      "datasource": {"type": "prometheus", "uid": "${datasource}"}
+                    },
+                    {
+                      "refId": "C",
+                      "expr": "rate(node_pressure_io_waiting_seconds_total[5m])",
+                      "legendFormat": "io",
+                      "datasource": {"type": "prometheus", "uid": "${datasource}"}
+                    }
+                  ],
+                  "fieldConfig": {
+                    "defaults": {"unit": "short"},
+                    "overrides": []
+                  }
+                },
+                {
+                  "title": "Processes by state",
+                  "description": "Answers: is the process table growing in running, sleeping, or zombie states?",
+                  "type": "timeseries",
+                  "datasource": {"type": "prometheus", "uid": "${datasource}"},
+                  "gridPos": {"h": 9, "w": 12, "x": 12, "y": 24},
+                  "targets": [
+                    {
+                      "refId": "A",
+                      "expr": "node_processes_state",
+                      "legendFormat": "{{state}}",
+                      "datasource": {"type": "prometheus", "uid": "${datasource}"}
+                    }
+                  ],
+                  "fieldConfig": {
+                    "defaults": {"unit": "short"},
+                    "overrides": []
+                  }
+                },
+                {
+                  "title": "Disk free % by mountpoint",
+                  "description": "Answers: which real filesystem is closest to full (same expr family as the disk alert)?",
+                  "type": "timeseries",
+                  "datasource": {"type": "prometheus", "uid": "${datasource}"},
+                  "gridPos": {"h": 9, "w": 12, "x": 0, "y": 33},
+                  "targets": [
+                    {
+                      "refId": "A",
+                      "expr": "100 * node_filesystem_avail_bytes{fstype=~\"ext4|xfs|btrfs\"} / node_filesystem_size_bytes{fstype=~\"ext4|xfs|btrfs\"}",
+                      "legendFormat": "{{mountpoint}}",
+                      "datasource": {"type": "prometheus", "uid": "${datasource}"}
+                    }
+                  ],
+                  "fieldConfig": {
+                    "defaults": {"unit": "percent"},
+                    "overrides": []
+                  }
+                },
+                {
+                  "title": "Disk IO",
+                  "description": "Answers: is disk throughput reads, writes, or saturated io time?",
+                  "type": "timeseries",
+                  "datasource": {"type": "prometheus", "uid": "${datasource}"},
+                  "gridPos": {"h": 9, "w": 12, "x": 12, "y": 33},
+                  "targets": [
+                    {
+                      "refId": "A",
+                      "expr": "sum(rate(node_disk_read_bytes_total[5m]))",
+                      "legendFormat": "read",
+                      "datasource": {"type": "prometheus", "uid": "${datasource}"}
+                    },
+                    {
+                      "refId": "B",
+                      "expr": "sum(rate(node_disk_written_bytes_total[5m]))",
+                      "legendFormat": "written",
+                      "datasource": {"type": "prometheus", "uid": "${datasource}"}
+                    }
+                  ],
+                  "fieldConfig": {
+                    "defaults": {"unit": "Bps"},
+                    "overrides": []
+                  }
+                },
+                {
+                  "title": "Network RX/TX",
+                  "description": "Answers: what is the host pushing through its physical interfaces (no lo, veth, cilium)?",
+                  "type": "timeseries",
+                  "datasource": {"type": "prometheus", "uid": "${datasource}"},
+                  "gridPos": {"h": 9, "w": 12, "x": 0, "y": 42},
+                  "targets": [
+                    {
+                      "refId": "A",
+                      "expr": "sum(rate(node_network_receive_bytes_total{device!~\"lo|veth.*|cilium.*\"}[5m]))",
+                      "legendFormat": "rx",
+                      "datasource": {"type": "prometheus", "uid": "${datasource}"}
+                    },
+                    {
+                      "refId": "B",
+                      "expr": "sum(rate(node_network_transmit_bytes_total{device!~\"lo|veth.*|cilium.*\"}[5m]))",
+                      "legendFormat": "tx",
+                      "datasource": {"type": "prometheus", "uid": "${datasource}"}
+                    }
+                  ],
+                  "fieldConfig": {
+                    "defaults": {"unit": "Bps"},
+                    "overrides": []
+                  }
+                },
+                {
+                  "title": "Thermals (hwmon)",
+                  "description": "Answers: which sensor is hottest on the die right now?",
+                  "type": "timeseries",
+                  "datasource": {"type": "prometheus", "uid": "${datasource}"},
+                  "gridPos": {"h": 9, "w": 12, "x": 12, "y": 42},
+                  "targets": [
+                    {
+                      "refId": "A",
+                      "expr": "node_hwmon_temp_celsius",
+                      "legendFormat": "{{chip}} {{sensor}}",
+                      "datasource": {"type": "prometheus", "uid": "${datasource}"}
+                    }
+                  ],
+                  "fieldConfig": {
+                    "defaults": {"unit": "celsius"},
+                    "overrides": []
+                  }
+                },
+                {
+                  "title": "Top pods by CPU (cAdvisor)",
+                  "description": "Answers: which 15 pods burn the most CPU across all 29 namespaces?",
+                  "type": "timeseries",
+                  "datasource": {"type": "prometheus", "uid": "${datasource}"},
+                  "gridPos": {"h": 9, "w": 12, "x": 0, "y": 51},
+                  "targets": [
+                    {
+                      "refId": "A",
+                      "expr": "topk(15, sum by (namespace, pod) (rate(container_cpu_usage_seconds_total{job=\"kubelet-cadvisor\", container!=\"\"}[5m])))",
+                      "legendFormat": "{{namespace}}/{{pod}}",
+                      "datasource": {"type": "prometheus", "uid": "${datasource}"}
+                    }
+                  ],
+                  "fieldConfig": {
+                    "defaults": {"unit": "short"},
+                    "overrides": []
+                  }
+                },
+                {
+                  "title": "Top pods by memory (cAdvisor)",
+                  "description": "Answers: which 15 pods hold the most working set across all 29 namespaces?",
+                  "type": "timeseries",
+                  "datasource": {"type": "prometheus", "uid": "${datasource}"},
+                  "gridPos": {"h": 9, "w": 12, "x": 12, "y": 51},
+                  "targets": [
+                    {
+                      "refId": "A",
+                      "expr": "topk(15, sum by (namespace, pod) (container_memory_working_set_bytes{job=\"kubelet-cadvisor\", container!=\"\"}))",
+                      "legendFormat": "{{namespace}}/{{pod}}",
+                      "datasource": {"type": "prometheus", "uid": "${datasource}"}
+                    }
+                  ],
+                  "fieldConfig": {
+                    "defaults": {"unit": "bytes"},
+                    "overrides": []
+                  }
+                },
+                {
+                  "title": "Host-plane guard (textfile)",
+                  "description": "Answers: is the cilium pre-mangle guard still reporting through the textfile collector?",
+                  "type": "stat",
+                  "datasource": {"type": "prometheus", "uid": "${datasource}"},
+                  "gridPos": {"h": 6, "w": 12, "x": 0, "y": 60},
+                  "targets": [
+                    {
+                      "refId": "A",
+                      "expr": "cilium_pre_mangle_guard_in_place",
+                      "legendFormat": "in place",
+                      "datasource": {"type": "prometheus", "uid": "${datasource}"}
+                    }
+                  ],
+                  "fieldConfig": {
+                    "defaults": {"unit": "short"},
+                    "overrides": []
+                  }
+                },
+                {
+                  "title": "Filesystems reporting",
+                  "description": "Answers: how many real filesystems does node-exporter see?",
+                  "type": "stat",
+                  "datasource": {"type": "prometheus", "uid": "${datasource}"},
+                  "gridPos": {"h": 6, "w": 12, "x": 12, "y": 60},
+                  "targets": [
+                    {
+                      "refId": "A",
+                      "expr": "count(node_filesystem_avail_bytes{fstype=~\"ext4|xfs|btrfs\"})",
+                      "legendFormat": "filesystems",
+                      "datasource": {"type": "prometheus", "uid": "${datasource}"}
+                    }
+                  ],
+                  "fieldConfig": {
+                    "defaults": {"unit": "short"},
+                    "overrides": []
+                  }
+                }
+              ]
+            }
 
     # OIDC client credential for identity_providers.oidc.clients[grafana] on
     # Authelia. Env only — never inline in grafana.ini — so no material reaches

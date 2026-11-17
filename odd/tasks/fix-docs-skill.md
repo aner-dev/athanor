@@ -15,7 +15,7 @@ Lane: none (docs-only: skill + TIL + research INDEX row; no manifests, no cluste
 
 - T1 (S1,S3): `.agents/skills/fix-docs/SKILL.md` nuevo (sin assets/references: el triage cabe en el contrato).
 - T2 (S4): TIL komga + INDEX row (commits separados, docs-only).
-- T3: gates docs (`check-odd-plan.sh` sobre el tracker + `check-base-integrity.sh --base forgejo/main --all`) + commit `-S -s` + push + PR `type:feature`. Route: inline.
+- T3 (S1,S2,S3,S4): gates docs (`check-odd-plan.sh` sobre el tracker + `check-base-integrity.sh --base forgejo/main --all`) + commit `-S -s` + push + PR `type:feature`. Route: inline.
 - T4 (S5): `mem_save` incidente + skill; reporte + `Risk`. Route: inline.
 
 ## Log

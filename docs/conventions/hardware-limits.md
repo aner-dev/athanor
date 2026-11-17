@@ -8,9 +8,9 @@ Documentar las especificaciones físicas del nodo único y proporcionar directri
 |------------|---------|
 | **Motherboard** | MSI B550M PRO-VDH (sin WiFi) |
 | **CPU** | AMD Ryzen 5 5600GT (6 núcleos / 12 hilos, frecuencia base 3.6 GHz, boost hasta 4.4 GHz) |
-| **RAM** | 32 GB DDR4 dual-channel (2x16 GB) @ 3200 MHz |
+| **RAM** | 32 GB DDR4 dual-channel (2x16 GB) @ 3200 MHz — **27 GiB usables**: el carve-out UMA de la iGPU retiene 2–4 GB |
 | **Almacenamiento Primario** | SSD NVMe Verbatim 1 TB |
-| **GPU** | Ninguna (procesamiento exclusivamente CPU) |
+| **GPU** | **AMD Radeon Vega 7 integrada** (Cezanne, 7 CU, ~1,7 TFLOPS FP32, ~51,2 GB/s de ancho de banda compartido). GPU dedicada: ninguna |
 | **Sistema Operativo del Nodo** | Optimizado para K3s (detección automática de rancher/k3s) |
 
 ## Reservas del Sistema (No Negociables)
@@ -20,6 +20,8 @@ Para garantizar la estabilidad del nodo y los componentes críticos de Kubernete
 |---------|----------|---------------|
 | **CPU** | 2 núcleos (4 hilos) | - kubelet y contenedores de sistema (coredns, local-path-provisioner, metrics-server)<br>- Sobrecarga de hipervisor/Kernel en cargas mixtas<br>- Headroom para picos inesperados de agentes de nodo |
 | **Memoria** | 4 GB | - kubelet, cniserver, y pauseforCNI<br>- Caché de sistema y buffers<br>- Espacio para logs de sistema y journalctl<br>- Reserva para operaciones de almacenamiento (CSI snapshots, etc.) |
+
+> **Nota sobre la GPU**: la iGPU es real y consume RAM del sistema vía carve-out UMA (BIOS, 2–4 GB). No hay passthrough ni GPU dedicada, así que **ningún workload del cluster puede pedir `nvidia.com/gpu` ni equivalente**: la iGPU es del host, no del clúster. Pero sí cuenta contra el presupuesto de memoria del nodo, y hasta 2026-11 esta tabla la declaraba inexistente. Análisis de su capacidad real: `docs/research/games-hardware-viability.md` §1.
 
 > **Nota**: Estas reservas son conservadoras y basadas en observación de un nodo K3s idle en este hardware específico. Se revisarán si se añaden componentes de sistema adicionales (ej.: Istio, Falco, o operadores pesados).
 

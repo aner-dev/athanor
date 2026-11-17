@@ -1,6 +1,6 @@
 # Arr-stack topology — path layout + mount contract (reference)
 
-Status: Active. SSOT del layout `/data` para todo el arr-stack. DECIDED 2026-11-16 (Komga + `comics/`/`manga/` activas).
+Status: Active. SSOT del layout `/data` para todo el arr-stack. DECIDED 2026-11-16 (Komga + `comics/`/`manga/` activas). DECIDED 2026-11-17 (pata `games/` — ver §Pata videojuegos).
 Foundation: `odd/tasks/arr-stack-first-deployment.md`, ADR-114 (single PVC, split prohibido), ADR-047 (re-descargable, sin offsite), L0.5 single namespace `media`.
 Companion: `arr-stack-standards.md` (L0 invariantes), `arr-stack-storage-strategy.md` (clase + lifecycle).
 
@@ -8,24 +8,47 @@ Companion: `arr-stack-standards.md` (L0 invariantes), `arr-stack-storage-strateg
 
 ```text
 /data/torrents/{complete,incomplete}
-/data/media/{movies,tv,music,comics,manga}
+/data/media/{movies,tv,music,comics,manga,games}
 ```
 
 Reservados sin montar: `anime,books,audiobooks`. Se activan solo con demanda real + librería dedicada.
+
+`games` es un **kind de media**, no una jerarquía propia: `roms`, `isos`, `emu` y `retro` quedan prohibidos como nombre de directorio. La plataforma es profundidad 3 (`games/<platform>/`) y la fija el reader, no la taxonomía.
 
 ## Mount contract
 
 | Rol | Quién | Mount | Modo |
 |---|---|---|---|
 | Writer | qBit, *arr, futuro Mylar/Suwayomi | `/data` sin subPath (hardlink + atomic move) | RW |
-| Consumer | Jellyfin, Navidrome, Komga | solo su subárbol (`media/comics` + `media/manga` para Komga, `media/music` para Navidrome) vía `subPath` | `readOnly: true` |
+| Writer (DAT) | gestor basado en DAT (igir) de la pata juegos | `media/games` **sin subPath** (lo monta entero) | RW |
+| Consumer | Jellyfin, Navidrome, Komga, RomM | solo su subárbol (`media/comics` + `media/manga` para Komga, `media/music` para Navidrome, `media/games` para RomM) vía `subPath` | `readOnly: true` |
 | Config | todos | `/config` en PVC propio `longhorn-strict-local` | RW |
 
 Reglas:
 - Un solo PVC `qbittorrent-data` (SC `longhorn-media-retain`, replica 1, xfs, Retain, expansion) en namespace `media`. Nada de segundo PVC por tipo o por namespace.
 - El aislamiento es el mount, no un permiso: un consumer RO ni ve el resto del árbol.
 - Identidad `568:568 + fsGroup + umask 002`. Lifecycle: `incomplete/` sin backup, `complete/` snapshots only, `media/` Retain + snapshots.
-- Segundo escritor prohibido por defecto: solo un writer mueve/reescribe cada subtree (Lidarr en música, komf/comictagger a futuro en comics). komf reescribe `ComicInfo.xml` dentro del CBZ → si se enciende, es el único que toca el zip.
+- Segundo escritor prohibido por defecto: solo un writer mueve/reescribe cada subtree (Lidarr en música, komf/comictagger a futuro en comics). komf reescribe `ComicInfo.xml` dentro del CBZ → si se enciende, es el único que toca el zip. En juegos el writer único es el gestor DAT, nunca RomM (ver §Pata videojuegos).
+
+## Pata videojuegos (DECIDED 2026-11-17)
+
+Research: `docs/research/videogames-lane.md`. Presupuesto: `docs/research/videogames-storage-budget.md`.
+
+**La pata es el molde música, no el molde películas.** En música el tag-writer es externo (Beets) y Lidarr no escribe; Navidrome lee tags RO. En juegos el equivalente es exacto: **el gestor DAT es el único writer de `media/games`; RomM es consumer RO**, dueño de P0+P1 como caché renovable y de nada más.
+
+```text
+/data/media/games/<platform>/          ← biblioteca, writer único = gestor DAT (verificada por hash)
+/data/torrents/{complete,incomplete}   ← fallback tracker: cae acá y se importa a mano, NO hay manager de juegos
+```
+
+- **`<platform>` usa el slug del reader, no el nombre humano** (`snes`, `psx`, `ps2`, `gba`…). El path es una clave, no una etiqueta: el nombre canónico vive en la metadata del reader. Cambiar el slug rompe el catálogo; cambiar el nombre no rompe nada.
+- **Dos zonas y una sola dirección.** El fallback por tracker escribe en `torrents/complete` y desde ahí se **importa** a `games/`. Un título sembrado que se importa por copia cuesta 2× y está permitido **porque conserva el original sembrando** — lo que la regla prohíbe es la copia silenciosa que deja el seed huérfano (`arr-stack-standards.md` L0). En la lane primaria (DAT) el problema no existe: no hay torrent que sembrar.
+- **No hay `*arr` de juegos.** Prowlarr no tiene tipo de aplicación de juegos (PR #2725 abierto), así que no hay Sync aguas abajo: un indexer de juegos se busca a mano. Escribir un manager de juegos para la lane primaria es sobre-ingeniería; la lane DAT no busca nada.
+- **`/config` de RomM es el único lugar irreemplazable de la pata:** DB, save-states y BIOS. Save-states y BIOS **no son re-adquiribles**, así que no entran en el razonamiento de ADR-047 (re-descargable) y sí entran en la lane de backup. Precedente ya escrito: `odd/tasks/audiobook-engine.md:14` (biblioteca de ermitaño → Retain).
+- **BIOS y firmware no son media.** Viven con el reader (`/config`), nunca en `games/`: no son obras, son infraestructura de emulación, y sólo se nombran — no se versionan en el repo.
+- **RecurringJob por grupo `games`**, nunca selector class-wide (`longhorn-recurring-jobs.md:68-70`). `media/games` es Retain + snapshots; `/config` de RomM es Retain + snapshots + lane S3.
+
+**Por qué no un PVC propio ni un namespace propio** (la alternativa que se descartó): ADR-114 prohíbe partir el filesystem, y un PVC RWO no se monta cross-namespace. Un `games-data` separado costaría la copia 2× en el fallback tracker y rompería el invariante que más plata ahorra. Consecuencia aceptada y visible: RomM es una app web con OIDC que entra a una namespace con PSS `enforce: privileged` (ADR-117). El nivel de PSS es un techo, no un grant: el `securityContext` de RomM va con `drop: [ALL]` explícito y sin capabilities, y el guardrail sigue siendo el gate CI pre-merge sobre `apps/media/`, nunca un policy engine runtime.
 
 ## Reader DECIDED: Komga (2026-11-16)
 
@@ -45,6 +68,7 @@ Esto importa más que el layout en sí: cada decisión reduce una clase de error
 5. **Writer único por subtree.** Lidarr es el único que mueve en música porque trackea por path absoluto; komf sería el único que reescribe CBZ por la misma razón. Dos writers sobre el mismo zip = DB huérfana o tags pisados. La topología lo hace visible: si tu Job toca `media/comics`, sos writer y entrás en la regla.
 6. **Single PVC RWO → single namespace.** Un PVC no se monta cross-namespace, así que `media` única no es gusto: es la única forma de tener hardlinks sin copiar. Esto evita que un agente proponga "un namespace por app" y rompa seeding + imports en un solo move.
 7. **Reservados explícitos en vez de dirs fantasma.** `anime/books/audiobooks` listados como reservados evitan que cada agente invente su nombre (`book`, `ebooks`, `manga-es`) y fracture `rg` + RecurringJobs + CNPs. Grep encuentra un solo canon.
+8. **El writer es quien verifica, no quien cataloga.** En juegos el gestor DAT verifica por hash y por eso escribe; RomM cataloga y por eso sólo lee. Elegir al revés (el catálogo escribe) mete un activo irrecuperable adentro de un caché re-scrapeable: el mismo error que el anexo de cine ya prohibe para la crítica, aplicado a los bytes. Corolario general: cuando dos herramientas quieren escribir el mismo subárbol, escribe la que puede *probar* el resultado.
 
 ## Referencias
 

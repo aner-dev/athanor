@@ -17,6 +17,7 @@ Dos afirmaciones falsas quedaron en `main` y se corrigen acá, no se heredan:
 - S3: `Quiero empezar a planificar el R Stack de video games … empecemos a planificar la gran implementación e integración en el stack que esto conllevaría` — plan + despliegue real de la pata, no más research suelto.
 - S4: `es bastante viable torrentear por BPN juegos como Arkham Knight de PS3, The Witcher 3 de Play 4, y Red Deck Redemption y God of War 4 de Play 4 corren en mi actual hardware` — de esos cuatro, los cuatro tienen versión de PC; Arkham Knight es PS4/PC (2015), no PS3. Corren en la Vega 7 a 720p Low.
 - S5: la `UI para elegir` (spec S5 de la pata anterior, nunca desplegada) — RomM como catálogo web en el cluster.
+- S7: `analizar el Kubernetes Enveloping de cada engin ya que quizá no es necesario meterle todo el workload de Kubernetes a esos engines y al video game R stack setup y quizás es mejor correrlos en el host o fuera del Home Lab y Kubernetes o deberíamos integrarlo en Kubernetes.` — decisión de enveloping por componente, y el argumento opuesto considerado en serio.
 - S6: `con la IA, el red building de juegos … está sucediendo` — la recompilación estática es real y cambia el mapa de rutas por título; el plan debe contemplarla como tercera vía, no como curiosidad.
 
 ## Tasks
@@ -24,6 +25,7 @@ Dos afirmaciones falsas quedaron en `main` y se corrigen acá, no se heredan:
 - T1 (S1,S2): corrección de los dos documentos mergeados (42,7 GB/s + rutas de Bloodborne) y actualización de la tabla de acceso en `docs/research/games-hardware-viability.md`. Route: inline. Commit propio, es la deuda.
 - T2 (S2,S6): `docs/research/emulator-requirements-audit.md` — por emulador: qué archivo exige estrictamente, si es de consola o de vendor, qué reemplazo libre existe, qué se degrada sin él. Es el documento que impide repetir la discusión de esta semana. Route: worker.
 - T3 (S4): `docs/guides/arr-stack-acquisition-classes.md` — las **dos clases de adquisición** que ADR-128 no contempla: (a) título con versión de PC → storefront/Proton, sin emulador; (b) exclusivo de plataforma → set DAT verificado. Árbol de decisión, y enmienda a `arr-stack-standards.md` L3c. Route: worker.
+- T10 (S7): `docs/guides/arr-stack-games-enveloping.md` — qué va en Kubernetes y qué no, por componente: RomM y la biblioteca dentro, cores y Sunshine fuera. Con la razón técnica por componente, no preferencia. Enmienda `arr-stack-topology.md`.
 - T4 (S4): medir el corpus real — bajar los DAT de los sets objetivo, sumar el manifiesto, contrastar con los 271 GB disponibles. Convierte los órdenes de magnitud de `videogames-storage-budget.md` en presupuesto. Route: inline, requiere red y disco.
 - T5 (S5): `apps/media/romm/base/` — HelmRelease app-template pinneado, PVC `/config` (`longhorn-strict-local`), mount RO `media/games`, CNP molde navidrome, Service. Route: worker.
 - T6 (S5): `apps/media/romm/production/` + entrada layer-05 + RecurringJob grupo `games`. Route: worker.

@@ -6,8 +6,9 @@ kind: Kustomization
 # PVC cannot mount cross-namespace.
 #
 # No namespace.yaml here on purpose: the `media` Namespace object is owned by
-# apps/media/base/namespace.yaml (one Namespace per family, ADR-117). This
+# apps/media/base/namespace.yaml (one Namespace per family, ADR-114 L0.5). This
 # kustomization only pins the namespace of its own namespaced resources.
+# (ADR-117 is the PSS level of that namespace, a different question.)
 namespace: media
 
 resources:

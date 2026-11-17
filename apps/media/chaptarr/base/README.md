@@ -149,29 +149,33 @@ The API key is **minted by the app on first boot**, not by us, and lives in
 into OpenBao is a later slice, and it must be adopted *from* the record — never
 minted twice — or the app and its consumers disagree.
 
-## Egress: one enumerated lane
+## Egress: one in-cluster peer, never a `toFQDNs` lane
 
-`networking/cnp.yaml` carries exactly one egress rule: `toFQDNs`
-`api2.chaptarr.com` on `:443`. It is what lets Phase A test the metadata
-pipeline and the library-import matcher at all — without it every lookup fails
-closed and the pilot is a boot test.
+The pod's only egress peer is the in-family **gost forward proxy** on `:8888`
+(`networking/cnp.yaml`), driven by `HTTP_PROXY`/`HTTPS_PROXY`/`NO_PROXY` in the
+envelope. gost makes the outbound call under its own policy
+(`apps/media/gost/base/networking/cnp.yaml`), so this pod never needs a world
+lane.
 
-Why `toFQDNs` and not a CIDR list: the name resolves to Cloudflare edge
-addresses (measured 2026-11-17: `104.26.2.238`, `104.26.3.238`,
-`172.67.68.134`), a shared pool with rotating membership, so a CIDR allowlist
-would have to cover most of Cloudflare — strictly wider than one name. The house
-shape for a named external dependency is `toFQDNs`
-(`apps/renovate/base/networkpolicy.yaml:49-75`).
+**This replaced a `toFQDNs api2.chaptarr.com` rule, and the replacement is the
+lesson worth keeping.** Every FQDN lane in this cluster is dead:
 
-Known failure mode, recorded so it is not re-debugged from zero: `toFQDNs` rides
-Cilium's DNS proxy. `apps/portfolio-site/base/networking/cnp-cloudflared.yaml`
-measured it failing for a client that resolved over DoH — empty FQDN cache,
-every dial dying as `no route to host`. Chaptarr is .NET on the normal resolver,
-so the proxy sees the query; if an import fails with no route to host while DNS
-resolves, check `hubble observe --type l7` and `cilium-dbg fqdn cache list` for
-this pod **before** widening anything, and watch `CiliumFqdnCanaryStale`.
+- `docs/adr/122-l7-dns-egress-standard.md` — a `toFQDNs` peer without
+  `rules.dns` never learns (lookups dropped, cache empty), and with the
+  redirect installed the proxy still stayed mute. Decision 1: **never
+  `toFQDNs` alone**. Decision 3: gate every rollout on a green canary — that
+  canary is **red** (`docs/adr/INDEX.md:74`).
+- `docs/til/2026-11-15-dns-proxy-engage.md:5` — "`toFQDNs` egress never worked
+  on this cluster".
+- Ten workloads carry authored FQDN lanes and **none** has evidence of carrying
+  a packet; radarr's and lidarr's own headers say `FQDN proxy received=0,
+  cache empty`.
 
-The rules do not change with time: enumerate the FQDN, never
-`toEntities: [world]`, and keep update, telemetry and registry hosts out until
-each is named and justified. Deleting the block restores default-deny egress and
-leaves the pod with DNS only — nothing else in the slice depends on it.
+The arrs solved it with gost (`apps/media/radarr/base/README.md`, "Metadata
+path: `toFQDNs` inert, gost live"). This pilot now does the same, and the net
+effect versus the FQDN version is **strictly narrower**: one in-cluster peer on
+one port instead of a name-resolution-dependent grant.
+
+If a future image stops honouring the proxy env trio, the failure is a clean
+`407`/connection error at `gost.media.svc.cluster.local:8888`, not a silent
+direct leak — the CNP has no world lane to leak into.

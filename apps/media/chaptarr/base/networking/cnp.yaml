@@ -44,54 +44,58 @@ spec:
         - ports:
             - port: "8789"
               protocol: TCP
-  # EGRESS: exactly one lane, and it is enumerated.
+  # EGRESS: one lane, to an in-cluster forward proxy — never a toFQDNs peer.
   #
-  # WHAT IT IS FOR
-  #   Chaptarr resolves **every** metadata lookup through `api2.chaptarr.com`
-  #   (a hosted third-party service — README.md claims/README of the upstream
-  #   project, recorded in odd/tasks/literature-realm.md L3). With egress
-  #   closed, the identity/matching leg is dark and the pilot can only prove
-  #   the deployment envelope. This lane is what makes Phase A able to answer
-  #   S1 ("the pilot must survive the human's library").
+  # WHY THIS SHAPE AND NOT toFQDNs  (this is the correction from the first
+  # version of this file, which declared `toFQDNs api2.chaptarr.com` and was
+  # wrong on measurement, not on taste)
+  #   Every FQDN lane in this cluster is dead. `docs/adr/122-l7-dns-egress-standard.md`
+  #   records the two findings (a `toFQDNs` peer without `rules.dns` never
+  #   learns; with the redirect installed the proxy stays mute, FQDN cache
+  #   empty), and its decision 1 is "Never `toFQDNs` alone" with decision 3
+  #   gating every rollout on a green canary — the canary is RED
+  #   (`docs/adr/INDEX.md:74`). `docs/til/2026-11-15-dns-proxy-engage.md:5`
+  #   states it without hedging: "`toFQDNs` egress never worked on this
+  #   cluster". Ten workloads carry authored FQDN lanes; not one has recorded
+  #   evidence of carrying a packet (radarr/lidarr/beets lanes say it in their
+  #   own headers: "FQDN proxy received=0, cache empty").
   #
-  # WHY toFQDNs AND NOT toCIDRSet
-  #   `api2.chaptarr.com` resolves to Cloudflare edge addresses
-  #   (104.26.2.238, 104.26.3.238, 172.67.68.134 on 2026-11-17), i.e. a shared
-  #   CDN pool with rotating membership: a CIDR allowlist for it would mean
-  #   most of Cloudflare's ranges, which is strictly wider than one name. The
-  #   house shape for a named external dependency is `toFQDNs`
-  #   (apps/renovate/base/networkpolicy.yaml:49-75; canary in
-  #   infrastructure/controllers/extended/observability/victoriametrics/base/
-  #   networking/cnp-fqdn-egress-canary.yaml).
+  #   The working path is the in-family gost forward proxy, which is how the
+  #   arrs solved the same problem (`apps/media/radarr/base/helm-release.yaml:122-137`,
+  #   `apps/media/radarr/base/README.md` "Metadata path: `toFQDNs` inert, gost
+  #   live"). gost terminates the proxy session and makes the outbound call
+  #   under ITS own egress policy (`apps/media/gost/base/networking/cnp.yaml:31-44`),
+  #   so this pod never needs a world lane and the destination set stays
+  #   enumerable where it belongs.
   #
-  # KNOWN FAILURE MODE, RECORDED
-  #   `toFQDNs` depends on Cilium's DNS proxy observing the query.
-  #   apps/portfolio-site/base/networking/cnp-cloudflared.yaml measured it
-  #   failing for a client that resolved via DoH — the FQDN cache stayed empty
-  #   and every dial died as "no route to host". Chaptarr is .NET using the
-  #   normal resolver, so the proxy does see it; if the import leg ever fails
-  #   with no route to host while DNS resolves, check
-  #   `hubble observe --type l7` and `cilium-dbg fqdn cache list` for this pod
-  #   BEFORE widening anything. `CiliumFqdnCanaryStale` is the cluster-wide
-  #   signal that this path is broken.
+  #   Net effect versus the toFQDNs version: strictly NARROWER. One in-cluster
+  #   peer on one port instead of a name-resolution-dependent grant, and no
+  #   pretence that a rule works when the platform hand-off is broken.
   #
   # NO DNS LANE HERE
-  #   DNS is granted cluster-wide by `ccnp-global-dns-egress` /
-  #   `ccnp-coredns` (ADR-081 corollary 5, ADR-037). A workload CNP never opens
-  #   :53 itself (.agents/skills/design-cilium-policy/SKILL.md, Hard Rules).
+  #   DNS is granted cluster-wide by `ccnp-global-dns-egress` / `ccnp-coredns`
+  #   (ADR-037, ADR-081 corollary 5). A workload CNP never opens `:53` itself
+  #   (`.agents/skills/design-cilium-policy/SKILL.md`, Hard Rules) — and here
+  #   it would also be pointless: the proxy resolves the external name, not
+  #   this pod.
   #
   # REVERSIBILITY
-  #   Deleting this block restores the previous posture: default-deny egress
-  #   from `ccnp-global-zero-trust-baseline` applies again and the pod keeps
-  #   only DNS. Nothing else in the slice depends on the lane.
+  #   Delete this block and default-deny from `ccnp-global-zero-trust-baseline`
+  #   applies again; the env vars then make every outbound call fail closed at
+  #   the proxy address instead of leaking direct.
   #
-  # DELIBERATELY STILL CLOSED: no indexer, no download client, no update host,
-  # no telemetry endpoint. The pilot has no acquisition surface (S8), and the
-  # four Prowlarr indexers carry no book tracker.
+  # DELIBERATELY STILL CLOSED: no world lane, no indexer, no download client,
+  # no update or telemetry host. The pilot has no acquisition surface (S8) and
+  # the four Prowlarr indexers carry no book tracker.
   egress:
-    - toFQDNs:
-        - matchName: "api2.chaptarr.com"
+    # 1. The in-family forward proxy. Narrower than the gost ingress lane it
+    #    answers: pinned to gost's own name label AND to the namespace, so a
+    #    second proxy or a namespace move cannot widen this silently.
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: "media"
+            app.kubernetes.io/name: "gost"
       toPorts:
         - ports:
-            - port: "443"
+            - port: "8888"
               protocol: TCP

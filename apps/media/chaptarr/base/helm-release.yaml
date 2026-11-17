@@ -146,6 +146,23 @@ spec:
               # idle in Phase A: audiobooks are out of scope, ADR-121).
               - name: TMPDIR
                 value: /tmp
+              # Metadata egress rides the in-family gost forward proxy, exactly as
+              # the arrs do (apps/media/radarr/base/helm-release.yaml:122-137).
+              # The direct toFQDNs path is dead cluster-wide (ADR-122 decision 1
+              # bans `toFQDNs` alone; its canary is RED; the TIL is blunt:
+              # "`toFQDNs` egress never worked on this cluster"). The CNP grants
+              # this pod ONE egress peer — gost :8888 — and gost makes the
+              # outbound call under its own fifty-line world lane. NO_PROXY keeps
+              # cluster and in-family peers direct; without it the proxy address
+              # would try to proxy itself. Chaptarr is .NET 10 and reads the
+              # uppercase trio on Unix — same reasoning recorded in radarr's and
+              # lidarr's envelopes, so there is deliberately no lowercase mirror.
+              - name: HTTP_PROXY
+                value: "http://gost.media.svc.cluster.local:8888"
+              - name: HTTPS_PROXY
+                value: "http://gost.media.svc.cluster.local:8888"
+              - name: NO_PROXY
+                value: "localhost,127.0.0.1,10.42.0.0/16,10.43.0.0/16,.svc,.local"
               # DELIBERATELY ABSENT — recorded, never silent:
               #   * Chaptarr__Postgres__*: SQLite is the pilot's point. Postgres
               #     is an optional escape hatch for a realm-scale instance and

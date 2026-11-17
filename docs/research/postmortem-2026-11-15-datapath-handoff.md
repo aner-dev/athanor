@@ -167,23 +167,23 @@ contador TPROXY incrementando y `downstream_cx_total` plano. No usar
   (mediciones citadas literales, crédito suyo). Cilium **v1.20.4**, `cilium/proxy`
   según `go.mod:25`:
   - El listener del Gateway no declara transparencia: los literales están en
-    `operator/pkg/model/translation/envoy_listener.go:309` (combinado) y
+    `upstream:operator/pkg/model/translation/envoy_listener.go:309` (combinado) y
     `:438`/`:483`/`:515` (por puerto); el único socket option aplicado ahí es
     keepalive (`:244`). Los listeners L7 se construyen en
-    `pkg/envoy/xds_server_ads.go:413` (`getListenerConf`) → `:440`
+    `upstream:pkg/envoy/xds_server_ads.go:413` (`getListenerConf`) → `:440`
     (`GetListenerFilter`). `Listener.transparent` y `UseOriginalDst` no aparecen en
     ningún camino de código (0 matches en `pkg/envoy/**` y `operator/**` fuera del
     `listener.pb.go` generado). **`transparent=null` es la forma normal.**
   - `IP_TRANSPARENT` lo aplica **cilium-envoy, incondicionalmente**, vía el filtro
-    `cilium.bpf_metadata`: `pkg/envoy/model.go:159-175`
+    `cilium.bpf_metadata`: `upstream:pkg/envoy/model.go:159-175`
     (`UseOriginalSourceAddress`), aplicado en
-    `pkg/ciliumenvoyconfig/cec_resource_parser.go:520`/`:613`; del lado C++,
+    `upstream:pkg/ciliumenvoyconfig/cec_resource_parser.go:520`/`:613`; del lado C++,
     `cilium/bpf_metadata.cc` ("Set the SO_MARK …, IP_TRANSPARENT & SO_REUSEADDR for
     the listen socket") + `socket_option_ip_transparent.cc:23-45` (`STATE_PREBIND`).
-  - `external-envoy-proxy` **no participa**: única lectura en `pkg/envoy/cell.go:147`
+  - `external-envoy-proxy` **no participa**: única lectura en `upstream:pkg/envoy/cell.go:147`
     (`if !option.Config.ExternalEnvoyProxy { return &onDemandXdsStarter{...} }`), o
     sea sólo decide quién arranca Envoy. No aparece en `pkg/envoy/xds_server*.go`,
-    `pkg/envoy/model.go`, `operator/pkg/model/translation/*` ni
+    `upstream:pkg/envoy/model.go`, `operator/pkg/model/translation/*` ni
     `pkg/ciliumenvoyconfig/*`.
   - En el nodo, `ss -lnptOe --inet-sockopt` (desde el agent hostNetwork) muestra
     **4 listeners de loopback con `transparent`**: `127.0.0.1:18962 fwmark:0xa00`,

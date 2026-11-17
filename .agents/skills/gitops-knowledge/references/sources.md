@@ -426,6 +426,6 @@ pair the generator with a `ResourceSetInputProvider` of `type: ExternalArtifact`
   structure; useful for charts built with `helm package` or `flux build artifact`
 
 **Copy semantics:**
-- `@source/file.yaml` → `@artifact/dest/` copies the file to `dest/file.yaml`
+- `@source/file.yaml` → `@artifact/dest/` copies the file to `upstream:dest/file.yaml`
 - `@source/dir/` copies the directory as a subdirectory
 - `@source/dir/**` copies contents recursively (flattened)

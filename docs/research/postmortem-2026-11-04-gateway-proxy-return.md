@@ -101,7 +101,7 @@ Ingress/Gateway —un balanceador L7 norte-sur— **no la tiene puesta**, así q
 `#46422`.
 
 **Defecto B — Cilium no instala la ruta para una marca que su propio proxy emite.**
-`requireFromProxyRoutes()` en `pkg/proxy/routes.go` instala la regla del magic de egress
+`requireFromProxyRoutes()` en `upstream:pkg/proxy/routes.go` instala la regla del magic de egress
 **solo cuando hay IPsec o WireGuard**. Es decir: una condición de *feature* usada como si
 fuera un invariante. Si el proxy puede emitir la marca, la ruta debe existir, con o sin
 cifrado.

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# document-vault-init.sh — scaffold a private document vault (ADR-108 layout).
+# document-vault-init.sh — scaffold a private document vault (ADR-128 layout).
 #
 # Creates <vault-root>/facturas/ + index.csv with the canonical header and
 # verifies the toolkit-CLI binaries. Operates ONLY on the path given as $1,
@@ -24,8 +24,25 @@ case "$VAULT" in
 esac
 # Git worktrees are allowed ONLY when the facturas/ path itself is ignored:
 # real invoices carry PII and must never be committed anywhere (ADR-128).
-if git -C "$VAULT" rev-parse --show-toplevel >/dev/null 2>&1; then
-  if (cd "$VAULT" && git check-ignore -q "facturas/" 2>/dev/null); then
+# The guard has to fire even when $VAULT does not exist yet — otherwise a
+# brand-new vault under a checkout gets created inside the repo with the check
+# skipped — so: normalize the path without touching the filesystem, locate the
+# repo from the nearest EXISTING ancestor (git -C on a missing directory exits
+# 128, which silently disabled this check), and probe the ignore rule on the
+# normalized target before any mkdir runs.
+vault_target="$(realpath -m "$VAULT")"
+vault_probe="$vault_target"
+while [[ ! -e "$vault_probe" ]]; do
+  probe_parent="$(dirname "$vault_probe")"
+  if [[ "$probe_parent" == "$vault_probe" ]]; then
+    break
+  fi
+  vault_probe="$probe_parent"
+done
+if [[ -e "$vault_probe" ]] && git -C "$vault_probe" rev-parse --show-toplevel >/dev/null 2>&1; then
+  # the trailing slash keeps directory-only rules ('facturas/') matching a
+  # directory that does not exist yet.
+  if git -C "$vault_probe" check-ignore -q "$vault_target/facturas/" 2>/dev/null; then
     echo "ok: $VAULT/facturas is git-ignored (safe)"
   else
     echo "refusing: $VAULT is a git worktree and facturas/ is NOT ignored." >&2

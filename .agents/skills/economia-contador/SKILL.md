@@ -55,3 +55,43 @@ el contador, qué quedó en el vault. Nunca importe, PII ni veredicto legal.
 
 - `docs/guides/professional-fiscal-ar.md` — referencia fiscal del repo (v2026-10-31).
 - `docs/research/factura-e-study-strategy.md` — orden CUIT → punto de venta E → MiPyME → prueba.
+- `docs/research/post-job-operations.md` — qué corre el día que se firma la oferta (antes del mes 1).
+
+### Vault privado (ADR-128): cómo se prepara y cómo se llena
+
+El vault vive **fuera del repo** (`~/finances`, por ejemplo); el repo nunca ve un
+PDF, un CUIT ni un importe. Se prepara una sola vez con
+`scripts/document-vault-init.sh`, que crea la estructura vacía y verifica las
+herramientas (`pdftotext`, `qpdf`, `mlr`, `tesseract`, …):
+
+```bash
+# una vez, desde la raíz del repo; el argumento es el vault, nunca un path del repo
+scripts/document-vault-init.sh "$HOME/finances"
+```
+
+Qué deja en el vault:
+
+```text
+<vault>/facturas/index.csv            # header: fecha,tipo,origen,archivo,sha256,notas
+<vault>/facturas/AAAA-MM/             # una carpeta por mes de emisión
+```
+
+Convención de cada documento (la misma que usa el checklist de arriba):
+`<vault>/facturas/AAAA-MM/AAAA-MM-DD-<tipo>-<origen>-<n>.pdf` y **una fila por
+archivo** en `index.csv` (`mlr` mantiene el CSV; `sha256sum` da la columna
+`sha256`). `tipo` es rol del documento (`factura-e`, `constancia-mipyme`,
+`comprobante-acreditacion`), `origen` la entidad emisora — nunca una persona.
+
+`facturas/` **debe estar git-ignored** donde viva el vault. El script trae un guard
+que se rehúsa con exit 2 y no escribe nada si el vault cae dentro de un worktree
+git y `facturas/` no aparece en su `.gitignore` (medido 2026-11-17: rehúsa con
+exit 2 cuando el path existe y `.gitignore` ignora sólo `*.pdf`, y pasa con exit 0
+cuando ignora `facturas/`).
+
+Ese guard resuelve el ancestro existente más cercano (normaliza con `realpath -m`), así que también rehúsa con exit 2 un vault nuevo cuyo directorio todavía no existe dentro de un repo (medido: path inexistente en worktree sin ignore → exit 2, nada creado; en `/tmp` fuera de todo repo → exit 0). Regla práctica: el vault va **fuera de todo repo** (el caso normal); si por excepción vive dentro de uno, `facturas/` debe estar en su `.gitignore`, verificable con `git check-ignore -v <vault>/facturas/` antes de emitir el primer comprobante.
+
+Separación de planos, para no confundirlas: el **vault** guarda documentos y sus
+filas; el **repo** guarda esta skill, la convención y las plantillas; el
+**backup** es una copia de carpeta entera a `s3://athanor-backups/documents/`
+(ADR-047). Si el vault pide una base de datos para seguir adelante, eso es un DMS
+y entra por pilotaje con gates (ADR-128), no por deriva.

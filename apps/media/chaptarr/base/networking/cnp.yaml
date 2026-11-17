@@ -44,23 +44,54 @@ spec:
         - ports:
             - port: "8789"
               protocol: TCP
-  # EGRESS: intentionally absent, and that is a deliberate Phase A scope
-  # decision, not an oversight:
-  #   * The cluster-wide baseline already applies default-deny egress
-  #     (ccnp-global-zero-trust-baseline: endpointSelector {} + egress to the
-  #     reserved `reserved:none` selector), and the only egress every pod needs
-  #     — DNS — is granted cluster-wide by ccnp-coredns (ADR-081 corollary 5:
-  #     never duplicated per app). Listing an empty `egress:` would be
-  #     equivalent in effect but read as an intentional deny-all, which it is
-  #     not: nothing here has been graded and refused.
-  #   * The CONSEQUENCE is load-bearing and documented in README.md: Chaptarr
-  #     resolves ALL metadata through `api2.chaptarr.com` (a hosted third
-  #     party), so with egress closed the matching/identity leg is dark and
-  #     Phase A tests the deployment envelope, not the beta's metadata
-  #     pipeline. Opening that lane is an authorization with an enumerated
-  #     FQDN and its own evidence (the `api2.chaptarr.com` dependency is
-  #     recorded in odd/tasks/literature-realm.md L3) — it is Phase B work,
-  #     never a quiet addition to this file by an agent.
-  #   * No indexer, download client or update host is admitted: there is no
-  #     acquisition surface in Phase A (S8) and the four Prowlarr indexers
-  #     carry no book tracker.
+  # EGRESS: exactly one lane, and it is enumerated.
+  #
+  # WHAT IT IS FOR
+  #   Chaptarr resolves **every** metadata lookup through `api2.chaptarr.com`
+  #   (a hosted third-party service — README.md claims/README of the upstream
+  #   project, recorded in odd/tasks/literature-realm.md L3). With egress
+  #   closed, the identity/matching leg is dark and the pilot can only prove
+  #   the deployment envelope. This lane is what makes Phase A able to answer
+  #   S1 ("the pilot must survive the human's library").
+  #
+  # WHY toFQDNs AND NOT toCIDRSet
+  #   `api2.chaptarr.com` resolves to Cloudflare edge addresses
+  #   (104.26.2.238, 104.26.3.238, 172.67.68.134 on 2026-11-17), i.e. a shared
+  #   CDN pool with rotating membership: a CIDR allowlist for it would mean
+  #   most of Cloudflare's ranges, which is strictly wider than one name. The
+  #   house shape for a named external dependency is `toFQDNs`
+  #   (apps/renovate/base/networkpolicy.yaml:49-75; canary in
+  #   infrastructure/controllers/extended/observability/victoriametrics/base/
+  #   networking/cnp-fqdn-egress-canary.yaml).
+  #
+  # KNOWN FAILURE MODE, RECORDED
+  #   `toFQDNs` depends on Cilium's DNS proxy observing the query.
+  #   apps/portfolio-site/base/networking/cnp-cloudflared.yaml measured it
+  #   failing for a client that resolved via DoH — the FQDN cache stayed empty
+  #   and every dial died as "no route to host". Chaptarr is .NET using the
+  #   normal resolver, so the proxy does see it; if the import leg ever fails
+  #   with no route to host while DNS resolves, check
+  #   `hubble observe --type l7` and `cilium-dbg fqdn cache list` for this pod
+  #   BEFORE widening anything. `CiliumFqdnCanaryStale` is the cluster-wide
+  #   signal that this path is broken.
+  #
+  # NO DNS LANE HERE
+  #   DNS is granted cluster-wide by `ccnp-global-dns-egress` /
+  #   `ccnp-coredns` (ADR-081 corollary 5, ADR-037). A workload CNP never opens
+  #   :53 itself (.agents/skills/design-cilium-policy/SKILL.md, Hard Rules).
+  #
+  # REVERSIBILITY
+  #   Deleting this block restores the previous posture: default-deny egress
+  #   from `ccnp-global-zero-trust-baseline` applies again and the pod keeps
+  #   only DNS. Nothing else in the slice depends on the lane.
+  #
+  # DELIBERATELY STILL CLOSED: no indexer, no download client, no update host,
+  # no telemetry endpoint. The pilot has no acquisition surface (S8), and the
+  # four Prowlarr indexers carry no book tracker.
+  egress:
+    - toFQDNs:
+        - matchName: "api2.chaptarr.com"
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP

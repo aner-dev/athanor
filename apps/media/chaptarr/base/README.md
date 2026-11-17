@@ -93,8 +93,7 @@ declared instead of faked:
 
 The pilot is a question, so it needs an answerable ending.
 
-**What it proves** (all reachable with egress closed and zero acquisition
-surface):
+**What it proves** (all reachable with zero acquisition surface):
 
 1. The image boots as uid 568 on this cluster with an immutable rootfs and an
    emptyDir `/tmp` — or it does not, which is itself the finding.
@@ -117,13 +116,6 @@ surface):
   sync, no qBittorrent wiring. "Configure the indexer" is the wrong diagnosis:
   the indexer does not exist, and admitting one is a separate slice gated by the
   provider criteria.
-- **Nothing about metadata matching.** Chaptarr resolves all metadata against
-  `api2.chaptarr.com`, a hosted third party, and this pod has no egress lane:
-  the cluster baseline (`ccnp-global-zero-trust-baseline`) denies egress for
-  every pod and only cluster DNS is granted. So author/book lookups and the
-  library-import matcher will fail closed. Opening that lane means naming the
-  FQDN in `networking/cnp.yaml` with its own evidence — Phase B work, an
-  explicit authorization, and a decision for the human, not a tidy-up.
 - **Nothing about reading.** Chaptarr has no OPDS: it is acquisition, identity
   and organization, not a reader. A literature rung that a phone can read needs
   its own reader decision, which this pilot does not make.
@@ -157,12 +149,29 @@ The API key is **minted by the app on first boot**, not by us, and lives in
 into OpenBao is a later slice, and it must be adopted *from* the record — never
 minted twice — or the app and its consumers disagree.
 
-## Egress: absent on purpose
+## Egress: one enumerated lane
 
-No egress lane is authored (`networking/cnp.yaml`). The cluster-wide baseline
-already denies all egress and grants DNS cluster-wide; listing an empty
-`egress:` would read as a graded deny-all, which it is not. The consequence is
-in "What it cannot prove" above: `api2.chaptarr.com` is unreachable in Phase A.
-When Phase B opens it, the rules do not change: enumerate the FQDN, never
-`toEntities: [world]`, and keep the update/telemetry hosts out until they are
-each named and justified.
+`networking/cnp.yaml` carries exactly one egress rule: `toFQDNs`
+`api2.chaptarr.com` on `:443`. It is what lets Phase A test the metadata
+pipeline and the library-import matcher at all — without it every lookup fails
+closed and the pilot is a boot test.
+
+Why `toFQDNs` and not a CIDR list: the name resolves to Cloudflare edge
+addresses (measured 2026-11-17: `104.26.2.238`, `104.26.3.238`,
+`172.67.68.134`), a shared pool with rotating membership, so a CIDR allowlist
+would have to cover most of Cloudflare — strictly wider than one name. The house
+shape for a named external dependency is `toFQDNs`
+(`apps/renovate/base/networkpolicy.yaml:49-75`).
+
+Known failure mode, recorded so it is not re-debugged from zero: `toFQDNs` rides
+Cilium's DNS proxy. `apps/portfolio-site/base/networking/cnp-cloudflared.yaml`
+measured it failing for a client that resolved over DoH — empty FQDN cache,
+every dial dying as `no route to host`. Chaptarr is .NET on the normal resolver,
+so the proxy sees the query; if an import fails with no route to host while DNS
+resolves, check `hubble observe --type l7` and `cilium-dbg fqdn cache list` for
+this pod **before** widening anything, and watch `CiliumFqdnCanaryStale`.
+
+The rules do not change with time: enumerate the FQDN, never
+`toEntities: [world]`, and keep update, telemetry and registry hosts out until
+each is named and justified. Deleting the block restores default-deny egress and
+leaves the pod with DNS only — nothing else in the slice depends on it.

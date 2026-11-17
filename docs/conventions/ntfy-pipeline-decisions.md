@@ -25,7 +25,7 @@ Decisión: **pipeline del cluster con dashboard**, no cron directo a ntfy.
   es breaking). Métricas nuevas: `jev_shadow_pairs_total` (gauge),
   `jev_shadow_last_push_timestamp_seconds` (gauge, liveness, espejo de
   `llm_usage_last_sync_timestamp_seconds`).
-- Regla: copiar `infrastructure/.../observability/rules/llm-usage-rules.yaml`
+- Regla: copiar `infrastructure/controllers/extended/observability/victoriametrics/base/observability/rules/llm-usage-rules.yaml`
   (grupo `observability`, intervalo 30s); registrar en el `kustomization.yaml`
   de rules con label `athanor.io/rule: "true"`. El topic **no** va en annotations:
   lo decide el routing del alerts-manager por `alertgroup` (default `ntfy-system`;

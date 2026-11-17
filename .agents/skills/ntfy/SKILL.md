@@ -85,7 +85,7 @@ pinned image `docker.io/binwiederhier/ntfy:v2.31.0`
 In-cluster consumers address `http://ntfy.ntfy.svc.cluster.local:8080`; the
 UI/API hostname `ntfy.athanor.local` is on the internal Cilium Gateway, with
 `https://ntfy.athanor.local:9444` as the working TCP-bypass lane
-(`base/server.yaml:1-12`). Producers never use the hostname — they use the
+(`apps/observability/ntfy/base/server.yaml:1-12`). Producers never use the hostname — they use the
 ClusterIP service.
 
 ## Read-only vs mutating

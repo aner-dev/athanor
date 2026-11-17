@@ -51,7 +51,7 @@ TLS at the Gateway (never per-route, never re-encrypted to the backend).
 
 Files:
 `infrastructure/controllers/core/networking/cilium/base/networking/gateways/internal/gateway-internal.yaml`,
-`.../gateways/external/gateway-external.yaml`.
+`infrastructure/controllers/core/networking/cilium/base/networking/gateways/external/gateway-external.yaml`.
 
 The asymmetry is deliberate: the internal Gateway is permissive (any route may
 attach and must still claim a hostname), the external one is opt-in by namespace

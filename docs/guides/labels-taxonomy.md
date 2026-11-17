@@ -57,7 +57,7 @@ Scope rule: a "selector" here is Cilium/Gateway/VM discovery input (peer, target
 | `athanor.io/component` | `metadata-only` | Zero selector readers | NOTE the divergence: `app.kubernetes.io/component` (below) IS selected; this `athanor.io/` twin is not. Do not merge them ad-hoc. |
 | `app.kubernetes.io/component` | `metadata-only` | VIOLATIONS (do not extend): CNP peers (`cert-manager/cnp.yaml:17`, `external-secrets/cnp.yaml:17`, `openbao/cnp.yaml:42,124`, `cnp-cilium-spire.yaml:27,76`); VM target selectors (`openbao/scrape-pod.yaml:15`, `openbao/probe.yaml:30`) | Convention is metadata. Cilium-peer uses are policy-track follow-up; VM-target uses are sibling-track follow-up. |
 | `app.kubernetes.io/part-of` | `metadata-only` | VIOLATION (do not extend): VM target selector (`flux-operator/scrape-service.yaml:12`) | Single-consumer; sibling-track owns the migration. Never add new selectors on it. |
-| `app.kubernetes.io/instance` | `metadata-only` | VIOLATION (do not extend): VM target selector (`external-secrets/scrape-service-core.yaml:12`) | Single-consumer; sibling-track owns the migration. |
+| `app.kubernetes.io/instance` | `metadata-only` | VIOLATION (do not extend): VM target selector (`infrastructure/controllers/core/security/external-secrets/base/observability/scrape-service-core.yaml:12`) | Single-consumer; sibling-track owns the migration. |
 | `app.kubernetes.io/managed-by` | `metadata-only` | Zero selector readers | GitOps inventory (`flux`). |
 | `app.kubernetes.io/version` | `metadata-only` | Zero selector readers | Vendored CRD revisions only (`infrastructure/crds/*`). |
 | `athanor.io/role` | `metadata-only` | VIOLATIONS (do not extend): Cilium peers (`ccnp-rustfs-s3-access.yaml:18`, cilium `cnp.yaml:113,169`); VM target selectors (`openbao/scrape-pod.yaml:16`, `openbao/probe.yaml:31`, `flux-operator/scrape-service.yaml:13`) | Self-only identity by verdict, not by reality — yet. Removing the peer uses is policy follow-up; VM-target uses are sibling-track. No NEW selectors on `role`. |
@@ -75,7 +75,7 @@ Scope rule: a "selector" here is Cilium/Gateway/VM discovery input (peer, target
 | `athanor.io/velero-backup` | `reserved-pending` | Setters (`forgejo/database-postgres.yaml:16`), zero readers | Same: decided-future, do not wire ad-hoc. |
 | `athanor.io/rustfs-backup` | `reserved-pending` | Setters (`forgejo/database-postgres.yaml:17`), zero readers | Same. |
 | `athanor.io/backup-tier` | `reserved-pending` | Comment-only (`rustfs/helm-release.yaml:48`), zero live sets | Same. |
-| `athanor.io/log-format` | `reserved-pending` | 1 label setter (`openbao/helm-release.yaml:47`), zero readers; pending Loki | `ntfy/server.yaml:59` `log-format:` is app config, not a label — out of scope. |
+| `athanor.io/log-format` | `reserved-pending` | 1 label setter (`openbao/helm-release.yaml:47`), zero readers; pending Loki | `apps/observability/ntfy/base/server.yaml:59` `log-format:` is app config, not a label — out of scope. |
 | `athanor.io/gateway: internal` | `reserved-pending` | Set (`gateway-internal.yaml`, several namespaces), selected by nothing (`cilium-internal` uses `All`) | The Gateway ignores this value today. |
 | `athanor.io/scrape-port` | `reserved-pending` | Zero references repo-wide | Pending-consumer note: no reader, no setter — do not invent one without the consumer landing first. |
 | `athanor.io/telemetry-path` | `reserved-pending` | Zero references repo-wide | Same pending-consumer note. |

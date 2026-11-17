@@ -1,5 +1,5 @@
 - If you ever plan to run Java-based applications (like some monitoring tools or older enterprise FOSS) or if you want to export this cert easily, you can tell cert-manager to also generate a PKCS12 or JKS file inside the same Secret.
-- see -> `infrastructure/controllers/cert-manager/base/certificate.yaml`
+- see -> `apps/authelia/base/networking/in-cluster-issuer/certificate.yaml`
 ```yaml
   keystores:
     pkcs12:

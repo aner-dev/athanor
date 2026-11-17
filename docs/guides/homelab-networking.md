@@ -69,7 +69,7 @@ appendix (T2), not here.
 | Two Envoy-backed Gateways, `internal` + `external`, both in `kube-system` | `infrastructure/controllers/core/networking/cilium/base/networking/gateways/internal/gateway-internal.yaml:2-13`, `infrastructure/controllers/core/networking/cilium/base/networking/gateways/external/gateway-external.yaml:2-13` |
 | Internal listeners: HTTP 80, HTTPS 443 (terminate, per-zone wildcard), TCP 2222 (ssh), TCP 9444 (ntfy pure-L4 bypass) | `gateway-internal.yaml:17-62` |
 | External listeners: HTTP 80 + HTTPS 443, strict namespace selector | `gateway-external.yaml:18-45` |
-| GatewayClasses `cilium-internal` / `cilium-external` with config refs; both configs are `type: LoadBalancer` | `gateway-class-internal.yaml:2-10`, `gateway-class-external.yaml:2-10`, `gateways/gatewayclassconfig.yaml:2-15` |
+| GatewayClasses `cilium-internal` / `cilium-external` with config refs; both configs are `type: LoadBalancer` | `gateway-class-internal.yaml:2-10`, `gateway-class-external.yaml:2-10`, `infrastructure/controllers/core/networking/cilium/base/networking/gateways/gatewayclassconfig.yaml:2-15` |
 | No per-app CECs — Envoy is configured at the Gateway level only | **VERIFIED** by absence: no `CiliumEnvoyConfig` object under `apps/` or `infrastructure/` (scout G1) |
 | Policy is L3/L4 identity-based; no L7 policy in workloads | **VERIFIED** by the backend CNP exemplar (`apps/forgejo/base/networking/cnp.yaml:79-96`, rule 3 is pure-L4 `world`+`ingress` on the app port) |
 | Hubble enabled with sensitive-data redaction (URL query, userinfo, auth headers) | `cilium/base/helm-release.yaml:285-303` |

@@ -4,7 +4,7 @@ Snippets live with the skill that owns them, never in a shared monolith.
 
 ## Rule
 
-- Every skill keeps its own baseline snippets under its `assets/` directory (e.g. `design-cilium-policy/assets/cnp-baseline.json`).
+- Every skill keeps its own baseline snippets under its `assets/` directory (e.g. `.agents/skills/helmrelease-baseline/assets/helmrelease-envelope.json`).
 - `.opencode/skills/_shared/snippets.md` (the 891-line all-CRD dump) is deprecated: migrate per skill, then delete. No new snippets go there.
 - `SKILL.md` stays concise and points at its assets; templates, schemas, and boilerplate never live in the skill body.
 

@@ -74,8 +74,9 @@ or jobs that mutate state — those route elsewhere (see Decision Gates).
   silent in `--cron`, transition→loud once, unreachable→exit 2. No live
   dependency in the test.
 - Handoff: script path, cron line, test evidence, topic name.
-- Registry: after landing, note that `/skill-registry:refresh` is
-  human-run; do NOT edit `.atl/skill-registry.md` by hand.
+- Registry: the skill registry is a generated, machine-local cache (gitignored
+  `.atl/`, refreshed by the human-run `/skill-registry:refresh`); never hand-edit
+  it. The tracked inventory of house skills is the `.agents/skills/` tree itself.
 
 ## References
 

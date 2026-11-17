@@ -97,7 +97,9 @@ avoid (`docs/guides/arr-stack-standards.md` L0,
 ### 4. A fourth lifecycle class: `irreplaceable`
 
 Save-states, BIOS/firmware and stateful app DBs are not re-acquirable. They
-carry Retain + snapshots **and** the S3 lane, while `media/games` itself
+carry Retain + snapshots **and** the `athanor-vault` lane (ADR-047 defines that bucket
+as strict-offsite and immutable; `athanor-backups` is high-rotation system dumps and is
+the wrong home for a save-state), while `media/games` itself
 stays Retain + snapshots under a RecurringJob group `games`
 (`docs/guides/arr-stack-topology.md` §Pata videojuegos,
 `docs/guides/arr-stack-standards.md` L0). Precedent:
@@ -116,7 +118,7 @@ and how.
 
 | Prior decision | What changes | Kind |
 |---|---|---|
-| ADR-047, taxonomy item 3 `athanor-media` — "Scraped/automated media (Arr stack, …) … no offsite backup needed" | The re-downloadable premise stops covering the whole family: a fourth class, `irreplaceable`, is not re-acquirable and therefore carries Retain + snapshots **and** the S3 lane. The bucket taxonomy, its access isolation and "no offsite for the rest" stand unchanged. | **Narrows ADR-047**; it stays `Accepted` |
+| ADR-047, taxonomy item 3 `athanor-media` — "Scraped/automated media (Arr stack, …) … no offsite backup needed" | The re-downloadable premise stops covering the whole family: a fourth class, `irreplaceable`, is not re-acquirable and therefore carries Retain + snapshots **and** the `athanor-vault` lane. The bucket taxonomy, its access isolation and "no offsite for the rest" stand unchanged. | **Narrows ADR-047**; it stays `Accepted` |
 | ADR-121 (audiobook engine), whose Context records the irreplaceable case as a named one-off | Promoted to a class: the audiobook library becomes one member of `irreplaceable` instead of an exception. ADR-121's engine Decision (Audiobookshelf, audioserve rejected) stands unchanged. | **Generalises ADR-121**; it stays `Proposed` |
 | The family-wide acquisition invariant "Prowlarr is the SSOT of trackers" (`docs/guides/arr-stack-standards.md` L2) | Scoped to the legs BitTorrent can carry: this leg's primary lane is a DAT manifest and Prowlarr does not participate — the tracker firewall is scoped to BitTorrent sources Prowlarr can query, which puts a DAT lane outside it (`docs/research/videogames-lane.md` §5.3). No ADR records that invariant, so nothing is superseded in this directory. | **Narrows L2** to BitTorrent-shaped legs |
 | ADR-114 (single shared `/data`, no per-type or per-namespace split) and ADR-117 (`media` at `enforce: privileged`, capability-class) | Applied, not changed: one more media kind on the same volume, one more occupant of the same namespace. | **Reaffirms** |

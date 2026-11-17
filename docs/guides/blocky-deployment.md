@@ -186,7 +186,7 @@ Breaking this loop required an imperative, "break-glass" intervention. By manual
 - When you use Cilium as a LoadBalancer, you are essentially telling Cilium:
   - "Take this IP from my LAN (e.g., 192.168.1.192) and map it to a Service in my Cluster."
 
-- This is why your customDNS mapping athanor.local: 192.168.1.192 works (`blocky/config.yaml`.)
+- This is why your customDNS mapping athanor.local: 192.168.1.192 works (`infrastructure/controllers/extended/networking/blocky/base/config.yaml`.)
   - Your browser (on the LAN) asks for `athanor.local`, gets a LAN IP, and then Cilium "sucks" that traffic into the Cluster.
 
 

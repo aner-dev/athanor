@@ -51,7 +51,7 @@ Source specs (canonical, in `main`): `odd/tasks/forgejo-observability.md`,
    hunk was WRONG and is superseded**: adding `athanor.io/scrape-target: pod` there mutates
    `spec.selector.matchLabels` because chart 17.3.2 renders that map into Deployment metadata
    + selector + pod template (verified against tag `v17.3.2` template
-   `templates/gitea/deployment.yaml`; the chart has NO pod-only label knob —
+   `upstream:templates/gitea/deployment.yaml`; the chart has NO pod-only label knob —
    `deployment.annotations` is metadata-only, `gitea.podAnnotations` is annotations-only).
    The #413 end state keeps this map byte-identical to live
    (`app.kubernetes.io/component: "server"` only) and enrolls the pod via

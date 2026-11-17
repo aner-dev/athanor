@@ -8,11 +8,11 @@ Scope: What is missing/blocked in the arr-stack today + what to seed as agentic 
 Reference implementation today: only `apps/qbittorrent/` is LIVE (`apps/kustomization.yaml:24`). Zero manifests for sonarr/radarr/prowlarr/lidarr/bazarr/jellyfin/navidrome/recyclarr.
 
 1. **PF incomplete — CLOSED 2026-11-10** — `pf-update` now POSTs `setPreferences` over loopback (stdlib urllib, `listen_port` + `random_port`/`upnp` false, 45s retry). Verify `bypass_local_auth` for localhost on first live reconcile.
-2. **RecurringJob group — CLOSED 2026-11-10** — `apps/qbittorrent/base/storage/recurring-jobs.yaml` (daily snapshot retain 7 + weekly S3 backup retain 4, group `qbittorrent`, `longhorn-system`) wired pin-free from `production/kustomization.yaml` as a direct file resource (never through base's namespace pin). Single-volume tradeoff noted in-file: snapshots cover incomplete/ too until a cleanup cron lands.
-3. **No Recyclarr / Guide-Sync, no quality-as-code, no naming-as-code** — TRaSH naming/quality only as prose (`arr-stack-standards.md:28-31`, `arr-movies-series/SKILL.md:17-20`). Nothing executable, nothing diffable.
+2. **RecurringJob group — CLOSED 2026-11-10** — `apps/media/qbittorrent/base/storage/recurring-jobs.yaml` (daily snapshot retain 7 + weekly S3 backup retain 4, group `qbittorrent`, `longhorn-system`) wired pin-free from `apps/media/qbittorrent/production/kustomization.yaml` as a direct file resource (never through base's namespace pin). Single-volume tradeoff noted in-file: snapshots cover incomplete/ too until a cleanup cron lands.
+3. **No Recyclarr / Guide-Sync, no quality-as-code, no naming-as-code** — TRaSH naming/quality only as prose (`arr-stack-standards.md:28-31`, `.agents/skills/arr-movies-series/SKILL.md:17-20`). Nothing executable, nothing diffable.
 4. **No VPN provider / credentials** — gluetun placeholder (`helm-release.yaml:56-63`), egress deferred (`cnp.yaml:44-60`). Stack idle by design (kill-switch without provider = no internet). Blocks any real download test.
 5. **No consumers / internal routes** — no Jellyfin/Navidrome, no Gateway/HTTPRoute `*.athanor.local` for media. L4 unstarted.
-6. **L0.5 namespace inconsistency** — `docs/guides/arr-stack-storage-strategy.md:73-82` declares single `media` ns DECIDED + migration of `qbittorrent-data`, but `:84-89` lists it Open and `apps/qbittorrent/base/namespace.yaml:4` still uses `qbittorrent`. No `media` ns in `infrastructure/`.
+6. **L0.5 namespace inconsistency** — `docs/guides/arr-stack-storage-strategy.md:73-82` declares single `media` ns DECIDED + migration of `qbittorrent-data`, but `:84-89` lists it Open. The workload side has since migrated (`apps/media/qbittorrent/base/kustomization.yaml:17` renders into `media`, `apps/kustomization.yaml:23` records the move, namespace object `apps/media/base/namespace.yaml`), so the stale half is the storage-strategy doc's own status list.
 7. **ADR-114 not indexed — CLOSED 2026-11-10** — row added to `docs/adr/INDEX.md` Storage table (`check-adr.sh` PASS, 7/7).
 8. **Vocabulary gap — CLOSED 2026-11-10** — `torrent-plane` / `media-stack` / `media-library` added as proposed terms to `ubiquitous-language.md`.
 9. **Observability gap** — no `/metrics` declared nor absence-README for qbittorrent; no VMServiceScrape/VMRule for the stack.
@@ -40,7 +40,7 @@ Seed now (T-tasks, Proposed):
 
 After first usage (promote on evidence):
 
-- **T6 `arr-music-split`** — extend `arr-music/SKILL.md` with Beets-writer vs Lidarr-mover friction observed in real imports (Write Tags, import.move/copy, work/mb_workid classical path).
+- **T6 `arr-music-split`** — extend `.agents/skills/arr-music/SKILL.md` with Beets-writer vs Lidarr-mover friction observed in real imports (Write Tags, import.move/copy, work/mb_workid classical path).
 - **T7 `arr-capacity`** — real RAM/CPU + 810 GB fit model once family is deployed (feeds `capacity-analyst` skill).
 - **T8 `arr-observability`** — VMServiceScrape/VMRule or absence-READMEs once `/metrics` surface is probed live.
 

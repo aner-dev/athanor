@@ -197,7 +197,7 @@ kubectl get secret <name> -n <ns>     # came back? (names only — §6)
 
 A delete-then-recreate is a *create* to Reloader, so this path depends on
 `reloader.reloadOnCreate` being `true`. It is set `true` in
-`infrastructure/.../stakater-reloader/base/helm-release.yaml`; the upstream default is `false`,
+`infrastructure/controllers/extended/security/stakater-reloader/base/helm-release.yaml`; the upstream default is `false`,
 and under the default a re-created `Secret` raises **no event at all** — the consumer keeps
 serving the old material until someone notices.
 

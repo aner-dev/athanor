@@ -26,7 +26,7 @@ there was heat without attribution.
 Sidecar in the runner pod over the already-mounted podman socket, sampling
 libpod `stats` for `FORGEJO-ACTIONS-TASK-*` containers, pushing OTLP/HTTP
 to `otel-collector-agents.otel-collector.svc.cluster.local:4318` through
-one CNP lane (`forgejo-runner/base/networking/cnp.yaml`). Everything
+one CNP lane (`apps/forgejo-runner/base/networking/cnp.yaml`). Everything
 in-repo, removable in one PR.
 
 ## Corte fino (mechanical details)

@@ -9,7 +9,7 @@ Centrar todo en `gh` + `gh api` como escape hatch. NO sumar `forge`.
 ## Gaps reales de `gh` en este repo (no son de superficie)
 
 - Notifications sin subcomando nativo → ya cubierto con `gh api notifications` + `scripts/gh-harness.sh notify-poll` (`docs/conventions/github-cli-standard.md:274`, `odd/tasks/gh-cli-harness.md:89`).
-- Fine-grained PAT → 403 en `/notifications` → obliga C3 classic `notifications`-only. Es límite de la API, no del CLI. Ningún CLI lo arregla (`gh-notifications/SKILL.md:26-29`).
+- Fine-grained PAT → 403 en `/notifications` → obliga C3 classic `notifications`-only. Es límite de la API, no del CLI. Ningún CLI lo arregla (`.agents/skills/gh-notifications/SKILL.md:26-29`).
 - GitHub App (C2) no abre issues externos ni lee notifications → sostiene C1/C1a/C3 (`github-token-broker.md` §D).
 - Dedupe `thread id + updated_at`, state-file, `expires-at` → código nuestro, ningún CLI lo da.
 - Bordes `gh api`: `--jq` vs `--template` excluyentes, `--paginate --slurp` + `--jq` no soportado (cli/cli#10261, cli/cli#10459). Molesto, no bloqueante.

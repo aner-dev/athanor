@@ -37,8 +37,8 @@ The only proven path is bypassing Envoy with `protocol: TCP` + `TCPRoute`.
 
 2. **TCPRoute** (owned by the app) at
    `apps/<area>/<app>/base/networking/route-tcp-ui.yaml` (full template in
-   the skill's `references/gateway-tcp-bypass.md`). Register it in the app's
-   `base/networking/kustomization.yaml`.
+   the skill's `references/gateway-tcp-bypass.md`). Register it in that app's own
+   `base/networking/` kustomization.
 
 3. **Backend serves TLS itself.** The Gateway never sees the key (wildcard
    `Certificate` in the app namespace, `PROTOCOL=https` or equivalent).

@@ -23,7 +23,7 @@ Cardamum + tcard (vCard↔TOML). Calendario: Calendula + tcal (iCal↔TOML).
 Seguridad: Ortie (OAuth2 tokens). Config: Pimconf (autoconfig, DNS SRV,
 well-known URLs). Framework compartido: pimalaya-cli/config/tui. Financiado por
 NLnet/NGI (2022→2027). Skill upstream de referencia: `openclaw/openclaw`
-`skills/himalaya/SKILL.md` (adaptada en `.agents/skills/email-triage/`).
+`upstream:skills/himalaya/SKILL.md` (adaptada en `.agents/skills/email-triage/`).
 
 ## Veredictos por herramienta (instalar / parked / out)
 

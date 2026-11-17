@@ -1,7 +1,7 @@
 # Namespace Label Contract
 
 Companion to [labels-taxonomy.md](labels-taxonomy.md) (cluster-wide label layers) and
-[ADR-061](../../adr/061-cilium-peer-selector-standard.md) (WHEN to use short vs long peer selectors).
+[ADR-061](../adr/061-cilium-peer-selector-standard.md) (WHEN to use short vs long peer selectors).
 This document answers a narrower question: **which labels may appear on a `namespace.yaml`,
 who owns each one, and what consumes it.** Anything not in the tables below does not belong
 on a Namespace object.
@@ -10,7 +10,7 @@ on a Namespace object.
 
 | Plane | Owner | How it lands on the Namespace | Policy role |
 |-------|-------|-------------------------------|-------------|
-| Machinery | Kustomize `labels:` transformer (`base/kustomization.yaml`, ADR-045/058) | Injected at build time into the rendered manifest, applied by Flux | Identity/ownership inventory. Never hand-written. Never gate access on these — they describe, they don't authorize. |
+| Machinery | Kustomize `labels:` transformer (the app's base kustomization, ADR-045/058) | Injected at build time into the rendered manifest, applied by Flux | Identity/ownership inventory. Never hand-written. Never gate access on these — they describe, they don't authorize. |
 | Capability | Human, literally in `namespace.yaml` | Written by the app author, applied by Flux | Access grants. Every row in §2 is read by at least one Cilium selector, Gateway selector, or scrape discovery rule. |
 | Platform admission | Human, literally in `namespace.yaml` | Written by the app author | Pod Security Standards, operator flags. Unrelated to network policy; listed in §3 only to keep them out of §2. |
 
@@ -75,7 +75,7 @@ duplicated here; this contract is the key inventory that rule operates on.
 
 - **FIXED 2026-10-06 (non-canonical variant):** `io.kubernetes.pod.namespace.labels.athanor.io/metrics-scrape`
   matched neither canonical form. Normalized to `io.cilium.k8s.namespace.labels.athanor.io/metrics-scrape`
-  in `blackbox-exporter/base/networking/cnp.yaml:31` and
+  in `infrastructure/controllers/extended/observability/blackbox-exporter/base/networking/cnp.yaml:31` and
   `ccnp-infra-observability-baseline.yaml:71`. Verifier `scripts/check-namespaces.sh`
   (§6.4) rejects the old variant. CLOSED.
 - **Zone-enum drift:** `labels-taxonomy.md` lists `edge/infra/observability/workloads`; live

@@ -62,7 +62,7 @@ prowler kubernetes --output-directory /tmp/prowler-out --output-formats csv
 ## 6. Status at time of writing
 
 - Merged: `kernel-range-signal` (#585 + fix #589) — SIGNAL proxy for CVE-2026-98432.
-- In review (sibling lane `ci/trivy-config-signal`, unmerged): `trivy-config-signal` — 183 targets, 2 accepted HIGHs, fixtures 9/9, shellcheck clean, RED+GREEN proven on real data.
+- Merged (#594, `ef28afdba`): `trivy-config-signal` — 183 targets, 2 accepted HIGHs, fixtures 9/9, shellcheck clean, RED+GREEN proven on real data; post-merge deep test on `forgejo/main` green (fixtures, checker, SARIF, validate-yaml, CI-mirror).
 - PENDING (operator decision, never agent-executed): host kernel update + reboot.
 - Deferred behind triggers: gates promotion, cosign, runtime operators, policy engines.
 

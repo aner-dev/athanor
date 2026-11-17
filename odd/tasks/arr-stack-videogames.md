@@ -21,18 +21,18 @@ Invariantes heredados que S9 no puede violar sin spec nuevo: un solo PVC `qbitto
 
 ## Tasks
 
-- T1 (S1-S9): crear este documento como commit #1 de la branch + proyección `todo`. Route: inline. Commit: `docs(odd): abrir arr-stack-videogames`.
-- T2 (S3): scout — fuentes de metadata por dominio (cine, música, juegos, ciencia, literatura) con evidencia `path:line`/URL y el criterio de admisión de cada una. Route: explore.
-- T3 (S5): scout — catálogo de engines de emulación (por plataforma, estado del arte 2026, requisitos, soporte de input y de metadata), con descarte razonado. Route: explore.
-- T4 (S6): scout — trackers privados de juegos/ROMs + su existencia real como `indexer-definition` en Prowlarr, contra los cinco gates. Route: explore.
-- T5 (S7,S8): scout + síntesis — matriz hardware actual (Vega iGPU) y GPU 16 GB contra plataformas y los títulos nombrados. Route: explore, síntesis inline.
-- T6 (S3): escribir `docs/conventions/metadata-enrichment.md` — protocolo agnóstico de dominio, con los tres planos de cine como precedente y ciencia/literatura como casos. Route: inline, tras T2.
-- T7 (S1): escribir `docs/guides/arr-stack-intent.md` — intent SSOT de la biblioteca. Route: inline, tras T6.
-- T8 (S2): puente PANSOFÍA↔biblioteca — nota en el vault PKM + referencia desde este repo. **Requiere grant de escritura fuera del repo** (`/home/aner/pkm`). Route: inline, tras T7.
-- T9 (S4): escribir presupuesto hipotético de storage con los números reales medidos y el horizonte NAS. Route: inline, tras T5.
-- T10 (S5,S6): escribir `docs/research/videogames-lane.md` — veredictos de engines, tracker y ruta de reproducción. Route: inline, tras T3, T4, T5.
-- T11 (S7,S8): escribir la nota de viabilidad hardware↔juegos + pilot GPU 16 GB. Route: inline, tras T5.
-- T12 (S9): topología — `games/` en `arr-stack-topology.md` + L0 del estándar + skill `arr-games`. Route: inline, último; puede rediseñar el estándar por S9.
+- T1 (S1-S9): crear este documento como commit #1 de la branch + proyección `todo`. Route: inline. **Commit: `394baa638`.**
+- T2 (S3): scout — fuentes de metadata por dominio (cine, música, juegos, ciencia, literatura) con evidencia y criterio de admisión. Route: explore. **Hecho:** scout `mwkrt8h4` → invariante identidad/recepción/crítica + tablas por dominio. Corrección aplicada: el id de IGDB en Wikidata es **P5794**, no P8722.
+- T3 (S5): scout — catálogo de engines de emulación por plataforma. Route: explore. **Hecho:** scout `mwkrt8h6` → cinco capas + 22 plataformas + veredicto RomM + casos duros.
+- T4 (S6): scout — trackers de juegos contra los cinco gates. Route: explore. **Hecho:** scout `mwkrt8h7` → sin binding no hay admisión; lane DAT primaria; Prowlarr sin tipo de aplicación de juegos.
+- T5 (S7,S8): scout + síntesis — matriz hardware actual y GPU 16 GB. Route: explore. **Hecho:** scout `mwkrt8h8` → Vega 7 = 93 % del FP32 de una PS4 y 29 % de su ancho de banda; RDR2 por PS4 = cero; veredicto 16 GB.
+- T6 (S3): `docs/conventions/metadata-enrichment.md`. Route: inline. **Commit: `de5c66c07`.**
+- T7 (S1): `docs/guides/arr-stack-intent.md` — intent SSOT + lado repo del puente. Route: inline. **Commit: `45256c187`.**
+- T8 (S2): puente PANSOFÍA↔biblioteca — nota en el vault PKM (`/home/aner/pkm`). **Requiere grant de escritura fuera del repo.** Route: pendiente de grant.
+- T9 (S4): `docs/research/videogames-storage-budget.md` — 271 GB reales, 400 GB hipotéticos, horizonte NAS. Route: inline. **Commit: ver `docs(research): presupuesto de storage`.**
+- T10 (S5,S6): `docs/research/videogames-lane.md`. Route: inline. **Commit: `419a8439c`.**
+- T11 (S7,S8): `docs/research/games-hardware-viability.md` + `docs/research/gpu-16gb-pilot.md` + corrección del drift en `docs/conventions/hardware-limits.md`. Route: inline. **Commits: `a2ce54900`, `7e4cac9b9`.**
+- T12 (S9): topología — `games/` en `arr-stack-topology.md` + L0/L3c del estándar. Route: inline. **Commit: ver `docs(arr-stack): pata games`.**
 
 ## Log
 
@@ -40,3 +40,7 @@ Invariantes heredados que S9 no puede violar sin spec nuevo: un solo PVC `qbitto
 - L2: usuario — decisiones sobre el prompt corregido: `A. Creemos esa nota de intent.` / `B: Declaremos y creemos el puente Pan Sofía Biblioteca.` / `C:  Creemos una estructura agnóstica y que funcione para todos los dominios de arte y R stack sobre el engine de Metadata Enrichment. …` / `D: usemos 400G como un caso hipotetico, voy a comprar mas storage en el futuro (e.g. NAS storage 16 TB).` / `E: … me tenes que explicar todos los engines available y cual deberia usar como toolkit y porque. …` / `F: decidi el tracker de videojuegos mas optimo posible …` / `G:  'hardware reference.md' busca en el host …` / `G1: … 'pilot .md analysis' sobre una de 16 GB.` / `H: decidi la topologia siguiendo arr stack stadnard, y expandí y refiná el standard cambiandole el diseño si lo encontras necesario!` → transcripción de L1 corregida: `R Stack`→arr-stack, `bpn`→VPN, `coma`→Komga, `navitron`→Navidrome, `roy`→ROI, `Pan Sofía`→PANSOFÍA, `vme`→NVMe, `medas`→nada.
 - L3: scout `gentle-ai-explore` (mwkr82ye-1-c64a) — recon previo: no existe intent SSOT; PANSOFÍA en `glosario del vault.md:41-45` sin link a media; precedente de tres planos en `pkm/anexos/fuentes-cine/00-INDEX.md:32-38`; `apps/media/radarr/base/README.md:87-91` prohíbe enriquecer dentro de la biblioteca; sin `games/` en topología; único claim de storage es 250Gi sobre 810GB y el "290Gi libres" está marcado como snapshot viejo.
 - L4: coordinator — medición real del host en esta sesión: Ryzen 5 5600GT 6C/12T, iGPU Cezanne Vega, **sin dGPU**, 27 GiB RAM, `/home` 810G/499G usado/271G disponible. Consecuencia dura: PS3 y PS4 no son jugables en este hardware; RDR2 (caso de S7) queda NO-GO en cualquier plataforma hoy.
+- L5: cuatro scouts read-only en paralelo (T2-T5), evidencia en `path:line` y URL. Los cuatro corrigieron al menos una creencia previa: Mesen vive en `MesenCE`, Cemu es open source y Linux nativo desde 2024, Citra/Ryujinx están muertos, `blueroms.yml` mapea SNES→`Console/NDS`, no existe una B580 de 16 GB, y el id de IGDB es P5794.
+- L6: **decisión de diseño que cambia un invariante previo (S9, autorizada por el usuario).** La pata juegos se resuelve con el **molde música**, no el de películas: el gestor DAT es el único writer de `media/games` y RomM es consumer RO. Alternativa descartada: PVC y namespace propios para la pata — ADR-114 prohíbe partir el filesystem y un PVC RWO no cruza namespaces, así que costaría copia 2× en el fallback tracker. Consecuencia aceptada y visible: RomM (app web con OIDC) entra a una namespace con PSS `enforce: privileged`; se mitiga con `securityContext` `drop: ALL` explícito y el gate CI pre-merge sobre `apps/media/`, nunca con un policy engine runtime.
+- L7: **refinamiento del lifecycle del estándar**, derivado de S4+S9: se agrega la cuarta clase **irreemplazable** (save-states, BIOS/firmware, DBs con estado, y la excepción ya existente de audiobooks). ADR-047 razona sobre "re-descargable" y esa premisa es falsa para un save-state: un agente que aplique la regla vieja borra algo que no vuelve.
+- L8: drift de documentación corregido en `docs/conventions/hardware-limits.md` — la tabla declaraba `GPU: Ninguna (procesamiento exclusivamente CPU)`, falso: hay una Vega 7 que además retiene 2-4 GB de la RAM que el mismo documento cuenta como disponible. Todo cálculo de `resources.requests` heredaba una asignación invisible.

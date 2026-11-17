@@ -1,7 +1,9 @@
-# Homepage services — Fase 1 (links + ping, sin API keys).
+# Homepage services — Fase 1: links + ping, sin API keys.
 # Widgets con API keys (sonarr/radarr/lidarr/prowlarr/qbit/jellyfin) llegan en
-# follow-up con ESO (HOMEPAGE_VAR_*) y lanes CNP dedicados. Hoy: mapa visual
-# + UIs nativas para el porqué (docs/research/homelab-dashboard.md §5).
+# follow-up con ESO (HOMEPAGE_VAR_*) y lanes CNP dedicados. Mapa 1:1 con las
+# HTTPRoutes del cluster: 27 rutas, 24 cards (gost/soularr sin ruta = backend
+# puro; jellyfin placeholder sin desplegar). Puertos verificados live con
+# `kubectl get svc` por namespace (2026-11-17). Ping = TCP al puerto declarado.
 - Media:
     - Navidrome:
         icon: navidrome.png
@@ -43,16 +45,146 @@
           type: ping
           host: qui.media.svc.cluster.local
           port: 7476
+    - Slskd:
+        icon: slskd.png
+        href: https://slskd.athanor.local
+        description: Soulseek
+        serverMonitoring:
+          type: ping
+          host: slskd.media.svc.cluster.local
+          port: 5030
     - Jellyfin:
         icon: jellyfin.png
         href: https://jellyfin.athanor.local
         description: Video (placeholder, por desplegar)
 - Sistema:
+    - Forgejo:
+        icon: forgejo.png
+        href: https://forgejo.athanor.local
+        description: Git + CI
+        serverMonitoring:
+          type: ping
+          host: forgejo-forgejo-http.forgejo.svc.cluster.local
+          port: 3000
+    - Registry:
+        icon: docker.png
+        href: https://registry.athanor.local
+        description: Imágenes OCI
+        serverMonitoring:
+          type: ping
+          host: forgejo-forgejo-http.forgejo.svc.cluster.local
+          port: 3000
     - Longhorn:
         icon: longhorn.png
         href: https://longhorn.athanor.local
         description: Storage
+        serverMonitoring:
+          type: ping
+          host: longhorn-frontend.longhorn-system.svc.cluster.local
+          port: 80
+    - Headplane:
+        icon: tailscale.png
+        href: https://headplane.athanor.local
+        description: Tailnet admin
+        serverMonitoring:
+          type: ping
+          host: headplane-headplane.headplane.svc.cluster.local
+          port: 3000
+    - VPN:
+        icon: tailscale.png
+        href: https://vpn.athanor.local
+        description: Headscale
+        serverMonitoring:
+          type: ping
+          host: headscale.headscale-system.svc.cluster.local
+          port: 8080
+    - Ntfy:
+        icon: ntfy.png
+        href: https://ntfy.athanor.local
+        description: Push alerts
+        serverMonitoring:
+          type: ping
+          host: ntfy.ntfy.svc.cluster.local
+          port: 8080
+    - Bao:
+        icon: vault.png
+        href: https://bao.athanor.local
+        description: Secretos OpenBao
+        serverMonitoring:
+          type: ping
+          host: openbao-openbao.openbao.svc.cluster.local
+          port: 8200
+    - Blocky:
+        icon: blocky.png
+        href: https://blocky.athanor.local
+        description: DNS + adblock
+        serverMonitoring:
+          type: ping
+          host: blocky.blocky.svc.cluster.local
+          port: 4000
+- Observabilidad:
     - Grafana:
         icon: grafana.png
         href: https://grafana.athanor.local
         description: Métricas
+        serverMonitoring:
+          type: ping
+          host: grafana-grafana.grafana.svc.cluster.local
+          port: 80
+    - Hubble:
+        icon: cilium.png
+        href: https://hubble.athanor.local
+        description: Red Cilium
+        serverMonitoring:
+          type: ping
+          host: hubble-ui.kube-system.svc.cluster.local
+          port: 80
+    - VMUI:
+        icon: victoriametrics.png
+        href: https://vmui.athanor.local
+        description: Metrics explorer
+        serverMonitoring:
+          type: ping
+          host: vmsingle-athanor-metrics-db.victoriametrics.svc.cluster.local
+          port: 8428
+    - VMAgent:
+        icon: victoriametrics.png
+        href: https://vmagent.athanor.local
+        description: Remote-write
+        serverMonitoring:
+          type: ping
+          host: vmsingle-athanor-metrics-db.victoriametrics.svc.cluster.local
+          port: 8428
+    - Flux:
+        icon: flux.png
+        href: https://flux.athanor.local
+        description: GitOps operator
+        serverMonitoring:
+          type: ping
+          host: flux-operator.flux-system.svc.cluster.local
+          port: 8080
+    - RustFS:
+        icon: rustfs.png
+        href: https://rustfs.athanor.local
+        description: Objetos S3
+        serverMonitoring:
+          type: ping
+          host: rustfs-console.rustfs.svc.cluster.local
+          port: 9001
+- Sitios:
+    - Personal:
+        icon: homepage.png
+        href: https://athanor.fyi
+        description: Sitio personal
+        serverMonitoring:
+          type: ping
+          host: personal-site.personal-site.svc.cluster.local
+          port: 8080
+    - Portfolio:
+        icon: homepage.png
+        href: https://portfolio.athanor.fyi
+        description: Portfolio
+        serverMonitoring:
+          type: ping
+          host: portfolio-site.portfolio-site.svc.cluster.local
+          port: 8080

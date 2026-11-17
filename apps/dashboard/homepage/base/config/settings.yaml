@@ -10,3 +10,9 @@ layout:
   Sistema:
     style: row
     columns: 3
+  Observabilidad:
+    style: row
+    columns: 3
+  Sitios:
+    style: row
+    columns: 3

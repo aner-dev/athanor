@@ -39,6 +39,13 @@ Upstream: `cilium/cilium#49784` (ours, open), `#35559`/`#30510`/`#32592`
 | `cilium-issues-index.md` | Sección `Pending (NOT FILED)` actualizada: mecanismo medido (`transparent=null` + TPROXY contando), contrapruebas y los cuatro valores retirados |
 | `cilium-gateway-l7-upstream-issue.draft.md` | Draft parkeado (Cilium no procesa issues de IA); update 2026-11-15 con el mecanismo y la nota de alcance DNS |
 
+## Incident chain: Komga double volume-entry stall (2026-11-17)
+
+| Doc | About |
+| --- | ----- |
+| [postmortem-2026-11-17-komga-pod-stall](postmortem-2026-11-17-komga-pod-stall.md) | **Start here**: pod 1h en `ContainerCreating` sin IP; k3s.log nombra `failed to process volumes=[comics]`; throwaways A/B/C prueban shape→fix; rev 2 race + `suspend/resume`. Fix PR #602. Engram topic: `komga-pod-stall-2026-11-17` |
+| [TIL komga-double-volume-entry](../til/2026-11-17-komga-double-volume-entry.md) | One-idea version: dos entries del mismo PVC cuelgan el kubelet; una entry + N mounts arranca |
+
 ## Other research
 
 | Doc | About |

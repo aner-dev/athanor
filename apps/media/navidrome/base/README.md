@@ -21,8 +21,59 @@ value and was explicitly excluded.
 | `/music` | `subPath media/music` of `qbittorrent-data`, **read-only** | producer-owned volume (`storage-management.md` Q2); writing there would break the *arr hardlink contract |
 | Scanner | `ScanOnStartup=true`, `Schedule 0`, `PurgeMissing=never` | one scan per pod start; never purge while Lidarr moves files |
 | Probes | `GET /ping` on 4533 | unauthenticated, honest readiness (listener up ≠ scan finished) |
-| Exposure | `navidrome.athanor.local` → `internal-gateway/websecure` only | family-internal service, no external gateway parent |
+| Exposure | `navidrome.athanor.local` → `internal-gateway/websecure` only, split per path | family-internal service, no external gateway parent; `/` is the Authelia-gated UI, `/rest` + `/share` stay open for Subsonic clients |
+| SSO | edge `ExternalAuth` on `/` + `ND_EXTAUTH_TRUSTEDSOURCES=10.42.0.0/16`, `ND_EXTAUTH_USERHEADER=Remote-User`, and a `Remote-*` strip on `/rest` + `/share` | no OIDC provider upstream (T1 audit); the header is what turns Authelia's answer into a Navidrome user, so the open rules must not be able to supply one |
 | Egress | none | no Deezer/Last.fm/Spotify/ListenBrainz agents in v1 |
+
+## SSO (edge-split, T4)
+
+The route carries two audiences on one hostname (`odd/tasks/sso-debt.md` T4):
+
+- `/` — the browser UI, behind Authelia's `ExternalAuth` filter (ADR-119 §4).
+  Unreachable Authelia ⇒ `403`; break-glass is reverting the filter block in
+  `base/networking/route-http.yaml`, never another gated app.
+- `/rest` (Subsonic/OpenSubsonic API) and `/share` (public links) — no
+  `ExternalAuth` filter: their clients authenticate with per-client Navidrome
+  credentials or with the share link itself, so a cookie-based filter would
+  break playback. Both rules do strip the identity headers (next section).
+
+Navidrome trusts the gateway's `Remote-User` header only because
+`ND_EXTAUTH_TRUSTEDSOURCES` names the Pod CIDR the gateway's upstream
+connections come from (`cilium_host`'s address,
+`docs/til/2026-11-02-kubelet-shares-cilium-host-src-ip.md`); upstream's option
+pair is `ExtAuth.UserHeader` / `ExtAuth.TrustedSources` (old `ReverseProxy*`
+names are gone) and an empty trusted-sources list means *deny all*.
+
+### Header strip on the open rules (T8)
+
+The gateway is the trusted source for **every** rule on this hostname, so the open rules are part
+of the trust boundary: a LAN client could send `Remote-User: admin` on a `/rest` call and
+Navidrome — whose only check is that the request came from `10.42.0.0/16` — would read it as that
+user. Both open rules therefore carry a `RequestHeaderModifier` filter that `remove`s
+`Remote-User`, `Remote-Groups`, `Remote-Email` and `Remote-Name` before the request reaches the pod
+(`base/networking/route-http.yaml:73-105`). The only `Remote-*` Navidrome can ever see is the one
+Authelia's `ExternalAuth` filter injected on `/`.
+
+- **Not on `/`, on purpose.** Envoy applies route-level header removal in the router filter, i.e.
+  *after* the `ExternalAuth` response has been injected — stripping there would delete Authelia's
+  own `Remote-User` and break SSO.
+- **Not by narrowing trust.** `ND_EXTAUTH_TRUSTEDSOURCES` stays `10.42.0.0/16`: the gateway is the
+  source for the gated rule as well, and Navidrome offers no per-path trusted-source option, so
+  the CIDR cannot tell the rules apart. Narrowing it would have to mean "no header trust at all",
+  which removes the SSO identity, not the hole.
+- **Verification owed by the pre-merge k3d lane**, not provable from a render: the route must read
+  `Accepted=True` (an unsupported filter would take the whole route to `Accepted: False` /
+  `UnsupportedValue`, so the blast radius of being wrong is the entire hostname),
+  `curl -k -H 'Remote-User: admin' https://navidrome.athanor.local/rest/ping.view` must answer as an
+  anonymous Subsonic request, and `/` must still resolve to the Authelia identity. A
+  header-modifier filter was already applied by this gateway in the headscale lane
+  (`docs/til/2026-10-29-tailscale-android-silent-death-cilium-edge.md` §3); `RequestHeaderModifier`
+  itself is Core in `schemas/gateway.networking.k8s.io/httproute_v1.json:399-456`. Break-glass =
+  delete the two `RequestHeaderModifier` blocks — playback never depended on them.
+
+`ND_PASSWORDENCRYPTIONKEY` is deliberately not set: upstream
+keeps it optional, and overriding the built-in obfuscation key is a one-way,
+secret-bearing change that belongs in `production/`.
 
 ## Precondition (blocks the deploy, not the PR)
 

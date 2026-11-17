@@ -82,6 +82,36 @@ Lo que necesita y lo que no entrega:
 - **La trampa del dispositivo equivocado.** El issue **#1660** de Sunshine es un **5600G** —APU, igual que este host— donde `/dev/dri/card0` no existía para la APU y VAAPI hacía coredump al reconectar. En un host APU el nodo de encode deja de ser el que uno asume, así que **el dispositivo de encode se fija antes de construir el lado Sunshine**, no después. Y mientras el encoder sea el iGPU, **Sunshine comparte silicio con el renderer**: eso no es orquestación, es un techo físico.
 - **Qué cambia una dGPU:** saca el encode del silicio que renderiza (NVENC o AMF en vez de VCN) y, en las partes nuevas, agrega AV1 — menos bitrate para la misma latencia. **No** cambia el techo de render: para eso hace falta la GPU de `docs/research/gpu-16gb-pilot.md`, que está fuera de horizonte.
 
+## 5bis. Guardado: requisito arquitectónico, no consejo
+
+**La regla, sin matices: si no se puede guardar la partida, el juego no se abre.** Un título largo sin guardado persistente no es una sesión, es una pérdida diferida. Y no hay categoría exenta: incluso un deportivo necesitas guardar la carrera.
+
+Esto convierte al guardado en el **único dato de la pata que es verdaderamente irreemplazable** — la clase `irreplaceable` de ADR-128. Un ROM se re-verifica por hash, un juego de PC se re-baja; una partida de 60 horas no vuelve.
+
+### El problema, por bloque
+
+| Bloque | Dónde vive el guardado | Qué lo destruye |
+|---|---|---|
+| **PC / Proton** | en el *prefix* de compatibilidad (`compatdata/<appid>/pfx/...`), **fuera** del directorio del juego | limpiar el prefix para liberar espacio — que es exactamente lo que hace la rotación si se hace a mano. Un cambio mayor de versión de Proton también puede resetearlo |
+| **Emuladores** | tarjetas de memoria y save-states en el directorio de configuración del emulador | borrar `~/.config/<emu>` o reinstalar el emulador |
+
+La rotación por sí sola **no** preserva nada: desinstalar deja el prefix, pero nada garantiza que siga ahí cuando vuelvas.
+
+### La arquitectura, en tres piezas
+
+1. **Los guardados no viven donde vive el juego.** Se separan del directorio de instalación por diseño, no por costumbre. Si el guardado está adentro de lo que se borra, está mal puesto.
+2. **Un sincronizador con inventario, no un `cp`.** Para PC: **Ludusavi** — mantiene un manifiesto curado de miles de títulos, sabe dónde guarda cada uno y hace backup/restore por juego. Para emuladores: sincronización de guardados de **RomM** (WebDAV), con las tarjetas y save-states apuntando al PVC del cluster.
+3. **Un destino que sobrevive al cliente.** Los guardados van a la lane `athanor-vault` (offsite, inmutable, estricta) — nunca a `athanor-media`, que es la clase re-descargable.
+
+### La compuerta
+
+Antes de liberar espacio por un título, el paso es **verificar que existe el backup y que restaura**, no confiar en que el prefix sigue ahí. **Sin guardado verificado no se borra.** Si el backup falla, el juego se queda y se libera espacio en otro lado.
+
+### Dos consecuencias operativas
+
+- **Provisionar el guardado antes del primer título largo**, no después. Es precondición de entrada, no tarea de mantenimiento.
+- **El guardado tiene su propio presupuesto de espacio**: los save-states de emulador pesan cientos de MB acumulados, y los prefixes de PC pesan 1-3 GB cada uno. Rotar sin contar eso llena el disco con los restos de los juegos que ya borraste.
+
 ## 6. Los dos pasos, dichos sin rodeos
 
 **RomM muestra el catálogo y la metadata; el lanzamiento pasa acá.** Se elige el título en RomM (web, OIDC, desde cualquier dispositivo) y se abre en ES-DE o en el motor suelto de esta máquina. **No hay botón de "play" cross-machine, y eso es un costo deliberado del corte**, no una funcionalidad pendiente: un play en el navegador es exactamente lo que se compra con la aceleración y se paga con el render por software ([arr-stack-games-enveloping.md](arr-stack-games-enveloping.md) §La consecuencia de UX).

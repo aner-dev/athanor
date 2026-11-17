@@ -38,10 +38,10 @@ Three facts keep the stance auditable instead of aspirational:
 | `/app` | `longhorn-strict-local` 2Gi RWO, `helm.sh/resource-policy: keep`, group `slskd` (`helm-release.yaml:274-291`) | `slskd.db` (transfers, users/groups, shares cache), logs and any UI-made option — operator effort, not regenerable, and *not* the payload |
 | `/data` | `existingClaim: qbittorrent-data` mounted **whole**, no `subPath` (`helm-release.yaml:292-303`) | producer-owned claim; a `subPath` mount returns `EXDEV` on `link(2)` and would defeat the hardlink import contract |
 | Download dirs | `/data/soulseek/{complete,incomplete}` created by `init-data-dirs` (`helm-release.yaml:46-59`, env `:183-186`) | slskd does **not** create configured directories (upstream requires them to exist and be writable), and a single whole-claim mount means the kubelet creates none of them |
-| Exposure | `slskd.athanor.local` → `internal-gateway`/`websecure` only (`networking/route-http.yaml:37-107`) | family service; no external-gateway parent anywhere in the file |
-| Identity at the edge | `PathPrefix /` (UI + `/hub`) carries Authelia `ExternalAuth`; `/api/v0` and `/metrics` are open lanes (`networking/route-http.yaml:48-107`) | T5: the browser surface is gated, the cookie-less machine lanes are not — see *Identity plane* |
+| Exposure | `slskd.athanor.local` → `internal-gateway`/`websecure` only (`networking/route-http.yaml:60-147`) | family service; no external-gateway parent anywhere in the file |
+| Identity at the edge | `PathPrefix /` (UI + `/hub`) carries Authelia `ExternalAuth`; `/api/v0` and `/metrics` are open lanes that strip `Remote-*` (`networking/route-http.yaml:73-106`) | T5: the browser surface is gated, the cookie-less machine lanes are not — see *Identity plane* |
 | Egress | none beyond the cluster DNS baseline (`networking/cnp.yaml:40-73`) | T1 decision, below |
-| Metrics | `/metrics` on 5030, auth off (`helm-release.yaml:132-144`), and **no edge filter** (`networking/route-http.yaml:60-66`) | the CNP is the perimeter, not a second credential; a scraper carries no cookie |
+| Metrics | `/metrics` on 5030, auth off (`helm-release.yaml:132-144`), and **no edge `ExternalAuth`** (`networking/route-http.yaml:92-106`) | the CNP is the perimeter, not a second credential; a scraper carries no cookie |
 | Probes | `GET /` on 5030 (`helm-release.yaml:209-231`) | `/health` waits for a Soulseek session — it cannot pass here |
 | Resources | 100m/256Mi → 1000m/1Gi, GC heap 512Mi (`helm-release.yaml:245-255`, `:187-194`) | the image ships a 2Gi heap limit, above our 1Gi cap: without the override the kernel OOM-kills before the GC feels pressure |
 
@@ -164,9 +164,9 @@ browser surface; slskd's own login still runs behind it:
 
 | Lane | Edge filter | Who authenticates |
 |---|---|---|
-| `/` (SPA, `/hub` WebSocket, `/swagger`) | Authelia `ExternalAuth` (`networking/route-http.yaml:67-107`) | Authelia first (302 → `auth.athanor.local`), then slskd's own username/password (`SLSKD_USERNAME` / `SLSKD_PASSWORD`, `helm-release.yaml:146-153`) |
-| `/api/v0` | none (`:53-59`) | `X-API-Key` (`SLSKD_API_KEY`, `helm-release.yaml:176-180`) |
-| `/metrics` | none (`:60-66`) | nobody — the CNP and the in-cluster origin are the perimeter (`helm-release.yaml:132-144`) |
+| `/` (SPA, `/hub` WebSocket, `/swagger`) | Authelia `ExternalAuth` (`networking/route-http.yaml:108-147`) | Authelia first (302 → `auth.athanor.local`), then slskd's own username/password (`SLSKD_USERNAME` / `SLSKD_PASSWORD`, `helm-release.yaml:146-153`) |
+| `/api/v0` | no `ExternalAuth`, `Remote-*` stripped (`:77-91`) | `X-API-Key` (`SLSKD_API_KEY`, `helm-release.yaml:176-180`) |
+| `/metrics` | no `ExternalAuth`, `Remote-*` stripped (`:92-106`) | nobody — the CNP and the in-cluster origin are the perimeter (`helm-release.yaml:132-144`) |
 
 **The double prompt is a decision, not an oversight.** slskd ships no OIDC client and no
 trusted-header login (upstream #1927, #339/#374), so there is no mechanism by which the Authelia
@@ -190,6 +190,24 @@ filter because every gated route in this repo allow-lists them, and slskd ignore
 has no trusted-header login (that is exactly the #339/#374 gap). Nothing on this listener reads
 `Remote-User` as an identity, so the edge filter authorizes the *request*, and slskd still
 authorizes the *user*.
+
+**The open lanes strip those headers anyway (T8).** `/api/v0` and `/metrics` carry a
+`RequestHeaderModifier` that `remove`s `Remote-User`, `Remote-Groups`, `Remote-Email` and
+`Remote-Name` before the request reaches the pod (`networking/route-http.yaml:77-106`). Today that
+closes nothing that is open — slskd reads none of them — and it is taken for two reasons: the day
+slskd gains proxy/header auth (the #339/#374 feature, which is the one reason this file would stop
+ignoring these headers) the open lanes would otherwise become a silent impersonation path, and a
+forged identity header has no business reaching a backend or its logs. It is a no-op for both
+lanes' clients: soularr sends `X-API-Key`, VMAgent sends nothing. Removal is applied on the open
+rules only — on the gated `/` rule it would run after `ExternalAuth` has injected the legitimate
+`Remote-User` and would break the identity path.
+
+Verification owed by the pre-merge k3d lane, not provable from a render: `RequestHeaderModifier` is
+a Core Gateway API filter and a header-modifier filter was already applied by this gateway in the
+headscale lane (`docs/til/2026-10-29-tailscale-android-silent-death-cilium-edge.md` §3), but an
+unsupported filter would take the whole route to `Accepted: False` / `UnsupportedValue` — so the
+lane owes the route `Accepted=True` and a forged `Remote-User` on an open lane reaching slskd
+without it. Break-glass = delete the two `RequestHeaderModifier` blocks.
 
 ReferenceGrant: `media` is already named by `allow-externalauth-routes` in
 `apps/authelia/base/networking/reference-grant.yaml` (the same entry prowlarr, qui and radarr use),

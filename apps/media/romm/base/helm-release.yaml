@@ -256,12 +256,17 @@ spec:
               # full scan OOMs the knob is WEB_SERVER_CONCURRENCY / SCAN_WORKERS
               # (both upstream env vars) before it is the tier. Tune from
               # VictoriaMetrics after 48h of real load, never from a guess.
+              # Medido en vivo el 2026-11-17: con limits.memory 512Mi el pod entra en
+              # OOMKilled (exit 137) a los ~90s de arrancar. RomM no es un proceso:
+              # levanta nginx + gunicorn + CUATRO workers rq (high/default/low/scan) +
+              # sus schedulers. Con 2Gi arranca y sostiene. El request sube porque un
+              # request de 256Mi garantiza que el scheduler lo apriete en un nodo cargado.
               requests:
-                cpu: 200m # Ver docs/conventions/hardware-limits.md: Pequeño, 2.5% de 8000m disponible
-                memory: 256Mi # Ver docs/conventions/hardware-limits.md: <1% de 28GB disponible
+                cpu: 300m # Ver docs/conventions/hardware-limits.md: 3,75% de 8000m disponible
+                memory: 512Mi # Ver docs/conventions/hardware-limits.md: ~1,8% de 28GB disponible
               limits:
-                cpu: 500m # Ver docs/conventions/hardware-limits.md: 6.25% de 8000m disponible
-                memory: 512Mi # Ver docs/conventions/hardware-limits.md: <2% de 28GB disponible
+                cpu: 1500m # Ver docs/conventions/hardware-limits.md: 18,75% de 8000m disponible
+                memory: 2Gi # Medido, no estimado: ver el comentario de arriba
 
       # -- MariaDB: RomM's database, in-pod (decision: README.md §Database) --
       db:
@@ -408,7 +413,7 @@ spec:
                 memory: 256Mi
               limits:
                 cpu: 500m
-                memory: 512Mi
+                memory: 768Mi # Medido: 139Mi en reposo, y el datadir crece con el catálogo. 768Mi da airbag sin regalar RAM al nodo
 
     # Stable in-cluster endpoints. NO ingress/route keys in the values:
     # Gateway API owns exposure (networking/route-http.yaml, internal gateway

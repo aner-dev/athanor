@@ -38,3 +38,9 @@ resources:
   - ../lidarr/base/storage
   - ../radarr/base/storage
   - ../slskd/base/storage
+
+# INVARIANT (double-wiring): these pin-escape lines must never share a parent
+# with a per-app instance overlay like `../komga/production` — each of those
+# wires its own `../base/storage`, so listing both would emit the same
+# RecurringJob IDs (kustomize id collision). One wiring per build: either the
+# `../<app>/base/storage` line here, or the `../<app>/production` overlay.

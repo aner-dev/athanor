@@ -9,4 +9,9 @@ resources:
   - ../base
   # Longhorn RecurringJobs (pin-escape): whole storage overlay, NOT via base/
   # (base carries the `media` namespace pin). Keeps longhorn-system.
+  # The LIVE wiring is apps/media/production (it lists `../komga/base` +
+  # `../komga/base/storage` itself); this overlay is the standalone instance and
+  # is not referenced from any orchestrator. Never wire `../komga/production`
+  # next to that `../komga/base/storage` line: both would emit the same
+  # RecurringJob IDs.
   - ../base/storage

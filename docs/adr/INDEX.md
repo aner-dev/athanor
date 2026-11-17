@@ -176,6 +176,7 @@ Start with [README](README.md), then [ADR-053](053-adr-lifecycle-standard.md) + 
 | [087](087-base-integrity-is-machine-verified.md) | Base Integrity Is Machine-Verified | Accepted | Gate: ancestry + tree-drift (GATE), staleness overlap (SIGNAL); ADR numbers checked against base |
 | [099](099-persistent-rootful-socket-k3d-validation.md) | Persistent Rootful Socket for K3D Validation | Proposed | Reverses TIL L14; per-run gate removed |
 | [101](101-checkout-retry-infra-flake.md) | Checkout Retry on Runner DNS Flake | Proposed | One verbatim `if: failure()` retry per checkout (11 pr-gate + 1 publish-crds); warmup/mirror-patch/runner-level discarded |
+| [128](128-personal-document-management.md) | Personal Document Management: Folder + Toolkit-CLI, DMS Deferred | Proposed | Default for 1-150 docs/yr; DMS via gated pilot only |
 | [109](109-src-project-documentation-strategy.md) | `src/` Project Documentation Strategy + Decorative Identity Governance | Proposed | Docs ladder L0–L3 in `src/AGENTS.md`; `visual-identity.md` is the normative decorative ref; vessel→workload mapping REJECTED |
 | [127](127-mise-task-cluster-target-declaration.md) | Cluster Mutation Targets Are Declared, Not Ambient | Proposed | No global [env] KUBECONFIG; live intent per [tasks."<name>".env]; script guard + SIGNAL check; ADR-118 is the record precedent |
 

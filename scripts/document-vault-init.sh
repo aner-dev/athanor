@@ -1,0 +1,64 @@
+#!/usr/bin/env bash
+#
+# document-vault-init.sh — scaffold a private document vault (ADR-108 layout).
+#
+# Creates <vault-root>/facturas/ + index.csv with the canonical header and
+# verifies the toolkit-CLI binaries. Operates ONLY on the path given as $1,
+# which must live OUTSIDE any git checkout (private vault, never committed).
+# No PII is read or written by this script; it creates empty structure.
+#
+# Usage: document-vault-init.sh <vault-root>
+# Example: document-vault-init.sh "$HOME/vault"
+
+set -euo pipefail
+
+if [[ $# -ne 1 ]]; then
+  echo "usage: $(basename "$0") <vault-root>" >&2
+  exit 2
+fi
+
+VAULT="$1"
+
+case "$VAULT" in
+  */.git|*/.git/*) echo "refusing: inside a git directory" >&2; exit 2;;
+esac
+if git -C "$VAULT" rev-parse --show-toplevel >/dev/null 2>&1; then
+  echo "refusing: $VAULT is inside a git worktree (vault must live outside git)" >&2
+  exit 2
+fi
+
+# 1. Toolkit binaries (warn-only: report, don't install).
+missing=0
+for bin in pdftotext pdfinfo qpdf pandoc typst mlr tesseract; do
+  if command -v "$bin" >/dev/null 2>&1; then
+    echo "ok: $bin ($("$bin" --version 2>/dev/null | head -n1 || echo present))"
+  else
+    echo "missing: $bin"
+    missing=1
+  fi
+done
+if ! command -v ocrmypdf >/dev/null 2>&1; then
+  echo "note: ocrmypdf not installed (only needed for scanned PDFs without a text layer; tesseract covers the rest)"
+fi
+
+# 2. Layout: facturas/ + current month + index.csv.
+mkdir -p "$VAULT/facturas"
+MONTH="$(date +%Y-%m)"
+mkdir -p "$VAULT/facturas/$MONTH"
+INDEX="$VAULT/facturas/index.csv"
+if [[ ! -f "$INDEX" ]]; then
+  printf 'fecha,tipo,origen,archivo,sha256,notas\n' > "$INDEX"
+  echo "created: $INDEX"
+else
+  echo "exists: $INDEX (untouched)"
+fi
+echo "created: $VAULT/facturas/$MONTH"
+
+# 3. Next step (not executed here): backup to RustFS.
+cat <<EOF
+next: back up the vault folder to s3://athanor-backups/documents/ (ADR-047),
+e.g. rclone sync "$VAULT/facturas" <remote>:athanor-backups/documents/
+convention: YYYY-MM-DD-<tipo>-<origen>-<n>.pdf + one index.csv row per file.
+EOF
+
+exit "$missing"

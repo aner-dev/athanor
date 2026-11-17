@@ -1,0 +1,63 @@
+apiVersion: "cilium.io/v2"
+kind: CiliumNetworkPolicy
+metadata:
+  name: romm-cnp
+  namespace: media
+spec:
+  description: "RomM (S5, games leg): ingress on 8080 from the internal gateway and from the media family; egress ONLY to the RomM database (romm-db:3306) in the same namespace. No world, no host, no per-workload DNS rule."
+  # Identity via global.nameOverride (ADR-085 B) + the controller's
+  # extraSelectorLabels (mechanism A). The pair matters here: this release has
+  # TWO controllers, and the `db` controller overrides
+  # app.kubernetes.io/name to `romm-db`, so this selector matches the web pod
+  # and nothing else (networking/cnp-db.yaml owns the other one).
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: "romm"
+  ingress:
+    # 1. The internal gateway is the only HTTP caller from outside the family.
+    #    Gateway-originated traffic arrives with the reserved `ingress`
+    #    identity (Hubble-proven on navidrome/prowlarr: SYN from identity 8) —
+    #    NOT with the Envoy pod labels: cilium-envoy runs hostNetwork (no
+    #    endpoint identity), so `fromEndpoints: {cilium-envoy}` never matches
+    #    and Envoy gets POLICY_DENIED. Same shape as
+    #    apps/media/navidrome/base/networking/cnp.yaml, the family reference.
+    - fromEntities:
+        - ingress
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
+    # 2. Family lane: any endpoint in `media` may reach the UI/API directly.
+    #    Today there is no in-cluster consumer (the browser goes through the
+    #    route); the lane exists so a future save-sync or corpus Job does not
+    #    need a second policy slice, and it is namespace-scoped, so it cannot
+    #    reach outside the family perimeter. Kubelet probes bypass CNP
+    #    evaluation entirely, so no probe lane.
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: "media"
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
+  # EGRESS: exactly one lane, and it is the reason this CNP is not a verbatim
+  # copy of the reader mould. The cluster baseline
+  # (ccnp-global-zero-trust-baseline) denies egress for every pod, so the
+  # single unavoidable flow of this workload — RomM -> its own database — has
+  # to be named. It is named by IDENTITY (`romm-db`) inside this namespace,
+  # never by port range or CIDR: nothing else in `media` answers on 3306, and
+  # nothing outside it is reachable through this rule.
+  #
+  # NOT named here: DNS. Granted cluster-wide by `ccnp-global-dns-egress`
+  # (ADR-081 corollary 5: never duplicated per app), which is why there is no
+  # `port: "53"` rule in this file. Metadata providers, artwork mirrors and
+  # OIDC discovery are all absent from this slice, so this list stays at one.
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: "media"
+            k8s:app.kubernetes.io/name: "romm-db"
+      toPorts:
+        - ports:
+            - port: "3306"
+              protocol: TCP

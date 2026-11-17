@@ -133,7 +133,7 @@ Say the word and I open that task file as commit #1 on the feature worktree (per
 ## Sources
 
 - Authelia WebAuthn docs: `https://www.authelia.com/configuration/second-factor/webauthn/`; chart `values.yaml` `webauthn:` block.
-- Authelia source (v4.39.20 ref): `internal/handlers/handler_sign_webauthn.go` (RP ID from origin), `internal/middlewares/authelia_context.go` (cookie domain from target URI).
+- Authelia source (v4.39.20 ref): `authelia:internal/handlers/handler_sign_webauthn.go` (RP ID from origin), `authelia:internal/middlewares/authelia_context.go` (cookie domain from target URI).
 - W3C WebAuthn L1/L2/L3, FIDO2 / CTAP2, FedCM drafts.
 - Local: ADR-119, `apps/authelia/base/helm-release.yaml`, `docs/conventions/identity-plane-coverage.md`, `ui-authentication.md`, `docs/guides/sso-break-glass.md`, `docs/research/sso-engines-dev-prod-2026-11.md`, `oidc-implementation-analysis-authelia.md`, `odd/tasks/sso-authelia.md`, `odd/tasks/authelia-rollout.md`.
 - Threat model: `~/sysadmin/docs/conventions/anonymity-threat-model.md`, `~/sysadmin/docs/adr/014-anonymity-harness-ssot.md`.

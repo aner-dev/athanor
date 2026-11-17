@@ -69,13 +69,13 @@ appendix (T2), not here.
 | Two Envoy-backed Gateways, `internal` + `external`, both in `kube-system` | `infrastructure/controllers/core/networking/cilium/base/networking/gateways/internal/gateway-internal.yaml:2-13`, `infrastructure/controllers/core/networking/cilium/base/networking/gateways/external/gateway-external.yaml:2-13` |
 | Internal listeners: HTTP 80, HTTPS 443 (terminate, per-zone wildcard), TCP 2222 (ssh), TCP 9444 (ntfy pure-L4 bypass) | `gateway-internal.yaml:17-62` |
 | External listeners: HTTP 80 + HTTPS 443, strict namespace selector | `gateway-external.yaml:18-45` |
-| GatewayClasses `cilium-internal` / `cilium-external` with config refs; both configs are `type: LoadBalancer` | `gateway-class-internal.yaml:2-10`, `gateway-class-external.yaml:2-10`, `gateways/gatewayclassconfig.yaml:2-15` |
+| GatewayClasses `cilium-internal` / `cilium-external` with config refs; both configs are `type: LoadBalancer` | `gateway-class-internal.yaml:2-10`, `gateway-class-external.yaml:2-10`, `infrastructure/controllers/core/networking/cilium/base/networking/gateways/gatewayclassconfig.yaml:2-15` |
 | No per-app CECs — Envoy is configured at the Gateway level only | **VERIFIED** by absence: no `CiliumEnvoyConfig` object under `apps/` or `infrastructure/` (scout G1) |
 | Policy is L3/L4 identity-based; no L7 policy in workloads | **VERIFIED** by the backend CNP exemplar (`apps/forgejo/base/networking/cnp.yaml:79-96`, rule 3 is pure-L4 `world`+`ingress` on the app port) |
-| Hubble enabled with sensitive-data redaction (URL query, userinfo, auth headers) | `cilium/base/helm-release.yaml:285-303` |
-| Mutual authentication (SPIRE) **disabled** | `cilium/base/helm-release.yaml:499-510` (`authentication.enabled: false`) |
-| Transparent encryption (WireGuard) **disabled** — single node, no transit to protect | `cilium/base/helm-release.yaml:486-488` (`encryption.enabled: false`) |
-| SPIRE stays off because its bundled server SIGKILLs (exit 137) on cold boot during SQLite init; re-enable path is a documented Kustomize probe-threshold patch, not a values flip | `cilium/base/helm-release.yaml:491-497` comment |
+| Hubble enabled with sensitive-data redaction (URL query, userinfo, auth headers) | `infrastructure/controllers/core/networking/cilium/base/helm-release.yaml:285-303` |
+| Mutual authentication (SPIRE) **disabled** | `infrastructure/controllers/core/networking/cilium/base/helm-release.yaml:499-510` (`authentication.enabled: false`) |
+| Transparent encryption (WireGuard) **disabled** — single node, no transit to protect | `infrastructure/controllers/core/networking/cilium/base/helm-release.yaml:486-488` (`encryption.enabled: false`) |
+| SPIRE stays off because its bundled server SIGKILLs (exit 137) on cold boot during SQLite init; re-enable path is a documented Kustomize probe-threshold patch, not a values flip | `infrastructure/controllers/core/networking/cilium/base/helm-release.yaml:491-497` comment |
 | mTLS deferral is explicit with re-entry criteria (multi-node, beyond-LAN, compliance; cheaper first: WireGuard/IPsec) | `docs/adr/061-*.md:39` |
 
 App-layer mTLS is separately **banned** by
@@ -347,7 +347,7 @@ metrics, recorded numbers) or an explicit downgrade of the claim to
   the kubelet SIGKILLs the server (exit 137) roughly every two
   minutes. The chart exposes no value keys for those probe
   thresholds, so it is not tunable from values
-  (`cilium/base/helm-release.yaml:491-497`).
+  (`infrastructure/controllers/core/networking/cilium/base/helm-release.yaml:491-497`).
 - **DEFERRED, explicitly, with re-entry criteria** —
   `docs/adr/061-*.md:39`: revisit on multi-node expansion, exposure
   beyond the LAN, or a compliance requirement; cheaper prerequisite

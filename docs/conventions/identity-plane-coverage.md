@@ -109,6 +109,7 @@ upstream and is exempt; its redirect target is matched by a gated rule.
 | personal-site.athanor.local | public | public | n/a | Static public site |
 | portfolio.athanor.local | public | public | n/a | Static public site |
 | komga.athanor.local | app-login | n/a | no filter | Excluded by decision (S1/T5): serves the Komelia reference client over Komga's own users + API keys; an Authelia hop would break every non-browser client; blocker: Komga's own users + API keys (Komelia reference client) with no OIDC/header-auth mapping |
+| romm.athanor.local | edge | one-factor | filter added (verify 302 post-merge) | Edge filter IS the identity check here: RomM is a browser UI on `internal-gateway` and the games leg ships no OIDC registration (a client + secret on the identity plane, outside the leg), so per ADR-119 there is no third path. RomM's own login stays enabled underneath as the break-glass fallback (ADR-119 §4). Break-glass: delete the `filters:` block and Flux reconciles a route to RomM's own login. The `/api` save-sync lane (T11) does not exist yet, so there is no open rule to exempt. Recorded 2026-11-17: the route landed without this row and the coverage gate caught it. |
 
 ## Authoring rules
 
@@ -146,10 +147,10 @@ Gateway VIP (`192.168.100.241`) does not complete (`docs/research/postmortem-202
 Until it does, `oidc` clients reach `auth.athanor.local` through the TLS bridge
 `authelia-in-cluster-issuer` (ClusterIP `10.43.250.10`) plus a `hostAliases` entry in each consumer.
 That bridge is a workaround with a **retirement condition**, and the condition is now measured instead of
-remembered: `probe_success{job="blackbox-auth-vip"}` — a VMProbe (`probes/auth-vip-probe.yaml`, blackbox
+remembered: `probe_success{job="blackbox-auth-vip"}` — a VMProbe (`infrastructure/controllers/extended/observability/victoriametrics/base/observability/probes/auth-vip-probe.yaml`, blackbox
 module `auth_vip_tls_host`) that asks the VIP for `https://192.168.100.241/` with `Host` and SNI
 `auth.athanor.local` and a 3s timeout. It is **0 today by design**; value `1` held for 30 minutes makes
-`AuthVipHandoffWorking` (`rules/auth-vip-retirement-rule.yaml`, `severity: info`) fire, and that alert is the
+`AuthVipHandoffWorking` (`infrastructure/controllers/extended/observability/victoriametrics/base/observability/rules/auth-vip-retirement-rule.yaml`, `severity: info`) fire, and that alert is the
 instruction to retire the bridge: delete `authelia-in-cluster-issuer` and the consumer `hostAliases`. The
 condition expires when the upstream hand-off defect closes (open, no date) — the watcher and the bridge retire
 together, so neither can outlive its reason.

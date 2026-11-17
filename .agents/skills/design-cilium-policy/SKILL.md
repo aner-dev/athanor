@@ -29,6 +29,40 @@ re-decide the WHAT: genuine unknowns go back to the parent as open questions.
 - **No per-workload DNS lane.** DNS egress is inherited from
   `ccnp-global-dns-egress`. A workload CNP never opens `:53` itself
   (exception: declared public-view DNS, ADR-081 corollary 5 — cite it).
+- **Egress to an external name is never `toFQDNs` alone.** `toFQDNs` is the
+  peer form this cluster has measured as broken, not as "hard": a `toFQDNs`
+  peer without a `rules.dns` block never learns (the pod's lookups are dropped,
+  the FQDN cache stays empty), and with the redirect installed the proxy still
+  came back mute — `docs/adr/122-l7-dns-egress-standard.md:18-44`, decision 1
+  "Never `toFQDNs` alone", decision 3 gating every rollout on a green canary
+  that is currently **red** (`docs/adr/INDEX.md:74`).
+  `docs/til/2026-11-15-dns-proxy-engage.md:5` records the blast radius: "`toFQDNs`
+  egress never worked on this cluster". Ten workloads carry authored FQDN lanes
+  and not one has evidence of carrying a packet; radarr/lidarr/beets say it in
+  their own comments (`FQDN proxy received=0, cache empty`).
+
+  Choose the peer form in this order, and stop at the first one that expresses
+  the intent:
+
+  1. **In-cluster forward proxy.** A pod that must reach an external HTTP(S)
+     API goes through the family proxy (gost on `:8888`), which makes the call
+     under **its own** policy — one `toEndpoints` peer on one port, and the
+     destination set stays enumerable where it belongs. This is the arrs'
+     working path (`apps/media/radarr/base/helm-release.yaml:122-137`,
+     `apps/media/radarr/base/README.md` "Metadata path: `toFQDNs` inert, gost
+     live"), and it is strictly narrower than an FQDN grant.
+  2. **Address lane** (`toCIDRSet`) when the destination advertises stable
+     ranges and no proxy fits — the cloudflared precedent
+     (`apps/portfolio-site/base/networking/cnp-cloudflared.yaml` explains why it
+     abandoned `toFQDNs`). A CDN-fronted name does not qualify: allowlisting a
+     shared rotating pool is wider than the name it replaces.
+  3. **`toFQDNs`** only after a **green** canary, and then with whatever
+     `rules.dns` shape the then-current ADR requires — never inherit this
+     ordering from an older slice.
+
+  Whatever the form, record the measured state next to the rule. A lane whose
+  comment cannot cite evidence that it carries traffic is aspirational, and
+  ADR-122:113-116 says so in as many words.
 - **A peer that names a Service or its endpoints asserts that translation runs.**
   `toEndpoints`, and `toServices` too (it compiles to the same backend-identity
   selector), only match *after* the datapath rewrites the ClusterIP into a backend
@@ -139,6 +173,10 @@ owned by its worktree — not fixed from here).
       `cilium/cilium#49297`); per-workload rules pin ports.
 - [ ] No DNS lane, no metrics lane (covered above), no secret material,
       labels only in Kustomization.
+- [ ] Every **egress** rule to an external destination names its peer form and
+      the evidence it works: proxy first, address lane second, `toFQDNs` last and
+      only behind a green canary (Hard Rules, ADR-122). A `toFQDNs` rule with no
+      measured traffic behind it is not a finding to file — it is a defect.
 
 ## Output Contract
 
@@ -151,7 +189,9 @@ unmeasured "better" claims.
 
 - ADR-081 (Gates A/B/C, corollaries, audit debt) supersedes ADR-040;
   ADR-061 (lane WHEN table, mTLS deferral); ADR-086 (tiers,
-  convergence mandate); ADR-037 (DNS baseline).
+  convergence mandate); ADR-037 (DNS baseline); **ADR-122 (L7 / DNS-egress
+  standard — the peer-form ruling) and `docs/til/2026-11-15-dns-proxy-engage.md`
+  (why `toFQDNs` is dead here).**
 - `docs/guides/namespace-label-contract.md` — onboarding checklist.
 - `scripts/check-namespaces.sh` — dead-selector / typo guard.
 - Exemplars: `apps/forgejo/base/networking/cnp.yaml:79-96` (L4 rule 3),

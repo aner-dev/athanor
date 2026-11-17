@@ -307,7 +307,7 @@ the threat is container-escape-only. Lighter check first: PSS `baseline` honesty
 - PSS baseline/restricted (cheapest tier): https://kubernetes.io/docs/concepts/security/pod-security-standards/
 
 **This repo**
-- Runner manifest: `apps/forgejo-runner/base/helm-release.yaml`, `.../namespace.yaml`, `.../networking/cnp.yaml`
+- Runner manifest: `apps/forgejo-runner/base/helm-release.yaml`, `apps/forgejo-runner/base/namespace.yaml`, `apps/forgejo-runner/base/networking/cnp.yaml`
 - Runner images SSOT: `docs/guides/ci-runner-images.md`; workflow doctrine: `docs/conventions/ci-workflow-standard.md`; security baseline: `docs/guides/security-baseline.md`
 - Node inventory: `docs/guides/hardware-inventory.md`; capacity doctrine: `docs/conventions/hardware-limits.md`
 

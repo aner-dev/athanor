@@ -4,6 +4,8 @@ Status: research, 2026-11-16. ODD `odd/tasks/economia-harness.md` (T2 + T4, S4�
 Alcance: **análisis y piloto report-only**. Este slice no escribe manifiestos, no toca `apps/` ni `infrastructure/`, no crea namespace y no toca el clúster (S8 + T4).
 Volumen real: **1 Factura E/mes** (~12–60 PDFs/año con comprobantes y respaldos). El objetivo es LIFESPAN, no el mes que viene (S8).
 
+**Estado 2026-11-17:** la elección de §5 quedó aceptada como **ADR-128** (`docs/adr/128-personal-document-management.md`), con la decisión folder-first intacta. La evidencia de piloto que cierra parte de los gaps de §9 **no vive en esta rama**: viene de `pilot/document-dms` (rama separada, **no mergeada**), se cita como evidencia externa y no se copia acá.
+
 Etiquetas de evidencia: **VERIFIED** = leído en el repo (`path:line`) o medido hoy en este host;
 **SCOUT** = reportado por el scout L2 del task file (2026-11-16), sin URL re-verificable desde este slice;
 **INFERRED** = consecuencia de la evidencia, sin medición propia; **OPEN** = hay que medirlo antes de decidir.
@@ -14,7 +16,7 @@ Etiquetas de evidencia: **VERIFIED** = leído en el repo (`path:line`) o medido 
 | --- | --- |
 | S6 ¿Cuál es la elegida? | **Una: toolkit-CLI + carpeta default versionable.** No es un DMS, es el sustrato que ningún DMS puede reemplazar. Ver §5. |
 | S4/S5 ¿Desplegamos paperless-ngx ahora? | **No ahora.** No lo descarta el RAM (entra de sobra), lo descarta el cociente entre superficie operativa y 1 documento al mes. Ver §4 (costo con fuentes). |
-| ¿Hay alternativa Rust/Go más liviana? | **Hay clase de candidatos livianos, pero sin verificar en este slice.** papiro/nexpaper/godocs/autofile son *nombres del scout*, no fichas técnicas: stack, licencia y actividad están OPEN. |
+| ¿Hay alternativa Rust/Go más liviana? | **Verificado después, fuera de este slice**, en la rama `pilot/document-dms` (no mergeada): papiro quedó fuera en G0 (0★, 3 días); nexpaper medido (RAM/OCR PASS, **CPU FAIL literal** vs la gate de 500 m); papra aparece como el perfil más fuerte y es el primero de fase-2 según ADR-128. godocs/autofile siguen OPEN. |
 | S8 ¿Qué sobrevive 10 años? | Los **archivos + un índice plano** (PDF con nombre canónico + CSV/JSONL). La app es una vista; si muere, los documentos siguen legibles. Eso es lo que decide el orden. |
 | Veredicto deploy | **deploy-ahora: nada nuevo.** `toolkit-CLI` ya opera en este host (VERIFIED). **fase-2: piloto DMS (papiro u otro liviano)**, condicionado a los gates de §6. |
 | paperless-ngx-ai | **Add-on, no candidato.** Solo tiene sentido si paperless-ngx se despliega; nunca por sí solo. |
@@ -60,34 +62,50 @@ Lo que **no** cubre y es la única razón por la que un DMS podría entrar: bús
 - **Identidad técnica OPEN.** Llega como nombre del scout (**SCOUT 2026-11-16**, etiquetado "liviano"); este slice no pudo re-verificar repo, licencia, stack ni actividad.
 - Es el **candidato a piloto** de fase 2 por una razón estructural, no por ficha: el scout lo ubica en la clase liviana (un binario, sin Postgres/Redis), que es exactamente la clase que puede vivir 10 años en un single-node.
 - Todo lo demás (OCR, API, backup, DB propia sí/no) queda como **gate del piloto** (§6 G0/G1), no como supuesto.
+- **Estado post-G0 (evidencia externa, rama `pilot/document-dms` no mergeada): RECHAZADO.** MIT, 0 estrellas / 0 forks, repo creado 2026-11-13 — 3 días de vida al evaluarlo. No se midió footprint porque no pasó identidad, y para LIFESPAN un bus factor 1 de tres días no compite. La "clase liviana" sigue siendo la hipótesis correcta; este proyecto no la representa.
 
 ### 3.3 nexpaper
 
 - **Identidad técnica OPEN** (**SCOUT 2026-11-16**, clase liviana). Sin ficha verificable en este slice.
 - Riesgo específico de la clase "liviano nuevo": proyecto chico ⇒ bus factor 1. Para LIFESPAN eso no lo descalifica (los archivos quedan), pero **sí** lo descalifica como *única* vía si su formato de almacenamiento es opaco. Gate G2 (exit path) es el que decide.
+- **Estado post-piloto (evidencia externa, rama `pilot/document-dms` no mergeada): G0 PASS condicional, G1–G4 medidos.** AGPL-3.0, 12 estrellas, imagen activa, API `/api/v1`, import de paperless. Medido en k3d: CPU idle 10–21 m, RAM idle 109–170 MiB, pico cgroup 373–384 MiB, OCR 3 págs 11.3 s y 5 págs 13.5–14.3 s; G2 exit path PASS con reserva (`pdftotext` sobre los PDFs sin el pod; el original escaneado da 0 bytes hasta que se archiva la copia searchable), G3 PASS local (el backup propio de la app **no incluye documentos**: son dos piezas; el destino S3 no era alcanzable en el lane), G4 PASS (upload/search/download con claves `npk_` y scopes aislados).
+- **G1 CPU FAIL literal:** picos de 694 m en ráfaga, 901 m de promedio sobre una ventana medida de 6.1 s y 1355 m instantáneo contra la gate de **≤500 m**; con tope duro `cpu=500m` la app entra y cumple el tiempo, pero el mismo documento de 5 págs pasa a 27.8 s con 17 s de throttling. Es el dato que hoy lo deja como **reserva**, no como default (ADR-128).
+- Trap de despliegue medido, para el chart futuro: un Service llamado igual que el prefijo de env de la app (`NEXPAPER_PORT`) rompe el arranque vía `enableServiceLinks`; se arregla con `enableServiceLinks: false` + la variable explícita.
 
 ### 3.4 godocs
 
 - **Identidad técnica OPEN** (**SCOUT 2026-11-16**, clase liviana). Sin ficha verificable en este slice.
 - Se mantiene en la lista de pilotables junto con papiro: mismo criterio, misma gate. Si el piloto se corre, se corre con **un** candidato elegido por ficha (G0), no con dos en paralelo.
+- **Estado post-G0 (evidencia externa):** no entró en la tabla G0 del piloto — queda **OPEN**, sin ficha. No se descarta ni se elige.
 
 ### 3.5 autofile
 
 - **Identidad técnica OPEN** (**SCOUT 2026-11-16**, clase liviana). Sin ficha verificable en este slice.
 - Por el nombre, la hipótesis es **file-organizer** (reglas de nombre/ruta sobre archivos existentes), no DMS con DB. Si se confirma, no compite: se vuelve una capa encima del toolkit-CLI. **OPEN** — no se asume.
+- **Estado post-G0 (evidencia externa):** tampoco entró en la tabla G0 del piloto — **OPEN**.
+
+### 3.6 papra (hallazgo posterior, fuera de la lista original)
+
+`papra-hq/papra` no estaba en el scouting de §3.1–3.5: lo levantó el G0 del piloto externo y hoy es **el primero de fase-2 según ADR-128**.
+
+- **G0 (evidencia externa, rama `pilot/document-dms` no mergeada): PASS fuerte.** AGPL-3.0, 5.748 estrellas / 336 forks, activo desde 2025-01, demo viva.
+- **Stack:** contenedor único + SQLite embebido, según la guía SelfHost Atlas del 2026-11-16 que cita ADR-128; **no verificado en este slice** ni desplegado en este homelab.
+- **Footprint:** 261 MB de idle medido **por esa guía externa**, no acá. Es un dato de tercero, y por eso no decide: lo cierra la gate G1 de §6.
+- **Lo que falta para elegirlo:** G1 (footprint propio), G2 (exit path sobre SQLite embebido — el riesgo real de la clase), G3 (backup + restore drill) y G4 (API agente). Todo OPEN.
+- **Por qué no se elige ahora igual:** elegir por ficha de terceros es exactamente el error que este doc evita en §5. ADR-128 lo deja como candidato de fase-2, no como default.
 
 ## 4. Tabla comparativa
 
-| Criterio | **toolkit-CLI + carpeta** (elegida) | paperless-ngx (+`-ai`) | papiro | nexpaper | godocs | autofile |
-| --- | --- | --- | --- | --- | --- | --- |
-| Stack / deps | poppler host + qpdf/typst/pandoc/mlr vía mise (VERIFIED 2026-11-16); 0 servicios | Python/Django + Postgres + Redis (+Gotenberg/Tika) ⇒ 3–5 pods (INFERRED) | OPEN (SCOUT: liviano) | OPEN (SCOUT: liviano) | OPEN (SCOUT: liviano) | OPEN (SCOUT: liviano; hipótesis: reglas de archivo) |
-| Footprint CPU/RAM | 0 en reposo; ~1 core por página OCR (INFERRED) | mín 2 GB / cómodo 4 GB; idle 0.8–1.2 GB (**SCOUT 2026-11-16**; 2 GB también en docs upstream) → **~8–12 % del headroom de 26 Gi** (INFERRED) | OPEN — gate G1 | OPEN — gate G1 | OPEN — gate G1 | OPEN — gate G1 |
-| OCR | `tesseract` + `pdftoppm` presentes, `ocrmypdf` MISSING (VERIFIED 2026-11-16) | completo (ocrmypdf/Tesseract) | OPEN | OPEN | OPEN | OPEN (improbable) |
-| API agente | el shell + shims mise: el agente *es* el cliente | REST + token; `-ai` agrega capa LLM | OPEN | OPEN | OPEN | OPEN |
-| Backup RustFS | `tar`/`rsync`/`rclone` de una carpeta a `athanor-backups/documents/`; 1 artefacto, sin DB (INFERRED) | export + `pg_dump`/Barman; 2 piezas a consistir (INFERRED) | OPEN — gate G2 | OPEN — gate G2 | OPEN — gate G2 | n/a (no tiene estado propio) |
-| Mantenimiento | lockfile de mise; drift detectable | cadencia alta + migraciones + 2 stateful | OPEN | bus factor 1 probable | OPEN | OPEN |
-| Exit path | ninguno: los archivos **son** el estado | export probado o pérdida | OPEN — gate G2 | OPEN — gate G2 | OPEN — gate G2 | n/a |
-| Veredicto | **ELEGIDA (ahora)** | **DESCARTADA ahora**; fase-3 condicional | **PILOTO (fase-2)** | reserva | reserva | capa auxiliar si se confirma |
+| Criterio | **toolkit-CLI + carpeta** (elegida) | paperless-ngx (+`-ai`) | papra (fase-2, primero) | nexpaper (reserva) | papiro | godocs | autofile |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Stack / deps | poppler host + qpdf/typst/pandoc/mlr vía mise (VERIFIED 2026-11-16); 0 servicios | Python/Django + Postgres + Redis (+Gotenberg/Tika) ⇒ 3–5 pods (INFERRED) | 1 contenedor + SQLite embebido (ADR-128 vía guía externa 2026-11-16; no medido acá) | AGPL-3.0, 12★, API `/api/v1`, import de paperless (G0 externo) | **RECHAZADO en G0** (MIT, 0★, 3 días) | OPEN (SCOUT: liviano) | OPEN (SCOUT: liviano; hipótesis: reglas de archivo) |
+| Footprint CPU/RAM | 0 en reposo; ~1 core por página OCR (INFERRED) | mín 2 GB / cómodo 4 GB; idle 0.8–1.2 GB (**SCOUT 2026-11-16**; 2 GB también en docs upstream) → **~8–12 % del headroom de 26 Gi** (INFERRED) | 261 MB idle reportado por la guía externa (no medido acá) — gate G1 | medido en el piloto externo: idle 10–21 m / 109–170 MiB; pico 373–384 MiB; **CPU FAIL literal 694–1355 m vs 500 m** | n/a (fuera en G0) | OPEN — gate G1 | OPEN — gate G1 |
+| OCR | `tesseract` + `pdftoppm` presentes, `ocrmypdf` MISSING (VERIFIED 2026-11-16) | completo (ocrmypdf/Tesseract) | OPEN — gate G1 | medido: 3 págs 11.3 s; 5 págs 13.5–14.3 s (27.8 s con tope `cpu=500m`) | — | OPEN | OPEN (improbable) |
+| API agente | el shell + shims mise: el agente *es* el cliente | REST + token; `-ai` agrega capa LLM | OPEN — gate G4 | PASS medido: upload 201 / search 200 / download 200 con claves `npk_` de scope aislado | — | OPEN | OPEN |
+| Backup RustFS | `tar`/`rsync`/`rclone` de una carpeta a `athanor-backups/documents/`; 1 artefacto, sin DB (INFERRED) | export + `pg_dump`/Barman; 2 piezas a consistir (INFERRED) | OPEN — gate G3 (SQLite + `dokumente/`: 2 piezas) | PASS local: tar de `/data` 5.2 MB/0.33 s, restore en PVC nuevo con checksums idénticos; el backup propio de la app **no trae documentos**; S3 no alcanzable en el lane | — | OPEN — gate G3 | n/a (no tiene estado propio) |
+| Mantenimiento | lockfile de mise; drift detectable | cadencia alta + migraciones + 2 stateful | activo desde 2025-01 (5.748★); bus factor por verificar | cadencia media; trap medido: `enableServiceLinks` colisiona con `NEXPAPER_PORT` y crashea el arranque | — | OPEN | OPEN |
+| Exit path | ninguno: los archivos **son** el estado | export probado o pérdida | OPEN — gate G2 (SQLite embebido: el riesgo real de esta clase) | PASS con reserva: `pdftotext` sin pod sobre las copias searchable; nombre genérico hasta archivar | — | OPEN — gate G2 | n/a |
+| Veredicto | **ELEGIDA (ahora)** | **DESCARTADA ahora**; fase-3 condicional | **PILOTO (fase-2, primero)** — no default | **RESERVA**; G1 CPU FAIL literal | **RECHAZADO G0** | reserva | capa auxiliar si se confirma |
 
 ## 5. Elección y rationale (S6, S8)
 
@@ -102,6 +120,8 @@ Por qué, en orden de peso:
 5. **LIFESPAN es una propiedad del formato, no del proyecto.** Elegir por estrellas de GitHub es apostar a que el proyecto vive lo que tu burocracia. Elegir por archivos planos es no apostar.
 
 **papiro (u otro liviano) queda como piloto de fase-2, no como elegido**, porque hoy *no hay ficha verificable*: elegir sin stack, sin licencia y sin medir footprint sería exactamente el error que este doc evita.
+
+**Actualización 2026-11-17 (ADR-128, decisión intacta).** El racional de arriba es el que se aceptó; lo que cambió es *quién* es el candidato. La evidencia externa del piloto dejó a **papiro fuera en G0** y subió a **papra** al primer lugar de fase-2, con **nexpaper** como reserva y su G1 CPU en FAIL literal. La carpeta sigue siendo el default: ningún candidato de fase-2 se promueve sin pasar G0–G4 en un slice aparte.
 
 **paperless-ngx-ai** se registra como **add-on**: si algún día entra paperless-ngx, `-ai` es una decisión aparte (suma servicio + credencial de modelo). Nunca se evalúa como alternativa.
 
@@ -154,10 +174,14 @@ Si la respuesta es no en cualquier gate, **no se despliega nada** y la carpeta s
 - **document-cli-toolkit** (rama feat/professional-infra, 2026-11-10): pin exacto y rationale del toolkit. Provenance: rama `feat/professional-infra`, commit `6a90c11db`, **no mergeada a `forgejo/main`** al escribir esto — se referencia en prosa, no se copia ni se linkea como path.
 - **SCOUT 2026-11-16** (L2 de `odd/tasks/economia-harness.md`, scouts de exploración fallidos por rate limit, fallback inline acotado): footprint de paperless-ngx (mín 2 GB, cómodo 4 GB, idle 0.8–1.2 GB) y la clase "liviana" para papiro/nexpaper/godocs/autofile. **Sin URL re-verificable**: es la fuente más débil de este documento y por eso su contenido **no decide** ningún veredicto.
 - **Upstream docs de paperless-ngx**: el mínimo de 2 GB RAM también está documentado upstream (coincide con el scout). Re-chequear versión exacta al abrir el piloto.
+- **Evidencia externa de piloto (2026-11-16/17): rama `pilot/document-dms`, separada y NO mergeada.** De ahí salen las mediciones citadas en §3.2/§3.3/§3.6, §4 y §9: G0 de papiro/nexpaper/papra, y G1–G4 de nexpaper (idle 10–21 m / 109–170 MiB, pico 373–384 MiB, OCR 11.3/13.5–14.3 s, CPU 694–901–1355 m vs 500 m, tope 500m → 27.8 s y 17 s de throttle, restore drill con checksums idénticos, API con scopes). El reporte ODD de esa rama **no existe en este worktree**, por eso se cita en prosa y no como path.
+- **Guía SelfHost Atlas de papra (2026-11-16)**: contenedor único, SQLite embebido, 261 MB de idle medido, 5.748★. Fuente de tercero, citada por ADR-128; no re-verificada en este slice.
 
 ## 9. Gaps (OPEN)
 
-1. **Identidad de papiro / nexpaper / godocs / autofile**: sin repo, licencia, stack ni actividad verificados. Bloquea cualquier elección entre ellos; G0 lo cierra en el slice de piloto (requiere red, que este slice no tiene).
-2. **Footprint medido de cualquier DMS en este nodo**: no existe. Los números de paperless son del scout + docs upstream. Es exactamente lo que mide G1.
-3. **API de paperless-ngx al día**: lo que se afirma acá es de diseño, no de versión.
-4. **Índice de research**: `docs/research/INDEX.md` no tiene fila para este documento; esa edición quedó fuera de la superficie asignada a este slice.
+1. **Identidad de godocs / autofile**: siguen sin repo, licencia, stack ni actividad verificados — **OPEN**, no entraron en la tabla G0 del piloto.
+   - **Resuelto por evidencia externa:** papiro (**RECHAZADO**: MIT, 0★, 3 días) y nexpaper (**G0 PASS condicional**: AGPL-3.0, 12★, `/api/v1`). papra entró como hallazgo nuevo (**G0 PASS fuerte**: AGPL-3.0, 5.748★) y es el primero de fase-2 según ADR-128.
+2. **Footprint medido en este nodo**: parcialmente resuelto — nexpaper medido en el piloto externo (RAM/OCR PASS, CPU FAIL literal). papra, godocs y autofile siguen sin medición propia; G1 es lo que lo cierra.
+3. **API de paperless-ngx al día**: lo que se afirma acá es de diseño, no de versión. Sigue **OPEN** (irrelevante mientras paperless no se despliega).
+4. **Índice de research**: **RESUELTO 2026-11-17** — fila agregada en `docs/research/INDEX.md` para este doc, `factura-e-study-strategy` y `post-job-operations`.
+5. **G2 sobre SQLite embebido (papra)**: el exit path de un DMS con DB propia es el riesgo estructural de la clase y no está probado para papra. Lo cierra G2 en el piloto de fase-2; hasta entonces ADR-128 no promueve nada.

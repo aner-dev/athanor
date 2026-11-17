@@ -19,7 +19,7 @@ Status: ideas, not decisions. Nothing here is binding; an idea graduates only wh
 2. Educación base: terminal, archivos, backups 3-2-1, firmas — no "programar", sino operar la propia burocracia como se opera este homelab.
 3. Infra pública que acepte esos formatos sin re-.digitalizarlos del otro lado (el equivalente a que el pipeline no rompa el contrato).
 
-**Conexión con este repo:** ADR-005 (pins exactos), ADR-007 (pathing), ADR-047 (taxonomía de backups), ADR-087 (base integrity verificada a máquina), ADR-108 (documentos personales en formato durable). La tesis es que estas cinco disciplinas, aplicadas a nivel poblacional, componen el ahorro.
+**Conexión con este repo:** ADR-005 (pins exactos), ADR-007 (pathing), ADR-047 (taxonomía de backups), ADR-087 (base integrity verificada a máquina), ADR-128 (documentos personales en formato durable). La tesis es que estas cinco disciplinas, aplicadas a nivel poblacional, componen el ahorro.
 
 ## Template para la idea N+1
 

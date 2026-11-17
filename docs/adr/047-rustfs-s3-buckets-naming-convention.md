@@ -27,7 +27,7 @@ Chosen option: **4-Bucket Domain-Driven Taxonomy** to strictly isolate access co
 
 ## Related
 
-- **Narrowed by [ADR-128](128-arr-stack-games-leg.md)** for the `irreplaceable` lifecycle class
+- **Narrowed by [ADR-129](129-arr-stack-games-leg.md)** for the `irreplaceable` lifecycle class
   (save-states, BIOS/firmware, stateful app DBs). The four-bucket taxonomy, its access
   isolation and "no offsite for re-downloadable media" stand unchanged: only the
   membership of the re-downloadable class is corrected, and the irreplaceable class

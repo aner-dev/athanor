@@ -1,0 +1,41 @@
+apiVersion: "cilium.io/v2"
+kind: CiliumNetworkPolicy
+metadata:
+  name: romm-db-cnp
+  namespace: media
+spec:
+  description: "RomM database (MariaDB, second controller of the romm HelmRelease): ingress on 3306 from the RomM web pod ONLY. No egress at all, no family lane, no gateway."
+  # The `db` controller overrides app.kubernetes.io/name to `romm-db` with
+  # extraSelectorLabels (ADR-085 A, see ../helm-release.yaml), so this selector
+  # matches the database pod and nothing else. Without that override the
+  # release-wide global.nameOverride would label both pods `romm` and either
+  # selector would select both workloads — that is the whole reason the
+  # rename exists.
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: "romm-db"
+  ingress:
+    # ONE peer, one port: the RomM web pod. Deliberately NOT the family lane
+    # (any endpoint in `media`) that the app-side CNP carries: romm-cnp already
+    # allows every family pod to reach the APP on 8080, and the app is the only
+    # thing that may talk to the database. Injecting SQL into this pod from a
+    # sibling workload buys nothing and would be a second trust lane wearing
+    # the family's name.
+    #
+    # No gateway lane: no route, no Ingress, no Service type exposes this pod
+    # outside the namespace — the only Service pointing at it is `romm-db`
+    # (ClusterIP), and the CNP is what makes that unremarkable. Kubelet probes
+    # bypass CNP evaluation, so the exec probes need no rule.
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: "media"
+            k8s:app.kubernetes.io/name: "romm"
+      toPorts:
+        - ports:
+            - port: "3306"
+              protocol: TCP
+  # EGRESS: intentionally absent. mariadbd is a local datastore — it forwards
+  # nothing, resolves nothing (it has no upstream of its own to reach), and the
+  # cluster baseline already denies egress for it. Listing an empty `egress:`
+  # would read as an intentional deny-all rather than "this pod asks for
+  # nothing", which is the honest claim.

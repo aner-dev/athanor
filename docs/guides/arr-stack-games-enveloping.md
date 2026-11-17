@@ -1,7 +1,7 @@
 # Arr-stack games — enveloping decision (qué corre en Kubernetes y qué no)
 
 Status: Active (slice `feat/arr-stack-games`, base `forgejo/main@bb5bc2bab`). Spec: `odd/tasks/arr-stack-games.md` T10 (S7).
-Foundation: `docs/adr/128-arr-stack-games-leg.md`, `docs/research/videogames-lane.md`, `docs/research/games-hardware-viability.md`.
+Foundation: `docs/adr/129-arr-stack-games-leg.md`, `docs/research/videogames-lane.md`, `docs/research/games-hardware-viability.md`.
 Invariantes que este documento **hereda sin re-abrir**: `docs/guides/arr-stack-topology.md` (un solo PVC, mount contract, writer único) y `docs/guides/arr-stack-standards.md` L0 + L3c (cinco capas).
 
 Este documento decide **dónde corre el cómputo**. El topology decide **dónde viven los bytes**. Son preguntas distintas y la pata falla si se contestan juntas.
@@ -96,4 +96,4 @@ Consecuencia operativa, y esto sí hay que tenerlo escrito: **el plano de saves 
 - `docs/research/videogames-lane.md` — capas 1–3, veredictos por emulador, mando.
 - `docs/research/games-hardware-viability.md` §4 — encode VCN, presupuesto de latencia, issue #1660.
 - `docs/research/gpu-16gb-pilot.md` — el nodo con GPU que invertiría esta decisión.
-- `docs/adr/128-arr-stack-games-leg.md`, ADR-114 (single PVC), ADR-117 (PSS de `media`).
+- `docs/adr/129-arr-stack-games-leg.md`, ADR-114 (single PVC), ADR-117 (PSS de `media`).

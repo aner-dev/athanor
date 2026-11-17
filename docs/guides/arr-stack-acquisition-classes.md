@@ -3,11 +3,11 @@
 **La emulación es el fallback del residual, nunca el plan de adquisición.**
 
 Status: Active (`feat/arr-stack-games`, base `forgejo/main@24a17c244`). Spec: `odd/tasks/arr-stack-games.md` T3, S4.
-SSOT de *por dónde entra un título*. No reemplaza a `docs/guides/arr-stack-standards.md` L3c (diseño de la pata) ni a ADR-128 (la lane DAT y su verificación): dice a cuál de las dos superficies de adquisición pertenece cada título y en qué orden se decide. Sin MATERIAL secreto.
+SSOT de *por dónde entra un título*. No reemplaza a `docs/guides/arr-stack-standards.md` L3c (diseño de la pata) ni a ADR-129 (la lane DAT y su verificación): dice a cuál de las dos superficies de adquisición pertenece cada título y en qué orden se decide. Sin MATERIAL secreto.
 
 ## 1. Las dos clases
 
-ADR-128 modela **una** lane —DAT-first— y la evidencia medida dice que la mayoría de los títulos que el intent quiere no pasa por ella: **tiene versión de PC**. Son dos clases, y el reparto no es parejo:
+ADR-129 modela **una** lane —DAT-first— y la evidencia medida dice que la mayoría de los títulos que el intent quiere no pasa por ella: **tiene versión de PC**. Son dos clases, y el reparto no es parejo:
 
 | | **Clase A** — hay versión de PC | **Clase B** — exclusivo de plataforma |
 |---|---|---|
@@ -107,6 +107,6 @@ Estas tres clases son **instrumento de decisión**, no fuente de metadata: no al
 
 ## 6. Enmienda al estándar
 
-`docs/guides/arr-stack-standards.md` §L3c lleva una viñeta que declara las dos clases y su orden; esta sección existe para que la enmienda y su motivo estén en el mismo lugar. Lo que **no** cambia: ADR-128, la lane DAT como forma de verificar, el writer único de `media/games`, RomM como consumer RO, el orden invertido corpus→reader. Lo que sí se precisa: **la lane DAT es primaria dentro de la Clase B (exclusivos y retro)**, no sobre el catálogo entero.
+`docs/guides/arr-stack-standards.md` §L3c lleva una viñeta que declara las dos clases y su orden; esta sección existe para que la enmienda y su motivo estén en el mismo lugar. Lo que **no** cambia: ADR-129, la lane DAT como forma de verificar, el writer único de `media/games`, RomM como consumer RO, el orden invertido corpus→reader. Lo que sí se precisa: **la lane DAT es primaria dentro de la Clase B (exclusivos y retro)**, no sobre el catálogo entero.
 
-Relacionados: `docs/adr/128-arr-stack-games-leg.md` (lane DAT y verificación) · `docs/guides/arr-stack-standards.md` L3c · `docs/research/videogames-lane.md` §5 (adquisición) · `docs/research/games-hardware-viability.md` §3 (las tres rutas de Bloodborne y el veredicto por título) · `docs/guides/arr-stack-intent.md` §3 (el canon, no la completitud) · `.agents/skills/arr-games/SKILL.md` (el *how* ejecutable).
+Relacionados: `docs/adr/129-arr-stack-games-leg.md` (lane DAT y verificación) · `docs/guides/arr-stack-standards.md` L3c · `docs/research/videogames-lane.md` §5 (adquisición) · `docs/research/games-hardware-viability.md` §3 (las tres rutas de Bloodborne y el veredicto por título) · `docs/guides/arr-stack-intent.md` §3 (el canon, no la completitud) · `.agents/skills/arr-games/SKILL.md` (el *how* ejecutable).

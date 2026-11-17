@@ -1,4 +1,4 @@
-# ADR-128: The arr-stack Games Leg — DAT-First Acquisition, One Read-Only Reader, No New Volume, a Fourth Lifecycle Class
+# ADR-129: The arr-stack Games Leg — DAT-First Acquisition, One Read-Only Reader, No New Volume, a Fourth Lifecycle Class
 
 - **Status:** Proposed
 - **Date:** 2026-11-17

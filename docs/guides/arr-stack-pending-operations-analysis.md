@@ -24,7 +24,7 @@ Reference implementation today: only `apps/qbittorrent/` is LIVE (`apps/kustomiz
 15. **API key role pinning deferred** — the env vehicle takes a plain string, so the `api_keys` map that would pin `ReadWrite` cannot be expressed and the projected key keeps upstream's default Administrator role (`apps/media/slskd/base/helm-release.yaml:164-180`). The perimeter is the CNP instead (`apps/media/slskd/base/networking/cnp.yaml:14-39`): upstream supports no `X-Forwarded-For` by design, so its CIDR filter sees the gateway as the client and is not a second line of defence. Pinning the role belongs with the YAML config the VPN shape introduces.
 16. **soularr web UI disabled** — `WEBUI_ENABLED=false` (`apps/media/soularr/base/helm-release.yaml:102-107`), no Service and no route (`:146-149`), and no CNP ingress key at all (`apps/media/soularr/base/networking/cnp.yaml:13-16`). Enabling it is a UI decision — route, `ReferenceGrant` and an ingress lane — recorded as one, not a side effect of the bridge landing.
 
-Live-cluster state NOT verified (no `kubectl` in this pass; adoption evidence is `apps/kustomization.yaml:24` only). Contract payload convergence (`secrets/contract.yaml:558`) unknown.
+Live-cluster state NOT verified (no `kubectl` in this pass; adoption evidence is `apps/kustomization.yaml:24` only). Contract payload convergence (`contracts/contract.yaml:558`) unknown.
 
 ## B. Skill backlog — seed now + refine with usage (ambas)
 

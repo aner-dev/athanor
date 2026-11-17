@@ -42,7 +42,7 @@ Source specs (canonical, in `main`): `odd/tasks/forgejo-observability.md`,
    `apps/forgejo/base/helm-release.yaml`; TLS terminates at the Gateway). Live proof
    before the change: vmagent `lastError` was `http: server gave HTTP response to HTTPS client`.
    Bearer ref `forgejo-metrics/token` kept; its backing (`apps/forgejo/base/security/external-secret.yaml`
-   + `secrets/contract.yaml`) exists, so the endpoint returns series (47 live).
+   + `contracts/contract.yaml`) exists, so the endpoint returns series (47 live).
 2. `apps/forgejo/base/observability/probe.yaml` — `module: tcp_connect` → `http_2xx`.
    Reason: `tcp_connect` against a URL dies instantly (`too many colons in address`) and
    proves no content. Post-merge #413 also raised `scrapeTimeout: 5s` → `10s`

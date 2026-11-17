@@ -1,7 +1,6 @@
 .agents/skills/gh-core/SKILL.md	dead-path-reference	docs/guides/tea-agent-skills.md
 .agents/skills/jev-decide-router/SKILL.md	dead-path-reference	odd/tasks/jev-shadow-router.md
 .agents/skills/watcher-author/SKILL.md	dead-path-reference	.atl/skill-registry.md
-.agents/skills/workload-decision-review/SKILL.md	dead-path-reference	secrets/contract.yaml
 docs/conventions/gateway-tcp-workaround.md	dead-path-reference	.opencode/skills/cilium-gateway-workaround/SKILL.md
 docs/conventions/gateway-tcp-workaround.md	dead-path-reference	references/gateway-tcp-bypass.md
 docs/conventions/github-cli-standard.md	dead-path-reference	.agents/skills/gh-ops/SKILL.md
@@ -9,11 +8,6 @@ docs/conventions/ntfy-pipeline-decisions.md	dead-path-reference	odd/tasks/jev-sh
 docs/conventions/oci-artifact-standard.md	dead-path-reference	clusters/athanor/sources/01-04-oci.yaml
 docs/conventions/odd-plan-standard.md	dead-path-reference	gentle-shell/odd/tasks/2180-model-source-task-record.md
 docs/conventions/skill-snippet-assets.md	dead-path-reference	design-cilium-policy/assets/cnp-baseline.json
-docs/conventions/website-exposure.md	dead-path-reference	secrets/contract.yaml
-docs/guides/arr-stack-pending-operations-analysis.md	dead-path-reference	secrets/contract.yaml:558
-docs/guides/forgejo-observability-agent.md	dead-path-reference	secrets/contract.yaml
 docs/guides/post-vps-headscale-operations.md	dead-path-reference	odd/tasks/vpn-fyi-road.md
-docs/guides/secret-worked-example.md	dead-path-reference	secrets/contract.yaml
 docs/research/jev-alternatives-roi.md	dead-path-reference	docs/research/jev-vs-drex-routing.md
 docs/research/jev-alternatives-roi.md	dead-path-reference	odd/tasks/jev-shadow-router.md
-docs/research/vpn-mullvad-ivpn-privacy-roi.md	dead-path-reference	secrets/contract.yaml:493-508

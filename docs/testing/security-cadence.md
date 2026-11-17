@@ -88,6 +88,7 @@ the runner kernel, not the node, so it is a proxy by construction.
 Promotion to GATE requires a node-kernel measurement path (hostPath,
 node-exporter, or admin-run) plus its own baseline file — a separate change.
 Schema for URL-to-report triage: `docs/research/cve-2026-98432-audit.md` §6.
+Índice curado de fuentes y prácticas (estándares, por qué cada decisión, mapa del repo): `docs/security/index.md`.
 
 ## Wire (trivy-config-signal): IaC misconfigs over `apps/**` as SIGNAL
 

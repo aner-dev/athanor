@@ -21,8 +21,35 @@ value and was explicitly excluded.
 | `/music` | `subPath media/music` of `qbittorrent-data`, **read-only** | producer-owned volume (`storage-management.md` Q2); writing there would break the *arr hardlink contract |
 | Scanner | `ScanOnStartup=true`, `Schedule 0`, `PurgeMissing=never` | one scan per pod start; never purge while Lidarr moves files |
 | Probes | `GET /ping` on 4533 | unauthenticated, honest readiness (listener up ≠ scan finished) |
-| Exposure | `navidrome.athanor.local` → `internal-gateway/websecure` only | family-internal service, no external gateway parent |
+| Exposure | `navidrome.athanor.local` → `internal-gateway/websecure` only, split per path | family-internal service, no external gateway parent; `/` is the Authelia-gated UI, `/rest` + `/share` stay open for Subsonic clients |
+| SSO | edge `ExternalAuth` on `/` + `ND_EXTAUTH_TRUSTEDSOURCES=10.42.0.0/16`, `ND_EXTAUTH_USERHEADER=Remote-User` | no OIDC provider upstream (T1 audit); the header is what turns Authelia's answer into a Navidrome user |
 | Egress | none | no Deezer/Last.fm/Spotify/ListenBrainz agents in v1 |
+
+## SSO (edge-split, T4)
+
+The route carries two audiences on one hostname (`odd/tasks/sso-debt.md` T4):
+
+- `/` — the browser UI, behind Authelia's `ExternalAuth` filter (ADR-119 §4).
+  Unreachable Authelia ⇒ `403`; break-glass is reverting the filter block in
+  `base/networking/route-http.yaml`, never another gated app.
+- `/rest` (Subsonic/OpenSubsonic API) and `/share` (public links) — open, with
+  no filter. Their clients authenticate with per-client Navidrome credentials
+  or with the share link itself, so a cookie-based filter would break playback.
+
+Navidrome trusts the gateway's `Remote-User` header only because
+`ND_EXTAUTH_TRUSTEDSOURCES` names the Pod CIDR the gateway's upstream
+connections come from (`cilium_host`'s address,
+`docs/til/2026-11-02-kubelet-shares-cilium-host-src-ip.md`); upstream's option
+pair is `ExtAuth.UserHeader` / `ExtAuth.TrustedSources` (old `ReverseProxy*`
+names are gone) and an empty trusted-sources list means *deny all*.
+
+**OPEN (never silent):** the same source address serves the open rules, so a
+LAN client could present `Remote-User` on a `/rest` call and be read as that
+user — closing it needs a request-header-stripping filter on the open rules
+(unproven on this Cilium, the filter would make the route `Accepted: False` if
+unsupported). `ND_PASSWORDENCRYPTIONKEY` is deliberately not set: upstream
+keeps it optional, and overriding the built-in obfuscation key is a one-way,
+secret-bearing change that belongs in `production/`.
 
 ## Precondition (blocks the deploy, not the PR)
 

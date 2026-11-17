@@ -98,6 +98,39 @@ spec:
               # the pod securityContext below keeps the process non-root.
               - name: ND_ENFORCENONROOTUSER
                 value: "true"
+              # T4 (odd/tasks/sso-debt.md, S1/S2): externalized authentication.
+              # The browser UI (`/`) is gated by Authelia's edge filter
+              # (networking/route-http.yaml), and Authelia returns `Remote-User`
+              # as an allowedResponseHeader; Navidrome only trusts that header
+              # because it is named here — the two settings are one contract,
+              # so a filter without these lines would gate the UI and still show
+              # Navidrome's own login.
+              #
+              # Upstream option names are `ExtAuth.UserHeader` /
+              # `ExtAuth.TrustedSources` (navidrome.org option table, read
+              # 2026-11-17) — the older `ReverseProxy*` names are gone; the
+              # Viper prefix turns them into exactly these env vars.
+              # Empty TrustedSources means "deny all", i.e. the header would be
+              # ignored entirely, so this value is load-bearing, not a default.
+              #
+              # 10.42.0.0/16 = the cluster Pod CIDR (cilium helm-release
+              # `clusterPoolIPv4PodCIDRList`), which is where the gateway's
+              # upstream connections come from: cilium-envoy runs hostNetwork
+              # and its connections leave the node wearing `cilium_host`'s
+              # address, a Pod-CIDR IP (`docs/til/2026-11-02-kubelet-shares-
+              # cilium-host-src-ip.md`). Requests through the open `/rest` and
+              # `/share` rules come from that same address, which is exactly why
+              # those rules carry no filter: a Subsonic client presents its own
+              # Navidrome credentials, never a cookie.
+              #
+              # NOT set: `ND_PASSWORDENCRYPTIONKEY` (optional upstream; the
+              # built-in shared key only obfuscates the stored Subsonic
+              # passwords, and overriding it is a one-way, secret-bearing
+              # change that belongs to `production/`, not to this slice).
+              - name: ND_EXTAUTH_TRUSTEDSOURCES
+                value: "10.42.0.0/16"
+              - name: ND_EXTAUTH_USERHEADER
+                value: "Remote-User"
               # S4: NO external agents in v1 — no Deezer, Last.fm, Spotify or
               # ListenBrainz keys, so the pod needs no egress at all (the CNP's
               # egress stance). Adding an agent is a new authorization: it

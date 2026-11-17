@@ -38,9 +38,10 @@ Three facts keep the stance auditable instead of aspirational:
 | `/app` | `longhorn-strict-local` 2Gi RWO, `helm.sh/resource-policy: keep`, group `slskd` (`helm-release.yaml:274-291`) | `slskd.db` (transfers, users/groups, shares cache), logs and any UI-made option — operator effort, not regenerable, and *not* the payload |
 | `/data` | `existingClaim: qbittorrent-data` mounted **whole**, no `subPath` (`helm-release.yaml:292-303`) | producer-owned claim; a `subPath` mount returns `EXDEV` on `link(2)` and would defeat the hardlink import contract |
 | Download dirs | `/data/soulseek/{complete,incomplete}` created by `init-data-dirs` (`helm-release.yaml:46-59`, env `:183-186`) | slskd does **not** create configured directories (upstream requires them to exist and be writable), and a single whole-claim mount means the kubelet creates none of them |
-| Exposure | `slskd.athanor.local` → `internal-gateway`/`websecure` only (`networking/route-http.yaml:21-34`) | family service; no external-gateway parent anywhere in the file |
+| Exposure | `slskd.athanor.local` → `internal-gateway`/`websecure` only (`networking/route-http.yaml:37-107`) | family service; no external-gateway parent anywhere in the file |
+| Identity at the edge | `PathPrefix /` (UI + `/hub`) carries Authelia `ExternalAuth`; `/api/v0` and `/metrics` are open lanes (`networking/route-http.yaml:48-107`) | T5: the browser surface is gated, the cookie-less machine lanes are not — see *Identity plane* |
 | Egress | none beyond the cluster DNS baseline (`networking/cnp.yaml:40-73`) | T1 decision, below |
-| Metrics | `/metrics` on 5030, auth off (`helm-release.yaml:132-144`) | the CNP is the perimeter, not a second credential |
+| Metrics | `/metrics` on 5030, auth off (`helm-release.yaml:132-144`), and **no edge filter** (`networking/route-http.yaml:60-66`) | the CNP is the perimeter, not a second credential; a scraper carries no cookie |
 | Probes | `GET /` on 5030 (`helm-release.yaml:209-231`) | `/health` waits for a Soulseek session — it cannot pass here |
 | Resources | 100m/256Mi → 1000m/1Gi, GC heap 512Mi (`helm-release.yaml:245-255`, `:187-194`) | the image ships a 2Gi heap limit, above our 1Gi cap: without the override the kernel OOM-kills before the GC feels pressure |
 
@@ -82,10 +83,11 @@ and it needs the all-ports rule above.
 
 | Surface | Detail | Reference |
 |---|---|---|
-| UI + `/api/v0` | `https://slskd.athanor.local` → `internal-gateway` section `websecure`, `PathPrefix /`, backend Service port 5030 | `networking/route-http.yaml:21-34`; Service `helm-release.yaml:259-266` |
-| WebSocket | The UI is a SPA fed by a SignalR hub over a long-lived `Upgrade` on the same listener — **never** add a `timeouts:` block, Gateway API leaves them at 0 (no timeout), and a finite one kills the UI on reconnect | `networking/route-http.yaml:6-10` |
+| UI | `https://slskd.athanor.local/` → `internal-gateway` section `websecure`, `PathPrefix /` **behind the Authelia `ExternalAuth` filter**, backend Service port 5030 | `networking/route-http.yaml:67-107`; Service `helm-release.yaml:259-266` |
+| `/api/v0` | Same host, `PathPrefix /api/v0`, **no filter** — the lane authenticates with `X-API-Key`, so a cookie-based gate would break it, not protect it | `networking/route-http.yaml:53-59` |
+| WebSocket | The UI is a SPA fed by a SignalR hub on `/hub` over a long-lived `Upgrade` on the same listener. `/hub` is under the gated `/` rule: the filter decides authorization once, at the handshake, with the browser cookie. **Never** add a `timeouts:` block — Gateway API leaves them at 0 (no timeout) and a finite one kills the UI on reconnect | `networking/route-http.yaml:6-11`, `:67-81` |
 | `/swagger` | On, by `SLSKD_SWAGGER` — this documents `/api/v0` and is the acceptance surface (T3) | `helm-release.yaml:128-131` |
-| `/metrics` | Prometheus exposition on the same 5030 port, authentication deliberately off | `helm-release.yaml:132-144` |
+| `/metrics` | Prometheus exposition on the same 5030 port, app authentication deliberately off **and** no edge filter (`PathExact /metrics`) — the scrape path carries no session cookie | `helm-release.yaml:132-144`, `networking/route-http.yaml:60-66` |
 | 5031/TCP | HTTPS listener, self-signed, upstream default and not env-disableable — intentionally **unpublished**: the Service exposes 5030 only and the CNP allows 5030 only; TLS terminates at the gateway | `networking/route-http.yaml:12-14`, `networking/cnp.yaml:22-39` |
 
 Cross-namespace routing needs the grant: `allow-internal-gateway-slskd`
@@ -155,6 +157,44 @@ wires it.
 - No Kubernetes API from the pod: `automountServiceAccountToken: false`,
   `enableServiceLinks: false` (`helm-release.yaml:315-317`).
 
+## Identity plane — who authenticates (T5)
+
+Two credentials, and the order matters. Authelia is attached **at the edge**, in front of the
+browser surface; slskd's own login still runs behind it:
+
+| Lane | Edge filter | Who authenticates |
+|---|---|---|
+| `/` (SPA, `/hub` WebSocket, `/swagger`) | Authelia `ExternalAuth` (`networking/route-http.yaml:67-107`) | Authelia first (302 → `auth.athanor.local`), then slskd's own username/password (`SLSKD_USERNAME` / `SLSKD_PASSWORD`, `helm-release.yaml:146-153`) |
+| `/api/v0` | none (`:53-59`) | `X-API-Key` (`SLSKD_API_KEY`, `helm-release.yaml:176-180`) |
+| `/metrics` | none (`:60-66`) | nobody — the CNP and the in-cluster origin are the perimeter (`helm-release.yaml:132-144`) |
+
+**The double prompt is a decision, not an oversight.** slskd ships no OIDC client and no
+trusted-header login (upstream #1927, #339/#374), so there is no mechanism by which the Authelia
+identity could *supersede* the app login: the edge filter is the only attach point available, and
+it layers in front. The alternative — dropping slskd's own login to make Authelia the sole
+credential — is `SLSKD_NO_AUTH=true`, and it is **deliberately not set** here.
+
+**Rule for `SLSKD_NO_AUTH`:** it is not a quiet toggle. Setting it changes who authenticates on a
+listener that also serves `/api/v0`, so it is declared in the same change that flips it (manifest
+comment + this table + the contract row in `docs/conventions/identity-plane-coverage.md`), never
+as a drive-by env addition. Until then it stays absent.
+
+Fail-closed: if Authelia is unreachable every gated request answers `403` (no `failOpen` in the
+CRD), including the `/hub` handshake — the browser is refused before the SPA is ever served.
+Break-glass is reverting the filter block, not opening a bypass. The two open lanes are unaffected
+in that state, which is the point of splitting them: the API and the scrape path keep working when
+the identity plane is down (`docs/conventions/identity-plane-coverage.md`, fail-closed declaration).
+
+**No header-auth is being introduced.** Authelia's `Remote-*` headers are allow-listed on the
+filter because every gated route in this repo allow-lists them, and slskd ignores them: upstream
+has no trusted-header login (that is exactly the #339/#374 gap). Nothing on this listener reads
+`Remote-User` as an identity, so the edge filter authorizes the *request*, and slskd still
+authorizes the *user*.
+
+ReferenceGrant: `media` is already named by `allow-externalauth-routes` in
+`apps/authelia/base/networking/reference-grant.yaml` (the same entry prowlarr, qui and radarr use),
+so no grant change accompanies this route.
+
 ## Secrets (names only)
 
 Contract payload `secret/data/k8s/media/slskd` → target Secret `media/slskd-secrets`,
@@ -210,6 +250,12 @@ secret nobody rotates and a login nobody tested; it enters with the VPN month.
    tunnel-routed shape; add `SLSKD_SLSK_USERNAME`/`SLSKD_SLSK_PASSWORD` to the
    contract in the same slice; re-pin the API key role; re-tune the resource block
    from VictoriaMetrics once transfers exist.
+6. **Two logins on the browser surface (T5, accepted)**: Authelia at the edge plus
+   slskd's own UI login, because upstream offers no OIDC client and no
+   trusted-header auth to let the edge identity supersede it. Closes when slskd
+   gains either (upstream #1927, #339/#374) — then the edge filter becomes the only
+   prompt and `SLSKD_USERNAME`/`SLSKD_PASSWORD` retire **together with** the
+   `SLSKD_NO_AUTH` decision recorded above, never one without the other.
 
 ## Verification
 

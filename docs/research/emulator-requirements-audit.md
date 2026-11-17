@@ -37,6 +37,9 @@ De ahí la distinción que este documento usa de acá en adelante:
 | **PPSSPP** | PSP | **Nada** (HLE completo) | — no aplica | n/a | Nada |
 | **melonDS 1.1** | DS / DSi | **Nada** para boot directo; FreeBIOS viene en el árbol | — para jugar: el firmware real sólo hace falta para el **menú** y el modo DSi | **Sí**: FreeBIOS es parte del proyecto | Sin firmware real: no hay menú de consola ni modo DSi; los títulos DS corren igual |
 | **Azahar** | 3DS | **Nada** para arrancar; el *keyblob* está compilado en el árbol | — no aplica | **Sí**, embebido en el árbol | Bota títulos sin cifrar; **rechaza rips cifrados por política del proyecto** |
+| **MesenCE · ares** | NES / SNES | **Nada** | — no aplica | n/a | Nada. El chip de lockout (CIC/10NES) es un *handshake de autenticación*, no cifrado: los bytes del ROM están en claro y el emulador lo simula |
+| **SameBoy · Gambatte** | GB / GBC | **Nada** | — no aplica | n/a | Nada |
+| **mGBA** | GBA | **Nada** | — no aplica | n/a | Nada |
 | **gopher64 · ares** | N64 | **Nada** | — no aplica | n/a | Nada |
 | **xemu** | Xbox (2001) | **MCPX boot ROM + flash BIOS** | **Consola** | **No** | Sin esos dos no hay arranque. La **EEPROM es opcional**: el emulador crea una por defecto |
 
@@ -54,6 +57,7 @@ De ahí la distinción que este documento usa de acá en adelante:
 | PPSSPP | emula por HLE, sin BIOS | README de `hrydgard/ppsspp` |
 | melonDS | FreeBIOS incluido; el firmware real habilita menú y modo DSi | README de `melonDS-emu/melonDS` |
 | Azahar | el *keyblob* está en el árbol; los títulos cifrados se rechazan por política | README de `azahar-emu/azahar` |
+| MesenCE · SameBoy · Gambatte · mGBA | sin archivo de arranque; el lockout CIC/10NES es autenticación, no cifrado | README de cada proyecto + descripción pública del CIC |
 | gopher64 · ares | no requiere archivos de arranque | README de ambos |
 | xemu | MCPX boot ROM y flash BIOS obligatorios; la EEPROM se genera por defecto si falta | documentación de `xemu-project/xemu` |
 | **§2 completo** | la lectura cruzada —"qué falta y qué se pierde"— es agregación de este documento, no una frase de ningún proyecto | **mío** |
@@ -67,6 +71,9 @@ Derivada de §2, sin hechos nuevos (`mío`); la columna 2 es la que cierra la di
 | **PS3** | **No** | vendor (Sony publica el firmware) | **Sí** — el límite es la GPU, no el archivo |
 | **GameCube** | **No** | ningún archivo | **Sí** |
 | **Wii** | **No** | ningún archivo (clave compilada) | **Sí** |
+| **NES / SNES** | **No** | ningún archivo (el lockout se simula) | **Sí** |
+| **GB / GBC** | **No** | ningún archivo | **Sí** |
+| **GBA** | **No** | ningún archivo | **Sí** |
 | **PSP** | **No** | ningún archivo (HLE completo) | **Sí** |
 | **NDS / DSi** | **No** | FreeBIOS; el firmware real sólo para el menú | **Sí** |
 | **N64** | **No** | ningún archivo | **Sí** |

@@ -7,12 +7,12 @@ layout:
   Media:
     style: row
     columns: 3
-  Sistema:
+  System:
     style: row
     columns: 3
-  Observabilidad:
+  Observability:
     style: row
     columns: 3
-  Sitios:
+  Sites:
     style: row
     columns: 3

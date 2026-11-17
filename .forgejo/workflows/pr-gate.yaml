@@ -559,6 +559,63 @@ jobs:
           bash tests/scripts/test-check-kernel-range.sh || true
           echo "::endgroup::"
 
+  trivy-config-signal:
+    name: Trivy config (SIGNAL — never blocks)
+    runs-on: debian-slim
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: forgejo_admin/athanor/.forgejo/actions/checkout@main # vendored v4.4.0 (11d5960a...)
+        with:
+          # Full history: the path-gate below diffs origin/<base>...HEAD,
+          # which is meaningless on a shallow clone (ADR-087).
+          fetch-depth: 0
+          persist-credentials: false
+
+      # Flake retry (ci-flake-hardening): same verbatim retry as the other
+      # SIGNAL jobs — runner DNS flaps kill the checkout in ~1s.
+      - name: Checkout (retry on infra flake)
+        if: failure()
+        uses: forgejo_admin/athanor/.forgejo/actions/checkout@main # vendored v4.4.0 (11d5960a...)
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      # Path gate: findings depend on apps/** CONTENT, so the gate watches
+      # the scope too (unlike kernel-range, which watches only itself).
+      # Scheduled (nightly) runs always execute. Fail-open: if the diff
+      # itself errors, run — a wasted minute beats a silently untested guard.
+      - name: Detect trivy-config-relevant changes
+        id: tc_changed
+        run: |
+          set -euo pipefail
+          if [ "${{ github.event_name }}" = "schedule" ]; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          BASE="${{ github.base_ref }}"
+          if [ -z "$BASE" ]; then BASE="main"; fi
+          OUT="$(git diff --name-only "origin/$BASE...HEAD" -- apps/ scripts/check-trivy-config.sh tests/security/trivy-config-accepted.yaml tests/scripts/test-check-trivy-config.sh .forgejo/workflows/pr-gate.yaml 2>&1)" \
+            || { echo "changed=true" >> "$GITHUB_OUTPUT"; echo "diff failed, running check (fail-open)"; exit 0; }
+          if printf '%s' "$OUT" | grep -q .; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      # Toolchain: trivy (aqua pin, same version as the trial) + jq for the
+      # report. No upload: only checkout is vendored, so SARIF stays in /tmp.
+      - name: trivy config check + fixtures test (SIGNAL)
+        if: steps.tc_changed.outputs.changed == 'true'
+        continue-on-error: true
+        run: |
+          export ATHANOR_CI_GATE=1
+          time -p mise install --locked "aqua:aquasecurity/trivy@0.76.1" jq
+          echo "::group::check-trivy-config"
+          mise exec -- bash scripts/check-trivy-config.sh --sarif /tmp/trivy-config.sarif || true
+          bash tests/scripts/test-check-trivy-config.sh || true
+          echo "::endgroup::"
+
   media-signal:
     name: Media contract (SIGNAL — never blocks)
     runs-on: debian-slim

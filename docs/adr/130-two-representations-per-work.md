@@ -1,4 +1,4 @@
-# ADR-129: Two representations per work: archival object vs working reflowable
+# ADR-130: Two representations per work: archival object vs working reflowable
 
 - **Status:** Proposed
 - **Date:** 2026-11-17

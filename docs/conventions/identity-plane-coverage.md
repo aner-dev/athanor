@@ -109,6 +109,7 @@ upstream and is exempt; its redirect target is matched by a gated rule.
 | personal-site.athanor.local | public | public | n/a | Static public site |
 | portfolio.athanor.local | public | public | n/a | Static public site |
 | komga.athanor.local | app-login | n/a | no filter | Excluded by decision (S1/T5): serves the Komelia reference client over Komga's own users + API keys; an Authelia hop would break every non-browser client; blocker: Komga's own users + API keys (Komelia reference client) with no OIDC/header-auth mapping |
+| romm.athanor.local | edge | one-factor | filter added (verify 302 post-merge) | Edge filter IS the identity check here: RomM is a browser UI on `internal-gateway` and the games leg ships no OIDC registration (a client + secret on the identity plane, outside the leg), so per ADR-119 there is no third path. RomM's own login stays enabled underneath as the break-glass fallback (ADR-119 §4). Break-glass: delete the `filters:` block and Flux reconciles a route to RomM's own login. The `/api` save-sync lane (T11) does not exist yet, so there is no open rule to exempt. Recorded 2026-11-17: the route landed without this row and the coverage gate caught it. |
 
 ## Authoring rules
 

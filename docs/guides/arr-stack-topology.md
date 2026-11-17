@@ -33,6 +33,7 @@ Reglas:
 ## Pata videojuegos (DECIDED 2026-11-17)
 
 Research: `docs/research/videogames-lane.md`. Presupuesto: `docs/research/videogames-storage-budget.md`.
+**Enveloping:** este doc decide *dónde viven los bytes*; *dónde corre el cómputo* (RomM, `media/games` e igir dentro; cores, frontend y Sunshine fuera) lo decide `docs/guides/arr-stack-games-enveloping.md`.
 
 **La pata es el molde música, no el molde películas.** En música el tag-writer es externo (Beets) y Lidarr no escribe; Navidrome lee tags RO. En juegos el equivalente es exacto: **el gestor DAT es el único writer de `media/games`; RomM es consumer RO**, dueño de P0+P1 como caché renovable y de nada más.
 

@@ -521,6 +521,29 @@ spec:
         - apps/media/radarr/base/helm-release.yaml
       notes: "Radarr API key, generated at converge. Consumed as RADARR__AUTH__APIKEY (Servarr <APP>__SECTION__KEY) and, from the same record, by Prowlarr when it is configured to push the indexer sync into Radarr — one key so the manager and the indexer hub can never disagree. Never adopted from /config/config.xml: that read is MATERIAL and would create a split-brain key. 32 hex characters matches the ApiKey shape the app itself mints. Ordering: this record and the ExternalSecret land in ONE change, because the contract gate is bidirectional (a record without a manifest is missing-manifest, a manifest without a record is unknown-manifest) and a secretKeyRef to an unsynced Secret parks the pod in CreateContainerConfigError."
 
+    # --- romm ------------------------------------------------------------
+    - namespace: media
+      path: k8s/media/romm
+      responsibility: secrets
+      target:
+        secretName: romm-secrets
+        keys:
+          auth_secret_key: auth_secret_key
+          db_password: db_password
+      properties:
+        - name: auth_secret_key
+          generator: random:hex32
+          rotationClass: none
+          rotationOwner: none
+        - name: db_password
+          generator: random:b64-32
+          rotationClass: none
+          rotationOwner: none
+      consumers:
+        - apps/media/romm/base/helm-release.yaml
+        - apps/media/romm/base/security/external-secret.yaml
+      notes: "RomM (games leg, S5) + its in-pod MariaDB. auth_secret_key signs sessions AND encrypts stored client/device tokens (backend/config/__init__.py raises when it is empty; docker/init_scripts/init otherwise GENERATES a random one per start, which logs every user out on restart) — rotationClass none, a rotation is an operator ceremony, never a converge side effect. db_password is ONE value feeding TWO accounts: RomM's DB_PASSWD and MARIADB_PASSWORD, plus MARIADB_ROOT_PASSWORD, because the official mariadb entrypoint refuses to initialise an empty datadir without a root password option and the only non-logging alternatives are a random password printed to the log or an empty one; root stays root@localhost (MARIADB_ROOT_HOST unset) and the CNP admits 3306 from the RomM pod only. The password is baked into the datadir at first start, so rotationClass none as well: a converge rotation would desync it from mariadb.user. Superset of the decide-time brief, which named the two secrets without naming the shared root account."
+
     # --- rustfs -----------------------------------------------------------
     - namespace: rustfs
       path: k8s/rustfs/rustfs

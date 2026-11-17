@@ -182,3 +182,41 @@ mise run bao:audit --live
 - L4 (2026-11-13, sesión fresca): Fase 2 implementada. Los tres unknowns del handoff se cerraron leyendo los charts (`helm pull authelia@0.11.22`, `helm template forgejo@17.3.2`, `helm show values grafana@13.2.7`) en vez de adivinar. Dos correcciones de diseño que sólo aparecieron al ejecutar: (a) el applier de contrato rechaza `path` fuera de `k8s/<namespace>/` (`key-form`), así que el par OIDC se guarda dos veces y lo escribe UNA variable de entorno (`external:`), no un record único proyectado; (b) `forgejo-http` no lleva filtro: ADR-119 §7 lo excluye y los paths de git (`/owner/repo.git/info/refs`) no se pueden carvear por prefijo. Los 3 ES nuevos se aplicaron a mano en el cluster vivo sólo para probar la proyección (additive, sin tocar pods); los HR —que sí rolan pods— esperan el merge.
 - L5 (2026-11-13, pedido humano «testing deeply antes del merge»): verificación profunda. Proveedor real en contenedor (23/23) + integración estática/cluster (48/48) + verificador independiente. Tres hallazgos que no salieron de leer YAML: (a) Authelia rechaza cualquier request OIDC cuyo `X-Forwarded-Proto`/`Host` no coincida con el issuer configurado — razón de más para que el leg del navegador vaya por el Gateway y los legs server-side directo al Service; (b) `state` con menos de 8 caracteres se rechaza como entropía insuficiente (afecta a cualquier test futuro, no al producto); (c) Authelia 4.39.24 avisa que el `client_secret` en claro está deprecado y «will be removed in the near future» → deuda declarada como Fase 5. Un cuarto punto queda como riesgo residual real: `skip_org_role_sync` sin `role_attribute_path` no está probado en vivo.
 - L6 (2026-11-13, post-merge #430): **incidente**. `layer-05-apps` aplicó el merge, authelia v4 y grafana v15 subieron limpios, y `forgejo` quedó `Ready=Unknown` con el pod en `Init:CrashLoopBackOff` — el chart usa estrategia `Recreate`, así que el forge quedó **sin servicio** unos minutos. Restauración: `flux suspend hr forgejo` + `helm rollback forgejo-forgejo 21` (v21 sano), pod 1/1, `healthz` 200, login 200, `info/refs` 401 (el path de git responde, no es un 502 de ruta). Diagnóstico en contenedor descartable con `forgejo/forgejo:17.0.1-rootless`: `--provider openIdConnect` produce `auth source is not activated`; con `openidConnect` el chequeo de activación pasa y aparece el error real, `invalid Auto Discovery URL`, o sea que `--use-custom-urls` no aplica a OpenID Connect en esta versión. La lección de proceso: el render prueba que un flag se emite, **no** que el binario lo acepte; para CLI de arranque hace falta el loop k3d.
+
+## Close-out (2026-11-16)
+
+Feature delivered and **fully merged**: `git rev-list --count forgejo/main..feat/authelia` = **0**. Every
+slice landed through its own PR into `main`; there is no big-bang closing PR to open, and none is
+wanted — a 13k-line review is a review nobody performs.
+
+**Landed, in reviewable order** (each a merged PR, each with its checks):
+
+| Slice | What it delivered |
+|---|---|
+| #430, #432, #448, #463, #436, #452, #459, #488, #461, #498, #508, #509 | Phase 1–2 base, three incidents, the rollback safety net, the OIDC fixture (23/23), the TIL index check and DNS lanes |
+| #516 | neighbour lane re-land, reviewed: the missing `trust.athanor.io/root-ca` label on ns `forgejo` would have left the CA secret unmaterialized |
+| #532 | TOTP (`configMap.totp`), differential render proved `access_control` unchanged |
+| #535, #548, #554 | Longhorn gated end to end: `two_factor` rule, `ExternalAuth` filter, and the `ReferenceGrant` that was the actual cause (gateway 500, Authelia silent) |
+| #555, #563, #564 | "attaching a route is four things" documented; the coverage gate as SIGNAL then as GATE after run 986 proved it can be scoped |
+| #570 | WebAuthn posture + the Longhorn egress lane reverted after measuring (it was the grant, not egress) |
+| #571 | ADR-119 Amendment 2026-11-16: enforcement, §8.3 completed, Longhorn classified `two_factor` |
+| #573 | T5: six browser-only UIs gated, three exclusions justified, `blocky-ui` retired |
+| #574, #576 | bridge retirement signal: `auth_vip_tls_host` blackbox module, VMProbe, `AuthVipHandoffWorking` |
+| #579 | orphaned-session incident: break-glass §4, TIL, host-side purge script |
+| #583 | session window 12h/7d + persistent cookie store in both browsers; ADR-119 §7 |
+
+**Closed by measurement, not by claim**: the coverage gate ends at `PASS 19 | FAIL 0 | baselined 0`;
+the branch is an empty diff against `main`; the operator confirmed one login unlocking every UI, a
+15-minute idle tab surviving, and the session surviving a browser restart.
+
+**Deliberately left open, with owners**:
+
+- `linkding.athanor.local` — route exists, no backend, `404`; deployment under analysis by the
+  operator. Documented in the contract as intentional, not as debt to close.
+- Phone alert (T3) — the operator subscribes to `athanor-critical` and confirms one test alert.
+- The bridge and its consumer `hostAliases` — retired when pod→Gateway hand-off works
+  (`AuthVipHandoffWorking` is the signal; no upstream date).
+
+**Not carried forward as debt**: the WebAuthn hardware purchase (blocked on hardware, documented in
+`docs/guides/hardware-pending-purchases.md`), and the `client_secret`-in-plaintext deprecation warning
+(Fase 5, declared in T5 of this document).

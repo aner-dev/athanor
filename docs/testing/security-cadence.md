@@ -77,3 +77,14 @@ the same revisit triggers.
 This slice wires no gate and installs no operator. No trivy-operator, no
 Tetragon/Falco, no Kyverno/Gatekeeper — engine additions stay deferred until
 a revisit trigger fires. Do not re-litigate without one.
+
+## Wire (cybersecurity-agentic-harness): kernel-range SIGNAL (proxy)
+
+`kernel-range-signal` (checker `scripts/check-kernel-range.sh`, baseline
+`tests/security/kernel-range.yaml`) reports whether the measured kernel
+falls in a known-vulnerable range (pilot: CVE-2026-98432, `6.19 <= v < 7.2.10`).
+It is a SIGNAL (`continue-on-error: true`), never a gate: in CI it measures
+the runner kernel, not the node, so it is a proxy by construction.
+Promotion to GATE requires a node-kernel measurement path (hostPath,
+node-exporter, or admin-run) plus its own baseline file — a separate change.
+Schema for URL-to-report triage: `docs/research/cve-2026-98432-audit.md` §6.

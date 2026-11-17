@@ -58,10 +58,24 @@ Authelia logs the authorization decision for that host.
 | `bypass` | Only with `class: bypass`. | The ADR-119 §7 reason, quoted. |
 | `public` | Only with `class: public`. | The decision that makes it public, and who owns it. |
 
+Both are **closed enums** and the pairing is fixed: the gate rejects an unknown value (`enum`) as
+firmly as an unallowed pair — `edge` takes `one-factor` or `two-factor`, `oidc`/`app-login` take
+`n/a`, `bypass` takes `bypass`, `public` takes `public`. A new class or policy is an ADR-119 amendment
+plus a gate change, never a row-level improvisation.
+
+The `reason` column is enforced where it carries a claim the gate can check: an `app-login` row must
+name its migration blocker as `blocker: <what>` (`app-login-reason`). "Excluded by decision" without a
+named blocker is a resting state, and ADR-119 treats `app-login` as debt.
+
 ## Current census (measured 2026-11-16)
 
 `attach` was verified live: anonymous `GET https://<host>/`, expecting `302 → https://auth.athanor.local`.
 One host per row, on purpose: a cell listing several hosts cannot be checked mechanically.
+
+Attach is counted **per rule**, not per host: every rule of an `edge` host that has a `backendRefs`
+must carry the filter, so a route whose second rule serves a backend unfiltered is a defect even when
+its first rule is gated. A rule with no `backendRefs` (a pure `RequestRedirect`) hands nothing to an
+upstream and is exempt; its redirect target is matched by a gated rule.
 
 | hostname | class | policy | attach | reason |
 |----------|-------|--------|--------|--------|
@@ -79,9 +93,9 @@ One host per row, on purpose: a cell listing several hosts cannot be checked mec
 | radarr.athanor.local | edge | one-factor | filter added (verify 302 post-merge) | Browser-only WebUI, same shape as prowlarr; route landed on main after the census (T5) |
 | qui.athanor.local | edge | one-factor | filter added (verify 302 post-merge) | Browser-only qBittorrent UI; the filter also covers its SSE stream (T5) |
 | homepage.athanor.local | edge | one-factor | filter added (verify 302 post-merge) | Browser-only Homepage panel; edge filter supersedes no login (Fase 1) |
-| slskd.athanor.local | app-login | n/a | no filter | Excluded by decision (T5): served by a native client that authenticates with its own credentials, not a browser session |
-| navidrome.athanor.local | app-login | n/a | no filter | Excluded by decision (T5): serves Subsonic API clients that authenticate with their own per-client credentials, not a browser session |
-| linkding.athanor.local | app-login | n/a | no filter | Excluded by decision (T5): a browser extension authenticates with its own API token, not a session cookie. The route currently answers 404 — no backend is deployed; deploy is under analysis, so neither reconcile nor removal is pending |
+| slskd.athanor.local | edge | one-factor | filter added (verify 302 post-merge) | Edge-split: / gated, /api/v0 open (soularr X-API-Key lane) and /metrics open (VMAgent scrape lane); blocker: slskd ships no OIDC/LDAP/header-auth (upstream #1927), API+scrape lanes stay cookie-less |
+| navidrome.athanor.local | edge | one-factor | filter added (verify 302 post-merge) | Edge-split: / gated with ND_EXTAUTH_TRUSTEDSOURCES, /rest+/share open (Subsonic clients + share links use per-client creds); blocker: no OIDC in navidrome, header trust scoped to gateway source |
+| linkding.athanor.local | app-login | n/a | no filter | A browser extension authenticates with its own API token, not a session cookie; blocker: no backend is deployed yet (the route answers 404), so its native OIDC client cannot be proven — deploy is under analysis, so neither reconcile nor removal is pending |
 | blocky.athanor.local | edge | one-factor | filter added (verify 302 post-merge) | Browser-only DNS admin UI; both the live route and the dormant blocky-ui duplicate carry the filter (T5) |
 | rustfs.athanor.local | bypass | bypass | no filter | Machine endpoint, S3 credentials |
 | bao.athanor.local | bypass | bypass | no filter | ADR-119 §7: break-glass root of trust, feeds Authelia's own secrets |
@@ -90,20 +104,32 @@ One host per row, on purpose: a cell listing several hosts cannot be checked mec
 | vpn.athanor.fyi | bypass | bypass | no filter | ADR-119 §7: headscale API route |
 | vpn.athanor.local | bypass | bypass | no filter | Same headscale route, internal name |
 | athanor.fyi | public | public | n/a | External plane; two registrable domains cannot share one cookie |
+| www.athanor.fyi | public | public | n/a | Alias of athanor.fyi: one `route-external.yaml` serves both hostnames, same static public site |
 | portfolio.athanor.fyi | public | public | n/a | Static public site |
 | personal-site.athanor.local | public | public | n/a | Static public site |
 | portfolio.athanor.local | public | public | n/a | Static public site |
 
 ## Authoring rules
 
-1. **A new internal route is not done until it has a row here.** With no row the check fails.
-2. **An `edge` row requires the filter in the same change** that creates the route, plus the
-   `ReferenceGrant` entry when the route lives outside the `authelia` namespace.
+1. **A new internal route is not done until it has a row here.** With no row the check fails. Scope is
+the gateway attachment, never the DNS suffix: any hostname on a route with `parentRefs` needs a row,
+whatever zone it lives in (`atuin.homelab.local` is in scope, and so are the `athanor.fyi` hosts).
+2. **An `edge` row requires the filter in the same change** that creates the route — on **every rule
+that has a `backendRefs`**, not just one of them — plus the `ReferenceGrant` entry when the route lives
+outside the `authelia` namespace. A rule left open on purpose (a cookie-less machine lane) is accepted
+red in the baseline with its closure named, never silently exempt.
 3. **`two-factor` requires its own `access_control` rule.** The wildcard is `one-factor`; inheriting
-   it is a silent downgrade on a privileged surface.
+it is a silent downgrade on a privileged surface.
 4. **`bypass` and `public` require a quoted reason** from ADR-119 §7, or an ADR amendment adding it.
-   Exclusions are decisions with owners, never defaults.
-5. **`app-login` is debt, not a resting state.** The entry names what blocks migration.
+Exclusions are decisions with owners, never defaults.
+5. **`app-login` is debt, not a resting state.** The entry carries `blocker: <what stops the
+migration>`; a row without it fails (`app-login-reason`).
+6. **An `oidc` row requires its client in `apps/authelia/base/helm-release.yaml`**, with a
+`redirect_uris` entry on that hostname (`oidc-client`). The row is a claim about the client set; the
+client set is the authority.
+7. **A route namespace that carries an `ExternalAuth` filter must be named in
+`apps/authelia/base/networking/reference-grant.yaml`** (`grant`). The CRD has no wildcards in `from`,
+so the line is reviewable and a forgotten one is a gateway `500` with nothing in Authelia's log.
 
 ## Fail-closed declaration (ADR-119 §6)
 
@@ -132,7 +158,11 @@ together, so neither can outlive its reason.
 Two proofs, both required:
 
 1. **Static** — `tests/scripts/test-identity-plane-coverage.sh`: contract ↔ routes ↔
-   `access_control` cross-check. Runs in CI.
+   `access_control` cross-check, plus the ReferenceGrant and OIDC-client cross-checks. Runs in CI.
+   Its checks, each baselined independently so a known-red base stays a GATE:`gate` (every host on an
+   attached route has a row), `stale` (no row without a route), `enum` (closed class/policy enums and
+   pairing), `app-login-reason` (the debt names its blocker), `attach` (per rule, not per host),
+   `oidc-client`, `policy`, `grant`.
 2. **By effect** — anonymous probe per `edge` host: `302` to `https://auth.athanor.local` is the
    only accepted green. `200` is open, `5xx` is a broken route (and a broken route is not a
    protected route). This one needs a cluster and lives in the `identity-plane-audit` skill.

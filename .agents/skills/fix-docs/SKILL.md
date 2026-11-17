@@ -1,6 +1,6 @@
 ---
 name: fix-docs
-description: "Trigger: documentá, documentar fix, post-fix docs, documentar incidente, TIL research postmortem triage. Route raw issue data to the right docs (TIL, research, postmortem) plus Engram after a fix."
+description: "Trigger: documenta, documentá, documentation, docs. Route post-fix raw material to the right docs (TIL, research, postmortem) plus Engram."
 license: Apache-2.0
 metadata:
   author: gentleman-programming

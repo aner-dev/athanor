@@ -11,9 +11,9 @@ Status: Active. Lane: /home/aner/workspaces/homelab.fix-kernel-range-signal-roun
 
 ## Tasks
 
-- [ ] T1 (S1, S3) — Test nuevo anti-regex en fixtures + fix exact-match en checker. Checks: 9/9, shellcheck.
-- [ ] T2 (S2) — Reword S3/T2 del tracker parent + comentario no-upload en `pr-gate.yaml`. Checks: validate-yaml.
-- [ ] T3 (S3) — Gates, push a `forgejo`, PR con base parent. Checks: base-integrity --all, 15/15 parentales intactos.
+- [x] T1 (S1, S3) — Test nuevo anti-regex en fixtures + fix exact-match en checker. Checks: RED 1/9 antes, GREEN 9/9 después, shellcheck clean.
+- [x] T2 (S2) — Reword S3/T2 del tracker parent + comentario no-upload en `pr-gate.yaml`. Checks: validate-yaml exit 0.
+- [ ] T3 (S3) — Gates, push a `forgejo`, PR con base parent. Checks: base-integrity PASS.
 
 ## Log
 

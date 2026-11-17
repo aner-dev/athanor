@@ -1,0 +1,23 @@
+# trivy-config-accepted.yaml — accepted (grandfathered) `trivy config` findings.
+#
+# Scope: `trivy config --severity HIGH,CRITICAL` over `apps/`
+# (see scripts/check-trivy-config.sh --scope-dir/--severity).
+#
+# NEW = finding (ID + target) not listed here. Fix it or accept it here with
+# a reason — never silence it elsewhere.
+# STALE = accepted entry matching no finding (prune it when the cause is fixed).
+#
+# Target matching is by suffix: trivy's Target is relative to the scanned
+# root, so `forgejo-runner/Containerfile` matches `apps/forgejo-runner/Containerfile`.
+scope:
+  dir: apps
+  severity: HIGH,CRITICAL
+accepted:
+  - id: DS-0002
+    target: "forgejo-runner/Containerfile"
+    severity: HIGH
+    reason: "executor image, USER root on purpose (Containerfile header: mise installs into /opt/mise at runtime); non-root MUST targets src/ workloads"
+  - id: KSV-0053
+    target: "forgejo-runner/base/security/rbac.yaml"
+    severity: HIGH
+    reason: "runner operates its own transient job pods (pods/exec); namespace-scoped Role, not cluster-admin — same accepted class as prowler RBAC findings"

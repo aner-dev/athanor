@@ -60,7 +60,7 @@ one-off. Precedente: `mise/tasks/beets/run:1-40`, doc
 
 Pod nuevo = lane de egress 443 a `world` con peer nombrado + DNS heredado de
 `ccnp-global-dns-egress`, labels namespace-prefixed (ADR-040). Molde:
-`apps/media/qbittorrent/base/networking/cnp.yaml:59-66,102-108`.
+`apps/media/qbittorrent/base/networking/cnp.yaml:75-89` (lane 1: egress 443 a `world` + DNS heredado).
 
 ## Nota PKM (inbox, draft)
 
@@ -79,7 +79,7 @@ source_url: https://www.youtube.com/watch?v=...
 
 Cuerpo: idea principal, `extractos/marcas` con timestamps, `mis ideas`,
 relaciones. Regla 30 días: sin idea/extracto/relación se archiva o borra
-(`youtube-pkm-ingest.md:19-32`, rama `docs/youtube-tv-research`).
+(`docs/research/youtube-pkm-ingest.md:33`, rama `docs/youtube-tv-research`).
 
 ## Pendientes fuera del slice
 

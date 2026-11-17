@@ -16,7 +16,7 @@ Read that section before writing a plan. This file only says what the repo adds.
 
 One optional section, justified by precedent rather than preference: `## Problem`
 — the harness authors' own plan uses it
-(`gentle-shell/odd/tasks/2180-model-source-task-record.md`).
+(`upstream:gentle-shell/odd/tasks/2180-model-source-task-record.md`).
 
 Nothing else. A previous draft of this standard proposed ten more sections
 (`Authorized scope`, `Delegation mandate`, `Route declaration`, `Applicable

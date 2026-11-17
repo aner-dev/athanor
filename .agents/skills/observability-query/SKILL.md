@@ -97,10 +97,10 @@ the expected outcome — not a health signal.**
 **Historical note, closed 2026-11-11 (PR #381).** Until that merge the scrapes
 directory (`scrape-agent.yaml`, `scrape-operator.yaml`, `scrape-hubble.yaml`,
 `scrape-hubble-relay.yaml`) contained **no `cilium-envoy` scrape** while
-`.../alerts-rules/cilium-rules.yaml` already referenced `envoy_*` series, so
+`infrastructure/controllers/core/networking/cilium/base/observability/alerts-rules/cilium-rules.yaml` already referenced `envoy_*` series, so
 those rules could not fire. It now contains `scrape-envoy.yaml`
 (`k8s-app: cilium-envoy`, port `envoy-metrics`, 9964) and the merged rules live
-in `alerts-rules/envoy-upstream-rules.yaml`. Read an empty `envoy_*` result as
+in `infrastructure/controllers/core/networking/cilium/base/observability/alerts-rules/envoy-upstream-rules.yaml`. Read an empty `envoy_*` result as
 "the scrape is broken" — never as "Envoy is healthy" — and check
 `up{job="cilium-envoy"}` first: `CiliumEnvoyScrapeDown` pages on its absence
 after 10m.

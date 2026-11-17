@@ -147,10 +147,10 @@ Gateway VIP (`192.168.100.241`) does not complete (`docs/research/postmortem-202
 Until it does, `oidc` clients reach `auth.athanor.local` through the TLS bridge
 `authelia-in-cluster-issuer` (ClusterIP `10.43.250.10`) plus a `hostAliases` entry in each consumer.
 That bridge is a workaround with a **retirement condition**, and the condition is now measured instead of
-remembered: `probe_success{job="blackbox-auth-vip"}` — a VMProbe (`probes/auth-vip-probe.yaml`, blackbox
+remembered: `probe_success{job="blackbox-auth-vip"}` — a VMProbe (`infrastructure/controllers/extended/observability/victoriametrics/base/observability/probes/auth-vip-probe.yaml`, blackbox
 module `auth_vip_tls_host`) that asks the VIP for `https://192.168.100.241/` with `Host` and SNI
 `auth.athanor.local` and a 3s timeout. It is **0 today by design**; value `1` held for 30 minutes makes
-`AuthVipHandoffWorking` (`rules/auth-vip-retirement-rule.yaml`, `severity: info`) fire, and that alert is the
+`AuthVipHandoffWorking` (`infrastructure/controllers/extended/observability/victoriametrics/base/observability/rules/auth-vip-retirement-rule.yaml`, `severity: info`) fire, and that alert is the
 instruction to retire the bridge: delete `authelia-in-cluster-issuer` and the consumer `hostAliases`. The
 condition expires when the upstream hand-off defect closes (open, no date) — the watcher and the bridge retire
 together, so neither can outlive its reason.

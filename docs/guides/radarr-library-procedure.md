@@ -28,7 +28,7 @@ from memory, and the gaps are listed in §7 instead of being papered over.
 ## 1. The ordering rule: size → naming → profiles → Custom Formats
 
 Source: `[PROFILE]` opens with "I suggest to follow the following Guides first"
-(`includes/cf/radarr-suggest-attention.md`), and the guide's own page order in
+(`upstream:includes/cf/radarr-suggest-attention.md`), and the guide's own page order in
 `docs/Radarr/.pages` is `Quality-Settings-File-Size → recommended-naming-scheme →
 setup-quality-profiles → import-custom-formats → update-custom-formats →
 collection-of-custom-formats`. The order is not stylistic, and inverting it is
@@ -50,7 +50,7 @@ what produces the "stuck queue" reports:
 
 `[PROFILE]` also states the invariant that survives all four steps: **"Generally
 quality trumps all"**. Custom Formats refine a quality; they never override it
-(`includes/merge-quality/radarr-current-logic.md`: Quality → Custom Format score →
+(`upstream:includes/merge-quality/radarr-current-logic.md`: Quality → Custom Format score →
 Protocol → Indexer priority → Indexer flags → Seeds/Peers → Age → Size).
 
 What is code and what is not, today:
@@ -65,8 +65,8 @@ What is code and what is not, today:
 
 ## 2. The score algebra, and the two silent zeros
 
-Sources: `[PROFILE]` *Basics* + *FAQ & INFO*, `includes/shared/custom-format-basic-scoring-information.md`,
-`includes/merge-quality/radarr-current-logic.md`.
+Sources: `[PROFILE]` *Basics* + *FAQ & INFO*, `upstream:includes/shared/custom-format-basic-scoring-information.md`,
+`upstream:includes/merge-quality/radarr-current-logic.md`.
 
 A release's Custom Format score is the **sum of every matching Custom Format's
 score** (TRaSH's own worked example: A=10, B=20, C=30; a release matching B and C
@@ -112,7 +112,7 @@ row each one came from is `apps/media/radarr/profiles/PROVENANCE.md`.
 ## 3. The qualities, and why the order is the preference
 
 Sources: `[PROFILEDATA]` (machine-readable), `[PROFILE]` main-settings image,
-`includes/starr/move-quality-to-top.md`.
+`upstream:includes/starr/move-quality-to-top.md`.
 
 `[PROFILE]` publishes the profile's ladder as a screenshot, which is why the
 repo takes the order from `[PROFILEDATA]` — the same commit's data file that
@@ -124,7 +124,7 @@ disabled, because order is preference:
 > "The order listed in the profile matters even if a quality is not checked …
 > Qualities higher in the list are more preferred even if not checked. Qualities
 > within the same group are equal. Only checked qualities are wanted."
-> — `includes/starr/move-quality-to-top.md`
+> — `upstream:includes/starr/move-quality-to-top.md`
 
 Two consequences that bite in practice:
 
@@ -139,7 +139,7 @@ Two consequences that bite in practice:
 
 ## 4. Naming, as the contract the Jellyfin layout reads
 
-Sources: `[NAMING]`, `[NAMEDATA]`, `includes/radarr/imdb-vs-tmdb.md`, and the
+Sources: `[NAMING]`, `[NAMEDATA]`, `upstream:includes/radarr/imdb-vs-tmdb.md`, and the
 repo's own downstream boundary (`odd/tasks/radarr-deployment.md` S5, S8).
 
 Two facts decide the scheme:
@@ -198,7 +198,7 @@ shows `preferred` set as high as possible (the page's own note: enable *Show
 Advanced*, then push *Preferred* to the max so Radarr treats max as the target).
 
 The three qualities this profile enables, as published in `[SIZEDATA]`
-(`docs/json/radarr/quality-size/movie.json`):
+(`upstream:docs/json/radarr/quality-size/movie.json`):
 
 | quality | min (MB/min) | preferred | max |
 | --- | --: | --: | --: |
@@ -217,7 +217,7 @@ checked or its Custom Format is missing.
 
 ## 6. The failure loop: blocklist, never delete
 
-Sources: `[PROFILE]` *Proper and Repacks* + `includes/merge-quality/radarr-current-logic.md`,
+Sources: `[PROFILE]` *Proper and Repacks* + `upstream:includes/merge-quality/radarr-current-logic.md`,
 the queue endpoints documented in `docs/guides/trash-guides-principles.md` §6, and
 the library invariants in `odd/tasks/radarr-deployment.md` L4.
 

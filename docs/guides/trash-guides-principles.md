@@ -9,7 +9,7 @@ Companion: `docs/guides/arr-stack-standards.md` (athanor shapes L0→L4), `docs/
 ## 0. Canonical order (TRaSH Getting-Started)
 
 Rule: `folders → download client → arr apps (Radarr first) → Prowlarr → media server`.
-Source: `docs/Getting-Started/index.md`, `docs/.pages` order (`Home → Getting-Started → Radarr → Sonarr → Prowlarr → File-and-Folder-Structure → Downloaders → …`).
+Source: `upstream:docs/Getting-Started/index.md`, `upstream:docs/.pages` order (`Home → Getting-Started → Radarr → Sonarr → Prowlarr → File-and-Folder-Structure → Downloaders → …`).
 
 En criollo: aunque parezca al revés, los indexers van DESPUÉS de los arrs. Prowlarr sincroniza indexers *hacia* Radarr/Sonarr, así que esos tienen que existir primero. Si ponés Prowlarr antes, no tiene a quién syncar.
 
@@ -31,7 +31,7 @@ Rules:
 
 En criollo: el hardlink no es una copia, es el mismo inode con dos nombres. Ocupa lugar una sola vez y se libera recién cuando borrás TODAS las referencias. Si tocás un lado, tocás el otro. Por eso el seedeo puede seguir mientras Jellyfin ya reproduce: son el mismo bloque en disco. Y por eso si separás en dos filesystems el truco muere y el import se vuelve copia lenta 2x.
 
-Athanor mapping: `568:568 + fsGroup 568 + umask 002` (`apps/qbittorrent/base/helm-release.yaml`), `longhorn-media-retain` único `/data`, managers RW / consumers RO.
+Athanor mapping: `568:568 + fsGroup 568 + umask 002` (`apps/media/qbittorrent/base/helm-release.yaml`), `longhorn-media-retain` único `/data`, managers RW / consumers RO.
 
 ## 2. Download client before the arr
 
@@ -65,7 +65,7 @@ Rule: Jellyfin-flavoured tokens. Radarr folder `[imdbid-tt…]/[tmdbid-…]`, So
 
 ## 5. Prowlarr = single owner of indexers
 
-Source: `docs/Prowlarr/index.md` (only 3 guides; rest delegated to `wiki.servarr.com`), `docs/research/qbitrr-jackett.md:21-34` (Prowlarr SSOT L2, Jackett rejected).
+Source: `upstream:docs/Prowlarr/index.md` (only 3 guides; rest delegated to `wiki.servarr.com`), `docs/research/qbitrr-jackett.md:21-34` (Prowlarr SSOT L2, Jackett rejected).
 
 Rule: indexers live in Prowlarr, never duplicated per-arr. Sync Levels: `Add and Remove Only` vs `Full Sync`. Boundary: Prowlarr does NOT sync download clients — qBit is configured in each arr.
 

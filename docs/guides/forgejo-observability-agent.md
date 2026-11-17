@@ -42,7 +42,7 @@ Source specs (canonical, in `main`): `odd/tasks/forgejo-observability.md`,
    `apps/forgejo/base/helm-release.yaml`; TLS terminates at the Gateway). Live proof
    before the change: vmagent `lastError` was `http: server gave HTTP response to HTTPS client`.
    Bearer ref `forgejo-metrics/token` kept; its backing (`apps/forgejo/base/security/external-secret.yaml`
-   + `secrets/contract.yaml`) exists, so the endpoint returns series (47 live).
+   + `contracts/contract.yaml`) exists, so the endpoint returns series (47 live).
 2. `apps/forgejo/base/observability/probe.yaml` — `module: tcp_connect` → `http_2xx`.
    Reason: `tcp_connect` against a URL dies instantly (`too many colons in address`) and
    proves no content. Post-merge #413 also raised `scrapeTimeout: 5s` → `10s`
@@ -51,7 +51,7 @@ Source specs (canonical, in `main`): `odd/tasks/forgejo-observability.md`,
    hunk was WRONG and is superseded**: adding `athanor.io/scrape-target: pod` there mutates
    `spec.selector.matchLabels` because chart 17.3.2 renders that map into Deployment metadata
    + selector + pod template (verified against tag `v17.3.2` template
-   `templates/gitea/deployment.yaml`; the chart has NO pod-only label knob —
+   `upstream:templates/gitea/deployment.yaml`; the chart has NO pod-only label knob —
    `deployment.annotations` is metadata-only, `gitea.podAnnotations` is annotations-only).
    The #413 end state keeps this map byte-identical to live
    (`app.kubernetes.io/component: "server"` only) and enrolls the pod via

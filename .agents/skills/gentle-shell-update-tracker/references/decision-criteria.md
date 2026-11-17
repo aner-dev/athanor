@@ -23,8 +23,8 @@
 3. **Delegation / subagent change** → `orchestrator-delegation`, `subagent_*` tools, context passing → **INCLUDE**
 4. **Memory / Engram change** → `orchestrator-memory`, `mem_*` tools, capture/recall → **FLAG** (if you use memory)
 5. **RDD / review change** → `gentle_review`, `rdd-defect-workflow`, consent flows → **FLAG** (if RDD enabled)
-6. **TUI / prompt / keybinding change** → `docs/tui.md`, `docs/keybindings.md`, prompt templates → **FLAG** (if you use TUI)
-7. **SDK / extension API change** → `docs/sdk.md`, `docs/extensions.md`, breaking changes → **FLAG** (if you write extensions)
+6. **TUI / prompt / keybinding change** → `upstream:docs/tui.md`, `upstream:docs/keybindings.md`, prompt templates → **FLAG** (if you use TUI)
+7. **SDK / extension API change** → `upstream:docs/sdk.md`, `upstream:docs/extensions.md`, breaking changes → **FLAG** (if you write extensions)
 8. **Everything else** → dependency bumps, internal refactors, CI, docs, providers you don't use → **EXCLUDE**
 
 ## Example Noise Patterns (auto-skip)

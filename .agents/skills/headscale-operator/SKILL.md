@@ -108,4 +108,4 @@ recipient named — no speculative minting.
 - `odd/tasks/headscale-setup.md` — T1 grants + T2/T3 human-lane evidence.
 - Upstream `juanfont/headscale` tree `v0.29.4`:
   `cmd/headscale/cli/{nodes,preauthkeys,users,policy,auth}.go`,
-  `docs/ref/routes.md`, `docs/ref/policy.md`.
+  `upstream:docs/ref/routes.md`, `upstream:docs/ref/policy.md`.

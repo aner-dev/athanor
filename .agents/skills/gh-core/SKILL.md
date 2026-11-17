@@ -276,7 +276,7 @@ There is no `.github/workflows` in this repo; CI lives in
 - `scripts/gh-harness.sh` — the wrapper (`whoami`, `issue-new`, `notify-poll`, `notify-push`, `token`, `run`).
 - `.agents/skills/gh-issues/SKILL.md` — the issue flow.
 - `.agents/skills/gh-notifications/SKILL.md` — the notifications poller.
-- `docs/guides/tea-agent-skills.md` — the Forgejo-side twin.
+- `docs/guides/gt-agent-skills.md` — the Forgejo-side twin.
 - `docs/guides/ci/renovate-bot-rationale.md` — why GitHub is a portfolio mirror.
 
 ## Token Broker CLI (T3)

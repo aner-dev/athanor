@@ -136,7 +136,7 @@ README, not as an empty directory.
 ## 6. How agents decide where a new manifest or value goes
 
 1. Apply the laptop test (§1). Environment-specific → the overlay;
-   otherwise → `base/`, listed in `base/kustomization.yaml` `resources`.
+   otherwise → `base/`, listed in the base kustomization's `resources`.
 2. Apply the value-shape rule (§3): scalar on an existing base object →
    patch file under `<overlay>/patches/`; list/whole document →
    whole file under `<overlay>/`.

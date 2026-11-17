@@ -19,12 +19,12 @@ All claims tagged **VERIFIED** (primary source + URL o probe propio), **INFERRED
 | `typesafe/jev-1.13` | OR decisions | 403 mismo key limit | no medible hoy |
 
 - **INFERRED**: el paisaje `:free` colapsó a un solo challenger vivo (`parallel/decisions-fast:free`). Las listas dated 2026-10-22 (mammoth/elephant/mercury/span) ya no describen lo vivo.
-- Drex como comparador: vale la medición previa **$0.00000918/call** (153 in / 90 out, probe 2026-10-29, `docs/research/jev-vs-drex-routing.md` §1) — evidencia etiquetada, re-medir antes de decidir. Hoy no re-medible por el 403.
+- Drex como comparador: vale la medición previa **$0.00000918/call** (153 in / 90 out, probe 2026-10-29, docs/research/jev-vs-drex-routing.md §1 — rama `feat/jev`, nunca mergeado a `forgejo/main`) — evidencia etiquetada, re-medir antes de decidir. Hoy no re-medible por el 403.
 - Raw: `/tmp/jev-roi/liveness.json` (efímero) + resumen en ODD L7.
 
 ## 2. Método (reutiliza L2 jev-vs-drex)
 
-- Dataset 80: 50 twin (20 easy obvios + 30 hard obvios) + 30 borderline deliberadamente ambiguos (15 easy-lean / 15 hard-lean). Rúbrica L2 de `jev-vs-drex-routing.md` §4. Author bias disclosed: los obvios los escribió el autor, los ambiguos a propósito.
+- Dataset 80: 50 twin (20 easy obvios + 30 hard obvios) + 30 borderline deliberadamente ambiguos (15 easy-lean / 15 hard-lean). Rúbrica L2 de jev-vs-drex-routing.md §4 (mismo doc, rama `feat/jev`). Author bias disclosed: los obvios los escribió el autor, los ambiguos a propósito.
 - Interleaved por modelo, timeout 30s, single attempt, fail-open. `state`=texto plano, `questions.route={type: choice, instructions, criteria}` idénticos para todos.
 - Métricas por modelo: acuerdo%, hard→easy (dirección insegura, meta 0), easy→hard (dirección segura), null/429, p50 latencia, costo/call vía `usage.cost`, conversión $/hora-espera (economics doc mandatory).
 - Full run: 2 modelos vivos × 80 = 160 calls, 2026-11-09. Raw: `/tmp/jev-roi/results.jsonl` (efímero).
@@ -47,7 +47,7 @@ All claims tagged **VERIFIED** (primary source + URL o probe propio), **INFERRED
 
 - **Titular stays Jev.** Gana en las 4 patas medidas a costo igual ($0): +17.5pp acuerdo, 0 fallos en obvios vs 8, 3 vs 16 errores inseguros, 2.6× más rápido, 0 nulls vs 2.
 - **`parallel/decisions-fast:free` no es alternativa superior ni fallback B.** No supera en nada y falla lo obvio. Se descarta con evidencia, no por precio.
-- **Fallback B sigue Drex** (`jev-vs-drex-routing.md` §5): único challenger con argumento de safety medido (0 hard→easy en twin+border previos, duda sistemática 0.09–0.53 errando al lado seguro), a ~$0.00001/call — con la salvedad de que hoy no es re-medible (403 key limit) y rompería un presupuesto "$0 estricto".
+- **Fallback B sigue Drex** (jev-vs-drex-routing.md §5, mismo doc branch-only de `feat/jev`): único challenger con argumento de safety medido (0 hard→easy en twin+border previos, duda sistemática 0.09–0.53 errando al lado seguro), a ~$0.00001/call — con la salvedad de que hoy no es re-medible (403 key limit) y rompería un presupuesto "$0 estricto".
 - **INFERRED**: a costo $0 empatado, el ROI lo decide accuracy+safety+latencia, no el precio. Ningún `:free` vivo hoy le compite a Jev en esas tres.
 
 ## 5. Límites y OPEN
@@ -60,5 +60,5 @@ All claims tagged **VERIFIED** (primary source + URL o probe propio), **INFERRED
 ## 6. Next
 
 - No hacer swap; no cablear `parallel/decisions-fast:free` en ningún path (ni shadow).
-- T3 del shadow (`odd/tasks/jev-shadow-router.md`) sigue midiendo a Jev — este doc no lo invalida, lo refuerza.
+- T3 del shadow (odd/tasks/jev-shadow-router.md, rama `feat/jev`, nunca mergeado a `forgejo/main`) sigue midiendo a Jev — este doc no lo invalida, lo refuerza.
 - Re-run de este harness cuando aparezca un `:free` nuevo o la cuota permita pagados; umbral de promoción: ≥Jev en acuerdo + 0 hard→easy en twin + p50 comparable + 429 aceptable.

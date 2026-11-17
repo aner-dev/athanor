@@ -94,7 +94,7 @@ runbook).
 ## References
 
 - `tofu/openbao/base/pki.tf` (root generate + intermediate); `outputs.tf:27-31` (`root_ca_certificate`).
-- `infrastructure/controllers/core/security/trust-manager/base/bundle-athanor-root-ca.yaml` (Bundle drinks `secret/cert-manager/athanor-root-ca`).
-- `infrastructure/controllers/core/security/cert-manager/base/security/issuers/cluster-issuer-openbao-pki.yaml` + `certificates/certificate-internal.yaml` (leaf chain).
+- `infrastructure/controllers/extended/security/trust-manager/base/bundle-athanor-root-ca.yaml` (Bundle drinks `secret/cert-manager/athanor-root-ca`).
+- `infrastructure/controllers/core/security/cert-manager/base/security/issuers/cluster-issuer-openbao-pki.yaml` + `infrastructure/controllers/core/security/cert-manager/base/security/certificates/certificate-internal.yaml` (leaf chain).
 - `docs/guides/ci-runner-images.md:198-275` (CA baked into runner image; rebuild procedure).
 - `docs/conventions/host-credential-standard.md` §6 (host-plane records, `host:seed` rotation rule).

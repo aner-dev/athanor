@@ -36,7 +36,7 @@ Proton lock-in: "we kill based on metadata" NO es Proton, es Michael Hayden ex-N
 
 ## 4. Caddy + Tor — estado local
 
-Grep VERIFIED: cero `onion|.tor` en repo. Caddy solo como rechazada `docs/personal/rejected-decisions.md:72` R14 (L7 sana con Cilium Envoy Gateway). Piezas existentes: `apps/portfolio-site/base/cloudflared-deployment.yaml:1-15`, `secrets/contract.yaml:493-508`, routes headscale, `docs/til/2026-11-01-cloudflare-tunnel-outbound-only-no-desec-edge.md:7`. Patrón vigente: tor daemon `HiddenServicePort 80 127.0.0.1:<port>` → Caddy HTTP plano `reverse_proxy` + `Onion-Location`; admin con client-auth v3. Refs: community.torproject.org/onion-services/setup/, onionservices.torproject.org/apps/base/containers/howto/, blog.froth.zone Caddy onion. `reverse_proxy` Caddy hacia `.onion` vía SOCKS: OPEN/no confirmado.
+Grep VERIFIED: cero `onion|.tor` en repo. Caddy solo como rechazada `docs/personal/rejected-decisions.md:72` R14 (L7 sana con Cilium Envoy Gateway). Piezas existentes: `apps/portfolio-site/base/cloudflared-deployment.yaml:1-15`, `contracts/contract.yaml:493-508`, routes headscale, `docs/til/2026-11-01-cloudflare-tunnel-outbound-only-no-desec-edge.md:7`. Patrón vigente: tor daemon `HiddenServicePort 80 127.0.0.1:<port>` → Caddy HTTP plano `reverse_proxy` + `Onion-Location`; admin con client-auth v3. Refs: community.torproject.org/onion-services/setup/, onionservices.torproject.org/apps/base/containers/howto/, blog.froth.zone Caddy onion. `reverse_proxy` Caddy hacia `.onion` vía SOCKS: OPEN/no confirmado.
 
 ## 5. Torrent — PENDING relanzar con AirVPN
 

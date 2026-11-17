@@ -195,7 +195,7 @@ don't collide. The canonical shape uses `limit: 1` on every
 
 **Canonical shape — multiple providers, one permutation.** Combining chart version +
 image tag + image tag for a single `HelmRelease` (see
-`references/gitless-image-automation.md` for the full image-automation pattern):
+`gitless-image-automation.md` for the full image-automation pattern):
 
 ```yaml
 spec:
@@ -681,7 +681,7 @@ The `ExternalArtifact` type turns the cluster itself into the input source: an `
 with `pathPattern` labels each generated artifact with its path captures (`app: auth`, `env: dev`),
 the provider exports those labels as template variables, and the ResourceSet templates a
 `Kustomization` per artifact. This is the building block for directory-driven monorepo delivery —
-load `references/monorepo-delivery.md` for the end-to-end pipeline.
+load `monorepo-delivery.md` for the end-to-end pipeline.
 
 ```yaml
 apiVersion: fluxcd.controlplane.io/v1
@@ -837,7 +837,7 @@ update automation without committing tag bumps to Git — the provider scans the
 registry, the `ResourceSet` re-renders, and the downstream `HelmRelease` or
 `Kustomization` upgrades directly. For the full pattern (provider filters, Permute
 strategy, `tag@digest` pinning, post-renderers for images not in Helm values) load
-`references/gitless-image-automation.md`.
+`gitless-image-automation.md`.
 
 ### Directory-Driven Monorepo Delivery
 
@@ -847,7 +847,7 @@ exports one input per artifact (labels included), and the ResourceSet templates 
 with `sourceRef.kind: ExternalArtifact` per input. Adding a directory deploys an app, removing it
 prunes the deployment — no per-app Flux config to maintain. In the production layout, apps combine
 both input types: the manifests come from the artifact and the image tag from an `OCIArtifactTag`
-provider, pinned via the Kustomization's `spec.images`. Load `references/monorepo-delivery.md`
+provider, pinned via the Kustomization's `spec.images`. Load `monorepo-delivery.md`
 for the full pipeline, layered infra reconcilers, app environments and the rules that must hold.
 
 ### Staged Deployments with Jobs

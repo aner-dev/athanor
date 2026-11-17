@@ -136,7 +136,7 @@ Sizing inputs, measured not assumed: physical disk Verbatim Vi3000 1 TB,
 953.9 GB usable (`docs/guides/hardware-inventory.md:16`); the Longhorn backing
 partition is `/home` = 810 GB (`docs/adr/012-longhorn-storage-bind-mount.md:10`).
 The "290 GiB available" figure quoted in older notes is a *snapshot*
-(`apps/qbittorrent/base/storage/pvc-data.yaml:24-25`: 810 G total, 480 G used at
+(`apps/media/qbittorrent/base/storage/pvc-data.yaml:24-25`: 810 G total, 480 G used at
 that time), not a ceiling — always re-measure:
 
 ```sh

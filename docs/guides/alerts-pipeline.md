@@ -163,7 +163,7 @@ purpose.
 ## The watchdog - the dead-man switch
 
 One rule fires unconditionally (`vector(1)`): `VictoriaMetricsHeartbeat`
-(`.../victoriametrics/base/observability/rules/heartbeat-watchdog-rule.yaml`).
+(`infrastructure/controllers/extended/observability/victoriametrics/base/observability/rules/heartbeat-watchdog-rule.yaml`).
 It is not an alert about anything - it is the assertion that the pipeline
 itself is working. Its **absence** is the signal.
 

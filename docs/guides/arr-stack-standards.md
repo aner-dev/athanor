@@ -16,7 +16,7 @@ Scope: Todo el arr-stack, independiente de pelis/series/música. Shapes, no valo
 - Observabilidad: media apps sin `/metrics` → declarar ausencia + README (precedente headplane). `PurgeMissing: never` mientras un manager mueva archivos.
 
 ## L1 plano torrent (feat/qbittorrent-server)
-- gluetun firewall = kill-switch, nunca se desactiva (wiki `faq/firewall.md`). Sin VPN = sin internet por netns. Deployar sin pagar deja qBit bloqueante: sirve para probar storage/CNP/wiring sin filtrar IP.
+- gluetun firewall = kill-switch, nunca se desactiva (wiki `upstream:faq/firewall.md`). Sin VPN = sin internet por netns. Deployar sin pagar deja qBit bloqueante: sirve para probar storage/CNP/wiring sin filtrar IP.
 - `FIREWALL_INPUT_PORTS` existe para sidecars k8s (sin eso Service/probes parecen app rota). `FIREWALL_OUTBOUND_SUBNETS` sin pisar rango del túnel (mata PF NAT-PMP `10.x.x.1:5351`, gluetun#3013).
 - PF = POST loopback `127.0.0.1:8080/api/v2/app/setPreferences` (`listen_port + current_network_interface + random_port false + upnp false`, requiere `bypass_local_auth`; DOWN resetea `listen_port:0`). Solo anda compartiendo netns. `VPN_PORT_FORWARDING_LISTENING_PORTS` prohibido con torrent clients.
 - Trampas k8s: regla IPv6 stale `table 51820` en restart brusco → `strategy: Recreate + postStart ip rule del`; gluetun como initContainer restartable solo en k8s ≥1.29 (versión del cluster PROVISIONAL).

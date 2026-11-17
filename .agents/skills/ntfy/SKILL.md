@@ -53,7 +53,7 @@ measured live on 2026-11-11 (ntfy 2.31.0, 4 users censused) or carries a
   `ccnp-metrics-target-ingress` already admits `vmagent` and
   `prometheus-blackbox-exporter` into every metrics target; a local lane would
   be dead weight. Never "fix" that gap, and never add an `Authorization` to
-  the scrape (`base/observability/scrape-service.yaml` — `/metrics` is
+  the scrape (`apps/observability/ntfy/base/observability/scrape-service.yaml` — `/metrics` is
   anonymous by design).
 - **Verify by effect, never by reading a credential.** Health endpoint, metric
   values, delivery on the device, `Ready=True` conditions.
@@ -78,14 +78,14 @@ never an admin surface.
 Verified live 2026-11-11: `kubectl -n ntfy get deploy` → `ntfy 1/1 1 1 19d`,
 and the pod template carries exactly one container, `main`. The binary is the
 pinned image `docker.io/binwiederhier/ntfy:v2.31.0`
-(`base/helm-release.yaml:49-50`), so in-pod `ntfy --version` → `ntfy version
+(`apps/observability/ntfy/base/helm-release.yaml:49-50`), so in-pod `ntfy --version` → `ntfy version
 2.31.0` is the pin check, not decoration. The pod runs `ntfy serve` (`args:
 ["serve"]`) and reads `/etc/ntfy/server.yml` from the `ntfy-config` ConfigMap.
 
 In-cluster consumers address `http://ntfy.ntfy.svc.cluster.local:8080`; the
 UI/API hostname `ntfy.athanor.local` is on the internal Cilium Gateway, with
 `https://ntfy.athanor.local:9444` as the working TCP-bypass lane
-(`base/server.yaml:1-12`). Producers never use the hostname — they use the
+(`apps/observability/ntfy/base/server.yaml:1-12`). Producers never use the hostname — they use the
 ClusterIP service.
 
 ## Read-only vs mutating
@@ -208,7 +208,7 @@ Do not "clean this up" from the CLI.
 | `--version` (in-pod) | Equals the pinned image tag | `ntfy version 2.31.0` vs `tag: v2.31.0` |
 | Health (in-pod) | `sh -c 'wget -qO- http://127.0.0.1:8080/v1/health'` | `{"healthy":true,"role":"active"}` |
 | Metrics (in-pod) | `sh -c 'wget -S -qO /dev/null http://127.0.0.1:8080/metrics'` | `HTTP/1.1 200 OK`, anonymous, no credential |
-| Scrape health | `up{job="ntfy"}` and `probe_success{job="blackbox-ntfy"}` (via `observability-query`) | Recorded in `base/README.md` (`job=ntfy` up, probe `1`); not re-measured 2026-11-11 |
+| Scrape health | `up{job="ntfy"}` and `probe_success{job="blackbox-ntfy"}` (via `observability-query`) | Recorded in `apps/observability/ntfy/base/README.md` (`job=ntfy` up, probe `1`); not re-measured 2026-11-11 |
 | Delivery | The message arrives on the phone / on the topic's subscribers | Recorded: Flux `Alert`/`Provider` `Ready=True`, resolved VM notification delivered; device proof is a pending human step |
 | Pod/rollout | `kubectl -n ntfy get deploy ntfy` | `1/1`, `AVAILABLE 1` |
 
@@ -240,7 +240,7 @@ by `token list`.
 4. Routing question → the blast-radius table, then `mise run ntfy:topics` for
    the in-repo usages. Never invent a topic.
 5. Delivery failure → check the CNP ingress lanes in
-   `base/networking/cnp.yaml`: Flux `notification-controller` SA (ns
+   `apps/observability/ntfy/base/networking/cnp.yaml`: Flux `notification-controller` SA (ns
    `flux-system`), `cilium-envoy` (ns `kube-system`), `vmalertmanager` (ns
    `victoriametrics`), the `payload-audit` CronJob (ns `external-secrets`),
    plus the `ingress`/`world`/`host` entity hops for the Gateway lanes. Then

@@ -66,5 +66,5 @@ Verificado hoy contra upstream (navidrome.org + website repo + issue #531):
 
 - `navidrome.org/docs/usage/configuration/options`, `/docs/installation/docker`, `/docs/usage/admin/security`
 - `github.com/navidrome/navidrome` (PR #2601, #5659, #2821, #5258; issues #531, #1975), `github.com/navidrome/website` (#427, fbc7585)
-- `github.com/epoupon/lms` (`SUBSONIC.md`), `github.com/sentriz/gonic` (commits atom), `github.com/IrosTheBeggar/mStream` (`docs/subsonic-deprecation.md`), lista oficial `opensubsonic.netlify.app/docs`
+- `github.com/epoupon/lms` (`SUBSONIC.md`), `github.com/sentriz/gonic` (commits atom), `github.com/IrosTheBeggar/mStream` (`upstream:docs/subsonic-deprecation.md`), lista oficial `opensubsonic.netlify.app/docs`
 - Comparativa terceros (solo para el número Funkwhale, tratado como no-fuente): `selfhosting.sh/compare/funkwhale-vs-navidrome`

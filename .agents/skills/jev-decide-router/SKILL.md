@@ -85,5 +85,6 @@ prompt text or credential material.
 - `test_jev_consult.py` — replay gate (≥80%, 0 hard→easy) + outage sim.
 - `../jev-shadow-capture/SKILL.md` — how long sessions contribute paired
   consultation/action lines for the shadow experiment.
-- Experiment doc lives on the `feat/jev` branch (`odd/tasks/jev-shadow-router.md`);
-  this skill is the stable instrument, decoupled from it.
+- Experiment doc lives on branch `feat/jev` only —
+  odd/tasks/jev-shadow-router.md, never merged to `forgejo/main`, so no path in
+  this tree resolves it; this skill is the stable instrument, decoupled from it.

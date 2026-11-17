@@ -168,3 +168,4 @@ One file per surprise. Small, dated, searchable. If it grows into a decision, it
 - k3d-agentic-harness-research.md
 - 2026-11-16-mise-cluster-target.md
 - 2026-11-16-plan-output-that-mimics-side-effects.md
+- 2026-11-17-komga-double-volume-entry.md

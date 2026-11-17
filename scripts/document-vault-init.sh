@@ -22,9 +22,16 @@ VAULT="$1"
 case "$VAULT" in
   */.git|*/.git/*) echo "refusing: inside a git directory" >&2; exit 2;;
 esac
+# Git worktrees are allowed ONLY when the facturas/ path itself is ignored:
+# real invoices carry PII and must never be committed anywhere (ADR-128).
 if git -C "$VAULT" rev-parse --show-toplevel >/dev/null 2>&1; then
-  echo "refusing: $VAULT is inside a git worktree (vault must live outside git)" >&2
-  exit 2
+  if (cd "$VAULT" && git check-ignore -q "facturas/" 2>/dev/null); then
+    echo "ok: $VAULT/facturas is git-ignored (safe)"
+  else
+    echo "refusing: $VAULT is a git worktree and facturas/ is NOT ignored." >&2
+    echo "add 'facturas/' to its .gitignore first, then re-run." >&2
+    exit 2
+  fi
 fi
 
 # 1. Toolkit binaries (warn-only: report, don't install).

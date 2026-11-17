@@ -160,11 +160,11 @@
     - Flux:
         icon: flux.png
         href: https://flux.athanor.local
-        description: GitOps operator
+        description: GitOps dashboard
         serverMonitoring:
           type: ping
-          host: flux-operator.flux-system.svc.cluster.local
-          port: 8080
+          host: flux-system-flux-operator.flux-system.svc.cluster.local
+          port: 9080
     - RustFS:
         icon: rustfs.png
         href: https://rustfs.athanor.local

@@ -98,14 +98,16 @@ spec:
               limits:
                 cpu: "4"
                 memory: 6Gi
-            # Root is required by the image (Embedded Postgres); PSS is baseline
-            # and capabilities are still dropped.
+            # Root is required by the image (Embedded Postgres, useradd/chown,
+            # service postgresql). Measured 2026-11-18: dropping ALL capabilities
+            # leaves root without CHOWN/DAC_OVERRIDE, and the init dies with
+            # `sed: couldn't open temporary file .../conf.d/sed*: Permission
+            # denied` plus `useradd: failure while writing changes to /etc/shadow`.
+            # So: keep the default capability set and refuse escalation instead.
+            # This is exactly why the namespace is PSS `baseline`, not `restricted`.
             securityContext:
               allowPrivilegeEscalation: false
               readOnlyRootFilesystem: false
-              capabilities:
-                drop:
-                  - ALL
     defaultPodOptions:
       securityContext:
         seccompProfile:

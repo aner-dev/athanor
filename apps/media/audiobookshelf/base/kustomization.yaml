@@ -1,0 +1,26 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+# Audiobookshelf lives in the `media` family namespace (L0.5 / ADR-114,
+# ADR-121): its libraries are subPaths of the producer-owned
+# `qbittorrent-data` claim, and a PVC cannot mount cross-namespace.
+#
+# No namespace.yaml here on purpose: the `media` Namespace object is owned by
+# apps/media/base/namespace.yaml (one Namespace per family, ADR-117). This
+# kustomization only pins the namespace of its own namespaced resources.
+namespace: media
+
+resources:
+  - helm-release.yaml
+  - networking
+  # storage/ is intentionally NOT listed here: it holds Longhorn RecurringJobs
+  # that must keep their source namespace `longhorn-system`. It is wired
+  # pin-free from production/kustomization.yaml instead (pin-escape rule,
+  # same shape as apps/media/navidrome).
+
+labels:
+  - includeSelectors: false
+    pairs:
+      app.kubernetes.io/name: "audiobookshelf"
+      app.kubernetes.io/part-of: "media-stack"
+      app.kubernetes.io/managed-by: "flux"

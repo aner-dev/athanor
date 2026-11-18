@@ -1,0 +1,18 @@
+apiVersion: "cilium.io/v2"
+kind: CiliumNetworkPolicy
+metadata:
+  name: radicale-cnp
+  namespace: radicale
+spec:
+  description: "Radicale CalDAV/CardDAV internal-only. Ingress from Gateway only, no egress, no scrape."
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: "radicale"
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: "cilium-envoy"
+            k8s:io.kubernetes.pod.namespace: "kube-system"
+      toPorts:
+        - ports: [{ port: "5232", protocol: TCP }]
+  egress: []

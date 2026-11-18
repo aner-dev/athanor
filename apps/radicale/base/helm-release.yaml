@@ -1,0 +1,81 @@
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: radicale
+  namespace: radicale
+spec:
+  targetNamespace: radicale
+  interval: 1h
+  chartRef:
+    kind: OCIRepository
+    name: app-template
+    namespace: flux-system
+  values:
+    global:
+      fullnameOverride: radicale
+      nameOverride: radicale
+    controllers:
+      radicale:
+        type: deployment
+        replicas: 1
+        # Single-writer CalDAV/CardDAV state: Recreate, never RollingUpdate.
+        strategy: Recreate
+        containers:
+          radicale:
+            image:
+              repository: docker.io/tomsquest/docker-radicale
+              tag: 3.9.2.0
+              # digest PENDING — pin on first k3d pull, record here.
+            args:
+              - run
+              - --host
+              - 0.0.0.0
+            ports:
+              - name: http
+                containerPort: 5232
+                protocol: TCP
+            livenessProbe:
+              tcpSocket:
+                port: 5232
+              initialDelaySeconds: 10
+              periodSeconds: 20
+            readinessProbe:
+              tcpSocket:
+                port: 5232
+              initialDelaySeconds: 5
+              periodSeconds: 10
+            resources:
+              requests:
+                cpu: 50m
+                memory: 64Mi
+              limits:
+                cpu: 250m
+                memory: 256Mi
+            securityContext:
+              runAsNonRoot: true
+              runAsUser: 568
+              runAsGroup: 568
+              readOnlyRootFilesystem: true
+              allowPrivilegeEscalation: false
+              capabilities:
+                drop:
+                  - ALL
+        persistence:
+          data:
+            enabled: true
+            type: persistentVolumeClaim
+            storageClass: longhorn-strict-local
+            accessMode: ReadWriteOnce
+            size: 1Gi
+            annotations:
+              helm.sh/resource-policy: keep
+            mountPath: /data
+    service:
+      radicale:
+        enabled: true
+        type: ClusterIP
+        ports:
+          http:
+            enabled: true
+            port: 5232
+            protocol: TCP

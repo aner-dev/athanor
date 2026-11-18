@@ -14,9 +14,9 @@ Objetivo: los agentes dejan de pedir KeePassXC allow por cada `gh`; el único po
 
 ## Tasks
 
-- [x] T1 (S4,S5,S6) — gh-core broker example cache-first + `gh auth status` human-only — route: inline — commit: pendiente (verificado: cero `secret-tool` en skill, `gh:whoami` como health check agente)
-- [x] T2 (S4,S5,S6) — broker-audit + update-tracker bare `gh` → harness — route: inline — commit: pendiente (verificado: cero `secret-tool` inline, harness C1a en tracker; verify mwmlu31b halló frase restante `must inline the substitution` en broker-audit:76-77 → corregida, re-verificado cero)
-- [x] T3 (S1,S2,S4) — gh-issues `--profile human` marca human-only + vault-batch cache-first + AGENTS.md bloque canónico `gh:agent` — route: inline — commit: pendiente (verificado: S12 en AGENTS.md:174-178, vault-batch cache-first)
+- [x] T1 (S4,S5,S6) — gh-core broker example cache-first + `gh auth status` human-only — route: inline — commit: b29015c51 (PR #655) (verificado: cero `secret-tool` en skill, `gh:whoami` como health check agente)
+- [x] T2 (S4,S5,S6) — broker-audit + update-tracker bare `gh` → harness — route: inline — commit: b29015c51 (PR #655) (verificado: cero `secret-tool` inline, harness C1a en tracker; verify mwmlu31b halló frase restante `must inline the substitution` en broker-audit:76-77 → corregida, re-verificado cero)
+- [x] T3 (S1,S2,S4) — gh-issues `--profile human` marca human-only + vault-batch cache-first + AGENTS.md bloque canónico `gh:agent` — route: inline — commit: b29015c51 (PR #655) (verificado: S12 en AGENTS.md:174-178, vault-batch cache-first)
 - [x] T4 (S3,S4) — verificación independiente + suites offline — route: delegated (verify mwmlu31b) — commit: n/a (bao-session 92/0 GREEN; syntax OK; gt-wrapper 30/7 en env limpio idéntico a baseline = rojo preexistente advisory, no del lane; bloqueo T2 corregido y re-verificado)
 
 TDD: mode=repo-convention (suites `tests/scripts/test-*.sh` vía `mise exec -- bash`; sin runner nuevo). Donde no hay test expresable, checks funcionales + grep de regresión (cero `secret-tool` fuera de `bao:auth`, cero bare `gh` en skills agente).

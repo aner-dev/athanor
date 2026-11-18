@@ -50,6 +50,7 @@ Upstream: `cilium/cilium#49784` (ours, open), `#35559`/`#30510`/`#32592`
 
 | Doc | About |
 | --- | ----- |
+| [youtube-egress-privacy](youtube-egress-privacy.md) | 2026-11-18 · Egress para ytdl-sub: directo residencial por default, proxy gluetun opt-in, Tor descartado; con trigger de revisión |
 | [document-management-alternatives](document-management-alternatives.md) | 2026-11-17 · DMS paperless-like para LIFESPAN: paperless-ngx diferida por cociente, carpeta + toolkit-CLI elegida (ADR-128), piloto liviano de fase-2 con gates G0–G4 |
 | [factura-e-study-strategy](factura-e-study-strategy.md) | 2026-11-17 · Orden de estudio Factura E (CUIT → PV E → MiPyME → prueba) y filtro de tutorial: ningún video ni link profundo se afirma sin verificar |
 | [post-job-operations](post-job-operations.md) | 2026-11-17 · Checklist del día que se firma la oferta: alta de monotributo, punto de venta E y primer vault; roles en git, valores fuera |

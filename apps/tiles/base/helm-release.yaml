@@ -95,3 +95,12 @@ spec:
           helm.sh/resource-policy: keep
         globalMounts:
           - path: /usr/share/nginx/html
+      # PMTiles serving config: MIME + CORS + preflight (networking/nginx-config.yaml).
+      nginx-config:
+        enabled: true
+        type: configMap
+        name: tiles-nginx
+        globalMounts:
+          - path: /etc/nginx/conf.d/default.conf
+            subPath: default.conf
+            readOnly: true

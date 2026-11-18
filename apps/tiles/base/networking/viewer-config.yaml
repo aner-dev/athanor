@@ -1,0 +1,172 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: tiles-viewer
+  namespace: tiles
+  labels:
+    app.kubernetes.io/name: tiles
+data:
+  # Self-hosted map UI. Every asset is local: maplibre-gl and the PMTiles
+  # reader are vendored into ./vendor by the extract CronJob's init container
+  # (one fetch, cached on the claim), and the archive itself is served from
+  # this same origin. Loading them from a CDN would hand a third party a
+  # request per visit — the exact leak this subsystem exists to avoid.
+  index.html: |
+    <!doctype html>
+    <html lang="es">
+    <head>
+      <meta charset="utf-8" />
+      <meta name="viewport" content="width=device-width, initial-scale=1" />
+      <title>Tiles — athanor</title>
+      <link href="/vendor/maplibre-gl.css" rel="stylesheet" />
+      <style>
+        html, body { margin: 0; height: 100%; font-family: system-ui, sans-serif; }
+        #map { position: absolute; inset: 0; }
+        #panel {
+          position: absolute; top: 12px; left: 12px; z-index: 5;
+          background: rgba(255,255,255,.94); color: #111;
+          border-radius: 10px; padding: 10px 12px; max-width: 320px;
+          box-shadow: 0 2px 12px rgba(0,0,0,.18); font-size: 13px; line-height: 1.4;
+        }
+        #panel h1 { margin: 0 0 4px; font-size: 14px; }
+        #panel .mut { color: #555; }
+        #panel code { background: #f1f1f1; padding: 0 3px; border-radius: 3px; }
+        #err { color: #b00020; }
+        @media (prefers-color-scheme: dark) {
+          #panel { background: rgba(20,20,24,.94); color: #eee; }
+          #panel .mut { color: #aaa; }
+          #panel code { background: #2a2a30; }
+        }
+      </style>
+    </head>
+    <body>
+      <div id="map"></div>
+      <div id="panel">
+        <h1 id="title">Mapa</h1>
+        <div class="mut" id="meta">cargando…</div>
+        <div id="err"></div>
+      </div>
+      <script src="/vendor/maplibre-gl.js"></script>
+      <script src="/vendor/pmtiles.js"></script>
+      <script src="/app.js"></script>
+    </body>
+    </html>
+  app.js: |
+    // Minimal PMTiles + MapLibre viewer. No labels yet: MapLibre text layers
+    // need a glyph server, and vendoring font ranges is its own slice. The
+    // geometry stack (water, land, roads, buildings, boundaries) is enough to
+    // read a country; names are the documented follow-up.
+    const ARCHIVE = "/argentina.pmtiles";
+
+    const style = {
+      version: 8,
+      sources: {
+        omt: {
+          type: "vector",
+          tiles: ["pmtiles://" + ARCHIVE + "/{z}/{x}/{y}"],
+          minzoom: 0,
+          maxzoom: 14,
+          attribution:
+            '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+        },
+      },
+      layers: [
+        { id: "bg", type: "background", paint: { "background-color": "#f7f5f1" } },
+        {
+          id: "landcover",
+          type: "fill",
+          source: "omt",
+          "source-layer": "landcover",
+          paint: { "fill-color": "#e9eddc", "fill-opacity": 0.85 },
+        },
+        {
+          id: "landuse",
+          type: "fill",
+          source: "omt",
+          "source-layer": "landuse",
+          paint: { "fill-color": "#eee9dd", "fill-opacity": 0.7 },
+        },
+        {
+          id: "water",
+          type: "fill",
+          source: "omt",
+          "source-layer": "water",
+          paint: { "fill-color": "#a5c8e4" },
+        },
+        {
+          id: "waterway",
+          type: "line",
+          source: "omt",
+          "source-layer": "waterway",
+          paint: { "line-color": "#a5c8e4", "line-width": 1 },
+        },
+        {
+          id: "boundary",
+          type: "line",
+          source: "omt",
+          "source-layer": "boundary",
+          paint: { "line-color": "#9a8fb5", "line-width": 1, "line-dasharray": [2, 2] },
+        },
+        {
+          id: "road-casing",
+          type: "line",
+          source: "omt",
+          "source-layer": "transportation",
+          paint: { "line-color": "#d8d2c8", "line-width": 2.4 },
+        },
+        {
+          id: "road",
+          type: "line",
+          source: "omt",
+          "source-layer": "transportation",
+          paint: { "line-color": "#ffffff", "line-width": 1.2 },
+        },
+        {
+          id: "building",
+          type: "fill",
+          source: "omt",
+          "source-layer": "building",
+          minzoom: 13,
+          paint: { "fill-color": "#ded8cf", "fill-opacity": 0.9 },
+        },
+      ],
+    };
+
+    const panelTitle = document.getElementById("title");
+    const panelMeta = document.getElementById("meta");
+    const panelErr = document.getElementById("err");
+
+    async function main() {
+      const protocol = new pmtiles.Protocol();
+      maplibregl.addProtocol("pmtiles", protocol.tile);
+
+      const archive = new pmtiles.PMTiles(ARCHIVE);
+      const header = await archive.getHeader();
+
+      panelTitle.textContent = "Tiles — " + (header.name || "archivo local");
+      panelMeta.innerHTML =
+        "zoom " + header.minZoom + "–" + header.maxZoom +
+        " · " + header.numAddressedTiles.toLocaleString() + " tiles" +
+        " · " + (header.tileType === 1 ? "vector (MVT)" : "tipo " + header.tileType) +
+        "<br>archivo <code>" + ARCHIVE + "</code>";
+
+      const map = new maplibregl.Map({
+        container: "map",
+        style,
+        center: [
+          (header.minLon + header.maxLon) / 2,
+          (header.minLat + header.maxLat) / 2,
+        ],
+        zoom: 4,
+        hash: true,
+      });
+      map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }));
+      map.addControl(new maplibregl.ScaleControl({ unit: "metric" }));
+      map.on("error", (e) => {
+        if (e && e.error) panelErr.textContent = e.error.message || String(e.error);
+      });
+    }
+
+    main().catch((e) => {
+      panelErr.textContent = "no se pudo abrir el archivo: " + (e.message || e);
+    });

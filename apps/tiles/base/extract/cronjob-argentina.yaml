@@ -53,7 +53,51 @@ spec:
                 - -c
                 - |
                   set -eu
-                  target=/data/argentina-latest.osm.pbf
+                  # Layout: the claim root holds build inputs; ONLY /data/tiles is
+                  # published (the serving pod mounts it as its document root).
+                  mkdir -p /data/tiles /data/build
+                  # One-time migration from the flat layout that served the pbf
+                  # and planetiler's tmp next to the archive.
+                  for legacy in argentina.pmtiles argentina-latest.osm.pbf tile_weights.tsv.gz; do
+                    if [ -f "/data/$legacy" ]; then
+                      dest=/data/build
+                      [ "$legacy" = "argentina.pmtiles" ] && dest=/data/tiles
+                      echo "migrating legacy /data/$legacy -> $dest/"
+                      mv -f "/data/$legacy" "$dest/"
+                    fi
+                  done
+                  [ -d /data/data ] && mv -f /data/data /data/build/data 2>/dev/null || true
+                  [ -d /data/tmp ] && mv -f /data/tmp /data/build/tmp 2>/dev/null || true
+                  # Vendor the browser assets ONCE, pinned by version AND digest.
+                  # From here the browser only talks to this origin: a CDN fetch
+                  # per visit would leak the visit to a third party.
+                  fetch_pinned() {
+                    url="$1"; dest="$2"; want="$3"
+                    if [ -s "$dest" ] && [ "$(sha256sum "$dest" | cut -d' ' -f1)" = "$want" ]; then
+                      echo "vendor ok: $dest"
+                      return 0
+                    fi
+                    echo "vendor fetch: $url"
+                    curl -fsSL --retry 3 --retry-delay 5 -o "$dest.part" "$url"
+                    got=$(sha256sum "$dest.part" | cut -d' ' -f1)
+                    if [ "$got" != "$want" ]; then
+                      echo "vendor digest mismatch for $url: got $got want $want" >&2
+                      rm -f "$dest.part"
+                      return 1
+                    fi
+                    mv -f "$dest.part" "$dest"
+                  }
+                  mkdir -p /data/tiles/vendor
+                  fetch_pinned https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js \
+                    /data/tiles/vendor/maplibre-gl.js \
+                    be9633c4d870e26fb37f1cfe5c5a77181667114003ea16207ac7850d8da8add1
+                  fetch_pinned https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.css \
+                    /data/tiles/vendor/maplibre-gl.css \
+                    576b085fdd9487a65a19215328c1e086c07ce5bf6da09b666b3806d3d008dae9
+                  fetch_pinned https://cdn.jsdelivr.net/npm/pmtiles@3.2.1/dist/pmtiles.js \
+                    /data/tiles/vendor/pmtiles.js \
+                    367c19f8936d1d6c1b1820b0dee053f793fc29277655c3e471f5ed4d37b5f045
+                  target=/data/build/argentina-latest.osm.pbf
                   # A previous artifact blocks the rebuild (planetiler refuses an
                   # existing output unless --force, and --force also disables its
                   # disk/RAM preflight). Remove it unconditionally: this run
@@ -63,7 +107,7 @@ spec:
                   # the next attempt, costing a whole run.
                   # Same volume, mounted here at /data; the serving path is the
                   # sibling mount /usr/share/nginx/html.
-                  out=/data/argentina.pmtiles
+                  out=/data/tiles/argentina.pmtiles
                   if [ -f "$out" ]; then
                     size=$(wc -c < "$out")
                     echo "removing previous archive ($size bytes) before rebuild"
@@ -101,7 +145,7 @@ spec:
               # planetiler 0.10.2 (= release), multi-arch index digest.
               image: ghcr.io/onthegomap/planetiler@sha256:cf32202dbc001a9ab4bc11534b642b13de3798179817da8558e567a3d13dd403
               # Downloads land in ./data/sources; on the PVC they survive a retry.
-              workingDir: /data
+              workingDir: /data/build
               env:
                 # README's 0.5× the .osm.pbf is a FLOOR, not a fit: measured
                 # 2026-11-18, Argentina (436 MB pbf) died with
@@ -117,9 +161,9 @@ spec:
                 # dies on "data/sources/lake_centerline.shp.zip does not exist".
                 # With --osm-path given it does NOT re-fetch the country extract.
                 - --download
-                - --osm-path=/data/argentina-latest.osm.pbf
-                - --output=/usr/share/nginx/html/argentina.pmtiles
-                - --tmpdir=/data/tmp
+                - --osm-path=/data/build/argentina-latest.osm.pbf
+                - --output=/data/tiles/argentina.pmtiles
+                - --tmpdir=/data/build/tmp
               resources:
                 requests:
                   cpu: 500m
@@ -136,8 +180,9 @@ spec:
                   drop:
                     - ALL
               volumeMounts:
-                - name: data
-                  mountPath: /usr/share/nginx/html
+                # One mount: build inputs and published output both live on the
+                # claim, separated by directory (the serving pod mounts only
+                # the `tiles` subtree).
                 - name: data
                   mountPath: /data
           volumes:

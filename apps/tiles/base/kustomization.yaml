@@ -5,6 +5,7 @@ resources:
   - helm-release.yaml
   - networking/cnp.yaml
   - networking/nginx-config.yaml
+  - networking/viewer-config.yaml
   - networking/reference-grant.yaml
   - networking/route-http.yaml
   - extract/cronjob-argentina.yaml

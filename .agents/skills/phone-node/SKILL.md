@@ -13,7 +13,11 @@ license: Apache-2.0
 
 The phone is a lane node with two channels that do not overlap. adb can never
 execute inside Termux (Android UID boundary: `adb shell` is user `shell`,
-Termux is `u0_aXXX`); SSH is the only exec channel.
+Termux is `u0_aXXX`); SSH is the only exec channel. Kernel UID boundary (measured): `adb shell`
+runs as uid `shell`, Termux as `u0_aXXX` — cross-UID `kill` answers
+`Operation not permitted`, so adb can never revive, signal, or write into
+Termux; device-level ops only (`am`, `dumpsys`, `logcat`, `settings`,
+`reverse`, `force-stop` as last resort).
 
 ## Access and identity
 
@@ -57,6 +61,10 @@ with no paths and no env.
   `printf '%s\n'` one-liners; heredocs banned.
 - Closeout always: rotate transcript-exposed tokens, stop bg forwarders,
   `adb reverse --remove`, unpair only if the device is retired.
+- Termux-side `~/.local/bin/sshd-keep.sh` supervisor revives D-state or dead
+  `sshd` every 60s (agents deploy it via scp; log in `~/.local/share/`).
+  Post-reboot one-liner in the script header; closeout kills it. The manual
+  `pkill` era is over.
 
 ## Decision Gates
 

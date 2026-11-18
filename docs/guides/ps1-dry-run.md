@@ -11,31 +11,45 @@ Host de juego: **`athanor-node-01`**, **Artix Linux** (pacman, sin systemd). *Es
 
 Verificado en el host con `pacman -Qq`, `ls /usr/share/vulkan/icd.d/` y `modinfo`:
 
-| Componente | Estado inicial | Qué implica |
+| Componente | Estado inicial (antes) | Estado verificado (2026-11-18, tras instalar) |
 |---|---|---|
-| Mesa 26.2.7 / OpenGL 4.6 | presente | renderizado GL funciona |
-| `vulkan-icd-loader` + `libvulkan.so.1.4.363` | presentes | el loader existe |
-| **ICD de Vulkan (`/usr/share/vulkan/icd.d/`)** | **AUSENTE** | **no hay driver Vulkan**: DXVK, Proton, Dolphin-Vulkan, PCSX2 y shadPS4 no arrancan |
-| `vulkaninfo` | ausente | no se puede verificar Vulkan hasta instalar `vulkan-tools` |
-| `/dev/ntsync` | ausente (el módulo `ntsync.ko.zst` sí existe) | Wine 11 cae al camino lento |
-| `chdman`, `dolphin-tool`, `mangohud`, DuckStation, PCSX2 | ausentes | los pasos de esta guía no son ejecutables todavía |
+| Mesa 26.2.7 / OpenGL 4.6 | presente | presente |
+| `vulkan-icd-loader` + `libvulkan` | presentes sin driver | presentes |
+| **ICD de Vulkan** | **AUSENTE** — sin driver, DXVK/Proton/Dolphin-Vulkan/PCSX2/shadPS4 no arrancaban | **`vulkan-radeon` instalado**: `vulkaninfo` reporta `deviceName = AMD Radeon Graphics (RADV RENOIR)`, `driverName = radv`, `apiVersion 1.4.354` |
+| `/dev/ntsync` | ausente (módulo `ntsync.ko.zst` presente) | **presente** tras `modprobe ntsync` |
+| `chdman`, `mangohud`, `vulkaninfo` | ausentes | **instalados y en `PATH`** |
+| `dolphin-emu` | ausente | **disponible en el repo oficial** `world/dolphin-emu 1:2609-1` |
+| DuckStation, PCSX2, gopher64 | ausentes | **no están en repos oficiales de Artix** → AUR (`yay`/`paru` presentes) o build propio |
 
-Instalación (paquetes resueltos desde repos oficiales de Artix, sin AUR):
+Instalación ejecutada el 2026-11-18 (paquetes resueltos desde repos oficiales de Artix, sin AUR):
 
 ```bash
 sudo pacman -S --needed vulkan-radeon vulkan-tools mame-tools mangohud
-sudo modprobe ntsync            # persistir en /etc/modules-load.d/ntsync.conf
+sudo modprobe ntsync
 ```
 
-**Criterio de aceptación — por efecto, no por paquete instalado:**
+Persistencia de `ntsync` entre reinicios (todavía **no** aplicada — el módulo se cargó a mano):
 
 ```bash
-vulkaninfo --summary | rg -i "deviceName"   # debe listar "AMD Radeon Graphics (RADV RENOIR)"
-test -e /dev/ntsync && echo "ntsync OK"
-chdman --help >/dev/null && echo "chdman OK"
+echo ntsync | sudo tee /etc/modules-load.d/ntsync.conf
 ```
 
-DuckStation, Dolphin y PCSX2 no están en los repos oficiales de Artix: verificar AUR/Flatpak antes de asumir que se instalan con `pacman`.
+Emuladores:
+
+```bash
+sudo pacman -S --needed dolphin-emu          # está en world/, sin AUR
+yay -S duckstation-qt-bin pcsx2-bin          # AUR: revisar el PKGBUILD antes
+```
+
+**Criterio de aceptación — por efecto, no por paquete instalado (resultados reales):**
+
+```bash
+vulkaninfo --summary | rg -i "deviceName"   # -> AMD Radeon Graphics (RADV RENOIR)
+test -e /dev/ntsync && echo "ntsync OK"     # -> ntsync OK
+chdman --help >/dev/null && echo "chdman OK" # -> chdman OK
+```
+
+`flatpak` no está instalado en este host; si se prefiere ese canal para los emuladores ausentes de los repos, hay que instalarlo primero.
 
 ## Requisitos
 

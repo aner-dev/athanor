@@ -45,7 +45,7 @@ Protocolo:
    - El baseline **no puede medirse "en soledad" por defecto**: hay que registrar la carga del nodo en ese momento (workloads activos) y, si se quiere el número limpio, medirlo aparte y declararlo.
    - Cualquier cifra de fps en esta máquina compite con los workloads del clúster. Un reporte de fps sin la carga del nodo al lado vale menos.
    - Con dGPU, el carve-out UMA libera 2–4 GB, pero esa RAM vuelve al pool del nodo **y** al escritorio: el reparto entre k3s y juego deja de ser implícito y hay que fijarlo.
-4. **Vulkan.** `vulkaninfo --summary` → confirmar device y que RADV/nvk lo tome. Sin `mesa-vulkan-drivers` el juego cae a OpenGL y DXVK no corre (fallo silencioso nº1).
+4. **Vulkan.** `vulkaninfo --summary` → confirmar device y que RADV/nvk lo tome. Sin driver ICD el juego cae a OpenGL y DXVK no corre (fallo silencioso nº1). **Verificado 2026-11-18:** el host arrancó **sin** ICD (`/usr/share/vulkan/icd.d/` inexistente) y se corrigió instalando `vulkan-radeon`; hoy reporta `RADV RENOIR`. En Artix/Arch el paquete es `vulkan-radeon`, no `mesa-vulkan-drivers`.
 5. **Caché de shaders.** Dir en SSD, `MESA_SHADER_CACHE_MAX_SIZE` explícito. Primera pasada de cada juego para poblar caché, y recién después medir.
 6. **No migrar nada del cluster** en el mismo commit: primero host, después workloads.
 

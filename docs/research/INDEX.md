@@ -43,6 +43,7 @@ Upstream: `cilium/cilium#49784` (ours, open), `#35559`/`#30510`/`#32592`
 
 | Doc | About |
 | --- | ----- |
+| [ps5-emulation-landscape](ps5-emulation-landscape.md) | PS5 emu curado: KytyPS5 vs AnyPS5 (relinker) vs SharpEmu, como leer trackers, rpcs5.com rechazada (checksum vacio) |
 | [gpu-post-operations](gpu-post-operations.md) | Runbook diferido: baseline pre-GPU, criterios de aceptacion por plataforma, migracion (carve-out, hardware-limits, contencion) |
 | [emulator-bios-and-media-prep](emulator-bios-and-media-prep.md) | BIOS por emulador (quien la pide, como verificar por CLI), CHD/RVZ/CSO con comandos exactos, multi-disco .m3u |
 | [emulator-shader-pipeline-cache](emulator-shader-pipeline-cache.md) | Stutter de shaders: PSO inmutable, palancas Mesa/DXVK/emuladores, checklist de 7 pasos, mitos |

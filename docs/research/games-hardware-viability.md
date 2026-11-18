@@ -64,7 +64,7 @@ La respuesta útil es la otra: **RDR2 es jugable en este host, por la versión d
 
 **Jailbreak ≠ emulación — el error que hay que desarmar.** El jailbreak es real pero acotado: Kstuff Lite 1.11 cubre firmware **1.00–13.60** (2026-09-20) y el soporte **FPKG nativo público llega hasta 11.60** (2026-11-15). Un FPKG se instala **en la consola jaqueada** con el Package Installer; no es un formato que un emulador de PC ejecute. Los emuladores exigen **dump desencriptado propio**, y "for most players, none of this is usable today". Sony publicó firmware 26.07-14.23.00 el 2026-11-17.
 
-**El obstáculo no es la CPU** (el CPU de PS5 es Zen 2 x86-64, corre nativo) ni la GPU del host: falta traducir el command stream **AGC/PM4** y recompilar **shaders RDNA2 a SPIR-V/Vulkan**, más el 73 % de la superficie de sistema que no está implementada. En Vega (GCN5) habría que emular además rasgos RDNA2 por software. **Veredicto para este host: cero, y no por el hardware.**
+**El obstáculo no es la CPU** (el CPU de PS5 es Zen 2 x86-64, corre nativo) ni la GPU del host: falta traducir el command stream **AGC/PM4** y recompilar **shaders RDNA2 a SPIR-V/Vulkan**, más el 73 % de la superficie de sistema que no está implementada. En Vega (GCN5) habría que emular además rasgos RDNA2 por software. **Veredicto para este host: cero, y no por el hardware.** Panorama de proyectos, trackers y fuentes citables: `docs/research/ps5-emulation-landscape.md`.
 
 ### Bloodborne en Vega — las mediciones que sí existen
 

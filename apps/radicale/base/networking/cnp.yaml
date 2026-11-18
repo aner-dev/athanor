@@ -15,4 +15,14 @@ spec:
             k8s:io.kubernetes.pod.namespace: "kube-system"
       toPorts:
         - ports: [{ port: "5232", protocol: TCP }]
+    # Workaround Cilium#49297 (precedent: apps/observability/ntfy/base/networking/
+    # cnp.yaml rule 5): the Gateway→backend hop arrives with the `ingress`/`world`
+    # identity, not only as the Envoy pod, so the endpoint lane above alone
+    # blackholes the connection (503 "connection timeout" measured 2026-11-18).
+    - fromEntities:
+        - ingress
+        - world
+        - host
+      toPorts:
+        - ports: [{ port: "5232", protocol: TCP }]
   egress: []

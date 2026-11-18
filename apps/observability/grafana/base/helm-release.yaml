@@ -1695,6 +1695,188 @@ spec:
               ]
             }
 
+        # Longhorn plane (odd/tasks/longhorn-plane-review.md T2, S2): the
+        # low-level volume-data view the Grafana seed lacked. Every expr below
+        # rides a series this repo can SHOW exists — the five families the
+        # `longhorn-rules` VMRule already evaluates (volume robustness, volume
+        # capacity/actual size, node storage capacity/available, backup-target
+        # availability, all at /metrics on `longhorn-backend`) plus `up` for the
+        # scrape heartbeat. Nothing here is a guessed series name: the rule file
+        # is the in-repo evidence, and docs/guides/grafana-dashboards.md rule 5
+        # forbids thresholds without a measured baseline, so no panel carries a
+        # red line (the alert rules own the firing).
+        #
+        # Volume STATE inventory (attached/detached), per-volume snapshot and
+        # backup age, and recurring-job group-membership drift are NOT panels:
+        # no verified series exists for them in Longhorn 1.12 /metrics (see the
+        # N/A block at the bottom of
+        # infrastructure/controllers/core/storage/longhorn/base/observability/rule.yaml,
+        # which also carries the one-shot read that would promote each). Those
+        # families stay watcher-sourced from scripts/check-longhorn-health.sh
+        # (ATTACHED-INVENTORY / SNAPSHOT-STALE / BACKUP-STALE / GROUP-DRIFT) and
+        # are named in this dashboard's description instead of being invented
+        # as PromQL that would evaluate empty forever and read as health.
+        longhorn-plane:
+          json: |
+            {
+              "title": "Longhorn plane \u2014 volumes, capacity, headroom",
+              "uid": "longhorn-plane",
+              "description": "Answers: what state are the Longhorn volumes in, how full is each one, and does the node still have scheduling headroom? Panels use ONLY series with in-repo evidence in the longhorn-rules VMRule (longhorn_volume_robustness, longhorn_volume_capacity_bytes, longhorn_volume_actual_size_bytes, longhorn_node_storage_capacity_bytes, longhorn_node_storage_available_bytes, longhorn_backup_target_available, all from longhorn-backend /metrics) plus `up` for the scrape heartbeat. WATCHER-SOURCED, deliberately NOT panels because Longhorn 1.12 exports no verified series for them: the volume-state inventory (attached vs detached), per-volume snapshot and backup freshness, and recurring-job group-membership drift. Those are covered by scripts/check-longhorn-health.sh (ATTACHED-INVENTORY, SNAPSHOT-STALE, BACKUP-STALE, GROUP-DRIFT) and the promotion read for each family is recorded in the N/A block of infrastructure/controllers/core/storage/longhorn/base/observability/rule.yaml. Do not add a panel for one of those families until that read returns series.",
+              "tags": ["longhorn", "storage", "volume"],
+              "timezone": "browser",
+              "schemaVersion": 39,
+              "version": 1,
+              "time": {"from": "now-24h", "to": "now"},
+              "refresh": "1m",
+              "templating": {
+                "list": [
+                  {
+                    "name": "datasource",
+                    "type": "datasource",
+                    "query": "prometheus",
+                    "current": {
+                      "selected": true,
+                      "text": "VictoriaMetrics",
+                      "value": "VictoriaMetrics"
+                    }
+                  }
+                ]
+              },
+              "panels": [
+                {
+                  "title": "Volumes by robustness",
+                  "description": "Answers: how many volumes sit in each robustness class over time? longhorn_volume_robustness is 1 per volume for its CURRENT class, so a per-class sum is the fleet census; anything sitting in faulted above 0 is the LonghornVolumeFaulted state, and degraded the single-replica state. Only volumes that report are counted \u2014 see the heartbeat panel before reading a drop as volumes disappearing.",
+                  "type": "timeseries",
+                  "datasource": {"type": "prometheus", "uid": "${datasource}"},
+                  "gridPos": {"h": 9, "w": 12, "x": 0, "y": 0},
+                  "targets": [
+                    {
+                      "refId": "A",
+                      "expr": "sum by (robustness) (longhorn_volume_robustness)",
+                      "legendFormat": "{{robustness}}",
+                      "datasource": {"type": "prometheus", "uid": "${datasource}"}
+                    }
+                  ],
+                  "fieldConfig": {
+                    "defaults": {
+                      "unit": "short",
+                      "custom": {
+                        "drawStyle": "line",
+                        "fillOpacity": 0,
+                        "lineWidth": 1,
+                        "showPoints": "never",
+                        "stacking": {"mode": "none"}
+                      }
+                    },
+                    "overrides": []
+                  }
+                },
+                {
+                  "title": "Volumes reporting volume metrics",
+                  "description": "Answers: for how many volumes is the manager actually emitting? Read it against the watcher's volumes_total (its DETAIL line, straight from the Volume CRs): a lower count here is a COLLECTOR gap, not fewer volumes, and the LonghornVolumeMetricsAbsent absence arm pages on this same family after 10m.",
+                  "type": "stat",
+                  "datasource": {"type": "prometheus", "uid": "${datasource}"},
+                  "gridPos": {"h": 9, "w": 4, "x": 12, "y": 0},
+                  "targets": [
+                    {
+                      "refId": "A",
+                      "expr": "count(longhorn_volume_robustness)",
+                      "datasource": {"type": "prometheus", "uid": "${datasource}"}
+                    }
+                  ],
+                  "fieldConfig": {
+                    "defaults": {"unit": "short"},
+                    "overrides": []
+                  }
+                },
+                {
+                  "title": "Backup target available",
+                  "description": "Answers: can Longhorn reach the S3 backup target right now? 0 means backups cannot ship, so the offsite copy \u2014 the only one that survives this single disk \u2014 is not being written. LonghornBackupTargetStoreDown and the LonghornBackupTargetMetricsAbsent arm both ride this series.",
+                  "type": "stat",
+                  "datasource": {"type": "prometheus", "uid": "${datasource}"},
+                  "gridPos": {"h": 9, "w": 4, "x": 16, "y": 0},
+                  "targets": [
+                    {
+                      "refId": "A",
+                      "expr": "longhorn_backup_target_available",
+                      "legendFormat": "{{backup_target}}",
+                      "datasource": {"type": "prometheus", "uid": "${datasource}"}
+                    }
+                  ],
+                  "fieldConfig": {
+                    "defaults": {"unit": "short"},
+                    "overrides": []
+                  }
+                },
+                {
+                  "title": "Node storage headroom (raw pair)",
+                  "description": "Answers: what share of the node disk does Longhorn still show as available? This is the raw available/capacity pair, NOT the replica-scheduling gate: replicas are scheduled against (maximum \u2212 reserved) \u2212 scheduled, which the watcher computes from the Node CR and reports as HEADROOM-LOW. Headroom ran out ~30GB before the 2026-11-13 faulted-volume incident while this ratio still looked comfortable \u2014 read it next to that verdict, never alone.",
+                  "type": "stat",
+                  "datasource": {"type": "prometheus", "uid": "${datasource}"},
+                  "gridPos": {"h": 9, "w": 4, "x": 20, "y": 0},
+                  "targets": [
+                    {
+                      "refId": "A",
+                      "expr": "longhorn_node_storage_available_bytes / clamp_min(longhorn_node_storage_capacity_bytes, 1)",
+                      "legendFormat": "{{node}}",
+                      "datasource": {"type": "prometheus", "uid": "${datasource}"}
+                    }
+                  ],
+                  "fieldConfig": {
+                    "defaults": {"unit": "percentunit"},
+                    "overrides": []
+                  }
+                },
+                {
+                  "title": "Per-volume actual usage vs capacity",
+                  "description": "Answers: which volume is closest to its own capacity? Same pair as LonghornVolumeStorageFillingUp (actual size / capacity). A volume missing from this panel is not empty \u2014 it is not reporting; cross-check the count panel and the heartbeat before concluding anything about it.",
+                  "type": "timeseries",
+                  "datasource": {"type": "prometheus", "uid": "${datasource}"},
+                  "gridPos": {"h": 9, "w": 12, "x": 0, "y": 9},
+                  "targets": [
+                    {
+                      "refId": "A",
+                      "expr": "longhorn_volume_actual_size_bytes / clamp_min(longhorn_volume_capacity_bytes, 1)",
+                      "legendFormat": "{{volume}}",
+                      "datasource": {"type": "prometheus", "uid": "${datasource}"}
+                    }
+                  ],
+                  "fieldConfig": {
+                    "defaults": {
+                      "unit": "percentunit",
+                      "custom": {
+                        "drawStyle": "line",
+                        "fillOpacity": 0,
+                        "lineWidth": 1,
+                        "showPoints": "never",
+                        "stacking": {"mode": "none"}
+                      }
+                    },
+                    "overrides": []
+                  }
+                },
+                {
+                  "title": "longhorn-backend scrape heartbeat",
+                  "description": "Answers: is the manager /metrics endpoint answering at all? Zero or an empty panel means every panel above is blind by construction, not healthy \u2014 LonghornManagerDown pages on this series, and the three absent() arms in longhorn.blindspot.alerts cover the other failure mode: the target stays green while a collector stops emitting.",
+                  "type": "timeseries",
+                  "datasource": {"type": "prometheus", "uid": "${datasource}"},
+                  "gridPos": {"h": 9, "w": 12, "x": 12, "y": 9},
+                  "targets": [
+                    {
+                      "refId": "A",
+                      "expr": "up{job=\"longhorn-backend\"}",
+                      "legendFormat": "{{instance}}",
+                      "datasource": {"type": "prometheus", "uid": "${datasource}"}
+                    }
+                  ],
+                  "fieldConfig": {
+                    "defaults": {"unit": "short"},
+                    "overrides": []
+                  }
+                }
+              ]
+            }
+
     # OIDC client credential for identity_providers.oidc.clients[grafana] on
     # Authelia. Env only — never inline in grafana.ini — so no material reaches
     # git or the rendered ConfigMap (ADR-088). Grafana maps every

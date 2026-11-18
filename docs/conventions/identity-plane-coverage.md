@@ -113,6 +113,7 @@ upstream and is exempt; its redirect target is matched by a gated rule.
 | romm.athanor.local | edge | one-factor | filter added (verify 302 post-merge) | Edge filter IS the identity check here: RomM is a browser UI on `internal-gateway` and the games leg ships no OIDC registration (a client + secret on the identity plane, outside the leg), so per ADR-119 there is no third path. RomM's own login stays enabled underneath as the break-glass fallback (ADR-119 §4). Break-glass: delete the `filters:` block and Flux reconciles a route to RomM's own login. The `/api` save-sync lane (T11) does not exist yet, so there is no open rule to exempt. Recorded 2026-11-17: the route landed without this row and the coverage gate caught it. |
 | radicale.athanor.local | edge | one-factor | filter added (verify 302 post-merge) | Browser + DAV clients CalDAV/CardDAV; edge filter in front of Radicale (slice 1 auth none, ESO htpasswd ceremony pending) |
 | tiles.athanor.local | edge | one-factor | filter added (verify 302 post-merge) | Static PMTiles country extract served by nginx; browser-only map clients |
+| audiobookshelf.athanor.local | app-login | n/a | no filter | Spoken library (spoken-pkm-pipeline T7): ABS runs its own user DB + API tokens in v1, no Authelia hop; blocker: OIDC/ext-auth wiring is a future lane (route edge-split like navidrome), ABS stays native until then |
 
 ## Authoring rules
 

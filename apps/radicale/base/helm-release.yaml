@@ -103,3 +103,12 @@ spec:
           - path: /config/config
             subPath: config
             readOnly: true
+      # Users htpasswd desde el Secret ESO (radicale-secrets/USERS_FILE).
+      users:
+        enabled: true
+        type: secret
+        name: radicale-secrets
+        globalMounts:
+          - path: /config/users
+            subPath: USERS_FILE
+            readOnly: true

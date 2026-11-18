@@ -521,6 +521,23 @@ spec:
         - apps/media/radarr/base/helm-release.yaml
       notes: "Radarr API key, generated at converge. Consumed as RADARR__AUTH__APIKEY (Servarr <APP>__SECTION__KEY) and, from the same record, by Prowlarr when it is configured to push the indexer sync into Radarr — one key so the manager and the indexer hub can never disagree. Never adopted from /config/config.xml: that read is MATERIAL and would create a split-brain key. 32 hex characters matches the ApiKey shape the app itself mints. Ordering: this record and the ExternalSecret land in ONE change, because the contract gate is bidirectional (a record without a manifest is missing-manifest, a manifest without a record is unknown-manifest) and a secretKeyRef to an unsynced Secret parks the pod in CreateContainerConfigError."
 
+    # --- radicale --------------------------------------------------------
+    - namespace: radicale
+      path: k8s/radicale/radicale
+      responsibility: secrets
+      target:
+        secretName: radicale-secrets
+        keys:
+          users_file: USERS_FILE
+      properties:
+        - name: users_file
+          generator: human-ceremony
+          rotationClass: manual
+          rotationOwner: operator
+      consumers:
+        - apps/radicale/base/security/external-secret.yaml
+      notes: "htpasswd bcrypt de usuarios DAV, lo provee el operador por ceremonia"
+
     # --- romm ------------------------------------------------------------
     - namespace: media
       path: k8s/media/romm

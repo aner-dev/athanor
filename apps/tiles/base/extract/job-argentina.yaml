@@ -38,22 +38,20 @@ spec:
             - |
               set -eu
               target=/data/argentina-latest.osm.pbf
-              # A partial archive from a previous attempt blocks the rerun
-              # (planetiler refuses an existing output unless --force, and
-              # --force also disables its disk/RAM checks). Delete only an
-              # obviously-truncated artifact: a real country archive is tens
-              # of MB, an empty one is a few KB.
+              # A previous artifact blocks the rerun (planetiler refuses an
+              # existing output unless --force, and --force also disables its
+              # disk/RAM checks). Remove it unconditionally: this Job exists to
+              # produce the archive, so whatever is there is by definition
+              # superseded. Measured 2026-11-18: the OOM run left a partial
+              # large enough to escape a "truncated" heuristic and block the
+              # next attempt, which cost a whole run.
               # Same volume, mounted here at /data; the serving path is the
               # sibling mount /usr/share/nginx/html.
               out=/data/argentina.pmtiles
               if [ -f "$out" ]; then
                 size=$(wc -c < "$out")
-                if [ "$size" -lt 1048576 ]; then
-                  echo "removing partial archive ($size bytes)"
-                  rm -f "$out"
-                else
-                  echo "keeping existing archive ($size bytes)"
-                fi
+                echo "removing previous archive ($size bytes) before rebuild"
+                rm -f "$out"
               fi
               if [ -s "$target" ]; then
                 echo "pbf already present ($(wc -c < "$target") bytes); skipping fetch"
@@ -87,11 +85,13 @@ spec:
           # Downloads land in ./data/sources; on the PVC they survive a retry.
           workingDir: /data
           env:
-            # README: heap ≈ 0.5× the .osm.pbf. Argentina = 415 MB → 1g.
-            # Heavy storage is off-heap (mmap/sparse_array), so over-sizing the
-            # heap steals page cache from the build.
+            # README's 0.5× the .osm.pbf is a FLOOR, not a fit: measured
+            # 2026-11-18, Argentina (436 MB pbf) died with
+            # `java.lang.OutOfMemoryError: Java heap space` in the osm stage at
+            # -Xmx1g. 2g completes the read phase with headroom; the pod limit
+            # covers heap + off-heap (mmap/sparse_array) + page cache.
             - name: JAVA_TOOL_OPTIONS
-              value: "-Xmx1g"
+              value: "-Xmx2g"
           args:
             # The OpenMapTiles profile needs three global auxiliary datasets
             # (lake_centerline, water_polygons, natural_earth) on top of the
@@ -105,10 +105,12 @@ spec:
           resources:
             requests:
               cpu: 500m
-              memory: 1Gi
+              memory: 2Gi
+            # heap 2g + off-heap sparsearray/mmap + OS page cache for the
+            # tmp store. 4Gi was enough for neither at -Xmx1g.
             limits:
               cpu: "4"
-              memory: 4Gi
+              memory: 6Gi
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: false

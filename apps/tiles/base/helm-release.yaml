@@ -12,13 +12,15 @@ spec:
     namespace: flux-system
   values:
     global:
-      fullnameOverride: tiles
       nameOverride: tiles
+      fullnameOverride: tiles
     controllers:
       tiles:
         type: deployment
         replicas: 1
         strategy: Recreate
+        annotations:
+          reloader.stakater.com/auto: "true"
         containers:
           tiles:
             image:
@@ -30,18 +32,25 @@ spec:
               - name: http
                 containerPort: 8080
                 protocol: TCP
-            livenessProbe:
-              httpGet:
-                path: /
-                port: 8080
-              initialDelaySeconds: 10
-              periodSeconds: 20
-            readinessProbe:
-              httpGet:
-                path: /
-                port: 8080
-              initialDelaySeconds: 5
-              periodSeconds: 10
+            probes:
+              liveness:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /
+                    port: 8080
+                  initialDelaySeconds: 10
+                  periodSeconds: 20
+              readiness:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /
+                    port: 8080
+                  initialDelaySeconds: 5
+                  periodSeconds: 10
             resources:
               requests:
                 cpu: 50m
@@ -50,15 +59,15 @@ spec:
                 cpu: 250m
                 memory: 256Mi
             securityContext:
-              runAsNonRoot: true
-              runAsUser: 101
-              runAsGroup: 101
-              readOnlyRootFilesystem: true
+              # false como atuin: nginx necesita /tmp (pid + temp). PSS restricted no exige RORFS.
               allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: false
               capabilities:
                 drop:
                   - ALL
         persistence:
+          # .pmtiles archives + tiles; re-generable → longhorn-distributed, no backup.
+          # Follow-up: CronJob planetiler que deja el extract país en /data.
           data:
             enabled: true
             type: persistentVolumeClaim
@@ -67,13 +76,19 @@ spec:
             size: 5Gi
             annotations:
               helm.sh/resource-policy: keep
-            mountPath: /usr/share/nginx/html
+            globalMounts:
+              - path: /usr/share/nginx/html
+    defaultPodOptions:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 101
+        runAsGroup: 101
+        fsGroup: 101
+        seccompProfile:
+          type: RuntimeDefault
     service:
       tiles:
-        enabled: true
-        type: ClusterIP
+        controller: tiles
         ports:
           http:
-            enabled: true
             port: 8080
-            protocol: TCP

@@ -12,38 +12,45 @@ spec:
     namespace: flux-system
   values:
     global:
-      fullnameOverride: radicale
+      # ADR-085 branch B identity pin: CNP endpointSelector reads this.
       nameOverride: radicale
+      fullnameOverride: radicale
     controllers:
       radicale:
         type: deployment
         replicas: 1
         # Single-writer CalDAV/CardDAV state: Recreate, never RollingUpdate.
         strategy: Recreate
+        annotations:
+          reloader.stakater.com/auto: "true"
         containers:
           radicale:
             image:
               repository: docker.io/tomsquest/docker-radicale
               tag: 3.9.2.0
               digest: sha256:cc586f75ec709d45d15dfbf20e53bab99e85ee5a4d7beafc7bbf852b2f07a2da
-            args:
-              - run
-              - --host
-              - 0.0.0.0
+            # Image CMD is fixed: radicale --config /config/config (see configmap.yaml).
             ports:
               - name: http
                 containerPort: 5232
                 protocol: TCP
-            livenessProbe:
-              tcpSocket:
-                port: 5232
-              initialDelaySeconds: 10
-              periodSeconds: 20
-            readinessProbe:
-              tcpSocket:
-                port: 5232
-              initialDelaySeconds: 5
-              periodSeconds: 10
+            probes:
+              liveness:
+                enabled: true
+                custom: true
+                spec:
+                  tcpSocket:
+                    port: 5232
+                  initialDelaySeconds: 10
+                  periodSeconds: 20
+              readiness:
+                enabled: true
+                custom: true
+                spec:
+                  tcpSocket:
+                    port: 5232
+                  initialDelaySeconds: 5
+                  periodSeconds: 10
             resources:
               requests:
                 cpu: 50m
@@ -52,15 +59,13 @@ spec:
                 cpu: 250m
                 memory: 256Mi
             securityContext:
-              runAsNonRoot: true
-              runAsUser: 568
-              runAsGroup: 568
-              readOnlyRootFilesystem: true
               allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: false
               capabilities:
                 drop:
                   - ALL
         persistence:
+          # Image VOLUME /data; config pins filesystem_folder=/data/collections.
           data:
             enabled: true
             type: persistentVolumeClaim
@@ -69,13 +74,30 @@ spec:
             size: 1Gi
             annotations:
               helm.sh/resource-policy: keep
-            mountPath: /data
+            globalMounts:
+              - path: /data
+          # /config/config from raw ConfigMap (configmap.yaml). Slice 1:
+          # auth type=none. Ceremony slice switches to htpasswd + users secret.
+          config:
+            enabled: true
+            type: configMap
+            name: radicale
+            globalMounts:
+              - path: /config/config
+                subPath: config
+                readOnly: true
+    defaultPodOptions:
+      securityContext:
+        runAsNonRoot: true
+        # Image BUILD_UID/GID default 2999; TAKE_FILE_OWNERSHIP=true fixes /data.
+        runAsUser: 2999
+        runAsGroup: 2999
+        fsGroup: 2999
+        seccompProfile:
+          type: RuntimeDefault
     service:
       radicale:
-        enabled: true
-        type: ClusterIP
+        controller: radicale
         ports:
           http:
-            enabled: true
             port: 5232
-            protocol: TCP

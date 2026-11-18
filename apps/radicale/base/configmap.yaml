@@ -1,0 +1,17 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: radicale
+  namespace: radicale
+  labels:
+    app.kubernetes.io/name: radicale
+data:
+  config: |
+    [server]
+    hosts = 0.0.0.0:5232
+    [auth]
+    # Slice 1: no auth, probar sync primero. Ceremony slice: type = htpasswd,
+    # htpasswd_filename = /config/users, htpasswd_encryption = bcrypt.
+    type = none
+    [storage]
+    filesystem_folder = /data/collections

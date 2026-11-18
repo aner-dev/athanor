@@ -43,3 +43,14 @@ Fase 2 = deploys (ABS + Job transcripción) — arranca cuando el lane Jellyfin 
 - **L3** (humano): "cual seria el orden ideal? faster-whisper setup o jellyfin? O podemos hacerlo en paralelo?... empezamos con faster-whisper?" Decisión: paralelo con separación — Jellyfin sigue en su worktree; este lane fase 1 sin cluster; fase 2 post-Jellyfin.
 - **L4** (humano): "racionalicemos un poco más... cual seria... plan?... recordás el core intent?" → gaps GP1 loop consumo (lector del vault), GP2 gate cruza frontera vault/cluster (gate workstation-side), GP3 criterio éxito (5 preguntas Kabbalah).
 - **L5** (humano): "dale, abrilo y ejecutá."
+- **L6** (humano): jellyfin corriendo → fase 2 autorizada ("ejecutamos").
+- **L7** (incidentes loop k3d #1, 2026-11-18): (1) el loop corrió desde el
+  checkout principal (`branch=main`), no desde el worktree — creó/validó/
+  destruyó un cluster `main` en vez del slice (colisión imposible: `create`
+  habría fallado si `main` pre-existía; el destruido era el propio). Causa:
+  `bash_background` hereda el cwd de la sesión, no del lane. (2) `| tail`
+  recortó la evidencia stages 1-3. Regla: loops largos con `tee` + tail.
+  (3) Los 28 rojos de connectivity fueron TODOS pod-to-world/L7-externo
+  (exit 28, sin egress al mundo desde el sandbox) — ruido ambiental, no
+  señal sobre las CNPs. El gate real es stage 3 (validate-cnp in-pod).
+  Re-run pendiente desde el worktree, log completo, con SOPS_AGE_KEY.

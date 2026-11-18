@@ -43,6 +43,8 @@ Upstream: `cilium/cilium#49784` (ours, open), `#35559`/`#30510`/`#32592`
 
 | Doc | About |
 | --- | ----- |
+| [gpu-post-operations](gpu-post-operations.md) | Runbook diferido: baseline pre-GPU, criterios de aceptacion por plataforma, migracion (carve-out, hardware-limits, contencion) |
+| [emulator-bios-and-media-prep](emulator-bios-and-media-prep.md) | BIOS por emulador (quien la pide, como verificar por CLI), CHD/RVZ/CSO con comandos exactos, multi-disco .m3u |
 | [emulator-shader-pipeline-cache](emulator-shader-pipeline-cache.md) | Stutter de shaders: PSO inmutable, palancas Mesa/DXVK/emuladores, checklist de 7 pasos, mitos |
 | [videogames-pc-integration](videogames-pc-integration.md) | PC games full: 5 planos, fuentes L2 (4 propuestas R7), L5 corpus abierto + lane rechazada, storage corregido por intent |
 | [windows-compat-raven-rust](windows-compat-raven-rust.md) | Raven (R, C++, pre-alpha sin release) y Rust sin reemplazo de Wine: veredicto curiosidad |

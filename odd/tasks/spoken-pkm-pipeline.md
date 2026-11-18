@@ -24,6 +24,18 @@ Fase 2 = deploys (ABS + Job transcripción) — arranca cuando el lane Jellyfin 
 - **T5** (S8): research MCP sobre vault (proyectos similares, scope read, hogar SRC) → doc. Commit.
 - **T6**: reporte cierre fase 1 + propuesta fase 2 (deploys post-Jellyfin).
 
+## Fase 2 (arranca cuando Jellyfin corre; gate abierto por el operador 2026-11-18)
+
+- **T7:** Slice A — ABS deploy: verdict table workload-decision-review
+  (reusa ADR-121 + curation §1-§3, provenance por fila), HelmRelease
+  app-template + PVC + CNP. Commit.
+- **T8:** Slice B — Job transcripción (imagen python pineada + faster-whisper
+  + cache de modelo en PVC; input = drop audio-only, output = sidecar `.md`).
+  Commit.
+- **T9:** Slice C+D host-side — poller listening-log + MCP read `~/pkm`
+  (watchers/scripts, no cluster). Commit.
+- **T10:** PR fase 2 + CI + merge + post-merge L6.
+
 ## Log
 
 - **L1** (humano, verbatim): "me interesa la integración con audiobookshelf y la transcripción a texto de audiolibros... descargar el tau tequing de ama audiolibros... transcripción literal o ya estaría cubierto por el Anas Archive Literature Pipeline de PDF Files... en podcasts necesito la ingeniería y software engineering necesaria para transcribir... markdown files o el file system extension más óptimo... hacerle preguntas sobre el podcast... integrar ese podcast en Shellyfin o audiobookshelf... detectar o taggear la URL como podcast o audiolibro... no descargar el video... hacer la diferencia cuando quiero actually el video."

@@ -153,8 +153,14 @@ spec:
             subPath: media/audiobooks
           - path: /podcasts
             subPath: media/podcasts
-      # ABS transcode/session streams (/metadata is DB-backed by default;
-      # stream scratch) + /tmp: emptyDir keeps the rootfs immutable.
+      # ABS writes transcode/session streams under /metadata (default
+      # storeMetadataWithItem=false keeps covers in/out of it per scan, but
+      # the server mkdirs the path at boot regardless) and ffmpeg scratch
+      # under /tmp: two emptyDirs keep the rootfs immutable.
+      metadata:
+        type: emptyDir
+        globalMounts:
+          - path: /metadata
       tmp:
         type: emptyDir
         globalMounts:

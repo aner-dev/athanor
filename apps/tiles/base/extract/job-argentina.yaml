@@ -38,6 +38,23 @@ spec:
             - |
               set -eu
               target=/data/argentina-latest.osm.pbf
+              # A partial archive from a previous attempt blocks the rerun
+              # (planetiler refuses an existing output unless --force, and
+              # --force also disables its disk/RAM checks). Delete only an
+              # obviously-truncated artifact: a real country archive is tens
+              # of MB, an empty one is a few KB.
+              # Same volume, mounted here at /data; the serving path is the
+              # sibling mount /usr/share/nginx/html.
+              out=/data/argentina.pmtiles
+              if [ -f "$out" ]; then
+                size=$(wc -c < "$out")
+                if [ "$size" -lt 1048576 ]; then
+                  echo "removing partial archive ($size bytes)"
+                  rm -f "$out"
+                else
+                  echo "keeping existing archive ($size bytes)"
+                fi
+              fi
               if [ -s "$target" ]; then
                 echo "pbf already present ($(wc -c < "$target") bytes); skipping fetch"
                 exit 0

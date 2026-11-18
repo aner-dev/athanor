@@ -8,7 +8,7 @@ El lane `youtube-vendor` descarga con `ytdl-sub dl` (one-shot, corre-termina, no
 
 ## Inventario verificado (no asumido)
 
-- **Sin forward-proxy en el cluster**: no hay tinyproxy/squid/privoxy ni workload equivalente en `apps/`/`infrastructure/` (búsqueda 2026-11-18).
+- **Sí hay forward-proxy, con scope acotado**: `apps/media/gost` (`ginuerzh/gost:2.12.0`, HTTP CONNECT `:8888` + SOCKS5 `:1080`, PRs #541/#556/#562) existe para metadata arr como bypass del FQDN-cache mute (TIL 2026-11-16). Egresa por la misma IP residencial del nodo: rutear `ytdl-sub` por ahí suma un hop sin ganar anonimato ni tasa de éxito. No hay tinyproxy/squid/privoxy dedicados, ni hace falta uno.
 - **gluetun existe solo en el plano torrent** (qbittorrent/slskd lo referencian) y **sin credenciales compradas**: corre en modo firewall bloqueante (kill-switch). Su HTTP-proxy integrado no está disponible hasta comprar VPN.
 - **HAProxy es edge inbound** (balanceo/terminación hacia adentro), no un forward-proxy de egress: no sirve para este caso aunque exista en el cluster.
 - **Tor no corre en el cluster**. Se asume workstation-side; de todos modos queda descartado abajo por motivos propios.
@@ -50,7 +50,7 @@ Nada de esto requiere proxy: IP residencial (ya la hay), `--cookies-from-browser
 
 ## Implementación (cuando exista el Job)
 
-- Default: sin proxy (env vacías = directo). Sin cambios en el preset ni flags de ytdl-sub.
+- Default: sin proxy (env vacías = directo). El endpoint existente (`apps/media/gost`) queda fuera de este lane: mismo egress, cero ganancia. Sin cambios en el preset ni flags de ytdl-sub.
 - Modo B: `HTTP_PROXY`/`HTTPS_PROXY` apuntando al proxy de gluetun + documentar en el Job de qué VPN sale. Nada más.
 - No crear manifests de proxy dedicado; no tocar HAProxy (inbound, fuera de alcance).
 

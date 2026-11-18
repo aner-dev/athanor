@@ -12,6 +12,7 @@ One file per surprise. Small, dated, searchable. If it grows into a decision, it
 
 ## Index
 
+- 2026-11-18-gh-secret-tool-inline-per-command.md
 - 2026-11-18-letterboxd-snapshot-roi-negativo.md
 - 2026-11-18-planetiler-country-extract.md
 - 2026-11-18-longhorn-retain-no-autogc.md

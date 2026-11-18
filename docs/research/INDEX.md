@@ -43,6 +43,8 @@ Upstream: `cilium/cilium#49784` (ours, open), `#35559`/`#30510`/`#32592`
 
 | Doc | About |
 | --- | ----- |
+| [videogames-ecosystem-reference](videogames-ecosystem-reference.md) | Ecosystem reference: 2 semilla + 12 indie + 7 creadores + 6 rechazo; §5 tabla 3 mandos lista para ficha |
+| [videogames-controllers](videogames-controllers.md) | Mandos arr-stack 2026-11-18: A1 Ultimate 2C ROI, A2 Ultimate 2 TMR + DualSense optima, B originales por titulo; extiende lane §6 |
 | [homelab-dashboard](homelab-dashboard.md) | Homepage Fase 1, arr-dashboard DEFER con trigger; SparkBox descartado (appliance, no chart) |
 | [matrix-selfhost-audit](matrix-selfhost-audit.md) | Matrix selfhost pre-deploy audit: k8s vs host, Synapse vs Dendrite vs Conduit-family — verdict Synapse monolith + CNPG, docs-only |
 | [postmortem-2026-11-14-contingent-dns-grant](postmortem-2026-11-14-contingent-dns-grant.md) | DNS granted by identity only worked while the node translated the ClusterIP pre-policy; address lanes shipped (`c5df5f20`), no outage |

@@ -92,6 +92,11 @@ spec:
               volumeMounts:
                 - name: work
                   mountPath: /work
+                  # Narrow the Job to its inbox (never the claim root): a bug
+                  # here must not be able to touch the rest of the library.
+                  # Single volume object (two objects on one PVC hang the
+                  # kubelet silently — see audiobookshelf media-library).
+                  subPath: media/transcribe-inbox
                 - name: models
                   mountPath: /models
                 - name: tmp

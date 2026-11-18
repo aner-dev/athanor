@@ -141,14 +141,16 @@ spec:
       # start. If a dir is missing, the kubelet creates it root:root for the
       # subPath bind, ABS sees an empty library, and the fix is an exec-side
       # chown, not a manifest edit (same trap as navidrome's /music).
-      audiobooks:
+      # ONE persistence entry with two globalMounts (never two entries on
+      # the same claim): two volume objects on one PVC hang the kubelet
+      # silently at ContainerCreating — no events, no pull, no endpoint
+      # (measured L6 2026-11-18, busybox reproducer). Single volume + two
+      # subPath mounts is the shape that schedules.
+      media-library:
         existingClaim: qbittorrent-data
         globalMounts:
           - path: /audiobooks
             subPath: media/audiobooks
-      podcasts:
-        existingClaim: qbittorrent-data
-        globalMounts:
           - path: /podcasts
             subPath: media/podcasts
       # ABS transcode/session streams (/metadata is DB-backed by default;

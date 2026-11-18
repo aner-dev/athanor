@@ -90,7 +90,9 @@ spec:
         type: persistentVolumeClaim
         storageClass: longhorn-distributed
         accessMode: ReadWriteOnce
-        size: 5Gi
+        # Measured 2026-11-18: sources 1.3 Gi + planetiler tmp (5-10× the
+        # 436 MB pbf) + output. 5 Gi is the tightest link in the chain.
+        size: 15Gi
         annotations:
           helm.sh/resource-policy: keep
         globalMounts:

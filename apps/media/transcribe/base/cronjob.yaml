@@ -40,6 +40,25 @@ spec:
               env:
                 - name: WHISPER_MODEL
                   value: "base" # pilot verdict: base default, small opt-in
+                # arr-forward-proxy lane: runtime fetches (pip index +
+                # wheels, HuggingFace Hub weights) ride the in-family gost
+                # forward proxy — the toFQDNs form is mute cluster-wide.
+                # BOTH cases (beets precedent): Python's requests/pip prefer
+                # lowercase, other libs read uppercase. NO_PROXY keeps
+                # cluster + DNS direct (Lidarr#5354: env-level exclusion is
+                # load-bearing, the UI bypass is unreliable).
+                - name: HTTP_PROXY
+                  value: "http://gost.media.svc.cluster.local:8888"
+                - name: HTTPS_PROXY
+                  value: "http://gost.media.svc.cluster.local:8888"
+                - name: http_proxy
+                  value: "http://gost.media.svc.cluster.local:8888"
+                - name: https_proxy
+                  value: "http://gost.media.svc.cluster.local:8888"
+                - name: NO_PROXY
+                  value: "localhost,127.0.0.1,10.42.0.0/16,10.43.0.0/16,.svc,.local"
+                - name: no_proxy
+                  value: "localhost,127.0.0.1,10.42.0.0/16,10.43.0.0/16,.svc,.local"
                 - name: HF_HUB_CACHE
                   value: /models
                 - name: PIP_NO_CACHE_DIR

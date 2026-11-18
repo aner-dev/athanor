@@ -156,6 +156,12 @@ Start with [README](README.md), then [ADR-053](053-adr-lifecycle-standard.md) + 
 | [107](107-vmagent-ui-internal.md) | Expose Embedded vmagent UI Internal-Only (CORE Rationale) | Accepted | Mirrors 105/106 for vmagent: vmagent.athanor.local + fromEntities ingress → 8429 |
 | [126](126-alert-plane-agent-consumer-legitimacy.md) | Alert-Plane Consumer Legitimacy — Standing Read-Only Agent Lane, Repair Gated | Accepted | Two consumer classes (device, agent-read) with four legitimacy conditions (ro ACL proven by a refused publish, host-plane token, report-only output, attended start); autonomous repair deferred behind a cumulative bar — a venue surviving ADR-033's nightly sleep, a standing-grant ADR of its own, and a bounded runbook class; identity register stays in conventions, never in an immutable record (related 029/071/092/111/115/124) |
 
+## Application / geo
+
+| ADR | Title | Status | Notes |
+|-----|-------|--------|-------|
+| [132](132-decloud-geo-stack.md) | De-cloud Geo Stack — five separable planes, local-first | Proposed | Tiles+labels shipped; Nominatim/Valhalla phase 2; Panoramax phase 3 |
+
 ## Registry / OCI
 
 | ADR | Title | Status | Notes |

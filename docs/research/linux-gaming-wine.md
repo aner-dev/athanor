@@ -46,9 +46,9 @@ Notas de host: Proton-Wayland es opt-in (`PROTON_ENABLE_WAYLAND=1`) y rompe over
 
 - [ ] `uname -r` ≥ 6.14 + `ls -l /dev/ntsync`
 - [x] **Verificado 2026-11-18 en el host: falta el ICD de Vulkan.** `vulkan-icd-loader` y `libvulkan` están presentes, pero `/usr/share/vulkan/icd.d/` no existe → sin driver RADV, DXVK/Proton no corren. En Artix/Arch el paquete es **`vulkan-radeon`** (+ `vulkan-tools` para verificar). Criterio de aceptación: `vulkaninfo --summary` lista `AMD Radeon Graphics (RADV RENOIR)`. **Resuelto 2026-11-18:** instalado y verificado (`driverName = radv`, `apiVersion 1.4.354`).
-- [x] **Verificado 2026-11-18: `/dev/ntsync` ausente** aunque el módulo `ntsync.ko.zst` existe en el kernel 7.1.9 → cargar con `modprobe ntsync`. **Resuelto 2026-11-18:** `/dev/ntsync` presente; falta persistirlo en `/etc/modules-load.d/`.
+- [x] **Verificado 2026-11-18: `/dev/ntsync` ausente** aunque el módulo `ntsync.ko.zst` existe en el kernel 7.1.9 → cargar con `modprobe ntsync`. **Resuelto 2026-11-18:** `/dev/ntsync` presente; falta persistirlo en `/etc/conf.d/modules` (OpenRC — este host no corre systemd, `/etc/modules-load.d/` no existe y nada lo lee).
 - [ ] Delta Proton vs nativo sobre Vega (cifras de viabilidad son Windows 11, no Linux)
 - [ ] D3D12/VKD3D en 7 CU con VRAM compartida (peor caso esperado)
-- [ ] Si B550M = misma caja del cluster: contención con workloads + carve-out UMA sin medir
+- [x] **Resuelto 2026-11-18: sí, es la misma caja** (`hostname = athanor-node-01` y `k3s` presente en el host de juego) → consecuencias y forma del baseline en `docs/research/gpu-post-operations.md` §2.3. Sigue **sin medir** la contención con workloads y el carve-out UMA.
 - [ ] DS4 (VID 1356) vs DualSense bajo SDL2/hidapi en este host (enumeración, touchpad, gyro)
 - [ ] Steam Input fuera de Steam + AC como riesgo

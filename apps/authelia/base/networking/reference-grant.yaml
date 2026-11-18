@@ -78,11 +78,9 @@ spec:
     - group: gateway.networking.k8s.io
       kind: HTTPRoute
       namespace: blocky
-    # Decloud fase 1 (feat/decloud-geo-cal): internal CalDAV/CardDAV + static
-    # tiles, both edge-gated. Named explicitly, same rule as every consumer.
-    - group: gateway.networking.k8s.io
-      kind: HTTPRoute
-      namespace: radicale
+    # Decloud fase 1: static tiles edge-gated. Radicale salió del filtro
+    # (fix/radicale-applogin): DAVx5/Thunderbird no hacen SSO, auth nativo
+    # htpasswd. La línea radicale vuelve si radicale gana OIDC.
     - group: gateway.networking.k8s.io
       kind: HTTPRoute
       namespace: tiles

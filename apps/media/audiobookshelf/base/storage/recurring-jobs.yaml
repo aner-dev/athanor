@@ -1,12 +1,3 @@
-apiVersion: kustomize.config.k8s.io/v1beta1
-kind: Kustomization
-
-# NOT referenced from base/kustomization.yaml on purpose: these RecurringJobs
-# live in `longhorn-system`, and base/ carries the `media` namespace pin.
-# Wire pin-free from apps/media/audiobookshelf/production/kustomization.yaml
-# as `- ../base/storage` (pin-escape rule, same shape as navidrome/qui).
-resources:
-  - recurring-jobs.yaml
 # ABS protection (single 2Gi `longhorn-strict-local` /config volume).
 # CORRECTION (measured 2026-11-13 on navidrome, applies here): Longhorn does
 # not copy a PVC label onto the Volume, so group membership is NOT automatic.

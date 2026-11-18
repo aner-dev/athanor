@@ -25,7 +25,7 @@ spec:
             image:
               repository: docker.io/tomsquest/docker-radicale
               tag: 3.9.2.0
-              # digest PENDING — pin on first k3d pull, record here.
+              digest: sha256:cc586f75ec709d45d15dfbf20e53bab99e85ee5a4d7beafc7bbf852b2f07a2da
             args:
               - run
               - --host

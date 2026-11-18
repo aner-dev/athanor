@@ -1,0 +1,34 @@
+# conformance-behavioural-probes — cablear la mitad comportamental de P3/P5/P6/P7
+
+El contrato de conformance declara 7 probes. P1/P2 son estáticos y corren en cualquier
+worktree. P4 tiene comando comportamental (`scripts/zero-trust-smoke.sh`) y llega a PASS
+en la lane k3d. P3/P5/P6/P7 declaran una lane pero **no tienen comando**: emiten
+`behavioural half NOT WIRED` y no ejecutan nada aunque la lane se declare. Esta feature
+los cablea, fija la baseline donde una aserción real sería roja hoy por deuda previa, y
+documenta qué se puede y qué no se puede probar.
+
+Status: Draft. Date: 2026-11-17.
+Branch `feat/conformance-behavioural-probes` from `forgejo/main` `99f607f8d`.
+Lane: `disposable-full` (P5/P7 exigen k3d; P3/P6 exigen live, sólo se ejercitan con
+declaración explícita y quedan como evidencia de lane, no de CI).
+
+## Specs
+
+- **S1** "Los cinco props se están arreglando en algún world tree o es un hallazgo que encontramos ahora. Si es así, empezás a arreglarlo vos ahora de punta a punta." Check: los cuatro probes sin comando (P3/P5/P6/P7) tienen comando comportamental, lo ejecutan cuando su lane está declarada, y el veredicto de `mise run testing:contract` distingue `SKIP por lane ausente` de `NOT WIRED`.
+- **S2** "P3/P5/P6 cluster-only sin equivalente offline (SKIP sin lane declarado); nunca promete verde sin cluster" (`odd/tasks/testing-harness.md`, S3, verbatim). Check: ningún probe comportamental inventa un veredicto sin cluster; sin lane declarada el resultado sigue siendo `SKIP` con la razón nombrada, y el veredicto global nunca es PASS sin la mitad de cluster.
+- **S3** — regla del repo que gobierna el corte: una gate roja al momento del corte bloquea todos los PR. Check: ningún probe nuevo se cablea como GATE si su aserción es roja hoy por deuda previa; queda como SIGNAL con baseline grabada y condición de promoción escrita al lado.
+
+## Tasks
+
+- T1 [ ] S1,S2 — P3 data-sources: comando comportamental live (VMSingle responde y tiene series de las lanes declaradas). Evidence:
+- T2 [ ] S1,S2,S3 — P6 backup: comando comportamental live sin credenciales (`backups.longhorn.io` frescura), SIGNAL con baseline por la deuda de 42 volúmenes sin grupo. Evidence:
+- T3 [ ] S1,S2 — P5 storage: comando comportamental k3d (PVC bindea, escribe, relee, borra) + mitad estática de las clases declaradas. Evidence:
+- T4 [ ] S1,S2 — P7 secrets: comando comportamental k3d (ExternalSecret Ready en la lane). Evidence:
+- T5 [ ] S1 — integrar: tabla del runner, `tests/conformance/README.md`, `verifier-registry.md`, y §9 de `workload-conformance-standard.md` si quedó stale. Evidence:
+- T6 [ ] S1,S2,S3 — ejercitar en lane y registrar veredictos honestos por probe. Evidence:
+
+## Log
+
+- L1 (user, verbatim, 2026-11-17): "Los cinco props se están arreglando en algún world tree o es un hallazgo que encontramos ahora. Si es así, empezás a arreglarlo vos ahora de punta a punta."
+- L2 (decision, 2026-11-17): no es un hallazgo nuevo. `odd/tasks/testing-harness.md` (PR #482, mergeado 2026-11-14) declaró estos probes como andamio a propósito, y su L7 registra el gap residual **aceptado por el humano**: "review fresca PR #482 acepta `testing:workload` INCOMPLETE (absent) como esperado... Gap residual aceptado por humano en este Log." P4 no está roto: exige k3d y `cluster-target-guard` rechazó correctamente el contexto live `athanor`.
+- L3 (corrección, 2026-11-17): la afirmación previa del padre "5 de 7 probes son andamio muerto, `testing:contract` no puede llegar a PASS" era **inflada**. Preciso: P1/P2 estáticos corren; P4 está cableado y sólo necesita su lane; P3/P5/P6/P7 no tienen comando. La diferencia importa porque "necesita lane" y "no ejecuta nunca" son estados distintos y sólo el segundo es esta feature.

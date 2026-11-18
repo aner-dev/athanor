@@ -1,0 +1,36 @@
+apiVersion: "cilium.io/v2"
+kind: CiliumNetworkPolicy
+metadata:
+  name: transcribe-cnp
+  namespace: media
+spec:
+  description: "Transcription Job (spoken-pkm-pipeline T8): no ingress (batch Job, no service); egress ONLY to PyPI (runtime pip install, pinned) and HuggingFace Hub (model weights, cached on PVC after first pull). Everything else stays under cluster-wide default-deny."
+  # Gate B: app.kubernetes.io/name is Cilium-auto-added AND carried by the
+  # CronJob pod template labels + base kustomization labels — traced on both
+  # ends, never silent. (design-cilium-policy whitelist pre-check.)
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: "transcribe"
+  # No ingress block on purpose: nothing calls a batch Job.
+  egress:
+    # 1. Runtime deps: faster-whisper==1.2.1 + av==14.2.0 via pip.
+    #    files.pythonhosted.org serves the actual wheels; pypi.org the index.
+    - toFQDNs:
+        - matchName: "pypi.org"
+        - matchName: "files.pythonhosted.org"
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
+    # 2. Model weights: public HF Hub pulls (no token). Wildcard covers the
+    #    CDN + CAS endpoints (cdn-lfs, cas-bridge) without enumerating them.
+    #    First pull fills the cache PVC; later Jobs barely touch this lane.
+    - toFQDNs:
+        - matchName: "huggingface.co"
+        - matchPattern: "*.huggingface.co"
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
+  # No DNS lane (inherited ccnp-global-dns-egress, ADR-081 corollary 5).
+  # No metrics lane (Job, no scrape target — declared absence).

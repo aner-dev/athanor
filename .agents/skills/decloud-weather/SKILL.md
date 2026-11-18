@@ -26,5 +26,5 @@ build-from-source en este lane. Decisión registrada en
 
 - Egress CNP `apps/ddns-updater/base/networkpolicy.yaml:31-37`,
   enumerable-host-set `apps/media/beets/base/networking/cnp.yaml:48-54`.
-- `toFQDNs *` = ONE-label failure `apps/portfolio-site/base/networking/cnp-cloudflare.yaml:20-23`.
+- `toFQDNs *` = ONE-label failure: `apps/portfolio-site/base/networking/cnp-cloudflared.yaml`.
 - Gost peer `apps/media/gost/base/networking/cnp.yaml:18-21` (media-only hoy).

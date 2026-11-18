@@ -36,9 +36,9 @@ Invariantes heredados que S9 no puede violar sin spec nuevo: un solo PVC `qbitto
 - T10 (S5,S6): `docs/research/videogames-lane.md`. Route: inline. **Commit: `419a8439c`.**
 - T11 (S7,S8): `docs/research/games-hardware-viability.md` + `docs/research/gpu-16gb-pilot.md` + corrección del drift en `docs/conventions/hardware-limits.md`. Route: inline. **Commits: `a2ce54900`, `7e4cac9b9`.**
 - T12 (S9): topología — `games/` en `arr-stack-topology.md` + L0/L3c del estándar. Route: inline. **Commit: ver `docs(arr-stack): pata games`.**
-- T13 (S10): ADR de la pata — decisión arquitectónica en `docs/adr/` + INDEX. Route: worker.
-- T14 (S10): `docs/research/videogames-sources-index.md` — registro curado de fuentes con compuerta R7, no una lista de links. Route: worker.
-- T15 (S11): skill `.agents/skills/arr-games/SKILL.md` + registro en el catálogo. Route: worker.
+- T13 (S10): ADR de la pata — decisión arquitectónica en `docs/adr/` + INDEX. Route: worker. **Hecho 2026-11-18:** `docs/adr/128-arr-stack-games-leg.md` + `docs/adr/INDEX.md:90` (commits `59ad070df`, back-link `792ef50d1`).
+- T14 (S10): `docs/research/videogames-sources-index.md` — registro curado de fuentes con compuerta R7, no una lista de links. Route: worker. **Hecho 2026-11-18:** existe con compuerta R7 (commit `cf0486f41`).
+- T15 (S11): skill `.agents/skills/arr-games/SKILL.md` + registro en el catálogo. Route: worker. **Hecho 2026-11-18 (parcial):** `SKILL.md` existe (commit `9908ee268`) y el pickup es por escaneo de directorio; `catalog.yaml`/`catalog-lock.yaml` son inventario upstream flux-operator, NO registry local — no existe registry local donde registrarlo. Si S11 exigía registro explícito, abrir spec.
 
 ## Log
 
@@ -51,3 +51,5 @@ Invariantes heredados que S9 no puede violar sin spec nuevo: un solo PVC `qbitto
 - L7: **refinamiento del lifecycle del estándar**, derivado de S4+S9: se agrega la cuarta clase **irreemplazable** (save-states, BIOS/firmware, DBs con estado, y la excepción ya existente de audiobooks). ADR-047 razona sobre "re-descargable" y esa premisa es falsa para un save-state: un agente que aplique la regla vieja borra algo que no vuelve.
 - L8: drift de documentación corregido en `docs/conventions/hardware-limits.md` — la tabla declaraba `GPU: Ninguna (procesamiento exclusivamente CPU)`, falso: hay una Vega 7 que además retiene 2-4 GB de la RAM que el mismo documento cuenta como disponible. Todo cálculo de `resources.requests` heredaba una asignación invisible.
 - L9: T8 ejecutado por worker en el vault PKM (grant explícito del humano para ese target). Commit `0634a9538` firmado y verificado. El vault impuso su propia convención por encima del brief en dos puntos: mensaje de commit en inglés (AGENTS.md del vault) y omisión de `anclaje:` porque `000 - objetivos/` no es un `SILO - <dominio>/`. Ambigüedad resuelta: `biblioteca` está marcada como ambigua en el glosario (la biblioteca de PDFs en disco), así que la nota dice **biblioteca de medios**. El commit quedó en la branch `feature/vocabulario-concertado` del vault, no en `main`: el puente no está publicado hasta que esa branch se integre.
+
+- L10 (2026-11-18): reconciliación T13-T15 inline (worker rechazado 2× por el runtime: unidad sin Spec propio). Los tres artefactos existen con commits firmados; el task file estaba desactualizado por base vieja. T15: sin registry local — catalog.yaml/lock son upstream flux.

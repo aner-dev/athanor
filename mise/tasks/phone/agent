@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+#MISE description="Load the dedicated phone key into ssh-agent for agent-side phone exec (eval the output)"
+#MISE alias="phone:agent"
+#
+# Human terminal only: ssh-add prompts for the key passphrase, so this task
+# must run where a TTY exists. The agent never runs it (no TTY by design);
+# the human evals the output once per session and hands the agent only the
+# socket path. Key material never enters any transcript.
+#
+#   eval "$(mise run phone:agent)"   # loads mobile_honor, prints exports
+#
+# Then agent-side: SSH_AUTH_SOCK=<that socket> ssh -p 8022 u0_a268@<phone-ip>
+# Normative: .agents/skills/phone-node/SKILL.md (access model + closeout).
+
+set -euo pipefail
+
+KEY="${PHONE_KEY:-$HOME/.ssh/mobile_honor}"
+
+if [ ! -f "$KEY" ]; then
+  echo "phone:agent: key not found: $KEY (override with PHONE_KEY=...)" >&2
+  exit 1
+fi
+
+if [ -n "${SSH_AUTH_SOCK:-}" ] && [ -S "$SSH_AUTH_SOCK" ] && ssh-add -l >/dev/null 2>&1; then
+  echo "export SSH_AUTH_SOCK='$SSH_AUTH_SOCK';"
+  [ -n "${SSH_AGENT_PID:-}" ] && echo "export SSH_AGENT_PID='$SSH_AGENT_PID';"
+  echo "# phone:agent: reusing live agent; key load skipped" >&2
+  exit 0
+fi
+
+AGENT_OUT="$(ssh-agent -s)"
+# shellcheck disable=SC1090
+eval "$AGENT_OUT"
+ssh-add "$KEY"
+printf '%s\n' "$AGENT_OUT" | grep -E '^(SSH_AUTH_SOCK|SSH_AGENT_PID)'

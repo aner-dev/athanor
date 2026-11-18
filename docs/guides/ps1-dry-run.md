@@ -5,6 +5,38 @@ Sirve además como **baseline pre-GPU** exigido por `docs/research/gpu-post-oper
 
 Referencia de comandos y porqués: `docs/research/emulator-bios-and-media-prep.md`. Tuning de stutter: `.agents/skills/emulator-perf-tuning/SKILL.md`.
 
+## Prerrequisitos — estado verificado del host (2026-11-18)
+
+Host de juego: **`athanor-node-01`**, **Artix Linux** (pacman, sin systemd). *Es la misma máquina que corre el clúster k3s* — consecuencia en `docs/research/gpu-post-operations.md` §2.3.
+
+Verificado en el host con `pacman -Qq`, `ls /usr/share/vulkan/icd.d/` y `modinfo`:
+
+| Componente | Estado inicial | Qué implica |
+|---|---|---|
+| Mesa 26.2.7 / OpenGL 4.6 | presente | renderizado GL funciona |
+| `vulkan-icd-loader` + `libvulkan.so.1.4.363` | presentes | el loader existe |
+| **ICD de Vulkan (`/usr/share/vulkan/icd.d/`)** | **AUSENTE** | **no hay driver Vulkan**: DXVK, Proton, Dolphin-Vulkan, PCSX2 y shadPS4 no arrancan |
+| `vulkaninfo` | ausente | no se puede verificar Vulkan hasta instalar `vulkan-tools` |
+| `/dev/ntsync` | ausente (el módulo `ntsync.ko.zst` sí existe) | Wine 11 cae al camino lento |
+| `chdman`, `dolphin-tool`, `mangohud`, DuckStation, PCSX2 | ausentes | los pasos de esta guía no son ejecutables todavía |
+
+Instalación (paquetes resueltos desde repos oficiales de Artix, sin AUR):
+
+```bash
+sudo pacman -S --needed vulkan-radeon vulkan-tools mame-tools mangohud
+sudo modprobe ntsync            # persistir en /etc/modules-load.d/ntsync.conf
+```
+
+**Criterio de aceptación — por efecto, no por paquete instalado:**
+
+```bash
+vulkaninfo --summary | rg -i "deviceName"   # debe listar "AMD Radeon Graphics (RADV RENOIR)"
+test -e /dev/ntsync && echo "ntsync OK"
+chdman --help >/dev/null && echo "chdman OK"
+```
+
+DuckStation, Dolphin y PCSX2 no están en los repos oficiales de Artix: verificar AUR/Flatpak antes de asumir que se instalan con `pacman`.
+
 ## Requisitos
 
 - DuckStation instalado (standalone; su licencia prohíbe empaquetarlo como core de RetroArch).

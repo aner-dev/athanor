@@ -41,7 +41,10 @@ Protocolo:
 
 1. **Carve-out UMA.** Hoy la Vega retiene 2–4 GB. Con dGPU, bajar el carve-out en BIOS a mínimo y **recontar RAM usable** (27 GiB → ~30 GiB).
 2. **`docs/conventions/hardware-limits.md`.** Actualizar: la fila GPU deja de decir "ninguna"; recalcular el total disponible para workloads; revisar cada `resources.requests` que se haya dimensionado contra el número viejo. Este doc **ya tuvo un drift** por esto — es el punto que más se olvida.
-3. **Contención cluster/escritorio.** Decidir y medir: ¿el escritorio de juego y el nodo k8s son la misma caja? Si sí, medir con un workload típico corriendo y comparar contra el baseline en soledad.
+3. **Contención cluster/escritorio — RESUELTO por medición (2026-11-18).** Son la **misma caja**: `hostname = athanor-node-01` y `k3s` presente en el host de juego. Consecuencias que ya no son hipótesis:
+   - El baseline **no puede medirse "en soledad" por defecto**: hay que registrar la carga del nodo en ese momento (workloads activos) y, si se quiere el número limpio, medirlo aparte y declararlo.
+   - Cualquier cifra de fps en esta máquina compite con los workloads del clúster. Un reporte de fps sin la carga del nodo al lado vale menos.
+   - Con dGPU, el carve-out UMA libera 2–4 GB, pero esa RAM vuelve al pool del nodo **y** al escritorio: el reparto entre k3s y juego deja de ser implícito y hay que fijarlo.
 4. **Vulkan.** `vulkaninfo --summary` → confirmar device y que RADV/nvk lo tome. Sin `mesa-vulkan-drivers` el juego cae a OpenGL y DXVK no corre (fallo silencioso nº1).
 5. **Caché de shaders.** Dir en SSD, `MESA_SHADER_CACHE_MAX_SIZE` explícito. Primera pasada de cada juego para poblar caché, y recién después medir.
 6. **No migrar nada del cluster** en el mismo commit: primero host, después workloads.

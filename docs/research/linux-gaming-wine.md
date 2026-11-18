@@ -45,7 +45,8 @@ Notas de host: Proton-Wayland es opt-in (`PROTON_ENABLE_WAYLAND=1`) y rompe over
 ## 5. Pendiente (no medido en este host — probar por efecto)
 
 - [ ] `uname -r` ≥ 6.14 + `ls -l /dev/ntsync`
-- [ ] `vulkaninfo --summary` + `vkcube` (sin `mesa-vulkan-drivers` el juego cae a OpenGL y DXVK no corre — fallo silencioso nº1)
+- [x] **Verificado 2026-11-18 en el host: falta el ICD de Vulkan.** `vulkan-icd-loader` y `libvulkan` están presentes, pero `/usr/share/vulkan/icd.d/` no existe → sin driver RADV, DXVK/Proton no corren. En Artix/Arch el paquete es **`vulkan-radeon`** (+ `vulkan-tools` para verificar). Criterio de aceptación: `vulkaninfo --summary` lista `AMD Radeon Graphics (RADV RENOIR)`.
+- [x] **Verificado 2026-11-18: `/dev/ntsync` ausente** aunque el módulo `ntsync.ko.zst` existe en el kernel 7.1.9 → cargar con `modprobe ntsync`.
 - [ ] Delta Proton vs nativo sobre Vega (cifras de viabilidad son Windows 11, no Linux)
 - [ ] D3D12/VKD3D en 7 CU con VRAM compartida (peor caso esperado)
 - [ ] Si B550M = misma caja del cluster: contención con workloads + carve-out UMA sin medir

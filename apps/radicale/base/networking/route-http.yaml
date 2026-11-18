@@ -1,0 +1,45 @@
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: radicale
+  namespace: radicale
+spec:
+  parentRefs:
+    - name: internal-gateway
+      namespace: kube-system
+      sectionName: websecure
+  hostnames:
+    - "radicale.athanor.local"
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      # ADR-119 §4 edge ExternalAuth in front of Radicale. Browser + DAVx5/
+      # Thunderbird clients follow the 302 to the IdP; break-glass = revert
+      # this filters block. Cross-namespace backendRef ⇒ reference-grant.yaml
+      # in the authelia namespace names the `radicale` namespace.
+      filters:
+        - type: ExternalAuth
+          externalAuth:
+            protocol: HTTP
+            backendRef:
+              name: authelia-authelia
+              namespace: authelia
+              port: 9091
+            http:
+              path: /api/authz/ext-authz/
+              allowedHeaders:
+                - "accept"
+                - "Cookie"
+                - "X-Forwarded-Proto"
+                - "X-Forwarded-Host"
+                - "X-Forwarded-For"
+              allowedResponseHeaders:
+                - "Remote-User"
+                - "Remote-Groups"
+                - "Remote-Name"
+                - "Remote-Email"
+      backendRefs:
+        - name: radicale
+          port: 5232

@@ -5,6 +5,59 @@ Sirve además como **baseline pre-GPU** exigido por `docs/research/gpu-post-oper
 
 Referencia de comandos y porqués: `docs/research/emulator-bios-and-media-prep.md`. Tuning de stutter: `.agents/skills/emulator-perf-tuning/SKILL.md`.
 
+## Prerrequisitos — estado verificado del host (2026-11-18)
+
+Host de juego: **`athanor-node-01`**, **Artix Linux** (pacman, sin systemd). *Es la misma máquina que corre el clúster k3s* — consecuencia en `docs/research/gpu-post-operations.md` §2.3.
+
+Verificado en el host con `pacman -Qq`, `ls /usr/share/vulkan/icd.d/` y `modinfo`:
+
+| Componente | Estado inicial (antes) | Estado verificado (2026-11-18, tras instalar) |
+|---|---|---|
+| Mesa 26.2.7 / OpenGL 4.6 | presente | presente |
+| `vulkan-icd-loader` + `libvulkan` | presentes sin driver | presentes |
+| **ICD de Vulkan** | **AUSENTE** — sin driver, DXVK/Proton/Dolphin-Vulkan/PCSX2/shadPS4 no arrancaban | **`vulkan-radeon` instalado**: `vulkaninfo` reporta `deviceName = AMD Radeon Graphics (RADV RENOIR)`, `driverName = radv`, `apiVersion 1.4.354` |
+| `/dev/ntsync` | ausente (módulo `ntsync.ko.zst` presente) | **presente** tras `modprobe ntsync` |
+| `chdman`, `mangohud`, `vulkaninfo` | ausentes | **instalados y en `PATH`** |
+| `dolphin-emu` | ausente | **instalado** (`world/dolphin-emu 1:2609-1`); el paquete trae sólo `/usr/bin/dolphin-emu` |
+| `dolphin-tool` | ausente | **sigue ausente**: viene en el paquete aparte `world/dolphin-emu-tool`, no instalado |
+| DuckStation | ausente | **instalado** vía AUR (`duckstation-qt-bin`) |
+| PCSX2, gopher64 | ausentes | **no están en repos oficiales de Artix** → AUR (`yay`/`paru` presentes) o build propio |
+
+Instalación ejecutada el 2026-11-18 (paquetes resueltos desde repos oficiales de Artix, sin AUR):
+
+```bash
+sudo pacman -S --needed vulkan-radeon vulkan-tools mame-tools mangohud
+sudo modprobe ntsync
+```
+
+Persistencia de `ntsync` entre reinicios (todavía **no** aplicada — el módulo se cargó a mano). Este host **no corre systemd**: el canal es OpenRC, `/etc/conf.d/modules`, la lista que lee el servicio `modules` (runlevel `boot`). `/etc/modules-load.d/` es un mecanismo de systemd y en esta máquina **no existe** — escribir ahí no persiste nada y el `tee` falla con `No such file or directory`:
+
+```bash
+# sumar ntsync a la lista existente, sin duplicar
+grep -qw ntsync /etc/conf.d/modules || sudo sed -i 's/^modules="\(.*\)"$/modules="\1 ntsync"/' /etc/conf.d/modules
+rg -n '^modules=' /etc/conf.d/modules
+```
+
+La prueba es el próximo reinicio, no el servicio: `test -e /dev/ntsync`. Un `rc-service modules restart` recarga todo lo listado y no demuestra persistencia.
+
+Emuladores:
+
+```bash
+sudo pacman -S --needed dolphin-emu dolphin-emu-tool   # ambos en world/, sin AUR
+yay -S duckstation-qt-bin pcsx2-bin                    # AUR: revisar el PKGBUILD antes
+```
+
+**Criterio de aceptación — por efecto, no por paquete instalado (resultados reales):**
+
+```bash
+vulkaninfo --summary | rg -i "deviceName"   # -> AMD Radeon Graphics (RADV RENOIR)
+test -e /dev/ntsync && echo "ntsync OK"     # -> ntsync OK
+chdman --help >/dev/null && echo "chdman OK" # -> chdman OK
+dolphin-tool --help >/dev/null && echo "dolphin-tool OK"  # -> requiere dolphin-emu-tool
+```
+
+`flatpak` no está instalado en este host; si se prefiere ese canal para los emuladores ausentes de los repos, hay que instalarlo primero.
+
 ## Requisitos
 
 - DuckStation instalado (standalone; su licencia prohíbe empaquetarlo como core de RetroArch).

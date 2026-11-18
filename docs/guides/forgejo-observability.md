@@ -43,8 +43,8 @@ wedged the HelmRelease, and the probe timeout learned to tell "blocked" apart fr
 | Scrape, plain HTTP | `apps/forgejo/base/observability/scrape-service.yaml` | Are Forgejo's own numbers flowing? (`up{job="forgejo"}`, `forgejo_*`) |
 | Probe, content check | `apps/forgejo/base/observability/probe.yaml` | Can a user actually load Forgejo? (`probe_success`, `probe_duration_seconds`) |
 | Pod enrollment | `apps/forgejo/base/helm-release.yaml` (`postRenderers`) | Is the prober *allowed* to reach the pod? (the label) |
-| Timeout series | `.../cilium/base/observability/scrapes/scrape-envoy.yaml` (keep-list) | Do we even *collect* the counters that name a stall? |
-| Alerts + records | `.../cilium/base/observability/alerts-rules/envoy-upstream-rules.yaml` | Who gets woken (5m+ events only), and where is the 1-minute history? |
+| Timeout series | `infrastructure/controllers/core/networking/cilium/base/observability/scrapes/scrape-envoy.yaml` (keep-list) | Do we even *collect* the counters that name a stall? |
+| Alerts + records | `infrastructure/controllers/core/networking/cilium/base/observability/alerts-rules/envoy-upstream-rules.yaml` | Who gets woken (5m+ events only), and where is the 1-minute history? |
 | Dashboard | Grafana `gateway-envoy-upstream` (from `apps/observability/grafana/base/helm-release.yaml`) | What does the last 6h look like, per cluster? Panel exprs equal the rule exprs by construction. |
 
 ## Reading the dashboard like the author

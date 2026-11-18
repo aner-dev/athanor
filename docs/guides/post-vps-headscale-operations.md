@@ -2,8 +2,9 @@
 
 *Status: parked until the media milestone (commercial VPN + gluetun + *arr
 stack). VPS purchase already decided 2026-10-11; this doc is the runbook to
-execute when the milestone fires. Companion: `odd/tasks/vpn-fyi-road.md`
-(road lane), Engram decision `post-VPS`.*
+execute when the milestone fires. Companion road-lane plan lives on branch
+`fix/vpn-fyi-road` only (odd/tasks/vpn-fyi-road.md, never merged to
+`forgejo/main`, so no path in this tree resolves it); Engram decision `post-VPS`.*
 
 ## Why the VPS, in one paragraph
 

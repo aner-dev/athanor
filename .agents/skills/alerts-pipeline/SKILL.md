@@ -38,7 +38,7 @@ Lee esta skill antes de agregar CUALQUIER alerta, dashboard, métrica o topic.
 | Pushear | `POST <vm>/api/v1/import` (línea JSON VM) o remote-write | Sin credencial en el write path; nombres/labels/unidades estables (breaking si cambian). `docs/conventions/llm-usage-tracking.md` §6 + errata de reachability §8 |
 | Dashboard | `apps/observability/grafana/base/helm-release.yaml` (`dashboards.default.<key>.json`, string inline) | Copiar patrón clave `llm-usage` (uid propio, schemaVersion 39, templating `datasource`). **JSON opaco**: validar con doble-parse (ver §5) |
 | Regla | `infrastructure/.../observability/rules/<name>-rules.yaml` + registro en lista RULES del `kustomization.yaml` | Copiar `llm-usage-rules.yaml`; `athanor.io/rule: "true"`; nombres únicos repo-wide; `scripts/check-vmrules.sh` debe dar 0 NEW |
-| Route → topic | `.../observability/alerts/alerts-manager-ntfy.yaml` (routes por `alertgroup`/`severity`) | El topic NO va en annotations. `observability` → default `ntfy-system`; `apps` → `ntfy-services`; `critical` → `ntfy-critical` |
+| Route → topic | `infrastructure/controllers/extended/observability/victoriametrics/base/observability/alerts/alerts-manager-ntfy.yaml` (routes por `alertgroup`/`severity`) | El topic NO va en annotations. `observability` → default `ntfy-system`; `apps` → `ntfy-services`; `critical` → `ntfy-critical` |
 | Phone | usuario `phone`, `ro`, token CLI out-of-band (nunca en git) | Convención §3/§5 para rotación y re-issue triggers |
 | Agent reader | usuario `agent-reader`, `ro` en los cuatro topics de alerta, token en el plano host de OpenBao (`secret/data/host/agent/ntfy-reader`, nunca en git) | Report-only: lee y propone, jamás actúa. Receta y contrato de salida: `docs/guides/agent-ntfy-reader.md` |
 

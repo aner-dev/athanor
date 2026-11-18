@@ -289,7 +289,7 @@ de recursos de 5.2 es una entrada de planificación, verificable con
 
 ## Fuentes
 
-- Tetragon: `install/kubernetes/tetragon/values.yaml` (chart oficial), referencia del Helm chart
+- Tetragon: `upstream:install/kubernetes/tetragon/values.yaml` (chart oficial), referencia del Helm chart
   (`tetragon.io/docs/reference/helm-chart/`), FAQ de instalación (kernel ≥ 4.19, BTF),
   `cilium/tetragon#4394` (mapas per-CPU y memoria en nodos grandes), `cilium/tetragon#1425`
   (resources del operador).

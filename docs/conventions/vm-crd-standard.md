@@ -22,8 +22,8 @@ never duplicate label declarations in resources.
 
 ## 2. Discovery contract (the rendezvous both sides must keep)
 
-The live VMAgent selectors (`.../victoriametrics/base/observability/alerts/vmagent-metrics-collector.yaml`)
-and VMAlert rule selector (`.../alerts/alerts-engine-vmalert.yaml`) are:
+The live VMAgent selectors (`infrastructure/controllers/extended/observability/victoriametrics/base/observability/alerts/vmagent-metrics-collector.yaml`)
+and VMAlert rule selector (`infrastructure/controllers/extended/observability/victoriametrics/base/observability/alerts/alerts-engine-vmalert.yaml`) are:
 
 | Lane | Selector (collector side) | Object label (manifest side) |
 |---|---|---|
@@ -90,7 +90,7 @@ House reference: `apps/forgejo/base/observability/` (scrape + probe + rule),
   repo-wide (C4). Every inventory job (`expected-targets.yaml`) needs a down
   rule (C5).
 - **VMAlertmanagerConfig.** Single instance
-  (`victoriametrics/.../alerts/alerts-manager-ntfy.yaml`); per-app routing
+  (`infrastructure/controllers/extended/observability/victoriametrics/base/observability/alerts/alerts-manager-ntfy.yaml`); per-app routing
   goes through `alertgroup` labels + receiver routes, never a second config.
 - **VMNodeScrape.** Lane value `node`; kubelet/cAdvisor jobs only.
 
@@ -120,7 +120,7 @@ A workload with **no HTTP listener** gets **no `VMServiceScrape` and no
 `VMProbe`** — there is no port to scrape and no socket to accept, and §4.4
 forbids inventing one. The pilot is rules-only over already-scraped
 infrastructure planes (kubelet/cAdvisor via the kubelet scrapes,
-`kube-state-metrics` via `control-plane/cluster-services-scrape.yaml`),
+`kube-state-metrics` via `infrastructure/controllers/extended/observability/victoriametrics/base/observability/scrapes/control-plane/cluster-services-scrape.yaml`),
 plus the CI-loop diagnostic step reads runner resources from those same
 planes before assuming a bug. Reference pilot:
 `apps/forgejo-runner/base/observability/rule.yaml` (headless CI daemon —

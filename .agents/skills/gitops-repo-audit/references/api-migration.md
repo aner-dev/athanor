@@ -84,4 +84,4 @@ The operator automatically handles in-cluster API migrations.
 - `flux migrate` is idempotent — safe to run multiple times
 - `flux migrate -f .` updates files in-place; use `--dry-run` to preview changes
 - Clear `.kube/cache` locally if old API versions persist after migration
-- Use `scripts/validate.sh` to verify manifests after migration
+- Use `.agents/skills/gitops-repo-audit/scripts/validate.sh` to verify manifests after migration

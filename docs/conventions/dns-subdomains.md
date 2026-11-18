@@ -12,7 +12,7 @@ unresolved — see Engram `dns-doc-stale`.
 The internal TLD for all Kubernetes services is:
 `*.athanor.local`
 
-Authoritative mapping (Blocky `customDNS`, `blocky/base/config.yaml`):
+Authoritative mapping (Blocky `customDNS`, `infrastructure/controllers/extended/networking/blocky/base/config.yaml`):
 
 | Hostname | IP Address | Description |
 | :--- | :--- | :--- |
@@ -44,7 +44,7 @@ stated it for `.fyi` before; this amendment is the SSOT (verified against
   public name to the external-gateway LB VIP (`.240`, verified live:
   `cilium-gateway-external-gateway 192.168.100.240 :443`). Off-LAN resolves
   via CF to the tunnel. Precedent: `vpn.athanor.fyi → 192.168.100.240`
-  (`blocky/base/config.yaml`). The `.local` route stays alongside (dual
+  (`infrastructure/controllers/extended/networking/blocky/base/config.yaml`). The `.local` route stays alongside (dual
   routes, one backend) — internal names never leave the LAN.
 
 ## Kubernetes Ingress (The "Dynamic" Layer)

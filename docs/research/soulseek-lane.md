@@ -38,6 +38,6 @@ Imagen exacta (`slskd/slskd` Docker Hub vs `ghcr.io/slskd/slskd` vista solo en t
 
 ## Fuentes
 
-- `github.com/slskd/slskd` (README, `docs/config.md`, `docs/reverse_proxy.md`, discussion #1703, issues #1358/#1372)
+- `github.com/slskd/slskd` (README, `upstream:docs/config.md`, `upstream:docs/reverse_proxy.md`, discussion #1703, issues #1358/#1372)
 - `github.com/mrusse/soularr` (`soularr.py`, README), `github.com/allquiet-hub/Lidarr.Plugin.Slskd`, `github.com/hyzr-dev/slusk`
 - `wiki.servarr.com/lidarr/supported`, `Lidarr/Lidarr#444`

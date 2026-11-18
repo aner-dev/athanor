@@ -67,6 +67,8 @@ spec:
         - name: planetiler
           # planetiler 0.10.2 (= release), multi-arch index digest.
           image: ghcr.io/onthegomap/planetiler@sha256:cf32202dbc001a9ab4bc11534b642b13de3798179817da8558e567a3d13dd403
+          # Downloads land in ./data/sources; on the PVC they survive a retry.
+          workingDir: /data
           env:
             # README: heap ≈ 0.5× the .osm.pbf. Argentina = 415 MB → 1g.
             # Heavy storage is off-heap (mmap/sparse_array), so over-sizing the
@@ -74,6 +76,12 @@ spec:
             - name: JAVA_TOOL_OPTIONS
               value: "-Xmx1g"
           args:
+            # The OpenMapTiles profile needs three global auxiliary datasets
+            # (lake_centerline, water_polygons, natural_earth) on top of the
+            # country pbf: measured 2026-11-18 — without --download the build
+            # dies on "data/sources/lake_centerline.shp.zip does not exist".
+            # With --osm-path given it does NOT re-fetch the country extract.
+            - --download
             - --osm-path=/data/argentina-latest.osm.pbf
             - --output=/usr/share/nginx/html/argentina.pmtiles
             - --tmpdir=/data/tmp

@@ -95,8 +95,12 @@ spec:
         size: 15Gi
         annotations:
           helm.sh/resource-policy: keep
+        # subPath `tiles`: the document root is ONLY the published artefacts.
+        # The claim root also holds the pbf, planetiler's tmp and the unpacked
+        # sources — before this, a directory listing served all of them.
         globalMounts:
           - path: /usr/share/nginx/html
+            subPath: tiles
       # PMTiles serving config: MIME + CORS + preflight (networking/nginx-config.yaml).
       nginx-config:
         enabled: true
@@ -105,4 +109,16 @@ spec:
         globalMounts:
           - path: /etc/nginx/conf.d/default.conf
             subPath: default.conf
+            readOnly: true
+      # Self-hosted map UI (networking/viewer-config.yaml).
+      viewer:
+        enabled: true
+        type: configMap
+        name: tiles-viewer
+        globalMounts:
+          - path: /usr/share/nginx/html/index.html
+            subPath: index.html
+            readOnly: true
+          - path: /usr/share/nginx/html/app.js
+            subPath: app.js
             readOnly: true

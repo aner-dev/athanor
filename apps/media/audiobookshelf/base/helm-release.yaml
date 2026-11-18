@@ -55,7 +55,12 @@ spec:
             # entrypoint demands root the pre-merge k3d lane fails loudly
             # instead of silently running privileged (same stance as
             # navidrome ND_ENFORCENONROOTUSER).
-            # v1 hermetic: NO external metadata providers (Audible/Google
+            env:
+              # PORT 3333 (container default is :80; as uid 568 without
+              # NET_BIND_SERVICE the :80 bind fails and the :3333 probes kill
+              # the pod — keep the unprivileged port the CNP/service target).
+              - name: PORT
+                value: "3333"
             # Books/iTunes matching) and no podcast RSS auto-download. Those
             # need world egress (CNP lanes) and are a new authorization; the
             # library is fed by the youtube-vendor audio-only preset with

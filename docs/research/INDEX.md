@@ -79,6 +79,7 @@ Upstream: `cilium/cilium#49784` (ours, open), `#35559`/`#30510`/`#32592`
 | [honor-x6a-plus-edge](honor-x6a-plus-edge.md) | Honor X6A Plus measured baseline (whitelist-only): WDY-LX3/Android 14/arm64/mt6765, udev+USB outcome, DroidDesk Zink mapping, S10, docs-only |
 | [droiddesk-edge](droiddesk-edge.md) | DroidDesk (Linux-on-Android, inverse of Waydroid) encuadrado contra el plan ZeroClaw móvil: S8 edge-executor headless + S9 cero secretos en el teléfono, docs-only |
 | [postmortem-2026-11-14-contingent-dns-grant](postmortem-2026-11-14-contingent-dns-grant.md) | DNS granted by identity only worked while the node translated the ClusterIP pre-policy; address lanes shipped (`c5df5f20`), no outage |
+| [postmortem-2026-11-18-gh-cli-popups](postmortem-2026-11-18-gh-cli-popups.md) | 2026-11-18 · Cada `gh` pedía Allow con el hijo 6h live: el harness estaba bien, los ejemplos lo esquivaban (`secret-tool` inline = un Allow por comando); fix doctrinal T1–T3 + proof live cero diálogos. Engram topic: `gh-cli-popups-2026-11-18` |
 | [soulseek-ui](soulseek-ui.md) | ¿Nicotine+ es la mejor UI de Soulseek? Verdict: Nicotine+ desktop, slskd server/web |
 | [bitmagnet](bitmagnet.md) | Bitmagnet as Prowlarr indexer — verdict DEFER, with trigger |
 | [floci-vs-opencloud](floci-vs-opencloud.md) | floci vs OpenCloud for a selfhosted cloud in the homelab |

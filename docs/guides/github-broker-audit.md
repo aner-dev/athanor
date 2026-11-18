@@ -46,9 +46,10 @@ Installation tokens are **self-expiring** (TTL ≤ 30 min). To revoke immediatel
 ```bash
 # 1. Identify the token by its SHA-256 prefix from audit log
 # 2. Delete the installation token via GitHub API (requires App JWT)
-
-BAO_TOKEN="$(secret-tool lookup Title 'openbao root token')" \
-  scripts/gh-harness.sh --credential broker run api \
+# One unlock per shell: the harness adopts the live 6h session child.
+# Never inline `secret-tool lookup` per command (one Allow per command).
+eval "$(mise run bao:auth)"
+scripts/gh-harness.sh --credential broker run api \
   -X DELETE "/app/installations/174645083/tokens/<TOKEN_ID>"
 ```
 
@@ -64,15 +65,17 @@ BAO_TOKEN="$(secret-tool lookup Title 'openbao root token')" \
 2. **"Regenerate private key"** — immediately invalidates all JWTs signed with old key
 3. **Update OpenBao** with the new PEM:
    ```bash
-   BAO_TOKEN="$(secret-tool lookup Title 'openbao root token')" \
-     bao kv put -mount=secret secret/data/host/agent/gh \
+   # One unlock per shell — never `secret-tool` inline per command.
+   eval "$(mise run bao:auth)"
+   bao kv put -mount=secret secret/data/host/agent/gh \
      github_app_private_key=@new-key.pem \
      github_app_id=5448502 \
      github_app_installation_id=174645083
    ```
 
-   (A human at a terminal may `eval "$(mise run bao:auth)"` first instead; an agent
-   shell must inline the substitution — `eval` is per-process and does not carry over.)
+   (Human or agent: one `eval "$(mise run bao:auth)"` per shell, then run
+   the `bao` / harness commands in that same shell. Never `secret-tool`
+   inline per command — each inline lookup is a new KeePassXC Allow.)
 4. **Shred the new PEM locally** immediately after.
 
 5. **Verify broker works**:

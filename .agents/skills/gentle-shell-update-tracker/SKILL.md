@@ -41,9 +41,9 @@ Do not use for: other tool updates, generic release tracking, or one-off version
 1. **Read local version**: 
    - Primary: `$GENTLE_SHELL_PREFIX/versions/` → latest directory name (e.g., `4.3.0-1.2.0`)
    - Fallback: `gentle-shell --version` or `mise.toml` if pinned
-2. **Fetch latest release**: `gh release list -R gentle-shell/gentle-shell --limit 1 --json tagName,body,publishedAt`
+2. **Fetch latest release**: `mise run gh:agent -- release list -R gentle-shell/gentle-shell --limit 1 --json tagName,body,publishedAt` (never bare `gh`: the bare binary reads the OS keyring and costs one KeePassXC Allow per command; the harness materialises C1a from OpenBao with the 6h session child, zero pop-ups)
 3. **Compare**: if `latest_tag <= local_version`, output "Already up to date" and stop.
-4. **Fetch changelog/diff**: `gh api repos/gentle-shell/gentle-shell/compare/{local_version}...{latest_tag} --jq '.files[].filename'` + release body.
+4. **Fetch changelog/diff**: `mise run gh:agent -- api repos/gentle-shell/gentle-shell/compare/{local_version}...{latest_tag} --jq '.files[].filename'` + release body.
 5. **Filter by relevance**: apply Decision Gates table to each changed file / changelog entry.
 6. **Produce didactic summary**:
    - Version bump: `X.Y.Z → A.B.C`

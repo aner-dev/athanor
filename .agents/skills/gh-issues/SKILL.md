@@ -25,6 +25,8 @@ Every agent-side invocation in this skill goes through the harness
 credential from OpenBao, so nothing here reads the OS keyring. The one
 `--profile human` form below is the opposite case by design — it is the
 human's own credential, and it is named as human-only wherever it appears.
+Agents never run it: every `--profile human` invocation reads the OS keyring
+and costs one KeePassXC Allow per command (per-connection D-Bus auth).
 A bare `gh …` is never the right shape: it is the keyring path.
 
 ## The flow (non-negotiable)
@@ -129,7 +131,7 @@ Agent-side (the task default: C1a from OpenBao):
 mise run gh:issue:new -- --repo OWNER/NAME --title "..." --body-file /tmp/issue.md --publish
 ```
 
-Human-only (their own C1 from the keyring, asked for explicitly):
+Human-only (their own C1 from the keyring, asked for explicitly — never an agent; each run costs one KeePassXC Allow):
 
 ```sh
 scripts/gh-harness.sh --profile human issue-new --repo OWNER/NAME --title "..." --body-file /tmp/issue.md --publish

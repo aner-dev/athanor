@@ -1,0 +1,93 @@
+apiVersion: "cilium.io/v2"
+kind: CiliumNetworkPolicy
+metadata:
+  name: jellyfin-cnp
+  namespace: media
+spec:
+  description: >-
+    Jellyfin (S2, L4 reader-only slice): ingress on 8096 from the internal
+    Gateway (both listeners: http:80 for Roku, websecure:443 for browsers) and
+    from the media family (the seam for the phase-2 watch-state exporter);
+    egress only to the metadata/image plane Jellyfin itself needs (TMDb API +
+    TMDb image CDN). DNS is inherited from ccnp-global-dns-egress and is never
+    opened per workload.
+  # Identity via global.nameOverride (ADR-085 B) + extraSelectorLabels
+  # (mechanism A) + the base Kustomization labels (ADR-045): the namespace-
+  # prefixed key `k8s:io.kubernetes.pod.namespace` is Cilium's auto-added
+  # default, never hand-written.
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: "jellyfin"
+  ingress:
+    # 1. The internal Gateway is the only HTTP caller from outside the family.
+    #    Gateway-originated traffic arrives with the reserved `ingress`
+    #    identity (Hubble-proven: SYN from identity 8; same note in
+    #    navidrome/prowlarr/radarr/komga CNPs) — NOT with the Envoy pod labels:
+    #    cilium-envoy runs hostNetwork (no endpoint identity), so
+    #    `fromEndpoints: {cilium-envoy}` never matches and Envoy gets
+    #    POLICY_DENIED. One lane covers BOTH listeners (Roku on :80 and
+    #    browsers on :443): the listener is the Gateway's business, the backend
+    #    port is always 8096.
+    - fromEntities:
+        - ingress
+      toPorts:
+        - ports:
+            - port: "8096"
+              protocol: TCP
+    # 2. Family lane (S2): any endpoint in `media` may reach the API directly.
+    #    No consumer exists today — this is the SEAM for the phase-2
+    #    watch-state exporter (P4: watch state -> vault stub, the LEVER this
+    #    harness exists for), which will run as a Job in this namespace.
+    #    Namespace-scoped, so it cannot reach outside the family perimeter.
+    #    Kubelet probes bypass CNP evaluation entirely, so no probe lane.
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: "media"
+      toPorts:
+        - ports:
+            - port: "8096"
+              protocol: TCP
+  egress:
+    # DNS inherited via CCNP ccnp-global-dns-egress — never duplicated here
+    # (design-cilium-policy hard rule; ADR-081 corollary 5).
+    #
+    # Metadata + images. ENUMERATE, never `toEntities: [world]`: Jellyfin's
+    # peer set in this role is finite and enumerated below, and the pod holds
+    # no credential that would justify a world lane.
+    #
+    # Evidence (upstream source read 2026-11-18 on jellyfin/jellyfin@master,
+    # the same server this tag ships):
+    #   api.themoviedb.org
+    #     MediaBrowser.Providers/Plugins/Tmdb/TmdbClientManager.cs constructs
+    #     `new TMDbClient(apiKey)` with no base-URL override, and TMDbLib
+    #     (LordMike/TMDbLib, TMDbLib/Client/TMDbClient.cs) declares
+    #     `ProductionUrl = "api.themoviedb.org"` with `ApiVersion = "3"` and
+    #     useSsl defaulting to true -> https://api.themoviedb.org/3/.
+    #     Every movie/series/season/episode/person lookup and every remote
+    #     image lookup the metadata refresh performs goes through it.
+    #   image.tmdb.org
+    #     the artwork host. It is NOT hardcoded client-side: TMDbLib's
+    #     `GetImageUrl(size, path, useSsl)` reads `Config.Images.SecureBaseUrl`
+    #     from the /configuration response and Jellyfin calls
+    #     `GetImageUrl(imageSize, path, true)` (TmdbClientManager.cs:558), i.e.
+    #     the https base TMDb itself publishes, which is image.tmdb.org.
+    #     Enumerated explicitly because `toFQDNs` cannot follow a redirect
+    #     learned at runtime; if TMDb ever moves that host, image fetch fails
+    #     CLOSED and the fix is one FQDN here, never a world lane.
+    # NOT here, each for a recorded reason:
+    #   www.themoviedb.org — TmdbUtils.BaseTmdbUrl is used only to BUILD
+    #     clickable external URLs in the UI (TmdbExternalUrlProvider); no
+    #     server request is made against it.
+    #   www.omdbapi.com — only reached when an OMDb API key is configured in
+    #     the UI; this slice configures none. Adding one is a new lane here.
+    #   repo.jellyfin.org — the plugin catalogue. No plugin is installed in
+    #     this slice, so the Plugins page fails closed with an error instead of
+    #     pulling code. Installing a plugin is a new authorization and its own
+    #     lane.
+    - toFQDNs:
+        - matchName: "api.themoviedb.org"
+        - matchName: "image.tmdb.org"
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP

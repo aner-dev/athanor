@@ -1,0 +1,20 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+# Instance overlay for the `media` family (kustomize-overlays.md: base =
+# shape, production = instance). Nothing in this slice is environment-only yet
+# — capacity, hostnames (jellyfin.athanor.local) and the internal gateway route
+# live in base/ as the house mold does (same shape as
+# apps/media/navidrome/production) — so the overlay only selects the pieces to
+# compose.
+resources:
+  - ../base
+  # Longhorn RecurringJobs (pin-escape): whole storage overlay, NOT via base/
+  # (base carries the `media` namespace pin). Keeps longhorn-system and the
+  # per-app group `jellyfin` (never `default`).
+  # The LIVE wiring is apps/media/production (it lists `../jellyfin/base` +
+  # `../jellyfin/base/storage` itself); this overlay is the standalone instance
+  # and is not referenced from any orchestrator. Never wire
+  # `../jellyfin/production` next to that `../jellyfin/base/storage` line: both
+  # would emit the same RecurringJob IDs.
+  - ../base/storage

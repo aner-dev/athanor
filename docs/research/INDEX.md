@@ -43,6 +43,10 @@ Upstream: `cilium/cilium#49784` (ours, open), `#35559`/`#30510`/`#32592`
 
 | Doc | About |
 | --- | ----- |
+| [videogames-pc-integration](videogames-pc-integration.md) | PC games full: 5 planos, fuentes L2 (4 propuestas R7), L5 corpus abierto + lane rechazada, storage corregido por intent |
+| [windows-compat-raven-rust](windows-compat-raven-rust.md) | Raven (R, C++, pre-alpha sin release) y Rust sin reemplazo de Wine: veredicto curiosidad |
+| [joystick-sensors-hall-tmr](joystick-sensors-hall-tmr.md) | Potenciometro vs Hall vs TMR: fisica, timeline, tabla gamepadla, mitos, recomendacion de compra |
+| [linux-gaming-wine](linux-gaming-wine.md) | Wine/Proton y stack Linux para PC games: por caso, limite DAT/RomM, gaps por medir |
 | [videogames-ecosystem-reference](videogames-ecosystem-reference.md) | Ecosystem reference: 2 semilla + 12 indie + 7 creadores + 6 rechazo; §5 tabla 3 mandos lista para ficha |
 | [videogames-controllers](videogames-controllers.md) | Mandos arr-stack 2026-11-18: A1 Ultimate 2C ROI, A2 Ultimate 2 TMR + DualSense optima, B originales por titulo; extiende lane §6 |
 | [homelab-dashboard](homelab-dashboard.md) | Homepage Fase 1, arr-dashboard DEFER con trigger; SparkBox descartado (appliance, no chart) |

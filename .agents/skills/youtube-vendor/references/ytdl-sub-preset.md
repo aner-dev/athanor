@@ -79,7 +79,8 @@ source_url: https://www.youtube.com/watch?v=...
 
 Cuerpo: idea principal, `extractos/marcas` con timestamps, `mis ideas`,
 relaciones. Regla 30 días: sin idea/extracto/relación se archiva o borra
-(`docs/research/youtube-pkm-ingest.md:33`, rama `docs/youtube-tv-research`).
+(rama `docs/youtube-tv-research`, todavía sin mergear — la nota de research que
+fija la regla llega con ella, no antes).
 
 ## Pendientes fuera del slice
 

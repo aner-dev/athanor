@@ -65,19 +65,6 @@ spec:
               capabilities:
                 drop:
                   - ALL
-        persistence:
-          # .pmtiles archives + tiles; re-generable → longhorn-distributed, no backup.
-          # Follow-up: CronJob planetiler que deja el extract país en /data.
-          data:
-            enabled: true
-            type: persistentVolumeClaim
-            storageClass: longhorn-distributed
-            accessMode: ReadWriteOnce
-            size: 5Gi
-            annotations:
-              helm.sh/resource-policy: keep
-            globalMounts:
-              - path: /usr/share/nginx/html
     defaultPodOptions:
       securityContext:
         runAsNonRoot: true
@@ -92,3 +79,18 @@ spec:
         ports:
           http:
             port: 8080
+    # app-template 5.3.0: persistence lives at values top level (atuin/headplane
+    # mold), never under controllers (helm install fails: false schema).
+    persistence:
+      # .pmtiles archives + tiles; re-generable → longhorn-distributed, no backup.
+      # Follow-up: CronJob planetiler que deja el extract país en /data.
+      data:
+        enabled: true
+        type: persistentVolumeClaim
+        storageClass: longhorn-distributed
+        accessMode: ReadWriteOnce
+        size: 5Gi
+        annotations:
+          helm.sh/resource-policy: keep
+        globalMounts:
+          - path: /usr/share/nginx/html

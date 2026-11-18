@@ -64,28 +64,6 @@ spec:
               capabilities:
                 drop:
                   - ALL
-        persistence:
-          # Image VOLUME /data; config pins filesystem_folder=/data/collections.
-          data:
-            enabled: true
-            type: persistentVolumeClaim
-            storageClass: longhorn-strict-local
-            accessMode: ReadWriteOnce
-            size: 1Gi
-            annotations:
-              helm.sh/resource-policy: keep
-            globalMounts:
-              - path: /data
-          # /config/config from raw ConfigMap (configmap.yaml). Slice 1:
-          # auth type=none. Ceremony slice switches to htpasswd + users secret.
-          config:
-            enabled: true
-            type: configMap
-            name: radicale
-            globalMounts:
-              - path: /config/config
-                subPath: config
-                readOnly: true
     defaultPodOptions:
       securityContext:
         runAsNonRoot: true
@@ -101,3 +79,27 @@ spec:
         ports:
           http:
             port: 5232
+    # app-template 5.3.0: persistence lives at values top level (atuin/headplane
+    # mold), never under controllers (helm install fails: false schema).
+    persistence:
+      # Image VOLUME /data; config pins filesystem_folder=/data/collections.
+      data:
+        enabled: true
+        type: persistentVolumeClaim
+        storageClass: longhorn-strict-local
+        accessMode: ReadWriteOnce
+        size: 1Gi
+        annotations:
+          helm.sh/resource-policy: keep
+        globalMounts:
+          - path: /data
+      # /config/config from raw ConfigMap (configmap.yaml). Slice 1:
+      # auth type=none. Ceremony slice switches to htpasswd + users secret.
+      config:
+        enabled: true
+        type: configMap
+        name: radicale
+        globalMounts:
+          - path: /config/config
+            subPath: config
+            readOnly: true

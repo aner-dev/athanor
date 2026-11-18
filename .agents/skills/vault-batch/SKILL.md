@@ -37,7 +37,21 @@ the `[env]` route default and ignore it (harmless). Break-glass (route down):
 forward up + direct script with `BAO_ADDR=http://127.0.0.1:8200` — `mise run`
 always applies `[env]` over exports, so only direct scripts honor the override.
 
-## Pattern (copy it)
+## Pattern (copy it — cache first, batch second)
+
+Default: the 6h session child means zero pop-ups. Mint it once per day
+in one authorized shell, then every later call adopts it with no dialog:
+
+```sh
+eval "$(mise run bao:auth)"      # the one pop-up (session cache first, root only if none live)
+mise run cluster:bao-session     # mint the 6h read-only child, cached 0600
+mise run gh:agent -- api user    # from here on: no pop-up, harness adopts the child
+mise run gt:agent -- auth status # same child, same zero pop-ups
+```
+
+Only when no live child exists (fresh machine, expired cache) batch into
+ONE call with ONE lookup — one prompt for the whole task, never one per
+command:
 
 ```sh
 bash -c '

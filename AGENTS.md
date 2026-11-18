@@ -170,3 +170,9 @@ while wiring the observability contracts:
 - `gt auth status` sin `--verify` no es un health check — usá `scripts/gt-forgejo.sh doctor`.
 - Nunca ejecutes `gt auth token` (imprime el token). `tea` está retirado, el CLI vigente es `gt`; ver `odd/tasks/gt-migration.md`.
 - La cuenta es `--user forgejo_admin` sobre `--host https://forgejo.athanor.local`.
+
+## Gh CLI access (S12)
+- Comando canónico de agente: `mise run gh:agent -- <gh args>`. Materializa `GH_TOKEN` desde OpenBao (`secret/data/host/agent/gh`, propiedad `github_issue_filer_token` C1a por defecto) con el perfil agente forzado, sin keyring y sin pop-up mientras el hijo de sesión 6h (`mise run cluster:bao-session`) esté vivo.
+- Nunca `gh` bare ni `--profile human` desde un agente: ambos leen el keyring y cuestan un Allow de KeePassXC por comando. `--profile human` es solo humano interactivo.
+- Nunca `gh auth token` (imprime el valor) ni `gh auth status` desde un agente (lee el keyring); el health check agente es `mise run gh:whoami`.
+- Nunca `secret-tool lookup` inline por comando; un unlock por shell (`eval "$(mise run bao:auth)"`) y el harness adopta el hijo 6h.

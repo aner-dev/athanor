@@ -19,7 +19,7 @@ Branch `fix/longhorn` desde `forgejo/main`. Lane vive acá (decisión humana 202
 - T4 [ ] S1+S2+S3 — Docs: reboot procedure hecho en T1; falta fix-docs triage (TIL/research/postmortem + Engram). Route: inline.
 - T5 [x] S5 — Skill `longhorn-lifecycle-audit` (done 2026-11-18: SKILL.md 282 líneas; headplane/runner→renewable confirmado, b1687e73 enrollar ya; caveat prowlarr abierto).
 - T6 [x] S3+S6 — 4 class jobs en repo (done 2026-11-18: class-recurring-jobs.yaml + kustomization; kustomize base+prod 4/4 longhorn-system). Medido: jobs NO live pre-merge — T7 inerte hasta merge.
-- T7 [in_progress] S3+S6 — 18 labels live + read-back + firing check post-merge. Route: inline parent (autorizado punta a punta 2026-11-18).
+- T7 [x] S3+S6 — 18 labels live (done 2026-11-18: 18/18 + read-back 6+3+9; firing post-merge 03:10; evidencia L14).
 
 ## Log
 
@@ -36,3 +36,4 @@ Branch `fix/longhorn` desde `forgejo/main`. Lane vive acá (decisión humana 202
 - L11 (cierre parcial 2026-11-18, parent): 9 commits firmados en fix/longhorn (e34f103d task-doc, b01c954f safe-poweroff, 18427f79 node-maintenance, 55957846 watcher, 4d943426 suite, b6988fa1 alerts, 8c37359a dashboard, 58635c35 ADR-131 trio, 6a0ef0fe tasks L9-L10); árbol limpio. Rama trae 295 commits vs main (divergencia preexistente, no de este lane): sin push sin `check-base-integrity.sh --base forgejo/main --all` + orden humana. Siguiente slice: 4 class jobs + 18 labels con auth 1-por-volumen + firing 03:10 + fix-docs triage.
 - L12 (user, verbatim, 2026-11-18): "todos los irreplaceable versus renewable tienen que ser analizados en un audit de jerarquía y relevancia si eso no existe creemos una gente skill sobre storage y longcrone específicamente para que todas las preguntas necesari un volumen y un storage management de cualquier workload necesite sean aplicadas y ejecutadas los steps luego con respecto a las labels quizá esto demande una ADR y o todo lo demás que estamos diseñando ya que es un gap que estuvo en el clúster por meses o me equivoco con esto en cuenta ejecuta todo de punta a punta"
 - L13 (T5+T6 done 2026-11-18): skill + 4 class jobs (kustomize 4/4, kubeconform 63 válidos); medido live: cero class jobs reconciliados → T7 autorizado pero inerte hasta merge; prowlarr sin cobertura en runtime-settings-as-code.md (caveat abierto, no bloquea).
+- L14 (T7 done 2026-11-18, parent): 18/18 labels live (6 irreplaceable, 3 irreplaceable-local, 9 renewable) + read-back OK; primer pase 16/18 por 2 typos de UUID en la tabla (55395abd 19f9e04aa80, e1cce082 1eaa-438d) — corregidos contra `kubectl get pvc` (Bound confirma nombre), docs limpios de typos (rg). Regla: re-resolver el nombre vivo por PVC, nunca copiar UUIDs a mano. Firing completo pendiente de merge + reconcile + 03:10.

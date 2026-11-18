@@ -22,6 +22,23 @@ spec:
         strategy: Recreate
         annotations:
           reloader.stakater.com/auto: "true"
+        initContainers:
+          prepare-pgdata:
+            # Same image: no extra pull, and it owns the matching uid/gid.
+            image:
+              repository: docker.io/mediagis/nominatim
+              tag: 5.3.3
+              digest: sha256:168c30e20fbba0c2e8199fca7a8aa2640e8cc1a62f8b05b1958897796fdb38f1
+            command:
+              - sh
+              - -c
+              - |
+                set -eu
+                mkdir -p /var/lib/postgresql/16/main
+                chown postgres:postgres /var/lib/postgresql/16/main
+                echo "pgdata dir ready (volume root keeps lost+found beside it)"
+            securityContext:
+              allowPrivilegeEscalation: false
         containers:
           nominatim:
             # mediagis/nominatim 5.3.3 — the maintained path for an
@@ -128,8 +145,13 @@ spec:
         size: 25Gi
         annotations:
           helm.sh/resource-policy: keep
+        # Mount the PARENT, not `.../16/main`: a fresh Longhorn volume carries a
+        # `lost+found` directory, and initdb refuses to initialise a data
+        # directory that is not empty ("exists but is not empty ... perhaps due
+        # to it being a mount point"). With the parent mounted, `main` is created
+        # by the init container as a subdirectory beside lost+found.
         globalMounts:
-          - path: /var/lib/postgresql/16/main
+          - path: /var/lib/postgresql/16
       # Postgres parallel workers need shared memory; the default 64 MB
       # /dev/shm fails the import with "could not resize shared memory
       # segment" (upstream issue #344).

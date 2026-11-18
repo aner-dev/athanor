@@ -178,6 +178,16 @@ routes:
     hostname: atuin.homelab.local
     backend: "atuin:8888"
     file: apps/atuin/base/networking/route-http.yaml
+  # media-family readers pinned one at a time as each lane touches its route:
+  # the rest of the family (prowlarr/qui/navidrome/lidarr/radarr/slskd) is
+  # still unpinned drift on this inventory, deliberately untouched here.
+  - name: komga
+    namespace: media
+    kind: HTTPRoute
+    parents: internal-gateway/websecure
+    hostname: komga.athanor.local
+    backend: "komga:25600"
+    file: apps/media/komga/base/networking/route-http.yaml
 duplicates_allowed:
   - hostname: blocky.athanor.local
     reason: known duplicate (hierarchy-ref anomaly 1, operator decision pending)

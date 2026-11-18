@@ -1,0 +1,51 @@
+# HAProxy edge for the VPS — L4 byte-preserving passthrough to headscale.
+#
+# This file is a TEMPLATE. Render it before installing:
+#
+#   VPS_EDGE_BIND=0.0.0.0:443 \
+#   VPS_TS_BACKEND_ADDR=127.0.0.1:8443 \
+#   envsubst '${VPS_EDGE_BIND} ${VPS_TS_BACKEND_ADDR}' \
+#     < hosts/vps-edge/haproxy.cfg.template > /etc/haproxy/haproxy.cfg
+#
+# Contract (see docs/guides/haproxy-vps-edge.md):
+#   - mode tcp only. No HTTP parsing, so `Upgrade: tailscale-control-protocol`
+#     cannot be stripped, rewritten, or rejected here.
+#   - No TLS termination. headscale owns the certificate and the Noise handshake.
+#   - No per-connection logging. Counters are readable through the admin socket;
+#     there is deliberately no `log` directive anywhere in this file.
+
+global
+    # Run in the foreground under systemd (the unit passes -Ws).
+    maxconn 4096
+    # 32 KiB buffer: long-lived control connections, never a payload parser.
+    tune.bufsize 32768
+    # Local admin socket: `echo "show stat" | socat - UNIX-CONNECT:...`
+    # gives counters (bytes, sessions, connection errors) without a single
+    # connection line. `level admin` is required for `show stat` + reload.
+    stats socket /run/haproxy/admin.sock mode 600 level admin
+    stats timeout 30s
+    # No `log` directive on purpose: the edge keeps no record of who connected.
+
+defaults
+    mode tcp
+    # Deliberately absent: option httplog / option tcplog / log.
+    timeout connect 5s
+    timeout client 1h
+    timeout server 1h
+    timeout tunnel 1h
+    timeout check 5s
+    retries 3
+    # TCP keepalive on both legs: an idle control connection stays alive
+    # without HAProxy holding application state.
+    option clitcpka
+    option srvtcpka
+
+frontend ts_edge
+    bind ${VPS_EDGE_BIND}
+    # No `mode http`, no ACLs, no `inspect-delay`, no PROXY protocol:
+    # whatever the client sends is what the backend reads, byte for byte.
+    default_backend ts_control
+
+backend ts_control
+    # headscale terminates TLS itself (S5: the secret lives in one place).
+    server headscale ${VPS_TS_BACKEND_ADDR} check inter 5s rise 2 fall 3

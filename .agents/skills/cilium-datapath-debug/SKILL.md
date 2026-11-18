@@ -4,10 +4,13 @@ description: >
   Trigger: gateway 503, upstream connect timeout, cx_connect_fail, datapath,
   cx_none_healthy, none_healthy, envoy admin metrics, fingerprint, ip rule,
   fwmark, skb, reply lost, kfree_skb, martian source,
-  in_martian_src, IP_TRANSPARENT, src_valid_mark. Read-only
+  in_martian_src, IP_TRANSPARENT, src_valid_mark, toFQDNs egress deny,
+  fqdn cache empty, DNS proxy received zero, instant unreachable /
+  EHOSTUNREACH with DNS resolving. Read-only
   live-node diagnosis of Cilium datapath failures: symptom fingerprints, the
-  8-rung evidence ladder, and the anti-patterns earned in the 2026-11-04
-  proxy-return incident and the 2026-11-06 transparent-socket mark clobber.
+  evidence ladder, and the anti-patterns earned in the 2026-11-04
+  proxy-return incident, the 2026-11-06 transparent-socket mark clobber,
+  and the 2026-11-12 ToFQDNs deny-vs-no-route incident.
   Diagnosis only.
 license: Apache-2.0
 ---
@@ -47,6 +50,13 @@ roulette spin, not a diagnostic step.
 - **Verify with new connections, never reused ones.** Envoy pools upstreams;
   a `200` may be a surviving connection. Confirm `upstream_cx_total`
   increments before calling anything green.
+- **The authoritative artifact for "what is this endpoint allowed to do" is the
+  endpoint policy map**: `cilium-dbg bpf policy get <endpoint-id>` lists the
+  allowed peers and ports. A probe that times out with no `policy-verdict` line
+  and no drop event is **not** proof of a policy deny (re-measure; see the
+  probe-reliability rules in `docs/conventions/netshoot-probe-standard.md`), and
+  a probe that succeeds is **not** proof the intent is right — an address lane
+  can allow something the policy meant to name by identity.
 
 ## Fingerprints (symptom → first rung)
 
@@ -57,6 +67,7 @@ roulette spin, not a diagnostic step.
 | `000`/timeout, no HTTP status at all | Rung 0 (VIP without SNI) | Listener may be dead; a 404 in ~ms proves listener + TLS alive and moves diagnosis upstream |
 | `curl` from node host netns to VIP:443 fails, pod reaches it fine | Not this skill's ladder — see the TIL below | Host-netns vs Gateway L7 is a separate neighbourhood with its own history |
 | Reply logged at mangle PREROUTING but never at mangle INPUT, mark differs between the two hooks (`0x35550f01` → `0x80200`), `cilium-dbg monitor` shows zero drops, no TCP error counter moves | Rung 2b, then 5b | Silent martian: `fib_validate_source` resolves the **source** with the skb mark; a `LOCAL`-type result is `-EINVAL` and the skb dies between the hooks, counted only in `rt_cache` |
+| Instant unreachable (`EHOSTUNREACH` / `no route to host`, single-digit ms) on `toFQDNs` egress while DNS resolves | Rung 4b **before** rung 4 | With `policyDenyResponse: icmp` a policy deny answers ICMP, not timeout, and hubble `--verdict DROPPED` stays empty. The proxy-received counter tells deny apart from route in one command; rung 4 alone proves nothing in the deny case |
 
 ## `cilium-dbg envoy admin` — what the surface actually is (measured 2026-11-11)
 
@@ -92,6 +103,7 @@ cilium-dbg envoy admin <subcommand>
 | 2b | Does the **source** validate under that mark? | `/proc/net/stat/rt_cache`, column `in_martian_src`: delta across one controlled connection vs an idle window | seconds, no root |
 | 3 | Did it reach the TCP stack? | `/proc/net/snmp` + `/proc/net/netstat` delta, idle vs failing window | no root |
 | 4 | What did the policy engine say? | `cilium-dbg monitor --type drop`, `--related-to <ep>` | via agent |
+| 4b | Did the DNS proxy see the query? | `cilium metrics list \| grep -E 'policy_l7.*fqdn'` (`received`/`forwarded`) + `cilium fqdn cache list` + packet counters of the `fqdn:*` rules in `cilium bpf policy get <ep>` | via agent |
 | 5 | Where did the skb die? | `tracepoint:skb:kfree_skb` (`location` + `reason`) | root, punctual |
 | 5b | Between which two hooks? | `-j LOG` **inserted** at mangle PREROUTING pos 1, **appended** to the same chain (after the suspect rule), plus mangle INPUT, filter INPUT pos 1 and appended | root, punctual |
 | 6 | What does the proxy say? | `cilium-dbg envoy admin clusters/metrics` (`cx_connect_fail` vs `cx_total`) | via agent |
@@ -155,6 +167,16 @@ upstream — avoiding an hour of listener panic.
   you control with the same mark and the same missing attribute
   (`IP_TRANSPARENT` = 19) on a fixed source port; that reproduces a proxy bug
   without the proxy.
+- **Reading `hubble observe --verdict DROPPED` as proof of "not policy".**
+  With `policyDenyResponse: icmp` (this cluster's cilium helm values) a deny
+  is answered with ICMP: instant `EHOSTUNREACH` in the pod, zero DROPPED
+  flows. Ground truth is the verdict line in `cilium monitor`
+  (`action deny, match none`), never the absence of DROPPED.
+- **Assuming "DNS resolves, so FQDN policy works".** Resolution is L3-L4
+  (DNS allowed to kube-dns); learning requires the DNS-proxy redirect.
+  `fqdn cache list` empty plus `policy_l7{proxy_type="fqdn",received} 0`
+  with FQDN policies loaded means the redirect is missing — and no agent
+  restart repopulates the cache.
 
 ## Escalation (when this stops being debugging)
 
@@ -164,6 +186,15 @@ tuning: file upstream with the bundle (versions, `cilium status`, CNP pair,
 monitor excerpt, CT excerpt, marks, `ip route get` per mark, Envoy
 counters, discarded knobs). Precedent: `cilium/cilium#49784` (ours),
 `cilium/cilium#46422` (same mark, same signature).
+
+When the evidence shows `received=0` on the FQDN proxy with policies loaded
+(empty `fqdn cache list`, zeroed `fqdn:*` policymap counters, live DNS
+bypassing at L3-L4), the defect is the missing proxy redirect, not transient
+agent state: a restart is proven not to fix it, so do not retry one. File
+upstream with the bundle (versions, `cilium status`, the fqdn metric lines,
+cache list, monitor deny excerpt, policymap counters, discarded causes such
+as node-local-dns or a host `:53` listener). Precedent:
+`docs/til/2026-11-12-policy-deny-icmp-vs-no-route.md` (ours).
 
 ## Neighbourhood (same area, different failure)
 

@@ -221,3 +221,36 @@ above was taken by hand against the stated commands, and negative results
   autocontenido.
 - Atlas: `docs/research/cilium-dbg-debugging-atlas.draft.md` (§§1–5.1, 3.5/3.6,
   4.2/4.3, trampas #1–#10).
+
+
+---
+
+## Update 2026-11-15 — mecanismo cerrado (medido, no inferido)
+
+Este draft nació del síntoma. Hoy está el mecanismo, y cambia una parte del
+diagnóstico original: **el datapath sí redirige**; lo que falta es que el listener
+acepte.
+
+1. `cilium-dbg monitor --type trace` (pod → VIP): SYN decorado `-> proxy port <n>`.
+2. `iptables -t mangle -L CILIUM_PRE_mangle -v` con la probe del pod: la regla
+   `TPROXY ... mark 0x4390200` **dispara** (delta 7 en la fallida, 0 en el control
+   a `quay.io`); `fwmark 0x200 → table 2004 → local default lo`; Envoy en LISTEN.
+3. `config_dump` del listener del gateway: **`transparent=null`,
+   `use_original_dst=null`** ⇒ sin socket `IP_TRANSPARENT`, el flujo capturado se
+   consume sin RST y sin `downstream_cx_total`.
+4. Upstream del cluster correspondiente: contadores **planos** durante la probe
+   (no es un stall de Envoy: el flujo no llega).
+
+Contrapruebas: host→VIP 200 en ~11 ms; pod→ClusterIP 200; pod→frontend con
+backend **pod IP** completa el hand-off y luego decide la política.
+
+Valores probados que **no** son el fix — retirados en `#517`: `socketLB.
+hostNamespaceOnly` (hard-codeado por el chart con `gatewayAPI.enabled: true`),
+`extraConfig` (falla el release por clave duplicada), `bpf-lb-sock-hostns-only:
+"false"` (aplica y el síntoma persiste), `enable-bpf-tproxy: true`
+(`EnableBPFTProxy: true`, síntoma persistente y el ingress se cae).
+
+**Nota de alcance para el issue:** el mismo hand-off roto es el que impide que el
+proxy DNS del agente vea consultas (`received=0`), y por eso engancharlo con
+`rules.dns` tumba el DNS del cluster: un cambio que *instala* el redirect sin que
+el listener lo acepte convierte un egress denegado en una caída de DNS.

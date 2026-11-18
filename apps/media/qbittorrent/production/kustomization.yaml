@@ -1,0 +1,14 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+# Production passthrough for the torrent plane: base holds the full shape
+# (CNP + HelmRelease + PVC + ExternalSecret); no env-only instantiating
+# values in this slice (kustomize-overlays.md: base=shape, production=
+# instance). Wired from `apps/media/production/kustomization.yaml` so the
+# whole family reconciles from one layer-05 entry point.
+resources:
+  - ../base
+  # Longhorn RecurringJobs (pin-escape): whole storage overlay, NOT via base/
+  # (base carries the `media` namespace pin). Keeps longhorn-system and the
+  # per-app group `qbittorrent` (never `default`).
+  - ../base/storage

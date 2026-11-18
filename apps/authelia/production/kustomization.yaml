@@ -1,0 +1,15 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - ../base
+  # The HelmRepository source lives centralized in flux-system (ADR-038), so
+  # it is owned by this pin-free overlay: base/'s `namespace: authelia` pin
+  # would rewrite it into `authelia` (same pin-escape rule as ../base/storage
+  # below; mold: apps/headplane/production/kustomization.yaml).
+  - ../base/sources
+  # The Longhorn RecurringJobs live in longhorn-system, so they are owned by this
+  # pin-free overlay and wired here next to ../base (pin-escape rule in
+  # docs/conventions/longhorn-recurring-jobs.md; mold:
+  # apps/headplane/production/kustomization.yaml).
+  - ../base/storage

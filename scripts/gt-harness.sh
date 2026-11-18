@@ -36,6 +36,11 @@
 #   6. `doctor` never enumerates accounts: `gt auth status` resolves every
 #      stored credential, so it reads the Secret Service per invocation. That
 #      command belongs to the human (`scripts/gt-forgejo.sh doctor`).
+#   7. Session cache first: an unset BAO_TOKEN is answered from the 6h read-only
+#      child cached by `mise run cluster:bao-session`, so a full day of lookups
+#      costs one KeePassXC pop-up (docs/conventions/host-credential-standard.md
+#      §4, §6). scripts/bao-session.sh owns that file; nothing here re-reads it
+#      or re-derives its TTL.
 #
 # Repo context (--host/--user/-R injection) is NOT this wrapper's job: `run`
 # execs scripts/gt-forgejo.sh, which owns it. Credential plane here, context
@@ -58,7 +63,8 @@
 #   GT_AGENT_TOKEN_PROPERTY  property holding the token (default forgejo_admin_token)
 #   GT_FORGEJO_HOST          instance URL (default https://forgejo.athanor.local)
 #   GT_FORGEJO_USER          account name (default forgejo_admin)
-#   BAO_ADDR / BAO_TOKEN     OpenBao endpoint and token (eval "$(mise run bao:auth)")
+#   BAO_ADDR / BAO_TOKEN     OpenBao endpoint and token (eval "$(mise run bao:auth)",
+#                            or `mise run cluster:bao-session` for the cached 6h child)
 set -euo pipefail
 
 readonly DEFAULT_HOST="https://forgejo.athanor.local"
@@ -78,6 +84,9 @@ user="${GT_FORGEJO_USER:-${DEFAULT_USER}}"
 token_path="${GT_AGENT_TOKEN_PATH:-${TOKEN_PATH_DEFAULT}}"
 token_property="${GT_AGENT_TOKEN_PROPERTY:-${TOKEN_PROPERTY_DEFAULT}}"
 credential_source="bao"
+# Where BAO_TOKEN came from: none (unset, no cache), env (the caller set it),
+# or cache (adopted from the 6h session child). Names only.
+session_source="none"
 
 die() {
   # die <exit-code> <message...> — names the cause, never a credential.
@@ -91,17 +100,39 @@ usage() {
   sed -n '/^# Usage:/,/^# Environment:/p' "$0" | sed 's/^# \{0,1\}//'
 }
 
+adopt_session_token() {
+  # Session cache first (host-credential-standard §4/§6): while a 6h read-only
+  # child minted by `mise run cluster:bao-session` is live, every lookup below
+  # runs with no KeePassXC dialog. scripts/bao-session.sh owns the file, its
+  # 0600 rule, its path and its reuse floor, so none of that is re-implemented
+  # here; the helper never mints and never touches the keyring.
+  if [[ -n "${BAO_TOKEN:-}" ]]; then
+    if [[ "${session_source}" == "none" ]]; then
+      session_source="env"
+    fi
+    return 0
+  fi
+  [[ -x "${script_dir}/bao-session.sh" ]] || return 0
+  local session
+  session="$(bash "${script_dir}/bao-session.sh" token 2>/dev/null || true)"
+  [[ -n "${session}" ]] || return 0
+  export BAO_TOKEN="${session}"
+  unset session
+  session_source="cache"
+}
+
 read_openbao_token() {
   # Prints the property value on stdout for the caller to capture. Nothing in
   # this function writes to stderr except a names-only diagnostic.
   command -v bao >/dev/null 2>&1 || die 127 "bao (OpenBao CLI) not found in PATH"
   command -v jq >/dev/null 2>&1 || die 127 "jq not found in PATH"
+  adopt_session_token
   [[ -n "${BAO_TOKEN:-}" ]] \
-    || die 2 "BAO_TOKEN is unset — the OpenBao root token is the one authorized pop-up: run 'eval \"\$(mise run bao:auth)\"' in this shell, then retry"
+    || die 2 "BAO_TOKEN is unset and no live session cache exists — one authorized pop-up: run 'mise run cluster:bao-session' (mints the 6h read-only child and caches it 0600) or 'eval \"\$(mise run bao:auth)\"' for a root token in this shell, then retry"
 
   local raw value
   if ! raw="$(bao read -format=json "${token_path}" 2>/dev/null)"; then
-    die 2 "cannot read the Forgejo credential from OpenBao (${token_path}) — check BAO_ADDR (${BAO_ADDR:-unset}) and BAO_TOKEN, and that the OpenBao port-forward is up. A missing record is a refusal, never a keyring fallback: seed ${token_path} property '${token_property}' (docs/conventions/host-credential-standard.md §6)"
+    die 2 "cannot read the Forgejo credential from OpenBao (${token_path}) — check BAO_ADDR (${BAO_ADDR:-unset}) and BAO_TOKEN. Connectivity first move is the declarative route: BAO_ADDR=https://bao.athanor.local (no port-forward needed); the manual forward (kubectl port-forward -n openbao svc/openbao-openbao 8200:8200) is break-glass only. A missing record is a refusal, never a keyring fallback: seed ${token_path} property '${token_property}' (docs/conventions/host-credential-standard.md §6)"
   fi
   if ! value="$(printf '%s' "${raw}" | jq -er --arg p "${token_property}" '.data.data[$p] // empty' 2>/dev/null)"; then
     die 2 "property '${token_property}' not found in OpenBao (${token_path}) — seed it or point GT_AGENT_TOKEN_PROPERTY at the right one"
@@ -180,11 +211,15 @@ cmd_status() {
     printf 'credential: none in this environment (agent path: mise run gt:agent)\n'
   fi
 
-  if [[ -n "${BAO_TOKEN:-}" ]]; then
-    printf 'openbao:    BAO_TOKEN set (BAO_ADDR=%s)\n' "${BAO_ADDR:-unset}"
-  else
-    printf "openbao:    BAO_TOKEN unset — one authorized pop-up: eval \"\$(mise run bao:auth)\"\n"
-  fi
+  adopt_session_token
+  case "${session_source}" in
+    cache)
+      printf 'openbao:    cached session child (policy agent-session-reader; mint with: mise run cluster:bao-session)\n' ;;
+    env)
+      printf 'openbao:    BAO_TOKEN set (BAO_ADDR=%s)\n' "${BAO_ADDR:-unset}" ;;
+    *)
+      printf "openbao:    BAO_TOKEN unset and no live session cache — run 'mise run cluster:bao-session' (6h child) or eval \"\$(mise run bao:auth)\"\n" ;;
+  esac
 
   if command -v gt >/dev/null 2>&1; then
     printf 'gt:         %s\n' "$(gt --version 2>&1 | head -n 1)"
@@ -218,7 +253,7 @@ cmd_doctor() {
       rc=1
     fi
   else
-    printf 'record:     not probed (BAO_TOKEN unset — a doctor run never opens a pop-up)\n'
+    printf 'record:     not probed (no credential in this environment — a doctor run never opens a pop-up)\n'
   fi
 
   printf '\n==> context plane\n'

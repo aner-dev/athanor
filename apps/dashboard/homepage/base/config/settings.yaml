@@ -1,0 +1,18 @@
+title: Athanor
+theme: dark
+headerStyle: clean
+statusStyle: dot
+hideVersion: false
+layout:
+  Media:
+    style: row
+    columns: 3
+  System:
+    style: row
+    columns: 3
+  Observability:
+    style: row
+    columns: 3
+  Sites:
+    style: row
+    columns: 3

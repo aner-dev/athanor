@@ -31,7 +31,8 @@ checker output, and never skip the gate.
 ```sh
 cp .forgejo/PULL_REQUEST_TEMPLATE.md /tmp/opencode/pr-body.md
 # fill every section in /tmp/opencode/pr-body.md
-gt pr create --title "docs(scope): short summary" --body-file /tmp/opencode/pr-body.md --base main
+# title carries the branch: Forgejo list hides source branch (#5009/#6522)
+gt pr create --title "docs(scope): short summary [docs/<slug>]" --body-file /tmp/opencode/pr-body.md --base main
 ```
 
 ## Why

@@ -51,7 +51,7 @@ TLS at the Gateway (never per-route, never re-encrypted to the backend).
 
 Files:
 `infrastructure/controllers/core/networking/cilium/base/networking/gateways/internal/gateway-internal.yaml`,
-`.../gateways/external/gateway-external.yaml`.
+`infrastructure/controllers/core/networking/cilium/base/networking/gateways/external/gateway-external.yaml`.
 
 The asymmetry is deliberate: the internal Gateway is permissive (any route may
 attach and must still claim a hostname), the external one is opt-in by namespace
@@ -64,6 +64,7 @@ pass — the namespace label and the hostname — and neither is implied by the 
 
 | Hostname | Route file | Backend Service:port |
 |---|---|---|
+| `auth.athanor.local` | `apps/authelia/base/networking/route-http.yaml` | `authelia:9091` (portal, deliberately no ExternalAuth filter) |
 | `forgejo.athanor.local` | `apps/forgejo/base/networking/route-http-ui.yaml` | `forgejo-forgejo-http:3000` |
 | `registry.athanor.local` | `apps/forgejo/base/networking/route-http-registry.yaml` | `forgejo-forgejo-http:3000` |
 | `grafana.athanor.local` | `apps/observability/grafana/base/networking/route-http.yaml` | `grafana-grafana:80` |
@@ -73,7 +74,7 @@ pass — the namespace label and the hostname — and neither is implied by the 
 | `hubble.athanor.local` | `infrastructure/controllers/core/networking/cilium/base/networking/route-http-hubble-ui.yaml` | `hubble-ui:80` |
 | `ntfy.athanor.local` | `apps/observability/ntfy/base/networking/route-http.yaml` | `ntfy:8080` |
 | `linkding.athanor.local` | `apps/linkding/base/networking/route-http.yaml` | `linkding:9090` |
-| `blocky.athanor.local` | `infrastructure/controllers/extended/networking/blocky/base/networking/route-http.yaml` **and** `.../blocky-ui/.../route-http.yaml` | `blocky:4000` (both) |
+| `blocky.athanor.local` | `infrastructure/controllers/extended/networking/blocky/base/networking/route-http.yaml` | `blocky:4000` |
 | `rustfs.athanor.local` | `infrastructure/controllers/extended/storage/rustfs/base/networking/route-http.yaml` | `rustfs-console:9001` |
 | `vmui.athanor.local` | `infrastructure/controllers/extended/observability/victoriametrics/base/networking/route-http.yaml` | `vmsingle-athanor-metrics-db:8428` |
 | `vmagent.athanor.local` | same file (second document) | `vmagent-vmagent:8429` |

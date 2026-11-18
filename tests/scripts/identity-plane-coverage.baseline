@@ -1,0 +1,11 @@
+# Accepted-red findings for tests/scripts/test-identity-plane-coverage.sh.
+# One entry per line: <check-id><TAB><hostname><TAB><why it is accepted and what closes it>
+#
+# The doctrine is zero NEW failures against a recorded baseline, never absolute green on a known-red
+# base. An entry that no longer fails is STALE and fails the check too, so a fix must delete its line.
+gate	atuin.homelab.local	The route is attached to internal-gateway and carries no ExternalAuth filter, and the census has no row for it (the old suffix-scoped check never looked at homelab.local). Closes when T1 (odd/tasks/sso-debt.md) classifies it and the row lands as app-login with its blocker named.
+attach	vmui.athanor.local#rule1	Deliberate: rule 1 (/api/v1/query) stays open for cookie-less machine clients (check-ci-job-cost.sh, query-professor) while rule 2 gates /. Closes when that lane moves to bearer auth at Authelia or the contract grows a per-path column that can record an open rule.
+attach	slskd.athanor.local#rule1	Deliberate: rule 1 (/api/v0) stays open for soularr X-API-Key lane while rule 3 gates /. Closes when the API lane moves to bearer auth at Authelia.
+attach	slskd.athanor.local#rule2	Deliberate: rule 2 (/metrics) stays open for VMAgent scrape lane while rule 3 gates /. Closes when the scrape lane can authenticate.
+attach	navidrome.athanor.local#rule1	Deliberate: rule 1 (/rest) stays open for Subsonic clients with per-client creds while rule 3 gates /. Closes when Subsonic clients can ride the browser session or the contract grows a per-path column.
+attach	navidrome.athanor.local#rule2	Deliberate: rule 2 (/share) stays open for share links while rule 3 gates /. Same closure as rule 1.

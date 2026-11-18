@@ -1,0 +1,3 @@
+# Homepage custom.css — placeholder requerido al arranque.
+# Si falta, Homepage intenta copiar el skeleton y muere con EROFS
+# (/app/config es read-only). Vacío = sin estilos custom. Fase 1.

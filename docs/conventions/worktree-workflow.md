@@ -147,17 +147,12 @@ the worktree alive.
    verification entry) — before merging, because the branch dies at step 11.
    Terminal means nothing left that can be done pre-merge: a `## Post-merge
    (pending — PR #N)` section counts as terminal, not as unfinished (see §6).
-8. Merge the PR (`gt pr merge` or the Forgejo UI).
-9. Sync local `main`: `git fetch forgejo && git merge --ff-only forgejo/main`.
+8. Merge the PR: the agent runs `gt pr merge` through CLI once the human gave the approval token (`mergeá`/`apruebo`) and steps 3-7 are green. The Forgejo UI is never the merge path — the human approves by voice/chat, the agent executes. Risk tier never changes who merges, only which gates had to pass first.
+9. Sync local `main`: `git fetch forgejo && git merge --ff-only forgejo/main` (agent step under the same session authorization; fast-forward only, never a local commit).
 10. **Close the knowledge lifecycle**: record the outcome in Engram, route each
     follow-up to a draft task or drop it with a reason, advance the reviewed
-    boundary.
-11. Retire the worktree: `wt remove <branch>`. The `pre-remove` hook
-    (`scripts/worktree-retire.sh`) reports whether the branch is merged, mints
-    a `backup/<branch>-<sha>` ref when it is NOT (so unmerged work can never
-    become unreachable), and warns about a dirty worktree — because `wt remove`
-    refuses one unless `-f` is passed and `-f` discards the changes.
-12. Fleet hygiene: `wt config state marker clear <branch>` for the retired
-    branch, and `wt step prune` to sweep worktrees and branches already merged
-    into the default branch. History lives in `main` + ADRs, never in stale
-    branches.
+    boundary. When no follow-up remains, the agent emits `mem_session_summary`
+    plus a didactic human-oriented summary of the worktree changes; the human's
+    `limpia` token then authorizes the full clean (step 11).
+11. Retire the worktree: the agent runs `wt remove <branch>`, `wt config state marker clear <branch>` and `git push forgejo --delete <branch>` once the human gave the `limpia` token — full clean of branch + worktree, verified with `wt list`. The `pre-remove` hook (`scripts/worktree-retire.sh`) still reports whether the branch is merged, mints a `backup/<branch>-<sha>` ref when it is NOT (so unmerged work can never become unreachable), and warns about a dirty worktree — because `wt remove` refuses one unless `-f` is passed and `-f` discards the changes. History lives in `main` + ADRs, never in stale branches.
+12. Fleet hygiene: `wt step prune` to sweep worktrees and branches already merged into the default branch.

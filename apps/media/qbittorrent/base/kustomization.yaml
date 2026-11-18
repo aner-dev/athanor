@@ -1,0 +1,49 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+# Torrent plane (gluetun + qBit) inside the single family namespace `media`
+# (L0.5 / ADR-114: PVC locality — a claim cannot be mounted cross-namespace,
+# so the workload that writes /data must live where the claim lives).
+#
+# This base is the qBit SIBLING of `apps/media/base` (Prowlarr), never wired
+# through it: that base pins `app.kubernetes.io/name: prowlarr` on every
+# object it owns, and a shared base would hand that label to qBit pods and
+# break both CNP endpointSelectors. Two single-workload bases, one namespace,
+# both wired from `apps/media/production/kustomization.yaml`.
+#
+# Namespace object lives in `apps/media/base/namespace.yaml` (one Namespace
+# per family, PSS privileged + warn restricted per ADR-117). This directory
+# carries NO namespace.yaml on purpose.
+namespace: media
+resources:
+  - helm-release.yaml
+  - networking
+  - security
+  # Pin-escape: list the PVC file individually so base/storage/ stays a
+  # pin-free overlay (RecurringJobs must keep longhorn-system). Never put
+  # the bare `storage` dir here — the namespace pin would follow it.
+  - storage/pvc-data.yaml
+
+# pf-update sidecar script (odd/tasks/airvpn-prep.md T2), same idiom as the
+# forgejo-runner sampler: the script stays a REAL file instead of an inline
+# YAML blob so it can be compiled and functionally exercised outside the
+# cluster (tests/scripts/test-pf-update.sh), and the generator embeds it in
+# the SAME manifest set Flux reconciles.
+# disableNameSuffixHash: the HelmRelease persistence references the ConfigMap
+# by name (qbittorrent-pf-update), so the name must not move per build.
+# generator `namespace: media`: the ConfigMap lands where this base lands
+# (family namespace after the L0.5 migration).
+configMapGenerator:
+  - name: qbittorrent-pf-update
+    namespace: media
+    files:
+      - pf-update.py
+generatorOptions:
+  disableNameSuffixHash: true
+
+labels:
+  - includeSelectors: false
+    pairs:
+      app.kubernetes.io/name: "qbittorrent"
+      app.kubernetes.io/part-of: "media-stack"
+      app.kubernetes.io/managed-by: "flux"

@@ -1,0 +1,30 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: authelia
+
+resources:
+  - namespace.yaml
+  # NOTE: repository-helm.yaml is deliberately NOT listed here. It declares
+  # metadata.namespace: flux-system (ADR-038: sources centralized in
+  # flux-system), and the namespace pin above would rewrite it into
+  # `authelia`, where the HelmRelease sourceRef would never find it.
+  # It lives pin-free in ./sources/ instead, wired from
+  # ../production/kustomization.yaml (same pin-escape rule as ./storage/).
+  - helm-release.yaml
+  # ESO projections live under ./security/ (house standard: atuin, forgejo,
+  # media, qui) — never flat in base/ next to the release.
+  - security
+  - networking/
+  # NOTE: ./storage/ is deliberately NOT listed here. Those Longhorn
+  # RecurringJobs live in longhorn-system, and the namespace pin above would
+  # rewrite them into `authelia`, where Longhorn ignores them (pin-escape rule,
+  # docs/conventions/longhorn-recurring-jobs.md). It is wired from
+  # ../production/kustomization.yaml instead.
+
+labels:
+  - includeSelectors: false
+    pairs:
+      app.kubernetes.io/name: authelia
+      app.kubernetes.io/part-of: authelia
+      athanor.io/delivery-method: gitops

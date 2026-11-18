@@ -1,0 +1,45 @@
+apiVersion: "cilium.io/v2"
+kind: CiliumNetworkPolicy
+metadata:
+  name: navidrome-cnp
+  namespace: media
+spec:
+  description: "Navidrome (S4): ingress on 4533 from the internal gateway and from the media family (Subsonic clients, future Lidarr/beets); no egress beyond the cluster-wide DNS baseline, because no external metadata agent is enabled in v1."
+  # Identity via global.nameOverride (ADR-085 B) + base kustomization labels:
+  # app.kubernetes.io/name=navidrome is carried by the pods and by nothing else
+  # in this namespace, so this selector cannot widen.
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: "navidrome"
+  ingress:
+    # 1. The internal gateway is the only HTTP caller from outside the family.
+    #    Gateway-originated traffic arrives with the reserved `ingress`
+    #    identity (Hubble-proven: SYN from identity 8; same note in qui's and
+    #    grafana's CNP) — NOT with the Envoy pod labels: cilium-envoy runs
+    #    hostNetwork (no endpoint identity), so `fromEndpoints: {cilium-envoy}`
+    #    never matches and Envoy gets POLICY_DENIED.
+    - fromEntities:
+        - ingress
+      toPorts:
+        - ports:
+            - port: "4533"
+              protocol: TCP
+    # 2. Family lane (S4): any endpoint in `media` may reach the Subsonic API
+    #    directly. v1 has no such consumer yet — this lane exists so a future
+    #    Lidarr/beets job does not need a second policy slice, and it is
+    #    namespace-scoped, so it cannot reach outside the family perimeter.
+    #    Kubelet probes bypass CNP evaluation entirely, so no probe lane.
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: "media"
+      toPorts:
+        - ports:
+            - port: "4533"
+              protocol: TCP
+  # EGRESS: intentionally absent. The cluster-wide baseline already applies
+  # default-deny egress (ccnp-global-zero-trust-baseline) and the only egress
+  # this pod needs — DNS — is granted cluster-wide by ccnp-coredns
+  # (ADR-081 corollary 5: never duplicated per app). Listing an empty `egress:`
+  # would be equivalent in effect but read as an intentional deny-all, which it
+  # is not: enabling a metadata agent is a deliberate future authorization that
+  # adds its own lane.

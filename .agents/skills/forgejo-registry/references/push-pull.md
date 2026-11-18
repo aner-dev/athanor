@@ -1,7 +1,7 @@
 # Push / Pull Recipes (Forgejo registry)
 
 Conventions: `{registry}/athanor/<name>`, short-SHA + `latest` tags, digest
-pins for consumers ([oci-artifact-standard](../../../docs/conventions/oci-artifact-standard.md)).
+pins for consumers ([oci-artifact-standard](../../../../docs/conventions/oci-artifact-standard.md)).
 Never print credentials. `REGISTRY_TOKEN` arrives via env, never argv history
 (`read -s`, never `echo`).
 

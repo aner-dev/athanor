@@ -45,14 +45,15 @@ measured live on 2026-11-11 (ntfy 2.31.0, 4 users censused) or carries a
   `helm-release.yaml:104-119`). A CLI `user`/`access` write against a
   provisioned identity is reverted by the next startup sync — the edit belongs
   in SOPS plus the convention's tables, never in `user.db`.
-- **Never invent a fifth topic.** Adding one is a docs change
+- **Never invent a topic.** Five exist: the four alert topics below and the
+  alert-free `athanor-commands` command lane. Adding another is a docs change
   (`docs/conventions/ntfy-topics-and-auth.md` §4 runbook), recorded there
   first, with an ACL entry in SOPS and rows in both registry tables.
 - **The metrics lane is absent from the workload CNP on purpose.**
   `ccnp-metrics-target-ingress` already admits `vmagent` and
   `prometheus-blackbox-exporter` into every metrics target; a local lane would
   be dead weight. Never "fix" that gap, and never add an `Authorization` to
-  the scrape (`base/observability/scrape-service.yaml` — `/metrics` is
+  the scrape (`apps/observability/ntfy/base/observability/scrape-service.yaml` — `/metrics` is
   anonymous by design).
 - **Verify by effect, never by reading a credential.** Health endpoint, metric
   values, delivery on the device, `Ready=True` conditions.
@@ -77,14 +78,14 @@ never an admin surface.
 Verified live 2026-11-11: `kubectl -n ntfy get deploy` → `ntfy 1/1 1 1 19d`,
 and the pod template carries exactly one container, `main`. The binary is the
 pinned image `docker.io/binwiederhier/ntfy:v2.31.0`
-(`base/helm-release.yaml:49-50`), so in-pod `ntfy --version` → `ntfy version
+(`apps/observability/ntfy/base/helm-release.yaml:49-50`), so in-pod `ntfy --version` → `ntfy version
 2.31.0` is the pin check, not decoration. The pod runs `ntfy serve` (`args:
 ["serve"]`) and reads `/etc/ntfy/server.yml` from the `ntfy-config` ConfigMap.
 
 In-cluster consumers address `http://ntfy.ntfy.svc.cluster.local:8080`; the
 UI/API hostname `ntfy.athanor.local` is on the internal Cilium Gateway, with
 `https://ntfy.athanor.local:9444` as the working TCP-bypass lane
-(`base/server.yaml:1-12`). Producers never use the hostname — they use the
+(`apps/observability/ntfy/base/server.yaml:1-12`). Producers never use the hostname — they use the
 ClusterIP service.
 
 ## Read-only vs mutating
@@ -159,10 +160,21 @@ and the anonymous `*` row. `ntfy user list` output is FORMA in full.
 lines, `log-format: json`) but carries **message bodies**, which are user
 content — quote the shape, not the payload.
 
+## Consumer lane (attended, report-only)
+
+Reading the alert backlog from a session is a credential read, not an admin
+operation: one `eval "$(mise run bao:auth)"` per shell, then
+`mise run ntfy:agent -- poll <topic> [since]` per topic. The identity is
+`agent-reader` (role `user`, `ro` on the four alert topics), its token lives in
+the host plane at `secret/data/host/agent/ntfy-reader` and is never shared with
+`phone`. The recipe, the output contract and the report-only boundary live in
+`docs/guides/agent-ntfy-reader.md` — this skill owns the admin surface, that
+guide owns the consumption path.
+
 ## Topic routing
 
 Pick the topic by **blast radius**, never by producer or alert name. Four
-topics exist; there is no fifth.
+topics exist; the four below plus the alert-free command lane.
 
 | Blast radius | Topic | Producer identity | ACL |
 | :--- | :--- | :--- | :--- |
@@ -170,7 +182,7 @@ topics exist; there is no fifth.
 | infrastructure / security / networking / storage | `athanor-system` | `vma-producer` | `wo` |
 | application (Forgejo, Miniflux, …) | `athanor-services` | `vma-producer` | `wo` |
 | Flux / GitOps reconciliation events | `athanor-flux` | `flux-producer` | `wo` |
-| *subscriber* (the phone) | all four | `phone` | `ro` |
+| *subscribers* (the phone, the attended `agent-reader` lane) | all four | `phone`, `agent-reader` | `ro` |
 
 Routing is encoded in the VMAlertmanager routes, not in topic names
 (`infrastructure/…/alerts/alerts-manager-ntfy.yaml`): `severity=critical` and
@@ -188,15 +200,15 @@ Do not "clean this up" from the CLI.
 
 ## Verification by effect
 
-| Command class | Concrete proof | Measured baseline 2026-11-11 |
+| Command class | Concrete proof | Measured baseline |
 | :--- | :--- | :--- |
-| `user list` / `access` | Rows match `NTFY_AUTH_USERS`/`_ACCESS` in SOPS and convention §2 | 4 users + anonymous: `aner` (admin, all topics), `flux-producer` (`wo athanor-flux`), `phone` (`ro` on all four), `vma-producer` (`wo` on the three metric topics), `*` (anonymous, no permissions) |
+| `user list` / `access` | Rows match `NTFY_AUTH_USERS`/`_ACCESS` in SOPS and convention §2 | 2026-11-13, seven users + anonymous: `aner` (admin, all topics), `flux-producer` (`wo athanor-flux`), `phone` (`ro` on the four alert topics), `vma-producer` (`wo` on the three metric topics), `phone-cmd` (`wo athanor-commands`), `zeroclaw-sub` (`ro athanor-commands`), `agent-reader` (`ro` on the four alert topics), `*` (anonymous, no permissions) |
 | `access <user>` | Same rows, scoped to one identity | `access phone` → 4 `read-only` rows |
 | `tier list` | Empty output ⇒ no tiers, default limits | Empty; every user `tier: none` |
 | `--version` (in-pod) | Equals the pinned image tag | `ntfy version 2.31.0` vs `tag: v2.31.0` |
 | Health (in-pod) | `sh -c 'wget -qO- http://127.0.0.1:8080/v1/health'` | `{"healthy":true,"role":"active"}` |
 | Metrics (in-pod) | `sh -c 'wget -S -qO /dev/null http://127.0.0.1:8080/metrics'` | `HTTP/1.1 200 OK`, anonymous, no credential |
-| Scrape health | `up{job="ntfy"}` and `probe_success{job="blackbox-ntfy"}` (via `observability-query`) | Recorded in `base/README.md` (`job=ntfy` up, probe `1`); not re-measured 2026-11-11 |
+| Scrape health | `up{job="ntfy"}` and `probe_success{job="blackbox-ntfy"}` (via `observability-query`) | Recorded in `apps/observability/ntfy/base/README.md` (`job=ntfy` up, probe `1`); not re-measured 2026-11-11 |
 | Delivery | The message arrives on the phone / on the topic's subscribers | Recorded: Flux `Alert`/`Provider` `Ready=True`, resolved VM notification delivered; device proof is a pending human step |
 | Pod/rollout | `kubectl -n ntfy get deploy ntfy` | `1/1`, `AVAILABLE 1` |
 
@@ -209,7 +221,7 @@ by `token list`.
 | Situation | Gate |
 | :--- | :--- |
 | Need a user or ACL for a new producer | Edit SOPS `ntfy-server-auth` (`NTFY_AUTH_*`) + convention §2 tables. Do not CLI-write a provisioned identity. |
-| Need a subscriber credential (phone) | Human-lane `token add phone` under explicit authorisation; placeholder output only. |
+| Need a subscriber credential (phone, agent reader) | Phone: human-lane `token add phone` under explicit authorisation; placeholder output only. Reader: mint with `ntfy token add agent-reader`, seed the host-plane record with `mise run host:seed` (stdin, never argv), verify by a successful poll — never `ntfy token list`. |
 | Tempted to read tokens | Stop. `token list` is MATERIAL — there is no read-only use of it. |
 | Need a new topic | Convention §4 runbook first (name → ACL in SOPS → producer pointer → both registry tables → subscribe → prove). No CLI, no fifth topic. |
 | "Which topics exist?" | `mise run ntfy:topics` (read-only, no server contact). No `ntfy topic` command exists. |
@@ -228,7 +240,7 @@ by `token list`.
 4. Routing question → the blast-radius table, then `mise run ntfy:topics` for
    the in-repo usages. Never invent a topic.
 5. Delivery failure → check the CNP ingress lanes in
-   `base/networking/cnp.yaml`: Flux `notification-controller` SA (ns
+   `apps/observability/ntfy/base/networking/cnp.yaml`: Flux `notification-controller` SA (ns
    `flux-system`), `cilium-envoy` (ns `kube-system`), `vmalertmanager` (ns
    `victoriametrics`), the `payload-audit` CronJob (ns `external-secrets`),
    plus the `ingress`/`world`/`host` entity hops for the Gateway lanes. Then

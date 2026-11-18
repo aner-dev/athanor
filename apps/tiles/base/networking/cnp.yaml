@@ -1,0 +1,26 @@
+apiVersion: "cilium.io/v2"
+kind: CiliumNetworkPolicy
+metadata:
+  name: tiles-cnp
+  namespace: tiles
+spec:
+  description: "PMTiles static country extract. Ingress from Gateway only, no egress, no scrape. Range support via nginx."
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: "tiles"
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: "cilium-envoy"
+            k8s:io.kubernetes.pod.namespace: "kube-system"
+      toPorts:
+        - ports: [{ port: "8080", protocol: TCP }]
+    # Workaround Cilium#49297 (precedent: ntfy CNP rule 5). Without it the edge
+    # Authelia filter answers 302 and hides a backend that never connects.
+    - fromEntities:
+        - ingress
+        - world
+        - host
+      toPorts:
+        - ports: [{ port: "8080", protocol: TCP }]
+  egress: []

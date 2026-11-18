@@ -58,11 +58,67 @@ Auth is cookie-based against the `:9443` bypass lane
 Without login `fj-ex` fails clean (`No stored UI creds… Run fj-ex auth
 login first`); treat that as auth-missing (exit 2), not as CI-red.
 
-Fallback: **`gt` via `scripts/gt-forgejo.sh`, list-only.** `gt run list` and
-`gt workflow list` fail on Forgejo 15 (`repository ... not found`, S3,
-`gitea/cli#53`); `gt pr checks <n>` DOES list head-commit checks (the hole
-`tea` left). `.../runs/{id}/jobs` 404s too — exactly the gap `fj-ex`
-(UI scraping) covers. Never assume `gt` can fetch job logs or rerun.
+Fallback: **`gt` via `scripts/gt-forgejo.sh`, read-only.** On gt 1.2.0+
+`gt run list` DOES list runs (it warns on stderr and exits 0 — see the
+re-probe below), and `gt pr checks <n>` lists head-commit checks (the hole
+`tea` left). Never assume `gt` can fetch job logs or rerun: `gt run view`,
+`gt run logs` and `gt workflow list` still fail.
+
+**History — why the old error lied (measured 2026-11-13, gt 0.2.0, Forgejo
+15).** The message said `repository <o>/<r> not found`; the repository
+existed. `gt run list --debug` showed it calling
+`GET /api/v1/repos/{o}/{r}/actions/workflows`, which this Forgejo does not
+implement (a bare `404 page not found`, not an API error), and gt 0.2.0 mapped
+**any** 404 to `repository <o>/<r> not found`. It was never a token scope
+either: the same run answered `200` on `/actions/runs` and
+`.../runs/{id}/jobs` with the standard `forgejo_admin` credential, and
+`repo view` reports `actions_enabled: true`.
+
+**Re-probed 2026-11-13 on gt 1.2.0 (Forgejo 17.0.1+gitea-1.22.0) — the
+listing half is fixed, the log half is not.** `gt run list -R <o>/<r> -L 2`
+exits **0**, prints the run table on stdout, and warns on **stderr**:
+`! workflow listing is unsupported: the server does not provide
+GET /repos/{owner}/{repo}/actions/workflows`. `gt workflow list` now fails
+with that same explicit message (exit 1 — no phantom repo error).
+`gt run view <id>` and `gt run logs <id>` still exit 1, now as
+`Gitea returned an invalid JSON response`: a different and equally
+non-actionable failure, so job logs still come from `fj-ex`.
+
+**Working read paths (verified, no `fj-ex` needed):**
+
+- `gt run list -R <o>/<r> -L <n>` — run table on stdout, the workflow-listing
+  warning on stderr, exit 0 (gt 1.2.0). Prefer the `gt api` form below when
+  that stderr warning would be parsed as data.
+- `mise run ci:watch -- --latest` — repo-native; polls `/actions/runs` via
+  `gt api` and prints `<run> <status> <pr>`.
+- `gt api "repos/<o>/<r>/actions/runs?limit=100"` — run list, and each entry
+  carries `id`, `index_in_repo`, `status`, `commit_sha`.
+- `gt api "repos/<o>/<r>/actions/runs/<id>/jobs"` — **job list with per-job
+  `name` + `status`**, returned as a bare array (no `.jobs` wrapper). This is
+  what corrects the older note that the jobs route 404s: it does not; only
+  `/actions/workflows` does. Per-job durations are not in this payload — use
+  `html_url` or `ci:watch`'s `fj-ex` job probe for timings.
+
+**Fix path closed on 2026-11-13.** `gt` is pinned at **1.2.0** in `mise.toml`
+(bumped from 0.2.0 in the `chore/gt-1-0-0-bump` lane with `mise.lock`
+refreshed), which is the client change that stops the abort — the listing
+result above is the measurement on the pinned binary. The 1.x contract also
+changed for consumers: `GITEA_TOKEN` now requires `GITEA_CLI_HOST` (or
+`GITEA_INSTANCE_URL`), which `scripts/gt-harness.sh` already exports; a raw
+`gt` invocation without that env fail-fasts instead of resolving an instance
+(`Error: GITEA_TOKEN requires GITEA_CLI_HOST or GITEA_INSTANCE_URL naming its
+instance`, exit 2 — measured 2026-11-13 on gt 1.2.0).
+
+## Capacity: a queue is not a defect (measured 2026-11-13)
+
+`pr-gate.yaml` fans out **13-14 jobs per PR** against **one serial runner**.
+Five PRs in fifteen minutes is ~65 queued jobs, over 40 minutes of wall time per
+PR. A push does not jump the queue, it lengthens it for everyone.
+
+So: `pending` with **zero red jobs** and `mergeable: yes` is normally **queue
+position, not failure**. Read the per-job result lines (`.../jobs/<n>` and the
+`N × Successful in Xs` durations), never a glyph tally, and never conclude red
+from a run-level status that lags its jobs.
 
 ## k3d gate row (S4 — cites k3d track S4, commit `835de85d`)
 

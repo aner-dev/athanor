@@ -1,0 +1,45 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: qbittorrent-data
+  # Namespace `media` (family migration, L0.5 / ADR-114). The claim NAME is
+  # unchanged so the HelmRelease `persistence.data.existingClaim` keeps
+  # pointing at it. A PVC's namespace is immutable: this object is a NEW
+  # claim in the new namespace, not a rename. The 60Gi PV behind it is
+  # Retain-reclaimed, so the cutover is PV claimRef surgery plus a re-created
+  # claim bound to that PV — human runbook step, recorded in
+  # odd/tasks/qbittorrent-post-vpn.md (no in-manifest data move exists).
+  namespace: media
+  labels:
+    # Membership INTENT only — this label does not enroll the volume.
+    # Measured 2026-11-13: Longhorn copies neither a PVC `labels` entry nor a
+    # PVC annotation onto the Volume. Every volume in the cluster carries only
+    # `recurring-job-group.longhorn.io/default`, and no RecurringJob serves
+    # `default`, so this declaration protects nothing by itself. The earlier
+    # CAVEAT here ("the copy does not happen for a PVC whose label is added
+    # after provisioning") was close: it never happens at all, not even for a
+    # label present at creation. Enrollment is the imperative Volume label
+    # (step 2 of docs/conventions/longhorn-recurring-jobs.md), re-applied after
+    # every reprovision because a recreated claim is a new volume; the
+    # 2026-11-13 application and its verification live in
+    # odd/tasks/media-volume-recovery.md. Precedent: apps/linkding/base/storage/pvc.yaml.
+    recurring-job-group.longhorn.io/qbittorrent: enabled
+spec:
+  accessModes:
+    - ReadWriteOnce
+  # SSOT: infrastructure/crds/system/storage-classes/storage-classes.yaml
+  # (longhorn-media-retain: replica 1, xfs, Retain, allowVolumeExpansion,
+  # Immediate). First in-repo consumer of this class (explorer-verified).
+  storageClassName: longhorn-media-retain
+  resources:
+    requests:
+      # Sizing (corrected 2026-11-10, live-proven): 60Gi. The original
+      # 250Gi never scheduled — Longhorn ReplicaSchedulingFailure
+      # (insufficient storage): node accounting is NOT df-avail.
+      # Measured 2026-11-10: storageAvailable 349G − storageReserved
+      # 260G ≈ 89G schedulable (462G already scheduled by other
+      # replicas). 60Gi fits with margin; allowVolumeExpansion stays
+      # true so paid-burst growth lands later via expansion, never
+      # shrink. Covers 5 manual movies (~50GB) for the ROI slice.
+      # Recorded per storage-management.md §5.1.
+      storage: 60Gi

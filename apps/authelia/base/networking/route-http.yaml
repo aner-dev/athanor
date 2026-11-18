@@ -1,0 +1,33 @@
+# The portal. Every protected route redirects the browser here
+# (?rd=<original url>), and the post-login redirect lands back on the route the
+# user asked for. Deliberately carries NO ExternalAuth filter: the login page
+# cannot be behind the login.
+#
+# The hostname needs no other wiring: Blocky resolves `*.athanor.local` to the
+# internal gateway VIP (infrastructure/controllers/extended/networking/blocky/
+# base/config.yaml:89) and `athanor-internal-wildcard-tls` already carries the
+# `*.athanor.local` SAN, so DNS and TLS are inherited, not added.
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: authelia
+  namespace: authelia
+spec:
+  parentRefs:
+    - name: internal-gateway
+      namespace: kube-system
+      sectionName: websecure
+  hostnames:
+    - "auth.athanor.local"
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      backendRefs:
+        # Chart fullname rule: release `authelia` + chart `authelia` serves
+        # as Service `authelia-authelia` (never bare `authelia`). The bare
+        # name resolved to BackendNotFound and the portal answered envoy
+        # 500 with a healthy pod behind it (post-#421 proof 2026-11-12).
+        - name: authelia-authelia
+          port: 9091

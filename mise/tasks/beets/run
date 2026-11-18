@@ -1,0 +1,119 @@
+#!/usr/bin/env bash
+#MISE description="Run the suspended beets toolbox once (Job from the CronJob; manual, never scheduled)"
+#MISE alias="beets:run"
+#USAGE flag "--scope <path>" help="Import only this directory under /data/media (the seed-safe subset)"
+#
+# SEED-SAFETY PRECONDITION — read before running, and check it per release:
+# retagging a file REWRITES the inode qBittorrent is hashing to verify and
+# serve its torrent. Tag a file that is still seeding and the swarm fails
+# re-verification: the seed dies and the torrent is burnt. Run this ONLY after
+# the torrent finished seeding, or on files that are no longer seeding (manual
+# imports, Bandcamp/slskd acquisitions, dead torrents). Never while a torrent
+# for that album is active in qBittorrent. A scheduler cannot know per-torrent
+# seed state, which is why the CronJob is `suspend: true` on a 31-February
+# schedule and this task — a human act — is the only trigger.
+#
+# What it does: clones the suspended CronJob into a fresh one-off Job (no
+# schedule, no ownership change, the declared spec is the only source). The pod
+# keeps stdin+tty so the album-level Accept prompt is answerable:
+#
+#   mise run beets:run                       # whole library (beets skips imported)
+#   mise run beets:run --scope /data/media/music/<Artist>/<Album>
+#   kubectl -n media attach -it job/<name>   # answer the prompts
+#   kubectl -n media logs -f job/<name>      # read the outcome
+#
+# Unattached, the prompt reads EOF and beets skips instead of guessing — the
+# fail-closed behaviour, not a silent retag.
+#
+# Never renames or copies: import.move/copy/link are `no` in the config and -C
+# is on the command line. Lidarr is the only renamer under the library root.
+#
+# Tooling: kubectl and yq are pinned in mise.toml; this script uses both from
+# the mise environment (the task carries mise's PATH), never a system install.
+#
+# Normative source: odd/tasks/lidarr-deployment.md S4/S10/S12,
+# apps/media/beets/base/README.md.
+
+set -euo pipefail
+
+namespace="media"
+cronjob="beets"
+scope=""
+
+usage() {
+  echo "Usage: mise run beets:run [--scope <path>]" >&2
+  echo "  No flags = import the whole library (\$BEETS_IMPORT_PATH default)." >&2
+  echo "  --scope <abs path under /data> = import only that dir (seed-safe subset)." >&2
+  echo "  Precondition: the torrents under that path are NOT seeding (see header)." >&2
+}
+
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --scope)
+      if [ $# -lt 2 ] || [ -z "$2" ]; then
+        echo "beets:run: --scope needs a path" >&2
+        usage
+        exit 2
+      fi
+      scope="$2"
+      shift 2
+      ;;
+    -h | --help)
+      usage
+      exit 0
+      ;;
+    *)
+      echo "beets:run: unknown argument '$1'" >&2
+      usage
+      exit 2
+      ;;
+  esac
+done
+
+# Guard the scope so a typo cannot point beets at /data/torrents (still-seeding
+# files) or at a path outside the claim: the manual import lane only ever means
+# something under the library root / state root.
+if [ -n "${scope}" ]; then
+  case "${scope}" in
+    /data/media/*) ;;
+    *)
+      echo "beets:run: --scope must be an absolute path under /data/media/ (got '${scope}')" >&2
+      exit 2
+      ;;
+  esac
+fi
+
+# Unique, sortable job name: the Job spec is immutable, so every run is a new
+# object. -u so the name never depends on the operator's local timezone.
+job="beets-manual-$(date -u +%Y%m%d%H%M%S)"
+
+# Clone the declared spec (kubectl renders the CronJob's jobTemplate) and keep
+# it client-side until the create succeeds. --dry-run=client means a bad CronJob
+# fails here, before anything reaches the API server.
+rendered="$(mktemp)"
+trap 'rm -f "${rendered}"' EXIT
+
+kubectl -n "${namespace}" create job --from="cronjob/${cronjob}" "${job}" \
+  --dry-run=client -o yaml >"${rendered}"
+
+if [ -n "${scope}" ]; then
+  # Per-run scope override, applied to the rendered copy only: the CronJob in
+  # Git stays the single declared shape. yq walks to the BEETS_IMPORT_PATH env
+  # entry and -e makes a missing entry a hard error (if the knob were renamed,
+  # silently importing the whole library is exactly the wrong default).
+  BEETS_SCOPE="${scope}" yq -e \
+    '(.spec.template.spec.containers[] | select(.name == "beets")
+      | .env[] | select(.name == "BEETS_IMPORT_PATH") | .value) = strenv(BEETS_SCOPE)' \
+    "${rendered}" >"${rendered}.scoped"
+  mv "${rendered}.scoped" "${rendered}"
+fi
+
+kubectl -n "${namespace}" create -f "${rendered}"
+
+cat <<EOF
+beets:run — job/${job} created in namespace ${namespace}.
+  scope: ${scope:-/data/media/music (whole library; already-imported items are skipped)}
+  attach to answer the import prompts: kubectl -n ${namespace} attach -it job/${job}
+  read the outcome:                    kubectl -n ${namespace} logs -f job/${job}
+Reminder: this never moved or copied a file — tags only; Lidarr is the only renamer.
+EOF

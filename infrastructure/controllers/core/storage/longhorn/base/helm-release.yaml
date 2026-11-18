@@ -81,6 +81,21 @@ spec:
       defaultReplicaCount: '{"v1":"1","v2":"1"}'
       replicaSoftAntiAffinity: "true"
       deletingConfirmationFlag: true
+      # Disk accounting (set 2026-11-13 after the media volume went faulted
+      # with 273 GiB free). Longhorn refuses to place a replica when
+      # `storageAvailable − storageReserved` falls under this percentage of the
+      # disk's MAXIMUM — a rule that ignores sparseness and only tightens as
+      # `storageScheduled` grows. At 25 % on an 810 GiB disk shared with the
+      # operator's home LV, no volume could be created at all.
+      #
+      # CAVEAT, load-bearing: these two settings only SEED a disk. The value
+      # that actually gates scheduling is `spec.disks[].storageReserved` on the
+      # Node object, resolved once when the disk was added and frozen since —
+      # on this cluster it still read 243 GiB after the setting was lowered
+      # here. A rebuild picks these values up; an existing node must have its
+      # disk patched (or re-added). Doctrine: docs/til/2026-11-13-longhorn-insufficient-storage-is-a-frozen-reservation.md
+      storageMinimalAvailablePercentage: "10"
+      storageReservedPercentageForDefaultDisk: "5"
 
     # --- TOP-LEVEL BACKUPSTORE CONFIGURATION ---
     defaultBackupStore:

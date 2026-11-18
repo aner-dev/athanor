@@ -1,0 +1,149 @@
+# S2/S4: INTERNAL ONLY. The parentRef names internal-gateway; there is no
+# external-gateway parent anywhere in this file, and none may be added without
+# a new authorization — slskd is a family service, and it is not connected to
+# the Soulseek network in this slice at all (T1 egress decision).
+#
+# WEBSOCKET NOTE: slskd's UI is a SPA fed by a SignalR hub (`/hub`) over a
+# long-lived WebSocket (`Upgrade` + `Connection: Upgrade` on the same listener).
+# Gateway API leaves the route timeouts at 0 (no timeout) unless they are set —
+# do NOT add a `timeouts:` block here, or the UI dies on reconnect with the
+# socket closed mid-session (same trap as qui's SSE stream and navidrome's
+# playback).
+#
+# T5 (ADR-119 §4): edge-candado, split by lane. The browser surface (`/`,
+# which includes the `/hub` WebSocket handshake and `/swagger`) is behind the
+# ExternalAuth filter; the two cookie-less machine lanes stay open because they
+# authenticate with something that is not a browser session:
+#   - /api/v0  — `X-API-Key` (soularr, and anything else driving the API)
+#   - /metrics — Prometheus exposition, scraped by the VictoriaMetrics plane
+# Both carry no Authelia session and no HTML `Accept`, so an ext_auth filter
+# would answer them 401/302 and break the lane, not protect it.
+#
+# HEADER STRIP (T8, odd/tasks/sso-debt.md S1/S2): the open lanes remove the
+# identity headers (`Remote-User`, `Remote-Groups`, `Remote-Email`,
+# `Remote-Name`) from the request before it reaches the pod. slskd reads none of
+# them — it has no trusted-header login at all (upstream #1927, #339/#374) — so
+# this closes nothing that is open *today*. It is taken deliberately anyway,
+# for two reasons: (a) the same `Remote-*` set is allow-listed on the gated `/`
+# filter, so the moment slskd gains proxy/header auth (the #339/#374 feature)
+# the open lanes would silently become an impersonation path, and the strip is
+# what makes that future enablement safe by construction; (b) a forged identity
+# header has no business reaching the backend or its logs at all.
+#
+# `RequestHeaderModifier` is a Core Gateway API filter
+# (`schemas/gateway.networking.k8s.io/httproute_v1.json:399-456`, `remove` at
+# `:437`), and a header-modifier filter was already exercised live on this
+# cluster in the headscale lane
+# (`docs/til/2026-10-29-tailscale-android-silent-death-cilium-edge.md` §3): there
+# the rewrite lost to Envoy's pre-route upgrade matching, which is a
+# filter-ordering symptom and evidence the gateway accepted and applied the
+# filter rather than rejecting it. An unsupported filter would take the
+# whole route to `Accepted: False` / `UnsupportedValue`, so the Accepted
+# condition is an obligation of the pre-merge k3d lane:
+#   kubectl get httproute -n media slskd -o jsonpath='{.status.parents[*].conditions}'
+# Break-glass = delete the two `RequestHeaderModifier` blocks below; no client
+# on either lane sends those headers, so their removal is a no-op for soularr
+# (`X-API-Key`) and VMAgent (scrape).
+#
+# WHAT THIS DOES **NOT** CHANGE: slskd keeps its own Web UI login (username +
+# password from the OpenBao contract). The edge filter is layered IN FRONT of
+# it — a browser proves itself to Authelia, then still signs in to slskd. That
+# double prompt is deliberate: slskd ships no OIDC client and no trusted-header
+# login (upstream #1927, #339/#374), so there is no way to let the Authelia
+# identity *supersede* the app login. `SLSKD_NO_AUTH=true` is the upstream
+# switch that would drop slskd's login; it is deliberately NOT set here, and
+# setting it is a decision that must be declared with this route in the same
+# change (it would make Authelia the only credential for a surface that also
+# serves `/api/v0`). See base/README.md §"Identity plane".
+#
+# The listener on 5031 (HTTPS, self-signed, upstream default and not
+# env-disableable) is deliberately NOT published: the Service exposes 5030
+# only and the CNP allows 5030 only. TLS terminates at the gateway.
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: slskd
+  namespace: media
+spec:
+  parentRefs:
+    - name: internal-gateway
+      namespace: kube-system
+      sectionName: websecure
+  hostnames:
+    - "slskd.athanor.local" # *.athanor.local is a blocky wildcard → internal-gateway
+  rules:
+    # --- machine lanes: open for auth, but identity headers stripped ------------
+    # Precedence is by specificity (exact beats prefix, longer prefix beats `/`),
+    # not by rule order, so these open lanes cannot be swallowed by the gated
+    # `/` rule below — same shape as vmui's /api/v1/query lane.
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /api/v0
+      filters:
+        - type: RequestHeaderModifier
+          requestHeaderModifier:
+            remove:
+              - "Remote-User"
+              - "Remote-Groups"
+              - "Remote-Email"
+              - "Remote-Name"
+      backendRefs:
+        - name: slskd # Service generated by app-template (service.main)
+          port: 5030
+    - matches:
+        - path:
+            type: Exact
+            value: /metrics
+      filters:
+        - type: RequestHeaderModifier
+          requestHeaderModifier:
+            remove:
+              - "Remote-User"
+              - "Remote-Groups"
+              - "Remote-Email"
+              - "Remote-Name"
+      backendRefs:
+        - name: slskd
+          port: 5030
+    # --- browser surface: gated --------------------------------------------------
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      # T5 (ADR-119 §4): edge ExternalAuth — the WebUI is browser-only (SPA +
+      # SignalR hub on /hub), so Authelia is the authority in front of slskd's
+      # own login. Unreachable Authelia ⇒ 403 (no failOpen in the CRD).
+      # Break-glass = revert this block.
+      # The `/` prefix covers the `/hub` WebSocket handshake: the filter decides
+      # authorization once, with the browser cookie, and the upgrade itself is
+      # unaffected — so the no-timeouts note above still governs liveness.
+      # Cross-namespace backendRef ⇒ apps/authelia/base/networking/
+      # reference-grant.yaml names the `media` namespace (same entry as
+      # prowlarr/qui/radarr).
+      filters:
+        - type: ExternalAuth
+          externalAuth:
+            protocol: HTTP
+            backendRef:
+              name: authelia-authelia
+              namespace: authelia
+              port: 9091
+            http:
+              path: /api/authz/ext-authz/
+              allowedHeaders:
+                # `accept` must be visible: without Accept: text/html Authelia
+                # answers 401, never the 302 login redirect (post-#425 proof).
+                - "accept"
+                - "Cookie"
+                - "X-Forwarded-Proto"
+                - "X-Forwarded-Host"
+                - "X-Forwarded-For"
+              allowedResponseHeaders:
+                - "Remote-User"
+                - "Remote-Groups"
+                - "Remote-Name"
+                - "Remote-Email"
+      backendRefs:
+        - name: slskd
+          port: 5030

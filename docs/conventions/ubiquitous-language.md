@@ -82,6 +82,20 @@ Each entry uses: **Term / Status / Definition / Avoid / Relations / Flagged ambi
 - **Relations:** follows `validation`; lanes: disposable-k3d, post-reconcile smoke, `continuous` watchers (report-only witnesses for the 2026-11-04 family: `kfree_skb` datapath watch + gateway-legs probes per postmortem §§4–5/7 — pod vantage cannot see L7, hence PR #302 reverted the in-cluster probe); neighbour F1 `hubble-ui` policy-denied (postmortem §9: policy finding, not datapath); Tetragon stays outside the cadence until a §9 trigger fires.
 - **Flagged ambiguity:** green smoke never implies the next render is valid; watchers poll, they never gate.
 
+### conformance — proposed (2026-11-14)
+
+- **Definition:** Platform-agnostic baseline testing of the `k8s-envelope` a workload carries — chart vehicle renders, probes fire, CNP admits the declared peers and nothing else, PVC binds, backup lands, ESO payload resolves — proving the envelope behaves identically whether the workload is Navidrome, Jellyfin, Linkding or Lidarr, because it never asserts anything the application does. Upstream sense is kept deliberately: CNCF's Certified Kubernetes Conformance Program (SIG-Architecture conformance tests, `kubernetes/community`; <https://www.cncf.io/training/certification/software-conformance/>) names a fixed, versioned, implementation-independent suite, and the NIST CSRC Glossary (<https://csrc.nist.gov/glossary>, term *conformance*) frames conformance as fulfilment of a specified requirement. Homelab addition is the scope (the envelope), not the concept.
+- **Avoid:** `baseline testing` or `baseline contract` alone (name the global the suite holds constant); `generic tests`, `infra tests`, `platform tests`; `smoke` for this class; and `conformance` for workload-specific acceptance — that is `workload-conformance`.
+- **Relations:** its checklist is derived from the `workload-decision-review` verdict table, so every workload is judged by one fixed list; tests the `k8s-envelope` and nothing beyond it; runs after `validation`, inside `testing` (the disposable lane); opposite of `workload-conformance`, with zero shared assertions.
+- **Flagged ambiguity:** upstream `Kubernetes conformance` is the CNCF-certifiable suite of a Kubernetes *distribution*, not our envelope — in prose qualify as `k8s-envelope conformance` and never imply our suite is the CNCF one. Bare `conformance` is also never the workload verdict: scope decides (envelope vs application) — the envelope is this term, the application is `workload-conformance`.
+
+### workload-conformance — proposed (2026-11-14)
+
+- **Definition:** The workload-specific half of the testing contract: an acceptance plan **generated at runtime** for exactly one workload — fetch the engine's own docs and that engine's testing best practices, then write the plan for that app — never vendored per workload. Built from `conformance`; its verdict uses ISTQB's *acceptance testing*, testing conducted to determine whether a system satisfies acceptance criteria and to enable the user to decide whether to accept it (<https://glossary.istqb.org>, term *acceptance testing*), so ISTQB `acceptance` is the synonym of the **verdict**, not of the suite. Boundary example: Lidarr (indexer search against `torrent-plane`, music import path, *arr API key, hardlink import onto `media-library`) and Authelia (`/api/authz/ext-authz` 200/401 over a `protected-route`, OIDC round-trip, `access_control` policy) share one `conformance` suite and need completely different workload-conformance plans.
+- **Avoid:** `per-workload skill`, `vendored test suite`, `app tests` (ambiguous), `smoke` for this class, and `acceptance` naming the whole activity (it names the verdict it produces).
+- **Relations:** totally decoupled from `conformance` — no assertion may appear in both; the plan lives in `odd/<feat>/testing-plan.md` (T0 skeleton + post-exec full) per `odd/tasks/testing-harness.md` S5; consumes `fetch-stack` for engine docs; its verdict is the `<workload>`-specific half of the pre-PR testing phase that `conformance` alone cannot give, and it never re-proves the envelope; a lane handler such as the net-probe/netshoot skill may execute one step, but it is never the plan.
+- **Flagged ambiguity:** `smoke` never names a behavioral suite of this class — it stays the shallow liveness/storage probe (`tests/storage/longhorn-smoke-test.yaml`), and the `post-reconcile smoke` wording in the `testing` entry covers L6 signals and backup freshness, not acceptance. `testing plan` alone is ambiguous between this generated per-workload plan and the fixed `conformance` checklist; qualify which branch is meant.
+
 ### fetch-stack — proposed (2026-11-05)
 
 - **Definition:** the ordered L0→L4 internet-fetch chain (cache, direct primary-source fetch, local crawl4ai, private metasearch, paid APIs last) with fallback and quota-guard rules; the system the `fetch-strategy` skill operates.
@@ -119,16 +133,16 @@ Each entry uses: **Term / Status / Definition / Avoid / Relations / Flagged ambi
 
 ### media-stack — proposed (2026-11-10)
 
-- **Definition:** The full *arr family (torrent-plane + Prowlarr + Radarr/Sonarr/Lidarr + consumers Jellyfin/Navidrome) on one `/data` volume, Tailnet-only UIs, ESO secrets.
+- **Definition:** The full *arr family (torrent-plane + Prowlarr + Radarr/Sonarr/Lidarr + consumers Jellyfin/Navidrome/Komga) on one `/data` volume, Tailnet-only UIs, ESO secrets.
 - **Avoid:** "arr-stack" for a single app; "media-server" for the whole family.
 - **Relations:** contains `torrent-plane`; libraries live in `media-library`.
 - **Flagged ambiguity:** none.
 
 ### media-library — proposed (2026-11-10)
 
-- **Definition:** `/data/media/{movies,tv,music}` on `longhorn-media-retain` (Retain + snapshots); managers RW, consumers RO; never split per type or per namespace.
+- **Definition:** `/data/media/{movies,tv,music,comics,manga}` on `longhorn-media-retain` (Retain + snapshots); managers RW, consumers RO; never split per type or per namespace. `comics/` + `manga/` are active (DECIDED 2026-11-16, SSOT `docs/guides/arr-stack-topology.md`); `anime/books/audiobooks` are reserved names, unscheduled.
 - **Avoid:** one PVC per media type; cross-namespace PVC sharing.
-- **Relations:** stored by `media-stack` managers; read by Jellyfin/Navidrome.
+- **Relations:** stored by `media-stack` managers; read by Jellyfin/Navidrome/Komga.
 - **Flagged ambiguity:** none.
 
 ### torrent-provider — proposed (2026-11-10)
@@ -179,6 +193,71 @@ Each entry uses: **Term / Status / Definition / Avoid / Relations / Flagged ambi
 - **Avoid:** `ratio economy`, `ratio` alone (ratio is one component), and `cost` unqualified (money is a separate axis).
 - **Relations:** gate G3 of provider admission; interacts with the shared `/data` PVC budget and with the `torrent-plane` kill-switch means no-membership-without-VPN.
 - **Flagged ambiguity:** "obligation" alone is overloaded with contract obligations; always qualify as `seed-obligation`.
+
+### identity-plane — proposed (2026-11-11)
+
+- **Definition:** The single deployment that answers the authentication question for the internal plane — `/api/authz/ext-authz` for edge enforcement plus the OIDC provider for apps that speak it — governed by one `access_control` policy in git. Today it is Authelia (`apps/authelia/`, ADR-119).
+- **Avoid:** `SSO stack`, `auth proxy` (that is one mechanism, not the plane), `IdP` alone (describes only the OIDC half), and naming a product when the architectural role is meant.
+- **Relations:** fronted by the `portal` host `auth.athanor.local`; enforces `protected-route`s; consumes `secret-payload` material via ESO; the exclusion list in ADR-119 §7 is part of its definition, not an exception to it.
+- **Flagged ambiguity:** "SSO" alone is overloaded — it names the user-visible outcome (one login), not the component. Say `identity-plane` for the component.
+
+### protected-route — proposed (2026-11-11)
+
+- **Definition:** A route rule that carries an `ExternalAuth` filter (GEP-1494), so a browser request reaches the backend only after the identity plane answers `200`. Scoped **per route and per rule**, not per gateway and not per host.
+- **Avoid:** `secured route`, `auth route`, `locked UI` — they hide which scope is meant.
+- **Relations:** requires a `ReferenceGrant` line in `apps/authelia/base/networking/reference-grant.yaml` and a CNP lane admitting `fromEntities: [ingress, world, host]`; never applies to a host on the never-protect list (`docs/conventions/ui-authentication.md`).
+- **Flagged ambiguity:** a host can serve a `protected-route` and an unprotected route at once (Forgejo UI vs its git API), so "protected host" is meaningless — always name the route rule.
+
+### break-glass-revert — proposed (2026-11-11)
+
+- **Definition:** The recovery operation for a `protected-route`: a git-committed removal of one route's `ExternalAuth` filter, reconciled by Flux, which restores that app's native login. Route-scoped by construction — there is no gateway-scoped equivalent, and adding one is a different decision with its own ADR.
+- **Avoid:** `bypass`, `disable SSO` (unqualified), `fail-open` — the last one also names a behaviour the Gateway API does not define.
+- **Relations:** the first recovery step in `docs/guides/sso-break-glass.md`; paired with per-app credentials staying configured (spec S2) so the reverted route is usable immediately.
+- **Flagged ambiguity:** "break-glass" alone covers several mechanisms here (portal access, OpenBao root token, port-forward). Qualify the one meant.
+
+### library-manager — confirmed
+
+- **Definition:** the `*arr` app that owns one library's *decisions* — Radarr (films), Sonarr (series), Lidarr (music). It monitors wanted items, scores releases against a quality profile, hands the chosen release to a download client, then imports and renames the result. Indexing (Prowlarr), downloading (qBittorrent + gluetun) and playback (Jellyfin/Navidrome) are other planes.
+- **Avoid:** "media server" (that is the consumer), "downloader", "indexer".
+- **Relations:** `prowlarr` → `library-manager` → `download-client` → `consumer`. A `library-manager` is blind without metadata egress: a failed lookup is an egress question before it is a configuration question.
+
+### quality-profile — confirmed
+
+- **Definition:** the named policy a library manager applies to decide acceptability: the enabled quality ladder in order, the `cutoff`, `minFormatScore`, `cutoffFormatScore`, upgrade flags and language. Shipped as data (`apps/media/radarr/profiles/hd-bluray-web.spec.json`) and applied by `mise run radarr:profiles`, never clicked in.
+- **Avoid:** "quality preset", "profile settings".
+- **Relations:** a `quality-profile` carries one score per `custom-format`.
+
+### custom-format — confirmed
+
+- **Definition:** a named predicate over release attributes (title regex, resolution, codec, HDR, edition, group) carrying a score. Without the score it means nothing; the scores together are the algebra.
+- **Avoid:** the bare initialism in prose; "filter", "rule".
+- **Relations:** many `custom-format`s → one `quality-profile`. Negative scores (e.g. `BR-DISK`, `LQ`, `x265 (HD)` at −10000) are the blocklist half.
+
+### cutoff — confirmed
+
+- **Definition:** the quality at which upgrades stop for a profile.
+- **Avoid:** "max quality", "target quality".
+- **Flagged ambiguity:** `cutoff` (a quality) and `cutoffFormatScore` (a number) are different thresholds; always say which one is meant.
+
+### root-folder — confirmed
+
+- **Definition:** a directory a library manager is allowed to import into. It is **not discovered**: the directory existing on the claim is not enough, the manager must be told. Our apply script reconciles it from the spec.
+- **Avoid:** "library path", "media folder".
+- **Relations:** a `root-folder` lives inside the single `/data` mount so imports stay hardlinks (a `subPath` mount breaks that with `EXDEV`).
+
+### homepage — proposed (2026-11-17)
+
+- **Definition:** the single internal startpage panel (`gethomepage/homepage`, namespace `dashboard`, host `homepage.athanor.local` behind the `identity-plane`); the only dashboard `src/` workloads link into.
+- **Avoid:** "dashboard" unqualified (Grafana also serves dashboards); `phosphor-icons/homepage` (an icon-family marketing site, not a panel).
+- **Relations:** entries live in `apps/dashboard/homepage/base/config/services.yaml` / `bookmarks.yaml`; enforced by `protected-route`; `src/AGENTS.md` defines when an entry is owed vs declared absence.
+- **Flagged ambiguity:** the Homepage `resources:` widget reports the panel container, never host hardware — host graphs belong in Grafana.
+
+### dashboard-entry — proposed (2026-11-17)
+
+- **Definition:** one Homepage card or bookmark pointing at a `src/` workload (`url:` + reachability), or a declared absence with reason in the operator README when the app has no HTTP UI.
+- **Avoid:** inventing a Homepage service widget for an app that exposes no matching API; demanding an entry as a ship gate.
+- **Relations:** child of `homepage`; alternative to silence is declared absence, never an empty card.
+- **Flagged ambiguity:** none.
 
 ## Rejected terms
 

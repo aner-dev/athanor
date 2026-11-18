@@ -25,6 +25,31 @@ spec:
         - path:
             type: PathPrefix
             value: /
+      # SSO pilot T1 (ADR-119 §4): edge ExternalAuth. Unreachable Authelia
+      # ⇒ 403 (no failOpen in the CRD). Break-glass = revert this block.
+      filters:
+        - type: ExternalAuth
+          externalAuth:
+            protocol: HTTP
+            backendRef:
+              name: authelia-authelia
+              namespace: authelia
+              port: 9091
+            http:
+              path: /api/authz/ext-authz/
+              allowedHeaders:
+                # `accept` must be visible: without Accept: text/html Authelia
+                # answers 401, never the 302 login redirect (post-#425 proof).
+                - "accept"
+                - "Cookie"
+                - "X-Forwarded-Proto"
+                - "X-Forwarded-Host"
+                - "X-Forwarded-For"
+              allowedResponseHeaders:
+                - "Remote-User"
+                - "Remote-Groups"
+                - "Remote-Name"
+                - "Remote-Email"
       backendRefs:
         - name: hubble-ui
           port: 80

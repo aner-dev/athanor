@@ -148,7 +148,7 @@ Checklist:
 - [ ] **Scrape lane.** `/metrics` exposed + `VMServiceScrape`
   (`athanor.io/scrape-target: service`) in `<app>/base/observability/`, or
   absence declared in the README. Selector matches the Service labels; port
-  matched by NAME ([scrape-contract](../conventions/scrape-contract.md:§1),
+  matched by NAME ([scrape-contract](../conventions/scrape-contract.md), §1);
   `apps/forgejo/base/observability/scrape-service.yaml:4-20` as mold).
 - [ ] **Pod lane (exporters/agents only).** `VMPodScrape` iff the target is a
   pod without a fronting Service — Collector precedent:
@@ -156,7 +156,7 @@ Checklist:
 - [ ] **Probe lane.** `athanor.io/probe: blackbox` on the Service +
   `VMProbe` entry iff the workload needs blackbox HTTP checks — VL precedent
   `apps/observability/victorialogs/base/observability/probe.yaml`, scrape
-  precedent `.../scrape-service.yaml` in the same directory.
+  precedent `apps/observability/victorialogs/base/observability/scrape-service.yaml` in the same directory.
 - [ ] **CNP lanes incl. kubelet.** Workload CNP admits scrape/probe ingress
   from the observability plane (precedent
   `apps/observability/victorialogs/base/networking/cnp.yaml`); kubelet

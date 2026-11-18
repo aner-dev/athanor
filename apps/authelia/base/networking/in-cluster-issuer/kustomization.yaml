@@ -1,0 +1,25 @@
+# The in-cluster TLS endpoint that serves the OIDC issuer name
+# (`https://auth.athanor.local`) without crossing the Gateway VIP.
+#
+# Why it exists: a pod-originated flow to a Gateway L7 listener never
+# completes on this datapath (odd/tasks/pod-gateway-vip.md), and an OIDC issuer
+# must match the `iss` claim byte for byte, so the name cannot be swapped for a
+# ClusterIP. Convention: docs/conventions/in-cluster-client-endpoints.md.
+# Decision: odd/tasks/forgejo-oidc-in-cluster-endpoint.md §T2.
+#
+# namespace: authelia is pinned by ../../kustomization.yaml (base/) — never
+# re-pinned here.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  # Issuance request only — the key never enters git (S6). Same ClusterIssuer
+  # as the ntfy per-namespace copy.
+  - certificate.yaml
+  # nginx config: TLS listener + the two headers Authelia needs for the issuer.
+  - configmap.yaml
+  # One non-root nginx pod terminating TLS, proxying to authelia-authelia:9091.
+  - deployment.yaml
+  # ClusterIP with an explicit IP: the Forgejo pod's hostAliases needs a literal.
+  - service.yaml
+  - cnp.yaml

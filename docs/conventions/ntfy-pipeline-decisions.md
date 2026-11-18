@@ -7,7 +7,9 @@ Lo rotativo (precios, pins, cuotas) no vive acá — solo decisiones y contratos
 ## D1 (2026-11-09): completitud T3 del shadow router → pipeline del cluster con dashboard
 
 Contexto: el shadow router necesita 50/50 pares decisión↔acción para su gate
-promote-vs-drop (`odd/tasks/jev-shadow-router.md` T3, progreso 9/50). Se quiere
+promote-vs-drop (odd/tasks/jev-shadow-router.md T3, en la rama `feat/jev` —
+nunca mergeado a `forgejo/main`, así que ningún path de este árbol lo resuelve;
+progreso 9/50). Se quiere
 un ping ntfy ("abrí sesión en feat/jev, la data está completa") más visibilidad
 del progreso. ODD: `odd/tasks/jev-shadow-complete-watch.md`.
 
@@ -25,7 +27,7 @@ Decisión: **pipeline del cluster con dashboard**, no cron directo a ntfy.
   es breaking). Métricas nuevas: `jev_shadow_pairs_total` (gauge),
   `jev_shadow_last_push_timestamp_seconds` (gauge, liveness, espejo de
   `llm_usage_last_sync_timestamp_seconds`).
-- Regla: copiar `infrastructure/.../observability/rules/llm-usage-rules.yaml`
+- Regla: copiar `infrastructure/controllers/extended/observability/victoriametrics/base/observability/rules/llm-usage-rules.yaml`
   (grupo `observability`, intervalo 30s); registrar en el `kustomization.yaml`
   de rules con label `athanor.io/rule: "true"`. El topic **no** va en annotations:
   lo decide el routing del alerts-manager por `alertgroup` (default `ntfy-system`;
@@ -50,7 +52,7 @@ keys extra ignoradas (`note`), valor `hard` en campo de modelo actuante =
 no-comparable. Sin timestamp en la línea de decisión: dedupe por orden de archivo.
 
 Abierto (para T3 del shadow, no para este ODD): si los nulls/orphans cuentan
-para el gate adversarial — lo decide `jev-shadow-router.md` T3.
+para el gate adversarial — lo decide jev-shadow-router.md T3 (rama `feat/jev`, fuera de `forgejo/main`).
 
 ## Formato de futuras entradas
 

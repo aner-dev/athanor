@@ -11,7 +11,7 @@ resources:
   - security
   # The payload contract (shape only) travels to the cluster as a ConfigMap so
   # the in-cluster audit reads the same file the repository audit reads.
-  - ../../../../../../secrets
+  - ../../../../../../contracts
 
 # --- Global Label Inheritance ---
 labels:

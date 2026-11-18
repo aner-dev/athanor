@@ -1,0 +1,8 @@
+# Homepage bookmarks — links directos (sin status).
+- Homelab:
+    - Flux:
+        - icon: flux.png
+          href: https://flux.athanor.local
+    - Authelia:
+        - icon: authelia.png
+          href: https://auth.athanor.local

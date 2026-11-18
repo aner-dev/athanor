@@ -227,10 +227,14 @@ plane, never to the in-cluster sink.
 | `athanor-critical` | in-cluster | vmalertmanager (severity=critical) | `vma-producer` |
 | `athanor-system` | in-cluster | vmalertmanager (infra/security/networking/storage) | `vma-producer` |
 | `athanor-services` | in-cluster | vmalertmanager (apps) | `vma-producer` |
+| `athanor-commands` | in-cluster (+tailnet serve pending, T5) | phone (ntfy app) | `phone-cmd` |
 | ntfy.sh watcher topic | external | workstation cron watchers | runtime config (`aner`) |
 
-Subscriber: `phone` (`ro` on the four self-hosted topics). Admin `aner` is
-CLI-only.
+Subscriber: `phone` (`ro` on the four alert topics) + `zeroclaw-sub` (`ro`
+on `athanor-commands`, host-side). `agent-reader` is the attended agent lane:
+`ro` on the four alert topics, token in the host-plane record
+`secret/data/host/agent/ntfy-reader`, never shared with `phone` (recipe:
+`docs/guides/agent-ntfy-reader.md`). Admin `aner` is CLI-only.
 
 Routing table source of truth: `docs/guides/observability-stack.md` (not
 redesigned here). Receiver definitions: `alerts-manager-ntfy.yaml:29-56`.

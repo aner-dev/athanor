@@ -183,7 +183,7 @@ the incident window; no manifest, scrape, or rule was changed. Symptom:
 7. **Collection gap — found here, closed the same day.** At the time of the
    incident `infrastructure/controllers/core/networking/cilium/base/observability/scrapes/`
    covered agent, operator, hubble and hubble-relay only: there was **no**
-   scrape for `cilium-envoy`, while `alerts-rules/cilium-rules.yaml` already
+   scrape for `cilium-envoy`, while `infrastructure/controllers/core/networking/cilium/base/observability/alerts-rules/cilium-rules.yaml` already
    referenced `envoy_*` series (`envoy_http_downstream_rq_xx`, L83–L85). Rules
    on uncollected series cannot fire, which is why this window was found by an
    agent tripping over it instead of by an alert.

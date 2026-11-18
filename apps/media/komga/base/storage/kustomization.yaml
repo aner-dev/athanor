@@ -1,0 +1,13 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+# NOT referenced from base/kustomization.yaml on purpose: these RecurringJobs
+# live in `longhorn-system`, and base/ carries the `media` namespace pin.
+# TWO overlays wire this directory and neither may nest the other (duplicate
+# RecurringJob IDs): the live family entry apps/media/production/kustomization.yaml
+# (`- ../komga/base/storage`) and this app's own instance overlay
+# apps/media/komga/production/kustomization.yaml (`- ../base/storage`). Never
+# add `- ../komga/production` next to the first one — it already includes this
+# file. Same shape as apps/media/navidrome/base/storage (pin-escape rule).
+resources:
+  - recurring-jobs.yaml

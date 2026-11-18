@@ -1,0 +1,11 @@
+- search:
+    provider: duckduckgo
+    target: _blank
+- datetime:
+    text_size: large
+    format:
+      dateStyle: short
+      timeStyle: short
+      hourCycle: h23
+# resources (cpu/mem/disco) requiere socket-proxy Docker — fuera de Fase 1.
+# Vuelve con su lane; hoy mostraría API Error permanente (S2).

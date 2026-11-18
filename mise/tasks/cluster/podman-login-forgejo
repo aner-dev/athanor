@@ -12,8 +12,20 @@
 # root token (`mise run bao:auth`), and a second entry is the defect this
 # migration removed.
 #
-# Requires: BAO_ADDR (repo default http://127.0.0.1:8200), BAO_TOKEN
-# (eval "$(mise run bao:auth)") and the OpenBao port-forward up.
+# Requires: BAO_TOKEN, and a reachable OpenBao. The first move is the
+# declarative route — `export BAO_ADDR=https://bao.athanor.local` (LAN host
+# .241 behind Blocky .242, valid internal TLS, no port-forward needed). The
+# repo default `http://127.0.0.1:8200` only works while a manual forward is up,
+# so treat `kubectl port-forward -n openbao svc/openbao-openbao 8200:8200` as
+# break-glass for when the route itself is down. The token itself:
+# `eval "$(mise run bao:auth)"` for the root token, or `mise run
+# cluster:bao-session` once per 6h to cache the read-only child this task reads
+# with (no pop-up per command).
+#
+# Default is the declarative route (`mise.toml [env]`, ADR-118): no export or
+# forward needed. Break-glass (route down): forward up + call the underlying
+# script directly with BAO_ADDR=http://127.0.0.1:8200 (`mise run` always
+# applies [env] over exports, so only direct scripts honor the override).
 #
 # Environment:
 #   PODMAN_REGISTRY_TOKEN_PATH      OpenBao record (default secret/data/host/agent/gt)
@@ -44,12 +56,29 @@ registry="${PODMAN_REGISTRY_HOST:-${DEFAULT_REGISTRY}}"
 command -v bao >/dev/null 2>&1 || die 127 "bao (OpenBao CLI) not found in PATH"
 command -v jq >/dev/null 2>&1 || die 127 "jq not found in PATH"
 command -v podman >/dev/null 2>&1 || die 127 "podman not found in PATH"
+
+# Session cache first (docs/conventions/host-credential-standard.md §4/§6): a
+# 6h read-only child minted by `mise run cluster:bao-session` covers this read,
+# so a day of podman logins costs one pop-up. scripts/bao-session.sh owns that
+# file (mode 0600, path, reuse floor); this task never re-reads it itself, never
+# mints and never opens KeePassXC.
+if [[ -z "${BAO_TOKEN:-}" ]]; then
+  session_script="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../../.." && pwd)/scripts/bao-session.sh"
+  if [[ -x "${session_script}" ]]; then
+    session_token="$(bash "${session_script}" token 2>/dev/null || true)"
+    if [[ -n "${session_token}" ]]; then
+      export BAO_TOKEN="${session_token}"
+    fi
+    unset session_token
+  fi
+fi
+
 [[ -n "${BAO_TOKEN:-}" ]] \
-  || die 2 "BAO_TOKEN is unset — the OpenBao root token is the one authorized pop-up: run 'eval \"\$(mise run bao:auth)\"' in this shell, then retry"
+  || die 2 "BAO_TOKEN is unset and no live session cache exists — one authorized pop-up: run 'mise run cluster:bao-session' (mints the 6h read-only child and caches it 0600) or 'eval \"\$(mise run bao:auth)\"' for a root token in this shell, then retry"
 
 echo "==> Reading the Forgejo registry PAT from OpenBao (${path}, property ${property})..."
 if ! raw="$(bao read -format=json "${path}" 2>/dev/null)"; then
-  die 2 "cannot read ${path} — check BAO_ADDR (${BAO_ADDR:-unset}) and BAO_TOKEN, and that the OpenBao port-forward is up. Seed ${path} property '${property}' (docs/conventions/host-credential-standard.md §6); never fall back to a keyring entry"
+  die 2 "cannot read ${path} — check BAO_ADDR (${BAO_ADDR:-unset}) and BAO_TOKEN. Connectivity first move is the declarative route (BAO_ADDR=https://bao.athanor.local, no port-forward needed); the manual forward is break-glass only. Seed ${path} property '${property}' (docs/conventions/host-credential-standard.md §6); never fall back to a keyring entry"
 fi
 if ! pat="$(printf '%s' "${raw}" | jq -er --arg p "${property}" '.data.data[$p] // empty' 2>/dev/null)"; then
   die 2 "property '${property}' not found in OpenBao (${path})"

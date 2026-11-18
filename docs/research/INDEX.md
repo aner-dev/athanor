@@ -6,6 +6,22 @@ each section; incident chains stay together in timeline order with the verdict
 on one line. Engram mirror topic is noted where one exists (recovery path:
 `mem_context` → `mem_search` by topic → `mem_get_observation`).
 
+## Standing references
+
+| Doc | About |
+| --- | ----- |
+| [cilium-issues-index](cilium-issues-index.md) | Every Cilium issue touched: live FQDN state, open upstream with local verdicts, ruled-out one-liners, decoders |
+
+## Incident chain: Longhorn silent backup gap (2026-10-28 → 2026-11-18)
+
+Read in timeline order. Verdict: per-app labels never enrolled (PVC label does not propagate) + `default` group with no jobs = scheduled silence; fix in 5 layers (ADR-131 lifecycle classes, 4 class jobs, 18 live labels, ordered shutdown, per-volume observability), proven by a disposable chaos loop with zero leftovers. First 03:10 firing post-merge pending.
+
+| Date | Doc | One line |
+| ---- | --- | -------- |
+| 2026-11-18 | [postmortem-2026-11-18-longhorn-plane](postmortem-2026-11-18-longhorn-plane.md) | **Start here**: timeline, ruled-out hypotheses, 5-layer fix, open threads |
+| 2026-11-18 | [TIL firing-not-label](../til/2026-11-18-longhorn-firing-not-label.md) | One-idea version: the label does not protect, the firing does; job before label |
+| 2026-11-18 | [TIL retain-no-autogc](../til/2026-11-18-longhorn-retain-no-autogc.md) | One-idea version: Retain never GCs; manual teardown order + `--wait=false` |
+
 ## Incident chain: gateway Envoy→pod stall (2026-11-02 → 2026-11-04)
 
 Read in timeline order. Verdict: BPF host routing drops the TPROXY reply;
@@ -24,10 +40,36 @@ Live trackers (ephemeral, retire with the worktrees): `odd/tasks/gateway-envoy-r
 Upstream: `cilium/cilium#49784` (ours, open), `#35559`/`#30510`/`#32592`
 (same-signature precedents).
 
+## Incident chain: pod→proxy L7 hand-off (2026-11-13 → 2026-11-15)
+
+| Doc | About |
+| --- | ------ |
+| `postmortem-2026-11-16-forgejo-oidc-rollout.md` | Tres caídas completas del forge (#430, #442, 2026-11-15) por poner el fetch OIDC en un init con `strategy: Recreate`; por qué la VIP, el HTTP in-cluster y el ClusterIP solo fallaron cada uno en distinto punto; el endpoint TLS in-cluster con ClusterIP pinneada; los cuatro chequeos previos y la receta de revert
+| `postmortem-2026-11-15-datapath-handoff.md` | Dos caídas de DNS cluster-wide y una del ingress causadas por enganchar proxies cuyo hand-off pod→L7 está roto; los tres valores de Cilium que no eran el fix; el lazo DNS→Flux→artefacto viejo; espacio de soluciones S1-S5 |
+| `cilium-issues-index.md` | Sección `Pending (NOT FILED)` actualizada: mecanismo medido (`transparent=null` + TPROXY contando), contrapruebas y los cuatro valores retirados |
+| `cilium-gateway-l7-upstream-issue.draft.md` | Draft parkeado (Cilium no procesa issues de IA); update 2026-11-15 con el mecanismo y la nota de alcance DNS |
+
+## Incident chain: Komga double volume-entry stall (2026-11-17)
+
+| Doc | About |
+| --- | ----- |
+| [postmortem-2026-11-17-komga-pod-stall](postmortem-2026-11-17-komga-pod-stall.md) | **Start here**: pod 1h en `ContainerCreating` sin IP; k3s.log nombra `failed to process volumes=[comics]`; throwaways A/B/C prueban shape→fix; rev 2 race + `suspend/resume`. Fix PR #602. Engram topic: `komga-pod-stall-2026-11-17` |
+| [TIL komga-double-volume-entry](../til/2026-11-17-komga-double-volume-entry.md) | One-idea version: dos entries del mismo PVC cuelgan el kubelet; una entry + N mounts arranca |
+
 ## Other research
 
 | Doc | About |
 | --- | ----- |
+| [youtube-egress-privacy](youtube-egress-privacy.md) | 2026-11-18 · Egress para ytdl-sub: directo residencial por default, proxy gluetun opt-in, Tor descartado; con trigger de revisión |
+| [document-management-alternatives](document-management-alternatives.md) | 2026-11-17 · DMS paperless-like para LIFESPAN: paperless-ngx diferida por cociente, carpeta + toolkit-CLI elegida (ADR-128), piloto liviano de fase-2 con gates G0–G4 |
+| [factura-e-study-strategy](factura-e-study-strategy.md) | 2026-11-17 · Orden de estudio Factura E (CUIT → PV E → MiPyME → prueba) y filtro de tutorial: ningún video ni link profundo se afirma sin verificar |
+| [post-job-operations](post-job-operations.md) | 2026-11-17 · Checklist del día que se firma la oferta: alta de monotributo, punto de venta E y primer vault; roles en git, valores fuera |
+| [homelab-dashboard](homelab-dashboard.md) | Homepage Fase 1, arr-dashboard DEFER con trigger; SparkBox descartado (appliance, no chart) |
+| [matrix-selfhost-audit](matrix-selfhost-audit.md) | Matrix selfhost pre-deploy audit: k8s vs host, Synapse vs Dendrite vs Conduit-family — verdict Synapse monolith + CNPG, docs-only |
+| [postmortem-2026-11-14-contingent-dns-grant](postmortem-2026-11-14-contingent-dns-grant.md) | DNS granted by identity only worked while the node translated the ClusterIP pre-policy; address lanes shipped (`c5df5f20`), no outage |
+| [soulseek-ui](soulseek-ui.md) | ¿Nicotine+ es la mejor UI de Soulseek? Verdict: Nicotine+ desktop, slskd server/web |
+| [bitmagnet](bitmagnet.md) | Bitmagnet as Prowlarr indexer — verdict DEFER, with trigger |
+| [floci-vs-opencloud](floci-vs-opencloud.md) | floci vs OpenCloud for a selfhosted cloud in the homelab |
 | [alchemy-topology](alchemy-topology.md) | — |
 | [data-eng-narrative](data-eng-narrative.md) | — |
 | [linkedin-alternatives-roi-geo](linkedin-alternatives-roi-geo.md) | — |
@@ -38,4 +80,6 @@ Upstream: `cilium/cilium#49784` (ours, open), `#35559`/`#30510`/`#32592`
 | [portfolio-gap-t1-5](portfolio-gap-t1-5.md) | — |
 | [professional-infra-curated-context](professional-infra-curated-context.md) | — |
 | [pulumi-agent-notes](pulumi-agent-notes.md) | — |
+| [sso-engines-dev-prod-2026-11](sso-engines-dev-prod-2026-11.md) | Kanidm vs Authelia vs Authentik vs Keycloak: DeepSeek claim check + dev/prod usage; verdict keep feat/sso-authelia |
+| [oidc-implementation-analysis-authelia](oidc-implementation-analysis-authelia.md) | OIDC deferral + Jellyfin/Roku edge exclusion: single-user household decisions (D1–D4) |
 | [zola-evaluation](zola-evaluation.md) | — |

@@ -60,6 +60,16 @@ Upstream: `cilium/cilium#49784` (ours, open), `#35559`/`#30510`/`#32592`
 
 | Doc | About |
 | --- | ----- |
+| [ps5-emulation-landscape](ps5-emulation-landscape.md) | PS5 emu curado: KytyPS5 vs AnyPS5 (relinker) vs SharpEmu, como leer trackers, rpcs5.com rechazada (checksum vacio) |
+| [gpu-post-operations](gpu-post-operations.md) | Runbook diferido: baseline pre-GPU, criterios de aceptacion por plataforma, migracion (carve-out, hardware-limits, contencion) |
+| [emulator-bios-and-media-prep](emulator-bios-and-media-prep.md) | BIOS por emulador (quien la pide, como verificar por CLI), CHD/RVZ/CSO con comandos exactos, multi-disco .m3u |
+| [emulator-shader-pipeline-cache](emulator-shader-pipeline-cache.md) | Stutter de shaders: PSO inmutable, palancas Mesa/DXVK/emuladores, checklist de 7 pasos, mitos |
+| [videogames-pc-integration](videogames-pc-integration.md) | PC games full: 5 planos, fuentes L2 (4 propuestas R7), L5 corpus abierto + lane rechazada, storage corregido por intent |
+| [windows-compat-raven-rust](windows-compat-raven-rust.md) | Raven (R, C++, pre-alpha sin release) y Rust sin reemplazo de Wine: veredicto curiosidad |
+| [joystick-sensors-hall-tmr](joystick-sensors-hall-tmr.md) | Potenciometro vs Hall vs TMR: fisica, timeline, tabla gamepadla, mitos, recomendacion de compra |
+| [linux-gaming-wine](linux-gaming-wine.md) | Wine/Proton y stack Linux para PC games: por caso, limite DAT/RomM, gaps por medir |
+| [videogames-ecosystem-reference](videogames-ecosystem-reference.md) | Ecosystem reference: 2 semilla + 12 indie + 7 creadores + 6 rechazo; §5 tabla 3 mandos lista para ficha |
+| [videogames-controllers](videogames-controllers.md) | Mandos arr-stack 2026-11-18: A1 Ultimate 2C ROI, A2 Ultimate 2 TMR + DualSense optima, B originales por titulo; extiende lane §6 |
 | [youtube-egress-privacy](youtube-egress-privacy.md) | 2026-11-18 · Egress para ytdl-sub: directo residencial por default, proxy gluetun opt-in, Tor descartado; con trigger de revisión |
 | [document-management-alternatives](document-management-alternatives.md) | 2026-11-17 · DMS paperless-like para LIFESPAN: paperless-ngx diferida por cociente, carpeta + toolkit-CLI elegida (ADR-128), piloto liviano de fase-2 con gates G0–G4 |
 | [factura-e-study-strategy](factura-e-study-strategy.md) | 2026-11-17 · Orden de estudio Factura E (CUIT → PV E → MiPyME → prueba) y filtro de tutorial: ningún video ni link profundo se afirma sin verificar |

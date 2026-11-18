@@ -53,6 +53,29 @@ Dos correcciones al sentido común:
 
 La respuesta útil es la otra: **RDR2 es jugable en este host, por la versión de PC, a 720p bajo.** Y como efecto secundario, de los cuatro títulos de PS4 que el pedido nombra, **tres tienen versión nativa de PC**. PS4 queda reducido a un caso (Bloodborne), no a una plataforma.
 
+### PS5 — el estado real (2026-11-18)
+
+**No existe emulador de PS5 que corra un AAA comercial.** Existen proyectos reales, en alpha, que arrancan un puñado de títulos y algunos indie a 60 fps — y ninguno sirve de plan de biblioteca.
+
+- Proyectos serios: **KytyPS5**, **AnyPS5**, **SharpEmu** (GPL-2.0), más Prosperity/PS5PCEM. Todos "experimentales, ninguno corre juegos de PS5 en general" (latence.app, 2026-11-05).
+- **SharpEmu**: ~40 informes "Playable", casi todos 2D/indie (Hades, Hades II, Dead Cells, Silksong, Blasphemous 2), medidos mayormente en **Ryzen 7 5800X3D + RTX 4070 Super**. Ars Technica 2026-10-01 reporta 10 juegos probados, seis "fully playable at 60 fps" (Tetris Forever, Astro Bot, Demon's Souls).
+- **God of War Ragnarök, TLOU Part I/II y Spider-Man 2 no bootean.** Gran Turismo 7 da ~22 fps a 4K en una **RTX 5090** con un fork dedicado.
+- **AnyPS5** lleva **10.126 de 37.932 funciones de sistema (27 %)** al 2026-11-05. Llegó al 100 % de las 1.166 instrucciones de shader RDNA1/2 y aun así: *"playing all PS5 games natively on PC is still far off"* (Tom's Hardware, 2026-10-10).
+- **shadPS4 es PS4-only** por su propio README; RPCSX (PS4+PS5) "run test samples and play in-game with a handful of titles".
+
+**Jailbreak ≠ emulación — el error que hay que desarmar.** El jailbreak es real pero acotado: Kstuff Lite 1.11 cubre firmware **1.00–13.60** (2026-09-20) y el soporte **FPKG nativo público llega hasta 11.60** (2026-11-15). Un FPKG se instala **en la consola jaqueada** con el Package Installer; no es un formato que un emulador de PC ejecute. Los emuladores exigen **dump desencriptado propio**, y "for most players, none of this is usable today". Sony publicó firmware 26.07-14.23.00 el 2026-11-17.
+
+**El obstáculo no es la CPU** (el CPU de PS5 es Zen 2 x86-64, corre nativo) ni la GPU del host: falta traducir el command stream **AGC/PM4** y recompilar **shaders RDNA2 a SPIR-V/Vulkan**, más el 73 % de la superficie de sistema que no está implementada. En Vega (GCN5) habría que emular además rasgos RDNA2 por software. **Veredicto para este host: cero, y no por el hardware.** Panorama de proyectos, trackers y fuentes citables: `docs/research/ps5-emulation-landscape.md`.
+
+### Bloodborne en Vega — las mediciones que sí existen
+
+shadPS4 **sí arranca** en Vega 7: CPU cumple x86-64-v3 (Zen 3), Vega obtiene **Vulkan 1.3/1.4 vía Mesa RADV**, y el VRAM no es límite por ser UMA — el límite es ancho de banda (~51 GB/s).
+
+- 5600G + Vega 7, 16 GB, shadPS4 0.5.1 WIP con todo el stack de parches: **50–60 fps** en zonas iniciales y Cleric Beast — **resolución no declarada** (r/BloodbornePC, 2025-07-06).
+- 5600GT + Vega 7, 16 GB **single-channel**: **360p @ 30 fps** (r/shadps4, 2026-10-04).
+- La brecha se explica por **single vs dual channel**: con dual-channel (~51 GB/s) este host cae más cerca del caso bueno.
+- Compatibilidad: el repo oficial `shadps4-compatibility` es SSOT; los snapshots de terceros discrepan (**28 % playable** en playableyet vs 109 títulos en otro tracker) y **cada "playable" se midió en GPU dedicada**, mayoría RTX 30/40.
+
 ## 4. Streaming: cambia el destino, no el techo
 
 Sunshine/Moonlight en este host es viable y gratis, pero hay que saber qué entrega. Cezanne trae **VCN 2.x**: H.264 y **HEVC Main 8-bit** de encode. **No hay AV1 y no hay HEVC Main10**, así que **no hay HDR**, y no hay AV1 para comprar latencia. Verificar antes de construir nada:

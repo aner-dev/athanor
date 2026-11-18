@@ -53,3 +53,16 @@ Host de hoy: Ryzen 5 5600GT con **iGPU Vega 7, sin dGPU**. La iGPU tiene el **93
 - Intent y compuerta de ROI: `docs/guides/arr-stack-intent.md`
 - Planos P0–P4: `docs/conventions/metadata-enrichment.md`
 - Familia: skills `arr-music`, `arr-movies-series`, `torrent-plane`, `storage`
+
+## Referencias canónicas
+
+Antes de ejecutar cualquier paso de este lane, leer la reference que corresponda (no re-investigar de cero):
+
+- **Motores por plataforma y casos duros** (PS3/PS4/PS5, licencias): `docs/research/videogames-lane.md`
+- **Techo del hardware actual** (Vega 7, qué corre y qué no): `docs/research/games-hardware-viability.md`
+- **BIOS y preparación de medios** (quién pide BIOS, verificación por CLI, CHD/RVZ/CSO, `.m3u` multi-disco): `docs/research/emulator-bios-and-media-prep.md`
+- **Stutter de shaders y tuning** (diagnóstico en 7 pasos): `docs/research/emulator-shader-pipeline-cache.md` + skill `.agents/skills/emulator-perf-tuning/SKILL.md`
+- **Juegos de PC** (Proton/umu/Heroic/Bottles, límite DAT/RomM): `docs/research/linux-gaming-wine.md`
+- **Input y mandos** (compatibilidad SDL2/XInput, Hall vs TMR): `docs/research/videogames-controllers.md`, `docs/research/joystick-sensors-hall-tmr.md`
+- **Fuentes de datos con compuerta R7**: `docs/research/videogames-sources-index.md`
+- **Runbook de GPU futura** (diferido, con trigger): `docs/research/gpu-post-operations.md`

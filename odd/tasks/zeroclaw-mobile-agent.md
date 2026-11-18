@@ -45,7 +45,7 @@ L17: 2026-11-12 peer handoff (separate analysis session; verified by that sessio
   3. "Termux F-Droid-only + Termux-X11 nightly; Adreno=Turnip else software; Android 13+/MIUI kills child processes — fix in Developer Options; COMPLIANCE.md declares debt, not fully compliant".
   4. "Proposed decision from that session: mobile ZeroClaw = Termux+Proot+tmux+Tailscale/SSH headless base, no full XFCE unless monitor use; brain always-on in homelab, phone = edge executor; ZERO homelab secrets on the phone (no OpenBao root, no SOPS keys, no Teller)."
   5. "Canonical non-duplicates: odd/tasks/waydroid.md (banking BASIC-only, NOGO evasion, web+scrcpy bridge) and the obtainium-harness skill (Obtainium=FOSS releases, Aurora=Play-only, ADB=fallback)."
-L11: 2026-11-12 peer handoff #2 (second analysis session, this one **measured on the device**; whitelist-only — no serials/MACs/IPs in the handoff and none invented here; quotes faithful, S10 and both docs stay proposals):
+L18: 2026-11-12 peer handoff #2 (second analysis session, this one **measured on the device**; whitelist-only — no serials/MACs/IPs in the handoff and none invented here; quotes faithful, S10 and both docs stay proposals):
   1. "Device: WDY-LX3/HONOR, Android 14, arm64-v8a, mt6765 (MediaTek → no Adreno → DroidDesk renders via Zink/software, XFCE/LXQt recommended; chroot viable via Magisk)."
   2. "Host: udev rule 51-honor.rules (339b, MODE 0666) applied; USB enumerated once then dropped (physical/mode issue) — sealed-USB path postponed, wireless values already in the reference."
   3. "Pendings for the plan: DP Alt Mode test, scrcpy-over-USB, DroidDesk/Termux edge + brain in homelab. Banking stays in odd/tasks/waydroid.md (NOGO evasion) — reference, do not duplicate."

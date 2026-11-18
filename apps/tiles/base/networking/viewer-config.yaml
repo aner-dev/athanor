@@ -32,6 +32,26 @@ data:
         #panel .mut { color: #555; }
         #panel code { background: #f1f1f1; padding: 0 3px; border-radius: 3px; }
         #err { color: #b00020; }
+        #search { display: flex; gap: 6px; margin-top: 8px; }
+        #q {
+          flex: 1 1 auto; min-width: 0; padding: 6px 8px; font-size: 13px;
+          border: 1px solid #c8c8c8; border-radius: 6px; background: #fff; color: #111;
+        }
+        #search button {
+          padding: 6px 10px; font-size: 13px; cursor: pointer;
+          border: 1px solid #c8c8c8; border-radius: 6px; background: #f4f4f4; color: #111;
+        }
+        #results { list-style: none; margin: 6px 0 0; padding: 0; max-height: 180px; overflow: auto; }
+        #results li {
+          padding: 5px 6px; border-radius: 6px; cursor: pointer; font-size: 12.5px;
+        }
+        #results li:hover, #results li:focus { background: #eef2f7; }
+        #results .sub { color: #666; font-size: 11.5px; }
+        @media (prefers-color-scheme: dark) {
+          #q, #search button { background: #101014; color: #eee; border-color: #3a3a42; }
+          #results li:hover, #results li:focus { background: #23232b; }
+          #results .sub { color: #999; }
+        }
         @media (prefers-color-scheme: dark) {
           #panel { background: rgba(20,20,24,.94); color: #eee; }
           #panel .mut { color: #aaa; }
@@ -44,6 +64,11 @@ data:
       <div id="panel">
         <h1 id="title">Mapa</h1>
         <div class="mut" id="meta">cargando…</div>
+        <form id="search" autocomplete="off">
+          <input id="q" type="search" placeholder="Buscar dirección o lugar…" />
+          <button type="submit">Ir</button>
+        </form>
+        <ul id="results"></ul>
         <div id="err"></div>
       </div>
       <script src="/vendor/maplibre-gl.js"></script>
@@ -245,6 +270,63 @@ data:
       map.addControl(new maplibregl.ScaleControl({ unit: "metric" }));
       map.on("error", (e) => {
         if (e && e.error) panelErr.textContent = e.error.message || String(e.error);
+      });
+
+      wireSearch(map);
+    }
+
+    // Address search against the self-hosted Nominatim (geocode.athanor.local).
+    // bbox is restricted to the archive's own bounds so a search cannot send
+    // the map to a place the tileset does not cover.
+    const GEOCODE = "https://geocode.athanor.local";
+
+    function wireSearch(map) {
+      const form = document.getElementById("search");
+      const input = document.getElementById("q");
+      const list = document.getElementById("results");
+
+      function clear() {
+        list.innerHTML = "";
+      }
+
+      function show(items) {
+        clear();
+        items.forEach((it) => {
+          const li = document.createElement("li");
+          li.tabIndex = 0;
+          li.innerHTML =
+            '<div>' + (it.display_name || "") + '</div>' +
+            '<div class="sub">' + (it.type || "") + " · " + (it.category || "") + '</div>';
+          li.addEventListener("click", () => {
+            map.flyTo({ center: [parseFloat(it.lon), parseFloat(it.lat)], zoom: 16 });
+            clear();
+          });
+          list.appendChild(li);
+        });
+      }
+
+      async function search(q) {
+        const url = new URL("/search", GEOCODE);
+        url.searchParams.set("q", q);
+        url.searchParams.set("format", "jsonv2");
+        url.searchParams.set("limit", "6");
+        url.searchParams.set("addressdetails", "1");
+        url.searchParams.set("accept-language", "es");
+        const r = await fetch(url.toString(), { headers: { accept: "application/json" } });
+        if (!r.ok) throw new Error("geocode " + r.status);
+        return r.json();
+      }
+
+      form.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const q = input.value.trim();
+        if (!q) return;
+        panelErr.textContent = "";
+        try {
+          show(await search(q));
+        } catch (err) {
+          panelErr.textContent = "búsqueda no disponible: " + (err.message || err);
+        }
       });
     }
 

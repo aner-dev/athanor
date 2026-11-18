@@ -9,7 +9,7 @@ Reference operativa: cómo verificar BIOS/firmware y cómo preparar imágenes de
 | Emulador | ¿BIOS? | Dónde la busca | Verificación oficial |
 |---|---|---|---|
 | **PCSX2** (PS2) | Sí, obligatorio | `bios/` del config dir: `~/.config/PCSX2/bios`, Flatpak `~/.var/app/net.pcsx2.PCSX2/config/PCSX2/bios` | **No hay tabla de hashes.** Escanea todo archivo de 4–8 MiB, lee `romdir`/`ROMVER` y loguea `BIOS Found: <zona> vX.YY(fecha) <serial>` |
-| **DuckStation** (PS1) | Sí | `~/.local/share/duckstation/bios` | **Sí: MD5 contra tabla embebida** (`src/core/bios.cpp`, `s_image_info_by_hash[]`, 100+ entradas). Hash desconocido → warning `Unknown BIOS hash` |
+| **DuckStation** (PS1) | No estricto (HLE fallback) | **varía por build**: en `duckstation-qt-bin` (AUR) es `~/.config/duckstation/bios`; en builds XDG clásicos `~/.local/share/duckstation/bios`. Verificar con `ls` antes de copiar el archivo | **Sí: MD5 contra tabla embebida** (`src/core/bios.cpp`, `s_image_info_by_hash[]`, 100+ entradas). Hash desconocido → warning `Unknown BIOS hash` |
 | **Dolphin** (GC/Wii) | **No** | — | Arranca sin nada. `IPL.bin` es opcional (animación de arranque, menú GC) |
 | **PPSSPP** | **No** | — | "PPSSPP simulates the BIOS and the entire internal operating system". Firmware opcional para fuentes/XMB |
 | **melonDS** (NDS) | Sí | `bios9.bin` (4 KB), `bios7.bin` (16 KB), `firmware.bin` (128/256/512 KB) | Verifica por **tamaño exacto**; sin hash documentado |
@@ -21,8 +21,9 @@ La verdad incómoda: **no existe un comando único "verificá el BIOS"**. Hay tr
 
 **Método 1 — hash contra lista conocida (el más fuerte, no disponible en PCSX2):**
 ```bash
-ls -l ~/.local/share/duckstation/bios
-md5sum ~/.local/share/duckstation/bios/*.bin
+# ruta VERIFICADA en este host (AUR duckstation-qt-bin):
+ls -l ~/.config/duckstation/bios
+md5sum ~/.config/duckstation/bios/*.bin
 # comparar contra src/core/bios.cpp del repo de DuckStation
 sha256sum ~/.config/mednafen/firmware/sega_101.bin   # contra la doc de Mednafen
 ```

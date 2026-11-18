@@ -63,21 +63,48 @@ dolphin-tool --help >/dev/null && echo "dolphin-tool OK"  # -> requiere dolphin-
 - DuckStation instalado (standalone; su licencia prohíbe empaquetarlo como core de RetroArch).
 - `chdman` (paquete `mame-tools`) y, para GameCube/Wii, `dolphin-tool`.
 - Los discos propios ya volcados a `bin/cue` o `iso` (este runbook **no** cubre adquisición).
-- BIOS de PS1 en `~/.local/share/duckstation/bios`.
+- BIOS de PS1 en el directorio que use tu build (ver §"De dónde sale el BIOS"): en este host, `~/.config/duckstation/bios`.
 
 ## Paso 1 — Verificar BIOS (antes de tocar nada)
 
 DuckStation es el único emulador de la familia con tabla MD5 embebida, así que acá sí hay verificación fuerte:
 
 ```bash
-ls -l ~/.local/share/duckstation/bios/*.bin
-md5sum ~/.local/share/duckstation/bios/*.bin
+ls -l ~/.config/duckstation/bios/*.bin    # ruta VERIFICADA en este build (AUR duckstation-qt-bin)
+md5sum ~/.config/duckstation/bios/*.bin
 ```
 
 Comparar el MD5 contra la tabla de `src/core/bios.cpp` del repo de DuckStation. Un hash desconocido produce el warning `Unknown BIOS hash` en el log del emulador.
 Biomas de 512 KiB = PS1; 4 MiB = PS2. Cualquier otro tamaño no es BIOS.
 
 **Nunca** commitear archivos de BIOS al repo.
+
+## De dónde sale el BIOS (y por qué no es un paquete)
+
+**No se instala con pacman/yay y no se descarga.** El BIOS es el firmware del hardware original: código de Sony extraído de la consola. Ningún repositorio lo distribuye legalmente. Esto no es una limitación del stack — es el único punto donde la emulación toca el ROM propietario del equipo original.
+
+| Emulador | ¿BIOS obligatorio? | Sin BIOS |
+|---|---|---|
+| **DuckStation** (PS1) | no estricto | arranca en modo **HLE** propio: muchos juegos andan, la compatibilidad baja y no está soportado |
+| **PCSX2** (PS2) | **sí, obligatorio** | no bootea nada |
+| **Dolphin** (GC/Wii) | **no** | funciona completo sin BIOS |
+| **PPSSPP** (PSP) | **no** | simula todo el sistema |
+
+**Fuente legítima: volcar el firmware de tu propia consola.** Tener una PS2 da el **BIOS de PS2** (no el de PS1 — son firmwares distintos). El volcado se hace con herramientas de la scene sobre la consola propia (`uLaunchELF`/FreeMcBoot o equivalente).
+
+**Ruta sin BIOS:** para el dry-run de PS1 alcanza con el modo HLE de DuckStation y una imagen obtenida legalmente. Lo que no se puede es correr **PCSX2** sin BIOS.
+
+**Verificación por efecto, no por tamaño:** el log del emulador debe decir la zona y versión reales (`BIOS Found: <zona> vX.YY <serial>` en PCSX2; `Unknown BIOS hash` en DuckStation es señal de fallo).
+
+## Paso 1.5 — Convertir con el script (en vez de a mano)
+
+`scripts/ps1-ingest.sh` hace los pasos 2 y 3 de una, con verificación obligatoria:
+
+```bash
+scripts/ps1-ingest.sh "Final Fantasy VII (Disc 1).cue" --out ~/roms/psx
+scripts/ps1-ingest.sh "Disc 1.cue" "Disc 2.cue" "Disc 3.cue" --out ~/roms/psx   # escribe el .m3u
+```
+Si `chdman verify` falla, **descarta el `.chd` y sale con código 5**: nunca deja una biblioteca a medio convertir.
 
 ## Paso 2 — Convertir y verificar
 

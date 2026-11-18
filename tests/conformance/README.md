@@ -104,12 +104,19 @@ It governs the **behavioural** half only.
   not change the exit code. A signal is never a pass.
 
 A row may be a signal only when its red is debt another slice owns — never to
-quiet this branch's own defect. **P6 is the only signal today**: it measures 0
-fresh backups across the volumes enrolled in a job group, which is prior debt
-recorded in `tests/conformance/p6-backup-baseline.txt` together with its
-promotion condition. Wiring it as a gate would turn every PR in the repo red for
-a defect none of them introduced (`AGENTS.md`: a gate red at cut time blocks
-every PR).
+quiet this branch's own defect. **Three rows are signals today**, each with a
+written promotion condition:
+
+| Probe | Why a signal | Promoted when |
+|---|---|---|
+| P6 `backup` | measures 0 fresh backups over the volumes enrolled in a job group — prior debt, captured in `tests/conformance/p6-backup-baseline.txt` | the volumes are enrolled and one backup cycle completes |
+| P5 `storage` | its happy path has **never run**: no k3d lane could be created where this landed, so the write/read-back/teardown steps are unproven code | a lane run shows all six steps green |
+| P7 `secrets` | the ephemeral lane ships **no apps** (`mise/tasks/k3d/validate`: Flux is installed but never bootstrapped), so the ESO CRD is absent and the probe exits 3 at its precondition; two `ExternalSecret`s are also intentionally un-synced until human adoption | the lane bootstraps Flux and the apps, and the two un-synced secrets are adopted |
+
+**A probe whose happy path has never run is not a gate.** Wiring one as a gate
+would turn every PR in the repo red for a defect none of them introduced
+(`AGENTS.md`: a gate red at cut time blocks every PR). A signal is the honest
+state between "declared" and "proven".
 
 A green static half is not the conformance verdict. The behavioural half is the
 verdict, and a SKIP is a gap, never a pass.

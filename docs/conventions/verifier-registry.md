@@ -66,11 +66,13 @@ rules travelled with them:
   probe that was never allowed to start.
 - **`gate` vs `signal`.** A gate that fails fails the run; a signal that fails is
   recorded, named in the verdict and does not block. A row may be a signal only
-  when its red is debt another slice owns. `P6` is the only signal today: it
-  measures 0 fresh backups over the volumes enrolled in a group, which is prior
-  debt captured in `tests/conformance/p6-backup-baseline.txt`, not this
-  branch's defect. Wiring it as a gate would turn every PR red for a defect none
-  of them introduced.
+  when its red is debt another slice owns, or when its happy path has never run.
+  Today `P6`, `P5` and `P7` are signals: P6 measures 0 fresh backups over the
+  volumes enrolled in a group (prior debt in
+  `tests/conformance/p6-backup-baseline.txt`), P5's six steps have never
+  completed because no lane could be created, and P7 cannot reach its own
+  precondition in a lane that ships no apps. Each promotion condition is written
+  beside the probe.
 
 Until the branch lands on `main`, Flux reconciles `main` only, so the
 behavioural column is unanswerable for branch content. The strongest
@@ -89,7 +91,7 @@ the steps are not reorderable:
 | # | Step | Vehicle | Declared lane | What a verdict there means |
 |---|------|---------|---------------|----------------------------|
 | 1 | **Worktree** | `mise run testing:contract` and `mise run testing:workload` in the feature worktree | `CONFORMANCE_CLUSTER=none` (default) | The static halves run and their failures are real defects, and the plan half can reach `FILLED` here — it has no cluster dimension. The envelope half reports `INCOMPLETE` (exit 2), the expected offline outcome and **not** a pass: the phase has started, not finished. |
-| 2 | **k3d** | the disposable lane: `mise run k3d:up`, then `CONFORMANCE_CLUSTER=k3d mise run testing:contract`, then `mise run k3d:down` | `k3d` | The behavioural halves of the probes that declare `k3d` may run. This is the **only** place a pre-merge `PASS` is reachable. A `FAIL` here blocks the push. |
+| 2 | **k3d** | the disposable lane: `mise run k3d:up`, then `CONFORMANCE_CLUSTER=k3d mise run testing:contract`, then `mise run k3d:down` | `k3d` | The behavioural halves of the probes that declare `k3d` may run. A `FAIL` here blocks the push. **Not** a guaranteed `PASS`: the ephemeral cluster ships no apps (`mise/tasks/k3d/validate`: Flux is installed but never bootstrapped), so a probe whose precondition is an in-cluster CRD exits 3 there — which is why `P7` is a `signal` and not a gate until the lane bootstraps. |
 | 3 | **Push** | `git push forgejo <branch>` | — | The branch is published; nothing about testing is proven by the push itself. |
 | 4 | **CI validation** | `.forgejo/workflows/pr-gate.yaml` (L1/L2/L3, contract and inventory gates) | none — offline by charter | Manifests render and validate. It never proves behaviour, and it never gains a cluster, a kubeconfig, or a `flux diff` to do so. |
 | 5 | **Merge** | `gt` PR against `forgejo`, human-merged after a fresh-session review | — | PR merge is a human decision; the pre-PR verdict from step 2 is its testing evidence, not CI's green. |

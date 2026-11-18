@@ -40,12 +40,15 @@ spec:
               # advplyr/audiobookshelf 2.38.0 — highest stable tag read from
               # Docker Hub at authoring time (2026-11-18), never `:latest`
               # (2.37.2 previous; v3/edge tags are a different release line).
-              # Digest below is the multi-arch INDEX manifest; the runtime
-              # resolves the platform layer (amd64 node). Re-read at bump:
+              # Digest is the ARCH digest (amd64 — single-node cluster), NOT
+              # the manifest-list index: containerd on this node hangs in
+              # ContainerCreating resolving the index (measured L6
+              # 2026-11-18, no pull events, no CiliumEndpoint). Re-read both
+              # at bump:
               #   curl 'https://hub.docker.com/v2/repositories/advplyr/audiobookshelf/tags?page_size=5'
               repository: advplyr/audiobookshelf
               tag: 2.38.0
-              digest: sha256:60064c23f32fd9099fd39e82c5132c51701d1221135bbca04cd099b589e1edc3
+              digest: sha256:9bea16b9d1808a117b8a0420182d63961a1792ca4bf07c75114e42106a17a495
             # No env in v1 on purpose: ABS boots with zero required config
             # (init user via UI). PUID/PGID intentionally NOT set — the pod
             # securityContext below is the identity contract; if the image

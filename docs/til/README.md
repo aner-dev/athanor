@@ -12,6 +12,7 @@ One file per surprise. Small, dated, searchable. If it grows into a decision, it
 
 ## Index
 
+- 2026-11-18-longhorn-retain-no-autogc.md
 - 2026-11-18-longhorn-firing-not-label.md
 - 2026-11-16-admission-webhook-escapes-offline-checks.md
 - 2026-11-16-deleted-account-leaves-an-orphan-cookie.md

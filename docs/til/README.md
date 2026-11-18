@@ -12,6 +12,7 @@ One file per surprise. Small, dated, searchable. If it grows into a decision, it
 
 ## Index
 
+- 2026-11-17-komga-double-volume-entry.md
 - 2026-11-16-admission-webhook-escapes-offline-checks.md
 - 2026-11-16-deleted-account-leaves-an-orphan-cookie.md
 - 2026-01-27-cnpg-ghost-pvc-expansion.md

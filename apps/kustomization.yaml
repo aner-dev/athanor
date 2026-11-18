@@ -39,6 +39,8 @@ resources:
   - ./headscale/production/
   - ./headplane/production/ # T4 headscale-access: tailnet console, internal route only
   # - ./linkding/production/
+  - ./radicale/production/ # feat/decloud-geo-cal: internal CalDAV/CardDAV
+  - ./tiles/production/ # feat/decloud-geo-cal: static PMTiles country extract
   - ./observability/ntfy/production/
   - ./ddns-updater/production/ # T1(d): portfolio A-record drift updater (CronJob, no ingress)
   - ./renovate/production/ # feat/renovate-adoption: adopted (T7 config + ceremony complete, R-H6 verify-by-effect pending post-merge)

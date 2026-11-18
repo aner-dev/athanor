@@ -50,5 +50,21 @@ data:
         font/woff2 woff2;
         image/png png;
         image/svg+xml svg;
+        # nginx's stock mime.types has NO pbf entry; without this line the glyph
+        # ranges ship as octet-stream (works, but hides real 404s behind a
+        # plausible content type). Reference servers send x-protobuf.
+        application/x-protobuf pbf;
+      }
+
+      # Glyph ranges are immutable, small and fetched in bursts: cache them hard
+      # in the browser and compress on the wire (SDF PBFs gzip well).
+      location /fonts/ {
+        add_header Cache-Control "public, max-age=31536000, immutable" always;
+        add_header 'Access-Control-Allow-Origin' '*' always;
+        gzip on;
+        gzip_types application/x-protobuf;
+        if ($request_method = OPTIONS) {
+          return 204;
+        }
       }
     }

@@ -97,6 +97,26 @@ spec:
                   fetch_pinned https://cdn.jsdelivr.net/npm/pmtiles@3.2.1/dist/pmtiles.js \
                     /data/tiles/vendor/pmtiles.js \
                     367c19f8936d1d6c1b1820b0dee053f793fc29277655c3e471f5ed4d37b5f045
+                  # Glyphs: SDF PBF ranges, 256 code points each. Spanish lives
+                  # entirely in 0-255 (Latin-1 Supplement); 256-511/768-1023
+                  # cover Latin Extended and 8192-8447 typographic quotes and
+                  # dashes. ~345 KB for the whole Latin quad — the reason this is
+                  # a DIRECTORY and not a glyph SERVER: tileserver-gl is 282 MB
+                  # and Martin is a workload to audit, for zero gain at one font.
+                  glyph_dir="/data/tiles/fonts/Noto Sans Regular"
+                  mkdir -p "$glyph_dir"
+                  fetch_pinned 'https://protomaps.github.io/basemaps-assets/fonts/Noto%20Sans%20Regular/0-255.pbf' \
+                    "$glyph_dir/0-255.pbf" \
+                    62c6d49b15fa836eb6aa45e259c7ca6762f44b011b09e47776efbe4a6db1b397
+                  fetch_pinned 'https://protomaps.github.io/basemaps-assets/fonts/Noto%20Sans%20Regular/256-511.pbf' \
+                    "$glyph_dir/256-511.pbf" \
+                    2eca7561f9f566bcacfda5dd04fb5880baec1328ec0f5484678289a13994de8a
+                  fetch_pinned 'https://protomaps.github.io/basemaps-assets/fonts/Noto%20Sans%20Regular/768-1023.pbf' \
+                    "$glyph_dir/768-1023.pbf" \
+                    537ccbee79180f4f8b3f6d2bdd27df979260ce1a0358c40d7aa7db505d9b03aa
+                  fetch_pinned 'https://protomaps.github.io/basemaps-assets/fonts/Noto%20Sans%20Regular/8192-8447.pbf' \
+                    "$glyph_dir/8192-8447.pbf" \
+                    8ea977a587352fe31b4159ffdbc9a40be79056f2472017c742ea1e4a931864b9
                   target=/data/build/argentina-latest.osm.pbf
                   # A previous artifact blocks the rebuild (planetiler refuses an
                   # existing output unless --force, and --force also disables its

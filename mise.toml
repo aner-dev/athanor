@@ -207,6 +207,13 @@ run = "scripts/gt-check-scopes.sh"
 description = "Run a gt command with the Forgejo credential materialized from OpenBao"
 file = "mise/tasks/system/gt-agent"
 
+[tasks."phone:agent"]
+description = "Load the dedicated phone key into ssh-agent for agent-side phone exec (eval the output)"
+file = "mise/tasks/phone/agent"
+# raw = true connects the task stdout directly to the parent, skipping mise's
+# prefix/capture step. Without it `eval "$(mise run phone:agent)"` receives
+# prefixed output and the exports never apply.
+
 [tasks."gt:doctor"]
 description = "Show the gt credential plane and the Forgejo context plane (names only, no pop-up)"
 file = "mise/tasks/system/gt-doctor"

@@ -10,8 +10,10 @@ namespace: media
 
 resources:
   - cronjob.yaml
-  - storage
   - networking
+  # storage/ intentionally NOT listed here (pin-escape, same as navidrome):
+  # the cache PVC carries the `media` pin correctly either way, but the
+  # house shape wires storage only from production + family overlays.
 
 labels:
   - includeSelectors: false

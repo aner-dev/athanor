@@ -36,6 +36,24 @@ Fase 2 = deploys (ABS + Job transcripción) — arranca cuando el lane Jellyfin 
   (watchers/scripts, no cluster). Commit.
 - **T10:** PR fase 2 + CI + merge + post-merge L6.
 
+## Validación k3d (2026-11-18, segundo run, worktree correcto)
+
+- Stage 3 GATE: **GREEN** — `cilium-dbg preflight validate-cnp` in-pod:
+  `All CCNPs and CNPs valid!` (34 archivos, incluye las 2 CNPs nuevas).
+- Connectivity (informativa S6): exit 1 con 21 rojos — 2× `no-policies/
+  pod-to-hostport` + 2× `allow-all-except-world/pod-to-service` (los 2
+  fallos de plataforma conocidos) + 17× tests L7 (`client-egress-l7*`,
+  `echo-ingress-l7*`). Los L7 no están en el baseline medido (1.20.3;
+  el lane corre 1.20.4 sin re-medir — el propio skill lo marca).
+  Atribución: las CNPs del slice seleccionan
+  `app.kubernetes.io/name=audiobookshelf|transcribe` en `media`; los
+  pods de test corren en `cilium-test-1` con otra identidad → mismatch
+  de selector probado, no pueden causar esos rojos. Quedan como ruido
+  ambiental/plataforma, no como señal del slice.
+- Stage 5 salteado con prueba (cero archivos SOPS en el diff).
+- Full log: `/tmp/k3d-slice2.log` (no commiteado; el repo guarda el
+  veredicto, no el producto).
+
 ## Log
 
 - **L1** (humano, verbatim): "me interesa la integración con audiobookshelf y la transcripción a texto de audiolibros... descargar el tau tequing de ama audiolibros... transcripción literal o ya estaría cubierto por el Anas Archive Literature Pipeline de PDF Files... en podcasts necesito la ingeniería y software engineering necesaria para transcribir... markdown files o el file system extension más óptimo... hacerle preguntas sobre el podcast... integrar ese podcast en Shellyfin o audiobookshelf... detectar o taggear la URL como podcast o audiolibro... no descargar el video... hacer la diferencia cuando quiero actually el video."

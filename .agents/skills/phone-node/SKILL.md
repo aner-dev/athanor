@@ -20,12 +20,22 @@ Termux is `u0_aXXX`); SSH is the only exec channel.
 - **Exec (Termux):** `sshd:8022` + ed25519 **dedicated per device**
   (`~/.ssh/mobile_<device>`, empty passphrase, comment `<user>-<model>`).
   No other key ever touches the phone.
-- **Agent-side auth: `phone:agent` wrapper** (`mise run phone:agent`, human
+- **Client config (PC `~/.ssh/config`, human-owned, REQUIRED):** if the
+global config pins `IdentityAgent` or `IdentitiesOnly`, both win over env
+(measured: env socket ignored, agent keys never offered). Add a per-device
+stanza overriding both:
+`Host <alias>` / `HostName <lan-ip>` / `Port 8022` / `User u0_aXXX` /
+`IdentitiesOnly yes` / `IdentityFile ~/.ssh/mobile_<dev>` /
+`IdentityAgent /tmp/phone-agent.sock`. The agent then runs `ssh <alias> …`
+with no paths and no env.
+- **Agent loader: `phone:agent` wrapper** (`mise run phone:agent`, human
   terminal, `gh:agent`/`gt:agent` shape). The human evals its output once per
-  session (the passphrase entry is theirs) and hands the agent only the socket
-  path; the agent then runs `SSH_AUTH_SOCK=<sock> ssh …`. Key material never
-  enters any transcript, and the agent never reads `~/.ssh`. Until the human
-  evals it in a session, SSH steps stay human-run from agent pastes.
+  reboot; agent shells use the fixed socket `/tmp/phone-agent.sock` directly
+  (no path handoff). The dedicated key has no passphrase, so eval never
+  prompts and plain ssh-agent never asks per-use confirmation. Key material
+  never enters any transcript, and the agent never reads `~/.ssh`. Until the
+  human evals it, SSH steps stay human-run from agent pastes. Closeout:
+  `pkill -f "ssh-agent -a /tmp/phone-agent.sock"`.
 - **Device (adb):** wireless pairing + `adb connect`; `am`, `dumpsys`,
   `logcat`, `settings`, `reverse`. Nothing secret transits adb.
 - **Phone holds zero homelab secrets.** No OpenBao root, no SOPS keys, no

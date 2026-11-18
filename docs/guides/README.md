@@ -35,6 +35,7 @@ Day-to-day runbooks and references:
 - [Post-VPS headscale operations](post-vps-headscale-operations.md) (runbook for after the VPS purchase: control-plane move, own DERP, exit HA, decommission)
 - [CRD layer explainer](architecture/architecture-layer-crd.md)
 - [PS1 dry-run](ps1-dry-run.md) (BIOS origins, `scripts/ps1-ingest.sh`, CHD/m3u pipeline, MangoHud baseline)
+- [ROM acquisition engine](rom-acquisition.md) (adapters, provenance gate, `scripts/rom-acquire.py`)
 
 ## Full index
 

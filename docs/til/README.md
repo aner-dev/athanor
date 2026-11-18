@@ -158,6 +158,7 @@ One file per surprise. Small, dated, searchable. If it grows into a decision, it
 - 2026-11-16-service-port-is-not-the-cnp-port.md
 - 2026-11-15-cilium-config-needs-agent-restart.md
 - 2026-11-14-render-once-parity.md
+- 2026-11-18-module-persistence-openrc-not-systemd.md
 - 2026-11-15-trash-export-is-not-the-api-shape.md
 - 2026-11-15-root-folders-are-not-discovered.md
 - 2026-11-15-env-applies-at-container-start.md

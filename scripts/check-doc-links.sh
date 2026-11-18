@@ -8,6 +8,10 @@
 #
 # What it checks (offline, no network by design):
 #   1. Relative markdown links [text](./other.md) -> the target exists.
+#   Escape hatch: a backticked `upstream:path/to/file.go` states that the path
+#   belongs to another project's tree. It is never checked, and it is the
+#   honest alternative to writing a bare path that reads as if it were ours.
+#
 #   2. In-repo paths in backticks, e.g.
 #      `apps/media/radarr/base/helm-release.yaml:214-216` -> the file part
 #      exists. Resolved against the referring file's own directory FIRST (a
@@ -119,6 +123,9 @@ for doc in "${docs[@]}"; do
     [ -n "${ref}" ] || continue
     path="${ref%%:*}"
     [ -n "${path}" ] || continue
+    # Absolute paths name the running host or a container filesystem, never
+    # this repository (/etc/ntfy/server.yml, /tmp/inbox.json). Out of scope.
+    case "${path}" in /*) continue ;; esac
     if ! path_exists "${dir}" "${path}"; then
       printf '%s\tdead-path-reference\t%s\n' "${doc}" "${ref}" >>"${findings}"
     fi

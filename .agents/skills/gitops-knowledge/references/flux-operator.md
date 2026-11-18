@@ -27,7 +27,7 @@ module "flux_operator_bootstrap" {
 }
 ```
 
-For the full Terraform bootstrap workflow — load `references/terraform-bootstrap.md`.
+For the full Terraform bootstrap workflow — load `terraform-bootstrap.md`.
 
 To automatically update the operator when new versions are released:
 

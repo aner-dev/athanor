@@ -513,8 +513,8 @@ echo "${GH_HOST:-github.com}"     # must be in the allowlist (github.com)
   mirror and carries no CI.
 - `docs/conventions/pr-standard.md` — the mirror/PR policy this document
   extends.
-- `.agents/skills/gh-ops/SKILL.md` — the superseded ad-hoc skill; its
-  constraints are folded into §1-§6 above.
+- the superseded `gh-ops` skill — retired and deleted as a separate entry; its
+  constraints are folded into `.agents/skills/gh-core/SKILL.md` and §1-§6 above.
 - `scripts/gt-forgejo.sh` — the Forgejo access wrapper, the pattern the
   `gh` wrapper mirrors.
 

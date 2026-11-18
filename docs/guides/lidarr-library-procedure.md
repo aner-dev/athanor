@@ -150,7 +150,7 @@ proven before the VPN month; the grab half cannot.
   and must only run on files that are **no longer seeding**: retagging rewrites
   the inode qBittorrent is hashing, which kills the seed. Its state (library
   db) lives at `/data/media/.beets` inside the `qbittorrent-data` claim, and
-  `base/config.yaml` enables MusicBrainz + the `parentwork` plugin — the §5
+  `apps/media/beets/base/config.yaml` enables MusicBrainz + the `parentwork` plugin — the §5
   work-level tags (`work`/`mb_workid`/`movement`) come from there. Until an
   operator runs it, classical albums import with release tags only and will
   look wrong in Navidrome. That is expected, not a bug to work around by hand.

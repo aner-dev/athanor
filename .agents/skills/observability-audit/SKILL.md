@@ -35,7 +35,7 @@ from the previous run.
 - Boundary: breakage found during audit routes to `observability`
   triage with the failing hop + observed effect. This skill reports
   completeness; it does not edit pipelines, silencios, or rules.
-- Endpoints come from `observability-query/references/endpoints.md`
+- Endpoints come from `.agents/skills/observability-query/references/endpoints.md`
   only. Never invent URLs; if the endpoint file flags an entry as
   unproven, mark the dependent pillar `UNKNOWN (endpoint unproven)`
   instead of auditing it.

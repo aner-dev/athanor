@@ -23,7 +23,7 @@ crawl itself is only provided by Bitmagnet (or equivalent).
   hardcoded to `http://127.0.0.1:3333/` / `http://bitmagnet:3333/` and
   `settings: []` — in k8s the native one only works if the Service is named
   `bitmagnet` in Prowlarr's namespace; otherwise Generic Torznab (free URL).
-  Sources: Prowlarr Indexers `definitions/v11/bitmagnet.yml`,
+  Sources: Prowlarr Indexers `upstream:definitions/v11/bitmagnet.yml`,
   <https://github.com/Prowlarr/Indexers/pull/511>,
   <https://github.com/Prowlarr/Prowlarr/issues/2196>
 - **No authentication conclusively.** The maintainer says only the dashboard
@@ -213,10 +213,10 @@ becomes measured demand, not curiosity.
 - <https://github.com/bitmagnet-io/bitmagnet> (real repo) · releases ·
   issues/495 · issues/70 · issues/186 · issues/526 · discussions/445 ·
   discussions/464 · PR/427 · `migrations/00001_init.sql`
-- Prowlarr `definitions/v11/bitmagnet.yml` ·
+- Prowlarr `upstream:definitions/v11/bitmagnet.yml` ·
   <https://github.com/Prowlarr/Indexers/pull/511> ·
   <https://github.com/Prowlarr/Prowlarr/issues/2196>
-- Jackett `src/Jackett.Common/Definitions/bitmagnet.yml`
+- Jackett `upstream:src/Jackett.Common/Definitions/bitmagnet.yml`
 - <https://github.com/community-scripts/ProxmoxVE/discussions/4436> ·
   <https://www.reddit.com/r/unRAID/comments/1fgrl43/binhexbitmagnet_has_anyone_used_it_is_it_worth/> ·
   <https://news.ycombinator.com/item?id=48665630> ·

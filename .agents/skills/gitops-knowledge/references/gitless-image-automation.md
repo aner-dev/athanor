@@ -6,7 +6,7 @@ Flux Operator's `ResourceSetInputProvider` to scan OCI registries and re-renders
 owning `ResourceSet` whenever a new tag or digest is detected.
 
 Contrast with the Git-based variant (`ImageRepository` + `ImagePolicy` +
-`ImageUpdateAutomation`, see `references/image-automation.md`): that one mutates YAML
+`ImageUpdateAutomation`, see `image-automation.md`): that one mutates YAML
 in Git and relies on Flux to re-apply on the next reconciliation. Gitless skips Git
 entirely and upgrades the `HelmRelease` (or `Kustomization`) directly.
 
@@ -20,7 +20,7 @@ entirely and upgrades the `HelmRelease` (or `Kustomization`) directly.
 | Requires `image-automation-controller` + `image-reflector-controller` | Yes | No — only `flux-operator` + helm/kustomize controllers |
 
 This reference assumes familiarity with `ResourceSet` and `ResourceSetInputProvider`
-basics — load `references/resourcesets.md` first if those are new.
+basics — load `resourcesets.md` first if those are new.
 
 ## How It Works
 
@@ -208,7 +208,7 @@ spec:
 
 ## Notifications on Update
 
-Wire a `Provider` + `Alert` (see `references/notifications.md`) to emit Slack/Teams
+Wire a `Provider` + `Alert` (see `notifications.md`) to emit Slack/Teams
 notifications when the `ResourceSet` or resulting `HelmRelease` changes state. Event
 sources to watch: `ResourceSet`, `HelmRelease`, `Kustomization`, `OCIRepository`.
 

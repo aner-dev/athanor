@@ -90,7 +90,7 @@ DNS + tunnel) is a separate deploy decision, post writer-of-record confirmation.
    produce findings tables + gate/cadence verdicts; no gate wired without
    a trial.
 7. **Secrets** — none in code/logs; app secrets via ESO + OpenBao contract
-   (`secrets/contract.yaml` declared first, `mise run bao:converge`); tunnel
+   (`contracts/contract.yaml` declared first, `mise run bao:converge`); tunnel
    tokens via Vault/ESO only.
 
 ## Non-goals

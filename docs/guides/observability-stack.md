@@ -87,15 +87,15 @@ flowchart LR
 | Component | Manifest | Decision |
 |---|---|---|
 | Operator | `infrastructure/controllers/extended/observability/victoriametrics/base/helm-release.yaml` | OCI chart `victoria-metrics-k8s-stack`, **operator-only**: every sub-chart (vmsingle, vmagent, vmalert, alertmanager, grafana, exporters, kube-* targets) is disabled and each piece is managed as a manual CRD. Deliberate: the chart never owns what GitOps owns. |
-| Storage `VMSingle` | `.../observability/databases/metrics-db-vmsingle.yaml` | `athanor-metrics-db`, image `v1.139.0` pinned, `20Gi` on `longhorn-strict-local`, `retentionPeriod: 3M`, `tier-1`. See storage rationale in [victoriametrics README](../../infrastructure/controllers/extended/observability/victoriametrics/README.md). |
-| Collector `VMAgent` | `.../observability/alerts/vmagent-metrics-collector.yaml` | Stateful with 2Gi persistent queue (survives DB restarts), `scrapeInterval: 30s`, discovery by label `athanor.io/scrape-target: {service,pod,node}`, `externalLabels: {cluster: athanor, datacenter: homelab}`. Single replica on purpose: on one node, 2+ replicas duplicate every sample (same rule as the operator's own `replicaCount: 1`). |
-| Rules engine `VMAlert` | `.../observability/alerts/alerts-engine-vmalert.yaml` | Evaluates every 20s, picks up any `VMRule` labeled `athanor.io/rule: "true"` cluster-wide. Self-monitoring rules live in `.../observability/rules/victoriametrics-self-rule.yaml` (DB down, queue drops, engine down — each layer watches the one below). |
-| Router `VMAlertmanager` | `.../observability/alerts/alerts-manager.yaml` | Cluster-scoped hub, `selectAllByDefault`, 120h retention. Routing in `.../observability/alerts/alerts-manager-ntfy.yaml`. |
-| Backup | `.../storage/metrics-backup.yaml` | `CronJob` daily `0 3 * * *`: snapshot → `vmbackup` → `s3://athanor-backups/victoriametrics/` on RustFS. |
+| Storage `VMSingle` | `infrastructure/controllers/extended/observability/victoriametrics/base/observability/databases/metrics-db-vmsingle.yaml` | `athanor-metrics-db`, image `v1.139.0` pinned, `20Gi` on `longhorn-strict-local`, `retentionPeriod: 3M`, `tier-1`. See storage rationale in [victoriametrics README](../../infrastructure/controllers/extended/observability/victoriametrics/README.md). |
+| Collector `VMAgent` | `infrastructure/controllers/extended/observability/victoriametrics/base/observability/alerts/vmagent-metrics-collector.yaml` | Stateful with 2Gi persistent queue (survives DB restarts), `scrapeInterval: 30s`, discovery by label `athanor.io/scrape-target: {service,pod,node}`, `externalLabels: {cluster: athanor, datacenter: homelab}`. Single replica on purpose: on one node, 2+ replicas duplicate every sample (same rule as the operator's own `replicaCount: 1`). |
+| Rules engine `VMAlert` | `infrastructure/controllers/extended/observability/victoriametrics/base/observability/alerts/alerts-engine-vmalert.yaml` | Evaluates every 20s, picks up any `VMRule` labeled `athanor.io/rule: "true"` cluster-wide. Self-monitoring rules live in `infrastructure/controllers/extended/observability/victoriametrics/base/observability/rules/victoriametrics-self-rule.yaml` (DB down, queue drops, engine down — each layer watches the one below). |
+| Router `VMAlertmanager` | `infrastructure/controllers/extended/observability/victoriametrics/base/observability/alerts/alerts-manager.yaml` | Cluster-scoped hub, `selectAllByDefault`, 120h retention. Routing in `infrastructure/controllers/extended/observability/victoriametrics/base/observability/alerts/alerts-manager-ntfy.yaml`. |
+| Backup | `infrastructure/controllers/extended/observability/victoriametrics/base/storage/metrics-backup.yaml` | `CronJob` daily `0 3 * * *`: snapshot → `vmbackup` → `s3://athanor-backups/victoriametrics/` on RustFS. |
 
 ### Backup and the restore drill
 
-The backup is a daily CronJob (`.../storage/metrics-backup.yaml`) at 03:00:
+The backup is a daily CronJob (`infrastructure/controllers/extended/observability/victoriametrics/base/storage/metrics-backup.yaml`) at 03:00:
 it asks VMSingle for an instant snapshot, uploads it with `vmbackup` to
 `s3://athanor-backups/victoriametrics/` and deletes the local snapshot
 afterwards. The S3 credentials arrive as an opaque **config file**
@@ -175,9 +175,9 @@ topic exists but the phone cannot publish to it.
 
 | Layer | Manifests | Decision |
 |---|---|---|
-| Control plane | `.../observability/scrapes/control-plane/cluster-services-scrape.yaml` | K3s bundles apiserver/scheduler/controller-manager in one process, so one aggregate scrape on `:6443` — per-component scrapes are omitted to avoid duplication. The file carries a `MIGRATION-TARGET: TALOS` note for the split. |
-| Kubelets | `.../observability/scrapes/node/kubelet-scrapes.yaml` | Four `VMNodeScrape`s (`/metrics`, `/metrics/cadvisor`, `/metrics/resource`, `/metrics/probes`) with cardinality pruning (`rest_client_*`, `uid`, `id`, `name` dropped). |
-| Self | `.../observability/scrapes/victoriametrics-self-service-scrape.yaml`, `.../observability/probes/*` | The stack scrapes and blackbox-probes itself via `blackbox-exporter` (`http_2xx`). |
+| Control plane | `infrastructure/controllers/extended/observability/victoriametrics/base/observability/scrapes/control-plane/cluster-services-scrape.yaml` | K3s bundles apiserver/scheduler/controller-manager in one process, so one aggregate scrape on `:6443` — per-component scrapes are omitted to avoid duplication. The file carries a `MIGRATION-TARGET: TALOS` note for the split. |
+| Kubelets | `infrastructure/controllers/extended/observability/victoriametrics/base/observability/scrapes/node/kubelet-scrapes.yaml` | Four `VMNodeScrape`s (`/metrics`, `/metrics/cadvisor`, `/metrics/resource`, `/metrics/probes`) with cardinality pruning (`rest_client_*`, `uid`, `id`, `name` dropped). |
+| Self | `infrastructure/controllers/extended/observability/victoriametrics/base/observability/scrapes/victoriametrics-self-service-scrape.yaml`, `.../observability/probes/*` | The stack scrapes and blackbox-probes itself via `blackbox-exporter` (`http_2xx`). |
 | Per workload | `<app>/base/observability/` (`service-scrape.yaml`, `probe.yaml`, `rule.yaml`/`alerts-rules.yaml`) | Contract: any app opts in by dropping these three files with the `athanor.io/*` labels (see [label taxonomy](labels-taxonomy.md)). Live examples: `apps/forgejo`, `apps/linkding`, `apps/atuin`, `apps/coder`, `apps/observability/ntfy`. |
 
 Scrape-kind hierarchy (`VMServiceScrape` by default, `VMProbe` for blackbox,
@@ -266,7 +266,7 @@ Two stale service-DNS references survived the ADR-024 namespace rename
 (`*.observability.svc` instead of `*.victoriametrics.svc`, plus a
 `rustfs-service.rustfs-namespace.svc` endpoint instead of
 `rustfs.rustfs.svc:9000`). Both were corrected by commit `be0de65` in
-`alerts-engine-vmalert.yaml` and `storage/metrics-backup.yaml`.
+`alerts-engine-vmalert.yaml` and `infrastructure/controllers/extended/observability/victoriametrics/base/storage/metrics-backup.yaml`.
 
 Current rule: the pipeline namespace is `victoriametrics`, and the RustFS
 service is `rustfs.rustfs.svc:9000`. If you see `*.observability.svc` in a

@@ -162,7 +162,7 @@ skillui --url https://openwallet.sh --out ~/workspaces/portfolio/research/openwa
 | **Spacing** | CSS variables in `DESIGN.md` (e.g., `--space-4: 1rem`, `--space-8: 2rem`) |
 | **Animations** | Listed in `DESIGN.md` (scroll-driven, transitions) |
 
-> **Note**: skillui 1.3.4 emits `DESIGN.md` + `SKILL.md` + fonts, **not** separate `tokens/colors.json` / `typography.json`. All token data is inside `DESIGN.md`.
+> **Note**: skillui 1.3.4 emits `DESIGN.md` + `SKILL.md` + fonts, **not** separate `upstream:tokens/colors.json` / `typography.json`. All token data is inside `DESIGN.md`.
 
 ---
 

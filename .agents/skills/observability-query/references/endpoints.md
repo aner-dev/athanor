@@ -41,7 +41,7 @@ SOPS payloads, and token values are never printed or stored here.
   pipeline moves nothing. Converges: Grafana `VictoriaLogs` datasource
   same doubled FQDN (single-prefix NXDOMAIN live, see values comment).
   DIVERGENCE (pipeline, not query): OTel exporter `otlphttp/victorialogs`
-  still points at the single-prefix name (`otel-collector/base/helm-release.yaml`)
+  still points at the single-prefix name (`apps/observability/otel-collector/base/helm-release.yaml`)
   — NXDOMAIN against the live doubled Service; fix belongs to `observability`
   triage, not to this skill).
 - CNP-safe clients: `grafana` ns (`grafana-cnp` egress → `victorialogs:9428`),
@@ -85,7 +85,7 @@ SOPS payloads, and token values are never printed or stored here.
 - Pipelines (`helm-release.yaml`): metrics→`otlphttp/vmsingle`,
   logs→`otlphttp/victorialogs`, traces→`otlphttp/victoriatraces`
   (endpoints above). Collector health `:13133`, self-scrape
-  `observability/scrape-pod.yaml`.
+  `apps/observability/otel-collector/base/observability/scrape-pod.yaml`.
 
 ## Grafana (render path, not a backend)
 

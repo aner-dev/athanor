@@ -9,7 +9,7 @@ Use this reference when users ask about Flux OCI artifacts, `flux push artifact`
 GitHub Actions publishing, artifact signing, registry-based promotion, or running Flux in
 clusters that should not access Git. For automatically upgrading workloads when new
 image tags are published (registry scanning), load
-`references/gitless-image-automation.md` instead — this file covers the publish/consume
+`gitless-image-automation.md` instead — this file covers the publish/consume
 pipeline for rendered manifests.
 
 **Contents:** [Why Gitless GitOps](#why-gitless-gitops) | [Artifact Types](#artifact-types) | [Validating Manifests with `flux schema`](#validating-manifests-with-flux-schema) | [Publishing Manifests with `flux push artifact`](#publishing-manifests-with-flux-push-artifact) | [GitHub Actions Publisher](#github-actions-publisher) | [Consuming Manifest Artifacts](#consuming-manifest-artifacts) | [FluxInstance OCI Sync](#fluxinstance-oci-sync) | [Authentication](#authentication) | [Signing and Verification](#signing-and-verification) | [Promotion Patterns](#promotion-patterns) | [Observability and Tracing](#observability-and-tracing)
@@ -53,7 +53,7 @@ For application container images, publish the image and the config artifact in t
 pipeline when possible. The config artifact should reference immutable image tags or
 digests. For fully Gitless image and chart updates driven by registry tags, use
 `ResourceSetInputProvider` with `type: OCIArtifactTag` (see
-`references/gitless-image-automation.md`).
+`gitless-image-automation.md`).
 
 For Helm charts stored in OCI registries, use `OCIRepository` with `layerSelector`:
 
@@ -303,7 +303,7 @@ spec:
 
 The operator creates an `OCIRepository` and a root `Kustomization` named `flux-system`.
 For the full FluxInstance spec and the `kustomize.patches` snippet that adds Cosign
-signature verification to the generated `OCIRepository`, load `references/flux-operator.md`.
+signature verification to the generated `OCIRepository`, load `flux-operator.md`.
 
 ## Authentication
 

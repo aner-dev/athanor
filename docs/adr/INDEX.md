@@ -71,7 +71,7 @@ Start with [README](README.md), then [ADR-053](053-adr-lifecycle-standard.md) + 
 | [102](102-blocky-ha-ci-dns.md) | Blocky HA (2 Replicas + PDB) for CI-Critical DNS | Proposed | 1 replica = total internal-DNS outage per restart; Quad9 NXDOMAIN poison; Cilium discarded with evidence |
 | [103](103-lb-only-external-services.md) | LoadBalancer-Only for External Services (NodePort Rejected) | Proposed | Incident-probe exception only; norm in `docs/conventions/lb-over-nodeport.md`; complements 050 |
 | [110](110-host-level-datapath-state-outside-gitops.md) | Host-Level Datapath State Outside GitOps Ownership | Proposed | Declares/verifies/retires kernel-runtime state GitOps cannot own (first instance: proxy-return `ip rule`); removal tied to upstream #49784/#46422 |
-| [122](122-l7-dns-egress-standard.md) | L7 DNS Egress Standard (DNS-only, rules.dns + toFQDNs) | Proposed | rules.http explicitly out; live use gated on green canary (B/B0 red 2026-11-13) |
+| [122](122-l7-dns-egress-standard.md) | L7 DNS Egress Standard (FQDN egress unavailable here, proxy-first) | Accepted | `toFQDNs` is not an admissible egress peer form until the pod→L7 hand-off is fixed and the canary is green; peer-form order is in-cluster forward proxy → address lane → `toFQDNs` last; `rules.http` explicitly out; fix branch held; inert FQDN lanes recorded as cleanup debt |
 
 ## Storage / Longhorn
 
@@ -88,6 +88,7 @@ Start with [README](README.md), then [ADR-053](053-adr-lifecycle-standard.md) + 
 | [108](108-snapshot-lanes-csi-vs-longhorn-scheduler.md) | Snapshot Lanes — CSI VolumeSnapshot for On-Demand, Longhorn RecurringJob for Scheduled Retention | Proposed | S4 decision: CSI lane for on-demand/portable, Longhorn scheduler for retention; relates to 082/104 |
 | [114](114-arr-stack-media-storage.md) | arr-stack Media Storage Strategy | Proposed | Single shared `/data` on `longhorn-media-retain` (replica 1, xfs, Retain); forbid per-type/per-ns split; L0.5 ns decision in storage-strategy guide; relates to ADR-012/047 |
 | [129](129-arr-stack-games-leg.md) | The arr-stack Games Leg — DAT-First Acquisition, One Read-Only Reader, No New Volume, a Fourth Lifecycle Class | Proposed | DAT lane primary (manifest verified by CRC32+size, CronJob-shaped; most trackers fail G1 and Prowlarr has no games app type); RomM read-only consumer, DAT manager the sole writer of `media/games`; no own PVC/namespace (ADR-114 forbids the split); fourth lifecycle class `irreplaceable` narrows ADR-047 and generalises ADR-121; corpus-first, reader-second; RomM inherits the ADR-117 privileged namespace with `drop: [ALL]` + the pre-merge `apps/media/` gate; nothing superseded |
+| [130](130-two-representations-per-work.md) | Two representations per work: archival object vs working reflowable | Proposed | Format is a role decision, never an extension preference: an archival/attestation object (as acquired, immutable, carries stable pagination) plus a working/ingestion object (derived, reflowable, disposable, re-generable); justified on format-intrinsic grounds only, per `docs/research/text-formats.md` §7; selection decides the format, never conversion; citations address the archival object; blesses no acquisition source and creates no arr-stack rung; nothing superseded — related 113/114/121/128 |
 
 ## S3 / RustFS
 
@@ -207,6 +208,7 @@ Related-only chains (explicitly non-superseding, both/all sides stay live):
 - `088 ↔ 095`: ADR-095 (adopt alias) **amends** ADR-088's generator vocabulary by adding `adopt:<OLD>` without superseding it — the payload contract's Decision stays authoritative and both records stay `Accepted`.
 - `062 §logs ↔ 096`: ADR-096 **partially supersedes** ADR-062 §logs only (Loki choice replaced by VictoriaLogs; Grafana half stays live). ADR-062 Context/Decision untouched per ADR-053 §3; both records stay `Proposed`.
 - `023 → 104`: ADR-104 **partially supersedes** ADR-023 (class-governance half: `longhorn-postgres` sole CNPG class + Velero skip rule; performance rationale survives). ADR-023 Context/Decision untouched per ADR-053 §3; 023 stays load-bearing history, 104 `Proposed`.
+- `114 ↔ 121 ↔ 128 ↔ 130`: ADR-130 (two representations per work) supersedes nothing — no status line flips and no Context, Decision or Consequences text is edited (ADR-053 §2, §3). It decides the *format roles* of a text work: ADR-114 keeps both objects on the single shared `/data`, ADR-121 keeps audiobooks with Audiobookshelf, ADR-128 keeps the games leg (and the comics/manga image lane) untouched, and ADR-113 supplies whatever chart a future reader uses. All four stay as they are.
 
 ## Deprecated records
 

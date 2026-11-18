@@ -256,12 +256,34 @@ spec:
               # full scan OOMs the knob is WEB_SERVER_CONCURRENCY / SCAN_WORKERS
               # (both upstream env vars) before it is the tier. Tune from
               # VictoriaMetrics after 48h of real load, never from a guess.
+              # MEDIDO EN EL CLUSTER (2026-11-18, media/romm sobre
+              # athanor-node-01), no estimado. Con limits.memory 512Mi y la
+              # biblioteca VACIA: `kubectl top pod` reporta 511Mi/512Mi, el OOM
+              # killer del cgroup empieza a matar procesos hijos y el contenedor
+              # completo termina OOMKilled (exit 137) entre 2 y 8 minutos por vida
+              # (pod romm-56959db5d4: restarts 2, lastState exitCode 137).
+              # Sintoma visible mientras tanto, y el que engania: el pod figura
+              # Running porque nginx y el entrypoint siguen vivos, pero gunicorn
+              # ya no contesta `/api/heartbeat` y la readiness falla con 499 /
+              # "context deadline exceeded". Lee el lastState, no el STATUS.
+              # Causa: RomM no es un proceso. En un solo contenedor levanta nginx
+              # + gunicorn + CUATRO workers rq (high/default/low/scan) + sus
+              # schedulers + valkey interno; cada proceso carga la app entera.
+              # `kubectl top node` mostraba 15 GiB/27 GiB usados al momento del
+              # fallo, o sea que el defecto era el manifiesto, no la capacidad.
+              # 2Gi es techo PROPUESTO y se confirma por efecto despues del merge
+              # (`kubectl top pod` sostenido + heartbeat respondiendo). Si vuelve a
+              # OOMKear, el paso siguiente NO es subir este numero: es bajar
+              # WEB_SERVER_CONCURRENCY / SCAN_WORKERS, que es una decision sobre
+              # cuantos workers corre el catalogo, no un bump.
+              # El request sube porque 256Mi garantizaba que el scheduler apretara
+              # el pod en un nodo cargado.
               requests:
-                cpu: 200m # Ver docs/conventions/hardware-limits.md: Pequeño, 2.5% de 8000m disponible
-                memory: 256Mi # Ver docs/conventions/hardware-limits.md: <1% de 28GB disponible
+                cpu: 300m # Ver docs/conventions/hardware-limits.md: 3,75% de 8000m disponible
+                memory: 512Mi # Ver docs/conventions/hardware-limits.md: ~1,8% de 28GB disponible
               limits:
-                cpu: 500m # Ver docs/conventions/hardware-limits.md: 6.25% de 8000m disponible
-                memory: 512Mi # Ver docs/conventions/hardware-limits.md: <2% de 28GB disponible
+                cpu: 1500m # Ver docs/conventions/hardware-limits.md: 18,75% de 8000m disponible
+                memory: 2Gi # Techo propuesto: pendiente de confirmar por efecto post-merge
 
       # -- MariaDB: RomM's database, in-pod (decision: README.md §Database) --
       db:
@@ -408,7 +430,7 @@ spec:
                 memory: 256Mi
               limits:
                 cpu: 500m
-                memory: 512Mi
+                memory: 768Mi # Medido: 142Mi en reposo (kubectl top, 2026-11-18), y el datadir crece con el catálogo. 768Mi da airbag sin regalar RAM al nodo
 
     # Stable in-cluster endpoints. NO ingress/route keys in the values:
     # Gateway API owns exposure (networking/route-http.yaml, internal gateway

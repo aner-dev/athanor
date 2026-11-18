@@ -57,7 +57,7 @@ Y el listado se refuta solo: declara "53 % Playable" sin denominador ni total, c
 |---|---|
 | `github.com/KytyPS5/KytyPS5` | Estado del repo, requisitos, PRs, política de AI-disclosure |
 | `KytyPS5/kytyps5.github.io` | **Tracker primario de compatibilidad** (markdown por reporte con hardware) |
-| `github.com/boykopovar/AnyPS5` + `docs/dev/PROGRESS.md` | Qué es (relinker), metodología, cifras declaradas |
+| `github.com/boykopovar/AnyPS5` + `PROGRESS.md` (en el repo de AnyPS5) | Qué es (relinker), metodología, cifras declaradas |
 | `boykopovar.github.io/AnyPS5/progress.html` | Serie diaria, **con el caveat de que mide código** |
 | `sharpemu.app/compatibility` | Tracker de SharpEmu (único con tier Playable propio) |
 | Discussions "Game bring-up" (AnyPS5) | **Débil**: anécdotas sin agregado |
@@ -81,7 +81,7 @@ Y el listado se refuta solo: declara "53 % Playable" sin denominador ni total, c
 
 Vigilar **tres** señales, no titulares:
 1. El escalón aparece o no en `issue-form.mjs` de KytyPS5 → si agregan `playable`, cambió el juego.
-2. `docs/dev/PROGRESS.md` de AnyPS5 → si el denominador se estabiliza y el % sube, es progreso real.
+2. `PROGRESS.md` (en el repo de AnyPS5) de AnyPS5 → si el denominador se estabiliza y el % sube, es progreso real.
 3. `sharpemu.app/compatibility` → si los "Playable" empiezan a medirse en GPU de gama media (no RTX 4070+), se volvió relevante para hardware común.
 
 **Disparador para reescribir esto:** que un AAA corra ≥30 fps en una GPU de gama media de forma reproducible por alguien que no sea el autor del fork.
@@ -89,7 +89,7 @@ Vigilar **tres** señales, no titulares:
 ## 7. Fuentes (2026-11-18)
 
 - KytyPS5 repo y API: https://github.com/KytyPS5/KytyPS5 · tracker: https://github.com/KytyPS5/kytyps5.github.io (`src/content/compat/*.md`, `scripts/lib/issue-form.mjs`)
-- AnyPS5: https://github.com/boykopovar/AnyPS5 (`README`, `AGENTS.md`, `docs/dev/PROGRESS.md`) · serie: https://boykopovar.github.io/AnyPS5/progress.html
+- AnyPS5: https://github.com/boykopovar/AnyPS5 (README, AGENTS.md y su PROGRESS doc de progreso) · serie: https://boykopovar.github.io/AnyPS5/progress.html
 - SharpEmu: https://sharpemu.app/compatibility/ · su propio blog desmintiendo el "Demon's Souls 30 fps" (video Bink pre-renderizado, `draws=0`): https://sharpemu.dev/blog/demon-s-souls-at-30-fps-on-sharpemu-yes-but/
 - RPCSX: https://rpcsx.github.io/wiki/faq/
 - rpcs5.com (rechazada): home, `/download`, `/compatibility`, `/tos` · uBlockOrigin/uAssets #32153 (2026-03-11)

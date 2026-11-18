@@ -91,7 +91,7 @@ Tesis: el original o réplica exacta + adaptador de baja latencia le gana al ver
 ## 5. Pendiente (no medido — lo que falta para cerrar)
 
 - [ ] 3 precios puestos AR por candidato (AmazonGlobal + Tiendamia + ML-intl) con multiplicador de vía.
-- [ ] Latencia USB vs 2.4GHz vs BT en tu B550M (prueba por efecto: 200 con dongle bueno, 401 con Realtek viejo — molde `til/2026-11-15-env-applies-at-container-start.md`: verificar por efecto, no por `printenv`).
+- [ ] Latencia USB vs 2.4GHz vs BT en tu B550M (prueba por efecto: 200 con dongle bueno, 401 con Realtek viejo — molde `../til/2026-11-15-env-applies-at-container-start.md`: verificar por efecto, no por `printenv`).
 - [ ] Switch 1/2: confirmar "sin respuesta estable" sigue vigente (Ryujinx muerto 2024-10, Ryubing mantenimiento 2026-02). Switch 2 sin resultados en el repo.
 - [ ] Probar mapeo RetroArch autoconfig VID `1356` (DS4-ref) vs 8BitDo en tus cores (Dolphin Z + shoulders GC).
 

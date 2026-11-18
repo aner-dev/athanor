@@ -1,0 +1,39 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: tiles-nginx
+  namespace: tiles
+  labels:
+    app.kubernetes.io/name: tiles
+data:
+  # PMTiles needs Range (nginx default, kept explicit) + CORS, because the map
+  # frontend is served from another origin. Without Access-Control-* the JS
+  # reader fails after the first range request (docs.protomaps.com/pmtiles/
+  # cloud-storage). OPTIONS preflight answers 204.
+  default.conf: |
+    server {
+      listen 8080;
+      server_name _;
+      root /usr/share/nginx/html;
+      index index.html;
+
+      # `.pmtiles` has no nginx built-in type; octet-stream keeps proxies honest
+      # (the JS reader fetches bytes via arraybuffer, so this is not load-bearing).
+      location / {
+        autoindex on;
+        add_header 'Access-Control-Allow-Origin' '*' always;
+        add_header 'Access-Control-Allow-Methods' 'GET, HEAD, OPTIONS' always;
+        add_header 'Access-Control-Allow-Headers' 'Range, If-Match, If-None-Match' always;
+        add_header 'Access-Control-Expose-Headers' 'Accept-Ranges, Content-Length, Content-Range, ETag' always;
+        add_header 'Access-Control-Max-Age' '86400' always;
+        if ($request_method = OPTIONS) {
+          return 204;
+        }
+      }
+
+      types {
+        application/octet-stream pmtiles;
+        application/json json;
+        text/html html;
+      }
+    }

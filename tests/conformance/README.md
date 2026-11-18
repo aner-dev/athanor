@@ -70,10 +70,10 @@ will also SKIP.
 |---|---|---|---|---|---|
 | P1 | `vmservicescrape` | static | `bash scripts/check-scrape-labels.sh` | every VMAgent/VMAlert discovery selector matches ≥1 object, every lane label resolves to exactly its lane, and each `VM*Scrape` kind agrees with its lane key | that a target is up or scraped; chart-owned Services stay `UNKNOWN` |
 | P2 | `vmprobe` | static | `python3 tests/observability/test_expected_targets_wiring.py` | every repo-owned inventory entry (probe jobs included) is reachable from a reconciled root and names the object it promises | that the probe fires or the endpoint answers |
-| P3 | `data-sources` | live | — | VMSingle holds the series and vmui (or another data source) reads them back | no offline claim at all: data arrival has no static equivalent |
+| P3 | `data-sources` | live | — | VMSingle answers, holds series for the lanes the inventory declares, and its per-job series sum to its own total (`scripts/lib/probe-p3-data-sources.sh`) | no offline claim at all: data arrival has no static equivalent |
 | P4 | `cnp-connectivity` | k3d | `bash scripts/check-namespaces.sh` | every long-form CNP/CCNP selector key exists on a namespace (dead-selector guard) and every capability label has a consumer | that a packet is admitted or dropped — that is `tests/network/zero-trust-smoke.sh` on the lane |
-| P5 | `storage` | k3d | — | a PVC on the class the workloads actually use binds and survives a write (`longhorn-strict-local`, not bare `longhorn`) | no offline claim at all: a bound PVC is a scheduler plus CSI outcome |
-| P6 | `backup` | live | — | the snapshot landed in the bucket (`athanor-backups`, or an external provider) and is fresh | no offline claim at all: freshness is a wall-clock fact about a remote object |
+| P5 | `storage` | k3d | — | a PVC on the class the **lane** provides binds, takes a write, reads it back and is cleaned up (`scripts/lib/probe-p5-storage-bind.sh`) | that `longhorn-strict-local` binds on the real node: the lane class is not the live class, and a bound PVC is a scheduler plus CSI outcome |
+| P6 | `backup` | live | — | every volume actually **enrolled** in a `RecurringJob` group holds a `Completed` backup inside that job's own cadence window (`scripts/lib/probe-p6-backup-freshness.sh`) | that the bytes reached the object store — this reads Longhorn's records, never the bucket — nor anything about volumes enrolled in a group no job targets |
 | P7 | `secrets` | k3d | `bash scripts/validate-secrets-contract.sh` | contract, manifests and naming agree, the in-cluster audit script is valid sh, and the contract still renders — **names only, never values** | that OpenBao serves the payload and the `ExternalSecret` projects it into the cluster |
 
 Presence of the two pinned inventories is a *precondition*, not a probe, because
@@ -88,12 +88,31 @@ judged without the layers that already gate its manifests.
 
 ## Current state (deliberate)
 
-The static halves of P1, P2, P4 and P7 are wired. The behavioural halves of P4,
-P5, P7 and the whole of P3 and P6 are declared but **not wired** in this slice —
-even with `CONFORMANCE_CLUSTER=k3d|live` they SKIP, saying so. That is why the
-runner cannot reach `PASS` today: the skeleton ships the fail-closed envelope
-and the fixed checklist, and each behavioural command lands in its own slice.
-Do not read a wired static half as the full conformance verdict.
+Every probe now has a behavioural command. Two of them (P5, P7) need a k3d lane
+that this branch could not create, so they still `SKIP` here and say so — that is
+the contract working, not the skeleton. `CONFORMANCE_CLUSTER=live` does **not**
+satisfy a k3d probe: the vehicles are distinct, and the k3d scripts refuse a live
+context by design.
+
+### `gate` vs `signal`
+
+The checklist has a fourth field per row: `class`, `gate` (default) or `signal`.
+It governs the **behavioural** half only.
+
+- A **gate** that fails fails the run (`FAIL`, exit 1).
+- A **signal** that fails prints `SIGNAL`, is named in the verdict line, and does
+  not change the exit code. A signal is never a pass.
+
+A row may be a signal only when its red is debt another slice owns — never to
+quiet this branch's own defect. **P6 is the only signal today**: it measures 0
+fresh backups across the volumes enrolled in a job group, which is prior debt
+recorded in `tests/conformance/p6-backup-baseline.txt` together with its
+promotion condition. Wiring it as a gate would turn every PR in the repo red for
+a defect none of them introduced (`AGENTS.md`: a gate red at cut time blocks
+every PR).
+
+A green static half is not the conformance verdict. The behavioural half is the
+verdict, and a SKIP is a gap, never a pass.
 
 `workload-decision-review` supplies the checklist's origin (its verdict table is
 the envelope census), and a lane handler such as the net-probe/netshoot skill may

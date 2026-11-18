@@ -1,7 +1,7 @@
 # ytdl-sub preset para el lane youtube-vendor
 
-Backend decidido: `ytdl-sub dl` (one-shot por CLI, no requiere subscription file).
-Fuente: `jmbannon/ytdl-sub`, docs `ytdl-sub.readthedocs.io` (página `usage`, presets `tv_shows`).
+Backend decidido: `ytdl-sub sub` sobre `subscriptions.yaml` (una suscripción por video; `url` es string único, no lista).
+Fuente: `jmbannon/ytdl-sub`, docs `ytdl-sub.readthedocs.io`. Verificado con `ytdl-sub 2026.11.16`: la sintaxis vieja (`preset_parent`, `download_url`, `file_extensions`, flags `--download.url`) ya no existe.
 
 ## Por qué no yt-dlp pelado
 
@@ -16,38 +16,45 @@ tags NFO). Con yt-dlp puro el naming Jellyfin se reimplementa a mano.
 ```yaml
 configuration:
   working_directory: /data/media/youtube
-  presets:
-    jellyfin_youtube:
-      preset_parent: "Jellyfin TV Show by Date"
-      download:
-        download_url: null  # lo pone cada invocación dl
-      output_options:
-        output: "tv_shows/{show_name}/Season {upload_year}/s{upload_year}.e{upload_month}{upload_day}{upload_hour}{upload_minute} - {title}"
-      file_extensions:
-        thumbnail_extension: jpg
-      subtitles:
-        subtitles_allow_auto_generated: true
-        subtitles_embed: false
+
+presets:
+  jellyfin_youtube:
+    preset:
+      - "Jellyfin TV Show by Date"
+    download:
+      url: ""  # lo pone cada suscripción
+    overrides:
+      tv_show_directory: "tv_shows"  # el preset padre arma Season/naming sYYYY.eMMDDHH
+    subtitles:
+      allow_auto_generated_subtitles: true
+      embed_subtitles: false
+```
+
+## `subscriptions.yaml` (una suscripción por video, N URLs sueltas)
+
+```yaml
+nombre_corto_unico:
+  preset: jellyfin_youtube
+  overrides:
+    tv_show_name: "Nombre del Show"  # si falta, derivalo del canal
+  download:
+    url: "https://www.youtube.com/watch?v=XXXX"
 ```
 
 ## Ejemplos
 
 ```bash
-# Previsualizar sin bajar (qué variables resuelve el preset)
-ytdl-sub -c config.yaml view --preset jellyfin_youtube \
-  --overrides.show_name "Canal X" \
-  --download.url "https://www.youtube.com/watch?v=XXXX"
+# Previsualizar variables de una URL (no baja nada)
+ytdl-sub -c config.yaml view "https://www.youtube.com/watch?v=XXXX"
 
-# Vendorear 1-N URLs sueltas (el prompt de la skill termina acá)
-ytdl-sub -c config.yaml dl --preset jellyfin_youtube \
-  --overrides.show_name "Canal X" \
-  --download.url "https://www.youtube.com/watch?v=A" \
-  --download.url "https://www.youtube.com/watch?v=B" \
-  --download.url "https://www.youtube.com/watch?v=C"
+# Dry-run: qué nombres finales va a dejar, sin descargar
+ytdl-sub -c config.yaml sub --dry-run subscriptions.yaml -m <nombre>
+
+# Vendorear (el prompt de la skill termina acá)
+ytdl-sub -c config.yaml sub subscriptions.yaml
 ```
 
-Lo que deja por video: `.mp4` + `.info.json` + `.nfo` + `-thumb.jpg` + subs
-si las hay, más `tvshow.nfo`/`poster.jpg`/`fanart.jpg` por show.
+Lo que deja por video: video (formato según fuente: webm/mkv/mp4) + `.info.json` + `.nfo` + `-thumb.jpg` + subs si YouTube las expone, más `tvshow.nfo`/`poster.jpg`/`fanart.jpg` por show.
 
 ## Ejecución en cluster (molde toolbox)
 

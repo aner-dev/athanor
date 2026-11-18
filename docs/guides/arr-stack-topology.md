@@ -1,6 +1,6 @@
 # Arr-stack topology — path layout + mount contract (reference)
 
-Status: Active. SSOT del layout `/data` para todo el arr-stack. DECIDED 2026-11-16 (Komga + `comics/`/`manga/` activas). DECIDED 2026-11-17 (pata `games/` — ver §Pata videojuegos).
+Status: Active. SSOT del layout `/data` para todo el arr-stack. DECIDED 2026-11-16 (Komga + `comics/`/`manga/` activas). DECIDED 2026-11-17 (pata `games/` — ver §Pata videojuegos). ACTIVA 2026-11-18 (`youtube/` — ver §`youtube/`).
 Foundation: `odd/tasks/arr-stack-first-deployment.md`, ADR-114 (single PVC, split prohibido), ADR-047 (re-descargable, sin offsite), L0.5 single namespace `media`.
 Companion: `arr-stack-standards.md` (L0 invariantes), `arr-stack-storage-strategy.md` (clase + lifecycle).
 
@@ -8,10 +8,10 @@ Companion: `arr-stack-standards.md` (L0 invariantes), `arr-stack-storage-strateg
 
 ```text
 /data/torrents/{complete,incomplete}
-/data/media/{movies,tv,music,comics,manga,games,books}
+/data/media/{movies,tv,music,comics,manga,games,books,youtube}
 ```
 
-Reservados sin montar: `anime,audiobooks`. Se activan solo con demanda real + librería dedicada. (`books` salió de esta lista el 2026-11-17: piloto L3d import-only, ver §Pata literatura.)
+Reservados sin montar: `anime,audiobooks`. Se activan solo con demanda real + librería dedicada. (`books` salió de esta lista el 2026-11-17: piloto L3d import-only, ver §Pata literatura. `youtube` salió el 2026-11-18: Cine Harness Fase 0, ver §`youtube/`.)
 
 `games` es un **kind de media**, no una jerarquía propia: `roms`, `isos`, `emu` y `retro` quedan prohibidos como nombre de directorio. La plataforma es profundidad 3 (`games/<platform>/`) y la fija el reader, no la taxonomía.
 
@@ -21,7 +21,7 @@ Reservados sin montar: `anime,audiobooks`. Se activan solo con demanda real + li
 |---|---|---|---|
 | Writer | qBit, *arr, futuro Mylar/Suwayomi, **Chaptarr (libros)** | `/data` sin subPath (hardlink + atomic move) | RW |
 | Writer (DAT) | gestor basado en DAT (igir) de la pata juegos | `media/games` **sin subPath** (lo monta entero) | RW |
-| Consumer | Jellyfin, Navidrome, Komga, RomM | solo su subárbol (`media/comics` + `media/manga` para Komga, `media/music` para Navidrome, `media/games` para RomM) vía `subPath` | `readOnly: true` |
+| Consumer | Jellyfin, Navidrome, Komga, RomM | solo su subárbol (`media/movies` + `media/tv` + `media/youtube` para Jellyfin, `media/comics` + `media/manga` para Komga, `media/music` para Navidrome, `media/games` para RomM) vía `subPath` | `readOnly: true` |
 | Config | todos | `/config` en PVC propio `longhorn-strict-local` | RW |
 
 Reglas:
@@ -29,6 +29,19 @@ Reglas:
 - El aislamiento es el mount, no un permiso: un consumer RO ni ve el resto del árbol.
 - Identidad `568:568 + fsGroup + umask 002`. Lifecycle: `incomplete/` sin backup, `complete/` snapshots only, `media/` Retain + snapshots.
 - Segundo escritor prohibido por defecto: solo un writer mueve/reescribe cada subtree (Lidarr en música, **Chaptarr en libros**, komf/comictagger a futuro en comics). komf reescribe `ComicInfo.xml` dentro del CBZ → si se enciende, es el único que toca el zip. En juegos el writer único es el gestor DAT, nunca RomM (ver §Pata videojuegos).
+
+## `youtube/` — ACTIVA 2026-11-18 (Cine Harness Fase 0)
+
+Rung: Fase 0 de `odd/tasks/cine-harness.md`; decisión en `docs/research/cine-harness-decision.md` §4.
+
+```text
+/data/media/youtube/tv_shows/{show}/Season {yyyy}/sYYYY.eMMDDHH - {title}
+```
+
+- **Es un kind de media, no una jerarquía dentro de `movies/`.** Mezclarlo con el pool de cine contamina P0 (identidad) y rompe el naming SSOT de Radarr: el preset del writer difiere, y un archivo de YouTube no es una obra con `tmdb_id`.
+- **La profundidad la fija el preset, no la taxonomía.** El path es el del preset `TV Show by Date` de ytdl-sub (`{show}/Season {yyyy}` + `sYYYY.eMMDDHH`): editarlo por gusto rompe el matcher del writer, igual que cambiar el slug de plataforma en `games/`.
+- **Jellyfin lo lee como librería separada**, tipo de contenido **TV Show by Date**. Una librería de Jellyfin no puede compartir ninguna parte del path de otra, así que `movies`, `tv` y `youtube` se montan como tres `subPath` hermanos del mismo claim, siempre `readOnly: true`.
+- **Todavía no hay writer.** Fase 0 registra el path y la librería; ytdl-sub (o lo que lo reemplace) es una slice posterior. Por eso `media/youtube` se siembra `568:568` en el claim como paso humano/ops (T0), nunca desde un init container: un lector no crea directorios de biblioteca.
 
 ## Pata videojuegos (DECIDED 2026-11-17)
 

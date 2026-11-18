@@ -1,0 +1,52 @@
+# Bazarr protection (single 2Gi `longhorn-strict-local` /config volume).
+#
+# Mold: apps/media/radarr/base/storage/recurring-jobs.yaml +
+# docs/conventions/longhorn-recurring-jobs.md (daily snapshot 0 3 * * * retain
+# 7; weekly S3 backup 0 4 * * 0 retain 4; concurrency 1; per-app group, never
+# `default`; the cluster defaultBackupStore s3://athanor-backups/longhorn needs
+# no per-job wiring).
+#
+# MEMBERSHIP: Longhorn does NOT copy a PVC label onto the Volume (measured
+# 2026-11-13), so the PVC label in helm-release.yaml is documentation and a
+# handle — not coverage. Verify after the first reconcile that the Volume
+# carries the group label, and apply it imperatively if it does not:
+#   kubectl label volumes.longhorn.io <volume> -n longhorn-system \
+#     recurring-job-group.longhorn.io/bazarr=enabled
+# (resolve `<volume>` live from the claim — never hardcode across rebuilds).
+# Fleet census + repair: odd/tasks/longhorn-recurring-job-membership.md.
+#
+# WHAT THIS PROTECTS: config.yaml (language profiles, enabled providers, path
+# mappings) and db.sqlite3 (per-item subtitle history, blacklist). The MATCHED
+# sidecars themselves live next to the video in the `qbittorrent-data` claim and
+# are covered by that claim's own lane; anything that is lost here costs a
+# re-search, not a re-download of media.
+#
+# NO class-wide recurringJobSelector: `longhorn-strict-local` is shared by the
+# whole fleet.
+apiVersion: longhorn.io/v1beta2
+kind: RecurringJob
+metadata:
+  name: bazarr-daily-snapshot
+  namespace: longhorn-system
+spec:
+  name: bazarr-daily-snapshot
+  groups:
+    - bazarr
+  task: snapshot # fast local snapshot; offsite is the weekly job
+  cron: "0 3 * * *"
+  retain: 7
+  concurrency: 1
+---
+apiVersion: longhorn.io/v1beta2
+kind: RecurringJob
+metadata:
+  name: bazarr-weekly-backup
+  namespace: longhorn-system
+spec:
+  name: bazarr-weekly-backup
+  groups:
+    - bazarr
+  task: backup # snapshot + incremental blocks to the cluster S3 backup target
+  cron: "0 4 * * 0"
+  retain: 4
+  concurrency: 1

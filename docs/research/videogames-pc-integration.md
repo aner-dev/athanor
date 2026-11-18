@@ -73,6 +73,18 @@ Riesgos adicionales que el criterio ya nombra: incoherencia de IP (Prowlarr nave
 
 `reconsider_if:` aparece un manifiesto falsable (hash publicado y verificable) para juegos comerciales de PC **y** Prowlarr gana tipo de aplicación juegos. Sin esas dos condiciones juntas, la lane no reabre.
 
+### Fuentes de bytes evaluadas (2026-11-18)
+
+| Fuente | Qué es | Veredicto |
+|---|---|---|
+| **Myrient** | DDL de sets curados, 390 TB | **† cerrada 31-03-2026** (costos). Sucesor: **Minerva Archive**, redistribuido por torrents tras respaldo comunitario de 385 TB |
+| **Minerva Archive** | Sucesora de Myrient; magnets por consola | **candidata**: los sets siguen siendo las colecciones que el DAT describe → verificable contra DAT. El magnet por consola es el diseño de distribución de 385 TB, no desprolijidad |
+| **hShop** | eShop de 3DS, vivo | fuera de alcance (un solo dominio, 3DS) |
+| **pspkg.com** | Paquetes PS3/PS4/PS5, bien mantenido | **rechazada (c, d)**: su catálogo es justo el segmento que este host no ejecuta (RPCS3 no alcanza, shadPS4 ~18-28 % y AAA no bootean, PS5 sin emulador usable). Sin manifiesto verificable. `reconsider_if:` GPU que habilite RPCS3/shadPS4 |
+| **apunkagames / superpsx** | Repacks de PC y colecciones PSX | **rechazada (a, b, c, d)**: repack sin manifiesto, sin puente de identidad, sin modo documentado |
+
+Regla que ordena esta tabla: **transporte ≠ integridad ≠ privacidad.** HTTP no descalifica (Myrient y Vimm son HTTP; Minerva es torrent); lo que descalifica es no tener manifiesto verificable o derrotar un control de acceso. La integridad se consigue de dos formas: **retroactiva** (verificar contra DAT) o **propia** (hashear al ingresar y registrar `URL + fecha + sha256`, el patrón `manifest.jsonl` de R5).
+
 **Interfaz que sí queda abierta:** el writer de `media/games` recibe archivos verificados y es source-agnostic. Cualquier fuente futura que produzca archivos con hash entra por ahí sin rediseñar storage, CNP ni reader.
 
 ## 5. L4 — Tracking: diseño propuesto

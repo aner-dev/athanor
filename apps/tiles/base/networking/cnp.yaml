@@ -15,4 +15,12 @@ spec:
             k8s:io.kubernetes.pod.namespace: "kube-system"
       toPorts:
         - ports: [{ port: "8080", protocol: TCP }]
+    # Workaround Cilium#49297 (precedent: ntfy CNP rule 5). Without it the edge
+    # Authelia filter answers 302 and hides a backend that never connects.
+    - fromEntities:
+        - ingress
+        - world
+        - host
+      toPorts:
+        - ports: [{ port: "8080", protocol: TCP }]
   egress: []

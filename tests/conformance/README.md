@@ -88,11 +88,24 @@ judged without the layers that already gate its manifests.
 
 ## Current state (deliberate)
 
-Every probe now has a behavioural command. Two of them (P5, P7) need a k3d lane
-that this branch could not create, so they still `SKIP` here and say so — that is
-the contract working, not the skeleton. `CONFORMANCE_CLUSTER=live` does **not**
+Every probe now has a behavioural command. `CONFORMANCE_CLUSTER=live` does **not**
 satisfy a k3d probe: the vehicles are distinct, and the k3d scripts refuse a live
-context by design.
+context by design. Which k3d lane you use decides what can pass — measured
+2026-11-18 on rootful podman:
+
+| Probe | `k3d:instant` (bare k3s) | `k3d:up` (Cilium) |
+|---|---|---|
+| P1, P2 | PASS | PASS |
+| P4 `cnp-connectivity` | **FAIL** — `no cilium agent DaemonSet`; the vehicle is wrong, not the policy | **PASS** — every CNP/CCNP compiled and was admitted by the agent |
+| P5 `storage` | PASS (6/6) | PASS |
+| P7 `secrets` | signal | signal — no lane bootstraps Flux into apps, so there is no ESO CRD |
+| P3, P6 | SKIP (live) | SKIP (live) |
+
+**Run the contract only after the lane is ready.** Called 8 seconds after
+`k3d:up`, while the node is still `NotReady`, P4 reports a spurious `FAIL`
+because the cilium DaemonSet has not rolled out yet. `mise run k3d:validate`
+waits on `cilium status --wait`; run it first, or the green you get is a lie in
+the other direction.
 
 ### `gate` vs `signal`
 
@@ -103,15 +116,19 @@ It governs the **behavioural** half only.
 - A **signal** that fails prints `SIGNAL`, is named in the verdict line, and does
   not change the exit code. A signal is never a pass.
 
-A row may be a signal only when its red is debt another slice owns — never to
-quiet this branch's own defect. **Three rows are signals today**, each with a
-written promotion condition:
+A row may be a signal only when its red is debt another slice owns, or when its
+happy path has never run. **Two rows are signals today**, each with a written
+promotion condition:
 
 | Probe | Why a signal | Promoted when |
 |---|---|---|
 | P6 `backup` | measures 0 fresh backups over the volumes enrolled in a job group — prior debt, captured in `tests/conformance/p6-backup-baseline.txt` | the volumes are enrolled and one backup cycle completes |
-| P5 `storage` | its happy path has **never run**: no k3d lane could be created where this landed, so the write/read-back/teardown steps are unproven code | a lane run shows all six steps green |
 | P7 `secrets` | the ephemeral lane ships **no apps** (`mise/tasks/k3d/validate`: Flux is installed but never bootstrapped), so the ESO CRD is absent and the probe exits 3 at its precondition; two `ExternalSecret`s are also intentionally un-synced until human adoption | the lane bootstraps Flux and the apps, and the two un-synced secrets are adopted |
+
+**P5 is a gate as of 2026-11-18**: run against a real disposable lane it passed all
+six steps — `local-path` present, PVC Bound, 27 bytes written, read back byte for
+byte from a second pod, every object removed. It was a signal only while its
+happy path had never executed, and that period is over.
 
 **A probe whose happy path has never run is not a gate.** Wiring one as a gate
 would turn every PR in the repo red for a defect none of them introduced

@@ -67,12 +67,12 @@ rules travelled with them:
 - **`gate` vs `signal`.** A gate that fails fails the run; a signal that fails is
   recorded, named in the verdict and does not block. A row may be a signal only
   when its red is debt another slice owns, or when its happy path has never run.
-  Today `P6`, `P5` and `P7` are signals: P6 measures 0 fresh backups over the
-  volumes enrolled in a group (prior debt in
-  `tests/conformance/p6-backup-baseline.txt`), P5's six steps have never
-  completed because no lane could be created, and P7 cannot reach its own
-  precondition in a lane that ships no apps. Each promotion condition is written
-  beside the probe.
+  Today `P6` and `P7` are signals: P6 measures 0 fresh backups over the volumes
+  enrolled in a group (prior debt in `tests/conformance/p6-backup-baseline.txt`),
+  and P7 cannot reach its own precondition in a lane that ships no apps. Each
+  promotion condition is written beside the probe. `P5` was a signal until
+  2026-11-18, when a real disposable lane passed all six of its steps; it is a
+  gate now.
 
 Until the branch lands on `main`, Flux reconciles `main` only, so the
 behavioural column is unanswerable for branch content. The strongest

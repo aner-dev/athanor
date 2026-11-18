@@ -13,19 +13,33 @@ license: Apache-2.0
 
 The phone is a lane node with two channels that do not overlap. adb can never
 execute inside Termux (Android UID boundary: `adb shell` is user `shell`,
-Termux is `u0_aXXX`); SSH is the only exec channel.
+Termux is `u0_aXXX`); SSH is the only exec channel. Kernel UID boundary (measured): `adb shell`
+runs as uid `shell`, Termux as `u0_aXXX` — cross-UID `kill` answers
+`Operation not permitted`, so adb can never revive, signal, or write into
+Termux; device-level ops only (`am`, `dumpsys`, `logcat`, `settings`,
+`reverse`, `force-stop` as last resort).
 
 ## Access and identity
 
 - **Exec (Termux):** `sshd:8022` + ed25519 **dedicated per device**
   (`~/.ssh/mobile_<device>`, empty passphrase, comment `<user>-<model>`).
   No other key ever touches the phone.
-- **Agent-side auth: `phone:agent` wrapper** (`mise run phone:agent`, human
+- **Client config (PC `~/.ssh/config`, human-owned, REQUIRED):** if the
+global config pins `IdentityAgent` or `IdentitiesOnly`, both win over env
+(measured: env socket ignored, agent keys never offered). Add a per-device
+stanza overriding both:
+`Host <alias>` / `HostName <lan-ip>` / `Port 8022` / `User u0_aXXX` /
+`IdentitiesOnly yes` / `IdentityFile ~/.ssh/mobile_<dev>` /
+`IdentityAgent /tmp/phone-agent.sock`. The agent then runs `ssh <alias> …`
+with no paths and no env.
+- **Agent loader: `phone:agent` wrapper** (`mise run phone:agent`, human
   terminal, `gh:agent`/`gt:agent` shape). The human evals its output once per
-  session (the passphrase entry is theirs) and hands the agent only the socket
-  path; the agent then runs `SSH_AUTH_SOCK=<sock> ssh …`. Key material never
-  enters any transcript, and the agent never reads `~/.ssh`. Until the human
-  evals it in a session, SSH steps stay human-run from agent pastes.
+  reboot; agent shells use the fixed socket `/tmp/phone-agent.sock` directly
+  (no path handoff). The dedicated key has no passphrase, so eval never
+  prompts and plain ssh-agent never asks per-use confirmation. Key material
+  never enters any transcript, and the agent never reads `~/.ssh`. Until the
+  human evals it, SSH steps stay human-run from agent pastes. Closeout:
+  `pkill -f "ssh-agent -a /tmp/phone-agent.sock"`.
 - **Device (adb):** wireless pairing + `adb connect`; `am`, `dumpsys`,
   `logcat`, `settings`, `reverse`. Nothing secret transits adb.
 - **Phone holds zero homelab secrets.** No OpenBao root, no SOPS keys, no
@@ -47,6 +61,10 @@ Termux is `u0_aXXX`); SSH is the only exec channel.
   `printf '%s\n'` one-liners; heredocs banned.
 - Closeout always: rotate transcript-exposed tokens, stop bg forwarders,
   `adb reverse --remove`, unpair only if the device is retired.
+- Termux-side `~/.local/bin/sshd-keep.sh` supervisor revives D-state or dead
+  `sshd` every 60s (agents deploy it via scp; log in `~/.local/share/`).
+  Post-reboot one-liner in the script header; closeout kills it. The manual
+  `pkill` era is over.
 
 ## Decision Gates
 

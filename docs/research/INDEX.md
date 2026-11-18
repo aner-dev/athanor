@@ -12,6 +12,16 @@ on one line. Engram mirror topic is noted where one exists (recovery path:
 | --- | ----- |
 | [cilium-issues-index](cilium-issues-index.md) | Every Cilium issue touched: live FQDN state, open upstream with local verdicts, ruled-out one-liners, decoders |
 
+## Incident chain: Longhorn silent backup gap (2026-10-28 → 2026-11-18)
+
+Read in timeline order. Verdict: per-app labels never enrolled (PVC label does not propagate) + `default` group with no jobs = scheduled silence; fix in 5 layers (ADR-131 lifecycle classes, 4 class jobs, 18 live labels, ordered shutdown, per-volume observability), proven by a disposable chaos loop with zero leftovers. First 03:10 firing post-merge pending.
+
+| Date | Doc | One line |
+| ---- | --- | -------- |
+| 2026-11-18 | [postmortem-2026-11-18-longhorn-plane](postmortem-2026-11-18-longhorn-plane.md) | **Start here**: timeline, ruled-out hypotheses, 5-layer fix, open threads |
+| 2026-11-18 | [TIL firing-not-label](../til/2026-11-18-longhorn-firing-not-label.md) | One-idea version: the label does not protect, the firing does; job before label |
+| 2026-11-18 | [TIL retain-no-autogc](../til/2026-11-18-longhorn-retain-no-autogc.md) | One-idea version: Retain never GCs; manual teardown order + `--wait=false` |
+
 ## Incident chain: gateway Envoy→pod stall (2026-11-02 → 2026-11-04)
 
 Read in timeline order. Verdict: BPF host routing drops the TPROXY reply;

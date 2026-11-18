@@ -15,6 +15,7 @@ Fase 1 del Cine Harness: writers P0/P1 + reader + subs. Pre-merge, sin tocar cl�
 - T4 (S4): validación k3d + gates — route: verify, commit
 - T5 (fix-round review 2026-11-18): metadata PR (type:feature + assignee) + log entry + comentario fix-round — route: fix, commit
 - T6 (fix CI L2+L3 2026-11-18): identity-plane-coverage rows app-login para jellyfin+bazarr + log entry — route: fix, commit
+- T7 (fix CI TIL 2026-11-18): bullet letterboxd en docs/til/README.md + log entry — route: fix, commit
 
 ## Log
 - L1 (user, verbatim 2026-11-18): "Explicame un poquito más la fase 1. Vamos a desplegar Basar, pero que hace Basar. Quiero entenderlo más arquitectural y funcionalmente y de diseño. Y si podés hacer esa explicación vos mientras arrancas la fase 1 con un Gentle AI worker que esté ejecutando en paralelo sería ideal."
@@ -41,3 +42,4 @@ Fase 1 del Cine Harness: writers P0/P1 + reader + subs. Pre-merge, sin tocar cl�
 - L8 (user, verbatim 2026-11-18): "Si crees que vale la pena un fixed round, ejecutalo vos ahora mismo. Crear el PR y después mergeamos post merge y testing. Ejecuta todas esas pequeñas refinings que podrías hacer."
 - L9 (2026-11-18): fix-round ejecutado en lane feat/cine-harness-phase1 (PR #639 ya existía, no se creó PR nuevo). T5: label type:feature + assignee forgejo_admin aplicados; record L7 jellyfin verificado ausente pero con doble parent (http+websecure) — NO agregado a ciegas para no romper el gate; segundo escritor Bazarr (.srt siblings) + seeding youtube 568:568 por ops + lane familia jellyfin como seam P4 documentados en comentario del PR. Rama shared (PR abierto) → merge-only, sin rebase ni force-push.
 - L10 (user, verbatim 2026-11-18): "#639 tiene CI fallo en JOB" + "si, ejecuta". T6: L2+L3 GATE rojo por identity-plane coverage NEW 2 (gate bazarr + gate jellyfin, PASS 73/FAIL 8/baselined 6). Fix: dos filas app-login/n/a en docs/conventions/identity-plane-coverage.md con blocker (precedente komga; sin ExternalAuth a propósito — Jellyfin rompería clientes nativos, Bazarr es sidecar de familia). Local: PASS 77/FAIL 6/baselined 6/NEW 0/STALE 0.
+- L11 (2026-11-18): T7 — run 1119 trajo un segundo GATE rojo: TIL index (indexed 159/on disk 160, falta bullet del TIL letterboxd del slice). Fix: bullet en docs/til/README.md arriba del grupo 2026-11-18; local 160/160 PASS. Sin baseline, era fila faltante, no flake.

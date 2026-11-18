@@ -54,6 +54,23 @@ Those need the live cluster:
 | Is a target alive and scraped? | `up{job="X"}` | PromQL against the live VMSingle |
 | Did an alert fire and reach the notifier? | `vmalert` `/api/v1/rules` + Alertmanager | live |
 | Is the pipeline draining? | `vm_persistentqueue_bytes_pending` | live |
+| Is a backup fresh, and is every volume actually enrolled in a job group? | `recurringjobs` + `volumes` + `backups.longhorn.io` | `scripts/lib/probe-p6-backup-freshness.sh` (`signal` — see below) |
+
+The four probes that used to declare a lane without a command now carry one
+(`scripts/lib/probe-p{3,5,6,7}-*.sh`) and run when their vehicle is declared. Two
+rules travelled with them:
+
+- **A vehicle is not a ladder.** `CONFORMANCE_CLUSTER=live` does not enable a
+  `k3d` probe: the k3d scripts call the cluster-target guard, which refuses a
+  live context by design, so enabling them under `live` would fail the run for a
+  probe that was never allowed to start.
+- **`gate` vs `signal`.** A gate that fails fails the run; a signal that fails is
+  recorded, named in the verdict and does not block. A row may be a signal only
+  when its red is debt another slice owns. `P6` is the only signal today: it
+  measures 0 fresh backups over the volumes enrolled in a group, which is prior
+  debt captured in `tests/conformance/p6-backup-baseline.txt`, not this
+  branch's defect. Wiring it as a gate would turn every PR red for a defect none
+  of them introduced.
 
 Until the branch lands on `main`, Flux reconciles `main` only, so the
 behavioural column is unanswerable for branch content. The strongest

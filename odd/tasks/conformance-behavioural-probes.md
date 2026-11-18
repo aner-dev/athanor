@@ -20,11 +20,11 @@ declaración explícita y quedan como evidencia de lane, no de CI).
 
 ## Tasks
 
-- T1 [ ] S1,S2 — P3 data-sources: comando comportamental live (VMSingle responde y tiene series de las lanes declaradas). Evidence:
-- T2 [ ] S1,S2,S3 — P6 backup: comando comportamental live sin credenciales (`backups.longhorn.io` frescura), SIGNAL con baseline por la deuda de 42 volúmenes sin grupo. Evidence:
+- T1 [x] S1,S2 — P3 data-sources: comando comportamental live (VMSingle responde y tiene series de las lanes declaradas). Evidence: `scripts/lib/probe-p3-data-sources.sh`; PASS observado 52/53 lanes requeridas, 59 job labels, suma por job 90 == `count(up)` 90. Handoff: `odd/conformance-behavioural-probes/handoff/T1-T2.md`.
+- T2 [x] S1,S2,S3 — P6 backup: comando comportamental live sin credenciales (`backups.longhorn.io` frescura), SIGNAL con baseline por la deuda de 42 volúmenes sin grupo. Evidence: `scripts/lib/probe-p6-backup-freshness.sh`; FAIL honesto 0/6 frescos, backup más nuevo 19.8d; baseline `tests/conformance/p6-backup-baseline.txt`. Corrección de medición: 40 de 46 volúmenes sin grupo, no 42.
 - T3 [ ] S1,S2 — P5 storage: comando comportamental k3d (PVC bindea, escribe, relee, borra) + mitad estática de las clases declaradas. Evidence:
 - T4 [ ] S1,S2 — P7 secrets: comando comportamental k3d (ExternalSecret Ready en la lane). Evidence:
-- T5 [ ] S1 — integrar: tabla del runner, `tests/conformance/README.md`, `verifier-registry.md`, y §9 de `workload-conformance-standard.md` si quedó stale. Evidence:
+- T5 [x] S1 — integrar: tabla del runner (campo `class` gate|signal), `tests/conformance/README.md`, `verifier-registry.md` § "The behavioural gap", `workload-conformance-standard.md` §9. Evidence: `mise run testing:contract` offline → `PASS 2 | SKIP 5 | FAIL 0 | SIGNAL 0`; con `CONFORMANCE_CLUSTER=live` → `PASS 3 | SKIP 3 | SIGNAL 1`, P3 ejecuta de verdad, P6 señalizado.
 - T6 [ ] S1,S2,S3 — ejercitar en lane y registrar veredictos honestos por probe. Evidence:
 
 ## Log
@@ -32,3 +32,5 @@ declaración explícita y quedan como evidencia de lane, no de CI).
 - L1 (user, verbatim, 2026-11-17): "Los cinco props se están arreglando en algún world tree o es un hallazgo que encontramos ahora. Si es así, empezás a arreglarlo vos ahora de punta a punta."
 - L2 (decision, 2026-11-17): no es un hallazgo nuevo. `odd/tasks/testing-harness.md` (PR #482, mergeado 2026-11-14) declaró estos probes como andamio a propósito, y su L7 registra el gap residual **aceptado por el humano**: "review fresca PR #482 acepta `testing:workload` INCOMPLETE (absent) como esperado... Gap residual aceptado por humano en este Log." P4 no está roto: exige k3d y `cluster-target-guard` rechazó correctamente el contexto live `athanor`.
 - L3 (corrección, 2026-11-17): la afirmación previa del padre "5 de 7 probes son andamio muerto, `testing:contract` no puede llegar a PASS" era **inflada**. Preciso: P1/P2 estáticos corren; P4 está cableado y sólo necesita su lane; P3/P5/P6/P7 no tienen comando. La diferencia importa porque "necesita lane" y "no ejecuta nunca" son estados distintos y sólo el segundo es esta feature.
+- L4 (evidence, 2026-11-18): T1/T2 cerrados por worker. P3 cableado y verde contra el clúster vivo (52/53 lanes requeridas; `victoria-metrics-operator` ausente, reportado no fatal). P6 cableado y **rojo honesto**: 0/6 volúmenes enrolados con backup fresco, backup más nuevo 19.8d, 40 volúmenes con sólo `default` y ningún job en ese grupo. Baseline + condición de promoción en `tests/conformance/p6-backup-baseline.txt`.
+- L5 (decision, 2026-11-18): T5 — el runner gana un campo `class` (`gate`|`signal`) que gobierna sólo la mitad comportamental, y arregla un bug de vehículo: `CONFORMANCE_CLUSTER=live` habilitaba probes `k3d`, cuyos scripts llaman al cluster-target-guard y rechazan un contexto vivo por diseño. Declarar `live` y que P4 fallara por eso era culpar a la rama de un probe que nunca pudo correr. P6 es la única señal: su rojo es deuda previa de otra slice.

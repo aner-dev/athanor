@@ -26,12 +26,17 @@ resources:
   - ../gost/base # gost: HTTP+SOCKS forward proxy for arr metadata (arr-forward-proxy)
   - ../soularr/base # soularr: Lidarr<->slskd bridge, idle until L3b lands Lidarr
   - ../chaptarr/base # chaptarr: literature pilot (L3d), IMPORT-ONLY — no indexer, no acquisition, port-forward only
+  - ../audiobookshelf/base # audiobookshelf: spoken library (spoken-pkm-pipeline T7), RW subPaths of qbittorrent-data
+  - ../transcribe/base # transcribe: batch STT CronJob toolbox (spoken-pkm-pipeline T8), suspended — manual clone only
   # Longhorn RecurringJobs live in longhorn-system (own overlays — the bases'
   # `namespace: media` pin would rewrite them; pin-escape rule). Groups stay
   # per-app: `prowlarr`, `qbittorrent`, `qui`, `navidrome`, `lidarr`, `radarr`,
   # `slskd` (never `default`). soularr has no PVC of its own: its only state is
   # the rendered config.ini, rebuilt from the contract on every start.
   # `komga` protects its /config database (libraries, read progress, users).
+  # `audiobookshelf` protects its /config sqlite (users, libraries, listening
+  # progress) — NOT regenerable from the audio files.
+  # `transcribe` has NO RecurringJob: its cache PVC is re-pullable weights.
   # `chaptarr` protects its /config database (authors, books, profiles, history)
   # — the only irreplaceable state of the literature pilot.
   # `romm` protects BOTH of its claims in one group: `romm-data` (saves + save
@@ -47,6 +52,8 @@ resources:
   - ../radarr/base/storage
   - ../slskd/base/storage
   - ../chaptarr/base/storage
+  - ../audiobookshelf/base/storage
+  - ../transcribe/base/storage
 
 # INVARIANT (double-wiring): these pin-escape lines must never share a parent
 # with a per-app instance overlay like `../komga/production` — each of those

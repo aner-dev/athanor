@@ -33,12 +33,14 @@ spec:
                 containerPort: 8080
                 protocol: TCP
             probes:
+              # tcpSocket, no httpGet: con /data vacío nginx responde 403 en /
+              # (directory index forbidden) y kubelet mata el pod sano.
+              # El contenido lo valida el primer extract país, no la probe.
               liveness:
                 enabled: true
                 custom: true
                 spec:
-                  httpGet:
-                    path: /
+                  tcpSocket:
                     port: 8080
                   initialDelaySeconds: 10
                   periodSeconds: 20
@@ -46,8 +48,7 @@ spec:
                 enabled: true
                 custom: true
                 spec:
-                  httpGet:
-                    path: /
+                  tcpSocket:
                     port: 8080
                   initialDelaySeconds: 5
                   periodSeconds: 10

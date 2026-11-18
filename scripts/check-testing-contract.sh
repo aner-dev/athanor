@@ -109,7 +109,9 @@ PROBE_COUNT_EXPECTED=7
 FAILS=0
 SKIPS=0
 PASSES=0
+SIGNALS=0
 FAILED_IDS=()
+SIGNALED_IDS=()
 
 fail() { printf 'FAIL  %s\n' "$1"; FAILS=$((FAILS + 1)); FAILED_IDS+=("$1"); }
 # preconditions are reported separately from probes: the probe counters must
@@ -117,6 +119,11 @@ fail() { printf 'FAIL  %s\n' "$1"; FAILS=$((FAILS + 1)); FAILED_IDS+=("$1"); }
 prepass() { printf 'PASS  %s\n' "$1"; }
 ok() { printf 'PASS  %s\n' "$1"; PASSES=$((PASSES + 1)); }
 skip() { printf 'SKIP  %s\n' "$1"; SKIPS=$((SKIPS + 1)); }
+# A signal is a recorded red that does not block. It exists for one situation:
+# a probe whose claim is false TODAY because of debt another slice owns, where a
+# gate would turn every PR in the repo red for a defect none of them introduced.
+# A signal is never a pass and is always printed in the verdict line.
+signal() { printf 'SIGNAL %s\n' "$1"; SIGNALS=$((SIGNALS + 1)); SIGNALED_IDS+=("$1"); }
 
 echo "== check-testing-contract — preconditions (fail-closed)"
 echo "   contract: odd/tasks/testing-harness.md S1/S2/S3 | lane: CONFORMANCE_CLUSTER=${CONFORMANCE_CLUSTER}"
@@ -203,7 +210,12 @@ fi
 
 # ---- the fixed checklist (S2/S3), seven probes ------------------------------
 # Fields: id | probe | needs(none|k3d|live) | static command | what a PASS proves
-#         | what a PASS cannot prove | behavioural command
+#         | what a PASS cannot prove | behavioural command | class(gate|signal)
+#
+# `class` defaults to gate and only governs the BEHAVIOURAL half: a gate that
+# fails fails the run, a signal that fails is recorded and named in the verdict
+# without blocking. A row may be a signal only when its red is prior debt owned
+# by another slice, never to make this branch's own defect quiet.
 # The invariable list is the contract: probes are never added or skipped
 # per workload. `needs` names the smallest vehicle that could prove the
 # behavioural half; an empty command means no offline half exists at all.
@@ -218,7 +230,7 @@ echo "== conformance probes (${PROBE_COUNT_EXPECTED} fixed; identical for every 
 TOTAL=0
 SEEN_IDS=""
 
-while IFS='|' read -r pid pname pneeds pcmd pproves pcannot pbehaviour; do
+while IFS='|' read -r pid pname pneeds pcmd pproves pcannot pbehaviour pclass; do
   case "$pid" in ''|\#*) continue ;; esac
   TOTAL=$((TOTAL + 1))
 
@@ -232,6 +244,12 @@ while IFS='|' read -r pid pname pneeds pcmd pproves pcannot pbehaviour; do
   case "$pneeds" in
     static|k3d|live) ;;
     *) fail "${label}: invalid 'needs' field (expected static|k3d|live)"; continue ;;
+  esac
+
+  pclass="${pclass:-gate}"
+  case "$pclass" in
+    gate|signal) ;;
+    *) fail "${label}: invalid class field (expected gate|signal)"; continue ;;
   esac
 
   # Static half first: a static FAIL is a FAIL even when the cluster half will
@@ -257,13 +275,21 @@ while IFS='|' read -r pid pname pneeds pcmd pproves pcannot pbehaviour; do
 
   cluster_available=0
   case "$pneeds" in
-    k3d) [ "$CONFORMANCE_CLUSTER" = "k3d" ] || [ "$CONFORMANCE_CLUSTER" = "live" ] && cluster_available=1 ;;
+    # `k3d` and `live` are distinct vehicles, not a ladder: declaring the live
+    # cluster does NOT satisfy a probe whose vehicle is a disposable lane. The
+    # k3d probes call lane-guarded scripts that refuse a live context by design,
+    # so letting `live` enable them would fail the run for a probe that was never
+    # allowed to run — a defect the report would then blame on the branch.
+    k3d) [ "$CONFORMANCE_CLUSTER" = "k3d" ] && cluster_available=1 ;;
     live) [ "$CONFORMANCE_CLUSTER" = "live" ] && cluster_available=1 ;;
   esac
 
   if [ "$cluster_available" -eq 1 ] && [ -n "$pbehaviour" ]; then
     if out="$(bash -c "$pbehaviour" 2>&1)"; then
       ok "${label}: ${pproves} — behavioural half ran on the lane"
+    elif [ "$pclass" = "signal" ]; then
+      signal "${label}: ${pbehaviour} is RED today and recorded as a signal, not a gate"
+      printf '%s\n' "$out" | tail -n 12 | sed 's/^/      /'
     else
       fail "${label}: behavioural command failed: ${pbehaviour}"
       printf '%s\n' "$out" | tail -n 12 | sed 's/^/      /'
@@ -279,11 +305,11 @@ while IFS='|' read -r pid pname pneeds pcmd pproves pcannot pbehaviour; do
 done <<'PROBES'
 P1|vmservicescrape|static|bash scripts/check-scrape-labels.sh|every VMAgent/VMAlert discovery selector matches >=1 object, every lane label resolves to exactly its lane, and each VM*Scrape kind agrees with its lane key|that any target is up or scraped; chart-owned Services stay UNKNOWN|
 P2|vmprobe|static|python3 tests/observability/test_expected_targets_wiring.py|every repo-owned inventory entry (probe jobs included) is reachable from a reconciled root and names the object it promises|that the probe fires or the endpoint answers|
-P3|data-sources|live||that VMSingle holds the series and vmui can read them back|no offline claim at all: data arrival has no static equivalent, so this probe can only ever SKIP without a cluster|
+P3|data-sources|live||that VMSingle answers, holds series for the lanes the inventory declares, and its per-job series sum to its own total|no offline claim at all: data arrival has no static equivalent, so this probe can only ever SKIP without a cluster|bash scripts/lib/probe-p3-data-sources.sh|gate
 P4|cnp-connectivity|k3d|bash scripts/check-namespaces.sh|every long-form CNP/CCNP selector key exists on a namespace (dead-selector guard), every capability label has a consumer, AND every policy compiles and is admitted by the live agent on the lane (scripts/zero-trust-smoke.sh)|that any particular packet is admitted or dropped: the per-lane traffic differential is still unwired|bash scripts/zero-trust-smoke.sh
-P5|storage|k3d||that a PVC on the class the workloads actually use binds and survives a write|no offline claim at all: a bound PVC is a scheduler plus CSI outcome|
-P6|backup|live||that the snapshot landed in the bucket and is fresh|no offline claim at all: freshness is a wall-clock fact about a remote object|
-P7|secrets|k3d|bash scripts/validate-secrets-contract.sh|contract, manifests and naming agree, the in-cluster audit script is valid sh, and the contract still renders (names only, no values)|that OpenBao serves the payload and ExternalSecret projects it into the cluster|
+P5|storage|k3d||that a PVC on the class the LANE provides binds, takes a write, reads it back and is cleaned up|no offline claim at all: a bound PVC is a scheduler plus CSI outcome. The lane class is not the live cluster's class, so this says nothing about longhorn-strict-local binding on the real node|bash scripts/lib/probe-p5-storage-bind.sh|gate
+P6|backup|live||that every volume actually enrolled in a RecurringJob group holds a Completed backup inside that job's own cadence window|that the bytes reached the object store: this reads Longhorn's records only and never the bucket. It also says nothing about volumes enrolled in a group no job targets|bash scripts/lib/probe-p6-backup-freshness.sh|signal
+P7|secrets|k3d|bash scripts/validate-secrets-contract.sh|contract, manifests and naming agree, the in-cluster audit script is valid sh, and the contract still renders (names only, no values)|that OpenBao serves the payload and ExternalSecret projects it into the cluster|bash scripts/lib/probe-p7-secrets-projection.sh|signal
 PROBES
 
 # The checklist itself is a contract: a shortened list is a FAIL, not a PASS.
@@ -294,7 +320,7 @@ fi
 # ---- verdict ----------------------------------------------------------------
 echo
 echo "== verdict"
-printf 'probes: %d | PASS %d | SKIP %d | FAIL %d\n' "$TOTAL" "$PASSES" "$SKIPS" "$FAILS"
+printf 'probes: %d | PASS %d | SKIP %d | FAIL %d | SIGNAL %d\n' "$TOTAL" "$PASSES" "$SKIPS" "$FAILS" "$SIGNALS"
 
 if [ "$FAILS" -gt 0 ]; then
   printf 'verdict: FAIL — %s\n' "${FAILED_IDS[*]}"
@@ -303,9 +329,15 @@ fi
 
 if [ "$SKIPS" -gt 0 ]; then
   printf 'verdict: INCOMPLETE — %d probe(s) need a cluster (%s).\n' \
-    "$SKIPS" "$([ "$CONFORMANCE_CLUSTER" = "none" ] && printf 'declare CONFORMANCE_CLUSTER=k3d|live in the lane' || printf 'the remaining skips are rows with no behavioural command, or probes that need a live cluster')"
+    "$SKIPS" "$([ "$CONFORMANCE_CLUSTER" = "none" ] && printf 'declare CONFORMANCE_CLUSTER=k3d|live in the lane' || printf 'declare the vehicle each skip names: CONFORMANCE_CLUSTER=live never satisfies a k3d probe')"
   echo "A pre-PR testing verdict is NEVER PASS without the cluster half (S1 fail-closed)."
   exit 2
+fi
+
+if [ "$SIGNALS" -gt 0 ]; then
+  printf 'verdict: PASS (with %d recorded signal(s)) — %s\n' "$SIGNALS" "${SIGNALED_IDS[*]}"
+  echo "A signal is not a pass: it names a claim that does not hold today and whose debt another slice owns."
+  exit 0
 fi
 
 echo "verdict: PASS — all ${PROBE_COUNT_EXPECTED} conformance probes ran and passed."

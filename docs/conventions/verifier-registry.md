@@ -54,6 +54,25 @@ Those need the live cluster:
 | Is a target alive and scraped? | `up{job="X"}` | PromQL against the live VMSingle |
 | Did an alert fire and reach the notifier? | `vmalert` `/api/v1/rules` + Alertmanager | live |
 | Is the pipeline draining? | `vm_persistentqueue_bytes_pending` | live |
+| Is a backup fresh, and is every volume actually enrolled in a job group? | `recurringjobs` + `volumes` + `backups.longhorn.io` | `scripts/lib/probe-p6-backup-freshness.sh` (`signal` — see below) |
+
+The four probes that used to declare a lane without a command now carry one
+(`scripts/lib/probe-p{3,5,6,7}-*.sh`) and run when their vehicle is declared. Two
+rules travelled with them:
+
+- **A vehicle is not a ladder.** `CONFORMANCE_CLUSTER=live` does not enable a
+  `k3d` probe: the k3d scripts call the cluster-target guard, which refuses a
+  live context by design, so enabling them under `live` would fail the run for a
+  probe that was never allowed to start.
+- **`gate` vs `signal`.** A gate that fails fails the run; a signal that fails is
+  recorded, named in the verdict and does not block. A row may be a signal only
+  when its red is debt another slice owns, or when its happy path has never run.
+  Today `P6` and `P7` are signals: P6 measures 0 fresh backups over the volumes
+  enrolled in a group (prior debt in `tests/conformance/p6-backup-baseline.txt`),
+  and P7 cannot reach its own precondition in a lane that ships no apps. Each
+  promotion condition is written beside the probe. `P5` was a signal until
+  2026-11-18, when a real disposable lane passed all six of its steps; it is a
+  gate now.
 
 Until the branch lands on `main`, Flux reconciles `main` only, so the
 behavioural column is unanswerable for branch content. The strongest
@@ -72,7 +91,7 @@ the steps are not reorderable:
 | # | Step | Vehicle | Declared lane | What a verdict there means |
 |---|------|---------|---------------|----------------------------|
 | 1 | **Worktree** | `mise run testing:contract` and `mise run testing:workload` in the feature worktree | `CONFORMANCE_CLUSTER=none` (default) | The static halves run and their failures are real defects, and the plan half can reach `FILLED` here — it has no cluster dimension. The envelope half reports `INCOMPLETE` (exit 2), the expected offline outcome and **not** a pass: the phase has started, not finished. |
-| 2 | **k3d** | the disposable lane: `mise run k3d:up`, then `CONFORMANCE_CLUSTER=k3d mise run testing:contract`, then `mise run k3d:down` | `k3d` | The behavioural halves of the probes that declare `k3d` may run. This is the **only** place a pre-merge `PASS` is reachable. A `FAIL` here blocks the push. |
+| 2 | **k3d** | the disposable lane: `mise run k3d:up`, then `CONFORMANCE_CLUSTER=k3d mise run testing:contract`, then `mise run k3d:down` | `k3d` | The behavioural halves of the probes that declare `k3d` may run. A `FAIL` here blocks the push. **Not** a guaranteed `PASS`: the ephemeral cluster ships no apps (`mise/tasks/k3d/validate`: Flux is installed but never bootstrapped), so a probe whose precondition is an in-cluster CRD exits 3 there — which is why `P7` is a `signal` and not a gate until the lane bootstraps. |
 | 3 | **Push** | `git push forgejo <branch>` | — | The branch is published; nothing about testing is proven by the push itself. |
 | 4 | **CI validation** | `.forgejo/workflows/pr-gate.yaml` (L1/L2/L3, contract and inventory gates) | none — offline by charter | Manifests render and validate. It never proves behaviour, and it never gains a cluster, a kubeconfig, or a `flux diff` to do so. |
 | 5 | **Merge** | `gt` PR against `forgejo`, human-merged after a fresh-session review | — | PR merge is a human decision; the pre-PR verdict from step 2 is its testing evidence, not CI's green. |

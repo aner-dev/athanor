@@ -374,7 +374,7 @@ spec:
     strategy: Setters
 ```
 
-Then in `deploy/app.yaml`, mark the image:
+Then in `upstream:deploy/app.yaml`, mark the image:
 ```yaml
 image: ghcr.io/org/my-app:1.2.3  # {"$imagepolicy": "flux-system:my-app"}
 ```

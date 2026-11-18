@@ -1,0 +1,9 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+# Pin-escape: RecurringJobs live in `longhorn-system`. NO namespace pin here
+# (base/ carries `media`) — wired from production/kustomization.yaml instead
+# (same shape as navidrome). Deliberately no `labels:` either: Longhorn reads
+# the `groups:` field, and PVC-copy of labels was measured to never happen.
+resources:
+  - recurring-jobs.yaml

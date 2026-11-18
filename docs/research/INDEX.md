@@ -12,6 +12,16 @@ on one line. Engram mirror topic is noted where one exists (recovery path:
 | --- | ----- |
 | [cilium-issues-index](cilium-issues-index.md) | Every Cilium issue touched: live FQDN state, open upstream with local verdicts, ruled-out one-liners, decoders |
 
+## Incident chain: Longhorn silent backup gap (2026-10-28 → 2026-11-18)
+
+Read in timeline order. Verdict: per-app labels never enrolled (PVC label does not propagate) + `default` group with no jobs = scheduled silence; fix in 5 layers (ADR-131 lifecycle classes, 4 class jobs, 18 live labels, ordered shutdown, per-volume observability), proven by a disposable chaos loop with zero leftovers. First 03:10 firing post-merge pending.
+
+| Date | Doc | One line |
+| ---- | --- | -------- |
+| 2026-11-18 | [postmortem-2026-11-18-longhorn-plane](postmortem-2026-11-18-longhorn-plane.md) | **Start here**: timeline, ruled-out hypotheses, 5-layer fix, open threads |
+| 2026-11-18 | [TIL firing-not-label](../til/2026-11-18-longhorn-firing-not-label.md) | One-idea version: the label does not protect, the firing does; job before label |
+| 2026-11-18 | [TIL retain-no-autogc](../til/2026-11-18-longhorn-retain-no-autogc.md) | One-idea version: Retain never GCs; manual teardown order + `--wait=false` |
+
 ## Incident chain: gateway Envoy→pod stall (2026-11-02 → 2026-11-04)
 
 Read in timeline order. Verdict: BPF host routing drops the TPROXY reply;
@@ -39,6 +49,13 @@ Upstream: `cilium/cilium#49784` (ours, open), `#35559`/`#30510`/`#32592`
 | `cilium-issues-index.md` | Sección `Pending (NOT FILED)` actualizada: mecanismo medido (`transparent=null` + TPROXY contando), contrapruebas y los cuatro valores retirados |
 | `cilium-gateway-l7-upstream-issue.draft.md` | Draft parkeado (Cilium no procesa issues de IA); update 2026-11-15 con el mecanismo y la nota de alcance DNS |
 
+## Incident chain: Komga double volume-entry stall (2026-11-17)
+
+| Doc | About |
+| --- | ----- |
+| [postmortem-2026-11-17-komga-pod-stall](postmortem-2026-11-17-komga-pod-stall.md) | **Start here**: pod 1h en `ContainerCreating` sin IP; k3s.log nombra `failed to process volumes=[comics]`; throwaways A/B/C prueban shape→fix; rev 2 race + `suspend/resume`. Fix PR #602. Engram topic: `komga-pod-stall-2026-11-17` |
+| [TIL komga-double-volume-entry](../til/2026-11-17-komga-double-volume-entry.md) | One-idea version: dos entries del mismo PVC cuelgan el kubelet; una entry + N mounts arranca |
+
 ## Other research
 
 | Doc | About |
@@ -53,6 +70,10 @@ Upstream: `cilium/cilium#49784` (ours, open), `#35559`/`#30510`/`#32592`
 | [linux-gaming-wine](linux-gaming-wine.md) | Wine/Proton y stack Linux para PC games: por caso, limite DAT/RomM, gaps por medir |
 | [videogames-ecosystem-reference](videogames-ecosystem-reference.md) | Ecosystem reference: 2 semilla + 12 indie + 7 creadores + 6 rechazo; §5 tabla 3 mandos lista para ficha |
 | [videogames-controllers](videogames-controllers.md) | Mandos arr-stack 2026-11-18: A1 Ultimate 2C ROI, A2 Ultimate 2 TMR + DualSense optima, B originales por titulo; extiende lane §6 |
+| [youtube-egress-privacy](youtube-egress-privacy.md) | 2026-11-18 · Egress para ytdl-sub: directo residencial por default, proxy gluetun opt-in, Tor descartado; con trigger de revisión |
+| [document-management-alternatives](document-management-alternatives.md) | 2026-11-17 · DMS paperless-like para LIFESPAN: paperless-ngx diferida por cociente, carpeta + toolkit-CLI elegida (ADR-128), piloto liviano de fase-2 con gates G0–G4 |
+| [factura-e-study-strategy](factura-e-study-strategy.md) | 2026-11-17 · Orden de estudio Factura E (CUIT → PV E → MiPyME → prueba) y filtro de tutorial: ningún video ni link profundo se afirma sin verificar |
+| [post-job-operations](post-job-operations.md) | 2026-11-17 · Checklist del día que se firma la oferta: alta de monotributo, punto de venta E y primer vault; roles en git, valores fuera |
 | [homelab-dashboard](homelab-dashboard.md) | Homepage Fase 1, arr-dashboard DEFER con trigger; SparkBox descartado (appliance, no chart) |
 | [matrix-selfhost-audit](matrix-selfhost-audit.md) | Matrix selfhost pre-deploy audit: k8s vs host, Synapse vs Dendrite vs Conduit-family — verdict Synapse monolith + CNPG, docs-only |
 | [postmortem-2026-11-14-contingent-dns-grant](postmortem-2026-11-14-contingent-dns-grant.md) | DNS granted by identity only worked while the node translated the ClusterIP pre-policy; address lanes shipped (`c5df5f20`), no outage |

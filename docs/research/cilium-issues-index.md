@@ -12,7 +12,7 @@ Source of truth is the linked file, not this table. Live states verified
 `ddns-updater */5` failing continuously; FQDN cache empty; redirect installs
 but the proxy stays mute (EAI_AGAIN) with `xt_TPROXY` loaded AND with
 `accept_local=1` on 69 `lxc*` (two 3.5-min canaries, 2026-11-13). Rule:
-`infrastructure/.../cilium/base/observability/alerts-rules/fqdn-egress-rules.yaml`
+`infrastructure/controllers/core/networking/cilium/base/observability/alerts-rules/fqdn-egress-rules.yaml`
 (VMRule `cilium-fqdn-egress-alerts`, kube-system, operational). Standard:
 ADR-122 (DNS-only `rules.dns` + `toFQDNs`, `rules.http` out, green-canary gate).
 Upstream report drafted but PARKED (operator boundary: Cilium ignores

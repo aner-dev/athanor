@@ -12,6 +12,8 @@ One file per surprise. Small, dated, searchable. If it grows into a decision, it
 
 ## Index
 
+- 2026-11-18-longhorn-retain-no-autogc.md
+- 2026-11-18-longhorn-firing-not-label.md
 - 2026-11-16-admission-webhook-escapes-offline-checks.md
 - 2026-11-16-deleted-account-leaves-an-orphan-cookie.md
 - 2026-01-27-cnpg-ghost-pvc-expansion.md
@@ -168,3 +170,4 @@ One file per surprise. Small, dated, searchable. If it grows into a decision, it
 - k3d-agentic-harness-research.md
 - 2026-11-16-mise-cluster-target.md
 - 2026-11-16-plan-output-that-mimics-side-effects.md
+- 2026-11-17-komga-double-volume-entry.md

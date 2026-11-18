@@ -95,8 +95,8 @@ DELETE /api/v1/admin/users/{username}/tokens/{id} revoke by id
 ```
 
 Admin-token-authenticated and explicitly **not** requiring Basic auth
-(`routers/api/v1/admin/user_token.go` and its route registration in
-`routers/api/v1/api.go`, verified at tag `v17.0.1`). No password, no UI, no
+(`upstream:routers/api/v1/admin/user_token.go` and its route registration in
+`upstream:routers/api/v1/api.go`, verified at tag `v17.0.1`). No password, no UI, no
 cluster write. The whole `/admin` group additionally requires the **Admin
 scope category** on the calling token (`tokenRequiresScopes(Admin)` in the
 same file) at Write level for POST/DELETE (`requiredScopeLevel`).

@@ -204,15 +204,18 @@ spec:
       # never a manifest one: no init container here, because writing/chowning
       # the library is the PRODUCER's job, not the reader's (lidarr's
       # init-media-music is the writer-side counterexample).
-      comics:
+      # FIX 2026-11-17 (komga-pod-stall): ONE entry for the shared claim.
+      # Two entries referencing the same PVC wedged volume setup with
+      # `failed to process volumes=[comics]: context deadline exceeded`
+      # (3 pods + 1 throwaway across a reboot; live throwaways proved
+      # 1-entry+2-subPath-mounts starts in seconds while 2-entries stalls).
+      # Single entry + two subPath mounts keeps both UI library roots.
+      media-library:
         existingClaim: qbittorrent-data
         globalMounts:
           - path: /data/media/comics
             subPath: media/comics
             readOnly: true
-      manga:
-        existingClaim: qbittorrent-data
-        globalMounts:
           - path: /data/media/manga
             subPath: media/manga
             readOnly: true

@@ -60,7 +60,7 @@ Notes that matter:
   no D-Bus, no access prompt), then `secret-tool lookup` while that DB is
   unprovisioned — so today's pop-up means the machine DB is missing, not that
   batching failed (sysadmin ADR-015).
-- Full `keepassxc-cli` command reference (hands-on verified, dummy data only): sysadmin `skills/keepassxc-cli/SKILL.md` — invocation shape, verified table, value-move ceremony.
+- Full `keepassxc-cli` command reference (hands-on verified, dummy data only): sysadmin `upstream:skills/keepassxc-cli/SKILL.md` — invocation shape, verified table, value-move ceremony.
 - Never `export BAO_TOKEN` expecting it to survive to your next tool call.
   It won't. Each call starts unset.
 - Values live in shell vars and die with `unset` in the same call. Never

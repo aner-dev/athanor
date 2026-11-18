@@ -110,4 +110,4 @@ branch.
 - `docs/adr/047-rustfs-s3-buckets-naming-convention.md`
 - `docs/adr/104-cnpg-class-governance-backup-ownership.md`
 - `docs/adr/108-snapshot-lanes-csi-vs-longhorn-scheduler.md`
-- `apps/qbittorrent/base/storage/pvc-data.yaml`
+- `apps/media/qbittorrent/base/storage/pvc-data.yaml`

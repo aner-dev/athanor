@@ -246,6 +246,8 @@ assertion appears in both.
 | every assertion cites its fetch-log source (§4.3) | yes | `scripts/check-workload-plan.sh` via `mise run testing:workload` (`Fetch` column, `F#` must exist in the fetch log) |
 | no assertion duplicated across halves | **no** — the fix-locus test is a reviewer's question | this file, §1 |
 | `unverifiable` recorded when no surface exists | **no** — review | this file, §6 |
+| every conformance probe carries a behavioural command | yes | `scripts/check-testing-contract.sh` — a row without one is reported `NOT WIRED`, never a silent PASS |
+| a probe whose red is prior debt does not block the branch | yes, by declaration | the row's `class` field (`gate|signal`); a signal is named in the verdict and never counted as a pass. Promotion condition lives with the probe's baseline |
 
 The three plan-side checks (file presence, filled assertion table, and the
 §4.3 fetch-link) landed as `scripts/check-workload-plan.sh` (`mise run testing:workload`). A green

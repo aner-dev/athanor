@@ -10,16 +10,17 @@ El host no está limitado por CPU ni por RAM. Está limitado por **ancho de band
 | | Ryzen 5 5600GT · Vega 7 | PS4 base | Ratio |
 |---|---|---|---|
 | FP32 | ~1,70 TFLOPS (448 SP, 7 CU, 1900 MHz) | 1,84 TFLOPS | **93 %** |
-| Ancho de banda | **51,2 GB/s** (DDR4-3200, 2 canales) | **176 GB/s** (GDDR5) | **29 %** |
+| Ancho de banda | **42,7 GB/s** reales (DDR4 a **2667 MT/s** medidos; 51,2 GB/s sólo con A-XMP activo) | **176 GB/s** (GDDR5) | **24 %** |
 | Memoria | compartida con el sistema | 8 GB dedicados | — |
 
-**La iGPU tiene el 93 % del cómputo de una PS4 y el 29 % de su ancho de banda: un déficit de 3,4×.** Ese solo cociente explica casi todos los resultados de abajo, y explica por qué el número de TFLOPS es una mentira útil: en GPUs de memoria compartida el techo lo pone la memoria, no los shaders. Como corroboración del orden de magnitud, un análisis de roofline de la 780M (12 CU, 73 GB/s con DDR5-5600) encontró que esa GPU puede procesar píxeles 4× más rápido de lo que la memoria se los puede entregar. Esta Vega tiene **30 % menos ancho de banda** que esa parte ya famélica.
+**La iGPU tiene el 93 % del cómputo de una PS4 y el 24 % de su ancho de banda: un déficit de 4,1×.** Ese solo cociente explica casi todos los resultados de abajo, y explica por qué el número de TFLOPS es una mentira útil: en GPUs de memoria compartida el techo lo pone la memoria, no los shaders. Como corroboración del orden de magnitud, un análisis de roofline de la 780M (12 CU, 73 GB/s con DDR5-5600) encontró que esa GPU puede procesar píxeles 4× más rápido de lo que la memoria se los puede entregar. Esta Vega tiene **30 % menos ancho de banda** que esa parte ya famélica.
 
 ### Tres verificaciones que hay que hacer antes de creer cualquier número
 
 1. **¿Dual channel de verdad?** Si hay un solo módulo poblado, el pico se cae a 25,6 GB/s y **todos** los números de este documento se reducen a la mitad. `sudo dmidecode -t 17 | rg -i 'size|locator|speed'` debe mostrar dos módulos.
 2. **La iGPU tiene RAM secuestrada.** Los 27 GiB usables sobre 32 GB instalados no son sólo firmware: hay un carve-out UMA de 2–4 GB. Es una asignación invisible que ninguna doc del repo declaraba (ver §7).
-3. **El carve-out se puede bajar.** De 4 GB a 2 GB en BIOS es gratis y devuelve memoria al sistema; en un host que corre Kubernetes además de juegos, eso importa.
+3. **A-XMP está apagado y eso pesa más que cualquier ajuste de juego.** Medido con `dmidecode -t memory`: **Configured Memory Speed: 2667 MT/s** en los dos módulos, no 3200. La iGPU trabaja a 42,7 GB/s, no a 51,2 — **17 % por debajo de lo estimado**, en el único eje que limita todo. `docs/guides/hardware-inventory.md:58` ya lo tenía registrado y este documento no lo cruzó. Activar A-XMP Profile 1 devuelve +20 % de ancho de banda; es la acción de mayor retorno y menor costo de toda la pata. Validar con `memtest86+` antes de confiárselo a un nodo de Kubernetes: un perfil inestable no crashea, corrompe.
+4. **El carve-out se puede bajar.** De 4 GB a 2 GB en BIOS es gratis y devuelve memoria al sistema; en un host que corre Kubernetes además de juegos, eso importa.
 
 ## 2. Techo por plataforma
 
@@ -44,7 +45,7 @@ Dos correcciones al sentido común:
 | **Red Dead Redemption (1)** | **PC nativo** (port de 2024-10-29) | Cómodo a 1080p: el mínimo oficial es GTX 960 / R7 360, muy por debajo de Vega 7. **No tocar RPCS3 ni Xenia para esto.** |
 | **The Witcher 3** | **PC nativo** | Borderline: 25–35 fps a 720p bajo con FSR (inferencia post-4.0). La pregunta no es de emulación. |
 | **God of War (2018)** | **PC nativo** (2022) | 34 fps a 720p bajo. Jugable, no agradable. Ragnarök es más pesado. |
-| **Bloodborne** | **PS4 (shadPS4)** — no hay versión PC | El único caso donde la emulación es obligatoria. Reportes comunitarios: 50–60 fps en zonas iniciales con **todo** el stack de parches y mods sobre una Vega 7 (jul 2025), contra **360p@30** en un 5600GT Vega 7 single-channel (oct 2026). Traducción: corre **si** aceptás resolución por debajo de 720p y stutter de travesía. Es el título mejor optimizado del catálogo de shadPS4. |
+| **Bloodborne** | **PS4** — no hay versión PC. Tres rutas desde oct-2026: port nativo `bbport` 0.7 (28-oct-2026, Linux+Windows), recompilación estática `bloodborne-recomp` 0.10.1 (10-nov-2026) y shadPS4 | La emulación **dejó de ser la única ruta** en octubre de 2026. Sigue sin haber versión de PC oficial, y las tres rutas exigen un `eboot.bin` propio (CUSA03173 1.09): no distribuyen assets. Reportes comunitarios: 50–60 fps en zonas iniciales con **todo** el stack de parches y mods sobre una Vega 7 (jul 2025), contra **360p@30** en un 5600GT Vega 7 single-channel (oct 2026). Traducción: corre **si** aceptás resolución por debajo de 720p y stutter de travesía. Es el título mejor optimizado del catálogo de shadPS4. |
 
 ### La respuesta literal a la pregunta
 
@@ -112,6 +113,8 @@ Es **falso**. Hay una Radeon Vega 7 (Cezanne) que además retiene 2–4 GB de la
 También menor: el documento dice boost 4,4 GHz; el CPU reporta 4,67 GHz de máximo. La reserva conservadora sigue siendo válida — no se toca.
 
 ## 8. Gaps declarados
+
+- **Todas las cifras de este documento que dependen del ancho de banda fueron calculadas con 51,2 GB/s y el host corre a 42,7 GB/s.** El orden de los tiers y las conclusiones cualitativas se sostienen (el déficit es mayor, no menor), pero los fps extrapolados están 17 % optimistas. Corregir al activar A-XMP.
 
 - Las cifras por juego son mediciones comunitarias de un operador, no benchmarks de laboratorio. Sirven para ordenar tiers, no para prometer fps.
 - `vainfo` no se corrió en este host: el soporte de encode HEVC de VCN 2.x está afirmado por la arquitectura, no medido acá. Es la primera verificación a hacer si el streaming entra en alcance.

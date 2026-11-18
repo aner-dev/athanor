@@ -78,6 +78,12 @@ spec:
     - group: gateway.networking.k8s.io
       kind: HTTPRoute
       namespace: blocky
+    # Decloud fase 1: static tiles edge-gated. Radicale salió del filtro
+    # (fix/radicale-applogin): DAVx5/Thunderbird no hacen SSO, auth nativo
+    # htpasswd. La línea radicale vuelve si radicale gana OIDC.
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      namespace: tiles
   to:
     - group: ""
       kind: Service

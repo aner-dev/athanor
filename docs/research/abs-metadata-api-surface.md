@@ -1,0 +1,97 @@
+# Mapa de evidencia: superficie API de Audiobookshelf para metadata hablada
+
+**Estado:** mapa de evidencia, **no un plan**. Tracker y evidencia:
+[`odd/tasks/abs-metadata-enrichment.md`](../../odd/tasks/abs-metadata-enrichment.md) (L4/L5/L7).
+**Versión observada:** Audiobookshelf **v2.38.0** en el árbol fetched por el read-only phase.
+**Método:** lectura de fuentes upstream y notas del tracker; T1 no hizo llamadas live a ABS ni pidió
+credenciales. Lo que no se pudo verificar está en §3, separado de §2.
+
+## Respuesta
+
+Para el enrichment que pide el operador alcanza con tres familias de endpoints: `PATCH /api/items/:id/media`
+(metadata; materializa autores y series), `POST|PATCH /api/items/:id/cover` (bytes locales / selección de
+ruta local) y `POST /api/items/:id/match` (provider **sólo** con autorización explícita). Los narradores
+son strings, las `stats` son un cálculo del servidor, y el escáner local no busca providers. El orden
+default de `metadataPrecedence` **no** quedó verificado: no se usa como argumento.
+
+## Quick path: pregunta → evidencia → estado
+
+| Pregunta | Respuesta corta | Estado |
+|---|---|---|
+| ¿Se pueden declarar narradores como entidades? | No: `string[]`, agregados a nivel biblioteca | verificado |
+| ¿Se escriben las `stats`? | No: son calculadas, superficie de verificación read-only | verificado |
+| ¿Cómo entran autores y series? | `PATCH /api/items/:id/media`, con auto-creación por match | verificado |
+| ¿Cómo entra una portada sin egress? | `PATCH` de ruta local o `POST` multipart de bytes del repo | verificado |
+| ¿El scan trae metadata de providers? | No; sólo `POST /api/items/:id/match` explícito | verificado |
+| ¿Qué orden default de precedencia usa ABS? | **Desconocido**; no depender de él | **no verificado** |
+| ¿Qué estado tiene el ítem Tao en vivo? | **No observado**; sin token en la fase read-only | **gap (T6)** |
+
+## Checklist de uso de este mapa
+
+- [ ] Toda afirmación de §2 cita una fuente de §1; lo que no cita, baja a §3.
+- [ ] Ninguna frase de §3 se usa para justificar una escritura en `--apply`.
+- [ ] Los endpoints se mencionan con la forma del tracker (`/api/items/:id/...`), sin inventar rutas.
+- [ ] Este archivo sigue siendo evidencia: si aparece un plan, va al tracker.
+
+## 1. Fuentes exactas (las de tracker L4/L5)
+
+| # | Fuente | URL | Qué sostiene |
+|---|---|---|---|
+| 1 | `ApiRouter.init()`, v2.38.0 | https://raw.githubusercontent.com/advplyr/audiobookshelf/v2.38.0/server/routers/ApiRouter.js | Superficie expuesta: CRUD de libraries, items, series, collections, authors, narrators, stats y scan; `PATCH /api/items/:id/media`; `GET\|POST\|PATCH\|DELETE /api/items/:id/cover`; `POST /api/items/:id/match`; alta/baja de libros en colecciones; `PATCH`/image/match de autor; `PATCH` de serie; `POST /api/authorize` |
+| 2 | `LibraryItemController`, v2.38.0 | https://raw.githubusercontent.com/advplyr/audiobookshelf/v2.38.0/server/controllers/LibraryItemController.js | `updateMedia`, `uploadCover`, `updateCover`: escritura de metadata y manejo de portada |
+| 3 | `BookScanner`, v2.38.0 | https://raw.githubusercontent.com/advplyr/audiobookshelf/v2.38.0/server/scanner/BookScanner.js | `getBookMetadataFromScanData()` y recorrido de `librarySettings.metadataPrecedence`; narradores como strings |
+| 4 | `audiobookshelf-api-docs`, `main` | https://raw.githubusercontent.com/audiobookshelf/audiobookshelf-api-docs/main/source/includes/_items.md | Forma de los campos de ítem, incluido `narrators` como `string[]` y agregación a nivel biblioteca |
+| 5 | Book scanner guide, `master` | https://raw.githubusercontent.com/audiobookshelf/audiobookshelf-web/master/content/guides/8.book_scanner.md | NFO y `metadata.json` como fuentes; preferencia de portada local (`cover`), arte embebido y online sólo con `scannerFindCovers`; el scan local no hace lookup de providers |
+| 6 | Providers listing, v2.38.0 | https://api.github.com/repos/advplyr/audiobookshelf/contents/server/providers?ref=v2.38.0 | Proveedores presentes en el árbol pinneado: Audible, AudiobookCovers, Audnexus, CustomProviderAdapter, FantLab, GoogleBooks, MusicBrainz, OpenLibrary, iTunes |
+
+Nota de procedencia: 1-3 y 6 están pinneados a `v2.38.0`; 4 sigue `main` y 5 sigue `master`, así que su
+contenido puede moverse. Para este lane se citan **tal como fueron releídos en L4/L5**, no como una
+instantánea re-fetchada por T1.
+
+## 2. Verificado
+
+| Afirmación | Fuente | Consecuencia para el contrato |
+|---|---|---|
+| `ApiRouter.init()` expone library CRUD/items/series/collections/authors/narrators/stats/scan | 1 | La superficie elegida existe; no hace falta un plugin ni un proxy propio |
+| `PATCH /api/items/:id/media` escribe metadata | 1, 2 | Es el camino para `metadata.{title,authors,narrators,series,genres,description,isbn,language}` |
+| Ese `updateMedia` auto-crea autores y series por match | 1, 2 (L7) | El repo declara nombres; no hay que pre-crear entidades por UI |
+| Narradores son `string[]` con agregación a nivel biblioteca, **sin entidad CRUD** | 3, 4 | `metadata.narrators` es array de strings; el readback se hace en el ítem, no en un endpoint de narrador |
+| `stats` se calculan server-side: son superficie de verificación read-only | 1 (L4) | Ningún campo `stats` en el spec; ningún payload de escritura las toca |
+| `GET\|POST\|PATCH\|DELETE /api/items/:id/cover` existe | 1 | Se puede subir un archivo (`POST`) y seleccionar una ruta local (`PATCH`) |
+| `POST /api/items/:id/cover` acepta `file` o `url`; `PATCH` selecciona una ruta local | 2 (L4, L7) | El slice de hoy usa bytes locales/file o ruta local; URL queda para un work-unit con egress autorizado |
+| `POST /api/items/:id/match` tiene `overrideCover` y `overrideDetails` | 1, L5 | Provider entra sólo por match explícito, con allowlist del operador |
+| Colecciones tienen alta/baja explícita de libros; autor tiene `PATCH`/image/match; serie tiene `PATCH` | 1 | `collections[]` se aplica por CRUD explícito, no por inferencia |
+| El scan local **no** hace lookup automático de providers | 5, L5 | "Vendorear + scan" no puede ensuciar la autoridad del repo |
+| NFO y `metadata.json` son fuentes del scanner | 3, 5 | El repo/frontmatter/NFO puede ser autoridad P0/P1 sin un puente custom |
+| Preferencia de portada del scanner: imagen local `cover` → arte embebido → online sólo si `scannerFindCovers` | 5 | No hay que activar flags de egress para honrar una portada local |
+| `POST /api/authorize` existe | 1 | El token se obtiene por API del host-plane; nunca se versiona ni se imprime |
+| Lista de providers del árbol pinneado | 6 | La presencia upstream no equivale a autorización local (Google Books queda prohibido por topología) |
+
+## 3. No verificado / gaps (no usar como evidencia de diseño)
+
+| Gap | Por qué no está verificado | Regla mientras tanto |
+|---|---|---|
+| Orden exacto del default `metadataPrecedence` | L5 lo marca explícitamente como no verificado | No depender de él; resolver conflictos con repo/frontmatter/NFO + allowlist |
+| Secuencia interna real de `getBookMetadataFromScanData()` más allá de "recorre `metadataPrecedence`" | Sólo se leyó la firma/rol del método, no se ejecutó | No documentar un orden de fuentes como si fuera upstream |
+| Estado actual del ítem Tao Te King en ABS (título, autores, narradores, series, portada) | Sin `ABS_TOKEN` en la fase read-only; L10 lo deja pendiente de T6 | La tabla de gaps del guide es esperada, **no observada**; no afirmar "ABS tiene X" |
+| Identificador real de la biblioteca `audiobooks` y ruta real del archivo de portada | No hubo inventario live | `--check` debe validarlos contra `GET /api/libraries` y el fixture; NULL/placeholder no es id |
+| Comportamiento de versiones distintas de v2.38.0 | Las fuentes están pinneadas a esa versión | Re-leer este mapa antes de cualquier upgrade de ABS |
+| Calidad/cobertura de un provider específico | No se consultó ningún provider | Un provider entra por allowlist explícita, no por reputación supuesta |
+
+## 4. Implicaciones (lectura del mapa, no ejecución)
+
+1. El campo declarativo cubre exactamente lo que `PATCH /media` puede escribir; lo demás es puntero,
+   colección explícita, portada local o read-only.
+2. La forma de los datos importa: narradores `string[]`, autores/series por nombre, portada por bytes o
+   ruta local. Un error de forma se corrige en el repo, no con un workaround en vivo.
+3. La precedencia la pone el repo; la variedad de providers upstream es superficie disponible, no
+   autorización.
+4. El único gap live conocido es el inventario de T6. Si aparece un token, se documenta ahí; si no, el
+   fixture offline sigue siendo la única evidencia.
+
+## 5. Referencias cruzadas
+
+- Norma que consume este mapa: [`docs/conventions/spoken-library-metadata-as-code.md`](../conventions/spoken-library-metadata-as-code.md).
+- Procedimiento: [`docs/guides/spoken-library-metadata-enrichment.md`](../guides/spoken-library-metadata-enrichment.md).
+- Denylist y topología: [`docs/research/spoken-library-topology.md`](spoken-library-topology.md).
+- Tracker y log de evidencia: [`odd/tasks/abs-metadata-enrichment.md`](../../odd/tasks/abs-metadata-enrichment.md).

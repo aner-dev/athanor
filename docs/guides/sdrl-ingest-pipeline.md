@@ -136,6 +136,12 @@ DuckStation detecta OpenBIOS por la firma `OpenBIOS` en el offset `0x78` (`src/c
 
 Para PS2 la verificación es **por efecto** y no por hash: PCSX2 no publica tabla de hashes, escanea archivos de 4-8 MiB y loguea `BIOS Found: <zona> vX.YY <serial>`. Una lista de hashes de terceros no es fuente canónica (`docs/research/emulator-bios-and-media-prep.md` §2).
 
+### 6.1 La ruta as-code del perfil (Slice B)
+
+La tabla de arriba dice **qué archivo lee cada emulador**; el archivo que decide **qué claves usa** vive en el repo y se aplica por script, con la convención de `docs/conventions/runtime-settings-as-code.md`: perfil declarativo, applier idempotente con `--check`, backup one-time y verificación por readback. DuckStation es el primer perfil que la recorre completa (`config/arr-stack/emu/duckstation.toml` + `scripts/emu-apply.py`), y la cadena entera se prueba por efecto en orden —firmware presente, config aplicada, arranque sin `No BIOS image found`— con `scripts/emu-smoke.sh` (S5). Cómo se opera, qué prueba cada paso y cómo el molde se repite para PCSX2/Dolphin/gopher64/RPCS3: **`docs/guides/emu-config-as-code.md`** (S6).
+
+Ese smoke no reemplaza nada de este documento: el firmware sigue entrando por `sdrl.py firmware --source openbios-mit` (fuera del corpus) y la procedencia sigue al lado del archivo. Lo único que agrega es el veredicto de los tres eslabones en una sola corrida, con hueco nombrado cuando alguno no pasa.
+
 ## 7. Qué desbloquea qué (paralelismo)
 
 | Trabajo | ¿Depende del contrato SDRL? | ¿Depende de la bytes source? | Puede correr ahora |

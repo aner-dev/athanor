@@ -341,3 +341,70 @@ test("an unrelated bash call leaves the usage footer untouched", async (t) => {
 
   assert.equal(h.statuses.length, 0);
 });
+
+// ---------------------------------------------------------------------------
+// Slice A: provider-choice log (routing measurement)
+// ---------------------------------------------------------------------------
+
+test("a web_search call is recorded in the provider-choice log", async (t) => {
+  const { dir } = sandbox(t);
+  withEnv(t, { XDG_STATE_HOME: dir, DEGRADATION_STATUS_POLL_MS: POLL_MS });
+
+  const h = harness();
+  mod.default(h.pi);
+  await h.emit("tool_execution_end", { toolName: "web_search", result: "ok" });
+
+  const log = path.join(dir, "agent-events", "provider-choice.jsonl");
+  assert.ok(fs.existsSync(log), "choice log must exist");
+  const rec = JSON.parse(fs.readFileSync(log, "utf8").trim().split("\n").pop());
+  assert.equal(rec.tool, "web_search");
+  assert.equal(rec.ok, true);
+  assert.equal(typeof rec.ts, "string");
+});
+
+test("fetch_local is recorded too, and the query text never reaches the log", async (t) => {
+  const { dir } = sandbox(t);
+  withEnv(t, { XDG_STATE_HOME: dir, DEGRADATION_STATUS_POLL_MS: POLL_MS });
+
+  const h = harness();
+  mod.default(h.pi);
+  await h.emit("tool_execution_end", {
+    toolName: "fetch_local",
+    input: { action: "search", query: "SECRET-CANARY-QUERY" },
+    result: "results",
+  });
+
+  const log = path.join(dir, "agent-events", "provider-choice.jsonl");
+  const raw = fs.readFileSync(log, "utf8");
+  const rec = JSON.parse(raw.trim().split("\n").pop());
+  assert.equal(rec.tool, "fetch_local");
+  assert.ok(!raw.includes("SECRET-CANARY-QUERY"), "prompt text must never be logged");
+});
+
+test("a failed web_search is recorded with ok=false", async (t) => {
+  const { dir } = sandbox(t);
+  withEnv(t, { XDG_STATE_HOME: dir, DEGRADATION_STATUS_POLL_MS: POLL_MS });
+
+  const h = harness();
+  mod.default(h.pi);
+  await h.emit("tool_execution_end", { toolName: "web_search", result: "Error: rate limited" });
+
+  const log = path.join(dir, "agent-events", "provider-choice.jsonl");
+  const rec = JSON.parse(fs.readFileSync(log, "utf8").trim().split("\n").pop());
+  assert.equal(rec.ok, false);
+});
+
+test("an unwritable choice log never breaks the observer", async (t) => {
+  const { dir } = sandbox(t);
+  const readOnly = path.join(dir, "readonly");
+  fs.mkdirSync(readOnly, { recursive: true });
+  fs.chmodSync(readOnly, 0o500);
+  withEnv(t, { XDG_STATE_HOME: readOnly, DEGRADATION_STATUS_POLL_MS: POLL_MS });
+
+  const h = harness();
+  mod.default(h.pi);
+  await assert.doesNotReject(() =>
+    h.emit("tool_execution_end", { toolName: "web_search", result: "ok" }),
+  );
+  assert.equal(h.notifies.length, 0);
+});

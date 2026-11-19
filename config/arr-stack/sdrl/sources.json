@@ -57,6 +57,21 @@
       "disabled_reason": "sin fuente de bytes decidida: mismo bloqueo de grantor que PS1; PCSX2 documentado sin proveer firmware propietario."
     },
     {
+      "id": "ps2-own-media",
+      "enabled": true,
+      "kind": "game",
+      "platform": "ps2",
+      "title": "PS2 DVD dumps (own media)",
+      "source_type": "own_media",
+      "grantor": "DVD PS2 propio del operador",
+      "driver": "sdrl_ps2_dvd",
+      "driver_class": "PS2DvdDriver",
+      "params": {
+        "dat_path": null
+      },
+      "note": "volcado propio .iso 2048 desde SDRL_PS2_SOURCE_DIRS, verificado contra el DAT Redump de SDRL_PS2_DAT antes de convertir a CHD: nunca descarga y nunca genera BIOS. Un .bin/.cue de 2352 bytes por sector se rechaza en vez de re-sectorizarse."
+    },
+    {
       "id": "n64-own-cart",
       "enabled": true,
       "kind": "game",

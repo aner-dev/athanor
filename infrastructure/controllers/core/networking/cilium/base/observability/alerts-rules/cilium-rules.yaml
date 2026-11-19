@@ -43,6 +43,38 @@ spec:
           annotations:
             summary: "Cilium eBPF engine is dropping network packets"
             description: "Elevated packet drops detected. Dominant reason: {{ $labels.reason }}."
+        - alert: CiliumAgentCpuSaturated
+          # 2026-11-19 (host-pressure-relief S3a): the agent sat at ~88% of a
+          # core for hours while every rule in this file stayed quiet — down,
+          # map pressure and drops were all green, because a saturated monitor
+          # ring is not a drop. The rule set had no CPU signal at all, so the
+          # most expensive component in the datapath could saturate unwatched.
+          #
+          # Metric choice, deliberate: `process_cpu_seconds_total` from the same
+          # VMPodScrape as the `cilium_*` rules above (scrapes/scrape-agent.yaml,
+          # job=cilium-agent; its metricRelabelConfigs drop only
+          # `go|promhttp|net_http_*`, so the process collector survives). It is
+          # the agent PROCESS — the thing `top` reported at 88% — and it needs
+          # no pod/container name, both of which change with the chart and the
+          # rollout. `rate(...[5m])` yields CORES/s, so 0.8 = 80% of one core.
+          # The 5m window is shorter than the pending `for` by policy
+          # (envoy-upstream-rules.yaml): a short burst leaves the window before
+          # the timer completes, a sustained burn pages once.
+          expr: sum(rate(process_cpu_seconds_total{job="cilium-agent"}[5m])) > 0.8
+          for: 10m
+          labels:
+            severity: warning
+            # Routing (alerts-manager-ntfy.yaml): the operator wraps the config
+            # in a `namespace="victoriametrics"` matcher and route 2 matches
+            # `alertgroup =~ "...|networking|..."`, so both labels are repeated
+            # per rule — a group-level `alertgroup` arrives as
+            # `exported_alertgroup` and does not route (fqdn-egress-rules.yaml).
+            alertgroup: networking
+            namespace: victoriametrics
+            job: "cilium-agent"
+          annotations:
+            summary: "Cilium agent is burning {{ $value }} cores (sustained > 0.8)"
+            description: "The cilium-agent process has used more than 80% of one core for 10m (value = cores/s). Check the monitor aggregation and debug knobs in cilium/base/helm-release.yaml, then `cilium-dbg monitor --type drop` — a full monitor ring shows up as CPU here and as `events lost` on the node, not as packet drops."
         - alert: CiliumUnmanagedEndpoints
           expr: cilium_unmanaged_endpoints > 0
           for: 10m

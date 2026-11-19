@@ -4,7 +4,7 @@ Objetivo: cerrar el research de las once URLs del pedido en el registro R7 y cor
 Branch `docs/games-sources-r7` — lane `~/workspaces/homelab.docs-games-sources-r7`, base `forgejo/main`. Entrega: un work-unit commit de docs + tracker; sin push ni PR hasta gates verdes.
 Test runner: docs-only — `scripts/check-doc-links.sh`, `scripts/check-odd-plan.sh`, `scripts/check-adr.sh --base forgejo/main`, `scripts/check-base-integrity.sh --base forgejo/main --all`.
 
-Status: Active. Date: 2026-11-19 (last Status change).
+Status: Closed. Date: 2026-11-19 (last Status change).
 Lane: L2-L3 local (diff de documentación únicamente: ni workload, ni CNP, ni storage, ni cluster vivo; el pre-merge local cubre todo el riesgo del slice).
 
 ## Specs
@@ -23,10 +23,10 @@ El usuario aceptó `"sin tocar el plano de descarga todavía"` y declaró `"OBVI
 
 ## Tasks
 
-- T1 (S1,S2): `docs/research/videogames-sources-index.md` + `docs/research/videogames-pc-integration.md` — filas R7 y veredictos de bytes. Route: inline. Commit: —
-- T2 (S3): `odd/tasks/arr-stack-videogames.md` + `docs/adr/131-longhorn-lifecycle-classes.md` — corrección de referencia y conflicto de clase. Route: inline. Commit: —
-- T3 (S1,S2): `tests/docs/test-games-sources-r7.sh` + verificación estructural + cierre del tracker con evidencia. Route: inline. Commit: —
-- T4 (S4): gates (`check-doc-links`, `check-odd-plan`, `check-adr`, `check-base-integrity`) y decisión de publicación. Route: inline. Commit: —
+- T1 (S1,S2): `docs/research/videogames-sources-index.md` + `docs/research/videogames-pc-integration.md` — filas R7 y veredictos de bytes. Route: inline. Commit: `16e06fad9`
+- T2 (S3): `odd/tasks/arr-stack-videogames.md` + `docs/adr/131-longhorn-lifecycle-classes.md` — corrección de referencia y conflicto de clase. Route: inline. Commit: `16e06fad9`
+- T3 (S1,S2): `tests/docs/test-games-sources-r7.sh` + verificación estructural + cierre del tracker con evidencia. Route: inline. Commit: `16e06fad9`
+- T4 (S4): gates (`check-doc-links`, `check-odd-plan`, `check-adr`, `check-base-integrity`) y decisión de publicación. Route: inline. Commit: `16e06fad9`
 
 ## Log
 
@@ -36,3 +36,4 @@ El usuario aceptó `"sin tocar el plano de descarga todavía"` y declaró `"OBVI
 - L4: evidencia de research (solo lectura, sesión previa) — xlenore/psx-covers: 13.458 entradas, `covers/default/${serial}.jpg` y `covers/3d/${serial}.png`, Cover Downloader nativo desde 0.1-5227 con "Use Serial Files Name", cobertura SLUS 1218/1316 (92,55 %), SLES 2261/2318 (97,54 %), SLPS 3083/3662 (84,19 %), SCED 1/354 (0,28 %), SLED 1/236 (0,42 %). PSX-Capas: fork de 13.239 entradas cuyo README apunta a xlenore. duckstationbios.com: política DMCA declara «We do not host BIOS files, game ROMs, ISOs». archive.org/Duckstation-PS1: 6 archivos, entre ellos `SCPH7501.BIN` de 524.288 B (MD5 `1e68c231d0896b7eadcad1d7d8e76129`) y un APK DuckStation 0.1-4582 de 2022. Vimm PS3: 4514/4523 media (99,8 %), Redump DAT 2026-11-17, `.7z`, 4460 disc keys, purga de 2024. CoolROM: página sin manifiesto, señales de confianza mixtas. DigitalFoundry: base de datos con scores, no fuente de bytes. GBAtemp: HD texture packs en 4shared. Ninguna de las once URLs estaba registrada en el repo.
 - L5: evidencia de repo — `docs/research/videogames-pc-integration.md:79-88` fija «transporte ≠ integridad ≠ privacidad» y writer source-agnostic; `docs/research/videogames-sources-index.md:9-14` exige las cuatro letras R7 y `:92` trata fuente no listada como defecto; `docs/adr/129-arr-stack-games-leg.md:97-103` declara `irreplaceable`; `docs/adr/131-longhorn-lifecycle-classes.md:177` y `:178` contradicen esa clase; `odd/tasks/arr-stack-videogames.md:39` nombra el ADR 128 inexistente para juegos.
 - L6: verificación `gentle-ai-verify` (mwo2bya0-3-u85k) — `check-adr.sh --base forgejo/main` PASS (7/7), `check-base-integrity.sh --base forgejo/main --all` PASS (ancestry + tree drift, head 1 ahead / 0 behind), diff limitado a `docs/` y `odd/`. `check-odd-plan.sh` FAIL con tres defectos de forma (branch sin backtick, Specs sin prefijo `- **S1**`, etiquetas `Supersedes` vacías), corregidos en este slice. Sólo 3 de 11 URLs aparecían literalmente en los dos docs; se agregó §1.1 con la procedencia completa. `check-doc-links.sh` salió exit 1 con `findings 6 | baseline 0 | NEW 6`; los seis apuntan a `docs/guides/sso-break-glass.md`, `docs/research/droiddesk-edge.md`, `docs/research/postmortem-2026-11-18-gh-cli-popups.md` y tres rutas en `docs/research/spoken-audio-preset.md`, ninguno tocado por este slice, y el baseline de `forgejo/main` mide 0 bytes: es SIGNAL pre-existente, no un hallazgo nuevo. RED observado antes del fix: `bash tests/docs/test-games-sources-r7.sh` → `FAIL S2 missing URL: github.com/xlenore/psx-covers`, exit 1.
+- L7: cierre — work-unit `16e06fad9` (GPG `G`, 6 archivos, +136/−16). GREEN: `bash tests/docs/test-games-sources-r7.sh` exit 0, `scripts/check-odd-plan.sh odd/tasks/games-sources-r7.md` PASS 1/FAIL 0, `scripts/check-adr.sh --base forgejo/main` PASS 7/7, `scripts/check-base-integrity.sh --base forgejo/main --all` PASS (1 ahead / 0 behind), `bash -n` del test exit 0. `check-doc-links.sh` sigue exit 1 por los seis hallazgos pre-existentes de L6: SIGNAL heredado, no bloquea este slice y no se borra. Sin descendencia de `forgejo/main` reescrita: branch private sin upstream.

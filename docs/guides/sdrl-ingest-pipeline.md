@@ -255,11 +255,36 @@ Tres reglas que conectan este adapter con lo ya escrito:
 
 Guía operativa (variables de entorno, regla del ISO de CleanRip y del `.bca`, secuencia con `dolphin-tool`, `.m3u` multi-disco, verificación por efecto): `docs/guides/sdrl-gc-adapter.md`.
 
-## 14. Referencias
+## 14. El adapter PS3: ISO ya descifrado y clave separada
+
+El quinto adapter de bytes de juego es `sdrl_ps3_disc` (`PS3DiscDriver`), fuente `ps3-own-media`, `source_type=own_media` con el grantor del registry. **La topología de §2 y §3 tampoco cambia**: entra por `resolve`/`fetch`, y la sub-función que agrega reglas propias es `verify`, con una precondición nueva — la **clase del volcado**.
+
+| Sub-función (§2) | Quién la cumple en PS3 | Qué se observa |
+|---|---|---|
+| `resolve` | driver, leyendo `SDRL_PS3_SOURCE_DIRS` | discos en el orden declarado y los identificadores de clave declarados; cero bytes movidos |
+| `fetch` | driver, con staging del engine | `.iso` al staging, `.m3u` del set si hay más de un disco, y alta como `incoming/` por `rom-acquire.py add`; una entrada sin `CD001` en `0x8000` se rechaza (exit 3) |
+| `admit` | engine, compuerta existente | `own_media` + grantor; sin grantor, exit 7 y cero bytes escritos |
+| `verify` | driver (DAT) | tamaño + CRC32 contra `SDRL_PS3_DAT`, medidos sobre el ISO ya descifrado |
+| `promote` | engine | `verified/ps3/` sólo con `VERIFIED`; `UNVERIFIED` rechazado (exit 9) |
+| `record` · `enrichment` | engine | `manifest.jsonl` e `inbox.jsonl`, con el mismo shape de §5 |
+
+Tres reglas que conectan este adapter con lo ya escrito:
+
+- **La firma ISO9660 es la prueba de que el volcado está en claro.** Un disco de PS3 es un BD de datos de 2048 bytes por sector con volumen ISO9660: un ISO descifrado tiene `CD001` en el descriptor de volumen primario (`0x8000`) y uno cifrado no lo tiene. Sin la firma la entrada se rechaza con el **motivo de clave separada**, en vez de medirse contra el DAT y devolver un mismatch de hash que apunta al paso equivocado. El adapter no descifra y el carril no documenta cómo descifrar.
+- **La clave es un artefacto separado, y se declara por nombre.** `SDRL_PS3_KEY_IDS` lleva identificadores, nunca bytes: el adapter los registra como procedencia y no los abre, no los compara y no los pone en la identidad. Un ISO puede verificar contra el DAT y aun así no bootear sin ese artefacto; y una clave de otro disco no se detecta acá. Es la diferencia con §6, donde el firmware es lo que hay que mantener fuera del corpus: aquí lo que queda afuera es también el material que abre la obra.
+- **Ningún firmware ni clave entra por acá.** El `PS3UPDAT.PUP` es de vendor y vive en `~/.config/rpcs3/dev_flash` (§6); el material de clave no tiene destino en el repo ni en el corpus. `sdrl.py firmware` rechaza cualquier destino dentro de la raíz del corpus, así que no existe un camino por el que ninguno de los dos termine promovido como si fuera un juego.
+
+Sin paso de contenedor: el ISO descifrado y el `.m3u` del set son lo que RPCS3 abre, así que esta secuencia termina en `promote` — `chdman` y `dolphin-tool` no aparecen, a diferencia de §12 y §13.
+
+**Scope (§7 de este pipeline no lo cubre): el residual Clase B.** Un título de PS3 con build de PC es Clase A/Proton, no necesita DAT y no entra a este carril: 57,4 % de los notables de PS3 están en ese caso (`docs/guides/arr-stack-acquisition-classes.md:14-19`), así que el adapter apunta al 42,6 % restante. Verificar bytes y poder jugarlos son dos preguntas distintas: el techo actual de este host para RPCS3 es la GPU (`docs/research/videogames-lane.md:71`).
+
+Guía operativa (variables de entorno, regla `CD001`/`0x8000`, frontera de clave, secuencia de comandos, `.m3u` multi-disco, verificación por efecto): `docs/guides/sdrl-ps3-adapter.md`.
+
+## 15. Referencias
 
 - `docs/conventions/acquisition-sdrl.md` — contrato del engine: siete sub-funciones, `Candidate`/`Artifact`, Gamarr como referencia.
 - `docs/guides/rom-acquisition.md` — compuerta, manifiesto, conversión; códigos de salida.
-- `docs/guides/sdrl-ps1-adapter.md` · `docs/guides/sdrl-n64-adapter.md` · `docs/guides/sdrl-ps2-adapter.md` · `docs/guides/sdrl-gc-adapter.md` — los cuatro adapters de bytes de juego conectados (`own_media`, verificación DAT) y sus reglas de orden, byte-order, clase de imagen (`.iso` 2048 sí, `.bin`/2352 no) y orden de operaciones (DAT sobre el ISO de CleanRip antes de RVZ).
+- `docs/guides/sdrl-ps1-adapter.md` · `docs/guides/sdrl-n64-adapter.md` · `docs/guides/sdrl-ps2-adapter.md` · `docs/guides/sdrl-gc-adapter.md` · `docs/guides/sdrl-ps3-adapter.md` — los cinco adapters de bytes de juego conectados (`own_media`, verificación DAT) y sus reglas de orden, byte-order, clase de imagen (`.iso` 2048 sí, `.bin`/2352 no), orden de operaciones (DAT sobre el ISO de CleanRip antes de RVZ) y clase de volcado (PS3: sólo ISO ya descifrado, con la clave declarada por nombre).
 - `docs/research/emulator-requirements-audit.md` §2-§3 — qué archivo exige cada motor y si sale de una consola (SSOT de la columna 3 de §6).
 - `docs/research/emulator-bios-and-media-prep.md` — rutas por build, verificación por CLI, formatos CHD/RVZ.
 - `docs/conventions/metadata-enrichment.md` — R2/R5 y el flujo por deployment que consume `inbox.jsonl`.

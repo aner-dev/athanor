@@ -14,8 +14,8 @@ Status: Active. Lane: `feat/sdrl-ps3-disc-adapter` (base `forgejo/main` @ `19bbf
 
 ## Tasks
 
-- **T1** — S2-S6 · `gentle-ai-worker` A · adapter PS3 + registry + ajustes de aserciones + tests · commit pendiente.
-- **T2** — S2, S4, S5, S7 · `gentle-ai-worker` B · guía y actualización de research/pipeline/índices · commit pendiente.
+- **T1** — S2-S6 · `gentle-ai-worker` A · adapter PS3 + registry + ajustes de aserciones + tests · commit `dd29357e`.
+- **T2** — S2, S4, S5, S7 · `gentle-ai-worker` B · guía y actualización de research/pipeline/índices · commit `9ef479a7`.
 - **T3** — S1-S7 · parent inline · verificación, PR, review, merge, post-merge y reporte final · commit pendiente.
 
 ## Log
@@ -24,4 +24,8 @@ Status: Active. Lane: `feat/sdrl-ps3-disc-adapter` (base `forgejo/main` @ `19bbf
 
 **L2** — PR #678, #680, #682, #684 y #685 mergeados con post-merge tests verdes. Lane abierta desde `forgejo/main@19bbffab`.
 
-**L3** — Sin verificación aún. Próximo: commit #1 y despacho de T1/T2.
+**L3** — Commit #1 `f7b6adbc`. T1/T2 despachados en paralelo, ambos `completed`. Suite: 202 tests OK (167 preexistentes + 35 nuevos). Interpretación de S6 confirmada por el parent: «ningún placeholder habilitado» = se elimina el placeholder PS3 y los huecos abiertos de PS1/PS2/N64/GC permanecen declarados, nunca habilitados.
+
+**L4** — ISO ya descifrada con `CD001` (ventana `0x8000`/`0x8001`); el identificador de clave se registra como nombre, nunca se abren bytes de clave; sin descifrado ni red.
+
+**L5** — Rama privada, sin upstream: rebase permitido. Base `19bbffab` → `0a98034b`; 3 commits locales, 0 behind. Verificación: 202 tests OK, `py_compile` OK, `diff --check` limpio, base integrity PASS.

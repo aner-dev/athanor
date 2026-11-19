@@ -14,6 +14,14 @@ on:
   schedule:
     - cron: '17 3 * * *'
 
+concurrency:
+  # host-pressure-k3d-ci: un push con opened+synchronize corría dos veces el
+  # árbol completo (14 jobs x2) sobre la misma base móvil. Cancela el árbol
+  # superseded del mismo PR; el nightly cae al grupo del ref y solo se
+  # cancela a sí mismo.
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 # No `permissions:` block on purpose: Forgejo never implemented the
 # GitHub-style key — any workflow carrying one shows a "permissions field …
 # not supported in Forgejo and will be ignored" caveat on every run. Every job

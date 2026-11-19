@@ -103,6 +103,10 @@ jq --arg s "$secret" '. + {authOpenIDClientSecret: $s} + {_unmanagedKnob: "ignor
   "$spec" >"$T/match.json"
 export CURL_BODY="$T/match.json"
 
+# Field counts are derived from the spec file: adding a declared setting must not
+# silently leave the assertions below measuring the old shape.
+n_total=$(( $(jq -r '[keys[] | select(startswith("auth"))] | length' "$spec") + 1 ))
+
 # --- 4. --check in sync: exit 0, one match line per field, no secret ---------
 : >"$CURL_CALLS"
 rc=0
@@ -134,6 +138,20 @@ case "${out_drift}$(cat "$T/err5")" in
   *"$secret"*) fail "--check printed the client secret on drift" ;;
 esac
 
+# --- 5b. an ABSENT subfolder key is drift, never a match (regression) --------
+# ABS keeps "" for this key specifically because it interpolates it into the
+# redirect_uri; an absent key renders /undefined/auth/openid/... and the browser
+# login answers 400. A null/absent value must therefore never compare equal to
+# the declared "" (measured live 2026-11-19: it did).
+jq 'del(.authOpenIDSubfolderForRedirectURLs)' "$T/match.json" >"$T/absent.json"
+export CURL_BODY="$T/absent.json"
+rc=0
+out_absent="$(ABS_TOKEN=t ABS_OIDC_CLIENT_SECRET="$secret" PATH="$T/bin:$PATH" \
+  bash "$task" --check 2>"$T/err5b")" || rc=$?
+[ "$rc" -eq 3 ] || fail "--check with the subfolder key absent exited $rc (must be 3)"
+printf '%s\n' "$out_absent" | grep -q '^  authOpenIDSubfolderForRedirectURLs: drift$' ||
+  fail "--check called an absent subfolder key a match (that is the browser-login 400)"
+
 # --- 6. second identical apply: 0 updated / 15 unchanged, no PATCH at all ----
 export CURL_BODY="$T/match.json"
 : >"$CURL_CALLS"
@@ -141,8 +159,8 @@ rc=0
 out_apply="$(ABS_TOKEN=t ABS_OIDC_CLIENT_SECRET="$secret" PATH="$T/bin:$PATH" \
   bash "$task" 2>"$T/err6")" || rc=$?
 [ "$rc" -eq 0 ] || fail "apply on an in-sync server exited $rc (must be 0): $out_apply"
-printf '%s\n' "$out_apply" | grep -q '0 field(s) updated / 15 field(s) unchanged' ||
-  fail "an in-sync apply did not report '0 field(s) updated / 15 field(s) unchanged'"
+printf '%s\n' "$out_apply" | grep -q "0 field(s) updated / ${n_total} field(s) unchanged" ||
+  fail "an in-sync apply did not report '0 field(s) updated / ${n_total} field(s) unchanged'"
 grep -q 'PATCH' "$CURL_CALLS" && fail "an in-sync apply still issued a PATCH: $(cat "$CURL_CALLS")"
 case "${out_apply}$(cat "$T/err6")" in
   *"$secret"*) fail "apply printed the client secret" ;;
@@ -190,8 +208,8 @@ out_drift_apply="$(ABS_TOKEN=t ABS_OIDC_CLIENT_SECRET="$secret" PATH="$T/bin:$PA
 [ "$rc" -eq 0 ] || fail "apply on a drifting server exited $rc (must be 0): $out_drift_apply"
 [ "$(grep -c '^PATCH .*api/auth-settings' "$CURL_CALLS")" -eq 2 ] ||
   fail "apply on drift did not send exactly two PATCHes: $(cat "$CURL_CALLS")"
-[ "$(awk -F, '/^PATCH body keys:/ { print NF }' "$CURL_CALLS" | head -1)" -eq 15 ] ||
-  fail "the phase-1 body does not carry 15 keys (13 fields + methods + secret)"
+[ "$(awk -F, '/^PATCH body keys:/ { print NF }' "$CURL_CALLS" | head -1)" -eq "$n_total" ] ||
+  fail "the phase-1 body does not carry ${n_total} keys (declared fields + methods + secret)"
 [ "$(awk -F, '/^PATCH body keys:/ { print NF }' "$CURL_CALLS" | tail -1)" -eq 1 ] ||
   fail "the phase-2 body is not authActiveAuthMethods alone"
 grep -q '^PATCH body keys: .*authOpenIDClientSecret' "$CURL_CALLS" ||
@@ -202,8 +220,8 @@ grep -q '^PATCH body keys: .*authOpenIDClientSecret' "$CURL_CALLS" ||
   fail "phase 2 did not enable openid (with local still present)"
 [ "$(grep -c '^GET ' "$CURL_CALLS" || true)" -eq 2 ] ||
   fail "apply did not verify with a second GET: $(cat "$CURL_CALLS")"
-printf '%s\n' "$out_drift_apply" | grep -q '1 field(s) updated / 14 field(s) unchanged' ||
-  fail "apply on drift did not report 1 updated / 14 unchanged"
+printf '%s\n' "$out_drift_apply" | grep -q "1 field(s) updated / $(( n_total - 1 )) field(s) unchanged" ||
+  fail "apply on drift did not report 1 updated / $(( n_total - 1 )) unchanged"
 case "${out_drift_apply}$(cat "$T/err7")" in
   *"$secret"*) fail "apply on drift printed the client secret" ;;
 esac

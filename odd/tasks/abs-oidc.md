@@ -120,3 +120,29 @@ nada (móviles, API tokens, poller, break-glass nativo).
   (`agent-session-reader`) no lo puede leer; el humano eligió sembrar
   `admin_token` con `host-seed` bajo root. Sin ese token la matriz queda
   `not-run` y el veredicto del plan sigue `unverifiable`: no se declara verde.
+- **L9** (humano, 2026-11-19, verbatim): "Hacer el Seed Voss, todo el Secret
+  Management Harness fue refinado y refactorizado para que los agentes sigan al
+  estándar y apliquen tanto la username como password credentials. Ejecutada
+  punto a punta voz ahora." → ejecutado de punta a punta por el agente:
+  la entrada `audiobookshelf-admin` del machine DB (path sin diálogo, el mismo
+  que usa `bao:auth`) aporta **username** y **password**; `host-seed request`
+  → `record absent / mode: create-only`; `host-seed seed --ack` →
+  `result=created properties=username,password`; verificación por forma
+  (`username len=5`, `password len=44`, nunca el valor). El primer intento
+  falló con "cannot read … the failure is not 'record absent'": fue una lectura
+  transitoria, no un problema del registro (el read crudo devolvía
+  `No value found`).
+- **L10** (dos defectos hallados al ejecutar la matriz, no leyendo manifests,
+  2026-11-19): (a) el entrypoint de la imagen define
+  `ROUTER_BASE_PATH ?? '/audiobookshelf'` (`/app/index.js:50`) y
+  `isValidWebCallbackUrl` exige que el callback empiece con esa base ⇒ el flujo
+  web del browser devolvía `400 Invalid callback URL`; medido:
+  `callback=…/audiobookshelf/login` → 302 a Authelia, `callback=…/login` → 400.
+  Fix: `ROUTER_BASE_PATH=/` en el HelmRelease. (b)
+  `authOpenIDSubfolderForRedirectURLs` ausente se interpola como
+  `/undefined/auth/openid/…` en el `redirect_uri`; la migración `v2.17.4` lo
+  escribe recién si OIDC está habilitado **al boot**, y acá se habilitó en
+  runtime ⇒ hubo que forzar el PATCH. Además el applier normalizaba `null`→`""`
+  y daba "match" mientras el runtime seguía roto: ahora esa clave se compara sin
+  normalizar y hay caso de regresión en el test offline.
+  Resultado medido: W1-W7, W9, W11 en verde; W8/W10 esperan browser y teléfono.

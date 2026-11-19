@@ -54,8 +54,10 @@ cmd_status() {
 
 cmd_add() {
   if [[ ! -e "$ZRAM_SYS/disksize" ]]; then
-    log_error "load the module first as root: modprobe zram num_devices=1"
-    exit 1
+    # Boot path (via /etc/local.d/zram-swap.start) lands here with no module
+    # loaded yet — load it ourselves instead of failing. Needs root, like
+    # everything else below this line.
+    modprobe zram num_devices=1
   fi
   if [[ "$(cat "$ZRAM_SYS/disksize")" == "0" ]]; then
     echo zstd > "$ZRAM_SYS/comp_algorithm"

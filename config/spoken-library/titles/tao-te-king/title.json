@@ -1,0 +1,53 @@
+{
+  "schema_version": 1,
+  "identity": {
+    "p0": "AMA Audiolibros:uJEYcCgZ7mI",
+    "isbn": null,
+    "olid": null
+  },
+  "library": "audiobooks",
+  "paths": ["/audiobooks/tao-te-king"],
+  "metadata": {
+    "title": "Tao Te King",
+    "authors": [],
+    "narrators": [],
+    "series": [],
+    "genres": [],
+    "description": "",
+    "isbn": null,
+    "language": "und",
+    "_review_required": {
+      "authors": true,
+      "narrators": true,
+      "series": true,
+      "genres": true,
+      "description": true,
+      "isbn": true,
+      "language": true
+    }
+  },
+  "cover": {
+    "mode": "local_path",
+    "value": "config/spoken-library/titles/tao-te-king/cover.placeholder.txt",
+    "provenance": "operator-supplied local cover art; no binary art is vendored in the repo",
+    "_review_required": true
+  },
+  "collections": [],
+  "pkm": {
+    "note": "tao-te-king.md",
+    "dedup": "gap",
+    "watch_status": "pending",
+    "_review_required": {
+      "note": true,
+      "dedup": true,
+      "watch_status": true
+    }
+  },
+  "provenance": [
+    {
+      "url": "docs/research/spoken-library-topology.md#tao-te-king",
+      "retrieved_at": "2026-11-19"
+    }
+  ],
+  "_why_json": "This is repo DATA with custom keys, not a Kubernetes manifest. Keeping it JSON avoids the validator trap in docs/conventions/runtime-settings-as-code.md: a *.yaml data file under apps/ is schema-checked by scripts/validate-yaml.sh as if it had apiVersion/kind/metadata. Do not convert this file to YAML."
+}

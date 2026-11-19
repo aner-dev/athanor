@@ -1,0 +1,507 @@
+#!/usr/bin/env python3
+"""Apply one declarative spoken-library title spec to Audiobookshelf.
+
+Design contract (odd/tasks/abs-metadata-enrichment.md T2/T3/T5):
+  --check   schema + cover resolution + offline drift plan, no socket;
+  --dry-run exact payloads and target URLs, no socket, no credential;
+  --apply   host-plane token, read-only GETs first, compare before write,
+            second GET readback, counts only on stdout.
+
+Stdlib only. The bearer token comes from ABS_TOKEN in the environment: it is
+never a CLI argument, never logged and never included in an error message.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import mimetypes
+import os
+import sys
+import uuid
+from pathlib import Path
+from urllib import error as url_error
+from urllib import request as url_request
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+DEFAULT_SPEC = REPO_ROOT / "config" / "spoken-library" / "titles" / "tao-te-king" / "title.json"
+DEFAULT_SCHEMA = REPO_ROOT / "config" / "spoken-library" / "schema" / "v1.schema.json"
+DEFAULT_URL = "https://audiobookshelf.athanor.local"
+
+COVER_MODES = ("local_path", "repo_file")
+MEDIA_FIELDS = ("title", "authors", "narrators", "series", "genres", "description",
+                "isbn", "language")
+NAME_OBJECT_FIELDS = ("authors", "series")
+STRING_LIST_FIELDS = ("narrators", "genres")
+
+
+class SpecError(Exception):
+    """Fail-closed condition: bad data, ambiguous match or failed verification."""
+
+
+class AbsClient:
+    """Small injectable HTTP client. Preview modes never construct it."""
+
+    def __init__(self, base_url: str, token: str):
+        self.base_url = base_url.rstrip("/")
+        self._token = token
+
+    def _url(self, path: str) -> str:
+        return self.base_url + path
+
+    def _headers(self) -> dict:
+        # The token is only ever placed on the outgoing request object.
+        return {"Authorization": "Bearer " + self._token, "Accept": "application/json"}
+
+    def _send(self, req, method: str, path: str) -> dict:
+        try:
+            with url_request.urlopen(req, timeout=30) as response:
+                raw = response.read()
+        except url_error.HTTPError as exc:
+            raise SpecError(f"API {method} {path} failed: HTTP {exc.code}") from None
+        except url_error.URLError:
+            raise SpecError(f"API {method} {path} failed: transport error") from None
+        if not raw:
+            return {}
+        try:
+            return json.loads(raw.decode("utf-8"))
+        except (UnicodeDecodeError, json.JSONDecodeError):
+            raise SpecError(f"API {method} {path} returned a non-JSON body") from None
+
+    def _json_request(self, method: str, path: str, payload: dict | None = None) -> dict:
+        data = None if payload is None else json.dumps(payload).encode("utf-8")
+        headers = self._headers()
+        if data is not None:
+            headers["Content-Type"] = "application/json"
+        req = url_request.Request(self._url(path), data=data, headers=headers, method=method)
+        return self._send(req, method, path)
+
+    def get(self, path: str) -> dict:
+        return self._json_request("GET", path)
+
+    def patch_json(self, path: str, payload: dict) -> dict:
+        return self._json_request("PATCH", path, payload)
+
+    def post_json(self, path: str, payload: dict) -> dict:
+        return self._json_request("POST", path, payload)
+
+    def post_cover_file(self, path: str, file_path: Path) -> dict:
+        """POST the cover as multipart/form-data with the field name `cover`."""
+        boundary = uuid.uuid4().hex
+        filename = Path(file_path).name
+        content_type = mimetypes.guess_type(filename)[0] or "application/octet-stream"
+        body = b"".join([
+            f"--{boundary}\r\n".encode("ascii"),
+            f'Content-Disposition: form-data; name="cover"; filename="{filename}"\r\n'.encode("utf-8"),
+            f"Content-Type: {content_type}\r\n\r\n".encode("ascii"),
+            Path(file_path).read_bytes(),
+            b"\r\n",
+            f"--{boundary}--\r\n".encode("ascii"),
+        ])
+        headers = self._headers()
+        headers["Content-Type"] = f"multipart/form-data; boundary={boundary}"
+        req = url_request.Request(self._url(path), data=body, headers=headers, method="POST")
+        return self._send(req, "POST", path)
+
+    def delete(self, path: str) -> dict:
+        return self._json_request("DELETE", path)
+
+
+# ---------------------------------------------------------------------------
+# Schema validation (the subset of JSON Schema 2020-12 used by v1.schema.json)
+# ---------------------------------------------------------------------------
+
+def _type_matches(value, expected: str) -> bool:
+    checks = {
+        "object": lambda v: isinstance(v, dict),
+        "array": lambda v: isinstance(v, list),
+        "string": lambda v: isinstance(v, str),
+        "integer": lambda v: isinstance(v, int) and not isinstance(v, bool),
+        "number": lambda v: isinstance(v, (int, float)) and not isinstance(v, bool),
+        "boolean": lambda v: isinstance(v, bool),
+        "null": lambda v: v is None,
+    }
+    return checks[expected](value)
+
+
+def _validate_node(value, schema: dict, path: str, errors: list) -> None:
+    expected = schema.get("type")
+    if expected is not None:
+        accepted = expected if isinstance(expected, list) else [expected]
+        if not any(_type_matches(value, item) for item in accepted):
+            errors.append(f"{path}: expected {' or '.join(accepted)}")
+            return
+
+    if "const" in schema and value != schema["const"]:
+        errors.append(f"{path}: expected {json.dumps(schema['const'])}")
+    if "enum" in schema and value not in schema["enum"]:
+        errors.append(f"{path}: expected one of {json.dumps(schema['enum'])}")
+    if isinstance(value, str) and len(value) < schema.get("minLength", 0):
+        errors.append(f"{path}: shorter than minLength")
+    if isinstance(value, list) and len(value) < schema.get("minItems", 0):
+        errors.append(f"{path}: fewer than minItems")
+
+    if isinstance(value, dict):
+        properties = schema.get("properties", {})
+        for key in schema.get("required", []):
+            if key not in value:
+                errors.append(f"{path}.{key}: required")
+        for key, subschema in properties.items():
+            if key in value:
+                _validate_node(value[key], subschema, f"{path}.{key}", errors)
+        additional = schema.get("additionalProperties", True)
+        if additional is False:
+            for key in value:
+                if key not in properties:
+                    errors.append(f"{path}.{key}: additional property not allowed")
+        elif isinstance(additional, dict):
+            for key in value:
+                if key not in properties:
+                    _validate_node(value[key], additional, f"{path}.{key}", errors)
+
+    if isinstance(value, list) and "items" in schema:
+        for index, item in enumerate(value):
+            _validate_node(item, schema["items"], f"{path}[{index}]", errors)
+
+
+def validate_document(document, schema: dict) -> list:
+    """Raise SpecError with every violation path; never echo field values."""
+    errors: list = []
+    _validate_node(document, schema, "$", errors)
+    if errors:
+        raise SpecError("schema violation: " + "; ".join(errors))
+    return []
+
+
+def read_json(path) -> dict:
+    try:
+        return json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise SpecError(f"cannot read JSON data at {path}: {type(exc).__name__}") from None
+
+
+def load_spec(spec_path, schema_path) -> dict:
+    schema = read_json(schema_path)
+    if not isinstance(schema, dict):
+        raise SpecError("schema root must be an object")
+    spec = read_json(spec_path)
+    validate_document(spec, schema)
+    return spec
+
+
+# ---------------------------------------------------------------------------
+# Local spec -> API payload translation
+# ---------------------------------------------------------------------------
+
+def resolve_cover(spec: dict, repo_root: Path = REPO_ROOT) -> Path:
+    """Resolve the declared cover path; a missing file is a hard failure."""
+    cover = spec.get("cover") or {}
+    mode = cover.get("mode")
+    if mode not in COVER_MODES:
+        raise SpecError(f"cover.mode must be one of {', '.join(COVER_MODES)}")
+    value = cover.get("value")
+    if not isinstance(value, str) or not value:
+        raise SpecError("cover.value must be a non-empty string")
+
+    root = repo_root.resolve()
+    if mode == "repo_file":
+        if Path(value).is_absolute():
+            raise SpecError("cover.value for repo_file must be repository-relative")
+        path = (root / value).resolve()
+        try:
+            path.relative_to(root)
+        except ValueError:
+            raise SpecError("cover.value for repo_file must stay inside the repo") from None
+    else:
+        path = Path(value)
+        if not path.is_absolute():
+            path = root / path
+        path = path.resolve()
+
+    if not path.is_file():
+        raise SpecError(f"cover file not found for {mode}: {path}")
+    return path
+
+
+def review_fields(metadata: dict) -> set:
+    marker = metadata.get("_review_required", {})
+    if marker is True:
+        return set(MEDIA_FIELDS)
+    if isinstance(marker, dict):
+        return {field for field, flag in marker.items() if flag}
+    return set()
+
+
+def _names(value) -> list:
+    if isinstance(value, str):
+        return [value]
+    if isinstance(value, dict):
+        return [value["name"]] if value.get("name") else []
+    if isinstance(value, list):
+        result = []
+        for item in value:
+            result.extend(_names(item))
+        return result
+    return []
+
+
+def desired_media(spec: dict) -> dict:
+    """Build the /media payload. ABS creates authors/series from {name} objects."""
+    metadata = spec.get("metadata") or {}
+    skipped = review_fields(metadata)
+    result = {}
+    for field in MEDIA_FIELDS:
+        if field in skipped:
+            continue
+        value = metadata.get(field)
+        if field in NAME_OBJECT_FIELDS:
+            value = [{"name": name} for name in _names(value)]
+        elif field in STRING_LIST_FIELDS:
+            value = list(value or [])
+        result[field] = value
+    return result
+
+
+def _comparable(value, field: str):
+    if field in NAME_OBJECT_FIELDS:
+        return _names(value)
+    if field in STRING_LIST_FIELDS:
+        return list(value or [])
+    return value
+
+
+def media_delta(desired: dict, item: dict) -> dict:
+    """Only fields that actually differ; an absent key counts as a change."""
+    current = ((item.get("media") or {}).get("metadata") or {})
+    return {
+        field: value for field, value in desired.items()
+        if field not in current
+        or _comparable(current[field], field) != _comparable(value, field)
+    }
+
+
+def item_endpoint(library_id: str) -> str:
+    return f"/api/libraries/{library_id}/items"
+
+
+def resolve_library(client, name: str) -> str:
+    libraries = (client.get("/api/libraries") or {}).get("libraries", [])
+    matches = [library for library in libraries if library.get("name") == name]
+    if len(matches) != 1:
+        raise SpecError(
+            f"ambiguous library match: expected exactly one library named '{name}', got {len(matches)}"
+        )
+    library_id = matches[0].get("id")
+    if not library_id:
+        raise SpecError("ambiguous library match: the library has no id")
+    return library_id
+
+
+def resolve_item(client, library_id: str, spec: dict) -> dict:
+    items = (client.get(item_endpoint(library_id)) or {}).get("items", [])
+    paths = set(spec.get("paths") or [])
+    title = (spec.get("metadata") or {}).get("title")
+    matches = []
+    for item in items:
+        item_title = (((item.get("media") or {}).get("metadata") or {}).get("title") or "")
+        if item.get("path") in paths or (title and item_title.casefold() == title.casefold()):
+            matches.append(item)
+    ids = {item.get("id") for item in matches}
+    if len(ids) != 1:
+        raise SpecError(
+            f"ambiguous item match: expected exactly one item for the declared paths/title, got {len(ids)}"
+        )
+    return matches[0]
+
+
+def _book_ids(collection: dict) -> set:
+    return {
+        book.get("id") if isinstance(book, dict) else book
+        for book in (collection.get("books") or [])
+    }
+
+
+def apply_collections(client, item_id: str, declared: list, remove: bool) -> tuple:
+    """Add declared memberships only; DELETE is reserved for the explicit flag."""
+    collections = (client.get("/api/collections") or {}).get("collections", [])
+    by_name = {}
+    for collection in collections:
+        name = collection.get("name")
+        if name in by_name:
+            raise SpecError(f"ambiguous collection match: '{name}' is declared twice by ABS")
+        by_name[name] = collection
+
+    created = added = removed = 0
+    for name in declared:
+        collection = by_name.get(name)
+        if collection is None:
+            client.post_json("/api/collections", {"name": name})
+            created += 1
+            collections = (client.get("/api/collections") or {}).get("collections", [])
+            by_name = {item.get("name"): item for item in collections}
+            collection = by_name.get(name)
+            if collection is None:
+                raise SpecError("collection creation could not be read back")
+        if item_id not in _book_ids(collection):
+            client.post_json(f"/api/collections/{collection['id']}/books", {"bookId": item_id})
+            added += 1
+
+    if remove:
+        for collection in collections:
+            if collection.get("name") in declared:
+                continue
+            if item_id in _book_ids(collection):
+                client.delete(f"/api/collections/{collection['id']}/books/{item_id}")
+                removed += 1
+    return created, added, removed
+
+
+def apply_cover(client, item_id: str, spec: dict, cover_path: Path, item: dict) -> tuple:
+    """An existing ABS coverPath is treated as already managed: no re-upload."""
+    cover = spec.get("cover") or {}
+    if cover.get("_review_required"):
+        return "review-required", False
+    if ((item.get("media") or {}).get("coverPath")):
+        return "unchanged", False
+    path = f"/api/items/{item_id}/cover"
+    if cover["mode"] == "local_path":
+        client.patch_json(path, {"cover": str(cover_path)})
+    else:
+        client.post_cover_file(path, cover_path)
+    return "updated", True
+
+
+def apply_spec(spec: dict, client, cover_path: Path, remove: bool = False) -> dict:
+    desired = desired_media(spec)
+    library_id = resolve_library(client, spec["library"])
+    endpoint = item_endpoint(library_id)
+    item = resolve_item(client, library_id, spec)
+    item_id = item["id"]
+
+    delta = media_delta(desired, item)
+    if delta:
+        client.patch_json(f"/api/items/{item_id}/media", {"metadata": delta})
+
+    cover_state, cover_written = apply_cover(client, item_id, spec, cover_path, item)
+    created, added, removed = apply_collections(
+        client, item_id, list(spec.get("collections") or []), remove)
+
+    # Verify by effect through the same public interface used for the lookup.
+    verified_items = (client.get(endpoint) or {}).get("items", [])
+    verified = next((entry for entry in verified_items if entry.get("id") == item_id), None)
+    if verified is None:
+        raise SpecError("readback failed: the item disappeared")
+    remaining = media_delta(desired, verified)
+    if remaining:
+        raise SpecError(f"readback failed: {len(remaining)} metadata field(s) still differ")
+
+    return {
+        "updated": len(delta) + int(cover_written) + created + added + removed,
+        "unchanged": len(desired) - len(delta),
+        "cover_state": cover_state,
+        "collections_created": created,
+        "collections_added": added,
+        "collections_removed": removed,
+    }
+
+
+# ---------------------------------------------------------------------------
+# CLI
+# ---------------------------------------------------------------------------
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        description="Apply a declarative spoken-library title spec to Audiobookshelf")
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument("--check", action="store_true",
+                       help="validate schema and cover, print the drift plan, no socket")
+    group.add_argument("--dry-run", action="store_true",
+                       help="print exact payloads and target URLs, no socket")
+    group.add_argument("--apply", action="store_true",
+                       help="compare and write through the API (default mode)")
+    parser.add_argument("--title", default=str(DEFAULT_SPEC), help="title spec JSON path")
+    parser.add_argument("--schema", default=str(DEFAULT_SCHEMA), help="JSON Schema path")
+    parser.add_argument("--url", default=None, help="Audiobookshelf base URL")
+    parser.add_argument("--remove-collections", action="store_true",
+                        help="apply only: remove undeclared collection memberships")
+    return parser
+
+
+def print_check(spec: dict, desired: dict, cover_path: Path) -> None:
+    cover_state = "review-required" if (spec["cover"].get("_review_required")) else "planned"
+    print(f"check: schema ok; cover resolved ({cover_state}: {cover_path.name}); "
+          f"drift plan: {len(desired)} metadata field(s), 1 cover descriptor, "
+          f"{len(spec.get('collections') or [])} collection(s)")
+
+
+def print_dry_run(spec: dict, base_url: str, desired: dict, cover_path: Path) -> None:
+    print("== DRY RUN (no socket is opened, no credential is read) ==")
+    print(f"target: {base_url}")
+    print(f"GET {base_url}/api/libraries")
+    print(f"GET {base_url}/api/libraries/<library_id>/items")
+    print("PATCH /api/items/<item_id>/media")
+    print(f"URL: {base_url}/api/items/<item_id>/media")
+    print(json.dumps({"metadata": desired}, ensure_ascii=False))
+
+    cover = spec["cover"]
+    if cover.get("_review_required"):
+        print("cover: review-required (no write)")
+    elif cover["mode"] == "local_path":
+        print("PATCH /api/items/<item_id>/cover")
+        print(f"URL: {base_url}/api/items/<item_id>/cover")
+        print(json.dumps({"cover": str(cover_path)}, ensure_ascii=False))
+    else:
+        print("POST /api/items/<item_id>/cover (multipart/form-data)")
+        print(f"URL: {base_url}/api/items/<item_id>/cover")
+        print(json.dumps({"form_field": "cover", "filename": cover_path.name,
+                          "path": str(cover_path)}, ensure_ascii=False))
+
+    for name in spec.get("collections") or []:
+        print("POST /api/collections")
+        print(f"URL: {base_url}/api/collections")
+        print(json.dumps({"name": name}, ensure_ascii=False))
+        print("POST /api/collections/<collection_id>/books")
+        print(f"URL: {base_url}/api/collections/<collection_id>/books")
+        print(json.dumps({"bookId": "<item_id>"}, ensure_ascii=False))
+    print("drift plan only: nothing was sent")
+
+
+def main(argv=None, client_factory=None, env=None) -> int:
+    args = build_parser().parse_args(argv)
+    env = os.environ if env is None else env
+    base_url = (args.url or env.get("ABS_URL") or DEFAULT_URL).rstrip("/")
+    if not base_url.startswith(("http://", "https://")):
+        print("abs-metadata-enrich: --url must start with http:// or https://", file=sys.stderr)
+        return 2
+    mode = "check" if args.check else "dry" if args.dry_run else "apply"
+
+    try:
+        spec = load_spec(args.title, args.schema)
+        cover_path = resolve_cover(spec)
+        desired = desired_media(spec)
+        if mode == "check":
+            print_check(spec, desired, cover_path)
+            return 0
+        if mode == "dry":
+            print_dry_run(spec, base_url, desired, cover_path)
+            return 0
+
+        token = env.get("ABS_TOKEN") or ""
+        if not token:
+            raise SpecError("ABS_TOKEN is not set — refusing apply; read it from the host plane "
+                            "(environment only, never argv, never printed)")
+        factory = client_factory or AbsClient
+        client = factory(base_url, token)
+        result = apply_spec(spec, client, cover_path, args.remove_collections)
+        print(f"apply: {result['updated']} updated / {result['unchanged']} unchanged / "
+              f"cover {result['cover_state']} / collections "
+              f"+{result['collections_created']} -{result['collections_removed']} / "
+              f"readback ok")
+        return 0
+    except (SpecError, OSError, ValueError, TypeError) as exc:
+        print(f"abs-metadata-enrich: {exc}", file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

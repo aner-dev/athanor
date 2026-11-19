@@ -10,7 +10,7 @@ Status: Active. Lane: `docs/romarr-source-policy` (base `forgejo/main@6989aa926`
 
 ## Tasks
 
-- **T4** — S4, S5, S6 — route `docs/romarr-source-policy` — commit: pendiente.
+- **T4** — S4, S5, S6 — route `docs/romarr-source-policy` — commit: `54aa925b8`.
 
 ## Log
 

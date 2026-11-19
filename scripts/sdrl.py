@@ -7,17 +7,19 @@ Una fuente es un adaptador con dos operaciones, y nada más:
     fetch(candidate, destination) -> Artifact   # traer los bytes a un destino
 
 El motor no sabe de dónde vienen los bytes. Sabe cuatro cosas: qué clases de
-origen están declaradas en el registry, quién las autoriza, cómo se admite y
-dónde va cada artefacto después:
+origen están declaradas en el registry, qué procedencia registra cada una, cómo
+se verifica el artefacto y dónde va después:
 
-    registry -> resolve -> fetch -> incoming/ (compuerta de rom-acquire.py)
+    registry -> resolve -> fetch -> incoming/ (alta por rom-acquire.py)
                                      -> verified/<platform>/  (solo si VERIFIED)
                                      -> enrichment/inbox.jsonl (solo si VERIFIED)
 
 Reglas que este archivo implementa y no re-implementa:
 
-- La compuerta de admisión es la de `scripts/rom-acquire.py` (`source_type` +
-  `grantor`), invocada por CLI. Acá no hay una segunda copia de ADMITTED.
+- El registro de procedencia es el de `scripts/rom-acquire.py` (`source_type` +
+  `grantor` opcionales, invocado por CLI). Acá no hay una segunda copia de
+  ADMITTED ni un rechazo por procedencia: la clase de origen describe de dónde
+  vino un archivo, no decide si entra.
 - El manifiesto de bytes de juego lo escribe `rom-acquire.py add`. Acá no hay
   una segunda copia del formato de manifiesto.
 - Un firmware NO es una fuente de bytes de juego (S2/S5): nunca entra a
@@ -29,12 +31,12 @@ Uso:
     sdrl.py resolve --source openbios-mit [--query TEXTO]
     sdrl.py firmware --source openbios-mit [--destination RUTA]
     sdrl.py acquire --source ID [--query TEXTO] [--library DIR]
-    sdrl.py promote --file RUTA --platform psx --title T --source-type ST \\
-        --grantor G --verification VERIFIED [--library DIR]
+    sdrl.py promote --file RUTA --platform psx --title T \\
+        [--source-type ST] [--grantor G] --verification VERIFIED [--library DIR]
 
 Códigos de salida:
     0 ok · 2 uso inválido / fuente desconocida · 3 archivo o adaptador ausente
-    7 la compuerta rechazó el origen (o la fuente está deshabilitada)
+    7 la fuente está deshabilitada por config (SourceDisabled) — único uso de 7
     8 manifiesto inconsistente · 9 verificación no VERIFIED / artefacto no promovible
 """
 from __future__ import annotations
@@ -60,6 +62,10 @@ if str(SCRIPTS_DIR) not in sys.path:
 VERIFIED = "VERIFIED"
 UNVERIFIED = "UNVERIFIED"
 
+# Clase de procedencia registrada cuando no se declara ninguna; es la misma que
+# aplica `rom-acquire.py` al escribir el manifiesto.
+DEFAULT_SOURCE_TYPE = "manual"
+
 KIND_GAME = "game"
 KIND_FIRMWARE = "firmware"
 
@@ -67,7 +73,7 @@ KIND_FIRMWARE = "firmware"
 EXIT_OK = 0
 EXIT_USAGE = 2
 EXIT_MISSING = 3
-EXIT_GATE = 7
+EXIT_SOURCE_DISABLED = 7
 EXIT_MANIFEST = 8
 EXIT_UNVERIFIED = 9
 
@@ -93,15 +99,11 @@ class UnknownSource(SdrlError):
 
 
 class SourceDisabled(SdrlError):
-    exit_code = EXIT_GATE
+    exit_code = EXIT_SOURCE_DISABLED
 
 
 class SourceUnavailable(SdrlError):
     exit_code = EXIT_MISSING
-
-
-class GateRefused(SdrlError):
-    exit_code = EXIT_GATE
 
 
 class ManifestInconsistent(SdrlError):
@@ -188,9 +190,14 @@ class SourceDriver:
         raise NotImplementedError
 
 
-# --- Compuerta (delegada) -------------------------------------------------
+# --- Registro de procedencia (delegado) -----------------------------------
 def check_gate(source_type: str | None, grantor: str | None) -> tuple[bool, str]:
-    """Admisión delega en `rom-acquire.py admit`: una sola verdad."""
+    """Compatibilidad: reporta la procedencia registrada y nunca rechaza.
+
+    Sigue delegando en `rom-acquire.py admit` (una sola verdad del registro y de
+    sus valores por defecto). El primer elemento es siempre True: el motor no
+    tiene un camino que convierta procedencia en rechazo.
+    """
     if not ROM_ACQUIRE.is_file():
         raise SourceUnavailable(f"falta {ROM_ACQUIRE}")
     cmd = [sys.executable, str(ROM_ACQUIRE), "admit"]
@@ -199,12 +206,9 @@ def check_gate(source_type: str | None, grantor: str | None) -> tuple[bool, str]
     if grantor:
         cmd += ["--grantor", grantor]
     done = subprocess.run(cmd, capture_output=True, text=True, check=False)
-    stdout = done.stdout.strip()
-    if done.returncode == 0:
-        return True, stdout.removeprefix("ADMITIDO: ")
-    if done.returncode == 7:
-        return False, stdout.removeprefix("RECHAZADO: ") or done.stderr.strip()
-    raise SourceUnavailable(f"rom-acquire admit falló ({done.returncode}): {done.stderr.strip()}")
+    if done.returncode != 0:
+        raise SourceUnavailable(f"rom-acquire admit falló ({done.returncode}): {done.stderr.strip()}")
+    return True, done.stdout.strip().removeprefix("PROCEDENCIA: ")
 
 
 # --- Inbox de enrichment --------------------------------------------------
@@ -292,14 +296,15 @@ class Engine:
         return check_gate(source_type, grantor)
 
     def enabled_entry(self, source_id: str) -> dict:
-        """Entrada habilitada y admitida; fail-closed en los tres casos."""
+        """Entrada habilitada por config. Un placeholder apagado es exit 7.
+
+        Es lo único que puede producir un 7 en el motor (S5): la procedencia no
+        bloquea nada.
+        """
         entry = self.entry(source_id)
         if not entry.get("enabled"):
             reason = entry.get("disabled_reason") or "placeholder sin fuente de bytes decidida"
             raise SourceDisabled(f"la fuente '{source_id}' está deshabilitada: {reason}")
-        ok, reason = self.gate(entry.get("source_type"), entry.get("grantor"))
-        if not ok:
-            raise GateRefused(f"registry '{source_id}': {reason}")
         return entry
 
     # -- contrato ---------------------------------------------------------
@@ -310,12 +315,10 @@ class Engine:
         for candidate in candidates:
             if not candidate.source_id:
                 candidate.source_id = source_id
-            if (candidate.source_type, candidate.grantor) != (entry.get("source_type"), entry.get("grantor")):
-                raise GateRefused(
-                    f"el adaptador de '{source_id}' declara "
-                    f"{candidate.source_type}/{candidate.grantor} y el registry "
-                    f"{entry.get('source_type')}/{entry.get('grantor')}: manda el registry"
-                )
+            # El registry manda: la procedencia declarada por el adaptador se
+            # alinea con la registrada. Sin rechazo, sólo normalización.
+            candidate.source_type = entry.get("source_type")
+            candidate.grantor = entry.get("grantor")
         return candidates
 
     def acquire(self, candidate: Candidate) -> Artifact:
@@ -325,9 +328,6 @@ class Engine:
                 f"'{candidate.source_id}' es {candidate.kind}: "
                 "las fuentes de firmware no entran al corpus de ROMs"
             )
-        ok, reason = self.gate(candidate.source_type, candidate.grantor)
-        if not ok:
-            raise GateRefused(reason)
         driver = self.driver(candidate.source_id)
         staging = Path(tempfile.mkdtemp(prefix="sdrl-stage-"))
         try:
@@ -347,15 +347,15 @@ class Engine:
             sys.executable, str(ROM_ACQUIRE), "add",
             "--file", str(artifact.path),
             "--platform", artifact.platform or candidate.platform,
-            "--source-type", artifact.source_type,
-            "--grantor", artifact.grantor,
             "--library", str(incoming),
         ]
+        if artifact.source_type:
+            cmd += ["--source-type", artifact.source_type]
+        if artifact.grantor:
+            cmd += ["--grantor", artifact.grantor]
         if candidate.authorization_ref:
             cmd += ["--ref", candidate.authorization_ref]
         done = subprocess.run(cmd, capture_output=True, text=True, check=False)
-        if done.returncode == 7:
-            raise GateRefused(done.stderr.strip() or done.stdout.strip())
         if done.returncode != 0:
             raise SourceUnavailable(f"rom-acquire add falló ({done.returncode}): {done.stderr.strip()}")
         record = last_manifest_record(incoming, artifact.path.name)
@@ -398,9 +398,6 @@ class Engine:
             raise NotPromotable(
                 f"'{artifact.source_id}' es {artifact.kind}: nunca entra a verified/ ni al inbox de enrichment"
             )
-        ok, reason = self.gate(artifact.source_type, artifact.grantor)
-        if not ok:
-            raise GateRefused(reason)
         if not artifact.is_verified():
             raise VerificationFailed(
                 f"no se promueve sin verificación {VERIFIED} "
@@ -505,8 +502,8 @@ def cmd_promote(args) -> int:
         sha256=sha256_file(source) if exists else "",
         size=source.stat().st_size if exists else 0,
         verification=args.verification,
-        source_type=args.source_type,
-        grantor=args.grantor,
+        source_type=args.source_type or DEFAULT_SOURCE_TYPE,
+        grantor=(args.grantor or "").strip(),
         kind=KIND_GAME,
     )
     destination = engine.promote(artifact)
@@ -552,8 +549,8 @@ def build_parser() -> argparse.ArgumentParser:
     pr.add_argument("--file", required=True)
     pr.add_argument("--platform", required=True)
     pr.add_argument("--title", required=True)
-    pr.add_argument("--source-type", required=True)
-    pr.add_argument("--grantor", required=True)
+    pr.add_argument("--source-type", help=f"clase de origen registrada (defecto {DEFAULT_SOURCE_TYPE})")
+    pr.add_argument("--grantor", help="quién otorgó el derecho; se registra si se declara")
     pr.add_argument("--verification", required=True, choices=[VERIFIED, UNVERIFIED])
     pr.add_argument("--source-id", default=None)
     pr.add_argument("--library", default=None)

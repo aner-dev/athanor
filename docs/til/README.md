@@ -12,6 +12,7 @@ One file per surprise. Small, dated, searchable. If it grows into a decision, it
 
 ## Index
 
+- 2026-11-19-zram-swap.md
 - 2026-11-19-ci-mise-cache.md
 - 2026-11-19-cilium-agent-quiet.md
 - 2026-11-19-longhorn-flow-chatter.md

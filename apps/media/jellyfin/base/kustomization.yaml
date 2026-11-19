@@ -31,9 +31,11 @@ resources:
 # T1/T2: both payloads stay REAL files instead of inline YAML blobs, so they
 # are diffable, lintable (shellcheck-independent python syntax check) and
 # readable outside the cluster (qbittorrent pf-update / soularr precedent).
-# disableNameSuffixHash: the HelmRelease persistence (jellyfin-system-seed) and
-# the CronJob volume (jellyfin-provisioning) reference them BY NAME, so the
-# names must not move per build.
+# The SSO plugin ZIP is the same rule applied to a vendor asset: the file in git
+# IS the release artifact (sha256 in README), not a re-packaged copy of it.
+# disableNameSuffixHash: the HelmRelease persistence (jellyfin-system-seed,
+# jellyfin-plugin-seed) and the CronJob volume (jellyfin-provisioning) reference
+# them BY NAME, so the names must not move per build.
 configMapGenerator:
   - name: jellyfin-system-seed
     namespace: media
@@ -43,6 +45,17 @@ configMapGenerator:
     namespace: media
     files:
       - provisioning/reconcile-jellyfin.py
+  # T2 (odd/tasks/jellyfin-sso.md): the vendored SSO-Auth plugin ZIP plus its
+  # configuration template, mounted into `seed-sso-plugin` only. The ZIP is a
+  # binary generator input, so kustomize renders it into `binaryData` (it sends
+  # every non-UTF-8 file there) — the ConfigMap is the vehicle, the asset stays a
+  # real, sha256-pinned file in git instead of a base64 blob in YAML, and no
+  # plugin repository is ever registered on the server.
+  - name: jellyfin-plugin-seed
+    namespace: media
+    files:
+      - plugins/sso-auth_6.1.0.0.zip
+      - provisioning/sso-auth.xml
 generatorOptions:
   disableNameSuffixHash: true
 

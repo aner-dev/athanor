@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""SDRL engine — registry, gate reuse, staging, promote/enrichment handoff.
+"""SDRL engine — registry, procedencia registrada, staging, promote/enrichment handoff.
 
 Sintético de punta a punta: ningún byte con copyright, ninguna red, y todo el
 estado vive en un tempdir (jamás en el home real). Runner:
@@ -147,9 +147,15 @@ class RegistryTests(unittest.TestCase):
 
     def test_game_byte_sources_are_explicit_disabled_placeholders(self):
         games = self.entries(kind="game")
-        own_media = {"ps1-own-media", "n64-own-cart", "ps2-own-media", "gc-own-media"}
+        own_media = {
+            "ps1-own-media",
+            "ps2-own-media",
+            "n64-own-cart",
+            "gc-own-media",
+            "ps3-own-media",
+        }
         placeholders = [e for e in games if e["id"] not in own_media]
-        self.assertEqual(["psx", "ps2", "n64", "gc", "ps3"], [e["platform"] for e in placeholders])
+        self.assertEqual(["psx", "ps2", "n64", "gc"], [e["platform"] for e in placeholders])
         for entry in placeholders:
             self.assertFalse(entry["enabled"], entry["id"])
             self.assertIsNone(entry["source_type"], entry["id"])
@@ -157,7 +163,7 @@ class RegistryTests(unittest.TestCase):
             self.assertTrue(entry["disabled_reason"].strip(), entry["id"])
         enabled_games = [e for e in games if e["id"] in own_media]
         self.assertEqual(
-            ["ps1-own-media", "ps2-own-media", "n64-own-cart", "gc-own-media"],
+            ["ps1-own-media", "ps2-own-media", "n64-own-cart", "gc-own-media", "ps3-own-media"],
             [e["id"] for e in enabled_games],
         )
         for entry in enabled_games:
@@ -171,10 +177,11 @@ class RegistryTests(unittest.TestCase):
                 "ps2": "ps2-own-media",
                 "n64": "n64-own-cart",
                 "gc": "gc-own-media",
+                "ps3": "ps3-own-media",
             },
             {entry["platform"]: entry["id"] for entry in enabled_games},
         )
-        ps1, ps2, n64, gc = enabled_games
+        ps1, ps2, n64, gc, ps3 = enabled_games
         self.assertEqual("sdrl_ps1_disc", ps1["driver"])
         self.assertEqual("sdrl_ps2_dvd", ps2["driver"])
         self.assertEqual("PS2DvdDriver", ps2["driver_class"])
@@ -185,8 +192,13 @@ class RegistryTests(unittest.TestCase):
         self.assertEqual("sdrl_gc_disc", gc["driver"])
         self.assertEqual("GameCubeDiscDriver", gc["driver_class"])
         self.assertEqual("gc", gc["platform"])
+        self.assertEqual("sdrl_ps3_disc", ps3["driver"])
+        self.assertEqual("PS3DiscDriver", ps3["driver_class"])
+        self.assertEqual("ps3", ps3["platform"])
 
-    def test_no_enabled_source_is_unadmitted(self):
+    def test_no_enabled_source_declares_known_provenance(self):
+        # Registro descriptivo: la clase declarada es del catálogo y el grantor
+        # está nombrado. No es una compuerta: nada de esto rechaza un archivo.
         for entry in self.registry["sources"]:
             if not entry.get("enabled"):
                 continue
@@ -198,35 +210,98 @@ class RegistryTests(unittest.TestCase):
         self.assertIsInstance(self.registry["sources"], list)
 
 
-class GateReuseTests(SdrlTestCase):
-    def test_gate_delegates_to_rom_acquire_admission(self):
-        engine = self.engine(FakeGameDriver())
-        self.assertEqual(
-            (True, ROM_ACQUIRE.ADMITTED["own_media"]), engine.gate("own_media", "disco propio PS1")
-        )
-        ok, reason = engine.gate("own_media", "   ")
-        self.assertFalse(ok)
-        self.assertIn("grantor", reason)
-        ok, reason = engine.gate("rom_site", "grantor")
-        self.assertFalse(ok)
-        self.assertIn("no es una clase de origen admitida", reason)
+class ProvenanceTests(SdrlTestCase):
+    """La procedencia se registra; nunca se rechaza por ausencia ni por clase."""
 
-    def test_rom_acquire_cli_still_refuses_unadmitted_source(self):
-        # PRESERVE: la compuerta que el engine reutiliza conserva su contrato.
-        refused = subprocess.run(
+    def test_gate_reports_recorded_provenance_and_never_refuses(self):
+        engine = self.engine(FakeGameDriver())
+        ok, reason = engine.gate("own_media", "disco propio PS1")
+        self.assertIs(True, ok)
+        self.assertIn("own_media", reason)
+        self.assertIn("disco propio PS1", reason)
+        self.assertIn(ROM_ACQUIRE.ADMITTED["own_media"], reason)
+
+        ok, reason = engine.gate("own_media", "   ")
+        self.assertIs(True, ok)
+        self.assertIn("sin grantor", reason)
+
+        ok, reason = engine.gate("rom_site", "grantor")
+        self.assertIs(True, ok)
+        self.assertIn("rom_site", reason)
+
+        ok, reason = engine.gate(None, None)
+        self.assertIs(True, ok)
+        self.assertIn(sdrl.DEFAULT_SOURCE_TYPE, reason)
+
+    def test_check_gate_is_a_pass_through_that_returns_true(self):
+        for source_type, grantor in (
+            (None, None),
+            ("", ""),
+            ("rom_site", "x"),
+            ("own_media", "disco propio PS1"),
+        ):
+            with self.subTest(source_type=source_type, grantor=grantor):
+                ok, reason = sdrl.check_gate(source_type, grantor)
+                self.assertIs(True, ok)
+                self.assertTrue(reason.strip())
+
+    # PRESERVE: el contrato de la CLI de rom-acquire sigue informando procedencia.
+    def test_rom_acquire_cli_admit_reports_provenance_without_refusing(self):
+        declared = subprocess.run(
             [sys.executable, str(SCRIPTS / "rom-acquire.py"), "admit",
              "--source-type", "rom_site", "--grantor", "x"],
             capture_output=True, text=True, check=False,
         )
-        self.assertEqual(7, refused.returncode)
-        self.assertIn("RECHAZADO", refused.stdout)
-        admitted = subprocess.run(
-            [sys.executable, str(SCRIPTS / "rom-acquire.py"), "admit",
-             "--source-type", "author_license", "--grantor", "titular"],
+        self.assertEqual(0, declared.returncode, declared.stderr)
+        self.assertIn("PROCEDENCIA", declared.stdout)
+        self.assertIn("rom_site", declared.stdout)
+        self.assertNotIn("RECHAZADO", declared.stdout + declared.stderr)
+
+        bare = subprocess.run(
+            [sys.executable, str(SCRIPTS / "rom-acquire.py"), "admit"],
             capture_output=True, text=True, check=False,
         )
-        self.assertEqual(0, admitted.returncode)
-        self.assertIn("ADMITIDO", admitted.stdout)
+        self.assertEqual(0, bare.returncode, bare.stderr)
+        self.assertIn(ROM_ACQUIRE.DEFAULT_SOURCE_TYPE, bare.stdout)
+
+    def test_rom_acquire_add_records_default_provenance_when_undeclared(self):
+        source = self.tmp / "synthetic game.bin"
+        source.write_bytes(b"synthetic-bytes")
+        library = self.tmp / "library-undeclared"
+        done = subprocess.run(
+            [sys.executable, str(SCRIPTS / "rom-acquire.py"), "add",
+             "--file", str(source), "--platform", "psx", "--library", str(library)],
+            capture_output=True, text=True, check=False,
+        )
+        self.assertEqual(0, done.returncode, done.stderr)
+        self.assertTrue((library / "psx" / "synthetic game.bin").is_file())
+        records = [
+            json.loads(line)
+            for line in (library / "manifest.jsonl").read_text(encoding="utf-8").splitlines()
+            if line.strip()
+        ]
+        self.assertEqual(1, len(records))
+        self.assertEqual(ROM_ACQUIRE.DEFAULT_SOURCE_TYPE, records[0]["source_type"])
+        self.assertEqual("", records[0]["grantor"])
+
+    def test_rom_acquire_add_still_records_declared_provenance(self):
+        # PRESERVE: declarar la procedencia sigue grabándola tal cual.
+        source = self.tmp / "synthetic game.bin"
+        source.write_bytes(b"synthetic-bytes")
+        library = self.tmp / "library-declared"
+        done = subprocess.run(
+            [sys.executable, str(SCRIPTS / "rom-acquire.py"), "add",
+             "--file", str(source), "--platform", "psx",
+             "--source-type", "own_media", "--grantor", "disco propio PS1",
+             "--library", str(library)],
+            capture_output=True, text=True, check=False,
+        )
+        self.assertEqual(0, done.returncode, done.stderr)
+        record = json.loads(
+            (library / "manifest.jsonl").read_text(encoding="utf-8").splitlines()[0]
+        )
+        self.assertEqual("own_media", record["source_type"])
+        self.assertEqual("disco propio PS1", record["grantor"])
 
 
 class ResolveTests(SdrlTestCase):
@@ -255,12 +330,13 @@ class ResolveTests(SdrlTestCase):
             engine.resolve("nope")
         self.assertEqual(2, caught.exception.exit_code)
 
-    def test_resolve_refuses_source_class_drift_from_registry(self):
+    def test_resolve_takes_provenance_from_registry(self):
+        # El registry manda; la diferencia del adaptador se normaliza, no se rechaza.
         engine = self.engine(DriftingDriver())
-        with self.assertRaises(sdrl.GateRefused) as caught:
-            engine.resolve("fake-game")
-        self.assertEqual(7, caught.exception.exit_code)
-        self.assertIn("registry", str(caught.exception))
+        candidates = engine.resolve("fake-game")
+        self.assertEqual(1, len(candidates))
+        self.assertEqual("own_media", candidates[0].source_type)
+        self.assertEqual("disco propio PS1", candidates[0].grantor)
 
 
 class AcquireTests(SdrlTestCase):
@@ -288,17 +364,32 @@ class AcquireTests(SdrlTestCase):
         self.assertFalse((self.library / "verified").exists())
         self.assertFalse((self.library / "enrichment").exists())
 
-    def test_acquire_refuses_unauthorized_source_without_writing(self):
-        for mutation in ({"grantor": ""}, {"source_type": "rom_site"}):
-            with self.subTest(**mutation):
-                engine = self.engine(FakeGameDriver())
+    def test_acquire_records_undeclared_or_unknown_provenance_without_refusing(self):
+        cases = (
+            ({"grantor": ""}, "own_media", ""),
+            ({"source_type": "rom_site"}, "rom_site", "disco propio PS1"),
+            ({"source_type": None, "grantor": None}, sdrl.DEFAULT_SOURCE_TYPE, ""),
+        )
+        for index, (mutation, expected_type, expected_grantor) in enumerate(cases):
+            with self.subTest(**{key: repr(value) for key, value in mutation.items()}):
+                library = self.tmp / f"roms-{index}"
+                self.write_registry([dict(BASE_ENTRY)])
+                engine = sdrl.Engine(library=library, registry=self.registry,
+                                     adapters={"fake-game": FakeGameDriver()})
                 candidate = engine.resolve("fake-game")[0]
                 for attribute, value in mutation.items():
                     setattr(candidate, attribute, value)
-                with self.assertRaises(sdrl.GateRefused) as caught:
-                    engine.acquire(candidate)
-                self.assertEqual(7, caught.exception.exit_code)
-                self.assertFalse(self.library.exists())
+                artifact = engine.acquire(candidate)
+                self.assertTrue(artifact.path.is_file())
+                manifest = library / "incoming" / sdrl.MANIFEST_NAME
+                records = [
+                    json.loads(line)
+                    for line in manifest.read_text(encoding="utf-8").splitlines()
+                    if line.strip()
+                ]
+                self.assertEqual(1, len(records))
+                self.assertEqual(expected_type, records[0]["source_type"])
+                self.assertEqual(expected_grantor, records[0]["grantor"])
 
     def test_acquire_refuses_firmware_candidate(self):
         engine = self.engine(FakeGameDriver())
@@ -366,14 +457,15 @@ class PromoteTests(SdrlTestCase):
         self.assertFalse((self.library / "verified").exists())
         self.assertEqual([], self.inbox_lines())
 
-    def test_promote_refuses_unadmitted_artifact(self):
+    def test_promote_records_empty_grantor_without_refusing(self):
         engine, artifact = self.acquire()
         artifact.grantor = ""
-        with self.assertRaises(sdrl.GateRefused) as caught:
-            engine.promote(artifact)
-        self.assertEqual(7, caught.exception.exit_code)
-        self.assertFalse((self.library / "verified").exists())
-        self.assertEqual([], self.inbox_lines())
+        destination = engine.promote(artifact)
+        self.assertTrue(destination.is_file())
+        lines = self.inbox_lines()
+        self.assertEqual(1, len(lines))
+        self.assertEqual("own_media", lines[0]["source_type"])
+        self.assertEqual("", lines[0]["grantor"])
 
     def test_promote_is_idempotent(self):
         engine, artifact = self.acquire()
@@ -401,12 +493,20 @@ class CommandLineTests(SdrlTestCase):
         entries = json.loads(done.stdout)["sources"]
         enabled = [e["id"] for e in entries if e["enabled"]]
         self.assertEqual(
-            ["openbios-mit", "ps1-own-media", "ps2-own-media", "n64-own-cart", "gc-own-media"], enabled
+            [
+                "openbios-mit",
+                "ps1-own-media",
+                "ps2-own-media",
+                "n64-own-cart",
+                "gc-own-media",
+                "ps3-own-media",
+            ],
+            enabled,
         )
         self.assertIn("ps1-game-bytes", [e["id"] for e in entries])
         self.assertIn("ps2-game-bytes", [e["id"] for e in entries])
         self.assertIn("n64-game-bytes", [e["id"] for e in entries])
-        self.assertIn("ps3-game-bytes", [e["id"] for e in entries])
+        self.assertNotIn("ps3-game-bytes", [e["id"] for e in entries])
 
     def test_cli_promote_verified_file_appends_inbox(self):
         artifact = self.tmp / "synthetic game.bin"
@@ -422,6 +522,23 @@ class CommandLineTests(SdrlTestCase):
         inbox = (self.library / "enrichment" / "inbox.jsonl").read_text(encoding="utf-8").splitlines()
         self.assertEqual(1, len(inbox))
         self.assertEqual(str(promoted), json.loads(inbox[0])["path"])
+
+    def test_cli_promote_without_provenance_records_defaults(self):
+        artifact = self.tmp / "synthetic game.bin"
+        artifact.write_bytes(b"synthetic-bytes")
+        done = self.run_cli(
+            "promote", "--file", str(artifact), "--platform", "psx",
+            "--title", "Synthetic Game", "--verification", sdrl.VERIFIED,
+        )
+        self.assertEqual(0, done.returncode, done.stderr)
+        promoted = self.library / "verified" / "psx" / "synthetic game.bin"
+        self.assertTrue(promoted.is_file())
+        inbox = (self.library / "enrichment" / "inbox.jsonl").read_text(encoding="utf-8").splitlines()
+        self.assertEqual(1, len(inbox))
+        entry = json.loads(inbox[0])
+        self.assertEqual(str(promoted), entry["path"])
+        self.assertEqual(sdrl.DEFAULT_SOURCE_TYPE, entry["source_type"])
+        self.assertEqual("", entry["grantor"])
 
     def test_cli_promote_refuses_unverified_file(self):
         artifact = self.tmp / "synthetic game.bin"

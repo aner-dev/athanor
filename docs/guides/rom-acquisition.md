@@ -9,7 +9,7 @@ Sin MATERIAL secreto. Los montos no viven acá.
 
 La pata juegos tenía **verificación** (DAT, `ps1-ingest.sh`) pero no tenía **adquisición**: no existía un componente que trajera bytes y registrara su procedencia. Este motor cierra esa brecha con una interfaz genérica y adaptadores intercambiables.
 
-El motor no sabe de dónde vienen los bytes. Sabe cinco cosas: resolver un origen, transportarlos, verificarlos, **registrar quién autorizó su tenencia** y admitirlos o no en el corpus.
+El motor no sabe de dónde vienen los bytes. Sabe cinco cosas: resolver un origen, transportarlos, verificarlos, **registrar la procedencia que el operador declare** y dejarlos en una ruta conocida del corpus.
 
 ## 2. Contrato de adaptador
 
@@ -20,42 +20,45 @@ resolve(query) -> Candidate[]          # título / plataforma -> candidatos
 fetch(candidate) -> bytes + metadata   # trae los bytes y su procedencia
 ```
 
-`Candidate` transporta `source_type`, `grantor`, `authorization_ref` y opcionalmente `expected_hash`. La interfaz es pública: agregar un adaptador nuevo no requiere tocar el motor ni la compuerta.
+`Candidate` transporta la procedencia declarada —`source_type`, `grantor`, `authorization_ref`, los tres opcionales— y opcionalmente `expected_hash`. La interfaz es pública: agregar un adaptador nuevo no requiere tocar el motor ni el catálogo de clases de origen.
 
 ## 3. Adaptadores de esta versión
 
 | Adaptador | `source_type` | Qué resuelve |
 |---|---|---|
-| `manual` | el que declares | un archivo que ya está en disco (NAS, pendrive, descarga previa) |
-| `url` | el que declares | una URL **que aporta el humano**; el motor no busca fuentes |
+| `manual` | `manual` (defecto) | un archivo que ya está en disco (NAS, pendrive, descarga previa) |
+| `url` | el que declares (defecto `manual`) | una URL **que aporta el humano**; el motor no busca fuentes |
 | `own_media` | `own_media` | volcado de un disco propio por lectora óptica (`cdrdao`) |
 | `purchase` | `purchase` | archivo/instalador de una compra (GOG offline, biblioteca local de Steam) |
 | `author_license` | `author_license` / `public_domain` | licencia explícita del titular (itch.io, dominio público, homebrew) |
 
 **Lo que esta versión no hace, y por qué no es una omisión reversible:** no implementa *descubrimiento automático de fuentes no autorizadas* para obras comerciales. La razón es de dominio, no de criterio: para ROMs comerciales de consola no existe catálogo autorizado —no hay un "Steam de ROMs"—, así que un adaptador de descubrimiento en esa clase tendría un único origen posible y su generalidad sería nominal. La interfaz queda abierta para que cualquiera escriba un adaptador; la autoría de ese adaptador concreto es de quien lo escriba.
 
-## 4. La compuerta: por qué es un campo y no un test
+## 4. Procedencia registrada, no exigida
 
-**Ningún hash prueba autorización.** Los bytes de un mismo juego son bit a bit idénticos vengan de donde vengan: el `sha256` confirma *qué* archivo es, no *si podías tenerlo*. Integridad, procedencia y autorización son tres propiedades distintas.
+**Un hash prueba identidad, no procedencia.** Los bytes de un mismo juego son bit a bit idénticos vengan de donde vengan: el `sha256` confirma *qué* archivo es, y no dice nada sobre de dónde salió ni bajo qué concesión. Integridad, procedencia y autorización son tres propiedades distintas, y sólo la primera la responde un hash.
 
-Por eso la admisión es una política sobre metadatos, fail-closed:
+Por eso `source_type` y `grantor` son **campos de procedencia opcionales**: describen lo que el operador sabe del origen y se escriben en el manifiesto. Su ausencia no bloquea nada.
 
-| Condición | Resultado |
+| Lo que declara el operador | Lo que registra el motor |
 |---|---|
-| `source_type` ausente | **rechazado** (exit 7) |
-| `source_type` fuera de `ADMITTED` | **rechazado** (exit 7) |
-| `grantor` vacío | **rechazado** (exit 7) |
-| clase admitida + grantor nombrado | admitido (exit 0) |
+| `source_type` y `grantor` | los dos valores, verbatim, en la línea del manifiesto |
+| sólo `source_type` | la clase declarada y `grantor` vacío (`""`) |
+| sólo `grantor` | el grantor declarado y la clase por defecto, `manual` |
+| ninguno de los dos | `source_type: manual` y `grantor: ""` |
+| una clase que no figura en `ADMITTED` | el valor declarado, tal cual: el catálogo no rechaza lo que no conoce |
 
-Regla operativa, en una línea: **si no podés nombrar quién te otorgó el derecho sobre ese archivo, no lo tenés.**
+`ADMITTED` queda como **catálogo descriptivo** de las clases que el repo ya usa —`purchase`, `own_media`, `author_license`, `public_domain`, `manual`— con la concesión que cada una implica. Sirve para escribir una procedencia legible y para que el enriquecimiento sepa qué esperar; no es una lista de admisión, y consultarla no rechaza nada.
 
-Corolario práctico: una fuente puede ser técnicamente impecable —sets alineados a DAT, verificación por hash perfecta, comunidad seria— y aun así no tener concesión. Alineación con el manifiesto no es permiso del titular.
+La admisión que sí corta es de **configuración**: una fuente entra al camino porque su entrada del registry SDRL está `enabled: true` (`docs/conventions/acquisition-sdrl.md` §4). Eso se decide una vez, por escrito, y no a partir de los metadatos de cada archivo.
+
+Corolario práctico: una fuente puede ser técnicamente impecable —sets alineados a DAT, verificación por hash perfecta, comunidad seria— y a la vez tener una procedencia que nadie declaró. El registro escribe el defecto (`manual`, grantor vacío) en vez de inventar una concesión; lo que no hace es impedir que el archivo entre.
 
 ## 5. Layout y manifiesto
 
 ```
 ~/roms/
-├── manifest.jsonl          # una línea por archivo admitido
+├── manifest.jsonl          # una línea por archivo registrado
 └── psx/
     ├── Game (Disc 1).chd
     ├── Game (Disc 2).chd
@@ -70,21 +73,24 @@ Una entrada del manifiesto:
  "ref":null,"origin_url":null,"relpath":"/home/aner/roms/psx/Game.cue"}
 ```
 
-Es el patrón R5 del repo (`metadata-enrichment.md`) aplicado a bytes: **URL/fuente + fecha + hash**, con el grantor agregado.
+Es el patrón R5 del repo (`metadata-enrichment.md`) aplicado a bytes: **URL/fuente + fecha + hash**, con la procedencia declarada al lado. Si el operador no declaró nada, la línea lleva `source_type: manual` y `grantor: ""`: el registro escribe el defecto a la vista en vez de inventar una concesión.
 
 ## 6. Uso
 
 ```bash
-# ¿pasa la compuerta este origen?
-scripts/rom-acquire.py admit --source-type purchase --grantor GOG
-
-# registrar un archivo que ya tenés
+# registrar un archivo que ya tenés, con la procedencia que quieras dejar escrita
 scripts/rom-acquire.py add --file mi-juego.cue --platform psx \
     --source-type own_media --grantor "disco propio PS1"
+
+# la procedencia es opcional: sin esos flags se registra `manual` y grantor vacío
+scripts/rom-acquire.py add --file mi-juego.cue --platform psx
 
 # traer de una URL que aportás (no resuelve fuentes por sí solo)
 scripts/rom-acquire.py fetch --url https://…/juego.zip --platform psx \
     --source-type author_license --grantor "itch.io:autor"
+
+# consultar el catálogo descriptivo de clases (no admite ni rechaza)
+scripts/rom-acquire.py admit --source-type purchase
 
 # convertir + verificar (delega en ps1-ingest.sh: una sola verdad)
 scripts/rom-acquire.py convert --file mi-juego.cue --platform psx
@@ -93,6 +99,8 @@ scripts/rom-acquire.py convert --file mi-juego.cue --platform psx
 scripts/rom-acquire.py verify-manifest
 ```
 
+`--source-type` y `--grantor` son opcionales en todos los subcomandos: lo que no se declara se registra con el defecto (`manual`) o vacío, y ningún flag cambia el código de salida.
+
 ## 7. Códigos de salida
 
 | Código | Significado |
@@ -100,22 +108,22 @@ scripts/rom-acquire.py verify-manifest
 | 0 | ok |
 | 2 | uso inválido (URL no http(s), argumentos) |
 | 3 | archivo ausente / ya existe / sin manifiesto |
-| 7 | **la compuerta rechazó el origen** |
+| 7 | **la fuente está deshabilitada por config** (`enabled: false` en el registry SDRL): no es un veredicto sobre la procedencia, y este motor no lo produce |
 | 8 | manifiesto inconsistente (falta archivo o el hash no coincide) |
 
 ## 8. Verificación por efecto
 
-Probado el 2026-11-18 con archivos sintéticos (sin contenido con copyright):
+Con archivos sintéticos (sin contenido con copyright), la conducta del registro se comprueba por efecto:
 
-| Caso | Resultado observado |
+| Caso | Resultado que prueba |
 |---|---|
-| `admit` con clase desconocida | `RECHAZADO`, exit 7 |
-| `admit` sin `--grantor` | `RECHAZADO`, exit 7 |
-| `admit` con `purchase` + grantor | `ADMITIDO`, exit 0 |
+| `add` sin `--source-type` ni `--grantor` | línea con `source_type: manual` y `grantor: ""`, exit 0 |
+| `add` con una clase que no está en `ADMITTED` | el valor declarado queda en el manifiesto, exit 0 |
+| `add` con `purchase` + grantor | los dos valores quedan en el manifiesto, exit 0 |
 | `add` con `own_media` | copia, `sha256`, línea de manifiesto |
 | `verify-manifest` intacto | `1 entradas · 0 inconsistentes`, exit 0 |
 | `verify-manifest` tras corromper el archivo | `HASH DIF` + exit 8 |
-| `add` con clase no admitida | exit 7, nada escrito |
+| `admit` con cualquier clase, con o sin grantor | imprime `PROCEDENCIA: …`; exit 0, nunca un rechazo por procedencia |
 
 ## 9. Extensiones previstas
 
@@ -126,16 +134,16 @@ Probado el 2026-11-18 con archivos sintéticos (sin contenido con copyright):
 
 ## 10. Motor SDRL, y por qué OpenBIOS no es un juego
 
-Este motor resuelve **compuerta + manifiesto + conversión**. Encima de él, la lane `feat/sdrl-openbios-ingest` agrega una capa de orquestación, **SDRL**, que no reemplaza nada de acá:
+Este motor resuelve **procedencia + manifiesto + conversión**. Encima de él, la lane `feat/sdrl-openbios-ingest` agrega una capa de orquestación, **SDRL**, que no reemplaza nada de acá:
 
-- **Contrato y siete sub-funciones** (`resolve` → `fetch` → `admit` → `verify` → `promote` → `record` → `enrichment`), con `Candidate`/`Artifact` como tipos: `docs/conventions/acquisition-sdrl.md`. La compuerta sigue siendo la de este motor — `ADMITTED` no se duplica en el engine.
+- **Contrato y siete sub-funciones** (`resolve` → `fetch` → `admit` → `verify` → `promote` → `record` → `enrichment`), con `Candidate`/`Artifact` como tipos: `docs/conventions/acquisition-sdrl.md`. El catálogo de clases y el registro de procedencia siguen siendo los de este motor: el engine no los duplica.
 - **Topología de bytes, staging, writer único, seeding y perfiles de emulador:** `docs/guides/sdrl-ingest-pipeline.md`.
 
 **OpenBIOS es firmware, no media.** Es un BIOS de PS1 libre (MIT) que se instala en el config del emulador (`~/.config/duckstation/bios/openbios.bin`) y se registra con `source_type=author_license` porque el grantor es el propio proyecto. Lo que **no** es:
 
 | OpenBIOS **es** | OpenBIOS **no es** |
 |---|---|
-| una fuente de *firmware* legible, verificable por hash y con grantor nombrado | una fuente de bytes de juego |
+| una fuente de *firmware* legible, verificable por hash y con procedencia registrada (`author_license`) | una fuente de bytes de juego |
 | la forma de ejercitar las siete sub-funciones del engine sin un solo ROM comercial | contenido de `~/roms/verified/` ni de `media/games` |
 | el perfil activo de DuckStation en esta lane | una entrada de `manifest.jsonl` como título, ni una línea de `inbox.jsonl` de Enrichment |
 

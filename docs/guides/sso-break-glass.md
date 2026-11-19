@@ -18,6 +18,7 @@ route-scoped, in git, and reversible the same way.
 | Login page loads, credentials rejected | users file (ESO/OpenBao) stale or hash rotated | §2 |
 | `auth.athanor.local` 404s / no route | route detached (namespace label, Gateway selector) | §3 |
 | **One app answers `401 Credentials are incorrect or have expired` on `/`, while the same URL returns `200` to `curl`** | **orphaned session cookie in the browser** — the principal it names was deleted or renamed | §4 |
+| **Audiobookshelf's login page loads and its own users still log in, but `Login with Authelia` fails** (`Failed to get token`, a certificate error, or the button is gone) | that app's OIDC settings row drifted, its client secret rotates out of sync, or the pod lost the in-cluster issuer route | §5 |
 
 Fast check:
 
@@ -100,6 +101,63 @@ that persistence is what single sign-on is:
 
 **Whenever an identity-plane account is deleted or renamed, plan the purge with it.** The same class
 applies to `db.sqlite3` restores: sessions that name vanished principals are cookies nobody cleans.
+
+## 5. Audiobookshelf — SSO is broken, the app's own login is not
+
+Audiobookshelf is an `oidc` host (`docs/conventions/identity-plane-coverage.md`):
+the app has its own login screen and Authelia is one of the two buttons on it.
+That gives this app a break-glass path with no route edit, no reconcile and no
+clock — **the native account**, which stays enabled on purpose.
+
+What break-glass means here: `authActiveAuthMethods` is `["local","openid"]`,
+and the apply task never drops `local` (S4). The native `admin` account created
+in the UI is the credential of last resort, and it is reachable without Authelia
+because no `ExternalAuth` filter exists on this route — the app itself is the
+login surface.
+
+### Where each piece of state lives (names only)
+
+| Piece | Home |
+|-------|------|
+| Native accounts **and** the OIDC settings row | ABS's own SQLite settings table, `/config` claim (`longhorn-strict-local`). Not a file to read by hand: reach it through the app |
+| Desired OIDC state (the spec) | `apps/media/audiobookshelf/settings/oidc.settings.json`, applied by `mise run audiobookshelf:oidc-settings` |
+| Authelia client | `apps/authelia/base/helm-release.yaml` → `clients[audiobookshelf]` (PKCE S256 required, three redirect URIs) |
+| Client secret | OpenBao host plane `k8s/authelia/authelia`, key `oidc_client_audiobookshelf_secret`; read into one process as `ABS_OIDC_CLIENT_SECRET`, never in the repo and never in argv |
+| Issuer route used by the pod | `hostAliases` + `NODE_EXTRA_CA_CERTS` in `apps/media/audiobookshelf/base/helm-release.yaml`, egress lane in `base/networking/cnp.yaml` |
+
+### What each revert does — and does not do
+
+| Action | Effect | What still works |
+|--------|--------|------------------|
+| Set `authActiveAuthMethods` to `["local"]` in the spec and re-apply with `mise run audiobookshelf:oidc-settings` | the `openid` strategy is dropped from the config at the next read; the SSO button and the mobile hop stop | native login; every existing `Bearer` token (mobile app, API, progress poller) — an OIDC setting was the only thing that changed |
+| Revoke / rotate the client secret (re-converge the OpenBao key, let ESO re-project it, then re-apply the ABS settings so both sides carry the same value) | SSO logins fail at the token exchange (`invalid_client`); a one-sided rotation fails every SSO login until both sides agree | native login, unchanged |
+| Revert the HelmRelease slice (drop `hostAliases`, the CA mount, the CNP egress lane) | the pod loses its route to the issuer, so the JWKS/token legs fail and the app falls back to native login | native login and all data: accounts, libraries and listening progress are in SQLite on `/config`, none of it inside an OIDC setting |
+
+None of these deletes a user, a library or listening progress. That is the
+reason this app's break-glass is a one-line settings change instead of the
+filter-removal drill in §1.
+
+### Drill — prove the native login survives a broken SSO
+
+1. Break SSO on purpose, cheaply: apply the spec with
+   `authActiveAuthMethods: ["local"]` (or stop the IdP with
+   `kubectl -n authelia scale deploy/authelia --replicas=0`). Note the clock.
+2. Confirm the host is still served and **not** gated:
+   `curl -sk -o /dev/null -w '%{http_code}\n' https://audiobookshelf.athanor.local/`
+   → `200`. A `302` to `auth.athanor.local` would mean someone put a filter on
+   this route, which is the regression §5 exists to catch.
+3. Log in natively with the `admin` account in the app's own form (credentials
+   from the host plane; `printf '%s' "$BODY" | curl --data-binary @-`, never
+   argv, never printed) → `200` and a session.
+4. Restore: put `["local","openid"]` back in the spec, re-apply, then
+   `mise run audiobookshelf:oidc-settings --check` → `0 field(s) to write` and
+   exit `0`; scale the IdP back if you stopped it.
+5. Healthy looks like: `/` answers `200`; the login screen shows both the
+   username/password form and `Login with Authelia`;
+   `curl -sS -H "Authorization: Bearer $ABS_TOKEN" …/api/auth-settings | jq -c '{authActiveAuthMethods}'`
+   → `["local","openid"]`; and an API client still authenticates with its own
+   token. Record both timings and anything that needed a live edit (there should
+   be none — the settings are data, the route is git).
 
 ## Out-of-band access that does not involve the gateway
 

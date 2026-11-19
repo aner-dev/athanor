@@ -161,13 +161,14 @@ class PS2ResolveTests(Ps2Fixture):
         by_platform = {}
         for entry in enabled_games:
             by_platform.setdefault(entry["platform"], []).append(entry["id"])
-        # Un adaptador habilitado por plataforma: PS1, N64, PS2 y GameCube.
+        # Un adaptador habilitado por plataforma: PS1, N64, PS2, GameCube y PS3.
         self.assertEqual(
             {
                 "psx": ["ps1-own-media"],
                 "n64": ["n64-own-cart"],
                 "ps2": [SOURCE_ID],
                 "gc": ["gc-own-media"],
+                "ps3": ["ps3-own-media"],
             },
             by_platform,
         )
@@ -185,7 +186,7 @@ class PS2ResolveTests(Ps2Fixture):
         self.assertEqual("PS2DvdDriver", entry["driver_class"])
         self.assertIn("dat_path", entry["params"])
 
-    def test_registry_keeps_ps3_and_unimplemented_placeholders_disabled(self):
+    def test_registry_keeps_unimplemented_placeholders_disabled(self):
         registry = json.loads(REGISTRY.read_text(encoding="utf-8"))
         placeholders = [
             entry
@@ -199,10 +200,12 @@ class PS2ResolveTests(Ps2Fixture):
                 "ps2-game-bytes",
                 "n64-game-bytes",
                 "gc-game-bytes",
-                "ps3-game-bytes",
             ],
             [entry["id"] for entry in placeholders],
         )
+        # PS3 ya no declara hueco: ps3-own-media lo llenó, así que ningún
+        # placeholder de PS3 queda deshabilitado (S6).
+        self.assertNotIn("ps3-game-bytes", [entry["id"] for entry in registry["sources"]])
         for entry in placeholders:
             self.assertIsNone(entry["source_type"], entry["id"])
             self.assertIsNone(entry["grantor"], entry["id"])

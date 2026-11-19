@@ -87,6 +87,8 @@ spec:
         keys:
           oidc_client_grafana_secret: oidc_client_grafana_secret
           oidc_client_forgejo_secret: oidc_client_forgejo_secret
+          oidc_client_jellyfin_secret: oidc_client_jellyfin_secret
+          oidc_client_audiobookshelf_secret: oidc_client_audiobookshelf_secret
       properties:
         - name: oidc_client_grafana_secret
           generator: external:AUTHELIA_OIDC_GRAFANA_CLIENT_SECRET
@@ -94,6 +96,14 @@ spec:
           rotationOwner: operator
         - name: oidc_client_forgejo_secret
           generator: external:AUTHELIA_OIDC_FORGEJO_CLIENT_SECRET
+          rotationClass: external
+          rotationOwner: operator
+        - name: oidc_client_jellyfin_secret
+          generator: external:AUTHELIA_OIDC_JELLYFIN_CLIENT_SECRET
+          rotationClass: external
+          rotationOwner: operator
+        - name: oidc_client_audiobookshelf_secret
+          generator: external:AUTHELIA_OIDC_AUDIOBOOKSHELF_CLIENT_SECRET
           rotationClass: external
           rotationOwner: operator
       consumers:
@@ -147,6 +157,23 @@ spec:
       consumers:
         - apps/media/jellyfin/base/provisioning/cronjob-reconcile.yaml
       notes: "Jellyfin admin password, set by the reconcile Job's /Startup/User call; a human types it into the login form, so it is a ceremony value, never generated. Rotation happens in Jellyfin (profile -> password) first, then `bao:converge -- --rotate-external --rotate k8s/media/jellyfin.admin_password`, and the reconcile Job never resets an existing account."
+
+    # --- jellyfin --------------------------------------------------------
+    - namespace: media
+      path: k8s/media/jellyfin
+      responsibility: secrets
+      target:
+        secretName: jellyfin-secrets
+        keys:
+          client_secret: client_secret
+      properties:
+        - name: client_secret
+          generator: external:AUTHELIA_OIDC_JELLYFIN_CLIENT_SECRET
+          rotationClass: external
+          rotationOwner: operator
+      consumers:
+        - apps/media/jellyfin/base/security/external-secret.yaml
+        - apps/authelia/base/security/external-secret.yaml
 
     # --- lidarr ----------------------------------------------------------
     - namespace: media
@@ -481,6 +508,23 @@ spec:
         the live k8s/<ns>/<app> drift (ADR-035 mandates rustfs/credentials/*
         — deferred ADR-level decision per fix-8000). Endpoint is static
         cluster-local RustFS, supplied once at converge.
+
+    # --- photon ----------------------------------------------------------
+    - namespace: suggest
+      path: k8s/suggest/photon
+      responsibility: secrets
+      target:
+        secretName: photon-secrets
+        keys:
+          db_password: db_password
+      properties:
+        - name: db_password
+          generator: random:hex32
+          rotationClass: generated
+          rotationOwner: converge
+      consumers:
+        - apps/suggest/base/security/external-secret.yaml
+      notes: "Password of the read-only PostgreSQL role photon in the geocode Nominatim database. A NEW role rather than Nominatim's www-data: rotating www-data would couple Photon's credential to the one gunicorn uses, and a divergence (env vs pg_authid after a restart) takes the geocoder down, so the two consumers never share a credential. The role is granted SELECT on the public schema only — Photon reads placex and location_property_osmline and never writes. Photon runs in namespace suggest and reaches the DB over nominatim.geocode.svc:5432 (measured: the image sets listen_addresses='*'), which is the only cross-namespace path the CNPs open."
 
     # --- qbittorrent -----------------------------------------------------
     - namespace: media

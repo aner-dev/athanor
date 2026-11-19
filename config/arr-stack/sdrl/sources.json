@@ -30,6 +30,21 @@
       "disabled_reason": "sin fuente de bytes decidida: la obra comercial no tiene titular que conceda y un sitio de descarga no es grantor (docs/guides/rom-acquisition.md §4)."
     },
     {
+      "id": "ps1-own-media",
+      "enabled": true,
+      "kind": "game",
+      "platform": "psx",
+      "title": "PS1 disc dups (own media)",
+      "source_type": "own_media",
+      "grantor": "disco PS1 propio del operador",
+      "driver": "sdrl_ps1_disc",
+      "driver_class": "PS1DiscDriver",
+      "params": {
+        "dat_path": null
+      },
+      "note": "volcado propio .cue/.bin desde SDRL_PS1_SOURCE_DIRS, verificado contra el DAT de SDRL_PS1_DAT: nunca descarga y nunca genera BIOS. La verificación es DAT (tamaño + CRC32, y MD5/SHA1 cuando el DAT los trae)."
+    },
+    {
       "id": "ps2-game-bytes",
       "enabled": false,
       "kind": "game",

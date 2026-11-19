@@ -1,7 +1,7 @@
 # fix/geo-helm-stalled — recover stalled geo HelmReleases
 
 Status: Active
-Lane: ~/workspaces/homelab.fix-geo-helm-stalled — branch fix/geo-helm-stalled off forgejo/main
+Lane: ~/workspaces/homelab.fix-nominatim-pg-service-port — continuation branch off forgejo/main after PR #712 merged
 Parent track: odd/tasks/decloud-geo-cal.md (architecture SSOT: docs/adr/132-decloud-geo-stack.md)
 
 ## Specs
@@ -22,6 +22,12 @@ S7 — "Caused by: java.net.NoRouteToHostException: No route to host (connect fa
 
 S8 — Live CNP evidence: `nominatim-cnp` rule for port `5432` matches only `k8s:io.kubernetes.pod.namespace: suggest`, while the Photon pod carries `app.kubernetes.io/name=photon`; the existing `fix/photon-cnp-label` commit adds that label to the ingress selector.
 
+S9 — "nc: nominatim.geocode.svc.cluster.local (10.43.128.168:5432): No route to host" (kubectl debug with Photon identity, after the CNP fix was live).
+
+S10 — "127.0.0.1:5432 - accepting connections" inside the Nominatim pod; PostgreSQL is running there.
+
+S11 — Live Service `geocode/nominatim` exposes only `[{"name":"http","port":8080,"protocol":"TCP","targetPort":8080}]` — the real blocker for Photon.
+
 ## Tasks
 
 - T1 [x] Lane abierta + ODD base como commit #1
@@ -31,9 +37,12 @@ S8 — Live CNP evidence: `nominatim-cnp` rule for port `5432` matches only `k8s
 - T5 [x] Local L1-L4 gates + `scripts/check-base-integrity.sh --base forgejo/main --all` (contract/workload INCOMPLETE recorded, not hidden)
 - T6 [ ] Docs/ODD closeout after merge
 - T7 [x] Cherry-pick the existing `fix/photon-cnp-label` commit into this lane (S6-S8)
-- T8 [ ] Post-merge: Flux applies the corrected `nominatim-cnp`, then restart Photon import and prove non-empty `/api` results
-- T9 [ ] Re-run endpoint probes after T8
-- T10 [ ] Push, PR, CI, fresh review, merge, post-merge testing and worktree status report
+- T8 [x] Post-merge Flux applied the corrected `nominatim-cnp`; verified selector includes `app.kubernetes.io/name=photon`
+- T9 [ ] Re-run endpoint probes after the Service-port fix
+- T10 [x] PR #712: CI 16/16 green, merged at `forgejo/main` `43bc05ae`; post-merge testing recorded INCOMPLETE where fail-closed
+- T11 [x] Diagnose remaining Photon failure: Service lacks 5432 (S9-S11), not a CNP problem anymore
+- T12 [ ] Add `pgsql:5432` to the Nominatim container and Service in `apps/geocode/base/helm-release.yaml`
+- T13 [ ] Publish, merge, rebuild Photon index after Flux applies the Service change, verify all endpoints
 
 Route: T2-T3 are live mutations authorized by S1 and recorded here before execution; read-only kubectl/curl needs no ceremony. No push, PR or merge in this lane without the operator's explicit `mergeá`/`apruebo` token. `forgejo` is the only remote for this branch. No secrets are read, printed or derived.
 
@@ -48,3 +57,9 @@ L3 — 2026-11-19 live-operation ceremony: the operator authorized end-to-end ex
 L4 — 2026-11-19 Photon gap: endpoint-by-effect returned HTTP 200 with zero features for four queries. Previous pod logs show S6 and S7. Live `nominatim-cnp` lacks the app label documented in S8. The existing `08a5291d6` fix is adopted into this lane; the corrective `kubectl apply` of `apps/geocode/base/networking/cnp.yaml` is recorded in T8 before execution. Scope: one CNP change and one Photon import restart, no other workload mutation.
 
 L5 — 2026-11-19: the manual `kubectl apply` was reverted by Flux reconciliation from `main`; the live selector still lacks the app label and the restarted Photon still reports `Import Date: null` with zero features after 60 probes. Decision: do not fight the reconciler. The CNP fix lands through this PR; T8 becomes an explicitly post-merge step, followed by T9 and post-merge testing. Operator authorized push/PR/merge/post-merge in this turn.
+
+L6 — user 2026-11-19 verbatim: "dale, seguí, ejecutá de punta a punta todo, crea PR, merge, post-merge + testing, etc" and later "fijate, creo que ya esta verde". These authorize the full delivery chain, not a stop.
+
+L7 — 2026-11-19: PR #712 merged with 16/16 checks green. Flux applied the CNP label, but the reimport still failed with S9. `kubectl debug` with Photon identity proved S9; Nominatim itself answers S10; the live Service is S11. The CNP fix was necessary but not sufficient.
+
+L8 — 2026-11-19: operator approved deleting the derived `/data/photon_data` directory. First delete failed because the running OpenSearch process recreated it before restart; the corrected scale-down/helper-pod/scale-up sequence still hit S9. No further destructive action is needed to diagnose the Service gap. This continuation adds the Service port; the index rebuild happens after that fix is live.

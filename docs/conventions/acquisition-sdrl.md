@@ -1,0 +1,127 @@
+# SDRL — capa de drivers de fuente (contrato de adquisición)
+
+Status: Active (`feat/sdrl-openbios-ingest`, base `forgejo/main@1d1e3195f`). Spec: `odd/tasks/sdrl-openbios-ingest.md` S2-S8.
+Hermana de `docs/guides/rom-acquisition.md` (el motor que ya existía: compuerta + manifiesto) y de `docs/guides/sdrl-ingest-pipeline.md` (topología de bytes, staging, perfiles de emulador).
+Este documento define **forma**, no fuentes: ningún adaptador concreto, hash de firmware propietario ni ruta de material con copyright aparece acá. Sin MATERIAL secreto.
+
+## 1. Qué es SDRL, y qué no
+
+**SDRL** (*source driver resolver layer*) es la capa que convierte un pedido ("este título, esta plataforma") en **bytes con procedencia, ya verificados y en una ruta conocida**. El nombre es de esta lane y queda canónico para los dos documentos que lo usan; no está (todavía) en `docs/conventions/ubiquitous-language.md`.
+
+No es un catálogo: no sabe qué existe, sabe cómo pedirlo. No es un buscador: no descubre fuentes, las ejecuta. No es un scraper de metadata: el enriquecimiento es una etapa posterior y de otro dueño (sub-función 7, §2, y `docs/guides/sdrl-ingest-pipeline.md` §5). Y **no es writer de la biblioteca**: en la pata juegos el único writer de `media/games` es el gestor DAT (`docs/adr/129-arr-stack-games-leg.md` §2). SDRL deja el artefacto en la zona de staging; la publicación la decide el contrato de la topología, no el driver.
+
+La diferencia con `docs/guides/rom-acquisition.md` es de nivel, no de reemplazo: ese motor ya resolvió **compuerta** (`source_type` + `grantor`, fail-closed), **manifiesto** (`manifest.jsonl` con `sha256`) y **conversión/verificación** (`scripts/ps1-ingest.sh`). SDRL es la capa de arriba: orquesta drivers, ordena el staging y emite la entrada de Enrichment. Duplicar la compuerta dentro del engine sería crear una segunda verdad de `ADMITTED`, y eso está prohibido explícitamente (S3).
+
+## 2. Las siete sub-funciones
+
+Un driver de fuente implementa **dos**; el engine implementa las otras cinco y ningún driver las re-implementa. La tabla es el contrato: si una sub-función no se puede ubicar acá, no es parte del engine.
+
+| # | Sub-función | Entrada | Salida | Quién la cumple | Fallo observable |
+|---|---|---|---|---|---|
+| 1 | **`resolve`** | `query` (título, plataforma, pistas) | `Candidate[]` — **afirmaciones**, cero bytes | driver | lista vacía es un resultado válido, no un error |
+| 2 | **`fetch`** | `Candidate` + `destination` (dir de cuarentena) | bytes en `destination` | driver | destino vacío o parcial; nunca "medio archivo promovido" |
+| 3 | **`admit`** | `source_type` + `grantor` del `Candidate` | admitido / rechazado | **engine, delegando en `scripts/rom-acquire.py`** | rechazo antes de escribir bytes (la compuerta corre primero) |
+| 4 | **`verify`** | artefacto en staging | `verification`: hash propio + DAT/CHD cuando aplica | engine (delegando en `scripts/ps1-ingest.sh` / `chdman verify`) | `sha256` distinto del esperado ⇒ el artefacto no avanza de zona |
+| 5 | **`promote`** | artefacto admitido y verificado | `copy2` a `verified/<platform>/` + `os.replace`, con relectura de `sha256`; import con `link(2)` cuando el origen sigue sembrando | engine | promoción no atómica, o copia 2× que deja huérfano al seed |
+| 6 | **`record`** | artefacto + su procedencia | línea de `manifest.jsonl` (`sha256`, tamaño, `source_type`, `grantor`, `ref`, `origin_url`, `relpath`) | engine (mismo manifiesto del motor existente) | archivo sin línea de manifiesto = artefacto no admitido |
+| 7 | **`enrichment`** | artefacto **post-admisión y post-verificación** | línea en `~/roms/enrichment/inbox.jsonl`, emitida por `promote` | engine | línea emitida sin `verification` OK ⇒ defecto, no caso borde |
+
+Dos invariantes se leen de la tabla y no de la prosa:
+
+- **La compuerta corre antes de `fetch`.** Un `Candidate` rechazado no produce bytes, así que no hay cuarentena que limpiar después. Ese orden es lo que hace que el rechazo sea barato y auditable.
+- **`enrichment` es la última sub-función, nunca la primera.** Enriquecer antes de verificar produce metadata de un artefacto cuya identidad nadie probó: la metadata es caché, no autoridad (R2 de `docs/conventions/metadata-enrichment.md`).
+
+## 3. Contrato `Candidate` / `Artifact`
+
+```
+SourceDriver.resolve(query) -> Candidate[]
+SourceDriver.fetch(candidate, destination) -> Artifact
+```
+
+**`Candidate` es una afirmación** (todavía no hay bytes) y **`Artifact` es un hecho** (hay bytes, con hash y con procedencia registrada). La asimetría es deliberada: es la misma que separa "un tracker me ofreció algo" de "tengo el archivo y puedo probar de dónde salió".
+
+| Campo de `Candidate` | Obligatorio | Qué transporta | Por qué |
+|---|---|---|---|
+| `platform` | sí | slug del reader (`psx`, `ps2`, `n64`, `gc`, `ps3`, `ps4`…) | el path es una clave, no una etiqueta (`docs/guides/arr-stack-topology.md` §Pata videojuegos) |
+| `title` | sí | nombre humano del candidato | legible por el operador; no es identidad de registro |
+| `source_type` | sí | clase de origen, la misma del motor existente | es la entrada de la compuerta; sin ella no hay admisión |
+| `grantor` | sí | quién otorgó el derecho sobre esos bytes | regla operativa del repo: si no podés nombrar al grantor, no lo tenés |
+| `authorization_ref` | no | referencia de la concesión (licencia, ticket, recibo) | trazabilidad; vacío es admitido si el grantor está nombrado |
+| `expected_hash` | no | `sha256` esperado | cuando existe, convierte `verify` en comparación y no en confianza |
+| `origin_url` | no | de dónde saldría | procedencia; una URL **aportada**, el engine no busca |
+| `notes` | no | texto libre del driver | diagnóstico, nunca autoridad |
+
+| Campo de `Artifact` | Obligatorio | Qué transporta |
+|---|---|---|
+| `path` | sí | ruta absoluta **en la zona de staging** (nunca en `media/games`) |
+| `sha256` | sí | hash medido después de escribir, no el declarado por la fuente |
+| `size` | sí | bytes reales en disco |
+| `platform` · `title` | sí | heredados del `Candidate`, sin reinterpretación |
+| `source_type` · `grantor` | sí | heredados **verbatim**: el engine no normaliza ni adivina la clase |
+| `verification` | sí | resultado explícito (`hash`, `dat`, `chd`, o la combinación aplicada) |
+| `fetched_at` | sí | timestamp UTC de la escritura |
+| `manifest_ref` | sí | la línea de `manifest.jsonl` que lo registra |
+
+Reglas del contrato, todas falsables:
+
+1. **`fetch` no devuelve bytes por stdout ni en memoria.** Escribe en `destination` y devuelve el `Artifact` con el hash medido; un driver que devuelve un blob no es un driver.
+2. **Un driver nunca escribe fuera de `destination`.** Ni en `verified/`, ni en `media/games`, ni en el `config` de un emulador.
+3. **Un driver no decide admisión.** Devuelve `Candidate[]` completo; si intenta filtrar por clase, el engine igual corre la compuerta y el resultado es el mismo o más estricto.
+4. **Agregar un driver no toca el engine.** Si un driver nuevo obliga a editar las sub-funciones 3-7, el contrato está mal, no el driver.
+5. **`Artifact` sin `verification` no existe** como valor: un `fetch` que terminó pero no se verificó produce un archivo en cuarentena, no un `Artifact`.
+
+## 4. La compuerta no se duplica
+
+`admit` está implementada **una sola vez**, en `scripts/rom-acquire.py`: la lista `ADMITTED`, el par `source_type` + `grantor` y sus códigos de salida (7 = rechazo de origen) son SSOT. El engine la invoca; no la re-escribe, no la amplía, no la "mejora" en una rama.
+
+Consecuencia práctica: una clase nueva de origen **no** se agrega desde el engine. Se agrega en el motor existente (con su razón y su verificación) o no existe. Un engine con su propia tabla de clases sería la segunda autoridad sobre la misma pregunta — el defecto que el repo ya nombró para los manifiestos DAT.
+
+Y la razón de dominio no cambia por tener más capas: **ningún hash prueba autorización**. Alineación con un DAT no es concesión del titular, y un `sha256` idéntico no dice nada sobre el derecho a tener el archivo (`docs/guides/rom-acquisition.md` §4).
+
+## 5. Gamarr: referencia de diseño, nunca dependencia
+
+Gamarr es un gestor self-hosted de juegos evaluado en `docs/research/gamarr-evaluation.md`. De esa evaluación sobrevive **la forma**, no el servicio: **Gamarr nunca es una dependencia del engine, nunca corre en el camino de adquisición y nunca escribe `media/games`.** Si mañana desaparece, el pipeline no cambia una línea.
+
+| Lo que se toma como referencia | Lo que se rechaza explícitamente |
+|---|---|
+| El par de operaciones: un registry de fuentes + `search` que devuelve candidatos ⇒ la forma `resolve -> Candidate[]` | Sus fuentes de fábrica habilitadas (`myrient`, `vimm`) — distribución de obras sin autorización (`gamarr-evaluation.md` §3, §7) |
+| `IMPORT_MODE=hardlink` como única forma correcta de importar lo que sigue sembrando ⇒ la regla de `promote` (§4 de `docs/guides/sdrl-ingest-pipeline.md`) | `IMPORT_MODE=move` como default: corta el seeding y deja al seed huérfano (`gamarr-evaluation.md` §6, colisión 5) |
+| La idea de registry de candidatos separada del transporte | Escribir en `GAMES_ROMS_PATH` sobre `media/games`: segundo writer, prohibido por ADR-129 §2 |
+| Su superficie mínima de API como recordatorio de que "resolver" y "transportar" son dos cosas | Sus colisiones operativas: FlareSolverr contra Cloudflare, mono-autor con credenciales de qBittorrent (`gamarr-evaluation.md` §6, colisiones 3-4) |
+
+La línea que hace útil la referencia: **Gamarr demuestra que el shape funciona y que el registry es la pieza reusable.** Lo que Gamarr no aporta es autorización — la clase de origen y el grantor son nuestros, y ahí no hay nada que copiar.
+
+## 6. Lo que este contrato no decide: la bytes source
+
+Este documento **termina en el punto de decisión** y no lo cruza. El engine queda completo, ejecutable y verificable con:
+
+- un adaptador de **firmware** (`author_license` / OpenBIOS MIT) que ejercita `resolve` → `fetch` → `admit` → `verify` con bytes legales y verificables, sin un solo ROM comercial; `promote`/`enrichment` quedan para bytes de juego, y
+- los tests sintéticos de `tests/scripts/` (archivos generados, sin contenido con copyright).
+
+**La fuente concreta de bytes de juego no está decidida acá y no hace falta que lo esté.** Qué adaptador real existe para PS1/PS2/N64/GC/PS3, y con qué grantor, es una decisión posterior con su propia evidencia (research read-only en T4, decisión del operador después).
+
+La consecuencia de paralelismo es la que pidió el operador (S1, S8) y es esta, sin ambigüedad:
+
+> **Los adaptadores reales de bytes de juego dependen del *contrato*, no de la *infraestructura*.** Planeamiento, research y enumeración de fuentes pueden correr en paralelo con todo lo demás; lo único que espera al contrato es el código del adaptador, porque necesita la firma `resolve`/`fetch` y el shape de `Candidate`/`Artifact` que este documento fija.
+
+Por eso la infraestructura (topología, staging, staging → `media/games`, staging → Enrichment, perfiles de emulador, `docs/guides/sdrl-ingest-pipeline.md`) se puede cerrar **antes** de saber de dónde vienen los juegos. Un pipeline que sólo se probó con la fuente final es un pipeline que nunca se probó por partes.
+
+## 7. Cómo se verifica que el contrato se sostiene
+
+Comprobaciones baratas, cada una falsable, sin red y sin material con copyright:
+
+- **Un driver de prueba (fixture) ejecuta el ciclo completo** y produce: archivo en `verified/`, línea en `manifest.jsonl`, línea en `~/roms/enrichment/inbox.jsonl`. Si falta una de las tres, el contrato no se cumplió.
+- **Un driver que devuelve `source_type` desconocido no produce bytes**: exit del motor ≠ 0 y `incoming/` sin archivos nuevos. El rechazo es observable por efecto, no por log.
+- **Re-correr el mismo `fetch`/`promote` no duplica** la línea de `inbox.jsonl` (idempotencia por `sha256+platform`; R5 + "el enriquecimiento es idempotente", `metadata-enrichment.md` §5).
+- **Ningún archivo de los tests vive en el repo ni en `~/roms`**: todo scratch bajo `mktemp -d`.
+- **`git status --short` limpio** después de un ciclo completo: el engine no escribe en el working tree.
+
+## 8. Referencias
+
+- `docs/guides/rom-acquisition.md` — el motor existente: compuerta, manifiesto, códigos de salida, adaptadores.
+- `docs/guides/sdrl-ingest-pipeline.md` — topología de bytes, un solo writer, seeding por hardlink, handoff a Enrichment, perfiles de emulador.
+- `docs/conventions/metadata-enrichment.md` — P0/P1, R2 (caché vs activo), R5 (procedencia), idempotencia.
+- `docs/research/gamarr-evaluation.md` — la evaluación medida que sostiene §5.
+- `docs/adr/129-arr-stack-games-leg.md` — escritor único y RomM como consumer RO.
+- `docs/guides/arr-stack-topology.md` §Pata videojuegos — dónde viven los bytes y por qué BIOS/firmware no son media.
+- `.agents/skills/arr-games/SKILL.md` — el *how* ejecutable de la pata juegos; no reemplaza este contrato.

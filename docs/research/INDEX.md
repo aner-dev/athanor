@@ -60,6 +60,8 @@ Upstream: `cilium/cilium#49784` (ours, open), `#35559`/`#30510`/`#32592`
 
 | Doc | About |
 | --- | ----- |
+| [sdrl-ingest-pipeline](../guides/sdrl-ingest-pipeline.md) | 2026-11-19 · Pipeline de ingest hasta la puerta de la bytes source: topología `incoming/`→`verified/`→`media/games`, escritor único (ADR-129 §2), seeding por hardlink, handoff a Enrichment por `inbox.jsonl`, perfiles de firmware por emulador (OpenBIOS MIT activo; PCSX2/shadPS4 de consola, RPCS3 de vendor). Contrato: [acquisition-sdrl](../conventions/acquisition-sdrl.md) |
+| [sdrl-bytes-source-adapters](sdrl-bytes-source-adapters.md) | 2026-11-19 · Plan de adapters de bytes-source posteriores al contrato (PS1, PS2, N64, GameCube, PS3): grantor, hardware, formato, DAT y modo de fallo por plataforma. Los adapters son dependencia del contrato, no de toda la infraestructura; los bytes reales esperan hardware/medios propios |
 | [gamarr-evaluation](gamarr-evaluation.md) | Gamarr en Podman --network none: no toca archivos ajenos, escribe solo su DB; definicion precisa de cableado operativo |
 | [ps5-emulation-landscape](ps5-emulation-landscape.md) | PS5 emu curado: KytyPS5 vs AnyPS5 (relinker) vs SharpEmu, como leer trackers, rpcs5.com rechazada (checksum vacio) |
 | [gpu-post-operations](gpu-post-operations.md) | Runbook diferido: baseline pre-GPU, criterios de aceptacion por plataforma, migracion (carve-out, hardware-limits, contencion) |

@@ -1,0 +1,81 @@
+{
+  "version": 1,
+  "description": "SDRL sources registry — qué clases de origen están declaradas, con qué grantor y qué adaptador las implementa. Un placeholder deshabilitado declara el hueco sin habilitar una fuente no autorizada.",
+  "library_root": "~/roms",
+  "sources": [
+    {
+      "id": "openbios-mit",
+      "enabled": true,
+      "kind": "firmware",
+      "platform": "psx",
+      "title": "OpenBIOS (MIT)",
+      "source_type": "author_license",
+      "grantor": "PCSX-Redux contributors (MIT)",
+      "authorization_ref": "https://github.com/grumpycoders/pcsx-redux",
+      "driver": "sdrl_openbios",
+      "driver_class": "OpenBiosDriver",
+      "destination": "~/.config/duckstation/bios/openbios.bin",
+      "note": "fuente de FIRMWARE, no de bytes de juego: nunca entra a incoming/, verified/ ni al inbox de enrichment. Su procedencia vive al lado del archivo, en la config del emulador."
+    },
+    {
+      "id": "ps1-game-bytes",
+      "enabled": false,
+      "kind": "game",
+      "platform": "psx",
+      "title": "PS1 game bytes",
+      "source_type": null,
+      "grantor": null,
+      "driver": null,
+      "driver_class": null,
+      "disabled_reason": "sin fuente de bytes decidida: la obra comercial no tiene titular que conceda y un sitio de descarga no es grantor (docs/guides/rom-acquisition.md §4)."
+    },
+    {
+      "id": "ps2-game-bytes",
+      "enabled": false,
+      "kind": "game",
+      "platform": "ps2",
+      "title": "PS2 game bytes",
+      "source_type": null,
+      "grantor": null,
+      "driver": null,
+      "driver_class": null,
+      "disabled_reason": "sin fuente de bytes decidida: mismo bloqueo de grantor que PS1; PCSX2 documentado sin proveer firmware propietario."
+    },
+    {
+      "id": "n64-game-bytes",
+      "enabled": false,
+      "kind": "game",
+      "platform": "n64",
+      "title": "N64 game bytes",
+      "source_type": null,
+      "grantor": null,
+      "driver": null,
+      "driver_class": null,
+      "disabled_reason": "sin fuente de bytes decidida: el cartucho propio (own_media) requiere lectora/dumper y un grantor declarado por corrida."
+    },
+    {
+      "id": "gc-game-bytes",
+      "enabled": false,
+      "kind": "game",
+      "platform": "gc",
+      "title": "GameCube game bytes",
+      "source_type": null,
+      "grantor": null,
+      "driver": null,
+      "driver_class": null,
+      "disabled_reason": "sin fuente de bytes decidida: el volcado de disco propio exige soporte óptico Wii/GC que este host no tiene."
+    },
+    {
+      "id": "ps3-game-bytes",
+      "enabled": false,
+      "kind": "game",
+      "platform": "ps3",
+      "title": "PS3 game bytes",
+      "source_type": null,
+      "grantor": null,
+      "driver": null,
+      "driver_class": null,
+      "disabled_reason": "sin fuente de bytes decidida: RPCS3 exige firmware propietario que este repo no provee; el título comprado es el único grantor posible."
+    }
+  ]
+}

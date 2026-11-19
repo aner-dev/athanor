@@ -234,11 +234,32 @@ Tres reglas que conectan este adapter con lo ya escrito:
 
 Guía operativa (variables de entorno, regla `.iso`/2352, secuencia de comandos, `.m3u` multi-disco, verificación por efecto): `docs/guides/sdrl-ps2-adapter.md`.
 
-## 13. Referencias
+## 13. El adapter GameCube: DAT sobre el ISO, RVZ después
+
+El cuarto adapter de bytes de juego es `sdrl_gc_disc` (`GameCubeDiscDriver`), fuente `gc-own-media`, `source_type=own_media` con el grantor del registry, «disco GameCube propio del operador». **La topología de §2 y §3 tampoco cambia**: entra por `resolve`/`fetch`, y la sub-función que agrega una regla propia es `verify`, con una precondición nueva — el **orden de las operaciones**.
+
+| Sub-función (§2) | Quién la cumple en GameCube | Qué se observa |
+|---|---|---|
+| `resolve` | driver, leyendo `SDRL_GC_SOURCE_DIRS` | un candidato por corrida con los directorios y el DAT en el payload; el barrido y el orden de discos ocurren en `fetch`, donde un contenedor derivado (`.rvz`/`.gcz`/`.wia`/`.ciso`) se rechaza (exit 3) y la ausencia de cualquier `.iso` también falla con exit 3 |
+| `fetch` | driver, con staging del engine | `.iso` al staging con su `.bca` opcional como *sidecar*, `.m3u` del set si hay más de un disco, y alta como `incoming/` por `rom-acquire.py add` |
+| `admit` | engine, compuerta existente | `own_media` + grantor; sin grantor, exit 7 y cero bytes escritos |
+| `verify` | driver (DAT) | tamaño + CRC32 contra `SDRL_GC_DAT`, medidos **sobre el `.iso` de CleanRip**, antes de cualquier conversión |
+| `promote` | engine | `verified/gc/` sólo con `VERIFIED`; `UNVERIFIED` rechazado (exit 9) |
+| `record` · `enrichment` | engine | `manifest.jsonl` e `inbox.jsonl`, con el mismo shape de §5 |
+
+Tres reglas que conectan este adapter con lo ya escrito:
+
+- **El orden de las dos operaciones es el adapter.** El DAT se mide sobre el ISO 1:1 de CleanRip y el `.rvz` se produce recién cuando ese ISO ya está `VERIFIED`. El RVZ es un contenedor comprimido: el tamaño y el CRC32 que el DAT compara dejan de existir, y `dolphin-tool verify` sólo prueba que el RVZ se lee entero, no que el volcado sea el disco. Convertir primero deja el artefacto en `UNVERIFIED` para siempre, sin que nada esté roto en el disco.
+- **El `.bca` se conserva y no es identidad.** CleanRip escribe opcionalmente un `.bca` con el código de barras del disco; el adapter lo deja al lado del ISO porque es procedencia del volcado, y no lo cuenta como disco, no lo compara contra el DAT y no mueve el veredicto. Un set con `.bca` y otro sin él, del mismo disco, verifican igual.
+- **Ningún firmware entra por acá, porque no hay ninguno.** GameCube no pide archivo de arranque (§6, Dolphin): la *common key* está compilada en el árbol e `IPL.bin` sólo habilita el boot menu. El adapter no descarga ROM ni BIOS y no genera ninguna — no es el caso de PS2, donde la BIOS existe y hay que mantenerla fuera del corpus.
+
+Guía operativa (variables de entorno, regla del ISO de CleanRip y del `.bca`, secuencia con `dolphin-tool`, `.m3u` multi-disco, verificación por efecto): `docs/guides/sdrl-gc-adapter.md`.
+
+## 14. Referencias
 
 - `docs/conventions/acquisition-sdrl.md` — contrato del engine: siete sub-funciones, `Candidate`/`Artifact`, Gamarr como referencia.
 - `docs/guides/rom-acquisition.md` — compuerta, manifiesto, conversión; códigos de salida.
-- `docs/guides/sdrl-ps1-adapter.md` · `docs/guides/sdrl-n64-adapter.md` · `docs/guides/sdrl-ps2-adapter.md` — los tres adapters de bytes de juego conectados (`own_media`, verificación DAT) y sus reglas de orden, byte-order y clase de imagen (`.iso` 2048 sí, `.bin`/2352 no).
+- `docs/guides/sdrl-ps1-adapter.md` · `docs/guides/sdrl-n64-adapter.md` · `docs/guides/sdrl-ps2-adapter.md` · `docs/guides/sdrl-gc-adapter.md` — los cuatro adapters de bytes de juego conectados (`own_media`, verificación DAT) y sus reglas de orden, byte-order, clase de imagen (`.iso` 2048 sí, `.bin`/2352 no) y orden de operaciones (DAT sobre el ISO de CleanRip antes de RVZ).
 - `docs/research/emulator-requirements-audit.md` §2-§3 — qué archivo exige cada motor y si sale de una consola (SSOT de la columna 3 de §6).
 - `docs/research/emulator-bios-and-media-prep.md` — rutas por build, verificación por CLI, formatos CHD/RVZ.
 - `docs/conventions/metadata-enrichment.md` — R2/R5 y el flujo por deployment que consume `inbox.jsonl`.

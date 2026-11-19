@@ -14,8 +14,8 @@ Status: Active. Lane: `feat/sdrl-gc-disc-adapter` (base `forgejo/main` @ `a2b7ac
 
 ## Tasks
 
-- **T1** — S2-S6 · `gentle-ai-worker` A · adapter GC + registry + ajustes de aserciones + tests · commit pendiente.
-- **T2** — S2, S4, S5, S7 · `gentle-ai-worker` B · guía y actualización de research/pipeline/índices · commit pendiente.
+- **T1** — S2-S6 · `gentle-ai-worker` A · adapter GC + registry + ajustes de aserciones + tests · commit `1314b995`.
+- **T2** — S2, S4, S5, S7 · `gentle-ai-worker` B · guía y actualización de research/pipeline/índices · commit `546ecad8`.
 - **T3** — S1-S7 · parent inline · verificación, PR, review, merge, post-merge · commit pendiente.
 
 ## Log
@@ -24,4 +24,8 @@ Status: Active. Lane: `feat/sdrl-gc-disc-adapter` (base `forgejo/main` @ `a2b7ac
 
 **L2** — PR #678, #680, #682 y #684 mergeados con post-merge tests verdes. Lane abierta desde `forgejo/main@a2b7ac1b`.
 
-**L3** — Sin verificación aún. Próximo: commit #1 y despacho de T1/T2.
+**L3** — Commit #1 `4fe9b14a`. T1/T2 despachados en paralelo. Suite: 167 tests OK (136 preexistentes + 31 nuevos).
+
+**L4** — DAT sobre el ISO 1:1 antes de RVZ; `.bca` se conserva pero no es identidad; `.rvz/.gcz/.wia/.ciso` se rechazan. GameCube no pide BIOS y el adapter no la genera.
+
+**L5** — Verificación: 167 tests OK, `py_compile` OK, `diff --check` limpio, base integrity PASS con base `a2b7ac1b` (3 ahead, 0 behind).

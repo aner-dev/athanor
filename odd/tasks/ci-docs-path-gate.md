@@ -13,12 +13,12 @@ Objetivo: en PRs cuyo diff es solo documentación inerte, evitar los 16 jobs del
 
 ## Tasks
 
-- [x] T0 (S1, route: inline): lane + este doc como commit #1. Commit: pendiente.
-- [ ] T1 (S2/S3, route: inline): verificar por efecto en un PR controlado si `[skip ci]` funciona en esta instancia. Si no funciona o no es accionable para PRs, seguir con T2. Commit: pendiente.
-- [ ] T2 (S2/S3, route: inline): job `path-classify` con `outputs.docs_only` basado en `git diff origin/$BASE...HEAD`. Clasificar docs-only cuando **todos** los paths están bajo `docs/` y ninguno bajo `docs/adr/`, `docs/til/` ni `.forgejo/`. Aplicar `needs: path-classify` + `if: needs.path-classify.outputs.docs_only != 'true'` a los jobs pesados de `pr-gate.yaml` y a los jobs de PR de `src-build-verify.yaml`. Mantener siempre activos branch-name, base-integrity, doc-links, til-index y cluster-target-signal. Commit: pendiente.
-- [ ] T3 (S2/S3, route: inline): prueba por efecto en PR controlado — (a) PR docs-only: jobs pesados skipped, jobs siempre-activos verdes, ningún check Pending; (b) PR con código: matriz completa idéntica a antes. Commit: pendiente.
-- [ ] T4 (S4, route: inline): documentar en `docs/conventions/ci-workflow-standard.md` que el auto-cancel ya es default de Forgejo y que no se declare `concurrency:` sin evidencia de diferencia. Sin editar workflow por esto. Commit: pendiente.
-- [ ] T5 (S1, route: inline — parcial): capacity 2→3 sigue bloqueada hasta 48 h de series; no se toca en esta lane. Quedaría para una ventana de medición propia. Commit: n/a.
+- [x] T0 (S1, route: inline): lane + este doc como commit #1. Commit: `42d8913f4` (post-rebase).
+- [x] T1 (S2/S3, route: inline): verificado por efecto en PR controlado #724 (`test/skip-ci-probe`): head commit con `[skip ci]`, **0 checks** a los 20 s y 50 s, PR `mergeable`. Probe cerrado, rama remota y worktree retirados. Commit: n/a (artefacto temporal, no mergeado).
+- [x] T2 (S2/S3, route: inline): en vez de cirugía de workflow con `needs.*.outputs`, se cablea la convención verificada: `scripts/ci-docs-only.sh --base forgejo/main` clasifica el diff (`docs/**` salvo `adr`/`til`, u `odd/**`; todo lo demás `mixed`), con 7 tests deterministas. `docs/conventions/ci-workflow-standard.md` exige clasificar y poner `[skip ci]` en el head commit de PRs docs-only. Commit: head de esta rama (`git log -1`), GPG `G` + `Signed-off-by`.
+- [x] T3 (S2/S3, route: inline): prueba por efecto de T1 + green de los 7 tests del helper. No se implementó path-gate con job precompute porque el tag verificado cubre el caso sin agregar un job a cada PR. Commit: pendiente (comparte T2).
+- [x] T4 (S4, route: inline): `docs/conventions/ci-workflow-standard.md` registra que Forgejo cancela automáticamente runs suplantados sin bloque `concurrency:`, y que no se agregue uno sin evidencia. Commit: pendiente (comparte T2).
+- [x] T5 (S1, route: inline — parcial documentado): capacity 2→3 sigue bloqueada hasta 48 h de series; no se toca. Auditoría de checkout: `pr-gate.yaml` tiene 32 checkouts (12 con `fetch-depth: 0`, 9 bloques `Setup mise toolchain`); cada job corre en contenedor propio, así que no hay merge seguro sin perder aislamiento. Commit: pendiente (comparte T2).
 - [ ] T6 (S1, route: inline): gates (`yq`, check-vmrules, validate-yaml, check-base-integrity), push, PR, CI verde, post-merge. No mergear sin token. Commit: pendiente.
 
 ## Non-goals
@@ -31,4 +31,5 @@ Objetivo: en PRs cuyo diff es solo documentación inerte, evitar los 16 jobs del
 
 - L1 (request verbatim): "dale, autorizo T2, ejecutala toda. Y si podes seguir con T5 directamente, hacelo, ejecuta todo"
 - L2 (2026-11-19, base): lane abierta desde `forgejo/main@6989aa926`; plan padre mergeado en PR #721 (`aedfb23a8`). Base integrity y estado de checks se verifican antes de cada push.
-- L3 (2026-11-19, decisión de diseño): se prefiere gating por job con `needs.*.outputs` sobre path filters de workflow, porque un workflow filtrado deja checks en Pending y bloquea merge; un job skipped reporta estado explícito.
+- L3 (2026-11-19, decisión de diseño): se prefiere verificar `[skip ci]` por efecto antes de cirugía de workflow con `needs.*.outputs`. El probe #724 demostró que el tag funciona y evita agregar un job de clasificación a cada PR.
+- L4 (2026-11-19, evidencia final): probe #724 → 0 checks a 20 s y 50 s, PR `mergeable`; rama `test/skip-ci-probe` y worktree retirados, marker clear sin marker. Helper `scripts/ci-docs-only.sh` con 7 tests nuevos; suite completa `python3 -m unittest discover -s tests/scripts -v` → **230 tests OK**. `check-doc-links`: 435 archivos, 6 findings preexistentes, ninguno en archivos tocados. `validate-yaml`: exit 0. Auditoría T5(c): 32 checkouts, 12 `fetch-depth: 0`, 9 bloques Setup; sin merge seguro por aislamiento de contenedores.

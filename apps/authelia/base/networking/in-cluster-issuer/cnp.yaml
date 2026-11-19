@@ -29,6 +29,9 @@ spec:
         - matchLabels:
             app.kubernetes.io/name: "grafana"
             k8s:io.kubernetes.pod.namespace: "grafana"
+        - matchLabels:
+            app.kubernetes.io/name: "audiobookshelf"
+            k8s:io.kubernetes.pod.namespace: "media"
       toPorts:
         - ports:
             - port: "8443"

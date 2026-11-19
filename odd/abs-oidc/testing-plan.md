@@ -11,7 +11,7 @@
   the host plane (OpenBao) and the settings live in ABS's own SQLite row on the
   RWO `longhorn-strict-local` claim, neither of which the k3d lane provisions.
 - **Intake:** deployment-intent block absent — the evidence chain is
-  `odd/tasks/abs-oidc.md` L1-L5 plus `apps/media/audiobookshelf/README.md`; the
+  `odd/tasks/abs-oidc.md` L1-L5 plus `apps/media/audiobookshelf/base/README.md`; the
   request is a login-surface change, so there is no acquisition/library contract
   to intake (S6 NO-GOALS keeps media untouched).
 - **Phase:** `post-exec full` — 2026-11-18. Executed rows carry their date; rows
@@ -37,7 +37,7 @@
 | F5 | Release notes `v2.6.0`, `v2.7.0`, `v2.36.1` (`github.com/advplyr/audiobookshelf/releases`) | L2 | 2026-11-18 | OIDC landed in 2.6.0, the mobile redirect in 2.7.0, and 2.36.1 moved auth settings off `PATCH /api/settings` — the deployed 2.38.0 is above all three, so the API path is the supported one |
 | F6 | `https://auth.athanor.local/.well-known/openid-configuration` (fetched from the workstation, 2026-11-18) | L2 | 2026-11-18 | The live contract the ABS settings must match byte for byte: `issuer=https://auth.athanor.local`, `jwks_uri=/jwks.json`, `authorization=/api/oidc/authorization`, `token=/api/oidc/token`, `client_secret_basic` supported |
 | F7 | Authelia provider reference @ 4.39 (`authelia.com/configuration/identity-providers/openid-connect/…`) | L1 | 2026-11-18 | `enforce_pkce: public_clients_only` binds only public clients; per-client `require_pkce`/`pkce_challenge_method` exist at this version, which is why the client can demand S256 without touching the global |
-| F8 | `apps/media/audiobookshelf/base/{helm-release.yaml,networking/cnp.yaml,README.md}` + `apps/authelia/base/networking/in-cluster-issuer/` + `contracts/contract.yaml` | L2 | 2026-11-18 | The envelope this plan asserts against: `/ping` probes, CNP with **egress intentionally absent**, no `hostAliases`, a `/config` PVC holding `absdatabase.sqlite`, and the pinned-IP issuer endpoint (`10.43.250.10:8443`) that is the only in-cluster name for `auth.athanor.local` |
+| F8 | `apps/media/audiobookshelf/base/{helm-release.yaml,networking/cnp.yaml,README.md}` + `apps/authelia/base/networking/in-cluster-issuer/` + `contracts/contract.yaml` | L2 | 2026-11-18 | The envelope this plan asserts against, as it stands after the reachability slice: `/ping` probes, exactly **one** egress lane (the issuer proxy on 8443 - before that slice egress was intentionally absent and there was no `hostAliases`), `hostAliases` to the pinned ClusterIP, the internal CA mounted with `NODE_EXTRA_CA_CERTS`, a `/config` PVC holding `absdatabase.sqlite`, and the pinned-IP issuer endpoint (`10.43.250.10:8443`) that is the only in-cluster name for `auth.athanor.local` |
 | F9 | Upstream `test/server/auth/OidcAuthStrategy.test.js` (tag v2.38.0) | L1 | 2026-11-18 | Upstream asserts `isValidWebCallbackUrl` and the auth-session shape, but nothing about `/api/auth-settings` persistence — so a red W3 is ours to diagnose, not theirs to catch |
 | F10 | `docs/conventions/workload-conformance-standard.md` §3-§6 + `scripts/check-workload-plan.sh` | L2 | 2026-11-18 | The required columns, the closed sets (`present`/`absent`, class, lane) and the rule that an unexecuted row is `not-run`, never an inferred pass |
 

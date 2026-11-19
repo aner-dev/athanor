@@ -408,6 +408,34 @@ spec:
                 # The auth source is created by the chart as "Authelia", and
                 # Forgejo routes the callback under that name.
                 - "https://forgejo.athanor.local/user/oauth2/Authelia/callback"
+            - client_id: "audiobookshelf"
+              client_name: "Audiobookshelf"
+              client_secret:
+                path: "/secrets/authelia-cookie/oidc_client_audiobookshelf_secret"
+              public: false
+              # ABS always sends PKCE, and the mobile hop REQUIRES caller-supplied
+              # S256 (server/auth/OidcAuthStrategy.js `generatePkce`, tag v2.38.0:
+              # the web branch generates its own verifier, the mobile branch
+              # rejects any method other than S256). Requiring S256 here therefore
+              # costs the app nothing and turns its behaviour into an enforced
+              # contract. `require_pkce`/`pkce_challenge_method` are per-client
+              # keys (provider docs @ 4.39); the global `enforce_pkce` above only
+              # covers public clients and stays untouched.
+              require_pkce: true
+              pkce_challenge_method: "S256"
+              authorization_policy: "one_factor"
+              # Same S1 contract as grafana/forgejo: the user already proved
+              # identity at the portal, a per-app consent prompt breaks
+              # "one login opens them all".
+              consent_mode: "implicit"
+              redirect_uris:
+                # Browser flow, mobile hop, and the scheme ABS whitelists in
+                # `authOpenIDMobileRedirectURIs`. All three are the upstream
+                # OIDC guide's set; the third is not an https URL and the
+                # coverage check reads the host out of the second one.
+                - "https://audiobookshelf.athanor.local/auth/openid/callback"
+                - "https://audiobookshelf.athanor.local/auth/openid/mobile-redirect"
+                - "audiobookshelf://oauth"
 
       # Kept at chart defaults (INFO logs, no /metrics endpoint): a scrape
       # contract is a separate decision (namespace has no

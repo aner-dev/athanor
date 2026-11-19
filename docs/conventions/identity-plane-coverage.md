@@ -117,7 +117,7 @@ upstream and is exempt; its redirect target is matched by a gated rule.
 | geocode.athanor.local | app-login | n/a | no filter | Nominatim address search, machine-consumed by the tiles viewer via fetch; blocker: no OIDC in Nominatim and an Authelia hop would break the browser fetch (CORS preflight cannot carry a session) — internal-only, CORS pinned to tiles.athanor.local |
 | radicale.athanor.local | app-login | n/a | no filter | CalDAV/CardDAV con htpasswd bcrypt propio (ESO); el hop Authelia rompería DAVx5/Thunderbird que no hacen SSO; blocker: radicale sin OIDC ni header-auth mapping (mismo caso linkding/komga) |
 | tiles.athanor.local | edge | one-factor | filter added (verify 302 post-merge) | Static PMTiles country extract served by nginx; browser-only map clients |
-| audiobookshelf.athanor.local | app-login | n/a | no filter | Spoken library (spoken-pkm-pipeline T7): ABS runs its own user DB + API tokens in v1, no Authelia hop; blocker: OIDC/ext-auth wiring is a future lane (route edge-split like navidrome), ABS stays native until then |
+| audiobookshelf.athanor.local | oidc | n/a | n/a (oidc) | Native OIDC (abs-oidc S1/S3): the app runs its own login UI and Authelia is one of the two buttons, so no filter belongs on this route — an edge hop would answer the `Bearer` clients (mobile app, API tokens, the progress poller) with a web-login redirect. Client `audiobookshelf` (PKCE S256 required, callback + mobile-redirect + `audiobookshelf://oauth`); settings applied by `mise run audiobookshelf:oidc-settings`; native `admin` stays enabled as break-glass (`docs/guides/sso-break-glass.md` §5) |
 
 ## Authoring rules
 

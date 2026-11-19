@@ -395,17 +395,17 @@ spec:
               - path: /seed
                 readOnly: true
       # T2: the vendored plugin ZIP, unpacked from the OCI artifact by
-      # source-controller into /seed (layerSelector copies the only layer —
-      # the zip itself — mold: app-template repository-oci.yaml). Mounted into
-      # `seed-sso-plugin` ONLY: the running server reads /config/plugins.
+      # source-controller into /seed-plugin (layerSelector copies the only
+      # layer — the zip itself — mold: app-template repository-oci.yaml).
+      # `type: custom` + `volumeSpec` because app-template 5.3.0 has no oci
+      # persistence type (values.schema.json oneOf list) — the raw volume is
+      # passed through. Mounted into `seed-sso-plugin` ONLY: the running
+      # server reads /config/plugins.
       plugin-artifact:
-        enabled: true
-        type: oci
-        ociRepository:
-          repositoryRef:
-            kind: OCIRepository
-            name: jellyfin-plugin-sso
-            namespace: media
+        type: custom
+        volumeSpec:
+          oci:
+            repository: jellyfin-plugin-sso
         advancedMounts:
           jellyfin:
             seed-sso-plugin:

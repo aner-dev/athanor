@@ -13,6 +13,7 @@ import contextlib
 import io
 import json
 import os
+import re
 import statistics
 import subprocess
 import sys
@@ -125,24 +126,42 @@ def _route(choice, conf=0.9):
                                     "confidence": conf, "probabilities": probs}}}
 
 
+# stderr of the last _run_main() call: stdout is the machine contract, stderr
+# carries the one human-readable notice line.
+LAST_ERR = []
+
+
 def _run_main(argv, fake=None, consult=None):
-    """Call jc.main in-process with urlopen/consult patched, capturing stdout."""
+    """Call jc.main in-process with urlopen/consult patched, capturing stdout/stderr."""
     real_open, real_consult = jc.urllib.request.urlopen, jc.consult
     if fake is not None:
         jc.urllib.request.urlopen = fake
     if consult is not None:
         jc.consult = consult
-    buf = io.StringIO()
+    buf, errbuf = io.StringIO(), io.StringIO()
     try:
-        with contextlib.redirect_stdout(buf):
+        with contextlib.redirect_stdout(buf), contextlib.redirect_stderr(errbuf):
             rc = jc.main(argv)
     finally:
         jc.urllib.request.urlopen, jc.consult = real_open, real_consult
+    LAST_ERR[:] = [errbuf.getvalue()]
     try:
         out = json.loads(buf.getvalue())
     except Exception:
         out = {}
     return rc, out
+
+
+def notice_ok(err, decision, conf, http):
+    """One notice line on stderr: `jev: <decision> (conf <c>, <lat>s, http <n>)`."""
+    want = (rf"^jev: {decision} \(conf {conf}, [0-9]+(?:\.[0-9]+)?s, "
+            rf"http {http}\)\n$")
+    return re.match(want, err) is not None
+
+
+def no_prompt_leak(err):
+    """The notice never carries prompt text (same rule as the log line)."""
+    return "review the PR diff" not in err and "flaky test" not in err
 
 
 def test_gate_mode():
@@ -174,6 +193,10 @@ def test_gate_mode():
                         fake=lambda req, timeout=None: _Resp(_route("hard", 0.87)))
     check("gate-hard-exit1", rc == 1 and out.get("decision") == "hard",
           f"rc={rc} out={out}")
+    check("gate-hard-stderr-notice", notice_ok(LAST_ERR[0], "hard", "0\\.87", 200),
+          f"err={LAST_ERR[0]!r}")
+    check("gate-hard-stderr-no-prompt", no_prompt_leak(LAST_ERR[0]),
+          f"err={LAST_ERR[0]!r}")
 
     # 2=undecided (200 with no usable answer).
     closed()
@@ -181,6 +204,8 @@ def test_gate_mode():
                         fake=lambda req, timeout=None: _Resp({"answers": {}}))
     check("gate-undecided-exit2", rc == 2 and out.get("decision") is None,
           f"rc={rc} out={out}")
+    check("gate-undecided-stderr-notice",
+          notice_ok(LAST_ERR[0], "undecided", "-", 200), f"err={LAST_ERR[0]!r}")
 
     def _timeout(req, timeout=None):
         raise TimeoutError("simulated timeout")
@@ -228,6 +253,9 @@ def test_gate_mode():
                         fake=lambda req, timeout=None: _Resp(_route("hard", 0.87)))
     check("default-shadow-hard-exit0", rc == 0 and out.get("decision") == "hard",
           f"rc={rc} out={out}")
+    check("default-shadow-stderr-notice",
+          notice_ok(LAST_ERR[0], "hard", "0\\.87", 200) and no_prompt_leak(LAST_ERR[0]),
+          f"err={LAST_ERR[0]!r}")
     rc, out = _run_main(base(), fake=_timeout)
     check("default-shadow-error-exit0", rc == 0 and out.get("decision") is None,
           f"rc={rc} out={out}")

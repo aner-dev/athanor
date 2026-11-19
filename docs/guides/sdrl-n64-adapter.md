@@ -1,7 +1,7 @@
 # Adapter N64 — cartuchos propios con política de byte-order
 
 Status: Active (`feat/sdrl-n64-cart-adapter`, base `forgejo/main@92d01033`). Spec: `odd/tasks/sdrl-n64-cart-adapter.md` S2, S4, S5, S7.
-Contrato del driver: `docs/conventions/acquisition-sdrl.md`. Topología de bytes: `docs/guides/sdrl-ingest-pipeline.md`. Plan de adapters por plataforma: `docs/research/sdrl-bytes-source-adapters.md`. Motor previo (compuerta + manifiesto): `docs/guides/rom-acquisition.md`.
+Contrato del driver: `docs/conventions/acquisition-sdrl.md`. Topología de bytes: `docs/guides/sdrl-ingest-pipeline.md`. Plan de adapters por plataforma: `docs/research/sdrl-bytes-source-adapters.md`. Motor previo (procedencia + manifiesto): `docs/guides/rom-acquisition.md`.
 Este documento describe **cómo se opera** el segundo adapter de bytes de juego. No provee ni transporta obras ni firmware: los bytes son volcados de cartuchos del operador, y el adapter no descarga nada.
 
 ## 1. Qué es, en una línea
@@ -86,11 +86,11 @@ El DAT que se aporta tiene una sola forma: `datafile` → `game` → `rom`, con 
 
 **Un byte-order no reconocido ni siquiera llega a esta tabla:** se rechaza en `resolve`/`acquire` (exit 3) y no se escribe nada (§3).
 
-**Un hash no es autorización.** Que el volcado matchee el DAT prueba que los bytes son los del cartucho, no que tengas derecho a tenerlos: eso lo dice la compuerta, y por eso el grantor se nombra por corrida (`docs/guides/rom-acquisition.md` §4).
+**Un hash prueba identidad, no procedencia.** Que el volcado matchee el DAT prueba que los bytes son los del cartucho; de dónde salieron y bajo qué concesión se registra aparte, en los campos opcionales `source_type` y `grantor` del manifiesto (`docs/guides/rom-acquisition.md` §4).
 
 ## 5. La secuencia completa
 
-Cuatro pasos, en este orden. El orden no es estilo: la compuerta corre antes de escribir bytes y la normalización corre antes de verificar.
+Cuatro pasos, en este orden. El orden no es estilo: el registry decide antes de escribir bytes y la normalización corre antes de verificar.
 
 ```bash
 # el operador aporta las dos entradas
@@ -104,7 +104,7 @@ scripts/sdrl.py sources
 # 1. resolve: qué ve el driver, sin mover un solo byte
 scripts/sdrl.py resolve --source n64-own-cart
 
-# 2. acquire: compuerta -> staging -> normalización a .z64 -> DAT -> incoming/
+# 2. acquire: procedencia -> staging -> normalización a .z64 -> DAT -> incoming/
 scripts/sdrl.py acquire --source n64-own-cart
 ```
 
@@ -134,7 +134,7 @@ Códigos de salida del engine (`scripts/sdrl.py`), que son el dialecto de `rom-a
 | 0 | ok | — |
 | 2 | uso inválido / fuente desconocida | `--source` mal escrito |
 | 3 | archivo o adaptador ausente | `SDRL_N64_SOURCE_DIRS` sin definir, apuntando a un directorio inexistente o sin volcados; **byte-order desconocido** |
-| 7 | la compuerta rechazó el origen, o la fuente está deshabilitada | `own_media` sin `--grantor`, o placeholder OFF |
+| 7 | la fuente está deshabilitada por config (`enabled: false` en el registry) | placeholder OFF; la falta de `--grantor` no corta acá |
 | 8 | manifiesto inconsistente | `rom-acquire add` no registró el archivo, o el hash cambió tras promover |
 | 9 | verificación no `VERIFIED` / artefacto no promovible | DAT ausente o mismatch de tamaño/CRC32; `--verification UNVERIFIED` |
 
@@ -158,14 +158,14 @@ scripts/sdrl.py promote --file "<el path que imprimió acquire>" \
 
 ## 7. Frontera legal y qué falta para el primer volcado real
 
-La clase de origen es **`own_media`** y el grantor es el del registry, **`cartucho N64 propio del operador`**; para promover, el operador puede refinarlo por corrida con el cartucho concreto (`cartucho propio N64 <código>`), y ese string es el que queda en el manifiesto. Nada de esta cadena requiere una fuente comercial habilitada, y ninguna lo está: los placeholders de PS2/GC/PS3 siguen `enabled: false` en `config/arr-stack/sdrl/sources.json`.
+La clase de origen es **`own_media`** y el grantor es el del registry, **`cartucho N64 propio del operador`**; para promover, el operador puede refinarlo por corrida con el cartucho concreto (`cartucho propio N64 <código>`), y ese string es el que queda en el manifiesto. Los dos campos son procedencia registrada, no un requisito de admisión: lo que admite una fuente es su `enabled: true` en el registry. Nada de esta cadena requiere una fuente comercial habilitada, y ninguna lo está: los placeholders de PS2/GC/PS3 siguen `enabled: false` en `config/arr-stack/sdrl/sources.json`.
 
 **No hay descarga de ROM ni de BIOS, en ninguna forma.** El adapter lee directorios locales; la frontera es la misma del adapter PS1 y no tiene excepción. Lo que **falta es hardware, no código** — y para N64 son dos piezas, no una:
 
 1. **un dumper de cartucho**: OSCR/cartreader, Retrode2 con plug-in N64, o RetroBlaster 2.0 (`docs/research/sdrl-bytes-source-adapters.md` fila 3);
 2. **los cartuchos propios** — el grantor de la corrida es el cartucho que el operador tiene en la mano.
 
-El host no tiene ninguno de los dos (`docs/guides/hardware-inventory.md` §Node: sin lectora, sin dumper). Hasta entonces el adapter se ejercita con fixtures sintéticos: imágenes generadas de los tres byte-orders, sin contenido con copyright y sin red. El pipeline completo (compuerta → normalización → DAT → promoción → inbox) corre igual; lo único que no existe es el cartucho.
+El host no tiene ninguno de los dos (`docs/guides/hardware-inventory.md` §Node: sin lectora, sin dumper). Hasta entonces el adapter se ejercita con fixtures sintéticos: imágenes generadas de los tres byte-orders, sin contenido con copyright y sin red. El pipeline completo (registry → normalización → DAT → promoción → inbox) corre igual; lo único que no existe es el cartucho.
 
 Nota que separa N64 de PS1: **acá no hay firmware en juego**. N64 no tiene BIOS que aportar ni que verificar, así que el adapter no roza el carril de firmware de `docs/guides/sdrl-ingest-pipeline.md` §6 en ningún punto.
 
@@ -194,7 +194,7 @@ Nota que separa N64 de PS1: **acá no hay firmware en juego**. N64 no tiene BIOS
 
 - `docs/conventions/acquisition-sdrl.md` — contrato `resolve`/`fetch` y las siete sub-funciones que el adapter no re-implementa.
 - `docs/guides/sdrl-ingest-pipeline.md` — topología `incoming/` → `verified/` → `media/games`, writer único, handoff a Enrichment, perfiles de firmware por emulador (N64: ninguno).
-- `docs/guides/rom-acquisition.md` — compuerta `source_type` + `grantor`, `manifest.jsonl`, códigos de salida.
+- `docs/guides/rom-acquisition.md` — procedencia `source_type` + `grantor` (opcional), `manifest.jsonl`, códigos de salida.
 - `docs/research/sdrl-bytes-source-adapters.md` — el plan de adapters por plataforma y por qué N64 va segundo: sin BIOS, con problema de byte-order.
 - `scripts/sdrl_n64_cart.py` — el adapter: detección por *magic*, normalización y verificación contra el DAT.
 - `docs/guides/sdrl-ps1-adapter.md` — el adapter hermano; comparte helper de DAT y la regla "verificar antes de convertir".

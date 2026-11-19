@@ -1,7 +1,7 @@
 # Adapter PS3 — ISO ya descifrado y clave como artefacto separado
 
 Status: Active (`feat/sdrl-ps3-disc-adapter`, base `forgejo/main@19bbffab`, post-PR #685). Spec: `odd/tasks/sdrl-ps3-disc-adapter.md` S2, S4, S5, S7.
-Contrato del driver: `docs/conventions/acquisition-sdrl.md`. Topología de bytes: `docs/guides/sdrl-ingest-pipeline.md`. Plan de adapters por plataforma: `docs/research/sdrl-bytes-source-adapters.md`. Motor previo (compuerta + manifiesto): `docs/guides/rom-acquisition.md`.
+Contrato del driver: `docs/conventions/acquisition-sdrl.md`. Topología de bytes: `docs/guides/sdrl-ingest-pipeline.md`. Plan de adapters por plataforma: `docs/research/sdrl-bytes-source-adapters.md`. Motor previo (procedencia + manifiesto): `docs/guides/rom-acquisition.md`.
 Este documento describe **cómo se opera** el quinto adapter de bytes de juego. No provee ni transporta obras, firmware ni claves: los bytes son discos del operador, el ISO tiene que llegar **ya descifrado**, y el adapter no descarga ni descifra nada.
 
 ## 1. Qué es, en una línea
@@ -97,11 +97,11 @@ El DAT que se aporta tiene una sola forma: `datafile` → `game` → `rom`, con 
 
 **La clave no entra en la identidad.** No se hashea, no se compara contra el DAT, no se cuenta como disco y no mueve el veredicto (§6). El DAT describe bytes de la obra; el material que la abre es de otra naturaleza y de otro dueño.
 
-**Un hash no es autorización.** Que el volcado matchee el DAT prueba que los bytes son los del disco, no que tengas derecho a tenerlos: eso lo dice la compuerta, y por eso el grantor se nombra (`docs/guides/rom-acquisition.md` §4).
+**Un hash prueba identidad, no procedencia.** Que el volcado matchee el DAT prueba que los bytes son los del disco; de dónde salieron y bajo qué concesión se registra aparte, en los campos opcionales `source_type` y `grantor` del manifiesto (`docs/guides/rom-acquisition.md` §4).
 
 ## 5. La secuencia completa
 
-Tres pasos del engine y el cierre. **No hay paso de conversión**: a diferencia de PS1/PS2 (CHD) y GameCube (RVZ), el ISO descifrado es el formato que el emulador abre, así que `scripts/ps1-ingest.sh` no aparece en esta secuencia.
+Tres pasos del engine y el cierre. El orden no es estilo: el registry decide antes de escribir bytes y la firma ISO9660 corre antes del DAT. **No hay paso de conversión**: a diferencia de PS1/PS2 (CHD) y GameCube (RVZ), el ISO descifrado es el formato que el emulador abre, así que `scripts/ps1-ingest.sh` no aparece en esta secuencia.
 
 ```bash
 # el operador aporta las tres entradas
@@ -116,7 +116,7 @@ scripts/sdrl.py sources
 # 1. resolve: qué ve el driver, sin mover un solo byte
 scripts/sdrl.py resolve --source ps3-own-media
 
-# 2. acquire: compuerta -> staging -> firma ISO9660 -> DAT -> alta como incoming/
+# 2. acquire: procedencia -> staging -> firma ISO9660 -> DAT -> alta como incoming/
 #    (manifiesto de rom-acquire.py)
 scripts/sdrl.py acquire --source ps3-own-media
 
@@ -151,7 +151,7 @@ Códigos de salida del engine (`scripts/sdrl.py`), que son el dialecto de `rom-a
 | 0 | ok | — |
 | 2 | uso inválido / fuente desconocida | `--source` mal escrito |
 | 3 | archivo o adaptador ausente | `SDRL_PS3_SOURCE_DIRS` sin definir o sin ningún `.iso`; un directorio inexistente; **un `.iso` sin `CD001` en `0x8000`, un volcado de CD en crudo o un contenedor cifrado**; y los casos en que no queda ningún `.iso` porque sólo había carpetas JB o `.pkg` (§3) |
-| 7 | la compuerta rechazó el origen, o la fuente está deshabilitada | `own_media` sin `--grantor`, o fuente OFF |
+| 7 | la fuente está deshabilitada por config (`enabled: false` en el registry) | fuente OFF; la falta de `--grantor` no corta acá |
 | 8 | manifiesto inconsistente | `rom-acquire add` no registró el archivo, o el hash cambió tras promover |
 | 9 | verificación no `VERIFIED` / artefacto no promovible | DAT ausente, o mismatch de tamaño/CRC32; `--verification UNVERIFIED` |
 
@@ -208,7 +208,7 @@ scripts/sdrl.py promote --file "<el path que imprimió acquire>" \
 
 ## 9. Frontera: hardware pendiente, nada descargado, y sólo el residual Clase B (S7)
 
-La clase de origen es **`own_media`** y el grantor es el del registry, **«disco PS3 propio del operador»** —el mismo patrón que PS1, PS2 y GC—; es el mismo string que declara el driver y el que queda en el manifiesto. La forma verificable del paso 0 es `scripts/sdrl.py sources`. Nada de esta cadena requiere una fuente comercial habilitada, y ninguna lo está: `ps3-game-bytes` sigue `enabled: false` en `config/arr-stack/sdrl/sources.json` y sólo `ps3-own-media` está ON.
+La clase de origen es **`own_media`** y el grantor es el del registry, **«disco PS3 propio del operador»** —el mismo patrón que PS1, PS2 y GC—; es el mismo string que declara el driver y el que queda en el manifiesto. Los dos campos son procedencia registrada, no un requisito de admisión: lo que admite una fuente es su `enabled: true` en el registry. La forma verificable del paso 0 es `scripts/sdrl.py sources`. Nada de esta cadena requiere una fuente comercial habilitada, y ninguna lo está: `ps3-game-bytes` sigue `enabled: false` en `config/arr-stack/sdrl/sources.json` y sólo `ps3-own-media` está ON.
 
 **No hay descarga de ROM, de firmware ni de clave, en ninguna forma; y no hay descifrado implementado.** Lo que falta es hardware y medios propios, no código:
 
@@ -217,7 +217,7 @@ La clase de origen es **`own_media`** y el grantor es el del registry, **«disco
 3. **los discos propios** — el grantor de la corrida es el disco que el operador tiene en la mano;
 4. **el firmware de RPCS3** — el `PS3UPDAT.PUP` lo publica el vendor y se instala sin consola; vive en `~/.config/rpcs3/dev_flash`, no en `verified/` ni en el inbox (`docs/guides/sdrl-ingest-pipeline.md` §6).
 
-El host no tiene unidad óptica ni PS3 (`docs/guides/hardware-inventory.md` §Node). Hasta entonces el adapter se ejercita con fixtures sintéticos: ISOs generados en `tests/scripts/`, sin contenido con copyright, sin red y sin una sola clave. El pipeline completo (compuerta → firma ISO9660 → DAT → promoción → inbox) corre igual; lo único que no existe es el disco.
+El host no tiene unidad óptica ni PS3 (`docs/guides/hardware-inventory.md` §Node). Hasta entonces el adapter se ejercita con fixtures sintéticos: ISOs generados en `tests/scripts/`, sin contenido con copyright, sin red y sin una sola clave. El pipeline completo (registry → firma ISO9660 → DAT → promoción → inbox) corre igual; lo único que no existe es el disco.
 
 **El scope de esta lane es el residual Clase B, y la regla es dura.** Un título de PS3 **con versión de PC es Clase A**: entra por storefront y corre por **Proton**, que es capa de compatibilidad y no emulador, así que no hay nada que emular y **no necesita set DAT** — por lo tanto no entra a este carril ni al presupuesto del corpus. La cifra está medida, no estimada: **57,4 % de los títulos notables de PS3 (1.045/1.819) tienen release de PC** (`docs/guides/arr-stack-acquisition-classes.md:14-19`), así que el catálogo que este adapter puede tocar es el **42,6 % restante**, que se concentra en la primera party de la era —Uncharted, inFamous, Killzone, Resistance, God of War III/Ascension, Gran Turismo, MotorStorm, LittleBigPlanet— y es justo la clase que más exige al SPU del Cell. Las dos consecuencias:
 
@@ -255,11 +255,11 @@ El host no tiene unidad óptica ni PS3 (`docs/guides/hardware-inventory.md` §No
 
 - `docs/conventions/acquisition-sdrl.md` — contrato `resolve`/`fetch` y las siete sub-funciones que el adapter no re-implementa.
 - `docs/guides/sdrl-ingest-pipeline.md` — topología `incoming/` → `verified/` → `media/games`, writer único, handoff a Enrichment, perfiles de firmware (PS3: PUP de vendor, fuera del corpus).
-- `docs/guides/rom-acquisition.md` — compuerta `source_type` + `grantor`, `manifest.jsonl`, códigos de salida.
+- `docs/guides/rom-acquisition.md` — procedencia `source_type` + `grantor` (opcional), `manifest.jsonl`, códigos de salida.
 - `docs/research/sdrl-bytes-source-adapters.md` — el plan de adapters por plataforma, la fila 5 ya implementada y el modo de fallo de PS3 (la clave es un artefacto separado: sin ella no matchea ni bootea).
 - `docs/guides/arr-stack-acquisition-classes.md` — Clase A vs Clase B y la cifra medida de 57,4 % de notables de PS3 con release de PC.
 - `docs/research/emulator-requirements-audit.md` §2-§3 — RPCS3 pide firmware de vendor, no de consola.
 - `docs/research/videogames-lane.md` §4 — el techo de GPU que hoy deja a PS3 en menús y títulos 2D.
 - `docs/guides/hardware-inventory.md` §Node — el host no tiene unidad óptica ni consola.
-- `scripts/sdrl.py` · `scripts/sdrl_dats.py` — engine (compuerta, manifiesto, promoción) y helper de DAT compartido por los cinco adapters.
+- `scripts/sdrl.py` · `scripts/sdrl_dats.py` — engine (admisión por config, manifiesto, promoción) y helper de DAT compartido por los cinco adapters.
 - `docs/guides/sdrl-ps1-adapter.md` · `docs/guides/sdrl-n64-adapter.md` · `docs/guides/sdrl-ps2-adapter.md` · `docs/guides/sdrl-gc-adapter.md` — los adapters hermanos; mismo helper de DAT y misma compuerta de promoción.

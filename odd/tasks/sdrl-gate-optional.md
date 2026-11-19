@@ -13,8 +13,8 @@ Status: Active. Lane: `fix/sdrl-gate-optional` (base `forgejo/main` @ `a844a766`
 
 ## Tasks
 
-- **T1** — S2-S5 · `gentle-ai-worker` A · rom-acquire + sdrl + registry + tests · commit pendiente.
-- **T2** — S6 · `gentle-ai-worker` B · reescritura de docs relacionadas · commit pendiente.
+- **T1** — S2-S5 · `gentle-ai-worker` A · rom-acquire + sdrl + registry + tests · commit en preparación.
+- **T2** — S6 · `gentle-ai-worker` B · reescritura de docs relacionadas (11 archivos) · commit en preparación.
 - **T3** — S1-S6 · parent inline · verificación, PR, review, merge, post-merge · commit pendiente.
 
 ## Log
@@ -22,3 +22,5 @@ Status: Active. Lane: `fix/sdrl-gate-optional` (base `forgejo/main` @ `a844a766`
 **L1** — 2026-11-19, usuario (verbatim): «¿Dónde existe esa regla? ¿En qué documentation file? Me gustaría eliminarla. Ya que no tiene sentido. No quiero bloquear el potencial de mis agentes. Y quiero crear esa regla de documentación al final de toda la ejecución con toda la arquitectura clara. No tener reglas ya documentadas que me corten todo el workflow. Así que elimina eso y whitea todo lo relacionado.»
 
 **L2** — Decisión de alcance registrada por el parent: se elimina el **refusal** (el bloqueo); se conserva el registro de procedencia porque es el manifiesto que la verificación y el enrichment necesitan. El usuario pidió "eliminar todo lo relacionado"; el gate y sus mensajes/exit 7 se eliminan, los campos pasan a opcionales.
+
+**L3** — T2 halló que `docs/research/byte-sources-registry.md` nunca se mergeó a main (vive sólo en la rama `docs/byte-sources-registry`); la reescritura de la columna Grantor se aplicó a `docs/research/sdrl-bytes-source-adapters.md`, el archivo real. Suite tras T1: 206 tests OK.

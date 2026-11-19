@@ -9,7 +9,7 @@ Status: Active. Lane: `feat/bytes-source-selector` (base `forgejo/main@6989aa926
 
 ## Tasks
 
-- **T5** — S4, S9 — route `feat/bytes-source-selector` — commit: pendiente.
+- **T5** — S4, S9 — route `feat/bytes-source-selector` — commit: `de44f2033` (post-rebase onto `7d4716b5`).
 
 ## Log
 

@@ -63,6 +63,11 @@ spec:
                   value: /models
                 - name: PIP_NO_CACHE_DIR
                   value: "1"
+                - name: HOME
+                  value: "/tmp"
+                # Non-root without writable site-packages: pip falls back to
+                # user installs under $HOME, which defaults to /root
+                # (read-only). Point HOME at the writable emptyDir.
               command: ["/bin/sh", "-c"]
               args:
                 - |

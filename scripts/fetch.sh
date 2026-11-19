@@ -76,10 +76,24 @@ cmd_search() {
     log_call "search" "$query" "L3" 0 "$(ms_since "$t0")" 1
     exhausted
   fi
-  out="$(printf '%s' "$body" | jq -c '{query, results: [.results[] | {title, url, content}]}')"
+  # Host-less URLs are not results: `http:///go/v1/<blob>` has an empty host and
+  # cannot be opened. Some engines (measured: brave, intermittent) answer with
+  # relative redirect paths that SearXNG does not resolve. Drop them fail-closed
+  # rather than handing the caller links it cannot use; the stderr line records
+  # how many were dropped, and the JSON shape is unchanged.
+  out="$(printf '%s' "$body" | jq -c '{query, results: [.results[] | select(((.url // "") | test("^https?://[^/]"))) | {title, url, content}]}')"
+  local m
+  m="$(printf '%s' "$out" | jq -r '.results | length' 2>/dev/null || printf '0')"
+  if [ "$m" -eq 0 ]; then
+    log_call "search" "$query" "L3" 0 "$(ms_since "$t0")" 1
+    exhausted
+  fi
+  if [ "$m" -lt "$n" ]; then
+    echo "fetch: dropped $((n - m)) result(s) with no host (empty-host redirects, e.g. brave /go/v1)" >&2
+  fi
   cache_put "$key" "$out"
   printf '%s\n' "$out"
-  log_call "search" "$query" "L3" "$n" "$(ms_since "$t0")" 0
+  log_call "search" "$query" "L3" "$m" "$(ms_since "$t0")" 0
 }
 
 cmd_scrape() {

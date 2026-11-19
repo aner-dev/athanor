@@ -207,9 +207,17 @@ Every push to a PR branch runs the full gate (13 jobs pre-render-once,
 - Batch bookkeeping into work-unit commits: tracker checkoffs, TILs and
   convention notes ride the behavior commit, they never get their own push.
   (Precedent: fix/ci-cache burned 3 pushes on tracker churn alone.)
-- `[skip ci]` for docs-only pushes is PROPOSED, not yet verified: the next
-  docs-only push carries `[skip ci]` in the head commit message and observes
-  zero new runs within 3 min. If a run appears, drop this bullet.
+- `[skip ci]` is **VERIFIED on Forgejo 17.0.1** (probe PR #724, 2026-11-19:
+  docs-only head commit with `[skip ci]` produced **0 checks** at 20 s and 50 s,
+  and the PR stayed `mergeable`). For inert-docs lanes, classify first with
+  `scripts/ci-docs-only.sh --base forgejo/main`; if it prints `docs-only`
+  (exit 0), put `[skip ci]` in the **head commit message** of the docs PR.
+  Never use it for `docs/adr/**`, `docs/til/**`, workflows, scripts or
+  manifests — the helper returns `mixed` for those.
+- Superseded runs: Forgejo Actions cancels prior invocations automatically
+  for `push` and `pull_request(synchronize)` when the workflow has no
+  `concurrency:` block. `pr-gate.yaml` intentionally has none; do not add one
+  without evidence of a difference (parent plan T5(a)).
 
 ## Explicitly out of scope
 

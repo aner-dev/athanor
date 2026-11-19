@@ -156,8 +156,9 @@ Every condition must hold, and the wiring is its own authorized slice:
 ## Output Contract
 
 Return: the consultation decision (`easy`/`hard`/`null`), confidence when
-present, latency and HTTP status, and the log line appended. Never return
-prompt text or credential material.
+present, latency and HTTP status, the log line appended, and one human-readable
+line on stderr (`jev: <easy|hard|undecided> (conf …, …s, http …)`) so usage
+surfaces in the session transcript — never prompt text or credential material.
 
 ## References
 

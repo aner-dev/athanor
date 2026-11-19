@@ -1,0 +1,138 @@
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: valhalla
+  namespace: routing
+spec:
+  targetNamespace: routing
+  interval: 1h
+  chartRef:
+    kind: OCIRepository
+    name: app-template
+    namespace: flux-system
+  values:
+    global:
+      nameOverride: valhalla
+      fullnameOverride: valhalla
+    controllers:
+      valhalla:
+        type: deployment
+        replicas: 1
+        # RWO claim holding the routing graph: never two pods, never a surge.
+        strategy: Recreate
+        annotations:
+          reloader.stakater.com/auto: "true"
+        containers:
+          valhalla:
+            # Upstream-maintained scripted image. gis-ops/docker-valhalla and
+            # nilsnolde/docker-valhalla are BOTH archived; upstream moved the
+            # scripts into valhalla/valhalla/docker. Pinned by index digest
+            # (multi-arch: amd64 + arm64).
+            image:
+              repository: ghcr.io/valhalla/valhalla-scripted
+              tag: 3.6.3
+              digest: sha256:e688a89f7a86880aabcc8b2eec9bcefdcb639d603ee90a928a6d3c7d92d58486
+            env:
+              TZ: "America/Argentina/Buenos_Aires"
+              # Same source as the tiles and geocode planes: one country, one
+              # extract, three consumers.
+              tile_urls: "https://download.geofabrik.de/south-america/argentina-latest.osm.pbf"
+              # The graph build is the expensive step; 3 of 4 CPUs leaves the
+              # node responsive. Raising this is how the build gets OOM-killed.
+              server_threads: "3"
+              # One-time cost, like Nominatim's import-finished: once
+              # valhalla_tiles.tar exists, a restart loads it instead of
+              # rebuilding (documented default of the upstream image).
+              use_tiles_ignore_pbf: "True"
+              build_tar: "True"
+              force_rebuild: "False"
+              # Driving-side and border penalties need the admin db; time-dependent
+              # routing needs the tz db. Both are cheap next to the graph build.
+              build_admins: "True"
+              build_time_zones: "True"
+              # Elevation would double disk and build time; the bike/walk profiles
+              # are usable without it, and it is off by default upstream.
+              build_elevation: "False"
+              build_transit: "False"
+              serve_tiles: "True"
+              update_existing_config: "True"
+              use_default_speeds_config: "True"
+            ports:
+              - name: http
+                containerPort: 8002
+                protocol: TCP
+            probes:
+              # valhalla_service binds :8002 only after the graph build, which
+              # takes tens of minutes for a country. A liveness probe on :8002
+              # during the build would restart the pod forever.
+              startup:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /status
+                    port: 8002
+                  periodSeconds: 30
+                  timeoutSeconds: 5
+                  failureThreshold: 120
+              liveness:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /status
+                    port: 8002
+                  periodSeconds: 30
+                  timeoutSeconds: 5
+                  failureThreshold: 5
+              readiness:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /status
+                    port: 8002
+                  periodSeconds: 15
+                  timeoutSeconds: 5
+                  failureThreshold: 3
+            resources:
+              requests:
+                cpu: 500m
+                memory: 1Gi
+              # The graph build peaks well above serve-time usage; 8Gi is the
+              # working ceiling for a country extract at server_threads=3.
+              limits:
+                cpu: "4"
+                memory: 8Gi
+            # No capability drops: the scripted entrypoint chowns /custom_files
+            # and runs the builder as root. Measured on the geocode plane — a
+            # `drop: [ALL]` here fails with permission denied on chown.
+            securityContext:
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: false
+    defaultPodOptions:
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
+    # app-template 5.3.0: persistence at values top level. Mounting /custom_files
+    # directly is safe — unlike a Postgres data dir, valhalla writes its own
+    # files and ignores a stray lost+found.
+    persistence:
+      data:
+        enabled: true
+        type: persistentVolumeClaim
+        storageClass: longhorn-strict-local
+        accessMode: ReadWriteOnce
+        # Graph plus tar plus elevation-less tiles ≈ 3-6 GB for Argentina;
+        # 20Gi leaves room for a rebuild beside the previous graph.
+        size: 20Gi
+        annotations:
+          helm.sh/resource-policy: keep
+        globalMounts:
+          - path: /custom_files
+    service:
+      valhalla:
+        controller: valhalla
+        ports:
+          http:
+            port: 8002

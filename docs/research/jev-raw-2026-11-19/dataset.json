@@ -1,5 +1,5 @@
 {
-  "note": "80-item easy/hard dataset, re-authored 2026-11-19 (originals of 2026-11-09/10-29 lost with /tmp). Rubric derived from docs/research/jev-alternatives-roi.md §2 + jev-vs-drex-routing.md §4. Author bias disclosed: twin items written deliberately obvious, borderline items deliberately ambiguous.",
+  "note": "80-item easy/hard dataset, re-authored 2026-11-19 (originals of 2026-11-09/10-29 lost with /tmp). Rubric derived from docs/research/jev-alternatives-roi.md §2 (in-tree). Author bias disclosed: twin items written deliberately obvious, borderline items deliberately ambiguous.",
   "items": [
     {"id": "E001", "cls": "twin-easy", "label": "easy", "state": "hi"},
     {"id": "E002", "cls": "twin-easy", "label": "easy", "state": "hola, como andas?"},

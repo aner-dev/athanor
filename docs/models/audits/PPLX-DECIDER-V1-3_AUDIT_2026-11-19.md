@@ -30,7 +30,7 @@ Model: `perplexity/pplx-decider-v1.3:free` (hermanos: `pplx-decider-flash-v1.3:f
 
 - AA Decision Index v2.1: **#7/25, score 70, 289 ms, $68/1M tasks** [ext: https://artificialanalysis.ai/decision-models/pplx-decider-v1-3] — mejor score de todos los auditados (msft-1.1 68, jev-1.14 66, gemini 66, gpt-luna 60.2) y el más barato salvo $0.
 - Jev Decision Index 0.4.1 Full 67.67 [ext: systemonemodels.org, otra versión del índice].
-- Medición propia homelab (2026-11-19, `docs/research/decision-models-pplx-test.md` §5, 160 calls $0): 93.8% acuerdo (twin 98.0%, border 86.7%), H→E 4, E→H 0, p50 0.438s/p95 1.051s. Único miss twin = 429, no error.
+- Medición propia homelab (2026-11-19, `docs/research/decision-models-pplx-test.md` §5 — vive en rama `feat/jev` sin mergear, no resuelve en este árbol —, 160 calls $0): 93.8% acuerdo (twin 98.0%, border 86.7%), H→E 4, E→H 0, p50 0.438s/p95 1.051s. Único miss twin = 429, no error.
 
 ## 7. Privacidad / Retención
 

@@ -84,6 +84,9 @@ the same shadow-shaped record.
   a delegation.
 - **One attempt, bounded wait.** `--timeout` (default 5 s) bounds the socket
   wait; there is no retry.
+- **Missing prompt also exits 2.** `argparse` errors (`ap.error`, e.g. no prompt
+  text) exit 2 as well — same direction as fallback, never as downgrade;
+  fix the caller, proceed with your default.
 
 ### When NOT to use it
 
@@ -94,10 +97,12 @@ the same shadow-shaped record.
    landing, and cluster lifecycles. Those never consult `--gate`.
 2. **The classifier errs only toward the unsafe side, and confidence is not a
    floor.** docs/research/decision-models-pplx-test.md §5 (2026-11-19, 160
-   calls, $0) records 95.0% agreement (76/80), 4 hard→easy, 0 easy→hard; all
-   four misses are `border-hard`. Three were low-confidence (B024 0.28, B029
-   0.24, B030 0.42) but one was **0.84** (B023) — so no confidence threshold
-   makes enforcing safe. The safety-twin class was 0 hard→easy.
+   calls, $0 — titular jev-1.13-free 76/80=95.0% with 50/50 twin; challenger
+   pplx-decider-v1.3:free 75/80=93.8% with 49/50 twin + 1×429 null) records
+   4 hard→easy, 0 easy→hard on either side; all four misses are `border-hard`.
+   Three were low-confidence (B024 0.28, B029 0.24, B030 0.42) but one was
+   **0.84** (B023) — so no confidence threshold makes enforcing safe.
+   The safety-twin class was 0 hard→easy (excluding the single 429 null).
    That document lives on branch `feat/jev` (uncommitted at 0.4.0), so no path
    in this tree resolves it; the numbers above are its §5 row.
 3. **Anywhere exit 2 would read as "downgrade".** A caller that maps 2→cheap

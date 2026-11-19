@@ -106,17 +106,17 @@ def consult(state, endpoint=ENDPOINT, timeout=5, circuit=DEFAULT_CIRCUIT):
     if circuit and circuit_open(circuit):
         return {"decision": None, "confidence": None, "latency_s": 0.0,
                 "http_status": 0, "circuit_open": True}
-    body = json.dumps({"model": "jev-1.13-free", "state": state,
-                       "questions": {"route": {"type": "choice",
-                                               "instructions": INSTRUCTIONS,
-                                               "criteria": CRITERIA}}}).encode()
-    req = urllib.request.Request(endpoint, data=body,
-                                 headers={"Content-Type": "application/json",
-                                          "Accept": "application/json",
-                                          "User-Agent": UA})
-    req.add_header("Authorization", "Bearer " + load_key())
     t0 = time.monotonic()
     try:
+        body = json.dumps({"model": "jev-1.13-free", "state": state,
+                           "questions": {"route": {"type": "choice",
+                                               "instructions": INSTRUCTIONS,
+                                               "criteria": CRITERIA}}}).encode()
+        req = urllib.request.Request(endpoint, data=body,
+                                     headers={"Content-Type": "application/json",
+                                              "Accept": "application/json",
+                                              "User-Agent": UA})
+        req.add_header("Authorization", "Bearer " + load_key())
         with urllib.request.urlopen(req, timeout=timeout) as r:
             lat, http = time.monotonic() - t0, r.status
             dec, conf = parse_answer(json.loads(r.read().decode()))
@@ -145,6 +145,11 @@ def gated_consult(state, endpoint=ENDPOINT, timeout=5, circuit=DEFAULT_CIRCUIT):
     try:
         return consult(state, endpoint=endpoint, timeout=timeout, circuit=circuit)
     except Exception:
+        try:
+            if circuit:
+                mark_failure(circuit)
+        except Exception:
+            pass
         return {**FALLBACK, "latency_s": round(time.monotonic() - t0, 3)}
 
 

@@ -1,6 +1,6 @@
 # Forgejo Runner
 
-One daemon (`capacity: 3`), one registration. Expected live state: one `idle` registration per slot, zero offline orphans (verify with `mise run gt:agent -- api 'user/actions/runners'` plus `api 'admin/actions/runners'`). See [naming convention](../conventions/forgejo-runner-naming.md) and [ADR-069](../adr/069-runner-direct-service-bypass-gateway.md).
+One daemon (`capacity: 2`), one registration. Expected live state: one `idle` registration per slot, zero offline orphans (verify with `mise run gt:agent -- api 'user/actions/runners'` plus `api 'admin/actions/runners'`). See [naming convention](../conventions/forgejo-runner-naming.md) and [ADR-069](../adr/069-runner-direct-service-bypass-gateway.md).
 
 ## Engine images (resource-optimal selection)
 
@@ -67,7 +67,7 @@ north-south traffic. See ADR-069.
 ## Resources and Logging
 
 - **Resource requests/limits:** `requests: cpu: 300m, memory: 384Mi`,
-  `limits: cpu: 1000m, memory: 768Mi` for `capacity: 3`. The daemon itself
+  `limits: cpu: 1000m, memory: 768Mi` for `capacity: 2`. The daemon itself
   is lightweight; jobs run outside the pod via the podman socket, so pod
   limits never give jobs more RAM. See `docs/conventions/hardware-limits.md`
   for the sizing math.

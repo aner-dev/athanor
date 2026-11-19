@@ -20,6 +20,10 @@ resources:
   # build. Same idiom as apps/tiles/base (extract/cronjob + extract/cnp).
   - provisioning/cronjob-reconcile.yaml
   - provisioning/cnp-reconcile.yaml
+  # T2 (jellyfin-sso.md): the plugin artifact source — namespaced to
+  # flux-system by its own manifest (OCI artifacts live there, mold:
+  # infrastructure/controllers/core/system/app-template/base/repository-oci.yaml).
+  - plugins/repository-oci.yaml
   # T3b: the ESO projection of the admin credential (names/refs only, mold:
   # apps/media/lidarr/base/security/). Without this manifest the payload
   # gate reports missing-manifest for the k8s/media/jellyfin contract record.
@@ -45,16 +49,15 @@ configMapGenerator:
     namespace: media
     files:
       - provisioning/reconcile-jellyfin.py
-  # T2 (odd/tasks/jellyfin-sso.md): the vendored SSO-Auth plugin ZIP plus its
-  # configuration template, mounted into `seed-sso-plugin` only. The ZIP is a
-  # binary generator input, so kustomize renders it into `binaryData` (it sends
-  # every non-UTF-8 file there) — the ConfigMap is the vehicle, the asset stays a
-  # real, sha256-pinned file in git instead of a base64 blob in YAML, and no
-  # plugin repository is ever registered on the server.
+  # T2 (odd/tasks/jellyfin-sso.md): the SSO-Auth configuration template,
+  # mounted into `seed-sso-plugin` only. The plugin ZIP is NOT here: Flux's
+  # source artifact filters *.zip by default (sourceignore ExcludeExt), so a
+  # committed zip vanished from the artifact and the build died — the plugin
+  # travels as an OCI artifact instead (plugins/repository-oci.yaml) and the
+  # init container unpacks it from the OCIRepository volume.
   - name: jellyfin-plugin-seed
     namespace: media
     files:
-      - plugins/sso-auth_6.1.0.0.zip
       - provisioning/sso-auth.xml
 generatorOptions:
   disableNameSuffixHash: true

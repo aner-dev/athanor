@@ -158,7 +158,7 @@ spec:
                 if plugin.exists():
                     log(str(plugin) + " present; existing install left untouched")
                 else:
-                    with zipfile.ZipFile("/seed/sso-auth_6.1.0.0.zip") as z:
+                    with zipfile.ZipFile("/seed-plugin/sso-auth_6.1.0.0.zip") as z:
                         for n in z.namelist():
                             if n.startswith("/") or ".." in pathlib.PurePosixPath(n).parts:
                                 sys.exit("sso-seed: ERROR refusing zip member " + n)
@@ -378,10 +378,14 @@ spec:
       # T2: the vendored plugin ZIP + the SSO-Auth.xml template, in ONE
       # ConfigMap (`jellyfin-plugin-seed`, built from real files in
       # base/kustomization.yaml). The ZIP lands in binaryData because kustomize
-      # sends non-UTF-8 generator inputs there; 430 084 B is well under the
-      # 1 MiB object cap, so the asset stays in git and the pod needs no egress
-      # to repo.jellyfin.org. Also init-container-only: the running server reads
-      # /config/plugins, never /seed.
+      # sends non-UTF-8 generator inputs there. The plugin ZIP is NOT in this
+      # ConfigMap: Flux's source artifact filters *.zip by default
+      # (sourceignore ExcludeExt), which silently removed the committed zip
+      # from the artifact and killed layer-05-apps (BuildFailed 2026-11-19).
+      # The zip travels as an OCI artifact (plugins/repository-oci.yaml) and
+      # is unpacked below from the OCIRepository volume. Also
+      # init-container-only: the running server reads /config/plugins, never
+      # /seed.
       plugin-seed:
         type: configMap
         name: jellyfin-plugin-seed
@@ -389,6 +393,30 @@ spec:
           jellyfin:
             seed-sso-plugin:
               - path: /seed
+                readOnly: true
+      # T2: the vendored plugin ZIP, unpacked from the OCI artifact by
+      # source-controller into /seed-plugin (layerSelector copies the only
+      # layer — the zip itself — mold: app-template repository-oci.yaml).
+      # `type: custom` + `volumeSpec` because app-template 5.3.0 has no oci
+      # persistence type (values.schema.json oneOf list) — the raw volume is
+      # passed through. Mounted into `seed-sso-plugin` ONLY: the running
+      # server reads /config/plugins.
+      plugin-artifact:
+        # `image` is the app-template persistence type for the Kubernetes native
+        # OCI volume (KEP-4639, GA 1.33+; _volumes.tpl renders it from the
+        # `image` spec). It pulls the artifact from the registry the same way a
+        # container image is pulled and mounts the extracted layers read-only.
+        # Mounted into `seed-sso-plugin` ONLY: the running server reads
+        # /config/plugins.
+        type: image
+        image:
+          repository: registry.athanor.local/athanor/jellyfin-plugin-sso
+          tag: "v6.1.0.0"
+        pullPolicy: IfNotPresent
+        advancedMounts:
+          jellyfin:
+            seed-sso-plugin:
+              - path: /seed-plugin
                 readOnly: true
       # T2: the SSO client secret, mounted into `seed-sso-plugin` ONLY (the
       # running server never needs it: the plugin persists it into
@@ -403,12 +431,10 @@ spec:
       # pod starts and the consumer says what is missing (soularr's placement
       # lesson). 0440: fsGroup 568 grants the group read, no world read.
       sso-secret:
-        type: custom
-        volumeSpec:
-          secret:
-            secretName: jellyfin-secrets
-            optional: true
-            defaultMode: 0440
+        type: secret
+        name: jellyfin-secrets
+        optional: true
+        defaultMode: 0440
         advancedMounts:
           jellyfin:
             seed-sso-plugin:

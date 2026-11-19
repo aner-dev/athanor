@@ -59,13 +59,13 @@ La regla que este documento obedece es **ADR-129 §2**. El tracker `odd/tasks/sd
 
 ## 4. Seeding: `hardlink`, fijo y no configurable
 
-En los arr-stack el import degradado es una copia 2× que deja al torrent original huérfano: se bajó una vez, se copió, y la copia ya no está sembrando nada (`docs/guides/arr-stack-standards.md` L0). Gamarr lo resuelve con `IMPORT_MODE=hardlink`, y lo medido ahí es que `move` es el default y **corta el seeding** (`docs/research/gamarr-evaluation.md` §6, colisión 5).
+En los arr-stack el import degradado es una copia 2× que deja al torrent original huérfano: se bajó una vez, se copió, y la copia ya no está sembrando nada (`docs/guides/arr-stack-standards.md` L0). ROMarr expone el mismo par con `IMPORT_MODE` (`hardlink` frente a `move`), y la medición que vuelve obligatoria la regla es histórica: en Gamarr —el primer candidato evaluado y descartado— `move` era el default y **cortaba el seeding** (`docs/research/gamarr-evaluation.md` §6, colisión 5). Referencia vigente y su protocolo de medición: `docs/research/romarr-evaluation.md`.
 
 SDRL toma el equivalente y **lo hardcodea**. Hay dos pasos distintos y la regla no es la misma para los dos:
 
 **a) Promoción dentro de `~/roms` (`incoming/` → `verified/`): `copy2` + `os.replace`.** No hay seed que preservar todavía — el archivo es un candidato en staging — y el reemplazo atómico garantiza que nunca se vea un archivo a medio promover. La copia intermedia existe para poder recalcular y comparar `sha256` antes de publicar el nombre definitivo.
 
-**b) Import de algo que sigue sembrando (subárbol de seed → `verified/`): `link(2)` obligatorio.** Es el caso de Gamarr con `IMPORT_MODE=hardlink`, y acá no hay opción. Esta es la regla para la próxima slice de bytes-source; el engine actual todavía no importa desde un seed:
+**b) Import de algo que sigue sembrando (subárbol de seed → `verified/`): `link(2)` obligatorio.** Es el caso de ROMarr con `IMPORT_MODE=hardlink` —la misma forma que Gamarr documentó, y por la que se lo usa a él como referencia—, y acá no hay opción. Esta es la regla para la próxima slice de bytes-source; el engine actual todavía no importa desde un seed:
 
 - **No existe modo `move`, ni flag, ni variable de entorno, ni default que alguien pueda cambiar.** El modo de fallo del `move` es un seed huérfano que no produce error: produce silencio. Una convención tiene que volver ese defecto **imposible**, no improbable.
 - **La elección es por origen, no por invocación.** Si el artefacto viene de una zona de seeding, el import es hardlink; si viene de la lane DAT (no hay torrent), no hay nada que sembrar y la promoción es rename. El operador no elige: lo determina de dónde salió el archivo.
@@ -135,6 +135,12 @@ rg -i "bios found" ~/.config/PCSX2/logs/emulog.txt   # PCSX2: zona, versión y s
 DuckStation detecta OpenBIOS por la firma `OpenBIOS` en el offset `0x78` (`src/core/bios.cpp`), no por MD5: un build válido se identifica como OpenBIOS y no debería producir `Unknown BIOS hash`. Si aparece esa advertencia, el archivo no fue reconocido y hay que investigarlo. La prueba de que el emulador lo está usando es que arranca con `openbios.bin` seleccionado en la lista de BIOS y sin mensaje de BIOS faltante.
 
 Para PS2 la verificación es **por efecto** y no por hash: PCSX2 no publica tabla de hashes, escanea archivos de 4-8 MiB y loguea `BIOS Found: <zona> vX.YY <serial>`. Una lista de hashes de terceros no es fuente canónica (`docs/research/emulator-bios-and-media-prep.md` §2).
+
+### 6.1 La ruta as-code del perfil (Slice B)
+
+La tabla de arriba dice **qué archivo lee cada emulador**; el archivo que decide **qué claves usa** vive en el repo y se aplica por script, con la convención de `docs/conventions/runtime-settings-as-code.md`: perfil declarativo, applier idempotente con `--check`, backup one-time y verificación por readback. DuckStation es el primer perfil que la recorre completa (`config/arr-stack/emu/duckstation.toml` + `scripts/emu-apply.py`), y la cadena entera se prueba por efecto en orden —firmware presente, config aplicada, arranque sin `No BIOS image found`— con `scripts/emu-smoke.sh` (S5). Cómo se opera, qué prueba cada paso y cómo el molde se repite para PCSX2/Dolphin/gopher64/RPCS3: **`docs/guides/emu-config-as-code.md`** (S6).
+
+Ese smoke no reemplaza nada de este documento: el firmware sigue entrando por `sdrl.py firmware --source openbios-mit` (fuera del corpus) y la procedencia sigue al lado del archivo. Lo único que agrega es el veredicto de los tres eslabones en una sola corrida, con hueco nombrado cuando alguno no pasa.
 
 ## 7. Qué desbloquea qué (paralelismo)
 
@@ -283,7 +289,8 @@ Guía operativa (variables de entorno, regla `CD001`/`0x8000`, frontera de clave
 
 ## 15. Referencias
 
-- `docs/conventions/acquisition-sdrl.md` — contrato del engine: siete sub-funciones, `Candidate`/`Artifact`, Gamarr como referencia.
+- `docs/conventions/acquisition-sdrl.md` — contrato del engine: siete sub-funciones, `Candidate`/`Artifact`, ROMarr como referencia.
+- `docs/research/romarr-evaluation.md` — ROMarr como referencia viva (registry, búsqueda con scores, transporte, `IMPORT_MODE`): esqueleto y protocolo de la evaluación en sandbox, **pendiente**; `docs/research/gamarr-evaluation.md` — histórico del primer candidato rechazado y origen de la lección de `hardlink`.
 - `docs/guides/rom-acquisition.md` — procedencia registrada, manifiesto, conversión; códigos de salida.
 - `docs/guides/sdrl-ps1-adapter.md` · `docs/guides/sdrl-n64-adapter.md` · `docs/guides/sdrl-ps2-adapter.md` · `docs/guides/sdrl-gc-adapter.md` · `docs/guides/sdrl-ps3-adapter.md` — los cinco adapters de bytes de juego conectados (`own_media`, verificación DAT) y sus reglas de orden, byte-order, clase de imagen (`.iso` 2048 sí, `.bin`/2352 no), orden de operaciones (DAT sobre el ISO de CleanRip antes de RVZ) y clase de volcado (PS3: sólo ISO ya descifrado, con la clave declarada por nombre).
 - `docs/research/emulator-requirements-audit.md` §2-§3 — qué archivo exige cada motor y si sale de una consola (SSOT de la columna 3 de §6).

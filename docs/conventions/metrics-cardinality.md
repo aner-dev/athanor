@@ -21,7 +21,7 @@ The series ceiling is a **memory** budget, not a vanity metric: VMSingle
 keeps its index in RAM, and a 128Mi limit already OOM-killed it once
 (2026-10-10). More series means a bigger index means a shorter time to the
 next kill. 50 000 is the number this cluster can hold inside the budget
-the VMSingle manifest requests (512Mi request / 2Gi limit).
+the VMSingle manifest requests (1536Mi request / 3Gi limit).
 
 ## 2. Where the number comes from
 

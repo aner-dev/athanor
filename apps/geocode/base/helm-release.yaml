@@ -54,7 +54,10 @@ spec:
               PBF_URL: "https://download.geofabrik.de/south-america/argentina-latest.osm.pbf"
               IMPORT_STYLE: "address"
               IMPORT_WIKIPEDIA: "false"
-              THREADS: "4"
+              # 3, not 4: osm2pgsql forks one worker per thread and each carries
+              # its own maintenance_work_mem. At 4 threads the rank-26 geometry
+              # pass was OOM-killed (exitCode 137) with a 6Gi ceiling.
+              THREADS: "3"
               # No replication: data is frozen at import date and the rebuild is
               # a scheduled re-import (documented debt in ADR-132 consequences).
               UPDATE_MODE: "none"
@@ -63,7 +66,7 @@ spec:
               # maintenance_work_mem 10GB, effective_cache_size 24GB). On this
               # node those numbers OOM the import.
               POSTGRES_SHARED_BUFFERS: "512MB"
-              POSTGRES_MAINTENANCE_WORK_MEM: "1GB"
+              POSTGRES_MAINTENANCE_WORK_MEM: "768MB"
               POSTGRES_WORK_MEM: "32MB"
               POSTGRES_EFFECTIVE_CACHE_SIZE: "2GB"
               POSTGRES_MAX_CONNECTIONS: "50"
@@ -109,12 +112,15 @@ spec:
             resources:
               requests:
                 cpu: 500m
-                memory: 2Gi
-              # osm2pgsql needs ≥2 GB + a node cache the size of the pbf, plus
-              # the tuned Postgres. 6Gi is the working ceiling for a country.
+                memory: 3Gi
+              # Measured 2026-11-19: the rank-26 geometry pass was OOM-killed
+              # (exitCode 137 → CrashLoop) with a 6Gi ceiling, after ~30 min of
+              # import. 10Gi covers the peak on a 27Gi node (allocatable) while
+              # leaving headroom for the rest of the cluster; raising it further
+              # risks node-level OOM instead of container-level.
               limits:
                 cpu: "4"
-                memory: 6Gi
+                memory: 10Gi
             # Root is required by the image (Embedded Postgres, useradd/chown,
             # service postgresql). Measured 2026-11-18: dropping ALL capabilities
             # leaves root without CHOWN/DAC_OVERRIDE, and the init dies with

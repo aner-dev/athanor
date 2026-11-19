@@ -21,7 +21,12 @@ metadata:
 spec:
   groups:
     - name: plane.coverage.rules
-      interval: 30s
+      # 30s -> 60s (odd/tasks/vmsingle-queue.md T2/S3): `up{}` freshness checks
+      # with `for: 5m..10m`, so the tick sits inside the burn-in and halving it
+      # costs at most 30s of detection while halving the query arrival rate at
+      # the TSDB. plane.lifecycle.rules below is already 60s for the same
+      # reason; this makes the coverage family match it.
+      interval: 60s
       labels:
         alertgroup: observability
       rules:

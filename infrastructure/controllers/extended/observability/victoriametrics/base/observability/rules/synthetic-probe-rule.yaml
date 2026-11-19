@@ -24,7 +24,14 @@ metadata:
 spec:
   groups:
     - name: synthetic.probe.rules
-      interval: 30s
+      # 30s -> 60s (odd/tasks/vmsingle-queue.md T2/S3): the 17 rules below are
+      # the single biggest family of `up{job="blackbox-*"} == 0 or
+      # absent(...)` queries in the plane, and every one of them carries
+      # `for: 10m`. At 30s they were 17 queries per half minute into a
+      # 2-slot query engine; at 60s they are 17 per minute, with detection
+      # moving by at most 30s inside a 10m burn-in. The absent() arm is
+      # untouched - coverage is the arm plus the `for:`, not the tick rate.
+      interval: 60s
       labels:
         alertgroup: observability
       rules:

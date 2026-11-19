@@ -1,6 +1,6 @@
 # ROMarr Magnet/Torrenting sources research — T0
 
-Status: Active. Lane: `docs/romarr-torrent-sources-research` (creada desde `forgejo/main@ee4e4d2f`). SSOT del plan: `odd/tasks/romarr-as-code-plan.md` (worktree `~/workspaces/homelab.docs-romarr-as-code-plan`; espejo Engram #1939/#1940).
+Status: Closed — PR #715 merged at `3b868bdcd`. Lane: `docs/romarr-torrent-sources-research` (creada desde `forgejo/main@ee4e4d2f`). SSOT del plan: `odd/tasks/romarr-as-code-plan.md` (worktree `~/workspaces/homelab.docs-romarr-as-code-plan`; espejo Engram #1939/#1940).
 
 ## Specs
 

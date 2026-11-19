@@ -1,6 +1,6 @@
 # ROMarr sandbox evaluation results — T1
 
-Status: Active. Lane: `docs/romarr-sandbox-eval` (creada desde `forgejo/main@ee4e4d2f`). SSOT del plan: `odd/tasks/romarr-as-code-plan.md` (worktree `~/workspaces/homelab.docs-romarr-as-code-plan`; espejo Engram #1939/#1940).
+Status: Closed — PR #716 merged at `cb89ea63a`. Lane: `docs/romarr-sandbox-eval` (creada desde `forgejo/main@ee4e4d2f`). SSOT del plan: `odd/tasks/romarr-as-code-plan.md` (worktree `~/workspaces/homelab.docs-romarr-as-code-plan`; espejo Engram #1939/#1940).
 
 ## Specs
 

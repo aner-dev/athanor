@@ -20,6 +20,10 @@ resources:
   # build. Same idiom as apps/tiles/base (extract/cronjob + extract/cnp).
   - provisioning/cronjob-reconcile.yaml
   - provisioning/cnp-reconcile.yaml
+  # T3b: the ESO projection of the admin credential (names/refs only, mold:
+  # apps/media/lidarr/base/security/). Without this manifest the payload
+  # gate reports missing-manifest for the k8s/media/jellyfin contract record.
+  - security
   # storage/ is intentionally NOT listed here: it holds Longhorn RecurringJobs
   # that must keep their source namespace `longhorn-system`. It is wired
   # pin-free from production/kustomization.yaml instead (pin-escape rule).

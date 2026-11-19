@@ -1,6 +1,6 @@
 # SDRL OpenBIOS ingest — engine y pipeline hasta el bytes-source
 
-Status: Active. Lane: `feat/sdrl-openbios-ingest` (base `forgejo/main` @ `1d1e3195f`). Delivery: `ask-on-risk`. Runner: `python3 -m unittest discover -s tests/scripts -v` + `bash -n` + `scripts/check-doc-links.sh`.
+Status: Active. Lane: `feat/sdrl-openbios-ingest` (base `forgejo/main` @ `fde3f0175` tras rebase; rama privada, sin upstream). Delivery: `ask-on-risk`. Runner: `python3 -m unittest discover -s tests/scripts -v` + `bash -n` + `scripts/check-doc-links.sh`.
 
 ## Specs
 
@@ -15,11 +15,11 @@ Status: Active. Lane: `feat/sdrl-openbios-ingest` (base `forgejo/main` @ `1d1e31
 
 ## Tasks
 
-- **T1** — S2, S3, S4 · `gentle-ai-worker` A · engine SDRL + registry + enrichment handoff + tests sintéticos · commit `bd0c8865`.
-- **T2** — S2, S7 · `gentle-ai-worker` A · adapter OpenBIOS MIT + firmware provenance + perfil DuckStation · commit `bd0c8865`.
-- **T3** — S4, S5, S6, S7 · `gentle-ai-worker` B · guías de topología, integración arr-stack/Gamarr, Enrichment y perfiles de emuladores · commit en preparación.
-- **T4** — S8 · `gentle-ai-explore` · research read-only de bytes-source adapters (PS1/PS2/N64/GC/PS3), sin implementación · commit en preparación.
-- **T5** — S1–S8 · parent inline · verificación integrada, base integrity y cierre honesto · commit pendiente.
+- **T1** — S2, S3, S4 · `gentle-ai-worker` A · engine SDRL + registry + enrichment handoff + tests sintéticos · commit `15c5b7b59`.
+- **T2** — S2, S7 · `gentle-ai-worker` A · adapter OpenBIOS MIT + firmware provenance + perfil DuckStation · commit `15c5b7b59`.
+- **T3** — S4, S5, S6, S7 · `gentle-ai-worker` B · guías de topología, integración arr-stack/Gamarr, Enrichment y perfiles de emuladores · commit `a3b960762`.
+- **T4** — S8 · `gentle-ai-explore` · research read-only de bytes-source adapters (PS1/PS2/N64/GC/PS3), sin implementación · commit `a3b960762`.
+- **T5** — S1–S8 · parent inline · verificación integrada, base integrity y cierre honesto · commit de cierre.
 
 ## Log
 
@@ -29,8 +29,10 @@ Status: Active. Lane: `feat/sdrl-openbios-ingest` (base `forgejo/main` @ `1d1e31
 
 **L3** — Respuesta a la pregunta de paralelismo: **sí, se puede planear y ejecutar research de bytes-source en paralelo**; la implementación de adapters reales de bytes-source queda como dependencia del contrato fijado en T1, no de toda la infraestructura terminada.
 
-**L4** — Commit #1 del tracker `b955d02b`. Despachados T1/T2/T3/T4 en paralelo. T1/T2 implementaron `scripts/sdrl.py`, `scripts/sdrl_openbios.py`, registry y 36 tests; T3 escribió las guías; T4 entregó el plan de bytes-source.
+**L4** — Commit #1 del tracker `d2c1deb66` (`b955d02b` antes del rebase). Despachados T1/T2/T3/T4 en paralelo. T1/T2 implementaron `scripts/sdrl.py`, `scripts/sdrl_openbios.py`, registry y 36 tests; T3 escribió las guías; T4 entregó el plan de bytes-source.
 
 **L5** — Reconciliación del seam: la implementación real no crea una zona `library/` intermedia; `promote` copia a `verified/<platform>/` con `copy2 + os.replace`, valida sha256 y emite `enrichment/inbox.jsonl` de forma idempotente por `sha256+platform`. Se corrigieron las guías y este S5 para que el documento siga al código. También se corrigió S6: el writer único de juegos lo decide ADR-129 §2, no ADR-128. Finalmente, DuckStation reconoce OpenBIOS por firma en `0x78`, así que no debe afirmarse que `Unknown BIOS hash` es esperado.
 
-**L6** — Work-unit `bd0c8865` (5 archivos, 1523 líneas) supera el heuristic de ~400 porque engine, adapter, registry y sus 36 tests son una sola conducta verificable; partirlo habría creado un adapter sin contrato ejecutable o un contrato sin prueba. No se parte artificialmente. El contenedor de slice del hook compara contra `main` local (stale, 485 commits), no contra `forgejo/main`; `check-base-integrity.sh --base forgejo/main --all` da ancestry/tree-drift PASS y 1 commit ahead.
+**L6** — Work-unit `15c5b7b59` (5 archivos, 1523 líneas) supera el heuristic de ~400 porque engine, adapter, registry y sus 36 tests son una sola conducta verificable; partirlo habría creado un adapter sin contrato ejecutable o un contrato sin prueba. No se parte artificialmente. El contenedor de slice del hook compara contra `main` local (stale), no contra `forgejo/main`; `check-base-integrity.sh --base forgejo/main --all` da ancestry/tree-drift PASS.
+
+**L7** — Rama privada, sin upstream: se declara `private` y se aplica regla 4 de `update-strategy.md` (rebase permitido) antes del PR. `git rebase forgejo/main` llevó la base de `1d1e3195f` a `fde3f0175`; quedan 3 commits locales y 0 behind. No se hizo push ni PR.

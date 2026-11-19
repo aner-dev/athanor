@@ -25,8 +25,11 @@ transcribes the new files.
 
 ## Network
 
-CNP egress ONLY: `pypi.org` + `files.pythonhosted.org` (pip) and
-`huggingface.co` + `*.huggingface.co` (weights), all :443. No ingress
+Egress ONLY to the in-family gost forward proxy :8888 — pip and
+HuggingFace Hub ride `HTTP(S)_PROXY` (both cases) with `NO_PROXY` for
+cluster ranges. No per-host FQDN lanes: the FQDN proxy is mute
+cluster-wide (received=0, empty cache; measured live 2026-11-18), so
+lookups ride the proxy per the arr-forward-proxy lane. No ingress
 (batch Job). DNS inherited cluster-wide.
 
 ## Preconditions (human/ops, before first batch)

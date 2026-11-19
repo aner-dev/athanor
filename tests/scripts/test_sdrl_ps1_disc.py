@@ -170,13 +170,14 @@ class PS1ResolveTests(Ps1Fixture):
             for entry in registry["sources"]
             if entry.get("enabled") and entry.get("kind") == "game"
         ]
-        # Unicidad por plataforma: PS1, N64, PS2 y GC, un adaptador habilitado cada una.
+        # Unicidad por plataforma: PS1, N64, PS2, GC y PS3, un adaptador habilitado cada una.
         self.assertEqual(
             {
                 "psx": ["ps1-own-media"],
                 "n64": ["n64-own-cart"],
                 "ps2": ["ps2-own-media"],
                 "gc": ["gc-own-media"],
+                "ps3": ["ps3-own-media"],
             },
             {
                 platform: [entry["id"] for entry in enabled_games if entry["platform"] == platform]
@@ -184,7 +185,7 @@ class PS1ResolveTests(Ps1Fixture):
             },
         )
         self.assertEqual(
-            ["ps1-own-media", "ps2-own-media", "n64-own-cart", "gc-own-media"],
+            ["ps1-own-media", "ps2-own-media", "n64-own-cart", "gc-own-media", "ps3-own-media"],
             [entry["id"] for entry in enabled_games],
         )
 

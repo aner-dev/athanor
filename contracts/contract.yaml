@@ -509,6 +509,23 @@ spec:
         — deferred ADR-level decision per fix-8000). Endpoint is static
         cluster-local RustFS, supplied once at converge.
 
+    # --- photon ----------------------------------------------------------
+    - namespace: suggest
+      path: k8s/suggest/photon
+      responsibility: secrets
+      target:
+        secretName: photon-secrets
+        keys:
+          db_password: db_password
+      properties:
+        - name: db_password
+          generator: random:hex32
+          rotationClass: generated
+          rotationOwner: converge
+      consumers:
+        - apps/suggest/base/security/external-secret.yaml
+      notes: "Password of the read-only PostgreSQL role photon in the geocode Nominatim database. A NEW role rather than Nominatim's www-data: rotating www-data would couple Photon's credential to the one gunicorn uses, and a divergence (env vs pg_authid after a restart) takes the geocoder down, so the two consumers never share a credential. The role is granted SELECT on the public schema only — Photon reads placex and location_property_osmline and never writes. Photon runs in namespace suggest and reaches the DB over nominatim.geocode.svc:5432 (measured: the image sets listen_addresses='*'), which is the only cross-namespace path the CNPs open."
+
     # --- qbittorrent -----------------------------------------------------
     - namespace: media
       path: k8s/media/qbittorrent

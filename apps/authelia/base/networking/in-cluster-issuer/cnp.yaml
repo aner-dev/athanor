@@ -34,6 +34,8 @@ spec:
         # hostAliases resolves to this bridge. Same Tier 0 pin as its peers.
         - matchLabels:
             app.kubernetes.io/name: "jellyfin"
+        - matchLabels:
+            app.kubernetes.io/name: "audiobookshelf"
             k8s:io.kubernetes.pod.namespace: "media"
       toPorts:
         - ports:

@@ -89,7 +89,12 @@ data:
       </div>
       <script src="/vendor/maplibre-gl.js"></script>
       <script src="/vendor/pmtiles.js"></script>
-      <script src="/app.js"></script>
+      <!-- ?v= is the cache-buster for app.js: this file changes with every
+           viewer deploy, and a browser holding the previous script looks
+           exactly like "the deploy did nothing". Bump the token whenever the
+           script below changes (the base had no versioned URL, so this branch
+           introduces it). -->
+      <script src="/app.js?v=photon"></script>
     </body>
     </html>
   app.js: |
@@ -297,6 +302,39 @@ data:
     // the map to a place the tileset does not cover.
     const GEOCODE = "https://geocode.athanor.local";
 
+    // Autosuggest engine: the self-hosted Photon (suggest.athanor.local).
+    // Nominatim matches WHOLE WORDS, so a prefix search there returns nothing
+    // (measured: q="Ciudad Ev" -> 0 results, q="Ciudad Evita" -> 2). Photon
+    // does prefix matching, which is the point of typing ahead. The submit path
+    // keeps using Nominatim on purpose: the address fidelity is Nominatim's,
+    // and Photon only answers "which places start with this".
+    const SUGGEST = "https://suggest.athanor.local";
+
+    // Photon answers GET /api with a GeoJSON FeatureCollection (properties.name,
+    // properties.city, properties.country, geometry.coordinates [lon, lat]),
+    // while the viewer's rows are Nominatim-shaped (display_name/type/category/
+    // lon/lat). Adapt here instead of teaching show() two shapes: one adapter,
+    // one row shape, and the submit path stays untouched.
+    function fromPhoton(fc) {
+      const features = (fc && fc.features) || [];
+      const rows = [];
+      features.forEach((f) => {
+        const p = (f && f.properties) || {};
+        const c = (f && f.geometry && f.geometry.coordinates) || [];
+        const lat = parseFloat(c[1]);
+        const lon = parseFloat(c[0]);
+        if (!p.name || !isFinite(lat) || !isFinite(lon)) return;
+        rows.push({
+          display_name: p.name,
+          type: p.city || "",
+          category: p.country || "",
+          lat: lat,
+          lon: lon,
+        });
+      });
+      return rows;
+    }
+
     function wireSearch(map) {
       const form = document.getElementById("search");
       const input = document.getElementById("q");
@@ -338,11 +376,11 @@ data:
 
       // ---- autosuggest -------------------------------------------------------
       // Suggestions while typing, kept deliberately small so typing cannot spike
-      // the geocoder: 3 characters minimum, one request per quiet period (250 ms
+      // the engine: 3 characters minimum, one request per quiet period (250 ms
       // after the last keystroke), at most SUGGEST_LIMIT rows, at most
       // CACHE_MAX cached queries, and any in-flight request is aborted when the
-      // next keystroke arrives. A single Nominatim query is expensive (it can
-      // touch several tables), so the limits are the feature here.
+      // next keystroke arrives. The server caps results too (-max-results 5), so
+      // these limits bound the client side of the same contract.
       const SUGGEST_LIMIT = 5;
       const MIN_CHARS = 3;
       const DEBOUNCE_MS = 250;
@@ -381,18 +419,18 @@ data:
           if (inflight) inflight.abort();
           inflight = new AbortController();
           try {
-            const url = new URL("/search", GEOCODE);
+            // /api, not /search: Photon's prefix endpoint. limit is repeated in
+            // the URL because the server default is higher than the 5 rows the
+            // panel shows.
+            const url = new URL("/api", SUGGEST);
             url.searchParams.set("q", key);
-            url.searchParams.set("format", "jsonv2");
             url.searchParams.set("limit", String(SUGGEST_LIMIT));
-            url.searchParams.set("addressdetails", "1");
-            url.searchParams.set("accept-language", "es");
             const r = await fetch(url.toString(), {
               headers: { accept: "application/json" },
               signal: inflight.signal,
             });
             if (!r.ok) return;
-            const items = await r.json();
+            const items = fromPhoton(await r.json());
             remember(key, items);
             lastResults = items;
             show(items);

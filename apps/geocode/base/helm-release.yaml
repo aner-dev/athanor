@@ -157,7 +157,17 @@ spec:
       db:
         enabled: true
         type: persistentVolumeClaim
-        storageClass: longhorn-strict-local
+        # local-path, NOT longhorn-strict-local. Measured 2026-11-19: the
+        # Longhorn disk is 810 GiB with 794 GiB already scheduled against a
+        # ~729 GiB ceiling (storage-minimal-available-percentage=10), so the
+        # scheduler answers `ReplicaSchedulingFailure: insufficient storage` for
+        # any new volume regardless of size. The disk itself has 303 GiB free —
+        # the ceiling, not the space, is what blocks.
+        # local-path has no provisioning ceiling and this data is rebuildable by
+        # re-import, so losing Longhorn snapshots here costs nothing. The
+        # orphaned-volume cleanup (27 PVs, 635 GiB of scheduling debt) is tracked
+        # separately in odd/tasks/geocode-local-path.md.
+        storageClass: local-path
         accessMode: ReadWriteOnce
         # Measured: an `address` import of Argentina settled at 11 GiB on disk.
         # `full` adds the POI tables on top, so the headroom moves up instead of

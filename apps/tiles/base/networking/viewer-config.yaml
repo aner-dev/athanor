@@ -316,17 +316,19 @@ data:
             '<div class="sub">' + (it.type || "") + " · " + (it.category || "") + '</div>';
           li.addEventListener("click", () => {
             map.flyTo({ center: [parseFloat(it.lon), parseFloat(it.lat)], zoom: 16 });
+            picked = true;
+            input.value = it.display_name || input.value;
             clear();
           });
           list.appendChild(li);
         });
       }
 
-      async function search(q) {
+      async function search(q, limit) {
         const url = new URL("/search", GEOCODE);
         url.searchParams.set("q", q);
         url.searchParams.set("format", "jsonv2");
-        url.searchParams.set("limit", "6");
+        url.searchParams.set("limit", String(limit || 6));
         url.searchParams.set("addressdetails", "1");
         url.searchParams.set("accept-language", "es");
         const r = await fetch(url.toString(), { headers: { accept: "application/json" } });
@@ -334,13 +336,90 @@ data:
         return r.json();
       }
 
+      // ---- autosuggest -------------------------------------------------------
+      // Suggestions while typing, kept deliberately small so typing cannot spike
+      // the geocoder: 3 characters minimum, one request per quiet period (250 ms
+      // after the last keystroke), at most SUGGEST_LIMIT rows, at most
+      // CACHE_MAX cached queries, and any in-flight request is aborted when the
+      // next keystroke arrives. A single Nominatim query is expensive (it can
+      // touch several tables), so the limits are the feature here.
+      const SUGGEST_LIMIT = 5;
+      const MIN_CHARS = 3;
+      const DEBOUNCE_MS = 250;
+      const CACHE_MAX = 60;
+      const cache = new Map();
+      let timer = null;
+      let inflight = null;
+      let picked = false;
+      let lastResults = [];
+
+      function remember(q, items) {
+        if (cache.size >= CACHE_MAX) {
+          cache.delete(cache.keys().next().value);
+        }
+        cache.set(q, items);
+      }
+
+      function suggest(q) {
+        clearTimeout(timer);
+        if (picked) {
+          picked = false;
+          return;
+        }
+        const key = q.trim().toLowerCase();
+        if (key.length < MIN_CHARS) {
+          clear();
+          lastResults = [];
+          return;
+        }
+        if (cache.has(key)) {
+          lastResults = cache.get(key);
+          show(lastResults);
+          return;
+        }
+        timer = setTimeout(async () => {
+          if (inflight) inflight.abort();
+          inflight = new AbortController();
+          try {
+            const url = new URL("/search", GEOCODE);
+            url.searchParams.set("q", key);
+            url.searchParams.set("format", "jsonv2");
+            url.searchParams.set("limit", String(SUGGEST_LIMIT));
+            url.searchParams.set("addressdetails", "1");
+            url.searchParams.set("accept-language", "es");
+            const r = await fetch(url.toString(), {
+              headers: { accept: "application/json" },
+              signal: inflight.signal,
+            });
+            if (!r.ok) return;
+            const items = await r.json();
+            remember(key, items);
+            lastResults = items;
+            show(items);
+          } catch (err) {
+            if (err && err.name === "AbortError") return;
+            panelErr.textContent = "búsqueda no disponible: " + (err.message || err);
+          }
+        }, DEBOUNCE_MS);
+      }
+
+      input.addEventListener("input", (e) => suggest(e.target.value));
+
+      input.addEventListener("keydown", (e) => {
+        if (e.key === "ArrowDown" && list.firstChild) {
+          e.preventDefault();
+          list.firstChild.focus();
+        }
+      });
+
       form.addEventListener("submit", async (e) => {
         e.preventDefault();
         const q = input.value.trim();
         if (!q) return;
         panelErr.textContent = "";
         try {
-          show(await search(q));
+          clearTimeout(timer);
+          show(await search(q, 6));
         } catch (err) {
           panelErr.textContent = "búsqueda no disponible: " + (err.message || err);
         }

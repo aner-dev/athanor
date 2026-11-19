@@ -30,6 +30,14 @@ reading logs. The choice is measured: `scripts/agent-fetch-report.sh` aggregates
 `provider-choice.jsonl` into a local-vs-paid share, and a paid-first trend is the
 signal to tighten this rule (or to intercept the tool outright), never a guess.
 
+**Enforcement is opt-in and off by default.** When the operator sets
+`FETCH_LOCAL_ENFORCE=1`, the extension blocks `web_search` *only* while the local
+stack actually answers, and the block reason names `fetch_local` as the path to
+use. With the variable unset — or with the stack down — the paid path is
+untouched: the fallback must never disappear because a container is restarting.
+If a `web_search` call comes back blocked, do not retry it; call `fetch_local`
+with the same query.
+
 ## The chain
 
 - **L0 cache-then-network.** Normalized URL as key, TTL per host (docs/til:

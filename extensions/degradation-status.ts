@@ -26,6 +26,7 @@
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { spawn } from "node:child_process";
 import * as fs from "node:fs";
+import * as net from "node:net";
 import * as os from "node:os";
 import * as path from "node:path";
 
@@ -50,6 +51,12 @@ const BASH_RE = /^bash$/i;
 // call, no prompt text, never fatal.
 const CHOICE_LOG_REL = path.join("agent-events", "provider-choice.jsonl");
 const LOCAL_TOOL_RE = /^fetch_local$/i;
+// Slice B: deterministic routing. Default OFF — enforcement is opt-in through
+// FETCH_LOCAL_ENFORCE=1 so merging this never changes anyone's behavior. When
+// on, a `web_search` call is blocked *only if the local stack actually answers*;
+// if the stack is down the paid path stays available as the fallback.
+const ENFORCE_ENV = "FETCH_LOCAL_ENFORCE";
+const DEFAULT_SEARXNG_PORT = 8080;
 const FETCH_SCRIPT_RE = /scripts\/fetch(?:-smart)?\.sh/;
 const CALLS_LOG_REL = path.join("fetch-stack", "calls.log");
 const MAX_TOOL_OUTPUT_CHARS = 8192;
@@ -528,6 +535,53 @@ export function appendChoice(
   }
 }
 
+/** Is enforcement on? Default OFF, opt-in per environment. */
+export function enforceEnabled(env: Record<string, string | undefined> = process.env): boolean {
+  return (env[ENFORCE_ENV] ?? "").trim() === "1";
+}
+
+/** Port of the local SearXNG, from `SEARXNG_URL` or the default. */
+export function localPort(env: Record<string, string | undefined> = process.env): number {
+  const raw = (env.SEARXNG_URL ?? "").trim();
+  const match = /^https?:\/\/[^/:]+:(\d+)/.exec(raw);
+  if (match) return Number.parseInt(match[1], 10);
+  return DEFAULT_SEARXNG_PORT;
+}
+
+/**
+ * Can the local stack answer right now? A TCP connect, not a request: it must
+ * be cheap enough to run before every web_search and must never throw.
+ */
+export function probeLocalStack(
+  port = localPort(),
+  timeoutMs = 400,
+  host = "127.0.0.1",
+): Promise<boolean> {
+  return new Promise((resolve) => {
+    let settled = false;
+    const finish = (ok: boolean): void => {
+      if (settled) return;
+      settled = true;
+      resolve(ok);
+    };
+    try {
+      const socket = net.createConnection({ host, port });
+      socket.setTimeout(timeoutMs);
+      socket.once("connect", () => {
+        socket.destroy();
+        finish(true);
+      });
+      socket.once("timeout", () => {
+        socket.destroy();
+        finish(false);
+      });
+      socket.once("error", () => finish(false));
+    } catch {
+      finish(false);
+    }
+  });
+}
+
 /** Command text of a bash tool event, for matching only — never surfaced. */
 export function commandOf(event: unknown, depth = 0): string {
   if (depth > 3 || !event || typeof event !== "object") return "";
@@ -541,7 +595,11 @@ export function commandOf(event: unknown, depth = 0): string {
   return "";
 }
 
-export default function degradationStatus(pi: ExtensionAPI): void {
+export default function degradationStatus(
+  pi: ExtensionAPI,
+  deps: { probe?: (port: number) => Promise<boolean> } = {},
+): void {
+  const enforceProbe = deps.probe;
   if (!pi || typeof pi.on !== "function") return;
 
   // Native tool registration (Tier 3a). Guarded: a host without registerTool
@@ -651,6 +709,39 @@ export default function degradationStatus(pi: ExtensionAPI): void {
       startPoller();
     } catch {
       /* never let the observer break session start */
+    }
+  });
+
+  // Slice B: deterministic routing, opt-in. Blocks web_search only when
+  // FETCH_LOCAL_ENFORCE=1 AND the local stack actually answers; otherwise the
+  // paid path stays available as the fallback.
+  pi.on("tool_call", async (event: unknown, ctx: unknown) => {
+    try {
+      const name = toolNameOf(event);
+      if (!name || !WEB_SEARCH_RE.test(name)) return;
+      const env = (ctx as { env?: Record<string, string | undefined> } | undefined)?.env ?? process.env;
+      if (!enforceEnabled(env)) return;
+      const cwd = (ctx as { cwd?: unknown } | undefined)?.cwd;
+      const where = typeof cwd === "string" && cwd ? cwd : process.cwd();
+      if (!resolveFetchScript(where)) return; // no local stack in this checkout: allow
+      const probe = enforceProbe ?? probeLocalStack;
+      let reachable = false;
+      try {
+        reachable = await probe(localPort(env));
+      } catch {
+        reachable = false;
+      }
+      if (!reachable) return; // local stack down: the paid fallback must stay usable
+      return {
+        block: true,
+        reason:
+          "web_search is disabled while the local fetch stack answers " +
+          "(FETCH_LOCAL_ENFORCE=1). Call fetch_local with action=search and the same query " +
+          "instead; use web_search only if fetch_local reports the stack is unavailable.",
+      };
+    } catch {
+      /* never block on an internal error: fail open to the paid path */
+      return;
     }
   });
 

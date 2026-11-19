@@ -16,8 +16,8 @@ Objective: explicar y bajar la presión de host (83% RAM, swap llena, load 17/12
 
 ## Tasks
 
-- T1 (S6, S8; route: inline; status: in_progress): crear worktree `perf/host-pressure-k3d-ci` off `forgejo/main` + este doc como commit #1 — commit: pendiente.
-- T2 (S6; route: inline; status: pending): docs prioridad — postmortem del incidente + TILs thorough (incluye re-racional del worktree completo) — commit: pendiente.
+- T1 (S6, S8; route: inline; status: done): crear worktree `perf/host-pressure-k3d-ci` off `forgejo/main` + este doc como commit #1 — commit: `d812424e` (base-integrity PASS vs `forgejo/main@fde3f0175`; el aviso de 38061 líneas era vs `main` local desactualizado, no vs la base real).
+- T2 (S6; route: inline; status: in_progress): docs prioridad — postmortem del incidente + TILs thorough (incluye re-racional del worktree completo) — commit: pendiente.
 - T3 (S7, S8; route: inline read-only + propuesta; status: pending): root-cause cilium-agent 90% CPU (H1 flood eventos `monitorAggregation:none`+`debug:datapath`, H2 Hubble/metrics 30s, H3 policy/identity churn) y propuesta de baja de uso sin reinicio — commit: pendiente.
 - T4 (S1, S4, S5, S8; route: inline; status: pending): presupuesto K3D (`--memory` en `instant`/`up`, guard N=3 real) + fix residuo kubeconfig en `down` (rm dedicado + naming único) — commit: pendiente.
 - T5 (S2, S3, S8; route: inline; status: pending): CI — cache persistente + `concurrency:` + fix drift `capacity` README vs helm-release — commit: pendiente.

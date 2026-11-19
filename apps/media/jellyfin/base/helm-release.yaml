@@ -94,6 +94,110 @@ spec:
                 cpu: 100m
                 memory: 64Mi
 
+          # T2 (odd/tasks/jellyfin-sso.md, S1/S2/S3): the SSO-Auth plugin and
+          # its configuration seed. Two payloads, one container, because both
+          # are "before the server reads them" facts:
+          #   a) the plugin itself — the release ZIP is VENDORED in git
+          #      (base/plugins/sso-auth_6.1.0.0.zip, sha256
+          #      6311d6b1…64cd00) and rendered into the `jellyfin-plugin-seed`
+          #      ConfigMap's binaryData, so the server never dials
+          #      repo.jellyfin.org and the egress stays enumerated. The server's
+          #      PluginManager reads any `_<version>` folder under
+          #      /config/plugins and honours the zip's own meta.json
+          #      (name SSO-Auth, version 6.1.0.0, targetAbi 12.0.0.0 — admitted
+          #      on this 13.0.0 server because the check is a floor, not a
+          #      range). No plugin repository is registered, ever.
+          #   b) /config/plugins/configurations/SSO-Auth.xml — the provider, with
+          #      the client secret substituted from the ESO-projected Secret at
+          #      pod start. The template in git carries a placeholder ONLY.
+          #
+          # Same contract as seed-system-xml: this is a file COPY with
+          # exclusive-create semantics, never a bind mount. An existing plugin
+          # folder and an existing SSO-Auth.xml are the server's, so a restart
+          # never resurrects a seed the operator has since changed in the UI.
+          #
+          # A missing secret is NOT a reason to keep the media server down: the
+          # container logs it and exits 0, Jellyfin starts with local password
+          # login (the pinned Roku + reconcile-Job path), and SSO is simply not
+          # offered. Fail-closed on SSO, never on the server.
+          seed-sso-plugin:
+            image:
+              # Same pinned digest as seed-system-xml above (no new pin, ADR-015).
+              repository: docker.io/library/python
+              tag: 3.13-alpine
+              digest: sha256:bf12ecc0bea3f171d55145dd02c78b5eeb09f30ee2ac9cc2b4c9e4e8f5e30741
+            # No `env:` block at all, on purpose: the client secret reaches this
+            # container as a FILE (/sso-secret/client_secret), never as an env
+            # var. app-template's `env.valueFrom.secretKeyRef` schema carries no
+            # `optional` (values.schema.json at 5.3.0: additionalProperties
+            # false with name/key only), and an optional read is the whole
+            # point — the pod must start while the contract record is still
+            # pending (see persistence.sso-secret).
+            command:
+              - sh
+              - -ec
+            args:
+              # python3 for both steps on purpose: `str.replace` substitutes the
+              # secret LITERALLY (a `sed` expression would corrupt a value
+              # containing & | or \), and zipfile needs no unzip applet. The
+              # program is single-quoted so the shell performs no expansion on
+              # it; the JSON/fragment characters in it are inert in YAML.
+              - |
+                python3 -c '
+                import os, sys, pathlib, xml.sax.saxutils, zipfile
+
+                plugin = pathlib.Path("/config/plugins/sso-auth_6.1.0.0")
+                confdir = pathlib.Path("/config/plugins/configurations")
+                xmlpath = confdir / "SSO-Auth.xml"
+                secretfile = pathlib.Path("/sso-secret/client_secret")
+                place = "__OIDC_CLIENT_SECRET__"
+
+                def log(m):
+                    print("sso-seed: " + m, flush=True)
+
+                if plugin.exists():
+                    log(str(plugin) + " present; existing install left untouched")
+                else:
+                    with zipfile.ZipFile("/seed/sso-auth_6.1.0.0.zip") as z:
+                        for n in z.namelist():
+                            if n.startswith("/") or ".." in pathlib.PurePosixPath(n).parts:
+                                sys.exit("sso-seed: ERROR refusing zip member " + n)
+                        plugin.mkdir(parents=True, exist_ok=True)
+                        z.extractall(plugin)
+                    for p in plugin.rglob("*"):
+                        os.chmod(p, 0o755 if p.is_dir() else 0o644)
+                    log("installed " + str(len(list(plugin.iterdir()))) + " entries into " + str(plugin))
+
+                if xmlpath.exists():
+                    log("SSO-Auth.xml present; the server owns it and the seed never overwrites")
+                else:
+                    secret = secretfile.read_text().strip() if secretfile.is_file() else ""
+                    if not secret:
+                        log("no client secret projected; SSO stays unconfigured and local password login is unaffected")
+                    else:
+                        text = pathlib.Path("/seed/sso-auth.xml").read_text()
+                        if text.count(place) != 1:
+                            sys.exit("sso-seed: ERROR template has " + str(text.count(place)) + " placeholders, expected 1")
+                        confdir.mkdir(parents=True, exist_ok=True)
+                        fd = os.open(xmlpath, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+                        with os.fdopen(fd, "w") as fh:
+                            fh.write(text.replace(place, xml.sax.saxutils.escape(secret)))
+                        log("SSO-Auth.xml seeded from the projected Secret; the value is never logged")
+                '
+            securityContext:
+              # 568 owns the /config claim through fsGroup; the seed writes only
+              # inside it, so a file copy needs no root and no capability.
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              runAsNonRoot: true
+            resources:
+              requests:
+                cpu: 10m
+                memory: 32Mi
+              limits:
+                cpu: 100m
+                memory: 64Mi
+
         containers:
           jellyfin:
             image:
@@ -271,6 +375,45 @@ spec:
             seed-system-xml:
               - path: /seed
                 readOnly: true
+      # T2: the vendored plugin ZIP + the SSO-Auth.xml template, in ONE
+      # ConfigMap (`jellyfin-plugin-seed`, built from real files in
+      # base/kustomization.yaml). The ZIP lands in binaryData because kustomize
+      # sends non-UTF-8 generator inputs there; 430 084 B is well under the
+      # 1 MiB object cap, so the asset stays in git and the pod needs no egress
+      # to repo.jellyfin.org. Also init-container-only: the running server reads
+      # /config/plugins, never /seed.
+      plugin-seed:
+        type: configMap
+        name: jellyfin-plugin-seed
+        advancedMounts:
+          jellyfin:
+            seed-sso-plugin:
+              - path: /seed
+                readOnly: true
+      # T2: the SSO client secret, mounted into `seed-sso-plugin` ONLY (the
+      # running server never needs it: the plugin persists it into
+      # SSO-Auth.xml, which the server owns from then on).
+      #
+      # `type: custom` + `volumeSpec` is the escape hatch app-template provides
+      # for a field its typed persistence schema does not carry: `optional: true`
+      # (templates/lib/pod/fields/_volumes.tpl renders secret volumes from a
+      # fixed key list, so a plain `type: secret` would silently DROP the flag
+      # and the pod would park in CreateContainerConfigError whenever the Secret
+      # is missing). Same intent as the reconcile CronJob's native volume: the
+      # pod starts and the consumer says what is missing (soularr's placement
+      # lesson). 0440: fsGroup 568 grants the group read, no world read.
+      sso-secret:
+        type: custom
+        volumeSpec:
+          secret:
+            secretName: jellyfin-secrets
+            optional: true
+            defaultMode: 0440
+        advancedMounts:
+          jellyfin:
+            seed-sso-plugin:
+              - path: /sso-secret
+                readOnly: true
       # /cache is 100% regenerable: transcodes, trickplay tiles and the image
       # cache. It is the ONLY volume a transcode storm can grow, so it is an
       # emptyDir with a hard sizeLimit instead of a Longhorn claim — no
@@ -349,3 +492,17 @@ spec:
         fsGroupChangePolicy: OnRootMismatch
         seccompProfile:
           type: RuntimeDefault
+      # T1/T2 (odd/tasks/jellyfin-sso.md): the OIDC issuer name resolves, inside
+      # this pod, to the in-cluster TLS bridge — never to the Gateway VIP. A
+      # pod-originated flow to a Gateway L7 listener does not complete on this
+      # datapath, and an OIDC client cannot swap the issuer for a ClusterIP: the
+      # `iss` claim must match byte for byte
+      # (docs/conventions/in-cluster-client-endpoints.md, which names this bridge
+      # as the reference implementation). The IP is the PINNED ClusterIP of
+      # Service `authelia-in-cluster-issuer`
+      # (apps/authelia/base/networking/in-cluster-issuer/service.yaml) — a
+      # coordinated two-file change, never one of them.
+      hostAliases:
+        - ip: "10.43.250.10"
+          hostnames:
+            - "auth.athanor.local"

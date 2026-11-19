@@ -51,10 +51,27 @@ case "$STAGE" in
     echo "==> [k3d:instant] delete instant cluster '$INST'"
     run k3d cluster delete "$INST"
     run k3d cluster list
+    # Residue fix (host-pressure-k3d-ci): the dedicated kubeconfig was never
+    # removed by any down path and .gitignore hides it — delete it with the cluster.
+    run rm -f "$K3D_INSTANT_KUBECONFIG"
     echo "==> [k3d:instant] done: down"
     exit 0
     ;;
 esac
+
+# Parallelism ceiling (N=3 concurrent clusters, S8) — same rule as up.
+# Reached only for up (down exits above). Override: K3D_ALLOW_OVER_CEILING=1.
+if [[ "$DRY_RUN" == "1" ]]; then
+  echo "==> [dry-run] k3d cluster list | count, refuse when >= 3 unless K3D_ALLOW_OVER_CEILING=1"
+else
+  _EXISTING="$(k3d cluster list 2>/dev/null | tail -n +2 | grep -c . || true)"
+  if [[ "${_EXISTING:-0}" -ge 3 && "${K3D_ALLOW_OVER_CEILING:-0}" != "1" ]]; then
+    echo "Error: ${_EXISTING} k3d clusters already exist (ceiling N=3, S8)." >&2
+    echo "Delete one (its session's down, after capturing results) or re-run with K3D_ALLOW_OVER_CEILING=1." >&2
+    exit 1
+  fi
+  echo "==> [k3d:instant] ${_EXISTING:-0} existing cluster(s), ceiling N=3 — proceeding"
+fi
 
 echo "==> [k3d:instant] Stage 1/3: container runtime (podman-first, same as up)"
 if [[ -z "${DOCKER_HOST:-}" ]]; then
@@ -75,8 +92,11 @@ echo "==> [k3d:instant] Stage 2/3: create bare-k3s cluster (flannel DEFAULT, no 
 # lane. Only traefik/servicelb are disabled (parity with disposable-full `up`);
 # network-policy + flannel stay enabled. Kubelet userns flags kept (harmless on
 # systemd hosts, required on rootless podman per T3.4 probe16).
+# Memory budget (host-pressure-k3d-ci): bare k3s, no Cilium — smaller cap than up.
+# Override per run with K3D_SERVER_MEMORY.
 run k3d cluster create "$INST" \
   --image "$K3S_IMAGE" \
+  --servers-memory "${K3D_SERVER_MEMORY:-3g}" \
   --no-lb \
   --k3s-arg '--disable=traefik@server:*' \
   --k3s-arg '--disable=servicelb@server:*' \

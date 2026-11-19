@@ -8,7 +8,7 @@ Status: Active. Lane: `docs/romarr-sandbox-eval` (creada desde `forgejo/main@ee4
 
 ## Tasks
 
-- **T1** — S7 — route `docs/romarr-sandbox-eval` — commit: `5cb2da4ac`.
+- **T1** — S7 — route `docs/romarr-sandbox-eval` — commit: `b73d33de7` (post-rebase onto `forgejo/main@f7a06810`).
 
 ## Log
 

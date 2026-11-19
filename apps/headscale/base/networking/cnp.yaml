@@ -46,6 +46,24 @@ spec:
         - ports:
             - port: "8080"
               protocol: TCP
+    # vpn.athanor.fyi off-LAN control plane (fix/vpn-fyi-road Fase 1, 2026-11-19):
+    # cloudflared dials headscale DIRECTLY (http://headscale:8080, Host:
+    # vpn.athanor.fyi). The public TLS is terminated at the Cloudflare edge,
+    # so no in-cluster TLS or Gateway L7 is needed. This bypasses the Gateway
+    # Envoy whose downstream proxy hung the SYN from pod netns (hubble:
+    # `to-proxy FORWARDED`, 3x SYN, no SYN-ACK — even with the CNP allow live).
+    # Peer form: Tier 0 (app name + namespace), Gate A matchLabels (exact),
+    # Gate C short (singleton workload peer). Hubble measured the gap:
+    # `policy-verdict:none EGRESS DENIED` from cloudflared identity
+    # (ID:86667) -> headscale-sample-0:8080 (ID:82368).
+    - fromEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: "cloudflared"
+            k8s:io.kubernetes.pod.namespace: "portfolio-site"
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
     # 2. Direct tailnet ingress (100.64.0.0/10 via the tailscale-overlay CIDRGroup)
     - fromCIDRSet:
         - cidrGroupRef: tailscale-overlay

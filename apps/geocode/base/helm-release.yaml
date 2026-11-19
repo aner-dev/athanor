@@ -79,6 +79,12 @@ spec:
               # country extract takes tens of minutes, so the startup gate has to
               # cover it; a liveness probe on :8080 during import would restart
               # the pod forever.
+              # Budget = periodSeconds x failureThreshold. Measured 2026-11-19:
+              # 90 x 20s = 30 min killed the import at exactly 30m29s
+              # (startedAt 12:37:31Z -> finishedAt 13:08:00Z) with SIGKILL, and
+              # the event read `failed startup probe, will be restarted`. The
+              # exitCode was 137, which is why it was first mistaken for an OOM.
+              # 180 x 30s = 90 min covers a country import at THREADS=3.
               startup:
                 enabled: true
                 custom: true
@@ -86,9 +92,9 @@ spec:
                   httpGet:
                     path: /status
                     port: 8080
-                  periodSeconds: 20
+                  periodSeconds: 30
                   timeoutSeconds: 5
-                  failureThreshold: 90
+                  failureThreshold: 180
               liveness:
                 enabled: true
                 custom: true
@@ -113,11 +119,10 @@ spec:
               requests:
                 cpu: 500m
                 memory: 3Gi
-              # Measured 2026-11-19: the rank-26 geometry pass was OOM-killed
-              # (exitCode 137 → CrashLoop) with a 6Gi ceiling, after ~30 min of
-              # import. 10Gi covers the peak on a 27Gi node (allocatable) while
-              # leaving headroom for the rest of the cluster; raising it further
-              # risks node-level OOM instead of container-level.
+              # NOT the cause of the rank-26 restarts: those were the startup
+              # probe budget killing the import at exactly 30 min (exitCode 137
+              # from SIGKILL looks identical to an OOM). 10Gi stays as headroom
+              # for a 27Gi node, with the import budget proven by the probe fix.
               limits:
                 cpu: "4"
                 memory: 10Gi

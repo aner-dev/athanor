@@ -14,13 +14,13 @@ Delivery strategy: work-unit commits on this feature branch; push and PR are aut
 
 ## Tasks
 
-- **T0** · S1-S7 · parent · Open the lane, write this tracker, mirror it in Engram, project the `todo` list; commit #1 · commit: pending.
-- **T1** · S2,S4,S5,S6 · docs · Standardization package: convention + operator guide + API evidence map + `spoken-library` skill update; docs are the review surface before code · commit: pending.
-- **T2** · S2,S3,S4 · feat · Per-title declarative schema (`metadata.nfo` + cover descriptor + P0 identity + frontmatter contract), Tao Te King fixture · commit: pending.
-- **T3** · S4,S7 · feat · Idempotent ABS API applier (`--check` / `--dry-run` / `--apply`), host-plane token, compare-before-write, second-GET readback · commit: pending.
-- **T4** · S3,S4 · feat · PANSOFÍA bridge and `ytdl-sub` preset so sidecars are emitted at vendoreo time; no UI clicks · commit: pending.
-- **T5** · S4,S6,S7 · test · Fake-ABS-API unit tests, regression for every touched ABS command, offline idempotence proof · commit: pending.
-- **T6** · S2,S3,S5 · feat · Read-only live inventory of the Tao item through the public API (operator-gated token); if token is unavailable, record the gap and keep the offline fixture as the only evidence · commit: pending.
+- **T0** · S1-S7 · parent · Open the lane, write this tracker, mirror it in Engram, project the `todo` list; commit #1 · commit: `54817296b`.
+- **T1** · S2,S4,S5,S6 · docs · Standardization package: convention + operator guide + API evidence map + `spoken-library` skill update; docs are the review surface before code · commit: `28af15daa`.
+- **T2** · S2,S3,S4 · feat · Per-title declarative schema (`metadata.nfo` + cover descriptor + P0 identity + frontmatter contract), Tao Te King fixture · commit: `b5972831e`.
+- **T3** · S4,S7 · feat · Idempotent ABS API applier (`--check` / `--dry-run` / `--apply`), host-plane token, compare-before-write, second-GET readback · commit: `b5972831e`.
+- **T4** · S3,S4 · feat · PANSOFÍA bridge and `ytdl-sub` preset so sidecars are emitted at vendoreo time; no UI clicks · commit: `e046be2af`.
+- **T5** · S4,S6,S7 · test · Fake-ABS-API unit tests, regression for every touched ABS command, offline idempotence proof · commit: `b5972831e` + `e046be2af`.
+- **T6** · S2,S3,S5 · feat · Read-only live inventory of the Tao item through the public API (operator-gated token); if token is unavailable, record the gap and keep the offline fixture as the only evidence · commit: not executed — `ABS_TOKEN` absent (L14).
 - **T7** · S1-S7 · parent · `check-base-integrity --all`, ADR check if needed, signed commits, push to `forgejo`, PR with template, fresh-session review handoff · commit: pending.
 - **T8** · S6,S7 · parent · Closeout report: verified outcome, skipped/pending checks, rollback boundary, next step · commit: pending.
 
@@ -40,8 +40,16 @@ Delivery strategy: work-unit commits on this feature branch; push and PR are aut
 
 **L7** — Design decisions: (1) repo/frontmatter/NFO is P0/P1 authority; providers only via explicit match behind an operator allowlist; (2) cover bytes are local (local-path PATCH or multipart upload) so no egress/CNP change is needed — any URL fetch is a separate operator-gated slice; (3) `scripts/sync-listening-log.sh` is NOT modified — readback lives in a new script, avoiding a shared-code regression; (4) narrators modeled as `string[]`, authors/series materialized by `PATCH /api/items/:id/media`, collections by explicit CRUD, stats read-only; (5) documentation is a first-class slice (T1) and must exist before code is trusted; (6) no UI clicks outside the initial setup.
 
-**L8** — Lane opened with `wt switch --create --base forgejo/main feat/abs-metadata-enrichment` at `ee06e4c3cb5b6843aa7bfc1e125e6ad8f09c59f2`; `wt v0.80.0`; target path was free; branch did not exist locally or remotely. No push yet.
+**L8** — Lane opened with `wt switch --create --base forgejo/main feat/abs-metadata-enrichment` at `ee06e4c3cb5b6843aa7bfc1e125e6ad8f09c59f2`; `wt v0.80.0`; target path was free; branch did not exist locally or remotely. Base later advanced to `6989aa926`; the private branch was rebased onto it after proving no upstream (`git rev-parse @{u}` → fatal), suite 252/252 OK and base-integrity PASS. No push yet at the time of this entry.
 
 **L9** — Evidence budget exhausted during discovery; one configured `gentle-ai-explore` returned the bounded evidence map that feeds L3-L6. Subsequent work uses the tracker as SSOT instead of further open-ended discovery.
 
 **L10** — TODO (pending, not evidence): live inventory needs `ABS_TOKEN` from the host plane. No token was fetched in the read-only phase. T6 records the result or the exact gap; no credential value may enter this file, the repo, or a commit message.
+
+**L11** — Work-unit `28af15daa` (T1, S2/S4/S5/S6): `docs/conventions/spoken-library-metadata-as-code.md`, `docs/guides/spoken-library-metadata-enrichment.md`, `docs/research/abs-metadata-api-surface.md`, and a pointer update in `.agents/skills/spoken-library/SKILL.md`. All four prohibitions from the original skill remain intact.
+
+**L12** — Work-unit `b5972831e` (T2/T3/T5, S2/S3/S4/S7): `config/spoken-library/schema/v1.schema.json`, `config/spoken-library/titles/tao-te-king/{title.json,cover.placeholder.txt}`, `scripts/abs-metadata-enrich.py`, `mise/tasks/audiobookshelf/metadata-enrichment`, `tests/scripts/test_abs_metadata_enrich.py`. The fixture keeps `_review_required` on every human-owned field and never vendors binary cover art. A collection-membership DELETE exists only behind `--remove-collections`; no item/library/collection is ever deleted.
+
+**L13** — Work-unit `e046be2af` (T4/T5, S3/S4): `scripts/spoken-pkm-bridge.py`, `tests/scripts/test_spoken_pkm_bridge.py`, and an append-only `Sidecars para Audiobookshelf` section in `.agents/skills/youtube-vendor/references/ytdl-sub-preset.md`. Integration test pins the real fixture through both offline CLIs.
+
+**L14** — Integration evidence and gaps: a parallel-writer mismatch (`pkm.note` empty) was found by running the real bridge against the real fixture; fixed in `a2ac5967d` with schema `minLength: 1`. A second defect in `mise/tasks/audiobookshelf/metadata-enrichment` resolved `repo_root` to `mise/` and was fixed inline before the applier commit. Final verification: `python3 -m unittest discover -s tests/scripts -v` → `Ran 252 tests ... OK`; `mise run audiobookshelf:metadata-enrichment --check` → exit 0; `python3 scripts/spoken-pkm-bridge.py --check` → `checked 1 descriptor(s)`; `python3 scripts/abs-metadata-enrich.py --check` → `cover resolved (review-required: cover.placeholder.txt)`; `scripts/check-doc-links.sh --list <3 docs>` → `0 finding(s)`; `git diff --check` → exit 0. `ABS_TOKEN` was absent from the environment, so no live API call was made and T6 stays blocked; the cover remains a review-required placeholder. The branch carries ~1,200 authored lines across four signed commits; a single PR exceeds the 400-line review budget, so the PR must state `size:exception` or be split on request. No merge is attempted in this session.

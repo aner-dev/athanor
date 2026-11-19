@@ -9,7 +9,7 @@ Status: Active. Lane: `feat/sdrl-romarr-bridge` (base `forgejo/main@6989aa926`).
 
 ## Tasks
 
-- **T3** — S7, S8 — route `feat/sdrl-romarr-bridge` — commit: pendiente.
+- **T3** — S7, S8 — route `feat/sdrl-romarr-bridge` — commit: `16d9fad28`.
 
 ## Log
 

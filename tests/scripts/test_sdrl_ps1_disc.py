@@ -144,16 +144,18 @@ class PS1ResolveTests(Ps1Fixture):
         self.set_env(SDRL_PS1_DAT=dat)
         self.assertEqual(str(dat), self.driver.resolve("")[0].payload["dat_path"])
 
-    def test_registry_enables_exactly_one_ps1_own_media_entry(self):
+    def test_registry_enables_ps1_own_media_entry(self):
         registry = json.loads(REGISTRY.read_text(encoding="utf-8"))
-        enabled_games = [
+        enabled_ps1_games = [
             entry
             for entry in registry["sources"]
-            if entry.get("enabled") and entry.get("kind") == "game"
+            if entry.get("enabled")
+            and entry.get("kind") == "game"
+            and entry.get("platform") == "psx"
         ]
-        self.assertEqual([SOURCE_ID], [entry["id"] for entry in enabled_games])
+        self.assertEqual([SOURCE_ID], [entry["id"] for entry in enabled_ps1_games])
 
-        entry = enabled_games[0]
+        entry = enabled_ps1_games[0]
         self.assertEqual("psx", entry["platform"])
         self.assertEqual("own_media", entry["source_type"])
         self.assertEqual(GRANTOR, entry["grantor"])

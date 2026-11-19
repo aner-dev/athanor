@@ -57,6 +57,21 @@
       "disabled_reason": "sin fuente de bytes decidida: mismo bloqueo de grantor que PS1; PCSX2 documentado sin proveer firmware propietario."
     },
     {
+      "id": "n64-own-cart",
+      "enabled": true,
+      "kind": "game",
+      "platform": "n64",
+      "title": "N64 cart dumps (own media)",
+      "source_type": "own_media",
+      "grantor": "cartucho N64 propio del operador",
+      "driver": "sdrl_n64_cart",
+      "driver_class": "N64CartDriver",
+      "params": {
+        "dat_path": null
+      },
+      "note": "volcado propio .z64/.v64/.n64 desde SDRL_N64_SOURCE_DIRS, normalizado a .z64 big-endian antes de verificar contra el DAT BigEndian de SDRL_N64_DAT: nunca descarga. Un byte-order desconocido se rechaza en vez de adivinarse."
+    },
+    {
       "id": "n64-game-bytes",
       "enabled": false,
       "kind": "game",

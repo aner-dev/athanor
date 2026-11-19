@@ -192,10 +192,32 @@ Tres reglas que conectan el adapter con lo ya escrito, sin renegociar nada:
 
 Guía operativa (variables de entorno, secuencia de comandos, verificación por efecto): `docs/guides/sdrl-ps1-adapter.md`.
 
-## 11. Referencias
+## 11. El adapter N64: byte-order antes de verificar
+
+El segundo adapter de bytes de juego es `sdrl_n64_cart` (`N64CartDriver`), fuente `n64-own-cart`, `source_type=own_media` con grantor nombrado por corrida. **La topología de §2 y §3 tampoco cambia por esto**: entra por `resolve`/`fetch`, y la única sub-función que agrega una regla propia es `verify`. N64 no tiene BIOS, así que §6 no lo toca en ningún punto.
+
+| Sub-función (§2) | Quién la cumple en N64 | Qué se observa |
+|---|---|---|
+| `resolve` | driver, leyendo `SDRL_N64_SOURCE_DIRS` | un candidato por corrida; el set de cartuchos, cada uno con su byte-order detectado, en el orden declarado |
+| `fetch` | driver, con staging del engine | normalización a `.z64` **en staging** y alta como `incoming/` por `rom-acquire.py add`; byte-order desconocido = exit 3 sin escribir |
+| `admit` | engine, compuerta existente | `own_media` + grantor; sin grantor, exit 7 y cero bytes escritos |
+| `verify` | driver (DAT) | tamaño + CRC32 contra `SDRL_N64_DAT`, medidos **sobre el `.z64` normalizado** |
+| `promote` | engine | `verified/n64/` sólo con `VERIFIED`; `UNVERIFIED` rechazado (exit 9) |
+| `record` · `enrichment` | engine | `manifest.jsonl` e `inbox.jsonl`, con el mismo shape de §5 |
+
+Tres reglas que conectan este adapter con lo ya escrito:
+
+- **El byte-order es una transformación previa a la identidad, no parte de ella.** `.z64` (`80 37 12 40`), `.v64` (`37 80 40 12`) y `.n64` (`40 12 37 80`) son el mismo cartucho con los bytes permutados: mismo tamaño, distinto CRC32. Por eso se normaliza a `.z64` big-endian antes de medir y el DAT de referencia es el set No-Intro **BigEndian**; un orden desconocido se rechaza en vez de probarse a ciegas.
+- **Normalizar no reescribe la fuente.** El `.z64` es un archivo nuevo en staging; el volcado del operador queda intacto, así que la corrida es repetible y la evidencia (`sha256` del original) sigue siendo comparable.
+- **Ningún firmware entra por acá.** N64 no pide archivo de arranque (§6, gopher64) y el adapter no descarga ROM ni BIOS: los bytes son cartuchos propios, y `verified/n64/` sólo recibe el `.z64` verificado.
+
+Guía operativa (variables de entorno, tabla de byte-orders, secuencia de comandos, verificación por efecto): `docs/guides/sdrl-n64-adapter.md`.
+
+## 12. Referencias
 
 - `docs/conventions/acquisition-sdrl.md` — contrato del engine: siete sub-funciones, `Candidate`/`Artifact`, Gamarr como referencia.
 - `docs/guides/rom-acquisition.md` — compuerta, manifiesto, conversión; códigos de salida.
+- `docs/guides/sdrl-ps1-adapter.md` · `docs/guides/sdrl-n64-adapter.md` — los dos adapters de bytes de juego conectados (`own_media`, verificación DAT) y sus reglas de orden/byte-order.
 - `docs/research/emulator-requirements-audit.md` §2-§3 — qué archivo exige cada motor y si sale de una consola (SSOT de la columna 3 de §6).
 - `docs/research/emulator-bios-and-media-prep.md` — rutas por build, verificación por CLI, formatos CHD/RVZ.
 - `docs/conventions/metadata-enrichment.md` — R2/R5 y el flujo por deployment que consume `inbox.jsonl`.

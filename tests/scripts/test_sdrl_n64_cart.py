@@ -201,9 +201,14 @@ class N64ResolveTests(N64Fixture):
             for item in registry["sources"]
             if item.get("enabled") and item.get("kind") == "game"
         ]
-        # Unicidad por plataforma: PS1, N64 y PS2, un adaptador habilitado cada una.
+        # Unicidad por plataforma: PS1, N64, PS2 y GC, un adaptador habilitado cada una.
         self.assertEqual(
-            {"psx": "ps1-own-media", "ps2": "ps2-own-media", "n64": "n64-own-cart"},
+            {
+                "psx": "ps1-own-media",
+                "ps2": "ps2-own-media",
+                "n64": "n64-own-cart",
+                "gc": "gc-own-media",
+            },
             {item["platform"]: item["id"] for item in all_enabled_games},
         )
 

@@ -99,6 +99,21 @@
       "disabled_reason": "sin fuente de bytes decidida: el cartucho propio (own_media) requiere lectora/dumper y un grantor declarado por corrida."
     },
     {
+      "id": "gc-own-media",
+      "enabled": true,
+      "kind": "game",
+      "platform": "gc",
+      "title": "GameCube disc dumps (own media)",
+      "source_type": "own_media",
+      "grantor": "disco GameCube propio del operador",
+      "driver": "sdrl_gc_disc",
+      "driver_class": "GameCubeDiscDriver",
+      "params": {
+        "dat_path": null
+      },
+      "note": "volcado propio .iso 1:1 de CleanRip desde SDRL_GC_SOURCE_DIRS, verificado contra el DAT Redump de SDRL_GC_DAT antes de cualquier conversión a RVZ: nunca descarga y nunca genera BIOS. El ISO es la identidad (el DAT no declara RVZ); un .bca sidecar se conserva pero no altera el veredicto y un .rvz/.gcz/.wia/.ciso se rechaza en vez de medirse."
+    },
+    {
       "id": "gc-game-bytes",
       "enabled": false,
       "kind": "game",

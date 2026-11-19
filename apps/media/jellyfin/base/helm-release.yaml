@@ -402,15 +402,17 @@ spec:
       # passed through. Mounted into `seed-sso-plugin` ONLY: the running
       # server reads /config/plugins.
       plugin-artifact:
-        type: custom
-        volumeSpec:
-          # `image` is the Kubernetes native OCI volume (KEP-4639, GA 1.33+;
-          # the cluster's API accepts it — verified with a throwaway pod).
-          # It pulls the artifact from the registry the same way a container
-          # image is pulled, and mounts the extracted layers read-only.
-          image:
-            reference: "registry.athanor.local/athanor/jellyfin-plugin-sso:v6.1.0.0"
-            pullPolicy: IfNotPresent
+        # `image` is the app-template persistence type for the Kubernetes native
+        # OCI volume (KEP-4639, GA 1.33+; _volumes.tpl renders it from the
+        # `image` spec). It pulls the artifact from the registry the same way a
+        # container image is pulled and mounts the extracted layers read-only.
+        # Mounted into `seed-sso-plugin` ONLY: the running server reads
+        # /config/plugins.
+        type: image
+        image:
+          repository: registry.athanor.local/athanor/jellyfin-plugin-sso
+          tag: "v6.1.0.0"
+        pullPolicy: IfNotPresent
         advancedMounts:
           jellyfin:
             seed-sso-plugin:
@@ -429,7 +431,7 @@ spec:
       # pod starts and the consumer says what is missing (soularr's placement
       # lesson). 0440: fsGroup 568 grants the group read, no world read.
       sso-secret:
-        type: custom
+        type: image
         volumeSpec:
           secret:
             secretName: jellyfin-secrets

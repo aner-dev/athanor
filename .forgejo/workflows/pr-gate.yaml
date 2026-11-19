@@ -52,6 +52,14 @@ env:
 # the lockfile IS the checksum mechanism. The per-job Setup block repeats
 # verbatim on purpose (canonical copy-paste per ci-workflow-standard.md);
 # do NOT factor it into a reusable workflow.
+# No cache step, on purpose (2026-11-19, docs/til/2026-11-19-ci-mise-cache.md).
+# `actions/cache` over XDG_CACHE_HOME=/tmp/mise-cache was priced and rejected:
+# setup measures 2.4-4.5 s/job, of which 2-4 s is backend RESOLVING (nothing for
+# a cache to restore) and ~0.5 s is the only real install; and this runner's
+# cache server (cache.dir=/tmp/actcache, container-ephemeral) is unproven — and
+# unprovable without a live run — from host-podman job containers. Revisit only
+# on a setup regression the `time -p` tripwire catches, and land the transport
+# before the wire: never wired blind (a dead cache saves as a warning).
 jobs:
   branch-name:
     name: Branch name (GATE)

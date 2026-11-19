@@ -81,10 +81,11 @@ API_KEY_APP = "athanor-provisioner"
 # Jellyfin requires an Authorization header naming client/device/version, and
 # answers the same way whether the header is absent or malformed (401) — so it
 # is sent on every unauthenticated call, not only on authenticate.
-CLIENT_HEADER = (
-    'MediaBrowser Client="athanor-provisioner", Device="jellyfin-reconcile", '
+_CLIENT_PARAMS = (
+    'Client="athanor-provisioner", Device="jellyfin-reconcile", '
     'DeviceId="athanor-provisioner", Version="1.0.0"'
 )
+CLIENT_HEADER = "MediaBrowser " + _CLIENT_PARAMS
 
 # ---------------------------------------------------------------------------
 # DESIRED STATE — the manifest. Everything the server should converge to.
@@ -166,7 +167,11 @@ class Reconciler:
             url += "?" + urllib.parse.urlencode(params, doseq=True)
         headers = {"Accept": "application/json"}
         if self.token:
-            headers["X-Emby-Token"] = self.token
+            # Modern path: the token rides the MediaBrowser scheme. X-Emby-Token
+            # is legacy-gated (EnableLegacyAuthorization) and v13 ignores it.
+            headers["Authorization"] = (
+                'MediaBrowser Token="' + self.token + '", ' + _CLIENT_PARAMS
+            )
         else:
             headers["Authorization"] = CLIENT_HEADER
         data = None
@@ -181,7 +186,13 @@ class Reconciler:
         try:
             with urllib.request.urlopen(req, timeout=timeout) as response:
                 raw = response.read()
-                return response.status, (json.loads(raw) if raw else None)
+                try:
+                    payload = json.loads(raw) if raw else None
+                except ValueError:
+                    # /health answers plain text ("Healthy"): same tolerance
+                    # as the HTTPError path below.
+                    payload = raw.decode("utf-8", "replace")
+                return response.status, payload
         except urllib.error.HTTPError as exc:
             raw = exc.read()
             try:
@@ -222,7 +233,15 @@ class Reconciler:
 
     # -- 2. startup wizard -------------------------------------------------
     def ensure_startup(self, password):
-        status, info = self.call("/System/Info/Public")
+        # /health 200 precedes API readiness (startup 503s); retry like the
+        # bootstrap below instead of failing the whole run on a cold server.
+        status, info = None, None
+        for _ in range(12):
+            status, info = self.call("/System/Info/Public")
+            if status != 503:
+                break
+            self.log("startup", "Public 503 (still starting); retrying")
+            time.sleep(5)
         if status != 200 or not isinstance(info, dict):
             self.log("startup", f"/System/Info/Public failed: status={status}")
             return 1
@@ -230,6 +249,19 @@ class Reconciler:
             self.log("startup", "wizard already completed; no /Startup call")
             return 0
 
+        # Bootstrap FIRST (v13 proof): POST /Startup/User 404s when no user
+        # exists yet — only GET /Startup/User runs InitializeAsync, which
+        # creates the default first user. Same anonymous window, no secret.
+        # /health 200 does not imply the API is ready (startup 503s are
+        # normal right after boot), so the bootstrap is retried.
+        bstatus = None
+        for _ in range(12):
+            bstatus, _ = self.call("/Startup/User")
+            if bstatus != 503:
+                break
+            self.log("startup", "bootstrap 503 (still starting); retrying")
+            time.sleep(5)
+        self.log("startup", f"bootstrap GET /Startup/User: status={bstatus}")
         # Password FIRST (L3 trap): /Startup/User is the only call that sets
         # the admin credential, and /Startup/Complete closes the window.
         status = self.post(
@@ -356,6 +388,9 @@ class Reconciler:
     # -- 5. provisioner API key -------------------------------------------
     def ensure_api_key(self):
         status, keys = self.call("/Auth/Keys")
+        # v13 wraps the array: {"Items": [...], "TotalRecordCount": N}.
+        if isinstance(keys, dict):
+            keys = keys.get("Items", [])
         if status != 200 or not isinstance(keys, list):
             self.log("api-key", f"GET /Auth/Keys failed: status={status}")
             return 1
@@ -366,6 +401,8 @@ class Reconciler:
         if status not in (200, 204) and not DRY_RUN:
             return 1
         status, keys = self.call("/Auth/Keys")
+        if isinstance(keys, dict):
+            keys = keys.get("Items", [])
         present = isinstance(keys, list) and any(
             key.get("AppName") == API_KEY_APP for key in keys
         )
@@ -464,7 +501,13 @@ def main():
                 "system", "/System/Configuration", DESIRED_SYSTEM
             ),
             lambda: reconciler.reconcile_document(
-                "policy", f"/Users/{reconciler.user_id}/Policy", DESIRED_POLICY
+                # v13 has no GET on the Policy endpoint (POST-only): read the
+                # policy out of the user object instead, write it back whole.
+                "policy",
+                f"/Users/{reconciler.user_id}",
+                DESIRED_POLICY,
+                post_path=f"/Users/{reconciler.user_id}/Policy",
+                reader="Policy",
             ),
             lambda: reconciler.reconcile_document(
                 "prefs",

@@ -1,0 +1,42 @@
+# SDRL — plan de adapters de bytes-source (post-contracto)
+
+Status: Research (`feat/sdrl-openbios-ingest`, base `forgejo/main@1d1e3195f`). Spec: `odd/tasks/sdrl-openbios-ingest.md` S8.
+Responde **qué adapter se escribe después** del engine SDRL, no de dónde bajar ROMs. Sin MATERIAL secreto; sin links a ROMs/BIOS con copyright.
+
+## Veredicto de dependencia
+
+**Los adapters concretos de bytes-source son una dependencia del contrato, no de toda la infraestructura.**
+
+El contrato ya existe en `scripts/sdrl.py` (`resolve`/`fetch`, `Candidate`/`Artifact`), la compuerta sigue en `scripts/rom-acquire.py:57-63,86-94` y la topología en `docs/guides/sdrl-ingest-pipeline.md` §2. Ningún adapter de bytes necesita PVC, namespace, CNP, secret ni Flux. Pueden **planearse ahora** y codificarse en paralelo contra el contrato; lo que no puede hacerse es conseguir bytes reales: el host no tiene lectora óptica, dumper de cartucho, Wii ni PS3 (`docs/guides/hardware-inventory.md:7-23`).
+
+## Orden de implementación y contrato por plataforma
+
+| # | Driver | `source_type` / grantor | Hardware | Salida e identidad | Container | Modo de fallo que importa |
+|---|---|---|---|---|---|---|
+| 1 | `disc_cd_dic` | `own_media` / «disco propio PS1 <serial>» | lectora CD de la lista compatible de Redump + DiscImageCreator | `.cue`+`.bin` 2352 → `chdman createcd`; DAT Redump PS1 por CRC32+size | host; verificación en cluster | una lectora fuera de lista corre el pregap/offset y el dump nunca matchea el DAT |
+| 2 | `disc_dvd_dic` | `own_media` / «disco propio PS2 <serial>» | cualquier DVD-ROM; DIC o MPF; BIOS aparte, de consola propia | ISO 2048 → `chdman createdvd`; DAT Redump PS2 | host; verificación en cluster | re-sectorizar 2352→2048 o romper dual-layer cambia el CRC32 silenciosamente |
+| 3 | `cart_dump_n64` | `own_media` / «cartucho propio N64 <code>» | OSCR/cartreader, Retrode2 + plug-in N64 o RetroBlaster 2.0 | `.z64` big-endian; No-Intro N64 (sets BigEndian y ByteSwapped distintos) | host; verificación en cluster | normalizar byte-order reescribe el archivo y lo saca del set correcto |
+| 4 | `disc_gc_cleanrip` | `own_media` / «disco propio GC <serial>» | Wii con HBC + CleanRip, o unidad de la lista Redump | ISO sin scrubbing → `dolphin-tool convert … -f rvz -c zstd`; DAT sobre el **ISO**, nunca sobre el RVZ | host; verificación en cluster | convertir antes de verificar destruye la identidad 1:1 para siempre |
+| 5 | `disc_ps3_dump` | `own_media` (BD) / «disco propio PS3 <serial>»; PSN digital → `purchase` | PS3 con CFW **o** lectora BD compatible; la clave no la extrae un drive de PC | ISO descifrado o carpeta JB; DAT Redump PS3; firmware `PS3UPDAT.PUP` de vendor al reader | host; verificación en cluster | el dump termina pero la clave es un artefacto separado: sin ella no matchea ni bootea |
+
+Contrato común derivado del engine actual:
+
+- `Candidate` debe poder llevar `expected_hash`, `dat_set` y `grantor_ref` (`payload` ya existe en `scripts/sdrl.py`).
+- `Artifact.extra` debe poder registrar `pre_container_hash`, `container_hash`, `dat_crc32`, `dat_size` y `transform`; el manifiesto actual de `rom-acquire.py` sólo guarda `sha256` final (`docs/guides/rom-acquisition.md` §5).
+- El adapter corre en el **host plane**. El cluster sólo recibe el artefacto ya admitido y verificable.
+
+## Qué se puede ejecutar ya
+
+- **Sí, ahora**: drivers + fixtures sintéticos de cue/bin, ISO, `.z64` e ISO de GC; reglas de byte-order y de «verificar antes de convertir»; wiring con `ps1-ingest.sh`; esqueletos de registry con `enabled: false` hasta que exista grantor real.
+- **No, hasta que haya hardware/medios propios**: el primer dump real de PS1/PS2/N64/GC/PS3.
+- **PS3 con cautela adicional**: `docs/guides/arr-stack-acquisition-classes.md:14-17` mide que 57,4 % de los títulos notables de PS3 tienen versión PC (Clase A, storefront/Proton, sin DAT). Un driver PS3 debe apuntar al residual Clase B, no al catálogo uniforme; además el host actual no puede abrir esos juegos (`docs/research/videogames-lane.md:71`).
+
+## Fuentes
+
+- `scripts/rom-acquire.py:57-63,86-94,110-118` — compuerta y manifiesto reutilizables.
+- `scripts/ps1-ingest.sh:1-13,29-56` — conversión/verificación de medios, explícitamente sin BIOS.
+- `docs/guides/arr-stack-topology.md:54-62` y `docs/adr/129-arr-stack-games-leg.md:51-78` — writer único, firmware fuera de `games/`.
+- `docs/guides/hardware-inventory.md:7-23` — inventario sin lectora/dumper/consola.
+- `wiki.redump.info/Disc_Dumping_Guide_(DIC_CLI)` y `wiki.redump.info/Optical_Disc_Drive_Compatibility` — requisito de drive compatible para CD; DVD más permisivo.
+- `retrode.com/en/plug-in-adapters/`, `dumping.guide/carts/nintendo/n64`, `github.com/emukidid/cleanrip` — dumper de cartucho y GC.
+- `wiki.rpcs3.net/Help:Dumping_PlayStation_3_games` y `wiki.redump.info/Optical_Disc_Drive_Compatibility:_PlayStation_3_%26_4` — clave PS3 separada del drive.

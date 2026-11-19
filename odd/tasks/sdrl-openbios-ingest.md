@@ -8,17 +8,17 @@ Status: Active. Lane: `feat/sdrl-openbios-ingest` (base `forgejo/main` @ `1d1e31
 - **S2** — Decisión arquitectónica: elAdapter OpenBIOS MIT es una **firmware source**, no una game-bytes source. Se implementa primero porque es legal, verificable y permite ejercitar todo el engine sin ROMs con copyright.
 - **S3** — Contrato: `SourceDriver.resolve(query) -> Candidate[]`, `SourceDriver.fetch(candidate, destination) -> Artifact`. El engine reutiliza `scripts/rom-acquire.py` para compuerta (`source_type` + `grantor`) y manifiesto; no duplica `ADMITTED`.
 - **S4** — Enrichment es una etapa **post-admisión y post-verificación**: el engine emite `~/roms/enrichment/inbox.jsonl` con `sha256`, `platform`, `title`, `source_type`, `grantor`, `verification` y ruta. No se enriquece bytes sin identidad verificada; la metadata es caché, no autoridad.
-- **S5** — Topología: `incoming/` (cuarentena) → `verified/` (DAT/CHD verified) → `library/` (writer único, luego `media/games/<platform>/` vía RomM RO). Firmware/firmware provenance vive fuera del corpus, en la config del emulador.
-- **S6** — Gamarr queda como referencia de registry/candidates/import-mode, nunca como dependencia ni writer de `media/games`. La integración con el R stack respeta ADR-128 (un solo writer), ADR-045 y el mount contract L0.
+- **S5** — Topología: `incoming/` (cuarentena + `manifest.jsonl` de `rom-acquire.py`) → `verified/<platform>/` (sólo con `verification=VERIFIED`) → `enrichment/inbox.jsonl`; la publicación a `media/games/<platform>/` la hace el writer único, no el engine. Firmware y su provenance viven fuera del corpus, en la config del emulador.
+- **S6** — Gamarr queda como referencia de registry/candidates/import-mode, nunca como dependencia ni writer de `media/games`. La integración con el R stack respeta ADR-129 §2 (un solo writer de la pata juegos), ADR-045 y el mount contract L0.
 - **S7** — Perfiles de emulador: DuckStation con OpenBIOS MIT en `~/.config/duckstation/bios/openbios.bin`; PCSX2, Dolphin, gopher64, RPCS3 y shadPS4 documentados con su requisito de firmware y su ruta, sin proveer archivos propietarios.
 - **S8** — Paralelismo: el contrato, los stubs y la research de bytes-source pueden avanzar en paralelo; los adapters reales de bytes-source dependen del contrato que este slice fija. No se espera a la infraestructura completa para planear fuentes.
 
 ## Tasks
 
-- **T1** — S2, S3, S4 · `gentle-ai-worker` A · engine SDRL + registry + enrichment handoff + tests sintéticos · commit pendiente.
-- **T2** — S2, S7 · `gentle-ai-worker` A · adapter OpenBIOS MIT + firmware provenance + perfil DuckStation · commit pendiente.
-- **T3** — S4, S5, S6, S7 · `gentle-ai-worker` B · guías de topología, integración arr-stack/Gamarr, Enrichment y perfiles de emuladores · commit pendiente.
-- **T4** — S8 · `gentle-ai-explore` · research read-only de bytes-source adapters (PS1/PS2/N64/GC/PS3), sin implementación · commit pendiente (hallazgos).
+- **T1** — S2, S3, S4 · `gentle-ai-worker` A · engine SDRL + registry + enrichment handoff + tests sintéticos · commit `bd0c8865`.
+- **T2** — S2, S7 · `gentle-ai-worker` A · adapter OpenBIOS MIT + firmware provenance + perfil DuckStation · commit `bd0c8865`.
+- **T3** — S4, S5, S6, S7 · `gentle-ai-worker` B · guías de topología, integración arr-stack/Gamarr, Enrichment y perfiles de emuladores · commit en preparación.
+- **T4** — S8 · `gentle-ai-explore` · research read-only de bytes-source adapters (PS1/PS2/N64/GC/PS3), sin implementación · commit en preparación.
 - **T5** — S1–S8 · parent inline · verificación integrada, base integrity y cierre honesto · commit pendiente.
 
 ## Log
@@ -29,4 +29,8 @@ Status: Active. Lane: `feat/sdrl-openbios-ingest` (base `forgejo/main` @ `1d1e31
 
 **L3** — Respuesta a la pregunta de paralelismo: **sí, se puede planear y ejecutar research de bytes-source en paralelo**; la implementación de adapters reales de bytes-source queda como dependencia del contrato fijado en T1, no de toda la infraestructura terminada.
 
-**L4** — Sin verificación aún. Próximo: commit #1 del tracker y despacho de T1/T2/T3/T4.
+**L4** — Commit #1 del tracker `b955d02b`. Despachados T1/T2/T3/T4 en paralelo. T1/T2 implementaron `scripts/sdrl.py`, `scripts/sdrl_openbios.py`, registry y 36 tests; T3 escribió las guías; T4 entregó el plan de bytes-source.
+
+**L5** — Reconciliación del seam: la implementación real no crea una zona `library/` intermedia; `promote` copia a `verified/<platform>/` con `copy2 + os.replace`, valida sha256 y emite `enrichment/inbox.jsonl` de forma idempotente por `sha256+platform`. Se corrigieron las guías y este S5 para que el documento siga al código. También se corrigió S6: el writer único de juegos lo decide ADR-129 §2, no ADR-128. Finalmente, DuckStation reconoce OpenBIOS por firma en `0x78`, así que no debe afirmarse que `Unknown BIOS hash` es esperado.
+
+**L6** — Work-unit `bd0c8865` (5 archivos, 1523 líneas) supera el heuristic de ~400 porque engine, adapter, registry y sus 36 tests son una sola conducta verificable; partirlo habría creado un adapter sin contrato ejecutable o un contrato sin prueba. No se parte artificialmente. El contenedor de slice del hook compara contra `main` local (stale, 485 commits), no contra `forgejo/main`; `check-base-integrity.sh --base forgejo/main --all` da ancestry/tree-drift PASS y 1 commit ahead.

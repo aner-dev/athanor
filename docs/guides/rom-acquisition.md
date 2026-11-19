@@ -2,6 +2,7 @@
 
 Status: implementado (`scripts/rom-acquire.py` + `scripts/ps1-ingest.sh`). Spec: `odd/tasks/arr-stack-videogames.md` S5.
 Hermana de `docs/research/videogames-pc-integration.md` (planos L1-L5) y `docs/research/emulator-bios-and-media-prep.md` (medios).
+Capa de arriba (drivers de fuente, staging, handoff a Enrichment): `docs/conventions/acquisition-sdrl.md` y `docs/guides/sdrl-ingest-pipeline.md`.
 Sin MATERIAL secreto. Los montos no viven acá.
 
 ## 1. Qué resuelve
@@ -119,6 +120,25 @@ Probado el 2026-11-18 con archivos sintéticos (sin contenido con copyright):
 ## 9. Extensiones previstas
 
 - **DAT (`igir`)** como verificador de corpus en CronJob: entra lo que coincide con No-Intro/Redump, el hueco se reporta.
-- **RomM** como consumer RO de `~/roms` per ADR-128.
+- **RomM** como consumer RO de `~/roms` per ADR-129 §2, con el gestor DAT como único writer de `media/games`.
 - **Adaptador óptico real** (`cdrdao`) cuando exista lectora en el host.
 - **Adaptador Steam** usando `IPlayerService/GetOwnedGames` (la compra es el grantor; la API solo enumera lo que ya es tuyo).
+
+## 10. Motor SDRL, y por qué OpenBIOS no es un juego
+
+Este motor resuelve **compuerta + manifiesto + conversión**. Encima de él, la lane `feat/sdrl-openbios-ingest` agrega una capa de orquestación, **SDRL**, que no reemplaza nada de acá:
+
+- **Contrato y siete sub-funciones** (`resolve` → `fetch` → `admit` → `verify` → `promote` → `record` → `enrichment`), con `Candidate`/`Artifact` como tipos: `docs/conventions/acquisition-sdrl.md`. La compuerta sigue siendo la de este motor — `ADMITTED` no se duplica en el engine.
+- **Topología de bytes, staging, writer único, seeding y perfiles de emulador:** `docs/guides/sdrl-ingest-pipeline.md`.
+
+**OpenBIOS es firmware, no media.** Es un BIOS de PS1 libre (MIT) que se instala en el config del emulador (`~/.config/duckstation/bios/openbios.bin`) y se registra con `source_type=author_license` porque el grantor es el propio proyecto. Lo que **no** es:
+
+| OpenBIOS **es** | OpenBIOS **no es** |
+|---|---|
+| una fuente de *firmware* legible, verificable por hash y con grantor nombrado | una fuente de bytes de juego |
+| la forma de ejercitar las siete sub-funciones del engine sin un solo ROM comercial | contenido de `~/roms/verified/` ni de `media/games` |
+| el perfil activo de DuckStation en esta lane | una entrada de `manifest.jsonl` como título, ni una línea de `inbox.jsonl` de Enrichment |
+
+La distinción importa por la misma razón que §4: un `sha256` correcto prueba *qué* archivo es, no *qué clase de archivo* es. Firmware y media tienen clases de origen distintas y ni siquiera comparten topología — el firmware vive con el emulador, fuera del corpus (`docs/guides/arr-stack-topology.md` §Pata videojuegos).
+
+Los adaptadores concretos de **bytes de juego** no están decididos en esta lane, y no hace falta: son una dependencia del contrato SDRL, no de la infraestructura, así que su research puede correr en paralelo (`docs/conventions/acquisition-sdrl.md` §6).

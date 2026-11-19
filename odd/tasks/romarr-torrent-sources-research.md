@@ -10,7 +10,7 @@ Status: Active. Lane: `docs/romarr-torrent-sources-research` (creada desde `forg
 
 ## Tasks
 
-- **T0** — S4-S6 — route `docs/romarr-torrent-sources-research` — commit: `8d2d2e9a9`.
+- **T0** — S4-S6 — route `docs/romarr-torrent-sources-research` — commit: `6d6dff4a3` (post-rebase onto `forgejo/main@f7a06810`).
 
 ## Log
 

@@ -36,7 +36,7 @@ Invariantes heredados que S9 no puede violar sin spec nuevo: un solo PVC `qbitto
 - T10 (S5,S6): `docs/research/videogames-lane.md`. Route: inline. **Commit: `419a8439c`.**
 - T11 (S7,S8): `docs/research/games-hardware-viability.md` + `docs/research/gpu-16gb-pilot.md` + corrección del drift en `docs/conventions/hardware-limits.md`. Route: inline. **Commits: `a2ce54900`, `7e4cac9b9`.**
 - T12 (S9): topología — `games/` en `arr-stack-topology.md` + L0/L3c del estándar. Route: inline. **Commit: ver `docs(arr-stack): pata games`.**
-- T13 (S10): ADR de la pata — decisión arquitectónica en `docs/adr/` + INDEX. Route: worker. **Hecho 2026-11-18:** `docs/adr/128-arr-stack-games-leg.md` + `docs/adr/INDEX.md:90` (commits `59ad070df`, back-link `792ef50d1`).
+- T13 (S10): ADR de la pata — decisión arquitectónica en `docs/adr/` + INDEX. Route: worker. **Hecho 2026-11-18:** `docs/adr/129-arr-stack-games-leg.md` + `docs/adr/INDEX.md:90` (commits `59ad070df`, back-link `792ef50d1`).
 - T14 (S10): `docs/research/videogames-sources-index.md` — registro curado de fuentes con compuerta R7, no una lista de links. Route: worker. **Hecho 2026-11-18:** existe con compuerta R7 (commit `cf0486f41`).
 - T15 (S11): skill `.agents/skills/arr-games/SKILL.md` + registro en el catálogo. Route: worker. **Hecho 2026-11-18 (parcial):** `SKILL.md` existe (commit `9908ee268`) y el pickup es por escaneo de directorio; `catalog.yaml`/`catalog-lock.yaml` son inventario upstream flux-operator, NO registry local — no existe registry local donde registrarlo. Si S11 exigía registro explícito, abrir spec.
 

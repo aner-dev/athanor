@@ -404,8 +404,13 @@ spec:
       plugin-artifact:
         type: custom
         volumeSpec:
-          oci:
-            repository: jellyfin-plugin-sso
+          # `image` is the Kubernetes native OCI volume (KEP-4639, GA 1.33+;
+          # the cluster's API accepts it — verified with a throwaway pod).
+          # It pulls the artifact from the registry the same way a container
+          # image is pulled, and mounts the extracted layers read-only.
+          image:
+            reference: "registry.athanor.local/athanor/jellyfin-plugin-sso:v6.1.0.0"
+            pullPolicy: IfNotPresent
         advancedMounts:
           jellyfin:
             seed-sso-plugin:

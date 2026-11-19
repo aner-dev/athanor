@@ -84,7 +84,13 @@ spec:
                 # exists this is a plain restart, and re-importing would spend
                 # tens of minutes rebuilding what is already on the claim.
                 if [ ! -d /data/photon_data ]; then
-                  java -jar /photon/photon.jar \
+                  # `import` is a SUBCOMMAND in Photon 1.3: the legacy
+                  # `java -jar photon.jar -host …` form is now read as `serve`
+                  # (measured: "DEPRECATION WARNING: the commandline syntax has
+                  # changed" followed by "Data directory '/data/photon_data'
+                  # doesn't exist" and an OpenSearch-not-found crash, because
+                  # serve ran before any import).
+                  java -jar /photon/photon.jar import \
                     -host nominatim.geocode.svc.cluster.local \
                     -port 5432 \
                     -user photon \

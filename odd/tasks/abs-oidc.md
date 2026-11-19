@@ -32,8 +32,9 @@ nada (móviles, API tokens, poller, break-glass nativo).
 
 ## Tasks
 
-- **T1** (S3): research — ¿expone ABS API de server-settings para OIDC
-  (evitar el paso UI)? Si no, UI one-time documentado con screenshots descritos.
+- **T1** (S3): research — ¿expone ABS API de server-settings para OIDC?
+  **DONE** → sí: `PATCH /api/auth-settings` (admin Bearer), no `/api/settings`
+  (whitelisted desde v2.36.1). Ver L4.
 - **T2** (S2): entrada ESO `oidc_client_audiobookshelf_secret` en
   `contracts/contract.yaml` + `bao:converge` (ceremonia humana) + cliente
   Authelia en `apps/authelia/base/helm-release.yaml` (molde grafana).
@@ -47,3 +48,44 @@ nada (móviles, API tokens, poller, break-glass nativo).
 - **L1** (humano, verbatim 2026-11-18): "no me sale el sign in with authelia... porque no integraste authelia OIDC todavía? ... todas las UI tienen que tener OIDC y SSO así me puedo loguear simplemente con Authelia".
 - **L2** (análisis previo, verificado): guía oficial Authelia↔ABS (PKCE S256, code flow, 3 redirect URIs); Authelia responde 200 y ya corre grafana+forgejo OIDC; ABS expone `/auth/openid/*`; forward-auth rompería Bearer/mobile (por eso S1).
 - **L3** (humano, verbatim): "tira research con scouters para el feat/abs-oidc, analiza y racionalizá deeply, luego crea el worktree y commitealo, que yo lo ejecuto en sesion fresca".
+- **L4** (evidencia T1, 2026-11-18): ABS **sí** expone escritura de OIDC por API.
+  `PATCH /api/auth-settings` (admin `isAdminOrUp`, Bearer de usuario admin,
+  merge parcial campo a campo) es el camino; `PATCH /api/settings` ya NO acepta
+  claves de auth desde v2.36.1 (`PATCHABLE_SETTINGS_KEYS`). Claves exactas
+  (`server/objects/settings/ServerSettings.js`): `authOpenIDIssuerURL`,
+  `…AuthorizationURL`, `…TokenURL`, `…UserInfoURL`, `…JwksURL`, `…LogoutURL`,
+  `…ClientID`, `…ClientSecret`, `…TokenSigningAlgorithm`,
+  `…ButtonText`, `…AutoLaunch`, `…AutoRegister`, `…MatchExistingBy`,
+  `…MobileRedirectURIs[]`, `…GroupClaim`, `authActiveAuthMethods`.
+  `GET /api/auth-settings` **devuelve el client secret** en claro: su respuesta
+  es material y no se imprime.
+  Ciclo de vida del cliente OIDC en ABS: `useAuthStrategy`/`unuseAuthStrategy`
+  hacen efecto en vivo, pero el `client`/`strategy` está cacheado ⇒ editar
+  endpoints **con `openid` ya activo no toma efecto**; el orden seguro es
+  (1) PATCH de campos con `authActiveAuthMethods: ["local"]`, (2) PATCH que
+  agrega `openid`. `construct()` descarta `openid` si la config está incompleta
+  y fuerza `local` si la lista queda vacía.
+  Discovery NO es requisito de runtime (`new Issuer({...})` con URLs explícitas);
+  el server sí hace legs server-side al **JWKS** y al **token endpoint** en el
+  login ⇒ el pod ABS debe alcanzar `auth.athanor.local` (mismo problema del
+  forgejo: pod→VIP muerto ⇒ endpoint TLS in-cluster + `hostAliases`).
+  ABS v2.38.0 (la desplegada) manda PKCE S256 **también en el flujo web** y
+  exige S256 en el móvil (`OidcAuthStrategy.generatePkce`). Rutas:
+  `/auth/openid/callback`, `/auth/openid/mobile-redirect`.
+  Endpoints Authelia vistos en vivo (`/.well-known/openid-configuration`):
+  `jwks_uri=/jwks.json`, `authorization=/api/oidc/authorization`,
+  `token=/api/oidc/token`.
+  Consecuencia: S3 se cumple sin paso por la UI, pero exige un script idempotente
+  (`docs/conventions/runtime-settings-as-code.md`), no clics.
+- **L5** (decisión de orden de cutover, 2026-11-18): el cliente Authelia
+  referencia `client_secret.path` como **archivo montado**; un path ausente es
+  fatal al boot del engine (incidente `odd/tasks/authelia-empty-oidc.md`). Por
+  eso la entrada del contrato + la clave del `ExternalSecret` van en un PR
+  propio y **mergean antes** que el bloque `clients[audiobookshelf]`
+  (TIL `2026-11-16-a-consumer-flip-needs-a-cutover-order.md`).
+  Evidencia de la ceremonia: `eval "$(mise run bao:auth -- --root)"` (el hijo de
+  sesión es `agent-session-reader`, no lee `k8s/*`: el primer intento dio 403 en
+  planificación y no escribió nada), `AUTHELIA_OIDC_AUDIOBOOKSHELF_CLIENT_SECRET`
+  generado por `openssl rand -hex 32` dentro del mismo proceso, `bao:converge`
+  → `created=0 added=1 rotated=0 preserved=62`,
+  `bao:audit` → `0 error(s), 0 warning(s)`. Valor jamás impreso ni commiteado.

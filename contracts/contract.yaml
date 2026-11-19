@@ -87,6 +87,7 @@ spec:
         keys:
           oidc_client_grafana_secret: oidc_client_grafana_secret
           oidc_client_forgejo_secret: oidc_client_forgejo_secret
+          oidc_client_audiobookshelf_secret: oidc_client_audiobookshelf_secret
       properties:
         - name: oidc_client_grafana_secret
           generator: external:AUTHELIA_OIDC_GRAFANA_CLIENT_SECRET
@@ -94,6 +95,10 @@ spec:
           rotationOwner: operator
         - name: oidc_client_forgejo_secret
           generator: external:AUTHELIA_OIDC_FORGEJO_CLIENT_SECRET
+          rotationClass: external
+          rotationOwner: operator
+        - name: oidc_client_audiobookshelf_secret
+          generator: external:AUTHELIA_OIDC_AUDIOBOOKSHELF_CLIENT_SECRET
           rotationClass: external
           rotationOwner: operator
       consumers:

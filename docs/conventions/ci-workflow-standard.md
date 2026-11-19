@@ -207,9 +207,10 @@ Every push to a PR branch runs the full gate (13 jobs pre-render-once,
 - Batch bookkeeping into work-unit commits: tracker checkoffs, TILs and
   convention notes ride the behavior commit, they never get their own push.
   (Precedent: fix/ci-cache burned 3 pushes on tracker churn alone.)
-- `[skip ci]` for docs-only pushes is PROPOSED, not yet verified: the next
-  docs-only push carries `[skip ci]` in the head commit message and observes
-  zero new runs within 3 min. If a run appears, drop this bullet.
+- `[skip ci]` for docs-only pushes is **PROPOSED and NOT VERIFIED** (checked
+  2026-11-19): no evidence in this repo that Forgejo honours it on a docs-only
+  push. Keep running full gates until a controlled push proves zero new runs
+  within 3 min; if a run appears, drop this bullet.
 
 ## Explicitly out of scope
 

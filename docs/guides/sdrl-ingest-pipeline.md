@@ -171,7 +171,28 @@ La frase que resume la decisión y conviene citar entera: **los adaptadores conc
 - **El cruce host → `media/games`** está descrito como paso del writer único; el mecanismo concreto (Job con el claim montado) es de la slice del writer, no de esta.
 - **Un documento previo difiere y se declara en vez de armonizarse a ciegas.** `docs/research/emulator-bios-and-media-prep.md` §1 describe DuckStation como "No estricto (HLE fallback)"; `docs/research/emulator-requirements-audit.md` §2 lo corrige — la BIOS es obligatoria y el folclore del fallback HLE es el error común. Acá se toma la auditoría, que cita el README del proyecto. El puntero del tracker a ADR-128 ya fue corregido a ADR-129 §2 en L5.
 
-## 10. Referencias
+## 10. El adapter PS1: bytes propios, ya conectados
+
+El primer adapter de bytes de juego existe: `sdrl_ps1_disc` (`PS1DiscDriver`), fuente `ps1-own-media`, `source_type=own_media` con grantor nombrado por corrida. **La topología de §2 y §3 no cambia por eso**: el adapter entra por `resolve`/`fetch` y nada más, que es justamente lo que el contrato prometía (`docs/conventions/acquisition-sdrl.md` §6).
+
+| Sub-función (§2) | Quién la cumple en PS1 | Qué se observa |
+|---|---|---|
+| `resolve` | driver, leyendo `SDRL_PS1_SOURCE_DIRS` | un candidato por juego; multi-disco = un directorio por disco |
+| `fetch` | driver, con staging del engine | bytes en el staging y alta como `incoming/` por `rom-acquire.py add` |
+| `admit` | engine, compuerta existente | `own_media` + grantor; sin grantor, exit 7 y cero bytes escritos |
+| `verify` | driver (DAT) y `scripts/ps1-ingest.sh` | tamaño + CRC32 contra `SDRL_PS1_DAT`; `chdman verify` después de convertir |
+| `promote` | engine | `verified/psx/` sólo con `VERIFIED`; `UNVERIFIED` rechazado (exit 9) |
+| `record` · `enrichment` | engine | `manifest.jsonl` e `inbox.jsonl`, con el mismo shape de §5 |
+
+Tres reglas que conectan el adapter con lo ya escrito, sin renegociar nada:
+
+- **El DAT verifica el volcado, no el contenedor.** La identidad de PS1 es tamaño + CRC32 sobre `.cue`/`.bin`; el `.chd` es para el emulador (§6, DuckStation) y se produce después. Convertir antes de verificar destruye la identidad para siempre — la misma regla que el plan de adapters fija para GameCube.
+- **Multi-disco es orden, no set.** El adapter escribe el `.m3u` de staging en el orden de `SDRL_PS1_SOURCE_DIRS` (y orden natural dentro de cada directorio); `scripts/ps1-ingest.sh` escribe después el `.m3u` de los `.chd` en el orden en que recibió los discos. El orden es parte del resultado, no un detalle de invocación.
+- **Ningún firmware entra por acá.** El adapter no descarga ROMs ni BIOS: los bytes son discos propios, la BIOS sigue el carril de §6 y `openbios.bin` no aparece en `incoming/`, `verified/` ni en el inbox.
+
+Guía operativa (variables de entorno, secuencia de comandos, verificación por efecto): `docs/guides/sdrl-ps1-adapter.md`.
+
+## 11. Referencias
 
 - `docs/conventions/acquisition-sdrl.md` — contrato del engine: siete sub-funciones, `Candidate`/`Artifact`, Gamarr como referencia.
 - `docs/guides/rom-acquisition.md` — compuerta, manifiesto, conversión; códigos de salida.

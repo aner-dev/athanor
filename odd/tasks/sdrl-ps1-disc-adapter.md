@@ -14,9 +14,9 @@ Status: Active. Lane: `feat/sdrl-ps1-disc-adapter` (base `forgejo/main` @ `524ca
 
 ## Tasks
 
-- **T1** — S2-S7 · `gentle-ai-worker` A · helper DAT + adapter PS1 + registry + tests sintéticos · commit pendiente.
-- **T2** — S2, S4, S5, S6 · `gentle-ai-worker` B · docs de uso, límites y frontera legal · commit pendiente.
-- **T3** — S1-S7 · parent inline · verificación, PR, review nuevo, merge y post-merge · commit pendiente.
+- **T1** — S2-S7 · `gentle-ai-worker` A · helper DAT + adapter PS1 + registry + tests sintéticos · commit `351aeacb0`.
+- **T2** — S2, S4, S5, S6 · `gentle-ai-worker` B · docs de uso, límites y frontera legal · commit `fadeced70`.
+- **T3** — S1-S7 · parent inline · verificación, PR, review nuevo, merge y post-merge · commit de cierre.
 
 ## Log
 
@@ -24,4 +24,10 @@ Status: Active. Lane: `feat/sdrl-ps1-disc-adapter` (base `forgejo/main` @ `524ca
 
 **L2** — PR #678 mergeado; post-merge testing en worktree throwaway: 36 tests OK, `py_compile` OK, `bash -n` OK. Lane abierta desde `forgejo/main@524ca3de`.
 
-**L3** — Sin verificación aún. Próximo: commit #1 del tracker y despacho de T1/T2.
+**L3** — Commit #1 `c7d94b68`. T1/T2 despachados en paralelo. T1 terminó `interaction_required` porque habilitar la fuente PS1 rompía 3 aserciones del registry en `tests/scripts/test_sdrl.py`; se autorizó la edición derivada de ese archivo, se actualizaron las aserciones para exigir exactamente una firmware source habilitada y una game source PS1 habilitada, y las 77 tests pasan.
+
+**L4** — Reconciliación de seam: el id canónico es `ps1-own-media` (registry), no `psx-disc-own-media` (borrador de docs). El adapter escribe el `.m3u` de staging; `ps1-ingest.sh` escribe después el `.m3u` de los `.chd`. Un directorio puede contener varios `.cue` con orden natural; un directorio por disco es la forma explícita.
+
+**L5** — Verificación: 77 tests OK (36 preexistentes + 41 nuevos), `py_compile` OK, `git diff --check` limpio, `check-doc-links` con 5 findings preexistentes fuera del diff. Work-unit `351aeacb0` (1336 líneas) es una sola conducta: helper DAT + adapter + registry + tests; no se parte artificialmente.
+
+**L6** — Rama privada, sin upstream: rebase permitido. `git rebase forgejo/main` llevó la base de `524ca3de` a `16d13826`; quedan 3 commits locales y 0 behind.

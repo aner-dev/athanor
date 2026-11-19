@@ -15,7 +15,9 @@ Exit 1 is a routing signal, not an error — callers use explicit checks, not
 
 The key is read from ~/.gentle-shell/agent/auth.json into memory only and
 never printed or logged. Log lines carry hashes/lengths, never prompt text or
-secrets.
+secrets. One human-readable line goes to stderr per consultation
+(`jev: hard (conf 0.87, 0.42s, http 200)`, `undecided` when there is no
+decision) so usage surfaces in the session transcript; stdout stays JSON.
 """
 import argparse
 import hashlib
@@ -153,6 +155,14 @@ def gated_consult(state, endpoint=ENDPOINT, timeout=5, circuit=DEFAULT_CIRCUIT):
         return {**FALLBACK, "latency_s": round(time.monotonic() - t0, 3)}
 
 
+def notice(res):
+    """Human-readable one-liner for stderr; decision/conf/latency/http only, never text."""
+    conf = res.get("confidence")
+    conf = f"{conf:.2f}" if isinstance(conf, (int, float)) else "-"
+    return (f"jev: {res.get('decision') or 'undecided'} "
+            f"(conf {conf}, {res.get('latency_s')}s, http {res.get('http_status')})")
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(
         description="Shadow consult jev-1.13-free (observe-only; --gate is opt-in).")
@@ -185,6 +195,10 @@ def main(argv=None):
         except Exception:
             pass  # logging must never break the shadow path
     print(json.dumps({**line, "circuit_open": res["circuit_open"]}))
+    try:
+        print(notice(res), file=sys.stderr)
+    except Exception:
+        pass  # the notice never changes stdout or the exit code
     return gate_exit_code(res) if a.gate else 0
 
 

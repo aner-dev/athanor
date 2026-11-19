@@ -48,11 +48,16 @@ spec:
               tag: 5.3.3
               digest: sha256:168c30e20fbba0c2e8199fca7a8aa2640e8cc1a62f8b05b1958897796fdb38f1
             env:
-              # Address authority: keeps housenumbers + interpolation, drops POIs.
-              # `admin` would drop streets; `street` would stop reverse at street
-              # level. ADR-132 picked Nominatim for exactly this fidelity.
+              # `full`, not `address`: measured against the style sources, the
+              # `address` topic already carries place=suburb/neighbourhood and
+              # admin relations, so neighbourhoods resolve either way — but POIs
+              # (amenity/shop/tourism/craft) exist ONLY in `full`. Without them
+              # "search a restaurant or pharmacy by name" returns nothing, not a
+              # low rank. Country-scale cost: roughly 1.2x the address import.
+              # ADR-132 picked Nominatim for structured address fidelity; `full`
+              # keeps that and adds the POI names.
               PBF_URL: "https://download.geofabrik.de/south-america/argentina-latest.osm.pbf"
-              IMPORT_STYLE: "address"
+              IMPORT_STYLE: "full"
               IMPORT_WIKIPEDIA: "false"
               # 3, not 4: osm2pgsql forks one worker per thread and each carries
               # its own maintenance_work_mem. At 4 threads the rank-26 geometry
@@ -84,7 +89,10 @@ spec:
               # (startedAt 12:37:31Z -> finishedAt 13:08:00Z) with SIGKILL, and
               # the event read `failed startup probe, will be restarted`. The
               # exitCode was 137, which is why it was first mistaken for an OOM.
-              # 180 x 30s = 90 min covers a country import at THREADS=3.
+              # 240 x 30s = 120 min: `full` writes more tables than `address`
+              # (measured: the address run cleared rank 26 at ~35 min). Running
+              # out of budget mid-import leaves a crashed Postgres the entrypoint
+              # cannot recover — see odd/tasks/nominatim-startup-budget.md.
               startup:
                 enabled: true
                 custom: true
@@ -94,7 +102,7 @@ spec:
                     port: 8080
                   periodSeconds: 30
                   timeoutSeconds: 5
-                  failureThreshold: 180
+                  failureThreshold: 240
               liveness:
                 enabled: true
                 custom: true
@@ -149,11 +157,23 @@ spec:
       db:
         enabled: true
         type: persistentVolumeClaim
-        storageClass: longhorn-strict-local
+        # local-path, NOT longhorn-strict-local. Measured 2026-11-19: the
+        # Longhorn disk is 810 GiB with 794 GiB already scheduled against a
+        # ~729 GiB ceiling (storage-minimal-available-percentage=10), so the
+        # scheduler answers `ReplicaSchedulingFailure: insufficient storage` for
+        # any new volume regardless of size. The disk itself has 303 GiB free —
+        # the ceiling, not the space, is what blocks.
+        # local-path has no provisioning ceiling and this data is rebuildable by
+        # re-import, so losing Longhorn snapshots here costs nothing. The
+        # orphaned-volume cleanup (27 PVs, 635 GiB of scheduling debt) is tracked
+        # separately in odd/tasks/geocode-local-path.md.
+        storageClass: local-path
         accessMode: ReadWriteOnce
-        # ~13x the pbf as the documented rule of thumb (415 MB → ~5-8 GB);
-        # 25Gi leaves room for the pre-drop peak plus growth.
-        size: 25Gi
+        # Measured: an `address` import of Argentina settled at 11 GiB on disk.
+        # `full` adds the POI tables on top, so the headroom moves up instead of
+        # the ceiling: 40Gi. Longhorn allows expansion, and this lane recreates
+        # the claim anyway, so the resize costs nothing.
+        size: 40Gi
         annotations:
           helm.sh/resource-policy: keep
         # Mount the PARENT, not `.../16/main`: a fresh Longhorn volume carries a

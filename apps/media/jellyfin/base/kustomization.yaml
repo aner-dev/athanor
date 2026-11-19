@@ -13,9 +13,34 @@ namespace: media
 resources:
   - helm-release.yaml
   - networking
+  # T2 (odd/tasks/jellyfin-provisioning.md): the suspended reconcile CronJob and
+  # its egress-only CNP. Listed file-by-file, never as the bare `provisioning`
+  # directory: that directory also holds system.xml (a ConfigMap payload, not a
+  # manifest) and the reconcile script, so a directory entry would fail the
+  # build. Same idiom as apps/tiles/base (extract/cronjob + extract/cnp).
+  - provisioning/cronjob-reconcile.yaml
+  - provisioning/cnp-reconcile.yaml
   # storage/ is intentionally NOT listed here: it holds Longhorn RecurringJobs
   # that must keep their source namespace `longhorn-system`. It is wired
   # pin-free from production/kustomization.yaml instead (pin-escape rule).
+
+# T1/T2: both payloads stay REAL files instead of inline YAML blobs, so they
+# are diffable, lintable (shellcheck-independent python syntax check) and
+# readable outside the cluster (qbittorrent pf-update / soularr precedent).
+# disableNameSuffixHash: the HelmRelease persistence (jellyfin-system-seed) and
+# the CronJob volume (jellyfin-provisioning) reference them BY NAME, so the
+# names must not move per build.
+configMapGenerator:
+  - name: jellyfin-system-seed
+    namespace: media
+    files:
+      - provisioning/system.xml
+  - name: jellyfin-provisioning
+    namespace: media
+    files:
+      - provisioning/reconcile-jellyfin.py
+generatorOptions:
+  disableNameSuffixHash: true
 
 # ADR-045: labels live ONLY here, never duplicated in the resources.
 labels:

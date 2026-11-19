@@ -213,11 +213,32 @@ Tres reglas que conectan este adapter con lo ya escrito:
 
 Guía operativa (variables de entorno, tabla de byte-orders, secuencia de comandos, verificación por efecto): `docs/guides/sdrl-n64-adapter.md`.
 
-## 12. Referencias
+## 12. El adapter PS2: `.iso` 2048 antes que CHD
+
+El tercer adapter de bytes de juego es `sdrl_ps2_dvd` (`PS2DvdDriver`), fuente `ps2-own-media`, `source_type=own_media` con el grantor del registry, «DVD PS2 propio del operador». **La topología de §2 y §3 tampoco cambia**: entra por `resolve`/`fetch`, y la sub-función que agrega reglas propias es `verify`, con una precondición nueva — la geometría del volcado.
+
+| Sub-función (§2) | Quién la cumple en PS2 | Qué se observa |
+|---|---|---|
+| `resolve` | driver, leyendo `SDRL_PS2_SOURCE_DIRS` | discos en el orden declarado; una entrada que no sea `.iso` 2048 se rechaza acá (exit 3), sin escribir bytes |
+| `fetch` | driver, con staging del engine | `.iso` al staging, `.m3u` del set si hay más de un disco, y alta como `incoming/` por `rom-acquire.py add` |
+| `admit` | engine, compuerta existente | `own_media` + grantor; sin grantor, exit 7 y cero bytes escritos |
+| `verify` | driver (DAT) | tamaño + CRC32 contra `SDRL_PS2_DAT`, medidos **sobre el `.iso`**, antes de cualquier conversión |
+| `promote` | engine | `verified/ps2/` sólo con `VERIFIED`; `UNVERIFIED` rechazado (exit 9) |
+| `record` · `enrichment` | engine | `manifest.jsonl` e `inbox.jsonl`, con el mismo shape de §5 |
+
+Tres reglas que conectan este adapter con lo ya escrito:
+
+- **La clase de imagen es parte de la identidad.** Un DVD tiene 2048 bytes de datos de usuario por sector; un volcado crudo tiene 2352 (2048 + sync/cabecera/ECC). Re-sectorizar produce un archivo nuevo —otro tamaño, otro CRC32— así que un `.bin` de 2352 no matchea el DAT del ISO dominado: se rechaza en `resolve`/`acquire` en vez de convertirse, y romper el corte de capa de un DVD9 cambia el CRC32 en silencio.
+- **`createdvd`, y después de verificar.** El DAT se mide sobre el `.iso` y el `.chd` se produce después con `chdman createdvd` (nunca `createcd`: es otro tamaño de sector). `chdman verify` valida el contenedor contra sí mismo, no contra el disco — el único veredicto sobre el disco es el del DAT, y sólo existe antes de convertir.
+- **Ningún firmware entra por acá.** La BIOS de PS2 es obligatoria para PCSX2, se vuelca de la consola propia y vive en su config (§6): no entra a `incoming/`, no entra a `verified/` y no aparece en el inbox. El engine hace la frontera ejecutable — `sdrl.py firmware` rechaza cualquier destino dentro de la raíz del corpus — y el adapter no la produce ni la lee.
+
+Guía operativa (variables de entorno, regla `.iso`/2352, secuencia de comandos, `.m3u` multi-disco, verificación por efecto): `docs/guides/sdrl-ps2-adapter.md`.
+
+## 13. Referencias
 
 - `docs/conventions/acquisition-sdrl.md` — contrato del engine: siete sub-funciones, `Candidate`/`Artifact`, Gamarr como referencia.
 - `docs/guides/rom-acquisition.md` — compuerta, manifiesto, conversión; códigos de salida.
-- `docs/guides/sdrl-ps1-adapter.md` · `docs/guides/sdrl-n64-adapter.md` — los dos adapters de bytes de juego conectados (`own_media`, verificación DAT) y sus reglas de orden/byte-order.
+- `docs/guides/sdrl-ps1-adapter.md` · `docs/guides/sdrl-n64-adapter.md` · `docs/guides/sdrl-ps2-adapter.md` — los tres adapters de bytes de juego conectados (`own_media`, verificación DAT) y sus reglas de orden, byte-order y clase de imagen (`.iso` 2048 sí, `.bin`/2352 no).
 - `docs/research/emulator-requirements-audit.md` §2-§3 — qué archivo exige cada motor y si sale de una consola (SSOT de la columna 3 de §6).
 - `docs/research/emulator-bios-and-media-prep.md` — rutas por build, verificación por CLI, formatos CHD/RVZ.
 - `docs/conventions/metadata-enrichment.md` — R2/R5 y el flujo por deployment que consume `inbox.jsonl`.

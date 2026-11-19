@@ -14,8 +14,8 @@ Status: Active. Lane: `feat/sdrl-ps2-dvd-adapter` (base `forgejo/main` @ `1febf4
 
 ## Tasks
 
-- **T1** — S2-S6 · `gentle-ai-worker` A · adapter PS2 + registry + ajustes de aserciones + tests · commit pendiente.
-- **T2** — S2, S4, S5, S7 · `gentle-ai-worker` B · guía y actualización de research/pipeline/índices · commit pendiente.
+- **T1** — S2-S6 · `gentle-ai-worker` A · adapter PS2 + registry + ajustes de aserciones + tests · commit `7ab163b2`.
+- **T2** — S2, S4, S5, S7 · `gentle-ai-worker` B · guía y actualización de research/pipeline/índices · commit `d867581a`.
 - **T3** — S1-S7 · parent inline · verificación, PR, review, merge, post-merge · commit pendiente.
 
 ## Log
@@ -24,4 +24,8 @@ Status: Active. Lane: `feat/sdrl-ps2-dvd-adapter` (base `forgejo/main` @ `1febf4
 
 **L2** — PR #678, #680 y #682 mergeados con post-merge tests verdes. Lane abierta desde `forgejo/main@1febf46c`.
 
-**L3** — Sin verificación aún. Próximo: commit #1 y despacho de T1/T2.
+**L3** — Commit #1 `47d778b9`. T1/T2 despachados en paralelo, ambos `completed` sin `interaction_required`. Suite: 136 tests OK (110 preexistentes + 26 nuevos).
+
+**L4** — ISO 2048 solamente; `.bin`/`.cue` y cualquier imagen diagnosticada como 2352 se rechazan antes de copiar. Verificación DAT previa a `createdvd`; la BIOS de PS2 no la produce ni la toca este adapter.
+
+**L5** — Verificación: 136 tests OK, `py_compile` OK, `diff --check` limpio, base integrity PASS con base `1febf46c` (3 ahead, 0 behind).

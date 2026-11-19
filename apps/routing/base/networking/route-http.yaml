@@ -1,0 +1,35 @@
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: valhalla
+  namespace: routing
+spec:
+  parentRefs:
+    - name: internal-gateway
+      namespace: kube-system
+      sectionName: websecure
+  hostnames:
+    - routing.athanor.local
+  rules:
+    # The map viewer calls route/isochrone endpoints cross-origin from
+    # tiles.athanor.local, so the CORS grant is pinned to that origin instead of
+    # a wildcard. Same shape as the geocode route.
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      filters:
+        - type: ResponseHeaderModifier
+          responseHeaderModifier:
+            set:
+              - name: Access-Control-Allow-Origin
+                value: "https://tiles.athanor.local"
+              - name: Access-Control-Allow-Methods
+                value: "GET, HEAD, POST, OPTIONS"
+              - name: Access-Control-Allow-Headers
+                value: "accept, content-type, accept-language"
+              - name: Vary
+                value: "Origin"
+      backendRefs:
+        - name: valhalla
+          port: 8002

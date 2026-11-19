@@ -42,6 +42,7 @@ resources:
   - ./radicale/production/ # feat/decloud-geo-cal: internal CalDAV/CardDAV
   - ./tiles/production/ # feat/decloud-geo-cal: static PMTiles country extract
   - ./geocode/production/ # ADR-132 phase 2a: Nominatim address search
+  - ./routing/production/ # ADR-132 phase 2b: Valhalla routing and isochrones
   - ./observability/ntfy/production/
   - ./ddns-updater/production/ # T1(d): portfolio A-record drift updater (CronJob, no ingress)
   - ./renovate/production/ # feat/renovate-adoption: adopted (T7 config + ceremony complete, R-H6 verify-by-effect pending post-merge)

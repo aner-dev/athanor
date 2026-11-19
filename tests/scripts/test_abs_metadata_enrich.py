@@ -66,6 +66,7 @@ class FakeClient:
             "media": {"metadata": {"title": "Old title"}, "coverPath": None},
         }])
         self.collections = copy.deepcopy(collections or [])
+        self.cover_bytes = {}
         self.calls = []
 
     def get(self, path):
@@ -84,6 +85,7 @@ class FakeClient:
             self.items[0]["media"]["metadata"].update(copy.deepcopy(payload["metadata"]))
         elif path.endswith("/cover"):
             self.items[0]["media"]["coverPath"] = "/metadata/items/itm1/cover.jpg"
+            self.cover_bytes[path.split("/")[3]] = Path(payload["cover"]).read_bytes()
         else:
             raise AssertionError(f"unexpected PATCH {path}")
 
@@ -103,6 +105,12 @@ class FakeClient:
     def post_cover_file(self, path, file_path):
         self.calls.append(("POST_COVER", path, str(file_path)))
         self.items[0]["media"]["coverPath"] = "/metadata/items/itm1/cover.jpg"
+        self.cover_bytes[path.split("/")[3]] = Path(file_path).read_bytes()
+
+    def get_cover_bytes(self, path):
+        self.calls.append(("GET", path, None))
+        # Missing bytes model the API's 404: no cover on the item yet.
+        return self.cover_bytes.get(path.split("/")[3])
 
     def delete(self, path):
         self.calls.append(("DELETE", path, None))
@@ -260,6 +268,77 @@ class ApplierTests(unittest.TestCase):
         cover_writes = [call for call in client.writes() if call[1].endswith("/cover")]
         self.assertEqual(cover_writes, [("PATCH", "/api/items/itm1/cover",
                                           {"cover": str(cover)})])
+
+    def test_changed_cover_path_replaces_existing_abs_cover(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            first = Path(tmp) / "cover-first.jpg"
+            second = Path(tmp) / "cover-second.jpg"
+            first.write_bytes(b"first")
+            second.write_bytes(b"second")
+            spec_path = self.spec(tmp, metadata={"_review_required": True},
+                                  cover={"mode": "local_path", "value": str(first),
+                                         "_review_required": False})
+            client = FakeClient()
+            code, _, err = self.run_cli(["--apply", "--title", str(spec_path)], client=client)
+            self.assertEqual(code, 0, err)
+            spec_path = self.spec(tmp, metadata={"_review_required": True},
+                                  cover={"mode": "local_path", "value": str(second),
+                                         "_review_required": False})
+            code, _, err = self.run_cli(["--apply", "--title", str(spec_path)], client=client)
+            self.assertEqual(code, 0, err)
+            cover_writes = [c for c in client.writes() if c[1].endswith("/cover")]
+            self.assertEqual(cover_writes[-1],
+                             ("PATCH", "/api/items/itm1/cover", {"cover": str(second)}))
+
+    def test_get_cover_bytes_reads_binary_and_returns_none_on_404(self):
+        class Response:
+            def __init__(self, body):
+                self.body = body
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+            def read(self):
+                return self.body
+
+        real_client = self.applier.AbsClient("https://abs.invalid", "test-token")
+        path = "/api/items/itm1/cover"
+        with mock.patch.object(url_request, "urlopen",
+                               lambda req, timeout=None: Response(b"cover-bytes")):
+            self.assertEqual(real_client.get_cover_bytes(path), b"cover-bytes")
+
+        def not_found(req, timeout=None):
+            raise self.applier.url_error.HTTPError(
+                req.full_url, 404, "Not Found", {}, None)
+
+        with mock.patch.object(url_request, "urlopen", not_found):
+            self.assertIsNone(real_client.get_cover_bytes(path))
+
+    def test_cover_readback_mismatch_fails_closed_without_other_deletes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            cover = Path(tmp) / "cover.jpg"
+            cover.write_bytes(b"fake jpeg bytes")
+            spec_path = self.spec(tmp, metadata={"_review_required": True},
+                                  cover={"mode": "local_path", "value": str(cover),
+                                         "_review_required": False},
+                                  collections=["Philosophy"])
+            client = FakeClient()
+            original_get = client.get_cover_bytes
+
+            def corrupt_readback(path):
+                current = original_get(path)
+                return current + b"-corrupt" if current is not None else None
+
+            client.get_cover_bytes = corrupt_readback
+            code, _, err = self.run_cli(["--apply", "--title", str(spec_path)], client=client)
+        self.assertNotEqual(code, 0)
+        self.assertIn("readback", err.lower())
+        cover_writes = [c for c in client.writes() if c[1].endswith("/cover")]
+        self.assertEqual(len(cover_writes), 1)
+        self.assertFalse(any(c[0] == "DELETE" for c in client.writes()))
 
     def test_cover_repo_file_uses_multipart_post_shape(self):
         with tempfile.TemporaryDirectory() as tmp:

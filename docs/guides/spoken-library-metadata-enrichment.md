@@ -19,7 +19,7 @@ no busca providers. La portada entra como bytes locales, nunca por URL en este s
 Orden canónico, desde la raíz del lane:
 
 ```sh
-python3 scripts/abs-metadata-enrich.py --check       # 1. diff read-only
+python3 scripts/abs-metadata-enrich.py --check       # 1. validación offline (schema + portada), sin diff live
 python3 scripts/abs-metadata-enrich.py --dry-run     # 2. plan + payloads, cero sockets
 python3 scripts/abs-metadata-enrich.py --apply       # 3. escribe sólo lo que difiere
 mise run audiobookshelf:metadata-enrichment --check  # 4. wrapper con entorno del host-plane
@@ -30,16 +30,17 @@ python3 scripts/spoken-pkm-bridge.py --check         # 6. puntero P3/P4 sin escr
 
 | Paso | Si falla… | señal de éxito |
 |---|---|---|
-| `--check` | Lista campos divergentes o un `library` inexistente | lista de diffs, sin escrituras |
+| `--check` | schema inválido o `cover.value` que no resuelve | valida schema + portada, imprime conteos declarados; sin diff ABS, sin validar `library`, sin token |
 | `--dry-run` | Muestra payload con `http(s)://` en cover o un `match` no permitido | payloads de `PATCH`/`POST` esperados, sin sockets |
 | `--apply` | Error de token, de id o de ruta de portada | `created/updated/unchanged` + readback por `GET` |
-| `mise run audiobookshelf:metadata-enrichment --check` | `STOP` si `ABS_TOKEN` no está en el env | mismo diff que el paso 1 |
+| `mise run audiobookshelf:metadata-enrichment --check` | falla si el spec o la portada no validan | misma validación offline que el paso 1, sin credencial |
 | `GET /api/items/<item-id>` | Campos que no coinciden con el spec | título, autores, narradores, serie y portada efectiva |
 | bridge `--check` | Puntero `pkm.note` roto o `dedup`/`watch_status` inválidos | puntero consistente, vault intacto |
 
 `ABS_TOKEN` se materializa en el environment del host-plane: no se pega en comandos, no se guarda en
-`title.json`, no se imprime en un log y no entra en un commit. Si no está, **STOP**; pedir la
-habilitación de la credencial al operador y no reemplazarla por un valor inventado.
+`title.json`, no se imprime en un log y no entra en un commit. Para `--apply`, si no está, **STOP**;
+pedir la habilitación de la credencial al operador y no reemplazarla por un valor inventado. `--check`
+y `--dry-run` no leen ni requieren el token.
 
 ## Tabla de decisión: ¿qué hago con este campo?
 
@@ -50,7 +51,7 @@ habilitación de la credencial al operador y no reemplazarla por un valor invent
 | Falta portada | Fijar `cover.mode`/`value` local con `provenance` | pegar una URL para que el applier la descargue |
 | `stats` desactualizadas | Leer por `GET`; no es un campo de este flujo | escribirlas o declararlas en el spec |
 | El provider trae otro título | Mantener el repo; `match` sólo si hay allowlist | dejar que el proveedor gane por defecto |
-| El `library` no coincide con la API | Corregir el id en el spec | crear otra biblioteca para que "encaje" |
+| El `library` no coincide con la API | Corregir el nombre exacto en el spec; `--apply` lo resuelve por `GET /api/libraries` | crear otra biblioteca o reemplazar el nombre por un id |
 | La nota PKM no existe o cambió | Corregir `pkm.note`/`dedup`/`watch_status` y correr el bridge | escribir la nota desde el applier |
 
 ## Contrato v1 del spec (para leer el fixture)
@@ -78,7 +79,7 @@ valores entre `<...>` son placeholders que T2 confirma en el esquema, **no datos
     "isbn": null,
     "olid": null
   },
-  "library": "<id-devuelto-por-la-api-para-audiobooks>",
+  "library": "audiobooks",
   "paths": ["/audiobooks/<ruta-del-tao-te-king>"],
   "metadata": {
     "title": "Tao Te King",
@@ -107,6 +108,9 @@ valores entre `<...>` son placeholders que T2 confirma en el esquema, **no datos
 }
 ```
 
+`library` es el **nombre** `audiobooks`, no un id: `--apply` lo resuelve por nombre con
+`GET /api/libraries` y se detiene si no hay un match único. `--check` no lo valida contra ABS.
+
 La identidad provisoria `canal:videoId` (acá con el prefijo del canal del vendoreo) viene de la
 topología aprobada; `isbn`/`olid` quedan `null` hasta que exista una clave de registro verificada.
 Eso es un caso degradado **declarado**, no una licencia para inventar ISBN.
@@ -119,7 +123,7 @@ un estado observado en la API.
 
 | Campo | Valor declarado en el fixture | Gap esperado en ABS | Acción del apply | Verificación |
 |---|---|---|---|---|
-| `library` | id de `audiobooks` | sin confirmar | validar contra `GET /api/libraries`; no crear | id coincide |
+| `library` | nombre `audiobooks` | sin confirmar | `--apply` resuelve el nombre con `GET /api/libraries`; no crear | match único por nombre |
 | `metadata.title` | `Tao Te King` | incompleto | `PATCH /media` | `GET /api/items/:id` |
 | `metadata.authors` | `["Lao Tsu"]` | incompleto | `PATCH /media` (auto-crea autor) | `GET /api/items/:id` |
 | `metadata.narrators` | `["AMA Audiolibros"]` | incompleto | `PATCH /media` con array de strings | `GET /api/items/:id`; agregación de biblioteca |
@@ -132,14 +136,15 @@ un estado observado en la API.
 
 ### Walkthrough paso a paso
 
-1. `--check`: esperá una lista corta de campos divergentes y ninguna escritura. Si aparece un
-   proveedor o un `library` desconocido, pará antes de seguir.
+1. `--check`: valida schema y resolución de `cover.value`, e imprime conteos de campos declarados; no
+   abre sockets, no difiere contra ABS, no valida `library` ni pide token. Los proveedores y el id real
+   de `library` se ven recién en `--apply`.
 2. `--dry-run`: confirmá que los payloads son `PATCH /api/items/:id/media` y `PATCH|POST
    /api/items/:id/cover`, que los narradores son strings y que no hay `match` ni URL de portada.
 3. `--apply`: el applier compara antes de escribir, materializa autor/serie por `PATCH /media` y lee de
    vuelta cada campo con un segundo `GET`.
-4. Repetí `--check`: la segunda corrida tiene que dar `0 created / 0 updated / N unchanged`. Si vuelve a
-   escribir, no está listo.
+4. Repetí `--apply`: la segunda corrida tiene que dar `0 updated` y no escribir nada. `--check` sólo
+   revalida el spec; no mide idempotencia contra ABS.
 5. Corrí el bridge `--check`: la nota y el `dedup`/`watch_status` siguen en el vault; ABS no sabe de
    ellos.
 6. Revisá el `git diff` del spec: cada valor nuevo tiene su entrada en `provenance[]`.
@@ -150,7 +155,7 @@ El texto exacto del log lo define T3; la **forma semántica** es la que no debe 
 estas líneas.
 
 ```text
-[check]   <slug>: <N> divergencia(s) | library=<id> | cover=<mode>
+[check]   schema ok; cover=<mode>:<archivo>; campos declarados=<N> metadata / 1 cover / <N> collections (sin diff live)
 [dry-run] <slug>: PATCH /api/items/<id>/media  {campos declarados, sin secretos}
 [dry-run] <slug>: PATCH|POST /api/items/<id>/cover  <ruta-local|bytes-locales>
 [apply]   <slug>: created=<n> updated=<n> unchanged=<n> | readback=<ok|fail>
@@ -167,8 +172,8 @@ está bien; lo que no está bien es un `apply` sin readback o sin conteo de idem
 | Síntoma | Causa probable | Acción | Éxito observable |
 |---|---|---|---|
 | `STOP: ABS_TOKEN` ausente | env del host-plane no materializado | pedir habilitación de la credencial al operador; no pegar un valor | `--check` corre sin exponer nada |
-| Cover ausente tras apply | `local_path` apunta a un archivo que ABS no ve, o `repo_file` no está versionado | corregir `cover.value` al archivo real, mantener `provenance`; recheck + apply | `GET /api/items/:id/cover` muestra la portada elegida |
-| "library not found" | `library` guarda nombre en vez del id, o id de otra biblioteca | comparar con `GET /api/libraries` y corregir el spec | apply apunta a `audiobooks`, no crea biblioteca nueva |
+| Cover ausente o viejo tras apply | `local_path` apunta a un archivo que ABS no ve, `repo_file` no está versionado, o el `coverPath` previo tiene otros bytes | corregir `cover.value` al archivo real, mantener `provenance`; recheck + apply: el applier compara sha256 y reescribe si difiere | `GET /api/items/:id/cover` devuelve bytes con sha256 igual al archivo declarado |
+| "library not found" / match ambiguo | el nombre declarado no coincide exactamente con `GET /api/libraries` | corregir el **nombre** en el spec (`audiobooks` en el fixture); el applier resuelve el id por nombre | apply apunta a `audiobooks`, no crea biblioteca nueva |
 | Autor/serie duplicados o creados | `PATCH /media` materializa por match; el nombre declarado no coincide | unificar el nombre en el repo y reaplicar; no borrar entidades a mano | `GET /api/items/:id` muestra un solo autor/serie |
 | Narradores con forma rara | se declararon objetos en vez de strings, o se buscó un CRUD de narrador | `metadata.narrators` debe ser `string[]`; corregir en el repo | readback devuelve array de strings; sin endpoint de narrador |
 | `stats` no cambian | son calculadas por el servidor, no metadata declarada | dejarlas; verificar por `GET` | ningún payload de escritura menciona `stats` |

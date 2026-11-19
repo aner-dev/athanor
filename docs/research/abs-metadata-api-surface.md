@@ -58,7 +58,6 @@ instantánea re-fetchada por T1.
 | Narradores son `string[]` con agregación a nivel biblioteca, **sin entidad CRUD** | 3, 4 | `metadata.narrators` es array de strings; el readback se hace en el ítem, no en un endpoint de narrador |
 | `stats` se calculan server-side: son superficie de verificación read-only | 1 (L4) | Ningún campo `stats` en el spec; ningún payload de escritura las toca |
 | `GET\|POST\|PATCH\|DELETE /api/items/:id/cover` existe | 1 | Se puede subir un archivo (`POST`) y seleccionar una ruta local (`PATCH`) |
-| `POST /api/items/:id/cover` acepta `file` o `url`; `PATCH` selecciona una ruta local | 2 (L4, L7) | El slice de hoy usa bytes locales/file o ruta local; URL queda para un work-unit con egress autorizado |
 | `POST /api/items/:id/match` tiene `overrideCover` y `overrideDetails` | 1, L5 | Provider entra sólo por match explícito, con allowlist del operador |
 | Colecciones tienen alta/baja explícita de libros; autor tiene `PATCH`/image/match; serie tiene `PATCH` | 1 | `collections[]` se aplica por CRUD explícito, no por inferencia |
 | El scan local **no** hace lookup automático de providers | 5, L5 | "Vendorear + scan" no puede ensuciar la autoridad del repo |
@@ -74,7 +73,8 @@ instantánea re-fetchada por T1.
 | Orden exacto del default `metadataPrecedence` | L5 lo marca explícitamente como no verificado | No depender de él; resolver conflictos con repo/frontmatter/NFO + allowlist |
 | Secuencia interna real de `getBookMetadataFromScanData()` más allá de "recorre `metadataPrecedence`" | Sólo se leyó la firma/rol del método, no se ejecutó | No documentar un orden de fuentes como si fuera upstream |
 | Estado actual del ítem Tao Te King en ABS (título, autores, narradores, series, portada) | Sin `ABS_TOKEN` en la fase read-only; L10 lo deja pendiente de T6 | La tabla de gaps del guide es esperada, **no observada**; no afirmar "ABS tiene X" |
-| Identificador real de la biblioteca `audiobooks` y ruta real del archivo de portada | No hubo inventario live | `--check` debe validarlos contra `GET /api/libraries` y el fixture; NULL/placeholder no es id |
+| Ruta real del archivo de portada y coincidencia del nombre `audiobooks` en `GET /api/libraries` | No hubo inventario live | `--check` es offline y no valida ninguno de los dos; `--apply` resuelve el nombre con `GET /api/libraries` y falla si no hay match único; NULL/placeholder no es id |
+| Nombre del campo multipart y parámetros de `POST /api/items/:id/cover` (`file`/`url`) | La firma del controlador se leyó en L4/L7, pero el nombre del campo no quedó confirmado de forma independiente upstream | El nombre del campo (`cover`) es una elección de implementación pendiente de confirmación upstream (the field name is an implementation choice pending upstream confirmation); no citarlo como comportamiento verificado de ABS; URL sigue fuera de este slice |
 | Comportamiento de versiones distintas de v2.38.0 | Las fuentes están pinneadas a esa versión | Re-leer este mapa antes de cualquier upgrade de ABS |
 | Calidad/cobertura de un provider específico | No se consultó ningún provider | Un provider entra por allowlist explícita, no por reputación supuesta |
 

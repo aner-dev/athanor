@@ -23,7 +23,7 @@ Si un campo sólo existe en la UI, no es configuración: es click-ops sin revisi
 
 | Querés… | Superficie | Efecto |
 |---|---|---|
-| Saber qué divergió, sin escribir | `python3 scripts/abs-metadata-enrich.py --check` | unsigned diff repo ↔ ABS; cero escrituras |
+| Validar spec y portada sin escribir | `python3 scripts/abs-metadata-enrich.py --check` | valida schema + resolución de `cover.value`; imprime conteos de campos declarados; sin diff contra ABS, sin validar `library`, sin token |
 | Ver el plan y los payloads, sin sockets | `python3 scripts/abs-metadata-enrich.py --dry-run` | plan legible; no abre conexión |
 | Aplicar la declaración | `python3 scripts/abs-metadata-enrich.py --apply` | escribe sólo lo que difiere; readback con un segundo GET |
 | Usar el wrapper canónico | `mise run audiobookshelf:metadata-enrichment --check` | misma compuerta read-only, con el entorno del host-plane |
@@ -34,7 +34,8 @@ Si un campo sólo existe en la UI, no es configuración: es click-ops sin revisi
 > work-units; esta convención define las invariantes que esa implementación debe sostener.
 
 Orden seguro de trabajo: **leer la norma → declarar el título → `--check` → `--dry-run` → `--apply` →
-GET de readback → segunda corrida con `0 updates` → bridge `--check`**. Nunca se salta el diff.
+GET de readback → segunda corrida con `0 updates` → bridge `--check`**. `--check` es una validación
+offline: el diff real contra ABS y su readback los produce `--apply`.
 
 ## 1. Planes: quién posee qué
 
@@ -61,7 +62,7 @@ de `pkm.note`.
 | Campo / superficie ABS | Plano | Autoridad | Declaración en repo | Cómo se aplica | Readback | Límite duro |
 |---|---|---|---|---|---|---|
 | Biblioteca `name`/`folders`/`mediaType`/`provider` | P0/P1 | topología aprobada + API | no se declara en `title.json`; `library` sólo la selecciona | creación única por API, fuera del applier | `GET /api/libraries` | el applier **no crea ni borra bibliotecas** |
-| `library` (selector del ítem) | P0 puntero | id devuelto por la API al crear la biblioteca | `library` | validar que exista antes de escribir | `GET /api/libraries` + `GET /api/items/:id` | id inexistente → STOP, nunca crear una biblioteca nueva |
+| `library` (selector del ítem) | P0 puntero | nombre exacto de la biblioteca (`audiobooks` en el fixture) | `library` | `--apply` resuelve el nombre con `GET /api/libraries` | `GET /api/libraries` + `GET /api/items/:id` | sin match único → STOP; `--check` no valida este valor; nunca crear una biblioteca nueva |
 | Colecciones | P1 agrupación explícita | repo | `collections[]` | CRUD explícito de colección y alta/baja de libros | `GET` de colecciones | no son dominos semánticos: ABS se organiza por tipo de dato (topología); nada de inferir colecciones desde providers |
 | `metadata.title` | P1 | repo/NFO | `metadata.title` | `PATCH /api/items/:id/media` | `GET /api/items/:id` | no se toma de un `match` que contradiga el repo |
 | `metadata.authors[]` | P1 | repo/NFO | `metadata.authors` | `PATCH /api/items/:id/media` materializa el autor cuando hace match | `GET /api/items/:id` | no crear autores "por las dudas" ni por scan automático |
@@ -117,14 +118,15 @@ afirmación sobre el default de ABS.
 - `cover.provenance` es obligatoria: de dónde salieron esos bytes y por qué son la portada elegida.
 - Cualquier `value` con esquema `http://`/`https://` queda fuera de este slice. Un fetch por URL es un
   work-unit separado, con autorización del operador y su propia revisión de CNP/egress.
-- La portada se verifica con `GET /api/items/:id/cover`: lo que cuenta es la selección efectiva, no que
-  el JSON del repo "parezca correcto".
+- La portada se verifica con `GET /api/items/:id/cover`: se comparan los bytes (sha256) con el archivo
+  declarado; se escribe sólo si difieren y se falla en cerrado si el readback sigue distinto. Un
+  `coverPath` ya presente **no** prueba que los bytes sean los declarados.
 
 ## 6. Contrato de idempotencia
 
 | Modo | Sockets | Escritura | Resultado observable |
 |---|---|---|---|
-| `--check` | ninguno para escribir; compara el estado declarado contra lo declarado | **ninguna** | lista de campos divergentes; útil como gate de PR |
+| `--check` | **ninguno** | **ninguna** | valida schema y resolución de `cover.value`; imprime conteos de campos declarados; **no** difiere contra ABS, **no** valida `library` y **no** requiere `ABS_TOKEN` |
 | `--dry-run` | **ninguno** | **ninguna** | imprime el plan y los payloads exactos que se enviarían |
 | `--apply` | API de ABS | escribe **sólo** lo que difiere | crea/actualiza lo mínimo; deja el resto intacto |
 
@@ -167,18 +169,18 @@ Invariantes del applier:
 - **Stats como dato:** intentar declararlas, sembrarlas o copiarlas al repo.
 - **Denylist implícita:** usar un proveedor porque "está en la lista de upstream" sin entrada de
   allowlist del operador; Google Books sigue prohibido.
-- **Clicks de rescate:** arreglar en la UI lo que `--check` marcó, en vez de corregir el spec.
+- **Clicks de rescate:** arreglar en la UI lo que `--apply` marcó como divergente, en vez de corregir el spec.
 
 ## 9. Checklist de verificación
 
-- [ ] `--check` corre sin escribir y lista sólo los campos declarados en `title.json`.
+- [ ] `--check` corre sin sockets, valida schema + portada y reporta conteos declarados; no afirma diff live, id de `library` ni token.
 - [ ] `--dry-run` no abre sockets y muestra los payloads (sin tokens ni valores desecretos).
 - [ ] `--apply` escribe por API y hace readback con un segundo `GET` por campo escrito.
 - [ ] Segunda corrida: `0 created / 0 updated / N unchanged`.
-- [ ] `mise run audiobookshelf:metadata-enrichment --check` pasa con el entorno del host-plane; sin `ABS_TOKEN`, STOP.
+- [ ] `mise run audiobookshelf:metadata-enrichment --check` pasa sin credencial; `ABS_TOKEN` se exige recién en `--apply`.
 - [ ] `python3 scripts/spoken-pkm-bridge.py --check` verifica el puntero P3/P4 sin escribir el vault.
 - [ ] `GET` de `authors`/`narrators`/`series` confirma la forma declarada; narradores son `string[]`.
-- [ ] `GET` de `cover` confirma la portada local elegida; no cambió ninguna CNP ni política de egress.
+- [ ] `GET` de `cover` confirma bytes con sha256 igual al archivo declarado; no cambió ninguna CNP ni política de egress.
 - [ ] `stats` se leen, nunca aparecen en un payload de escritura.
 - [ ] Ninguna fuente denylistada ni proveedor sin allowlist participó del apply.
 - [ ] `git diff` del spec es revisable y `provenance[]` explica cada valor nuevo.

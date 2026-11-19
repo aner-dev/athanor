@@ -2,7 +2,7 @@
 """Apply one declarative spoken-library title spec to Audiobookshelf.
 
 Design contract (odd/tasks/abs-metadata-enrichment.md T2/T3/T5):
-  --check   schema + cover resolution + offline drift plan, no socket;
+  --check   schema + cover resolution + declared-field counts, no socket;
   --dry-run exact payloads and target URLs, no socket, no credential;
   --apply   host-plane token, read-only GETs first, compare before write,
             second GET readback, counts only on stdout.
@@ -14,6 +14,7 @@ never a CLI argument, never logged and never included in an error message.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import mimetypes
 import os
@@ -68,6 +69,17 @@ class AbsClient:
         except (UnicodeDecodeError, json.JSONDecodeError):
             raise SpecError(f"API {method} {path} returned a non-JSON body") from None
 
+    def _send_binary(self, req, method: str, path: str) -> bytes | None:
+        try:
+            with url_request.urlopen(req, timeout=30) as response:
+                return response.read()
+        except url_error.HTTPError as exc:
+            if exc.code == 404:
+                return None
+            raise SpecError(f"API {method} {path} failed: HTTP {exc.code}") from None
+        except url_error.URLError:
+            raise SpecError(f"API {method} {path} failed: transport error") from None
+
     def _json_request(self, method: str, path: str, payload: dict | None = None) -> dict:
         data = None if payload is None else json.dumps(payload).encode("utf-8")
         headers = self._headers()
@@ -78,6 +90,13 @@ class AbsClient:
 
     def get(self, path: str) -> dict:
         return self._json_request("GET", path)
+
+    def get_cover_bytes(self, path: str) -> bytes | None:
+        """GET the current cover bytes; a 404 means the item has no cover."""
+        headers = self._headers()
+        headers["Accept"] = "application/octet-stream"
+        req = url_request.Request(self._url(path), headers=headers, method="GET")
+        return self._send_binary(req, "GET", path)
 
     def patch_json(self, path: str, payload: dict) -> dict:
         return self._json_request("PATCH", path, payload)
@@ -192,6 +211,10 @@ def load_spec(spec_path, schema_path) -> dict:
 # ---------------------------------------------------------------------------
 # Local spec -> API payload translation
 # ---------------------------------------------------------------------------
+
+def _sha256(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
 
 def resolve_cover(spec: dict, repo_root: Path = REPO_ROOT) -> Path:
     """Resolve the declared cover path; a missing file is a hard failure."""
@@ -357,17 +380,22 @@ def apply_collections(client, item_id: str, declared: list, remove: bool) -> tup
 
 
 def apply_cover(client, item_id: str, spec: dict, cover_path: Path, item: dict) -> tuple:
-    """An existing ABS coverPath is treated as already managed: no re-upload."""
+    """Write the declared cover only when its ABS bytes differ; verify by GET."""
     cover = spec.get("cover") or {}
     if cover.get("_review_required"):
         return "review-required", False
-    if ((item.get("media") or {}).get("coverPath")):
-        return "unchanged", False
     path = f"/api/items/{item_id}/cover"
+    desired_hash = _sha256(cover_path.read_bytes())
+    current = client.get_cover_bytes(path)
+    if current is not None and _sha256(current) == desired_hash:
+        return "unchanged", False
     if cover["mode"] == "local_path":
         client.patch_json(path, {"cover": str(cover_path)})
     else:
         client.post_cover_file(path, cover_path)
+    written = client.get_cover_bytes(path)
+    if written is None or _sha256(written) != desired_hash:
+        raise SpecError(f"readback failed: cover bytes for item {item_id} still differ")
     return "updated", True
 
 

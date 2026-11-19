@@ -25,14 +25,15 @@ S8 — Live CNP evidence: `nominatim-cnp` rule for port `5432` matches only `k8s
 ## Tasks
 
 - T1 [x] Lane abierta + ODD base como commit #1
-- T2 [ ] Live mutation: `flux reconcile helmrelease nominatim -n geocode --force`, then prove `Ready=True` / `Stalled=False` from the HelmRelease status
-- T3 [ ] Live mutation: `flux reconcile helmrelease valhalla -n routing --force`, then prove `Ready=True` / `Stalled=False` from the HelmRelease status
-- T4 [ ] Endpoint-by-effect probe: tiles, geocode, routing, suggest and viewer through their internal routes
-- T5 [ ] Local L1-L4 gates + `scripts/check-base-integrity.sh --base forgejo/main --all`
-- T6 [ ] Docs/ODD closeout; push/PR/merge stay pending until the explicit operator token is given
-- T7 [ ] Cherry-pick the existing `fix/photon-cnp-label` commit into this lane (S6-S8)
-- T8 [ ] Live mutation: apply the corrected `nominatim-cnp` from this lane, then restart Photon import and prove non-empty `/api` results
+- T2 [x] Live mutation: `flux reconcile helmrelease nominatim -n geocode --force`, then prove `Ready=True` / `Stalled=False` from the HelmRelease status
+- T3 [x] Live mutation: `flux reconcile helmrelease valhalla -n routing --force`, then prove `Ready=True` / `Stalled=False` from the HelmRelease status
+- T4 [x] Endpoint-by-effect probe: tiles, geocode, routing, suggest and viewer through their internal routes
+- T5 [x] Local L1-L4 gates + `scripts/check-base-integrity.sh --base forgejo/main --all` (contract/workload INCOMPLETE recorded, not hidden)
+- T6 [ ] Docs/ODD closeout after merge
+- T7 [x] Cherry-pick the existing `fix/photon-cnp-label` commit into this lane (S6-S8)
+- T8 [ ] Post-merge: Flux applies the corrected `nominatim-cnp`, then restart Photon import and prove non-empty `/api` results
 - T9 [ ] Re-run endpoint probes after T8
+- T10 [ ] Push, PR, CI, fresh review, merge, post-merge testing and worktree status report
 
 Route: T2-T3 are live mutations authorized by S1 and recorded here before execution; read-only kubectl/curl needs no ceremony. No push, PR or merge in this lane without the operator's explicit `mergeá`/`apruebo` token. `forgejo` is the only remote for this branch. No secrets are read, printed or derived.
 
@@ -45,3 +46,5 @@ L2 — 2026-11-19 reconciliation: the geo feature branches are already present i
 L3 — 2026-11-19 live-operation ceremony: the operator authorized end-to-end execution in L1. The two `--force` reconciles are recorded in T2/T3 before execution; they target only the two named HelmReleases. No deletes, no prune, no unrelated workload mutation, no remote publishing.
 
 L4 — 2026-11-19 Photon gap: endpoint-by-effect returned HTTP 200 with zero features for four queries. Previous pod logs show S6 and S7. Live `nominatim-cnp` lacks the app label documented in S8. The existing `08a5291d6` fix is adopted into this lane; the corrective `kubectl apply` of `apps/geocode/base/networking/cnp.yaml` is recorded in T8 before execution. Scope: one CNP change and one Photon import restart, no other workload mutation.
+
+L5 — 2026-11-19: the manual `kubectl apply` was reverted by Flux reconciliation from `main`; the live selector still lacks the app label and the restarted Photon still reports `Import Date: null` with zero features after 60 probes. Decision: do not fight the reconciler. The CNP fix lands through this PR; T8 becomes an explicitly post-merge step, followed by T9 and post-merge testing. Operator authorized push/PR/merge/post-merge in this turn.

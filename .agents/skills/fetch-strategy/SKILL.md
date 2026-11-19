@@ -45,10 +45,32 @@ fallback for when the script cannot run.
 1. No L4 call without stating the remaining budget first. Default budget is 0.
 2. On budget breach (or any 429 on a paid key): abort the paid path immediately,
    reroute to the cheapest layer that can answer (free-tier or local podman),
-   log the event (layer, provider, UTC time). Cents are fine; unbounded is not.
+   log the event to the degradation sink (rule 5). Cents are fine; unbounded is not.
 3. Free-tier keys (Jina, Brave ≤1000/mo) are budget-tracked too: check remaining
    before calling, never assume headroom.
 4. A value pasted into a transcript is a rotation event. Env names only, always.
+5. Every automatic downgrade that succeeds emits ONE event — the silent switch is
+   the bug. The sink is the producer-agnostic JSONL
+   `$XDG_STATE_HOME/agent-events/degradation.jsonl` (override `FETCH_EVENTS_SINK`),
+   schema `{ts, producer, from, to, reason, latency_ms, exit[, context_hash]}`, and
+   the helper is `scripts/fetch-events.sh`:
+   `emit_degradation_event <producer> <from> <to> <reason> <latency_ms> <exit> [context_hash]`.
+   Each event also prints one human line on stderr:
+   `fetch: downgrade <from>-><to> (<reason>, <latency>ms)`.
+   Re-run `scripts/fetch-diagnose.sh` / read the sink to see whether the local stack
+   actually answered after the switch.
+6. Event arguments are codes, numbers and hashes only — never query text, URLs,
+   page content, PII, secrets or key material. Need correlation? Pass
+   `context_hash` = sha256 of the context. The sink is append-only, its directory is
+   created mode 700, and the helper drops anything that is not a short code, so prose
+   cannot reach it even when a caller passes the wrong variable.
+   Already wired: `fetch-smart.sh` emits `L3.5->L3` on `guard_budget`
+   (`reason=budget_zero`) and `guard_calls` (`reason=max_calls`), and `L2->L3`
+   (`reason=crw_miss`) once per call when CRW returns no markdown and the SearXNG
+   snippet answers instead. A routine L0 cache miss is NOT a degradation and emits
+   nothing; `fetch.sh` has no downgrade-and-continue path (its only failure path is the
+   terminal `exhausted`), so a future fallback chain added there must call the same
+   helper.
 
 ## Failure semantics per layer
 
@@ -58,7 +80,7 @@ fallback for when the script cannot run.
 | L1 404/block | source-specific | try L2 extraction on the URL, else L3 |
 | L2 OOM/timeout | local | drop concurrency to 1, retry once, else L3 |
 | L3 CAPTCHA/empty | upstream block | log per-engine presence miss, narrow engines, else L4-if-budgeted |
-| L4 429/budget 0 | quota | abort paid, reroute free/local, log |
+| L4 429/budget 0 | quota | abort paid, reroute free/local, emit one degradation event |
 
 ## TOS note
 

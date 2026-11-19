@@ -222,3 +222,122 @@ test("session_start adopts a non-empty sink silently and truncates what it surfa
   assert.ok(text.startsWith("fetch: downgrade L4->L3 (rate-limited-"));
   assert.ok(text.endsWith("~"));
 });
+
+// ---------------------------------------------------------------------------
+// Tier 3a (T6): fetch_local tool + usage footer
+// ---------------------------------------------------------------------------
+
+/** Write an executable fake `scripts/fetch.sh` under `dir`. */
+function fakeFetchScript(t, dir, body) {
+  const scripts = path.join(dir, "scripts");
+  fs.mkdirSync(scripts, { recursive: true });
+  const file = path.join(scripts, "fetch.sh");
+  fs.writeFileSync(file, `#!/bin/sh\n${body}\n`);
+  fs.chmodSync(file, 0o755);
+  t.after(() => fs.rmSync(file, { force: true }));
+  return file;
+}
+
+const TOOL_ENV = () => ({ PATH: process.env.PATH ?? "", HOME: os.homedir() });
+
+test("fetch_local search returns the script stdout and passes args as an array", async (t) => {
+  const { dir } = sandbox(t);
+  fakeFetchScript(t, dir, 'printf "argc=%s\\n" "$#"\nprintf "a1=%s\\n" "$1"\nprintf "a2=%s\\n" "$2"');
+
+  const tool = mod.buildFetchLocalTool({ cwd: dir, env: TOOL_ENV() });
+  const out = await tool.execute("call-1", { action: "search", query: "hello world" });
+
+  const text = out.content[0].text;
+  assert.match(text, /argc=2/, "query with a space must arrive as ONE argument");
+  assert.match(text, /a1=search/);
+  assert.match(text, /a2=hello world/);
+});
+
+test("fetch_local reports a clear error when scripts/fetch.sh is absent", async (t) => {
+  const { dir } = sandbox(t);
+  const tool = mod.buildFetchLocalTool({ cwd: dir, env: TOOL_ENV() });
+  const out = await tool.execute("call-2", { action: "search", query: "x" });
+
+  assert.match(out.content[0].text, /scripts\/fetch\.sh not found/);
+});
+
+test("fetch_local maps exit 1 and exit 2 to distinct text, never a tool error", async (t) => {
+  const dir1 = sandbox(t).dir;
+  fakeFetchScript(t, dir1, "exit 1");
+  const out1 = await mod
+    .buildFetchLocalTool({ cwd: dir1, env: TOOL_ENV() })
+    .execute("c", { action: "search", query: "x" });
+  assert.match(out1.content[0].text, /exit 1/);
+  assert.match(out1.content[0].text, /no results or upstream failed/);
+
+  const dir2 = sandbox(t).dir;
+  fakeFetchScript(t, dir2, "exit 2");
+  const out2 = await mod
+    .buildFetchLocalTool({ cwd: dir2, env: TOOL_ENV() })
+    .execute("c", { action: "scrape", url: "http://x/" });
+  assert.match(out2.content[0].text, /exit 2/);
+  assert.notEqual(out1.content[0].text, out2.content[0].text);
+});
+
+test("fetch_local validates params without spawning", async (t) => {
+  const { dir } = sandbox(t);
+  fakeFetchScript(t, dir, "exit 0");
+  const tool = mod.buildFetchLocalTool({ cwd: dir, env: TOOL_ENV() });
+
+  const badAction = await tool.execute("c", { action: "nope" });
+  assert.match(badAction.content[0].text, /must be "search" or "scrape"/);
+
+  const missing = await tool.execute("c", { action: "search" });
+  assert.match(missing.content[0].text, /"query" is required/);
+});
+
+test("fetch_local truncates oversized output with a marker", async (t) => {
+  const { dir } = sandbox(t);
+  fakeFetchScript(t, dir, "head -c 20000 /dev/zero | tr '\\0' 'x'");
+
+  const tool = mod.buildFetchLocalTool({ cwd: dir, env: TOOL_ENV() });
+  const out = await tool.execute("c", { action: "search", query: "x" });
+
+  assert.match(out.content[0].text, /\[fetch_local\] output truncated at 8192 chars/);
+  assert.ok(out.content[0].text.length < 9000, `must stay bounded, got ${out.content[0].text.length}`);
+});
+
+test("a bash call to fetch.sh paints the usage footer and notifies nothing", async (t) => {
+  const { dir } = sandbox(t);
+  const logDir = path.join(dir, "fetch-stack");
+  fs.mkdirSync(logDir, { recursive: true });
+  fs.writeFileSync(
+    path.join(logDir, "calls.log"),
+    `${JSON.stringify({
+      ts: "2026-11-19T18:54:46Z",
+      cmd: "search",
+      arg: "q",
+      layer: "L3",
+      results: 20,
+      latency_ms: 1883,
+      exit: 0,
+    })}\n`,
+  );
+  withEnv(t, { XDG_STATE_HOME: dir, DEGRADATION_STATUS_POLL_MS: POLL_MS });
+
+  const h = harness();
+  mod.default(h.pi);
+  await h.emit("tool_execution_end", {
+    toolName: "bash",
+    input: { command: "scripts/fetch.sh search q" },
+  });
+
+  assert.deepEqual(h.statuses.at(-1), ["fetch", "fetch: L3 hit, 20 results, 1.9s"]);
+  assert.equal(h.notifies.length, 0, "usage must never notify");
+});
+
+test("an unrelated bash call leaves the usage footer untouched", async (t) => {
+  const { dir } = sandbox(t);
+  withEnv(t, { XDG_STATE_HOME: dir, DEGRADATION_STATUS_POLL_MS: POLL_MS });
+
+  const h = harness();
+  mod.default(h.pi);
+  await h.emit("tool_execution_end", { toolName: "bash", input: { command: "ls -la" } });
+
+  assert.equal(h.statuses.length, 0);
+});

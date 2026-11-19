@@ -42,6 +42,14 @@ en T4. Commits en esta lane como `docs:` (tipo `pilot/`, label `type:docs`).
   `setStatus` + `notify` throttled (1/5min por reason) + observer read-only de
   `tool_execution_end` para `web_search` (kill criterion Tier 2-Exa: RESUELTO —
   el evento existe y observa toda llamada finalizada).
+- T6 (worker): Tier 3a — feedback de USO del stack local (hoy invisible: solo
+  se ve si el agente corre `scripts/fetch.sh` por bash). `pi.registerTool`
+  `fetch_local` con schema JSON plano (sin typebox, para que la suite siga
+  importando el `.ts` offline), `spawn` con array de args (nunca shell string),
+  salida acotada (~8KB), mapeo exit 0/1/2 a contenido, y error claro si
+  `scripts/fetch.sh` no existe en el cwd. Observer de bash para
+  `scripts/fetch(-smart)?.sh` que pinta footer (`fetch: L3 hit, 20 results,
+  1.9s`) desde la última entrada de `calls.log` — nunca notify por uso.
 
 ## Log
 
@@ -68,6 +76,7 @@ en T4. Commits en esta lane como `docs:` (tipo `pilot/`, label `type:docs`).
 - L3 (Tier 2 kickoff): `tool_execution_end` confirma observabilidad total de
   calls finalizadas (extensions.md:369) → Tier 2-Exa viable sin tocar el
   harness. Node v22.23.5 en el host para probar la extensión.
-  agregado); sin fork Rust; sin ntfy por evento; "Nuihara" no existe en repo,
-  host ni Engram — se instrumenta el stack real CRW+SearXng. Pregunta de
-  evaluación fijada en header.
+- L4 (T6 kickoff): el feedback de USO se resuelve con tool nativa (el agente
+puede elegirla) + el renderer del sink ya probado. Se descarta la observadora
+pura por heurística y porque no habilita routing. Schema JSON plano en la tool
+para no romper la importabilidad offline. Notify nunca por uso: footer.

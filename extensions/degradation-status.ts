@@ -24,6 +24,7 @@
  */
 
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import { spawn } from "node:child_process";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
@@ -36,6 +37,28 @@ const DEFAULT_POLL_MS = 5000;
 const MIN_POLL_MS = 16;
 const WEB_SEARCH_RE = /^web[-_]?search$/i;
 const MARKER_RE = /429|rate.?limit|cooldown|providers used/i;
+
+// Tier 3a (T6): the local fetch stack had NO usage surface — it is reached only
+// when the agent happens to run `scripts/fetch.sh` by bash, so "is my stack being
+// used?" was unanswerable. `fetch_local` gives it a native card and lets the agent
+// choose it; the bash observer paints the footer for direct script runs.
+const USAGE_STATUS_KEY = "fetch";
+const BASH_RE = /^bash$/i;
+const FETCH_SCRIPT_RE = /scripts\/fetch(?:-smart)?\.sh/;
+const CALLS_LOG_REL = path.join("fetch-stack", "calls.log");
+const MAX_TOOL_OUTPUT_CHARS = 8192;
+const SPAWN_TIMEOUT_MS = 60_000;
+// Minimal env: fetch.sh needs no API key for L2/L3, so the whole ambient env
+// (which may carry credentials) is deliberately not forwarded.
+const SPAWN_ENV_KEYS = [
+  "PATH",
+  "HOME",
+  "LANG",
+  "TMPDIR",
+  "XDG_STATE_HOME",
+  "XDG_CACHE_HOME",
+  "FETCH_EVENTS_SINK",
+];
 
 /** One sink event (S1 schema), normalized: only the fields we surface. */
 export interface DegradationEvent {
@@ -205,7 +228,293 @@ export function readNewSinkLines(sinkPath: string, state: SinkScanState): string
   return complete.split("\n");
 }
 
+/** One line of the fetch-stack call log (scripts/fetch.sh log_call). */
+export interface CallEntry {
+  cmd?: string;
+  layer?: string;
+  results?: number;
+  latencyMs?: number;
+  exit?: number;
+  arg?: string;
+}
+
+/** Parse one calls.log line; null when malformed (never throws). */
+export function parseCallLogLine(line: unknown): CallEntry | null {
+  if (typeof line !== "string" || !line.trim()) return null;
+  let raw: unknown;
+  try {
+    raw = JSON.parse(line);
+  } catch {
+    return null;
+  }
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const rec = raw as Record<string, unknown>;
+  const entry: CallEntry = {};
+  if (typeof rec.cmd === "string") entry.cmd = rec.cmd;
+  if (typeof rec.layer === "string") entry.layer = rec.layer;
+  if (typeof rec.arg === "string") entry.arg = rec.arg;
+  if (typeof rec.results === "number" && Number.isFinite(rec.results)) entry.results = rec.results;
+  if (typeof rec.latency_ms === "number" && Number.isFinite(rec.latency_ms)) entry.latencyMs = rec.latency_ms;
+  if (typeof rec.exit === "number" && Number.isFinite(rec.exit)) entry.exit = rec.exit;
+  return entry;
+}
+
+/** Resolve the fetch-stack call log path from env, never throwing. */
+export function resolveCallsLogPath(env: Record<string, string | undefined> = process.env): string {
+  const stateHome = (env.XDG_STATE_HOME ?? "").trim();
+  const base = stateHome || path.join(os.homedir(), ".local", "state");
+  return path.join(base, CALLS_LOG_REL);
+}
+
+/** Footer line for a usage event, e.g. `fetch: L3 hit, 20 results, 1.9s`. */
+export function formatUsageLine(entry: CallEntry): string {
+  const layer = entry.layer?.trim() || "L?";
+  const cmd = entry.cmd?.trim();
+  const what = cmd === "scrape" ? "scrape" : "hit";
+  const results = typeof entry.results === "number" ? `${entry.results} results` : "no results";
+  const ms = typeof entry.latencyMs === "number" ? `, ${(entry.latencyMs / 1000).toFixed(1)}s` : "";
+  return trunc(`fetch: ${layer} ${what}, ${results}${ms}`);
+}
+
+/** Last non-empty line of the call log, reading only its tail. Never throws. */
+export function latestCallLine(callsLogPath: string, maxBytes = 8192): string | null {
+  try {
+    const stat = fs.statSync(callsLogPath);
+    if (!stat.isFile() || stat.size === 0) return null;
+    const start = Math.max(0, stat.size - maxBytes);
+    const length = stat.size - start;
+    const fd = fs.openSync(callsLogPath, "r");
+    try {
+      const buf = Buffer.allocUnsafe(length);
+      const read = fs.readSync(fd, buf, 0, length, start);
+      const lines = buf
+        .subarray(0, read)
+        .toString("utf8")
+        .split("\n")
+        .filter((line) => line.trim().length > 0);
+      return lines.length ? lines[lines.length - 1] : null;
+    } finally {
+      fs.closeSync(fd);
+    }
+  } catch {
+    return null;
+  }
+}
+
+/** Find `scripts/fetch.sh` in cwd or up to `maxDepth` parents. */
+export function resolveFetchScript(cwd: string | undefined, maxDepth = 3): string | null {
+  let dir = (cwd || "").trim();
+  if (!dir) return null;
+  for (let depth = 0; depth <= maxDepth; depth += 1) {
+    const candidate = path.join(dir, "scripts", "fetch.sh");
+    try {
+      if (fs.statSync(candidate).isFile()) return candidate;
+    } catch {
+      /* keep walking up */
+    }
+    const parent = path.dirname(dir);
+    if (parent === dir) break;
+    dir = parent;
+  }
+  return null;
+}
+
+/** Cap tool output so a huge page cannot flood the context. */
+export function truncateOutput(text: string, max = MAX_TOOL_OUTPUT_CHARS): string {
+  if (text.length <= max) return text;
+  return `${text.slice(0, max)}\n[fetch_local] output truncated at ${max} chars`;
+}
+
+export type FetchParamsCheck =
+  | { ok: true; action: "search" | "scrape"; value: string }
+  | { ok: false; message: string };
+
+/** Validate tool params. Returns a message, never throws. */
+export function validateFetchParams(params: unknown): FetchParamsCheck {
+  const rec = (params && typeof params === "object" ? params : {}) as Record<string, unknown>;
+  const action = typeof rec.action === "string" ? rec.action.trim() : "";
+  if (action !== "search" && action !== "scrape") {
+    return { ok: false, message: 'fetch_local: "action" must be "search" or "scrape".' };
+  }
+  const key = action === "search" ? "query" : "url";
+  const raw = rec[key];
+  const value = typeof raw === "string" ? raw.trim() : "";
+  if (!value) {
+    return { ok: false, message: `fetch_local: "${key}" is required when action=${action}.` };
+  }
+  return { ok: true, action, value };
+}
+
+export interface FetchRunResult {
+  code: number | null;
+  stdout: string;
+  stderr: string;
+  error?: string;
+}
+
+/** Run the script with an args array (never a shell string). Never rejects. */
+export function runFetch(
+  script: string,
+  args: string[],
+  env: Record<string, string>,
+  timeoutMs = SPAWN_TIMEOUT_MS,
+): Promise<FetchRunResult> {
+  return new Promise((resolve) => {
+    let settled = false;
+    const finish = (result: FetchRunResult): void => {
+      if (settled) return;
+      settled = true;
+      resolve(result);
+    };
+    let child: ReturnType<typeof spawn>;
+    try {
+      child = spawn(script, args, { env, stdio: ["ignore", "pipe", "pipe"] });
+    } catch (err) {
+      finish({ code: null, stdout: "", stderr: "", error: err instanceof Error ? err.message : String(err) });
+      return;
+    }
+    let stdout = "";
+    let stderr = "";
+    child.stdout?.on("data", (chunk: Buffer) => {
+      stdout += chunk.toString();
+    });
+    child.stderr?.on("data", (chunk: Buffer) => {
+      stderr += chunk.toString();
+    });
+    const timer = setTimeout(() => {
+      try {
+        child.kill("SIGKILL");
+      } catch {
+        /* already gone */
+      }
+      finish({ code: null, stdout, stderr, error: `timeout after ${timeoutMs}ms` });
+    }, timeoutMs);
+    (timer as unknown as { unref?: () => void }).unref?.();
+    child.on("error", (err: Error) => {
+      clearTimeout(timer);
+      finish({ code: null, stdout, stderr, error: err.message });
+    });
+    child.on("close", (code: number | null) => {
+      clearTimeout(timer);
+      finish({ code, stdout, stderr });
+    });
+  });
+}
+
+export interface FetchLocalTool {
+  name: string;
+  label: string;
+  description: string;
+  parameters: Record<string, unknown>;
+  execute: (
+    toolCallId: string,
+    params: unknown,
+    signal?: unknown,
+    onUpdate?: unknown,
+    ctx?: unknown,
+  ) => Promise<{ content: Array<{ type: "text"; text: string }>; details: Record<string, unknown> }>;
+}
+
+/**
+ * The native tool. Parameters are a plain JSON Schema object on purpose: Pi
+ * accepts JSON Schema directly, and importing typebox here would break the
+ * offline `node --test` suite that imports this file.
+ */
+export function buildFetchLocalTool(
+  deps: { env?: Record<string, string | undefined>; cwd?: string } = {},
+): FetchLocalTool {
+  const env = deps.env ?? process.env;
+  const text = (value: string) => ({ content: [{ type: "text" as const, text: value }], details: {} });
+
+  return {
+    name: "fetch_local",
+    label: "Fetch Local",
+    description:
+      "Search or scrape with the local self-hosted fetch stack (SearXNG + CRW) instead of paid APIs. " +
+      "Prefer it when a local-first or zero-quota path matters.",
+    parameters: {
+      type: "object",
+      properties: {
+        action: {
+          type: "string",
+          enum: ["search", "scrape"],
+          description: "search = query SearXNG; scrape = extract markdown from a URL via CRW",
+        },
+        query: { type: "string", description: "Search query (required when action=search)" },
+        url: { type: "string", description: "Absolute URL (required when action=scrape)" },
+      },
+      required: ["action"],
+      additionalProperties: false,
+    },
+    async execute(_toolCallId, params) {
+      const checked = validateFetchParams(params);
+      if (!checked.ok) return text(checked.message);
+
+      const cwd = deps.cwd ?? process.cwd();
+      const script = resolveFetchScript(cwd);
+      if (!script) {
+        return text(
+          "fetch_local: scripts/fetch.sh not found in this checkout. It lives in the homelab repo " +
+            "(ADR-074 lane) — run from a homelab worktree.",
+        );
+      }
+
+      const args = checked.action === "search" ? ["search", checked.value] : ["scrape", checked.value];
+      const childEnv: Record<string, string> = {};
+      for (const key of SPAWN_ENV_KEYS) {
+        const value = env[key];
+        if (typeof value === "string") childEnv[key] = value;
+      }
+
+      let result: FetchRunResult;
+      try {
+        result = await runFetch(script, args, childEnv);
+      } catch (err) {
+        return text(`fetch_local: could not run ${path.basename(script)} (${err instanceof Error ? err.message : String(err)})`);
+      }
+
+      const stderrTail = trunc(result.stderr.trim(), 400);
+      if (result.error) return text(`fetch_local: ${result.error}${stderrTail ? ` — ${stderrTail}` : ""}`);
+      if (result.code === 0) {
+        const body = result.stdout.trim();
+        return text(truncateOutput(body || "(no output)"));
+      }
+      if (result.code === 1) {
+        return text(`fetch_local: no results or upstream failed (exit 1)${stderrTail ? ` — ${stderrTail}` : ""}`);
+      }
+      if (result.code === 2) {
+        return text(`fetch_local: usage or config error (exit 2)${stderrTail ? ` — ${stderrTail}` : ""}`);
+      }
+      return text(`fetch_local: failed (exit ${result.code})${stderrTail ? ` — ${stderrTail}` : ""}`);
+    },
+  };
+}
+
+/** Command text of a bash tool event, for matching only — never surfaced. */
+export function commandOf(event: unknown, depth = 0): string {
+  if (depth > 3 || !event || typeof event !== "object") return "";
+  const rec = event as Record<string, unknown>;
+  const direct = rec.command ?? rec.cmd;
+  if (typeof direct === "string" && direct.trim()) return direct;
+  for (const key of ["input", "arguments", "args", "params"]) {
+    const nested = commandOf(rec[key], depth + 1);
+    if (nested) return nested;
+  }
+  return "";
+}
+
 export default function degradationStatus(pi: ExtensionAPI): void {
+  if (!pi || typeof pi.on !== "function") return;
+
+  // Native tool registration (Tier 3a). Guarded: a host without registerTool
+  // (and the offline test stub) degrades to the observer only.
+  try {
+    const register = (pi as unknown as { registerTool?: (tool: unknown) => void }).registerTool;
+    if (typeof register === "function") register.call(pi, buildFetchLocalTool());
+  } catch {
+    /* a host that cannot register tools must still get the footer */
+  }
+
   if (!pi || typeof pi.on !== "function") return;
 
   const state: SinkScanState = { offset: 0, mtimeMs: -1 };
@@ -213,12 +522,16 @@ export default function degradationStatus(pi: ExtensionAPI): void {
   const ctxRef: { current: CtxLike | undefined } = { current: undefined };
   let timer: ReturnType<typeof setInterval> | undefined;
 
-  const setStatus = (ctx: CtxLike | undefined, text: string): void => {
+  const setStatusKey = (ctx: CtxLike | undefined, key: string, text: string): void => {
     try {
-      ctx?.ui?.setStatus?.(STATUS_KEY, trunc(text));
+      ctx?.ui?.setStatus?.(key, trunc(text));
     } catch {
       /* a footer that cannot update must never break a session */
     }
+  };
+
+  const setStatus = (ctx: CtxLike | undefined, text: string): void => {
+    setStatusKey(ctx, STATUS_KEY, text);
   };
 
   const shouldNotify = (reason: string): boolean => {
@@ -307,7 +620,23 @@ export default function degradationStatus(pi: ExtensionAPI): void {
     try {
       ctxRef.current = ((ctx ?? ctxRef.current) ?? undefined) as CtxLike | undefined;
       const name = toolNameOf(event);
-      if (!name || !WEB_SEARCH_RE.test(name)) return;
+      if (!name) return;
+
+      // Bash usage observer: the command is matched only, never surfaced.
+      if (BASH_RE.test(name)) {
+        const command = commandOf(event);
+        if (!command || !FETCH_SCRIPT_RE.test(command)) return;
+        const line = latestCallLine(resolveCallsLogPath());
+        const entry = line ? parseCallLogLine(line) : null;
+        setStatusKey(
+          ctxRef.current,
+          USAGE_STATUS_KEY,
+          entry ? formatUsageLine(entry) : "fetch: local stack used",
+        );
+        return; // usage never notifies
+      }
+
+      if (!WEB_SEARCH_RE.test(name)) return;
       const marker = firstMarker(resultTextOf(event));
       if (!marker) return;
       notify(ctxRef.current, `web_search degraded (${marker})`, "web_search");

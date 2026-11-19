@@ -73,3 +73,16 @@ NodeMonitor + CPU del proceso.
 - El coste medido es del host, no del namespace: si Longhorn sigue generando
   ~5k flows/s, el anillo vuelve a llenarse con cualquier `monitorAggregation`.
   Silenciar el monitor compra margen, no elimina la fuente.
+
+## Correction (same day, post-merge live check)
+
+La alerta `CiliumAgentCpuSaturated` se revirtió (`fix/cilium-blind-alert`):
+`curl <node>:9962/metrics` trae 201KB sin ni una línea `process_*` ni `go_*`
+— el collector de proceso viene deshabilitado en el payload del agente, así
+que la regla era ciega por construcción (vector vacío = nunca dispara).
+Tampoco hay contador de `events lost` ni de buffer lleno en `:9962` ni en
+`:9965` (`hubble_drop_total` mide verdicts de política, que en un baseline
+default-deny son trabajo normal, no saturación). Lección agregada: probar la
+existencia de la métrica en el payload live ANTES de mergear la alerta, no
+después. Los knobs (`medium`, sin `debug.verbose`, sin `flow`) quedan — eran
+y siguen siendo el fix real.

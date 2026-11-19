@@ -87,6 +87,7 @@ spec:
         keys:
           oidc_client_grafana_secret: oidc_client_grafana_secret
           oidc_client_forgejo_secret: oidc_client_forgejo_secret
+          oidc_client_jellyfin_secret: oidc_client_jellyfin_secret
           oidc_client_audiobookshelf_secret: oidc_client_audiobookshelf_secret
       properties:
         - name: oidc_client_grafana_secret
@@ -95,6 +96,10 @@ spec:
           rotationOwner: operator
         - name: oidc_client_forgejo_secret
           generator: external:AUTHELIA_OIDC_FORGEJO_CLIENT_SECRET
+          rotationClass: external
+          rotationOwner: operator
+        - name: oidc_client_jellyfin_secret
+          generator: external:AUTHELIA_OIDC_JELLYFIN_CLIENT_SECRET
           rotationClass: external
           rotationOwner: operator
         - name: oidc_client_audiobookshelf_secret
@@ -152,6 +157,23 @@ spec:
       consumers:
         - apps/media/jellyfin/base/provisioning/cronjob-reconcile.yaml
       notes: "Jellyfin admin password, set by the reconcile Job's /Startup/User call; a human types it into the login form, so it is a ceremony value, never generated. Rotation happens in Jellyfin (profile -> password) first, then `bao:converge -- --rotate-external --rotate k8s/media/jellyfin.admin_password`, and the reconcile Job never resets an existing account."
+
+    # --- jellyfin --------------------------------------------------------
+    - namespace: media
+      path: k8s/media/jellyfin
+      responsibility: secrets
+      target:
+        secretName: jellyfin-secrets
+        keys:
+          client_secret: client_secret
+      properties:
+        - name: client_secret
+          generator: external:AUTHELIA_OIDC_JELLYFIN_CLIENT_SECRET
+          rotationClass: external
+          rotationOwner: operator
+      consumers:
+        - apps/media/jellyfin/base/security/external-secret.yaml
+        - apps/authelia/base/security/external-secret.yaml
 
     # --- lidarr ----------------------------------------------------------
     - namespace: media

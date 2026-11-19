@@ -9,7 +9,7 @@ Status: Active. Lane: `feat/romarr-as-code` (base `forgejo/main@6989aa926`). SSO
 
 ## Tasks
 
-- **T2** — S6, S8 — route `feat/romarr-as-code` — commit: `db61a56b3`.
+- **T2** — S6, S8 — route `feat/romarr-as-code` — commit: `7cda578fc` (post-rebase onto `e2e47187b`).
 
 ## Log
 

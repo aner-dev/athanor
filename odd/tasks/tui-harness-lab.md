@@ -37,6 +37,11 @@ en T4. Commits en esta lane como `docs:` (tipo `pilot/`, label `type:docs`).
   si la suscripción a tool-results no es viable, Tier 2-Exa se mata y queda
   repo-side; si el sink no lo adopta ningún productor en 1 sesión, se mata el
   pilot.
+- T5 (worker): Tier 2 — extensión `extensions/degradation-status.ts` (source en
+  repo; copia instalada en `~/.pi/agent/extensions/`): poll del sink cada 5s →
+  `setStatus` + `notify` throttled (1/5min por reason) + observer read-only de
+  `tool_execution_end` para `web_search` (kill criterion Tier 2-Exa: RESUELTO —
+  el evento existe y observa toda llamada finalizada).
 
 ## Log
 
@@ -57,6 +62,12 @@ en T4. Commits en esta lane como `docs:` (tipo `pilot/`, label `type:docs`).
   mencionármelo, hacerme aware de eso en la TUI y seguir usándolo. Que opinas
   de esto, analizar todo el code y dame la recomendación final."
 - L2 (decisiones): event bus agnóstico en 3 tiers (repo / extensión / ntfy
+  agregado solo, sin fork Rust, sin ntfy por evento; "Nuihara" no existe en repo,
+  host ni Engram — se instrumenta el stack real CRW+SearXng. Pregunta de
+  evaluación fijada en header.
+- L3 (Tier 2 kickoff): `tool_execution_end` confirma observabilidad total de
+  calls finalizadas (extensions.md:369) → Tier 2-Exa viable sin tocar el
+  harness. Node v22.23.5 en el host para probar la extensión.
   agregado); sin fork Rust; sin ntfy por evento; "Nuihara" no existe en repo,
   host ni Engram — se instrumenta el stack real CRW+SearXng. Pregunta de
   evaluación fijada en header.

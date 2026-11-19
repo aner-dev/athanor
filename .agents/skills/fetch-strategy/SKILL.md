@@ -19,6 +19,15 @@ it implements L0/L2/L3 below with budget-zero enforced in code (cache → CRW �
 SearXNG, paid path absent). Hand-rolled curl against the endpoints is the
 fallback for when the script cannot run.
 
+**Prefer `search --content` for anything you will read.** Plain `search` returns
+links; `search --content` returns the same envelope with each result's extracted
+markdown already inside, in one call (CRW `/v1/search` + `scrapeOptions`). It
+costs about the same as a plain search and saves one request per result you would
+otherwise have to scrape. Results are deduplicated by normalized URL, so
+`docs.example.com/en/stable/x` and `docs.example.com/en/v1.12/x` arrive once, not
+as two “different” pages. Both paths drop host-less URLs and fall back to links
+when CRW has no search backend configured.
+
 **Local-first, and say which one you used.** When a `fetch_local` tool is
 available (the extension that wraps `scripts/fetch.sh`), call it *before*
 `web_search`: the local stack has no per-account quota, so every search it

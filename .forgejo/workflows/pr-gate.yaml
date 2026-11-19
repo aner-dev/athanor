@@ -402,11 +402,13 @@ jobs:
         run: |
           # --base turns on check 7 (base collision): a self-consistent branch
           # tree is not enough when the base already allocated the number
-          # (2026-10-19: 085 twice, then 086). Same origin/main the detection
+          # (2026-10-19: 085 twice, then 086). Same origin/$BASE the detection
           # step above diffs against.
+          BASE="${{ github.base_ref }}"
+          if [ -z "$BASE" ]; then BASE="main"; fi
           export ATHANOR_CI_GATE=1
           echo "::group::check-adr"
-          time -p mise exec -- bash scripts/check-adr.sh --base origin/main
+          time -p mise exec -- bash scripts/check-adr.sh --base "origin/$BASE"
           echo "::endgroup::"
 
   diagrams-drift:

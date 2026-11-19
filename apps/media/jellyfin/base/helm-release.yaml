@@ -158,7 +158,7 @@ spec:
                 if plugin.exists():
                     log(str(plugin) + " present; existing install left untouched")
                 else:
-                    with zipfile.ZipFile("/seed/sso-auth_6.1.0.0.zip") as z:
+                    with zipfile.ZipFile("/seed-plugin/sso-auth_6.1.0.0.zip") as z:
                         for n in z.namelist():
                             if n.startswith("/") or ".." in pathlib.PurePosixPath(n).parts:
                                 sys.exit("sso-seed: ERROR refusing zip member " + n)
@@ -378,10 +378,14 @@ spec:
       # T2: the vendored plugin ZIP + the SSO-Auth.xml template, in ONE
       # ConfigMap (`jellyfin-plugin-seed`, built from real files in
       # base/kustomization.yaml). The ZIP lands in binaryData because kustomize
-      # sends non-UTF-8 generator inputs there; 430 084 B is well under the
-      # 1 MiB object cap, so the asset stays in git and the pod needs no egress
-      # to repo.jellyfin.org. Also init-container-only: the running server reads
-      # /config/plugins, never /seed.
+      # sends non-UTF-8 generator inputs there. The plugin ZIP is NOT in this
+      # ConfigMap: Flux's source artifact filters *.zip by default
+      # (sourceignore ExcludeExt), which silently removed the committed zip
+      # from the artifact and killed layer-05-apps (BuildFailed 2026-11-19).
+      # The zip travels as an OCI artifact (plugins/repository-oci.yaml) and
+      # is unpacked below from the OCIRepository volume. Also
+      # init-container-only: the running server reads /config/plugins, never
+      # /seed.
       plugin-seed:
         type: configMap
         name: jellyfin-plugin-seed
@@ -389,6 +393,23 @@ spec:
           jellyfin:
             seed-sso-plugin:
               - path: /seed
+                readOnly: true
+      # T2: the vendored plugin ZIP, unpacked from the OCI artifact by
+      # source-controller into /seed (layerSelector copies the only layer —
+      # the zip itself — mold: app-template repository-oci.yaml). Mounted into
+      # `seed-sso-plugin` ONLY: the running server reads /config/plugins.
+      plugin-artifact:
+        enabled: true
+        type: oci
+        ociRepository:
+          repositoryRef:
+            kind: OCIRepository
+            name: jellyfin-plugin-sso
+            namespace: media
+        advancedMounts:
+          jellyfin:
+            seed-sso-plugin:
+              - path: /seed-plugin
                 readOnly: true
       # T2: the SSO client secret, mounted into `seed-sso-plugin` ONLY (the
       # running server never needs it: the plugin persists it into

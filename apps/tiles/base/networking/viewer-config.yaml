@@ -47,6 +47,18 @@ data:
         }
         #results li:hover, #results li:focus { background: #eef2f7; }
         #results .sub { color: #666; font-size: 11.5px; }
+        #route-bar { display: flex; gap: 6px; margin-top: 8px; align-items: center; }
+        #route-toggle {
+          padding: 5px 9px; font-size: 12.5px; cursor: pointer;
+          border: 1px solid #c8c8c8; border-radius: 6px; background: #f4f4f4; color: #111;
+        }
+        #route-toggle[aria-pressed="true"] { background: #2563eb; border-color: #2563eb; color: #fff; }
+        #route-info { font-size: 12px; color: #333; }
+        @media (prefers-color-scheme: dark) {
+          #q, #search button, #route-toggle { background: #101014; color: #eee; border-color: #3a3a42; }
+          #route-toggle[aria-pressed="true"] { background: #2563eb; border-color: #2563eb; color: #fff; }
+          #route-info { color: #bbb; }
+        }
         @media (prefers-color-scheme: dark) {
           #q, #search button { background: #101014; color: #eee; border-color: #3a3a42; }
           #results li:hover, #results li:focus { background: #23232b; }
@@ -69,6 +81,10 @@ data:
           <button type="submit">Ir</button>
         </form>
         <ul id="results"></ul>
+        <div id="route-bar">
+          <button id="route-toggle" type="button" aria-pressed="false">Ruta</button>
+          <span id="route-info"></span>
+        </div>
         <div id="err"></div>
       </div>
       <script src="/vendor/maplibre-gl.js"></script>
@@ -273,6 +289,7 @@ data:
       });
 
       wireSearch(map);
+      wireRoute(map);
     }
 
     // Address search against the self-hosted Nominatim (geocode.athanor.local).
@@ -328,6 +345,140 @@ data:
           panelErr.textContent = "búsqueda no disponible: " + (err.message || err);
         }
       });
+    }
+
+    // Routing against the self-hosted Valhalla (routing.athanor.local).
+    // Two clicks define origin and destination; the third starts over. The
+    // toggle keeps clicks from stealing normal map interaction.
+    const ROUTING = "https://routing.athanor.local";
+
+    function wireRoute(map) {
+      const btn = document.getElementById("route-toggle");
+      const info = document.getElementById("route-info");
+      const panelErr2 = document.getElementById("err");
+      let armed = false;
+      let origin = null;
+      let markers = [];
+
+      function setArmed(v) {
+        armed = v;
+        btn.setAttribute("aria-pressed", v ? "true" : "false");
+        map.getCanvas().style.cursor = v ? "crosshair" : "";
+        if (!v) {
+          info.textContent = "";
+          origin = null;
+          markers.forEach((m) => m.remove());
+          markers = [];
+          if (map.getLayer("route-line")) map.removeLayer("route-line");
+          if (map.getSource("route")) map.removeSource("route");
+        } else {
+          info.textContent = "elegí el origen";
+        }
+      }
+
+      function pin(lngLat) {
+        const m = new maplibregl.Marker({ color: origin ? "#dc2626" : "#16a34a" })
+          .setLngLat(lngLat)
+          .addTo(map);
+        markers.push(m);
+      }
+
+      function draw(geometry, summary) {
+        const geojson = { type: "Feature", properties: {}, geometry };
+        if (map.getSource("route")) {
+          map.getSource("route").setData(geojson);
+        } else {
+          map.addSource("route", { type: "geojson", data: geojson });
+          map.addLayer({
+            id: "route-line",
+            type: "line",
+            source: "route",
+            layout: { "line-join": "round", "line-cap": "round" },
+            paint: { "line-color": "#2563eb", "line-width": 4, "line-opacity": 0.85 },
+          });
+        }
+        const km = summary.length.toFixed(1);
+        const min = Math.round(summary.time / 60);
+        const h = Math.floor(min / 60);
+        info.textContent = km + " km · " + (h > 0 ? h + " h " + (min % 60) + " min" : min + " min");
+      }
+
+      async function route(from, to) {
+        const body = {
+          locations: [
+            { lat: from.lat, lon: from.lng },
+            { lat: to.lat, lon: to.lng },
+          ],
+          costing: "auto",
+          directions_options: { units: "kilometers", language: "es-ES" },
+        };
+        const r = await fetch(new URL("/route", ROUTING).toString(), {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify(body),
+        });
+        if (!r.ok) throw new Error("routing " + r.status);
+        const d = await r.json();
+        if (d.error) throw new Error(d.error);
+        return d.trip;
+      }
+
+      btn.addEventListener("click", () => setArmed(!armed));
+
+      map.on("click", async (e) => {
+        if (!armed) return;
+        panelErr2.textContent = "";
+        const p = { lat: e.lngLat.lat, lng: e.lngLat.lng };
+        pin(p);
+        if (!origin) {
+          origin = p;
+          info.textContent = "elegí el destino";
+          return;
+        }
+        info.textContent = "calculando…";
+        try {
+          const trip = await route(origin, p);
+          // Valhalla returns an encoded polyline per leg; decode it locally so
+          // the viewer needs no extra library.
+          const shape = decodePolyline(trip.legs[0].shape, 6);
+          draw({ type: "LineString", coordinates: shape }, trip.summary);
+        } catch (err) {
+          panelErr2.textContent = "ruta no disponible: " + (err.message || err);
+          info.textContent = "";
+        }
+        origin = null;
+      });
+    }
+
+    // Valhalla encodes shapes as polyline6, the same algorithm Google uses with
+    // a 1e6 scale factor instead of 1e5.
+    function decodePolyline(str, precision) {
+      const factor = Math.pow(10, precision || 5);
+      const coords = [];
+      let index = 0;
+      let lat = 0;
+      let lng = 0;
+      while (index < str.length) {
+        let result = 0;
+        let shift = 0;
+        let b;
+        do {
+          b = str.charCodeAt(index++) - 63;
+          result |= (b & 0x1f) << shift;
+          shift += 5;
+        } while (b >= 0x20);
+        lat += result & 1 ? ~(result >> 1) : result >> 1;
+        result = 0;
+        shift = 0;
+        do {
+          b = str.charCodeAt(index++) - 63;
+          result |= (b & 0x1f) << shift;
+          shift += 5;
+        } while (b >= 0x20);
+        lng += result & 1 ? ~(result >> 1) : result >> 1;
+        coords.push([lng / factor, lat / factor]);
+      }
+      return coords;
     }
 
     main().catch((e) => {

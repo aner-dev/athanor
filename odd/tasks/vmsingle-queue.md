@@ -11,9 +11,9 @@ Objective: parar los restarts de `vmsingle` (37 en 27d, `lastReason=Unknown exit
 
 ## Tasks
 
-- T1 (S1; route: inline; status: in_progress): worktree `fix/vmsingle-queue` + este doc como commit #1 — commit: pendiente.
-- T2 (S2, S3; route: delegated writer; surfaces: `apps/`, `infrastructure/`, `docs/til/`; status: pending): implementar tuning (recursos + flags + triage de reglas + TIL) — commit: pendiente. `Risk: item 3 (reglas de alerta compartidas que todo el monitoreo consume; con verificador independiente antes del PR)`.
-- T3 (S2-S4; route: inline; status: pending): verifier + síntesis + checks + push + PR — commit: pendiente.
+- T1 (S1; route: inline; status: done): worktree `fix/vmsingle-queue` off `forgejo/main` + este doc como commit #1 — commit: `2724604b` (base-integrity PASS).
+- T2 (S2, S3; route: delegated writer + verifier; status: done): tuning worker + verifier PASS-tras-fix (3 grupos self-rule a 30s por `for<5m`; TIL corregido a 4 grupos/31 reglas) — commit: este slice. `Risk: item 3 (reglas compartidas; con verificador antes del PR)`.
+- T3 (S2-S4; route: inline; status: in_progress): verifier + síntesis + checks + push + PR — commit: pendiente.
 - T4 (S4; route: inline; status: pending): CI verde + merge con token + post-merge (72h sin restarts) — commit: pendiente.
 
 ## Log

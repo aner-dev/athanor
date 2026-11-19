@@ -431,12 +431,10 @@ spec:
       # pod starts and the consumer says what is missing (soularr's placement
       # lesson). 0440: fsGroup 568 grants the group read, no world read.
       sso-secret:
-        type: image
-        volumeSpec:
-          secret:
-            secretName: jellyfin-secrets
-            optional: true
-            defaultMode: 0440
+        type: secret
+        name: jellyfin-secrets
+        optional: true
+        defaultMode: 0440
         advancedMounts:
           jellyfin:
             seed-sso-plugin:

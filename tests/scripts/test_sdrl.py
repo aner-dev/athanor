@@ -147,7 +147,7 @@ class RegistryTests(unittest.TestCase):
 
     def test_game_byte_sources_are_explicit_disabled_placeholders(self):
         games = self.entries(kind="game")
-        own_media = {"ps1-own-media", "n64-own-cart"}
+        own_media = {"ps1-own-media", "n64-own-cart", "ps2-own-media"}
         placeholders = [e for e in games if e["id"] not in own_media]
         self.assertEqual(["psx", "ps2", "n64", "gc", "ps3"], [e["platform"] for e in placeholders])
         for entry in placeholders:
@@ -157,14 +157,23 @@ class RegistryTests(unittest.TestCase):
             self.assertTrue(entry["disabled_reason"].strip(), entry["id"])
         enabled_games = [e for e in games if e["id"] in own_media]
         self.assertEqual(
-            ["ps1-own-media", "n64-own-cart"], [e["id"] for e in enabled_games]
+            ["ps1-own-media", "ps2-own-media", "n64-own-cart"],
+            [e["id"] for e in enabled_games],
         )
         for entry in enabled_games:
             self.assertTrue(entry["enabled"], entry["id"])
             self.assertEqual("own_media", entry["source_type"], entry["id"])
             self.assertTrue(entry["grantor"].strip(), entry["id"])
-        ps1, n64 = enabled_games
+        # Unicidad por plataforma: cada plataforma habilitada tiene un solo adaptador.
+        self.assertEqual(
+            {"psx": "ps1-own-media", "ps2": "ps2-own-media", "n64": "n64-own-cart"},
+            {entry["platform"]: entry["id"] for entry in enabled_games},
+        )
+        ps1, ps2, n64 = enabled_games
         self.assertEqual("sdrl_ps1_disc", ps1["driver"])
+        self.assertEqual("sdrl_ps2_dvd", ps2["driver"])
+        self.assertEqual("PS2DvdDriver", ps2["driver_class"])
+        self.assertEqual("ps2", ps2["platform"])
         self.assertEqual("sdrl_n64_cart", n64["driver"])
         self.assertEqual("N64CartDriver", n64["driver_class"])
         self.assertEqual("n64", n64["platform"])
@@ -383,8 +392,11 @@ class CommandLineTests(SdrlTestCase):
         self.assertEqual(0, done.returncode, done.stderr)
         entries = json.loads(done.stdout)["sources"]
         enabled = [e["id"] for e in entries if e["enabled"]]
-        self.assertEqual(["openbios-mit", "ps1-own-media", "n64-own-cart"], enabled)
+        self.assertEqual(
+            ["openbios-mit", "ps1-own-media", "ps2-own-media", "n64-own-cart"], enabled
+        )
         self.assertIn("ps1-game-bytes", [e["id"] for e in entries])
+        self.assertIn("ps2-game-bytes", [e["id"] for e in entries])
         self.assertIn("n64-game-bytes", [e["id"] for e in entries])
 
     def test_cli_promote_verified_file_appends_inbox(self):

@@ -102,8 +102,22 @@
 | Field | Value |
 |---|---|
 | Workload verdict | `unverifiable` |
-| Assertions | 0 passed / 0 failed / 11 not-run (nothing executed against the cluster at PR time; W1 measured pre-merge from the workstation and re-run post-merge) |
+| Assertions | 4 passed / 0 failed / 7 not-run (2026-11-19: W1, W2, W6, W11 passed; W3, W4, W5, W7, W8, W9, W10 not-run) |
 | Unverifiable surfaces | none — every census row is answered |
 | Blocked assertions | W5-W11 need the reachability slice live (post-merge); W8-W10 need the human's clicks |
 | Envelope verdict (not this plan's) | `scripts/check-testing-contract.sh` → `INCOMPLETE` without `CONFORMANCE_CLUSTER=live` (measured 2026-11-18: P1/P2 PASS, P3-P7 SKIP, 0 FAIL) |
 | Pre-PR phase | `unverifiable` + `INCOMPLETE` = **not a pass**; the PR body says so instead of claiming green |
+
+## 7. Results log (live, post-merge of #690, 2026-11-19)
+
+| W# | Result | Observed |
+|---|---|---|
+| W1 | passed | issuer document at the internal VIP: `https://auth.athanor.local` + `/jwks.json` + `/api/oidc/authorization` + `/api/oidc/token`, all on that host. Workstation note: `auth.athanor.local` did **not** resolve from this laptop during the check while `grafana.` and `audiobookshelf.` did, so the row ran with `--resolve auth.athanor.local:443:192.168.100.241`; the resolver gap is an infrastructure observation, not this feature's |
+| W2 | passed | the **live working config** (ConfigMap `authelia-authelia`, image `4.39.24`) carries `client_id: audiobookshelf`, `public: false`, `require_pkce: true`, `pkce_challenge_method: S256`, and exactly the three redirect URIs; Authelia booted 1/1 with 0 restarts after the change and its log names `client 'audiobookshelf'`. By effect at the authorization endpoint: a request with a registered redirect + PKCE S256 is accepted (302 to the portal flow), an unknown client returns `invalid_client`, an unregistered redirect returns `invalid_request … does not match any pre-registered redirect_uris`. Note: `require_pkce` is NOT enforced at the authorization request (a request without `code_challenge`, and one with `method=plain`, both reach the portal flow), so enforcement sits later in the flow; the passing evidence above is the config plus the accepted/rejected control pair, not a PKCE rejection |
+| W6 | passed | from inside the pod: `https://auth.athanor.local/jwks.json` → `200 1`, and the discovery document → `200` with `issuer=https://auth.athanor.local`. This is the leg that used to hang: `hostAliases` → `10.43.250.10`, internal CA via `NODE_EXTRA_CA_CERTS`, one identity-scoped egress lane |
+| W11 | passed | from inside the pod: `https://1.1.1.1/` → `EHOSTUNREACH`. The new egress lane did not open the world |
+| W5 | partial | baseline with OIDC off: `GET /auth/openid` → `500` (route exists, no provider configured). The final row needs the settings applied |
+| W3, W4, W7, W9 | not-run | need `ABS_TOKEN` (host plane). Baseline shapes measured without it: `GET /api/authorize` → `401`, `GET /ping` → `200` |
+| W8, W10 | not-run | operator's browser and phone |
+
+Also verified live: `Namespace/media` carries `trust.athanor.io/root-ca: true`, the CA Secret `athanor-homelab-root-ca-bundle` exists there with key `ca.crt`, the pod mounts it read-only, the ABS Deployment carries the `hostAliases` entry and `NODE_EXTRA_CA_CERTS`, and the CNP egress stanza is the single issuer lane. Both workloads restarted (`strategy: Recreate`) and came back `1/1` with 0 restarts.

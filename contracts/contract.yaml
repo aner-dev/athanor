@@ -131,6 +131,23 @@ spec:
       consumers:
         - apps/observability/grafana/base/helm-release.yaml
 
+    # --- jellyfin --------------------------------------------------------
+    - namespace: media
+      path: k8s/media/jellyfin
+      responsibility: admin
+      target:
+        secretName: jellyfin-admin
+        keys:
+          admin_password: admin_password
+      properties:
+        - name: admin_password
+          generator: human-ceremony
+          rotationClass: external
+          rotationOwner: operator
+      consumers:
+        - apps/media/jellyfin/base/provisioning/cronjob-reconcile.yaml
+      notes: "Jellyfin admin password, set by the reconcile Job's /Startup/User call; a human types it into the login form, so it is a ceremony value, never generated. Rotation happens in Jellyfin (profile -> password) first, then `bao:converge -- --rotate-external --rotate k8s/media/jellyfin.admin_password`, and the reconcile Job never resets an existing account."
+
     # --- lidarr ----------------------------------------------------------
     - namespace: media
       path: k8s/media/lidarr

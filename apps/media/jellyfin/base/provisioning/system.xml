@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Jellyfin server configuration SEED (odd/tasks/jellyfin-provisioning.md T1, S1/S3).
+  Copied ONCE into the /config claim by the `seed-system-xml` init container
+  (`cp -n`: an existing file is never overwritten, so a running server's own
+  rewrites always win). Element names are Jellyfin's own system.xml keys — the
+  file is deserialized into ServerConfiguration, not parsed by us.
+
+  DELIBERATELY MINIMAL: elements absent here keep Jellyfin's own compiled-in
+  defaults, so this file cannot drift from a future upstream default set the
+  way a copied full document would. Only the three knobs a wizard would ask
+  for plus the wizard flag are pinned.
+
+  IsStartupWizardCompleted stays FALSE on purpose: Jellyfin only accepts
+  /Startup/User and /Startup/Complete while the wizard is incomplete, and the
+  admin password must exist BEFORE those calls (L3 trap: password first). The
+  reconcile Job (provisioning/reconcile-jellyfin.py) completes the wizard, so
+  the flag flipping to true is the Job's observed side effect, never a seed
+  claim.
+-->
+<ServerConfiguration xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+  <IsStartupWizardCompleted>false</IsStartupWizardCompleted>
+  <ServerName>Athanor</ServerName>
+  <UICulture>es-AR</UICulture>
+  <MetadataCountryCode>AR</MetadataCountryCode>
+  <PreferredMetadataLanguage>en</PreferredMetadataLanguage>
+</ServerConfiguration>

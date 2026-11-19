@@ -36,15 +36,63 @@ spec:
         type: deployment
         replicas: 1
         # Recreate, never RollingUpdate. The pod holds a RWO Longhorn claim
-        # (/config, single-writer sqlite library.db) plus the shared RWO
+        # (/config, single-writer sqlite jellyfin.db) plus the shared RWO
         # `qbittorrent-data` claim; a surge pod cannot attach either while the
-        # old pod holds it, and two Jellyfin processes against one library.db
+        # old pod holds it, and two Jellyfin processes against one jellyfin.db
         # is corruption (mold: komga/base, navidrome/base, radarr/base).
         strategy: Recreate
         # ADR-085 mechanism A: same closed set as B, explicit on the primary
         # controller so selectors agree (mold: komga/base, radarr/base).
         extraSelectorLabels:
           app.kubernetes.io/name: jellyfin
+
+        initContainers:
+          # T1 (odd/tasks/jellyfin-provisioning.md, S1/S3): the server
+          # configuration SEED. The wizard's first questions (server name, UI
+          # culture, metadata country/language) are answerable from git
+          # instead of from the first browser visit.
+          #
+          # The seed is a FILE COPY, never a bind mount over the target path:
+          # /config/config/system.xml is the server's own document and it
+          # rewrites it on every configuration save, so a read-only mount there
+          # would break the first save and a writable one would fight the
+          # server. `cp -n` copies ONLY into an absent file — a running
+          # server's rewrites therefore always win, and a restart never
+          # resurrects a seed the operator has since changed (L3 trap: "cp -n
+          # nunca bind RO").
+          seed-system-xml:
+            image:
+              # Same pinned python:3.13-alpine digest the qbittorrent
+              # init-data-dirs runs (no new pin, ADR-015); only its busybox
+              # `cp`/`mkdir` are used.
+              repository: docker.io/library/python
+              tag: 3.13-alpine
+              digest: sha256:bf12ecc0bea3f171d55145dd02c78b5eeb09f30ee2ac9cc2b4c9e4e8f5e30741
+            command:
+              - sh
+              - -ec
+            args:
+              - |
+                # /config/config does not exist on a fresh claim, and the
+                # destination directory is the server's own contract
+                # (JELLYFIN_CONFIG_DIR=/config/config, see env below).
+                mkdir -p /config/config
+                cp -n /seed/system.xml /config/config/system.xml
+                echo "seed: /config/config/system.xml present (existing file never overwritten)"
+            securityContext:
+              # 568 owns the /config claim through fsGroup (pod-level below);
+              # the seed writes nowhere outside it, so no root and no
+              # capabilities are needed for a file copy.
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              runAsNonRoot: true
+            resources:
+              requests:
+                cpu: 10m
+                memory: 32Mi
+              limits:
+                cpu: 100m
+                memory: 64Mi
 
         containers:
           jellyfin:
@@ -102,9 +150,11 @@ spec:
               #     from the pod securityContext (568:568 + fsGroup).
               #   * Jellyfin library definitions: libraries, their paths and
               #     their metadata savers are UI/API state stored in
-              #     library.db — there is no environment knob for them. The
-              #     manifest provides the MOUNTS; the operator registers the
-              #     three libraries (README "Operator steps").
+              #     jellyfin.db — there is no environment knob for them. The
+              #     manifest provides the MOUNTS; the three libraries, the admin
+              #     user, the API key and the server config are reconciled
+              #     through the API by the suspended `jellyfin-reconcile` Job
+              #     (base/provisioning/, README "Operator steps").
             # Jellyfin's own health endpoint: the image declares
             # HEALTHCHECK_URL=http://localhost:8096/health (read from
             # `crane config`), /health is anonymous and answers 200 as soon as
@@ -119,7 +169,7 @@ spec:
                   httpGet:
                     path: /health
                     port: 8096
-                  # First start creates the config tree, migrates library.db
+                  # First start creates the config tree, migrates jellyfin.db
                   # and loads the plugin catalogue; keep the first check late.
                   initialDelaySeconds: 60
                   periodSeconds: 30
@@ -181,7 +231,8 @@ spec:
             protocol: TCP
 
     persistence:
-      # /config is Jellyfin's ENTIRE state: config/*.xml, data/library.db
+      # /config is Jellyfin's ENTIRE state: config/*.xml (system.xml, seeded
+      # from the ConfigMap below), data/jellyfin.db
       # (libraries, items, watch state, users and their API keys),
       # metadata/ (fetched people/artwork cache) and log/. Losing it loses
       # resume points, played state and the library graph — none of that is
@@ -205,6 +256,21 @@ spec:
           recurring-job-group.longhorn.io/jellyfin: enabled
         globalMounts:
           - path: /config
+      # T1: the seed payload, mounted into the `seed-system-xml` init container
+      # ONLY (advancedMounts, forgejo-runner mold) — the running server has no
+      # use for /seed, and handing it a second copy of its own configuration
+      # would invite exactly the two-writers bug this slice removes. The
+      # ConfigMap is built by the configMapGenerator in base/kustomization.yaml
+      # (real file: provisioning/system.xml) and referenced by NAME, which is
+      # why that generator sets disableNameSuffixHash.
+      system-seed:
+        type: configMap
+        name: jellyfin-system-seed
+        advancedMounts:
+          jellyfin:
+            seed-system-xml:
+              - path: /seed
+                readOnly: true
       # /cache is 100% regenerable: transcodes, trickplay tiles and the image
       # cache. It is the ONLY volume a transcode storm can grow, so it is an
       # emptyDir with a hard sizeLimit instead of a Longhorn claim — no

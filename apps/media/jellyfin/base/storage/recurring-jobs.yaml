@@ -16,7 +16,7 @@
 # (resolve `<volume>` live from the claim — never hardcode across rebuilds).
 # Fleet census + repair: odd/tasks/longhorn-recurring-job-membership.md.
 #
-# WHAT THIS PROTECTS: library.db (libraries, items, users, API keys, resume
+# WHAT THIS PROTECTS: jellyfin.db (libraries, items, users, API keys, resume
 # points, played state), config/*.xml, and the metadata/ cache. The video files
 # are producer-owned and re-acquirable (ADR-047); this job exists for the watch
 # state — which is the input of the Cine Harness vault stub (P4) and is not

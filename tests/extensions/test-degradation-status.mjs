@@ -61,7 +61,7 @@ function withEnv(t, values) {
 }
 
 /** Stub `pi` + `ctx`: capture handlers, footer writes and notifications. */
-function harness() {
+function harness(overrides = {}) {
   const handlers = new Map();
   const statuses = [];
   const notifies = [];
@@ -71,6 +71,8 @@ function harness() {
     },
   };
   const ctx = {
+    cwd: overrides.cwd,
+    env: overrides.env,
     ui: {
       setStatus: (key, value) => statuses.push([key, value]),
       notify: (text, level) => notifies.push([text, level]),
@@ -345,6 +347,87 @@ test("an unrelated bash call leaves the usage footer untouched", async (t) => {
 // ---------------------------------------------------------------------------
 // Slice A: provider-choice log (routing measurement)
 // ---------------------------------------------------------------------------
+
+test("slice B: default is OFF — web_search is never blocked", async (t) => {
+  const { dir } = sandbox(t);
+  fakeFetchScript(t, dir, "exit 0");
+  withEnv(t, { XDG_STATE_HOME: dir, DEGRADATION_STATUS_POLL_MS: POLL_MS });
+  delete process.env.FETCH_LOCAL_ENFORCE;
+
+  const h = harness({ cwd: dir, probe: async () => true });
+  mod.default(h.pi, { probe: async () => true });
+  const decision = await h.emit("tool_call", { toolName: "web_search" });
+
+  assert.equal(decision, undefined, "enforcement must be opt-in");
+});
+
+test("slice B: enforce on + local up blocks web_search and names fetch_local", async (t) => {
+  const { dir } = sandbox(t);
+  fakeFetchScript(t, dir, "exit 0");
+  withEnv(t, {
+    XDG_STATE_HOME: dir,
+    DEGRADATION_STATUS_POLL_MS: POLL_MS,
+    FETCH_LOCAL_ENFORCE: "1",
+  });
+
+  const h = harness({ cwd: dir });
+  mod.default(h.pi, { probe: async () => true });
+  const decision = await h.emit("tool_call", { toolName: "web_search" });
+
+  assert.equal(decision?.block, true);
+  assert.match(decision.reason, /fetch_local/);
+});
+
+test("slice B: enforce on + local down lets web_search through", async (t) => {
+  const { dir } = sandbox(t);
+  fakeFetchScript(t, dir, "exit 0");
+  withEnv(t, {
+    XDG_STATE_HOME: dir,
+    DEGRADATION_STATUS_POLL_MS: POLL_MS,
+    FETCH_LOCAL_ENFORCE: "1",
+  });
+
+  const h = harness({ cwd: dir });
+  mod.default(h.pi, { probe: async () => false });
+  const decision = await h.emit("tool_call", { toolName: "web_search" });
+
+  assert.equal(decision, undefined, "a down stack must not remove the paid fallback");
+});
+
+test("slice B: no checkout in cwd lets web_search through", async (t) => {
+  const { dir } = sandbox(t); // no scripts/fetch.sh here
+  withEnv(t, {
+    XDG_STATE_HOME: dir,
+    DEGRADATION_STATUS_POLL_MS: POLL_MS,
+    FETCH_LOCAL_ENFORCE: "1",
+  });
+
+  const h = harness({ cwd: dir });
+  mod.default(h.pi, { probe: async () => true });
+  const decision = await h.emit("tool_call", { toolName: "web_search" });
+
+  assert.equal(decision, undefined);
+});
+
+test("slice B: a probe that throws fails open", async (t) => {
+  const { dir } = sandbox(t);
+  fakeFetchScript(t, dir, "exit 0");
+  withEnv(t, {
+    XDG_STATE_HOME: dir,
+    DEGRADATION_STATUS_POLL_MS: POLL_MS,
+    FETCH_LOCAL_ENFORCE: "1",
+  });
+
+  const h = harness({ cwd: dir });
+  mod.default(h.pi, {
+    probe: async () => {
+      throw new Error("boom");
+    },
+  });
+  const decision = await h.emit("tool_call", { toolName: "web_search" });
+
+  assert.equal(decision, undefined, "an internal error must never block a search");
+});
 
 test("a web_search call is recorded in the provider-choice log", async (t) => {
   const { dir } = sandbox(t);

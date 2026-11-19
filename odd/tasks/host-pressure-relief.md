@@ -16,8 +16,8 @@ Objective: bajar CPU/RAM del 80% con las tres palancas mapeadas (cilium H1, cach
 - T2 (S3a, S4; route: delegated writer; surfaces: `infrastructure/controllers/core/networking/cilium/`, `apps/observability/`, `docs/til/`; status: done): slice cilium (knobs + alerta CPU + TIL) — verifier independiente PASS 4/4 (advisory: probar `process_cpu_seconds_total` live post-merge) — commit: este slice. `Risk: item 3 (CNP/datapath compartido; verificado, cambio acotado a values+alerta)`.
 - T3 (S3b; route: delegated writer; surfaces: `.forgejo/`, `docs/til/`; status: done): slice cache — veredicto honesto: nada cableado (setup 2-4s no-cacheable, transporte no probable, volumen compartido inseguro) + comentario + TIL — commit: este slice.
 - T4 (S3c, S4; route: delegated explore read-only; status: done): diagnóstico longhorn — iSCSI data path, sin knob que tocar; TIL escrito por el padre — commit: este slice. Sin riesgo (solo lectura).
-- T5 (S3-S5; route: inline; status: in_progress): sintetizar slices, checks, slicing-decision (2 slices: perf(cilium) + docs(cache+longhorn+tracker); total ~150 líneas, single-pr), push + PR — commit: pendiente.
-- T6 (S5; route: inline; status: pending): CI verde + merge con token S2 + post-merge testing vs baseline — commit: pendiente.
+- T5 (S3-S5; route: inline; status: done): 2 slices (`8c0ad507` perf(cilium) + `4e20df79` docs(cache+longhorn+tracker); ~250 líneas, single-pr), base-integrity PASS (3 ahead, 11 behind, sin overlap), push + PR #681.
+- T6 (S5; route: inline; status: in_progress): CI de #681 verde + merge con token S2 + post-merge testing vs baseline — commit: pendiente.
 
 ## Log
 

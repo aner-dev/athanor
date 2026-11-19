@@ -1,7 +1,7 @@
 # Adapter PS2 — DVD propios, ISO 2048 y verificación antes de CHD
 
 Status: Active (`feat/sdrl-ps2-dvd-adapter`, base `forgejo/main@1febf46c`, post-PR #682). Spec: `odd/tasks/sdrl-ps2-dvd-adapter.md` S2, S4, S5, S7.
-Contrato del driver: `docs/conventions/acquisition-sdrl.md`. Topología de bytes: `docs/guides/sdrl-ingest-pipeline.md`. Plan de adapters por plataforma: `docs/research/sdrl-bytes-source-adapters.md`. Motor previo (compuerta + manifiesto + conversión): `docs/guides/rom-acquisition.md`.
+Contrato del driver: `docs/conventions/acquisition-sdrl.md`. Topología de bytes: `docs/guides/sdrl-ingest-pipeline.md`. Plan de adapters por plataforma: `docs/research/sdrl-bytes-source-adapters.md`. Motor previo (procedencia + manifiesto + conversión): `docs/guides/rom-acquisition.md`.
 Este documento describe **cómo se opera** el tercer adapter de bytes de juego. No provee ni transporta obras ni firmware: los bytes son DVDs del operador, y el adapter no descarga nada.
 
 ## 1. Qué es, en una línea
@@ -92,11 +92,11 @@ El DAT que se aporta tiene una sola forma: `datafile` → `game` → `rom`, con 
 
 **`VERIFIED` exige el set completo.** Con varios discos, el veredicto es `VERIFIED` sólo si hay DAT, hay al menos un disco verificado y **ninguno** quedó sin verificar; el `Artifact` publica las dos listas (`verified_discs`, `unverified_discs`) para que el motivo sea legible sin adivinar.
 
-**Un hash no es autorización.** Que el volcado matchee el DAT prueba que los bytes son los del disco, no que tengas derecho a tenerlos: eso lo dice la compuerta, y por eso el grantor se nombra (`docs/guides/rom-acquisition.md` §4).
+**Un hash prueba identidad, no procedencia.** Que el volcado matchee el DAT prueba que los bytes son los del disco; de dónde salieron y bajo qué concesión se registra aparte, en los campos opcionales `source_type` y `grantor` del manifiesto (`docs/guides/rom-acquisition.md` §4).
 
 ## 5. La secuencia completa
 
-Tres pasos del engine, una conversión, y el cierre. El orden no es estilo: la compuerta corre antes de escribir bytes y la verificación corre antes de `createdvd`.
+Tres pasos del engine, una conversión, y el cierre. El orden no es estilo: el registry decide antes de escribir bytes y la verificación corre antes de `createdvd`.
 
 ```bash
 # el operador aporta las dos entradas
@@ -110,7 +110,7 @@ scripts/sdrl.py sources
 # 1. resolve: qué ve el driver, sin mover un solo byte
 scripts/sdrl.py resolve --source ps2-own-media
 
-# 2. acquire: compuerta -> staging -> DAT -> alta como incoming/ (manifiesto de rom-acquire.py)
+# 2. acquire: procedencia -> staging -> DAT -> alta como incoming/ (manifiesto de rom-acquire.py)
 scripts/sdrl.py acquire --source ps2-own-media
 ```
 
@@ -152,7 +152,7 @@ Códigos de salida del engine (`scripts/sdrl.py`), que son el dialecto de `rom-a
 | 2 | uso inválido / fuente desconocida | `--source` mal escrito |
 | 3 | archivo o adaptador ausente | `SDRL_PS2_SOURCE_DIRS` sin definir o sin ISOs; **`.bin`/`.cue`/`.img`/`.mdf`, o un `.iso` cuyo tamaño no es múltiplo de 2048** (§3) |
 | 4 | (`ps1-ingest.sh`) extensión no soportada | se le pasó un `.m3u` o cualquier cosa que no sea `.cue`/`.bin`/`.gdi`/`.iso` |
-| 7 | la compuerta rechazó el origen, o la fuente está deshabilitada | `own_media` sin `--grantor`, o placeholder OFF |
+| 7 | la fuente está deshabilitada por config (`enabled: false` en el registry) | placeholder OFF; la falta de `--grantor` no corta acá |
 | 8 | manifiesto inconsistente | `rom-acquire add` no registró el archivo, o el hash cambió tras promover |
 | 9 | verificación no `VERIFIED` / artefacto no promovible | DAT ausente o mismatch de tamaño/CRC32; `--verification UNVERIFIED` |
 
@@ -209,7 +209,7 @@ scripts/sdrl.py promote --file "<el path que imprimió acquire>" \
 
 ## 9. Frontera: hardware pendiente, y la BIOS fuera del corpus (S7)
 
-La clase de origen es **`own_media`** y el grantor es el del registry, **`DVD PS2 propio del operador`**; es el mismo string que declara el driver y el que queda en el manifiesto. Nada de esta cadena requiere una fuente comercial habilitada, y ninguna lo está: `ps2-game-bytes` sigue `enabled: false` en `config/arr-stack/sdrl/sources.json` y sólo `ps2-own-media` está ON.
+La clase de origen es **`own_media`** y el grantor es el del registry, **`DVD PS2 propio del operador`**; es el mismo string que declara el driver y el que queda en el manifiesto. Los dos campos son procedencia registrada, no un requisito de admisión: lo que admite una fuente es su `enabled: true` en el registry. Nada de esta cadena requiere una fuente comercial habilitada, y ninguna lo está: `ps2-game-bytes` sigue `enabled: false` en `config/arr-stack/sdrl/sources.json` y sólo `ps2-own-media` está ON.
 
 **No hay descarga de ROM ni de BIOS, en ninguna forma.** Lo que falta es hardware, no código:
 
@@ -217,7 +217,7 @@ La clase de origen es **`own_media`** y el grantor es el del registry, **`DVD PS
 2. **DiscImageCreator o MPF** para producir el ISO (la guía de volcado óptico de Redump es la referencia, `docs/research/sdrl-bytes-source-adapters.md` §Fuentes);
 3. **los discos propios** — el grantor de la corrida es el disco que el operador tiene en la mano.
 
-El host no tiene unidad óptica (`docs/guides/hardware-inventory.md` §Node). Hasta entonces el adapter se ejercita con fixtures sintéticos: ISOs generados en `tests/scripts/`, sin contenido con copyright y sin red. El pipeline completo (compuerta → DAT → conversión → promoción → inbox) corre igual; lo único que no existe es el disco.
+El host no tiene unidad óptica (`docs/guides/hardware-inventory.md` §Node). Hasta entonces el adapter se ejercita con fixtures sintéticos: ISOs generados en `tests/scripts/`, sin contenido con copyright y sin red. El pipeline completo (registry → DAT → conversión → promoción → inbox) corre igual; lo único que no existe es el disco.
 
 **La BIOS de PS2 no se produce acá y no entra al corpus.** Es firmware derivado de consola y se vuelca de la consola propia; su lugar es el config de PCSX2 (`~/.config/PCSX2/bios/`), no `verified/` ni el inbox (`docs/guides/sdrl-ingest-pipeline.md` §6). El engine hace esa frontera ejecutable: `sdrl.py firmware` rechaza cualquier destino dentro de la raíz del corpus, así que ni siquiera existe un camino por el que una BIOS termine promovida como si fuera un juego. Este adapter no la lee, no la verifica y no la nombra como artefacto: el mensaje de "no hay ningún `.iso`" lo dice explícitamente — no descarga nada ni genera BIOS.
 
@@ -248,7 +248,7 @@ El host no tiene unidad óptica (`docs/guides/hardware-inventory.md` §Node). Ha
 
 - `docs/conventions/acquisition-sdrl.md` — contrato `resolve`/`fetch` y las siete sub-funciones que el adapter no re-implementa.
 - `docs/guides/sdrl-ingest-pipeline.md` — topología `incoming/` → `verified/` → `media/games`, writer único, handoff a Enrichment, perfiles de firmware (PS2: BIOS de consola, fuera del corpus).
-- `docs/guides/rom-acquisition.md` — compuerta `source_type` + `grantor`, `manifest.jsonl`, códigos de salida.
+- `docs/guides/rom-acquisition.md` — procedencia `source_type` + `grantor` (opcional), `manifest.jsonl`, códigos de salida.
 - `docs/research/sdrl-bytes-source-adapters.md` — el plan de adapters por plataforma y el modo de fallo de PS2 (re-sectorizar 2352→2048 cambia el CRC32 en silencio).
 - `docs/research/emulator-bios-and-media-prep.md` §3-§4 — `createdvd` vs `createcd`, `chdman verify`, `.m3u` multi-disco.
 - `docs/guides/hardware-inventory.md` §Node — el host no tiene unidad óptica.

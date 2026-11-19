@@ -1,7 +1,7 @@
 # Pipeline de ingest SDRL — de la cuarentena al emulador
 
 Status: Active (`feat/sdrl-openbios-ingest`, base `forgejo/main@1d1e3195f`). Spec: `odd/tasks/sdrl-openbios-ingest.md` S4-S7.
-Contrato del engine: `docs/conventions/acquisition-sdrl.md`. Motor anterior (compuerta + manifiesto + conversión): `docs/guides/rom-acquisition.md`.
+Contrato del engine: `docs/conventions/acquisition-sdrl.md`. Motor anterior (procedencia + manifiesto + conversión): `docs/guides/rom-acquisition.md`.
 Este documento decide **dónde viven los bytes y quién los escribe**, hasta la puerta de la bytes source — y no la cruza. No provee ni transporta firmware propietario: nombra archivos, no los produce.
 
 ## 1. El corte, en una línea
@@ -32,7 +32,7 @@ Cuatro zonas y una cola. La dirección es única; ninguna zona escribe hacia atr
 
 | Zona | Quién escribe | Condición de entrada | Condición de salida | Qué es imposible acá |
 |---|---|---|---|---|
-| `incoming/` | `rom-acquire.py add`, invocado por el engine | compuerta (`admit`) ya aprobada | `verification=VERIFIED` | promoción sin verificar; entrada sin `grantor` |
+| `incoming/` | `rom-acquire.py add`, invocado por el engine | fuente `enabled` en el registry (config) | `verification=VERIFIED` | promoción sin verificar; escritura fuera de `rom-acquire.py add` |
 | `verified/<platform>/` | engine (`promote`) | `sha256` medido == esperado (o DAT/`chdman verify` cuando aplica) | publicación a `media/games` por el writer único | archivo con hash divergente; nombre de archivo como prueba |
 | `media/games/<platform>/` | **gestor DAT (writer único)** | corpus verificado | lectura por RomM | escritura por RomM, por un driver o por el engine |
 | `enrichment/inbox.jsonl` | engine (`promote`) | `verification` OK **y** `manifest.jsonl` escrito | consumo por la etapa de enriquecimiento | línea para un artefacto no verificado |
@@ -40,7 +40,7 @@ Cuatro zonas y una cola. La dirección es única; ninguna zona escribe hacia atr
 Reglas de la topología, todas con consecuencia medible:
 
 - **La promoción es atómica en el destino.** `incoming/` y `verified/` viven bajo la misma raíz (`~/roms`). El engine copia a un `.sdrl-tmp` y hace `os.replace`: el nombre definitivo aparece recién cuando el archivo ya está completo; la relectura de `sha256` ocurre antes de escribir el inbox.
-- **Un rechazo no deja basura.** Si `admit` rechaza, no se llamó a `fetch`: `incoming/` queda vacío. Si `verify` falla, el archivo se queda en `incoming/` con su motivo y el contador del manifiesto no se mueve.
+- **Una fuente deshabilitada no deja basura.** Si la entrada del registry está `enabled: false`, no se llamó a `fetch`: `incoming/` queda vacío (exit 7). Si `verify` falla, el archivo se queda en `incoming/` con su motivo y el contador del manifiesto no se mueve. La procedencia declarada (`source_type`, `grantor`) se registra, no se exige: una entrada sin ella escribe la clase por defecto (`manual`) y grantor vacío, y sigue el camino normal.
 - **El nombre del archivo no es identidad.** `verified/` y el inbox se indexan por `sha256`; el nombre se conserva porque el reader lo usa como clave de catálogo, no como prueba.
 - **`verified/` es del host, `media/games` es del cluster.** El cruce de esa frontera no lo hace el engine: lo hace el writer único (§3). El engine deja el corpus verificable; publicarlo es un acto del gestor DAT.
 - **La ruta `<platform>` es el slug del reader** (`psx`, `ps2`, `n64`, `gc`, `ps3`, `ps4`), no el nombre humano — el path es una clave (`docs/guides/arr-stack-topology.md` §Pata videojuegos).
@@ -90,8 +90,8 @@ Una línea JSON por artefacto verificado, con exactamente estos campos:
 | `sha256` | hash medido del artefacto | `verify` (§2) |
 | `platform` | slug del reader | `Artifact` |
 | `title` | nombre humano | `Artifact` |
-| `source_type` | clase de origen admitida | `Artifact`, verbatim |
-| `grantor` | quién otorgó el derecho | `Artifact`, verbatim |
+| `source_type` | clase de origen declarada (defecto `manual` si no se declaró) | `Artifact`, verbatim |
+| `grantor` | quién otorgó el derecho, si el operador lo declaró (vacío si no) | `Artifact`, verbatim |
 | `verification` | método(s) con los que se verificó | `verify` |
 | `path` | ruta absoluta del artefacto | `promote` |
 
@@ -136,6 +136,12 @@ DuckStation detecta OpenBIOS por la firma `OpenBIOS` en el offset `0x78` (`src/c
 
 Para PS2 la verificación es **por efecto** y no por hash: PCSX2 no publica tabla de hashes, escanea archivos de 4-8 MiB y loguea `BIOS Found: <zona> vX.YY <serial>`. Una lista de hashes de terceros no es fuente canónica (`docs/research/emulator-bios-and-media-prep.md` §2).
 
+### 6.1 La ruta as-code del perfil (Slice B)
+
+La tabla de arriba dice **qué archivo lee cada emulador**; el archivo que decide **qué claves usa** vive en el repo y se aplica por script, con la convención de `docs/conventions/runtime-settings-as-code.md`: perfil declarativo, applier idempotente con `--check`, backup one-time y verificación por readback. DuckStation es el primer perfil que la recorre completa (`config/arr-stack/emu/duckstation.toml` + `scripts/emu-apply.py`), y la cadena entera se prueba por efecto en orden —firmware presente, config aplicada, arranque sin `No BIOS image found`— con `scripts/emu-smoke.sh` (S5). Cómo se opera, qué prueba cada paso y cómo el molde se repite para PCSX2/Dolphin/gopher64/RPCS3: **`docs/guides/emu-config-as-code.md`** (S6).
+
+Ese smoke no reemplaza nada de este documento: el firmware sigue entrando por `sdrl.py firmware --source openbios-mit` (fuera del corpus) y la procedencia sigue al lado del archivo. Lo único que agrega es el veredicto de los tres eslabones en una sola corrida, con hueco nombrado cuando alguno no pasa.
+
 ## 7. Qué desbloquea qué (paralelismo)
 
 | Trabajo | ¿Depende del contrato SDRL? | ¿Depende de la bytes source? | Puede correr ahora |
@@ -145,7 +151,7 @@ Para PS2 la verificación es **por efecto** y no por hash: PCSX2 no publica tabl
 | Perfiles de emulador y firmware libre | no | **no** | sí |
 | Research y planeamiento de bytes source (T4) | **no** — el contrato ya está escrito | es *sobre* ella | sí, en paralelo |
 | Código de un adaptador real de bytes de juego | **sí** — necesita `resolve`/`fetch` y `Candidate`/`Artifact` | sí | recién con el contrato cerrado |
-| Admitir un grantor nuevo | sí (usa la compuerta existente) | sí | después de ambas |
+| Admitir un grantor nuevo | no (se registra en el manifiesto; la admisión es `enabled`) | no | sí |
 
 La frase que resume la decisión y conviene citar entera: **los adaptadores concretos de bytes de juego son una dependencia del contrato, no de la infraestructura.** Por eso el planeamiento de fuentes arranca ya, y la infraestructura no espera a la respuesta.
 
@@ -154,7 +160,8 @@ La frase que resume la decisión y conviene citar entera: **los adaptadores conc
 | Chequeo | Comando | Resultado que prueba |
 |---|---|---|
 | Zona de cuarentena vacía antes de un ciclo | `ls -A ~/roms/incoming` | nada: el driver es el único que escribe ahí |
-| Rechazo no produce bytes | ciclo con `source_type` desconocido | exit ≠ 0 y `incoming/` sigue vacío |
+| Fuente deshabilitada no produce bytes | ciclo con una fuente `enabled: false` | exit 7 y `incoming/` sigue vacío |
+| Procedencia opcional, registrada igual | ciclo con un adaptador que no declara `grantor` | línea de manifiesto con `grantor` vacío y el artefacto sigue hasta `verify` |
 | Promoción atómica y sin alteración | `sha256sum <origen> ~/roms/verified/<platform>/<f>` | hash idéntico y nombre definitivo aparece recién tras `os.replace` |
 | Seed no huérfano (slice de bytes-source) | `stat -c '%d %i' <seed> ~/roms/verified/<platform>/<f>` y el seed sigue presente | el original sigue ahí y comparte inodo con la entrada verificada |
 | Nadie reescribió el artefacto | `sha256sum` antes/después | idéntico |
@@ -179,7 +186,7 @@ El primer adapter de bytes de juego existe: `sdrl_ps1_disc` (`PS1DiscDriver`), f
 |---|---|---|
 | `resolve` | driver, leyendo `SDRL_PS1_SOURCE_DIRS` | un candidato por juego; multi-disco = un directorio por disco |
 | `fetch` | driver, con staging del engine | bytes en el staging y alta como `incoming/` por `rom-acquire.py add` |
-| `admit` | engine, compuerta existente | `own_media` + grantor; sin grantor, exit 7 y cero bytes escritos |
+| `admit` | engine: procedencia registrada + admisión por config | `own_media` y su procedencia quedan escritos; sin `grantor` se registra vacío, y sólo una fuente `enabled: false` corta acá (exit 7) |
 | `verify` | driver (DAT) y `scripts/ps1-ingest.sh` | tamaño + CRC32 contra `SDRL_PS1_DAT`; `chdman verify` después de convertir |
 | `promote` | engine | `verified/psx/` sólo con `VERIFIED`; `UNVERIFIED` rechazado (exit 9) |
 | `record` · `enrichment` | engine | `manifest.jsonl` e `inbox.jsonl`, con el mismo shape de §5 |
@@ -200,7 +207,7 @@ El segundo adapter de bytes de juego es `sdrl_n64_cart` (`N64CartDriver`), fuent
 |---|---|---|
 | `resolve` | driver, leyendo `SDRL_N64_SOURCE_DIRS` | un candidato por corrida; el set de cartuchos, cada uno con su byte-order detectado, en el orden declarado |
 | `fetch` | driver, con staging del engine | normalización a `.z64` **en staging** y alta como `incoming/` por `rom-acquire.py add`; byte-order desconocido = exit 3 sin escribir |
-| `admit` | engine, compuerta existente | `own_media` + grantor; sin grantor, exit 7 y cero bytes escritos |
+| `admit` | engine: procedencia registrada + admisión por config | `own_media` y su procedencia quedan escritos; sin `grantor` se registra vacío, y sólo una fuente `enabled: false` corta acá (exit 7) |
 | `verify` | driver (DAT) | tamaño + CRC32 contra `SDRL_N64_DAT`, medidos **sobre el `.z64` normalizado** |
 | `promote` | engine | `verified/n64/` sólo con `VERIFIED`; `UNVERIFIED` rechazado (exit 9) |
 | `record` · `enrichment` | engine | `manifest.jsonl` e `inbox.jsonl`, con el mismo shape de §5 |
@@ -221,7 +228,7 @@ El tercer adapter de bytes de juego es `sdrl_ps2_dvd` (`PS2DvdDriver`), fuente `
 |---|---|---|
 | `resolve` | driver, leyendo `SDRL_PS2_SOURCE_DIRS` | discos en el orden declarado; una entrada que no sea `.iso` 2048 se rechaza acá (exit 3), sin escribir bytes |
 | `fetch` | driver, con staging del engine | `.iso` al staging, `.m3u` del set si hay más de un disco, y alta como `incoming/` por `rom-acquire.py add` |
-| `admit` | engine, compuerta existente | `own_media` + grantor; sin grantor, exit 7 y cero bytes escritos |
+| `admit` | engine: procedencia registrada + admisión por config | `own_media` y su procedencia quedan escritos; sin `grantor` se registra vacío, y sólo una fuente `enabled: false` corta acá (exit 7) |
 | `verify` | driver (DAT) | tamaño + CRC32 contra `SDRL_PS2_DAT`, medidos **sobre el `.iso`**, antes de cualquier conversión |
 | `promote` | engine | `verified/ps2/` sólo con `VERIFIED`; `UNVERIFIED` rechazado (exit 9) |
 | `record` · `enrichment` | engine | `manifest.jsonl` e `inbox.jsonl`, con el mismo shape de §5 |
@@ -242,7 +249,7 @@ El cuarto adapter de bytes de juego es `sdrl_gc_disc` (`GameCubeDiscDriver`), fu
 |---|---|---|
 | `resolve` | driver, leyendo `SDRL_GC_SOURCE_DIRS` | un candidato por corrida con los directorios y el DAT en el payload; el barrido y el orden de discos ocurren en `fetch`, donde un contenedor derivado (`.rvz`/`.gcz`/`.wia`/`.ciso`) se rechaza (exit 3) y la ausencia de cualquier `.iso` también falla con exit 3 |
 | `fetch` | driver, con staging del engine | `.iso` al staging con su `.bca` opcional como *sidecar*, `.m3u` del set si hay más de un disco, y alta como `incoming/` por `rom-acquire.py add` |
-| `admit` | engine, compuerta existente | `own_media` + grantor; sin grantor, exit 7 y cero bytes escritos |
+| `admit` | engine: procedencia registrada + admisión por config | `own_media` y su procedencia quedan escritos; sin `grantor` se registra vacío, y sólo una fuente `enabled: false` corta acá (exit 7) |
 | `verify` | driver (DAT) | tamaño + CRC32 contra `SDRL_GC_DAT`, medidos **sobre el `.iso` de CleanRip**, antes de cualquier conversión |
 | `promote` | engine | `verified/gc/` sólo con `VERIFIED`; `UNVERIFIED` rechazado (exit 9) |
 | `record` · `enrichment` | engine | `manifest.jsonl` e `inbox.jsonl`, con el mismo shape de §5 |
@@ -263,7 +270,7 @@ El quinto adapter de bytes de juego es `sdrl_ps3_disc` (`PS3DiscDriver`), fuente
 |---|---|---|
 | `resolve` | driver, leyendo `SDRL_PS3_SOURCE_DIRS` | discos en el orden declarado y los identificadores de clave declarados; cero bytes movidos |
 | `fetch` | driver, con staging del engine | `.iso` al staging, `.m3u` del set si hay más de un disco, y alta como `incoming/` por `rom-acquire.py add`; una entrada sin `CD001` en `0x8000` se rechaza (exit 3) |
-| `admit` | engine, compuerta existente | `own_media` + grantor; sin grantor, exit 7 y cero bytes escritos |
+| `admit` | engine: procedencia registrada + admisión por config | `own_media` y su procedencia quedan escritos; sin `grantor` se registra vacío, y sólo una fuente `enabled: false` corta acá (exit 7) |
 | `verify` | driver (DAT) | tamaño + CRC32 contra `SDRL_PS3_DAT`, medidos sobre el ISO ya descifrado |
 | `promote` | engine | `verified/ps3/` sólo con `VERIFIED`; `UNVERIFIED` rechazado (exit 9) |
 | `record` · `enrichment` | engine | `manifest.jsonl` e `inbox.jsonl`, con el mismo shape de §5 |
@@ -283,7 +290,7 @@ Guía operativa (variables de entorno, regla `CD001`/`0x8000`, frontera de clave
 ## 15. Referencias
 
 - `docs/conventions/acquisition-sdrl.md` — contrato del engine: siete sub-funciones, `Candidate`/`Artifact`, Gamarr como referencia.
-- `docs/guides/rom-acquisition.md` — compuerta, manifiesto, conversión; códigos de salida.
+- `docs/guides/rom-acquisition.md` — procedencia registrada, manifiesto, conversión; códigos de salida.
 - `docs/guides/sdrl-ps1-adapter.md` · `docs/guides/sdrl-n64-adapter.md` · `docs/guides/sdrl-ps2-adapter.md` · `docs/guides/sdrl-gc-adapter.md` · `docs/guides/sdrl-ps3-adapter.md` — los cinco adapters de bytes de juego conectados (`own_media`, verificación DAT) y sus reglas de orden, byte-order, clase de imagen (`.iso` 2048 sí, `.bin`/2352 no), orden de operaciones (DAT sobre el ISO de CleanRip antes de RVZ) y clase de volcado (PS3: sólo ISO ya descifrado, con la clave declarada por nombre).
 - `docs/research/emulator-requirements-audit.md` §2-§3 — qué archivo exige cada motor y si sale de una consola (SSOT de la columna 3 de §6).
 - `docs/research/emulator-bios-and-media-prep.md` — rutas por build, verificación por CLI, formatos CHD/RVZ.

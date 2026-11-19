@@ -1,7 +1,7 @@
 # Adapter PS1 — discos propios con verificación DAT
 
 Status: Active (`feat/sdrl-ps1-disc-adapter`, base `forgejo/main@524ca3de`). Spec: `odd/tasks/sdrl-ps1-disc-adapter.md` S2, S4-S6.
-Contrato del driver: `docs/conventions/acquisition-sdrl.md`. Topología de bytes: `docs/guides/sdrl-ingest-pipeline.md`. Motor previo (compuerta + manifiesto + conversión): `docs/guides/rom-acquisition.md`.
+Contrato del driver: `docs/conventions/acquisition-sdrl.md`. Topología de bytes: `docs/guides/sdrl-ingest-pipeline.md`. Motor previo (procedencia + manifiesto + conversión): `docs/guides/rom-acquisition.md`.
 Este documento describe **cómo se opera** el primer adapter de bytes de juego. No provee ni transporta firmware ni obras: los bytes son discos del operador, y el adapter no descarga nada.
 
 ## 1. Qué es, en una línea
@@ -56,11 +56,11 @@ El DAT que se aporta tiene una sola forma: `datafile` → `game` → `rom`, con 
 | tamaño o CRC32 difieren | `UNVERIFIED` | queda en cuarentena con el motivo; `promote` lo rechaza |
 | no hay `SDRL_PS1_DAT`, o el disco no está en el DAT | `UNVERIFIED` | igual que arriba: no se promueve |
 
-**Un hash no es autorización.** Que el volcado matchee el DAT prueba que los bytes son los del disco, no que tengas derecho a tenerlos: eso lo dice la compuerta, y por eso el grantor se nombra por corrida (`docs/guides/rom-acquisition.md` §4).
+**Un hash prueba identidad, no procedencia.** Que el volcado matchee el DAT prueba que los bytes son los del disco; de dónde salieron y bajo qué concesión se registra aparte, en los campos opcionales `source_type` y `grantor` del manifiesto (`docs/guides/rom-acquisition.md` §4).
 
 ## 4. La secuencia completa
 
-Cuatro pasos, en este orden, más un chequeo previo del registry. El orden no es estilo: la compuerta corre antes de escribir bytes y la verificación corre antes de convertir.
+Cuatro pasos, en este orden, más un chequeo previo del registry. El orden no es estilo: el registry decide antes de escribir bytes y la verificación corre antes de convertir.
 
 ```bash
 # el operador aporta las dos entradas
@@ -74,7 +74,7 @@ scripts/sdrl.py sources
 # 1. resolve: qué ve el driver, sin mover un solo byte
 scripts/sdrl.py resolve --source ps1-own-media
 
-# 2. acquire: compuerta -> staging -> alta como incoming/ (manifiesto de rom-acquire.py)
+# 2. acquire: procedencia -> staging -> alta como incoming/ (manifiesto de rom-acquire.py)
 scripts/sdrl.py acquire --source ps1-own-media
 ```
 
@@ -108,7 +108,7 @@ Códigos de salida del engine (`scripts/sdrl.py`), que son el dialecto de `rom-a
 | 0 | ok | — |
 | 2 | uso inválido / fuente desconocida | `--source` mal escrito |
 | 3 | archivo o adaptador ausente | `SDRL_PS1_SOURCE_DIRS` apunta a directorios vacíos |
-| 7 | la compuerta rechazó el origen, o la fuente está deshabilitada | `own_media` sin `--grantor`, o placeholder OFF |
+| 7 | la fuente está deshabilitada por config (`enabled: false` en el registry) | placeholder OFF; la falta de `--grantor` no corta acá |
 | 8 | manifiesto inconsistente | `rom-acquire add` no registró el archivo, o el hash cambió tras promover |
 | 9 | verificación no `VERIFIED` / artefacto no promovible | DAT ausente o mismatch, `--verification UNVERIFIED` |
 
@@ -143,7 +143,7 @@ scripts/sdrl.py promote --file "<el path que imprimió acquire>" \
 
 ## 7. Frontera legal y qué falta para el primer volcado real
 
-La clase de origen es **`own_media`** y el grantor se nombra **por corrida** (`disco propio PS1 <serial>`). Nada de esta cadena requiere una fuente comercial habilitada, y ninguna lo está: los placeholders de PS2/N64/GC/PS3 siguen `enabled: false` en `config/arr-stack/sdrl/sources.json`.
+La clase de origen es **`own_media`** y el grantor se nombra **por corrida** (`disco propio PS1 <serial>`). Los dos campos son procedencia registrada, no un requisito de admisión: lo que admite una fuente es su `enabled: true` en el registry. Nada de esta cadena requiere una fuente comercial habilitada, y ninguna lo está: los placeholders de PS2/N64/GC/PS3 siguen `enabled: false` en `config/arr-stack/sdrl/sources.json`.
 
 Lo que **falta es hardware, no código**. El host no tiene lectora óptica (`docs/guides/hardware-inventory.md` §Node), así que el primer volcado real espera:
 
@@ -151,7 +151,7 @@ Lo que **falta es hardware, no código**. El host no tiene lectora óptica (`doc
 2. **DiscImageCreator** para producirlo;
 3. **los discos propios**.
 
-Hasta entonces el adapter se ejercita con fixtures sintéticos: bytes generados en `tests/scripts/`, sin contenido con copyright y sin red. El pipeline completo (compuerta → DAT → conversión → promoción → inbox) corre igual; lo único que no existe es el disco.
+Hasta entonces el adapter se ejercita con fixtures sintéticos: bytes generados en `tests/scripts/`, sin contenido con copyright y sin red. El pipeline completo (registry → DAT → conversión → promoción → inbox) corre igual; lo único que no existe es el disco.
 
 ## 8. Verificación por efecto
 
@@ -169,6 +169,6 @@ Hasta entonces el adapter se ejercita con fixtures sintéticos: bytes generados 
 
 - `docs/conventions/acquisition-sdrl.md` — contrato `resolve`/`fetch` y las siete sub-funciones que el adapter no re-implementa.
 - `docs/guides/sdrl-ingest-pipeline.md` — topología `incoming/` → `verified/` → `media/games`, writer único, handoff a Enrichment.
-- `docs/guides/rom-acquisition.md` — compuerta `source_type` + `grantor`, `manifest.jsonl`, códigos de salida.
+- `docs/guides/rom-acquisition.md` — procedencia `source_type` + `grantor` (opcional), `manifest.jsonl`, códigos de salida.
 - `docs/research/sdrl-bytes-source-adapters.md` — el plan de adapters por plataforma y por qué PS1 va primero.
 - `docs/guides/ps1-dry-run.md` — conversión, multi-disco y baseline de rendimiento una vez que hay bytes.

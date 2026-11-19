@@ -7,6 +7,17 @@ metadata:
 spec:
   port: "8080"
   evaluationInterval: 20s
+  # QUERY COST (odd/tasks/vmsingle-queue.md T2/S3): vmalert's
+  # -datasource.queryStep default is 5m, and that 5m is exactly the `step=300s`
+  # in the vmsingle `--previous` log of 2026-11-19. The datasource stores at
+  # `dedup.minScrapeInterval: 30s`, so every rule evaluation asked VM to
+  # expand 10x the grid it has data for. Pinning the step to the dedup
+  # interval makes each evaluation cost what the data actually is, which is
+  # the half of the queue fix that does not depend on extra capacity. Safe
+  # with the 20s/30s/60s group intervals below: a step larger than the eval
+  # interval is what causes the expansion, never a smaller one.
+  extraArgs:
+    datasource.queryStep: 30s
   # B6/T4.4: selection is explicit, never implicit. With
   # selectAllByDefault: true the ruleSelector below was ignored and EVERY
   # VMRule in the cluster was evaluated - including ones nobody intended to

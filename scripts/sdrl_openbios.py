@@ -18,6 +18,11 @@ Identidad esperada del archivo canónico:
 La comprobación de firma replica la de DuckStation (`src/core/bios.cpp`), que
 identifica el BIOS por tamaño + bytes de firma en el header.
 
+La distribución canónica es el tarball de Canoeboot (`SOURCE_URL`, member
+`SOURCE_MEMBER`): el build de PCSX-Redux distribuido como release del proyecto
+libre. La identidad la da el `.bin` (tamaño + firma), no el contenedor — el
+`.sha256` de upstream no matchea su propio tarball (ver nota en `SOURCE_URL`).
+
 Reglas de escritura:
 
 - el archivo se verifica **antes** de tocar el destino y se escribe de forma
@@ -42,9 +47,11 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import io
 import json
 import os
 import sys
+import tarfile
 import tempfile
 import urllib.request
 from datetime import datetime, timezone
@@ -66,7 +73,14 @@ from sdrl import (  # noqa: E402
 
 SOURCE_ID = "openbios-mit"
 SOURCE_REPO = "https://github.com/grumpycoders/pcsx-redux"
-SOURCE_URL = f"{SOURCE_REPO}/raw/main/src/mips/openbios/openbios.bin"
+# Distribución canónica: Canoeboot empaqueta el build de PCSX-Redux. El .bin
+# suelto NO existe en el repo (medido 2026-11-19: 404 en raw/main). Nota de
+# provenance: el .sha256 que Canoeboot publica para este tarball no coincide
+# con el tarball servido (dos descargas idénticas, hash propio 11f6988e…,
+# declarado c4b8303f…) — por eso la identidad ACÁ es tamaño + firma del .bin,
+# nunca el hash del contenedor.
+SOURCE_URL = "https://rsync.canoeboot.org/26.11rev12/roms/canoeboot-26.11rev12-pcsx-redux-default.tar.xz"
+SOURCE_MEMBER = "elf/pcsx-redux/default/default/noconfig/openbios.bin"
 LICENSE = "MIT"
 GRANTOR = "PCSX-Redux contributors (MIT)"
 SOURCE_TYPE = "author_license"
@@ -194,8 +208,22 @@ class OpenBiosDriver(SourceDriver):
                 raise SourceUnavailable(f"no existe el firmware local: {local} ({ENV_LOCAL})")
             return local.read_bytes(), str(local)
         url = candidate.payload.get("url", SOURCE_URL)
+        member = candidate.payload.get("member", SOURCE_MEMBER)
         with urllib.request.urlopen(url, timeout=120) as response:
-            return response.read(), url
+            container = response.read()
+        if url.endswith(".tar.xz"):
+            # Lectura in-memory del miembro: nunca se extraen paths del archivo
+            # al filesystem, así que no hay superficie de path traversal.
+            try:
+                with tarfile.open(fileobj=io.BytesIO(container), mode="r:xz") as archive:
+                    info = archive.getmember(member)
+                    firmware = archive.extractfile(info)
+                    if firmware is None:
+                        raise SourceUnavailable(f"el miembro '{member}' no es un archivo regular en {url}")
+                    return firmware.read(), f"{url}!{member}"
+            except tarfile.TarError as exc:
+                raise SourceUnavailable(f"no se pudo leer '{member}' desde {url}: {exc}") from exc
+        return container, url
 
     def _verify(self, payload: bytes, candidate: Candidate) -> None:
         expected_size = candidate.payload.get("expected_size", EXPECTED_SIZE)

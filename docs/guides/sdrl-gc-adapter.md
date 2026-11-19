@@ -1,7 +1,7 @@
 # Adapter GameCube — ISO de CleanRip verificado antes de RVZ
 
 Status: Active (`feat/sdrl-gc-disc-adapter`, base `forgejo/main@a2b7ac1b`, post-PR #684). Spec: `odd/tasks/sdrl-gc-disc-adapter.md` S2, S4, S5, S7.
-Contrato del driver: `docs/conventions/acquisition-sdrl.md`. Topología de bytes: `docs/guides/sdrl-ingest-pipeline.md`. Plan de adapters por plataforma: `docs/research/sdrl-bytes-source-adapters.md`. Motor previo (compuerta + manifiesto + conversión): `docs/guides/rom-acquisition.md`.
+Contrato del driver: `docs/conventions/acquisition-sdrl.md`. Topología de bytes: `docs/guides/sdrl-ingest-pipeline.md`. Plan de adapters por plataforma: `docs/research/sdrl-bytes-source-adapters.md`. Motor previo (procedencia + manifiesto + conversión): `docs/guides/rom-acquisition.md`.
 Este documento describe **cómo se opera** el cuarto adapter de bytes de juego. No provee ni transporta obras ni firmware: los bytes son discos del operador, y el adapter no descarga nada.
 
 ## 1. Qué es, en una línea
@@ -93,11 +93,11 @@ El DAT que se aporta tiene una sola forma: `datafile` → `game` → `rom`, con 
 
 **El `.bca` se conserva y no se hashea como identidad.** Es un *sidecar* del disco —el código de barras grabado en el BCA—, no datos de la obra: el adapter no lo cuenta como disco, no lo exige, no lo compara contra el DAT y no lo usa para decidir; lo deja junto al ISO para que la procedencia del volcado quede completa. El emparejamiento es por nombre: `Juego.iso` → `Juego.bca` en el mismo directorio (con el prefijo `dN-` cuando dos volcados comparten nombre). Un set con `.bca` y otro sin él, del mismo disco, verifican igual —y así tiene que ser, porque el DAT no lo describe.
 
-**Un hash no es autorización.** Que el volcado matchee el DAT prueba que los bytes son los del disco, no que tengas derecho a tenerlos: eso lo dice la compuerta, y por eso el grantor se nombra (`docs/guides/rom-acquisition.md` §4).
+**Un hash prueba identidad, no procedencia.** Que el volcado matchee el DAT prueba que los bytes son los del disco; de dónde salieron y bajo qué concesión se registra aparte, en los campos opcionales `source_type` y `grantor` del manifiesto (`docs/guides/rom-acquisition.md` §4).
 
 ## 5. La secuencia completa
 
-Tres pasos del engine, una conversión, una verificación de contenedor y el cierre. El orden no es estilo: la compuerta corre antes de escribir bytes y el DAT corre antes de `dolphin-tool convert`.
+Tres pasos del engine, una conversión, una verificación de contenedor y el cierre. El orden no es estilo: el registry decide antes de escribir bytes y el DAT corre antes de `dolphin-tool convert`.
 
 ```bash
 # el operador aporta las dos entradas
@@ -111,7 +111,7 @@ scripts/sdrl.py sources
 # 1. resolve: qué ve el driver, sin mover un solo byte
 scripts/sdrl.py resolve --source gc-own-media
 
-# 2. acquire: compuerta -> staging -> DAT -> alta como incoming/ (manifiesto de rom-acquire.py)
+# 2. acquire: procedencia -> staging -> DAT -> alta como incoming/ (manifiesto de rom-acquire.py)
 scripts/sdrl.py acquire --source gc-own-media
 ```
 
@@ -156,7 +156,7 @@ Códigos de salida del engine (`scripts/sdrl.py`), que son el dialecto de `rom-a
 | 0 | ok | — |
 | 2 | uso inválido / fuente desconocida | `--source` mal escrito |
 | 3 | archivo o adaptador ausente | `SDRL_GC_SOURCE_DIRS` sin definir o sin ningún `.iso`; un directorio inexistente; **un `.rvz`/`.gcz`/`.wia`/`.ciso` en los directorios** (§3). Se detecta en `acquire`, porque el barrido es parte del `fetch` |
-| 7 | la compuerta rechazó el origen, o la fuente está deshabilitada | `own_media` sin `--grantor`, o fuente OFF |
+| 7 | la fuente está deshabilitada por config (`enabled: false` en el registry) | fuente OFF; la falta de `--grantor` no corta acá |
 | 8 | manifiesto inconsistente | `rom-acquire add` no registró el archivo, o el hash cambió tras promover |
 | 9 | verificación no `VERIFIED` / artefacto no promovible | DAT ausente, o mismatch de tamaño/CRC32; `--verification UNVERIFIED` |
 
@@ -219,7 +219,7 @@ scripts/sdrl.py promote --file "<el path que imprimió acquire>" \
 
 ## 9. Frontera: hardware pendiente, y GameCube no pide BIOS (S7)
 
-La clase de origen es **`own_media`** y el grantor es el del registry, **«disco GameCube propio del operador»**; es el mismo string que declara el driver y el que queda en el manifiesto. La forma verificable del paso 0 es `scripts/sdrl.py sources`. Nada de esta cadena requiere una fuente comercial habilitada, y ninguna lo está: `gc-game-bytes` sigue `enabled: false` y sólo `gc-own-media` está ON.
+La clase de origen es **`own_media`** y el grantor es el del registry, **«disco GameCube propio del operador»**; es el mismo string que declara el driver y el que queda en el manifiesto. Los dos campos son procedencia registrada, no un requisito de admisión: lo que admite una fuente es su `enabled: true` en el registry. La forma verificable del paso 0 es `scripts/sdrl.py sources`. Nada de esta cadena requiere una fuente comercial habilitada, y ninguna lo está: `gc-game-bytes` sigue `enabled: false` y sólo `gc-own-media` está ON.
 
 **No hay descarga de ROM ni de BIOS, en ninguna forma.** Lo que falta es hardware, no código:
 
@@ -227,7 +227,7 @@ La clase de origen es **`own_media`** y el grantor es el del registry, **«disco
 2. **o una lectora de la lista de compatibilidad de Redump**, si se prefiere volcar desde PC con la guía de volcado óptico de Redump como referencia (`docs/research/sdrl-bytes-source-adapters.md` §Fuentes);
 3. **los discos propios** — el grantor de la corrida es el disco que el operador tiene en la mano.
 
-El host no tiene unidad óptica ni Wii (`docs/guides/hardware-inventory.md` §Node). Hasta entonces el adapter se ejercita con fixtures sintéticos: ISOs generados en `tests/scripts/`, sin contenido con copyright y sin red. El pipeline completo (compuerta → DAT → conversión → promoción → inbox) corre igual; lo único que no existe es el disco.
+El host no tiene unidad óptica ni Wii (`docs/guides/hardware-inventory.md` §Node). Hasta entonces el adapter se ejercita con fixtures sintéticos: ISOs generados en `tests/scripts/`, sin contenido con copyright y sin red. El pipeline completo (registry → DAT → conversión → promoción → inbox) corre igual; lo único que no existe es el disco.
 
 **GameCube no pide BIOS, y el adapter no genera ninguna.** Dolphin trae la *common key* compilada en el árbol y `IPL.bin` sólo habilita el boot menu —no es un requisito de arranque— así que no hay archivo de consola que aportar (`docs/guides/sdrl-ingest-pipeline.md` §6). El adapter no lo lee, no lo verifica y no lo nombra como artefacto: el mensaje de "no hay ningún `.iso`" lo dice explícitamente — no descarga nada ni genera BIOS. Es la diferencia con el carril PS2, donde la BIOS existe y vive fuera del corpus: acá no hay nada que mantener afuera.
 
@@ -260,7 +260,7 @@ El host no tiene unidad óptica ni Wii (`docs/guides/hardware-inventory.md` §No
 
 - `docs/conventions/acquisition-sdrl.md` — contrato `resolve`/`fetch` y las siete sub-funciones que el adapter no re-implementa.
 - `docs/guides/sdrl-ingest-pipeline.md` — topología `incoming/` → `verified/` → `media/games`, writer único, handoff a Enrichment, perfiles de firmware (GameCube: ninguno).
-- `docs/guides/rom-acquisition.md` — compuerta `source_type` + `grantor`, `manifest.jsonl`, códigos de salida.
+- `docs/guides/rom-acquisition.md` — procedencia `source_type` + `grantor` (opcional), `manifest.jsonl`, códigos de salida.
 - `docs/research/sdrl-bytes-source-adapters.md` — el plan de adapters por plataforma y el modo de fallo de GameCube (convertir antes de verificar destruye la identidad 1:1 para siempre).
 - `docs/research/emulator-bios-and-media-prep.md` §3 — `dolphin-tool convert`/`verify`, flags obligatorios y el hueco de bit-identidad del RVZ.
 - `docs/guides/hardware-inventory.md` §Node — el host no tiene unidad óptica ni consola.

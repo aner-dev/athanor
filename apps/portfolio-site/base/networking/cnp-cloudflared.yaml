@@ -52,28 +52,31 @@ spec:
               protocol: UDP
     # DNS inherited via ccnp-global-dns-egress (ADR-037) — no per-workload
     # block, same as the site CNP.
-    # In-cluster origin reach-back (shared Gateway HCM): the upstream hop
-    # cloudflared -> https://cilium-gateway-external-gateway:443 is the tunnel
-    # origin for portfolio.athanor.fyi AND vpn.athanor.fyi (dashboard ingress
-    # + apps/portfolio-site/base/cloudflared-config.yaml). Address lane
-    # (toCIDRSet over the Gateway ClusterIP/32, port-pinned :443/TCP): the
-    # Gateway ClusterIP is a Cilium L7 LB with NO backend pod (endpoints EMPTY
-    # — verified 2026-11-19, `kubectl -n kube-system get endpoints
-    # cilium-gateway-external-gateway` returns nothing), so no toEndpoints /
-    # toServices peer selector can ever match it. Same shape as the forgejo
+    # In-cluster origin reach-back (shared Gateway HCM): the tunnel origin
+    # https://cilium-gateway-external-gateway:443 serves portfolio.athanor.fyi
+    # AND vpn.athanor.fyi (dashboard ingress + local config.yaml). Address lane
+    # (toCIDRSet, port-pinned :443/TCP): the Gateway ClusterIP is a Cilium L7
+    # LB with NO backend pod (no Endpoints object at all), so no toEndpoints /
+    # toServices peer selector can ever match it — same shape as the forgejo
     # OIDC precedent (apps/forgejo/base/networking/cnp.yaml: rule 1 — pod ->
     # internal-gateway ClusterIP, toCIDRSet by address, not peer selector).
-    # MEASURED 2026-11-19 (fix/vpn-fyi-road Fase 1): without this lane the
-    # dial dies as `dial tcp 10.43.239.15:443: i/o timeout` in the cloudflared
-    # logs (ingressRule=1) and the edge serves 502 (phone, mobile data);
-    # node -> ClusterIP:443 = 200 in ~8ms, so the origin is alive and only
-    # policy blocks the pod. Only the gateway plane exposes :443 on this
-    # address, so the /32 + single-port pin keeps the scope minimal.
-    # MAINTENANCE: ClusterIP is stable for the Service lifetime but reconfirm
-    # at PR time with `kubectl -n kube-system get svc
-    # cilium-gateway-external-gateway -o jsonpath='{.spec.clusterIP}'`.
+    # MEASURED 2026-11-19 (fix/vpn-fyi-road Fase 1): the ClusterIP entry alone
+    # is NOT enough from pod netns — it IS in the agent policy table
+    # (`cidr:10.43.239.15/32` present, endpoint ready) with zero hubble
+    # Policy-denied drops, yet the dial still dies as
+    # `dial tcp 10.43.239.15:443: i/o timeout` (edge 502, phone). Cilium
+    # programs the ClusterIP as `=> 127.0.0.1:13012` (node-local Envoy
+    # redirect): reachable from host netns (node -> ClusterIP:443 = 200,
+    # ~8ms) but a blackhole from pod netns. The pod-visible lane is the LB
+    # VIP .240 — the same address LAN clients and Blocky use. Both /32s stay:
+    # ClusterIP documents the configured dial target, VIP carries the traffic.
+    # Only the gateway plane exposes :443 on either address, so the two /32s
+    # + single-port pin keep the scope minimal.
+    # MAINTENANCE: reconfirm both with `kubectl -n kube-system get svc
+    # cilium-gateway-external-gateway -o jsonpath='{.spec.clusterIP} {.status.loadBalancer.ingress}'`.
     - toCIDRSet:
         - cidr: 10.43.239.15/32
+        - cidr: 192.168.100.240/32
       toPorts:
         - ports:
             - port: "443"

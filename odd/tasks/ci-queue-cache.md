@@ -18,8 +18,8 @@ Lane: perf/ci-queue-cache off forgejo/main @3600e746d. Validación: L2-L3 local 
 
 ## Tasks
 
-- [ ] T1 (S8, route: inline, lane: L2-L3 local): lane + este doc como commit #1. Commit: pendiente.
-- [ ] T2 (S2/S4/S7, route: inline): recorte 11→7 moviendo `if: steps.*.outputs.changed` a `jobs.<id>.if` en pr-gate.yaml, sin perder veredicto. Commit: pendiente.
+- [x] T1 (S8, route: inline, lane: L2-L3 local): lane + este doc como commit #1. Commit: 2cfba5ba.
+- [ ] T2-rev (S2/S4/S7, route: inline): fix mínimo path-gated — Setup de adr-lint después del detect, unificar a github.base_ref y fail-open, sin precompute job. Un `if:` de job no lee `steps.*.outputs`; el precompute sumaría 1 job + 5 checkouts y no llega a 7. Commit: pendiente.
 - [ ] T3 (S6, route: inline): caché S3 en RustFS (`cache.s3.*`) para `mise install` no-op. Commit: pendiente.
 - [ ] T4 (S6/S7, route: inline, ventana idle): `capacity: 2 → 3` + 48h `forgejo_ci_job_cpu_cores` y swap. Solo con `ci:watch` verde. Commit: pendiente.
 - [ ] T5 (S5 descartado, route: none): 2-3 instancias Forgejo rechazadas — el paralelismo lo dan runners, no instancias; duplica Postgres/PVC/backup en mismos 12 hilos.
@@ -32,3 +32,4 @@ Lane: perf/ci-queue-cache off forgejo/main @3600e746d. Validación: L2-L3 local 
 - L2 (2026-11-19, decisión): split/switch GitHub descartado como autoritativo; host local primero sobre nube; ejecutar todo lo óptimo sin disrupcionar worktrees vivos.
 - L3 (2026-11-19, k3d): "quiza spinear un k3d cluster para isolation es buena idea?" → No. Lane L2-L3 local per k3d-local-dev: docs/values-only → sin cluster; la cola corre en host vía podman socket, k3d no prueba wall time y consume los mismos 12 hilos. Sin Cilium/CNP en este slice, sin SOPS nuevo.
 - L4 (2026-11-19, lane): `wt switch --create perf/ci-queue-cache --base forgejo/main` → worktree `~/workspaces/homelab.perf-ci-queue-cache` @3600e746d. Principal queda en main dirty, no se toca.
+- L5 (2026-11-19, explore T2): job-level `if:` no lee `steps.*.outputs`; mover la expresión exige precompute job con `needs:` (+1 job, 5 checkouts fetch-depth 0). Solo adr-lint paga Setup antes del gate; diagrams/falsification ya lo tienen después; kr/tc sin Setup. T2 se revisa a fix mínimo sin precompute.

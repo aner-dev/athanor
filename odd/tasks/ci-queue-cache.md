@@ -19,7 +19,7 @@ Lane: perf/ci-queue-cache off forgejo/main @3600e746d. Validación: L2-L3 local 
 ## Tasks
 
 - [x] T1 (S8, route: inline, lane: L2-L3 local): lane + este doc como commit #1. Commit: 2cfba5ba.
-- [ ] T2-rev (S2/S4/S7, route: inline): fix mínimo path-gated — Setup de adr-lint después del detect, unificar a github.base_ref y fail-open, sin precompute job. Un `if:` de job no lee `steps.*.outputs`; el precompute sumaría 1 job + 5 checkouts y no llega a 7. Commit: pendiente.
+- [x] T2-rev (S2/S4/S7, route: inline): fix mínimo path-gated — Setup de adr-lint después del detect, unificar a github.base_ref y fail-open, sin precompute job. Un `if:` de job no lee `steps.*.outputs`; el precompute sumaría 1 job + 5 checkouts y no llega a 7. Commit: bf812040.
 - [ ] T3 (S6, route: inline): caché S3 en RustFS (`cache.s3.*`) para `mise install` no-op. Commit: pendiente.
 - [ ] T4 (S6/S7, route: inline, ventana idle): `capacity: 2 → 3` + 48h `forgejo_ci_job_cpu_cores` y swap. Solo con `ci:watch` verde. Commit: pendiente.
 - [ ] T5 (S5 descartado, route: none): 2-3 instancias Forgejo rechazadas — el paralelismo lo dan runners, no instancias; duplica Postgres/PVC/backup en mismos 12 hilos.

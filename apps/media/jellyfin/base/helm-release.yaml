@@ -420,20 +420,14 @@ spec:
                 readOnly: true
       # T2: the SSO client secret, mounted into `seed-sso-plugin` ONLY (the
       # running server never needs it: the plugin persists it into
-      # SSO-Auth.xml, which the server owns from then on).
-      #
-      # `type: custom` + `volumeSpec` is the escape hatch app-template provides
-      # for a field its typed persistence schema does not carry: `optional: true`
-      # (templates/lib/pod/fields/_volumes.tpl renders secret volumes from a
-      # fixed key list, so a plain `type: secret` would silently DROP the flag
-      # and the pod would park in CreateContainerConfigError whenever the Secret
-      # is missing). Same intent as the reconcile CronJob's native volume: the
-      # pod starts and the consumer says what is missing (soularr's placement
-      # lesson). 0440: fsGroup 568 grants the group read, no world read.
+      # SSO-Auth.xml, which the server owns from then on). 0440: fsGroup 568
+      # grants the group read, no world read. NO `optional:` flag — the
+      # app-template secret persistence schema has no such key, and the init
+      # container itself treats a missing/empty key as "leave SSO unconfigured"
+      # (same escape hatch as the CronJob's native volume).
       sso-secret:
         type: secret
         name: jellyfin-secrets
-        optional: true
         defaultMode: 0440
         advancedMounts:
           jellyfin:

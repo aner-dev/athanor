@@ -147,19 +147,27 @@ class RegistryTests(unittest.TestCase):
 
     def test_game_byte_sources_are_explicit_disabled_placeholders(self):
         games = self.entries(kind="game")
-        placeholders = [e for e in games if e["id"] != "ps1-own-media"]
+        own_media = {"ps1-own-media", "n64-own-cart"}
+        placeholders = [e for e in games if e["id"] not in own_media]
         self.assertEqual(["psx", "ps2", "n64", "gc", "ps3"], [e["platform"] for e in placeholders])
         for entry in placeholders:
             self.assertFalse(entry["enabled"], entry["id"])
             self.assertIsNone(entry["source_type"], entry["id"])
             self.assertIsNone(entry["grantor"], entry["id"])
             self.assertTrue(entry["disabled_reason"].strip(), entry["id"])
-        ps1 = [e for e in games if e["id"] == "ps1-own-media"]
-        self.assertEqual(1, len(ps1))
-        self.assertTrue(ps1[0]["enabled"])
-        self.assertEqual("own_media", ps1[0]["source_type"])
-        self.assertTrue(ps1[0]["grantor"].strip())
-        self.assertEqual("sdrl_ps1_disc", ps1[0]["driver"])
+        enabled_games = [e for e in games if e["id"] in own_media]
+        self.assertEqual(
+            ["ps1-own-media", "n64-own-cart"], [e["id"] for e in enabled_games]
+        )
+        for entry in enabled_games:
+            self.assertTrue(entry["enabled"], entry["id"])
+            self.assertEqual("own_media", entry["source_type"], entry["id"])
+            self.assertTrue(entry["grantor"].strip(), entry["id"])
+        ps1, n64 = enabled_games
+        self.assertEqual("sdrl_ps1_disc", ps1["driver"])
+        self.assertEqual("sdrl_n64_cart", n64["driver"])
+        self.assertEqual("N64CartDriver", n64["driver_class"])
+        self.assertEqual("n64", n64["platform"])
 
     def test_no_enabled_source_is_unadmitted(self):
         for entry in self.registry["sources"]:
@@ -375,8 +383,9 @@ class CommandLineTests(SdrlTestCase):
         self.assertEqual(0, done.returncode, done.stderr)
         entries = json.loads(done.stdout)["sources"]
         enabled = [e["id"] for e in entries if e["enabled"]]
-        self.assertEqual(["openbios-mit", "ps1-own-media"], enabled)
+        self.assertEqual(["openbios-mit", "ps1-own-media", "n64-own-cart"], enabled)
         self.assertIn("ps1-game-bytes", [e["id"] for e in entries])
+        self.assertIn("n64-game-bytes", [e["id"] for e in entries])
 
     def test_cli_promote_verified_file_appends_inbox(self):
         artifact = self.tmp / "synthetic game.bin"

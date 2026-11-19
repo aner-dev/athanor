@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "target": "romarr.json",
+  "managed": {
+    "library_path": "/roms",
+    "downloads_path": "/downloads",
+    "rom_hub": {
+      "staging_dir": "/downloads/rom-hub",
+      "seccomp_required": true,
+      "allow_unsandboxed_plugins": false
+    }
+  },
+  "secrets": {
+    "api_key": "ROMARR_API_KEY"
+  }
+}

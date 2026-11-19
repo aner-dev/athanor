@@ -44,6 +44,12 @@ const MARKER_RE = /429|rate.?limit|cooldown|providers used/i;
 // choose it; the bash observer paints the footer for direct script runs.
 const USAGE_STATUS_KEY = "fetch";
 const BASH_RE = /^bash$/i;
+// Provider-choice log (slice A): the routing question — "does the agent pick Exa
+// while the local stack is available?" — is unanswerable without a record of
+// which provider served each search. One JSONL line per web_search/fetch_local
+// call, no prompt text, never fatal.
+const CHOICE_LOG_REL = path.join("agent-events", "provider-choice.jsonl");
+const LOCAL_TOOL_RE = /^fetch_local$/i;
 const FETCH_SCRIPT_RE = /scripts\/fetch(?:-smart)?\.sh/;
 const CALLS_LOG_REL = path.join("fetch-stack", "calls.log");
 const MAX_TOOL_OUTPUT_CHARS = 8192;
@@ -490,6 +496,38 @@ export function buildFetchLocalTool(
   };
 }
 
+/** Resolve the provider-choice log path from env, never throwing. */
+export function resolveChoiceLogPath(env: Record<string, string | undefined> = process.env): string {
+  const stateHome = (env.XDG_STATE_HOME ?? "").trim();
+  const base = stateHome || path.join(os.homedir(), ".local", "state");
+  return path.join(base, CHOICE_LOG_REL);
+}
+
+/**
+ * Append one provider-choice record. Best-effort: a full disk or a read-only
+ * state dir degrades to "no record", never to a broken session. The payload is
+ * tool name + cwd + timestamp only — never the query, never the results.
+ */
+export function appendChoice(
+  choiceLogPath: string,
+  record: { tool: string; cwd?: string; ok?: boolean },
+): boolean {
+  try {
+    const dir = path.dirname(choiceLogPath);
+    fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+    const line = JSON.stringify({
+      ts: new Date().toISOString(),
+      tool: trunc(record.tool, 40),
+      cwd: trunc(record.cwd ?? "", 200),
+      ok: record.ok === true,
+    });
+    fs.appendFileSync(choiceLogPath, `${line}\n`, { mode: 0o600 });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** Command text of a bash tool event, for matching only — never surfaced. */
 export function commandOf(event: unknown, depth = 0): string {
   if (depth > 3 || !event || typeof event !== "object") return "";
@@ -634,6 +672,22 @@ export default function degradationStatus(pi: ExtensionAPI): void {
           entry ? formatUsageLine(entry) : "fetch: local stack used",
         );
         return; // usage never notifies
+      }
+
+      if (!WEB_SEARCH_RE.test(name) && !LOCAL_TOOL_RE.test(name)) return;
+
+      // Provider-choice record: which provider served this search, and whether
+      // the call itself succeeded. This is the measurement slice A needs —
+      // without it, "is the agent using the local stack?" has no answer.
+      try {
+        const cwd = (ctxRef.current as { cwd?: unknown } | undefined)?.cwd;
+        appendChoice(resolveChoiceLogPath(), {
+          tool: name,
+          cwd: typeof cwd === "string" ? cwd : "",
+          ok: !/\b(error|failed|exception)\b/i.test(resultTextOf(event).slice(0, 400)),
+        });
+      } catch {
+        /* the choice log is observability, never semantics */
       }
 
       if (!WEB_SEARCH_RE.test(name)) return;

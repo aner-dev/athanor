@@ -19,6 +19,17 @@ it implements L0/L2/L3 below with budget-zero enforced in code (cache → CRW �
 SearXNG, paid path absent). Hand-rolled curl against the endpoints is the
 fallback for when the script cannot run.
 
+**Local-first, and say which one you used.** When a `fetch_local` tool is
+available (the extension that wraps `scripts/fetch.sh`), call it *before*
+`web_search`: the local stack has no per-account quota, so every search it
+answers is one that cannot rate-limit you later. Reach for `web_search` when the
+local stack is unavailable (no checkout in the cwd, containers down) or when it
+returned nothing usable for a query you can name. Either way, name the layer in
+your reply — "local (L3)" vs "Exa" — so the operator can see the routing without
+reading logs. The choice is measured: `scripts/agent-fetch-report.sh` aggregates
+`provider-choice.jsonl` into a local-vs-paid share, and a paid-first trend is the
+signal to tighten this rule (or to intercept the tool outright), never a guess.
+
 ## The chain
 
 - **L0 cache-then-network.** Normalized URL as key, TTL per host (docs/til:

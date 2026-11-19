@@ -84,7 +84,7 @@ ROMarr (`github.com/BlizzHacker/romarr`, MIT, `ghcr.io/blizzhacker/romarr`) es e
 
 Su predecesor en ese lugar fue **Gamarr**, evaluado el 2026-11-18 y **descartado**: proyecto mono-autor con credenciales de qBittorrent en el contenedor y una superficie más débil que la del reemplazo. **Gamarr nunca se integró**, así que no hubo código que retirar — sólo doctrina que re-apuntar. `docs/research/gamarr-evaluation.md` queda como registro histórico de por qué se rechazó ese primer candidato, no como referencia vigente.
 
-ROMarr **todavía no está evaluado**: lo de abajo es lectura de su proyecto, no una medición. La evaluación en sandbox es su propia lane (`docs/research/romarr-evaluation.md`), y hasta que exista, esta sección afirma forma, no comportamiento.
+ROMarr **ya tiene resultados de sandbox** (`docs/research/romarr-evaluation.md`): arranque offline limpio, semillas intactas, library scan de `/roms`, auth y superficie sin versión medidas; el import por API era una afirmación retractada y la superficie `/api/v1/...` sigue sin medir. Lo de abajo sigue siendo lectura de su proyecto, no una medición nueva: la forma se conserva, el comportamiento medido está en ese documento.
 
 Piezas de ROMarr y la sub-función de §2 que informa cada una:
 

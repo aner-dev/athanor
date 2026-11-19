@@ -61,6 +61,20 @@ spec:
               # the pod — keep the unprivileged port the CNP/service target).
               - name: PORT
                 value: "3333"
+              # ROUTER_BASE_PATH=/ is LOAD-BEARING, not cosmetic. The image
+              # entrypoint defaults it to "/audiobookshelf" (/app/index.js:50),
+              # and OidcAuthStrategy.isValidWebCallbackUrl rejects any web
+              # callback whose pathname does not start with the base path. The
+              # SPA's own callback (/login/) therefore fails the check and the
+              # browser login answers 400 "Invalid callback URL - must be
+              # same-origin". The mobile flow never validates a callback, which
+              # is why only the browser leg broke. Measured 2026-11-19:
+              #   callback=/audiobookshelf/login -> 302 to Authelia, redirect_uri
+              #     https://audiobookshelf.athanor.local/auth/openid/callback(+S256)
+              #   callback=/login                 -> 400
+              # "/" normalises to the empty base path (Server.normalizeBasePath).
+              - name: ROUTER_BASE_PATH
+                value: "/"
               # Internal CA trust for the pod-side OIDC legs (mount in
               # `persistence.trust-manager-root-ca` below). ABS is a Node
               # process and Node builds its extra root store from

@@ -77,7 +77,7 @@
 | W2 | Is the `audiobookshelf` client registered with three redirect URIs and required S256? | `kubectl -n authelia get configmap authelia -o jsonpath='{.data.configuration\.yml}' \| yq '.identity_providers.oidc.clients[] \| select(.client_id=="audiobookshelf") \| {require_pkce, pkce_challenge_method, redirect_uris}'` | `require_pkce: true`, `pkce_challenge_method: S256`, `redirect_uris` = the callback, the mobile-redirect and `audiobookshelf://oauth` | api-read | live | F7,F8 | that the client secret matches ABS — W3 does, and neither prints it |
 | W3 | Do ABS's stored settings equal the declared spec, and is the run idempotent? | `ABS_TOKEN=… mise run audiobookshelf:oidc-settings -- --check` | `0 field(s) to write, N field(s) match` and exit 0; the `--check` mode opens no write and prints no secret value | api-read | live | F2,F3,F8 | that the browser flow completes — W5/W8 |
 | W4 | Does ABS advertise SSO and keep local login (break-glass) enabled? | `curl -sS -H "Authorization: Bearer $ABS_TOKEN" https://audiobookshelf.athanor.local/api/auth-settings \| jq -c '{authActiveAuthMethods, authOpenIDButtonText, authOpenIDAutoLaunch, authOpenIDAutoRegister, authOpenIDMatchExistingBy, authOpenIDTokenSigningAlgorithm}'` | `["local","openid"]`, button text `Login with Authelia`, `false`, `false`, `username`, `RS256` | api-read | live | F2,F3 | that a user actually authenticates — W5/W8; the projection above deliberately omits every secret field |
-| W5 | Does the first leg leave ABS for Authelia with a PKCE challenge? | `curl -sS -o /dev/null -w '%{http_code} %{redirect_url}\n' https://audiobookshelf.athanor.local/auth/openid` | `302` and a `redirect_url` starting `https://auth.athanor.local/api/oidc/authorization?` containing `code_challenge_method=S256` and `client_id=audiobookshelf` | api-read | live | F1,F4,F6 | that the IdP accepts it and the token exchange succeeds — W6/W8 |
+| W5 | Does the first leg leave ABS for Authelia with a PKCE challenge? | `curl -sS -o /dev/null -D - --resolve audiobookshelf.athanor.local:443:192.168.100.241 "https://audiobookshelf.athanor.local/auth/openid?callback=https%3A%2F%2Faudiobookshelf.athanor.local%2Flogin%2F" \| rg -i '^(HTTP/\|location:)'` | `302` and a `location` at `https://auth.athanor.local/api/oidc/authorization?` containing `client_id=audiobookshelf`, `code_challenge_method=S256` and `redirect_uri=https%3A%2F%2Faudiobookshelf.athanor.local%2Fauth%2Fopenid%2Fcallback` | api-read | live | F1,F4,F6 | that the IdP accepts it and the exchange succeeds — W6/W8. A plain `GET /auth/openid` is not this row: without `callback` it answers 400 `No callback parameter` by design, and a `redirect_uri` query parameter instead sends ABS down the MOBILE branch (its whitelist rejects an https URL) |
 | W6 | Can the ABS pod itself reach the issuer's JWKS (the leg that fails first)? | `kubectl -n media exec deploy/audiobookshelf -c audiobookshelf -- node -e "require('https').get('https://auth.athanor.local/jwks.json',r=>{let d='';r.on('data',c=>d+=c);r.on('end',()=>console.log(r.statusCode,JSON.parse(d).keys.length))}).on('error',e=>console.log('ERR',e.code\|\|e.message))"` | `200 1` | api-read | live | F1,F6,F8 | that the browser leg works — it is a different client, W8 proves the round trip |
 | W7 | Do existing Bearer-token clients (mobile app, progress poller) still authenticate? | `curl -sS -o /dev/null -w '%{http_code}\n' -H "Authorization: Bearer $ABS_TOKEN" https://audiobookshelf.athanor.local/api/authorize` | `200` | api-read | live | F3,F8 | that the poller's schedule fires — `mise run abs:…`/cron owns that; this row proves the credential path it uses |
 | W8 | Does the full SSO round trip end in a session? | human: open `https://audiobookshelf.athanor.local`, click `Login with Authelia`, authenticate at the portal | lands back on ABS authenticated, username matched to the existing native user (no duplicate account) | human-attest | live | F1,F4,F6 | nothing agent-side: a browser session cannot be fabricated, and a fake attestation here would be the defect |
@@ -102,8 +102,56 @@
 | Field | Value |
 |---|---|
 | Workload verdict | `unverifiable` |
-| Assertions | 0 passed / 0 failed / 11 not-run (nothing executed against the cluster at PR time; W1 measured pre-merge from the workstation and re-run post-merge) |
+| Assertions | 9 passed / 0 failed / 2 not-run (2026-11-19: W1-W7, W9, W11 passed; W8/W10 wait on the operator) |
 | Unverifiable surfaces | none — every census row is answered |
 | Blocked assertions | W5-W11 need the reachability slice live (post-merge); W8-W10 need the human's clicks |
 | Envelope verdict (not this plan's) | `scripts/check-testing-contract.sh` → `INCOMPLETE` without `CONFORMANCE_CLUSTER=live` (measured 2026-11-18: P1/P2 PASS, P3-P7 SKIP, 0 FAIL) |
 | Pre-PR phase | `unverifiable` + `INCOMPLETE` = **not a pass**; the PR body says so instead of claiming green |
+
+## 7. Results log (live, post-merge of #690, 2026-11-19)
+
+| W# | Result | Observed |
+|---|---|---|
+| W1 | passed | issuer document at the internal VIP: `https://auth.athanor.local` + `/jwks.json` + `/api/oidc/authorization` + `/api/oidc/token`, all on that host. Workstation note: `auth.athanor.local` did **not** resolve from this laptop during the check while `grafana.` and `audiobookshelf.` did, so the row ran with `--resolve auth.athanor.local:443:192.168.100.241`; the resolver gap is an infrastructure observation, not this feature's |
+| W2 | passed | the **live working config** (ConfigMap `authelia-authelia`, image `4.39.24`) carries `client_id: audiobookshelf`, `public: false`, `require_pkce: true`, `pkce_challenge_method: S256`, and exactly the three redirect URIs; Authelia booted 1/1 with 0 restarts after the change and its log names `client 'audiobookshelf'`. By effect at the authorization endpoint: a request with a registered redirect + PKCE S256 is accepted (302 to the portal flow), an unknown client returns `invalid_client`, an unregistered redirect returns `invalid_request … does not match any pre-registered redirect_uris`. Note: `require_pkce` is NOT enforced at the authorization request (a request without `code_challenge`, and one with `method=plain`, both reach the portal flow), so enforcement sits later in the flow; the passing evidence above is the config plus the accepted/rejected control pair, not a PKCE rejection |
+| W6 | passed | from inside the pod: `https://auth.athanor.local/jwks.json` → `200 1`, and the discovery document → `200` with `issuer=https://auth.athanor.local`. This is the leg that used to hang: `hostAliases` → `10.43.250.10`, internal CA via `NODE_EXTRA_CA_CERTS`, one identity-scoped egress lane |
+| W11 | passed | from inside the pod: `https://1.1.1.1/` → `EHOSTUNREACH`. The new egress lane did not open the world |
+| W3 | passed | before the fix below: `--check` reported drift, the two-phase apply landed (`10 updated / 5 unchanged`), and the re-run reported `in sync: 16 of 16`. After the subfolder fix was applied by force: `0 updated / 16 unchanged`, no PATCH sent. `--check` cannot see the runtime value (it reads the settings object), which is exactly why W5 exists |
+| W4 | passed | `authActiveAuthMethods: ["local","openid"]`, button `Login with Authelia`, autoLaunch `false`, autoRegister `false`, matchExistingBy `username`, algorithm `RS256`, issuer `https://auth.athanor.local`, mobile URIs `["audiobookshelf://oauth"]`. Also `GET /api/users` with the admin token → 200 (census row 5 exercised) |
+| W7 | passed | `POST /api/authorize` with the admin Bearer → `200`; the same call without a token → `401`. The Bearer path mobile/API/poller depend on is intact (S5) |
+| W9 | passed | `POST /login` with the native admin credentials from the host plane → `200` with an access token: the break-glass path still authenticates while OIDC is enabled |
+| W5 | passed | after the `ROUTER_BASE_PATH` fix (see §8): `GET /auth/openid?callback=…/login/` → `302` to `https://auth.athanor.local/api/oidc/authorization` with `client_id=audiobookshelf`, `code_challenge`, `code_challenge_method=S256` and `redirect_uri=…/auth/openid/callback` (the registered one). The mobile branch (`redirect_uri=audiobookshelf://oauth` + caller challenge) → `302` with `redirect_uri=…/auth/openid/mobile-redirect`, and a foreign `redirect_uri` is refused |
+| W8, W10 | not-run | operator's browser and phone |
+
+Also verified live: `Namespace/media` carries `trust.athanor.io/root-ca: true`, the CA Secret `athanor-homelab-root-ca-bundle` exists there with key `ca.crt`, the pod mounts it read-only, the ABS Deployment carries the `hostAliases` entry and `NODE_EXTRA_CA_CERTS`, and the CNP egress stanza is the single issuer lane. Both workloads restarted (`strategy: Recreate`) and came back `1/1` with 0 restarts.
+
+## 8. Two defects this plan's rows caught, and their fixes
+
+Both were found by executing the rows, not by reading the manifests. Neither is
+visible in a `kustomize build`, a `helm template` or a passing offline test.
+
+**D1 — the image's default base path breaks the browser leg.** The entrypoint
+sets `ROUTER_BASE_PATH = process.env.ROUTER_BASE_PATH ?? '/audiobookshelf'`
+(`/app/index.js:50`), and `OidcAuthStrategy.isValidWebCallbackUrl` rejects any
+web callback whose pathname does not begin with the base path. The SPA's own
+callback is `/login/`, so the browser login answered `400 Invalid callback URL -
+must be same-origin`, while the mobile flow (which never validates a callback)
+worked. Measured both ways before touching anything:
+`callback=…/audiobookshelf/login` → `302` to Authelia, `callback=…/login` → `400`.
+Fix: `ROUTER_BASE_PATH=/` in the HelmRelease env (`/` normalises to the empty
+base path). Row that catches a regression: **W5**.
+
+**D2 — an absent subfolder setting renders `/undefined/`.** ABS interpolates
+`${authOpenIDSubfolderForRedirectURLs}/auth/openid/{callback,mobile-redirect}`
+into the redirect_uri it sends to the IdP, so an absent value produces
+`https://audiobookshelf.athanor.local/undefined/auth/openid/mobile-redirect` —
+a URI no client has registered. Two fixes: the setting is now declared as `""`
+in the spec (pinned, with the reason inline), and the applier compares it
+without the null→empty normalisation it applies to the other keys, because for
+this key "absent" and `""` are different states. A regression case in
+`tests/scripts/test-audiobookshelf-oidc-settings.sh` pins it: with the key
+deleted from the server body, `--check` must report `drift` and exit 3.
+Note the ordering trap: the `v2.17.4` migration writes `""` only when OIDC is
+enabled **at boot**, and this feature enabled it at runtime, so the stored value
+stayed absent until it was patched explicitly. Rows that catch a regression:
+**W3** (the compare) and **W5** (the redirect_uri).

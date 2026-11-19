@@ -92,6 +92,12 @@ readonly fields=(
   authOpenIDMatchExistingBy
   authOpenIDMobileRedirectURIs
   authOpenIDGroupClaim
+  # Load-bearing and easy to drop: ABS interpolates this into the redirect_uri
+  # it sends to the IdP, so an absent value renders /undefined/auth/openid/...
+  # (a 400 from GET /auth/openid and a URI that matches no registered client).
+  # It is compared like any other field so a drift back to absent is caught by
+  # --check instead of surfacing as a failed login.
+  authOpenIDSubfolderForRedirectURLs
   authActiveAuthMethods
 )
 
@@ -218,6 +224,14 @@ norm_filter() {
   case "$1" in
     authOpenIDMobileRedirectURIs | authActiveAuthMethods) printf '(.%s // []) | sort' "$1" ;;
     authOpenIDAutoLaunch | authOpenIDAutoRegister) printf '(.%s // false) | tostring' "$1" ;;
+    # Empty-vs-absent is a REAL difference for this key and only for this key:
+    # ABS normalises every other empty auth value to null, but keeps "" here
+    # (MiscController) because it interpolates the value into the redirect_uri.
+    # An absent key therefore renders /undefined/auth/openid/... and the browser
+    # login answers 400, so it must read as drift, never as "matches the empty
+    # string the spec declares". Measured live 2026-11-19: the stored value was
+    # absent, the spec said "", and the old filter called it a match.
+    authOpenIDSubfolderForRedirectURLs) printf '(.%s // "<absent>") | tostring' "$1" ;;
     *) printf '(.%s // "") | tostring' "$1" ;;
   esac
 }

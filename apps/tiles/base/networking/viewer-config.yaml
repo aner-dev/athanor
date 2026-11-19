@@ -412,9 +412,16 @@ data:
           costing: "auto",
           directions_options: { units: "kilometers", language: "es-ES" },
         };
+        // text/plain, not application/json: a JSON content-type is NOT a CORS
+        // "simple request", so the browser sends a preflight OPTIONS first, and
+        // Valhalla answers OPTIONS with 405 (measured through the gateway:
+        // `HTTP/2 405` with the CORS headers attached). A failed preflight
+        // aborts the POST before it leaves. text/plain keeps the request simple
+        // — no preflight — and Valhalla parses the body regardless of the
+        // header (measured: `text/plain -> 200` and a full trip payload).
         const r = await fetch(new URL("/route", ROUTING).toString(), {
           method: "POST",
-          headers: { "content-type": "application/json" },
+          headers: { "content-type": "text/plain;charset=UTF-8" },
           body: JSON.stringify(body),
         });
         if (!r.ok) throw new Error("routing " + r.status);

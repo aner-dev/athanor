@@ -14,8 +14,8 @@ Status: Active. Lane: `feat/sdrl-n64-cart-adapter` (base `forgejo/main` @ `92d01
 
 ## Tasks
 
-- **T1** — S2-S6 · `gentle-ai-worker` A · adapter N64 + registry + tests · commit pendiente.
-- **T2** — S2, S4, S5, S7 · `gentle-ai-worker` B · guía y actualización de research/pipeline/índices · commit pendiente.
+- **T1** — S2-S6 · `gentle-ai-worker` A · adapter N64 + registry + tests · commit `739e3dd8`.
+- **T2** — S2, S4, S5, S7 · `gentle-ai-worker` B · guía y actualización de research/pipeline/índices · commit `642db58b`.
 - **T3** — S1-S7 · parent inline · verificación, PR, review, merge, post-merge · commit pendiente.
 
 ## Log
@@ -24,4 +24,8 @@ Status: Active. Lane: `feat/sdrl-n64-cart-adapter` (base `forgejo/main` @ `92d01
 
 **L2** — PR #678 y #680 mergeados; post-merge tests verdes en ambos. Lane abierta desde `forgejo/main@92d01033`.
 
-**L3** — Sin verificación aún. Próximo: commit #1 y despacho de T1/T2.
+**L3** — Commit #1 `1c53d824`. T1 terminó `interaction_required` porque habilitar `n64-own-cart` rompía la aserción de unicidad en `tests/scripts/test_sdrl_ps1_disc.py`; se autorizó el edit derivado, se filtró por `platform=psx` y se renombró el test. Suite: 110 tests OK (77 preexistentes + 33 nuevos).
+
+**L4** — Byte-order: detección por magic, normalización a `.z64` en staging, DAT BigEndian como identidad; el dump original nunca se reescribe.
+
+**L5** — Rama privada, sin upstream: rebase permitido. Base `92d01033` → `3fd1d5e9`; 3 commits locales, 0 behind. Verificación: 110 tests OK, `py_compile` OK, `diff --check` limpio, base integrity PASS.

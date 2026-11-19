@@ -3,6 +3,8 @@
 Status: Research (`feat/sdrl-openbios-ingest`, base `forgejo/main@1d1e3195f`). Spec: `odd/tasks/sdrl-openbios-ingest.md` S8.
 Responde **qué adapter se escribe después** del engine SDRL, no de dónde bajar ROMs. Sin MATERIAL secreto; sin links a ROMs/BIOS con copyright.
 
+Actualización 2026-11-19 (`feat/sdrl-ps1-disc-adapter`): la fila 1 pasó de plan a **driver implementado** (`sdrl_ps1_disc`); lo que sigue faltando es hardware, no código. El resto del plan no cambia. Operación: `docs/guides/sdrl-ps1-adapter.md`.
+
 ## Veredicto de dependencia
 
 **Los adapters concretos de bytes-source son una dependencia del contrato, no de toda la infraestructura.**
@@ -13,7 +15,7 @@ El contrato ya existe en `scripts/sdrl.py` (`resolve`/`fetch`, `Candidate`/`Arti
 
 | # | Driver | `source_type` / grantor | Hardware | Salida e identidad | Container | Modo de fallo que importa |
 |---|---|---|---|---|---|---|
-| 1 | `disc_cd_dic` | `own_media` / «disco propio PS1 <serial>» | lectora CD de la lista compatible de Redump + DiscImageCreator | `.cue`+`.bin` 2352 → `chdman createcd`; DAT Redump PS1 por CRC32+size | host; verificación en cluster | una lectora fuera de lista corre el pregap/offset y el dump nunca matchea el DAT |
+| 1 | **`sdrl_ps1_disc`** · `PS1DiscDriver` — **implementado** | `own_media` / «disco propio PS1 <serial>» | **pendiente**: lectora CD de la lista compatible de Redump + DiscImageCreator, y discos propios | `.cue`+`.bin` 2352; identidad **tamaño + CRC32** contra el DAT Redump PS1 (MD5/SHA1 cuando el DAT los trae), medida **antes** de convertir; `.m3u` en orden de discos → `chdman createcd` | host; verificación en cluster | una lectora fuera de lista corre el pregap/offset y el dump nunca matchea el DAT |
 | 2 | `disc_dvd_dic` | `own_media` / «disco propio PS2 <serial>» | cualquier DVD-ROM; DIC o MPF; BIOS aparte, de consola propia | ISO 2048 → `chdman createdvd`; DAT Redump PS2 | host; verificación en cluster | re-sectorizar 2352→2048 o romper dual-layer cambia el CRC32 silenciosamente |
 | 3 | `cart_dump_n64` | `own_media` / «cartucho propio N64 <code>» | OSCR/cartreader, Retrode2 + plug-in N64 o RetroBlaster 2.0 | `.z64` big-endian; No-Intro N64 (sets BigEndian y ByteSwapped distintos) | host; verificación en cluster | normalizar byte-order reescribe el archivo y lo saca del set correcto |
 | 4 | `disc_gc_cleanrip` | `own_media` / «disco propio GC <serial>» | Wii con HBC + CleanRip, o unidad de la lista Redump | ISO sin scrubbing → `dolphin-tool convert … -f rvz -c zstd`; DAT sobre el **ISO**, nunca sobre el RVZ | host; verificación en cluster | convertir antes de verificar destruye la identidad 1:1 para siempre |
@@ -25,9 +27,11 @@ Contrato común derivado del engine actual:
 - `Artifact.extra` debe poder registrar `pre_container_hash`, `container_hash`, `dat_crc32`, `dat_size` y `transform`; el manifiesto actual de `rom-acquire.py` sólo guarda `sha256` final (`docs/guides/rom-acquisition.md` §5).
 - El adapter corre en el **host plane**. El cluster sólo recibe el artefacto ya admitido y verificable.
 
+Lectura de la tabla para la fila 1, que ya no es plan: el driver `sdrl_ps1_disc` (`PS1DiscDriver`, fuente `ps1-own-media`) existe, toma volcados `.cue`/`.bin` propios por `SDRL_PS1_SOURCE_DIRS` (un directorio por disco, separados por `:`) y verifica contra el DAT que declare `SDRL_PS1_DAT` por tamaño + CRC32. Nunca descarga ROM ni BIOS, y `UNVERIFIED` no promueve. **La dependencia que queda es hardware**: lectora CD de la lista Redump + DiscImageCreator + los discos propios; el host actual no tiene unidad óptica. Cómo se opera: `docs/guides/sdrl-ps1-adapter.md`.
+
 ## Qué se puede ejecutar ya
 
-- **Sí, ahora**: drivers + fixtures sintéticos de cue/bin, ISO, `.z64` e ISO de GC; reglas de byte-order y de «verificar antes de convertir»; wiring con `ps1-ingest.sh`; esqueletos de registry con `enabled: false` hasta que exista grantor real.
+- **Sí, ahora**: **el adapter PS1 ya existe** (`sdrl_ps1_disc`), ejercitado con fixtures sintéticos de `.cue`/`.bin` y multi-disco; reglas de byte-order y de «verificar antes de convertir»; wiring con `scripts/ps1-ingest.sh`; esqueletos de registry con `enabled: false` para las demás plataformas hasta que exista grantor real.
 - **No, hasta que haya hardware/medios propios**: el primer dump real de PS1/PS2/N64/GC/PS3.
 - **PS3 con cautela adicional**: `docs/guides/arr-stack-acquisition-classes.md:14-17` mide que 57,4 % de los títulos notables de PS3 tienen versión PC (Clase A, storefront/Proton, sin DAT). Un driver PS3 debe apuntar al residual Clase B, no al catálogo uniforme; además el host actual no puede abrir esos juegos (`docs/research/videogames-lane.md:71`).
 

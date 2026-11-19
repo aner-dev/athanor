@@ -134,7 +134,7 @@ class RegistryTests(unittest.TestCase):
         return [e for e in self.registry["sources"] if e.get("kind") == kind]
 
     def test_registry_has_exactly_one_enabled_openbios_firmware_entry(self):
-        enabled = [e for e in self.entries() if e.get("enabled")]
+        enabled = [e for e in self.entries(kind="firmware") if e.get("enabled")]
         self.assertEqual(["openbios-mit"], [e["id"] for e in enabled])
         entry = enabled[0]
         self.assertEqual("firmware", entry["kind"])
@@ -147,12 +147,19 @@ class RegistryTests(unittest.TestCase):
 
     def test_game_byte_sources_are_explicit_disabled_placeholders(self):
         games = self.entries(kind="game")
-        self.assertEqual(["psx", "ps2", "n64", "gc", "ps3"], [e["platform"] for e in games])
-        for entry in games:
+        placeholders = [e for e in games if e["id"] != "ps1-own-media"]
+        self.assertEqual(["psx", "ps2", "n64", "gc", "ps3"], [e["platform"] for e in placeholders])
+        for entry in placeholders:
             self.assertFalse(entry["enabled"], entry["id"])
             self.assertIsNone(entry["source_type"], entry["id"])
             self.assertIsNone(entry["grantor"], entry["id"])
             self.assertTrue(entry["disabled_reason"].strip(), entry["id"])
+        ps1 = [e for e in games if e["id"] == "ps1-own-media"]
+        self.assertEqual(1, len(ps1))
+        self.assertTrue(ps1[0]["enabled"])
+        self.assertEqual("own_media", ps1[0]["source_type"])
+        self.assertTrue(ps1[0]["grantor"].strip())
+        self.assertEqual("sdrl_ps1_disc", ps1[0]["driver"])
 
     def test_no_enabled_source_is_unadmitted(self):
         for entry in self.registry["sources"]:
@@ -368,7 +375,7 @@ class CommandLineTests(SdrlTestCase):
         self.assertEqual(0, done.returncode, done.stderr)
         entries = json.loads(done.stdout)["sources"]
         enabled = [e["id"] for e in entries if e["enabled"]]
-        self.assertEqual(["openbios-mit"], enabled)
+        self.assertEqual(["openbios-mit", "ps1-own-media"], enabled)
         self.assertIn("ps1-game-bytes", [e["id"] for e in entries])
 
     def test_cli_promote_verified_file_appends_inbox(self):

@@ -244,7 +244,8 @@ class RepositoryFixtureIntegrationTest(unittest.TestCase):
             "--titles-root",
             "config/spoken-library/titles",
         )
-        self.assertIn("checked 1 descriptor(s)", bridge.stdout)
+        # Five specs are now declared (Tao Te King + the four AMA additions).
+        self.assertIn("checked 5 descriptor(s)", bridge.stdout)
         applier = self.assert_check_passes("scripts/abs-metadata-enrich.py", "--check")
         self.assertIn("check: schema ok", applier.stdout)
 

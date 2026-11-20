@@ -52,7 +52,7 @@
   ],
   "pkm": {
     "note": "hua-hu-ching.md",
-    "dedup": "pending",
+    "dedup": "gap",
     "watch_status": "pending",
     "_review_required": {
       "note": true,

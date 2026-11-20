@@ -175,12 +175,12 @@ grep -q 'api repos/forgejo_admin/athanor/actions/runs?limit=100' "$GT_LOG" && ok
 # --- 6: --help documents all accepted options ---
 echo "--- 6: help text ---"
 help6="$(cd "$ROOT" && bash "$SCRIPT" --help 2>&1)"; rc6=$?
-[ "$rc6" = 0 ] && ok "6 --help exit 0" || bad "6 --help exit" "$rc6"
+if [ "$rc6" = 0 ]; then ok "6 --help exit 0"; else bad "6 --help exit" "$rc6"; fi
 missing6=""
 for flag in --once --repo --state-file --window-hours --help; do
   printf '%s' "$help6" | grep -q -- "$flag" || missing6="$missing6 $flag"
 done
-[ -z "$missing6" ] && ok "6 all options documented" || bad "6 help flags" "$missing6"
+if [ -z "$missing6" ]; then ok "6 all options documented"; else bad "6 help flags" "$missing6"; fi
 
 echo
 echo "=== Results: Pass=$pass Fail=$fail ==="

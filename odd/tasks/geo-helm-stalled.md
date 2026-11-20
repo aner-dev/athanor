@@ -1,6 +1,6 @@
 # fix/geo-helm-stalled — recover stalled geo HelmReleases
 
-Status: Active
+Status: Closed
 Lane: ~/workspaces/homelab.fix-photon-wait-loop — continuation branch off forgejo/main after PR #749 merged
 Parent track: odd/tasks/decloud-geo-cal.md (architecture SSOT: docs/adr/132-decloud-geo-stack.md)
 
@@ -54,8 +54,8 @@ S14 — The in-process retry loop is self-defeating: each 30 s `serve` attempt k
 - T16 [x] PR #745 merged the retry loop; live evidence proved it resets recovery every 30 s and cannot reach yellow
 - T17 [x] PR #749/#750 run sibling OpenSearchRunner with `until curl … wait_for_status=yellow&timeout=10m`, then serve via `-transport-addresses`
 - T18 [x] PR #750 merged at `forgejo/main` `b52c9e386`; API returned HTTP 200 with 15 features for `Santa Fe`
-- T19 [ ] Live cleanup: remove the temporary `replica-tuner` sidecar from the Photon Deployment and force-reconcile the HelmRelease to clear stale `Ready=False`
-- T20 [ ] Final sweep of tiles, geocode, routing, suggest and gateway routes
+- T19 [x] Live cleanup: removed the temporary `replica-tuner` sidecar and force-reconciled Photon to `Ready=True / Stalled=<none>`
+- T20 [x] Final sweep: four HelmReleases Ready, four HTTPRoutes Accepted/Resolved, all four endpoints returned real data
 
 Route: T2-T3 are live mutations authorized by S1 and recorded here before execution; read-only kubectl/curl needs no ceremony. No push, PR or merge in this lane without the operator's explicit `mergeá`/`apruebo` token. `forgejo` is the only remote for this branch. No secrets are read, printed or derived.
 
@@ -86,3 +86,5 @@ L11 — 2026-11-20: PR #745 merged and Flux applied the retry command, but ~60 a
 L12 — 2026-11-20: this continuation wraps the health check in `until … sleep 2`, so connection refused is a retry, not a fatal shell exit. The derived index is still not wiped.
 
 L13 — 2026-11-20 independent verification (gentle-ai-verify): scope/secrets/CNP/Service/startup/API checks PASS; `HTTP_CODE=200`, `features=15`, OpenSearch `green` with 5 active shards and 0 unassigned. Caveats: Forgejo merge commits are unsigned (pre-existing server behavior), the temporary `replica-tuner` sidecar survives in the live Deployment as GitOps drift, and `photon` HelmRelease still shows stale `Ready=False` although its pod and API are healthy. The exception to full PASS is the unsigned server-side merge provenance, not the authored commits. This branch records the final state and authorizes T19 as cleanup of the session-created sidecar plus one `--force` reconcile of the named HelmRelease; no index wipe, no unrelated workload mutation.
+
+L14 — 2026-11-20 final state: sidecar removed, `photon` HelmRelease `Ready=True / Stalled=<none>` after `flux reconcile --force`, and all four geo endpoints verified: tiles 200 through Authelia, geocode `Santa Fe, Argentina`, Valhalla `status=0 / 4.786 km / 581.442 s`, and suggest `Ciudad Evita`. Four HelmReleases Ready and four HTTPRoutes Accepted/Resolved. Tracker closed here; the broader Google Maps FOSS replacement setup remains in execution by the operator and is out of this tracker's scope.

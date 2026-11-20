@@ -16,15 +16,18 @@ spec:
             type: PathPrefix
             value: /
       # The map viewer calls this from tiles.athanor.local — a different origin —
-      # so the response needs CORS. Nominatim's falcon server is queried
-      # server-side by design and does not set these headers itself; the gateway
-      # adds them here instead of putting a proxy pod in front.
+      # so the response needs CORS. Nominatim 5.3.3 already emits
+      # `Access-Control-Allow-Origin: *` by default, so the gateway must SET the
+      # exact viewer origin, not ADD a second value: two ACAO headers make the
+      # browser reject the fetch as `NetworkError`. Photon's route avoids the
+      # same trap by leaving CORS entirely to `-cors-origin`.
       filters:
         - type: ResponseHeaderModifier
           responseHeaderModifier:
-            add:
+            set:
               - name: Access-Control-Allow-Origin
                 value: "https://tiles.athanor.local"
+            add:
               - name: Access-Control-Allow-Methods
                 value: "GET, HEAD, OPTIONS"
               - name: Access-Control-Allow-Headers

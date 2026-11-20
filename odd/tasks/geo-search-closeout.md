@@ -1,35 +1,34 @@
 # fix/geo-search-closeout — recover tiles search and close the geo feature
 
-Status: Active
-Lane: ~/workspaces/homelab.fix-geo-search-closeout — branch `fix/geo-search-closeout` off `forgejo/main` (`416004c32`)
-Parent track: odd/tasks/decloud-geo-cal.md (architecture SSOT: docs/adr/132-decloud-geo-stack.md)
+Status: Active. Date: 2026-11-20 (last Status change).
+Branch `fix/geo-search-closeout` off `forgejo/main` (`416004c32`), worktree `~/workspaces/homelab.fix-geo-search-closeout`.
+Lane: disposable-full (HTTPRoute response-header change plus viewer ConfigMap; Cilium + Flux bootstrap validation per k3d-local-dev).
+Parent track: odd/tasks/decloud-geo-cal.md (architecture SSOT: docs/adr/132-decloud-geo-stack.md).
 
 ## Specs
 
-S1 — "prefiero que vos seas esa session y que empieces a ejecutar todo lo que resta de esa de ese work tree y feature ya que claramente no está completo ni funcionando me sale el mapa de argentina en la UI pero al poner ciudad edita en la search bar me sale esto:"
+- **S1** — "prefiero que vos seas esa session y que empieces a ejecutar todo lo que resta de esa de ese work tree y feature ya que claramente no está completo ni funcionando me sale el mapa de argentina en la UI pero al poner ciudad edita en la search bar me sale esto:"
+- **S2** — "Tiles — archivo local
+  zoom 0–14 · 1,951,240 tiles · vector (MVT)
+  archivo /argentina.pmtiles
+  Ir
 
-S2 — "Tiles — archivo local
-zoom 0–14 · 1,951,240 tiles · vector (MVT)
-archivo /argentina.pmtiles
-Ir
-
-Ruta
-búsqueda no disponible: NetworkError when attempting to fetch resource."
-
-S3 — "Puedo hacer zoom y ver bastantes localidades. Aunque realmente tendría que comparar con otro Google Maps quizás en un web browser para ver si es tan granular y optimizado como se puede. Pero eso sí parece bastante bueno. Pero insisto, la search bar no está disponible. Y también me gustaría analizar si hay otras features que ya están pensadas e implementadas o no. Es decir, puedo ver la ruta más cercana y todas las rutes para llegar de un punto A a un punto B al igual que ofrece Google Maps. O es solo una feature posible para Google. Y qué tal OpenStreetMaps. Ese proyecto Foss Público que es una alternativa de Open Software para Google Maps. Tiene esas funcionalidades. ¿O no?"
+  Ruta
+  búsqueda no disponible: NetworkError when attempting to fetch resource."
+- **S3** — "Puedo hacer zoom y ver bastantes localidades. Aunque realmente tendría que comparar con otro Google Maps quizás en un web browser para ver si es tan granular y optimizado como se puede. Pero eso sí parece bastante bueno. Pero insisto, la search bar no está disponible. Y también me gustaría analizar si hay otras features que ya están pensadas e implementadas o no. Es decir, puedo ver la ruta más cercana y todas las rutes para llegar de un punto A a un punto B al igual que ofrece Google Maps. O es solo una feature posible para Google. Y qué tal OpenStreetMaps. Ese proyecto Foss Público que es una alternativa de Open Software para Google Maps. Tiene esas funcionalidades. ¿O no?"
 
 ## Tasks
 
-- T1 [ ] Lane abierta + este ODD como commit #1 — route: inline — commit: —
-- T2 [ ] Matar el `NetworkError` de búsqueda: dejar un solo `Access-Control-Allow-Origin` en la HTTPRoute de geocode + test estructural determinista — S1-S2 — route: inline — commit: —
-- T3 [ ] Reconciliar el slice de `fix/tiles-service-probe` (no-cache para `app.js`/`index.html` + botón “Probar servicios”) sin perder Photon autosuggest — S1,S3 — route: inline — commit: —
-- T4 [ ] Cablear `alternates=2` de Valhalla y render de rutas alternativas + maniobras en el viewer; subir cache-buster — S3 — route: inline — commit: —
-- T5 [ ] Cerrar docs/ADR: comparación OSM vs Google, estados de features, deuda de lanes residuales — S3 — route: inline — commit: —
-- T6 [ ] Gates L1-L4 + base-integrity/ADR, commits por work unit, push y PR a `forgejo`; merge queda sujeto a review fresca + token humano — S1-S3 — route: inline — commit: —
+- T1 [x] Lane abierta + este ODD como commit #1 — S1-S3 — Route: inline — commit: 8326f7819
+- T2 [x] Matar el `NetworkError` de búsqueda: dejar un solo `Access-Control-Allow-Origin` en la HTTPRoute de geocode + test estructural determinista — S1-S2 — Route: inline — commit: pendiente
+- T3 [ ] Reconciliar el slice de `fix/tiles-service-probe` (no-cache para `app.js`/`index.html` + botón “Probar servicios”) sin perder Photon autosuggest — S1,S3 — Route: inline — commit: —
+- T4 [ ] Cablear `alternates=2` de Valhalla y render de rutas alternativas + maniobras en el viewer; subir cache-buster — S3 — Route: inline — commit: —
+- T5 [ ] Cerrar docs/ADR: comparación OSM vs Google, estados de features, deuda de lanes residuales — S3 — Route: inline — commit: —
+- T6 [ ] Gates L1-L4 + base-integrity/ADR, commits por work unit, push y PR a `forgejo`; merge queda sujeto a review fresca + token humano — S1-S3 — Route: inline — commit: —
 
 ## Log
 
-L1 — user 2026-11-20 verbatim:
+- L1 — user 2026-11-20 verbatim:
 
 > prefiero que vos seas esa session y que empieces a ejecutar todo lo que resta de esa de ese work tree y feature ya que claramente no está completo ni funcionando me sale el mapa de argentina en la UI pero al poner ciudad edita en la search bar me sale esto:
 >
@@ -43,12 +42,9 @@ L1 — user 2026-11-20 verbatim:
 >
 > Puedo hacer zoom y ver bastantes localidades. Aunque realmente tendría que comparar con otro Google Maps quizás en un web browser para ver si es tan granular y optimizado como se puede. Pero eso sí parece bastante bueno. Pero insisto, la search bar no está disponible. Y también me gustaría analizar si hay otras features que ya están pensadas e implementadas o no. Es decir, puedo ver la ruta más cercana y todas las rutes para llegar de un punto A a un punto B al igual que ofrece Google Maps. O es solo una feature posible para Google. Y qué tal OpenStreetMaps. Ese proyecto Foss Público que es una alternativa de Open Software para Google Maps. Tiene esas funcionalidades. ¿O no?
 
-L2 — 2026-11-20 scout evidence (read-only, no live probes). Search: `apps/tiles/base/networking/viewer-config.yaml:303,365-373,439,462` emite el mensaje de S2; `GEOCODE = "https://geocode.athanor.local"` y el submit llama `/search?q=...&format=jsonv2&limit=...&addressdetails=1&accept-language=es`. El sospechoso principal es `apps/geocode/base/networking/route-http.yaml:25-27`: el filtro `add` agrega `Access-Control-Allow-Origin: https://tiles.athanor.local` mientras Nominatim 5.3.3 ya emite `*` por `NOMINATIM_CORS_NOACCESSCONTROL=yes`; Firefox convierte el ACAO duplicado en `NetworkError`. `apps/suggest/base/networking/route-http.yaml:18-23` evita deliberadamente ese patrón. Backend, DNS, TLS, CNP y puertos descartados como causa primaria por evidencia de config.
-
-L3 — 2026-11-20 scout evidence. Routing: el botón A→B existe y llama `POST https://routing.athanor.local/route` con `locations`, `costing: "auto"`, `directions_options` y `content-type: text/plain;charset=UTF-8` (`apps/tiles/base/networking/viewer-config.yaml:470,523-542`). Hoy dibuja un solo `trip.legs[0].shape` en `route-line` (`:505-517,567-568`) y no pide alternativas ni renderiza maniobras. Valhalla sí expone `alternates` (0..3, forzado a 0 con >2 waypoints) y devuelve `alternates[].trip` según `https://valhalla.github.io/valhalla/api/route/api-reference/` y el OpenAPI `docs/docs/api/openapi.yaml`. No hacen falta cambios en `apps/routing/**`, solo en el viewer.
-
-L4 — 2026-11-20 scout evidence. Lanes residuales: `fix/tiles-service-probe` tiene código funcional único — `Cache-Control: no-cache` para `/app.js`, `/index.html`, `/` en `apps/tiles/base/networking/nginx-config.yaml:66,71,75` y botón “Probar servicios” en `viewer-config.yaml:95,106,313,315` — pero no tiene Photon autosuggest. `feat/photon-suggest` no aporta código funcional nuevo: su task doc y adapter son idénticos a los de la lane más nueva, que además tiene el subcomando `import` y el retry de `serve` (`apps/suggest/base/helm-release.yaml:93,120,128`). Decisión: portar el slice de service-probe dentro de esta lane; declarar `feat/photon-suggest` como stale follow-up.
-
-L5 — 2026-11-20 OSM comparison evidence. `openstreetmap.org` ofrece búsqueda (Nominatim) y A→B con turn-by-turn mediante motores externos — GraphHopper, OSRM, Valhalla — pero la wiki de routing dice “Routing limited to simple A-B search, no via points” y el blog oficial explica que el sitio no es un one-stop-shop: los datos abiertos empoderan a otros (`https://wiki.openstreetmap.org/wiki/Web_front_end/Routing`, `https://blog.openstreetmap.org/2015/02/16/routing-on-openstreetmap-org/`). GraphHopper y OSRM documentan alternativas múltiples; Valhalla documenta `alternates`, maniobras narradas e isochrones. Conclusión para S3: la paridad con Google Maps no es una propiedad de OSM-the-website; es una decisión de producto de nuestro viewer, y las alternativas A→B sí son implementables con el Valhalla ya desplegado.
-
-L6 — 2026-11-20 lane decision. Branch `fix/geo-search-closeout` creada con `wt switch --create --base forgejo/main --no-cd`; worktree `~/workspaces/homelab.fix-geo-search-closeout`. Se trabaja inline: el cambio de CORS y el viewer son dos work units pequeños del mismo behavior, no dos writers. Sin push/PR/merge sin gates; el merge requiere además review fresca y el token humano `mergeá`/`apruebo`.
+- L2 — 2026-11-20 scout evidence (read-only, no live probes). Search: `apps/tiles/base/networking/viewer-config.yaml:303,365-373,439,462` emite el mensaje de S2; `GEOCODE = "https://geocode.athanor.local"` y el submit llama `/search?q=...&format=jsonv2&limit=...&addressdetails=1&accept-language=es`. El sospechoso principal es `apps/geocode/base/networking/route-http.yaml:25-27`: el filtro `add` agrega `Access-Control-Allow-Origin: https://tiles.athanor.local` mientras Nominatim 5.3.3 ya emite `*` por `NOMINATIM_CORS_NOACCESSCONTROL=yes`; Firefox convierte el ACAO duplicado en `NetworkError`. `apps/suggest/base/networking/route-http.yaml:18-23` evita deliberadamente ese patrón. Backend, DNS, TLS, CNP y puertos descartados como causa primaria por evidencia de config.
+- L3 — 2026-11-20 scout evidence. Routing: el botón A→B existe y llama `POST https://routing.athanor.local/route` con `locations`, `costing: "auto"`, `directions_options` y `content-type: text/plain;charset=UTF-8` (`apps/tiles/base/networking/viewer-config.yaml:470,523-542`). Hoy dibuja un solo `trip.legs[0].shape` en `route-line` (`:505-517,567-568`) y no pide alternativas ni renderiza maniobras. Valhalla sí expone `alternates` (0..3, forzado a 0 con >2 waypoints) y devuelve `alternates[].trip` según `https://valhalla.github.io/valhalla/api/route/api-reference/` y el OpenAPI `docs/docs/api/openapi.yaml`. No hacen falta cambios en `apps/routing/**`, solo en el viewer.
+- L4 — 2026-11-20 scout evidence. Lanes residuales: `fix/tiles-service-probe` tiene código funcional único — `Cache-Control: no-cache` para `/app.js`, `/index.html`, `/` en `apps/tiles/base/networking/nginx-config.yaml:66,71,75` y botón “Probar servicios” en `viewer-config.yaml:95,106,313,315` — pero no tiene Photon autosuggest. `feat/photon-suggest` no aporta código funcional nuevo: su task doc y adapter son idénticos a los de la lane más nueva, que además tiene el subcomando `import` y el retry de `serve` (`apps/suggest/base/helm-release.yaml:93,120,128`). Decisión: portar el slice de service-probe dentro de esta lane; declarar `feat/photon-suggest` como stale follow-up.
+- L5 — 2026-11-20 OSM comparison evidence. `openstreetmap.org` ofrece búsqueda (Nominatim) y A→B con turn-by-turn mediante motores externos — GraphHopper, OSRM, Valhalla — pero la wiki de routing dice “Routing limited to simple A-B search, no via points” y el blog oficial explica que el sitio no es un one-stop-shop: los datos abiertos empoderan a otros (`https://wiki.openstreetmap.org/wiki/Web_front_end/Routing`, `https://blog.openstreetmap.org/2015/02/16/routing-on-openstreetmap-org/`). GraphHopper y OSRM documentan alternativas múltiples; Valhalla documenta `alternates`, maniobras narradas e isochrones. Conclusión para S3: la paridad con Google Maps no es una propiedad de OSM-the-website; es una decisión de producto de nuestro viewer, y las alternativas A→B sí son implementables con el Valhalla ya desplegado.
+- L6 — 2026-11-20 lane decision. Branch `fix/geo-search-closeout` creada con `wt switch --create --base forgejo/main --no-cd`; worktree `~/workspaces/homelab.fix-geo-search-closeout`. Se trabaja inline: el cambio de CORS y el viewer son dos work units pequeños del mismo behavior, no dos writers. Sin push/PR/merge sin gates; el merge requiere además review fresca y el token humano `mergeá`/`apruebo`.
+- L7 — 2026-11-20 T1/T2 handoff. `odd/geo-search-closeout/handoff/t1-feature-doc.md` registra la apertura de la lane y el commit `8326f7819`. `odd/geo-search-closeout/handoff/t2-cors-single-origin.md` registra el RED (`ACAO is under 'add'`, exit 1) y el GREEN (`one ACAO per origin`, exit 0) del fix en `apps/geocode/base/networking/route-http.yaml` y el guard `tests/scripts/test-geo-cors-single-origin.sh`. Decisión: `set` en el gateway, no desactivar el CORS de Nominatim, para no depender de un env del chart y mantener un solo origin pin.

@@ -46,6 +46,18 @@ spec:
     # HTTPRoute can provide, changes nothing. Re-add together with that
     # exposure when the documented reopen triggers hit.
     derp:
+      # Fase 2 (fix/vpn-fyi-road, 2026-11-19): stack the upstream Tailscale
+      # DERP map on top of the embedded relay. `derp.urls` is a pass-through
+      # key (operator `config` is intentionally schemaless — CRD :114-122),
+      # validated by headscale v0.29.4 at boot. Upstream reachable from the
+      # cluster (GET controlplane.tailscale.com/derpmap/default = 200,
+      # 15974B, regions nyc/sea/sao/ord/...). The embedded region 999 stays
+      # for LAN/STUN; public nodes give off-LAN peers a real relay path until
+      # the UDP/LB relay phase lands. Verified by effect: `headscaled `
+      # `/derp/map.json` (internal endpoint) and `tailscale status` on a
+      # road node showing `relay: derp-*`.
+      urls:
+        - https://controlplane.tailscale.com/derpmap/default
       server:
         enabled: true
         region_id: 999

@@ -1,0 +1,94 @@
+{
+  "version": 1,
+  "description": "Operator-owned ROMarr source policy: class-level endpoints only; no concrete provider is registered by the agent.",
+  "policy": {
+    "seccomp_required": true,
+    "allow_unsandboxed_plugins": false,
+    "flaresolverr": "separate_decision"
+  },
+  "titles": [
+    {
+      "id": "re1",
+      "title": "Resident Evil 1",
+      "platform": "PS1",
+      "enabled_classes": [
+        "own_media",
+        "purchase"
+      ]
+    }
+  ],
+  "sources": [
+    {
+      "id": "own-media",
+      "class": "own_media",
+      "enabled": true,
+      "capability": "source+fetch",
+      "endpoint": "class://own_media",
+      "reason": "Operator-approved RE1 default: dump from an owned disc or cartridge through the SDRL adapter.",
+      "seccomp": true
+    },
+    {
+      "id": "purchase",
+      "class": "purchase",
+      "enabled": true,
+      "capability": "source+fetch",
+      "endpoint": "class://purchase",
+      "reason": "Operator-approved RE1 default: storefront purchase with a recorded receipt reference.",
+      "seccomp": true
+    },
+    {
+      "id": "author-license",
+      "class": "author_license",
+      "enabled": false,
+      "capability": "source+fetch",
+      "endpoint": "class://author_license",
+      "reason": "No concrete licensed source recorded by the operator; policy entry required before enablement.",
+      "seccomp": true
+    },
+    {
+      "id": "public-domain",
+      "class": "public_domain",
+      "enabled": false,
+      "capability": "source+fetch",
+      "endpoint": "class://public_domain",
+      "reason": "No concrete public-domain source recorded by the operator; policy entry required before enablement.",
+      "seccomp": true
+    },
+    {
+      "id": "magnet",
+      "class": "magnet",
+      "enabled": false,
+      "capability": "search+fetch",
+      "endpoint": "class://magnet",
+      "reason": "Mechanism represented for S4; operator decision and policy record required before any concrete locator is admitted.",
+      "seccomp": true
+    },
+    {
+      "id": "torrent",
+      "class": "torrent",
+      "enabled": false,
+      "capability": "search+fetch",
+      "endpoint": "class://torrent",
+      "reason": "Mechanism represented for S4; operator decision and policy record required before any concrete provider is admitted.",
+      "seccomp": true
+    },
+    {
+      "id": "usenet",
+      "class": "usenet",
+      "enabled": false,
+      "capability": "search+fetch",
+      "endpoint": "class://usenet",
+      "reason": "Mechanism represented for S4; operator decision and policy record required before any concrete provider is admitted.",
+      "seccomp": true
+    },
+    {
+      "id": "plugin-id",
+      "class": "plugin-id",
+      "enabled": false,
+      "capability": "source-or-capability",
+      "endpoint": "repo@ref",
+      "reason": "ROM Hub plugin placeholder; the operator pins a repository and ref in policy before enablement.",
+      "seccomp": true
+    }
+  ]
+}

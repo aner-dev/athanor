@@ -20,8 +20,8 @@ Acceptance: the plan document includes a games/music/movies comparison table and
 
 ## Tasks
 
-- T1 (S1) — Add missing canonical terms to `docs/conventions/ubiquitous-language.md` and create the pointer/teaching guide `docs/guides/arr-stack-vocabulary.md`, linked from `docs/guides/arr-stack-standards.md`. Route: inline parent. Status: done. Commit: pending.
-- T2 (S2-S3,S5) — Create `docs/guides/arr-stack-rebuild-from-scratch.md` with the eight-layer rebuild recipe, ROMarr/Gamarr gap verdict, DAT decoupling section and cross-lane comparison. Route: inline parent. Status: done. Commit: pending.
+- T1 (S1) — Add missing canonical terms to `docs/conventions/ubiquitous-language.md` and create the pointer/teaching guide `docs/guides/arr-stack-vocabulary.md`, linked from `docs/guides/arr-stack-standards.md`. Route: inline parent. Status: done. Commit: `37cd95b1`.
+- T2 (S2-S3,S5) — Create `docs/guides/arr-stack-rebuild-from-scratch.md` with the eight-layer rebuild recipe, ROMarr/Gamarr gap verdict, DAT decoupling section and cross-lane comparison. Route: inline parent. Status: done. Commit: `37cd95b1`.
 - T3 (S1-S5) — Run offline doc/vocabulary checks and record observed verdicts. Route: inline parent. Status: done. Result: `bash scripts/check-doc-links.sh docs/guides` PASS (125 files, 0 NEW, 0 stale); `bash scripts/check-vocabulary.sh` PASS (0 NEW forbidden aliases); manual glossary-anchor check 15/15 resolve. Commit: n/a.
 
 ## Log
@@ -35,5 +35,7 @@ L1 (user request, verbatim): “Crear un R Stack Vocabulary MD Markdown File Ref
 4: Con 1, 2 y 3 puntos que te mencioné. ¿Podés empezar el explore multi scaving si es necesario? Y análisis y creación del plan de el punto 5 que mencionaste, de cómo reconstruirlo desde cero. Creo que tenemos bastante información curada para hacer eso. Parece straightforward. Y finalmente, puedes comparar esta estructural con el R Stack de Music de Navitron, Soul Seek y demás, y el de Shellyfing y media películas y series, ya que quizás todo este subsistema o sistema del R Stack y Steps que estás mencionando, específicamente la Markdown Table del punto 1 de adquisición, integridad, integridad, biblioteca, reader, metadata, ejecución, estado. Todos esos puntos ordenados deben quizás ser variables agnósticas a cualquier subsistema, ya sea de música, películas, videojuegos, libros, etcétera, del R Stack. Esto es un razonamiento muy extenso y arquitectural, así que necesito un deep thinking de tu parte.”
 
 L2: three parallel read-only scouts (ROMarr/Gamarr gap, DAT+cross-lane layers, vocabulary placement) returned path:line evidence; one inline spot check verified the glossary SSOT rule, the games-gap line, Gamarr `replicas: 0`, and the doc-link scripts. Key verdicts: the games `*arr` gap is already recorded at `docs/research/videogames-lane.md:67,85-86`; ROMarr is a reference/config-as-code app and Gamarr is wired at replicas 0, neither a deployed Sonarr-equivalent; no standalone DAT reference exists; `docs/conventions/ubiquitous-language.md:3-5` forbids a second term registry, so the new guide is a pointer, not a definitions file.
+
+L4 (delivery): slice boundary recorded at `37cd95b1` (5 files, 234 insertions). Strategy: `ask-on-risk`; no push or PR was requested. The branch already carries 31,346 authored changed lines in 395 commits since `main`, so publishing would need a chained-PR decision later.
 
 L3 (verification): first offline pass found 12 dead-path references and one forbidden alias quoted literally in the new plan; fixed by using full in-repo paths, `upstream:` escape hatch for other worktrees, and paraphrasing the alias. Second pass PASS. Manual anchor check caught two wrong anchors (`library-manager`, `metadata-enrichment`); both fixed and rechecked 15/15.

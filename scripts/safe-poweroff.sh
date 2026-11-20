@@ -22,10 +22,12 @@
 #   2. flux note      printed only — this script never suspends Flux. A
 #                     suspended kustomization left behind after boot is a
 #                     bigger surprise than the reconcile it avoids.
-#   3. quiesce        cordon the node (stops new scheduling), optionally drain
-#                     (`--drain`: pods are terminated before k3s stops, so
-#                     volumes can detach while the API is still up), then wait
-#                     (bounded) until every Longhorn volume reports `detached`.
+#   3. quiesce        cordon the node (stops new scheduling). On a multi-node
+#                     cluster --drain also evicts pods so volumes detach while
+#                     the API is up; on THIS single-node cluster eviction is
+#                     skipped (PDBs can never be satisfied) and the detach
+#                     wait is skipped too — volumes detach when step 4 stops
+#                     k3s and are verified post-boot, not before.
 #   4. stop k3s       `rc-service k3s stop` on OpenRC, `systemctl stop k3s` on
 #                     systemd (Arch), bounded by --timeout, then wait until the
 #                     k3s process is gone. No poweroff while k3s still runs.
@@ -37,14 +39,12 @@
 #                     recipe — see docs/guides/node-maintenance.md).
 #
 # SINGLE-NODE NOTE
-#   This cluster has one node, so drain has nowhere to migrate to: `--drain`
-#   TERMINATES the pods (that is the point — it detaches volumes while the API
-#   server is alive) and every workload is down until the node boots and is
-#   uncordoned. Step 3 cordons, and a cordon survives a reboot: the script
-#   prints the post-boot `kubectl uncordon` it owes you, because nothing else
-#   will. Without --drain, step 3 cannot wait for detach — nothing evicts the
-#   pods, so volumes stay `attached` until step 4 stops k3s; the script says so
-#   instead of burning the timeout on a wait that cannot succeed.
+#   This cluster has one node, so drain has nowhere to migrate to: eviction and
+#   the pre-stop detach wait are SKIPPED (measured 2026-11-20: PDBs block for
+#   3m, attach wait burns 180s). Step 3 cordons; k3s stop at step 4 is what
+#   detaches the volumes, and that is verified post-boot. A cordon survives a
+#   reboot: the script prints the post-boot `kubectl uncordon` it owes you.
+#   Without --drain, step 3 never attempted a detach wait anyway.
 #
 # USAGE
 #   scripts/safe-poweroff.sh                 # plan only (default, read-only)
@@ -58,8 +58,10 @@
 #   --execute               execute the sequence and stop after the sync (no
 #                           poweroff). Without --execute or --poweroff nothing
 #                           is mutated.
-#   --drain                 terminate pods before stopping k3s (single node:
-#                           all workloads stop; volumes detach pre-stop)
+#   --drain                 multi-node: evict pods before stopping k3s so
+#                           volumes detach while the API is still up.
+#                           single-node: cordon only; eviction and detach wait
+#                           are skipped (k3s stop performs the detach).
 #   --no-cordon             skip the cordon in step 3
 #   --skip-etcd-snapshot    skip step 1 (also drops the k3s-binary requirement)
 #   --quiesce-only          run steps 0-3 and stop: snapshot, cordon, drain and
@@ -383,7 +385,7 @@ fi
 if [[ $QUIESCE_ONLY -eq 1 ]]; then
   step "quiesce only — done"
   if [[ $EXECUTE -eq 1 ]]; then
-    printf '  node cordoned/drained and volumes detached; k3s left running\n'
+    printf '  node cordoned%s; k3s left running; volume detach happens when k3s stops (verify post-boot)\n' "$([[ $DRAIN -eq 1 ]] && printf ', eviction skipped on single-node' || printf '')"
   else
     printf '  [plan] would quiesce and stop there; nothing was changed\n'
   fi

@@ -8,10 +8,18 @@
 #     firmware presente -> config aplicada -> el emulador arranca
 #
 # y un eslabón que no se pudo probar se declara como hueco, nunca se saltea en
-# silencio. No reimplementa nada: el firmware lo trae `sdrl.py firmware`
+# silencio. Antes de esos tres corre `emu-restore.sh`: una prueba sintética de
+# backup → mutación → restore sobre `/config`, que se reporta aparte y **no**
+# entra en el 3/3 (S1/S6). No reimplementa nada: el firmware lo trae `sdrl.py firmware`
 # (adaptador `openbios-mit`, validación de tamaño + firma) y la config la
 # verifica `emu-apply.py --check` (drift = exit no cero). Este script sólo
 # ordena, interpreta y nombra.
+#
+# Prueba adicional (no cuenta en el 3/3): `emu-restore.sh` corre sobre una
+# fixture sintética de `/config` (BIOS, memcard y save-state), con artifacts en
+# el scratch del smoke: backup → mutación → restore → sha256 idéntico. Si falla,
+# se declara `restore-roundtrip-failed`; nunca se lee como arranque probado ni
+# como prueba con disco real.
 #
 # Chequeos:
 #
@@ -40,19 +48,26 @@
 #   --skip-boot       no ejecuta el chequeo de arranque. Se reporta como hueco
 #                     (`boot-skipped`), no como aprobado.
 #
+#   Sin nuevas banderas: el smoke también corre `scripts/emu-restore.sh` sobre
+#   una fixture sintética. Se reporta como `[restore]`, no cuenta en el 3/3 y
+#   no prueba un BIOS/save real: el arranque sin disco sigue siendo evidencia
+#   negativa (guía §8).
+#
 # Códigos de salida:
-#   0 los tres chequeos pasan
+#   0 los tres chequeos pasan y el restore sintético pasó
 #   2 uso inválido / archivo requerido ausente del repo
-#   4 hueco declarado: al menos un chequeo no pasó (o no se ejecutó)
+#   4 hueco declarado: al menos un chequeo (o el restore) no pasó
 #
 # Un 4 nunca es "casi verde": el script imprime el id del hueco y el detalle, y
 # nada más de la salida debe leerse como aprobación.
+# Fin de ayuda
 
 set -uo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 SDRL="${REPO_ROOT}/scripts/sdrl.py"
 APPLIER="${REPO_ROOT}/scripts/emu-apply.py"
+RESTORE="${REPO_ROOT}/scripts/emu-restore.sh"
 
 EXIT_OK=0
 EXIT_USAGE=2
@@ -76,7 +91,8 @@ SKIP_BOOT=0
 GAPS=()
 
 usage() {
-    sed -n '32,49p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+    sed -n '/^# Uso:/,/^# Fin de ayuda/p' "${BASH_SOURCE[0]}" |
+        sed '$d' | sed 's/^# \{0,1\}//'
 }
 
 die_usage() {
@@ -185,7 +201,7 @@ run_isolated() {
     fi
 }
 
-for required in "${SDRL}"; do
+for required in "${SDRL}" "${RESTORE}"; do
     [ -f "${required}" ] || {
         echo "emu-smoke: falta ${required} en el repo" >&2
         exit "${EXIT_USAGE}"
@@ -394,10 +410,30 @@ check_boot() {
     return 0
 }
 
+# --- prueba de restore (fuera del 3/3) -----------------------------------
+# Va primero: comprueba el mecanismo de recuperación del estado irreemplazable,
+# no un cuarto eslabón de la cadena de arranque.
+check_restore() {
+    local log="${SCRATCH}/restore.log"
+    local rc
+    say "emu-smoke: proof de restore sintético (no cuenta en el 3/3)"
+    if bash "${RESTORE}" --artifacts "${SCRATCH}/emu-restore" >"${log}" 2>&1; then
+        sed 's/^/    /' "${log}"
+        return 0
+    else
+        rc=$?
+        add_gap restore-roundtrip-failed \
+            "emu-restore.sh salió con rc=${rc}: backup/mutación/restore no probó recuperación byte-idéntica de la fixture sintética"
+        sed 's/^/    /' "${log}" >&2
+        return 1
+    fi
+}
+
 # --- ejecución ordenada ---------------------------------------------------
 passed=0
 total=3
 say ""
+check_restore || :
 if check_firmware; then passed=$((passed + 1)); fi
 if check_config; then passed=$((passed + 1)); fi
 if check_boot; then passed=$((passed + 1)); fi

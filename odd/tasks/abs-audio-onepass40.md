@@ -31,3 +31,5 @@ Lane: feat/abs-audio-onepass40
 **L3** (user, selection): "40k en los cuatro".
 
 **L4** (2026-11-20): lane opened from `forgejo/main` `defda7197`; previous lane `feat/abs-audio-optimization` was merged (#768) and remains untouched. Source WebM for `NJ0FkMyv1fw` already staged at `/tmp/abs-source/NJ0FkMyv1fw.webm`; the other three need download.
+
+**L5** (2026-11-20, T1): test-first observed RED (missing `opus40` key and default `opus32`), then added the preset and promoted it to CLI default in `scripts/abs-audio-optimize.py`. `docs/conventions/audio-optimization.md` now declares `opus40` as the default and keeps `opus32` as the lighter option. `python3 -m unittest tests/scripts/test_abs_audio_optimize.py` → 12 tests OK; full suite → 360 tests OK; `git diff --check` clean.

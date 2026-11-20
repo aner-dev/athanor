@@ -114,6 +114,8 @@ Dos lecciones de Gamarr que **siguen siendo verdad** y no dependen de qué proye
 
 La línea que hace útil la referencia: **ROMarr demuestra que el shape escala a un gestor real y que el registry es la pieza reusable.** Lo que no aporta es la procedencia: la clase de origen y el grantor son nuestros, se registran en el manifiesto y ninguna guía exige uno para admitir.
 
+La habilitación concreta es del operador: [ROMarr source policy](romarr-source-policy.md) y el catálogo de T4 que consume el selector de T5.
+
 Y no se hereda su configuración de fábrica: la lista de fuentes habilitadas se lee antes de arrancar, nunca después.
 
 ## 6. Lo que este contrato no decide: la bytes source

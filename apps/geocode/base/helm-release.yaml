@@ -79,6 +79,11 @@ spec:
               - name: http
                 containerPort: 8080
                 protocol: TCP
+              # Photon imports from the same PostgreSQL instance over the
+              # Service; declaring the port here is what makes :5432 routable.
+              - name: pgsql
+                containerPort: 5432
+                protocol: TCP
             probes:
               # gunicorn binds :8080 only AFTER the import finishes. Importing a
               # country extract takes tens of minutes, so the startup gate has to
@@ -199,3 +204,5 @@ spec:
         ports:
           http:
             port: 8080
+          pgsql:
+            port: 5432

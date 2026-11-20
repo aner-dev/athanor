@@ -46,7 +46,7 @@ Nuestros MP3 ya son el resultado de un WebM Opus de YouTube al que `ytdl-sub/you
 1. **No reinventar el encoder**: `ffmpeg` + `libopus` ya está instalado y es el estándar. No agregar dependencia de PyPI/Docker por un wrapper de 2 estrellas.
 2. **Sí construir una capa delgada propia**, porque ninguna herramienta evaluada cubre el contrato del homelab: ABX antes de fijar bitrate, backup del original, rename atómico, `POST /api/libraries/<id>/scan`, verificación de duración/tamaño/cover por `GET /api/items/:id` y trazabilidad en el `title.json`. Esa capa es una política de ~200 líneas, no un engine.
 3. **Preset candidato (sujeto a T2)**: Opus 32 kbps mono VBR en `.opus`, con AAC-LC 64 kbps mono como fallback documentado. Descartar MP3 re-encode salvo que el dispositivo del operador rechace Opus.
-4. **SSOT**: los valores van en una convención nueva bajo `docs/conventions/`; `spoken-library/SKILL.md` solo apunta a ella. `docs/research/spoken-audio-preset.md` queda como evidencia del preset de ingesta, no como norma de optimización.
+4. **SSOT**: los valores van en una convención nueva bajo `docs/conventions/`; `.agents/skills/spoken-library/SKILL.md` solo apunta a ella. `docs/research/spoken-audio-preset.md` queda como evidencia del preset de ingesta, no como norma de optimización.
 
 ## Gaps / próximos pasos
 

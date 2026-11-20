@@ -6,7 +6,7 @@ Date: 2026-11-20. Route: inline parent + one bounded writer for `viewer-config.y
 
 - `apps/tiles/base/networking/viewer-config.yaml` now requests `alternates: MAX_ALTERNATES` (2) from Valhalla, accepts `alternates[].trip`, and draws primary + alternates as separate GeoJSON layers (`route-<i>` / `route-line-<i>`) with a three-color palette and distinct widths.
 - `#route-info` renders one row per route: `más rápida` for the primary and `alternativa <i>` for each alternate, with km and duration. `#route-steps` renders the primary trip's `legs[0].maneuvers` instructions.
-- `setArmed(false)` clears every route layer/source and the step list; the CORS-simple `text/plain;charset=UTF-8` POST and the existing probe/Photon/Nominatim code are untouched.
+- At T4, `setArmed(false)` cleared every route layer/source and the step list; after the T7 merge into the typed A/B viewer this reset is owned by `clearRoutes()` in the typed submit path. The CORS-simple `text/plain;charset=UTF-8` POST and the existing probe/Photon/Nominatim code are untouched.
 - `tests/scripts/test-tiles-route-alternatives.sh` is the structural RED/GREEN guard.
 
 ## Evidence

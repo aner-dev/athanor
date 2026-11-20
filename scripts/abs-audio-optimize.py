@@ -30,6 +30,8 @@ PRESETS = {
                                         "-ac", "1", "-compression_level", "10"]},
     "opus32": {"ext": ".opus", "args": ["-c:a", "libopus", "-b:a", "32k", "-vbr", "on",
                                         "-ac", "1", "-compression_level", "10"]},
+    "opus40": {"ext": ".opus", "args": ["-c:a", "libopus", "-b:a", "40k", "-vbr", "on",
+                                        "-ac", "1", "-compression_level", "10"]},
     "opus48": {"ext": ".opus", "args": ["-c:a", "libopus", "-b:a", "48k", "-vbr", "on",
                                         "-ac", "1", "-compression_level", "10"]},
     "aac64": {"ext": ".m4a", "args": ["-c:a", "aac", "-b:a", "64k", "-ac", "1"]},
@@ -205,7 +207,7 @@ def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--input", required=True, type=Path, help="current audio file")
     parser.add_argument("--source", type=Path, help="original source for one-pass encoding")
-    parser.add_argument("--preset", choices=sorted(PRESETS), default="opus32")
+    parser.add_argument("--preset", choices=sorted(PRESETS), default="opus40")
     parser.add_argument("--backup-dir", type=Path, required=True)
     parser.add_argument("--dry-run", action="store_true", help="print the plan; write nothing")
     parser.add_argument("--decode-check", action="store_true", help="decode staging before replace")

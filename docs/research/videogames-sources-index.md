@@ -2,7 +2,7 @@
 
 Status: Research (`feat/arr-stack-videogames`, base `forgejo/main@a8e9e9517`). Spec: `odd/tasks/arr-stack-videogames.md` S10 / T14.
 Instancia la compuerta R7 y los cinco planos de `docs/conventions/metadata-enrichment.md` (§3 planos, §4 reglas, §7 forma de la index) para el dominio videojuegos. **No** reescribe el protocolo: sólo nombra el dominio. Sin MATERIAL secreto.
-Procedencia de cada afirmación: `docs/research/videogames-lane.md`, `docs/conventions/metadata-enrichment.md`, `docs/research/games-hardware-viability.md`. Lo que no está verificado ahí va marcado `[?] sin verificar` y se lista con su razón en §6. Este archivo es la interfaz que un agente lee **antes** de investigar; no es una lista de links.
+Procedencia de cada afirmación: `docs/research/videogames-lane.md`, `docs/conventions/metadata-enrichment.md`, `docs/research/games-hardware-viability.md`. Lo que no está verificado ahí va marcado `[?] sin verificar` y se lista con su razón en §6. Este archivo es la interfaz que un agente lee **antes** de investigar; no es una lista de links. Las filas de carátulas y de fuentes de bytes agregadas el 2026-11-19 tienen procedencia de research directo sobre las URLs que el operador pasó (registradas en `odd/tasks/games-sources-r7.md` L4), no de las tres fuentes originales.
 
 ## 0. La compuerta, en una regla
 
@@ -41,8 +41,30 @@ Una fuente que falla una sola letra **no se usa**: se lista como `rechazada (x)`
 | **Game Studies / DiGRA** | P3 | HTML a mano (§2) | erudición del dominio y actas; era `[?]` | marco académico: interpretación con bibliografía, no recepción | viva (lectura) |
 | **libretro-database** | P1 local (propuesta) | rechazada **(b)**: modo de acceso no documentado en las tres fuentes | rechazada **(c)**: cobertura y era sin declarar | candidata a tabla de nombres canónicos offline; queda como propuesta abierta, no como fuente usable | rechazada (b, c) |
 | **Repacks de scene como fuente de P1** | — | rechazada **(a)**: no hay clave de registro que los una a P0 | rechazada **(d)**: no cierra un hueco con nombre, es una categoría de archivo | el archivo es el que armó el uploader: es el ruido que un corpus de estudio tiene que excluir (`videogames-lane.md` §5.2) | rechazada (a, d) |
+| **`xlenore/psx-covers`** | P1 (carátulas) | URL determinista del Cover Downloader de DuckStation ≥0.1-5227: `https://raw.githubusercontent.com/xlenore/psx-covers/main/covers/default/${serial}.jpg` y variante `/covers/3d/${serial}.png`, con "Use Serial Files Name". Sin API; límite real = el archivo existe o no para ese serial | PS1/PS2 por serial; era `[?] sin verificar` (el README declara cobertura por prefijo, no rango de años). SLUS 1218/1316 (92,55 %), SLES 2261/2318 (97,54 %), SLPS 3083/3662 (84,19 %), SCES 591/616 (95,94 %), SCPS 398/518 (76,83 %); SCED 1/354 y SLED 1/236 | carátula por serial cuando IGDB o ScreenScraper no devuelven la del título: el nombre de archivo **es** la clave de registro del DAT, así que el join con P0 no necesita heurística | viva (HTTP pública) |
+| **`DiogoDeMendonca/PSX-Capas`** | — | rechazada **(b)**: mismo esquema `${serial}` y el README propio apunta al repo de xlenore, sin modo diferenciado | rechazada **(c)**: cobertura por prefijo distinta (SLPS 3012/3146, SCPS 387/417, SCED 0/349, SLED 0/223) pero sin era declarada | rechazada **(d)**: no cierra un hueco nuevo; es un fork con otro barrido del mismo conjunto | rechazada (b, c, d) |
+| **`duckstationbios.com`** | — | rechazada **(b)**: sitio HTML de guías; su política DMCA declara «We do not host BIOS files, game ROMs, ISOs» | rechazada **(c)**: sin cobertura ni era propias | rechazada **(d)**: el hueco de BIOS lo cierra el dump propio, no un artículo | rechazada (b, c, d) |
+| **`archive.org/details/Duckstation-PS1`** | — | rechazada **(b)**: descarga directa, sin modo documentado para agente; además un APK DuckStation 0.1-4582 de 2022 | rechazada **(c)**: 6 archivos, entre ellos `SCPH7501.BIN` (524.288 B, MD5 `1e68c231d0896b7eadcad1d7d8e76129`), sin era declarada | rechazada **(a, d)**: un BIOS de consola no tiene serial de juego que lo una a P0; ADR-129 §4 ya asignó el hueco al dump propio | rechazada (a, b, c, d) |
+| **GBAtemp «My PS1 Packs For DukStation»** | — | rechazada **(b)**: HTML leído a mano y carpeta de 4shared, sin límite declarado | rechazada **(c)**: packs de texturas para títulos sueltos, sin era | rechazada **(d)**: textura derivada no es un campo de identidad P0/P1 | rechazada (b, c, d) |
+| **`digitalfoundry.net/games/browse?system=ps3`** | — | rechazada **(b)**: HTML de catálogo; sin API declarada | rechazada **(c)**: catálogo multi-plataforma con scores y fechas, era `[?]` | rechazada **(a, d)**: sin id de IGDB publicado y los agregados de puntaje ya están cubiertos por OpenCritic/Metacritic (§2.2) | rechazada (a, b, d) |
 
-Conteo: **20 filas** — 13 `viva`, 5 `degradada`, 2 `rechazada`. De las vivas, cuatro son de lectura (P3), así que quedan **9 fuentes consultables por máquina**: IGDB, Wikidata, los tres DAT, MobyGames (pago), ScreenScraper `[?]`, OpenCritic (partners) y el export `gamelist.xml`. Ese es el número que importa cuando alguien planifica un pipeline de enrichment.
+Conteo: **26 filas** — 14 `viva`, 5 `degradada`, 7 `rechazada`. De las vivas, cuatro son de lectura (P3), así que quedan **9 fuentes consultables por máquina**: IGDB, Wikidata, los tres DAT, MobyGames (pago), ScreenScraper `[?]`, OpenCritic (partners) y el export `gamelist.xml`. La carátula de xlenore no suma a ese número: es un template determinista de archivos que consume el emulador, no una API de enriquecimiento. Ese es el número que importa cuando alguien planifica un pipeline de enrichment.
+
+### 1.1 Procedencia del research de 2026-11-19
+
+No son fuentes: son las once URLs que el operador pidió evaluar. Los veredictos viven en las filas de §1 y en `videogames-pc-integration.md` §4; se listan acá para que la procedencia sea trazable sin reconstruir el prompt original.
+
+- `https://github.com/xlenore/psx-covers` — admitida como P1 (§1).
+- `https://github.com/DiogoDeMendonca/PSX-Capas` — rechazada (b, c, d).
+- `https://duckstationbios.com/` — rechazada (b, c, d); es documentación, su DMCA declara no hostear BIOS.
+- `https://archive.org/details/Duckstation-PS1` — rechazada (a, b, c, d); contiene `SCPH7501.BIN` y un APK obsoleto.
+- `https://gbatemp.net/threads/my-ps1-packs-for-dukstation-updated-28-05-2025.668845/` — rechazada (b, c, d); texture packs en 4shared.
+- `https://coolrom.com/roms/psx/38514/Crash_Bash.php` — rechazada por integridad; ver tabla de bytes.
+- `https://vimm.net/vault/PS3` — rechazada por licitud pese a su DAT verificable; ver tabla de bytes.
+- `https://www.romspedia.com/roms/playstation-3` — rechazada por integridad y acceso; ver tabla de bytes.
+- `https://romsdl.com/es/roms/playstation-3` — rechazada por integridad y acceso; ver tabla de bytes.
+- `https://romsmania.games/playstation-3/` — rechazada por integridad y acceso; ver tabla de bytes.
+- `https://www.digitalfoundry.net/games/browse?system=ps3` — rechazada (a, b, d) como metadata; sirve a lo sumo para wantlist.
 
 ## 2. Los tres huecos que importan
 
@@ -77,6 +99,11 @@ En este dominio no hay endpoint, ni catálogo, ni dump de ensayo: P3 es **HTML l
 | Glitchwave / RYM | HTML | prohíbe acceso automatizado (§2) | archivo, no pipeline |
 | DAT (No-Intro / Redump / MAME-FBNeo) | manifiesto publicado | verificación CRC32+tamaño, determinista y repetible; sin ratio, sin invite, sin seeding | forma de CronJob, no de humano (`videogames-lane.md` §5.3) |
 | `gamelist.xml` | export local | depende de RomM ≥5.4.0 y de que el export siga existiendo | re-verificar antes de apostar (gap declarado en `videogames-lane.md` §8) |
+| carátulas `xlenore/psx-covers` | URL template + "Use Serial Files Name" | un archivo por serial; sin API, sin rate limit declarado; la cobertura real es la del README (los prefijos SCED/SLED están casi vacíos) | no es fuente de identidad: se deriva del serial que ya dio el DAT; es caché regenerable (R2), no activo |
+
+### Carátulas por serial — operación (P1)
+
+DuckStation ≥0.1-5227 trae Cover Downloader propio. Se usa el template `.../covers/default/${serial}.jpg` (o `/covers/3d/${serial}.png`) y se activa **"Use Serial Files Name"**; el nombre de archivo queda igual al serial del DAT. Es P1: caché que se puede perder y regenerar, no un activo de procedencia. La cobertura es desigual y por eso se declara por prefijo: SLES/SCES/SLUS por encima del 92 %, pero SCED 1/354 y SLED 1/236. Un título sin serial resuelto en P0 no tiene carátula por esta vía; se cae a IGDB/ScreenScraper o se registra el hueco.
 
 ## 4. Protocolo del agente, mecánico
 
@@ -111,3 +138,4 @@ Todo lo marcado `[?] sin verificar` en este archivo, con la razón:
 - **HowLongToBeat y Backloggd** — nombradas en el brief de T14; sin cobertura en las tres fuentes del repo.
 - **Era de casi todas las fuentes** — la columna se declara como obligación de la compuerta (c), pero los rangos no están verificados en las tres fuentes. Es la primera cosa a completar antes de tratar este registro como cerrado.
 - **Estado vivo de Kill Screen y Heterotopias** — nombradas como P3 en `metadata-enrichment.md` §6; vigencia editorial y paywall no verificados.
+- **Era de `xlenore/psx-covers`** — el README publica cobertura por prefijo de serial y créditos (`psxdatacenter.com`, `duckstation.org`), pero no un rango de años; la compuerta (c) queda incompleta hasta que se declare o se verifique contra el DAT.

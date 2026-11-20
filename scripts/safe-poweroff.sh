@@ -284,6 +284,7 @@ else
   printf '  cordon skipped (--no-cordon)\n'
 fi
 
+DETACH_WAIT=1
 if [[ $DRAIN -eq 1 ]]; then
   # Single-node: a drain has no target node to evacuate to. PDBs with
   # minAvailable>=1 or maxUnavailable>=1 can never be satisfied here, and
@@ -294,7 +295,9 @@ if [[ $DRAIN -eq 1 ]]; then
   NODE_COUNT="$(kubectl get nodes --no-headers 2>/dev/null | wc -l | tr -d ' ')"
   if [[ "$NODE_COUNT" -le 1 ]]; then
     printf '  single node (%s): skipping eviction — PDBs cannot be satisfied here;\n' "$NODE_COUNT"
-    printf '  Longhorn detach is achieved by stopping k3s, verified below.\n'
+    printf '  Longhorn detach happens at step 4 when k3s stops (API is down by then,\n'
+    printf '  so it is verified post-boot, not waited on here).\n'
+    DETACH_WAIT=0
   else
   if ! act "kubectl drain $NODE --ignore-daemonsets --delete-emptydir-data --force --timeout=${TIMEOUT}s" \
     kubectl drain "$NODE" --ignore-daemonsets --delete-emptydir-data --force --timeout="${TIMEOUT}s"; then
@@ -306,6 +309,7 @@ if [[ $DRAIN -eq 1 ]]; then
   fi
   fi
 
+  if [[ $DETACH_WAIT -eq 1 ]]; then
   # Wait until Longhorn reports every volume detached. Reads the volume state
   # the engine itself persists; `kubectl get volumeattachments` only covers CSI,
   # and a Longhorn volume can be attached with no VolumeAttachment left behind.
@@ -358,6 +362,9 @@ if [[ $DRAIN -eq 1 ]]; then
       show_pending 'waiting for detach' "$pending"
       sleep 5
     done
+  fi
+  else
+    printf '  single node: no pre-stop detach wait (volumes detach when k3s stops at step 4)\n'
   fi
 else
   printf '%s\n' \

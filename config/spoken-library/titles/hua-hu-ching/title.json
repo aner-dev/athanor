@@ -7,7 +7,7 @@
   },
   "library": "audiobooks",
   "paths": [
-    "/audiobooks/AMA Audiolibros/Hua Hu Ching.mp3"
+    "/audiobooks/Hua Hu Ching/ex9TKfHTEdY.opus"
   ],
   "metadata": {
     "title": "Hua Hu Ching",
@@ -68,8 +68,19 @@
       "role": "source-dump",
       "source_title": "Lao Tse - Hua Hu Ching (Meditaciones Taoístas) [Audiolibro Completo en Español] \"Voz Real Humana\"",
       "cover_sha256": "46e7b0fca8d34ec5c9215eee3bc5ea27a6a1b4e2a05df1e48a9cdaa73514fa43"
+    },
+    {
+      "url": "https://www.youtube.com/watch?v=ex9TKfHTEdY",
+      "retrieved_at": "2026-11-20",
+      "role": "audio-optimization",
+      "preset": "opus40",
+      "one_pass": true,
+      "source_dump_sha256": "cc6577cf898df6b38754f8ac3d7c0322235915b94f1cdf49481bd209c3554e4e",
+      "output_sha256": "54b2e0b2689e8d9199287c303cb6ad5648ef379226052fc5a9e77fe1933803e3",
+      "before_bytes": 122644268,
+      "after_bytes": 39758266
     }
   ],
   "_why_json": "Repo DATA; JSON avoids the YAML validator trap. Source-derived P1 pending human review (_review_required).",
-  "abs_item_id": "ca6cee71-d763-4ce3-8611-8c0fa9d2098f"
+  "abs_item_id": "cf60082f-ed97-4bf3-8e5c-5536065326fe"
 }

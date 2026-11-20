@@ -205,6 +205,31 @@ class HarnessTests(unittest.TestCase):
                             for _, h in calls))
 
 
+class Preset40Tests(unittest.TestCase):
+    """S1/S4: the operator-selected one-pass preset must be available and default."""
+
+    def setUp(self):
+        spec = importlib.util.spec_from_file_location("abs_audio_optimize_40", SCRIPT)
+        self.module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(self.module)
+
+    def test_opus40_registered_with_expected_args(self):
+        preset = self.module.PRESETS["opus40"]
+        self.assertEqual(preset["ext"], ".opus")
+        self.assertIn("libopus", preset["args"])
+        self.assertIn("40k", preset["args"])
+        self.assertIn("-ac", preset["args"])
+        self.assertIn("1", preset["args"])
+
+    def test_cli_defaults_to_opus40(self):
+        with mock.patch.object(self.module, "optimize",
+                               return_value={"applied": False}) as optimize:
+            code = self.module.main(["--input", "book.mp3",
+                                     "--backup-dir", "backup", "--dry-run"])
+        self.assertEqual(code, 0)
+        self.assertEqual(optimize.call_args.args[1], "opus40")
+
+
 class IndependentSpecProbeTests(unittest.TestCase):
     """Extra fail-closed probes from the fresh review."""
 

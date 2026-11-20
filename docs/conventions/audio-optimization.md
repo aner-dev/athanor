@@ -16,7 +16,8 @@ replace, ABS scan and API read-back. `scripts/abs-audio-optimize.py` is that lay
 
 | Preset | ffmpeg args | Container | Use |
 | --- | --- | --- | --- |
-| `opus32` (default) | `-c:a libopus -b:a 32k -vbr on -ac 1 -compression_level 10` | `.opus` | Spoken audiobooks. RFC 7587 fullband-speech sweet spot; ~74 % size reduction measured on our speech sample. |
+| `opus40` (default) | `-c:a libopus -b:a 40k -vbr on -ac 1 -compression_level 10` | `.opus` | Operator-selected after listening to one-pass samples. ~68 % size reduction projected for the four AMA books; removes the MP3 generation when used with `--source`. |
+| `opus32` | `-c:a libopus -b:a 32k -vbr on -ac 1 -compression_level 10` | `.opus` | Lighter option (~74 % saving). Valid, but the operator preferred 40k on the same content. |
 | `opus48` | same with `-b:a 48k` | `.opus` | Operator opts up after ABX, or intro music matters. |
 | `opus24` | same with `-b:a 24k` | `.opus` | Maximum compression; ABX gate mandatory, not a default. |
 | `aac64` (fallback) | `-c:a aac -b:a 64k -ac 1` | `.m4a` | Device refuses Opus. FFmpeg guide: 64 kbps/channel for transparency. |

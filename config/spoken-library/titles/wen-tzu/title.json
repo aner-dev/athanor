@@ -7,7 +7,7 @@
   },
   "library": "audiobooks",
   "paths": [
-    "/audiobooks/AMA Audiolibros/Wen-tzu.mp3"
+    "/audiobooks/Wen-tzu/4PyyBCRpco8.opus"
   ],
   "metadata": {
     "title": "Wen-tzu",
@@ -81,8 +81,19 @@
       "role": "source-dump",
       "source_title": "Lao Tse - Wen-tzu (Audiolibro Completo en Español)",
       "cover_sha256": "49a73f89a70b9e72a853c0a39aa87f5ce866a623c20253f089eb79f9b4578072"
+    },
+    {
+      "url": "https://www.youtube.com/watch?v=4PyyBCRpco8",
+      "retrieved_at": "2026-11-20",
+      "role": "audio-optimization",
+      "preset": "opus40",
+      "one_pass": true,
+      "source_dump_sha256": "36c378d9339e5b0f750a76a903098fed0def9d38698187fd3d52d2393e33d1fa",
+      "output_sha256": "c6d13608d82972643c5c294a839a05d0439ed972c43b81db181777e175df0c1b",
+      "before_bytes": 520709420,
+      "after_bytes": 166346507
     }
   ],
   "_why_json": "Repo DATA; JSON avoids the YAML validator trap. Source-derived P1 pending human review (_review_required).",
-  "abs_item_id": "6688e593-752c-45a6-9741-e84b9b56f844"
+  "abs_item_id": "b5391df5-d221-4183-91f7-1f7b903a91b8"
 }

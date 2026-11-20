@@ -49,10 +49,13 @@ printf '%s\n' "$view" | grep -q 'm.instruction' \
   || fail "maneuver instruction text is not used"
 
 # --- 4. the cache-buster moved with app.js ---------------------------------
-printf '%s\n' "$view" | grep -q '/app.js?v=alts' \
-  || fail "app.js cache-buster was not bumped for the alternatives UI"
-if printf '%s\n' "$view" | grep -q '/app.js?v=probe'; then
+printf '%s\n' "$view" | grep -Fq '/app.js?v=typed-alts' \
+  || fail "app.js cache-buster is not /app.js?v=typed-alts"
+if printf '%s\n' "$view" | grep -Fq '/app.js?v=probe'; then
   fail "stale ?v=probe URL survived; browsers would reuse the previous script"
+fi
+if printf '%s\n' "$view" | grep -Fq '/app.js?v=typed-ab'; then
+  fail "stale ?v=typed-ab URL survived; browsers would reuse the previous script"
 fi
 
 # --- 5. the earlier contracts survive --------------------------------------
@@ -62,6 +65,71 @@ printf '%s\n' "$view" | grep -q 'new URL("/api", SUGGEST)' \
   || fail "Photon autosuggest was lost while wiring alternatives"
 printf '%s\n' "$view" | grep -q 'text/plain;charset=UTF-8' \
   || fail "the CORS-simple routing POST header was lost"
+
+# --- 6. the merge keeps BOTH the typed A/B slice and the alternates slice ---
+raw="$(cat "$VIEWER")"
+if printf '%s\n' "$raw" | grep -Eq '^(<<<<<<<|=======|>>>>>>>)'; then
+  fail "unresolved conflict markers remain in $VIEWER"
+fi
+for needle in 'id="route-form"' 'id="route-origin"' 'id="route-destination"' \
+  'id="route-mode"' 'value="fast"' 'value="shortest"' \
+  '.route-fields input, .route-fields select, #route-form button' \
+  '.route-fields label'; do
+  printf '%s\n' "$raw" | grep -Fq -- "$needle" || fail "typed form lost $needle"
+done
+printf '%s\n' "$raw" | grep -Fq '#route-info .swatch' \
+  || fail "route-info lost its color swatch style"
+for needle in 'async function geocodeAddress(q, limit)' \
+  'function clearMarkers()' 'function pin(lngLat, color)' \
+  'function pointFrom(row)' 'function renderSteps(trip)' \
+  'm.instruction' 'wireProbe()'; do
+  printf '%s\n' "$view" | grep -Fq -- "$needle" || fail "shared viewer contract lost $needle"
+done
+
+has() { printf '%s\n' "$2" | grep -Fq -- "$1"; }
+route="$(printf '%s\n' "$view" | awk '/function wireRoute\(map\) \{/{inside=1} inside{print} inside && /^    \}/{exit}')"
+route_raw="$(printf '%s\n' "$raw" | awk '/function wireRoute\(map\) \{/{inside=1} inside{print} inside && /^    \}/{exit}')"
+[ -n "$route" ] || fail "wireRoute body could not be extracted"
+if printf '%s\n' "$route" | grep -Eq 'btn|armed|setArmed|map\.on\("click"'; then
+  fail "wireRoute still selects origin/destination by map click instead of typed input"
+fi
+for needle in 'async function route(from, to, mode)' \
+  'alternates: MAX_ALTERNATES' 'costing_options: mode === "shortest"' \
+  'function clearRoutes()' 'map.removeLayer(layerId)' 'map.removeSource(sourceId)' \
+  'function drawRoutes(primary, alternates, mode)' \
+  'const trips = [primary].concat(' \
+  'decodePolyline(trip.legs[0].shape, 6)' \
+  'ROUTE_COLORS[i % ROUTE_COLORS.length]' \
+  'fmtKm(trip.summary.length)' 'fmtDuration(trip.summary.time)' \
+  '"más rápida"' '"más corta"' '"alternativa " + i' \
+  'renderSteps(primary)' 'map.fitBounds(' \
+  'geocodeAddress(originText, 1)' 'geocodeAddress(destText, 1)' \
+  'await route(from, to, mode)' 'clearMarkers();' \
+  'drawRoutes(result.primary, result.alternates, mode)'; do
+  has "$needle" "$route" || fail "wireRoute lost $needle"
+done
+for needle in 'pin([from.lng, from.lat], "#16a34a")' \
+  'pin([to.lng, to.lat], "#dc2626")'; do
+  has "$needle" "$route_raw" || fail "submit flow lost $needle"
+done
+
+# The submit path must geocode first, then route, clear, draw and pin.
+line_of() { printf '%s\n' "$route" | grep -nF -- "$1" | head -1 | cut -d: -f1; }
+a="$(line_of 'geocodeAddress(originText, 1)')"
+b="$(line_of 'geocodeAddress(destText, 1)')"
+r="$(line_of 'await route(from, to, mode)')"
+c="$(line_of 'clearMarkers();')"
+d="$(line_of 'drawRoutes(result.primary, result.alternates, mode)')"
+p="$(line_of 'pin([from.lng, from.lat]')"
+prev=0
+for n in "$a" "$b" "$r" "$c" "$d" "$p"; do
+  case "$n" in
+    ''|*[!0-9]*) fail "submit flow does not geocode -> route -> clear -> draw -> pin in order" ;;
+    *) [ "$n" -gt "$prev" ] \
+         || fail "submit flow does not geocode -> route -> clear -> draw -> pin in order" ;;
+  esac
+  [ -n "$n" ] && prev="$n"
+done
 
 if [ "$FAILED" -eq 0 ]; then
   ok "alternates are requested, drawn and summarized; maneuvers render"

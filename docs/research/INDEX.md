@@ -60,6 +60,7 @@ Upstream: `cilium/cilium#49784` (ours, open), `#35559`/`#30510`/`#32592`
 
 | Doc | About |
 | --- | ----- |
+| [tankarr-manga-pilot](tankarr-manga-pilot.md) | 2026-11-20 · Piloto semántico de Tankarr `v0.16.0` contra `20th Century Boys`: negative control y fixture de 249 capítulos pasan (2 tests, exit 0); veredicto **semántica PASS / deployment NOT READY** — chart OCI, UID/GID 568, PVCs, auth/secreto y gates provider/VPN siguen bloqueantes |
 | [abs-audio-optimization-engine](abs-audio-optimization-engine.md) | 2026-11-20 · Research T1: ¿reinventamos la optimización de audio? El encoder ya existe (`ffmpeg`/`libopus`); `abopus` aporta la política de Opus 24-32k mono y `ffmpeg-skill` la disciplina probe→dry-run→verify, pero ninguno cubre ABX + backup + API de ABS. Veredicto: capa propia delgada, sin dependency nueva; Opus 32k mono candidato con AAC-LC 64k mono como fallback |
 | [ci-throughput-decisions](ci-throughput-decisions.md) | 2026-11-19 · Decisión de la ronda: triggers primero (skip-ci/path gate), concurrencia ya cubierta por el default de Forgejo, caché condicional a baseline (servidor interno + PVC → vendor action → gha-cache-server → RustFS/R2), capacity 3 solo con 48 h de métricas |
 | [ci-provider-reanalysis](ci-provider-reanalysis.md) | 2026-11-19 · Reanálisis de GitHub Actions / providers externos: costo hosted ≈ USD 0.10/PR no es el bloqueo; lo son checkout vendoreado, secret boundary, registry, gate plumbing y política mirror-only. Forgejo sigue autoritativo; revisar solo con espera de cola medida |

@@ -1,6 +1,6 @@
 # ROMarr config as code — T2
 
-Status: Active. Lane: `feat/romarr-as-code` (base `forgejo/main@6989aa926`). SSOT: `odd/tasks/romarr-as-code-plan.md` (en `main`).
+Status: Closed — PR #729 merged at e42a0b41. Lane: `feat/romarr-as-code` (base `forgejo/main@6989aa926`). SSOT: `odd/tasks/romarr-as-code-plan.md` (en `main`).
 
 ## Specs
 
@@ -9,7 +9,7 @@ Status: Active. Lane: `feat/romarr-as-code` (base `forgejo/main@6989aa926`). SSO
 
 ## Tasks
 
-- **T2** — S6, S8 — route `feat/romarr-as-code` — commit: `7cda578fc` (post-rebase onto `e2e47187b`).
+- **T2** — S6, S8 — route `feat/romarr-as-code` — commit: `e42a0b41` (merge de PR #729).
 
 ## Log
 

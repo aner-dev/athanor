@@ -1,6 +1,6 @@
 # Bytes source selector — T5
 
-Status: Active. Lane: `feat/bytes-source-selector` (base `forgejo/main@6989aa926`). SSOT: `odd/tasks/romarr-as-code-plan.md` (en `main`).
+Status: Closed — PR #739 merged at ac455503c. Lane: `feat/bytes-source-selector` (base `forgejo/main@6989aa926`). SSOT: `odd/tasks/romarr-as-code-plan.md` (en `main`).
 
 ## Specs
 
@@ -9,7 +9,7 @@ Status: Active. Lane: `feat/bytes-source-selector` (base `forgejo/main@6989aa926
 
 ## Tasks
 
-- **T5** — S4, S9 — route `feat/bytes-source-selector` — commit: `3dd194be2` (post-rebase onto `d514dcb7`).
+- **T5** — S4, S9 — route `feat/bytes-source-selector` — commit: `3dd194be2` + `c6f1b9de` (fix de policy-id); merge de PR #739 en `ac455503c`.
 
 ## Log
 

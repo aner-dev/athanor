@@ -1,6 +1,6 @@
 # ROMarr source policy catalog — T4
 
-Status: Active. Lane: `docs/romarr-source-policy` (base `forgejo/main@6989aa926`). SSOT: `odd/tasks/romarr-as-code-plan.md` (en `main`).
+Status: Closed — PR #732 merged at 936c23b4. Lane: `docs/romarr-source-policy` (base `forgejo/main@6989aa926`). SSOT: `odd/tasks/romarr-as-code-plan.md` (en `main`).
 
 ## Specs
 
@@ -10,7 +10,7 @@ Status: Active. Lane: `docs/romarr-source-policy` (base `forgejo/main@6989aa926`
 
 ## Tasks
 
-- **T4** — S4, S5, S6 — route `docs/romarr-source-policy` — commit: `9d3675b17` (post-rebase onto `e2e47187b`).
+- **T4** — S4, S5, S6 — route `docs/romarr-source-policy` — commit: `936c23b4` (merge de PR #732).
 
 ## Log
 

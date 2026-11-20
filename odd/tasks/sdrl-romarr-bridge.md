@@ -1,6 +1,6 @@
 # SDRL ↔ ROMarr staging bridge — T3
 
-Status: Active. Lane: `feat/sdrl-romarr-bridge` (base `forgejo/main@6989aa926`). SSOT: `odd/tasks/romarr-as-code-plan.md` (en `main`).
+Status: Closed — PR #731 merged at d514dcb7. Lane: `feat/sdrl-romarr-bridge` (base `forgejo/main@6989aa926`). SSOT: `odd/tasks/romarr-as-code-plan.md` (en `main`).
 
 ## Specs
 
@@ -9,7 +9,7 @@ Status: Active. Lane: `feat/sdrl-romarr-bridge` (base `forgejo/main@6989aa926`).
 
 ## Tasks
 
-- **T3** — S7, S8 — route `feat/sdrl-romarr-bridge` — commit: `7de1280ec` (post-rebase onto `e2e47187b`).
+- **T3** — S7, S8 — route `feat/sdrl-romarr-bridge` — commit: `d514dcb7` (merge de PR #731; rama compartida, absorbió `forgejo/main` con el merge `42c0a493c`).
 
 ## Log
 

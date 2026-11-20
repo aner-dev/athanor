@@ -110,3 +110,27 @@ evidence de la lane de doblaje; este trabajo no los tocó.
 - Procedimiento: [`docs/guides/spoken-library-metadata-enrichment.md`](../guides/spoken-library-metadata-enrichment.md).
 - Denylist y topología: [`docs/research/spoken-library-topology.md`](spoken-library-topology.md).
 - Tracker y log de evidencia: [`odd/tasks/abs-metadata-enrichment.md`](../../odd/tasks/abs-metadata-enrichment.md).
+
+### 6.1 Origen de la metadata: Metadata Enrichment Discovery
+
+La metadata derivada de la fuente de vendoreo (yt-dlp/YouTube) es **caché P1 con procedencia**
+(URL, `retrieved_at`, sha256 del dump y sha256 de la portada cuando los bytes existan), revisable en
+el repo antes de aplicarse por API. La captura usa `yt-dlp --dump-single-json`; la derivación la hace
+`python3 scripts/abs-metadata-discover.py --check` (o su modo apply por default, sin `--check`), sin
+sockets contra ABS. No es conocimiento
+P3/P4: la crítica, la nota propia, `dedup` y `watch_status` siguen en el vault y ningún campo del
+discovery los toca. Protocolo normativo y ejemplo medido del Tao:
+[`.agents/skills/spoken-library/references/metadata-enrichment-discovery.md`](../../.agents/skills/spoken-library/references/metadata-enrichment-discovery.md).
+
+## 7. Aplicación live medida (T9)
+
+- La metadata se aplicó por API con la API Key del host-plane y se verificó por `GET /api/items/:id`:
+  `Tao Te King`, `authors=[Lao Tse]`, `narrators=[AMA Audiolibros]`, `language=es`, descripción de 501
+  caracteres y `coverPath` presente. `GET /api/items/:id/cover` → 200, 16 KB servidos.
+- ABS **re-codifica** la portada subida (repo JPEG 256.174 bytes → 16.208 bytes servidos): la
+  verificación post-write no puede exigir hash byte-identical. Se exige imagen servida válida y se
+  guarda un marcador de idempotencia en `$XDG_STATE_HOME/spoken-library/cover-applied.json`
+  (`ABS_ENRICH_STATE` lo overridea) con sha256 local y valor de `cover.value`.
+- `GET /api/libraries/:id/items` es **minificado** y omite `authors`/`narrators`: no sirve para
+  calcular drift ni para readback. Usar siempre `GET /api/items/:id` para ambas cosas.
+- Idempotencia medida en vivo: dos corridas consecutivas → `0 updated / 6 unchanged`.

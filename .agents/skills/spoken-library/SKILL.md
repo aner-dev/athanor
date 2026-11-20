@@ -68,6 +68,21 @@ Invariantes API (no negociables):
 - `match` es explícito (`overrideCover`/`overrideDetails`) y requiere allowlist del operador: el scan
   local no busca providers. El orden default de `metadataPrecedence` NO está verificado: no depender de él.
 
+## Metadata Enrichment Discovery (pre/post-vendoreo)
+
+Cuando la metadata P1 todavía no está declarada, se deriva de la fuente de vendoreo, no de la memoria
+del operador. Norma completa:
+[`.agents/skills/spoken-library/references/metadata-enrichment-discovery.md`](references/metadata-enrichment-discovery.md).
+
+La captura se hace con `yt-dlp --dump-single-json --skip-download --no-playlist` sobre la URL pública
+del video; el dump es caché efímera fuera del repo y se identifica por sha256 en `provenance[]`. La CLI
+de discovery es `python3 scripts/abs-metadata-discover.py --check --info <dump> --title <title.json>
+--cover <thumbnail>`: `--check` imprime el candidato sin escribir; la corrida sin `--check` actualiza
+el spec y la portada local. El candidato trae marcadores de confianza; las celdas no deterministas pasan
+por revisión antes de entrar en `title.json`. Después se usan los comandos ya documentados
+(`--check` → `--dry-run` → `--apply` → readback). Sin UI clicks, sin providers nuevos y sin inventar
+un nombre humano: esta sección no relaja ninguna de las prohibiciones de abajo.
+
 ## Prohibiciones
 
 - Cero UI clicks fuera del setup inicial (`Admin` + garbage KeePassXC).

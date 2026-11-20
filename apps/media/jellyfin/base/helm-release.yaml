@@ -165,11 +165,11 @@ spec:
                     import base64 as _b64
                     z = zipfile.ZipFile(io.BytesIO(_b64.b64decode(
                         pathlib.Path("/seed/sso-auth_6.1.0.0.zip.b64").read_bytes())))
-                        for n in z.namelist():
-                            if n.startswith("/") or ".." in pathlib.PurePosixPath(n).parts:
-                                sys.exit("sso-seed: ERROR refusing zip member " + n)
-                        plugin.mkdir(parents=True, exist_ok=True)
-                        z.extractall(plugin)
+                    for n in z.namelist():
+                        if n.startswith("/") or ".." in pathlib.PurePosixPath(n).parts:
+                            sys.exit("sso-seed: ERROR refusing zip member " + n)
+                    plugin.mkdir(parents=True, exist_ok=True)
+                    z.extractall(plugin)
                     for p in plugin.rglob("*"):
                         os.chmod(p, 0o755 if p.is_dir() else 0o644)
                     log("installed " + str(len(list(plugin.iterdir()))) + " entries into " + str(plugin))

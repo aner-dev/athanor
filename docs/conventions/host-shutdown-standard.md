@@ -56,9 +56,10 @@ athanor-node-01` after boot (the script prints this debt).
 
 ## Failure contract
 
-A failing step stops the sequence with the host still up and k3s still
-running (`STOPPED (host still up)`, exit 1). That is success: never bypass it
-to force a shutdown. Diagnose using `docs/guides/safe-poweroff-human-guide.md`
+A failing step stops the sequence **before poweroff** (`STOPPED (host still
+up)`, exit 1). That is success: never bypass it to force a shutdown. Failures
+in steps 0-4 leave k3s running; a `sync` failure in step 5 leaves k3s stopped
+but the host still up and unpowered. Diagnose using `docs/guides/safe-poweroff-human-guide.md`
 §Failure playbook, then retry. Failure modes already seen and fixed: PDB
 eviction loop, impossible pre-stop detach wait, `doas` authentication failure.
 

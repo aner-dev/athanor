@@ -1,0 +1,6 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+# Chart source only. The HelmRelease, CNP and storage are a later workload
+# slice after image-digest, UID/GID, PVC sizing and auth/secret decisions.
+resources:
+  - repository-oci.yaml

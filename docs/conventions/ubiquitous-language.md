@@ -259,6 +259,34 @@ Each entry uses: **Term / Status / Definition / Avoid / Relations / Flagged ambi
 - **Relations:** child of `homepage`; alternative to silence is declared absence, never an empty card.
 - **Flagged ambiguity:** none.
 
+### dat — proposed (2026-11-18)
+
+- **Definition:** the integrity manifest used by the games lane: a per-file list of name, size and checksum published by DAT projects (No-Intro for cartridges, Redump for optical media, MAME/FBNeo for arcade). It is an independent integrity subject: it identifies bytes, it is not a source of bytes and it is not a reader catalog.
+- **Avoid:** `ROM list`, `game catalog` (that is the RomM catalog), `torrent list`, `DAT` as a synonym for a download source.
+- **Relations:** consumed by the DAT writer/igir before `promote`; `docs/research/videogames-lane.md:86` is the SSOT for why index categories cannot replace it.
+- **Flagged ambiguity:** uppercase `DAT` is the manifest; never use it for a database or a tracker definition.
+
+### torznab — proposed (2026-11-18)
+
+- **Definition:** the torrent-flavoured Newznab XML search API spoken by torrent indexers, Prowlarr, Jackett and BitMagnet.
+- **Avoid:** `TorZNav`, `torrent API` unqualified.
+- **Relations:** one of the API shapes normalised by Prowlarr; distinct from `newznab`.
+- **Flagged ambiguity:** none.
+
+### newznab — proposed (2026-11-18)
+
+- **Definition:** the original Usenet indexer XML search API; the protocol shape that `torznab` extends for torrents.
+- **Avoid:** using it for torrent indexers (that is `torznab`); `NZB` as a synonym for a torrent.
+- **Relations:** historical parent of `torznab`; consumed by Usenet download clients, not by qBittorrent.
+- **Flagged ambiguity:** none.
+
+### metadata-enrichment — proposed (2026-11-18)
+
+- **Definition:** the domain-agnostic protocol for separating regenerable metadata (P0/P1) from operator-owned knowledge (P3/P4); the plan lives in `docs/conventions/metadata-enrichment.md`, each lane instantiates it with its own table.
+- **Avoid:** “filling in fields”, “scraping more metadata”, treating a reader's cache as operator knowledge.
+- **Relations:** consumed by RomM/Navidrome/Jellyfin readers and the vault; never a writer of `media-library`.
+- **Flagged ambiguity:** distinct from `dat`, which identifies bytes, not context.
+
 ## Rejected terms
 
 | Term | Reason | Date |

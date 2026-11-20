@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Offline, read-only gt fake for tests/ci-watch/run-metrics.sh.
 # Logs argv to $GT_LOG; serves fixtures/runs-metrics.json on the runs API.
-# GT_METRICS_CASE selects: fixture (default) | missing-ts | fail | garbage.
+# GT_METRICS_CASE selects: fixture (default) | missing-ts | with-capabilities | fail | garbage.
 # Any mutation verb exits 99 (never contacts a live service).
 set -uo pipefail
 
@@ -38,6 +38,23 @@ data = json.loads(raw)
 run = data["workflow_runs"][0]
 run.pop("started", None)
 run.pop("stopped", None)
+print(json.dumps(data))
+' "$FIXTURE" || exit 1
+    exit 0
+    ;;
+  with-capabilities)
+    python3 -c '
+import json, re, sys
+raw = open(sys.argv[1], encoding="utf-8").read()
+raw = "".join(" " if ord(c) < 32 else c for c in raw)
+raw = re.sub(r"\\(?![\"\\/bfnrtu])", r"\\\\", raw)
+data = json.loads(raw)
+for run in data["workflow_runs"]:
+    run["duration"] = 15
+    run["runner_id"] = "runner-local"
+    run["cache"] = {"enabled": True}
+    run["cache_hit"] = False
+    run["steps"] = [{"name": "build", "status": "success"}]
 print(json.dumps(data))
 ' "$FIXTURE" || exit 1
     exit 0

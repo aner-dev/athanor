@@ -8,6 +8,8 @@
 # Covers odd/tasks/ci-observability-hardening.md T8 + T10:
 #   1. happy path exits 0, reports runs=4 and nonzero run-minutes
 #   2. exactly one JSONL row with all required keys is appended
+#   2b. three capability verdicts are INCOMPLETE with exact missing fields
+#   2c. capability fields present in the fetched payload flip to MEASURABLE
 #   3. missing timestamp exits 2 INCOMPLETE without appending a bogus row
 #   4. API failure / unparsable payload also exit 2 INCOMPLETE, no row
 #   5. read-only: no trigger/rerun/cancel/dispatch/mutate argv reaches the fake
@@ -66,7 +68,7 @@ rows2="$(wc -l <"$STATE1" | tr -d ' ')"; [ "$rows2" = "1" ] && ok "2 exactly one
 python3 -c '
 import json, sys
 row = json.loads(open(sys.argv[1]).readline())
-want = ["ts","window_hours","runs","runs_per_day","total_run_minutes","mean_minutes","p95_minutes","max_minutes","max_concurrent_runs","status_success","status_failure","status_cancelled","other_status","fallback_started_count","missing_timestamps"]
+want = ["ts","window_hours","runs","runs_per_day","total_run_minutes","mean_minutes","p95_minutes","max_minutes","max_concurrent_runs","status_success","status_failure","status_cancelled","other_status","fallback_started_count","missing_timestamps","capabilities"]
 assert sorted(row) == sorted(want), sorted(row)
 checks = {"ts":1763664000,"runs":4,"total_run_minutes":130,"mean_minutes":32.5,"p95_minutes":50,"max_minutes":50,"max_concurrent_runs":2,"status_success":2,"status_failure":1,"status_cancelled":1,"other_status":0,"fallback_started_count":1,"missing_timestamps":0}
 for key, value in checks.items(): assert row[key] == value, (key, row[key], value)
@@ -76,6 +78,58 @@ print("row ok")
 rc2=$?
 [ "$rc2" = 0 ] && ok "2 all required keys and values" || bad "2 row validation" "$(tail -2 "$SCRATCH/row2.out")"
 tail -1 "$SCRATCH/row2.out"
+
+# --- 2b: T10 capability verdicts when the fetched payload lacks the fields ---
+echo "--- 2b: capability verdicts (absent fields) ---"
+python3 -c '
+import json, sys
+row = json.loads(open(sys.argv[1]).readline())
+caps = row.get("capabilities")
+assert isinstance(caps, dict), caps
+want = {
+    "billed_minutes": ["duration", "runner_id"],
+    "cache_hit": ["cache", "cache_hit"],
+    "step_failure": ["steps"],
+}
+assert sorted(caps) == sorted(want), sorted(caps)
+for name, missing in want.items():
+    assert caps[name] == {"status": "INCOMPLETE", "missing_fields": missing}, (name, caps.get(name))
+blob = json.dumps(caps, separators=(",", ":"))
+for forbidden in ("0", "null", "OK"):
+    assert forbidden not in blob, (forbidden, blob)
+print("capabilities exact")
+' "$STATE1" >"$SCRATCH/caps2b.out" 2>&1
+rc2b=$?
+[ "$rc2b" = 0 ] && ok "2b three INCOMPLETE verdicts with exact missing fields" || bad "2b verdicts" "$(tail -2 "$SCRATCH/caps2b.out")"
+tail -1 "$SCRATCH/caps2b.out"
+
+lines2b=0
+for expected in \
+  'capability billed_minutes=INCOMPLETE missing=duration,runner_id' \
+  'capability cache_hit=INCOMPLETE missing=cache,cache_hit' \
+  'capability step_failure=INCOMPLETE missing=steps'; do
+  printf '%s' "$out1" | grep -Fq -- "$expected" && lines2b=$((lines2b + 1))
+done
+[ "$lines2b" = 3 ] && ok "2b one compact human line per capability" || bad "2b human lines" "$lines2b/3"
+
+# --- 2c: T10 fields present in the fetched payload -> MEASURABLE ---
+echo "--- 2c: capability fields present -> MEASURABLE ---"
+STATE2C="$SCRATCH/case2c.jsonl"
+out2c="$(run_metrics with-capabilities "$STATE2C")"; rc2c=$?
+echo "$out2c" | tail -3
+[ "$rc2c" = 0 ] && ok "2c exit 0" || bad "2c exit" "$rc2c"
+python3 -c '
+import json, sys
+row = json.loads(open(sys.argv[1]).readline())
+caps = row["capabilities"]
+for name in ("billed_minutes", "cache_hit", "step_failure"):
+    assert caps[name] == {"status": "MEASURABLE", "missing_fields": []}, (name, caps[name])
+print("all measurable")
+' "$STATE2C" >"$SCRATCH/caps2c.out" 2>&1
+rc2crow=$?
+[ "$rc2crow" = 0 ] && ok "2c fields flip verdicts to MEASURABLE" || bad "2c verdicts" "$(tail -2 "$SCRATCH/caps2c.out")"
+tail -1 "$SCRATCH/caps2c.out"
+printf '%s' "$out2c" | grep -Fq 'capability billed_minutes=MEASURABLE missing=' && ok "2c human line MEASURABLE" || bad "2c human line" "$out2c"
 
 # --- 3: missing timestamps -> INCOMPLETE, no bogus row ---
 echo "--- 3: missing started/stopped is absence, not zero ---"

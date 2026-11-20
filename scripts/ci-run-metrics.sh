@@ -19,6 +19,12 @@
 # append no state row. `started` may be absent (created is used instead and
 # counted in fallback_started_count); created/stopped/status are required.
 #
+# Capabilities (T10): every JSONL row carries a `capabilities` object for
+# billed_minutes/cache_hit/step_failure, derived from the fields actually
+# present in the fetched run/job data. Absent fields yield INCOMPLETE with
+# their exact names, never 0/null/OK; one compact line is printed per
+# capability, e.g. `capability billed_minutes=INCOMPLETE missing=duration,runner_id`.
+#
 # State: one JSONL row per successful invocation at $STATE_FILE.
 # Exit codes: 0 success, 2 INCOMPLETE or usage error.
 set -uo pipefail
@@ -106,6 +112,41 @@ except Exception:
 if not isinstance(doc, dict) or not isinstance(doc.get("workflow_runs"), list):
     sys.stderr.write("workflow_runs absent or not a list\n")
     sys.exit(4)
+
+
+# T10: verdicts follow the keys exposed by the fetched payload, including
+# nested job objects when a payload carries them; nothing is permanent.
+capability_fields = {
+    "billed_minutes": ("duration", "runner_id"),
+    "cache_hit": ("cache", "cache_hit"),
+    "step_failure": ("steps",),
+}
+exposed_fields = set()
+
+
+def note_fields(obj):
+    if isinstance(obj, dict):
+        exposed_fields.update(k for k, v in obj.items() if v is not None)
+
+
+def note_jobs(jobs):
+    if isinstance(jobs, list):
+        for job in jobs:
+            note_fields(job)
+
+
+for item in doc["workflow_runs"]:
+    note_fields(item)
+    if isinstance(item, dict):
+        note_jobs(item.get("jobs"))
+note_jobs(doc.get("jobs"))
+capabilities = {}
+for name, fields in capability_fields.items():
+    missing_fields = [field for field in fields if field not in exposed_fields]
+    capabilities[name] = {
+        "status": "MEASURABLE" if not missing_fields else "INCOMPLETE",
+        "missing_fields": missing_fields,
+    }
 
 
 def epoch(value):
@@ -204,6 +245,7 @@ row = {
     "other_status": counts["other_status"],
     "fallback_started_count": fallback,
     "missing_timestamps": missing,
+    "capabilities": capabilities,
 }
 window_label = int(window_hours) if window_hours.is_integer() else window_hours
 print(json.dumps(row, separators=(",", ":")))
@@ -211,6 +253,8 @@ print("ci-run-metrics: repo=%s window=%sh runs=%d runs_per_day=%.3f" % (repo, wi
 print("  total_run_minutes=%s mean_minutes=%s p95_minutes=%s max_minutes=%s" % (row["total_run_minutes"], row["mean_minutes"], row["p95_minutes"], row["max_minutes"]))
 print("  max_concurrent_runs=%d status_success=%d status_failure=%d status_cancelled=%d other_status=%d" % (peak, counts["status_success"], counts["status_failure"], counts["status_cancelled"], counts["other_status"]))
 print("  fallback_started_count=%d missing_timestamps=%d earliest=%s latest=%s" % (fallback, missing, iso(min(run["created"] for run in selected)), iso(max(run["stop"] for run in selected))))
+for name, verdict in capabilities.items():
+    print("capability %s=%s missing=%s" % (name, verdict["status"], ",".join(verdict["missing_fields"])))
 ' "$NOW" "$WINDOW_HOURS" "$REPO")"; then
   echo "ci-run-metrics: INCOMPLETE: metrics unavailable (see reason above)" >&2
   exit 2

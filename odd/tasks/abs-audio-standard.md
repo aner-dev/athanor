@@ -19,7 +19,7 @@ Lane: feat/abs-audio-standard
 - **T3** (S1-S4): turn `docs/conventions/audio-optimization.md` into the complete standard (scope: every downloaded audiobook, decision tree, presets, one-pass rule, procedure, rollback, exceptions). Commit: `8f80a832e`.
 - **T4** (S1-S4): create the Gentle skill with valid frontmatter, register it, and wire mandatory pointers from `spoken-library` / `youtube-vendor`. Commit: `8f80a832e`.
 - **T5** (S1-S4): cross-links, INDEX rows and operating guide so the flow is discoverable and resumable. Commit: `8f80a832e`.
-- **T6** (S1-S4): final checks (`unittest discover`, doc links, diff, base integrity, signatures), tracker close and PR. Commit: pending.
+- **T6** (S1-S4): final checks (`unittest discover`, doc links, diff, base integrity, signatures), tracker close and PR. Commit: `e329eaf3e`.
 
 ## Log
 

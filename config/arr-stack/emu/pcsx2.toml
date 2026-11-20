@@ -1,0 +1,46 @@
+# PCSX2 declarativo — perfil de andamiaje (T2, S1-S2-S3-S6)
+#
+# Convención: docs/conventions/runtime-settings-as-code.md
+# Guía operativa: docs/guides/emu-config-as-code.md §7
+#
+# ESTE PERFIL NO ESTÁ MEDIDO EN EL HOST. `home_config_dir` + `target` reproducen
+# el destino documentado en la guía (~/.config/PCSX2/inis/PCSX2.ini), no una
+# observación de este host: `target_provenance = "doc-derived"` y
+# `target_verification = "unmeasured"` son parte del contrato, no adornos.
+#
+# `managed_keys` son marcadores de andamiaje para ejercitar el molde compartido
+# (merge quirúrgico, backup, escritura atómica, readback y --check) sobre una
+# fixture sintética. NO son claves medidas de un PCSX2.ini real: reemplazarlas
+# por claves verificadas es trabajo de la prueba de host (T2/T3), no de este
+# archivo. Por eso no se debe aplicar este perfil a la config real todavía.
+#
+# La configuración de controlador NO vive en `managed_keys`. Vive en `[input]`
+# como placeholders con `status = "unmeasured"` que apuntan al device map que
+# T1 debe producir. El applier ignora `[input]`: ningún placeholder puede
+# escribirse en un archivo de config.
+
+[meta]
+name = "pcsx2"
+target = "PCSX2.ini"
+home_config_dir = ".config/PCSX2/inis"
+documented_target = "~/.config/PCSX2/inis/PCSX2.ini"
+target_provenance = "doc-derived"
+target_verification = "unmeasured"
+managed_keys = [
+  "Scaffold/Engine",
+  "Scaffold/TargetProvenance",
+]
+
+[Scaffold]
+Engine = "pcsx2"
+TargetProvenance = "doc-derived"
+
+[input]
+status = "unmeasured"
+device_map = "upstream:planned/config/arr-stack/input/host-devices.toml"
+
+[input.controller_1]
+status = "unmeasured"
+device_map = "upstream:planned/config/arr-stack/input/host-devices.toml"
+device_id = "unmeasured"
+evdev_node = "unmeasured"

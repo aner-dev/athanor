@@ -38,7 +38,7 @@
 #                  ventana viva es el resultado esperado.
 #
 # Uso:
-#   scripts/emu-smoke.sh [--home DIR] [--config-dir DIR] [--skip-boot]
+#   scripts/emu-smoke.sh [--home DIR] [--config-dir DIR] [--skip-boot] [--engine NAME]
 #
 #   --home DIR        HOME que ven los hijos: de ahí salen tanto la config de
 #                     DuckStation (`DIR/.config/duckstation`) como sus datos.
@@ -47,6 +47,10 @@
 #                     `<home>/.config/duckstation` también deriva el HOME.
 #   --skip-boot       no ejecuta el chequeo de arranque. Se reporta como hueco
 #                     (`boot-skipped`), no como aprobado.
+#   --engine NAME     `duckstation` (default) corre el 3/3 de siempre. `pcsx2` y
+#                     `dolphin` (y `duckstation` cuando se pide explícitamente)
+#                     corren el andamiaje T2: perfil por motor + controller check
+#                     con hueco explícito. El andamiaje NO emite veredicto 3/3.
 #
 #   Sin nuevas banderas: el smoke también corre `scripts/emu-restore.sh` sobre
 #   una fixture sintética. Se reporta como `[restore]`, no cuenta en el 3/3 y
@@ -54,9 +58,10 @@
 #   negativa (guía §8).
 #
 # Códigos de salida:
-#   0 los tres chequeos pasan y el restore sintético pasó
+#   0 los tres chequeos pasan y el restore sintético pasó (sólo modo default)
 #   2 uso inválido / archivo requerido ausente del repo
-#   4 hueco declarado: al menos un chequeo (o el restore) no pasó
+#   4 hueco declarado: al menos un chequeo (o el restore) no pasó; en modo
+#     andamiaje siempre hay hueco mientras no haya dispositivo medido
 #
 # Un 4 nunca es "casi verde": el script imprime el id del hueco y el detalle, y
 # nada más de la salida debe leerse como aprobación.
@@ -83,6 +88,11 @@ FIRMWARE_SIGNATURE_OFFSET=120   # 0x78
 BOOT_TIMEOUT_SECONDS=25
 BOOT_FAILURE_MARKER="No BIOS image found"
 EMULATOR_BIN="${EMU_SMOKE_EMULATOR:-duckstation-qt}"
+
+ENGINE="duckstation"
+ENGINE_EXPLICIT=0
+ENGINE_LABEL="DuckStation"
+PROFILE=""
 
 HOME_DIR="${HOME}"
 REAL_HOME="${HOME}"
@@ -117,6 +127,16 @@ while [ "$#" -gt 0 ]; do
             SKIP_BOOT=1
             shift
             ;;
+        --engine)
+            [ "$#" -ge 2 ] || die_usage "--engine necesita duckstation, pcsx2 o dolphin"
+            case "$2" in
+                duckstation | pcsx2 | dolphin) : ;;
+                *) die_usage "engine desconocido: $2 (ver --help)" ;;
+            esac
+            ENGINE="$2"
+            ENGINE_EXPLICIT=1
+            shift 2
+            ;;
         -h | --help)
             usage
             exit "${EXIT_OK}"
@@ -138,6 +158,13 @@ home_of_config_dir() {
     esac
 }
 
+case "${ENGINE}" in
+    duckstation) ENGINE_LABEL="DuckStation" ;;
+    pcsx2) ENGINE_LABEL="PCSX2" ;;
+    dolphin) ENGINE_LABEL="Dolphin" ;;
+esac
+PROFILE="${REPO_ROOT}/config/arr-stack/emu/${ENGINE}.toml"
+
 # Cuando el operador corre con XDG_CONFIG_HOME seteado, ése es el lugar real que
 # el emulador lee, y DuckStation **ignora** HOME cuando XDG_CONFIG_HOME existe.
 # Ignorarlo acá haría que el smoke verificara una config que el emulador no usa.
@@ -158,7 +185,11 @@ if [ -n "${CONFIG_DIR}" ]; then
         fi
     fi
 else
-    CONFIG_DIR="$(xdg_config_base)/duckstation"
+    case "${ENGINE}" in
+        duckstation) CONFIG_DIR="$(xdg_config_base)/duckstation" ;;
+        pcsx2) CONFIG_DIR="$(xdg_config_base)/PCSX2/inis" ;;
+        dolphin) CONFIG_DIR="$(xdg_config_base)/dolphin-emu" ;;
+    esac
 fi
 
 # Con un home redirigido, los XDG también se redirigen: un hijo que respeta
@@ -201,7 +232,7 @@ run_isolated() {
     fi
 }
 
-for required in "${SDRL}" "${RESTORE}"; do
+for required in "${SDRL}" "${RESTORE}" "${PROFILE}"; do
     [ -f "${required}" ] || {
         echo "emu-smoke: falta ${required} en el repo" >&2
         exit "${EXIT_USAGE}"
@@ -283,6 +314,9 @@ check_config() {
     if applier_supports "--config-dir"; then
         args+=(--config-dir "${CONFIG_DIR}")
     fi
+    if [ "${ENGINE}" != "duckstation" ] && applier_supports "--profile"; then
+        args+=(--profile "${PROFILE}")
+    fi
     local log="${SCRATCH}/apply.log"
     local rc
     run_isolated python3 "${APPLIER}" "${args[@]}" >"${log}" 2>&1
@@ -297,12 +331,46 @@ check_config() {
             "emu-apply.py --check reportó drift (exit 3) en ${CONFIG_DIR}: el settings.ini no coincide con el perfil; aplicar el applier y volver a correr"
     elif [ "${rc}" -eq 4 ]; then
         add_gap config-missing \
-            "emu-apply.py --check no encontró config dir o settings.ini (exit 4) en ${CONFIG_DIR}: DuckStation todavía no corrió ahí, así que no hay config que verificar"
+            "emu-apply.py --check no encontró config dir o settings.ini (exit 4) en ${CONFIG_DIR}: ${ENGINE_LABEL} todavía no corrió ahí, así que no hay config que verificar"
     else
         add_gap config-check-failed \
             "emu-apply.py --check salió con rc=${rc} (ni drift ni config ausente): el chequeo no se pudo completar; ver ${CONFIG_DIR}"
     fi
     sed 's/^/    /' "${log}" >&2
+    return 1
+}
+
+# --- controller: andamiaje T2, nunca un PASS sin dispositivo ---------------
+# El device map con VID/PID y nodos observados lo produce T1. Mientras el perfil
+# diga `unmeasured`, el chequeo se reporta como hueco; y aunque dijera `measured`,
+# este andamiaje no inventa un dispositivo: sin medición en host no hay PASS.
+input_field() {
+    python3 - "${PROFILE}" "$1" <<'PY'
+import sys
+import tomllib
+
+try:
+    with open(sys.argv[1], "rb") as handle:
+        profile = tomllib.load(handle)
+    value = profile.get("input", {}).get(sys.argv[2], "")
+    print(value if isinstance(value, str) else "")
+except Exception:
+    print("")
+PY
+}
+
+check_controller() {
+    local status device_map
+    status="$(input_field status)"
+    device_map="$(input_field device_map)"
+    if [ "${status}" != "measured" ] || [ -z "${device_map}" ] ||
+        [ "${device_map}" = "unmeasured" ]; then
+        add_gap controller-unmeasured \
+            "${ENGINE_LABEL}: input.status=${status:-<missing>} y device_map=${device_map:-<missing>} en ${PROFILE}; sin VID/PID medido de T1 no se afirma PASS de controlador"
+        return 1
+    fi
+    add_gap controller-device-missing \
+        "${ENGINE_LABEL}: device map ${device_map} declarado, pero sin dispositivo medido en este host; el andamiaje no reporta controller PASS sin evidencia de hardware"
     return 1
 }
 
@@ -429,10 +497,60 @@ check_restore() {
     fi
 }
 
+# --- andamiaje por engine (T2) --------------------------------------------
+# No reemplaza al 3/3 de DuckStation: es una superficie explícita de huecos
+# mientras no hay dispositivo medido ni imagen de disco real.
+check_firmware_scaffold() {
+    case "${ENGINE}" in
+        pcsx2)
+            add_gap firmware-unverified \
+                "PCSX2 exige BIOS de consola: este andamiaje no la descarga ni verifica procedencia; la prueba de host queda pendiente"
+            ;;
+        *)
+            add_gap firmware-scaffolded \
+                "${ENGINE_LABEL}: el módulo firmware del 3/3 no se ejerce en modo andamiaje"
+            ;;
+    esac
+    return 1
+}
+
+check_boot_scaffold() {
+    if [ "${SKIP_BOOT}" -eq 1 ]; then
+        add_gap boot-skipped "--skip-boot: el arranque no se ejercitó, así que la cadena no está probada de punta a punta"
+        return 1
+    fi
+    add_gap boot-image-missing \
+        "sin imagen de disco real no se ejercita el arranque de ${ENGINE_LABEL}: el scaffold no fabrica un boot PASS"
+    return 1
+}
+
+run_scaffold() {
+    say "emu-smoke: engine ${ENGINE} · perfil ${PROFILE}"
+    say "emu-smoke: engine ${ENGINE} — andamiaje T2, sin veredicto 3/3"
+    if [ "${ENGINE}" = "duckstation" ]; then
+        check_restore || :
+    else
+        say "[restore] n/a para ${ENGINE_LABEL}: la fixture sintética es del config de DuckStation"
+    fi
+    check_firmware_scaffold || :
+    check_config || :
+    check_controller || :
+    check_boot_scaffold || :
+
+    say ""
+    say "emu-smoke: ${ENGINE} — ${#GAPS[@]} hueco(s) declarado(s); sin PASS de controlador ni de arranque con imagen real"
+    for gap in "${GAPS[@]}"; do
+        say "  ${gap%%|*}: ${gap#*|}"
+    done
+    exit "${EXIT_GAP}"
+}
+
 # --- ejecución ordenada ---------------------------------------------------
 passed=0
 total=3
 say ""
+[ "${ENGINE_EXPLICIT}" -eq 1 ] && run_scaffold
+
 check_restore || :
 if check_firmware; then passed=$((passed + 1)); fi
 if check_config; then passed=$((passed + 1)); fi

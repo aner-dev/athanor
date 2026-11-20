@@ -279,6 +279,7 @@ def derive_document(info: dict, title: dict, *, info_sha256: str,
         "url": url,
         "retrieved_at": RETRIEVED_AT,
         "sha256": info_sha256,
+        "role": "source-dump",
     }
     if cover_bytes is not None:
         provenance["cover_sha256"] = _sha256(cover_bytes)
@@ -289,14 +290,20 @@ def derive_document(info: dict, title: dict, *, info_sha256: str,
             "value": _cover_value(title_path),
             "provenance": "yt-dlp source thumbnail from " + url,
         }
-    document["provenance"] = [provenance]
+    existing = document.get("provenance")
+    preserved = [entry for entry in (existing if isinstance(existing, list) else [])
+                 if not (isinstance(entry, dict) and entry.get("url") == url
+                         and entry.get("role") == "source-dump")]
+    document["provenance"] = preserved + [provenance]
     assert_clean(document)
     return document
 
 
 def _plan_lines(document: dict, cover_bytes: bytes | None, writes: str) -> list:
     metadata = document["metadata"]
-    provenance = document["provenance"][0]
+    provenance = next(
+        entry for entry in document["provenance"]
+        if isinstance(entry, dict) and entry.get("role") == "source-dump")
     lines = [
         f"derived plan ({writes})",
         f"  identity.p0: {document['identity']['p0']}",

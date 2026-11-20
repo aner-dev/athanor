@@ -60,9 +60,14 @@
   },
   "provenance": [
     {
+      "url": "docs/research/spoken-library-topology.md#tao-te-king",
+      "retrieved_at": "2026-11-19"
+    },
+    {
       "url": "https://www.youtube.com/watch?v=uJEYcCgZ7mI",
       "retrieved_at": "2026-11-20",
       "sha256": "ef751b326df657c634561235b366d99965cc140fed0564dcf1acc40eb0336dc7",
+      "role": "source-dump",
       "cover_sha256": "0aebfc9ab559d658c665c1938a61533e5275d6ac25b4ab47febd1bbb448b9548"
     }
   ],

@@ -139,12 +139,12 @@ class DiscovererTests(unittest.TestCase):
         self.assertNotIn("_review_required", document["cover"])
 
         provenance = document["provenance"]
-        self.assertEqual(len(provenance), 1)
-        self.assertEqual(provenance[0]["url"], SOURCE_URL)
-        self.assertEqual(provenance[0]["retrieved_at"], "2026-11-20")
-        self.assertEqual(provenance[0]["sha256"],
+        source = next(entry for entry in provenance
+                      if entry.get("url") == SOURCE_URL and entry.get("role") == "source-dump")
+        self.assertEqual(source["retrieved_at"], "2026-11-20")
+        self.assertEqual(source["sha256"],
                          hashlib.sha256(self.info_path.read_bytes()).hexdigest())
-        self.assertEqual(provenance[0]["cover_sha256"],
+        self.assertEqual(source["cover_sha256"],
                          hashlib.sha256(self.cover_path.read_bytes()).hexdigest())
         self.assert_clean(document)
         self.assert_clean(provenance)
@@ -215,6 +215,19 @@ class DiscovererTests(unittest.TestCase):
         applied = json.loads(self.title_path.read_text(encoding="utf-8"))
         self.assertEqual(applied, check_document)
 
+    def test_preserves_existing_provenance_and_requires_role(self):
+        old = {"url": "https://example.invalid/old", "retrieved_at": "2026-01-01",
+               "sha256": "0" * 64, "role": "source-dump"}
+        self.fixture["provenance"].append(old)
+        self.title_path.write_text(
+            json.dumps(self.fixture, indent=2, ensure_ascii=False) + "\n",
+            encoding="utf-8")
+        document = self.derived()
+        self.assertIn(old, document["provenance"])
+        source_entries = [entry for entry in document["provenance"]
+                          if entry.get("url") == SOURCE_URL]
+        self.assertEqual(source_entries[0]["role"], "source-dump")
+
     # -- fail closed --------------------------------------------------------
 
     def test_fail_closed_on_missing_or_invalid_info(self):
@@ -257,7 +270,9 @@ class DiscovererTests(unittest.TestCase):
     def test_accepts_png_cover_and_derives_its_sha256(self):
         self.cover_path.write_bytes(PNG)
         document = self.derived()
-        self.assertEqual(document["provenance"][0]["cover_sha256"],
+        source = next(entry for entry in document["provenance"]
+                      if entry.get("url") == SOURCE_URL)
+        self.assertEqual(source["cover_sha256"],
                          hashlib.sha256(PNG).hexdigest())
 
 

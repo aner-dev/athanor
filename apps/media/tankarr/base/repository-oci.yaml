@@ -5,7 +5,10 @@ metadata:
   namespace: flux-system
 spec:
   interval: 12h
-  url: oci://registry.athanor.local/athanor/charts/tankarr
+  # In-cluster consumers use the Forgejo Service DNS, not the public registry
+  # hostname. The gateway path timed out from source-controller (2026-11-20).
+  url: oci://forgejo-forgejo-http.forgejo.svc.cluster.local:3000/athanor/charts/tankarr
+  insecure: true
   layerSelector:
     mediaType: application/vnd.cncf.helm.chart.content.v1.tar+gzip
     operation: copy

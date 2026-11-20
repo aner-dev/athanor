@@ -7,7 +7,7 @@
   },
   "library": "audiobooks",
   "paths": [
-    "/audiobooks/AMA Audiolibros/Cómo Alcanzar el Conocimiento de los Mundos Superiores.mp3"
+    "/audiobooks/Cómo Alcanzar el Conocimiento de los Mundos Superiores/_r9d4Mq0keE.opus"
   ],
   "metadata": {
     "title": "Cómo Alcanzar el Conocimiento de los Mundos Superiores",
@@ -79,8 +79,19 @@
       "role": "source-dump",
       "source_title": "Rudolf Steiner - Cómo Alcanzar el Conocimiento de los Mundos Superiores (Un Camino de Iniciación)",
       "cover_sha256": "034fe3b86175ac396791a6e5462b8f92893181ae05cdd5c2023cce9ffebcb61a"
+    },
+    {
+      "url": "https://www.youtube.com/watch?v=_r9d4Mq0keE",
+      "retrieved_at": "2026-11-20",
+      "role": "audio-optimization",
+      "preset": "opus40",
+      "one_pass": true,
+      "source_dump_sha256": "56339d55c0b1fccf44ac5f5692fbd4b80ce9da4fb12c282ec5699934873fd4fc",
+      "output_sha256": "824931968c96ff63a126bad73c20dd12cd0efe64dc4ceeaa86f906c5269e2e40",
+      "before_bytes": 430758956,
+      "after_bytes": 136086852
     }
   ],
   "_why_json": "Repo DATA; JSON avoids the YAML validator trap. Source-derived P1 pending human review (_review_required).",
-  "abs_item_id": "4b0ef0a0-8642-4339-8761-3a8980aa5371"
+  "abs_item_id": "c66e2478-f883-4a47-913b-97185203ed92"
 }

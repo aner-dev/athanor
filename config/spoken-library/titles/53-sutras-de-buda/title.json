@@ -98,8 +98,19 @@
       "after_bytes": 15252453,
       "script": "scripts/abs-audio-optimize.py",
       "script_sha256": "1041980d45f4c20333f640a8c65c956186935403d08c89c4e49d5f423649ae53"
+    },
+    {
+      "url": "https://www.youtube.com/watch?v=NJ0FkMyv1fw",
+      "retrieved_at": "2026-11-20",
+      "role": "audio-optimization",
+      "preset": "opus40",
+      "one_pass": true,
+      "source_dump_sha256": "eb830b0a30ae854531a4ebca1793c569d9caee0732a653a7ed3b88df221e655e",
+      "output_sha256": "c9d53a831f65e6d51231eef9d965bad1858d13ec7bac77a5fbe512b4483b14a8",
+      "before_bytes": 15252453,
+      "after_bytes": 19065988
     }
   ],
   "_why_json": "Repo DATA; JSON avoids the YAML validator trap. Source-derived P1 pending human review (_review_required).",
-  "abs_item_id": "0f3de4c2-4921-48c6-bff7-55e2e5a31c95"
+  "abs_item_id": "2a71ee86-d43c-4115-8d73-a9839d1f8ea9"
 }

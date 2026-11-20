@@ -56,3 +56,25 @@ Nuestros MP3 ya son el resultado de un WebM Opus de YouTube al que `ytdl-sub/you
 - No se tocó ABS ni se sobreescribió ningún archivo durante esta research.
 
 Engram mirror: `odd/abs-audio-optimization/tasks` (lane) — este veredicto se reflejará en el log del tracker al cerrar T1.
+
+## A/B protocol (T2)
+
+Muestras generadas desde `_r9d4Mq0keE.mp3` (MP3 128 kbps estéreo) en `/tmp/abs-audio-ab/` — **efímeras, no se versionan**. Dos segmentos: `speech/` (30 s desde el minuto 10) e `intro/` (20 s desde el inicio, con música). En cada carpeta:
+
+| Archivo | Codificación | Speech | Intro |
+| --- | --- | ---: | ---: |
+| `00-original.mp3` | MP3 128k estéreo (referencia) | 480.812 B | 321.068 B |
+| `01-opus24.opus` | Opus 24k mono VBR | 93.970 B | 56.077 B |
+| `02-opus32.opus` | Opus 32k mono VBR | 123.396 B | 73.812 B |
+| `03-opus48.opus` | Opus 48k mono VBR | 182.855 B | 110.127 B |
+| `04-aac64.m4a` | AAC-LC 64k mono | 249.870 B | 160.369 B |
+| `05-mp364.mp3` | MP3 64k mono | 240.620 B | 160.748 B |
+
+Reproducción: escuchar `00-original.mp3` y luego los candidatos en orden aleatorio, con auriculares y volumen constante. Regla de decisión:
+
+1. Si `02-opus32` es indistinguible en **ambos** segmentos en tres pasadas → adoptar Opus 32k mono como preset por defecto.
+2. Si la música de intro se nota, pero la habla no → mantener 32k y documentar el intro como excepción conocida, o subir a 48k solo si el operador lo pide.
+3. Si la habla se nota → subir a `03-opus48`; si aún se nota, `04-aac64` (fallback de compatibilidad).
+4. Verificar además direct play en el dispositivo iOS real antes de aplicar a toda la librería; si Opus no reproduce, fallback `05-mp364` (misma extensión, sin cambio de `item_id`).
+
+Nota de generation loss: no quedó ningún WebM original en el staging, así que el one-pass desde la fuente exige re-descargar por `videoId`. El harness debe aceptar explícitamente `--source <webm>` para ese caso y marcar en la proveniencia si la conversión fue one-pass o second-generation.

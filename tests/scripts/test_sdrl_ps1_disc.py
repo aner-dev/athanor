@@ -436,6 +436,35 @@ class PS1MultiDiscTests(Ps1Fixture):
         )
         self.assertEqual(sdrl.UNVERIFIED, artifact.verification)
 
+    def test_same_bin_basename_in_one_cue_keeps_distinct_references(self):
+        disc = self.discs / "two-tracks"
+        (disc / "left").mkdir(parents=True)
+        (disc / "right").mkdir(parents=True)
+        first = b"first track bytes" * 8
+        second = b"second track bytes" * 8
+        (disc / "left" / "track.bin").write_bytes(first)
+        (disc / "right" / "track.bin").write_bytes(second)
+        (disc / "two-tracks.cue").write_text(
+            'FILE "left/track.bin" BINARY\n'
+            "  TRACK 01 MODE2/2352\n"
+            'FILE "right/track.bin" BINARY\n'
+            "  TRACK 02 MODE2/2352\n",
+            encoding="utf-8",
+        )
+        self.set_env(SDRL_PS1_SOURCE_DIRS=disc)
+
+        artifact = self.driver.fetch(self.candidate("Two Tracks"), self.destination)
+
+        bins = [name for name in artifact.extra["files"] if name.endswith(".bin")]
+        self.assertEqual(2, len(set(bins)))
+        cue_name = artifact.extra["discs"][0]["cue"]
+        cue_lines = (self.destination / cue_name).read_text(encoding="utf-8").splitlines()
+        refs = [line.split('"')[1] for line in cue_lines if line.startswith("FILE")]
+        self.assertEqual(2, len(refs))
+        self.assertEqual(set(bins), set(refs))
+        self.assertEqual({first, second}, {(self.destination / ref).read_bytes() for ref in refs})
+        self.assertEqual(sdrl.UNVERIFIED, artifact.verification)
+
 
 class PS1EngineTests(Ps1Fixture):
     def setUp(self):

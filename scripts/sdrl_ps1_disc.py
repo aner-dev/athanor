@@ -190,12 +190,25 @@ def discover_discs(dirs: list[Path]) -> list[Disc]:
     return discs
 
 
+def _unique_name(name: str, taken: set[str]) -> str:
+    """`name` tal cual, o con sufijo `-N` antes de la extensión si ya está tomado."""
+    if name not in taken:
+        return name
+    stem, suffix = os.path.splitext(name)
+    index = 2
+    while f"{stem}-{index}{suffix}" in taken:
+        index += 1
+    return f"{stem}-{index}{suffix}"
+
+
 def plan_names(discs: list[Disc]) -> list[StagedDisc]:
     """Nombres de destino sin colisiones, preservando el orden de discos.
 
     Un disco cuyos nombres ya están tomados (por otro disco del set o por sí
-    mismo) recibe el prefijo `dN-` en **todos** sus archivos, y su `.cue` se
-    reescribe para seguir apuntando a ellos.
+    mismo) recibe el prefijo `dN-` en **todos** sus archivos. Si aún quedan dos
+    referencias al mismo nombre (dos `FILE` en subdirectorios distintos, por
+    ejemplo), la segunda recibe un sufijo `-2` antes de la extensión. El `.cue`
+    se reescribe para seguir apuntando a los nombres definitivos.
     """
     taken: set[str] = set()
     staged: list[StagedDisc] = []
@@ -203,11 +216,14 @@ def plan_names(discs: list[Disc]) -> list[StagedDisc]:
         names = [disc.cue.name] + [path.name for _, path in disc.tracks]
         collides = len(set(names)) != len(names) or any(name in taken for name in names)
         prefix = f"d{disc.index}-" if collides else ""
-        cue_name = prefix + disc.cue.name
-        tracks = tuple((reference, path, prefix + path.name) for reference, path in disc.tracks)
+        cue_name = _unique_name(prefix + disc.cue.name, taken)
         taken.add(cue_name)
-        taken.update(name for _, _, name in tracks)
-        staged.append(StagedDisc(disc=disc, cue_name=cue_name, tracks=tracks))
+        tracks: list[tuple[str, Path, str]] = []
+        for reference, path in disc.tracks:
+            name = _unique_name(prefix + path.name, taken)
+            taken.add(name)
+            tracks.append((reference, path, name))
+        staged.append(StagedDisc(disc=disc, cue_name=cue_name, tracks=tuple(tracks)))
     return staged
 
 

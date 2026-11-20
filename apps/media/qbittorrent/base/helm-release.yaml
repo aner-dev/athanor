@@ -37,7 +37,9 @@ spec:
         # and restarts forever. The kill-switch is the point of this workload,
         # so "no VPN" really does mean "cannot transfer"; the honest state is
         # 0 replicas, not a restart loop. Flip this to 1 in the purchase slice,
-        # in the same diff that lands the provider credentials.
+        # in the same diff that lands the provider credentials. Pre-purchase
+        # proofs and the ordered cutover live in
+        # docs/guides/airvpn-activation-runbook.md.
         replicas: 0
         # Single RWO PVC + WireGuard stale-rule trap (torrent-plane skill):
         # Recreate, never RollingUpdate (surge would deadlock on attach and

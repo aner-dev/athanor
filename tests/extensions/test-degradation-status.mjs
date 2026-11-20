@@ -491,3 +491,58 @@ test("an unwritable choice log never breaks the observer", async (t) => {
   );
   assert.equal(h.notifies.length, 0);
 });
+
+// ---------------------------------------------------------------------------
+// S4: search-outcome sink (one-way hash + retry correlation)
+// ---------------------------------------------------------------------------
+
+test("queryHashOf hashes the query and never returns raw text", async () => {
+  const hash = mod.queryHashOf({ input: { action: "search", query: "SECRET-CANARY" } });
+  assert.match(hash, /^sha256:[0-9a-f]{64}$/);
+  assert.ok(!hash.includes("SECRET-CANARY"));
+  assert.equal(mod.queryHashOf({ input: {} }), null);
+});
+
+test("appendOutcome writes the S4 schema with no query text", async (t) => {
+  const { dir } = sandbox(t);
+  const log = path.join(dir, "search-outcome.jsonl");
+  const hash = mod.queryHashOf({ input: { query: "CANARY" } });
+  assert.equal(mod.appendOutcome(log, {
+    queryHash: hash, provider: "local", tool: "fetch_local", klass: "error",
+    latencyMs: 1400, withContent: 4, ok: true,
+  }), true);
+
+  const raw = fs.readFileSync(log, "utf8");
+  const rec = JSON.parse(raw.trim());
+  assert.equal(rec.provider, "local");
+  assert.equal(rec.class, "error");
+  assert.equal(rec.with_content, 4);
+  assert.ok(!raw.includes("CANARY"), "raw query must never reach the sink");
+});
+
+test("a paid retry within 60s is correlated with the local attempt", async (t) => {
+  const { dir } = sandbox(t);
+  const log = path.join(dir, "search-outcome.jsonl");
+  const hash = mod.queryHashOf({ input: { query: "same-question" } });
+  mod.appendOutcome(log, { queryHash: hash, provider: "local", tool: "fetch_local", ok: true });
+  mod.appendOutcome(log, { queryHash: hash, provider: "paid", tool: "web_search", ok: true });
+
+  const lines = fs.readFileSync(log, "utf8").trim().split("\n").map(JSON.parse);
+  assert.equal(lines[1].retried_with, "fetch_local", "same query retried = local did not serve");
+  assert.equal(lines[1].provider, "paid");
+});
+
+test("an unrelated paid search is not marked as a retry", async (t) => {
+  const { dir } = sandbox(t);
+  const log = path.join(dir, "search-outcome.jsonl");
+  mod.appendOutcome(log, {
+    queryHash: mod.queryHashOf({ input: { query: "one" } }),
+    provider: "local", tool: "fetch_local", ok: true,
+  });
+  mod.appendOutcome(log, {
+    queryHash: mod.queryHashOf({ input: { query: "different" } }),
+    provider: "paid", tool: "web_search", ok: true,
+  });
+  const lines = fs.readFileSync(log, "utf8").trim().split("\n").map(JSON.parse);
+  assert.equal(lines[1].retried_with, undefined);
+});

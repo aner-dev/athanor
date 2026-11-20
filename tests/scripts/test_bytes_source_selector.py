@@ -55,7 +55,7 @@ def policy_fixture(*, enabled=ENABLED_BY_DEFAULT, version=1, include_magnet=True
             continue
         sources.append(
             {
-                "id": class_id,
+                "id": class_id.replace("_", "-"),
                 "class": class_id,
                 "enabled": class_id in enabled,
                 "capability": f"synthetic {class_id} capability",

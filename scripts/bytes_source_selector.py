@@ -156,8 +156,7 @@ def load_policy(path) -> Policy:
         class_id = item["class"]
         if class_id not in CLASS_IDS:
             raise PolicyError(f"clase de fuente desconocida en la política: {class_id}")
-        if item["id"] != class_id:
-            raise PolicyError(f"source.id {item['id']!r} no coincide con su clase {class_id!r}")
+        # `id` is an opaque operator policy identifier; it need not equal `class`.
         if class_id in class_enabled:
             raise PolicyError(f"clase de fuente duplicada en la política: {class_id}")
         class_enabled[class_id] = _require_bool(item, "enabled", f"política.sources[{class_id}]")

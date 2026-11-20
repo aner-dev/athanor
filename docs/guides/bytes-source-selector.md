@@ -42,10 +42,10 @@ Eight class entries, no concrete provider, domain or endpoint beyond the class n
     }
   ],
   "sources": [
-    {"id": "own_media", "class": "own_media", "enabled": true, "capability": "own-media dump ingest", "endpoint": "class://own_media", "reason": "operator-owned disc", "seccomp": true},
+    {"id": "own-media", "class": "own_media", "enabled": true, "capability": "own-media dump ingest", "endpoint": "class://own_media", "reason": "operator-owned disc", "seccomp": true},
     {"id": "purchase", "class": "purchase", "enabled": true, "capability": "storefront purchase", "endpoint": "class://purchase", "reason": "operator purchase", "seccomp": true},
-    {"id": "author_license", "class": "author_license", "enabled": false, "capability": "author distribution", "endpoint": "class://author_license", "reason": "no grant registered", "seccomp": true},
-    {"id": "public_domain", "class": "public_domain", "enabled": false, "capability": "public-domain source", "endpoint": "class://public_domain", "reason": "no grant registered", "seccomp": true},
+    {"id": "author-license", "class": "author_license", "enabled": false, "capability": "author distribution", "endpoint": "class://author_license", "reason": "no grant registered", "seccomp": true},
+    {"id": "public-domain", "class": "public_domain", "enabled": false, "capability": "public-domain source", "endpoint": "class://public_domain", "reason": "no grant registered", "seccomp": true},
     {"id": "magnet", "class": "magnet", "enabled": false, "capability": "magnet locator", "endpoint": "class://magnet", "reason": "no operator decision", "seccomp": true},
     {"id": "torrent", "class": "torrent", "enabled": false, "capability": "torrent transport", "endpoint": "class://torrent", "reason": "no operator decision", "seccomp": true},
     {"id": "usenet", "class": "usenet", "enabled": false, "capability": "usenet retrieval", "endpoint": "class://usenet", "reason": "no operator decision", "seccomp": true},
@@ -53,6 +53,8 @@ Eight class entries, no concrete provider, domain or endpoint beyond the class n
   ]
 }
 ```
+
+`id` is an opaque operator policy identifier and need not equal `class`; the T4 catalog uses readable slugs such as `own-media` for class `own_media`. Only `class` is emitted in selector output.
 
 ## Class model
 

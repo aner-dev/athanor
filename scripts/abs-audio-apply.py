@@ -356,9 +356,11 @@ def apply_item(spec_path: Path, audio: Path, *, library: str, backup_dir: Path,
     for attempt in range(2):
         last = run_enricher(spec_path, url, token)
         print(f"APPLY {title} pass{attempt + 1}: {last}", flush=True)
-        if attempt == 1 and "0 updated" not in last:
-            raise ApplyError(f"metadata applier is not idempotent for {title}: "
-                             "second pass did not report 0 updated")
+        if attempt == 1:
+            match = re.search(r"\b(\d+)\s+updated\b", last)
+            if match is None or int(match.group(1)) != 0:
+                raise ApplyError(f"metadata applier is not idempotent for {title}: "
+                                 "second pass did not report 0 updated")
 
     col_id, count = fix_collection(client, item["id"], new_id)
     print(f"COLLECTION {col_id}: {count} book(s)", flush=True)

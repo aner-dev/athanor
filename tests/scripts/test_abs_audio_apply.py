@@ -211,6 +211,14 @@ class ApplyTests(unittest.TestCase):
         self.assertIn("VERIFY", out)
         self.assertIn("COLLECTION", out)
 
+    def test_second_pass_rejects_multi_digit_update_count(self):
+        code, out, err, _calls, _runs = self.invoke(
+            applier_outputs=["apply: 2 updated / 3 unchanged\n",
+                             "apply: 10 updated / 0 unchanged\n"])
+        self.assertEqual(code, 1)
+        self.assertIn("idempotent", err)
+        self.assertNotIn(TOKEN, err)
+
     def test_guard_mismatch_fails_closed_before_delete(self):
         self.fake.download_bytes = b"x" * (self.current_size - 1)
         before = self.spec_path.read_text(encoding="utf-8")

@@ -148,5 +148,5 @@ evidence of a correct replacement.
 
 - Operating guide: [`docs/guides/spoken-library-audio-optimization.md`](../guides/spoken-library-audio-optimization.md).
 - Agent skills: `.agents/skills/audio-optimization/SKILL.md`, `.agents/skills/spoken-library/SKILL.md`.
-- Harness, applier and offline tests: `scripts/abs-audio-optimize.py`, `scripts/abs-audio-apply.py`, `tests/scripts/test_abs_audio_optimize.py`.
+- Harness, applier and offline tests: `scripts/abs-audio-optimize.py`, `scripts/abs-audio-apply.py`, `tests/scripts/test_abs_audio_optimize.py`, `tests/scripts/test_abs_audio_apply.py`.
 - Measured candidates and A/B protocol: `docs/research/abs-audio-optimization-engine.md`.

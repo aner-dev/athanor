@@ -20,7 +20,7 @@ Lane: feat/abs-audio-onepass40
 - **T2** (S2-S4): re-download the four YouTube WebM sources and convert one-pass 40k with backup and local decode/duration verification. Commit: pending.
 - **T3** (S3-S5): replace the four ABS items by API (guard → hard delete → upload → scan), reapply metadata and verify duration/size/cover/authors/collection. Commit: `091e4c43f`.
 - **T4** (S3-S5): update the four title specs with new item ids, paths and one-pass provenance. Commit: `091e4c43f`.
-- **T5** (S1-S5): final checks (`unittest discover`, doc links, diff, base integrity), tracker close and PR. Commit: pending.
+- **T5** (S1-S5): final checks (`unittest discover`, doc links, diff, base integrity), tracker close and PR. Commit: `34d50dcad`.
 
 ## Log
 

@@ -1,7 +1,7 @@
 # fix/geo-helm-stalled — recover stalled geo HelmReleases
 
 Status: Active
-Lane: ~/workspaces/homelab.fix-photon-serve-retry — continuation branch off forgejo/main after PR #728 merged
+Lane: ~/workspaces/homelab.fix-photon-external-opensearch — continuation branch off forgejo/main after PR #745 merged
 Parent track: odd/tasks/decloud-geo-cal.md (architecture SSOT: docs/adr/132-decloud-geo-stack.md)
 
 ## Specs
@@ -32,6 +32,8 @@ S12 — "Exception in thread \"main\" org.codelibs.opensearch.runner.OpenSearchR
 
 S13 — "SIZE 3.7G /data/photon_data" measured on the rebuilt index; Photon 1.3 has a hardcoded 30 s `ensureYellow()` wait and no CLI parameter for it (upstream PR komoot/photon#866 left it unmerged).
 
+S14 — The in-process retry loop is self-defeating: each 30 s `serve` attempt kills and restarts shard recovery, so shards stay `INITIALIZING` forever. The bundled `org.codelibs.opensearch.runner.OpenSearchRunner` main can keep the cluster alive independently and Photon can use `-transport-addresses`.
+
 ## Tasks
 
 - T1 [x] Lane abierta + ODD base como commit #1
@@ -49,7 +51,9 @@ S13 — "SIZE 3.7G /data/photon_data" measured on the rebuilt index; Photon 1.3 
 - T13 [x] PR #728 merged with the Service port; Photon reached `Connection refused` → then a populated index, proving the Service fix
 - T14 [ ] Make the startup recovery retry part of the committed entrypoint, with replicas=0 applied once the embedded OpenSearch port is up
 - T15 [ ] Publish, CI, merge the retry fix; verify Photon serves non-empty results after Flux reconciles
-- T16 [ ] Final endpoint sweep and ODD closeout
+- T16 [x] PR #745 merged the retry loop; live evidence proved it resets recovery every 30 s and cannot reach yellow
+- T17 [ ] Replace the retry loop with a sibling OpenSearchRunner process, wait for cluster yellow with `wait_for_status=yellow&timeout=10m`, then serve Photon via `-transport-addresses`
+- T18 [ ] Publish, merge, verify Photon API and run the final endpoint sweep
 
 Route: T2-T3 are live mutations authorized by S1 and recorded here before execution; read-only kubectl/curl needs no ceremony. No push, PR or merge in this lane without the operator's explicit `mergeá`/`apruebo` token. `forgejo` is the only remote for this branch. No secrets are read, printed or derived.
 
@@ -74,3 +78,5 @@ L8 — 2026-11-19: operator approved deleting the derived `/data/photon_data` di
 L9 — 2026-11-20: PR #728 merged; the Service exposes `pgsql:5432` and Photon identity reaches it. The import then completed and produced a 3.7 GB index, but `serve` now dies in `ensureYellow timed out` (S12-S13) before the HTTP listener opens. Runtime patches (sidecar, command loop) were reverted by Flux, proving the fix must be committed.
 
 L10 — 2026-11-20 user verbatim: "ejecuta todo lo que sigue, ya se fixeo CI". The retry fix is committed to this lane; no further index wipe is authorized or needed — the existing index is preserved and only the serve path changes.
+
+L11 — 2026-11-20: PR #745 merged and Flux applied the retry command, but ~60 attempts over one hour never reached yellow; OpenSearch logs show all five primaries stuck at `INITIALIZING / fetching_shard_data` because every attempt aborts recovery at 30 s. This continuation uses the packaged OpenSearchRunner as a sibling process with a 10-minute health wait, then Photon as a client over `-transport-addresses`. The derived index is still not wiped.

@@ -22,6 +22,7 @@ Day-to-day runbooks and references:
 - [mise + tofu CLI cheatsheet](mise-tofu-cli-cheatsheet.md)
 - [Hardware inventory](hardware-inventory.md) (athanor node specs + detection commands)
 - [Node maintenance](node-maintenance.md)
+- [Safe-poweroff operator guide](safe-poweroff-human-guide.md) (the `safeoff` rule, failure playbook, post-boot verification; normative rule in `../conventions/host-shutdown-standard.md`)
 - [Observability stack](observability-stack.md)
 - [Alerts pipeline](alerts-pipeline.md) (Flux + VMAlertmanager + ntfy, and every why)
 - [Agent ntfy reader](agent-ntfy-reader.md) (attended, report-only reads of the four alert topics; `mise run ntfy:agent`)

@@ -1,7 +1,7 @@
 # fix/geo-helm-stalled — recover stalled geo HelmReleases
 
 Status: Active
-Lane: ~/workspaces/homelab.fix-nominatim-pg-service-port — continuation branch off forgejo/main after PR #712 merged
+Lane: ~/workspaces/homelab.fix-photon-serve-retry — continuation branch off forgejo/main after PR #728 merged
 Parent track: odd/tasks/decloud-geo-cal.md (architecture SSOT: docs/adr/132-decloud-geo-stack.md)
 
 ## Specs
@@ -28,6 +28,10 @@ S10 — "127.0.0.1:5432 - accepting connections" inside the Nominatim pod; Postg
 
 S11 — Live Service `geocode/nominatim` exposes only `[{"name":"http","port":8080,"protocol":"TCP","targetPort":8080}]` — the real blocker for Photon.
 
+S12 — "Exception in thread \"main\" org.codelibs.opensearch.runner.OpenSearchRunnerException: ensureYellow timed out, cluster state:"
+
+S13 — "SIZE 3.7G /data/photon_data" measured on the rebuilt index; Photon 1.3 has a hardcoded 30 s `ensureYellow()` wait and no CLI parameter for it (upstream PR komoot/photon#866 left it unmerged).
+
 ## Tasks
 
 - T1 [x] Lane abierta + ODD base como commit #1
@@ -42,7 +46,10 @@ S11 — Live Service `geocode/nominatim` exposes only `[{"name":"http","port":80
 - T10 [x] PR #712: CI 16/16 green, merged at `forgejo/main` `43bc05ae`; post-merge testing recorded INCOMPLETE where fail-closed
 - T11 [x] Diagnose remaining Photon failure: Service lacks 5432 (S9-S11), not a CNP problem anymore
 - T12 [ ] Add `pgsql:5432` to the Nominatim container and Service in `apps/geocode/base/helm-release.yaml`
-- T13 [ ] Publish, merge, rebuild Photon index after Flux applies the Service change, verify all endpoints
+- T13 [x] PR #728 merged with the Service port; Photon reached `Connection refused` → then a populated index, proving the Service fix
+- T14 [ ] Make the startup recovery retry part of the committed entrypoint, with replicas=0 applied once the embedded OpenSearch port is up
+- T15 [ ] Publish, CI, merge the retry fix; verify Photon serves non-empty results after Flux reconciles
+- T16 [ ] Final endpoint sweep and ODD closeout
 
 Route: T2-T3 are live mutations authorized by S1 and recorded here before execution; read-only kubectl/curl needs no ceremony. No push, PR or merge in this lane without the operator's explicit `mergeá`/`apruebo` token. `forgejo` is the only remote for this branch. No secrets are read, printed or derived.
 
@@ -63,3 +70,7 @@ L6 — user 2026-11-19 verbatim: "dale, seguí, ejecutá de punta a punta todo, 
 L7 — 2026-11-19: PR #712 merged with 16/16 checks green. Flux applied the CNP label, but the reimport still failed with S9. `kubectl debug` with Photon identity proved S9; Nominatim itself answers S10; the live Service is S11. The CNP fix was necessary but not sufficient.
 
 L8 — 2026-11-19: operator approved deleting the derived `/data/photon_data` directory. First delete failed because the running OpenSearch process recreated it before restart; the corrected scale-down/helper-pod/scale-up sequence still hit S9. No further destructive action is needed to diagnose the Service gap. This continuation adds the Service port; the index rebuild happens after that fix is live.
+
+L9 — 2026-11-20: PR #728 merged; the Service exposes `pgsql:5432` and Photon identity reaches it. The import then completed and produced a 3.7 GB index, but `serve` now dies in `ensureYellow timed out` (S12-S13) before the HTTP listener opens. Runtime patches (sidecar, command loop) were reverted by Flux, proving the fix must be committed.
+
+L10 — 2026-11-20 user verbatim: "ejecuta todo lo que sigue, ya se fixeo CI". The retry fix is committed to this lane; no further index wipe is authorized or needed — the existing index is preserved and only the serve path changes.

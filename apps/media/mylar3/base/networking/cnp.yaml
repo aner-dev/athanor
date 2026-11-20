@@ -1,0 +1,62 @@
+apiVersion: "cilium.io/v2"
+kind: CiliumNetworkPolicy
+metadata:
+  name: mylar3-cnp
+  namespace: media
+spec:
+  description: >-
+    Zero-trust isolation for Mylar3 (comics library manager, S2/S3). No HTTPRoute
+    and no in-family caller in this slice, so no ingress lanes: kubelet probes
+    bypass CNP evaluation. Egress is limited to qBittorrent :8080 (grab via
+    WebUI API v2), Prowlarr :9696 (Torznab indexer proxy) and gost :8888 (the
+    in-family forward proxy reserved for the deferred metadata pass). DNS is
+    inherited from ccnp-global-dns-egress and is never opened per workload;
+    there is no world lane, no per-workload :53 and no metrics lane.
+  # Gate B: `app.kubernetes.io/name` is pinned by global.nameOverride
+  # (ADR-085 B) and extraSelectorLabels (mechanism A) in the HelmRelease and
+  # by this base's Kustomization; the namespace key is Cilium's auto-added
+  # default. The selector is namespace-prefixed as ADR-040 requires.
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: "mylar3"
+  # No ingress: the UI is reached by port-forward (README.md), no HTTPRoute
+  # exists, no peer pushes into Mylar3, and kubelet probes need no lane.
+  egress:
+    # 1. qBittorrent Web API (:8080) — the grab is sent DIRECT; Prowlarr never
+    #    proxies a download. Reciprocal ingress is in
+    #    apps/media/qbittorrent/base/networking/cnp.yaml (mylar3 lane added).
+    #    Both ends must allow or the connection is POLICY_DENIED.
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: "media"
+            app.kubernetes.io/name: "qbittorrent"
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
+    # 2. Prowlarr (:9696) — Mylar3 reads the Torznab proxy URLs Prowlarr
+    #    syncs into it (feature doc L3 / plan F4); it never talks to a tracker
+    #    directly, so this slice adds no FQDN or world egress. The reciprocal
+    #    Prowlarr rule already selects the whole `media` family on :9696
+    #    (apps/media/base/networking/cnp.yaml), so no duplicate rule is added.
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: "media"
+            app.kubernetes.io/name: "prowlarr"
+      toPorts:
+        - ports:
+            - port: "9696"
+              protocol: TCP
+    # 3. gost forward proxy (:8888) — reserved for the deferred metadata
+    #    pass. The proxy makes the outbound call under its own world lane
+    #    (ADR-122: toFQDNs is not used here). Its ingress already selects the
+    #    whole `media` family (apps/media/gost/base/networking/cnp.yaml).
+    #    ENABLE_META=false in the HelmRelease keeps this lane idle today.
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: "media"
+            app.kubernetes.io/name: "gost"
+      toPorts:
+        - ports:
+            - port: "8888"
+              protocol: TCP

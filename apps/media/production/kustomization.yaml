@@ -22,6 +22,7 @@ resources:
   - ../jellyfin/base # jellyfin: video reader (L4, Cine Harness S2) — RO subPaths of qbittorrent-data (movies/tv/youtube)
   - ../lidarr/base # lidarr: music library manager (L3b), idle until the VPN month
   - ../radarr/base # radarr: movies library manager (S4/T0), idle until the VPN month
+  - ../mylar3/base # mylar3: comics acquisition manager (S2/S3), idle until VPN/provider; no storage line by design
   - ../bazarr/base # bazarr: subtitle sidecar (S3) — pulls from Radarr, writes .srt siblings of the video files
   - ../beets/base # beets: suspended tag-writer toolbox (S10), never scheduled — manual only
   - ../slskd/base # slskd: Soulseek daemon, idle (no-connect) until the VPN month

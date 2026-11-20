@@ -19,7 +19,7 @@ Lane: feat/abs-audio-optimization
 - **T3** (S1-S4): implementar el harness de conversión reutilizando lo que T1 dictamine; backup, rename atómico, scan y verificación por API; tests offline. Commit: `d1c990d1c` (+ `695e9f0b1`).
 - **T4** (S1-S4): SSOT de convención/preset y puntero desde la skill `spoken-library` si aplica; documentación operativa. Commit: pending.
 - **T5** (S2-S4): piloto de un audiolibro (Los 53 Sutras de Buda) por API con verificación de duración, tamaño, portada y colección. Commit: `8ceb01e4f`.
-- **T6** (S1-S4): checks finales (tests, `git diff --check`, base integrity), cierre del tracker y PR. Commit: pending.
+- **T6** (S1-S4): checks finales (tests, `git diff --check`, base integrity), cierre del tracker y PR. Commit: `99b245072`.
 
 ## Log
 

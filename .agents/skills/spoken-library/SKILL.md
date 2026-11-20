@@ -42,10 +42,16 @@ host-plane, nunca en el repo ni en el chat). Sin UI salvo el setup inicial.
    (`provider` es solo matcher de metadata; con NFO locales es inerte.
    ID de biblioteca devuelto → guardar en la nota de la obra.)
 5. **Scan** vía API tras cada vendoreo batch (`POST /api/libraries/<id>/scan`).
-6. **Nota PKM**: frontmatter (`origen`, `identidad`, `dedup`,
+6. **Optimización de storage**: si el operador pide reducir el tamaño de los
+   audiolibros, no re-encodear por criterio propio. Los presets, la regla de
+   one-pass y el procedimiento de backup/verificación viven en
+   `docs/conventions/audio-optimization.md` (SSOT); el harness es
+   `scripts/abs-audio-optimize.py`. Sólo se aplica con autorización explícita
+   para reemplazar medios.
+7. **Nota PKM**: frontmatter (`origen`, `identidad`, `dedup`,
    `watch_status`) + compuerta a-d escrita. Sin nota que la cite, la obra
    no tiene asiento (puente PANSOFÍA).
-7. **Progreso**: el poller (`scripts/sync-listening-log.sh` en cron)
+8. **Progreso**: el poller (`scripts/sync-listening-log.sh` en cron)
    apenda hechos; el agente enriquece a demanda. Nunca interrogar en
    origen mobile: raw entra, en PC se refina.
 

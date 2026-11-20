@@ -24,7 +24,7 @@ default de `metadataPrecedence` **no** quedó verificado: no se usa como argumen
 | ¿Cómo entra una portada sin egress? | `PATCH` de ruta local o `POST` multipart de bytes del repo | verificado |
 | ¿El scan trae metadata de providers? | No; sólo `POST /api/items/:id/match` explícito | verificado |
 | ¿Qué orden default de precedencia usa ABS? | **Desconocido**; no depender de él | **no verificado** |
-| ¿Qué estado tiene el ítem Tao en vivo? | **No observado**; sin token en la fase read-only | **gap (T6)** |
+| ¿Qué estado tiene el ítem Tao en vivo? | Observado en T6: `tao-te-king-library`, metadata vacía, sin portada | verificado (§5) |
 
 ## Checklist de uso de este mapa
 
@@ -63,7 +63,7 @@ instantánea re-fetchada por T1.
 | El scan local **no** hace lookup automático de providers | 5, L5 | "Vendorear + scan" no puede ensuciar la autoridad del repo |
 | NFO y `metadata.json` son fuentes del scanner | 3, 5 | El repo/frontmatter/NFO puede ser autoridad P0/P1 sin un puente custom |
 | Preferencia de portada del scanner: imagen local `cover` → arte embebido → online sólo si `scannerFindCovers` | 5 | No hay que activar flags de egress para honrar una portada local |
-| `POST /api/authorize` existe | 1 | El token se obtiene por API del host-plane; nunca se versiona ni se imprime |
+| Autenticación con API Key: `Authorization: Bearer <ABS_API_KEY>` y `GET /api/me` → 200 | T6 medido | `GET /api/authorize` devuelve 404 con API Key: no usarla como prueba de credencial |
 | Lista de providers del árbol pinneado | 6 | La presencia upstream no equivale a autorización local (Google Books queda prohibido por topología) |
 
 ## 3. No verificado / gaps (no usar como evidencia de diseño)
@@ -72,8 +72,6 @@ instantánea re-fetchada por T1.
 |---|---|---|
 | Orden exacto del default `metadataPrecedence` | L5 lo marca explícitamente como no verificado | No depender de él; resolver conflictos con repo/frontmatter/NFO + allowlist |
 | Secuencia interna real de `getBookMetadataFromScanData()` más allá de "recorre `metadataPrecedence`" | Sólo se leyó la firma/rol del método, no se ejecutó | No documentar un orden de fuentes como si fuera upstream |
-| Estado actual del ítem Tao Te King en ABS (título, autores, narradores, series, portada) | Sin `ABS_TOKEN` en la fase read-only; L10 lo deja pendiente de T6 | La tabla de gaps del guide es esperada, **no observada**; no afirmar "ABS tiene X" |
-| Ruta real del archivo de portada y coincidencia del nombre `audiobooks` en `GET /api/libraries` | No hubo inventario live | `--check` es offline y no valida ninguno de los dos; `--apply` resuelve el nombre con `GET /api/libraries` y falla si no hay match único; NULL/placeholder no es id |
 | Nombre del campo multipart y parámetros de `POST /api/items/:id/cover` (`file`/`url`) | La firma del controlador se leyó en L4/L7, pero el nombre del campo no quedó confirmado de forma independiente upstream | El nombre del campo (`cover`) es una elección de implementación pendiente de confirmación upstream (the field name is an implementation choice pending upstream confirmation); no citarlo como comportamiento verificado de ABS; URL sigue fuera de este slice |
 | Comportamiento de versiones distintas de v2.38.0 | Las fuentes están pinneadas a esa versión | Re-leer este mapa antes de cualquier upgrade de ABS |
 | Calidad/cobertura de un provider específico | No se consultó ningún provider | Un provider entra por allowlist explícita, no por reputación supuesta |
@@ -86,10 +84,27 @@ instantánea re-fetchada por T1.
    ruta local. Un error de forma se corrige en el repo, no con un workaround en vivo.
 3. La precedencia la pone el repo; la variedad de providers upstream es superficie disponible, no
    autorización.
-4. El único gap live conocido es el inventario de T6. Si aparece un token, se documenta ahí; si no, el
-   fixture offline sigue siendo la única evidencia.
+4. El inventario T6 ya está medido (§6): el fixture offline ya no es la única evidencia. Lo que falta
+   no es disponibilidad de API, sino la portada real y los valores humanos revisados.
 
-## 5. Referencias cruzadas
+## 5. T6 medido (2026-11-20)
+
+Credencial: API Key de ABS leída de `secret/host/agent/abs` (`abs_api_key`) en un solo proceso;
+`GET /api/me` → 200, `GET /api/libraries` → 200. El Legacy Token del mismo record daba
+`/ping` 200 pero `/api/authorize` 401 y quedó deprecado en favor de la API Key.
+
+| Superficie | Observación |
+|---|---|
+| libraries | `audiobooks` = `d4c2b5ba-cfd4-4a66-adce-3fb726a22ca4` (`book`, `/audiobooks`); `podcasts` = `503b4c65-b9ca-4306-aa4c-2e0a4d2d6159` (`podcast`, `/podcasts`) |
+| items | `GET /api/libraries/<id>/items` devuelve `results` (no `items`): `total=3`; el Tao es `b50dbf0d-6d65-44e7-a9df-4d2cc8d24de4` |
+| Tao metadata | título `tao-te-king-library`; `authors=[]`, `narrators=[]`, `series=[]`, `genres=[]`, `description/isbn/language=null`, `coverPath=null` |
+| collections / authors / series / narrators / stats | endpoints 200; `collections=[]`, `authors=1`, `narrators=0`, `series=0`, `stats.totalItems=3` |
+| cover | `GET /api/items/<id>/cover` → 404 (sin portada); no se escribió nada |
+
+Dos ítems adicionales en `audiobooks` (`Original EN (LibriVox 20s)`, `Dub ES (pilot 20s)`) son
+evidence de la lane de doblaje; este trabajo no los tocó.
+
+## 6. Referencias cruzadas
 
 - Norma que consume este mapa: [`docs/conventions/spoken-library-metadata-as-code.md`](../conventions/spoken-library-metadata-as-code.md).
 - Procedimiento: [`docs/guides/spoken-library-metadata-enrichment.md`](../guides/spoken-library-metadata-enrichment.md).

@@ -12,9 +12,14 @@ host-plane, nunca en el repo ni en el chat). Sin UI salvo el setup inicial.
 ## Precondiciones (verificar, no asumir)
 
 1. ABS corriendo y reachable (`GET /ping` 200 en `audiobookshelf.athanor.local`).
-2. `ABS_TOKEN` en env (usuario `Admin`, host-plane). Sin token: STOP, pedirlo.
+2. `ABS_API_KEY` en env (API Key del usuario `Admin`, host-plane; record
+   `secret/host/agent/abs`, clave `abs_api_key`). `ABS_TOKEN` queda como alias
+   legacy del token deprecado. Sin credencial: STOP, pedirla; nunca por chat.
 3. Topología aprobada (`docs/research/spoken-library-topology.md`): dos
    bibliotecas (`audiobooks`, `podcasts`), paths del claim existentes.
+4. Prueba de credencial: `GET /api/me` → 200. Con API Key, `GET /api/authorize`
+   devuelve 404 (medido en T6): no es señal de credencial inválida. El listado
+   de una biblioteca expone `results` (no `items`) en ABS v2.38.0.
 
 ## Procedimiento
 
@@ -27,7 +32,7 @@ host-plane, nunca en el repo ni en el chat). Sin UI salvo el setup inicial.
    Job de transcripción corre sobre el inbox y deja el `.md` al lado.
 4. **Crear/verificar bibliotecas por API** (nunca UI):
    ```bash
-   curl -s -H "Authorization: Bearer $ABS_TOKEN" \
+   curl -s -H "Authorization: Bearer $ABS_API_KEY" \
      -H 'Content-Type: application/json' \
      -d '{"name":"audiobooks","folders":[{"fullPath":"/audiobooks"}],
           "icon":"audiobookshelf","mediaType":"book","provider":"google"}' \

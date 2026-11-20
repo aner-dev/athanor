@@ -7,8 +7,9 @@ Design contract (odd/tasks/abs-metadata-enrichment.md T2/T3/T5):
   --apply   host-plane token, read-only GETs first, compare before write,
             second GET readback, counts only on stdout.
 
-Stdlib only. The bearer token comes from ABS_TOKEN in the environment: it is
-never a CLI argument, never logged and never included in an error message.
+Stdlib only. The bearer credential comes from ABS_API_KEY in the environment,
+with legacy ABS_TOKEN accepted as a fallback: never a CLI argument, never
+logged and never included in an error message.
 """
 
 from __future__ import annotations
@@ -307,6 +308,22 @@ def item_endpoint(library_id: str) -> str:
     return f"/api/libraries/{library_id}/items"
 
 
+def library_items(payload: dict) -> list:
+    """Accept both ABS library-item response shapes.
+
+    Live v2.38.0 returns `results`; older fixtures and some endpoints return
+    `items`. Never guess a third shape.
+    """
+    value = (payload or {}).get("results")
+    if value is None:
+        value = (payload or {}).get("items")
+    if value is None:
+        return []
+    if not isinstance(value, list):
+        raise SpecError("library items response is not a list")
+    return value
+
+
 def resolve_library(client, name: str) -> str:
     libraries = (client.get("/api/libraries") or {}).get("libraries", [])
     matches = [library for library in libraries if library.get("name") == name]
@@ -321,7 +338,7 @@ def resolve_library(client, name: str) -> str:
 
 
 def resolve_item(client, library_id: str, spec: dict) -> dict:
-    items = (client.get(item_endpoint(library_id)) or {}).get("items", [])
+    items = library_items(client.get(item_endpoint(library_id)))
     paths = set(spec.get("paths") or [])
     title = (spec.get("metadata") or {}).get("title")
     matches = []
@@ -415,7 +432,7 @@ def apply_spec(spec: dict, client, cover_path: Path, remove: bool = False) -> di
         client, item_id, list(spec.get("collections") or []), remove)
 
     # Verify by effect through the same public interface used for the lookup.
-    verified_items = (client.get(endpoint) or {}).get("items", [])
+    verified_items = library_items(client.get(endpoint))
     verified = next((entry for entry in verified_items if entry.get("id") == item_id), None)
     if verified is None:
         raise SpecError("readback failed: the item disappeared")
@@ -514,9 +531,10 @@ def main(argv=None, client_factory=None, env=None) -> int:
             print_dry_run(spec, base_url, desired, cover_path)
             return 0
 
-        token = env.get("ABS_TOKEN") or ""
+        token = env.get("ABS_API_KEY") or env.get("ABS_TOKEN") or ""
         if not token:
-            raise SpecError("ABS_TOKEN is not set — refusing apply; read it from the host plane "
+            raise SpecError("ABS_API_KEY (or legacy ABS_TOKEN) is not set — refusing apply; "
+                            "read it from the host plane "
                             "(environment only, never argv, never printed)")
         factory = client_factory or AbsClient
         client = factory(base_url, token)

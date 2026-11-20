@@ -140,7 +140,7 @@ Invariantes del applier:
    Si la segunda corrida escribe, el step no es idempotente y no se integra.
 4. **sin efectos colaterales:** no crea bibliotecas, no dispara `match` de providers, no toca `stats`, no
    escribe el vault ni modifica `scripts/sync-listening-log.sh`.
-5. **secretos fuera del artefacto:** `ABS_TOKEN` viaja en el env del host-plane; nunca en `title.json`,
+5. **secretos fuera del artefacto:** `ABS_API_KEY` (o su alias legacy `ABS_TOKEN`) viaja en el env del host-plane; nunca en `title.json`,
    logs, diffs ni mensajes de commit.
 
 ## 7. Frontera de rollback
@@ -177,7 +177,7 @@ Invariantes del applier:
 - [ ] `--dry-run` no abre sockets y muestra los payloads (sin tokens ni valores desecretos).
 - [ ] `--apply` escribe por API y hace readback con un segundo `GET` por campo escrito.
 - [ ] Segunda corrida: `0 created / 0 updated / N unchanged`.
-- [ ] `mise run audiobookshelf:metadata-enrichment --check` pasa sin credencial; `ABS_TOKEN` se exige recién en `--apply`.
+- [ ] `mise run audiobookshelf:metadata-enrichment --check` pasa sin credencial; `ABS_API_KEY` (o `ABS_TOKEN` legacy) se exige recién en `--apply`.
 - [ ] `python3 scripts/spoken-pkm-bridge.py --check` verifica el puntero P3/P4 sin escribir el vault.
 - [ ] `GET` de `authors`/`narrators`/`series` confirma la forma declarada; narradores son `string[]`.
 - [ ] `GET` de `cover` confirma bytes con sha256 igual al archivo declarado; no cambió ninguna CNP ni política de egress.

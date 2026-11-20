@@ -12,6 +12,7 @@ One file per surprise. Small, dated, searchable. If it grows into a decision, it
 
 ## Index
 
+- 2026-11-20-longhorn-single-node-no-drain.md
 - 2026-11-20-crw-search-was-disabled.md
 - 2026-11-19-vmsingle-queue.md
 - 2026-11-19-zram-swap.md

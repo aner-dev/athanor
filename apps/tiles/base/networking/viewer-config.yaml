@@ -54,10 +54,17 @@ data:
         }
         #route-toggle[aria-pressed="true"] { background: #2563eb; border-color: #2563eb; color: #fff; }
         #route-info { font-size: 12px; color: #333; }
+        #probe { padding: 5px 9px; font-size: 12.5px; cursor: pointer; border: 1px solid #c8c8c8; border-radius: 6px; background: #f4f4f4; color: #111; }
+        #probe-out {
+          margin: 6px 0 0; font-size: 11.5px; line-height: 1.45; white-space: pre-wrap;
+          font-family: ui-monospace, SFMono-Regular, Menlo, monospace; color: #333;
+        }
+        #probe-out .ok { color: #15803d; }
+        #probe-out .bad { color: #b00020; }
         @media (prefers-color-scheme: dark) {
-          #q, #search button, #route-toggle { background: #101014; color: #eee; border-color: #3a3a42; }
+          #q, #search button, #route-toggle, #probe { background: #101014; color: #eee; border-color: #3a3a42; }
           #route-toggle[aria-pressed="true"] { background: #2563eb; border-color: #2563eb; color: #fff; }
-          #route-info { color: #bbb; }
+          #route-info, #probe-out { color: #bbb; }
         }
         @media (prefers-color-scheme: dark) {
           #q, #search button { background: #101014; color: #eee; border-color: #3a3a42; }
@@ -83,8 +90,10 @@ data:
         <ul id="results"></ul>
         <div id="route-bar">
           <button id="route-toggle" type="button" aria-pressed="false">Ruta</button>
+          <button id="probe" type="button">Probar servicios</button>
           <span id="route-info"></span>
         </div>
+        <pre id="probe-out"></pre>
         <div id="err"></div>
       </div>
       <script src="/vendor/maplibre-gl.js"></script>
@@ -94,7 +103,7 @@ data:
            exactly like "the deploy did nothing". Bump the token whenever the
            script below changes (the base had no versioned URL, so this branch
            introduces it). -->
-      <script src="/app.js?v=photon"></script>
+      <script src="/app.js?v=probe"></script>
     </body>
     </html>
   app.js: |
@@ -295,6 +304,7 @@ data:
 
       wireSearch(map);
       wireRoute(map);
+      wireProbe();
     }
 
     // Address search against the self-hosted Nominatim (geocode.athanor.local).
@@ -468,6 +478,56 @@ data:
     // Two clicks define origin and destination; the third starts over. The
     // toggle keeps clicks from stealing normal map interaction.
     const ROUTING = "https://routing.athanor.local";
+
+    // In-page answer to "¿es el navegador o el servidor?". Both calls are
+    // CORS-simple GETs, so a failure here is network/DNS/origin, never a
+    // preflight problem. It exists because a stale app.js once made a shipped
+    // fix look broken and there was no way to tell from the UI.
+    function wireProbe() {
+      const btn = document.getElementById("probe");
+      const out = document.getElementById("probe-out");
+
+      function line(label, ok, detail) {
+        const span = document.createElement("span");
+        span.className = ok ? "ok" : "bad";
+        span.textContent = (ok ? "OK  " : "FAIL") + "  " + label + (detail ? " — " + detail : "");
+        out.appendChild(span);
+        out.appendChild(document.createTextNode("\n"));
+      }
+
+      async function check(label, url, pick) {
+        const started = Date.now();
+        try {
+          const r = await fetch(url, { method: "GET", cache: "no-store" });
+          const body = await r.text();
+          const ms = Date.now() - started;
+          if (!r.ok) return line(label, false, "HTTP " + r.status + " después de " + ms + " ms");
+          let detail = null;
+          try {
+            const j = JSON.parse(body);
+            detail = pick ? pick(j) : null;
+          } catch (e) {
+            detail = null;
+          }
+          line(label, true, (detail ? detail + " · " : "") + ms + " ms");
+        } catch (err) {
+          line(label, false, "no se pudo contactar (" + (err.message || err) + ")");
+        }
+      }
+
+      btn.addEventListener("click", async () => {
+        out.textContent = "";
+        await check("valhalla", ROUTING + "/status", (j) => "v" + String(j.version || "?").split(" ")[0]);
+        await check("nominatim", GEOCODE + "/status", (j) =>
+          j.data_updated ? "datos " + j.data_updated : "listo",
+        );
+        out.appendChild(
+          document.createTextNode(
+            "Si los dos dicen OK y la búsqueda falla, el problema está en el navegador.\n",
+          ),
+        );
+      });
+    }
 
     function wireRoute(map) {
       const btn = document.getElementById("route-toggle");

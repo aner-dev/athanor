@@ -1,0 +1,30 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+# Base autónoma del writer de `media/games` (ADR-072, base/production).
+# El Namespace `media` pertenece a apps/media/base/namespace.yaml (L0.5): acá
+# sólo se fija el namespace de los recursos de esta base. No hay namespace.yaml
+# ni PVC propio: el corpus vive en `qbittorrent-data` (ADR-114).
+namespace: media
+
+resources:
+  - cronjob-publish.yaml
+
+# El script es un archivo real, no un blob inline: se puede ejecutar con
+# fixtures locales (dry run) y viaja en el mismo conjunto que Flux reconcilia,
+# igual que beets/config.yaml y qbittorrent/pf-update.py. El nombre no lleva
+# sufijo porque el CronJob lo referencia por nombre fijo.
+configMapGenerator:
+  - name: games-publish-script
+    files:
+      - publish.py
+generatorOptions:
+  disableNameSuffixHash: true
+
+# ADR-045: etiquetas de identidad sólo acá, nunca repetidas en el recurso.
+labels:
+  - includeSelectors: false
+    pairs:
+      app.kubernetes.io/name: "games-publish"
+      app.kubernetes.io/part-of: "media-stack"
+      app.kubernetes.io/managed-by: "flux"

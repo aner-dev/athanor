@@ -6,7 +6,8 @@
     "olid": null
   },
   "library": "audiobooks",
-  "paths": ["/audiobooks/tao-te-king"],
+  "paths": ["/audiobooks/tao-te-king-library.mp3"],
+  "abs_item_id": "b50dbf0d-6d65-44e7-a9df-4d2cc8d24de4",
   "metadata": {
     "title": "Tao Te King",
     "authors": [],

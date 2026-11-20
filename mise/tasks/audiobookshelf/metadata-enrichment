@@ -15,7 +15,8 @@
 # writes and never deletes items, libraries or collections.
 #
 # CREDENTIALS (host plane only, never argv, never printed)
-#   ABS_TOKEN  Audiobookshelf admin API token; required for --apply only.
+#   ABS_API_KEY  Audiobookshelf API Key (preferred); required for --apply only.
+#   ABS_TOKEN    Legacy API token, accepted as fallback; use ABS_API_KEY instead.
 #   ABS_URL    optional base URL override.
 #
 # Exit codes: 0 in sync / applied, 1 validation or API failure, 2 usage error.

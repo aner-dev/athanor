@@ -20,10 +20,10 @@ S5 — User selected: "Diseñar ahora + ejecutar Fase A (recomendado)" — creat
 
 - T1 [x] Lane abierta + ODD base como commit #1
 - T2 [ ] Research verdict recordado aquí: typed A/B is cheap; transit is data-blocked, not engine-blocked; Google/Tor rejected by FOSS policy
-- T3 [ ] RED test: viewer must expose separate origin/destination typed inputs and shortest/fastest mode
-- T4 [ ] GREEN: replace click-based routing with typed A/B geocoding through existing Nominatim/Photon services
-- T5 [ ] Add Valhalla `shortest` mode alongside default fast route using `costing_options.auto.shortest`
-- T6 [ ] Focused checks: JS syntax, template/render gates, base integrity
+- T3 [x] RED test: viewer must expose separate origin/destination typed inputs and shortest/fastest mode (5 RED failures observed)
+- T4 [x] GREEN: replaced click-based routing with typed A/B geocoding through the existing Nominatim resolver
+- T5 [x] Added Valhalla `shortest` mode alongside default fast route using `costing_options.auto.shortest` + `disable_hierarchy_pruning`
+- T6 [x] Focused checks: 5/5 unittest PASS, `node --check` PASS, `validate-changed.sh` PASS 9/9, base integrity PASS, diff clean
 - T7 [ ] Push, PR, CI, merge, post-merge endpoint/UI verification
 - T8 [ ] GATED POST-ARCH: MOTIS/OTP static AMBA transit spike with `/srv/geo` data mount, measured RAM/disk/build time
 - T9 [ ] GATED POST-ARCH: productization decision for transit; realtime token remains a separate later gate
@@ -43,3 +43,5 @@ L4 — user 2026-11-20 verbatim S4 and S5: design now, execute only Fase A, gate
 L5 — 2026-11-20 research evidence: official BA GTFS zips for colectivos/subte/trenes exist but were last modified 2019 and the portal says GTFS/API datasets are suspended/in review; no public no-account GTFS-RT `.pb` found; national catalogs have no GTFS. Transitous uses the 2019 BA trenes zip with `extend-calendar:true`. Valhalla issue #5876 says GTFS pipeline is not ready for public hosting. Valhalla API docs confirm `costing_options.auto.shortest=true` and `disable_hierarchy_pruning=true` for distance-shortest routing. MOTIS and OpenTripPlanner are viable FOSS engines; MOTIS preferred for the first spike.
 
 L6 — 2026-11-20 architecture decision: implement typed A/B + shortest/fastest now using existing Nominatim/Photon/Valhalla; do not productize transit until a measured static AMBA spike passes post-Arch; store future graph data outside root at `/srv/geo`.
+
+L7 — 2026-11-20 implementation: `tests/scripts/test_maps_typed_ab.py` was written first and produced 5 RED failures. The viewer now has `route-origin`, `route-destination`, `route-mode` with `fast`/`shortest`, a shared `geocodeAddress()` Nominatim resolver, and a POST body that includes `costing_options.auto.shortest` for the shortest mode. Map-click route selection was removed and the app.js cache-buster bumped to `typed-ab`. Focused checks are GREEN: 5/5 unittest, `node --check`, scoped L2+L3 9/9, base integrity, diff clean.

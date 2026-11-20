@@ -10,7 +10,7 @@
   `web_search` → **Exa keyless** (no API key, quota-limited, $0 marginal).
 - **No paid money was spent.** Brave/Tavily/Jina arms are `skipped: no key`.
 - **Judge**: deterministic surface proxy (source authority 60% + title/query
-  token overlap 40%), reproducible in `judge.py`. No LLM judge, no blind A/B.
+  token overlap 40%), reproducible in `judge.py` (`python3 benchmarks/judge.py`). No LLM judge, no blind A/B.
 
 ## Results
 

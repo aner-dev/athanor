@@ -7,7 +7,7 @@
   },
   "library": "audiobooks",
   "paths": [
-    "/audiobooks/AMA Audiolibros/Los 53 Sutras de Buda.mp3"
+    "/audiobooks/Los 53 Sutras de Buda/NJ0FkMyv1fw.opus"
   ],
   "metadata": {
     "title": "Los 53 Sutras de Buda",
@@ -86,8 +86,18 @@
       "role": "source-dump",
       "source_title": "Siddharta Gautama Buda - Los 53 Sutras de Buda (Audiolibro Completo en Español) \"Voz Real Humana\"",
       "cover_sha256": "e3e267f361eeb46ca589109158e7ca82f85ce6d33ab6382614419667187e50bb"
+    },
+    {
+      "url": "scripts/abs-audio-optimize.py",
+      "retrieved_at": "2026-11-20",
+      "sha256": "0adcba6284478c76ca90cd8fdb7682e994d2878a9738852f94b80c327c27a54f",
+      "role": "audio-optimization",
+      "preset": "opus32",
+      "one_pass": false,
+      "before_bytes": 59440556,
+      "after_bytes": 15252453
     }
   ],
   "_why_json": "Repo DATA; JSON avoids the YAML validator trap. Source-derived P1 pending human review (_review_required).",
-  "abs_item_id": "dc399588-8e33-492e-bb85-dd3991ac4a1b"
+  "abs_item_id": "0f3de4c2-4921-48c6-bff7-55e2e5a31c95"
 }

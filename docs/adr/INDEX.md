@@ -160,7 +160,7 @@ Start with [README](README.md), then [ADR-053](053-adr-lifecycle-standard.md) + 
 
 | ADR | Title | Status | Notes |
 |-----|-------|--------|-------|
-| [132](132-decloud-geo-stack.md) | De-cloud Geo Stack — five separable planes, local-first | Proposed | Tiles+labels shipped; Nominatim/Valhalla phase 2; Panoramax phase 3 |
+| [132](132-decloud-geo-stack.md) | De-cloud Geo Stack — five separable planes, local-first | Accepted | Accepted 2026-11-20 after the search/routing closeout; tiles, labels, search and routing shipped (Valhalla alternates + maneuvers); isochrones service-only; Panoramax Phase 3 / not started |
 
 ## Registry / OCI
 

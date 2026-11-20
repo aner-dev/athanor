@@ -1,6 +1,6 @@
 # ROMarr ODD closure — T6
 
-Status: Active. Lane: `docs/romarr-odd-closure` (base `forgejo/main@ac455503c`). SSOT: `odd/tasks/romarr-as-code-plan.md`.
+Status: Closed. Lane: `docs/romarr-odd-closure` (base `forgejo/main@ac455503c`). SSOT: `odd/tasks/romarr-as-code-plan.md`.
 
 ## Specs
 

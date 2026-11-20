@@ -362,6 +362,12 @@ file = "mise/tasks/testing/workload"
 description = "Apply Audiobookshelf's native OpenID server settings from repo data (idempotent; --dry-run offline, --check read-only)"
 file = "mise/tasks/audiobookshelf/oidc-settings"
 
+# Cluster intent: LIVE — guarded replacement of ABS audio with one-pass Opus 40k.
+# --dry-run is read-only; --apply needs explicit human authorization.
+[tasks."audiobookshelf:audio-optimize"]
+description = "Replace an ABS audiobook with verified Opus 40k audio (guarded backup, API delete/upload/scan, idempotent metadata reapply)"
+file = "mise/tasks/audiobookshelf/audio-optimize"
+
 # Cluster intent: LIVE — clones the suspended beets CronJob into a one-off Job
 # (`kubectl create job --from`, `kubectl create -f`) in namespace `media`.
 # Declared, not inherited (odd/tasks/mise-cluster-target.md S1-S2).

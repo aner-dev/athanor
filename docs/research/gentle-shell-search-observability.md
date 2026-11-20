@@ -45,20 +45,34 @@ Secret NAMES only — no values anywhere in this document.
   `llm-usage-rules.yaml`; the extension cache (`web-search-cache/`, 1h/128-entry)
   retains fetches, not searches (grep `"type":"search"` → no matches); the
   skill's Quota-guard "log the event" rule names no sink.
-- **Only forensic trace**: session JSONL (`toolName:"web_search"` + the
-  `**Providers used:**` line). Aggregation recipe (read-only):
+- **Only forensic trace in that snapshot**: session JSONL (`toolName:"web_search"`
+  + the `**Providers used:**` line). Aggregation recipe (read-only):
   `jq -r 'select(.toolName=="web_search") | [.timestamp, .query] | @tsv'`
   over `/home/aner/.gentle-shell/agent/sessions/*/*.jsonl`.
+- **CLOSURE (2026-11-19, supersedes the gap above)**: the agent is now watched.
+  The `degradation-status` Gentle Shell extension records one line per
+  `web_search` / `fetch_local` finalized call in
+  `$XDG_STATE_HOME/agent-events/provider-choice.jsonl` (`{ts, tool, cwd, ok}` —
+  no query text, no results) and paints the chosen provider in the TUI footer.
+  `scripts/agent-fetch-report.sh` aggregates it into a local-vs-paid share with a
+  verdict. First real measurement: **15 `web_search`, 0 `fetch_local`, 5 of them
+  errored (0% local share)** — evidence that skill prose alone does not route.
+  That measurement justified opt-in deterministic enforcement
+  (`FETCH_LOCAL_ENFORCE=1`: block `web_search` only while the local stack answers,
+  always fail open). See `docs/research/agentic-fetch-resilience.md` §Final verdict.
 
 ## What this slice covers (and what it doesn't)
 
 - Covered: SearXNG-side presence/latency over time — `containers/fetch-stack/probe.sh`
   (daily cron, JSON-lines log, documented in `containers/fetch-stack/README.md`).
 - Covered: local-first calling convention — `scripts/fetch.sh` + synced skill.
-- NOT covered (open): per-call logging of which provider the agent chose, 429s
-  taken, and any spend/quota dimension — locally and in-cluster. That is the
-  `T-OBS` open task in `odd/tasks/fetch-observation.md:25`. The probe watches the
-  engine; nothing yet watches the agent.
+- ~~NOT covered (open): per-call logging of which provider the agent chose ...
+  nothing yet watches the agent.~~ **CLOSED 2026-11-19**: the probe watches the
+  engine *and* the extension watches the agent (`provider-choice.jsonl`);
+  `degradation.jsonl` records successful downgrades with layer/provider/time,
+  which is what the Quota-guard rule 2 always asked for. Still genuinely open:
+  spend/quota dimension (Exa keyless has no local spend counter — account
+  dashboard only).
 
 ## Unknowns (not established)
 
@@ -99,7 +113,7 @@ Everything a later session needs to answer search questions without re-discoveri
 
 ### Q&A for future agents
 
-- "How do I search the web?" → `scripts/fetch.sh` first (L0→L3, budget-zero). Raw `curl` to `:8080`/`:3001` only if the script cannot run. `web_search` (Exa) is the paid fallback of last resort, never the default.
+- "How do I search the web?" → `scripts/fetch.sh search --content "q"` first: one call returns results with extracted markdown (CRW `/v1/search` + `scrapeOptions`), deduplicated by normalized URL, budget-zero. Raw `curl` to `:8080`/`:3001` only if the script cannot run. `web_search` (Exa) is the paid fallback — with `FETCH_LOCAL_ENFORCE=1` it is blocked automatically while the local stack answers. `scripts/agent-fetch-report.sh` tells you whether the preference is being followed.
 - "Did we exceed any quota?" → check `calls.log` volume vs `engines.md` starting thresholds (Mojeek ~112/24h, Brave API ≤33/day); Exa spend needs the account dashboard — nothing local tracks it.
 - "Is an engine blocked?" → today's `engine-probe.log` tail + the T4 curves once they exist. Single zeros mean nothing; streaks mean blocking.
 - "Where would a search key go?" → `web-search.json` (absent = keyless) or the env names in this doc. Never invent one; funding/miniting is a human ceremony.

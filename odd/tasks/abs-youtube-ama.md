@@ -1,0 +1,39 @@
+# ABS YouTube AMA integration
+Status: Active
+Lane: feat/abs-youtube-ama
+
+## Specs
+
+**S1** — "Audiobookshelf integration anda bastante bien. Hicimos muchos updates e integration de features en el último World Tree. Así que podés con el current harness integrar esas cuatro URLs en Audiobookshelf."
+
+**S2** — "Es muy claro que tienen que ir en AMA audiolibros de ABS, y deberías saber el destino exacto through API calls~"
+
+**S3** — URLs (verbatim, including the tracking parameter on the first one):
+- `https://www.youtube.com/watch?v=_r9d4Mq0keE&pp=ygUeYW1hIGF1ZGlvbGlicm9zIHJ1ZG9sZiBzdGVpbmVy`
+- `https://www.youtube.com/watch?v=NJ0FkMyv1fw`
+- `https://www.youtube.com/watch?v=ex9TKfHTEdY`
+- `https://www.youtube.com/watch?v=4PyyBCRpco8`
+
+**S4** — "Harness completo": download/convert, upload into AMA Audiolibros library through ABS API, evidence, PKM notes and committed lane.
+
+**S5** — Verified titles/channel (YouTube oEmbed, 2026-11-20):
+- `_r9d4Mq0keE` — "Rudolf Steiner - Cómo Alcanzar el Conocimiento de los Mundos Superiores (Un Camino de Iniciación)" — AMA Audiolibros
+- `NJ0FkMyv1fw` — "Siddharta Gautama Buda - Los 53 Sutras de Buda (Audiolibro Completo en Español) \"Voz Real Humana\"" — AMA Audiolibros
+- `ex9TKfHTEdY` — "Lao Tse - Hua Hu Ching (Meditaciones Taoístas) [Audiolibro Completo en Español] \"Voz Real Humana\"" — AMA Audiolibros
+- `4PyyBCRpco8` — "Lao Tse - Wen-tzu (Audiolibro Completo en Español)" — AMA Audiolibros
+
+## Tasks
+
+- **T1** (S1-S5): verify preconditions (ABS reachability, API key via host plane, library census), run dedup gate, record exact library/folder resolved by API. Commit: pending.
+- **T2** (S3-S4): download and convert the four URLs to audio-only files with sidecars in the established media path; capture provenance. Commit: pending.
+- **T3** (S2-S4): upload to the AMA Audiolibros library by API and verify by read-back (item count and titles). Commit: pending.
+- **T4** (S1-S4): PKM notes and metadata descriptors for the four works, using the existing discovery/enrichment contract. Commit: pending.
+- **T5** (S1-S5): final checks (`git diff --check`, offline tests, base integrity), record evidence and close the tracker. Commit: pending.
+
+## Log
+
+**L1** (user, verbatim): "https://www.youtube.com/watch?v=_r9d4Mq0keE&pp=ygUeYW1hIGF1ZGlvbGlicm9zIHJ1ZG9sZiBzdGVpbmVy\n\nhttps://www.youtube.com/watch?v=NJ0FkMyv1fw\nhttps://www.youtube.com/watch?v=ex9TKfHTEdY\nhttps://www.youtube.com/watch?v=4PyyBCRpco8\n\nAudiobookshelf integration anda bastante bien. Hicimos muchos updates e integration de features en el último World Tree. Así que podés con el current harness integrar esas cuatro URLs en Audiobookshelf."
+
+**L2** (user, verbatim, answer to destination/scope questions): "ejecutá toda la integracion siguiendo el harness, deberias tener toda la guia necesaria. Si no lo tenes claro, quizá hay que extenderlo. Es muy claro que tienen que ir en AMA audiolibros de ABS, y deberias saber el destino exacto through API calls~" / "Harness completo".
+
+**L3** (2026-11-20): oEmbed lookup identified all four URLs as complete audiobooks by the AMA Audiolibros channel; classified as audio-only for ABS, not YouTube video/Jellyfin. Lane opened off `forgejo/main`; current `feat/abs-oidc` worktree left untouched.

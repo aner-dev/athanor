@@ -28,6 +28,23 @@ If any verification in steps 3, 4, 6, 7 or 8 fails, **stop**. Do not “temporar
 
 The live cluster is post-merge single-writer. Do not run this runbook from a second worktree against live state.
 
+## Pre-purchase readiness (executed 2026-11-20)
+
+Done **before** spending the first AirVPN month. None of it needs an account, keys, a port reservation or cluster access; none of it changes the activation gates below.
+
+| Item | State | Evidence |
+|---|---|---|
+| gluetun credential contract | Shape dry-run PASS, **not applied** | `mise run contract:apply -- --proposal /tmp/airvpn-gluetun-secrets.yaml --dry-run` exit 0; four `human-ceremony` properties; anchor `# --- grafana ---` at `contracts/contract.yaml:128`. The operator still approves and applies the diff, then converges. |
+| `pf-update` proof | GREEN 5/5 | `bash tests/scripts/test-pf-update.sh`; its `SCRIPT=` path was repointed to the post-namespace-migration location. |
+| Reissue ritual | GREEN 8/8 | `scripts/airvpn-reissue.sh --self-test`. |
+| qBit state | `replicas: 0` deliberately unchanged | `apps/media/qbittorrent/base/helm-release.yaml`; no provider env landed. |
+| Network / cluster | Untouched | No CNP change, no `47107` lane added, no live kubectl, no kill-switch test. |
+| Series | Out of scope | No Sonarr, no TV `coverage-gap` admitted; this runbook stays movies-only. |
+
+Still impossible before purchase: account/API key/`.conf`, Client Area `/ports/` reservation and `VPN_PORT`, real OpenBao seed + converge, Hummingbird handshake, the replica flip, forwarded-port proof, and Prowlarr/Radarr live registration.
+
+SSOT: [odd/tasks/airvpn-prepurchase-prep.md](../../odd/tasks/airvpn-prepurchase-prep.md).
+
 ## Preconditions
 
 - [ ] AirVPN is the selected provider; the account exists and is paid for **one month**.

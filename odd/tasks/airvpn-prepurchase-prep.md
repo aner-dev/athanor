@@ -1,7 +1,7 @@
 # ODD: AirVPN pre-purchase prep (movies-only)
 
 Status: Active. Date: 2026-11-20. Branch `docs/airvpn-prepurchase-prep` from `forgejo/main@defda7197`.
-Lane: docs/values-only — no CNP change, no live cluster, no secret material, no replica flip.
+Lane: L2-L3 local — docs/values-only: no CNP change, no live cluster, no secret material, no replica flip.
 Delivery: single-pr (docs + comment-only manifest); work-unit commits, signed `git commit -S -s`.
 
 ## Specs

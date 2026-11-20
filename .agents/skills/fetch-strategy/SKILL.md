@@ -3,8 +3,9 @@ name: fetch-strategy
 description: >
   Ordered internet-fetch fallback for agents (cache → direct primary-source
   fetch → local CRW (fastCRW) → private SearXNG → paid APIs last) with quota-guard
-  rules. Use when web_search hits a rate limit, a provider has no key, or a
-  research task needs resilient fetching without spending quota blindly.
+  rules. Use when web_search hits a rate limit, a provider has no key, a task
+  needs extracted content rather than links, or a research task needs resilient
+  fetching without spending quota blindly.
 license: Apache-2.0
 ---
 
@@ -18,6 +19,15 @@ operator's store (see Quota-guard), never in transcripts.
 it implements L0/L2/L3 below with budget-zero enforced in code (cache → CRW →
 SearXNG, paid path absent). Hand-rolled curl against the endpoints is the
 fallback for when the script cannot run.
+
+**Prefer `search --content` for anything you will read.** Plain `search` returns
+links; `search --content` returns the same envelope with each result's extracted
+markdown already inside, in one call (CRW `/v1/search` + `scrapeOptions`). It
+costs about the same as a plain search and saves one request per result you would
+otherwise have to scrape. Results are deduplicated by normalized URL, so
+`docs.example.com/en/stable/x` and `docs.example.com/en/v1.12/x` arrive once, not
+as two “different” pages. Both paths drop host-less URLs and fall back to links
+when CRW has no search backend configured.
 
 **Local-first, and say which one you used.** When a `fetch_local` tool is
 available (the extension that wraps `scripts/fetch.sh`), call it *before*

@@ -44,9 +44,31 @@ host-plane, nunca en el repo ni en el chat). Sin UI salvo el setup inicial.
    apenda hechos; el agente enriquece a demanda. Nunca interrogar en
    origen mobile: raw entra, en PC se refina.
 
+## Enriquecimiento de metadata (normativa T1)
+
+Antes de tocar metadata o portada de un ítem, leer estas tres fuentes (en este orden):
+
+- `docs/conventions/spoken-library-metadata-as-code.md` — norma: dueño por plano/campo, compuerta de
+  fuentes, precedencia, idempotencia y rollback.
+- `docs/guides/spoken-library-metadata-enrichment.md` — operación: `--check` → `--dry-run` →
+  `--apply` → readback por `GET`, segunda corrida y troubleshooting.
+- `docs/research/abs-metadata-api-surface.md` — evidencia API verificada vs no verificada.
+
+Invariantes API (no negociables):
+
+- `narrators` es `string[]` con agregación a nivel biblioteca: no hay entidad CRUD de narrador.
+- `stats` son calculadas por el servidor: se leen por API, nunca se escriben ni se declaran.
+- La portada es local: `cover.mode` `local_path` (preferido) o `repo_file`; `PATCH` selecciona ruta,
+  `POST` sube bytes. Sin fetch de URL ni cambio de CNP en este slice.
+- `match` es explícito (`overrideCover`/`overrideDetails`) y requiere allowlist del operador: el scan
+  local no busca providers. El orden default de `metadataPrecedence` NO está verificado: no depender de él.
+
 ## Prohibiciones
 
 - Cero UI clicks fuera del setup inicial (`Admin` + garbage KeePassXC).
 - Cero Goodreads/Amazon/Z-Library/Anna's Archive como fuentes (DENY del vault).
+- Cero Google Books como fuente (prohibido por `docs/research/spoken-library-topology.md:22-23`).
+- Cero proveedores por defecto: sólo `match` explícito con allowlist del operador.
+- Cero portadas fetched por URL desde el applier (sería egress + cambio de CNP; otro slice).
 - Cero bibliotecas por dominio semántico en ABS (eso es del vault).
 - Cero transcripción de lo que ya existe como texto (salvo override del operador).

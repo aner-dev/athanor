@@ -12,6 +12,8 @@ One file per surprise. Small, dated, searchable. If it grows into a decision, it
 
 ## Index
 
+- 2026-11-20-longhorn-single-node-no-drain.md
+- 2026-11-20-crw-search-was-disabled.md
 - 2026-11-19-vmsingle-queue.md
 - 2026-11-19-zram-swap.md
 - 2026-11-19-ci-mise-cache.md
@@ -182,3 +184,4 @@ One file per surprise. Small, dated, searchable. If it grows into a decision, it
 - 2026-11-16-mise-cluster-target.md
 - 2026-11-16-plan-output-that-mimics-side-effects.md
 - 2026-11-17-komga-double-volume-entry.md
+- 2026-11-19-hubble-forwarded-is-not-delivery.md

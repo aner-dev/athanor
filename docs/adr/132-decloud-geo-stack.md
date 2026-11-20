@@ -1,7 +1,8 @@
 # ADR-132: De-cloud geo stack — five separable planes, local-first
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-11-18
+- **Last Reviewed:** 2026-11-20 (accepted after the search/routing closeout; original Date preserved)
 - **Deciders:** Aner
 - **Technical Domain:** Application / geo — maps, geocoding, routing, street imagery
 
@@ -72,11 +73,11 @@ party at request time; a plane that cannot meet that stays out.
 
 | Plane | Verdict | State |
 |---|---|---|
-| **Tiles** | planetiler → PMTiles on the claim, served by nginx with Range + CORS; monthly CronJob rebuild | **Shipped** |
-| **Labels** | Static SDF glyph ranges (Noto Sans Regular, 4 Latin ranges, ~345 KB) served by the same nginx — a directory, never a glyph server | **Shipped** |
-| **Search / geocode** | **Nominatim** on the country extract: the address authority (structured queries, interpolation, `house_number`). Photon is an optional accelerator for autocomplete, not a second source of truth | Phase 2 |
-| **Routing** | **Valhalla**: one container, self-built tiles, fastest route + isochrones + turn-by-turn narratives | Phase 2 |
-| **Imagery** | **Self-hosted Panoramax**, uploaded from the operator's own captures. Public instances are read-through only, never the primary source | Phase 3 |
+| **Tiles** | planetiler → PMTiles on the claim, served by nginx with Range + CORS; monthly CronJob rebuild | **Shipped (current)** |
+| **Labels** | Static SDF glyph ranges (Noto Sans Regular, 4 Latin ranges, ~345 KB) served by the same nginx — a directory, never a glyph server | **Shipped (current)** |
+| **Search / geocode** | **Nominatim** on the country extract: the address authority (structured queries, interpolation, `house_number`). Photon is an optional accelerator for autocomplete, not a second source of truth | **Shipped (current)** |
+| **Routing** | **Valhalla**: one container, self-built tiles, fastest route + isochrones + turn-by-turn narratives | **Shipped (current)** |
+| **Imagery** | **Self-hosted Panoramax**, uploaded from the operator's own captures. Public instances are read-through only, never the primary source | **Phase 3 / not started** |
 
 Explicit non-decisions: no Mapillary (Meta, token-gated), no KartaView
 (unmaintained), no glyph *server* (a directory of 345 KB beats a 282 MB
@@ -116,6 +117,34 @@ own sequences, because no crowd-sourced dataset covers it densely.
 - Coverage of street imagery is a data-acquisition problem, not a software one;
   the software choice (Panoramax) is settled here so the capture effort is not
   blocked on an ADR later.
+
+## Current capability matrix (2026-11-20)
+
+| Capability | State | What the viewer actually offers |
+|---|---|---|
+| Basemap + labels | Shipped | Argentina PMTiles, zoom 0–14, static SDF glyph ranges for labels |
+| Address search | Shipped | Nominatim on submit + Photon prefix autosuggest |
+| Routing | Shipped | Valhalla fastest route, up to 2 alternates, km/time labels and turn-by-turn maneuvers |
+| Isochrones | Service only | Available in Valhalla, **not wired to the UI** |
+| Via-points, live traffic, draggable route, Google-style “all routes” ranking | Out of scope | Not implemented — product decisions, not regressions |
+| Street imagery | Not started | Panoramax decision recorded; no workload yet |
+
+## Feature-parity answer
+
+OSM-the-data and openstreetmap.org-the-website are different things. The
+website offers address search and a simple A→B route with turn-by-turn
+directions through external FOSS engines (GraphHopper, OSRM, Valhalla); its own
+routing wiki limits the site to “simple A-B search, no via points” and the
+project blog says the website is deliberately not a one-stop shop — the open
+data empowers other products instead
+(https://wiki.openstreetmap.org/wiki/Web_front_end/Routing,
+https://blog.openstreetmap.org/2015/02/16/routing-on-openstreetmap-org/).
+
+Our viewer picks Nominatim + Photon for search and Valhalla for routing on our
+own tiles, and now exposes up to two alternates and maneuver lists locally.
+That answers the S3 comparison without claiming Google Maps parity: via-points,
+live traffic, draggable routes and Google-style “all routes” ranking stay out
+of scope.
 
 ## References
 

@@ -1,6 +1,6 @@
 # Metadata enrichment — protocolo agnóstico de dominio
 
-Status: Active (`feat/arr-stack-videogames`, base `forgejo/main@a8e9e9517`). Spec: `odd/tasks/arr-stack-videogames.md` S3.
+Estado: Activo (`feat/arr-stack-videogames`, base `forgejo/main@a8e9e9517`). Especificación: `odd/tasks/arr-stack-videogames.md` S3.
 Scope: qué es el *metadata enrichment* como intención, cómo se separa en planos, y qué reglas lo hacen verificable. **No** prescribe herramientas por dominio: cada dominio instancia el protocolo con su propia tabla. Sin MATERIAL secreto.
 
 ## 1. El intent, antes de la mecánica
@@ -126,3 +126,21 @@ Precedente local: `~/pkm/anexos/fuentes-cine/00-INDEX.md`, `03-*`, `04-*`, `05-*
 Acceso y límites citados (no exhaustivo, sí el que sostiene una regla): `developer.themoviedb.org/docs/rate-limiting`, `imdb.com/interfaces`, `letterboxd.com/api-beta` (rechaza proyectos de análisis de datos), `rateyourmusic.com/robots.txt` (prohíbe medios automatizados), `musicbrainz.org/doc/MusicBrainz_API/Rate_Limiting` (1 req/s, User-Agent obligatorio), `discogs.com/developers` (60/min), `api-docs.igdb.com` (4 rps; `involved_companies` sin entidades de persona), `mobygames.com/info/credits_classification/` (créditos individuales y de música), `giantbomb.com/api` (API no disponible tras la separación de Fandom), `opencritic.com/partners`, `goodreads.com/api/terms` (sin claves nuevas desde 2020-12-08), `openlibrary.org/developers/api` (CC0, dumps), `crossref.org/blog/retraction-watch-retractions-now-in-the-crossref-api/`, `pubpeer.com/integrations`, `github.com/ourresearch/openalex-docs` (rate limits), `dora.guru` Recomendación General 1.
 
 Gaps declarados: MobyGames devolvió 403 en `/info/api/`, así que el mapeo tier↔endpoint sale de la página de suscripción; AllMusic "sin API pública" es inferencia (no hay docs); los modos de acceso de venues de crítica literaria más allá de MLA no fueron verificados.
+
+## 10. Instancia ejecutable del puente PANSOFÍA ↔ videojuegos (T5, S4–S6)
+
+El protocolo de §§3–4 se instancia en la pata de videojuegos con un dato mínimo: `config/arr-stack/pkm/bridge-contract.toml` (`status = "planned"`: acordado y especificado, sin applier ni gate automático). La forma completa, con un título y una autora ficticios, está en `docs/guides/pkm-bridge-worked-example.md`; la comparación con el intent del vault está en `docs/research/videogames-polymath-learning.md`. Esta sección no crea un segundo glosario ni una herramienta nueva.
+
+**Compuerta de admisión (cuatro preguntas, sin excepción):** «¿esto sirve a la PANSOFÍA?», «¿cuál es su dominio?», «¿cuánto cuesta guardarlo?», «¿cuánto cuesta leerlo?» (`upstream:pkm/000 - objetivos/puente pansofia biblioteca.md:29,31-43`). La nota citante debe existir antes de admitir; la prueba real de restore de T3 es un prerrequisito separado: sin ella no hay admisión ni liberación de espacio. Un puntaje P2 no responde ninguna de las cuatro.
+
+**Dueñidad y dirección (R3):** la biblioteca posee P0+P1; el vault posee P3+P4; P2 se alquila y se referencia, nunca se posee. `library_never_reads_vault`: el vault cita la biblioteca, nunca al revés. Mover el vault no debe cambiar el catálogo.
+
+**Cita de identidad (R1):** `igdb_id` es la clave primaria, `wikidata_qid` el respaldo y `steam_appid` un ref adicional **sólo** para builds de PC (sin DAT verificable). El título es etiqueta legible, nunca clave de join. La nota atómica del vault cita la obra por identidad; la biblioteca no guarda campo `vault_note` ni resuelve vínculos inversos.
+
+**Forma en el vault:** `PANSOFÍA → dominio → silo → MOC → nota atómica`, con notas `kind = "author"` y `kind = "technique"`. Un MOC enlaza notas atómicas; cada nota cita obras por id y lleva procedencia (R5: URL, fecha y `sha256`). El grafo de personas es construcción del vault alimentada por P0/P1, no un campo que RomM inventa: IGDB no expone entidad de persona.
+
+**Límite exacto de la IA (R2/R5):** puede proponer preguntas de admisión y candidatos de autoría/técnica **desde P0/P1**, señalar contradicciones entre fuentes P0/P1 con procedencia y preparar una nota de staging con URL, fecha y `sha256`. No puede autorizar ni redactar P3/P4 con la voz del operador, inventar `igdb_id`/`steam_appid`/procedencia, escribir en el vault ni escribir en el catálogo de la biblioteca. Aceptación y escritura de P3/P4 son humanas; el staging nunca se convierte en crítica sin revisión.
+
+**Deriva conocida, registrada y no reparada acá:** la nota del vault afirma que `docs/conventions/metadata-enrichment.md` no existe (`upstream:pkm/000 - objetivos/puente pansofia biblioteca.md:95`); eso fue cierto el 2026-11-17 y es falso hoy. La corrección la hace el operador en el vault; este repo no edita el vault.
+
+**Verificación y alcance:** `bash scripts/check-doc-links.sh docs/guides/pkm-bridge-worked-example.md docs/research/videogames-polymath-learning.md docs/conventions/metadata-enrichment.md` → PASS. Los ids, títulos, notas y costos del ejemplo son sintéticos; quedan fuera de alcance el applier, la admisión real, las escrituras en el vault, la configuración con UI y toda escritura de P3/P4 por IA.

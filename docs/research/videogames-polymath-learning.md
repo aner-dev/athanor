@@ -1,109 +1,127 @@
-# Videogames as a polymath learning surface — approach reference
+# Los videojuegos como superficie de aprendizaje polímata — referencia de enfoque
 
-Status: Active approach reference (2026-11-18). Companion: `docs/conventions/metadata-enrichment.md`, `docs/guides/arr-stack-intent.md`. This document describes the intended learning system and compares it with the PKM's PanSofía intent. It is not a deployment claim and not a second glossary.
+Estado: referencia activa de enfoque (2026-11-18; contrato de puente T5 añadido). Complementos: `docs/conventions/metadata-enrichment.md`, `docs/guides/arr-stack-intent.md`, `docs/guides/pkm-bridge-worked-example.md`. Este documento describe el sistema de aprendizaje previsto y lo compara con el intent de PANSOFÍA del PKM. No es una afirmación de despliegue ni un segundo glosario.
 
-## 1. The ideal point, precisely stated
+## 1. El punto ideal, precisado
 
-If the bytes are already on the host under `~/roms` and DuckStation is installed with its applied config, the reachable ideal point is:
+Si los bytes ya están en el host bajo `~/roms` y DuckStation está instalado con su configuración aplicada, el punto ideal alcanzable es:
 
-1. Open DuckStation on the workstation.
-2. Select the image (for example a legally obtained PS1 build of Resident Evil 2).
-3. Play, with BIOS, memory card and save-states read from the emulator config directory.
+1. Abrir DuckStation en la workstation.
+2. Cargar la imagen (por ejemplo una build legal de PS1 de Resident Evil 2).
+3. Jugar, con BIOS, memory card y save-states leídos desde el directorio de configuración del emulador.
 
-That is a **local manual flow**, not a cross-machine “play button”. The repo deliberately keeps the cluster as the catalog/state plane and the workstation as the renderer/display/input plane; there is no single UI that launches a title remotely (`docs/guides/arr-stack-games-enveloping.md:11,15`).
+Ese es un **flujo manual local**, no un «botón de jugar» entre máquinas. El repo mantiene deliberadamente el cluster como plano de catálogo y estado, y la workstation como plano de renderer/display/input; no hay una UI única que lance un título en remoto (`docs/guides/arr-stack-games-enveloping.md:11,15`).
 
-What happens under the hood when the game starts:
+Lo que ocurre por debajo cuando arranca el juego:
 
-- DuckStation reads OpenBIOS from the managed config; the host applier has already written 6 keys and left 3 unchanged, with no drift (`homelab.feat-sdrl-emu-as-code/odd/tasks/sdrl-emu-as-code.md:L3-L4`).
-- Memory card and save-states come from `~/.config/duckstation/`, never from `media/games` (`upstream:homelab.feat-sdrl-emu-as-code/docs/guides/emu-config-as-code.md`; `apps/media/romm/base/README.md:20,26`).
-- The ROM image is loaded by path; the DAT does not execute and does not grant anything — it only identifies bytes.
-- The iGPU ceiling is real, but for PS1 the practical work is config and input, not raw compute.
+- DuckStation lee OpenBIOS desde la configuración gestionada; el applier del host ya escribió 6 claves y dejó 3 sin cambios, sin deriva (`homelab.feat-sdrl-emu-as-code/odd/tasks/sdrl-emu-as-code.md:L3-L4`).
+- La memory card y los save-states vienen de `~/.config/duckstation/`, nunca de `media/games` (`upstream:homelab.feat-sdrl-emu-as-code/docs/guides/emu-config-as-code.md`; `apps/media/romm/base/README.md:20,26`).
+- La imagen ROM se carga por path; el DAT no ejecuta y no otorga nada: sólo identifica bytes.
+- El techo de la iGPU es real, pero para PS1 el trabajo práctico es configuración e input, no cómputo crudo.
 
-The current smoke is 3/3 PASS, but the boot ran **with no disc image**; it proves firmware presence, applied config and a clean start, not a real game boot (`homelab.feat-sdrl-emu-as-code/odd/tasks/sdrl-emu-as-code.md:L3-L4`). That gap stays declared.
+El smoke actual es 3/3 PASS, pero el boot corrió **sin imagen de disco**: prueba presencia de firmware, configuración aplicada y arranque limpio, no un boot real de juego (`homelab.feat-sdrl-emu-as-code/odd/tasks/sdrl-emu-as-code.md:L3-L4`). La brecha sigue declarada.
 
-## 2. Resource and storage cost of the learning loop
+## 2. Costo de recurso y almacenamiento del ciclo de aprendizaje
 
-| Item | Cost / class | Evidence |
+| Ítem | Coste / clase | Evidencia |
 |---|---|---|
-| `romm-data` | **5 GiB**, holds artwork and uploaded saves/save-states; irreplaceable bytes | `apps/media/romm/base/README.md:20,26,107` |
-| `romm-db-data` | **2 GiB**, renewable cache; a failed DB can be re-derived | `apps/media/romm/base/README.md:23` |
-| OpenBIOS | **524,288 bytes**, signature at offset `0x78` | `upstream:homelab.feat-sdrl-emu-as-code/docs/guides/emu-config-as-code.md:110-119` |
-| Restore fixture | 3 synthetic files (BIOS, memcard, save-state), byte-identical round-trip | `upstream:homelab.feat-sdrl-emu-as-code/docs/guides/emu-config-as-code.md:101-105,133-137` |
-| Save-states / BIOS / app state | **irreplaceable**: Retain + snapshots **and** S3 `athanor-vault` | `docs/adr/129-arr-stack-games-leg.md:97-101`; `docs/adr/131-longhorn-lifecycle-classes.md:57-60` |
-| Library media | snapshots only; re-adquirable by identity | `docs/adr/129-arr-stack-games-leg.md:99-101` |
-| Available pool today | **271 GiB**; a 400 GiB corpus does not fit | `docs/research/videogames-storage-budget.md:9-23` |
-| CHD/7z savings | explicitly **unmeasured** | `docs/research/videogames-storage-budget.md:138,210` |
+| `romm-data` | **5 GiB**; contiene artwork y saves/save-states subidos; bytes irreemplazables | `apps/media/romm/base/README.md:20,26,107` |
+| `romm-db-data` | **2 GiB**; caché renovable; una DB fallida se re-deriva | `apps/media/romm/base/README.md:23` |
+| OpenBIOS | **524.288 bytes**, firma en el offset `0x78` | `upstream:homelab.feat-sdrl-emu-as-code/docs/guides/emu-config-as-code.md:110-119` |
+| Fixture de restore | 3 archivos sintéticos (BIOS, memcard, save-state), ida y vuelta byte-idéntica | `upstream:homelab.feat-sdrl-emu-as-code/docs/guides/emu-config-as-code.md:101-105,133-137` |
+| Save-states / BIOS / estado de app | **irreemplazables**: Retain + snapshots **y** S3 `athanor-vault` | `docs/adr/129-arr-stack-games-leg.md:97-101`; `docs/adr/131-longhorn-lifecycle-classes.md:57-60` |
+| Media de biblioteca | sólo snapshots; readquirible por identidad | `docs/adr/129-arr-stack-games-leg.md:99-101` |
+| Pool disponible hoy | **271 GiB**; un corpus de 400 GiB no entra | `docs/research/videogames-storage-budget.md:9-23` |
+| Ahorro CHD/7z | explícitamente **sin medir** | `docs/research/videogames-storage-budget.md:138,210` |
 
-Practical consequence: the learning loop is cheap in bytes (notes are text) and expensive in **guaranteed state**. Budget for the save/BIOS lifecycle, not for the ROM file.
+Consecuencia práctica: el ciclo de aprendizaje es barato en bytes (las notas son texto) y caro en **estado garantizado**. Presupuestá el ciclo de vida de save/BIOS, no el archivo ROM.
 
-## 3. The polymath/scientific learning approach
+## 3. El enfoque polímata / científico
 
-The purpose is not passive play. It is to turn each title into a citable work inside a long-term learning system, then connect works through authors, movements, techniques and reception.
+El propósito no es jugar pasivamente. Es convertir cada título en una obra citable dentro de un sistema de aprendizaje de largo plazo, y conectar obras mediante autores, movimientos, técnicas y recepción.
 
-### 3.1 Planes, reused from the domain-agnostic protocol
+### 3.1 Planos, reutilizados del protocolo agnóstico de dominio
 
-| Plane | In this lane | Owner |
+| Plano | En esta lane | Dueño |
 |---|---|---|
-| **P0 identity** | IGDB id (Wikidata fallback), platform slug, release identity | Library / catalog |
-| **P1 bibliographic cache** | title, year, publisher/studio, cover, platform, credits that providers expose | Library / RomM |
-| **P2 reception** | OpenCritic/Metacritic, rented and revocable | Not owned |
-| **P3 criticism** | human reading, argument, interpretation | Vault |
-| **P4 own reception** | what the operator learned and concluded | Vault |
+| **P0 identidad** | IGDB id (respaldo Wikidata), platform slug, identidad de lanzamiento | Biblioteca / catálogo |
+| **P1 caché bibliográfica** | título, año, publisher/studio, carátula, plataforma, créditos que exponen los proveedores | Biblioteca / RomM |
+| **P2 recepción** | OpenCritic/Metacritic; alquilada y revocable | Sin dueño |
+| **P3 crítica** | lectura, argumento e interpretación humanos | Vault |
+| **P4 recepción propia** | lo que el operador aprendió y concluyó | Vault |
 
-The library owns P0+P1; the vault owns P3+P4; the library **never reads the vault** (`docs/guides/arr-stack-intent.md:19-27`; `docs/conventions/metadata-enrichment.md:22,48`). This asymmetry is what keeps a library manager from breaking when the personal vault moves.
+La biblioteca posee P0+P1; el vault posee P3+P4; la biblioteca **nunca lee el vault** (`docs/guides/arr-stack-intent.md:19-27`; `docs/conventions/metadata-enrichment.md:22,48`). Esta asimetría es lo que impide que un library manager se rompa cuando se mueve el vault personal.
 
-### 3.2 Metadata fields needed for the author graph
+### 3.2 Campos de metadata necesarios para el grafo de autores
 
-Already defined or available: P0 IGDB id, P1 title/year/publisher/cover/platform, P2 OpenCritic/Metacritic, P3 named venues, P4 backlog (`docs/conventions/metadata-enrichment.md:62`; `docs/research/videogames-lane.md:59-60`; `apps/media/romm/base/README.md:66`).
+Ya definidos o disponibles: P0 IGDB id, P1 título/año/publisher/carátula/plataforma, P2 OpenCritic/Metacritic, P3 venues nombrados, P4 backlog (`docs/conventions/metadata-enrichment.md:62`; `docs/research/videogames-lane.md:59-60`; `apps/media/romm/base/README.md:66`).
 
-Not yet defined — these are the additions this approach needs:
+Aún no definidos; son las adiciones que necesita el enfoque:
 
-- `country_of_origin` — country and studio location, with a source ref.
-- `soundtrack` — composer(s), label, release year, track list, with identity refs.
-- `teams[]` — studio, director, designer, programmer, artist, with role and identity ref.
-- `people[]` — person node used to connect works across franchises and genres.
-- `movement/technique` — e.g. survival horror, fixed camera, tank controls, procedural design, with a vault MOC as target.
+- `country_of_origin` — país y ubicación del estudio, con referencia de fuente.
+- `soundtrack` — compositor(es), sello, año de lanzamiento, track list, con refs de identidad.
+- `teams[]` — estudio, director, diseñador, programador, artista, con rol y ref de identidad.
+- `people[]` — nodo de persona usado para conectar obras entre franquicias y géneros.
+- `movement/technique` — p. ej. survival horror, cámara fija, tank controls, diseño procedural, con un MOC del vault como destino.
 
-Individual person credits are a known upstream gap: IGDB exposes `involved_companies` but no person entity; MobyGames has role-classified and music credits but is paid (`docs/research/videogames-sources-index.md:51-55`). Therefore the person graph is a **vault-side construct** fed by P0/P1 identity, not a field RomM invents.
+Los créditos individuales son un hueco conocido aguas arriba: IGDB expone `involved_companies` pero no entidad de persona; MobyGames tiene créditos por rol y musicales, pero es de pago (`docs/research/videogames-sources-index.md:51-55`). Por eso el grafo de personas es una **construcción del lado del vault**, alimentada por identidad P0/P1, no un campo que RomM inventa.
 
-Example of the intended connection: a note for a person/director who worked on Resident Evil 4, God of War III and Bioshock becomes an atomic note in the vault; each game note cites that person by identity, and the games never read each other's notes. The hypothetical example is illustrative — the repo does not assert that those three titles share one creator.
+Ejemplo de la conexión prevista: una nota de una persona/directora que trabajó en Resident Evil 4, God of War III y Bioshock se convierte en nota atómica en el vault; cada nota de juego cita a esa persona por identidad, y los juegos no se leen entre sí. El ejemplo es ilustrativo e hipotético: el repo no afirma que esos tres títulos compartan creador.
 
-### 3.3 Role of AI
+### 3.3 Rol de IA
 
-AI can help with the *rented* part of the loop: propose candidate credits from P0/P1, draft questions, build a cross-title graph of people and techniques, and flag contradictions between sources. It must not write P3/P4 as if it were the operator's criticism. The invariant stays: “La identidad se acuña y se posee. La recepción se alquila y se revoca. La crítica sólo es legible por humanos.” (`docs/conventions/metadata-enrichment.md:22`).
+La IA puede ayudar en la parte *alquilada* del ciclo: proponer candidatos a crédito desde P0/P1, borrador de preguntas, construir un grafo entre títulos, personas y técnicas, y marcar contradicciones entre fuentes. No debe escribir P3/P4 como si fueran la crítica del operador. El invariante se mantiene: «La identidad se acuña y se posee. La recepción se alquila y se revoca. La crítica sólo es legible por humanos.» (`docs/conventions/metadata-enrichment.md:22`).
 
-AI output belongs in a staging note with provenance (`manifest.jsonl` URL + date + sha256, per `docs/conventions/metadata-enrichment.md:48,52,106`), not directly in the library catalog and not in the committed save state.
+La frontera exacta está en `config/arr-stack/pkm/bridge-contract.toml`: la IA propone preguntas y candidatos **sólo desde P0/P1** y prepara una nota de staging con procedencia (`manifest.jsonl`: URL, fecha y sha256, según `docs/conventions/metadata-enrichment.md:48,52,106`); nunca autoriza ni redacta P3/P4, nunca escribe en el vault ni en el catálogo de la biblioteca, y nunca inventa una clave de identidad.
 
-## 4. Comparison with PanSofía / Learning Intent in the PKM
+## 4. Comparación con PANSOFÍA / Learning Intent en el PKM
 
-The canonical term is **PANSOFÍA**. “PanShia” has no substantive occurrence in the vault; it is a spelling variation, not a second concept.
+El término canónico es **PANSOFÍA**. «PanShia» no tiene aparición sustantiva en el vault; es una variante ortográfica, no un segundo concepto.
 
-| Dimension | This games approach | PanSofía / Learning Intent in PKM | Verdict |
+| Dimensión | Este enfoque de videojuegos | PANSOFÍA / Learning Intent en el PKM | Veredicto |
 |---|---|---|---|
-| Intention | Library exists for long-term polymath learning, not entertainment or accumulation (`docs/guides/arr-stack-intent.md:8`) | “aspirar a conocer de forma unificada la totalidad de lo real —de la ciencia al arte, filosofía y esoterismo incluidos— como una sola obra de aprendizaje de largo plazo” (`upstream:pkm/200 - memoria/SILO - pkm/glosario del vault.md:41-45`) | Aligned; games is a domain instance, not a separate goal |
-| First question before archiving | Does this title answer a learning question? | “¿esto sirve a la `PANSOFÍA`?” then “¿cuál es su dominio?” (`upstream:pkm/AGENTS.md:22-25`) | Same gate; the repo phrase is a specialization |
-| Admission | A work enters because a domain will cite it, not because it is good (`upstream:pkm/000 - objetivos/puente pansofia biblioteca.md:29`) | Same source | The games lane must name the citing note before accepting the title |
-| Direction of the bridge | Vault cites library by identity; library never reads vault (`docs/guides/arr-stack-intent.md:27`) | “La biblioteca nunca lee el vault” (`upstream:pkm/000 - objetivos/puente pansofia biblioteca.md:38`) | Identical invariant |
-| Ownership | Library P0+P1; vault P3+P4; P2 rented (`docs/conventions/metadata-enrichment.md:48`) | Five planes P0–P4 with the same asymmetry (`upstream:pkm/000 - objetivos/puente pansofia biblioteca.md:46-55,63-69`) | Identical model |
-| Author graph | `people[]` + MOC in vault; library supplies identity refs only | Ladder `PANSOFÍA → dominio → silo → MOC → nota atómica` (`upstream:pkm/200 - memoria/SILO - pkm/glosario del vault.md:45`) | Consistent; person notes are atomic, MOCs organise them |
-| Storage discipline | Cost is a gate question; 271 GiB available, CHD savings unmeasured | “¿cuánto cuesta guardarlo?” and “¿cuánto cuesta leerlo?” are gate questions (`upstream:pkm/000 - objetivos/puente pansofia biblioteca.md:31-43`) | Consistent; the repo adds concrete GiB and lifecycle classes |
-| Learning intent phrase | No dedicated “Learning Intent” term in repo | Appears only as the author's verbatim phrase in `upstream:pkm/odd/tasks/lifeos-borrowing-verdict.md:106` | Treat it as prose, not a canonical term |
+| Intención | La biblioteca existe para aprendizaje polímata de largo plazo, no para entretenimiento o acumulación (`docs/guides/arr-stack-intent.md:8`) | «aspirar a conocer de forma unificada la totalidad de lo real —de la ciencia al arte, filosofía y esoterismo incluidos— como una sola obra de aprendizaje de largo plazo» (`upstream:pkm/200 - memoria/SILO - pkm/glosario del vault.md:41-45`) | Alineado; videojuegos es una instancia de dominio, no un objetivo separado |
+| Primera pregunta antes de archivar | ¿Esta título responde a una pregunta de aprendizaje? | «¿esto sirve a la `PANSOFÍA`?» y luego «¿cuál es su dominio?» (`upstream:pkm/AGENTS.md:22-25`) | Misma compuerta; la frase del repo es una especialización |
+| Admisión | Una obra entra porque un dominio la va a citar, no porque sea buena (`upstream:pkm/000 - objetivos/puente pansofia biblioteca.md:29`) | Misma fuente | La lane de videojuegos debe nombrar la nota citante antes de aceptar el título |
+| Dirección del puente | El vault cita la biblioteca por identidad; la biblioteca nunca lee el vault (`docs/guides/arr-stack-intent.md:27`) | «La biblioteca nunca lee el vault» (`upstream:pkm/000 - objetivos/puente pansofia biblioteca.md:38`) | Idéntico invariante |
+| Dueñidad | Biblioteca P0+P1; vault P3+P4; P2 alquilado (`docs/conventions/metadata-enrichment.md:48`) | Cinco planos P0–P4 con la misma asimetría (`upstream:pkm/000 - objetivos/puente pansofia biblioteca.md:46-55,63-69`) | Modelo idéntico |
+| Grafo de autores | `people[]` + MOC en el vault; la biblioteca entrega sólo refs de identidad | Escalera `PANSOFÍA → dominio → silo → MOC → nota atómica` (`upstream:pkm/200 - memoria/SILO - pkm/glosario del vault.md:45`) | Consistente; las notas de persona son atómicas y los MOCs las organizan |
+| Disciplina de almacenamiento | El costo es pregunta de compuerta; 271 GiB disponibles, ahorro CHD sin medir | «¿cuánto cuesta guardarlo?» y «¿cuánto cuesta leerlo?» son preguntas de compuerta (`upstream:pkm/000 - objetivos/puente pansofia biblioteca.md:31-43`) | Consistente; el repo suma GiB concretos y clases de ciclo de vida |
+| Frase Learning Intent | No hay término dedicado «Learning Intent» en el repo | Aparece sólo como frase literal del autor en `upstream:pkm/odd/tasks/lifeos-borrowing-verdict.md:106` | Tratarla como prosa, no como término canónico |
 
-Known drift: the PKM bridge note still says `docs/conventions/metadata-enrichment.md` does not exist (`upstream:pkm/000 - objetivos/puente pansofia biblioteca.md:95`). That was true on 2026-11-17 and is false now; the file exists. Reconcile that note in the PKM later — this reference does not edit the vault.
+Deriva conocida: la nota del puente en el vault sigue diciendo que `docs/conventions/metadata-enrichment.md` no existe (`upstream:pkm/000 - objetivos/puente pansofia biblioteca.md:95`). Eso fue cierto el 2026-11-17 y es falso ahora; el archivo existe. La reconciliación corresponde al vault más adelante; esta referencia no edita el vault.
 
-## 5. Operational sequence when the bytes are already on the host
+## 5. Secuencia operativa cuando los bytes ya están en el host
 
-1. Load the image manually in DuckStation; use the applied BIOS and config. This is the only currently proven path to play.
-2. Keep saves and BIOS under the emulator config, with the irreplaceable lifecycle: Retain + snapshots + weekly S3.
-3. Record P0/P1 facts in the catalog/manifest: identity, year, studio, platform, source ref and sha256. Do not rewrite media bytes to add metadata.
-4. In the vault, create or update the atomic game note and cite the library by identity. Add the author/technique notes and link them through a MOC.
-5. Use AI only to propose questions and candidate links from P0/P1; accept, reject and write the criticism yourself.
-6. Do not expect automatic save sync, automatic publish, controller mapping or a cross-machine play button — none of those are implemented yet.
+1. Cargar la imagen manualmente en DuckStation; usar la BIOS y la configuración aplicadas. Es la única ruta actualmente probada para jugar.
+2. Mantener saves y BIOS bajo la configuración del emulador, con el ciclo de vida irreemplazable: Retain + snapshots + S3 semanal.
+3. Registrar los hechos P0/P1 en el catálogo/manifiesto: identidad, año, estudio, plataforma, fuente y sha256. No reescribir bytes de media para agregar metadata.
+4. En el vault, crear o actualizar la nota atómica de la obra y citar la biblioteca por `igdb_id` (más `steam_appid` si es build de PC). Agregar las notas de autor/técnica y enlazarlas mediante un MOC.
+5. Usar IA sólo para proponer preguntas y candidatos desde P0/P1; aceptar, rechazar y escribir la crítica el humano.
+6. No esperar sincronización automática de saves, publish automático, mapeo de mandos ni botón de juego entre máquinas: nada de eso está implementado todavía.
 
-## Evidence index
+## 6. Contrato ejecutable del puente (T5, S4/S5/S6)
 
-- Repo intent: `docs/guides/arr-stack-intent.md:8,12,19-27,38-39,65-73`.
-- Metadata protocol: `docs/conventions/metadata-enrichment.md:10,22,35,48-52,62,76,106`.
-- Storage and lifecycle: `docs/research/videogames-storage-budget.md:9-23,138,210`; `apps/media/romm/base/README.md:20,23,26,107`; `docs/adr/129-arr-stack-games-leg.md:97-101`.
-- Emulator proof and limits: `upstream:homelab.feat-sdrl-emu-as-code/odd/tasks/sdrl-emu-as-code.md:L2-L4`; `upstream:homelab.feat-sdrl-emu-as-code/docs/guides/emu-config-as-code.md:98,123-125,141-146`.
+El dato es `config/arr-stack/pkm/bridge-contract.toml` (`status = "planned"`: acordado y especificado, sin applier ni gate automático). El ejemplo trabajado, con ids sintéticos y una nota de autora hipotética, está en `docs/guides/pkm-bridge-worked-example.md`. La forma ejecutiva es:
+
+- **Admisión:** cuatro preguntas obligatorias — «¿esto sirve a la PANSOFÍA?», «¿cuál es su dominio?», «¿cuánto cuesta guardarlo?», «¿cuánto cuesta leerlo?» — más la nota citante y la prueba de restore de T3 antes de admitir.
+- **Dueñidad:** biblioteca P0+P1, vault P3+P4, P2 alquilado; dirección única `library_never_reads_vault`.
+- **Identidad:** `igdb_id` como clave primaria, `wikidata_qid` como respaldo y `steam_appid` adicional sólo para builds de PC; el vault cita por id, el título es etiqueta, nunca clave de join.
+- **Forma en el vault:** `PANSOFÍA → dominio → silo → MOC → nota atómica`, con notas `kind = "author"` y `kind = "technique"` que citan obras por id.
+- **Límite de IA:** propone desde P0/P1 y prepara staging con procedencia; nunca autoriza ni escribe P3/P4.
+
+| S6 | Estado en este task |
+|---|---|
+| Qué cambia | Contrato TOML, ejemplo trabajado y las secciones ejecutivas de este documento y de `docs/conventions/metadata-enrichment.md`. |
+| Cómo se verifica | `bash scripts/check-doc-links.sh docs/guides/pkm-bridge-worked-example.md docs/research/videogames-polymath-learning.md docs/conventions/metadata-enrichment.md` → PASS. |
+| Qué queda sintético | Título, autora, ids, notas del vault y costos de Q3/Q4 del ejemplo. |
+| Fuera de alcance | Aplicador, admisión real, escrituras en el vault, UI-clicks, P3/P4 escritos por IA. |
+
+## Índice de evidencia
+
+- Intent del repo: `docs/guides/arr-stack-intent.md:8,12,19-27,38-39,65-73`.
+- Protocolo de metadata: `docs/conventions/metadata-enrichment.md:10,22,35,48-52,62,76,106`; instancia T5 en §10 del mismo archivo.
+- Almacenamiento y ciclo de vida: `docs/research/videogames-storage-budget.md:9-23,138,210`; `apps/media/romm/base/README.md:20,23,26,107`; `docs/adr/129-arr-stack-games-leg.md:97-101`.
+- Prueba y límites del emulador: `upstream:homelab.feat-sdrl-emu-as-code/odd/tasks/sdrl-emu-as-code.md:L2-L4`; `upstream:homelab.feat-sdrl-emu-as-code/docs/guides/emu-config-as-code.md:98,123-125,141-146`.
 - PKM: `upstream:pkm/200 - memoria/SILO - pkm/glosario del vault.md:27,41-45`; `upstream:pkm/000 - objetivos/puente pansofia biblioteca.md:29,31-43,46-55,63-69,95`; `upstream:pkm/000 - objetivos/enfoque polimata largo plazo.md:3`.
+- Ejemplo y dato del puente: `docs/guides/pkm-bridge-worked-example.md`; `config/arr-stack/pkm/bridge-contract.toml`.

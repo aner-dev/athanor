@@ -1,0 +1,67 @@
+# Puente mínimo PANSOFÍA ↔ biblioteca de videojuegos (T5, S4-S6).
+# Dato del contrato, no un applier ni un gate automático. `planned` = acordado
+# y especificado, sin verificación de ejecución (glosario: docs/conventions/ubiquitous-language.md).
+# Prosa en español; identificadores en inglés.
+
+version = 1
+status = "planned"
+scope = "videojuegos"
+source = "odd/tasks/games-input-launch-pkm-plane.md"
+worked_example = "docs/guides/pkm-bridge-worked-example.md"
+
+[admission]
+# Compuerta de cuatro preguntas: sin las cuatro respondidas no hay admisión.
+questions = [
+  "¿esto sirve a la PANSOFÍA?",
+  "¿cuál es su dominio?",
+  "¿cuánto cuesta guardarlo?",
+  "¿cuánto cuesta leerlo?",
+]
+require_citing_note_before_admission = true
+require_restore_proof = "T3"
+vault_reference = "upstream:pkm/000 - objetivos/puente pansofia biblioteca.md:29,31-43"
+
+[ownership]
+library = ["P0", "P1"]
+vault = ["P3", "P4"]
+rented = ["P2"]
+direction = "library_never_reads_vault"
+invariant = "La identidad se acuña y se posee. La recepción se alquila y se revoca. La crítica sólo es legible por humanos."
+
+[identity]
+# La biblioteca acuña la clave; el vault la cita. El título es etiqueta, no clave de join.
+primary = "igdb_id"
+fallback = "wikidata_qid"
+pc_build_extra = "steam_appid"
+citation_direction = "vault_cites_library_by_identity"
+title_is_key = false
+steam_appid_scope = "pc_builds_only"
+
+[vault_shape]
+graph = "PANSOFÍA → dominio → silo → MOC → nota atómica"
+note_kinds = ["author", "technique"]
+author_note_fields = ["kind", "name", "works_cited_by_id", "sources", "P3", "P4"]
+technique_note_fields = ["kind", "name", "works_cited_by_id", "sources", "P3", "P4"]
+moc_rule = "El MOC enlaza notas atómicas; cada nota cita la biblioteca por identidad; la biblioteca nunca lee el vault."
+
+[ai_boundary]
+source_planes = ["P0", "P1"]
+may = [
+  "proponer preguntas de admisión y candidatos de autoría o técnica desde P0/P1",
+  "señalar contradicciones entre fuentes P0/P1 con procedencia",
+  "preparar una nota de staging con url, fecha y sha256",
+]
+never = [
+  "autorizar P3/P4 ni redactar crítica o recepción propia en nombre del operador",
+  "inventar igdb_id, steam_appid o procedencia",
+  "escribir en el vault ni en el catálogo de la biblioteca",
+]
+staging_only = true
+
+[known_drift]
+vault_reference = "upstream:pkm/000 - objetivos/puente pansofia biblioteca.md:95"
+claim = "docs/conventions/metadata-enrichment.md no existe"
+verdict = "falso desde 2026-11-18"
+repo_path = "docs/conventions/metadata-enrichment.md"
+resolution_owner = "operator_in_vault"
+vault_edited_by_this_task = false

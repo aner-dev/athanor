@@ -1,7 +1,7 @@
 # fix/geo-helm-stalled — recover stalled geo HelmReleases
 
 Status: Active
-Lane: ~/workspaces/homelab.fix-photon-external-opensearch — continuation branch off forgejo/main after PR #745 merged
+Lane: ~/workspaces/homelab.fix-photon-wait-loop — continuation branch off forgejo/main after PR #749 merged
 Parent track: odd/tasks/decloud-geo-cal.md (architecture SSOT: docs/adr/132-decloud-geo-stack.md)
 
 ## Specs
@@ -79,4 +79,6 @@ L9 — 2026-11-20: PR #728 merged; the Service exposes `pgsql:5432` and Photon i
 
 L10 — 2026-11-20 user verbatim: "ejecuta todo lo que sigue, ya se fixeo CI". The retry fix is committed to this lane; no further index wipe is authorized or needed — the existing index is preserved and only the serve path changes.
 
-L11 — 2026-11-20: PR #745 merged and Flux applied the retry command, but ~60 attempts over one hour never reached yellow; OpenSearch logs show all five primaries stuck at `INITIALIZING / fetching_shard_data` because every attempt aborts recovery at 30 s. This continuation uses the packaged OpenSearchRunner as a sibling process with a 10-minute health wait, then Photon as a client over `-transport-addresses`. The derived index is still not wiped.
+L11 — 2026-11-20: PR #745 merged and Flux applied the retry command, but ~60 attempts over one hour never reached yellow; OpenSearch logs show all five primaries stuck at `INITIALIZING / fetching_shard_data` because every attempt aborts recovery at 30 s. PR #749 added the packaged OpenSearchRunner as a sibling process, but its single `curl` health check exits under `set -e` on the first `connection refused` and kills the runner before startup.
+
+L12 — 2026-11-20: this continuation wraps the health check in `until … sleep 2`, so connection refused is a retry, not a fatal shell exit. The derived index is still not wiped.

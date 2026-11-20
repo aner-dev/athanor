@@ -150,6 +150,22 @@ class HarnessTests(unittest.TestCase):
         self.assertEqual(len([p for p in self.backup.iterdir()
                               if "manifest" not in p.name]), 1)
 
+    def test_ffmpeg_failure_propagates_stderr(self):
+        def failing_run(cmd, **kwargs):
+            if cmd[0] == "ffprobe":
+                return mock.Mock(returncode=0, stdout=json.dumps({
+                    "format": {"duration": "1000", "size": "100000"},
+                    "streams": [{"channels": 2}]}))
+            return mock.Mock(returncode=1, stdout="", stderr="Unable to find a suitable output format")
+
+        with self.assertRaisesRegex(self.module.OptimizeError,
+                                    "suitable output format"):
+            with redirect_stdout(io.StringIO()):
+                self.module.optimize(self.audio, "opus32", self.backup,
+                                     run=failing_run)
+        self.assertEqual(self.audio.read_bytes(), b"original-audio-bytes")
+        self.assertFalse((self.root / "book.opus").exists())
+
     def test_abs_item_probe_never_prints_token(self):
         token = "SENTINEL-DO-NOT-PRINT"
         responses = [

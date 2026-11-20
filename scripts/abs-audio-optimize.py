@@ -119,14 +119,16 @@ def optimize(input_path: Path, preset: str, backup_dir: Path, *, run=subprocess.
     backup.write_bytes(input_path.read_bytes())
 
     output = Path(item["output"])
-    staging = backup_dir / f".{output.name}.{stamp}.staging"
+    # Keep the real suffix: ffmpeg infers the muxer from the output extension.
+    staging = backup_dir / f".{output.stem}.{stamp}{output.suffix}"
     encode_input = Path(source) if source is not None else input_path
     cmd = ["ffmpeg", "-v", "error", "-y", "-i", str(encode_input)]
     cmd += PRESETS[preset]["args"] + [str(staging)]
     encoded = run(cmd, capture_output=True, text=True)
     if encoded.returncode != 0:
         staging.unlink(missing_ok=True)
-        raise OptimizeError("ffmpeg failed")
+        detail = (encoded.stderr or encoded.stdout or "").strip()[:400]
+        raise OptimizeError(f"ffmpeg failed: {detail}")
     if not staging.is_file():
         raise OptimizeError("ffmpeg did not produce an output file")
 

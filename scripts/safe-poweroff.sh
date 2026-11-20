@@ -215,7 +215,7 @@ printf '  init backend: %s\n' "$INIT_BACKEND"
 if [[ $EXECUTE -eq 0 ]]; then
   printf '  mode: PLAN (read-only; add --execute or --poweroff to run it)\n'
 elif [[ $QUIESCE_ONLY -eq 1 ]]; then
-  printf '  mode: EXECUTE + --quiesce-only (stops after the detach wait; k3s keeps running)\n'
+  printf '  mode: EXECUTE + --quiesce-only (stops after quiesce; k3s keeps running; detach verified post-boot)\n'
 elif [[ $POWEROFF -eq 1 ]]; then
   need poweroff
   printf '  mode: EXECUTE + --poweroff (will power the host off)\n'

@@ -234,7 +234,7 @@ printf '  node: %s reachable via kubectl\n' "$NODE"
 
 NODE_COUNT="$(kubectl get nodes -o name 2>/dev/null | wc -l | tr -d ' ')" || NODE_COUNT=0
 if [[ "$NODE_COUNT" == "1" ]]; then
-  printf '  cluster: single node — drain terminates workloads, it cannot migrate them\n'
+  printf '  cluster: single node — eviction skipped (no node to migrate to); drain only cordons\n'
 else
   printf '  cluster: %s nodes\n' "$NODE_COUNT"
 fi

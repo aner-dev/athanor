@@ -24,7 +24,7 @@ default de `metadataPrecedence` **no** quedó verificado: no se usa como argumen
 | ¿Cómo entra una portada sin egress? | `PATCH` de ruta local o `POST` multipart de bytes del repo | verificado |
 | ¿El scan trae metadata de providers? | No; sólo `POST /api/items/:id/match` explícito | verificado |
 | ¿Qué orden default de precedencia usa ABS? | **Desconocido**; no depender de él | **no verificado** |
-| ¿Qué estado tiene el ítem Tao en vivo? | **No observado**; sin token en la fase read-only | **gap (T6)** |
+| ¿Qué estado tiene el ítem Tao en vivo? | Observado en T6: `tao-te-king-library`, metadata vacía, sin portada | verificado (§5) |
 
 ## Checklist de uso de este mapa
 
@@ -72,8 +72,6 @@ instantánea re-fetchada por T1.
 |---|---|---|
 | Orden exacto del default `metadataPrecedence` | L5 lo marca explícitamente como no verificado | No depender de él; resolver conflictos con repo/frontmatter/NFO + allowlist |
 | Secuencia interna real de `getBookMetadataFromScanData()` más allá de "recorre `metadataPrecedence`" | Sólo se leyó la firma/rol del método, no se ejecutó | No documentar un orden de fuentes como si fuera upstream |
-| Estado real del ítem Tao Te King | T6 medido 2026-11-20 | `id=b50dbf0d…`, path `/audiobooks/tao-te-king-library.mp3`, título `tao-te-king-library`; autores/narradores/series/géneros vacíos, `description/isbn/language: null`, `coverPath: null`, `GET /cover` 404 |
-| Coincidencia real del nombre `audiobooks` y rutas | T6 medido | `audiobooks` = `d4c2b5ba…` con folder `/audiobooks`; también existe `podcasts` = `503b4c65…`. `--check` sigue siendo offline; `--apply` resuelve por nombre |
 | Nombre del campo multipart y parámetros de `POST /api/items/:id/cover` (`file`/`url`) | La firma del controlador se leyó en L4/L7, pero el nombre del campo no quedó confirmado de forma independiente upstream | El nombre del campo (`cover`) es una elección de implementación pendiente de confirmación upstream (the field name is an implementation choice pending upstream confirmation); no citarlo como comportamiento verificado de ABS; URL sigue fuera de este slice |
 | Comportamiento de versiones distintas de v2.38.0 | Las fuentes están pinneadas a esa versión | Re-leer este mapa antes de cualquier upgrade de ABS |
 | Calidad/cobertura de un provider específico | No se consultó ningún provider | Un provider entra por allowlist explícita, no por reputación supuesta |
@@ -89,7 +87,7 @@ instantánea re-fetchada por T1.
 4. El inventario T6 ya está medido (§6): el fixture offline ya no es la única evidencia. Lo que falta
    no es disponibilidad de API, sino la portada real y los valores humanos revisados.
 
-## 6. T6 medido (2026-11-20)
+## 5. T6 medido (2026-11-20)
 
 Credencial: API Key de ABS leída de `secret/host/agent/abs` (`abs_api_key`) en un solo proceso;
 `GET /api/me` → 200, `GET /api/libraries` → 200. El Legacy Token del mismo record daba
@@ -106,7 +104,7 @@ Credencial: API Key de ABS leída de `secret/host/agent/abs` (`abs_api_key`) en 
 Dos ítems adicionales en `audiobooks` (`Original EN (LibriVox 20s)`, `Dub ES (pilot 20s)`) son
 evidence de la lane de doblaje; este trabajo no los tocó.
 
-## 5. Referencias cruzadas
+## 6. Referencias cruzadas
 
 - Norma que consume este mapa: [`docs/conventions/spoken-library-metadata-as-code.md`](../conventions/spoken-library-metadata-as-code.md).
 - Procedimiento: [`docs/guides/spoken-library-metadata-enrichment.md`](../guides/spoken-library-metadata-enrichment.md).

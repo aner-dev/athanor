@@ -308,6 +308,22 @@ def item_endpoint(library_id: str) -> str:
     return f"/api/libraries/{library_id}/items"
 
 
+def library_items(payload: dict) -> list:
+    """Accept both ABS library-item response shapes.
+
+    Live v2.38.0 returns `results`; older fixtures and some endpoints return
+    `items`. Never guess a third shape.
+    """
+    value = (payload or {}).get("results")
+    if value is None:
+        value = (payload or {}).get("items")
+    if value is None:
+        return []
+    if not isinstance(value, list):
+        raise SpecError("library items response is not a list")
+    return value
+
+
 def resolve_library(client, name: str) -> str:
     libraries = (client.get("/api/libraries") or {}).get("libraries", [])
     matches = [library for library in libraries if library.get("name") == name]
@@ -322,7 +338,7 @@ def resolve_library(client, name: str) -> str:
 
 
 def resolve_item(client, library_id: str, spec: dict) -> dict:
-    items = (client.get(item_endpoint(library_id)) or {}).get("items", [])
+    items = library_items(client.get(item_endpoint(library_id)))
     paths = set(spec.get("paths") or [])
     title = (spec.get("metadata") or {}).get("title")
     matches = []
@@ -416,7 +432,7 @@ def apply_spec(spec: dict, client, cover_path: Path, remove: bool = False) -> di
         client, item_id, list(spec.get("collections") or []), remove)
 
     # Verify by effect through the same public interface used for the lookup.
-    verified_items = (client.get(endpoint) or {}).get("items", [])
+    verified_items = library_items(client.get(endpoint))
     verified = next((entry for entry in verified_items if entry.get("id") == item_id), None)
     if verified is None:
         raise SpecError("readback failed: the item disappeared")

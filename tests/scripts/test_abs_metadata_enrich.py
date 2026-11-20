@@ -62,7 +62,7 @@ class FakeClient:
                                        else [{"id": "lib1", "name": "audiobooks"}])
         self.items = copy.deepcopy(items if items is not None else [{
             "id": "itm1",
-            "path": "/audiobooks/tao-te-king",
+            "path": "/audiobooks/tao-te-king-library.mp3",
             "media": {"metadata": {"title": "Old title"}, "coverPath": None},
         }])
         self.collections = copy.deepcopy(collections or [])
@@ -160,7 +160,7 @@ class ApplierTests(unittest.TestCase):
         self.assertEqual(self.applier.validate_document(self.fixture, self.schema), [])
         self.assertEqual(self.fixture["identity"]["p0"], "AMA Audiolibros:uJEYcCgZ7mI")
         self.assertEqual(self.fixture["library"], "audiobooks")
-        self.assertEqual(self.fixture["paths"], ["/audiobooks/tao-te-king"])
+        self.assertEqual(self.fixture["paths"], ["/audiobooks/tao-te-king-library.mp3"])
         self.assertEqual(self.fixture["cover"]["mode"], "local_path")
 
     def test_schema_rejects_missing_required_fields_and_wrong_version(self):
@@ -454,6 +454,43 @@ class ApplierTests(unittest.TestCase):
                 client=FakeClient(), env={"ABS_API_KEY": "api-key"})
         self.assertEqual(code, 0, err)
 
+    def test_api_key_takes_precedence_over_legacy_token(self):
+        seen = {}
+
+        def factory(base_url, token):
+            seen["token"] = token
+            return FakeClient()
+
+        with tempfile.TemporaryDirectory() as tmp:
+            spec_path = self.spec(tmp, metadata={"title": "Tao Te King",
+                                                 "_review_required": {}})
+            out, err = io.StringIO(), io.StringIO()
+            with redirect_stdout(out), redirect_stderr(err):
+                code = self.applier.main(
+                    ["--apply", "--title", str(spec_path)],
+                    client_factory=factory,
+                    env={"ABS_API_KEY": "canonical", "ABS_TOKEN": "legacy"})
+        self.assertEqual(code, 0, err.getvalue())
+        self.assertEqual(seen["token"], "canonical")
+
+    def test_library_items_results_shape_is_supported(self):
+        class ResultsClient(FakeClient):
+            def get(self, path):
+                data = super().get(path)
+                if path.endswith("/items"):
+                    return {"results": data["items"], "total": len(data["items"])}
+                return data
+
+        with tempfile.TemporaryDirectory() as tmp:
+            spec_path = self.spec(tmp, metadata={"title": "Tao Te King",
+                                                 "_review_required": {}})
+            client = ResultsClient()
+            code, _, err = self.run_cli(
+                ["--apply", "--title", str(spec_path)], client=client,
+                env={"ABS_API_KEY": "api-key"})
+        self.assertEqual(code, 0, err)
+        self.assertTrue(any(call[0] != "GET" for call in client.calls))
+
     def test_missing_token_fails_before_any_client_call(self):
         with tempfile.TemporaryDirectory() as tmp:
             spec_path = self.spec(tmp)
@@ -480,9 +517,9 @@ class ApplierTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             spec_path = self.spec(tmp)
             client = FakeClient(items=[
-                {"id": "itm1", "path": "/audiobooks/tao-te-king",
+                {"id": "itm1", "path": "/audiobooks/tao-te-king-library.mp3",
                  "media": {"metadata": {"title": "Tao Te King"}}},
-                {"id": "itm2", "path": "/audiobooks/tao-te-king",
+                {"id": "itm2", "path": "/audiobooks/tao-te-king-library.mp3",
                  "media": {"metadata": {"title": "Tao Te King"}}},
             ])
             code, _, err = self.run_cli(["--apply", "--title", str(spec_path)], client=client)

@@ -1,0 +1,7 @@
+Placeholder for the declared local cover path, not cover art.
+
+It exists so `abs-metadata-enrich.py --check` can resolve the cover path
+offline before an operator supplies real artwork. The fixture marks the cover
+with `_review_required: true`, so the applier never uploads this file. Replace
+`cover.value` in title.json with the operator's local image when the artwork
+has been chosen. No binary cover art is vendored in this repo.

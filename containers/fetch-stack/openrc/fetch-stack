@@ -15,11 +15,14 @@
 # Cron `@reboot podman start searxng crw` stays as fallback until then.
 
 # shellcheck disable=SC2034 # consumed by rc-service, not by this script
-description="Operator fetch stack: searxng (L3) + crw (L2), rootless podman"
+description="Operator fetch stack: searxng (L3) + crw (L2 + search), rootless podman"
 
 # Account owning the rootless containers. Ports must match the quadlets
 # and smoke.sh (crw :3001 — :3000 is the forgejo port-forward; searxng :8080).
 FETCH_USER="aner"
+
+# Directory of this service file (set by OpenRC) — create.sh lives beside it.
+HERE="${RC_SERVICE_DIR:-/etc/init.d}"
 
 depend() {
 	need localmount net-online tailscaled
@@ -31,7 +34,12 @@ depend() {
 
 start() {
 	ebegin "Starting fetch-stack (searxng, crw) as ${FETCH_USER}"
-	su -s /bin/sh "${FETCH_USER}" -c 'XDG_RUNTIME_DIR=/run/user/$(id -u) /usr/bin/podman start searxng crw'
+	# create.sh is idempotent: it creates the bridge network and any missing
+	# container, then starts what is stopped. CRW needs CRW_SEARCH__SEARXNG_URL
+	# and both must share the network, so a bare `podman start` is not enough
+	# after a container is deleted.
+	su -s /bin/sh "${FETCH_USER}" -c \
+		"XDG_RUNTIME_DIR=/run/user/\$(id -u) \"$HERE/create.sh\""
 	eend $?
 }
 

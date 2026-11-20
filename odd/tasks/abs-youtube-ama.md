@@ -1,5 +1,5 @@
 # ABS YouTube AMA integration
-Status: Active
+Status: Closed
 Lane: feat/abs-youtube-ama
 
 ## Specs
@@ -24,11 +24,11 @@ Lane: feat/abs-youtube-ama
 
 ## Tasks
 
-- **T1** (S1-S5): verify preconditions (ABS reachability, API key via host plane, library census), run dedup gate, record exact library/folder resolved by API. Commit: pending.
-- **T2** (S3-S4): download and convert the four URLs to audio-only files with sidecars in the established media path; capture provenance. Commit: pending.
-- **T3** (S2-S4): upload to the AMA Audiolibros library by API and verify by read-back (item count and titles). Commit: pending.
-- **T4** (S1-S4): PKM notes and metadata descriptors for the four works, using the existing discovery/enrichment contract. Commit: pending.
-- **T5** (S1-S5): final checks (`git diff --check`, offline tests, base integrity), record evidence and close the tracker. Commit: pending.
+- **T1** (S1-S5): verify preconditions (ABS reachability, API key via host plane, library census), run dedup gate, record exact library/folder resolved by API. Commit: `32e77f381` + `aac7fa4a0`.
+- **T2** (S3-S4): download and convert the four URLs to audio-only files with sidecars in the established media path; capture provenance. Commit: `de6a21531`.
+- **T3** (S2-S4): upload to the AMA Audiolibros library by API and verify by read-back (item count and titles). Commit: `d37fb780e` + `80d371e89`.
+- **T4** (S1-S4): PKM notes and metadata descriptors for the four works, using the existing discovery/enrichment contract. Commit: `de6a21531`.
+- **T5** (S1-S5): final checks (`git diff --check`, offline tests, base integrity), record evidence and close the tracker. Commit: `aaa0bb60c` + `7806db6b3`.
 
 ## Log
 
@@ -47,3 +47,5 @@ Lane: feat/abs-youtube-ama
 **L7** (2026-11-20, closure): `git diff --check` 0 findings; `python3 -m unittest tests/scripts/test_abs_metadata_enrich.py tests/scripts/test_abs_metadata_discover.py` 37 tests OK; four per-title `--check` validations pass. Risk: item 3 — the collection contract others consume changed (`/books`→`/book`, create payload), pinned by the updated fake-client tests; item 5 — the upload mutates live ABS state, verified by API read-back. No library was created, no secret value entered a file or transcript, no UI click was used.
 
 **L8** (2026-11-20, T3-T5 repair): prior evidence recorded the truncation on defective item `b43f3d63-0e04-4a30-9605-4177c404307d`: ABS had `179044352 bytes / 11190.24525 s` vs the complete MP3 `520709420 bytes / 32544.287354 s`. That defective item was hard-deleted by API (`DELETE /api/items/b43f3d63-0e04-4a30-9605-4177c404307d` → HTTP 200) and the complete 520,709,420-byte / 32544 s MP3 was re-uploaded as title `Wen-tzu` with a scan requested. In one shell the credential was materialized without printing it (`eval "$(mise run bao:auth)"` then `export ABS_API_KEY="$(bao kv get -mount=secret -format=json host/agent/abs | jq -r '.data.data.abs_api_key // empty')"`). `GET /api/libraries/d4c2b5ba-cfd4-4a66-adce-3fb726a22ca4/items?limit=10000` matched exact title `Wen-tzu` once (`exact_title_matches=1`); `new_item_id=6688e593-752c-45a6-9741-e84b9b56f844`. `GET /api/items/6688e593-752c-45a6-9741-e84b9b56f844` measured `duration_s=32544.287354`, `size_bytes=520709420`, filename `4PyyBCRpco8.mp3` — complete, so nothing else was deleted. `python3 scripts/abs-metadata-enrich.py --apply --title config/spoken-library/titles/wen-tzu/title.json` → verbatim `apply: 6 updated / 1 unchanged / cover updated / collections +0 -0 / readback ok`; second identical pass → verbatim `apply: 0 updated / 5 unchanged / cover unchanged / collections +0 -0 / readback ok`. `GET /api/collections`: `AMA Audiolibros` id `c226a99c-8725-4b06-af72-18f7f2aa309c` contains exactly `["4b0ef0a0-8642-4339-8761-3a8980aa5371","dc399588-8e33-492e-bb85-dd3991ac4a1b","ca6cee71-d763-4ce3-8611-8c0fa9d2098f","6688e593-752c-45a6-9741-e84b9b56f844"]`; the deleted id was absent, so no stale-membership `DELETE /api/collections/c226a99c-8725-4b06-af72-18f7f2aa309c/book/b43f3d63-0e04-4a30-9605-4177c404307d` was needed. Final post-apply readback: `{"id":"6688e593-752c-45a6-9741-e84b9b56f844","title":"Wen-tzu","duration":32544.287354,"size":520709420,"coverPath":"/metadata/items/6688e593-752c-45a6-9741-e84b9b56f844/cover.jpg"}`. No other item was touched; no secret value entered a file or transcript.
+
+**L9** (2026-11-20, PR preparation): branch declared **private** (`git rev-parse @{u}` → `fatal: no upstream configured`; no remote branch contained HEAD) so rebase was allowed per `docs/conventions/update-strategy.md` rule 4 cited in `AGENTS.md:104`. Rebased onto `forgejo/main` `919e2896d` with `git rebase --exec 'git commit --amend --no-edit -S -s'`: all 7 commits verify `G` and carry `Signed-off-by`; no `Co-Authored-By`. Fresh read-only review returned **CONDITIONAL GO**: scope, secret scan, signatures, tests, collection contract and uploader all met. It flagged two pre-PR verdicts that are gaps, never passes: `mise run testing:contract` → `INCOMPLETE` (5 cluster probes SKIP, no declared cluster lane; this diff has no Kubernetes manifests) and `mise run testing:workload` → `INCOMPLETE` (`odd/manga-comics-reader/testing-plan.md` is an unrelated T0 skeleton). The human's explicit merge token was given before these gaps were measured. Durable offline probes added in `tests/scripts/test_abs_batch_upload.py`: `42 tests OK`. `Status: Closed` and per-task commit ids recorded above.

@@ -361,8 +361,14 @@ def _book_ids(collection: dict) -> set:
     }
 
 
-def apply_collections(client, item_id: str, declared: list, remove: bool) -> tuple:
-    """Add declared memberships only; DELETE is reserved for the explicit flag."""
+def apply_collections(client, item_id: str, declared: list, remove: bool,
+                      library_id: str | None = None) -> tuple:
+    """Add declared memberships only; DELETE is reserved for the explicit flag.
+
+    ABS v2.38.0 CollectionController: create needs libraryId and a non-empty
+    books[] of library item ids; add/remove use /book and /book/:bookId with
+    the library item id, not /books or a bookId form field.
+    """
     collections = (client.get("/api/collections") or {}).get("collections", [])
     by_name = {}
     for collection in collections:
@@ -375,15 +381,23 @@ def apply_collections(client, item_id: str, declared: list, remove: bool) -> tup
     for name in declared:
         collection = by_name.get(name)
         if collection is None:
-            client.post_json("/api/collections", {"name": name})
+            if not library_id:
+                raise SpecError("collection creation needs the resolved library id")
+            created_collection = client.post_json(
+                "/api/collections",
+                {"name": name, "libraryId": library_id, "books": [item_id]})
             created += 1
-            collections = (client.get("/api/collections") or {}).get("collections", [])
-            by_name = {item.get("name"): item for item in collections}
-            collection = by_name.get(name)
+            # ABS returns the created collection with its books. Fall back to a
+            # fresh list for clients that return an empty body.
+            collection = created_collection if isinstance(created_collection, dict) else None
+            if collection is None or collection.get("name") != name:
+                collections = (client.get("/api/collections") or {}).get("collections", [])
+                by_name = {item.get("name"): item for item in collections}
+                collection = by_name.get(name)
             if collection is None:
                 raise SpecError("collection creation could not be read back")
         if item_id not in _book_ids(collection):
-            client.post_json(f"/api/collections/{collection['id']}/books", {"bookId": item_id})
+            client.post_json(f"/api/collections/{collection['id']}/book", {"id": item_id})
             added += 1
 
     if remove:
@@ -391,7 +405,7 @@ def apply_collections(client, item_id: str, declared: list, remove: bool) -> tup
             if collection.get("name") in declared:
                 continue
             if item_id in _book_ids(collection):
-                client.delete(f"/api/collections/{collection['id']}/books/{item_id}")
+                client.delete(f"/api/collections/{collection['id']}/book/{item_id}")
                 removed += 1
     return created, added, removed
 
@@ -481,7 +495,8 @@ def apply_spec(spec: dict, client, cover_path: Path, remove: bool = False,
     cover_state, cover_written = apply_cover(
         client, item_id, spec, cover_path, current, state, state_path)
     created, added, removed = apply_collections(
-        client, item_id, list(spec.get("collections") or []), remove)
+        client, item_id, list(spec.get("collections") or []), remove,
+        library_id=library_id)
 
     # Verify by effect through the same public interface used for the lookup.
     verified = client.get(f"/api/items/{item_id}")
@@ -555,10 +570,11 @@ def print_dry_run(spec: dict, base_url: str, desired: dict, cover_path: Path) ->
     for name in spec.get("collections") or []:
         print("POST /api/collections")
         print(f"URL: {base_url}/api/collections")
-        print(json.dumps({"name": name}, ensure_ascii=False))
-        print("POST /api/collections/<collection_id>/books")
-        print(f"URL: {base_url}/api/collections/<collection_id>/books")
-        print(json.dumps({"bookId": "<item_id>"}, ensure_ascii=False))
+        print(json.dumps({"name": name, "libraryId": "<library_id>",
+                          "books": ["<item_id>"]}, ensure_ascii=False))
+        print("POST /api/collections/<collection_id>/book")
+        print(f"URL: {base_url}/api/collections/<collection_id>/book")
+        print(json.dumps({"id": "<item_id>"}, ensure_ascii=False))
     print("drift plan only: nothing was sent")
 
 

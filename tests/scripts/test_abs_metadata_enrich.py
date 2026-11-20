@@ -101,13 +101,17 @@ class FakeClient:
     def post_json(self, path, payload):
         self.calls.append(("POST", path, copy.deepcopy(payload)))
         if path == "/api/collections":
+            assert "libraryId" in payload
+            assert payload.get("books")
             new_id = f"col{len(self.collections) + 1}"
-            self.collections.append({"id": new_id, "name": payload["name"], "books": []})
-        elif path.endswith("/books"):
+            self.collections.append({"id": new_id, "name": payload["name"],
+                                     "libraryId": payload["libraryId"],
+                                     "books": [{"id": b} for b in payload["books"]]})
+        elif path.endswith("/book"):
             collection_id = path.split("/")[3]
             for collection in self.collections:
                 if collection["id"] == collection_id:
-                    collection["books"].append({"id": payload["bookId"]})
+                    collection["books"].append({"id": payload["id"]})
         else:
             raise AssertionError(f"unexpected POST {path}")
 
@@ -428,9 +432,8 @@ class ApplierTests(unittest.TestCase):
                 ["--apply", "--title", str(spec_path)], client=client)
         self.assertEqual(first_code, 0, first_err)
         self.assertEqual(second_code, 0, second_err)
-        self.assertIn("updated", first_out)
-        self.assertNotIn("0 updated", first_out)
-        self.assertIn("0 updated", second_out)
+        self.assertIn("apply: 10 updated", first_out)
+        self.assertIn("apply: 0 updated", second_out)
         self.assertEqual(len(client.writes()), writes_after_first)
 
     def test_collections_added_only_when_declared_and_removal_is_explicit(self):
@@ -449,7 +452,7 @@ class ApplierTests(unittest.TestCase):
                 ["--apply", "--remove-collections", "--title", str(spec_path)],
                 client=client)
             self.assertEqual(code, 0, err)
-            self.assertIn(("DELETE", "/api/collections/col0/books/itm1", None), client.writes())
+            self.assertIn(("DELETE", "/api/collections/col0/book/itm1", None), client.writes())
 
     def test_readback_is_a_get_after_all_writes(self):
         with tempfile.TemporaryDirectory() as tmp:

@@ -7,8 +7,9 @@ Design contract (odd/tasks/abs-metadata-enrichment.md T2/T3/T5):
   --apply   host-plane token, read-only GETs first, compare before write,
             second GET readback, counts only on stdout.
 
-Stdlib only. The bearer token comes from ABS_TOKEN in the environment: it is
-never a CLI argument, never logged and never included in an error message.
+Stdlib only. The bearer credential comes from ABS_API_KEY in the environment,
+with legacy ABS_TOKEN accepted as a fallback: never a CLI argument, never
+logged and never included in an error message.
 """
 
 from __future__ import annotations
@@ -514,9 +515,10 @@ def main(argv=None, client_factory=None, env=None) -> int:
             print_dry_run(spec, base_url, desired, cover_path)
             return 0
 
-        token = env.get("ABS_TOKEN") or ""
+        token = env.get("ABS_API_KEY") or env.get("ABS_TOKEN") or ""
         if not token:
-            raise SpecError("ABS_TOKEN is not set — refusing apply; read it from the host plane "
+            raise SpecError("ABS_API_KEY (or legacy ABS_TOKEN) is not set — refusing apply; "
+                            "read it from the host plane "
                             "(environment only, never argv, never printed)")
         factory = client_factory or AbsClient
         client = factory(base_url, token)

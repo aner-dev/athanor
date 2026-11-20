@@ -445,6 +445,15 @@ class ApplierTests(unittest.TestCase):
 
     # -- fail-closed paths --------------------------------------------------
 
+    def test_api_key_env_var_is_accepted(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            spec_path = self.spec(tmp, metadata={"title": "Tao Te King",
+                                                 "_review_required": {}})
+            code, _, err = self.run_cli(
+                ["--apply", "--title", str(spec_path)],
+                client=FakeClient(), env={"ABS_API_KEY": "api-key"})
+        self.assertEqual(code, 0, err)
+
     def test_missing_token_fails_before_any_client_call(self):
         with tempfile.TemporaryDirectory() as tmp:
             spec_path = self.spec(tmp)
@@ -452,6 +461,7 @@ class ApplierTests(unittest.TestCase):
             code, out, err = self.run_cli(["--apply", "--title", str(spec_path)],
                                           client=client, env={})
         self.assertNotEqual(code, 0)
+        self.assertIn("ABS_API_KEY", err)
         self.assertIn("ABS_TOKEN", err)
         self.assertEqual(client.calls, [])
         self.assertNotIn("test-token", out + err)

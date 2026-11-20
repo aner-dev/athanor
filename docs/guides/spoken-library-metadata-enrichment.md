@@ -23,7 +23,7 @@ python3 scripts/abs-metadata-enrich.py --check       # 1. validación offline (s
 python3 scripts/abs-metadata-enrich.py --dry-run     # 2. plan + payloads, cero sockets
 python3 scripts/abs-metadata-enrich.py --apply       # 3. escribe sólo lo que difiere
 mise run audiobookshelf:metadata-enrichment --check  # 4. wrapper con entorno del host-plane
-curl -s -H "Authorization: Bearer $ABS_TOKEN" \
+curl -s -H "Authorization: Bearer $ABS_API_KEY" \
   https://audiobookshelf.athanor.local/api/items/<item-id>   # 5. readback por GET
 python3 scripts/spoken-pkm-bridge.py --check         # 6. puntero P3/P4 sin escribir el vault
 ```
@@ -37,10 +37,13 @@ python3 scripts/spoken-pkm-bridge.py --check         # 6. puntero P3/P4 sin escr
 | `GET /api/items/<item-id>` | Campos que no coinciden con el spec | título, autores, narradores, serie y portada efectiva |
 | bridge `--check` | Puntero `pkm.note` roto o `dedup`/`watch_status` inválidos | puntero consistente, vault intacto |
 
-`ABS_TOKEN` se materializa en el environment del host-plane: no se pega en comandos, no se guarda en
-`title.json`, no se imprime en un log y no entra en un commit. Para `--apply`, si no está, **STOP**;
-pedir la habilitación de la credencial al operador y no reemplazarla por un valor inventado. `--check`
-y `--dry-run` no leen ni requieren el token.
+`ABS_API_KEY` es la credencial canónica: se materializa en el environment del host-plane desde
+`secret/host/agent/abs` (clave `abs_api_key`), no se pega en comandos, no se guarda en `title.json`,
+no se imprime en un log y no entra en un commit. `ABS_TOKEN` queda como alias legacy del *Legacy API
+Token*, que ABS marca para deprecación. Para `--apply`, si no hay credencial, **STOP**; pedir la
+habilitación al operador y no reemplazarla por un valor inventado. `--check` y `--dry-run` no leen
+ni requieren la credencial. La prueba de autenticidad es `GET /api/me` → 200; `GET /api/authorize`
+puede devolver 404 con API Keys y no debe interpretarse como fallo de credencial.
 
 ## Tabla de decisión: ¿qué hago con este campo?
 
@@ -171,7 +174,8 @@ está bien; lo que no está bien es un `apply` sin readback o sin conteo de idem
 
 | Síntoma | Causa probable | Acción | Éxito observable |
 |---|---|---|---|
-| `STOP: ABS_TOKEN` ausente | env del host-plane no materializado | pedir habilitación de la credencial al operador; no pegar un valor | `--check` corre sin exponer nada |
+| `STOP: ABS_API_KEY/ABS_TOKEN` ausentes | env del host-plane no materializado | pedir habilitación de la credencial al operador; no pegar un valor | `--check` corre sin exponer nada |
+| `GET /api/authorize` → 404 | API Key, no Legacy Token | usar `GET /api/me` como prueba de autenticidad | `me_http=200` |
 | Cover ausente o viejo tras apply | `local_path` apunta a un archivo que ABS no ve, `repo_file` no está versionado, o el `coverPath` previo tiene otros bytes | corregir `cover.value` al archivo real, mantener `provenance`; recheck + apply: el applier compara sha256 y reescribe si difiere | `GET /api/items/:id/cover` devuelve bytes con sha256 igual al archivo declarado |
 | "library not found" / match ambiguo | el nombre declarado no coincide exactamente con `GET /api/libraries` | corregir el **nombre** en el spec (`audiobooks` en el fixture); el applier resuelve el id por nombre | apply apunta a `audiobooks`, no crea biblioteca nueva |
 | Autor/serie duplicados o creados | `PATCH /media` materializa por match; el nombre declarado no coincide | unificar el nombre en el repo y reaplicar; no borrar entidades a mano | `GET /api/items/:id` muestra un solo autor/serie |

@@ -59,7 +59,7 @@ task instead of by clicks (`docs/conventions/runtime-settings-as-code.md`).
 | Desired state (the spec) | `apps/media/audiobookshelf/settings/oidc.settings.json` — one field per ABS key; `_why_json` / `_endpoints_source` say why it is data and where the endpoint paths were read from |
 | Apply / verify | `mise run audiobookshelf:oidc-settings` |
 | Stored state | ABS SQLite settings row, `/config` PVC (`longhorn-strict-local`) |
-| Credentials | host plane only, exported into that one process: `ABS_TOKEN` (admin API token) and `ABS_OIDC_CLIENT_SECRET` (OpenBao `k8s/authelia/authelia`, key `oidc_client_audiobookshelf_secret`) — never in the repo, never in argv |
+| Credentials | host plane only, exported into that one process: `ABS_API_KEY` (ABS API Key, preferred; OpenBao `secret/host/agent/abs`, key `abs_api_key`) and `ABS_OIDC_CLIENT_SECRET` (OpenBao `k8s/authelia/authelia`, key `oidc_client_audiobookshelf_secret`) — never in the repo, never in argv. Legacy `ABS_TOKEN` / `abs_user_token` is a deprecated fallback; ABS marks Legacy API Tokens for removal. Auth proof is `GET /api/me` 200, not `/api/authorize` (404 with API Keys). |
 
 The task is idempotent and has three modes:
 

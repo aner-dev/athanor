@@ -1,0 +1,64 @@
+{
+ "total_count": 5,
+ "workflow_runs": [
+  {
+   "id": 1001,
+   "index_in_repo": 901,
+   "status": "success",
+   "created": "2025-11-20T16:40:00Z",
+   "started": "2025-11-20T16:41:40Z",
+   "stopped": "2025-11-20T16:56:40Z",
+   "updated": "2025-11-20T16:56:40Z",
+   "event": "push",
+   "workflow_id": 77,
+   "event_payload": "roundtrip	payload\qmark"
+  },
+  {
+   "id": 1002,
+   "index_in_repo": 902,
+   "status": "success",
+   "created": "2025-11-20T15:53:20Z",
+   "stopped": "2025-11-20T16:08:20Z",
+   "updated": "2025-11-20T16:08:20Z",
+   "event": "workflow_dispatch",
+   "workflow_id": 77,
+   "event_payload": "no started field: fallback to created"
+  },
+  {
+   "id": 1003,
+   "index_in_repo": 903,
+   "status": "failure",
+   "created": "2025-11-20T13:06:40Z",
+   "started": "2025-11-20T13:08:20Z",
+   "stopped": "2025-11-20T13:58:20Z",
+   "updated": "2025-11-20T13:58:20Z",
+   "event": "push",
+   "workflow_id": 78,
+   "event_payload": "ordinary payload"
+  },
+  {
+   "id": 1004,
+   "index_in_repo": 904,
+   "status": "cancelled",
+   "created": "2025-11-20T13:40:00Z",
+   "started": "2025-11-20T13:40:00Z",
+   "stopped": "2025-11-20T14:30:00Z",
+   "updated": "2025-11-20T14:30:00Z",
+   "event": "schedule",
+   "workflow_id": 79,
+   "event_payload": "ordinary payload"
+  },
+  {
+   "id": 1005,
+   "index_in_repo": 905,
+   "status": "success",
+   "created": "2025-11-16T03:33:20Z",
+   "started": "2025-11-16T03:50:00Z",
+   "stopped": "2025-11-16T04:50:00Z",
+   "updated": "2025-11-16T04:50:00Z",
+   "event": "push",
+   "workflow_id": 77,
+   "event_payload": "outside the 72h window"
+  }
+ ]
+}

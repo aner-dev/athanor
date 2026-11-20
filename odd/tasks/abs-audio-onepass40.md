@@ -17,9 +17,9 @@ Lane: feat/abs-audio-onepass40
 ## Tasks
 
 - **T1** (S1-S4): add `opus40` preset to the harness and promote it to the declared preset, with offline tests. Commit: pending.
-- **T2** (S2-S4): re-download the four YouTube WebM sources and convert one-pass 40k with backup and local decode/duration verification. Commit: pending.
-- **T3** (S3-S5): replace the four ABS items by API (guard → hard delete → upload → scan), reapply metadata and verify duration/size/cover/authors/collection. Commit: `091e4c43f`.
-- **T4** (S3-S5): update the four title specs with new item ids, paths and one-pass provenance. Commit: `091e4c43f`.
+- **T2** (S2-S4): re-download the four YouTube WebM sources and convert one-pass 40k with backup and local decode/duration verification. Commit: `3ae44967b`.
+- **T3** (S3-S5): replace the four ABS items by API (guard → hard delete → upload → scan), reapply metadata and verify duration/size/cover/authors/collection. Commit: `392581b27` (+ `56fb76691`).
+- **T4** (S3-S5): update the four title specs with new item ids, paths and one-pass provenance. Commit: `392581b27` (+ `56fb76691`).
 - **T5** (S1-S5): final checks (`unittest discover`, doc links, diff, base integrity), tracker close and PR. Commit: `34d50dcad`.
 
 ## Log
@@ -39,3 +39,5 @@ Lane: feat/abs-audio-onepass40
 **L7** (2026-11-20, T2-T4): four WebM sources were converted one-pass to Opus 40k mono VBR (`-b:a 40k -vbr on -ac 1 -compression_level 10`). Durations matched the originals within 0,01 s: 26922.371313 / 3714.967063 / 7665.215396 / 32544.293854 s. A first orchestrator run hit a JSON parser error on ABS's empty DELETE response after the Steiner item was already hard-deleted; the script was corrected to tolerate empty bodies and an already-absent item, then re-run without losing any backup. Final API read-back: all four items are `codec: opus` with sizes 136086852 / 19065988 / 39758266 / 166346507 bytes, cover present, correct authors/narrators, and collection `AMA Audiolibros` holds exactly the four new ids (`c66e2478-f883-4a47-913b-97185203ed92`, `2a71ee86-d43c-4115-8d73-a9839d1f8ea9`, `cf60082f-ed97-4bf3-8e5c-5536065326fe`, `b5391df5-d221-4183-91f7-1f7b903a91b8`). Every applier second pass reported `0 updated`. Full suite 360 tests OK; four per-title `--check` validations OK; `git diff --check` clean. Storage: AMA set 1,056 → 0,336 GiB (−68,1 %), whole library 1,150 → 0,430 GiB. Backups of the pre-change audio remain in `/tmp/ama-abs-download/`; each spec now records `one_pass: true` provenance.
 
 **L8** (2026-11-20, T5): final checks before alignment — `python3 -m unittest discover -s tests/scripts` → 360 tests OK; four per-title `--check` validations OK; `scripts/check-doc-links.sh --list` → 0 findings; `git diff --check` clean; all commits `G` with matching `Signed-off-by`. Base integrity PASS with 0 tree drift; base advanced 8 commits, so this private branch is rebased before the PR.
+
+**L9** (2026-11-20, fresh review): `gentle-ai-verify` returned **CONDITIONAL GO** with no functional blocker. It found stale tracker commit ids from the rebase (corrected above to `f7686effe`, `877ba099e`, `3ae44967b`, `392581b27`, `56fb76691`) and noted the mandatory testing gates. Rerun after alignment: `mise run testing:contract` → **INCOMPLETE** (5 cluster probes SKIP, no `CONFORMANCE_CLUSTER` declared — a gap, never a pass); `mise run testing:workload` → **FILLED**, 7 plans PASS, 0 INCOMPLETE (the unrelated T0 skeleton was fixed on the base). Three durable review probes were added in `tests/scripts/test_abs_audio_onepass40_review.py`, pinning the preset/SSOT, the four specs' ids/provenance/bytes and the tracker evidence. Full suite 363 tests OK; doc links 0 findings; `git diff --check` clean.

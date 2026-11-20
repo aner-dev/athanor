@@ -1,6 +1,6 @@
 # fix/geo-helm-stalled — recover stalled geo HelmReleases
 
-Status: Active
+Status: Closed
 Lane: ~/workspaces/homelab.fix-photon-wait-loop — continuation branch off forgejo/main after PR #749 merged
 Parent track: odd/tasks/decloud-geo-cal.md (architecture SSOT: docs/adr/132-decloud-geo-stack.md)
 
@@ -41,19 +41,21 @@ S14 — The in-process retry loop is self-defeating: each 30 s `serve` attempt k
 - T3 [x] Live mutation: `flux reconcile helmrelease valhalla -n routing --force`, then prove `Ready=True` / `Stalled=False` from the HelmRelease status
 - T4 [x] Endpoint-by-effect probe: tiles, geocode, routing, suggest and viewer through their internal routes
 - T5 [x] Local L1-L4 gates + `scripts/check-base-integrity.sh --base forgejo/main --all` (contract/workload INCOMPLETE recorded, not hidden)
-- T6 [ ] Docs/ODD closeout after merge
+- T6 [x] Docs/ODD closeout in `docs/geo-closeout`
 - T7 [x] Cherry-pick the existing `fix/photon-cnp-label` commit into this lane (S6-S8)
 - T8 [x] Post-merge Flux applied the corrected `nominatim-cnp`; verified selector includes `app.kubernetes.io/name=photon`
-- T9 [ ] Re-run endpoint probes after the Service-port fix
+- T9 [x] Re-ran endpoint probes; suggest stayed empty until the startup fix landed
 - T10 [x] PR #712: CI 16/16 green, merged at `forgejo/main` `43bc05ae`; post-merge testing recorded INCOMPLETE where fail-closed
 - T11 [x] Diagnose remaining Photon failure: Service lacks 5432 (S9-S11), not a CNP problem anymore
-- T12 [ ] Add `pgsql:5432` to the Nominatim container and Service in `apps/geocode/base/helm-release.yaml`
+- T12 [x] Added `pgsql:5432` to the Nominatim container and Service in PR #728
 - T13 [x] PR #728 merged with the Service port; Photon reached `Connection refused` → then a populated index, proving the Service fix
-- T14 [ ] Make the startup recovery retry part of the committed entrypoint, with replicas=0 applied once the embedded OpenSearch port is up
-- T15 [ ] Publish, CI, merge the retry fix; verify Photon serves non-empty results after Flux reconciles
+- T14 [x] PR #745 committed the retry loop; discarded after live evidence
+- T15 [x] PR #745 published and merged; final API proof landed with PR #750
 - T16 [x] PR #745 merged the retry loop; live evidence proved it resets recovery every 30 s and cannot reach yellow
-- T17 [ ] Replace the retry loop with a sibling OpenSearchRunner process, wait for cluster yellow with `wait_for_status=yellow&timeout=10m`, then serve Photon via `-transport-addresses`
-- T18 [ ] Publish, merge, verify Photon API and run the final endpoint sweep
+- T17 [x] PR #749/#750 run sibling OpenSearchRunner with `until curl … wait_for_status=yellow&timeout=10m`, then serve via `-transport-addresses`
+- T18 [x] PR #750 merged at `forgejo/main` `b52c9e386`; API returned HTTP 200 with 15 features for `Santa Fe`
+- T19 [x] Live cleanup: removed the temporary `replica-tuner` sidecar and force-reconciled Photon to `Ready=True / Stalled=<none>`
+- T20 [x] Final sweep: four HelmReleases Ready, four HTTPRoutes Accepted/Resolved, all four endpoints returned real data
 
 Route: T2-T3 are live mutations authorized by S1 and recorded here before execution; read-only kubectl/curl needs no ceremony. No push, PR or merge in this lane without the operator's explicit `mergeá`/`apruebo` token. `forgejo` is the only remote for this branch. No secrets are read, printed or derived.
 
@@ -82,3 +84,7 @@ L10 — 2026-11-20 user verbatim: "ejecuta todo lo que sigue, ya se fixeo CI". T
 L11 — 2026-11-20: PR #745 merged and Flux applied the retry command, but ~60 attempts over one hour never reached yellow; OpenSearch logs show all five primaries stuck at `INITIALIZING / fetching_shard_data` because every attempt aborts recovery at 30 s. PR #749 added the packaged OpenSearchRunner as a sibling process, but its single `curl` health check exits under `set -e` on the first `connection refused` and kills the runner before startup.
 
 L12 — 2026-11-20: this continuation wraps the health check in `until … sleep 2`, so connection refused is a retry, not a fatal shell exit. The derived index is still not wiped.
+
+L13 — 2026-11-20 independent verification (gentle-ai-verify): scope/secrets/CNP/Service/startup/API checks PASS; `HTTP_CODE=200`, `features=15`, OpenSearch `green` with 5 active shards and 0 unassigned. Caveats: Forgejo merge commits are unsigned (pre-existing server behavior), the temporary `replica-tuner` sidecar survives in the live Deployment as GitOps drift, and `photon` HelmRelease still shows stale `Ready=False` although its pod and API are healthy. The exception to full PASS is the unsigned server-side merge provenance, not the authored commits. This branch records the final state and authorizes T19 as cleanup of the session-created sidecar plus one `--force` reconcile of the named HelmRelease; no index wipe, no unrelated workload mutation.
+
+L14 — 2026-11-20 final state: sidecar removed, `photon` HelmRelease `Ready=True / Stalled=<none>` after `flux reconcile --force`, and all four geo endpoints verified: tiles 200 through Authelia, geocode `Santa Fe, Argentina`, Valhalla `status=0 / 4.786 km / 581.442 s`, and suggest `Ciudad Evita`. Four HelmReleases Ready and four HTTPRoutes Accepted/Resolved. Tracker closed here; the broader Google Maps FOSS replacement setup remains in execution by the operator and is out of this tracker's scope.

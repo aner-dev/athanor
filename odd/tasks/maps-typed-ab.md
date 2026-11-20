@@ -1,7 +1,7 @@
 # feat/maps-typed-ab — typed A→B routing and post-Arch transit gate
 
 Status: Active
-Lane: ~/workspaces/homelab.feat-maps-typed-ab — branch feat/maps-typed-ab off forgejo/main (855d05821)
+Lane: ~/workspaces/homelab.docs-maps-typed-ab-closeout — continuation docs branch after PR #757 merged; implementation lane was feat/maps-typed-ab
 Parent track: odd/tasks/decloud-geo-cal.md (architecture SSOT: docs/adr/132-decloud-geo-stack.md)
 
 ## Specs
@@ -24,7 +24,7 @@ S5 — User selected: "Diseñar ahora + ejecutar Fase A (recomendado)" — creat
 - T4 [x] GREEN: replaced click-based routing with typed A/B geocoding through the existing Nominatim resolver
 - T5 [x] Added Valhalla `shortest` mode alongside default fast route using `costing_options.auto.shortest` + `disable_hierarchy_pruning`
 - T6 [x] Focused checks: 5/5 unittest PASS, `node --check` PASS, `validate-changed.sh` PASS 9/9, base integrity PASS, diff clean
-- T7 [ ] Push, PR, CI, merge, post-merge endpoint/UI verification
+- T7 [x] PR #757 merged at `forgejo/main` `f3495f873`; Flux applied the viewer and live ConfigMap/endpoint verified
 - T8 [ ] GATED POST-ARCH: MOTIS/OTP static AMBA transit spike with `/srv/geo` data mount, measured RAM/disk/build time
 - T9 [ ] GATED POST-ARCH: productization decision for transit; realtime token remains a separate later gate
 
@@ -45,3 +45,5 @@ L5 — 2026-11-20 research evidence: official BA GTFS zips for colectivos/subte/
 L6 — 2026-11-20 architecture decision: implement typed A/B + shortest/fastest now using existing Nominatim/Photon/Valhalla; do not productize transit until a measured static AMBA spike passes post-Arch; store future graph data outside root at `/srv/geo`.
 
 L7 — 2026-11-20 implementation: `tests/scripts/test_maps_typed_ab.py` was written first and produced 5 RED failures. The viewer now has `route-origin`, `route-destination`, `route-mode` with `fast`/`shortest`, a shared `geocodeAddress()` Nominatim resolver, and a POST body that includes `costing_options.auto.shortest` for the shortest mode. Map-click route selection was removed and the app.js cache-buster bumped to `typed-ab`. Focused checks are GREEN: 5/5 unittest, `node --check`, scoped L2+L3 9/9, base integrity, diff clean.
+
+L8 — 2026-11-20 delivery: PR #757 CI 16/16 green and merged as `f3495f873`. Flux applied `layer-05-apps` at `f3495f87`; live `tiles-viewer` ConfigMap contains `route-origin`, `route-destination`, `route-mode`, `fast`, `shortest`, `geocodeAddress`, `costing_options`, `shortest: true`, and `app.js?v=typed-ab`; `https://tiles.athanor.local/` returns 200 through Authelia. Writer coordination: PR #755 also touched the viewer; the human chose #757 first, and the other session was notified to rebase #755 on this merge. T8/T9 remain gated to the Arch Linux switch.

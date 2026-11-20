@@ -54,6 +54,10 @@ data:
         }
         #route-toggle[aria-pressed="true"] { background: #2563eb; border-color: #2563eb; color: #fff; }
         #route-info { font-size: 12px; color: #333; }
+        #route-info div { display: flex; align-items: center; gap: 6px; }
+        #route-info .swatch { width: 10px; height: 10px; border-radius: 2px; display: inline-block; flex: none; }
+        #route-steps { margin-top: 8px; font-size: 11.5px; line-height: 1.45; max-height: 150px; overflow: auto; }
+        #route-steps ol { margin: 4px 0 0 18px; padding: 0; }
         #probe { padding: 5px 9px; font-size: 12.5px; cursor: pointer; border: 1px solid #c8c8c8; border-radius: 6px; background: #f4f4f4; color: #111; }
         #probe-out {
           margin: 6px 0 0; font-size: 11.5px; line-height: 1.45; white-space: pre-wrap;
@@ -94,6 +98,7 @@ data:
           <span id="route-info"></span>
         </div>
         <pre id="probe-out"></pre>
+        <div id="route-steps"></div>
         <div id="err"></div>
       </div>
       <script src="/vendor/maplibre-gl.js"></script>
@@ -103,7 +108,7 @@ data:
            exactly like "the deploy did nothing". Bump the token whenever the
            script below changes (the base had no versioned URL, so this branch
            introduces it). -->
-      <script src="/app.js?v=probe"></script>
+      <script src="/app.js?v=alts"></script>
     </body>
     </html>
   app.js: |
@@ -479,6 +484,42 @@ data:
     // toggle keeps clicks from stealing normal map interaction.
     const ROUTING = "https://routing.athanor.local";
 
+    // Valhalla accepts 0..3 alternates (forced to 0 with more than two
+    // waypoints). Two is enough to answer "¿hay otra ruta?" without turning
+    // the panel into a traffic report. The response shape is
+    // `{ trip, alternates: [{ trip }, ...] }`.
+    const MAX_ALTERNATES = 2;
+    const ROUTE_COLORS = ["#2563eb", "#f59e0b", "#7c3aed"];
+
+    function fmtKm(value) {
+      return (Number(value) || 0).toFixed(1) + " km";
+    }
+
+    function fmtDuration(seconds) {
+      const min = Math.round((Number(seconds) || 0) / 60);
+      const h = Math.floor(min / 60);
+      return h > 0 ? h + " h " + (min % 60) + " min" : min + " min";
+    }
+
+    function renderSteps(trip) {
+      const box = document.getElementById("route-steps");
+      box.textContent = "";
+      const legs = (trip && trip.legs) || [];
+      const maneuvers = (legs[0] && legs[0].maneuvers) || [];
+      if (!maneuvers.length) return;
+      const title = document.createElement("div");
+      title.className = "mut";
+      title.textContent = "Instrucciones paso a paso";
+      box.appendChild(title);
+      const list = document.createElement("ol");
+      maneuvers.forEach((m) => {
+        const li = document.createElement("li");
+        li.textContent = (m.instruction || "Continuar") + " · " + fmtKm(m.length);
+        list.appendChild(li);
+      });
+      box.appendChild(list);
+    }
+
     // In-page answer to "¿es el navegador o el servidor?". Both calls are
     // CORS-simple GETs, so a failure here is network/DNS/origin, never a
     // preflight problem. It exists because a stale app.js once made a shipped
@@ -532,6 +573,7 @@ data:
     function wireRoute(map) {
       const btn = document.getElementById("route-toggle");
       const info = document.getElementById("route-info");
+      const steps = document.getElementById("route-steps");
       const panelErr2 = document.getElementById("err");
       let armed = false;
       let origin = null;
@@ -543,11 +585,11 @@ data:
         map.getCanvas().style.cursor = v ? "crosshair" : "";
         if (!v) {
           info.textContent = "";
+          steps.textContent = "";
           origin = null;
           markers.forEach((m) => m.remove());
           markers = [];
-          if (map.getLayer("route-line")) map.removeLayer("route-line");
-          if (map.getSource("route")) map.removeSource("route");
+          clearRoutes();
         } else {
           info.textContent = "elegí el origen";
         }
@@ -560,24 +602,53 @@ data:
         markers.push(m);
       }
 
-      function draw(geometry, summary) {
-        const geojson = { type: "Feature", properties: {}, geometry };
-        if (map.getSource("route")) {
-          map.getSource("route").setData(geojson);
-        } else {
-          map.addSource("route", { type: "geojson", data: geojson });
-          map.addLayer({
-            id: "route-line",
-            type: "line",
-            source: "route",
-            layout: { "line-join": "round", "line-cap": "round" },
-            paint: { "line-color": "#2563eb", "line-width": 4, "line-opacity": 0.85 },
+      function clearRoutes() {
+        ROUTE_COLORS.forEach((_, i) => {
+          const layerId = "route-line-" + i;
+          const sourceId = "route-" + i;
+          if (map.getLayer(layerId)) map.removeLayer(layerId);
+          if (map.getSource(sourceId)) map.removeSource(sourceId);
+        });
+      }
+
+      function drawRoutes(primary, alternates) {
+        clearRoutes();
+        const trips = [primary].concat((alternates || []).map((a) => a.trip).filter(Boolean));
+        info.textContent = "";
+        trips.forEach((trip, i) => {
+          // Valhalla returns an encoded polyline6 per leg; decode it locally so
+          // the viewer needs no extra library.
+          const shape = decodePolyline(trip.legs[0].shape, 6);
+          const sourceId = "route-" + i;
+          const layerId = "route-line-" + i;
+          const color = ROUTE_COLORS[i % ROUTE_COLORS.length];
+          map.addSource(sourceId, {
+            type: "geojson",
+            data: {
+              type: "Feature",
+              properties: {},
+              geometry: { type: "LineString", coordinates: shape },
+            },
           });
-        }
-        const km = summary.length.toFixed(1);
-        const min = Math.round(summary.time / 60);
-        const h = Math.floor(min / 60);
-        info.textContent = km + " km · " + (h > 0 ? h + " h " + (min % 60) + " min" : min + " min");
+          map.addLayer({
+            id: layerId,
+            type: "line",
+            source: sourceId,
+            layout: { "line-join": "round", "line-cap": "round" },
+            paint: { "line-color": color, "line-width": i === 0 ? 5 : 3, "line-opacity": 0.85 },
+          });
+          const row = document.createElement("div");
+          const swatch = document.createElement("span");
+          swatch.className = "swatch";
+          swatch.style.background = color;
+          row.appendChild(swatch);
+          row.appendChild(document.createTextNode(
+            (i === 0 ? "más rápida" : "alternativa " + i) +
+              " · " + fmtKm(trip.summary.length) + " · " + fmtDuration(trip.summary.time),
+          ));
+          info.appendChild(row);
+        });
+        renderSteps(primary);
       }
 
       async function route(from, to) {
@@ -588,6 +659,7 @@ data:
           ],
           costing: "auto",
           directions_options: { units: "kilometers", language: "es-ES" },
+          alternates: MAX_ALTERNATES,
         };
         // text/plain, not application/json: a JSON content-type is NOT a CORS
         // "simple request", so the browser sends a preflight OPTIONS first, and
@@ -602,9 +674,10 @@ data:
           body: JSON.stringify(body),
         });
         if (!r.ok) throw new Error("routing " + r.status);
-        const d = await r.json();
-        if (d.error) throw new Error(d.error);
-        return d.trip;
+        const payload = await r.json();
+        if (payload.error) throw new Error(payload.error);
+        if (!payload.trip) throw new Error("respuesta de ruta sin trip");
+        return { primary: payload.trip, alternates: payload.alternates || [] };
       }
 
       btn.addEventListener("click", () => setArmed(!armed));
@@ -621,11 +694,8 @@ data:
         }
         info.textContent = "calculando…";
         try {
-          const trip = await route(origin, p);
-          // Valhalla returns an encoded polyline per leg; decode it locally so
-          // the viewer needs no extra library.
-          const shape = decodePolyline(trip.legs[0].shape, 6);
-          draw({ type: "LineString", coordinates: shape }, trip.summary);
+          const result = await route(origin, p);
+          drawRoutes(result.primary, result.alternates);
         } catch (err) {
           panelErr2.textContent = "ruta no disponible: " + (err.message || err);
           info.textContent = "";

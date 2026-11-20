@@ -86,7 +86,7 @@ Lo que necesita y lo que no entrega:
 
 **La regla, sin matices: si no se puede guardar la partida, el juego no se abre.** Un título largo sin guardado persistente no es una sesión, es una pérdida diferida. Y no hay categoría exenta: incluso un deportivo necesitas guardar la carrera.
 
-Esto convierte al guardado en el **único dato de la pata que es verdaderamente irreemplazable** — la clase `irreplaceable` de ADR-128. Un ROM se re-verifica por hash, un juego de PC se re-baja; una partida de 60 horas no vuelve.
+Esto convierte al guardado en el **único dato de la pata que es verdaderamente irreemplazable** — la clase `irreplaceable` de ADR-129. Un ROM se re-verifica por hash, un juego de PC se re-baja; una partida de 60 horas no vuelve.
 
 ### El problema, por bloque
 
@@ -105,12 +105,31 @@ La rotación por sí sola **no** preserva nada: desinstalar deja el prefix, pero
 
 ### La compuerta
 
-Antes de liberar espacio por un título, el paso es **verificar que existe el backup y que restaura**, no confiar en que el prefix sigue ahí. **Sin guardado verificado no se borra.** Si el backup falla, el juego se queda y se libera espacio en otro lado.
+Antes de liberar espacio por un título, el paso es **verificar que existe el backup y que restaura**, no confiar en que el prefix sigue ahí. **Sin guardado verificado no se borra.** Si el backup falla, el juego se queda y se libera espacio en otro lado. Lo mismo vale para admitir el título: **sin restauración verificada no se admite ningún título ni se libera espacio**, porque BIOS, tarjetas, save-states y prefixes son `irreplaceable` y no son media re-descargable. El contrato ejecutable y su prueba sintética están en [games-save-restore-procedure.md](games-save-restore-procedure.md).
 
 ### Dos consecuencias operativas
 
 - **Provisionar el guardado antes del primer título largo**, no después. Es precondición de entrada, no tarea de mantenimiento.
 - **El guardado tiene su propio presupuesto de espacio**: los save-states de emulador pesan cientos de MB acumulados, y los prefixes de PC pesan 1-3 GB cada uno. Rotar sin contar eso llena el disco con los restos de los juegos que ya borraste.
+
+## 5ter. Contrato de restauración verificable (T3, S4-S6)
+
+La compuerta de §5bis ya tiene dato y procedimiento: [games-save-restore-procedure.md](games-save-restore-procedure.md). Las fuentes se declaran en `config/arr-stack/saves/save-sources.toml` —DuckStation, PCSX2, Dolphin y `compatdata/<appid>/pfx/` de PC— con destino `athanor-vault`; `athanor-media` y `media/games` se rechazan antes de cualquier write. Es la forma ejecutable de la clase `irreplaceable` y de la pregunta de admisión: sin este `PASS`, no se admite título ni se libera espacio.
+
+Comandos exactos:
+
+```bash
+FIXTURE="$(mktemp -d)"
+bash scripts/verify-save-restore.sh --config config/arr-stack/saves/save-sources.toml --fixture-root "$FIXTURE"
+bash tests/scripts/test_verify_save_restore.sh
+bash scripts/check-doc-links.sh docs/guides/arr-stack-games-client.md docs/guides/games-save-restore-procedure.md
+```
+
+Observación: el verifier cierra con `PASS: 4/4 sources, 12/12 files byte-identical after synthetic mutation; no title admitted, no space released` y la prueba con `RESULT: 0 failed, 22 passed`.
+
+### Evidencia real pendiente
+
+BIOS real, tarjeta de memoria y save-state reales, prefix `compatdata/<appid>/pfx/...` real de PC y arranque real de un título por familia **siguen pendientes**. El fixture es sintético (`fixture-title`, `appid` `000000`): no hay cluster, WebDAV, Ludusavi ni escritura en `athanor-vault` involucrados. La biblioteca nunca lee el vault; RomM sincroniza por API hacia `/config`, nunca hacia `media/games`.
 
 ## 6. Los dos pasos, dichos sin rodeos
 

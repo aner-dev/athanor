@@ -12,6 +12,6 @@ Date: 2026-11-20. Route: inline (parent), lane `disposable-full`.
 
 ## Evidence
 
-Commit `8326f7819` — `docs(odd): open geo search closeout tracker`, GPG-signed and
+Commit `2685add37` after the private-branch rebase onto `forgejo/main` (previously `8326f7819`) — `docs(odd): open geo search closeout tracker`, GPG-signed and
 `Signed-off-by`. Header corrected in the T2 work unit after reading
 `docs/conventions/odd-plan-standard.md` and `scripts/check-odd-plan.sh:120-165`.

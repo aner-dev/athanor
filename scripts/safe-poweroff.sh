@@ -285,6 +285,17 @@ else
 fi
 
 if [[ $DRAIN -eq 1 ]]; then
+  # Single-node: a drain has no target node to evacuate to. PDBs with
+  # minAvailable>=1 or maxUnavailable>=1 can never be satisfied here, and
+  # kubectl drain burns its global timeout (measured 2026-11-20: 3m, blocky +
+  # instance-manager). Longhorn detaches volumes when k3s stops anyway — the
+  # wait below reads status.state, not VolumeAttachments. So on a single node
+  # we skip the eviction entirely and say why; multi-node keeps the real drain.
+  NODE_COUNT="$(kubectl get nodes --no-headers 2>/dev/null | wc -l | tr -d ' ')"
+  if [[ "$NODE_COUNT" -le 1 ]]; then
+    printf '  single node (%s): skipping eviction — PDBs cannot be satisfied here;\n' "$NODE_COUNT"
+    printf '  Longhorn detach is achieved by stopping k3s, verified below.\n'
+  else
   if ! act "kubectl drain $NODE --ignore-daemonsets --delete-emptydir-data --force --timeout=${TIMEOUT}s" \
     kubectl drain "$NODE" --ignore-daemonsets --delete-emptydir-data --force --timeout="${TIMEOUT}s"; then
     if [[ $FORCE -eq 1 ]]; then
@@ -292,6 +303,7 @@ if [[ $DRAIN -eq 1 ]]; then
     else
       stop_fail "drain failed; k3s not stopped and the host is still up"
     fi
+  fi
   fi
 
   # Wait until Longhorn reports every volume detached. Reads the volume state

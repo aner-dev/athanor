@@ -9,7 +9,7 @@ Status: Closed. Lane: `docs/romarr-odd-closure` (base `forgejo/main@ac455503c`).
 
 ## Tasks
 
-- **T6** — S1-S9 — route `docs/romarr-odd-closure` — commit: pendiente.
+- **T6** — S1-S9 — route `docs/romarr-odd-closure` — commit: `4a59095e9`.
 
 ## Log
 

@@ -22,7 +22,7 @@ Status: Closed — T0-T6 delivered; gaps registered in docs/research/romarr-odd-
 - **T3** — S7, S8 · lane `feat/sdrl-romarr-bridge` · adaptador de staging: archivos admitidos por ROMarr entran a `sdrl_dats.py` + `Engine.promote`; sin cambio de writer de `media/games` · PR #731 mergeado en `d514dcb7` (rama compartida: absorbió `forgejo/main` con el merge `42c0a493c`).
 - **T4** — S4, S5, S6 · lane docs/policy · catálogo de fuentes permitidas con clase (`own_media`, `purchase`, `author_license`, `public_domain`, `magnet`, `torrent`, `usenet`, plugin-id), `repo@ref` o endpoint, capability y motivo; seccomp obligatorio; FlareSolverr como decisión separada; la política, no el agente, habilita cada fuente · PR #732 mergeado en `936c23b4`.
 - **T5** — S4, S9 · lane `feat/bytes-source-selector` · selector/CLI por título con RE1 como fixture; Must incluir la clase Magnet/Torrenting en el modelo de datos; las opciones habilitadas salen de T4; ningún tracker queda precargado por el agente · commits `3dd194be2` + `c6f1b9de` (fix de policy-id); PR #739 mergeado en `ac455503c`.
-- **T6** — S1-S9 · parent · PRs separados, review fresca, CI, post-merge y cierre del ideal point · commit pendiente (el parent lo registra al mergear esta lane; ver L10).
+- **T6** — S1-S9 · parent · PRs separados, review fresca, CI, post-merge y cierre del ideal point · commit `4a59095e9` (registro de huecos y cierre documental; ver L10).
 
 ## Decisiones de lane
 

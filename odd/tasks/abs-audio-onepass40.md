@@ -1,0 +1,33 @@
+# One-pass Opus 40k for the four AMA audiobooks
+Status: Active
+Lane: feat/abs-audio-onepass40
+
+## Specs
+
+**S1** — "03.40.wav se escuchaba bien, es la que mas espacio cuesta?"
+
+**S2** — "Podemos quizá mejorar esa opus. Compression. Levemente. Y cuánto representaría una mejora como al siguiente nivel de compactación. Un poquito más de espacio pero mejor calidad. Quiero saber eso."
+
+**S3** — Operator selection: "40k en los cuatro" (apply one-pass Opus 40 kbps mono to all four AMA Audiolibros items, not just the pilot).
+
+**S4** — Measured in the previous lane: YouTube source for `NJ0FkMyv1fw` is Opus stereo ~127 kbps, 58,912,824 bytes / 3714.98 s. One-pass encodes from that source: 32k = 15,355,638 B (26.1 %), 40k = 19,065,988 B (32.4 %), 48k = 22,779,368 B (38.7 %), 64k = 30,023,162 B (51.0 %). Projected four-book total at 40k: 0,342 GiB (68 % saving vs 1,056 GiB original). The current pilot is second-generation (`one_pass: false`: MP3 → Opus), which explains the operator hearing the YouTube source as cleaner.
+
+**S5** — Non-negotiables inherited from `docs/conventions/audio-optimization.md`: backup before overwrite, fail-closed duration/size checks, no token in logs, ABS API only, verify by item read-back (duration/size/cover/metadata/collection), never rely on item count alone.
+
+## Tasks
+
+- **T1** (S1-S4): add `opus40` preset to the harness and promote it to the declared preset, with offline tests. Commit: pending.
+- **T2** (S2-S4): re-download the four YouTube WebM sources and convert one-pass 40k with backup and local decode/duration verification. Commit: pending.
+- **T3** (S3-S5): replace the four ABS items by API (guard → hard delete → upload → scan), reapply metadata and verify duration/size/cover/authors/collection. Commit: pending.
+- **T4** (S3-S5): update the four title specs with new item ids, paths and one-pass provenance. Commit: pending.
+- **T5** (S1-S5): final checks (`unittest discover`, doc links, diff, base integrity), tracker close and PR. Commit: pending.
+
+## Log
+
+**L1** (user, verbatim): "Estoy comparando la con la versión de YouTube y se siente una pequeña diferencia. Debo aceptar que objetivamente la de YouTube me suena un poquito más clean y como menos. Al oído. Entonces... Podemos quizá mejorar esa opus. Compression. Levemente. Y cuánto representaría una mejora como al siguiente nivel de compactación. Un poquito más de espacio pero mejor calidad. Quiero saber eso."
+
+**L2** (user, verbatim): "03.40.wav se escuchaba bien, es la que mas espacio cuesta?"
+
+**L3** (user, selection): "40k en los cuatro".
+
+**L4** (2026-11-20): lane opened from `forgejo/main` `defda7197`; previous lane `feat/abs-audio-optimization` was merged (#768) and remains untouched. Source WebM for `NJ0FkMyv1fw` already staged at `/tmp/abs-source/NJ0FkMyv1fw.webm`; the other three need download.

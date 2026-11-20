@@ -96,9 +96,12 @@ spec:
                 OS_PID=$!
                 trap 'kill "$OS_PID" 2>/dev/null || true' EXIT INT TERM
                 echo "photon: waiting for external OpenSearch yellow"
-                curl -fsS \
+                until curl -fsS \
                   'http://127.0.0.1:9201/_cluster/health?wait_for_status=yellow&timeout=10m' \
-                  >/dev/null
+                  >/dev/null 2>&1; do
+                  echo "photon: OpenSearch not ready yet; retrying"
+                  sleep 2
+                done
                 echo "photon: external OpenSearch is yellow"
                 curl -fsS -X PUT -H 'Content-Type: application/json' \
                   http://127.0.0.1:9201/photon/_settings \

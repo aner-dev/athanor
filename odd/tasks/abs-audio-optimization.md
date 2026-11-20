@@ -14,7 +14,7 @@ Lane: feat/abs-audio-optimization
 
 ## Tasks
 
-- **T1** (S1): research profundo — motores/projects de GitHub y skills agenticas de ffmpeg; decidir con evidencia entre reutilizar y construir; documentar el veredicto en `docs/research/`. Commit: `ede4aa03c`.
+- **T1** (S1): research profundo — motores/projects de GitHub y skills agenticas de ffmpeg; decidir con evidencia entre reutilizar y construir; documentar el veredicto en `docs/research/`. Commit: `54011494f`.
 - **T2** (S1-S3): protocolo A/B y preset candidato; medir muestras reales y fijar umbral perceptivo con criterio explícito. Commit: pending.
 - **T3** (S1-S4): implementar el harness de conversión reutilizando lo que T1 dictamine; backup, rename atómico, scan y verificación por API; tests offline. Commit: pending.
 - **T4** (S1-S4): SSOT de convención/preset y puntero desde la skill `spoken-library` si aplica; documentación operativa. Commit: pending.

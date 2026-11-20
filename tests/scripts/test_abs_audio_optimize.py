@@ -205,5 +205,36 @@ class HarnessTests(unittest.TestCase):
                             for _, h in calls))
 
 
+class IndependentSpecProbeTests(unittest.TestCase):
+    """Extra fail-closed probes from the fresh review."""
+
+    def setUp(self):
+        spec = importlib.util.spec_from_file_location("abs_audio_optimize_probe", SCRIPT)
+        self.module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(self.module)
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = Path(self.tmp.name)
+        self.audio = self.root / "book.mp3"
+        self.audio.write_bytes(b"ORIGINAL")
+        self.backup = self.root / "backup"
+        self.backup.mkdir()
+
+    def test_probe_failure_fails_closed(self):
+        bad = mock.Mock(returncode=1, stdout="", stderr="probe exploded")
+        with redirect_stdout(io.StringIO()), \
+             self.assertRaisesRegex(self.module.OptimizeError, "ffprobe failed"):
+            self.module.optimize(self.audio, "opus32", self.backup,
+                                 run=lambda *a, **k: bad)
+        self.assertEqual(self.audio.read_bytes(), b"ORIGINAL")
+        self.assertEqual(list(self.backup.iterdir()), [])
+
+    def test_forbidden_preset_rejected_before_writes(self):
+        with self.assertRaisesRegex(self.module.OptimizeError, "unknown preset"):
+            self.module.plan(self.audio, "xhe-aac", None,
+                             {"duration": 1.0, "size": 10, "channels": 2})
+        self.assertEqual(self.audio.read_bytes(), b"ORIGINAL")
+
+
 if __name__ == "__main__":
     unittest.main()

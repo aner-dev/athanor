@@ -25,6 +25,7 @@ TRACKS = {
     "02 - Closing.mp3": b"mp3-two-closed-bytes",
     "01 - Opening.mp3": b"mp3-one-opening-bytes",
 }
+SIDECAR = ".free-audiobook-import.json"
 
 
 def compact(obj):
@@ -113,7 +114,7 @@ class ImportWriterTests(unittest.TestCase):
             self.assertEqual(os.lstat(src).st_dev, os.lstat(dst).st_dev)
             self.assertEqual(dst.read_bytes(), src.read_bytes())
         self.assert_source_intact()
-        sidecar = self.destination / "metadata.json"
+        sidecar = self.destination / SIDECAR
         self.assertEqual(
             sidecar.read_text(encoding="utf-8"),
             compact({**self.record, "imported_by": "free-audiobook-import"}),
@@ -124,7 +125,7 @@ class ImportWriterTests(unittest.TestCase):
             self.assertNotIn(forbidden, payload)
         self.assertEqual(
             sorted(path.name for path in self.destination.iterdir()),
-            sorted([*TRACKS, "metadata.json"]),
+            sorted([*TRACKS, SIDECAR]),
         )
 
     def test_destination_collision_fails_closed(self):
@@ -228,6 +229,67 @@ class ImportWriterTests(unittest.TestCase):
         for name in TRACKS:
             mode = os.lstat(self.source / name).st_mode
             self.assertTrue(stat.S_ISREG(mode))
+
+    def test_missing_provenance_fails_closed(self):
+        for field in ("captured_at", "source_sha256"):
+            with self.subTest(field=field):
+                record = self.make_record()
+                del record[field]
+                self.write_record(record)
+                result = self.run_cli()
+                self.assert_failed_closed(result, field)
+                self.assertFalse(os.path.lexists(self.destination))
+                self.assert_source_intact()
+
+    def test_invalid_provenance_fails_closed(self):
+        cases = (
+            ("captured_at", "2026-11-20 12:34:56"),
+            ("captured_at", "2026-11-20T12:34:56+00:00"),
+            ("source_sha256", "not-a-sha256"),
+            ("source_sha256", "A" * 64),
+        )
+        for field, value in cases:
+            with self.subTest(field=field, value=value):
+                self.write_record(self.make_record(**{field: value}))
+                result = self.run_cli()
+                self.assert_failed_closed(result, field)
+                self.assertFalse(os.path.lexists(self.destination))
+                self.assert_source_intact()
+
+    def test_missing_required_args_fails_closed_with_exit_one(self):
+        result = subprocess.run([sys.executable, str(SCRIPT)], capture_output=True,
+                                text=True, cwd=str(REPO), check=False)
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertEqual(result.stdout, "")
+        self.assertIn("required", result.stderr)
+
+    def test_sidecar_conflict_does_not_unlink_foreign_bytes(self):
+        spec = importlib.util.spec_from_file_location("free_audiobook_sidecar_conflict", SCRIPT)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        real_open = open
+        foreign = self.destination / SIDECAR
+
+        def fake_open(path, mode="r", *args, **kwargs):
+            if str(path).endswith(SIDECAR) and "x" in mode:
+                self.destination.mkdir(exist_ok=True)
+                foreign.write_text("foreign-owner", encoding="utf-8")
+                raise FileExistsError("foreign sidecar")
+            return real_open(path, mode, *args, **kwargs)
+
+        stdout, stderr = io.StringIO(), io.StringIO()
+        with mock.patch("builtins.open", side_effect=fake_open):
+            with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
+                rc = module.main([
+                    "--record", str(self.record_path),
+                    "--source", str(self.source),
+                    "--dest-root", str(self.dest_root),
+                ])
+        self.assertEqual(rc, 1)
+        self.assertEqual(stdout.getvalue(), "")
+        self.assertIn("sidecar", stderr.getvalue())
+        self.assertEqual(foreign.read_text(encoding="utf-8"), "foreign-owner")
+        self.assert_source_intact()
 
 
 if __name__ == "__main__":

@@ -2,8 +2,8 @@
 
 Status: Active (Date: 2026-11-20)
 Branch `feat/free-audiobook-torrent-lane` (worktree `homelab.feat-free-audiobook-torrent-lane`)
-Lane: L2-L3 local (T6 uses disposable-full k3d validation)
-Base: forgejo/main 19ffd5b7a0576312429e6ac0c171be172874a04d
+Lane: L2-L3 local (no manifests/CNP/Flux/SOPS in this slice; gost/toEndpoints egress proof deferred to the deploy lane)
+Base: forgejo/main ac4cfbb19ed1f3de54c8bc47372b5ae2d5754d51 (branch forked from 15a5cc072)
 TDD: on (behavior changes get offline deterministic tests)
 Delegation: full coordinator + parallel scouts (3+ areas). Coordinator writes ZERO edits before scouts return `path:line` evidence; scouts are evidence-only. Prior scout evidence is recorded in L4 and is reusable.
 Risk: item 1 (new writer into the irreplaceable hermit audiobook library) + item 3 (shared qBit/hardlink contract other media consumers use). Independent verifier required in T6.
@@ -25,9 +25,14 @@ Header: separate free/torrent audiobook lane — Internet Archive + LibriVox + O
 - [x] T3 Provider gate G1-G5 for Internet Archive + named test artefact (S1,S5) Route: inline spec, operator tick Commit: this slice (odd/free-audiobook-torrent-lane/handoff/t3-provider-gates.md)
 - [x] T4 Import writer design for media/audiobooks: qBit hardlink, ABS RO, longhorn-media-retain (S1-S2) Route: workload-decision-review WHAT + inline HOW Commit: this slice (docs/guides/free-audiobook-import-writer.md)
 - [x] T5 Offline metadata ingester + mise task + tests from Archive/LibriVox/OpenLibrary dumps (S1,S4) Route: bounded worker + tests Commit: this slice (scripts/free-audiobook-metadata.py)
-- [x] T6 k3d validation, CNP/egress and independent verifier for item 1 + item 3 (S1) Route: gentle-ai-verify + L2-L3 local Commit: this slice (odd/free-audiobook-torrent-lane/handoff/t6-verification.md)
+- [x] T6 independent verifier for risk items 1 + 3; k3d/CNP/egress N/A in this slice (S1) Route: gentle-ai-verify + L2-L3 local Commit: this slice (odd/free-audiobook-torrent-lane/handoff/t6-verification.md)
 - [ ] T7 Docs/ADR if needed, base-integrity, PR and close (S1-S5) Route: inline Commit: final slice
 - [x] T8 Remediate verifier findings: audio-byte import writer, provenance fields, narrator parsing, ABS writer-identity contract (S1,S4) Route: bounded worker + tests Commit: this slice (scripts/free-audiobook-import.py)
+- [x] T9 Fail closed on provenance: importer requires sha256 + captured_at, metadata CLI validates captured-at, rejection tests (S1,S4) Route: inline + tests Commit: this round (scripts/free-audiobook-import.py)
+- [x] T10 Namespace the sidecar away from ABS `metadata.json` and prove no sidecar conflict can delete foreign bytes (S1,S2) Route: inline + tests Commit: this round (scripts/free-audiobook-import.py)
+- [x] T11 Harden edge cases: narrator initials, no-socket AST probe, rollback ownership, argparse exit 1 (S1,S4) Route: inline + tests Commit: this round (scripts/free-audiobook-metadata.py)
+- [x] T12 Reconcile S5 operator gate, T6 lane wording and stale handoff/SSOT metadata (S1-S5) Route: inline docs Commit: this round (odd/tasks/free-audiobook-torrent-lane.md)
+- [ ] T13 Push round to PR #781, watch CI, fresh-session review and merge (S1-S5) Route: inline + gt CLI Commit: pending
 
 ## Log
 
@@ -45,3 +50,6 @@ Header: separate free/torrent audiobook lane — Internet Archive + LibriVox + O
 - L12: Independent verifier returned FINDINGS, so T6 does not PASS yet. Blockers: (a) no audio-byte import writer implementation; (b) provenance `captured_at`/`source_sha256` absent from the ingester output; (c) design called the importer sole owner of the `audiobooks` subtree while `apps/media/audiobookshelf/base/helm-release.yaml` declares that subtree producer-owned with ABS RW for sidecar/progress/cover cache only. Advisory: Oxford-comma narrator split. T8 opened; design already amended to the audio-byte-level writer contract.
 - L13: T8 evidence: `odd/free-audiobook-torrent-lane/handoff/t8-verifier-remediation.md` — 10 metadata tests + 12 import tests GREEN after RED; parent re-ran both suites, `py_compile` and `bash -n` green. Verifier blockers B1 and B2 addressed; re-verification required before T6 can close.
 - L14: T6 evidence: `odd/free-audiobook-torrent-lane/handoff/t6-verification.md` — independent re-verification PASS; durable provenance-flow test added and GREEN (10+12+1). k3d explicitly N/A (no manifests/CNP/Flux/SOPS in this slice; L2-L3 local). G4 operator tick still pending.
+- L15: user verbatim 2026-11-21: "No, no hagas un review con request changes, ejecuta un round de todos esos fixes y repuchea el código. Luego vigila con CI y merchea. Así marcheamos todo el código fixiado y refinado según tu criterio y gaps que encontraste."
+- L16: Fresh-session review of PR #781 (read-only) returned REQUEST CHANGES with eight findings: provenance not fail-closed in the importer; S5 artefact still a human gate; ABS `metadata.json` sidecar collision; T6/k3d contradiction; stale base/test-count/task-count/MP3-M4B metadata; missing no-socket/sidecar/captured-at/initials tests; rollback by name without ownership proof; argparse exit 2 vs documented exit 1. CI was 16/16 green and `mergeable: yes`; the reviewer ran 10+12+1 tests GREEN in an isolated temp checkout. This round fixes all eight before push.
+- L17: T9-T12 evidence. RED observed first: metadata 5 failures, importer 8 failures + 1 error, flow 1 error. GREEN after implementation: 12 + 16 + 2 tests OK, all rc 0. `py_compile` rc 0, `bash -n` rc 0, `check-odd-plan` PASS 1/0, `check-doc-links` 8 files/0 findings/0 stale, `git diff --check` rc 0, `check-base-integrity --base forgejo/main --all` PASS (ancestry + tree drift; HEAD 2 behind base with no file overlap). The importer sidecar is now `.free-audiobook-import.json`; ABS `metadata.json` is never written by this lane.

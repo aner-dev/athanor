@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Offline provenance-flow regression for the free-audiobook writer."""
-import hashlib, json, os, subprocess, sys, tempfile, unittest
+import ast, hashlib, json, os, subprocess, sys, tempfile, unittest
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
@@ -61,7 +61,7 @@ class ProvenanceFlow(unittest.TestCase):
             self.assertEqual((os.lstat(src).st_ino, os.lstat(src).st_dev),
                              (os.lstat(dst).st_ino, os.lstat(dst).st_dev))
             self.assertEqual(dst.read_bytes(), payload)
-        side = json.loads((dest / "metadata.json").read_text())
+        side = json.loads((dest / ".free-audiobook-import.json").read_text())
         self.assertEqual(side["source_sha256"], record["source_sha256"])
         self.assertEqual(side["captured_at"], CAPTURED)
         self.assertEqual(side["imported_by"], "free-audiobook-import")
@@ -73,6 +73,20 @@ class ProvenanceFlow(unittest.TestCase):
         self.assertIn("already exists", again.stderr)
         self.assertEqual({p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in dest.iterdir() if p.is_file()}, snap)
         self.assertEqual({n: hashlib.sha256((self.source / n).read_bytes()).hexdigest() for n in TRACKS}, self.before)
+
+    def test_clis_are_stdlib_only_and_socket_free(self):
+        forbidden = {"socket", "http", "urllib", "requests", "ftplib", "smtplib", "asyncio"}
+        for script in (META, IMPORT):
+            with self.subTest(script=script.name):
+                tree = ast.parse(script.read_text(encoding="utf-8"))
+                imported = set()
+                for node in ast.walk(tree):
+                    if isinstance(node, ast.Import):
+                        imported.update(alias.name.split(".")[0] for alias in node.names)
+                    elif isinstance(node, ast.ImportFrom) and node.module:
+                        imported.add(node.module.split(".")[0])
+                self.assertFalse(imported & forbidden,
+                                 f"{script.name} imports network modules: {sorted(imported & forbidden)}")
 
 
 if __name__ == "__main__":

@@ -19,7 +19,8 @@ REQUIRED_METADATA = (
     "identifier", "title", "creator", "language", "licenseurl", "runtime", "description",
 )
 RUNTIME_RE = re.compile(r"^(\d+):([0-5]\d):([0-5]\d)$")
-NARRATOR_RE = re.compile(r"Read in English by\s+([^.]+)", re.IGNORECASE)
+CAPTURED_AT_RE = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$")
+NARRATOR_RE = re.compile(r"Read in English by\s+(.+)\.\s*$", re.IGNORECASE | re.DOTALL)
 PREFIX = "free-audiobook-metadata:"
 
 
@@ -45,12 +46,12 @@ def parse_runtime(value):
 
 
 def parse_narrators(description):
-    match = NARRATOR_RE.search(description)
+    match = NARRATOR_RE.search(description.strip())
     if match is None:
         raise IngestError(
             "missing required field: description (no 'Read in English by ...' phrase)"
         )
-    phrase = match.group(1).strip().rstrip(".").strip()
+    phrase = match.group(1).strip()
     narrators = [name.strip() for name in re.split(r",\s*|\s+and\s+", phrase) if name.strip()]
     narrators = [re.sub(r"^and\s+", "", name, flags=re.IGNORECASE).strip()
                  for name in narrators]
@@ -153,6 +154,10 @@ def main(argv=None):
             datetime.now(timezone.utc).replace(microsecond=0)
             .isoformat().replace("+00:00", "Z")
         )
+    elif CAPTURED_AT_RE.fullmatch(captured_at) is None:
+        print(f"{PREFIX} invalid --captured-at (expected ISO-8601 UTC with Z): {captured_at!r}",
+              file=sys.stderr)
+        return 1
     try:
         item, source_sha256 = load_item(args.input)
         record = derive(item, source_sha256, captured_at)

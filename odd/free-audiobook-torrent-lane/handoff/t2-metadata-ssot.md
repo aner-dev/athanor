@@ -5,5 +5,5 @@
 - Denied: Audible, Apple/iTunes, Google Play/Books, Kobo, Goodreads, Amazon, Anna's Archive, Z-Library, all paid tiers.
 - Fixture: `legendsjewsvol4_1705_librivox`; runtime 47783 s, MP3 audio 764,651,571 B / 25 files, M4B audio 384,040,978 B, license PDM 1.0.
 - BookBrainz is canonical identity only; narrator gap BB-689 is Open.
-- Open item handed to T4: choose MP3-set vs M4B-set as the ABS ingest contract; the verifier must be configured accordingly.
+- T4 resolved the handed-off choice: MP3 set is the ABS ingest contract; the verifier is configured for 764,651,571 B / 47783 s. M4B stays a live-probe follow-up.
 - No provider ticked; no cluster access; no credentials.

@@ -1,7 +1,7 @@
 # T1 handoff — lane creation
 
 - Worktree: `/home/aner/workspaces/homelab.feat-free-audiobook-torrent-lane`
-- Branch: `feat/free-audiobook-torrent-lane`, created from `forgejo/main` `19ffd5b7a0576312429e6ac0c171be172874a04d`
+- Branch: `feat/free-audiobook-torrent-lane`, forked from `forgejo/main` `15a5cc072`; current PR base `ac4cfbb19ed1f3de54c8bc47372b5ae2d5754d51` (the older `19ffd5b7a` value was stale)
 - Feature doc: `odd/tasks/free-audiobook-torrent-lane.md` (this slice's commit #1)
 - Engram mirror: `odd/free-audiobook-torrent-lane/tasks` (observation 2141)
 

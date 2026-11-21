@@ -131,6 +131,18 @@ class MetadataIngesterTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(json.loads(result.stdout)["narrators"], ["Ada White", "Bob Black"])
 
+    def test_narrator_initials_are_not_truncated(self):
+        item = inline_item()
+        item["metadata"]["description"] = "Read in English by A. White, and Bob Black."
+        result = self.run_cli(item)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(json.loads(result.stdout)["narrators"], ["A. White", "Bob Black"])
+
+    def test_invalid_captured_at_fails_closed(self):
+        for value in ("2026-11-20 12:34:56", "2026-11-20T12:34:56+00:00", "not-a-timestamp", ""):
+            with self.subTest(value=value):
+                self.assert_failed_closed(self.run_cli(captured_at=value), "captured-at")
+
     def test_missing_required_metadata_fails_closed(self):
         required = ("identifier", "title", "creator", "language", "licenseurl",
                     "runtime", "description")

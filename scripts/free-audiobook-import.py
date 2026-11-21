@@ -16,8 +16,19 @@ import sys
 PREFIX = "free-audiobook-import:"
 IMPORTER_IDENTITY = "free-audiobook-import"
 MP3_SUFFIX = ".mp3"
+SIDECAR_NAME = ".free-audiobook-import.json"
 INVALID_NAME_CHARS = re.compile(r"[^A-Za-z0-9._ -]")
 REPEATED_DASH = re.compile(r"-+")
+SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
+CAPTURED_AT_RE = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$")
+
+
+class FailClosedParser(argparse.ArgumentParser):
+    """CLI usage errors follow the same exit-1/stderr-only contract as imports."""
+
+    def error(self, message):
+        self.print_usage(sys.stderr)
+        self.exit(1, f"{PREFIX} error: {message}\n")
 
 
 class ImportFailure(Exception):
@@ -51,6 +62,10 @@ def load_record(path):
     required_text(record, "author")
     required_int(record, "audio_file_count", 1)
     required_int(record, "audio_bytes", 0)
+    if SHA256_RE.fullmatch(required_text(record, "source_sha256")) is None:
+        raise ImportFailure("invalid record: bad 'source_sha256' (expected 64 lowercase hex chars)")
+    if CAPTURED_AT_RE.fullmatch(required_text(record, "captured_at")) is None:
+        raise ImportFailure("invalid record: bad 'captured_at' (expected ISO-8601 UTC with Z)")
     return record
 
 
@@ -131,13 +146,12 @@ def link_tracks(record, tracks, source, dest_root):
     try:
         for src_path, name, _ in tracks:
             target_name = name
-            created_names.append(target_name)
             os.link(src_path, os.path.join(destination, target_name))
-        sidecar_name = "metadata.json"
-        created_names.append(sidecar_name)
+            created_names.append(target_name)
         sidecar = dict(record)
         sidecar["imported_by"] = IMPORTER_IDENTITY
-        with open(os.path.join(destination, sidecar_name), "x", encoding="utf-8") as handle:
+        with open(os.path.join(destination, SIDECAR_NAME), "x", encoding="utf-8") as handle:
+            created_names.append(SIDECAR_NAME)
             handle.write(json.dumps(sidecar, sort_keys=True, separators=(",", ":")) + "\n")
     except (OSError, UnicodeError, TypeError, ValueError) as exc:
         problems = rollback(created_names, destination)
@@ -148,7 +162,7 @@ def link_tracks(record, tracks, source, dest_root):
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(
+    parser = FailClosedParser(
         description="Hardlink a free-audiobook MP3 set into an audiobook destination (offline)."
     )
     parser.add_argument("--record", metavar="FILE", required=True,

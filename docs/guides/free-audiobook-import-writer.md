@@ -27,16 +27,16 @@ The ABS mount is RW through a `subPath`, but its own manifest declares the media
 2. Importer selects **only** files whose IA `format` is `128Kbps MP3`; it ignores PDF/OCR/JP2 derivatives and the duplicate `VBR MP3`, `Ogg Vorbis` and `64Kbps` renditions.
 3. Destination is a single `audiobooks` subtree named from the normalised record (`title` + `author`), created with the media identity; no overwrite, no silent suffixing. Fail closed if the destination already exists, mirroring the collision policy of the hardened bridge.
 4. Files are **hardlinked**, not copied or rewritten. No tag rewrite and no metadata injection into the audio bytes: that would create a new inode and orphan the seeded source.
-5. A sidecar carries P0 identity (`source`, `source_id`, `runtime_seconds`, `audio_bytes`, `license_url`, `torrent_btih`) and provenance (`captured_at`, `source_sha256` from the ingester). P3/P4 stay in the vault.
+5. A namespaced sidecar `.free-audiobook-import.json` carries P0 identity (`source`, `source_id`, `runtime_seconds`, `audio_bytes`, `license_url`, `torrent_btih`) and provenance (`captured_at`, `source_sha256` from the ingester). It never uses ABS's `metadata.json`, which the ABS scanner treats as a metadata source. The importer rejects any record missing or malformed provenance before creating the destination. P3/P4 stay in the vault.
 6. Trigger an ABS scan for the library, then verify by effect with the expected size and duration. If verification fails, keep the source and report; never delete on a failed check.
 
 ## 3. Why MP3 and not M4B
 
 The two bundled M4B files split the volume into parts 1–12 and 13–25. Ingesting both as-is would create two ABS items, not one book. The 25 original MP3s form one contiguous album-style folder that ABS indexes as one item with chapter-like tracks, and their summed size/duration is directly derivable from the IA metadata. M4B becomes a follow-up only if a live probe proves ABS merges them into one item.
 
-## 4. Open items for T6
+## 4. Deploy-lane proofs (not claimed by this slice)
 
-- Confirm by effect that the importer's hardlink and the qBit seed see the same device and inode.
+- Confirm by effect that the importer's hardlink and the qBit seed see the same device and inode; the offline tests assert inode/device equality on a local hardlink.
 - Confirm the ABS item’s summed size/duration matches the expected values within sub-second tolerance.
 - Confirm the gost/`toEndpoints` egress path for the single IA FQDN in k3d.
-- Independent verifier for risk item 1 (irreplaceable library writer) and item 3 (shared hardlink contract).
+- Operator acceptance of G4 and of the Ginzberg substitute for the S5 Scholem target.

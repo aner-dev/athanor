@@ -9,6 +9,8 @@ The free lane uses **Internet Archive metadata as the byte-side SSOT**, **Open L
 
 This replaces Audible/Audnexus for this lane. Audnexus is free but ASIN-bound (`/books/{ASIN}`), so it cannot resolve a title without a paid retailer catalog and is excluded.
 
+For S5, no exact free/torrent audiobook of Gershom Scholem's *Major Trends in Jewish Mysticism* exists in the checked catalogs: only ebook/scan editions. The named G4 artefact (*The Legends of the Jews, Volume 4*, Louis Ginzberg) is a **substitute**, not a fulfilment of S5, and remains unticked until the operator accepts it.
+
 ## 2. Allowlist / denylist
 
 | Source | Access mode | Role | Verdict |
@@ -53,7 +55,7 @@ Fixture: `legendsjewsvol4_1705_librivox` — *The Legends of the Jews, Volume 4*
 - Expected bytes if ABS ingests MP3s: **764,651,571** bytes across 25 files.
 - Expected bytes if ABS ingests the two bundled M4B `Audiobook` files: **384,040,978** bytes (`LegendsJews401-12_librivox.m4b` + `LegendsJews413-25_librivox.m4b`).
 - Never sum `VBR MP3`, `Ogg Vorbis` or `64Kbps` duplicates: they are the same audio in other formats and their `length` is an `MM:SS` string.
-- Open question for T4: choose MP3-set or M4B-set as the ABS ingest contract; the verifier must be configured with that choice, not guess.
+- T4 chose the MP3 set as the ABS ingest contract; the verifier is configured for 764,651,571 B / 47783 s. The M4B alternative (384,040,978 B) stays a follow-up only if a live probe proves ABS merges both parts into one item.
 
 ## 5. Crosswalk (P0 identity)
 

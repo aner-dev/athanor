@@ -175,6 +175,7 @@ expect_hasnt "fixture: id-less block is filtered out" "$OUT" "SYNTHETIC gamepad 
 expect_hasnt "fixture: zero-id gamepad is filtered out" "$OUT" "SYNTHETIC anonymous gamepad"
 expect_hasnt "fixture: no-id hidraw is filtered out" "$OUT" "SYNTHETIC no-id hidraw"
 
+FIXTURE_OUT="$OUT"
 FIRST="$SB/first.toml"
 printf '%s\n' "$OUT" > "$FIRST"
 run_probe --root "$FX"
@@ -194,6 +195,10 @@ expect_has "missing root: stderr names the missing fixture" "$ERR" "missing"
 run_probe --help
 expect_rc "help: exits 0" 0
 expect_has "help: documents the fixture switch" "$OUT" "--root"
+
+if [ "${PROBE_TEST_DUMP:-0}" = "1" ]; then
+  printf '%s\n' "$FIXTURE_OUT"
+fi
 
 printf '\n%d case(s), %d failure(s)\n' "$CASES" "$FAILS"
 [[ "$FAILS" -eq 0 ]] || exit 1

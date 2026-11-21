@@ -1,6 +1,6 @@
 # Research Index — `athanor` homelab
 
-Snapshot `2026-11-04`. Statuses mirror each file's own header; source of truth
+Snapshot `2026-11-21`. Statuses mirror each file's own header; source of truth
 is the file itself, not this table. Rule: one row per doc, newest first within
 each section; incident chains stay together in timeline order with the verdict
 on one line. Engram mirror topic is noted where one exists (recovery path:
@@ -60,6 +60,8 @@ Upstream: `cilium/cilium#49784` (ours, open), `#35559`/`#30510`/`#32592`
 
 | Doc | About |
 | --- | ----- |
+| [homelab-functional-necessities-rationale](homelab-functional-necessities-rationale.md) | SSOT del porqué: gaps funcionales/profesionales lifespan oriented; cada respuesta ligada a evidencia, no inventario |
+| [rss-reader-selection](rss-reader-selection.md) | RSS/Atom como protocolo pull + veredicto Miniflux vs FreshRSS/CommaFeed: filtrado, privacidad, seguridad y K8s fit |
 | [comics-manga-acquisition-lane](comics-manga-acquisition-lane.md) | 2026-11-20 · Planeamiento docs-only de la pipeline de adquisición cómics/manga: ejemplos verbatim del operador con `la broma inmortal Shoker` ambigua (G0), veredictos de Prowlarr/qBit-gluetun/Mylar3/Suwayomi/komf/comictagger/Komga, taxonomía `comics/` vs `manga/` desde la SSOT, compuertas G0–G3 con dueño humano y slices P1–P2 propuestos (sin proveedor, VPN, manifiesto ni cluster) |
 | [tankarr-manga-pilot](tankarr-manga-pilot.md) | 2026-11-20 · Piloto semántico de Tankarr `v0.16.0` contra `20th Century Boys`: negative control y fixture de 249 capítulos pasan (2 tests, exit 0); veredicto **semántica PASS / deployment NOT READY** — chart OCI, UID/GID 568, PVCs, auth/secreto y gates provider/VPN siguen bloqueantes |
 | [abs-audio-optimization-engine](abs-audio-optimization-engine.md) | 2026-11-20 · Research T1: ¿reinventamos la optimización de audio? El encoder ya existe (`ffmpeg`/`libopus`); `abopus` aporta la política de Opus 24-32k mono y `ffmpeg-skill` la disciplina probe→dry-run→verify, pero ninguno cubre ABX + backup + API de ABS. Veredicto: capa propia delgada, sin dependency nueva; Opus 32k mono candidato con AAC-LC 64k mono como fallback |

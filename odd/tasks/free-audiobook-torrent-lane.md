@@ -21,7 +21,7 @@ Header: separate free/torrent audiobook lane — Internet Archive + LibriVox + O
 ## Tasks
 
 - [x] T1 Lane + feature doc + Engram mirror (S1-S5) Route: inline Commit: this slice (odd/tasks/free-audiobook-torrent-lane.md)
-- [ ] T2 Free metadata SSOT + BookBrainz/PKM reconciliation (S1,S3,S4) Route: scout evidence + inline spec Commit: slice A
+- [x] T2 Free metadata SSOT + BookBrainz/PKM reconciliation (S1,S3,S4) Route: scout evidence + inline spec Commit: slice A (docs/research/free-audiobook-metadata-ssot.md)
 - [ ] T3 Provider gate G1-G5 for Internet Archive + named test artefact (S1,S5) Route: inline spec, operator tick Commit: slice A
 - [ ] T4 Import writer design for media/audiobooks: qBit hardlink, ABS RO, longhorn-media-retain (S1-S2) Route: workload-decision-review WHAT + inline HOW Commit: slice B
 - [ ] T5 Offline metadata ingester + mise task + tests from Archive/LibriVox/OpenLibrary dumps (S1,S4) Route: bounded worker + tests Commit: slice C
@@ -37,3 +37,4 @@ Header: separate free/torrent audiobook lane — Internet Archive + LibriVox + O
 - L5: The hardened Soulseek bridge is deliberately out of this lane (different transport, Audible-derived discovery). It remains a separate experiment; this lane is Prowlarr + qBit + ABS.
 - L6: G4 stays OPEN until the operator ticks a row; T3 names the artefact but never ticks on the operator's behalf.
 - L7: T1 evidence: `odd/free-audiobook-torrent-lane/handoff/t1-lane.md` — worktree created off `forgejo/main 19ffd5b7a`; `check-odd-plan` PASS 1/0, `check-doc-links` 0 findings, `git diff --check` exit 0. Empty stray sibling directory left in place pending operator decision on deletion.
+- L8: T2 evidence: `odd/free-audiobook-torrent-lane/handoff/t2-metadata-ssot.md` — two primary-source scouts (Open Library dumps/crosswalk; IA metadata + BookBrainz record shape). Allowlist/denylist and normalised record fixed in `docs/research/free-audiobook-metadata-ssot.md`. BB-689 narrator gap confirmed Open; M4B-vs-MP3 ingest contract handed to T4.

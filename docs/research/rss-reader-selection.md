@@ -33,10 +33,10 @@ Del homelab (evidencia file/cached):
 | Postgres canónico → CNPG + `longhorn-postgres` + Barman | ADR-023/047/052 |
 | `athanor-media` ya nombra “Miniflux assets” | `docs/adr/047-rustfs-s3-buckets-naming-convention.md:17` |
 | ntfy ya enruta apps tipo Miniflux a `athanor-services` | `infrastructure/controllers/extended/observability/victoriametrics/base/observability/alerts/alerts-manager-ntfy.yaml:56` |
-| Chart: vendor si existe, else app-template, raw solo con reason | ADR-113:13; `AGENTS.md:44` |
+| Chart: vendor si existe, else app-template, raw solo con reason | ADR-113:13; `AGENTS.md:48` |
 | DNS egress es global (CCNP), nunca por workload | ADR-037 |
 
-No existe workload, ODD task ni ADR de lector RSS en `apps/`, `odd/tasks/` ni `docs/adr/`.
+No existe workload ni ADR de lector RSS en `apps/` ni `docs/adr/`. La decisión queda registrada en `odd/tasks/rss-news-rationale.md` y en este research; al momento del relevamiento inicial tampoco existía ese ODD task.
 
 ## 4. Candidatos evaluados
 
@@ -135,7 +135,7 @@ El shortlist no cambia: **Miniflux > FreshRSS > CommaFeed**. Ningún periférico
 
 ## 12. Vehículo de chart: ¿chart de comunidad o app-template?
 
-**Pregunta.** ADR-113 y `docs/conventions/chart-vehicle.md:6-16` dicen que si el vendor publica chart, se usa la vía nativa; `AGENTS.md:48` y `docs/adr/113-chart-vehicle-default.md:13` son la doctrina. `docs/adr/065-retire-vendored-upstream-values.md:20-25` aclara que “vendorizar” es fijar el pin y ejecutar `helm show values` en runtime, no copiar values al repo. Acá existe chart, así que la doctrina por defecto **permitiría** `gabe565/miniflux`; elegir otra cosa es una excepción y se registra como tal.
+**Pregunta.** ADR-113 y `docs/conventions/chart-vehicle.md:6-16` dicen que si el vendor publica chart, se usa la vía nativa; `AGENTS.md:48` y `docs/adr/113-chart-vehicle-default.md:13` son la doctrina. `docs/adr/113-chart-vehicle-default.md:3` marca ese ADR como `Proposed`: la excepción se registra contra doctrina propuesta y se promueve a ADR cuando pase a ser vinculante. `docs/adr/065-retire-vendored-upstream-values.md:20-25` aclara que “vendorizar” es fijar el pin y ejecutar `helm show values` en runtime, no copiar values al repo. Acá existe chart, así que la doctrina por defecto **permitiría** `gabe565/miniflux`; elegir otra cosa es una excepción y se registra como tal.
 
 **Observaciones del chart `gabe565/miniflux` (file/cached, sin cluster):**
 
@@ -198,7 +198,7 @@ Fuentes: [ArtifactHub](https://artifacthub.io/api/v1/packages/helm/gabe565/minif
 
 **Tradeoffs.** La IP residencial suele tener mejor reputación CDN que salidas VPN/Tor (menos 429 y login walls), pero el circuito Tor rota y agrega latencia; una VPN agrega ToS y otro proveedor. El proxy corre el límite SSRF: hay que volver a probar el bloqueo a red privada con proxy set, y se pierde visibilidad directa de IP de origen. RSSHub/rss-bridge siguen siendo generadores de feeds detrás de Miniflux con egress aislado (§4/§7), no una capa que reemplace al lector.
 
-**Abierto.** Los cuatro puntos de §9 siguen siendo la frontera de evidencia: env de cookie por feed, path exacto del GET en Go, SSRF con proxy y ausencia de prueba live.
+**Abierto.** Los cinco puntos de §9 siguen siendo la frontera de evidencia: env de cookie por feed, path exacto del GET en Go, SSRF con proxy, vehículo del sidecar sin probar y ausencia de prueba live.
 
 ## 14. Upstream issue y vehículo proxy del fetch
 

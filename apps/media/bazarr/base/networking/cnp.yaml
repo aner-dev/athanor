@@ -1,0 +1,130 @@
+apiVersion: "cilium.io/v2"
+kind: CiliumNetworkPolicy
+metadata:
+  name: bazarr-cnp
+  namespace: media
+spec:
+  description: >-
+    Zero-trust isolation for Bazarr (S3 subtitle sidecar). Ingress: the internal
+    Gateway on the WebUI port only — nothing else in the cluster needs to reach
+    it, because Bazarr PULLS from the managers and PUSHES the sidecar itself.
+    Egress: Radarr on its API port (the wanted list + on-import trigger), the
+    three credential-free subtitle providers declared in README "Providers", and
+    Bazarr's own release-check host. DNS is inherited from ccnp-global-dns-egress
+    and is never opened per workload; every other direction stays under
+    ccnp-global-zero-trust-baseline.
+  # Identity via global.nameOverride (ADR-085 B) + extraSelectorLabels
+  # (mechanism A) + the base Kustomization labels (ADR-045). Gate B: the
+  # namespace-prefixed key below is the Cilium auto-added default, never
+  # hand-written.
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: "bazarr"
+  ingress:
+    # 1. The internal Gateway is the only HTTP caller from outside the family.
+    #    Gateway-originated traffic arrives with the reserved `ingress`
+    #    identity (Hubble-proven: SYN from identity 8; same note in
+    #    radarr/jellyfin/navidrome/prowlarr CNPs) — cilium-envoy runs
+    #    hostNetwork, so a `fromEndpoints: cilium-envoy` lane never matches.
+    #    Separate list item from anything else on purpose (fromEntities +
+    #    fromEndpoints AND/OR semantics are ambiguous upstream, cilium#19922).
+    - fromEntities:
+        - ingress
+      toPorts:
+        - ports:
+            - port: "6767"
+              protocol: TCP
+    # NOT here, with the reason: the managers do NOT call Bazarr. There is no
+    # inbound webhook lane because Bazarr registers itself with Radarr/Sonarr
+    # and polls their wanted lists over THEIR API (the `/api/v3/...` consumer is
+    # on the egress side below); opening an ingress lane for a caller that does
+    # not exist admits nothing and hides a misconfiguration.
+    # Kubelet probes bypass CNP evaluation and need no lane (repo precedent).
+  egress:
+    # DNS inherited via CCNP ccnp-global-dns-egress — never duplicated here
+    # (design-cilium-policy hard rule; ADR-081 corollary 5).
+    #
+    # 1. Radarr: the ONLY manager Bazarr talks to in Fase 1 (S3). Bazarr reads
+    #    `/api/v3/movie` + `/api/v3/wanted/*` to learn what needs a subtitle and
+    #    makes Radarr rescan after writing a sidecar. One identity, API port.
+    #    BOTH halves are required — Cilium admits a connection only when both
+    #    ends allow it. Reciprocal ingress half landed in
+    #    apps/media/radarr/base/networking/cnp.yaml lane 3 (mwmen69d-9-yje3).
+    #
+    #    NOT here, with the reason: Sonarr. Sonarr is phase 2 (arr-stack-
+    #    standards L3a: "Sonarr fase 2") and no Sonarr workload exists in this
+    #    repo, so there is no endpoint to allow and no reciprocal half to pair
+    #    with. A lane for a workload that does not exist yet hides exactly the
+    #    kind of missing half this comment exists to prevent (radarr-cnp lane 3,
+    #    same rule). When Sonarr lands it needs BOTH: this lane (8989) plus its
+    #    own ingress lane for `app.kubernetes.io/name: bazarr`.
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: "media"
+            app.kubernetes.io/name: "radarr"
+      toPorts:
+        - ports:
+            - port: "7878"
+              protocol: TCP
+    # 2. Subtitle providers — the DECLARED set only (README "Providers"), one
+    #    explicit matchName per host the provider code actually contacts.
+    #    Evidence: Bazarr master source read 2026-11-18 (custom_libs/
+    #    subliminal_patch/providers/, file and line named per entry).
+    #    ENUMERATE, never `toEntities: [world]` (operator decision 2026-11-10,
+    #    prowlarr precedent): Bazarr's peer set is finite and known in config —
+    #    the enabled-provider list in `/config/config/config.yaml` — so the
+    #    policy and the setting live one commit apart. Nothing here is a tracker
+    #    and nothing here holds a credential in Fase 1: these three are the
+    #    credential-free providers, and an account-based provider lands as its
+    #    own lane in the same change that adds its contract record.
+    #    NOT here, each for a recorded reason:
+    #      api.opensubtitles.com / www.opensubtitles.com — the workhorse
+    #        provider, but downloads need an account (+ VIP for quota) and its
+    #        base URL is learned at login (`opensubtitlescom.py`, server_url is
+    #        resolved from the login response), so it enters with the pending
+    #        contract record, not before.
+    #      api.subdl.com / dl.subdl.com — needs an API key (free tier).
+    #      api.subsource.net — needs an API key (free tier).
+    #      api.gestdown.info — ADDIC7ED proxy; not in the declared set because
+    #        ADDIC7ED itself is in Bazarr's `PROVIDERS_FORCED_OFF`
+    #        (bazarr/app/get_providers.py) and this slice declares no
+    #        English-only provider beyond subf2m.
+    #      objects.githubusercontent.com — release-asset download of Bazarr's own
+    #        in-app updater. Not opened on purpose: updates arrive by moving the
+    #        IMAGE PIN (ADR-015), a container that self-updates would drift from
+    #        git, and the in-app update therefore fails CLOSED. Cosmetic.
+    - toFQDNs:
+        # subf2m — custom_libs/subliminal_patch/providers/subf2m.py:54
+        #   `_BASE_URL = "https://subf2m.co"` (search + download + the Referer
+        #   header at :120 are all this one host). Multilingual catalogue, so it
+        #   is the provider that supplies the ENGLISH half of the bilingual
+        #   pairs without an account.
+        - matchName: "subf2m.co"
+        # subs4free — custom_libs/subliminal_patch/providers/subs4free.py:76,79
+        #   server_url www.subs4free.info + the anti-block probe host
+        #   images.subs4free.info (the provider refuses to run when the probe
+        #   host is unreachable). Spanish-first catalogue: the ES half.
+        - matchName: "www.subs4free.info"
+        - matchName: "images.subs4free.info"
+        # subs4series — custom_libs/subliminal_patch/providers/subs4series.py:77
+        #   `server_url = 'https://www.subs4series.com'` (subs4free also posts
+        #   its anti-block check to this same host). Series-first sibling of
+        #   subs4free; declared now so the TV subtree has a source the day
+        #   Sonarr lands.
+        - matchName: "www.subs4series.com"
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
+    # 3. Bazarr's own release check — bazarr/app/check_update.py:32
+    #    `https://api.github.com/repos/morpheus65535/Bazarr/releases?per_page=100`.
+    #    Blocking it costs the "newer release available" banner only; the app
+    #    serves. It is Bazarr's single cloud host, so it is enumerated rather
+    #    than dropped: a 4xx/connection error in the UI reads as "broken
+    #    install" to the next operator, which is worse than one FQDN here.
+    - toFQDNs:
+        - matchName: "api.github.com"
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP

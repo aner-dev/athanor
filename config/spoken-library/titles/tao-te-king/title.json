@@ -1,0 +1,75 @@
+{
+  "schema_version": 1,
+  "identity": {
+    "p0": "AMA Audiolibros:uJEYcCgZ7mI",
+    "isbn": null,
+    "olid": null
+  },
+  "library": "audiobooks",
+  "paths": [
+    "/audiobooks/tao-te-king-library.mp3"
+  ],
+  "abs_item_id": "b50dbf0d-6d65-44e7-a9df-4d2cc8d24de4",
+  "metadata": {
+    "title": "Tao Te King",
+    "authors": [
+      "Lao Tse"
+    ],
+    "narrators": [
+      "AMA Audiolibros"
+    ],
+    "series": [],
+    "genres": [
+      "tao te ching",
+      "taoismo",
+      "tao te king",
+      "tao",
+      "taoismo filosofico",
+      "taoist tai chi",
+      "tao te king español",
+      "tao te king libro",
+      "tao libro",
+      "tao audiolibro",
+      "el tao audiolibro voz humana",
+      "tao voz humano",
+      "audiolibro"
+    ],
+    "description": "El Tao Te King de Lao Tse «Viejo Maestro», texto clásico chino. Su nombre procede de las palabras con las que empiezan cada una de sus dos partes: Tao («El Camino», capítulo 1) y Virtud (capítulo 38), con el añadido King («libro clásico»). Según la tradición fue escrito alrededor del siglo VI a. C. Es uno de los fundamentos del taoísmo filosófico y tuvo fuerte influencia en el legalismo y el neoconfucianismo. Audiolibro completo en español con música y texto, en 81 capítulos, con voz real humana.",
+    "isbn": null,
+    "language": "es",
+    "_review_required": {
+      "series": true,
+      "isbn": true
+    }
+  },
+  "cover": {
+    "mode": "repo_file",
+    "value": "config/spoken-library/titles/tao-te-king/cover.jpg",
+    "provenance": "yt-dlp source thumbnail from https://www.youtube.com/watch?v=uJEYcCgZ7mI"
+  },
+  "collections": [],
+  "pkm": {
+    "note": "tao-te-king.md",
+    "dedup": "gap",
+    "watch_status": "pending",
+    "_review_required": {
+      "note": true,
+      "dedup": true,
+      "watch_status": true
+    }
+  },
+  "provenance": [
+    {
+      "url": "docs/research/spoken-library-topology.md#tao-te-king",
+      "retrieved_at": "2026-11-19"
+    },
+    {
+      "url": "https://www.youtube.com/watch?v=uJEYcCgZ7mI",
+      "retrieved_at": "2026-11-20",
+      "sha256": "ef751b326df657c634561235b366d99965cc140fed0564dcf1acc40eb0336dc7",
+      "role": "source-dump",
+      "cover_sha256": "0aebfc9ab559d658c665c1938a61533e5275d6ac25b4ab47febd1bbb448b9548"
+    }
+  ],
+  "_why_json": "This is repo DATA with custom keys, not a Kubernetes manifest. Keeping it JSON avoids the validator trap in docs/conventions/runtime-settings-as-code.md: a *.yaml data file under apps/ is schema-checked by scripts/validate-yaml.sh as if it had apiVersion/kind/metadata. Do not convert this file to YAML."
+}

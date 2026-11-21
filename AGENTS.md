@@ -8,6 +8,10 @@ Declarative GitOps Kubernetes cluster (homelab, single-node). IaC by default; fi
 
 Single-node homelab k8s cluster. Search/edit/replace tooling is Rust-written replacements for `grep`/`find`/`sed` (`rg`, `fd`, `sd`), pinned in `mise.toml` (`mise install --locked`). Operational boundaries and ADR references below apply to this declarative-first repo (IaC + governed `src/` lane per ADR-074).
 
+## Host shutdown — fixed rule
+
+**`safeoff`, never bare `doas poweroff`.** Every ordinary shutdown or reboot of the athanor host goes through `scripts/safe-poweroff.sh` via the chezmoi-managed `safeoff` / `saferestart` aliases; the interactive `doas` confirmation is the human gate and is mandatory (no `NOPASSWD`, no timer, no unattended poweroff). Normative standard: `docs/conventions/host-shutdown-standard.md`; operator playbook: `docs/guides/safe-poweroff-human-guide.md`. Bare poweroff has caused Longhorn/CSI volume corruption on this host (19 unsafe events / 448 cycles).
+
 ## Tooling
 
 Rust CLI replacements for Unix 70s tools (search/edit/replace): `rg` (grep), `fd` (find), `sd` (sed). Pinned via `mise.toml`; prefer `Edit` over `sed`/`sd`, reserve `sd` for scripts. See `docs/conventions/tooling-mise.md`.
@@ -170,3 +174,9 @@ while wiring the observability contracts:
 - `gt auth status` sin `--verify` no es un health check — usá `scripts/gt-forgejo.sh doctor`.
 - Nunca ejecutes `gt auth token` (imprime el token). `tea` está retirado, el CLI vigente es `gt`; ver `odd/tasks/gt-migration.md`.
 - La cuenta es `--user forgejo_admin` sobre `--host https://forgejo.athanor.local`.
+
+## Gh CLI access (S12)
+- Comando canónico de agente: `mise run gh:agent -- <gh args>`. Materializa `GH_TOKEN` desde OpenBao (`secret/data/host/agent/gh`, propiedad `github_issue_filer_token` C1a por defecto) con el perfil agente forzado, sin keyring y sin pop-up mientras el hijo de sesión 6h (`mise run cluster:bao-session`) esté vivo.
+- Nunca `gh` bare ni `--profile human` desde un agente: ambos leen el keyring y cuestan un Allow de KeePassXC por comando. `--profile human` es solo humano interactivo.
+- Nunca `gh auth token` (imprime el valor) ni `gh auth status` desde un agente (lee el keyring); el health check agente es `mise run gh:whoami`.
+- Nunca `secret-tool lookup` inline por comando; un unlock por shell (`eval "$(mise run bao:auth)"`) y el harness adopta el hijo 6h.

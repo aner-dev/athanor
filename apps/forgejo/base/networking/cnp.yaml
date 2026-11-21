@@ -30,11 +30,14 @@ spec:
             - port: "2222"
               protocol: TCP
 
-    # 1b. Internal SSH access from the Flux source-controller.
-    #     source-controller is the pod that fetches GitRepository; it is not
+    # 1b. Internal SSH + HTTP/registry access from the Flux source-controller.
+    #     source-controller fetches GitRepository over SSH and OCIRepository
+    #     over the in-cluster Forgejo service HTTP port. It is not
     #     notification-controller and does not arrive as world, host, or
-    #     ingress. The least-privilege lane is its SA + namespace pin on SSH.
-    #     Egress is already allowed by the flux-operator CNP.
+    #     ingress. The least-privilege lane is its SA + namespace pin on both
+    #     ports. Egress is already allowed by the flux-operator CNP. The :3000
+    #     half was proven necessary on 2026-11-20 when the Tankarr
+    #     OCIRepository SYN timed out at the Forgejo endpoint.
     - fromEndpoints:
         - matchLabels:
             io.cilium.k8s.policy.serviceaccount: "source-controller"
@@ -42,6 +45,8 @@ spec:
       toPorts:
         - ports:
             - port: "2222"
+              protocol: TCP
+            - port: "3000"
               protocol: TCP
 
     # 1c. Internal SSH access from the Flux image-automation-controller.
@@ -72,6 +77,26 @@ spec:
         - matchLabels:
             io.cilium.k8s.policy.serviceaccount: "image-reflector-controller"
             k8s:io.kubernetes.pod.namespace: "flux-system"
+      toPorts:
+        - ports:
+            - port: "3000"
+              protocol: TCP
+
+    # 1e. Internal HTTP from the Authelia in-cluster TLS bridge to :3000.
+    #     WHY: odd/tasks/forgejo-registry-in-cluster-bridge.md S1/S3 — the
+    #     bridge proxies forgejo.athanor.local and registry.athanor.local to
+    #     this backend, so the realm + /v2/ legs arrive with the bridge pod's
+    #     identity, not source-controller's. The Service is DNAT'd to the pod,
+    #     and Cilium evaluates after DNAT, so an address lane would miss; the
+    #     Tier 0 peer (app name + namespace, ADR-086, Gate A exact / Gate C
+    #     short form) is the same one already used by the bridge's own egress
+    #     (this file, egress rule 2). Port 3000 is the Forgejo container port.
+    #     This lane is additive only: source-controller's 1b and the world /
+    #     ingress lane 3 are unchanged, so no scope is widened.
+    - fromEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: "authelia-in-cluster-issuer"
+            k8s:io.kubernetes.pod.namespace: "authelia"
       toPorts:
         - ports:
             - port: "3000"

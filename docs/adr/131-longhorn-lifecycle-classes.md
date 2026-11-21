@@ -204,6 +204,26 @@ Totals: 23 attached + 1 bound-but-unattached = 24 claim-bearing volumes (12
 `irreplaceable`, 12 `renewable`) / 22 `Released` orphans
 (`queue-or-ephemeral`); 616 GiB provisioned, 29.13 GiB actual.
 
+### 6.1 Open conflict — RomM volumes vs ADR-129 (recorded 2026-11-19)
+
+This census records `pvc-cbd295ff` (`media/romm-data`) and `pvc-97b7c072`
+(`media/romm-db-data`) as `renewable`. ADR-129 §4 classifies save-states,
+BIOS/firmware and stateful app DBs as `irreplaceable`, and RomM's PVC holds
+covers plus operator-uploaded saves/states. Both statements cannot be doctrine
+at the same time.
+
+This ADR does **not** rewrite those rows: the census measures live labels, and
+changing a class means changing the label, the `RecurringJob` group and the S3
+membership in the cluster — a live mutation, not a docs edit. The conflict is
+recorded with an owner and a resolution condition:
+
+- Owner: the games leg (ADR-129), not this census.
+- Resolution: re-measure both PVCs, land the class change and its backup lane
+  as a live slice, and update the rows only after the read-back proves the new
+  class.
+- Until then: the `renewable` row describes today's label, not permission to
+  restore a RomM save-state from empty.
+
 ### 7. Non-goals
 
 - **The backup target and the bucket are not touched** (`defaultBackupStore`

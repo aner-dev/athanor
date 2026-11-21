@@ -68,6 +68,14 @@ from `NTFY_AUTH_USERS`, when the auth DB/PVC is lost, or on rotation; re-issue
 it with `ntfy token add phone` and re-enter it in the app after any of those
 events.
 
+**Phone transport: WebSockets.** Phone subscriptions should use the app's
+WebSocket mode (`<topic>/ws`, accept the in-app "switch to WebSockets"
+recommendation). WS is an HTTP Upgrade on the same listener — no server knob
+(`server.yaml` needs nothing) and no pipeline change; any dumb TCP forward in
+front (adb reverse, port-forwards) carries it untouched. Matters for the
+F-Droid build, which runs instant delivery (foreground service, no FCM) and
+burns less battery on WS than on a long-lived SSE stream.
+
 **Why SOPS and not ExternalSecrets:** the alerting plane was frozen on this
 question until ADR-071 was accepted with Option A, which re-affirms ADR-029,
 migrates this pipeline to SOPS and lifts the freeze. `external-secret-ntfy.yaml`
@@ -219,11 +227,9 @@ plane, never to the in-cluster sink.
 | `athanor-critical` | in-cluster | vmalertmanager (severity=critical) | `vma-producer` |
 | `athanor-system` | in-cluster | vmalertmanager (infra/security/networking/storage) | `vma-producer` |
 | `athanor-services` | in-cluster | vmalertmanager (apps) | `vma-producer` |
-| `athanor-commands` | in-cluster (+tailnet serve pending, T5) | phone (ntfy app) | `phone-cmd` |
 | ntfy.sh watcher topic | external | workstation cron watchers | runtime config (`aner`) |
 
-Subscriber: `phone` (`ro` on the four alert topics) + `zeroclaw-sub` (`ro`
-on `athanor-commands`, host-side). `agent-reader` is the attended agent lane:
+Subscriber: `phone` (`ro` on the four alert topics). `agent-reader` is the attended agent lane:
 `ro` on the four alert topics, token in the host-plane record
 `secret/data/host/agent/ntfy-reader`, never shared with `phone` (recipe:
 `docs/guides/agent-ntfy-reader.md`). Admin `aner` is CLI-only.

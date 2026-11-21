@@ -1,0 +1,34 @@
+apiVersion: "cilium.io/v2"
+kind: CiliumNetworkPolicy
+metadata:
+  name: valhalla-cnp
+  namespace: routing
+spec:
+  description: "Valhalla routing and isochrones. Ingress from the Gateway only; egress world:443 for the Geofabrik extract only."
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: "valhalla"
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: "cilium-envoy"
+            k8s:io.kubernetes.pod.namespace: "kube-system"
+      toPorts:
+        - ports: [{ port: "8002", protocol: TCP }]
+    # Cilium#49297: the Gateway→backend hop arrives with the ingress/world
+    # identity, not only as the Envoy pod (measured on the tiles plane).
+    - fromEntities:
+        - ingress
+        - world
+        - host
+      toPorts:
+        - ports: [{ port: "8002", protocol: TCP }]
+  egress:
+    # The graph build fetches the extract at container start; afterwards the pod
+    # is offline by construction (use_tiles_ignore_pbf, force_rebuild=False).
+    - toEntities:
+        - world
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP

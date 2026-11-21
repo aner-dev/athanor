@@ -169,7 +169,11 @@ env var, or into the agent profile with `--insecure-storage`. `gh auth switch`
 handles multiple *accounts* per host; it does not give one account two live
 tokens.
 
-**Which credential is in hand?** `gh auth status` prints a `Token scopes:`
+**Which credential is in hand?** Never `gh auth status` from an agent
+shell — it reads the OS keyring and costs a KeePassXC Allow per process.
+It is a human-only diagnostic on the human profile. Agents run
+`mise run gh:whoami`, which names the OpenBao record path + property and
+the acting account with no keyring read. `gh auth status` prints a `Token scopes:`
 line for classic tokens and nothing for fine-grained ones. Scope names are
 not secrets and are the cheapest way to tell C1 from C3 at a glance. An
 env-var credential shows up as `credential: env (GH_TOKEN)` in
@@ -290,17 +294,17 @@ mise run gh:token -- --purpose release-publish
 mise run gh:token -- --purpose mirror-sync
 ```
 
-Or directly:
+Or directly (same shell, one unlock only). The harness adopts the 6h
+session child on its own, so never put a `secret-tool lookup` inline
+per command — every inline lookup is a new D-Bus connection and a new
+KeePassXC Allow:
 
 ```sh
-# Agent / non-interactive shell: inline the substitution, no `eval`.
-# (`mise run bao:auth` is raw=true, but each agent shell call is a fresh
-# process, so an export never survives to the next call.)
-BAO_TOKEN="$(secret-tool lookup Title 'openbao root token')" \
-  scripts/gh-harness.sh --credential broker token --purpose labels --ttl 10
+eval "$(mise run bao:auth)"   # one pop-up: session cache first, root only if no live 6h child
+scripts/gh-harness.sh --credential broker token --purpose labels --ttl 10
 ```
 
-A human at a terminal may still `eval "$(mise run bao:auth)"` first.
+A human at a terminal runs the same `eval` line first.
 
 ### Purpose table (deny-by-default)
 

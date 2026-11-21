@@ -1,0 +1,52 @@
+apiVersion: "cilium.io/v2"
+kind: CiliumNetworkPolicy
+metadata:
+  name: jellyfin-reconcile-cnp
+  namespace: media
+spec:
+  description: >-
+    Egress-only isolation for the Jellyfin provisioning reconcile Job (T2,
+    S2/S3). The job serves nothing, so there is NO ingress lane at all — only
+    the default-deny item below, which is a lane that can never match
+    (beets/ddns-updater mold). Egress is exactly one peer: the Jellyfin API in
+    this namespace on 8096. DNS is inherited cluster-wide from
+    ccnp-global-dns-egress and is never opened per workload; every other
+    direction stays under ccnp-global-zero-trust-baseline.
+  # Identity comes from the CronJob's pod template label (ADR-045 pairs are
+  # includeSelectors: false, so the job pod stamps it explicitly — the
+  # ddns-updater lesson: a job pod without the label matches no policy and dies
+  # on the cluster default-deny egress). Production of this policy is PROVEN by
+  # the job's first run: it cannot reach the API without it.
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: "jellyfin-reconcile"
+  ingress:
+    # Default-deny, stated rather than implied: nothing may reach this pod. No
+    # Service, no Gateway route, no kubelet probe (probes bypass CNP anyway).
+    # `reserved:none` matches no identity, so the lane is a declaration of
+    # intent, not a hole.
+    - fromEndpoints:
+        - matchLabels:
+            "reserved:none": ""
+  egress:
+    # DNS inherited via CCNP ccnp-global-dns-egress — never duplicated here
+    # (design-cilium-policy hard rule; ADR-081 corollary 5).
+    #
+    # The single destination: the Jellyfin Service, reached through the
+    # namespace-prefixed endpoint selector (the `k8s:` key is Cilium's
+    # auto-added default, never hand-written — ADR-040). Port 8096 is the
+    # Service port AND the container port (helm-release.yaml: service.main and
+    # the /health probe both use it), so the rule needs no redirect mapping.
+    #
+    # Note the direction of the pair: jellyfin-cnp already allows ingress into
+    # the server from ANY endpoint in `media` on 8096 (networking/cnp.yaml,
+    # the watch-state-exporter seam). That lane is what lets this job in; this
+    # policy is the half that lets the job OUT.
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: "media"
+            app.kubernetes.io/name: "jellyfin"
+      toPorts:
+        - ports:
+            - port: "8096"
+              protocol: TCP

@@ -11,6 +11,11 @@ spec:
     # --------------------------------------------------------------------------
     # GROUP 1: Core Engine & Storage Health (VMSingle)
     # --------------------------------------------------------------------------
+    # INTERVAL: these three groups STAY at 30s (verifier 2026-11-19: six of
+    # their rules carry `for: 2m/3m`, so 60s would sit too close to the burn-in
+    # for flaky pendings. Sibling files with all-`for >= 5m` groups moved to
+    # 60s; here halving the rate is NOT worth the detection risk. Do not retime
+    # a group whose rule has NO `for:` (a tick-rate alert).
     - name: victoriametrics.vmsingle.alerts
       interval: 30s
       labels:

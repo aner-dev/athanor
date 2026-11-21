@@ -45,10 +45,10 @@ anonymous window and none is hardcoded.
 | `agent-reader` | user | `ro` on all four topics (attended agent sessions, report-only) |
 | anonymous | — | no permissions |
 
-The command lane's pair — `phone-cmd` (`wo`) and `zeroclaw-sub` (`ro`) on
-`athanor-commands` — is an alert-free lane documented in the command-intake
-table of `docs/guides/observability-stack.md`; it is not a routing actor and is
-deliberately absent from this table.
+Retired 2026-11-18 (decision b): the `phone-cmd`/`zeroclaw-sub` command lane on
+`athanor-commands` was removed — phone→host commands travel the paired gateway
+API instead, and agent intake is `agent-reader`. No command lane exists in the
+registry tables.
 
 Provisioning is **declarative**: users, ACLs and the **producer** tokens
 arrive through the upstream `NTFY_AUTH_USERS` / `NTFY_AUTH_ACCESS` /

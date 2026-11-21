@@ -1,0 +1,74 @@
+#!/usr/bin/env bash
+# Offline, read-only gt fake for tests/ci-watch/run-metrics.sh.
+# Logs argv to $GT_LOG; serves fixtures/runs-metrics.json on the runs API.
+# GT_METRICS_CASE selects: fixture (default) | missing-ts | with-capabilities | fail | garbage.
+# Any mutation verb exits 99 (never contacts a live service).
+set -uo pipefail
+
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+FIXTURE="$HERE/../fixtures/runs-metrics.json"
+printf '%s\n' "gt-metrics-fake argv: $*" >>"${GT_LOG:-/dev/null}"
+
+verb="${1:-}"
+verb_lc="${verb,,}"
+case "$verb_lc" in
+  api) ;;
+  *trigger*|*rerun*|*retry*|*cancel*|*dispatch*|*mutat*|*delete*|*create*|*update*|*edit*|*stop*|*start*|*queue*)
+    echo "gt-metrics-fake: mutation verb rejected: $verb" >&2; exit 99 ;;
+  *)
+    echo "gt-metrics-fake: unexpected verb: $verb" >&2; exit 1 ;;
+esac
+if [ "${2:-}" != "repos/forgejo_admin/athanor/actions/runs?limit=100" ] && [ "${2:-}" != "repos/owner/repo/actions/runs?limit=100" ]; then
+  echo "gt-metrics-fake: unexpected api route: ${2:-}" >&2
+  exit 1
+fi
+
+case "${GT_METRICS_CASE:-fixture}" in
+  fixture)
+    cat "$FIXTURE"
+    exit 0
+    ;;
+  missing-ts)
+    python3 -c '
+import json, re, sys
+raw = open(sys.argv[1], encoding="utf-8").read()
+raw = "".join(" " if ord(c) < 32 else c for c in raw)
+raw = re.sub(r"\\(?![\"\\/bfnrtu])", r"\\\\", raw)
+data = json.loads(raw)
+run = data["workflow_runs"][0]
+run.pop("started", None)
+run.pop("stopped", None)
+print(json.dumps(data))
+' "$FIXTURE" || exit 1
+    exit 0
+    ;;
+  with-capabilities)
+    python3 -c '
+import json, re, sys
+raw = open(sys.argv[1], encoding="utf-8").read()
+raw = "".join(" " if ord(c) < 32 else c for c in raw)
+raw = re.sub(r"\\(?![\"\\/bfnrtu])", r"\\\\", raw)
+data = json.loads(raw)
+for run in data["workflow_runs"]:
+    run["duration"] = 15
+    run["runner_id"] = "runner-local"
+    run["cache"] = {"enabled": True}
+    run["cache_hit"] = False
+    run["steps"] = [{"name": "build", "status": "success"}]
+print(json.dumps(data))
+' "$FIXTURE" || exit 1
+    exit 0
+    ;;
+  fail)
+    echo "gt-metrics-fake: simulated API failure" >&2
+    exit 7
+    ;;
+  garbage)
+    printf '%s\n' '{"workflow_runs": [{"id": 1, "created": "bad";}}'
+    exit 0
+    ;;
+  *)
+    echo "gt-metrics-fake: unknown case: ${GT_METRICS_CASE}" >&2
+    exit 1
+    ;;
+esac

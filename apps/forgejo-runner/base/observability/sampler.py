@@ -34,12 +34,17 @@ Emission contract (alert + dashboard depend on these names):
   forgejo_ci_job_cpu_cores                 gauge, cores used in the last window
   forgejo_ci_job_memory_working_set_bytes  gauge, usage minus inactive file cache
   forgejo_ci_job_memory_limit_bytes        gauge, cgroup limit
+  forgejo_ci_job_age_seconds               gauge, unit: "s", seconds since container creation
   forgejo_ci_sampler_jobs                  gauge, job containers with a reading this cycle
   forgejo_ci_sampler_heartbeat             gauge, constant 1 (silence detector)
+
+Job wall time is derived at query time from the age series (duration over a
+per-job series), not emitted as a counter.
 """
 
 import http.client
 import json
+import math
 import os
 import re
 import signal
@@ -47,6 +52,7 @@ import socket
 import ssl
 import sys
 import time
+from datetime import datetime, timezone
 from urllib.parse import urlsplit
 
 PODMAN_SOCKET = os.environ.get("PODMAN_SOCKET", "/run/user/1000/podman/podman.sock")
@@ -60,6 +66,9 @@ HTTP_TIMEOUT_SECONDS = float(os.environ.get("HTTP_TIMEOUT_SECONDS", "10"))
 POD_NAME = os.environ.get("POD_NAME") or socket.gethostname()
 
 TASK_ID_RE = re.compile(r"TASK-(\d+)")
+CREATION_KEYS = ("Created", "CreatedAt", "createdAt")
+# Epoch nanoseconds are ~1e18; epoch seconds stay far below 1e11 until year 5138.
+EPOCH_NANOSECONDS_THRESHOLD = 1e11
 SCOPE_NAME = "forgejo-ci-job-sampler"
 SCOPE_VERSION = "0.1.0"
 
@@ -170,6 +179,50 @@ def memory_bytes(stats):
     return (working, int(limit) if limit is not None else None)
 
 
+def container_created_epoch(entry):
+    """Container creation epoch seconds from a libpod /containers/json entry.
+
+    Accepts the fields libpod actually exposes (`Created`, plus the common
+    `CreatedAt`/`createdAt` aliases), in epoch seconds, epoch nanoseconds or
+    RFC3339 form. No new upstream field is invented and no state is kept: a
+    missing or unparseable value is "no measurement" (None), never zero.
+    """
+    raw = None
+    for key in CREATION_KEYS:
+        if entry.get(key) is not None:
+            raw = entry[key]
+            break
+    if raw is None or isinstance(raw, bool):
+        return None
+
+    if isinstance(raw, (int, float)):
+        value = float(raw)
+    elif isinstance(raw, str):
+        text = raw.strip()
+        if not text:
+            return None
+        try:
+            value = float(text)
+        except ValueError:
+            try:
+                parsed = datetime.fromisoformat(
+                    text[:-1] + "+00:00" if text.endswith("Z") else text
+                )
+            except ValueError:
+                return None
+            if parsed.tzinfo is None:
+                parsed = parsed.replace(tzinfo=timezone.utc)
+            value = parsed.timestamp()
+    else:
+        return None
+
+    if not math.isfinite(value):
+        return None
+    if abs(value) >= EPOCH_NANOSECONDS_THRESHOLD:
+        value /= 1e9
+    return value
+
+
 def string_attr(key, value):
     return {"key": key, "value": {"stringValue": str(value)}}
 
@@ -199,6 +252,7 @@ def collect(client, time_ns):
     cpu_points = []
     working_set_points = []
     limit_points = []
+    age_points = []
     sampled = 0
 
     for entry in client.running_containers():
@@ -228,6 +282,10 @@ def collect(client, time_ns):
             working_set_points.append(int_point(working_set, time_ns, attributes))
         if limit:
             limit_points.append(int_point(limit, time_ns, attributes))
+        created = container_created_epoch(entry)
+        if created is not None:
+            age = max(time_ns / 1e9 - created, 0.0)
+            age_points.append(double_point(age, time_ns, attributes))
         # Count only containers that actually produced a reading: a job whose
         # counters are unusable must not inflate "sampled" and mask a
         # half-working sampler.
@@ -246,6 +304,8 @@ def collect(client, time_ns):
         metrics.append(
             gauge("forgejo_ci_job_memory_limit_bytes", "By", limit_points)
         )
+    if age_points:
+        metrics.append(gauge("forgejo_ci_job_age_seconds", "s", age_points))
     metrics.append(gauge("forgejo_ci_sampler_jobs", "1", [int_point(sampled, time_ns, sampler_attributes)]))
     metrics.append(
         gauge("forgejo_ci_sampler_heartbeat", "1", [int_point(1, time_ns, sampler_attributes)])

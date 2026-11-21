@@ -5,9 +5,10 @@ resources:
   - helm-release.yaml
   - networking/cnp.yaml
   - networking/nginx-config.yaml
+  - networking/viewer-config.yaml
   - networking/reference-grant.yaml
   - networking/route-http.yaml
-  - extract/job-argentina.yaml
+  - extract/cronjob-argentina.yaml
   - extract/cnp.yaml
 labels:
   - includeSelectors: false

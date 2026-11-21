@@ -87,6 +87,21 @@ Regla que ordena esta tabla: **transporte ≠ integridad ≠ privacidad.** HTTP 
 
 **Interfaz que sí queda abierta:** el writer de `media/games` recibe archivos verificados y es source-agnostic. Cualquier fuente futura que produzca archivos con hash entra por ahí sin rediseñar storage, CNP ni reader.
 
+### Extensión 2026-11-19 — URLs pasadas por el operador
+
+Research directo sobre las URLs del pedido. La regla de arriba se aplica sin excepciones: primero integridad, después licitud y modo de acceso; el transporte (HTTP o torrent) no decide nada por sí solo.
+
+| Fuente | Qué es | Veredicto |
+|---|---|---|
+| **Vimm's Vault — PS3** | HTTP en `.7z`; 4514/4523 media (99,8 %), sync diario con Redump, DAT 2026-11-17, 4460 disc keys y carátulas de GameTDB | **rechazada**: integridad sí (hash contra DAT), licitud no — distribución sin licencia, con purga de 2024 por pedido de titulares; además sin modo de acceso automatizado declarado. `reconsider_if:` fuente autorizada y modo documentado |
+| **CoolROM** | Catálogo PSX con páginas por juego; sin manifiesto ni hash publicado; señales de confianza mixtas (redirects, reseñas bajas) en el research de 2026-11-19 | **rechazada (integridad)**: no hay nada que verificar contra DAT. La impresión de que «parece muy buena» no sobrevive al contacto con la página: es texto editorial, no una fuente automatizable |
+| **Romspedia / Romsdl / Romsmania** | Agregadores SEO genéricos de ROMs de PS3, con texto de relleno y sin modo de acceso declarado | **rechazada (integridad, acceso)**: sin hash, sin cobertura verificable, sin límite documentado |
+| **`duckstationbios.com` / `archive.org/details/Duckstation-PS1`** | El primero es documentación que declara no hostear BIOS; el segundo incluye `SCPH7501.BIN` y un APK de 2022 | **rechazada (licitud)**: BIOS con copyright de Sony y sin dump propio; `checked for malware` del curator no es licencia. El hueco de BIOS ya tiene dueño en ADR-129 §4 |
+| **GBAtemp «My PS1 Packs»** | HD texture packs alojados en una carpeta de 4shared | **rechazada (acceso, integridad)**: host con enlaces no durables, sin hash; consumo humano, nunca pipeline |
+| **`digitalfoundry.net/games/browse?system=ps3`** | Base de datos de juegos con scores y fechas (`Data by Family Gaming Database`) | **rechazada como fuente de bytes**: sirve a lo sumo para armar una wantlist, no para el writer; su veredicto R7 está en `videogames-sources-index.md` §1 |
+
+**Frontera de agente:** ninguna de estas filas autoriza descarga, creación de cuentas ni activación de fuentes. La elección de fuentes y trackers sigue siendo decisión del operador; el writer source-agnostic queda listo para recibir archivos con hash cuando esa decisión exista.
+
 ## 5. L4 — Tracking: diseño propuesto
 
 Separar dos preguntas, porque son dos dueños distintos y el repo ya modela cinco capas:

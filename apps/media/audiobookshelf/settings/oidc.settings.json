@@ -1,0 +1,25 @@
+{
+  "_why_json": "This file is DATA applied by `mise run audiobookshelf:oidc-settings`, not a Flux manifest: scripts/validate-yaml.sh schema-checks every *.yaml under apps/ as a Kubernetes manifest, so a data file there produces spurious 'missing apiVersion/kind/metadata' findings. It is a JSON object so it can be sent to Audiobookshelf's PATCH /api/auth-settings verbatim. The client secret is NOT here and never will be: it comes from the host plane as ABS_OIDC_CLIENT_SECRET (OpenBao k8s/authelia/authelia, key oidc_client_audiobookshelf_secret).",
+  "_endpoints_source": "https://auth.athanor.local/.well-known/openid-configuration (Authelia, read live 2026-11-18); issuer + the four endpoint paths below are that document's, not retyped from a guide.",
+  "_why_subfolder_empty": "REQUIRED, must stay an empty string and must not be dropped: ABS interpolates `${authOpenIDSubfolderForRedirectURLs}/auth/openid/{callback,mobile-redirect}` (server/auth/OidcAuthStrategy.js), so an absent value renders the literal /undefined/ path, which matches no registered redirect_uri and makes GET /auth/openid answer 400 'No callback parameter'. An empty string yields the clean /auth/openid/callback the Authelia client registers. MiscController keeps '' for this key specifically (it nulls every other empty auth value).",
+  "authOpenIDSubfolderForRedirectURLs": "",
+  "authOpenIDIssuerURL": "https://auth.athanor.local",
+  "authOpenIDAuthorizationURL": "https://auth.athanor.local/api/oidc/authorization",
+  "authOpenIDTokenURL": "https://auth.athanor.local/api/oidc/token",
+  "authOpenIDUserInfoURL": "https://auth.athanor.local/api/oidc/userinfo",
+  "authOpenIDJwksURL": "https://auth.athanor.local/jwks.json",
+  "authOpenIDClientID": "audiobookshelf",
+  "authOpenIDTokenSigningAlgorithm": "RS256",
+  "authOpenIDButtonText": "Login with Authelia",
+  "authOpenIDAutoLaunch": false,
+  "authOpenIDAutoRegister": false,
+  "authOpenIDMatchExistingBy": "username",
+  "authOpenIDMobileRedirectURIs": [
+    "audiobookshelf://oauth"
+  ],
+  "authOpenIDGroupClaim": "",
+  "authActiveAuthMethods": [
+    "local",
+    "openid"
+  ]
+}

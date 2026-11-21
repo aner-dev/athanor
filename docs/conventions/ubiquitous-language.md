@@ -287,6 +287,27 @@ Each entry uses: **Term / Status / Definition / Avoid / Relations / Flagged ambi
 - **Relations:** consumed by RomM/Navidrome/Jellyfin readers and the vault; never a writer of `media-library`.
 - **Flagged ambiguity:** distinct from `dat`, which identifies bytes, not context.
 
+### jellyfin — confirmed (2026-11-18)
+
+- **Definition:** the L4 **reader** of `media-stack` — the video library server (`jellyfin/jellyfin`, namespace `media`, `jellyfin.athanor.local` on the `internal-gateway` listeners `http:80` **and** `websecure:443`). It renders `media/movies` + `media/tv` + `media/youtube` through `subPath` mounts with `readOnly: true`, so it never writes NFO, artwork or subtitles: the isolation is the mount, not a setting.
+- **Avoid:** "media server" unqualified (the family has several); Plex/Emby as synonyms (different products); "Jellyfin library" when the on-disk subtree is meant (that is `media-library`).
+- **Relations:** consumer of `media-library` in the mount contract (`docs/guides/arr-stack-topology.md`); the reader of `cine-harness`; its watch state feeds the vault stub (P4), and its subtitles come from Bazarr, never from Jellyfin itself.
+- **Flagged ambiguity:** the `http:80` listener exists for the Roku client (which cannot validate the private CA) and is not a fallback — reading it as "http is optional" breaks the one client the L4 slice exists for.
+
+### cine-harness — confirmed (2026-11-18)
+
+- **Definition:** the movie lane end to end — P0/P1 identity and bibliography owned by Radarr under naming SSOT (`media/movies`), Jellyfin as L4 reader, Bazarr as the subtitle sidecar, and the watch state exported as a vault stub note (P4 owned, written by hand). "Harness" is literal: the library is a fixture the vault reads from, the vault is never read back.
+- **Avoid:** "media harness", "film stack", "netflix clone"; using it for the whole `media-stack` (the harness is the cine lane of it).
+- **Relations:** child of `media-stack`; specs in `odd/tasks/cine-harness-phase1.md`, decisions in `docs/research/cine-harness-decision.md`; registers `youtube-library`; enforces the compuerta ("un score sin su instrumento no es dato", "sin cita de dominio no entra").
+- **Flagged ambiguity:** "Fase 1" always means the manifests slice (Radarr + Jellyfin + Bazarr), never the P2/P3 fetch plane, which is Fase 2.
+
+### youtube-library — confirmed (2026-11-18)
+
+- **Definition:** `/data/media/youtube`, ACTIVA since 2026-11-18 as its own `media-library` kind: `youtube/tv_shows/{show}/Season {yyyy}/sYYYY.eMMDDHH - {title}` — the ytdl-sub "TV Show by Date" preset, rendered by `jellyfin` as a **separate** library. Never merged into `movies/`.
+- **Avoid:** `youtube/` inside `movies/` (contaminates P0 cine and breaks Radarr's naming SSOT); calling the preset "TV Shows" (it is TV Show by Date); inventing `youtube/{show}/…` depth 2.
+- **Relations:** child of `media-library`; consumed by `jellyfin` (content type TV Show by Date); has no writer yet, so the directory is seeded `568:568` by ops (T0), never by an init container.
+- **Flagged ambiguity:** none — but note that a Jellyfin library cannot share any part of another library's path, which is why the three roots must stay siblings.
+
 ## Rejected terms
 
 | Term | Reason | Date |

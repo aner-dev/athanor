@@ -23,7 +23,11 @@ metadata:
 spec:
   groups:
     - name: platform.substrate.rules
-      interval: 30s
+      # 30s -> 60s (odd/tasks/vmsingle-queue.md T2/S3): `up{}` freshness checks
+      # with `for: 5m`, so the tick sits inside the burn-in. Halves this
+      # family's query arrival rate at vmsingle at the cost of at most 30s of
+      # detection. See the note in victoriametrics-self-rule.yaml.
+      interval: 60s
       labels:
         alertgroup: observability
       rules:
@@ -111,7 +115,12 @@ spec:
     # kube-state-metrics series, so they only say something while
     # kube-state-metrics itself is up - KubeStateMetricsDown carries that.
     - name: platform.object-state.rules
-      interval: 30s
+      # 30s -> 60s (odd/tasks/vmsingle-queue.md T2/S3), same reason as the group
+      # above. `for: 5m` on all three rules, and the restart rule reads a 15m
+      # window, so a 60s tick cannot miss an event the 15m window would have
+      # caught. These are the highest-cardinality queries in the file
+      # (kube-state-metrics, every pod), which is why they are worth retiming.
+      interval: 60s
       labels:
         alertgroup: observability
       rules:

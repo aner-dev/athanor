@@ -1,0 +1,45 @@
+apiVersion: "cilium.io/v2"
+kind: CiliumNetworkPolicy
+metadata:
+  name: nominatim-cnp
+  namespace: geocode
+spec:
+  description: "Nominatim address search. Ingress from the Gateway only; egress world:443 for the Geofabrik extract only."
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: "nominatim"
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: "cilium-envoy"
+            k8s:io.kubernetes.pod.namespace: "kube-system"
+      toPorts:
+        - ports: [{ port: "8080", protocol: TCP }]
+    # Cilium#49297: the Gateway→backend hop arrives with the ingress/world
+    # identity, not only as the Envoy pod (measured on the tiles plane).
+    - fromEntities:
+        - ingress
+        - world
+        - host
+      toPorts:
+        - ports: [{ port: "8080", protocol: TCP }]
+    # Photon (namespace `suggest`) imports from this database, and without this
+    # rule the hop dies with `No route to host` — measured from another pod,
+    # which is how the pod-to-pod deny reads when only ingress rules exist. The
+    # database role behind it is `photon`: LOGIN with GRANT SELECT on the public
+    # schema and nothing else, so this lane can read placex, never write it.
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: "suggest"
+            app.kubernetes.io/name: "photon"
+      toPorts:
+        - ports: [{ port: "5432", protocol: TCP }]
+  egress:
+    # The import fetches the extract at container start; after that the pod is
+    # offline by construction (UPDATE_MODE=none, FREEZE=true).
+    - toEntities:
+        - world
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP

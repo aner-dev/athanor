@@ -6,8 +6,8 @@ metadata:
 spec:
   description: >-
     Zero-trust isolation for Radarr (movies library manager). Ingress: the
-    internal Gateway on the WebUI port and Prowlarr pushing the indexer sync.
-    Egress: qBittorrent (send a grab), Prowlarr (the indexers it syncs arrive as
+    internal Gateway on the WebUI port, Prowlarr pushing the indexer sync, and
+    Bazarr reading the wanted list to place subtitle sidecars. Egress: qBittorrent (send a grab), Prowlarr (the indexers it syncs arrive as
     Torznab proxies pointing at Prowlarr, so Radarr never talks to a tracker
     directly — that is why this policy does not enumerate the tracker FQDNs),
     and the Radarr metadata/update plane. Every toFQDNs lane below is INERT
@@ -46,6 +46,22 @@ spec:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: "media"
             app.kubernetes.io/name: "prowlarr"
+      toPorts:
+        - ports:
+            - port: "7878"
+              protocol: TCP
+    # 3. Bazarr -> Radarr: the subtitle sidecar lane (Cine Harness S3). Bazarr
+    #    reads `/api/v3/movie` + `/api/v3/wanted/*` to learn what needs a
+    #    subtitle and asks Radarr to rescan after writing the .srt. This is the
+    #    ingress half; the reciprocal egress half lives in
+    #    apps/media/bazarr/base/networking/cnp.yaml (egress lane 1). BOTH halves
+    #    are required — Cilium admits a connection only when both ends allow
+    #    it. Peer pinned to the app label rather than the whole family, because
+    #    only the subtitle sidecar may call (same rule as the Prowlarr lane).
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: "media"
+            app.kubernetes.io/name: "bazarr"
       toPorts:
         - ports:
             - port: "7878"

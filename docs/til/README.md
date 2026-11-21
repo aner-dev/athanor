@@ -12,6 +12,17 @@ One file per surprise. Small, dated, searchable. If it grows into a decision, it
 
 ## Index
 
+- 2026-11-20-longhorn-single-node-no-drain.md
+- 2026-11-20-crw-search-was-disabled.md
+- 2026-11-19-vmsingle-queue.md
+- 2026-11-19-zram-swap.md
+- 2026-11-19-ci-mise-cache.md
+- 2026-11-19-cilium-agent-quiet.md
+- 2026-11-19-longhorn-flow-chatter.md
+- 2026-11-19-host-pressure-postmortem.md
+- 2026-11-18-gh-secret-tool-inline-per-command.md
+- 2026-11-18-letterboxd-snapshot-roi-negativo.md
+- 2026-11-18-planetiler-country-extract.md
 - 2026-11-18-longhorn-retain-no-autogc.md
 - 2026-11-18-longhorn-firing-not-label.md
 - 2026-11-16-admission-webhook-escapes-offline-checks.md
@@ -151,12 +162,14 @@ One file per surprise. Small, dated, searchable. If it grows into a decision, it
 - 2026-11-14-host-dns-deadlock-recall.md
 - 2026-11-14-label-taxonomy-single-awk-hotspot.md
 - 2026-11-10-ccnp-storage-network-planes.md
+- 2026-11-12-droiddesk-edge.md
 - 2026-11-14-ci-cache-cpu-recurrence.md
 - 2026-11-14-rag-readiness-topic-vs-token.md
 - 2026-11-15-dns-proxy-engage.md
 - 2026-11-16-service-port-is-not-the-cnp-port.md
 - 2026-11-15-cilium-config-needs-agent-restart.md
 - 2026-11-14-render-once-parity.md
+- 2026-11-18-module-persistence-openrc-not-systemd.md
 - 2026-11-15-trash-export-is-not-the-api-shape.md
 - 2026-11-15-root-folders-are-not-discovered.md
 - 2026-11-15-env-applies-at-container-start.md
@@ -171,3 +184,4 @@ One file per surprise. Small, dated, searchable. If it grows into a decision, it
 - 2026-11-16-mise-cluster-target.md
 - 2026-11-16-plan-output-that-mimics-side-effects.md
 - 2026-11-17-komga-double-volume-entry.md
+- 2026-11-19-hubble-forwarded-is-not-delivery.md

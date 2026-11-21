@@ -243,6 +243,13 @@ run = "scripts/gt-check-scopes.sh"
 description = "Run a gt command with the Forgejo credential materialized from OpenBao"
 file = "mise/tasks/system/gt-agent"
 
+[tasks."phone:agent"]
+description = "Load the dedicated phone key into ssh-agent for agent-side phone exec (eval the output)"
+file = "mise/tasks/phone/agent"
+# raw = true connects the task stdout directly to the parent, skipping mise's
+# prefix/capture step. Without it `eval "$(mise run phone:agent)"` receives
+# prefixed output and the exports never apply.
+
 [tasks."gt:doctor"]
 description = "Show the gt credential plane and the Forgejo context plane (names only, no pop-up)"
 file = "mise/tasks/system/gt-doctor"
@@ -340,6 +347,26 @@ file = "mise/tasks/testing/contract"
 [tasks."testing:workload"]
 description = "Run the plan-side (application half) testing gate over odd/*/testing-plan.md (fail-closed; INCOMPLETE when the plan is absent)"
 file = "mise/tasks/testing/workload"
+
+# ------------------------------------------------------------------------------
+# Audiobookshelf native OIDC settings (runtime settings as code)
+# Data: apps/media/audiobookshelf/settings/oidc.settings.json. The script is the
+# idempotent apply half of docs/conventions/runtime-settings-as-code.md: it
+# compares before writing, PATCHes the fields with `openid` off and enables it
+# last (ABS caches the OIDC client), and `--dry-run` opens no socket. Cluster
+# intent: LIVE (PATCH /api/auth-settings over the deployed route) — --dry-run is
+# offline, --check is a read-only GET.
+# ------------------------------------------------------------------------------
+
+[tasks."audiobookshelf:oidc-settings"]
+description = "Apply Audiobookshelf's native OpenID server settings from repo data (idempotent; --dry-run offline, --check read-only)"
+file = "mise/tasks/audiobookshelf/oidc-settings"
+
+# Cluster intent: LIVE — guarded replacement of ABS audio with one-pass Opus 40k.
+# --dry-run is read-only; --apply needs explicit human authorization.
+[tasks."audiobookshelf:audio-optimize"]
+description = "Replace an ABS audiobook with verified Opus 40k audio (guarded backup, API delete/upload/scan, idempotent metadata reapply)"
+file = "mise/tasks/audiobookshelf/audio-optimize"
 
 # Cluster intent: LIVE — clones the suspended beets CronJob into a one-off Job
 # (`kubectl create job --from`, `kubectl create -f`) in namespace `media`.

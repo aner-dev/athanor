@@ -1,5 +1,5 @@
 #!/bin/bash
-# Behaviour tests for apps/qbittorrent/base/pf-update.py (airvpn-prep T2).
+# Behaviour tests for apps/media/qbittorrent/base/pf-update.py (airvpn-prep T2).
 #
 # The sidecar's only observable effect is a qBittorrent `setPreferences` POST,
 # so every case runs the REAL script against a mocked qBittorrent API on
@@ -21,7 +21,7 @@
 set -uo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-SCRIPT="$REPO_ROOT/apps/qbittorrent/base/pf-update.py"
+SCRIPT="$REPO_ROOT/apps/media/qbittorrent/base/pf-update.py"
 TMP_ROOT="$(mktemp -d)"
 
 TOTAL_FAILURES=0

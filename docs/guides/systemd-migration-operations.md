@@ -35,9 +35,12 @@ Under systemd, the user manager creates a delegated `user@<uid>.service` slice w
 - `containers/fetch-stack/smoke.sh` green with bounded RSS (< 2.5 GB per container).
 - No rootful podman usage for operator tooling (rootful socket reserved for k3d validation per ADR-099).
 
+- [ ] **PENDING — FOSS Maps public-transit spike/productization gate (post-switch, fresh session).** Owner: whoever runs the first post-Arch/systemd session; do not execute before the reinstall/repartition is complete. Context: typed A→B address routing, fastest/shortest car mode and the canonical viewer are already merged (`odd/tasks/maps-typed-ab.md`, ADR-132, PRs #755/#757/#758); the only unfinished work is T8/T9 of that ODD. Start by reading `odd/tasks/maps-typed-ab.md` §Tasks and §Log L5-L8, `docs/adr/132-decloud-geo-stack.md`, and `docs/guides/arch-reinstall-plan.md`. Put OSM PBF, GTFS zips and any built graph on the new larger data mount (planned `/srv/geo`), never on root. Run a time-boxed MOTIS-first spike outside the cluster with OSM Argentina + official BA colectivos/subte/trenes GTFS. Pass gates before productizing: build ≤30 min, peak RAM ≤4 GiB, steady RAM ≤2 GiB, graph ≤10 GiB, and a sane AMBA walk+bus/train itinerary. Official feeds are from 2019 and the portal says GTFS/API datasets are suspended; `extend-calendar` is acceptable only for a clearly labelled static/scheduled reference. Realtime token and GTFS-RT are a separate later gate. Google Maps via Tor is forbidden by the FOSS/no-Big-Tech constraint. No further action from the session that wrote this item.
+
 ## References
 
 - TIL: `docs/til/2026-11-06-podman-rootless-cgroup-delegation.md`
 - ADR-099: persistent rootful socket for k3d validation.
 - Quadlets: `containers/fetch-stack/`.
 - Task: `odd/tasks/fetch-observation.md` (T-REDEPLOY).
+- FOSS Maps continuation: `odd/tasks/maps-typed-ab.md` (T8/T9), `docs/adr/132-decloud-geo-stack.md`, `docs/guides/arch-reinstall-plan.md`.

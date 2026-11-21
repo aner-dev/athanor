@@ -7,12 +7,17 @@
 # unless it is set — do NOT add a `timeouts:` block here, or playback dies
 # mid-track (same note as navidrome's route).
 #
-# AUTH v1: NATIVE Audiobookshelf login (no Authelia ExternalAuth). ABS stays
-# on its own user DB in this slice; wiring OIDC/ext-auth is a future lane.
-# Consequently there is a single catch-all rule and no header-strip blocks:
-# no `Remote-*` header is trusted by the backend, so there is nothing a LAN
-# client could spoof into. If ext-auth is ever wired, this file grows the
-# navidrome edge-split shape (gated `/` + open API rules + strips).
+# AUTH: NATIVE login PLUS native OIDC (Authelia as the provider). There is no
+# ExternalAuth filter on this route and there must never be one (S1 of
+# odd/tasks/abs-oidc.md): a forward-auth hop here would redirect every Bearer
+# request — the mobile app, the API and the progress poller — to a login page
+# and take them all down. OIDC keeps token auth intact and adds SSO in the
+# browser. Consequently there is a single catch-all rule and no header-strip
+# blocks: no `Remote-*` header is trusted by the backend, so there is nothing a
+# LAN client could spoof into, and the navidrome edge-split shape is explicitly
+# NOT the model here. Login methods, settings-as-code and the break-glass
+# posture: apps/media/audiobookshelf/base/README.md and
+# docs/guides/sso-break-glass.md section 5.
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
 metadata:
@@ -26,6 +31,30 @@ spec:
   hostnames:
     - "audiobookshelf.athanor.local"
   rules:
+    # ABS's CLIENT BUNDLE is built for the `/audiobookshelf` base path: index.html
+    # ships `<base href="/audiobookshelf/">`, every asset is requested as
+    # /audiobookshelf/_nuxt/..., and the SSO button is literally
+    # `"/audiobookshelf" + "/auth/openid?callback=" + location.href` (string in
+    # the client's own chunk, not a setting). The APP, meanwhile, runs with an
+    # empty base path (ROUTER_BASE_PATH=/, which its OIDC callback validation
+    # requires — see the HelmRelease comment), so it serves those paths at "/".
+    # This rule is the bridge: the prefix the bundle expects is stripped at the
+    # edge, and the visible URL stays clean (`/login/`), which is also what makes
+    # `location.href` a callback the server accepts.
+    # Order matters: the prefix rule must come before the catch-all.
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /audiobookshelf
+      filters:
+        - type: URLRewrite
+          urlRewrite:
+            path:
+              type: ReplacePrefixMatch
+              replacePrefixMatch: /
+      backendRefs:
+        - name: audiobookshelf
+          port: 3333
     - matches:
         - path:
             type: PathPrefix

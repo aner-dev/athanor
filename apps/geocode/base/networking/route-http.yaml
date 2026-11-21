@@ -1,0 +1,39 @@
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: geocode
+  namespace: geocode
+spec:
+  parentRefs:
+    - name: internal-gateway
+      namespace: kube-system
+      sectionName: websecure
+  hostnames:
+    - "geocode.athanor.local"
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      # The map viewer calls this from tiles.athanor.local — a different origin —
+      # so the response needs CORS. Nominatim 5.3.3 already emits
+      # `Access-Control-Allow-Origin: *` by default, so the gateway must SET the
+      # exact viewer origin, not ADD a second value: two ACAO headers make the
+      # browser reject the fetch as `NetworkError`. Photon's route avoids the
+      # same trap by leaving CORS entirely to `-cors-origin`.
+      filters:
+        - type: ResponseHeaderModifier
+          responseHeaderModifier:
+            set:
+              - name: Access-Control-Allow-Origin
+                value: "https://tiles.athanor.local"
+            add:
+              - name: Access-Control-Allow-Methods
+                value: "GET, HEAD, OPTIONS"
+              - name: Access-Control-Allow-Headers
+                value: "accept, content-type"
+              - name: Vary
+                value: "Origin"
+      backendRefs:
+        - name: nominatim
+          port: 8080

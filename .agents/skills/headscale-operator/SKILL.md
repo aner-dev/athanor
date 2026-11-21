@@ -105,6 +105,9 @@ recipient named — no speculative minting.
 
 - `apps/headscale/README.md` — the WHAT home (enrollment standard,
   posture, backup, OIDC-deferred). Wins on doctrine.
+- `tailscale-enroll` skill — CLIENT side: phone/Android re-enroll flow,
+  key ceremony, and the off-LAN verification that depends on the control
+  plane fixed in `odd/tasks/vpn-fyi-road.md` L2-L7.
 - `odd/tasks/headscale-setup.md` — T1 grants + T2/T3 human-lane evidence.
 - Upstream `juanfont/headscale` tree `v0.29.4`:
   `cmd/headscale/cli/{nodes,preauthkeys,users,policy,auth}.go`,

@@ -1,0 +1,455 @@
+#!/usr/bin/env bash
+#MISE description="Apply Audiobookshelf's native OpenID server settings from repo data (idempotent; --dry-run offline, --check read-only)"
+#USAGE flag "--dry-run" help="Print the plan and the two exact payloads (client secret redacted) and exit. Opens no socket and needs no credential."
+#USAGE flag "--check" help="Read /api/auth-settings and compare it field by field (read-only). Exit 0 in sync, 3 on drift."
+#USAGE flag "--url <url>" help="Audiobookshelf base URL (default: ABS_URL, else https://audiobookshelf.athanor.local)"
+#
+# WHAT THIS IS
+# The apply half of ODD `odd/tasks/abs-oidc.md` S3/T3: Audiobookshelf's *native*
+# OpenID settings, declared as data in this repo and applied by an idempotent
+# script instead of click-ops (docs/conventions/runtime-settings-as-code.md).
+#   input 1: apps/media/audiobookshelf/settings/oidc.settings.json  (OUR spec)
+#   input 2: ABS_TOKEN + ABS_OIDC_CLIENT_SECRET                     (host plane)
+#   output : Audiobookshelf's own API, and nothing else.
+#
+# THE WRITE PATH (evidence: odd/tasks/abs-oidc.md L4, ABS 2.38.0)
+#   PATCH /api/auth-settings with an admin Bearer token. PATCH /api/settings can
+#   NOT carry auth keys on 2.38.0 (`PATCHABLE_SETTINGS_KEYS`), and the auth PATCH
+#   merges the subset of keys it is given, field by field.
+#
+# THE ORDER (this is the part that a diff cannot express, so it is code)
+#   Audiobookshelf caches the OIDC client/strategy while `openid` is active, so
+#   editing the endpoints with `openid` already on does not take effect. So:
+#     1. PATCH the non-secret fields AND the client secret, with
+#        `authActiveAuthMethods` forced to ["local"];
+#     2. PATCH `authActiveAuthMethods` to the spec's ["local","openid"].
+#   "local" is never dropped: it is the break-glass login (S4), and ABS's
+#   `construct()` forces it back if the list would be empty anyway.
+#   No phase-1 PATCH happens when nothing drifts — comparing first is what makes
+#   a second run write nothing at all.
+#
+# THE SECRET
+#   `GET /api/auth-settings` RETURNS `authOpenIDClientSecret` in clear. That body
+#   is material: it is captured in a shell variable, projected down to the
+#   non-secret keys, and never printed, never written to a file, never put in an
+#   error message. The secret comparison is a boolean; the only thing ever
+#   printed about it is `match`/`drift`.
+#   The desired secret comes from ABS_OIDC_CLIENT_SECRET (host plane: OpenBao
+#   k8s/authelia/authelia, key oidc_client_audiobookshelf_secret — see
+#   contracts/contract.yaml). It is never in the spec file and never in argv:
+#   the PATCH body reaches curl on stdin (`--data-binary @-`) and the Bearer
+#   token reaches curl through a config file descriptor (`--config`), so neither
+#   credential is visible in `ps`.
+#
+# WHAT IT NEVER DOES
+#   - never prints the client secret, not even redacted into a log: --dry-run
+#     renders it as a fixed redaction marker, and a real run prints match/drift
+#   - never writes the GET body anywhere (no temp copy of the settings object)
+#   - never deletes or resets anything: it only PATCHes the keys the spec names
+#   - never touches port/session settings, libraries or media
+#
+# USAGE
+#   mise run audiobookshelf:oidc-settings --dry-run   # offline preview, no creds
+#   ABS_TOKEN=... ABS_OIDC_CLIENT_SECRET=... mise run audiobookshelf:oidc-settings --check
+#   ABS_TOKEN=... ABS_OIDC_CLIENT_SECRET=... mise run audiobookshelf:oidc-settings
+#   ... --url http://127.0.0.1:13378      # e.g. a port-forward, instead of ABS_URL
+#
+# Both credentials come from the host plane only, exported into this one process:
+#   ABS_TOKEN             Audiobookshelf admin API token (Settings > Users >
+#                         your admin user > API token). Never echoed here.
+#   ABS_OIDC_CLIENT_SECRET the OIDC client secret Authelia holds for this client.
+#
+# Exit codes: 0 in sync / applied, 1 credential or transport/API failure,
+# 2 usage error, 3 drift (--check only).
+#
+# Normative sources: odd/tasks/abs-oidc.md (S3, S4, L4),
+# docs/conventions/runtime-settings-as-code.md, docs/conventions/external-secrets-contract.md.
+
+set -euo pipefail
+
+readonly spec_rel="apps/media/audiobookshelf/settings/oidc.settings.json"
+readonly api_auth_settings="/api/auth-settings"
+readonly secret_env="ABS_OIDC_CLIENT_SECRET"
+readonly secret_field="authOpenIDClientSecret"
+readonly redaction="<redacted: ABS_OIDC_CLIENT_SECRET>"
+readonly default_url="https://audiobookshelf.athanor.local"
+
+# The settings this script owns, in the order it reports them. `client_secret` is
+# deliberately absent (it comes from the environment and is never a comparable
+# string here), and so is every key this spec does not name: an unmanaged knob is
+# reported as untouched, never rewritten.
+readonly fields=(
+  authOpenIDIssuerURL
+  authOpenIDAuthorizationURL
+  authOpenIDTokenURL
+  authOpenIDUserInfoURL
+  authOpenIDJwksURL
+  authOpenIDClientID
+  authOpenIDTokenSigningAlgorithm
+  authOpenIDButtonText
+  authOpenIDAutoLaunch
+  authOpenIDAutoRegister
+  authOpenIDMatchExistingBy
+  authOpenIDMobileRedirectURIs
+  authOpenIDGroupClaim
+  # Load-bearing and easy to drop: ABS interpolates this into the redirect_uri
+  # it sends to the IdP, so an absent value renders /undefined/auth/openid/...
+  # (a 400 from GET /auth/openid and a URI that matches no registered client).
+  # It is compared like any other field so a drift back to absent is caught by
+  # --check instead of surfacing as a failed login.
+  authOpenIDSubfolderForRedirectURLs
+  authActiveAuthMethods
+)
+
+mode="apply"
+abs_url="${ABS_URL:-${default_url}}"
+tmp=""
+
+die() {
+  echo "audiobookshelf:oidc-settings: $*" >&2
+  exit 1
+}
+
+usage() {
+  cat <<'EOF'
+Usage: mise run audiobookshelf:oidc-settings [--dry-run | --check] [--url <url>]
+
+  Applies apps/media/audiobookshelf/settings/oidc.settings.json to
+  Audiobookshelf's native OIDC server settings via PATCH /api/auth-settings,
+  in the only safe order: fields (+ the client secret) with
+  authActiveAuthMethods ["local"], then ["local","openid"].
+
+  (default)         apply, then verify with a second read. Nothing is written
+                    when the stored settings already match.
+  --dry-run         print the plan and the two exact payloads with the client
+                    secret rendered as a redaction, then exit 0. Opens no socket
+                    and needs no credential.
+  --check           read /api/auth-settings and compare field by field
+                    (read-only). Prints `match`/`drift` per field. Exit 0 when in
+                    sync, 3 when it drifts.
+  --url <url>       base URL; default $ABS_URL, else https://audiobookshelf.athanor.local
+  -h, --help        this text.
+
+Requires ABS_TOKEN and ABS_OIDC_CLIENT_SECRET in the environment for --check and
+for a real run (both from the host plane; neither is ever echoed). A second run
+reports `0 field(s) updated / N field(s) unchanged` and sends no PATCH.
+EOF
+}
+
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --dry-run)
+      [ "${mode}" = apply ] || {
+        echo "audiobookshelf:oidc-settings: --dry-run and --check are mutually exclusive" >&2
+        exit 2
+      }
+      mode="dry"
+      shift
+      ;;
+    --check)
+      [ "${mode}" = apply ] || {
+        echo "audiobookshelf:oidc-settings: --dry-run and --check are mutually exclusive" >&2
+        exit 2
+      }
+      mode="check"
+      shift
+      ;;
+    --url)
+      [ $# -ge 2 ] && [ -n "$2" ] || {
+        echo "audiobookshelf:oidc-settings: --url needs a URL" >&2
+        usage >&2
+        exit 2
+      }
+      abs_url="${2%/}"
+      shift 2
+      ;;
+    -h | --help)
+      usage
+      exit 0
+      ;;
+    *)
+      echo "audiobookshelf:oidc-settings: unknown argument '$1'" >&2
+      usage >&2
+      exit 2
+      ;;
+  esac
+done
+
+case "${abs_url}" in
+  http://* | https://*) ;;
+  *) die "--url must start with http:// or https:// (got '${abs_url}')" ;;
+esac
+
+command -v jq >/dev/null 2>&1 || die "'jq' not found on PATH"
+
+repo_root="$(git -C "$(dirname "$0")" rev-parse --show-toplevel 2>/dev/null || true)"
+if [ -z "${repo_root}" ]; then
+  repo_root="$(cd "$(dirname "$0")/../../.." && pwd)"
+fi
+spec_path="${repo_root}/${spec_rel}"
+[ -f "${spec_path}" ] || die "spec not found: ${spec_rel}"
+jq -e 'type == "object"' "${spec_path}" >/dev/null 2>&1 || die "${spec_rel} does not parse as a JSON object"
+
+##### spec: validated offline, in every mode ####################################
+
+# A secret in the data file would be the one thing this pattern exists to avoid.
+secretish="$(jq -r '[keys[] | select(test("(?i)secret"))] | join(", ")' "${spec_path}")"
+[ -z "${secretish}" ] ||
+  die "${spec_rel} must never carry a secret field (found: ${secretish}); the client secret comes from ${secret_env}"
+
+missing="$(jq -rn --slurpfile spec "${spec_path}" --args \
+  '$ARGS.positional - ($spec[0] | keys) | join(", ")' --args "${fields[@]}")"
+[ -z "${missing}" ] || die "${spec_rel} is missing: ${missing}"
+
+jq -e '(.authOpenIDAutoLaunch == false) and (.authOpenIDAutoRegister == false)' "${spec_path}" >/dev/null ||
+  die "${spec_rel}: auto-launch and auto-register must stay false (S3: explicit access, never an automatic account)"
+
+jq -e '.authActiveAuthMethods | (type == "array") and (index("local") != null) and (index("openid") != null)' \
+  "${spec_path}" >/dev/null ||
+  die "${spec_rel}: authActiveAuthMethods must be an array containing both \"local\" (break-glass, S4) and \"openid\""
+
+issuer="$(jq -r '.authOpenIDIssuerURL // ""' "${spec_path}")"
+[ -n "${issuer}" ] || die "${spec_rel}: authOpenIDIssuerURL is empty"
+for key in authOpenIDAuthorizationURL authOpenIDTokenURL authOpenIDUserInfoURL authOpenIDJwksURL; do
+  url="$(jq -r --arg k "${key}" '.[$k] // ""' "${spec_path}")"
+  case "${url}" in
+    "${issuer%/}"/*) ;;
+    *) die "${spec_rel}: ${key} ('${url}') is not under the issuer '${issuer}' — a copy-paste host would break every login" ;;
+  esac
+done
+
+# Normalisation per field, used for BOTH sides of the comparison so that a bool,
+# a string and an array are each compared in exactly one canonical form.
+norm_filter() {
+  case "$1" in
+    authOpenIDMobileRedirectURIs | authActiveAuthMethods) printf '(.%s // []) | sort' "$1" ;;
+    authOpenIDAutoLaunch | authOpenIDAutoRegister) printf '(.%s // false) | tostring' "$1" ;;
+    # Empty-vs-absent is a REAL difference for this key and only for this key:
+    # ABS normalises every other empty auth value to null, but keeps "" here
+    # (MiscController) because it interpolates the value into the redirect_uri.
+    # An absent key therefore renders /undefined/auth/openid/... and the browser
+    # login answers 400, so it must read as drift, never as "matches the empty
+    # string the spec declares". Measured live 2026-11-19: the stored value was
+    # absent, the spec said "", and the old filter called it a match.
+    authOpenIDSubfolderForRedirectURLs) printf '(.%s // "<absent>") | tostring' "$1" ;;
+    *) printf '(.%s // "") | tostring' "$1" ;;
+  esac
+}
+
+# Phase 1: every auth key the spec names except the two with their own phase,
+# plus the client secret from the environment, plus authActiveAuthMethods
+# pinned to ["local"]. `_why_json` and any non-auth key never reach the wire.
+# The secret is read by jq from env, NOT via --arg: argv is visible in ps.
+payload_phase1() { # payload_phase1 <redact: 0|1>
+  jq -n -S \
+    --slurpfile raw "${spec_path}" \
+    --arg secret_field "${secret_field}" \
+    --arg redaction "${redaction}" \
+    --arg json_redact "${1:-0}" '
+    ($raw[0]
+     | with_entries(select(.key
+         | (startswith("auth"))) )
+     | del(.authActiveAuthMethods, .authOpenIDClientSecret)) as $declared
+    | $declared + {
+        authActiveAuthMethods: ["local"],
+        ($secret_field): (if ($json_redact | tonumber) == 1
+                          then $redaction
+                          else (env.ABS_OIDC_CLIENT_SECRET // "") end)
+      }'
+}
+
+# Phase 2: only the auth methods, with the spec's own list.
+payload_phase2() {
+  jq -n -S --slurpfile raw "${spec_path}" '{authActiveAuthMethods: $raw[0].authActiveAuthMethods}'
+}
+
+total_count=$((${#fields[@]} + 1)) # the spec fields + the client secret
+
+##### dry run: the plan and the payloads, then stop (no socket, no credential) ##
+
+if [ "${mode}" = dry ]; then
+  echo "== audiobookshelf:oidc-settings — DRY RUN (no socket is opened) =="
+  echo "spec:       ${spec_rel}"
+  echo "target:     ${abs_url} (PATCH ${api_auth_settings}, admin Bearer)"
+  echo "comparing:  ${#fields[@]} spec field(s) + ${secret_field} (boolean only; never printed)"
+  echo "credentials: not read and not needed in this mode (ABS_TOKEN, ${secret_env})"
+  echo
+  echo "planned writes against ${abs_url} (nothing below is sent in a dry run):"
+  echo "  1. GET   ${api_auth_settings}   — read the ${total_count} comparable value(s), compare, write nothing that matches"
+  echo "  2. PATCH ${api_auth_settings}   — only when something drifts: the spec fields WITHOUT"
+  echo "                                    authActiveAuthMethods, the client secret from ${secret_env},"
+  echo "                                    and authActiveAuthMethods fixed to [\"local\"]"
+  echo "  3. PATCH ${api_auth_settings}   — authActiveAuthMethods [\"local\",\"openid\"] (enabling openid"
+  echo "                                    last: ABS caches the OIDC client while it is active)"
+  echo "  4. GET   ${api_auth_settings}   — verify by re-reading, then report updated/unchanged"
+  echo
+  echo "== payload 1/2: every declared field + the client secret, openid still off =="
+  payload_phase1 1
+  echo
+  echo "== payload 2/2: sent last, enables openid (local stays for break-glass) =="
+  payload_phase2
+  echo
+  echo "dry run: no credential was read, no socket was opened, nothing was sent anywhere."
+  exit 0
+fi
+
+##### credentials: host plane only, refused by name #############################
+
+command -v curl >/dev/null 2>&1 || die "'curl' not found on PATH"
+
+[ -n "${ABS_TOKEN:-}" ] ||
+  die "ABS_TOKEN is not set — refusing: it is the Audiobookshelf admin API token, read from the host plane (environment only, never from this repo, never echoed)."
+
+[ -n "${ABS_OIDC_CLIENT_SECRET:-}" ] ||
+  die "${secret_env} is not set — refusing: it is the host-plane property oidc_client_audiobookshelf_secret, exported into this one process (never in the repo, never on disk, never echoed)."
+
+tmp="$(mktemp -d)"
+trap '[ -z "${tmp}" ] || rm -rf "${tmp}"' EXIT
+
+# The Bearer token reaches curl through a config file descriptor: it is not in
+# the curl argv (`ps` cannot see it) and it is never written to disk. `--config -`
+# would consume stdin, which the PATCH body needs (`--data-binary @-`), so the
+# config comes from a process substitution instead — both credentials stay off
+# the command line.
+auth_cfg() { printf 'header = "Authorization: Bearer %s"\n' "${ABS_TOKEN}"; }
+
+http_code=""
+settings_body=""
+
+abs_get() { # abs_get <path> — body -> $settings_body (memory only), status -> $http_code
+  local path="$1" hdr="${tmp}/headers.get"
+  : >"${hdr}"
+  settings_body="$(curl -sS -X GET --connect-timeout 10 --max-time 60 \
+    --config <(auth_cfg) -D "${hdr}" "${abs_url}${path}")" ||
+    die "transport error talking to ${abs_url}${path}"
+  http_code="$(awk 'NR == 1 { print $2 }' "${hdr}")"
+  case "${http_code}" in
+    2??) ;;
+    "") die "no HTTP status from GET ${abs_url}${path} (transport error)" ;;
+    *) die "HTTP ${http_code} from GET ${abs_url}${path}" ;;
+  esac
+}
+
+abs_patch() { # abs_patch <body on stdin>; the response body is DISCARDED (-o /dev/null)
+  http_code="$(curl -sS -X PATCH --connect-timeout 10 --max-time 60 \
+    --config <(auth_cfg) -H 'Content-Type: application/json' \
+    --data-binary @- -o /dev/null -w '%{http_code}' "${abs_url}${api_auth_settings}")" ||
+    die "transport error talking to ${abs_url}${api_auth_settings}"
+  case "${http_code}" in
+    2??) ;;
+    *) die "HTTP ${http_code} from PATCH ${api_auth_settings} (the response body may echo the client secret, so it is never shown)" ;;
+  esac
+}
+
+##### compare: the raw body never leaves this function's pipeline ###############
+
+drift_count=0
+match_count=0
+
+compare_settings() { # compare_settings <raw GET body>; writes ${tmp}/verdicts
+  local body="$1" field want have stored_secret
+  drift_count=0
+  match_count=0
+  : >"${tmp}/verdicts"
+
+  # Project ONLY the keys this script owns. The client secret is stripped here,
+  # in the same pipeline, so no copy of it ever lands on disk.
+  printf '%s' "${body}" |
+    jq 'with_entries(select(.key as $k | $ARGS.positional | index($k)))' --args "${fields[@]}" \
+      >"${tmp}/stored.json" ||
+    die "GET ${api_auth_settings} did not return the settings object this script expects"
+
+  for field in "${fields[@]}"; do
+    want="$(jq -c "$(norm_filter "${field}")" "${spec_path}")"
+    have="$(jq -c "$(norm_filter "${field}")" "${tmp}/stored.json")"
+    if [ "${want}" = "${have}" ]; then
+      printf '%s\tmatch\n' "${field}" >>"${tmp}/verdicts"
+      match_count=$((match_count + 1))
+    else
+      printf '%s\tdrift\n' "${field}" >>"${tmp}/verdicts"
+      drift_count=$((drift_count + 1))
+    fi
+  done
+
+  # The secret: a boolean, nothing else. No value is echoed, stored or passed as
+  # an argument anywhere.
+  stored_secret="$(printf '%s' "${body}" | jq -r --arg f "${secret_field}" '.[$f] // ""')"
+  if [ "${ABS_OIDC_CLIENT_SECRET}" = "${stored_secret}" ]; then
+    printf '%s\tmatch\n' "${secret_field}" >>"${tmp}/verdicts"
+    match_count=$((match_count + 1))
+  else
+    printf '%s\tdrift\n' "${secret_field}" >>"${tmp}/verdicts"
+    drift_count=$((drift_count + 1))
+  fi
+}
+
+##### --check: read-only verdict ###############################################
+
+if [ "${mode}" = check ]; then
+  echo "audiobookshelf:oidc-settings — check ${abs_url} (read-only GET ${api_auth_settings})"
+  abs_get "${api_auth_settings}"
+  compare_settings "${settings_body}"
+  while IFS=$'\t' read -r field verdict; do
+    echo "  ${field}: ${verdict}"
+  done <"${tmp}/verdicts"
+  if [ "${drift_count}" -eq 0 ]; then
+    echo "in sync: ${match_count} of ${total_count} comparable value(s) match ${spec_rel}"
+    exit 0
+  fi
+  echo "drift: ${drift_count} of ${total_count} comparable value(s) differ from ${spec_rel} — run without --check to apply"
+  exit 3
+fi
+
+##### apply ####################################################################
+
+echo "audiobookshelf:oidc-settings — applying ${spec_rel} to ${abs_url}"
+abs_get "${api_auth_settings}"
+compare_settings "${settings_body}"
+
+updated="${drift_count}"
+unchanged="${match_count}"
+
+if [ "${drift_count}" -eq 0 ]; then
+  echo "  all ${total_count} comparable value(s) already match (no PATCH sent)"
+  echo "audiobookshelf:oidc-settings: done. 0 field(s) updated / ${total_count} field(s) unchanged"
+  exit 0
+fi
+
+need_phase1=0
+need_phase2=0
+while IFS=$'\t' read -r field verdict; do
+  [ "${verdict}" = drift ] || continue
+  echo "  ${field}: drift"
+  if [ "${field}" = "authActiveAuthMethods" ]; then
+    need_phase2=1
+  else
+    need_phase1=1
+  fi
+done <"${tmp}/verdicts"
+
+if [ "${need_phase1}" -eq 1 ]; then
+  payload_phase1 0 | abs_patch
+  echo "  PATCH ${api_auth_settings} -> ${http_code} (phase 1: $(( ${#fields[@]} - 1 )) spec field(s) + the client secret, authActiveAuthMethods [\"local\"])"
+  # Phase 1 forced the methods back to local, so openid has to be re-enabled
+  # even when only a non-method field drifted.
+  need_phase2=1
+fi
+
+if [ "${need_phase2}" -eq 1 ]; then
+  payload_phase2 | abs_patch
+  echo "  PATCH ${api_auth_settings} -> ${http_code} (phase 2: authActiveAuthMethods [\"local\",\"openid\"])"
+fi
+
+# Verify by effect: re-read through the public interface, never the app's DB.
+abs_get "${api_auth_settings}"
+compare_settings "${settings_body}"
+if [ "${drift_count}" -ne 0 ]; then
+  echo "audiobookshelf:oidc-settings: still drifting after the PATCH(es):" >&2
+  while IFS=$'\t' read -r field verdict; do
+    [ "${verdict}" = drift ] && echo "  ${field}" >&2
+  done <"${tmp}/verdicts"
+  exit 1
+fi
+
+echo "audiobookshelf:oidc-settings: done. ${updated} field(s) updated / ${unchanged} field(s) unchanged"
+echo "  verify by effect: a real SSO login (the settings read back correct; the OIDC flow is the proof)"

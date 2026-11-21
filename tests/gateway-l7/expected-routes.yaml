@@ -188,6 +188,13 @@ routes:
     hostname: komga.athanor.local
     backend: "komga:25600"
     file: apps/media/komga/base/networking/route-http.yaml
+  - name: bazarr
+    namespace: media
+    kind: HTTPRoute
+    parents: internal-gateway/websecure
+    hostname: bazarr.athanor.local
+    backend: "bazarr:6767"
+    file: apps/media/bazarr/base/networking/route-http.yaml
 duplicates_allowed:
   - hostname: blocky.athanor.local
     reason: known duplicate (hierarchy-ref anomaly 1, operator decision pending)

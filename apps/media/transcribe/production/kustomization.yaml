@@ -6,3 +6,4 @@ kind: Kustomization
 # composes the pieces.
 resources:
   - ../base
+  - ../base/storage

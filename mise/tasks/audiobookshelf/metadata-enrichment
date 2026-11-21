@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+#MISE description="Apply declarative spoken-library title metadata to Audiobookshelf by API (idempotent; --check and --dry-run are offline)"
+#USAGE flag "--check" help="Validate the schema, resolve the cover path and print the drift plan. Opens no socket and needs no credential."
+#USAGE flag "--dry-run" help="Print the exact PATCH/POST payloads and target URLs. Opens no socket and needs no credential."
+#USAGE flag "--apply" help="Resolve library/item through read-only GETs, write only drift, verify with a second GET (default mode)."
+#USAGE flag "--title <path>" help="Title spec file (default: config/spoken-library/titles/tao-te-king/title.json)"
+#USAGE flag "--schema <path>" help="JSON Schema file (default: config/spoken-library/schema/v1.schema.json)"
+#USAGE flag "--url <url>" help="Audiobookshelf base URL (default: ABS_URL, else https://audiobookshelf.athanor.local)"
+#USAGE flag "--remove-collections" help="Apply only: also remove the item from collections not declared in the spec. Never used by default."
+#
+# WHAT THIS IS
+# The API half of the declarative spoken-library flow (odd/tasks/abs-metadata-enrichment.md
+# T2/T3/T5): JSON data in config/spoken-library is the review surface; this task
+# passes its flags to scripts/abs-metadata-enrich.py, which compares before it
+# writes and never deletes items, libraries or collections.
+#
+# CREDENTIALS (host plane only, never argv, never printed)
+#   ABS_API_KEY  Audiobookshelf API Key (preferred); required for --apply only.
+#   ABS_TOKEN    Legacy API token, accepted as fallback; use ABS_API_KEY instead.
+#   ABS_URL    optional base URL override.
+#
+# Exit codes: 0 in sync / applied, 1 validation or API failure, 2 usage error.
+# Normative sources: docs/conventions/runtime-settings-as-code.md and
+# docs/conventions/metadata-enrichment.md.
+
+set -euo pipefail
+
+task_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+repo_root="$(cd "${task_dir}/../../.." && pwd)"
+
+exec python3 "${repo_root}/scripts/abs-metadata-enrich.py" "$@"

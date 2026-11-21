@@ -1,8 +1,15 @@
 # Fetch stack (operator workstation)
 
-Self-hosted agent web-fetching: CRW/fastCRW (L2 extraction) + SearXNG (L3 metasearch).
-Lane: operator workstation (podman rootless) — never cluster workloads, no Flux.
-Skill: `fetch-strategy` (L0→L4, paid budget defaults to ZERO).
+Self-hosted agent web-fetching: CRW/fastCRW (L2 extraction **and** search) +
+SearXNG (L3 metasearch). Lane: operator workstation (podman rootless) — never
+cluster workloads, no Flux. Skill: `fetch-strategy` (L0→L4, paid budget defaults
+to ZERO).
+
+**CRW is wired to SearXNG.** With `CRW_SEARCH__SEARXNG_URL` pointing at SearXNG,
+CRW answers `/v1/search` with `scrapeOptions` — search plus extracted markdown in
+one call, the same shape a metasearch-plus-scrape pair would produce. That is what
+`fetch.sh search --content` uses. Without the variable, `capabilities.search`
+reports `supported: false` and the content path degrades to plain links.
 
 ## Ports (keep quadlet, openrc service, and smoke.sh in sync)
 
@@ -10,6 +17,12 @@ Skill: `fetch-strategy` (L0→L4, paid budget defaults to ZERO).
 |---|---|---|---|
 | searxng | 8080 | 8080 (host network on systemd) | all interfaces by design (tailnet) |
 | crw | 3001 | 3000 | `:3000` reserved by the forgejo kubectl port-forward |
+
+Both containers join the **bridge network `fetch-stack`**: CRW reaches SearXNG as
+`http://searxng:8080`. This is not optional — pasta (the rootless default) gives
+each container its own netns, and `host.containers.internal` cannot reach a
+service published only on the host loopback (measured: `Search backend
+unreachable`). The service file creates the network if absent.
 
 ## Secrets (names only — values live in the operator store, never in repo)
 
@@ -35,10 +48,20 @@ DNS is pinned on both (not host resolvers): boot-order race 2026-11-10
 (containers beat tailscaled by 1s → 10s DNS → CRW 500s). blocky skipped:
 boot-ordered too, and filtering can break page loads.
 
-- CRW:
-  `podman run -d --name crw --memory=2g -p 127.0.0.1:3001:3000 --dns=1.1.1.1 --dns=100.100.100.100 <image@digest from crw.container>`
+`./create.sh` does all of this idempotently (network, both containers, correct
+order). The explicit commands:
+
+- Network:
+  `podman network create --driver bridge --subnet 10.89.7.0/24 --gateway 10.89.7.1 fetch-stack`
+  (only if absent; `podman network exists fetch-stack` answers that)
 - SearXNG:
-  `podman run -d --name searxng --memory=2g -p 127.0.0.1:8080:8080 --dns=1.1.1.1 --dns=100.100.100.100 -v ~/.config/searxng/settings.yml:/etc/searxng/settings.yml:ro,Z <image@digest from searxng.container>`
+  `podman run -d --name searxng --memory=2g --network fetch-stack -p 127.0.0.1:8080:8080 --dns=1.1.1.1 --dns=100.100.100.100 -v ~/.config/searxng/settings.yml:/etc/searxng/settings.yml:ro,Z <image@digest from searxng.container>`
+- CRW:
+  `podman run -d --name crw --memory=2g --network fetch-stack -p 127.0.0.1:3001:3000 -e CRW_SEARCH__SEARXNG_URL=http://searxng:8080 --dns=1.1.1.1 --dns=100.100.100.100 <image@digest from crw.container>`
+
+CRW must start **after** SearXNG: it probes the search backend at boot and logs
+`search backend unreachable` if it is not up yet (it recovers on the next call,
+but the log line is a false alarm worth avoiding).
 
 Rootless without cgroup delegation ignores `--memory` (known TIL); harmless here (CRW ~14 MB idle).
 

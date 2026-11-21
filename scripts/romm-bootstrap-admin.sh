@@ -166,7 +166,14 @@ def role_has_admin(node):
     if not isinstance(role, dict):
         return False
     values = role.get("enum")
-    return isinstance(values, list) and "admin" in values
+    if isinstance(values, list):
+        return "admin" in values
+    # RomM 5.4.1 serves the body `role` inline without an enum, while the
+    # closed enum lives in components.schemas.Role.
+    role_comp = schemas.get("Role")
+    return (role.get("title") == "Role" and isinstance(role_comp, dict)
+            and isinstance(role_comp.get("enum"), list)
+            and "admin" in role_comp["enum"])
 
 sys.exit(0 if any(role_has_admin(node) for node in candidates) else 1)
 '
@@ -344,7 +351,20 @@ setup_db_empty() {
 }
 
 login_succeeds() {
-  post_json /api/login login || return 1
+  # RomM 5.4.1 credential endpoint is POST /api/token (form urlencoded).
+  # /api/login declares HTTPBasic and returns 401 for a JSON body.
+  [ -n "$CSRF_TOKEN" ] || return 1
+  local payload response code body
+  payload="$(make_payload login)" || return 1
+  [ -n "$payload" ] || return 1
+  response="$(printf '%s' "$payload" | curl --silent --show-error --max-time "$TIMEOUT" \
+    -H 'Content-Type: application/x-www-form-urlencoded' -H "X-CSRFToken: ${CSRF_TOKEN}" \
+    -X POST --data-binary @- -w $'\n%{http_code}' "${URL}/api/token")" || response=""
+  code="${response##*$'\n'}"
+  body="${response%$'\n'*}"
+  HTTP_CODE="000"
+  HTTP_BODY=""
+  if [[ "$code" =~ ^[0-9]{3}$ ]]; then HTTP_CODE=$code; HTTP_BODY=$body; fi
   http_ok || return 1
   printf '%s' "$HTTP_BODY" | python3 -c "$PY_TOKEN" >/dev/null 2>&1
 }

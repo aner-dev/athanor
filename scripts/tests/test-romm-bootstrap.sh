@@ -104,7 +104,8 @@ def openapi_doc(mode):
                     "username": {"type": "string"},
                     "email": {"type": "string", "format": "email"},
                     "password": {"type": "string"},
-                    "role": {"$ref": "#/components/schemas/Role"},
+                    "role": ({"type": "string", "title": "Role"}
+                             if mode == "live-shape" else {"$ref": "#/components/schemas/Role"}),
                 },
             },
             "Role": {"type": "string", "enum": role_enum},
@@ -192,9 +193,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 return
             self.reply(400, {"detail": "invalid body"})
             return
-        if path == "/api/login":
+        if path in ("/api/login", "/api/token"):
+            is_token = path == "/api/token"
             ok = isinstance(data, dict) and data.get("username") == expected["username"] and data.get("password") == expected["password"]
-            note("login_body_ok=" + ("yes" if ok else "no"))
+            note("token_body_ok=" + ("yes" if ok else "no") if is_token else "login_body_ok=" + ("yes" if ok else "no"))
             if mode == "already":
                 success = ok
             else:
@@ -312,9 +314,10 @@ check_case() {
 
 check_requests() {
   local name=$1 expected_users=$2 expected_logins=$3 expected_setup=$4
-  local users logins auth_logins csrf_ok body_ok setup_probe
+  local users logins tokens auth_logins csrf_ok body_ok setup_probe
   users="$(count_lines 'POST /api/users' "$LOG_FILE")"
   logins="$(count_lines 'POST /api/login' "$LOG_FILE")"
+  tokens="$(count_lines 'POST /api/token' "$LOG_FILE")"
   auth_logins="$(count_lines 'POST /api/auth/login' "$LOG_FILE")"
   csrf_ok="$(count_lines 'csrf_ok=yes' "$LOG_FILE")"
   setup_probe="$(count_lines 'GET /api/setup/library' "$LOG_FILE")"
@@ -326,16 +329,20 @@ check_requests() {
     fail_case "$name" "POST /api/users count $users, expected $expected_users"
     return
   fi
-  if [ "$logins" -ne "$expected_logins" ]; then
-    fail_case "$name" "/api/login count $logins, expected $expected_logins"
+  if [ "$tokens" -ne "$expected_logins" ]; then
+    fail_case "$name" "POST /api/token count $tokens, expected $expected_logins"
+    return
+  fi
+  if [ "$logins" -ne 0 ]; then
+    fail_case "$name" "obsolete /api/login probed $logins times"
     return
   fi
   if [ "$auth_logins" -ne 0 ]; then
     fail_case "$name" "nonexistent /api/auth/login probed $auth_logins times"
     return
   fi
-  if [ "$csrf_ok" -ne "$((users + logins))" ]; then
-    fail_case "$name" "CSRF token replayed on $csrf_ok of $((users + logins)) POSTs"
+  if [ "$csrf_ok" -ne "$((users + tokens))" ]; then
+    fail_case "$name" "CSRF token replayed on $csrf_ok of $((users + tokens)) POSTs"
     return
   fi
   if [ "$expected_users" -gt 0 ]; then
@@ -373,6 +380,7 @@ run_case admin-exists-wrong-credentials-skips-creation occupied 5 "$MSG_VERIFY" 
 run_case setup-probe-unavailable-fails-closed setup-probe-down 5 "$MSG_VERIFY" 0 1 1
 run_case dry-run-changes-nothing new 6 "$MSG_DRY" 0 0 0 --dry-run
 run_case auth-login-not-probed new 0 "$MSG_CREATED" 1 2 1
+run_case live-shape-inline-role new 0 "$MSG_CREATED" 1 2 1
 run_case create-failure-redacts-body create-fail 4 "$MSG_CREATE" 1 1 1
 run_case verification-failure verify-fail 5 "$MSG_VERIFY" 1 2 1
 run_case heartbeat-timeout heartbeat-down 3 "$MSG_TIMEOUT" 0 0 0

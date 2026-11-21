@@ -194,13 +194,16 @@ Probe read-only con credenciales falsas, desde `kubectl -n media exec`: RomM
    desde dentro del cluster.
 2. **CSRF obligatorio**: el heartbeat setea una sola cookie `romm_csrftoken`.
    Sin devolverla como header `X-CSRFToken`, los POST dan `403`. El script la
-   captura en memoria y la replaya en `/api/login` y `/api/users`; nunca la
+   captura en memoria y la replaya en `/api/token` y `/api/users`; nunca la
    imprime.
-3. **Rol**: el enum vivo de OpenAPI 5.4.1 es `["user","admin"]` en minúsculas.
-   `Admin` se rechaza.
-4. **Login**: el endpoint canónico es `/api/login` (`401` con credenciales
-   falsas y CSRF válido). `/api/auth/login` no existe (`404`) y quedó fuera
-   del flujo.
+3. **Rol**: el enum vivo de OpenAPI 5.4.1 es `["user","admin"]` en minúsculas,
+   declarado en `components.schemas.Role`; el body de `/api/users` lo referencia
+   como string inline sin enum. El validador acepta esa forma y rechaza
+   `Admin`.
+4. **Login**: el endpoint de verificación es `POST /api/token`, con body
+   form-urlencoded (`username`/`password`) y CSRF; devuelve `access_token`.
+   `/api/login` declara `HTTPBasic` y responde `401` a un body JSON, así que
+   quedó fuera del flujo. `/api/auth/login` no existe (`404`).
 5. **Idempotencia**: `GET /api/users` y `/api/users/me` dan `401` anónimos; no
    hay enumeración anónima. La señal de DB vacía es `GET /api/setup/library`
    (`2xx` sin admin, `403` cuando ya hay uno), combinada con el login con las

@@ -33,7 +33,7 @@ subtree is the DAT manager, never RomM.
 under this leg's metadata protocol RomM's DB is a renewable cache (P0+P1), so
 CNPG's backup/PITR machinery would be restoring something a re-scan rebuilds.
 
-**No sqlite option exists.** `backend/config/config_manager.py` accepts only
+**No sqlite option exists.** `upstream:backend/config/config_manager.py` accepts only
 `mariadb|mysql|postgresql` and `sys.exit(3)`s otherwise; `DB_HOST` is mandatory.
 `/config` therefore cannot host the database.
 
@@ -115,10 +115,10 @@ liveness/readiness and there is no `VMServiceScrape`, no
 
 ## Sizing / open items
 
-- Both containers are the **Pequeño** tier (200m/256Mi → 500m/512Mi). The RomM
-  container runs gunicorn (4 workers), nginx and valkey together: if the first
-  full scan OOMs, the knobs are `WEB_SERVER_CONCURRENCY` / `SCAN_WORKERS` before
-  the tier, and the number comes from metrics, not from this file.
+- RomM (gunicorn 4 workers + nginx + valkey) is **300m/512Mi → 1500m/2Gi**; its
+  in-pod MariaDB is **100m/256Mi → 500m/768Mi**. If the first full scan OOMs,
+  the knobs are `WEB_SERVER_CONCURRENCY` / `SCAN_WORKERS` before the tier, and
+  the number comes from metrics, not from this file.
 - `romm-data` at 5Gi carries artwork **and** saves; re-check with `df` after the
   first full scan.
 - **Identity-plane follow-up (out of this slice):** RomM speaks OIDC
@@ -128,3 +128,99 @@ liveness/readiness and there is no `VMServiceScrape`, no
 - **Save-sync (T11) is not built here.** When it lands, its client presents a
   RomM device token, so it needs its own `/api` rule *without* the filter (the
   navidrome `/rest` mould); the route file records this.
+
+## Headless admin bootstrap (T2)
+
+El wizard de primer arranque de RomM es sólo UI: con la DB vacía es él quien
+crea el primer admin (siempre Admin, independientemente de cualquier variable)
+y no ofrece camino a la automatización. S2 elige crear ese admin por API —
+`POST /api/users` — nunca inyectando una fila en la DB. El flag
+`DISABLE_SETUP_WIZARD: "true"` está escrito en el HelmRelease para ese fin.
+Con ese flag, `SYSTEM.SHOW_SETUP_WIZARD` es `false` **incluso con la DB vacía**,
+asi que no sirve para decidir si hay admin. El script hace login y, si falla,
+consulta `GET /api/setup/library`: RomM lo expone sin autenticación sólo mientras
+no existe ningún admin (`2xx` = DB vacía; `401/403` u otra respuesta = fallo
+cerrado, sin crear nada).
+
+Comando exacto (desde un pod descartable en `media` con el Secret `romm-admin`
+montado en `/var/run/romm-admin`):
+
+```sh
+scripts/romm-bootstrap-admin.sh \
+  --url http://romm.media.svc.cluster.local:8080 \
+  --user-file /var/run/romm-admin/admin_username \
+  --email "$(cat /var/run/romm-admin/admin_email)" \
+  --password-file /var/run/romm-admin/admin_password
+```
+
+Los flags son exactamente los del script: `--user-file` y `--password-file`
+toman rutas de archivo; `--email` toma el valor del email (lo lee la shell del
+Secret montado y el script nunca lo imprime). Los valores viven en OpenBao y los
+proyecta ESO; no se escriben en este repo, ni en logs (S5). El script comprueba
+el contrato OpenAPI antes de escribir y verifica por efecto (login).
+
+### Prerrequisitos
+
+- El Secret `romm-secrets` del registro `k8s/media/romm` debe existir antes del
+  arranque (contrato en `contracts/contract.yaml`, sección `k8s/media/romm`;
+  proyección en `security/external-secret.yaml`). Sólo proyecta `auth_secret_key`
+  y `db_password`; ninguna de esas claves es la credencial del primer admin.
+- `romm-admin` ya está proyectado por `security/external-secret-admin.yaml` desde
+  el mismo registro, con `admin_username`, `admin_email` y `admin_password`
+  (contrato en `contracts/contract.yaml`, responsabilidad `admin`). Los valores
+  los entrega el operador por ceremony; el agente nunca los lee ni imprime.
+- El bootstrap es una ceremonia operativa, no un workload reconciliado: ningún
+  manifest monta `romm-admin`. La shell que corre el script debe montar ese
+  Secret en un pod descartable dentro de `media`; desde el host no funciona
+  porque Authelia intercepta la API.
+
+### Idempotencia y rollback
+
+- El script hace login primero: si ya existe un admin, no crea otro. Si el login
+  falla y `/api/setup/library` responde `2xx`, crea el primero y verifica por
+  efecto (login); cualquier otra respuesta del probe es fallo cerrado.
+- Quitar `DISABLE_SETUP_WIZARD` (o dejarlo en `"false"`) devuelve el wizard en
+  una DB vacía, pero ya no es la señal que usa el script. En una DB que ya tiene
+  admin el wizard no reaparece: esto no es un mecanismo de reseteo.
+
+### Incógnitas live — RESUELTAS desde dentro del pod (2026-11-20)
+
+Probe read-only con credenciales falsas, desde `kubectl -n media exec`: RomM
+5.4.1 escucha en `8080` dentro del pod.
+
+1. **Heartbeat público interno**: `GET /api/heartbeat` → `200` dentro del pod,
+   con `SYSTEM.SHOW_SETUP_WIZARD=true` (todavía no hay admin). Desde el host,
+   Authelia intercepta todo con `302/303`, así que el bootstrap debe correr
+   desde dentro del cluster.
+2. **CSRF obligatorio**: el heartbeat setea una sola cookie `romm_csrftoken`.
+   Sin devolverla como header `X-CSRFToken`, los POST dan `403`. El script la
+   captura en memoria y la replaya en `/api/token` y `/api/users`; nunca la
+   imprime.
+3. **Rol**: el enum vivo de OpenAPI 5.4.1 es `["user","admin"]` en minúsculas,
+   declarado en `components.schemas.Role`; el body de `/api/users` lo referencia
+   como string inline sin enum. El validador acepta esa forma y rechaza
+   `Admin`.
+4. **Login**: el endpoint de verificación es `POST /api/token`, con body
+   form-urlencoded (`username`/`password`) y CSRF; devuelve `access_token`.
+   `/api/login` declara `HTTPBasic` y responde `401` a un body JSON, así que
+   quedó fuera del flujo. `/api/auth/login` no existe (`404`).
+5. **Idempotencia**: `GET /api/users` y `/api/users/me` dan `401` anónimos; no
+   hay enumeración anónima. La señal de DB vacía es `GET /api/setup/library`
+   (`2xx` sin admin, `403` cuando ya hay uno), combinada con el login con las
+   credenciales provistas.
+
+`POST /api/users` requiere `username`, `email`, `password`, `role`; la seguridad
+declared en el spec no marca el auth como opcional, pero el flujo con cookie
+CSRF del heartbeat es el probado. La creación real sigue sin ejecutarse: el flag
+`DISABLE_SETUP_WIZARD` está autorado en el HelmRelease pero **no aplicado** en el
+pod actual.
+
+### Límites (S6) y estado
+
+- Sin cambios en OIDC ni en el filtro `ExternalAuth`: la ruta sigue la misma
+  (`apps/media/romm/base/networking/route-http.yaml:49-73`), el follow-up de
+  OIDC sigue abierto y el login nativo de RomM permanece como break-glass.
+  Este slice no toca la ruta ni el filtro.
+- **Estado:** el flag está escrito en el manifiesto, pero NO aplicado en live.
+  Aplicarlo y ejecutar el bootstrap requiere decisión del operador; no hubo
+  escrituras en el clúster.

@@ -1,0 +1,86 @@
+{
+  "schema_version": 1,
+  "identity": {
+    "p0": "AMA Audiolibros:ex9TKfHTEdY",
+    "isbn": null,
+    "olid": null
+  },
+  "library": "audiobooks",
+  "paths": [
+    "/audiobooks/Hua Hu Ching/ex9TKfHTEdY.opus"
+  ],
+  "metadata": {
+    "title": "Hua Hu Ching",
+    "authors": [
+      "Lao Tse"
+    ],
+    "narrators": [
+      "AMA Audiolibros"
+    ],
+    "series": [],
+    "genres": [
+      "hua hu ching",
+      "hua hu ching lao tse",
+      "lao tse hua hu ching",
+      "pensamientos taoistas",
+      "enseñanzas lao",
+      "tao te ching",
+      "taoismo",
+      "tao te king",
+      "tao",
+      "tao te king español",
+      "tao te king libro",
+      "tao libro",
+      "tao audioli"
+    ],
+    "description": "Si te gusta nuestro canal puedes ser miembro INICIADO. Solo tienes que UNIRTE en YouTube y podrás disfrutar de beneficios exclusivos como el acceso anticipado a nuestros audiolibros solo para el suscriptor INICIADO. Únete pulsando el botón UNIRME o UNIRSE que encontrarás en el encabezado de nuestro canal y sigue las instrucciones. Al ser miembro INICIADO también conseguirás la insignia del OJO DE HORUS que aparecerá junto a tu nombre en los comentarios y chats. Merchandising: El Hua Hu Ching son una serie de enseñanzas o meditaciones Taoístas del maestro Lao Tse transmitidas de manera oral a lo largo de los siglos y recogidas por el maestro Hua Ching Ni para su redacción y traducción. Estas ",
+    "isbn": null,
+    "language": "es",
+    "_review_required": {
+      "description": true,
+      "series": true,
+      "isbn": true
+    }
+  },
+  "cover": {
+    "mode": "repo_file",
+    "value": "config/spoken-library/titles/hua-hu-ching/cover.jpg",
+    "provenance": "yt-dlp source thumbnail converted to JPEG from https://www.youtube.com/watch?v=ex9TKfHTEdY"
+  },
+  "collections": [
+    "AMA Audiolibros"
+  ],
+  "pkm": {
+    "note": "hua-hu-ching.md",
+    "dedup": "gap",
+    "watch_status": "pending",
+    "_review_required": {
+      "note": true,
+      "dedup": true,
+      "watch_status": true
+    }
+  },
+  "provenance": [
+    {
+      "url": "https://www.youtube.com/watch?v=ex9TKfHTEdY",
+      "retrieved_at": "2026-11-20",
+      "sha256": "cc6577cf898df6b38754f8ac3d7c0322235915b94f1cdf49481bd209c3554e4e",
+      "role": "source-dump",
+      "source_title": "Lao Tse - Hua Hu Ching (Meditaciones Taoístas) [Audiolibro Completo en Español] \"Voz Real Humana\"",
+      "cover_sha256": "46e7b0fca8d34ec5c9215eee3bc5ea27a6a1b4e2a05df1e48a9cdaa73514fa43"
+    },
+    {
+      "url": "https://www.youtube.com/watch?v=ex9TKfHTEdY",
+      "retrieved_at": "2026-11-20",
+      "role": "audio-optimization",
+      "preset": "opus40",
+      "one_pass": true,
+      "source_dump_sha256": "cc6577cf898df6b38754f8ac3d7c0322235915b94f1cdf49481bd209c3554e4e",
+      "output_sha256": "54b2e0b2689e8d9199287c303cb6ad5648ef379226052fc5a9e77fe1933803e3",
+      "before_bytes": 122644268,
+      "after_bytes": 39758266
+    }
+  ],
+  "_why_json": "Repo DATA; JSON avoids the YAML validator trap. Source-derived P1 pending human review (_review_required).",
+  "abs_item_id": "cf60082f-ed97-4bf3-8e5c-5536065326fe"
+}

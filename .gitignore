@@ -131,5 +131,8 @@ charts/*.tgz
 __pycache__/
 *.pyc
 
+# generated PanSofía note stubs (never committed; vault write needs a scoped grant)
+.staging/
+
 # Zola local build output (reproducible via Dockerfile RUN ["/zola", "build"])
 src/portfolio-site/public/

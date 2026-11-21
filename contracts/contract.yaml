@@ -622,6 +622,35 @@ spec:
         - apps/media/romm/base/security/external-secret.yaml
       notes: "RomM (games leg, S5) + its in-pod MariaDB. auth_secret_key signs sessions AND encrypts stored client/device tokens (backend/config/__init__.py raises when it is empty; docker/init_scripts/init otherwise GENERATES a random one per start, which logs every user out on restart) — rotationClass none, a rotation is an operator ceremony, never a converge side effect. db_password is ONE value feeding TWO accounts: RomM's DB_PASSWD and MARIADB_PASSWORD, plus MARIADB_ROOT_PASSWORD, because the official mariadb entrypoint refuses to initialise an empty datadir without a root password option and the only non-logging alternatives are a random password printed to the log or an empty one; root stays root@localhost (MARIADB_ROOT_HOST unset) and the CNP admits 3306 from the RomM pod only. The password is baked into the datadir at first start, so rotationClass none as well: a converge rotation would desync it from mariadb.user. Superset of the decide-time brief, which named the two secrets without naming the shared root account."
 
+    # --- romm ------------------------------------------------------------
+    - namespace: media
+      path: k8s/media/romm
+      responsibility: admin
+      target:
+        secretName: romm-admin
+        keys:
+          admin_username: admin_username
+          admin_email: admin_email
+          admin_password: admin_password
+      properties:
+        - name: admin_username
+          generator: human-ceremony
+          rotationClass: manual
+          rotationOwner: operator
+        - name: admin_email
+          generator: human-ceremony
+          rotationClass: manual
+          rotationOwner: operator
+        - name: admin_password
+          generator: human-ceremony
+          rotationClass: manual
+          rotationOwner: operator
+      consumers:
+        - apps/media/romm/base/README.md
+      notes: "One-time credentials for the headless first-admin bootstrap documented in
+odd/tasks/romm-headless-bootstrap.md. Values are supplied by the operator
+via contract:ceremony; agent never reads, writes or prints them."
+
     # --- rustfs -----------------------------------------------------------
     - namespace: rustfs
       path: k8s/rustfs/rustfs
@@ -711,6 +740,30 @@ spec:
       consumers:
         - soularr
       notes: "slskd has no YAML config vehicle in this repo: every option is a SLSKD_* environment variable, and no option that must be secret is file-only in this release. api_key is the primary /api/v0 key soularr presents as X-API-Key; web_password is the Web UI login (username is a plain env value, slskd); jwt_key keeps an issued session valid across a pod restart (upstream otherwise generates a fresh signing key every start). Soulseek NETWORK credentials (slskd.soulseek.username/password) are deliberately absent: the release runs with flags.no-connect, so it presents no Soulseek identity until the paid VPN month lands the tunnel-routed shape. Generation is additive and converge never rotates silently; a rotation of api_key needs soularr restarted, because its config.ini is rendered at pod start."
+
+    # --- tankarr-registry ------------------------------------------------
+    - namespace: flux-system
+      path: k8s/flux-system/tankarr-registry
+      responsibility: secrets
+      target:
+        secretName: tankarr-registry-secrets
+        keys:
+          username: username
+          password: password
+      properties:
+        - name: username
+          generator: human-ceremony
+          rotationClass: external
+          rotationOwner: operator
+        - name: password
+          generator: human-ceremony
+          rotationClass: external
+          rotationOwner: operator
+      consumers:
+        - apps/media/tankarr/base/externalsecret-registry.yaml
+      notes: "Forgejo OCI registry pull credential used by source-controller for
+OCIRepository/tankarr-oci-chart. Values are staged by the operator via
+contract:ceremony; the agent never reads, writes or prints them."
 
     # --- victoriametrics --------------------------------------------------
     - namespace: victoriametrics

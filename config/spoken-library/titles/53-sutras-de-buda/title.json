@@ -1,0 +1,116 @@
+{
+  "schema_version": 1,
+  "identity": {
+    "p0": "AMA Audiolibros:NJ0FkMyv1fw",
+    "isbn": null,
+    "olid": null
+  },
+  "library": "audiobooks",
+  "paths": [
+    "/audiobooks/Los 53 Sutras de Buda/NJ0FkMyv1fw.opus"
+  ],
+  "metadata": {
+    "title": "Los 53 Sutras de Buda",
+    "authors": [
+      "Siddharta Gautama Buda"
+    ],
+    "narrators": [
+      "AMA Audiolibros"
+    ],
+    "series": [],
+    "genres": [
+      "los 53 sutras de buda",
+      "buda",
+      "sutra",
+      "budismo",
+      "hinduismo",
+      "textos",
+      "enseñanzas",
+      "preceptos",
+      "iluminación",
+      "espiritu",
+      "realización espiritual completa",
+      "ser humano",
+      "audiolibro",
+      "narración",
+      "artur mas",
+      "escritos",
+      "transmisión oral",
+      "sutra del loto",
+      "sutra de la guirnalda",
+      "sutra del diamante",
+      "sutra del corazón",
+      "palabra de buda",
+      "vesak",
+      "audiolibro castellano",
+      "audiolibro español",
+      "audiolibros",
+      "etica",
+      "moral",
+      "meditacion",
+      "filosofia",
+      "visakha puja"
+    ],
+    "description": "Si te gusta nuestro canal puedes ser miembro INICIADO. Solo tienes que UNIRTE en YouTube y podrás disfrutar de beneficios exclusivos como el acceso anticipado a nuestros audiolibros solo para el suscriptor INICIADO. Únete pulsando el botón UNIRME o UNIRSE que encontrarás en el encabezado de nuestro canal y sigue las instrucciones. Al ser miembro INICIADO también conseguirás la insignia del OJO DE HORUS que aparecerá junto a tu nombre en los comentarios y chats. Audiolibro en Google Play: Audiolibro en Spotify: Merchandising: [00:00:00] Títulos [00:00:29] Introducción [00:09:00] Prólogo [00:10:55] Sutra 1 [00:11:57] Sutra 2 [00:13:16] Sutra 3 [00:14:30] Sutra 4 [00:16:13] Sutra 5 [00:17:08] S",
+    "isbn": null,
+    "language": "es",
+    "_review_required": {
+      "description": true,
+      "series": true,
+      "isbn": true
+    }
+  },
+  "cover": {
+    "mode": "repo_file",
+    "value": "config/spoken-library/titles/53-sutras-de-buda/cover.jpg",
+    "provenance": "yt-dlp source thumbnail converted to JPEG from https://www.youtube.com/watch?v=NJ0FkMyv1fw"
+  },
+  "collections": [
+    "AMA Audiolibros"
+  ],
+  "pkm": {
+    "note": "53-sutras-de-buda.md",
+    "dedup": "gap",
+    "watch_status": "pending",
+    "_review_required": {
+      "note": true,
+      "dedup": true,
+      "watch_status": true
+    }
+  },
+  "provenance": [
+    {
+      "url": "https://www.youtube.com/watch?v=NJ0FkMyv1fw",
+      "retrieved_at": "2026-11-20",
+      "sha256": "eb830b0a30ae854531a4ebca1793c569d9caee0732a653a7ed3b88df221e655e",
+      "role": "source-dump",
+      "source_title": "Siddharta Gautama Buda - Los 53 Sutras de Buda (Audiolibro Completo en Español) \"Voz Real Humana\"",
+      "cover_sha256": "e3e267f361eeb46ca589109158e7ca82f85ce6d33ab6382614419667187e50bb"
+    },
+    {
+      "url": "/tmp/ama-abs-download/NJ0FkMyv1fw.opus",
+      "retrieved_at": "2026-11-20",
+      "sha256": "0adcba6284478c76ca90cd8fdb7682e994d2878a9738852f94b80c327c27a54f",
+      "role": "audio-optimization",
+      "preset": "opus32",
+      "one_pass": false,
+      "before_bytes": 59440556,
+      "after_bytes": 15252453,
+      "script": "scripts/abs-audio-optimize.py",
+      "script_sha256": "1041980d45f4c20333f640a8c65c956186935403d08c89c4e49d5f423649ae53"
+    },
+    {
+      "url": "https://www.youtube.com/watch?v=NJ0FkMyv1fw",
+      "retrieved_at": "2026-11-20",
+      "role": "audio-optimization",
+      "preset": "opus40",
+      "one_pass": true,
+      "source_dump_sha256": "eb830b0a30ae854531a4ebca1793c569d9caee0732a653a7ed3b88df221e655e",
+      "output_sha256": "c9d53a831f65e6d51231eef9d965bad1858d13ec7bac77a5fbe512b4483b14a8",
+      "before_bytes": 15252453,
+      "after_bytes": 19065988
+    }
+  ],
+  "_why_json": "Repo DATA; JSON avoids the YAML validator trap. Source-derived P1 pending human review (_review_required).",
+  "abs_item_id": "2a71ee86-d43c-4115-8d73-a9839d1f8ea9"
+}

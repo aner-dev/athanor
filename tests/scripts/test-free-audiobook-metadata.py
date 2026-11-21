@@ -138,8 +138,24 @@ class MetadataIngesterTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(json.loads(result.stdout)["narrators"], ["A. White", "Bob Black"])
 
+    def test_narrator_phrase_without_terminal_period_is_accepted(self):
+        item = inline_item()
+        item["metadata"]["description"] = "Read in English by Jim Locke, Mark Chulsky"
+        result = self.run_cli(item)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(json.loads(result.stdout)["narrators"], ["Jim Locke", "Mark Chulsky"])
+
+    def test_trailing_description_prose_is_not_a_narrator(self):
+        item = inline_item()
+        item["metadata"]["description"] = (
+            "Read in English by Jim Locke, Mark Chulsky. Produced by LibriVox."
+        )
+        result = self.run_cli(item)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(json.loads(result.stdout)["narrators"], ["Jim Locke", "Mark Chulsky"])
+
     def test_invalid_captured_at_fails_closed(self):
-        for value in ("2026-11-20 12:34:56", "2026-11-20T12:34:56+00:00", "not-a-timestamp", ""):
+        for value in ("2026-11-20 12:34:56", "2026-11-20T12:34:56+00:00", "not-a-timestamp", "", "2026-13-45T25:61:61Z"):
             with self.subTest(value=value):
                 self.assert_failed_closed(self.run_cli(captured_at=value), "captured-at")
 

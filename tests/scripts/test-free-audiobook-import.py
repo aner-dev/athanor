@@ -245,6 +245,7 @@ class ImportWriterTests(unittest.TestCase):
         cases = (
             ("captured_at", "2026-11-20 12:34:56"),
             ("captured_at", "2026-11-20T12:34:56+00:00"),
+            ("captured_at", "2026-13-45T25:61:61Z"),
             ("source_sha256", "not-a-sha256"),
             ("source_sha256", "A" * 64),
         )

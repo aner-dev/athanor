@@ -12,6 +12,7 @@ import os
 import re
 import stat
 import sys
+from datetime import datetime
 
 PREFIX = "free-audiobook-import:"
 IMPORTER_IDENTITY = "free-audiobook-import"
@@ -33,6 +34,16 @@ class FailClosedParser(argparse.ArgumentParser):
 
 class ImportFailure(Exception):
     """A fail-closed import error, reported on stderr."""
+
+
+def valid_captured_at(value):
+    if CAPTURED_AT_RE.fullmatch(value) is None:
+        return False
+    try:
+        datetime.strptime(value, "%Y-%m-%dT%H:%M:%SZ")
+    except ValueError:
+        return False
+    return True
 
 
 def required_text(record, key):
@@ -64,7 +75,7 @@ def load_record(path):
     required_int(record, "audio_bytes", 0)
     if SHA256_RE.fullmatch(required_text(record, "source_sha256")) is None:
         raise ImportFailure("invalid record: bad 'source_sha256' (expected 64 lowercase hex chars)")
-    if CAPTURED_AT_RE.fullmatch(required_text(record, "captured_at")) is None:
+    if not valid_captured_at(required_text(record, "captured_at")):
         raise ImportFailure("invalid record: bad 'captured_at' (expected ISO-8601 UTC with Z)")
     return record
 

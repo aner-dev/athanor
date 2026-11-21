@@ -17,7 +17,7 @@ Query constraint for the IA binding: searches must include `format:("Archive Bit
 - **Work:** *The Legends of the Jews, Volume 4* — Louis Ginzberg.
 - **IA item:** `legendsjewsvol4_1705_librivox`.
 - **Torrent:** `legendsjewsvol4_1705_librivox_archive.torrent`, BTIH `26e88899541a26f868b03cdc9e53f2e658559c30`.
-- **Runtime:** 13:16:23 (47783 s). **Audio:** 25 × 128Kbps MP3 = 764,651,571 B, or 2 M4B = 384,040,978 B (ingest choice deferred to T4).
+- **Runtime:** 13:16:23 (47783 s). **Audio:** 25 × 128Kbps MP3 = 764,651,571 B (T4 ingest contract), or 2 M4B = 384,040,978 B (deferred live-probe alternative).
 - **License:** CC Public Domain Mark 1.0.
 - **Fit:** Jewish legends / Talmud, section *Teacher of the Kabbalah*; closest free, torrent-available substitute for the Scholem research line.
 

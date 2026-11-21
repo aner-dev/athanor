@@ -104,6 +104,8 @@ printf '%s\n' \
   '        allowPrivilegeEscalation: false' \
   '        capabilities:' \
   '          drop: ["ALL"]' \
+  '        seccompProfile:' \
+  '          type: RuntimeDefault' \
   '      volumeMounts:' \
   '        - name: media-library' \
   '          mountPath: /seed' \

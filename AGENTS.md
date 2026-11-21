@@ -48,6 +48,9 @@ Human interactive shell is **zsh**: any command handed to the user must be zsh-s
 - **Chart vehicle:** vendor chart if one exists, else bjw-s app-template (ADR-113); raw manifests only for the CronJob/static-route class with a recorded reason.
 - **Overlays:** `base/` is env-agnostic shape, `production/`/`staging/` hold env-only instantiating values. See `docs/conventions/kustomize-overlays.md` — read it before touching overlays.
 - **Vocabulary:** Canonical homelab terms live in `docs/conventions/ubiquitous-language.md` (procedure: `.agents/skills/homelab-vocabulary/SKILL.md`) — use the canonical term, never a forbidden alias.
+- **Functionality audits:** capability / feature-gap / service-ROI analysis before authoring a workload runs through `.agents/skills/functionality-audit/SKILL.md` (read-only, conditional triggers, no invented needs).
+- **Internal exposure:** private workload routes and identity-plane filters follow `.agents/skills/internal-app-exposure/SKILL.md` (loaded from `.agents/`, not `.opencode/`).
+- **Namespace labels:** workload namespace labels and peer intent follow `.agents/skills/namespace-contract/SKILL.md` (loaded from `.agents/`, not `.opencode/`).
 
 
 ## Operating Boundaries

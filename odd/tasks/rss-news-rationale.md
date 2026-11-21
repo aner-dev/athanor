@@ -8,7 +8,7 @@ Lane: `L2-L3 local` (docs-only; local markdown checks, no cluster access).
 
 ## Problem
 
-There is no canonical document explaining why each homelab deployment exists in terms of professional/life necessities, and no verified decision record for the news/RSS layer. The amine is to avoid choosing a reader by familiarity alone and to avoid an inventory doc that rots.
+There is no canonical document explaining why each homelab deployment exists in terms of professional/life necessities, and no verified decision record for the news/RSS layer. The aim is to avoid choosing a reader by familiarity alone and to avoid an inventory doc that rots.
 
 ## Specs
 
@@ -21,8 +21,8 @@ There is no canonical document explaining why each homelab deployment exists in 
 
 ## Tasks
 
-- T1 [ ] S1-S6 — Open `docs/rss-news-rationale` off `forgejo/main`, set marker, write this feature doc as commit #1. Route: inline. Commit identity: pending.
-- T2 [ ] S5-S6 — Write `docs/research/rss-reader-selection.md` with the multi-source comparison table, evidence and verdict. Route: inline. Commit identity: pending.
+- T1 [x] S1-S6 — Open `docs/rss-news-rationale` off `forgejo/main`, set marker, write this feature doc as commit #1. Route: inline. Commit identity: `6fd2688511687e45b4ebdb0d7ac228bc238213fd`. Handoff: `odd/rss-news-rationale/handoff/t1-lane.md`.
+- T2 [x] S5-S6 — Write `docs/research/rss-reader-selection.md` with the multi-source comparison table, evidence and verdict. Route: inline. Commit identity: pending (this slice). Handoff: `odd/rss-news-rationale/handoff/t2-report.md`.
 - T3 [ ] S1-S4, S6 — Write `docs/research/homelab-functional-necessities-rationale.md` and one row per doc in `docs/research/INDEX.md`. Route: inline. Commit identity: pending.
 - T4 [ ] S1-S6 — Verify markdown structure/links, `scripts/check-odd-plan.sh`, base integrity, signed commits; mark tasks done with handoff envelopes. Route: inline. Commit identity: pending.
 
@@ -33,3 +33,5 @@ There is no canonical document explaining why each homelab deployment exists in 
 2: miniflux. Hacé obviamente un multi-scouring research de todos los enchain disponibles y un análisis e informe de comparación. Así decidimos cuál es el mejor. Te pasé ese mini flux, porque es el que conozco y el que más escuché, pero no necesariamente tiene que ser si o si era elegido. Eso lo decide el análisis, el informe y el multi-scouring research. Ejecuta eso." (The same message was delivered twice in the turn; one verbatim copy is retained.)
 - L2 (decision, 2026-11-21): The user selected "Ambos docs + INDEX (recomendado)". Evidence-based verdict from the read-only scout: Miniflux is the best default, FreshRSS runner-up, CommaFeed third; RSS is a pull format/protocol, not itself an optimizing software layer. Primary sources used: miniflux.app/docs/configuration.html, miniflux.app/releases/2.3.5.html, freshrss.github.io/FreshRSS/en/admins/09_AccessControl.html, athou.github.io/commafeed/documentation. Repo evidence: no reader deployment/ADR; Miniflux already implicit at infrastructure/controllers/extended/observability/victoriametrics/base/observability/alerts/alerts-manager-ntfy.yaml:56 and docs/adr/047-rustfs-s3-buckets-naming-convention.md:9,17.
 - L3 (state, 2026-11-21): Lane created at `/home/aner/workspaces/homelab.docs-rss-news-rationale`; marker `🧭 rss-news-rationale` set; principal checkout left untouched.
+- L4 (state, 2026-11-21): T1 done — commit `6fd2688511687e45b4ebdb0d7ac228bc238213fd`, GPG signature verified (`%G?=G`); handoff `odd/rss-news-rationale/handoff/t1-lane.md`. The `899 commits since main` slice message is base divergence (local `main` trails `forgejo/main` by 898), not authored work in this lane.
+- L5 (state, 2026-11-21): T2 done — `docs/research/rss-reader-selection.md` written with verdict Miniflux / FreshRSS / CommaFeed, 9-candidate survey, per-criterion table, homelab decision table, prompt fact-check and primary sources. Handoff `odd/rss-news-rationale/handoff/t2-report.md`.

@@ -712,6 +712,30 @@ spec:
         - soularr
       notes: "slskd has no YAML config vehicle in this repo: every option is a SLSKD_* environment variable, and no option that must be secret is file-only in this release. api_key is the primary /api/v0 key soularr presents as X-API-Key; web_password is the Web UI login (username is a plain env value, slskd); jwt_key keeps an issued session valid across a pod restart (upstream otherwise generates a fresh signing key every start). Soulseek NETWORK credentials (slskd.soulseek.username/password) are deliberately absent: the release runs with flags.no-connect, so it presents no Soulseek identity until the paid VPN month lands the tunnel-routed shape. Generation is additive and converge never rotates silently; a rotation of api_key needs soularr restarted, because its config.ini is rendered at pod start."
 
+    # --- tankarr-registry ------------------------------------------------
+    - namespace: flux-system
+      path: k8s/flux-system/tankarr-registry
+      responsibility: secrets
+      target:
+        secretName: tankarr-registry-secrets
+        keys:
+          username: username
+          password: password
+      properties:
+        - name: username
+          generator: human-ceremony
+          rotationClass: external
+          rotationOwner: operator
+        - name: password
+          generator: human-ceremony
+          rotationClass: external
+          rotationOwner: operator
+      consumers:
+        - apps/media/tankarr/base/externalsecret-registry.yaml
+      notes: "Forgejo OCI registry pull credential used by source-controller for
+OCIRepository/tankarr-oci-chart. Values are staged by the operator via
+contract:ceremony; the agent never reads, writes or prints them."
+
     # --- victoriametrics --------------------------------------------------
     - namespace: victoriametrics
       path: k8s/victoriametrics/victoriametrics

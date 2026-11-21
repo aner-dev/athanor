@@ -1,68 +1,76 @@
-# Vaultwarden network/exposure test plan (T7, S8/S11)
+# Workload conformance plan — Vaultwarden internal web vault (ADR-134 Option A)
 
-Scope: the ADR-134 Option A slice — internal HTTPRoute on
-`vaultwarden.athanor.local`, Authelia `ExternalAuth`, cross-namespace
-`ReferenceGrant`, gateway-only CNP ingress, pinned identity-plane egress and
-the Blocky entry. The wire-up is
-`apps/vaultwarden/base/networking/{route-http,cnp,kustomization}.yaml`,
-`apps/authelia/base/networking/reference-grant.yaml`,
-`infrastructure/controllers/extended/networking/blocky/base/config.yaml` and
-the contract row in `docs/conventions/identity-plane-coverage.md`.
+- **Feature:** `odd/tasks/vaultwarden-integration.md` (S8/S11, T7/T8)
+- **Engine / pinned version:** `docker.io/vaultwarden/server:1.37.5` @ `sha256:4fe17f415f90087377d37c755e0ea3cf189dcc6794e49cdd2a9adbb4937d9e1f`; app-template `5.3.0`; Cilium `1.20.4` (`apps/vaultwarden/base/helm-release.yaml:42-45`)
+- **Lane:** `disposable-full` — CNP + Gateway API + Authelia wiring. The GATE ran in the per-branch k3d lane; app-level rows remain `not-run` because the workload was not reconciled there and no live cluster is touched pre-merge.
+- **Intake:** deployment intent is recorded in `odd/tasks/vaultwarden-integration.md` S8/S9 and `docs/adr/134-vaultwarden-exposure-options.md` (internal-only, human vault, no public route). No machine credential is in scope; OpenBao remains the machine-material SSOT.
+- **Phase:** `post-exec full` — 2026-11-21. Executed rows carry evidence; rows needing a reconciled workload or the owner's browser are `not-run`, never inferred green.
 
-**Status: no live check has been run.** No kubectl, no cluster, no Flux
-reconcile, no secret value and no phone were touched in this slice. Every check
-below that needs a cluster is `PENDING`. The disposable validation lane is the
-`k3d-local-dev` house skill (`odd/tasks/vaultwarden-integration.md` T8); none
-of these probes may be run against the production cluster pre-merge.
+## 1. Fetch log
 
-## Static check (no cluster)
+| # | Source (URL / path) | Layer | Fetched | What it decided |
+|---|---------------------|-------|---------|-----------------|
+| F1 | `apps/vaultwarden/base/networking/route-http.yaml`, `cnp.yaml`, `kustomization.yaml` | L2 | 2026-11-21 | Internal host, one `ExternalAuth` filter, gateway-only ingress, post-DNAT pod port `8080`, pinned Authelia `:9091` egress fallback |
+| F2 | `apps/authelia/base/networking/reference-grant.yaml` + `docs/conventions/identity-plane-coverage.md` | L2 | 2026-11-21 | Cross-namespace `backendRef` is permitted by one `vaultwarden` grant; one edge row with `one_factor` inherited from the wildcard; no second access-control rule |
+| F3 | `docs/adr/134-vaultwarden-exposure-options.md` + `docs/conventions/ui-authentication.md` | L2 | 2026-11-21 | Accepted Option A: fail-closed `403`, route-filter break-glass, 200/302/401/403 matrix, no public route |
+| F4 | `/tmp/vw-k3d-validate.log` (in-pod `cilium-dbg preflight validate-cnp`) | L2 | 2026-11-21 | `Validation OK!` for `vaultwarden/vaultwarden-cnp` and `All CCNPs and CNPs valid!`; the full connectivity suite is informational and failed on no-external-egress timeouts |
+| F5 | `tests/scripts/test-vaultwarden-static-contract.sh`, `tests/scripts/test-identity-plane-coverage.sh` | L2 | 2026-11-21 | Static contract 16/16; identity coverage `PASS 88 / FAIL 6 baselined / NEW 0 / STALE 0` |
+| F6 | `docs/guides/vaultwarden-mobile-integration.md` + headscale peer message `8dfaefc0…` | L2 | 2026-11-21 | Phone node 5 remains offline; control-plane GREEN is not a mobile path; native-client lane is a separate decision |
 
-| ID | Command | Expected | Result |
-|----|---------|----------|--------|
-| S1 | `bash tests/scripts/test-identity-plane-coverage.sh` | exit 0, `NEW 0`, `STALE 0`; the row, filter and grant agree | **PASS** in this worktree: `PASS 88 \| FAIL 6 \| baselined 6 \| NEW 0 \| STALE 0` (the 6 are pre-existing baselined failures) |
-| S2 | `kustomize build apps/vaultwarden/base/networking` + strict kubeconform | render and schema-validate both authored objects | **PASS** in this worktree: 2 resources, 0 invalid |
+## 2. Testable surface census
 
-S1 was red before the contract row and grant were added (`NEW 2`: `gate
-vaultwarden.athanor.local`, `grant vaultwarden`) and green after both landed.
-That is the observed RED/GREEN of the coverage contract, not a live auth proof.
+| Surface | Present | Evidence (F#) |
+|---|---|---|
+| internal HTTPRoute with edge auth filter | present | F1,F2 — `vaultwarden.athanor.local`, one `ExternalAuth` filter, one grant |
+| CiliumNetworkPolicy with gateway-only ingress | present | F1,F4 — `vaultwarden/vaultwarden-cnp`, GATE green |
+| identity-plane coverage row and 200/302/401/403 matrix | present | F2,F3,F5 — row present, coverage gate green with NEW 0 |
+| real application health endpoint for probes | present | F1 — `/alive` on named port `http` → `8080`, verified at the pinned image revision |
+| Prometheus `/metrics` endpoint | absent | F1 — no metrics lane authored; absence recorded in `apps/vaultwarden/README.md` |
+| reconciled workload in the disposable lane | absent | F4 — only policies were applied for the GATE; no Flux reconcile of the HelmRelease |
 
-## 200 / 302 / 401 / 403 matrix (all live checks PENDING)
+## 3. Decoupling check
 
-The matrix is borrowed from ADR-134 Decision 4 and
-`docs/conventions/ui-authentication.md`. A `200` is only a pass when it comes
-from the Vaultwarden backend; `5xx` is a broken route, never a protected one.
+- Assertions below are application/network *behaviour*, not a repetition of envelope shape: the static script (W1) proves FORMA↔ESO↔route consistency; W2–W6 prove policy validity and reachability; W7–W11 prove the auth matrix; W12–W16 prove break-glass.
+- No assertion depends on the live cluster or on a secret value. Native-client and mobile reachability are explicitly out of scope (F6).
+- Confirmed: no row assumes the phone is online and no row treats the informational connectivity suite as a gate.
 
-| ID | Case | Setup and probe | Expected effect | Status |
-|----|------|-----------------|-----------------|--------|
-| M1 | `200` — valid session | In k3d, log in at `auth.athanor.local`, then `GET https://vaultwarden.athanor.local/` with the session cookie. Read the response body/source and the Authelia ext-authz decision | `200` from Vaultwarden's web vault; Authelia logs an allow for the host. Envoy forwards `Remote-User`/`Remote-Groups`; Vaultwarden has no trusted-sources setting and **does not consume them** — identity is enforced at the edge only | PENDING |
-| M2 | `302` — anonymous browser | Clean client with no cookie: `GET https://vaultwarden.athanor.local/` | `302` with `Location: https://auth.athanor.local/?rd=<encoded original url>`; **not** `200` and not `5xx` | PENDING |
-| M3 | `401` — app-native auth intact | k3d-only Service port-forward that bypasses the gateway; unauthenticated `GET /api/accounts/revision-date` (or the equivalent revision endpoint of the deployed version) against Vaultwarden itself | `401` from Vaultwarden, proving its own login was not silently replaced by the filter. A session-less request **through the gateway** is expected to answer `302` (M2), not `401`: Bitwarden native clients cannot complete that redirect, and no open API lane exists in this slice | PENDING |
-| M4 | `403` — Authelia unreachable | In k3d, scale the Authelia deployment to zero, then repeat M2 | `403` (fail-closed; the CRD has no `failOpen`). Route status stays `ResolvedRefs=True`. This is the accepted Option A dependency, not a regression | PENDING |
-| M5 | Grant/CNP diagnosis | Remove the `vaultwarden` line from `allow-externalauth-routes`, reconcile in k3d, inspect route status, then restore it | Without grant: `ResolvedRefs=False / RefNotPermitted` and gateway `500`, **no** Authelia decision log. With grant and no CNP ext-authz lane: same `500` but `ResolvedRefs=True`. This separates the two failure signatures before any blind policy edit | PENDING |
-| M6 | Ingress peer | Hubble verdicts for the gateway → Vaultwarden `:80` hop during M1 | Allowed from the reserved `ingress` entity. If the ClusterIP hop evaluates as `world` (cilium#49297), record the verdict and add an evidenced address lane in a separate slice — do not widen `fromEntities` pre-emptively | PENDING |
-| M7 | Inherited lanes | From a pod in `vaultwarden` in k3d, confirm DNS resolves via the cluster baseline and (only if the workload slice declares an S3 client) RustFS `:9000` is reachable | DNS and S3 work with **no** per-workload rule in `cnp.yaml`. No :53 lane is authored here (ADR-037); S3 needs both the namespace label and the pod-level `athanor.io/requires-s3` label in the slices that own them | PENDING |
-| M8 | DNS name | `dig vaultwarden.athanor.local` against Blocky in k3d | `192.168.100.241` (internal gateway VIP); the wildcard already covers the zone, the explicit entry is the review point | PENDING |
+## 4. Assertions
 
-## Route-filter-revert break-glass drill (all live checks PENDING)
+| W# | Business question | Command (exact, from repo root) | Expected | Class | Lane | Fetch | Cannot prove |
+|----|-------------------|--------------------------------|----------|-------|------|-------|--------------|
+| W1 | Do FORMA, ESO, image pin and route agree statically? | `bash tests/scripts/test-vaultwarden-static-contract.sh` | exit 0, 16 `PASS` lines | api-read | L2-L3 local | F5 | runtime behaviour |
+| W2 | Does the workload render and schema-validate? | `kustomize build apps/vaultwarden/production \| kubeconform -strict -ignore-missing-schemas -summary -skip=VMProbe,VMSingle -schema-location=default` | 5 valid, 0 invalid | api-read | L2-L3 local | F1 | reconcile behaviour |
+| W3 | Is the identity-plane coverage contract intact? | `bash tests/scripts/test-identity-plane-coverage.sh` | `NEW 0`, `STALE 0`, pre-existing 6 baselined | api-read | L2-L3 local | F2,F5 | live auth decision |
+| W4 | Is the new CNP valid in Cilium? | `kubectl -n kube-system exec ds/cilium -- cilium-dbg preflight validate-cnp` | `Validation OK! vaultwarden/vaultwarden-cnp` + `All CCNPs and CNPs valid!` | api-read | disposable-full | F4 | reachability of the Gateway hop |
+| W5 | Is the edge auth row consistent with the grant? | `bash scripts/check-adr.sh --base forgejo/main` + `bash scripts/check-odd-plan.sh odd/tasks/vaultwarden-integration.md` | ADR `PASS 7/7`; plan `PASS 1 / FAIL 0` | api-read | L2-L3 local | F3 | route status |
+| W6 | Does DNS resolve the internal host? | `dig vaultwarden.athanor.local` against Blocky | `192.168.100.241` | api-read | disposable-full | F1 | TLS trust on the phone |
+| W7 | `200` — valid session reaches the backend | browser: log in at `auth.athanor.local`, then `GET https://vaultwarden.athanor.local/` | `200` from Vaultwarden; Authelia allow decision; headers not consumed by the app | human-attest | live | F1,F3 | native-client auth |
+| W8 | `302` — anonymous browser redirected | clean client `GET https://vaultwarden.athanor.local/` | `302` to `auth.athanor.local`, never `200`/`5xx` | api-read | live | F3 | mobile path |
+| W9 | `401` — app-native auth intact | Service port-forward bypassing the gateway; unauthenticated `GET /api/accounts/revision-date` | `401` from Vaultwarden | api-read | live | F3 | browser edge behaviour |
+| W10 | `403` — Authelia down, fail-closed | scale Authelia to 0, repeat W8 | `403`, route `ResolvedRefs=True` | api-read | live | F3 | break-glass success |
+| W11 | Grant vs CNP failure signatures | remove grant line, reconcile, inspect route; restore; then remove ext-authz egress lane | no grant → `ResolvedRefs=False / RefNotPermitted`; no lane → `500` with `ResolvedRefs=True` | api-read | disposable-full | F2,F3 | production impact |
+| W12 | Ingress peer is `ingress`, not `world` | Hubble verdicts during W7 | allowed from reserved `ingress`; any `world` verdict is recorded, policy not widened | api-read | live | F1,F4 | ClusterIP parity limits in k3d |
+| W13 | Baseline DNS/S3 lanes inherited | from a `vaultwarden` pod, resolve cluster DNS and reach RustFS `:9000` only if S3 client is declared | works with no per-workload `:53`/`:9000` rule | api-read | live | F1 | secret material |
+| W14 | Break-glass starts with a route-scoped git edit | remove only `filters:` in `route-http.yaml`, signed commit, reconcile test branch | app still served, no gateway-wide bypass | human-attest | live | F3 | no live patch |
+| W15 | Native login works during break-glass | log in through Vaultwarden native form (values stay in host plane) | `200` and working session | human-attest | live | F3 | Authelia availability |
+| W16 | Revert restores the edge | revert the break-glass commit, reconcile, scale Authelia back | W8's `302` returns; both timings recorded | human-attest | live | F3 | mobile native-client reachability |
 
-General procedure: `docs/guides/sso-break-glass.md` §1. The invariant here is
-that recovery is **route-scoped, in git, and reversible**; no gateway-wide
-bypass is added, no live object is patched, and no Authelia data is changed.
-The drill is not complete if it only measured the `403`.
+## 5. Out of scope — what this plan deliberately does not assert
 
-| ID | Step | Expected | Status |
-|----|------|----------|--------|
-| D1 | Note the clock; in k3d remove **only** the `filters:` block from `apps/vaultwarden/base/networking/route-http.yaml`; signed commit, push to the test branch, let Flux reconcile | Route still serves the app; no gateway change needed | PENDING |
-| D2 | Probe the host anonymously again | `200` from Vaultwarden's own login page, not `302` | PENDING |
-| D3 | Log in through Vaultwarden's native form with the app-native credential material (names only; values stay in the host plane and never enter this repo or argv) | `200` and a working session; recovery does not depend on Authelia | PENDING |
-| D4 | Revert the break-glass commit, reconcile, scale Authelia back to 1 | M2's `302` returns; route status healthy | PENDING |
-| D5 | Record both timings (failure → native login, revert → edge restored) and any step that required a live edit in this file's Log | No live edit should be needed; a nonzero count is a finding, not a pass | PENDING |
+- Mobile/Bitwarden native-client reachability over the tailnet: node 5 is offline (F6).
+- A second `access_control` policy, OIDC client, public route or unfiltered API lane.
+- Bitwarden-vs-Vaultwarden client compatibility after a future client upgrade.
+- Secret values, OpenBao writes, or any production/live mutation before merge.
 
-## Not proven by this plan
+## 6. Verdict
 
-- Mobile/Bitwarden native-client reachability over the tailnet: see
-  `docs/guides/vaultwarden-mobile-integration.md`; the phone node is recorded
-  offline and those tests are PENDING.
-- Two-factor step-up on this host: none is added. The row inherits the single
-  `one_factor` wildcard; changing it is a separate identity-plane decision
-  outside this surface.
+| Field | Value |
+|---|---|
+| Workload verdict | `unverifiable` |
+| Assertions | 5 passed / 0 failed / 11 not-run (2026-11-21: W1-W5 passed; W6-W16 need a reconciled workload, live probes or the owner's browser) |
+| Unverifiable surfaces | reconciled workload in the disposable lane; mobile/native-client reachability (node 5 offline) |
+| Blocked assertions | W6-W16: no Flux reconcile of this branch, no production live access, owner UI checks outstanding |
+| Envelope verdict | `mise run testing:contract` → `INCOMPLETE` (5 probes need a cluster). That is an honest open half, not a PASS |
+| Pre-PR phase | `unverifiable` + `INCOMPLETE` = **not a pass**; the PR body must say so instead of claiming green |
+
+The full Cilium connectivity suite failed informationally (27/79) on external-egress timeouts and an absent Hubble Relay; the GATE is the `cilium-dbg preflight validate-cnp` row, which passed.

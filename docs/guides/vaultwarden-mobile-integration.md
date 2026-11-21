@@ -52,6 +52,8 @@ ADR-134 Option A: internal-only `*.athanor.local`, no public route.
 
 ## Recorded current state — do not read as fixed
 
+Last reconciled 2026-11-21 from the headscale lane peer message (correlation `8dfaefc06d63ca5327749213cca73302`, describing 2026-11-20 ~14:17Z). This slice performed no live read.
+
 | Item | Recorded evidence | Consequence for mobile today |
 |------|-------------------|------------------------------|
 | Phone node `honor-x6a-plus` (node 5, `100.64.0.4`) is **offline** | `.agents/skills/tailscale-enroll/SKILL.md:31`; `odd/tasks/headscale-setup.md` L11 records that it was once online and passed the exit-node test, then went offline. No live node census was run in this slice | There is no measured tailnet hop from the phone to the cluster. Any "works on mobile" claim would be inference, not evidence |
@@ -59,7 +61,7 @@ ADR-134 Option A: internal-only `*.athanor.local`, no public route.
 | Android ignores user CAs | `docs/guides/tailscale-usage.md:40` | A `.local` name with the internal private CA cannot work on the phone; do not propose it as the mobile fix |
 | `adb reverse` is a **localhost-only** workaround | `.agents/skills/phone-node/SKILL.md:58,75` (phone port → PC port, never a clearnet bind; verify from the phone side) | It can carry a temporary probe through a USB/WiFi debug lane, but it gives the app neither a reachable internal hostname nor a tailnet path. It is not mobile integration |
 | Blocky MagicDNS mirror still points at the superseded node | `infrastructure/controllers/extended/networking/blocky/base/config.yaml:116` maps `honor-x6a-plus.ts.athanor.fyi` → `100.64.0.3`, while the current node is `.4` (offline) | Stale static DNS is a separate drift in another surface; it was **not** edited here. Correcting it needs its own scoped slice and a live node census |
-| Control-plane reachability is a different fact | `.agents/skills/tailscale-enroll/SKILL.md:30-31` records the repaired public `https://vpn.athanor.fyi` enrollment path | That fix is about registering nodes, not about this phone being online or about reaching a cluster Service. It must not be reported as "the tailnet is fixed" |
+| Control-plane is GREEN; phone is not connected | Authoritative current state: `odd/tasks/vpn-fyi-road.md` L2-L7 (PR #727 cloudflared → headscale:8080 direct; PR #735 public DERP map), `docs/guides/tailscale-usage.md`, `odd/tasks/headscale-setup.md`, `.agents/skills/tailscale-enroll/SKILL.md` (Android re-enroll recipe, PR #740, now on main), `.agents/skills/headscale-operator/SKILL.md`. Peer check: hackertarget CF-RAY CDG `200` on `/` and `/health`; DERP map verified on node 01 (`tailscale debug netmap`: 29 regions incl. public nyc/sea/sao/ams + embedded 999) | Registration and DERP are fixed; node 5 is still offline and re-enroll is in progress. Do not report "the tailnet is fixed" or claim a phone→cluster path until node 5 reads `Connected` |
 
 ## What remains PENDING
 
@@ -68,9 +70,12 @@ ADR-134 Option A: internal-only `*.athanor.local`, no public route.
 - `odd/vaultwarden/testing-plan.md` M3: app-native `401`, which is the closest
   server-side proof a mobile client would rely on; still PENDING.
 - `odd/vaultwarden/testing-plan.md` M8: DNS resolution of the new hostname.
-- Headscale `odd/tasks/headscale-setup.md` T2/T3 remainders: phone node back
-  online, routes accepted on the client, and a `tailscale ping`/road effect
-  test. Until those are green, no mobile path is claimed.
+- Headscale `odd/tasks/headscale-setup.md` T2/T3 and the `vpn-fyi-road` road
+  test: node 5 (`honor-x6a-plus`, `100.64.0.4`) was offline at 2026-11-20
+  ~14:17Z, last seen 2026-11-02 19:57:53. The human is doing the in-app
+  re-enroll against `https://vpn.athanor.fyi`. Gate before any claim:
+  `headscale nodes list` shows node 5 `Connected`, then routes accepted and a
+  `tailscale ping`/road effect test. Until then no mobile path is claimed.
 - A decision on a TLS-trusted, tailnet-reachable origin and on whether native
   API clients get a separate lane. Neither is authored by this slice.
 

@@ -2,6 +2,7 @@
 
 Status: Active (feat/arr-stack, base forgejo/main@ba00ca0c). Foundation: `odd/tasks/arr-stack-first-deployment.md` (DECIDED 2026-11-09: single PVC Retain, Tailnet+LAN, movies-first, VPN pending).
 Scope: Todo el arr-stack, independiente de pelis/series/música. Shapes, no valores. Sin MATERIAL secreto.
+Mapa de lectura terminológica: `docs/guides/arr-stack-vocabulary.md` (puntero a las definiciones canónicas en `docs/conventions/ubiquitous-language.md`).
 
 ## L0 invariantes (valen para todo manager)
 - Un filesystem: un solo PVC **`qbittorrent-data`** sobre StorageClass `longhorn-media-retain` (replica 1, xfs, Retain, allowVolumeExpansion). Los **managers lo montan entero en `/data`, sin `subPath`** (qBittorrent, Radarr, Lidarr): un `subPath` es otra vista del filesystem, así que `link(2)` entre `torrents/complete` y `media/<kind>` devuelve `EXDEV`, el import se degrada a copia 2x y el torrent sembrado queda huérfano — sin error, el seed simplemente deja de coincidir. Los **consumidores** sí pueden montar un subpath `readOnly` porque un lector nunca hardlinkea (Navidrome: `media/music` → `/music`). Verificación: mismo `stat -c %d` e inodo idéntico entre ambos lados de un hardlink (probe de `odd/tasks/lidarr-deployment.md` L16). Q2e (`docs/guides/storage-management.md:108-109`): partir PVCs degrada import a copia 2x y rompe seeding. TRaSH hardlinks: no hay hardlink entre filesystems distintos.

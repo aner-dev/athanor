@@ -15,9 +15,10 @@ resources:
   - helm-release.yaml
   - networking
   - security
-  # security/ carries the ExternalSecret for the contract-generated auth secret
-  # and DB password (`k8s/media/romm`). The record and this manifest are ONE
-  # change: the payload gate checks both directions, so either half alone fails.
+  # security/ carries the ExternalSecrets for the contract-generated auth secret
+  # and DB password (`k8s/media/romm`) and for the headless first-admin
+  # credentials (`romm-admin`). The record and the manifests are ONE change:
+  # the payload gate checks both directions, so either half alone fails.
   #
   # storage/ is intentionally NOT listed here: it holds Longhorn RecurringJobs
   # that must keep their source namespace `longhorn-system`. It is wired

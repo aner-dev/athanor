@@ -154,6 +154,16 @@ spec:
                   secretKeyRef:
                     name: romm-secrets
                     key: auth_secret_key
+              # T2/S2: intentional API bootstrap. RomM's first-run wizard is
+              # UI-only: on an empty DB it owns creation of the first admin and
+              # leaves automation no path (the resulting account is always an
+              # Admin, whatever the env vars say). Skipping it here means the
+              # first admin MUST then be created through the API by the
+              # bootstrap script — never by injecting a DB row. Written as a
+              # quoted string so the chart cannot reinterpret the value.
+              # Removing this key restores the wizard on an empty DB.
+              - name: DISABLE_SETUP_WIZARD
+                value: "true"
               # House timezone (mold: apps/media/base, apps/media/komga).
               - name: TZ
                 value: "America/Argentina/Buenos_Aires"

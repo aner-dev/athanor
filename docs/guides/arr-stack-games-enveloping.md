@@ -24,6 +24,7 @@ Si falla las dos, el componente está mal cortado: partilo (la capa 3 va adentro
 | **RomM** | 3 · library manager | dentro | `apps/media/romm/` (T5), ns `media` | Web service + DB + OIDC + HTTPRoute. No pide display, audio ni evdev. |
 | **`media/games`** | corpus | dentro | PVC `qbittorrent-data`, SC `longhorn-media-retain` | Es el único filesystem (ADR-114). No es una decisión de enveloping: es el invariante. |
 | **igir** (verificación/sorting DAT) | 4 · adquisición | dentro | CronJob ns `media`, `media/games` **RW** | Determinista y file-only, pero atado al PVC: **sólo puede** correr donde está montado. |
+| **publicador `verified/` → `media/games`** | 4 · adquisición | dentro | CronJob ns `media` (`apps/media/games/base/cronjob-publish.yaml`, T5): `/data` entero RW + `~/roms` RO por hostPath | Es el brazo de publicación del writer único (la etapa DAT verifica): file-only, atado al PVC y sin agregar un segundo escritor, red ni secretos. |
 | **Cores** (DuckStation, PCSX2, Dolphin, RPCS3, gopher64) | 1 · core | fuera | host (o cliente), sesión de escritorio | Renderer interactivo: display, audio y evdev, tres cosas que un pod no tiene. |
 | **Frontend** (ES-DE / RetroArch UI) | 2 · frontend | fuera | host (o cliente) | Es una **sesión**, no un recurso. Sin estado propio que reconciliar. |
 | **Sunshine** | transporte | fuera | host | Necesita `/dev/dri` para encode **y** captura de pantalla de una sesión real. |
@@ -38,6 +39,18 @@ Si falla las dos, el componente está mal cortado: partilo (la capa 3 va adentro
 **igir.** Este es el componente que **prueba** que "dentro" no es preferencia. Un gestor basado en DAT es lo más determinista que hay en todo el arr-stack: mismo input, mismo output, sin ratio, sin seeding, sin UI, sin GPU. Por forma es un `CronJob` (`docs/guides/arr-stack-standards.md` L3c). Pero además **no tiene alternativa**: la lane DAT es el writer único de `media/games` (topology §Pata videojuegos), así que el proceso tiene que ver ese filesystem, y ese filesystem sólo existe montado en la namespace `media`. Envolver igir fuera del cluster no es "más simple": es imposible sin copiar la biblioteca y volver a introducir la copia 2× que todo el diseño evita.
 
 Corolario útil: **el criterio no es "¿es cómodo en k8s?" sino "¿dónde está el dato que necesita?"**. Un Job de una sola pasada con un PVC montado no cuesta nada; el costo real de k8s aparece con estado de sesión, y el renderer es puro estado de sesión.
+
+### El handoff de publicación (T5)
+
+El writer único ya tiene forma declarada: `apps/media/games/base/cronjob-publish.yaml` con el script `apps/media/games/base/publish.py`, descrito en `apps/media/games/base/README.md`. No cambia ninguna decisión anterior: la aplica. El orden sigue siendo **bytes → DAT → promote → publish** (`docs/guides/arr-stack-rebuild-from-scratch.md` §2.1): el engine SDRL posee `~/roms/incoming/manifest.jsonl` y `~/roms/verified/<platform>/` en el host, y el CronJob es el único proceso que cruza esa frontera hacia `/data/media/games/<platform>/`.
+
+Tres consecuencias del corte, todas verificables sin cluster:
+
+- **El hostPath es RO y el PVC es entero.** La raíz `~/roms` se monta sin escritura (nunca un `.tmp` del lado del engine); `qbittorrent-data` se monta en `/data` **sin `subPath`**, porque un `subPath` devuelve EXDEV en `link(2)` y degrada cualquier import a copia 2x. RomM queda exactamente como estaba: `subPath: media/games`, `readOnly: true`, export `gamelist.xml`/Pegasus apagados. Un reader que escribe ya no es un riesgo teórico: es un segundo writer y por definición fuera del contrato.
+- **La compuerta es el veredicto, no el nombre.** El Job no publica por existir un archivo en `verified/`: exige una entrada `VERIFIED` en el manifiesto, vuelve a medir sha256/tamaño en staging, omite destinos ya idénticos y se niega a sobrescribir bytes distintos. Está suspendido con schedule de 31 de febrero: publicar lo dispara el operador leyendo ese manifiesto, no un reloj.
+- **La forma es reutilizable (S6).** El límite es `verify(candidate, verifier_ref) -> verdict`; DAT es la instancia de juegos y el publicador sólo consume el veredicto. La misma frontera writer-único/reader-RO sirve para FLAC en música o para perfiles de calidad en cine sin re-decirla acá.
+
+La adopción del base en el agregador Flux y el primer Job son decisiones de despliegue posteriores; este documento fija el límite, no lo conecta.
 
 ## Fuera: por qué cada uno
 
@@ -86,6 +99,7 @@ Consecuencia operativa, y esto sí hay que tenerlo escrito: **el plano de saves 
 ## Lo que este documento no decide
 
 - **El despliegue de RomM** (base, production, RecurringJob grupo `games`) es T5/T6; acá sólo se lo ubica.
+- **Conectar el publicador al agregador ni lanzar su primer Job**: el base T5 ya existe, pero crear `~/roms` en el host legible por 568 y lanzar un Job desde el CronJob suspendido son decisiones de despliegue del operador.
 - **El cliente** (cores, ES-DE, mapeo del mando) es T7: se documenta, no se empaqueta.
 - **Storage y lifecycle** siguen en `docs/guides/arr-stack-storage-strategy.md` y en L0. Este documento no agrega clases ni PVCs.
 

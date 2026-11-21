@@ -11,6 +11,8 @@ SSOT del *para qué*. El *cómo* vive en `docs/guides/arr-stack-standards.md` (L
 
 La intención rectora del vault personal es **PANSOFÍA**: *"aspirar a conocer de forma unificada la totalidad de lo real —de la ciencia al arte, filosofía y esoterismo incluidos— como una sola obra de aprendizaje de largo plazo. No nombra un contenedor ni un resultado: nombra el para qué…"* (`~/pkm/200 - memoria/SILO - pkm/glosario del vault.md:41-45`, acuñado 2026-11-17).
 
+Aplicación en juegos y comparación con esa intención: `docs/research/videogames-polymath-learning.md`.
+
 Ese glosario es explícito en dos cosas que atan este documento:
 
 1. **Prohibe el alias.** La palabra a evitar es "polimatía"; el término canónico es PANSOFÍA. Este repo usa el término canónico.

@@ -21,10 +21,10 @@ S6 — Non-goal boundary: RomM OIDC wiring remains a separate follow-up (`apps/m
 
 ## Tasks
 
-- T1 (S1-S3,S5) — Create `scripts/romm-bootstrap-admin.sh` + `scripts/tests/test-romm-bootstrap.sh` test-first: synthetic HTTP stub reproduces heartbeat, openapi.json version/shape, POST /api/users 201, login verification; fail-closed on missing tool, missing secret refs, unexpected schema, non-empty DB ambiguity, and any credential echo. Runner: `bash scripts/tests/test-romm-bootstrap.sh`. Route: writer in homelab. Commit: pending.
-- T2 (S1-S2,S5-S6) — Wire the flag and the runbook: add `DISABLE_SETUP_WIZARD: "true"` to `apps/media/romm/base/helm-release.yaml` env block only when T1 is green; document the new step in `apps/media/romm/base/README.md` with credential refs (names only), the exact command, idempotency, rollback (remove flag → wizard returns on empty DB), and the live unknowns that must be verified before first apply. Route: writer. Commit: pending.
-- T3 (S4) — Write `docs/research/romm-headless-admin-feature-request.md`: evidence-backed draft with title, problem, current behaviour quotes, proposed env/config keys (`ROMM_INITIAL_ADMIN_USERNAME/EMAIL/PASSWORD_FILE` or equivalent), idempotency semantics, and links to PR #2495 / issue #2346. Mark status `DRAFT — not submitted`. Route: writer. Commit: pending.
-- T4 (S1-S6) — Run scoped checks (`bash -n`, `shellcheck`, focused test, doc-links) and record verdicts; live apply is explicitly NOT executed in this feature. Route: inline parent. Commit: n/a.
+- T1 (S1-S3,S5) — DONE. `scripts/romm-bootstrap-admin.sh` + 14-case stub suite: RED 0/19 → GREEN 14/14. Flags: `--url --user-file --email --password-file [--timeout] [--dry-run]`; fail-closed 0/2/3/4/5/6; no credential echo proven by stub-log assertions. Commit: `c60e1fca9`.
+- T2 (S1-S2,S5-S6) — DONE. `DISABLE_SETUP_WIZARD: "true"` appears exactly once in the HelmRelease env block; README runbook with credential refs (names only), idempotency, rollback, five live unknowns and unchanged identity-plane boundary. Commit: `c60e1fca9`.
+- T3 (S4) — DONE. 128-line DRAFT feature request, `DRAFT — not submitted`, evidence from ODD L2 with URLs; publication requires operator approval. Commit: `c60e1fca9`.
+- T4 (S1-S6) — DONE. Parent checks: bootstrap 14/14, doc-links PASS (3 files), `bash -n` OK, shellcheck clean, flag count 1. Live apply explicitly NOT executed. Commit: n/a.
 
 ## Log
 
@@ -35,3 +35,5 @@ L2 (evidence): RomM docs 5.4.0 — “The wizard collects a username, email, and
 L3 (local evidence): ESO `apps/media/romm/base/security/external-secret.yaml:4,11-12,38-52` projects only `auth_secret_key` and `db_password` from `k8s/media/romm`; contract declared at `contracts/contract.yaml:543-556`; Helm consumers `helm-release.yaml:143-147,152-156`; OIDC deferred at `:193-196` and `README.md:124-126`; RomM behind Authelia ExternalAuth (`route-http.yaml:49-73`) with native login as break-glass (`README.md:26`). No existing ODD for RomM auth/setup.
 
 L4 (non-goals): no credential values in repo/log/tests; no DB-row injection; no OIDC wiring; no route/filter change; no live apply against the running RomM; no upstream issue submission without operator approval; no push/PR.
+
+L5 (closure, 2026-11-20): all four tasks landed in signed commit `c60e1fca9`. Parent caught a real runbook/script interface mismatch — T2 documented `--username-file`/`--email-file` while T1 implements `--user-file`/`--email` — and aligned the README to the actual CLI before commit. No live apply: the five unknowns in L2 remain gated, and `DISABLE_SETUP_WIZARD` is authored but not applied. The upstream draft is local only.

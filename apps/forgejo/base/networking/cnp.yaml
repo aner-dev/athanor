@@ -30,11 +30,14 @@ spec:
             - port: "2222"
               protocol: TCP
 
-    # 1b. Internal SSH access from the Flux source-controller.
-    #     source-controller is the pod that fetches GitRepository; it is not
+    # 1b. Internal SSH + HTTP/registry access from the Flux source-controller.
+    #     source-controller fetches GitRepository over SSH and OCIRepository
+    #     over the in-cluster Forgejo service HTTP port. It is not
     #     notification-controller and does not arrive as world, host, or
-    #     ingress. The least-privilege lane is its SA + namespace pin on SSH.
-    #     Egress is already allowed by the flux-operator CNP.
+    #     ingress. The least-privilege lane is its SA + namespace pin on both
+    #     ports. Egress is already allowed by the flux-operator CNP. The :3000
+    #     half was proven necessary on 2026-11-20 when the Tankarr
+    #     OCIRepository SYN timed out at the Forgejo endpoint.
     - fromEndpoints:
         - matchLabels:
             io.cilium.k8s.policy.serviceaccount: "source-controller"
@@ -42,6 +45,8 @@ spec:
       toPorts:
         - ports:
             - port: "2222"
+              protocol: TCP
+            - port: "3000"
               protocol: TCP
 
     # 1c. Internal SSH access from the Flux image-automation-controller.

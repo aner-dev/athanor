@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+#MISE description="Hardlink a qBit free-audiobook MP3 set into the audiobooks destination (offline, stdout)"
+#USAGE flag "--record <file>" help="Normalised record JSON from free-audiobook-metadata.py."
+#USAGE flag "--source <dir>" help="qBit complete directory containing the downloaded MP3s."
+#USAGE flag "--dest-root <dir>" help="Root under which the destination directory is created."
+#
+# Thin wrapper for scripts/free-audiobook-import.py (odd/tasks/free-audiobook-torrent-lane.md
+# T8): stdlib only, no network, no credential, hardlink-only. One JSON object on
+# stdout on success; exit 1 with a diagnostic on stderr and no stdout on failure.
+# Resolves the script from the repo root so the task works from any directory.
+
+set -euo pipefail
+
+task_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+repo_root="$(cd "${task_dir}/../../.." && pwd)"
+
+exec python3 "${repo_root}/scripts/free-audiobook-import.py" "$@"

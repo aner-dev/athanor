@@ -27,6 +27,7 @@ Header: separate free/torrent audiobook lane — Internet Archive + LibriVox + O
 - [x] T5 Offline metadata ingester + mise task + tests from Archive/LibriVox/OpenLibrary dumps (S1,S4) Route: bounded worker + tests Commit: this slice (scripts/free-audiobook-metadata.py)
 - [ ] T6 k3d validation, CNP/egress and independent verifier for item 1 + item 3 (S1) Route: k3d-local-dev + gentle-ai-verify Commit: slice D
 - [ ] T7 Docs/ADR if needed, base-integrity, PR and close (S1-S5) Route: inline Commit: final slice
+- [x] T8 Remediate verifier findings: audio-byte import writer, provenance fields, narrator parsing, ABS writer-identity contract (S1,S4) Route: bounded worker + tests Commit: this slice (scripts/free-audiobook-import.py)
 
 ## Log
 
@@ -41,3 +42,5 @@ Header: separate free/torrent audiobook lane — Internet Archive + LibriVox + O
 - L9: T3 evidence: `odd/free-audiobook-torrent-lane/handoff/t3-provider-gates.md` — Internet Archive passes G1/G2/G5 and has no seed obligation; G4 named with `legendsjewsvol4_1705_librivox` (PDM 1.0). Generalist trackers excluded by the free/public-domain constraint; MAM excluded by ratio + VPN-parity. Row NOT ticked; no CNP derived.
 - L10: T4 evidence: `odd/free-audiobook-torrent-lane/handoff/t4-import-writer.md` — MP3 set chosen as the ABS ingest contract (764,651,571 B / 47783 s); M4B alternative deferred. Whole-claim mount without `subPath`, hardlink-only, fail-closed collisions, no tag rewrite. Risk items 1 and 3 assigned to the T6 verifier.
 - L11: T5 evidence: `odd/free-audiobook-torrent-lane/handoff/t5-metadata-ingester.md` — RED 7 failures before implementation, GREEN 7 OK after; parent re-ran tests, `py_compile` and `bash -n` green. Three new files only; no network imports.
+- L12: Independent verifier returned FINDINGS, so T6 does not PASS yet. Blockers: (a) no audio-byte import writer implementation; (b) provenance `captured_at`/`source_sha256` absent from the ingester output; (c) design called the importer sole owner of the `audiobooks` subtree while `apps/media/audiobookshelf/base/helm-release.yaml` declares that subtree producer-owned with ABS RW for sidecar/progress/cover cache only. Advisory: Oxford-comma narrator split. T8 opened; design already amended to the audio-byte-level writer contract.
+- L13: T8 evidence: `odd/free-audiobook-torrent-lane/handoff/t8-verifier-remediation.md` — 10 metadata tests + 12 import tests GREEN after RED; parent re-ran both suites, `py_compile` and `bash -n` green. Verifier blockers B1 and B2 addressed; re-verification required before T6 can close.

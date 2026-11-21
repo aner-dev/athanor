@@ -7,9 +7,11 @@ diagnostic on stderr, nothing on stdout.
 """
 
 import argparse
+import hashlib
 import json
 import re
 import sys
+from datetime import datetime, timezone
 
 MP3_FORMAT = "128Kbps MP3"
 TORRENT_FORMAT = "Archive BitTorrent"
@@ -50,6 +52,9 @@ def parse_narrators(description):
         )
     phrase = match.group(1).strip().rstrip(".").strip()
     narrators = [name.strip() for name in re.split(r",\s*|\s+and\s+", phrase) if name.strip()]
+    narrators = [re.sub(r"^and\s+", "", name, flags=re.IGNORECASE).strip()
+                 for name in narrators]
+    narrators = [name for name in narrators if name]
     if not narrators:
         raise IngestError(
             "missing required field: description (no 'Read in English by ...' names)"
@@ -86,7 +91,7 @@ def derive_torrent(files):
     return require_text(torrent, "name"), require_text(torrent, "btih")
 
 
-def derive(item):
+def derive(item, source_sha256, captured_at):
     if not isinstance(item, dict):
         raise IngestError("input must be a JSON object")
     metadata = item.get("metadata")
@@ -110,17 +115,23 @@ def derive(item):
         "audio_file_count": audio_file_count,
         "torrent_name": torrent_name,
         "torrent_btih": torrent_btih,
+        "captured_at": captured_at,
+        "source_sha256": source_sha256,
     }
 
 
 def load_item(path):
+    """Return (parsed item, sha256 of the exact bytes consumed)."""
     try:
         if path is None:
-            return json.load(sys.stdin)
-        with open(path, "r", encoding="utf-8") as handle:
-            return json.load(handle)
+            raw = sys.stdin.buffer.read()
+        else:
+            with open(path, "rb") as handle:
+                raw = handle.read()
+        item = json.loads(raw.decode("utf-8"))
     except (OSError, UnicodeError, json.JSONDecodeError) as exc:
         raise IngestError(f"cannot read input JSON: {exc}") from exc
+    return item, hashlib.sha256(raw).hexdigest()
 
 
 def main(argv=None):
@@ -131,9 +142,20 @@ def main(argv=None):
         "--input", metavar="FILE",
         help="Internet Archive item JSON file (default: stdin). No network calls.",
     )
+    parser.add_argument(
+        "--captured-at", metavar="ISO",
+        help="provenance capture timestamp (default: current UTC ISO-8601 with Z)",
+    )
     args = parser.parse_args(argv)
+    captured_at = args.captured_at
+    if captured_at is None:
+        captured_at = (
+            datetime.now(timezone.utc).replace(microsecond=0)
+            .isoformat().replace("+00:00", "Z")
+        )
     try:
-        record = derive(load_item(args.input))
+        item, source_sha256 = load_item(args.input)
+        record = derive(item, source_sha256, captured_at)
     except IngestError as exc:
         print(f"{PREFIX} {exc}", file=sys.stderr)
         return 1

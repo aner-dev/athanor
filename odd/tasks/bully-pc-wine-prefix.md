@@ -43,4 +43,12 @@ L7. Prefix work done: `/home/aner/roms/pc/bully/installer` holds 112 extracted f
 
 L8. Launcher work done: sysadmin gained `wine` enum + `WINEPREFIX` dispatch, registry 18/18 and launcher 37/37 GREEN, `bash -n`/`shellcheck` exit 0. Bully installer title dry-run exits 0 and shows `launch=wine /home/aner/roms/pc/bully/installer/setup.exe`.
 
-L9. Blocked: package install requires an interactive `doas` password (`doas -n true` exit 1). No Wine binary exists yet, so the real installer has not run and the feature is not closed.
+L9. Human ran `doas pacman -S --noconfirm wine-staging winetricks`; `wine --version` reports `wine-11.22 (Staging)` and `winetricks --version` reports `20260125`.
+
+L10. Prefix initialization needed one GUI click in the Wine Mono Installer; after accepting it, `wineboot -u` completed and `wine cmd /c echo PREFIX_OK` exited 0. Prefix size: 689 MB.
+
+L11. Silent InstallShield attempt `setup.exe /s /v/qn` exited 253, so the wizard was driven through the GUI: user info accepted, EULA accepted, DirectX 9 installed, game files installed. `Bully.exe` landed at `/home/aner/roms/pc/bully/prefix/drive_c/Program Files (x86)/Rockstar Games/Bully Scholarship Edition/Bully.exe` (8,204,288 bytes). `game-launch` reported `launched=bully-pc-installer`.
+
+L12. Real game launch through `game-launch --title bully-pc --skip-measure` exited 0; `Bully.exe` PID `17949` was observed and a screenshot showed the fully rendered Bullworth campus with HUD and character, not just a process.
+
+L13. Feature closed. No VERIFIED manifest entry, no cluster publication, no push or PR.

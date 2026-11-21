@@ -4,7 +4,7 @@ The homelab currently has no RSS reader workload, ODD task or ADR, yet Miniflux 
 
 Status: Active. Date: 2026-11-21 (last Status change).
 Branch `docs/rss-news-rationale` from `forgejo/main` `ac4cfbb19ed1f3de54c8bc47372b5ae2d5754d51`. Delivery: `single-pr`. Test runner: `none (docs-only; structural checks: scripts/check-odd-plan.sh + markdown link scan)`.
-Lane: `L2-L3 local` (docs-only; local markdown checks, no cluster access).
+Lane: L2-L3 local (docs-only; local markdown checks, no cluster access).
 
 ## Problem
 
@@ -23,8 +23,8 @@ There is no canonical document explaining why each homelab deployment exists in 
 
 - T1 [x] S1-S6 — Open `docs/rss-news-rationale` off `forgejo/main`, set marker, write this feature doc as commit #1. Route: inline. Commit identity: `6fd2688511687e45b4ebdb0d7ac228bc238213fd`. Handoff: `odd/rss-news-rationale/handoff/t1-lane.md`.
 - T2 [x] S5-S6 — Write `docs/research/rss-reader-selection.md` with the multi-source comparison table, evidence and verdict. Route: inline. Commit identity: pending (this slice). Handoff: `odd/rss-news-rationale/handoff/t2-report.md`.
-- T3 [x] S1-S4, S6 — Write `docs/research/homelab-functional-necessities-rationale.md` and one row per doc in `docs/research/INDEX.md`. Route: inline. Commit identity: pending (this slice). Handoff: `odd/rss-news-rationale/handoff/t3-ssot.md`.
-- T4 [ ] S1-S6 — Verify markdown structure/links, `scripts/check-odd-plan.sh`, base integrity, signed commits; mark tasks done with handoff envelopes. Route: inline. Commit identity: pending.
+- T3 [x] S1-S4, S6 — Write `docs/research/homelab-functional-necessities-rationale.md` and one row per doc in `docs/research/INDEX.md`. Route: inline. Commit identity: `015d43f3e16bf3dc0597d1da72da4e329dd169cf`. Handoff: `odd/rss-news-rationale/handoff/t3-ssot.md`.
+- T4 [x] S1-S6 — Verify markdown structure/links, `scripts/check-odd-plan.sh`, base integrity, signed commits; mark tasks done with handoff envelopes. Route: inline. Commit identity: pending (this slice). Handoff: `odd/rss-news-rationale/handoff/t4-checks.md`.
 
 ## Log
 
@@ -35,4 +35,5 @@ There is no canonical document explaining why each homelab deployment exists in 
 - L3 (state, 2026-11-21): Lane created at `/home/aner/workspaces/homelab.docs-rss-news-rationale`; marker `🧭 rss-news-rationale` set; principal checkout left untouched.
 - L4 (state, 2026-11-21): T1 done — commit `6fd2688511687e45b4ebdb0d7ac228bc238213fd`, GPG signature verified (`%G?=G`); handoff `odd/rss-news-rationale/handoff/t1-lane.md`. The `899 commits since main` slice message is base divergence (local `main` trails `forgejo/main` by 898), not authored work in this lane.
 - L5 (state, 2026-11-21): T2 done — `docs/research/rss-reader-selection.md` committed at `66b73fe6a48b4d9d0ab2439f59ab9eec61a1a2c2` with verdict Miniflux / FreshRSS / CommaFeed, 9-candidate survey, per-criterion table, homelab decision table, prompt fact-check and primary sources. Handoff `odd/rss-news-rationale/handoff/t2-report.md`.
-- L6 (state, 2026-11-21): T3 done — `docs/research/homelab-functional-necessities-rationale.md` written as rationale SSOT (13 necessity rows, lifespan principles, update checklist, no-goals), plus two newest-first rows in `docs/research/INDEX.md` and snapshot advanced to 2026-11-21. Handoff `odd/rss-news-rationale/handoff/t3-ssot.md`.
+- L6 (state, 2026-11-21): T3 done — `docs/research/homelab-functional-necessities-rationale.md` committed at `015d43f3e16bf3dc0597d1da72da4e329dd169cf` as rationale SSOT (13 necessity rows, lifespan principles, update checklist, no-goals), plus two newest-first rows in `docs/research/INDEX.md` and snapshot advanced to 2026-11-21. Handoff `odd/rss-news-rationale/handoff/t3-ssot.md`.
+- L7 (evidence, 2026-11-21): T4 verification — `scripts/check-odd-plan.sh` initially FAIL on backticked `Lane:` header, corrected to plain `Lane: L2-L3 local (...)`; markdown link scan 74 links / 0 broken; `scripts/check-base-integrity.sh --base forgejo/main --all` PASS (merge-base `ac4cfbb19`, ancestry PASS, tree-drift PASS, 3 ahead / 0 behind); all commits `%G?=G`. Handoff `odd/rss-news-rationale/handoff/t4-checks.md`. No PR or push was opened.

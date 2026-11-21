@@ -16,7 +16,7 @@ from datetime import datetime
 
 PREFIX = "free-audiobook-import:"
 IMPORTER_IDENTITY = "free-audiobook-import"
-MP3_SUFFIX = ".mp3"
+DEFAULT_SUFFIX = ".mp3"
 SIDECAR_NAME = ".free-audiobook-import.json"
 INVALID_NAME_CHARS = re.compile(r"[^A-Za-z0-9._ -]")
 REPEATED_DASH = re.compile(r"-+")
@@ -88,7 +88,7 @@ def destination_name(record):
     return name
 
 
-def source_mp3s(source):
+def source_mp3s(source, suffix=DEFAULT_SUFFIX):
     if not os.path.isdir(source):
         raise ImportFailure(f"source is not a directory: {source}")
     try:
@@ -97,7 +97,7 @@ def source_mp3s(source):
         raise ImportFailure(f"cannot list source directory: {exc}") from exc
     tracks = []
     for entry in entries:
-        if not entry.name.endswith(MP3_SUFFIX):
+        if not entry.name.lower().endswith(suffix.lower()):
             continue
         try:
             info = entry.stat(follow_symlinks=False)
@@ -106,7 +106,7 @@ def source_mp3s(source):
         if stat.S_ISREG(info.st_mode):
             tracks.append((entry.path, entry.name, info.st_size))
     if not tracks:
-        raise ImportFailure(f"no {MP3_SUFFIX} regular files in source: {source}")
+        raise ImportFailure(f"no {suffix} regular files in source: {source}")
     return tracks
 
 
@@ -182,10 +182,15 @@ def main(argv=None):
                         help="qBit complete directory containing the downloaded MP3s")
     parser.add_argument("--dest-root", metavar="DIR", required=True,
                         help="root under which the destination directory is created")
+    parser.add_argument("--suffix", metavar="EXT", default=DEFAULT_SUFFIX,
+                        help=f"audio filename suffix to import (default: {DEFAULT_SUFFIX})")
     args = parser.parse_args(argv)
+    if not args.suffix.startswith(".") or len(args.suffix) < 2:
+        print(f"{PREFIX} invalid --suffix: {args.suffix!r}", file=sys.stderr)
+        return 1
     try:
         record = load_record(args.record)
-        tracks = source_mp3s(args.source)
+        tracks = source_mp3s(args.source, args.suffix)
         destination, linked_count, linked_bytes = link_tracks(
             record, tracks, args.source, args.dest_root
         )

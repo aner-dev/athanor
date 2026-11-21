@@ -31,9 +31,9 @@ Cobertura inicial: gaps transversales. Las filas por workload específico se agr
 | ID | Necesidad funcional / gap | Por qué importa (carrera + vida) | Respuesta en el homelab | Evidencia | Estado |
 | --- | --- | --- | --- | --- | --- |
 | N1 | Aprender Kubernetes en profundidad y poder demostrarlo | Diferencia entre “uso K8s” y “operó un cluster con contratos”; el mercado paga lo segundo | Declaración total: Flux, Kustomize, ADRs, pruebas L1-L6 y postmortems | `AGENTS.md` (Purpose); `docs/guides/testing-and-validation.md` | Anchored |
-| N2 | Backbone de interacción con internet asistida por AI | El informarse es infraestructura personal, no hábito dependiente de plataformas | Capa RSS self-host (Miniflux decidido) + stack fetch local (CRW/SearXNG) + feeds propios | [rss-reader-selection](rss-reader-selection.md); `docs/research/agentic-fetch-resilience.md`; `src/personal-site/config.toml:10,24` | Decisión tomada, deployment pendiente |
+| N2 | Backbone de interacción con internet asistida por AI | El informarse es infraestructura personal, no hábito dependiente de plataformas | Capa RSS self-host (Miniflux decidido) + stack fetch local (CRW/SearXNG) + feeds propios | [rss-reader-selection](rss-reader-selection.md) §§11-13; `docs/research/agentic-fetch-resilience.md`; `src/personal-site/config.toml:10,24` | Decisión tomada, deployment pendiente |
 | N3 | Portabilidad y propiedad de la información | Un SaaS puede cambiar el algoritmo o cerrar; el OPML y el archivo son tuyos | OPML como activo, full-text en Postgres, backup canónico | [rss-reader-selection](rss-reader-selection.md) §2; ADR-047/052 | Principio |
-| N4 | Filtrado, performance, privacidad y seguridad del flujo de noticias | Pedido explícito; optimizar las cuatro variables sin delegarlas | Reglas + scraper + full-text, fetch propio, OIDC, egress CNP | [rss-reader-selection](rss-reader-selection.md) §5-7; ADR-119; ADR-037 | Decisión tomada |
+| N4 | Filtrado, performance, privacidad y seguridad del flujo de noticias | Pedido explícito; optimizar las cuatro variables sin delegarlas | Reglas + scraper + full-text, fetch propio, OIDC, egress CNP | [rss-reader-selection](rss-reader-selection.md) §§5-7, §§11-13; ADR-119; ADR-037 | Decisión tomada |
 | N5 | Gobernanza de decisiones y anti-rot | Sin rationale, el cluster se vuelve arqueología; cada cambio necesita un porqué | ADRs + research index + este SSOT | `docs/adr/INDEX.md:5`; `docs/research/INDEX.md:3-5` | Anchored |
 | N6 | Secretos sin exposición ni deriva | Un token filtrado cuesta más que cualquier uptime | SOPS/Teller para bootstrap, OpenBao + ESO para apps, valores nunca en transcript | ADR-032; ADR-088; `docs/guides/homelab-secret-management.md` | Anchored |
 | N7 | Observabilidad y detección temprana | No podés aprender de un incidente que no mediste | VictoriaMetrics/Logs/Traces + ntfy por app; scrape como contrato | `docs/guides/new-workload-observability-standard.md`; `alerts-manager-ntfy.yaml:56` | Anchored |
@@ -43,6 +43,7 @@ Cobertura inicial: gaps transversales. Las filas por workload específico se agr
 | N11 | Entrega confiable y baja fricción de cambio | Un cambio no debería ser una apuesta | Commits firmados, base integrity, Renovate con policy, gates CI | ADR-087; ADR-015; `.forgejo/workflows/pr-gate.yaml` | Anchored |
 | N12 | Aislamiento y resumabilidad del trabajo | Sesiones se cortan; el worktree tiene que contar la historia | Una rama = un worktree = un documento vivo ODD | `docs/conventions/worktree-workflow.md`; `docs/conventions/branch-worktree-naming.md` | Anchored |
 | N13 | Conocimiento local y cultura de fuentes | Repetir el mismo error no es aprendizaje | TILs, ADRs, skills y research enlazados desde el índice | `docs/til/README.md`; `docs/research/INDEX.md` | Anchored |
+| N14 | Anonimato y transporte de fetch de fuentes externas | La privacidad del flujo de información se degrada si el fetch queda atado a perfiles third-party; la decisión debe sobrevivir al lector | No cambia el modelo pull ni el archivo local: sidecar HTTP CONNECT (Tor→privoxy o gost) delante de Miniflux vía `HTTP_PROXY`, con CNP FQDN y SSRF en off; SOCKS5 nativo queda descartado | [rss-reader-selection](rss-reader-selection.md) §13; `apps/media/gost/base/helm-release.yaml:42-50,71-91`; `docs/research/youtube-egress-privacy.md:9-20,21-31` | Decisión de diseño, implementación pendiente |
 
 ## 4. Decisiones derivadas
 
@@ -51,6 +52,8 @@ Cobertura inicial: gaps transversales. Las filas por workload específico se agr
 | Lector RSS / agregador de noticias | [rss-reader-selection](rss-reader-selection.md) | Miniflux titular; FreshRSS relevo si aparece la necesidad de queries/XPath + multiusuario; CommaFeed tercero |
 | Capa de fetch para agentes | `docs/research/agentic-fetch-resilience.md` | CRW (L2) + SearXNG (L3), pagado default 0 |
 | Presencia pública | `odd/tasks/personal-site.md` | Zola, EN+ES, RSS por idioma desde el inicio |
+| Vehículo de chart para Miniflux | [rss-reader-selection](rss-reader-selection.md) §12 | bjw-s app-template con pin OCI compartido + digest; excepción registrada a ADR-113 por chart stale, Bitnami PostgreSQL embebido, ausencia de digest y propiedad de secretos/CNP fuera del chart |
+| Transporte de fetch / anonimato | [rss-reader-selection](rss-reader-selection.md) §13 | HTTP CONNECT sidecar delante de `HTTP_PROXY`, nunca SOCKS5 nativo; pull por GET se mantiene; implementación pendiente y SSRF con proxy sin probar |
 
 ## 5. Cómo mantener este SSOT
 
@@ -69,4 +72,4 @@ Cobertura inicial: gaps transversales. Las filas por workload específico se agr
 
 ## 7. Próximo paso
 
-Cuando se abra el worktree del deployment de Miniflux, este SSOT se actualiza en la fila N2/N4 con el commit real y la evidencia live de scrape; el research de selección queda como justificación inmutable.
+Cuando se abra el worktree del deployment de Miniflux, se aplica primero la decisión de vehículo de §12: bjw-s app-template sobre el pin OCI compartido, con digest explícito y PostgreSQL en CNPG. La capa de anonimato de §13 queda como hipótesis a probar: sidecar HTTP CONNECT delante de `HTTP_PROXY`, CNP con FQDN explícitos y verificación del bloqueo SSRF con proxy activo. Este SSOT se actualiza en N2/N4/N14 con el commit real y la evidencia live de scrape; el research de selección queda como justificación inmutable.

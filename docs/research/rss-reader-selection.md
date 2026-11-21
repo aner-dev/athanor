@@ -1,13 +1,13 @@
 # Research: selección del lector RSS (Miniflux vs resto)
 
 Fecha: 2026-11-21. Estado: VEREDICTO — Miniflux titular, FreshRSS único relevo serio, CommaFeed tercero.
-Origen: prompt del operador (2026-11-21) + scout multi-fuente sobre docs primarias + spot-check propio. Los números de footprints son *vendor claims* salvo indicación contraria; no hay benchmarks independientes ni lecturas de cluster live.
+Origen: prompt del operador (2026-11-21) + scout multi-fuente sobre docs primarias + spot-check propio + segunda pasada curada (2026-11-21) sobre candidatos periféricos, vehículo de chart y transporte de fetch, con evidencia en §§11-13. Los números de footprints son *vendor claims* salvo indicación contraria; no hay benchmarks independientes ni lecturas de cluster live.
 
 ## 1. Resumen ejecutivo
 
-**Miniflux es el mejor default para este homelab.** No gana por ser el nombre que el operador conocía: gana porque encaja con las restricciones ya escritas del repo (OIDC interno, CNPG/Barman, egress CNP explícito, ntfy como sink) y porque su release 2.3.5 tiene hardening verificable. El costo es PostgreSQL obligatorio y un chart de comunidad a vendorizar.
+**Miniflux es el mejor default para este homelab.** No gana por ser el nombre que el operador conocía: gana porque encaja con las restricciones ya escritas del repo (OIDC interno, CNPG/Barman, egress CNP explícito, ntfy como sink) y porque su release 2.3.5 tiene hardening verificable. El costo es PostgreSQL obligatorio y articular el deployment sobre la base ya construida del repo: la decisión de vehículo es bjw-s app-template con un pin compartido y revisado, no vendorizar un chart de comunidad (§12).
 
-FreshRSS es el relevo si algún día se quiere un lenguaje de queries/XPath más agresivo y multiusuario con SQLite, aceptando la superficie PHP y la trampa de `trusted_sources` (un proxy mal protegido entrega admin). CommaFeed queda tercero: buen binario nativo y APIs, pero OIDC no verificado y JVM a tunear.
+FreshRSS es el relevo si algún día se quiere un lenguaje de queries/XPath más agresivo y multiusuario con SQLite, aceptando la superficie PHP y la trampa de `trusted_sources` (un proxy mal protegido entrega admin). CommaFeed queda tercero: buen binario nativo y APIs, pero OIDC confirmado ausente (issue #2202, feature request abierta) y JVM a tunear.
 
 ## 2. Qué es RSS (corrección conceptual)
 
@@ -44,8 +44,8 @@ No existe workload, ODD task ni ADR de lector RSS en `apps/`, `odd/tasks/` ni `d
 | --- | --- |
 | **Miniflux** | Titular. Go single binary + Postgres, OIDC genérico, OPML/REST/Fever/GReader, full-text, 25+ sinks, `/metrics` opt-in. |
 | **FreshRSS** | Relevo. AGPL, PHP, PG/SQLite/MySQL, XPath + WebSub + queries, OIDC, SSRF bloqueado por defecto. Surface PHP y proxy-trust footgun. |
-| **CommaFeed** | Tercero. Quarkus/React, H2/PG/MySQL, REST + Fever + GReader, `block-local-addresses=true`, push. OIDC no verificado; JVM a tunear. |
-| **Tiny Tiny RSS** | Fallback plugin-rich. Proyecto original retirado 2025-11-01; fork comunitario activo. DB/OIDC/API a re-verificar antes de adoptar. |
+| **CommaFeed** | Tercero. Quarkus/React, H2/PG/MySQL, REST + Fever + GReader, `block-local-addresses=true`, push. OIDC confirmado ausente (issue #2202); JVM a tunear. |
+| **Tiny Tiny RSS** | Fallback plugin-rich. Repo canónico `tt-rss/tt-rss` no archivado (push 2026-11-21), GPL-3.0, PHP; PostgreSQL recomendado en wiki para Docker; OIDC sólo vía plugin separado `tt-rss-plugin-auth-oidc`. No desplaza el shortlist (§11). |
 | **Selfoss** | Minimalista. PHP + SQLite, OPML solo import, mantenimiento de una persona. Sin evidencia de OIDC/API. |
 | **FeedHQ** | Descartado: Django + Postgres + Redis + Elasticsearch → pesado para single-node. |
 | **RSSHub / rss-bridge** | No son lectores, son generadores de feeds. Solo detrás del lector y con egress aislado. |
@@ -59,9 +59,9 @@ No existe workload, ODD task ni ADR de lector RSS en `apps/`, `odd/tasks/` ni `d
 | **Filtrado** | regex include/exclude, CSS scraper, full-text Postgres | XPath, queries propias, WebSub, OPML reshare | reglas auto-mark, REST/Fever/GReader | plugins (TT-RSS); mínimo en Selfoss | ranking opaco, no auditable |
 | **Performance** | Go binario único; “pocos MB” es *vendor claim* | PHP; claim de Pi con 150 feeds <1s, *vendor claim* | Quarkus nativo, guía `-Xmx256m` | PHP variable | N/A (fuera de control) |
 | **Privacidad** | self-host, OPML portable, fetch a red privada off por defecto | self-host; allowlist interna configurable | `block-local-addresses=true` default | self-host | perfiles third-party |
-| **Seguridad** | 2.3.5: SSRF IPv6 6to4, cookies por feed, XFF, SBOM; OIDC + passkeys | SSRF bloqueado default, **pero proxy confiado = admin** | SSRF default block; requiere `session.encryption-key` estable | historial mixto / fork activo | confianza contractual |
+| **Seguridad** | 2.3.5: SSRF IPv6 6to4, cookies por feed, XFF, SBOM; OIDC + passkeys | SSRF bloqueado default, **pero proxy confiado = admin** | SSRF default block; requiere `session.encryption-key` estable; OIDC ausente (#2202) | historial mixto / fork activo | confianza contractual |
 | **Integración** | 25+ sinks (ntfy/Matrix/Telegram), webhooks, `/metrics` opt-in | mobile API + CLI | push notifications; ntfy vía release 7.5.3 | plugins | APIs cerradas/limitadas |
-| **K8s fit** | chart de la comunidad `gabe565` → vendorizar/app-template | sin Helm oficial observado | JVM → tunear recursos | Docker-first | N/A |
+| **K8s fit** | bjw-s app-template con pin OCI compartido + digest; chart `gabe565` descartado para este repo (§12) | sin Helm oficial observado | JVM → tunear recursos | Docker-first | N/A |
 | **Costo operativo** | un Postgres + un binario | stack PHP | JVM + tuning | mantenimiento manual | suscripción |
 
 ## 6. Por qué gana Miniflux
@@ -80,7 +80,7 @@ No existe workload, ODD task ni ADR de lector RSS en `apps/`, `odd/tasks/` ni `d
 | Secretos | ESO + OpenBao para OIDC client secret; no SOPS en `apps/` | ADR-088, ADR-032 |
 | Storage | Postgres → `longhorn-postgres` + Barman; assets → `athanor-media` | ADR-023/047/052 |
 | Observability | `METRICS_COLLECTOR=1` + `VMServiceScrape`; stdout; sin traces; dashboard o “no dashboard — reason” | docs Miniflux + `workload-decision-review` |
-| Chart | vendor chart de comunidad o app-template | ADR-113 |
+| Chart | bjw-s app-template con pin OCI compartido + digest; excepción documentada a la regla “vendor chart wins” (§12) | §12; ADR-113; `AGENTS.md:48` |
 | Imagen | tag exacto + digest; nunca `:latest` | ADR-009/015 |
 | Red | CNP de egress explícito; fetch a red privada off | ADR-037 |
 
@@ -97,11 +97,10 @@ Proveniencia: todo **file/cached**. Ningún veredicto de red se llama “reachab
 
 ## 9. Lo que queda abierto
 
-- Sin benchmarks independientes de memoria/CPU para ningún candidato; todo footprint es auto-reportado.
-- Fecha exacta del release 1.30.4 de FreshRSS no extraída.
-- OIDC de CommaFeed no verificado en docs primarias.
-- Estado de DB/OIDC/API del fork actual de TT-RSS sin re-verificar.
-- Sin chart oficial para los demás candidatos; sin datos live de cluster.
+- La env/key por cookie de feed aparece sólo en release notes; no figura en la página de configuración actual: se mantiene como *claim* hasta verificarlo en la imagen fijada.
+- El path exacto del código Go que ejecuta el GET (y cómo `ProxyFromEnvironment` alcanza cada feed) no fue re-verificado en esta pasada.
+- El cruce entre proxy y SSRF necesita prueba live: no está demostrado que `FETCHER_ALLOW_PRIVATE_NETWORKS`, `FETCHER_ALLOW_PRIVATE_FEED_PROXY` e `INTEGRATION_ALLOW_PRIVATE_NETWORKS` sigan denegando red privada con proxy configurado.
+- Sin acceso a cluster ni a red en esta ronda: ningún reachable, egress real ni pull a fuentes externas fue medido.
 
 ## 10. Fuentes
 
@@ -110,3 +109,90 @@ Proveniencia: todo **file/cached**. Ningún veredicto de red se llama “reachab
 - [FreshRSS access control](https://freshrss.github.io/FreshRSS/en/admins/09_AccessControl.html) — SSRF default block, trusted-proxy warning, OIDC.
 - [CommaFeed documentation](https://athou.github.io/commafeed/documentation) — `block-local-addresses=true`, push notifications.
 - Repos primarios observados: `miniflux/v2`, `FreshRSS/FreshRSS`, `Athou/commafeed`, `tt-rss/tt-rss`, `fossar/selfoss`, `FeedHQ/feedhq`, `DIYgod/RSSHub`, `RSSBridge/rss-bridge`, `newsboat/newsboat`, `brentsimmons/NetNewsWire`.
+- Candidatos periféricos (§11): [Nextcloud News API](https://api.github.com/repos/nextcloud/news); [Nextcloud app store](https://apps.nextcloud.com/apps/news); [Goodnews search](https://api.github.com/search/repositories?q=goodnews+rss+reader+in:name,description&sort=updated); [Follow/Folo](https://hysenlabs.com/projects/rssnext-folo); [FeedMe README](https://github.com/Seanium/FeedMe/blob/main/README.en.md); [Thunderbird RSS guide](https://blog.thunderbird.net/2022/05/thunderbird-rss-feeds-guide-favorite-content-to-the-inbox/); [BazQux](https://bazqux.com/); [BazQux FAQ](https://bazqux.com/faq); [BazQux API](https://github.com/bazqux/bazqux-api); [CommaFeed #2202](https://api.github.com/repos/Athou/commafeed/issues/2202); [tt-rss repo](https://api.github.com/repos/tt-rss/tt-rss); [tt-rss OIDC plugin](https://github.com/tt-rss/tt-rss-plugin-auth-oidc).
+- Vehículo de chart (§12): [ArtifactHub gabe565/miniflux](https://artifacthub.io/api/v1/packages/helm/gabe565/miniflux); [Chart.yaml](https://raw.githubusercontent.com/gabe565/charts/main/charts/miniflux/Chart.yaml); [values.yaml](https://raw.githubusercontent.com/gabe565/charts/main/charts/miniflux/values.yaml); [historial del chart](https://api.github.com/repos/gabe565/charts/commits?path=charts%2Fminiflux&per_page=5); [PR #738](https://github.com/gabe565/charts/pull/738).
+- Doctrina y ejemplos del repo (§12): `AGENTS.md:48`; `docs/adr/113-chart-vehicle-default.md:13`; `docs/conventions/chart-vehicle.md:6-16`; `docs/adr/065-retire-vendored-upstream-values.md:20-25`; vía nativa en `apps/linkding/base/repository-helm.yaml:1-9`, `apps/linkding/base/kustomization.yaml:7-8`, `apps/linkding/base/helm-release.yaml:11-15,25-36,52-70` y `apps/authelia/base/helm-release.yaml:11-15,28-45`; vía app-template en `infrastructure/controllers/core/system/app-template/base/repository-oci.yaml:10-17`, `apps/media/jellyfin/base/helm-release.yaml:11-18,232,274-290,343-360,411-415`, `apps/media/soularr/base/networking/cnp.yaml:10-11` y `docs/conventions/app-template-values-subset.md:11-30`.
+- Transporte y anonimato (§13): [configuración Miniflux](https://miniflux.app/docs/configuration.html); [issue SOCKS5 #2007](https://github.com/miniflux/v2/issues/2007); [búsqueda WebSub](https://api.github.com/search/issues?q=repo%3Aminiflux%2Fv2+WebSub); repo: `apps/media/gost/base/helm-release.yaml:42-50,71-91`, `docs/research/youtube-egress-privacy.md:9-20,21-31`, `apps/media/qbittorrent/base/helm-release.yaml:32-43,89-129,145-166`, `apps/media/base/namespace.yaml:37-45`, `docs/guides/airvpn-activation-runbook.md:111-123,170-173`, `apps/media/jellyfin/base/networking/cnp.yaml:55-77`, `apps/media/bazarr/base/networking/cnp.yaml:73`.
+
+## 11. Candidatos periféricos curados (segunda pasada)
+
+El shortlist no cambia: **Miniflux > FreshRSS > CommaFeed**. Ningún periférico lo desplaza. Salvo marca explícita, los hechos son observados en fuente primaria; las afirmaciones de terceros van marcadas como *claim*.
+
+| Candidato | Veredicto | Evidencia |
+| --- | --- | --- |
+| Nextcloud News | Descartado como núcleo: app AGPL-3.0 con REST, pero es un plugin dentro de un hub Nextcloud (costo PHP+DB); sin evidencia primaria de OIDC. `nextcloud/feeds` no resolvió. | [API repo](https://api.github.com/repos/nextcloud/news); [app store](https://apps.nextcloud.com/apps/news) |
+| Goodnews | Sin servidor Docker mantenido con API/filtros: las búsquedas resolvieron a proyectos desktop/Android no relacionados. | [búsqueda GitHub](https://api.github.com/search/repositories?q=goodnews+rss+reader+in:name,description&sort=updated) |
+| Follow / followapp.at | Sin evidencia primaria: falló la obtención por DNS. Folo (sucesor-shaped; *claim* de terceros de suite AGPL) es client-centric. | [Folo](https://hysenlabs.com/projects/rssnext-folo) |
+| FeedMe (Seanium) | No es lector: generador estático/Docker con resúmenes LLM; sin superficie OIDC, filtros ni API. | [README](https://github.com/Seanium/FeedMe/blob/main/README.en.md) |
+| Thunderbird RSS nativo | Cliente, no agregador: sin estado compartido, OIDC ni API. Puede pararse *encima* de Miniflux vía GReader/Fever. | [guía Thunderbird](https://blog.thunderbird.net/2022/05/thunderbird-rss-feeds-guide-favorite-content-to-the-inbox/) |
+| BazQux | Cloud-only con API GReader-compatible; viola el objetivo self-host/privacidad. Precios $30/$50 por año o $249 pago único son *vendor claim*. | [sitio](https://bazqux.com/); [FAQ](https://bazqux.com/faq); [API](https://github.com/bazqux/bazqux-api) |
+| Feedly | Contraste cloud sin cambios: sin nueva evidencia primaria en esta pasada; se mantiene §4. | Sin URL nueva; §4 |
+| CommaFeed (recheck) | OIDC confirmado ausente: issue #2202 es feature-request abierta, actualizada 2026-10-28. Tercero se mantiene. | [issue #2202](https://api.github.com/repos/Athou/commafeed/issues/2202) |
+| Tiny Tiny RSS (recheck) | Repo canónico no archivado, push 2026-11-21, GPL-3.0, PHP; PostgreSQL recomendado en wiki para Docker; OIDC sólo con plugin separado. Insuficiente para cambiar ranking. | [repo](https://api.github.com/repos/tt-rss/tt-rss); [plugin OIDC](https://github.com/tt-rss/tt-rss-plugin-auth-oidc) |
+
+## 12. Vehículo de chart: ¿chart de comunidad o app-template?
+
+**Pregunta.** ADR-113 y `docs/conventions/chart-vehicle.md:6-16` dicen que si el vendor publica chart, se usa la vía nativa; `AGENTS.md:48` y `docs/adr/113-chart-vehicle-default.md:13` son la doctrina. `docs/adr/065-retire-vendored-upstream-values.md:20-25` aclara que “vendorizar” es fijar el pin y ejecutar `helm show values` en runtime, no copiar values al repo. Acá existe chart, así que la doctrina por defecto **permitiría** `gabe565/miniflux`; elegir otra cosa es una excepción y se registra como tal.
+
+**Observaciones del chart `gabe565/miniflux` (file/cached, sin cluster):**
+
+- chart 0.9.2 / appVersion 2.2.5, publicado 2025-02; sin maintainers declarados en `Chart.yaml`; ArtifactHub `official:false`, `verified_publisher:true`; source `github.com/miniflux/v2`.
+- dependencias: `bjw-s/common` 1.5.1 + Bitnami PostgreSQL 14.0.5.
+- values: `image.repository`/`tag`/`pullPolicy`, **sin clave `digest`**; `postgresql.enabled:true` con `postgresql.persistence.enabled:false`; `serviceMonitor.main.enabled:false` (`allowedNetworks` `127.0.0.1/8`); `ingress.main.enabled:false`; env genérico acepta `OAUTH2_*` pero no `_FILE` ni knob OIDC específico.
+- probes, `podSecurityContext`, `securityContext`, persistencia e ingress vienen de la librería `common` en commit `a081de5`; no hay PVC de Miniflux de primera clase ni knob de CNP por workload.
+- último commit del chart 2025-02-19; PR #738 para subir a app 2.2.16 sigue abierta (creada 2025-02, actualizada 2026-01).
+
+Fuentes: [ArtifactHub](https://artifacthub.io/api/v1/packages/helm/gabe565/miniflux), [Chart.yaml](https://raw.githubusercontent.com/gabe565/charts/main/charts/miniflux/Chart.yaml), [values.yaml](https://raw.githubusercontent.com/gabe565/charts/main/charts/miniflux/values.yaml), [historial](https://api.github.com/repos/gabe565/charts/commits?path=charts%2Fminiflux&per_page=5), [PR #738](https://github.com/gabe565/charts/pull/738).
+
+**Base comparable del repo:** la vía nativa existe y funciona cuando el chart es mantenido — `apps/linkding/base/repository-helm.yaml:1-9` incluido por `apps/linkding/base/kustomization.yaml:7-8`, con `apps/linkding/base/helm-release.yaml:11-15,25-36,52-70` (chart 3.0.0, probes, PVC externa `longhorn-strict-local`, `secretRef`); `apps/authelia/base/helm-release.yaml:11-15,28-45` (chart oficial, CRD class 3, `securityContext` hardening, secret como archivo). La vía app-template ya tiene dueño único: `infrastructure/controllers/core/system/app-template/base/repository-oci.yaml:10-17` fija OCI 5.3.0 + digest; `apps/media/jellyfin/base/helm-release.yaml:11-18,232,274-290,343-360,411-415` muestra digest, probes HTTP propios, PVC con `helm.sh/resource-policy: keep` + label Longhorn y volumen de secreto; `apps/media/soularr/base/networking/cnp.yaml:10-11` mantiene el CNP como archivo standalone; `docs/conventions/app-template-values-subset.md:11-30` prohíbe renderizar CNPs desde values.
+
+**Costo de cada camino:**
+
+| Eje | Costo de la vía nativa (`gabe565/miniflux`) | Costo de la vía bjw-s app-template |
+| --- | --- | --- |
+| Identidad de imagen | El values no expone `digest`: hay que mirror/patch el chart para fijarlo, o aceptar sólo tag. | Digest explícito en el values del workload, apoyado en el pin OCI compartido y revisado. |
+| Base de datos | Trae Bitnami PostgreSQL con persistencia desactivada: hay que desactivarlo y además responder por qué no CNPG. | PostgreSQL queda fuera del vehículo: CNPG + Barman siguen siendo el carril canónico (ADR-023/047/052). |
+| Secretos y OIDC | Env genérico sin `_FILE` ni knob OIDC; el contrato del chart no cubre ESO file/env. | Secretos por ESO en archivo/env, con `OAUTH2_*_FILE` cuando corresponda. |
+| Red y observabilidad | Sin CNP por workload; `serviceMonitor` default off y restringido a loopback. | CNP standalone con FQDN explícitos y scrape como contrato, sin key `networkpolicies`. |
+| Mantenimiento | Auditar un chart de 2025-02, su dependencia `common` y un PR abierto desde entonces; además resolver el pin de imagen. | Autoría y schema-check de values propios, y mantener manualmente los env-keys en cada upgrade. |
+| Doctrine fit | Es el default de ADR-113: no necesita excepción. | Requiere dejar registrada la excepción a “vendor chart wins” acá (y promoverla a ADR si pasa a ser vinculante). |
+
+**Excepción a ADR-113 y veredicto.** La excepción no es “el chart es malo”: es que para **este** homelab el chart resolvería mal cuatro cosas que ya tienen dueño — digest de imagen, PostgreSQL canónico, secretos ESO y CNP por workload — y además viene con un ciclo de publicación detenido en 2025-02. El costo de app-template es explícito y local: escribir values, pasar el schema-check y seguir los env-keys de Miniflux en cada bump. **Veredicto: bjw-s app-template**, con un solo pin compartido/revisado, digest explícito, PostgreSQL en CNPG, CNP por workload y secreto vía ESO. No se vendoriza el chart ni se copian sus values; se documenta la desviación de ADR-113 con estas razones.
+
+## 13. Anonimato y transporte de fetch (HTTP GET pull)
+
+**Veredicto corto.** Miniflux sigue siendo un lector **pull**: RSS se obtiene con HTTP GET. El anonimato, si se persigue, cambia *desde dónde* salen esos GET, no el modelo. WebSub no altera el diseño: los issues #639 (abierto) y #176 (cerrado) no se traducen en env de WebSub en la documentación actual. Se mantiene `POLLING_FREQUENCY=60m`, `BATCH_SIZE=100`, `POLLING_SCHEDULER=round_robin` y los `HTTP_CLIENT_*`; el archivo completo (`full-text` + OPML) sigue siendo el activo local — la “historia completa” que importa no depende del transporte.
+
+**Nombres y defaults exactos** ([configuration](https://miniflux.app/docs/configuration.html)):
+
+| Variable | Default | Efecto observado |
+| --- | --- | --- |
+| `HTTP_PROXY` / `HTTPS_PROXY` | unset | Aplica a **todas** las requests salientes; Go `ProxyFromEnvironment` iguala por scheme y honra `NO_PROXY` (acepta lowercase); localhost bypass. |
+| `HTTP_CLIENT_PROXY` | empty | Sólo se usa cuando el feed tiene activado “Fetch via proxy”; ejemplo de docs `http://127.0.0.1:8888`. |
+| `HTTP_CLIENT_PROXIES` | empty | Lista separada por comas para rotación de proxies. |
+| `HTTP_CLIENT_TIMEOUT` | 20s | Timeout del cliente HTTP de fetch. |
+| `HTTP_CLIENT_MAX_BODY_SIZE` | 15 MiB | Tope de cuerpo descargado. |
+| `HTTP_CLIENT_USER_AGENT` | empty | User-Agent del fetch. |
+| `MEDIA_PROXY_MODE` | `http-only` | Modo del **media proxy** (`all`/`none`): reescribe URLs de medios, **no es transporte de fetch**. |
+| `MEDIA_PROXY_RESOURCE_TYPES` | `image` | Tipos de recurso que pasan por el media proxy. |
+| `MEDIA_PROXY_HTTP_CLIENT_TIMEOUT` | 120s | Timeout propio del media proxy. |
+| `MEDIA_PROXY_CUSTOM_URL` | empty | URL externa del media proxy. |
+| `MEDIA_PROXY_PRIVATE_KEY` | random per restart | Clave de firma: se genera en cada arranque y cambia las URLs proxificadas; si se fija, debe vivir en OpenBao/ESO. |
+| `FETCHER_ALLOW_PRIVATE_NETWORKS` | disabled | Bloqueo SSRF para fetch. |
+| `FETCHER_ALLOW_PRIVATE_FEED_PROXY` | disabled | Bloqueo del feed proxy privado. |
+| `INTEGRATION_ALLOW_PRIVATE_NETWORKS` | disabled | Bloqueo SSRF de integraciones. |
+| `OAUTH2_PROVIDER` | — | `oidc` para el proveedor interno. |
+| `OAUTH2_OIDC_DISCOVERY_ENDPOINT` | — | URL de discovery; **no** llevar `.well-known`. |
+| `OAUTH2_CLIENT_ID[_FILE]` / `OAUTH2_CLIENT_SECRET[_FILE]` | — | Variantes `_FILE` para secretos montados por ESO. |
+| `OAUTH2_REDIRECT_URL` | — | Redirect registrado en Authelia. |
+| `OAUTH2_USER_CREATION` | disabled | No crear usuarios por defecto desde OIDC. |
+| `DISABLE_LOCAL_AUTH` | `false` | Apagar auth local sólo con OIDC probado. |
+| `TRUSTED_REVERSE_PROXY_NETWORKS` | empty | Explícito si hay proxy delante; no asumir XFF. |
+
+**SOCKS5 y por qué HTTP CONNECT.** El mantenedor dice literalmente “Socks proxy and authentication are not implemented” ([issue #2007](https://github.com/miniflux/v2/issues/2007), abierta, comentario 2026-03); `socks5://` falla con “Invalid proxy URL” en el discovery de feeds (#4364, duplicado cerrado). Go `Transport` puede hablar `socks5h://` en código, pero `ProxyFromEnvironment` no; `ALL_PROXY`/torsocks no son confiables para Go. Por lo tanto, si se quiere Tor u otra salida, el sidecar debe ofrecer **HTTP CONNECT** (Tor→privoxy, o gost) y Miniflux debe apuntar a él con `HTTP_PROXY`, no con SOCKS5 nativo.
+
+**Evidencia en el repo.** `apps/media/gost/base/helm-release.yaml:42-50,71-91` ya expone HTTP CONNECT `:8888` + SOCKS5 `:1080`, pero sale por la misma IP residencial: no gana anonimato (`docs/research/youtube-egress-privacy.md:9-20,21-31`). `apps/media/qbittorrent/base/helm-release.yaml:32-43,89-129,145-166` muestra el shape de kill-switch con gluetun, sin proveedor y con `replicas:0`; `apps/media/base/namespace.yaml:37-45` es la excepción PSS; `docs/guides/airvpn-activation-runbook.md:111-123,170-173` son las compuertas de compra/activación, sin atajos de world-lane. Los CNP de `apps/media/jellyfin/base/networking/cnp.yaml:55-77` y `apps/media/bazarr/base/networking/cnp.yaml:73` enumeran FQDN, nunca `world` en blanket; `docs/conventions/app-template-values-subset.md:27-30` mantiene el CNP fuera de values. **Probado:** no hay credenciales VPN, existe el shape de kill-switch y existe el shape de proxy gost. **Pendiente:** túnel, Tor y cualquier pull real a través del proxy.
+
+**Tradeoffs.** La IP residencial suele tener mejor reputación CDN que salidas VPN/Tor (menos 429 y login walls), pero el circuito Tor rota y agrega latencia; una VPN agrega ToS y otro proveedor. El proxy corre el límite SSRF: hay que volver a probar el bloqueo a red privada con proxy set, y se pierde visibilidad directa de IP de origen. RSSHub/rss-bridge siguen siendo generadores de feeds detrás de Miniflux con egress aislado (§4/§7), no una capa que reemplace al lector.
+
+**Abierto.** Los cuatro puntos de §9 siguen siendo la frontera de evidencia: env de cookie por feed, path exacto del GET en Go, SSRF con proxy y ausencia de prueba live.

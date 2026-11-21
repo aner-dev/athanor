@@ -82,6 +82,26 @@ spec:
             - port: "3000"
               protocol: TCP
 
+    # 1e. Internal HTTP from the Authelia in-cluster TLS bridge to :3000.
+    #     WHY: odd/tasks/forgejo-registry-in-cluster-bridge.md S1/S3 — the
+    #     bridge proxies forgejo.athanor.local and registry.athanor.local to
+    #     this backend, so the realm + /v2/ legs arrive with the bridge pod's
+    #     identity, not source-controller's. The Service is DNAT'd to the pod,
+    #     and Cilium evaluates after DNAT, so an address lane would miss; the
+    #     Tier 0 peer (app name + namespace, ADR-086, Gate A exact / Gate C
+    #     short form) is the same one already used by the bridge's own egress
+    #     (this file, egress rule 2). Port 3000 is the Forgejo container port.
+    #     This lane is additive only: source-controller's 1b and the world /
+    #     ingress lane 3 are unchanged, so no scope is widened.
+    - fromEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: "authelia-in-cluster-issuer"
+            k8s:io.kubernetes.pod.namespace: "authelia"
+      toPorts:
+        - ports:
+            - port: "3000"
+              protocol: TCP
+
     # 2. Internal HTTP access from Forgejo Runner
     # Namespace-only match: runner pods carry the chart-generated name
     # (forgejo-runner-forgejo-runner-hr), never the bare app name, so a

@@ -95,12 +95,12 @@ spec:
                       - name: athanor-homelab-root-ca-bundle
                         mountPath: /etc/trust-manager/bundles/athanor-homelab-root-ca
                         readOnly: true
+        # Flux Operator v2.9.1: `patch.target` MUST NOT carry `namespace` — all
+        # patches apply in the instance namespace. With it, kustomize silently
+        # skips the patch (no error, Ready=True) and hostAliases/CA never land.
         target:
-          group: apps
-          version: v1
           kind: Deployment
           name: source-controller
-          namespace: flux-system
   storage:
     class: "local-path"
     size: "5Gi" # 5 Gigabytes is more than enough for a homelab cache envelope

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# test-romm-bootstrap.sh — synthetic RomM 5.4.0 HTTP stub and contract tests.
-# The stub never logs request bodies; synthetic values are generated at runtime
-# and asserted absent from every observed output and from the stub log.
+# test-romm-bootstrap.sh — synthetic RomM 5.4.1 HTTP stub and contract tests.
+# The stub never logs request bodies or CSRF/cookie values; synthetic values are
+# generated at runtime and asserted absent from every observed output and log.
 set -uo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -21,13 +21,16 @@ PORT_FILE="$TMP/port"
 USER_FILE="$TMP/user"
 MAIL_FILE="$TMP/email"
 PASS_FILE="$TMP/password"
+CSRF_FILE="$TMP/csrf"
 
 SYN_USER="synthetic-user-$$"
 SYN_EMAIL="synthetic-$$@example.invalid"
 SYN_PASS="synthetic-pass-$$"
+SYN_CSRF="synthetic-csrf-$$"
 printf '%s\n' "$SYN_USER" > "$USER_FILE"
 printf '%s\n' "$SYN_EMAIL" > "$MAIL_FILE"
 printf '%s\n' "$SYN_PASS" > "$PASS_FILE"
+printf '%s\n' "$SYN_CSRF" > "$CSRF_FILE"
 
 # The stub source is deliberately quoted verbatim.
 # shellcheck disable=SC2016
@@ -37,12 +40,14 @@ import json
 import socketserver
 import sys
 
-port_file, mode_file, log_file, user_file, mail_file, pass_file = sys.argv[1:7]
+port_file, mode_file, log_file, user_file, mail_file, pass_file, csrf_file = sys.argv[1:8]
 
 expected = {}
 for key, path in (("username", user_file), ("email", mail_file), ("password", pass_file)):
     with open(path, encoding="utf-8") as fh:
         expected[key] = fh.read().rstrip("\r\n")
+with open(csrf_file, encoding="utf-8") as fh:
+    csrf = fh.read().strip()
 
 created = False
 
@@ -58,13 +63,24 @@ def note(line):
 
 
 def openapi_doc(mode):
-    role_enum = ["user"] if mode == "bad-enum" else ["user", "admin"]
+    if mode == "bad-version":
+        version = "5.3.0"
+    elif mode == "version-540":
+        version = "5.4.0"
+    else:
+        version = "5.4.1"
+    if mode == "bad-enum":
+        role_enum = ["user"]
+    elif mode == "role-uppercase":
+        role_enum = ["user", "Admin"]
+    else:
+        role_enum = ["user", "admin"]
     required = ["username", "email", "password", "role"]
     if mode == "bad-schema":
         required = ["username", "email", "password"]
     return {
         "openapi": "3.1.0",
-        "info": {"title": "RomM", "version": "5.3.0" if mode == "bad-version" else "5.4.0"},
+        "info": {"title": "RomM", "version": version},
         "paths": {
             "/api/users": {
                 "post": {
@@ -98,9 +114,11 @@ class Handler(http.server.BaseHTTPRequestHandler):
     def log_message(self, fmt, *args):
         return
 
-    def reply(self, code, payload):
+    def reply(self, code, payload, cookie=False):
         raw = json.dumps(payload).encode("utf-8")
         self.send_response(code)
+        if cookie:
+            self.send_header("Set-Cookie", "romm_csrftoken=" + csrf + "; Path=/; SameSite=Lax")
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(raw)))
         self.end_headers()
@@ -123,9 +141,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
         mode = current_mode()
         if path == "/api/heartbeat":
             if mode == "heartbeat-down":
-                self.reply(503, {"detail": "starting"})
+                self.reply(503, {"detail": "starting"}, cookie=True)
             else:
-                self.reply(200, {"status": "ok"})
+                wizard = mode not in ("already", "wizard-false")
+                self.reply(200, {"SYSTEM": {"SHOW_SETUP_WIZARD": wizard, "VERSION": "5.4.1"}}, cookie=True)
             return
         if path == "/openapi.json":
             if mode == "openapi-down":
@@ -140,6 +159,14 @@ class Handler(http.server.BaseHTTPRequestHandler):
         path = self.path.split("?", 1)[0]
         note("POST " + path)
         mode = current_mode()
+        if path == "/api/auth/login":
+            self.reply(404, {"detail": "not found"})
+            return
+        csrf_ok = self.headers.get("X-CSRFToken") == csrf
+        note("csrf_ok=" + ("yes" if csrf_ok else "no"))
+        if not csrf_ok:
+            self.reply(403, {"detail": "csrf verification failed"})
+            return
         data = self.body()
         if path == "/api/users":
             ok = isinstance(data, dict) and data.get("username") == expected["username"] and data.get("email") == expected["email"] and data.get("password") == expected["password"] and data.get("role") == "admin"
@@ -153,13 +180,11 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 return
             self.reply(400, {"detail": "invalid body"})
             return
-        if path in ("/api/login", "/api/auth/login"):
+        if path == "/api/login":
             ok = isinstance(data, dict) and data.get("username") == expected["username"] and data.get("password") == expected["password"]
             note("login_body_ok=" + ("yes" if ok else "no"))
             if mode == "already":
                 success = ok
-            elif path == "/api/login" and mode == "auth-login":
-                success = False
             else:
                 success = ok and created and mode != "verify-fail"
             if success:
@@ -207,10 +232,13 @@ fail_case() {
 
 start_stub() {
   local mode=$1 i=0
+  SYN_CSRF="synthetic-csrf-$$-start-$RANDOM$RANDOM"
   printf '%s\n' "$mode" > "$MODE_FILE"
+  printf '%s\n' "$SYN_CSRF" > "$CSRF_FILE"
   : > "$LOG_FILE"
   : > "$PORT_FILE"
-  python3 -c "$STUB_PY" "$PORT_FILE" "$MODE_FILE" "$LOG_FILE" "$USER_FILE" "$MAIL_FILE" "$PASS_FILE" >/dev/null 2>&1 &
+  python3 -c "$STUB_PY" "$PORT_FILE" "$MODE_FILE" "$LOG_FILE" \
+    "$USER_FILE" "$MAIL_FILE" "$PASS_FILE" "$CSRF_FILE" >/dev/null 2>&1 &
   STUB_PID=$!
   while [ ! -s "$PORT_FILE" ] && [ "$i" -lt 100 ]; do
     sleep 0.05
@@ -256,12 +284,14 @@ check_case() {
     fail_case "$name" "output mismatch (expected exact message; raw output withheld)"
     return
   fi
-  if [[ "$LAST_OUT" == *"$SYN_USER"* || "$LAST_OUT" == *"$SYN_EMAIL"* || "$LAST_OUT" == *"$SYN_PASS"* ]]; then
-    fail_case "$name" "credential value echoed"
+  if [[ "$LAST_OUT" == *"$SYN_USER"* || "$LAST_OUT" == *"$SYN_EMAIL"* ||
+        "$LAST_OUT" == *"$SYN_PASS"* || "$LAST_OUT" == *"$SYN_CSRF"* ]]; then
+    fail_case "$name" "credential or CSRF token value echoed"
     return
   fi
-  if [ -f "$LOG_FILE" ] && grep -Fq -- "$SYN_PASS" "$LOG_FILE"; then
-    fail_case "$name" "credential value persisted in stub log"
+  if [ -f "$LOG_FILE" ] && grep -Fq -e "$SYN_USER" -e "$SYN_EMAIL" \
+      -e "$SYN_PASS" -e "$SYN_CSRF" "$LOG_FILE"; then
+    fail_case "$name" "secret value persisted in stub log"
     return
   fi
   PASSES=$((PASSES + 1))
@@ -269,16 +299,26 @@ check_case() {
 }
 
 check_requests() {
-  local name=$1 expected_users=$2 expected_logins=$3 users logins auth_logins body_ok
+  local name=$1 expected_users=$2 expected_logins=$3
+  local users logins auth_logins csrf_ok body_ok
   users="$(count_lines 'POST /api/users' "$LOG_FILE")"
   logins="$(count_lines 'POST /api/login' "$LOG_FILE")"
   auth_logins="$(count_lines 'POST /api/auth/login' "$LOG_FILE")"
+  csrf_ok="$(count_lines 'csrf_ok=yes' "$LOG_FILE")"
   if [ "$users" -ne "$expected_users" ]; then
     fail_case "$name" "POST /api/users count $users, expected $expected_users"
     return
   fi
-  if [ "$((logins + auth_logins))" -ne "$expected_logins" ]; then
-    fail_case "$name" "login count $((logins + auth_logins)), expected $expected_logins"
+  if [ "$logins" -ne "$expected_logins" ]; then
+    fail_case "$name" "/api/login count $logins, expected $expected_logins"
+    return
+  fi
+  if [ "$auth_logins" -ne 0 ]; then
+    fail_case "$name" "nonexistent /api/auth/login probed $auth_logins times"
+    return
+  fi
+  if [ "$csrf_ok" -ne "$((users + logins))" ]; then
+    fail_case "$name" "CSRF token replayed on $csrf_ok of $((users + logins)) POSTs"
     return
   fi
   if [ "$expected_users" -gt 0 ]; then
@@ -304,18 +344,24 @@ run_case() {
   stop_stub
 }
 
-printf 'test-romm-bootstrap: RomM 5.4.0 stub on 127.0.0.1\n'
+printf 'test-romm-bootstrap: RomM 5.4.1 stub on 127.0.0.1\n'
 
-run_case create-first-admin new 0 "$MSG_CREATED" 1 3
+run_case create-first-admin new 0 "$MSG_CREATED" 1 2
+run_case csrf-token-replayed-on-both-posts new 0 "$MSG_CREATED" 1 2
+run_case no-csrf-token-in-output-or-log new 0 "$MSG_CREATED" 1 2
 run_case already-admin-is-idempotent already 0 "$MSG_ALREADY" 0 1
+run_case setup-wizard-false-with-valid-login already 0 "$MSG_ALREADY" 0 1
+run_case setup-wizard-false-skips-creation wizard-false 5 "$MSG_VERIFY" 0 1
 run_case dry-run-changes-nothing new 6 "$MSG_DRY" 0 0 --dry-run
-run_case auth-login-endpoint-variant auth-login 0 "$MSG_CREATED" 1 4
-run_case create-failure-redacts-body create-fail 4 "$MSG_CREATE" 1 2
-run_case verification-failure verify-fail 5 "$MSG_VERIFY" 1 4
+run_case auth-login-not-probed new 0 "$MSG_CREATED" 1 2
+run_case create-failure-redacts-body create-fail 4 "$MSG_CREATE" 1 1
+run_case verification-failure verify-fail 5 "$MSG_VERIFY" 1 2
 run_case heartbeat-timeout heartbeat-down 3 "$MSG_TIMEOUT" 0 0
 run_case openapi-version-mismatch bad-version 3 "$MSG_OPENAPI" 0 0
+run_case version-5.4.0-preserved version-540 0 "$MSG_CREATED" 1 2
 run_case openapi-required-mismatch bad-schema 3 "$MSG_OPENAPI" 0 0
 run_case openapi-role-enum-mismatch bad-enum 3 "$MSG_OPENAPI" 0 0
+run_case role-uppercase-rejected role-uppercase 3 "$MSG_OPENAPI" 0 0
 
 run_and_capture bash "$BOOTSTRAP" --url http://127.0.0.1:1 \
   --user-file "$USER_FILE" --password-file "$PASS_FILE"

@@ -1,8 +1,11 @@
 #!/usr/bin/env bash
 # romm-bootstrap-admin.sh — deterministic, idempotent headless first-admin bootstrap
-# for RomM 5.4.0. Credentials come from ESO-mounted FILES and never appear in
-# argv, environment, stdout, stderr, diagnostics, or on disk. The only network
-# destination is the operator-supplied --url; there is no DB access and no sudo.
+# for RomM 5.4.1 (5.4.0 OpenAPI also accepted). Credentials come from ESO-mounted
+# FILES and never appear in argv, environment, stdout, stderr, diagnostics, or on
+# disk. The CSRF cookie captured from heartbeat is replayed in memory as
+# X-CSRFToken; it is never printed or persisted. The only network destination is
+# the operator-supplied --url; there is no DB access and no sudo.
+# /api/login is canonical: /api/auth/login is absent in 5.4.1 and is not probed.
 #
 # Exit codes: 0 success/already-admin, 2 usage, 3 readiness/openapi mismatch,
 # 4 creation failed, 5 verification failed, 6 dry-run ok.
@@ -71,6 +74,62 @@ else:
 sys.stdout.write(json.dumps(payload))
 '
 
+# The heartbeat parser source is deliberately quoted verbatim.
+# shellcheck disable=SC2016
+PY_HEARTBEAT='
+import json
+import re
+import sys
+
+raw = sys.stdin.read()
+parts = raw.rsplit("\n", 1)
+code = "000"
+if len(parts) == 2 and re.fullmatch(r"[0-9]{3}", parts[1].strip()):
+    code = parts[1].strip()
+    composite = parts[0]
+else:
+    composite = raw
+headers, sep, body = composite.partition("\r\n\r\n")
+if not sep:
+    headers, sep, body = composite.partition("\n\n")
+if not sep:
+    sys.exit(1)
+match = re.search(r"(?im)^set-cookie:[ \t]*romm_csrftoken=([^;\r\n]+)", headers)
+if not match:
+    sys.exit(1)
+token = match.group(1).strip()
+wizard = "unknown"
+try:
+    document = json.loads(body.strip())
+
+    def walk(node, depth=0):
+        if depth > 10:
+            return None
+        if isinstance(node, dict):
+            for key, value in node.items():
+                if key == "SHOW_SETUP_WIZARD":
+                    if isinstance(value, bool):
+                        return "true" if value else "false"
+                    if isinstance(value, str) and value.lower() in ("true", "false"):
+                        return value.lower()
+                found = walk(value, depth + 1)
+                if found:
+                    return found
+        elif isinstance(node, list):
+            for value in node:
+                found = walk(value, depth + 1)
+                if found:
+                    return found
+        return None
+
+    found = walk(document)
+    if found:
+        wizard = found
+except Exception:
+    pass
+sys.stdout.write(code + "\t" + wizard + "\t" + token + "\n")
+'
+
 # The Python validator source is deliberately quoted verbatim.
 # shellcheck disable=SC2016
 PY_OPENAPI='
@@ -83,7 +142,7 @@ except Exception:
     sys.exit(1)
 if not isinstance(doc, dict):
     sys.exit(1)
-if doc.get("info", {}).get("version") != "5.4.0":
+if doc.get("info", {}).get("version") not in ("5.4.0", "5.4.1"):
     sys.exit(1)
 operation = doc.get("paths", {}).get("/api/users", {}).get("post")
 if not isinstance(operation, dict):
@@ -230,6 +289,9 @@ python3 -c "$PY_NONEMPTY" "$PASSWORD_FILE" >/dev/null 2>&1 || die_usage
 
 HTTP_CODE="000"
 HTTP_BODY=""
+HB_CODE="000"
+WIZARD_FLAG="unknown"
+CSRF_TOKEN=""
 
 make_payload() {
   case "$1" in
@@ -249,9 +311,10 @@ post_json() {
   local path=$1 kind=$2 payload response code body
   payload="$(make_payload "$kind")" || return 1
   [ -n "$payload" ] || return 1
+  [ -n "$CSRF_TOKEN" ] || return 1
   response="$(printf '%s' "$payload" | curl --silent --show-error --max-time "$TIMEOUT" \
-    -H 'Content-Type: application/json' -X POST --data-binary @- \
-    -w $'\n%{http_code}' "${URL}${path}")" || response=""
+    -H 'Content-Type: application/json' -H "X-CSRFToken: ${CSRF_TOKEN}" \
+    -X POST --data-binary @- -w $'\n%{http_code}' "${URL}${path}")" || response=""
   code="${response##*$'\n'}"
   body="${response%$'\n'*}"
   HTTP_BODY=""
@@ -267,12 +330,14 @@ http_ok() {
 }
 
 wait_for_heartbeat() {
-  local start=$SECONDS response code
+  local start=$SECONDS response
   while [ "$((SECONDS - start))" -lt "$TIMEOUT" ]; do
-    response="$(curl --silent --show-error --max-time "$TIMEOUT" \
+    response="$(curl --silent --show-error --dump-header - --max-time "$TIMEOUT" \
       -w $'\n%{http_code}' "${URL}/api/heartbeat")" || response=""
-    code="${response##*$'\n'}"
-    if [[ "$code" =~ ^[0-9]{3}$ ]] && [ "$code" -ge 200 ] && [ "$code" -lt 300 ]; then
+    IFS=$'\t' read -r HB_CODE WIZARD_FLAG CSRF_TOKEN \
+      <<< "$(printf '%s' "$response" | python3 -c "$PY_HEARTBEAT" 2>/dev/null)"
+    if [[ "$HB_CODE" =~ ^[0-9]{3}$ ]] && [ "$HB_CODE" -ge 200 ] && \
+       [ "$HB_CODE" -lt 300 ] && [ -n "$CSRF_TOKEN" ]; then
       return 0
     fi
     sleep 0.2
@@ -292,14 +357,9 @@ validate_openapi() {
 }
 
 login_succeeds() {
-  local path=$1
-  post_json "$path" login || return 1
+  post_json /api/login login || return 1
   http_ok || return 1
   printf '%s' "$HTTP_BODY" | python3 -c "$PY_TOKEN" >/dev/null 2>&1
-}
-
-try_login() {
-  login_succeeds /api/login || login_succeeds /api/auth/login
 }
 
 wait_for_heartbeat || die "$EX_CONTRACT" "readiness timeout"
@@ -310,14 +370,20 @@ if [ "$DRY_RUN" -eq 1 ]; then
   exit "$EX_DRYRUN"
 fi
 
-if try_login; then
+if login_succeeds; then
   printf 'romm-bootstrap: admin already present; no changes made\n'
   exit 0
+fi
+
+# SHOW_SETUP_WIZARD=false means an admin likely exists; a non-empty or hidden
+# setup state must never be turned into a second admin creation attempt.
+if [ "$WIZARD_FLAG" = "false" ]; then
+  die "$EX_VERIFY" "verification failed"
 fi
 
 post_json /api/users user || die "$EX_CREATE" "admin creation failed"
 http_ok || die "$EX_CREATE" "admin creation failed"
 
-try_login || die "$EX_VERIFY" "verification failed"
+login_succeeds || die "$EX_VERIFY" "verification failed"
 printf 'romm-bootstrap: admin created and verified\n'
 exit 0

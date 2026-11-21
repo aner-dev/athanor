@@ -173,20 +173,33 @@ escribir y verifica por efecto (login), nunca imprimiendo credenciales.
   una DB vacía. En una DB que ya tiene admin el wizard no reaparece: esto no
   es un mecanismo de reseteo.
 
-### Incógnitas live a verificar antes del primer apply (ODD L2)
+### Incógnitas live — RESUELTAS desde dentro del pod (2026-11-20)
 
-Comprobarlas contra la instancia desplegada; vienen del contrato OpenAPI 3.1.0
-de RomM 5.4.0 y de la documentación, no de una ejecución real:
+Probe read-only con credenciales falsas, desde `kubectl -n media exec`: RomM
+5.4.1 escucha en `8080` dentro del pod.
 
-1. Si `POST /api/users` sin autenticación funciona realmente con la DB vacía
-   (la seguridad aparece opcional en OpenAPI).
-2. Si el flujo exige cookie CSRF y cómo se obtiene.
-3. El literal exacto de `role` (`admin` frente a `Admin`; el enum documentado
-   es `user|admin`).
-4. El endpoint de login real: `/api/login` (spec) frente a
-   `/api/auth/login` (docs).
-5. Cómo detectar la idempotencia: `GET /api/users` requiere el scope
-   `users.read` y puede no estar disponible anónimamente.
+1. **Heartbeat público interno**: `GET /api/heartbeat` → `200` dentro del pod,
+   con `SYSTEM.SHOW_SETUP_WIZARD=true` (todavía no hay admin). Desde el host,
+   Authelia intercepta todo con `302/303`, así que el bootstrap debe correr
+   desde dentro del cluster.
+2. **CSRF obligatorio**: el heartbeat setea una sola cookie `romm_csrftoken`.
+   Sin devolverla como header `X-CSRFToken`, los POST dan `403`. El script la
+   captura en memoria y la replaya en `/api/login` y `/api/users`; nunca la
+   imprime.
+3. **Rol**: el enum vivo de OpenAPI 5.4.1 es `["user","admin"]` en minúsculas.
+   `Admin` se rechaza.
+4. **Login**: el endpoint canónico es `/api/login` (`401` con credenciales
+   falsas y CSRF válido). `/api/auth/login` no existe (`404`) y quedó fuera
+   del flujo.
+5. **Idempotencia**: `GET /api/users` y `/api/users/me` dan `401` anónimos; no
+   hay enumeración anónima. La señal útil es `SYSTEM.SHOW_SETUP_WIZARD` en el
+   heartbeat más el login con las credenciales provistas.
+
+`POST /api/users` requiere `username`, `email`, `password`, `role`; la seguridad
+declared en el spec no marca el auth como opcional, pero el flujo con cookie
+CSRF del heartbeat es el probado. La creación real sigue sin ejecutarse: el flag
+`DISABLE_SETUP_WIZARD` está autorado en el HelmRelease pero **no aplicado** en el
+pod actual.
 
 ### Límites (S6) y estado
 

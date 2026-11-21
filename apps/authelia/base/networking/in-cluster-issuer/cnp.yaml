@@ -73,3 +73,18 @@ spec:
         - ports:
             - port: "9091"
               protocol: TCP
+
+    # S1/S3 (odd/tasks/forgejo-registry-in-cluster-bridge.md, L2/L6): the two
+    # new registry/ROOT_URL server blocks proxy to the Forgejo Service on :3000.
+    # Cilium default-deny covers egress too (ccnp-global-zero-trust-baseline),
+    # so without this lane the Bearer realm fetch is dropped at the bridge pod
+    # even though Forgejo's ingress lane exists. Tier 0 pin: the Forgejo server
+    # has an app name; port 3000 is the container port after DNAT.
+    - toEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: "forgejo"
+            k8s:io.kubernetes.pod.namespace: "forgejo"
+      toPorts:
+        - ports:
+            - port: "3000"
+              protocol: TCP

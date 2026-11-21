@@ -46,4 +46,8 @@ L8. Stack route: work in a worktrunk based on the committed game-launch HEAD, be
 
 L9. Verification: RED registry 15 pass/1 fail and launch 12 pass/20 fail; GREEN registry 16/16 and launch 32/32, both exit 0. `bash -n` and `shellcheck scripts/game-launch.sh` exit 0. Differential check with an unchanged `pcsx2` entry showed only the intended new `binary=pcsx2` line and helper paths from the worktree; the launch argv was identical. Real `dolphin-emu` dry-run resolved the CISO path and exited 0.
 
-L10. Commits: sysadmin ODD `f7a30f0`, sysadmin implementation and registry `d29894c`. No push, PR, real emulator launch, Bully install, manifest VERIFIED entry or cluster write.
+L10. Commits: sysadmin ODD `f7a30f0`, sysadmin implementation and registry `d29894c`. No push or PR.
+
+L11. Real launch exposed a second defect: `dolphin-emu: error: no such option: --profile` (exit 134). The earlier synthetic stubs accepted arbitrary flags. Fixed test-first in sysadmin commit `1554005`: no `--profile` for any real emulator, Dolphin alone accepts optional `user_dir` as `-u <path>`, `config_profile` is metadata only. GREEN: registry 17/17, launch 35/35, `bash -n` and `shellcheck` exit 0.
+
+L12. Real launch after the fix: `launch=/usr/bin/dolphin-emu /home/aner/roms/verified/gc/Metroid Prime (USA) (Rev 2).ciso`; Dolphin PID `29016` observed running. No Bully install, no manifest VERIFIED entry, no cluster write.

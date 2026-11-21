@@ -33,7 +33,7 @@ subtree is the DAT manager, never RomM.
 under this leg's metadata protocol RomM's DB is a renewable cache (P0+P1), so
 CNPG's backup/PITR machinery would be restoring something a re-scan rebuilds.
 
-**No sqlite option exists.** `backend/config/config_manager.py` accepts only
+**No sqlite option exists.** `upstream:backend/config/config_manager.py` accepts only
 `mariadb|mysql|postgresql` and `sys.exit(3)`s otherwise; `DB_HOST` is mandatory.
 `/config` therefore cannot host the database.
 
@@ -128,3 +128,72 @@ liveness/readiness and there is no `VMServiceScrape`, no
 - **Save-sync (T11) is not built here.** When it lands, its client presents a
   RomM device token, so it needs its own `/api` rule *without* the filter (the
   navidrome `/rest` mould); the route file records this.
+
+## Headless admin bootstrap (T2)
+
+El wizard de primer arranque de RomM es sólo UI: con la DB vacía es él quien
+crea el primer admin (siempre Admin, independientemente de cualquier variable)
+y no ofrece camino a la automatización. S2 elige crear ese admin por API —
+`POST /api/users` — nunca inyectando una fila en la DB. El flag
+`DISABLE_SETUP_WIZARD: "true"` está escrito en el HelmRelease para ese fin.
+
+Comando exacto (desde un shell con DNS interno, p. ej. un pod en `media`):
+
+```sh
+scripts/romm-bootstrap-admin.sh \
+  --url http://romm.media.svc.cluster.local:8080 \
+  --user-file "$ROMM_ADMIN_USERNAME_FILE" \
+  --email "$ROMM_ADMIN_EMAIL" \
+  --password-file "$ROMM_ADMIN_PASSWORD_FILE"
+```
+
+Los flags son exactamente los del script: `--user-file` y `--password-file`
+toman rutas de archivo; `--email` toma el valor del email (no es un archivo,
+y el script nunca lo imprime). Las variables son NOMBRES/refs entregados por
+ESO/OpenBao: la shell resuelve las rutas y sus valores no se escriben en este
+repo, ni en logs (S5). El script comprueba el contrato OpenAPI antes de
+escribir y verifica por efecto (login), nunca imprimiendo credenciales.
+
+### Prerrequisitos
+
+- El Secret `romm-secrets` del registro `k8s/media/romm` debe existir antes del
+  arranque (contrato en `contracts/contract.yaml:543-556`, proyección en
+  `security/external-secret.yaml`). Hoy sólo proyecta `auth_secret_key` y
+  `db_password`; ninguna de esas claves es la credencial del primer admin.
+- **Decisión pendiente:** si las credenciales del primer admin se montan como
+  archivos, necesitan su entrada en `contracts/contract.yaml` y su proyección
+  en `security/external-secret.yaml`. No se inventa aquí ninguna ruta ni
+  nombre de clave nuevo.
+
+### Idempotencia y rollback
+
+- El script hace login primero: si ya existe un admin, no crea otro. Con la DB
+  vacía crea el primero y verifica por efecto (login).
+- Quitar `DISABLE_SETUP_WIZARD` (o dejarlo en `"false"`) devuelve el wizard en
+  una DB vacía. En una DB que ya tiene admin el wizard no reaparece: esto no
+  es un mecanismo de reseteo.
+
+### Incógnitas live a verificar antes del primer apply (ODD L2)
+
+Comprobarlas contra la instancia desplegada; vienen del contrato OpenAPI 3.1.0
+de RomM 5.4.0 y de la documentación, no de una ejecución real:
+
+1. Si `POST /api/users` sin autenticación funciona realmente con la DB vacía
+   (la seguridad aparece opcional en OpenAPI).
+2. Si el flujo exige cookie CSRF y cómo se obtiene.
+3. El literal exacto de `role` (`admin` frente a `Admin`; el enum documentado
+   es `user|admin`).
+4. El endpoint de login real: `/api/login` (spec) frente a
+   `/api/auth/login` (docs).
+5. Cómo detectar la idempotencia: `GET /api/users` requiere el scope
+   `users.read` y puede no estar disponible anónimamente.
+
+### Límites (S6) y estado
+
+- Sin cambios en OIDC ni en el filtro `ExternalAuth`: la ruta sigue la misma
+  (`apps/media/romm/base/networking/route-http.yaml:49-73`), el follow-up de
+  OIDC sigue abierto y el login nativo de RomM permanece como break-glass.
+  Este slice no toca la ruta ni el filtro.
+- **Estado:** el flag está escrito en el manifiesto, pero NO aplicado en live.
+  Aplicarlo y ejecutar el bootstrap requiere decisión del operador; no hubo
+  escrituras en el clúster.

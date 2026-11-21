@@ -9,6 +9,11 @@ spec:
   # hostname. The gateway path timed out from source-controller (2026-11-20).
   url: oci://forgejo-forgejo-http.forgejo.svc.cluster.local:3000/athanor/charts/tankarr
   insecure: true
+  # The in-cluster registry requires authentication even for public-looking
+  # chart pulls: its /v2/token realm answers 401 without credentials.
+  # Secret is projected by the companion ExternalSecret in flux-system.
+  secretRef:
+    name: tankarr-registry-secrets
   layerSelector:
     mediaType: application/vnd.cncf.helm.chart.content.v1.tar+gzip
     operation: copy

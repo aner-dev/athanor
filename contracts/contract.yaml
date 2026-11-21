@@ -561,6 +561,35 @@ spec:
         - apps/media/romm/base/security/external-secret.yaml
       notes: "RomM (games leg, S5) + its in-pod MariaDB. auth_secret_key signs sessions AND encrypts stored client/device tokens (backend/config/__init__.py raises when it is empty; docker/init_scripts/init otherwise GENERATES a random one per start, which logs every user out on restart) — rotationClass none, a rotation is an operator ceremony, never a converge side effect. db_password is ONE value feeding TWO accounts: RomM's DB_PASSWD and MARIADB_PASSWORD, plus MARIADB_ROOT_PASSWORD, because the official mariadb entrypoint refuses to initialise an empty datadir without a root password option and the only non-logging alternatives are a random password printed to the log or an empty one; root stays root@localhost (MARIADB_ROOT_HOST unset) and the CNP admits 3306 from the RomM pod only. The password is baked into the datadir at first start, so rotationClass none as well: a converge rotation would desync it from mariadb.user. Superset of the decide-time brief, which named the two secrets without naming the shared root account."
 
+    # --- romm ------------------------------------------------------------
+    - namespace: media
+      path: k8s/media/romm
+      responsibility: admin
+      target:
+        secretName: romm-admin
+        keys:
+          admin_username: admin_username
+          admin_email: admin_email
+          admin_password: admin_password
+      properties:
+        - name: admin_username
+          generator: human-ceremony
+          rotationClass: manual
+          rotationOwner: operator
+        - name: admin_email
+          generator: human-ceremony
+          rotationClass: manual
+          rotationOwner: operator
+        - name: admin_password
+          generator: human-ceremony
+          rotationClass: manual
+          rotationOwner: operator
+      consumers:
+        - apps/media/romm/base/README.md
+      notes: "One-time credentials for the headless first-admin bootstrap documented in
+odd/tasks/romm-headless-bootstrap.md. Values are supplied by the operator
+via contract:ceremony; agent never reads, writes or prints them."
+
     # --- rustfs -----------------------------------------------------------
     - namespace: rustfs
       path: k8s/rustfs/rustfs

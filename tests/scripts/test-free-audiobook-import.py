@@ -76,13 +76,14 @@ class ImportWriterTests(unittest.TestCase):
         name = "The Legends of the Jews- Volume 4 - Louis Ginzberg"
         return self.dest_root / name
 
-    def run_cli(self, *, source=None, dest_root=None, record_path=None):
+    def run_cli(self, *, source=None, dest_root=None, record_path=None, extra=()):
         return subprocess.run(
             [
                 sys.executable, str(SCRIPT),
                 "--record", str(self.record_path if record_path is None else record_path),
                 "--source", str(self.source if source is None else source),
                 "--dest-root", str(self.dest_root if dest_root is None else dest_root),
+                *map(str, extra),
             ],
             capture_output=True, text=True, cwd=str(REPO), check=False,
         )
@@ -155,6 +156,23 @@ class ImportWriterTests(unittest.TestCase):
         result = self.run_cli(source=not_a_dir)
         self.assert_failed_closed(result, "directory")
         self.assertFalse(os.path.lexists(self.destination))
+
+    def test_custom_suffix_imports_m4b_without_rewriting_bytes(self):
+        payload = b"m4b-audiobook-bytes"
+        book = self.source / "BOOK.M4B"
+        book.write_bytes(payload)
+        self.write_record(self.make_record(audio_file_count=1, audio_bytes=len(payload)))
+        result = self.run_cli(extra=("--suffix", ".m4b"))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        dst = self.destination / "BOOK.M4B"
+        self.assertTrue(dst.is_file())
+        self.assertEqual(os.lstat(book).st_ino, os.lstat(dst).st_ino)
+        self.assertEqual(dst.read_bytes(), payload)
+        self.assertEqual(
+            sorted(p.name for p in self.destination.iterdir()),
+            sorted(["BOOK.M4B", ".free-audiobook-import.json"]),
+        )
+        self.assert_source_intact()
 
     def test_zero_mp3_files_fails_closed(self):
         (self.source / "01 - Opening.mp3").unlink()

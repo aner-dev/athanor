@@ -10,6 +10,9 @@ the native login kept as break-glass — see §Login.
   listening progress). Daily snapshot + weekly S3 backup (`storage/`).
 - `/audiobooks`, `/podcasts` — subPaths RW of the family claim
   `qbittorrent-data` (fed by the youtube-vendor audio-only preset).
+- Manual host imports use `mise run audiobook:ingest`; the host is an ingress,
+  never a second library root or a `hostPath` mount. Contract and UX:
+  `docs/guides/audiobook-manual-ingest.md`.
 - Probes on `GET /ping`. No `/metrics` in v1 (declared absence).
 
 ## v1 boundaries (deliberate, all reversible with new authorization)

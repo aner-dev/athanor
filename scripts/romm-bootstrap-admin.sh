@@ -5,6 +5,8 @@
 # disk. The CSRF cookie captured from heartbeat is replayed in memory as
 # X-CSRFToken; it is never printed or persisted. The only network destination is
 # the operator-supplied --url; there is no DB access and no sudo.
+# Empty-DB state comes from GET /api/setup/library, public only while no admin
+# exists: SHOW_SETUP_WIZARD is masked by DISABLE_SETUP_WIZARD=true.
 # /api/login is canonical: /api/auth/login is absent in 5.4.1 and is not probed.
 #
 # Exit codes: 0 success/already-admin, 2 usage, 3 readiness/openapi mismatch,
@@ -98,36 +100,7 @@ match = re.search(r"(?im)^set-cookie:[ \t]*romm_csrftoken=([^;\r\n]+)", headers)
 if not match:
     sys.exit(1)
 token = match.group(1).strip()
-wizard = "unknown"
-try:
-    document = json.loads(body.strip())
-
-    def walk(node, depth=0):
-        if depth > 10:
-            return None
-        if isinstance(node, dict):
-            for key, value in node.items():
-                if key == "SHOW_SETUP_WIZARD":
-                    if isinstance(value, bool):
-                        return "true" if value else "false"
-                    if isinstance(value, str) and value.lower() in ("true", "false"):
-                        return value.lower()
-                found = walk(value, depth + 1)
-                if found:
-                    return found
-        elif isinstance(node, list):
-            for value in node:
-                found = walk(value, depth + 1)
-                if found:
-                    return found
-        return None
-
-    found = walk(document)
-    if found:
-        wizard = found
-except Exception:
-    pass
-sys.stdout.write(code + "\t" + wizard + "\t" + token + "\n")
+sys.stdout.write(code + "\t" + token + "\n")
 '
 
 # The Python validator source is deliberately quoted verbatim.
@@ -146,6 +119,9 @@ if doc.get("info", {}).get("version") not in ("5.4.0", "5.4.1"):
     sys.exit(1)
 operation = doc.get("paths", {}).get("/api/users", {}).get("post")
 if not isinstance(operation, dict):
+    sys.exit(1)
+setup_operation = doc.get("paths", {}).get("/api/setup/library", {}).get("get")
+if not isinstance(setup_operation, dict):
     sys.exit(1)
 schema = operation.get("requestBody", {}).get("content", {}).get("application/json", {}).get("schema")
 schemas = doc.get("components", {}).get("schemas", {})
@@ -290,7 +266,6 @@ python3 -c "$PY_NONEMPTY" "$PASSWORD_FILE" >/dev/null 2>&1 || die_usage
 HTTP_CODE="000"
 HTTP_BODY=""
 HB_CODE="000"
-WIZARD_FLAG="unknown"
 CSRF_TOKEN=""
 
 make_payload() {
@@ -334,7 +309,7 @@ wait_for_heartbeat() {
   while [ "$((SECONDS - start))" -lt "$TIMEOUT" ]; do
     response="$(curl --silent --show-error --dump-header - --max-time "$TIMEOUT" \
       -w $'\n%{http_code}' "${URL}/api/heartbeat")" || response=""
-    IFS=$'\t' read -r HB_CODE WIZARD_FLAG CSRF_TOKEN \
+    IFS=$'\t' read -r HB_CODE CSRF_TOKEN \
       <<< "$(printf '%s' "$response" | python3 -c "$PY_HEARTBEAT" 2>/dev/null)"
     if [[ "$HB_CODE" =~ ^[0-9]{3}$ ]] && [ "$HB_CODE" -ge 200 ] && \
        [ "$HB_CODE" -lt 300 ] && [ -n "$CSRF_TOKEN" ]; then
@@ -356,6 +331,18 @@ validate_openapi() {
   printf '%s' "$body" | python3 -c "$PY_OPENAPI" >/dev/null 2>&1
 }
 
+# RomM guards /api/setup/library with "no admin users": 2xx means an empty DB,
+# 401/403 means an admin exists. SHOW_SETUP_WIZARD cannot answer this when
+# DISABLE_SETUP_WIZARD=true because it is false in both states. Fail closed on
+# anything else, including network errors.
+setup_db_empty() {
+  local code
+  code="$(curl --silent --show-error --max-time "$TIMEOUT" \
+    -o /dev/null -w '%{http_code}' "${URL}/api/setup/library")" || code="000"
+  [[ "$code" =~ ^[0-9]{3}$ ]] || return 1
+  [ "$code" -ge 200 ] && [ "$code" -lt 300 ]
+}
+
 login_succeeds() {
   post_json /api/login login || return 1
   http_ok || return 1
@@ -375,11 +362,10 @@ if login_succeeds; then
   exit 0
 fi
 
-# SHOW_SETUP_WIZARD=false means an admin likely exists; a non-empty or hidden
-# setup state must never be turned into a second admin creation attempt.
-if [ "$WIZARD_FLAG" = "false" ]; then
-  die "$EX_VERIFY" "verification failed"
-fi
+# A failed login alone cannot distinguish "empty DB" from "wrong credentials".
+# Only the setup-library probe is public on an empty DB; refuse to create a
+# second admin when it is occupied or unreadable.
+setup_db_empty || die "$EX_VERIFY" "verification failed"
 
 post_json /api/users user || die "$EX_CREATE" "admin creation failed"
 http_ok || die "$EX_CREATE" "admin creation failed"

@@ -50,6 +50,7 @@ with open(csrf_file, encoding="utf-8") as fh:
     csrf = fh.read().strip()
 
 created = False
+EMPTY_MODES = {"new", "wizard-false", "create-fail", "verify-fail", "version-540"}
 
 
 def current_mode():
@@ -82,6 +83,9 @@ def openapi_doc(mode):
         "openapi": "3.1.0",
         "info": {"title": "RomM", "version": version},
         "paths": {
+            "/api/setup/library": {
+                "get": {"responses": {"200": {"description": "setup state"}}}
+            },
             "/api/users": {
                 "post": {
                     "requestBody": {
@@ -143,8 +147,16 @@ class Handler(http.server.BaseHTTPRequestHandler):
             if mode == "heartbeat-down":
                 self.reply(503, {"detail": "starting"}, cookie=True)
             else:
-                wizard = mode not in ("already", "wizard-false")
+                wizard = mode in EMPTY_MODES
                 self.reply(200, {"SYSTEM": {"SHOW_SETUP_WIZARD": wizard, "VERSION": "5.4.1"}}, cookie=True)
+            return
+        if path == "/api/setup/library":
+            if mode == "setup-probe-down":
+                self.reply(503, {"detail": "starting"})
+            elif mode in EMPTY_MODES:
+                self.reply(200, {"library_ready": True, "library_structure": "{platform}/{rom_name}", "existing_platforms": [], "supported_platforms": []})
+            else:
+                self.reply(403, {"detail": "forbidden"})
             return
         if path == "/openapi.json":
             if mode == "openapi-down":
@@ -299,12 +311,17 @@ check_case() {
 }
 
 check_requests() {
-  local name=$1 expected_users=$2 expected_logins=$3
-  local users logins auth_logins csrf_ok body_ok
+  local name=$1 expected_users=$2 expected_logins=$3 expected_setup=$4
+  local users logins auth_logins csrf_ok body_ok setup_probe
   users="$(count_lines 'POST /api/users' "$LOG_FILE")"
   logins="$(count_lines 'POST /api/login' "$LOG_FILE")"
   auth_logins="$(count_lines 'POST /api/auth/login' "$LOG_FILE")"
   csrf_ok="$(count_lines 'csrf_ok=yes' "$LOG_FILE")"
+  setup_probe="$(count_lines 'GET /api/setup/library' "$LOG_FILE")"
+  if [ "$setup_probe" -ne "$expected_setup" ]; then
+    fail_case "$name" "GET /api/setup/library count $setup_probe, expected $expected_setup"
+    return
+  fi
   if [ "$users" -ne "$expected_users" ]; then
     fail_case "$name" "POST /api/users count $users, expected $expected_users"
     return
@@ -330,8 +347,8 @@ check_requests() {
 }
 
 run_case() {
-  local name=$1 mode=$2 expected_code=$3 expected_out=$4 expected_users=$5 expected_logins=$6
-  shift 6
+  local name=$1 mode=$2 expected_code=$3 expected_out=$4 expected_users=$5 expected_logins=$6 expected_setup=$7
+  shift 7
   start_stub "$mode"
   run_and_capture bash "$BOOTSTRAP" \
     --url "$STUB_URL" \
@@ -340,28 +357,30 @@ run_case() {
     --password-file "$PASS_FILE" \
     --timeout 1 "$@"
   check_case "$name" "$expected_code" "$expected_out"
-  check_requests "$name" "$expected_users" "$expected_logins"
+  check_requests "$name" "$expected_users" "$expected_logins" "$expected_setup"
   stop_stub
 }
 
 printf 'test-romm-bootstrap: RomM 5.4.1 stub on 127.0.0.1\n'
 
-run_case create-first-admin new 0 "$MSG_CREATED" 1 2
-run_case csrf-token-replayed-on-both-posts new 0 "$MSG_CREATED" 1 2
-run_case no-csrf-token-in-output-or-log new 0 "$MSG_CREATED" 1 2
-run_case already-admin-is-idempotent already 0 "$MSG_ALREADY" 0 1
-run_case setup-wizard-false-with-valid-login already 0 "$MSG_ALREADY" 0 1
-run_case setup-wizard-false-skips-creation wizard-false 5 "$MSG_VERIFY" 0 1
-run_case dry-run-changes-nothing new 6 "$MSG_DRY" 0 0 --dry-run
-run_case auth-login-not-probed new 0 "$MSG_CREATED" 1 2
-run_case create-failure-redacts-body create-fail 4 "$MSG_CREATE" 1 1
-run_case verification-failure verify-fail 5 "$MSG_VERIFY" 1 2
-run_case heartbeat-timeout heartbeat-down 3 "$MSG_TIMEOUT" 0 0
-run_case openapi-version-mismatch bad-version 3 "$MSG_OPENAPI" 0 0
-run_case version-5.4.0-preserved version-540 0 "$MSG_CREATED" 1 2
-run_case openapi-required-mismatch bad-schema 3 "$MSG_OPENAPI" 0 0
-run_case openapi-role-enum-mismatch bad-enum 3 "$MSG_OPENAPI" 0 0
-run_case role-uppercase-rejected role-uppercase 3 "$MSG_OPENAPI" 0 0
+run_case create-first-admin new 0 "$MSG_CREATED" 1 2 1
+run_case csrf-token-replayed-on-both-posts new 0 "$MSG_CREATED" 1 2 1
+run_case no-csrf-token-in-output-or-log new 0 "$MSG_CREATED" 1 2 1
+run_case already-admin-is-idempotent already 0 "$MSG_ALREADY" 0 1 0
+run_case setup-wizard-false-with-valid-login already 0 "$MSG_ALREADY" 0 1 0
+run_case setup-wizard-false-empty-db-creates wizard-false 0 "$MSG_CREATED" 1 2 1
+run_case admin-exists-wrong-credentials-skips-creation occupied 5 "$MSG_VERIFY" 0 1 1
+run_case setup-probe-unavailable-fails-closed setup-probe-down 5 "$MSG_VERIFY" 0 1 1
+run_case dry-run-changes-nothing new 6 "$MSG_DRY" 0 0 0 --dry-run
+run_case auth-login-not-probed new 0 "$MSG_CREATED" 1 2 1
+run_case create-failure-redacts-body create-fail 4 "$MSG_CREATE" 1 1 1
+run_case verification-failure verify-fail 5 "$MSG_VERIFY" 1 2 1
+run_case heartbeat-timeout heartbeat-down 3 "$MSG_TIMEOUT" 0 0 0
+run_case openapi-version-mismatch bad-version 3 "$MSG_OPENAPI" 0 0 0
+run_case version-5.4.0-preserved version-540 0 "$MSG_CREATED" 1 2 1
+run_case openapi-required-mismatch bad-schema 3 "$MSG_OPENAPI" 0 0 0
+run_case openapi-role-enum-mismatch bad-enum 3 "$MSG_OPENAPI" 0 0 0
+run_case role-uppercase-rejected role-uppercase 3 "$MSG_OPENAPI" 0 0 0
 
 run_and_capture bash "$BOOTSTRAP" --url http://127.0.0.1:1 \
   --user-file "$USER_FILE" --password-file "$PASS_FILE"

@@ -1,0 +1,9 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+# Passthrough overlay (docs/conventions/kustomize-overlays.md §3): prod == base
+# today. Network identity (DOMAIN/hostname), capacity and route values belong
+# in an overlay patch when the parent wires the internal HTTPRoute; no instance
+# value is added to base by this slice.
+resources:
+  - ../base

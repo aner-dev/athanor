@@ -39,6 +39,7 @@ resources:
   - ./headscale/production/
   - ./headplane/production/ # T4 headscale-access: tailnet console, internal route only
   # - ./linkding/production/
+  - ./vaultwarden/production/ # feat/vaultwarden-integration: Internal-Only + Authelia (ADR-134 Accepted); adopts on merge after fresh-session review
   - ./radicale/production/ # feat/decloud-geo-cal: internal CalDAV/CardDAV
   - ./tiles/production/ # feat/decloud-geo-cal: static PMTiles country extract
   - ./geocode/production/ # ADR-132 phase 2a: Nominatim address search

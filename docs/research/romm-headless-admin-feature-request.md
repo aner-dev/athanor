@@ -1,11 +1,11 @@
 # Allow declarative first-admin bootstrap via config/env (headless setup)
 
-DRAFT — not submitted. Publishing requires explicit operator approval.
+SUBMITTED — https://github.com/rommapp/romm/issues/5714 (OPEN, author `aner-dev`, verified by readback 2026-11-20).
 
-Technical draft for a potential upstream RomM feature request. Prepared from the
-evidence recorded in ODD Log L2 (`odd/tasks/romm-headless-bootstrap.md`, T3/S4),
-covering RomM 5.4.0. No network submission, no upstream issue, and no PR have
-been created.
+Prepared from the evidence recorded in ODD Log L2
+(`odd/tasks/romm-headless-bootstrap.md`, T3/S4), covering RomM 5.4.0. The
+operator explicitly confirmed repo + title + body before publishing under the
+agent credential C1a via `mise run gh:issue:new --publish`.
 
 ## Problem
 

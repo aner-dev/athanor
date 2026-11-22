@@ -3,7 +3,7 @@ Tasks: T2, T3, T4, T5
 Specs: S1-S6
 Verdict: complete.
 Commit: ba2a765a2 — `refactor(security): add media RBAC baseline and fixture gate` (signed).
-Files: `docs/adr/134-media-namespace-rbac-and-exec-contract.md`, `docs/adr/INDEX.md`, `docs/conventions/media-rbac-baseline.md`, `scripts/check-media-rbac.sh`, `tests/scripts/test-media-rbac.sh`.
+Files: `docs/adr/135-media-namespace-rbac-and-exec-contract.md`, `docs/adr/INDEX.md`, `docs/conventions/media-rbac-baseline.md`, `scripts/check-media-rbac.sh`, `tests/scripts/test-media-rbac.sh`. Renumbered from 134 to 135 after base moved (forgejo/main #797 allocated ADR-134 to Vaultwarden).
 Evidence:
 - `bash tests/scripts/test-media-rbac.sh` → RESULT: 0 failed, 6 passed; exit 0.
 - `bash scripts/check-media-rbac.sh --self-test` → 2 case(s) passed; exit 0.

@@ -1,6 +1,6 @@
 # Media Namespace RBAC Baseline
 
-Scope: `media` only, per [ADR-134](../adr/134-media-namespace-rbac-and-exec-contract.md). This is an enforceable matrix over committed intent, not a cluster-wide standard; the generalization trigger is "a second namespace needs the same matrix". Kubernetes RBAC answers "may this identity call this API verb on this object"; it is **not ABAC** — device, time and data classification are not inputs here. There is **no policy engine** in this repo by explicit non-goal (OWASP K04 in `docs/testing/security-cadence.md`), so PSS + pre-merge checks are the substitutes, not runtime authorization.
+Scope: `media` only, per [ADR-135](../adr/135-media-namespace-rbac-and-exec-contract.md). This is an enforceable matrix over committed intent, not a cluster-wide standard; the generalization trigger is "a second namespace needs the same matrix". Kubernetes RBAC answers "may this identity call this API verb on this object"; it is **not ABAC** — device, time and data classification are not inputs here. There is **no policy engine** in this repo by explicit non-goal (OWASP K04 in `docs/testing/security-cadence.md`), so PSS + pre-merge checks are the substitutes, not runtime authorization.
 
 ## Matrix
 
@@ -17,7 +17,7 @@ Scope: `media` only, per [ADR-134](../adr/134-media-namespace-rbac-and-exec-cont
 - **Mutation:** no standing grant. Every operation names its exact command and exact object, is authorized once, and is recorded verbatim in the plan Log (ADR-115 §4). `create/token` and any `pods/exec` mutation are ceremonies, never permanent Role rules.
 - **`secrets`:** no human, agent or workload read in `media`. ESO projects only declared keys from OpenBao; values are never printed.
 - **Pod subresources:** `pods/exec`, `pods/portforward` and `pods/attach` are forbidden in committed Role/ClusterRole rules reaching `media`, including via wildcard shapes. A read-only exec is an authorized session action under ADR-115, not a committed RBAC object.
-- **Data:** only declared writers mount the whole `qbittorrent-data` claim; readers mount RO `subPath` (ADR-114/133). Occasional `/data` inspection uses ADR-112's throwaway privileged debug pod, deleted on close; "only Longhorn can see data" is unattainable (ADR-134 Consequences).
+- **Data:** only declared writers mount the whole `qbittorrent-data` claim; readers mount RO `subPath` (ADR-114/133). Occasional `/data` inspection uses ADR-112's throwaway privileged debug pod, deleted on close; "only Longhorn can see data" is unattainable (ADR-135 Consequences).
 
 ## Gate and debt
 
@@ -26,7 +26,7 @@ Scope: `media` only, per [ADR-134](../adr/134-media-namespace-rbac-and-exec-cont
 
 ## Records
 
-- [ADR-134](../adr/134-media-namespace-rbac-and-exec-contract.md) — owner, decision and unattainable-invariant limit.
+- [ADR-135](../adr/135-media-namespace-rbac-and-exec-contract.md) — owner, decision and unattainable-invariant limit.
 - [ADR-115](../adr/115-agent-exec-lanes.md) — read-only class per skill, mutation by ceremony.
 - [ADR-117](../adr/117-media-capability-class-pss.md) — `media` PSS exception, C1-C5 and the missing gate.
 - [ADR-120](../adr/120-workload-rbac-resource-floor.md) — per-workload SA floor (follow-up).

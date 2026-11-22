@@ -32,5 +32,23 @@ ck('internal-only',[x['name'] for x in t['parentRefs']]==['internal-gateway'] an
 ck('edge-filter',len(f)==1 and len(t['rules'][0]['filters'])==1 and f[0]['externalAuth']['backendRef']=={'name':'authelia-authelia','namespace':'authelia','port':9091})
 ck('route<-service',t['rules'][0]['backendRefs'][0]=={'name':h['global']['fullnameOverride'],'port':80})
 ck('grant<-route',any(x.get('namespace')=='vaultwarden' for x in g['spec']['from']) and g['spec']['to'][0]['name']=='authelia-authelia')
+
+k=L('apps/vaultwarden/production/kustomization.yaml')
+domain_ops=[]
+for p in k.get('patches') or []:
+    patch=p.get('patch')
+    if isinstance(patch,str):
+        patch=yaml.safe_load(patch)
+    if isinstance(patch,list):
+        domain_ops.extend(
+            x for x in patch
+            if isinstance(x,dict)
+            and str(x.get('path','')).endswith('/env/-')
+            and isinstance(x.get('value'),dict)
+            and x['value'].get('name')=='DOMAIN'
+        )
+expected_domain='https://'+t['hostnames'][0]
+ck('domain-absent-in-base','DOMAIN' not in env)
+ck('domain-overlay-parity',len(domain_ops)==1 and domain_ops[0]['value'].get('value')==expected_domain)
 sys.exit(0 if all(ok) else 1)
 PY

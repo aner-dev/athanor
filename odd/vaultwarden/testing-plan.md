@@ -55,6 +55,12 @@
 | W15 | Native login works during break-glass | log in through Vaultwarden native form (values stay in host plane) | `200` and working session | human-attest | live | F3 | Authelia availability |
 | W16 | Revert restores the edge | revert the break-glass commit, reconcile, scale Authelia back | W8's `302` returns; both timings recorded | human-attest | live | F3 | mobile native-client reachability |
 
+W1 also asserts, after the T13 fix, that `DOMAIN` is absent from the env-agnostic
+base and that the production overlay sets `https://vaultwarden.athanor.local`,
+derived from the single HTTPRoute hostname. This is static origin parity only:
+WebAuthn registration and absolute-link generation still need a live browser
+gate and are not claimed here.
+
 ## 5. Out of scope — what this plan deliberately does not assert
 
 - Mobile/Bitwarden native-client reachability over the tailnet: node 5 is offline (F6).

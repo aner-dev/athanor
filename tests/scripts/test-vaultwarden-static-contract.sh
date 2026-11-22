@@ -30,6 +30,8 @@ check 'ADR accepted' 'Status:\*\* Accepted' docs/adr/134-vaultwarden-exposure-op
 check 'ADR index row' '134-vaultwarden-exposure-options.md' docs/adr/INDEX.md
 check 'mobile pending tests' 'PENDING' docs/guides/vaultwarden-mobile-integration.md
 check 'production adopted' '^[[:space:]]*-[[:space:]]+\./vaultwarden/production/' apps/kustomization.yaml
+check 'DOMAIN overlay patch' 'name: DOMAIN' apps/vaultwarden/production/kustomization.yaml
+check 'DOMAIN matches internal host' 'https://vaultwarden\.athanor\.local' apps/vaultwarden/production/kustomization.yaml
 
 if grep -RqE 'ADMIN_TOKEN[[:space:]]*:[[:space:]]*[^[:space:]]' apps/vaultwarden/base; then
   echo 'FAIL no literal admin token value'

@@ -1,11 +1,12 @@
 # Vaultwarden workload — T7 authoring slice
 
 Scope of this directory: namespace, app-template `HelmRelease`, ESO admin
-payload, `/data` storage contract and the production passthrough overlay. The
-exposure posture is ADR-134 Option A, already **Accepted**: internal-only
-`*.athanor.local` behind one Authelia `ExternalAuth` filter, no public route, no
-new identity policy. This slice does not revisit exposure and does not touch a
-cluster, OpenBao, git staging or a remote.
+payload, `/data` storage contract and the production overlay with its DOMAIN
+patch. The exposure posture is ADR-134 Option A, already **Accepted**:
+internal-only `*.athanor.local` behind one Authelia `ExternalAuth` filter, no
+public route, no new identity policy. The T13 fix round does not touch a
+cluster, OpenBao or a remote; it only adds the DOMAIN origin patch and its
+static guard.
 
 Parent-owned wiring, not authored by this slice: `base/kustomization.yaml`,
 `base/networking/**` (HTTPRoute, CNP, ReferenceGrant, DNS) and the
@@ -25,6 +26,7 @@ until the base kustomization lands.
 | Secret | one ESO `vaultwarden-admin` → `ADMIN_TOKEN` | Contract payload `k8s/vaultwarden/vaultwarden.admin_token`, generated at converge. The `reloader` annotation rolls a new pod when the Secret changes because the app reads it at start. No value, length or hint in git |
 | State | 5Gi `longhorn-strict-local` PVC at `/data`, `helm.sh/resource-policy: keep` | Single-node hot SQLite state; ADR-023/098. See `base/storage/README.md` |
 | Exposure | internal gateway only; identity at the edge; native admin token kept as break-glass | ADR-134 Decision 1–2. Signups and invitations are explicitly off (ODD S7: no demonstrated sharing need); SMTP stays conditional |
+| Origin | `DOMAIN=https://vaultwarden.athanor.local` from `production/kustomization.yaml` | Upstream 1.37.5 defaults to `http://localhost`; WebAuthn and absolute links need the real scheme+host. Base stays env-agnostic; the wire-shape probe pins parity with the HTTPRoute hostname |
 
 ## Observability decision: NO scrape
 
@@ -64,6 +66,10 @@ OpenBao write was performed in this slice. Remaining steps, in order:
 
 - L2: `kustomize build` of `apps/vaultwarden/base` and `apps/vaultwarden/production`
   passed with the parent-owned base kustomization in place.
+- Static only: `tests/scripts/test-vaultwarden-wire-shape.sh` now proves that the
+  production overlay's `DOMAIN` equals `https://` + the HTTPRoute hostname and
+  that base has no local DOMAIN. Runtime WebAuthn registration and absolute-link
+  generation remain unproven until a live browser gate.
 - k3d must still confirm which port Cilium evaluates on the gateway→Service hop.
   The CNP pins the post-DNAT pod port `8080`; the Service exposes `80`. If Hubble
   disagrees, that one CNP line changes with evidence in the same work unit.

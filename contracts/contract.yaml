@@ -509,6 +509,29 @@ spec:
         — deferred ADR-level decision per fix-8000). Endpoint is static
         cluster-local RustFS, supplied once at converge.
 
+    # --- miniflux --------------------------------------------------------
+    - namespace: miniflux
+      path: k8s/miniflux/miniflux
+      responsibility: admin
+      target:
+        secretName: miniflux-admin
+        keys:
+          admin_username: ADMIN_USERNAME
+          admin_password: ADMIN_PASSWORD
+      properties:
+        - name: admin_username
+          generator: human-ceremony
+          rotationClass: external
+          rotationOwner: operator
+        - name: admin_password
+          generator: human-ceremony
+          rotationClass: external
+          rotationOwner: operator
+      consumers:
+        - apps/miniflux/base/security/external-secret.yaml
+        - apps/miniflux/base/helm-release.yaml
+      notes: "First admin for Miniflux bootstrap; operator supplies both values by stdin ceremony, CREATE_ADMIN=1 env in HelmRelease consumes the projected Secret on first boot."
+
     # --- photon ----------------------------------------------------------
     - namespace: suggest
       path: k8s/suggest/photon

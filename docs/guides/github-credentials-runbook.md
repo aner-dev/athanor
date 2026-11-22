@@ -47,12 +47,14 @@ Two facts drive every rule below:
    - Do **not** tick `audit_log` (org-admin read), `notifications` (that is
      C3), `write:discussion`, `public_repo` (redundant with `repo`),
      `user:email` or `user:follow` (write on your own account).
-4. In the terminal that runs the agent, log in. **Answer "Skip" to the SSH
-   key upload** — the key is already registered, and re-uploading it fails
-   with "key is already in use" and aborts the flow:
+4. **Human-only, interactive:** in the human's own terminal, log in. An agent
+   never runs this command — it writes to the keyring; agents use the harness
+   (`c1a`/`c3`) instead. **Answer "Skip" to the SSH key upload** — the key is
+   already registered, and re-uploading it fails with "key is already in use"
+   and aborts the flow:
 
    ```sh
-   gh auth login
+   gh auth login   # human-only: interactive keyring path, never an agent command
    # GitHub.com -> HTTPS -> Skip (SSH key upload) -> Paste an authentication token
    ```
 

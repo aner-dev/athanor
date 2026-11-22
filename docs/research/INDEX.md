@@ -99,6 +99,7 @@ Upstream: `cilium/cilium#49784` (ours, open), `#35559`/`#30510`/`#32592`
 | [droiddesk-edge](droiddesk-edge.md) | DroidDesk (Linux-on-Android, inverse of Waydroid) encuadrado contra el plan ZeroClaw móvil: S8 edge-executor headless + S9 cero secretos en el teléfono, docs-only |
 | [postmortem-2026-11-14-contingent-dns-grant](postmortem-2026-11-14-contingent-dns-grant.md) | DNS granted by identity only worked while the node translated the ClusterIP pre-policy; address lanes shipped (`c5df5f20`), no outage |
 | [postmortem-2026-11-18-gh-cli-popups](postmortem-2026-11-18-gh-cli-popups.md) | 2026-11-18 · Cada `gh` pedía Allow con el hijo 6h live: el harness estaba bien, los ejemplos lo esquivaban (`secret-tool` inline = un Allow por comando); fix doctrinal T1–T3 + proof live cero diálogos. Engram topic: `gh-cli-popups-2026-11-18` |
+| [postmortem-2026-11-22-gh-popup-recurrence](postmortem-2026-11-22-gh-popup-recurrence.md) | **Doc Steel** · Por qué el pop-up sobrevivió a cuatro fixes: el merge llegó al repo pero no al lector (96/161 worktrees sin S12, 5 skills globales con `gh` bare, sin fallo cerrado); suite de superficie, guard exit 97 y doctor de lanes. Engram topic: `gh-popup/root-cause` |
 | [soulseek-ui](soulseek-ui.md) | ¿Nicotine+ es la mejor UI de Soulseek? Verdict: Nicotine+ desktop, slskd server/web |
 | [bitmagnet](bitmagnet.md) | Bitmagnet as Prowlarr indexer — verdict DEFER, with trigger |
 | [floci-vs-opencloud](floci-vs-opencloud.md) | floci vs OpenCloud for a selfhosted cloud in the homelab |

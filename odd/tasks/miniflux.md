@@ -37,6 +37,19 @@ The rationale and reader verdict are already merged (`docs/research/rss-reader-s
 - T11 [x] S7,S9 — Run local gates, testing:contract re-check and deliver the before/after gap summary. Route: inline. Commit identity: `52d752cf0c4e7bb1a301ddb0e9fa74261cedabf6`. Live k3d and P3/P6 remain declared gaps, not passed gates.
 - T12 [ ] S8,S9 — Push the refixed branch to `forgejo/feat/miniflux`; do not merge without the approval token. Route: inline. Commit identity: pending (this slice).
 
+## Post-merge (pending — PR #792)
+
+- PR: https://forgejo.athanor.local/forgejo_admin/athanor/pulls/792. Merge token given 2026-11-22; this slot is written before the merge.
+- [ ] Prove the merge by effect: `git fetch forgejo && git branch -r --contains 98fc90f3f5ab2751250f8f5627884e7d00b66fab` names `forgejo/main`; `mise run gt:agent -- api repos/forgejo_admin/athanor/pulls/792 | jq -r '.state'` prints `merged`; `git rev-parse forgejo/main` is the merge commit.
+- [ ] Flux at the merge revision: `flux get kustomizations -A`, `flux get helmreleases -A`, `kubectl -n flux-system get gitrepository flux-system -o jsonpath='{.status.artifact.revision}'`; apps layer Ready at the new sha.
+- [ ] Workload objects: `kubectl -n miniflux get hr,httproute,cnp,externalsecret`; both HelmReleases Ready, HTTPRoute Accepted/Programmed, both CNPs present, ExternalSecret Ready. Names and status only, never `.data`.
+- [ ] Proxy and scrape contract on live objects: `kubectl -n miniflux get deploy miniflux -o jsonpath='{range .spec.template.spec.containers[0].env[*]}{.name}={.value}{"\n"}{end}'` shows `HTTP_PROXY` and `HTTPS_PROXY`; `kubectl -n miniflux get ns miniflux -o go-template='{{index .metadata.labels "athanor.io/metrics-scrape"}}{"\n"}}'` prints `true`; `kubectl -n miniflux get cluster miniflux-db -o go-template='{{index .spec.inheritedMetadata.labels "athanor.io/scrape-target"}}{"\n"}}'` prints `pod`.
+- [ ] Scrape target: port-forward vmagent and curl `/api/v1/targets`, compare with `tests/observability/expected-targets.yaml`; live `/metrics` on `:8080` is proof, not an assumption.
+- [ ] Route: anonymous `curl -ksS -D - https://miniflux.athanor.local/ -o /dev/null` returns the Authelia redirect; authenticated access stays an operator check. `Programmed=True` alone is not datapath proof.
+- [ ] Testing: `CONFORMANCE_CLUSTER=live mise run testing:contract`; expected INCOMPLETE in this checkout because the behavioural halves are unwired (P3/P6 declare live, P4/P5/P7 remain k3d-only). Record the exact verdict, never call it PASS.
+- [ ] Cilium policy read-only: `kubectl -n miniflux get cnp -o yaml` plus `cilium-dbg preflight validate-cnp` where available; no live mutation without its own ceremony.
+- Close: tick each box with observed output, then flip the header to `(done YYYY-MM-DD)` in a later docs commit. Worktree retirement needs the separate `limpia` token; the merge token does not authorize `wt remove` or branch deletion.
+
 ## Log
 
 - L1 (user, verbatim, 2026-11-21): "dale, abrí feat/miniflux mini flux y ejecuta todo de punto a punto." (Delivered twice; one verbatim copy retained.)

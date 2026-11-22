@@ -1,0 +1,83 @@
+# ADR-134 Option A: internal-only web vault. `parentRefs` names
+# `internal-gateway` in `kube-system`; there is no external-gateway parent and
+# none may be added without a new threat sketch plus a website-exposure
+# amendment. TLS (`*.athanor.local` SAN on the existing internal wildcard) and
+# DNS (Blocky customDNS) are inherited, not created here.
+#
+# EDGE AUTH. A browser UI on the internal plane is protected either by OIDC or
+# by an `ExternalAuth` filter (docs/conventions/ui-authentication.md). This
+# slice registers no OIDC client and Authelia's `access_control` stays as the
+# single policy, so the filter IS the identity check. Vaultwarden's own login
+# stays enabled underneath it: that native login is the break-glass fallback,
+# and the app has no `*_TRUSTED_SOURCES` setting, so no Remote-* response
+# header is requested here (injecting one would only add a spoofable header
+# the app never reads).
+#
+# The cross-namespace backendRef is permitted only because `vaultwarden` is
+# named in apps/authelia/base/networking/reference-grant.yaml
+# (allow-externalauth-routes). No wildcard in `from`: that line is the review
+# point for this trust. Missing it gives RefNotPermitted + gateway 500 with
+# nothing in Authelia's log.
+#
+# BREAK-GLASS: delete the whole `filters:` block and reconcile Flux; the route
+# then serves Vaultwarden's own login. No gateway-wide switch exists or may be
+# added. See docs/guides/sso-break-glass.md §1 and the drill in
+# odd/vaultwarden/testing-plan.md.
+#
+# NATIVE CLIENTS: Bitwarden mobile/desktop/CLI speak the app API and cannot
+# complete an interactive Authelia redirect. This route therefore serves the
+# browser web vault only. No unfiltered `/api` lane is opened here because no
+# consumer is proven (ADR-134 records that gap); a native-client path is a
+# separate decision, not an implicit exemption on this route. A session-less
+# API probe at this gateway gets 302, not 401; the app-native 401 is proved
+# through the in-cluster Service in the k3d test plan.
+#
+# `filters` is per rule: this route has exactly one backend-serving rule, and
+# it is gated. Do not add a second rule without the same filter.
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: vaultwarden
+  namespace: vaultwarden
+spec:
+  parentRefs:
+    - name: internal-gateway
+      namespace: kube-system
+      sectionName: websecure
+  hostnames:
+    - "vaultwarden.athanor.local"
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      filters:
+        # Cilium Gateway manages the Envoy ext-authz cluster from the Route's
+        # filter list. No `failOpen` field exists in the CRD: an unreachable
+        # Authelia answers 403 by design (ADR-119 §6).
+        - type: ExternalAuth
+          externalAuth:
+            protocol: HTTP
+            backendRef:
+              name: authelia-authelia
+              namespace: authelia
+              port: 9091
+            http:
+              path: /api/authz/ext-authz/
+              allowedHeaders:
+                # `accept` must be visible: without Accept: text/html Authelia
+                # answers 401 instead of the 302 login redirect (post-#425
+                # proof). Cookie is the session; the X-Forwarded-* set is the
+                # redirect/identity context Authelia expects.
+                - "accept"
+                - "Cookie"
+                - "X-Forwarded-Proto"
+                - "X-Forwarded-Host"
+                - "X-Forwarded-For"
+      backendRefs:
+        # app-template service.main with fullnameOverride: `vaultwarden`,
+        # container port 80 (Vaultwarden's default ROCKET_PORT). This name/port
+        # is the contract with the HelmRelease slice; a rename there must be
+        # changed in this same work unit.
+        - name: vaultwarden
+          port: 80

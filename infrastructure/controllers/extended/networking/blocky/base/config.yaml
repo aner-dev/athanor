@@ -87,6 +87,10 @@ customDNS:
     # Gateway API Envoy Ingress (HTTP/HTTPS)
     athanor.local: 192.168.100.241
     "*.athanor.local": 192.168.100.241 # 241 is `internal-gateway` & 240 `external-gateway`
+    # vaultwarden.athanor.local -> .241: explicit-over-wildcard (headplane
+    # mold) for the ADR-134 Option A web vault. One entry for this hostname
+    # only; TLS is the existing `*.athanor.local` SAN, not a new certificate.
+    vaultwarden.athanor.local: 192.168.100.241
     # vpn.athanor.local -> .241: same VIP as the *.athanor.local wildcard above (241 = internal-gateway); guide LB-pool .192/29 reconciliation is out of scope.
     vpn.athanor.local: 192.168.100.241
     # headplane.athanor.local -> .241: explicit-over-wildcard (headscale

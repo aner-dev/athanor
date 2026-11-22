@@ -1,0 +1,33 @@
+apiVersion: "cilium.io/v2"
+kind: CiliumNetworkPolicy
+metadata:
+  name: miniflux-gost-cnp
+  namespace: miniflux
+spec:
+  description: "HTTP CONNECT proxy for Miniflux: ingress only from Miniflux pods on :8888; egress to world :80/:443 is the workload's single world path. DNS is inherited; there is no direct app-to-world lane. Fail-closed by peering, but not anonymous: traffic exits the residential IP until a Tor chain is added and proven."
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: "miniflux-gost"
+  ingress:
+    # Reciprocal half of the app's proxy egress lane: both ends must allow.
+    # Gate C short lane (singleton namespace peer) ANDed with the app label.
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: "miniflux"
+            app.kubernetes.io/name: "miniflux"
+      toPorts:
+        - ports:
+            - port: "8888"
+              protocol: TCP
+  egress:
+    # The proxied feed GETs themselves. Arbitrary public IPs on web ports are
+    # the proxy's job description; callers keep an enumerable one-peer lane.
+    # DNS rides ccnp-global-dns-egress (ADR-037), never a per-workload block.
+    - toEntities:
+        - world
+      toPorts:
+        - ports:
+            - port: "80"
+              protocol: TCP
+            - port: "443"
+              protocol: TCP

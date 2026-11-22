@@ -195,6 +195,14 @@ routes:
     hostname: bazarr.athanor.local
     backend: "bazarr:6767"
     file: apps/media/bazarr/base/networking/route-http.yaml
+  # feat/miniflux: internal RSS UI, edge-protected with Authelia ext-authz.
+  - name: miniflux
+    namespace: miniflux
+    kind: HTTPRoute
+    parents: internal-gateway/websecure
+    hostname: miniflux.athanor.local
+    backend: "miniflux:8080"
+    file: apps/miniflux/base/networking/route-http.yaml
 duplicates_allowed:
   - hostname: blocky.athanor.local
     reason: known duplicate (hierarchy-ref anomaly 1, operator decision pending)

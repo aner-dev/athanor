@@ -25,8 +25,8 @@ Diff: adds `internal-gateway/http` as a second parent alongside `websecure`; sam
 
 ## Commits
 
-- `ea2e4fbca882c66994b3f0fda1842fa86ac4dca3` — docs(media): add navidrome LAN HTTP feature doc.
-- `7813657f4dabda8b87877942a0ee4e21c85d418e` — feat(media): add temporary LAN HTTP listener for Navidrome.
+- Pre-rebase (historical): `ea2e4fbca882c66994b3f0fda1842fa86ac4dca3` plan, `7813657f4dabda8b87877942a0ee4e21c85d418e` implementation.
+- Post-rebase ancestors of the final head: `7ca119875` plan, `c424c168c` implementation.
 
 ## Not proven locally
 

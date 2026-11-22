@@ -21,15 +21,19 @@ metadata reapplier → API read-back. `scripts/abs-audio-optimize.py` is that
 layer for local conversion; `scripts/abs-audio-apply.py` is the productized
 live applier (T2 of this lane).
 
-**`opus40` is the default for every audiobook downloaded into ABS.** A different
-preset needs operator ABX/device evidence recorded in the title spec's
-`provenance[]`; it is never an agent's aesthetic choice.
+**`source-copy` is the default for YouTube-sourced audiobooks in ABS.** The
+operator's 2026-11-22 listening evidence found `opus40` raspy/noisy versus the
+clean YouTube original, so quality now outranks storage for this lane. `opus40`
+remains a valid storage-constrained preset and requires explicit operator choice
+and evidence in the title spec's `provenance[]`; it is never an agent's aesthetic
+choice.
 
 ## Presets (SSOT)
 
 | Preset | ffmpeg args | Container | Use |
 | --- | --- | --- | --- |
-| `opus40` (default) | `-c:a libopus -b:a 40k -vbr on -ac 1 -compression_level 10` | `.opus` | Default for every ABS audiobook. Operator-selected after listening to one-pass samples; removes the MP3 generation when used with `--source`. Measured on the AMA set: 1,056 → 0,336 GiB (−68,1 %). |
+| `source-copy` (default for YouTube) | none — copy source audio bytes | native (`.webm`, `.m4a`, `.mp4`) | Best available quality: zero re-encode, zero extra generation loss. Measured seven-item source set ≈ 1,705 MiB vs 590 MiB at `opus40`. Requires ABS playback proof per container. |
+| `opus40` | `-c:a libopus -b:a 40k -vbr on -ac 1 -compression_level 10` | `.opus` | Storage-constrained fallback, only on explicit operator choice. Measured on the AMA set: 1,056 → 0,336 GiB (−68,1 %). |
 | `opus32` | `-c:a libopus -b:a 32k -vbr on -ac 1 -compression_level 10` | `.opus` | Lighter option (~74 % saving on second-generation MP3 input). Valid, but the operator preferred 40k on the same content. |
 | `opus48` | same with `-b:a 48k` | `.opus` | Operator opts up after ABX, or intro music matters. |
 | `opus24` | same with `-b:a 24k` | `.opus` | Maximum compression; ABX gate mandatory, not a default. |
@@ -44,7 +48,7 @@ lossy file without recording the generation in the manifest and title spec.
 
 | Situation | Route |
 | --- | --- |
-| YouTube WebM/Opus source is available or retrievable by `videoId` | **One-pass** encode to `opus40` from `--source`; record `one_pass: true`. If `/tmp` cannot hold the WebM, download/encode through a pipe and keep the same guard evidence; do not start a known-disk-full conversion. |
+| YouTube WebM/Opus source is available or retrievable by `videoId` | **Copy the source bytes** to ABS (`source-copy`); record `one_pass: false` and the source sha256. If the operator explicitly chooses storage savings, encode to `opus40` from `--source` with `one_pass: true`. Use `AUDIOBOOK_URL_WORK` on a large filesystem; never start a known-disk-full conversion. |
 | Only the current MP3/lossy file is available | Encode from that file, record `one_pass: false` so the second generation is visible to review. No silent re-encode. |
 | ABX shows speech is clean but intro music is degraded | Step to `opus48`; document the operator's reason. |
 | ABX still shows speech degradation at 48k, or the device cannot direct-play Opus | Step to `aac64` (mono). |

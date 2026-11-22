@@ -55,7 +55,9 @@ python3 scripts/abs-audio-optimize.py \
 ```
 
 The plan prints the measured input probe, output path, preset and `one_pass`;
-it writes nothing. `opus40` is the default for every ABS audiobook. Omit
+it writes nothing. `source-copy` is the default for YouTube-sourced audiobooks:
+native source bytes are copied with no re-encode. Use the explicit opus40 path
+only for storage-constrained cases with recorded operator evidence. Omit
 `--source` only on the documented MP3 fallback path, and mark it accordingly.
 
 ### 2. Backup, convert, guard

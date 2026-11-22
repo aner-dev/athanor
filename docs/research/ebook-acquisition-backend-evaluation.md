@@ -84,8 +84,8 @@ Veredicto: **ROI negativo en el estado actual**. Podría reevaluarse Stacks como
 | --- | --- | --- |
 | Research doc + INDEX (este documento) | cerrado por este slice | T8, inline |
 | Catálogo de pendientes en el tracker | en este slice | T9, inline |
-| F4-F7: PingController, README/release `0.9.1000`, issues #119/#376, tests/CI | pendiente | T10, fetch read-only |
-| Overlay k3d de claim/StorageClass y lane W1/W2/W4/W5/W6 | pendiente, depende de T10 | T11, `k3d-local-dev` |
+| F4-F7: PingController, README/release `0.9.1000`, issues #119/#376, tests/CI | cerrado 2026-11-22, con el tag `v0.9.1000` | T10, evidencia en `odd/literature-realm/testing-plan.md` |
+| Overlay k3d de claim/StorageClass y lane W1/W2/W4/W5/W6 | overlay escrito en `apps/media/chaptarr/k3d/`; lane **blocked** sin socket rootful podman/Docker | T11, `k3d-local-dev`, Human gate |
 | W3/W7/W8/W9 en live | pendiente | attestation humana post-merge |
 | T2: dos citas rotas en `/home/aner/pkm/000 - objetivos/puente pansofia biblioteca.md` | bloqueada | necesita grant con alcance a ese archivo |
 | Edición de `design-cilium-policy` para la decisión FQDN/CIDR/proxy (ADR-122) | pendiente | T8 del tracker, skill propio |

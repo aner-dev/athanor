@@ -17,9 +17,10 @@
 #   ./scripts/komga-bootstrap.sh status
 #   ./scripts/komga-bootstrap.sh all
 #
-# Test hooks (test-only): KOMGA_API_URL, KOMGA_CURL_BIN, KOMGA_BAO_BIN,
-# KOMGA_EMAIL, KOMGA_PASSWORD. Never set the last two to real values in a shell
-# that logs commands.
+# Test hooks (test-only): KOMGA_API_URL, KOMGA_CURL_BIN, KOMGA_BAO_BIN and
+# BAO_TOKEN, always with dummy values. KOMGA_BAO_PATH, KOMGA_EMAIL and
+# KOMGA_PASSWORD are refused with exit 2 before any BAO or API call: the only
+# credential source is the fixed host-plane record above.
 set -euo pipefail
 
 die() {
@@ -28,7 +29,7 @@ die() {
 }
 
 API_BASE="${KOMGA_API_URL:-https://komga.athanor.local}"
-BAO_PATH="${KOMGA_BAO_PATH:-secret/data/host/agent/komga}"
+BAO_PATH='secret/data/host/agent/komga'
 CURL_BIN="${KOMGA_CURL_BIN:-curl}"
 BAO_BIN="${KOMGA_BAO_BIN:-bao}"
 
@@ -37,6 +38,18 @@ PASSWORD=""
 RESPONSE=""
 RESPONSE_CODE=""
 RESPONSE_BODY=""
+
+reject_overrides() {
+  if [[ -v KOMGA_BAO_PATH ]]; then
+    die 2 "KOMGA_BAO_PATH override is not allowed; source is fixed to ${BAO_PATH}"
+  fi
+  if [[ -v KOMGA_EMAIL ]]; then
+    die 2 "KOMGA_EMAIL override is not allowed; source is fixed to ${BAO_PATH}"
+  fi
+  if [[ -v KOMGA_PASSWORD ]]; then
+    die 2 "KOMGA_PASSWORD override is not allowed; source is fixed to ${BAO_PATH}"
+  fi
+}
 
 # api_request <GET|POST> <path> [payload] [config-lines]
 # The config lines (which may carry the password) travel on stdin. The payload
@@ -53,12 +66,6 @@ api_request() {
 }
 
 read_credentials() {
-  if [[ -n "${KOMGA_EMAIL:-}" && -n "${KOMGA_PASSWORD:-}" ]]; then
-    EMAIL="$KOMGA_EMAIL"
-    PASSWORD="$KOMGA_PASSWORD"
-    return 0
-  fi
-
   command -v "$BAO_BIN" >/dev/null 2>&1 \
     || die 2 "${BAO_BIN} is not in PATH"
   command -v jq >/dev/null 2>&1 \
@@ -182,8 +189,11 @@ Usage: komga-bootstrap.sh <status|claim|libraries|all>
   all        claim then libraries
 Credential source: secret/data/host/agent/komga (email, password), read with
 BAO_TOKEN from the cached session child. No value is printed or stored here.
+KOMGA_BAO_PATH / KOMGA_EMAIL / KOMGA_PASSWORD overrides are refused (exit 2).
 EOF
 }
+
+reject_overrides
 
 case "${1:-}" in
   status) claim_status ;;

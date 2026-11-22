@@ -1,11 +1,14 @@
 #!/usr/bin/env bash
 # Test the komga-bootstrap public interface: API claim, libraries, idempotency,
-# and no credential in argv or stdout. Uses a local fake API and real curl.
+# and no credential in argv, output or temp files. Local fake API, stub BAO,
+# real curl. Dummy values only.
 set -euo pipefail
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd -P)"
 cd "$repo_root"
 script="$repo_root/scripts/komga-bootstrap.sh"
+fixed_path='secret/data/host/agent/komga'
+dummy_password='DUMMY_NOT_SECRET'
 
 fail() { printf 'FAIL: %s\n' "$*" >&2; exit 1; }
 [ -f "$script" ] || fail "scripts/komga-bootstrap.sh is missing"
@@ -19,6 +22,10 @@ cleanup() {
   rm -rf "$fixture"
 }
 trap cleanup EXIT
+mkdir -p "$fixture/tmp"
+: >"$fixture/argv.log"
+: >"$fixture/bao-paths.log"
+: >"$fixture/stderr.log"
 
 port="$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0)); print(s.getsockname()[1]); s.close()')"
 state="$fixture/state.json"
@@ -83,27 +90,27 @@ class Handler(BaseHTTPRequestHandler):
 HTTPServer(('127.0.0.1', port), Handler).serve_forever()
 PY
 
+# Stub BAO: the only accepted credential source. Password is assembled at
+# runtime so the full dummy value is absent from every fixture file.
+cat >"$fixture/bao" <<'SH'
+#!/usr/bin/env bash
+set -euo pipefail
+[ -n "${BAO_TOKEN:-}" ] || { printf 'stub bao: BAO_TOKEN unset\n' >&2; exit 1; }
+path="${@: -1}"
+printf '%s\n' "$path" >>"@FIXTURE@/bao-paths.log"
+printf '{"data":{"data":{"email":"admin@example.invalid","password":"DUMMY_%s"}}}\n' 'NOT_SECRET'
+SH
+
+# Record argv only; stdin (curl --config -) goes straight to the real curl.
 cat >"$fixture/curl" <<'SH'
 #!/usr/bin/env bash
-# Record argv and the --config stdin separately, then run the real curl.
 set -euo pipefail
 printf '%s\n' "$*" >>"@FIXTURE@/argv.log"
-args=()
-skip=0
-for arg in "$@"; do
-  if [ "$skip" -eq 1 ]; then skip=0; continue; fi
-  if [ "$arg" = "--config" ]; then skip=1; continue; fi
-  [ "$arg" = "-" ] && continue
-  args+=("$arg")
-done
-cfg="$(mktemp)"
-cat >"$cfg"
-# Config content is intentionally NOT logged: it carries the secret header.
-# argv.log proves the secret never reached process arguments.
-exec /usr/bin/curl "${args[@]}" --config "$cfg"
+exec /usr/bin/curl "$@"
 SH
-sed -i "s|@FIXTURE@|$fixture|g" "$fixture/curl"
-chmod +x "$fixture/curl"
+
+sed -i "s|@FIXTURE@|$fixture|g" "$fixture/bao" "$fixture/curl"
+chmod +x "$fixture/bao" "$fixture/curl"
 
 python3 "$fixture/server.py" "$state" "$port" &
 server_pid=$!
@@ -112,23 +119,34 @@ for _ in $(seq 1 50); do
   sleep 0.1
 done
 
+shared_env=(
+  "KOMGA_API_URL=http://127.0.0.1:$port"
+  "KOMGA_CURL_BIN=$fixture/curl"
+  "KOMGA_BAO_BIN=$fixture/bao"
+  "BAO_ADDR=http://bao.invalid"
+  "TMPDIR=$fixture/tmp"
+)
+base_env=(-u KOMGA_EMAIL -u KOMGA_PASSWORD -u KOMGA_BAO_PATH "BAO_TOKEN=DUMMY_BAO_TOKEN" "${shared_env[@]}")
+tokenless_env=(-u KOMGA_EMAIL -u KOMGA_PASSWORD -u KOMGA_BAO_PATH -u BAO_TOKEN "${shared_env[@]}")
 out=""
+rc=0
+
 run() {
   set +e
-  out="$(env "$@" 2>&1)"
+  out="$(env "$@" 2>"$fixture/stderr.log")"
   rc=$?
   set -e
 }
 assert_exit() {
   [ "$rc" -eq "$1" ] || fail "$2: expected exit $1, got $rc; output: $out"
 }
-
-base_env=(
-  "KOMGA_API_URL=http://127.0.0.1:$port"
-  "KOMGA_CURL_BIN=$fixture/curl"
-  "KOMGA_EMAIL=admin@example.invalid"
-  "KOMGA_PASSWORD=DUMMY_NOT_SECRET"
-)
+has_text() {
+  grep -Fq -- "$1" <<<"$out" || grep -Fq -- "$1" "$fixture/stderr.log"
+}
+assert_no_password() {
+  if grep -Fq -- "$dummy_password" <<<"$out"; then fail "credential leaked into output"; fi
+  if grep -rFq -- "$dummy_password" "$fixture"; then fail "credential leaked into temp files"; fi
+}
 
 run "${base_env[@]}" "$script" status
 assert_exit 0 "status unclaimed"
@@ -137,6 +155,9 @@ grep -q 'unclaimed' <<<"$out" || fail "status did not report unclaimed: $out"
 run "${base_env[@]}" "$script" all
 assert_exit 0 "bootstrap all"
 grep -q 'claimed' <<<"$out" || fail "bootstrap did not report claim: $out"
+assert_no_password
+[ -s "$fixture/bao-paths.log" ] || fail "BAO was not read"
+if grep -vFxq "$fixed_path" "$fixture/bao-paths.log"; then fail "BAO read another path"; fi
 
 python3 - "$state" <<'PY'
 import json, sys
@@ -154,17 +175,16 @@ run "${base_env[@]}" "$script" all
 assert_exit 0 "bootstrap all twice"
 after="$(sha256sum "$state" | cut -d' ' -f1)"
 [ "$before" = "$after" ] || fail "second run duplicated state"
+assert_no_password
 
-! grep -Fq 'DUMMY_NOT_SECRET' "$fixture/argv.log" || fail "credential leaked into curl argv/config log"
-! grep -Fq 'DUMMY_NOT_SECRET' <<<"$out" || fail "credential leaked into output"
+! grep -Fq 'DUMMY_NOT_SECRET' "$fixture/argv.log" || fail "credential leaked into curl argv"
 
 # Reset to unclaimed so claim must reach the credential read (an already
 # claimed server legitimately exits 0 without credentials).
 printf '{"claimed":false,"libraries":[]}' >"$state"
-run -u BAO_TOKEN -u KOMGA_EMAIL -u KOMGA_PASSWORD \
-  "KOMGA_API_URL=http://127.0.0.1:$port" "KOMGA_CURL_BIN=$fixture/curl" \
-  "$script" claim
+run "${tokenless_env[@]}" "$script" claim
 assert_exit 2 "claim without credential source"
-grep -q 'BAO_TOKEN is unset' <<<"$out" || fail "missing-token refusal text: $out"
+has_text 'BAO_TOKEN is unset' || fail "missing-token refusal text: $out"
+assert_no_password
 
 echo "komga-bootstrap interface tests PASS"

@@ -34,12 +34,16 @@ CANONICAL_DESCRIPTION = (
     'y texto, en 81 capítulos, con voz real humana.'
 )
 
-# Curated source gate: an unknown video/channel is not a trusted metadata source.
-KNOWN_IDENTITY = "AMA Audiolibros:uJEYcCgZ7mI"
+# Curated source gate: an unknown channel is not a trusted metadata source.
+# The identity is channel plus the specific video id; the channel id is checked
+# when yt-dlp supplies it. Legacy dumps without channel_id remain valid.
+ALLOWED_CHANNELS = {"AMA Audiolibros": "UCjgHGAoDMD0ERDJctpem1vA"}
+KNOWN_IDENTITY = "AMA Audiolibros:uJEYcCgZ7mI"  # legacy fixture identity
 
 DENY_TOKENS = (
-    "amazon", "amzn to", "audible", "paypal", "goodreads", "z library",
-    "annas archive", "google books", "books google",
+    "amazon", "amzn to", "amzn", "audible", "paypal", "goodreads", "z library",
+    "annas archive", "google books", "books google", "google play", "apple books",
+    "itunes", "kobo",
 )
 DERIVED_FIELDS = ("title", "authors", "narrators", "genres", "description", "language")
 REQUIRED_TITLE_KEYS = ("schema_version", "identity", "library", "paths", "abs_item_id",
@@ -141,15 +145,21 @@ def _source_url(info: dict) -> str:
 
 
 def _verify_identity(info: dict, title: dict) -> str:
-    expected_channel, expected_id = KNOWN_IDENTITY.rsplit(":", 1)
-    if (info["id"].strip() != expected_id
-            or info["channel"].strip() != expected_channel
-            or str(title["identity"].get("p0", "")) != KNOWN_IDENTITY):
+    channel = info["channel"].strip()
+    allowed_channel_id = ALLOWED_CHANNELS.get(channel)
+    if allowed_channel_id is None:
         raise DiscoverError("source video id/channel is not the approved title identity")
+    supplied_channel_id = info.get("channel_id")
+    if (supplied_channel_id is not None
+            and str(supplied_channel_id).strip() != allowed_channel_id):
+        raise DiscoverError("source channel id mismatch")
     uploader = info.get("uploader") or info.get("channel")
-    if not isinstance(uploader, str) or uploader.strip() != expected_channel:
+    if not isinstance(uploader, str) or uploader.strip() != channel:
         raise DiscoverError("source uploader/channel mismatch")
-    return KNOWN_IDENTITY
+    expected = f"{channel}:{info['id'].strip()}"
+    if str(title["identity"].get("p0", "")) != expected:
+        raise DiscoverError("title identity does not match source channel and video id")
+    return expected
 
 
 def _tags(info: dict) -> list:
@@ -161,23 +171,42 @@ def _tags(info: dict) -> list:
     return tags
 
 
-def _short_title(info: dict, tags: list) -> str:
+def _short_title(info: dict, tags: list, title: dict | None = None) -> str:
     raw = info["title"]
     if has_denied(raw):
         raise DiscoverError("source title failed the DENY gate")
     cleaned = re.sub(r'"[^"]*"', " ", raw)
     cleaned = re.sub(r"\([^)]*\)|\[[^\]]*\]", " ", cleaned)
-    parts = [part.strip() for part in cleaned.split(" - ") if part.strip()]
+    curated = ""
+    if title is not None:
+        value = (title.get("metadata") or {}).get("title")
+        if isinstance(value, str) and value.strip():
+            curated = value.strip()
+            if _fold(curated) in _fold(cleaned):
+                return curated
+            raise DiscoverError("curated title is not corroborated by the source title")
+    parts = [part.strip() for part in re.split(r"\s+[-–]\s+", cleaned) if part.strip()]
     if len(parts) < 2:
         raise DiscoverError("source title has no credited creator / short title split")
     short = re.sub(r"\s+", " ", parts[1])
-    if not any(_fold(tag) == _fold(short) for tag in tags):
+    folded_short = _fold(short)
+    if not any(folded_short == _fold(tag) or folded_short in _fold(tag) or _fold(tag) in folded_short
+               for tag in tags):
         raise DiscoverError("short title is not corroborated by a source tag")
     return short
 
 
-def _author(info: dict, short: str) -> str:
-    parts = [part.strip() for part in info["title"].split(" - ") if part.strip()]
+def _author(info: dict, short: str, title: dict | None = None) -> str:
+    if title is not None:
+        authors = (title.get("metadata") or {}).get("authors") or []
+        if authors:
+            author = str(authors[0]).strip()
+            if (author and not has_denied(author)
+                    and (_fold(author) in _fold(info["title"])
+                         or _fold(author) in _fold(info.get("description") or ""))):
+                return author
+            raise DiscoverError("curated author is not corroborated by the source")
+    parts = [part.strip() for part in re.split(r"\s+[-–]\s+", info["title"]) if part.strip()]
     author = parts[0]
     if (has_denied(author) or author.casefold() == info["channel"].strip().casefold()
             or not re.fullmatch(r"[^\d@:/]{2,80}", author)
@@ -252,22 +281,27 @@ def derive_document(info: dict, title: dict, *, info_sha256: str,
         raise DiscoverError("metadata dump sha256 is not measured correctly")
 
     url = _source_url(info)
-    _verify_identity(info, title)
+    identity = _verify_identity(info, title)
     tags = _tags(info)
-    short = _short_title(info, tags)
-    author = _author(info, short)
+    short = _short_title(info, tags, title)
+    author = _author(info, short, title)
     narrator = _narrator(info)
+    curated_description = (title.get("metadata") or {}).get("description")
+    if (not isinstance(curated_description, str) or not curated_description.strip()
+            or has_denied(curated_description)):
+        raise DiscoverError("curated description is missing or DENY-contaminated")
+    description = curated_description.strip()
     language = _language(info, tags)
     genres = _genres(tags)
 
     document = copy.deepcopy(title)
-    document["identity"]["p0"] = KNOWN_IDENTITY
+    document["identity"]["p0"] = identity
     document["metadata"].update({
         "title": short,
         "authors": [author],
         "narrators": [narrator],
         "genres": genres,
-        "description": CANONICAL_DESCRIPTION,
+        "description": description,
         "language": language,
     })
     markers = document["metadata"].get("_review_required")
@@ -340,6 +374,7 @@ def main(argv=None) -> int:
     parser.add_argument("--title", required=True, type=Path, help="title.json to enrich")
     parser.add_argument("--cover", type=Path, help="JPEG/PNG cover bytes to copy as cover.jpg")
     parser.add_argument("--check", action="store_true", help="print the derived plan; write nothing")
+    parser.add_argument("--retrieved-at", help="provenance date (default: curated constant)")
     args = parser.parse_args(argv)
 
     try:
@@ -353,6 +388,11 @@ def main(argv=None) -> int:
             except OSError:
                 raise DiscoverError(f"cannot read cover bytes: {args.cover}") from None
             validate_cover_bytes(cover_bytes)
+        if args.retrieved_at is not None:
+            if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", args.retrieved_at):
+                raise DiscoverError("--retrieved-at must be YYYY-MM-DD")
+            global RETRIEVED_AT
+            RETRIEVED_AT = args.retrieved_at
         document = derive_document(info, title, info_sha256=info_sha256,
                                    cover_bytes=cover_bytes, title_path=args.title)
         for line in _plan_lines(document, cover_bytes,

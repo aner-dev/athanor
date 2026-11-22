@@ -149,6 +149,55 @@ class DiscovererTests(unittest.TestCase):
         self.assert_clean(document)
         self.assert_clean(provenance)
 
+    def test_accepts_another_video_from_the_same_allowed_channel(self):
+        new_id = "NS8I5GjTVpA"
+        info = synthetic_info(
+            id=new_id,
+            channel_id="UCjgHGAoDMD0ERDJctpem1vA",
+            title='Platón - La República (Audiolibro Completo en Español) "Voz Real Humana"',
+            description="Audiolibro en español. Platón y La República, diálogo filosófico.",
+            tags=["platón", "República", "audiolibro"],
+            webpage_url="https://www.youtube.com/watch?v=" + new_id,
+        )
+        self.info_path.write_text(json.dumps(info, ensure_ascii=False), encoding="utf-8")
+        title = copy.deepcopy(self.fixture)
+        title["identity"]["p0"] = CHANNEL + ":" + new_id
+        title["metadata"].update({
+            "title": "La República",
+            "authors": ["Platón"],
+            "description": info["description"],
+        })
+        self.title_path.write_text(json.dumps(title, indent=2, ensure_ascii=False) + "\n",
+                                   encoding="utf-8")
+        document = self.discoverer.derive_document(
+            info, title, info_sha256=hashlib.sha256(self.info_path.read_bytes()).hexdigest(),
+            cover_bytes=None, title_path=self.title_path,
+        )
+        self.assertEqual(document["identity"]["p0"], CHANNEL + ":" + new_id)
+        self.assertEqual(document["metadata"]["title"], "La República")
+        self.assertEqual(document["metadata"]["authors"], ["Platón"])
+
+    def test_rejects_unknown_channel_even_with_valid_title_shape(self):
+        info = synthetic_info(channel="Canal Extraño", uploader="Canal Extraño",
+                              channel_id="UCunknown0000000000000000")
+        self.info_path.write_text(json.dumps(info, ensure_ascii=False), encoding="utf-8")
+        with self.assertRaises(self.discoverer.DiscoverError):
+            self.discoverer.derive_document(
+                info, copy.deepcopy(self.fixture),
+                info_sha256=hashlib.sha256(self.info_path.read_bytes()).hexdigest(),
+                cover_bytes=None, title_path=self.title_path,
+            )
+
+    def test_rejects_channel_id_mismatch_for_allowed_channel_name(self):
+        info = synthetic_info(channel_id="UCmismatch000000000000000")
+        self.info_path.write_text(json.dumps(info, ensure_ascii=False), encoding="utf-8")
+        with self.assertRaises(self.discoverer.DiscoverError):
+            self.discoverer.derive_document(
+                info, copy.deepcopy(self.fixture),
+                info_sha256=hashlib.sha256(self.info_path.read_bytes()).hexdigest(),
+                cover_bytes=None, title_path=self.title_path,
+            )
+
     def test_preserves_repo_owned_data_and_clears_only_derived_review_markers(self):
         document = self.derived()
         for key in ("schema_version", "library", "paths", "abs_item_id", "collections",

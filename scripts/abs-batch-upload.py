@@ -128,7 +128,8 @@ def main(argv: list[str] | None = None) -> int:
             urllib.parse.urlparse(source["url"]).query).get("v", [None])[0]
         if not video_id:
             raise UploadError(f"source URL has no video id: {source['url']}")
-        local = args.downloads / f"{video_id}.mp3"
+        suffix = Path(rel).suffix or ".mp3"
+        local = args.downloads / f"{video_id}{suffix}"
         if not local.is_file():
             raise UploadError(f"audio file is missing for {title}: {local}")
         specs.append((title, local, rel))

@@ -163,7 +163,11 @@ spec:
     service:
       https:
         controller: haproxy
-        type: ClusterIP
+        # ADR-137: LoadBalancer VIP so Blocky can pin vpn.athanor.fyi on the
+        # LAN without a Cloudflare round-trip. .245 is the next free address
+        # after .240-.244 (census 2026-11-22: gateway ext/int, ssh, plaintext).
+        type: LoadBalancer
+        loadBalancerIP: 192.168.100.245
         ports:
           https:
             port: 443

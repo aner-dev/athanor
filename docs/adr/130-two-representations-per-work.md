@@ -1,6 +1,6 @@
 # ADR-130: Two representations per work: archival object vs working reflowable
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-11-17
 - **Deciders:** Aner
 - **Technical Domain:** literature realm — text formats, storage roles

@@ -185,3 +185,4 @@ One file per surprise. Small, dated, searchable. If it grows into a decision, it
 - 2026-11-16-plan-output-that-mimics-side-effects.md
 - 2026-11-17-komga-double-volume-entry.md
 - 2026-11-19-hubble-forwarded-is-not-delivery.md
+- 2026-11-22-merged-fix-stale-reader-surface.md

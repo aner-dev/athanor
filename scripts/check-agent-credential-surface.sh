@@ -6,6 +6,9 @@
 # those lanes so they can be rebased or retired instead of rediscovering the
 # same bug. It never edits a worktree and never prints a credential value.
 #
+# Portability: CI images do not ship `rg`. This script deliberately uses only
+# grep/coreutils so it can run as a gate, not just on a developer workstation.
+#
 # Usage:
 #   scripts/check-agent-credential-surface.sh                 # current repo root
 #   scripts/check-agent-credential-surface.sh <root> [<root>…]
@@ -16,7 +19,7 @@
 set -uo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
-command -v rg >/dev/null || { printf 'doctor: rg is required\n' >&2; exit 2; }
+command -v grep >/dev/null || { printf 'doctor: grep is required\n' >&2; exit 2; }
 
 mode="roots"
 roots=()
@@ -45,18 +48,18 @@ for root in "${roots[@]}"; do
     lane_findings=$((lane_findings + 1))
   }
 
-  if [[ ! -f "$root/AGENTS.md" ]] || ! rg -q '^## Gh CLI access' "$root/AGENTS.md" 2>/dev/null; then
+  if [[ ! -f "$root/AGENTS.md" ]] || ! grep -q '^## Gh CLI access' "$root/AGENTS.md" 2>/dev/null; then
     report STALE 'missing S12 (AGENTS.md Gh CLI access block)'
   fi
 
   skill_root="$root/.agents/skills"
   if [[ -d "$skill_root" ]]; then
-    bare="$(rg -l --glob '*.md' '^[[:space:]]*gh[[:space:]]' "$skill_root" 2>/dev/null || true)"
+    bare="$(grep -R -l -E --include='*.md' -- '^[[:space:]]*gh[[:space:]]' "$skill_root" 2>/dev/null || true)"
     if [[ -n "$bare" ]]; then
       n="$(printf '%s\n' "$bare" | wc -l | tr -d ' ')"
       report BYPASS "bare gh examples in ${n} skill file(s)"
     fi
-    inline="$(rg -l --glob '*.md' '(^[[:space:]]*secret-tool[[:space:]]+lookup|BAO_TOKEN=.*secret-tool)' "$skill_root" 2>/dev/null || true)"
+    inline="$(grep -R -l -E --include='*.md' -- '(^[[:space:]]*secret-tool[[:space:]]+lookup|BAO_TOKEN=.*secret-tool)' "$skill_root" 2>/dev/null || true)"
     if [[ -n "$inline" ]]; then
       n="$(printf '%s\n' "$inline" | wc -l | tr -d ' ')"
       report BYPASS "inline secret-tool examples in ${n} skill file(s)"

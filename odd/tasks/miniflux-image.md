@@ -15,9 +15,9 @@ Lane: L2-L3 local. Live image pull is proven after this PR merges, not in this l
 
 ## Tasks
 
-- T1 [ ] S1-S4 — Open lane and write this tracker plus Engram mirror. Route: inline. Commit identity: pending (this slice).
-- T2 [ ] S2-S3 — Change the image reference and digest in `apps/miniflux/base/helm-release.yaml`; extend the static guard. Route: delegated writer. Commit identity: pending (this slice).
-- T3 [ ] S1,S4 — Run L2+L3 gates, static test and base integrity. Route: inline. Commit identity: pending (this slice).
+- T1 [x] S1-S4 — Open lane and write this tracker plus Engram mirror. Route: inline. Commit identity: `1663fcf6609f947c6c90a51b8b8bb345dd6b7d01`.
+- T2 [x] S2-S3 — Change the image reference and digest in `apps/miniflux/base/helm-release.yaml`; extend the static guard. Route: delegated writer. Commit identity: `2e59c899ac3eae263bedb3511e2001505aa96c0d`.
+- T3 [x] S1,S4 — Run L2+L3 gates, static test and base integrity. Route: inline. Commit identity: `2e59c899ac3eae263bedb3511e2001505aa96c0d`.
 - T4 [ ] S1 — Push `forgejo` and open PR with template body; do not merge. Route: inline. Commit identity: pending (this slice).
 
 ## Log
@@ -26,3 +26,5 @@ Lane: L2-L3 local. Live image pull is proven after this PR merges, not in this l
 - L2 (evidence, 2026-11-22): PR #792 merged as `f4f5fe66d`. In cluster `athanor`, namespace `miniflux`, the pod entered `ImagePullBackOff` with the S2 error; HR stayed `Unknown` while `miniflux-gost` and CNPG were Ready and both CNPs `Valid=True`.
 - L3 (evidence, 2026-11-22): `crane digest` succeeded for `miniflux/miniflux:2.3.5` and `ghcr.io/miniflux/miniflux:2.3.5` with the same digest, and failed with UNAUTHORIZED for `miniflux/v2:2.3.5`. The old `PENDING_DIGEST` comment was a symptom of the unverified repository name.
 - L4 (decision, 2026-11-22): `main` is a read-only mirror, so the correction needs this new branch and PR. No live cluster mutation is performed in this lane.
+- L5 (evidence, 2026-11-22): Writer added the image assertion first and observed RED (`PASS 6 | FAIL 1`, `got miniflux/v2:2.3.5@null`), then fixed the values and observed GREEN (`PASS 7 | FAIL 0`). Parent re-ran the test inline with the same GREEN. `validate-changed.sh forgejo/main` PASS (1 overlay, 8 resources, 0 invalid); `check-base-integrity.sh --base forgejo/main --all` PASS; `git diff --check` clean.
+- L6 (state, 2026-11-22): T1, T2 and T3 done — handoff `odd/miniflux-image/handoff/t2-image.md` records the RED/GREEN evidence, both signed commit identities and the post-merge live gate that remains outside this lane. Live `ImagePullBackOff` resolution is only provable after this PR merges.

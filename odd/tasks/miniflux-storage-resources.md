@@ -15,8 +15,8 @@ Lane: L2-L3 local (documentation only; no manifest changes).
 
 ## Tasks
 
-- T1 [ ] S1-S4 — Open lane, write this tracker plus Engram mirror. Route: inline. Commit identity: pending (this slice).
-- T2 [ ] S1-S3 — Extend `apps/miniflux/base/README.md` with storage strategy, CNPG rationale and measured resource management. Route: inline. Commit identity: pending (this slice).
+- T1 [x] S1-S4 — Open lane, write this tracker plus Engram mirror. Route: inline. Commit identity: `fdefecb6004a614cab97ebcfc3af75818cbfbbd2`.
+- T2 [x] S1-S3 — Extend `apps/miniflux/base/README.md` with storage strategy, CNPG rationale and measured resource management. Route: inline. Commit identity: `9b7302e166c40d22f01c0e1d8dd8a51b1be9b24c`.
 - T3 [ ] S1,S4 — Verify documentation diff and open PR with template body. Route: inline. Commit identity: pending (this slice).
 
 ## Log
@@ -25,3 +25,4 @@ Lane: L2-L3 local (documentation only; no manifest changes).
 - L2 (evidence, 2026-11-22): Repository doctrine: PostgreSQL is a requirement for Miniflux (`docs/research/rss-reader-selection.md:70`), the embedded Bitnami Postgres was rejected (`:157`), app-template verdict requires CNPG (`:163`), `longhorn-postgres` is the mandated class for CNPG data and WAL (`docs/guides/storage-management.md:99-103`), sqlite is reserved for small single-writer control-plane state (`:145-146`, ADR-079:29,34-35). Sizing `5Gi + 3Gi` follows the linkding precedent (`:128`).
 - L3 (evidence, 2026-11-22): vmsingle query `sum(rate(container_cpu_usage_seconds_total{namespace="miniflux",container!="",pod!=""}[5m])) by (pod,container)` and its memory counterpart, instant plus 1h range at step 60s. Peak CPU cores: app 0.00090, gost 0.00011, postgres 0.00872. Peak working set bytes: app 21,225,472 (~20.2Mi), gost 23,937,024 (~22.8Mi), postgres 112,078,848 (~106.9Mi). The app was not serving due to the known DB ingress gap, so its numbers are startup/idle only.
 - L4 (decision, 2026-11-22): This lane documents the gap instead of inventing a right-sized envelope. It also removes the stale `PENDING_DIGEST` claim from the README because PR #800 pinned the verified digest, and records the unresolved Barman/backup deviation explicitly rather than claiming canonical compliance.
+- L5 (evidence, 2026-11-22): T1 and T2 done — handoff `odd/miniflux-storage-resources/handoff/t2-docs.md` records both signed commits, the exact measurements, and the doc-link gate result. `scripts/check-doc-links.sh` found 8 dead references in unrelated `docs/` files and none in the edited README; the gate is red from pre-existing debt and is not claimed as passing.

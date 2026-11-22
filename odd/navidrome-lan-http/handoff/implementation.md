@@ -19,7 +19,8 @@ Diff: adds `internal-gateway/http` as a second parent alongside `websecure`; sam
 - `scripts/validate-kustomize.sh apps/media/navidrome` — PASS: 4 | FAIL: 0.
 - `scripts/validate-kubeconform.sh apps/media/navidrome` — 15 resources, Valid: 15, Invalid: 0, Errors: 0.
 - `scripts/check-base-integrity.sh --base forgejo/main --all` — PASS (ancestry, tree drift, 2 ahead / 0 behind).
-- `scripts/check-odd-plan.sh odd/tasks/navidrome-lan-http.md` — rerun after this handoff was recorded; see final report for the exit code.
+- `scripts/check-odd-plan.sh odd/tasks/navidrome-lan-http.md` — PASS 1 | FAIL 0 after the plan shape was corrected.
+- `scripts/check-gateway-l7-map.py` — known-red baseline: `FAIL new=18 missing=0 changed=2` on both `forgejo/main@825b79544` and this branch. `media/navidrome` was already NEW on the base; the branch only changes its parents from `websecure` to `http,websecure`. Differential run in a throwaway detached worktree under `mktemp -d`, removed afterwards.
 - Security verification: parent-inline. No exposed parent, no public hostname, no CNP/CIDR widening, no auth filter change; cleartext-on-WiFi and MetalLB-VIP reachability caveats documented in the feature doc Log. An independent `gentle-ai-verify` launch was rejected because the launch task lacked a supported `Risk: item N` declaration; it was not retried.
 
 ## Commits

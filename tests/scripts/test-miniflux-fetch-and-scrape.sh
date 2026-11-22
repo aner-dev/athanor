@@ -13,6 +13,8 @@
 #   3. gost-cnp: proxy egress keeps world TCP 80 and 443 for CONNECT
 #   4. scrape:   namespace opts into the baseline metrics-scrape gate
 #   5. cnpg:     CNPG instances carry the ADR-051 pod scrape-target label
+#   6. image:    Miniflux image is miniflux/miniflux:2.3.5 with the verified digest,
+#                and the old miniflux/v2 repository is gone
 #
 # Exit: 0 when all pass, 1 when any fails.
 
@@ -82,6 +84,18 @@ if [ "$cnpg_label" = "pod" ]; then
   pass "CNPG instances carry the ADR-051 pod scrape-target label"
 else
   fail "CNPG inheritedMetadata must set athanor.io/scrape-target=pod (got ${cnpg_label:-<missing>})"
+fi
+
+IMG_PATH='.spec.values.controllers.miniflux.containers.miniflux.image'
+EXPECTED_DIGEST='sha256:8fd6c3c434ecc3d4083306f83e03c0bb74c632e0f8378da5ead7e1773b0b89c9'
+image_repo="$(yq -r "$IMG_PATH.repository" "$HELM")"
+image_tag="$(yq -r "$IMG_PATH.tag" "$HELM")"
+image_digest="$(yq -r "$IMG_PATH.digest" "$HELM")"
+if [ "$image_repo" = "miniflux/miniflux" ] && [ "$image_tag" = "2.3.5" ] &&
+   [ "$image_digest" = "$EXPECTED_DIGEST" ] && ! grep -Fq 'miniflux/v2' "$HELM"; then
+  pass "image pinned to miniflux/miniflux:2.3.5 with the verified digest"
+else
+  fail "image must be miniflux/miniflux:2.3.5@$EXPECTED_DIGEST with no miniflux/v2 reference (got ${image_repo:-<missing>}:${image_tag:-<missing>}@${image_digest:-<missing>})"
 fi
 
 printf '\nPASS %s | FAIL %s\n' "$PASS" "$FAIL"

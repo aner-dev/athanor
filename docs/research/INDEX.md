@@ -60,6 +60,7 @@ Upstream: `cilium/cilium#49784` (ours, open), `#35559`/`#30510`/`#32592`
 
 | Doc | About |
 | --- | ----- |
+| [ebook-acquisition-backend-evaluation](ebook-acquisition-backend-evaluation.md) | 2026-11-22 · rsoul / Stacks / Readarr como supuesto motor de eBooks: Stacks es cola de descargas de Anna's Archive, rsoul consume la wanted list de Readarr y delega el import; PDF sin camino validado; veredicto **no integrar** y piloto de Chaptarr como único carril vivo |
 | [miniflux-rss-retention](miniflux-rss-retention.md) | 2026-11-22 · Veredicto: con defaults no hay noticias acumuladas durante años (archivado 60/180 d); sin wipe semanal/mensual — destructivo sin Barman/off-site — y medir crecimiento antes de decidir |
 | [homelab-functional-necessities-rationale](homelab-functional-necessities-rationale.md) | 2026-11-21 · SSOT del porqué: gaps funcionales/profesionales lifespan oriented; cada respuesta ligada a evidencia, no inventario |
 | [rss-reader-selection](rss-reader-selection.md) | 2026-11-21 · RSS/Atom como protocolo pull + veredicto Miniflux vs FreshRSS/CommaFeed: filtrado, privacidad, seguridad y K8s fit |

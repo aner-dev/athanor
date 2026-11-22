@@ -20,10 +20,10 @@ The operator asked to install Supersonic and integrate it optimally, with all se
 
 ## Tasks
 
-- T1 [ ] S1-S2 — write the declarative spec, provenance, idempotent applier and `mise` task. Route: delegated. Allowed surfaces: `config/host/supersonic/**`, `mise/tasks/supersonic/**`.
-- T2 [ ] S3 — write the thin agentic skill. Route: delegated. Allowed surfaces: `.agents/skills/supersonic-config/**`.
-- T3 [ ] S4-S5 — write the human guide and close-out recommendations. Route: delegated. Allowed surfaces: `docs/guides/supersonic-config.md`.
-- T4 [ ] S1-S5 — parent review, gates and commit. Route: inline.
+- T1 [x] S1-S2 — write the declarative spec, provenance, idempotent applier and `mise` task. Route: delegated. Handoff: `odd/supersonic-config/handoff/implementation`.
+- T2 [x] S3 — write the thin agentic skill. Route: delegated. Handoff: `odd/supersonic-config/handoff/implementation`.
+- T3 [x] S4-S5 — write the human guide and close-out recommendations. Route: delegated; parent corrected the stale Tempus paragraph. Handoff: `odd/supersonic-config/handoff/implementation`.
+- T4 [x] S1-S5 — parent review, gates and commit. Route: inline. Handoff: `odd/supersonic-config/handoff/implementation`.
 
 ## Log
 
@@ -32,3 +32,4 @@ The operator asked to install Supersonic and integrate it optimally, with all se
 - L3 (upstream evidence, 2026-11-22): `backend/config.go` at `v0.22.1` (fetched from raw.githubusercontent.com) defines the TOML schema. Config dir is `~/.config/supersonic/config.toml` (XDG-aware). `ServerConfig` fields: `ServerType`, `Hostname`, `AltHostname`, `Username`, `LegacyAuth`, `SkipSSLVerify`, `ID` (uuid), `Nickname`, `Default`, `SelectedLibrary`. There is **no password field** — passwords go to the OS keyring when `Application.EnablePasswordStorage=true`. Defaults relevant to this intent: `SavePlayQueue=true`, `SaveQueueToServer=false`, `ForceRawFile=false`, `RequestTranscode=false`, `Codec=opus`, `MaxBitRateKBPS=160`, `SkipSSLVerify` per-server, `EnableOSMediaPlayerAPIs=true`.
 - L4 (decision, 2026-11-22): the spec targets the temporary LAN HTTP endpoint `http://navidrome.athanor.local` (port 80) and keeps an `https` alternate for the tailnet phase. It sets `SaveQueueToServer=true` so Navidrome's `getPlayQueue`/`savePlayQueue` is used, and `ForceRawFile=true` / `RequestTranscode=false` so FLAC masters are not transcoded on the LAN. No credential material is versioned; first-run password entry stays a human step in the app UI.
 - L5 (decision, 2026-11-22): a thin skill IS worth it — the operator explicitly expects to ask the agent for future config changes, and the convention's durable surface is the spec + provenance, not a duplicated doc. The skill is a router, not a second source of truth.
+- L6 (handoff, 2026-11-22): T1, T2, T3 and T4 evidence at `odd/supersonic-config/handoff/implementation` — worker commit-free output reviewed by the parent; spec, applier, wrapper, skill and guide present; guide's Tempus paragraph corrected against the refreshed client research; gates and idempotence proof recorded in the handoff.

@@ -13,7 +13,7 @@ ok() { printf 'PASS %s\n' "$1"; }
 bad() { printf 'FAIL %s\n' "$1"; fail=1; }
 
 if grep -q 'W12 stays FAIL' "$PLAN"; then ok 'W12 recorded as FAIL'; else bad 'W12 FAIL missing'; fi
-if grep -q 'NOT-RUN/UNAVAILABLE pending Hubble' "$PLAN"; then bad 'W12 downgraded to UNAVAILABLE'; else ok 'W12 not downgraded'; fi
+if grep -Eq 'NOT-RUN/UNAVAILABLE pending Hubble|rows needing Hubble' "$PLAN"; then bad 'W12 downgraded to UNAVAILABLE'; else ok 'W12 not downgraded'; fi
 if grep -q 'W10-W16 keep their previous not-run' "$PLAN"; then bad 'W10 stale not-run'; else ok 'W10 not stale'; fi
 if grep -q '| W10 .*403' "$PLAN"; then ok 'W10 measured 403 in plan'; else bad 'W10 evidence missing from plan'; fi
 if grep -q '9 passed / 1 failed / 6 not-run' "$PLAN"; then ok 'assertion census matches'; else bad 'assertion census stale'; fi

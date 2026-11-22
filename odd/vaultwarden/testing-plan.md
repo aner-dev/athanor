@@ -4,7 +4,7 @@
 - **Engine / pinned version:** `docker.io/vaultwarden/server:1.37.5` @ `sha256:4fe17f415f90087377d37c755e0ea3cf189dcc6794e49cdd2a9adbb4937d9e1f`; app-template `5.3.0`; Cilium `1.20.4` (`apps/vaultwarden/base/helm-release.yaml:42-45`)
 - **Lane:** `disposable-full` — CNP + Gateway API + Authelia wiring. The GATE ran in the per-branch k3d lane; app-level rows remain `not-run` because the workload was not reconciled there and no live cluster is touched pre-merge.
 - **Intake:** deployment intent is recorded in `odd/tasks/vaultwarden-integration.md` S8/S9 and `docs/adr/134-vaultwarden-exposure-options.md` (internal-only, human vault, no public route). No machine credential is in scope; OpenBao remains the machine-material SSOT.
-- **Phase:** `post-exec full` — 2026-11-22 (post-merge read-only evidence added; original exec 2026-11-21). Executed rows carry evidence; rows needing Hubble, a scoped break-glass drill or the owner's browser are `not-run`/`UNAVAILABLE`, never inferred green. This plan update made no live cluster call.
+- **Phase:** `post-exec full` — 2026-11-22 (post-merge read-only evidence added; original exec 2026-11-21). Executed rows carry evidence; rows needing a wider break-glass drill or the owner's browser stay `not-run`, and W12 holds a measured FAIL until the merged CNP is re-read. Nothing is inferred green. This plan update made no live cluster call.
 
 ## 1. Fetch log
 

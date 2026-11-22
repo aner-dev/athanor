@@ -31,6 +31,7 @@ resources:
   # wiring measurable on a live process.
   - ./authelia/production/
   - ./dashboard/production/ # feat/homelab-dashboard Fase 1: Homepage panel único (internal, Authelia forward-auth)
+  - ./miniflux/production/ # feat/miniflux: internal RSS reader, app-template + CNPG + gost HTTP CONNECT
 
   # --- NOT ADOPTED (uncomment when ready) ---
   # Passthroughs (uncommenting deploys base content):

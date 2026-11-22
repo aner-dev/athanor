@@ -1,0 +1,20 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: miniflux
+
+resources:
+  - namespace.yaml
+  - helm-release.yaml
+  - helm-release-gost.yaml
+  - networking/cnp.yaml
+  - networking/cnp-gost.yaml
+  - networking/route-http.yaml
+  - observability/service-scrape.yaml
+  - storage/cluster-postgresql.yaml
+
+labels:
+  - includeSelectors: false # never mutate immutable selectors
+    pairs:
+      app.kubernetes.io/part-of: "athanor-core"
+      app.kubernetes.io/managed-by: "flux"

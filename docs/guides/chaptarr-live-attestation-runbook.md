@@ -10,7 +10,7 @@ Usar `.agents/skills/chaptarr/SKILL.md` con `.agents/skills/chaptarr/references/
 
 1. El PR del piloto fue mergeado y Flux reconcilió `forgejo/main`; `HelmRelease/media-chaptarr` está `Ready=True`.
 2. Hay un solo writer en el cluster live. Ningún other lane hace pre-merge probes contra live.
-3. El operador tiene acceso `kubectl -n media` y la UI de Chaptarr. El agente puede leer, pero **no ejecuta** el `delete`, el import ni el refresh.
+3. El operador elige y autoriza cada mutación; el agente ejecuta el `delete`, el import y el refresh bajo gate registrado, y captura la evidencia. W8 sigue siendo veredicto humano.
 4. Se registra el artifact desplegado (`revision` del HelmRelease) antes de empezar.
 5. No se imprime la API key: vive en `/config/config.xml`, y cualquier comando que la exponga invalida la corrida.
 

@@ -26,6 +26,8 @@ kubectl -n media exec deploy/chaptarr -c chaptarr -- sh -c '
 
 For a gated mutation, keep the same key derivation and add the method and JSON body to the same curl call, e.g. `-X POST -H "Content-Type: application/json" --data "$body"` before the URL. Body placeholders must be filled from the human's choice, never guessed. If the key cannot be derived, stop; do not retry from outside the pod.
 
+Live-image fallback (measured 2026-11-22): the running `chaptarr/chaptarr:0.9.1000` image has no `curl`. `wget` exists but putting the key in `--header` exposes it in the in-pod process argv. Use `bash` and `/dev/tcp/127.0.0.1/8789` instead: derive the key in the same bash process, write a raw HTTP request with `X-Api-Key` to the socket, and read the response. The response is chunked; dechunk before parsing. This keeps the key out of the transcript, argv and log files.
+
 ## Endpoint table
 
 | Method | Path | Use / observable | Caveat |

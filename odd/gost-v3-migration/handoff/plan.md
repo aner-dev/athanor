@@ -10,6 +10,7 @@ This envelope records T1-T4 and T6 of the v2 → v3 gost migration: design doc, 
 | T4 | S2, S5 | done | Five offline checks exited 0; exact commands and observed output are in L5 of `odd/tasks/gost-v3-migration.md`. No apply, no consumer edit, no live claim |
 | T6 | S2, S3, S4 | done | `tests/fixtures/gost-v3/helm-release.expected.yaml` is an exact copy of the post-migration HelmRelease; `tests/gost-v3-contract.sh` diffs it against the live manifest and asserts the CNP selectors/ports/world egress, all five `http://gost.media.svc.cluster.local:8888` consumers and the absence of narrow stale YAML-for-`-L` claims in the corrected docs. No git history read; 37/37 assertions pass. Exact commands and exit codes in L6 |
 | T7 | S6 | done | Disposable lane `feat-gost-v3`: v3 image by digest, uid 568, read-only rootfs, direct/HTTP-CONNECT/SOCKS5 all 200 against in-cluster echo, CNP preflight green after restore; DNS/CNP caveats in L9; cluster torn down in L10 |
+| T5 | S4 | done | Closed by user decision "Cerrar con L9": static verifier review found no regression; helper ran 0 probes (linked-worktree limitation); parent runtime evidence accepted; rollout still human-gated; L11 |
 
 ## Validation observed
 

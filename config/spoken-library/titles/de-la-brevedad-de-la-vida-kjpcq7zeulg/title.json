@@ -7,9 +7,9 @@
   },
   "library": "audiobooks",
   "paths": [
-    "/audiobooks/AMA Audiolibros/de-la-brevedad-de-la-vida-kjpcq7zeulg.opus"
+    "/audiobooks/AMA Audiolibros/KJPcQ7ZEULg.webm"
   ],
-  "abs_item_id": "fc1410ce-4b93-4cf9-bf33-39744aa8907a",
+  "abs_item_id": "8c0b6d58-743e-4385-be28-c0ce118efd82",
   "metadata": {
     "title": "De la Brevedad de la Vida",
     "authors": [
@@ -53,6 +53,20 @@
       "sha256": "c842a122bf2337444c5bf72472fcb1933b9478bcd9c1addf7b31f6eae1ef53b5",
       "role": "source-dump",
       "cover_sha256": "29814a0cd1069f5041a8a6d26c0b2e77a9fd38cf361d56eaf605bce228237a37"
+    },
+    {
+      "url": "https://www.youtube.com/watch?v=KJPcQ7ZEULg",
+      "retrieved_at": "2026-11-22",
+      "role": "audio-optimization",
+      "preset": "source-copy",
+      "one_pass": false,
+      "source_dump_sha256": "c842a122bf2337444c5bf72472fcb1933b9478bcd9c1addf7b31f6eae1ef53b5",
+      "output_sha256": "3a8b122c1ec0587dcc2c4c23fb351502e566471fa250db0185a32e3545ec7565",
+      "before_bytes": 27103100,
+      "after_bytes": 69331680,
+      "script": "scripts/abs-audio-apply.py",
+      "script_sha256": "fc6097a57e170fe90d9dc53701d9fe5d4201042b99c5be39ef8e23e313374340",
+      "source_audio_sha256": "3a8b122c1ec0587dcc2c4c23fb351502e566471fa250db0185a32e3545ec7565"
     }
   ]
 }

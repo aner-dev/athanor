@@ -14,7 +14,7 @@ import subprocess
 import sys
 import urllib.request
 from datetime import datetime, timezone
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 PREFIX = "audiobook:url-ingest:"
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -240,11 +240,11 @@ def prepare_spec(info, work, title_root, index, library, collection, retrieved_a
     return title_path, spec["identity"]["p0"]
 
 
-def download_and_optimize(url, info, downloads, backups, runner):
+def download_and_optimize(url, info, downloads, backups, runner, mode="source"):
     video_id = info["id"].strip()
     output = downloads / f"{video_id}.opus"
-    if output.is_file():
-        # Resume: a previous apply may have encoded this item before failing later.
+    if mode == "encode" and output.is_file():
+        # Resume only for encode mode; source mode must never reuse lossy opus.
         return output, probe_audio(output, runner)
     expected_duration = float(info.get("duration") or 0)
     source = None
@@ -272,6 +272,13 @@ def download_and_optimize(url, info, downloads, backups, runner):
             break
     if source is None:
         raise IngestError(f"yt-dlp audio failed or duration drifted for {video_id}")
+    if mode == "source":
+        target = downloads / f"{video_id}{source.suffix.lower()}"
+        if source != target:
+            os.replace(source, target)
+        audio = probe_audio(target, runner)
+        audio["codec"] = probe_codec(target, runner)
+        return target, audio
     optimized = runner.run([
         "python3", str(REPO_ROOT / "scripts" / "abs-audio-optimize.py"),
         "--input", str(source), "--source", str(source), "--preset", "opus40",
@@ -285,7 +292,9 @@ def download_and_optimize(url, info, downloads, backups, runner):
     canonical = downloads / f"{video_id}.opus"
     if output != canonical:
         os.replace(output, canonical)  # same temp dir; uploader expects <videoId>.opus
-    return canonical, probe_audio(canonical, runner)
+    audio = probe_audio(canonical, runner)
+    audio["codec"] = "opus"
+    return canonical, audio
 
 
 def probe_audio(output, runner):
@@ -298,6 +307,18 @@ def probe_audio(output, runner):
     fmt = json.loads(probe.stdout).get("format", {})
     return {"size": int(fmt["size"]), "duration": float(fmt["duration"]),
             "path": str(output)}
+
+
+def probe_codec(output, runner):
+    probe = runner.run([
+        "ffprobe", "-v", "error", "-select_streams", "a:0",
+        "-show_entries", "stream=codec_name", "-of",
+        "default=nw=1:nk=1", str(output),
+    ])
+    codec = (probe.stdout or "").strip().lower() if probe.returncode == 0 else ""
+    if not codec:
+        raise IngestError(f"ffprobe returned no codec for {output.name}")
+    return codec
 
 
 def write_abs_item_ids(specs, client, library_id):
@@ -351,7 +372,7 @@ def collection_view(client, name):
 
 
 def apply_urls(urls, library, collection, url, work, downloads, backups,
-               title_root, runner, client, fetch, retrieved_at):
+               title_root, runner, client, fetch, retrieved_at, audio_mode="source"):
     library_id, _folder_id = resolve_library(client, library)
     seen = {item_title(row) for row in client.library_items(library_id).get("results", [])}
     specs, identities = [], []
@@ -364,7 +385,12 @@ def apply_urls(urls, library, collection, url, work, downloads, backups,
         seen.add(title)
         title_path, identity = prepare_spec(info, work, title_root, index, library, collection,
                                             retrieved_at, runner, fetch)
-        output, audio = download_and_optimize(source_url, info, downloads, backups, runner)
+        output, audio = download_and_optimize(source_url, info, downloads, backups, runner,
+                                              mode=audio_mode)
+        spec = json.loads(title_path.read_text(encoding="utf-8"))
+        spec["paths"] = [str(PurePosixPath(spec["paths"][0]).with_suffix(output.suffix))]
+        title_path.write_text(json.dumps(spec, indent=2, ensure_ascii=False) + "\n",
+                              encoding="utf-8")
         specs.append(title_path)
         identities.append({"video_id": info["id"], "identity": identity, "title": title,
                            "info": str(info_path), "audio": audio})
@@ -405,6 +431,7 @@ def apply_urls(urls, library, collection, url, work, downloads, backups,
         size = (sum(int((f.get("metadata") or {}).get("size") or 0) for f in audio_files)
                 or int(detail.get("size") or 0))
         codec = (audio_files[0].get("codec") if audio_files else None) or "unknown"
+        expected_codec = entry["audio"].get("codec")
         item_id = spec["abs_item_id"]
         collection_ok = item_id in collection_members
         expected = entry["audio"]
@@ -413,8 +440,8 @@ def apply_urls(urls, library, collection, url, work, downloads, backups,
             raise IngestError(f"ABS duration drift for {entry['video_id']}: {duration} vs {expected['duration']}")
         if size != expected["size"]:
             raise IngestError(f"ABS size mismatch for {entry['video_id']}: {size} vs {expected['size']}")
-        if codec.lower() not in ("opus", "unknown"):
-            raise IngestError(f"ABS codec mismatch for {entry['video_id']}: {codec}")
+        if expected_codec and codec.lower() not in (expected_codec, "unknown"):
+            raise IngestError(f"ABS codec mismatch for {entry['video_id']}: {codec} != {expected_codec}")
         if not collection_ok:
             raise IngestError(f"ABS collection membership missing for {entry['video_id']}")
         verified.append({
@@ -442,6 +469,8 @@ def main(argv=None, runner=None, client=None, fetch=None, stdout=None, stderr=No
     parser.add_argument("--apply", action="store_true", help="perform live work; default is dry-run")
     parser.add_argument("--dry-run", action="store_true", help="explicit alias for the default plan mode")
     parser.add_argument("--json", action="store_true")
+    parser.add_argument("--audio-mode", choices=("source", "encode"), default="source",
+                        help="source preserves YouTube bytes; encode uses opus40 (default: source)")
     args = parser.parse_args(argv)
 
     retrieved_at = (now or datetime.now(timezone.utc)).strftime("%Y-%m-%d")
@@ -468,7 +497,7 @@ def main(argv=None, runner=None, client=None, fetch=None, stdout=None, stderr=No
         result = apply_urls(
             args.urls, args.library, args.collection, args.url, work, downloads, backups,
             titles, runner or SubprocessRunner(), effective_client, fetch or fetch_bytes,
-            retrieved_at,
+            retrieved_at, args.audio_mode,
         )
         print(json.dumps(result, ensure_ascii=False, sort_keys=True) if args.json
               else f"{PREFIX} ready: {len(result['items'])} item(s) in {args.library}", file=out)

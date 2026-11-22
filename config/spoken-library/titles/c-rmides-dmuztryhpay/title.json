@@ -7,9 +7,9 @@
   },
   "library": "audiobooks",
   "paths": [
-    "/audiobooks/AMA Audiolibros/c-rmides-dmuztryhpay.opus"
+    "/audiobooks/AMA Audiolibros/DMUztRYHPaY.webm"
   ],
-  "abs_item_id": "c13288aa-e555-4678-970d-9ae74286e376",
+  "abs_item_id": "7b32dcf3-fee9-445b-bba3-15e2de959a39",
   "metadata": {
     "title": "Cármides",
     "authors": [
@@ -83,6 +83,20 @@
       "sha256": "743f58cefcad8f9df38f4481a752c1fd93541ffb1977daee62787015fb48857a",
       "role": "source-dump",
       "cover_sha256": "af3ea1a60674b83ca8fd2e22b5054491c0b0bd6f65688fed92caa462f9641575"
+    },
+    {
+      "url": "https://www.youtube.com/watch?v=DMUztRYHPaY",
+      "retrieved_at": "2026-11-22",
+      "role": "audio-optimization",
+      "preset": "source-copy",
+      "one_pass": false,
+      "source_dump_sha256": "743f58cefcad8f9df38f4481a752c1fd93541ffb1977daee62787015fb48857a",
+      "output_sha256": "14eaabc4b520c67412a27225de8b1e9effda37e5550cb765eb9aa2ca67369064",
+      "before_bytes": 29369308,
+      "after_bytes": 79187348,
+      "script": "scripts/abs-audio-apply.py",
+      "script_sha256": "fc6097a57e170fe90d9dc53701d9fe5d4201042b99c5be39ef8e23e313374340",
+      "source_audio_sha256": "14eaabc4b520c67412a27225de8b1e9effda37e5550cb765eb9aa2ca67369064"
     }
   ]
 }

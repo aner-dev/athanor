@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-#MISE description="Replace an ABS audiobook with its verified Opus 40k file (guarded backup, API delete/upload/scan, idempotent metadata reapply)"
+#MISE description="Replace an ABS audiobook audio (source-copy default or explicit opus40) with guarded backup, API delete/upload/scan and idempotent metadata reapply"
 #USAGE flag "--item <spec>=<audio>" help="Title spec path and optimized audio path, separated by '=' (repeatable)."
 #USAGE flag "--backup-dir <dir>" help="Directory for the pre-delete audio backup and its sha256 manifest. Backups are never deleted."
 #USAGE flag "--dry-run" help="Read the current item by id and exact title, print the plan and write nothing (default mode)."
@@ -7,6 +7,7 @@
 #USAGE flag "--library <name>" help="ABS library name (default: audiobooks)."
 #USAGE flag "--url <url>" help="Audiobookshelf base URL (default: ABS_URL, else https://audiobookshelf.athanor.local)."
 #USAGE flag "--timeout <seconds>" help="Seconds to poll for the rescanned item by exact title (default: 60)."
+#USAGE flag "--source-copy" help="Replace with native source bytes; no re-encode; requires source manifest sha256 proof."
 #
 # WHAT THIS IS
 # The end-to-end applier proven in feat/abs-audio-onepass40 and productized in

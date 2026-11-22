@@ -7,9 +7,9 @@
   },
   "library": "audiobooks",
   "paths": [
-    "/audiobooks/AMA Audiolibros/critias-o-de-la-atl-ntida-cu8rbnhpp3i.opus"
+    "/audiobooks/AMA Audiolibros/cU8RBNHpp3I.webm"
   ],
-  "abs_item_id": "3bec3ecf-4ed3-4f96-803f-5ead2ff5f1d5",
+  "abs_item_id": "c4710527-5395-4908-8eb7-bdc3bf6d0080",
   "metadata": {
     "title": "Critias o de la Atlántida",
     "authors": [
@@ -104,6 +104,20 @@
       "sha256": "b2c11b773e899e0bc6f85f916341e65b9b0ff22e3d28b995052e33da6a77ff2a",
       "role": "source-dump",
       "cover_sha256": "8fe76ba9036879b62ba43897f2aa712fce5f2e00577df6cd90f1dc0fe8a02cd7"
+    },
+    {
+      "url": "https://www.youtube.com/watch?v=cU8RBNHpp3I",
+      "retrieved_at": "2026-11-22",
+      "role": "audio-optimization",
+      "preset": "source-copy",
+      "one_pass": false,
+      "source_dump_sha256": "b2c11b773e899e0bc6f85f916341e65b9b0ff22e3d28b995052e33da6a77ff2a",
+      "output_sha256": "f69b80cc7cd1be597919dd5c370fc60f51843a7b91f318451d078eaeed4d9fef",
+      "before_bytes": 21621090,
+      "after_bytes": 73430487,
+      "script": "scripts/abs-audio-apply.py",
+      "script_sha256": "fc6097a57e170fe90d9dc53701d9fe5d4201042b99c5be39ef8e23e313374340",
+      "source_audio_sha256": "f69b80cc7cd1be597919dd5c370fc60f51843a7b91f318451d078eaeed4d9fef"
     }
   ]
 }

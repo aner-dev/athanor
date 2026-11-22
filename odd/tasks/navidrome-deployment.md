@@ -1,6 +1,7 @@
 # ODD: feat/navidrome — Navidrome music lane deployment (with library)
 
-Status: Active. Date: 2026-11-22 (last Status change). Branch: `feat/navidrome` (base `forgejo/main`).
+Status: Active. Date: 2026-11-22 (last Status change).
+Branch `feat/navidrome` from `forgejo/main`. Delivery: `ask-on-risk`. Test runner: house gate scripts (docs-only closeout; L2/L3 + `check-odd-plan`).
 Worktree: `~/workspaces/homelab.feat-navidrome` (registered). Fresh session starts here: read this file until `## Log` before any edit.
 Lane: L2-L3 local (docs-only tracker closeout; original deliverable was a pure k8s envelope with no CNP/Gateway edge changes beyond the qui mold copy, and qBit stayed frozen pre-VPN).
 TDD: disabled (manifests/docs; verify by effect, never invent RED). Delivery: `ask-on-risk`.

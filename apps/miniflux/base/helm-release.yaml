@@ -63,6 +63,19 @@ spec:
                 value: "http://miniflux-gost:8888"
             # Logs stay on stdout (single Go binary); no trace sidecar here.
             probes:
+              # First boot runs DB migrations before the HTTP listener exists.
+              # Without a startup gate, liveness (20+30x3) SIGTERMs the pod at
+              # ~90s and interrupts the migration; 30x10s gives it 300s.
+              startup:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /health
+                    port: 8080
+                  periodSeconds: 10
+                  timeoutSeconds: 5
+                  failureThreshold: 30
               liveness:
                 enabled: true
                 custom: true

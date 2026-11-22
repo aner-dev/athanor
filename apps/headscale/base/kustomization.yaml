@@ -13,6 +13,8 @@ resources:
   - service-plaintext.yaml
   - observability/scrape-service.yaml
   - networking/
+  # ADR-137/138: TCP-mode TLS terminator in front of headscale:8080.
+  - haproxy/
 
 labels:
   - includeSelectors: false

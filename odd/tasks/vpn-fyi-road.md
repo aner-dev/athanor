@@ -113,3 +113,15 @@ phone/laptop enrolls (headscale-setup T3).
   root mechanism is already canonical in
   `docs/research/postmortem-2026-11-10-gateway-pod-to-vip-hairpin.md`; this
   lane adds a TIL with the hubble `FORWARDED` discriminator, not a duplicate.
+- L8 (2026-11-22): TLS-E2E lane (ADR-136 superseded by ADR-137/138).
+  headscale v0.29.4 shares tlsConfig between HTTP and gRPC; operator v0.6.1
+  gRPC is insecure-only (upstream `infradohq/headscale-operator#144`, filed by
+  aner-dev) → TLS-in-headscale impossible. HAProxy TCP-mode TLS front in
+  headscale-system terminates the wildcard (VIP .245, LB pool + L2) and
+  forwards opaque TS2021 to headscale:8080; operator gRPC untouched. PR #819
+  merged; independent verifier found 4 blockers (digest field, LB labels,
+  rules.http on :8080, cloudflared egress) — all fixed and re-verified PASS.
+  LIVE GREEN: Certificate Ready, 2 HAProxy pods Ready 0 restarts, Service
+  LB 192.168.100.245, Blocky vpn -> .245, openssl shows LE wildcard,
+  https://vpn.athanor.fyi/health via .245 = 200 in 6.8ms. One URL LAN+road.
+  Pending: phone re-enroll (node 5 offline) to confirm via the app.

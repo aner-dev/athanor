@@ -60,6 +60,7 @@ Upstream: `cilium/cilium#49784` (ours, open), `#35559`/`#30510`/`#32592`
 
 | Doc | About |
 | --- | ----- |
+| [miniflux-rss-retention](miniflux-rss-retention.md) | 2026-11-22 · Veredicto: con defaults no hay noticias acumuladas durante años (archivado 60/180 d); sin wipe semanal/mensual — destructivo sin Barman/off-site — y medir crecimiento antes de decidir |
 | [homelab-functional-necessities-rationale](homelab-functional-necessities-rationale.md) | 2026-11-21 · SSOT del porqué: gaps funcionales/profesionales lifespan oriented; cada respuesta ligada a evidencia, no inventario |
 | [rss-reader-selection](rss-reader-selection.md) | 2026-11-21 · RSS/Atom como protocolo pull + veredicto Miniflux vs FreshRSS/CommaFeed: filtrado, privacidad, seguridad y K8s fit |
 | [comics-manga-acquisition-lane](comics-manga-acquisition-lane.md) | 2026-11-20 · Planeamiento docs-only de la pipeline de adquisición cómics/manga: ejemplos verbatim del operador con `la broma inmortal Shoker` ambigua (G0), veredictos de Prowlarr/qBit-gluetun/Mylar3/Suwayomi/komf/comictagger/Komga, taxonomía `comics/` vs `manga/` desde la SSOT, compuertas G0–G3 con dueño humano y slices P1–P2 propuestos (sin proveedor, VPN, manifiesto ni cluster) |

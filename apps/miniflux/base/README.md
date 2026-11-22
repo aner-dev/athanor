@@ -1,6 +1,6 @@
 # Miniflux workload
 
-Internal RSS/news aggregator on `miniflux/v2:2.3.5`. All manifests are rendered
+Internal RSS/news aggregator on `miniflux/miniflux:2.3.5` pinned by digest. All manifests are rendered
 by `base/`; `production/` is a passthrough. This branch also adopts the app into
 the live tree through `apps/kustomization.yaml`; no live mutation happens
 before the PR is reviewed and merged.
@@ -46,6 +46,35 @@ before the PR is reviewed and merged.
   yet, so a panel set would be speculation; add one after the first feed polls
   are measured.
 
+## Storage strategy and rationale
+
+Miniflux itself is stateless: there is no PVC and no local cache to preserve. Feeds, read state and settings live in PostgreSQL, so the only persistent volume belongs to the CNPG cluster.
+
+- **Database vehicle: CNPG, not sqlite or an embedded DB.** The merged decision says verbatim: "PostgreSQL es requisito, no opción — eso es una feature acá porque ya existe el carril CNPG + Barman a `athanor-backups`". The community chart was rejected partly because it bundles Bitnami PostgreSQL with persistence disabled and would bypass that canonical lane. Repo storage doctrine maps multi-table, PITR-capable workloads to CNPG and keeps sqlite for small single-writer control-plane state (ADR-079 keeps sqlite only for headscale). Miniflux is a multi-user stateful web app whose feeds and read-state are relational, so sqlite would create a second database lane with no PITR and no existing backup contract.
+- **Storage class and size:** `longhorn-postgres` for both data (5Gi) and WAL (3Gi), following the linkding small-app precedent in `docs/guides/storage-management.md` §5.1. Longhorn classes allow expansion, not shrinking. There is no Miniflux-specific measured data or retention study yet, so re-check the size after 48h of healthy feed data instead of treating 5Gi + 3Gi as proven.
+- **Backup posture is a gap, not a pass:** the ODD spec asks for Barman to `athanor-backups` and ADR-047 reserves `athanor-media` for assets, but there is no `k8s/miniflux` payload in `contracts/contract.yaml`, no `barmanObjectStore` stanza and no `ScheduledBackup`. Storage doctrine §5.5 says a Cluster without `barmanObjectStore` does not merge, so this deployment currently deviates from the canonical floor. Closing it needs a human-approved contract change. No asset lane to `athanor-media` is wired either.
+- **Why the CNPG workflow is demanded:** PostgreSQL is an input requirement of Miniflux, and CNPG is the repo's sanctioned Postgres operator, with the mandated Longhorn class, ADR-051 scrape labels and one upgrade/backup path. The cost is that a DB ingress CNP and a Barman payload are mandatory jobs here, not optional polish.
+
+## Resource management
+
+Authored envelope from `apps/miniflux/base/helm-release.yaml` and `apps/miniflux/base/helm-release-gost.yaml`:
+
+| Component | CPU request | CPU limit | Memory request | Memory limit |
+| --------- | ----------- | --------- | -------------- | ------------ |
+| `miniflux` | 10m | 500m | 64Mi | 256Mi |
+| `miniflux-gost` | 50m | 100m | 64Mi | 128Mi |
+| `miniflux-db` (CNPG) | not declared in the Cluster spec | not declared | not declared | not declared |
+
+Measured on 2026-11-22 from vmsingle via port-forward (endpoint `proven-live 2026-11-07`). Queries: `sum(rate(container_cpu_usage_seconds_total{namespace="miniflux",container!="",pod!=""}[5m])) by (pod,container)` and the same selector on `container_memory_working_set_bytes`, taken as an instant and as a 1h range at step 60s.
+
+| Component | CPU now | CPU 1h max | RSS/working set now | Working set 1h max |
+| --------- | ------- | ---------- | ------------------- | ------------------ |
+| `miniflux` | 0.00027 cores | 0.00090 cores | 15.7Mi | 20.2Mi |
+| `miniflux-gost` | 0.00008 cores | 0.00011 cores | 22.4Mi | 22.8Mi |
+| `postgres` (`miniflux-db-1`) | 0.00843 cores | 0.00872 cores | 96.7Mi | 106.9Mi |
+
+Caveat: at measurement time the app container was running but not serving because the DB ingress path was missing, so its numbers are startup/idle, not steady-state. Re-measure after that path is fixed and before retuning. The current limits leave deliberate headroom (app peak CPU ~0.001 cores against 500m, peak memory ~20Mi against 256Mi); `docs/conventions/hardware-limits.md` asks for 48h of measured data before adjusting the envelope, and these values sit below its generic tiers because this workload is still tiny.
+
 ## Deviations and deferred gates
 
 1. **App-level OIDC is not wired.** The merged research anticipated
@@ -55,9 +84,12 @@ before the PR is reviewed and merged.
    allowed through. No OIDC client secret or ESO object is introduced, and no
    local-auth flag is flipped. The cross-namespace ReferenceGrant in
    `authelia` is parent-owned.
-2. **Image digest gate.** Docker Hub returned 401 and GHCR returned 404 when
-   the digest was queried, so no SHA was invented. The values carry the exact
-   `PENDING_DIGEST` comment; verify the digest before merge.
+2. **Image digest gate (closed in PR #800).** The first attempt found
+   `miniflux/v2:2.3.5` unresolvable (Docker Hub 401 / GHCR 404). The verified
+   reference is `miniflux/miniflux:2.3.5`, digest
+   `sha256:8fd6c3c434ecc3d4083306f83e03c0bb74c632e0f8378da5ead7e1773b0b89c9`,
+   now pinned in the HelmRelease and asserted by
+   `tests/scripts/test-miniflux-fetch-and-scrape.sh`.
 3. **Barman/backup contract gate.** There is no `k8s/miniflux` payload in
    `contracts/contract.yaml`, so no backup stanza, no backup schedule, no S3
    namespace label and no S3 writer label are added. Adding that payload is a
@@ -81,3 +113,5 @@ before the PR is reviewed and merged.
   private-network deny is still deferred to a cluster with external egress.
 - Confirm CNPG generated `miniflux-db-app` with a `uri` key after adoption;
   no secret value is stored in this directory.
+- Re-measure CPU and RAM after the DB ingress path is fixed and feed polling
+  reaches steady state; the 2026-11-22 numbers predate that condition.

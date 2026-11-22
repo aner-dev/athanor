@@ -33,7 +33,7 @@ Load for Chaptarr W3/W7/W8/W9, import/refresh or manual-import evidence. Read `r
 ## Execution Steps
 
 1. Confirm writer/artifact; load runbook and API reference.
-2. Run reads via in-pod curl; if key derivation fails, stop, never use a key-returning endpoint.
+2. Run reads with the key-safe in-pod pattern: curl where available, otherwise the documented bash `/dev/tcp` fallback. If key derivation fails, stop; never use a key-returning endpoint or `wget --header` with the key in argv.
 3. At mutation gates, present exact command and target, obtain and log the human authorization, then execute it and read status/result/exception and logs.
 4. Fill runbook template: per-W PASS/FAIL, timestamps, caveats, blockers. No Phase B claim.
 

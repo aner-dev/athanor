@@ -7,7 +7,7 @@
 
 ## Context
 
-This record compares the exposure postures available if a Vaultwarden human vault is ever deployed on the `athanor` single-node cluster. It is a docs-only analysis (ODD task `odd/tasks/vaultwarden-integration.md`, T2, S3/S5/S6). It selects no workload, chart, namespace, image, storage class, backup schedule or route, and it authorizes no implementation. As of 2026-11-21 there is **no Vaultwarden instance, service, HTTPRoute, DNS name, certificate, CNP, OIDC client, Authelia rule, SMTP configuration or backup job for Vaultwarden in this worktree**; nothing is live.
+This record compares the exposure postures available for a Vaultwarden human vault on the `athanor` single-node cluster. It was drafted as a docs-only analysis (ODD task `odd/tasks/vaultwarden-integration.md`, T2, S3/S5/S6); the Decision section below was later amended when the operator authorized execution, and it now accepts Option A for this workload. The comparison table and rationale retain the pre-decision trade-offs as evidence. At draft time (2026-11-21) there was **no Vaultwarden instance, service, HTTPRoute, DNS name, certificate, CNP, OIDC client, Authelia rule, SMTP configuration or backup job for Vaultwarden in this worktree**; the accepted workload now lands those objects in `feat/vaultwarden-integration` and is pending merge, so nothing is live yet.
 
 **Reality check (S5).** KeePassXC is a local human vault; OpenBao remains the machine-material SSOT. Vaultwarden's value is sync, sharing and governance of *human* credentials — not stronger encryption, not machine-secret management, and not a replacement for either existing system. A KDBX opened in the KeePassXC GUI is already strongly client-side encrypted, and host agents already materialize machine credentials from OpenBao into one process environment. No machine credential moves to Vaultwarden under any option below. The capability inventory and its gaps are recorded in `docs/audits/VAULTWARDEN_FUNCTIONALITY_AUDIT_2026-11-21.md`.
 
@@ -44,18 +44,18 @@ This record compares the exposure postures available if a Vaultwarden human vaul
 
 ## Considered Options
 
-- **A — internal-only + Authelia `ExternalAuth`: leading candidate, not accepted.** It best matches the one-identity-plane doctrine and the internal-only exposure rule. It remains conditional on a real trigger, on a decision about Bitwarden native API clients, and on a green 200/302/401/403 matrix.
+- **A — internal-only + Authelia `ExternalAuth`: ACCEPTED for this workload (see Decision).** It best matches the one-identity-plane doctrine and the internal-only exposure rule. The execution trigger was recorded in the tracker's L8; the Bitwarden native-client path remains a separate decision, and the 200/302/401/403 matrix plus break-glass drill remain owed before any live route.
 - **B — LAN-only without identity: viable fallback.** Lower dependency and attack surface, no SSO or centralized policy. Preferable if native-client reachability outranks shared identity enforcement.
 - **C — public/external with own DNS and TLS: not recommended on current evidence.** It breaks the private-app exposure rule and duplicates identity across registrable domains; it needs its own convention amendment and human acceptance before any route.
 - **D — defer / no deployment: current state.** Correct while the single-human assumption holds; reopen only on recorded evidence of a sync or sharing trigger.
-- No option here authorizes a workload, route, certificate, identity rule, SMTP setup or backup job. Acceptance of any option would be a later ADR status change plus a separately authorized implementation slice.
+- No option in the comparison table authorizes a workload by itself. The Decision section records the operator's later authorization of Option A, with execution scoped to `odd/tasks/vaultwarden-integration.md`; SMTP and native-client paths remain conditional.
 
 ## Decision
 
 1. **Option A is accepted for this workload.** The operator authorized execution of the ODD on 2026-11-21, and exposure is binding: internal-only `*.athanor.local`, tailnet for off-LAN, no public route. Option D described the pre-decision state; Option B stays the documented fallback for native-client-first use; Option C remains unauthorized and needs a separate threat sketch plus convention amendment.
 2. **Design shape.** One `ExternalAuth` filter, one `ReferenceGrant`, one existing `access_control` rule with `default_policy: deny`, and route-scoped break-glass by reverting the filter. The fail-closed Authelia dependency and the browser-only nature of the edge filter are accepted with the option, not discovered later.
 3. **Current state, stated honestly:** no Vaultwarden is live yet. The execution plan is `Active` on branch `feat/vaultwarden-integration`; manifests, contract entry and routes land in reviewable work units in that branch. No live cluster write happens before the lanes below pass.
-4. **Verification owed before any live route:** a `k3d-local-dev` run of the 200/302/401/403 matrix (browser redirect, valid session with forwarded identity headers, native-auth `401`, Authelia-down `403`) plus a break-glass drill that removes the filter and reconciles. No cluster or kubectl access is used in this slice.
+4. **Verification owed before any live route:** a `k3d-local-dev` run of the 200/302/401/403 matrix (browser redirect, valid session with forwarded identity headers, native-auth `401`, Authelia-down `403`) plus a break-glass drill that removes the filter and reconciles. The disposable-full k3d slot validated the CNP shape; the 200/302/401/403 matrix and break-glass drill remain pending before any live route.
 5. **Scope kept:** this ADR selects exposure only. Chart, image, storage class, namespace, route, secret payload and backup schedule are selected by the ODD execution slices under `odd/tasks/vaultwarden-integration.md`; SMTP stays conditional on an actual invitation need. No secret values appear in this record.
 
 ### Prerequisites before any execution slice (S6)

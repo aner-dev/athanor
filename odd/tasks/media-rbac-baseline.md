@@ -2,7 +2,7 @@
 
 Kubernetes good practice is least-privilege declarative RBAC plus audit, not a giant markdown matrix for every namespace. This slice creates one ADR-governed baseline for `media` only: identities, verbs, subresources, exec ceremony, owner and gate. It does not change manifests or touch the cluster.
 
-Status: Active. Date: 2026-11-21 (last Status change).
+Status: Closed. Date: 2026-11-22 (last Status change).
 
 Branch `refine/media-rbac` from `forgejo/main` `940637f1d`. Delivery: `single-pr`. Test runner: `bash scripts/check-media-rbac.sh --self-test` plus `bash scripts/check-adr.sh --base forgejo/main`.
 Lane: none (docs, ADR, checker script and local shell test only; no Kubernetes manifests, no cluster or live access).
@@ -38,3 +38,4 @@ A `pods/exec` grant or a standing human credential can bypass CNP, gateway auth 
 - L6 (state, 2026-11-21): T3 handoff `odd/media-rbac-baseline/handoff/implementation.md` — `docs/conventions/media-rbac-baseline.md` committed in ba2a765a2; media-only matrix, no cluster-wide file.
 - L7 (state, 2026-11-21): T4 handoff `odd/media-rbac-baseline/handoff/implementation.md` — checker + test committed in ba2a765a2 after RED/GREEN; 6/6 assertions and 2/2 self-test cases pass.
 - L8 (state, 2026-11-21): T5 handoff `odd/media-rbac-baseline/handoff/implementation.md` — real fixture gate PASS on 166 manifests, `diff --check` exit 0, base integrity PASS (ancestry + tree drift), tracker check PASS.
+- L9 (state, 2026-11-22): closeout handoff `odd/media-rbac-baseline/handoff/closeout.md` — PR #798 merged at `01ac79097` after fresh review; local gates PASS; live lane P3 PASS / P6 SIGNAL; k3d lane P4 PASS / P5 PASS / P7 SIGNAL; combined P1-P5 PASS, P6/P7 SIGNAL, zero FAIL. Harness verdict stays INCOMPLETE because no single lane covers all seven probes. ADR-134 collision after base move was fixed by renumber to ADR-135.

@@ -13,17 +13,23 @@ spec:
     matchLabels:
       app.kubernetes.io/name: "vaultwarden"
   ingress:
-    # Gateway-originated traffic arrives with the reserved `ingress` identity
-    # (Hubble-proven on sibling routes; `cilium-envoy` runs hostNetwork and has
-    # no endpoint identity). No `world`/`host` fallback and no `fromEndpoints`
-    # lane: nothing else dials the web vault. Kubelet probes bypass CNP, so no
-    # probe lane is authored here.
-    # PENDING in k3d: confirm the backend hop is not one of the cilium#49297
-    # ClusterIP cases that evaluate as `world` (docs/guides/
-    # gateway-49297-world-workaround.md). If Hubble shows POLICY_DENIED on
-    # that hop, fix it in a separate, evidenced lane — do not widen this one.
+    # Gateway-originated traffic on THIS cluster was measured 2026-11-22 as
+    # `reserved:host`, not `reserved:ingress`: a 25 s policy-verdict window
+    # during three edge curls produced four verdicts to 10.42.0.200:8080 with
+    # `remote ID host, action allow, match L3-Only`, while `cilium-dbg bpf
+    # policy get 403` showed the reserved:ingress 8080/TCP lane at 0 packets.
+    # Both identities are named on the SAME port-pinned rule: `ingress` keeps
+    # the documented Gateway API path (and the remapped-Envoy cases), `host`
+    # names the identity actually observed here. This is not a widening: the
+    # pod already had an inherited `reserved:host ANY` allow from a cluster
+    # baseline, and this rule narrows its own contribution to 8080/TCP.
+    # No `world` and no fromEndpoints lane: nothing else dials the web vault.
+    # Kubelet probes bypass CNP, so no probe lane is authored here.
+    # Evidence: odd/tasks/vaultwarden-verify-harness.md L5 and
+    # odd/vaultwarden/testing-plan.md W12/F8.
     - fromEntities:
         - ingress
+        - host
       toPorts:
         - ports:
             # Cilium evaluates the post-DNAT pod port: Service 80 -> targetPort 8080.

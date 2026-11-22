@@ -1,6 +1,6 @@
 # ODD: komga-api-bootstrap — configuración de Komga por API, sin UI
 
-Status: Active. Date: 2026-11-22.
+Status: Closed. Date: 2026-11-22 (closed after live verification, before PR).
 Branch `feat/komga-api-bootstrap`. Base: `forgejo/main@f4f5fe66d`.
 Lane: L2-L3 local (script/tests). Live only for T5, after local checks.
 
@@ -53,4 +53,5 @@ Cerrar el hallazgo del usuario: el primer arranque de Komga hoy exige crear usua
 - L2: decisión del usuario 2026-11-22: `Ejecutar bootstrap completo` — generar password aleatoria, guardarla en OpenBao host-plane, hacer claim + librerías por API y corregir docs/tests.
 - L3 (handoff, 2026-11-22, T1, T2, T3, T4): envelope `odd/komga-api-bootstrap/handoff/t1-t4-local.md` (logical reference; no separate file in this slice) — local script/test/mise/docs close-out, commit identities and observed checks in E4. T5/T6 remain open: no live verification, credential seed, push or PR here.
 - L4 (review-fix round, T2, T3): independent verifier reported Risk item 2 live readiness FAILED because the bootstrap accepted `KOMGA_BAO_PATH`/`KOMGA_EMAIL`/`KOMGA_PASSWORD` overrides and the existing curl stub wrote secret config to a `mktemp` file. Fix: pin `secret/data/host/agent/komga`, reject all three overrides with exit 2 before BAO/API calls, forward `--config -` on stdin with no temp config, and add the credential-source regression test (RED exit 1 before, GREEN exit 0 after). Evidence E5 holds the check outputs; T5 live verification, credential seed, push and PR remain untouched.
-- L5 (live close-out, T5, T6): seeded the host-plane credential and ran the API bootstrap; verified `isClaimed=true`, the first-run banner is gone and both libraries exist once. Evidence E6. No push or PR was authorized.
+- L5 (live close-out, T5, T6): seeded the host-plane credential and ran the API bootstrap; verified `isClaimed=true`, the first-run banner is gone and both libraries exist once. Evidence E6. No push or PR was authorized at that time.
+- L6 (delivery, 2026-11-22): user authorized `hace todo lo que sigue pendiente pushea crea el p r tira post merch y testing merchea merchea etcétera` — push, PR, post-merge testing and merge. The authored diff exceeds ~400 lines; the user asked for one PR, so `delivery_strategy=single-pr` is recorded explicitly with no chained branches and no size-exception label. Branch was declared private (`git rev-parse @{u}` → `fatal: no upstream configured`), rebased with `--gpg-sign` onto `forgejo/main`, and the patch was proven content-identical ignoring blob ids. Worktree retirement is a separate `limpia` token and is not part of this decision.

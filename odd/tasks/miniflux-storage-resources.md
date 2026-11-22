@@ -19,6 +19,15 @@ Lane: L2-L3 local (documentation only; no manifest changes).
 - T2 [x] S1-S3 — Extend `apps/miniflux/base/README.md` with storage strategy, CNPG rationale and measured resource management. Route: inline. Commit identity: `9b7302e166c40d22f01c0e1d8dd8a51b1be9b24c`.
 - T3 [ ] S1,S4 — Verify documentation diff and open PR with template body. Route: inline. Commit identity: pending (this slice).
 
+## Post-merge (pending — PR #806)
+
+- PR: https://forgejo.athanor.local/forgejo_admin/athanor/pulls/806. Merge token given 2026-11-22; this slot is written before the merge.
+- [ ] Prove the merge by effect: `git fetch forgejo && git branch -r --contains db4e240ffc1a109c2ec1a2202c9959121c6d5b61` names `forgejo/main`; PR state prints `merged`; `git rev-parse forgejo/main` is the merge commit.
+- [ ] Docs landed: `git show forgejo/main:apps/miniflux/base/README.md` contains both new sections and the corrected image reference/digest.
+- [ ] Structural: `bash scripts/check-doc-links.sh` and `bash scripts/check-odd-plan.sh odd/tasks/miniflux-storage-resources.md` on the merged tree; record the exact verdict, including pre-existing dead links outside this diff.
+- [ ] Testing: `CONFORMANCE_CLUSTER=live mise run testing:contract`; document the verdict. This PR changes no manifest, so no new workload behaviour is expected.
+- Close: tick each box with observed output, then flip the header to `(done YYYY-MM-DD)` in a later docs commit. Worktree retirement needs the separate `limpia` token.
+
 ## Log
 
 - L1 (user, verbatim, 2026-11-22): "cual es la storage strateggy de miniflux y su rationale? No es capaz de servir para responder esta pregunta, claramente tenemos un gap en la documentación sobre el deployment. Así que explícame eso, usamos un CNPG Workflow para miniflux, lo demanda, ¿por qué? Y el resource management, ¿cuánto está consumiendo de RAM y CPU? Eso también tiene que ser documentación."

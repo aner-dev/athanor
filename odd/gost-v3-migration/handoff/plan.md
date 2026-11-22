@@ -9,6 +9,7 @@ This envelope records T1-T4 and T6 of the v2 → v3 gost migration: design doc, 
 | T3 | S3 | done | Stale "`-L/-F` → YAML/service" claim corrected in `docs/research/proxy-engine-map.md` (engine row, version-succession section, backlog) and `odd/tasks/gost-egress-proxy.md` (S4, T4, L7); v2 maintenance-mode / v3 active preserved |
 | T4 | S2, S5 | done | Five offline checks exited 0; exact commands and observed output are in L5 of `odd/tasks/gost-v3-migration.md`. No apply, no consumer edit, no live claim |
 | T6 | S2, S3, S4 | done | `tests/fixtures/gost-v3/helm-release.expected.yaml` is an exact copy of the post-migration HelmRelease; `tests/gost-v3-contract.sh` diffs it against the live manifest and asserts the CNP selectors/ports/world egress, all five `http://gost.media.svc.cluster.local:8888` consumers and the absence of narrow stale YAML-for-`-L` claims in the corrected docs. No git history read; 37/37 assertions pass. Exact commands and exit codes in L6 |
+| T7 | S6 | done | Disposable lane `feat-gost-v3`: v3 image by digest, uid 568, read-only rootfs, direct/HTTP-CONNECT/SOCKS5 all 200 against in-cluster echo, CNP preflight green after restore; DNS/CNP caveats in L9; cluster torn down in L10 |
 
 ## Validation observed
 

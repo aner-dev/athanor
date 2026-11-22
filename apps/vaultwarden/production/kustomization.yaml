@@ -21,3 +21,18 @@ patches:
         value:
           name: DOMAIN
           value: "https://vaultwarden.athanor.local"
+      # Measured 2026-11-22: gateway-to-pod verdicts carry remote ID host with
+      # source 10.42.61.59, the cilium_host interface address on this node.
+      # Vaultwarden otherwise defaults to X-Real-IP and every client shares
+      # the gateway's rate-limit/audit identity. Accept X-Forwarded-For only
+      # from that exact /32 — never 'all' and never the spoofable 'local'.
+      - op: add
+        path: /spec/values/controllers/vaultwarden/containers/vaultwarden/env/-
+        value:
+          name: IP_HEADER
+          value: X-Forwarded-For
+      - op: add
+        path: /spec/values/controllers/vaultwarden/containers/vaultwarden/env/-
+        value:
+          name: IP_HEADER_TRUSTED_PROXIES
+          value: "10.42.61.59/32"

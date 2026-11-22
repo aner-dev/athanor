@@ -21,9 +21,12 @@ unset KEY
 ```
 
 Add `--reset` when prefs are stale from earlier attempts (resets prefs, not
-identity). The old `.244` HTTP bypass is GONE (post 2026-11-19): the public
-control plane at `https://vpn.athanor.fyi` now works off-LAN (cloudflared
-→ headscale:8080 direct, PR #727). Use the `.fyi` URL everywhere.
+identity). The public control plane at `https://vpn.athanor.fyi` works
+off-LAN since PR #727 (cloudflared → headscale:8080 direct). That URL is
+for the ROAD only: on the home LAN, Blocky answers `vpn.athanor.fyi →
+192.168.100.240` and the Envoy there does not speak TS2021 — the app spins
+forever. On LAN use the plaintext bypass `http://192.168.100.244` instead
+(`headscale-plaintext` Service, Live-verified 200 on `/health` 2026-11-22).
 
 ## Android re-enroll (phone, no ADB — the in-app flow)
 
@@ -58,9 +61,11 @@ Do NOT pass `--tags` (tags come from the key, not the client) and do NOT use
 
 **Phone steps (Tailscale Android app):**
 
-1. WiFi **OFF**, mobile data ON (or any network that is not the home LAN —
-   LAN makes Blocky answer `vpn.athanor.fyi → 192.168.100.240` and skips
-   the tunnel, which proves the wrong path).
+1. WiFi **OFF**, mobile data ON, or any network that is NOT the home LAN
+   (a friend's WiFi works). On the home LAN, `vpn.athanor.fyi` resolves via
+   Blocky to the Envoy VIP `192.168.100.240`, which does not speak TS2021:
+   the app spins forever. On LAN use `http://192.168.100.244` (plaintext
+   bypass) or wait to enroll from outside.
 2. In the app: ⋮ → **Accounts** → **Log in** → **Other server** (or the
    "Use custom server" field) → `https://vpn.athanor.fyi`.
 3. Authenticate. If the app asks for a key, paste the minted pre-auth key;
@@ -113,6 +118,7 @@ verbatim outputs in the feature log.
 
 | Symptom | Meaning |
 |---|---|
+| Spinner forever + no `machine/register` in server logs | Wrong path for current network: on home LAN `vpn.athanor.fyi` hits the Envoy (no TS2021). Use `.244` on LAN or leave the LAN. |
 | 403 + zero server log lines | Envoy-edge rejection (ALPN-less TLS); use the `.244` bypass |
 | `requested tags … invalid` | Client sent `--advertise-tags`, or the key lacks the tags |
 | `requires mentioning all non-default flags` | Stale prefs → add `--reset` |

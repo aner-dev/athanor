@@ -38,7 +38,7 @@ En cambio `mise run gh:agent` lee `secret/data/host/agent/gh` desde OpenBao y en
 | --- | --- |
 | Fix mergeado | `aafbc0816` (merge PR #655, commit `b29015c51`) está en `forgejo/main 8bf9c04`; `scripts/gh-harness.sh` idéntico en checkout y remoto |
 | Superficie stale | checkout principal `38146a2f`, sin `## Gh CLI access`; `mise run creds:doctor` → `mode=all checked=161 clean=1 findings=290`, de los cuales 96 son `STALE … missing S12` |
-| Skills instalados con bypass | `~/.config/opencode/skills/issue-creation/SKILL.md:72,135,210-222`, `branch-pr/SKILL.md:198-201`, `chained-pr/references/chaining-details.md:89-91`, `cognitive-doc-design/SKILL.md:80`, `comment-writer/SKILL.md:73` |
+| Skills instalados con bypass | Cinco skills en `~/.config/opencode/skills` (issue creation, branch PR, chained PR, cognitive doc design, comment writer). La lista exacta de `path:line` está en el Log L3 del ODD. |
 | Ejecución real del bypass | sesión `2026-11-19T13:30` (cwd checkout principal): `gh auth status`, `gh api`, `gh repo create` y `gh auth token` dentro de un `curl`; sesión `2026-11-21T14:09`: `gh auth status` + `gh api` |
 | Estándar contradictorio | `docs/conventions/host-credential-standard.md:129` recomendaba `gh auth status` como diagnóstico mientras S12 en main lo prohíbe |
 | Sin fallo cerrado | `~/sysadmin/scripts/agent-bash-guard.sh` bloqueaba `kubectl`/`docker`/`ssh`, pero no `gh` ni `secret-tool`; `command -v bash` en agente resuelve al shim |

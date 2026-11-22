@@ -1,26 +1,28 @@
 # gh-cli-zero-popups-2 — cero pop-ups de KeePassXC para `gh` en agentes
 
-Status: Active. Date: 2026-11-22. Lane: `/home/aner/workspaces/homelab.fix-gh-cli-zero-popups-2`, branch `fix/gh-cli-zero-popups-2` desde `forgejo/main 8bf9c04cd`.
+Status: Active. Date: 2026-11-22.
+Lane: none (docs/tooling, sin Kubernetes).
+Branch `fix/gh-cli-zero-popups-2` desde `forgejo/main 8bf9c04cd`; worktree `/home/aner/workspaces/homelab.fix-gh-cli-zero-popups-2`.
 Objetivo: cerrar las superficies que esquivan el harness `gh` (ya mergeado en PR #655), cubrir los skills globales instalados y agregar fallo cerrado para que ningún agente vuelva a pedir un Allow de KeePassXC por comando `gh`.
 Test runner: `tests/scripts/test-agent-credential-surface.sh`, `~/sysadmin/scripts/agent-bash-guard.sh --selftest`, suites offline existentes y verificación independiente con prueba en vivo de pop-ups.
 
 ## Specs
 
-- S1 (pedido original, verbatim): "para resolver el problema que te voy a mencionar pero aún así increíblemente sigue pasando y es que cada vez que los agentes tienen que usar gh c li me sale un pop up de equipa sexy lo que no tendría que suceder ya que intenté rediseñar en los anteriores work trees el secret management standard para que hagan lookup del gh token y todos esos pt necesarios para comandear desde open bau y que solo haga un pop up de open bau root token y que eso lo desbloquee durante 6 horas así que investiga deply tanto el HNCMD agentic skills el harness documentation y standards para planificar el odd que finalmente arregle esto y que nunca más me pidan un pop-up de kipas para usar un gh pAT"
-- S2 (alcance elegido, verbatim): "Todo + fallo cerrado" — "Repo, skills globales (~/.config/opencode), guard de regresión y un mecanismo que impida el `gh` bare en sesiones de agente. Es la única opción que realmente promete 'nunca más'."
-- S3 (invariante heredada, `docs/conventions/host-credential-standard.md:22-25`, verbatim): "> el unico keepassxc pop-up DEBE ser siempre el 'openbao root token'. Si\n> PERMITO y ACEPTO, yo como dev manualmente, ese pop-up, el agente debe hacer\n> el lookup del token, sea cual sea (gt, gh, tea, etc), desde 'bao'/openbao\n> directamente."
-- S4 (autorización de ejecución, verbatim): "Ok, me parece perfecto. Ejecuta todo ese plan de punta a punta y hacer énfasis en la documentación. E incluso un Doc Steel, ya que tenemos que aprender porque a pesar de que ya ejecuté esto tres o cuatro veces, en cuatro sesiones y mucho WorkTree separados, el issue de GH siendo popapeado desde equipas se mantuvo durante ese tiempo. Hay que aprender. Pero sí, ejecuta todo."
+- **S1** (pedido original, verbatim): "para resolver el problema que te voy a mencionar pero aún así increíblemente sigue pasando y es que cada vez que los agentes tienen que usar gh c li me sale un pop up de equipa sexy lo que no tendría que suceder ya que intenté rediseñar en los anteriores work trees el secret management standard para que hagan lookup del gh token y todos esos pt necesarios para comandear desde open bau y que solo haga un pop up de open bau root token y que eso lo desbloquee durante 6 horas así que investiga deply tanto el HNCMD agentic skills el harness documentation y standards para planificar el odd que finalmente arregle esto y que nunca más me pidan un pop-up de kipas para usar un gh pAT"
+- **S2** (alcance elegido, verbatim): "Todo + fallo cerrado" — "Repo, skills globales (~/.config/opencode), guard de regresión y un mecanismo que impida el `gh` bare en sesiones de agente. Es la única opción que realmente promete 'nunca más'."
+- **S3** (invariante heredada, `docs/conventions/host-credential-standard.md:22-25`, verbatim): "> el unico keepassxc pop-up DEBE ser siempre el 'openbao root token'. Si\n> PERMITO y ACEPTO, yo como dev manualmente, ese pop-up, el agente debe hacer\n> el lookup del token, sea cual sea (gt, gh, tea, etc), desde 'bao'/openbao\n> directamente."
+- **S4** (autorización de ejecución, verbatim): "Ok, me parece perfecto. Ejecuta todo ese plan de punta a punta y hacer énfasis en la documentación. E incluso un Doc Steel, ya que tenemos que aprender porque a pesar de que ya ejecuté esto tres o cuatro veces, en cuatro sesiones y mucho WorkTree separados, el issue de GH siendo popapeado desde equipas se mantuvo durante ese tiempo. Hay que aprender. Pero sí, ejecuta todo."
 
 ## Tasks
 
-- T1 (S1-S4) — RED: suite de superficie + casos nuevos del selftest del guard; la rama actual debe fallar — route: inline — commit: slice 2 (pendiente)
-- T2 (S1,S3,S4) — Repo: AGENTS.md S12, skills y estándares sin ejemplos que esquiven el harness — route: delegado (writer mwru75o9-2-k926, spot-check parent) — commit: slice 2 (pendiente)
-- T3 (S1,S2,S4) — Skills globales instalados (~/.config/opencode/skills) con ejemplos harness-only — route: inline bajo grant scoped — commit: fuera de repo; backup `/tmp/gh-zero-popups-backup-20261122T094934`
-- T4 (S1-S4) — Fallo cerrado en `agent-bash-guard.sh` + doc + selftest — route: inline bajo grant scoped — commit: `0498373` en rama sysadmin `fix/gh-agent-guard`
-- T5 (S1,S4) — Doctor de worktrees stale + tarea mise `creds:doctor` — route: inline — commit: slice 2 (pendiente)
-- T6 (S1,S4) — Doc Steel: postmortem de recurrencia + TIL + índice + promoción a doctrina — route: inline — commit: slice 2 (pendiente)
-- T7 (S1-S4) — Verificación: verifier `mwrugm20-3-1b96` + suites + prueba en vivo — route: delegado — commit: n/a
-- T8 (S1-S4) — Gates, commits firmados por slice, push y PR a forgejo (sin merge) — route: inline — commit: pendiente
+- T1 (S1-S4) — RED: suite de superficie + casos nuevos del selftest del guard; la rama actual debe fallar — Route: inline — commit: `0292c0c7`
+- T2 (S1,S3,S4) — Repo: AGENTS.md S12, skills y estándares sin ejemplos que esquiven el harness — Route: delegado (writer mwru75o9-2-k926, spot-check parent) — commit: `20ac9b2e`
+- T3 (S1,S2,S4) — Skills globales instalados (~/.config/opencode/skills) con ejemplos harness-only — Route: inline bajo grant scoped — commit: fuera de repo; backup `/tmp/gh-zero-popups-backup-20261122T094934`
+- T4 (S1-S4) — Fallo cerrado en `agent-bash-guard.sh` + doc + selftest — Route: inline bajo grant scoped — commit: `0498373` y fixes `6a491da`/`9418efe`/`a9b5e88` en `fix/gh-agent-guard`
+- T5 (S1,S4) — Doctor de worktrees stale + tarea mise `creds:doctor` — Route: inline — commit: `0292c0c7`
+- T6 (S1,S4) — Doc Steel: postmortem de recurrencia + TIL + índice + promoción a doctrina — Route: inline — commit: `20ac9b2e`
+- T7 (S1-S4) — Verificación: verifier `mwrugm20-3-1b96` + suites + prueba en vivo — Route: delegado — commit: n/a
+- T8 (S1-S4) — Gates, commits firmados por slice, push y PR a forgejo (sin merge) — Route: inline — commit: pendiente
 
 ## Log
 
@@ -37,3 +39,4 @@ Test runner: `tests/scripts/test-agent-credential-surface.sh`, `~/sysadmin/scrip
 - L11 (T6 GREEN): Doc Steel en `docs/research/postmortem-2026-11-22-gh-popup-recurrence.md` (timeline de 4 intentos, mecánica D-Bus, evidencia, 5 causas de no convergencia, Steel rules); TIL `docs/til/2026-11-22-merged-fix-stale-reader-surface.md`; fila en `docs/research/INDEX.md`; doctrina promovida en `docs/meta/agentic-learning.md` §7 con 4 corroboraciones; journal Engram personal `meta/agentic-learning` actualizado.
 - L12 (T7 GREEN con acotación): verifier independiente `mwrugm20-3-1b96` (Risk item 2) ejecutó ambas suites en entorno aislado, inyectó un `gh` bare en un skill copiado y confirmó que la suite se pone roja; guard 19/19 con differential; symlinks y rama ajena verificados. Veredicto S1-S4 = PARTIAL **solo** porque el conteo de diálogos no es medible por el subagent y porque T8 aún no corrió. Prueba en vivo del parent: `mise run cluster:bao-session status` mostró hijo reutilizado, `expires in 5h59m`, sin mint; `mise run gh:whoami` → `credential: OpenBao … github_issue_filer_token`, account `aner-dev`, exit 0; `mise run gh:agent -- api user --jq .login` → `aner-dev`, exit 0; `bash -c 'gh --help'` → exit 97, `BLOCKED gh`. Cero diálogos observados durante esos comandos; no hay log D-Bus que lo certifique de forma independiente.
 - L13 (incidente de install): el proof mostró que `~/.local/bin/agent-guard/{bash,sh}` apuntaban al script sysadmin original sin el regex; se reposicionaron al lane `fix/gh-agent-guard` (reversible: reapuntar al path original). Se corrigió además el renderer del rechazo (`BLOCKED gh` en vez de `BLOCKED `) en commits `6a491da`, `9418efe` y `a9b5e88`. El merge de ese lane debe reapuntar los symlinks al script mergeado y retirar el worktree.
+- L14 (T8 gates): slices propios `0292c0c7` (tests/doctor/mise, 264 líneas) y `20ac9b2e` (doctrina/Doc Steel, 141 líneas), ambos firmados. `check-base-integrity.sh --base forgejo/main --all` PASS (ancestry + tree-drift; SIGNAL: 3 commits detrás de `d27c9f72a`, sin solapamiento de archivos); `check-adr.sh` PASS; `git diff --check` limpio. `check-doc-links.sh` y `check-odd-plan.sh` están en rojo por deuda preexistente (374 planes); se corrigió el formato de este plan y las referencias relativas del Doc Steel para no añadir findings propios. El hook de slice cuenta 970 commits de divergencia entre `main` local y `forgejo/main`: los 3 commits propios son los únicos authored de esta lane.

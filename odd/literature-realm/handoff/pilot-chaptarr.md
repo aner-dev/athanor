@@ -13,7 +13,7 @@ This envelope was not written by the original execution session. It is reconstru
 | T8 | done | `docs/research/ebook-acquisition-backend-evaluation.md` + INDEX row; scoped `check-doc-links` PASS (1 file, 0 findings); L19 |
 | T9 | done | Pending-ops table in the research doc and L18 in this tracker; external grant and live attestation remain open |
 | T10 | done | F4-F7 paid in `odd/literature-realm/testing-plan.md` §1/§2.1 and L20: tagged PingController, README/release, issues #119/#376, upstream tests/CI; W1-W9 remain `not-run`, workload `unverifiable`, pair `INCOMPLETE` |
-| T11 | blocked | Lane-only overlay authored at `apps/media/chaptarr/k3d/`, unreferenced by live topology; disposable-full lane did not run — rootful podman/Docker socket not started (human gate); L22 |
+| T11 | partial | Lane-only overlay at `apps/media/chaptarr/k3d/`; disposable-full lane ran envelope only (Cilium, Flux, CNP GATE green, contract INCOMPLETE). No pod: missing `app-template` OCIRepository artifact, so W1/W2/W4/W5/W6 remain `not-run`; L22-L24 |
 
 ## What this envelope does not prove
 

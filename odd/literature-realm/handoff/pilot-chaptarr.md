@@ -14,6 +14,7 @@ This envelope was not written by the original execution session. It is reconstru
 | T9 | done | Pending-ops table in the research doc and L18 in this tracker; external grant and live attestation remain open |
 | T10 | done | F4-F7 paid in `odd/literature-realm/testing-plan.md` §1/§2.1 and L20: tagged PingController, README/release, issues #119/#376, upstream tests/CI; W1-W9 remain `not-run`, workload `unverifiable`, pair `INCOMPLETE` |
 | T11 | partial | Lane-only overlay at `apps/media/chaptarr/k3d/`; after local chart render + image import + namespace fix the pod ran: W1/W2/W4/W5/W6 filled (568, RO root, 200, 401, two 568 dirs). CNP GATE green, contract INCOMPLETE; W3/W7/W8/W9 need live; L22-L26 |
+| T12 | done | `docs/research/proxy-engine-map.md` SSOT + INDEX row + stale tinyproxy correction; scoped doc-links and odd-plan PASS; L28-L29 |
 
 ## What this envelope does not prove
 

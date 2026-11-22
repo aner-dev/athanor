@@ -258,4 +258,4 @@ Estados: `DEPLOYED` (manifest y, cuando se indica, prueba), `PARKED`, `DANGLING`
 
 **Gates locales observados:** kustomize 2/2, kubeconform 16/16, values-subset 30/0, namespace y label-taxonomy PASS, scrape-labels PASS después de registrar el binding chart-owned como UNKNOWN con expiry 2027-03-31, diff check limpio. `mise run testing:contract` dio **INCOMPLETE** (P1/P2 PASS, P3-P7 SKIP sin cluster), nunca PASS.
 
-**Bloqueo externo:** Forgejo SSH responde `No route to host` en `192.168.100.243:2222`; sin push no hay branch para bootstrapear Flux en el loop k3d. T4 (k3d disposable-full) y T6 (push + PR) quedan bloqueados por esa condición de red, no por el change.
+**Bloqueo externo (2026-11-22):** Forgejo SSH se restableció: la rama se rebaseó sobre `d27c9f72a` y se pusheó. El loop k3d falló en el prereq 1/6 con `/sys/fs/cgroup is not writable (no cgroup delegation for this session)`; no se creó cluster. T4 sigue bloqueado por delegación de cgroups de host (acción root/humana), no por el change; T6 se abre con veredicto INCOMPLETE explícito.

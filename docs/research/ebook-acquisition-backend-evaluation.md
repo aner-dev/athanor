@@ -111,4 +111,4 @@ Veredicto: **ROI negativo en el estado actual**. Podría reevaluarse Stacks como
 
 ## Next step
 
-T10 quedó pagado y T11 corrió el envelope del lane, pero sin artefacto `app-template` no hay pod y los W# siguen sin ejecutarse. El veredicto de la testing-plan sigue siendo `unverifiable` / `INCOMPLETE` hasta que haya attestation; esta evaluación no cambia ese estado.
+T10 quedó pagado y T11 llenó W1/W2/W4/W5/W6 en el lane disposable (uid 568, rootfs RO, `/ping` 200, health 401, ambos directorios 568:568). La aceptación sigue pidiendo W3/W7/W8/W9 en live con attestation fechada, así que el par sigue `INCOMPLETE`; esta evaluación no cambia ese estado.

@@ -2,8 +2,8 @@
 
 The phone cannot yet reach Navidrome over Headscale, and the client decision was blocked by an unverified resume claim. This lane records the resolved client evidence and adds a temporary, internal-only HTTP listener so Subsonic clients can play on the LAN before the tailnet workflow.
 
-Status: Active. Date: 2026-11-22.
-Branch `feat/navidrome-lan-http` from `forgejo/main` `825b79544`. Delivery: `single-pr`. Test runner: `scripts/validate-kustomize.sh`, `scripts/validate-kubeconform.sh`, `scripts/check-base-integrity.sh`, `scripts/check-odd-plan.sh`.
+Status: Closed. Date: 2026-11-22.
+Branch `feat/navidrome-lan-http` from `forgejo/main` `825b79544`, refreshed onto the current base before delivery. Delivery: `single-pr`. Test runner: `scripts/validate-kustomize.sh`, `scripts/validate-kubeconform.sh`, `scripts/check-base-integrity.sh`, `scripts/check-odd-plan.sh`.
 Lane: disposable-full (HTTPRoute/network change; the k3d L7 lane cannot exercise the HTTP surface, so L2/L3 + base integrity are the local proof and a post-merge live check from the phone is required).
 
 ## Specs
@@ -16,6 +16,7 @@ Lane: disposable-full (HTTPRoute/network change; the k3d L7 lane cannot exercise
 - T1 [x] S1 — record client verdicts in `docs/guides/music-player-intent.md` and `apps/media/navidrome/base/README.md`. Route: inline. Commit: `7813657f`.
 - T2 [x] S2 — add `internal-gateway/http` parentRef to `apps/media/navidrome/base/networking/route-http.yaml`. Route: inline. Commit: `7813657f`.
 - T3 [x] S1-S2 — run L2/L3 + base integrity + odd-plan gate and record inline security verification. Route: inline. Evidence: `odd/navidrome-lan-http/handoff/implementation`.
+- T4 [x] S1-S2 — close the lane: refresh base, push, PR, fresh review, merge and post-merge verification. Route: inline. Evidence: `odd/navidrome-lan-http/handoff/closeout`.
 
 ## Log
 
@@ -28,3 +29,6 @@ Lane: disposable-full (HTTPRoute/network change; the k3d L7 lane cannot exercise
 - L5 (evidence correction, 2026-11-22): the scout read the stale local `main`, not `forgejo/main`. The current base route already carries the Authelia EDGE SPLIT — `/` is ExternalAuth-gated and `/rest` + `/share` carry `RequestHeaderModifier` strips for `Remote-*` (`apps/media/navidrome/base/networking/route-http.yaml`), backed by `ND_EXTAUTH_TRUSTEDSOURCES=10.42.0.0/16` and `ND_EXTAUTH_USERHEADER=Remote-User` in `helm-release.yaml:130-133`. Adding the `http` parent exposes the same rule set on port 80: native Subsonic clients still use the open, header-stripped `/rest`, the browser UI remains Authelia-gated, and no header trust is widened. The claim "no auth bypass is needed" is precise only as "no auth filter is added or removed, and the existing strip applies to both listeners".
 - L6 (handoff, 2026-11-22): T1, T2 and T3 evidence at `odd/navidrome-lan-http/handoff/implementation` — commits `ea2e4fbc` (plan) and `7813657f` (implementation), L2/L3 + base integrity + odd-plan gates, inline security verification. Independent `gentle-ai-verify` was not admitted (launch lacked a supported `Risk: item N` declaration); no retry was made, so security verification is parent-inline only.
 - L7 (differential, 2026-11-22): `scripts/check-gateway-l7-map.py` is known-red on this base — `FAIL new=18 missing=0 changed=2` both on `forgejo/main@825b79544` and on the branch tip. `media/navidrome` was already NEW on the base (with only `websecure`); the branch changes it to `http,websecure` but does not add a new failure. The base run used a throwaway detached worktree under `mktemp -d`, removed afterwards; no provided worktree was touched.
+- L8 (user, verbatim, 2026-11-22): "cerrá el lane http ahora, de punt a punta, y T5, etc, todo."
+- L9 (scope, 2026-11-22): "T5" is read as closing this lane and its delivery, not as marking Navidrome T0/T4 done. `odd/tasks/navidrome-deployment.md` keeps T0 (seed real FLACs at `568:568`) and T4 (live scan/client verification) open until a library exists; no audio has been seeded in this session.
+- L10 (handoff, 2026-11-22): T4 evidence at `odd/navidrome-lan-http/handoff/closeout` — base refresh, gates, PR, fresh review, merge and post-merge verification.

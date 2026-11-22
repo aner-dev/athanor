@@ -23,6 +23,7 @@ CONSUMERS=(
 # excluded: they quote the old premise while explaining that it was wrong.
 CORRECTED_DOCS=(
   "docs/research/gost-v3-migration.md"
+  "docs/research/gost-egress-scope-decision.md"
   "docs/research/proxy-engine-map.md"
   "odd/tasks/gost-egress-proxy.md"
 )
@@ -103,6 +104,9 @@ for doc in "${CORRECTED_DOCS[@]}"; do
     assert_absent "$doc has no stale claim: $stale" "$stale" "$doc"
   done
 done
+
+assert_has 'handoff records runtime evidence in L9' 'runtime evidence in L9' odd/gost-v3-migration/handoff/plan.md
+assert_absent 'handoff does not claim T5 remains open' 'T5 independent verification remains OPEN' odd/gost-v3-migration/handoff/plan.md
 
 printf 'gost-v3 contract: %d assertions, %d FAIL\n' "$TOTAL" "$FAILURES"
 if [ "$FAILURES" -ne 0 ]; then

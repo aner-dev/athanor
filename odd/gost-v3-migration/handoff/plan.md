@@ -1,6 +1,6 @@
 # Handoff envelope — feat/gost-v3 (2026-11-22)
 
-This envelope records T1-T4 and T6 of the v2 → v3 gost migration: design doc, branch-only image pin, stale-claim corrections, offline validation and a durable offline regression contract. No live cluster, k3d, `kubectl` mutation, host/VPS change, consumer edit or secret value was touched. T5 independent verification and any rollout are outside this envelope and remain human-gated.
+This envelope records T1-T4, T5, T6 and T7 of the v2 → v3 gost migration: design doc, branch-only image pin, stale-claim corrections, offline validation, a durable offline regression contract and runtime evidence in L9/L10. No live cluster, host/VPS change, consumer edit or secret value was touched. The disposable k3d cluster was created and deleted by this work; live rollout remains human-gated.
 
 | Task | Specs | Result | Evidence |
 |---|---|---|---|
@@ -23,10 +23,10 @@ This envelope records T1-T4 and T6 of the v2 → v3 gost migration: design doc, 
 
 ## What this envelope does not prove
 
-- No v3 runtime behavior was measured: HTTP CONNECT, SOCKS5 forwarding, uid-568 startup on a read-only root filesystem, TCP probes and the DNS/Cilium path remain unverified until a rollout slice.
+- Runtime behavior was measured on the disposable lane (L9/L10): uid 568, read-only rootfs, HTTP CONNECT 200 and SOCKS5 200 against an in-cluster echo, CNP preflight green after restore. World egress, Tor chaining and live rollout remain unproven.
 - The issue #919 bad-CA-bundle failure mode is mitigated by the exact digest choice, not by an image inspection in this slice.
-- T5 independent verification remains OPEN: the independent verifier could not run probes in a linked worktree, so there is no v3 runtime proof. T6 is a static, offline regression contract over checked-in files; it is not an authorization to apply or reconcile anything live.
+- T5 is closed with the recorded fallback: the independent helper could not run probes in a linked worktree, so parent runtime evidence and the static verifier review were accepted by the operator. T6 remains a static, offline regression contract over checked-in files; neither authorizes live apply or reconcile.
 
 ## Continuation
 
-T5 (delegated verifier, `Risk: item 3`, no rollout authorization) comes first. After it passes, a separate human-authorized rollout slice may reconcile the branch and observe the five consumers; rollback is the three-field revert to the v2 pin recorded in the research doc.
+T5 is closed; a separate human-authorized rollout slice may reconcile the branch and observe the five consumers; rollback is the three-field revert to the v2 pin recorded in the research doc.

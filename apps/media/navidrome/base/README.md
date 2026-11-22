@@ -1,7 +1,8 @@
 # Navidrome — music lane (`media` namespace)
 
 Self-hosted music server for the homelab library: Subsonic/OpenSubsonic API for
-clients (Tempus on Android, Supersonic/Feishin on desktop), web UI for browsing.
+clients (subtracks primary / Tempus fallback on Android, Supersonic primary on
+desktop), web UI for browsing.
 Deployed once **with a real library** — an empty or fake-album library has zero
 value and was explicitly excluded.
 
@@ -21,7 +22,7 @@ value and was explicitly excluded.
 | `/music` | `subPath media/music` of `qbittorrent-data`, **read-only** | producer-owned volume (`storage-management.md` Q2); writing there would break the *arr hardlink contract |
 | Scanner | `ScanOnStartup=true`, `Schedule 0`, `PurgeMissing=never` | one scan per pod start; never purge while Lidarr moves files |
 | Probes | `GET /ping` on 4533 | unauthenticated, honest readiness (listener up ≠ scan finished) |
-| Exposure | `navidrome.athanor.local` → `internal-gateway/websecure` only, split per path | family-internal service, no external gateway parent; `/` is the Authelia-gated UI, `/rest` + `/share` stay open for Subsonic clients |
+| Exposure | `navidrome.athanor.local` → `internal-gateway/websecure` + temporary `internal-gateway/http`, split per path | family-internal service, no external gateway parent; `/` is the Authelia-gated UI, `/rest` + `/share` stay open for Subsonic clients. The HTTP listener is LAN-only and cleartext; remove it when the tailnet path is proven (odd/tasks/navidrome-lan-http.md) |
 | SSO | edge `ExternalAuth` on `/` + `ND_EXTAUTH_TRUSTEDSOURCES=10.42.0.0/16`, `ND_EXTAUTH_USERHEADER=Remote-User`, and a `Remote-*` strip on `/rest` + `/share` | no OIDC provider upstream (T1 audit); the header is what turns Authelia's answer into a Navidrome user, so the open rules must not be able to supply one |
 | Egress | none | no Deezer/Last.fm/Spotify/ListenBrainz agents in v1 |
 
@@ -74,6 +75,26 @@ Authelia's `ExternalAuth` filter injected on `/`.
 `ND_PASSWORDENCRYPTIONKEY` is deliberately not set: upstream
 keeps it optional, and overriding the built-in obfuscation key is a one-way,
 secret-bearing change that belongs in `production/`.
+
+## Clients (evidence refreshed 2026-11-22)
+
+- **Mobile — `subtracks`** (primary, reversible UX choice). It does not use
+  Navidrome's server-side `savePlayQueue`/`getPlayQueue`, so there is no
+  cross-device resume; it does persist `playback_cursor` every 15 s locally and
+  restore the position on restart. `Tempus` (active fork of the stale Tempo)
+  is the fallback when true server-side queue sync is required. `Symfonium`
+  declines Subsonic queue sync by design; its other features are out of the
+  playback-only intent. The open-source clients trust user-installed CAs, so
+  the Headscale Android CA blocker does not apply here.
+- **Desktop — `Supersonic`** (v0.22.1). Native Go/Fyne + MPV, gapless output,
+  15-band EQ, bidirectional server queue with local fallback, MPRIS/media keys,
+  no metadata-enrichment mission. `Psysonic` is the runner-up (Tauri/Rust,
+  gapless, queue sync, but newer and feature-heavy). `Feishin` is capable but
+  Electron-heavy and no longer the equal pick for transport-only use; `Aonsoku`
+  has an unresolved gapless issue and `Sublime Music` is end-of-maintenance.
+- **Web UI:** admin and browsing only. Upstream closed Web UI gapless as
+  `not_planned` (navidrome#745) and its queue state is browser-local, so a
+  dedicated client is the better transport for continuous classical works.
 
 ## Precondition (blocks the deploy, not the PR)
 

@@ -1,6 +1,6 @@
 # Music player intent — playback on the phone, enrichment on the PC
 
-**Decision (2026-11-13):** the phone is a **playback endpoint, always**. One
+**Decision (2026-11-13; client evidence refreshed 2026-11-22):** the phone is a **playback endpoint, always**. One
 client, search → play, done. Everything complex — metadata, analysis,
 ReplayGain, playlists, curation — happens in the gentle-shell harness and
 `~/pkm` sessions **on the PC**, never on the phone. Recorded from the owner:
@@ -49,22 +49,33 @@ feature count.
 | Client | State | Fit for this intent |
 |---|---|---|
 | **subtracks** (primary) | 804 stars, Kotlin + Compose, v3.1.0 (2026-10-24), current on F-Droid, Android 7+, 8.5 MiB, gapless, downloads/offline, fast whole-library search, editable queue | Closest match: light, F-Droid-current, gapless, search-first. Android Auto undocumented — treat as unknown, not as a feature |
-| **Tempo** (secondary) | v3.9.0, lightweight, gapless, offline in active development with limitations; the GitHub build is first-class and carries Android Auto + Chromecast (F-Droid 3.8.1 lags and ships neither, by design) | The fallback if Android Auto ever becomes a requirement — install from GitHub releases, not F-Droid |
+| **Tempo** (secondary) | Upstream v3.9.0 is stale (last push 2025-01-31); active fork **Tempus** v4.32.0 (2026-11-11) keeps the same API surface and adds real-position `savePlayQueue`/`getPlayQueue`. The GitHub build is first-class and carries Android Auto + Chromecast | The fallback when true server-side queue sync or Android Auto is required — install Tempus from GitHub/F-Droid, not the stale Tempo |
 | **Ultrasonic** (third) | 330 stars, GitHub repo archived, alive on GitLab, F-Droid 4.9.0 updated 2026-03-11, Bluetooth/Android Auto resume | Viable standby, no advantage over the two above |
 | Audinaut | 134 stars, Java, archived, last push 2022 / release 2020 | Rejected — stale |
 | DSub | legacy | Rejected — superseded lineage |
 | **Symfonium** | one-time paid, no subscription | Rejected on intent (below) |
 
-### One correction to carry
+### Contradiction resolved (2026-11-22)
 
 `odd/tasks/navidrome.md:52-53` recommends "Tempus (Android) + Supersonic
-(desktop)" and adds *"subtracks does not resume — do not recommend it"*.
-That claim has **no recorded evidence line**, and "Tempus" is a typo for
-Tempo. Until a 5-minute on-device check settles it (does the queue survive an
-app kill, does the position resume?), the sentence is **unverified, not
-refuted** — and this page recommends subtracks on measured features while
-flagging the gap. Do not repeat the ban, and do not silently drop the
-question.
+(desktop)" and bans `subtracks` with *"subtracks does not resume — do not
+recommend it"*. Both halves need correction, with primary-source evidence:
+
+- `subtracks` really does **not** call Navidrome's `savePlayQueue` /
+  `getPlayQueue` (repo-wide source search, `SubsonicSource.kt`), so the pkm
+  harness was right about the missing **server-side** queue sync.
+- It **does** resume locally: `PlaybackController.kt` restores
+  `playback_cursor` with `startPositionMs`, and `QueueDao.kt` persists it every
+  15 s. The blanket "does not resume" claim is therefore refuted for the
+  on-device case.
+- "Tempus" was initially a typo for Tempo, but Tempus now exists as a real,
+  active fork of Tempo v3.9.0 (v4.32.0, 2026-11-11) and does implement both
+  API directions.
+
+Decision unchanged: **subtracks stays primary**, with no cross-device resume
+promise. The ban in `odd/tasks/navidrome.md` is stale and must not be repeated.
+Desktop verdict lives in `apps/media/navidrome/base/README.md`: Supersonic
+primary, Psysonic runner-up, Web UI for admin only.
 
 ## Symfonium: rejected on intent, not on price
 
@@ -91,8 +102,9 @@ the whole rejection.
 1. Search → play from the library search field, no browsing tree required.
 2. Gapless for continuous/classical albums, or the limitation is written
    down.
-3. Queue survives app restart — or its absence is recorded (see the
-   correction above).
+3. Queue and position survive an app restart locally; server-side queue sync
+   is explicitly out of scope for `subtracks` (see the resolved contradiction
+   above).
 4. Offline downloads playable in airplane mode; cache is not a hidden stream.
 5. No tag-write path active in the client (disabled in settings, and stated).
 6. Trust path for the server hostname named and proven (private CA vs
@@ -103,8 +115,9 @@ the whole rejection.
 
 - **Android Auto:** undecided. If it materialises, Tempo's GitHub build is
   the AA-capable candidate; subtracks' AA support is undocumented.
-- **subtracks resume claim:** unverified (correction above) — 5-minute
-  on-device check pending.
+- **subtracks resume claim:** resolved in source (local cursor persisted
+  every 15 s, restored on start). A 5-minute on-device check is still the final
+  behavioral proof, but the claim is no longer 'unverified'.
 - **Navidrome Work/Movement import:** open upstream (`navidrome#279`); until
   it lands, classical grouping is partial via the `Tags.work` alias.
 - **Client choice stays reversible:** because the client is UX, switching it

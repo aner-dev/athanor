@@ -20,6 +20,15 @@ Lane: L2-L3 local (documentation only; no manifest or cluster mutation).
 - T2 [x] S1-S5 — Author `docs/research/miniflux-rss-retention.md` using answer-first structure and add one row to `docs/research/INDEX.md`. Route: delegated writer. Commit identity: `a140c0b73adb235595567d7cb21e16eff96b0ebb`.
 - T3 [ ] S1,S5 — Run doc gates, commit, push and open PR with template body. Route: inline. Commit identity: pending (this slice).
 
+## Post-merge (pending — PR #807)
+
+- PR: https://forgejo.athanor.local/forgejo_admin/athanor/pulls/807. Merge token given 2026-11-22; this slot is written before the merge.
+- [ ] Prove the merge by effect: `git fetch forgejo && git branch -r --contains ece5de4ddf1091f26e5f3e98e0b32631a20ffb93` names `forgejo/main`; PR state prints `merged`; `git rev-parse forgejo/main` is the merge commit.
+- [ ] Research landed: `git show forgejo/main:docs/research/miniflux-rss-retention.md` contains the answer-first verdict and the `docs/research/INDEX.md` row resolves.
+- [ ] Structural: `bash scripts/check-doc-links.sh`, `bash scripts/check-odd-plan.sh odd/tasks/miniflux-rss-retention.md` and `scripts/check-base-integrity.sh --base forgejo/main --all` on the merged tree; record exact verdicts, including pre-existing dead links outside this diff.
+- [ ] Testing: `CONFORMANCE_CLUSTER=live mise run testing:contract`; document the verdict. This PR changes no manifest, so no new workload behaviour is expected.
+- Close: tick each box with observed output, then flip the header to `(done YYYY-MM-DD)` in a later docs commit. Worktree retirement needs the separate `limpia` token.
+
 ## Log
 
 - L1 (user, verbatim, 2026-11-22): "Más datos, pero creo que tenemos que crear un Docs Research, ya que tengo preguntas. Por ejemplo, ¿se puede hacer un análisis de la evolución en el tiempo sobre la naturaleza de los datos de RSS? Ya que no sé si acumularé noticias a lo largo de los años si nunca se borrarán o en realidad tendríamos que hacer un wipe semanal o mensual, un schetchule del wipe de la MiniFlox DB. ¿Qué opinás? Es decir, si es RSS y se supone que son noticias y demás, ¿para qué necesito un Giga de noticias de hace un año? ¿Me entiendes?"

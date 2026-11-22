@@ -1,6 +1,6 @@
 # ADR-130: Two representations per work: archival object vs working reflowable
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-11-17
 - **Deciders:** Aner
 - **Technical Domain:** literature realm — text formats, storage roles
@@ -112,7 +112,7 @@ bad selection; it can only degrade a good one (§6).
   fixed sequence of images in its own lane
   ([`manga-comics-lane.md`](../research/manga-comics-lane.md), `text-formats.md`
   §8) and the games leg is governed by
-  [ADR-128](128-arr-stack-games-leg.md).
+  `ADR-128` (games leg; out-of-tree in this checkout).
 - **It decides no volume, backup class or chart vehicle**, and deploys
   nothing.
 
@@ -170,8 +170,8 @@ premise (S4).
 
 - [ADR-121](121-audiobook-engine-choice.md) — audiobooks stay with
   Audiobookshelf; this record governs the text objects, not the audio engine.
-- [ADR-128](128-arr-stack-games-leg.md) — the comics/manga and games storage
-  lanes are untouched by this record.
+- `ADR-128` (games leg; out-of-tree in this checkout) — the comics/manga and
+  games storage lanes are untouched by this record.
 - [ADR-114](114-arr-stack-media-storage.md) — both objects live on the
   existing single `/data` volume; this record adds no claim and no split.
 - [ADR-113](113-chart-vehicle-default.md) — chart vehicle for a future

@@ -1,0 +1,27 @@
+# K3D-ONLY value overrides on apps/media/chaptarr/base/helm-release.yaml.
+# The base's 2Gi RWO /config claim and whole /data mount are inherited; only
+# the StorageClass name is swapped. The live longhorn-strict-local class is
+# deliberately not shadowed by a same-named local-path class.
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: chaptarr
+  namespace: media
+spec:
+  values:
+    persistence:
+      config:
+        storageClass: local-path
+    controllers:
+      chaptarr:
+        initContainers:
+          # W6 expects `ls /data` to list both `media` and `torrents`. The base
+          # init only creates media/books; extend that same pinned init rather
+          # than adding another image or a subPath mount. Both dirs exist
+          # before Chaptarr starts and are owned by the pod's uid/gid 568.
+          init-media-books:
+            args:
+              - |
+                mkdir -p /data/media/books /data/torrents
+                chown -R 568:568 /data/media/books /data/torrents
+                chmod -R 775 /data/media/books /data/torrents

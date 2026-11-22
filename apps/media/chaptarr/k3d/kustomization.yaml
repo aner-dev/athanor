@@ -1,0 +1,30 @@
+# K3D-LANE ONLY — DO NOT WIRE INTO LIVE TOPOLOGY.
+# Nothing references this overlay: apps/kustomization.yaml and
+# apps/media/production/kustomization.yaml are untouched, and no Flux
+# Kustomization points at this path. It exists only for the disposable-full
+# validation lane (odd/tasks/literature-realm.md T11/L22).
+# It swaps the live Longhorn classes for k3d's local-path (provisioner
+# rancher.io/local-path) and inherits the base CNP unchanged: no gateway,
+# no HTTPRoute and no egress widening.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: media
+
+resources:
+  - ../base
+  # The family Namespace is supplied by apps/media/base in the live tree;
+  # kustomize cannot load that file from outside this overlay root, so a
+  # lane fixture mirrors its binding-relevant labels here.
+  - namespace.yaml
+  # k3d stand-in for the producer-owned qbittorrent-data claim.
+  - pvc-data.yaml
+
+patches:
+  - path: patches/helm-release-values.yaml
+    target:
+      group: helm.toolkit.fluxcd.io
+      version: v2
+      kind: HelmRelease
+      name: chaptarr
+      namespace: media

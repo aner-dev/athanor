@@ -84,6 +84,13 @@ spec:
     - group: gateway.networking.k8s.io
       kind: HTTPRoute
       namespace: tiles
+    # ADR-134 Option A (Vaultwarden web vault): one more browser UI behind the
+    # same edge filter. Named explicitly like every other consumer — no
+    # wildcards in `from`. Without this entry the route's ExternalAuth
+    # backendRef is refused with RefNotPermitted and the gateway answers 500.
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      namespace: vaultwarden
   to:
     - group: ""
       kind: Service

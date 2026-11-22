@@ -1,0 +1,8 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+# Parent wires `networking/` into apps/vaultwarden/base/kustomization.yaml.
+# This file owns only the objects inside the network slice.
+resources:
+  - cnp.yaml
+  - route-http.yaml

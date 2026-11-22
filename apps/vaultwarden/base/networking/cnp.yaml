@@ -1,0 +1,64 @@
+apiVersion: "cilium.io/v2"
+kind: CiliumNetworkPolicy
+metadata:
+  name: vaultwarden-cnp
+  namespace: vaultwarden
+spec:
+  description: "Vaultwarden web vault: gateway-only ingress, pinned identity-plane egress; DNS and S3 egress inherited from cluster policies."
+  # Labels live in the namespace/base Kustomization (ADR-045), never in this
+  # resource. `app.kubernetes.io/name: vaultwarden` must be on the pod via the
+  # HelmRelease slice owned by the workload writer; if that label changes,
+  # this selector must change in the same work unit (Gate B fail-loud).
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: "vaultwarden"
+  ingress:
+    # Gateway-originated traffic arrives with the reserved `ingress` identity
+    # (Hubble-proven on sibling routes; `cilium-envoy` runs hostNetwork and has
+    # no endpoint identity). No `world`/`host` fallback and no `fromEndpoints`
+    # lane: nothing else dials the web vault. Kubelet probes bypass CNP, so no
+    # probe lane is authored here.
+    # PENDING in k3d: confirm the backend hop is not one of the cilium#49297
+    # ClusterIP cases that evaluate as `world` (docs/guides/
+    # gateway-49297-world-workaround.md). If Hubble shows POLICY_DENIED on
+    # that hop, fix it in a separate, evidenced lane — do not widen this one.
+    - fromEntities:
+        - ingress
+      toPorts:
+        - ports:
+            # Cilium evaluates the post-DNAT pod port: Service 80 -> targetPort 8080.
+            - port: "8080"
+              protocol: TCP
+  egress:
+    # Identity plane, port-pinned and namespace-prefixed (ADR-040/061 Tier 0:
+    # app name AND `k8s:io.kubernetes.pod.namespace`; a bare selector resolves
+    # against THIS namespace and silently matches nothing). `:9091` is the
+    # Authelia container port, i.e. the post-DNAT port Cilium evaluates.
+    #
+    # Honest scope: the ExternalAuth call is normally made by the gateway
+    # Envoy, and its permission lives in Authelia's own CNP plus the gateway
+    # CCNP. This namespace-side lane is authored because the identity-plane
+    # contract requires an egress lane from a namespace that attaches a filter
+    # (docs/conventions/identity-plane-coverage.md, "Attaching a route" #4),
+    # and to cover the documented ClusterIP/source-identity ambiguity on the
+    # ext-authz hop. It carries no measured traffic from the Vaultwarden pod
+    # today; k3d evidence either confirms the fallback or records it as an
+    # unused lane for removal. No `world` egress is granted.
+    - toEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: "authelia"
+            k8s:io.kubernetes.pod.namespace: "authelia"
+      toPorts:
+        - ports:
+            - port: "9091"
+              protocol: TCP
+    # INHERITED, not authored here:
+    #   - DNS egress: ccnp-global-dns-egress (ADR-037). Per-workload `:53`
+    #     lanes are forbidden; none is added.
+    #   - RustFS S3 egress on :9000: ccnp-rustfs-s3-access, selected by the
+    #     `athanor.io/s3-client: "true"` namespace label AND the pod-level
+    #     `athanor.io/requires-s3: "true"` label. Both belong to the
+    #     namespace/HelmRelease slices; this policy neither duplicates nor
+    #     substitutes for them. If no S3 client is declared there, no S3
+    #     traffic exists and the inherited lane is simply inert.
+    #   - Scrape/probe lanes: owned by the observability baseline, not here.

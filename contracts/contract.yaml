@@ -765,6 +765,24 @@ via contract:ceremony; agent never reads, writes or prints them."
 OCIRepository/tankarr-oci-chart. Values are staged by the operator via
 contract:ceremony; the agent never reads, writes or prints them."
 
+    # --- vaultwarden ------------------------------------------------------
+    - namespace: vaultwarden
+      path: k8s/vaultwarden/vaultwarden
+      responsibility: admin
+      target:
+        secretName: vaultwarden-admin
+        keys:
+          admin_token: ADMIN_TOKEN
+      properties:
+        - name: admin_token
+          generator: random:b64-32
+          rotationClass: generated
+          rotationOwner: converge
+      consumers:
+        - apps/vaultwarden/base/security/external-secret.yaml
+        - apps/vaultwarden/base/helm-release.yaml
+      notes: "Vaultwarden admin-panel token (native break-glass credential under the internal-only Authelia edge, ADR-134). Generated at converge, never pasted; the app reads ADMIN_TOKEN at container start, so a rotation needs a new pod, not just an ESO refresh. No machine material belongs in this payload."
+
     # --- victoriametrics --------------------------------------------------
     - namespace: victoriametrics
       path: k8s/victoriametrics/victoriametrics

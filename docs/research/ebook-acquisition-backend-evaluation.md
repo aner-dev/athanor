@@ -85,7 +85,7 @@ Veredicto: **ROI negativo en el estado actual**. Podría reevaluarse Stacks como
 | Research doc + INDEX (este documento) | cerrado por este slice | T8, inline |
 | Catálogo de pendientes en el tracker | en este slice | T9, inline |
 | F4-F7: PingController, README/release `0.9.1000`, issues #119/#376, tests/CI | cerrado 2026-11-22, con el tag `v0.9.1000` | T10, evidencia en `odd/literature-realm/testing-plan.md` |
-| Overlay k3d de claim/StorageClass y lane W1/W2/W4/W5/W6 | lane ejecutado: envelope verde (Cilium + CNP preflight + contract INCOMPLETE), **sin pod** por falta del artefacto `app-template`; W1/W2/W4/W5/W6 siguen `not-run` | T11, evidencia en L24 |
+| Overlay k3d de claim/StorageClass y lane W1/W2/W4/W5/W6 | envelope verde y W1/W2/W4/W5/W6 **fillados** en disposable tras render local + import de imágenes; W3/W7/W8/W9 siguen en live | T11, evidencia en L26 |
 | W3/W7/W8/W9 en live | pendiente | attestation humana post-merge |
 | T2: dos citas rotas en `/home/aner/pkm/000 - objetivos/puente pansofia biblioteca.md` | bloqueada | necesita grant con alcance a ese archivo |
 | Edición de `design-cilium-policy` para la decisión FQDN/CIDR/proxy (ADR-122) | pendiente | T8 del tracker, skill propio |

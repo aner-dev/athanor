@@ -23,8 +23,8 @@ Canonical `forgejo/main` wires `apps/media/romm/base` at `apps/media/production/
 ## Tasks
 
 - T1 [ ] S1,S5 — backup/restore proof for `romm-data` and `romm-db-data`; no deletion before green restore. Route: delegated. Commit: TBD.
-- T2 [ ] S2,S4 — ADR: ADR-129 → Deprecated, new ADR with partial supersede of ADR-133 §7, games-domain boundary recorded; ADR-114/117 untouched. Route: delegated. Commit: TBD.
-- T3 [ ] S1,S6 — L1/L2 privacy cleanup of games/ROMM docs, ODD tasks, skill and titles; public stubs only. Route: delegated. Commit: TBD.
+- T2 [x] S2,S4 — ADR: ADR-129 → superseded by ADR-139, new ADR with partial supersede of ADR-133 §7, games-domain boundary recorded; ADR-114/117 untouched. Route: delegated. Commit: TBD.
+- T3 [x] S1,S6 — L1/L2 privacy cleanup of games/ROMM docs, ODD tasks, skill and titles; public stubs only. Route: delegated. Commit: TBD.
 - T4 [ ] S1,S2,S3 — retire workloads: Flux entries, HelmRelease, CNPs, route, ReferenceGrant, ESOs, RecurringJobs, `apps/media/games/`, scripts/tests and brokered contract removal. Route: delegated. Commit: TBD.
 - T5 [ ] S1-S6 — local gates + reordered k3d contract validation; report zero FAIL and signal honestly. Route: inline. Commit: TBD.
 - T6 [ ] S1-S6 — PR, fresh review, merge, tracker close and `limpia`. Route: inline. Commit: TBD.
@@ -35,3 +35,4 @@ Canonical `forgejo/main` wires `apps/media/romm/base` at `apps/media/production/
 - L2 (user, verbatim, 2026-11-22): "Pero ya que es polémico, sería quizá mejor idea ni siquiera mencionar nada de ROM en Kubernetes o incluso sacar todo lo de videojuegos, ya que los videojuegos no necesitan un ARR Pipeline. Ya con Beams Layer tengo todo el bytes necesario descargados con todo browser. Y quizá podríamente eliminar todo ROMM del clúster. ¿Qué opinas? Ya que el tener ROM M, aunque sea justificado vía documentación que dice que tengo mis juegos comprados y los emulo, ya parece algo sensible en Estados Unidos, como acabas de decir, ¿cierto? Creo que quizás es mejor simplemente evitarlo. Si me confundo o entiendo mal, dame tu feedback."
 - L3 (decision, 2026-11-22): fresh `ask_user_choice` selection — "Abrir ROMM retirement ya": ODD lane with backup/restore first gate, ADR and L1/L2 cleanup included. Larger placement migration stays separate.
 - L4 (evidence, 2026-11-22): canonical footprint listed in `## Problem`; P6 live SIGNAL means restore proof is a hard gate, not a formality. k3d validation must use the reordered sequence proven in the media-RBAC slice; the `k3d:loop` full connectivity gate is known to treat informational DNS/egress failures as fatal.
+- L5 (state, 2026-11-22): T2/T3 handoff `odd/media-romm-retirement/handoff/docs-privacy.md` — ADR-139 + atomic INDEX, ADR-129 superseded, ADR-133 §7 partial; 23 originals copied to private vault; public stubs and sanitized indexes; check-adr PASS 7/7 over 137 files, plan checks PASS, `diff --check` exit 0. No apps/contracts/scripts/tests touched.

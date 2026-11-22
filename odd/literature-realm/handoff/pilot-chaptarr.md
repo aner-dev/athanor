@@ -17,6 +17,7 @@ This envelope was not written by the original execution session. It is reconstru
 | T12 | done | `docs/research/proxy-engine-map.md` SSOT + INDEX row + stale tinyproxy correction; scoped doc-links and odd-plan PASS; L28-L29 |
 | T13 | done | L14 skill gap already closed upstream by commit `56354fa6f`; `design-cilium-policy` cites ADR-122 and orders proxy → CIDR → `toFQDNs`; no duplicate edit; L30-L31 |
 | T2 | done | Scoped pkm grant; two dangling pointers repaired to `arr-stack-standards.md` + `arr-stack-topology.md`; pre-existing vault diff preserved; L32 |
+| T14 | done | `docs/guides/chaptarr-live-attestation-runbook.md` with W3/W7/W8/W9 commands, ownership, PASS/STOP and evidence template; no live execution; L33-L34 |
 
 ## What this envelope does not prove
 

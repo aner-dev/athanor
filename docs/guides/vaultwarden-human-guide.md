@@ -40,6 +40,7 @@ This is the daily-use guide for the internal web vault at `https://vaultwarden.a
 | Native API probe → `401` | Expected app-native auth response (measured in-pod); not a browser failure | Do not install native clients or open an API lane |
 | `vaultwarden.athanor.local` does not resolve to `192.168.100.241` | The internal name is not resolving from your network (Blocky is the LAN resolver; off-LAN needs tailnet routes and DNS) | Check resolver/LAN or tailnet status before entering any credential |
 | Pod not Running/Ready | The workload is unhealthy; post-merge state was Running/Ready | Pause vault edits; check pod and HelmRelease status |
+| Login shows "unexpected error" and logs show `POST /identity/connect/token => 415` | Browser/gateway sent an unsupported Content-Type; the server accepts `application/x-www-form-urlencoded` only | Retry in a private window without KeePassXC-Browser; in DevTools Network check the `Content-Type` of `/identity/connect/token` before changing any server config |
 | Backup SIGNAL red (P6) | Known signal; drill pending, no restore proof | Keep KeePassXC as the source; follow the testing plan, do not assume restore |
 
 ## What is not configured yet

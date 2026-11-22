@@ -21,12 +21,11 @@ unset KEY
 ```
 
 Add `--reset` when prefs are stale from earlier attempts (resets prefs, not
-identity). The public control plane at `https://vpn.athanor.fyi` works
-off-LAN since PR #727 (cloudflared → headscale:8080 direct). That URL is
-for the ROAD only: on the home LAN, Blocky answers `vpn.athanor.fyi →
-192.168.100.240` and the Envoy there does not speak TS2021 — the app spins
-forever. On LAN use the plaintext bypass `http://192.168.100.244` instead
-(`headscale-plaintext` Service, Live-verified 200 on `/health` 2026-11-22).
+identity). Since ADR-137/138 (2026-11-22), the public control plane is
+`https://vpn.athanor.fyi` on BOTH LAN and road: a local HAProxy terminates
+TLS with the wildcard and forwards opaque TS2021 to headscale:8080. The Envoy
+bypass (`.244`) is retired; do not use it in new enrollments. If you still see
+a stale `.244` in old notes, ignore it.
 
 ## Android re-enroll (phone, no ADB — the in-app flow)
 
@@ -61,11 +60,10 @@ Do NOT pass `--tags` (tags come from the key, not the client) and do NOT use
 
 **Phone steps (Tailscale Android app):**
 
-1. WiFi **OFF**, mobile data ON, or any network that is NOT the home LAN
-   (a friend's WiFi works). On the home LAN, `vpn.athanor.fyi` resolves via
-   Blocky to the Envoy VIP `192.168.100.240`, which does not speak TS2021:
-   the app spins forever. On LAN use `http://192.168.100.244` (plaintext
-   bypass) or wait to enroll from outside.
+1. Any network — home LAN or off-LAN. Since ADR-137/138 the same URL
+   works everywhere: Blocky resolves `vpn.athanor.fyi` to the in-cluster
+   HAProxy TLS front, and off-LAN the Cloudflare edge/tunnel reaches the
+   same HAProxy. No network-dependent server switching.
 2. In the app: ⋮ → **Accounts** → **Log in** → **Other server** (or the
    "Use custom server" field) → `https://vpn.athanor.fyi`.
 3. Authenticate. If the app asks for a key, paste the minted pre-auth key;
@@ -118,7 +116,7 @@ verbatim outputs in the feature log.
 
 | Symptom | Meaning |
 |---|---|
-| Spinner forever + no `machine/register` in server logs | Wrong path for current network: on home LAN `vpn.athanor.fyi` hits the Envoy (no TS2021). Use `.244` on LAN or leave the LAN. |
+| Spinner forever + no `machine/register` in server logs | Stale Blocky split-horizon still sending LAN clients to the Envoy VIP; check the `vpn.athanor.fyi` mapping is the HAProxy Service (ADR-137). |
 | 403 + zero server log lines | Envoy-edge rejection (ALPN-less TLS); use the `.244` bypass |
 | `requested tags … invalid` | Client sent `--advertise-tags`, or the key lacks the tags |
 | `requires mentioning all non-default flags` | Stale prefs → add `--reset` |

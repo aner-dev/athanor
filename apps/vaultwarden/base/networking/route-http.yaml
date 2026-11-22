@@ -51,11 +51,29 @@ spec:
         - path:
             type: PathPrefix
             value: /
-      # TEMPORARY DIAGNOSTIC — DO NOT KEEP. The ExternalAuth filter is removed
-      # only to test whether ext-authz rewrites Content-Type and causes the
-      # observed POST /identity/connect/token => 415. Restore the full filter
-      # block from main as soon as the measurement is captured. This is a
-      # route-scoped break-glass, not an exposure decision (ADR-134 unchanged).
+      filters:
+        # Cilium Gateway manages the Envoy ext-authz cluster from the Route's
+        # filter list. No `failOpen` field exists in the CRD: an unreachable
+        # Authelia answers 403 by design (ADR-119 §6).
+        - type: ExternalAuth
+          externalAuth:
+            protocol: HTTP
+            backendRef:
+              name: authelia-authelia
+              namespace: authelia
+              port: 9091
+            http:
+              path: /api/authz/ext-authz/
+              allowedHeaders:
+                # `accept` must be visible: without Accept: text/html Authelia
+                # answers 401 instead of the 302 login redirect (post-#425
+                # proof). Cookie is the session; the X-Forwarded-* set is the
+                # redirect/identity context Authelia expects.
+                - "accept"
+                - "Cookie"
+                - "X-Forwarded-Proto"
+                - "X-Forwarded-Host"
+                - "X-Forwarded-For"
       backendRefs:
         # app-template service.main with fullnameOverride: `vaultwarden`,
         # container port 80 (Vaultwarden's default ROCKET_PORT). This name/port

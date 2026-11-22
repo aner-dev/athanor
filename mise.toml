@@ -274,6 +274,10 @@ run = "scripts/host-mint.sh revoke"
 description = "Seed a host-plane OpenBao record (create is plumbing, overwrite needs --rotate + ack)"
 run = "scripts/host-seed.sh"
 
+[tasks."komga:bootstrap"]
+description = "Claim Komga and declare comics/manga libraries through API (host-plane credential, no UI)"
+run = "scripts/komga-bootstrap.sh"
+
 [tasks."ntfy:topics"]
 description = "List canonical ntfy topics + in-repo usages (read-only; ntfy has no topic-inventory API)"
 run = "scripts/ntfy-topics.sh"

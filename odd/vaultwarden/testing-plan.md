@@ -83,7 +83,13 @@ any live call.
 | W9 native API | `401` | in-pod GET `/api/accounts/revision-date` on an existing pod; replaced the planned Service port-forward | browser edge behaviour; no port-forward was created |
 | W12 Hubble | **FAIL** — four verdicts with `remote ID host`, `action allow`; `reserved:ingress 8080/TCP` lane at 0 packets | 25 s bounded monitor on `pod/cilium-d62r8` + `cilium-dbg bpf policy get 403` | reason the gateway hop carries `host` rather than `ingress`; no policy was widened |
 
-W6 is closed as PASS. W8 is PASS code-only. W9 is PASS through the in-pod
+A branch fix now names `host` alongside `ingress` on the same 8080/TCP rule
+(`apps/vaultwarden/base/networking/cnp.yaml`, PR branch
+`feat/vaultwarden-verify-harness`); its disposable-cluster GATE was green, but
+the live cluster still reconciles the pre-fix policy. W12 stays FAIL until the
+merge and a fresh live verdict/policy-map re-read.
+
+W6 is closed as PASS. W8 is PASS with the redirect target captured. W9 is PASS through the in-pod
 equivalent, which replaced the planned port-forward. W12 stays
 NOT-RUN/UNAVAILABLE pending Hubble and is not counted as a PASS. W7 and
 W10-W16 keep their previous not-run status; no SKIP is reported as PASS.

@@ -79,7 +79,7 @@ any live call.
 | HelmRelease `vaultwarden` | `Ready=True`, released; chart `app-template@5.3.0` | Helm status conditions | chart values at runtime |
 | HTTPRoute `vaultwarden` | hostname `vaultwarden.athanor.local`, `Accepted=True`, `ResolvedRefs=True` | route spec + parent status conditions | identity decision or packet path |
 | W6 DNS | A `192.168.100.241` | `dig +short` against Blocky | TLS trust on the phone |
-| W8 anonymous edge | `302` with `Location: https://auth.atanor.local/?rd=https%3A%2F%2Fvaultwarden.athanor.local%2F&rm=GET` | `curl -skD - -o /dev/null` | mobile path only; redirect target is now proven |
+| W8 anonymous edge | `302` with `Location: https://auth.athanor.local/?rd=https%3A%2F%2Fvaultwarden.athanor.local%2F&rm=GET` | `curl -skD - -o /dev/null` | mobile path only; redirect target is now proven |
 | W9 native API | `401` | in-pod GET `/api/accounts/revision-date` on an existing pod; replaced the planned Service port-forward | browser edge behaviour; no port-forward was created |
 | W12 Hubble | **FAIL** — four verdicts with `remote ID host`, `action allow`; `reserved:ingress 8080/TCP` lane at 0 packets | 25 s bounded monitor on `pod/cilium-d62r8` + `cilium-dbg bpf policy get 403` | reason the gateway hop carries `host` rather than `ingress`; no policy was widened |
 

@@ -6,7 +6,7 @@ This is the daily-use guide for the internal web vault at `https://vaultwarden.a
 
 1. From the LAN (or the tailnet when off-LAN), open `https://vaultwarden.athanor.local` in the browser. Expected: an anonymous request is redirected to Authelia (`302`), never served unauthenticated.
 2. Complete the Authelia login for the internal identity plane. Expected: you return to the web vault with a valid session; the edge filter is browser-only.
-3. Sign in with your **existing** Vaultwarden account and master password. Expected: the vault unlocks. This guide assumes the account already exists: the repo proves the admin-token path, not a user-account ceremony, and SMTP invitations are not configured. If you have no account, stop and ask the operator/admin.
+3. If your email was invited by the operator but the login page shows no **Create account** button (`SIGNUPS_ALLOWED=false`), open `https://vaultwarden.athanor.local/#/register` directly. Enter the invited email and a master passphrase stored in your human KeePassXC vault, then submit. Expected: the vault unlocks. Vaultwarden checks `Invitation::take(&email)` before signup restrictions, so an invited account can register without SMTP. After that, log in normally at the root URL.
 4. Set up TOTP as the second factor if it is required or if you are enrolling it, and keep the issued recovery codes in KeePassXC, outside the vault they protect. Expected: the second factor is accepted and recovery remains available without the web vault.
 5. Use KeePassXC-Browser for browser fills and the web vault only for the vault records you choose to manage there. Expected: one fill, no double-fill, and no second copy of the same credential.
 

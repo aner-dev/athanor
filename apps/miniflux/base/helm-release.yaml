@@ -50,9 +50,12 @@ spec:
               - name: METRICS_ALLOWED_NETWORKS
                 # Reconfirm the pod CIDR for the target cluster before adopt.
                 value: "10.42.0.0/16"
-              # All feed GETs go through the in-namespace HTTP CONNECT proxy;
-              # Miniflux itself has no world egress lane in its CNP.
+              # All feed GETs, http and https, go through the in-namespace
+              # HTTP CONNECT proxy. Go selects the proxy by URL scheme, so
+              # both variables are required; the app CNP has no world lane.
               - name: HTTP_PROXY
+                value: "http://miniflux-gost:8888"
+              - name: HTTPS_PROXY
                 value: "http://miniflux-gost:8888"
             # Logs stay on stdout (single Go binary); no trace sidecar here.
             probes:

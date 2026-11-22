@@ -1,9 +1,9 @@
 # Miniflux workload
 
 Internal RSS/news aggregator on `miniflux/v2:2.3.5`. All manifests are rendered
-by `base/`; `production/` is a passthrough. **Nothing here adopts the app into
-the live tree:** adding the `apps/kustomization.yaml` entry is the parent-owned
-adopt/deploy decision and is deliberately not part of this slice.
+by `base/`; `production/` is a passthrough. This branch also adopts the app into
+the live tree through `apps/kustomization.yaml`; no live mutation happens
+before the PR is reviewed and merged.
 
 ## Decision provenance
 
@@ -23,7 +23,8 @@ adopt/deploy decision and is deliberately not part of this slice.
 ## Current shape
 
 - Namespace `miniflux`: network zone `apps`, `gateway: internal`, PSS
-  restricted enforce/warn. No namespace scrape key (dead) and no S3 capability
+  restricted enforce/warn. The namespace opts into the baseline metrics-scrape
+  ingress gate with `athanor.io/metrics-scrape: "true"` and has no S3 capability
   label (Barman deferred).
 - App release: shared app-template OCI pin, exact image tag, no community
   chart, no chart-rendered Cilium objects. `DATABASE_URL` references the CNPG
@@ -32,12 +33,15 @@ adopt/deploy decision and is deliberately not part of this slice.
   3Gi WAL), checksums on. No `initdb.secret` is declared; CNPG generates
   `miniflux-db-app` and the workload reads its `uri` key.
 - Network: Gateway ingress on `:8080`; app egress only to the database on
-  `:5432` and to `miniflux-gost:8888`. The proxy policy admits only Miniflux
-  pods inbound and world TCP 80/443 outbound. No DNS lane is duplicated and
-  no external-name peer rules are authored.
+  `:5432` and to `miniflux-gost:8888`. Both `HTTP_PROXY` and `HTTPS_PROXY`
+  target that CONNECT listener, so Go sends http and https feed GETs through
+  the proxy. The proxy policy admits only Miniflux pods inbound and world TCP
+  80/443 outbound. No DNS lane is duplicated and no external-name peer rules
+  are authored.
 - Observability: `METRICS_COLLECTOR=1`, Service label
   `athanor.io/scrape-target: service`, `VMServiceScrape` on port `http` path
-  `/metrics` every 30s. Logs are stdout; no trace pipeline is wired.
+  `/metrics` every 30s. CNPG instances carry `athanor.io/scrape-target: pod`
+  per ADR-051. Logs are stdout; no trace pipeline is wired.
   **No dashboard in this slice — reason:** there is no live traffic baseline
   yet, so a panel set would be speculation; add one after the first feed polls
   are measured.
@@ -71,7 +75,9 @@ adopt/deploy decision and is deliberately not part of this slice.
 - Confirm Miniflux serves `/metrics` on the same `:8080` listener used by the
   Service; if the release exposes a separate metrics listener, the scrape
   endpoint needs a second port in a follow-up.
-- Confirm the SSRF private-network deny still holds once `HTTP_PROXY` is set,
-  and that HTTPS feed URLs use the same egress path during live validation.
+- Static config now sets both `HTTP_PROXY` and `HTTPS_PROXY` to the gost
+  listener and `tests/scripts/test-miniflux-fetch-and-scrape.sh` pins the
+  proxy-only CNP shape. Live proof of CONNECT for HTTPS feeds and of the SSRF
+  private-network deny is still deferred to a cluster with external egress.
 - Confirm CNPG generated `miniflux-db-app` with a `uri` key after adoption;
   no secret value is stored in this directory.

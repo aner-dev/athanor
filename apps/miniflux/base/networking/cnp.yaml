@@ -34,7 +34,7 @@ spec:
         - ports:
             - port: "5432"
               protocol: TCP
-    # 2. Feed GETs: HTTP_PROXY points at the miniflux-gost Service. The proxy
+    # 2. Feed GETs: HTTP_PROXY and HTTPS_PROXY point at the miniflux-gost Service. The proxy
     #    pod carries app.kubernetes.io/name=miniflux-gost from its release
     #    values; port is the container listener, not a Service-port alias.
     #    No external-name peer lanes: the proxy owns the only world path.

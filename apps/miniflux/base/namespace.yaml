@@ -7,8 +7,9 @@ metadata:
     athanor.io/network-zone: "apps"
     athanor.io/gateway: internal
     # No s3-client label: Barman backup is deferred (see README.md).
-    # No metrics-scrape label: that namespace key is dead; scraping is
-    # discovered through the pod/Service scrape-target label instead.
+    # ccnp-metrics-target-ingress still gates scrape ingress on this label;
+    # pod/Service scrape-target labels select the target, they do not open it.
+    athanor.io/metrics-scrape: "true"
     # Pod Security Standards admission.
     pod-security.kubernetes.io/enforce: "restricted"
     pod-security.kubernetes.io/enforce-version: "latest"

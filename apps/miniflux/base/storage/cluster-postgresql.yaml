@@ -28,6 +28,8 @@ spec:
     labels:
       # Tier 0 identity for the app CNP's short-namespace egress lane.
       app.kubernetes.io/name: miniflux-db
+      # ADR-051: vmagent discovers CNPG instances on :9187 via this label.
+      athanor.io/scrape-target: "pod"
       # Baseline rule ccnp-cloudnative-pg-operator-infrastructure selects
       # every CNPG instance through this key; omitting it breaks reconcile.
       athanor.io/db-engine: "postgresql"

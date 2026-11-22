@@ -1,6 +1,6 @@
 # ADR-136: Public TLS termination at headscale for a single tailnet URL
 
-- **Status:** Proposed
+- **Status:** Superseded by ADR-137
 - **Date:** 2026-11-22
 - **Deciders:** Aner
 - **Technical Domain:** Networking / Gateway / VPN / TLS

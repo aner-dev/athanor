@@ -2,7 +2,7 @@
 
 This feature turns the merged RSS decision record into a working internal workload: app-template HelmRelease, CNPG PostgreSQL, ESO secret, Cilium policy, internal HTTPRoute, observability and the proxy sidecar hypothesis. No external exposure and no live-cluster mutation before merge.
 
-Status: Active. Date: 2026-11-21 (last Status change).
+Status: Active. Date: 2026-11-22 (review fix round; last Status change 2026-11-21).
 Branch `feat/miniflux` from `forgejo/main` `8bf9c04cdc88ca30b15c9fda6a32ab085f3ed476`. Delivery: `single-pr`. Test runner: `scripts/validate-kustomize.sh`, `scripts/validate-kubeconform.sh`, `scripts/check-adr.sh`, k3d disposable-full per `k3d-local-dev`.
 Lane: disposable-full (HelmRelease + CNP + Flux structure; requires Cilium and Flux bootstrap in the throwaway cluster).
 
@@ -20,6 +20,7 @@ The rationale and reader verdict are already merged (`docs/research/rss-reader-s
 - **S6** Merged decision, verbatim: "Default para el futuro `feat/miniflux`: Tor daemon + `gost` HTTP CONNECT delante, `HTTP_PROXY=http://<sidecar>:8888`, reusing the proven apps/media/gost mold with SOCKS5 upstream chain to Tor." Check: proxy chain manifests exist, Miniflux has no direct world egress, fail-closed CNP shape, and the live-proof checklist is recorded with any unproven item marked as such.
 - **S7** Repo constraints: signed commits, `Signed-off-by`, base integrity, L2+L3 green, no secret values in docs/logs, ADR-113 exception already recorded in the merged research. Check: all commits `%G?=G`, `check-base-integrity.sh --base forgejo/main --all` PASS, no forbidden keys, PR body from template.
 - **S8** User scope stop: merge is NOT authorized by this request. Check: PR is opened; merge waits for fresh-session review plus `mergeá`/`apruebo`; lane marker cleared only under `limpia`.
+- **S9** User request, verbatim: "No, no public los hallazgos. De hecho usa todo este contexto curado de review para ejecutar en este mismo RSS MiniFlux Deployment todos los gaps funcionales que fueron encontrados. Y al final dame un summary de esos gaps que encontraste en la primera corrida y los que resolviste. Repuchea y después mergemos ese PR refixiado, ¿te parece?" Check: functional gaps from the first review round are fixed on this same branch, a before/after summary is delivered, the branch is pushed to `forgejo/feat/miniflux`, and no merge happens without the approval token.
 
 ## Tasks
 
@@ -30,6 +31,11 @@ The rationale and reader verdict are already merged (`docs/research/rss-reader-s
 - T5 [x] S1,S3-S6 — Update merged SSOT/research status with implementation evidence. Route: inline. Commit identity: `0cd9f2bda8f8ba960619a18955525f760e763d91`. Handoff: `odd/miniflux/handoff/t5-docs.md`.
 - T6 [x] S1,S7,S8 — Push `forgejo` and open PR with template body; do not merge. Route: inline. Commit identity: `4e4e801c6bcf8f26ceb69434e263eaca80c6fb0d` and PR #792.
 - T7 [x] S1,S7 — Fix CI L7 identity contract red on PR #792. Route: inline. Commit identity: pending (this slice). Handoff: `odd/miniflux/handoff/t7-ci-gate.md`.
+- T8 [x] S9 — Extend this tracker with the review-fix round. Route: inline. Commit identity: `52d752cf0c4e7bb1a301ddb0e9fa74261cedabf6`.
+- T9 [x] S6,S9 — Fix HTTPS feed egress (HTTPS_PROXY plus focused test) and keep the proxy-only CNP shape. Route: inline. Commit identity: `52d752cf0c4e7bb1a301ddb0e9fa74261cedabf6`.
+- T10 [x] S5,S9 — Restore namespace metrics-scrape opt-in, add CNPG scrape-target label, correct README contradictions. Route: inline. Commit identity: `52d752cf0c4e7bb1a301ddb0e9fa74261cedabf6`.
+- T11 [x] S7,S9 — Run local gates, testing:contract re-check and deliver the before/after gap summary. Route: inline. Commit identity: `52d752cf0c4e7bb1a301ddb0e9fa74261cedabf6`. Live k3d and P3/P6 remain declared gaps, not passed gates.
+- T12 [ ] S8,S9 — Push the refixed branch to `forgejo/feat/miniflux`; do not merge without the approval token. Route: inline. Commit identity: pending (this slice).
 
 ## Log
 
@@ -46,3 +52,7 @@ The rationale and reader verdict are already merged (`docs/research/rss-reader-s
 - L11 (evidence, 2026-11-22): T4 done via explicit rootful socket env (job-3): `k3d:up` + `cilium status --wait` + `cilium-dbg preflight validate-cnp` all PASS (`All CCNPs and CNPs valid!`, including both Miniflux CNPs). The loop exited 1 only because the old harness gated on the INFORMATIONAL connectivity suite (27 `curl` exit-28 DNS/egress failures, not the 2 documented signatures); `down` deleted the cluster cleanly. Harness fixed in PR #795; SOPS stage N/A (ESO, not SOPS). Handoff `odd/miniflux/handoff/t4-live-result.md`.
 - L12 (evidence, 2026-11-22): CI run 1351 job 2 (`L2+L3 render once (GATE)`) failed after 50s with identity-plane NEW `gate miniflux.athanor.local`. Added the missing contract row and route inventory entry; local checker rerun exit 0 (`PASS 88 | FAIL 6 | baselined 6 | NEW 0 | STALE 0`). Fix attempt 1/2.
 - L13 (state, 2026-11-22): T7 done — handoff `odd/miniflux/handoff/t7-ci-gate.md` records the L7 contract fix and the local green checker.
+- L14 (user, verbatim, 2026-11-22): "No, no public los hallazgos. De hecho usa todo este contexto curado de review para ejecutar en este mismo RSS MiniFlux Deployment todos los gaps funcionales que fueron encontrados. Y al final dame un summary de esos gaps que encontraste en la primera corrida y los que resolviste. Repuchea y después mergemos ese PR refixiado, ¿te parece?"
+- L15 (decision, 2026-11-22): Fix round stays on `feat/miniflux`, the same live tracker, and the same PR #792. No review findings are published to Forgejo. Push is authorized; merge still needs the explicit `mergeá`/`apruebo` token after fresh-session review, so S8 is not reopened. Digest, Barman/S3 payload, Tor chain and app-level OIDC remain the already-recorded deferred gates, not new functional gaps from this round.
+- L16 (evidence, 2026-11-22): New `tests/scripts/test-miniflux-fetch-and-scrape.sh` first ran RED (1 PASS, 3 FAIL: missing HTTPS_PROXY, missing namespace label, missing CNPG label) and after the fix GREEN (6/6). Local gates on the scoped diff: `validate-changed.sh forgejo/main` PASS (175 overlays, 1235 resources, 0 invalid), `check-namespaces.sh` PASS (39 namespaces), `check-scrape-labels.sh` PASS (16 pre-existing UNKNOWN, 0 failures), `test-ccnp-dns-l7-absent.sh` PASS, `check-odd-plan.sh` PASS, `git diff --check` clean. Fix commit `52d752cf` is GPG-signed (%G?=G).
+- L17 (evidence, 2026-11-22): `mise run testing:contract` rerun still returns INCOMPLETE (exit 2): P1/P2 PASS, P3 data-sources and P6 backup SKIP because they need a live cluster, P4/P5/P7 SKIP without a declared k3d lane. That verdict is unchanged by this fix round and is not reported as a pass; P3/P6 are post-merge-only probes, so a pre-merge lane cannot close them. No k3d cluster was recreated for a static-only config change.

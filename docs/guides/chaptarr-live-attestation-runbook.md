@@ -2,6 +2,10 @@
 
 **Veredicto: runbook solamente.** Este documento no ejecuta nada en el cluster live. Las filas W1/W2/W4/W5/W6 ya están llenadas en el lane disposable; la aceptación de Phase A todavía exige W3/W7/W8/W9 en live, ejecutadas por el operador humano, con evidencia fechada (`odd/literature-realm/testing-plan.md:253,275-290`).
 
+## Skill
+
+Usar `.agents/skills/chaptarr/SKILL.md` con `.agents/skills/chaptarr/references/chaptarr-api.md`: la skill provee el patrón de curl in-pod que deriva la key sin imprimirla y la tabla de endpoints exactos. Este runbook sigue siendo el contrato de evidencia; ningún comando acá autoriza ejecución live sin el gate humano registrado.
+
 ## Precondiciones
 
 1. El PR del piloto fue mergeado y Flux reconcilió `forgejo/main`; `HelmRelease/media-chaptarr` está `Ready=True`.
@@ -14,10 +18,10 @@
 
 | Acción | Quién | Por qué |
 |---|---|---|
-| `kubectl delete pod` (W3) | humano | Mutación live; el agente solo lee antes/después |
-| Import masivo desde la UI (W7) | humano | Requiere el corpus real y decisión de carga |
+| `kubectl delete pod` (W3) | humano autoriza / agente ejecuta | Mutación live con gate registrado; el agente captura antes/después |
+| Import masivo desde la UI o API (W7) | humano elige / agente ejecuta | Requiere el corpus real; el agente no elige la muestra |
 | Comparación UI vs disco (W8) | humano | "Pertenece a otro título" no es decidible por máquina |
-| Refresh de autor (W9) | humano | Dispara la pata de metadata por gost |
+| Refresh de autor desde la UI o API (W9) | humano elige / agente ejecuta | Dispara la pata de metadata por gost; el agente no elige el `authorId` |
 | Comandos de lectura y captura | agente u operador | `exec`, `logs`, `grep`, `sha256sum` son read-only |
 | Veredicto y cierre del tracker | humano | Aceptar o abrir fix-round es decisión de dueño |
 
@@ -40,11 +44,11 @@ Lxx (attestation live, YYYY-MM-DD):
 
 ## W3 — persistencia de `/config` bajo pod delete
 
-Dueño: humano ejecuta la mutación; el agente captura antes y después.
+Dueño: humano autoriza la mutación; el agente la ejecuta con el gate registrado y captura antes y después.
 
 ```zsh
 kubectl -n media exec deploy/chaptarr -c chaptarr -- sha256sum /config/config.xml > /tmp/chaptarr-cfg-before.txt
-# HUMANO:
+# AGENTE, tras gate registrado:
 kubectl -n media delete pod -l app.kubernetes.io/name=chaptarr
 kubectl -n media wait --for=condition=Ready pod -l app.kubernetes.io/name=chaptarr --timeout=300s
 # LECTURA:
@@ -60,7 +64,8 @@ No prueba: resistencia a falla de nodo o Longhorn (eso es P5/backup lane).
 F6 entrega el literal `SQLite Error 5: 'database is locked'` y el síntoma `authors/diff` 400. El diagnóstico de "leaked transaction" es del reportero, no confirmado upstream.
 
 1. Humano dispara un import de autor grande desde la UI.
-2. Al terminar:
+2. Alternativa API (mismo gate humano): con el PR mergeado, un solo writer y la autorización registrada en `odd/tasks/literature-realm.md` `## Log`, el humano elige el autor/carpeta y dispara `POST /api/v1/author/import` o un `POST /api/v1/command` conocido (`RescanFolders`) con el patrón de curl in-pod de `.agents/skills/chaptarr/references/chaptarr-api.md`. No existe endpoint para importar todo el corpus; el agente no elige la muestra, pero tras la autorización registrada ejecuta el POST y consulta `GET /api/v1/command` y `GET /api/v1/pendingauthorimport` (`OverallStatus`, `AttemptCount`, `MaxAttempts`, `LastError`), registrando el resultado.
+3. Al terminar:
 
 ```zsh
 kubectl -n media logs deploy/chaptarr --since=2h > /tmp/chaptarr-import.txt
@@ -89,7 +94,9 @@ kubectl -n media exec deploy/chaptarr -c chaptarr -- ls -R /data/media/books > /
 ## W9 — metadata por gost
 
 1. Humano refreshea un autor desde la UI.
-2. Agente u operador captura:
+2. Alternativa API (mismo gate humano): el humano elige `authorId` y, con un solo writer y la autorización registrada, dispara `POST /api/v1/command` con `{"name":"RefreshAuthor","authorId":N,"rescanFolders":false,"refreshMetadata":true}` usando el patrón de curl in-pod de `.agents/skills/chaptarr/references/chaptarr-api.md` (N = id elegido). El agente ejecuta el POST tras la autorización registrada, lee después `GET /api/v1/command` y `GET /api/v1/author/{id}` y registra el resultado.
+3. `GET /api/v1/system/proxy/debug` confirma la configuración del proxy: **no prueba** que el packet haya atravesado gost.
+4. Agente u operador captura:
 
 ```zsh
 kubectl -n media logs deploy/chaptarr --since=30m > /tmp/chaptarr-meta.txt

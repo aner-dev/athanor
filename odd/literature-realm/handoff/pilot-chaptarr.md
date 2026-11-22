@@ -20,6 +20,7 @@ This envelope was not written by the original execution session. It is reconstru
 | T14 | done | `docs/guides/chaptarr-live-attestation-runbook.md` with W3/W7/W8/W9 commands, ownership, PASS/STOP and evidence template; no live execution; L33-L34 |
 | T15 | done | ADR-130 Accepted, INDEX row + chain note atomic, `check-adr.sh` 7/7; L35-L36 |
 | T16 | done | Reader deferral logged; `docs/research/annas-archive-vpn-decision.md` + INDEX row; docs-only, no payment/provider/deployment; L35-L36 |
+| T17 | done | `.agents/skills/chaptarr` + API reference, AGENTS registration and API-backed runbook; human chooses/authorizes, agent executes and records; key never printed; L37-L38 |
 
 ## What this envelope does not prove
 

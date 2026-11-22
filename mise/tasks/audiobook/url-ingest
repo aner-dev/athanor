@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
-#MISE description="Ingest YouTube URLs into Audiobookshelf with opus40, metadata and read-back"
+#MISE description="Ingest YouTube URLs into Audiobookshelf with source-copy audio by default, metadata and read-back"
 #USAGE arg "<url>..." help="One or more YouTube URLs."
 #USAGE flag "--library <name>" help="ABS library exact name (default: audiobooks)."
 #USAGE flag "--collection <name>" help="Collection inside the library (default: AMA Audiolibros)."
 #USAGE flag "--url <url>" help="ABS base URL override (default: ABS_URL or https://audiobookshelf.athanor.local)."
 #USAGE flag "--apply" help="Perform download, encode, upload, metadata and scan. Default is dry-run."
 #USAGE flag "--json" help="Emit only machine-readable JSON."
+#USAGE flag "--audio-mode <source|encode>" help="source copies YouTube bytes unchanged (default); encode uses opus40."
 #
 # WHAT THIS IS
 # The URL-ingress sibling of `mise run audiobook:ingest`. It reuses the repo's

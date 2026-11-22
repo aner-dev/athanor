@@ -274,6 +274,10 @@ run = "scripts/host-mint.sh revoke"
 description = "Seed a host-plane OpenBao record (create is plumbing, overwrite needs --rotate + ack)"
 run = "scripts/host-seed.sh"
 
+[tasks."komga:bootstrap"]
+description = "Claim Komga and declare comics/manga libraries through API (host-plane credential, no UI)"
+run = "scripts/komga-bootstrap.sh"
+
 [tasks."ntfy:topics"]
 description = "List canonical ntfy topics + in-repo usages (read-only; ntfy has no topic-inventory API)"
 run = "scripts/ntfy-topics.sh"
@@ -366,10 +370,10 @@ file = "mise/tasks/testing/workload"
 description = "Apply Audiobookshelf's native OpenID server settings from repo data (idempotent; --dry-run offline, --check read-only)"
 file = "mise/tasks/audiobookshelf/oidc-settings"
 
-# Cluster intent: LIVE — guarded replacement of ABS audio with one-pass Opus 40k.
+# Cluster intent: LIVE — guarded replacement of ABS audio with source-copy default or explicit opus40.
 # --dry-run is read-only; --apply needs explicit human authorization.
 [tasks."audiobookshelf:audio-optimize"]
-description = "Replace an ABS audiobook with verified Opus 40k audio (guarded backup, API delete/upload/scan, idempotent metadata reapply)"
+description = "Replace ABS audiobook audio (source-copy default or explicit opus40) with guarded backup, API delete/upload/scan and idempotent metadata reapply"
 file = "mise/tasks/audiobookshelf/audio-optimize"
 
 # Cluster intent: LIVE — clones the suspended beets CronJob into a one-off Job

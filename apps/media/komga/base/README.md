@@ -21,12 +21,14 @@ the homelab library. **Reader only**: this slice serves `media/comics` and
 | Exposure | `komga.athanor.local` → `internal-gateway/websecure` only | family-internal service, no external gateway parent, no ExternalAuth (Komga has its own users and API keys; the reference client authenticates directly) |
 | Egress | none | no komf/comictagger/Mylar in this slice; DNS inherited from the cluster-wide CCNP |
 
-## Libraries: UI-declared, not manifest-declared
+## Libraries: API-declared, not manifest-declared
 
 Komga has no "declare libraries in config" surface (`komga.libraries-scan-startup`
-only seeds a DB default on migration). After the first start the operator adds
-two libraries in the UI (`komga.athanor.local`), each with its own scan
-settings:
+only seeds a DB default on migration), but version 1.30.1 exposes
+`POST /api/v1/libraries` (ADMIN). `mise run komga:bootstrap libraries` declares
+the two libraries below once each, with `scanCbx: true`, `scanInterval: DAILY`
+and `scanOnStartup: true`; a second run reports `library exists` and does not
+mutate state. No UI clicking is needed.
 
 | Library | Root folder (in-pod) | Claim path |
 |---|---|---|
@@ -46,13 +48,22 @@ writer owns it). With a missing dir the kubelet creates it `root:root` for the
 subPath bind and uid 568 sees an empty, unreadable library. Seeding is a
 human/ops step (T0): real comics/manga only, no placeholder files.
 
-## Secrets
+## Bootstrap credential and secrets
 
-**None, by design.** The admin account is minted in the first-run claim in the
-UI and its hash lives in `database.sqlite`; there is no upstream API token for
-v1. So this app has no `ExternalSecret`, no `security/` directory, and
-`validate-secrets-contract.sh` expects zero references from it. Mobile clients
-(Komelia) authenticate with a Komga user + API key minted in that UI.
+The first-run admin is claimed through `POST /api/v1/claim` (headers
+`X-Komga-Email` and `X-Komga-Password`, no body) by
+`mise run komga:bootstrap all`. The credential lives in the host-plane OpenBao
+record `secret/data/host/agent/komga` (properties `email`, `password`),
+inventoried in `docs/conventions/host-credential-standard.md` §6. It is a host
+record, not a cluster payload: no `ExternalSecret`, no `security/` directory,
+no entry in `contracts/contract.yaml` (ADR-111 D6), so
+`validate-secrets-contract.sh` still expects zero references from this app.
+
+The script reads the record with the cached 6h session child, passes headers to
+curl over `--config -` on stdin and never prints, logs or stores the value.
+The hash still lives in `database.sqlite`; a future API key for a mobile client
+can be minted through the API with the same credential handling, not by clicking
+in the UI.
 
 ## Backups
 

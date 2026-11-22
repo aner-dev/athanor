@@ -1,0 +1,17 @@
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMServiceScrape
+metadata:
+  name: miniflux-scrape
+  namespace: miniflux
+  labels:
+    athanor.io/scrape-target: service
+spec:
+  selector:
+    # The Service carries this label from the HelmRelease values and exposes
+    # port `http` (8080); the namespace-level scrape key is not used.
+    matchLabels:
+      app.kubernetes.io/name: miniflux
+  endpoints:
+    - port: http
+      path: /metrics
+      interval: 30s

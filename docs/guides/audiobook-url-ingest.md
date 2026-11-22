@@ -42,8 +42,8 @@ mise run audiobook:url-ingest '<url-1>' '<url-2>' --apply
 2. Build a title spec under `config/spoken-library/titles/<slug>-<video_id>/` with P0 identity, collection, P1 metadata and cover.
 3. `scripts/abs-metadata-discover.py --retrieved-at <today>` validates source identity, DENY tokens, title/author and cover bytes, then fills derived fields and provenance.
 4. `yt-dlp -f bestaudio/best` downloads the source audio to `/tmp/audiobook-url-ingest/downloads/<video_id>.<ext>`.
-5. `scripts/abs-audio-optimize.py --preset opus40 --source <same source>` performs backed-up one-pass encode, decode check and manifest.
-6. `scripts/abs-batch-upload.py` uploads `<video_id>.opus` to the existing `audiobooks` library; ABS creates the destination directory.
+5. Default `--audio-mode source` copies the validated source bytes unchanged (no ffmpeg, no generation loss) and records `source-copy` provenance. Use `--audio-mode encode` for the legacy backed-up `opus40` one-pass encode.
+6. `scripts/abs-batch-upload.py` uploads `<video_id><native-suffix>` in source mode or `<video_id>.opus` in encode mode to the existing `audiobooks` library; the spec path is rewritten to match, and ABS creates the destination directory.
 7. `scripts/abs-metadata-enrich.py --apply` sets title, authors, narrators, genres, description, cover and collection membership.
 8. Final read-back asserts exact title, item id, `media.audioFiles[0]` duration/size/codec, `AMA Audiolibros` collection membership and cover path. Duration drift tolerance is one second or 0.5 %.
 

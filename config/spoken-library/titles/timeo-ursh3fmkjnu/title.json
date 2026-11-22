@@ -7,9 +7,9 @@
   },
   "library": "audiobooks",
   "paths": [
-    "/audiobooks/AMA Audiolibros/timeo-ursh3fmkjnu.opus"
+    "/audiobooks/AMA Audiolibros/ursH3fMkJNU.m4a"
   ],
-  "abs_item_id": "0394abb0-ee26-4cd9-94be-9dcf75516223",
+  "abs_item_id": "013fb642-ee51-4a74-8378-ba0719b7026f",
   "metadata": {
     "title": "Timeo",
     "authors": [
@@ -102,6 +102,20 @@
       "sha256": "2c3f51e3802772561139aaafd59f0471c13729c9c6dd39c708d94ccc2af435a8",
       "role": "source-dump",
       "cover_sha256": "2e621e97f1345a0623442857742c2d1b18856a5b1d827a986fc167b9d76a16aa"
+    },
+    {
+      "url": "https://www.youtube.com/watch?v=ursH3fMkJNU",
+      "retrieved_at": "2026-11-22",
+      "role": "audio-optimization",
+      "preset": "source-copy",
+      "one_pass": false,
+      "source_dump_sha256": "2c3f51e3802772561139aaafd59f0471c13729c9c6dd39c708d94ccc2af435a8",
+      "output_sha256": "ae74bb79dfadbbabaecc032f198eaf54be5a0d5ff46141f50c7a40526de15081",
+      "before_bytes": 79772226,
+      "after_bytes": 254568279,
+      "script": "scripts/abs-audio-apply.py",
+      "script_sha256": "fc6097a57e170fe90d9dc53701d9fe5d4201042b99c5be39ef8e23e313374340",
+      "source_audio_sha256": "ae74bb79dfadbbabaecc032f198eaf54be5a0d5ff46141f50c7a40526de15081"
     }
   ]
 }

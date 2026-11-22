@@ -249,3 +249,13 @@ Estados: `DEPLOYED` (manifest y, cuando se indica, prueba), `PARKED`, `DANGLING`
 6. `cilium-dbg preflight validate-cnp` + prueba de egress en k3d, respetando ADR-122 (`toFQDNs` no es un peer).
 7. Aceptación del sitio de feeds y check de 429 desde la salida elegida.
 8. Nombres y rotación de secretos; sin FQDN destino ni credenciales filtradas en logs.
+
+## 15. Estado de implementación (`feat/miniflux`, 2026-11-21)
+
+**Implementado en manifiestos:** namespace `miniflux`, HelmRelease app-template para `miniflux/v2:2.3.5` y para `gost:2.12.0`, CNPG `miniflux-db` en `longhorn-postgres`, dos CNP (app y proxy), HTTPRoute `miniflux.athanor.local` con Authelia ext-authz, `VMServiceScrape`, ReferenceGrant y adopción en `apps/kustomization.yaml`. Commits: `d9114ba2` (workload) y `5aaae8f0` (allowlist de scrape).
+
+**No reclamo:** anonimato Tor (no hay pin de imagen ni prueba de fuga), digest de Miniflux (Docker Hub 401 / GHCR 404), Barman/S3 (sin payload `k8s/miniflux` en `contracts/contract.yaml`), OIDC nativo de la app (la protección es ext-authz en el borde), ni validez live de `/metrics` y SSRF con `HTTP_PROXY`.
+
+**Gates locales observados:** kustomize 2/2, kubeconform 16/16, values-subset 30/0, namespace y label-taxonomy PASS, scrape-labels PASS después de registrar el binding chart-owned como UNKNOWN con expiry 2027-03-31, diff check limpio. `mise run testing:contract` dio **INCOMPLETE** (P1/P2 PASS, P3-P7 SKIP sin cluster), nunca PASS.
+
+**Resultado k3d (2026-11-22):** con el socket rootful de `podman-rootful-k3d` el loop creó el cluster, `cilium status --wait` pasó y `cilium-dbg preflight validate-cnp` dio `All CCNPs and CNPs valid!`, incluidos `miniflux/miniflux-cnp` y `miniflux/miniflux-gost-cnp`. El `exit 1` del loop provino sólo de `cilium connectivity test`: 27 fallos `curl` exit 28 (DNS/egress de k3d), no los 2 signatures viejos y no un veredicto de política. El harness los trata ahora como SIGNAL (PR #795) y `down` borró el cluster limpio. SOPS no aplica: este workload usa ESO, no SOPS.

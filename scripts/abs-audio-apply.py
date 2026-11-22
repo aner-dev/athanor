@@ -26,6 +26,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+import zipfile
 from datetime import datetime, timezone
 from pathlib import Path, PurePosixPath
 
@@ -150,17 +151,42 @@ def download_backup(client: Client, item: dict, backup_dir: Path) -> dict:
     if backup.exists() or manifest_path.exists():
         raise ApplyError(f"backup already exists, refusing to overwrite: {backup}")
 
-    digest = hashlib.sha256()
-    size = 0
+    raw = backup_dir / f"{safe_id}.download"
+    if raw.exists():
+        raise ApplyError(f"download temp already exists, refusing to overwrite: {raw}")
     with client.download_stream(f"/api/items/{item['id']}/download") as response, \
-         backup.open("xb") as handle:
+         raw.open("xb") as handle:
         while True:
             chunk = response.read(CHUNK)
             if not chunk:
                 break
             handle.write(chunk)
-            digest.update(chunk)
-            size += len(chunk)
+
+    digest = hashlib.sha256()
+    size = 0
+    if zipfile.is_zipfile(raw):
+        with zipfile.ZipFile(raw) as archive:
+            members = [name for name in archive.namelist() if not name.endswith("/")]
+            if len(members) != 1:
+                raise ApplyError(f"ABS download zip has {len(members)} members, expected 1")
+            with archive.open(members[0]) as source, backup.open("xb") as handle:
+                while True:
+                    chunk = source.read(CHUNK)
+                    if not chunk:
+                        break
+                    handle.write(chunk)
+                    digest.update(chunk)
+                    size += len(chunk)
+        raw.unlink()
+    else:
+        raw.rename(backup)
+        with backup.open("rb") as handle:
+            while True:
+                chunk = handle.read(CHUNK)
+                if not chunk:
+                    break
+                digest.update(chunk)
+                size += len(chunk)
 
     manifest = {
         "item_id": item["id"],
@@ -218,15 +244,29 @@ def local_duration(audio: Path, run=None) -> float:
     return duration
 
 
-def verify_item(client: Client, item_id: str, audio: Path, duration: float) -> dict:
+def local_codec(audio: Path, run=None) -> str:
+    run = run or subprocess.run
+    completed = run(["ffprobe", "-v", "error", "-select_streams", "a:0",
+                     "-show_entries", "stream=codec_name",
+                     "-of", "default=nw=1:nk=1", str(audio)],
+                    capture_output=True, text=True)
+    codec = (completed.stdout or "").strip().lower()
+    if completed.returncode != 0 or not codec:
+        raise ApplyError(f"ffprobe returned no codec for {audio}")
+    return codec
+
+
+def verify_item(client: Client, item_id: str, audio: Path, duration: float,
+                expected_codec: str | None = None) -> dict:
     detail = client.json("GET", f"/api/items/{item_id}")
     files = (detail.get("media") or {}).get("audioFiles") or []
     if not files:
         raise ApplyError(f"new item has no audio file: {item_id}")
     media = files[0]
     codec = str(media.get("codec") or "").lower()
-    if codec != "opus":
-        raise ApplyError(f"codec mismatch for {item_id}: {codec} != opus")
+    expected = expected_codec or local_codec(audio)
+    if codec != expected:
+        raise ApplyError(f"codec mismatch for {item_id}: {codec} != {expected}")
     size = int((media.get("metadata") or {}).get("size") or 0)
     local_size = audio.stat().st_size
     if size != local_size:
@@ -239,7 +279,7 @@ def verify_item(client: Client, item_id: str, audio: Path, duration: float) -> d
             "duration": remote_duration}
 
 
-def planned_path(spec: dict, title: str) -> str:
+def planned_path(spec: dict, title: str, audio: Path | None = None) -> str:
     old_rel = str((spec.get("paths") or ["/audiobooks/placeholder"])[0])
     source = next((entry for entry in spec.get("provenance") or []
                    if entry.get("role") == "source-dump"), None)
@@ -251,31 +291,34 @@ def planned_path(spec: dict, title: str) -> str:
     if parent in ("", "."):
         parent = f"/audiobooks/{title}"
     stem = video_id or PurePosixPath(old_rel).stem
-    return f"{parent.rstrip('/')}/{stem}.opus"
+    suffix = audio.suffix if audio is not None else ".opus"
+    return f"{parent.rstrip('/')}/{stem}{suffix}"
 
 
 def update_spec(spec_path: Path, spec: dict, new_id: str, audio: Path,
-                before_bytes: int) -> str:
+                before_bytes: int, preset: str = PRESET,
+                source_sha: str = "") -> str:
     title = spec["metadata"]["title"]
     source = next((entry for entry in spec.get("provenance") or []
                    if entry.get("role") == "source-dump"), None)
     if source is None:
         raise ApplyError(f"spec has no source-dump provenance: {title}")
-    new_rel = planned_path(spec, title)
+    new_rel = planned_path(spec, title, audio)
     spec["abs_item_id"] = new_id
     spec["paths"] = [new_rel]
     spec.setdefault("provenance", []).append({
         "url": source.get("url"),
         "retrieved_at": datetime.now(timezone.utc).date().isoformat(),
         "role": "audio-optimization",
-        "preset": PRESET,
-        "one_pass": True,
+        "preset": preset,
+        "one_pass": preset != "source-copy",
         "source_dump_sha256": source.get("sha256"),
         "output_sha256": _sha256(audio),
         "before_bytes": int(before_bytes),
         "after_bytes": audio.stat().st_size,
         "script": SCRIPT_REL,
         "script_sha256": _sha256(Path(__file__).resolve()),
+        **({"source_audio_sha256": source_sha} if source_sha else {}),
     })
     spec_path.write_text(json.dumps(spec, indent=2, ensure_ascii=False) + "\n",
                          encoding="utf-8")
@@ -317,17 +360,37 @@ def fix_collection(client: Client, old_id: str, new_id: str) -> tuple[str, int]:
     return col_id, len(current_ids)
 
 
+def verify_source_copy(audio: Path, backup_dir: Path) -> str:
+    """Prove the caller supplied untouched native source bytes, not stale opus."""
+    if audio.suffix.lower() == ".opus":
+        raise ApplyError("source-copy mode refuses .opus input; use the native YouTube source")
+    manifest = Path(backup_dir) / f"{audio.name}.manifest.json"
+    if not manifest.is_file():
+        raise ApplyError(f"source-copy manifest is missing: {manifest}")
+    try:
+        data = json.loads(manifest.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        raise ApplyError(f"source-copy manifest is invalid: {manifest}") from exc
+    expected = str(data.get("input_sha256") or "")
+    actual = _sha256(audio)
+    if not expected or expected != actual:
+        raise ApplyError(f"source-copy bytes changed: {audio.name} sha256 {actual} != manifest {expected}")
+    return actual
+
+
 def apply_item(spec_path: Path, audio: Path, *, library: str, backup_dir: Path,
                client: Client, token: str, url: str, timeout: int,
-               dry_run: bool) -> None:
+               dry_run: bool, source_copy: bool = False) -> None:
     spec = json.loads(spec_path.read_text(encoding="utf-8"))
     title = str(spec["metadata"]["title"])
     item = current_item(client, spec, title)
+    source_sha = verify_source_copy(audio, backup_dir) if source_copy else ""
+    mode = "source-copy" if source_copy else "encode"
     print(f"TITLE {title}: id={item['id']} current_bytes={item['size']} "
-          f"optimized_bytes={audio.stat().st_size}", flush=True)
+          f"audio_bytes={audio.stat().st_size} mode={mode}", flush=True)
 
     if dry_run:
-        print(f"dry-run plan for {title}: {planned_path(spec, title)} "
+        print(f"dry-run plan for {title}: {planned_path(spec, title, audio)} "
               "(no backup, no delete, no upload, no spec write)", flush=True)
         return
 
@@ -347,11 +410,14 @@ def apply_item(spec_path: Path, audio: Path, *, library: str, backup_dir: Path,
 
     new_id = poll_for_title(client, library_id, title, timeout)
     duration = local_duration(audio)
-    verified = verify_item(client, new_id, audio, duration)
+    expected_codec = local_codec(audio) if source_copy else "opus"
+    verified = verify_item(client, new_id, audio, duration, expected_codec)
     print(f"VERIFY {title}: id={new_id} codec={verified['codec']} "
           f"size={verified['size']} duration={verified['duration']:.3f}", flush=True)
 
-    new_rel = update_spec(spec_path, spec, new_id, audio, item["size"])
+    preset = "source-copy" if source_copy else PRESET
+    new_rel = update_spec(spec_path, spec, new_id, audio, item["size"], preset,
+                          source_sha=source_sha)
     print(f"SPEC {title}: path={new_rel} id={new_id}", flush=True)
     for attempt in range(2):
         last = run_enricher(spec_path, url, token)
@@ -377,6 +443,8 @@ def main(argv=None, env=None) -> int:
     mode.add_argument("--apply", action="store_true", help="mutate ABS and the spec")
     parser.add_argument("--url", default=None, help="ABS base URL (default: ABS_URL, else homelab)")
     parser.add_argument("--timeout", type=int, default=60, help="seconds to poll after scan")
+    parser.add_argument("--source-copy", action="store_true",
+                        help="replace with source audio bytes; no re-encode, codec read from file")
     args = parser.parse_args(argv)
 
     env = os.environ if env is None else env
@@ -403,7 +471,8 @@ def main(argv=None, env=None) -> int:
         for spec_path, audio in items:
             apply_item(spec_path, audio, library=args.library,
                        backup_dir=args.backup_dir, client=client, token=token,
-                       url=url, timeout=args.timeout, dry_run=dry_run)
+                       url=url, timeout=args.timeout, dry_run=dry_run,
+                       source_copy=args.source_copy)
         print(f"{'dry-run' if dry_run else 'applied'}: {len(items)} item(s)",
               flush=True)
         return 0

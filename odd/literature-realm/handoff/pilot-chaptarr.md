@@ -16,6 +16,7 @@ This envelope was not written by the original execution session. It is reconstru
 | T11 | partial | Lane-only overlay at `apps/media/chaptarr/k3d/`; after local chart render + image import + namespace fix the pod ran: W1/W2/W4/W5/W6 filled (568, RO root, 200, 401, two 568 dirs). CNP GATE green, contract INCOMPLETE; W3/W7/W8/W9 need live; L22-L26 |
 | T12 | done | `docs/research/proxy-engine-map.md` SSOT + INDEX row + stale tinyproxy correction; scoped doc-links and odd-plan PASS; L28-L29 |
 | T13 | done | L14 skill gap already closed upstream by commit `56354fa6f`; `design-cilium-policy` cites ADR-122 and orders proxy → CIDR → `toFQDNs`; no duplicate edit; L30-L31 |
+| T2 | done | Scoped pkm grant; two dangling pointers repaired to `arr-stack-standards.md` + `arr-stack-topology.md`; pre-existing vault diff preserved; L32 |
 
 ## What this envelope does not prove
 

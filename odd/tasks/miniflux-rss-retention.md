@@ -16,8 +16,8 @@ Lane: L2-L3 local (documentation only; no manifest or cluster mutation).
 
 ## Tasks
 
-- T1 [ ] S1-S5 — Open lane, write this tracker plus Engram mirror. Route: inline. Commit identity: pending (this slice).
-- T2 [ ] S1-S5 — Author `docs/research/miniflux-rss-retention.md` using answer-first structure and add one row to `docs/research/INDEX.md`. Route: delegated writer. Commit identity: pending (this slice).
+- T1 [x] S1-S5 — Open lane, write this tracker plus Engram mirror. Route: inline. Commit identity: `06cede196131d484ecff5957e41e0b8728514c7f`.
+- T2 [x] S1-S5 — Author `docs/research/miniflux-rss-retention.md` using answer-first structure and add one row to `docs/research/INDEX.md`. Route: delegated writer. Commit identity: `a140c0b73adb235595567d7cb21e16eff96b0ebb`.
 - T3 [ ] S1,S5 — Run doc gates, commit, push and open PR with template body. Route: inline. Commit identity: pending (this slice).
 
 ## Log
@@ -26,3 +26,4 @@ Lane: L2-L3 local (documentation only; no manifest or cluster mutation).
 - L2 (user, verbatim, 2026-11-22): "2: Luego de esto, es mejor que esta research para responder esta pregunta se incluye en el PR806 repuyamos y que ahí mergiemos o mergiemos 806 tiramos testing y creamos un PR de esta docs/ En paralelo?"
 - L3 (decision, 2026-11-22): User selected "Merge #806 y research aparte". PR #806 was merged as `825b79544`; this lane is the separate research PR. No repush of #806 occurred.
 - L4 (evidence, 2026-11-22): Explorer checked official Miniflux docs, CLI docs and v2.3.5 source. Defaults bound growth instead of accumulating years of entries; a periodic wipe is not justified and would be destructive with no Barman/off-site copy. Research must explain how to measure growth because no application-level metric series exist in vmsingle today.
+- L5 (state, 2026-11-22): T1 and T2 done — handoff `odd/miniflux-rss-retention/handoff/t2-research.md` records the answer-first research, both signed commits, the unchanged 8 pre-existing doc-link findings and the explicitly refused wipe authority.

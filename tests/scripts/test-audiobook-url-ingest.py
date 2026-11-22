@@ -55,6 +55,8 @@ class FakeRunner:
             (downloads / "NS8I5GjTVpA.opus").write_bytes(b"opus")
             return SimpleNamespace(returncode=0, stdout="optimized", stderr="")
         if "ffprobe" in argv:
+            if "-select_streams" in argv:
+                return SimpleNamespace(returncode=0, stdout="opus\n", stderr="")
             return SimpleNamespace(returncode=0, stdout=json.dumps(
                 {"format": {"size": 12345, "duration": 61491.0}}), stderr="")
         if "ffmpeg" in argv and "thumb.webp" in joined:
@@ -149,7 +151,7 @@ class UrlIngestTests(unittest.TestCase):
                 client.uploaded = True
             return result
         runner.run = run
-        rc = self.call(["--apply", "--json", URL], runner=runner, client=client)
+        rc = self.call(["--apply", "--audio-mode", "encode", "--json", URL], runner=runner, client=client)
         self.assertEqual(rc, 0, self.err.getvalue())
         joined = "\n".join(" ".join(c) for c in runner.calls)
         self.assertIn("abs-metadata-discover.py", joined)
@@ -165,7 +167,7 @@ class UrlIngestTests(unittest.TestCase):
         runner = FakeRunner(self.work)
         client = FakeAbs(existing=[{"id": "old",
                                     "media": {"metadata": {"title": "La República"}}}])
-        rc = self.call(["--apply", URL], runner=runner, client=client)
+        rc = self.call(["--apply", "--audio-mode", "encode", URL], runner=runner, client=client)
         self.assertEqual(rc, 1)
         self.assertEqual(len(runner.calls), 1)
         self.assertIn("--dump-single-json", runner.calls[0])
@@ -173,7 +175,7 @@ class UrlIngestTests(unittest.TestCase):
 
     def test_duplicate_within_batch_fails_before_second_download(self):
         runner = FakeRunner(self.work)
-        rc = self.call(["--apply", URL, URL], runner=runner, client=FakeAbs())
+        rc = self.call(["--apply", "--audio-mode", "encode", URL, URL], runner=runner, client=FakeAbs())
         self.assertEqual(rc, 1)
         downloads = [c for c in runner.calls if "-f" in c and "bestaudio/best" in c]
         self.assertEqual(len(downloads), 1)
@@ -191,7 +193,7 @@ class UrlIngestTests(unittest.TestCase):
                 client.uploaded = True
             return result
         runner.run = run
-        rc = self.call(["--apply", URL], runner=runner, client=client)
+        rc = self.call(["--apply", "--audio-mode", "encode", URL], runner=runner, client=client)
         self.assertEqual(rc, 0, self.err.getvalue())
         joined = " ".join(" ".join(c) for c in runner.calls)
         self.assertIn("bestaudio/best", joined)
@@ -210,11 +212,29 @@ class UrlIngestTests(unittest.TestCase):
                 client.uploaded = True
             return result
         runner.run = run
-        rc = self.call(["--apply", URL], runner=runner, client=client)
+        rc = self.call(["--apply", "--audio-mode", "encode", URL], runner=runner, client=client)
         self.assertEqual(rc, 0, self.err.getvalue())
         joined = " ".join(" ".join(c) for c in runner.calls)
         self.assertNotIn("bestaudio/best", joined)
         self.assertIn("ffprobe", joined)
+
+    def test_default_audio_mode_copies_source_without_optimizer(self):
+        runner = FakeRunner(self.work)
+        client = FakeAbs()
+        original_run = runner.run
+        def run(argv, capture=True):
+            result = original_run(argv, capture=capture)
+            if "abs-batch-upload.py" in " ".join(map(str, argv)):
+                client.uploaded = True
+            return result
+        runner.run = run
+        rc = self.call(["--apply", URL], runner=runner, client=client)
+        self.assertEqual(rc, 0, self.err.getvalue())
+        joined = " ".join(" ".join(c) for c in runner.calls)
+        self.assertNotIn("abs-audio-optimize.py", joined)
+        specs = [json.loads(p.read_text(encoding="utf-8"))
+                 for p in self.titles.glob("*/title.json")]
+        self.assertTrue(any(s["paths"][0].endswith(".webm") for s in specs))
 
     def test_webp_thumbnail_is_converted_to_jpeg(self):
         runner = FakeRunner(self.work)
@@ -227,7 +247,7 @@ class UrlIngestTests(unittest.TestCase):
             return result
         runner.run = run
         webp = b"RIFF" + b"\x00\x00\x00\x00" + b"WEBPVP8 fake"
-        rc = self.call(["--apply", URL], runner=runner, client=client, fetch=lambda _u: webp)
+        rc = self.call(["--apply", "--audio-mode", "encode", URL], runner=runner, client=client, fetch=lambda _u: webp)
         self.assertEqual(rc, 0, self.err.getvalue())
         covers = list(self.titles.glob("*/cover.jpg"))
         self.assertEqual(len(covers), 1)
@@ -235,7 +255,7 @@ class UrlIngestTests(unittest.TestCase):
 
     def test_apply_with_dry_run_does_not_mutate(self):
         runner = FakeRunner(self.work)
-        rc = self.call(["--apply", "--dry-run", URL], runner=runner, client=FakeAbs())
+        rc = self.call(["--apply", "--audio-mode", "encode", "--dry-run", URL], runner=runner, client=FakeAbs())
         self.assertEqual(rc, 0, self.err.getvalue())
         joined = " ".join(" ".join(c) for c in runner.calls)
         self.assertNotIn("abs-batch-upload.py", joined)

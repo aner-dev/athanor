@@ -13,9 +13,10 @@ import json
 import subprocess
 import sys
 import tempfile
+import zipfile
 import unittest
 import urllib.error
-from contextlib import redirect_stderr, redirect_stdout
+from contextlib import contextmanager, nullcontext, redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest import mock
 from urllib.parse import urlsplit
@@ -349,6 +350,70 @@ class ApplyTests(unittest.TestCase):
         self.assertEqual(self.spec_path.read_text(encoding="utf-8"), before)
         self.assertEqual(list(self.backup.iterdir()), [])
         self.assertFalse(any(m != "GET" for m, *_ in calls))
+
+
+class SourceCopyGuardTests(unittest.TestCase):
+    def setUp(self):
+        self.module = load()
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = Path(self.tmp.name)
+        self.backup = self.root / "backups"
+        self.backup.mkdir()
+        self.audio = self.root / "NS8I5GjTVpA.webm"
+        self.audio.write_bytes(b"native-source-bytes")
+        self.sha = hashlib.sha256(self.audio.read_bytes()).hexdigest()
+        (self.backup / f"{self.audio.name}.manifest.json").write_text(
+            json.dumps({"input_sha256": self.sha}), encoding="utf-8")
+
+    def test_refuses_opus_input(self):
+        stale = self.root / "NS8I5GjTVpA.opus"
+        stale.write_bytes(b"old-lossy")
+        with self.assertRaises(self.module.ApplyError):
+            self.module.verify_source_copy(stale, self.backup)
+
+    def test_refuses_changed_source_bytes(self):
+        self.audio.write_bytes(b"different-bytes")
+        with self.assertRaises(self.module.ApplyError):
+            self.module.verify_source_copy(self.audio, self.backup)
+
+    def test_accepts_manifest_proven_source(self):
+        self.assertEqual(self.module.verify_source_copy(self.audio, self.backup), self.sha)
+
+    def test_download_backup_unwraps_abs_zip(self):
+        payload = b"current-opus-bytes"
+        zipped = io.BytesIO()
+        with zipfile.ZipFile(zipped, "w") as archive:
+            archive.writestr("old.opus", payload)
+
+        class ZipClient:
+            def download_stream(self, _path):
+                return nullcontext(io.BytesIO(zipped.getvalue()))
+
+        item = {"id": "item-zip", "title": "Zip Title", "size": len(payload)}
+        manifest = self.module.download_backup(ZipClient(), item,
+                                               self.root / "zip-backups")
+        self.assertTrue(manifest["guard_matches"])
+        self.assertEqual((self.root / "zip-backups" / "item-zip.audio").read_bytes(),
+                         payload)
+
+    def test_update_spec_records_source_sha_and_native_suffix(self):
+        spec_path = self.root / "title.json"
+        spec = {
+            "metadata": {"title": "La República"},
+            "paths": ["/audiobooks/AMA Audiolibros/old.opus"],
+            "provenance": [{"role": "source-dump",
+                            "url": "https://www.youtube.com/watch?v=NS8I5GjTVpA"}],
+        }
+        spec_path.write_text(json.dumps(spec), encoding="utf-8")
+        new_rel = self.module.update_spec(spec_path, spec, "new-id", self.audio, 123,
+                                          "source-copy", self.sha)
+        self.assertTrue(new_rel.endswith(".webm"))
+        written = json.loads(spec_path.read_text(encoding="utf-8"))
+        entry = written["provenance"][-1]
+        self.assertEqual(entry["preset"], "source-copy")
+        self.assertFalse(entry["one_pass"])
+        self.assertEqual(entry["source_audio_sha256"], self.sha)
 
 
 if __name__ == "__main__":

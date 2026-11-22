@@ -156,6 +156,16 @@ has_text() {
   grep -Fq -- "$1" <<<"$out" || grep -Fq -- "$1" "$fixture/stderr.log"
 }
 
+assert_exact_refusal() {
+  local expected_line="$1" actual
+  actual="$(<"$fixture/stderr.log")"
+  grep -Fxq -- "$expected_line" "$fixture/stderr.log" \
+    || fail "exact refusal line missing; expected [$expected_line]; stderr: $actual"
+  if grep -Fq -- 'numeric argument required' "$fixture/stderr.log"; then
+    fail "'numeric argument required' in stderr: $actual"
+  fi
+}
+
 assert_fixed_bao_reads() {
   [ -s "$fixture/bao-paths.log" ] || fail "no BAO read was recorded"
   if grep -vFxq "$fixed_path" "$fixture/bao-paths.log"; then fail "BAO read a path other than $fixed_path"; fi
@@ -175,7 +185,7 @@ assert_refusal() {
   curl_before="$(wc -l <"$fixture/curl-argv.log")"
   run "${base_env[@]}" "$assignment" "$script" all
   assert_exit 2 "$label"
-  has_text "$expected" || fail "$label: wrong refusal text: $out"
+  assert_exact_refusal "komga-bootstrap: ${expected}; source is fixed to ${fixed_path}"
   [ "$(wc -l <"$fixture/bao-paths.log")" -eq "$bao_before" ] || fail "$label: BAO was read"
   [ "$(wc -l <"$fixture/curl-argv.log")" -eq "$curl_before" ] || fail "$label: API was called"
   assert_no_password
@@ -223,7 +233,7 @@ rc=$?
 unset KOMGA_PASSWORD
 set -e
 assert_exit 2 'KOMGA_PASSWORD override'
-has_text 'KOMGA_PASSWORD override is not allowed' || fail "password override refusal text: $out"
+assert_exact_refusal "komga-bootstrap: KOMGA_PASSWORD override is not allowed; source is fixed to ${fixed_path}"
 [ "$(wc -l <"$fixture/bao-paths.log")" -eq "$bao_before" ] || fail "password override: BAO was read"
 [ "$(wc -l <"$fixture/curl-argv.log")" -eq "$curl_before" ] || fail "password override: API was called"
 assert_no_password

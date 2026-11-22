@@ -24,8 +24,10 @@
 set -euo pipefail
 
 die() {
-  printf 'komga-bootstrap: %s\n' "$1" >&2
-  exit "${2:-1}"
+  local code="${1:-1}"
+  local message="${2:-unspecified error}"
+  printf 'komga-bootstrap: %s\n' "$message" >&2
+  exit "$code"
 }
 
 API_BASE="${KOMGA_API_URL:-https://komga.athanor.local}"

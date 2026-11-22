@@ -20,6 +20,16 @@ Lane: L2-L3 local. Live image pull is proven after this PR merges, not in this l
 - T3 [x] S1,S4 — Run L2+L3 gates, static test and base integrity. Route: inline. Commit identity: `2e59c899ac3eae263bedb3511e2001505aa96c0d`.
 - T4 [ ] S1 — Push `forgejo` and open PR with template body; do not merge. Route: inline. Commit identity: pending (this slice).
 
+## Post-merge (pending — PR #800)
+
+- PR: https://forgejo.athanor.local/forgejo_admin/athanor/pulls/800. Merge token given 2026-11-22; this slot is written before the merge.
+- [ ] Prove the merge by effect: `git fetch forgejo && git branch -r --contains 4e6f0b87bc276f3f91c1f2ada17cb0efb8ca3e03` names `forgejo/main`; PR state prints `merged`; `git rev-parse forgejo/main` is the merge commit.
+- [ ] Flux at the merge revision: `flux get kustomizations -A` and `kubectl -n flux-system get gitrepository flux-system -o jsonpath='{.status.artifact.revision}'`; apps layer Ready at the new sha.
+- [ ] Image fixed live: `kubectl -n miniflux get deploy miniflux -o jsonpath='{.spec.template.spec.containers[0].image}'` shows `miniflux/miniflux:2.3.5@sha256:8fd6c3c434ecc3d4083306f83e03c0bb74c632e0f8378da5ead7e1773b0b89c9`; HR `miniflux` Ready and pod Ready, with no `ImagePullBackOff` event.
+- [ ] Metrics target healthy: port-forward `svc/vmagent-vmagent` and curl `/api/v1/targets`; the `miniflux` target on `:8080/metrics` reports `health=up`.
+- [ ] Testing: `CONFORMANCE_CLUSTER=live mise run testing:contract`; record the exact verdict. P1/P7 baseline debt is expected to remain FAIL; P3/P4/P5/P6 remain SKIP because behavioural halves are unwired.
+- Close: tick each box with observed output, then flip the header to `(done YYYY-MM-DD)` in a later docs commit. Worktree retirement needs the separate `limpia` token.
+
 ## Log
 
 - L1 (user, verbatim, 2026-11-22): "mergeá, tira post-merge y testing". The post-merge run found the broken image reference; the user then selected "Abrir follow-up PR".

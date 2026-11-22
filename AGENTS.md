@@ -51,6 +51,7 @@ Human interactive shell is **zsh**: any command handed to the user must be zsh-s
 - **Functionality audits:** capability / feature-gap / service-ROI analysis before authoring a workload runs through `.agents/skills/functionality-audit/SKILL.md` (read-only, conditional triggers, no invented needs).
 - **Internal exposure:** private workload routes and identity-plane filters follow `.agents/skills/internal-app-exposure/SKILL.md` (loaded from `.agents/`, not `.opencode/`).
 - **Namespace labels:** workload namespace labels and peer intent follow `.agents/skills/namespace-contract/SKILL.md` (loaded from `.agents/`, not `.opencode/`).
+- **Post-merge Vaultwarden verification:** read-only verdicts for the merged workload follow `.agents/skills/vaultwarden-live-verification/SKILL.md` (probe orchestration only; datapath diagnosis stays in `cilium-datapath-debug`).
 
 
 ## Operating Boundaries

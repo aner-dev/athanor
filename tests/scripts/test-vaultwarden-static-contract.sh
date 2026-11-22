@@ -32,6 +32,8 @@ check 'mobile pending tests' 'PENDING' docs/guides/vaultwarden-mobile-integratio
 check 'production adopted' '^[[:space:]]*-[[:space:]]+\./vaultwarden/production/' apps/kustomization.yaml
 check 'DOMAIN overlay patch' 'name: DOMAIN' apps/vaultwarden/production/kustomization.yaml
 check 'DOMAIN matches internal host' 'https://vaultwarden\.athanor\.local' apps/vaultwarden/production/kustomization.yaml
+check 'IP_HEADER overlay patch' 'name: IP_HEADER' apps/vaultwarden/production/kustomization.yaml
+check 'trusted proxy pinned to /32' 'value: "10\.42\.61\.59/32"' apps/vaultwarden/production/kustomization.yaml
 
 if grep -RqE 'ADMIN_TOKEN[[:space:]]*:[[:space:]]*[^[:space:]]' apps/vaultwarden/base; then
   echo 'FAIL no literal admin token value'

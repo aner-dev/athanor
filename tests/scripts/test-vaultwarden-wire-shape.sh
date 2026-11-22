@@ -50,5 +50,24 @@ for p in k.get('patches') or []:
 expected_domain='https://'+t['hostnames'][0]
 ck('domain-absent-in-base','DOMAIN' not in env)
 ck('domain-overlay-parity',len(domain_ops)==1 and domain_ops[0]['value'].get('value')==expected_domain)
+
+ip_ops=[]
+for p in k.get('patches') or []:
+    patch=p.get('patch')
+    if isinstance(patch,str):
+        patch=yaml.safe_load(patch)
+    if isinstance(patch,list):
+        ip_ops.extend(
+            x['value'] for x in patch
+            if isinstance(x,dict)
+            and str(x.get('path','')).endswith('/env/-')
+            and isinstance(x.get('value'),dict)
+            and x['value'].get('name') in ('IP_HEADER','IP_HEADER_TRUSTED_PROXIES')
+        )
+ip_values={x.get('name'):x.get('value') for x in ip_ops}
+ck('ip-header-base-default','IP_HEADER' not in env and 'IP_HEADER_TRUSTED_PROXIES' not in env)
+ck('ip-header-forwarded',ip_values.get('IP_HEADER')=='X-Forwarded-For')
+trusted=ip_values.get('IP_HEADER_TRUSTED_PROXIES','')
+ck('ip-trusted-proxy-pinned',trusted.endswith('/32') and trusted not in ('all','local'))
 sys.exit(0 if all(ok) else 1)
 PY

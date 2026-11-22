@@ -1,0 +1,47 @@
+# ADR-136 implementation (T2): workload-owned public wildcard for headscale.
+
+# Same DNS names and ClusterIssuer as the kube-system Gateway certificate
+# (infrastructure/controllers/core/security/cert-manager/base/security/certificates/certificate-public.yaml),
+# issued into headscale-system so headscale terminates TLS itself and the
+# tailnet control plane stops depending on the Gateway Envoy L7 (which does
+# not speak TS2021). The Gateway keeps its own certificate — this is an
+# additive workload-owned copy, not a move. No secret value is copied between
+# namespaces: cert-manager issues both from the same ClusterIssuer.
+
+# Why production/ and not base/: `dnsNames` is an env-identity list value,
+# so the whole document belongs in the overlay per
+# docs/conventions/kustomize-overlays.md §3 (ntfy/forgejo precedent).
+# No secret material here — only the issuance request.
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: headscale-server-wildcard
+  namespace: headscale-system
+  labels:
+    app.kubernetes.io/name: headscale
+    athanor.io/role: tailnet-control-plane
+    athanor.io/environment: production
+    athanor.io/network-zone: infra
+spec:
+  secretName: headscale-server-tls
+  commonName: "athanor.fyi"
+  dnsNames:
+    - "athanor.fyi"
+    - "*.athanor.fyi"
+  duration: 2160h # 90 days, matches the kube-system public wildcard
+  renewBefore: 360h
+  issuerRef:
+    group: cert-manager.io
+    kind: ClusterIssuer
+    name: letsencrypt-cf # public ACME via Cloudflare DNS-01 (T11)
+  secretTemplate:
+    annotations:
+      reloader.stakater.com/auto: "true"
+    labels:
+      athanor.io/cert-scope: public
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+    rotationPolicy: Always
+  usages:
+    - server auth

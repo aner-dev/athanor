@@ -96,11 +96,12 @@ customDNS:
     # headplane.athanor.local -> .241: explicit-over-wildcard (headscale
     # precedent) for the tailnet console's internal route; T4 headplane.
     headplane.athanor.local: 192.168.100.241
-    # vpn.athanor.fyi -> .240: LAN split-horizon for the public tailnet name
-    # (240 = external-gateway; verified live 2026-10-28:
-    # cilium-gateway-external-gateway 192.168.100.240 serves :443). Off-LAN
-    # resolves via CF to the tunnel. No CF round-trip at home.
-    vpn.athanor.fyi: 192.168.100.240
+    # vpn.athanor.fyi -> HAProxy TLS front (ADR-137/138): the tailnet
+    # control plane now terminates TLS in-cluster and one URL works on LAN
+    # and road. Old mapping to .240 (external Gateway Envoy) broke TS2021
+    # (spinner, zero machine/register — measured 2026-11-22). Point at the
+    # headscale-haproxy Service VIP; do NOT send LAN clients to Envoy.
+    vpn.athanor.fyi: 192.168.100.245
     # athanor.fyi + www.athanor.fyi -> .240: LAN split-horizon for the apex
     # hub (P0 personal-site) — same pattern as vpn.athanor.fyi above.
     # Off-LAN resolves via CF to the tunnel. No CF round-trip at home.

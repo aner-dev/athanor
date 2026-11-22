@@ -31,7 +31,7 @@ Worker scratch tests (18 checks, RED path proven before implementation) were rep
 - Vendored SHA-256: `cbf60a42c70dae137f179afdb09766c02d2c7a28886cbb8c6f840b2b74aad3a4`, matches PROVENANCE.
 - Isolated proof with `SUPERSONIC_CONFIG_DIR=<mktemp>/cfg`: dry-run exit 1 with `13 changed / 0 unchanged` and no files; apply exit 0 with readback verified; second run exit 0 with `0 changed / 13 unchanged`; exactly one `config.toml` in the temp dir. Temp dir removed.
 - `scripts/check-odd-plan.sh odd/tasks/supersonic-config.md` → PASS 1 / FAIL 0 after the Log line enumerated T1, T2, T3 and T4 individually.
-- `scripts/check-base-integrity.sh --base forgejo/main --all` → PASS ancestry/tree drift, but branch was 2 commits behind the moved base (`forgejo/main` advanced from `825b79544` to `33ac15426`); no file overlap. Rebasing onto the current base is required before PR.
+- `scripts/check-base-integrity.sh --base forgejo/main --all` → PASS ancestry/tree drift. The base moved from `825b79544` to `33ac15426`; the private branch (no upstream, update-strategy rule 4) was rebased with `--gpg-sign` onto `33ac15426`. Final commits: `3c018c58` (plan), `887aefdf` (implementation). Re-run after rebase: odd-plan PASS 1/0, base integrity PASS, 2 ahead / 0 behind, applier dry-run 1 / apply 0 / second run 0.
 
 ## Not proven here
 

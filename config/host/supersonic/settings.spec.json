@@ -8,7 +8,7 @@
       "_why": "Temporary LAN endpoint: Navidrome is served over plain HTTP on port 80 while the tailnet name is not yet in service. The HTTPS hostname is kept as AltHostname (a fallback name on the SAME server entry), not as a second active server. Switch the named profile deliberately when the tailnet phase is live; never declare both endpoints as active servers.",
       "_not_declared": [
         "ReplayGain.Mode: vendor/config.go types it as a plain string and uses ReplayGainNone, but the permitted enum is not proven in that file; leave the upstream default untouched.",
-        "Servers[].Username: the Navidrome username is host-specific user input, entered once in the app UI; omitting it keeps the applier from undoing that entry on later runs.",
+        "Servers[].Password: no password field exists in v0.22.1; the agent-generated password lives in the KeePassXC machine DB entry `navidrome-supersonic` and is entered by the human at first Navidrome login.",
         "Codec / MaxBitRateKBPS / Scrobbling / Theme: upstream defaults are left alone; see vendor/PROVENANCE.md."
       ],
       "settings": {
@@ -20,6 +20,7 @@
         "Servers": [
           {
             "ServerType": "Subsonic",
+            "Username": "nd-ae8reqj1lm",
             "Hostname": "http://navidrome.athanor.local",
             "AltHostname": "https://navidrome.athanor.local",
             "LegacyAuth": false,

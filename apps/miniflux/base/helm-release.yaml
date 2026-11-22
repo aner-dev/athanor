@@ -85,13 +85,15 @@ spec:
                   periodSeconds: 10
                   timeoutSeconds: 5
                   failureThreshold: 3
+            # docs/conventions/hardware-limits.md: "Pequeño" — the 2.3.5
+            # migration OOMKilled at 256Mi; 512Mi is the documented web-app class.
             resources:
               requests:
-                cpu: 10m
-                memory: 64Mi
+                cpu: 200m
+                memory: 256Mi
               limits:
                 cpu: 500m
-                memory: 256Mi
+                memory: 512Mi
             securityContext:
               allowPrivilegeEscalation: false
               readOnlyRootFilesystem: true

@@ -7,7 +7,7 @@ Accepted
 - **Date:** 2026-11-20
 - **Deciders:** Aner
 - **Technical Domain:** arr-stack / media architecture
-- **Related ADRs:** [ADR-113](113-chart-vehicle-default.md), [ADR-114](114-arr-stack-media-storage.md), [ADR-121](121-audiobook-engine-choice.md), [ADR-129](129-arr-stack-games-leg.md), [ADR-130](130-two-representations-per-work.md), [ADR-131](131-longhorn-lifecycle-classes.md)
+- **Related ADRs:** [ADR-113](113-chart-vehicle-default.md), [ADR-114](114-arr-stack-media-storage.md), [ADR-121](121-audiobook-engine-choice.md), [ADR-129](129-arr-stack-games-leg.md), [ADR-130](130-two-representations-per-work.md), [ADR-131](131-longhorn-lifecycle-classes.md), [ADR-139](139-games-leg-retirement.md)
 
 ## Context
 
@@ -93,6 +93,10 @@ Accepted. Each domain owns its acquisition/writer subsystem and reader choice; t
 - **ADR-129** is the games DAT writer / RomM RO reader precedent.
 - **ADR-130** owns format roles and leaves comics/manga image storage untouched.
 - **ADR-131** owns lifecycle-class backup membership.
+- **ADR-139** partially supersedes §7 only (the games DAT writer / read-only
+  reader example): that leg is retired and personal media is ingested locally.
+  This ADR stays `Accepted`; the Decision above and all other sections keep
+  their general authority.
 
 ## References
 

@@ -13,7 +13,7 @@
 
 | Ítem | Estado | Evidencia |
 |---|---|---|
-| `odd/tasks/acquisition-vpn-planes.md` | Draft, branch `feat/acquisition-vpn-planes`, `single-pr`, `disposable-full` | `F:odd/tasks/acquisition-vpn-planes.md:9-12` |
+| `upstream:odd/tasks/acquisition-vpn-planes.md` | Draft, branch `feat/acquisition-vpn-planes`, `single-pr`, `disposable-full` | `F:upstream:odd/tasks/acquisition-vpn-planes.md:9-12` |
 | T1 repo map, T2 research externo, T3 ADR de riesgo, T5 compartment verdict | cerradas | `F:...:24-30` |
 | T4 arquitectura, T6 metadata/query offline, T7 torrent binding/seed/kill-switch | **abiertas** | `F:...:27-30` |
 | ADR-132 scope de AA | `Proposed`, esperando operador | `F:docs/adr/132-annas-archive-scope.md:3` |
@@ -75,5 +75,5 @@ Convertir este research en decisión firmada: elegir postura A/B/C, proveedor y 
 
 ## Fuentes
 
-- Locales: `odd/tasks/acquisition-vpn-planes.md`, `docs/adr/132-annas-archive-scope.md`, `docs/research/vpn-mullvad-ivpn-privacy-roi.md`, `docs/guides/torrent-provider-criteria.md`, `docs/conventions/website-exposure.md`, `docs/guides/arr-stack-standards.md`.
+- Locales: `upstream:odd/tasks/acquisition-vpn-planes.md`, `upstream:docs/adr/132-annas-archive-scope.md`, `docs/research/vpn-mullvad-ivpn-privacy-roi.md`, `docs/guides/torrent-provider-criteria.md`, `docs/conventions/website-exposure.md`, `docs/guides/arr-stack-standards.md`.
 - Worktree `feat/acquisition-vpn-planes` para los archivos `F`.

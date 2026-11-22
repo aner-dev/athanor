@@ -28,7 +28,8 @@ The rationale and reader verdict are already merged (`docs/research/rss-reader-s
 - T3 [x] S1,S7 — Run L1-L4 local gates (kustomize, kubeconform, values-subset, namespace/label/scrape verifiers, diff check). Route: inline. Commit identity: `5aaae8f0081f566ed5f31353d9d62baee5582e8d`. Handoff: `odd/miniflux/handoff/t3-local-gates.md`.
 - T4 [x] S4-S6 — k3d disposable-full validation. Route: inline/background. Commit identity: pending (this slice). Handoff: `odd/miniflux/handoff/t4-live-result.md`. Rootful socket env unblocked `up`; CNP preflight PASS; connectivity suite is SIGNAL (27 DNS/egress curl-28 failures) and no longer a gate after PR #795.
 - T5 [x] S1,S3-S6 — Update merged SSOT/research status with implementation evidence. Route: inline. Commit identity: `0cd9f2bda8f8ba960619a18955525f760e763d91`. Handoff: `odd/miniflux/handoff/t5-docs.md`.
-- T6 [ ] S1,S7,S8 — BLOCKED: push `forgejo` and open PR with template body; do not merge. Route: inline. Same network condition as T4.
+- T6 [x] S1,S7,S8 — Push `forgejo` and open PR with template body; do not merge. Route: inline. Commit identity: `4e4e801c6bcf8f26ceb69434e263eaca80c6fb0d` and PR #792.
+- T7 [x] S1,S7 — Fix CI L7 identity contract red on PR #792. Route: inline. Commit identity: pending (this slice). Handoff: `odd/miniflux/handoff/t7-ci-gate.md`.
 
 ## Log
 
@@ -43,3 +44,5 @@ The rationale and reader verdict are already merged (`docs/research/rss-reader-s
 - L9 (evidence, 2026-11-22): Forgejo SSH recovered; rebased onto `d27c9f72a`, all post-rebase gates green, branch pushed to `forgejo/feat/miniflux`. `mise run k3d:loop all` then exited 1 at stage 1/6: `/sys/fs/cgroup is not writable (no cgroup delegation for this session)`. No cluster created; testing remains INCOMPLETE. PR opened with this gap explicit; merge not authorized.
 - L10 (evidence, 2026-11-22): Retry 2 of `mise run k3d:loop all` (operator said host was ready) failed identically at stage 1/6; a direct write probe to `/sys/fs/cgroup/pi-k3d-probe` also failed. Host condition unchanged, not a flake. Still no cluster, no teardown owed, PR #792 remains NOT merge-ready.
 - L11 (evidence, 2026-11-22): T4 done via explicit rootful socket env (job-3): `k3d:up` + `cilium status --wait` + `cilium-dbg preflight validate-cnp` all PASS (`All CCNPs and CNPs valid!`, including both Miniflux CNPs). The loop exited 1 only because the old harness gated on the INFORMATIONAL connectivity suite (27 `curl` exit-28 DNS/egress failures, not the 2 documented signatures); `down` deleted the cluster cleanly. Harness fixed in PR #795; SOPS stage N/A (ESO, not SOPS). Handoff `odd/miniflux/handoff/t4-live-result.md`.
+- L12 (evidence, 2026-11-22): CI run 1351 job 2 (`L2+L3 render once (GATE)`) failed after 50s with identity-plane NEW `gate miniflux.athanor.local`. Added the missing contract row and route inventory entry; local checker rerun exit 0 (`PASS 88 | FAIL 6 | baselined 6 | NEW 0 | STALE 0`). Fix attempt 1/2.
+- L13 (state, 2026-11-22): T7 done — handoff `odd/miniflux/handoff/t7-ci-gate.md` records the L7 contract fix and the local green checker.

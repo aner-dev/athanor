@@ -72,6 +72,7 @@ Start with [README](README.md), then [ADR-053](053-adr-lifecycle-standard.md) + 
 | [103](103-lb-only-external-services.md) | LoadBalancer-Only for External Services (NodePort Rejected) | Proposed | Incident-probe exception only; norm in `docs/conventions/lb-over-nodeport.md`; complements 050 |
 | [110](110-host-level-datapath-state-outside-gitops.md) | Host-Level Datapath State Outside GitOps Ownership | Proposed | Declares/verifies/retires kernel-runtime state GitOps cannot own (first instance: proxy-return `ip rule`); removal tied to upstream #49784/#46422 |
 | [122](122-l7-dns-egress-standard.md) | L7 DNS Egress Standard (FQDN egress unavailable here, proxy-first) | Accepted | `toFQDNs` is not an admissible egress peer form until the pod→L7 hand-off is fixed and the canary is green; peer-form order is in-cluster forward proxy → address lane → `toFQDNs` last; `rules.http` explicitly out; fix branch held; inert FQDN lanes recorded as cleanup debt |
+| [136](136-public-tls-termination-at-headscale.md) | Public TLS termination at headscale for one tailnet URL | Proposed | Workload-owned wildcard exception to ADR-026; single `https://vpn.athanor.fyi` on LAN and road; related 050/064/083, supersedes nothing |
 
 ## Storage / Longhorn
 

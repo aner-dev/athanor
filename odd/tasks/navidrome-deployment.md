@@ -2,7 +2,7 @@
 
 Status: Active. Branch: `feat/navidrome` (base `forgejo/main`).
 Worktree: `~/workspaces/homelab.feat-navidrome` (registered). Fresh session starts here: read this file until `## Log` before any edit.
-Lane: pure k8s envelope (no CNP/Gateway edge changes beyond the qui mold copy); qBit stays frozen pre-VPN, untouched.
+Lane: L2-L3 local (docs-only tracker closeout; original deliverable was a pure k8s envelope with no CNP/Gateway edge changes beyond the qui mold copy, and qBit stayed frozen pre-VPN).
 TDD: disabled (manifests/docs; verify by effect, never invent RED). Delivery: `ask-on-risk`.
 
 ## Specs

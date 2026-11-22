@@ -165,6 +165,17 @@ class UploaderTests(unittest.TestCase):
         self.assertEqual([p.name for p in self.downloads.iterdir()],
                          ["4PyyBCRpco8.mp3"])
 
+    def test_uses_spec_path_suffix_for_local_audio(self):
+        (self.downloads / "NS8I5GjTVpA.opus").write_bytes(b"opus-bytes")
+        self.spec.write_text(json.dumps({"metadata": {"title": "La República"},
+            "paths": ["/audiobooks/AMA Audiolibros/La Republica.opus"],
+            "provenance": [{"role": "source-dump",
+                            "url": "https://www.youtube.com/watch?v=NS8I5GjTVpA"}]}))
+        code, message, calls, out, err = self.invoke([3, 3, 4])
+        self.assertEqual((code, message), (0, None), err)
+        uploads = [c for c in calls if c[1].endswith("/api/upload")]
+        self.assertIn(b'filename="NS8I5GjTVpA.opus"', uploads[0][3])
+
     def test_no_growth_fails_closed(self):
         code, message, _calls, out, err = self.invoke([3, 3, 3])
         self.assertEqual(message, "scan completed but library total grew 0 of 1")

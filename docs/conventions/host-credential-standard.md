@@ -125,8 +125,11 @@ and they exec the child CLI with the credential in its environment.
   `mise run bao:auth`. A second KeePassXC entry consulted by an agent flow is
   the defect, not the workaround.
 - Any agent command whose credential resolution ends in the OS keyring.
-- `gh auth token` and `gt auth token` — both print the secret. Diagnose auth
-  with `gh auth status` (names only) or `mise run gt:doctor`.
+- `gh auth token` and `gt auth token` — both print the secret. Agents
+  diagnose `gh` with `mise run gh:whoami` (names only) and `gt` with
+  `mise run gt:doctor`. `gh auth status` stays documented as a **human-only**
+  diagnostic on the human profile: it reads the OS keyring and costs one
+  KeePassXC Allow per command, so an agent shell never runs it.
 - **`gt auth status` from an agent flow.** It prints no value, but it resolves
   every stored credential to report validity, so it reads the Secret Service
   once per account (measured 2026-11-05: with an unreachable D-Bus session bus
@@ -213,6 +216,7 @@ the wrapper, because those are converged from the contract (D6).
 mise run cluster:bao-session           # mint/reuse the 6h read-only child (names only)
 mise run gh:whoami                       # profile, host, account — no values
 mise run gt:doctor                       # :443 health + gt auth status — no values
+mise run creds:doctor                    # name stale lanes / skills that still teach the keyring path
 mise run gt:agent -- issue list --limit 1
 mise run podman:login                    # succeeds without a secret-tool read
 mise run host:mint -- status             # ceilings, vault gate, granted ⊆ ceiling

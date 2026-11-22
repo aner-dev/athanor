@@ -60,6 +60,12 @@ this loop makes the tuition stick.
    at zero infra risk.
 6. **Key Learnings close every delegation.** 1–5 standalone factual sentences; Engram
    persists them without further ceremony.
+7. **A fix is not done until the surface the agent reads is fixed.** Promoted
+   2026-11-22 after four separate worktrees re-fixed the same `gh` harness while
+   the principal checkout stayed 970 commits behind and installed skills kept
+   teaching the bypass. Verify the reader (worktrees + skill registries), and
+   assert the user-visible effect, not just the internal mechanism. See
+   `docs/research/postmortem-2026-11-22-gh-popup-recurrence.md`.
 
 ## Transplanted from Hermes-agent (2026-10-12 — replicate, don't integrate)
 

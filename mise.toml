@@ -254,6 +254,10 @@ file = "mise/tasks/phone/agent"
 description = "Show the gt credential plane and the Forgejo context plane (names only, no pop-up)"
 file = "mise/tasks/system/gt-doctor"
 
+[tasks."creds:doctor"]
+description = "Audit worktrees and skills for stale gh credential doctrine (names only, no pop-up)"
+run = "scripts/check-agent-credential-surface.sh --all-worktrees"
+
 # -- Host credential provisioning (ADR-111: one authorized unlock, acked mints) --
 # The write side of the credential plane. `scripts/host-mint.sh` header is the
 # flag SSOT; the ceiling lives in `scripts/host-mint.manifest`.

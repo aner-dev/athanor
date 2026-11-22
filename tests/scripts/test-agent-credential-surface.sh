@@ -12,13 +12,16 @@
 # Falsability: a fixture with a known-bad example must be reported, and a
 # fixture with the harness form must pass. If either fixture result is wrong,
 # the suite exits 2 — a scanner that cannot fail is not evidence.
+#
+# Portability: grep/coreutils only, so the same logic works in a CI image
+# without developer tools.
 
 set -uo pipefail
 
 REPO_ROOT="${1:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)}"
 EXTRA_ROOTS="${2:-${HOME}/.config/opencode/skills}"
 
-command -v rg >/dev/null || { printf 'suite: rg is required\n' >&2; exit 2; }
+command -v grep >/dev/null || { printf 'suite: grep is required\n' >&2; exit 2; }
 
 SB="$(mktemp -d)" || { printf 'suite: mktemp failed\n' >&2; exit 2; }
 trap 'rm -rf "$SB"' EXIT
@@ -37,7 +40,7 @@ violations() {
   local root hits
   for root in "$@"; do
     [[ -d "$root" ]] || continue
-    hits="$(rg -n -i --glob '*.md' -- "$pattern" "$root" 2>/dev/null || true)"
+    hits="$(grep -R -n -i -E --include='*.md' -- "$pattern" "$root" 2>/dev/null || true)"
     [[ -z "$hits" ]] && continue
     if [[ "$allow" != "-" ]]; then
       hits="$(printf '%s\n' "$hits" | grep -Evi -- "$allow" 2>/dev/null || true)"
@@ -71,12 +74,12 @@ else
 fi
 
 # Canonical agent block in AGENTS.md.
-if rg -q '^## Gh CLI access' "$REPO_ROOT/AGENTS.md" 2>/dev/null; then
+if grep -q '^## Gh CLI access' "$REPO_ROOT/AGENTS.md" 2>/dev/null; then
   ok 'AGENTS.md carries the Gh CLI access block'
 else
   bad 'AGENTS.md missing the Gh CLI access block (S12)'
 fi
-if rg -q 'mise run gh:agent' "$REPO_ROOT/AGENTS.md" 2>/dev/null; then
+if grep -q 'mise run gh:agent' "$REPO_ROOT/AGENTS.md" 2>/dev/null; then
   ok 'AGENTS.md names the canonical agent command'
 else
   bad 'AGENTS.md does not name mise run gh:agent'

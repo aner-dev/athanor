@@ -13,8 +13,8 @@
 
 | Engine | Dirección | Capa | Función real | Estado en el homelab |
 |---|---|---|---|---|
-| **gost v2** (`ginuerzh/gost:2.12.0`) | forward | HTTP `CONNECT` + SOCKS5; chains; port forwarding | Salida compartida de APIs externas desde pods | **Desplegado** en `media`: `:8888` HTTP, `:1080` SOCKS5; `apps/media/gost/base/helm-release.yaml:39-50` |
-| **go-gost v3** (`go-gost/gost`) | forward + reverse + port forwarding | L4/L7, chains, routing, admission, Web API | Sucesor activo de v2 | **No migrado**: v3 no es drop-in (CLI `-L`/`-F` → config YAML/service) |
+| **gost** (v2 `ginuerzh/gost:2.12.0`; pin v3 `docker.io/gogost/gost:3.3.3` preparado en rama, sin apply) | forward | HTTP `CONNECT` + SOCKS5; chains; port forwarding | Salida compartida de APIs externas desde pods | **Desplegado** en `media`: `:8888` HTTP, `:1080` SOCKS5; este branch cambia solo repository/tag/digest en `apps/media/gost/base/helm-release.yaml:39-41` |
+| **go-gost v3** (`go-gost/gost`) | forward + reverse + port forwarding | L4/L7, chains, routing, admission, Web API | Sucesor activo de v2 | Pin preparado en rama (sin rollout): la CLI `-L` se conserva para nuestros listeners; YAML es opcional; `Routes`/`ServeNodes` requieren conversión (`docs/research/gost-v3-migration.md`) |
 | **tinyproxy** | forward | HTTP L7, HTTPS por `CONNECT` | Proxy HTTP liviano; sin listener SOCKS | Solo análisis; `socks5-forward-proxy-reference.md:54-56` quedó stale y se corrige acá |
 | **privoxy** | forward + filtro | HTTP L7; SOCKS como *upstream* | Filtrado/rewriting, no servidor SOCKS | "Otra lane"; `docs/research/SOCKS-ROI-analysis.md:45-50` |
 | **squid / mitmproxy** | forward | HTTP L7 (mitmproxyintercepta TLS) | Caching/ACL o debugging | No desplegados; no los necesita la lane de metadata |
@@ -51,7 +51,7 @@ La dirección correcta es **v2 → v3**:
 
 - `ginuerzh/gost` (v2) está en **mantenimiento** y su README dice que fue reemplazado por `go-gost/gost`.
 - `go-gost/gost` (v3) es el proyecto con desarrollo activo; no está deprecado.
-- Decisión actual: **seguir en v2 pinneada** para la lane probada de metadata; migrar a v3 es un slice separado por el cambio de formato de configuración. Rechazar v3 "porque está deprecated" sería falso.
+- Decisión actual: producción sigue en v2 pinneada para la lane probada de metadata; este branch prepara el pin exacto v3 (`docker.io/gogost/gost:3.3.3@sha256:f266f957c6e4f8d433ed23202a5745fa4969d08f3f0ef034fb9357345e16ad67`) sin apply. El motivo no es un cambio de formato: para nuestro uso de `-L` la CLI se conserva y YAML es opcional (`docs/research/gost-v3-migration.md`); las features avanzadas (`Routes`/`ServeNodes`) sí requieren conversión. Rechazar v3 "porque está deprecated" sería falso; el rollout queda gateado a verificación independiente.
 
 ## Tor y SOCKS5: límites y estado
 
@@ -89,7 +89,7 @@ Cualquier superficie pública nueva necesita decisión de DNS (grey vs proxied),
 1. Fixtures de lane para `app-template` y gost, si se quiere W9 y P7 en disposable.
 2. Diseño del sidecar Tor + HTTP CONNECT con gates de leak y fail-closed.
 3. Reparación de `PROXY_URL` de Forgejo o decisión explícita de retirarlo.
-4. Seguimiento de v3 (`go-gost/gost`) como slice de migración separado.
+4. v3 (`go-gost/gost`): pin exacto preparado en rama; rollout pendiente de verificación independiente y autorización humana.
 5. Decisión de exposición pública/VPS antes de comprar o migrar fuera de Cloudflare Tunnel.
 6. W3/W7/W8/W9: attestation humana en live; no se reemplaza con YAML.
 

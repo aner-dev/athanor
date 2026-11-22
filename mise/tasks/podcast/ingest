@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+#MISE description="Ingest a spoken-library podcast spec into the single ABS podcasts library (--check/--dry-run are offline)"
+#USAGE flag "--check" help="Validate schema v1 and the podcast contract. Opens no socket and reads no credential."
+#USAGE flag "--dry-run" help="Print the exact API plan. Opens no socket and reads no credential."
+#USAGE flag "--apply" help="Ensure the podcasts library, upload, patch metadata, add collections, scan and read back."
+#USAGE flag "--spec-dir <path>" help="Root of config/spoken-library/titles (default: the repo's)."
+#USAGE flag "--slug <slug>" help="Title directory below --spec-dir (required)."
+#USAGE flag "--library podcasts" help="Must be exactly podcasts; language/show are collections, never libraries."
+#USAGE flag "--abs-url <url>" help="Audiobookshelf base URL (default: ABS_URL, else https://audiobookshelf.athanor.local)."
+#USAGE flag "--abs-key-env <name>" help="Environment variable holding the host-plane key (default: ABS_API_KEY; never a CLI value)."
+#
+# Thin pass-through wrapper for scripts/podcast-abs-ingest.py. Credentials stay
+# in the host-plane environment; this task neither stores nor prints them.
+# Exit codes: 0 success, 1 validation/API failure, 2 usage or missing key.
+
+set -euo pipefail
+
+task_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+repo_root="$(cd "${task_dir}/../../.." && pwd)"
+
+exec python3 "${repo_root}/scripts/podcast-abs-ingest.py" "$@"

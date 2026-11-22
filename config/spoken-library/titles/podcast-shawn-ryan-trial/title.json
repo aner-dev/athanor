@@ -1,0 +1,46 @@
+{
+  "schema_version": 1,
+  "identity": {
+    "p0": "trial:shawn-ryan-episode-intake",
+    "isbn": null,
+    "olid": null
+  },
+  "library": "podcasts",
+  "paths": [
+    "/home/aner/.cache/podcast-knowledge-ingest/en-shawn.webm"
+  ],
+  "show": "Shawn Ryan Show",
+  "metadata": {
+    "title": "TRIAL: Shawn Ryan Show - episode intake",
+    "authors": [],
+    "narrators": [],
+    "series": [],
+    "genres": [],
+    "description": "Trial podcast spec for the podcast-knowledge-ingest lane. The audio is a short public-video excerpt used only to verify ingest and transcription; this is not a source of truth about the show.",
+    "isbn": null,
+    "language": "en",
+    "source_url": "https://www.youtube.com/watch?v=qjz_07-DvE0"
+  },
+  "cover": {
+    "mode": "repo_file",
+    "value": "config/spoken-library/titles/podcast-shawn-ryan-trial/cover.placeholder.txt",
+    "provenance": "trial cover descriptor; this lane validates the descriptor but does not upload cover bytes"
+  },
+  "collections": [
+    "show:Shawn Ryan Show",
+    "language:en"
+  ],
+  "pkm": {
+    "note": "trial-shawn-ryan-show-episode-intake.md",
+    "dedup": "gap",
+    "watch_status": "pending"
+  },
+  "provenance": [
+    {
+      "url": "https://www.youtube.com/watch?v=qjz_07-DvE0",
+      "retrieved_at": "2026-11-22",
+      "role": "source"
+    }
+  ],
+  "_why_json": "Repo data, not a Kubernetes manifest. Trial fixture for the podcast ingest contract; metadata is deliberately minimal and explicit about its trial status."
+}

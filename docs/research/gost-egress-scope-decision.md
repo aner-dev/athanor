@@ -96,7 +96,7 @@ La sucesión correcta es **v2 → v3**:
 
 - `ginuerzh/gost` v2 está en mantenimiento; su README dice que fue reemplazado.
 - `go-gost/gost` v3 es el proyecto activo; no está deprecado.
-- Hoy se mantiene v2 pinneada con digest porque la lane está probada. v3 no es drop-in: `-L`/`-F` → configuración YAML/service.
+- Hoy se mantiene v2 pinneada con digest porque la lane está probada. Para nuestros listeners v3 conserva la CLI `-L`; YAML es opcional y las features avanzadas (`Routes`/`ServeNodes`) sí requieren conversión.
 - Rechazar v3 "porque está deprecated" sería falso. Migrar es un slice separado con su propio risk.
 
 ## 9. Verificación y rollback

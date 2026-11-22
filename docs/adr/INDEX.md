@@ -72,6 +72,9 @@ Start with [README](README.md), then [ADR-053](053-adr-lifecycle-standard.md) + 
 | [103](103-lb-only-external-services.md) | LoadBalancer-Only for External Services (NodePort Rejected) | Proposed | Incident-probe exception only; norm in `docs/conventions/lb-over-nodeport.md`; complements 050 |
 | [110](110-host-level-datapath-state-outside-gitops.md) | Host-Level Datapath State Outside GitOps Ownership | Proposed | Declares/verifies/retires kernel-runtime state GitOps cannot own (first instance: proxy-return `ip rule`); removal tied to upstream #49784/#46422 |
 | [122](122-l7-dns-egress-standard.md) | L7 DNS Egress Standard (FQDN egress unavailable here, proxy-first) | Accepted | `toFQDNs` is not an admissible egress peer form until the pod→L7 hand-off is fixed and the canary is green; peer-form order is in-cluster forward proxy → address lane → `toFQDNs` last; `rules.http` explicitly out; fix branch held; inert FQDN lanes recorded as cleanup debt |
+| [136](136-public-tls-termination-at-headscale.md) | Public TLS termination at headscale for one tailnet URL | Superseded by ADR-137 | Workload-owned wildcard exception to ADR-026; superseded before implementation: operator cannot speak TLS gRPC |
+| [137](137-haproxy-tls-for-tailnet-control-plane.md) | HAProxy TLS front for the tailnet control plane | Proposed | Supersedes ADR-136; TLS at a local HAProxy, headscale stays plaintext for the operator's gRPC; single URL LAN+road |
+| [138](138-haproxy-over-nginx-for-tailnet-tls.md) | HAProxy over nginx for the tailnet TLS proxy | Proposed | Proxy selection: TCP-mode TLS fit, cert PEM shape, VPS stack consistency, stats; related ADR-137 |
 
 ## Storage / Longhorn
 
@@ -221,6 +224,7 @@ Related-only chains (explicitly non-superseding, both/all sides stay live):
 - `114 ↔ 121 ↔ 128 ↔ 130`: ADR-130 (two representations per work) is Accepted as of 2026-11-22 and supersedes nothing — no Context, Decision or Consequences text was edited (ADR-053 §2, §3). It decides the *format roles* of a text work: ADR-114 keeps both objects on the single shared `/data`, ADR-121 keeps audiobooks with Audiobookshelf, ADR-128 keeps the games leg (and the comics/manga image lane) untouched, and ADR-113 supplies whatever chart a future reader uses. All four stay as they are.
 - `133 → 113/114/121/129/130/131` (related-only): ADR-133 is Accepted and states the general writer/reader boundary over shared platform invariants. It supersedes nothing and edits no existing ADR; the related records stay live with their own narrower decisions.
 - `135 → 112/114/115/117/120/133` (related-only): ADR-135 applies the RBAC/exec contract to `media` only and supersedes nothing. ADR-115 owns verb lanes and the mutation ceremony, ADR-117 owns the PSS compensation stack and absent namespace gate, ADR-120 owns the per-workload SA floor; all related records stay live.
+- `136 → 137`: ADR-137 **supersedes** ADR-136 before implementation. Discovery showed headscale v0.29.4 shares one `tlsConfig` between HTTP and gRPC, and headscale-operator v0.6.1 cannot speak TLS gRPC (upstream `infradohq/headscale-operator#144`) — so TLS must terminate in a local HAProxy (ADR-137), with HAProxy chosen over nginx in ADR-138. ADR-136's `Certificate` work is retained; its termination location is replaced. 136's status line flipped to `Superseded by ADR-137`; Context/Decision/Consequences untouched per ADR-053 §3.
 
 ## Deprecated records
 

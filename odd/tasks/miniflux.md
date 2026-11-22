@@ -26,9 +26,9 @@ The rationale and reader verdict are already merged (`docs/research/rss-reader-s
 - T1 [x] S1-S8 — Open `feat/miniflux` off `forgejo/main`, write this tracker and Engram mirror. Route: inline. Commit identity: `d9114ba2cbf0b9ab14ae039bccdebe8b3a4a6098`. Handoff: `odd/miniflux/handoff/t1-lane.md`.
 - T2 [x] S2-S6 — Author manifests under `apps/miniflux/**`: namespace, app-template HelmRelease + values, CNPG, proxy HelmRelease, CNPs, HTTPRoute, scrape object, kustomizations. Route: delegated writer. Commit identity: `d9114ba2cbf0b9ab14ae039bccdebe8b3a4a6098`. Handoff: `odd/miniflux/handoff/t2-manifests.md`.
 - T3 [x] S1,S7 — Run L1-L4 local gates (kustomize, kubeconform, values-subset, namespace/label/scrape verifiers, diff check). Route: inline. Commit identity: `5aaae8f0081f566ed5f31353d9d62baee5582e8d`. Handoff: `odd/miniflux/handoff/t3-local-gates.md`.
-- T4 [ ] S4-S6 — BLOCKED: k3d disposable-full validation. Waiting on Forgejo SSH reachability (No route to host to `192.168.100.243:2222`); Flux cannot bootstrap from an unpushed slice branch. No cluster created. Handoff: `odd/miniflux/handoff/t4-blocked.md`.
-- T5 [x] S1,S3-S6 — Update merged SSOT/research status with implementation evidence. Route: inline. Commit identity: pending (this slice). Handoff: `odd/miniflux/handoff/t5-docs.md`.
-- T6 [ ] S1,S7,S8 — BLOCKED: push `forgejo` and open PR with template body; do not merge. Same network condition as T4.
+- T4 [ ] S4-S6 — BLOCKED: k3d disposable-full validation. Route: inline/background. Waiting on Forgejo SSH reachability (No route to host to `192.168.100.243:2222`); Flux cannot bootstrap from an unpushed slice branch. No cluster created. Handoff: `odd/miniflux/handoff/t4-blocked.md`.
+- T5 [x] S1,S3-S6 — Update merged SSOT/research status with implementation evidence. Route: inline. Commit identity: `0cd9f2bda8f8ba960619a18955525f760e763d91`. Handoff: `odd/miniflux/handoff/t5-docs.md`.
+- T6 [ ] S1,S7,S8 — BLOCKED: push `forgejo` and open PR with template body; do not merge. Route: inline. Same network condition as T4.
 
 ## Log
 
@@ -39,3 +39,4 @@ The rationale and reader verdict are already merged (`docs/research/rss-reader-s
 - L5 (state, 2026-11-21): T2 done — manifests under `apps/miniflux/**`, ReferenceGrant entry and aggregator adoption landed; handoff `odd/miniflux/handoff/t2-manifests.md`. Local gates observed: kustomize 2/2 PASS, kubeconform 16/16 valid, values-subset 30 releases 0 NEVER hits, namespace contract PASS, no forbidden `networkpolicies|toFQDNs|external-gateway` hits, diff check clean.
 - L6 (evidence, 2026-11-21): `scripts/check-scrape-labels.sh` first FAIL — `serviceScrape/miniflux/miniflux-scrape` had an UNKNOWN chart-owned Service binding and no allowlist entry. Registered in `tests/observability/unknown-allowlist.yaml` with reason/owner/expiry 2027-03-31; rerun PASS (16 pre-existing UNKNOWNs, not counted as OK). This is an unproven binding, not a faked green; live `/metrics` on `:8080` remains a validation gate.
 - L7 (state, 2026-11-21): T1, T3 and T5 done with handoffs `odd/miniflux/handoff/t1-lane.md`, `t3-local-gates.md` and `t5-docs.md`; T4 and T6 BLOCKED by Forgejo SSH `No route to host`. `mise run testing:contract` verdict INCOMPLETE (P1/P2 PASS, P3-P7 SKIP) — never reported as PASS. No push, no PR, no cluster, no merge.
+- L8 (state, 2026-11-21): `scripts/check-odd-plan.sh` rejected blocked tasks T4/T6 for missing `Route:` markers; added route labels and recorded T5 commit identity. Tracker-shape fix, not a scope change.

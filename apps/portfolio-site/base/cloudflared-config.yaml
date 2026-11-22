@@ -27,14 +27,16 @@ data:
       # T1 (headscale-access): additive public lane for the tailnet control
       # plane. Shares this tunnel (one tunnel UUID, ingress fans out by
       # hostname) — coupling is deliberate: a second cloudflared + token buys
-      # nothing. Origin is the external-gateway LB Service (.240 live).
+      # nothing. ADR-137/138: the origin is the local HAProxy TLS front
+      # (VIP .245), which terminates the wildcard and forwards opaque TS2021
+      # to headscale:8080. The Gateway Envoy L7 (old .240 origin) cannot carry
+      # the control-protocol Upgrade. This file is the LOCAL mirror; the live
+      # behavior is dashboard-managed and must match this origin.
       - hostname: vpn.athanor.fyi
-        service: https://cilium-gateway-external-gateway.kube-system.svc.cluster.local:443
+        service: https://headscale-haproxy.headscale-system.svc.cluster.local:443
         originRequest:
-          # SNI the Gateway expects; without it the Envoy listener has no
-          # matching filter chain and the handshake fails.
           originServerName: vpn.athanor.fyi
-          # LE chains to public roots, so no private trust anchor is needed.
+          # LE wildcard chains to public roots — verification stays ON.
           # NEVER noTLSVerify (dashboard last-resort only).
       # P0 (personal-site): additive public lane for the apex hub. Shares
       # this tunnel (one tunnel UUID, ingress fans out by hostname) — same

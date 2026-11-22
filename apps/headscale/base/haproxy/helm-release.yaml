@@ -1,0 +1,195 @@
+# ADR-137/138: in-cluster HAProxy TLS front for the tailnet control plane.
+# Stateless TCP-mode TLS terminator: :443 (public wildcard cert) -> headscale:8080
+# as opaque bytes. Headscale stays plaintext, including gRPC :50443 for the
+# headscale-operator (which cannot speak TLS gRPC).
+#
+# Chartless workload -> bjw-s app-template (ADR-113). The chart version is
+# pinned centrally at infrastructure/controllers/core/system/app-template/base/
+# repository-oci.yaml (ref.tag 5.3.0); never duplicate it as chart.spec.version.
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: headscale-haproxy
+  namespace: headscale-system
+spec:
+  targetNamespace: headscale-system
+  # Slow-moving control-plane edge: same 1h cadence as the other TLS-front
+  # infrastructure, not a fast-moving application.
+  interval: 1h
+  chartRef:
+    kind: OCIRepository
+    name: app-template
+    namespace: flux-system
+
+  # CRD class 3 (verified-absent): app-template ships no crds/ directory, so
+  # install.crds / upgrade.crds are deliberately omitted (ADR-066).
+
+  values:
+    global:
+      # Stable Service DNS for the future tunnel origin:
+      # headscale-haproxy.headscale-system.svc.cluster.local.
+      fullnameOverride: headscale-haproxy
+
+    controllers:
+      haproxy:
+        type: deployment
+        replicas: 2
+        # No state to drain: keep one pod serving while its peer restarts on
+        # a cert renewal or config change.
+        strategy: RollingUpdate
+        rollingUpdate:
+          maxSurge: 1
+          maxUnavailable: 0
+        # ADR-085 mechanism A (chart >= 5.3.0). Without this the chart derives
+        # app.kubernetes.io/name from the release and the CNP endpointSelector
+        # matches nothing under default-deny.
+        extraSelectorLabels:
+          app.kubernetes.io/name: haproxy
+        annotations:
+          # The Certificate's secretTemplate carries the matching
+          # reloader.stakater.com/auto annotation; when cert-manager writes a
+          # renewed tls.crt/tls.key, the pods restart and the initContainer
+          # rebuilds /etc/haproxy/certs/vpn.pem (ADR-137 consequences).
+          reloader.stakater.com/auto: "true"
+
+        initContainers:
+          build-pem:
+            image:
+              repository: docker.io/library/haproxy
+              tag: 3.1-alpine
+            # cert-manager writes tls.crt + tls.key; HAProxy wants one PEM.
+            # Same image as the main container (alpine /bin/sh), same UID 99,
+            # so the generated file is readable by HAProxy on the emptyDir.
+            command:
+              - /bin/sh
+              - -c
+              - |
+                set -eu
+                cat /etc/haproxy/tls/tls.crt /etc/haproxy/tls/tls.key > /etc/haproxy/certs/vpn.pem
+                chmod 0640 /etc/haproxy/certs/vpn.pem
+            resources:
+              requests:
+                cpu: 10m
+                memory: 16Mi
+              limits:
+                cpu: 50m
+                memory: 32Mi
+            securityContext:
+              runAsNonRoot: true
+              runAsUser: 99
+              runAsGroup: 99
+              readOnlyRootFilesystem: true
+              allowPrivilegeEscalation: false
+              capabilities:
+                drop:
+                  - ALL
+
+        containers:
+          haproxy:
+            image:
+              repository: docker.io/library/haproxy
+              tag: 3.1-alpine
+              # crane digest docker.io/library/haproxy:3.1-alpine (2026-11-22):
+              # sha256:475863a372c92c3dab3d59eafbbf8019dceebcd0c456594551b160ecdba4bdb9
+              # Image config: HAPROXY_VERSION=3.1.17, USER haproxy (uid/gid 99).
+              # Same tag as the VPS edge runbook
+              # (hosts/vps-edge/check-byte-preservation.sh:19).
+            ports:
+              - name: https
+                containerPort: 443
+                protocol: TCP
+              - name: stats
+                containerPort: 8404
+                protocol: TCP
+            resources:
+              requests:
+                cpu: 50m
+                memory: 64Mi
+              limits:
+                cpu: 100m
+                memory: 128Mi
+            securityContext:
+              runAsNonRoot: true
+              runAsUser: 99
+              runAsGroup: 99
+              readOnlyRootFilesystem: true
+              allowPrivilegeEscalation: false
+              capabilities:
+                drop:
+                  - ALL
+                # :443 is a privileged port; bind it as UID 99 with only this
+                # capability added (allowed by the namespace's PSA baseline).
+                add:
+                  - NET_BIND_SERVICE
+            # HAProxy stats is an HTTP listener even though the data path is
+            # mode tcp. Probe the real /stats page on the separate admin port;
+            # never fake a probe on the TLS listener.
+            probes:
+              liveness:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /stats
+                    port: 8404
+                  initialDelaySeconds: 10
+                  periodSeconds: 20
+                  timeoutSeconds: 5
+                  failureThreshold: 3
+              readiness:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /stats
+                    port: 8404
+                  initialDelaySeconds: 5
+                  periodSeconds: 10
+                  timeoutSeconds: 5
+                  failureThreshold: 3
+
+    defaultPodOptions:
+      automountServiceAccountToken: false # no Kubernetes API access needed
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 99
+        runAsGroup: 99
+        fsGroup: 99
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+
+    service:
+      https:
+        controller: haproxy
+        type: ClusterIP
+        ports:
+          https:
+            port: 443
+            protocol: TCP
+            primary: true
+        # :8404 is deliberately NOT published: probes use the pod IP and the
+        # admin page stays off any Service (see cnp.yaml).
+
+    # No PVC or data volume: the proxy keeps zero state. These entries are
+    # read-only config/secret projections plus a scratch emptyDir for the PEM,
+    # so `persistence` is present only as the chart's volume/mount vehicle.
+    persistence:
+      config:
+        type: configMap
+        name: headscale-haproxy-config
+        globalMounts:
+          - path: /usr/local/etc/haproxy/haproxy.cfg
+            subPath: haproxy.cfg
+            readOnly: true
+      tls:
+        type: secret
+        name: headscale-server-tls
+        globalMounts:
+          - path: /etc/haproxy/tls
+            readOnly: true
+      certs:
+        type: emptyDir
+        globalMounts:
+          - path: /etc/haproxy/certs

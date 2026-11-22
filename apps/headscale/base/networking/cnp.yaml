@@ -64,6 +64,19 @@ spec:
         - ports:
             - port: "8080"
               protocol: TCP
+    # ADR-137/138: HAProxy TLS front -> headscale plaintext :8080. The
+    # decrypted TS2021 stream is opaque: NO rules.http here, or Cilium would
+    # try to parse it and reintroduce the upgrade rejection this lane fixes.
+    # Tier 0 (app name + namespace), Gate A matchLabels (exact), Gate C short
+    # (singleton workload peer).
+    - fromEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: "haproxy"
+            k8s:io.kubernetes.pod.namespace: "headscale-system"
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
     # 2. Direct tailnet ingress (100.64.0.0/10 via the tailscale-overlay CIDRGroup)
     - fromCIDRSet:
         - cidrGroupRef: tailscale-overlay

@@ -45,6 +45,10 @@ spec:
                   secretKeyRef:
                     name: miniflux-db-app
                     key: uri
+              # The official image does not create the schema by itself:
+              # Miniflux 2.3.5 needs RUN_MIGRATIONS=1 on first boot.
+              - name: RUN_MIGRATIONS
+                value: "1"
               - name: METRICS_COLLECTOR
                 value: "1"
               - name: METRICS_ALLOWED_NETWORKS

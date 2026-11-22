@@ -12,6 +12,7 @@ resources:
   - networking/route-http.yaml
   - observability/service-scrape.yaml
   - storage/cluster-postgresql.yaml
+  - storage/cnp-db.yaml
 
 labels:
   - includeSelectors: false # never mutate immutable selectors

@@ -48,7 +48,7 @@ L4. 2026-11-23 — upstream verification: Authelia's Vaultwarden OIDC integratio
 
 L5. 2026-11-23 — lane opened with `wt switch --create feat/vaultwarden-authelia-sso --base forgejo/main` from `0891f0a2a`.
 
-L6. 2026-11-23 — T1 delivered by worker W1: ADR-139 Accepted with `Supersedes: ADR-134`, ADR-134 status flipped to `Superseded by ADR-139` (Context/Decision/Consequences untouched), atomic INDEX rows, human guide/owner gates/coverage row updated. Local `check-adr.sh` PASS 6/6 and `--base forgejo/main` PASS 7/7; `git diff --check` clean.
+L6. 2026-11-23 — T1 delivered by worker W1: ADR-140 Accepted with `Supersedes: ADR-134`, ADR-134 status flipped to `Superseded by ADR-140` (Context/Decision/Consequences untouched), atomic INDEX rows, human guide/owner gates/coverage row updated. Local `check-adr.sh` PASS 6/6 and `--base forgejo/main` PASS 7/7; `git diff --check` clean.
 
 L7. 2026-11-23 — T2 delivered by worker W2: Authelia `vaultwarden` OIDC client appended, Vaultwarden SSO env + ESO + hostAlias/NO_PROXY/CA, edge ExternalAuth filter removed, issuer CNP consumer and app egress on 8443. Structural RED 0/10 → GREEN 19/19; kustomize and helm template exit 0. Parent added `trust.athanor.io/root-ca: "true"` to `apps/vaultwarden/base/namespace.yaml` because the trust-manager mount requires it.
 

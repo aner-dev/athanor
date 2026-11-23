@@ -1,4 +1,4 @@
-# ADR-139: Vaultwarden Native Authelia OIDC SSO
+# ADR-140: Vaultwarden Native Authelia OIDC SSO
 
 - **Status:** Accepted
 - **Date:** 2026-11-23

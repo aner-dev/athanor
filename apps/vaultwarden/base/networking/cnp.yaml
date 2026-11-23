@@ -41,7 +41,7 @@ spec:
     # 10.43.250.10. The Service exposes 443 but targets 8443; Cilium evaluates
     # post-DNAT, so the lane names 8443 (Miniflux precedent). The issuer CNP
     # lists `vaultwarden` as an explicit consumer. The former :9091 ext-authz
-    # lane was removed with the edge filter (ADR-139); no `world` egress exists.
+    # lane was removed with the edge filter (ADR-140); no `world` egress exists.
     - toEndpoints:
         - matchLabels:
             app.kubernetes.io/name: "authelia-in-cluster-issuer"

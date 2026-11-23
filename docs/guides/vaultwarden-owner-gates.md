@@ -8,7 +8,7 @@ recorded in `odd/vaultwarden/testing-plan.md`.
 
 **Exposure context:** ADR-134's internal-only
 `https://vaultwarden.athanor.local`, tailnet for off-LAN reachability and no
-public route remain in force. ADR-139 supersedes its edge-filter decision: the
+public route remain in force. ADR-140 supersedes its edge-filter decision: the
 vault now uses Vaultwarden's native Authelia OIDC client, so no `ExternalAuth`
 filter or Vaultwarden `ReferenceGrant` belongs on this route. Native Bitwarden
 API clients remain a separate, unverified decision.
@@ -27,7 +27,7 @@ API clients remain a separate, unverified decision.
   human vault; OpenBao remains the machine-material SSOT (ADR-134 reality
   check). Only human credentials are in scope for the cutover.
 - **No native-client API lane without a new ADR decision.** The one Authelia
-  OIDC client registered for the web vault by ADR-139 is the only authorized
+  OIDC client registered for the web vault by ADR-140 is the only authorized
   client; do not open an unfiltered `/api` route, register another client, or
   enroll a phone to work around the web path. Mobile constraints and the open
   TLS/tailnet question are recorded in
@@ -38,7 +38,7 @@ API clients remain a separate, unverified decision.
 
 | Observation | Measured result | What it does **not** prove |
 |---|---|---|
-| Anonymous `GET https://vaultwarden.athanor.local/` under the old edge filter | `302` to the Authelia login: `Location: https://auth.athanor.local/?rd=https%3A%2F%2Fvaultwarden.athanor.local%2F&rm=GET` (W8) | A valid session, a `200` backend render, mobile reachability, or the current ADR-139 SSO button/callback (the route no longer has an edge filter) |
+| Anonymous `GET https://vaultwarden.athanor.local/` under the old edge filter | `302` to the Authelia login: `Location: https://auth.athanor.local/?rd=https%3A%2F%2Fvaultwarden.athanor.local%2F&rm=GET` (W8) | A valid session, a `200` backend render, mobile reachability, or the current ADR-140 SSO button/callback (the route no longer has an edge filter) |
 | In-pod native API probe on an existing pod, no port-forward | `401` from `/api/accounts/revision-date` (W9, in-pod equivalent) | Browser edge behaviour or native-client reachability |
 | Authelia scaled to 0 (W10 outage drill) | Edge `403` with HTTPRoute `ResolvedRefs=True`; after replicas were restored to 1 and the pod was Ready, edge returned `302` again | Break-glass success or route-filter revert; no wider drill was run |
 | Production overlay | `DOMAIN=https://vaultwarden.athanor.local` (parity with the HTTPRoute hostname) | Runtime WebAuthn registration and absolute links — those are Gate B below |
@@ -46,7 +46,7 @@ API clients remain a separate, unverified decision.
 Authelia's canonical host is `auth.athanor.local`, and the captured `Location`
 uses that spelling. Quote the observed `Location` verbatim in your evidence;
 if a future run shows a different hostname, log it instead of inventing a
-second canonical name. Under ADR-139 the redirect is initiated by the app's
+second canonical name. Under ADR-140 the redirect is initiated by the app's
 **Sign in with Authelia** button, not by an edge filter. The Vaultwarden
 hostname itself was also observed as DNS `192.168.100.241` and HTTPRoute
 `Accepted=True` / `ResolvedRefs=True`.
@@ -83,7 +83,7 @@ hostname itself was also observed as DNS `192.168.100.241` and HTTPRoute
    origin is a failure, not a cosmetic warning.
 3. Complete a real challenge with the registered key and record that the
    challenge succeeded. Do not enroll a phone or a native client here:
-   ADR-139's web SSO path does not authorize native API clients or remove the
+   ADR-140's web SSO path does not authorize native API clients or remove the
    master-password step (ADR-134, mobile guide).
 4. Record the observation with a timestamp and the exact origin used. Never
    paste key material, recovery codes or credential values.
@@ -127,7 +127,7 @@ Master password entered after SSO (value never recorded): yes | no
 
 ## References
 
-- `docs/adr/139-vaultwarden-authelia-sso.md` — native Authelia OIDC client,
+- `docs/adr/140-vaultwarden-authelia-sso.md` — native Authelia OIDC client,
   SSO button, native-login break-glass and the irreducible master password.
 - `docs/adr/134-vaultwarden-exposure-options.md` — retained internal-only
   exposure and human-vs-machine boundary; its edge-filter decision is superseded.

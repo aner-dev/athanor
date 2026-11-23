@@ -76,10 +76,10 @@ check 'CNP post-DNAT port' 'port: "8080"' "$cnp"
 check 'OIDC issuer egress port' 'port: "8443"' "$cnp"
 check 'OIDC issuer consumer' 'namespace: "vaultwarden"' "$issuer"
 check 'Service target port' 'targetPort: 8080' "$helm"
-check 'ADR superseded' 'Status:\*\* Superseded by ADR-139' docs/adr/134-vaultwarden-exposure-options.md
-check 'ADR 139 accepted' 'Status:\*\* Accepted' docs/adr/139-vaultwarden-authelia-sso.md
+check 'ADR superseded' 'Status:\*\* Superseded by ADR-140' docs/adr/134-vaultwarden-exposure-options.md
+check 'ADR 139 accepted' 'Status:\*\* Accepted' docs/adr/140-vaultwarden-authelia-sso.md
 check 'ADR index row' '134-vaultwarden-exposure-options.md' docs/adr/INDEX.md
-check 'ADR 139 index row' '139-vaultwarden-authelia-sso.md' docs/adr/INDEX.md
+check 'ADR 139 index row' '140-vaultwarden-authelia-sso.md' docs/adr/INDEX.md
 check 'mobile pending tests' 'PENDING' docs/guides/vaultwarden-mobile-integration.md
 check 'production adopted' '^[[:space:]]*-[[:space:]]+\./vaultwarden/production/' apps/kustomization.yaml
 check 'DOMAIN overlay patch' 'name: DOMAIN' apps/vaultwarden/production/kustomization.yaml
@@ -143,7 +143,7 @@ check 'OIDC CA bundle namespace label' 'trust\.athanor\.io/root-ca: "true"' apps
 ssl_cert=$(env_block SSL_CERT_FILE "$helm")
 check_env 'SSL_CERT_FILE CA path' "$ssl_cert" 'value:.*athanor-homelab-root-ca/ca\.crt'
 
-# Preserve the load-bearing identity-plane row: ADR-139 changed its mechanism
+# Preserve the load-bearing identity-plane row: ADR-140 changed its mechanism
 # from edge to oidc, and removing the row entirely must not pass silently.
 check 'identity coverage row oidc' '\| vaultwarden\.athanor\.local \| oidc \| n/a \| n/a \(oidc\) \|' docs/conventions/identity-plane-coverage.md
 

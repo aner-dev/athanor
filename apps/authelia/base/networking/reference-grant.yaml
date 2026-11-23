@@ -88,7 +88,7 @@ spec:
     - group: gateway.networking.k8s.io
       kind: HTTPRoute
       namespace: tiles
-    # ADR-139: Vaultwarden no longer uses the edge ExternalAuth backendRef;
+    # ADR-140: Vaultwarden no longer uses the edge ExternalAuth backendRef;
     # native OIDC uses the in-cluster issuer instead, so this consumer entry was
     # removed. Re-add it only if a route here attaches an Authelia filter again.
   to:

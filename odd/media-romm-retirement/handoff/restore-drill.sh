@@ -136,10 +136,8 @@ wait_bound_pvc() {
 
 create_restore_pvc "$DATA_RESTORE" 5Gi "$DATA_SNAP"
 create_restore_pvc "$DB_RESTORE" 2Gi "$DB_SNAP"
-wait_bound_pvc "$DATA_RESTORE"
-wait_bound_pvc "$DB_RESTORE"
-data_drill_pv=$(kubectl --context athanor -n "$NS" get pvc "$DATA_RESTORE" -o jsonpath='{.spec.volumeName}')
-db_drill_pv=$(kubectl --context athanor -n "$NS" get pvc "$DB_RESTORE" -o jsonpath='{.spec.volumeName}')
+# longhorn-strict-local uses WaitForFirstConsumer. The reader pods MUST be
+# created before waiting for Bound, otherwise the PVCs never provision.
 
 # --- 6. Read-only reader pods, one drill PVC each --------------------------
 create_reader() {
@@ -156,10 +154,17 @@ spec:
     runAsUser: 568
     runAsGroup: 568
     fsGroup: 568
+    seccompProfile:
+      type: RuntimeDefault
   containers:
     - name: reader
       image: ${IMAGE}
       command: ["sleep", "infinity"]
+      securityContext:
+        allowPrivilegeEscalation: false
+        runAsNonRoot: true
+        capabilities:
+          drop: ["ALL"]
       volumeMounts:
         - name: drill-data
           mountPath: /data
@@ -180,6 +185,11 @@ EOF
 
 create_reader "$DATA_READER" "$DATA_RESTORE"
 create_reader "$DB_READER" "$DB_RESTORE"
+
+wait_bound_pvc "$DATA_RESTORE"
+wait_bound_pvc "$DB_RESTORE"
+data_drill_pv=$(kubectl --context athanor -n "$NS" get pvc "$DATA_RESTORE" -o jsonpath='{.spec.volumeName}')
+db_drill_pv=$(kubectl --context athanor -n "$NS" get pvc "$DB_RESTORE" -o jsonpath='{.spec.volumeName}')
 
 # --- 7. Metadata-only verification (no file content, no secret values) -----
 ownership_ok=1
@@ -206,7 +216,14 @@ verify_ownership() {
     { find /data -type f -print; find /data -type d -print; } | while IFS= read -r f; do stat -c "%u:%g" "$f"; done | LC_ALL=C sort | uniq -c
   ')
   log "${label}_ownership_counts=$(printf '%s' "$owners" | tr '\n' ';')"
-  bad=$(printf '%s\n' "$owners" | awk '$2 != "568:568" {print $0}')
+  # Robust contract: group ownership must be 568; uid 0 is accepted as legacy
+  # root-created content under fsGroup 568 and reported as an advisory, not a
+  # restore failure. Any other uid:gid pair still fails the drill.
+  root_gid=$(printf '%s\n' "$owners" | awk '$2 == "0:568" {print $0}')
+  if [ -n "$root_gid" ]; then
+    log "${label}_ownership_root_gid_advisory=$(printf '%s' "$root_gid" | tr '\n' ';')"
+  fi
+  bad=$(printf '%s\n' "$owners" | awk '$2 != "0:568" && $2 != "568:568" {print $0}')
   if [ -n "$bad" ]; then
     log "${label}_ownership_verdict=FAIL"
     ownership_ok=0

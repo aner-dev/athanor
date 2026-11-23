@@ -94,6 +94,13 @@ Expect the v3 digest above, one `Running` pod with both TCP probes green, and CO
 | World egress, Tor chaining, leak-proof | **Unproven** — no Tor daemon or E1 leak test exists |
 | gost metrics/alerts | **Gap** — no metrics or alerting proof; no dashboard |
 
+## Post-merge evidence (2026-11-23)
+
+- **Merge:** PR #838 merged; `forgejo/main` is `e01c4ed58547d05425bab77459444b41bd06580c`; `git merge-base --is-ancestor c89120f9… forgejo/main` = yes; 16/16 PR checks successful before merge.
+- **Live read-only (`kubectl` context `athanor`):** gost Deployment image `docker.io/gogost/gost:3.3.3@sha256:f266f957c6e4f8d433ed23202a5745fa4969d08f3f0ef034fb9357345e16ad67`; pod `gost-6f799799b6-rs5vt` 1/1 Running, 0 restarts. Log: TCP-probe EOFs on `:8888`/`:1080` (expected) plus successful CONNECT lines — Lidarr pod `10.42.30.240` → `api.lidarr.audio:443`, HTTP 200 from the pod; Radarr pod `10.42.61.41` → `api.radarr.video:443` (root URL returned 404, CONNECT established); Chaptarr pod `10.42.211.81` → `api2.chaptarr.com:443`, HTTP 200 via env/explicit lowercase proxy. Beets and Transcribe are CronJobs with no live pod; their env/CNP shape stays covered by the offline contract.
+- **Post-merge checks (no cluster):** `mise run testing:contract` → `probes: 7 | PASS 2 | SKIP 5 | FAIL 0 | verdict INCOMPLETE` (P3/P4/P5/P6/P7 need k3d/live — a real gap, not a regression); `mise run testing:workload` → `PASS 8 | FAIL 0 | INCOMPLETE 0`.
+- These observations change neither the continue-only verdict nor the cluster-wide/Tor gates: neither is deployed or proven.
+
 ## Rollback
 
 Revert the repository, tag and digest fields in [`apps/media/gost/base/helm-release.yaml`](../../apps/media/gost/base/helm-release.yaml) to:

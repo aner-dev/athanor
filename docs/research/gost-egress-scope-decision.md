@@ -2,6 +2,10 @@
 
 **Veredicto (2026-11-22): media-only.** El gost existente ya es el proxy HTTP/SOCKS5 de la familia `media` y no debe ampliarse a todo el cluster. La pregunta "¿deberíamos desplegarlo?" tiene dos respuestas: **el despliegue media-only ya existe y está probado**; **un proxy cluster-wide no debe desplegarse hoy**. Recién se reevalúa con un consumidor real fuera de `media` y un ADR de seguridad.
 
+## Nota post-merge (2026-11-23)
+
+El resto de este documento conserva el razonamiento **histórico de 2026-11-22**, anterior al PR #822. PR #838 mergeó la rama de la human guide en `forgejo/main` (`e01c4ed58547d05425bab77459444b41bd06580c`; 16/16 checks del PR en verde antes del merge). Desde ese merge `apps/media/gost/base/helm-release.yaml` pinnea `docker.io/gogost/gost:3.3.3@sha256:f266f957…`: la pin v2 era el estado de la fecha de la decisión; hoy solo aplica al sidecar `miniflux-gost` y al rollback documentado. El veredicto media-only y el rechazo a cluster-wide/Tor no cambian; la evidencia live y los gates se registran en `docs/guides/gost-egress-proxy-human-guide.md`.
+
 ## Pregunta del operador
 
 > "cual era el intent original de la session y woirkflow? media only? y porque deberiamos pensar en cluster-wide? me hiciste pensar.."
@@ -22,7 +26,7 @@
 | `apps/media/gost/base/networking/cnp.yaml:7` | "ingress on :8888 (HTTP) + :1080 (SOCKS5) **from the media family only**" |
 | `apps/media/gost/base/networking/cnp.yaml:25-41` | ingress pinneado a `k8s:io.kubernetes.pod.namespace: media`; egress `world:80/443` solo de gost |
 | `apps/media/chaptarr/base/networking/cnp.yaml:91-101` | único egress de Chaptarr es `media/gost:8888` |
-| `apps/media/gost/base/helm-release.yaml:39-58` | `ginuerzh/gost:2.12.0`, `-L http://:8888`, `-L socks5://:1080`, Nano class, uid 568 |
+| `apps/media/gost/base/helm-release.yaml:39-58` | **Histórico 2026-11-22:** `ginuerzh/gost:2.12.0`, `-L http://:8888`, `-L socks5://:1080`, Nano class, uid 568; ver nota post-merge para la pin v3 actual |
 | `docs/adr/122-l7-dns-egress-standard.md:97-101` | decisión de forma: proxy interno por defecto para workloads con APIs HTTP(S) externas |
 
 El nombre "arr-forward-proxy" en la descripción del CNP es la respuesta corta: se creó para metadata de Lidarr/Beets/Radarr/Chaptarr. No hay ningún consumidor fuera de `media`.
@@ -96,7 +100,7 @@ La sucesión correcta es **v2 → v3**:
 
 - `ginuerzh/gost` v2 está en mantenimiento; su README dice que fue reemplazado.
 - `go-gost/gost` v3 es el proyecto activo; no está deprecado.
-- Hoy se mantiene v2 pinneada con digest porque la lane está probada. Para nuestros listeners v3 conserva la CLI `-L`; YAML es opcional y las features avanzadas (`Routes`/`ServeNodes`) sí requieren conversión.
+- En la decisión de 2026-11-22 se mantenía v2 pinneada con digest porque la lane estaba probada; desde 2026-11-23 `apps/media/gost` pinnea v3 (PR #838, nota post-merge). Para nuestros listeners v3 conserva la CLI `-L`; YAML es opcional y las features avanzadas (`Routes`/`ServeNodes`) sí requieren conversión.
 - Rechazar v3 "porque está deprecated" sería falso. Migrar es un slice separado con su propio risk.
 
 ## 9. Verificación y rollback
@@ -112,7 +116,7 @@ La sucesión correcta es **v2 → v3**:
 - [x] Cluster-wide tiene beneficios, pero ningún trigger hoy.
 - [x] La respuesta a "¿desplegar?" es: media ya desplegado, cluster-wide no.
 - [x] El contrato es estable y el backend es reemplazable.
-- [x] v2 queda pinneada; v3 es el sucesor activo, no el deprecated.
+- [x] Histórico: en 2026-11-22 v2 era la pin; desde 2026-11-23 `apps/media/gost` pinnea v3 (sucesor activo, no el deprecated).
 
 ## Fuentes
 

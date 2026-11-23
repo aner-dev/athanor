@@ -42,6 +42,12 @@ spec:
         - matchLabels:
             app.kubernetes.io/name: "vaultwarden"
             k8s:io.kubernetes.pod.namespace: "vaultwarden"
+        # Miniflux native OIDC (odd/tasks/miniflux-authelia-sso.md S2/S5):
+        # discovery, JWKS and token exchange are server-side legs from the
+        # app pod; without this consumer lane the bridge drops them.
+        - matchLabels:
+            app.kubernetes.io/name: "miniflux"
+            k8s:io.kubernetes.pod.namespace: "miniflux"
       toPorts:
         - ports:
             - port: "8443"

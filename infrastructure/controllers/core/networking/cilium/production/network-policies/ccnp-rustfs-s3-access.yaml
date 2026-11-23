@@ -44,3 +44,15 @@ spec:
         - ports:
             - port: "9000"
               protocol: TCP
+    # Longhorn's instance-manager pods perform BackupTarget S3 calls, but the
+    # chart has no podLabels value for the dynamically created InstanceManager
+    # pod. The namespace-label variants of this selector did not match in the
+    # live policy path (Hubble: INGRESS DENIED), so this rule selects only the
+    # Longhorn instance-manager component, which no other workload carries.
+    - fromEndpoints:
+        - matchLabels:
+            longhorn.io/component: "instance-manager"
+      toPorts:
+        - ports:
+            - port: "9000"
+              protocol: TCP

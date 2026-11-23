@@ -35,6 +35,7 @@ Day-to-day runbooks and references:
 - [GOST egress proxy](gost-egress-proxy-human-guide.md) (human guide: media-only forward proxy, stable consumer interface, verification, rollback, and the gates that remain)
 - [Gateway backends hierarchy](gateway-backends-hierarchy.md) (every hostname → gateway → service:port, and why the layers are shaped that way)
 - [Tailscale usage](tailscale-usage.md) (human guide: enroll Linux/Android, exit node, subnet routes, troubleshooting)
+- [RSS security host inventory](rss-security-host-inventory.md) (Arch/Artix/pacman inventory contract for advisory matching; read-only host commands and human-gated remediation)
 - [Retired reference](windows-to-linux-game-workflow.md) — stub retained for older links; see ADR-139.
 - [Post-VPS headscale operations](post-vps-headscale-operations.md) (runbook for after the VPS purchase: control-plane move, own DERP, exit HA, decommission)
 - [CRD layer explainer](architecture/architecture-layer-crd.md)

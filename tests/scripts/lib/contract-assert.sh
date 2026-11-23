@@ -42,7 +42,10 @@ assert_absent() { # label, fixed string, file
 
 assert_env_value() { # label, env name, expected trimmed value line, file
   local actual
-  actual="$(grep -A1 -F -- "- name: $2" "$4" | sed -n '2p' | sed 's/^[[:space:]]*//' || true)"
+  actual="$(awk -v key="$2" '
+    $0 ~ "^[[:space:]]*- name: " key "[[:space:]]*$" { found = 1; next }
+    found { sub(/^[[:space:]]*/, ""); print; exit }
+  ' "$4")"
   if [[ "$actual" == "$3" ]]; then
     pass "$1"
   else

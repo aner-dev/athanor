@@ -22,8 +22,18 @@ printf '%s\n' \
   'env:' \
   '  - name: HTTP_PROXY' \
   '    value: "http://proxy:8888"' \
+  '  - name: OTHER_KEY' \
+  '    value: "localhost"' \
   '  - name: NO_PROXY' \
   '    value: "http://proxy:8888"' >"$FIXTURE"
+
+PREFIX_FIXTURE="$TMP/prefix-env.yaml"
+printf '%s\n' \
+  'env:' \
+  '  - name: NO_PROXY_EXTRA' \
+  '    value: "prefix-value"' \
+  '  - name: NO_PROXY' \
+  '    value: "target-value"' >"$PREFIX_FIXTURE"
 
 failures=0
 check() {
@@ -48,6 +58,11 @@ FALSE_GREEN="$(cat "$TMP/out")"
 check 'value under another key cannot pass' \
   "$FALSE_GREEN" 'FAIL no false green (got value: "http://proxy:8888")'
 check 'false-green run counts one failure' "$CONTRACT_FAILURES" '1'
+
+contract_reset
+assert_env_value 'exact key match' NO_PROXY 'value: "target-value"' "$PREFIX_FIXTURE" >"$TMP/out"
+check 'prefixed key cannot supply value' "$(cat "$TMP/out")" 'PASS exact key match'
+check 'prefixed key counters stay green' "$CONTRACT_FAILURES" '0'
 
 contract_reset
 assert_env_value 'missing key' ABSENT 'value: "x"' "$FIXTURE" >"$TMP/out"

@@ -85,8 +85,9 @@ eq S4_ssl "$(v SSL_CERT_FILE)" \
   "$(y '.spec.values.persistence."trust-manager-root-ca".globalMounts[0].path' "$M")/ca.crt"
 eq S4_ca_label "$(y '.metadata.labels."trust.athanor.io/root-ca"' "$MN")" true
 eq S4_cnp_egress "$(y '.spec.egress | map(select(.toPorts[0].ports[0].port == "8443")) | .[0].toPorts[0].ports[0].port' "$MC")" 8443
+# ADR-140 adds the Vaultwarden consumer to the shared issuer CNP.
 eq S4_cnp_consumers "$(y '.spec.ingress[0].fromEndpoints | map(.matchLabels | .["app.kubernetes.io/name"] + "/" + (.["k8s:io.kubernetes.pod.namespace"] // "-")) | join(",")' "$AC")" \
-  forgejo/forgejo,grafana/grafana,jellyfin/-,audiobookshelf/media,miniflux/miniflux
+  forgejo/forgejo,grafana/grafana,jellyfin/-,audiobookshelf/media,vaultwarden/vaultwarden,miniflux/miniflux
 
 eq S2_route_filters "$(y '.spec.rules[0].filters // [] | length' "$MR")" 0
 eq S2_route_backend "$(y '.spec.rules[0].backendRefs | map(.name + ":" + (.port | tostring)) | join(",")' "$MR")" miniflux:8080

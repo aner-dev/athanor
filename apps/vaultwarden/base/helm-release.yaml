@@ -75,6 +75,39 @@ spec:
                 value: "false"
               - name: WEB_VAULT_ENABLED
                 value: "true"
+              # Native Authelia OIDC (T2/S2/S5): the web vault offers
+              # "Sign in with Authelia" and creates its own session. The edge
+              # ExternalAuth filter is removed so identity is checked once
+              # (ADR-119, Miniflux precedent).
+              - name: SSO_ENABLED
+                value: "true"
+              # Local email/password remains the break-glass path (S6); the
+              # master password is still required after SSO to decrypt the
+              # vault (S3, upstream limitation).
+              - name: SSO_ONLY
+                value: "false"
+              - name: SSO_AUTHORITY
+                value: "https://auth.athanor.local"
+              - name: SSO_SCOPES
+                value: "profile email"
+              - name: SSO_PKCE
+                value: "true"
+              - name: SSO_CLIENT_ID
+                value: "vaultwarden"
+              - name: SSO_CLIENT_SECRET
+                valueFrom:
+                  secretKeyRef:
+                    name: vaultwarden-config
+                    key: SSO_CLIENT_SECRET
+              # Server-side discovery/JWKS/token legs must reach the in-cluster
+              # issuer directly, not through any HTTP proxy. Values copied from
+              # the Miniflux OIDC precedent (helm-release.yaml L82-85).
+              - name: NO_PROXY
+                value: "auth.athanor.local,10.43.250.10,localhost,127.0.0.1"
+              - name: no_proxy
+                value: "auth.athanor.local,10.43.250.10,localhost,127.0.0.1"
+              - name: SSL_CERT_FILE
+                value: "/etc/trust-manager/bundles/athanor-homelab-root-ca/ca.crt"
             probes:
               # Verified at the exact image revision (label
               # org.opencontainers.image.revision=6ed6921cc2b0e03b4d74189574d2a5e71c512e97):
@@ -118,6 +151,14 @@ spec:
                 drop:
                   - ALL
     defaultPodOptions:
+      # auth.athanor.local resolves only inside this pod to the pinned issuer
+      # ClusterIP (apps/authelia/base/networking/in-cluster-issuer/service.yaml),
+      # so OIDC discovery/token calls never traverse the Gateway VIP. Same
+      # mechanism as Miniflux (helm-release.yaml L209-214).
+      hostAliases:
+        - ip: "10.43.250.10"
+          hostnames:
+            - "auth.athanor.local"
       securityContext:
         # The image declares no USER (root by default); pin a non-root uid so
         # restricted PSS admits the pod. fsGroup gives that uid the PVC.
@@ -162,3 +203,12 @@ spec:
         type: emptyDir
         globalMounts:
           - path: /tmp
+      # Trust roots for the pod-side OIDC TLS legs. Same house bundle and
+      # mount path as the Miniflux OIDC consumer (helm-release.yaml L198-203);
+      # SSL_CERT_FILE above points at ca.crt in this mount.
+      trust-manager-root-ca:
+        type: secret
+        name: athanor-homelab-root-ca-bundle
+        globalMounts:
+          - path: /etc/trust-manager/bundles/athanor-homelab-root-ca
+            readOnly: true

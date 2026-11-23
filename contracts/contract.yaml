@@ -89,6 +89,7 @@ spec:
           oidc_client_forgejo_secret: oidc_client_forgejo_secret
           oidc_client_jellyfin_secret: oidc_client_jellyfin_secret
           oidc_client_audiobookshelf_secret: oidc_client_audiobookshelf_secret
+          oidc_client_vaultwarden_secret: oidc_client_vaultwarden_secret
       properties:
         - name: oidc_client_grafana_secret
           generator: external:AUTHELIA_OIDC_GRAFANA_CLIENT_SECRET
@@ -104,6 +105,10 @@ spec:
           rotationOwner: operator
         - name: oidc_client_audiobookshelf_secret
           generator: external:AUTHELIA_OIDC_AUDIOBOOKSHELF_CLIENT_SECRET
+          rotationClass: external
+          rotationOwner: operator
+        - name: oidc_client_vaultwarden_secret
+          generator: external:VAULTWARDEN_OIDC_CLIENT_SECRET
           rotationClass: external
           rotationOwner: operator
       consumers:
@@ -805,6 +810,24 @@ contract:ceremony; the agent never reads, writes or prints them."
         - apps/vaultwarden/base/security/external-secret.yaml
         - apps/vaultwarden/base/helm-release.yaml
       notes: "Vaultwarden admin-panel token (native break-glass credential under the internal-only Authelia edge, ADR-134). Generated at converge, never pasted; the app reads ADMIN_TOKEN at container start, so a rotation needs a new pod, not just an ESO refresh. No machine material belongs in this payload."
+
+    # --- vaultwarden -----------------------------------------------------
+    - namespace: vaultwarden
+      path: k8s/vaultwarden/vaultwarden
+      responsibility: config
+      target:
+        secretName: vaultwarden-config
+        keys:
+          sso_client_secret: SSO_CLIENT_SECRET
+      properties:
+        - name: sso_client_secret
+          generator: external:VAULTWARDEN_OIDC_CLIENT_SECRET
+          rotationClass: external
+          rotationOwner: operator
+      consumers:
+        - apps/vaultwarden/base/security/external-secret.yaml
+        - apps/vaultwarden/base/helm-release.yaml
+      notes: "ADR-139: one client credential, two projections (Authelia + Vaultwarden)."
 
     # --- victoriametrics --------------------------------------------------
     - namespace: victoriametrics

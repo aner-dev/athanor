@@ -58,19 +58,18 @@ or a transcript. For personal devices: single-use, ≤1h expiry (defaults).
 Do NOT pass `--tags` (tags come from the key, not the client) and do NOT use
 `--reusable` for a phone.
 
-**Phone steps (Tailscale Android app):**
+**Phone steps (Tailscale Android app):** — canonical flow vendored at
+`docs/research/tailscale-android-headscale-enrollment.md` (headscale official
+docs + tailscale issue #16001). The main-screen **Log in** button is NOT the
+preauthkey path: it uses tailscale.com and redirects there.
 
-1. Any network — home LAN or off-LAN. Since ADR-137/138 the same URL
-   works everywhere: Blocky resolves `vpn.athanor.fyi` to the in-cluster
-   HAProxy TLS front, and off-LAN the Cloudflare edge/tunnel reaches the
-   same HAProxy. No network-dependent server switching.
-2. In the app: ⋮ → **Accounts** → **Log in** → **Other server** (or the
-   "Use custom server" field) → `https://vpn.athanor.fyi`.
-3. Authenticate. If the app asks for a key, paste the minted pre-auth key;
-   if it opens a browser login instead, sign in with the server's configured
-   auth method and approve from the headscale side when prompted.
-4. Stale node identity from the old enrollment: ⋮ → Accounts → **Log out**
-   first, then re-login. On the server, the old node record (ID 5) may remain
+1. Any network. Blocky/Hairpin no longer matter: one URL everywhere.
+2. ⋮ → **Accounts** → kebab (three dots) → **Use an alternate server** →
+   `https://vpn.athanor.fyi`. If a login browser opens, **close it**.
+3. ⋮ → **Accounts** → kebab → **Use an auth key** → paste the key.
+4. Only if needed, tap **Log in** on the main screen (after step 3).
+5. Stale node identity from the old enrollment: remove that account from
+   Accounts first. On the server, the old node record (ID 5) may remain
    offline — do not delete it unless the human explicitly authorizes
    `nodes expire -i 5` / `nodes delete -i 5`.
 

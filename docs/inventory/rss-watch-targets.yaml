@@ -1,0 +1,37 @@
+# Vendored inventory SSOT for deterministic security-advisory triage.
+# Commands only and a digest placeholder are stored here; no raw pacman output,
+# credential, key material or private configuration belongs in this file.
+version: 1
+hosts:
+  - id: workstation
+    distro: artix
+    package_manager: pacman
+    collected_at: "2026-11-23T00:00:00Z"
+    evidence: "pacman -Q, pacman -Qu, checkupdates; sha256:not-supplied"
+    evidence_digest_status: "not-supplied-by-parent"
+    # Applies to every package below: Arch advisory names/versions are NOT
+    # mapped to Artix. Do not claim Arch -> Artix equivalence.
+    arch_equivalence: false
+    arch_equivalence_status: ambiguous
+    arch_equivalence_scope: "all Artix packages listed below"
+    packages:
+      linux: "7.1.9.artix1-2"
+      nginx: "1.30.7-1"
+      podman: "6.2.0-1"
+      openssl: "4.1.0-1"
+repo:
+  evidence: "git show (read-only manifests); sha256:not-supplied"
+  declared_versions:
+    # infrastructure/controllers/core/networking/cilium/base/repository-oci.yaml
+    # OCIRepository ref.tag; a vendored chart copy at 1.19.1 also exists.
+    cilium: "1.20.4"
+    # infrastructure/controllers/core/networking/cilium/base/charts/
+    # cilium-1.19.1/cilium/values.yaml: envoy.image.tag (chart default).
+    envoy: "v1.35.9-1770979049-232ed4a26881e4ab4f766f251f258ed424fff663"
+    # apps/forgejo/base/helm-release.yaml: forgejo image tag (chart 17.3.2).
+    forgejo: "17.0.1-rootless"
+    # apps/forgejo/base/storage/database-postgres.yaml and
+    # apps/miniflux/base/storage/cluster-postgresql.yaml: imageName.
+    postgres: "16.1"
+    # apps/miniflux/base/helm-release.yaml: miniflux image tag.
+    miniflux: "2.3.5"

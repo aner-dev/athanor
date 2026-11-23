@@ -37,7 +37,8 @@ before the PR is reviewed and merged.
   the in-cluster Authelia issuer on `:443` for OIDC, and `miniflux-gost:8888`.
   Both `HTTP_PROXY` and `HTTPS_PROXY`
   target that CONNECT listener, so Go sends http and https feed GETs through
-  the proxy. The proxy policy admits only Miniflux pods inbound and world TCP
+  the proxy. The sidecar uses the same `gogost/gost:3.3.3` digest as the media
+  proxy. The proxy policy admits only Miniflux pods inbound and world TCP
   80/443 outbound. No DNS lane is duplicated and no external-name peer rules
   are authored.
 - Observability: `METRICS_COLLECTOR=1`, Service label

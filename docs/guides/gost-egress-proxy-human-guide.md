@@ -17,7 +17,7 @@ Continue the work only as a bounded closeout: observe the post-merge rollout and
 |---|---|---|---|
 | [`apps/media/gost`](../../apps/media/gost/base/helm-release.yaml) | Deployed; v3 image merged in PR #822 (`21332f764`) | `media` namespace only | `gogost/gost:3.3.3@sha256:f266f957c6e4f8d433ed23202a5745fa4969d08f3f0ef034fb9357345e16ad67`; listeners `-L http://:8888 -L socks5://:1080` |
 | [`gost-cnp`](../../apps/media/gost/base/networking/cnp.yaml) | Deployed | Ingress from `media` pods only; egress `world:80/443` on the proxy | The one deliberately broad lane; DNS rides the cluster-wide baseline |
-| [Miniflux sidecar](../../apps/miniflux/base/helm-release-gost.yaml) | Separate release in `apps/miniflux/` | `miniflux` namespace only | Still `ginuerzh/gost:2.12.0`, HTTP CONNECT only; app uses `http://miniflux-gost:8888`. **Not** the media proxy |
+| [Miniflux sidecar](../../apps/miniflux/base/helm-release-gost.yaml) | Separate release in `apps/miniflux/` | `miniflux` namespace only | Same v3 pin as the media proxy, HTTP CONNECT only; app uses `http://miniflux-gost:8888`. **Not** the media proxy |
 | [Tor HTTP CONNECT sidecar](../research/tor-http-connect-sidecar.md) | Design only | Future Miniflux slice | No Tor daemon, no Service, no leak proof. Anonymity claims are forbidden until E1 gates pass |
 | Cluster-wide proxy | Not authorized | — | Needs a real consumer outside `media` and a security ADR; see the [scope decision](../research/gost-egress-scope-decision.md) |
 

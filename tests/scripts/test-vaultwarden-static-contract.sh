@@ -42,4 +42,31 @@ else
   echo 'PASS no literal admin token value'
 fi
 
+# ADR-119 §4 / apps/authelia/README.md template: an ExternalAuth filter without
+# allowedResponseHeaders makes Cilium copy every Authelia response header into
+# the upstream request. On the native login POST that overwrites the form
+# framing and Rocket returns 415. Pin the explicit identity-header allowlist.
+route='apps/vaultwarden/base/networking/route-http.yaml'
+response_headers=$(awk '
+  /^[[:space:]]+allowedResponseHeaders:[[:space:]]*$/ { level = match($0, /[^ ]/) - 1; inside = 1; next }
+  inside {
+    if ($0 ~ /[^ ]/ && match($0, /[^ ]/) - 1 <= level) inside = 0
+    else print
+  }
+' "$route")
+if [ -n "$response_headers" ]; then
+  echo 'PASS ext-authz response header allowlist'
+  for header in Remote-User Remote-Groups Remote-Name Remote-Email; do
+    if printf '%s\n' "$response_headers" | grep -qE "^[[:space:]]*-[[:space:]]+[\"]?${header}[\"]?[[:space:]]*$"; then
+      echo "PASS ext-authz response header ${header}"
+    else
+      echo "FAIL ext-authz response header ${header} (${route})"
+      fail=1
+    fi
+  done
+else
+  echo "FAIL ext-authz response header allowlist (${route})"
+  fail=1
+fi
+
 exit "$fail"

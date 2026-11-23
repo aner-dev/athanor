@@ -11,7 +11,9 @@ resources:
   - networking/cnp-gost.yaml
   - networking/route-http.yaml
   - observability/service-scrape.yaml
+  - security/external-secret.yaml
   - storage/cluster-postgresql.yaml
+  - storage/cnp-db.yaml
 
 labels:
   - includeSelectors: false # never mutate immutable selectors

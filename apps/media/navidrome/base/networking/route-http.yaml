@@ -1,7 +1,9 @@
-# S4: INTERNAL ONLY. The parentRef names internal-gateway; there is no
+# S4 + TEMPORARY LAN HTTP: both parentRefs name internal-gateway; there is no
 # external-gateway parent anywhere in this file, and none may be added without
 # a new authorization — the music library is a family service, not an exposed
-# app.
+# app. The `http` listener is a cleartext, LAN-only provision for Subsonic
+# clients while the tailnet path is unfinished. It must be removed once phone
+# playback over Headscale is proven (odd/tasks/navidrome-lan-http.md).
 #
 # TIMEOUTS NOTE: Subsonic clients stream audio for the whole duration of a
 # track and keep long-poll/queue sessions open. Gateway API leaves the route
@@ -62,6 +64,12 @@ metadata:
   namespace: media
 spec:
   parentRefs:
+    # Temporary LAN HTTP for native Subsonic clients. The `/rest` and `/share`
+    # header strips below are per-rule, so they apply on both listeners; the
+    # Authelia-gated `/` rule remains a browser path only.
+    - name: internal-gateway
+      namespace: kube-system
+      sectionName: http
     - name: internal-gateway
       namespace: kube-system
       sectionName: websecure

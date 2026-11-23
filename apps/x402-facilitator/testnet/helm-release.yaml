@@ -1,0 +1,102 @@
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: x402-facilitator-testnet
+  namespace: finance-hub
+spec:
+  targetNamespace: finance-hub
+  interval: 1h
+  chartRef:
+    kind: OCIRepository
+    name: app-template
+    namespace: flux-system
+
+  values:
+    global:
+      nameOverride: x402-facilitator-testnet
+      fullnameOverride: x402-facilitator-testnet
+
+    controllers:
+      main:
+        type: deployment
+        replicas: 1
+        annotations:
+          reloader.stakater.com/auto: "true"
+        containers:
+          main:
+            image:
+              repository: registry.athanor.local/athanor/x402-facilitator
+              tag: sha256-dbf4efdbdd72cf23233e33468a706c01d57d647d085d0884b6d23f06605253fd
+              pullPolicy: IfNotPresent
+
+            env:
+              - name: FACILITATOR_CONFIG_PATH
+                value: "/etc/facilitator/config.toml"
+              - name: FACILITATOR_SIGNER_KEY
+                valueFrom:
+                  secretKeyRef:
+                    name: x402-facilitator-testnet-secrets
+                    key: FACILITATOR_SIGNER_KEY
+              - name: RPC_URL
+                valueFrom:
+                  secretKeyRef:
+                    name: x402-facilitator-testnet-secrets
+                    key: RPC_URL
+            probes:
+              liveness:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /health
+                    port: http
+                  initialDelaySeconds: 10
+                  periodSeconds: 10
+              readiness:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /api/health
+                    port: http
+                  initialDelaySeconds: 5
+                  periodSeconds: 10
+            resources:
+              requests:
+                cpu: 100m
+                memory: 128Mi
+              limits:
+                cpu: 500m
+                memory: 256Mi
+            securityContext:
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities:
+                drop:
+                  - ALL
+    defaultPodOptions:
+      imagePullSecrets:
+        - name: x402-facilitator-testnet-config
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+    service:
+      main:
+        controller: main
+        labels:
+          athanor.io/probe: blackbox
+        ports:
+          http:
+            port: 8080
+    persistence:
+      config:
+        type: configMap
+        name: x402-facilitator-config
+        globalMounts:
+          - path: /etc/facilitator/config.toml
+            subPath: config.toml
+            readOnly: true

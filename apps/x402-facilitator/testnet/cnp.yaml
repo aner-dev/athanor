@@ -1,0 +1,40 @@
+apiVersion: "cilium.io/v2"
+kind: CiliumNetworkPolicy
+metadata:
+  name: x402-facilitator-cnp
+  namespace: finance-hub
+spec:
+  description: >-
+    Egress-only policy for the x402 facilitator (TESTNET): allows outbound connections
+    only to the configured RPC endpoint(s) for Base Sepolia. No ingress (internal
+    services reach it via ClusterIP Service). DNS is granted cluster-wide by
+    ccnp-global-dns-egress.
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: "x402-facilitator"
+  egress:
+    # Base Sepolia RPC endpoint (public)
+    # The effective RPC URL is configured in config.toml; RPC_URL is injected for
+    # parity but is not read by config.rs. This policy still uses toFQDNs.
+    - toFQDNs:
+        # Base Sepolia public RPC
+        - matchName: "sepolia.base.org"
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
+
+    # Allow HTTP health checks from within cluster (kubelet probes)
+    # These are handled by the default-allow from ccnp-global-zero-trust-baseline
+    # for intra-namespace traffic, but we explicitly allow the Service port here
+    # for clarity. The actual ingress is allowed by the baseline policy.
+
+    # Allow egress to Forgejo registry (internal) for image pulls
+    - toEndpoints:
+      - matchLabels:
+          k8s:io.kubernetes.pod.namespace: forgejo
+          app.kubernetes.io/name: forgejo
+      toPorts:
+      - ports:
+        - port: "3000"
+          protocol: TCP

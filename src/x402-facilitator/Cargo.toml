@@ -1,0 +1,32 @@
+[package]
+name = "x402-facilitator"
+version = "0.1.0"
+edition = "2021"
+description = "Self-hosted x402 facilitator for Base mainnet with USDC eip-3009"
+
+[dependencies]
+x402-facilitator-local = "2.0.2"
+x402-types = "2.0.2"
+x402-chain-eip155 = { version = "2.0.2", features = ["facilitator"] }
+axum = { version = "0.8", default-features = false }
+tokio = { version = "1", features = ["full"] }
+tracing = { version = "0.1", features = ["std"] }
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+toml = "0.8"
+anyhow = "1.0"
+prometheus-client = "0.25"
+metrics = "0.21"
+metrics-exporter-prometheus = "0.13"
+url = "2.5"
+config = { version = "0.14", features = ["toml"] }
+
+[dev-dependencies]
+tokio = { version = "1", features = ["full", "test-util"] }
+serde_json = "1"
+axum-test = { version = "21" }
+
+[[bin]]
+name = "x402-facilitator"
+path = "main.rs"

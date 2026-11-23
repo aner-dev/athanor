@@ -1005,3 +1005,49 @@ contract:ceremony; the agent never reads, writes or prints them."
       consumers:
         - Velero server + node-agent (BSL credential file via existingSecret)
       notes: s3 keys are bucket-scoped RustFS credentials issued outside OpenBao; `cloud` is not stored; ESO renders the INI from the s3 properties via target.template (commit 5a60ff46); `token` dropped 2026-11-01 (pre-contract legacy, no consumer, origin unconfirmable — fresh review session).
+
+    # --- x402-facilitator-testnet ----------------------------------------
+    - namespace: finance-hub
+      path: k8s/finance-hub/x402-facilitator-testnet
+      responsibility: secrets
+      target:
+        secretName: x402-facilitator-testnet-secrets
+        keys:
+          facilitator_signer_key: FACILITATOR_SIGNER_KEY
+          rpc_url: RPC_URL
+      properties:
+        - name: facilitator_signer_key
+          generator: human-ceremony
+          rotationClass: manual
+          rotationOwner: operator
+        - name: rpc_url
+          generator: human-ceremony
+          rotationClass: manual
+          rotationOwner: operator
+      consumers:
+        - apps/x402-facilitator/testnet/external-secret.yaml
+        - apps/x402-facilitator/testnet/helm-release.yaml
+      notes: "Dedicated disposable Base Sepolia facilitator signer key and RPC URL; no wallet seed or mainnet funds."
+
+    # --- x402-facilitator-testnet ----------------------------------------
+    - namespace: finance-hub
+      path: k8s/finance-hub/x402-facilitator-testnet
+      responsibility: config
+      target:
+        secretName: x402-facilitator-testnet-config
+        keys:
+          username: username
+          password: password
+      properties:
+        - name: username
+          generator: human-ceremony
+          rotationClass: manual
+          rotationOwner: operator
+        - name: password
+          generator: human-ceremony
+          rotationClass: manual
+          rotationOwner: operator
+      consumers:
+        - apps/x402-facilitator/testnet/externalsecret-registry.yaml
+        - apps/x402-facilitator/testnet/helm-release.yaml
+      notes: "Forgejo registry pull credential for the x402 facilitator testnet image; least-privilege read:package token."

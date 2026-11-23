@@ -1,0 +1,22 @@
+[package]
+name = "premium-api"
+version = "0.1.0"
+edition = "2021"
+description = "Testnet-only x402-protected Axum demo API (no real funds or credentials)"
+
+[dependencies]
+x402-axum = "2.0.2"
+x402-types = "2.0.2"
+x402-chain-eip155 = { version = "2.0.2", features = ["server"] }
+axum = { version = "0.8", default-features = false, features = ["http1", "json", "tokio"] }
+tokio = { version = "1", features = ["full"] }
+serde_json = "1"
+url = "2.5"
+anyhow = "1.0"
+
+[dev-dependencies]
+axum-test = "21"
+
+[[bin]]
+name = "premium-api"
+path = "main.rs"

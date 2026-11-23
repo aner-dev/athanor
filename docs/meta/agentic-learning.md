@@ -66,6 +66,17 @@ this loop makes the tuition stick.
    teaching the bypass. Verify the reader (worktrees + skill registries), and
    assert the user-visible effect, not just the internal mechanism. See
    `docs/research/postmortem-2026-11-22-gh-popup-recurrence.md`.
+8. **Exact assertions must index by key and survive a mutation probe.** A broad
+   `grep -F` for an env value is false-green when the same string appears under
+   another key. Assert the exact value line of the named key and prove the check
+   fails when only that key is mutated. Promoted 2026-11-23 after a NO_PROXY
+   assertion passed with the OIDC bypass removed. See
+   `tests/scripts/lib/contract-assert.sh`.
+9. **An unavailable lane is not a green lane.** When k3d or another prescribed
+   validator cannot start for an environmental reason, record the failed command,
+   the substitute mechanism and the reduced coverage in the tracker. A disposable
+   container may prove CLI/listener/forwarding, never the whole lane. Promoted
+   2026-11-23 after k3d could not start without delegated cgroup controllers.
 
 ## Transplanted from Hermes-agent (2026-10-12 — replicate, don't integrate)
 

@@ -74,6 +74,14 @@ spec:
                 - "X-Forwarded-Proto"
                 - "X-Forwarded-Host"
                 - "X-Forwarded-For"
+              # Without an explicit response allowlist Cilium falls back to
+              # forwarding every Authelia 200 response header upstream. The
+              # login POST then loses its form framing and Rocket answers 415.
+              allowedResponseHeaders:
+                - "Remote-User"
+                - "Remote-Groups"
+                - "Remote-Name"
+                - "Remote-Email"
       backendRefs:
         # app-template service.main with fullnameOverride: `vaultwarden`,
         # container port 80 (Vaultwarden's default ROCKET_PORT). This name/port

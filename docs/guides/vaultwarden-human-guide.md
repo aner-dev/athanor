@@ -40,7 +40,8 @@ This is the daily-use guide for the internal web vault at `https://vaultwarden.a
 | Native API probe → `401` | Expected app-native auth response (measured in-pod); not a browser failure | Do not install native clients or open an API lane |
 | `vaultwarden.athanor.local` does not resolve to `192.168.100.241` | The internal name is not resolving from your network (Blocky is the LAN resolver; off-LAN needs tailnet routes and DNS) | Check resolver/LAN or tailnet status before entering any credential |
 | Pod not Running/Ready | The workload is unhealthy; post-merge state was Running/Ready | Pause vault edits; check pod and HelmRelease status |
-| Login shows "unexpected error" and logs show `POST /identity/connect/token => 415` | Browser/gateway sent an unsupported Content-Type; the server accepts `application/x-www-form-urlencoded` only | Retry in a private window without KeePassXC-Browser; in DevTools Network check the `Content-Type` of `/identity/connect/token` before changing any server config |
+| Login shows "unexpected error" and logs show `POST /identity/connect/token => 415` | The route's ExternalAuth filter was missing `allowedResponseHeaders`, so Cilium copied Authelia's response headers into the login POST and broke its form framing | Check that the HTTPRoute filter declares `Remote-User`, `Remote-Groups`, `Remote-Name` and `Remote-Email` as response headers; a private-window retry is not a fix |
+| After Authelia sign-in the web vault still asks for its own login | Expected: ADR-119 uses an Authelia edge gate **plus** the app's native login; there is no Vaultwarden OIDC client by design | Complete the native login with the account master passphrase; the Authelia session does not replace it |
 | Backup SIGNAL red (P6) | Known signal; drill pending, no restore proof | Keep KeePassXC as the source; follow the testing plan, do not assume restore |
 
 ## What is not configured yet

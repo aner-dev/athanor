@@ -12,6 +12,8 @@ One file per surprise. Small, dated, searchable. If it grows into a decision, it
 
 ## Index
 
+- 2026-11-23-longhorn-wffc-restore-drill.md
+- 2026-11-23-cilium-identity-allowlist.md
 - 2026-11-23-miniflux-oidc-proxy-and-cnp-dnat.md
 - 2026-11-20-longhorn-single-node-no-drain.md
 - 2026-11-20-crw-search-was-disabled.md
@@ -187,3 +189,4 @@ One file per surprise. Small, dated, searchable. If it grows into a decision, it
 - 2026-11-17-komga-double-volume-entry.md
 - 2026-11-19-hubble-forwarded-is-not-delivery.md
 - 2026-11-22-merged-fix-stale-reader-surface.md
+- 2026-11-23-forgejo-runner-pid1-zombie-git.md

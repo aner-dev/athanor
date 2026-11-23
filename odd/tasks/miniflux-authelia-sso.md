@@ -23,12 +23,12 @@ S7. "Lee el contexto de config as code. Or through API context del home lab. Ya 
 ## Tasks
 
 T1 [x] S1-S3, S6 — Confirm live root causes by reading manifests, route, pod env, logs and API behavior; parent inline; commit: doc-only evidence below.
-T2 [x] S4 — Broker contract changes for the two mirrored OIDC client-secret properties and stage the secret ceremony; parent inline + contract broker; commit: pending.
-T3 [x] S2, S5 — Add the Miniflux OIDC client and groups claim to Authelia without disturbing Grafana/Forgejo; parent inline; commit: pending.
-T4 [x] S2, S5 — Wire Miniflux native OIDC env, in-cluster issuer host alias, CA trust, CNP egress and remove the duplicate edge ExternalAuth filter; parent inline; commit: pending.
-T5 [x] S3, S4, S6 — Rotate the admin password payload and reset the existing Miniflux admin through the supported CLI/API path; parent inline; commit: pending.
-T6 [x] S2-S7 — Apply on the live cluster, verify discovery/token endpoints, admin login, SSO redirect and no regressions; parent inline; commit: pending.
-T7 [ ] S7 — Run gates, independent verifier, docs updates and commit the reviewed slices; parent inline + gentle-ai-verify; commit: pending.
+T2 [x] S4 — Broker contract changes for the two mirrored OIDC client-secret properties and stage the secret ceremony; parent inline + contract broker; commit: ee3a7385.
+T3 [x] S2, S5 — Add the Miniflux OIDC client and groups claim to Authelia without disturbing Grafana/Forgejo; parent inline; commit: ee3a7385.
+T4 [x] S2, S5 — Wire Miniflux native OIDC env, in-cluster issuer host alias, CA trust, CNP egress and remove the duplicate edge ExternalAuth filter; parent inline; commit: ee3a7385.
+T5 [x] S3, S4, S6 — Rotate the admin password payload and reset the existing Miniflux admin through the supported CLI/API path; parent inline; commit: ee3a7385.
+T6 [x] S2-S7 — Apply on the live cluster, verify discovery/token endpoints, admin login, SSO redirect and no regressions; parent inline; commit: ee3a7385.
+T7 [x] S7 — Run gates, independent verifier, docs updates and commit the reviewed slices; parent inline + gentle-ai-verify; commit: this closing slice.
 
 ## Log
 
@@ -61,3 +61,10 @@ L4 (implementation evidence, 2026-11-23):
 - Local gates: `kustomize build apps/miniflux/base` PASS, Authelia YAML parse PASS, contract gate PASS, `git diff --check` PASS.
 
 L5 (remaining human-only proof): the full browser click-through with the real Authelia credentials is not runnable by the agent. Expected observation after the click: Authelia portal → redirect to `https://miniflux.athanor.local/oauth2/oidc/callback` → authenticated Miniflux session, with the Authelia identity mapped to admin by the `groups` claim.
+
+L6 (verification and slice boundary, 2026-11-23):
+- Implementation slice: `ee3a738568ae4688d225b61633e2bed60f79c686` — `fix(identity): wire Miniflux native Authelia OIDC` (signed, 11 files, 220 insertions / 39 deletions). It holds T1-T6 and the live evidence above.
+- Independent `gentle-ai-verify` verdict: PASS for committed configuration and git hygiene, no blockers. It reproduced the contract gate (150 checks), `kustomize build` (484 lines), 78 static assertions and a durable 34-assertion probe; existing OIDC clients, ESO entries and admin properties are byte/canonical-equal to base.
+- Durable probe landed as `tests/scripts/test-miniflux-authelia-sso.sh`; `BASE=5cebb8d… tests/scripts/test-miniflux-authelia-sso.sh` exited 0 with `PASS`.
+- `bash scripts/check-base-integrity.sh --base forgejo/main --all` PASS: HEAD descends from 5cebb8dbe, 0 tree drift, 1 ahead / 0 behind.
+- Closing slice: test + evidence only, no new behavior. Live click-through remains the one human-only acceptance step (L5).

@@ -1,6 +1,6 @@
 # ADR-134: Vaultwarden Exposure Options
 
-- **Status:** Accepted
+- **Status:** Superseded by ADR-139
 - **Date:** 2026-11-21
 - **Deciders:** Aner
 - **Technical Domain:** Security

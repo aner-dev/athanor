@@ -2,7 +2,7 @@
 
 Objective: close the missing operator-facing guide for the GOST proxy work, after proving what actually landed in `forgejo/main` and what remains open. No manifests, no cluster mutation, no new proxy deployment.
 
-Status: Active. Date: 2026-11-23 (created).
+Status: Closed. Date: 2026-11-23 (merged). Merge commit `e01c4ed58`, PR #838, `forgejo/main` at `e01c4ed58547d05425bab77459444b41bd06580c`.
 Branch `docs/gost-proxy-human-guide` from `forgejo/main` (`0891f0a2a`). Delivery: one human guide under `docs/guides/` plus its index entry. Test runner: `scripts/check-doc-links.sh`, `scripts/check-odd-plan.sh`.
 Lane: L2-L3 local
 
@@ -24,6 +24,7 @@ The proxy work spans several lanes (arr forward proxy, gost v3 migration, Minifl
 - T1 [x] S1,S2 — Audit documentation, Engram and code; produce the verdict and the list of remaining executions. Route: inline. Commit `5da3d784`; evidence L2-L4, handoff.
 - T2 [x] S3,S4,S5 — Author `docs/guides/gost-egress-proxy-human-guide.md` with quick path, architecture table, consumers, verification, rollback, gates, and index the guide in `docs/guides/README.md`. Route: inline. Commit `5da3d784`; evidence L5, handoff.
 - T3 [x] S5,S6 — Run scoped checks (`check-doc-links`, `check-odd-plan`, structural assertions), record handoff, and commit the documentation work unit. Route: inline. Commit `5da3d784`; evidence L6, handoff.
+- T4 [x] S4,S5 — Post-merge evidence and stale-doc correction: record the #838 merge and read-only live/check evidence, add the guide's `## Post-merge evidence (2026-11-23)`, and label the pre-#822 reasoning historical in both research docs. Route: inline (worker authored, parent committed). Handoff envelope: `odd/gost-proxy-human-guide/handoff/plan.md` (T4).
 
 ## Log
 
@@ -34,3 +35,4 @@ The proxy work spans several lanes (arr forward proxy, gost v3 migration, Minifl
 - L5 (handoff, 2026-11-23): `odd/gost-proxy-human-guide/handoff/plan` — T1, T2. Guide written at `docs/guides/gost-egress-proxy-human-guide.md` and indexed in `docs/guides/README.md` (Door 2 and Full index). It separates the media gost v3 workload from the Miniflux v2 sidecar, documents the stable interface and five consumers, and states the continue-only-for-closeout verdict with residual gates.
 - L6 (handoff, 2026-11-23): `odd/gost-proxy-human-guide/handoff/plan` — T3. Scoped checks all exit 0: `scripts/check-doc-links.sh docs/guides/gost-egress-proxy-human-guide.md docs/guides/README.md odd/tasks/gost-proxy-human-guide.md` → `3 file(s) scanned | findings 0 | baseline 0 | NEW 0 | stale 0`; `scripts/check-odd-plan.sh odd/tasks/gost-proxy-human-guide.md` → `PASS 1 | FAIL 0`; `bash tests/gost-v3-contract.sh` → `45 assertions, 0 FAIL`. No cluster, host/VPS, manifest, ADR, consumer edit or secret was touched.
 - L7 (commit evidence, 2026-11-23): tracker opened in `8eb09700`; guide, index row, handoff and task closure landed in work unit `5da3d784`. This evidence line is recorded in a follow-up docs-only commit; no source behavior changed.
+- L8 (closeout, 2026-11-23): operator, verbatim: "mergeá, tira post-mrege y testing, y ejecuta todo lo pendiente y posterior a eso". PR #838 merged into `forgejo/main` at `e01c4ed58547d05425bab77459444b41bd06580c`; `git merge-base --is-ancestor c89120f9… forgejo/main` = yes; 16/16 PR checks successful before merge. Read-only `kubectl` on context `athanor`: image `docker.io/gogost/gost:3.3.3@sha256:f266f957…`, pod `gost-6f799799b6-rs5vt` 1/1 Running, 0 restarts; CONNECTs for `10.42.30.240` → `api.lidarr.audio:443` (HTTP 200), `10.42.61.41` → `api.radarr.video:443` (root 404, CONNECT established), `10.42.211.81` → `api2.chaptarr.com:443` (HTTP 200 via env/explicit lowercase proxy); Beets/Transcribe are CronJobs without a live pod (offline contract only). Post-merge `mise run testing:contract`: `probes: 7 | PASS 2 | SKIP 5 | FAIL 0 | verdict INCOMPLETE` (P3/P4/P5/P6/P7 need k3d/live; a real gap, not a regression); `mise run testing:workload`: `PASS 8 | FAIL 0 | INCOMPLETE 0`. T4 handoff envelope: `odd/gost-proxy-human-guide/handoff/plan.md` (T4, S4/S5). Documentation-only; the parent lands this closeout in a follow-up PR after the worker returned review-ready edits.

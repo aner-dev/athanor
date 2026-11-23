@@ -35,19 +35,19 @@ Day-to-day runbooks and references:
 - [GOST egress proxy](gost-egress-proxy-human-guide.md) (human guide: media-only forward proxy, stable consumer interface, verification, rollback, and the gates that remain)
 - [Gateway backends hierarchy](gateway-backends-hierarchy.md) (every hostname → gateway → service:port, and why the layers are shaped that way)
 - [Tailscale usage](tailscale-usage.md) (human guide: enroll Linux/Android, exit node, subnet routes, troubleshooting)
-- [Windows games on Linux](windows-to-linux-game-workflow.md) (native → Proton → Wine-Staging → emulation; Raven status and launcher contract)
+- [Retired reference](windows-to-linux-game-workflow.md) — stub retained for older links; see ADR-139.
 - [Post-VPS headscale operations](post-vps-headscale-operations.md) (runbook for after the VPS purchase: control-plane move, own DERP, exit HA, decommission)
 - [CRD layer explainer](architecture/architecture-layer-crd.md)
 - [PS1 dry-run](ps1-dry-run.md) (BIOS origins, `scripts/ps1-ingest.sh`, CHD/m3u pipeline, MangoHud baseline)
-- [ROM acquisition engine](rom-acquisition.md) (adapters, recorded provenance, `scripts/rom-acquire.py`)
-- [SDRL ingest pipeline](sdrl-ingest-pipeline.md) (byte topology `incoming/` → `verified/` → `media/games`, single writer, hardlink seeding, post-verification Enrichment handoff, emulator firmware profiles; contract in [conventions/acquisition-sdrl.md](../conventions/acquisition-sdrl.md))
-- [PS1 disc adapter](sdrl-ps1-adapter.md) (own-media dumps: `SDRL_PS1_SOURCE_DIRS` + `SDRL_PS1_DAT`, size+CRC32 identity, `.cue`/`.bin` → `.chd`, `.m3u` in disc order, `promote` only with `VERIFIED`; no ROM or BIOS download)
-- [N64 cart adapter](sdrl-n64-adapter.md) (own-cart dumps: `SDRL_N64_SOURCE_DIRS` + `SDRL_N64_DAT`, `.z64`/`.v64`/`.n64` magic bytes normalised to big-endian `.z64` before size+CRC32 verification, `promote` only with `VERIFIED`; no ROM or BIOS download, hardware is a cartridge plus a dumper)
-- [PS2 DVD adapter](sdrl-ps2-adapter.md) (own-media DVDs: `SDRL_PS2_SOURCE_DIRS` + `SDRL_PS2_DAT`, `.iso` 2048 only — a 2352 `.bin` is rejected instead of re-sectorised — size+CRC32 verified **before** `createdvd`, `.m3u` in disc order, `promote` only with `VERIFIED`; no ROM or BIOS download, the PS2 BIOS stays outside the corpus)
-- [GameCube disc adapter](sdrl-gc-adapter.md) (own-media CleanRip ISOs: `SDRL_GC_SOURCE_DIRS` + `SDRL_GC_DAT`, optional `.bca` kept as a sidecar outside the identity, size+CRC32 verified on the ISO **before** `dolphin-tool convert -f rvz -c zstd`, `dolphin-tool verify` for the container, `.m3u` in disc order, `promote` only with `VERIFIED`; no ROM or BIOS download — GameCube needs none and the adapter generates none)
-- [PS3 disc adapter](sdrl-ps3-adapter.md) (own-media **decrypted** ISOs only — `CD001` at `0x8000`, an encrypted dump is rejected with the separate-key reason: `SDRL_PS3_SOURCE_DIRS` + `SDRL_PS3_DAT`, key identifiers only in `SDRL_PS3_KEY_IDS` — never bytes — size+CRC32 against the Redump PS3 DAT, no container step (the ISO is what RPCS3 opens), `.m3u` in disc order, `promote` only with `VERIFIED`; no ROM, firmware, key download and no decryption implemented; Class B residual only, PS3 titles with a PC build are Class A/Proton and out of this lane)
-- [Emu config as code](emu-config-as-code.md) (an emulator's settings declared as a TOML profile in the repo, merged surgically into `settings.ini` by an idempotent applier with a `--check` drift gate and a one-time backup, and proven by effect with `scripts/emu-smoke.sh`: firmware identity → config applied → boot without `No BIOS image found`; the same mould for PCSX2/Dolphin/gopher64/RPCS3, with the gaps named)
-- [ROMarr staging bridge](sdrl-romarr-bridge.md) (library-directory bridge: staged files → DAT via `sdrl_dats.verify_file` → `verified/<platform>`, hardlink/no-move, ADR-129 single writer; no measured import API)
+- [Retired reference](rom-acquisition.md) — stub retained for older links; see ADR-139.
+- [Retired reference](sdrl-ingest-pipeline.md) — stub retained for older links; see ADR-139.
+- [Retired reference](sdrl-ps1-adapter.md) — stub retained for older links; see ADR-139.
+- [Retired reference](sdrl-n64-adapter.md) — stub retained for older links; see ADR-139.
+- [Retired reference](sdrl-ps2-adapter.md) — stub retained for older links; see ADR-139.
+- [Retired reference](sdrl-gc-adapter.md) — stub retained for older links; see ADR-139.
+- [Retired reference](sdrl-ps3-adapter.md) — stub retained for older links; see ADR-139.
+- [Retired reference](emu-config-as-code.md) — stub retained for older links; see ADR-139.
+- [Retired reference](sdrl-romarr-bridge.md) — stub retained for older links; see ADR-139.
 
 ## Full index
 
@@ -67,4 +67,4 @@ Every file, so nothing hides. Blurbs are one line; open the file for depth.
 
 **Conventions** (`../conventions/`): [ROMarr source policy](../conventions/romarr-source-policy.md) (operator-owned enablement, class-level catalog, seccomp mandatory, FlareSolverr as a separate decision), [SDRL acquisition contract](../conventions/acquisition-sdrl.md) (source-driver layer: seven sub-functions, `Candidate`/`Artifact`, provenance recorded and not duplicated, admission by registry config, ROMarr as design reference only), [ntfy topics and auth](../conventions/ntfy-topics-and-auth.md) (topic naming, ACL/token model, rotation), [SLO policy](../conventions/slo-policy.md) (portfolio availability objective, budget policy, monthly review), [UI authentication](../conventions/ui-authentication.md) (which door protects a route, the never-protect list, the verification matrix), [identity plane coverage](../conventions/identity-plane-coverage.md) (per-hostname class + mandatory policy column, the four pieces of attaching a route, enforced by a baseline gate), [audio optimization](../conventions/audio-optimization.md) (normative for ABS audiobooks: `source-copy` default for YouTube-sourced audio, `opus40` as explicit storage fallback, presets SSOT, backup/guard/API read-back, rollback and hard prohibitions).
 
-**Research** (`../research/`): [ROMarr evaluation](../research/romarr-evaluation.md) (ROMarr as the living SDRL reference — sandbox results measured 2026-11-19: clean offline boot, unchanged seeds, `/roms` scan, API/auth surface; Manual Import is UI-only and `/api/v1/...` remains unmeasured), [Gamarr evaluation](../research/gamarr-evaluation.md) (histórico: the first candidate, rejected and never integrated — mono-author, weaker surface).
+**Research** (`../research/`): retired evaluation notes remain as stable link targets ([one](../research/romarr-evaluation.md), [two](../research/gamarr-evaluation.md)); see ADR-139.

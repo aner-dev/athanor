@@ -21,6 +21,11 @@ Spec: `odd/tasks/harness-contract-lanes.md`, T1–T5, S1–S7. Read the tracker 
 - **T4:** `docs/meta/agentic-learning.md` Doctrine now has rule 8 (exact assertions must index by key and survive mutation) and rule 9 (an unavailable lane is not a green lane), both promoted from the 2026-11-23 expensive lessons already journaled in Engram id `2362`.
 - **T5:** `scripts/check-doc-links.sh` on doctrine/tracker/skill → `3 file(s) scanned | findings 0 | baseline 0 | NEW 0 | stale 0`; `scripts/check-odd-plan.sh odd/tasks/harness-contract-lanes.md` → `PASS 1 | FAIL 0`; `git diff --check` clean. Two dead path references in the tracker were rewritten as prose so doc-links stays green.
 
+## T5 closeout
+
+- PR #849 merged at `1155cecfe05b0f4600bc309738f58c9fd6e9290b`; 16/16 checks green; head `d8a97c63` proven ancestor; source branch deleted remotely.
+- Post-merge checks on merged main: self-test PASS, gost contract 57/0, `shellcheck -x` clean, doc-links 0 findings, `check-odd-plan` PASS 1/0.
+
 ## Boundary
 
-No product manifests, CNP, live cluster, secret, Tor/cluster-wide change, registry refresh or new skill. Push and PR are reviewable delivery; merge requires fresh review and the operator token.
+No product manifests, CNP, live cluster, secret, Tor/cluster-wide change, registry refresh or new skill. Tracker is Closed and all extensions are on `forgejo/main`.

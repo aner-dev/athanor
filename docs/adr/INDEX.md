@@ -170,6 +170,7 @@ Start with [README](README.md), then [ADR-053](053-adr-lifecycle-standard.md) + 
 | ADR | Title | Status | Notes |
 |-----|-------|--------|-------|
 | [132](132-decloud-geo-stack.md) | De-cloud Geo Stack — five separable planes, local-first | Accepted | Accepted 2026-11-20 after the search/routing closeout; tiles, labels, search and routing shipped (Valhalla alternates + maneuvers); isochrones service-only; Panoramax Phase 3 / not started |
+| [141](141-miniflux-domain-profiles.md) | Miniflux Domain Profiles via One User and Hidden Categories | Proposed | One Authelia identity; categories as domain boundaries; multiple users/instances rejected; no new ntfy topic |
 
 ## Registry / OCI
 

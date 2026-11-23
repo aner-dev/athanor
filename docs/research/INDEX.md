@@ -11,6 +11,7 @@ on one line. Engram mirror topic is noted where one exists (recovery path:
 | Doc | About |
 | --- | ----- |
 | [cilium-issues-index](cilium-issues-index.md) | Every Cilium issue touched: live FQDN state, open upstream with local verdicts, ruled-out one-liners, decoders |
+| [rss-domain-taxonomy](rss-domain-taxonomy.md) | RSS domain taxonomy, source lanes, YouTube caveats and config-as-code feed reconcile model |
 
 ## Incident chain: ROMM restore drill and platform cascade (2026-11-23)
 

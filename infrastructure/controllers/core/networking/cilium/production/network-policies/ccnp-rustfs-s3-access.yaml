@@ -46,12 +46,12 @@ spec:
               protocol: TCP
     # Longhorn's instance-manager pods perform BackupTarget S3 calls, but the
     # chart has no podLabels value for the dynamically created InstanceManager
-    # pod. The namespace-label variants of this selector did not match in the
-    # live policy path (Hubble: INGRESS DENIED), so this rule selects only the
-    # Longhorn instance-manager component, which no other workload carries.
+    # pod, and cilium-config does not admit `longhorn.io/*` into endpoint
+    # identities. Selecting by namespace name is the narrowest selector that
+    # actually matches; egress is still constrained by cnp-longhorn-external.
     - fromEndpoints:
         - matchLabels:
-            longhorn.io/component: "instance-manager"
+            io.cilium.k8s.namespace.labels.kubernetes.io/metadata.name: "longhorn-system"
       toPorts:
         - ports:
             - port: "9000"

@@ -15,6 +15,8 @@ A fresh session starts here. Normative contract: [transcript pipeline SSOT](../c
 
 Read-only work is open: SSOT, guides, ODD status, helper `--help`, curator `--check`/`--dry-run`, and lookup. Closed without a fresh, named authorization: `--apply`, any vault write, private raw, credentials, network fetches, ABS/core changes, ODD edits, commits, pushes, and Qdrant/vector work. La Fórmula is excluded by prior operator decision; do not process it as an example.
 
+**Audiobook staging hold:** PKM has staged seven audiobook snapshots, worksheets and capture stubs with `source_id = audiobook:<ABS uuid>`; do not start ASR for them. The specs' `pkm.dedup: gap` is stale because the vault already has notes such as `banquete.md`, `criton.md`, `extractos - criton.md`, `sobre la brevedad de la vida.md`, `MOC platon.md` and `extractos - dialogos I platon.md`. Refresh the workstation-side dedup gate first. Also resolve pending `sha256`, duration, model and narrator metadata; one Séneca spec says "nuestro narrador" while its description says Artur Mas. Stage-only artifacts are not ASR authorization.
+
 ## Read-only commands
 
 From `/home/aner/workspaces/homelab.feat-spoken-source-curation`:

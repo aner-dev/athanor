@@ -10,6 +10,8 @@ cd "$(dirname "$0")/.."
 MANIFEST="apps/media/gost/base/helm-release.yaml"
 FIXTURE="tests/fixtures/gost-v3/helm-release.expected.yaml"
 CNP="apps/media/gost/base/networking/cnp.yaml"
+MINIFLUX_MANIFEST="apps/miniflux/base/helm-release-gost.yaml"
+MINIFLUX_APP="apps/miniflux/base/helm-release.yaml"
 
 CONSUMERS=(
   "apps/media/chaptarr/base/helm-release.yaml"
@@ -70,6 +72,15 @@ assert_absent() { # label, fixed string, file
   fi
 }
 
+assert_env_value() { # label, env name, expected trimmed value line, file
+  actual="$(grep -A1 -F -- "- name: $2" "$4" | sed -n '2p' | sed 's/^[[:space:]]*//' || true)"
+  if [ "$actual" = "$3" ]; then
+    pass "$1"
+  else
+    fail "$1 (got ${actual:-<missing>})"
+  fi
+}
+
 printf '== gost v3 manifest fixture ==\n'
 if diff -u -- "$FIXTURE" "$MANIFEST"; then
   pass "live manifest is byte-identical to $FIXTURE"
@@ -97,6 +108,20 @@ for consumer in "${CONSUMERS[@]}"; do
   assert_has "$consumer keeps gost proxy URL" \
     'http://gost.media.svc.cluster.local:8888' "$consumer"
 done
+
+printf '== miniflux sidecar pin (S3) ==\n'
+assert_has 'miniflux-gost v3 repository' 'repository: docker.io/gogost/gost' "$MINIFLUX_MANIFEST"
+assert_has 'miniflux-gost v3 tag' 'tag: "3.3.3"' "$MINIFLUX_MANIFEST"
+assert_has 'miniflux-gost v3 digest' 'digest: sha256:f266f957c6e4f8d433ed23202a5745fa4969d08f3f0ef034fb9357345e16ad67' "$MINIFLUX_MANIFEST"
+assert_has 'miniflux-gost single HTTP listener' '- http://:8888' "$MINIFLUX_MANIFEST"
+assert_absent 'miniflux-gost keeps no SOCKS5 listener' '- socks5://:1080' "$MINIFLUX_MANIFEST"
+assert_has 'miniflux-gost label preserved' 'app.kubernetes.io/name: miniflux-gost' "$MINIFLUX_MANIFEST"
+assert_env_value 'miniflux HTTP_PROXY preserved' 'HTTP_PROXY' 'value: "http://miniflux-gost:8888"' "$MINIFLUX_APP"
+assert_env_value 'miniflux HTTPS_PROXY preserved' 'HTTPS_PROXY' 'value: "http://miniflux-gost:8888"' "$MINIFLUX_APP"
+assert_env_value 'miniflux uppercase NO_PROXY keeps OIDC bypass' 'NO_PROXY' 'value: "auth.athanor.local,10.43.250.10,localhost,127.0.0.1"' "$MINIFLUX_APP"
+assert_env_value 'miniflux lowercase no_proxy keeps OIDC bypass' 'no_proxy' 'value: "auth.athanor.local,10.43.250.10,localhost,127.0.0.1"' "$MINIFLUX_APP"
+assert_absent 'miniflux-gost keeps no v2 repository' 'docker.io/ginuerzh/gost' "$MINIFLUX_MANIFEST"
+assert_absent 'miniflux-gost keeps no v2 digest' 'sha256:d4506de12cdd4c5977ee77ddcd4b9a50af32588da3c64f3207c047523a07fcc4' "$MINIFLUX_MANIFEST"
 
 printf '== corrected docs (S3) ==\n'
 for doc in "${CORRECTED_DOCS[@]}"; do

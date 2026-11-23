@@ -10,6 +10,9 @@ metadata:
     # The internal gateway's allowedRoutes is All; this label documents the
     # attachment intent, it does not itself admit a route.
     athanor.io/gateway: internal
+    # Native OIDC (ADR-140): the pod mounts the trust-manager CA bundle to
+    # validate the in-cluster Authelia issuer during discovery and token exchange.
+    trust.athanor.io/root-ca: "true"
     # Platform admission plane (same guide §1), not a capability grant.
     pod-security.kubernetes.io/enforce: "restricted"
     pod-security.kubernetes.io/enforce-version: "latest"

@@ -17,7 +17,7 @@ Continue the work only as a bounded closeout: observe the post-merge rollout and
 |---|---|---|---|
 | [`apps/media/gost`](../../apps/media/gost/base/helm-release.yaml) | Deployed; v3 image merged in PR #822 (`21332f764`) | `media` namespace only | `gogost/gost:3.3.3@sha256:f266f957c6e4f8d433ed23202a5745fa4969d08f3f0ef034fb9357345e16ad67`; listeners `-L http://:8888 -L socks5://:1080` |
 | [`gost-cnp`](../../apps/media/gost/base/networking/cnp.yaml) | Deployed | Ingress from `media` pods only; egress `world:80/443` on the proxy | The one deliberately broad lane; DNS rides the cluster-wide baseline |
-| [Miniflux sidecar](../../apps/miniflux/base/helm-release-gost.yaml) | Separate release in `apps/miniflux/` | `miniflux` namespace only | Still `ginuerzh/gost:2.12.0`, HTTP CONNECT only; app uses `http://miniflux-gost:8888`. **Not** the media proxy |
+| [Miniflux sidecar](../../apps/miniflux/base/helm-release-gost.yaml) | Separate release in `apps/miniflux/` | `miniflux` namespace only | Same v3 pin as the media proxy, HTTP CONNECT only; app uses `http://miniflux-gost:8888`. **Not** the media proxy |
 | [Tor HTTP CONNECT sidecar](../research/tor-http-connect-sidecar.md) | Design only | Future Miniflux slice | No Tor daemon, no Service, no leak proof. Anonymity claims are forbidden until E1 gates pass |
 | Cluster-wide proxy | Not authorized | — | Needs a real consumer outside `media` and a security ADR; see the [scope decision](../research/gost-egress-scope-decision.md) |
 
@@ -98,6 +98,7 @@ Expect the v3 digest above, one `Running` pod with both TCP probes green, and CO
 
 - **Merge:** PR #838 merged; `forgejo/main` is `e01c4ed58547d05425bab77459444b41bd06580c`; `git merge-base --is-ancestor c89120f9… forgejo/main` = yes; 16/16 PR checks successful before merge.
 - **Live read-only (`kubectl` context `athanor`):** gost Deployment image `docker.io/gogost/gost:3.3.3@sha256:f266f957c6e4f8d433ed23202a5745fa4969d08f3f0ef034fb9357345e16ad67`; pod `gost-6f799799b6-rs5vt` 1/1 Running, 0 restarts. Log: TCP-probe EOFs on `:8888`/`:1080` (expected) plus successful CONNECT lines — Lidarr pod `10.42.30.240` → `api.lidarr.audio:443`, HTTP 200 from the pod; Radarr pod `10.42.61.41` → `api.radarr.video:443` (root URL returned 404, CONNECT established); Chaptarr pod `10.42.211.81` → `api2.chaptarr.com:443`, HTTP 200 via env/explicit lowercase proxy. Beets and Transcribe are CronJobs with no live pod; their env/CNP shape stays covered by the offline contract.
+- **Miniflux sidecar v3 (2026-11-23):** PR #846 merged at `0c14d910c`; Flux reconciled in 50 s, the Deployment image is the same v3 digest, pod `miniflux-gost-84c544dc7-fmq55` Ready with 0 restarts, and an in-pod HTTP fetch through `miniflux-gost:8888` logged `<-> api.lidarr.audio:80`. The OIDC `NO_PROXY` values are unchanged. The binary warns that it cannot create `/.gost` on the read-only rootfs; forwarding still works.
 - **Post-merge checks (no cluster):** `mise run testing:contract` → `probes: 7 | PASS 2 | SKIP 5 | FAIL 0 | verdict INCOMPLETE` (P3/P4/P5/P6/P7 need k3d/live — a real gap, not a regression); `mise run testing:workload` → `PASS 8 | FAIL 0 | INCOMPLETE 0`.
 - These observations change neither the continue-only verdict nor the cluster-wide/Tor gates: neither is deployed or proven.
 

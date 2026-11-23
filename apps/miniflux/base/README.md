@@ -24,18 +24,21 @@ before the PR is reviewed and merged.
 
 - Namespace `miniflux`: network zone `apps`, `gateway: internal`, PSS
   restricted enforce/warn. The namespace opts into the baseline metrics-scrape
-  ingress gate with `athanor.io/metrics-scrape: "true"` and has no S3 capability
-  label (Barman deferred).
+  ingress gate with `athanor.io/metrics-scrape: "true"` and the root-CA bundle
+  with `trust.athanor.io/root-ca: "true"`; it has no S3 capability label
+  (Barman deferred).
 - App release: shared app-template OCI pin, exact image tag, no community
   chart, no chart-rendered Cilium objects. `DATABASE_URL` references the CNPG
   generated secret `miniflux-db-app` key `uri`; no secret value is stored here.
 - Database: CNPG `miniflux-db`, one instance on `longhorn-postgres` (5Gi +
   3Gi WAL), checksums on. No `initdb.secret` is declared; CNPG generates
   `miniflux-db-app` and the workload reads its `uri` key.
-- Network: Gateway ingress on `:8080`; app egress only to the database on
-  `:5432` and to `miniflux-gost:8888`. Both `HTTP_PROXY` and `HTTPS_PROXY`
+- Network: Gateway ingress on `:8080`; app egress to the database on `:5432`,
+  the in-cluster Authelia issuer on `:443` for OIDC, and `miniflux-gost:8888`.
+  Both `HTTP_PROXY` and `HTTPS_PROXY`
   target that CONNECT listener, so Go sends http and https feed GETs through
-  the proxy. The proxy policy admits only Miniflux pods inbound and world TCP
+  the proxy. The sidecar uses the same `gogost/gost:3.3.3` digest as the media
+  proxy. The proxy policy admits only Miniflux pods inbound and world TCP
   80/443 outbound. No DNS lane is duplicated and no external-name peer rules
   are authored.
 - Observability: `METRICS_COLLECTOR=1`, Service label
@@ -52,7 +55,7 @@ Miniflux itself is stateless: there is no PVC and no local cache to preserve. Fe
 
 - **Database vehicle: CNPG, not sqlite or an embedded DB.** The merged decision says verbatim: "PostgreSQL es requisito, no opción — eso es una feature acá porque ya existe el carril CNPG + Barman a `athanor-backups`". The community chart was rejected partly because it bundles Bitnami PostgreSQL with persistence disabled and would bypass that canonical lane. Repo storage doctrine maps multi-table, PITR-capable workloads to CNPG and keeps sqlite for small single-writer control-plane state (ADR-079 keeps sqlite only for headscale). Miniflux is a multi-user stateful web app whose feeds and read-state are relational, so sqlite would create a second database lane with no PITR and no existing backup contract.
 - **Storage class and size:** `longhorn-postgres` for both data (5Gi) and WAL (3Gi), following the linkding small-app precedent in `docs/guides/storage-management.md` §5.1. Longhorn classes allow expansion, not shrinking. There is no Miniflux-specific measured data or retention study yet, so re-check the size after 48h of healthy feed data instead of treating 5Gi + 3Gi as proven.
-- **Backup posture is a gap, not a pass:** the ODD spec asks for Barman to `athanor-backups` and ADR-047 reserves `athanor-media` for assets, but there is no `k8s/miniflux` payload in `contracts/contract.yaml`, no `barmanObjectStore` stanza and no `ScheduledBackup`. Storage doctrine §5.5 says a Cluster without `barmanObjectStore` does not merge, so this deployment currently deviates from the canonical floor. Closing it needs a human-approved contract change. No asset lane to `athanor-media` is wired either.
+- **Backup posture is a gap, not a pass:** the ODD spec asks for Barman to `athanor-backups` and ADR-047 reserves `athanor-media` for assets. The `k8s/miniflux/miniflux` admin payload now exists in `contracts/contract.yaml` (admin credentials); the native-OIDC client secret is projected from that same path by the ESO target. There is still no `barmanObjectStore` stanza and no `ScheduledBackup`. Storage doctrine §5.5 says a Cluster without `barmanObjectStore` does not merge, so this deployment currently deviates from the canonical floor. Closing the backup gap needs a human-approved backup payload change. No asset lane to `athanor-media` is wired either.
 - **Why the CNPG workflow is demanded:** PostgreSQL is an input requirement of Miniflux, and CNPG is the repo's sanctioned Postgres operator, with the mandated Longhorn class, ADR-051 scrape labels and one upgrade/backup path. The cost is that a DB ingress CNP and a Barman payload are mandatory jobs here, not optional polish.
 
 ## Resource management
@@ -77,22 +80,26 @@ Caveat: at measurement time the app container was running but not serving becaus
 
 ## Deviations and deferred gates
 
-1. **App-level OIDC is not wired.** The merged research anticipated
-   `OAUTH2_PROVIDER=oidc` with `_FILE` secrets; this slice implements the
-   edge-only variant: the HTTPRoute calls the Authelia ext-authz backend on
-   `/api/authz/ext-authz/` with `accept`, `Cookie` and `X-Forwarded-Proto`
-   allowed through. No OIDC client secret or ESO object is introduced, and no
-   local-auth flag is flipped. The cross-namespace ReferenceGrant in
-   `authelia` is parent-owned.
+1. **Native OIDC replaces the edge auth filter.** Miniflux now runs
+   `OAUTH2_PROVIDER=oidc` against the in-cluster Authelia issuer
+   (`auth.athanor.local` → `10.43.250.10`, root CA from trust-manager):
+   "Sign in with Authelia" returns a real Miniflux session, and identity is
+   checked once in the app (ADR-119). The HTTPRoute ExternalAuth filter is
+   gone. Local Miniflux auth stays enabled as break-glass. The ESO
+   `miniflux-admin` target projects `oidc_client_secret` from
+   `k8s/miniflux/miniflux`; the `groups` claim maps `admins` to the Miniflux
+   admin role.
 2. **Image digest gate (closed in PR #800).** The first attempt found
    `miniflux/v2:2.3.5` unresolvable (Docker Hub 401 / GHCR 404). The verified
    reference is `miniflux/miniflux:2.3.5`, digest
    `sha256:8fd6c3c434ecc3d4083306f83e03c0bb74c632e0f8378da5ead7e1773b0b89c9`,
    now pinned in the HelmRelease and asserted by
    `tests/scripts/test-miniflux-fetch-and-scrape.sh`.
-3. **Barman/backup contract gate.** There is no `k8s/miniflux` payload in
-   `contracts/contract.yaml`, so no backup stanza, no backup schedule, no S3
-   namespace label and no S3 writer label are added. Adding that payload is a
+3. **Barman/backup contract gate.** The `k8s/miniflux/miniflux` admin payload
+   exists, and the ESO target reads the native-OIDC client secret from that
+   same path, but it is not a backup payload: no backup stanza, no backup
+   schedule, no S3 namespace
+   label and no S3 writer label are added. Adding backup properties is a
    human-approved contract change; until then the database has no off-site
    backup.
 4. **Tor / leak-proof gate.** `miniflux-gost` is HTTP CONNECT fail-closed by

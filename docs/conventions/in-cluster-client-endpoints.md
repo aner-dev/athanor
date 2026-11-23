@@ -57,6 +57,19 @@ two manifests are coupled — changing one without the other breaks the login.
 CoreDNS rewriting was rejected: cluster-wide blast radius, and it has already
 cost two outages.
 
+**`hostAliases` fixes DNS, not proxy selection.** When a consumer also sets
+`HTTP_PROXY`/`HTTPS_PROXY` for other traffic (Miniflux's feeds), Go routes the
+server-side OIDC discovery and token legs through that proxy even for the issuer
+name. Set `NO_PROXY`/`no_proxy` on the app container to include both the issuer
+FQDN (`auth.athanor.local`) and the pinned bridge IP (`10.43.250.10`, plus
+loopback). The policy halves are separate: Cilium matches `toPorts` after DNAT,
+so the consumer's egress must name the bridge container port `8443` (not Service
+`443`), and the destination CNP must list that consumer's namespace/identity
+explicitly. Missing either gives a hang or `302 /`, not a DNS error. Incident and
+proof in the [Miniflux OIDC proxy/DNAT TIL](../til/2026-11-23-miniflux-oidc-proxy-and-cnp-dnat.md);
+issuer-lane rationale in [ADR-119](../adr/119-identity-plane-authelia-hybrid-sso.md)
+§6.
+
 Four checks, because a discovery `200` alone proves nothing (the list lives in
 `odd/tasks/forgejo-oidc-discovery.md`, closed 2026-11-16): the discovery carries
 the exact issuer, the **token endpoint answers**, the consumer is `1/1` with the

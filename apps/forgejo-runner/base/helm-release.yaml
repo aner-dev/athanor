@@ -71,10 +71,17 @@ spec:
               capabilities:
                 drop:
                   - ALL
+            # PID 1 reaper: the v13 image ships dumb-init, but overriding the
+            # image entrypoint with `sh -ec ... exec forgejo-runner` made the
+            # daemon itself PID 1, so reparented git children were never
+            # reaped (446+ defunct git, NSpid 1). Keep dumb-init as PID 1 and
+            # let `exec` below replace sh with the runner as its child.
             command:
+              - /usr/bin/dumb-init
+              - --
+            args:
               - sh
               - -ec
-            args:
               - |
                 # Daemon + job labels use the Gateway :443 lane (Envoy deny
                 # fixed 2026-10-27 by dropping the ingress `toPorts` pin).

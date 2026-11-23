@@ -53,5 +53,6 @@ PY
 
 grep -qF 'registry.athanor.local/athanor/x402-facilitator' "$HR" || { echo 'FAIL canonical registry missing'; exit 1; }
 grep -qF 'Payout audit' docs/guides/x402-operations.md || { echo 'FAIL payout audit missing'; exit 1; }
+if rg -n 'kind: (ServiceMonitor|PrometheusRule|Probe)' apps/x402-facilitator; then echo 'FAIL monitoring CRD without API group'; exit 1; fi
 
 echo 'test-x402-testnet-wiring: PASS'

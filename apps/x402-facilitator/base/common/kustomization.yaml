@@ -4,5 +4,7 @@ kind: Kustomization
 resources:
   - namespace.yaml
   - networking
-  - observability
+  # monitoring.coreos.com/v1 CRDs do not exist on this cluster. Keep the
+  # facilitator /metrics endpoint; native ServiceMonitor/Probe/PrometheusRule
+  # objects are deferred until the monitoring plane is installed.
   - security

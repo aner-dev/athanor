@@ -12,6 +12,16 @@ on one line. Engram mirror topic is noted where one exists (recovery path:
 | --- | ----- |
 | [cilium-issues-index](cilium-issues-index.md) | Every Cilium issue touched: live FQDN state, open upstream with local verdicts, ruled-out one-liners, decoders |
 
+## Incident chain: ROMM restore drill and platform cascade (2026-11-23)
+
+Read in timeline order. Verdict: a single-node cordon broke CoreDNS/CSI, a Cilium identity mismatch blocked Longhorn's S3 upload, and Longhorn scheduled-space plus a `WaitForFirstConsumer` script bug blocked restore. All repaired; final drill PASS metadata-only.
+
+| Date | Doc | One line |
+| ---- | --- | -------- |
+| 2026-11-23 | [postmortem-2026-11-23-romm-restore-drill](postmortem-2026-11-23-romm-restore-drill.md) | Cordon → CoreDNS/CSI outage → Cilium S3 ingress denial → Longhorn scheduled-space and drill sequencing blockers; protected snapshots and PVCs untouched. |
+| 2026-11-23 | [2026-11-23-platform-and-gitops-fixes](2026-11-23-platform-and-gitops-fixes.md) | Issue → fix → PR → proof map for PRs 820/821/822/827/829/831/834/839, protected objects and remaining blockers. |
+| 2026-11-23 | [harness-analysis-2026-11-23](harness-analysis-2026-11-23.md) | ODD continuity worked; verifier admission, helper probes, CI status, credential ceremonies and delivery size need sharper declarations. |
+
 ## Incident chain: Longhorn silent backup gap (2026-10-28 → 2026-11-18)
 
 Read in timeline order. Verdict: per-app labels never enrolled (PVC label does not propagate) + `default` group with no jobs = scheduled silence; fix in 5 layers (ADR-131 lifecycle classes, 4 class jobs, 18 live labels, ordered shutdown, per-volume observability), proven by a disposable chaos loop with zero leftovers. First 03:10 firing post-merge pending.

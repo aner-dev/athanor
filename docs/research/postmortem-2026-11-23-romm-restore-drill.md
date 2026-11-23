@@ -48,7 +48,7 @@ All three were fixed and verified. The final retry produced a metadata-only PASS
 - Removed the cluster cordon; restored CoreDNS, Longhorn instance-manager, CSI plugin and sidecars.
 - Repaired the ROMM restore path: webhook endpoints, RustFS S3 egress via CCNP, storage-scheduled headroom, and reader-first drill sequencing.
 - Landed PR #820/#821/#822 (literature, proxy scope, gost v3), #827 (Chaptarr live W3 evidence), #829 (Vaultwarden ExternalAuth restore), #831 (Jellyfin seed quote fix), #834 (Longhorn S3 ingress), #839 (ROMM postmortem evidence and drill hardening).
-- Preserved all protected objects: original Romm PVCs stayed Bound on their original UUIDs; the four `20261122` `longhorn-bak` snapshots were never deleted; all six retry3 `-drill-` objects were cleaned up after verification.
+- Preserved all protected objects: original Romm PVCs stayed Bound on their original UUIDs; the two `20261122` `longhorn-bak` snapshots were never deleted; all six retry3 `-drill-` objects were cleaned up after verification.
 - Added durable key-safe API guidance to the Chaptarr skill after discovering the live image has no `curl` and `wget --header` would expose the key in argv.
 
 ## Observability gap

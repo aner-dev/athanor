@@ -87,4 +87,9 @@ eq S4_cnp_consumers "$(y '.spec.ingress[0].fromEndpoints | map(.matchLabels | .[
 eq S2_route_filters "$(y '.spec.rules[0].filters // [] | length' "$MR")" 0
 eq S2_route_backend "$(y '.spec.rules[0].backendRefs | map(.name + ":" + (.port | tostring)) | join(",")' "$MR")" miniflux:8080
 
+CENSUS=docs/conventions/identity-plane-coverage.md
+eq S2_census_class "$(awk -F'|' '$2 ~ /miniflux\.athanor\.local/ {gsub(/ /,"",$3); print $3}' "$CENSUS")" oidc
+bash "$ROOT/tests/scripts/test-identity-plane-coverage.sh" >/dev/null \
+  || { echo 'FAIL S2_identity_coverage_gate' >&2; exit 1; }
+
 echo PASS

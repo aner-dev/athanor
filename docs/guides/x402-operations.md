@@ -31,6 +31,11 @@ curl -fsS http://127.0.0.1:18080/api/supported
 curl -fsS http://127.0.0.1:18080/metrics | rg '^x402_'
 ```
 
+The facilitator exposes `/metrics`, but this cluster does not have the
+`monitoring.coreos.com/v1` CRDs. There is no ServiceMonitor, PrometheusRule or
+Probe in this overlay; native scrape/alert objects are deferred until that plane
+is installed. The hourly reconciler checks the endpoint directly.
+
 Expected: chain `eip155:84532`, USDC `0x036CbD53842c5426634e7929541eC2318f3dCF7e`, receiver from the committed testnet config, and no real-funds claim.
 
 ## Restart and RPC failover

@@ -160,7 +160,7 @@ spec:
                 else:
                     # The zip arrives as base64 text (provisioning/
                     # sso-auth_6.1.0.0.zip.b64) in the jellyfin-plugin-seed
-                    # ConfigMap: Flux's artifact filter drops *.zip and the
+                    # ConfigMap: the Flux artifact filter drops *.zip and the
                     # kubelet has no ImageVolume gate, so decode first.
                     import base64 as _b64
                     z = zipfile.ZipFile(io.BytesIO(_b64.b64decode(

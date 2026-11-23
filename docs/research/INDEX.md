@@ -60,6 +60,7 @@ Upstream: `cilium/cilium#49784` (ours, open), `#35559`/`#30510`/`#32592`
 
 | Doc | About |
 | --- | ----- |
+| [spoken-source-curation-retrieval](spoken-source-curation-retrieval.md) | 2026-11-23 · ASR transcript is derived source material, not private raw: source snapshots under `anexos/fuentes-audio/`, snippets → atomic notes → lookup; Qdrant/Engram plugin NO-GO and audiobook full-text implications |
 | [tor-http-connect-sidecar](tor-http-connect-sidecar.md) | 2026-11-22 · Design-only Tor daemon + gost HTTP CONNECT sidecar for a future Miniflux: anonymity from Tor `SocksPort` 9050, remote DNS, fail-closed/E1 leak gates, not a cluster-wide proxy |
 | [annas-archive-vpn-decision](annas-archive-vpn-decision.md) | 2026-11-22 · Research-only AA+VPN: ADR-132 sigue Proposed, sin compra ni credenciales; member-key vs torrent list, 28.9 TB de metadata, proveedores PF/audit, gates humanos de pago/legal/exposición y claims stale a no repetir |
 | [gost-egress-scope-decision](gost-egress-scope-decision.md) | 2026-11-22 · Decisión de alcance del HTTP proxy: intent original arr/media-only, por qué cluster-wide es pensable pero no autorizado, veredicto media-only, triggers, contrato estable y corrección v2→v3 |

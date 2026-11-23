@@ -21,9 +21,9 @@ The proxy work spans several lanes (arr forward proxy, gost v3 migration, Minifl
 
 ## Tasks
 
-- T1 [ ] S1,S2 — Audit documentation, Engram and code; produce the verdict and the list of remaining executions. Route: inline. Evidence: L2-L4.
-- T2 [ ] S3,S4,S5 — Author `docs/guides/gost-egress-proxy-human-guide.md` with quick path, architecture table, consumers, verification, rollback, gates, and index the guide in `docs/guides/README.md`. Route: inline.
-- T3 [ ] S5,S6 — Run scoped checks (`check-doc-links`, `check-odd-plan`, structural assertions), record handoff, and commit the documentation work unit. Route: inline.
+- T1 [x] S1,S2 — Audit documentation, Engram and code; produce the verdict and the list of remaining executions. Route: inline. Evidence: L2-L4, handoff.
+- T2 [x] S3,S4,S5 — Author `docs/guides/gost-egress-proxy-human-guide.md` with quick path, architecture table, consumers, verification, rollback, gates, and index the guide in `docs/guides/README.md`. Route: inline. Evidence: L5, handoff.
+- T3 [x] S5,S6 — Run scoped checks (`check-doc-links`, `check-odd-plan`, structural assertions), record handoff, and commit the documentation work unit. Route: inline. Evidence: L6, handoff.
 
 ## Log
 
@@ -31,3 +31,5 @@ The proxy work spans several lanes (arr forward proxy, gost v3 migration, Minifl
 - L2 (evidence, 2026-11-23): Engram records the arr-forward-proxy plane merged into `forgejo/main` (#541, #546, #556, #558, #562), the media-only scope decision (`odd/tasks/gost-egress-proxy.md`, PR #821), the v3 image/digest slice (#822, `21332f764`), disposable k3d proof (uid 568, ROFS, direct/CONNECT/SOCKS5 200) and the honest post-merge gap: live rollout and the five consumers not yet observed after merge. Miniflux has a separate `miniflux-gost` v2 sidecar; its SSO proxy-bypass fix branch was not merged at base `0891f0a2a`.
 - L3 (evidence, 2026-11-23): `forgejo/main:apps/media/gost/base/helm-release.yaml:39-50` pins `docker.io/gogost/gost:3.3.3@sha256:f266f957…` with `-L http://:8888` and `-L socks5://:1080`; `forgejo/main:apps/media/gost/base/networking/cnp.yaml:7,22-40` keeps media-only ingress and egress `world:80/443`. Both `feat/gost-v3` (`03b84a047`) and `docs/gost-egress-plan` (`718e10793`) are ancestors of `forgejo/main`; their worktrees are stale containers, not unmerged code. No human guide exists: `docs/guides/README.md` has no gost/proxy entry and `rg -i 'gost|http connect|forward proxy' docs/guides` only hits `professional-fiscal-ar.md`.
 - L4 (decision, 2026-11-23): Continue only the bounded closeout — post-merge live observation of the v3 rollout and five consumers, stale-doc fixes, and this guide. Do not extend the CNP cluster-wide, do not claim anonymity, and do not deploy a Tor chain: each needs a real consumer and a security/leak-proof gate that do not exist today.
+- L5 (handoff, 2026-11-23): `odd/gost-proxy-human-guide/handoff/plan` — T1, T2. Guide written at `docs/guides/gost-egress-proxy-human-guide.md` and indexed in `docs/guides/README.md` (Door 2 and Full index). It separates the media gost v3 workload from the Miniflux v2 sidecar, documents the stable interface and five consumers, and states the continue-only-for-closeout verdict with residual gates.
+- L6 (handoff, 2026-11-23): `odd/gost-proxy-human-guide/handoff/plan` — T3. Scoped checks all exit 0: `scripts/check-doc-links.sh docs/guides/gost-egress-proxy-human-guide.md docs/guides/README.md odd/tasks/gost-proxy-human-guide.md` → `3 file(s) scanned | findings 0 | baseline 0 | NEW 0 | stale 0`; `scripts/check-odd-plan.sh odd/tasks/gost-proxy-human-guide.md` → `PASS 1 | FAIL 0`; `bash tests/gost-v3-contract.sh` → `45 assertions, 0 FAIL`. No cluster, host/VPS, manifest, ADR, consumer edit or secret was touched.

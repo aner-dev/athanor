@@ -75,6 +75,14 @@ spec:
                 value: "http://miniflux-gost:8888"
               - name: HTTPS_PROXY
                 value: "http://miniflux-gost:8888"
+              # The feed proxy must NOT swallow the OIDC issuer. Go's proxy
+              # selection honours NO_PROXY; without this, Miniflux's startup
+              # discovery and login-time token exchange dial auth.athanor.local
+              # through gost and fail with context canceled / 503 (L7).
+              - name: NO_PROXY
+                value: "auth.athanor.local,10.43.250.10,localhost,127.0.0.1"
+              - name: no_proxy
+                value: "auth.athanor.local,10.43.250.10,localhost,127.0.0.1"
               # Native OIDC (T4/S2,S5): "Sign in with Authelia" creates a
               # Miniflux session; identity is checked once in the app
               # (ADR-119), not at the HTTPRoute. Local auth stays enabled as

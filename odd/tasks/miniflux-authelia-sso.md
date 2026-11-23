@@ -28,7 +28,8 @@ T3 [x] S2, S5 — Add the Miniflux OIDC client and groups claim to Authelia with
 T4 [x] S2, S5 — Wire Miniflux native OIDC env, in-cluster issuer host alias, CA trust, CNP egress and remove the duplicate edge ExternalAuth filter; parent inline; commit: ee3a7385.
 T5 [x] S3, S4, S6 — Rotate the admin password payload and reset the existing Miniflux admin through the supported CLI/API path; parent inline; commit: ee3a7385.
 T6 [x] S2-S7 — Apply on the live cluster, verify discovery/token endpoints, admin login, SSO redirect and no regressions; parent inline; commit: ee3a7385.
-T7 [x] S7 — Run gates, independent verifier, docs updates and commit the reviewed slices; parent inline + gentle-ai-verify; commit: this closing slice.
+T7 [x] S7 — Run gates, independent verifier, docs updates and commit the reviewed slices; parent inline + gentle-ai-verify; commit: fabe7785.
+T8 [x] S2 — Bypass the feed proxy for the in-cluster OIDC issuer on discovery and token legs; parent inline; commit: fix-round pending.
 
 ## Log
 
@@ -68,3 +69,9 @@ L6 (verification and slice boundary, 2026-11-23):
 - Durable probe landed as `tests/scripts/test-miniflux-authelia-sso.sh`; `BASE=5cebb8d… tests/scripts/test-miniflux-authelia-sso.sh` exited 0 with `PASS`.
 - `bash scripts/check-base-integrity.sh --base forgejo/main --all` PASS: HEAD descends from 5cebb8dbe, 0 tree drift, 1 ahead / 0 behind.
 - Closing slice: test + evidence only, no new behavior. Live click-through remains the one human-only acceptance step (L5).
+
+L7 (fix round after human UI report, 2026-11-23):
+- The human reported that `Sign in with Authelia` did not redirect and local login also failed. Reproduced with `GET /oauth2/oidc/redirect` → `302 /` and logs showing `Failed to initialize OIDC provider ... context canceled` / `Service Unavailable`.
+- Root cause: Miniflux's `HTTP_PROXY`/`HTTPS_PROXY` point at `miniflux-gost` for feeds; Go's proxy selection also captured the server-side OIDC discovery and token legs. Earlier in-pod proof used `wget` with proxies unset, so it did not exercise the app's real path.
+- The local login failure was a different, expected cause: logs showed `Incorrect username or password ... username=authelia`; the Miniflux local user is `admin`, not the Authelia account name. The rotated admin credential itself was already proven by `GET /v1/me` → 200, `is_admin=true`.
+- Fix: add `NO_PROXY`/`no_proxy` for `auth.athanor.local`, `10.43.250.10`, `localhost`, `127.0.0.1` to the app container, preserving the feed proxy. Extended the durable probe with both assertions.

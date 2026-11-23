@@ -56,6 +56,8 @@ EV='.spec.values.controllers.miniflux.containers.miniflux.env'
 v() { y "$EV"' | map(select(.name == "'"$1"'")) | .[0].value' "$M"; }
 eq S2_provider "$(v OAUTH2_PROVIDER)" oidc
 eq S2_discovery "$(v OAUTH2_OIDC_DISCOVERY_ENDPOINT)" https://auth.athanor.local
+eq S2_no_proxy "$(v NO_PROXY)" auth.athanor.local,10.43.250.10,localhost,127.0.0.1
+eq S2_no_proxy_lower "$(v no_proxy)" auth.athanor.local,10.43.250.10,localhost,127.0.0.1
 eq S2_client_id "$(v OAUTH2_CLIENT_ID)" miniflux
 eq S2_callback "$(v OAUTH2_REDIRECT_URL)" https://miniflux.athanor.local/oauth2/oidc/callback
 eq S2_admin_group "$(v OAUTH2_ADMIN_GROUP)" admins

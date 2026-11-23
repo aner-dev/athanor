@@ -29,7 +29,7 @@ T4 [x] S2, S5 — Wire Miniflux native OIDC env, in-cluster issuer host alias, C
 T5 [x] S3, S4, S6 — Rotate the admin password payload and reset the existing Miniflux admin through the supported CLI/API path; parent inline; commit: ee3a7385.
 T6 [x] S2-S7 — Apply on the live cluster, verify discovery/token endpoints, admin login, SSO redirect and no regressions; parent inline; commit: ee3a7385.
 T7 [x] S7 — Run gates, independent verifier, docs updates and commit the reviewed slices; parent inline + gentle-ai-verify; commit: fabe7785.
-T8 [x] S2 — Bypass the feed proxy for the in-cluster OIDC issuer on discovery and token legs; parent inline; commit: fix-round pending.
+T8 [x] S2 — Bypass the feed proxy for the in-cluster OIDC issuer on discovery and token legs; parent inline; commit: 6dee8580.
 
 ## Log
 
@@ -75,3 +75,4 @@ L7 (fix round after human UI report, 2026-11-23):
 - Root cause: Miniflux's `HTTP_PROXY`/`HTTPS_PROXY` point at `miniflux-gost` for feeds; Go's proxy selection also captured the server-side OIDC discovery and token legs. Earlier in-pod proof used `wget` with proxies unset, so it did not exercise the app's real path.
 - The local login failure was a different, expected cause: logs showed `Incorrect username or password ... username=authelia`; the Miniflux local user is `admin`, not the Authelia account name. The rotated admin credential itself was already proven by `GET /v1/me` → 200, `is_admin=true`.
 - Fix: add `NO_PROXY`/`no_proxy` for `auth.athanor.local`, `10.43.250.10`, `localhost`, `127.0.0.1` to the app container, preserving the feed proxy. Extended the durable probe with both assertions.
+- Post-fix live proof: HR generation 10 reached Ready, fresh pod logs show no OIDC init errors, `GET /oauth2/oidc/redirect` returns a 302 with PKCE S256 to the Authelia authorization endpoint, that authorization URL returns 302 to the Authelia portal, and `GET /v1/me` with the rotated payload returns 200 with `is_admin=true`.

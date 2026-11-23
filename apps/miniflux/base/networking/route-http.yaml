@@ -15,23 +15,10 @@ spec:
         - path:
             type: PathPrefix
             value: /
-      # Edge authentication lives on the route: no app-level OIDC in this
-      # slice. The cross-namespace backendRef needs the Authelia ReferenceGrant
-      # owned by the parent (not authored here).
-      filters:
-        - type: ExternalAuth
-          externalAuth:
-            protocol: HTTP
-            backendRef:
-              name: authelia-authelia
-              namespace: authelia
-              port: 9091
-            http:
-              path: /api/authz/ext-authz/
-              allowedHeaders:
-                - "accept"
-                - "Cookie"
-                - "X-Forwarded-Proto"
+      # Identity is enforced by Miniflux native OIDC: one check, in the app
+      # (ADR-119). The former edge authz filter only guarded the request and
+      # never created a Miniflux session. Local Miniflux auth remains enabled
+      # as break-glass; no edge authz filter is attached here.
       backendRefs:
         - name: miniflux
           port: 8080

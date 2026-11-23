@@ -96,3 +96,22 @@ and expect it to be reverted.
 helm-managed PVC on all 3 upgrade attempts; rollbacks reprovisioned empty.
 Full forensics in ADR-098. The one-line version: **no `keep`, no data
 guarantee.**
+
+## Restore-drill gates (2026-11-23)
+
+A restore drill is not ready until the consumer path is proven:
+
+1. Read the Longhorn Node CR and the two floor settings before interpreting
+   `insufficient storage`: `storageAvailable`, `storageReserved`,
+   `storageScheduled`, `storage-minimal-available-percentage`,
+   `storage-reserved-percentage-for-default-disk`. The frozen per-disk
+   reservation and the scheduled window matter more than `df`.
+2. Delete orphan `Released` PVs only after proving no live PVC binds them.
+   Never delete Bound PVCs or protected snapshots in the same step.
+3. For `WaitForFirstConsumer` classes, create the reader pod before waiting for
+   PVC `Bound`; otherwise the claim never provisions.
+4. Ownership verification requires gid 568; uid 0 is an advisory legacy case,
+   not a restore failure. Any other uid:gid still fails.
+5. Close with the exact objects deleted, original PVC UUIDs, retained snapshot
+   UIDs and the metadata verdict. Evidence:
+   `docs/research/postmortem-2026-11-23-romm-restore-drill.md`.

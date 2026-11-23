@@ -1,6 +1,6 @@
 # ADR-140: Vaultwarden Native Authelia OIDC SSO
 
-- **Status:** Accepted
+- **Status:** Superseded by ADR-141 (Bitwarden Browser-Extension SSO with Vaultwarden)
 - **Date:** 2026-11-23
 - **Deciders:** Aner (operator decision recorded in `odd/tasks/vaultwarden-authelia-sso.md` L2)
 - **Technical Domain:** Security / Identity

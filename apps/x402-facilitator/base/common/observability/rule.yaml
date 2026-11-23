@@ -1,0 +1,49 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: x402-facilitator
+  namespace: finance-hub
+spec:
+  groups:
+    - name: x402-facilitator.rules
+      rules:
+        - alert: X402FacilitatorDown
+          expr: up{job="x402-facilitator",namespace="finance-hub"} == 0
+          for: 2m
+          labels:
+            severity: critical
+            team: platform
+          annotations:
+            summary: "x402 facilitator is down"
+            description: "x402 facilitator pod in finance-hub has been down for 2 minutes. No payments can be verified/settled."
+            runbook_url: "https://docs.athanor.local/runbooks/x402-facilitator-down"
+
+        - alert: X402SettlementFailureRateHigh
+          expr: |
+            (
+              rate(x402_errors_total{job="x402-facilitator",namespace="finance-hub"}[5m])
+              /
+              rate(x402_payments_total{job="x402-facilitator",namespace="finance-hub"}[5m])
+            ) > 0.05
+          for: 5m
+          labels:
+            severity: warning
+            team: platform
+          annotations:
+            summary: "x402 settlement failure rate > 5%"
+            description: "Settlement failure rate for x402 facilitator exceeds 5% over 5 minutes. Check RPC connectivity and signer key validity."
+            runbook_url: "https://docs.athanor.local/runbooks/x402-settlement-failures"
+
+        - alert: X402SettlementLatencyHigh
+          expr: |
+            histogram_quantile(0.95,
+              rate(x402_settlement_latency_seconds_bucket{job="x402-facilitator",namespace="finance-hub"}[5m])
+            ) > 30
+          for: 5m
+          labels:
+            severity: warning
+            team: platform
+          annotations:
+            summary: "x402 settlement latency p95 > 30s"
+            description: "Settlement latency p95 exceeds 30 seconds. RPC may be slow or chain congested."
+            runbook_url: "https://docs.athanor.local/runbooks/x402-high-latency"

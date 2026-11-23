@@ -32,6 +32,7 @@ resources:
   - ./authelia/production/
   - ./dashboard/production/ # feat/homelab-dashboard Fase 1: Homepage panel único (internal, Authelia forward-auth)
   - ./miniflux/production/ # feat/miniflux: internal RSS reader, app-template + CNPG + gost HTTP CONNECT
+  - ./x402-facilitator/testnet/ # x402 testnet facilitator: Base Sepolia, ESO payload and registry pull secret
 
   # --- NOT ADOPTED (uncomment when ready) ---
   # Passthroughs (uncommenting deploys base content):

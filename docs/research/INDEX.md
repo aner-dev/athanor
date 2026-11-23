@@ -10,6 +10,7 @@ on one line. Engram mirror topic is noted where one exists (recovery path:
 
 | Doc | About |
 | --- | ----- |
+| [x402-ows-integration](x402-ows-integration.md) | Facilitator vs outbound payer architecture, Base Sepolia testnet first, and the OWS signing boundary |
 | [cilium-issues-index](cilium-issues-index.md) | Every Cilium issue touched: live FQDN state, open upstream with local verdicts, ruled-out one-liners, decoders |
 | [rss-domain-taxonomy](rss-domain-taxonomy.md) | RSS domain taxonomy, source lanes, YouTube caveats and config-as-code feed reconcile model |
 

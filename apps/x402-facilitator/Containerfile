@@ -1,0 +1,13 @@
+FROM docker.io/library/debian:bookworm-slim@sha256:a4672c0cb26fbdde88e38fa2dfb6c681942306680e41e4378b28770b6e79ee91
+
+WORKDIR /app
+
+# Copy the binary from the build context
+COPY x402-facilitator /app/x402-facilitator
+
+# Non-root user (UID:GID 1000:1000 per container-build-standard)
+USER 1000:1000
+
+EXPOSE 8080
+
+ENTRYPOINT ["/app/x402-facilitator"]

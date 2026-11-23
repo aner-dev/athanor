@@ -506,6 +506,38 @@ spec:
                 - "https://audiobookshelf.athanor.local/auth/openid/callback"
                 - "https://audiobookshelf.athanor.local/auth/openid/mobile-redirect"
                 - "audiobookshelf://oauth"
+            # Vaultwarden native OIDC (odd/tasks/vaultwarden-authelia-sso.md T2,
+            # S2/S3/S5/S6): the web vault creates its own session after Authelia
+            # authenticates it, so the edge ExternalAuth filter is removed from
+            # its HTTPRoute (ADR-119: one identity decision). Vaultwarden still
+            # needs the user's master password to derive the vault decryption
+            # key; SSO replaces only the email/password step (S3).
+            - client_id: "vaultwarden"
+              client_name: "Vaultwarden"
+              client_secret:
+                path: "/secrets/authelia-cookie/oidc_client_vaultwarden_secret"
+              public: false
+              authorization_policy: "one_factor"
+              consent_mode: "implicit"
+              # Vaultwarden's OIDC integration pins S256 PKCE, offline_access
+              # for refresh, and client_secret_basic at the token endpoint.
+              # These are stated explicitly so a chart default change cannot
+              # silently alter the registered client contract.
+              require_pkce: true
+              pkce_challenge_method: "S256"
+              redirect_uris:
+                - "https://vaultwarden.athanor.local/identity/connect/oidc-signin"
+              scopes:
+                - "openid"
+                - "offline_access"
+                - "profile"
+                - "email"
+              response_types:
+                - "code"
+              grant_types:
+                - "authorization_code"
+                - "refresh_token"
+              token_endpoint_auth_method: "client_secret_basic"
 
       # Kept at chart defaults (INFO logs, no /metrics endpoint): a scrape
       # contract is a separate decision (namespace has no

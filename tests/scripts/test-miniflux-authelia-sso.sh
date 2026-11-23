@@ -27,8 +27,10 @@ same() {
 }
 
 CL='.spec.values.configMap.identity_providers.oidc.clients'
+# ADR-140 adds the Vaultwarden OIDC client to the same Authelia stanza; both
+# consumers must coexist. Assert the Miniflux client explicitly below.
 eq S2_clients "$(y "$CL"' | map(.client_id) | sort | join(",")' "$A")" \
-  audiobookshelf,forgejo,grafana,jellyfin,miniflux
+  audiobookshelf,forgejo,grafana,jellyfin,miniflux,vaultwarden
 eq S2_redirect "$(y "$CL"' | map(select(.client_id == "miniflux")) | .[0].redirect_uris[0]' "$A")" \
   https://miniflux.athanor.local/oauth2/oidc/callback
 eq S2_scopes "$(y "$CL"' | map(select(.client_id == "miniflux")) | .[0].scopes | sort | join(",")' "$A")" \
@@ -49,7 +51,9 @@ eq item2_generators "$(y '[.spec.payloads[] | select((.namespace == "authelia" a
 eq item2_shape "$(y '[.spec.payloads[] | .properties[] | select(.name == "oidc_client_secret" or .name == "oidc_client_miniflux_secret") | keys | sort | join(",")] | unique | join(",")' "$C")" \
   generator,name,rotationClass,rotationOwner
 same item2_admin_properties '.spec.payloads | map(select(.namespace == "miniflux" and .responsibility == "admin")) | .[0].properties | map(select(.name == "admin_username" or .name == "admin_password"))' "$C"
-same item3_authelia_eso 'select(.metadata.name == "authelia-cookie") | .spec.data | map(select(.secretKey != "oidc_client_miniflux_secret"))' "$AE"
+# ADR-140 projects the Vaultwarden client key into the same Secret; exclude it
+# from the Miniflux preservation comparison.
+same item3_authelia_eso 'select(.metadata.name == "authelia-cookie") | .spec.data | map(select(.secretKey != "oidc_client_miniflux_secret" and .secretKey != "oidc_client_vaultwarden_secret"))' "$AE"
 same item3_miniflux_eso '.spec.data | map(select(.secretKey != "oidc_client_secret"))' "$ME"
 
 EV='.spec.values.controllers.miniflux.containers.miniflux.env'
@@ -81,8 +85,9 @@ eq S4_ssl "$(v SSL_CERT_FILE)" \
   "$(y '.spec.values.persistence."trust-manager-root-ca".globalMounts[0].path' "$M")/ca.crt"
 eq S4_ca_label "$(y '.metadata.labels."trust.athanor.io/root-ca"' "$MN")" true
 eq S4_cnp_egress "$(y '.spec.egress | map(select(.toPorts[0].ports[0].port == "8443")) | .[0].toPorts[0].ports[0].port' "$MC")" 8443
+# ADR-140 adds the Vaultwarden consumer to the shared issuer CNP.
 eq S4_cnp_consumers "$(y '.spec.ingress[0].fromEndpoints | map(.matchLabels | .["app.kubernetes.io/name"] + "/" + (.["k8s:io.kubernetes.pod.namespace"] // "-")) | join(",")' "$AC")" \
-  forgejo/forgejo,grafana/grafana,jellyfin/-,audiobookshelf/media,miniflux/miniflux
+  forgejo/forgejo,grafana/grafana,jellyfin/-,audiobookshelf/media,vaultwarden/vaultwarden,miniflux/miniflux
 
 eq S2_route_filters "$(y '.spec.rules[0].filters // [] | length' "$MR")" 0
 eq S2_route_backend "$(y '.spec.rules[0].backendRefs | map(.name + ":" + (.port | tostring)) | join(",")' "$MR")" miniflux:8080

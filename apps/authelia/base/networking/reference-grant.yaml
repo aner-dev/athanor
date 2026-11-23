@@ -88,13 +88,9 @@ spec:
     - group: gateway.networking.k8s.io
       kind: HTTPRoute
       namespace: tiles
-    # ADR-134 Option A (Vaultwarden web vault): one more browser UI behind the
-    # same edge filter. Named explicitly like every other consumer — no
-    # wildcards in `from`. Without this entry the route's ExternalAuth
-    # backendRef is refused with RefNotPermitted and the gateway answers 500.
-    - group: gateway.networking.k8s.io
-      kind: HTTPRoute
-      namespace: vaultwarden
+    # ADR-139: Vaultwarden no longer uses the edge ExternalAuth backendRef;
+    # native OIDC uses the in-cluster issuer instead, so this consumer entry was
+    # removed. Re-add it only if a route here attaches an Authelia filter again.
   to:
     - group: ""
       kind: Service

@@ -37,6 +37,11 @@ spec:
         - matchLabels:
             app.kubernetes.io/name: "audiobookshelf"
             k8s:io.kubernetes.pod.namespace: "media"
+        # Vaultwarden native OIDC (T2/S2/S5): the web vault's server-side
+        # discovery and token legs reach this bridge through its pod hostAlias.
+        - matchLabels:
+            app.kubernetes.io/name: "vaultwarden"
+            k8s:io.kubernetes.pod.namespace: "vaultwarden"
       toPorts:
         - ports:
             - port: "8443"

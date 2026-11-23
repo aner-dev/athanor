@@ -58,6 +58,20 @@ spec:
         - ports:
             - port: "9091"
               protocol: TCP
+    # T2 (S2/S5): native OIDC discovery/JWKS/token legs dial
+    # auth.athanor.local, aliased in this pod to the pinned issuer ClusterIP
+    # 10.43.250.10. The Service exposes 443 but targets 8443; Cilium evaluates
+    # post-DNAT, so the lane names 8443 (Miniflux precedent). The issuer CNP
+    # lists `vaultwarden` as an explicit consumer. The :9091 lane above is kept
+    # verbatim but is now inert: the edge filter that motivated it is gone.
+    - toEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: "authelia-in-cluster-issuer"
+            k8s:io.kubernetes.pod.namespace: "authelia"
+      toPorts:
+        - ports:
+            - port: "8443"
+              protocol: TCP
     # INHERITED, not authored here:
     #   - DNS egress: ccnp-global-dns-egress (ADR-037). Per-workload `:53`
     #     lanes are forbidden; none is added.

@@ -12,6 +12,8 @@ One file per surprise. Small, dated, searchable. If it grows into a decision, it
 
 ## Index
 
+- 2026-11-23-longhorn-wffc-restore-drill.md
+- 2026-11-23-cilium-identity-allowlist.md
 - 2026-11-23-miniflux-oidc-proxy-and-cnp-dnat.md
 - 2026-11-20-longhorn-single-node-no-drain.md
 - 2026-11-20-crw-search-was-disabled.md

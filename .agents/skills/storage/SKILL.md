@@ -86,6 +86,15 @@ normative; this skill only shows how to write the YAML.
    `longhorn-strict-local` fallback), then author with the asset matching
    the leaf. Sizes via piece 1; backup vehicle paired via piece 3, decided
    together — never emit storage without a backup verdict.
+9. **Restore-drill HOW** (measured 2026-11-23): before running a restore
+   drill, read the Longhorn Node CR (`storageAvailable`, `storageReserved`,
+   `storageScheduled`) and the two floor settings; `insufficient storage`
+   is usually the scheduled window, not free disk. Prove any orphan `Released`
+   PV has no live claim before deleting it, and never touch Bound PVCs or
+   protected snapshots. For `longhorn-strict-local` (`WaitForFirstConsumer`),
+   create the reader pod before waiting for PVC Bound. Ownership checks must
+   require gid 568 and accept uid 0 or 568, logging uid 0 as advisory.
+   Evidence mold: `docs/research/postmortem-2026-11-23-romm-restore-drill.md`.
 
 ## Assets (baselines, repo defaults filled; secret names are refs only)
 

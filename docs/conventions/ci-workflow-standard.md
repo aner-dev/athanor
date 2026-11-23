@@ -234,3 +234,18 @@ Every push to a PR branch runs the full gate (13 jobs pre-render-once,
 - Upstream: https://mise.jdx.dev/continuous-integration.html (same-config principle,
   `--locked`, mise pinning, trust-in-CI)
 - Bake evidence: `odd/tasks/ci-image-node.md` (D-series)
+
+## GATE / SIGNAL read procedure (2026-11-23)
+
+A combined commit status is not sufficient evidence. Read the workflow run,
+then the job list:
+
+- Merge requires every applicable GATE to be `success`.
+- SIGNAL jobs never block, but a red or pending SIGNAL must be reported.
+- A monitor that prints an auth line or an empty state is a blind monitor:
+  stop it, re-authenticate in one bounded shell and read the job list directly.
+- `base-integrity` `stale` is SIGNAL when ancestry and tree-drift pass; do not
+  rebase a shared branch to chase every base movement. Merge-catch up only for
+  conflicts or a required fresh head.
+- Fresh review of a stacked PR must name both the PR head and the current base;
+  stale base drift alone is not a NO-GO when base-integrity is green.

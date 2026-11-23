@@ -51,7 +51,9 @@ eq item2_generators "$(y '[.spec.payloads[] | select((.namespace == "authelia" a
 eq item2_shape "$(y '[.spec.payloads[] | .properties[] | select(.name == "oidc_client_secret" or .name == "oidc_client_miniflux_secret") | keys | sort | join(",")] | unique | join(",")' "$C")" \
   generator,name,rotationClass,rotationOwner
 same item2_admin_properties '.spec.payloads | map(select(.namespace == "miniflux" and .responsibility == "admin")) | .[0].properties | map(select(.name == "admin_username" or .name == "admin_password"))' "$C"
-same item3_authelia_eso 'select(.metadata.name == "authelia-cookie") | .spec.data | map(select(.secretKey != "oidc_client_miniflux_secret"))' "$AE"
+# ADR-140 projects the Vaultwarden client key into the same Secret; exclude it
+# from the Miniflux preservation comparison.
+same item3_authelia_eso 'select(.metadata.name == "authelia-cookie") | .spec.data | map(select(.secretKey != "oidc_client_miniflux_secret" and .secretKey != "oidc_client_vaultwarden_secret"))' "$AE"
 same item3_miniflux_eso '.spec.data | map(select(.secretKey != "oidc_client_secret"))' "$ME"
 
 EV='.spec.values.controllers.miniflux.containers.miniflux.env'

@@ -81,5 +81,5 @@ Miniflux has categories, per-user data and `hide_globally`, but no native host-b
 
 - [Miniflux API](https://miniflux.app/docs/api.html)
 - [Miniflux webhooks](https://miniflux.app/docs/webhooks.html)
-- RSS reader selection: `docs/research/rss-reader-selection.md` in the Miniflux implementation worktree (decision rationale; not yet on main).
+- [RSS reader selection](../research/rss-reader-selection.md) (reader decision rationale and RSS/OPML concepts).
 - [Miniflux OIDC TIL](../til/2026-11-23-miniflux-oidc-proxy-and-cnp-dnat.md)

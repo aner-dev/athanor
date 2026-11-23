@@ -19,7 +19,7 @@ T1 [x] S2-S5 — Run four parallel read-only scouts: destination conventions, Mi
 T2 [x] S1 — Create the RSS vocabulary reference in both chosen destinations: PKM primary and homelab guide; parent inline.
 T3 [x] S3, S5, S7 — Produce the domain segmentation and config-as-code translation model in docs/research/rss-domain-taxonomy.md; parent inline.
 T4 [x] S4, S6 — Explain YouTube feed reality and domain-separated interface options vs upstream feature requests in the guide and research doc; parent inline.
-T5 [ ] S1-S7 — Validate links/frontmatter, commit and push the documentation slice; parent inline.
+T5 [x] S1-S7 — Validate links/frontmatter, commit and push the documentation slice; parent inline.
 
 ## Log
 

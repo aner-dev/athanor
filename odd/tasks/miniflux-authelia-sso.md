@@ -1,6 +1,6 @@
 # Fix: Miniflux Authelia SSO and admin bootstrap
 
-Status: Active. Base forgejo/main 5cebb8dbeaf32a1e3da7c556437b595b83cb1902.
+Status: Ready for merge. Base forgejo/main e01c4ed58547d05425bab77459444b41bd06580c (refreshed by merge 45c141cd).
 Branch/worktree: fix/miniflux-authelia-sso @ /home/aner/workspaces/homelab.fix-miniflux-authelia-sso.
 Risk: item 2 (SSO credential flow and OpenBao payload), item 3 (shared Authelia OIDC stanza already serves Grafana and Forgejo).
 
@@ -30,6 +30,7 @@ T5 [x] S3, S4, S6 — Rotate the admin password payload and reset the existing M
 T6 [x] S2-S7 — Apply on the live cluster, verify discovery/token endpoints, admin login, SSO redirect and no regressions; parent inline; commit: ee3a7385.
 T7 [x] S7 — Run gates, independent verifier, docs updates and commit the reviewed slices; parent inline + gentle-ai-verify; commit: fabe7785.
 T8 [x] S2 — Bypass the feed proxy for the in-cluster OIDC issuer on discovery and token legs; parent inline; commit: 6dee8580.
+T9 [x] S2-S7 — Execute the native-oidc-consumer skill, document the learning, and refresh the shared branch by merging forgejo/main; parent inline + fresh review; commit: b6d05a4c, merge: 45c141cd.
 
 ## Log
 
@@ -80,3 +81,5 @@ L7 (fix round after human UI report, 2026-11-23):
 L8 (human acceptance and durable learning): the human confirmed the UI login works after `Sign in with Authelia` and sees the authenticated Miniflux unread view. Recorded the distilled lesson in `docs/til/2026-11-23-miniflux-oidc-proxy-and-cnp-dnat.md`, indexed in `docs/til/README.md`, and added native-consumer checks to `docs/conventions/oidc-authelia.md` and `docs/conventions/in-cluster-client-endpoints.md`. The TIL is the candidate input for a future harness extension or Gentle skill around native-OIDC consumers; no new skill was invented in this slice.
 
 L9 (skill execution, 2026-11-23): the human authorized executing the harness extension. Created `.agents/skills/native-oidc-consumer/SKILL.md` with the five-check runtime contract from L8 and linked it from the TIL. No `AGENTS.md` or `catalog.yaml` registration was changed: house skills land as `.agents/skills/<name>/SKILL.md`, and the catalog files belong to the Flux OCI Catalog (see docs/guides/arr-stack-standards.md §52).
+
+L10 (fresh review correction, 2026-11-23): a fresh `gentle-ai-verify` review returned NO-GO for two fixable reasons: the required PR GATE was red because the shared branch was 20 commits behind `forgejo/main` (the failing Jellyfin ConfigMap quote was already fixed on main), and tracker/PR metadata still described the pre-skill state. Per `docs/conventions/update-strategy.md` rule 4, the pushed branch is shared → merge only, never rebase. `git rev-parse @{u}` proved the remote ref; `git merge --no-ff -S --signoff forgejo/main` produced signed merge `45c141cd`, leaving 0 behind / 7 ahead. This entry, T9, the refreshed base header and the corrected PR body close that finding. The reviewer also flagged the TIL phrase "checklist below"; corrected to "above".

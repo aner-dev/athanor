@@ -95,4 +95,4 @@ A native-OIDC consumer checklist must verify:
 - [ODD task `miniflux-authelia-sso`](../../odd/tasks/miniflux-authelia-sso.md)
   (live evidence in the Log).
 - [native-oidc-consumer skill](../../.agents/skills/native-oidc-consumer/SKILL.md)
-  (executable form of the checklist below).
+  (executable form of the checklist above).

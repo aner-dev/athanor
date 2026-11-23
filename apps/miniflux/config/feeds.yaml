@@ -1,5 +1,9 @@
 # Miniflux feed registry — configuration as code (ODD A, S5-S7).
 # This file is the SSOT; the Miniflux UI is a reader, not an authority.
+# ADR-141: domain profiles are category navigation, not identity switching.
+# There is one Miniflux user and one instance; ADR-141 forbids extra users or instances
+# for reading domains. hide_globally hides deliberate domains such as anime_manga;
+# politics/macro stay visible in the default unread view.
 # source_class is our audit metadata (primary evidence vs commentary), not a
 # Miniflux field. Feeds are keyed by URL so renames and moves are updates.
 version: 1

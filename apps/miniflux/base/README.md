@@ -71,6 +71,13 @@ and is never stored in the repo or printed by the tool. Run from the repo root:
 `anime_manga` is the only category with `hide_globally: true`. Fixture tests are
 in `tests/scripts/test-rss-feed-reconcile.sh` (no live API calls).
 
+ADR-141 makes domain profiles category navigation, not identity switching:
+the default unread view is politics/macro, and `anime_manga` is
+`hide_globally: true`, visited deliberately by category navigation.
+No extra Miniflux or Authelia users and no extra Miniflux instances serve reading
+domains. Reopen ADR-141 for multiple humans, per-domain retention/auth, or
+upstream host-bound profiles.
+
 ## Storage strategy and rationale
 
 Miniflux itself is stateless: there is no PVC and no local cache to preserve. Feeds, read state and settings live in PostgreSQL, so the only persistent volume belongs to the CNPG cluster.

@@ -56,4 +56,6 @@ L9. 2026-11-23 — verification: all five targeted tests re-run from a clean she
 
 L10. 2026-11-23 — documentation: `docs/guides/vaultwarden-human-guide.md` now names the real 415 root cause and the expected two-login model instead of the obsolete private-window advice.
 
-L11. 2026-11-23 — work units: `dcf0004b4` (tracker, T1-T6 evidence) and `cbaf71aa4` (route + regression test + guide, T2/T6). Both GPG-signed with Signed-off-by; local `main` untouched. Slice size: ~95 authored changed lines across the two commits (the worktrunk 95266-line counter includes 1181 commits of ancestry since local `main`, not this slice).
+L11. 2026-11-23 — work units: `dcf0004b4` (tracker, T1-T6 evidence), `cbaf71aa4` (route + regression test + guide, T2/T6) and `ad99477e` (delivery evidence). All GPG-signed with Signed-off-by; local `main` untouched. Slice size: ~100 authored changed lines (the worktrunk 95268-line counter includes 1182 commits of ancestry since local `main`, not this slice).
+
+L12. 2026-11-23 — published: pushed `fix/vaultwarden-response-headers` to `forgejo`, opened PR #837 (https://forgejo.athanor.local/forgejo_admin/athanor/pulls/837), state open, base main, label type:bug, mergeable yes. Base integrity PASS; ADR check PASS. Merge remains the operator's decision.

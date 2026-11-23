@@ -49,6 +49,28 @@ before the PR is reviewed and merged.
   yet, so a panel set would be speculation; add one after the first feed polls
   are measured.
 
+## Feed registry (configuration as code)
+
+`apps/miniflux/config/feeds.yaml` is the SSOT for categories and feeds; the
+Miniflux UI is reserved for reading, starring and history review; the repo owns
+the feed list. The API credential comes only from the `MINIFLUX_API_KEY`
+environment variable, is passed to curl through its config stream (never argv),
+and is never stored in the repo or printed by the tool. Run from the repo root:
+
+- `scripts/rss-feed-reconcile.sh --check` — read-only drift report; exit 0 when
+  converged, 1 when changes are needed.
+- `scripts/rss-feed-reconcile.sh --apply [--refresh]` — create/update
+  categories and feeds; optionally refresh every desired feed. Feeds are keyed
+  by URL: a feed removed from the registry is disabled, never deleted, so
+  reading history survives.
+- `scripts/rss-feed-reconcile.sh --export path/to/opml.xml` — write the OPML
+  backup from `GET /v1/export`. OPML is a backup, not the SSOT: `source_class`
+  and explicit `enabled` need the YAML.
+
+`MINIFLUX_URL` overrides the registry's `base_url` for an alternate instance.
+`anime_manga` is the only category with `hide_globally: true`. Fixture tests are
+in `tests/scripts/test-rss-feed-reconcile.sh` (no live API calls).
+
 ## Storage strategy and rationale
 
 Miniflux itself is stateless: there is no PVC and no local cache to preserve. Feeds, read state and settings live in PostgreSQL, so the only persistent volume belongs to the CNPG cluster.

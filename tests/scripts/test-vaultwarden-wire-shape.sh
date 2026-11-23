@@ -57,6 +57,7 @@ ck('oidc-no-legacy-ext-authz-headers','allowedHeaders' not in route_text and 'al
 ck('route<-service',t['rules'][0]['backendRefs'][0]=={'name':h['global']['fullnameOverride'],'port':80})
 # The ReferenceGrant existed only for the removed cross-ns ExternalAuth ref.
 ck('grant-no-vaultwarden',not any(x.get('namespace')=='vaultwarden' for x in g['spec']['from']))
+ck('grant-target-preserved',g['spec']['to'][0]['name']=='authelia-authelia')
 
 authelia=L('apps/authelia/base/helm-release.yaml')['spec']['values']['configMap']['identity_providers']['oidc']
 client=[x for x in authelia['clients'] if x.get('client_id')=='vaultwarden']

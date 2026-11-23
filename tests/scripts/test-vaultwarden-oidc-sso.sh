@@ -140,6 +140,7 @@ legacy_headers=$(grep -Ec '^[[:space:]]+(allowedHeaders|allowedResponseHeaders):
 eq S5_no_legacy_ext_authz_headers "$legacy_headers" 0
 eq S5_route_backend "$(y '.spec.rules[0].backendRefs | map(.name + ":" + (.port | tostring)) | join(",")' "$VR")" vaultwarden:80
 eq S5_no_vaultwarden_grant "$(ya '[select(.metadata.name == "allow-externalauth-routes") | .spec.from[] | select(.namespace == "vaultwarden")] | length' "$RG")" 0
+eq S5_grant_target "$(y '[select(.metadata.name == "allow-externalauth-routes") | .spec.to[0] | .kind + "/" + .name] | join(",")' "$RG" | tr -d '\n')" Service/authelia-authelia
 same item3_grant_other_consumers 'select(.metadata.name == "allow-externalauth-routes") | .spec.from | map(select(.namespace != "vaultwarden"))' "$RG"
 
 if [ "$fail" -eq 0 ]; then

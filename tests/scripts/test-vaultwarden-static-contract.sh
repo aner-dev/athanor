@@ -143,6 +143,10 @@ check 'OIDC CA bundle namespace label' 'trust\.athanor\.io/root-ca: "true"' apps
 ssl_cert=$(env_block SSL_CERT_FILE "$helm")
 check_env 'SSL_CERT_FILE CA path' "$ssl_cert" 'value:.*athanor-homelab-root-ca/ca\.crt'
 
+# Preserve the load-bearing identity-plane row: ADR-139 changed its mechanism
+# from edge to oidc, and removing the row entirely must not pass silently.
+check 'identity coverage row oidc' '\| vaultwarden\.athanor\.local \| oidc \| n/a \| n/a \(oidc\) \|' docs/conventions/identity-plane-coverage.md
+
 if [ "$fail" -eq 0 ]; then
   echo PASS
 else

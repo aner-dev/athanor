@@ -7,6 +7,10 @@ set -euo pipefail
 # All paths are repository-root relative; run from anywhere in a checkout.
 cd "$(dirname "$0")/.."
 
+# shellcheck source=tests/scripts/lib/contract-assert.sh
+source tests/scripts/lib/contract-assert.sh
+contract_reset
+
 MANIFEST="apps/media/gost/base/helm-release.yaml"
 FIXTURE="tests/fixtures/gost-v3/helm-release.expected.yaml"
 CNP="apps/media/gost/base/networking/cnp.yaml"
@@ -41,45 +45,6 @@ STALE_CLAIMS=(
   'v3 requires YAML'
   'v3 requiere YAML'
 )
-
-TOTAL=0
-FAILURES=0
-
-pass() {
-  TOTAL=$((TOTAL + 1))
-  printf 'PASS %s\n' "$1"
-}
-
-fail() {
-  TOTAL=$((TOTAL + 1))
-  FAILURES=$((FAILURES + 1))
-  printf 'FAIL %s\n' "$1"
-}
-
-assert_has() { # label, fixed string, file
-  if grep -Fq -- "$2" "$3"; then
-    pass "$1"
-  else
-    fail "$1"
-  fi
-}
-
-assert_absent() { # label, fixed string, file
-  if grep -Fq -- "$2" "$3"; then
-    fail "$1"
-  else
-    pass "$1"
-  fi
-}
-
-assert_env_value() { # label, env name, expected trimmed value line, file
-  actual="$(grep -A1 -F -- "- name: $2" "$4" | sed -n '2p' | sed 's/^[[:space:]]*//' || true)"
-  if [ "$actual" = "$3" ]; then
-    pass "$1"
-  else
-    fail "$1 (got ${actual:-<missing>})"
-  fi
-}
 
 printf '== gost v3 manifest fixture ==\n'
 if diff -u -- "$FIXTURE" "$MANIFEST"; then
@@ -133,8 +98,4 @@ done
 assert_has 'handoff records runtime evidence in L9' 'runtime evidence in L9' odd/gost-v3-migration/handoff/plan.md
 assert_absent 'handoff does not claim T5 remains open' 'T5 independent verification remains OPEN' odd/gost-v3-migration/handoff/plan.md
 
-printf 'gost-v3 contract: %d assertions, %d FAIL\n' "$TOTAL" "$FAILURES"
-if [ "$FAILURES" -ne 0 ]; then
-  exit 1
-fi
-exit 0
+assert_summary 'gost-v3 contract'

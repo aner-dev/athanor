@@ -1,6 +1,6 @@
 # Handoff — gost-proxy-human-guide
 
-Spec: `odd/tasks/gost-proxy-human-guide.md`, T1–T3, S1–S6. Read the tracker until `## Log`.
+Spec: `odd/tasks/gost-proxy-human-guide.md`, T1–T4, S1–S6. Read the tracker until `## Log`.
 
 ## Coverage
 
@@ -9,6 +9,7 @@ Spec: `odd/tasks/gost-proxy-human-guide.md`, T1–T3, S1–S6. Read the tracker 
 | T1 | S1,S2 | Audit completed from Engram, committed code and docs; verdict recorded in the guide's "Decision: should we continue?" section |
 | T2 | S3,S4,S5 | `docs/guides/gost-egress-proxy-human-guide.md` authored and indexed in `docs/guides/README.md` (Door 2 + Full index) |
 | T3 | S5,S6 | Scoped checks green; no manifest, cluster, host/VPS, consumer or secret touched |
+| T4 | S4,S5 | Post-merge evidence and stale-doc correction landed in the guide, both research docs, the tracker and this handoff |
 
 ## Evidence
 
@@ -19,6 +20,15 @@ Spec: `odd/tasks/gost-proxy-human-guide.md`, T1–T3, S1–S6. Read the tracker 
   - `scripts/check-odd-plan.sh odd/tasks/gost-proxy-human-guide.md` → `PASS odd/tasks/gost-proxy-human-guide.md`, `check-odd-plan: PASS 1 | FAIL 0`.
   - `bash tests/gost-v3-contract.sh` → `gost-v3 contract: 45 assertions, 0 FAIL`.
 
+## T4 — post-merge evidence and stale-doc correction (2026-11-23)
+
+- **Spec link:** tracker T4, S4/S5. Operator instruction (verbatim): "mergeá, tira post-mrege y testing, y ejecuta todo lo pendiente y posterior a eso".
+- **Merge evidence recorded:** PR #838 merged into `forgejo/main` at `e01c4ed58547d05425bab77459444b41bd06580c`; `git merge-base --is-ancestor c89120f9… forgejo/main` = yes; 16/16 PR checks successful before merge.
+- **Live evidence recorded (read-only, context `athanor`):** gost Deployment image `docker.io/gogost/gost:3.3.3@sha256:f266f957c6e4f8d433ed23202a5745fa4969d08f3f0ef034fb9357345e16ad67`; pod `gost-6f799799b6-rs5vt` 1/1 Running, 0 restarts; expected TCP-probe EOFs on `:8888`/`:1080`; successful CONNECTs from Lidarr `10.42.30.240` → `api.lidarr.audio:443` (HTTP 200), Radarr `10.42.61.41` → `api.radarr.video:443` (root 404, CONNECT established), Chaptarr `10.42.211.81` → `api2.chaptarr.com:443` (HTTP 200 via env/explicit lowercase proxy). Beets and Transcribe are CronJobs with no live pod; env/CNP shape stays covered by the offline contract.
+- **Check evidence recorded:** post-merge `mise run testing:contract` (no cluster) → `probes: 7 | PASS 2 | SKIP 5 | FAIL 0 | verdict INCOMPLETE` (P3/P4/P5/P6/P7 need k3d/live — a real gap, not a regression); `mise run testing:workload` → `PASS 8 | FAIL 0 | INCOMPLETE 0`.
+- **Edits:** new `## Post-merge evidence (2026-11-23)` in `docs/guides/gost-egress-proxy-human-guide.md`; dated post-merge notes plus historical labels in `docs/research/gost-egress-scope-decision.md` and `docs/research/gost-v3-migration.md`; tracker T4/Status/L8; this handoff section.
+- **Boundary:** documentation only, review-ready; no commit, push, PR, manifest, ADR, index, script, cluster mutation or secret access. Continue and Tor/cluster-wide verdicts are unchanged.
+
 ## Boundary and residual work
 
-No `kubectl`, k3d, Flux, host/VPS, manifest, ADR or secret access. The guide explicitly does not claim production rollout, anonymity or Tor. Open gates are listed in the guide: live v3 observation and five consumers, stale research lines, Miniflux SSO bypass merge, gost metrics, Tor E1 leak tests, cluster-wide ADR, and the dangling Forgejo `PROXY_URL`.
+**T1–T3 state:** No `kubectl`, k3d, Flux, host/VPS, manifest, ADR or secret access. The guide explicitly does not claim production rollout, anonymity or Tor. Open gates at that point were: live v3 observation and five consumers, stale research lines, Miniflux SSO bypass merge, gost metrics, Tor E1 leak tests, cluster-wide ADR, and the dangling Forgejo `PROXY_URL`; T4 above records the subsequent post-merge evidence and the two stale research corrections.

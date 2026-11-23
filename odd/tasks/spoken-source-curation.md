@@ -1,6 +1,6 @@
 # ODD: spoken-source-curation — transcripto crudo → evidencia → notas atómicas
 
-Status: Closed (Date: 2026-11-23)
+Status: Active (Date: 2026-11-23)
 Branch `feat/spoken-source-curation` (worktree `homelab.feat-spoken-source-curation`)
 Lane: live
 Risk: item 3 (PKM note contracts and retrieval surface), item 5 (host vault writes); parent-owned verification before PR
@@ -25,6 +25,7 @@ Header: add the missing processing layer between raw audio transcripts and agent
 - [x] T3 Implement read-only lookup CLI: search source snapshots, snippets and curated atomics by keyword/identity with timestamp citations; no vectors (S1,S5-S7) Route: gentle-ai-worker Commit: pending
 - [x] T4 Apply curation to the Shawn Ryan RAW transcript only: source snapshot, manifest, capture routing stub, snippet worksheet and at least 5 atomic notes; do not process La Fórmula (S1-S4,S7) Route: parent + worker handoff Commit: pending
 - [x] T5 Verify tests, doc links, ODD, PKM scoped status and answer the user's architecture questions; close with explicit no-Qdrant decision (S1-S8) Route: parent Commit: pending
+- [x] T6 Create session-agnostic transcript-pipeline SSOT, starter guide and empty structured handoff file so future sessions can continue without this context (S1-S8) Route: gentle-ai-worker Commit: pending
 
 ## Log
 
@@ -37,3 +38,5 @@ Header: add the missing processing layer between raw audio transcripts and agent
 - L7: Scope constraint: apply the first real curation to the Shawn Ryan Show episode `qjz_07-DvE0` only. La Fórmula Podcast is excluded by explicit user decision. Vault root remains `/home/aner/pkm`; write only new files under authorized subtrees, never modify pre-existing notes.
 - L8: Implementation and verification evidence. Workers delivered `spoken-source-curate.py` (15 tests RED→GREEN) and `spoken-source-lookup.py` (9 tests RED→GREEN); parent fixed atomic-note lookup scope with an additional test and independent verification found a manifest-key contract break (`snapshot`/`worksheet`/`capture` vs `relpath`/`path`) that was repaired with two RED→GREEN regression tests. Final focused suite: 27 tests OK. ODD plan PASS, doc links PASS, diff check clean. Parent applied the curator to Shawn Ryan: source snapshot, manifest, worksheet, capture stub and seven atomic notes with exact `[HH:MM:SS]` citations; strict link check 0 unresolved. Independent verifier confirmed no ASR in private raw, no Qdrant/vector code, no La Fórmula artifacts, source-id filtering and atomic-first lookup after fixes. Coverage caveat: seven atomic notes represent selected evidence, not complete atomization of all 1,520 timestamped lines.
 - L9: Work-unit commits on `feat/spoken-source-curation`: `38f2f74a` (research doc, ODD, index) and `2999681f` (curator, lookup, guide, tests). PKM artifacts committed in `~/pkm` as `3b6a5d8b`. No push or PR was requested for this lane.
+- L10 (user request): "dejá alguna empty file es decir creemos alguna forma de guardar este approach de la processing phase después de el transcript pipeline y así puedo seguir trabajando en este objeto del subsistema que llamo ahora transcript pipeline con otras sesiones sin depender del contexto de esta sesión". Reopen T6 for session-agnostic documentation and an empty structured handoff file.
+- L11: Continuity artifacts delivered: `docs/conventions/transcript-pipeline.md` (normative, session-agnostic SSOT), `docs/guides/transcript-pipeline-starter.md` (fresh-session quick path), and `odd/spoken-source-curation/handoff/next-session.md` (intentionally empty structured template). Scoped doc-link check PASS, ODD plan PASS, `git diff --check` clean. Worker status was `partial` only because the full default doc-link run is pre-existing red; scoped new docs are green.

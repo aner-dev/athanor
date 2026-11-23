@@ -107,11 +107,11 @@ check 'OIDC issuer egress port' 'port: "8443"' "$cnp"
 check 'OIDC issuer consumer' 'namespace: "vaultwarden"' "$issuer"
 check 'Service target port' 'targetPort: 8080' "$helm"
 check 'ADR superseded' 'Status:\*\* Superseded by ADR-140' docs/adr/134-vaultwarden-exposure-options.md
-check 'ADR 140 superseded' 'Status:\*\* Superseded by ADR-141' docs/adr/140-vaultwarden-authelia-sso.md
-check 'ADR 141 present' 'ADR-141: Bitwarden Browser-Extension SSO with Vaultwarden' docs/adr/141-vaultwarden-browser-extension.md
+check 'ADR 140 superseded' 'Status:\*\* Superseded by ADR-142' docs/adr/140-vaultwarden-authelia-sso.md
+check 'ADR 141 present' 'ADR-142: Bitwarden Browser-Extension SSO with Vaultwarden' docs/adr/142-vaultwarden-browser-extension.md
 check 'ADR index row' '134-vaultwarden-exposure-options.md' docs/adr/INDEX.md
 check 'ADR 140 index row' '140-vaultwarden-authelia-sso.md' docs/adr/INDEX.md
-check 'ADR 141 index row' '141-vaultwarden-browser-extension.md' docs/adr/INDEX.md
+check 'ADR 141 index row' '142-vaultwarden-browser-extension.md' docs/adr/INDEX.md
 check 'mobile pending tests' 'PENDING' docs/guides/vaultwarden-mobile-integration.md
 check 'production adopted' '^[[:space:]]*-[[:space:]]+\./vaultwarden/production/' apps/kustomization.yaml
 check 'DOMAIN overlay patch' 'name: DOMAIN' apps/vaultwarden/production/kustomization.yaml

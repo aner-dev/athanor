@@ -1,6 +1,6 @@
 # Use the internal Vaultwarden web vault and browser extension safely
 
-This is the daily-use guide for the internal web vault at `https://vaultwarden.athanor.local` and the approved Bitwarden browser extension: an internal browser path for **human** credentials that signs in with Authelia OIDC (ADR-140, extended for the extension by ADR-141), while ADR-134's internal-only `*.athanor.local`, tailnet-for-off-LAN, no-public-route exposure stays in force. It is **not** a migration of KeePassXC, not a home for OpenBao machine material, and not a validated desktop or mobile service. KeePassXC remains the local human vault; KeePassXC-Browser is the owner-verified fill path and the Bitwarden browser extension is an approved alternative for records you choose to manage in Vaultwarden — one fill path per login, never both. The earlier edge-filter deployment was measured after merge (pod Running/Ready, HelmRelease and ESO Ready, the `vaultwarden-admin` Secret by name only, HTTPRoute Accepted/ResolvedRefs, DNS A `192.168.100.241`, anonymous edge `GET` → `302`, in-pod native API `401`, verifier 8/8 PASS); those probes predate the OIDC path, which is verified in the k3d lane before live rollout. The extension's `client_id=browser` authorize request was probed read-only and measured `307` to Authelia (ADR-141 S4); a real extension click-through is operator-attested, not agent-proven (S6).
+This is the daily-use guide for the internal web vault at `https://vaultwarden.athanor.local` and the approved Bitwarden browser extension: an internal browser path for **human** credentials that signs in with Authelia OIDC (ADR-140, extended for the extension by ADR-142), while ADR-134's internal-only `*.athanor.local`, tailnet-for-off-LAN, no-public-route exposure stays in force. It is **not** a migration of KeePassXC, not a home for OpenBao machine material, and not a validated desktop or mobile service. KeePassXC remains the local human vault; KeePassXC-Browser is the owner-verified fill path and the Bitwarden browser extension is an approved alternative for records you choose to manage in Vaultwarden — one fill path per login, never both. The earlier edge-filter deployment was measured after merge (pod Running/Ready, HelmRelease and ESO Ready, the `vaultwarden-admin` Secret by name only, HTTPRoute Accepted/ResolvedRefs, DNS A `192.168.100.241`, anonymous edge `GET` → `302`, in-pod native API `401`, verifier 8/8 PASS); those probes predate the OIDC path, which is verified in the k3d lane before live rollout. The extension's `client_id=browser` authorize request was probed read-only and measured `307` to Authelia (ADR-142 S4); a real extension click-through is operator-attested, not agent-proven (S6).
 
 ## Quick path
 
@@ -13,7 +13,7 @@ This is the daily-use guide for the internal web vault at `https://vaultwarden.a
 
 ## Browser extension (approved path)
 
-ADR-141 approves the Bitwarden browser extension for this Vaultwarden. Desktop and mobile clients
+ADR-142 approves the Bitwarden browser extension for this Vaultwarden. Desktop and mobile clients
 are not approved here.
 
 1. Install the Bitwarden browser extension from your browser's add-on store.
@@ -26,7 +26,7 @@ are not approved here.
 5. Authelia returns to Vaultwarden's own `https://vaultwarden.athanor.local/identity/connect/oidc-signin`
    callback and Vaultwarden redirects to the extension's stored
    `https://vaultwarden.athanor.local/sso-connector.html` with `code`/`state`. No new Authelia
-   redirect URI and no Vaultwarden extension flag are needed (ADR-141).
+   redirect URI and no Vaultwarden extension flag are needed (ADR-142).
 6. Enter the Vaultwarden **master password** in the extension to decrypt the vault. SSO
    authenticates the account; it cannot derive the key. Keep the master password in KeePassXC and
    the issued recovery codes outside the vault they protect.
@@ -46,7 +46,7 @@ are not approved here.
 
 - Keep human credentials and machine material apart: KeePassXC is the local human vault, OpenBao remains the machine-material SSOT. No machine secret goes into Vaultwarden.
 - One tool at a time for a given login: KeePassXC-Browser is the owner-verified fill path and the Bitwarden browser extension is the approved Vaultwarden path — never both for one login. The web vault is an internal browser UI. Do not cut over, bulk-import credentials, or disable Zen's built-in store.
-- The Bitwarden **browser extension** is an approved client for this Vaultwarden (ADR-141): it uses the same Authelia OIDC account login, the same master password, and no new redirect URI or extension flag. Desktop and phone apps stay out of scope: private-CA trust on a phone and native-client enrollment are unverified, and no separate API lane is authorized. The read-only `307` probe is server-side evidence; real click-through is operator-attested, not agent-proven.
+- The Bitwarden **browser extension** is an approved client for this Vaultwarden (ADR-142): it uses the same Authelia OIDC account login, the same master password, and no new redirect URI or extension flag. Desktop and phone apps stay out of scope: private-CA trust on a phone and native-client enrollment are unverified, and no separate API lane is authorized. The read-only `307` probe is server-side evidence; real click-through is operator-attested, not agent-proven.
 - The admin token exists only as `vaultwarden-admin` via ESO. Never print or paste its value; the admin panel is break-glass, not part of the daily flow.
 - Send, organizations, emergency access, groups, event logs and passkey login are conditional, unconfigured, or not shipped/verified in this deployment. Do not rely on them without verification.
 - Backup freshness (P6) is a known SIGNAL red and the backup drill is pending. No restore is promised; keep KeePassXC as the source you can already recover from.
@@ -71,7 +71,7 @@ are not approved here.
 
 | Area | Honest status | Pointer |
 |------|---------------|---------|
-| Desktop / mobile clients | Out of scope (ADR-141): the browser extension is approved, but desktop/mobile enrollment and master-password entry on a phone are unverified, the phone node is offline, and private-CA/TLS trust on the device is unresolved. No separate API lane is authorized; the link is pending work, not a solved path | [Vaultwarden mobile integration](vaultwarden-mobile-integration.md) |
+| Desktop / mobile clients | Out of scope (ADR-142): the browser extension is approved, but desktop/mobile enrollment and master-password entry on a phone are unverified, the phone node is offline, and private-CA/TLS trust on the device is unresolved. No separate API lane is authorized; the link is pending work, not a solved path | [Vaultwarden mobile integration](vaultwarden-mobile-integration.md) |
 | Send, organizations, emergency access, groups, event logs, passkey login | Conditional, unconfigured, or not shipped/verified; no reliance without verification | [Functionality audit](../audits/VAULTWARDEN_FUNCTIONALITY_AUDIT_2026-11-21.md) |
 | Backup drill | Pending; P6 is a known SIGNAL red | [Vaultwarden testing plan](../../odd/vaultwarden/testing-plan.md) |
 | WebAuthn / absolute-link proof | Static `DOMAIN`↔route origin parity is proven; runtime browser registration and absolute-link generation remain unverified | [Vaultwarden testing plan](../../odd/vaultwarden/testing-plan.md) and [ADR-134](../adr/134-vaultwarden-exposure-options.md) |
@@ -88,4 +88,4 @@ are not approved here.
 
 ## Next step
 
-Read the [Vaultwarden mobile integration guide](vaultwarden-mobile-integration.md) before attempting any phone path, the [ADR-140 native OIDC decision](../adr/140-vaultwarden-authelia-sso.md) for the SSO button and master-password boundary and [ADR-141](../adr/141-vaultwarden-browser-extension.md) for the approved browser-extension two-hop path (with [ADR-134](../adr/134-vaultwarden-exposure-options.md) still governing internal-only exposure), the [Vaultwarden functionality audit](../audits/VAULTWARDEN_FUNCTIONALITY_AUDIT_2026-11-21.md) for capability limits, and the [Vaultwarden testing plan](../../odd/vaultwarden/testing-plan.md) for what is proven and what remains pending.
+Read the [Vaultwarden mobile integration guide](vaultwarden-mobile-integration.md) before attempting any phone path, the [ADR-140 native OIDC decision](../adr/140-vaultwarden-authelia-sso.md) for the SSO button and master-password boundary and [ADR-142](../adr/142-vaultwarden-browser-extension.md) for the approved browser-extension two-hop path (with [ADR-134](../adr/134-vaultwarden-exposure-options.md) still governing internal-only exposure), the [Vaultwarden functionality audit](../audits/VAULTWARDEN_FUNCTIONALITY_AUDIT_2026-11-21.md) for capability limits, and the [Vaultwarden testing plan](../../odd/vaultwarden/testing-plan.md) for what is proven and what remains pending.

@@ -1,4 +1,4 @@
-# ADR-141: Bitwarden Browser-Extension SSO with Vaultwarden
+# ADR-142: Bitwarden Browser-Extension SSO with Vaultwarden
 
 ## Status
 

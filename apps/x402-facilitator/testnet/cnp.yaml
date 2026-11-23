@@ -11,7 +11,7 @@ spec:
     ccnp-global-dns-egress.
   endpointSelector:
     matchLabels:
-      app.kubernetes.io/name: "x402-facilitator"
+      app.kubernetes.io/name: "x402-facilitator-testnet"
   egress:
     # Base Sepolia RPC endpoint (public)
     # The effective RPC URL is configured in config.toml; RPC_URL is injected for

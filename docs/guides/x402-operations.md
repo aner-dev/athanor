@@ -66,6 +66,17 @@ The CronJob `apps/x402-facilitator/testnet/reconciliation-cronjob.yaml` runs the
 
 `agent-x402` writes redacted JSONL: timestamp, url with query secrets removed, amount, network, tx hash and status. The daily limit is reconstructed from those records before a payment adapter is called. The dry-run adapter emits `dry-run:<digest>` transaction hashes and is the only default backend until a verified Rust `ows-pay` API is available.
 
+## Payout audit
+
+Payout audit reconciles the outbound client's redacted JSONL ledger with settlement proof. It never reads an OWS wallet file or private key.
+
+1. Select the window (example: last 24 h) and read only audit fields:
+   `jq -c 'select(.timestamp >= "2026-11-24T00:00:00Z") | {timestamp,url,amount,network,tx_hash,status}' <audit.jsonl>`.
+2. For each terminal `status=settled` row, verify the transaction on the configured Base Sepolia RPC with `cast tx <tx_hash> --rpc-url https://sepolia.base.org`; compare payer amount and USDC receiver with the facilitator config.
+3. Any `status=pending` older than the receipt timeout is a failed settlement: record the tx hash and alert the operator; do not retry automatically.
+4. Sum successful amounts by network and compare with the OWS policy ledger before authorizing the next payment cycle.
+5. Attach the filtered ledger and tx hashes to the incident/drill evidence; never paste secret query parameters from `url`.
+
 ## Explicit non-goals
 
 - No mainnet USDC purchase or real gas funding.

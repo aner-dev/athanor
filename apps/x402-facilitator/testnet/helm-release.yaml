@@ -20,6 +20,9 @@ spec:
       main:
         type: deployment
         replicas: 1
+        # ADR-085 mechanism A: pin the pod label read by the testnet CNP.
+        extraSelectorLabels:
+          app.kubernetes.io/name: x402-facilitator-testnet
         annotations:
           reloader.stakater.com/auto: "true"
         containers:

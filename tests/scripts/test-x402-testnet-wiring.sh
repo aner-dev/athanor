@@ -26,6 +26,15 @@ PY
 )"
 [ -n "$name" ] && [ "$name" = "$selector" ] || { echo "FAIL CNP selector '$selector' != nameOverride '$name'"; exit 1; }
 
+pin="$(python3 - "$HR" <<'PY'
+import sys,re
+s=open(sys.argv[1]).read()
+m=re.search(r'extraSelectorLabels:\s*\n\s*app\.kubernetes\.io/name:\s*(\S+)',s)
+print(m.group(1) if m else '')
+PY
+)"
+[ -n "$pin" ] && [ "$pin" = "$selector" ] || { echo "FAIL CNP selector '$selector' != extraSelectorLabels '$pin'"; exit 1; }
+
 pull="$(python3 - "$HR" <<'PY'
 import sys,re
 s=open(sys.argv[1]).read()

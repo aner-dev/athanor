@@ -16,7 +16,7 @@ Scope: Base Sepolia (`eip155:84532`) and the `finance-hub/x402-facilitator-testn
 ```sh
 kubectl -n finance-hub get externalsecret x402-facilitator-testnet-secrets
 kubectl -n finance-hub get externalsecret x402-facilitator-testnet-config
-kubectl -n finance-hub get pod -l app.kubernetes.io/name=x402-facilitator
+kubectl -n finance-hub get pod -l app.kubernetes.io/name=x402-facilitator-testnet
 kubectl -n finance-hub logs deploy/x402-facilitator-testnet --tail=80
 ```
 

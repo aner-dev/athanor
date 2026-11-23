@@ -21,9 +21,9 @@ The proxy work spans several lanes (arr forward proxy, gost v3 migration, Minifl
 
 ## Tasks
 
-- T1 [x] S1,S2 — Audit documentation, Engram and code; produce the verdict and the list of remaining executions. Route: inline. Evidence: L2-L4, handoff.
-- T2 [x] S3,S4,S5 — Author `docs/guides/gost-egress-proxy-human-guide.md` with quick path, architecture table, consumers, verification, rollback, gates, and index the guide in `docs/guides/README.md`. Route: inline. Evidence: L5, handoff.
-- T3 [x] S5,S6 — Run scoped checks (`check-doc-links`, `check-odd-plan`, structural assertions), record handoff, and commit the documentation work unit. Route: inline. Evidence: L6, handoff.
+- T1 [x] S1,S2 — Audit documentation, Engram and code; produce the verdict and the list of remaining executions. Route: inline. Commit `5da3d784`; evidence L2-L4, handoff.
+- T2 [x] S3,S4,S5 — Author `docs/guides/gost-egress-proxy-human-guide.md` with quick path, architecture table, consumers, verification, rollback, gates, and index the guide in `docs/guides/README.md`. Route: inline. Commit `5da3d784`; evidence L5, handoff.
+- T3 [x] S5,S6 — Run scoped checks (`check-doc-links`, `check-odd-plan`, structural assertions), record handoff, and commit the documentation work unit. Route: inline. Commit `5da3d784`; evidence L6, handoff.
 
 ## Log
 
@@ -33,3 +33,4 @@ The proxy work spans several lanes (arr forward proxy, gost v3 migration, Minifl
 - L4 (decision, 2026-11-23): Continue only the bounded closeout — post-merge live observation of the v3 rollout and five consumers, stale-doc fixes, and this guide. Do not extend the CNP cluster-wide, do not claim anonymity, and do not deploy a Tor chain: each needs a real consumer and a security/leak-proof gate that do not exist today.
 - L5 (handoff, 2026-11-23): `odd/gost-proxy-human-guide/handoff/plan` — T1, T2. Guide written at `docs/guides/gost-egress-proxy-human-guide.md` and indexed in `docs/guides/README.md` (Door 2 and Full index). It separates the media gost v3 workload from the Miniflux v2 sidecar, documents the stable interface and five consumers, and states the continue-only-for-closeout verdict with residual gates.
 - L6 (handoff, 2026-11-23): `odd/gost-proxy-human-guide/handoff/plan` — T3. Scoped checks all exit 0: `scripts/check-doc-links.sh docs/guides/gost-egress-proxy-human-guide.md docs/guides/README.md odd/tasks/gost-proxy-human-guide.md` → `3 file(s) scanned | findings 0 | baseline 0 | NEW 0 | stale 0`; `scripts/check-odd-plan.sh odd/tasks/gost-proxy-human-guide.md` → `PASS 1 | FAIL 0`; `bash tests/gost-v3-contract.sh` → `45 assertions, 0 FAIL`. No cluster, host/VPS, manifest, ADR, consumer edit or secret was touched.
+- L7 (commit evidence, 2026-11-23): tracker opened in `8eb09700`; guide, index row, handoff and task closure landed in work unit `5da3d784`. This evidence line is recorded in a follow-up docs-only commit; no source behavior changed.

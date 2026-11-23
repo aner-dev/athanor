@@ -261,9 +261,9 @@ Each entry uses: **Term / Status / Definition / Avoid / Relations / Flagged ambi
 
 ### dat — proposed (2026-11-18)
 
-- **Definition:** the integrity manifest used by the games lane: a per-file list of name, size and checksum published by DAT projects (No-Intro for cartridges, Redump for optical media, MAME/FBNeo for arcade). It is an independent integrity subject: it identifies bytes, it is not a source of bytes and it is not a reader catalog.
-- **Avoid:** `ROM list`, `game catalog` (that is the RomM catalog), `torrent list`, `DAT` as a synonym for a download source.
-- **Relations:** consumed by the DAT writer/igir before `promote`; `docs/research/videogames-lane.md:86` is the SSOT for why index categories cannot replace it.
+- **Definition:** an integrity manifest: a per-file list of name, size and checksum published by a manifest project. It is an independent integrity subject: it identifies bytes, it is not a source of bytes and it is not a reader catalog.
+- **Avoid:** `ROM list`, `game catalog` (that is a reader catalog), `torrent list`, `DAT` as a synonym for a download source.
+- **Relations:** consumed by hash-verifying writers before `promote`; index categories cannot replace a per-file integrity manifest. No cluster lane owns this term after ADR-139.
 - **Flagged ambiguity:** uppercase `DAT` is the manifest; never use it for a database or a tracker definition.
 
 ### torznab — proposed (2026-11-18)
@@ -284,7 +284,7 @@ Each entry uses: **Term / Status / Definition / Avoid / Relations / Flagged ambi
 
 - **Definition:** the domain-agnostic protocol for separating regenerable metadata (P0/P1) from operator-owned knowledge (P3/P4); the plan lives in `docs/conventions/metadata-enrichment.md`, each lane instantiates it with its own table.
 - **Avoid:** “filling in fields”, “scraping more metadata”, treating a reader's cache as operator knowledge.
-- **Relations:** consumed by RomM/Navidrome/Jellyfin readers and the vault; never a writer of `media-library`.
+- **Relations:** consumed by readers and the vault; never a writer of `media-library`.
 - **Flagged ambiguity:** distinct from `dat`, which identifies bytes, not context.
 
 ### jellyfin — confirmed (2026-11-18)

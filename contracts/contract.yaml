@@ -89,6 +89,7 @@ spec:
           oidc_client_forgejo_secret: oidc_client_forgejo_secret
           oidc_client_jellyfin_secret: oidc_client_jellyfin_secret
           oidc_client_audiobookshelf_secret: oidc_client_audiobookshelf_secret
+          oidc_client_miniflux_secret: oidc_client_miniflux_secret
       properties:
         - name: oidc_client_grafana_secret
           generator: external:AUTHELIA_OIDC_GRAFANA_CLIENT_SECRET
@@ -106,8 +107,14 @@ spec:
           generator: external:AUTHELIA_OIDC_AUDIOBOOKSHELF_CLIENT_SECRET
           rotationClass: external
           rotationOwner: operator
+        - name: oidc_client_miniflux_secret
+          generator: external:MINIFLUX_OIDC_CLIENT_SECRET
+          rotationClass: external
+          rotationOwner: operator
       consumers:
         - apps/authelia/base/helm-release.yaml
+        - apps/authelia/base/security/external-secret.yaml
+      notes: "OIDC client verifier for the Miniflux native OIDC client; the same operator-supplied value is projected into k8s/miniflux/miniflux.oidc_client_secret."
 
     # --- forgejo ---------------------------------------------------------
     - namespace: forgejo
@@ -518,6 +525,7 @@ spec:
         keys:
           admin_username: ADMIN_USERNAME
           admin_password: ADMIN_PASSWORD
+          oidc_client_secret: oidc_client_secret
       properties:
         - name: admin_username
           generator: human-ceremony
@@ -527,10 +535,14 @@ spec:
           generator: human-ceremony
           rotationClass: external
           rotationOwner: operator
+        - name: oidc_client_secret
+          generator: external:MINIFLUX_OIDC_CLIENT_SECRET
+          rotationClass: external
+          rotationOwner: operator
       consumers:
         - apps/miniflux/base/security/external-secret.yaml
         - apps/miniflux/base/helm-release.yaml
-      notes: "First admin for Miniflux bootstrap; operator supplies both values by stdin ceremony, CREATE_ADMIN=1 env in HelmRelease consumes the projected Secret on first boot."
+      notes: "Admin payload also carries the mirrored Miniflux OIDC client secret; the same operator-supplied value is projected into k8s/authelia/authelia.oidc_client_miniflux_secret."
 
     # --- photon ----------------------------------------------------------
     - namespace: suggest

@@ -4,7 +4,7 @@ metadata:
   name: miniflux-cnp
   namespace: miniflux
 spec:
-  description: "Miniflux fetcher: Gateway ingress on :8080; egress only to the local CNPG database and the in-namespace HTTP CONNECT proxy. No DNS lane (inherited from the cluster baseline) and no direct world egress."
+  description: "Miniflux fetcher: Gateway ingress on :8080; egress to the local CNPG database, the in-namespace HTTP CONNECT proxy, and the in-cluster OIDC issuer on :443. No DNS lane (inherited from the cluster baseline) and no direct world egress."
   # Gate B trace: app.kubernetes.io/name comes from global.nameOverride plus
   # extraSelectorLabels on the controller; k8s:io.kubernetes.pod.namespace is
   # a Cilium auto-added default. Gate A: exact values use matchLabels only.
@@ -45,4 +45,16 @@ spec:
       toPorts:
         - ports:
             - port: "8888"
+              protocol: TCP
+    # 3. Native OIDC (S2/S5): server-side discovery, JWKS and token exchange
+    #    use auth.athanor.local, aliased in the pod to the pinned issuer IP.
+    #    The Service exposes 443 but its targetPort is 8443; Cilium evaluates
+    #    the post-DNAT port, so this lane must name 8443 (same as the ABS lane).
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: "authelia"
+            app.kubernetes.io/name: "authelia-in-cluster-issuer"
+      toPorts:
+        - ports:
+            - port: "8443"
               protocol: TCP

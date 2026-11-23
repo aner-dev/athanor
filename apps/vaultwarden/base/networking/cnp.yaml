@@ -36,34 +36,12 @@ spec:
             - port: "8080"
               protocol: TCP
   egress:
-    # Identity plane, port-pinned and namespace-prefixed (ADR-040/061 Tier 0:
-    # app name AND `k8s:io.kubernetes.pod.namespace`; a bare selector resolves
-    # against THIS namespace and silently matches nothing). `:9091` is the
-    # Authelia container port, i.e. the post-DNAT port Cilium evaluates.
-    #
-    # Honest scope: the ExternalAuth call is normally made by the gateway
-    # Envoy, and its permission lives in Authelia's own CNP plus the gateway
-    # CCNP. This namespace-side lane is authored because the identity-plane
-    # contract requires an egress lane from a namespace that attaches a filter
-    # (docs/conventions/identity-plane-coverage.md, "Attaching a route" #4),
-    # and to cover the documented ClusterIP/source-identity ambiguity on the
-    # ext-authz hop. It carries no measured traffic from the Vaultwarden pod
-    # today; k3d evidence either confirms the fallback or records it as an
-    # unused lane for removal. No `world` egress is granted.
-    - toEndpoints:
-        - matchLabels:
-            app.kubernetes.io/name: "authelia"
-            k8s:io.kubernetes.pod.namespace: "authelia"
-      toPorts:
-        - ports:
-            - port: "9091"
-              protocol: TCP
     # T2 (S2/S5): native OIDC discovery/JWKS/token legs dial
     # auth.athanor.local, aliased in this pod to the pinned issuer ClusterIP
     # 10.43.250.10. The Service exposes 443 but targets 8443; Cilium evaluates
     # post-DNAT, so the lane names 8443 (Miniflux precedent). The issuer CNP
-    # lists `vaultwarden` as an explicit consumer. The :9091 lane above is kept
-    # verbatim but is now inert: the edge filter that motivated it is gone.
+    # lists `vaultwarden` as an explicit consumer. The former :9091 ext-authz
+    # lane was removed with the edge filter (ADR-139); no `world` egress exists.
     - toEndpoints:
         - matchLabels:
             app.kubernetes.io/name: "authelia-in-cluster-issuer"

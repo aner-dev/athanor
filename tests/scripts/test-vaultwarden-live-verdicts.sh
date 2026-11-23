@@ -5,14 +5,17 @@
 # in docs/conventions/verifier-registry.md as `behavioral` + lane-local SIGNAL;
 # it is never wired into `testing:contract` (that runner fixes seven probes).
 #
-# Eight probes, one line each:
+# Nine probes, one line each:
 #   eso-ready          ExternalSecret vaultwarden-admin Ready=True
 #   secret-exists      Secret vaultwarden-admin exists (-o name only)
 #   pod-ready          labelled pod Running and Ready=True
 #   helmrelease-ready  HelmRelease vaultwarden Ready=True
 #   httproute-status   hostname present, Accepted=True and ResolvedRefs=True
 #   dns-a              A record 192.168.100.241
-#   edge-anonymous-302 anonymous GET https://host/ -> 302 (code only)
+#   ui-anonymous-200   anonymous GET https://host/ -> 200 web vault (code only)
+#                      ADR-140 removed the edge ExternalAuth filter: the
+#                      identity gate now lives in the app's SSO button.
+#   browser-sso-307    browser client authorize GET -> 307 to Authelia (Location checked, never printed)
 #   native-api-401     in-pod GET /api/accounts/revision-date -> 401
 #
 # Exit codes: 0 all PASS | 1 at least one measured FAIL | 2 at least one
@@ -20,11 +23,13 @@
 # A measured FAIL dominates UNAVAILABLE in the exit code, but both are printed.
 #
 # Read-only by construction: only `kubectl get`, `kubectl config current-context`,
-# `kubectl exec <existing-pod> -- curl ... -o /dev/null`, `dig +short`, and an
-# anonymous `curl -o /dev/null`. No apply/patch, no port-forward, no pod creation,
-# no secret keys or values, no value printing. Every external command is bounded
-# by `timeout`. The in-pod probe reuses the Ready pod found by pod-ready; it does
-# not start a throwaway pod.
+# `kubectl exec <existing-pod> -- curl ... -o /dev/null`, `dig +short`, and
+# anonymous `curl -o /dev/null` probes. The browser probe never follows the
+# redirect (`-L` is absent) and checks the Location by substring only. No
+# apply/patch, no port-forward, no pod creation, no secret keys or values, no
+# value printing. Every external command is bounded by `timeout`. The in-pod
+# probe reuses the Ready pod found by pod-ready; it does not start a throwaway
+# pod.
 
 set -uo pipefail
 
@@ -35,13 +40,17 @@ HELMRELEASE_NAME='vaultwarden'
 ROUTE_NAME='vaultwarden'
 HOST='vaultwarden.athanor.local'
 DNS_A='192.168.100.241'
+BROWSER_DOMAIN="https://${HOST}"
+BROWSER_CALLBACK="${BROWSER_DOMAIN}/identity/connect/oidc-signin"
+BROWSER_SSO_STATE='t2-browser-sso-307-state'
+BROWSER_SSO_CHALLENGE='t2-browser-sso-307-challenge'
 POD_LABEL='app.kubernetes.io/name=vaultwarden'
 TIMEOUT_SECONDS='20'
 
 PASS_COUNT=0
 FAIL_COUNT=0
 UNAVAILABLE_COUNT=0
-PROBE_COUNT=8
+PROBE_COUNT=9
 
 report() { # <id> <PASS|FAIL|UNAVAILABLE> <detail>
   local id="$1" status="$2" detail="$3"
@@ -220,20 +229,66 @@ if gate_tool dns-a "$have_dig" dig; then
   fi
 fi
 
-# --- 7. Anonymous edge GET --------------------------------------------------
-if gate_tool edge-anonymous-302 "$have_curl" curl; then
+# --- 7. Anonymous UI GET (post-ADR-140) ------------------------------------
+if gate_tool ui-anonymous-200 "$have_curl" curl; then
   edge_code="$(bounded curl -sk --max-time 20 -o /dev/null -w '%{http_code}' "https://${HOST}/" 2>/dev/null)"
   edge_rc=$?
   if [ "$edge_rc" -ne 0 ]; then
-    report edge-anonymous-302 FAIL "anonymous curl failed (rc=${edge_rc})"
-  elif [ "${edge_code:0:3}" = '302' ]; then
-    report edge-anonymous-302 PASS 'anonymous edge GET returned 302 (code only; Location not captured)'
+    report ui-anonymous-200 FAIL "anonymous curl failed (rc=${edge_rc})"
+  elif [ "${edge_code:0:3}" = '200' ]; then
+    report ui-anonymous-200 PASS 'anonymous web vault GET returned 200 (code only; SSO is app-side)'
   else
-    report edge-anonymous-302 FAIL "expected 302, observed '${edge_code:0:3}'"
+    report ui-anonymous-200 FAIL "expected 200, observed '${edge_code:0:3}'"
   fi
 fi
 
-# --- 8. In-pod native API GET (replaces the planned port-forward) -----------
+# --- 8. Browser-extension authorize hop (read-only, no redirects) ----------
+if gate_tool browser-sso-307 "$have_curl" curl; then
+  browser_url="https://${HOST}/identity/connect/authorize?client_id=browser&redirect_uri=${BROWSER_DOMAIN}/sso-connector.html&response_type=code&scope=api%20offline_access&state=${BROWSER_SSO_STATE}&code_challenge=${BROWSER_SSO_CHALLENGE}&code_challenge_method=S256"
+  browser_response="$(bounded curl -sk --max-time 20 -o /dev/null \
+    -w '%{http_code}|%{redirect_url}' "$browser_url" 2>/dev/null)"
+  browser_rc=$?
+  if [ "$browser_rc" -ne 0 ]; then
+    report browser-sso-307 FAIL "browser authorize curl failed (rc=${browser_rc})"
+  else
+    browser_code="${browser_response%%|*}"
+    browser_location=''
+    case "$browser_response" in
+      *'|'*) browser_location="${browser_response#*|}" ;;
+    esac
+    # Authelia percent-encodes the callback in Location; decode only for the
+    # substring checks. Neither the raw nor the decoded target is printed.
+    browser_target="$(printf '%b' "${browser_location//%/\\x}")"
+    browser_missing=''
+    case "$browser_target" in
+      *auth.athanor.local/api/oidc/authorization*) ;;
+      *) browser_missing="${browser_missing} auth-path" ;;
+    esac
+    case "$browser_target" in
+      *client_id=vaultwarden*) ;;
+      *) browser_missing="${browser_missing} client-id" ;;
+    esac
+    # Compare the decoded redirect_uri PARAMETER exactly: a substring test
+    # would accept a lookalike like <callback>.attacker.test.
+    browser_cb=''
+    case "$browser_target" in
+      *'redirect_uri='*)
+        browser_rest="${browser_target#*redirect_uri=}"
+        browser_cb="${browser_rest%%&*}"
+        ;;
+    esac
+    if [ "$browser_cb" != "$BROWSER_CALLBACK" ]; then
+      browser_missing="${browser_missing} callback"
+    fi
+    if [ "${browser_code:0:3}" = '307' ] && [ -z "$browser_missing" ]; then
+      report browser-sso-307 PASS "browser authorize GET returned 307 to Authelia with ${BROWSER_CALLBACK} (Location not printed)"
+    else
+      report browser-sso-307 FAIL "expected 307 to Authelia with pinned callback; observed code '${browser_code:0:3}', missing:${browser_missing:- none} (Location not printed)"
+    fi
+  fi
+fi
+
+# --- 9. In-pod native API GET (replaces the planned port-forward) -----------
 if gate_kubectl native-api-401; then
   if [ -z "$ready_pod" ]; then
     report native-api-401 FAIL 'no Running/Ready pod from pod-ready to exec in'

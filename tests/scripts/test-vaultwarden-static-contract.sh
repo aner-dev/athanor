@@ -51,6 +51,35 @@ reject_env() {
     printf 'PASS %s\n' "$desc"
   fi
 }
+eq_count() {
+  local desc="$1" got="$2" want="$3"
+  if [ "$got" = "$want" ]; then
+    printf 'PASS %s\n' "$desc"
+  else
+    printf 'FAIL %s (got: %s; want: %s)\n' "$desc" "$got" "$want"
+    fail=1
+  fi
+}
+# Env entry inside the kustomize JSON-patch block (name/value, not - name).
+patch_env_block() {
+  awk -v want="$1" '
+    $0 ~ "^[[:space:]]+name:[[:space:]]+" want "[[:space:]]*$" { found=1; print; next }
+    found && $0 ~ /^[[:space:]]+name:/ { exit }
+    found && $0 ~ /^[[:space:]]*- op:/ { exit }
+    found { print }
+  ' "$2"
+}
+# Every redirect URI item under any redirect_uris key of the vaultwarden client.
+vw_redirect_uris() {
+  awk '
+    /^[[:space:]]*- client_id:[[:space:]]*"vaultwarden"[[:space:]]*$/ { client=1; next }
+    client && /^[[:space:]]*- client_id:/ { exit }
+    !client { next }
+    /^[[:space:]]+redirect_uris:[[:space:]]*$/ { in_uris=1; next }
+    in_uris && /^[[:space:]]+-[[:space:]]+/ { print; next }
+    in_uris { in_uris=0 }
+  ' "$1"
+}
 
 helm=apps/vaultwarden/base/helm-release.yaml
 route=apps/vaultwarden/base/networking/route-http.yaml
@@ -59,6 +88,7 @@ eso=apps/vaultwarden/base/security/external-secret.yaml
 authelia=apps/authelia/base/helm-release.yaml
 issuer=apps/authelia/base/networking/in-cluster-issuer/cnp.yaml
 grant=apps/authelia/base/networking/reference-grant.yaml
+overlay=apps/vaultwarden/production/kustomization.yaml
 
 check 'contract namespace' 'namespace: vaultwarden' contracts/contract.yaml
 check 'OIDC contract payload' 'responsibility: config' contracts/contract.yaml
@@ -77,13 +107,19 @@ check 'OIDC issuer egress port' 'port: "8443"' "$cnp"
 check 'OIDC issuer consumer' 'namespace: "vaultwarden"' "$issuer"
 check 'Service target port' 'targetPort: 8080' "$helm"
 check 'ADR superseded' 'Status:\*\* Superseded by ADR-140' docs/adr/134-vaultwarden-exposure-options.md
-check 'ADR 139 accepted' 'Status:\*\* Accepted' docs/adr/140-vaultwarden-authelia-sso.md
+check 'ADR 140 superseded' 'Status:\*\* Superseded by ADR-141' docs/adr/140-vaultwarden-authelia-sso.md
+check 'ADR 141 present' 'ADR-141: Bitwarden Browser-Extension SSO with Vaultwarden' docs/adr/141-vaultwarden-browser-extension.md
 check 'ADR index row' '134-vaultwarden-exposure-options.md' docs/adr/INDEX.md
-check 'ADR 139 index row' '140-vaultwarden-authelia-sso.md' docs/adr/INDEX.md
+check 'ADR 140 index row' '140-vaultwarden-authelia-sso.md' docs/adr/INDEX.md
+check 'ADR 141 index row' '141-vaultwarden-browser-extension.md' docs/adr/INDEX.md
 check 'mobile pending tests' 'PENDING' docs/guides/vaultwarden-mobile-integration.md
 check 'production adopted' '^[[:space:]]*-[[:space:]]+\./vaultwarden/production/' apps/kustomization.yaml
 check 'DOMAIN overlay patch' 'name: DOMAIN' apps/vaultwarden/production/kustomization.yaml
-check 'DOMAIN matches internal host' 'https://vaultwarden\.athanor\.local' apps/vaultwarden/production/kustomization.yaml
+check 'DOMAIN matches internal host' 'https://vaultwarden\.athanor\.local' "$overlay"
+domain_block=$(patch_env_block DOMAIN "$overlay")
+check_env 'DOMAIN pinned to internal URL' "$domain_block" \
+  '^[[:space:]]+value:[[:space:]]*"https://vaultwarden\.athanor\.local"[[:space:]]*$'
+eq_count 'DOMAIN patch appears once' "$(awk '/^[[:space:]]+name:[[:space:]]+DOMAIN[[:space:]]*$/ { n++ } END { print n+0 }' "$overlay")" 1
 check 'IP_HEADER overlay patch' 'name: IP_HEADER' apps/vaultwarden/production/kustomization.yaml
 check 'trusted proxy pinned to /32' 'value: "10\.42\.61\.59/32"' apps/vaultwarden/production/kustomization.yaml
 check 'DNS mapping' 'vaultwarden.athanor.local: 192.168.100.241' infrastructure/controllers/extended/networking/blocky/base/config.yaml
@@ -112,6 +148,17 @@ reject 'no stale ext-authz grant' '^[[:space:]]*namespace:[[:space:]]*vaultwarde
 
 check 'Authelia client id' 'client_id: "vaultwarden"' "$authelia"
 check 'Authelia redirect URI' 'https://vaultwarden\.athanor\.local/identity/connect/oidc-signin' "$authelia"
+# Browser-extension SSO reuses the pinned callback; sso-connector.html is a
+# Vaultwarden client URI and must not become a second Authelia redirect.
+eq_count 'one vaultwarden Authelia client' "$(awk '/^[[:space:]]*- client_id:[[:space:]]*"vaultwarden"[[:space:]]*$/ { n++ } END { print n+0 }' "$authelia")" 1
+vw_redirects=$(vw_redirect_uris "$authelia")
+eq_count 'one Authelia redirect URI' "$(printf '%s\n' "$vw_redirects" | awk 'NF { n++ } END { print n+0 }')" 1
+if printf '%s\n' "$vw_redirects" | grep -qE '^[[:space:]]+-[[:space:]]+"https://vaultwarden\.athanor\.local/identity/connect/oidc-signin"[[:space:]]*$'; then
+  printf 'PASS Authelia redirect URI is the pinned DOMAIN callback\n'
+else
+  printf 'FAIL Authelia redirect URI is the pinned DOMAIN callback\n'
+  fail=1
+fi
 check 'Authelia PKCE required' 'require_pkce: true' "$authelia"
 check 'Authelia PKCE S256' 'pkce_challenge_method: "S256"' "$authelia"
 check 'Authelia token auth basic' 'token_endpoint_auth_method: "client_secret_basic"' "$authelia"

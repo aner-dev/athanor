@@ -21,6 +21,9 @@ VC=apps/vaultwarden/base/networking/cnp.yaml
 VR=apps/vaultwarden/base/networking/route-http.yaml
 VE=apps/vaultwarden/base/security/external-secret.yaml
 C=contracts/contract.yaml
+O=apps/vaultwarden/production/kustomization.yaml
+DOMAIN='https://vaultwarden.athanor.local'
+CALLBACK="${DOMAIN}/identity/connect/oidc-signin"
 
 y() { yq eval -r "$1" "$2"; }
 ya() { yq eval-all -r "$1" "$2"; }
@@ -56,8 +59,14 @@ envref() { y "$EV | map(select(.name == \"$1\")) | .[0].valueFrom.secretKeyRef |
 
 # --- S2/S3/S5: the Authelia confidential client --------------------------
 base_clients=$(git show "$BASE:$A" | yq eval -r "$CL | map(.client_id) | sort | join(\",\")" -)
+# PR #842 already merged the vaultwarden client into main; accept either shape.
+if [[ ",${base_clients}," == *",vaultwarden,"* ]]; then
+  expected_clients="$base_clients"
+else
+  expected_clients="${base_clients},vaultwarden"
+fi
 eq S1_client_set_delta "$(y "$CL | map(.client_id) | sort | join(\",\")" "$A")" \
-  "${base_clients},vaultwarden"
+  "$expected_clients"
 eq S2_redirect "$(y "$CL | map(select(.client_id == \"vaultwarden\")) | .[0].redirect_uris | join(\",\")" "$A")" \
   https://vaultwarden.athanor.local/identity/connect/oidc-signin
 client_scopes=$(y "$CL | map(select(.client_id == \"vaultwarden\")) | .[0].scopes | sort | join(\",\")" "$A")
@@ -69,6 +78,15 @@ eq S3_token_auth "$(y "$CL | map(select(.client_id == \"vaultwarden\")) | .[0].t
 eq S3_public "$(y "$CL | map(select(.client_id == \"vaultwarden\")) | .[0].public" "$A")" false
 eq S5_client_secret_path "$(y "$CL | map(select(.client_id == \"vaultwarden\")) | .[0].client_secret.path" "$A")" \
   /secrets/authelia-cookie/oidc_client_vaultwarden_secret
+
+# --- S3/S6: the browser extension reuses the one pinned DOMAIN/callback -----
+# It must never add an Authelia redirect URI: the extension's
+# sso-connector.html is a Vaultwarden client callback, not an OIDC client one.
+eq S3_domain_pinned "$(y '[.patches[].patch | from_yaml | .[] | select(.value.name == "DOMAIN") | .value.value] | unique | join(",")' "$O")" \
+  "$DOMAIN"
+eq S3_domain_pin_count "$(y '[.patches[].patch | from_yaml | .[] | select(.value.name == "DOMAIN")] | length' "$O")" 1
+eq S3_redirect_count "$(y "$CL | map(select(.client_id == \"vaultwarden\")) | .[0].redirect_uris | length" "$A")" 1
+eq S3_redirect_value "$(y "$CL | map(select(.client_id == \"vaultwarden\")) | .[0].redirect_uris | .[0]" "$A")" "$CALLBACK"
 
 # Byte-equality for every client that existed at the fork point.
 for id in $(git show "$BASE:$A" | yq eval -r "$CL | .[].client_id" -); do

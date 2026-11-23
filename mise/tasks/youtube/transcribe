@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+#MISE description="Local-first YouTube URL → transcript → one raw P3/P4 PKM Markdown note"
+#USAGE arg "<--url URL>" help="Single YouTube watch/shorts/youtu.be URL."
+#USAGE arg "<--out-dir DIR>" help="Human-authorized destination directory for the new note."
+#USAGE arg "<--cache-dir DIR>" help="Audio cache directory; cached audio is never deleted."
+#USAGE flag "--check" help="Validate inputs and print a socket-free preview JSON (no download)."
+#USAGE flag "--dry-run" help="Same socket-free preview as --check."
+#USAGE flag "--apply" help="Download audio, transcribe locally and create exactly one note."
+#USAGE flag "--language <auto|es|en>" help="Language hint override (default: auto)."
+#USAGE flag "--section <START-END>" help="Transcribe only a YouTube section, e.g. 0:00-3:00."
+#USAGE flag "--max-seconds <N>" help="Transcribe only the first N seconds; mutually exclusive with --section."
+#
+# Thin pass-through front door. No credential is read and no vault path is
+# baked in: the human authorizes any destination directory separately.
+# Normative guide: docs/guides/youtube-to-pkm-transcript.md.
+
+set -euo pipefail
+
+task_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+repo_root="$(cd "${task_dir}/../../.." && pwd)"
+
+exec python3 "${repo_root}/scripts/youtube-to-pkm-transcript.py" "$@"

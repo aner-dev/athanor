@@ -38,6 +38,8 @@ Day-to-day runbooks and references:
 - [RSS vocabulary](rss-vocabulary.md) (RSS/Atom/OPML terms, feed discovery, YouTube caveat, config-as-code boundary; curated long-form note lives in the operator PKM)
 - [Retired reference](windows-to-linux-game-workflow.md) — stub retained for older links; see ADR-139.
 - [Post-VPS headscale operations](post-vps-headscale-operations.md) (runbook for after the VPS purchase: control-plane move, own DERP, exit HA, decommission)
+- [Spoken source lookup](spoken-source-lookup.md) (read-only host lookup over ASR snapshots, worksheets, capture stubs and atomic notes; no Qdrant, timestamp citations)
+- [Transcript pipeline starter](transcript-pipeline-starter.md) (fresh-session path: SSOT, read order, safe `--check`/`--dry-run` boundary, existing artifacts and new-source checklist)
 - [CRD layer explainer](architecture/architecture-layer-crd.md)
 - [PS1 dry-run](ps1-dry-run.md) (BIOS origins, `scripts/ps1-ingest.sh`, CHD/m3u pipeline, MangoHud baseline)
 - [Retired reference](rom-acquisition.md) — stub retained for older links; see ADR-139.

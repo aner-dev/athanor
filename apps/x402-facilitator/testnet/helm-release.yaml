@@ -29,7 +29,8 @@ spec:
           main:
             image:
               repository: registry.athanor.local/athanor/x402-facilitator
-              tag: sha256-dbf4efdbdd72cf23233e33468a706c01d57d647d085d0884b6d23f06605253fd
+              tag: 68bb14ed
+              digest: sha256:8e5836494adec56581e149af2d8c9df1d0d3e610fe85fcd4857d8e02ad40804b
               pullPolicy: IfNotPresent
 
             env:

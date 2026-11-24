@@ -7,6 +7,21 @@ is `apps/miniflux/config/feeds.yaml` for categories/feeds and
 `apps/miniflux/config/user-settings.yaml` for per-user theme settings; both are
 applied through the Miniflux API.
 
+## Related guides
+
+Use this guide as the hub, then follow the specialised path:
+
+- [Miniflux reading workflow](miniflux-reading-workflow.md) — unread backfill,
+  local rate measurement, one-click categories and the daily triage budget.
+- [Miniflux visual language](miniflux-visual-language.md) — category accents,
+  palette experiments, title coloring and the feed-image boundary.
+- [RSS alternatives](../research/rss-alternatives.md) — why Miniflux remains
+  the server and when Capy Reader/FreshRSS/RSSGuard should be reconsidered.
+- [Post-Headscale VPN setup](post-headscale-vpn-setup.md) — how to compose
+  Headscale, DNS, routing and TLS before promising phone access.
+- [Config-as-code apply proof](../conventions/config-as-code-apply-proof.md) —
+  why a merged PR is not yet applied live state.
+
 ## Identity and display baseline
 
 - One Miniflux instance, one canonical daily user: `authelia` (id 2).

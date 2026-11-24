@@ -13,7 +13,7 @@ metadata:
 
 ## Activation Contract
 
-Use when the human names what they want to follow (e.g. "Berserk, One Piece, más manga") and expects a Miniflux plan, not manual URL hunting. Output is candidate YAML for the feed registry plus evidence; live subscription changes follow only after approval.
+Use when the human names what they want to follow (e.g. "Berserk, One Piece, más manga") and expects a Miniflux plan, not manual URL hunting. Output is candidate YAML for the feed registry plus evidence; live subscription changes follow only after approval. Adjacent display, user-settings and unread-volume requests hand off to the guides and reconciler named below; they never become guessed feed edits.
 
 ## Hard Rules
 
@@ -25,6 +25,8 @@ Use when the human names what they want to follow (e.g. "Berserk, One Piece, má
 - Run `scripts/rss-feed-reconcile.sh --check` before any `--apply`.
 - Live `--apply` requires an explicit human gate and temporary credentials only; export `MINIFLUX_API_KEY` in-process.
 - No secret values in files, output, or reports.
+- Treat the feed registry, user-settings registry, visual assets and unread report as separate SSOT surfaces. Do not solve a display or backlog request by inventing or duplicating feeds.
+- A config-as-code merge is not a live apply proof. After any API-backed merge, run the relevant `--check → --apply → --check` flow from the canonical base and record `NO DRIFT`.
 
 ## Decision Gates
 
@@ -34,6 +36,8 @@ Use when the human names what they want to follow (e.g. "Berserk, One Piece, má
 | Only aggregator/community/bridge feed | Add as `source_class: commentary` with caveat. |
 | Page-watch/no parseable RSS | Do not invent; record research gap. |
 | URL already in registry | No duplicate; update only if asked. |
+| Theme, stylesheet, custom JS or palette request | Route to `apps/miniflux/config/user-settings.yaml`, `scripts/miniflux-user-settings-reconcile.sh` and `docs/guides/miniflux-visual-language.md`; do not edit `feeds.yaml`. |
+| Unread volume, category visibility or reading-time request | Use `scripts/miniflux-unread-report.sh` and `docs/guides/miniflux-reading-workflow.md`; do not bulk mark read or delete entries. |
 
 ## Execution Steps
 
@@ -43,10 +47,11 @@ Use when the human names what they want to follow (e.g. "Berserk, One Piece, má
 4. Draft YAML entries with `url`, `title`, `category`, `source_class`, `enabled`, `crawler`.
 5. Run `tests/scripts/test-rss-feed-reconcile.sh`, `tests/scripts/test-miniflux-domain-profiles.sh`, then `scripts/rss-feed-reconcile.sh --check`; report results.
 6. Present the registry diff and STOP for human approval. Apply only after approval, then `scripts/rss-feed-reconcile.sh --export PATH` for OPML.
+7. After merge of any API-backed config change, prove live state with `docs/conventions/config-as-code-apply-proof.md`; do not let green CI stand in for applied state.
 
 ## Output Contract
 
-Return candidate entries with `source_class`, evidence URL (feed + provenance page), category, risks/caveats, and exact commands with exit codes/results. State research gaps instead of guessed URLs.
+Return candidate entries with `source_class`, evidence URL (feed + provenance page), category, risks/caveats, and exact commands with exit codes/results. For adjacent surfaces, name the correct SSOT file/tool and the live apply proof required. State research gaps instead of guessed URLs.
 
 ## References
 
@@ -54,3 +59,9 @@ Return candidate entries with `source_class`, evidence URL (feed + provenance pa
 - `docs/research/rss-domain-taxonomy.md`
 - `apps/miniflux/config/feeds.yaml`
 - `scripts/rss-feed-reconcile.sh`
+- `apps/miniflux/config/user-settings.yaml`
+- `scripts/miniflux-user-settings-reconcile.sh`
+- `scripts/miniflux-unread-report.sh`
+- `docs/guides/miniflux-reading-workflow.md`
+- `docs/guides/miniflux-visual-language.md`
+- `docs/conventions/config-as-code-apply-proof.md`

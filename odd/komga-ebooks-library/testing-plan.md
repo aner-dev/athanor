@@ -3,6 +3,7 @@
 - **Feature:** `odd/tasks/komga-ebooks-library.md`, S1–S5, T1–T3.
 - **Coverage:** S3 (consumer `subPath` + `readOnly: true`), S4 (ADR-130 EPUB working / PDF archival, no conversion), S5 (reuse existing Komga workload; docs and bootstrap declaration). S1/S2 remain parent-owned `## Log` decisions (T4); this file does not rewrite that Log.
 - **Evidence class:** local deterministic gates only. No k3d/live cluster, no Kubernetes API, no secret read, no credential value, no commit/push/PR.
+- **Phase:** `post-exec full` — 2026-11-24. Bootstrap suites and kustomize/kubeconform were executed after implementation; live API scan and real EPUB readability stay deferred post-merge.
 
 ## Contract under test
 

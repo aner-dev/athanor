@@ -308,6 +308,14 @@ Each entry uses: **Term / Status / Definition / Avoid / Relations / Flagged ambi
 - **Relations:** child of `media-library`; consumed by `jellyfin` (content type TV Show by Date); has no writer yet, so the directory is seeded `568:568` by ops (T0), never by an init container.
 - **Flagged ambiguity:** none — but note that a Jellyfin library cannot share any part of another library's path, which is why the three roots must stay siblings.
 
+### paperwork-custody — proposed (2026-11-24)
+
+- **Definition:** the long-lifespan, low-volume practice of capturing personal bureaucracy (Factura E, receipts, medical and import paperwork) under canonical names, indexing it in a flat file, keeping text extractable, and mirroring the whole folder so it stays findable and verifiable without an always-on application. It names the functional gap paperless-ngx targets; folder + pinned CLI is its current implementation and a DMS is only a possible vehicle.
+- **Avoid:** "DMS", "document management system", "paperless", "paperless-ngx", "document archive" and "recordkeeping" as names for the gap; "document vault" for the practice (that is the storage location); "filing" when the ten-year findability and verification contract is meant.
+- **Relations:** implemented today by the folder + CLI convention in `docs/research/document-management-alternatives.md` and ADR-128; Papra, nexpaper and paperless-ngx are candidate vehicles, not the gap; distinct from `media-library` (media), from financial custody (asset control) and from PKM `anclaje` (note placement).
+- **Flagged ambiguities:** "custody" alone means financial custody here, so always qualify `paperwork-custody`; "archive" alone means the stored artifact, not the practice. Upstream `records management` / ISO 15489 is institutional compliance, deliberately narrower here to personal, low-volume and app-independent findability.
+- **Status:** proposed (2026-11-24); human confirmation is still required before it becomes canonical.
+
 ## Rejected terms
 
 | Term | Reason | Date |

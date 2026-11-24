@@ -112,7 +112,7 @@ Upstream: `cilium/cilium#49784` (ours, open), `#35559`/`#30510`/`#32592`
 | [videogames-ecosystem-reference](videogames-ecosystem-reference.md) | 2026-11-22 · retired reference; stub retained as a stable link target (ADR-139) |
 | [videogames-controllers](videogames-controllers.md) | 2026-11-22 · retired reference; stub retained as a stable link target (ADR-139) |
 | [youtube-egress-privacy](youtube-egress-privacy.md) | 2026-11-18 · Egress para ytdl-sub: directo residencial por default, proxy gluetun opt-in, Tor descartado; con trigger de revisión |
-| [document-management-alternatives](document-management-alternatives.md) | 2026-11-17 · DMS paperless-like para LIFESPAN: paperless-ngx diferida por cociente, carpeta + toolkit-CLI elegida (ADR-128), piloto liviano de fase-2 con gates G0–G4 |
+| [document-management-alternatives](document-management-alternatives.md) | 2026-11-17 · DMS paperless-like para LIFESPAN: paperless-ngx diferida por cociente, carpeta + toolkit-CLI elegida (ADR-128), piloto liviano de fase-2 con gates G0–G4 · cierre 2026-11-24: veredicto NO integrar Papra ahora (ver §10) |
 | [factura-e-study-strategy](factura-e-study-strategy.md) | 2026-11-17 · Orden de estudio Factura E (CUIT → PV E → MiPyME → prueba) y filtro de tutorial: ningún video ni link profundo se afirma sin verificar |
 | [post-job-operations](post-job-operations.md) | 2026-11-17 · Checklist del día que se firma la oferta: alta de monotributo, punto de venta E y primer vault; roles en git, valores fuera |
 | [homelab-dashboard](homelab-dashboard.md) | Homepage Fase 1, arr-dashboard DEFER con trigger; SparkBox descartado (appliance, no chart) |

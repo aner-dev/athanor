@@ -4,17 +4,17 @@ metadata:
   name: miniflux-db
   namespace: miniflux
 spec:
-  description: "PostgreSQL cluster for Miniflux; single instance on the ADR-023 dedicated storage class."
+  description: "PostgreSQL cluster for Miniflux; single instance on longhorn-strict-local (ADR-145)."
   instances: 1
   imageName: ghcr.io/cloudnative-pg/postgresql:16.1
 
   storage:
     size: 5Gi
-    storageClass: longhorn-postgres
+    storageClass: longhorn-strict-local
 
   walStorage:
     size: 3Gi
-    storageClass: longhorn-postgres
+    storageClass: longhorn-strict-local
 
   bootstrap:
     initdb:
@@ -26,6 +26,8 @@ spec:
 
   inheritedMetadata:
     labels:
+      # ADR-145: keep CNPG volumes out of Velero filesystem backups.
+      velero.io/exclude-from-backup: "true"
       # Tier 0 identity for the app CNP's short-namespace egress lane.
       app.kubernetes.io/name: miniflux-db
       # ADR-051: vmagent discovers CNPG instances on :9187 via this label.

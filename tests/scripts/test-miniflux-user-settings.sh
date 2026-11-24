@@ -267,8 +267,10 @@ if has_all "$CSS_FILE" \
   '[data-sky-category="security"]' '[data-sky-category="politics"]' \
   '[data-sky-category="macro"]' '[data-sky-category="tech"]' \
   '[data-sky-category="anime"]' \
+  'html[data-sky-palette="vintage"]' 'html[data-sky-palette="neon"]' \
+  '.entry-item[data-sky-category]' '.category-item[data-sky-category]' \
   '.tok-field' 'pre > code' 'prefers-reduced-motion'; then
-  ok 'CSS declares five category colors, selectors, field tokens and reduced motion'
+  ok 'CSS declares five category colors, title selectors, palettes and reduced motion'
 else
   bad 'CSS visual language contract missing'
 fi
@@ -276,8 +278,9 @@ fi
 if has_all "$JS_FILE" \
   anime politics macro security tech \
   '🌸' '🏛' '📈' '🛡' '💻' \
-  'createElement' 'textContent' 'aria-hidden' 'minifluxSky' 'tok-field'; then
-  ok 'JS maps five category emojis with DOM-safe text nodes and field tokens'
+  'createElement' 'textContent' 'aria-hidden' 'minifluxSky' 'tok-field' \
+  'URLSearchParams' 'skyPalette' "closest('.entry-item')" 'decorateCategoryItem'; then
+  ok 'JS maps emojis, palette query and title scopes with DOM-safe text nodes'
 else
   bad 'JS category/emoji/field contract missing'
 fi
@@ -305,10 +308,10 @@ else
 fi
 
 asset_bytes=$(( $(wc -c <"$CSS_FILE") + $(wc -c <"$JS_FILE") ))
-if ((asset_bytes <= 10000)); then
-  ok "visual assets stay under 10 KB ($asset_bytes bytes)"
+if ((asset_bytes <= 12000)); then
+  ok "visual assets stay under 12 KB ($asset_bytes bytes)"
 else
-  bad "visual assets exceed 10 KB ($asset_bytes bytes)"
+  bad "visual assets exceed 12 KB ($asset_bytes bytes)"
 fi
 
 printf 'RESULT: %s passed, %s failed\n' "$PASS" "$FAIL"

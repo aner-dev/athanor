@@ -5,6 +5,7 @@
 
   var MAX_CHARS = 120000;
   var re = /(\/\/[^\n]*|#[^\n]*|\/\*[\s\S]*?\*\/)|(`(?:\\.|[^`\\])*`|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')|\b(0x[\da-fA-F]+|\d+(?:\.\d+)?)\b|\b(const|let|var|function|return|if|else|for|while|class|import|from|export|def|lambda|try|except|finally|with|as|in|is|not|and|or|true|false|null|none|True|False|None|sudo|apt|dnf|pacman|kubectl|docker|podman|systemctl|curl|echo|cd|ls|git|flux|miniflux)\b|\b([A-Za-z_$][\w$]*)(?=\s*\()|(^[ \t]*[A-Za-z_][\w.-]*)(?=[ \t]*[:=](?![=/]))/gm;
+  var PALETTES = ['signal', 'vintage', 'neon'];
   var CATEGORIES = [
     { key: 'anime', pattern: /anime|manga/i, emoji: '🌸' },
     { key: 'politics', pattern: /politic|diplomac/i, emoji: '🏛' },
@@ -51,6 +52,13 @@
     node.dataset.minifluxSkyHighlighted = '1';
   }
 
+  function applyPalette() {
+    var requested = new URLSearchParams(location.search).get('sky');
+    if (PALETTES.indexOf(requested) !== -1) {
+      document.documentElement.dataset.skyPalette = requested;
+    }
+  }
+
   function decorate(category) {
     if (!category || category.dataset.minifluxSkyDecorated === '1') return;
     var label = (category.textContent || '').trim();
@@ -67,6 +75,8 @@
     if (!found) return;
 
     category.dataset.skyCategory = found.key;
+    var scope = category.closest('.entry-item') || category.closest('.category-item');
+    if (scope) scope.dataset.skyCategory = found.key;
     var badge = document.createElement('span');
     badge.className = 'sky-category-emoji';
     badge.setAttribute('aria-hidden', 'true');
@@ -74,7 +84,31 @@
     category.insertBefore(badge, category.firstChild);
   }
 
+  function decorateCategoryItem(item) {
+    if (!item || item.dataset.minifluxSkyDecorated === '1') return;
+    var title = item.querySelector('.item-title');
+    if (!title) return;
+    var label = (title.textContent || '').trim();
+    var found = null;
+    for (var i = 0; i < CATEGORIES.length; i += 1) {
+      if (CATEGORIES[i].pattern.test(label)) {
+        found = CATEGORIES[i];
+        break;
+      }
+    }
+    item.dataset.minifluxSkyDecorated = '1';
+    if (!found) return;
+    item.dataset.skyCategory = found.key;
+    var target = title.querySelector('a') || title;
+    var badge = document.createElement('span');
+    badge.className = 'sky-category-emoji';
+    badge.setAttribute('aria-hidden', 'true');
+    badge.textContent = found.emoji + ' ';
+    target.insertBefore(badge, target.firstChild);
+  }
+
   function run() {
+    applyPalette();
     var seen = [];
     var pres = document.querySelectorAll('.entry-content pre, pre');
     for (var i = 0; i < pres.length; i += 1) {
@@ -87,6 +121,10 @@
     var categories = document.querySelectorAll('.category');
     for (var j = 0; j < categories.length; j += 1) {
       decorate(categories[j]);
+    }
+    var categoryItems = document.querySelectorAll('.category-item');
+    for (var k = 0; k < categoryItems.length; k += 1) {
+      decorateCategoryItem(categoryItems[k]);
     }
   }
 

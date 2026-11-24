@@ -41,6 +41,33 @@ Measured WCAG contrast against the two reader surfaces:
 No transition or animation was added; the existing
 `@media (prefers-reduced-motion: reduce)` block remains in force.
 
+## Title coloring and palette experiments
+
+Category accents now reach the entry title as well as the category badge. The
+JS sets `data-sky-category` on the enclosing `.entry-item`, and on
+`.category-item` in the Categories page, using the same visible-text mapping.
+CSS then colors `.item-title a` and adds a thin left rule; Miniflux names,
+API values and YAML categories remain unchanged.
+
+Three restrained palettes are available without editing user settings:
+
+| URL suffix | Palette | Character |
+| ---------- | ------- | --------- |
+| none or `?sky=signal` | signal | brighter, high-contrast accents; default |
+| `?sky=vintage` | vintage | muted terminal/editor tones |
+| `?sky=neon` | neon | saturated modern accents |
+
+Examples:
+
+- `https://miniflux.athanor.local/?sky=signal`
+- `https://miniflux.athanor.local/?sky=vintage`
+- `https://miniflux.athanor.local/?sky=neon`
+
+The query parameter is read once by custom JS and stored only in the DOM as
+`html[data-sky-palette]`; it is not persisted server-side. Bookmark the suffix
+that feels fastest for triage. Unmatched categories keep the default sky-blue
+treatment.
+
 ## Code and configuration fields
 
 `lightweight-highlighter.js` stays a hand-written tokenizer over `pre`/`code`

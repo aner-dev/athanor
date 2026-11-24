@@ -22,6 +22,21 @@
   --sky-cat-anime: #ff9ecb;
 }
 
+html[data-sky-palette="vintage"] {
+  --sky-cat-security: #e06c75;
+  --sky-cat-politics: #b48ead;
+  --sky-cat-macro: #d19a66;
+  --sky-cat-tech: #56b6c2;
+  --sky-cat-anime: #98c379;
+}
+html[data-sky-palette="neon"] {
+  --sky-cat-security: #ff5c7a;
+  --sky-cat-politics: #a78bfa;
+  --sky-cat-macro: #fbbf24;
+  --sky-cat-tech: #22d3ee;
+  --sky-cat-anime: #34d399;
+}
+
 html,
 body {
   background: var(--sky-bg) !important;
@@ -172,6 +187,22 @@ code {
 .category[data-sky-category="anime"] a {
   color: var(--sky-cat-anime) !important;
 }
+
+.entry-item[data-sky-category] .item-title,
+.category-item[data-sky-category] .item-title {
+  border-left: 3px solid currentColor !important;
+  padding-left: 0.4rem !important;
+}
+.entry-item[data-sky-category="security"] .item-title a,
+.category-item[data-sky-category="security"] .item-title a { color: var(--sky-cat-security) !important; }
+.entry-item[data-sky-category="politics"] .item-title a,
+.category-item[data-sky-category="politics"] .item-title a { color: var(--sky-cat-politics) !important; }
+.entry-item[data-sky-category="macro"] .item-title a,
+.category-item[data-sky-category="macro"] .item-title a { color: var(--sky-cat-macro) !important; }
+.entry-item[data-sky-category="tech"] .item-title a,
+.category-item[data-sky-category="tech"] .item-title a { color: var(--sky-cat-tech) !important; }
+.entry-item[data-sky-category="anime"] .item-title a,
+.category-item[data-sky-category="anime"] .item-title a { color: var(--sky-cat-anime) !important; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {

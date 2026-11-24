@@ -549,6 +549,34 @@ spec:
         - apps/miniflux/base/helm-release.yaml
       notes: "Admin payload also carries the mirrored Miniflux OIDC client secret; the same operator-supplied value is projected into k8s/authelia/authelia.oidc_client_miniflux_secret."
 
+    # --- navidrome -------------------------------------------------------
+    - namespace: media
+      path: k8s/media/navidrome/client
+      responsibility: admin
+      target:
+        secretName: navidrome-admin
+        keys:
+          admin_username: admin_username
+          admin_password: admin_password
+          client_password: client_password
+      properties:
+        - name: admin_username
+          generator: human-ceremony
+          rotationClass: external
+          rotationOwner: operator
+        - name: admin_password
+          generator: human-ceremony
+          rotationClass: external
+          rotationOwner: operator
+        - name: client_password
+          generator: human-ceremony
+          rotationClass: external
+          rotationOwner: operator
+      consumers:
+        - apps/media/navidrome/base/provisioning/cronjob-client-password.yaml
+        - apps/media/navidrome/base/provisioning/external-secret-client.yaml
+      notes: "Local Navidrome user password for Subsonic clients (Supersonic/phone). Set by a suspended CronJob through the native API; values never enter git or argv."
+
     # --- photon ----------------------------------------------------------
     - namespace: suggest
       path: k8s/suggest/photon

@@ -5,36 +5,22 @@ metadata:
   namespace: finance-hub
 spec:
   description: >-
-    Egress-only policy for the x402 facilitator (TESTNET): allows outbound connections
-    only to the configured RPC endpoint(s) for Base Sepolia. No ingress (internal
-    services reach it via ClusterIP Service). DNS is granted cluster-wide by
-    ccnp-global-dns-egress.
+    Egress-only policy for the x402 facilitator (TESTNET): its only application
+    egress is to the namespace-local x402-gost HTTP CONNECT proxy on :8888.
+    The proxy owns the single world :80/:443 lane; DNS is granted cluster-wide
+    by ccnp-global-dns-egress. No direct world or FQDN rule here.
   endpointSelector:
     matchLabels:
       app.kubernetes.io/name: "x402-facilitator-testnet"
   egress:
-    # Base Sepolia RPC endpoint (public)
-    # The effective RPC URL is configured in config.toml; RPC_URL is injected for
-    # parity but is not read by config.rs. This policy still uses toFQDNs.
-    - toFQDNs:
-        # Base Sepolia public RPC
-        - matchName: "sepolia.base.org"
+    # HTTP CONNECT to the in-namespace gost Service. Same-namespace toEndpoints
+    # matches the post-DNAT pod identity; both this rule and the proxy's
+    # ingress rule must allow the connection.
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: "finance-hub"
+            app.kubernetes.io/name: "x402-gost"
       toPorts:
         - ports:
-            - port: "443"
+            - port: "8888"
               protocol: TCP
-
-    # Allow HTTP health checks from within cluster (kubelet probes)
-    # These are handled by the default-allow from ccnp-global-zero-trust-baseline
-    # for intra-namespace traffic, but we explicitly allow the Service port here
-    # for clarity. The actual ingress is allowed by the baseline policy.
-
-    # Allow egress to Forgejo registry (internal) for image pulls
-    - toEndpoints:
-      - matchLabels:
-          k8s:io.kubernetes.pod.namespace: forgejo
-          app.kubernetes.io/name: forgejo
-      toPorts:
-      - ports:
-        - port: "3000"
-          protocol: TCP

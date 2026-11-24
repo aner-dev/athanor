@@ -2,6 +2,8 @@
 
 This is the daily-use guide for the internal web vault at `https://vaultwarden.athanor.local` and the approved Bitwarden browser extension: an internal browser path for **human** credentials that signs in with Authelia OIDC (ADR-140, extended for the extension by ADR-142), while ADR-134's internal-only `*.athanor.local`, tailnet-for-off-LAN, no-public-route exposure stays in force. It is **not** a migration of KeePassXC, not a home for OpenBao machine material, and not a validated desktop or mobile service. KeePassXC remains the local human vault; KeePassXC-Browser is the owner-verified fill path and the Bitwarden browser extension is an approved alternative for records you choose to manage in Vaultwarden — one fill path per login, never both. The earlier edge-filter deployment was measured after merge (pod Running/Ready, HelmRelease and ESO Ready, the `vaultwarden-admin` Secret by name only, HTTPRoute Accepted/ResolvedRefs, DNS A `192.168.100.241`, anonymous edge `GET` → `302`, in-pod native API `401`, verifier 8/8 PASS); those probes predate the OIDC path, which is verified in the k3d lane before live rollout. The extension's `client_id=browser` authorize request was probed read-only and measured `307` to Authelia (ADR-142 S4); a real extension click-through is operator-attested, not agent-proven (S6).
 
+For "why does this exist at all", see [Vaultwarden usage intent](vaultwarden-usage-intent.md).
+
 ## Quick path
 
 1. From the LAN (or the tailnet when off-LAN), open `https://vaultwarden.athanor.local` in the browser. If you already signed in with Authelia at another internal app such as Forgejo, the session is reused: no second Authelia login. Expected: the web-vault login page offers a **Sign in with Authelia** button.

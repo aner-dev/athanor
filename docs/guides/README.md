@@ -31,6 +31,7 @@ Day-to-day runbooks and references:
 - [Secret management](homelab-secret-management.md)
 - [Vaultwarden human guide](vaultwarden-human-guide.md) (internal-only daily web-vault use; KeePassXC stays local, native clients pending)
 - [Vaultwarden client decision guide](vaultwarden-client-decision-guide.md) (KeePassXC-Browser vs the approved extension; config-as-code limits and one fill path per login)
+- [Vaultwarden usage intent](vaultwarden-usage-intent.md) (why this deployment exists; honest ROI, KeePassXC boundary and conditional triggers)
 - [GitHub credentials runbook](github-credentials-runbook.md) (provision, rotate, revoke the three credential classes)
 - [Network reference and IPAM](homelab-networking.md) (Cilium + Gateway API foundation, zero-trust HOW, honest appendix, mesh future)
 - [GOST egress proxy](gost-egress-proxy-human-guide.md) (human guide: media-only forward proxy, stable consumer interface, verification, rollback, and the gates that remain)

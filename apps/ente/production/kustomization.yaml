@@ -1,0 +1,13 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+# production == base structurally. Only env-instantiating instance labels are
+# added here; architecture, images, policy and route shape stay in ../base.
+resources:
+  - ../base
+
+labels:
+  - includeSelectors: false # never rewrite immutable selectors
+    pairs:
+      athanor.io/environment: "production"
+      app.kubernetes.io/instance: "ente-production"

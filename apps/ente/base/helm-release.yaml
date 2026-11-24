@@ -1,0 +1,182 @@
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: ente
+  namespace: ente
+spec:
+  targetNamespace: ente
+  interval: 1h
+  chartRef:
+    kind: OCIRepository
+    name: app-template
+    namespace: flux-system
+
+  # Vehicle: shared pin in
+  # infrastructure/controllers/core/system/app-template/base/repository-oci.yaml
+  # (tag 5.3.0 + digest); no version in this release (helmrelease-baseline).
+  # CRD class 3 (verified-absent): no install/upgrade crds keys.
+  # No upgrade.remediation block: RollingUpdate keeps the previous pod serving,
+  # and there is no init container or bootstrap CLI in this envelope; T4 may
+  # revisit if startup dependencies move into the pod lifecycle.
+  #
+  # Gate B selector whitelist (design-cilium-policy): only
+  # app.kubernetes.io/name (pinned per controller by extraSelectorLabels below)
+  # and the Cilium auto-added k8s:io.kubernetes.pod.namespace are consumed by
+  # networking/cnp.yaml. No other selector key is asserted here.
+  values:
+    global:
+      fullnameOverride: ente
+
+    controllers:
+      museum:
+        type: deployment
+        replicas: 1
+        annotations:
+          reloader.stakater.com/auto: "true"
+        # ADR-085 mechanism A: pin the identity used as the CNP endpointSelector.
+        extraSelectorLabels:
+          app.kubernetes.io/name: ente-museum
+        containers:
+          museum:
+            image:
+              # Accepted immutable pins: commit tag + manifest digest from the
+              # public GHCR pages. app-template renders repository:tag@digest.
+              repository: ghcr.io/ente/server
+              tag: c2e571c599222ef6f8349dcc638bf23e0d885e21
+              digest: sha256:f8c33e9bc1d5b7079dcda51522dd9f4fb28d93bef8655d95be54a978acc43408
+            # Museum's real health endpoint; both probes hit the listener, not
+            # a synthetic success. T4 confirms thresholds against the live pod.
+            probes:
+              liveness:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /health
+                    port: 8080
+                  initialDelaySeconds: 20
+                  periodSeconds: 30
+                  timeoutSeconds: 5
+                  failureThreshold: 3
+              readiness:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /health
+                    port: 8080
+                  initialDelaySeconds: 10
+                  periodSeconds: 10
+                  timeoutSeconds: 5
+                  failureThreshold: 3
+            resources:
+              requests:
+                cpu: 200m
+                memory: 256Mi
+              limits:
+                cpu: 500m
+                memory: 512Mi
+            securityContext:
+              allowPrivilegeEscalation: false
+              # T4 verifies the build's writable paths before tightening this;
+              # the pod identity and seccomp baseline still hold.
+              readOnlyRootFilesystem: false
+              capabilities:
+                drop:
+                  - ALL
+
+      web:
+        type: deployment
+        replicas: 1
+        annotations:
+          reloader.stakater.com/auto: "true"
+        extraSelectorLabels:
+          app.kubernetes.io/name: ente-web
+        containers:
+          web:
+            image:
+              repository: ghcr.io/ente/web
+              tag: ce7e41f9f91a5de65f80663331f0ab00737f18cd
+              digest: sha256:01d8dfb3495d69d7d32ed962866307e4ae05a8d4ea55b4411afdc0d342f12c16
+            # Static SPA root is the real listener endpoint. T4 confirms the
+            # served path and thresholds against the live pod.
+            probes:
+              liveness:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /
+                    port: 3000
+                  initialDelaySeconds: 10
+                  periodSeconds: 20
+                  timeoutSeconds: 5
+                  failureThreshold: 3
+              readiness:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /
+                    port: 3000
+                  initialDelaySeconds: 5
+                  periodSeconds: 10
+                  timeoutSeconds: 5
+                  failureThreshold: 3
+            resources:
+              requests:
+                cpu: 50m
+                memory: 64Mi
+              limits:
+                cpu: 100m
+                memory: 128Mi
+            securityContext:
+              allowPrivilegeEscalation: false
+              # Same T4 gate as Museum: static-asset cache paths are not
+              # verified in this envelope-only slice.
+              readOnlyRootFilesystem: false
+              capabilities:
+                drop:
+                  - ALL
+
+    defaultPodOptions:
+      # ADR-052 layer 2: `labels` is present in the pinned chart's
+      # values.schema.json, so the S3 capability reaches both pod templates
+      # through the allowed pod defaults. No resource restates this key.
+      labels:
+        athanor.io/requires-s3: "true"
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+
+    service:
+      museum:
+        controller: museum
+        type: ClusterIP
+        ports:
+          http:
+            port: 8080
+            targetPort: 8080
+      web:
+        controller: web
+        type: ClusterIP
+        ports:
+          http:
+            port: 3000
+            targetPort: 3000
+
+    persistence:
+      # No canonical bytes on local disk: photo objects live in athanor-vault
+      # and metadata in CNPG (T3). This node-local scratch volume exists only
+      # so the containers have a writable /tmp; no capacity value is a
+      # deployment-size decision and no StorageClass is selected here.
+      scratch:
+        type: emptyDir
+        globalMounts:
+          - path: /tmp
+
+    # No Gateway API keys, Cilium values, VM-native scrape objects, passthrough
+    # documents, inline credential material or identity resources live here.
+    # museum.yaml content, CORS/apps.*, CNPG, ESO and the RustFS route belong
+    # to T3/T4 and are deliberately absent from this envelope.

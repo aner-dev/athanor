@@ -1,0 +1,49 @@
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: ente-museum-cnp
+  namespace: ente
+spec:
+  description: "Museum: gateway-originated ingress on :8080 only. No egress lanes in T2; CNPG and RustFS peers are T3-owned and no live census is available."
+  # Gate B: app.kubernetes.io/name is pinned on the museum controller via
+  # extraSelectorLabels in ../helm-release.yaml; k8s:io.kubernetes.pod.namespace
+  # is a Cilium auto-added default. Gate A: exact values, matchLabels only.
+  # Gate C: short namespace pin ANDed with the workload identity (Tier 0).
+  endpointSelector:
+    matchLabels:
+      k8s:io.kubernetes.pod.namespace: "ente"
+      app.kubernetes.io/name: "ente-museum"
+  ingress:
+    # Gateway Envoy carries the reserved ingress identity; tailnet/LAN only.
+    # Kept as an entity rule, separate from endpoint peers (cilium#19956).
+    - fromEntities:
+        - ingress
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
+  # DNS is inherited from ccnp-global-dns-egress; no per-workload :53 lane.
+  # No egress rule here: the cluster baseline denies egress and T3 adds the
+  # named database/S3 lanes together with their real peers.
+
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: ente-web-cnp
+  namespace: ente
+spec:
+  description: "Web SPA: gateway-originated ingress on :3000 only. No egress lanes in T2; no DNS block, no invented peers."
+  # Same Gate B trace as Museum, with the web controller's pinned identity.
+  endpointSelector:
+    matchLabels:
+      k8s:io.kubernetes.pod.namespace: "ente"
+      app.kubernetes.io/name: "ente-web"
+  ingress:
+    - fromEntities:
+        - ingress
+      toPorts:
+        - ports:
+            - port: "3000"
+              protocol: TCP
+  # DNS inherited; DB/S3 and any future phone-reachable lane are T3/T4 work.

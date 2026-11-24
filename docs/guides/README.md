@@ -36,6 +36,7 @@ Day-to-day runbooks and references:
 - [Network reference and IPAM](homelab-networking.md) (Cilium + Gateway API foundation, zero-trust HOW, honest appendix, mesh future)
 - [GOST egress proxy](gost-egress-proxy-human-guide.md) (human guide: media-only forward proxy, stable consumer interface, verification, rollback, and the gates that remain)
 - [X402 operations](x402-operations.md) (testnet-only facilitator health, RPC failover, signer rotation, reconciliation and explicit non-goals)
+- [X402 payment workflow](x402-payment-workflow.md) (receiver vs signer vs payer, testnet caps, Rabby Mobile handoff and OWS API boundaries)
 - [Gateway backends hierarchy](gateway-backends-hierarchy.md) (every hostname → gateway → service:port, and why the layers are shaped that way)
 - [Tailscale usage](tailscale-usage.md) (human guide: enroll Linux/Android, exit node, subnet routes, troubleshooting)
 - [RSS vocabulary](rss-vocabulary.md) (RSS/Atom/OPML terms, feed discovery, YouTube caveat, config-as-code boundary; curated long-form note lives in the operator PKM)

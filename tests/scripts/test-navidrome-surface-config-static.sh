@@ -39,7 +39,7 @@ for raw in d.values():
 PY
 
 kustomize build apps/media/navidrome/base > "$T/render.yaml"
-yq -o=json 'select(.kind=="HelmRelease") | {"env": .spec.values.controllers.navidrome.containers.navidrome.env, "config": .spec.values.persistence.config, "playlists": .spec.values.persistence["pansofia-playlists"]}' "$T/render.yaml" | jq -s '.[0]' > "$T/hr.json"
+yq -o=json 'select(.kind=="HelmRelease") | {"env": .spec.values.controllers.navidrome.containers.navidrome.env, "config": .spec.values.persistence.config, "persistence": .spec.values.persistence}' "$T/render.yaml" | jq -s '.[0]' > "$T/hr.json"
 python3 - "$T/hr.json" <<'PY'
 import json, sys
 h = json.load(open(sys.argv[1]))
@@ -47,8 +47,10 @@ env = {e["name"]: e["value"] for e in h["env"] if "value" in e}
 assert env["ND_CONFIGFILE"] == "/etc/navidrome/navidrome.toml"
 c = h["config"]["globalMounts"][0]
 assert (c["path"], c["subPath"], c["readOnly"]) == ("/etc/navidrome/navidrome.toml", "navidrome.toml", True)
-p = h["playlists"]["globalMounts"][0]
-assert p["path"] == "/music/playlists" and p["readOnly"] is True and "subPath" not in p
+persistence = h["persistence"]
+assert "pansofia-playlists" not in persistence
+mounts = [m for v in persistence.values() for m in v.get("globalMounts", [])]
+assert not any(m.get("path") == "/music/playlists" for m in mounts)
 PY
 
 grep -q 'Feishin primary' "$B/README.md"

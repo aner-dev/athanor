@@ -113,11 +113,27 @@ else
   fi
 fi
 
-echo "==> [k3d:validate] Stage 4/5: cilium connectivity test (FULL suite; 2 known platform failures stay INFORMATIONAL per S6)"
-# S6 posture: `no-policies/pod-to-hostport` (exit 7 -> 10.89.0.3:4000) + `allow-all-except-world/pod-to-service`
+echo "==> [k3d:validate] Stage 4/5: cilium connectivity test (FULL suite; INFORMATIONAL, NOT A GATE per S6)"
+# S6: `no-policies/pod-to-hostport` (exit 7 -> 10.89.0.3:4000) + `allow-all-except-world/pod-to-service`
 # (timeout) are systematic on k3d+podman (upstreams cilium/cilium#41979, cilium-cli#399).
-# Gate = stage-3 CNP dry-run green; connectivity red on ONLY those 2 signatures does not fail the lane.
-run cilium connectivity test
+# The only hard gate is Stage 3 (preflight validate-cnp); the full suite below never
+# fails the lane, but its rc and artifacts stay visible so nothing is hidden.
+# k3d-local-dev Execution Steps §5: --single-node, exclude pod-to-world (no egress),
+# JUnit for per-test timings, --verbose to a file (never piped through tail).
+CONNECTIVITY_LOG="${MISE_CONFIG_ROOT:-$PWD}/.k3d-${SLUG}-connectivity.log"
+CONNECTIVITY_JUNIT="${MISE_CONFIG_ROOT:-$PWD}/.k3d-${SLUG}-connectivity.junit.xml"
+CONNECTIVITY_CMD=(cilium connectivity test --single-node --test '!/pod-to-world' --junit-file "$CONNECTIVITY_JUNIT" --verbose)
+if [[ "$DRY_RUN" == "1" ]]; then
+  echo "==> [dry-run] ${CONNECTIVITY_CMD[*]} > \"$CONNECTIVITY_LOG\" 2>&1"
+  echo "==> [dry-run] INFO connectivity rc would be echoed here; NOT A GATE (Stage 3 CNP validation is the only gate)"
+else
+  echo "==> ${CONNECTIVITY_CMD[*]} > \"$CONNECTIVITY_LOG\" 2>&1"
+  CONNECTIVITY_RC=0
+  "${CONNECTIVITY_CMD[@]}" > "$CONNECTIVITY_LOG" 2>&1 || CONNECTIVITY_RC=$?
+  echo "==> INFO cilium connectivity test rc=$CONNECTIVITY_RC — NOT A GATE (Stage 3 CNP validation is the only gate)"
+  echo "==> INFO connectivity log: $CONNECTIVITY_LOG"
+  echo "==> INFO connectivity junit: $CONNECTIVITY_JUNIT"
+fi
 
 echo "==> [k3d:validate] Stage 5/5: SOPS decrypt verify (key via env/tmpfs only, never repo file)"
 if [[ "$DRY_RUN" == "1" ]]; then

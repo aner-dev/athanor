@@ -186,9 +186,17 @@ not a plan.
 
 Rule: adding a card to a metered API is a quota-guard budget decision (owning ODD + number), never a signup reflex. "Free tier with card" usually means auto-charge on overage — check overage behavior BEFORE filing, at T6 time, not now.
 
+## Current decisions (2026-11-24)
+
+- Rabby Mobile is installed; account creation and offline seed backup remain a human workflow. The phone is the custody layer; no seed, mnemonic or private key enters chat, git, Engram or the cluster.
+- X402 testnet receiver remains the derived disposable address in the facilitator config until the operator supplies a public Rabby address. Receiver is a destination address, not a secret.
+- Testnet caps are `max_value_per_tx=1000000` and `daily_spending_limit=5000000` USDC minor units (1 and 5 USDC). They are enforced by `agent-x402` before any adapter call; matching OWS policy must exist before real funds move.
+- OWS integration is viable locally through CLI and Node SDK; Python bindings are installed as module `ows` but were not used for payment, and no HTTP API is documented. A Rust `ows-pay` API remains unverified, so `agent-x402` stays dry-run.
+- Waydroid/Xorg is deferred until after the Arch/Omarchy switch and the Xorg-vs-Wayland contradiction is resolved. No host-level Waydroid work is authorized now.
+
 ## Open items (human)
 
-1. Install Rabby Mobile + offline seed backup (pending, user).
-2. Waydroid Xorg standup (separate track; no keys inside).
+1. Complete Rabby Mobile account creation and offline seed backup (pending, user).
+2. Provide the public receiving address when a real testnet receiver change is desired.
 3. Contadora AR before first crypto receipt (from crypto rules).
 4. US entity: revisit only if P3 platform demands Stripe (gate, not date).

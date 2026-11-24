@@ -1,0 +1,26 @@
+apiVersion: "cilium.io/v2"
+kind: CiliumNetworkPolicy
+metadata:
+  name: x402-facilitator-cnp
+  namespace: finance-hub
+spec:
+  description: >-
+    Egress-only policy for the x402 facilitator (TESTNET): its only application
+    egress is to the namespace-local x402-gost HTTP CONNECT proxy on :8888.
+    The proxy owns the single world :80/:443 lane; DNS is granted cluster-wide
+    by ccnp-global-dns-egress. No direct world or FQDN rule here.
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: "x402-facilitator-testnet"
+  egress:
+    # HTTP CONNECT to the in-namespace gost Service. Same-namespace toEndpoints
+    # matches the post-DNAT pod identity; both this rule and the proxy's
+    # ingress rule must allow the connection.
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: "finance-hub"
+            app.kubernetes.io/name: "x402-gost"
+      toPorts:
+        - ports:
+            - port: "8888"
+              protocol: TCP

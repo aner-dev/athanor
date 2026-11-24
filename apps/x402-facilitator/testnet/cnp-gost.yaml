@@ -1,0 +1,34 @@
+apiVersion: "cilium.io/v2"
+kind: CiliumNetworkPolicy
+metadata:
+  name: x402-gost-cnp
+  namespace: finance-hub
+spec:
+  description: "HTTP CONNECT proxy for the x402 facilitator testnet: ingress only from x402-facilitator-testnet pods in finance-hub on :8888; egress to world :80/:443 is the workload's single world path. DNS is inherited from ccnp-global-dns-egress; there is no direct facilitator-to-world lane."
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: "x402-gost"
+  ingress:
+    # Reciprocal half of the facilitator's proxy egress lane: both ends must
+    # allow. Namespace-pinned peer ANDed with the application label.
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: "finance-hub"
+            app.kubernetes.io/name: "x402-facilitator-testnet"
+      toPorts:
+        - ports:
+            - port: "8888"
+              protocol: TCP
+  egress:
+    # The proxied Base Sepolia RPC calls themselves. Arbitrary public IPs on
+    # web ports are the proxy's job description; the caller keeps an
+    # enumerable one-peer lane. DNS rides ccnp-global-dns-egress (ADR-037),
+    # never a per-workload block.
+    - toEntities:
+        - world
+      toPorts:
+        - ports:
+            - port: "80"
+              protocol: TCP
+            - port: "443"
+              protocol: TCP

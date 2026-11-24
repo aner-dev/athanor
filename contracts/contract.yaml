@@ -89,6 +89,8 @@ spec:
           oidc_client_forgejo_secret: oidc_client_forgejo_secret
           oidc_client_jellyfin_secret: oidc_client_jellyfin_secret
           oidc_client_audiobookshelf_secret: oidc_client_audiobookshelf_secret
+          oidc_client_vaultwarden_secret: oidc_client_vaultwarden_secret
+          oidc_client_miniflux_secret: oidc_client_miniflux_secret
       properties:
         - name: oidc_client_grafana_secret
           generator: external:AUTHELIA_OIDC_GRAFANA_CLIENT_SECRET
@@ -106,8 +108,18 @@ spec:
           generator: external:AUTHELIA_OIDC_AUDIOBOOKSHELF_CLIENT_SECRET
           rotationClass: external
           rotationOwner: operator
+        - name: oidc_client_vaultwarden_secret
+          generator: external:VAULTWARDEN_OIDC_CLIENT_SECRET
+          rotationClass: external
+          rotationOwner: operator
+        - name: oidc_client_miniflux_secret
+          generator: external:MINIFLUX_OIDC_CLIENT_SECRET
+          rotationClass: external
+          rotationOwner: operator
       consumers:
         - apps/authelia/base/helm-release.yaml
+        - apps/authelia/base/security/external-secret.yaml
+      notes: "OIDC client verifiers for the Miniflux and Vaultwarden native OIDC clients; each operator-supplied value is mirrored into its app-namespace payload."
 
     # --- forgejo ---------------------------------------------------------
     - namespace: forgejo
@@ -509,6 +521,62 @@ spec:
         — deferred ADR-level decision per fix-8000). Endpoint is static
         cluster-local RustFS, supplied once at converge.
 
+    # --- miniflux --------------------------------------------------------
+    - namespace: miniflux
+      path: k8s/miniflux/miniflux
+      responsibility: admin
+      target:
+        secretName: miniflux-admin
+        keys:
+          admin_username: ADMIN_USERNAME
+          admin_password: ADMIN_PASSWORD
+          oidc_client_secret: oidc_client_secret
+      properties:
+        - name: admin_username
+          generator: human-ceremony
+          rotationClass: external
+          rotationOwner: operator
+        - name: admin_password
+          generator: human-ceremony
+          rotationClass: external
+          rotationOwner: operator
+        - name: oidc_client_secret
+          generator: external:MINIFLUX_OIDC_CLIENT_SECRET
+          rotationClass: external
+          rotationOwner: operator
+      consumers:
+        - apps/miniflux/base/security/external-secret.yaml
+        - apps/miniflux/base/helm-release.yaml
+      notes: "Admin payload also carries the mirrored Miniflux OIDC client secret; the same operator-supplied value is projected into k8s/authelia/authelia.oidc_client_miniflux_secret."
+
+    # --- navidrome -------------------------------------------------------
+    - namespace: media
+      path: k8s/media/navidrome/client
+      responsibility: admin
+      target:
+        secretName: navidrome-admin
+        keys:
+          admin_username: admin_username
+          admin_password: admin_password
+          client_password: client_password
+      properties:
+        - name: admin_username
+          generator: human-ceremony
+          rotationClass: external
+          rotationOwner: operator
+        - name: admin_password
+          generator: human-ceremony
+          rotationClass: external
+          rotationOwner: operator
+        - name: client_password
+          generator: human-ceremony
+          rotationClass: external
+          rotationOwner: operator
+      consumers:
+        - apps/media/navidrome/base/provisioning/cronjob-client-password.yaml
+        - apps/media/navidrome/base/provisioning/external-secret-client.yaml
+      notes: "Local Navidrome user password for Subsonic clients (Supersonic/phone). Set by a suspended CronJob through the native API; values never enter git or argv."
+
     # --- photon ----------------------------------------------------------
     - namespace: suggest
       path: k8s/suggest/photon
@@ -781,7 +849,25 @@ contract:ceremony; the agent never reads, writes or prints them."
       consumers:
         - apps/vaultwarden/base/security/external-secret.yaml
         - apps/vaultwarden/base/helm-release.yaml
-      notes: "Vaultwarden admin-panel token (native break-glass credential under the internal-only Authelia edge, ADR-134). Generated at converge, never pasted; the app reads ADMIN_TOKEN at container start, so a rotation needs a new pod, not just an ESO refresh. No machine material belongs in this payload."
+      notes: "Vaultwarden admin-panel token (native break-glass credential under the internal-only Authelia identity plane, ADR-140 supersedes ADR-134 Option A). Generated at converge, never pasted; the app reads ADMIN_TOKEN at container start, so a rotation needs a new pod, not just an ESO refresh. No machine material belongs in this payload."
+
+    # --- vaultwarden -----------------------------------------------------
+    - namespace: vaultwarden
+      path: k8s/vaultwarden/vaultwarden
+      responsibility: config
+      target:
+        secretName: vaultwarden-config
+        keys:
+          sso_client_secret: SSO_CLIENT_SECRET
+      properties:
+        - name: sso_client_secret
+          generator: external:VAULTWARDEN_OIDC_CLIENT_SECRET
+          rotationClass: external
+          rotationOwner: operator
+      consumers:
+        - apps/vaultwarden/base/security/external-secret.yaml
+        - apps/vaultwarden/base/helm-release.yaml
+      notes: "ADR-140: one client credential, two projections (Authelia + Vaultwarden)."
 
     # --- victoriametrics --------------------------------------------------
     - namespace: victoriametrics
@@ -947,3 +1033,49 @@ contract:ceremony; the agent never reads, writes or prints them."
       consumers:
         - Velero server + node-agent (BSL credential file via existingSecret)
       notes: s3 keys are bucket-scoped RustFS credentials issued outside OpenBao; `cloud` is not stored; ESO renders the INI from the s3 properties via target.template (commit 5a60ff46); `token` dropped 2026-11-01 (pre-contract legacy, no consumer, origin unconfirmable — fresh review session).
+
+    # --- x402-facilitator-testnet ----------------------------------------
+    - namespace: finance-hub
+      path: k8s/finance-hub/x402-facilitator-testnet
+      responsibility: secrets
+      target:
+        secretName: x402-facilitator-testnet-secrets
+        keys:
+          facilitator_signer_key: FACILITATOR_SIGNER_KEY
+          rpc_url: RPC_URL
+      properties:
+        - name: facilitator_signer_key
+          generator: human-ceremony
+          rotationClass: manual
+          rotationOwner: operator
+        - name: rpc_url
+          generator: human-ceremony
+          rotationClass: manual
+          rotationOwner: operator
+      consumers:
+        - apps/x402-facilitator/testnet/external-secret.yaml
+        - apps/x402-facilitator/testnet/helm-release.yaml
+      notes: "Dedicated disposable Base Sepolia facilitator signer key and RPC URL; no wallet seed or mainnet funds."
+
+    # --- x402-facilitator-testnet ----------------------------------------
+    - namespace: finance-hub
+      path: k8s/finance-hub/x402-facilitator-testnet
+      responsibility: config
+      target:
+        secretName: x402-facilitator-testnet-config
+        keys:
+          username: username
+          password: password
+      properties:
+        - name: username
+          generator: human-ceremony
+          rotationClass: manual
+          rotationOwner: operator
+        - name: password
+          generator: human-ceremony
+          rotationClass: manual
+          rotationOwner: operator
+      consumers:
+        - apps/x402-facilitator/testnet/externalsecret-registry.yaml
+        - apps/x402-facilitator/testnet/helm-release.yaml
+      notes: "Forgejo registry pull credential for the x402 facilitator testnet image; least-privilege read:package token."

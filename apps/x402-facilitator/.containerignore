@@ -1,0 +1,23 @@
+# Build artifacts
+target/
+Cargo.lock
+x402-facilitator  # binary copied for build context, not committed
+
+# IDE/editor
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Secrets (never in build context)
+*.key
+*.pem
+*.crt
+.sops.yaml
+.teller.yaml
+*secret*
+*credential*

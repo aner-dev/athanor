@@ -1,0 +1,8 @@
+# x402 Facilitator Configuration
+chains."eip155:84532" = { rpc_url = "https://sepolia.base.org", confirmations = 1 }
+
+schemes."eip155:84532".exact.usdc_address = "0x036CbD53842c5426634e7929541eC2318f3dCF7e"
+schemes."eip155:84532".exact.receiver = "0x7F319Eb3E3846f7514a4D82dB07A59F76129dD9e"
+
+# FACILITATOR_SIGNER_KEY is injected via Secret (ESO from OpenBao).
+# RPC_URL is injected for parity; config.rs uses chains.*.rpc_url.

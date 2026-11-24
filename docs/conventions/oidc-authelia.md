@@ -49,6 +49,30 @@ there will not be one unless this document is amended with a new ADR.
   users file (`users_database.yml`, argon2id, OpenBao-only) is the single identity
   source for both halves.
 
+## Native consumer checklist (Miniflux incident, 2026-11-23)
+
+Beyond the client policy above, each OIDC-native rollout checks:
+
+- **Issuer proxy bypass:** if the pod sets `HTTP_PROXY`/`HTTPS_PROXY` for other
+  traffic, put the issuer FQDN *and* the pinned in-cluster bridge IP in
+  `NO_PROXY`/`no_proxy` on the app container. Go otherwise proxies discovery and
+  token legs; the symptom is a `302 /` plus `context canceled`, not a DNS error.
+- **Issuer CNP consumer:** the bridge policy names the new consumer's
+  namespace/identity explicitly, and the consumer's egress names the bridge's
+  post-DNAT container port (`8443`, not Service `443`). See
+  [in-cluster client endpoints](in-cluster-client-endpoints.md).
+- **Local break-glass:** keep the app's native login configured and reachable;
+  OIDC failure means "log in the old way", never lockout.
+- **Bootstrap vs rotation:** `CREATE_ADMIN`-style first-boot flags do not reset
+  an existing user. Rotate the payload, reset through the app's supported CLI
+  (pseudo-terminal where required), then prove it through the app API; the local
+  username may differ from the IdP one (`admin` vs `authelia` in Miniflux).
+- **Real-path check:** follow the app's own redirect (`GET /oauth2/oidc/redirect`
+  in Miniflux) into the Authelia portal and confirm the resulting session;
+  discovery `200` alone is not the login proof.
+
+Incident record: [Miniflux OIDC, proxy and DNAT TIL](../til/2026-11-23-miniflux-oidc-proxy-and-cnp-dnat.md).
+
 ## Boundaries (load-bearing, from ADR-119 §7)
 
 OIDC never covers: `openbao` (break-glass root of trust — gating it would make

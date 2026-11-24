@@ -1,0 +1,14 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - common
+
+labels:
+  - includeSelectors: false
+    pairs:
+      app.kubernetes.io/name: x402-facilitator
+      app.kubernetes.io/component: x402-finance
+      app.kubernetes.io/part-of: finance-hub
+      athanor.io/role: payment-facilitator
+      athanor.io/delivery-method: gitops

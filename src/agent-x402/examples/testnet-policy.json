@@ -1,0 +1,6 @@
+{
+  "id": "agent-x402-testnet",
+  "rules": [],
+  "max_value_per_tx": 1000000,
+  "daily_spending_limit": 5000000
+}

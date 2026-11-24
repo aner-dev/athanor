@@ -4,7 +4,7 @@ metadata:
   name: ente-museum-cnp
   namespace: ente
 spec:
-  description: "Museum: gateway-originated ingress on :8080 only. No egress lanes in T2; CNPG and RustFS peers are T3-owned and no live census is available."
+  description: "Museum: gateway-originated ingress on :8080 plus one CNPG egress lane on :5432. RustFS S3 egress is covered by the house CCNP, not repeated here."
   # Gate B: app.kubernetes.io/name is pinned on the museum controller via
   # extraSelectorLabels in ../helm-release.yaml; k8s:io.kubernetes.pod.namespace
   # is a Cilium auto-added default. Gate A: exact values, matchLabels only.
@@ -23,8 +23,24 @@ spec:
             - port: "8080"
               protocol: TCP
   # DNS is inherited from ccnp-global-dns-egress; no per-workload :53 lane.
-  # No egress rule here: the cluster baseline denies egress and T3 adds the
-  # named database/S3 lanes together with their real peers.
+  # Gate B: k8s:io.kubernetes.pod.namespace is auto-added and athanor.io/
+  # db-engine is whitelisted by the Cilium helm release (`k8s:athanor.io`,
+  # infrastructure/controllers/core/networking/cilium/base/helm-release.yaml:76).
+  # Gate A/C: exact category label ANDed with the CNPG namespace; cnp-db.yaml
+  # carries the matching DB-side ingress rule (T2 label whitelist unchanged).
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: "ente"
+            athanor.io/db-engine: "postgresql"
+      toPorts:
+        - ports:
+            - port: "5432"
+              protocol: TCP
+  # Assumption: no local S3 egress lane. ccnp-rustfs-s3-access already grants
+  # :9000 to namespaces labelled athanor.io/s3-client with pods carrying
+  # athanor.io/requires-s3 (ADR-052); duplicating it here would split ownership
+  # of the same bytes.
 
 ---
 apiVersion: cilium.io/v2
@@ -33,7 +49,7 @@ metadata:
   name: ente-web-cnp
   namespace: ente
 spec:
-  description: "Web SPA: gateway-originated ingress on :3000 only. No egress lanes in T2; no DNS block, no invented peers."
+  description: "Web SPA: gateway-originated ingress on :3000 only. No DB or S3 egress; no DNS block, no invented peers."
   # Same Gate B trace as Museum, with the web controller's pinned identity.
   endpointSelector:
     matchLabels:
@@ -46,4 +62,5 @@ spec:
         - ports:
             - port: "3000"
               protocol: TCP
-  # DNS inherited; DB/S3 and any future phone-reachable lane are T3/T4 work.
+  # DNS inherited; the static SPA has no DB/S3 pod lane. Phone-reachable S3
+  # is the RustFS HTTPRoute, not a pod egress rule.

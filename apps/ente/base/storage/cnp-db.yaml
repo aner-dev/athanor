@@ -1,0 +1,28 @@
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: ente-db-cnp
+  namespace: ente
+spec:
+  description: "Database-side ingress for Museum to CNPG :5432. The museum's matching egress lane is in ../networking/cnp.yaml; Barman's S3 egress is covered by the house CCNP, not repeated here."
+  # Gate A: exact values -> matchLabels. Gate B: `athanor.io/db-engine` is
+  # whitelisted by the Cilium helm release (`k8s:athanor.io`,
+  # infrastructure/controllers/core/networking/cilium/base/helm-release.yaml:76);
+  # `k8s:io.kubernetes.pod.namespace` is auto-added. Gate C/Tier 0: the peer
+  # is one workload (`app.kubernetes.io/name: ente-museum`, pinned in
+  # ../helm-release.yaml extraSelectorLabels) ANDed with its namespace.
+  endpointSelector:
+    matchLabels:
+      k8s:io.kubernetes.pod.namespace: "ente"
+      athanor.io/db-engine: "postgresql"
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: "ente"
+            app.kubernetes.io/name: "ente-museum"
+      toPorts:
+        - ports:
+            - port: "5432"
+              protocol: TCP
+  # No DNS lane (inherited from ccnp-global-dns-egress); no local S3 lane
+  # (ccnp-rustfs-s3-access already grants the two-layer ADR-052 identity).

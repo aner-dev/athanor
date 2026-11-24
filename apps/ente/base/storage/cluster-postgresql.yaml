@@ -1,0 +1,61 @@
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: ente-db
+  namespace: ente
+spec:
+  # Single node: no HA, no PDB, no anti-affinity (ADR-039, storage skill §1).
+  instances: 1
+  imageName: ghcr.io/cloudnative-pg/postgresql:16.1
+  priorityClassName: "app-stateful"
+  enablePDB: false
+  affinity:
+    enablePodAntiAffinity: false
+
+  # ADR-145: longhorn-strict-local is the single stateful class. Sizes follow
+  # the closest precedent (Miniflux 5Gi + 3Gi WAL); Ente metadata has no
+  # measured sizing yet, and PVCs can expand but never shrink.
+  storage:
+    size: 5Gi
+    storageClass: longhorn-strict-local
+  walStorage:
+    size: 3Gi
+    storageClass: longhorn-strict-local
+
+  inheritedMetadata:
+    labels:
+      # Barman is the ONLY Postgres backup plane: keep CNPG volumes out of
+      # Velero's filesystem backup (ADR-082, ADR-145).
+      velero.io/exclude-from-backup: "true"
+      # ADR-052 layer 1 (`athanor.io/s3-client: "true"`) is declared on the
+      # Namespace by ../namespace.yaml (Kustomization SSOT). Barman writes
+      # from the CNPG instance pods, so layer 2 has to ride the CNPG-created
+      # pods through inheritedMetadata — the only hook the operator exposes.
+      athanor.io/requires-s3: "true"
+      # Category identity consumed by cnp-db.yaml; `athanor.io` is
+      # whitelisted by the Cilium helm release (helm-release.yaml:76).
+      athanor.io/db-engine: "postgresql"
+
+  bootstrap:
+    initdb:
+      database: ente_db
+      owner: ente
+      secret:
+        name: ente-db # ESO `ente-db` projects username/password from k8s/ente/ente.
+      dataChecksums: true
+
+  # TLS decision (recorded for T4 museum.yaml): CNPG serves PostgreSQL TLS
+  # by default; the agreed libpq `require` mode encrypts without CA/MITM
+  # protection. No CA, root-cert or certificate stanza is authored here.
+  backup:
+    retentionPolicy: "30d"
+    barmanObjectStore:
+      destinationPath: "s3://athanor-backups/ente/"
+      endpointURL: "http://rustfs.rustfs.svc.cluster.local:9000"
+      s3Credentials:
+        accessKeyId:
+          name: ente-backup # ESO ref only; no material in git.
+          key: S3_ACCESS_KEY
+        secretAccessKey:
+          name: ente-backup
+          key: S3_SECRET_KEY

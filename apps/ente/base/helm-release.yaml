@@ -44,6 +44,69 @@ spec:
               repository: ghcr.io/ente/server
               tag: c2e571c599222ef6f8349dcc638bf23e0d885e21
               digest: sha256:f8c33e9bc1d5b7079dcda51522dd9f4fb28d93bef8655d95be54a978acc43408
+            # Non-secret settings are injected as ENTE_* env entries, not as a
+            # mounted file: the official docs document `museum.yaml` as a
+            # relative path and never state an absolute default, so a mount
+            # path would be an unverified assumption about the image WORKDIR.
+            # Every key below is documented as env-overridable (ENTE_ prefix,
+            # dots/hyphens -> underscores).
+            env:
+              - name: ENTE_DB_HOST
+                value: ente-db-rw.ente.svc.cluster.local
+              - name: ENTE_DB_PORT
+                value: "5432"
+              - name: ENTE_DB_NAME
+                value: ente_db
+              - name: ENTE_DB_USER
+                value: ente
+              # CNPG serves TLS; libpq `require` encrypts without CA/MITM
+              # protection (human decision, feature doc L11).
+              - name: ENTE_DB_SSLMODE
+                value: require
+              - name: ENTE_S3_B2_EU_CEN_ENDPOINT
+                value: https://s3.athanor.local
+              - name: ENTE_S3_B2_EU_CEN_BUCKET
+                value: athanor-vault
+              - name: ENTE_S3_ARE_LOCAL_BUCKETS
+                value: "false"
+              - name: ENTE_S3_USE_PATH_STYLE_URLS
+                value: "true"
+              # Owner onboarding runs with registration open; the human flips
+              # this to true after signup + recovery key (S5/T5).
+              - name: ENTE_INTERNAL_DISABLE_REGISTRATION
+                value: "false"
+              # Secret material is injected per key; no envFrom and no inline
+              # credentials (ADR-088).
+              - name: ENTE_DB_PASSWORD
+                valueFrom:
+                  secretKeyRef:
+                    name: ente-db
+                    key: password
+              - name: ENTE_S3_B2_EU_CEN_KEY
+                valueFrom:
+                  secretKeyRef:
+                    name: ente-s3
+                    key: s3_access_key
+              - name: ENTE_S3_B2_EU_CEN_SECRET
+                valueFrom:
+                  secretKeyRef:
+                    name: ente-s3
+                    key: s3_secret_key
+              - name: ENTE_KEY_ENCRYPTION
+                valueFrom:
+                  secretKeyRef:
+                    name: ente-secrets
+                    key: ENTE_KEY_ENCRYPTION
+              - name: ENTE_KEY_HASH
+                valueFrom:
+                  secretKeyRef:
+                    name: ente-secrets
+                    key: ENTE_KEY_HASH
+              - name: ENTE_JWT_SECRET
+                valueFrom:
+                  secretKeyRef:
+                    name: ente-secrets
+                    key: ENTE_JWT_SECRET
             # Museum's real health endpoint; both probes hit the listener, not
             # a synthetic success. T4 confirms thresholds against the live pod.
             probes:
@@ -167,6 +230,9 @@ spec:
             targetPort: 3000
 
     persistence:
+      # No museum.yaml mount: non-secret config arrives as ENTE_* env above.
+      # CORS belongs in the bucket's cors.json (Ente object-storage docs), not
+      # in a config file; companion apps.* endpoints are an unchosen scope.
       # No canonical bytes on local disk: photo objects live in athanor-vault
       # and metadata in CNPG (T3). This node-local scratch volume exists only
       # so the containers have a writable /tmp; no capacity value is a
@@ -178,5 +244,5 @@ spec:
 
     # No Gateway API keys, Cilium values, VM-native scrape objects, passthrough
     # documents, inline credential material or identity resources live here.
-    # museum.yaml content, CORS/apps.*, CNPG, ESO and the RustFS route belong
-    # to T3/T4 and are deliberately absent from this envelope.
+    # CORS belongs in the bucket's cors.json (Ente object-storage docs), not in
+    # this envelope; apps.* endpoints are a separate, unchosen scope.

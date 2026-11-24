@@ -5,11 +5,14 @@ resources:
   - namespace.yaml
   - helm-release.yaml
   - networking
+  - security
+  - storage
 
 # ADR-045: this transformer is the only source of machinery/governance labels.
 # Capability labels stay in namespace.yaml; the S3 pod label is chart-owned in
-# helm-release.yaml. Do not add app.kubernetes.io/name here: CNP selectors are
-# pinned per controller by the release's extraSelectorLabels.
+# helm-release.yaml and CNPG-owned through inheritedMetadata in
+# storage/cluster-postgresql.yaml. Do not add app.kubernetes.io/name here:
+# CNP selectors are pinned per controller by the release's extraSelectorLabels.
 labels:
   - includeSelectors: false # never rewrite immutable selectors
     pairs:

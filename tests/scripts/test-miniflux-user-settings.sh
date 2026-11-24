@@ -1,0 +1,207 @@
+#!/usr/bin/env bash
+# tests/scripts/test-miniflux-user-settings.sh — fixtures-only suite for
+# scripts/miniflux-user-settings-reconcile.sh. No live network, no real token.
+set -euo pipefail
+
+ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
+SCRIPT="$ROOT/scripts/miniflux-user-settings-reconcile.sh"
+TOKEN='FAKE-user-settings-token-DO-NOT-PRINT-7c2a'
+BASE='http://fixture.invalid'
+
+PASS=0
+FAIL=0
+ok()  { PASS=$((PASS + 1)); printf 'ok: %s\n' "$1"; }
+bad() { FAIL=$((FAIL + 1)); printf 'FAIL: %s\n' "$1" >&2; }
+die() { printf 'ERROR: %s\n' "$*" >&2; exit 2; }
+
+command -v yq >/dev/null 2>&1 || die 'yq is required'
+command -v jq >/dev/null 2>&1 || die 'jq is required'
+[[ -f $SCRIPT ]] || die "script missing: $SCRIPT"
+
+TMP=$(mktemp -d)
+trap 'rm -rf "$TMP"' EXIT
+mkdir -p "$TMP/bin"
+export FIXTURE="$TMP"
+export BASE
+export EXPECTED_TOKEN="$TOKEN"
+export CURL_LOG="$TMP/curl.log"
+export ARGV_LOG="$TMP/curl.argv"
+export STATE_USERS="$TMP/users.json"
+export REGISTRY="$TMP/user-settings.yaml"
+: >"$CURL_LOG"
+: >"$ARGV_LOG"
+
+write_state() {
+  jq -n '[{"id":1,"username":"admin","theme":"light_serif"},{"id":2,"username":"authelia","theme":"light_serif"}]' >"$STATE_USERS"
+}
+write_registry() {
+  cat >"$REGISTRY" <<'YAML'
+version: 1
+base_url: http://fixture.invalid
+canonical_user: authelia
+users:
+  - username: authelia
+    theme: dark_serif
+  - username: admin
+    theme: dark_serif
+YAML
+}
+write_state
+write_registry
+
+cat >"$TMP/bin/curl" <<'STUB'
+#!/usr/bin/env bash
+set -euo pipefail
+method=''
+url=''
+data=''
+token_ok=0
+config_stdin=0
+printf '%s\n' "$*" >>"$ARGV_LOG"
+while (($#)); do
+  case $1 in
+    -X) method=$2; shift 2 ;;
+    --config)
+      shift
+      [[ ${1-} == - ]] && config_stdin=1
+      shift || true
+      ;;
+    -H)
+      header=$2
+      if [[ $header == X-Auth-Token:* ]]; then
+        token_ok=1
+        [[ ${header#X-Auth-Token: } == "$EXPECTED_TOKEN" ]] || exit 49
+      fi
+      shift 2
+      ;;
+    --data-binary) data=$2; shift 2 ;;
+    -w) shift 2 ;;
+    -sS|-s|-f|-fsS) shift ;;
+    http://*|https://*) url=$1; shift ;;
+    *) shift ;;
+  esac
+done
+if ((config_stdin)); then
+  while IFS= read -r line; do
+    if [[ $line == 'header = "X-Auth-Token: '* && $line == *'"' ]]; then
+      got=${line#header = \"X-Auth-Token: }
+      got=${got%\"}
+      token_ok=1
+      [[ $got == "$EXPECTED_TOKEN" ]] || exit 49
+    fi
+  done
+fi
+((token_ok == 1)) || exit 49
+path=${url#"$BASE"}
+printf '%s\t%s\t%s\n' "$method" "$path" "${data:--}" >>"$CURL_LOG"
+emit() { printf '%s\n%s\n' "$1" 200; }
+case "$method $path" in
+  'GET /v1/users') emit "$(cat "$STATE_USERS")" ;;
+  PUT\ /v1/users/*)
+    id=${path##*/}
+    theme=$(jq -r '.theme // empty' <<<"$data")
+    jq --argjson id "$id" --arg theme "$theme" \
+      'map(if .id == $id then .theme = $theme else . end)' \
+      "$STATE_USERS" >"$STATE_USERS.next"
+    mv "$STATE_USERS.next" "$STATE_USERS"
+    emit '{"id":'"$id"',"theme":"'"$theme"'"}'
+    ;;
+  *) printf 'unexpected %s %s\n' "$method" "$path" >&2; exit 48 ;;
+esac
+STUB
+chmod +x "$TMP/bin/curl"
+export PATH="$TMP/bin:$PATH"
+export MINIFLUX_USER_SETTINGS="$REGISTRY"
+export MINIFLUX_URL="$BASE"
+export MINIFLUX_API_KEY="$TOKEN"
+
+run() {
+  set +e
+  OUT=$(env "$@" bash "$SCRIPT" "${ARGS[@]}" 2>&1)
+  RC=$?
+  set -e
+}
+
+# --- argument and credential guards -----------------------------------------
+ARGS=(--check)
+run MINIFLUX_API_KEY=
+if ((RC != 0)) && [[ $OUT == *'MINIFLUX_API_KEY is required'* ]] && [[ ! -s $CURL_LOG ]]; then
+  ok 'missing MINIFLUX_API_KEY fails before any API call'
+else
+  bad "missing key guard: rc=$RC out=$OUT"
+fi
+export MINIFLUX_API_KEY="$TOKEN"
+
+ARGS=(--help)
+run
+if ((RC == 0)) && [[ $OUT == *'--apply'* ]]; then ok '--help exits 0'; else bad "help: rc=$RC"; fi
+
+ARGS=(--check --apply)
+run
+if ((RC != 0)) && [[ $OUT == *'choose exactly one'* ]]; then ok 'mutually exclusive modes rejected'; else bad "mode guard: rc=$RC"; fi
+
+# --- check drift -------------------------------------------------------------
+ARGS=(--check)
+run
+if ((RC == 1)) && [[ $OUT == *'DRIFT user id=1 username=admin fields=theme live=light_serif desired=dark_serif'* ]] && [[ $OUT == *'CHECK drift detected'* ]]; then
+  ok 'check reports theme drift and exits 1'
+else
+  bad "check drift: rc=$RC out=$OUT"
+fi
+if ! rg -q $'PUT\t/v1/users' "$CURL_LOG"; then
+  ok 'check performs no PUT'
+else
+  bad 'check performed a PUT'
+fi
+
+# --- apply -------------------------------------------------------------------
+: >"$CURL_LOG"
+ARGS=(--apply)
+run
+if ((RC == 0)) && [[ $OUT == *'UPDATE user id=1 username=admin fields=theme'* ]] && [[ $OUT == *'UPDATE user id=2 username=authelia fields=theme'* ]] && [[ $OUT == *'APPLIED changes=2'* ]]; then
+  ok 'apply updates both declared users'
+else
+  bad "apply: rc=$RC out=$OUT"
+fi
+put_count=$(rg -c $'PUT\t/v1/users' "$CURL_LOG" || true)
+if [[ $put_count == 2 ]] && [[ $(rg -c '\{"theme":"dark_serif"\}' "$CURL_LOG" || true) == 2 ]]; then
+  ok 'apply sends exact theme payloads to /v1/users/{id}'
+else
+  bad "apply requests: count=$put_count"
+fi
+if ! rg -Fq "$TOKEN" "$ARGV_LOG" && ! rg -Fq "$TOKEN" "$CURL_LOG"; then
+  ok 'API key never appears in curl argv or request log'
+else
+  bad 'API key leaked into argv/log'
+fi
+
+# --- converged check ---------------------------------------------------------
+ARGS=(--check)
+run
+if ((RC == 0)) && [[ $OUT == *'NO DRIFT'* ]]; then ok 'converged check exits 0'; else bad "converged check: rc=$RC out=$OUT"; fi
+
+# --- registry validation -----------------------------------------------------
+cp "$REGISTRY" "$REGISTRY.bak"
+sed -i 's/dark_serif/neon_serif/' "$REGISTRY"
+ARGS=(--check)
+run
+if ((RC != 0)) && [[ $OUT == *'unsupported theme'* ]]; then ok 'unsupported theme rejected'; else bad "theme validation: rc=$RC out=$OUT"; fi
+cp "$REGISTRY.bak" "$REGISTRY"
+
+cat >>"$REGISTRY" <<'YAML'
+  - username: admin
+    theme: dark_serif
+YAML
+ARGS=(--check)
+run
+if ((RC != 0)) && [[ $OUT == *'duplicate registry user=admin'* ]]; then ok 'duplicate user rejected'; else bad "duplicate guard: rc=$RC out=$OUT"; fi
+cp "$REGISTRY.bak" "$REGISTRY"
+
+sed -i 's/canonical_user: authelia/canonical_user: nobody/' "$REGISTRY"
+ARGS=(--check)
+run
+if ((RC != 0)) && [[ $OUT == *'canonical_user is not declared'* ]]; then ok 'undeclared canonical user rejected'; else bad "canonical guard: rc=$RC out=$OUT"; fi
+cp "$REGISTRY.bak" "$REGISTRY"
+
+printf 'RESULT: %s passed, %s failed\n' "$PASS" "$FAIL"
+if ((FAIL > 0)); then exit 1; fi

@@ -71,6 +71,21 @@ and is never stored in the repo or printed by the tool. Run from the repo root:
 `anime_manga` is the only category with `hide_globally: true`. Fixture tests are
 in `tests/scripts/test-rss-feed-reconcile.sh` (no live API calls).
 
+## User settings (configuration as code)
+
+`apps/miniflux/config/user-settings.yaml` is the SSOT for per-user theme
+defaults. Miniflux 2.3.5 has no global default-theme environment variable:
+theme is a user field changed with `PUT /v1/users/{userID}`. The OIDC-created
+`authelia` account is the canonical daily user; `admin` remains break-glass and
+keeps the same dark default. Run with the same temporary `MINIFLUX_API_KEY`:
+
+- `scripts/miniflux-user-settings-reconcile.sh --check` — read-only drift report.
+- `scripts/miniflux-user-settings-reconcile.sh --apply` — update declared themes.
+
+`MINIFLUX_URL` overrides `base_url`; `MINIFLUX_USER_SETTINGS` overrides the
+registry path. Fixture tests are in
+`tests/scripts/test-miniflux-user-settings.sh` (no live API calls).
+
 ADR-141 makes domain profiles category navigation, not identity switching:
 the default unread view is politics/macro, and `anime_manga` is
 `hide_globally: true`, visited deliberately by category navigation.

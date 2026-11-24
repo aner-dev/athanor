@@ -19,15 +19,13 @@ T4 [ ] S1-S5 — CI, fresh review, merge, post-merge proof and lane cleanup; rou
 
 ## Log
 
-L1 (user, verbatim): "mergeá. 
-2: mobile integration y debería hacer un acceso through headscale vpn server hacia mi mini flux instance en mi pc y incluso debería también tener una native mobile app para rss?
+L1 (user, verbatim): "mergeá. 2: mobile integration y debería hacer un acceso through headscale vpn server hacia mi mini flux instance en mi pc y incluso debería también tener una native mobile app para rss?
 https://github.com/jocmp/capyreader
 encontré esa en github
 3: FreshRSS https://github.com/FreshRSS/FreshRSS
 RSSGuard https://github.com/martinrotter/rssguard
 
-analizá si cometimos un error al elegir miniflux y si quizas esas son mejores, o no. 
-Y crea doics/research de este analisis de "RSS altenraitves""
+analizá si cometimos un error al elegir miniflux y si quizas esas son mejores, o no. Y crea doics/research de este analisis de "RSS altenraitves""
 
 L2 (research verdict): Miniflux was not the wrong choice. Ranked path: keep Miniflux; add Capy Reader as Android client only if the TLS/API-token path is verified; consider FreshRSS only if multi-user or XPath/query requirements change; treat RSSGuard as a desktop client, not a server replacement. ADR-141's one-user/category model remains valid for one operator.
 
@@ -38,3 +36,5 @@ L4 (scope guard): this lane is read-only research plus documentation. It does no
 L5 (T2 evidence): published `docs/research/rss-alternatives.md` with the answer-first verdict, mobile/VPN gap table, Capy Reader/FreshRSS/RSSGuard comparison, reopening triggers, unknowns and a no-mutation checklist. Added the research index row and a pointer from the Miniflux README. No implementation or live change was performed.
 
 L6 (pre-PR gates): `git diff --check` PASS and `check-base-integrity.sh --base forgejo/main --all` PASS (ancestry/tree-drift green). `scripts/check-doc-links.sh` reported 18 pre-existing findings with baseline 0; none named the new `rss-alternatives.md`, so the checker remains SIGNAL, not GATE, and unrelated dead links were not edited here.
+
+L7 (fresh review correction): two trailing-whitespace defects in the verbatim L1 log entry were collapsed before merge. New-doc link check and typo scan stayed clean.

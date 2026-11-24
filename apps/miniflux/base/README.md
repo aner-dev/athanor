@@ -73,14 +73,19 @@ in `tests/scripts/test-rss-feed-reconcile.sh` (no live API calls).
 
 ## User settings (configuration as code)
 
-`apps/miniflux/config/user-settings.yaml` is the SSOT for per-user theme
-defaults. Miniflux 2.3.5 has no global default-theme environment variable:
-theme is a user field changed with `PUT /v1/users/{userID}`. The OIDC-created
-`authelia` account is the canonical daily user; `admin` remains break-glass and
-keeps the same dark default. Run with the same temporary `MINIFLUX_API_KEY`:
+`apps/miniflux/config/user-settings.yaml` is the SSOT for per-user theme,
+stylesheet and custom-JS defaults. Miniflux 2.3.5 has no global default-theme
+environment variable: these are user fields changed with
+`PUT /v1/users/{userID}`. The OIDC-created `authelia` account is the canonical
+daily user; `admin` remains break-glass and keeps the same dark default. The
+sky-blue CSS and lightweight highlighter live in `apps/miniflux/assets/`;
+`user-settings.yaml` references them by repo-relative path and the reconciler
+compares their SHA-256 hashes without printing their contents. Run with the
+same temporary `MINIFLUX_API_KEY`:
 
 - `scripts/miniflux-user-settings-reconcile.sh --check` — read-only drift report.
-- `scripts/miniflux-user-settings-reconcile.sh --apply` — update declared themes.
+- `scripts/miniflux-user-settings-reconcile.sh --apply` — update declared theme,
+  stylesheet and custom JS.
 
 `MINIFLUX_URL` overrides `base_url`; `MINIFLUX_USER_SETTINGS` overrides the
 registry path. Fixture tests are in

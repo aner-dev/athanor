@@ -18,6 +18,21 @@ applied through the Miniflux API.
 - `Anime / Manga` is the only `hide_globally: true` category. It is reached by
   deliberate category navigation, not by multiple users or instances (ADR-141).
 
+## Visual contract
+
+`apps/miniflux/assets/sky-blue.css` recolours the reader toward a dark
+sky-blue palette while keeping the six built-in Miniflux theme IDs unchanged.
+`apps/miniflux/assets/lightweight-highlighter.js` tokenises only `pre`/`code`
+blocks in the authenticated reader page. Together they are 4,755 bytes, with no
+CDN, external request, `innerHTML` or `eval`. The highlighter is a DOM-safe
+hand-written tokenizer, not highlight.js; it skips code blocks over 120 KB to
+avoid pathological CPU cost. Both assets are declared in
+`apps/miniflux/config/user-settings.yaml` and reconciled by SHA-256 through
+`PUT /v1/users/{userID}`.
+
+This is an explicit Miniflux-specific exception to the house ember/parchment
+visual identity. It does not change the organisation brand or any other app.
+
 ## Source baseline
 
 The registry has 11 categories and 22 feeds. The active distribution is:
@@ -44,6 +59,7 @@ BIS, ECB, BEA, Eurostat and SEC. Community or interpretive sources are marked
 - `authelia` owns the same 22 feeds and 11 categories as the registry.
 - Dark mode is API-applied and declared as code, not clicked into the UI.
 - OPML export works as a backup artifact, not as the SSOT.
+- The reader has a versioned sky-blue skin and lightweight syntax highlighting.
 - Miniflux fetch health was clean at cut time: 0 parsing errors on admin feeds.
 - RSS vocabulary, domain taxonomy and ADR-141 define the operating model.
 

@@ -78,6 +78,7 @@ The single-giant-file edge case is not this cluster's workload. Owned canonical 
 
 ## Related ADRs
 
+- **Superseded reference:** the Context mention of `longhorn-postgres` (ADR-023) is superseded by [ADR-145](145-one-strict-local-stateful-storage-class.md): `longhorn-strict-local` is the single stateful class and CNPG PVCs opt out of Velero via `velero.io/exclude-from-backup: "true"` on `inheritedMetadata.labels`. The Context and Decision above stay as the immutability record.
 - **Related:** [ADR-047](047-rustfs-s3-buckets-naming-convention.md) (4-bucket taxonomy), [ADR-052](052-cloudnativepg-databases-s3-storage-rustfs-strategy-standardization.md) (Barman lane we do not duplicate), [ADR-035](035-rustfs-s3-credentials-kvv2-path-standardization.md) (per-app credential paths), [ADR-023](023-dedicated-longhorn-storage-class-for-postgresql-cnpg.md) (CNPG exclusion class), [ADR-012](012-longhorn-storage-bind-mount.md) (Longhorn substrate), [ADR-065](065-retire-vendored-upstream-values.md) (no vendored values), [ADR-067](067-core-vs-extended-controller-tiers.md) (velero as extended capability), [ADR-073](073-path-standardization-family.md) (endpoint suspects), [ADR-079](079-headscale-storage-sqlite-over-postgres.md) (sqlite precedent lane)
 
 ## References

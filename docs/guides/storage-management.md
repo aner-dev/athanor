@@ -11,7 +11,7 @@ This guide never invents class names, schedules, or endpoints.
 ## 1. StorageClasses (SSOT)
 
 Source: `infrastructure/crds/system/storage-classes/storage-classes.yaml`
-(8 classes). Class names come only from that file — never bare names, never
+(7 classes). Class names come only from that file — never bare names, never
 invented (skill rule: `.agents/skills/workload-decision-review/SKILL.md`).
 
 | Class | Provisioner | Reclaim | Binding | Parameters | Use for |
@@ -21,9 +21,13 @@ invented (skill rule: `.agents/skills/workload-decision-review/SKILL.md`).
 | `longhorn-distributed` | driver.longhorn.io | Delete | Immediate | replicas 1, ext4, dataLocality disabled | Reconstructible data that wants Longhorn snapshots but no locality pinning |
 | `longhorn-media-xfs` | driver.longhorn.io | Delete | Immediate | replicas 1, xfs, best-effort | Reproducible media and download queues (re-downloadable) |
 | `longhorn-media-retain` | driver.longhorn.io | Retain | Immediate | replicas 1, xfs, best-effort | Owned irreplaceable personal libraries, Audiobookshelf |
-| `longhorn-strict-local` | driver.longhorn.io | Retain | WaitForFirstConsumer | replicas 1, ext4, strict-local, revision counter off | Stateful single-node canonical sqlite; OpenBao (ADR-041 storage option 2) |
+| `longhorn-strict-local` | driver.longhorn.io | Retain | WaitForFirstConsumer | replicas 1, ext4, strict-local, revision counter off | Stateful single-node canonical sqlite, file state and CNPG data/WAL (ADR-145); OpenBao (ADR-041 storage option 2) |
 | `longhorn-rwx-shared` | driver.longhorn.io | Delete | Immediate | replicas 1, ext4, disabled locality, NFS 4.1 | One writer + RO readers across layers (`subPath` for RO readers only — a writing importer needs the whole volume, or `link(2)` returns EXDEV) |
-| `longhorn-postgres` | driver.longhorn.io | Retain | WaitForFirstConsumer | replicas 1, ext4, strict-local, revision counter off | ALL CNPG database workloads (ADR-023). One shared class for every Cluster; per-workload isolation comes from separate PVCs/namespaces. Velero volumePolicies match on exactly this class name for the CNPG skip rule |
+
+`longhorn-postgres` is retired (ADR-145): never declare it for a new PVC.
+CNPG data and WAL use the single `longhorn-strict-local` class, and
+CNPG-generated PVCs carry `velero.io/exclude-from-backup: "true"` via
+`inheritedMetadata.labels`.
 
 Reference template (parameter catalog, never applied directly):
 `infrastructure/crds/system/storage-classes/storage-classes-reference.yaml`
@@ -43,9 +47,13 @@ provide (ADR-079 §2).
 ## 2. ADRs that govern storage
 
 - **ADR-023** (`docs/adr/023-dedicated-longhorn-storage-class-for-postgresql-cnpg.md`):
-  CNPG gets dedicated `longhorn-postgres` (strict-local + 1 replica; HA
-  delegated to CNPG streaming, NVMe wear minimized). Normative target for
-  all database storage.
+  created dedicated `longhorn-postgres` (strict-local + 1 replica). It is
+  load-bearing history, not the current binding target; ADR-145 supersedes
+  its class-governance half.
+- **ADR-145** (`docs/adr/145-one-strict-local-stateful-storage-class.md`):
+  binding convergence. `longhorn-postgres` is retired; every CNPG `storage`
+  and `walStorage` uses `longhorn-strict-local`, and CNPG-generated PVCs
+  carry `velero.io/exclude-from-backup: "true"` via `inheritedMetadata.labels`.
 - **ADR-041** (`docs/adr/041-standardization-of-intra-namespace-network-policy-baseline.md`,
   storage option 2): reuse `longhorn-strict-local` (Retain, revision counter
   off) instead of provisioning per-app encrypted classes; no triple-layer
@@ -92,15 +100,17 @@ without a backup verdict.
   answers for Q0–Q2, skip rediscovery; unknowns stay explicit.
 - **Q0 Stateless?** Ordered chain, stop at first hit: chart truth
   (`helm show values` at pin for `persistence.*`) → upstream docs semantics
-  (cache vs canonical) → live + repo SSOT (8 allowed names; live
+  (cache vs canonical) → live + repo SSOT (7 allowed names; live
   `kubectl get pvc,helmrelease -n <ns>` or cached `apps/<app>/base/storage/` (pattern: substitute the app name),
   cached-only = PROVISIONAL). Contradiction (Q0 stateless but PVC Bound)
   STOPS and asks. No persistent state → NO PVC, NO backup, STOP.
-- **Q1 CNPG-managed Postgres?** Force `longhorn-postgres` for `storage` +
-  `walStorage` (ADR-023); force Barman `barmanObjectStore` to
-  `s3://athanor-backups/<app>/` via cluster-local RustFS endpoint; set
-  `athanor.io/requires-s3: "true"` with ns `s3-client`. Do NOT use Velero
-  per-DB or VolumeSnapshot as primary. STOP, skip Q2.
+- **Q1 CNPG-managed Postgres?** Force `longhorn-strict-local` for `storage` +
+  `walStorage` (ADR-145) and propagate
+  `velero.io/exclude-from-backup: "true"` through `inheritedMetadata.labels`;
+  force Barman `barmanObjectStore` to `s3://athanor-backups/<app>/` via
+  cluster-local RustFS endpoint; set `athanor.io/requires-s3: "true"` with
+  ns `s3-client`. Do NOT use Velero per-DB or VolumeSnapshot as primary.
+  STOP, skip Q2.
 - **Q2 Native file/data?** Sub-gates (Navidrome reference case): Q2a
   producer-vs-consumer ownership; Q2b reconstructible (snapshots only, never
   S3) vs canonical (RustFS lane required); Q2c shared mount
@@ -142,7 +152,7 @@ classes); shrinking is not — size up deliberately.
 
 | Workload shape | Engine | Class | Backup lane | Precedent |
 |---|---|---|---|---|
-| Multi-table relational, needs PITR / audit / concurrent writers | CNPG Cluster (`instances: 1`, PDB off, no anti-affinity on single node) | `longhorn-postgres` (storage + walStorage) | Barman to `s3://athanor-backups/<app>/` (§5.5 minimum) | linkding, forgejo, atuin |
+| Multi-table relational, needs PITR / audit / concurrent writers | CNPG Cluster (`instances: 1`, PDB off, no anti-affinity on single node) | `longhorn-strict-local` (storage + walStorage, ADR-145) | Barman to `s3://athanor-backups/<app>/` (§5.5 minimum); CNPG PVCs excluded from Velero | linkding, forgejo, atuin |
 | Small single-writer control-plane state (nodes/users/keys, history, bookmarks engine needs PG but data is tiny) | sqlite file on a PVC | `longhorn-strict-local` | Longhorn snapshots + Velero file offsite; WAL-safe `.backup` copies, never live `tar` | headscale (ADR-079, binding) |
 | Cache, queues, re-downloadable pipelines | Files, no DB engine | `longhorn-media-xfs` or `longhorn-distributed` | Snapshots only, never S3 | Q2b rule |
 | Ephemerals, throwaway scratch | Files | `local-path-delete` (default) or `local-path-retain` if survival across churn matters | None | ADR-079 §2 |
@@ -177,9 +187,10 @@ WHEN table (which lane fires when):
 | Pre-upgrade / pre-change | On demand, before any storage-touching reconcile | Manual `VolumeSnapshot` (`snap`) or `bak` + verified restorable backup per §3 | Local, then S3 for `bak` |
 
 CNPG is EXCLUDED from Velero per-DB coverage: Q1 forces Barman and
-prohibits Velero per-DB or VolumeSnapshot as primary. Velero
-volumePolicies match on the single `longhorn-postgres` class name for the
-skip rule (class comment in `storage-classes.yaml`). Snapshot lane split
+prohibits Velero per-DB or VolumeSnapshot as primary. CNPG-generated PVCs
+opt out explicitly with `velero.io/exclude-from-backup: "true"` propagated
+through each Cluster's `inheritedMetadata.labels` (ADR-145); no
+`volumePolicies` ConfigMap exists. Snapshot lane split
 (on-demand CSI vs scheduled Longhorn retention) is ADR-108; this section
 states ownership only.
 
@@ -248,7 +259,7 @@ Q0 stateless? ──yes──▶ NO PVC, NO backup. STOP.
 │
 no (persistent state)
 │
-Q1 CNPG Postgres? ──yes──▶ longhorn-postgres (storage + walStorage) + Barman. STOP.
+Q1 CNPG Postgres? ──yes──▶ longhorn-strict-local (storage + walStorage, ADR-145) + Barman + velero.io/exclude-from-backup label. STOP.
 │
 no
 │
@@ -269,20 +280,31 @@ no
 
 Sizes via §5.1; backup vehicle paired per §5.3.
 
-### 5.8 Drift migration path: `strict-local` CNPG → `longhorn-postgres`
+### 5.8 Converged rule: one stateful class (`longhorn-strict-local`)
 
-Known drift (T3 owns the ADR resolution): all three live CNPG clusters
-(linkding, forgejo, atuin) still pin `longhorn-strict-local` while ADR-023
-mandates `longhorn-postgres`. The classes are parameter-identical today
-(strict-local, 1 replica, Retain, revision counter off) — the migration is
-governance + Velero skip-rule correctness, not performance.
+ADR-145 retires `longhorn-postgres`. Every CNPG `storage` and `walStorage`
+stanza declares `longhorn-strict-local`, and CNPG-generated PVCs carry
+`velero.io/exclude-from-backup: "true"` through `inheritedMetadata.labels`.
+The old `strict-local` → `longhorn-postgres` governance migration is
+withdrawn; no new CNPG volume is provisioned on the deleted class.
+Distinctions live in PVC names, namespaces and backup ownership, not in
+duplicated class parameters.
 
-Path (PVCs are immutable — no in-place class change):
+**Only remaining live drift:** Miniflux's 5Gi data + 3Gi WAL PVCs are still
+physically bound to the deleted class until a backup/restore cutover exists.
+PVC `storageClassName` is immutable — there is no in-place class change.
+Miniflux has no Barman stanza, backup payload or `ScheduledBackup` yet, so
+the cutover is blocked: do not claim a live migration or that those PVCs
+already changed. Deleting the live StorageClass object before the cutover
+would leave future PVCs Pending (ADR-145).
+
+Cutover path, once a verified Barman backup exists:
 
 1. Verify latest restorable Barman backup for the app (§3 pre-window
    proof: backup verified, PV Retain confirmed, rollback names the PV).
 2. Provision the replacement Cluster (or replacement storage stanza)
-   on `longhorn-postgres` in a staging namespace/overlay.
+   on `longhorn-strict-local` in a staging namespace/overlay — already the
+   declared repo shape after ADR-145.
 3. Recover via Barman: full PITR restore from `s3://athanor-backups/<app>/`
    into the new volumes (CNPG recovery stanza), verify data through the
    consumer path.

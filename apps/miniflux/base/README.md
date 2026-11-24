@@ -30,9 +30,13 @@ before the PR is reviewed and merged.
 - App release: shared app-template OCI pin, exact image tag, no community
   chart, no chart-rendered Cilium objects. `DATABASE_URL` references the CNPG
   generated secret `miniflux-db-app` key `uri`; no secret value is stored here.
-- Database: CNPG `miniflux-db`, one instance on `longhorn-postgres` (5Gi +
-  3Gi WAL), checksums on. No `initdb.secret` is declared; CNPG generates
-  `miniflux-db-app` and the workload reads its `uri` key.
+- Database: CNPG `miniflux-db`, one instance declaring `longhorn-strict-local`
+  for data (5Gi) and WAL (3Gi), checksums on (ADR-145); CNPG-generated PVCs
+  carry `velero.io/exclude-from-backup: "true"` via `inheritedMetadata.labels`.
+  The live PVCs are still physically bound to the retired `longhorn-postgres`
+  class — no backup/restore cutover has been performed. No `initdb.secret` is
+  declared; CNPG generates `miniflux-db-app` and the workload reads its `uri`
+  key.
 - Network: Gateway ingress on `:8080`; app egress to the database on `:5432`,
   the in-cluster Authelia issuer on `:443` for OIDC, and `miniflux-gost:8888`.
   Both `HTTP_PROXY` and `HTTPS_PROXY`
@@ -116,7 +120,7 @@ Miniflux cannot consume a bare HTML page as a feed. The hermetic guard for the a
 Miniflux itself is stateless: there is no PVC and no local cache to preserve. Feeds, read state and settings live in PostgreSQL, so the only persistent volume belongs to the CNPG cluster.
 
 - **Database vehicle: CNPG, not sqlite or an embedded DB.** The merged decision says verbatim: "PostgreSQL es requisito, no opción — eso es una feature acá porque ya existe el carril CNPG + Barman a `athanor-backups`". The community chart was rejected partly because it bundles Bitnami PostgreSQL with persistence disabled and would bypass that canonical lane. Repo storage doctrine maps multi-table, PITR-capable workloads to CNPG and keeps sqlite for small single-writer control-plane state (ADR-079 keeps sqlite only for headscale). Miniflux is a multi-user stateful web app whose feeds and read-state are relational, so sqlite would create a second database lane with no PITR and no existing backup contract.
-- **Storage class and size:** `longhorn-postgres` for both data (5Gi) and WAL (3Gi), following the linkding small-app precedent in `docs/guides/storage-management.md` §5.1. Longhorn classes allow expansion, not shrinking. There is no Miniflux-specific measured data or retention study yet, so re-check the size after 48h of healthy feed data instead of treating 5Gi + 3Gi as proven.
+- **Storage class and size:** `longhorn-strict-local` (ADR-145) for both data (5Gi) and WAL (3Gi), following the linkding small-app precedent in `docs/guides/storage-management.md` §5.1. Longhorn classes allow expansion, not shrinking. There is no Miniflux-specific measured data or retention study yet, so re-check the size after 48h of healthy feed data instead of treating 5Gi + 3Gi as proven.
 - **Backup posture is a gap, not a pass:** the ODD spec asks for Barman to `athanor-backups` and ADR-047 reserves `athanor-media` for assets. The `k8s/miniflux/miniflux` admin payload now exists in `contracts/contract.yaml` (admin credentials); the native-OIDC client secret is projected from that same path by the ESO target. There is still no `barmanObjectStore` stanza and no `ScheduledBackup`. Storage doctrine §5.5 says a Cluster without `barmanObjectStore` does not merge, so this deployment currently deviates from the canonical floor. Closing the backup gap needs a human-approved backup payload change. No asset lane to `athanor-media` is wired either.
 - **Why the CNPG workflow is demanded:** PostgreSQL is an input requirement of Miniflux, and CNPG is the repo's sanctioned Postgres operator, with the mandated Longhorn class, ADR-051 scrape labels and one upgrade/backup path. The cost is that a DB ingress CNP and a Barman payload are mandatory jobs here, not optional polish.
 

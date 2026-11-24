@@ -48,7 +48,7 @@ The probe creates a `velero-doneness-probe-*` Backup of `headscale-system`, wait
 | Manifest | `uploaderType: kopia`, `deployNodeAgent: true`, no CSI initContainer, `upgradeCRDs: false` | Kopia is the mover and CRDs are owned by GitOps |
 | Data mover | ≥1 Completed `PodVolumeBackup` with a `snapshotID` and uploader `kopia` | Bytes actually moved, not just object metadata |
 | Repository | ≥1 `BackupRepository` in `Ready` | Kopia repository is usable |
-| Schedule | `headscale-daily-file-offsite` Enabled at `0 11 * * *` | Cron lane is wired and staggered before 12:00 |
+| Schedule | `headscale-daily-file-offsite` Enabled at `30 14 * * *` | Cron lane is wired, staggered after Barman 10:00 and moved off the node-reboot window |
 | Exclusion | every CNPG PVC has `velero.io/exclude-from-backup=true` | Barman keeps sole ownership of Postgres bytes |
 
 ## Warnings (not fake PASS)
@@ -76,4 +76,4 @@ Observed run on 2026-11-24 after the storage-convergence merge: `fail=0 warn=2`;
 
 ## Next step
 
-Close the two warnings first: fix the host/node restarts that break the 11:00 schedule, and align the Kopia maintenance job with the `velero-velero` deployment name (or set the correct Velero maintenance deployment flag). Then rerun with `--strict`; only that result should be reported as “everything done”.
+The host/root cause is still open: the node reboots almost daily in the 11:00–12:00Z window, which is why the cron moved to 14:30 as a GitOps mitigation (`odd/tasks/velero-daily-schedule-reliability.md`). The durable close requires host journal/timer evidence and seven consecutive Completed scheduled backups. Then rerun with `--strict`; only that result should be reported as “everything done”.

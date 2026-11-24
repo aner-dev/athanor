@@ -32,7 +32,9 @@ Two questions must be locked before T2 implementation: (A) why Velero over every
 
 1. **Velero is the single offsite file-backup plane.** Kubernetes objects plus owned file PVCs go to RustFS via the Velero BackupStorageLocation. Barman keeps owning Postgres PITR; Longhorn keeps owning fast local rollback (snapshots) plus on-demand S3 for pre-upgrade and self-DR. No byte backed up twice.
 2. **Kopia is the file-system data mover.** `uploaderType: kopia` stays. Restic as a Velero uploader is rejected. The T2 fix (node-agent on with resources, BSL to the canonical RustFS endpoint, ESO credentials, CSI initContainer removal, vendored values deletion) implements this decision; it does not revisit it.
-3. **Schedules stay staggered for single-node I/O.** Barman 10:00, Velero 11:00, TTL 30d. Existing 02:00 schedules migrate at execution time after live verification.
+3. **Schedules stay staggered for single-node I/O.** Barman 10:00, Velero 14:30, TTL 30d. Existing 02:00 schedules migrate at execution time after live verification.
+
+   **2026-11-24 amendment (implementation note, Decision text unchanged):** Velero moved from 11:00 to 14:30 because the single node reboots in the 11:00–12:00Z window; all 22 Failed scheduled Backups landed 1–10 min after a boot (DNS/S3 refused). This is a timing mitigation, not a change to the ownership or mover decisions. The host reboot root cause stays tracked in `odd/tasks/velero-daily-schedule-reliability.md`.
 4. **Revisit only on named triggers.** A Velero replacement lands upstream with S3-compatible CSI+FSB parity and a Flux-manageable chart; or Kopia is removed/deprecated by Velero upstream; or measured restore failures trace to the mover. Until then, alternatives stay rejected.
 
 ## Considered Options

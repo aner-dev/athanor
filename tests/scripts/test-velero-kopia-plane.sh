@@ -54,7 +54,7 @@ repo_ready=$(kubectl get backuprepositories.velero.io -A -o json | j '[.items[] 
 sched=$(kubectl get schedule.velero.io/headscale-daily-file-offsite -n velero -o json)
 sched_status=$(printf '%s' "$sched" | j '.status.phase')
 sched_cron=$(printf '%s' "$sched" | j '.spec.schedule')
-[[ "$sched_status" == "Enabled" && "$sched_cron" == "0 11 * * *" ]] && pass "daily Schedule Enabled at 11:00" || fail "Schedule status=$sched_status cron=$sched_cron"
+[[ "$sched_status" == "Enabled" && "$sched_cron" == "30 14 * * *" ]] && pass "daily Schedule Enabled at 14:30" || fail "Schedule status=$sched_status cron=$sched_cron"
 
 cnpg_total=$(kubectl get pvc -A -l cnpg.io/cluster --no-headers 2>/dev/null | wc -l | tr -d ' ')
 cnpg_excluded=$(kubectl get pvc -A -l cnpg.io/cluster,velero.io/exclude-from-backup=true --no-headers 2>/dev/null | wc -l | tr -d ' ')

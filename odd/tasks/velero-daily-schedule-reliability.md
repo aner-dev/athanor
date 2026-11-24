@@ -11,8 +11,8 @@ Lane: live (post-merge reliability defect; read-only live probes, GitOps-owned f
 
 ## Tasks
 
-- **T1 (S1-S2) Reproduce and isolate the failure window** — route: read-only live probe; status: pending; commit: pending.
-- **T2 (S1-S3) Decide and implement the fix** — route: GitOps + host-gated change; status: pending; commit: pending.
+- **T1 (S1-S2) Reproduce and isolate the failure window** — route: read-only live probe; status: done; commit: pending. 32 Backup CRs = 22 Failed / 10 Completed; every Failed is a scheduled 11:00–12:14Z run 1–10 min after a `node_boot_time_seconds` jump; 16 failures are `connect refused` to the RustFS ClusterIP and 6 are CoreDNS `connection refused`.
+- **T2 (S1-S3) Decide and implement the fix** — route: GitOps mitigation; status: done; commit: pending. Cron moved `0 11 * * *` → `30 14 * * *` in `file-daily.yaml`; harness and guide updated; ADR-082 implementation note records the exception. Host reboot root cause is a separate human-gated evidence task; do not claim it is fixed.
 - **T3 (S1-S3) Prove consecutive scheduled Backups** — route: read-only live verification; status: pending; commit: pending.
 - **T4 (S1-S3) Encode the regression in the harness if the WARN can be made deterministic** — route: inline; status: pending; commit: pending.
 

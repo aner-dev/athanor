@@ -1,0 +1,45 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: navidrome-pansofia-playlists
+data:
+  # Minimal Navidrome 0.64.2 .nsp smart playlists: the exact parse_nsp.go
+  # shape is top-level name/comment/public/all/sort with rules such as
+  # {"is": {"genre": "..."}} or {"contains": {"pansofiaperiod": "..."}}.
+  # No rules/conditions/operator nesting.
+  #
+  # CAVEAT (no live proof in this slice): these files are mounted at
+  # /music/playlists, NESTED inside the producer-owned qbittorrent-data
+  # subPath mounted at /music. Nested mounts need pre-merge k3d or post-merge
+  # live verification of visibility and reimport-on-scan; a render only
+  # proves the manifest shape.
+  baroque.nsp: |
+    {
+      "name": "Pansofia - Baroque",
+      "comment": "GENRE fallback; PansofiaPeriod stays optional",
+      "public": true,
+      "all": [
+        { "is": { "genre": "Baroque" } }
+      ],
+      "sort": "album"
+    }
+  classicism.nsp: |
+    {
+      "name": "Pansofia - Classicism",
+      "comment": "Optional custom-tag path via PansofiaPeriod",
+      "public": true,
+      "all": [
+        { "contains": { "pansofiaperiod": "Classicism" } }
+      ],
+      "sort": "album"
+    }
+  romanticism.nsp: |
+    {
+      "name": "Pansofia - Romanticism",
+      "comment": "GENRE fallback; PansofiaPeriod stays optional",
+      "public": true,
+      "all": [
+        { "is": { "genre": "Romanticism" } }
+      ],
+      "sort": "album"
+    }

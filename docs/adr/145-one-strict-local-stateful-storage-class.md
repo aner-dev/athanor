@@ -2,7 +2,7 @@
 
 ## Status
 
-Proposed
+Accepted
 
 - **Date:** 2026-11-24
 - **Deciders:** Aner
@@ -30,7 +30,7 @@ The evidence map (`odd/tasks/storage-class-convergence.md`, T1) measured:
 2. The class-name Velero skip rule is withdrawn. CNPG PVCs are excluded from Velero filesystem backups with `velero.io/exclude-from-backup: "true"` propagated through each CNPG Cluster's `inheritedMetadata.labels`. This is a real label consumed by Velero, unlike the comment-only `volumePolicies` claim.
 3. Barman remains the sole Postgres PITR plane and the "no byte backed up twice" rule of ADR-082 stays authoritative. Longhorn owns local rollback; Velero owns objects and owned file PVCs.
 4. Existing Miniflux volumes are not rewritten in place: PVC classes are immutable. Cutover requires a verified Barman backup and restore into fresh `longhorn-strict-local` volumes, consumer-path verification, then deletion of old PVC/PV objects per guide §5.8 and ADR-098. Until a Miniflux backup payload and restore proof exist, the live migration is blocked; manifest convergence and this decision land first.
-5. ADR-023 remains load-bearing history and is not edited. ADR-104 is superseded by this record; the INDEX chain is `023 → 104 → 143`.
+5. ADR-023 remains load-bearing history and is not edited. ADR-104 is superseded by this record; the INDEX chain is `023 → 104 → 145`.
 
 ## Consequences
 

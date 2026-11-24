@@ -16,6 +16,40 @@ ok()  { PASS=$((PASS + 1)); printf 'ok: %s\n' "$1"; }
 bad() { FAIL=$((FAIL + 1)); printf 'FAIL: %s\n' "$1" >&2; }
 die() { printf 'ERROR: %s\n' "$*" >&2; exit 2; }
 
+has_all() {
+  local file=$1 token
+  shift
+  for token in "$@"; do
+    rg -q -F -- "$token" "$file" || return 1
+  done
+}
+
+css_hex() {
+  rg -m1 -o -- "--sky-$1: #[0-9a-fA-F]{6}" "$CSS_FILE" | awk '{print $2}'
+}
+
+contrast_ratio() {
+  awk -v fg="$1" -v bg="$2" '
+    function byte(hex, at, hi, lo) {
+      hi = index("0123456789abcdef", substr(tolower(hex), at, 1)) - 1
+      lo = index("0123456789abcdef", substr(tolower(hex), at + 1, 1)) - 1
+      return (hi * 16 + lo) / 255
+    }
+    function lum(hex,   r, g, b) {
+      r = byte(hex, 2); g = byte(hex, 4); b = byte(hex, 6)
+      r = r <= 0.03928 ? r / 12.92 : ((r + 0.055) / 1.055) ^ 2.4
+      g = g <= 0.03928 ? g / 12.92 : ((g + 0.055) / 1.055) ^ 2.4
+      b = b <= 0.03928 ? b / 12.92 : ((b + 0.055) / 1.055) ^ 2.4
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b
+    }
+    BEGIN {
+      if (fg !~ /^#[0-9a-fA-F]{6}$/ || bg !~ /^#[0-9a-fA-F]{6}$/) exit 1
+      a = lum(fg); b = lum(bg)
+      ratio = a > b ? (a + 0.05) / (b + 0.05) : (b + 0.05) / (a + 0.05)
+      printf "%.2f\n", ratio
+    }'
+}
+
 for tool in yq jq sha256sum; do
   command -v "$tool" >/dev/null 2>&1 || die "$tool is required"
 done
@@ -225,6 +259,57 @@ ARGS=(--check)
 run
 if ((RC != 0)) && [[ $OUT == *'stylesheet asset not found'* ]]; then ok 'missing stylesheet asset rejected'; else bad "asset guard: rc=$RC out=$OUT"; fi
 cp "$REGISTRY.bak" "$REGISTRY"
+
+# --- visual language contract ----------------------------------------------
+if has_all "$CSS_FILE" \
+  '--sky-cat-security:' '--sky-cat-politics:' '--sky-cat-macro:' \
+  '--sky-cat-tech:' '--sky-cat-anime:' \
+  '[data-sky-category="security"]' '[data-sky-category="politics"]' \
+  '[data-sky-category="macro"]' '[data-sky-category="tech"]' \
+  '[data-sky-category="anime"]' \
+  '.tok-field' 'pre > code' 'prefers-reduced-motion'; then
+  ok 'CSS declares five category colors, selectors, field tokens and reduced motion'
+else
+  bad 'CSS visual language contract missing'
+fi
+
+if has_all "$JS_FILE" \
+  anime politics macro security tech \
+  '🌸' '🏛' '📈' '🛡' '💻' \
+  'createElement' 'textContent' 'aria-hidden' 'minifluxSky' 'tok-field'; then
+  ok 'JS maps five category emojis with DOM-safe text nodes and field tokens'
+else
+  bad 'JS category/emoji/field contract missing'
+fi
+
+if rg -q -i -e 'https?://' -e '@import' -e 'innerHTML' -e 'eval\(' \
+  -e 'fetch\(' -e 'XMLHttpRequest' "$CSS_FILE" "$JS_FILE"; then
+  bad 'visual assets contain external requests or unsafe DOM/eval calls'
+else
+  ok 'visual assets have no external requests, innerHTML or eval'
+fi
+
+contrast_fail=0
+for fg in cat-security cat-politics cat-macro cat-tech cat-anime; do
+  for bg in surface surface-2; do
+    ratio=$(contrast_ratio "$(css_hex "$fg")" "$(css_hex "$bg")" || true)
+    if [[ -z $ratio ]] || ! awk -v r="$ratio" 'BEGIN { exit !(r >= 4.5) }'; then
+      contrast_fail=1
+    fi
+  done
+done
+if ((contrast_fail == 0)); then
+  ok 'all five category colors reach 4.5:1 on both reader surfaces'
+else
+  bad 'category color contrast below 4.5:1 or color missing'
+fi
+
+asset_bytes=$(( $(wc -c <"$CSS_FILE") + $(wc -c <"$JS_FILE") ))
+if ((asset_bytes <= 10000)); then
+  ok "visual assets stay under 10 KB ($asset_bytes bytes)"
+else
+  bad "visual assets exceed 10 KB ($asset_bytes bytes)"
+fi
 
 printf 'RESULT: %s passed, %s failed\n' "$PASS" "$FAIL"
 if ((FAIL > 0)); then exit 1; fi

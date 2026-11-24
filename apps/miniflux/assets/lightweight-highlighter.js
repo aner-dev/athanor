@@ -1,9 +1,17 @@
-/* Minimal Miniflux code highlighter: DOM-safe, inline, no external assets. */
+/* Miniflux client-side visual language: DOM-only, inline, no external assets.
+   Category names in the registry/API are never rewritten; only DOM labels change. */
 (function () {
   'use strict';
 
   var MAX_CHARS = 120000;
-  var re = /(\/\/[^\n]*|#[^\n]*|\/\*[\s\S]*?\*\/)|(`(?:\\.|[^`\\])*`|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')|\b(0x[\da-fA-F]+|\d+(?:\.\d+)?)\b|\b(const|let|var|function|return|if|else|for|while|class|import|from|export|def|lambda|try|except|finally|with|as|in|is|not|and|or|true|false|null|none|True|False|None|sudo|apt|dnf|pacman|kubectl|docker|podman|systemctl|curl|echo|cd|ls|git|flux|miniflux)\b|\b([A-Za-z_$][\w$]*)(?=\s*\()/g;
+  var re = /(\/\/[^\n]*|#[^\n]*|\/\*[\s\S]*?\*\/)|(`(?:\\.|[^`\\])*`|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')|\b(0x[\da-fA-F]+|\d+(?:\.\d+)?)\b|\b(const|let|var|function|return|if|else|for|while|class|import|from|export|def|lambda|try|except|finally|with|as|in|is|not|and|or|true|false|null|none|True|False|None|sudo|apt|dnf|pacman|kubectl|docker|podman|systemctl|curl|echo|cd|ls|git|flux|miniflux)\b|\b([A-Za-z_$][\w$]*)(?=\s*\()|(^[ \t]*[A-Za-z_][\w.-]*)(?=[ \t]*[:=](?![=/]))/gm;
+  var CATEGORIES = [
+    { key: 'anime', pattern: /anime|manga/i, emoji: '🌸' },
+    { key: 'politics', pattern: /politic|diplomac/i, emoji: '🏛' },
+    { key: 'macro', pattern: /macro|central banks?|econom|markets?|financial/i, emoji: '📈' },
+    { key: 'security', pattern: /securit|advis|vulnerab|\bcve\b/i, emoji: '🛡' },
+    { key: 'tech', pattern: /tech|\bai\b|cyber/i, emoji: '💻' }
+  ];
 
   function className(match) {
     if (match[1]) return 'tok-comment';
@@ -11,6 +19,7 @@
     if (match[3]) return 'tok-number';
     if (match[4]) return 'tok-keyword';
     if (match[5]) return 'tok-function';
+    if (match[6]) return 'tok-field';
     return '';
   }
 
@@ -42,6 +51,29 @@
     node.dataset.minifluxSkyHighlighted = '1';
   }
 
+  function decorate(category) {
+    if (!category || category.dataset.minifluxSkyDecorated === '1') return;
+    var label = (category.textContent || '').trim();
+    if (label.length === 0) return;
+
+    var found = null;
+    for (var i = 0; i < CATEGORIES.length; i += 1) {
+      if (CATEGORIES[i].pattern.test(label)) {
+        found = CATEGORIES[i];
+        break;
+      }
+    }
+    category.dataset.minifluxSkyDecorated = '1';
+    if (!found) return;
+
+    category.dataset.skyCategory = found.key;
+    var badge = document.createElement('span');
+    badge.className = 'sky-category-emoji';
+    badge.setAttribute('aria-hidden', 'true');
+    badge.textContent = found.emoji + ' ';
+    category.insertBefore(badge, category.firstChild);
+  }
+
   function run() {
     var seen = [];
     var pres = document.querySelectorAll('.entry-content pre, pre');
@@ -52,11 +84,33 @@
         highlight(target);
       }
     }
+    var categories = document.querySelectorAll('.category');
+    for (var j = 0; j < categories.length; j += 1) {
+      decorate(categories[j]);
+    }
+  }
+
+  function watch() {
+    if (typeof MutationObserver !== 'function' || !document.body) return;
+    var queued = false;
+    new MutationObserver(function (records) {
+      for (var i = 0; i < records.length; i += 1) {
+        if (records[i].addedNodes.length === 0) continue;
+        if (queued) return;
+        queued = true;
+        setTimeout(function () {
+          queued = false;
+          run();
+        }, 0);
+        return;
+      }
+    }).observe(document.body, { childList: true, subtree: true });
   }
 
   if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', run);
+    document.addEventListener('DOMContentLoaded', function () { run(); watch(); });
   } else {
     run();
+    watch();
   }
 }());

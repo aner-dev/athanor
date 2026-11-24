@@ -78,7 +78,7 @@ No extra Miniflux or Authelia users and no extra Miniflux instances serve readin
 domains. Reopen ADR-141 for multiple humans, per-domain retention/auth, or
 upstream host-bound profiles.
 
-Manga sources mix official publisher/news feeds (Hakusensha, Crunchyroll News)
+Manga sources mix official publisher feeds (Hakusensha, Crunchyroll News)
 with explicitly labelled community feeds (MangaUpdates, marked
 `source_class: commentary`). Dark Horse XML parses directly but Miniflux's gost
 fetcher receives 503, so it is a research gap, not an active feed. Other

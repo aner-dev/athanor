@@ -92,7 +92,9 @@ registry path. Fixture tests are in
 `tests/scripts/test-miniflux-user-settings.sh` (no live API calls).
 
 For the current source/identity baseline and the ordered list of remaining RSS
-setup gaps, see `docs/guides/miniflux-rss-setup.md`.
+setup gaps, see `docs/guides/miniflux-rss-setup.md`. For the re-check of server
+alternatives, mobile clients and Headscale access, see
+`docs/research/rss-alternatives.md`.
 
 ADR-141 makes domain profiles category navigation, not identity switching:
 the default unread view is politics/macro, and `anime_manga` is

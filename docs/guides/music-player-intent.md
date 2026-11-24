@@ -74,8 +74,8 @@ recommend it"*. Both halves need correction, with primary-source evidence:
 
 Decision unchanged: **subtracks stays primary**, with no cross-device resume
 promise. The ban in `odd/tasks/navidrome.md` is stale and must not be repeated.
-Desktop verdict lives in `apps/media/navidrome/base/README.md`: Supersonic
-primary, Psysonic runner-up, Web UI for admin only.
+Desktop verdict lives in `apps/media/navidrome/base/README.md`: Feishin primary
+for visual adaptability, Supersonic fallback, Web UI for admin only.
 
 ## Symfonium: rejected on intent, not on price
 

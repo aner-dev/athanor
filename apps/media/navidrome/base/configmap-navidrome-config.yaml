@@ -1,0 +1,22 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: navidrome-config
+data:
+  navidrome.toml: |
+    # Navidrome 0.64.2 configuration, GitOps SSOT. Mounted read-only at
+    # /etc/navidrome/navidrome.toml via ND_CONFIGFILE in helm-release.yaml.
+    # /data/navidrome.toml is legacy operator-managed data and is no longer
+    # read; editing it has no effect.
+
+    # Smart playlists live under <MusicFolder>/playlists by default. The
+    # Pansofia .nsp files are mounted separately at /music/playlists.
+    PlaylistsPath = "playlists"
+
+    # Official v0.64.2 custom-tag shape: [Tags.<Name>] with Aliases/MaxLength/
+    # Split. STANDARD GENRE is deliberately untouched — periods stay in GENRE
+    # and PansofiaPeriod is an OPTIONAL second axis (S4), never a gate.
+    [Tags.PansofiaPeriod]
+    Aliases = ["PansofiaPeriod"]
+    MaxLength = 64
+    Split = ["; "]

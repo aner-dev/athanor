@@ -1,8 +1,11 @@
 # Supersonic desktop — config as code
 
 Navidrome is the **server** (Subsonic-compatible music API). Supersonic and
-Feishin are separate desktop **clients**; this guide is for Supersonic only.
-Point Supersonic at Navidrome, never at the Feishin web UI.
+Feishin are separate desktop **clients**: [Feishin](feishin-desktop-config.md)
+is the primary desktop surface for visual adaptability, while Supersonic is
+the fallback for transport-only use. This guide is for the fallback only.
+Point Supersonic at Navidrome, never at the Feishin web UI. Appearance is an
+optional observation, not an acceptance criterion.
 
 ## Desktop prerequisites
 
@@ -56,6 +59,9 @@ at exit, so only the keyring is durable.
 - Launch Supersonic: no login dialog appears.
 - The server list shows the configured nickname (default `Navidrome`) pointing
   at `https://navidrome.athanor.local`, with the library available.
+- No credential is committed: the password remains in the OS keyring, never in
+  `config.toml`, a template, a shell command or a transcript. This boundary is
+  unchanged by Feishin being the primary client.
 
 | Symptom | Likely cause | Fix |
 | --- | --- | --- |

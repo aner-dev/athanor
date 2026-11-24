@@ -39,6 +39,7 @@ Day-to-day runbooks and references:
 - [X402 payment workflow](x402-payment-workflow.md) (receiver vs signer vs payer, testnet caps, Rabby Mobile handoff and OWS API boundaries)
 - [Gateway backends hierarchy](gateway-backends-hierarchy.md) (every hostname → gateway → service:port, and why the layers are shaped that way)
 - [Tailscale usage](tailscale-usage.md) (human guide: enroll Linux/Android, exit node, subnet routes, troubleshooting)
+- [Post-Headscale VPN setup](post-headscale-vpn-setup.md) (composition contract for mobile access: control plane, enrollment, DNS, subnet route/TLS, app OIDC/BASE_URL)
 - [RSS vocabulary](rss-vocabulary.md) (RSS/Atom/OPML terms, feed discovery, YouTube caveat, config-as-code boundary; curated long-form note lives in the operator PKM)
 - [RSS security host inventory](rss-security-host-inventory.md) (Arch/Artix/pacman inventory contract for advisory matching; read-only host commands and human-gated remediation)
 - [Miniflux RSS setup](miniflux-rss-setup.md) (current identity/source baseline, political domain approach, open gaps and the next source-coverage slice)

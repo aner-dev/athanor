@@ -18,8 +18,7 @@ T5 [ ] S1-S3 — CI, fresh review, merge, post-merge proof and lane cleanup; rou
 
 ## Log
 
-L1 (user, verbatim): "ok, sigamos con miniflux. 
-Settings Options en su UI Así que pone Dark Mode como default Y ejecutar un config As Code O D Workflow ya que acordate que todo tiene que ser Config as Code and or through API Codes También veo todo vacío MiniFlocks Así que ¿Cómo podemos empezar a llenarlo? Es decir, que falta para ya tener mi RSS setup óptimo y completo Recordás el approach político que te mencioné y demás sources?"
+L1 (user, verbatim): "ok, sigamos con miniflux. Settings Options en su UI Así que pone Dark Mode como default Y ejecutar un config As Code O D Workflow ya que acordate que todo tiene que ser Config as Code and or through API Codes También veo todo vacío MiniFlocks Así que ¿Cómo podemos empezar a llenarlo? Es decir, que falta para ya tener mi RSS setup óptimo y completo Recordás el approach político que te mencioné y demás sources?"
 
 L2 (decision): operator selected `authelia canónico`; `admin` remains break-glass only. No UI-as-SSOT, no new instance, no new user, no new ntfy topic, no secret value in output. Dark Mode is a per-user Miniflux setting (`PUT /v1/users/{userID}`, field `theme`), so it must be reconciled by API and declared in versioned config.
 
@@ -36,3 +35,5 @@ L7 (T3 evidence, live): user-settings pre-check showed admin id=1 `light_serif` 
 L8 (T4 documentation): added `docs/guides/miniflux-rss-setup.md` with the identity/source baseline, the political domain-profile approach, the seven ordered gaps and the next source-coverage slice. Guide index and Miniflux workload README link to it. No new source URL was invented and no destructive identity consolidation was authorized.
 
 L9 (pre-PR gates): branch was private (no upstream configured), so the advanced `forgejo/main` was integrated with a signed merge commit `aef78d95e` instead of a rewrite. `check-base-integrity.sh --base forgejo/main --all` PASS with ancestry and tree-drift green. Local suites: user settings 12/12, feed reconcile 34/34, domain profiles 24/24, manga sources 9/9; yq, shellcheck and diff check PASS. Merge commit signature verified `G`.
+
+L10 (fresh review correction): fresh-session-equivalent diff review found one trailing-whitespace defect in this tracker's verbatim L1; it was collapsed to a single line before merge. All four hermetic suites and shellcheck were re-run green after the correction. CI is re-evaluating the final head.

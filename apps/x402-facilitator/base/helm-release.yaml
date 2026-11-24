@@ -27,8 +27,9 @@ spec:
         containers:
           main:
             image:
-              repository: forgejo.athanor.local:9443/athanor/x402-facilitator
-              tag: sha256-dbf4efdbdd72cf23233e33468a706c01d57d647d085d0884b6d23f06605253fd
+              repository: registry.athanor.local/athanor/x402-facilitator
+              tag: glibc-bookworm-6cdf127282f5
+              digest: sha256:0f37fe3839b67338fd4487054a25a00031acc7b456f862dc1b1907e9d4600ce2
 
             env:
               - name: FACILITATOR_CONFIG_PATH

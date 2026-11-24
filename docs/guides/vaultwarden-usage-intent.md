@@ -46,6 +46,14 @@ of a credential. **No bulk import or cutover**; machine material stays in OpenBa
 [client decision guide](vaultwarden-client-decision-guide.md) and
 [human guide](vaultwarden-human-guide.md).
 
+## Deferred work: mobile
+
+The phone is a real second-device trigger, but mobile integration is explicitly
+deferred to a **post-headscale-fix setup operation**: the phone node must be
+`Connected` with the LAN route accepted and a phone-trusted TLS origin must be
+decided before any mobile verdict changes. Until then, do not count mobile sync
+as a realized benefit. See the [mobile integration guide](vaultwarden-mobile-integration.md).
+
 ## Evidence (links, not copies)
 
 - [Functionality audit](../audits/VAULTWARDEN_FUNCTIONALITY_AUDIT_2026-11-21.md) — capabilities,

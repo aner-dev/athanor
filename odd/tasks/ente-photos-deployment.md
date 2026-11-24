@@ -27,13 +27,51 @@ Acceptance: onboarding follows `docs/guides/ente-multi-user-setup.md` — one se
 
 | ID | S# | Route | Status | Evidence |
 | --- | --- | --- | --- | --- |
-| T1 | S1 | `deployment-intent` + `workload-decision-review` (read-only) | pending | WHAT verdict only: data class, exposure (Tailnet-only), chart vehicle, storage classes, secret shape; no manifests authored |
+| T1 | S1 | `deployment-intent` + `workload-decision-review` (read-only) | done | T1 verdict recorded below; live rows PROVISIONAL; open questions listed |
 | T2 | S2/S3 | `helmrelease-baseline` / `app-template-workload` + `design-cilium-policy` in a feature worktree off `forgejo/main` | pending | Namespace + envelope; community Ente chart if vendored, else bjw-s `app-template`; `base/` vs `production/` overlays; labels only via Kustomization (ADR-045); CNP through Gates A/B/C; no public route |
 | T3 | S3 | `storage` + `external-secrets-contract` / ESO-OpenBao + RustFS ADR-052 | pending | CNPG `Cluster` one instance + WAL volume, Barman 30d → `s3://athanor-backups/ente/` only; ESO refs only; RustFS `athanor-vault` S3 endpoint ready for Android clients; namespace + pod S3 labels (ADR-052) |
 | T4 | S4 | rollout: HelmRelease values + `museum.yaml` config + `design-cilium-policy` | pending | HelmRelease/values applied; `museum.yaml` db/S3/apps config; endpoint reachable from phone before sign-in; CORS `AllowedOrigins` / `Content-MD5` aligned; Tailnet-only exposure |
 | T5 | S5 | family onboarding: admin config + CLI quotas + per-person KeePass ceremony | pending | One account per person, compartment-unique credentials, own recovery key per person, `internal.admins`, CLI quotas, registration disabled after onboarding; no values in git |
 | T6 | S3/S4 | verification: L1–L4 local checks + restore drill + client proof in workload plan | pending | `validate-kustomize` / `validate-kubeconform` / secrets-contract gates green; documented DB PITR + object-generation alignment drill; Android upload/recovery proof; workload-specific testing plan per `docs/guides/testing-and-validation.md` |
 | T7 | S1 | ADR-087 base-integrity gate (pre-push, parent-owned) | pending | `scripts/check-base-integrity.sh --base forgejo/main --all` green before any push; no push/PR in this phase; signed commits only when commits are authorized |
+
+**T1 verdict (read-only, repo evidence)**
+
+| Decision | Verdict | Evidence (file:line or live) | Owner skill | Provenance |
+| --- | --- | --- | --- | --- |
+| Data class | Android-only personal photos/videos; encrypted blobs are canonical data, never Arr-style media. No Deployment Intent block → full evidence chain. | `odd/tasks/ente-photos-deployment.md:1,14`; ADR-047:16; `docs/conventions/deployment-intent.md:1-6` | `workload-decision-review` | repo file |
+| Exposure | Tailnet-only private class; no public HTTPRoute, no `*.athanor.fyi`, no external-gateway parentRef. PROVISIONAL for live route absence — no cluster access. | `docs/conventions/website-exposure.md:17,25`; `odd/tasks/ente-photos-deployment.md:1,5` | `internal-app-exposure` + `design-cilium-policy` | repo file; live unverified |
+| Chart vehicle | PROVISIONAL — native Ente chart existence and pin unconfirmed; `helm show values` at pin not run here. Rule: vendor chart wins, else bjw-s app-template; raw only CronJob/static class. | `docs/conventions/chart-vehicle.md:3,7-9,21` (ADR-113) | `helmrelease-baseline` + `app-template-workload` | repo file; registry lookup unavailable |
+| Storage class + backup | CNPG `storage`/`walStorage` on `longhorn-postgres` (SSOT — do NOT copy Forgejo's live `longhorn-strict-local` drift); Barman ONLY → `s3://athanor-backups/ente/` (30d); blobs → `athanor-vault`, never `athanor-media`. PROVISIONAL for live PVC/backup-engine state — no cluster access. | ADR-047:15-17, ADR-052:29-30; `.agents/skills/storage/SKILL.md:44,63-66`; `docs/guides/ente-backup-strategy.md:41-47`; `docs/guides/storage-management.md:107-110,146`; `.agents/skills/workload-decision-review/SKILL.md:96-110` | `storage` | repo file; live unverified |
+| Secret shape | ESO/OpenBao refs only; shape declared in `contracts/contract.yaml` before projection, no SOPS under `apps/`. ADR-052 two-layer S3 labels via Kustomization as label SSOT. Payload paths/keys stay human-owned. | `docs/conventions/external-secrets-contract.md:20,27-29`; `docs/adr/032-flux-sops-secret-management-and-decryption-strategy.md:1,13`; ADR-045:29-31; `odd/tasks/ente-photos-deployment.md:17` | `bao-operator` + `external-secrets-contract` | repo file |
+| CNP lane | PROVISIONAL — peer list and live/cached CCNP census unavailable (no cluster access). Rule: namespace-prefixed selectors, short exact/long category lanes (ADR-061), no per-workload DNS block, pod-level `athanor.io/scrape-target`, CNP authored outside values. | ADR-061:21-22,34; `.agents/skills/namespace-contract/SKILL.md:28-35,44`; `.agents/skills/workload-decision-review/SKILL.md:52-57,76-80` | `namespace-contract` + `design-cilium-policy` | repo file; live/cached unavailable |
+| S3 endpoint | PROVISIONAL / UNDECIDED — ADR-073 Decision-3 requires a live read; no cluster access. No value chosen here. | `docs/conventions/path-registry.md:13` | `storage` + `design-cilium-policy` | repo file; blocked on live read |
+| Priority class | Stateful DB pods `app-stateful`; stateless Museum pods `app-ephemeral`; never `infra-*` for apps. | `infrastructure/crds/system/priority-classes.yaml:31,40`; `.agents/skills/workload-decision-review/SKILL.md:86` | `helmrelease-baseline` | repo file |
+| Observability | PROVISIONAL — `/metrics` probe and mandatory live proof (target UP + zero Hubble drops) unavailable (no cluster access). Shape: `VMServiceScrape` + pod scrape label if endpoint exists, else record absence; stdout logs only; traces opt-in; dashboard or recorded reason. | `.agents/skills/workload-decision-review/SKILL.md:78-80,112-129,160-169`; `.agents/skills/namespace-contract/SKILL.md:46` | `docs/conventions/vm-crd-standard.md` (T4) + `design-cilium-policy` | repo file; live unverified |
+
+**Open questions for the human**
+
+- [ ] Paste the Deployment Intent block: stateless / data-source / canonical / chart / exposure / core intent.
+- [ ] Does a native Ente chart exist, and at which pin? Verify with `helm show values` at that pin.
+- [ ] Final app endpoint hostname and MagicDNS name (no public route).
+- [ ] Museum build: is `Content-MD5` required in CORS `AllowedOrigins`, and what are the exact `apps.*` keys?
+- [ ] `db.sslmode` decision.
+- [ ] Registration policy and admin identities — no values in chat or git.
+- [ ] Per-person quota sizes (≤5 accounts assumption).
+- [ ] Data sizing and growth headroom.
+- [ ] S3 endpoint: UNDECIDED pending a live read; no value invented here.
+- [ ] Restore-drill owner/date plus the Android upload/recovery proof.
+- [ ] Live cluster/cached state, target UP and Hubble drops: all unverified here.
+
+**Read before T2**
+
+- [ ] `docs/conventions/chart-vehicle.md` + `.agents/skills/helmrelease-baseline/SKILL.md` + `.agents/skills/app-template-workload/SKILL.md`
+- [ ] `.agents/skills/design-cilium-policy/SKILL.md` (ADR-081 Gates A/B/C)
+- [ ] `.agents/skills/storage/SKILL.md` + `.agents/skills/storage/assets/cnpg-backup-stanza.yaml`
+- [ ] `docs/conventions/external-secrets-contract.md` (ADR-088) + ESO/OpenBao skill
+- [ ] `docs/conventions/website-exposure.md` + `.agents/skills/internal-app-exposure/SKILL.md`
+- [ ] `docs/conventions/path-registry.md` (S3 endpoint still blocked on live read)
+- [ ] `docs/conventions/kustomize-overlays.md` (ADR-045 label SSOT)
 
 ## Log
 
@@ -46,3 +84,5 @@ Acceptance: onboarding follows `docs/guides/ente-multi-user-setup.md` — one se
 **L4** — this task created only `odd/tasks/ente-photos-deployment.md`: no commit, push, manifest, secret or worktree. Verification: non-empty-file check → exit 0; structural/invariant scan → all section anchors, S1/T1, `forgejo/main`, `athanor-vault` and `athanor-backups/ente` present; case-insensitive Apple-platform scan → one match, the verbatim user quote in S2 only, with no client recommendation or artifact. No deterministic code tests apply to this planning document.
 
 **L5** — lane opened 2026-11-24: `wt switch --create feat/ente-photos-deployment --base forgejo/main` (base `02637694d65e10c45081ee193d6e57388026655f`); header updated with `Status: Active`, `Lane: none`, mirror topic. The principal checkout was not used for implementation.
+
+**L6** — T1 read-only verdict recorded in `## Tasks`: repo evidence confirmed for data class, Tailnet-only exposure, storage class + backup, secret shape, priority class, and the chart/CNP/observability rules. PROVISIONAL rows: exposure (live route absence), chart vehicle (native chart/pin unverified), storage class + backup (live PVC/engine state), CNP lane (peer list and live/cached CCNP census), S3 endpoint (UNDECIDED pending live read), observability (`/metrics` probe, target UP and zero Hubble drops unproven). No cluster access, no manifest/HelmRelease/CNP/Kustomization file, no secret value and no skill-defined default was authored or chosen; only the feature doc changed.

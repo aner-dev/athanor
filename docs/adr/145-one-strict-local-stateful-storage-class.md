@@ -45,3 +45,7 @@ The evidence map (`odd/tasks/storage-class-convergence.md`, T1) measured:
 - Miniflux must receive a human-approved backup payload and one restore drill before its live PVCs can move; until then the repo declares `strict-local` while the live PVCs still say `longhorn-postgres`, a documented transient drift.
 - Deleting the StorageClass object before that cutover would leave future PVCs Pending; deletion order is part of the execution gate, not an afterthought.
 - Research and task documents that used the class name as a plan assumption need factual updates; their historical logs stay untouched.
+
+### Post-implementation note (2026-11-24)
+
+The Context above records the pre-cutover state and is preserved per ADR-053 §3. It was subsequently resolved: a bucket-scoped Barman payload was approved, `miniflux-barman-proof` completed, a scratch restore matched the source row counts, and the canonical Miniflux PVCs were recreated on `longhorn-strict-local` before the old ones were deleted. The app is 1/1 Running; new WALs use `s3://athanor-backups/miniflux/converged/`. The `flux-system` root Kustomization stays suspended until this decision reaches `forgejo/main`.

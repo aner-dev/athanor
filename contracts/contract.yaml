@@ -568,7 +568,7 @@ spec:
           rotationClass: external
           rotationOwner: rustfs
       consumers:
-        - apps/miniflux/base/storage/database-postgres.yaml
+        - apps/miniflux/base/storage/cluster-postgresql.yaml
       notes: "Barman PITR baseline required before the ADR-145 live PVC cutover"
 
     # --- navidrome -------------------------------------------------------

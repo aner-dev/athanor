@@ -290,13 +290,14 @@ withdrawn; no new CNPG volume is provisioned on the deleted class.
 Distinctions live in PVC names, namespaces and backup ownership, not in
 duplicated class parameters.
 
-**Only remaining live drift:** Miniflux's 5Gi data + 3Gi WAL PVCs are still
-physically bound to the deleted class until a backup/restore cutover exists.
-PVC `storageClassName` is immutable — there is no in-place class change.
-Miniflux has no Barman stanza, backup payload or `ScheduledBackup` yet, so
-the cutover is blocked: do not claim a live migration or that those PVCs
-already changed. Deleting the live StorageClass object before the cutover
-would leave future PVCs Pending (ADR-145).
+**Cutover completed (2026-11-24):** Miniflux's 5Gi data + 3Gi WAL PVCs were
+recreated on `longhorn-strict-local` after a verified Barman restore; the old
+`longhorn-postgres` PVCs were deleted only after that proof. PVC
+`storageClassName` is immutable — there is no in-place class change. New WALs
+archive under `s3://athanor-backups/miniflux/converged/` while the recovery
+source remains the original `Backup` object. Deleting a StorageClass object
+before its consumers are reprovisioned would still leave future PVCs Pending
+(ADR-145).
 
 Cutover path, once a verified Barman backup exists:
 

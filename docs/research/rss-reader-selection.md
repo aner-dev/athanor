@@ -257,10 +257,11 @@ Estados: `DEPLOYED` (manifest y, cuando se indica, prueba), `PARKED`, `DANGLING`
 **Corrección 2026-11-24 (ADR-145):** este párrafo registra el estado de
 2026-11-21, no el binding actual. El manifiesto converge `miniflux-db` a
 `longhorn-strict-local` con `velero.io/exclude-from-backup: "true"`
-(commit `c2e0c65d`); las PVCs live siguen físicamente en `longhorn-postgres`
-hasta un cutover backup/restore verificado, que hoy no existe.
+(commit `c2e0c65d`). Actualización 2026-11-24: el cutover ya se ejecutó con
+backup Barman verificado y restore idéntico (44/3607/2); las PVCs canónicas
+están en `longhorn-strict-local`. Ver `odd/tasks/storage-class-convergence.md`.
 
-**No reclamo:** anonimato Tor (no hay pin de imagen ni prueba de fuga), digest de Miniflux (Docker Hub 401 / GHCR 404), Barman/S3 (sin payload `k8s/miniflux` en `contracts/contract.yaml`), OIDC nativo de la app (la protección es ext-authz en el borde), ni validez live de `/metrics` y SSRF con `HTTP_PROXY`.
+**No reclamo:** anonimato Tor (no hay pin de imagen ni prueba de fuga), digest de Miniflux (Docker Hub 401 / GHCR 404), OIDC nativo de la app (la protección es ext-authz en el borde), ni validez live de `/metrics` y SSRF con `HTTP_PROXY`. Barman/S3 sí tiene payload `k8s/miniflux` y backup con restore probado; ver el tracker de convergencia.
 
 **Gates locales observados:** kustomize 2/2, kubeconform 16/16, values-subset 30/0, namespace y label-taxonomy PASS, scrape-labels PASS después de registrar el binding chart-owned como UNKNOWN con expiry 2027-03-31, diff check limpio. `mise run testing:contract` dio **INCOMPLETE** (P1/P2 PASS, P3-P7 SKIP sin cluster), nunca PASS.
 

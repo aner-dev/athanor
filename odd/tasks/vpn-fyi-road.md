@@ -144,3 +144,15 @@ phone/laptop enrolls (headscale-setup T3).
   TIL: docs/til/2026-11-24-tailscale-mobile-enroll-discriminators.md.
   Remaining user taps: "Use Tailscale subnets" toggle + exit node selection
   in the Android app (Compose switches did not respond to adb input tap).
+- L10 (2026-11-24): FULL TAILNET FEATURES VERIFIED from phone (node 6).
+  Subnet routes: phone reached 192.168.100.242:4000 = 200 (LAN services via
+  tunnel). DERP: 29 public regions in netmap. Exit node: host node 4 had
+  ExitNodeOption=False / Serving empty because `tailscale set` was never run
+  with --advertise-exit-node; fixed by human via
+  `doas tailscale set --advertise-exit-node --advertise-routes=192.168.100.0/24`.
+  Then node 4 Serving(Primary)=0.0.0.0/0, ::/0, 192.168.100.0/24; app showed
+  athanor-node-01 in the EXIT NODE selector after a map refresh; final proof:
+  phone public IP = host public IP = 45.239.62.196. Phone UI: Connected on
+  vpn.athanor.fyi, ControlURL http://192.168.100.244, all peers visible,
+  EXIT NODE athanor-node-01, Allow LAN access ON. Road/off-LAN still requires
+  VPS L4 (CF Tunnel strips TS2021 Upgrade — L9); LAN coverage is 100%.

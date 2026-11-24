@@ -1,0 +1,38 @@
+# Feature: Navidrome surface config — períodos SSOT y cliente desktop
+
+Status: Active. Date: 2026-11-24. Scope: servidor Navidrome, ExternalSecret/contract, Feishin/Supersonic config-as-code y docs de cliente. La secuencia PKM/code vive en `~/pkm/odd/tasks/music-surface-phasing`.
+Delivery: `ask-on-risk` para cambios de config; sin secretos en Git; sin deploy live sin worktree y gates.
+
+## Specs
+
+S1. "2. T36: tags/períodos + .nsp en Navidrome como SSOT."
+
+S2. "3. T37: config-as-code de Feishin brown-coffee y fallback Supersonic.                                          ▎"
+
+S3. "5. T39: un scrobble real → output listening → tema visible → entrada de diario."
+
+S4. "quise decir 'gruvbox material brown coffe theme' como una idea del approach del team nada más así que volvamos a todo lo de phasing nadie de lo mide más tenemos que empezar el odd de phasing deployment e incluso alguno otro en paralelo?"
+
+Regla derivada de S4: el tema gruvbox material brown coffee es idea de approach, no acceptance criterion. T39 se ejecuta con período y movimiento visibles; el aspecto visual queda como observación opcional.
+
+## Tasks
+
+- [ ] T1 [S1] Declarar `GENRE`/períodos y `PansofiaPeriod` opcional en `navidrome.toml`; verificar que Navidrome indexa custom tags y que `.nsp` smart playlists se reimportan en scan; route `worktree`; commit pendiente.
+- [ ] T2 [S2] Generar config-as-code de Feishin (tema file-backed, servidor Navidrome, filtros/covers) y mantener Supersonic como fallback sin secretos en template; route `worktree`; commit pendiente.
+- [ ] T3 [S2] Corregir docs stale de cliente: `apps/media/navidrome/base/README.md`, `docs/guides/supersonic-desktop-config.md`, `docs/guides/music-player-intent.md`, `odd/tasks/navidrome.md:53`; route `worktree`; commit pendiente.
+- [ ] T4 [S3] Verificación por efecto con un track tagueado: scrobble real, `works`/`movements`, período visible en cliente y fallback Supersonic funcional; route `worktree + live verify`; commit pendiente.
+
+## Log
+
+L1 (pedido original, verbatim): "me equivoqué ese contexto era para otra sesión así que olvídate de eso y volvamos al anterior request de los dos ovd que se dio del phishing a primario
+ 1. T35: sync del design system y definir si Group Box Material Brown Coffee es starter nuevo.                  ▎
+ 2. T36: tags/períodos + .nsp en Navidrome como SSOT.
+ 3. T37: config-as-code de Feishin brown-coffee y fallback Supersonic.                                          ▎
+ 4. T38: Adapter A leyendo scrobbles + período Pansofia.                                                        ▎ ▾ AGENTS                             1 done
+ 5. T39: un scrobble real → output listening → tema visible → entrada de diario.
+
+quise decir 'gruvbox material brown coffe theme' como una idea del approach del team nada más así que volvamos a todo lo de phasing nadie de lo mide más tenemos que empezar el odd de phasing deployment e incluso alguno otro en paralelo?"
+
+L2 (2026-11-24, evidencia de cliente): Feishin declara soporte para Navidrome, Jellyfin y OpenSubsonic; temas desktop JSON + CSS file-backed; editor de smart playlists de Navidrome confirmado; server setup sigue siendo UI/store persistido. Supersonic solo paleta/TOML. rmpc es cliente MPD y no aplica sin bridge, queda fuera de este ODD.
+
+L3 (2026-11-24, límite): Navidrome 0.64.2 expone `works`/`movements` por OpenSubsonic desde tags `WORK`, `MUSICBRAINZ_WORKID`, `MOVEMENTNAME`, `MOVEMENT`, `MOVEMENTTOTAL`. Tres FLACs de Musopen ya están tagueados. No se han declarado períodos ni `.nsp`; no hay cambio live ni commit en este turno.

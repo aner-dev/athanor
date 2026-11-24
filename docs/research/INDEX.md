@@ -75,6 +75,7 @@ Upstream: `cilium/cilium#49784` (ours, open), `#35559`/`#30510`/`#32592`
 | Doc | About |
 | --- | ----- |
 | [rabby-vendored-context](rabby-vendored-context.md) | 2026-11-24 · Curated Rabby/Ravi context: phone custody, copy/QR and receiver semantics, Base IDs, OWS wallet-name boundary, source pointers and explicit unknowns |
+| [librarr-integration](librarr-integration.md) | 2026-11-24 · Books acquisition writer on the shared media claim: Prowlarr-only Torznab/Newznab registry via `LIBRARR_SOURCES_PATH`, no direct-source drivers or CSV import, ADR-133 writer/reader split, qBit hardlink contract and internal-only route |
 | [spoken-source-curation-retrieval](spoken-source-curation-retrieval.md) | 2026-11-23 · ASR transcript is derived source material, not private raw: source snapshots under `anexos/fuentes-audio/`, snippets → atomic notes → lookup; Qdrant/Engram plugin NO-GO and audiobook full-text implications |
 | [tor-http-connect-sidecar](tor-http-connect-sidecar.md) | 2026-11-22 · Design-only Tor daemon + gost HTTP CONNECT sidecar for a future Miniflux: anonymity from Tor `SocksPort` 9050, remote DNS, fail-closed/E1 leak gates, not a cluster-wide proxy |
 | Curated denied-source + egress decision (external) | 2026-11-22 · See XREF-001 in docs/research/external-research-index.md — docs-only verdict, ADR still Proposed, no purchase or credential; curated detail lives in the private lane |

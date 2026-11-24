@@ -82,8 +82,8 @@ Manga sources mix official publisher/news feeds (Hakusensha, Crunchyroll News)
 with explicitly labelled community feeds (MangaUpdates, marked
 `source_class: commentary`). Dark Horse XML parses directly but Miniflux's gost
 fetcher receives 503, so it is a research gap, not an active feed. Other
-page-watch-only official pages remain gaps because Miniflux cannot consume a
-bare HTML page as a feed. The hermetic guard for the active verified entries is
+page-watch-only official pages remain research gaps because Miniflux cannot
+consume a bare HTML page as a feed. The hermetic guard for the active verified entries is
 `tests/scripts/test-rss-manga-sources.sh`.
 
 ## Storage strategy and rationale

@@ -44,6 +44,7 @@ Day-to-day runbooks and references:
 - [RSS security host inventory](rss-security-host-inventory.md) (Arch/Artix/pacman inventory contract for advisory matching; read-only host commands and human-gated remediation)
 - [Miniflux RSS setup](miniflux-rss-setup.md) (current identity/source baseline, political domain approach, open gaps and the next source-coverage slice)
 - [Miniflux reading workflow](miniflux-reading-workflow.md) (read-only unread report, backfill vs forward rate, category links and ADR-141 overlap rules)
+- [Miniflux visual language](miniflux-visual-language.md) (restrained category colors, emoji decoration, code-field contrast and media-proxy boundary)
 - [Retired reference](windows-to-linux-game-workflow.md) — stub retained for older links; see ADR-139.
 - [Post-VPS headscale operations](post-vps-headscale-operations.md) (runbook for after the VPS purchase: control-plane move, own DERP, exit HA, decommission)
 - [Spoken source lookup](spoken-source-lookup.md) (read-only host lookup over ASR snapshots, worksheets, capture stubs and atomic notes; no Qdrant, timestamp citations)

@@ -165,15 +165,9 @@ feeds:
     enabled: true
     crawler: false
 
-  # Manga coverage: official publisher/news feeds plus explicitly labelled
-  # community release feeds. Dark Horse XML parses directly but Miniflux's
-  # gost fetcher receives 503, so it is a research gap, not an active feed.
-  - url: 'https://www.hakusensha.co.jp/?s=%E3%83%99%E3%83%AB%E3%82%BB%E3%83%AB%E3%82%AF&feed=rss2'
-    title: Hakusensha — Berserk (JP)
-    category: anime_manga
-    source_class: primary
-    enabled: true
-    crawler: false
+  # Manga coverage: outlet feed plus explicitly labelled community release feeds.
+  # Dark Horse and Hakusensha XML parse directly but Miniflux's gost fetcher
+  # receives 503 for both, so they are research gaps, not active feeds.
   - url: https://api.mangaupdates.com/v1/series/55099564912/rss
     title: MangaUpdates — One Piece Releases
     category: anime_manga

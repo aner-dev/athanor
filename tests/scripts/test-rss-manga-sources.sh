@@ -40,9 +40,6 @@ expect_feed() {
 }
 
 # --- active scout-verified sources ------------------------------------------
-expect_feed 'Berserk / Hakusensha search RSS (JP)' \
-  'https://www.hakusensha.co.jp/?s=%E3%83%99%E3%83%AB%E3%82%BB%E3%83%AB%E3%82%AF&feed=rss2' \
-  'Hakusensha — Berserk (JP)' 'anime_manga' 'primary'
 expect_feed 'One Piece / MangaUpdates community releases' \
   'https://api.mangaupdates.com/v1/series/55099564912/rss' \
   'MangaUpdates — One Piece Releases' 'anime_manga' 'commentary'

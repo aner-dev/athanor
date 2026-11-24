@@ -27,7 +27,45 @@ TLS with the wildcard and forwards opaque TS2021 to headscale:8080. The Envoy
 bypass (`.244`) is retired; do not use it in new enrollments. If you still see
 a stale `.244` in old notes, ignore it.
 
-## Android re-enroll (phone, no ADB — the in-app flow)
+## Android re-enroll — PREFERRED: Termux CLI over GUI/ADB (2026-11-24)
+
+**Decision (measured this lane): for Android enrollment, use Termux via SSH
+(`phone-node` channel), not UI taps via ADB.** The in-app flow remains as a
+fallback below, but ADB `input text` is DISQUALIFIED for credentials on this
+device: it corrupts typed text (`https://vpn.athanor.fyi` →
+`Https://…` → `Gttps://VPN. Athan or. FyiHttps://…`, reproduced twice).
+Taps work, but the app's stored state goes stale ("clear data and retry
+works sometimes") — a symptom of an unreset backend, not a tap error.
+
+ADB vs Termux roles (do not conflate — Android UID boundary):
+- ADB = device channel: `pm enable`, `am start`, `ip addr`, `logcat`, taps.
+- Termux SSH = execution channel: real shell as `u0_aXXX`, install packages,
+  run `tailscale up`, write files. Only this one can type reliably.
+
+Bootstrap (one per reboot; all human-in-Termux, no ADB):
+```sh
+pkg install -y openssh tailscale   # if `tailscale` is not on PATH
+passwd                              # local-only password, never shared
+sshd                                # listens :8022
+ss -tlnp | grep 8022                # verify LISTEN
+```
+Then from PC: `cd ~/workspaces/homelab.fix-vpn-fyi-road &&
+eval "$(mise run phone:agent)"` (mise task `phone/agent`, socket
+`/tmp/phone-agent.sock`, key `mobile_honor`, never read `~/.ssh` by agent).
+If the AP isolates WiFi clients (host cannot reach `.158:8022`), use
+`adb reverse tcp:9022 tcp:8022` and SSH to `127.0.0.1 -p 9022`.
+
+Enroll from Termux (key minted by human, injected straight to the device;
+never echoed into chat, argv logs, or a file on the agent side):
+```sh
+SSH_AUTH_SOCK=/tmp/phone-agent.sock ssh -p 8022 u0_a268@<ip> \
+  'tailscale up --reset --login-server=https://vpn.athanor.fyi --auth-key=$KEY'
+```
+Verify: `ip addr show tailscale0` on the phone; server-side `machine/register`
++ `nodes list` Connected. Closeout: `adb reverse --remove tcp:9022`,
+`pkill -f "ssh-agent -a /tmp/phone-agent.sock"`.
+
+## Android in-app flow (FALLBACK only — when Termux unavailable)
 
 Curated 2026-11-20 after the vpn.athanor.fyi fix. Applies to `honor-x6a-plus`
 (node ID 5, `.4`, offline since 2026-11-02) and any future phone.
@@ -115,8 +153,10 @@ verbatim outputs in the feature log.
 
 | Symptom | Meaning |
 |---|---|
-| Spinner forever + no `machine/register` in server logs | Stale Blocky split-horizon still sending LAN clients to the Envoy VIP; check the `vpn.athanor.fyi` mapping is the HAProxy Service (ADR-137). |
-| 403 + zero server log lines | Envoy-edge rejection (ALPN-less TLS); use the `.244` bypass |
+| Spinner forever + no `machine/register` in server logs | Two causes measured: (a) stale Blocky split-horizon to Envoy VIP — check `.245` HAProxy mapping; (b) `Log in` button uses tailscale.com, not the preauthkey path — use `Use an alternate server` + `Use an auth key` (or Termux `tailscale up`). |
+| Edge 530 + cloudflared/headscale crashloop | DNS cascade: Tailscale overwrote host `/etc/resolv.conf` with MagicDNS `100.100.100.100` → CoreDNS `forward . /etc/resolv.conf` SERVFAIL → tunnel and DERP-map fetch fail. Restore `/etc/resolv.pre-tailscale-backup.conf`, `tailscale set --accept-dns=false`, restart coredns → cloudflared → headscale (in that order). |
+| `adb input text` garbles a URL/key | IME bug on the Honor: use Termux SSH CLI, never ADB text injection for credentials. |
+| 403 + zero server log lines | Envoy-edge rejection (ALPN-less TLS); use `.245` HAProxy TLS front, not the retired `.244` bypass |
 | `requested tags … invalid` | Client sent `--advertise-tags`, or the key lacks the tags |
 | `requires mentioning all non-default flags` | Stale prefs → add `--reset` |
 | `failed to connect to local tailscaled` | Daemon not running as root |
@@ -124,6 +164,7 @@ verbatim outputs in the feature log.
 ## Pointers
 
 - `docs/guides/tailscale-usage.md` — human runbook + troubleshooting (normative for client behavior).
+- `phone-node` skill — device vs execution channel; `phone:agent` loader; ADB reverse fallback.
 - `apps/headscale/README.md` — server posture, key standard, deferred
   items.
 - `odd/tasks/headscale-setup.md` — live enrollment status.

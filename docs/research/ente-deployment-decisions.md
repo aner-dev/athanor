@@ -80,13 +80,13 @@ Classes: **A** = already decided by a house standard; **B** = mechanically deriv
 - [x] Deployment Intent drafted from repo evidence; only family-size confirmation remains human.
 - [x] Hostname derived: `photos.athanor.local`; off-LAN MagicDNS name is a T4 input, not a T2 blocker.
 - [x] CORS shape derived from hostname; companion-app scope is a T4 input.
-- [ ] Human input: phone-reachable S3 lane (T3/T4).
-- [ ] Human input: `db.sslmode` (T4).
-- [ ] Human input: accepted Museum/web image pin (T4).
-- [ ] Human input: per-person quota/sizing and admin identities (T5).
-- [ ] Human input: restore-drill named owner/date and Android proof (T6).
+- [x] Human decision 2026-11-24: **HTTPRoute interno S3** — publish RustFS API `9000` through the internal gateway with CNP, path-style URLs and a phone-reachable hostname; replaces the ADR-073 UNDECIDED for this workload (T3/T4).
+- [x] Human decision 2026-11-24: **`db.sslmode: require`** — CNPG TLS + trust must be wired in T3/T4; do not inherit Ente's `disable` default.
+- [x] Human decision 2026-11-24: **current GHCR digests** — server `sha256:f8c33e9…` (commit-tag `c2e571c…`), web `sha256:01d8dfb3…`; no `latest`, no semver hunt in this slice (T4).
+- [x] Human decision 2026-11-24: **first slice is owner-only, 100 GB**; multi-user onboarding and family identities move to a later slice (T5 deferred), so no per-person matrix is decided now.
+- [ ] Human input still open: restore-drill named owner/date and Android upload/recovery proof (T6); owner *role* is the human operator by default.
 - [ ] Live verification outside this lane: route absence, `/metrics`, target UP, Hubble drops, S3 endpoint read.
 
 ## Next step
 
-T2 is unblocked: author the app-template envelope with A/B values and placeholders only. The five human inputs above are batched once, not asked one by one; none of them is needed to start T2. This reference still authors no YAML and performs no live call.
+T2 is unblocked and the four batched human choices are recorded above; only the restore-drill date/Android proof remains open, and it belongs to T6. Author the app-template envelope with A/B values and the owner-only 100 GB shape. Selecting the internal S3 HTTPRoute is workload-scoped here; if it becomes a cluster-wide object-storage pattern it should get its own ADR later. This reference still authors no YAML and performs no live call.

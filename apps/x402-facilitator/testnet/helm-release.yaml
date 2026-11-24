@@ -46,6 +46,18 @@ spec:
                   secretKeyRef:
                     name: x402-facilitator-testnet-secrets
                     key: RPC_URL
+              # Base Sepolia RPC calls go through the namespace-local gost
+              # HTTP CONNECT proxy; the facilitator CNP has no world lane.
+              - name: HTTPS_PROXY
+                value: "http://x402-gost:8888"
+              - name: HTTP_PROXY
+                value: "http://x402-gost:8888"
+              # Keep localhost and cluster networks direct: proxying them
+              # would self-proxy the gost Service and break health checks.
+              - name: NO_PROXY
+                value: "localhost,127.0.0.1,10.42.0.0/16,10.43.0.0/16,.svc.cluster.local"
+              - name: no_proxy
+                value: "localhost,127.0.0.1,10.42.0.0/16,10.43.0.0/16,.svc.cluster.local"
             probes:
               liveness:
                 enabled: true

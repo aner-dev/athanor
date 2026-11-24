@@ -6,9 +6,11 @@ namespace: finance-hub
 resources:
   - ../base
   - helm-release.yaml
+  - helm-release-gost.yaml
   - external-secret.yaml
   - externalsecret-registry.yaml
   - cnp.yaml
+  - cnp-gost.yaml
   - reconciliation-cronjob.yaml
 
 # Testnet configmap

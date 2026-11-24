@@ -191,7 +191,7 @@ Rule: adding a card to a metered API is a quota-guard budget decision (owning OD
 - Rabby Mobile is installed; account creation and offline seed backup remain a human workflow. The phone is the custody layer; no seed, mnemonic or private key enters chat, git, Engram or the cluster.
 - X402 testnet receiver remains the derived disposable address in the facilitator config until the operator supplies a public Rabby address. Receiver is a destination address, not a secret.
 - Testnet caps are `max_value_per_tx=1000000` and `daily_spending_limit=5000000` USDC minor units (1 and 5 USDC). They are enforced by `agent-x402` before any adapter call; matching OWS policy must exist before real funds move.
-- OWS integration is viable locally through CLI and Node SDK; Python SDK is not installed in this environment and no HTTP API is documented. A Rust `ows-pay` API remains unverified, so `agent-x402` stays dry-run.
+- OWS integration is viable locally through CLI and Node SDK; Python bindings are installed as module `ows` but were not used for payment, and no HTTP API is documented. A Rust `ows-pay` API remains unverified, so `agent-x402` stays dry-run.
 - Waydroid/Xorg is deferred until after the Arch/Omarchy switch and the Xorg-vs-Wayland contradiction is resolved. No host-level Waydroid work is authorized now.
 
 ## Open items (human)

@@ -74,7 +74,7 @@ Measured locally with OWS CLI `1.4.3`:
 - `ows pay request --wallet <WALLET> <URL>` performs an x402 paid request.
 - `ows pay discover` queries the Bazaar directory.
 - Node SDK `@open-wallet-standard/core@1.4.3` is installed globally. Its exported API includes wallet, policy, key and signing functions; the measured export list has no `pay` function.
-- Python SDK `open-wallet-standard` is documented but not installed in this environment.
+- Python SDK `open-wallet-standard` is installed as the `ows` module (v1.4.2), but it was not used for this dry run and no `pay` API was verified there.
 - No HTTP API is documented.
 - A Rust `ows-pay` crate is referenced in older research but remains unverified; `agent-x402` keeps its `ows-pay` feature compile-guarded and uses a dry-run adapter by default.
 
@@ -86,7 +86,7 @@ No. Separate the layers:
 
 | Layer | Free? |
 | --- | --- |
-| OWS CLI / Node / Python SDK | Local software; no subscription documented. |
+| OWS CLI / Node / Python SDK | Local software; no subscription documented. Python bindings are installed as module `ows`. |
 | Wallet creation and signing locally | Free/offline-first. |
 | Testnet USDC and gas | Faucet, not a purchase; availability and faucet limits vary. |
 | RPC calls | Public endpoints may be free/rate-limited; production RPC can cost money. |
@@ -113,7 +113,7 @@ AGENT_X402_ASSET=USDC \
 cargo run --manifest-path src/agent-x402/Cargo.toml
 ```
 
-The adapter emits a dry-run transaction hash and moves no funds. This proves policy parsing, limit enforcement, audit writes and redaction behavior; it does not prove an on-chain settlement.
+The adapter emits a dry-run transaction hash and moves no funds. With the exact environment shown above, the observed result was `status=dry_run tx_hash=dry-run:9b2173833d20e915`; the hash is an FNV-1a fingerprint of the NUL-joined vault path, wallet name, URL, network, asset and amount, so changing any input changes it. This proves policy parsing, limit enforcement, audit writes and redaction behavior; it does not prove an on-chain settlement.
 
 ## Mainnet gate
 

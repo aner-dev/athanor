@@ -19,8 +19,8 @@ bsl_phase=$(kubectl get backupstoragelocation.velero.io/default -n velero -o jso
 vsl_count=$(kubectl get volumesnapshotlocation.velero.io -n velero --no-headers 2>/dev/null | wc -l | tr -d ' ')
 [[ "$vsl_count" -ge 1 ]] && pass "VSL present ($vsl_count)" || fail "no VolumeSnapshotLocation"
 
-deploy_ready=$(kubectl get deployment/velero-velero -n velero -o json | j '.status.readyReplicas // "0"')
-[[ "$deploy_ready" == "1" ]] && pass "Velero server 1/1 Ready" || fail "Velero server readyReplicas=$deploy_ready"
+deploy_ready=$(kubectl get deployment/velero -n velero -o json 2>/dev/null | j '.status.readyReplicas // "0"')
+[[ "$deploy_ready" == "1" ]] && pass "Velero server 1/1 Ready" || fail "Velero server readyReplicas=$deploy_ready (expected deployment/velero)"
 
 ds_ready=$(kubectl get daemonset/node-agent -n velero -o json | j '.status.numberReady // "0"')
 ds_desired=$(kubectl get daemonset/node-agent -n velero -o json | j '.status.desiredNumberScheduled // "0"')

@@ -5,7 +5,7 @@
 
 ## The traps, in the order they appeared
 
-### 1. `POST /ts2021` returning 500 with "no upgrade header" — the client, not Cloudflare
+### 1. `POST /ts2021` returning 500 with "no upgrade header" — Cloudflare Tunnel really does strip it
 
 Server log:
 ```
@@ -14,18 +14,28 @@ WRN hscontrol/noise.go:107 > no upgrade header in TS2021 request.
 INF http request method=POST path=/ts2021 status=500 remote=<cloudflared pod>
 ```
 
-**Wrong conclusion:** "Cloudflare Tunnel strips `Upgrade: tailscale-control-protocol` (cloudflared#883) — we need the VPS + HAProxy L4."
+**Final verdict (2026-11-24, corrected after a false intermediate conclusion):**
+Cloudflare Tunnel (L7) **strips** the `Upgrade: tailscale-control-protocol`
+header. The decisive probe was run **from the phone itself** (same device,
+same app, three destinations):
 
-**Discriminator that refuted it** (controlled probe, same tunnel):
 ```sh
-curl -X POST -H 'Upgrade: tailscale-control-protocol' -H 'Connection: Upgrade' \
-  --data probe http://<headscale-clusterip>:8080/ts2021     # -> 400, NO warning
-curl -X POST -H 'Upgrade: tailscale-control-protocol' -H 'Connection: Upgrade' \
-  --data probe https://vpn.athanor.fyi/ts2021               # -> 400, NO warning
+# from Termux on the phone
+phone -> http://192.168.100.244/ts2021  + Upgrade header  -> 400 (header ARRIVED, no warning)
+phone -> https://vpn.athanor.fyi/ts2021 + Upgrade header  -> 500 + warning (header LOST)
+phone -> https://192.168.100.245/ts2021 + Upgrade header  -> 400 (HAProxy mode tcp preserves it)
 ```
-`400` = header arrived, payload was garbage. The `500 + warning` came **only from the phone's retries**: its client was sending TS2021 without the upgrade header. **CF tunnel passes the header fine.** The VPS was about to be unparked for a problem that did not exist.
 
-**Rule:** before blaming an L7 proxy for a missing header, send the header yourself through the same path and read the *application* log. `400` with no warning ≠ `500` with warning.
+`400` = header arrived, payload was garbage. `500 + warning` = the header was
+removed in transit. An earlier probe from the **host** gave a false positive
+(400 through the public URL) and briefly suggested CF passed the header — that
+result was not reproducible from the phone and is discarded. The original
+tracker (L1, 2026-11-02) and `docs/guides/post-vps-headscale-operations.md`
+were right all along.
+
+**Consequence:** LAN enrollment must use a plaintext/ L4 path (`.244` or the
+HAProxy `.245`). Road/off-LAN needs the VPS with HAProxy `mode tcp`; the
+`haproxy.cfg` from ADR-137 is copied verbatim, not re-authored.
 
 ### 2. `adb shell input text` corrupts text on this Honor
 
@@ -70,7 +80,7 @@ Fix order matters: restore `/etc/resolv.pre-tailscale-backup.conf`, `tailscale s
 
 | Observation | Meaning | Do NOT conclude |
 |---|---|---|
-| `GET /key` 200, `POST /ts2021` 500 + "no upgrade header" | Client sent a malformed/no-upgrade handshake | "CF strips the header, buy the VPS" |
+| `GET /key` 200, `POST /ts2021` 500 + "no upgrade header" | CF Tunnel stripped the Upgrade header | "client is broken" — probe from the PHONE against .244/.245/tunnel before concluding |
 | Same POST with explicit `Upgrade` → 400, no warning | Proxy passes the header | "proxy is broken" |
 | `adb input text` produces `Gttps://VPN. Athan or. Fyi` | Device IME corruption | "wrong URL / network problem" |
 | `ssh ... honor` offers `id_ed25519` instead of `mobile_honor` | Global config's IdentityAgent wins | "key not authorized on phone" |

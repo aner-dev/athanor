@@ -11,7 +11,7 @@ S3. "authelia canónico"
 ## Tasks
 
 T1 [x] S1, S3 — Add a declarative Miniflux user-settings registry and API reconcile script for theme defaults; hermetic tests; route: parent inline; commit: this slice.
-T2 [ ] S2, S3 — One-time controlled bootstrap of an `authelia` API key/session and reconcile of the existing 22 feeds into that user; verify NO DRIFT without deleting `admin` data; route: parent inline; commit: pending.
+T2 [x] S2, S3 — One-time controlled bootstrap of an `authelia` API key/session and reconcile of the existing 22 feeds into that user; verify NO DRIFT without deleting `admin` data; route: parent inline; commit: this slice.
 T3 [ ] S1, S2, S3 — Apply `dark_serif` through the API to the canonical user and break-glass admin; prove current-user identity, feed count and unread counters; route: parent inline; commit: pending.
 T4 [ ] S1-S3 — Document the remaining RSS setup gaps and political/source approach, run gates, PR, post-merge proof and lane cleanup; route: parent inline; commit: pending.
 
@@ -27,3 +27,5 @@ L3 (live read-only evidence, 2026-11-24): Miniflux has users `admin` id=1 theme=
 L4 (scope guard): this lane does not delete the `admin` user, admin feeds, entries, themes in browser storage, or any historical data. Migration is additive and reversible through the existing versioned feed registry. Destructive consolidation requires a separate explicit decision.
 
 L5 (T1 evidence): added `apps/miniflux/config/user-settings.yaml`, `scripts/miniflux-user-settings-reconcile.sh`, `tests/scripts/test-miniflux-user-settings.sh` and README section. The reconciler uses only the API and curl config-stream token handling. Hermetic suite: 12/12 PASS; shellcheck and diff check PASS.
+
+L6 (T2 evidence, live): pod=miniflux-75777f48db-lpb5d; authelia precheck via Basic auth (read-only) API keys=0 feeds=0; temporary key POST /v1/api-keys HTTP 201 (description=temporary-authelia-migration); `--check` exit=1 drift_feeds=22 drift_categories=11; `--apply` exit=0 create_feeds=22 create_categories=11 update_feeds=0 update_categories=0 APPLIED changes=33; post-check exit=0 `NO DRIFT`; export=/tmp/miniflux-feeds-authelia.opml lines=44 xmlUrl_lines=22; temporary key DELETE /v1/api-keys/{id} HTTP 204; no admin user, feed or entry touched and no credential value recorded.

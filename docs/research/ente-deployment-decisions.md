@@ -58,20 +58,35 @@ Verdict: **bjw-s app-template** for Ente Photos. The community chart's exposed `
 | ADR-145 | Storage class | One stateful class, `longhorn-strict-local`; Barman remains sole Postgres PITR plane (`docs/adr/145-one-strict-local-stateful-storage-class.md:29-31`). |
 | ADR-087 | Base integrity | Branch ancestry and tree drift are machine-verified with `scripts/check-base-integrity.sh` before push (`docs/adr/087-base-integrity-is-machine-verified.md:56,84`; `odd/tasks/ente-photos-deployment.md:37`). |
 
-## Checklist
+**Human intervention analysis — reclassified (L10)**
 
-- [ ] Deployment Intent block supplied (`odd/tasks/ente-photos-deployment.md:57`).
-- [ ] Final app endpoint hostname + MagicDNS name supplied; Tailnet-only stays fixed (`:59`).
-- [ ] Museum build's `Content-MD5` requirement, exact `AllowedOrigins` origin and `apps.*` keys supplied (`:60`).
-- [ ] `db.sslmode` choice recorded explicitly, not inherited silently (`:61`).
-- [ ] Registration policy + admin identities supplied; no credential or recovery-key value in chat or git (`:62`).
-- [ ] Per-person quota sizes and data sizing/growth headroom supplied (`:63-64`).
-- [ ] S3 endpoint live read completed; Android reachability verified (`:51,65`).
-- [ ] Restore-drill owner/date and Android upload/recovery proof supplied (`:18,66`).
-- [ ] Live route absence, `/metrics` probe, target UP and Hubble drops verified outside this reference (`:53,67`).
-- [ ] ADR-146 reviewed and accepted by parent (T8); no extra ADR number minted.
-- [ ] No YAML, manifest, secret value or live access authored by this T9 reference.
+Classes: **A** = already decided by a house standard; **B** = mechanically derivable from an A/earlier decision; **C** = genuinely human-owned. The earlier blanket "T2 blocked" state was over-conservative: no row below blocks T2; T2 proceeds with A/B values and explicit placeholders for C values.
+
+| Point | Class | Value or human ask | Blocks | Evidence |
+| :--- | :--- | :--- | :--- | :--- |
+| Deployment Intent | B/C | Draft: not stateless; data source new-empty; canonical = encrypted originals in `athanor-vault` + CNPG metadata; chart = app-template (ADR-146); exposure = internal-only; core intent = Android-only family photos for ≤5 accounts. Human only confirms the family-size assumption and the one-line intent. | nothing (T1 done) | `docs/conventions/deployment-intent.md:7-12`; ADR-146; feature doc L3 |
+| Hostname | B + C off-LAN | `photos.athanor.local` from `<service>.athanor.local`; MagicDNS/off-LAN name is not in the repo. | T4 route only | `docs/conventions/dns-subdomains.md:61-68`; `apps/miniflux/base/networking/route-http.yaml:12-16` |
+| S3 from Android | C | Choose a phone-reachable lane; cluster-local `rustfs.rustfs.svc.cluster.local:9000` embeds in presigned URLs and cannot resolve from a phone → silent `OBJECT_SIZE_FETCH_FAILED`. `path-registry.md:13` and ADR-073 mark this UNDECIDED pending live read. | T3 endpoint + T4 proof | `docs/conventions/path-registry.md:13`; ADR-073:32,58; Ente [object-storage docs](https://help.ente.io/self-hosting/administration/object-storage) |
+| CORS / `apps.*` | B + C scope | From the hostname: `AllowedOrigins: ["https://photos.athanor.local"]`, allow `Content-MD5`/`UPLOAD-URL`, methods GET/HEAD/POST/PUT/DELETE, expose `Etag`. Human only decides which companion apps are actually deployed. | T4 only | Ente [object-storage](https://help.ente.io/self-hosting/administration/object-storage) + [config](https://ente.com/help/self-hosting/installation/config) |
+| `db.sslmode` | C | Default `disable` matches Forgejo and Ente; `require` needs a CNPG TLS/trust story this repo does not document. Risk owner chooses explicitly. | T4 config only | `apps/forgejo/base/helm-release.yaml:295`; Ente [config](https://ente.com/help/self-hosting/installation/config) |
+| Admins / registration | B policy + C identities | Policy is mechanical: onboard family, whitelist numeric IDs in `internal.admins`, then `disable-registration: true`. Emails/recovery keys stay human and are deferred to T5; placeholders are valid in T2. | T5 only | Ente [users](https://help.ente.io/self-hosting/administration/users); [admin CLI](https://ente.com/help/cli/admin) |
+| Quota / sizing | C | Node budget is known; library size/growth is not. `--no-limit` means 100TB/100y — unsafe on a 1TB NVMe. Human sets GB/person; T2 carries a placeholder. | T5 only | `docs/conventions/hardware-limits.md`; `docs/guides/capacity-vm-plane.md:28-32` |
+| Image pin | A rule + C choice | Never `latest`; current immutable candidates exist on GHCR (server commit-tag `c2e571c…` + digest `sha256:f8c33e9…`; web digest `sha256:01d8dfb3…`), but selecting the accepted version is risk-owner work. | T4 only | `docs/conventions/website-exposure.md:42`; `.agents/skills/app-template-workload/SKILL.md:27` |
+| Restore drill | A/B procedure + C schedule | Procedure/owner *role* is mechanically definable from the Vaultwarden drill mold and ADR-115; named owner, date, Android upload/recovery proof are human. | T6 only | `docs/guides/vaultwarden-restore-drill.md:3-15`; ADR-115; `docs/guides/testing-and-validation.md:12-23`
+
+## Checklist (revised)
+
+- [x] Chart vehicle decided in ADR-146; storage class, buckets, labels and secrets governed by ADR-145/047/052/045/088.
+- [x] Deployment Intent drafted from repo evidence; only family-size confirmation remains human.
+- [x] Hostname derived: `photos.athanor.local`; off-LAN MagicDNS name is a T4 input, not a T2 blocker.
+- [x] CORS shape derived from hostname; companion-app scope is a T4 input.
+- [ ] Human input: phone-reachable S3 lane (T3/T4).
+- [ ] Human input: `db.sslmode` (T4).
+- [ ] Human input: accepted Museum/web image pin (T4).
+- [ ] Human input: per-person quota/sizing and admin identities (T5).
+- [ ] Human input: restore-drill named owner/date and Android proof (T6).
+- [ ] Live verification outside this lane: route absence, `/metrics`, target UP, Hubble drops, S3 endpoint read.
 
 ## Next step
 
-T2 remains blocked until the human supplies the checklist inputs. Once they land, the deployment slice applies the app-template path under ADR-146 and closes the T3–T6 gates. This reference is the map only: no YAML and no live access.
+T2 is unblocked: author the app-template envelope with A/B values and placeholders only. The five human inputs above are batched once, not asked one by one; none of them is needed to start T2. This reference still authors no YAML and performs no live call.

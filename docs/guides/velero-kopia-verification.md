@@ -56,15 +56,15 @@ The probe creates a `velero-doneness-probe-*` Backup of `headscale-system`, wait
 | Warning | Measured evidence | Meaning |
 | --- | --- | --- |
 | Failed Backup CRs | 22 Failed vs 7 Completed in the current cluster | Daily schedule is not reliable yet: failures are `HeadObject` DNS/connection-refused during node-level restarts. A manual backup works; the cron does not. |
-| Maintenance job errors | `BackupRepository.status.message` = `error to build maintenance job: Deployment.apps "velero" not found` | Repository is `Ready`, but Kopia maintenance/GC may not run because the Helm release names the deployment `velero-velero`. |
+| Maintenance job errors | `BackupRepository.status.message` was `error to build maintenance job: Deployment.apps "velero" not found` | Root cause: Velero 1.14 hardcodes the maintenance Deployment name `velero`, while the Flux HelmRelease rendered `velero-velero`. Fixed by `fullnameOverride: velero`; both repositories now show `<none>` and their maintenance jobs complete. |
 | Restore proof | Recorded below, not a live CR (probe deletes its objects) | Restores were proven by drill, but no Restore object is kept as a permanent artifact. |
-| Controller stall | Observed twice when many PVR/Backup objects were deleted in sequence | New Restore CRs sat with no `.status` and no logs until `kubectl rollout restart deployment/velero-velero -n velero`. |
+| Controller stall | Observed twice when many PVR/Backup objects were deleted in sequence | New Restore CRs sat with no `.status` and no logs until `kubectl rollout restart deployment/velero -n velero`. |
 
-`fail=0 warn=0` is the only honest “fully done” state. Today this cluster is **operationally capable but not fully done**: backup and restore work, while schedule reliability and repository maintenance remain open.
+`fail=0 warn=0` is the only honest “fully done” state. Today this cluster is **operationally capable but not fully done**: backup and restore work; the repository-maintenance warning was closed by `fullnameOverride: velero` (harness now `fail=0 warn=1`), while schedule reliability remains open.
 
-Both warnings have their own fix lane and testing plan: `odd/tasks/velero-daily-schedule-reliability.md` (node-level DNS/RustFS outage) and `odd/tasks/velero-kopia-maintenance-job.md` (deployment-name mismatch). Do not close either warning with a prose note; close it with a `--strict` run that reaches `fail=0 warn=0`.
+Both warnings have their own fix lane and testing plan: `odd/tasks/velero-daily-schedule-reliability.md` (node-level DNS/RustFS outage) and `odd/tasks/velero-kopia-maintenance-job.md` (deployment-name mismatch, closed by `fullnameOverride: velero`). Do not close a warning with a prose note; close it with a `--strict` run that reaches `fail=0 warn=0`.
 
-Observed run on 2026-11-24 after the storage-convergence merge: `fail=0 warn=2`; the probe Backup completed and produced 4 Completed Kopia PVBs with `uploaderType: kopia`. The two warnings are the ones listed above and are deliberately not hidden. A previous probe run failed only because the Velero server had stalled; `kubectl rollout restart deployment/velero-velero -n velero` cleared it. That stall is itself part of the reliability warning.
+Observed run on 2026-11-24 after the storage-convergence merge: `fail=0 warn=2`; the probe Backup completed and produced 4 Completed Kopia PVBs with `uploaderType: kopia`. The two warnings are the ones listed above and are deliberately not hidden. A previous probe run failed only because the Velero server had stalled; `kubectl rollout restart deployment/velero -n velero` cleared it. That stall is itself part of the reliability warning.
 
 ## Restore proof on record (2026-11-24)
 
@@ -76,4 +76,4 @@ Observed run on 2026-11-24 after the storage-convergence merge: `fail=0 warn=2`;
 
 ## Next step
 
-Close the two warnings first: fix the host/node restarts that break the 11:00 schedule, and align the Kopia maintenance job with the `velero-velero` deployment name (or set the correct Velero maintenance deployment flag). Then rerun with `--strict`; only that result should be reported as “everything done”.
+Close the remaining warning by fixing the host/node restarts that break the 11:00 schedule. Then rerun with `--strict`; only that result should be reported as “everything done”.

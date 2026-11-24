@@ -1,16 +1,8 @@
-# x402 Facilitator Configuration — TESTNET (Base Sepolia)
-# Chain configuration for Base Sepolia (eip155:84532)
+# x402 Facilitator Configuration
 chains."eip155:84532" = { rpc_url = "https://sepolia.base.org", confirmations = 1 }
 
-# V2 Exact scheme: USDC on Base Sepolia, receiver address
-# USDC Base Sepolia (Circle faucet): 0x036CbD53842c5426634e7929541eC2318f3dCF7e
-schemes."eip155:84532" = {
-  exact = {
-    usdc_address = "0x036CbD53842c5426634e7929541eC2318f3dCF7e"
-    receiver = "0x7F319Eb3E3846f7514a4D82dB07A59F76129dD9e"
-  }
-}
+schemes."eip155:84532".exact.usdc_address = "0x036CbD53842c5426634e7929541eC2318f3dCF7e"
+schemes."eip155:84532".exact.receiver = "0x7F319Eb3E3846f7514a4D82dB07A59F76129dD9e"
 
-# NOTE: receiver address MUST be updated to actual treasury/merchant address
-# FACILITATOR_SIGNER_KEY is injected via Secret (ESO from OpenBao)
-# RPC_URL is injected via Secret (ESO from OpenBao) — override with testnet RPC if needed
+# FACILITATOR_SIGNER_KEY is injected via Secret (ESO from OpenBao).
+# RPC_URL is injected for parity; config.rs uses chains.*.rpc_url.

@@ -119,7 +119,7 @@ assert by_name["imdb_datasets"].decision == "allow" and "P2" in by_name["imdb_da
 assert by_name["tmdb_exports"].decision == "allow" and "P2" in by_name["tmdb_exports"].planes
 assert by_name["open_library"].decision == "conditional"
 for denied in ("letterboxd_full_db", "google_books", "goodreads_amazon",
-               "zlibrary_annas_archive_scihub"):
+               "denied_acquisition_sources_v1"):
     assert by_name[denied].decision == "deny", denied
     try:
         assert_allowed(denied)
@@ -139,7 +139,7 @@ print("REGISTRY_OK")
 PY
 then ok "registry allow/conditional/deny metadata"; else bad "registry probe"; fi
 
-for denied in letterboxd_full_db google_books goodreads_amazon zlibrary_annas_archive_scihub; do
+for denied in letterboxd_full_db google_books goodreads_amazon denied_acquisition_sources_v1; do
   if "${CLI[@]}" snapshot --source "$denied" --fixture "$TMP/fixture.json" \
       --out "$TMP/denied" --retrieved-at "$STAMP" >"$TMP/denied.out" 2>"$TMP/denied.err"; then
     bad "CLI admits denied source $denied"

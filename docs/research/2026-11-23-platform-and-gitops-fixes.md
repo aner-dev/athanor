@@ -20,7 +20,7 @@ Purpose: one durable map from observed issue to fix, PR, live proof and untouche
 
 | Issue | Fix | Proof | Status |
 | ----- | --- | --- | --- |
-| rsoul/Stacks/Readarr backend confusion | Documented verdicts: rsoul needs Readarr's wanted list; Stacks is an AA download queue; Readarr archived with unusable metadata chain. | `docs/research/ebook-acquisition-backend-evaluation.md`, PR #820. | Closed, no integration. |
+| rsoul/Stacks/Readarr backend confusion | Documented verdicts: rsoul needs Readarr's wanted list; Stacks is a denied-source download queue; Readarr archived with unusable metadata chain. | See XREF-002 in docs/research/external-research-index.md, PR #820. | Closed, no integration. |
 | gost v2/v3 succession and scope | Corrected v2 maintenance / v3 active; media-only proxy scope; YAML optional for current `-L` listeners. | `docs/research/proxy-engine-map.md`, `gost-egress-scope-decision.md`, `gost-v3-migration.md`, PRs #821/#822. | Closed; live v3 rollout observed reconciled. |
 | Chaptarr W3 persistence unknown | Gated pod delete; digest before/after identical; `db_ok=0`. | PR #827, tracker `odd/tasks/literature-realm.md` L40-L43. | PASS. |
 | Chaptarr W7/W8/W9 | Blocked on real corpus; empty books/authors API recorded. | PR #827 L42-L43. | `NOT RUN`, operator-owned corpus/verdict. |

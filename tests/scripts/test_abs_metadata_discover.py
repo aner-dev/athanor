@@ -41,12 +41,12 @@ DENY_SAMPLES = (
     "https://" + "www.audible." + "com/pd/xyz",
     "https://" + "www.paypal." + "com/paypalme/xyz",
     "https://" + "www.goodreads." + "com/book/show/xyz",
-    "https://" + "z-library." + "sk/dl/xyz",
-    "https://" + "annas-archive." + "org/md5/xyz",
+    "https://" + "denied-acquisition-source." + "invalid/dl/xyz",
+    "https://" + "denied-acquisition-source." + "invalid/md5/xyz",
     "https://" + "books.google." + "com/books?id=xyz",
 )
-DENY_TOKENS = ("amazon", "audible", "paypal", "goodreads", "z-library",
-               "annas-archive", "anna's archive", "google books", "books.google", "amzn.to")
+DENY_TOKENS = ("amazon", "audible", "paypal", "goodreads",
+               "denied acquisition source", "google books", "books.google", "amzn.to")
 
 JPEG = b"\xff\xd8\xff\xe0" + b"fake jpeg payload" + b"\xff\xd9"
 PNG = b"\x89PNG\r\n\x1a\n" + b"fake png payload"
@@ -306,6 +306,19 @@ class DiscovererTests(unittest.TestCase):
                 self.assertTrue(err)
                 self.assertEqual(self.title_path.read_bytes(), title_before)
                 self.assertFalse((self.root / "cover.jpg").exists())
+
+    def test_denied_url_marker_fails_closed_before_any_write(self):
+        title_before = self.title_path.read_bytes()
+        info = synthetic_info(
+            webpage_url=SOURCE_URL + "&denied-acquisition-source=1")
+        self.info_path.write_text(json.dumps(info), encoding="utf-8")
+        code, out, err = self.apply()
+        self.assertNotEqual(code, 0)
+        self.assertIn("URL gate", err)
+        self.assertEqual(self.title_path.read_bytes(), title_before)
+        self.assertFalse((self.root / "cover.jpg").exists())
+        self.assert_clean(out)
+        self.assert_clean(err)
 
     def test_fail_closed_on_non_jpeg_or_png_cover(self):
         title_before = self.title_path.read_bytes()

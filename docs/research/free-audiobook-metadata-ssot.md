@@ -23,7 +23,7 @@ For S5, no exact free/torrent audiobook of Gershom Scholem's *Major Trends in Je
 | BookBrainz | API + Postgres dump | BBID crosswalk, edition/author identity | ALLOW (identity only, no narrator) |
 | BNE, LoC, BNMM, DOAB | SPARQL/SRU/Z39.50/OAI | institutional fallback (ES/AR/OA) | ALLOW, lower priority |
 | Audible, Apple Books/iTunes, Google Play/Books, Kobo | retailer catalogs | none | DENY by operator policy |
-| Goodreads, Amazon, Anna's Archive, Z-Library | tracking / unclear provenance | none | DENY |
+| Goodreads, Amazon, denied acquisition corpora | tracking / unclear provenance | none | DENY (See XREF-003 in docs/research/external-research-index.md) |
 | DILVE, ISBNdb, paid tiers | paid | none | DENY by no-payment constraint |
 
 Evidence: PKM reference `book-metadata-sources-reference.md` (Open Library ALLOW first, Google Books DENY by policy 2026-11-17); `docs/research/audiobook-engine-curation.md:71-74`.

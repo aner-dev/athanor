@@ -45,9 +45,10 @@ del registrado en `provenance[]`, la fuente cambió: se STOP y se re-mide, no se
 - **Fuentes permitidas:** el dump de la propia fuente de vendoreo y su descripción pública. No se
   consultan providers, ni búsquedas web, ni la UI de ABS en este paso.
 - **DENY vigente** (heredado de `.agents/skills/spoken-library/SKILL.md` y
-  `docs/research/spoken-library-topology.md`): Amazon, Audible, Goodreads, Z-Library, Anna's Archive y
-  Google Books. Los enlaces de compra/donación que aparezcan en la descripción fuente se tratan como
-  DENY: se eliminan, nunca se copian al repo.
+  `docs/research/spoken-library-topology.md`): Amazon, Audible, Goodreads, Google Books y las fuentes
+  denegadas del vault; See XREF-010 in docs/research/external-research-index.md. Los enlaces de
+  compra/donación que aparezcan en la descripción fuente se tratan como DENY: se eliminan, nunca se
+  copian al repo.
 - **Sin secretos:** la credencial de ABS no participa del discovery. No se lee, no se imprime, no se
   guarda en el dump ni en el candidato.
 

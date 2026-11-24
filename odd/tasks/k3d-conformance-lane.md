@@ -20,7 +20,7 @@ Delivery: `ask-on-risk`. **Risk: item 5 (delivery/CI gates)** — changes what b
 - [x] T3 — S6-S7: `k3d:up` ahora espera Cilium y `local-path-provisioner` antes de `done`; route `inline`.
 - [x] T4 — S4: stage 2 declara `SKIPPED BY DESIGN`, sin Flux bootstrap; README corregido en las dos líneas que lo daban por hecho; P7 sigue SIGNAL; route `inline`.
 - [x] T5 — S1-S4: `bash -n` PASS, `k3d:up --dry-run` PASS; staged k3d testing P4/P5 PASS, P7 SIGNAL, 0 FAIL, INCOMPLETE solo por P3/P6 live-only; full loop `done: all` con CNP gate PASS y connectivity `rc=1 — NOT A GATE`. **Risk: item 5** — verifier independiente PASS en 6/6; route `inline`.
-- [ ] T6 — S1: push branch y PR con template, `type:chore`, assignee `forgejo_admin`, sufijo `[fix/k3d-conformance-lane]`; route `inline`; pendiente.
+- [ ] T6 — S1: push branch y PR con template, `type:bug` (prefijo `fix/`), assignee `forgejo_admin`, sufijo `[fix/k3d-conformance-lane]`; route `inline`; pendiente.
 
 ## Log
 

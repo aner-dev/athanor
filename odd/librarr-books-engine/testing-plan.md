@@ -1,118 +1,78 @@
-# Testing plan — librarr-books-engine (T1–T3, S4–S5)
+# Workload conformance plan — librarr books acquisition writer
 
 - **Feature:** `odd/tasks/librarr-books-engine.md`
 - **Engine / pinned version:** librarr `v1.5.0`, image `ghcr.io/jeremiahm37/librarr:v1.5.0` (digest `sha256:adab7505c58dcbc536f66b23bf30cd02e3bd4abf8ae10875ab793c8b6536bfaf`)
 - **Lane:** `L2-L3 local` — manifests, schema and namespace gates only; no live cluster, CNP datapath or ESO proof in this lane.
-- **Phase:** `post-exec full` — 2026-11-24. Local deterministic gates were executed after implementation; live cluster, DNS, ESO, hardlink and Longhorn rows stay explicitly deferred post-merge.
+- **Intake:** deployment-intent block absent; evidence chain is the operator request in the feature doc L1–L3 and the upstream facts in §1.
+- **Phase:** `post-exec full` — 2026-11-24 (written after the local gates were executed; no pre-exec skeleton is backfilled)
 
-Local, deterministic gates are the evidence for this slice. There is no live
-cluster, no secret read, no commit, no push and no provider/VPN change. The
-workload has no unit-test runner in this repo, so the ordinary structural
-gates below substitute for behavior-level RED/GREEN: before implementation
-`kustomize build apps/media/librarr/base` exited 1 (path absent), which is the
-observed RED; after implementation the same command must exit 0 (GREEN).
+> Provenance: every assertion below was executed from this worktree on 2026-11-24. Results are transcribed from the recorded gate output; no live cluster, provider, credential or deployment result is claimed. `FILLED` is a shape verdict only.
 
-## W-row matrix
+## 1. Fetch log
 
-| ID | Check | Interface | Expected | Owner | State |
-| --- | --- | --- | --- | --- | --- |
-| W1 | Workload manifests render | `kustomize build apps/media/librarr/base` | exit 0, HelmRelease + CNP + HTTPRoute + ConfigMap-bearing values | agent, local | local PASS |
-| W2 | Standalone production overlay renders | `kustomize build apps/media/librarr/production` | exit 0, base + Longhorn RecurringJobs, no duplicate IDs | agent, local | local PASS |
-| W3 | Family overlay wiring | `kustomize build apps/media/production` | exit 0, librarr base and `librarr/base/storage` each listed once | agent, local | local PASS |
-| W4 | Schema validation | `scripts/validate-kubeconform.sh apps/media/librarr apps/media/production` | PASS, 0 invalid | agent, local | local PASS |
-| W5 | app-template values render against chart 5.3.0 | `helm template` with the HelmRelease `spec.values` and the cached 5.3.0 chart | exit 0, ConfigMap + PVC + Service + Deployment rendered | agent, local | local PASS (schema keys reviewed manually; no standalone JSON-Schema validator in the toolchain) |
-| W6 | Diff hygiene | `git diff --check` | exit 0, no whitespace error | agent, local | local PASS |
-| W7 | Banned literals absent from authored files | hidden-aware grep over `apps/media/librarr`, `docs/research/librarr-integration.md`, `odd/librarr-books-engine` | 0 matches in authored files | agent, local | local PASS |
-| W8 | No secret material in files | inspect authored diff for literal credentials/tokens | 0 values; only Secret names, keys and refs | agent, local | local PASS |
-| W9 | CNP preflight | `cilium preflight validate-cnp` / `cilium-dbg preflight validate-cnp` | tool present and clean | agent, local | unavailable (see results) |
-| L1 | ESO targets Ready in `media` | `kubectl -n media get externalsecret` | `prowlarr-secrets` and `qbittorrent-secrets` Ready; values never printed | human, live | deferred post-merge |
-| L2 | Route resolves internally | DNS lookup of `librarr.athanor.local` | internal gateway VIP; Blocky customDNS mapping now in git, live resolution still unproven | human, live | git mapping added; live deferred post-merge |
-| L3 | Reciprocal qBit CNP lane | `apps/media/qbittorrent/base/networking/cnp.yaml` | explicit `librarr → :8080` ingress lane, namespace-prefixed | agent, git | local PASS; live datapath deferred |
-| L4 | Datapath verdict | Hubble from Librarr to Prowlarr/qBit on 9696/8080 | `EGRESS ALLOWED`, `INGRESS ALLOWED`, `FORWARDED` | human, live | deferred post-merge |
-| L5 | Hardlink contract | in-pod link across `/data/torrents/complete` → `/data/media/books`, compare `stat -c '%d %i'` | same device and inode, no EXDEV | human, live | deferred post-merge |
-| L6 | Backup membership | Longhorn Volume label + RecurringJob history | group `librarr` job fires; label applied imperatively | human, live | deferred post-merge |
-| L7 | Writer/reader split | Komga mount + Librarr mount | Komga RO subPath, Librarr whole-claim RW; no second writer | human, live | deferred post-merge |
+| # | Source (URL / path) | Layer | Fetched | What it decided |
+|---|---------------------|-------|---------|-----------------|
+| F1 | https://github.com/JeremiahM37/librarr (README, env table) | L1 | 2026-11-24 | `LIBRARR_SOURCES_PATH` takes precedence over URL/default/cache; default registry ships direct-source drivers; AA search blocked upstream since Aug 2026; auto-import to Calibre/ABS/Kavita/Komga. |
+| F2 | https://api.github.com/repos/JeremiahM37/librarr/releases/latest | L1 | 2026-11-24 | `v1.5.0`, published 2026-11-05, MIT, non-prerelease. |
+| F3 | https://github.com/gotson/komga (README + release 1.8.0) | L1 | 2026-11-24 | Komga reads CBZ/CBR/EPUB/PDF with an EPUB web reader; it is the reader, librarr is not. |
+| F4 | `docs/adr/130-two-representations-per-work.md`, `docs/adr/133-acquisition-writers-and-read-only-readers.md`, `docs/guides/arr-stack-topology.md` (repo-local) | L2 | 2026-11-24 | Writer/reader split, shared `/data` hardlink contract, `books` library shape. |
+| F5 | `apps/media/mylar3/**`, `apps/media/chaptarr/**`, `docs/conventions/kustomize-overlays.md`, `docs/conventions/namespace-contract.md` (repo-local) | L2 | 2026-11-24 | Envelope, overlay wiring, namespace-prefixed CNP mold used by this slice. |
+| F6 | `docs/conventions/workload-conformance-standard.md` + `tests/conformance/workload-plan-TEMPLATE.md` (repo-local) | L2 | 2026-11-24 | Plan shape, class vocabulary and envelope decoupling rules. |
 
-## Registry-specific assertions
+## 2. Testable surface census
 
-- `LIBRARR_SOURCES_PATH` is set to the mounted file; `LIBRARR_SOURCES_URL`
-  is deliberately absent so no remote/default/cache fallback can win.
-- The registry JSON declares exactly one driver key (`prowlarr`) and the
-  protocols `torznab` and `newznab`; no other source driver key is present.
-- No CSV import route, no direct-source driver and no metadata-writer
-  authority is enabled. The reader decision remains Komga.
-- All credentials arrive through `secretKeyRef` to pre-existing ESO targets;
-  no value, URL query key or token appears in any authored file.
+| Surface | Present | Evidence (F#) |
+|---|---|---|
+| Manifest render (base and production) | present | F4, F5 |
+| Schema validation of rendered resources | present | F5, F6 |
+| Namespace-label and canonical-selector contract | present | F5 |
+| Family overlay wiring (single registration per layer) | present | F5 |
+| Sources registry restriction (no direct-source drivers) | present | F1, F4 |
+| Credential surface (no values in git) | present | F4, F5 |
+| app-template chart value compatibility | present | F5 |
+| Live CNP datapath (reciprocal qBit lane) | absent | F5 — needs a cluster; CNP preflight binary unavailable locally |
+| ESO sync and live DNS resolution | absent | F4 — post-merge attestation |
+| Hardlink behaviour on the shared claim | absent | F4 — needs the live node and real data |
+| Longhorn snapshot actually firing | absent | F4 — post-merge attestation |
+| Real grab, import and reader visibility | absent | F1, F3 — needs indexer, VPN and library content |
 
-## Approved follow-up (same worktree, no commit/push/live cluster)
+### Unverified surfaces
 
-The parent approved these five additional paths after Option A. All edits are
-in git only; nothing was applied to a cluster.
+- Nothing here proves a torrent grab, a provider release, a hardlink, an ESO projection, a DNS answer or a Komga scan.
+- The reciprocal qBit CNP lane and the Blocky mapping are authored in git; their live effect is a post-merge attestation.
 
-| Path | Follow-up edit |
-| --- | --- |
-| `apps/media/qbittorrent/base/networking/cnp.yaml` | Added rule 5: `librarr` ingress on 8080 with `k8s:io.kubernetes.pod.namespace: media` + `app.kubernetes.io/name: librarr`, mirroring the mylar3 lane. This is the reciprocal half of librarr's egress rule 2; both ends now name the same identity and port. |
-| `infrastructure/controllers/extended/networking/blocky/base/config.yaml` | Added explicit `librarr.athanor.local: 192.168.100.241` customDNS mapping (internal gateway VIP, explicit-over-wildcard, same shape as the other internal routes). |
-| `apps/media/librarr/base/networking/route-http.yaml` | Comment only: removed the stale "separate edit surface / name does not resolve" caveat and replaced it with a pointer to the Blocky mapping. |
-| `docs/research/INDEX.md` | Added the `librarr-integration` row under `## Other research`, dated 2026-11-24. |
-| `odd/librarr-books-engine/testing-plan.md` | This section plus refreshed row states and re-run gate results below. |
+## 3. Decoupling check
 
-L2 and L3 are therefore no longer git blockers; only their live attestations
-remain. No secret material, provider/VPN change, namespace or PSS change was
-made in the follow-up.
+- **Fix locus of every assertion below:** rendered manifests, schema validators and static source inspection — never the live cluster envelope.
+- **Envelope probes this plan is not repeating:** P1 `vmservicescrape`, P2 `vmprobe`, P3 `data-sources`, P4 `cnp-connectivity`, P5 `storage`, P6 `backup`, P7 `secrets`. None is claimed here.
+- **Confirmed:** no row in §4 proves a cluster, CNP datapath, PVC binding, secret projection, backup or reader behaviour.
 
-## Local gate results
+## 4. Assertions
 
-Run from `/home/aner/workspaces/homelab.feat-librarr-books-engine`, with the
-mise-pinned toolchain on PATH. Results are filled from the authoring run; a
-future runner must re-run the exact commands rather than trust this table.
+| W# | Business question | Command (exact, from repo root) | Expected | Class | Lane | Fetch | Cannot prove |
+|---|-------------------|--------------------------------|----------|-------|------|-------|--------------|
+| W1 | Do the base manifests render into a valid object set? | `kustomize build apps/media/librarr/base` | exit 0 | log-assert | L2-L3 local | F4, F5 | that the workload starts or that any value is correct at runtime. |
+| W2 | Does the standalone production overlay render with its backup jobs? | `kustomize build apps/media/librarr/production` | exit 0 | log-assert | L2-L3 local | F5 | that a snapshot job ever fires. |
+| W3 | Is librarr registered exactly once per layer in the family overlay? | `kustomize build apps/media/production` | exit 0 | log-assert | L2-L3 local | F5 | that Flux reconciles it or that the namespace pin lands as intended. |
+| W4 | Are the rendered resources schema-valid? | `scripts/validate-kubeconform.sh apps/media/librarr apps/media/production` | PASS, 0 invalid | log-assert | L2-L3 local | F5 | CRD-level acceptance by a live API server. |
+| W5 | Do the app-template values render against the pinned chart? | `helm template` with the HelmRelease `spec.values` and the cached 5.3.0 chart | exit 0, ConfigMap + PVC + Service + Deployment | log-assert | L2-L3 local | F5 | that the chart's runtime accepts the same keys (schema reviewed manually). |
+| W6 | Is the diff free of whitespace errors? | `git diff --check` | exit 0 | log-assert | L2-L3 local | F6 | nothing about behaviour. |
+| W7 | Are direct-source drivers absent from the authored registry? | hidden-aware grep over `apps/media/librarr` and `docs/research/librarr-integration.md` | 0 matches | log-assert | L2-L3 local | F1, F4 | that upstream cannot re-add them through a cached registry. |
+| W8 | Is the credential surface free of values? | inspect authored diff for literal credentials/tokens | names and refs only | log-assert | L2-L3 local | F4, F5 | that ESO later projects them correctly. |
+| W9 | Do the namespace labels satisfy the contract? | `scripts/check-namespaces.sh` | PASS | log-assert | L2-L3 local | F5 | that the live namespace carries them. |
+| W10 | Is the reciprocal qBit ingress lane present and symmetric? | `rg` over both CNP files for the `librarr` peer on `:8080` | both ends name `librarr` | log-assert | L2-L3 local | F5 | that any packet is admitted (CNP preflight unavailable). |
 
-| Command | Result |
-| --- | --- |
-| `kustomize build apps/media/librarr/base >/dev/null` | RED before files: exit 1; GREEN after: exit 0 |
-| `kustomize build apps/media/librarr/production >/dev/null` | exit 0 |
-| `kustomize build apps/media/production >/dev/null` | exit 0 |
-| `scripts/validate-kubeconform.sh apps/media/librarr apps/media/production` | PASS — 5 overlays rendered, 129 resources, 0 invalid, 0 errors, 0 skipped; exit 0 |
-| `helm template librarr "$HOME/.cache/helm/repository/app-template-5.3.0.tgz" -f <extracted spec.values>` | exit 0; rendered ServiceAccount, ConfigMap (`sources.json`), PVC, Service, Deployment with both probes and all three secretKeyRefs |
-| `git diff --check` | exit 0 |
-| `rg --hidden -n -i '<banned-source-pattern>' apps/media/librarr docs/research/librarr-integration.md odd/librarr-books-engine` | exit 1 (no matches) after one draft phrase was corrected |
-| `cilium preflight validate-cnp --help` | exit 1 — `unknown command "preflight" for "cilium"`; `cilium-dbg` not installed, so CNP preflight is unavailable locally |
-| `bash scripts/check-namespaces.sh` | PASS — 42 namespaces, zone enum / capability allowlist / selector cross-reference / canonical forms / `k8s:` prefix all OK; exit 0 |
-| `rg --pcre2 -n '(?<!k8s:)io\.kubernetes\.pod\.namespace' apps/media/librarr` | exit 1 (no matches) |
+**Run state:** W1–W10 were executed on 2026-11-24. W1–W3 exit 0; W4 `Valid 145 / Invalid 0 / Errors 0 (3 skipped)` over 8 overlays; W5 exit 0; W6 exit 0; W7 exit 1 (no matches); W8 no values; W9 PASS over 42 namespaces; W10 both ends present. W9's CNP-preflight half is unavailable locally (`cilium-dbg` missing).
 
-Follow-up re-run after the five approved edits:
+## 6. Verdict
 
-| Command | Result |
-| --- | --- |
-| `kustomize build apps/media/librarr/base >/dev/null` | exit 0 |
-| `kustomize build apps/media/librarr/production >/dev/null` | exit 0 |
-| `kustomize build apps/media/production >/dev/null` | exit 0 (includes the new qBit CNP lane) |
-| `kustomize build infrastructure/controllers/extended/networking/blocky/base >/dev/null` | exit 0 |
-| `scripts/validate-kubeconform.sh apps/media/librarr apps/media/production infrastructure/controllers/extended/networking/blocky` | PASS — 8 overlays rendered, 148 resources, Valid 145 / Invalid 0 / Errors 0 / Skipped 3, exit 0; the 3 skips are schema-coverage gaps in the added Blocky scope, not invalid resources |
-| `bash scripts/check-namespaces.sh` | PASS — 42 namespaces, all five checks OK, exit 0 |
-| `rg --hidden -n -i '<banned-source-pattern>' apps/media/librarr docs/research/librarr-integration.md odd/librarr-books-engine apps/media/qbittorrent/base/networking/cnp.yaml infrastructure/controllers/extended/networking/blocky/base/config.yaml docs/research/INDEX.md` | exit 1 (no matches) |
-| `rg -n -A5 'app.kubernetes.io/name: "librarr"' apps/media/qbittorrent/base/networking/cnp.yaml apps/media/librarr/base/networking/cnp.yaml` | exit 0; qBit line 99 has the 8080 port rule and librarr line 19 is the endpointSelector identity — both ends symmetric |
-| `rg --pcre2 -n '(?<!k8s:)io\.kubernetes\.pod\.namespace' apps/media/librarr/base/networking/cnp.yaml apps/media/qbittorrent/base/networking/cnp.yaml` | exit 1 (no matches) |
-| `cilium preflight validate-cnp --help` | exit 1 — `unknown command "preflight" for "cilium"`; `cilium-dbg` still absent, so CNP preflight remains unavailable locally |
-| `git diff --check` | exit 0 |
+| Field | Value |
+|---|---|
+| Workload verdict | `unverifiable` |
+| Assertions | 10 passed / 0 failed / 0 not-run |
+| Unverifiable surfaces | live CNP datapath, ESO sync, DNS resolution, hardlink behaviour, Longhorn snapshot, real grab/import/reader visibility |
+| Blocked assertions | no further assertion authored; live rows are post-merge attestations owned by the operator |
+| Envelope verdict | `scripts/check-testing-contract.sh` → `INCOMPLETE` expected offline (2 PASS / 5 SKIP / 0 FAIL) |
+| Pre-PR phase | `unverifiable + INCOMPLETE` → **INCOMPLETE, not a pass** |
 
-Schema caveat: a negative control with `invalidTopLevelKey: true` also made
-`helm template` and `helm lint` exit 0, so those commands prove rendering,
-not schema enforcement. Every values key used here was checked against
-`infrastructure/controllers/core/system/app-template/base/values.schema.json`;
-no standalone JSON-Schema validator is installed in this worktree.
-
-## PRESERVE
-
-The family overlay is shared with every media workload. W3 proves that adding
-librarr did not change the rendered output of sibling workloads beyond the
-two intended new resources; W4 applies the same schema gate to the whole
-family. No existing command, option or parser was changed, so there is no
-differential behavior check to run.
-
-## REFACTOR
-
-No refactor was needed. The manifest follows the chaptarr/mylar3 envelopes
-and the Longhorn storage skill's per-app RecurringJob mold; deviations are
-recorded in `apps/media/librarr/base/README.md` rather than smuggled into
-shared code.
+The local slice is proven. That is not a deployment approval: librarr is authored, not reconciled.

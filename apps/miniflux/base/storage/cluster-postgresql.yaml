@@ -24,6 +24,19 @@ spec:
       # (username/password/uri) and the workload consumes its `uri` key.
       dataChecksums: true
 
+  backup:
+    retentionPolicy: "30d"
+    barmanObjectStore:
+      destinationPath: "s3://athanor-backups/miniflux/"
+      endpointURL: "http://rustfs.rustfs.svc.cluster.local:9000"
+      s3Credentials:
+        accessKeyId:
+          name: miniflux-backup
+          key: s3_access_key
+        secretAccessKey:
+          name: miniflux-backup
+          key: s3_secret_key
+
   inheritedMetadata:
     labels:
       # ADR-145: keep CNPG volumes out of Velero filesystem backups.
@@ -35,8 +48,6 @@ spec:
       # Baseline rule ccnp-cloudnative-pg-operator-infrastructure selects
       # every CNPG instance through this key; omitting it breaks reconcile.
       athanor.io/db-engine: "postgresql"
-      # No athanor.io/requires-s3: Barman backup is deferred, so no S3 writer
-      # exists and the namespace deliberately has no s3-client capability.
-
-  # No backup stanza and no ScheduledBackup: there is no k8s/miniflux payload
-  # in contracts/contract.yaml, and adding one is a human-approved change.
+      # Barman is an S3 writer: the shared CCNP needs both this pod label and
+      # athanor.io/s3-client on the namespace (ADR-088 payload k8s/miniflux/miniflux).
+      athanor.io/requires-s3: "true"

@@ -6,7 +6,8 @@ metadata:
     # Capability plane: zone is mandatory; internal gates HTTPRoute attachment.
     athanor.io/network-zone: "apps"
     athanor.io/gateway: internal
-    # No s3-client label: Barman backup is deferred (see README.md).
+    # Barman backup is wired (ADR-145): shared S3 CCNP needs this capability.
+    athanor.io/s3-client: "true"
     # ccnp-metrics-target-ingress still gates scrape ingress on this label;
     # pod/Service scrape-target labels select the target, they do not open it.
     athanor.io/metrics-scrape: "true"

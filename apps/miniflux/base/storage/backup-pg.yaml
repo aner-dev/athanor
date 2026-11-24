@@ -1,0 +1,10 @@
+apiVersion: postgresql.cnpg.io/v1
+kind: ScheduledBackup
+metadata:
+  name: miniflux-db-daily-backup
+  namespace: miniflux
+spec:
+  immediate: true
+  schedule: "0 0 10 * * *" # 10:00 UTC, before the 11:00 Velero lane
+  cluster:
+    name: miniflux-db

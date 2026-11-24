@@ -1,5 +1,7 @@
 # Testing plan — librarr-books-engine (T1–T3, S4–S5)
 
+- **Phase:** `post-exec full` — 2026-11-24. Local deterministic gates were executed after implementation; live cluster, DNS, ESO, hardlink and Longhorn rows stay explicitly deferred post-merge.
+
 Local, deterministic gates are the evidence for this slice. There is no live
 cluster, no secret read, no commit, no push and no provider/VPN change. The
 workload has no unit-test runner in this repo, so the ordinary structural

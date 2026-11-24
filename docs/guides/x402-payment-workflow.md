@@ -100,13 +100,13 @@ The safe statement is: **local tooling is free; on-chain settlement is not**. Fo
 No wallet seed, real address, mainnet asset or paid API call is needed:
 
 ```sh
-TMPDIR=/var/tmp/agent-x402-tmp \
-CARGO_TARGET_DIR=/var/tmp/agent-x402-target \
-AGENT_X402_VAULT_PATH=/var/tmp/agent-x402-vault \
+TMPDIR=/var/tmp/agent-x402-next/tmp \
+CARGO_TARGET_DIR=/var/tmp/agent-x402-next/target \
+AGENT_X402_VAULT_PATH=/var/tmp/agent-x402-next/vault \
 AGENT_X402_WALLET=dry-run-wallet \
 AGENT_X402_POLICY_FILE=src/agent-x402/examples/testnet-policy.json \
-AGENT_X402_AUDIT_PATH=/var/tmp/agent-x402-audit.jsonl \
-AGENT_X402_URL=https://api.example.test/data \
+AGENT_X402_AUDIT_PATH=/var/tmp/agent-x402-next/audit.jsonl \
+AGENT_X402_URL='https://api.example.test/data?page=1' \
 AGENT_X402_AMOUNT=100000 \
 AGENT_X402_NETWORK=eip155:84532 \
 AGENT_X402_ASSET=USDC \

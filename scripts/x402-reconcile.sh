@@ -42,7 +42,7 @@ pf=$!
 sleep 2
 
 check_cmd 'health' curl -fsS "http://127.0.0.1:${PORT}/health"
-check_cmd 'supported' curl -fsS "http://127.0.0.1:${PORT}/api/supported"
+check_cmd 'supported' curl -fsS "http://127.0.0.1:${PORT}/supported"
 check_cmd 'metrics' curl -fsS "http://127.0.0.1:${PORT}/metrics"
 
 if [ "$fail" -eq 0 ]; then

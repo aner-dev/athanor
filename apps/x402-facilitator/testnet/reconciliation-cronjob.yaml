@@ -29,7 +29,7 @@ spec:
                   set -eu
                   base="http://x402-facilitator-testnet:8080"
                   curl -fsS "$base/health" >/dev/null
-                  curl -fsS "$base/api/supported" >/dev/null
+                  curl -fsS "$base/supported" >/dev/null
                   curl -fsS "$base/metrics" >/dev/null
                   echo "x402-reconcile: PASS"
               securityContext:

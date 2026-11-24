@@ -29,8 +29,8 @@ spec:
           main:
             image:
               repository: registry.athanor.local/athanor/x402-facilitator
-              tag: glibc-bookworm-6cdf127282f5
-              digest: sha256:0f37fe3839b67338fd4487054a25a00031acc7b456f862dc1b1907e9d4600ce2
+              tag: health-fix-20261124
+              digest: sha256:29e5e5530c1977469b3012be65a9dd1d35d44acfb6ec352bab26aa50f717ce4b
               pullPolicy: IfNotPresent
 
             env:
@@ -73,7 +73,7 @@ spec:
                 custom: true
                 spec:
                   httpGet:
-                    path: /api/health
+                    path: /health
                     port: http
                   initialDelaySeconds: 5
                   periodSeconds: 10

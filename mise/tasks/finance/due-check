@@ -1,0 +1,49 @@
+#!/usr/bin/env bash
+#MISE description="Report-only accountant due check against the private ledger (never publishes)"
+#
+# Thin wrapper around scripts/accountant-due-check.sh. The ledger and the
+# vendored fiscal rules stay in their private paths outside the repository;
+# this task only forwards --asof/--quiet and propagates the script's exit code.
+# No ntfy topic, no token, no cluster and no network are involved.
+set -euo pipefail
+
+die() {
+  printf 'finance:due-check: %s\n' "$*" >&2
+  exit 2
+}
+
+repo_root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)"
+args=()
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --asof)
+      [ $# -ge 2 ] || die 'missing value after --asof'
+      args+=(--asof "$2")
+      shift 2
+      ;;
+    --asof=*)
+      args+=(--asof "${1#--asof=}")
+      shift
+      ;;
+    --quiet)
+      args+=(--quiet)
+      shift
+      ;;
+    -h|--help|help)
+      bash "$repo_root/scripts/accountant-due-check.sh" --help
+      exit 0
+      ;;
+    --notify*|--publish*|--*topic*)
+      printf '%s\n' 'ERROR: publish requires separate per-operation authorization' >&2
+      exit 2
+      ;;
+    *)
+      die 'unsupported argument'
+      ;;
+  esac
+done
+
+exec bash "$repo_root/scripts/accountant-due-check.sh" check \
+  --ledger "$HOME/finances/ledger/events.jsonl" \
+  --rules "$HOME/finances/vendors/2026-11-22/fiscal-rules.json" \
+  "${args[@]}"

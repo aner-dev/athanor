@@ -16,9 +16,9 @@ Delivery: `ask-on-risk`. **Risk: item 5 (delivery/CI gates)** — changes what b
 ## Tasks
 
 - [ ] T1 — S1-S4: open this tracker as commit #1 before any script edit; route `inline`; commit pending.
-- [ ] T2 — S5: keep `cilium-dbg preflight validate-cnp` as the hard gate; make the full `cilium connectivity test` informational with `--single-node`, `--test '!/pod-to-world'`, JUnit + log artifacts, and rc echoed without aborting; route `inline`; commit pending.
-- [ ] T3 — S6-S7: add `cilium status --wait` and `kubectl -n kube-system rollout status deploy/local-path-provisioner --timeout=180s` to `k3d:up` so staged P4/P5 runs see CRDs and a ready provisioner; route `inline`; commit pending.
-- [ ] T4 — S4: make the loop's bootstrap stage honest (it is currently echo-only): either implement real Flux bootstrap or state explicitly that it is skipped and P7 remains SIGNAL; update the README claim; route `inline`; commit pending.
+- [x] T2 — S5: Stage 3 CNP preflight sigue siendo el único gate; Stage 4 connectivity es informativa con `--single-node`, `--test '!/pod-to-world'`, JUnit + log y rc visible; route `inline`.
+- [x] T3 — S6-S7: `k3d:up` ahora espera Cilium y `local-path-provisioner` antes de `done`; route `inline`.
+- [x] T4 — S4: stage 2 declara `SKIPPED BY DESIGN`, sin Flux bootstrap; README corregido en las dos líneas que lo daban por hecho; P7 sigue SIGNAL; route `inline`.
 - [ ] T5 — S1-S4: static checks (`bash -n`, dry-runs), full `k3d:loop all` with rootful socket, and `CONFORMANCE_CLUSTER=k3d mise run testing:contract`; report exact verdicts. **Risk: item 5** — independent verifier required before declaring done; route `inline`; commit pending.
 - [ ] T6 — S1: push branch and open PR with template body, `type:chore`, assignee `forgejo_admin`, title suffix `[fix/k3d-conformance-lane]`; route `inline`; commit/PR pending.
 

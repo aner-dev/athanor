@@ -1,7 +1,8 @@
 # ADR-146: Ente Photos Deployment Vehicle — bjw-s app-template
 
-Status: Proposed
+Status: Accepted
 Date: 2026-11-24
+Last Reviewed: 2026-11-24
 Deciders: Aner
 Technical Domain: Application Deployment / Chart Vehicle
 Related ADRs: ADR-113, ADR-045, ADR-047, ADR-052, ADR-088, ADR-145

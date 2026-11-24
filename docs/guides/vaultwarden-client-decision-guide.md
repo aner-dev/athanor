@@ -8,6 +8,8 @@ credential lives* and *which single browser path fills it*. The daily procedure 
 [Vaultwarden human guide](vaultwarden-human-guide.md); this document explains the trade-offs and
 what configuration can actually be codified.
 
+For "why does this exist at all", see [Vaultwarden usage intent](vaultwarden-usage-intent.md).
+
 ## Verdict first
 
 | Your real situation | Choose | What you still accept |

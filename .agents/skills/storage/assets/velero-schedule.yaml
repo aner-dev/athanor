@@ -17,7 +17,7 @@ spec:
     includedNamespaces:
       - <app>
     # CNPG data stays out: Barman owns it. Exclusion is enforced via
-    # volumePolicies matching the longhorn-postgres class name (guide §5.3)
+    # CNPG PVCs opt out via velero.io/exclude-from-backup (ADR-145)
     # plus explicit resource excludes here as a belt:
     excludedResources:
       - clusters.postgresql.cnpg.io

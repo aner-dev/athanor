@@ -49,7 +49,7 @@ No se encontró guía autoritativa upstream de tamaño de DB: cualquier cifra de
 ## 6. Estado local y límites de la evidencia
 
 - `apps/miniflux/base/helm-release.yaml` no define ninguna variable `CLEANUP_*`; solo `DATABASE_URL`, `METRICS_*` y las dos variables de proxy. **Aplican los defaults de la §3.** No hay retención por feed ni excepción local escrita.
-- `apps/miniflux/base/README.md` documenta 5 GiB + 3 GiB (`longhorn-postgres`) y el gap de backup: sin payload `k8s/miniflux`, sin `barmanObjectStore` y sin `ScheduledBackup`.
+- `apps/miniflux/base/README.md` documenta 5 GiB + 3 GiB (`longhorn-strict-local`, ADR-145) y el lane de backup ya cableado: payload `k8s/miniflux`, `barmanObjectStore` y `ScheduledBackup` diario. El backup `20261124T174603` fue restaurado con conteos idénticos antes del cutover; las PVCs live están en `longhorn-strict-local`.
 - No hay decisión de retención específica de Miniflux en `docs/` ni en `odd/tasks/miniflux.md`; este documento es el primer registro del criterio.
 - Hoy vmsingle solo tiene metadata `scrape_*` para el job `miniflux`: **no hay series de aplicación** que permitan graficar evolución de entradas o tamaño. Un estudio necesita muestreo programado de DB/conteos o instrumentación `/metrics` confirmada de extremo a extremo; `METRICS_COLLECTOR=1` en el manifest no prueba que las series existan en TSDB.
 

@@ -10,6 +10,11 @@ spec:
 
   enablePDB: false
 
+  inheritedMetadata:
+    labels:
+      # ADR-145: keep CNPG volumes out of Velero filesystem backups.
+      velero.io/exclude-from-backup: "true"
+
   affinity:
     enablePodAntiAffinity: false
 

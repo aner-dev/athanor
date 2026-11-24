@@ -12,7 +12,9 @@ resources:
   - networking/route-http.yaml
   - observability/service-scrape.yaml
   - security/external-secret.yaml
+  - security/external-secret-backup.yaml
   - storage/cluster-postgresql.yaml
+  - storage/backup-pg.yaml
   - storage/cnp-db.yaml
 
 labels:

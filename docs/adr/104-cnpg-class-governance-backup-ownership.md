@@ -1,6 +1,6 @@
 # ADR-104: CNPG Class Governance + Backup Ownership Arbiter
 
-- **Status:** Proposed
+- **Status:** Superseded by ADR-145 (unified strict-local class; class-name skip rule retired)
 - **Date:** 2026-10-29
 - **Deciders:** Aner
 - **Technical Domain:** Storage

@@ -30,7 +30,7 @@ Del homelab (evidencia file/cached):
 | --- | --- |
 | Apps privadas, Tailnet + Authelia, sin exposición pública | `docs/conventions/website-exposure.md:16-17`; ADR-119:21-28 |
 | Secretos en OpenBao vía ESO; nunca SOPS bajo `apps/` | ADR-088:27-29; ADR-032 |
-| Postgres canónico → CNPG + `longhorn-postgres` + Barman | ADR-023/047/052 |
+| Postgres canónico → CNPG + `longhorn-strict-local` + Barman (ADR-145) | ADR-145/047/052 |
 | `athanor-media` ya nombra “Miniflux assets” | `docs/adr/047-rustfs-s3-buckets-naming-convention.md:17` |
 | ntfy ya enruta apps tipo Miniflux a `athanor-services` | `infrastructure/controllers/extended/observability/victoriametrics/base/observability/alerts/alerts-manager-ntfy.yaml:56` |
 | Chart: vendor si existe, else app-template, raw solo con reason | ADR-113:13; `AGENTS.md:48` |
@@ -78,7 +78,7 @@ No existe workload ni ADR de lector RSS en `apps/` ni `docs/adr/`. La decisión 
 | --- | --- | --- |
 | Exposición | internal-only, Tailnet + Authelia | `website-exposure.md:16-17`, ADR-119 |
 | Secretos | ESO + OpenBao para OIDC client secret; no SOPS en `apps/` | ADR-088, ADR-032 |
-| Storage | Postgres → `longhorn-postgres` + Barman; assets → `athanor-media` | ADR-023/047/052 |
+| Storage | Postgres → `longhorn-strict-local` + Barman (ADR-145); assets → `athanor-media` | ADR-145/047/052 |
 | Observability | `METRICS_COLLECTOR=1` + `VMServiceScrape`; stdout; sin traces; dashboard o “no dashboard — reason” | docs Miniflux + `workload-decision-review` |
 | Chart | bjw-s app-template con pin OCI compartido + digest; excepción documentada a la regla “vendor chart wins” (§12) | §12; ADR-113; `AGENTS.md:48` |
 | Imagen | tag exacto + digest; nunca `:latest` | ADR-009/015 |
@@ -154,7 +154,7 @@ Fuentes: [ArtifactHub](https://artifacthub.io/api/v1/packages/helm/gabe565/minif
 | Eje | Costo de la vía nativa (`gabe565/miniflux`) | Costo de la vía bjw-s app-template |
 | --- | --- | --- |
 | Identidad de imagen | El values no expone `digest`: hay que mirror/patch el chart para fijarlo, o aceptar sólo tag. | Digest explícito en el values del workload, apoyado en el pin OCI compartido y revisado. |
-| Base de datos | Trae Bitnami PostgreSQL con persistencia desactivada: hay que desactivarlo y además responder por qué no CNPG. | PostgreSQL queda fuera del vehículo: CNPG + Barman siguen siendo el carril canónico (ADR-023/047/052). |
+| Base de datos | Trae Bitnami PostgreSQL con persistencia desactivada: hay que desactivarlo y además responder por qué no CNPG. | PostgreSQL queda fuera del vehículo: CNPG + Barman siguen siendo el carril canónico (ADR-145/047/052). |
 | Secretos y OIDC | Env genérico sin `_FILE` ni knob OIDC; el contrato del chart no cubre ESO file/env. | Secretos por ESO en archivo/env, con `OAUTH2_*_FILE` cuando corresponda. |
 | Red y observabilidad | Sin CNP por workload; `serviceMonitor` default off y restringido a loopback. | CNP standalone con FQDN explícitos y scrape como contrato, sin key `networkpolicies`. |
 | Mantenimiento | Auditar un chart de 2025-02, su dependencia `common` y un PR abierto desde entonces; además resolver el pin de imagen. | Autoría y schema-check de values propios, y mantener manualmente los env-keys en cada upgrade. |
@@ -254,7 +254,14 @@ Estados: `DEPLOYED` (manifest y, cuando se indica, prueba), `PARKED`, `DANGLING`
 
 **Implementado en manifiestos:** namespace `miniflux`, HelmRelease app-template para `miniflux/v2:2.3.5` y para `gost:2.12.0`, CNPG `miniflux-db` en `longhorn-postgres`, dos CNP (app y proxy), HTTPRoute `miniflux.athanor.local` con Authelia ext-authz, `VMServiceScrape`, ReferenceGrant y adopción en `apps/kustomization.yaml`. Commits: `d9114ba2` (workload) y `5aaae8f0` (allowlist de scrape).
 
-**No reclamo:** anonimato Tor (no hay pin de imagen ni prueba de fuga), digest de Miniflux (Docker Hub 401 / GHCR 404), Barman/S3 (sin payload `k8s/miniflux` en `contracts/contract.yaml`), OIDC nativo de la app (la protección es ext-authz en el borde), ni validez live de `/metrics` y SSRF con `HTTP_PROXY`.
+**Corrección 2026-11-24 (ADR-145):** este párrafo registra el estado de
+2026-11-21, no el binding actual. El manifiesto converge `miniflux-db` a
+`longhorn-strict-local` con `velero.io/exclude-from-backup: "true"`
+(commit `c2e0c65d`). Actualización 2026-11-24: el cutover ya se ejecutó con
+backup Barman verificado y restore idéntico (44/3607/2); las PVCs canónicas
+están en `longhorn-strict-local`. Ver `odd/tasks/storage-class-convergence.md`.
+
+**No reclamo:** anonimato Tor (no hay pin de imagen ni prueba de fuga), digest de Miniflux (Docker Hub 401 / GHCR 404), OIDC nativo de la app (la protección es ext-authz en el borde), ni validez live de `/metrics` y SSRF con `HTTP_PROXY`. Barman/S3 sí tiene payload `k8s/miniflux` y backup con restore probado; ver el tracker de convergencia.
 
 **Gates locales observados:** kustomize 2/2, kubeconform 16/16, values-subset 30/0, namespace y label-taxonomy PASS, scrape-labels PASS después de registrar el binding chart-owned como UNKNOWN con expiry 2027-03-31, diff check limpio. `mise run testing:contract` dio **INCOMPLETE** (P1/P2 PASS, P3-P7 SKIP sin cluster), nunca PASS.
 

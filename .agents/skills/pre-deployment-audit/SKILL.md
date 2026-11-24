@@ -297,7 +297,7 @@ Owners (cited, never restated):
   `docs/conventions/app-template-values-subset.md` — values shape (G4); ADR-113 vehicle,
   ADR-065 `helm show values` at pin.
 - `.agents/skills/storage/SKILL.md`, `docs/guides/storage-management.md` — class/backup
-  triage and §5.x floors (G5); ADR-023 `longhorn-postgres`, ADR-047/052 buckets,
+  triage and §5.x floors (G5); ADR-145 `longhorn-strict-local`, ADR-047/052 buckets,
   ADR-098 PVC lifecycle.
 - `docs/guides/namespace-label-contract.md` §2, `.agents/skills/design-cilium-policy/SKILL.md`
   — labels and policy (G6/G7).

@@ -549,6 +549,28 @@ spec:
         - apps/miniflux/base/helm-release.yaml
       notes: "Admin payload also carries the mirrored Miniflux OIDC client secret; the same operator-supplied value is projected into k8s/authelia/authelia.oidc_client_miniflux_secret."
 
+    # --- miniflux --------------------------------------------------------
+    - namespace: miniflux
+      path: k8s/miniflux/miniflux
+      responsibility: backup
+      target:
+        secretName: miniflux-backup
+        keys:
+          s3_access_key: s3_access_key
+          s3_secret_key: s3_secret_key
+      properties:
+        - name: s3_access_key
+          generator: external:MINIFLUX_S3_ACCESS_KEY
+          rotationClass: external
+          rotationOwner: rustfs
+        - name: s3_secret_key
+          generator: external:MINIFLUX_S3_SECRET_KEY
+          rotationClass: external
+          rotationOwner: rustfs
+      consumers:
+        - apps/miniflux/base/storage/cluster-postgresql.yaml
+      notes: "Barman PITR baseline required before the ADR-145 live PVC cutover"
+
     # --- navidrome -------------------------------------------------------
     - namespace: media
       path: k8s/media/navidrome/client

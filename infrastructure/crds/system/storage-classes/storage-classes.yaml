@@ -84,21 +84,3 @@ parameters:
   fsType: "ext4"
   dataLocality: "disabled"
   nfsOptions: "vers=4.1,noresvport,soft"
----
-# Dedicated CNPG class per ADR-023 (strict-local + single replica; HA lives in
-# the CNPG application layer). One shared class for ALL database workloads:
-# per-workload isolation comes from separate PVCs/namespaces, and Velero
-# volumePolicies match on exactly one class name for the CNPG skip rule.
-apiVersion: storage.k8s.io/v1
-kind: StorageClass
-metadata:
-  name: longhorn-postgres
-provisioner: driver.longhorn.io
-allowVolumeExpansion: true
-reclaimPolicy: Retain
-volumeBindingMode: WaitForFirstConsumer
-parameters:
-  numberOfReplicas: "1"
-  fsType: "ext4"
-  dataLocality: "strict-local"
-  disableRevisionCounter: "true"

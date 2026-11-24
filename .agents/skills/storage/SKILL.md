@@ -3,7 +3,7 @@ name: storage
 description: >
   Trigger: storage class choice, PVC sizing, CNPG vs sqlite decision,
   backup lane (Barman/Velero/Longhorn), VolumeSnapshotClass selection,
-  Longhorn RecurringJob authoring, longhorn-postgres migration, minimal-DB
+  Longhorn RecurringJob authoring, CNPG storage convergence (ADR-145), minimal-DB
   backup floor, PVC lifecycle gates. Split-HOW owner for storage authoring;
   WHAT lives in docs/guides/storage-management.md (never duplicated here).
   Referenced from workload-decision-review triage Q0-Q2.
@@ -44,8 +44,10 @@ normative; this skill only shows how to write the YAML.
    (`allowVolumeExpansion: true` on all Longhorn classes); shrinking is not.
 2. **CNPG-vs-sqlite matrix HOW** (guide §5.2): CNPG → full `Cluster`
    baseline per `assets/cnpg-backup-stanza.yaml` (storage + walStorage on
-   `longhorn-postgres` + backup stanza). Sqlite → single PVC on
-   `longhorn-strict-local` + WAL-safe `.backup` copies, never live `tar`.
+   `longhorn-strict-local` + backup stanza; CNPG-generated PVCs carry
+   `velero.io/exclude-from-backup: "true"` via `inheritedMetadata.labels`
+   (ADR-145). Sqlite → single PVC on `longhorn-strict-local` + WAL-safe
+   `.backup` copies, never live `tar`.
    Cache/queue → `longhorn-media-xfs` / `longhorn-distributed`, snapshots
    only. Ephemeral → `local-path-delete` (default) or `local-path-retain`.
 3. **Ownership arbiter SPLIT + 5-lane WHEN** (guide §5.3): Velero owns
@@ -61,14 +63,16 @@ normative; this skill only shows how to write the YAML.
    Never `bak` for the Velero durable copy (Velero owns its transient
    snapshots). `longhorn-snapshot-vsc` does not exist — grep before
    authoring. Baseline: `assets/volumesnapshot.yaml`.
-5. **longhorn-postgres migration HOW** (guide §5.8): PVCs are immutable —
-   no in-place class change. Verify latest restorable Barman backup (§3
-   pre-window proof) → provision replacement on `longhorn-postgres` in a
-   staging namespace/overlay → Barman PITR recovery stanza into the new
-   volumes → verify via consumer path → cut over → delete old PVC/PV only
-   after nothing binds them. `existingClaim`-first (ADR-098 D3); never
-   assume rollback rebinds (D5). Live drift (3 clusters still on
-   `longhorn-strict-local`) resolves via the owning ADR (T3), not here.
+5. **CNPG class convergence HOW** (guide §5.8, ADR-145): target is
+   `longhorn-strict-local` for every CNPG `storage` + `walStorage`; the
+   `strict-local` → `longhorn-postgres` migration is withdrawn. PVCs are
+   immutable — no in-place class change. The only live drift is Miniflux
+   PVCs still on the deleted class until a verified backup/restore cutover.
+   Verify latest restorable Barman backup (§3 pre-window proof) → provision
+   replacement on `longhorn-strict-local` in a staging namespace/overlay →
+   Barman PITR recovery stanza into the new volumes → verify via consumer
+   path → cut over → delete old PVC/PV only after nothing binds them.
+   `existingClaim`-first (ADR-098 D3); never assume rollback rebinds (D5).
 6. **Minimal-DB backup floor** (guide §5.5): every CNPG Cluster ships the
    `assets/cnpg-backup-stanza.yaml` stanza (`retentionPolicy: "30d"`,
    destination + endpoint + credentials; compression/WAL tuning optional).
@@ -100,7 +104,7 @@ normative; this skill only shows how to write the YAML.
 
 | Asset | Use |
 |---|---|
-| `assets/cnpg-backup-stanza.yaml` | Minimal CNPG Cluster: `longhorn-postgres` storage+WAL, Barman floor stanza |
+| `assets/cnpg-backup-stanza.yaml` | Minimal CNPG Cluster: `longhorn-strict-local` storage+WAL, Velero opt-out label, Barman floor stanza |
 | `assets/scheduledbackup.yaml` | `ScheduledBackup` daily base backup (10:00 stagger norm) |
 | `assets/volumesnapshot.yaml` | On-demand `VolumeSnapshot` on `longhorn-snap` + VSC selection note |
 | `assets/recurringjob.yaml` | Daily snapshot + weekly S3 `RecurringJob` pair (per-app group, `longhorn-system`) |
@@ -111,7 +115,8 @@ Conventions: per-app RecurringJob group (never `default`), jobs in
 `longhorn-system` via a pin-free overlay (guide §5.6 +
 `docs/conventions/longhorn-recurring-jobs.md`); Longhorn S3 needs no
 per-job wiring (cluster `defaultBackupStore`); Velero excludes CNPG data
-(volumePolicies match on the `longhorn-postgres` class name).
+(CNPG PVCs carry `velero.io/exclude-from-backup: "true"` via
+`inheritedMetadata.labels`, ADR-145; there is no `volumePolicies` rule).
 
 ## References (norms, never duplicated)
 

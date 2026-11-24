@@ -13,9 +13,9 @@ spec:
     ttl: 720h # 30d
     includedNamespaces:
       - headscale-system
-    # CNPG data stays out: Barman owns it. Exclusion is belt-and-braces on top
-    # of the volumePolicies skip rule matching the longhorn-postgres class
-    # name (guide §5.3) — sqlite file PVCs have no CNPG resources to match.
+    # CNPG data stays out: Barman owns it. CNPG-generated PVCs carry
+    # velero.io/exclude-from-backup=true via inheritedMetadata.labels
+    # (ADR-145); excludedResources below removes the CNPG control objects.
     excludedResources:
       - clusters.postgresql.cnpg.io
       - scheduledbackups.postgresql.cnpg.io

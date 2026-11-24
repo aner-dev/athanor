@@ -5,6 +5,23 @@ Audience: operator deciding whether the backup plane is ready, and reviewer chec
 
 **Answer:** run `tests/scripts/test-velero-kopia-plane.sh`. `fail=0` means every hard invariant of the plane holds. `warn>0` means the plane can back up and restore, but an operational risk remains; `--strict` turns warnings into a non-zero exit.
 
+This harness is the Velero-specific **L6 post-reconcile behavioral check** defined by [Testing & Validation](testing-and-validation.md). It does not replace L1–L4 validation or the pre-PR testing contract; it answers what only a cluster can answer once `main` has reconciled. Its hard invariants are **GATE**; its two current WARNs are **SIGNAL** until their own lanes close.
+
+## Where this fits in the cluster testing standard
+
+| Cluster layer / gate | Velero + Kopia application | Owner | Status here |
+| --- | --- | --- | --- |
+| L1 syntax + extended | YAML and Flux fields of the HelmRelease, Schedule, CRDs and ESO overlays | `validate-yaml.sh` | covered upstream by the repo gate; not re-run by this harness |
+| L2 render | `kustomize build` of `infrastructure/crds/system`, velero controller and app overlays | `validate-kustomize.sh` | GATE in CI; the harness reads the rendered live object instead |
+| L3 schema | rendered `Backup`, `Schedule`, `PodVolumeBackup`, `BackupRepository` CRs | `validate-kubeconform.sh` | GATE in CI; 13 vendored `velero.io` CRDs checked live |
+| L4 policy | privileged PSS on the velero namespace, S3 lane labels, no dead capability labels | CCNP + namespace contract | **GATE** in this harness (PSS, labels, CCNP valid) |
+| L6 server-side | `kubectl apply --dry-run=server` pre-merge; live objects post-merge | Flux / live cluster | pre-merge substitute; post-merge this harness reads `status` and behavior |
+| L6 backup behavioral | did bytes reach object storage, and can they be read back? | this script + documented restore drill | **GATE** for a Completed Backup with a Kopia PVB; **SIGNAL** for reliability warnings |
+| Envelope pre-PR (`testing:contract`) | `mise run testing:contract` with the lane's declared `CONFORMANCE_CLUSTER` | lane | `INCOMPLETE` offline is fail-closed, **not** a pass; k3d/live halves are required for `PASS` |
+| Plan pre-PR (`testing:workload`) | `mise run testing:workload` for `odd/<feat>/testing-plan.md` | lane | `FILLED` means a filled plan exists, never that the workload passed |
+
+Fail-closed reading: an `INCOMPLETE` contract verdict cannot be reported as green, and `fail=0 warn=2` here cannot be reported as “fully done”. The lane order lives in `docs/conventions/verifier-registry.md` §“Where the testing contract runs”.
+
 ## Quick path
 
 ```sh
@@ -44,6 +61,8 @@ The probe creates a `velero-doneness-probe-*` Backup of `headscale-system`, wait
 | Controller stall | Observed twice when many PVR/Backup objects were deleted in sequence | New Restore CRs sat with no `.status` and no logs until `kubectl rollout restart deployment/velero-velero -n velero`. |
 
 `fail=0 warn=0` is the only honest “fully done” state. Today this cluster is **operationally capable but not fully done**: backup and restore work, while schedule reliability and repository maintenance remain open.
+
+Both warnings have their own fix lane and testing plan: `odd/tasks/velero-daily-schedule-reliability.md` (node-level DNS/RustFS outage) and `odd/tasks/velero-kopia-maintenance-job.md` (deployment-name mismatch). Do not close either warning with a prose note; close it with a `--strict` run that reaches `fail=0 warn=0`.
 
 Observed run on 2026-11-24 after the storage-convergence merge: `fail=0 warn=2`; the probe Backup completed and produced 4 Completed Kopia PVBs with `uploaderType: kopia`. The two warnings are the ones listed above and are deliberately not hidden. A previous probe run failed only because the Velero server had stalled; `kubectl rollout restart deployment/velero-velero -n velero` cleared it. That stall is itself part of the reliability warning.
 

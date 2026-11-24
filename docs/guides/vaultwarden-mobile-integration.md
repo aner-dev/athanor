@@ -1,10 +1,17 @@
 # Vaultwarden mobile integration — requirements and recorded state
 
-Status: documentation only (S9/T9 of `odd/tasks/vaultwarden-integration.md`).
+Status: **DEFERRED — post-headscale fix setup operation** (operator decision,
+2026-11-24). Do not start this slice until the headscale/tailnet fix is complete
+and the phone node `honor-x6a-plus` (node 5) reports `Connected` with the
+`192.168.100.0/24` route accepted. Mobile is not a Vaultwarden defect: it is
+blocked by tailnet enrollment and by a phone-trusted TLS origin, neither of
+which is in place. A public route remains unauthorized (ADR-134).
+
+The rest of this document records the requirements for that later operation.
 No cluster, no kubectl, no phone enrollment and no secret value belong to this
 slice. The edge/network tests in `odd/vaultwarden/testing-plan.md` are all
-**PENDING**, and the tailnet is **not** described here as fixed. Exposure is
-ADR-134 Option A: internal-only `*.athanor.local`, no public route.
+**PENDING**. Exposure is ADR-134 Option A: internal-only `*.athanor.local`,
+no public route.
 
 ## What the Bitwarden mobile client actually needs
 

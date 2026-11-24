@@ -1,5 +1,8 @@
 # Testing plan — al-vuelo capture bridge (T1–T5, S1–S6)
 
+- **Feature:** `odd/tasks/al-vuelo-capture-bridge.md`
+- **Engine / pinned version:** repo-local Python 3 bridge (`scripts/al-vuelo/*`, `mise run al-vuelo:capture`) reusing the existing faster-whisper transcript pipeline; no new ASR engine.
+- **Lane:** `L2-L3 local` — offline fake-vault/fake-Komga tests only; no live cluster or real PKM write.
 - **Phase:** `post-exec full` — 2026-11-24. Offline fake-vault and fake-Komga suites were executed after implementation; live Komga and real vault writes stay deferred post-merge.
 
 Scope: offline proof of the locator contract, Komga state adapter, voice note

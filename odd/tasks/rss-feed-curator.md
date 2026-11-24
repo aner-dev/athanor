@@ -15,7 +15,7 @@ S4. "Tenemos a Gentic Skills de Mini Flux, y si no es así, creo que deberíamos
 T1 [x] S1-S4 — Research verified feed sources for Berserk, One Piece and broader manga news; classify official/aggregator/bridge and reject unproven URLs; route: gentle-ai-explore; commit: this slice.
 T2 [x] S1, S3, S4 — Create `.agents/skills/rss-feed-curator/SKILL.md` with LLM-first trigger, hard rules, decision table, reconcile workflow and output contract; route: gentle-ai-worker; commit: this slice.
 T3 [x] S2 — Add verified manga feed entries to `apps/miniflux/config/feeds.yaml` and update Miniflux README/tests as needed; route: gentle-ai-worker; commit: this slice.
-T4 [ ] S1-S4 — Parent verification: feed parseability, registry tests, skill validation, live read-only `--check` then `--apply` with temporary API key; route: parent inline; commit: pending.
+T4 [x] S1-S4 — Parent verification: feed parseability, registry tests, skill validation, live read-only `--check` then `--apply` with temporary API key; route: parent inline; commit: this slice.
 T5 [ ] S1-S4 — CI, merge and post-merge proof; route: parent inline; commit: pending.
 T6 [ ] S1 — Clean owned merged lane with `limpia` token; route: parent inline; commit: n/a.
 
@@ -33,3 +33,5 @@ L6 (delivery blocker): branch `feat/rss-feed-curator` was pushed successfully ov
 L7 (retry and live correction, 2026-11-24): after the operator added temporary hosts entries, PR #863 was created and live apply was attempted. Miniflux rejected the first new feed with `fetcher: ... darkhorse.com ... Service Unavailable` through the gost fetcher, although direct XML fetch returned 200. Dark Horse entries were removed from the active registry and recorded as a research gap; MangaUpdates Berserk release RSS was added as an explicitly labelled community source. Live apply is retried with the corrected registry.
 
 L8 (second live correction): the retry then failed on Hakusensha Berserk search RSS with the same `fetcher: ... Service Unavailable` through gost. Hakusensha was removed from the active registry and recorded beside Dark Horse as a research gap. Active sources are now ANN, MAL, MangaUpdates One Piece, MangaUpdates Berserk and Crunchyroll News. Live apply is retried again; no further source will be added without successful fetch evidence.
+
+L9 (successful live apply, 2026-11-24): with only fetch-verified sources active, `--check` reported exactly three missing feeds, `--apply` created feeds 20-22 (`changes=3`), post-check printed `NO DRIFT`, and OPML export produced 44 lines. Temporary API key was deleted. Local gates: reconcile 34/34, domain profiles 24/24, manga sources 9/9, yq, shellcheck and diff check PASS.

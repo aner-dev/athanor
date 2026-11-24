@@ -1,5 +1,5 @@
 use anyhow::Result;
-use axum::routing::get;
+use axum::{routing::get, Router};
 use prometheus_client::encoding::text::encode;
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -61,11 +61,7 @@ async fn main() -> Result<()> {
 
     let metrics = Arc::new(Metrics::default());
 
-    // Start with the x402 handlers router and add our custom routes
-    let app = handlers::routes().with_state(state.clone())
-        .route("/health", get(health_check))
-        .route("/metrics", get(metrics_handler))
-        .with_state(metrics);
+    let app = build_app(state, metrics);
 
     let listener = TcpListener::bind("0.0.0.0:8080").await?;
     info!("x402 facilitator listening on http://0.0.0.0:8080");
@@ -77,8 +73,15 @@ async fn main() -> Result<()> {
     Ok(())
 }
 
-async fn health_check() -> &'static str {
-    "OK"
+fn build_app(
+    state: Arc<FacilitatorLocal<SchemeRegistry>>,
+    metrics: Arc<Metrics>,
+) -> Router {
+    // handlers::routes() already serves /health; add only our custom route.
+    handlers::routes()
+        .with_state::<Arc<Metrics>>(state)
+        .route("/metrics", get(metrics_handler))
+        .with_state(metrics)
 }
 
 async fn metrics_handler(
@@ -92,16 +95,31 @@ async fn metrics_handler(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use axum::Router;
     use axum_test::TestServer;
 
-    #[tokio::test]
-    async fn test_health_endpoint_returns_200() {
-        let app = Router::new().route("/health", get(health_check));
-        let server = TestServer::new(app);
+    fn test_server() -> TestServer {
+        let state = Arc::new(FacilitatorLocal::new(SchemeRegistry::default()));
+        let app = build_app(state, Arc::new(Metrics::default()));
+        TestServer::new(app)
+    }
 
-        let response = server.get("/health").await;
+    #[tokio::test]
+    async fn test_application_health_route_is_registered_once() {
+        let server = test_server();
+
+        let health = server.get("/health").await;
+        let supported = server.get("/supported").await;
+        assert_eq!(health.status_code(), 200);
+        assert_eq!(supported.status_code(), 200);
+        assert_eq!(health.text(), supported.text());
+    }
+
+    #[tokio::test]
+    async fn test_metrics_route_still_works() {
+        let server = test_server();
+
+        let response = server.get("/metrics").await;
         assert_eq!(response.status_code(), 200);
-        assert_eq!(response.text(), "OK");
+        assert!(response.text().contains("x402_payments_total"));
     }
 }

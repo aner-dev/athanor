@@ -27,7 +27,7 @@ kubectl -n finance-hub logs deploy/x402-facilitator-testnet --tail=80
 ```sh
 kubectl -n finance-hub port-forward deploy/x402-facilitator-testnet 18080:8080
 curl -fsS http://127.0.0.1:18080/health
-curl -fsS http://127.0.0.1:18080/api/supported
+curl -fsS http://127.0.0.1:18080/supported
 curl -fsS http://127.0.0.1:18080/metrics | rg '^x402_'
 ```
 
@@ -55,7 +55,7 @@ mise run bao:audit --live
 kubectl -n finance-hub rollout restart deploy/x402-facilitator-testnet
 ```
 
-Verify the pod becomes Ready and `/api/supported` still reports Base Sepolia only.
+Verify the pod becomes Ready and `/supported` still reports Base Sepolia only.
 
 ## Reconciliation
 

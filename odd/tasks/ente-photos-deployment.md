@@ -27,7 +27,7 @@ Acceptance: onboarding follows `docs/guides/ente-multi-user-setup.md` — one se
 
 | ID | S# | Route | Status | Evidence |
 | --- | --- | --- | --- | --- |
-| T1 | S1 | `deployment-intent` + `workload-decision-review` (read-only) | done | T1 verdict recorded below; live rows PROVISIONAL; open questions listed |
+| T1 | S1 | `deployment-intent` + `workload-decision-review` (read-only) | done | T1 verdict recorded below; live rows PROVISIONAL; commit `9e50f9823` |
 | T2 | S2/S3 | `helmrelease-baseline` / `app-template-workload` + `design-cilium-policy` in a feature worktree off `forgejo/main` | pending | Namespace + envelope; community Ente chart if vendored, else bjw-s `app-template`; `base/` vs `production/` overlays; labels only via Kustomization (ADR-045); CNP through Gates A/B/C; no public route |
 | T3 | S3 | `storage` + `external-secrets-contract` / ESO-OpenBao + RustFS ADR-052 | pending | CNPG `Cluster` one instance + WAL volume, Barman 30d → `s3://athanor-backups/ente/` only; ESO refs only; RustFS `athanor-vault` S3 endpoint ready for Android clients; namespace + pod S3 labels (ADR-052) |
 | T4 | S4 | rollout: HelmRelease values + `museum.yaml` config + `design-cilium-policy` | pending | HelmRelease/values applied; `museum.yaml` db/S3/apps config; endpoint reachable from phone before sign-in; CORS `AllowedOrigins` / `Content-MD5` aligned; Tailnet-only exposure |
@@ -86,3 +86,5 @@ Acceptance: onboarding follows `docs/guides/ente-multi-user-setup.md` — one se
 **L5** — lane opened 2026-11-24: `wt switch --create feat/ente-photos-deployment --base forgejo/main` (base `02637694d65e10c45081ee193d6e57388026655f`); header updated with `Status: Active`, `Lane: none`, mirror topic. The principal checkout was not used for implementation.
 
 **L6** — T1 read-only verdict recorded in `## Tasks`: repo evidence confirmed for data class, Tailnet-only exposure, storage class + backup, secret shape, priority class, and the chart/CNP/observability rules. PROVISIONAL rows: exposure (live route absence), chart vehicle (native chart/pin unverified), storage class + backup (live PVC/engine state), CNP lane (peer list and live/cached CCNP census), S3 endpoint (UNDECIDED pending live read), observability (`/metrics` probe, target UP and zero Hubble drops unproven). No cluster access, no manifest/HelmRelease/CNP/Kustomization file, no secret value and no skill-defined default was authored or chosen; only the feature doc changed.
+
+**L7** — commits on this lane: `a6e105e68` (feature doc, commit #1) and `9e50f9823` (T1 verdict). Parent spot check corrected one verdict cell from Forgejo's live `longhorn-strict-local` drift back to the `longhorn-postgres` SSOT before the T1 commit. The curated guides referenced in S1/L3 exist only in the principal checkout, not in this worktree; T2–T5 must either use the acceptance text encoded here or port them on a docs slice — do not assume they are present.

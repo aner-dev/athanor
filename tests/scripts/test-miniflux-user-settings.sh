@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
 # tests/scripts/test-miniflux-user-settings.sh — fixtures-only suite for
-# scripts/miniflux-user-settings-reconcile.sh. No live network, no real token.
+# scripts/miniflux-user-settings-reconcile.sh. No live network or real token.
 set -euo pipefail
 
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 SCRIPT="$ROOT/scripts/miniflux-user-settings-reconcile.sh"
+CSS_FILE="$ROOT/apps/miniflux/assets/sky-blue.css"
+JS_FILE="$ROOT/apps/miniflux/assets/lightweight-highlighter.js"
 TOKEN='FAKE-user-settings-token-DO-NOT-PRINT-7c2a'
 BASE='http://fixture.invalid'
 
@@ -14,9 +16,10 @@ ok()  { PASS=$((PASS + 1)); printf 'ok: %s\n' "$1"; }
 bad() { FAIL=$((FAIL + 1)); printf 'FAIL: %s\n' "$1" >&2; }
 die() { printf 'ERROR: %s\n' "$*" >&2; exit 2; }
 
-command -v yq >/dev/null 2>&1 || die 'yq is required'
-command -v jq >/dev/null 2>&1 || die 'jq is required'
-[[ -f $SCRIPT ]] || die "script missing: $SCRIPT"
+for tool in yq jq sha256sum; do
+  command -v "$tool" >/dev/null 2>&1 || die "$tool is required"
+done
+[[ -f $SCRIPT && -f $CSS_FILE && -f $JS_FILE ]] || die 'script or visual assets missing'
 
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
@@ -28,17 +31,27 @@ export CURL_LOG="$TMP/curl.log"
 export ARGV_LOG="$TMP/curl.argv"
 export STATE_USERS="$TMP/users.json"
 export REGISTRY="$TMP/user-settings.yaml"
+export EXPECTED_CSS="$CSS_FILE"
+export EXPECTED_JS="$JS_FILE"
 : >"$CURL_LOG"
 : >"$ARGV_LOG"
 
+CSS=$(<"$CSS_FILE")
+JS=$(<"$JS_FILE")
+
 write_state() {
-  jq -n '[{"id":1,"username":"admin","theme":"light_serif"},{"id":2,"username":"authelia","theme":"light_serif"}]' >"$STATE_USERS"
+  jq -n --arg css '/* old */' --arg js '/* old */' '[
+    {"id":1,"username":"admin","theme":"light_serif","stylesheet":$css,"custom_js":$js},
+    {"id":2,"username":"authelia","theme":"dark_serif","stylesheet":$css,"custom_js":$js}
+  ]' >"$STATE_USERS"
 }
 write_registry() {
   cat >"$REGISTRY" <<'YAML'
 version: 1
 base_url: http://fixture.invalid
 canonical_user: authelia
+stylesheet_path: apps/miniflux/assets/sky-blue.css
+custom_js_path: apps/miniflux/assets/lightweight-highlighter.js
 users:
   - username: authelia
     theme: dark_serif
@@ -100,11 +113,13 @@ case "$method $path" in
   PUT\ /v1/users/*)
     id=${path##*/}
     theme=$(jq -r '.theme // empty' <<<"$data")
-    jq --argjson id "$id" --arg theme "$theme" \
-      'map(if .id == $id then .theme = $theme else . end)' \
+    css=$(jq -r '.stylesheet // empty' <<<"$data")
+    js=$(jq -r '.custom_js // empty' <<<"$data")
+    jq --argjson id "$id" --arg theme "$theme" --arg css "$css" --arg js "$js" \
+      'map(if .id == $id then .theme = $theme | .stylesheet = $css | .custom_js = $js else . end)' \
       "$STATE_USERS" >"$STATE_USERS.next"
     mv "$STATE_USERS.next" "$STATE_USERS"
-    emit '{"id":'"$id"',"theme":"'"$theme"'"}'
+    emit '{"id":'"$id"'}'
     ;;
   *) printf 'unexpected %s %s\n' "$method" "$path" >&2; exit 48 ;;
 esac
@@ -143,8 +158,8 @@ if ((RC != 0)) && [[ $OUT == *'choose exactly one'* ]]; then ok 'mutually exclus
 # --- check drift -------------------------------------------------------------
 ARGS=(--check)
 run
-if ((RC == 1)) && [[ $OUT == *'DRIFT user id=1 username=admin fields=theme live=light_serif desired=dark_serif'* ]] && [[ $OUT == *'CHECK drift detected'* ]]; then
-  ok 'check reports theme drift and exits 1'
+if ((RC == 1)) && [[ $OUT == *'username=admin fields=theme stylesheet custom_js'* ]] && [[ $OUT == *'username=authelia fields=stylesheet custom_js'* ]]; then
+  ok 'check reports theme, stylesheet and custom_js drift by hash'
 else
   bad "check drift: rc=$RC out=$OUT"
 fi
@@ -158,14 +173,16 @@ fi
 : >"$CURL_LOG"
 ARGS=(--apply)
 run
-if ((RC == 0)) && [[ $OUT == *'UPDATE user id=1 username=admin fields=theme'* ]] && [[ $OUT == *'UPDATE user id=2 username=authelia fields=theme'* ]] && [[ $OUT == *'APPLIED changes=2'* ]]; then
+if ((RC == 0)) && [[ $OUT == *'UPDATE user id=1 username=admin fields=theme stylesheet custom_js'* ]] && [[ $OUT == *'APPLIED changes=2'* ]]; then
   ok 'apply updates both declared users'
 else
   bad "apply: rc=$RC out=$OUT"
 fi
 put_count=$(rg -c $'PUT\t/v1/users' "$CURL_LOG" || true)
-if [[ $put_count == 2 ]] && [[ $(rg -c '\{"theme":"dark_serif"\}' "$CURL_LOG" || true) == 2 ]]; then
-  ok 'apply sends exact theme payloads to /v1/users/{id}'
+first_body=$(rg $'PUT\t/v1/users/1\t' "$CURL_LOG" | head -1 | cut -f3)
+if [[ $put_count == 2 ]] && jq -e --arg css "$CSS" --arg js "$JS" \
+  '.theme == "dark_serif" and .stylesheet == $css and .custom_js == $js' <<<"$first_body" >/dev/null; then
+  ok 'apply sends exact theme, stylesheet and custom_js payload'
 else
   bad "apply requests: count=$put_count"
 fi
@@ -201,6 +218,12 @@ sed -i 's/canonical_user: authelia/canonical_user: nobody/' "$REGISTRY"
 ARGS=(--check)
 run
 if ((RC != 0)) && [[ $OUT == *'canonical_user is not declared'* ]]; then ok 'undeclared canonical user rejected'; else bad "canonical guard: rc=$RC out=$OUT"; fi
+cp "$REGISTRY.bak" "$REGISTRY"
+
+sed -i 's|apps/miniflux/assets/sky-blue.css|apps/miniflux/assets/missing.css|' "$REGISTRY"
+ARGS=(--check)
+run
+if ((RC != 0)) && [[ $OUT == *'stylesheet asset not found'* ]]; then ok 'missing stylesheet asset rejected'; else bad "asset guard: rc=$RC out=$OUT"; fi
 cp "$REGISTRY.bak" "$REGISTRY"
 
 printf 'RESULT: %s passed, %s failed\n' "$PASS" "$FAIL"

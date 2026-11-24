@@ -4,6 +4,8 @@
 version: 1
 base_url: https://miniflux.athanor.local
 canonical_user: authelia
+stylesheet_path: apps/miniflux/assets/sky-blue.css
+custom_js_path: apps/miniflux/assets/lightweight-highlighter.js
 users:
   - username: authelia
     theme: dark_serif

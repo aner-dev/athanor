@@ -2,8 +2,9 @@
 # scripts/miniflux-user-settings-reconcile.sh — reconcile Miniflux per-user
 # settings from apps/miniflux/config/user-settings.yaml.
 #
-# Miniflux has no global default-theme env in 2.3.5. Theme is per user:
-# GET /v1/users -> PUT /v1/users/{userID} with {"theme": "dark_serif"}.
+# Miniflux has no global default-theme env in 2.3.5. Theme, stylesheet and
+# custom_js are user fields changed with PUT /v1/users/{userID}. CSS/JS assets
+# live in the repo and are compared by SHA-256, never printed by this tool.
 # MINIFLUX_API_KEY is sent through curl's config stream, never argv or xtrace.
 set -euo pipefail
 
@@ -44,12 +45,13 @@ old_flags="$-"
 [[ -n ${MINIFLUX_API_KEY:-} ]] || die 'MINIFLUX_API_KEY is required; export it from the environment, never from a file in the repo'
 [[ $old_flags == *x* ]] && set -x
 
-for tool in yq jq curl; do
+for tool in yq jq curl sha256sum base64; do
   command -v "$tool" >/dev/null 2>&1 || die "$tool is required"
 done
 
 SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
-REGISTRY=${MINIFLUX_USER_SETTINGS:-$SCRIPT_DIR/../apps/miniflux/config/user-settings.yaml}
+ROOT=$(cd "$SCRIPT_DIR/.." && pwd)
+REGISTRY=${MINIFLUX_USER_SETTINGS:-$ROOT/apps/miniflux/config/user-settings.yaml}
 [[ -f $REGISTRY ]] || die "user-settings registry not found: $REGISTRY"
 [[ $(yq -r '.version // ""' "$REGISTRY") == 1 ]] || die 'user-settings registry version must be 1'
 BASE_URL=${MINIFLUX_URL:-$(yq -r '.base_url // ""' "$REGISTRY")}
@@ -57,6 +59,20 @@ BASE_URL=${MINIFLUX_URL:-$(yq -r '.base_url // ""' "$REGISTRY")}
 BASE_URL=${BASE_URL%/}
 CANONICAL_USER=$(yq -r '.canonical_user // ""' "$REGISTRY")
 [[ -n $CANONICAL_USER ]] || die 'canonical_user is required'
+
+STYLESHEET_PATH=$(yq -r '.stylesheet_path // ""' "$REGISTRY")
+CUSTOM_JS_PATH=$(yq -r '.custom_js_path // ""' "$REGISTRY")
+[[ -n $STYLESHEET_PATH ]] || die 'stylesheet_path is required'
+[[ -n $CUSTOM_JS_PATH ]] || die 'custom_js_path is required'
+[[ -f $ROOT/$STYLESHEET_PATH ]] || die "stylesheet asset not found: $STYLESHEET_PATH"
+[[ -f $ROOT/$CUSTOM_JS_PATH ]] || die "custom_js asset not found: $CUSTOM_JS_PATH"
+STYLESHEET=$(<"$ROOT/$STYLESHEET_PATH")
+CUSTOM_JS=$(<"$ROOT/$CUSTOM_JS_PATH")
+
+hash_text() { printf '%s' "$1" | sha256sum | cut -d' ' -f1; }
+decode_text() { printf '%s' "$1" | base64 --decode; }
+STYLESHEET_HASH=$(hash_text "$STYLESHEET")
+CUSTOM_JS_HASH=$(hash_text "$CUSTOM_JS")
 
 auth_config() {
   local old_flags="$-" escaped
@@ -101,12 +117,14 @@ done < <(yq -r '.users[] | [(.username // ""), (.theme // "")] | @tsv' "$REGISTR
 [[ -n ${DESIRED_THEME["$CANONICAL_USER"]+x} ]] || die "canonical_user is not declared: $CANONICAL_USER"
 
 users_json=$(api GET /v1/users)
-declare -A USER_ID_BY_NAME=() USER_THEME_BY_NAME=()
-while IFS=$'\t' read -r id username theme; do
+declare -A USER_ID_BY_NAME=() USER_THEME_BY_NAME=() USER_CSS_HASH_BY_NAME=() USER_JS_HASH_BY_NAME=()
+while IFS=$'\t' read -r id username theme stylesheet_b64 custom_js_b64; do
   [[ -n $id && -n $username ]] || continue
   USER_ID_BY_NAME["$username"]=$id
   USER_THEME_BY_NAME["$username"]=$theme
-done < <(jq -r '.[] | [(.id | tostring), (.username // ""), (.theme // "")] | @tsv' <<<"$users_json")
+  USER_CSS_HASH_BY_NAME["$username"]=$(hash_text "$(decode_text "$stylesheet_b64")")
+  USER_JS_HASH_BY_NAME["$username"]=$(hash_text "$(decode_text "$custom_js_b64")")
+done < <(jq -r '.[] | [(.id | tostring), (.username // ""), (.theme // ""), ((.stylesheet // "") | @base64), ((.custom_js // "") | @base64)] | @tsv' <<<"$users_json")
 
 DRIFT=0
 CHANGES=0
@@ -118,17 +136,26 @@ for username in "${USERNAMES[@]}"; do
     continue
   fi
   id=${USER_ID_BY_NAME["$username"]}
-  live=${USER_THEME_BY_NAME["$username"]-}
-  if [[ $live != "$desired" ]]; then
-    if [[ $MODE == apply ]]; then
-      body=$(jq -nc --arg theme "$desired" '{theme: $theme}')
-      api PUT "/v1/users/$id" "$body" >/dev/null
-      printf 'UPDATE user id=%s username=%s fields=theme\n' "$id" "$username"
-      CHANGES=$((CHANGES + 1))
-    else
-      printf 'DRIFT user id=%s username=%s fields=theme live=%s desired=%s\n' "$id" "$username" "$live" "$desired"
-      DRIFT=1
-    fi
+  live_theme=${USER_THEME_BY_NAME["$username"]-}
+  live_css=${USER_CSS_HASH_BY_NAME["$username"]-}
+  live_js=${USER_JS_HASH_BY_NAME["$username"]-}
+  fields=''
+  [[ $live_theme == "$desired" ]] || fields+=' theme'
+  [[ $live_css == "$STYLESHEET_HASH" ]] || fields+=' stylesheet'
+  [[ $live_js == "$CUSTOM_JS_HASH" ]] || fields+=' custom_js'
+  [[ -n $fields ]] || continue
+  fields=${fields# }
+
+  if [[ $MODE == apply ]]; then
+    body=$(jq -nc --arg theme "$desired" --arg stylesheet "$STYLESHEET" --arg custom_js "$CUSTOM_JS" \
+      '{theme: $theme, stylesheet: $stylesheet, custom_js: $custom_js}')
+    api PUT "/v1/users/$id" "$body" >/dev/null
+    printf 'UPDATE user id=%s username=%s fields=%s\n' "$id" "$username" "$fields"
+    CHANGES=$((CHANGES + 1))
+  else
+    printf 'DRIFT user id=%s username=%s fields=%s theme=%s stylesheet_sha256=%s custom_js_sha256=%s\n' \
+      "$id" "$username" "$fields" "$live_theme" "$live_css" "$live_js"
+    DRIFT=1
   fi
 done
 

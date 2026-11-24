@@ -364,8 +364,8 @@ for url in "${seed_urls[@]}"; do
   fi
 done
 if ((missing == 0)); then ok 'all annex seed sources are present'; fi
-if [[ $(yq -r '[.feeds[] | select(.source_class == "commentary")] | length' "$REGISTRY") -eq 6 ]]; then
-  ok 'CFR/PIIE, three YouTube feeds and MangaUpdates are commentary'
+if [[ $(yq -r '[.feeds[] | select(.source_class == "commentary")] | length' "$REGISTRY") -eq 7 ]]; then
+  ok 'CFR/PIIE, three YouTube feeds and two MangaUpdates feeds are commentary'
 else
   bad 'commentary classification drifted'
 fi

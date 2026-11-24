@@ -39,19 +39,16 @@ expect_feed() {
   fi
 }
 
-# --- the five scout-verified sources ---------------------------------------
-expect_feed 'Berserk / Dark Horse new releases' \
-  'https://www.darkhorse.com/feed/new-releases/rss' \
-  'Dark Horse — New Releases' 'anime_manga' 'primary'
-expect_feed 'Berserk / Dark Horse news' \
-  'https://www.darkhorse.com/newsfeed/feed/rss/' \
-  'Dark Horse — News' 'anime_manga' 'primary'
+# --- active scout-verified sources ------------------------------------------
 expect_feed 'Berserk / Hakusensha search RSS (JP)' \
   'https://www.hakusensha.co.jp/?s=%E3%83%99%E3%83%AB%E3%82%BB%E3%83%AB%E3%82%AF&feed=rss2' \
   'Hakusensha — Berserk (JP)' 'anime_manga' 'primary'
 expect_feed 'One Piece / MangaUpdates community releases' \
   'https://api.mangaupdates.com/v1/series/55099564912/rss' \
   'MangaUpdates — One Piece Releases' 'anime_manga' 'commentary'
+expect_feed 'Berserk / MangaUpdates community releases' \
+  'https://api.mangaupdates.com/v1/series/51239621230/rss' \
+  'MangaUpdates — Berserk Releases' 'anime_manga' 'commentary'
 expect_feed 'Broad manga / Crunchyroll News' \
   'https://cr-news-api-service.prd.crunchyrollsvc.com/v1/en-US/rss' \
   'Crunchyroll News' 'anime_manga' 'primary'

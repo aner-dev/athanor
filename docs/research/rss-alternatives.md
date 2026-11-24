@@ -122,4 +122,4 @@ Fuentes: [repo](https://github.com/martinrotter/rssguard), [GReader service](htt
 
 ## Next step
 
-Abrir una research/implementation lane separada para **Miniflux mobile access**: decidir entre split-DNS Blocky→Headscale + subnet router versus ruta pública restringida, y luego probar Capy Reader contra el path elegido. Este documento no autoriza ninguna de las dos.
+Abrir una research/implementation lane separada para **Miniflux mobile access**: decidir entre split-DNS Blocky→Headscale + subnet router versus ruta pública restringida, y luego probar Capy Reader contra el path elegido. La composición operativa está en `docs/guides/post-headscale-vpn-setup.md`. Este documento no autoriza ninguna de las dos.

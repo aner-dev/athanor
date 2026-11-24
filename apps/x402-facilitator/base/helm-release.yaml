@@ -28,8 +28,8 @@ spec:
           main:
             image:
               repository: registry.athanor.local/athanor/x402-facilitator
-              tag: 68bb14ed
-              digest: sha256:8e5836494adec56581e149af2d8c9df1d0d3e610fe85fcd4857d8e02ad40804b
+              tag: glibc-bookworm-6cdf127282f5
+              digest: sha256:0f37fe3839b67338fd4487054a25a00031acc7b456f862dc1b1907e9d4600ce2
 
             env:
               - name: FACILITATOR_CONFIG_PATH

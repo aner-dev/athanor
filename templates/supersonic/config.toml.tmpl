@@ -1,0 +1,20 @@
+# Supersonic desktop client configuration.
+# Rendered by scripts/render-supersonic-config.sh — edit the template, not the output.
+# No password or token belongs here: Supersonic stores the password in the OS
+# keyring (service "supersonic", account = the server ID below). The app rewrites
+# this file roughly every two minutes and on exit with mode 0644, so any secret
+# placed here would become world-readable and could be discarded.
+# XDG_CONFIG_HOME relocates the config root; portable mode (out of scope here)
+# uses supersonic_portable/config/config.toml beside the binary.
+
+[[Servers]]
+ServerType = 'Subsonic'                     # Protocol family; Navidrome exposes the Subsonic API.
+Hostname = '{{SUPERSONIC_HOSTNAME}}'        # Complete URL with scheme, no :4533 port suffix.
+AltHostname = '{{SUPERSONIC_ALT_HOSTNAME}}' # Optional alternate URL; empty means unused.
+Username = '{{SUPERSONIC_USERNAME}}'        # Navidrome login name only — not a credential.
+LegacyAuth = false                          # Standard auth flow, not the legacy password handshake.
+SkipSSLVerify = false                       # Keep TLS verification; trust the private CA on the desktop instead.
+ID = '{{SUPERSONIC_SERVER_ID}}'             # Stable UUIDv5 for this server; also the keyring account name.
+Nickname = '{{SUPERSONIC_NICKNAME}}'        # Local label in the client, not a server-side property.
+Default = true                              # Use this server by default at startup.
+SelectedLibrary = ''                        # Empty = leave library selection to the user.

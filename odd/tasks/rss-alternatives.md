@@ -14,7 +14,8 @@ S5. "Y crea doics/research de este analisis de "RSS altenraitves""
 
 T1 [x] S1-S5 — Research mobile/VPN access, Capy Reader, FreshRSS and RSSGuard against ADR-141 and the prior RSS selection doc; route: gentle-ai-explore; commit: prior evidence in Log.
 T2 [x] S1-S5 — Write `docs/research/rss-alternatives.md` with verdict, ranked options, evidence and unresolved gates; route: parent inline; commit: this slice.
-T3 [ ] S1-S5 — Add research index row and cross-links, run gates, PR, post-merge proof and lane cleanup; route: parent inline; commit: pending.
+T3 [x] S1-S5 — Add research index row and cross-links, run local gates and open the PR; route: parent inline; commit: this slice.
+T4 [ ] S1-S5 — CI, fresh review, merge, post-merge proof and lane cleanup; route: parent inline; commit: n/a.
 
 ## Log
 
@@ -35,3 +36,5 @@ L3 (mobile/VPN evidence): LAN PC access already works through `miniflux.athanor.
 L4 (scope guard): this lane is read-only research plus documentation. It does not enroll devices, change DNS, expose Miniflux publicly, mint credentials, migrate servers or install mobile apps. Any mobile/VPN implementation requires a separate authorized lane.
 
 L5 (T2 evidence): published `docs/research/rss-alternatives.md` with the answer-first verdict, mobile/VPN gap table, Capy Reader/FreshRSS/RSSGuard comparison, reopening triggers, unknowns and a no-mutation checklist. Added the research index row and a pointer from the Miniflux README. No implementation or live change was performed.
+
+L6 (pre-PR gates): `git diff --check` PASS and `check-base-integrity.sh --base forgejo/main --all` PASS (ancestry/tree-drift green). `scripts/check-doc-links.sh` reported 18 pre-existing findings with baseline 0; none named the new `rss-alternatives.md`, so the checker remains SIGNAL, not GATE, and unrelated dead links were not edited here.

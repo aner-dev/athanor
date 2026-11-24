@@ -9,7 +9,7 @@ S2. "JS highlighter añade mucho peso? no quiero gastar resources innecesariaemt
 
 ## Tasks
 
-T1 [ ] S1, S2 — Author a small sky-blue CSS theme and lightweight inline code tokenizer as versioned assets; no CDN, no heavy library, no external requests; route: parent inline; commit: pending.
+T1 [x] S1, S2 — Author a small sky-blue CSS theme and lightweight inline code tokenizer as versioned assets; no CDN, no heavy library, no external requests; route: parent inline; commit: this slice.
 T2 [ ] S1, S2 — Extend `apps/miniflux/config/user-settings.yaml` and its reconciler to declare/apply `stylesheet` and `custom_js` from repository files through `PUT /v1/users/{id}`; hermetic tests; route: parent inline; commit: pending.
 T3 [ ] S1, S2 — Apply the assets live with a temporary API key to both declared users and verify API/UI-side state without printing credential values; route: parent inline; commit: pending.
 T4 [ ] S1, S2 — Document the visual contract and resource cost, run gates, PR, post-merge proof and lane cleanup; route: parent inline; commit: pending.
@@ -20,3 +20,5 @@ L1 (user, verbatim): "veo la UI de miniflux algo 'gris' y con poco syntax highli
 L2 (user, verbatim): "JS highlighter añade mucho peso? no quiero gastar resources innecesariaemtne? si NO añade casi nada, si, incluilo"
 L3 (decision): implement per-user Miniflux visual polish through supported API fields `stylesheet` and `custom_js`. Keep `dark_serif` as the base theme. Use a hand-written lightweight tokenizer, not highlight.js or any CDN. Target small CSS/JS assets and document their byte cost. CSS/JS are trusted code rendered with a CSP nonce in authenticated pages, so keep the JS deterministic and limited to `pre`/`code` nodes.
 L4 (constraints): no global config exists in Miniflux 2.3.5 for theme/CSS/JS; no new instance, no new user, no UI-as-SSOT, no secret values in repo/output. The house visual identity is ember/parchment/umber/bronze/flame/gold; this lane is an explicit Miniflux-specific sky-blue exception requested by the operator, not a change to the house brand. design/system.md is stale against two CSS sources, so no stale token is treated as authoritative.
+
+L5 (T1 evidence): added `apps/miniflux/assets/sky-blue.css` (2,584 bytes) and `apps/miniflux/assets/lightweight-highlighter.js` (2,171 bytes), 4,755 bytes total. The JS is DOM-safe (`createTextNode`/`textContent`, no `innerHTML`, `eval`, CDN or external URL), skips code blocks over 120k chars, and is guarded by `node --check`.

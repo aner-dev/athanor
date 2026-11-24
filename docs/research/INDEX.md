@@ -24,6 +24,7 @@ Read in timeline order. Verdict: a single-node cordon broke CoreDNS/CSI, a Ciliu
 | 2026-11-23 | [postmortem-2026-11-23-romm-restore-drill](postmortem-2026-11-23-romm-restore-drill.md) | Cordon → CoreDNS/CSI outage → Cilium S3 ingress denial → Longhorn scheduled-space and drill sequencing blockers; protected snapshots and PVCs untouched. |
 | 2026-11-23 | [2026-11-23-platform-and-gitops-fixes](2026-11-23-platform-and-gitops-fixes.md) | Issue → fix → PR → proof map for PRs 820/821/822/827/829/831/834/839, protected objects and remaining blockers. |
 | 2026-11-23 | [harness-analysis-2026-11-23](harness-analysis-2026-11-23.md) | ODD continuity worked; verifier admission, helper probes, CI status, credential ceremonies and delivery size need sharper declarations. |
+| 2026-11-24 | [harness-extension-and-agentic-skills](harness-extension-and-agentic-skills.md) | Boundary map: harness owns routing/ODD/verification/memory; repo skills own domain HOW and gates; two skill trees and disk-only registry are the main drift risk. |
 
 ## Incident chain: Longhorn silent backup gap (2026-10-28 → 2026-11-18)
 

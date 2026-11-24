@@ -125,3 +125,22 @@ phone/laptop enrolls (headscale-setup T3).
   LB 192.168.100.245, Blocky vpn -> .245, openssl shows LE wildcard,
   https://vpn.athanor.fyi/health via .245 = 200 in 6.8ms. One URL LAN+road.
   Pending: phone re-enroll (node 5 offline) to confirm via the app.
+- L9 (2026-11-24): PHONE ENROLL COMPLETE. Node 6 `honor-x6a-plus-1` 100.64.0.3
+  registered via `headscale auth register --auth-id hskey-authreq-... --user anerleon`
+  (NOTE: auth register --user is a STRING username, NOT a numeric ID unlike
+  preauthkeys create --user uint). App showed "Connected" on vpn.athanor.fyi
+  with ControlURL http://192.168.100.244; all peers visible (4/5/6/1/2).
+  Root cause of the 6h of failures: CF Tunnel (L7) strips the TS2021
+  `Upgrade: tailscale-control-protocol` header — proven by controlled probe:
+  phone -> .244 with Upgrade = 400 (header arrives), phone -> public tunnel
+  with Upgrade = 500 + "no upgrade header" warning (header lost). HAProxy .245
+  (mode tcp) DOES preserve it (400 from phone, no warning). So: LAN enrollment
+  via .244 works TODAY with full data-plane features (DERP 29 regions, subnet
+  routes autoApproved on node 4, exit node tag:exit) — NO VPS needed for LAN.
+  Road/off-LAN still needs the VPS L4 (same haproxy.cfg copied verbatim).
+  ADB input text corrupts strings on this Honor; key/URL paste via Termux
+  clipboard (termux-clipboard-set over SSH) works for the auth-key field.
+  SSH into Termux requires alias `honor` + IdentityAgent=/tmp/phone-agent.sock.
+  TIL: docs/til/2026-11-24-tailscale-mobile-enroll-discriminators.md.
+  Remaining user taps: "Use Tailscale subnets" toggle + exit node selection
+  in the Android app (Compose switches did not respond to adb input tap).

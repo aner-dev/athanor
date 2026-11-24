@@ -15,6 +15,10 @@ spec:
         name: vmware-tanzu
         namespace: flux-system
   values:
+    # Velero 1.14 hardcodes Deployment.apps/velero when building Kopia
+    # repository maintenance jobs. Flux's release name is velero-velero, so
+    # the chart's fullname must be pinned back to velero or GC never runs.
+    fullnameOverride: velero
     podLabels:
       # S3 lane enrolment: ccnp-rustfs-s3-access requires the pod label
       # (ns s3-client alone is not enough — verified live i/o timeout).

@@ -27,43 +27,48 @@ TLS with the wildcard and forwards opaque TS2021 to headscale:8080. The Envoy
 bypass (`.244`) is retired; do not use it in new enrollments. If you still see
 a stale `.244` in old notes, ignore it.
 
-## Android re-enroll — PREFERRED: Termux CLI over GUI/ADB (2026-11-24)
+## Android re-enroll (2026-11-24) — Android APP is the client, Termux is the control channel
 
-**Decision (measured this lane): for Android enrollment, use Termux via SSH
-(`phone-node` channel), not UI taps via ADB.** The in-app flow remains as a
-fallback below, but ADB `input text` is DISQUALIFIED for credentials on this
-device: it corrupts typed text (`https://vpn.athanor.fyi` →
-`Https://…` → `Gttps://VPN. Athan or. FyiHttps://…`, reproduced twice).
-Taps work, but the app's stored state goes stale ("clear data and retry
-works sometimes") — a symptom of an unreset backend, not a tap error.
+**Decision (measured): enrollment must happen in the Android Tailscale app.**
+There is no `tailscale` package in Termux and the Linux static tarball fails
+on Android (`has unexpected e_type: 2`, bionic ≠ glibc). ADB `input text`
+corrupts strings on this Honor (`https://…` → `Https://…` →
+`Gttps://VPN. Athan or. Fyi…`, measured repeatedly), so **never inject URLs
+or keys with `adb input text`**. What works: ADB for taps/screens, Termux
+clipboard (`termux-clipboard-set`) over SSH for text values.
 
 ADB vs Termux roles (do not conflate — Android UID boundary):
-- ADB = device channel: `pm enable`, `am start`, `ip addr`, `logcat`, taps.
-- Termux SSH = execution channel: real shell as `u0_aXXX`, install packages,
-  run `tailscale up`, write files. Only this one can type reliably.
+- ADB = device channel: `pm enable/clear`, `am start`, `logcat`, UI taps via
+  `uiautomator dump` + `input tap`. Cannot read the app's private dir.
+- Termux SSH = text/diagnostic channel: clipboard staging, `curl` probes from
+  the phone, evidence capture. Cannot read `com.tailscale.ipn` files (different
+  UID) nor bind netlink; `uiautomator` gets Killed there.
+- Compose switches ("Use Tailscale subnets", exit-node selection) do NOT
+  respond to `adb input tap` on this device — those need a human tap.
 
-Bootstrap (one per reboot; all human-in-Termux, no ADB):
-```sh
-pkg install -y openssh tailscale   # if `tailscale` is not on PATH
-passwd                              # local-only password, never shared
-sshd                                # listens :8022
-ss -tlnp | grep 8022                # verify LISTEN
-```
-Then from PC: `cd ~/workspaces/homelab.fix-vpn-fyi-road &&
-eval "$(mise run phone:agent)"` (mise task `phone/agent`, socket
-`/tmp/phone-agent.sock`, key `mobile_honor`, never read `~/.ssh` by agent).
-If the AP isolates WiFi clients (host cannot reach `.158:8022`), use
-`adb reverse tcp:9022 tcp:8022` and SSH to `127.0.0.1 -p 9022`.
+SSH into Termux: use the `honor` alias WITH
+`-o IdentityAgent=/tmp/phone-agent.sock` (alias otherwise pins KeePassXC's
+agent and offers `id_ed25519` → Permission denied). Load the dedicated agent
+with `eval "$(mise run phone:agent)"` from `homelab.fix-vpn-fyi-road`.
+If the AP isolates WiFi clients, `adb reverse tcp:9022 tcp:8022`.
 
-Enroll from Termux (key minted by human, injected straight to the device;
-never echoed into chat, argv logs, or a file on the agent side):
-```sh
-SSH_AUTH_SOCK=/tmp/phone-agent.sock ssh -p 8022 u0_a268@<ip> \
-  'tailscale up --reset --login-server=https://vpn.athanor.fyi --auth-key=$KEY'
-```
-Verify: `ip addr show tailscale0` on the phone; server-side `machine/register`
-+ `nodes list` Connected. Closeout: `adb reverse --remove tcp:9022`,
-`pkill -f "ssh-agent -a /tmp/phone-agent.sock"`.
+Working enroll sequence (all verified 2026-11-24):
+1. `adb shell pm enable com.tailscale.ipn`; launch; `Get Started`.
+2. ⋮ → Accounts → ⋮ → **Use an alternate server** → type the LAN control URL
+   on the DEVICE (the URL field resisted clipboard paste):
+   `http://192.168.100.244` — CF Tunnel strips the TS2021 Upgrade header, so
+   the public `.fyi` URL CANNOT complete enrollment (see
+   `docs/til/2026-11-24-tailscale-mobile-enroll-discriminators.md`).
+3. ⋮ → Accounts → ⋮ → **Use an auth key** → paste the key from the Termux
+   clipboard (long-press field → Paste). Or let the app open the web-auth
+   "Node registration" page and register from the server:
+   `headscale auth register --auth-id <id> --user anerleon`
+   (**string username**, not the numeric ID used by `preauthkeys create`).
+4. Finish onboarding; verify by effect, NOT by UI alone:
+   `machine/register` in server logs + `nodes list` Connected.
+5. Human taps: "Use Tailscale subnets" ON, EXIT NODE → `athanor-node-01`,
+   "Allow LAN access" ON. The host must advertise first:
+   `doas tailscale set --advertise-exit-node --advertise-routes=192.168.100.0/24`.
 
 ## Android in-app flow (FALLBACK only — when Termux unavailable)
 
@@ -153,7 +158,8 @@ verbatim outputs in the feature log.
 
 | Symptom | Meaning |
 |---|---|
-| Spinner forever + no `machine/register` in server logs | Two causes measured: (a) stale Blocky split-horizon to Envoy VIP — check `.245` HAProxy mapping; (b) `Log in` button uses tailscale.com, not the preauthkey path — use `Use an alternate server` + `Use an auth key` (or Termux `tailscale up`). |
+| Spinner forever + no `machine/register` in server logs | CF Tunnel stripped the TS2021 Upgrade — enroll via LAN `http://192.168.100.244` or the HAProxy `.245`, not the public `.fyi` URL. Also check the `Log in` button (uses tailscale.com, not the auth-key path). |
+| 500 + "no upgrade header" on `POST /ts2021` | CF L7 stripped `Upgrade`. Probe from the PHONE: `.244`/`.245` = 400 (header arrives), public tunnel = 500 (lost). Road needs VPS L4. |
 | Edge 530 + cloudflared/headscale crashloop | DNS cascade: Tailscale overwrote host `/etc/resolv.conf` with MagicDNS `100.100.100.100` → CoreDNS `forward . /etc/resolv.conf` SERVFAIL → tunnel and DERP-map fetch fail. Restore `/etc/resolv.pre-tailscale-backup.conf`, `tailscale set --accept-dns=false`, restart coredns → cloudflared → headscale (in that order). |
 | `adb input text` garbles a URL/key | IME bug on the Honor: use Termux SSH CLI, never ADB text injection for credentials. |
 | 403 + zero server log lines | Envoy-edge rejection (ALPN-less TLS); use `.245` HAProxy TLS front, not the retired `.244` bypass |

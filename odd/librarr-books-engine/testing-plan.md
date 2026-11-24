@@ -1,5 +1,8 @@
 # Testing plan — librarr-books-engine (T1–T3, S4–S5)
 
+- **Feature:** `odd/tasks/librarr-books-engine.md`
+- **Engine / pinned version:** librarr `v1.5.0`, image `ghcr.io/jeremiahm37/librarr:v1.5.0` (digest `sha256:adab7505c58dcbc536f66b23bf30cd02e3bd4abf8ae10875ab793c8b6536bfaf`)
+- **Lane:** `L2-L3 local` — manifests, schema and namespace gates only; no live cluster, CNP datapath or ESO proof in this lane.
 - **Phase:** `post-exec full` — 2026-11-24. Local deterministic gates were executed after implementation; live cluster, DNS, ESO, hardlink and Longhorn rows stay explicitly deferred post-merge.
 
 Local, deterministic gates are the evidence for this slice. There is no live

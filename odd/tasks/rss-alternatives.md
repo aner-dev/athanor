@@ -13,7 +13,7 @@ S5. "Y crea doics/research de este analisis de "RSS altenraitves""
 ## Tasks
 
 T1 [x] S1-S5 — Research mobile/VPN access, Capy Reader, FreshRSS and RSSGuard against ADR-141 and the prior RSS selection doc; route: gentle-ai-explore; commit: prior evidence in Log.
-T2 [ ] S1-S5 — Write `docs/research/rss-alternatives.md` with verdict, ranked options, evidence and unresolved gates; route: parent inline; commit: pending.
+T2 [x] S1-S5 — Write `docs/research/rss-alternatives.md` with verdict, ranked options, evidence and unresolved gates; route: parent inline; commit: this slice.
 T3 [ ] S1-S5 — Add research index row and cross-links, run gates, PR, post-merge proof and lane cleanup; route: parent inline; commit: pending.
 
 ## Log
@@ -33,3 +33,5 @@ L2 (research verdict): Miniflux was not the wrong choice. Ranked path: keep Mini
 L3 (mobile/VPN evidence): LAN PC access already works through `miniflux.athanor.local` on the internal gateway with native OIDC. Road-phone access is not proven: Headscale MagicDNS covers `*.ts.athanor.fyi`, Blocky `.local` is LAN-only, split-DNS to tailnet clients is future/gated/not started, the subnet router is planned/not started, there is no Miniflux `.fyi` route, and the Miniflux CNP admits gateway ingress, not tailnet CIDR.
 
 L4 (scope guard): this lane is read-only research plus documentation. It does not enroll devices, change DNS, expose Miniflux publicly, mint credentials, migrate servers or install mobile apps. Any mobile/VPN implementation requires a separate authorized lane.
+
+L5 (T2 evidence): published `docs/research/rss-alternatives.md` with the answer-first verdict, mobile/VPN gap table, Capy Reader/FreshRSS/RSSGuard comparison, reopening triggers, unknowns and a no-mutation checklist. Added the research index row and a pointer from the Miniflux README. No implementation or live change was performed.

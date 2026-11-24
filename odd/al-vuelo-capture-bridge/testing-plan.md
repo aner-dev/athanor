@@ -1,5 +1,7 @@
 # Testing plan — al-vuelo capture bridge (T1–T5, S1–S6)
 
+- **Phase:** `post-exec full` — 2026-11-24. Offline fake-vault and fake-Komga suites were executed after implementation; live Komga and real vault writes stay deferred post-merge.
+
 Scope: offline proof of the locator contract, Komga state adapter, voice note
 stub, comic/manga method, documentation and credential surface. No commit,
 push, live cluster, kubeconfig, secret material, Komga fork, OCR/vision step

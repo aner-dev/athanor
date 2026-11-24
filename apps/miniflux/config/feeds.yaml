@@ -165,6 +165,28 @@ feeds:
     enabled: true
     crawler: false
 
+  # Manga coverage: outlet feed plus explicitly labelled community release feeds.
+  # Dark Horse and Hakusensha XML parse directly but Miniflux's gost fetcher
+  # receives 503 for both, so they are research gaps, not active feeds.
+  - url: https://api.mangaupdates.com/v1/series/55099564912/rss
+    title: MangaUpdates — One Piece Releases
+    category: anime_manga
+    source_class: commentary
+    enabled: true
+    crawler: false
+  - url: https://api.mangaupdates.com/v1/series/51239621230/rss
+    title: MangaUpdates — Berserk Releases
+    category: anime_manga
+    source_class: commentary
+    enabled: true
+    crawler: false
+  - url: https://cr-news-api-service.prd.crunchyrollsvc.com/v1/en-US/rss
+    title: Crunchyroll News
+    category: anime_manga
+    source_class: primary
+    enabled: true
+    crawler: false
+
   # Host advisories consumed by ODD B.
   - url: https://security.archlinux.org/advisory/feed.atom
     title: Arch Linux Security Advisories

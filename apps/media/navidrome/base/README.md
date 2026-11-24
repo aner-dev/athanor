@@ -1,8 +1,8 @@
 # Navidrome — music lane (`media` namespace)
 
 Self-hosted music server for the homelab library: Subsonic/OpenSubsonic API for
-clients (subtracks primary / Tempus fallback on Android, Supersonic primary on
-desktop), web UI for browsing.
+clients (subtracks primary / Tempus fallback on mobile, Feishin primary /
+Supersonic fallback on desktop), web UI for browsing.
 Deployed once **with a real library** — an empty or fake-album library has zero
 value and was explicitly excluded.
 
@@ -18,7 +18,9 @@ value and was explicitly excluded.
 | Identity | `568:568`, `fsGroup 568`, `EnforceNonRootUser=true` | image has no PUID/PGID — it runs as the `user:` it is given (upstream #531); there is no umask option upstream, so ownership comes from `fsGroup` |
 | External services | `EnableExternalServices=false` | upstream defaults to on (`ND_AGENTS=deezer,lastfm,listenbrainz`); with no egress allowed each lookup would burn a DNS+connect timeout |
 | Strategy | `Recreate` | RWO sqlite volume + RWO media claim shared with the torrent plane |
-| `/data` | `longhorn-strict-local` 2Gi, `keep`, group `navidrome` | `navidrome.db` holds playlists/starred/playcounts — NOT regenerable from files |
+| `/data` | `longhorn-strict-local` 2Gi, `keep`, group `navidrome` | `navidrome.db` holds playlists/starred/playcounts — NOT regenerable from files; legacy operator-managed `navidrome.toml` is no longer read |
+| Config | `configmap-navidrome-config.yaml` → `/etc/navidrome/navidrome.toml` (RO, subPath) | GitOps SSOT for `Tags.PansofiaPeriod` + `PlaylistsPath`; standard GENRE untouched |
+| Pansofia playlists | `configmap-pansofia-playlists.yaml` → `/music/playlists` (RO) | minimal `.nsp` rules; nested mount inside producer-owned `/music` needs live proof, not claimed here |
 | `/music` | `subPath media/music` of `qbittorrent-data`, **read-only** | producer-owned volume (`storage-management.md` Q2); writing there would break the *arr hardlink contract |
 | Scanner | `ScanOnStartup=true`, `Schedule 0`, `PurgeMissing=never` | one scan per pod start; never purge while Lidarr moves files |
 | Probes | `GET /ping` on 4533 | unauthenticated, honest readiness (listener up ≠ scan finished) |
@@ -86,12 +88,19 @@ secret-bearing change that belongs in `production/`.
   declines Subsonic queue sync by design; its other features are out of the
   playback-only intent. The open-source clients trust user-installed CAs, so
   the Headscale Android CA blocker does not apply here.
-- **Desktop — `Supersonic`** (v0.22.1). Native Go/Fyne + MPV, gapless output,
-  15-band EQ, bidirectional server queue with local fallback, MPRIS/media keys,
-  no metadata-enrichment mission. `Psysonic` is the runner-up (Tauri/Rust,
-  gapless, queue sync, but newer and feature-heavy). `Feishin` is capable but
-  Electron-heavy and no longer the equal pick for transport-only use; `Aonsoku`
-  has an unresolved gapless issue and `Sublime Music` is end-of-maintenance.
+- **Desktop — `Feishin`** (primary). Navidrome/Jellyfin/OpenSubsonic client
+  with file-backed JSON + CSS themes, so the period/movement surface can be
+  adapted visually ([guide](../../../docs/guides/feishin-desktop-config.md)).
+  Server metadata lives in the renderer store and the password in Electron
+  `safeStorage`: no credentials in Git. Theme selection is localStorage and is
+  not templateable; the look itself is an optional observation (S4), not a gate.
+- **Desktop fallback — `Supersonic`** (v0.22.1). Native Go/Fyne + MPV, gapless
+  output, 15-band EQ, bidirectional server queue with local fallback,
+  MPRIS/media keys, no metadata-enrichment mission; password in the OS keyring
+  ([guide](../../../docs/guides/supersonic-desktop-config.md)). `Psysonic` is
+  the runner-up (Tauri/Rust, gapless, queue sync, but newer and
+  feature-heavy). `Aonsoku` has an unresolved gapless issue and `Sublime Music`
+  is end-of-maintenance.
 - **Web UI:** admin and browsing only. Upstream closed Web UI gapless as
   `not_planned` (navidrome#745) and its queue state is browser-local, so a
   dedicated client is the better transport for continuous classical works.

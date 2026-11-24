@@ -50,8 +50,10 @@ CrashLoop on missing `ND_MUSICFOLDER`, so: paper now, deploy once with music.
    tags distinguishable.
 2. Probe hardlink path unaffected (D2): `ln complete/x media/.probe`
    same inode, then remove.
-3. Players: Tempus (Android) + Supersonic (desktop) save AND load queue;
-   subtracks does not resume — do not recommend it.
+3. Players: subtracks (primary mobile) and Feishin (primary desktop) are the
+   defaults; Tempus is the mobile fallback when true server-side queue sync is
+   required and Supersonic the desktop fallback. Verify queue save/load per
+   client; visual theme is an optional observation, never an acceptance gate.
 
 ## Open at authoring time (verify before writing values)
 

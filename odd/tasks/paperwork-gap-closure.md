@@ -2,7 +2,7 @@
 
 The folder+CLI default (ADR-128) still lives only on an unmerged branch, while Papra's four gates (G1 footprint, G2 exit path, G3 backup/restore, G4 agent interface) remain open in research. This lane synthesizes upstream and local evidence, runs the disposable checks possible here, names the functional gap paperless-ngx targets, and records one final verdict in the docs.
 
-Status: Active. Date: 2026-11-24 (last Status change).
+Status: Closed. Date: 2026-11-24 (last Status change).
 Branch `docs/paperwork-gap-closure` from `forgejo/main` `9b13a55964b54de12b7cf807930da6fd3b9cc433` (rebased off `bcc02ff3f` before commit #1). Delivery: `auto-chain`. Test runner: `none (docs/research; structural checks: scripts/check-odd-plan.sh, scripts/check-doc-links.sh, scripts/check-vocabulary.sh)`.
 Lane: none (docs and local disposable podman smoke only; no Kubernetes manifests and no live-cluster access).
 
@@ -37,3 +37,5 @@ Lane: none (docs and local disposable podman smoke only; no Kubernetes manifests
 - L6 (process, 2026-11-24): Private branch — `git rev-parse @{u}` reported `fatal: no upstream configured`, so update-strategy.md rule 4 permits rebase. WIP stashed with `-u`, branch rebased from `bcc02ff3f` to `forgejo/main` `9b13a5596` (no previous commits, no file overlap), WIP restored. `scripts/check-base-integrity.sh --base forgejo/main --all` PASS (ancestry, 0 tree drift, 6-behind signal resolved by this rebase).
 - L7 (verification, 2026-11-24): T7 done. Handoff `odd/paperwork-gap-closure/handoff/t7-verification.md` (T7). `check-odd-plan` PASS 1/0, vocabulary 0 NEW, `git diff --check` clean, base integrity PASS. `check-doc-links.sh docs/research` remains red with 13 findings, all reproduced from a clean HEAD archive, so the branch introduces none.
 - L8 (delivery, 2026-11-24): Signed work unit 1 `bc4fa4df39c6d813c7473e3bd2999bc047704b7c` carries the tracker and all four handoff envelopes (commit #1 on this branch). Signed work unit 2 carries `docs/conventions/ubiquitous-language.md`, `docs/research/document-management-alternatives.md`, `docs/research/INDEX.md` and this evidence line.
+- L9 (publish, 2026-11-24): Branch pushed to `forgejo` with remote tip `0a1214348`. PR **#885** opened: https://forgejo.athanor.local/forgejo_admin/athanor/pulls/885 with body from `.forgejo/PULL_REQUEST_TEMPLATE.md`, label `type:docs`, assignee `forgejo_admin`, base `main`, head `docs/paperwork-gap-closure`.
+- L10 (user token, verbatim, 2026-11-24): "mergeá y limpiá". Tracker moved to `Closed` in the branch before merge, per the worktree doctrine: the terminal state must survive the branch retiring. Merge executes by CLI from PR #885; cleanup follows with `wt remove`, marker clear and branch delete.

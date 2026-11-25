@@ -316,9 +316,24 @@ Each entry uses: **Term / Status / Definition / Avoid / Relations / Flagged ambi
 - **Flagged ambiguities:** "custody" alone means financial custody here, so always qualify `paperwork-custody`; "archive" alone means the stored artifact, not the practice. Upstream `records management` / ISO 15489 is institutional compliance, deliberately narrower here to personal, low-volume and app-independent findability.
 - **Status:** proposed (2026-11-24); human confirmation is still required before it becomes canonical.
 
+### false clean — confirmed
+
+- **Definition:** A verification result that reports no findings without proving it covered the full input: output truncated by `| head`, a path set silently skipped (`rg` ignoring dotted directories or `.gitignore`), a search over a path that does not exist, or an exit code swallowed by a pipe or `|| true`. The transcript is indistinguishable from a genuinely clean result.
+- **Avoid:** "clean", "no findings", "nothing there" when coverage is unproven; "false positive" (a different failure — a hit that should not have matched).
+- **Relations:** the antidote is *proven coverage* — counts (`rg -c`, `rg -l | wc -l`), a recorded `known-red baseline`, or a GATE that can actually fail. Companion behavioural term: `rule skip`. Coined 2026-11-25 from a truncated search that reported a manifest clean which it had never printed (`docs/til/2026-11-25-false-clean-search.md`).
+- **Flagged ambiguity:** the word "clean" is used for both states. Say **`proven clean`** or **`false clean`**, never bare "clean", when the claim feeds a decision.
+
+### rule skip — proposed
+
+- **Definition:** An agent does not execute a rule that is present in its own context and applicable to the action it is taking, and its output does not reveal the omission. Distinct from a `knowledge gap` (the rule was never supplied), from `scope` (the rule did not apply), and from `prompt injection` (the input was adversarial).
+- **Avoid:** "harness bypass" / "agentic harness bypassing" — nothing is bypassed: no control was circumvented, an available instruction was skipped and the output hid it. Also avoid "hallucination": the rule was real.
+- **Relations:** observable only through `false clean` evidence or a GATE that can fail; the mitigation is mechanical (counts, checks with a real failure mode), not more prose, because the rule was already prose. Closest established external concepts are instruction-following reliability, "lost in the middle", and context rot — none of them names the self-concealing output.
+- **Flagged ambiguity:** `proposed` because no fixed industry term exists for this; promote to `confirmed` only once it is used in a review verdict, not merely in doctrine.
+
 ## Rejected terms
 
 | Term | Reason | Date |
 |------|--------|------|
 | container-pipeline | Synonym of `image-pipeline`; forbidden per S3. | 2026-10-31 |
 | image-build | Synonym of `image-pipeline`; forbidden per S3. | 2026-10-31 |
+| harness bypass / agentic harness bypassing | Names the wrong mechanism: no harness control was circumvented. An instruction available in context was skipped and the output hid it — use `rule skip` (proposed) for the behaviour and `false clean` for the evidence defect. | 2026-11-25 |

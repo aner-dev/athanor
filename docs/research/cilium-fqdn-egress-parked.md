@@ -76,29 +76,37 @@ Working today (untouched by the defect):
 | Ingress (Gateway VIPs, HAProxy `.245`, tunnels) | north-south, no egress proxy in path |
 | Any egress pinned to IPs/CIDRs (`toCIDR`, `toEntities: world` on fixed ports) | no FQDN identity needed, no redirect installed |
 
-## 4. Correction to the "proxies already cover it" reading
+## 4. Correction (2026-11-25, verified): gost EXISTS — media-only by doctrine
 
-As inventoried 2026-11-25, the repo has **no egress forward proxy**:
+The first version of this section said no egress forward proxy exists. That
+was wrong (stale checkout): three `gogost/gost:3.3.3` deployments are live
+and Flux-managed — `media/gost` (`:8888` HTTP + `:1080` SOCKS5, no auth),
+`miniflux/miniflux-gost` and `finance-hub/x402-gost` (HTTP-only). Manifests on
+`forgejo/main` (this lane's checkout predates them; see
+`docs/research/gost-egress-scope-decision.md`).
 
-- **HAProxy** (`apps/headscale/base/haproxy/`, ADR-137/138, `.245`) is an
-  **ingress** L4 TLS front for the Tailnet control plane. It never sees
-  pod→internet egress and cannot carry it (mode tcp, single backend).
-- **Cloudflare tunnels** (`cloudflared`) are ingress-only.
-- **gluetun** is a VPN network namespace for torrent traffic, not a shared
-  egress proxy (no HTTP_PROXY/SOCKS port contracted anywhere in the repo).
-- "gost"/"ghost" appear in docs only as words inside other prose (`que...`,
-  `ghost rule` in a comment); no gost/tinyproxy/privoxy workload exists.
+What does NOT exist is a proxy `ddns-updater` (or any non-media workload) can
+use: `media/gost` ingress is pinned to `namespace: media`, and widening it is
+explicitly rejected without a security ADR (`gost-egress-scope-decision.md`:
+media-only verdict; "no cluster-wide proxy today, re-evaluate with a real
+consumer outside `media`"). HAProxy stays ingress-L4, tunnels stay ingress,
+gluetun stays a torrent netns. So: the blocked non-media workloads still have
+NO bypass today — but the mold to build one exists and is proven.
 
-So: the blocked workloads above have NO bypass today. The gap is real, and the
-fix below is the cheapest way to close it without touching Cilium.
-
-## 5. Design: shared egress forward proxy (the way out)
+## 5. Design: namespace-local gost replica (the way out, mold exists)
 
 Principle: a forward proxy needs **only L4 rules end-to-end**, which never
 engage the broken DNS proxy. Pod → proxy over ClusterIP (or DNS name —
-cluster DNS works), proxy → world over `toEntities: world`/CIDR on 443
-(plus 80 where needed). The proxy itself resolves via cluster DNS (healthy).
-No `toFQDNs`, no `rules.dns`, no per-destination CNP churn ever again.
+cluster DNS works), proxy → world over `toEntities: world` :80/:443. The
+proxy itself resolves via cluster DNS (healthy). No `toFQDNs`, no `rules.dns`,
+no per-destination CNP churn ever again.
+
+This is not greenfield: copy the `miniflux-gost` / `x402-gost` mold (same
+image pin `3.3.3`, HTTP `:8888`, app-ANDed ingress peer, `NO_PROXY` for
+cluster ranges — see `apps/miniflux/base/helm-release-gost.yaml` and
+`cnp-gost.yaml`) into a `ddns-updater`-local replica. Do NOT point ddns at
+`media/gost` (violates the media-only verdict; widening needs a security
+ADR per `gost-egress-scope-decision.md`).
 
 Recommended shape (pilot first, then per-workload rollout):
 
@@ -115,9 +123,8 @@ Recommended shape (pilot first, then per-workload rollout):
   only `api.ipify.org` + `desec.io` over HTTPS, and its failing CronJob IS the
   gate (Error → Completed with a real IP update). Smallest blast radius with
   a built-in green signal.
-- **Rollout order after green**: Prowlarr → Lidarr → Beets → Renovate, one
-  lane each, each gated by its own probe (indexer sync / import / tag run /
-  worker run). Never two workloads in one PR.
+- **Rollout order after green**: Prowlarr → Lidarr → Beets → Renovate (check current mitigations first), one
+  lane each, each gated by its own probe. Never two workloads in one PR. Note: radarr/lidarr/beets/chaptarr/transcribe ALREADY consume `media/gost` (contract `tests/gost-v3-contract.sh:18-24`) — no action needed there.
 - **Known caveats (pilot must prove, not assume)**: per-app proxy-env support
   (Python: yes; .NET HttpClient honors `http_proxy`/`https_proxy` — the arr
   stack needs one live proof each); no client cert pinning against CONNECT

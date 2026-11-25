@@ -26,13 +26,14 @@ enforces.
 
 Theme packs are JSON descriptors plus optional CSS overrides. Exact keys vary
 by Feishin build, so this is a minimal starting shape to verify against the
-version you run, not a claim of live acceptance:
+version you run, not a claim of live acceptance. The repository ships exactly
+this pack in `templates/feishin/themes/`.
 
-`~/.config/feishin/Themes/pansofia-brown-coffee.json`
+`~/.config/feishin/Themes/pansofia-starter.json`
 
 ```json
 {
-  "name": "Pansofia Brown Coffee",
+  "name": "Pansofia Starter",
   "type": "dark",
   "variables": {
     "primary": "#b7a07a",
@@ -42,7 +43,7 @@ version you run, not a claim of live acceptance:
 }
 ```
 
-`~/.config/feishin/Themes/pansofia-brown-coffee.css` (optional companion)
+`~/.config/feishin/Themes/pansofia-starter.css` (optional companion)
 
 ```css
 :root {
@@ -50,9 +51,27 @@ version you run, not a claim of live acceptance:
 }
 ```
 
-Copy the files with ordinary dotfile management; do not render server settings
-into them. Selecting the theme is a one-time UI action stored in localStorage
-and will not survive a fresh profile by copying these files alone.
+## Installing the theme pack
+
+The pack is installed by a script, not by hand, so the files that reach the
+desktop are always the files in Git:
+
+```bash
+scripts/render-feishin-theme.sh --dry-run   # target + file list, writes nothing
+scripts/render-feishin-theme.sh             # installs into the theme directory
+scripts/render-feishin-theme.sh --force     # replaces existing files, keeping <name>.bak
+```
+
+The target is `${XDG_CONFIG_HOME:-$HOME/.config}/feishin/Themes`. The script
+**refuses** to overwrite an existing theme without `--force`, because the theme
+directory is host state and a hand-edited theme is not recoverable from Git.
+It also refuses to render a pack that mentions a credential-shaped key, so the
+theme path cannot become a back door for server settings.
+
+Selecting the theme stays a one-time UI action stored in localStorage; copying
+files alone does not select anything, and no script can. The palette itself is
+an approach idea, **not an acceptance criterion**: the surface is validated by
+period and movement being visible, not by how the client looks.
 
 ## Server connection (manual, no secrets in Git)
 

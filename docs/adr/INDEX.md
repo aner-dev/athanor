@@ -107,7 +107,7 @@ Start with [README](README.md), then [ADR-053](053-adr-lifecycle-standard.md) + 
 | [035](035-rustfs-s3-credentials-kvv2-path-standardization.md) | S3 Secret Paths in OpenBao | Accepted | Partially superseded by ADR-088 (split-by-responsibility survives) |
 | [047](047-rustfs-s3-buckets-naming-convention.md) | S3 Bucket Taxonomy Expansion | Accepted | Supersedes ADR-034; 4-bucket taxonomy |
 | [052](052-cloudnativepg-databases-s3-storage-rustfs-strategy-standardization.md) | Zero-Trust eBPF Contract for CNPG S3 Backups | Accepted | Governs DB → RustFS data plane |
-| [082](082-velero-kopia-backup-plane.md) | Velero with Kopia as the Offsite File-Backup Plane | Proposed | BSL SSOT + Kopia over Restic; answers TODO one-liner |
+| [082](082-velero-kopia-backup-plane.md) | Velero with Kopia as the Offsite File-Backup Plane | Accepted | BSL SSOT + Kopia over Restic; answers TODO one-liner; accepted 2026-11-25 on live proof, per-deployment rules in `docs/conventions/backup-lanes.md` |
 | [097](097-rustfs-operator-deferred.md) | RustFS Operator Deferred (Plain-Helm Staged Switch) | Proposed | Operator v0.0.8 pre-release, no OTLP field, no PVC adoption; revisit triggers |
 
 ## Security / Secrets / PKI

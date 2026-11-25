@@ -181,7 +181,7 @@ WHEN table (which lane fires when):
 | Lane | Trigger | Mechanism | Destination |
 |---|---|---|---|
 | Barman WAL + base | Continuous + scheduled (`ScheduledBackup`; linkding precedent `0 0 2 * * *`, migrating to 10:00 norm) | CNPG `barmanObjectStore` | `s3://athanor-backups/<app>/` |
-| Velero file offsite | Scheduled (11:00 norm, after Barman) + pre-upgrade on demand, TTL 30d | Velero Backup/Schedule + Kopia mover | RustFS BSL `s3://athanor-backups/velero/` (single shared prefix — one BSL cannot express per-app prefixes; never collides with Barman `<app>/` keys; split into per-app BSLs when a 2nd pilot lands) |
+| Velero file offsite | Scheduled `30 14 * * *` (after Barman 10:00; ADR-082 implementation note moved it off the 11:00 reboot window) + pre-upgrade on demand, TTL 30d | Velero Backup/Schedule + Kopia mover | RustFS BSL `s3://athanor-backups/velero/` (single shared prefix — one BSL cannot express per-app prefixes; never collides with Barman `<app>/` keys; split into per-app BSLs when a 2nd pilot lands) |
 | Longhorn daily snapshot | Scheduled daily (`0 3 * * *`, retain 7 — `docs/conventions/longhorn-recurring-jobs.md`) | RecurringJob `task: snapshot`, per-app group | Local NVMe (`longhorn-snap` class) |
 | Longhorn weekly S3 | Scheduled weekly (`0 4 * * 0`, retain 4) | RecurringJob `task: backup` | `s3://athanor-backups/longhorn` (cluster defaultBackupStore, no per-job wiring) |
 | Pre-upgrade / pre-change | On demand, before any storage-touching reconcile | Manual `VolumeSnapshot` (`snap`) or `bak` + verified restorable backup per §3 | Local, then S3 for `bak` |
@@ -198,6 +198,14 @@ Longhorn-S3 is ON-DEMAND ONLY as a primary offsite story (ADR-082: Longhorn
 `backupTarget` rejected as primary — no object backup, no filtering, no
 schedule CRDs); its only scheduled S3 presence is the weekly RecurringJob
 above, which complements Velero rather than replacing it.
+
+**Coverage reality (2026-11-25):** the live Velero `Schedule` is pilot-scoped to
+`headscale-system` only, so the Velero file lane does NOT yet cover any other
+namespace. The binding per-deployment rules — one declared lane per workload, no
+byte in two lanes, RPO/RTO classes, exclusion mechanics, what Velero does not
+cover — live in `docs/conventions/backup-lanes.md`; the measured gap list lives
+in `odd/tasks/velero-backup-coverage.md`. This section states lane ownership and
+mechanics only.
 
 ### 5.4 VolumeSnapshotClass naming (canonical)
 

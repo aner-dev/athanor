@@ -1,0 +1,39 @@
+# Media namespace: OPT-IN schedule, canonical config only.
+#
+# Why a second shape instead of extending the pilot: `media` mixes ~18 app
+# configs (each canonical-ish, 1-5 GiB visible but ~300 KB used) with one 60 GiB
+# library volume (`qbittorrent-data`) whose bytes already have their own lane
+# (Longhorn `qbittorrent` group: daily snapshot + weekly S3). A namespace-wide
+# filesystem backup here would copy the library a second time (backup-lanes R2)
+# and pull 60 GiB through the node for no new recovery capability (R3).
+#
+# So this Schedule copies NOTHING by default:
+#   - defaultVolumesToFsBackup: false  -> no volume enters FSB implicitly
+#   - snapshotVolumes: false           -> no CSI snapshot, so the library never
+#                                         reaches `snapshotMoveData`
+# A workload opts in with the pod annotation
+#   backup.velero.io/backup-volumes: <volume-name>
+# and only that volume is read by the Kopia mover. First member: mylar3's
+# `config` (the comic watchlist — 264 KB of curation, R1 verdict `kopia-velero`).
+#
+# Stagger: Barman 10:00, headscale pilot 14:30, this 14:45 — single-node NVMe.
+apiVersion: velero.io/v1
+kind: Schedule
+metadata:
+  name: media-canonical-daily
+  namespace: velero
+spec:
+  schedule: "45 14 * * *"
+  template:
+    ttl: 720h # 30d
+    includedNamespaces:
+      - media
+    # CNPG control objects in this namespace belong to Barman, not to this lane
+    # (same exclusion as the pilot; ADR-145 keeps the PVCs out via
+    # velero.io/exclude-from-backup).
+    excludedResources:
+      - clusters.postgresql.cnpg.io
+      - scheduledbackups.postgresql.cnpg.io
+    snapshotVolumes: false
+    defaultVolumesToFsBackup: false
+    storageLocation: default

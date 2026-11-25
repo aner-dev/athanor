@@ -236,7 +236,7 @@ merely a gap.
 | **V2** | Forgejo: add the missing `ScheduledBackup`; it is a contract violation today | R1, R4, §D |
 | **V3** | The five no-op Longhorn groups: label the PVC or delete the job — either way, stop reporting protection that does not exist | R5, `false clean` |
 | **V4** | Identity/canonical set (`authelia`, `vaultwarden`, `radicale`): declare the lane and wire it | R1, R4 |
-| **V5** | **Verdicts decided 2026-11-25** (see §E). Remaining work: wire `kopia-velero` for `media/mylar3` — which requires deciding the Schedule model first (one Schedule per namespace with volume-level exclusions, or per-workload), because adding the whole `media` namespace naively would filesystem-back up ~18 app configs *and* the 60 GiB library | R1, R4 |
+| **V5** | **Closed 2026-11-25.** Verdicts decided (§E) and `mylar3` wired: `media-canonical-daily` is the first *mixed-namespace* Schedule — `defaultVolumesToFsBackup: false` + `snapshotVolumes: false`, with `mylar3` opting in through `backup.velero.io/backup-volumes: config`. The model is recorded in `backup-lanes.md` §4 (two Schedule shapes); the library stays with Longhorn's `qbittorrent` group | R1, R2, R4 |
 
 Each slice re-runs this census and the harness; the census is the measurement, the
 harness is the plane's health.

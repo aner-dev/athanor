@@ -201,6 +201,14 @@ spec:
           - path: /data
 
     defaultPodOptions:
+      annotations:
+        # Velero FSB opt-in (backup-lanes R1 verdict `kopia-velero`): this pod's
+        # `config` volume is the comic watchlist — 264 KB of curation that no
+        # rescan recreates. The `media` Schedule runs with
+        # defaultVolumesToFsBackup=false and snapshotVolumes=false, so an
+        # unannotated pod contributes no volume bytes, and the 60 GiB library on
+        # `data` is never pulled into the mover.
+        backup.velero.io/backup-volumes: config
       automountServiceAccountToken: false # no Kubernetes API access needed
       enableServiceLinks: false
       securityContext:

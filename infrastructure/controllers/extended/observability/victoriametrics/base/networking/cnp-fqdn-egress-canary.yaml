@@ -25,13 +25,16 @@
 #   local :53 lane would also be the wrong test: the incident is the FQDN
 #   proxy's redirect, not DNS reachability.
 #
-# NO `toPorts[].rules.dns` — REVERTIDO (2026-11-25, lane revert/canary-dns-rules)
-#   Se enganchó el redirect con G1 en el nodo y el proxy siguió ciego en prod
-#   (`received=0`, caché vacío, 3 runs post-policy): el K3D no transfirió.
-#   Se vuelve al deny conocido y medido mientras se diagnostica la diferencia
-#   prod-vs-K3D en un lane nuevo. NO reintentar el engage sin ese diagnóstico.
-#   (Doctrina original pre-redirect: el canary mide el path que los workloads
-#   realmente usan.)
+# G2 (2026-11-25, lane fix/dns-prod-gap): `rules.dns` vive en el LANE `:53`,
+#   no en el `:443`. Medición en prod (endpoint 3892, `bpf policy get`): con el
+#   `rules.dns` colgado del lane `:443`, el mapa instalaba `fqdn:quay.io` pero
+#   NINGÚN `PROXY PORT` (ni en 53 ni en 443) — el redirect se instala por el
+#   path de decisión del puerto 53, que en prod lo abre `ccnp-global-dns-egress`
+#   (sin rules). En K3D la sintética sí tenía lane `:53` propio con rules y por
+#   eso funcionó. El GATE (`test-ccnp-dns-l7-absent.sh`) guarda solo el plano
+#   DNS (`ccnp-coredns.yaml`): este lane de workload sigue fuera de su alcance.
+#   Blast radius: un CronJob, un FQDN, gateado por el propio canary; rollback =
+#   revert de este archivo.
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:
@@ -64,3 +67,20 @@ spec:
         - ports:
             - port: "443"
               protocol: TCP
+    # 2. El redirect DNS vive ACÁ, no en el lane `:443` (ver header G2).
+    #    Selector copiado del precedente vivo apps/renovate/base/networkpolicy.yaml:28-36.
+    #    Least privilege: un solo matchName (quay.io), el resto del DNS del pod
+    #    sigue por el ccnp como antes.
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: "kube-system"
+            k8s:k8s-app: "kube-dns"
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: UDP
+            - port: "53"
+              protocol: TCP
+          rules:
+            dns:
+              - matchName: "quay.io"

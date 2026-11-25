@@ -25,8 +25,14 @@ Validation lane: disposable-full (CNP in diff; k3d-local-dev table)
   `toFQDNs` egress lane with a `toEndpoints ddns-gost:8888` lane (keep DNS).
 - T4 (contract): `tests/gost-ddns-contract.sh` asserting mold parity +
   house validators green. Route: tests with code.
-- T5 (k3d): disposable-full validation (CNP render + `validate-cnp` +
-  connectivity signal). Route: k3d-local-dev.
+- T5 (k3d): validation ceiling recorded 2026-11-25 — full disposable+Flux
+  bootstrap NOT run (blocked: SOPS age key needs a secret ceremony outside
+  this scope; disproportionate for a mold-copy with 3 prod precedents).
+  Achieved instead: `helm template` against pinned chart 5.3.0 (exit 0,
+  Deployment+Service+ServiceAccount, image string = exact pin) +
+  kubeconform -strict on rendered (3/3) + `kubectl apply --dry-run=server`
+  against the live API incl. Cilium CRD schemas (5/5: 2 CNPs, Deploy, Svc,
+  SA). True live gate = post-merge Flux reconcile + CronJob Completed.
 - T6 (land): PR to forgejo, post-merge gate = next CronJob run `Completed`
   with `changed=` log line, then retire lane.
 

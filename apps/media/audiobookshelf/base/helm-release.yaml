@@ -125,6 +125,8 @@ spec:
               # First pass from curation §1: idle 113-130MB; scan spikes are
               # the OOM vector (upstream #2793/#2750/#3770) — 2Gi cap +
               # off-peak batch scans. Tune from VictoriaMetrics after a week.
+              # Pequeno tier per docs/conventions/hardware-limits.md: 100m =
+              # 1.25% of the workload CPU budget, 256Mi <1% of the RAM budget.
               requests:
                 cpu: 100m
                 memory: 256Mi

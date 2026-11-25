@@ -179,6 +179,7 @@ spec:
       # Keep the full block intact here to allow the operator to compile defaults
 
     # -- Resource Management --
+    # Pequeño tier (docs/conventions/hardware-limits.md: 100m = 1.25% of 8000m, 200Mi = 0.7% of 28Gi).
     resources:
       requests:
         cpu: 100m

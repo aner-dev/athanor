@@ -44,6 +44,7 @@ spec:
     createNamespace: false
 
     # -- Resource Management --
+    # Nano tier (docs/conventions/hardware-limits.md: 10m = 0.13% of 8000m, 32Mi = 0.11% of 28Gi).
     resources:
       requests:
         cpu: "10m"
@@ -195,6 +196,7 @@ spec:
             rotationPolicy: Always
 
       # -- Resource Management --
+      # Nano tier (docs/conventions/hardware-limits.md: 10m = 0.13% of 8000m, 32Mi = 0.11% of 28Gi).
       resources:
         limits:
           cpu: 100m

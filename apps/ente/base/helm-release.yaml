@@ -145,6 +145,8 @@ spec:
                   periodSeconds: 10
                   timeoutSeconds: 5
                   failureThreshold: 3
+            # Pequeño tier per docs/conventions/hardware-limits.md: 200m = 2.5%
+            # of the 8000m CPU budget, 256Mi = 0.9% of the 28Gi RAM budget.
             resources:
               requests:
                 cpu: 200m

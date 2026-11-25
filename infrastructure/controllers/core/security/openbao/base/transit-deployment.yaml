@@ -52,6 +52,12 @@ spec:
           securityContext:
             runAsUser: 100
             runAsGroup: 100
+          # Nano CPU + Pequeño mem per docs/conventions/hardware-limits.md,
+          # cited for the resources block this container still needs (values
+          # land in the capacity-citations T4 slice): requests 50m = 0.625% of
+          # the 8000m CPU budget, 256Mi = 0.9% of the 28Gi RAM budget; limits
+          # 500m/512Mi. Tier from the 48h maxima — 8m CPU / 148Mi,
+          # VictoriaMetrics 2026-11-26 — not from a default.
           command: ["/bin/sh", "-c"]
           args:
             - |

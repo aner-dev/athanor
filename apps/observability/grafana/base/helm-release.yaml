@@ -67,6 +67,7 @@ spec:
       timeoutSeconds: 30
       failureThreshold: 10
 
+    # Pequeño tier (docs/conventions/hardware-limits.md: 100m = 1.25% of 8000m, 256Mi = 0.89% of 28Gi).
     resources:
       requests:
         cpu: 100m

@@ -220,13 +220,18 @@ spec:
         # (e.g. 2222) to this internal container port 22 to avoid host-level port conflicts.
 
     # -- Resource Management --
+    # Pequeno tier (docs/conventions/hardware-limits.md: live 267m/416Mi
+    # 2026-11-25 vs 50m/128Mi pedidos — requests cubrian 19% CPU y 31% mem.
+    # 200m/256Mi = 2.5%/0.9% del budget. Limits intactos (500m/512Mi);
+    # subir limits-CPU requiere p95 (posible throttling en picos), follow-up
+    # con 48h de rate p95 (odd/tasks/resource-management.md).
     resources:
       limits:
         cpu: "500m"
         memory: "512Mi"
       requests:
-        cpu: "50m"
-        memory: "128Mi"
+        cpu: "200m"
+        memory: "256Mi"
 
     #NOTE: check the `extra<config>` options for future `vector/fluentd` deployment & logs logic.
     dnsPolicy: "ClusterFirst"

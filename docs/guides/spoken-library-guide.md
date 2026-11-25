@@ -34,5 +34,5 @@ los drafts en `001 - captura/` y las obras en ABS.
   En ABS hay *tipos de dato*: audiolibros completos vs podcasts seriales.
 - Lo transcripto por faster-whisper vs lo vendoreado ya hecho NO son
   bibliotecas distintas: es una propiedad de cada nota (`origen:`).
-- Z-Library, Anna's Archive, Goodreads y Amazon están prohibidos como
+- Los corpora de adquisición denegados (See XREF-017 in docs/research/external-research-index.md), Goodreads y Amazon están prohibidos como
   fuentes (tu propia allowlist/denylist del vault).

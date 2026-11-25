@@ -1,6 +1,6 @@
 # Evaluación de backends de adquisición de eBooks: rsoul, Stacks, Readarr
 
-**Veredicto (2026-11-22): no integrar rsoul ni Stacks.** Stacks es una cola de descargas de Anna's Archive, no un motor de ebooks; rsoul es un puente que consume la *wanted list* de Readarr y delega el import en Readarr. Readarr está archivado y su cadena de metadata es inusable. El carril de ebooks sigue siendo el piloto de Chaptarr, y la adquisición AA/VPN queda como feature separada.
+**Veredicto (2026-11-22): no integrar rsoul ni Stacks.** Stacks es una cola de descargas de un proveedor de adquisición denegado, no un motor de ebooks (See XREF-002 in docs/research/external-research-index.md); rsoul es un puente que consume la *wanted list* de Readarr y delega el import en Readarr. Readarr está archivado y su cadena de metadata es inusable. El carril de ebooks sigue siendo el piloto de Chaptarr, y la adquisición con egreso queda como feature separada (See XREF-001 in docs/research/external-research-index.md).
 
 ## Pregunta y alcance
 
@@ -11,7 +11,7 @@ Evaluar si `insanemal/rsoul` + `Stacks` pueden servir como "engine" de un pipeli
 | Capa | Herramienta | Qué hace | Qué **no** hace |
 | --- | --- | --- | --- |
 | Catálogo + *wanted list* + metadata + import | Readarr (archivado) / Chaptarr (piloto) | decide qué falta, resuelve ediciones, importa a librería | — |
-| Descarga | slskd (Soulseek), Stacks (Anna's Archive), qBittorrent | baja bytes y reporta estado | no decide qué libro falta, no importa |
+| Descarga | slskd (Soulseek), Stacks (proveedor denegado), qBittorrent | baja bytes y reporta estado | no decide qué libro falta, no importa |
 | Automatización entre ambas | rsoul | lee la wanted list, busca, encola, monitorea, dispara el scan de import | no es catálogo, no es lector, no es motor |
 | Librería / reproducción | Audiobookshelf (audiobooks), lector de ebooks **sin decidir** | sirve y organiza | no generaba la wanted list |
 
@@ -36,16 +36,16 @@ Sin la primera capa, rsoul no tiene entrada: `upstream:rsoul/search.py:16-22` co
 - Formatos reales: `preferred_formats = epub,azw3,mobi` (`upstream:config.ini`, `upstream:rsoul/workflow.py:108-112`, `upstream:rsoul/backends/base.py:89`). El backend de Stacks fija `ext=epub&ext=mobi&ext=azw3` (`stacks_backend.py:152`). Los validadores de metadata cubren EPUB/AZW3/MOBI (`postprocess.py:173,181,226,291`).
 - PDF **no** tiene flujo: aparece como ejemplo en un docstring (`upstream:rsoul/match.py:59`) y en un test (`upstream:tests/test_matching.py:75`). Poner `pdf` en `preferred_formats` es configuración no validada, no soporte.
 - Sin audiobooks: no hay `m4b`/`mp3` ni integración con ABS. Los wrappers Lidarr/Sonarr/Radarr existen en `readarr_api/` pero `rsoul.py` solo usa el cliente de Readarr.
-- Riesgo de calidad: `postprocess.py:580-584` omite la validación de metadata para resultados de Stacks ("trust AA matching").
+- Riesgo de calidad: `postprocess.py:580-584` omite la validación de metadata para resultados de Stacks ("trust denied-source matching").
 - Riesgo de secretos: `config.ini` guarda API keys en texto plano; en este cluster el estándar es SOPS + Teller / ESO, así que habría que rediseñar la inyección de credenciales.
 - Arquitectura sí es buena como referencia: backends pluggables (`slskd`, `stacks`), matching multicapa, resume persistente en `grab_list_state.json`, tests de matching.
 
 ### Stacks
 
-- Upstream: `zelestcarlyone/stacks`, "Lightweight download manager for Anna's Archive with fast downloads, web UI, and API support". ~861 estrellas, 64 forks, 26 issues abiertas, no archivado; último commit `v1.3.0` 2026-03-03, con nota del release: "a bit rushed … there might be some bugs still left".
+- Upstream: `zelestcarlyone/stacks`, a lightweight download manager for a denied acquisition corpus; the verbatim description and provenance are in See XREF-002 in docs/research/external-research-index.md. ~861 estrellas, 64 forks, 26 issues abiertas, no archivado; último commit `v1.3.0` 2026-03-03, con nota del release: "a bit rushed … there might be some bugs still left".
 - API: health/status, `queue/add|remove|pause|cancel`, history, config, subdirs. No expone catálogo bibliográfico, *wanted list*, quality profiles ni import a librería ("metadata worker" es metadata del download, no bibliografía).
-- En rsoul el flujo es: buscar AA por ISBN/título (`stacks_backend.py:332-334`) → enviar `{"md5": ..., "source": "rsoul"}` a `/api/queue/add` (`:535-561`) → hacer poll de `/api/status` (`:584-657`). Es una pata de descarga.
-- FlareSolverr es un bypass de antibot de Anna's Archive; suma superficie de mantenimiento y riesgo legal/ToS que el operador debe aceptar explícitamente.
+- En rsoul el flujo es: buscar en el proveedor denegado por ISBN/título (`stacks_backend.py:332-334`) → enviar `{"md5": ..., "source": "rsoul"}` a `/api/queue/add` (`:535-561`) → hacer poll de `/api/status` (`:584-657`). Es una pata de descarga.
+- FlareSolverr es un bypass de antibot del proveedor denegado; suma superficie de mantenimiento y riesgo legal/ToS que el operador debe aceptar explícitamente.
 
 ### Readarr
 
@@ -63,14 +63,14 @@ Sin la primera capa, rsoul no tiene entrada: `upstream:rsoul/search.py:16-22` co
 
 | Coste | Retorno |
 | --- | --- |
-| Revivir o reemplazar el manager descartado (catálogo, wanted, import) | Descarga automatizada de EPUB/MOBI/AZW3 desde Soulseek y AA |
+| Revivir o reemplazar el manager descartado (catálogo, wanted, import) | Descarga automatizada de EPUB/MOBI/AZW3 desde Soulseek y el proveedor denegado |
 | Activar slskd con egress (hoy idle con `SLSKD_NO_CONNECT=true`) | — |
 | Desplegar Stacks + FlareSolverr y aceptar riesgo legal/ToS | — |
 | Rediseñar `config.ini` para SOPS/ESO | — |
 | Mantener dos proyectos pequeños con bus factor bajo | — |
 | `books` sigue reservado sin montar y Prowlarr no tiene indexer de libros | — |
 
-Veredicto: **ROI negativo en el estado actual**. Podría reevaluarse Stacks como *backend opcional* solo después de que el piloto de Chaptarr pase la Fase A y de que la feature separada AA/VPN esté decidida.
+Veredicto: **ROI negativo en el estado actual**. Podría reevaluarse Stacks como *backend opcional* solo después de que el piloto de Chaptarr pase la Fase A y de que la feature separada de adquisición/egreso esté decidida (See XREF-001 in docs/research/external-research-index.md).
 
 ## Efecto en el plan de PDFs y textos
 
@@ -91,13 +91,13 @@ Veredicto: **ROI negativo en el estado actual**. Podría reevaluarse Stacks como
 | Edición de `design-cilium-policy` para la decisión FQDN/CIDR/proxy (ADR-122) | pendiente | T8 del tracker, skill propio |
 | ADR-130 | Proposed | no cambia por este análisis |
 | Decisión de lector / OPDS | no tomada | feature separada |
-| AA + VPN (`acquisition-vpn-planes.md`, ADR-132) | Proposed / T4,T6,T7 abiertas | feature separada |
+| Adquisición denegada + egreso (`upstream:odd/tasks/acquisition-vpn-planes.md`, ADR-132) | Proposed / T4,T6,T7 abiertas | feature separada (See XREF-011 in docs/research/external-research-index.md) |
 
 ## Checklist para verificar el veredicto
 
 - [x] Los formatos de rsoul son EPUB/MOBI/AZW3; PDF no tiene camino validado.
 - [x] No existe superficie de audiobooks ni ABS en rsoul.
-- [x] Stacks es una cola de descargas de AA, sin catálogo/wanted/import.
+- [x] Stacks es una cola de descargas de un proveedor denegado, sin catálogo/wanted/import (See XREF-002 in docs/research/external-research-index.md).
 - [x] rsoul depende de Readarr para wanted list, metadata e import.
 - [x] Readarr está archivado con metadata inusable; el rechazo no es por estrellas.
 - [x] Ningún reemplazo completo de Readarr existe hoy en el repo; Chaptarr es piloto.

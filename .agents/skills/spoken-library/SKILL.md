@@ -99,7 +99,7 @@ un nombre humano: esta sección no relaja ninguna de las prohibiciones de abajo.
 ## Prohibiciones
 
 - Cero UI clicks fuera del setup inicial (`Admin` + garbage KeePassXC).
-- Cero Goodreads/Amazon/Z-Library/Anna's Archive como fuentes (DENY del vault).
+- Cero Goodreads/Amazon ni las fuentes denegadas del vault como fuentes: See XREF-009 in docs/research/external-research-index.md (DENY del vault).
 - Cero Google Books como fuente (prohibido por `docs/research/spoken-library-topology.md:22-23`).
 - Cero proveedores por defecto: sólo `match` explícito con allowlist del operador.
 - Cero portadas fetched por URL desde el applier (sería egress + cambio de CNP; otro slice).

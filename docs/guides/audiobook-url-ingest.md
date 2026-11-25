@@ -19,7 +19,7 @@ Only AMA Audiolibros is trusted. The gate is channel-level, not one hardcoded vi
 - `uploader` must match the channel;
 - each title spec identity is `AMA Audiolibros:<video_id>`.
 
-Unknown channels or mismatched ids fail closed before any audio is downloaded. Anna's Archive, Z-Library, retailer catalogs and DENY tokens remain prohibited by `docs/research/free-audiobook-metadata-ssot.md`.
+Unknown channels or mismatched ids fail closed before any audio is downloaded. Denied acquisition corpora (See XREF-007 in docs/research/external-research-index.md), retailer catalogs and DENY tokens remain prohibited by `docs/research/free-audiobook-metadata-ssot.md`.
 
 ## 3. UX
 

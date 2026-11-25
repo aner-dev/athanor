@@ -183,10 +183,19 @@ spec:
       museum:
         controller: museum
         type: ClusterIP
+        # Scrape binding: the VMServiceScrape in ../observability selects this
+        # Service by this label (docs/conventions/vm-crd-standard.md §service
+        # scrape). Museum serves Prometheus metrics on a SEPARATE listener, so
+        # the port is declared here rather than probed through :8080.
+        labels:
+          athanor.io/scrape: "true"
         ports:
           http:
             port: 8080
             targetPort: 8080
+          metrics:
+            port: 2112
+            targetPort: 2112
     persistence:
       # No museum.yaml mount: non-secret config arrives as ENTE_* env above.
       # CORS belongs in the bucket's cors.json (Ente object-storage docs), not

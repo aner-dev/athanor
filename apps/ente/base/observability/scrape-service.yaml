@@ -1,0 +1,32 @@
+# Museum exports Prometheus metrics from a SEPARATE http.Server on :2112
+# (server/cmd/museum/main.go, near the signal handler) — the :8080 listener
+# serves the API only, so a scrape pointed at it would 404 forever.
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMServiceScrape
+metadata:
+  name: ente-museum-scrape
+  namespace: ente
+  labels:
+    athanor.io/scrape-target: service
+spec:
+  selector:
+    matchLabels:
+      athanor.io/scrape: "true"
+  endpoints:
+    - port: metrics
+      path: /metrics
+      interval: 30s
+      relabelConfigs:
+        - targetLabel: job
+          replacement: ente-museum
+          action: replace
+        - sourceLabels: [__meta_kubernetes_pod_name]
+          targetLabel: instance
+          action: replace
+        - sourceLabels: [__meta_kubernetes_namespace]
+          targetLabel: kubernetes_namespace
+          action: replace
+      metricRelabelConfigs:
+        - sourceLabels: [__name__]
+          regex: "^(go|promhttp|net_http)_.*$"
+          action: drop

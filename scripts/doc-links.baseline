@@ -16,8 +16,6 @@ docs/research/rss-reader-selection.md	dead-path-reference	skills/anonymity-audit
 docs/research/spoken-audio-preset.md	dead-path-reference	helpers/media_quality.yaml
 docs/research/spoken-audio-preset.md	dead-path-reference	plugins/audio_extract.py
 docs/research/spoken-audio-preset.md	dead-path-reference	prebuilt_presets/music/singles.yaml
-docs/guides/velero-kopia-verification.md	dead-path-reference	odd/tasks/velero-daily-schedule-reliability.md
-docs/guides/velero-kopia-verification.md	dead-path-reference	odd/tasks/velero-kopia-maintenance-job.md
 docs/research/harness-extension-and-agentic-skills.md	dead-path-reference	.atl/skill-registry.md
 docs/research/harness-extension-and-agentic-skills.md	dead-path-reference	extensions/skill-registry.ts
 .agents/skills/adr-author/SKILL.md	dead-path-reference	docs/adr/NNN-slug.md

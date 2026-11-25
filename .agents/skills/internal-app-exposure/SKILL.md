@@ -28,6 +28,16 @@ they need their own decision (TLS, OIDC, LB allocation).
   `ccnp-global-dns-egress`). Selectors namespace-prefixed per ADR-040/061.
 - One Blocky `customDNS` entry for the touched hostname only. Never reaudit
   Blocky here.
+- **Three edits, not one.** A new route host also needs a row in
+  `docs/conventions/identity-plane-coverage.md` (class + policy) and, when the
+  row is `bypass`, the matching domain in `apps/authelia/base/helm-release.yaml`
+  `access_control` — the wildcard answers `one_factor`, so a bypass row without
+  its rule is drift. `tests/scripts/test-identity-plane-coverage.sh` proves both
+  locally, and the PR gate fails **only in CI** if either is missing (measured
+  2026-11-25: three route hosts cost a red gate on an otherwise green branch).
+- **Activation is a fourth edit.** The workload's line in
+  `apps/kustomization.yaml` is what makes Flux reconcile it; a route without that
+  line renders nothing on the cluster.
 - Namespace: reuse a suitable one when secret colocation demands it (Secrets do
   not mount cross-namespace); a genuinely new namespace goes through
   `namespace-contract`.

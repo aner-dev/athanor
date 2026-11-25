@@ -27,9 +27,9 @@ upstream source, the pinned images or this repo — anything unproven is marked 
 | Web SPA | same release, controller `web` | static Next.js on `:3000`; **not** the client of record (Android is) |
 | Postgres | `apps/ente/base/storage/cluster-postgresql.yaml` | CNPG `ente-db`, 1 instance, `longhorn-strict-local` (ADR-145), Barman only, 30d |
 | Secrets | `apps/ente/base/security/*.yaml` | 4 ESO refs: `ente-db`, `ente-secrets`, `ente-s3`, `ente-backup` |
-| Routes | `networking/route-api.yaml`, `route-http.yaml` | `ente-api.athanor.local` → `ente-museum:8080`; `photos.athanor.local` → `ente-web:3000` |
-| S3 route | `infrastructure/.../rustfs/base/networking/route-s3.yaml` | `s3.athanor.local` → `rustfs:9000`, lives in ns `rustfs` |
-| Policy | `networking/cnp.yaml` | gateway ingress `:8080`; CNPG `:5432`; S3 endpoint `:443` |
+| Routes | `apps/ente/base/networking/route-api.yaml`, `route-http.yaml` | `ente-api.athanor.local` → `ente-museum:8080`; `photos.athanor.local` → `ente-web:3000` |
+| S3 route | `infrastructure/controllers/extended/storage/rustfs/base/networking/route-s3.yaml` | `s3.athanor.local` → `rustfs:9000`, lives in ns `rustfs` |
+| Policy | `apps/ente/base/networking/cnp.yaml` | gateway ingress `:8080`; CNPG `:5432`; S3 endpoint `:443` |
 
 ## The env contract (why env and not `museum.yaml`)
 

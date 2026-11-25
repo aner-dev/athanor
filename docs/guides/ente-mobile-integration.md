@@ -17,7 +17,7 @@
 | Platform | Android only; no iOS recommendation or device | Feature spec S2 (user decision) |
 | API endpoint | `https://ente-api.athanor.local`, root paths, single DNS label | `apps/ente/base/networking/route-api.yaml`; `docs/conventions/dns-subdomains.md` |
 | Web SPA endpoint | `https://photos.athanor.local` (desktop only, never the client of record) | `apps/ente/base/networking/route-http.yaml`; `ENTE_API_ORIGIN` in `apps/ente/base/helm-release.yaml` |
-| Health route | `GET /ping` on `:8080`; there is **no** `/health`; `/metrics` is a separate listener on `:2112` | `server/cmd/museum/main.go` (upstream) |
+| Health route | `GET /ping` on `:8080`; there is **no** `/health`; `/metrics` is a separate listener on `:2112` | server/cmd/museum/main.go (upstream) (upstream) |
 | Developer settings | 7 taps on onboarding → enter endpoint | [Post-install](https://ente.io/help/self-hosting/installation/post-install/) |
 | Account | Self-hosted identity is a **separate account** even with the same email | Curated caveat, [post-install](https://ente.io/help/self-hosting/installation/post-install/) |
 | Object URLs | Museum embeds the S3 `endpoint` in presigned URLs, so it must reach **both** Museum and the phone | [Object storage](https://help.ente.io/self-hosting/administration/object-storage) |
@@ -25,7 +25,7 @@
 | CORS | Bucket `cors.json` with the right `AllowedOrigins`; newer builds allow `Content-MD5` | [Object storage](https://help.ente.io/self-hosting/administration/object-storage) |
 | Exposure | Tailnet only, no public HTTPRoute | `docs/conventions/website-exposure.md`, ADR-052 |
 | Phone transport | Tailnet enrollment via Headscale (`http://192.168.100.244` on LAN, not the CF-tunnelled URL) + subnet routes accepted | `.agents/skills/tailscale-enroll/SKILL.md`, `docs/til/2026-11-24-tailscale-mobile-enroll-discriminators.md` |
-| Phone TLS trust | The internal wildcard is issued by the Athanor Root CA, and **Ente's Android app trusts user certificates** (`network_security_config.xml` → `<certificates src="user" />` in the base-config), which most Android apps do not. Install the CA as a user certificate on the phone; verified in the app's own source, so it is not an assumption. | `ente-io/ente` `mobile/apps/photos/android/app/src/main/res/xml/network_security_config.xml`; issuer `infrastructure/.../certificate-internal.yaml` |
+| Phone TLS trust | The internal wildcard is issued by the Athanor Root CA, and **Ente's Android app trusts user certificates** (`network_security_config.xml` → `<certificates src="user" />` in the base-config), which most Android apps do not. Install the CA as a user certificate on the phone; verified in the app's own source, so it is not an assumption. | `ente-io/ente` `mobile/apps/photos/android/app/src/main/res/xml/network_security_config.xml`; issuer `infrastructure/controllers/core/security/cert-manager/base/security/certificates/certificate-internal.yaml` |
 | Phone DNS | The tailnet delegates `athanor.local` to Blocky (`192.168.100.242`) as **split-DNS**: only that domain is queried through the tunnel, device DNS stays primary for everything else, so no internal name is published | `apps/headscale/base/headscale-server.yaml` → `dns.nameservers.split.athanor.local`, `override_local_dns: false` |
 
 Provider caveats below are recorded from the cited URLs; exact upstream wording was not re-fetched, so only the quoted literals (`OBJECT_SIZE_FETCH_FAILED`, `AllowedOrigins`, `Content-MD5`, `apps.*`) are treated as verbatim. Anything else is marked unknown.

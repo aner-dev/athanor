@@ -37,10 +37,15 @@ spec:
       podSecurityContext:
         seccompProfile:
           type: RuntimeDefault
-      # Tier Mediano (docs/conventions/hardware-limits.md: DB pequeña).
+      # Tier Nano CPU + Pequeno mem (docs/conventions/hardware-limits.md:
+      # 48h avg 0.45m CPU 2026-11-25, 1000x bajo el request; 50m = 0.6% del
+      # budget CPU. Memoria intacta 512Mi (DB pequena con buffers). Limits
+      # intactos (1000m/1024Mi absorben flushes). Solo requests-CPU cambia:
+      # scheduling, nunca runtime. Revisit con p95 si el ingest crece
+      # (odd/tasks/resource-management.md).
       resources:
         requests:
-          cpu: 500m
+          cpu: 50m
           memory: 512Mi
         limits:
           cpu: 1000m

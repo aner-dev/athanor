@@ -26,6 +26,28 @@ Class names only from
 (never bare names, never invented). Guide section links below are
 normative; this skill only shows how to write the YAML.
 
+## Recoverability classification (before choosing any lane)
+
+The criterion the whole backup layer turns on. Full rationale and sources:
+`docs/research/storage-recoverability-taxonomy.md`.
+
+| Category | Test | Permitted mechanism |
+| --- | --- | --- |
+| **canonical** (a.k.a. system of record) | the only copy; loss = irreplaceable manual redo | `app-native-export` / `database-pitr` / `file-offsite` |
+| **reconstructible** | a *derived* process or a *projection of declarative state* regenerates it | `volume-snapshot` at most, often `none` with the procedure written |
+| **cache / ephemeral** | correct when empty | `none` |
+| **substrate** | it is the store the backups are written into | `redundancy` only — never a backup target |
+| **orphan** | no owning workload, no manifest | neither protected nor deletable by policy: escalate |
+
+Four questions, in this order: **what is in it (measured) → is there another source
+(set? automatic, or a projection of Git/SOPS?) → what does recovery cost in minutes
+of human work → which mechanism does that category permit given the volume's class**
+(`local-path` has no VolumeSnapshot; a Block volume has no filesystem to copy).
+
+Two failure modes this catches: a **small canonical** volume dismissed as
+negligible (a 264 KB watchlist), and a **large non-canonical** one protected as if
+it were precious (a 60 GiB re-downloadable library). Neither is decided by size.
+
 ## HOW pieces (one per guide gap; guide owns the rule)
 
 0. **`subPath` is for readers, not for writers** (guide Q2e, measured 2026-11-15):

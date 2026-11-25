@@ -1,0 +1,44 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:athanor:al-vuelo:locator:v1",
+  "title": "al-vuelo locator",
+  "description": "One readable position bound to one spoken capture. sha256 is the digest of all other fields, canonicalized as UTF-8 JSON with sorted keys and no whitespace; it is not a hash of the audio.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["work_id", "kind", "chapter", "page", "sha256", "progress_source"],
+  "properties": {
+    "work_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+      "description": "Stable registry id for the work; must be registered before capture."
+    },
+    "kind": {
+      "type": "string",
+      "enum": ["ebook", "pdf", "comic", "manga"]
+    },
+    "chapter": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "page": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "fragment": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 120,
+      "description": "Optional human-readable section or fragment on the page; not a visual detection."
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "progress_source": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "description": "Adapter path that supplied the reading position, e.g. komga:/api/v1/books/{id}/read-progress."
+    }
+  }
+}

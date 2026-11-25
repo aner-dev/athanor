@@ -4,7 +4,7 @@ Answers one question with two halves: what Kopia is mechanically, and where it
 sits in the hierarchy relative to Velero. Sources are upstream docs and the
 Velero source pinned by the running release; live claims were measured on
 `athanor` on 2026-11-25. The decision that falls out of this (single writer per
-repository) is ADR-146; the binding per-deployment rules are
+repository) is ADR-147; the binding per-deployment rules are
 `docs/conventions/backup-lanes.md`.
 
 Versions that matter: Velero 1.14 (2024-06-18) which pins
@@ -48,7 +48,7 @@ runs. The object store only ever sees opaque packs.
 Consequence for us: RustFS holding `athanor-backups` cannot read our backups, and
 neither can anyone who steals the disk — but equally, **whoever holds the
 passphrase plus a client can delete them**, and the key is resident in whatever
-process acts as a client. That is the fact behind the UI rejection in ADR-146.
+process acts as a client. That is the fact behind the UI rejection in ADR-147.
 
 ## 3. Two modes
 
@@ -177,7 +177,7 @@ itself records which features a client must have and will refuse to open if they
 are missing (`repo/open.go`), which turns a careless upgrade into an outage of the
 recovery path rather than a warning at startup.
 
-That is a constraint, not a verdict — the verdict is ADR-146.
+That is a constraint, not a verdict — the verdict is ADR-147.
 
 ## References
 

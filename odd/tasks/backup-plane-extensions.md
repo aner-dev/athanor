@@ -89,10 +89,10 @@ chart, no live mutation.
 
 **L6 — delivery shape and gates (2026-11-25).** Four commits, slice boundary as
 follows: tracker (58bb31199) · engine research (5196c4ac0) · ROI research
-(392ebe334) · ADR-146 + R10 + guide precision (ccfae427b). `scripts/check-adr.sh
+(392ebe334) · ADR-147 + R10 + guide precision (ccfae427b). `scripts/check-adr.sh
 --base docs/velero-backup-standard` PASS 7/7 over 144 ADR files / 142 INDEX rows,
-with ADR-146 checked for NNN uniqueness and INDEX-vs-file consistency. **No PR is
+with ADR-147 checked for NNN uniqueness and INDEX-vs-file consistency. **No PR is
 opened yet on purpose:** this lane is stacked on `docs/velero-backup-standard`
-(PR #904) because ADR-146 and R10 cite `docs/conventions/backup-lanes.md`, which
+(PR #904) because ADR-147 and R10 cite `docs/conventions/backup-lanes.md`, which
 only exists there; a PR now would publish a dangling reference. Sequence: #904
 merges → this branch rebases `--onto forgejo/main` → PR opens.

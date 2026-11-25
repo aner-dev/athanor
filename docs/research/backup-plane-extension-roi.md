@@ -3,7 +3,7 @@
 Two proposals evaluated against the plane that already runs here: the `kopiur`
 operator (`github.com/home-operations/kopiur`) and a UI over the Kopia repository
 (first-party `kopia server --ui`, or `joachimdalen/kopia-alternate-ui`). Evidence
-gathered 2026-11-25; the decision it supports is ADR-146. Mechanics of the engine
+gathered 2026-11-25; the decision it supports is ADR-147. Mechanics of the engine
 itself are in `kopia-engine-architecture.md` and are not repeated here.
 
 Method: what the thing is, what it costs, what it can break, then a verdict with
@@ -137,7 +137,7 @@ service.
 | `kopia-alternate-ui` | NOT RECOMMENDED | Same as above — it proxies the same server, so it inherits the same hazard |
 | Any Kopia UI on the ADR-111 host repository | OPEN — credible | Decided when that lane lands; there we own writer and version |
 
-Recorded as ADR-146, with the single invariant the two rejections share.
+Recorded as ADR-147, with the single invariant the two rejections share.
 
 ## References
 

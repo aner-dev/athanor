@@ -30,6 +30,7 @@ resources:
   - ../gost/base # gost: HTTP+SOCKS forward proxy for arr metadata (arr-forward-proxy)
   - ../soularr/base # soularr: Lidarr<->slskd bridge, idle until L3b lands Lidarr
   - ../chaptarr/base # chaptarr: literature pilot (L3d), IMPORT-ONLY — no indexer, no acquisition, port-forward only
+  - ../librarr/base # librarr: books acquisition writer (S4), Prowlarr-only registry, internal route only
   - ../audiobookshelf/base # audiobookshelf: spoken library (spoken-pkm-pipeline T7), RW subPaths of qbittorrent-data
   - ../transcribe/base # transcribe: batch STT CronJob toolbox (spoken-pkm-pipeline T8), suspended — manual clone only
   # Longhorn RecurringJobs live in longhorn-system (own overlays — the bases'
@@ -45,6 +46,8 @@ resources:
   # `transcribe` has NO RecurringJob: its cache PVC is re-pullable weights.
   # `chaptarr` protects its /config database (authors, books, profiles, history)
   # — the only irreplaceable state of the literature pilot.
+  # `librarr` protects its /config sqlite (library graph, wanted list, requests)
+  # — not derivable from the books on the shared claim.
   # `romm` protects BOTH of its claims in one group: `romm-data` (saves + save
   # states: irreplaceable) and `romm-db-data` (the catalog DB: a renewable
   # cache, enrolled because the delta is cheap).
@@ -66,6 +69,7 @@ resources:
   - ../bazarr/base/storage
   - ../slskd/base/storage
   - ../chaptarr/base/storage
+  - ../librarr/base/storage
   - ../audiobookshelf/base/storage
   - ../transcribe/base/storage
 

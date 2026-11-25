@@ -105,6 +105,36 @@ secret-bearing change that belongs in `production/`.
   `not_planned` (navidrome#745) and its queue state is browser-local, so a
   dedicated client is the better transport for continuous classical works.
 
+## Surface config (what the server, not the client, owns)
+
+Everything a client should *render* rather than *decide* is declared here, in
+`configmap-navidrome-config.yaml` (the `navidrome.toml` GitOps SSOT, mounted
+read-only at `/etc/navidrome/navidrome.toml` and pointed at by
+`ND_CONFIGFILE`) plus `configmap-pansofia-playlists.yaml` (the `.nsp` smart
+playlists).
+
+| Knob | Value | Why |
+|---|---|---|
+| `PlaylistsPath` | `"/playlists"` | Absolute on purpose. The relative default `"playlists"` resolves against MusicFolder to `/music/playlists`, a path that cannot exist: `/music` is a read-only producer subPath. With the relative default the server imported **zero** playlists. |
+| playlist mount | ConfigMap at `/playlists` | Top-level, never nested. A ConfigMap mounted *inside* the read-only `/music` subPath dies with `mkdirat … read-only file system` and CrashLoops the pod (incident: PR #889 merge, fixed by PR #895). |
+| `CoverArtPriority` | `cover.*, folder.*, front.*, embedded` | Artwork is server-owned. `al-<albumId>` serves the work-level cover, `mf-<mediaFileId>` serves per-movement art for anthologies. |
+| period axis | `genre` | The only period field Navidrome is known to filter on, so it is the one the `.nsp` rules use. The custom `PansofiaPeriod` tag is extracted into `media_file.tags` and read by the PKM adapter; no smart-playlist key for it is proven, so it stays out of playlist rules. |
+
+The `.nsp` import happens on scan, and `ND_SCANNER_SCHEDULE=0` means scans run
+at startup only: after changing a `.nsp`, a restart (or an explicit
+`/rest/startScan`) is what makes it visible. A read-only mount is correct here
+— smart playlists are imported, never written. Playlists created in the UI live
+in `navidrome.db`, not in files.
+
+### Album means work (classical convention)
+
+Coverage is keyed by album: Navidrome resolves artwork per album id. A
+multi-disc classical release that carries `album = "Disc 1"` / `album = "Disc
+2"` therefore shows **two** covers for **one** work. The library convention is
+`album` = the work title, `disc` = the physical volume, which collapses the
+release to one album row and one work-level cover, while movement data still
+comes from the `movement`/`movementtotal` tags.
+
 ## Precondition (blocks the deploy, not the PR)
 
 `media/music` must exist **inside** the `qbittorrent-data` claim and be owned

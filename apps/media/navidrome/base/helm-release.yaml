@@ -250,12 +250,21 @@ spec:
           - path: /etc/navidrome/navidrome.toml
             subPath: navidrome.toml
             readOnly: true
-      # Pansofia .nsp smart playlists (S1): configmap-pansofia-playlists.yaml
-      # is the GitOps source for definitions and PlaylistsPath stays
-      # "playlists", but it is intentionally NOT mounted. Nested ConfigMap
-      # mounts inside the read-only /music subPath fail on this cluster
-      # (kubelet mkdirat on a read-only rootfs); live delivery needs a
-      # separate safe slice.
+      # Pansofia .nsp smart playlists (S1, S5): configmap-pansofia-playlists
+      # is the GitOps source AND is mounted, at the top-level /playlists path
+      # that PlaylistsPath points to. A NEW top-level path is the fix for the
+      # PR #889 incident: a nested ConfigMap mount inside the read-only /music
+      # subPath dies with `mkdirat ... read-only file system`, because the
+      # kubelet must create the mountpoint inside a read-only mount.
+      # The mount is read-only (ConfigMap volumes always are), so UI-created
+      # .m3u playlists cannot be written here: normal playlists stay in the
+      # DB, and only smart playlists (.nsp) are file-backed by design.
+      playlists:
+        type: configMap
+        name: navidrome-pansofia-playlists
+        globalMounts:
+          - path: /playlists
+            readOnly: true
       # readOnlyRootFilesystem above: the binary lives in /app and writes
       # nothing there, but ffmpeg-based transcoding uses /tmp for scratch.
       # An emptyDir keeps the rootfs immutable without gambling on it.

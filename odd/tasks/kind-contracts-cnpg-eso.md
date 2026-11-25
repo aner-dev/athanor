@@ -59,3 +59,30 @@ credential paths in OpenBao).
 upstream's schema. Where the two disagree, the schema wins on shape — that is
 ADR-148's authority order, and each file repeats it in one line rather than
 re-deriving it.
+
+**L4 — review outcome (parent, 2026-11-25).** Both files were reviewed against S4
+(every rule traceable) and one worker omission was corrected by re-measuring:
+
+- The worker's draft said only `linkding`/`forgejo`/`miniflux` declare
+  `athanor.io/db-engine` and left the rule out entirely as "half-sourced".
+  Re-measured: it is `linkding` (`:27`) and `miniflux` (`:50`) only —
+  `forgejo` (`:30-36`) and `atuin` (`:13-16`) declare neither `db-engine` nor
+  `requires-s3`. The clusterwide CCNP keys on `db-engine`
+  (`ccnp-cloudnative-pg-operator-infrastructure.yaml:12,31,76`), and two manifests
+  claim in their own comments that omitting it breaks reconcile. So the rule is
+  real and the **drift** is bigger than the draft assumed; §4 of `cluster.md` now
+  states the rule, the drift, and why the omission is invisible rather than
+  decided. Remediation is deliberately not in this track.
+- One stale reference surfaced: `linkding`'s comment names the selector
+  `ccnp-cnpg-instance-baseline`; the policy file is
+  `ccnp-cloudnative-pg-operator-infrastructure`. Recorded in §4, not "fixed" —
+  editing another app's comment is not this slice's surface.
+- Corrections the worker made and this review accepted: the kind is
+  `external-secrets.io/v1`, **not** `v1beta1` (verified against the manifests and
+  `schemas/external-secrets.io/externalsecret_v1.json`); and rules it dropped for
+  lack of a source stay dropped (universal `walStorage`, universal PDB flags,
+  `ScheduledBackup` as a contract item, `creationPolicy: Owner`,
+  `monitoring.enablePodMonitor`, `priorityClassName`) — those are now visible as
+  drift in the two files rather than as invented policy.
+- Citation integrity: 58 `path:line` citations resolved and printed; 6 were
+  mis-anchored and corrected before commit; 0 broken relative links.

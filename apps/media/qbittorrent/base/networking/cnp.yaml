@@ -86,6 +86,21 @@ spec:
         - ports:
             - port: "8080"
               protocol: TCP
+    # 5. librarr -> qBit Web API (books slice, S4/S5): the books acquisition
+    #    writer sends its grab DIRECT over WebUI API v2, exactly like
+    #    lidarr/radarr/mylar3; Prowlarr never proxies a download. Peer pinned
+    #    to the app label with the namespace-prefixed short lane (ADR-040/061),
+    #    which matches librarr's own endpointSelector identity. Reciprocal
+    #    egress half: apps/media/librarr/base/networking/cnp.yaml. Both ends
+    #    must allow — Cilium admits a connection only when both do.
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: "media"
+            app.kubernetes.io/name: "librarr"
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
   egress:
     # DNS inherited via CCNP ccnp-global-dns-egress — never duplicated here
     # (design-cilium-policy hard rule; ADR-081 corollary 5).

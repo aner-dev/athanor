@@ -2,9 +2,10 @@
 
 ## Status
 
-Proposed
+Accepted
 
-- **Date:** 2026-10-15
+- **Date:** 2026-10-15 (accepted 2026-11-25 after live proof; see the acceptance note below)
+- **Supersedes:** none — related to ADR-047/052/067/104/145 (see Related ADRs)
 - **Deciders:** Aner
 - **Technical Domain:** Storage
 
@@ -38,6 +39,12 @@ Two questions must be locked before T2 implementation: (A) why Velero over every
 ## Implementation note (2026-11-24)
 
 The live Schedule cron was moved from `0 11 * * *` to `30 14 * * *` because the single node reboots in the 11:00–12:00Z window; all 22 Failed scheduled Backups landed 1–10 min after a boot (DNS/S3 refused). This is a timing mitigation, not a change to Decision item 3: ownership, mover and the 30-day TTL are untouched. The host reboot root cause stays tracked in `odd/tasks/velero-daily-schedule-reliability.md`. Historical Failed CRs must age out of the harness window or the check narrowed by an explicit follow-up; they are never deleted to hide the signal.
+
+## Implementation note — acceptance (2026-11-25)
+
+Status moves `Proposed` → `Accepted` on measured proof of Decision items 1-2, not on intent. Evidence: `uploaderType: kopia` with `deployNodeAgent: true` and no CSI initContainer; BackupStorageLocation `default` `Available`; node-agent Ready; a Completed `PodVolumeBackup` carrying a real Kopia `snapshotID`; `BackupRepository` Ready; restore drill in which restored bytes were read back from the scratch namespace (`PRAGMA integrity_check = ok`); CNPG PVCs excluded at resource level so Barman keeps sole Postgres ownership. The repeatable check is `tests/scripts/test-velero-kopia-plane.sh` (`fail=0`; its warnings are tracked in `docs/guides/velero-kopia-verification.md`, not hidden).
+
+Acceptance covers the *decision*, not the plane's operational maturity. Three risks stay open and are tracked outside this ADR: the cluster-wide schedule is still pilot-scoped (one namespace), no "zero successful backups in 24h" alert exists yet, and the object-storage target shares the node's single NVMe, so it protects against deletion and corruption but not against losing the disk or the host (ADR-047's offsite mirror has no implementing manifest). The binding per-deployment rules that operationalize this decision live in `docs/conventions/backup-lanes.md`.
 
 ## Considered Options
 

@@ -1,4 +1,4 @@
-# ADR-149: Music player desktop client choice — Feishin primary, Supersonic fallback, rmpc deferred
+# ADR-150: Music player desktop client choice — Feishin primary, Supersonic fallback, rmpc deferred
 
 ## Status
 

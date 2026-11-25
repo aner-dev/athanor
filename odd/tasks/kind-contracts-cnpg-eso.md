@@ -120,3 +120,22 @@ still calls the linkding stanza the minimum every Cluster ships and cites linkdi
 manifests for shapes (§5.2 matrix row, §5.5 minimal stanza). If linkding is retired,
 that guide needs a different reference manifest — it is a one-file edit, not a
 rewrite, but it is the guide's call and belongs to whoever retires the app.
+
+**L6 — the follow-ups L5 named, executed in this lane (T6, added).** Two changes the
+owner asked for after L5, both consequences of the linkding exclusion:
+
+1. **`docs/guides/storage-management.md` re-anchored from linkding to miniflux.**
+   Five references moved (§5.1 sizing precedent, §5.2 matrix precedent row, §5.3
+   Barman schedule, §5.5 "minimal stanza", §5.4 snapshot wiring example) and one
+   stale fact fixed while there: §5.6 still said Velero ran at 11:00, contradicting
+   §5.3's own 14:30 after the schedule moved. Miniflux is the right anchor on every
+   count — 5Gi + 3Gi WAL, both identity labels, a real `ScheduledBackup` at
+   `0 0 10 * * *`, and it is **deployed**.
+2. **`apps/atuin/base/storage/cluster-postgresql.yaml` gained the two identity
+   labels** `athanor.io/db-engine: "postgresql"` and `athanor.io/requires-s3: "true"`,
+   with the reason in-line. That closes the single gap §4 measured: atuin is not
+   deployed, so the change has zero live effect today and prevents the Cluster from
+   starting outside the clusterwide CNPG baseline on its first deploy. Verified by
+   render, not by trust: `kustomize build apps/atuin/base` emits both labels,
+   `validate-kustomize.sh` 291 PASS / 0 FAIL, `validate-kubeconform.sh` 2485 valid /
+   0 invalid / 0 errors, `check-base-integrity.sh` PASS.

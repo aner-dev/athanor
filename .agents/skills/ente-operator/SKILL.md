@@ -81,6 +81,27 @@ Non-negotiables, each learned from a real failure:
 A route to a new backend port is a **two-sided** change: check both halves, and
 prove the hop with hubble — never claim it from the manifest.
 
+## Android client prerequisites (verified)
+
+Before the 7-tap endpoint step, three things must hold, and a phone browser
+returning 200 on `https://ente-api.athanor.local/ping` is the proof of all three:
+
+1. **Tailnet enrolled** through Headscale over the LAN control URL
+   (`http://192.168.100.244`; the CF-tunnelled URL strips the TS2021 Upgrade
+   header). Enrollment is not access on its own.
+2. **Subnet routes accepted**, so the LAN address behind the endpoint is
+   reachable off-LAN.
+3. **Athanor Root CA installed as a user certificate.** The internal wildcard is
+   issued by the house CA, and this app opts into user CAs —
+   `mobile/apps/photos/android/app/src/main/res/xml/network_security_config.xml`
+   has `<certificates src="user" />` in its base-config. Most Android apps do
+   not, so do not generalize this to the rest of the stack.
+
+Known gap: the tailnet does not push split-DNS for `athanor.local` (Headscale
+sets `magic_dns` with `base_domain: ts.athanor.fyi` and no `dns.nameservers`),
+so `*.athanor.local` resolution from a phone depends on that delegation landing
+(`blocky-headscale-integration.md`). Enroll and CA first; DNS is the open piece.
+
 ## Onboarding order (human-gated, ordered)
 
 1. Confirm `ente-db`, `ente-secrets`, `ente-s3`, `ente-backup` are `Ready` and

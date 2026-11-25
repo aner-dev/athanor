@@ -1,0 +1,38 @@
+# Scenario A — the shape production is supposed to have: a `toFQDNs` selector
+# PLUS the DNS egress rule carrying `rules.dns`, which is what makes Cilium
+# redirect the endpoint's DNS flows to the FQDN/DNS L7 proxy.
+#
+# Shape mirrors the live zero-trust CNPs (apps/media/base/networking/cnp.yaml):
+# the DNS lane is `toEndpoints` on kube-dns, the FQDN lane is `toFQDNs` on :443.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: fqdn-with-dns-rules
+  namespace: fqdn-repro
+spec:
+  endpointSelector:
+    matchLabels:
+      app: fqdn-probe
+  egress:
+    # DNS lane WITH L7 visibility: the redirect to the FQDN proxy lives here.
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+            k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: UDP
+            - port: "53"
+              protocol: TCP
+          rules:
+            dns:
+              - matchPattern: "*"
+    # The FQDN lane the whole repro is about.
+    - toFQDNs:
+        - matchName: "example.com"
+        - matchName: "example.org"
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP

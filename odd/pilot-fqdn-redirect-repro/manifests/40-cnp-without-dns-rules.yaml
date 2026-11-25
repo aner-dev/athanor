@@ -1,0 +1,35 @@
+# Scenario B — the control: the same `toFQDNs` selector and the same DNS egress
+# rule, but WITHOUT `rules.dns`. DNS stays plain L3/L4 (allowed, not proxied), so
+# the FQDN proxy never sees a response for the names the selector needs. This is
+# the "redirect missing" shape the production alert encodes as
+# `cilium_fqdn_selectors > 0 AND increase(policy_l7{proxy_type="fqdn",rule="received"}) == 0`
+# (infrastructure/controllers/core/networking/cilium/base/observability/alerts-rules/fqdn-egress-rules.yaml).
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: fqdn-without-dns-rules
+  namespace: fqdn-repro
+spec:
+  endpointSelector:
+    matchLabels:
+      app: fqdn-probe
+  egress:
+    # DNS lane WITHOUT L7: no `rules.dns` ⇒ no redirect to the FQDN proxy.
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+            k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: UDP
+            - port: "53"
+              protocol: TCP
+    # Identical FQDN lane.
+    - toFQDNs:
+        - matchName: "example.com"
+        - matchName: "example.org"
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP

@@ -6,8 +6,14 @@
 # (read-only runs list; gt run NOT usable — upstream gap gitea/cli#53).
 #
 # Usage:
-#   ./scripts/ci-logs.sh [--repo owner/repo] [--latest | --run-index INDEX]
+#   ./scripts/ci-logs.sh [--repo owner/repo] [--latest | --run-index RUN_ID]
 #                        [--job-index N] [--step NAME]
+#
+# NOTE (measured 2026-11-25): --run-index takes a RUN ID, not a 0-based index —
+# it is forwarded verbatim to `fj-ex actions logs job --run-index`, which builds
+# /actions/runs/<value>/. Passing 1 fetches run #1. Also, --latest 404s while the
+# newest run is still in progress (its job logs do not exist yet), so pass an
+# explicit finished run id when chasing a failure you just saw in the UI.
 #   ./scripts/ci-logs.sh --dry-run [--repo owner/repo] [--latest]
 #
 # zsh-safe invocation:

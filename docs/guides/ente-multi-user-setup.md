@@ -14,7 +14,7 @@
 
 | Topic | Rule | Evidence |
 | :--- | :--- | :--- |
-| First user | Becomes admin when `internal.admins` is empty (fallback) | [Users](https://help.ente.io/self-hosting/administration/users); upstream `server/configurations/local.yaml` |
+| First user | Becomes admin when `internal.admins` is empty (fallback) | [Users](https://help.ente.io/self-hosting/administration/users); upstream server/configurations/local.yaml (upstream) |
 | Admin list | `internal.admins`; not required for the first slice, so no numeric ID is in git | Feature doc T5; human decision L11 |
 | Registration | `ENTE_INTERNAL_DISABLE_REGISTRATION`; open for onboarding, flipped to `true` after signup | `apps/ente/base/helm-release.yaml` |
 | Quotas | `--storage`, `--expires`, `--no-limit` | [Admin CLI](https://ente.com/help/cli/admin) |

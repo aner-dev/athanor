@@ -10,6 +10,8 @@ on one line. Engram mirror topic is noted where one exists (recovery path:
 
 | Doc | About |
 | --- | ----- |
+| [kopia-engine-architecture](kopia-engine-architecture.md) | Kopia's four storage layers, client-side key envelope, CLI vs repository-server modes, how Velero composes it (embedded fork 0.16), the Velero-vs-Kopia hierarchy answer, the Longhorn-vs-Kopia snapshot vocabulary trap, the version-skew constraint |
+| [backup-plane-extension-roi](backup-plane-extension-roi.md) | ROI of kopiur (Rust operator, alpha v1alpha1, its own maintenance lease) and of a Kopia UI (server-served, delete-by-default, version-skewed) against this cluster; home-operations credibility = process, not durability; verdicts + flip conditions |
 | [x402-ows-integration](x402-ows-integration.md) | Facilitator vs outbound payer architecture, Base Sepolia testnet first, and the OWS signing boundary |
 | [agentic-contador-harness-reconciliation](agentic-contador-harness-reconciliation.md) | Engram/PKM/homelab/sysadmin reconciliation: self-service accountant goal, what exists, and the licensed-act boundary |
 | [cilium-issues-index](cilium-issues-index.md) | Every Cilium issue touched: live FQDN state, open upstream with local verdicts, ruled-out one-liners, decoders |

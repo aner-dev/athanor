@@ -24,6 +24,7 @@ Day-to-day runbooks and references:
 - [Node maintenance](node-maintenance.md)
 - [Safe-poweroff operator guide](safe-poweroff-human-guide.md) (the `safeoff` rule, failure playbook, post-boot verification; normative rule in `../conventions/host-shutdown-standard.md`)
 - [Observability stack](observability-stack.md)
+- [Cilium L2 watchdog](cilium-l2-watchdog.md) (por qué existe la sonda ARP/TCP, contrato L4-only, mapa de VIPs, límites y vecinos)
 - [Alerts pipeline](alerts-pipeline.md) (Flux + VMAlertmanager + ntfy, and every why)
 - [Agent ntfy reader](agent-ntfy-reader.md) (attended, report-only reads of the four alert topics; `mise run ntfy:agent`)
 - [SLO runbook — portfolio availability](slo-portfolio-availability-runbook.md) (what fires, first queries, regeneration; policy in [conventions/slo-policy.md](../conventions/slo-policy.md))

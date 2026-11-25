@@ -37,3 +37,15 @@ spec:
                 readOnlyRootFilesystem: true
                 capabilities:
                   drop: ["ALL"]
+              resources:
+                # Efímero (docs/conventions/hardware-limits.md, doctrina de
+                # tarea esporádica): tres GET a la API y exit, segundos de vida
+                # por corrida, sin estado ni cache. 10m/32Mi = 0.125% de CPU y
+                # 0.11% del budget 8000m/28Gi; por debajo del Nano nominal
+                # porque no hay nada que crezca entre requests.
+                requests:
+                  cpu: 10m
+                  memory: 32Mi
+                limits:
+                  cpu: 100m
+                  memory: 64Mi

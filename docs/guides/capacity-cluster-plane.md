@@ -28,7 +28,7 @@ Absolute caps: total steady-state requests ≤ 7000m CPU / 24Gi memory.
 | renovate/renovate [CronJob] | 1 | 200m / 256Mi | 500m / 512Mi | apps/renovate/base/cronjob.yaml |
 | main/main | 1 | 100m / 128Mi | 500m / 256Mi | apps/x402-facilitator/testnet/helm-release.yaml |
 | x402-gost/x402-gost | 1 | 50m / 64Mi | 100m / 128Mi | apps/x402-facilitator/testnet/helm-release-gost.yaml |
-| x402-facilitator-reconcile/reconcile [CronJob] | 1 | MISSING / MISSING | MISSING / MISSING | apps/x402-facilitator/testnet/reconciliation-cronjob.yaml |
+| x402-facilitator-reconcile/reconcile [CronJob] | 1 | 10m / 32Mi | 100m / 64Mi | apps/x402-facilitator/testnet/reconciliation-cronjob.yaml |
 | main/main | 1 | 100m / 128Mi | 500m / 256Mi | apps/x402-facilitator/base/helm-release.yaml |
 | tiles/tiles | 1 | 50m / 64Mi | 250m / 256Mi | apps/tiles/base/helm-release.yaml |
 | tiles-extract-argentina/planetiler [CronJob] | 1 | 500m / 2Gi | 4 / 6Gi | apps/tiles/base/extract/cronjob-argentina.yaml |
@@ -45,7 +45,7 @@ Absolute caps: total steady-state requests ≤ 7000m CPU / 24Gi memory.
 | haproxy/build-pem | 2 | 10m / 16Mi | 50m / 32Mi | apps/headscale/base/haproxy/helm-release.yaml |
 | radicale/radicale | 1 | 50m / 64Mi | 250m / 256Mi | apps/radicale/base/helm-release.yaml |
 | photon/photon | 1 | 200m / 1Gi | 2 / 3Gi | apps/suggest/base/helm-release.yaml |
-| photon/fetch-jar | 1 | MISSING / MISSING | MISSING / MISSING | apps/suggest/base/helm-release.yaml |
+| photon/fetch-jar | 1 | 10m / 32Mi | 100m / 64Mi | apps/suggest/base/helm-release.yaml |
 | personal-site/app | 1 | 50m / 64Mi | 100m / 128Mi | apps/personal-site/base/helm-release.yaml |
 | headplane/app | 1 | 10m / 64Mi | MISSING / 256Mi | apps/headplane/base/helm-release.yaml |
 | ddns-updater/ddns-updater [CronJob] | 1 | 50m / 64Mi | 100m / 128Mi | apps/ddns-updater/base/cronjob.yaml |
@@ -94,7 +94,7 @@ Absolute caps: total steady-state requests ≤ 7000m CPU / 24Gi memory.
 | trust-manager-hr/native [.spec.values.resources] | 1 | 10m / 32Mi | 100m / 128Mi | infrastructure/controllers/extended/security/trust-manager/base/helm-release.yaml |
 | cloudnative-pg/native [.spec.values.resources] | 1 | 100m / 200Mi | 500m / 500Mi | infrastructure/controllers/extended/storage/cloudnative-pg/base/helm-release.yaml |
 | rustfs/native [.spec.values.resources] | 1 | 100m / 256Mi | 1000m / 1Gi | infrastructure/controllers/extended/storage/rustfs/base/helm-release.yaml |
-| rustfs-bucket-bootstrap/aws-cli [Job] | 1 | MISSING / MISSING | MISSING / MISSING | infrastructure/controllers/extended/storage/rustfs/base/storage/job-bucket-bootstrap.yaml |
+| rustfs-bucket-bootstrap/aws-cli [Job] | 1 | 10m / 32Mi | 100m / 64Mi | infrastructure/controllers/extended/storage/rustfs/base/storage/job-bucket-bootstrap.yaml |
 | velero/native [.spec.values.resources] | 1 | 500m / 512Mi | 1000m / 1Gi | infrastructure/controllers/extended/storage/velero/base/helm-release.yaml |
 | blocky/main | 2 | 10m / 64Mi | MISSING / 512Mi | infrastructure/controllers/extended/networking/blocky/base/helm-release.yaml |
 | flux-operator/native [.spec.values.resources] | 1 | 100m / 64Mi | 500m / 1Gi | infrastructure/controllers/core/system/flux-operator/base/helm-release.yaml |
@@ -102,30 +102,25 @@ Absolute caps: total steady-state requests ≤ 7000m CPU / 24Gi memory.
 | payload-audit/audit [CronJob] | 1 | 10m / 32Mi | MISSING / 128Mi | infrastructure/controllers/core/security/external-secrets/base/audit/cronjob.yaml |
 | cert-manager-hr/native [.spec.values.resources] | 1 | 10m / 32Mi | 100m / 128Mi | infrastructure/controllers/core/security/cert-manager/base/helm-release.yaml |
 | openbao/native [.spec.values.server.resources] | 1 | 200m / 256Mi | 500m / 512Mi | infrastructure/controllers/core/security/openbao/base/helm-release.yaml |
-| openbao-snapshot-backup/s3-uploader [CronJob] | 1 | MISSING / MISSING | MISSING / MISSING | infrastructure/controllers/core/security/openbao/base/storage/openbao-cronjob-scheduled-backup.yaml |
-| openbao-transit/openbao [Deployment] | 1 | MISSING / MISSING | MISSING / MISSING | infrastructure/controllers/core/security/openbao/base/transit-deployment.yaml |
-| snapshot-controller/snapshot-controller [Deployment] | 1 | MISSING / MISSING | MISSING / MISSING | infrastructure/controllers/core/storage/longhorn/base/snapshot-controller/snapshot-controller.yaml |
+| openbao-snapshot-backup/s3-uploader [CronJob] | 1 | 10m / 32Mi | 100m / 64Mi | infrastructure/controllers/core/security/openbao/base/storage/openbao-cronjob-scheduled-backup.yaml |
+| openbao-transit/openbao [Deployment] | 1 | 50m / 256Mi | 500m / 512Mi | infrastructure/controllers/core/security/openbao/base/transit-deployment.yaml |
+| snapshot-controller/snapshot-controller [Deployment] | 1 | 50m / 256Mi | 500m / 512Mi | infrastructure/controllers/core/storage/longhorn/base/snapshot-controller/snapshot-controller.yaml |
 | arp-watchdog/arp-watchdog [CronJob] | 1 | 10m / 32Mi | 100m / 64Mi | infrastructure/controllers/core/networking/cilium/base/arp-watchdog-cronjob.yaml |
 | cilium-hr/native [.spec.values.resources] | 1 | 100m / 512Mi | 4000m / 4Gi | infrastructure/controllers/core/networking/cilium/base/helm-release.yaml |
 
 ## Steady-state totals (CronJobs/Jobs excluded — scheduled only; DaemonSets in own bucket)
 
-- Requests: **7500m CPU / 17288Mi (16.88Gi)**
-- Limits: **46050m CPU / 64020Mi**
-- Headroom vs workload budget: **500m CPU / 11384Mi** free
-- Headroom vs absolute request caps: **-500m CPU / 7288Mi** free
+- Requests: **7610m CPU / 17832Mi (17.41Gi)**
+- Limits: **47150m CPU / 65108Mi**
+- Headroom vs workload budget: **390m CPU / 10840Mi** free
+- Headroom vs absolute request caps: **-610m CPU / 6744Mi** free
 - DaemonSets (node-agents, own section): **0m CPU / 0Mi**
-- Scheduled (CronJob/Job, not steady-state): **2180m CPU / 4112Mi**
+- Scheduled (CronJob/Job, not steady-state): **2210m CPU / 4208Mi**
 
 ## Gate findings
 
 Missing requests:
-- apps/x402-facilitator/testnet/reconciliation-cronjob.yaml :: CronJob/x402-facilitator-reconcile/reconcile
-- apps/suggest/base/helm-release.yaml :: HelmRelease/photon/initContainers/fetch-jar (replicas=1)
-- infrastructure/controllers/extended/storage/rustfs/base/storage/job-bucket-bootstrap.yaml :: Job/rustfs-bucket-bootstrap/aws-cli
-- infrastructure/controllers/core/security/openbao/base/storage/openbao-cronjob-scheduled-backup.yaml :: CronJob/openbao-snapshot-backup/s3-uploader
-- infrastructure/controllers/core/security/openbao/base/transit-deployment.yaml :: Deployment/openbao-transit/openbao
-- infrastructure/controllers/core/storage/longhorn/base/snapshot-controller/snapshot-controller.yaml :: Deployment/snapshot-controller/snapshot-controller
+none
 
 Tier without hardware-limits.md citation:
 none

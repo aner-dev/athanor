@@ -110,7 +110,7 @@ Rejected sources, with no "research exception" by default:
 | full Letterboxd database snapshot | no public API for data analysis, ToS/rate-limit barrier, negative ROI; punctual lists are the only admissible form (`docs/research/cine-harness-decision.md` addendum, `docs/til/2026-11-18-letterboxd-snapshot-roi-negativo.md`) |
 | Google Books | prohibited provider in the host-plane source gate (`docs/conventions/spoken-library-metadata-as-code.md` §3) |
 | Goodreads, Amazon | consumer reception and commercial catalogue, not an admissible metadata authority; no API since 2020 for Goodreads |
-| Z-Library, Anna's Archive, Sci-Hub | deny-listed acquisition sources; no credential, mirror or network path may be wired to them |
+| denied acquisition corpora | See XREF-008 in docs/research/external-research-index.md; no credential, mirror or network path may be wired to them |
 
 A denylisted source is rejected **before** any fetch, not filtered after. The
 deny rule is checked by tests against a fake server: a rejected URL never

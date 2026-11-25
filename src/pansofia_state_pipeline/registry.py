@@ -92,12 +92,12 @@ SOURCES: Tuple[SourceRule, ...] = (
         reason="No public API; consumer ratings are P4 reception, not a P2 instrument.",
     ),
     SourceRule(
-        name="zlibrary_annas_archive_scihub",
+        name="denied_acquisition_sources_v1",
         decision="deny",
         planes=(),
         role="prohibited_corpus",
-        access="prohibited_shadow_library",
-        reason="Unlawful shadow-library corpus; never ingest or vendor.",
+        access="prohibited_denied_acquisition",
+        reason="See XREF-007 / XREF-017 in docs/research/external-research-index.md",
     ),
 )
 

@@ -197,6 +197,7 @@ assert_exit 0 "bootstrap all via BAO"
 grep -q 'admin claimed' <<<"$out" || fail "claim did not happen: $out"
 grep -q 'library created: comics' <<<"$out" || fail "comics library missing: $out"
 grep -q 'library created: manga' <<<"$out" || fail "manga library missing: $out"
+grep -q 'library created: ebooks' <<<"$out" || fail "ebooks library missing: $out"
 assert_fixed_bao_reads
 assert_no_password
 
@@ -204,8 +205,12 @@ python3 - "$state" <<'PY'
 import json, sys
 data = json.load(open(sys.argv[1]))
 assert data['claimed'] is True, 'server was not claimed'
-assert sorted(x['name'] for x in data['libraries']) == ['comics', 'manga']
-assert sorted(x['root'] for x in data['libraries']) == ['/data/media/comics', '/data/media/manga']
+assert sorted(x['name'] for x in data['libraries']) == ['comics', 'ebooks', 'manga']
+assert sorted(x['root'] for x in data['libraries']) == [
+    '/data/media/books/ebooks',
+    '/data/media/comics',
+    '/data/media/manga',
+]
 print('fake API state OK')
 PY
 

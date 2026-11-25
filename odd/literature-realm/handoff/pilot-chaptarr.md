@@ -10,7 +10,7 @@ This envelope was not written by the original execution session. It is reconstru
 | T5 | done | ADR-130 authored with INDEX + domain-table update; L3 |
 | T6 | done | `.agents/skills/arr-stack-agentic-skills/SKILL.md` authored as router |
 | T7 | done | L11: app-template envelope, `/config` own PVC, `/data` without subPath, gost egress correction in L14; validation reported in L11 |
-| T8 | done | `docs/research/ebook-acquisition-backend-evaluation.md` + INDEX row; scoped `check-doc-links` PASS (1 file, 0 findings); L19 |
+| T8 | done | See XREF-002 in docs/research/external-research-index.md for the curated evaluation + INDEX row; scoped `check-doc-links` PASS (1 file, 0 findings); L19 |
 | T9 | done | Pending-ops table in the research doc and L18 in this tracker; external grant and live attestation remain open |
 | T10 | done | F4-F7 paid in `odd/literature-realm/testing-plan.md` §1/§2.1 and L20: tagged PingController, README/release, issues #119/#376, upstream tests/CI; W1-W9 remain `not-run`, workload `unverifiable`, pair `INCOMPLETE` |
 | T11 | partial | Lane-only overlay at `apps/media/chaptarr/k3d/`; after local chart render + image import + namespace fix the pod ran: W1/W2/W4/W5/W6 filled (568, RO root, 200, 401, two 568 dirs). CNP GATE green, contract INCOMPLETE; W3/W7/W8/W9 need live; L22-L26 |
@@ -19,7 +19,7 @@ This envelope was not written by the original execution session. It is reconstru
 | T2 | done | Scoped pkm grant; two dangling pointers repaired to `arr-stack-standards.md` + `arr-stack-topology.md`; pre-existing vault diff preserved; L32 |
 | T14 | done | `docs/guides/chaptarr-live-attestation-runbook.md` with W3/W7/W8/W9 commands, ownership, PASS/STOP and evidence template; no live execution; L33-L34 |
 | T15 | done | ADR-130 Accepted, INDEX row + chain note atomic, `check-adr.sh` 7/7; L35-L36 |
-| T16 | done | Reader deferral logged; `docs/research/annas-archive-vpn-decision.md` + INDEX row; docs-only, no payment/provider/deployment; L35-L36 |
+| T16 | done | Reader deferral logged; See XREF-001 in docs/research/external-research-index.md for the curated decision + INDEX row; docs-only, no payment/provider/deployment; L35-L36 |
 | T17 | done | `.agents/skills/chaptarr` + API reference, AGENTS registration and API-backed runbook; human chooses/authorizes, agent executes and records; key never printed; L37-L38 |
 
 ## What this envelope does not prove

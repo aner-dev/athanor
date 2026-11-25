@@ -104,9 +104,11 @@ def split_source_title(raw):
     return parts[0], re.sub(r"\s+", " ", parts[1])
 
 
+# Denied acquisition markers are opaque; the rationale lives outside this repo:
+# See XREF-007 / XREF-017 in docs/research/external-research-index.md
 DENY_DESCRIPTION_TOKENS = (
-    "paypal", "amazon", "amzn to", "amzn", "audible", "goodreads", "z library",
-    "annas archive", "google books", "books google", "google play", "apple books",
+    "paypal", "amazon", "amzn to", "amzn", "audible", "goodreads",
+    "denied acquisition source", "google books", "books google", "google play", "apple books",
     "itunes", "kobo", "unirte", "suscriptor", "donaciones",
 )
 

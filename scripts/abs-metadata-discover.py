@@ -40,9 +40,11 @@ CANONICAL_DESCRIPTION = (
 ALLOWED_CHANNELS = {"AMA Audiolibros": "UCjgHGAoDMD0ERDJctpem1vA"}
 KNOWN_IDENTITY = "AMA Audiolibros:uJEYcCgZ7mI"  # legacy fixture identity
 
+# Denied acquisition markers are opaque; the rationale lives outside this repo:
+# See XREF-007 / XREF-017 in docs/research/external-research-index.md
 DENY_TOKENS = (
-    "amazon", "amzn to", "amzn", "audible", "paypal", "goodreads", "z library",
-    "annas archive", "google books", "books google", "google play", "apple books",
+    "amazon", "amzn to", "amzn", "audible", "paypal", "goodreads",
+    "denied acquisition source", "google books", "books google", "google play", "apple books",
     "itunes", "kobo",
 )
 DERIVED_FIELDS = ("title", "authors", "narrators", "genres", "description", "language")

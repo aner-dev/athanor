@@ -3,6 +3,9 @@
 #
 # Read this header before changing the script:
 #   - OpenAPI 1.30.1: GET/POST /api/v1/claim and POST /api/v1/libraries.
+#   - ADR-130: EPUB is the working representation, PDF archival. The ebooks
+#     library scans both read-only; `convertToCbz` stays false, so no format
+#     is converted or manufactured here.
 #   - The admin credential lives in the host-plane OpenBao record
 #     secret/data/host/agent/komga (properties: email, password), outside
 #     contracts/contract.yaml and ESO (ADR-111 D6).
@@ -120,40 +123,47 @@ cmd_claim() {
 }
 
 library_payload() {
-  jq -n --arg name "$1" --arg root "$2" '{
-    name: $name,
-    root: $root,
-    analyzeDimensions: false,
-    convertToCbz: false,
-    emptyTrashAfterScan: false,
-    hashFiles: false,
-    hashKoreader: false,
-    hashPages: false,
-    importBarcodeIsbn: false,
-    importComicInfoBook: false,
-    importComicInfoCollection: false,
-    importComicInfoReadList: false,
-    importComicInfoSeries: false,
-    importComicInfoSeriesAppendVolume: false,
-    importEpubBook: false,
-    importEpubSeries: false,
-    importLocalArtwork: false,
-    importMylarSeries: false,
-    repairExtensions: false,
-    scanCbx: true,
-    scanDirectoryExclusions: [],
-    scanEpub: false,
-    scanForceModifiedTime: false,
-    scanInterval: "DAILY",
-    scanOnStartup: true,
-    scanPdf: false,
-    seriesCover: "FIRST"
-  }'
+  local name="$1" root="$2" scan_cbx="$3" scan_epub="$4" scan_pdf="$5"
+  jq -n \
+    --arg name "$name" \
+    --arg root "$root" \
+    --argjson scanCbx "$scan_cbx" \
+    --argjson scanEpub "$scan_epub" \
+    --argjson scanPdf "$scan_pdf" \
+    '{
+      name: $name,
+      root: $root,
+      analyzeDimensions: false,
+      convertToCbz: false,
+      emptyTrashAfterScan: false,
+      hashFiles: false,
+      hashKoreader: false,
+      hashPages: false,
+      importBarcodeIsbn: false,
+      importComicInfoBook: false,
+      importComicInfoCollection: false,
+      importComicInfoReadList: false,
+      importComicInfoSeries: false,
+      importComicInfoSeriesAppendVolume: false,
+      importEpubBook: false,
+      importEpubSeries: false,
+      importLocalArtwork: false,
+      importMylarSeries: false,
+      repairExtensions: false,
+      scanCbx: $scanCbx,
+      scanDirectoryExclusions: [],
+      scanEpub: $scanEpub,
+      scanForceModifiedTime: false,
+      scanInterval: "DAILY",
+      scanOnStartup: true,
+      scanPdf: $scanPdf,
+      seriesCover: "FIRST"
+    }'
 }
 
 cmd_libraries() {
   read_credentials
-  local basic config existing pair name root payload
+  local basic config existing entry name root scan_cbx scan_epub scan_pdf payload
   basic="$(printf '%s:%s' "$EMAIL" "$PASSWORD" | base64 | tr -d '\n')"
   config="$(printf 'header = "Authorization: Basic %s"\n' "$basic")"
   unset basic
@@ -164,14 +174,20 @@ cmd_libraries() {
   existing="$(printf '%s' "$RESPONSE_BODY" | jq -r '.[] | .name + "\t" + .root' 2>/dev/null)" \
     || die 3 "GET /api/v1/libraries returned an unexpected shape"
 
-  for pair in 'comics:/data/media/comics' 'manga:/data/media/manga'; do
-    name="${pair%%:*}"
-    root="${pair#*:}"
+  # ADR-130: EPUB is the working representation, PDF the archival one. Both
+  # are scanned read-only in `ebooks`; no conversion is enabled anywhere
+  # (`convertToCbz` stays false in every payload). Comics/manga keep their
+  # previous CBZ-only scan flags.
+  for entry in \
+    'comics|/data/media/comics|true|false|false' \
+    'manga|/data/media/manga|true|false|false' \
+    'ebooks|/data/media/books/ebooks|false|true|true'; do
+    IFS='|' read -r name root scan_cbx scan_epub scan_pdf <<<"$entry"
     if grep -Fq "${name}"$'\t'"${root}" <<<"$existing"; then
       printf 'komga-bootstrap: library exists: %s\n' "$name"
       continue
     fi
-    payload="$(library_payload "$name" "$root")"
+    payload="$(library_payload "$name" "$root" "$scan_cbx" "$scan_epub" "$scan_pdf")"
     api_request POST /api/v1/libraries "$payload" "$(printf '%s\nheader = "Content-Type: application/json"\n' "$config")"
     unset payload
     case "$RESPONSE_CODE" in
@@ -187,7 +203,7 @@ usage() {
 Usage: komga-bootstrap.sh <status|claim|libraries|all>
   status     read GET /api/v1/claim (no credentials needed)
   claim      create the initial admin via POST /api/v1/claim if unclaimed
-  libraries  declare comics and manga via POST /api/v1/libraries, once each
+  libraries  declare comics, manga and ebooks via POST /api/v1/libraries, once each
   all        claim then libraries
 Credential source: secret/data/host/agent/komga (email, password), read with
 BAO_TOKEN from the cached session child. No value is printed or stored here.

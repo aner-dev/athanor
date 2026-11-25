@@ -96,6 +96,11 @@ customDNS:
     # headplane.athanor.local -> .241: explicit-over-wildcard (headscale
     # precedent) for the tailnet console's internal route; T4 headplane.
     headplane.athanor.local: 192.168.100.241
+    # librarr.athanor.local -> .241: explicit-over-wildcard, same internal
+    # gateway VIP as Komga and the other internal-only HTTPRoutes, for the
+    # books acquisition writer (odd/tasks/librarr-books-engine.md S5). One
+    # entry for this hostname only; TLS is the existing *.athanor.local SAN.
+    librarr.athanor.local: 192.168.100.241
     # vpn.athanor.fyi -> HAProxy TLS front (ADR-137/138): the tailnet
     # control plane now terminates TLS in-cluster and one URL works on LAN
     # and road. Old mapping to .240 (external Gateway Envoy) broke TS2021

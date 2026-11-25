@@ -163,10 +163,25 @@ python3 - "$state" <<'PY'
 import json, sys
 data = json.load(open(sys.argv[1]))
 assert data['claimed'] is True, 'server was not claimed'
-names = sorted(x['name'] for x in data['libraries'])
+by_name = {x['name']: x for x in data['libraries']}
+names = sorted(by_name)
 roots = sorted(x['root'] for x in data['libraries'])
-assert names == ['comics', 'manga'], names
-assert roots == ['/data/media/comics', '/data/media/manga'], roots
+assert len(data['libraries']) == 3, data['libraries']
+assert names == ['comics', 'ebooks', 'manga'], names
+assert roots == [
+    '/data/media/books/ebooks',
+    '/data/media/comics',
+    '/data/media/manga',
+], roots
+assert by_name['ebooks']['root'] == '/data/media/books/ebooks'
+assert by_name['ebooks']['scanCbx'] is False
+assert by_name['ebooks']['scanEpub'] is True, 'ADR-130: EPUB is the working representation'
+assert by_name['ebooks']['scanPdf'] is True, 'ADR-130: PDF stays archival but readable'
+assert by_name['ebooks']['convertToCbz'] is False, 'ADR-130: no conversion'
+for name in ('comics', 'manga'):
+    assert by_name[name]['scanCbx'] is True, name
+    assert by_name[name]['scanEpub'] is False, name
+    assert by_name[name]['scanPdf'] is False, name
 print('fake API state OK')
 PY
 

@@ -197,10 +197,28 @@ merely a gap.
   its user DB), `radicale/radicale`
   (calendar/contacts), `vaultwarden/vaultwarden` (the credential vault),
   `forgejo/forgejo-db-1` + `-wal` (no `ScheduledBackup`, §D).
-- **Canonical but whose verdict needs an app decision** → `media/mylar3`,
-  `media/transcribe-model-cache`, `ntfy/ntfy-data-pvc`. Each holds
-  hand-tuned state that may or may not be reconstructible; that is an R1 verdict
-  per workload, not a census guess, so they stay **verdict pending**.
+- **Verdicts decided 2026-11-25 (owner)**, after measuring each volume's contents:
+
+  | Workload | Volume (measured) | Verdict | Why |
+  | --- | --- | --- | --- |
+  | `media/mylar3` | `/config` **264 KB** (`mylar/` 264K + `scripts/` 48K) | **`kopia-velero`** | Mylar's `/config` holds the **watchlist, indexers and per-series state** — curation that no rescan recreates. The comic bytes live on the shared `qbittorrent-data` volume, not here. 264 KB is the cheapest canonical byte-class in the cluster |
+  | `ntfy/ntfy-data-pvc` | `cache.db` 675 KB + `user.db` 118 KB | **`reconstructible`** — and it was *already recorded as such* | `apps/observability/ntfy/base/README.md` (storage matrix) has said since before this census: *"Users, ACLs, tokens … reconstructible from SOPS except the out-of-band `phone` token, which is re-issued"*. The vehicle is **SOPS** (`ntfy-server-auth`, ADR-029/071-A — no ESO on that path), not the payload contract. `cache.db` is a 12h message cache by definition |
+  | `media/transcribe-model-cache` | 3 GiB PVC, **zero consumers** | **deleted 2026-11-25** | A model cache with no owner and no manifest in Git. Removed live: PVC → PV (`Retain`) → Longhorn volume → replicas, all verified absent. Its own value was re-downloadable, so nothing was lost |
+
+  The condition that keeps that verdict honest is narrower than a new rule: the
+  identities are declared in `NTFY_AUTH_USERS`/`_TOKENS` and listed in
+  `docs/conventions/ntfy-topics-and-auth.md`; **the one accepted loss is the `phone`
+  token**, which is out-of-band by design and re-issued rather than restored. Any
+  future token minted through the CLI and *not* added to that table would silently
+  break this verdict — which is why the table, not the volume, is the artefact to
+  protect.
+
+  **How this row was nearly wrong twice.** The first draft of this census proposed
+  `kopia-velero` for ntfy on size-blind instinct, then diagnosed the mechanism from
+  `helm-release.yaml` alone and invented a payload-contract rule — while the app's
+  own README had stated the correct verdict and its exception all along. The lesson
+  is the same one the forgejo slice hit (`backup-s3.yaml` empty, stanza inline):
+  **read the workload's own document before reasoning about its storage.**
 - **Reconstructible, no lane required** → `flux-system/source-controller` (git),
   `geocode/nominatim` (40Gi, rebuilt from import), `routing/valhalla` (20Gi, OSM),
   `tiles/tiles` (15Gi, regenerated), `suggest/photon` (5Gi, index),
@@ -218,7 +236,7 @@ merely a gap.
 | **V2** | Forgejo: add the missing `ScheduledBackup`; it is a contract violation today | R1, R4, §D |
 | **V3** | The five no-op Longhorn groups: label the PVC or delete the job — either way, stop reporting protection that does not exist | R5, `false clean` |
 | **V4** | Identity/canonical set (`authelia`, `vaultwarden`, `radicale`): declare the lane and wire it | R1, R4 |
-| **V5** | The verdict-pending trio (`mylar3`, `transcribe-model-cache`, `ntfy`) plus the orphan PVC: per-workload R1 verdict, then either a lane or an explicit accepted loss | R1 |
+| **V5** | **Verdicts decided 2026-11-25** (see §E). Remaining work: wire `kopia-velero` for `media/mylar3` — which requires deciding the Schedule model first (one Schedule per namespace with volume-level exclusions, or per-workload), because adding the whole `media` namespace naively would filesystem-back up ~18 app configs *and* the 60 GiB library | R1, R4 |
 
 Each slice re-runs this census and the harness; the census is the measurement, the
 harness is the plane's health.

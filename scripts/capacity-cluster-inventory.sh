@@ -83,6 +83,34 @@ while IFS= read -r -d '' f; do
     # --- app-template HelmRelease nesting ---
     if [[ "$kind" == "HelmRelease" ]]; then
       ctrls="$(yq eval-all "select(documentIndex == $di) | .spec.values.controllers | select(tag == \"!!map\") | keys | .[]" "$f" 2>/dev/null || true)"
+      # Native (non-app-template) charts carry resources outside controllers:
+      # flat `.spec.values.resources` (gitea chart) or `.spec.values.server`
+      # /`.spec.values.statefulset` (victoria single charts). One container
+      # class per chart; replicas from values.replicaCount. Lesson 2026-11-26:
+      # forgejo + victorialogs were invisible to the census until this.
+      if [[ -z "$ctrls" ]]; then
+        for fb in ".spec.values.resources" ".spec.values.server.resources" ".spec.values.statefulset.resources"; do
+          has="$(yq eval-all "select(documentIndex == $di) | $fb | select(tag == \"!!map\") | has(\"requests\")" "$f" 2>/dev/null || true)"
+          [[ "$has" == "true" ]] || continue
+          rep="$(yq eval-all "select(documentIndex == $di) | .spec.values.replicaCount // 1" "$f" 2>/dev/null || true)"
+          [[ "$rep" =~ ^[0-9]+$ ]] || rep=1
+          cname="$(yq eval-all "select(documentIndex == $di) | .metadata.name // \"chart\"" "$f" 2>/dev/null || true)"
+          rcpu="$(yq eval-all "select(documentIndex == $di) | $fb.requests.cpu // \"MISSING\"" "$f" 2>/dev/null || true)"
+          rmem="$(yq eval-all "select(documentIndex == $di) | $fb.requests.memory // \"MISSING\"" "$f" 2>/dev/null || true)"
+          lcpu="$(yq eval-all "select(documentIndex == $di) | $fb.limits.cpu // \"MISSING\"" "$f" 2>/dev/null || true)"
+          lmem="$(yq eval-all "select(documentIndex == $di) | $fb.limits.memory // \"MISSING\"" "$f" 2>/dev/null || true)"
+          if [[ "$rcpu" == "MISSING" || "$rmem" == "MISSING" ]]; then
+            MISSING+=("$rel :: HelmRelease/$cname/native ($fb, replicas=$rep)")
+          else
+            REQ_CPU_M=$((REQ_CPU_M + $(cpu_to_m "$rcpu") * rep))
+            REQ_MEM_MI=$((REQ_MEM_MI + $(mem_to_mi "$rmem") * rep))
+          fi
+          [[ "$lcpu" != "MISSING" ]] && LIM_CPU_M=$((LIM_CPU_M + $(cpu_to_m "$lcpu") * rep))
+          [[ "$lmem" != "MISSING" ]] && LIM_MEM_MI=$((LIM_MEM_MI + $(mem_to_mi "$lmem") * rep))
+          ROWS+="| $cname/native [$fb] | $rep | $rcpu / $rmem | $lcpu / $lmem | $rel |"$'\n'
+          ctrls="native-covered"
+        done
+      fi
       [[ -n "$ctrls" ]] || continue
       while IFS= read -r c; do
         [[ -n "$c" ]] || continue

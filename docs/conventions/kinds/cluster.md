@@ -17,7 +17,7 @@ A `Cluster` with no `barmanObjectStore` does not merge (`docs/guides/storage-man
 - `s3Credentials` names a Secret **and the key inside it**. Floor spelling is `S3_ACCESS_KEY`/`S3_SECRET_KEY` (`docs/guides/storage-management.md:238-239`, `apps/forgejo/base/storage/database-postgres.yaml:88`); the key is whatever the projected Secret carries, so miniflux's lowercase pair is legal (`apps/miniflux/base/storage/cluster-postgresql.yaml:32-38` ↔ `apps/miniflux/base/security/external-secret-backup.yaml:14-21`).
 - Tuning is optional, the lane is not: `wal.compression: gzip`, `wal.maxParallel: 2` (`apps/forgejo/base/storage/database-postgres.yaml:92-94`).
 
-WAL archiving alone is no restore point — base backups come from a sibling `ScheduledBackup` (`apps/miniflux/base/storage/backup-pg.yaml:1-10`). That is the only one among the currently deployed Clusters; forgejo and atuin carry the stanza with no schedule, which is measured drift.
+WAL archiving alone is no restore point — base backups come from a sibling `ScheduledBackup` (`apps/miniflux/base/storage/backup-pg.yaml:1-10`). `forgejo` gained its own (`apps/forgejo/base/storage/scheduled-backup.yaml`, `0 0 10 * * *`); `atuin` still carries the stanza with no schedule, and it is not deployed.
 
 ## 3. Single-node shape
 

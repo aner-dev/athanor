@@ -6,3 +6,4 @@ resources:
   - ./database-postgres.yaml
   - ./pvc.yaml
   - ./recurring-jobs.yaml
+  - ./scheduled-backup.yaml

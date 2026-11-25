@@ -149,14 +149,46 @@ blocking:
       cooldown: 2s
       cachePath: /app/cache
 
+  # Denylist sources. Every entry names its upstream repo and the date it was
+  # last verified live (a dead URL fails silently after maxErrorsPerSource and
+  # the house loses filtering without any alert). Re-verify on each refresh of
+  # this file; do NOT add a list without a repo URL and a date.
+  #
+  # Selection rule: prefer LOW false-positive lists. A homelab list that breaks
+  # a device is worse than an unfiltered one, because the operator disables
+  # filtering and loses everything. Aggressive lists (HaGeZi Pro++, AdGuard
+  # full) are deliberately NOT included: their FP rate needs per-domain
+  # babysitting this house does not staff. Revisit only with an allowlist
+  # already populated from observed breakage.
+  #
+  # DNS-level limits (why the allowlist still matters): CNAME cloaking is only
+  # caught by the dedicated disguised-tracker list below, and first-party ad
+  # paths (site.com/ads/x.js) are never visible here — that is the browser
+  # layer's job (uBlock Origin).
   denylists:
     base:
+      # StevenBlack unified hosts — https://github.com/StevenBlack/hosts
+      # Verified 2026-11-25. Ads + malware + fakenews + gambling base.
       - https://raw.githubusercontent.com/StevenBlack/hosts/master/hosts
+      # OISD big (wildcard form) — https://oisd.nl / https://github.com/sjhgvr/oisd
+      # Verified 2026-11-25. Best general-purpose coverage at the lowest FP
+      # rate; the list this house relies on as its primary filter.
+      - https://big.oisd.nl/domainswild
+      # AdGuard CNAME trackers (disguised trackers) —
+      # https://github.com/AdguardTeam/cname-trackers
+      # Verified 2026-11-25. Domains whose ONLY purpose is to be a CNAME target
+      # for first-party cloaked tracking. Narrow by construction, so low FP, and
+      # it closes the one tracking class a plain hosts list cannot see.
+      - https://raw.githubusercontent.com/AdguardTeam/cname-trackers/master/data/combined_disguised_trackers_justdomains.txt
+      # Local, hand-authored entries. Keep at the end: they are the entries this
+      # house owns and can explain.
       - |
         telemetry.smart-tv.home
         *.unwanted-tracker.net
   allowlists:
     base:
+      # Anything the house owns must never depend on an upstream list's mood.
+      # `*.athanor.local` is the internal namespace (ADR-146 split-DNS target).
       - |
         searxng.athanor.local
         *.athanor.local

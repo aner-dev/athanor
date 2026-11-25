@@ -40,6 +40,25 @@ Proof protocol: controlled `POST /ts2021` with explicit `Upgrade` from the
 - **Exit node**: phone app → EXIT NODE `athanor-node-01`, Allow LAN access ON.
   Effect: phone public IP = host public IP (`45.239.62.196` at verification).
   Host flags: `doas tailscale set --advertise-exit-node --advertise-routes=192.168.100.0/24`.
+
+## Road exit operation (read before roaming)
+
+- **Allow LAN access must stay ON** (Android toggle; CLI
+  `--exit-node-allow-lan-access`). Without it, activating the exit node
+  blocks ALL LAN destinations — including Navidrome at `192.168.100.x` and
+  `athanor.local` names. With it: internet exits via the home node, LAN
+  stays direct. If `athanor.local` stops resolving the moment the exit goes
+  on, this toggle is the first suspect, not the server.
+- **Blocky follows you.** With the exit active, the phone's internet DNS is
+  answered through the exit node's own resolver chain (host
+  `/etc/resolv.conf` → Blocky ClusterIP first). So ad/tracker-domain
+  filtering applies worldwide with zero phone-side config. DNS-level only:
+  no cosmetic filtering, no TLS inspection.
+- **Tor Browser needs no integration.** It runs unmodified over the exit
+  (Tor-over-VPN) for the sessions where anonymity — not home-IP — is the
+  goal. Do NOT torify the exit node itself: transparent-Tor breaks Tor's
+  per-site stream isolation, breaks sites, and trades the home-IP benefit
+  for an anonymity model Tor Browser already does better.
 - **DERP**: upstream Tailscale map (`derp.urls`) + embedded region 999;
   29 regions in the netmap. Public relays are fallback, not confidentiality.
 - **MagicDNS**: `ts.athanor.fyi`, `override_local_dns: false`.

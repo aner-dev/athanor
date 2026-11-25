@@ -54,6 +54,18 @@ spec:
                   exit 1
                 fi
                 echo "photon jar verified: sha256 $actual"
+            # Ephemeral (Nano class, docs/conventions/hardware-limits.md): one
+            # curl plus one sha256sum per pod start, then exit. 10m/32Mi
+            # requests is 0.125% of the 8000m CPU budget and 0.11% of the 28Gi
+            # RAM budget — the nominal Nano 50m/64Mi would be pure scheduling
+            # waste on a process that lives seconds.
+            resources:
+              requests:
+                cpu: 10m
+                memory: 32Mi
+              limits:
+                cpu: 100m
+                memory: 64Mi
         containers:
           photon:
             image:

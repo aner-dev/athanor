@@ -113,6 +113,22 @@ spec:
               port: 8200
             initialDelaySeconds: 2
             periodSeconds: 3
+          resources:
+            # Tier Pequeño (docs/conventions/hardware-limits.md): 48h en
+            # VictoriaMetrics (2026-11-26) dan 8m de CPU promedio y 148Mi de
+            # memoria máxima para este unseal helper. Requests 50m/256Mi =
+            # 0.6% de CPU y 0.9% del budget 8000m/28Gi (~6x headroom sobre el
+            # promedio, ~1.7x sobre el máximo de RAM); limits 500m/512Mi son el
+            # Pequeño nominal y absorben el pico de arranque (init del raft
+            # file + `bao operator init` en el primer boot). Revisar a Mediano
+            # sólo con evidencia de que el pico deja de ser de arranque
+            # (odd/tasks/resource-management.md).
+            requests:
+              cpu: 50m
+              memory: 256Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
           volumeMounts:
             - name: transit-storage
               mountPath: /openbao/data

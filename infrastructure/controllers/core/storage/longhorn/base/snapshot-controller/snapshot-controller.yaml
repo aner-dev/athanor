@@ -139,3 +139,17 @@ spec:
             - "--v=5"
             - "--leader-election=true"
           imagePullPolicy: IfNotPresent
+          resources:
+            # Tier Pequeño (docs/conventions/hardware-limits.md): 48h en
+            # VictoriaMetrics (2026-11-26) dan 1m de CPU promedio y 203Mi de
+            # memoria máxima — un control loop que casi siempre duerme. Requests
+            # 50m/256Mi = 0.6% de CPU y 0.9% del budget 8000m/28Gi; limits
+            # 500m/512Mi (Pequeño nominal) cubren el arranque, cuando lista
+            # todos los VolumeSnapshot para reconstruir su cache de informers y
+            # la memoria toca su techo.
+            requests:
+              cpu: 50m
+              memory: 256Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi

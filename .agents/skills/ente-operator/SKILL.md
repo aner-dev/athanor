@@ -1,7 +1,7 @@
 ---
 name: ente-operator
 description: >
-  Trigger: ente, ente photos, museum, ente-api.athanor.local, photos.athanor.local,
+  Trigger: ente, ente photos, museum, ente-api.athanor.local, ente desktop client,
   ENTE_ S3 endpoint, presigned URL failing, OBJECT_SIZE_FETCH_FAILED, MissingRegion,
   registration flip, ente-db backups. Operator knowledge for the self-hosted Ente
   Photos deployment in this homelab: the verified Museum env contract, the two
@@ -24,10 +24,10 @@ upstream source, the pinned images or this repo — anything unproven is marked 
 | Piece | Where | Notes |
 | :--- | :--- | :--- |
 | Museum (Go API) | `apps/ente/base/helm-release.yaml` controller `museum` | listens `:8080`; metrics on a **separate** `http.Server` at `:2112 /metrics` |
-| Web SPA | same release, controller `web` | static Next.js on `:3000`; **not** the client of record (Android is) |
+| Desktop client | *not deployed* — the user's own machine | Ente desktop accepts a custom server like the Android app, and it is the only client that exports |
 | Postgres | `apps/ente/base/storage/cluster-postgresql.yaml` | CNPG `ente-db`, 1 instance, `longhorn-strict-local` (ADR-145), Barman only, 30d |
 | Secrets | `apps/ente/base/security/*.yaml` | 4 ESO refs: `ente-db`, `ente-secrets`, `ente-s3`, `ente-backup` |
-| Routes | `apps/ente/base/networking/route-api.yaml`, `route-http.yaml` | `ente-api.athanor.local` → `ente-museum:8080`; `photos.athanor.local` → `ente-web:3000` |
+| Route | `apps/ente/base/networking/route-api.yaml` | `ente-api.athanor.local` → `ente-museum:8080`. One hostname on purpose: the browser client is out of scope (ADR-149 amendment). |
 | S3 route | `infrastructure/controllers/extended/storage/rustfs/base/networking/route-s3.yaml` | `s3.athanor.local` → `rustfs:9000`, lives in ns `rustfs` |
 | Policy | `apps/ente/base/networking/cnp.yaml` | gateway ingress `:8080`; CNPG `:5432`; S3 endpoint `:443` |
 
@@ -140,7 +140,10 @@ Barman alone is not the gate. The drill needs a named owner and date.
    gateway hop).
 6. Web SPA with no `ENTE_API_ORIGIN`: the image's entrypoint rewrites
    `ENTE_API_ORIGIN_PLACEHOLDER` with `$ENTE_API_ORIGIN`, so unset collapses the
-   API base URL to an empty string.
+   API base URL to an empty string. The controller itself is gone (defect 7).
+7. Browser client adopted under `restricted` while the image needs root: the pod
+   never started (`container has runAsNonRoot and image will run as root`). The
+   PC client is the desktop app; a browser build is a dependency change.
 
 ## Verification commands
 

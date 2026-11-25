@@ -66,6 +66,32 @@ This is a **related-only** decision. It supersedes nothing: ADR-113 stays `Propo
 
 This decision is reversible only by a future ADR that explicitly supersedes ADR-149 and flips this file's status under ADR-053 §2. Do not flip `Status:` in place and do not edit this Context, Decision or Consequences to pretend a different vehicle was chosen.
 
+## Amendment 2026-11-25 — the browser client is out of scope
+
+The envelope originally shipped two controllers. `ghcr.io/ente/web` is the Photos
+client compiled for the browser; it is not an admin console, and it was removed
+after the first live reconcile, for reasons that are properties of the artifact
+rather than of this cluster:
+
+1. **It cannot run under the namespace's Pod Security posture.** The image's
+   entrypoint rewrites its own bundle (`/docker-entrypoint.d/90-replace-ente-env.sh`
+   runs `sed -i` over `/out`) and therefore needs root, while `ente` enforces
+   `pod-security.kubernetes.io/enforce: restricted`. The pod failed with
+   `container has runAsNonRoot and image will run as root`. No chart value fixes
+   that; it needs a differently built image.
+2. **Its one differentiating feature does not work self-hosted.** Public album
+   links depend on `apps.*`, which still points at the hosted Ente endpoints.
+3. **The capability it was carried for is served better elsewhere.** Ente ships a
+   desktop client (Linux/macOS/Windows) that accepts a custom server exactly like
+   the Android app, and — unlike the web app — it performs the continuous
+   one-way incremental export this repo's backup guide depends on for plaintext
+   exports. "Have Ente on the laptop" is preserved; "have a browser tab" is not.
+
+Consequence: one controller, one hostname (`ente-api.athanor.local`), no bucket
+`cors.json` dependency for this slice, and one less surface in the identity-plane
+contract. Reintroducing the browser client is a dependency change (build a
+non-root image) with its own PR, not a value in this envelope.
+
 ## Related ADRs
 
 Related ADRs (all live; none superseded by this record):

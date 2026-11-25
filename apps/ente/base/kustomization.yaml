@@ -7,6 +7,7 @@ resources:
   - networking
   - security
   - storage
+  - observability
 
 # ADR-045: this transformer is the only source of machinery/governance labels.
 # Capability labels stay in namespace.yaml; the S3 pod label is chart-owned in

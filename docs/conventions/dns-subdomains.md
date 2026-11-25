@@ -52,6 +52,17 @@ stated it for `.fyi` before; this amendment is the SSOT (verified against
   authoritative for `portfolio.athanor.fyi`/apex/www only. The `.local` route
   stays alongside (dual routes, one backend).
 
+## Split DNS on the tailnet
+
+Clients can resolve `*.athanor.local` off-LAN via restricted nameservers:
+headscale `dns.nameservers.split` (ADR-146) sends `athanor.local` queries
+to Blocky (`192.168.100.242`) **through the tunnel**, while every other
+domain keeps the device's local resolver (`override_local_dns: false`).
+This does not create a public name: `.local` stays internal. The host
+keeps `--accept-dns=false`; only tailnet clients that accept DNS get the
+names. Verify: `navidrome.athanor.local` resolves off-LAN, `google.com`
+still uses local DNS.
+
 ## Kubernetes Ingress (The "Dynamic" Layer)
 We use a **Wildcard DNS** entry to route all subdomains to the Gateway. This allows for instant deployment of new services without modifying DNS records.
 

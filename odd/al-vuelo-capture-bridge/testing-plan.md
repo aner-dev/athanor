@@ -5,6 +5,7 @@
 - **Lane:** `L2-L3 local` — offline fake-vault and fake-Komga tests only; no live cluster or real PKM write.
 - **Intake:** deployment-intent block absent; evidence chain is the operator request in the feature doc L1–L3 and the local facts in §1.
 - **Phase:** `post-exec full` — 2026-11-24 (written after the local suites were executed; no pre-exec skeleton is backfilled)
+- **Boundary modes:** the bridge runs `--check` (read-only state probe), `--dry-run` (prints planned artifacts and note path, writes nothing) or `--apply` (writes only inside the scoped vault); `--dry-run` and `--check` never write, start ASR, or touch credentials.
 
 > Provenance: every assertion below was executed from this worktree on 2026-11-24 against a temporary fake vault and a fake Komga HTTP server. No real vault write, no live Komga, no credential and no cluster result is claimed. `FILLED` is a shape verdict only.
 
@@ -14,7 +15,7 @@
 |---|---------------------|-------|---------|-----------------|
 | F1 | https://raw.githubusercontent.com/gotson/komga/master/komga/docs/openapi.json | L1 | 2026-11-24 | Komga exposes read progress, progression and positions, but no annotation endpoint; the bridge reads state only. |
 | F2 | `docs/conventions/transcript-pipeline.md`, `scripts/spoken-source-curate.py`, `scripts/spoken-pkm-bridge.py`, `mise/tasks/podcast/transcribe` (repo-local) | L2 | 2026-11-24 | Existing intake → ASR → snapshot/manifest/worksheet → atomic-note path reused instead of rebuilt. |
-| F3 | `~/pkm` note contract and `docs/research/source-lane-pdf-vs-asr.md` (read-only) | L2 | 2026-11-24 | Evidence bar: work, author and page or URL; derived ideas marked `[!]`; page anchors for born-digital PDFs. |
+| F3 | operator PKM note contract (private vault, path redacted) and `docs/research/source-lane-pdf-vs-asr.md` (read-only) | L2 | 2026-11-24 | Evidence bar: work, author and page or URL; derived ideas marked `[!]`; page anchors for born-digital PDFs. |
 | F4 | `docs/adr/130-two-representations-per-work.md`, `docs/conventions/pansofia-state-pipeline.md` (repo-local) | L2 | 2026-11-24 | EPUB working / PDF archival; one-way flow with no reverse channel into the cluster. |
 | F5 | `docs/conventions/workload-conformance-standard.md` + `tests/conformance/workload-plan-TEMPLATE.md` (repo-local) | L2 | 2026-11-24 | Plan shape, class vocabulary and envelope decoupling rules. |
 

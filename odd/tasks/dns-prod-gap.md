@@ -1,0 +1,21 @@
+# ODD — `fix/dns-prod-gap`: por qué el redirect enganchado no alimenta al proxy en prod
+
+Dispara: #951 mergeado + gate rojo con G1 presente + revert #956. Ventana: el CNP con `rules.dns` sigue vivo hasta que Flux reconcilie el revert.
+
+## Hipótesis a discriminar (medición, no inferencia)
+
+- H1 (placement): el redirect DNS se instala por el path de decisión del puerto 53. En K3D la CNP sintética tenía lane `:53` propio CON `rules.dns`; en prod el `:53` lo abre `ccnp-global-dns-egress` (L4, sin rules) y el `rules.dns` vive en el lane `:443`. Predicción: `bpf policy get` del endpoint canary muestra `53/UDP` SIN `PROXY PORT` (0) aunque la CNP tenga rules.
+- H2 (hand-off prod distinto): redirect sí instalado (PROXY PORT ≠ 0 en 53) pero el paquete muere después (kfree reason ≠ IP_LOCAL_SOURCE, o TPROXY no matchea el mark real de prod).
+- H3 (G1 no matchea en prod): mark real del flujo canary con magia distinta a `0x200/0xf00`, o la regla fue pisada (revisar `ip rule show` + contadores).
+
+## Plan (todo read-only salvo el probe efímero, ya autorizado)
+
+- T1 lane + tracker (este doc) — commit #1.
+- T2 probe diagnóstico con labels del canary (`app.kubernetes.io/name=fqdn-egress-canary`, ns `victoriametrics`, efímero, se borra al final) + `bpf policy get`, verdict DNS, `getent`/`curl` controlados, `received`/cache antes/después.
+- T3 nodo (debug read-only): contadores TPROXY pre/post query, `ip rule show` (G1 presente), si H1 refutada y H2 viva: `kfree_skb` reason.
+- T4 veredicto + fix (G2 = mover/duplicar `rules.dns` al lane `:53` si H1, o lo que mida H2/H3) o parked.
+
+## Log
+
+- L1 (2026-11-25): gate #951 rojo con G1 presente (3 runs, `received=0`); revert #956 abierto por contrato; humano ordena diagnóstico de punta a punta.
+- L2 ceremonia: probe efímero + `kubectl debug` read-only autorizados en la orden ("medi todo vos, y aplica todo vos"). Sin mutaciones de config en vivo; el CNP cambia solo vía repo+PR.

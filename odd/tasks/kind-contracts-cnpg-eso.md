@@ -86,3 +86,37 @@ re-deriving it.
   drift in the two files rather than as invented policy.
 - Citation integrity: 58 `path:line` citations resolved and printed; 6 were
   mis-anchored and corrected before commit; 0 broken relative links.
+
+**L5 — correction of L4, and the owner's exclusion of linkding.** Two things changed
+after L4 was written, both from the owner:
+
+1. **The owner discarded `linkding` from the analysis**: its deployment is undecided
+   and it may be retired, so no rule in these contracts may lean on it. Every
+   linkding citation was replaced — `miniflux` (5Gi + 3Gi WAL, both identity labels,
+   its own `ScheduledBackup`) took over as the small-DB precedent, and `forgejo`
+   covers the large-DB and PDB/anti-affinity cases. Both files now name linkding only
+   to say, explicitly, that it is excluded and why.
+2. **L4's drift claim was wrong, and the error was mine.** L4 said `forgejo` lacked
+   `athanor.io/db-engine` / `requires-s3`. It does not:
+   `apps/forgejo/base/storage/database-postgres.yaml:38-41` declares both, added by
+   `bbdddfcc8` (2026-11-24, the strict-local convergence). The cause of the bad
+   reading: the measurement was `rg 'db-engine' apps/ infrastructure/ | head -12`,
+   and the CCNP file alone emitted eight matches, so forgejo's match was cut off
+   before it printed. A truncated search reported a clean result for a file it never
+   showed — the same failure mode this session already recorded for `rg` and dotted
+   directories. The worker's original claim ("linkding/forgejo/miniflux declare it")
+   was correct; the "correction" was the defect.
+
+**Live measurement that settles it** (`kubectl get pods -A -l athanor.io/db-engine=postgresql`,
+read-only, 2026-11-25): exactly two pods match — `forgejo/forgejo-db-1` and
+`miniflux/miniflux-db-1`, both also carrying `athanor.io/requires-s3=true`. So the
+clusterwide CNPG baseline selects **every running instance**. The only Cluster
+declaring neither label is `atuin`, which is **not deployed** (no `atuin` namespace
+exists); its labels belong in that manifest before its first deploy, not after.
+§4 of `cluster.md` now says exactly this, with the live command as its evidence.
+
+**Follow-up this exposes, out of this lane's surface:** `docs/guides/storage-management.md`
+still calls the linkding stanza the minimum every Cluster ships and cites linkding
+manifests for shapes (§5.2 matrix row, §5.5 minimal stanza). If linkding is retired,
+that guide needs a different reference manifest — it is a one-file edit, not a
+rewrite, but it is the guide's call and belongs to whoever retires the app.

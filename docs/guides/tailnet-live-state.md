@@ -29,6 +29,11 @@ Proof protocol: controlled `POST /ts2021` with explicit `Upgrade` from the
 
 ## Verified features (2026-11-24)
 
+- **Split DNS** (`athanor.local` → Blocky `.242` via tailnet): CONFIGURED,
+  **PENDING-LIVE-VERIFICATION** (ADR-146). Merge requires a headscale pod
+  restart; verify from the phone outside the LAN that `athanor.local`
+  resolves while `google.com` stays local.
+
 - **Subnet route** `192.168.100.0/24` + exit routes `0.0.0.0/0`, `::/0`:
   Approved and Serving on node 4. Phone "Use Tailscale subnets" ON.
   Effect: phone `curl http://192.168.100.242:4000 → 200`.

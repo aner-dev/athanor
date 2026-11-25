@@ -75,6 +75,7 @@ Start with [README](README.md), then [ADR-053](053-adr-lifecycle-standard.md) + 
 | [136](136-public-tls-termination-at-headscale.md) | Public TLS termination at headscale for one tailnet URL | Superseded by ADR-137 | Workload-owned wildcard exception to ADR-026; superseded before implementation: operator cannot speak TLS gRPC |
 | [137](137-haproxy-tls-for-tailnet-control-plane.md) | HAProxy TLS front for the tailnet control plane | Proposed | Supersedes ADR-136; TLS at a local HAProxy, headscale stays plaintext for the operator's gRPC; single URL LAN+road |
 | [138](138-haproxy-over-nginx-for-tailnet-tls.md) | HAProxy over nginx for the tailnet TLS proxy | Proposed | Proxy selection: TCP-mode TLS fit, cert PEM shape, VPS stack consistency, stats; related ADR-137 |
+| [146](146-split-dns-for-tailnet-internal-names.md) | Split-DNS for `*.athanor.local` on the tailnet | Proposed | `dns.nameservers.split` v0.29.4; override=false keeps device DNS primary; Blocky via tunnel; no public surface; related 026/064/137 |
 
 ## Storage / Longhorn
 

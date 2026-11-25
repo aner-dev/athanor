@@ -9,7 +9,7 @@
 
 Ported verbatim (T2/S4, `odd/tasks/skill-tree-consolidation.md`) from the retired
 `.opencode/skills/design-cilium-policy/SKILL.md` Phase model, so no review-mode
-doctrine is lost when `.opencode/skills/<name>` becomes a symlink into this tree
+doctrine is lost now that `.opencode/skills/` is retired (S15; `odd/tasks/retire-opencode-skills.md`)
 (S3/S5). This file carries the sections that had NO counterpart here: the
 mandatory cluster CCNP baseline read, the inline validation steps, and the whole
 review mode with its severity ladder and L7/Envoy enforcement check.

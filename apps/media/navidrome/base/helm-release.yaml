@@ -250,12 +250,25 @@ spec:
           - path: /etc/navidrome/navidrome.toml
             subPath: navidrome.toml
             readOnly: true
-      # Pansofia .nsp smart playlists (S1): configmap-pansofia-playlists.yaml
-      # is the GitOps source for definitions and PlaylistsPath stays
-      # "playlists", but it is intentionally NOT mounted. Nested ConfigMap
-      # mounts inside the read-only /music subPath fail on this cluster
-      # (kubelet mkdirat on a read-only rootfs); live delivery needs a
-      # separate safe slice.
+      # Pansofia .nsp smart playlists (S1, S5). The mount MUST live inside
+      # MusicFolder, because PlaylistsPath is a glob evaluated against it — a
+      # top-level /playlists is invisible to the scanner.
+      #
+      # PRECONDITION (ops, PVC content): `media/music/playlists` MUST already
+      # exist and be owned 568:568. The earlier CrashLoop was NOT the nesting:
+      # it was kubelet's `mkdirat /music/playlists: read-only file system`,
+      # because it had to CREATE the mountpoint inside the read-only subPath.
+      # Create the directory once (it is plain PVC content, not a manifest),
+      # and the nested mount works. Verified live 2026-11-25: three .nsp
+      # imported as three smart playlists.
+      #
+      # Read-only is correct: .nsp are imported, never written.
+      playlists:
+        type: configMap
+        name: navidrome-pansofia-playlists
+        globalMounts:
+          - path: /music/playlists
+            readOnly: true
       # readOnlyRootFilesystem above: the binary lives in /app and writes
       # nothing there, but ffmpeg-based transcoding uses /tmp for scratch.
       # An emptyDir keeps the rootfs immutable without gambling on it.

@@ -90,7 +90,7 @@ playback-only phone:
 | WearOS / AndroidTV | no such devices in the client plane ([mobile-hardware-reference.md](mobile-hardware-reference.md)) |
 | multi-provider (several servers) | contradicts the single-Navidrome design |
 | smart playlists / smart queues | PC/harness work, explicitly not phone work |
-| `Group track by work` | capped by Navidrome anyway — Work/Movement import is still open upstream (`navidrome#279`); partial workaround is the `Tags.work` ini alias |
+| `Group track by work` | **no longer capped**: Navidrome 0.64.2 imports Work/Movement itself (see the correction below), so grouping is a renderer choice, not a server gap |
 | rich metadata UI | renders what Navidrome already serves; the enrichment is already vendored in `.md` + harness for free |
 
 Paying would buy a better *renderer* of metadata the PC plane already
@@ -111,6 +111,47 @@ the whole rejection.
    tailnet name), per [mobile-hardware-reference.md](mobile-hardware-reference.md).
 7. Foreground playback survives Doze; background sync is never assumed.
 
+## Feature ceiling: fuzzy search, modal editing, theming (A/B/C)
+
+What the stack can actually deliver today, separated from what would be nice.
+"Absent" below means *no source in this repo establishes it*, not "it is
+broken": treat an absence as a research task, never as a capability.
+
+**A. Fuzzy finding and vim-like editing.** Search is a server concern: the
+client sends a query and Navidrome answers, which is why the playback-client
+acceptance criterion is *"search → play, no browsing tree required"*. What is
+**absent**: any documented fuzzy-matching algorithm or ranking the server
+exposes, and any modal normal/insert editing in the Navidrome web UI. What is
+**absent** for Feishin too: its keyboard-bindings reference is not vendored
+here, so neither "has vim modes" nor "has configurable bindings" may be
+claimed. `rmpc` is the one candidate that genuinely offers RON-configured keys
+and vim-like navigation, and it is exactly the one that does not fit: it is a
+Music Player Daemon client needing MPD on `127.0.0.1:6600`, Navidrome exposes
+no official MPD, and the `MPDrome` bridge is unverified against 0.64.2. It
+stays deferred, not rejected.
+
+**B. Theme personalization.** This is the concrete reason Feishin is primary.
+Its desktop themes are file-backed — JSON with linked CSS — so a theme is a
+repository artifact and not a click-path. Supersonic's themes are palette-only
+TOML: colour values, no layout. Navidrome's own UI themes are compiled into the
+binary. That ordering is a fact about *where a theme can live*, not about which
+app looks nicer.
+
+**C. Playlists, organisation and enrichment.** Three layers with three
+different owners:
+
+| Layer | Owner | Consequence |
+|---|---|---|
+| Smart playlists (`.nsp`) | server, file-backed | portable to every client; the only place a curation rule survives a client switch |
+| Playlists created in the UI | server, `navidrome.db` only | invisible to Git, lost with the PVC |
+| Period, work, movement | server tags | a period is filterable only through `genre`; works/movements are imported by 0.64.2 |
+
+**The honest tracking limit.** `play_count` is a derived aggregate, not a
+session log, and the server discards playback position at `min(50%, 240s)`, so
+"how far into the Goldbergs am I" cannot be answered from the database. Exact
+position needs a `getPlayQueue` sampler, which does not exist yet; today the PKM
+adapter infers from scrobbles. Anything promised beyond that is inference.
+
 ## Open items
 
 - **Android Auto:** undecided. If it materialises, Tempo's GitHub build is
@@ -118,7 +159,15 @@ the whole rejection.
 - **subtracks resume claim:** resolved in source (local cursor persisted
   every 15 s, restored on start). A 5-minute on-device check is still the final
   behavioral proof, but the claim is no longer 'unverified'.
-- **Navidrome Work/Movement import:** open upstream (`navidrome#279`); until
-  it lands, classical grouping is partial via the `Tags.work` alias.
+- **Navidrome Work/Movement import: CLOSED, the earlier claim was wrong.** The
+  `navidrome#279` reference and the `Tags.work` ini-alias workaround are
+  obsolete for this deployment. Navidrome 0.64.2 imports `work`,
+  `musicbrainz_workid`, `movementname`, `movement` and `movementtotal` into
+  `media_file.tags`, and exposes them as OpenSubsonic `works`/`movements`.
+  Verified on the live library, not inferred: the PKM adapter read a real
+  scrobble back as `work_id=musicbrainz:work:1d51e560-…` and
+  `movement_number=5` of `movement_total=32`. Classical grouping is therefore
+  a rendering decision; what remains open is the *tag convention at scale*,
+  not server support.
 - **Client choice stays reversible:** because the client is UX, switching it
   is not an architectural decision and needs no ADR.

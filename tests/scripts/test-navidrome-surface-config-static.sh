@@ -11,7 +11,11 @@ yq -r '.data["navidrome.toml"]' "$B/configmap-navidrome-config.yaml" > "$T/navid
 python3 - "$T/navidrome.toml" <<'PY'
 import sys, tomllib
 d = tomllib.loads(open(sys.argv[1]).read())
-assert d["PlaylistsPath"] == "playlists"
+# PlaylistsPath is a GLOB list evaluated against MusicFolder, not a directory.
+# The default is ".:**". An absolute path silently matches nothing.
+assert d["PlaylistsPath"] == "playlists", d["PlaylistsPath"]
+assert not d["PlaylistsPath"].startswith("/"), "PlaylistsPath must stay relative to MusicFolder"
+assert d["CoverArtPriority"] == "cover.*, folder.*, front.*, embedded"
 assert d["Tags"]["PansofiaPeriod"] == {
     "Aliases": ["PansofiaPeriod"], "MaxLength": 64, "Split": ["; "]
 }
@@ -32,6 +36,13 @@ for raw in d.values():
     def walk(x):
         if isinstance(x, dict):
             assert not set(x) & bad
+            # Every rule must filter a first-class Navidrome field. `genre` is
+            # a real column and a real smart-playlist key; a custom tag such
+            # as pansofiaperiod is only in the tags JSON blob and is not a
+            # proven playlist key, so naming it here would be a guess.
+            for op in ("is", "isNot", "contains", "startsWith", "endsWith"):
+                if op in x:
+                    assert list(x[op]) == ["genre"], (op, x[op])
             for v in x.values(): walk(v)
         elif isinstance(x, list):
             for v in x: walk(v)
@@ -48,9 +59,16 @@ assert env["ND_CONFIGFILE"] == "/etc/navidrome/navidrome.toml"
 c = h["config"]["globalMounts"][0]
 assert (c["path"], c["subPath"], c["readOnly"]) == ("/etc/navidrome/navidrome.toml", "navidrome.toml", True)
 persistence = h["persistence"]
-assert "pansofia-playlists" not in persistence
+playlists = persistence["playlists"]
+assert playlists["type"] == "configMap"
+assert playlists["name"] == "navidrome-pansofia-playlists"
+pm = playlists["globalMounts"][0]
+assert (pm["path"], pm["readOnly"]) == ("/music/playlists", True)
 mounts = [m for v in persistence.values() for m in v.get("globalMounts", [])]
-assert not any(m.get("path") == "/music/playlists" for m in mounts)
+# The .nsp must be mounted INSIDE MusicFolder: the scanner resolves the glob
+# against MusicFolder, so anything else is invisible however well it mounts.
+assert "/music/playlists" in {m.get("path") for m in mounts}
+assert "/playlists" not in {m.get("path") for m in mounts}
 PY
 
 grep -q 'Feishin primary' "$B/README.md"

@@ -1,16 +1,34 @@
----
-name: design-cilium-policy
-description: Design and author CiliumNetworkPolicy for a homelab workload. Use when adding network policy to a new or existing service, or when a workload's connectivity requirements change. Also use when reviewing an existing CNP for gaps or drift.
-license: Apache-2.0
-metadata:
-  author: aner
-  version: "0.0.3"
-  status: experimental
-  adr: ""
-  tags: "cilium,network-policy"
----
+# CNP review-mode protocol (ported)
 
-# Cilium Policy Design Workflow
+> **Precedence.** `SKILL.md` wins over this file wherever they disagree, and the
+> binding authority for any egress decision is `docs/adr/122-*.md` — not this
+> file. The live counts and `file:line` anchors below are a **2026-11 snapshot**;
+> re-measure before quoting them. Ported content is preserved as-is on purpose
+> (no silent edits to another document's doctrine); stale statements are flagged,
+> not rewritten.
+
+Ported verbatim (T2/S4, `odd/tasks/skill-tree-consolidation.md`) from the retired
+`.opencode/skills/design-cilium-policy/SKILL.md` Phase model, so no review-mode
+doctrine is lost now that `.opencode/skills/` is retired (S15; `odd/tasks/retire-opencode-skills.md`)
+(S3/S5). This file carries the sections that had NO counterpart here: the
+mandatory cluster CCNP baseline read, the inline validation steps, and the whole
+review mode with its severity ladder and L7/Envoy enforcement check.
+
+Mapping, so the Phase numbering below reads correctly:
+
+- Phase 0 / 0.5 (baseline) — here. The AUTHORING path in `SKILL.md` assumes the
+  same baseline; the live-first discipline also appears in
+  `workload-decision-review/SKILL.md:52`.
+- Phase 1 (analysis) — substance lives in `references/analysis-checklist.md`.
+- Phase 2 (authoring) — surface lives in `references/cnp-schema.md`.
+- Phase 3 (validation) + Phase 4 (review) — here.
+
+Where this file and `SKILL.md` disagree, `SKILL.md` wins: it carries the current
+datapath and DNS-egress doctrine (ADR-081, ADR-086, ADR-122), and the ladder below
+is a review taxonomy, not a second authoring standard. The Apache-2.0 attribution
+of the severity ladder travels with the ladder (final section).
+
+---
 
 ## Phase 0: Load cluster CCNP baseline (MANDATORY)
 
@@ -32,25 +50,8 @@ The agent MUST NOT continue to Phase 1 without either (a) the live baseline or (
 user's explicit decision to proceed on unverified state. Do not silently degrade,
 do not substitute a cached snapshot, and do not infer baseline content.
 
-## Phase 1: Analysis (MANDATORY — do not write YAML yet)
 
-Load `references/analysis-checklist.md`. Produce a structured summary covering:
-
-- Workload identity (namespace, labels, network-zone)
-- Ingress sources (gateway, other workloads, health checks)
-- Egress targets (DNS, databases, external APIs, toFQDNs)
-- Ports and protocols for each flow
-- Whether the workload needs CCNP-level baseline exemptions
-
-Cross-reference this summary against the CCNP baseline from Phase 0. Flag any overlap or conflict.
-
-Present this summary to the user before proceeding.
-
-## Phase 2: Authoring
-
-Only after Phase 1 is confirmed, load `references/cnp-schema.md` and author the policy.
-
-Follow the Athanor naming conventions and label taxonomy. Do not invent new labels.
+---
 
 ## Phase 3: Validation
 

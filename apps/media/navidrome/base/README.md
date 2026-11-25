@@ -20,7 +20,7 @@ value and was explicitly excluded.
 | Strategy | `Recreate` | RWO sqlite volume + RWO media claim shared with the torrent plane |
 | `/data` | `longhorn-strict-local` 2Gi, `keep`, group `navidrome` | `navidrome.db` holds playlists/starred/playcounts — NOT regenerable from files; legacy operator-managed `navidrome.toml` is no longer read |
 | Config | `configmap-navidrome-config.yaml` → `/etc/navidrome/navidrome.toml` (RO, subPath) | GitOps SSOT for `Tags.PansofiaPeriod` + `PlaylistsPath`; standard GENRE untouched |
-| Pansofia playlists | `configmap-pansofia-playlists.yaml` → `/music/playlists` (RO) | minimal `.nsp` rules; nested mount inside producer-owned `/music` needs live proof, not claimed here |
+| Pansofia playlists | `configmap-pansofia-playlists.yaml` → `/music/playlists` (RO) | the three `.nsp` smart playlists; the mount must live **inside** MusicFolder (see Surface config) |
 | `/music` | `subPath media/music` of `qbittorrent-data`, **read-only** | producer-owned volume (`storage-management.md` Q2); writing there would break the *arr hardlink contract |
 | Scanner | `ScanOnStartup=true`, `Schedule 0`, `PurgeMissing=never` | one scan per pod start; never purge while Lidarr moves files |
 | Probes | `GET /ping` on 4533 | unauthenticated, honest readiness (listener up ≠ scan finished) |
@@ -104,6 +104,36 @@ secret-bearing change that belongs in `production/`.
 - **Web UI:** admin and browsing only. Upstream closed Web UI gapless as
   `not_planned` (navidrome#745) and its queue state is browser-local, so a
   dedicated client is the better transport for continuous classical works.
+
+## Surface config (what the server, not the client, owns)
+
+Everything a client should *render* rather than *decide* is declared here, in
+`configmap-navidrome-config.yaml` (the `navidrome.toml` GitOps SSOT, mounted
+read-only at `/etc/navidrome/navidrome.toml` and pointed at by
+`ND_CONFIGFILE`) plus `configmap-pansofia-playlists.yaml` (the `.nsp` smart
+playlists).
+
+| Knob | Value | Why |
+|---|---|---|
+| `PlaylistsPath` | `"playlists"` | **Relative, and it is a glob list, not a directory.** Navidrome evaluates it against MusicFolder (default `.:**`). An absolute path matches nothing and fails **silently** — no warning, zero imported playlists. |
+| playlist mount | ConfigMap at `/music/playlists` | Must be inside MusicFolder for the glob to match. The earlier CrashLoop was not the nesting itself: kubelet had to **create** the mountpoint inside the read-only subPath and got `mkdirat … read-only file system`. With `media/music/playlists` pre-created (owner 568:568) the nested mount works. Verified live 2026-11-25: three `.nsp` → three smart playlists. |
+| `CoverArtPriority` | `cover.*, folder.*, front.*, embedded` | Artwork is server-owned. `al-<albumId>` serves the work-level cover, `mf-<mediaFileId>` serves per-movement art for anthologies. |
+| period axis | `genre` | The only period field Navidrome is known to filter on, so it is the one the `.nsp` rules use. The custom `PansofiaPeriod` tag is extracted into `media_file.tags` and read by the PKM adapter; no smart-playlist key for it is proven, so it stays out of playlist rules. |
+
+The `.nsp` import happens on scan, and `ND_SCANNER_SCHEDULE=0` means scans run
+at startup only: after changing a `.nsp`, a restart (or an explicit
+`/rest/startScan`) is what makes it visible. A read-only mount is correct here
+— smart playlists are imported, never written. Playlists created in the UI live
+in `navidrome.db`, not in files.
+
+### Album means work (classical convention)
+
+Coverage is keyed by album: Navidrome resolves artwork per album id. A
+multi-disc classical release that carries `album = "Disc 1"` / `album = "Disc
+2"` therefore shows **two** covers for **one** work. The library convention is
+`album` = the work title, `disc` = the physical volume, which collapses the
+release to one album row and one work-level cover, while movement data still
+comes from the `movement`/`movementtotal` tags.
 
 ## Precondition (blocks the deploy, not the PR)
 

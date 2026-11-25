@@ -98,6 +98,8 @@ Start with [README](README.md), then [ADR-053](053-adr-lifecycle-standard.md) + 
 | [133](133-acquisition-writers-and-read-only-readers.md) | Acquisition Writers and Read-Only Readers Are Domain Subsystems | Accepted | Domain subsystems over shared media invariants: the acquisition writer owns its library subtree, readers are RO consumers, metadata ownership is declared per domain, format/matcher/app choice stays lane-local; no provider, VPN, chart, backup or deploy decision — related 113/114/121/129/130/131; ADR-139 partially supersedes §7 (games writer/reader example) only, Decision untouched |
 | [135](135-media-namespace-rbac-and-exec-contract.md) | Media Namespace RBAC and Exec Contract | Proposed | `media`-only identity/verb/subresource matrix with owner and fixture gate; no standing exec/portforward/attach, mutation by ceremony; ADR-117 C1-C5 and ADR-120 SA floor are unwired follow-ups — related 112/114/115/117/120/133 |
 | [139](139-games-leg-retirement.md) | Games Leg Retirement — Personal Media Ingest Without a Cluster Catalog | Proposed | Retires the games leg; personal media is owned locally and ingested by the human outside any arr pipeline; no cluster catalog or replacement acquisition workload; supersedes ADR-129 and partially supersedes ADR-133 §7 only; ADR-114/117 untouched |
+| [147](147-single-writer-backup-repository.md) | Single Writer Per Backup Repository | Accepted | One writer and one maintenance owner per Kopia repository; `kopiur` rejected as a second plane (candidate only as a replacement) and no Kopia UI against a Velero-owned repo (0.16 fork vs 0.22.x skew, delete-by-default, key resident); verification stays `kubectl` + harness; ADR-111 host repo out of scope — related 082/047/052/067/111 |
+| [148](148-three-homes-for-crd-knowledge.md) | Three Homes for CRD Knowledge | Accepted | Machine field truth = generated `schemas/**` (gate, contract is "every rendered group/kind/version", proven by velero.io carrying only `schedule_v1.json`); snippets = per-skill `assets/`; human contract = prose per kind. A hand-maintained repo-wide schema/snippet directory is rejected; authority order is schema for shape, `--dry-run=server` for behaviour, ADR for policy; machine-local artefacts stay out of git — related 065/113/122/147 |
 
 ## S3 / RustFS
 
@@ -107,7 +109,7 @@ Start with [README](README.md), then [ADR-053](053-adr-lifecycle-standard.md) + 
 | [035](035-rustfs-s3-credentials-kvv2-path-standardization.md) | S3 Secret Paths in OpenBao | Accepted | Partially superseded by ADR-088 (split-by-responsibility survives) |
 | [047](047-rustfs-s3-buckets-naming-convention.md) | S3 Bucket Taxonomy Expansion | Accepted | Supersedes ADR-034; 4-bucket taxonomy |
 | [052](052-cloudnativepg-databases-s3-storage-rustfs-strategy-standardization.md) | Zero-Trust eBPF Contract for CNPG S3 Backups | Accepted | Governs DB → RustFS data plane |
-| [082](082-velero-kopia-backup-plane.md) | Velero with Kopia as the Offsite File-Backup Plane | Proposed | BSL SSOT + Kopia over Restic; answers TODO one-liner |
+| [082](082-velero-kopia-backup-plane.md) | Velero with Kopia as the Offsite File-Backup Plane | Accepted | BSL SSOT + Kopia over Restic; answers TODO one-liner; accepted 2026-11-25 on live proof, per-deployment rules in `docs/conventions/backup-lanes.md` |
 | [097](097-rustfs-operator-deferred.md) | RustFS Operator Deferred (Plain-Helm Staged Switch) | Proposed | Operator v0.0.8 pre-release, no OTLP field, no PVC adoption; revisit triggers |
 
 ## Security / Secrets / PKI

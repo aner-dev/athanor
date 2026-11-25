@@ -9,9 +9,20 @@ data:
     # /data/navidrome.toml is legacy operator-managed data and is no longer
     # read; editing it has no effect.
 
-    # Smart playlists live under <MusicFolder>/playlists by default. The
-    # Pansofia .nsp files are mounted separately at /music/playlists.
+    # Smart playlists: RELATIVE, because PlaylistsPath is not a directory — it
+    # is a list of Ant-style globs evaluated against MusicFolder (the default
+    # is ".:**"). An absolute path never matches anything under the library
+    # and fails silently: no warning, no error, zero imported playlists. The
+    # .nsp files are therefore mounted INSIDE the library, at /music/playlists.
     PlaylistsPath = "playlists"
+
+    # Album artwork resolution order, declared explicitly instead of
+    # trusting the image default. Covers are centralized HERE, never in a
+    # client (S5): the client renders, the server owns identity and art.
+    # `mf-<mediaFileId>` still serves per-movement art when an album
+    # compiles several composers, while `al-<albumId>` serves the single
+    # work-level cover that the album = obra convention (S6) guarantees.
+    CoverArtPriority = "cover.*, folder.*, front.*, embedded"
 
     # Official v0.64.2 custom-tag shape: [Tags.<Name>] with Aliases/MaxLength/
     # Split. STANDARD GENRE is deliberately untouched — periods stay in GENRE

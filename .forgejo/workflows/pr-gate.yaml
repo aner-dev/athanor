@@ -132,6 +132,36 @@ jobs:
             exit 1
           fi
 
+  skill-parity:
+    name: Skill tree (GATE)
+    runs-on: debian-slim
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: forgejo_admin/athanor/.forgejo/actions/checkout@main # vendored v4.4.0 (11d5960a...)
+        with:
+          persist-credentials: false
+
+      # Flake retry (ci-flake-hardening): verbatim retry, runs only when the
+      # checkout above failed; do NOT factor into a reusable workflow.
+      - name: Checkout (retry on infra flake)
+        if: failure()
+        uses: forgejo_admin/athanor/.forgejo/actions/checkout@main # vendored v4.4.0 (11d5960a...)
+        with:
+          persist-credentials: false
+
+      # GATE, promoted from SIGNAL after the condition written here was met:
+      # the checker ran green in CI on #908 (old two-tree form) and on #913 (this
+      # single-tree form), proving it exits 0 inside CI with the vendored
+      # checkout resolving and bash present on the runner. Cheap by design —
+      # bash + find, no mise install — so it cannot become a queue head.
+      #
+      # Rule: one skill tree only. `.opencode/skills/` must not exist (§S15 of
+      # odd/tasks/agentic-harness-standard.md; retirement in
+      # odd/tasks/retire-opencode-skills.md).
+      - name: One skill tree, no .opencode/skills (GATE — fail blocks merge)
+        run: bash scripts/check-skill-parity.sh
+
   base-integrity:
     name: Base integrity (GATE)
     if: github.event_name == 'pull_request'

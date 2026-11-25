@@ -91,16 +91,17 @@ returning 200 on `https://ente-api.athanor.local/ping` is the proof of all three
    header). Enrollment is not access on its own.
 2. **Subnet routes accepted**, so the LAN address behind the endpoint is
    reachable off-LAN.
-3. **Athanor Root CA installed as a user certificate.** The internal wildcard is
+3. **DNS resolves over the tunnel.** Headscale delegates `athanor.local` to
+   Blocky (`192.168.100.242`) as split-DNS with `override_local_dns: false`: only
+   that domain is queried through the tailnet, device DNS stays primary for
+   everything else. Nothing to configure on the phone beyond tailnet DNS.
+4. **Athanor Root CA installed as a user certificate.** The internal wildcard is
    issued by the house CA, and this app opts into user CAs —
    `mobile/apps/photos/android/app/src/main/res/xml/network_security_config.xml`
    has `<certificates src="user" />` in its base-config. Most Android apps do
    not, so do not generalize this to the rest of the stack.
 
-Known gap: the tailnet does not push split-DNS for `athanor.local` (Headscale
-sets `magic_dns` with `base_domain: ts.athanor.fyi` and no `dns.nameservers`),
-so `*.athanor.local` resolution from a phone depends on that delegation landing
-(`blocky-headscale-integration.md`). Enroll and CA first; DNS is the open piece.
+A CA rotation (`pki-rotation`) invalidates the phone's copy: reinstall it then.
 
 ## Onboarding order (human-gated, ordered)
 

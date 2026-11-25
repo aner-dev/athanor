@@ -26,7 +26,7 @@
 | Exposure | Tailnet only, no public HTTPRoute | `docs/conventions/website-exposure.md`, ADR-052 |
 | Phone transport | Tailnet enrollment via Headscale (`http://192.168.100.244` on LAN, not the CF-tunnelled URL) + subnet routes accepted | `.agents/skills/tailscale-enroll/SKILL.md`, `docs/til/2026-11-24-tailscale-mobile-enroll-discriminators.md` |
 | Phone TLS trust | The internal wildcard is issued by the Athanor Root CA, and **Ente's Android app trusts user certificates** (`network_security_config.xml` → `<certificates src="user" />` in the base-config), which most Android apps do not. Install the CA as a user certificate on the phone; verified in the app's own source, so it is not an assumption. | `ente-io/ente` `mobile/apps/photos/android/app/src/main/res/xml/network_security_config.xml`; issuer `infrastructure/.../certificate-internal.yaml` |
-| Phone DNS | Blocky resolves `*.athanor.local`; the tailnet does **not** push split-DNS for it yet, so a phone resolves it only once `athanor.local` is delegated to Blocky from the tailnet (recorded gap, `blocky-headscale-integration.md`) | `apps/headscale/base/headscale-server.yaml` (`magic_dns`, `base_domain: ts.athanor.fyi`, no `dns.nameservers`) |
+| Phone DNS | The tailnet delegates `athanor.local` to Blocky (`192.168.100.242`) as **split-DNS**: only that domain is queried through the tunnel, device DNS stays primary for everything else, so no internal name is published | `apps/headscale/base/headscale-server.yaml` → `dns.nameservers.split.athanor.local`, `override_local_dns: false` |
 
 Provider caveats below are recorded from the cited URLs; exact upstream wording was not re-fetched, so only the quoted literals (`OBJECT_SIZE_FETCH_FAILED`, `AllowedOrigins`, `Content-MD5`, `apps.*`) are treated as verbatim. Anything else is marked unknown.
 
@@ -34,11 +34,12 @@ Provider caveats below are recorded from the cited URLs; exact upstream wording 
 
 The 7-tap developer setting is the only way this app learns about a non-hosted server. If the endpoint is wrong, sign-in and recovery flows fail in ways that look like credential problems. Verify from the phone itself (browser fetch of the endpoint, then the app), not just from the cluster: a server-side `curl` success does not prove the phone can reach the same URL.
 
-Before the app is touched, the phone must satisfy three things, in this order, and a phone browser opening `https://ente-api.athanor.local/ping` returning `200` is the proof that all three hold:
+Before the app is touched, the phone must satisfy four things, in this order, and a phone browser opening `https://ente-api.athanor.local/ping` returning `200` is the proof that all four hold:
 
 1. **Enrolled in the tailnet** (Headscale, LAN control URL) — enrollment is not access on its own.
 2. **Subnet routes accepted**, so the LAN address behind the endpoint is reachable off-LAN.
-3. **The Athanor Root CA installed as a user certificate**, so TLS validates. Ente opts into user CAs; the failure mode if the CA is missing is a TLS error that the app renders as a generic connectivity problem.
+3. **DNS**: `athanor.local` is delegated to Blocky by the tailnet as split-DNS, so the name resolves over the tunnel without publishing anything; nothing to configure on the phone beyond accepting tailnet DNS.
+4. **The Athanor Root CA installed as a user certificate**, so TLS validates. Ente opts into user CAs; the failure mode if the CA is missing is a TLS error that the app renders as a generic connectivity problem.
 
 The endpoint is also load-bearing server-side: Museum dials the same `https://s3.athanor.local` to store and serve objects, and the path leaves the pod for the internal gateway VIP. That is a second, independent network lane from the direct pod→rustfs path in ADR-052 — see the operator skill for the two lanes and their CNP rules.
 

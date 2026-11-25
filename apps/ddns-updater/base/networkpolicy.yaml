@@ -5,11 +5,13 @@ metadata:
   namespace: ddns-updater
 spec:
   description: >-
-    Egress-only isolation for the ddns-updater CronJob: HTTPS to api.ipify.org
-    (egress-IP lookup) and desec.io (rrset PUT on drift only), plus an explicit
-    kube-dns rule. DNS is additionally granted cluster-wide by
+    Egress-only isolation for the ddns-updater CronJob: HTTPS egress rides the
+    namespace-local ddns-gost forward proxy (single enumerable peer lane),
+    plus an explicit kube-dns rule. DNS is additionally granted cluster-wide by
     ccnp-global-dns-egress; every other direction stays under the default-deny
     of ccnp-global-zero-trust-baseline. No ingress: the job is never served.
+    The old toFQDNs lane was removed: the FQDN proxy path is broken
+    (docs/research/cilium-fqdn-egress-parked.md); ADR-122 proxy-first.
   endpointSelector:
     matchLabels:
       app.kubernetes.io/name: "ddns-updater"
@@ -30,11 +32,15 @@ spec:
               protocol: UDP
             - port: "53"
               protocol: TCP
-    # 2. Egress-IP lookup + deSEC API only, HTTPS only.
-    - toFQDNs:
-        - matchName: "api.ipify.org"
-        - matchName: "desec.io"
+    # 2. Single world path: the namespace-local ddns-gost proxy listener.
+    # The proxy itself holds the only world egress (cnp-gost); callers keep
+    # this enumerable one-peer lane. api.ipify.org + desec.io ride inside
+    # HTTP CONNECT — no per-destination lane, no toFQDNs.
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: "ddns-updater"
+            app.kubernetes.io/name: "ddns-gost"
       toPorts:
         - ports:
-            - port: "443"
+            - port: "8888"
               protocol: TCP

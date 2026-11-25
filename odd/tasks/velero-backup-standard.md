@@ -36,12 +36,12 @@ backed up. Lane: `docs/velero-backup-standard`, base `forgejo/main` (`d2389371f`
 
 | ID | Specs | Route | Commit |
 | --- | --- | --- | --- |
-| T1 | S4, S5 | `docs/adr/082-velero-kopia-backup-plane.md` → Accepted + implementation note (plane is live and proven; `Proposed` is now false) | `docs(adr): accept Velero+Kopia backup plane` |
-| T2 | S2, S5, S6, S7 | new `docs/conventions/backup-lanes.md`: R1-R9, lane matrix, RPO/RTO table, failure domains, what Velero does not cover | `docs(conventions): add backup lane standard` |
-| T3 | S4 | new `.agents/skills/velero-backup/SKILL.md`: verify plane, on-demand backup, restore drill, exclude a PVC, read a failure | `docs(skills): add velero-backup operator skill` |
-| T4 | S2, S5 | rewrite the `PROVISIONAL` Velero verdict in `.opencode/skills/workload-decision-review/SKILL.md` + pointer from `docs/guides/storage-management.md` §4 | `docs(skills): resolve the Velero verdict in decision review` |
-| T5 | S3 | new `odd/tasks/velero-backup-coverage.md`: census plan workload × PVC × declared lane × effective lane × gap | `docs(odd): open backup coverage census` |
-| T6 | S1, S7 | gates (`check-adr.sh`, `check-base-integrity.sh`), push, PR | — |
+| T1 | S4, S5 | `docs/adr/082-velero-kopia-backup-plane.md` → Accepted + acceptance note (plane is live and proven; `Proposed` was false) | `docs(adr): accept Velero+Kopia backup plane on live proof` (`51e2e97f`) |
+| T2 | S2, S5, S6, S7 | new `docs/conventions/backup-lanes.md`: R1-R9, gates, Kopia capability-vs-application, RPO/RTO classes, what Velero does not cover, open drift with owners | `docs(conventions): add backup lane standard` (`583dfb0f`) |
+| T3 | S4 | new `.agents/skills/velero-backup/SKILL.md`: verify plane, on-demand backup, restore drill, exclude a PVC, read a failure | `docs(skills): add velero-backup operator skill` (`9357dc8b`) |
+| T4 | S2, S5 | rewrite the `PROVISIONAL` Velero verdict in `.opencode/skills/workload-decision-review/SKILL.md` + §5.3 drift fixed (14:30 schedule, pilot scope) and pointer added | `docs(skills): resolve the Velero verdict in decision review` (`6da521c9`) |
+| T5 | S3 | new `odd/tasks/velero-backup-coverage.md`: census plan workload × PVC × declared lane × effective lane × gap | `docs(odd): open backup coverage census` (`62951e0e`) |
+| T6 | S1, S7 | gates (`check-adr.sh` 7/7, `check-base-integrity.sh` PASS, kustomize 291/0, kubeconform 2485 valid/0 invalid), push, PR #904 | `—` |
 
 ## Log
 
@@ -101,3 +101,27 @@ gate; R2-R9 are verdict criteria; coverage is measured by a periodic census that
 opens gaps, never by a live-cluster gate on every workload PR. Rationale: the
 census keeps review weight off app PRs and avoids forcing backups of
 re-downloadable media, which ADR-047 already forbids.
+
+**L7 — gates on the rebased branch (2026-11-25, base `46deb182e`).**
+`scripts/check-adr.sh --base forgejo/main` 7/7 PASS over 143 ADR files.
+`scripts/check-base-integrity.sh --base forgejo/main --all` PASS (ancestry at
+`46deb182e`, tree-drift clean, 6 ahead / 0 behind). `scripts/validate-kustomize.sh`
+PASS 291 / FAIL 0. `scripts/validate-kubeconform.sh` 2485 valid / 0 invalid / 0
+errors, per-overlay FAIL 0 — recorded honestly: the first invocation of the same
+command reported `Errors: 1` at bundle level while every overlay was already
+`PASS`, and two consecutive re-runs came back clean; no manifest is touched on
+this branch. Six commits, all GPG-signed `G` with `Signed-off-by`.
+
+**L8 — delivery shape (S7, review budget).** One PR, not chained: the census
+document links `docs/conventions/backup-lanes.md`, so splitting would publish a
+dangling reference into `main`. Slice boundary recorded inside the single PR: the
+six commits are the review units (tracker → standard 154 lines → ADR 11 lines →
+skill 137 lines → verdict + guide drift 12 lines → census 107 lines), 540 docs
+lines total with zero runtime behavior. The `commit slice` warning the harness
+prints compares against the stale local `main` (`38146a2f0`), not `forgejo/main`;
+the real diff is `git diff --stat forgejo/main...HEAD`.
+
+**L9 — what this track does NOT close.** Coverage is still one namespace; there is
+no "zero successful backups in 24h" alert (R7 unimplemented); the object store
+shares the node's single NVMe (ADR-047's offsite mirror has no manifest). The
+first two are the census track's work, the third belongs to a storage lane.

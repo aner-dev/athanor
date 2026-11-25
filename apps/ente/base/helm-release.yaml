@@ -154,6 +154,13 @@ spec:
                 memory: 512Mi
             securityContext:
               allowPrivilegeEscalation: false
+              # The image's USER is root, and a root image under runAsNonRoot is
+              # refused by the kubelet ("container has runAsNonRoot and image will
+              # run as root"). Pin a numeric non-root UID instead: the kubelet
+              # honours the explicit value, and Museum's only writable path is the
+              # scratch emptyDir mounted at /tmp.
+              runAsUser: 1001
+              runAsGroup: 1001
               # T4 verifies the build's writable paths before tightening this;
               # the pod identity and seccomp baseline still hold.
               readOnlyRootFilesystem: false
@@ -161,72 +168,9 @@ spec:
                 drop:
                   - ALL
 
-      web:
-        type: deployment
-        replicas: 1
-        annotations:
-          reloader.stakater.com/auto: "true"
-        extraSelectorLabels:
-          app.kubernetes.io/name: ente-web
-        containers:
-          web:
-            image:
-              repository: ghcr.io/ente/web
-              tag: ce7e41f9f91a5de65f80663331f0ab00737f18cd
-              digest: sha256:01d8dfb3495d69d7d32ed962866307e4ae05a8d4ea55b4411afdc0d342f12c16
-            # The image is runtime-configurable, verified against this exact
-            # digest: /docker-entrypoint.d/90-replace-ente-env.sh rewrites the
-            # ENTE_API_ORIGIN_PLACEHOLDER token in the built JS with
-            # $ENTE_API_ORIGIN. With the variable unset the placeholder
-            # collapses to an empty string and every API call from the SPA is
-            # addressless -- which is why this is set, not optional.
-            env:
-              - name: ENTE_API_ORIGIN
-                value: https://ente-api.athanor.local
-            # Static SPA root is the real listener endpoint. T4 confirms the
-            # served path and thresholds against the live pod.
-            probes:
-              liveness:
-                enabled: true
-                custom: true
-                spec:
-                  httpGet:
-                    path: /
-                    port: 3000
-                  initialDelaySeconds: 10
-                  periodSeconds: 20
-                  timeoutSeconds: 5
-                  failureThreshold: 3
-              readiness:
-                enabled: true
-                custom: true
-                spec:
-                  httpGet:
-                    path: /
-                    port: 3000
-                  initialDelaySeconds: 5
-                  periodSeconds: 10
-                  timeoutSeconds: 5
-                  failureThreshold: 3
-            resources:
-              requests:
-                cpu: 50m
-                memory: 64Mi
-              limits:
-                cpu: 100m
-                memory: 128Mi
-            securityContext:
-              allowPrivilegeEscalation: false
-              # Same T4 gate as Museum: static-asset cache paths are not
-              # verified in this envelope-only slice.
-              readOnlyRootFilesystem: false
-              capabilities:
-                drop:
-                  - ALL
-
     defaultPodOptions:
       # ADR-052 layer 2: `labels` is present in the pinned chart's
-      # values.schema.json, so the S3 capability reaches both pod templates
+      # values.schema.json, so the S3 capability reaches the pod template
       # through the allowed pod defaults. No resource restates this key.
       labels:
         athanor.io/requires-s3: "true"
@@ -243,14 +187,6 @@ spec:
           http:
             port: 8080
             targetPort: 8080
-      web:
-        controller: web
-        type: ClusterIP
-        ports:
-          http:
-            port: 3000
-            targetPort: 3000
-
     persistence:
       # No museum.yaml mount: non-secret config arrives as ENTE_* env above.
       # CORS belongs in the bucket's cors.json (Ente object-storage docs), not

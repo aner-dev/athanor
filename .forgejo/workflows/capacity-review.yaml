@@ -1,0 +1,201 @@
+name: Capacity review (monthly digest)
+
+# Monthly, REPORT-ONLY digest of the capacity inventory.
+# Plan: odd/tasks/capacity-periodic-review.md (S3/S4, T1/T2).
+#
+# WHAT THIS IS
+#   Once a month (day 1, 00:00 UTC) — plus on demand — read what git declares
+#   about cluster capacity and publish it as a digest: steady-state totals,
+#   headroom vs the absolute caps, snapshot drift, and the request/tier gate
+#   findings. The source of truth is the generated snapshot
+#   docs/guides/capacity-cluster-plane.md and the two read-only checker modes
+#   (scripts/capacity-cluster-inventory.sh --check|--gate).
+#
+# WHY IT NEVER FAILS
+#   Repo doctrine: a checker with no baseline mechanism cannot be a GATE, and
+#   no new gate blocks every PR until a trial proves it stable (see the
+#   capacity-signal job in pr-gate.yaml). The monthly run is the trial's long
+#   cadence: it reports, it does not enforce. Every job carries
+#   `continue-on-error: true`, every check is captured and rendered — a red
+#   finding shows up as text in the digest, never as a failed run. Promotion to
+#   enforcement is a separate decision with trial evidence.
+#
+# ALERTS PIPELINE DECISION (T2): job summary, NOT ntfy
+#   .agents/skills/alerts-pipeline/SKILL.md §0: "topic nuevo: casi nunca" — one
+#   topic per consumer class, never per alert, and this digest is
+#   `athanor-system` at best. More decisive: there is NO CI→ntfy vehicle in
+#   this repo. The established ntfy pattern is a workstation cron script that
+#   takes NTFY_URL (scripts/check-longhorn-health.sh, check-runner-path.sh) —
+#   adding a POST here would mean a new secret (topic URL) inside CI plus a new
+#   topic, i.e. exactly the "inventar" §0 forbids. So the digest ships through
+#   the run's job summary (durable, no credential, no topic), and the ntfy push
+#   stays a follow-up with a safe vehicle (workstation cron over the same
+#   checker, same NTFY_URL contract as the other watchers).
+#
+# ARTIFACT DECISION (T1): digest text, no upload step
+#   There is no artifact vehicle in this repo: only the checkout action is
+#   vendored (`.forgejo/actions/checkout`), and this pod has NO internet egress,
+#   so a short-form `uses: actions/upload-artifact@…` resolves against the
+#   in-cluster DEFAULT_ACTIONS_URL instance before the job container runs a
+#   single step (docs/guides/ci-runner-images.md §"Actions resolve locally") —
+#   it would kill the whole job, digest included. Precedent: "No upload: only
+#   checkout is vendored" (pr-gate.yaml kernel-range / trivy jobs),
+#   odd/tasks/ci-render-once.md S3. Therefore the digest is written to
+#   $GITHUB_STEP_SUMMARY and printed in full to the run log (both durable);
+#   a run artifact requires vendoring upload-artifact first, which is a separate
+#   decision with its own edit surface.
+#
+# FOLLOW-UPS (out of this slice)
+#   1. Live pressure VMRule (Pending > 15m, headroom vs requests): needs ~48h of
+#      tuning and scripts/check-vmrules.sh at 0 NEW — separate slice (S5).
+#   2. ntfy push of the same digest: workstation cron + NTFY_URL, reusing
+#      scripts/capacity-cluster-inventory.sh; no CI credential, no new topic
+#      (S4).
+#
+# No `permissions:` block on purpose: Forgejo does not implement the GitHub key
+# and warns on every run. No cluster access, no secret, no workload mutation:
+# both checker modes are read-only and write only to a temp dir.
+
+on:
+  schedule:
+    # Monthly, day 1 at 00:00 UTC. Capacity moves when workloads are added, not
+    # by day; a fortnightly run would be noise (plan L2).
+    - cron: '0 0 1 * *'
+  workflow_dispatch:
+
+# Sentinel at WORKFLOW level (ci-workflow-standard): every `uses:` action is run
+# as `node …/dist/index.js` and `node` is a mise shim in the CI image, so the
+# action's post step parses mise.toml — whose TF_VAR template reads the
+# operator's age key unless ATHANOR_CI_GATE=1. A step-level export cannot cover
+# it (different shell). Measured 2026-10-21, see odd/tasks/ci-checkout-declarative.md.
+env:
+  ATHANOR_CI_GATE: "1"
+
+jobs:
+  capacity-digest:
+    name: Capacity digest (REPORT-ONLY — never blocks)
+    runs-on: debian-slim
+    # Job-level report-only in addition to the step-level `continue-on-error`:
+    # a checker surprise (missing tool, unparsable manifest) must still yield a
+    # green run, because this workflow reports and never blocks.
+    continue-on-error: true
+    # Same budget as the capacity-signal job in pr-gate.yaml: one yq walk over
+    # every manifest, twice plus checkout+setup.
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: forgejo_admin/athanor/.forgejo/actions/checkout@main # vendored v4.4.0 (11d5960a...)
+        with:
+          persist-credentials: false
+
+      # Flake retry (ci-flake-hardening): runner DNS flaps (~25%/job,
+      # `Could not resolve host`, death in ~1s). Runs only when the checkout
+      # above failed; one verbatim retry takes 25% -> ~6%/job (fj-ex
+      # failed-only rerun covers the rest). Verbatim on purpose
+      # (ci-workflow-standard); do NOT factor into a reusable workflow.
+      - name: Checkout (retry on infra flake)
+        if: failure()
+        uses: forgejo_admin/athanor/.forgejo/actions/checkout@main # vendored v4.4.0 (11d5960a...)
+        with:
+          persist-credentials: false
+
+      - name: Setup mise toolchain
+        run: |
+          export ATHANOR_CI_GATE=1
+          mise trust
+          time -p mise install --locked yq jq python
+
+      # Both checker modes are read-only (`--check` writes its regenerated doc
+      # to a temp dir and diffs, `--gate` only prints). Exit codes are captured,
+      # never propagated: the digest renders them.
+      - name: Capacity digest → job summary (REPORT-ONLY, never blocks)
+        continue-on-error: true
+        run: |
+          export ATHANOR_CI_GATE=1
+          set +e
+          WORK="$(mktemp -d)"
+          SNAP="docs/guides/capacity-cluster-plane.md"
+          DIGEST="$WORK/capacity-digest.md"
+          SHA="$(git rev-parse --short HEAD 2>/dev/null || echo unknown)"
+
+          echo "::group::capacity snapshot freshness (--check)"
+          time -p mise exec -- bash scripts/capacity-cluster-inventory.sh --check > "$WORK/check.out" 2>&1
+          CHECK_RC=$?
+          cat "$WORK/check.out"
+          echo "::endgroup::"
+
+          echo "::group::capacity gate (--gate)"
+          time -p mise exec -- bash scripts/capacity-cluster-inventory.sh --gate > "$WORK/gate.out" 2>&1
+          GATE_RC=$?
+          cat "$WORK/gate.out"
+          echo "::endgroup::"
+
+          # A 0/1 exit is a finding; anything else means the checker itself did
+          # not complete (missing yq, unparsable manifest). Both are reported,
+          # neither fails the run.
+          case "$CHECK_RC" in
+            0) CHECK_VERDICT="in sync — no snapshot drift" ;;
+            1) CHECK_VERDICT="**DRIFT** — the snapshot doc differs from the manifests; re-run ./scripts/capacity-cluster-inventory.sh and commit the result" ;;
+            *) CHECK_VERDICT="**CHECKER ERROR** (exit $CHECK_RC) — the run did not complete; see the log excerpt below" ;;
+          esac
+          case "$GATE_RC" in
+            0) GATE_VERDICT="**PASS** — no findings" ;;
+            1) GATE_VERDICT="**FINDINGS** — listed below (report-only: this run stays green by design)" ;;
+            *) GATE_VERDICT="**CHECKER ERROR** (exit $GATE_RC) — the run did not complete; see the log excerpt below" ;;
+          esac
+
+          # Headline numbers come from the committed snapshot (a generated doc,
+          # never hand-edited): the totals block is the monthly ask.
+          TOTALS="$(awk '/^## Steady-state totals/{f=1; next} /^## /{f=0} f && /^- /' "$SNAP" 2>/dev/null)"
+          if [ -z "$TOTALS" ]; then
+            TOTALS="- (totals block not found in $SNAP — see the log excerpt below)"
+          fi
+
+          {
+            echo "## Monthly capacity digest — $(date -u +%Y-%m-%d)"
+            echo
+            echo "Report-only by design (odd/tasks/capacity-periodic-review.md S3): findings are rendered here, they never fail this run. Enforcement stays in \`scripts/capacity-cluster-inventory.sh --gate\`."
+            echo
+            echo "- Trigger: \`${GITHUB_EVENT_NAME:-unknown}\` on \`${GITHUB_REF_NAME:-unknown}\`"
+            echo "- Commit: \`${SHA}\`"
+            echo "- Snapshot: \`$SNAP\` (GENERATED — fixed by editing the manifests and re-running, never by hand)"
+            echo "- Budget reference: \`docs/conventions/hardware-limits.md\` (8000m / 28Gi workloads; 7000m / 24Gi absolute caps)"
+            echo
+            echo "### Verdicts"
+            echo
+            echo "| Check | Result |"
+            echo "|-------|--------|"
+            echo "| \`--check\` snapshot freshness | $CHECK_VERDICT |"
+            echo "| \`--gate\` caps + missing requests + tier citation | $GATE_VERDICT |"
+            echo
+            echo "### Headline (steady-state, from the committed snapshot)"
+            echo
+            printf '%s\n' "$TOTALS"
+            echo
+            echo "### \`--gate\` output"
+            echo
+            echo '```text'
+            sed -n '1,80p' "$WORK/gate.out"
+            echo '```'
+            echo
+            echo "### \`--check\` output"
+            echo
+            echo '```text'
+            sed -n '1,120p' "$WORK/check.out"
+            echo '```'
+            echo
+            echo "<sub>Next review: first day of next month, 00:00 UTC (monthly schedule). ntfy delivery and a live-pressure VMRule are tracked follow-ups in odd/tasks/capacity-periodic-review.md.</sub>"
+          } > "$DIGEST"
+
+          # Two durable homes for the digest: the job summary (web UI) and the
+          # run log (plain text, survives a runner that does not implement step
+          # summaries — the `-n` guard keeps that case a notice, not a failure).
+          cat "$DIGEST"
+          if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+            cat "$DIGEST" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "::notice::GITHUB_STEP_SUMMARY is not set on this runner — the digest above (run log) is the only copy."
+          fi
+
+          rm -rf "$WORK"
+          exit 0

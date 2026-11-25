@@ -174,6 +174,15 @@ spec:
               repository: ghcr.io/ente/web
               tag: ce7e41f9f91a5de65f80663331f0ab00737f18cd
               digest: sha256:01d8dfb3495d69d7d32ed962866307e4ae05a8d4ea55b4411afdc0d342f12c16
+            # The image is runtime-configurable, verified against this exact
+            # digest: /docker-entrypoint.d/90-replace-ente-env.sh rewrites the
+            # ENTE_API_ORIGIN_PLACEHOLDER token in the built JS with
+            # $ENTE_API_ORIGIN. With the variable unset the placeholder
+            # collapses to an empty string and every API call from the SPA is
+            # addressless -- which is why this is set, not optional.
+            env:
+              - name: ENTE_API_ORIGIN
+                value: https://ente-api.athanor.local
             # Static SPA root is the real listener endpoint. T4 confirms the
             # served path and thresholds against the live pod.
             probes:

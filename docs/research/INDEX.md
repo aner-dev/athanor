@@ -66,6 +66,7 @@ Upstream: `cilium/cilium#49784` (ours, open), `#35559`/`#30510`/`#32592`
 | `postmortem-2026-11-15-datapath-handoff.md` | Dos caídas de DNS cluster-wide y una del ingress causadas por enganchar proxies cuyo hand-off pod→L7 está roto; los tres valores de Cilium que no eran el fix; el lazo DNS→Flux→artefacto viejo; espacio de soluciones S1-S5 |
 | `cilium-issues-index.md` | Sección `Pending (NOT FILED)` actualizada: mecanismo medido (`transparent=null` + TPROXY contando), contrapruebas y los cuatro valores retirados |
 | `cilium-gateway-l7-upstream-issue.draft.md` | Draft parkeado (Cilium no procesa issues de IA); update 2026-11-15 con el mecanismo y la nota de alcance DNS |
+| `cilium-fqdn-egress-parked.md` | (2026-11-25) Parked con evidencia: G1/G2/G3 mergeados, hand-off probado hasta CoreDNS, reply fantasma; por qué el lab BPF se aparca (riesgos/límites), mapa de qué sigue roto vs qué funciona, y el diseño del forward-proxy (gost pilot en ddns-updater) como salida sin tocar Cilium |
 
 ## Incident chain: Komga double volume-entry stall (2026-11-17)
 

@@ -133,7 +133,7 @@ jobs:
           fi
 
   skill-parity:
-    name: Skill tree parity (SIGNAL)
+    name: Skill tree (GATE)
     runs-on: debian-slim
     timeout-minutes: 5
     steps:
@@ -150,17 +150,16 @@ jobs:
         with:
           persist-credentials: false
 
-      # SIGNAL, not GATE, on purpose: a checker wired red blocks every PR in the
-      # repo, so it must first prove it exits 0 inside CI (vendored checkout
-      # resolving, bash present on the runner). PROMOTION CONDITION: one green
-      # run in CI mode on a PR whose head follows this commit — then drop
-      # continue-on-error and rename to GATE. The rule it enforces is
-      # docs/conventions/backup-lanes.md-adjacent doctrine, not backup logic:
-      # one skill tree only: `.opencode/skills/` must not exist (S15 of
+      # GATE, promoted from SIGNAL after the condition written here was met:
+      # the checker ran green in CI on #908 (old two-tree form) and on #913 (this
+      # single-tree form), proving it exits 0 inside CI with the vendored
+      # checkout resolving and bash present on the runner. Cheap by design —
+      # bash + find, no mise install — so it cannot become a queue head.
+      #
+      # Rule: one skill tree only. `.opencode/skills/` must not exist (§S15 of
       # odd/tasks/agentic-harness-standard.md; retirement in
       # odd/tasks/retire-opencode-skills.md).
-      - name: One physical copy per shared skill name (SIGNAL — never blocks)
-        continue-on-error: true
+      - name: One skill tree, no .opencode/skills (GATE — fail blocks merge)
         run: bash scripts/check-skill-parity.sh
 
   base-integrity:

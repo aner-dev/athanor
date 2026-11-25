@@ -1,0 +1,16 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+# Instance overlay for the `media` family (kustomize-overlays.md: base =
+# shape, production = instance). Nothing in this slice is environment-only,
+# so the overlay only selects the pieces to compose.
+resources:
+  - ../base
+  # Longhorn RecurringJobs (pin-escape): whole storage overlay, NOT via base/
+  # (base carries the `media` namespace pin). Keeps longhorn-system.
+  # The LIVE wiring is apps/media/production (it lists `../librarr/base` +
+  # `../librarr/base/storage` itself); this overlay is the standalone
+  # instance and is not referenced from any orchestrator. Never wire
+  # `../librarr/production` next to that `../librarr/base/storage` line:
+  # both would emit the same RecurringJob IDs.
+  - ../base/storage

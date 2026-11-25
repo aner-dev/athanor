@@ -115,3 +115,77 @@ A restore drill is not ready until the consumer path is proven:
 5. Close with the exact objects deleted, original PVC UUIDs, retained snapshot
    UIDs and the metadata verdict. Evidence:
    `docs/research/postmortem-2026-11-23-romm-restore-drill.md`.
+
+## Deliberate mutation: the cutover contract
+
+The checklist above stops an **accidental** deletion. This section governs the
+**deliberate** change of a volume that already holds data — resize, class move,
+ownership move from chart to Git — where a mistake costs the same and the failure
+mode is a silent empty remount. Deciding ADR: [ADR-152](../adr/152-storage-mutations-are-cutovers.md).
+
+### What is mutable, measured
+
+| Field | In place? | Measured constraint |
+| :--- | :--- | :--- |
+| `metadata.labels` / `annotations` | **yes** | the only free mutation. Longhorn's recurring-job group is a PVC **label**, so "how do I make this volume snapshotted?" is sometimes a label and not a migration |
+| `spec.resources.requests.storage` | **grow only** | needs `allowVolumeExpansion: true` — all five `longhorn-*` classes have it; both `local-path-*` classes do not, so those volumes can never grow in place |
+| `spec.storageClassName` | no | the classic "requires recreation" |
+| `spec.accessModes`, `spec.volumeMode` | no | Block↔Filesystem is a new volume, always |
+| `spec.selector`, `spec.dataSource`, `spec.volumeName` | no | bound identity is immutable |
+
+**There is no shrink.** "Decrease the volume" is not a resize; it is a migration
+to a smaller claim with a selective copy, and it is the operation with the least
+margin for error.
+
+### Operation catalogue
+
+| Intent | Operation |
+| :--- | :--- |
+| protect it (Longhorn group) | **relabel** — no cutover |
+| more space | **grow** + verify the filesystem grew (some drivers need a pod restart) |
+| different class / access mode / volume mode | **cutover** |
+| smaller | **cutover** to a smaller claim |
+| chart-owned → Git-owned (`existingClaim`) | **cutover** — precedent: `qbockettorrent`… precisely, `qbittorrent-data` in `apps/media/qbittorrent/base/` |
+| start over | **delete**, which means whatever the PV's `reclaimPolicy` says: `Retain` keeps the bytes under a `Released` PV, `Delete` wipes them |
+
+### The sequence (never deviate, never reorder)
+
+1. **Snapshot first**, even when the copy path is a clone — it is the only fast
+   rollback. `longhorn-snap` for local, `longhorn-bak` when the old volume must
+   outlive the node.
+2. **Create the new claim beside the old one** — from the snapshot
+   (`dataSource: VolumeSnapshot`) or by cloning the PVC. Never "delete then
+   recreate with the same name": a rereated PVC is a different volume and the
+   bytes are gone.
+3. **Verify bytes, then the application.** `du -sb` + a file count or a tree hash
+   between old and new; then the app's own check (sqlite `PRAGMA integrity_check`,
+   `pg_dump`/restore, a record read). "Pod Running" is not verification.
+4. **Quiesce before switching.** A live sqlite/raft copy is only crash-consistent:
+   scale the consumer to zero (or `Recreate` with the old pod gone) *before* the
+   copy, not after.
+5. **Switch, then soak.** Point the workload at the new claim; keep the old PVC
+   and its snapshot for at least one reconciliation plus one backup cycle.
+6. **Only then delete the old claim.** Confirm the new one is bound to the
+   expected PV and the app wrote to it after the switch.
+
+### Proven versus unproven in this cluster
+
+`snapshot-controller` runs in `longhorn-system` (1/1) and both
+`VolumeSnapshotClass` objects exist; real snapshots are `readyToUse` (for example
+the `romm-data-bak-*` objects). **But `dataSource` appears nowhere in this repo** —
+creating a PVC *from* a snapshot has never been exercised here. Treat step 2 as
+proven-by-documentation only: the first cutover that relies on it must prove it and
+record the result, or fall back to a copy job with the consumer quiesced.
+
+### Anti-patterns
+
+- `kubectl edit pvc` — the API rejects the interesting fields, so the attempt reads
+  as success while nothing changed.
+- Delete + recreate with the same name — a new volume with an old name; the old
+  bytes sit under a `Released` PV that nothing mounts.
+- Recreating under `reclaimPolicy: Delete` without a snapshot — the delete *is* the
+  wipe, and it happens before you notice.
+- Copying a running database and calling it migrated — crash-consistent at best,
+  corrupt at worst.
+- A cutover that never deletes the old claim — two writers, two sources of truth,
+  and the next person cannot tell which is live.

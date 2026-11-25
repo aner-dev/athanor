@@ -41,6 +41,7 @@ Acceptance: onboarding follows `docs/guides/ente-multi-user-setup.md` — one se
 | T12 | S3/S4 | `design-cilium-policy` (platform CCNP) | done | Envoy egress world lane admits RustFS `:9000` in `ccnp-entity-ingress-gateway-envoy.yaml`; commit `ff38de2f4`; `yq` dump of `.spec.egress` proves the port landed in the world rule and no other port moved. Live hop proof is the k3d lane plus T6, not claimed here |
 | T13 | S3/S4 | rollout repair (`design-cilium-policy` + `internal-app-exposure`) | done | `ente-api.athanor.local` → `ente-museum:8080` (`networking/route-api.yaml`); probes `/health` → `/ping`; `ENTE_S3_B2_EU_CEN_REGION=us-east-1`; Museum egress lanes to the S3 endpoint (`toFQDNs` matchName + ingress identity, `:443`); commit `6f929c557`; L2 `PASS: 5 | FAIL: 0`, L3 37 valid/0 invalid |
 | T14 | S4 | rollout repair (web SPA) | done | `ENTE_API_ORIGIN=https://ente-api.athanor.local` on the web controller, proven from the pinned digest (`/docker-entrypoint.d/90-replace-ente-env.sh`); commit `390d420a1`; L2 `PASS: 5 | FAIL: 0`, L3 37 valid/0 |
+| T15 | S1/S4/S5 | docs port + `skill-creator` | done | Four curated files that existed **only as untracked files in the principal checkout** are now on the branch (`docs/guides/ente-{mobile,backup,multi-user}*.md`, `odd/tasks/ente-photos-homelab-integration.md`), corrected against T3/T4/T12-T14; new `.agents/skills/ente-operator/SKILL.md`; `AGENTS.md` reference row; three `docs/guides/README.md` rows; link scan clean |
 
 **T1 verdict (read-only, repo evidence)**
 

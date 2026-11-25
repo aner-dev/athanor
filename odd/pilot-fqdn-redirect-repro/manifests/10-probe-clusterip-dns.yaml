@@ -1,0 +1,28 @@
+# Probe A: resolver = the kube-dns Service ClusterIP (stock pod DNS path).
+# Carries `app: fqdn-probe`, the endpointSelector of both synthetic CNPs.
+#
+# Lane caveat (k3d-local-dev Hard Rules, measured 2026-11-13): in the k3d node a
+# pod→ClusterIP flow is NOT translated before the L3 policy check, so this probe
+# measures the LANE's ClusterIP behaviour, not production's. The trustworthy
+# measurement of the same rule is 20-probe-endpoint-dns.yaml (dnsPolicy: None →
+# CoreDNS ENDPOINT IP), which is why both exist.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: probe-clusterip-dns
+  namespace: fqdn-repro
+  labels:
+    app: fqdn-probe
+    probe: clusterip-dns
+spec:
+  terminationGracePeriodSeconds: 0
+  containers:
+    - name: probe
+      image: curlimages/curl:8.11.0
+      command: ["/bin/sleep", "infinity"]
+      resources:
+        requests:
+          cpu: 10m
+          memory: 16Mi
+        limits:
+          memory: 64Mi

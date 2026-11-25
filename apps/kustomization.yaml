@@ -33,6 +33,10 @@ resources:
   - ./dashboard/production/ # feat/homelab-dashboard Fase 1: Homepage panel único (internal, Authelia forward-auth)
   - ./miniflux/production/ # feat/miniflux: internal RSS reader, app-template + CNPG + gost HTTP CONNECT
   - ./x402-facilitator/testnet/ # x402 testnet facilitator: Base Sepolia, ESO payload and registry pull secret
+  # ADR-149: self-hosted Ente Photos (Museum API + web SPA + CNPG). Internal
+  # routes only; the four OpenBao payloads are declared in the contract and
+  # converged, so ESO has something to project on first reconcile.
+  - ./ente/production/
 
   # --- NOT ADOPTED (uncomment when ready) ---
   # Passthroughs (uncommenting deploys base content):

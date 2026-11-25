@@ -52,9 +52,9 @@ worktree while another writer holds the cluster.
 | ID | Task | Specs | Risk |
 | --- | --- | --- | --- |
 | T0 | Open the lane off `forgejo/main`, commit this document as commit #1 | S1 | none |
-| T1 | Repo enumeration of every PVC-owning workload (file:line per row, no live reads) | S2, S3 | none |
-| T2 | Live observation pass under the single-writer rule; record provenance per row (live vs cached) | S2, S5 | item 3 if it reads shared cluster state concurrently with another writer — run it when no other writer holds the cluster |
-| T3 | Emit the census table (`workload × namespace × PVC × size × declared lane × effective lane × verdict × gap`) into this document | S2, S3, S4 | none |
+| T1 (done 2026-11-25) | Repo enumeration of every PVC-owning workload (file:line per row, no live reads) | S2, S3 | none |
+| T2 (done 2026-11-25) | Live observation pass under the single-writer rule; record provenance per row (live vs cached) | S2, S5 | item 3 if it reads shared cluster state concurrently with another writer — run it when no other writer holds the cluster |
+| T3 (done 2026-11-25) | Emit the census table (`workload × namespace × PVC × size × declared lane × effective lane × verdict × gap`) into this document | S2, S3, S4 | none |
 | T4 | Prioritise remediation by RPO/RTO class A→D, never by app order | S3 | none |
 | T5 | Slice the remediation into reviewable PRs (V1 schedules for class A/B canonical data, V2 exclusion fixes, V3 stale-declaration cleanup) | S4 | item 3 where a change touches shared options/helpers; per-slice otherwise none |
 | T6 | Close with a re-run of the census and the harness (`fail=0`), recording both exit codes | S5 | none |
@@ -105,3 +105,120 @@ destination for `athanor-backups` (the fix for pre-seeded finding 3) belongs to 
 storage lane, not here. (b) Whether class A identity state (OpenBao, Headscale
 keys) is allowed to keep its only copy inside a single-node object store is a
 risk-acceptance decision the owner has not stated yet.
+
+## Census result — measured live, 2026-11-25
+
+Read-only (`kubectl get pvc/schedule/scheduledbackup/recurringjobs/cronjob/snapshots`,
+no mutation). Totals: **46 PVCs**, **1 Velero `Schedule`** scoped to a single
+namespace, **2 CNPG `ScheduledBackup`** objects, **50 Longhorn `RecurringJob`s**
+across 26 groups, **20 PVCs carrying a `recurring-job-group.longhorn.io/*` label**
+and **26 carrying none**.
+
+### A. The offsite lane covers one workload, not the cluster
+
+`headscale-daily-file-offsite` includes `headscale-system` only. Every other
+namespace — including the two whose loss is unrecoverable — sits outside it.
+Declared versus effective, the `kopia-velero` lane is 1 of the 46 PVCs.
+
+### B. Five Longhorn groups run green and snapshot nothing (`false clean` in the backup plane)
+
+A `RecurringJob` selects volumes by the PVC label
+`recurring-job-group.longhorn.io/<group>=enabled`. Five app groups have a live job
+and **no labelled PVC**, so the job fires, exits 0 and protects nothing:
+
+| Group | Job | PVC | Evidence |
+| --- | --- | --- | --- |
+| `authelia` | `authelia-daily-snapshot` + `-weekly-backup` | `authelia/authelia-authelia` 1Gi | PVC labels carry only Helm/app keys, no group; `lastScheduleTime=2026-11-25T06:00:00Z`; **zero `Snapshot` objects** matching authelia |
+| `victorialogs` | `victorialogs-daily-snapshot` + `-weekly-backup` | `victorialogs/server-volume-…-0` 10Gi | labels: `app`, `app.kubernetes.io/*` only |
+| `victoriatraces` | `victoriatraces-*` | `victoriatraces/server-volume-victoriatraces-0` 10Gi | same shape |
+| `forgejo-runner` | `forgejo-runner-*` | `forgejo-runner/forgejo-runner` 1Gi | labels: Helm/app keys only |
+| `headscale` | `headscale-daily-snapshot` + `-weekly-backup` | `headscale-system/data-headscale-sample-0` 5Gi | no group label (this one is covered by the Velero pilot instead) |
+
+This is the same failure the TIL calls `false clean`
+(`docs/til/2026-11-25-false-clean-search.md`): a green signal that never proved
+coverage. The job's existence is indistinguishable from protection in every
+dashboard that counts job failures.
+
+### C. OpenBao DOES have a lane — and the census claimed it did not
+
+**Corrected 2026-11-25 after the first version of this section was posted.**
+`openbao/data-openbao-openbao-0` (15Gi, raft + KV + PKI) is protected by
+`openbao-snapshot-backup`, a raft-native CronJob
+(`infrastructure/controllers/core/security/openbao/base/storage/openbao-cronjob-scheduled-backup.yaml`,
+wired into that directory's kustomization): `bao operator raft snapshot save`
+to a share volume, then uploaded with the aws-cli sidecar. The manifest says why
+it is not a Longhorn volume snapshot — a crash-consistent capture of live
+raft/BoltDB risks mid-write — and the live object bears it out: CronJob age 96d,
+schedule `0 10 * * *`, and the three most recent Jobs **Complete** (2d4h, 28h,
+4h2m ago).
+
+So the lane exists and works. What the census can still legitimately say:
+
+- **It failed silently for weeks.** Two Jobs sit `Failed` at 16d, and the
+  manifest's own comment records the original `ImagePullBackOff` that went
+  unnoticed for 24 days. Nothing alerts on "snapshot CronJob has not succeeded in
+  N days" — the exact risk R7 names for the Velero plane, present here.
+- **Destination and retention are written nowhere but the manifest.** The
+  contract (`backup-lanes.md`) maps no lane to OpenBao's snapshot; there is no
+  recorded restore drill, and no entry says which bucket receives it or how long
+  it is kept.
+- **It is outside every census the repo performs.** The harness measures Velero;
+  `check-schema-coverage` measures schemas; nothing measures "does the root of
+  trust have a restorable copy".
+
+**How the wrong claim was produced — recorded because it is the point.** The
+census ran `kubectl get cronjob -A --no-headers | rg -i 'openbao|snapshot|backup'
+| head -6`, and the six slots were consumed by Longhorn's own jobs
+(audiobookshelf ×2, authelia ×2, bazarr ×2) before openbao's line printed. The
+result read as "no openbao CronJob exists". A second truncation in the same
+census — `head -25` on a 26-row PVC list — silently dropped
+`victoriatraces`. Both are `false clean`
+(`docs/til/2026-11-25-false-clean-search.md`), produced by the document whose
+first finding is that pattern. **A census that does not print its coverage can
+invent a gap as easily as it can miss one.**
+
+### D. CNPG: the stanza is universal, the schedule is not
+
+| Cluster | `barmanObjectStore` | `ScheduledBackup` |
+| --- | --- | --- |
+| `ente` | yes | yes (`ente-db-daily-backup`) |
+| `miniflux` | yes | yes (`miniflux-db-daily-backup`) |
+| `forgejo` | yes | **none** |
+| `atuin` | yes | **none** (not deployed) |
+
+WAL archiving without a base backup is a restore with an unbounded replay window;
+`docs/conventions/kinds/cluster.md` §2 already treats the sibling
+`ScheduledBackup` as part of the contract, so forgejo is a contract violation, not
+merely a gap.
+
+### E. The 26 ungrouped PVCs, classified
+
+- **Unrecoverable if lost, no lane** → `authelia/authelia-authelia` (identity +
+  its user DB), `radicale/radicale`
+  (calendar/contacts), `vaultwarden/vaultwarden` (the credential vault),
+  `forgejo/forgejo-db-1` + `-wal` (no `ScheduledBackup`, §D).
+- **Canonical but whose verdict needs an app decision** → `media/mylar3`,
+  `media/transcribe-model-cache`, `ntfy/ntfy-data-pvc`. Each holds
+  hand-tuned state that may or may not be reconstructible; that is an R1 verdict
+  per workload, not a census guess, so they stay **verdict pending**.
+- **Reconstructible, no lane required** → `flux-system/source-controller` (git),
+  `geocode/nominatim` (40Gi, rebuilt from import), `routing/valhalla` (20Gi, OSM),
+  `tiles/tiles` (15Gi, regenerated), `suggest/photon` (5Gi, index),
+  `victoriametrics/*` (metrics history), `entry/…` — accepted loss per ADR-047.
+- **Substrate, not a backup target** → `rustfs/rustfs-data` (100Gi) is the object
+  store the lanes write *into*; backing it up with those lanes is circular.
+- **Orphan** → `default/gitea-shared-storage` (10Gi, `local-path`): no owner
+  namespace, pre-Forgejo remnant. Needs a decision (delete or adopt), not a lane.
+
+### F. Remediation slices, ordered by what a loss costs
+
+| Slice | Scope | Spec |
+| --- | --- | --- |
+| **V1** | OpenBao's existing raft-snapshot CronJob: record the lane in `backup-lanes.md` (destination + retention), add the "no successful snapshot in N days" alert, and run a documented restore drill. No new lane is needed — the gap is contract + proof, not mechanism | R1, R3, R5 |
+| **V2** | Forgejo: add the missing `ScheduledBackup`; it is a contract violation today | R1, R4, §D |
+| **V3** | The five no-op Longhorn groups: label the PVC or delete the job — either way, stop reporting protection that does not exist | R5, `false clean` |
+| **V4** | Identity/canonical set (`authelia`, `vaultwarden`, `radicale`): declare the lane and wire it | R1, R4 |
+| **V5** | The verdict-pending trio (`mylar3`, `transcribe-model-cache`, `ntfy`) plus the orphan PVC: per-workload R1 verdict, then either a lane or an explicit accepted loss | R1 |
+
+Each slice re-runs this census and the harness; the census is the measurement, the
+harness is the plane's health.

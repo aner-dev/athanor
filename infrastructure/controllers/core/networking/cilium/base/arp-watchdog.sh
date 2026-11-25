@@ -15,12 +15,26 @@
 # Extra VIPs can be appended with repeated --vip IP[:port,port]
 # (workstation/standalone use); --no-discover skips the API entirely.
 #
+# Verdict is L4 ONLY: a VIP is green as soon as one of its known service
+# ports completes a TCP handshake. Payload health is a SEPARATE, OPTIONAL L7
+# diagnostic (`l7_note`) that never flips a verdict. Reason (2026-11-25): the
+# TS2021 front ends legitimately answer a bare GET with HTTP 400 or with no
+# HTTP at all, because they want `Upgrade: tailscale-control-protocol`
+# byte-for-byte — .244 (headscale plaintext :80 -> :8080, apps/headscale/base/
+# service-plaintext.yaml) and .245 (HAProxy `mode tcp` TLS front on :443 ->
+# headscale:8080, ADR-137/138, apps/headscale/base/haproxy/) were both
+# reported DARK by an HTTP-200 expectation no honest probe can satisfy. A
+# plaintext listener probed over https:// yields code 000 and an opaque TCP
+# front is not an HTTP server at all, so "no HTTP response" is expected there,
+# never evidence of a broken datapath.
+#
 # Contract (report-only, fail-loud, never silent green):
 #   exit 0 = every discovered VIP answered TCP on a known service port.
-#   exit 1 = one or more VIPs dark (alert pushed, or push attempted).
+#   exit 1 = one or more VIPs dark (alert pushed, or push attempted),
+#            including a VIP with no known service ports (discovery
+#            gap — fail-loud, never assumed healthy).
 #   exit 2 = state could not be determined: missing tools, no VIPs discovered
-#            and none given, a VIP with no known service ports (discovery
-#            gap — fail-loud, never assumed healthy), API unreachable, or the
+#            and none given, API unreachable, or the
 #            ntfy push failed.
 # A scheduled run with nowhere to push, or nothing checked, is a failure —
 # the exact blindness this watchdog exists to prevent.
@@ -36,7 +50,8 @@
 #   NTFY_TOKEN    optional Bearer token; when empty the push is anonymous and
 #                 must be allowed by the ntfy ACL, else every run exits 2 until
 #                 a token is provisioned (fail-loud by design).
-#   TIMEOUT       per-VIP arping deadline in seconds (default: 5).
+#   TIMEOUT       per-probe deadline in seconds, shared by the TCP verdict
+#                 and the L7 diagnostic (default: 5).
 #   ALERT_COOLDOWN seconds between repeat alerts for the same VIP (default: 300).
 #   COOLDOWN_DIR  cooldown state directory (default: /tmp/arp-watchdog).
 
@@ -55,13 +70,15 @@ usage() {
     cat <<EOF
 Usage: $0 [options]
 Probes all L2-announced VIPs (API-discovered) with TCP; alerts via ntfy when dark.
+Verdict is TCP-only: an L7 (HTTP) response is printed as context and never
+changes the result, because TS2021 front ends answer a bare GET with 400.
 
 Options:
   --vip IP[:port,port]  extra VIP to probe (repeatable; appended to discovery)
   --no-discover         skip K8s API discovery, probe --vip entries only
   --interface IFACE     L2 interface for ARP probes (default: eth0)
   --ntfy-url URL        ntfy topic URL (default: in-cluster athanor-flux topic)
-  --timeout SEC         per-VIP arping deadline in seconds (default: 5)
+  --timeout SEC         per-probe deadline in seconds (default: 5)
   --cooldown SEC        seconds between repeat alerts for one VIP (default: 300)
   --cooldown-dir DIR    alert-cooldown state directory (default: /tmp/arp-watchdog)
   -h, --help            show this help
@@ -201,46 +218,66 @@ alert() {
     send_alert "$title" "$message" "$priority" "$tags"
 }
 
-# --- probing: TCP verdict, ARP context ---
+# --- probing: L4 verdict, L7 diagnostic, ARP context ---
 
-# TCP open-check: true when something accepts on VIP:port within TIMEOUT.
+# L4 verdict: true when something accepts on VIP:port within TIMEOUT. This is
+# the only thing that decides health.
 tcp_open() {
     local vip="$1" port="$2"
     timeout "$TIMEOUT" bash -c "</dev/tcp/$vip/$port" 2>/dev/null
 }
 
-# For TLS ports, any HTTP response status (even 404) proves the full path;
-# -k because VIPs serve the cluster cert, never an IP SAN.
-http_serves() {
+# L7 diagnostic ONLY — printed as context and never returned as a verdict.
+# A bare GET is not the TS2021 handshake, so for the ports this watchdog cares
+# about the honest outcomes are: 400/426 (proxy/payload rejected a request that
+# lacks `Upgrade: tailscale-control-protocol` — HEALTHY), 000 (plaintext
+# listener probed over TLS, or an opaque TCP front that never speaks HTTP —
+# HEALTHY), or any other status (some real HTTP service behind the VIP).
+# Callers must not turn this into a health signal; the L4 handshake already
+# proved the path.
+l7_note() {
     local vip="$1" port="$2"
-    local code
-    code="$(curl -sk --max-time "$TIMEOUT" -o /dev/null -w '%{http_code}' "https://$vip:$port/" 2>/dev/null)" || return 1
-    [[ "$code" != "000" ]]
+    local code scheme="http"
+    if [[ "$port" == "443" || "$port" == "8443" ]]; then
+        scheme="https"
+    fi
+    # -k because VIPs serve the cluster/leaf cert, never an IP SAN. A curl
+    # failure keeps code 000 instead of aborting: this probe cannot fail.
+    code="$(curl -sk --max-time "$TIMEOUT" -o /dev/null -w '%{http_code}' \
+        "$scheme://$vip:$port/" 2>/dev/null)" || code="000"
+    case "$code" in
+        000)
+            echo "INFO: $vip:$port L7 diagnostic: no HTTP answer to a bare GET (expected behind an opaque TCP/TS2021 front; not a verdict)"
+            ;;
+        400|426)
+            echo "INFO: $vip:$port L7 diagnostic: HTTP $code to a bare GET (expected for TS2021: it requires 'Upgrade: tailscale-control-protocol'; not a verdict)"
+            ;;
+        *)
+            echo "INFO: $vip:$port L7 diagnostic: HTTP $code to a bare GET (context only, not a verdict)"
+            ;;
+    esac
 }
 
 check_vip() {
     local vip="$1" ports_csv="${2:-}"
     local cooldown_file="$COOLDOWN_DIR/$vip"
     local fail_reason=""
-    local probed=0 tcp_ok=0
+    local probed=0 tcp_ok=0 open_port=""
     local port
     for port in ${ports_csv//,/ }; do
         probed=1
         if tcp_open "$vip" "$port"; then
-            if [[ "$port" == "443" || "$port" == "8443" ]]; then
-                if http_serves "$vip" "$port"; then
-                    echo "OK: $vip:$port serves HTTPS"
-                    tcp_ok=1
-                    break
-                fi
-                echo "DEBUG: $vip:$port TCP open but no HTTP response" >&2
-            else
-                echo "OK: $vip:$port accepts TCP"
-                tcp_ok=1
-                break
-            fi
+            echo "OK: $vip:$port accepts TCP"
+            tcp_ok=1
+            open_port="$port"
+            break
         fi
     done
+    # Optional L7 context on the port that answered, AFTER the verdict is
+    # already decided: never a branch of it (see l7_note / header).
+    if [[ -n "$open_port" ]]; then
+        l7_note "$vip" "$open_port"
+    fi
     # ARP stays as diagnostic context only (see header: single-node
     # self-probe blindness). Its stderr stays visible so a broken prober
     # (e.g. "socket: Operation not permitted") is never misread as wire

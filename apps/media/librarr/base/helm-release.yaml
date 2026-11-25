@@ -186,10 +186,15 @@ spec:
               capabilities:
                 drop: ["ALL"]
             resources:
-              # Mediano tier per docs/conventions/hardware-limits.md.
+              # Pequeno tier per docs/conventions/hardware-limits.md: idle Go
+              # binary, no 48h history (pod never scheduled); requests 200m =
+              # 2.5% of workload CPU budget, 256Mi <1% of RAM budget. Limits
+              # unchanged (1000m/1024Mi absorb import bursts); requests-only
+              # change affects scheduling alone, never runtime. Revisit to
+              # Mediano only with p95 evidence (odd/tasks/resource-management.md).
               requests:
-                cpu: 500m
-                memory: 512Mi
+                cpu: 200m
+                memory: 256Mi
               limits:
                 cpu: 1000m
                 memory: 1024Mi

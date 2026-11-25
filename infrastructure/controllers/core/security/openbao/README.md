@@ -27,18 +27,21 @@
 
 # storage 
 ## backup strategy
-- why am I not using the helm values key `snapshotAgent`? 
-- why my custom, two-container (initContainer snapshotter + AWS CLI uploader) Job/CronJob pattern is superior?
 
-|**Feature**|**Your Custom Setup**|**Helm snapshotAgent**|
+**The strategy is documented in full at
+[`docs/guides/openbao-backup-strategy.md`](../../../../../docs/guides/openbao-backup-strategy.md)** —
+the three pieces (Raft export, transit seal, out-of-band material), why Velero must
+not adopt the Raft volume, and the restore order. Deciding ADR:
+[ADR-150](../../../../../docs/adr/150-openbao-backup-lane.md).
+
+Why a custom two-container Job instead of the chart's `snapshotAgent`:
+
+|**Feature**|**This setup**|**Helm snapshotAgent**|
 |---|---|---|
-|**Pre-Upgrade Helm Hooks**|**Supported** (Pre-upgrade snapshot before breaking changes)|**Not Supported** (CronJob schedule only)|
+|**Pre-Upgrade Helm Hooks**|Planned, **not implemented** (see the gate row below)|**Not Supported** (CronJob schedule only)|
 |**S3 Endpoint Customization**|**Fully Configurable** (`--endpoint-url http://rustfs...`)|**Restricted** (Tightly coupled to AWS S3 endpoints; hard to map custom S3 protocols like RustFS)|
 |**Container Footprint**|Official `openbao` CLI + Official `aws-cli`|Unofficial/Third-party helper image (`openbao-snapshot-agent`)|
 
-## code & TODO list
-#TODO: 
-- to-do list for the s3/rustfs openbao backup 
 ## rustfs setup: create the bucket
 ```bash
 aws --endpoint-url http://rustfs.rustfs.svc.cluster.local:9000 s3 mb s3://my-openbao-backups
@@ -62,8 +65,8 @@ OpenBao is deployed using **Integrated Raft Storage** backed by Longhorn CSI PVC
 
 | Manifest Path | Purpose | Execution Trigger | Action |
 | :--- | :--- | :--- | :--- |
-| `base/storage/cronjob-scheduled-backup.yaml` | Routine Disaster Recovery | Daily at 3:00 AM (`0 3 * * *`) | Saves Raft snapshot and uploads to RustFS S3. |
-| `base/storage/job-pre-upgrade-hook.yaml` | Unskippable Deployment Gate | Helm `pre-upgrade` lifecycle hook | Executes pre-upgrade snapshot before pod rotation. Aborts Flux deployment on failure. |
+| `base/storage/openbao-cronjob-scheduled-backup.yaml` | Routine Disaster Recovery | Daily at 10:00 UTC (`0 10 * * *`) — staggered ahead of the Velero 14:30 lane | Saves a Raft snapshot and uploads it to the RustFS bucket. Measured 2026-11-25: 3 most recent Jobs `Complete`; 2 `Failed` at 16d, with **no alert** on staleness |
+| `base/storage/job-pre-upgrade-hook.yaml` | Unskippable Deployment Gate | Helm `pre-upgrade` lifecycle hook | **NOT IMPLEMENTED — this file does not exist.** ADR-033 decided it; the absence is recorded as implementation debt in ADR-150 decision 6, and this row stays until the file lands or the decision is formally dropped |
 
 ## Operational Commands
 

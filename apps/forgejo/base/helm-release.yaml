@@ -222,12 +222,14 @@ spec:
     # -- Resource Management --
     # Pequeno tier (docs/conventions/hardware-limits.md: live 267m/416Mi
     # 2026-11-25 vs 50m/128Mi pedidos — requests cubrian 19% CPU y 31% mem.
-    # 200m/256Mi = 2.5%/0.9% del budget. Limits intactos (500m/512Mi);
-    # subir limits-CPU requiere p95 (posible throttling en picos), follow-up
-    # con 48h de rate p95 (odd/tasks/resource-management.md).
+    # 200m/256Mi = 2.5%/0.9% del budget. Limits-CPU 500m→1000m: throttling
+    # medido 65% del wall time (rate cfs_throttled 0.65, pod post-resize
+    # 2026-11-25) contra el ceiling de 500m con promedio 267m — los picos
+    # pegan el techo de forma cronica. 1000m = 12.5% del budget, peaks
+    # absorvidos sin afectar al nodo. Memoria intacta 512Mi (416Mi live).
     resources:
       limits:
-        cpu: "500m"
+        cpu: "1000m"
         memory: "512Mi"
       requests:
         cpu: "200m"

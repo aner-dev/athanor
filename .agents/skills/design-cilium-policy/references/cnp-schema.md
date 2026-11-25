@@ -1,5 +1,13 @@
 # Cilium Network Policy Authoring Reference (Phase 2 surface)
 
+> **Scope + precedence.** This is a **2026-11 snapshot** ported from the retired
+> `.opencode/skills/design-cilium-policy/SKILL.md` so no authoring surface is lost
+> (see `odd/tasks/skill-tree-consolidation.md` S4). `SKILL.md` wins wherever they
+> disagree. **Egress policy is not decided here:** the binding authority for DNS
+> and FQDN egress is `docs/adr/122-*.md` (L7 DNS egress, proxy-first), so §5's
+> `toFQDNs` guidance must not be read as a licence to author a `toFQDNs` rule —
+> check ADR-122 first.
+
 Canonical repo authoring rules for `CiliumNetworkPolicy` / `CiliumClusterwideNetworkPolicy`.
 SSOTs cited, not restated: ADR-040/061/081, `docs/conventions/cilium-selector-standard.md`,
 `docs/conventions/cilium-network-policy-manifests.md`,

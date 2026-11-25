@@ -553,6 +553,59 @@ jobs:
           time -p mise exec -- bash scripts/validate-kubelinter.sh || true
           echo "::endgroup::"
 
+  capacity-signal:
+    name: Capacity inventory (SIGNAL — never blocks)
+    runs-on: debian-slim
+    # Trial first per repo doctrine (diagrams-drift precedent): a checker with
+    # no baseline mechanism cannot be wired as a GATE, and no new gate blocks
+    # every PR until a trial proves it stable. PROMOTION CONDITION: flip to
+    # GATE (drop continue-on-error, rename) once (a) this job is green in CI
+    # on a compliant head — i.e. the per-workload citation PRs from
+    # odd/tasks/resource-management.md T2/T3 landed, so --gate exits 0 — and
+    # (b) one full green run proves the yq walk exits 0 inside CI. Until then
+    # the enforcement lives in scripts/capacity-cluster-inventory.sh --gate
+    # (fails correctly, verified locally 2026-11-25: 7 missing + 27
+    # uncited on the current tree) and the snapshot freshness in --check.
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: forgejo_admin/athanor/.forgejo/actions/checkout@main # vendored v4.4.0 (11d5960a...)
+        with:
+          persist-credentials: false
+
+      # Flake retry (ci-flake-hardening): runner DNS flaps (~25%/job,
+      # `Could not resolve host`, death in ~1s). Runs only when the checkout
+      # above failed; one verbatim retry takes 25% -> ~6%/job (fj-ex
+      # failed-only rerun covers the rest). Verbatim on purpose
+      # (ci-workflow-standard); do NOT factor into a reusable workflow.
+      - name: Checkout (retry on infra flake)
+        if: failure()
+        uses: forgejo_admin/athanor/.forgejo/actions/checkout@main # vendored v4.4.0 (11d5960a...)
+        with:
+          persist-credentials: false
+
+      - name: Setup mise toolchain
+        run: |
+          export ATHANOR_CI_GATE=1
+          mise trust
+          time -p mise install --locked yq jq python
+
+      - name: capacity snapshot freshness (SIGNAL)
+        continue-on-error: true
+        run: |
+          export ATHANOR_CI_GATE=1
+          echo "::group::capacity-check"
+          time -p mise exec -- bash scripts/capacity-cluster-inventory.sh --check || true
+          echo "::endgroup::"
+
+      - name: capacity gate trial (SIGNAL)
+        continue-on-error: true
+        run: |
+          export ATHANOR_CI_GATE=1
+          echo "::group::capacity-gate"
+          time -p mise exec -- bash scripts/capacity-cluster-inventory.sh --gate || true
+          echo "::endgroup::"
+
   kernel-range-signal:
     name: Kernel range (SIGNAL — never blocks)
     runs-on: debian-slim

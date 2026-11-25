@@ -1,0 +1,68 @@
+apiVersion: "cilium.io/v2"
+kind: CiliumNetworkPolicy
+metadata:
+  name: librarr-cnp
+  namespace: media
+spec:
+  description: >-
+    Zero-trust isolation for the books acquisition writer. Ingress on 5050
+    from the internal gateway and from the media family; egress only to
+    Prowlarr :9696 (Torznab/Newznab) and qBittorrent :8080 (direct WebUI API
+    v2 grabs). No world, FQDN, DNS or metrics lane: tracker egress belongs to
+    Prowlarr and DNS is inherited from ccnp-global-dns-egress.
+  # Gate B: `app.kubernetes.io/name` is pinned by global.nameOverride
+  # (ADR-085 B) and extraSelectorLabels (mechanism A) in the HelmRelease and
+  # by this base's Kustomization. The namespace key is Cilium's auto-added
+  # default. Peer selectors are namespace-prefixed per ADR-040/061.
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: "librarr"
+  ingress:
+    # 1. Internal gateway only. Gateway-originated traffic arrives with the
+    #    reserved `ingress` identity, NOT with Envoy pod labels (Envoy runs
+    #    hostNetwork, so fromEndpoints never matches). Mold:
+    #    apps/media/komga/base/networking/cnp.yaml. There is no external
+    #    parentRef anywhere in this slice.
+    - fromEntities:
+        - ingress
+      toPorts:
+        - ports:
+            - port: "5050"
+              protocol: TCP
+    # 2. Media family lane: the operator's port-forward and any in-family
+    #    caller reach the UI/API directly. Namespace-scoped, port-pinned.
+    #    Kubelet probes bypass CNP evaluation, so no probe lane.
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: "media"
+      toPorts:
+        - ports:
+            - port: "5050"
+              protocol: TCP
+  egress:
+    # 1. Prowlarr :9696 — the only search plane. Prowlarr's CNP already
+    #    admits the whole `media` family on this port
+    #    (apps/media/base/networking/cnp.yaml), so no duplicate rule there.
+    #    Librarr never talks to a tracker, indexer host or external registry:
+    #    LIBRARR_SOURCES_PATH replaces the default remote registry.
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: "media"
+            app.kubernetes.io/name: "prowlarr"
+      toPorts:
+        - ports:
+            - port: "9696"
+              protocol: TCP
+    # 2. qBittorrent :8080 — grabs are sent DIRECT; Prowlarr never proxies a
+    #    download. The reciprocal ingress lane must be added to
+    #    apps/media/qbittorrent/base/networking/cnp.yaml by its owner before
+    #    this lane can carry traffic; that file is outside this slice's
+    #    edit surface. Cilium admits a flow only when BOTH ends allow it.
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: "media"
+            app.kubernetes.io/name: "qbittorrent"
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP

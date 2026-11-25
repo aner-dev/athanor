@@ -275,7 +275,7 @@ description = "Seed a host-plane OpenBao record (create is plumbing, overwrite n
 run = "scripts/host-seed.sh"
 
 [tasks."komga:bootstrap"]
-description = "Claim Komga and declare comics/manga libraries through API (host-plane credential, no UI)"
+description = "Claim Komga and declare comics/manga/ebooks libraries through API (host-plane credential, no UI)"
 run = "scripts/komga-bootstrap.sh"
 
 [tasks."ntfy:topics"]

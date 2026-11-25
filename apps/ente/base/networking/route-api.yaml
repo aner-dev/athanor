@@ -1,0 +1,28 @@
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: ente-api
+  namespace: ente
+spec:
+  parentRefs:
+    - name: internal-gateway
+      namespace: kube-system
+      sectionName: websecure
+  hostnames:
+    # Museum's API surface, served at the ROOT of its listener (/users/ott,
+    # /collections, /files, ...). It cannot ride photos.athanor.local under a
+    # /api prefix: every Ente client expects the API at the root of the host
+    # it is pointed at, and the Android developer settings take a host, not a
+    # path. Single label: the Blocky wildcard matches exactly one label
+    # (docs/conventions/dns-subdomains.md), so nested names do not resolve.
+    - "ente-api.athanor.local"
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      # service.museum renders ente-museum: fullnameOverride is `ente` and two
+      # services are declared, so the identifier is the service-key suffix.
+      backendRefs:
+        - name: ente-museum
+          port: 8080

@@ -4,7 +4,7 @@ metadata:
   name: ente-museum-cnp
   namespace: ente
 spec:
-  description: "Museum: gateway-originated ingress on :8080 plus one CNPG egress lane on :5432. RustFS S3 egress is covered by the house CCNP, not repeated here."
+  description: "Museum: gateway-originated ingress on :8080, one CNPG egress lane on :5432, and the S3 endpoint lane to the internal-gateway VIP on :443. The direct pod->rustfs:9000 S3 path is a different lane owned by ADR-052."
   # Gate B: app.kubernetes.io/name is pinned on the museum controller via
   # extraSelectorLabels in ../helm-release.yaml; k8s:io.kubernetes.pod.namespace
   # is a Cilium auto-added default. Gate A: exact values, matchLabels only.
@@ -37,10 +37,31 @@ spec:
         - ports:
             - port: "5432"
               protocol: TCP
-  # Assumption: no local S3 egress lane. ccnp-rustfs-s3-access already grants
-  # :9000 to namespaces labelled athanor.io/s3-client with pods carrying
-  # athanor.io/requires-s3 (ADR-052); duplicating it here would split ownership
-  # of the same bytes.
+    # S3 ENDPOINT lane (ADR-052 does not cover this hop). ccnp-rustfs-s3-egress-
+    # contract grants s3-client pods the direct pod->rustfs:9000 path; Museum
+    # instead dials the endpoint it is CONFIGURED with,
+    # ENTE_S3_B2_EU_CEN_ENDPOINT=https://s3.athanor.local, because Ente embeds
+    # that same string into the presigned URLs it hands to phones: it must be
+    # a client-reachable name, so it resolves to the internal-gateway VIP and
+    # the traffic is pod -> Gateway -> rustfs, not pod -> rustfs.
+    # Name-addressed (`toFQDNs matchName`, resolved through the DNS proxy that
+    # ccnp-global-dns-egress already provides) rather than an address lane: the
+    # VIP is a Cilium L7 LB with no selector-able backend pod (same reasoning
+    # as apps/forgejo/base/networking/cnp.yaml). The identity lane admits the
+    # Envoy upstream hop after DNAT, because the gateway CIDR matches only
+    # pre-DNAT. Both legs are proven live in T6 with hubble, not assumed here.
+    - toFQDNs:
+        - matchName: "s3.athanor.local"
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
+    - toEntities:
+        - ingress
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
 
 ---
 apiVersion: cilium.io/v2

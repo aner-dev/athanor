@@ -67,6 +67,15 @@ spec:
                 value: https://s3.athanor.local
               - name: ENTE_S3_B2_EU_CEN_BUCKET
                 value: athanor-vault
+              # AWS SDK v1 signs SigV4 and fails with MissingRegion when
+              # s3.<dc>.region is empty: s3config.go passes that key straight
+              # into aws.Config.Region and the shipped default is empty.
+              # RustFS ignores the value, so the house S3 region applies
+              # (infrastructure/controllers/extended/storage/rustfs/base/
+              # helm-release.yaml). Omitting it breaks every object request
+              # even with correct credentials.
+              - name: ENTE_S3_B2_EU_CEN_REGION
+                value: us-east-1
               - name: ENTE_S3_ARE_LOCAL_BUCKETS
                 value: "false"
               - name: ENTE_S3_USE_PATH_STYLE_URLS
@@ -107,15 +116,19 @@ spec:
                   secretKeyRef:
                     name: ente-secrets
                     key: ENTE_JWT_SECRET
-            # Museum's real health endpoint; both probes hit the listener, not
-            # a synthetic success. T4 confirms thresholds against the live pod.
+            # `/ping` is Museum's real health route: server/cmd/museum/main.go
+            # registers it as a DB ping. There is NO /health route, so probing
+            # /health returns 404 and liveness restarts the pod every
+            # failureThreshold window. Prometheus `/metrics` is a separate
+            # http.Server on :2112, not this listener. T4 confirms thresholds
+            # against the live pod.
             probes:
               liveness:
                 enabled: true
                 custom: true
                 spec:
                   httpGet:
-                    path: /health
+                    path: /ping
                     port: 8080
                   initialDelaySeconds: 20
                   periodSeconds: 30
@@ -126,7 +139,7 @@ spec:
                 custom: true
                 spec:
                   httpGet:
-                    path: /health
+                    path: /ping
                     port: 8080
                   initialDelaySeconds: 10
                   periodSeconds: 10

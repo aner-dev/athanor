@@ -29,6 +29,8 @@ Absolute caps: total steady-state requests ≤ 7000m CPU / 24Gi memory.
 | tiles-extract-argentina/planetiler [CronJob] | 1 | 500m / 2Gi | 4 / 6Gi | apps/tiles/base/extract/cronjob-argentina.yaml |
 | main/main | 1 | 300m / 384Mi | 1000m / 768Mi | apps/forgejo-runner/base/helm-release.yaml |
 | main/sampler | 1 | 10m / 32Mi | 100m / 64Mi | apps/forgejo-runner/base/helm-release.yaml |
+| museum/museum | 1 | 200m / 256Mi | 500m / 512Mi | apps/ente/base/helm-release.yaml |
+| web/web | 1 | 50m / 64Mi | 100m / 128Mi | apps/ente/base/helm-release.yaml |
 | authelia-in-cluster-issuer/nginx [Deployment] | 1 | 10m / 16Mi | MISSING / 64Mi | apps/authelia/base/networking/in-cluster-issuer/deployment.yaml |
 | portfolio-site/app | 1 | 50m / 64Mi | 100m / 128Mi | apps/portfolio-site/base/helm-release.yaml |
 | cloudflared/cloudflared [Deployment] | 1 | 50m / 64Mi | 100m / 128Mi | apps/portfolio-site/base/cloudflared-deployment.yaml |
@@ -65,7 +67,7 @@ Absolute caps: total steady-state requests ≤ 7000m CPU / 24Gi memory.
 | radarr/init-media-movies | 1 | 10m / 32Mi | 100m / 64Mi | apps/media/radarr/base/helm-release.yaml |
 | mylar3/mylar3 | 1 | 200m / 512Mi | 2000m / 2Gi | apps/media/mylar3/base/helm-release.yaml |
 | mylar3/init-media-comics | 1 | 10m / 32Mi | 100m / 64Mi | apps/media/mylar3/base/helm-release.yaml |
-| librarr/librarr | 1 | 500m / 512Mi | 1000m / 1024Mi | apps/media/librarr/base/helm-release.yaml |
+| librarr/librarr | 1 | 200m / 256Mi | 1000m / 1024Mi | apps/media/librarr/base/helm-release.yaml |
 | librarr/init-media-books | 1 | 10m / 32Mi | 100m / 64Mi | apps/media/librarr/base/helm-release.yaml |
 | games-publish/games-publish [CronJob] | 1 | 100m / 128Mi | 1000m / 512Mi | apps/media/games/base/cronjob-publish.yaml |
 | romm/romm | 1 | 300m / 512Mi | 1500m / 2Gi | apps/media/romm/base/helm-release.yaml |
@@ -91,10 +93,10 @@ Absolute caps: total steady-state requests ≤ 7000m CPU / 24Gi memory.
 
 ## Steady-state totals (CronJobs/Jobs excluded — scheduled only; DaemonSets in own bucket)
 
-- Requests: **5890m CPU / 13504Mi (13.19Gi)**
-- Limits: **33950m CPU / 49696Mi**
-- Headroom vs workload budget: **2110m CPU / 15168Mi** free
-- Headroom vs absolute request caps: **1110m CPU / 11072Mi** free
+- Requests: **5840m CPU / 13568Mi (13.25Gi)**
+- Limits: **34550m CPU / 50336Mi**
+- Headroom vs workload budget: **2160m CPU / 15104Mi** free
+- Headroom vs absolute request caps: **1160m CPU / 11008Mi** free
 - DaemonSets (node-agents, own section): **0m CPU / 0Mi**
 - Scheduled (CronJob/Job, not steady-state): **2180m CPU / 4112Mi**
 
@@ -119,6 +121,7 @@ Tier without hardware-limits.md citation:
 - apps/x402-facilitator/testnet/helm-release-gost.yaml :: HelmRelease (declares requests, no hardware-limits.md citation)
 - apps/x402-facilitator/base/helm-release.yaml :: HelmRelease (declares requests, no hardware-limits.md citation)
 - apps/tiles/base/helm-release.yaml :: HelmRelease (declares requests, no hardware-limits.md citation)
+- apps/ente/base/helm-release.yaml :: HelmRelease (declares requests, no hardware-limits.md citation)
 - apps/authelia/base/networking/in-cluster-issuer/deployment.yaml :: Deployment/authelia-in-cluster-issuer (declares requests, no hardware-limits.md citation)
 - apps/miniflux/base/helm-release-gost.yaml :: HelmRelease (declares requests, no hardware-limits.md citation)
 - apps/headscale/base/haproxy/helm-release.yaml :: HelmRelease (declares requests, no hardware-limits.md citation)

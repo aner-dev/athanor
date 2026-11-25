@@ -92,6 +92,55 @@ Consequence: one controller, one hostname (`ente-api.athanor.local`), no bucket
 contract. Reintroducing the browser client is a dependency change (build a
 non-root image) with its own PR, not a value in this envelope.
 
+### Why the browser build is the wrong shape for a self-hosted instance
+
+The three reasons above are local to this deployment. The general one is about
+what the artifact is *for*.
+
+**It exists to solve a distribution problem we do not have.** Ente ships the
+browser build so that a hosted instance can be used by people who will never
+install anything: a link in a family email, a client on a locked-down work
+laptop, a stranger following a shared album. Its design centre is "many users,
+one URL, zero setup". A self-hosted instance of this size has the opposite
+profile: one operator, one family, every device already trusted and already
+reachable over the tailnet, and a client (the mobile app) that is not optional
+because it holds the recovery key.
+
+**Everything it offers beyond the app is hosted-coupled.** No-install access is
+worth nothing when the endpoint is a private tailnet host that needs a client
+certificate authority installed. Public album links — its one real feature the
+app lacks — resolve through `apps.*`, and those keys still point at Ente's hosted
+endpoints; making them work is a companion-endpoint slice, not a value in this
+envelope. Strip the hosted differentiators and what remains is the same client in
+a browser tab.
+
+**Its costs are structural, its benefits are optional.** Keeping it means:
+
+| Cost | Why it is not negotiable |
+| --- | --- |
+| A root-requiring image | The entrypoint rewrites its own bundle (`sed -i` over `/out`); `restricted` PSS refuses it, and the only fix is building a different image (dependency change) |
+| A second hostname | Wildcard DNS matches one label, so it is a new route, a new identity-plane row, and one more live surface to keep classified |
+| Bucket CORS | Browser uploads/downloads need `cors.json` on the shared vault bucket — a gate on the storage plane, for one accessory client |
+| A second image to pin and re-audit | 92 MB, its own digest, its own root surface, on every bump |
+
+Against that: a browser tab. The desktop client covers the same need, accepts a
+custom server exactly like the app, and — unlike the web build — performs the
+continuous one-way incremental export that `docs/guides/ente-backup-strategy.md`
+depends on for plaintext exports.
+
+**What we would be trading, stated plainly.** Not "the UI": the UI is the client
+on the device. What is lost is one delivery channel (a tab), and what is kept is
+the capability (Ente on a computer). When a delivery channel *is* the capability
+— a person who cannot install an app at all — the desktop client is still the
+answer, because it can run from a download without touching the cluster.
+
+**Rule to revisit.** Bring the browser build back only when a real user cannot
+install anything and cannot be handed the desktop binary, and then as its own
+slice with all four costs paid explicitly: a non-root image built and pinned in
+the registry, `apps.*` configured, bucket `cors.json` landed, and the route plus
+identity-plane row classified. "It would be nice to open it in Firefox" is not
+that trigger.
+
 ## Related ADRs
 
 Related ADRs (all live; none superseded by this record):

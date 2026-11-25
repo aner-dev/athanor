@@ -31,6 +31,17 @@ upstream source, the pinned images or this repo — anything unproven is marked 
 | S3 route | `infrastructure/controllers/extended/storage/rustfs/base/networking/route-s3.yaml` | `s3.athanor.local` → `rustfs:9000`, lives in ns `rustfs` |
 | Policy | `apps/ente/base/networking/cnp.yaml` | gateway ingress `:8080`; CNPG `:5432`; S3 endpoint `:443` |
 
+## Client matrix (what to point where)
+
+| Client | Runs where | Endpoint | Verdict |
+| --- | --- | --- | --- |
+| **Android app** | the phone | `https://ente-api.athanor.local` via 7-tap developer settings | **Client of record.** Holds the recovery key; anything proven about uploads or restore is proven here |
+| **Desktop app** | the operator's own machine | same endpoint, same server setting | **The PC client.** Also the only client that exports (`ente photos export`) |
+| **Browser build** (`ghcr.io/ente/web`) | a cluster Deployment | would need `photos.athanor.local` + `ENTE_API_ORIGIN` | **Not deployed.** Root-requiring image under `restricted` PSS, and its differentiators are hosted-coupled — see ADR-149's amendment |
+
+Do not answer "how do I use Ente on my laptop" with a container. The desktop app
+is the answer, and it costs the cluster nothing.
+
 ## The env contract (why env and not `museum.yaml`)
 
 Configuration is `ENTE_*` env, never a mounted file: upstream documents

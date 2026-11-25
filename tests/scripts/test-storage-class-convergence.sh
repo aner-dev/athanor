@@ -10,7 +10,7 @@ fail() { printf 'FAIL %s\n' "$*" >&2; exit 1; }
 stale="$(git grep -n 'longhorn-postgres' -- \
   apps/miniflux/base/storage apps/forgejo/base/storage \
   apps/linkding/base/storage apps/atuin/base/storage \
-  infrastructure .opencode/skills/_shared/snippets.md \
+  infrastructure \
   .agents/skills/pre-deployment-audit/SKILL.md || true)"
 [[ -z "$stale" ]] || fail "retired class still referenced in binding config:\n$stale"
 

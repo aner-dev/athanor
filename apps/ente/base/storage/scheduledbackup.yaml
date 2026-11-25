@@ -1,0 +1,12 @@
+# 10:00 stagger norm (storage skill §6): after Longhorn night jobs, before the
+# 11:00 Velero lane. New schedule, so no 02:00 migration is involved.
+apiVersion: postgresql.cnpg.io/v1
+kind: ScheduledBackup
+metadata:
+  name: ente-db-daily-backup
+  namespace: ente
+spec:
+  immediate: true
+  schedule: "0 0 10 * * *"
+  cluster:
+    name: ente-db

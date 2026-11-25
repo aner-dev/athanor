@@ -11,7 +11,10 @@ yq -r '.data["navidrome.toml"]' "$B/configmap-navidrome-config.yaml" > "$T/navid
 python3 - "$T/navidrome.toml" <<'PY'
 import sys, tomllib
 d = tomllib.loads(open(sys.argv[1]).read())
-assert d["PlaylistsPath"] == "/playlists", d["PlaylistsPath"]
+# PlaylistsPath is a GLOB list evaluated against MusicFolder, not a directory.
+# The default is ".:**". An absolute path silently matches nothing.
+assert d["PlaylistsPath"] == "playlists", d["PlaylistsPath"]
+assert not d["PlaylistsPath"].startswith("/"), "PlaylistsPath must stay relative to MusicFolder"
 assert d["CoverArtPriority"] == "cover.*, folder.*, front.*, embedded"
 assert d["Tags"]["PansofiaPeriod"] == {
     "Aliases": ["PansofiaPeriod"], "MaxLength": 64, "Split": ["; "]
@@ -60,12 +63,12 @@ playlists = persistence["playlists"]
 assert playlists["type"] == "configMap"
 assert playlists["name"] == "navidrome-pansofia-playlists"
 pm = playlists["globalMounts"][0]
-assert (pm["path"], pm["readOnly"]) == ("/playlists", True)
+assert (pm["path"], pm["readOnly"]) == ("/music/playlists", True)
 mounts = [m for v in persistence.values() for m in v.get("globalMounts", [])]
-# The nested mount is the one that CrashLooped: it must never come back.
-assert not any(m.get("path") == "/music/playlists" for m in mounts)
-# And the mount PlaylistsPath points at must actually exist as a mount.
-assert "/playlists" in {m.get("path") for m in mounts}
+# The .nsp must be mounted INSIDE MusicFolder: the scanner resolves the glob
+# against MusicFolder, so anything else is invisible however well it mounts.
+assert "/music/playlists" in {m.get("path") for m in mounts}
+assert "/playlists" not in {m.get("path") for m in mounts}
 PY
 
 grep -q 'Feishin primary' "$B/README.md"

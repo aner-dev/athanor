@@ -20,7 +20,7 @@ value and was explicitly excluded.
 | Strategy | `Recreate` | RWO sqlite volume + RWO media claim shared with the torrent plane |
 | `/data` | `longhorn-strict-local` 2Gi, `keep`, group `navidrome` | `navidrome.db` holds playlists/starred/playcounts — NOT regenerable from files; legacy operator-managed `navidrome.toml` is no longer read |
 | Config | `configmap-navidrome-config.yaml` → `/etc/navidrome/navidrome.toml` (RO, subPath) | GitOps SSOT for `Tags.PansofiaPeriod` + `PlaylistsPath`; standard GENRE untouched |
-| Pansofia playlists | `configmap-pansofia-playlists.yaml` → `/music/playlists` (RO) | minimal `.nsp` rules; nested mount inside producer-owned `/music` needs live proof, not claimed here |
+| Pansofia playlists | `configmap-pansofia-playlists.yaml` → `/music/playlists` (RO) | the three `.nsp` smart playlists; the mount must live **inside** MusicFolder (see Surface config) |
 | `/music` | `subPath media/music` of `qbittorrent-data`, **read-only** | producer-owned volume (`storage-management.md` Q2); writing there would break the *arr hardlink contract |
 | Scanner | `ScanOnStartup=true`, `Schedule 0`, `PurgeMissing=never` | one scan per pod start; never purge while Lidarr moves files |
 | Probes | `GET /ping` on 4533 | unauthenticated, honest readiness (listener up ≠ scan finished) |
@@ -115,8 +115,8 @@ playlists).
 
 | Knob | Value | Why |
 |---|---|---|
-| `PlaylistsPath` | `"/playlists"` | Absolute on purpose. The relative default `"playlists"` resolves against MusicFolder to `/music/playlists`, a path that cannot exist: `/music` is a read-only producer subPath. With the relative default the server imported **zero** playlists. |
-| playlist mount | ConfigMap at `/playlists` | Top-level, never nested. A ConfigMap mounted *inside* the read-only `/music` subPath dies with `mkdirat … read-only file system` and CrashLoops the pod (incident: PR #889 merge, fixed by PR #895). |
+| `PlaylistsPath` | `"playlists"` | **Relative, and it is a glob list, not a directory.** Navidrome evaluates it against MusicFolder (default `.:**`). An absolute path matches nothing and fails **silently** — no warning, zero imported playlists. |
+| playlist mount | ConfigMap at `/music/playlists` | Must be inside MusicFolder for the glob to match. The earlier CrashLoop was not the nesting itself: kubelet had to **create** the mountpoint inside the read-only subPath and got `mkdirat … read-only file system`. With `media/music/playlists` pre-created (owner 568:568) the nested mount works. Verified live 2026-11-25: three `.nsp` → three smart playlists. |
 | `CoverArtPriority` | `cover.*, folder.*, front.*, embedded` | Artwork is server-owned. `al-<albumId>` serves the work-level cover, `mf-<mediaFileId>` serves per-movement art for anthologies. |
 | period axis | `genre` | The only period field Navidrome is known to filter on, so it is the one the `.nsp` rules use. The custom `PansofiaPeriod` tag is extracted into `media_file.tags` and read by the PKM adapter; no smart-playlist key for it is proven, so it stays out of playlist rules. |
 

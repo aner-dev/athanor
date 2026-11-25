@@ -14,6 +14,15 @@ spec:
     labels:
       # ADR-145: keep CNPG volumes out of Velero filesystem backups.
       velero.io/exclude-from-backup: "true"
+      # Identity the clusterwide CNPG baseline selects on
+      # (ccnp-cloudnative-pg-operator-infrastructure): instance status ingress,
+      # pod-to-pod replication/status and operator->instance egress. Omitting it
+      # leaves this Cluster outside that baseline — see
+      # docs/conventions/kinds/cluster.md §4.
+      athanor.io/db-engine: "postgresql"
+      # Barman archives from THESE instance pods (backup-s3.yaml), so the S3 lane
+      # needs the pod-level grant next to the namespace's s3-client.
+      athanor.io/requires-s3: "true"
 
   affinity:
     enablePodAntiAffinity: false

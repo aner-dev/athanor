@@ -4,6 +4,13 @@ One file per Kubernetes kind that the repo **operates and renders**, holding the
 repo's opinion on that kind: naming, which fields we always set, which we never set,
 and the ADR that decided it.
 
+**Terminology.** A **Kind** is the *type* of API object — the value of the `kind:` field (`Cluster`,
+`ExternalSecret`); a **CRD** declares a new Kind, and a **CR** is one instance of it. This directory
+documents Kinds — not CRDs, not objects. `kind` alone is ambiguous (`Cluster` exists in several groups),
+so identify an object by **GVK**: `postgresql.cnpg.io/v1, Kind=Cluster` — the key
+`schemas/<group>/<kind>_<version>.json` / `scripts/check-schema-coverage.sh` already use. (`kind`, the
+Kubernetes-in-Docker CLI, is an unrelated homonym — this repo uses k3d.)
+
 Authority split (ADR-148) — never restate what a neighbour owns:
 
 | Question | Home |
@@ -32,6 +39,10 @@ dry-run wins on *behaviour*, the ADR wins on *policy*.
 
 - [helm-release.md](helm-release.md) + [helm-repository.md](helm-repository.md):
   Helm source/instance naming and storage declarations in `spec.values`.
+- [cluster.md](cluster.md): CNPG `Cluster` — one strict-local class for data and WAL, the
+  Barman stanza, `inheritedMetadata` Velero exclusion, single-node shape.
+- [external-secret.md](external-secret.md): ESO `ExternalSecret` — mount-relative
+  `k8s/<ns>/<app>` keys, the FORMA contract, ESO vs an operator-owned Secret.
 - Networking kinds (CNP, CCNP, HTTPRoute naming and network zones) live at the
   conventions root for now: [cilium-network-policy-manifests.md](../cilium-network-policy-manifests.md),
   [cilium-clusterwide-network-policy-manifest.md](../cilium-clusterwide-network-policy-manifest.md).
@@ -41,7 +52,7 @@ dry-run wins on *behaviour*, the ADR wins on *policy*.
 
 ## Coverage inventory (measured 2026-11-25)
 
-Sixteen API groups have vendored schemas; four have a written contract. The gap is
+Sixteen API groups have vendored schemas; six have a written contract. The gap is
 the backlog, and it is deliberately not closed in one slice:
 
 | Group | Rendered here | Contract | Gap |
@@ -50,8 +61,8 @@ the backlog, and it is deliberately not closed in one slice:
 | `cilium.io` | yes | `cilium-*` + `design-cilium-policy/references/` | — |
 | `operator.victoriametrics.com` | yes | `vm-crd-standard.md` | — |
 | `velero.io` | only `Schedule` | `docs/conventions/backup-lanes.md` (lane, not fields) | kind doc for `Schedule` |
-| `external-secrets.io` | yes | none | **gap** |
-| `postgresql.cnpg.io` | yes | none | **gap** |
+| `external-secrets.io` | yes | [kinds/external-secret.md](external-secret.md) | — |
+| `postgresql.cnpg.io` | yes | [kinds/cluster.md](cluster.md) | — |
 | `cert-manager.io` | yes | none | **gap** |
 | `trust.cert-manager.io` | yes | none | **gap** |
 | `snapshot.storage.k8s.io` | yes | none (naming only, in the storage guide) | **gap** |

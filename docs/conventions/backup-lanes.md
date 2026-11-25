@@ -43,6 +43,7 @@ schedule happens to cover it by accident.
 | **R7** | **The plane alerts on itself.** Zero successful backups in 24h, a non-`Available` BackupStorageLocation, or a `BackupRepository` that is not `Ready` must reach ntfy. A backup plane without an alert is a plane that is off without saying so. | VMAlert rule + harness exit code; WARNs are SIGNAL, not silence |
 | **R8** | **What the plane does not cover is named with its owner.** CRDs, SOPS secrets, host state and the storage substrate are outside every in-cluster lane and each needs a named owner (§7). | Verdict + §7 table row |
 | **R9** | **Restorability implies portability.** A workload must restore into a *different* namespace without touching the source (no implicit cluster-scoped references, no `local-path-delete` PVCs behind canonical data, image pulls resolvable). | Restore drill with namespace mapping |
+| **R10** | **One writer and one maintenance owner per repository.** Only Velero writes the Velero-owned Kopia repositories; no second client — operator, `kopia server`, UI or ad-hoc shell — opens them for writing or claims maintenance (ADR-147). The host lane's repository (ADR-111) is a separate plane with its own writer. | ADR-147; the harness `BackupRepository` invariant; a new client is a review question, never a config default |
 
 ## 3. Two gates, deliberately different
 

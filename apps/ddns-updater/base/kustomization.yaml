@@ -8,7 +8,9 @@ kind: Kustomization
 resources:
   - namespace.yaml
   - cronjob.yaml
+  - helm-release-gost.yaml
   - networkpolicy.yaml
+  - networking/cnp-gost.yaml
   - external-secret.yaml
 
 # ADR-045: non-env identity labels live ONLY here, never in the manifests.

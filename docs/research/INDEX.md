@@ -10,6 +10,9 @@ on one line. Engram mirror topic is noted where one exists (recovery path:
 
 | Doc | About |
 | --- | ----- |
+| [crd-knowledge-homes](crd-knowledge-homes.md) | Where CRD knowledge actually lives: generated `schemas/**` (gate, 42 files), per-skill `assets/` snippets, prose contracts in `kinds/`; the pre-agent snippet-directory idea reviewed and rejected with four measured defects (892-line deprecated dump still present, tracked machine-local `.yamlls.json`, three drifted `.fields.txt` copies, two of sixteen groups documented) |
+| [kopia-engine-architecture](kopia-engine-architecture.md) | Kopia's four storage layers, client-side key envelope, CLI vs repository-server modes, how Velero composes it (embedded fork 0.16), the Velero-vs-Kopia hierarchy answer, the Longhorn-vs-Kopia snapshot vocabulary trap, the version-skew constraint |
+| [backup-plane-extension-roi](backup-plane-extension-roi.md) | ROI of kopiur (Rust operator, alpha v1alpha1, its own maintenance lease) and of a Kopia UI (server-served, delete-by-default, version-skewed) against this cluster; home-operations credibility = process, not durability; verdicts + flip conditions |
 | [x402-ows-integration](x402-ows-integration.md) | Facilitator vs outbound payer architecture, Base Sepolia testnet first, and the OWS signing boundary |
 | [agentic-contador-harness-reconciliation](agentic-contador-harness-reconciliation.md) | Engram/PKM/homelab/sysadmin reconciliation: self-service accountant goal, what exists, and the licensed-act boundary |
 | [cilium-issues-index](cilium-issues-index.md) | Every Cilium issue touched: live FQDN state, open upstream with local verdicts, ruled-out one-liners, decoders |
@@ -74,6 +77,7 @@ Upstream: `cilium/cilium#49784` (ours, open), `#35559`/`#30510`/`#32592`
 
 | Doc | About |
 | --- | ----- |
+| [ente-deployment-decisions](ente-deployment-decisions.md) | 2026-11-24 · Chart-vehicle trade-off matrix + every remaining Ente deployment point with evidence, owner, gate and PROVISIONAL/UNDECIDED status; app-template selected in ADR-149 |
 | [rabby-vendored-context](rabby-vendored-context.md) | 2026-11-24 · Curated Rabby/Ravi context: phone custody, copy/QR and receiver semantics, Base IDs, OWS wallet-name boundary, source pointers and explicit unknowns |
 | [manga-metadata-enrichment](manga-metadata-enrichment.md) | 2026-11-24 · Veredicto: tracking e identidad no necesitan texto de capítulo; MangaDex como candidato P0, orden de adaptadores [!], esquema P0/P1 propuesto y fases sin escritura en Komga ni P3/P4 |
 | [al-vuelo-capture](../conventions/al-vuelo-capture.md) | 2026-11-24 · Locator + voz→PKM: contrato con sha256, adapter Komga read-only por env, fallback a la pipeline de transcripción existente; cómic/manga = página + idea hablada, sin OCR/visión, sin fork ni canal inverso; guía y plan de tests en `odd/al-vuelo-capture-bridge/` |

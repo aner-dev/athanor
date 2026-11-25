@@ -3,5 +3,6 @@ kind: Kustomization
 
 resources:
   - route-http.yaml
+  - route-s3.yaml
   - svc-alias.yaml
   - cnp.yaml

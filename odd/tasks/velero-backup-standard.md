@@ -39,7 +39,7 @@ backed up. Lane: `docs/velero-backup-standard`, base `forgejo/main` (`d2389371f`
 | T1 | S4, S5 | `docs/adr/082-velero-kopia-backup-plane.md` → Accepted + acceptance note (plane is live and proven; `Proposed` was false) | `docs(adr): accept Velero+Kopia backup plane on live proof` (`51e2e97f`) |
 | T2 | S2, S5, S6, S7 | new `docs/conventions/backup-lanes.md`: R1-R9, gates, Kopia capability-vs-application, RPO/RTO classes, what Velero does not cover, open drift with owners | `docs(conventions): add backup lane standard` (`583dfb0f`) |
 | T3 | S4 | new `.agents/skills/velero-backup/SKILL.md`: verify plane, on-demand backup, restore drill, exclude a PVC, read a failure | `docs(skills): add velero-backup operator skill` (`9357dc8b`) |
-| T4 | S2, S5 | rewrite the `PROVISIONAL` Velero verdict in `.opencode/skills/workload-decision-review/SKILL.md` + §5.3 drift fixed (14:30 schedule, pilot scope) and pointer added | `docs(skills): resolve the Velero verdict in decision review` (`6da521c9`) |
+| T4 | S2, S5 | rewrite the `PROVISIONAL` Velero verdict in BOTH tracked copies of the skill (`.agents/skills/` is the one Pi loads, `.opencode/skills/` is a divergent older copy) + §5.3 drift fixed (14:30 schedule, pilot scope) and pointer added | `docs(skills): resolve the Velero verdict in decision review` (`6da521c9`) + follow-up commit |
 | T5 | S3 | new `odd/tasks/velero-backup-coverage.md`: census plan workload × PVC × declared lane × effective lane × gap | `docs(odd): open backup coverage census` (`62951e0e`) |
 | T6 | S1, S7 | gates (`check-adr.sh` 7/7, `check-base-integrity.sh` PASS, kustomize 291/0, kubeconform 2485 valid/0 invalid), push, PR #904 | `—` |
 
@@ -125,3 +125,19 @@ the real diff is `git diff --stat forgejo/main...HEAD`.
 no "zero successful backups in 24h" alert (R7 unimplemented); the object store
 shares the node's single NVMe (ADR-047's offsite mirror has no manifest). The
 first two are the census track's work, the third belongs to a storage lane.
+
+**L10 — two things the first pass missed, fixed in a follow-up commit.**
+1. **The skill exists twice.** `.agents/skills/workload-decision-review/SKILL.md`
+   is the copy Pi actually loads (it appears in the session skill registry);
+   `.opencode/skills/workload-decision-review/SKILL.md` is a divergent older copy
+   (v0.3.0 "experimental", 271 differing lines). Editing only the second copy left
+   the *effective* skill telling reviewers that "Velero engine detail belongs to
+   the velero worktree" — the exact stale claim this track exists to kill. Both
+   tracked copies are now updated. The duplication itself is pre-existing debt and
+   is NOT resolved here; it needs its own decision (which tree wins) before the
+   two strands drift further.
+2. **`rg` silently skips dotted directories here.** `.agents/`, `.opencode/` and
+   `.config/` are hidden, so a plain `rg 'stale text'` over the repo reports clean
+   while every skill file goes unswept. The stale-reference sweep needs `rg -uu`;
+   without it, the first pass "verified" that nothing else was stale and was
+   wrong by omission. Worth promoting into the tooling convention.

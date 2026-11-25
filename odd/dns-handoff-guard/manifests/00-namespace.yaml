@@ -1,0 +1,8 @@
+# Synthetic repro namespace (ODD fix/dns-handoff-guard, T3).
+# Disposable k3d lane only — never applied to the live cluster.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: dns-handoff-guard
+  labels:
+    athanor.io/lane: "k3d-disposable-scoped"

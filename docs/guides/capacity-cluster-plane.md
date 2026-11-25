@@ -14,7 +14,7 @@ Absolute caps: total steady-state requests ≤ 7000m CPU / 24Gi memory.
 
 | Workload/container | Replicas | Requests cpu / mem | Limits cpu / mem | Source manifest |
 |--------------------|----------|--------------------|------------------|-----------------|
-| forgejo/native [.spec.values.resources] | 1 | 200m / 256Mi | 500m / 512Mi | apps/forgejo/base/helm-release.yaml |
+| forgejo/native [.spec.values.resources] | 1 | 200m / 256Mi | 1000m / 512Mi | apps/forgejo/base/helm-release.yaml |
 | atuin/app | 1 | 10m / 64Mi | MISSING / 256Mi | apps/atuin/base/helm-release.yaml |
 | otel-collector/native [.spec.values.resources] | 1 | 200m / 256Mi | 500m / 512Mi | apps/observability/otel-collector/base/helm-release.yaml |
 | victoriatraces/native [.spec.values.server.resources] | 1 | 100m / 256Mi | MISSING / 1Gi | apps/observability/victoriatraces/base/helm-release.yaml |
@@ -111,7 +111,7 @@ Absolute caps: total steady-state requests ≤ 7000m CPU / 24Gi memory.
 ## Steady-state totals (CronJobs/Jobs excluded — scheduled only; DaemonSets in own bucket)
 
 - Requests: **7500m CPU / 17288Mi (16.88Gi)**
-- Limits: **45550m CPU / 64020Mi**
+- Limits: **46050m CPU / 64020Mi**
 - Headroom vs workload budget: **500m CPU / 11384Mi** free
 - Headroom vs absolute request caps: **-500m CPU / 7288Mi** free
 - DaemonSets (node-agents, own section): **0m CPU / 0Mi**

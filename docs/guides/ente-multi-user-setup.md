@@ -50,7 +50,7 @@ Same-email caution from [ente-mobile-integration.md](ente-mobile-integration.md)
 - [ ] Person creates/records their own recovery key in their own KeePass entry; admin holds no copy.
 - [ ] Admin sets quota by CLI (`--storage` / `--expires` / `--no-limit`) if a limit is intended; no paid-plan expectation.
 - [ ] Person verifies their library is empty/private to them and that one shared album works.
-- [ ] Android client configured per [ente-mobile-integration.md](ente-mobile-integration.md); no iOS device in scope.
+- [ ] Android client configured per [ente-mobile-integration.md](ente-mobile-integration.md); no iOS device in scope. A PC is the **desktop app** on the same endpoint — the browser build is not deployed (ADR-149 amendment).
 - [ ] Backup posture understood per [ente-backup-strategy.md](ente-backup-strategy.md) — blobs in `athanor-vault`, DB in `athanor-backups/ente/`.
 
 ## Verification steps

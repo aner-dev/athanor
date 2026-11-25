@@ -183,7 +183,7 @@ invent a gap as easily as it can miss one.**
 | --- | --- | --- |
 | `ente` | yes | yes (`ente-db-daily-backup`) |
 | `miniflux` | yes | yes (`miniflux-db-daily-backup`) |
-| `forgejo` | yes | **none** |
+| `forgejo` | yes | yes — `forgejo-db-daily-backup` (V2, 2026-11-25) |
 | `atuin` | yes | **none** (not deployed) |
 
 WAL archiving without a base backup is a restore with an unbounded replay window;

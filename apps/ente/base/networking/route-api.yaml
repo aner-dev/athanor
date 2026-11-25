@@ -21,8 +21,10 @@ spec:
         - path:
             type: PathPrefix
             value: /
-      # service.museum renders ente-museum: fullnameOverride is `ente` and two
-      # services are declared, so the identifier is the service-key suffix.
+      # With a single controller the chart renders the Service as the plain
+      # fullname (`ente`), not `<fullname>-<serviceKey>`: the suffix only appears
+      # when several services share a release. Verified live on the first
+      # reconcile — `ente-museum` resolved to nothing and the gateway answered 500.
       backendRefs:
-        - name: ente-museum
+        - name: ente
           port: 8080

@@ -33,3 +33,4 @@ docs/conventions/backup-lanes.md	dead-path-reference	.opencode/skills/workload-d
 docs/conventions/skill-snippet-assets.md	dead-path-reference	_shared/snippets.md
 docs/research/crd-knowledge-homes.md	dead-path-reference	.opencode/skills/_shared/snippets.md
 docs/research/kopia-engine-architecture.md	dead-path-reference	repo/open.go
+docs/guides/openbao-backup-strategy.md	dead-path-reference	base/storage/job-pre-upgrade-hook.yaml

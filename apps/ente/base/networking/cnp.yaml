@@ -41,23 +41,21 @@ spec:
     # contract grants s3-client pods the direct pod->rustfs:9000 path; Museum
     # instead dials the endpoint it is CONFIGURED with,
     # ENTE_S3_B2_EU_CEN_ENDPOINT=https://s3.athanor.local, because Ente embeds
-    # that same string into the presigned URLs it hands to phones: it must be
-    # a client-reachable name, so it resolves to the internal-gateway VIP and
-    # the traffic is pod -> Gateway -> rustfs, not pod -> rustfs.
-    # Name-addressed (`toFQDNs matchName`, resolved through the DNS proxy that
-    # ccnp-global-dns-egress already provides) rather than an address lane: the
-    # VIP is a Cilium L7 LB with no selector-able backend pod (same reasoning
-    # as apps/forgejo/base/networking/cnp.yaml). The identity lane admits the
-    # Envoy upstream hop after DNAT, because the gateway CIDR matches only
-    # pre-DNAT. Both legs are proven live in T6 with hubble, not assumed here.
-    - toFQDNs:
-        - matchName: "s3.athanor.local"
-      toPorts:
-        - ports:
-            - port: "443"
-              protocol: TCP
-    - toEntities:
-        - ingress
+    # that same string into the presigned URLs it hands to phones: it must be a
+    # client-reachable name, so it resolves to the internal-gateway VIP and the
+    # traffic is pod -> Gateway -> rustfs, not pod -> rustfs.
+    #
+    # `toCIDRSet` by the VIP address, not `toFQDNs` and not `toEntities: ingress`.
+    # Measured live 2026-11-25: with the name/identity pair the pod resolved the
+    # name correctly (`wget` printed 192.168.100.241) and then got
+    # "Host is unreachable" — a LoadBalancer VIP has no selector-able backend and
+    # carries no Envoy identity BEFORE DNAT, which is where egress policy is
+    # evaluated. The VIP is a documented static address
+    # (docs/conventions/dns-subdomains.md), so the address lane is the honest
+    # peer. Same shape as apps/forgejo/base/networking/cnp.yaml, which pins the
+    # gateway ClusterIP for the identical reason.
+    - toCIDRSet:
+        - cidr: 192.168.100.241/32
       toPorts:
         - ports:
             - port: "443"

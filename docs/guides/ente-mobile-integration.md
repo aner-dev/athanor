@@ -16,7 +16,7 @@
 | :--- | :--- | :--- |
 | Platform | Android only; no iOS recommendation or device | Feature spec S2 (user decision) |
 | API endpoint | `https://ente-api.athanor.local`, root paths, single DNS label | `apps/ente/base/networking/route-api.yaml`; `docs/conventions/dns-subdomains.md` |
-| Web SPA endpoint | `https://photos.athanor.local` (desktop only, never the client of record) | `apps/ente/base/networking/route-http.yaml`; `ENTE_API_ORIGIN` in `apps/ente/base/helm-release.yaml` |
+| PC client | The **desktop app**, pointed at `https://ente-api.athanor.local` — not a browser tab. The browser build is out of scope for this slice (ADR-149 amendment: the image needs root and the namespace enforces `restricted`) | `.agents/skills/ente-operator/SKILL.md` |
 | Health route | `GET /ping` on `:8080`; there is **no** `/health`; `/metrics` is a separate listener on `:2112` | server/cmd/museum/main.go (upstream) (upstream) |
 | Developer settings | 7 taps on onboarding → enter endpoint | [Post-install](https://ente.io/help/self-hosting/installation/post-install/) |
 | Account | Self-hosted identity is a **separate account** even with the same email | Curated caveat, [post-install](https://ente.io/help/self-hosting/installation/post-install/) |

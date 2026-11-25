@@ -1,49 +1,180 @@
-# Offsite destination: free tiers, real prices, and the NAS question
+# Offsite destination reference: free tiers, real prices, and what local storage cannot do
 
-The cluster's 3-2-1 gap has one missing leg: **no offsite copy exists**. RustFS lives
-on `/dev/mapper/main-root` — the same root LV as everything it protects, at 85% used —
-so `athanor-backups` (measured **7.6 GiB**) shares a disk with its own sources. This
-page prices the options and answers whether buying the planned 16 TB NAS closes the gap.
+The cluster's 3-2-1 gap has one missing leg: **no offsite copy exists**. RustFS lives on
+`/dev/mapper/main-root` — the same root LV as everything it protects, at 85% used — so
+`athanor-backups` (measured **7.6 GiB**) shares a disk with its own sources. Two copies on
+one NVMe are one event away from zero, and the argument does not depend on free space:
+it depends on failure domains.
 
-Every price is a vendor page read on 2026-11-25/26; EUR→USD conversions are the
-researcher's at ≈1.08 and marked. **No promotional first-year price is used in any
-curve.** Resolved decision: [ADR-047](../adr/047-rustfs-s3-buckets-naming-convention.md)
-and the iteration it needs.
+This page is the reference for choosing a destination. Every price is a vendor page read
+on 2026-11-25/26; EUR→USD conversions are the researcher's at ≈1.08 and marked. **No
+promotional first-year price is used in any curve.** Five open uncertainties are stated
+in §10 rather than smoothed over.
 
-## 1. What actually has a free tier
+Related: [ADR-047](../adr/047-rustfs-s3-buckets-naming-convention.md) (bucket taxonomy and
+its unimplemented offsite claim), [backup-lanes.md](../conventions/backup-lanes.md) (R3: a
+copy in the same failure domain is rollback, not backup),
+[storage-recoverability-taxonomy.md](storage-recoverability-taxonomy.md) (why an index is
+canonical and the bulk it describes is not).
 
-| Provider | Permanent free tier | Price after | Restore cost | Jurisdiction | Append-only | Verdict |
-| --- | --- | --- | --- | --- | --- | --- |
-| **Cloudflare R2** | **10 GB-month, forever** | $15.36/TB-mo | **$0 always** | US co., **EU jurisdiction buckets exist** | **yes**: bucket locks + a token scoped to `PutObject` with no `Delete` (local JWT signing) | **best free tier** |
-| **Backblaze B2** | **10 GB, always free** | **$6.95/TB-mo** | free ≤3× stored | US (CLOUD Act) | **strongest**: compliance-mode object lock + per-capability app keys (`writeFiles`/`listFiles` only) | **best paid at small size** |
-| **Hetzner Storage Box** | none | **€3.20/1 TB · €10.90/5 TB · €20.80/10 TB · €40.60/20 TB (=€2.03/TB)** | free, unlimited traffic | DE/FI, GDPR | **yes, via SSH forced command** (`rclone serve restic --stdio --append-only`) — no S3 API | **cheapest credible bulk offsite** |
-| Scaleway | ⚠️ 750 GB **for 90 days, once** | €8.03–16.06/TB | €0.01/GB | FR | yes (object lock) | free tier not dependable |
-| Wasabi | none (trials only) | $7.99/TB-mo, **1 TB minimum**, 90-day floor | $0 | US | yes | floor kills a 7.6 GiB leg |
-| IDrive e2 | advertised 10 GB, **FAQ imposes a $6 / 1 TB minimum** | $6/TB-mo | free ≤3× | US | yes | free tier is not real for automation |
-| Storj | none ($5/mo floor) | $7/TB-mo | **$7/TB — a 16 TB restore costs $112** | US co. | **no object lock** | ruled out |
-| Infomaniak Swiss Backup | none permanent ("90 days free", CGU art. 2.2) | from CHF 4.18/mo + CHF 1.84/device | not stated | **CH, FADP** | **undocumented — do not assume** | not a free tier |
+## 1. How a free tier actually works
 
-Two corrections to the working assumption: **Infomaniak has no permanent free tier**,
-and **IDrive e2's "10 GB free" is contradicted by its own minimum-charge FAQ**. The two
-providers that genuinely give 10 GB forever are R2 and B2.
+A free tier is **a rate, not a quota**, and that distinction decides whether it survives.
 
-## 2. What it costs at our sizes
+| Phrasing | What it means | Does it expire? |
+| --- | --- | --- |
+| R2: "10 GB-month per month, forever free" | a **monthly bandwidth of storage-time**: 10 GB stored for a month consumes 10 GB-months | **no**, while average stored ≤ 10 GB |
+| B2: "first 10 GB of storage is always free" | a **standing amount**: the first 10 GB of current stored size is unbilled | **no**, while stored ≤ 10 GB |
+| Scaleway: "750 GB free for 90 days, once" | a **trial**: cannot be deactivated or re-activated | **yes, it is over** |
+| Wasabi / IDrive e2 / Storj: trial or monthly floor | you pay for a minimum even if you store nothing | n/a — never free |
 
-Monthly / 3-year, restore included (a restore is the only reason the copy exists):
+So the arithmetic is a **running average of stored bytes**:
 
-| Size | R2 | B2 | Hetzner |
-| --- | --- | --- | --- |
-| **7.6 GiB (today)** | **$0** | **$0** | €3.20 ≈ $3.46 |
-| **68 GiB (plausible)** | $0.95 / $34 | **$0.40 / $14** | €3.20 ≈ $3.46 |
-| 500 GiB | $7.53 / $271 | $3.39 / $122 | €3.20 ≈ $3.46 |
-| 2 TB | $30.57 / $1,100 | $13.90 / $500 | €10.90 ≈ $11.77 |
-| 5 TB | $76.65 / $2,759 | $34.75 / $1,251 | €10.90 ≈ $11.77 |
-| **16 TB** | $245.76 / $8,842 | $111.20 / $4,003 | **€40.60 ≈ $43.85 / $1,579** |
+| Stored | GB-months/month | Free on R2/B2? |
+| --- | --- | --- |
+| 7.6 GiB held indefinitely | 7.6 | ✅ forever |
+| 20 GiB held for 15 days, 0 after | ≈10 | ✅ on the edge |
+| 12 GiB held steadily | 12 | ❌ $0.03/mo (R2) |
+| 100 GiB held steadily | 100 | ❌ see §3 |
 
-The whole cluster's offsite leg, at today's size, is **free**. At 68 GiB it is **under
-half a dollar a month**. The number that changes decisions is the 16 TB row.
+**Three things break a free tier, and none of them is time:**
 
-## 3. The 16 TB NAS, priced honestly
+1. **Versioning and object locks count as stored bytes.** Immutability is paid for in
+   multiplicity, not in time. This is the trap that matters (§1.1).
+2. **Nothing contractual protects it.** A free tier is a policy. Scaleway already replaced
+   a monthly allowance with a one-shot trial; IDrive e2 advertises 10 GB while its own
+   pricing FAQ imposes a $6 / 1 TB minimum. Treat "eternal" as "while the vendor says so".
+3. **R2 does not document whether its 10 GB is version-inclusive.** At 7.6 GiB with locks
+   engaged, real headroom is fewer than three retained versions.
+
+### 1.1 Append-only is paid in bytes, not in dollars per version
+
+The cheapest way to be immutable is also the way that inflates storage. Three designs,
+same 7.6 GiB payload:
+
+| Design | Stored | Survives a compromised cluster? |
+| --- | --- | --- |
+| `rclone copy` with a delete-less key | ≈ 7.6 GiB | **no** — no versions means `PutObject` can overwrite. The key cannot delete, but it can pave over |
+| Dated prefixes + retention of N runs | **N × payload** | **yes** — each run is a new object; none can destroy an earlier one |
+| Object lock (compliance mode, retention N days) | ≈ N × payload + admin cost | **yes, enforced by the provider**, not by config the cluster could change |
+
+A single-object mirror is free and buys almost nothing against the threat that matters.
+**Hard links to the same dated-prefix design at 100 GiB is ~30 cents a month** (§3) — the
+honest number is not zero, and it is still negligible.
+
+## 2. Provider matrix
+
+| Provider | Permanent free tier | Price after | Restore cost | Floor / min duration | Jurisdiction | S3 API | Append-only | Verdict |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| **Backblaze B2** | **10 GB always free** | **$6.95/TB-mo** | free ≤ 3× stored | none | US (CLOUD Act) | yes | **strongest**: compliance-mode object lock + per-capability app keys (`writeFiles`/`listFiles` only) | **best small** |
+| **Cloudflare R2** | **10 GB-month forever** | $15.36/TB-mo | **$0 always** | none (Std) | US co., **EU jurisdiction buckets** (`<acct>.eu.r2.cloudflarestorage.com`) | yes | yes: bucket locks + token scoped to `PutObject` with no `Delete` (local JWT signing, short TTL) | **best free, best zero-egress** |
+| **Hetzner Storage Box** | none | **€3.20/1 TB · €10.90/5 TB · €20.80/10 TB · €40.60/20 TB (€2.03/TB)** | free, traffic included | none stated | DE/FI, GDPR | **no** — SFTP/SMB/WebDAV/rsync/Borg | **yes via SSH forced command** (`rclone serve restic --stdio --append-only`) | **best bulk by a wide margin** |
+| Scaleway | ⚠️ 750 GB **for 90 days, once** | €8.03 (One Zone) – €16.06 (Multi-AZ) /TB-mo; Glacier €2.46/TB | €0.01/GB (+€0.009/GB Glacier) | versioning cap 1,000 | FR, GDPR/HDS | yes | yes (object lock + legal hold) | free tier not dependable |
+| Wasabi | none (trials only) | $7.99/TB-mo | $0 | **1 TB minimum, 90-day floor** | US | yes | yes (compliance + governance) | floor kills small payloads |
+| IDrive e2 | advertised 10 GB; **FAQ imposes $6 / 1 TB minimum** | $6/TB-mo | free ≤ 3× plan | 1 TB floor | US | yes | yes | free tier not real for automation |
+| Storj | none ($5/mo floor) | $7/TB-mo | **$7/TB** (16 TB restore = $112) | 30-day early-delete fee | US co., shards global | yes | **no object lock** | ruled out |
+| Infomaniak Swiss Backup | none permanent ("90 days free", CGU art. 2.2) | from CHF 4.18/mo + CHF 1.84/device | not stated | not stated | **CH, FADP** — non-US, non-EU | yes (rclone provider merged 2026-11-04) | **undocumented — do not assume** | not a free tier |
+
+Two working assumptions were corrected by measurement: **Infomaniak has no permanent free
+tier**, and **IDrive e2's free tier is contradicted by its own pricing FAQ**. The only two
+providers genuinely giving 10 GB forever are R2 and B2.
+
+## 3. Price curve, with the answer at 100 GB
+
+Monthly / per year, single copy, restore included:
+
+| Stored | R2 | B2 | Hetzner | Wasabi | Storj |
+| --- | --- | --- | --- | --- | --- |
+| **7.6 GiB (today)** | **$0** | **$0** | €3.20 ≈ $3.46 | $7.99 (floor) | $5.00 (floor) |
+| **100 GiB** | $1.35/mo — **$16/yr** | $0.63/mo — **$7.51/yr** | €3.20/mo — **$41/yr** | $7.99/mo — $96/yr | $0.70/mo — $8.40/yr |
+| 400 GiB (100 GiB × 4 retentions) | $5.85/mo — $70/yr | $2.71/mo — **$33/yr** | €3.20/mo — **$41/yr** | $7.99/mo — $96/yr | $2.80/mo — $34/yr |
+| 68 GiB | $0.95 — $11/yr | **$0.40 — $4.84/yr** | €3.20 — $41/yr | $96/yr | $8.40/yr |
+| 500 GiB | $7.53 — $90/yr | $3.39 — $41/yr | €3.20 — **$41/yr** | $96/yr | $42/yr |
+| 2 TB | $30.57 — $367/yr | $13.90 — $167/yr | **€10.90 — $141/yr** | $192/yr | $168/yr |
+| 5 TB | $76.65 — $920/yr | $34.75 — $417/yr | **€10.90 — $141/yr** | $479/yr | $420/yr |
+| 16 TB | $245.76 — $2,949/yr | $111.20 — $1,334/yr | **€40.60 — $526/yr** | $1,534/yr | $1,344/yr |
+
+**The 100 GB answer: $7.51/yr on B2, $16/yr on R2, $41/yr on Hetzner.** A hundred
+gigabytes costs **under a dollar a month** on the two object stores, and the price of
+one coffee per year is the entire debate. With four retained runs it is $33/yr on B2.
+
+**Paying at 100 GB is not a judgement call — it is arithmetic.** The alternative costs
+$2,386 of capex and ~$477/yr in amortisation+power to protect a hundred gigabytes, i.e.
+roughly **60× the money for a copy that is not offsite**.
+
+### 3.1 Where each provider stops being the answer
+
+Cross-overs computed from the table, not estimated:
+
+| Range | Winner | Why |
+| --- | --- | --- |
+| 0 – 10 GiB | **R2** (free) | only free tier that is also append-only and zero-egress |
+| 10 – ~500 GiB | **B2** | $6.95/TB beats Hetzner's 1 TB flat tier ($3.46/mo) until ~0.5 TB |
+| ~500 GiB – 20 TB | **Hetzner BX** | €2.03/TB at the 20 TB tier is the cheapest credible offsite anywhere in this survey |
+| > 20 TB | 2× BX41 or a NAS | 40 TB offsite ≈ $87/mo; only here does chassis+drives start to win |
+
+## 4. What cloud storage does that local storage objectively cannot
+
+Not a feature list — three properties that are **physically or administratively
+impossible to reproduce on hardware you own in your own building.** Everything else
+(speed, $/TB, capacity) favors local, and §5 says so.
+
+### 4.1 Separated failure domain (a physics property)
+
+A copy in the same building shares fire, flood, theft, surge, roof, and mains. One event
+takes both copies. No amount of redundancy, RAID level, snapshots or cheap disks changes
+geography. CISA states the offsite requirement as a requirement precisely because it is
+not achievable by configuration.
+
+*Honest caveat:* this property does not require a cloud. A rotating external drive stored
+at another address, or a box at a friend's house, separates the domain too — at the cost
+of a human habit and an RPO measured in weeks. Cloud's advantage is that the separation
+is automatic and continuous, not that it is unique.
+
+### 4.2 Separated administrative authority (an authority property)
+
+On a local disk, `root` can delete the backup. Any credential strong enough to write is
+usually strong enough to wipe, and a compromised cluster owns every local mount. A
+provider-enforced **write-only credential** (B2 app key without `deleteFiles`; R2 token
+with `PutObject` and no `DeleteObject`) plus **compliance-mode object lock** creates an
+authority boundary where the writer cannot destroy the record. B2's lock can be enabled
+and then **not disabled**; the retention is enforced by the vendor's API, not by config
+the cluster could rewrite.
+
+This is the one property with no local equivalent at all. An air-gapped offline drive
+approximates it by being physically absent, which is exactly why it degrades to human
+discipline.
+
+### 4.3 Availability during your own outage
+
+When the host is down, the power is out, or the LAN is unreachable, the data must still be
+readable. A cloud destination is readable from a phone. A local copy is not readable by a
+machine that no longer boots.
+
+### 4.4 And what is *not* unique to cloud
+
+- **Verification independence** is often cited as cloud-only. It is not: any copy you can
+  read from a second machine qualifies. Cloud makes it convenient.
+- **Elastic capacity** without capex is real but is a financing property, not a
+  durability one. A NAS you already own has no marginal cost per GB.
+- **Removing hardware lifecycle risk** (RAID rebuild windows, drive replacement, UPS) is
+  a genuine operational benefit and the strongest non-physical argument for paying.
+
+## 5. What local storage does that cloud cannot — the symmetric list
+
+| Property | Local | Cloud |
+| --- | --- | --- |
+| Marginal cost per GB | ~$0 after capex | recurring forever |
+| Restore speed | LAN / NVMe | bounded by uplink; a 16 TB restore is a multi-day event on a home line |
+| Dependency | none | vendor, account, payment method, and their continued existence |
+| Privacy of the bytes | yours | theirs, under their jurisdiction |
+| Capacity ceiling | fixed by purchase | elastic |
+
+The last row of §4 and this table are why the correct answer is a **split**, not a winner:
+small canonical data goes to cloud (§4.1–4.3 apply, cost is cents), bulk goes local (§5
+wins, and durability of consumption-content is not worth recurring spend).
+
+## 6. The 16 TB NAS, priced honestly
 
 | Line | Cost |
 | --- | --- |
@@ -54,70 +185,85 @@ half a dollar a month**. The number that changes decisions is the 16 TB row.
 | **5-year TCO, ~24 TB usable RAID5** | **≈ $2,386 → $477/yr, ~$19.9/TB-yr** |
 | 5-year TCO with 4× 16 TB (~48 TB usable) | ≈ $3,666 → $733/yr |
 
-**What it covers:** drive failure, accidental deletion, LAN-speed restore.
-**What it does not cover:** fire, theft, flood, surge, ransomware on the LAN. It is in
-the same building as the primary. Two copies in one house are one event away from zero.
+**Covers:** drive failure, accidental deletion, LAN-speed restore.
+**Does not cover:** fire, theft, flood, surge, ransomware on the LAN.
 
-## 4. The finding that inverts the plan
+### 6.1 The finding that inverts the purchase
 
-| Comparison at 16 TB | Annual |
+| At 16 TB | Per year |
 | --- | --- |
 | Hetzner BX41 (20 TB, offsite, append-only) | **≈ $526** |
 | NAS 4×8 TB, 5-year amortised | **≈ $477** |
 
-**A NAS is not meaningfully cheaper than Hetzner at 16 TB — and it is not offsite.**
-Object storage (B2/R2) does cross the NAS at roughly 6 TB; Hetzner never does, because
-its per-TB price falls faster than the NAS amortisation does.
+**A NAS is not meaningfully cheaper than Hetzner at 16 TB — and it is not offsite.** The
+NAS purchase for *backup* purposes is dominated. It remains the right purchase for SMB
+shares, direct-play media, 2.5GbE, and a restore measured in minutes; it should not be
+justified by closing this gap, because it does not close it.
 
-So the purchase of a 16 TB NAS for *backup* purposes is dominated: it buys local speed
-and a second copy indoors, for about the price of an offsite append-only copy. The NAS
-is still the right purchase for **other** reasons — SMB shares, direct-play media,
-2.5GbE, a restore that finishes in minutes instead of hours — but it does not close
-this gap and should not be justified by it.
+## 7. Recommendation ladder
 
-## 5. What the numbers say to do
+1. **Now (7.6 GiB): R2 free tier, EU jurisdiction bucket**, `rclone copy` with a token
+   that cannot delete. **$0.** Closes the media-metadata gap and finally implements
+   ADR-047's offsite claim at no cost.
+2. **At ~10 GiB: B2**, ~$0.40/mo at 68 GiB and **$7.51/yr at 100 GiB**, compliance lock,
+   US jurisdiction. Choose R2 at $16/yr instead only if zero-egress certainty or EU
+   jurisdiction is the binding constraint.
+3. **From ~500 GiB: Hetzner BX11**, €3.20/mo, append-only via SSH forced command, GDPR.
+   Unbeatable per TB until 20 TB.
+4. **Media bulk does not go offsite.** 16 TB is ≈$526/yr forever for content whose value
+   is consumption. Protect the **index and the curation** — mylar's 264 KB is already in
+   `media-canonical-daily`. Back up the criteria, not the consequences of the criteria.
+5. **If the NAS is bought anyway**, it is copy #2 indoors; the offsite leg still exists
+   for the small canonical set.
 
-1. **Today, at 7.6 GiB: R2, free tier, EU jurisdiction bucket**, mirrored with
-   `rclone copy` and a token that cannot delete. Cost **$0**, and it is the only free
-   option that is also append-only. This closes ADR-047's unimplemented "mirror offsite"
-   claim and the media-metadata gap at the same time.
-2. **At 10 GiB the free tier ends.** Next step is B2 (~$0.40/mo at 68 GiB, compliance
-   lock, US) or staying on R2 (~$0.95/mo, zero egress, EU buckets). Below ~5 TB the two
-   are the only rational answers.
-3. **Media bulk does not go offsite.** 16 TB offsite is €40.60/mo forever (≈$526/yr) for
-   content whose value is consumption, not continuity. The protected artefact is the
-   **index and the curation** — mylar's 264 KB, already in `media-canonical-daily`. That
-   is the whole point of the recoverability taxonomy: back up the criteria, not the
-   consequences of the criteria.
-4. **If a NAS is bought**, it is copy #2 indoors, and the offsite leg still has to exist
-   for the small canonical set. Its justification is LAN services, not 3-2-1.
+## 8. What this changes in the repo
 
-## 6. What this changes in the repo
+- **ADR-047's "media needs no offsite" clause stays true for the bytes** and gains a named
+  exception: the *index* of that media is canonical and is already protected. Its
+  unimplemented "mirror offsite" claim acquires an implementation path (§7.1) at $0.
+- The destination decision is **made**: R2 free tier for the canonical set, B2 as the
+  paid escalation at 10 GiB, Hetzner as the bulk escalation above 500 GiB.
+- The only missing input is the credential: a token minted by the owner, scoped to
+  write-and-list. A token with delete rights would silently undo §4.2.
 
-- `ADR-047`'s "media needs no offsite" clause **stays true for the bytes** and gains a
-  named exception: the *index* of that media is canonical and is already protected.
-  Its unimplemented "mirror offsite" claim gets an implementation path for the first
-  time (§5.1), at $0.
-- The destination decision is now **made**: R2 free tier for the canonical set, with
-  B2/Hetzner as the documented escalations. What remains is the credential ceremony —
-  a token minted by the owner, scoped to write-and-list only.
+## 9. Operational shape (why this is a rule and a check, not a skill)
 
-## Remaining uncertainty (do not treat as settled)
+`rclone` is **transport, not a backup plane** — ADR-082 decided this, and
+`odd/tasks/rclone-data-plane.md` says not to install it as a general data plane. The
+offsite mirror is the narrow exception, and it has exactly three failure modes:
+
+| Failure | Control |
+| --- | --- |
+| `sync` deletes at the destination | the rule mandates `copy`, never `sync` |
+| a credential with delete rights voids the design | credential capability check, tested by attempting a delete and expecting refusal |
+| the mirror silently stops | **freshness alert**: newest object older than the window |
+
+The third is the same defect class found in five Longhorn no-op groups and the OpenBao
+CronJob: a scheduled job that stops running reports nothing. Without the freshness check
+this would be a fourth `false clean`.
+
+## 10. Remaining uncertainty (do not treat as settled)
 
 1. **Hetzner prices were not readable in page HTML** (client-side price API); the
    €3.20/€10.90/€20.80/€40.60 ladder comes from a Hetzner-hosted table plus three
-   independent 2026 quotations. Confirm before committing money.
+   independent 2026 quotations. Confirm before committing money — every Hetzner figure in
+   §3 and §3.1 depends on it.
 2. **Scaleway's free tier contradicts itself** across its own pages (750 GB/90 days vs
    "75 GB every month" quoted by aggregators). Either way, not dependable.
-3. **R2's 10 GB is not documented as version-inclusive**; with locks and versioning, the
-   real free headroom at 7.6 GiB is fewer than 3 versions.
-4. **Infomaniak's object lock / append-only is undocumented**; do not assume it.
-5. **EUR→USD ≈1.08** is an assumption, not a source.
+3. **R2's 10 GB is not documented as version-inclusive**; with locks, real headroom at
+   7.6 GiB is fewer than three versions.
+4. **Infomaniak's object lock / append-only is undocumented**; do not assume it, and its
+   jurisdiction (CH, FADP) is the only one here that is neither US nor EU.
+5. **EUR→USD ≈ 1.08** and **CHF→USD ≈ 1.10** are assumptions, not sources.
 
 ## References
 
-- Vendor pages read 2026-11-25/26: `backblaze.com/cloud-storage/pricing`, `developers.cloudflare.com/r2/pricing`, `hetzner.com/storage/storage-box`, `scaleway.com/en/docs/object-storage/faq/`, `wasabi.com/pricing`, `idrive.com/s3-storage-e2/pricing`, `storj.io/pricing`, `infomaniak.com/en/swiss-backup/prices`
-- CISA, *Data Backup Options* — the canonical offsite requirement
+- Vendor pages read 2026-11-25/26: `backblaze.com/cloud-storage/pricing`,
+  `developers.cloudflare.com/r2/pricing`, `hetzner.com/storage/storage-box`,
+  `scaleway.com/en/docs/object-storage/faq/`, `wasabi.com/pricing`,
+  `idrive.com/s3-storage-e2/pricing`, `storj.io/pricing`,
+  `infomaniak.com/en/swiss-backup/prices`
+- CISA, *Data Backup Options* — the canonical statement of the offsite requirement
 - Veeam backup best practice — the 3-2-1-1-0 framing (one **immutable** copy)
-- `docs/research/storage-recoverability-taxonomy.md` — why the index is canonical and the bulk is not
-- `docs/conventions/backup-lanes.md` — R1-R10, and R3 (a same-failure-domain copy is rollback, not backup)
+- `docs/research/storage-recoverability-taxonomy.md` — why the index is canonical
+- `docs/conventions/backup-lanes.md` — R1–R10; R3 (same failure domain = rollback)

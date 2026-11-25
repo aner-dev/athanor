@@ -135,8 +135,8 @@ present):
 
 - Minimal CNPG: atuin `2Gi`, no separate WAL volume
   (`apps/atuin/base/storage/cluster-postgresql.yaml`).
-- Small app DB: linkding `5Gi` + `3Gi` WAL
-  (`apps/linkding/base/storage/database-postgres.yaml`).
+- Small app DB: miniflux `5Gi` + `3Gi` WAL
+  (`apps/miniflux/base/storage/cluster-postgresql.yaml`).
 - Large app DB: forgejo `60Gi` + `20Gi` WAL (check live file; ADR-079 cites
   an older `60Gi + 10Gi` — live manifest wins for numbers).
 - Small sqlite: headscale `5Gi` single PVC holding DB + keys
@@ -152,7 +152,7 @@ classes); shrinking is not — size up deliberately.
 
 | Workload shape | Engine | Class | Backup lane | Precedent |
 |---|---|---|---|---|
-| Multi-table relational, needs PITR / audit / concurrent writers | CNPG Cluster (`instances: 1`, PDB off, no anti-affinity on single node) | `longhorn-strict-local` (storage + walStorage, ADR-145) | Barman to `s3://athanor-backups/<app>/` (§5.5 minimum); CNPG PVCs excluded from Velero | linkding, forgejo, atuin |
+| Multi-table relational, needs PITR / audit / concurrent writers | CNPG Cluster (`instances: 1`, PDB off, no anti-affinity on single node) | `longhorn-strict-local` (storage + walStorage, ADR-145) | Barman to `s3://athanor-backups/<app>/` (§5.5 minimum); CNPG PVCs excluded from Velero | miniflux, forgejo, atuin (not deployed) |
 | Small single-writer control-plane state (nodes/users/keys, history, bookmarks engine needs PG but data is tiny) | sqlite file on a PVC | `longhorn-strict-local` | Longhorn snapshots + Velero file offsite; WAL-safe `.backup` copies, never live `tar` | headscale (ADR-079, binding) |
 | Cache, queues, re-downloadable pipelines | Files, no DB engine | `longhorn-media-xfs` or `longhorn-distributed` | Snapshots only, never S3 | Q2b rule |
 | Ephemerals, throwaway scratch | Files | `local-path-delete` (default) or `local-path-retain` if survival across churn matters | None | ADR-079 §2 |
@@ -180,7 +180,7 @@ WHEN table (which lane fires when):
 
 | Lane | Trigger | Mechanism | Destination |
 |---|---|---|---|
-| Barman WAL + base | Continuous + scheduled (`ScheduledBackup`; linkding precedent `0 0 2 * * *`, migrating to 10:00 norm) | CNPG `barmanObjectStore` | `s3://athanor-backups/<app>/` |
+| Barman WAL + base | Continuous + scheduled (`ScheduledBackup`; miniflux precedent `0 0 10 * * *`, the 10:00 norm) | CNPG `barmanObjectStore` | `s3://athanor-backups/<app>/` |
 | Velero file offsite | Scheduled `30 14 * * *` (after Barman 10:00; ADR-082 implementation note moved it off the 11:00 reboot window) + pre-upgrade on demand, TTL 30d | Velero Backup/Schedule + Kopia mover | RustFS BSL `s3://athanor-backups/velero/` (single shared *prefix* — one BSL cannot express per-app prefixes; never collides with Barman `<app>/` keys; split into per-app BSLs when a 2nd pilot lands). Repositories are **per namespace** under that prefix (`velero/kopia/<ns>`; measured 2026-11-25: two `BackupRepository` objects, each `Ready`), so "one repository" is never the right mental model — see `docs/research/kopia-engine-architecture.md` §4 |
 | Longhorn daily snapshot | Scheduled daily (`0 3 * * *`, retain 7 — `docs/conventions/longhorn-recurring-jobs.md`) | RecurringJob `task: snapshot`, per-app group | Local NVMe (`longhorn-snap` class) |
 | Longhorn weekly S3 | Scheduled weekly (`0 4 * * 0`, retain 4) | RecurringJob `task: backup` | `s3://athanor-backups/longhorn` (cluster defaultBackupStore, no per-job wiring) |
@@ -216,17 +216,18 @@ Exactly two classes, defined in
 - `longhorn-bak` (`type: bak`) — ships block deltas to the S3 backupTarget;
   deleting the VS prunes S3 blocks (`deletionPolicy: Delete`).
 
-`longhorn-snapshot-vsc` does not exist. Any manifest citing it is drift
-(linkding `volume-snapshot.yaml` is wired at
-`apps/linkding/base/kustomization.yaml:20` on `longhorn-snap`; it builds
-but stays inert until the ADR-108 `snapshot-controller` proves `readyToUse`
-live — the controller lands in this branch, the live proof is the pending
-human rootful-loop gate, not a kustomize miss). Grep for the string before authoring any snapshot manifest.
+`longhorn-snapshot-vsc` does not exist. Any manifest citing it is drift:
+both classes are defined in
+`infrastructure/controllers/core/storage/longhorn/base/storage/snapshot-class.yaml`,
+and app-level wiring on `longhorn-snap` is the same shape for any workload —
+the historical example lived in `apps/linkding/base/`, which is excluded from
+current doctrine (deployment under review). Grep for the class name before
+authoring any snapshot manifest.
 
 ### 5.5 Minimal-CNPG backup minimum
 
-Every CNPG Cluster ships, at minimum, the linkding-shaped backup stanza
-(`apps/linkding/base/storage/database-postgres.yaml` — additive, safe):
+Every CNPG Cluster ships, at minimum, the miniflux-shaped backup stanza
+(`apps/miniflux/base/storage/cluster-postgresql.yaml` — additive, safe):
 
 ```yaml
 backup:
@@ -254,9 +255,10 @@ class-wide selectors on shared classes):
 - Daily local snapshot `0 3 * * *`, retain 7; weekly S3 backup
   `0 4 * * 0`, retain 4; `concurrency: 1`.
 - Cross-plane stagger (single-node I/O): Barman base backups 10:00,
-  Velero file backups 11:00, TTL 30d. Pre-existing `02:00` schedules
-  (e.g. linkding `backup-pg.yaml`) migrate to the stagger at execution
-  time after live verification — never silently.
+  Velero file backups 14:30, TTL 30d. A pre-existing `02:00` schedule migrates
+  to the stagger at execution time after live verification — never silently.
+  (Every CNPG `ScheduledBackup` today already runs at 10:00 UTC: miniflux
+  `apps/miniflux/base/storage/backup-pg.yaml`.)
 - Longhorn S3 stays the on-demand + weekly-complement lane (§5.3); the
   offsite SSOT is the Velero BSL.
 

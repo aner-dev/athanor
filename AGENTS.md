@@ -132,6 +132,7 @@ When creating an ADR, follow ADR-053 lifecycle + ADR-055 governance + atomic IND
 ### Other References
 - **Conventions:** `docs/conventions/` — naming, labels, file structure, manifest patterns.
 - **Guides:** `docs/guides/` — operational procedures (networking, secrets, storage, CI).
+- **Ente Photos (self-hosted):** `apps/ente/` is Museum (Go API) + web SPA + a CNPG plane, reachable only as `ente-api.athanor.local` (API) and `photos.athanor.local` (desktop SPA). Read `.agents/skills/ente-operator/SKILL.md` before touching it: the `ENTE_*` env contract (a `museum.yaml` mount is an unverified WORKDIR assumption), `/ping` as the only health route, the two S3 lanes, onboarding order and the restore-drill gate. WHAT lives in `docs/guides/ente-mobile-integration.md`, `ente-backup-strategy.md` and `ente-multi-user-setup.md`; the vehicle decision is ADR-149.
 - **Choosing a torrent provider (trackers):** `docs/guides/torrent-provider-criteria.md` is the decision filter every provider must pass (five hard gates, then scoring); the only sanctioned source of domains is the Prowlarr indexer definition. Read it before proposing, agreeing to, or wiring any tracker — and never tick a row for the operator. Terms: `torrent-provider`, `tracker`, `indexer`, `coverage-gap`, `domain-surface`, `seed-obligation` in `docs/conventions/ubiquitous-language.md`.
 - **TILs:** `docs/til/` — non-obvious learnings and gotchas.
 - **Host-plane state the cluster has to see:** publish it as a series from the

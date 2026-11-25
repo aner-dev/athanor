@@ -1,0 +1,24 @@
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: ente-http
+  namespace: ente
+spec:
+  parentRefs:
+    - name: internal-gateway
+      namespace: kube-system
+      sectionName: websecure
+  hostnames:
+    # <service>.athanor.local (docs/conventions/dns-subdomains.md). Off-LAN
+    # MagicDNS name is a T4 input; no public gateway or .fyi hostname exists.
+    - "photos.athanor.local"
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      # service.web generates ente-web: global.fullnameOverride is `ente`
+      # and two services are declared, so the identifier is the suffix.
+      backendRefs:
+        - name: ente-web
+          port: 3000

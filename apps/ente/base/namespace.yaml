@@ -1,0 +1,19 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: ente
+  labels:
+    # Capability labels are written here (docs/guides/namespace-label-contract.md
+    # §1). Machinery/governance labels come from ../kustomization.yaml, never
+    # duplicated on resources.
+    athanor.io/network-zone: "apps"
+    athanor.io/gateway: internal
+    # ADR-052 layer 1: the namespace half of the RustFS two-layer contract.
+    # The pod half is injected by defaultPodOptions.labels in helm-release.yaml,
+    # so no workload document repeats either key.
+    athanor.io/s3-client: "true"
+    # Pod Security Standards admission (platform-admission plane, not capability).
+    pod-security.kubernetes.io/enforce: "restricted"
+    pod-security.kubernetes.io/enforce-version: "latest"
+    pod-security.kubernetes.io/warn: "restricted"
+    pod-security.kubernetes.io/warn-version: "latest"

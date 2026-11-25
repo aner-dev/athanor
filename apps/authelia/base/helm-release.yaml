@@ -308,7 +308,7 @@ spec:
               - "rustfs.athanor.local"
               # s3.athanor.local is the same machine surface as rustfs.athanor.local,
               # addressed by the endpoint Museum hands to clients in presigned URLs:
-              # no cookie can exist on that path (ADR-147).
+              # no cookie can exist on that path (ADR-149).
               - "s3.athanor.local"
               - "vpn.athanor.local"
             policy: "bypass"

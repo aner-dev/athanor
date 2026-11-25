@@ -71,8 +71,8 @@ Not applicable: §2 found five present surfaces.
 | Assertions | 6 passed / 0 failed / 0 not-run |
 | Unverifiable surfaces | upstream test suite (not surveyed); Feishin's theme *selection* is renderer-store state, reachable only by a human in the UI |
 | Blocked assertions | none |
-| Envelope verdict (not this plan's) | `scripts/check-testing-contract.sh` on `cbb03096c` → `probes: 7 \| PASS 2 \| SKIP 5 \| FAIL 0` → **`INCOMPLETE`**, because five probes need a declared cluster lane, not because anything failed |
-| Pre-PR phase | `accepted` (workload) + `INCOMPLETE` (envelope) — **not a pass** |
+| Envelope verdict (not this plan's) | `CONFORMANCE_CLUSTER=live mise run testing:contract` → `probes: 7 \| PASS 4 \| SKIP 3 \| FAIL 0` → **`INCOMPLETE`**: P4 cnp-connectivity, P5 storage and P7 secrets are k3d probes, and `live` never satisfies a k3d probe |
+| Pre-PR phase | `accepted` (workload) + `INCOMPLETE` (envelope) — **not a pass**, and the named vehicle for the missing half is a k3d cluster |
 
 ### Envelope verdict, and the measurement error that preceded it
 
@@ -82,8 +82,10 @@ The `FAIL` readings came from running `mise run testing:contract` in the princip
 
 What actually holds, measured on the merged tip:
 
-- `probes: 7 | PASS 2 | SKIP 5 | FAIL 0`.
-- The five `SKIP`s each need a cluster, and the checker says so itself: `declare CONFORMANCE_CLUSTER=k3d|live in the lane`.
+- With the lane declared `live`: `probes: 7 | PASS 4 | SKIP 3 | FAIL 0`, so the live-observable half is green.
+- Undeclared (`none`): `probes: 7 | PASS 2 | SKIP 5 | FAIL 0`.
+- The three remaining `SKIP`s are exactly the k3d probes — P4 cnp-connectivity, P5 storage, P7 secrets — and the checker is explicit that `live` never satisfies them.
+- Closing them needs a disposable k3d cluster with Flux bootstrapped, i.e. the `k3d-local-dev` lane. Not run: the host reported 27 GB total with 21 GB in use and 5 GB available at the time, and a Cilium+Flux bootstrap on that headroom risks pressuring the node that runs the homelab. Recorded as a resource decision, not skipped silently.
 - No envelope probe fails. The pair is `accepted + INCOMPLETE`, and the missing half is a **lane declaration**, which is this feature's own gap and not another owner's debt.
 
 The contract improvements this feature was previously accused of breaking landed long before its window: `968a0ccd1` (testnet secrets) and `efde6c245` (review blockers on PR 886) among others.

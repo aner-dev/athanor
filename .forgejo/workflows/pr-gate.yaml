@@ -156,8 +156,9 @@ jobs:
       # run in CI mode on a PR whose head follows this commit — then drop
       # continue-on-error and rename to GATE. The rule it enforces is
       # docs/conventions/backup-lanes.md-adjacent doctrine, not backup logic:
-      # one physical copy per shared skill name
-      # (odd/tasks/skill-tree-consolidation.md S5/S6).
+      # one skill tree only: `.opencode/skills/` must not exist (S15 of
+      # odd/tasks/agentic-harness-standard.md; retirement in
+      # odd/tasks/retire-opencode-skills.md).
       - name: One physical copy per shared skill name (SIGNAL — never blocks)
         continue-on-error: true
         run: bash scripts/check-skill-parity.sh

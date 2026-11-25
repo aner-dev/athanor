@@ -71,16 +71,21 @@ Not applicable: §2 found five present surfaces.
 | Assertions | 6 passed / 0 failed / 0 not-run |
 | Unverifiable surfaces | upstream test suite (not surveyed); Feishin's theme *selection* is renderer-store state, reachable only by a human in the UI |
 | Blocked assertions | none |
-| Envelope verdict (not this plan's) | `scripts/check-testing-contract.sh` → `FAIL` — P1 vmservicescrape and P7 secrets are red on `forgejo/main` |
-| Pre-PR phase | `accepted` (workload) + `FAIL` (envelope) — **not a pass** |
+| Envelope verdict (not this plan's) | `scripts/check-testing-contract.sh` on `cbb03096c` → `probes: 7 \| PASS 2 \| SKIP 5 \| FAIL 0` → **`INCOMPLETE`**, because five probes need a declared cluster lane, not because anything failed |
+| Pre-PR phase | `accepted` (workload) + `INCOMPLETE` (envelope) — **not a pass** |
 
-### Envelope failure attribution
+### Envelope verdict, and the measurement error that preceded it
 
-Both red probes belong to other lanes, and that was measured rather than assumed:
+**Corrected 2026-11-25.** The first version of this section claimed a regression on `main` and attributed it to another lane. That claim was wrong, and the way it was wrong is worth keeping here.
 
-- The two contract scripts exit `0` at `a7dfab1c8`, the base before this feature's merge window, so both regressions arrived inside the window.
-- None of this feature's six merge commits touches a file outside `apps/media/navidrome`, `apps/media/beets`, `docs/`, `scripts/`, `templates/`, `tests/`, `odd/` — verified per commit with `git diff --name-only`.
-- `P7` was broken by `e5fd48dff` and `89d01426f` (`feat(ente): declare … payload contract entry`), which declare three of four payload entries.
-- `P1` points at `infrastructure/controllers/extended/observability/victoriametrics/base/reference/values-vm-probe.yaml`, outside this feature's surface.
+The `FAIL` readings came from running `mise run testing:contract` in the principal checkout, which sits on local `main` at `38146a2f0` — **1691 commits behind `forgejo/main`**. A stale tree is not evidence: the two contract scripts fail there and pass on `a7dfab1c8` and on `cbb03096c`, so what looked like a regression inside this feature's merge window was an old tree reporting old debt that had already been paid.
 
-So the workload half is green and the envelope half is somebody else's debt. Recording the pair honestly is the point: `accepted + FAIL` is not `PASS`, and this plan must not be read as one.
+What actually holds, measured on the merged tip:
+
+- `probes: 7 | PASS 2 | SKIP 5 | FAIL 0`.
+- The five `SKIP`s each need a cluster, and the checker says so itself: `declare CONFORMANCE_CLUSTER=k3d|live in the lane`.
+- No envelope probe fails. The pair is `accepted + INCOMPLETE`, and the missing half is a **lane declaration**, which is this feature's own gap and not another owner's debt.
+
+The contract improvements this feature was previously accused of breaking landed long before its window: `968a0ccd1` (testnet secrets) and `efde6c245` (review blockers on PR 886) among others.
+
+The lesson, recorded because it cost a false accusation: **run repo tooling from the tree being claimed, never from the principal checkout.** `AGENTS.md` says it plainly — stale doctrine is not evidence — and this plan is the receipt.

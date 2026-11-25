@@ -67,7 +67,7 @@ Absolute caps: total steady-state requests ≤ 7000m CPU / 24Gi memory.
 | radarr/init-media-movies | 1 | 10m / 32Mi | 100m / 64Mi | apps/media/radarr/base/helm-release.yaml |
 | mylar3/mylar3 | 1 | 200m / 512Mi | 2000m / 2Gi | apps/media/mylar3/base/helm-release.yaml |
 | mylar3/init-media-comics | 1 | 10m / 32Mi | 100m / 64Mi | apps/media/mylar3/base/helm-release.yaml |
-| librarr/librarr | 1 | 500m / 512Mi | 1000m / 1024Mi | apps/media/librarr/base/helm-release.yaml |
+| librarr/librarr | 1 | 200m / 256Mi | 1000m / 1024Mi | apps/media/librarr/base/helm-release.yaml |
 | librarr/init-media-books | 1 | 10m / 32Mi | 100m / 64Mi | apps/media/librarr/base/helm-release.yaml |
 | games-publish/games-publish [CronJob] | 1 | 100m / 128Mi | 1000m / 512Mi | apps/media/games/base/cronjob-publish.yaml |
 | romm/romm | 1 | 300m / 512Mi | 1500m / 2Gi | apps/media/romm/base/helm-release.yaml |
@@ -93,10 +93,10 @@ Absolute caps: total steady-state requests ≤ 7000m CPU / 24Gi memory.
 
 ## Steady-state totals (CronJobs/Jobs excluded — scheduled only; DaemonSets in own bucket)
 
-- Requests: **6140m CPU / 13824Mi (13.50Gi)**
+- Requests: **5840m CPU / 13568Mi (13.25Gi)**
 - Limits: **34550m CPU / 50336Mi**
-- Headroom vs workload budget: **1860m CPU / 14848Mi** free
-- Headroom vs absolute request caps: **860m CPU / 10752Mi** free
+- Headroom vs workload budget: **2160m CPU / 15104Mi** free
+- Headroom vs absolute request caps: **1160m CPU / 11008Mi** free
 - DaemonSets (node-agents, own section): **0m CPU / 0Mi**
 - Scheduled (CronJob/Job, not steady-state): **2180m CPU / 4112Mi**
 

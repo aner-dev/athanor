@@ -187,6 +187,33 @@ spec:
         - "CNPG Cluster ente-db (backup object store)"
       notes: "Bucket-scoped RustFS credential for bucket athanor-backups/ente, issued outside OpenBao."
 
+    # --- ente ------------------------------------------------------------
+    - namespace: ente
+      path: k8s/ente/ente
+      responsibility: secrets
+      target:
+        secretName: ente-secrets
+        keys:
+          key_encryption: ENTE_KEY_ENCRYPTION
+          key_hash: ENTE_KEY_HASH
+          jwt_secret: ENTE_JWT_SECRET
+      properties:
+        - name: key_encryption
+          generator: random:hex32
+          rotationClass: generated
+          rotationOwner: converge
+        - name: key_hash
+          generator: random:hex32
+          rotationClass: generated
+          rotationOwner: converge
+        - name: jwt_secret
+          generator: random:hex32
+          rotationClass: generated
+          rotationOwner: converge
+      consumers:
+        - "Museum key material (ENTE_KEY_ENCRYPTION, ENTE_KEY_HASH, ENTE_JWT_SECRET)"
+      notes: "Losing key_encryption loses every encrypted object; key_encryption and key_hash must never be rotated after the first write."
+
     # --- forgejo ---------------------------------------------------------
     - namespace: forgejo
       path: k8s/forgejo/forgejo

@@ -1,14 +1,16 @@
 # Pilot schedule: headscale sqlite file workload (single-node canonical sqlite,
 # longhorn-strict-local). CNPG data EXCLUDED — Barman owns DB backups
 # (guide §5.3); linkding/forgejo/atuin Clusters must never land here.
-# Stagger: Velero 11:00 after Barman 10:00 (single-node NVMe I/O), TTL 30d.
+# Stagger: Barman 10:00, Velero 14:30 (single-node NVMe I/O), TTL 30d.
+# Moved off 11:00: the node reboots in that window and all 22 Failed Backups
+# landed 1-10 min after a boot (DNS/S3 refused). ADR-082 records the exception.
 apiVersion: velero.io/v1
 kind: Schedule
 metadata:
   name: headscale-daily-file-offsite
   namespace: velero
 spec:
-  schedule: "0 11 * * *"
+  schedule: "30 14 * * *"
   template:
     ttl: 720h # 30d
     includedNamespaces:

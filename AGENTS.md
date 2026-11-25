@@ -53,6 +53,7 @@ Human interactive shell is **zsh**: any command handed to the user must be zsh-s
 - **Namespace labels:** workload namespace labels and peer intent follow `.agents/skills/namespace-contract/SKILL.md` (loaded from `.agents/`, not `.opencode/`).
 - **Post-merge Vaultwarden verification:** read-only verdicts for the merged workload follow `.agents/skills/vaultwarden-live-verification/SKILL.md` (probe orchestration only; datapath diagnosis stays in `cilium-datapath-debug`).
 - **Rabby/Ravi interactions:** load `.agents/skills/rabby/SKILL.md` for phone-custody, receiver/QR and OWS-boundary guidance; seeds never enter chat or git.
+- **Contaduría routing:** load `.agents/skills/contaduria-router/SKILL.md` (ADR-143/144) for fiscal-lane ownership: routine Factura E drafts are self-service `CANDIDATE_ONLY`, the human emits and captures CAE, licensed acts/triggers escalate to the contador, and the agent never signs or submits.
 
 
 ## Operating Boundaries

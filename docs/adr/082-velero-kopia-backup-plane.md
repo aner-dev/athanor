@@ -35,6 +35,10 @@ Two questions must be locked before T2 implementation: (A) why Velero over every
 3. **Schedules stay staggered for single-node I/O.** Barman 10:00, Velero 11:00, TTL 30d. Existing 02:00 schedules migrate at execution time after live verification.
 4. **Revisit only on named triggers.** A Velero replacement lands upstream with S3-compatible CSI+FSB parity and a Flux-manageable chart; or Kopia is removed/deprecated by Velero upstream; or measured restore failures trace to the mover. Until then, alternatives stay rejected.
 
+## Implementation note (2026-11-24)
+
+The live Schedule cron was moved from `0 11 * * *` to `30 14 * * *` because the single node reboots in the 11:00–12:00Z window; all 22 Failed scheduled Backups landed 1–10 min after a boot (DNS/S3 refused). This is a timing mitigation, not a change to Decision item 3: ownership, mover and the 30-day TTL are untouched. The host reboot root cause stays tracked in `odd/tasks/velero-daily-schedule-reliability.md`. Historical Failed CRs must age out of the harness window or the check narrowed by an explicit follow-up; they are never deleted to hide the signal.
+
 ## Considered Options
 
 ### A. Velero vs alternatives

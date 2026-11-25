@@ -8,11 +8,12 @@ data:
   # {"is": {"genre": "..."}} or {"contains": {"pansofiaperiod": "..."}}.
   # No rules/conditions/operator nesting.
   #
-  # CAVEAT (no live proof in this slice): these files are mounted at
-  # /music/playlists, NESTED inside the producer-owned qbittorrent-data
-  # subPath mounted at /music. Nested mounts need pre-merge k3d or post-merge
-  # live verification of visibility and reimport-on-scan; a render only
-  # proves the manifest shape.
+  # CONFIRMED INCIDENT (2026-11-24): the /music/playlists ConfigMap mount,
+  # nested in the read-only /music subPath, failed with
+  # `mkdirat /music/playlists: read-only file system` and caused
+  # CrashLoopBackOff. A live patch removed the mount and restored the pod;
+  # this ConfigMap stays declarative-only until a separate safe delivery
+  # slice. No reimport-on-scan is claimed.
   baroque.nsp: |
     {
       "name": "Pansofia - Baroque",

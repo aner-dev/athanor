@@ -1,0 +1,54 @@
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMRule
+metadata:
+  name: capacity-pressure-rules
+  namespace: victoriametrics
+  labels:
+    app.kubernetes.io/name: victoriametrics
+    athanor.io/rule: "true"
+spec:
+  groups:
+    # --------------------------------------------------------------------------
+    # Capacity pressure — live complement of the git-declared inventory
+    # (scripts/capacity-cluster-inventory.sh + docs/guides/capacity-cluster-plane.md).
+    # Lesson 2026-11-25: git declared 5890m while the scheduler saw 11950m
+    # (Longhorn instance-manager, flux-system, kube-system are not in git).
+    # The gate stops git-declared growth; these rules watch live pressure.
+    # Thresholds are tunables: 90% of the absolute caps (7000m / 24Gi) and
+    # Pending >15m (flux intervals are 1h; 15m catches real stalls without
+    # paging on every CronJob blip). Adjust numbers + text together.
+    # --------------------------------------------------------------------------
+    - name: capacity.pressure.alerts
+      interval: 1m
+      labels:
+        alertgroup: observability
+      rules:
+        - alert: CapacityPendingPods
+          expr: |
+            max_over_time(kube_pod_status_phase{phase="Pending"}[15m]) > 0
+          for: 15m
+          labels:
+            severity: critical
+          annotations:
+            summary: "Pods Pending >15m: the scheduler cannot place work"
+            description: "At least one pod stayed Pending for 15m (Insufficient cpu or WFFC). Check `kubectl get events` for FailedScheduling and the headroom line in docs/guides/capacity-cluster-plane.md."
+
+        - alert: CapacityRequestsCpuHigh
+          expr: |
+            sum(kube_pod_container_resource_requests{resource="cpu"}) > 6.3
+          for: 30m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Live CPU requests above 90% of the absolute cap"
+            description: "Live requests are {{ $value }} cores vs the 7000m absolute cap (docs/conventions/hardware-limits.md). Steady for 30m: open a rightsizing round (odd/tasks/resource-management.md), do not raise the cap."
+
+        - alert: CapacityRequestsMemoryHigh
+          expr: |
+            sum(kube_pod_container_resource_requests{resource="memory"}) > 2.32e10
+          for: 30m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Live memory requests above 90% of the absolute cap"
+            description: "Live requests are {{ $value }} bytes vs the 24Gi absolute cap (docs/conventions/hardware-limits.md). Steady for 30m: open a rightsizing round, do not raise the cap."

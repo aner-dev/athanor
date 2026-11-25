@@ -3,21 +3,28 @@ kind: ConfigMap
 metadata:
   name: navidrome-pansofia-playlists
 data:
-  # Minimal Navidrome 0.64.2 .nsp smart playlists: the exact parse_nsp.go
-  # shape is top-level name/comment/public/all/sort with rules such as
-  # {"is": {"genre": "..."}} or {"contains": {"pansofiaperiod": "..."}}.
-  # No rules/conditions/operator nesting.
+  # Navidrome 0.64.2 .nsp smart playlists: the exact parse_nsp.go shape is
+  # top-level name/comment/public/all/sort with rules such as
+  # {"is": {"genre": "..."}}. No rules/conditions/operator nesting.
   #
-  # CONFIRMED INCIDENT (2026-11-24): the /music/playlists ConfigMap mount,
-  # nested in the read-only /music subPath, failed with
-  # `mkdirat /music/playlists: read-only file system` and caused
-  # CrashLoopBackOff. A live patch removed the mount and restored the pod;
-  # this ConfigMap stays declarative-only until a separate safe delivery
-  # slice. No reimport-on-scan is claimed.
+  # Every rule filters on `genre`, deliberately. `genre` is a FIRST-CLASS
+  # Navidrome field (it is a column on media_file and a filterable smart
+  # playlist key), so a .nsp that names it is guaranteed to parse and to
+  # resolve. A custom tag such as PansofiaPeriod is only extracted into the
+  # media_file.tags JSON blob; no Navidrome smart-playlist key is proven to
+  # read it, so the earlier `{"contains": {"pansofiaperiod": ...}}` rule was
+  # a guess and is replaced. PansofiaPeriod stays an optional second axis
+  # read by the PKM adapter, never a playlist gate.
+  #
+  # Mounted at the top-level /playlists path (see helm-release persistence),
+  # which is what PlaylistsPath points to. The earlier /music/playlists mount
+  # was NESTED inside the read-only /music subPath and failed with
+  # `mkdirat /music/playlists: read-only file system`, CrashLooping the pod
+  # (2026-11-24). Read-only is fine here: .nsp are imported, never written.
   baroque.nsp: |
     {
       "name": "Pansofia - Baroque",
-      "comment": "GENRE fallback; PansofiaPeriod stays optional",
+      "comment": "Period SSOT is genre; PansofiaPeriod stays optional",
       "public": true,
       "all": [
         { "is": { "genre": "Baroque" } }
@@ -27,17 +34,17 @@ data:
   classicism.nsp: |
     {
       "name": "Pansofia - Classicism",
-      "comment": "Optional custom-tag path via PansofiaPeriod",
+      "comment": "Period SSOT is genre; PansofiaPeriod stays optional",
       "public": true,
       "all": [
-        { "contains": { "pansofiaperiod": "Classicism" } }
+        { "is": { "genre": "Classicism" } }
       ],
       "sort": "album"
     }
   romanticism.nsp: |
     {
       "name": "Pansofia - Romanticism",
-      "comment": "GENRE fallback; PansofiaPeriod stays optional",
+      "comment": "Period SSOT is genre; PansofiaPeriod stays optional",
       "public": true,
       "all": [
         { "is": { "genre": "Romanticism" } }

@@ -94,6 +94,26 @@ backed up twice"). The trap that makes this rule fail silently:
   when Velero takes it. Only data movement (`snapshotMoveData` / FSB to the
   object store) leaves the node.
 
+### Two Schedule shapes, chosen by namespace composition
+
+The mechanism is the same everywhere; what changes is which volumes are
+*eligible*. Pick by what the namespace contains:
+
+| Namespace composition | Schedule defaults | How a workload gets in |
+| --- | --- | --- |
+| **Uniform** — every volume belongs to the same lane | `defaultVolumesToFsBackup: true`, `snapshotVolumes: true`, `snapshotMoveData: true` | by being in the namespace. Precedent: `headscale-daily-file-offsite` |
+| **Mixed** — canonical configs next to bulk data | `defaultVolumesToFsBackup: false`, `snapshotVolumes: false` | opt-in per pod: `backup.velero.io/backup-volumes: <volume>`. Precedent: `media-canonical-daily` (mylar3's `config` only) |
+
+Why the mixed shape inverts both defaults: in a namespace that holds ~18 app
+configs *and* a 60 GiB library, any implicit default either copies the library a
+second time (R2) or snapshots it through `snapshotMoveData` — the same trap as
+`backup-volumes-excludes` (§4). **`snapshotVolumes: true` is the dangerous default
+in a mixed namespace**, not the safe one.
+
+Why not one Schedule per workload: each adds an object, a window and a maintenance
+surface on a single node. The namespace owns the *exclusion* decision; the pod
+annotation owns the *inclusion*.
+
 ## 5. RPO/RTO classes
 
 Declared per workload; the lane must satisfy the class, not the reverse. Numbers

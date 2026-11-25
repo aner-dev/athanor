@@ -5,4 +5,3 @@ resources:
   - ../base
   # T3 (backup-plane-coverage): Longhorn RecurringJobs live in longhorn-system
   # (own overlay — base's namespace pin would rewrite them; pin-escape rule).
-  - ../base/storage

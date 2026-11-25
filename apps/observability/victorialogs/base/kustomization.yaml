@@ -4,7 +4,6 @@ resources:
   - namespace.yaml
   - repository-oci.yaml
   - helm-release.yaml
-  - storage
   - networking
   - observability
 

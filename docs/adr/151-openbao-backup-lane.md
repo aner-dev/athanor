@@ -1,4 +1,4 @@
-# ADR-150: OpenBao Backup Lane — an Application Export, Not a Volume Copy
+# ADR-151: OpenBao Backup Lane — an Application Export, Not a Volume Copy
 
 ## Status
 

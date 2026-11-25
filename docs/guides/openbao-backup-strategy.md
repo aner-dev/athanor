@@ -6,7 +6,7 @@ crash-consistent volume copy is the wrong artefact, and its ability to *open* th
 artefact depends on a second OpenBao instance. This page records the whole chain,
 what each piece protects, how a restore actually works, and what is still missing.
 
-Deciding ADR: [ADR-150](../adr/150-openbao-backup-lane.md). Storage and pre-upgrade
+Deciding ADR: [ADR-151](../adr/151-openbao-backup-lane.md). Storage and pre-upgrade
 rationale: [ADR-033](../adr/033-openbao-raft-storage-and-pre-upgrade-hook-strategy.md)
 (Accepted).
 
@@ -90,7 +90,7 @@ exist** in the tree, and the schedule it documented (`0 3 * * *`) is `0 10 * * *
 in the manifest. A claimed gate that is not there is the same defect class as a
 green job that snapshots nothing — declared protection, absent mechanism. Corrected
 in the same change as this page; whether to *implement* the pre-upgrade gate is
-ADR-150's decision, not a docs fix.
+ADR-151's decision, not a docs fix.
 
 ## 7. Open items
 
@@ -104,7 +104,7 @@ ADR-150's decision, not a docs fix.
 
 ## References
 
-- [ADR-150](../adr/150-openbao-backup-lane.md) — the decision this page implements
+- [ADR-151](../adr/151-openbao-backup-lane.md) — the decision this page implements
 - [ADR-033](../adr/033-openbao-raft-storage-and-pre-upgrade-hook-strategy.md) — integrated Raft + pre-upgrade lifecycle gate
 - `infrastructure/controllers/core/security/openbao/base/storage/openbao-cronjob-scheduled-backup.yaml` — the lane
 - `infrastructure/controllers/core/security/openbao/base/storage/recurring-jobs-transit.yaml` — the seal's lane

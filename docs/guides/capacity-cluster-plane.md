@@ -30,7 +30,6 @@ Absolute caps: total steady-state requests ≤ 7000m CPU / 24Gi memory.
 | main/main | 1 | 300m / 384Mi | 1000m / 768Mi | apps/forgejo-runner/base/helm-release.yaml |
 | main/sampler | 1 | 10m / 32Mi | 100m / 64Mi | apps/forgejo-runner/base/helm-release.yaml |
 | museum/museum | 1 | 200m / 256Mi | 500m / 512Mi | apps/ente/base/helm-release.yaml |
-| web/web | 1 | 50m / 64Mi | 100m / 128Mi | apps/ente/base/helm-release.yaml |
 | authelia-in-cluster-issuer/nginx [Deployment] | 1 | 10m / 16Mi | MISSING / 64Mi | apps/authelia/base/networking/in-cluster-issuer/deployment.yaml |
 | portfolio-site/app | 1 | 50m / 64Mi | 100m / 128Mi | apps/portfolio-site/base/helm-release.yaml |
 | cloudflared/cloudflared [Deployment] | 1 | 50m / 64Mi | 100m / 128Mi | apps/portfolio-site/base/cloudflared-deployment.yaml |
@@ -93,10 +92,10 @@ Absolute caps: total steady-state requests ≤ 7000m CPU / 24Gi memory.
 
 ## Steady-state totals (CronJobs/Jobs excluded — scheduled only; DaemonSets in own bucket)
 
-- Requests: **5550m CPU / 13600Mi (13.28Gi)**
-- Limits: **34650m CPU / 50400Mi**
-- Headroom vs workload budget: **2450m CPU / 15072Mi** free
-- Headroom vs absolute request caps: **1450m CPU / 10976Mi** free
+- Requests: **5500m CPU / 13536Mi (13.22Gi)**
+- Limits: **34550m CPU / 50272Mi**
+- Headroom vs workload budget: **2500m CPU / 15136Mi** free
+- Headroom vs absolute request caps: **1500m CPU / 11040Mi** free
 - DaemonSets (node-agents, own section): **0m CPU / 0Mi**
 - Scheduled (CronJob/Job, not steady-state): **2180m CPU / 4112Mi**
 

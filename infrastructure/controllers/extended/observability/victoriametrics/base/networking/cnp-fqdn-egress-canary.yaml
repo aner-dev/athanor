@@ -25,11 +25,16 @@
 #   local :53 lane would also be the wrong test: the incident is the FQDN
 #   proxy's redirect, not DNS reachability.
 #
-# NO `toPorts[].rules.dns`, ON PURPOSE
-#   Every FQDN egress lane in this repo is `toFQDNs` (exemplar
-#   apps/renovate/base/networkpolicy.yaml:50-53,55-75); no CNP carries an L7
-#   DNS rule today. Introducing a second L7 DNS-proxy mechanism is not this
-#   task — the canary must measure the path the workloads actually use.
+# `toPorts[].rules.dns` ENGAGED ON PURPOSE (2026-11-25, lane fix/canary-dns-rules)
+#   The redirect used to be missing here on purpose: with a broken pod->proxy
+#   hand-off, engaging it took DNS down (postmortem-2026-11-15). That hand-off
+#   is now guarded on the node by G1 (`ip rule prio 8 iif lo fwmark
+#   0x200/0xf00 lookup main`, scripts/cilium-dns-handoff-guard.sh — measured
+#   in K3D x2 paths, applied on athanor-node-01, gate clean), so the redirect
+#   is safe to engage on this single canary first. Blast radius: one CronJob,
+#   one FQDN, canary-gated; rollback = revert this file.
+#   The GATE (tests/scripts/test-ccnp-dns-l7-absent.sh) guards the DNS PLANE
+#   (ccnp-coredns.yaml), not workload CNPs — this file is out of its scope.
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:
@@ -62,3 +67,6 @@ spec:
         - ports:
             - port: "443"
               protocol: TCP
+          rules:
+            dns:
+              - matchName: "quay.io"

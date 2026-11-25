@@ -228,19 +228,25 @@ justified by closing this gap, because it does not close it.
 
 ## 9. Operational shape (why this is a rule and a check, not a skill)
 
-`rclone` is **transport, not a backup plane** — ADR-082 decided this, and
-`odd/tasks/rclone-data-plane.md` says not to install it as a general data plane. The
-offsite mirror is the narrow exception, and it has exactly three failure modes:
+`rclone` is a **transport**, and a bucket-level mirror must not be mistaken for a second
+backup plane. `backup-lanes.md` **R2** ("one byte, one lane", ADR-082 decision 1) forbids
+a PVC being covered by two *lanes*; mirroring the bucket that Lane A already wrote to is
+a **replication** of that output, not a second lane over the same byte, and it does not
+re-open that rule. State the distinction explicitly in the rule text so nobody cites R2
+against the mirror, or cites the mirror as evidence a workload is covered — it is not.
+
+The mirror has exactly three failure modes:
 
 | Failure | Control |
 | --- | --- |
 | `sync` deletes at the destination | the rule mandates `copy`, never `sync` |
-| a credential with delete rights voids the design | credential capability check, tested by attempting a delete and expecting refusal |
+| a credential with delete rights voids the design (§4.2) | capability check: attempt a delete, expect refusal |
 | the mirror silently stops | **freshness alert**: newest object older than the window |
 
 The third is the same defect class found in five Longhorn no-op groups and the OpenBao
 CronJob: a scheduled job that stops running reports nothing. Without the freshness check
-this would be a fourth `false clean`.
+this would be a fourth `false clean`. That is why the artefact is a rule plus a check,
+not a skill — a skill loads by description match and cannot detect silence.
 
 ## 10. Remaining uncertainty (do not treat as settled)
 

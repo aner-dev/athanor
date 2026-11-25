@@ -30,10 +30,11 @@
 #
 # Contract (report-only, fail-loud, never silent green):
 #   exit 0 = every discovered VIP answered TCP on a known service port.
-#   exit 1 = one or more VIPs dark (alert pushed, or push attempted).
+#   exit 1 = one or more VIPs dark (alert pushed, or push attempted),
+#            including a VIP with no known service ports (discovery
+#            gap — fail-loud, never assumed healthy).
 #   exit 2 = state could not be determined: missing tools, no VIPs discovered
-#            and none given, a VIP with no known service ports (discovery
-#            gap — fail-loud, never assumed healthy), API unreachable, or the
+#            and none given, API unreachable, or the
 #            ntfy push failed.
 # A scheduled run with nowhere to push, or nothing checked, is a failure —
 # the exact blindness this watchdog exists to prevent.

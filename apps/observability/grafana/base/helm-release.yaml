@@ -149,7 +149,7 @@ spec:
             editable: false
             # Live Service is the helm fullname with doubled prefix
             # (T6 live 2026-10-30: single-prefix name NXDOMAIN).
-            url: http://victorialogs-victorialogs-victoria-logs-single-server.victorialogs.svc.cluster.local:9428
+            url: http://vlogs-server.victorialogs.svc.cluster.local:9428 # renamed via fullnameOverride (victorialogs shortname fix 2026-11-25)
           # T4 (traces leg, S3): VictoriaTraces primary via the documented
           # Jaeger Query Service path (/select/jaeger serves /api/* —
           # docs.victoriametrics.com/victoriatraces/querying, verified

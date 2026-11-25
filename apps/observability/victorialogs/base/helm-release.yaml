@@ -13,6 +13,17 @@ spec:
 
   # -- Helm Values (victoria-logs-single 0.13.9) --
   values:
+    # fullnameOverride: the default release-based name
+    # (victorialogs-victorialogs-victoria-logs-single-server, 60ch) plus the
+    # controller-revision hash exceeds the 63ch label limit, so ANY spec
+    # change bricks pod creation (FailedCreate, incident 2026-11-25: our
+    # requests resize deleted the running pod and the replacement never
+    # scheduled). `vlogs` keeps every derived name short. NOTE: this renames
+    # the StatefulSet+Service, so a FRESH 10Gi PVC is claimed; the old claim
+    # is orphaned (not deleted) with its 7d buffer, and log ingestion has a
+    # gap since the incident. Service DNS becomes vlogs-server (grafana
+    # datasource updated in the same unit).
+    fullnameOverride: vlogs
     server:
       # 7d retention (S1). Chart units h/d/w/y, minimum 24h.
       retentionPeriod: 7d

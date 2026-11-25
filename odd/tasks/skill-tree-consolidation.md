@@ -81,3 +81,50 @@ recorded). It does NOT include the two open infrastructure debts named in
 `docs/conventions/backup-lanes.md` §7 — the missing "zero successful backups in
 24h" alert and the absent offsite destination — which are separate lanes with
 their own risk (alert wiring and storage topology respectively).
+
+**L5 — reconciliation decisions and the S4 drop record (worker T2, reviewed by
+the parent).** `.agents/skills/` won all four divergent pairs and **no `.agents`
+content was deleted** (`git diff --cached --stat`: 0 deletions under `.agents`).
+Per pair:
+
+| Skill | Winner | Ported from `.opencode` | Dropped, and why |
+| --- | --- | --- | --- |
+| `internal-app-exposure` | identical, nothing to do | — | — |
+| `namespace-contract` | identical, nothing to do | — | — |
+| `app-template-workload` | `.agents` (strict superset: ADR-113 HARD DEFAULT, `version: 1.2`), assets byte-identical | — | nothing: `.opencode` was a subset |
+| `helmrelease-baseline` | `.agents` (strict superset: `## Upgrade Remediation (auto-rollback budget)` — the time-to-rollback doctrine), assets byte-identical | — | nothing: `.opencode` was a subset |
+| `design-cilium-policy` | `.agents` SKILL.md (214 lines) | `references/analysis-checklist.md` and `references/cnp-schema.md` byte-exact (hash-verified), plus `references/cnp-review-mode.md` carrying the Phase 0/0.5 baseline, inline validation and the review-mode severity ladder; 3 `## References` bullets added to SKILL.md (the only prose touch, +7 lines) | Phase 1/2 wrapper text — fully redundant with the two ported reference files |
+| `workload-decision-review` | `.agents` (PR #904's text is the accepted content, S7) | — | Q2a/Q2e/Q2f worked examples (now routed to `docs/guides/storage-management.md:155` and the `storage` skill); the `subPath`-for-the-writer instruction (defective: breaks hardlink imports across `EXDEV`, and the `.agents` copy already carries the corrected rule); the Velero engine paragraph (superseded by `backup-lanes.md` R1/R2/R4); the rustfs OTLP worked example (recorded in `odd/tasks/observability-docs.md` L8/L9); the `metadata: 0.3.0/experimental` frontmatter (the `.agents` tree carries no metadata block for these skills) |
+
+**L6 — what the consolidation does and does not fix.** It removes the second
+source of truth and makes a reintroduced duplicate a red check. It does **not**
+fix the inconsistencies the ported files carry: `cnp-schema.md` §5 still reads as
+egress policy on `toFQDNs` while ADR-122 owns that question, and
+`cnp-review-mode.md` counts "exactly 5 live policies" as of 2026-11. Both now
+carry an explicit precedence/staleness header pointing at the ADR, because a
+ported snapshot that reads as current policy is the same defect class this track
+exists to kill. Refreshing their content is a separate slice.
+
+**L7 — gate wiring (T5) and rollback (T6).** `scripts/check-skill-parity.sh` lands
+wired as a **SIGNAL** job (`skill-parity`, `continue-on-error: true`) in
+`.forgejo/workflows/pr-gate.yaml`, not as a GATE: a checker wired red blocks every
+PR in the repo, so it must first prove it exits 0 *inside* CI (vendored checkout
+resolving, bash present). Promotion condition is written next to the job: one
+green CI run on a PR whose head follows this commit → drop `continue-on-error`
+and rename to GATE. Structural proof taken here: `yq '.jobs | keys'` parses the
+whole workflow and lists `skill-parity`. `yamllint` is not part of that proof —
+`.yamllint` ignores `.forgejo/` on purpose, so linting the file means nothing.
+
+Rollback, in one line and in three places (this document, the checker's `--help`,
+the workflow comment): `git revert <commit>` restores the per-tree copies. The
+failure mode it protects is a runtime that refuses symlinked skill directories —
+if that happens, only the six affected names are restored, and the reconciliation
+work of L5 survives untouched because it lives in `.agents/`.
+
+**L8 — scope check on the port.** Two ported files stay byte-exact
+(`git hash-object` matches the retired `.opencode` copies); the two that carry
+dated or superseded statements (`cnp-schema.md`, `cnp-review-mode.md`) got a
+precedence/staleness header **prepended only** — no sentence of ported content was
+edited. Their hashes therefore differ from the originals by exactly that header,
+which is the deliberate exception to "byte-exact": a snapshot that reads as current
+policy is the defect class this track exists to remove.

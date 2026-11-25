@@ -172,7 +172,7 @@ Start with [README](README.md), then [ADR-053](053-adr-lifecycle-standard.md) + 
 | ADR | Title | Status | Notes |
 |-----|-------|--------|-------|
 | [132](132-decloud-geo-stack.md) | De-cloud Geo Stack — five separable planes, local-first | Accepted | Accepted 2026-11-20 after the search/routing closeout; tiles, labels, search and routing shipped (Valhalla alternates + maneuvers); isochrones service-only; Panoramax Phase 3 / not started |
-| [146](146-ente-photos-deployment-vehicle.md) | Ente Photos Deployment Vehicle — bjw-s app-template (community chart rejected) | Accepted | Accepted 2026-11-24 after the owner's explicit gate; related-only to ADR-113/045/047/052/088/145; no supersession |
+| [146](147-ente-photos-deployment-vehicle.md) | Ente Photos Deployment Vehicle — bjw-s app-template (community chart rejected) | Accepted | Accepted 2026-11-24 after the owner's explicit gate; related-only to ADR-113/045/047/052/088/145; no supersession |
 | [141](141-miniflux-domain-profiles.md) | Miniflux Domain Profiles via One User and Hidden Categories | Proposed | One Authelia identity; categories as domain boundaries; multiple users/instances rejected; no new ntfy topic |
 
 ## Registry / OCI
@@ -239,7 +239,7 @@ Related-only chains (explicitly non-superseding, both/all sides stay live):
 - `133 §7 ↔ 139`: ADR-139 **partially supersedes** ADR-133 §7 only (the games DAT writer / RomM RO reader example; that leg is retired). ADR-133's Decision is untouched per ADR-053 §3, and its general writer/reader boundary stays `Accepted` and authoritative for the live media domains.
 - `135 → 112/114/115/117/120/133` (related-only): ADR-135 applies the RBAC/exec contract to `media` only and supersedes nothing. ADR-115 owns verb lanes and the mutation ceremony, ADR-117 owns the PSS compensation stack and absent namespace gate, ADR-120 owns the per-workload SA floor; all related records stay live.
 - `136 → 137`: ADR-137 **supersedes** ADR-136 before implementation. Discovery showed headscale v0.29.4 shares one `tlsConfig` between HTTP and gRPC, and headscale-operator v0.6.1 cannot speak TLS gRPC (upstream `infradohq/headscale-operator#144`) — so TLS must terminate in a local HAProxy (ADR-137), with HAProxy chosen over nginx in ADR-138. ADR-136's `Certificate` work is retained; its termination location is replaced. 136's status line flipped to `Superseded by ADR-137`; Context/Decision/Consequences untouched per ADR-053 §3.
-- `113 ↔ 145 ↔ 146` (related-only): ADR-146 selects bjw-s `app-template` for self-hosted Ente Photos and classifies the `l4gdev/helm-charts` community chart as third-party, not a vendor chart under ADR-113. ADR-113 stays `Proposed`, ADR-145 stays `Accepted`, and ADR-146 was accepted 2026-11-24; nothing is superseded. ADR-045 (Kustomization label SSOT), ADR-047 (`athanor-vault`), ADR-052 (two-layer S3 labels), ADR-088 (ESO/OpenBao secrets) and ADR-145 (`longhorn-strict-local`) all remain live constraints on the workload.
+- `113 ↔ 145 ↔ 147` (related-only): ADR-147 selects bjw-s `app-template` for self-hosted Ente Photos and classifies the `l4gdev/helm-charts` community chart as third-party, not a vendor chart under ADR-113. ADR-113 stays `Proposed`, ADR-145 stays `Accepted`, and ADR-147 was accepted 2026-11-24; nothing is superseded. ADR-045 (Kustomization label SSOT), ADR-047 (`athanor-vault`), ADR-052 (two-layer S3 labels), ADR-088 (ESO/OpenBao secrets) and ADR-145 (`longhorn-strict-local`) all remain live constraints on the workload.
 
 ## Deprecated records
 

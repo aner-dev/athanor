@@ -1,4 +1,4 @@
-# ADR-146: Ente Photos Deployment Vehicle — bjw-s app-template
+# ADR-147: Ente Photos Deployment Vehicle — bjw-s app-template
 
 Status: Accepted
 Date: 2026-11-24
@@ -64,7 +64,7 @@ This is a **related-only** decision. It supersedes nothing: ADR-113 stays `Propo
 
 ### Reversal
 
-This decision is reversible only by a future ADR that explicitly supersedes ADR-146 and flips this file's status under ADR-053 §2. Do not flip `Status:` in place and do not edit this Context, Decision or Consequences to pretend a different vehicle was chosen.
+This decision is reversible only by a future ADR that explicitly supersedes ADR-147 and flips this file's status under ADR-053 §2. Do not flip `Status:` in place and do not edit this Context, Decision or Consequences to pretend a different vehicle was chosen.
 
 ## Related ADRs
 

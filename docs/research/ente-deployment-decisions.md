@@ -1,12 +1,12 @@
 # Ente Photos deployment decisions — T9 reference
 
-One architectural decision needs an ADR (chart vehicle → ADR-146, Proposed). Every other open point is either already governed by an existing ADR or waits on a human/live input; this matrix states which.
+One architectural decision needs an ADR (chart vehicle → ADR-147, Proposed). Every other open point is either already governed by an existing ADR or waits on a human/live input; this matrix states which.
 
 Scope: S1/T9 only. This is a decision matrix, not a set of new ADRs. It authors no YAML, makes no live call, and contains no secret value or credential. Evidence labels: `[repo]` = `path:line` in this worktree; `[official]` = Ente upstream URL; `[third-party]` = the community-chart metadata supplied in the ADR-writer brief; `PROVISIONAL` = repo evidence only, no live verification; `UNDECIDED` = no human or live value has been supplied.
 
 ## Quick path
 
-1. **Chart vehicle:** use bjw-s app-template, not the community Ente chart; the sole ADR is [ADR-146](../adr/146-ente-photos-deployment-vehicle.md) (Proposed, written in parallel under T8).
+1. **Chart vehicle:** use bjw-s app-template, not the community Ente chart; the sole ADR is [ADR-147](../adr/147-ente-photos-deployment-vehicle.md) (Proposed, written in parallel under T8).
 2. **Everything else:** read the decision matrix below — each row is either governed by an existing ADR or explicitly gated on a human/live input. No row here creates a new ADR.
 3. **Before T2:** collect the checklist inputs. Until they exist, T2 stays blocked and no value is silently inherited.
 4. **Verification status:** live route, S3 endpoint, `/metrics`, target UP and Hubble drops are `PROVISIONAL`/`UNDECIDED`; this reference performs no cluster access.
@@ -29,7 +29,7 @@ Scope: S1/T9 only. This is a decision matrix, not a set of new ADRs. It authors 
 | Pin/CVE exposure | `appVersion: latest` with no digest `[third-party]`; CVE findings cannot be tied to reproducible runtime bytes. Risk assessment only — no CVE scan was run. | Shared OCI digest plus exact image tags make the scanned artifact reproducible. No CVE result is claimed. | `[third-party]` ADR-writer brief; `[repo]` `infrastructure/controllers/core/system/app-template/base/repository-oci.yaml:17`, `.agents/skills/app-template-workload/SKILL.md:27` |
 | Reversibility | Swapping the chart source back is possible, but chart-rendered labels, policy and secrets would need cleanup. `PROVISIONAL` — no cutover measured. | Each Museum/web/config/CNPG/ESO/CNP/route file is independently changeable, at the cost of more hand-authored YAML. `PROVISIONAL` effort estimate. | `[third-party]` ADR-writer brief; `[repo]` `odd/tasks/ente-photos-deployment.md:47`, `docs/conventions/chart-vehicle.md:7-9` |
 
-Verdict: **bjw-s app-template** for Ente Photos. The community chart's exposed `commonLabels`/`networkPolicy`/`ServiceMonitor`, inline-secret acceptance, `appVersion: latest` and absent digest conflict with the repo's SSOT, ESO and pin rules. This is the only point escalated to an ADR: [ADR-146](../adr/146-ente-photos-deployment-vehicle.md) (Proposed, parallel T8). No other row below receives an ADR number.
+Verdict: **bjw-s app-template** for Ente Photos. The community chart's exposed `commonLabels`/`networkPolicy`/`ServiceMonitor`, inline-secret acceptance, `appVersion: latest` and absent digest conflict with the repo's SSOT, ESO and pin rules. This is the only point escalated to an ADR: [ADR-147](../adr/147-ente-photos-deployment-vehicle.md) (Proposed, parallel T8). No other row below receives an ADR number.
 
 **Decision matrix — all other points**
 
@@ -44,7 +44,7 @@ Verdict: **bjw-s app-template** for Ente Photos. The community chart's exposed `
 | S3 endpoint reachability from phone | `[official]` presigned URLs embed the S3 endpoint; it must resolve from Museum and the Android client (never `localhost:3200`). No endpoint value is chosen. | `[official]` <https://help.ente.io/self-hosting/administration/object-storage>; `[repo]` `odd/tasks/ente-photos-deployment.md:51,65` | `storage` + T4 | Live endpoint read + Android fetch | `UNDECIDED` — live read unavailable |
 | Observability | `VMServiceScrape` + pod scrape label if `/metrics` exists; otherwise record its absence. No target-UP or Hubble claim here. | `[repo]` `odd/tasks/ente-photos-deployment.md:53`; `.agents/skills/app-template-workload/SKILL.md:35` | T4 observability + `design-cilium-policy` | Target UP + zero Hubble drops | `PROVISIONAL` — no cluster access |
 | Restore-drill owner/date + Android proof | Human supplies owner/date; drill pairs a DB PITR point with the matching object generation and proves a known photo decrypts with the owner's key, plus an Android upload/recovery proof. | `[official]` <https://ente.com/help/self-hosting/administration/backup>; `[repo]` `odd/tasks/ente-photos-deployment.md:18,66` | Human operator / T6 | Documented drill + Android proof | `UNDECIDED` — owner/date absent; no production-ready claim |
-| ADR-113 ambiguity resolved by ADR-146 | ADR-113's "native if a chart exists" default is narrowed for this workload by ADR-146: community chart rejected, app-template selected. No other row gets a new ADR. | `[repo]` `docs/adr/113-chart-vehicle-default.md:13`; `docs/conventions/chart-vehicle.md:3,7-9`; `odd/tasks/ente-photos-deployment.md:47`; `[third-party]` ADR-writer brief | ADR writer + parent review | ADR-146 review + `scripts/check-adr.sh` | Proposed — ADR-146 not final |
+| ADR-113 ambiguity resolved by ADR-147 | ADR-113's "native if a chart exists" default is narrowed for this workload by ADR-147: community chart rejected, app-template selected. No other row gets a new ADR. | `[repo]` `docs/adr/113-chart-vehicle-default.md:13`; `docs/conventions/chart-vehicle.md:3,7-9`; `odd/tasks/ente-photos-deployment.md:47`; `[third-party]` ADR-writer brief | ADR writer + parent review | ADR-147 review + `scripts/check-adr.sh` | Proposed — ADR-147 not final |
 
 **Already governed — no new ADR**
 
@@ -54,7 +54,7 @@ Verdict: **bjw-s app-template** for Ente Photos. The community chart's exposed `
 | ADR-047 | Buckets | Personal encrypted photos/videos → `athanor-vault`; Postgres dumps → `athanor-backups`; scraped media → `athanor-media` (`docs/adr/047-rustfs-s3-buckets-naming-convention.md:15-17`). |
 | ADR-052 | S3 labels | Namespace `athanor.io/s3-client: "true"` plus pod `athanor.io/requires-s3: "true"` via `inheritedMetadata.labels` (`docs/adr/052-cloudnativepg-databases-s3-storage-rustfs-strategy-standardization.md:29-30`). |
 | ADR-088 | Secret payloads | Shape in `contracts/contract.yaml`; material in OpenBao only; `ExternalSecret` manifests are projections (`docs/adr/088-secret-payload-contract.md:27-31`; `docs/conventions/external-secrets-contract.md:27-29`). |
-| ADR-113 | Chart vehicle default | Vendor chart wins, else app-template, raw only for the CronJob/static-route class (`docs/adr/113-chart-vehicle-default.md:13`); ADR-146 handles this workload. |
+| ADR-113 | Chart vehicle default | Vendor chart wins, else app-template, raw only for the CronJob/static-route class (`docs/adr/113-chart-vehicle-default.md:13`); ADR-147 handles this workload. |
 | ADR-145 | Storage class | One stateful class, `longhorn-strict-local`; Barman remains sole Postgres PITR plane (`docs/adr/145-one-strict-local-stateful-storage-class.md:29-31`). |
 | ADR-087 | Base integrity | Branch ancestry and tree drift are machine-verified with `scripts/check-base-integrity.sh` before push (`docs/adr/087-base-integrity-is-machine-verified.md:56,84`; `odd/tasks/ente-photos-deployment.md:37`). |
 
@@ -64,7 +64,7 @@ Classes: **A** = already decided by a house standard; **B** = mechanically deriv
 
 | Point | Class | Value or human ask | Blocks | Evidence |
 | :--- | :--- | :--- | :--- | :--- |
-| Deployment Intent | B/C | Draft: not stateless; data source new-empty; canonical = encrypted originals in `athanor-vault` + CNPG metadata; chart = app-template (ADR-146); exposure = internal-only; core intent = Android-only family photos for ≤5 accounts. Human only confirms the family-size assumption and the one-line intent. | nothing (T1 done) | `docs/conventions/deployment-intent.md:7-12`; ADR-146; feature doc L3 |
+| Deployment Intent | B/C | Draft: not stateless; data source new-empty; canonical = encrypted originals in `athanor-vault` + CNPG metadata; chart = app-template (ADR-147); exposure = internal-only; core intent = Android-only family photos for ≤5 accounts. Human only confirms the family-size assumption and the one-line intent. | nothing (T1 done) | `docs/conventions/deployment-intent.md:7-12`; ADR-147; feature doc L3 |
 | Hostname | B + C off-LAN | `photos.athanor.local` from `<service>.athanor.local`; MagicDNS/off-LAN name is not in the repo. | T4 route only | `docs/conventions/dns-subdomains.md:61-68`; `apps/miniflux/base/networking/route-http.yaml:12-16` |
 | S3 from Android | C | Choose a phone-reachable lane; cluster-local `rustfs.rustfs.svc.cluster.local:9000` embeds in presigned URLs and cannot resolve from a phone → silent `OBJECT_SIZE_FETCH_FAILED`. `path-registry.md:13` and ADR-073 mark this UNDECIDED pending live read. | T3 endpoint + T4 proof | `docs/conventions/path-registry.md:13`; ADR-073:32,58; Ente [object-storage docs](https://help.ente.io/self-hosting/administration/object-storage) |
 | CORS / `apps.*` | B + C scope | From the hostname: `AllowedOrigins: ["https://photos.athanor.local"]`, allow `Content-MD5`/`UPLOAD-URL`, methods GET/HEAD/POST/PUT/DELETE, expose `Etag`. Human only decides which companion apps are actually deployed. | T4 only | Ente [object-storage](https://help.ente.io/self-hosting/administration/object-storage) + [config](https://ente.com/help/self-hosting/installation/config) |
@@ -76,7 +76,7 @@ Classes: **A** = already decided by a house standard; **B** = mechanically deriv
 
 ## Checklist (revised)
 
-- [x] Chart vehicle decided in ADR-146; storage class, buckets, labels and secrets governed by ADR-145/047/052/045/088.
+- [x] Chart vehicle decided in ADR-147; storage class, buckets, labels and secrets governed by ADR-145/047/052/045/088.
 - [x] Deployment Intent drafted from repo evidence; only family-size confirmation remains human.
 - [x] Hostname derived: `photos.athanor.local`; off-LAN MagicDNS name is a T4 input, not a T2 blocker.
 - [x] CORS shape derived from hostname; companion-app scope is a T4 input.

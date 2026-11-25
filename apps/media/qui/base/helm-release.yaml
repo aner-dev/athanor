@@ -157,7 +157,9 @@ spec:
                 drop: ["ALL"]
             resources:
               # S4: conservative first pass (small tier), tuned from
-              # VictoriaMetrics after a week of real load.
+              # VictoriaMetrics after a week of real load. Pequeno tier per
+              # docs/conventions/hardware-limits.md: 100m = 1.25% of the
+              # workload CPU budget, 256Mi <1% of the RAM budget.
               requests:
                 cpu: 100m
                 memory: 256Mi

@@ -47,6 +47,7 @@ spec:
       seccompProfile:
         type: RuntimeDefault
 
+    # Nano tier (docs/conventions/hardware-limits.md: 10m = 0.13% of 8000m, 32Mi = 0.11% of 28Gi).
     resources:
       requests:
         cpu: 10m
@@ -75,6 +76,8 @@ spec:
 
     defaultPackage:
       enabled: true
+      # Nano tier, short-lived package regeneration (docs/conventions/hardware-limits.md:
+      # 10m = 0.13% of 8000m, 16Mi = 0.06% of 28Gi).
       resources:
         requests:
           cpu: 10m

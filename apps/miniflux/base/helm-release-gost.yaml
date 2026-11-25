@@ -39,6 +39,8 @@ spec:
               - -L
               - http://:8888
             # Nano class: the proxy forwards sockets, keeps no cache or queue.
+            # Tier Nano per docs/conventions/hardware-limits.md: 50m = 0.625%
+            # of the 8000m CPU budget, 64Mi = 0.22% of the 28Gi RAM budget.
             resources:
               requests:
                 cpu: 50m

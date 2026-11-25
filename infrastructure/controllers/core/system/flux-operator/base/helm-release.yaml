@@ -79,6 +79,8 @@ spec:
     hostNetwork: false
 
     # -- Resource Management --
+    # Tier Pequeño CPU + Nano memory (docs/conventions/hardware-limits.md:
+    # 100m = 1.25% of 8000m, 64Mi = 0.22% of 28Gi).
     resources:
       limits:
         cpu: 500m

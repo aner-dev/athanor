@@ -68,6 +68,9 @@ spec:
                 set -eu
                 cat /etc/haproxy/tls/tls.crt /etc/haproxy/tls/tls.key > /etc/haproxy/certs/vpn.pem
                 chmod 0640 /etc/haproxy/certs/vpn.pem
+            # Nano tier per docs/conventions/hardware-limits.md: 10m is under
+            # the Nano 50m request (0.125% of the 8000m CPU budget), 16Mi =
+            # 0.06% of the 28Gi RAM budget.
             resources:
               requests:
                 cpu: 10m
@@ -101,6 +104,8 @@ spec:
               - name: stats
                 containerPort: 8404
                 protocol: TCP
+            # Nano tier per docs/conventions/hardware-limits.md: 50m = 0.625%
+            # of the 8000m CPU budget, 64Mi = 0.22% of the 28Gi RAM budget.
             resources:
               requests:
                 cpu: 50m

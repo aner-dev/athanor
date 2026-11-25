@@ -89,6 +89,9 @@ spec:
               readOnlyRootFilesystem: true
               runAsNonRoot: true
             resources:
+              # Nano tier per docs/conventions/hardware-limits.md: ephemeral
+              # init task (config render); 10m = 0.125% of the workload CPU
+              # budget, 32Mi = 0.11% of the 28Gi RAM budget.
               requests:
                 cpu: 10m
                 memory: 32Mi
@@ -151,6 +154,9 @@ spec:
               # S3: a Python script that makes two HTTP calls per interval.
               # The ceiling covers the JSON/DB work on a large wanted list when
               # the loop goes live, not the idle path.
+              # Nano CPU / Pequeno memory per
+              # docs/conventions/hardware-limits.md: 50m = 0.625% of the
+              # workload CPU budget, 128Mi = 0.45% of the 28Gi RAM budget.
               requests:
                 cpu: 50m
                 memory: 128Mi

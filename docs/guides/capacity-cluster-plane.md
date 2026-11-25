@@ -16,8 +16,8 @@ Absolute caps: total steady-state requests ≤ 7000m CPU / 24Gi memory.
 |--------------------|----------|--------------------|------------------|-----------------|
 | atuin/app | 1 | 10m / 64Mi | MISSING / 256Mi | apps/atuin/base/helm-release.yaml |
 | ntfy/main | 1 | 10m / 64Mi | MISSING / 512Mi | apps/observability/ntfy/base/helm-release.yaml |
-| nominatim/nominatim | 1 | 500m / 3Gi | 4 / 10Gi | apps/geocode/base/helm-release.yaml |
-| nominatim/prepare-pgdata | 1 | MISSING / MISSING | MISSING / MISSING | apps/geocode/base/helm-release.yaml |
+| nominatim/nominatim | 1 | 200m / 3Gi | 4 / 10Gi | apps/geocode/base/helm-release.yaml |
+| nominatim/prepare-pgdata | 1 | 10m / 32Mi | 100m / 64Mi | apps/geocode/base/helm-release.yaml |
 | homepage/homepage | 1 | 50m / 128Mi | 500m / 512Mi | apps/dashboard/homepage/base/helm-release.yaml |
 | valhalla/valhalla | 1 | 500m / 1Gi | 4 / 8Gi | apps/routing/base/helm-release.yaml |
 | renovate/renovate [CronJob] | 1 | 200m / 256Mi | 500m / 512Mi | apps/renovate/base/cronjob.yaml |
@@ -93,17 +93,16 @@ Absolute caps: total steady-state requests ≤ 7000m CPU / 24Gi memory.
 
 ## Steady-state totals (CronJobs/Jobs excluded — scheduled only; DaemonSets in own bucket)
 
-- Requests: **5840m CPU / 13568Mi (13.25Gi)**
-- Limits: **34550m CPU / 50336Mi**
-- Headroom vs workload budget: **2160m CPU / 15104Mi** free
-- Headroom vs absolute request caps: **1160m CPU / 11008Mi** free
+- Requests: **5550m CPU / 13600Mi (13.28Gi)**
+- Limits: **34650m CPU / 50400Mi**
+- Headroom vs workload budget: **2450m CPU / 15072Mi** free
+- Headroom vs absolute request caps: **1450m CPU / 10976Mi** free
 - DaemonSets (node-agents, own section): **0m CPU / 0Mi**
 - Scheduled (CronJob/Job, not steady-state): **2180m CPU / 4112Mi**
 
 ## Gate findings
 
 Missing requests:
-- apps/geocode/base/helm-release.yaml :: HelmRelease/nominatim/initContainers/prepare-pgdata (replicas=1)
 - apps/x402-facilitator/testnet/reconciliation-cronjob.yaml :: CronJob/x402-facilitator-reconcile/reconcile
 - apps/suggest/base/helm-release.yaml :: HelmRelease/photon/initContainers/fetch-jar (replicas=1)
 - infrastructure/controllers/extended/storage/rustfs/base/storage/job-bucket-bootstrap.yaml :: Job/rustfs-bucket-bootstrap/aws-cli
@@ -114,7 +113,6 @@ Missing requests:
 Tier without hardware-limits.md citation:
 - apps/atuin/base/helm-release.yaml :: HelmRelease (declares requests, no hardware-limits.md citation)
 - apps/observability/ntfy/base/helm-release.yaml :: HelmRelease (declares requests, no hardware-limits.md citation)
-- apps/geocode/base/helm-release.yaml :: HelmRelease (declares requests, no hardware-limits.md citation)
 - apps/dashboard/homepage/base/helm-release.yaml :: HelmRelease (declares requests, no hardware-limits.md citation)
 - apps/routing/base/helm-release.yaml :: HelmRelease (declares requests, no hardware-limits.md citation)
 - apps/x402-facilitator/testnet/helm-release.yaml :: HelmRelease (declares requests, no hardware-limits.md citation)

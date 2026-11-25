@@ -154,6 +154,13 @@ spec:
                 memory: 512Mi
             securityContext:
               allowPrivilegeEscalation: false
+              # The image's USER is root, and a root image under runAsNonRoot is
+              # refused by the kubelet ("container has runAsNonRoot and image will
+              # run as root"). Pin a numeric non-root UID instead: the kubelet
+              # honours the explicit value, and Museum's only writable path is the
+              # scratch emptyDir mounted at /tmp.
+              runAsUser: 1001
+              runAsGroup: 1001
               # T4 verifies the build's writable paths before tightening this;
               # the pod identity and seccomp baseline still hold.
               readOnlyRootFilesystem: false

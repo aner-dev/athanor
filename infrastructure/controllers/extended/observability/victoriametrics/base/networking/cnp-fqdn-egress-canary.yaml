@@ -45,8 +45,17 @@ spec:
   endpointSelector:
     matchLabels:
       app.kubernetes.io/name: "fqdn-egress-canary"
-  # Default-deny: nothing may reach a canary Pod.
-  ingress: []
+  # Default-deny: nothing may reach a canary Pod — EXCEPTO respuestas DNS.
+  # G3 (2026-11-25, medido en prod): el proxy reenvía con la IP del endpoint
+  # como source, así que la respuesta del upstream vuelve A ESTE POD. Sin
+  # este lane, `ingress: []` la deniega y el lookup muere con timeout aunque
+  # todo lo demás funcione (K3D no lo necesitaba: su CNP sintética no tenía
+  # ingress → allow). Least privilege: solo kube-dns; el pod no sirve nada.
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: "kube-system"
+            k8s:k8s-app: "kube-dns"
   egress:
     # 1. The single probe target, pinned to the FQDN identity. Shape copied
     #    from apps/renovate/base/networkpolicy.yaml:55-75 (a toFQDNs lane to a

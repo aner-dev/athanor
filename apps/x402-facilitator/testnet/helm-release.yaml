@@ -77,6 +77,9 @@ spec:
                     port: 8080
                   initialDelaySeconds: 5
                   periodSeconds: 10
+            # Nano CPU + Pequeño mem per docs/conventions/hardware-limits.md:
+            # 100m = 1.25% of the 8000m CPU budget, 128Mi = 0.45% of the 28Gi
+            # RAM budget.
             resources:
               requests:
                 cpu: 100m

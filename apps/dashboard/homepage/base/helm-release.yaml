@@ -91,6 +91,9 @@ spec:
               readOnlyRootFilesystem: true
               capabilities:
                 drop: ["ALL"]
+            # Nano CPU + Pequeño mem per docs/conventions/hardware-limits.md:
+            # 50m = 0.625% of the 8000m CPU budget, 128Mi = 0.45% of the 28Gi
+            # RAM budget.
             resources:
               # S4 small tier first pass (docs/research/homelab-dashboard.md §3).
               # Tune from VictoriaMetrics after a week: image ~80MB, RSS 50-150Mi.

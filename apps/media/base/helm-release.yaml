@@ -110,6 +110,8 @@ spec:
                 drop: ["ALL"]
             resources:
               # Small tier: one .NET indexer manager, idle most of the time.
+              # Pequeno tier per docs/conventions/hardware-limits.md: 100m =
+              # 1.25% of the workload CPU budget, 256Mi <1% of the RAM budget.
               requests:
                 cpu: 100m
                 memory: 256Mi

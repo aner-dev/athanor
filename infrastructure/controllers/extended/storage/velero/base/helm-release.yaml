@@ -65,6 +65,7 @@ spec:
           - mountPath: /target
             name: plugins
     # Server resources
+    # Mediano tier (docs/conventions/hardware-limits.md: 500m = 6.25% of 8000m, 512Mi = 1.79% of 28Gi).
     resources:
       requests:
         cpu: 500m
@@ -86,6 +87,7 @@ spec:
     # Kopia data movement needs the node-agent DaemonSet (tarballs-only without it)
     deployNodeAgent: true
     nodeAgent:
+      # Mediano tier (docs/conventions/hardware-limits.md: 500m = 6.25% of 8000m, 512Mi = 1.79% of 28Gi).
       resources:
         requests:
           cpu: 500m

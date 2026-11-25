@@ -10,4 +10,3 @@ resources:
   - ./security/certificate-headscale-tls.yaml
   # T2: Longhorn RecurringJobs live in longhorn-system (own overlay — base's
   # namespace pin would rewrite them; see storage/kustomization.yaml).
-  - ../storage

@@ -45,6 +45,7 @@ spec:
       serviceMonitor:
         enabled: false
     # -- Cilium Agent Resource Management --
+    # Node-agent sizing (docs/conventions/hardware-limits.md Agentes de nodo): request = idle steady state, limit absorbs peaks; NOT the app table.
     resources:
       limits:
         cpu: 4000m
@@ -271,6 +272,7 @@ spec:
           port: 9901
 
       # Resource constraints suited for a single-node homelab setup
+      # Node-agent sizing (docs/conventions/hardware-limits.md Agentes de nodo): request = idle steady state, limit absorbs peaks; NOT the app table.
       resources:
         requests:
           cpu: 100m
@@ -379,6 +381,7 @@ spec:
           server:
             enabled: false # Kept false for internal-only relay gRPC access
 
+        # Node-agent sizing (docs/conventions/hardware-limits.md Agentes de nodo): request = idle steady state, limit absorbs peaks; NOT the app table.
         resources:
           limits:
             cpu: 200m
@@ -478,6 +481,7 @@ spec:
           readinessProbe:
             enabled: false
 
+          # Node-agent sizing (docs/conventions/hardware-limits.md Agentes de nodo): request = idle steady state, limit absorbs peaks; NOT the app table.
           resources:
             requests:
               cpu: 50m

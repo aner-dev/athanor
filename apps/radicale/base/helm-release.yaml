@@ -51,6 +51,8 @@ spec:
                     port: 5232
                   initialDelaySeconds: 5
                   periodSeconds: 10
+            # Tier Nano per docs/conventions/hardware-limits.md: 50m = 0.625%
+            # de 8000m de CPU disponible, 64Mi = 0.22% de 28Gi de RAM.
             resources:
               requests:
                 cpu: 50m

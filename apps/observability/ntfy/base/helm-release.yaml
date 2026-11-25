@@ -91,6 +91,7 @@ spec:
                 drop: ["ALL"]
 
             # -- Resource Management --
+            # Nano tier (docs/conventions/hardware-limits.md: 10m = 0.13% of 8000m, 64Mi = 0.22% of 28Gi).
             resources:
               requests:
                 cpu: 10m

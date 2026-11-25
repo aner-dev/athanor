@@ -41,6 +41,8 @@ spec:
         periodSeconds: 10
     # 2. Resources Management
     resources:
+      # Pequeno tier per docs/conventions/hardware-limits.md: 100m = 1.25% of
+      # the workload CPU budget, 128Mi = 0.45% of the 28Gi RAM budget.
       requests:
         cpu: "100m"
         memory: "128Mi"

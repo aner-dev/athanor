@@ -85,6 +85,7 @@ spec:
       logFormat: "json"
 
       # -- Resource Management --
+      # Pequeño tier (docs/conventions/hardware-limits.md: 200m = 2.5% of 8000m, 256Mi = 0.89% of 28Gi).
       resources:
         requests:
           memory: "256Mi"

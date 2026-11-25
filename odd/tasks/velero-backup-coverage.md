@@ -139,6 +139,24 @@ This is the same failure the TIL calls `false clean`
 coverage. The job's existence is indistinguishable from protection in every
 dashboard that counts job failures.
 
+### B2. Resolution of the five no-op groups (V3, 2026-11-25)
+
+The five were never one problem. Classified with
+`docs/research/storage-recoverability-taxonomy.md`, four of them do not need the job
+at all and one needs a real lane:
+
+| Group | Volume content (measured) | Category | Action |
+| --- | --- | --- | --- |
+| `forgejo-runner` | `/data` holds only `.cache` — **12 KB of CI cache** | reconstructible | **jobs deleted.** Snapshotting a cache daily was pure I/O and a false green |
+| `victorialogs` | 10 GiB log history | reconstructible (history) | **jobs deleted**, accepted loss named here |
+| `victoriatraces` | 10 GiB trace history | reconstructible (history) | **jobs deleted**, accepted loss named here |
+| `headscale` | sqlite: nodes, keys, policy | **canonical** — but already inside the Velero pilot (`headscale-system`) | **jobs deleted**: one byte, one lane (R2). The group was a no-op today and would have been a *second* lane the moment it worked |
+| `authelia` | identity DB (users, sessions) | **canonical** | **open**: needs a real lane — the vendor chart exposes no PVC annotations, so this is the first customer of ADR-152's cutover, or a chart-level annotation if a later version offers one |
+
+Net effect: four daily snapshot Jobs and four weekly S3 Jobs stop pretending; the
+only genuinely unprotected canonical volume left in the five is `authelia`, and it
+now has a contract to migrate under instead of an improvisation.
+
 ### C. OpenBao DOES have a lane — and the census claimed it did not
 
 **Corrected 2026-11-25 after the first version of this section was posted.**
@@ -234,7 +252,7 @@ merely a gap.
 | --- | --- | --- |
 | **V1** | OpenBao's existing raft-snapshot CronJob: record the lane in `backup-lanes.md` (destination + retention), add the "no successful snapshot in N days" alert, and run a documented restore drill. No new lane is needed — the gap is contract + proof, not mechanism | R1, R3, R5 |
 | **V2** | Forgejo: add the missing `ScheduledBackup`; it is a contract violation today | R1, R4, §D |
-| **V3** | The five no-op Longhorn groups: label the PVC or delete the job — either way, stop reporting protection that does not exist | R5, `false clean` |
+| **V3** | **Four closed 2026-11-25** (§B2): `forgejo-runner`, `victorialogs`, `victoriatraces` (reconstructible → jobs deleted, loss named) and `headscale` (canonical but already covered by Velero → one lane, R2). **`authelia` remains**: canonical, chart exposes no PVC annotations, so it is the first ADR-152 cutover | R1, R2, R5 |
 | **V4** | Identity/canonical set (`authelia`, `vaultwarden`, `radicale`): declare the lane and wire it | R1, R4 |
 | **V5** | **Closed 2026-11-25.** Verdicts decided (§E) and `mylar3` wired: `media-canonical-daily` is the first *mixed-namespace* Schedule — `defaultVolumesToFsBackup: false` + `snapshotVolumes: false`, with `mylar3` opting in through `backup.velero.io/backup-volumes: config`. The model is recorded in `backup-lanes.md` §4 (two Schedule shapes); the library stays with Longhorn's `qbittorrent` group | R1, R2, R4 |
 

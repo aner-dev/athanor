@@ -129,18 +129,13 @@ spec:
             # environment: no password env is provided here on purpose, so a
             # rotation cannot look like it took effect.
             #
-            # Colour control only - this is not configuration. The daemon writes
-            # ANSI escape prefixes (\u001b[0;1;32m) into its log stream and
-            # VictoriaLogs stores them verbatim, so every collected line begins
-            # with garbage. NO_COLOR is the cross-language convention; TERM=dumb
-            # is what ansi-terminal-style libraries check before emitting them.
-            # Verified by effect (2026-11-26): restart, then read a fresh line
-            # back from VictoriaLogs and look for the escape byte.
-            env:
-              - name: NO_COLOR
-                value: "1"
-              - name: TERM
-                value: dumb
+            # Colour control was tried here and MEASURED INEFFECTIVE
+            # (2026-11-26): with NO_COLOR=1 + TERM=dumb on the pod, a container
+            # born after the change still wrote `\u001b[0;0m\u001b[1;32m` as the
+            # first bytes of its log line. The daemon ignores both conventions,
+            # so the env was removed rather than left in place looking load-
+            # bearing. The strip now lives once, in the OTel collector's
+            # transform processor, for every workload.
             ports:
               - name: smp
                 containerPort: 5223

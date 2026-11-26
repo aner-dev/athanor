@@ -162,6 +162,15 @@ spec:
                 - set(attributes["app"], attributes["k8s.statefulset.name"]) where attributes["app"] == nil and attributes["k8s.statefulset.name"] != nil
                 - set(attributes["app"], attributes["k8s.daemonset.name"]) where attributes["app"] == nil and attributes["k8s.daemonset.name"] != nil
                 - set(attributes["app"], attributes["k8s.pod.name"]) where attributes["app"] == nil
+            - context: log
+              # Some daemons emit ANSI colour escapes into their container log and
+              # ignore NO_COLOR / TERM=dumb: measured 2026-11-26 on the simplex SMP
+              # relay, where a pod born AFTER those env vars landed still wrote
+              # `\u001b[0;0m\u001b[1;32m` as its first bytes. The strip therefore
+              # belongs here, once, for every workload, instead of asking each one
+              # to behave. Regex: ESC followed by a CSI sequence.
+              statements:
+                - replace_pattern(body, "\\x1b\\[[0-9;]*[a-zA-Z]", "")
         batch: {}
         # T3 (traces leg, S2): aggressive head-based sampling from day one —
         # 10% keeps every backend affordable (the Jaeger-Badger >5GiB lesson

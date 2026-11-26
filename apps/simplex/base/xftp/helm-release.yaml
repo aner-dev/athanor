@@ -106,15 +106,11 @@ spec:
               - /usr/local/bin/xftp-server
             args:
               - start
-            # Colour control only, same reasoning and same proof as the SMP
-            # release: the daemon writes ANSI escape prefixes and VictoriaLogs
-            # stores them verbatim. NO_COLOR + TERM=dumb are the two conventions
-            # the logging libraries of this family check.
-            env:
-              - name: NO_COLOR
-                value: "1"
-              - name: TERM
-                value: dumb
+            # Colour control was tried here and MEASURED INEFFECTIVE
+            # (2026-11-26) - same measurement as the SMP release: a container born
+            # with NO_COLOR=1 + TERM=dumb still wrote ANSI escapes. The env was
+            # removed rather than left in place looking load-bearing; the strip
+            # lives in the OTel collector's transform processor.
             ports:
               - name: xftp
                 containerPort: 8443

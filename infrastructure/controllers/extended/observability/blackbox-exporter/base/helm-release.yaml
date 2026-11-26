@@ -141,6 +141,30 @@ spec:
               server_name: "auth.athanor.local"
               insecure_skip_verify: true
 
+        # Same shape as auth_vip_tls_host, for probes that target an internal
+        # *.athanor.local name instead of the VIP by IP. The name resolves to
+        # 192.168.100.241, so the dial and the SNI are already correct; what
+        # cannot succeed is chain verification, because the wildcard is signed by
+        # the Athanor CA and this container trusts only the public roots.
+        # Measured 2026-11-26: a probe on the shared http_2xx module failed with
+        # "x509: certificate signed by unknown authority" while the request had
+        # already reached the Gateway, i.e. the network path was fine and the
+        # only missing piece was trust.
+        # Follow-up to make it verify: mount the CA bundle (trust-manager) and
+        # drop insecure_skip_verify. Until then this module answers "the client
+        # path serves 2xx", and certificate validity keeps its own lane.
+        http_2xx_internal_tls:
+          prober: http
+          timeout: 5s
+          http:
+            valid_http_versions: ["HTTP/1.1", "HTTP/2.0"]
+            method: GET
+            follow_redirects: false
+            preferred_ip_protocol: "ip4"
+            valid_status_codes: [200]
+            tls_config:
+              insecure_skip_verify: true
+
     serviceMonitor:
       enabled: false
     podMonitoring:

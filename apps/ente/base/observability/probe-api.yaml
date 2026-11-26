@@ -47,7 +47,7 @@ spec:
   # operator already consumed sees an empty value and DELETES the job it was
   # about to set. Naming the job here avoids that class entirely.
   jobName: "ente-api"
-  module: http_2xx
+  module: http_2xx_internal_tls
   vmProberSpec:
     url: blackbox-exporter.blackbox-exporter.svc.cluster.local:9115
     scheme: http

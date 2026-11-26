@@ -41,6 +41,7 @@ Day-to-day runbooks and references:
 - [Gateway backends hierarchy](gateway-backends-hierarchy.md) (every hostname → gateway → service:port, and why the layers are shaped that way)
 - [Ente Photos — Android integration](ente-mobile-integration.md) (endpoint `ente-api.athanor.local`, `/ping` health, bucket CORS gate, endpoint embedded in presigned URLs)
 - [Ente Photos — backup strategy](ente-backup-strategy.md) (three pieces to decrypt, Barman-only CNPG plane, restore-drill gate)
+- [Ente Photos — restore drill](ente-restore-drill.md) (executable stages: PITR to a chosen second, key-material check, object-generation reconciliation, the human decrypt verdict, and the gap no lane covers)
 - [Ente Photos — multi-user setup](ente-multi-user-setup.md) (one account per person, admin bootstrap, registration flip, per-person recovery keys; HOW in `.agents/skills/ente-operator/SKILL.md`)
 - [Tailscale usage](tailscale-usage.md) (human guide: enroll Linux/Android, exit node, subnet routes, troubleshooting)
 - [Tailnet live state](tailnet-live-state.md) (SSOT: nodes, control-plane paths, verified features — read first)

@@ -12,9 +12,9 @@ Status: Draft. Date: 2026-11-26 (last Status change).
 Branch `odd/host-device-bridge-choice` from `forgejo/main`. Delivery: `ask-on-risk`. Test runner:
 `none (this lane installs nothing without the operator; every verification is a human-executed install
 followed by measurement on the host)`.
-Lane: `none` (read-only audit. The repo has no host-plane lane; package installs and host writes are
+Lane: none — read-only audit. The repo has no host-plane lane; package installs and host writes are
 human-gated per ADR-112 and `docs/guides/rss-security-host-inventory.md:40`, so this plan produces
-verdicts and evidence, never installs).
+verdicts and evidence, never installs.
 
 ## Where this stopped, and what to read first
 
@@ -22,60 +22,49 @@ verdicts and evidence, never installs).
 measurements that decide it (real idle RAM, idle CPU, transitive dependency closure, clipboard
 behaviour on Wayland) need the packages installed, which is the operator's act.
 
-Read in this order: `## Specs` (what the audit must answer) → `## Log` L2 (the evidence already
-collected, so nobody repeats it) → `## Tasks` T1.
+Reading order for a fresh session: the Specs section (what the audit must answer), then **L2 below**
+(the evidence already collected, so nobody repeats it), then task T1.
 
 ## Specs
 
 - **S1.** "crear alguna markdown file que sirva como hook para un nuevo dd donde le diga al agente:
   'che, en donde quedo lo de KDE Connect analysis y todas las apps relacionadas a eso?' y que tenga
   todo el contexto para seguir ese ODD analisis." — this document is that hook: a fresh session must
-  be able to resume from it without re-deriving anything in `## Log`.
+  resume from it without re-deriving anything in the Log.
 - **S2.** "quiero analizarlo deep quizá KDE Connect es un monstruo en resources y storage que me va a
-  consumir mucha RAM y CPU" — the audit must answer **resource cost on this host**, by measurement,
-  not by reputation: idle RAM, idle CPU, transitive installed size, and what runs between transfers.
+  consumir mucha RAM y CPU" — the audit must answer resource cost on this host, by measurement, not
+  by reputation: idle RAM, idle CPU, transitive installed size, and what runs between transfers.
 - **S3.** "si hay una alternativa Rust based o en otro lenguaje etcétera que sea mejor" — the candidate
-  set is not closed at KDE Connect; language/runtime is a first-class column because a Rust or Go
-  single binary has a materially different dependency and maintenance profile from a Qt/KF6 stack.
+  set is not closed at KDE Connect; runtime is a first-class column because a Rust or Go single binary
+  has a materially different dependency and maintenance profile from a Qt/KF6 stack.
 - **S4.** "también el valor funcional que provee, la maintenance workload, etc. Basicamente todo lo que
   conlleva el análisis y audit de un workload" — the audit covers functional value, maintenance
-  burden, security surface and failure modes, with the closed verdict vocabulary of
-  `.agents/skills/functionality-audit/SKILL.md:29-33` (`Covered locally` / `Client-side gap` /
-  `Conditional` / `Not a goal` / `Not shipped`) and the anti-invention rule at `:20`.
-- **S5.** "no simplemente un 'si, despeguemos KDE Connect'" — the output is a decision record:
-  `docs/adr/` following the mold of **ADR-150** (desktop client choice, with a Considered Options
-  table and Adopt/Reject/Defer verdicts), status Proposed, `scripts/check-adr.sh` green.
+  burden, security surface and failure modes, using the closed verdict vocabulary of
+  `.agents/skills/functionality-audit/SKILL.md:29-33` and honouring its anti-invention rule at `:20`.
+- **S5.** "no simplemente un 'si, despeguemos KDE Connect'" — the output is a decision record in
+  `docs/adr/` following the mold of **ADR-150** (desktop client choice, Considered Options table with
+  Adopt/Reject/Defer verdicts), status Proposed, `scripts/check-adr.sh` green.
 - **S6.** "2: como se las llamaría terminologicamente a las apps como KDEConnect? localsend e.g." —
   the class names are fixed here and used consistently afterwards: **device-integration bridge**
   (persistent pairing: clipboard, notifications, media, remote input), **LAN file transfer** (one-shot,
   no pairing), **folder sync** (continuous mirror), **WAN transfer CLI** (ticket or code phrase over
-  the internet). Any new vocabulary goes through `.agents/skills/homelab-vocabulary/SKILL.md`.
-- **S7.** The decision must not contradict existing records: ADR-150 (desktop client choice),
-  ADR-153 (the relay pair, client-agnostic), ADR-112 (host writes human-gated), ADR-111 (host
-  credential provisioning). Cite them, do not silently diverge.
+  the internet). New vocabulary goes through `.agents/skills/homelab-vocabulary/SKILL.md`.
+- **S7.** The decision must not contradict existing records: ADR-150 (desktop client choice), ADR-153
+  (the relay pair, client-agnostic), ADR-112 (host writes human-gated), ADR-111 (host credential
+  provisioning). Cite them, do not silently diverge.
 
 ## Tasks
 
-- T1 [ ] S2 — Measure what the desk research could not: install the top two candidates **with the
-  operator**, record idle RSS and idle CPU over 10 minutes, the transitive installed size
-  (`pactree -s`/`apt-cache depends --recurse` + `du`), and the count of extra libraries pulled in on
-  a non-KDE desktop. Route: inline with the operator executing the install. Evidence in the Log.
-- T2 [ ] S4 — Functional audit per candidate against the four classes of S6: clipboard (one-way or
-  two-way; can Android write the clipboard while backgrounded?), files (size ceiling, retention,
-  destination), offline behaviour, and the "phone on mobile data" case. Verdicts from the closed set.
-- T3 [ ] S3 — Close the language/runtime column with the candidates already identified in L2
-  (Valent, kcd, clipboard-sync, rquickshare) plus any new one found; record adoption risk
-  (single maintainer, months since release) as a first-class verdict, not a footnote.
-- T4 [ ] S5 — Write the ADR (Proposed) with the Considered Options table, the measurement table from
-  T1, and explicit rejection reasons; run `scripts/check-adr.sh`.
-- T5 [ ] S7 — Cross-check the ADR against ADR-150/153/112/111 and record each interaction.
-- T6 [ ] S4 — Write the maintenance-burden section: what updates itself, what needs a human, what
-  breaks silently, and the host-plane blast radius precedent (a host daemon overwrote
-  `/etc/resolv.conf` and took CoreDNS → cloudflared → headscale down; `.agents/skills/tailscale-enroll/SKILL.md:163`).
+- T1 [ ] S2 — Measure what desk research could not: with the operator, install the top two candidates, then record idle RSS, idle CPU over 10 minutes, transitive installed size, and how many extra libraries a non-KDE desktop inherits. Route: inline.
+- T2 [ ] S4 — Functional audit per candidate against the four classes of S6: clipboard direction and background behaviour, file size ceiling and retention, the offline case, and the phone-on-mobile-data case. Closed verdict set only. Route: inline.
+- T3 [ ] S3 — Close the runtime column with Valent, kcd, clipboard-sync and rquickshare plus anything new; record adoption risk (single maintainer, months since release) as a first-class verdict. Route: inline.
+- T4 [ ] S5 — Write the ADR (Proposed) with the Considered Options table, the T1 measurement table and explicit rejection reasons; run `scripts/check-adr.sh`. Route: inline.
+- T5 [ ] S7 — Cross-check the ADR against ADR-150, ADR-153, ADR-112 and ADR-111 and record each interaction. Route: inline.
+- T6 [ ] S4 — Write the maintenance-burden section, including the host-plane blast-radius precedent: a host daemon overwrote `/etc/resolv.conf` and took CoreDNS, cloudflared and headscale down (`.agents/skills/tailscale-enroll/SKILL.md:163`). Route: inline.
 
 ## Log
 
-- **L1** (user, verbatim, 2026-11-26): "1: crear alguna markdown file que sirva como hook para un
+- L1 (user, verbatim, 2026-11-26): "1: crear alguna markdown file que sirva como hook para un
   nuevo dd donde le diga al agente: 'che, en donde quedo lo de KDE Connect analysis y todas las apps
   relacionadas a eso?' y que tenga todo el contexto para seguir ese ODD analisis."
   Prior turn, verbatim: "2: como se las llamaría terminologicamente a las apps como KDEConnect?
@@ -93,35 +82,40 @@ collected, so nobody repeats it) → `## Tasks` T1.
   |---|---|---|---|---|---|---|
   | KDE Connect | C++/Qt6+KF6 | distro pkgs, Play, F-Droid | `kdeconnectd`, D-Bus activated | two-way, plugin | LAN only: UDP/TCP 1716, TCP 1739-1764 | active, org-maintained, issues on Bugzilla |
   | GSConnect | JS/GJS | GNOME extension | session service | two-way | same KDE Connect protocol | v74 2026-10-18, community-only, "no dedicated developers" |
-  | Valent | C/GTK4 | Flatpak (UNVERIFIED) | — | via KDE Connect protocol | LAN | 929★, active 2026-11-22 |
-  | LocalSend | Dart/Flutter (+Rust build) | Flathub, Snap, AUR, deb, AppImage, Play | tray, `--hidden` | **none** (one-shot text only) | LAN TCP+UDP 53317, self-signed TLS | v1.19.0 2026-11-24, 1,046 open issues |
+  | Valent | C/GTK4 | Flatpak (UNVERIFIED) | — | via KDE Connect protocol | LAN | 929 stars, active 2026-11-22 |
+  | LocalSend | Dart/Flutter (+Rust build) | Flathub, Snap, AUR, deb, AppImage, Play | tray, `--hidden` | none (one-shot text only) | LAN TCP+UDP 53317, self-signed TLS | v1.19.0 2026-11-24, 1,046 open issues |
   | Warpinator | Python3/GTK3 | Mint/Ubuntu, Arch, Flatpak | no unit; exits after 60 min in insecure mode | none | LAN 42000/42001 TCP, group code default "Warpinator" | v2.0.8 2026-11-25 |
-  | Syncthing | Go | single binary | persistent user service | none | LAN + global discovery/relay | **official Android app discontinued** (1.28.1, 2024-12-03), forks disputed |
-  | rquickshare | Rust/Tauri | deb/rpm/AppImage/AUR/Nix | tray | text payload | LAN only, mDNS + BT wake | v0.11.5 **2025-02-23**, single maintainer |
-  | kcd | Go | AUR/deb/rpm/tar, systemd user socket | headless daemon | two-way via `wl-copy` | KDE Connect protocol ports | 25★, single maintainer, claims "0.0% idle CPU" |
-  | clipboard-sync | Rust | UNVERIFIED | — | Linux↔Android clipboard | LAN per README | 157★, active 2026-10-27 |
+  | Syncthing | Go | single binary | persistent user service | none | LAN + global discovery/relay | official Android app discontinued (1.28.1, 2024-12-03), forks disputed |
+  | rquickshare | Rust/Tauri | deb/rpm/AppImage/AUR/Nix | tray | text payload | LAN only, mDNS + BT wake | v0.11.5 2025-02-23, single maintainer |
+  | kcd | Go | AUR/deb/rpm/tar, systemd user socket | headless daemon | two-way via `wl-copy` | KDE Connect protocol ports | 25 stars, single maintainer, claims "0.0% idle CPU" |
+  | clipboard-sync | Rust | UNVERIFIED | — | Linux to Android clipboard | LAN per README | 157 stars, active 2026-10-27 |
   | Sendme/iroh | Rust | cargo, CLI only, no Android client | foreground | none | internet, hole punching + relay | v0.37.1 2026-10-21 |
   | croc | Go | static binary, Termux | none | none | internet p2p + relay, PAKE code | v11.6.6 2026-11-21, single maintainer |
   | magic-wormhole | Python | PyPI, distro, snap | none | none | internet mailbox + transit relay | 0.25.0 2026-11-26 |
 
-  Measured footprint for the operator's main worry: Debian trixie `kdeconnect` **1,183.3 kB** package,
-  **8,182.0 kB installed**, **~47 direct dependencies** including ~20 KF6 libs,
+  Measured footprint, the operator's main worry: Debian trixie `kdeconnect` is a 1,183.3 kB package,
+  **8,182.0 kB installed**, with roughly **47 direct dependencies** including about 20 KF6 libraries,
   `plasma-desktoptheme`, `qqc2-desktop-style`, `kio6` and `sshfs`. Arch `extra/kdeconnect`
   26.08.3-2: package 1.5 MB, installed 7.2 MB. **The transitive closure (Qt6 + KF6) is UNVERIFIED and
-  unpublished — that is T1.**
+  unpublished upstream — that is task T1.**
 
-  Repo doctrine that shapes the lane (already extracted, cite don't re-read):
-  `implementation-lanes.md:27-33` has five lanes, all cluster-scoped, so `Lane: none` is the honest
-  value; `odd-plan-standard.md:38` validates it; ADR-112 + `rss-security-host-inventory.md:40` gate
-  host writes to the human; `hardware-limits.md` budgets cluster requests only and admits host-plane
-  consumption is real but unaccounted (`:24`, `:79`, `:82`); `functionality-audit/SKILL.md:20,22,29-33`
-  forbid inventing needs and fix the verdict vocabulary.
+  Repo doctrine that shapes the lane, already extracted (cite, do not re-read): the lane taxonomy has
+  five cluster-scoped values and no host lane (`docs/conventions/implementation-lanes.md:27-33`),
+  which is why this plan declares `Lane: none`; host writes are human-gated (ADR-112 and
+  `docs/guides/rss-security-host-inventory.md:40`, which forbids package installs in agent flows);
+  `docs/conventions/hardware-limits.md:24,79,82` budgets cluster requests only and admits host-plane
+  consumption is real but unaccounted; `functionality-audit/SKILL.md:20,22,29-33` forbid inventing
+  needs and fix the verdict vocabulary.
 - **L3** (state at handoff, 2026-11-26): the parent session pivoted to closing T13 of
-  `odd/tasks/smp-relay-pilot.md` with the **desktop SimpleX client** (a messaging job, the relay's
-  actual purpose) and stopped there. Nothing in this plan has been installed, measured or decided.
-  The parent's conclusion that informed this plan is recorded in
-  `docs/til/2026-11-26-transport-per-job.md`: a messenger is the right transport for asynchronous,
-  cross-network delivery and the wrong one for same-network clipboard or file movement.
-- **L4** (decisions taken *before* this plan, binding on it): the SimpleX relay pair stays and is used
+  `odd/tasks/smp-relay-pilot.md` with the **desktop SimpleX client** — a messaging job, the relay's
+  actual purpose — and stopped there. Nothing in this plan has been installed, measured or decided.
+  The conclusion that motivated this plan is recorded in `docs/til/2026-11-26-transport-per-job.md`:
+  a messenger is the right transport for asynchronous cross-network delivery and the wrong one for
+  same-network clipboard or file movement.
+- **L4** (decisions taken before this plan, binding on it): the SimpleX relay pair stays and is used
   for messaging and offline handoff; it is **not** the clipboard transport. Any candidate chosen here
   must coexist with that, not replace it.
+- **L5** (this document's own defect, recorded because it will bite again): two in-place rewrites of
+  this file corrupted it, because the prose mentions section names and a naive string split matched
+  those mentions instead of the headings. Rewriting the file whole was the fix; a scripted surgical
+  edit on Markdown that talks about its own structure is not worth the risk.

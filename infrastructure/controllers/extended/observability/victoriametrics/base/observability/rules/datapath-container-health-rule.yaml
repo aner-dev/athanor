@@ -22,43 +22,86 @@
 #   `kube_pod_container_status_restarts_total` carries an `instance` label that
 #   is the kube-state-metrics POD IP, and kube-state-metrics is recreated on
 #   every boot: the repo accumulated 10 distinct instance values in 7 days.
-#   That is why this rule aggregates `sum by (namespace, pod, container)`
+#   That is why any rule over it aggregates `sum by (namespace, pod, container)`
 #   BEFORE `increase()` (a subquery). Breaking that order inflates the count by
 #   extrapolating single-sample stale segments - measured on cilium-envoy,
 #   which is 1 restart per boot and 8 over 7 days: the wrong order reports 25
-#   for a 6h window, this order reports 2.
+#   for a 6h window, the right one reports 2.
 #
-# THE NUMBERS BEHIND S4/T3 (measured, 7d, 2026-11-19 .. 2026-11-26)
-#   boots:                  changes(node_boot_time_seconds[7d]) = 8  (~08:30 local)
-#   restart cadence per boot, inside the boot hour:
+#   The rule as shipped reads only the two `_reason` metrics. `restarts_total`
+#   stays inventoried here because a rate arm used it and was removed (see WHY
+#   THERE IS ONE ARM); reintroducing one must keep the ordering above AND must
+#   first explain the counter behaviour recorded in L7.
+#
+# THE STORM IS REAL AND BOUNDED (S4; 7d, 2026-11-19 .. 2026-11-26)
+#   boots: changes(node_boot_time_seconds[7d]) = 8, one per day (~08:30 local).
+#   Restart cadence per boot, inside the boot hour:
 #     cilium-agent        1      cilium-envoy    1      cilium-operator  1-2
 #     longhorn-csi-plugin up to 9 (9 on 11-22, 11-25, 11-26)
-#     longhorn-manager    up to 8
-#     hubble-relay        up to 12
+#     longhorn-manager    up to 8      hubble-relay up to 12
 #     node-driver-registrar up to 9 (same pod as longhorn-csi-plugin)
-#   the boot storm is a BOUNDED event: the longest continuous CrashLoopBackOff
-#   any plane container held after a boot was 70m (longhorn-csi-plugin,
-#   2026-11-22), and the last restart of that storm landed 79m after boot
-#   (longhorn-manager 75m, hubble-relay 74m on the same day).
 #   OUTSIDE the post-boot window the same plane restarted 0 times per hour over
 #   7 days at every 5m evaluation point (one 3/h outlier: a cilium-operator pod
-#   that lived 6h during a rollout).
+#   that lived 6h during a rollout). The daily boot kills ~40 containers
+#   cluster-wide, so a rule that pages on a plain restart pages every morning and
+#   is muted within a week (S4); the post-boot window is what makes the alert
+#   tolerable.
 #
-#   So "a restart per boot" is TRUE for cilium-agent and FALSE for the storage
-#   plane, and a rule thresholded at "more than one restart" (the literal
-#   reading of S4) would page every single morning. The boot window is excluded
-#   by construction instead, and the thresholds stay tight:
-#     - grace 2h  for the crash-loop arm: 41m of margin over the worst storm.
-#     - grace 3h  for the restart arm: 2h of storm plus the 1h rate window, so
-#       the window being evaluated can never contain storm restarts.
-#     - CLBO sustained 10m / restarts > 3 per hour, outside those windows.
+# WHY THERE IS ONE ARM AND NOT TWO (T5 calibration, then the rate arm's removal)
+#   S4 asks for persistent failure: "a container entering CrashLoopBackOff, or
+#   restarting beyond the expected one per boot". The second half was implemented
+#   as a rate arm and then REMOVED, because its input metric cannot separate a
+#   healthy boot from an outage. Both incidents this rule exists for are
+#   CrashLoopBackOff, and the surviving arm catches both.
 #
-#   Both graces are expressed as `time() - max(node_boot_time_seconds)`. The
-#   suppression is on the ALERT, not on the data, and if node_boot_time_seconds
-#   ever disappears `ifnot` keeps the alert arms (they fail OPEN - noisy - and
-#   never silent). S5 still holds: this rule reads kube-state-metrics and
-#   node-exporter, never the datapath agent that failed and never its victim
-#   pods.
+#   THE GRACE COMES FROM THE HEALTHY PATH. The first cut sized it from the WORST
+#   observed storm - longest continuous CrashLoopBackOff 70m
+#   (longhorn-csi-plugin, 2026-11-22), last storm restart 79m after boot - so it
+#   became 7200s. That encodes the premise "an outage is normal for up to two
+#   hours", and the premise is what failed: on 2026-11-22T12:10Z the node had
+#   been up 2317s (38m) with longhorn-csi-plugin crash-looping for ~70 minutes,
+#   the rule was loaded, vmalert reported `health=ok`, and the arm returned an
+#   EMPTY set - a valid rule silently suppressing every real incident.
+#   The 11-22 storm was not a normal boot: it WAS the incident this rule exists
+#   to report (node cordoned, mounts failing cluster-wide - see
+#   docs/research/postmortem-2026-11-26-cordon-csi-outage.md). A pathological
+#   path may not size the window in which failures stay quiet. The budget comes
+#   from the control boot of 2026-11-24T12:00Z, where the node was NOT cordoned,
+#   longhorn-csi-plugin was ready 6 minutes after boot, and nothing failed.
+#   900s (15m) is 2.5x that healthy path: tight enough to page on a 70-minute
+#   loop, loose enough to ignore the first minutes of a normal boot.
+#     DatapathContainerCrashLooping   grace 900s   CrashLoopBackOff sustained 10m
+#
+#   THE RATE ARM IS GONE, AND THAT IS A DECISION, NOT AN OVERSIGHT. A second arm
+#   ("restarted more than 3 times in an hour", grace 1800s) shipped with the
+#   first cut and was removed after it paged on the HEALTHY 2026-11-24 control
+#   boot. The input metric is the reason, not this rule's aggregation: at
+#   2026-11-24T12:15:00Z (node up 2606s)
+#   `kube_pod_container_status_restarts_total{container="cilium-agent"}` matches
+#   ONE series (`instance=10.42.58.240:8080`) whose value is 6,
+#   `increase(...[1h:1m])` is 6 and `resets(...)` is 0 - the counter genuinely
+#   grows by 6 inside the hour of a boot that other measurements treat as a
+#   single restart. Sum-vs-max is irrelevant with one series, so the metric is
+#   reporting something real that nobody has explained yet (open question in L7
+#   of odd/tasks/datapath-alerting.md). No grace makes a 6-restart boot look like
+#   a 1-restart boot, and a page on a healthy boot is muted within a week, so the
+#   arm is removed rather than tuned: fewer, explainable rules beat one more rule
+#   and a page nobody trusts.
+#   CONSEQUENCE, ACCEPTED: coverage is CrashLoopBackOff ONLY. A container that
+#   keeps restarting without ever entering CrashLoopBackOff is not paged by this
+#   rule. Reintroducing a rate arm needs that measurement explained first, and it
+#   must keep the `sum by (...) BEFORE increase()` ordering above.
+#
+#   The grace is expressed as `time() - max(node_boot_time_seconds) < 900` and
+#   applied to the ALERT, not to the data. If node_boot_time_seconds ever
+#   disappears, `ifnot` keeps the alert armed (fails OPEN - noisy, never silent).
+#   S5 holds: this rule reads kube-state-metrics and node-exporter, never the
+#   datapath agent that failed and never its victim pods.
+#   Measured over four control instants (real vmsingle, expression verbatim):
+#     2026-11-22T12:10:00Z  fires,  n=2  (longhorn-csi-plugin, longhorn-manager)
+#     2026-11-24T12:00:00Z  silent, n=0  (node up 1706s: inside the 900s grace)
+#     2026-11-24T12:15:00Z  silent, n=0  (node up 2606s: past it, nothing in CLBO)
+#     2026-11-26T12:10:00Z  fires,  n=1  (node-driver-registrar)
 #
 # THE COVERED CONTAINERS (S1 minimum plus one deliberate addition)
 #   S1 names six: cilium-agent, cilium-envoy, cilium-operator, hubble-relay,
@@ -127,7 +170,7 @@ spec:
                   container=~"cilium-agent|cilium-envoy|cilium-operator|hubble-relay|longhorn-csi-plugin|longhorn-manager|node-driver-registrar"
                 }
               ),
-              grace = (time() - max(node_boot_time_seconds)) < 7200
+              grace = (time() - max(node_boot_time_seconds)) < 900
             )
             (clbo * on (namespace, pod, container) group_left (last_reason) termr)
             ifnot (grace)
@@ -136,45 +179,4 @@ spec:
             severity: critical
           annotations:
             summary: "{{ $labels.container }} in {{ $labels.namespace }}/{{ $labels.pod }} is stuck in CrashLoopBackOff"
-            description: "reason=CrashLoopBackOff, last termination reason={{ $labels.last_reason }}. The {{ $labels.container }} container of pod {{ $labels.pod }} in namespace {{ $labels.namespace }} has not started successfully for more than 10 minutes outside the post-boot grace window. A datapath or storage agent in this state leaves pod networking, CNI plumbing or volume attach broken for every workload on the node."
-
-        # S1 + S4 second arm: the container keeps starting, but it restarts more
-        # often than the daily boot can explain. The boot budget is measured
-        # (up to 9 restarts inside the boot hour for longhorn-csi-plugin and
-        # node-driver-registrar), so the comparison is against what the plane
-        # does OUTSIDE the boot window: 0 restarts/hour over 7 days.
-        # `restarts > 3` is applied BEFORE the label join on purpose - joining
-        # first would multiply the count by the reason series' value and make
-        # the threshold meaningless.
-        - alert: DatapathContainerRestartingRepeatedly
-          expr: |
-            WITH (
-              term = label_copy(
-                kube_pod_container_status_last_terminated_reason{
-                  namespace=~"kube-system|longhorn-system",
-                  container=~"cilium-agent|cilium-envoy|cilium-operator|hubble-relay|longhorn-csi-plugin|longhorn-manager|node-driver-registrar"
-                },
-                "reason", "last_reason"
-              ),
-              termr = max by (namespace, pod, container, last_reason) (term),
-              restarts = sum by (namespace, pod, container) (
-                increase((
-                  sum by (namespace, pod, container) (
-                    kube_pod_container_status_restarts_total{
-                      namespace=~"kube-system|longhorn-system",
-                      container=~"cilium-agent|cilium-envoy|cilium-operator|hubble-relay|longhorn-csi-plugin|longhorn-manager|node-driver-registrar"
-                    }
-                  )
-                )[1h:1m])
-              ),
-              grace = (time() - max(node_boot_time_seconds)) < 10800
-            )
-            (restarts > 3)
-            * on (namespace, pod, container) group_left (last_reason) termr
-            ifnot (grace)
-          for: 10m
-          labels:
-            severity: critical
-          annotations:
-            summary: "{{ $labels.container }} in {{ $labels.namespace }}/{{ $labels.pod }} restarted more than 3 times in an hour"
-            description: "last termination reason={{ $labels.last_reason }}. {{ $labels.container }} in namespace {{ $labels.namespace }} pod {{ $labels.pod }} restarted more than 3 times in the last hour and the daily boot cannot explain it: the boot storm ends within 79 minutes of boot (measured over 8 boots) and is excluded by a 2 hour post-boot grace, plus the 1 hour rate window. Outside the storm this plane has restarted 0 times per hour for 7 days."
+            description: "reason=CrashLoopBackOff, last termination reason={{ $labels.last_reason }}. The {{ $labels.container }} container of pod {{ $labels.pod }} in namespace {{ $labels.namespace }} has not started successfully for more than 10 minutes outside the 15 minute post-boot grace window. A datapath or storage agent in this state leaves pod networking, CNI plumbing or volume attach broken for every workload on the node."

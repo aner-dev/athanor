@@ -5,14 +5,14 @@ metadata:
   namespace: offsite-mirror
 spec:
   description: >-
-    Egress-only isolation for the offsite mirror CronJob: cluster DNS, and
-    Backblaze B2 over TLS 443 only (the native b2 API auth host plus the
-    account's own cluster host, which is `f00N.backblazeb2.com` and cannot be
-    named statically). No ingress: the job is never served. The source is the
-    RustFS data volume mounted as a filesystem, so this pod opens no in-cluster
-    S3 connection and needs no `athanor.io/s3-client` lane. Provisional shape —
-    `design-cilium-policy` owns narrowing it (FQDN → verified endpoint) once a
-    first run has produced Hubble evidence.
+    Egress-only isolation for the offsite mirror CronJob: cluster DNS, the
+    in-cluster RustFS S3 API on 9000 (the source remote), and Backblaze B2 over
+    TLS 443 (the native b2 API auth host plus the account's own cluster host,
+    which is `f00N.backblazeb2.com` and cannot be named statically). No ingress:
+    the job is never served. The source moved from a mounted data volume to the
+    S3 API on 2026-11-26, which is why the :9000 peer exists at all.
+    Provisional shape — `design-cilium-policy` owns narrowing it (FQDN →
+    verified endpoint) once a first run has produced Hubble evidence.
   endpointSelector:
     matchLabels:
       app.kubernetes.io/name: "offsite-mirror"
@@ -34,7 +34,32 @@ spec:
               protocol: UDP
             - port: "53"
               protocol: TCP
-    # 2. Backblaze B2, HTTPS only. `api.backblazeb2.com` is the authorization
+    # 2. The in-cluster RustFS S3 API — the source remote (`rustfs:`).
+    #    Peer selector, and why this one (ADR-040 / ADR-061):
+    #      - `k8s:io.kubernetes.pod.namespace: "rustfs"` is the namespace-pin
+    #        half. ADR-040 makes it mandatory: a `toEndpoints` selector without
+    #        it compiles against this policy's OWN namespace, so the lane could
+    #        never match (the victoriatraces-cnp note records the same lesson).
+    #      - `app.kubernetes.io/name: "rustfs"` is the endpoint identity: the
+    #        RustFS HelmRelease installs with `fullnameOverride: rustfs`, and the
+    #        applied `rustfs-policy` CNP (its own `endpointSelector`) plus
+    #        `ccnp-rustfs-s3-access` both select on this label. Evidence is those
+    #        manifests; no live pod read backs this change (nothing was applied).
+    #    Deliberately NOT a namespace-wide allow, and deliberately NOT
+    #    `athanor.io/role: "storage"` alone: role is a category, the app name is
+    #    the endpoint. The CCNP `ccnp-rustfs-s3-access` also grants this lane to
+    #    the open `s3-client` set; the explicit rule is kept so this policy is
+    #    readable and correct on its own (Cilium policies are additive).
+    #    :9000 only — the console (:9001) and the admin API are not this lane.
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: "rustfs"
+            app.kubernetes.io/name: "rustfs"
+      toPorts:
+        - ports:
+            - port: "9000"
+              protocol: TCP
+    # 3. Backblaze B2, HTTPS only. `api.backblazeb2.com` is the authorization
     # endpoint; downloads/uploads go to the account-specific cluster host, hence
     # the wildcard. B2 speaks TLS on 443 exclusively, so no other port is opened.
     - toFQDNs:

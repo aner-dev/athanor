@@ -221,3 +221,46 @@ agente de datapath... un hueco de observabilidad concreto y barato de cerrar").
   Test file: five cases, the healthy-boot control first, every assertion on the one surviving arm.
   `scripts/check-vmrules.sh` → `0 NEW, 0 stale`, exit 0. `scripts/validate-kustomize.sh` →
   `PASS: 295 | FAIL: 0 | SKIP (empty): 4`.
+- **L8** (L7's open question, answered, 2026-11-26 — **L7 is closed; the rate arm does not come
+  back**): `docs/til/2026-11-26-restarts-total-counts-boots-not-restarts.md` carries the whole
+  argument and every query. Verdict in one line: the counter never moved inside the hour — all 83
+  raw samples of the window are `6`, `last - first = 0`, `resets = 0` — so `increase()`'s `6` is
+  the counter's **absolute value**, which is a *boot count* (pod object `cilium-d62r8` created
+  `2026-11-19T16:27:06Z`, value `3,4,5,6,7,8` on 11-21…11-26, one per boot), leaked through the
+  rollup because the kube-state-metrics series is reborn at its absolute value every boot (the
+  `instance` label is the KSM pod IP).
+  **The four candidates, in the order this task set them.** (1) Label collapse — **refuted**:
+  `count(count by (instance) (count_over_time(...[1h])))` at `2026-11-24T12:15Z` is `1`, and by
+  `pod` is `1`; one series, `instance=10.42.58.240:8080`, `pod=cilium-d62r8`, 83 samples.
+  (2) Multiplicity — **refuted**: no second pod or container carries the event (by-pod count `1`).
+  (3) Counter semantics — **confirmed, and this is the answer**: it is the CRI `restartCount`
+  of a pod object that survives the reboot (`kube_pod_created` = `1795105626` at 11-22T12:15Z, at
+  11-26T12:15Z, and now), so it increments once per boot and never resets. (4) Six genuine
+  restarts — **refuted**: `max(node_boot_time_seconds)` = `11:31:34Z`, one
+  `last_terminated_timestamp` = `11:32:11Z`, one `5 → 6` step.
+  **The mechanism, measured, not inferred.** `increase()` assumes a missing pre-window sample is
+  `0`, so it returns the first in-window value as growth. Boundary proof at the same instant
+  (first sample `11:33:57Z`): `increase[41m] = 0`, `increase[42m] = 6`, and it stays `6` at every
+  evaluation from `11:35` to `12:33`, turning `0` at `12:34` — one full window. `min_over_time`,
+  `max_over_time`, `first_over_time`, `last_over_time` and `last - first` all say `6,6,6,6,0`
+  while `delta`/`increase` say `6` and `changes` says `1`; `changes` flips `1 → 0` at the same
+  `12:33/12:34` boundary. It is also uneven across series in the identical window:
+  `first`/`increase` = `6/6` (cilium-agent), `8/8` (cilium-operator), `13/0` (cilium-envoy),
+  `41/0` (hubble-relay), `140/0` (longhorn-csi-plugin), `59/0` (longhorn-manager), `127/0`
+  (node-driver-registrar); and the removed arm's expression `> 3` returned **exactly** the two
+  fabricated series (`cilium-agent` 6, `cilium-operator` 8) on a boot with one restart each. The
+  residual — *why* VM's rollup finds a previous value for cilium-envoy and not for cilium-agent —
+  is an internal rollup-bookkeeping detail not determinable from the available data; it is
+  recorded in the TIL as unknown, and it disqualifies the arm on its own.
+  **Permanent, not "not yet".** (a) The fabricated magnitude *is* the boot count and grows by one
+  per day with zero restarts, so any fixed threshold fires every morning forever; (b) it fires
+  for the whole hour after boot, far past any grace (L7's page at boot+2606s was this);
+  (c) it is unstable (`6` at `[42m]`, `0` at `[41m]`, `0` for a sibling in the same window), so no
+  test can pin production behaviour; (d) the honest instruments (`last-first`, `min`/`max`) are
+  precisely the ones a rate rule cannot use, and `last_terminated_timestamp` is a gauge that
+  saturates at one event per period. The surviving arm is safe for the opposite reason —
+  `CrashLoopBackOff` is an **absolute state**, not a derived rate, so a large counter cannot
+  manufacture it.
+  **No rule change.** `datapath-container-health-rule.yaml` is untouched: the answer does not
+  prove a rate arm safe, it proves one unsafe. The only edit outside the TIL is this log entry
+  plus the TIL index bullet (`docs/til/README.md`).

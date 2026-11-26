@@ -1,0 +1,60 @@
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMRule
+metadata:
+  name: simplex-relay-alerts
+  namespace: simplex
+  labels:
+    # Load-bearing: with `selectAllByDefault: false` on the VMAlert engine a rule
+    # is only evaluated when it carries this label. A rule without it is a file
+    # nobody reads — the linkding T4.4 finding.
+    athanor.io/rule: "true"
+    role: alert-rules
+spec:
+  groups:
+    - name: simplex-relay-health
+      interval: 30s
+      labels:
+        alertgroup: apps
+      rules:
+        # One rule for both relays: they share a fate (same namespace, same
+        # node) and splitting them only doubles the alert noise when the node
+        # itself is the problem.
+        #
+        # The `absent` arm is the point: `probe_success == 0` cannot fire when
+        # the series stops existing — exactly what happens when the Service or
+        # the probe target is deleted rather than broken. Without it, the most
+        # dangerous state (the target vanished) is the quiet one.
+        - alert: SimplexRelayDown
+          expr: |
+            probe_success{job=~"blackbox-simplex-(smp|xftp)"} == 0
+            or absent(probe_success{job=~"blackbox-simplex-(smp|xftp)"})
+          for: 3m
+          labels:
+            severity: critical
+          annotations:
+            summary: "SimpleX relay {{ $labels.job }} is not accepting TCP connections"
+            description: >-
+              The relay behind {{ $labels.instance }} has refused or timed out a
+              TCP connect for more than 3 minutes. Clients keep their queues on
+              the volume, so a restart is safe and loses nothing; check first
+              whether the cause is the pod (CrashLoop, oom) or the node itself.
+              Runbook: docs/guides/simplex-relay.md section 7.
+
+        # A single failed probe is noise (a rollout, a Longhorn attach); a
+        # sustained half-rate failure is a real connectivity problem that the
+        # binary `== 0` test would hide.
+        - alert: SimplexRelayFlapping
+          expr: |
+            avg_over_time(probe_success{job=~"blackbox-simplex-(smp|xftp)"}[10m]) > 0.1
+            and
+            avg_over_time(probe_success{job=~"blackbox-simplex-(smp|xftp)"}[10m]) < 0.9
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: "SimpleX relay {{ $labels.job }} is intermittently unreachable"
+            description: >-
+              {{ $value | humanizePercentage }} of probes succeeded over 10
+              minutes. Look at the node's CPU requests before the relay: the
+              relays ask for 25m each and a saturated node evicts or starves
+              them.

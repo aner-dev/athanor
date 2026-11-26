@@ -32,9 +32,10 @@ and `ntfy:8080`, `blackbox-ntfy` on 8080, `blackbox-probe-standard` on the same 
 
 ## Tasks
 
-- [ ] T1 Census the blind set with its namespace and port, and classify each as (a) missing
+- [x] T1 Census the blind set with its namespace and port, and classify each as (a) missing
       egress lane, (b) missing ingress label, (c) wrong target shape, or (d) target genuinely
       gone — a probe of a deleted Service must be removed, not "fixed". Commit: f
+      → census below (## Census T1, 2026-11-26 17:56Z), committed as T1.
 - [ ] T2 Repair class (c) first: `module: tcp_connect` with `role: service` must become a
       `staticConfig` `host:port`. Four probes still carry it: cert-manager, external-secrets,
       trust-manager (×2 targets), stakater-reloader. Commit: f
@@ -45,6 +46,63 @@ and `ntfy:8080`, `blackbox-ntfy` on 8080, `blackbox-probe-standard` on the same 
       exists is a second contract breach. Commit: f
 - [ ] T5 Raise the promotion condition for `SyntheticProbeBecameBlind`: once the debt is zero,
       the blindness count itself deserves an alert threshold. Commit: f
+
+## Census T1 (2026-11-26 17:56Z, live VMSingle `vmsingle-athanor-metrics-db:8428`)
+
+```
+count(probe_success) = 54          count(probe_success == 0) = 45
+```
+
+Same totals as the program's opening measurement. The 9 healthy series are unchanged
+(forgejo, ntfy:8080 ×3 jobs, simplex smp/xftp, ente-api). Durations are NOT all
+microseconds any more — three fingerprints, each probed from the blackbox netns
+(`port-forward svc/blackbox-exporter 19115:9115`, `GET /probe?target=&module=`):
+
+| Fingerprint | Meaning (proven) |
+|---|---|
+| ~65 µs, `probe_success 0` | target the prober cannot parse (`role: service` builds `http://svc:port/` for `tcp_connect`/`dns_udp`) — shape defect (c). Measured on the 4 T2 probes' live shape. |
+| ~1–4 ms, `status_code 0` | DNS resolves, TCP fails fast (nothing listening / no endpoints). Sub-case: `status_code 400` = reached, wrong scheme (`http_2xx` against a TLS port). |
+| 5.0 s timeout | packet leaves blackbox, no answer: policy drop (egress/ingress), not a dead endpoint — every one of these targets has a Running pod behind a live Service. |
+
+Per-series classification (`a` = missing egress lane = destination pod lacks
+`athanor.io/scrape-target`, the only label the blackbox `toEndpoints` egress lane
+matches on; live check 2026-11-26: ONLY forgejo/ntfy/ente/simplex pods carry it):
+
+| # | job / instance | ns:port | fp | live state | class | fix |
+|---|---|---|---|---|---|---|
+| 1 | blackbox-auth-vip / `https://192.168.100.241/` | VIP:443 | 1.7 ms, **403** | VIP answers (retirement watcher, own rule) | intentional red | T5: exclude from debt count, keep watcher |
+| 2–3 | blackbox-blocky / `blocky:4000`, `:53` | blocky | ~0.2 ms | `dns_udp` + `role: service` → unparseable URL shape | (c)+(a) | T2-shape: staticConfig `blocky.blocky.svc:53` only (`:4000` is HTTP API, not DNS — drop); T3-lane: label blocky pods |
+| 4 | blackbox-cert-manager / `cert-manager:9402` | cert-manager | 65 µs live / 5 s correct-shape | pods Running, svc live | (c)+(a) | T2 staticConfig + T3 label |
+| 5 | blackbox-cilium-operator / `cilium-operator:9963` | kube-system (headless) | 1.1 ms, status 0 | svc live, pod Running | (a) | T3 label; stage-2 risk: `GET /` on operator metrics may 404 → then (c) path |
+| 6 | blackbox-cnpg-controller-manager / `cnpg-webhook-service:443` | cnpg-system | 1.5 ms, **status 400** | REACHED via http on TLS port; member lane `:9443` matches nothing probed | (c) | speak TLS or retarget `:9443`/metrics; lane as needed |
+| 7 | blackbox-external-secrets / `...-metrics:8080` | external-secrets | 65 µs live / 5 s correct-shape | pods Running (webhook 641 restarts — see EXTRA) | (c)+(a) | T2 staticConfig + T3 label |
+| 8–9 | blackbox-flux / `notification-controller:80`, `webhook-receiver:80` | flux-system | 5 s timeout | pods Running, endpoints live | (a) | T3 label flux pods |
+| 10–11 | blackbox-flux-operator / `flux-operator:8080,:9080` | flux-system | 1.1 ms, status 0 | **Service has NO endpoints** (120d, superseded) | **(d) partial** | narrow selector to live `flux-system-flux-operator` svc; drop dead instances |
+| 12–13 | blackbox-flux-operator / `flux-system-flux-operator:8080,:9080` | flux-system | 5 s timeout | live svc + pod Running | (a) | T3 label (same commit as d-fix) |
+| 14–20 | blackbox-global-http-2xx ×7 | qbittorrent, ntfy:8443, personal-site, portfolio-site, x402, vlogs, vtraces | mixed | discovery twins of rows below | (see twins) | fix twin root cause; no separate edit |
+| 21–22 | blackbox-hubble-relay / `:80`, `-metrics:9966` | kube-system | 5 s / 0.8 ms | pod Running 1/1, **65 restarts lastState Completed/0** (EXTRA, report only) | (a) | T3 label (shape already staticConfig) |
+| 23 | blackbox-hubble-ui / `:80` | kube-system | 5 s timeout | svc+pod live | (a) | T3 label |
+| 24 | blackbox-longhorn-ui / `longhorn-frontend:80` | longhorn-system | 5 s timeout | svc+pod live | (a) | T3 label |
+| 25–26 | blackbox-ntfy / `:8080`=1, `:8443`=0 | ntfy | 400 on :8443 | REACHED, http-on-TLS | (c) | restrict probe to `:8080` (fixes global+standard `:8443` twins too) |
+| 27–28 | blackbox-openbao / `:8200`, `:8201` | openbao | 5 s timeout | active svc live | (a) | T3 label; stage-2 risk on `:8201` semantics |
+| 29–35 | blackbox-probe-standard ×7 | (same 7 as global) | mixed | discovery twins | (see twins) | fix twin root cause |
+| 36 | blackbox-reloader / `:9090` | kube-system | 65 µs live / 5 s correct-shape | svc live | (c)+(a) | T2 staticConfig + T3 label |
+| 37–40 | blackbox-rustfs / `:9000` ×2 svcs, `:9001` ×2 | rustfs | 5 s timeout | pods Running | (a) | T3 label; stage-2 risk: S3 `GET /` → 403 needs expectation fix |
+| 41–42 | blackbox-trust-manager / `:443`, `-metrics:9402` | cert-manager | 65 µs live / 5 s correct-shape | pods Running | (c)+(a) | T2 staticConfig + T3 label |
+| 43 | blackbox-victorialogs / `vlogs-server:9428` | victorialogs (headless) | 0.9 ms, status 0 | pod Running, **not inventoried, no down rule** | (a)+inverse-breach | T3 label + add inventory row + rule |
+| 44–45 | blackbox-victoriametrics / `:8080`, `:9443` | victoriametrics | 5 s timeout | svc live | (a) | T3 label; stage-2 risk on `:9443` scheme |
+| 46 | blackbox-victoriatraces / `:10428` | victoriatraces (headless) | 1.2 ms, status 0 | pod Running, **not inventoried, no down rule** | (a)+inverse-breach | T3 label + add inventory row + rule |
+| — | global+standard / `qbittorrent:8080` ×2 | media | 1 ms, status 0 | **deploy `replicas: 0` in repo (frozen pre-VPN), svc no endpoints** | **(d)** | remove `athanor.io/probe: blackbox` from qbit Service until it returns; probe is truthful, label is the lie |
+| — | global+standard / `personal-site:8080`, `portfolio-site:8080` | personal-site, portfolio-site | 1–5 s | ns **lacks `metrics-scrape` label (repo AND live)** | **(b)**+(a) | add ns label + pod labels |
+| — | global+standard / `x402-facilitator-testnet:8080` | finance-hub | 4.5 s | ns labelled, pods unlabelled | (a) | T3 label |
+
+Class (b) at namespace granularity: ONLY personal-site + portfolio-site (repo
+`namespace.yaml` files carry no `athanor.io/metrics-scrape`; every other target ns
+has it). All other blinds are (a) pod-label egress, (c) shape/expectation, or (d).
+
+EXTRA (report only, no fix without decision): `hubble-relay-5c5f7b5979-95kj4`
+`restarts=65 lastState=Completed:0`; `external-secrets-webhook` 641 restarts. Both
+invisible while their probes lied.
 
 ## Why it was invisible
 

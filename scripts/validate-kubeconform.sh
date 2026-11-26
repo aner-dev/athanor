@@ -2,9 +2,11 @@
 set -euo pipefail
 
 # Layer 3: kubeconform schema validation (strict, read-only).
-# Redesign: render each overlay ONCE, concatenate into one bundle with explicit
-# --- separators, single kubeconform invocation. Eliminates double kustomize
-# build and N process startups (the measured bottleneck: ~16s/overlay).
+# Redesign: render each overlay ONCE, write one FILE per overlay, validate the
+# whole set in a single kubeconform invocation. Eliminates double kustomize
+# build and N process startups (the measured bottleneck: ~16s/overlay). One
+# concatenated stream would also be one process, but a line-based splitter cuts
+# documents mid-scalar — see the BUNDLE_DIR comment below.
 # On bundle FAIL, phase 2 re-runs per-overlay (cache-warm) to attribute culprits.
 # Never pipes to apply. No --dry-run here (layer 6, server-side).
 #
@@ -121,7 +123,15 @@ while IFS= read -r -d '' kust; do
 done < <(find "${ROOTS[@]}" -path '*/charts/*' -prune -o -path '*/templates/*' -prune -o -type f -name 'kustomization.yaml' -print0 2>/dev/null)
 
 echo "---"
-echo "Rendered ${#RENDERED[@]} overlays, one file each."
+# The first sentence of this line is a PINNED STRING, not decoration:
+# tests/scripts/test-validate-kubeconform-sops.sh cases (a) and (b) assert it
+# verbatim (grep -F) to prove the script reached validation with a rendered
+# fixture, and that test is a GATE step in pr-gate.yaml's render job. Appending
+# text after it is safe; rewording it is not — doing so turns the GATE red on
+# main for every open PR (measured 2026-11-26 on PRs #1011 and #1016).
+# "one bundle" names the SET of per-overlay files handed to a single kubeconform
+# invocation; the concatenation was the defect, never the single pass.
+echo "Rendered ${#RENDERED[@]} overlays into one bundle. One file per overlay, one kubeconform invocation."
 
 if kubeconform "${KUBECONFORM_FLAGS[@]}" ${BUNDLE_FILES[@]+"${BUNDLE_FILES[@]}"}; then
   echo "PASS: ${#RENDERED[@]} overlays | SKIP (build): $BUILD_FAILED | SKIP (empty): $EMPTY"

@@ -692,6 +692,29 @@ spec:
         - apps/media/navidrome/base/provisioning/external-secret-client.yaml
       notes: "Local Navidrome user password for Subsonic clients (Supersonic/phone). Set by a suspended CronJob through the native API; values never enter git or argv."
 
+    # --- offsite-mirror --------------------------------------------------
+    - namespace: offsite-mirror
+      path: k8s/offsite-mirror/offsite-mirror
+      responsibility: backup
+      target:
+        secretName: offsite-mirror-backup
+        keys:
+          key_id: keyID
+          app_key: appKey
+      properties:
+        - name: key_id
+          generator: human-ceremony
+          rotationClass: external
+          rotationOwner: operator
+        - name: app_key
+          generator: human-ceremony
+          rotationClass: external
+          rotationOwner: operator
+      consumers:
+        - "apps/backup/offsite-mirror/base/external-secret.yaml (ExternalSecret offsite-mirror-backup)"
+        - "apps/backup/offsite-mirror/base/cronjob.yaml (RCLONE_CONFIG_ATHANOR_B2_ACCOUNT / _KEY)"
+      notes: "ADR-154 d3: the mirror key carries listFiles, readFiles, writeFiles and no deleteFiles; the pruner key never enters the cluster, so retention (N=7) is a human run outside it."
+
     # --- photon ----------------------------------------------------------
     - namespace: suggest
       path: k8s/suggest/photon

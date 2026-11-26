@@ -175,9 +175,26 @@ spec:
           # was then renamed to `vlogs-server` (22h old at the time of writing),
           # which invalidated the correction that note proposed.
           # `odd/tasks/simplex-observability.md` S1 takes the parked decision.
-          # Verified against the live object, not the chart:
-          # `kubectl -n victorialogs get svc` -> vlogs-server:9428.
-          endpoint: http://vlogs-server.victorialogs.svc.cluster.local:9428/insert/opentelemetry/v1/logs
+          # The otlphttp exporter APPENDS the signal path (`/v1/logs`) to
+          # `endpoint`, exactly as it does for vmsingle below. Writing the full
+          # ingest path here made the real URL
+          # `/insert/opentelemetry/v1/logs/v1/logs`, and the measured effect was
+          # unambiguous: VictoriaLogs received ZERO insert requests of any kind
+          # (`vl_http_requests_total{path=~"/insert/.*"}` all zero, only
+          # /select/logsql/query non-zero from the diagnosis itself).
+          # The prefix below resolves to `/insert/opentelemetry/v1/logs`, the
+          # documented route; probed live, it answers 400 "json encoding isn't
+          # supported for opentelemetry format. Use protobuf encoding", which
+          # means the path is valid and only the encoding was rejected (the
+          # collector sends protobuf).
+          #
+          # KNOWN REMAINING BLOCKER, measured 2026-11-26: the collector runs as
+          # uid/gid 65532 while `/var/log/pods` on the node is `drwxr-x---
+          # root root`, so the file_log receiver cannot even traverse the
+          # directory and produces no records. This endpoint fix alone does not
+          # make logs flow; the read permission is a security-posture decision
+          # tracked in odd/tasks/simplex-observability.md.
+          endpoint: http://vlogs-server.victorialogs.svc.cluster.local:9428/insert/opentelemetry
           retry_on_failure:
             enabled: true
         otlphttp/vmsingle:

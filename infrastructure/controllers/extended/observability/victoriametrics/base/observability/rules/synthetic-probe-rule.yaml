@@ -215,3 +215,35 @@ spec:
           annotations:
             summary: "Synthetic probe of the SimpleX XFTP relay is not running"
             description: "The blackbox probe job \"blackbox-simplex-xftp\" reports no successful scrape for more than 10 minutes. The synthetic coverage of the XFTP file relay is blind."
+    - name: synthetic.coverage
+      # The other half of the probe contract, and the one the plane was missing:
+      # `up` catches a probe that stops RUNNING, and these two catch a probe that
+      # keeps running while its answer stops meaning anything.
+      #
+      # Measured 2026-11-26: 45 of 54 probe series read 0, every one of them with
+      # probe_duration_seconds in the tens of microseconds - a local reject
+      # (default-deny egress, or an unparseable target), never a slow or flaky
+      # endpoint. The 45 were invisible by construction: their down rules key on
+      # `up`, which stays 1 while the probe runs and lies.
+      #
+      # The alert below deliberately does NOT fire for that historical debt - a
+      # rule that would page 45 times on its first evaluation is a rule nobody
+      # keeps. It fires on the transition that matters: a probe that answered 1
+      # at some point in the last 24h and now answers 0 for 15m. That is the
+      # regression this lane is about.
+      interval: 60s
+      labels:
+        alertgroup: observability
+      rules:
+        - record: athanor:synthetic_probes_blind:count
+          expr: count(probe_success == 0)
+        - record: athanor:synthetic_probes_total:count
+          expr: count(probe_success)
+        - alert: SyntheticProbeBecameBlind
+          expr: (probe_success == 0) and (max_over_time(probe_success[24h]) == 1)
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Synthetic probe {{ $labels.job }} went blind"
+            description: "The probe \"{{ $labels.job }}\" answered 1 within the last 24h and has answered 0 for more than 15 minutes against {{ $labels.instance }}. Check probe_duration_seconds first: tens of microseconds means a local reject (Cilium egress deny, or a target the prober cannot parse), milliseconds mean a real endpoint problem. docs/conventions/scrape-contract.md section 7 has the four layers."

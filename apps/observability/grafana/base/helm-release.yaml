@@ -363,6 +363,27 @@ spec:
                       "datasource": {"type": "prometheus", "uid": "${datasource}"}
                     }
                   ]
+                },
+                {
+                  "title": "Synthetic probes blind (fleet context)",
+                  "description": "Fleet-wide census, recorded by the synthetic.coverage rule group. Measured 2026-11-26: 45 of 54 probe series read 0, every one with a microsecond duration - default-deny egress, not a dead endpoint. The relay's own two probes are in the healthy minority, which is what a working lane looks like on this plane.",
+                  "type": "timeseries",
+                  "datasource": {"type": "prometheus", "uid": "${datasource}"},
+                  "gridPos": {"h": 7, "w": 24, "x": 0, "y": 21},
+                  "targets": [
+                    {
+                      "refId": "A",
+                      "expr": "athanor:synthetic_probes_blind:count",
+                      "legendFormat": "blind",
+                      "datasource": {"type": "prometheus", "uid": "${datasource}"}
+                    },
+                    {
+                      "refId": "B",
+                      "expr": "athanor:synthetic_probes_total:count",
+                      "legendFormat": "total",
+                      "datasource": {"type": "prometheus", "uid": "${datasource}"}
+                    }
+                  ]
                 }
               ]
             }

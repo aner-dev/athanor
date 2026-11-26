@@ -31,20 +31,25 @@ spec:
         replicas: 1
         strategy: Recreate
         annotations:
-          reloader.stakater.com/auto: "true"
+          # No reloader: the queue password is baked into the ini at init, so a
+          # Secret change must NOT restart the pod (manual rotation class).
+          athanor.io/rotation-class: "manual"
         initContainers:
-          # init-once. `smp-server init` generates the offline CA, the server
+          # init-once, ATOMIC. `smp-server init` mints the offline CA, the server
           # certificate and /etc/opt/simplex/smp-server.ini. Clients pin the CA
-          # fingerprint, so a second init CHANGES the fingerprint and strands
-          # every client (S7) — hence the file-presence guard, not an
-          # idempotent re-run.
-          #
+          # fingerprint, so a second init CHANGES it and strands every client
+          # (S7). Three properties this script must hold, each one a defect the
+          # independent verifier found in the first draft:
+          #   - completeness, not presence: an ini without certs is a half-run,
+          #     not an initialised server. It is wiped (no client can have been
+          #     issued anything yet) and re-initialised, instead of wedging the
+          #     volume forever.
+          #   - an empty password is refused before init runs: kubelet fails
+          #     closed on a missing Secret, but an EMPTY value passes `set -u`.
+          #   - the port rewrite is asserted: a silent no-op sed would leave
+          #     `port = 5223,443` and a non-root pod cannot bind 443.
           # --disable-web is mandatory: without it `start` builds a static site
-          # and then dies with "no HTTPS credentials" (exit 1) while there is
-          # no domain to serve.
-          #
-          # The sed is mandatory too: init writes `port = 5223,443` and a
-          # non-root pod cannot bind 443 under PSS restricted.
+          # and dies with "no HTTPS credentials" (measured, exit 1).
           #
           # No resources block on purpose: pod requests are
           # sum(app containers) + max(init containers), so a 25m init request
@@ -60,10 +65,30 @@ spec:
             args:
               - |
                 set -eu
-                if [ ! -f /etc/opt/simplex/smp-server.ini ]; then
-                  smp-server init --ip 192.168.100.246 --password "$SMP_QUEUE_PASSWORD" --disable-web -y
-                  sed -i "s/^port = 5223,443$/port = 5223/" /etc/opt/simplex/smp-server.ini
+                E=/etc/opt/simplex
+                if [ -s "$E/smp-server.ini" ] && [ -s "$E/ca.crt" ] && [ -s "$E/server.crt" ] && [ -s "$E/server.key" ]; then
+                  echo "init-once: complete state present, skipping init"
+                  exit 0
                 fi
+                if [ -e "$E/smp-server.ini" ] || [ -e "$E/ca.crt" ] || [ -e "$E/server.crt" ]; then
+                  echo "init-once: PARTIAL state (no client was ever issued an identity) - wiping and re-initialising" >&2
+                  find "$E" -mindepth 1 -delete 2>/dev/null || true
+                  find /var/opt/simplex -mindepth 1 -delete 2>/dev/null || true
+                fi
+                if [ -z "${SMP_QUEUE_PASSWORD:-}" ]; then
+                  echo "init-once: SMP_QUEUE_PASSWORD is empty or unset - refusing to create an open relay" >&2
+                  exit 1
+                fi
+                smp-server init --ip 192.168.100.246 --password "$SMP_QUEUE_PASSWORD" --disable-web -y
+                sed -i 's/^port = 5223,443$/port = 5223/' "$E/smp-server.ini"
+                grep -qx 'port = 5223' "$E/smp-server.ini" || {
+                  echo "init-once: port rewrite did not apply - the generated ini changed shape upstream" >&2
+                  exit 1
+                }
+                for f in smp-server.ini ca.crt ca.key server.crt server.key fingerprint; do
+                  [ -s "$E/$f" ] || { echo "init-once: missing $f after init" >&2; exit 1; }
+                done
+                echo "init-once: initialised"
             env:
               # Named contract (T4): the queue-creation password. It lands
               # inside the generated ini on the PVC — expected, the PVC is
@@ -91,12 +116,9 @@ spec:
               - /usr/local/bin/smp-server
             args:
               - start
-            env:
-              - name: SMP_QUEUE_PASSWORD
-                valueFrom:
-                  secretKeyRef:
-                    name: simplex-secrets
-                    key: queue_password
+            # `start` reads the queue password from the ini, not from the
+            # environment: this env is deliberately absent here so a rotation
+            # cannot look like it took effect.
             ports:
               - name: smp
                 containerPort: 5223
@@ -160,11 +182,27 @@ spec:
             targetPort: 5223
             protocol: TCP
     # app-template 5.3.0: persistence lives at values top level.
+    # TWO claims, no subPath. A subPath on a fresh PVC is the defect the
+    # verifier caught: the kubelet creates the missing directory as root:root,
+    # so a uid-1000 daemon cannot write into it and the pod sits in
+    # Init:CrashLoopBackOff while the mounts themselves look fine. Two claims
+    # cost one extra object and delete the whole failure class.
     persistence:
-      # Irreplaceable: CA cert + server cert + the append-only store log that
-      # holds every queue. longhorn-strict-local per
-      # docs/guides/storage-management.md:24 (stateful single-node file state).
-      state:
+      # Config + both certificates + the CA certificate. Irreplaceable together
+      # with the fingerprint: losing it means re-onboarding every client.
+      # No `keep` annotation here — the data claim below owns retention, and a
+      # kept config volume is exactly the CA residue the verifier flagged.
+      config:
+        enabled: true
+        type: persistentVolumeClaim
+        storageClass: longhorn-strict-local
+        accessMode: ReadWriteOnce
+        size: 1Gi
+        globalMounts:
+          - path: /etc/opt/simplex
+      # The append-only store log: every queue of every contact. longhorn-strict-local
+      # per docs/guides/storage-management.md:24 (stateful single-node file state).
+      data:
         enabled: true
         type: persistentVolumeClaim
         storageClass: longhorn-strict-local
@@ -172,10 +210,5 @@ spec:
         size: 5Gi
         annotations:
           helm.sh/resource-policy: keep
-        # One claim, two mounts: the daemon's config/keys and its store log
-        # live in different trees and both must survive the pod.
         globalMounts:
-          - path: /etc/opt/simplex
-            subPath: etc
           - path: /var/opt/simplex
-            subPath: var

@@ -120,3 +120,27 @@ rather than by a domain. The clipboard bridge that motivated the work is a separ
   `override_local_dns: false`; what is load-bearing is the wildcard pointing at the gateway
   (`.241`) plus the subnet-router dependency. S5 was rewritten accordingly; the decision did
   not change.
+
+- **L9** — Independent verification (`gentle-ai-verify`) raised 9 blocking defects; all were
+  fixed before merge, none waived:
+  1. **`subPath` on a fresh PVC** (critical): the kubelet creates the missing directory
+     `root:root`, so a uid-1000 daemon cannot write and the pod sits in
+     `Init:CrashLoopBackOff` while the mount itself looks healthy. The author's podman proof
+     had masked it by bind-mounting pre-owned directories. Fix: **two claims per release**
+     (`config` 1Gi + `data` 5Gi), no `subPath` anywhere.
+  2. **XFTP baked the wrong address**: `init --ip 192.168.100.246` while its Service VIP is
+     `.247` — a dead client address and a certificate CN mismatch, introduced by L7. Fixed.
+  3. **Init guard was non-atomic**: an ini without certificates skipped init forever, and the
+     only recovery changed the fingerprint. Rewritten to check *completeness*, wipe a partial
+     state (no client can have been issued anything yet) and re-initialise; it also refuses
+     an empty password before init runs and asserts the port rewrite instead of trusting a
+     silent `sed`. Four behaviours proven against the real image (fresh init, skip on rerun
+     with an identical fingerprint, partial-state recovery, empty-password refusal).
+  4. **CA residue**: `helm.sh/resource-policy: keep` on the config volume and an unordered
+     backup window. `keep` now lives only on the data claims, and the guide orders backups
+     after the key deletion and states that unlink is not erasure.
+  5. Reloader annotations removed: with a manual rotation class, a Secret-triggered restart is
+     a false rotation signal. The dead `SMP_QUEUE_PASSWORD` env left the main container.
+  6. The guide cited `deploy/simplex-smp`; the chart renders `deploy/smp` / `deploy/xftp`
+     (`fullnameOverride`). Corrected, and the unproven claims (`cert --cn`, password-rotation
+     semantics) are now marked unverified instead of asserted.

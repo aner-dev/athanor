@@ -44,7 +44,7 @@ the lane: **`init` must never run twice.**
    clients pin, and it must be recorded in the tracker.
 
    ```sh
-   kubectl -n simplex logs deploy/simplex-smp -c init-once | rg 'Fingerprint|Server address'
+   kubectl -n simplex logs deploy/smp -c init-once | rg 'Fingerprint|Server address'
    ```
 
    The printed address contains the queue password. Treat **the whole string** as a
@@ -56,13 +56,22 @@ the lane: **`init` must never run twice.**
 
    ```sh
    eval "$(mise run bao:auth)"
-   kubectl -n simplex exec deploy/simplex-smp -c smp -- cat /etc/opt/simplex/ca.key \
+   kubectl -n simplex exec deploy/smp -c smp -- cat /etc/opt/simplex/ca.key \
      | bao kv put secret/host/simplex-smp ca_key=-
-   kubectl -n simplex exec deploy/simplex-smp -c smp -- rm -f /etc/opt/simplex/ca.key
+   kubectl -n simplex exec deploy/smp -c smp -- rm -f /etc/opt/simplex/ca.key
    ```
 
    The same for `xftp-server` (`/etc/opt/simplex-xftp/ca.key`, record `secret/host/simplex-xftp`).
-   Never print the key; the pipe is the only path it should ever take.
+   Never print the key; the pipe is the only path it should ever take. The
+   deployments are `deploy/smp` and `deploy/xftp` (their `fullnameOverride`), with
+   containers `smp` / `xftp` and the guard in `init-once`.
+
+   **Ordering that matters:** start Longhorn backups of these volumes *after* this step,
+   never before. A snapshot or backup taken in the window between first reconcile and the
+   deletion keeps a copy of the CA key, which defeats the point of removing it. Unlinking
+   is also not erasure: the blocks stay on the volume until the filesystem reclaims them,
+   which is acceptable only because the volume never leaves this node — if it ever does,
+   rotate the CA (a re-onboarding event) rather than shipping it.
 
 4. Prove it by effect, not by pod status: add the server in a client, create a queue, send a
    message and receive it. A `Running` pod with a correct `printenv` proves nothing about a
@@ -92,8 +101,8 @@ learns message contents, which are end-to-end encrypted by the client.
 
 | Rotate | Procedure | Client impact |
 | --- | --- | --- |
-| Server certificate | restore `ca.key` into `/etc/opt/simplex`, run `smp-server cert --cn 192.168.100.246`, delete the key again, restart | none — the pinned CA is unchanged |
-| Queue password | edit `smp-server.ini` on the volume, restart | none for existing queues; the shared address string changes |
+| Server certificate | restore `ca.key` into `/etc/opt/simplex`, run `smp-server cert` (it reads the host from the ini; check `smp-server cert --help` for the flag set before relying on it), delete the key again, restart | none — the pinned CA is unchanged |
+| Queue password | edit `smp-server.ini` on the volume, restart | existing queues keep working; only new queue creation uses the new value. The shared address string changes. **Unverified upstream behaviour** — confirm it on the first rotation rather than trusting this row |
 | CA | `init` on a fresh volume | **full re-onboarding** on every device; treat as an incident |
 | Image version | the Renovate lane, with the L2/L3 check pair before arming | none expected; verify with a round-trip |
 

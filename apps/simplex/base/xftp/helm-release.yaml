@@ -31,15 +31,22 @@ spec:
         replicas: 1
         strategy: Recreate
         annotations:
-          reloader.stakater.com/auto: "true"
+          # No reloader: the CA and the ini live on the volume, so a Secret or
+          # ConfigMap change must not trigger a restart that changes nothing.
+          athanor.io/rotation-class: "manual"
         initContainers:
           # Same init-once discipline as smp, second CA, second volume (S7).
           # `xftp-server init` has NO -y flag and no --password flag (verified
           # with `xftp-server init --help`), so it takes neither here; it is
           # non-interactive as long as -p and -q are supplied.
           #
+          # --ip MUST equal the Service's lbipam address (.247): it becomes the
+          # certificate CN and the host printed in the client address. The first
+          # draft carried .246 and would have baked a dead address.
+          #
           # The sed is mandatory: the generated ini ships `port = 443`, which a
-          # non-root pod cannot bind under PSS restricted.
+          # non-root pod cannot bind under PSS restricted. It is asserted, since
+          # a silent no-op would only surface as a dead pod.
           #
           # No resources block: pod requests are sum(app containers) +
           # max(init containers), and the sizing measured 25m per daemon.
@@ -54,10 +61,26 @@ spec:
             args:
               - |
                 set -eu
-                if [ ! -f /etc/opt/simplex-xftp/file-server.ini ]; then
-                  xftp-server init --ip 192.168.100.246 -p /var/opt/simplex-xftp/files -q 5gb
-                  sed -i "s/^port = 443$/port = 8443/" /etc/opt/simplex-xftp/file-server.ini
+                E=/etc/opt/simplex-xftp
+                if [ -s "$E/file-server.ini" ] && [ -s "$E/ca.crt" ] && [ -s "$E/server.crt" ] && [ -s "$E/server.key" ]; then
+                  echo "init-once: complete state present, skipping init"
+                  exit 0
                 fi
+                if [ -e "$E/file-server.ini" ] || [ -e "$E/ca.crt" ] || [ -e "$E/server.crt" ]; then
+                  echo "init-once: PARTIAL state (no client was ever issued an identity) - wiping and re-initialising" >&2
+                  find "$E" -mindepth 1 -delete 2>/dev/null || true
+                  find /var/opt/simplex-xftp -mindepth 1 -delete 2>/dev/null || true
+                fi
+                xftp-server init --ip 192.168.100.247 -p /var/opt/simplex-xftp/files -q 5gb
+                sed -i 's/^port = 443$/port = 8443/' "$E/file-server.ini"
+                grep -qx 'port = 8443' "$E/file-server.ini" || {
+                  echo "init-once: port rewrite did not apply - the generated ini changed shape upstream" >&2
+                  exit 1
+                }
+                for f in file-server.ini ca.crt ca.key server.crt server.key fingerprint; do
+                  [ -s "$E/$f" ] || { echo "init-once: missing $f after init" >&2; exit 1; }
+                done
+                echo "init-once: initialised"
             securityContext:
               allowPrivilegeEscalation: false
               readOnlyRootFilesystem: true
@@ -138,19 +161,27 @@ spec:
             targetPort: 8443
             protocol: TCP
     persistence:
+      # TWO claims, no subPath — same defect class as smp: a subPath on a fresh
+      # PVC is created root:root by the kubelet and the uid-1000 daemon cannot
+      # write into it.
+      # Config + certificates. No `keep`: the chunk claim owns retention, and a
+      # kept config volume is CA residue.
+      config:
+        enabled: true
+        type: persistentVolumeClaim
+        storageClass: longhorn-distributed
+        accessMode: ReadWriteOnce
+        size: 1Gi
+        globalMounts:
+          - path: /etc/opt/simplex-xftp
       # File chunks are transient by design (48 h retention, sender can
       # delete): losing them breaks in-flight transfers, never history.
       # "Re-generable" class → longhorn-distributed, same verdict as tiles.
-      state:
+      data:
         enabled: true
         type: persistentVolumeClaim
         storageClass: longhorn-distributed
         accessMode: ReadWriteOnce
         size: 5Gi
-        annotations:
-          helm.sh/resource-policy: keep
         globalMounts:
-          - path: /etc/opt/simplex-xftp
-            subPath: etc
           - path: /var/opt/simplex-xftp
-            subPath: var

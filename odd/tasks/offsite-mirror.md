@@ -36,6 +36,8 @@ is younger than the freshness window; a delete attempted with the mirror credent
 **refused**; and `rclone check --one-way` reports no differences. Silence is a failure, which is
 how five Longhorn no-op groups and the OpenBao CronJob went unnoticed.
 
+**S7 — a Backblaze operator skill.** Quoted: "puedes hacer el research para crear la backblaze a gentic skill para todo el flujo de agentic cli and or through api calls configuration of backblaze y también el contexto curado de que es backblaze en si y como lo estoy usando en el cluster". Deliver `.agents/skills/backblaze-operator/SKILL.md` in house shape: the curated WHAT (what B2 is, and its exact role here — offsite leg of `athanor-backups` per ADR-154), the **key model** stated with the capability trap made unmissable (a master key carries `deleteFiles`, `deleteBuckets` and `writeKeys`, so it can mint keys and destroy history; only a bucket-scoped application key without `deleteFiles` may enter the cluster), where the Key ID and the Application Key are obtained and the fact that the application key is shown **once**, the non-interactive configuration shape (`RCLONE_CONFIG_*` per transport T10 and the B2 native backend), the read-only verification ladder, and the failures worth recognising. It must not duplicate `docs/conventions/cloud-storage-transport.md` or ADR-154 — reference them.
+
 **S6 — origin hygiene blocks the first mirror.** `miniflux` holds 3.8 GB of WAL for a **28 MB**
 database over 46 hours — 36% of the whole offsite payload is one RSS reader's write-ahead log.
 Mirroring that before it is understood would export a defect at a week of history. The mirror may
@@ -50,6 +52,8 @@ be written and tested against a small prefix, but the full run waits on the orig
 | T3 | S4 | worker | CronJob with dated prefix, N=7, caps, loud failure |
 | T4 | S5 | worker | `tests/scripts/test-offsite-mirror.sh` |
 | T5 | S6 | explore | miniflux WAL diagnosis; fix is a separate decision by the owner |
+| T7 | S7 | worker | a Backblaze operator skill: what B2 is, the key model, and the agentic flow |
+| T8 | S3 | parent | activate the ExternalSecret and the app once the ceremony has written the payload |
 
 ## Log
 

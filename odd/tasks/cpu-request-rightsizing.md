@@ -76,8 +76,12 @@ Request vs usage at diagnosis (mCPU, `kubectl top` instant):
   `forgejo-runner` 300m→150m, and `radarr`/`lidarr`/`mylar3`/`librarr`/`komga`
   200m→100m. **1450m freed**, node at 86.8% of allocatable. Route: worker; one
   commit.
-- T4 [ ] S2-S5 — platform slice: `instance-manager`, `vmsingle`, `vmagent`, `velero`,
-  `node-agent`. Route: worker; own commit.
+- T4 [x] S2-S5 — platform slice: `instance-manager` 1440m→480m (Longhorn
+  `guaranteedInstanceManagerCPU` 12%→4%), `vmsingle` 500m→100m, `vmagent`
+  300m→100m. **`velero` and `node-agent` are EXCLUDED from this slice**: another
+  lane is actively working on Velero, so their 500m + 500m stays untouched here.
+  **1560m freed**, node at 85.8% of allocatable from the live 11860m baseline.
+  Route: worker; own commit.
 - T5 [ ] S1-S6 — by-effect gate on the live cluster: Prowlarr Running, requests
   under 90%, no new `Evicted`. Route: inline.
 - T6 [ ] — PR, body from `.forgejo/PULL_REQUEST_TEMPLATE.md`, L1→L4 evidence green.
@@ -166,6 +170,85 @@ allocatable, which clears S1 (<90%) and leaves 1390m of headroom for rollout chu
 plus the 200m Prowlarr-sized pod. Recount the sum over `Running`+`Pending` pods only —
 finished CronJob pods (69 of them here) still carry `requests` and inflate the naive
 total to 12470m.
+
+### Applied (T4) — platform slice
+
+Measured the same way as T2, on 2026-11-26, through the same endpoint
+(`kubectl -n victoriametrics port-forward svc/vmsingle-athanor-metrics-db 8429:8428`,
+`GET http://127.0.0.1:8429/api/v1/query`), same `[7d:5m]` subquery:
+
+```promql
+quantile_over_time(0.95,
+  (sum by (namespace,pod) (
+     rate(container_cpu_usage_seconds_total{
+       job="kubelet-cadvisor", container!="",
+       namespace=~"victoriametrics|longhorn-system",
+       pod=~"vmsingle-athanor-metrics-db-.*|vmagent-vmagent-.*|instance-manager-c2a520af380ef72d19cffd34417cb763"}[5m])))[7d:5m])
+```
+
+Five series returned (three rolled `vmsingle` pods, one `vmagent` StatefulSet pod,
+one `aio`/`v1` instance-manager pod):
+
+| workload | ns | pods in window | p95 max | p95 median | `top pod` cross-check |
+| --- | --- | --- | --- | --- | --- |
+| `vmsingle-athanor-metrics-db` | victoriametrics | 3 | 39.9m | 37.7m | 19m |
+| `vmagent-vmagent` | victoriametrics | 1 | 46.9m | 46.9m | 53m |
+| `instance-manager-c2a520af380ef72d19cffd34417cb763` | longhorn-system | 1 | 170.0m | 170.0m | 152m |
+
+The 510m and 310m in the problem table are POD totals, not container values: the
+operator injects a 10m `config-reloader` beside each (`vmsingle` 500m + 10m,
+`vmagent` 300m + 10m). Those 10m requests are operator-owned and untouched.
+
+| workload | file | request | limit | decision |
+| --- | --- | --- | --- | --- |
+| `vmsingle` | `infrastructure/controllers/extended/observability/victoriametrics/base/observability/databases/metrics-db-vmsingle.yaml` | 500m → 100m (pod 510m → 110m) | 2000m (unchanged) | p95 39.9m, 100m floor |
+| `vmagent` | `infrastructure/controllers/extended/observability/victoriametrics/base/observability/alerts/vmagent-metrics-collector.yaml` | 300m → 100m (pod 310m → 110m) | 1000m (unchanged) | p95 46.9m, 100m floor |
+| `instance-manager` | `infrastructure/controllers/core/storage/longhorn/base/helm-release.yaml` | 1440m → 480m (`guaranteedInstanceManagerCPU` 12% → 4%) | none (unchanged) | p95 170.0m; rule target 200m, see departure below |
+
+The first two follow `max(floor, round_up(p95, 50m))`: both p95s sit under the
+100m always-on-daemon floor, so both land on 100m, and both keep a limit well
+above the request, so QoS stays Burstable (S3).
+
+**The `instance-manager` value is a deliberate departure from that rule**, and it
+is recorded as one. The rule would ask for 200m; because
+`guaranteedInstanceManagerCPU` only accepts an INTEGER percentage of the node's
+12000m allocatable, the reachable neighbours are 1% = 120m (below the measured
+p95 — an S2 violation) and 2% = 240m (1.4× the p95). Neither is the right shape
+for this knob. It is not a request for a stateless HTTP daemon: it is the CPU the
+storage data plane is **guaranteed** when the node is contended, and its purpose
+is to keep volume I/O from stalling precisely when everything else is busy. 1.4×
+the p95 leaves no headroom for the scenario the knob exists for — an import or
+transcode burst on a node already at 80–90% requests/limits overcommit. **4% =
+480m is ~2.8× the measured 7d p95, still frees 960m, and keeps the reservation
+meaningful.** Residual risk, named: instance-manager CPU starvation under a
+burst, whose symptom is slower I/O, **never data loss** — this is a scheduling
+reservation, not a durability setting (replicas, checksums and the backup target
+are untouched).
+
+Key name and placement were verified, not guessed: the chart pinned in that file
+is `longhorn 1.12.0`, and its cached `values.yaml` carries
+`guaranteedInstanceManagerCPU` under `defaultSettings` (documented default
+`{"v1":"12","v2":"12"}`), matching the live Setting CR
+`guaranteed-instance-manager-cpu` and the existing
+`defaultReplicaCount: '{"v1":"1","v2":"1"}'` string-map idiom in the same file.
+The arithmetic closes: 12% of 12000m = 1440m, exactly the request observed on the
+pod. The InstanceManager CR is `type: aio`, `dataEngine: v1`, so the `v1` key is
+the one in force on this node; both keys are kept symmetric.
+
+Every changed value carries its `# p95 <value>m over 7d (measured 2026-11-26)`
+comment on the same block (S4).
+
+**Node totals.** T4 frees 400m (`vmsingle`) + 200m (`vmagent`) + 960m
+(`instance-manager`) = **1560m** of requests against 12000m allocatable:
+
+- from the **live** baseline `kubectl describe node athanor-node-01` reported at cut
+  time (11860m = 98%, i.e. T3 not yet reconciled onto the node): **10300m =
+  85.8%**;
+- from this document's **post-T3 plan** baseline (10410m = 86.8%): **8850m =
+  73.8%**.
+
+Either figure clears S1 (<90%). `velero` and `node-agent` (500m each) are **not**
+in this slice — another lane owns Velero — so neither is counted in the 1560m.
 
 ## Log
 

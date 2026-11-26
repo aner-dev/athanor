@@ -105,9 +105,13 @@ spec:
   #
   # Sized from the tier table in docs/conventions/hardware-limits.md, named
   # per field because the pair is deliberately NOT one tier:
-  #   CPU request    500m   = "Mediano" request (unchanged: the 2026-11-19
-  #                           evidence is a QUEUE, not a CPU shortage - the
-  #                           pod was not throttled, it was waiting)
+  #   CPU request    100m   = S4/T4 (2026-11-26), was "Mediano" 500m. The 500m
+  #                           was never a usage measurement: the 2026-11-19
+  #                           evidence is a QUEUE, not a CPU shortage (the pod
+  #                           was not throttled, it was waiting), and the measured
+  #                           7d p95 is 39.9m, so the 100m HTTP-daemon floor covers
+  #                           it while the 2000m limit still admits the fan-out
+  #                           burst that the 8-concurrent-requests flag allows.
   #   CPU limit     2000m   = "Grande" limit (was "Mediano" 1000m)
   #   mem request   1536Mi   = "Grande" request + 50% (was 1Gi)
   #   mem limit       3Gi    = "Grande" limit + 50% (was 2048Mi)
@@ -126,9 +130,9 @@ spec:
   #        (budget 28Gi), and 640Mi is 21% of it.
   # CPU limit 2000m is the other half of the queue fix: 8 in-flight scans on
   # a 1-core quota serialize back into a queue, so the limit has to admit the
-  # concurrency the flag now allows. It stays a LIMIT with a 500m request, so
-  # an idle TSDB costs what it cost before and only a query flood can burst to
-  # two cores.
+  # concurrency the flag now allows. It stays a LIMIT above a 100m request
+  # (T4), so an idle TSDB reserves 100m instead of 500m and only a query flood
+  # can burst to two cores.
   #
   # Why the memory REQUEST tracks the peak and not the average: under node
   # memory pressure kubelet ranks eviction by (1) usage exceeding requests,
@@ -141,7 +145,9 @@ spec:
   # the 640Mi resting set.
   resources:
     requests:
-      cpu: "500m"
+      # S2/S4 (T4): sized from the measured p95, not from a tier default.
+      # p95 39.9m over 7d (measured 2026-11-26) — busiest replica; median 37.7m.
+      cpu: "100m"
       memory: "1536Mi"
     limits:
       cpu: "2000m"

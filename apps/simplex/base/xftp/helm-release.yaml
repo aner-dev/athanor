@@ -106,6 +106,15 @@ spec:
               - /usr/local/bin/xftp-server
             args:
               - start
+            # Colour control only, same reasoning and same proof as the SMP
+            # release: the daemon writes ANSI escape prefixes and VictoriaLogs
+            # stores them verbatim. NO_COLOR + TERM=dumb are the two conventions
+            # the logging libraries of this family check.
+            env:
+              - name: NO_COLOR
+                value: "1"
+              - name: TERM
+                value: dumb
             ports:
               - name: xftp
                 containerPort: 8443

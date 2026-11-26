@@ -16,12 +16,16 @@ spec:
   interval: 30s
   scrapeTimeout: 5s
   honorTimestamps: true
+  # STATIC targets, not `role: service`: service discovery makes vmagent build the
+  # probe target as a URL (`http://<svc>:<port>/`) and the tcp_connect prober
+  # rejects that shape locally in ~65 microseconds — measured 2026-11-26 against
+  # the exporter directly. With the correct `host:port` shape both targets
+  # answer 0 in 5 s (policy drop, not a dead endpoint), so the shape fix is
+  # necessary but not sufficient: the egress lane opens in T3.
   targets:
-    kubernetes:
-      - role: service
-        namespaceSelector:
-          matchNames:
-            - "cert-manager"
-        selector:
-          matchLabels:
-            app.kubernetes.io/name: "trust-manager"
+    staticConfig:
+      targets:
+        - "trust-manager.cert-manager.svc:443"
+        - "trust-manager-metrics.cert-manager.svc:9402"
+      labels:
+        service: "trust-manager"

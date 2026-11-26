@@ -37,6 +37,7 @@ resources:
   # routes only; the four OpenBao payloads are declared in the contract and
   # converged, so ESO has something to project on first reconcile.
   - ./ente/production/
+  - ./simplex/production/ # feat/simplex: SMP+XFTP relay pair, tailnet-only VIP, no route
 
   # --- NOT ADOPTED (uncomment when ready) ---
   # Passthroughs (uncommenting deploys base content):

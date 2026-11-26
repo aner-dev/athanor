@@ -1,0 +1,19 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: simplex
+
+resources:
+  - namespace.yaml
+  # Two releases, not one: smp and xftp have independent CAs, independent
+  # volumes and independent lifecycles (a botched xftp init must never touch
+  # the SMP queue log).
+  - smp/helm-release.yaml
+  - xftp/helm-release.yaml
+  - networking/cnp.yaml
+  - networking/external-secret.yaml
+
+labels:
+  - includeSelectors: false
+    pairs:
+      app.kubernetes.io/part-of: simplex

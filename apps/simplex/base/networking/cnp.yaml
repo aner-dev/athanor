@@ -1,0 +1,41 @@
+apiVersion: "cilium.io/v2"
+kind: CiliumNetworkPolicy
+metadata:
+  name: simplex-cnp
+  namespace: simplex
+spec:
+  description: >-
+    SimpleX relay pair. Raw L4 only: opaque TLS streams from LAN/tailnet
+    (world, host) to the SMP relay on 5223 and the XFTP relay on 8443. No L7
+    rules anywhere — any HTTP lane through Envoy would terminate TLS and break
+    the client-pinned CA fingerprint. No egress lanes: the smp daemon never
+    dials out and the cluster baseline carries DNS.
+  # Both pods in one policy: app-template renders app.kubernetes.io/name from
+  # global.nameOverride (ADR-085 mechanism B), so the two releases are the two
+  # values below and nothing else in this namespace matches.
+  endpointSelector:
+    matchExpressions:
+      - key: app.kubernetes.io/name
+        operator: In
+        values:
+          - smp
+          - xftp
+  # L4 mold: apps/forgejo/base/networking/cnp.yaml:152-175 (world/host → raw
+  # TCP). The VIP is a LoadBalancer, so traffic arrives with the world
+  # identity off-cluster and the host identity from the node itself; the
+  # tailnet enters over the same VIP, so it is world too.
+  ingress:
+    - fromEntities:
+        - world
+        - host
+      toPorts:
+        - ports:
+            - port: "5223"
+              protocol: TCP
+    - fromEntities:
+        - world
+        - host
+      toPorts:
+        - ports:
+            - port: "8443"
+              protocol: TCP

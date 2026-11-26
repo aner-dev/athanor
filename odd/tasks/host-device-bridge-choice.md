@@ -9,7 +9,8 @@ happens to be at hand.
 
 Status: Draft. Date: 2026-11-26 (last Status change).
 
-Branch `odd/host-device-bridge-choice` from `forgejo/main`. Delivery: `ask-on-risk`. Test runner:
+Branch `feat/host-device-bridge` from `forgejo/main` (opened as the hook lane
+`odd/host-device-bridge-choice`, moved here by operator decision, L6). Delivery: `ask-on-risk`. Test runner:
 `none (this lane installs nothing without the operator; every verification is a human-executed install
 followed by measurement on the host)`.
 Lane: none — read-only audit. The repo has no host-plane lane; package installs and host writes are
@@ -18,9 +19,11 @@ verdicts and evidence, never installs.
 
 ## Where this stopped, and what to read first
 
-**Stopped at: evidence gathered, no candidate installed.** The desk research below is done; the
-measurements that decide it (real idle RAM, idle CPU, transitive dependency closure, clipboard
-behaviour on Wayland) need the packages installed, which is the operator's act.
+**Stopped at: transitive closure measured on the real host, candidates not installed yet** (L6). The
+desk research below is done and the closure is measured read-only; what still needs the packages
+installed — and therefore the operator's act — is real idle RSS, idle CPU over ten minutes, and
+clipboard behaviour on this host's actual clipboard stack, which is X11 under i3 and **not** Wayland
+(L6).
 
 Reading order for a fresh session: the Specs section (what the audit must answer), then **L2 below**
 (the evidence already collected, so nobody repeats it), then task T1.
@@ -119,3 +122,29 @@ Reading order for a fresh session: the Specs section (what the audit must answer
   this file corrupted it, because the prose mentions section names and a naive string split matched
   those mentions instead of the headings. Rewriting the file whole was the fix; a scripted surgical
   edit on Markdown that talks about its own structure is not worth the risk.
+- **L6** (lane move and the first host-plane measurement, 2026-11-26). Operator decisions, verbatim:
+  "Traer el doc como commit #1 acá" and "Instalá KDE Connect + kcd, medí, desinstalá". The plan now
+  lives on `feat/host-device-bridge` as that branch's first commit. Host facts measured read-only
+  **before** any install; where they contradict L2, they win:
+  - **The desktop is i3 on X11, not Wayland.** `i3-wm` is the only WM installed, `wl-clipboard` and
+    `wl-copy` are absent, `xclip` is present. L2's `kcd` clipboard row ("two-way via `wl-copy`") does
+    not describe this host, and no candidate's Wayland clipboard path applies here.
+  - **Init is OpenRC, not systemd.** `rc-service` is present, `systemctl` is absent, elogind provides
+    `loginctl`. `kcd` ships a systemd *user* unit, so on this host it has no supervisor at all and can
+    only run as a plain foreground process — a maintenance finding, not a detail.
+  - **No Flatpak host is installed**, so Valent (Flatpak-only per L2) is unreachable without first
+    installing the whole Flatpak stack, which is a separate host-plane gate.
+  - **`syncthing` and `syncthing-openrc` are already installed here**, so folder sync is not a
+    greenfield candidate; the gap is its discontinued Android client (L2), not the host side.
+  - **KDE Connect's marginal cost, measured rather than quoted.** `pacman -Sp --print-format '%n'
+    kdeconnect` resolves to **18 new packages**, whose `Installed Size` sums to **≈63 MiB**, because
+    the Qt6/KF6 base is already present (16 `qt6-*` packages plus the KF6 libraries). The 8,182.0 kB
+    figure in L2 is the package alone and overstates this host's cost by roughly an order of
+    magnitude. Most of what remains is telephony: `qt6-connectivity` drags in ModemManager, `libqmi`,
+    `libmm-glib`, `libmbim` and `ppp` (≈34 MiB) only for the SMS/telephony plugin this use case does
+    not need.
+  - **The user session bus is reachable from agent shells** (`busctl --user list` lists `keepassxc`
+    and `xdg-desktop-portal`), so once the operator installs, the RSS/CPU half of T1 is
+    agent-executable against the real session rather than a synthetic one.
+  - Artix has no `extra/kdeconnect`; the package resolves from the `world` repository at 26.08.3-2.
+    `paru` 2.2.1 is present, which is how the AUR candidates (`kcd`, `rquickshare`) are reachable.

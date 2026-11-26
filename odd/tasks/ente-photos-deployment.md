@@ -157,3 +157,18 @@ Not ported, deliberately: the principal checkout also holds untracked `docs/guid
 4. **`curl -I https://ente-api.athanor.local` answers 404 and looks like an outage.** Museum has no route for `/`; the healthy route is `/ping`. This is what the new probe exists to prevent.
 
 **Observability, closed by effect:** `up{job="ente-museum"} == 1` (in-cluster scrape) and `probe_success{job="ente-api"} == 1` (client path: DNS → Gateway → HTTPRoute → Service → Museum → CNPG, module `http_2xx_internal_tls`), with three rules at provisional `warning` (probe failure with the absent arm, the watcher a required inventory entry demands, and TLS expiry at 14 days). Two convention corrections came out of measuring: **pod → Gateway L7 does complete** (the missing piece was an egress lane, not a datapath defect — `in-cluster-client-endpoints.md` says otherwise), and the blackbox container trusts only public roots, so an internal-name probe needs its own module until the CA bundle is mounted.
+
+**L31** — T6 closed by effect, 2026-11-26. A real photo travelled the whole path and every layer was verified by its own measurement, not by the absence of an error:
+
+- `files = 1`, `object_keys = 2` (the object and its thumbnail) in CNPG.
+- The bytes are on disk in RustFS: `/data/athanor-vault/<user>/<uuid>/` at 260K, one non-metadata object.
+- The chain that had to work for that to happen: client → `POST /files/upload-url` (200) → presigned PUT to `https://s3.athanor.local` → Museum's own `Head` verification of the stored object → `POST /files` (200).
+
+Four defects had to fall before the last one could be seen, and each was invisible in the manifest:
+
+1. `athanor-vault` **did not exist**. Only `athanor-backups` did, although the bootstrap Job declares all four buckets behind `|| true`, so three failures were silent. Created with `rc bucket create` plus a CORS rule — the PUT from the desktop is a browser context and needs CORS, which the slice had deferred on the assumption that no browser client existed.
+2. The blackbox exporter and then **Museum itself** could not verify our CA. For Museum the failing call was `Head https://s3.athanor.local/...` → `OBJECT_SIZE_FETCH_FAILED` / `x509 signed by unknown authority`, i.e. the upload landed and the record could not be written. Fixed with the house pattern: `trust.athanor.io/root-ca` label, the Bundle secret mounted, `SSL_CERT_FILE`. For the workstation client the missing piece was the **NSS store**, not the system bundle — `curl` validated while Electron did not.
+3. My own `403` reading of `https://s3.athanor.local` from the pod was a **false green**: the probe carried `--no-check-certificate`, the exact flag that hides this failure. Same shape as the `curl -I /` 404 that started the observability thread.
+4. `random:hex32` for `key_encryption` (L30) was already fixed; the bucket and CA gaps surfaced only after it.
+
+Operational debt recorded, not fixed here: `athanor-media` and `athanor-public` are also absent (ADR-047 incomplete on the cluster), and a bootstrap Job whose failures are swallowed by `|| true` is worse than no bootstrap. Remaining gate: the **restore drill**, which needs a named owner and a date — Barman point in time matched to the `athanor-vault` object generation, plus a client decrypting a known photo.

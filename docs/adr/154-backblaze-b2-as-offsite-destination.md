@@ -92,9 +92,13 @@ without the rule nobody reviews.
 
 The destination peak is `S × (N + 1)` for a source of size `S` — 65.3 GB at today's 7.6 GiB
 (8.2 GB decimal), of which 55.3 GB sits above the 10 GB free tier: **≈$0.38/mo, ≈$4.60/yr**
-at $6.95/TB-mo (`docs/conventions/backup-classes.md` §6 carries the same arithmetic). Below
-N=3, a ransomware run that fires twice leaves only the already-encrypted copy; a week of
-history is the point of paying under five dollars a year.
+at $6.95/TB-mo (`docs/conventions/backup-classes.md` §6 carries the same arithmetic).
+
+The window is set by **detection latency**, not by overwrite risk: dated prefixes never
+overwrite, so the failure this defends against is noticing late. If the source is encrypted
+or corrupted on day one and the damage is found on day five, a one-day history offers only
+already-damaged copies. N=7 buys a week of history that predates the event, which is the
+whole reason to pay under five dollars a year instead of nothing.
 
 **d6 — Bucket private, TLS only, `rclone b2` native backend** per the transport convention's
 backend matrix. Object-level server-side encryption stays at the provider default; the
@@ -117,6 +121,15 @@ producer's own encryption is the control.
   cost above the free tier (2× B2) and on friction: its append-only credential needs
   locally-signed, short-TTL JWTs, which is more moving parts inside an unattended CronJob.
   Revisit if EU jurisdiction hardens into a hard requirement.
+
+  **This overrides the survey's own ordering on purpose, and says so.**
+  `docs/research/offsite-destination-roi.md` §3.1 and §7.1 name R2 as the 0–10 GiB winner and
+  §8 concludes "R2 free tier for the canonical set, B2 as the paid escalation at 10 GiB"; at
+  today's 7.6 GiB that ladder would pick R2. Two things the survey costed but did not weigh
+  tip it: at 65 GB of retained history both are billable and B2 is roughly half the price,
+  and R2's append-only credential needs a token-minting step whose short TTL must be renewed
+  inside an unattended job — one more thing that can expire silently, which is the exact
+  failure class this design exists to remove.
 - **Hetzner Storage Box** — cheapest credible bulk offsite (€2.03/TB at 20 TB) and append-only
   via an SSH forced command. Rejected at current size: €3.20/mo floor against $0.63. Revisit
   above ~500 GiB, where its ladder dominates.

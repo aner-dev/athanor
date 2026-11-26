@@ -13,8 +13,9 @@ Accepted
 
 The cluster has never had an offsite leg. `athanor-backups` lives in RustFS, and RustFS
 lives on `/dev/mapper/main-root` — the same root LV as the sources it protects, at 85%
-used. Measured payload at decision time: **7.6 GiB**. ADR-047 asserted an offsite mirror
-and never implemented one; ADR-082 built the backup lane without deciding a destination.
+used. Measured payload at decision time: **7.6 GiB** (corrected 2026-11-26 to ≈10.5 GiB —
+see *Correction*). ADR-047 asserted an offsite mirror and never implemented one; ADR-082
+built the backup lane without deciding a destination.
 
 The ROI survey (`docs/research/offsite-destination-roi.md`, vendor pages read 2026-11-25/26)
 narrowed the field to two providers that genuinely give 10 GB forever — Cloudflare R2 and
@@ -109,12 +110,15 @@ without the rule nobody reviews.
 The destination peak is `S × (N + 1)` for a source of size `S` — 65.3 GB at today's 7.6 GiB
 (8.2 GB decimal), of which 55.3 GB sits above the 10 GB free tier: **≈$0.38/mo, ≈$4.60/yr**
 at $6.95/TB-mo (`docs/conventions/backup-classes.md` §6 carries the same arithmetic).
+(Corrected 2026-11-26: 90.2 GB peak, 80.2 GB billable, ≈$0.56/mo, ≈$6.70/yr — see
+*Correction*.)
 
 The window is set by **detection latency**, not by overwrite risk: dated prefixes never
 overwrite, so the failure this defends against is noticing late. If the source is encrypted
 or corrupted on day one and the damage is found on day five, a one-day history offers only
 already-damaged copies. N=7 buys a week of history that predates the event, which is the
-whole reason to pay under five dollars a year instead of nothing.
+whole reason to pay under five dollars a year instead of nothing. (2026-11-26: the corrected
+figure is ≈$6.70/yr, still single-digit dollars — see *Correction*.)
 
 **d6 — Bucket private, TLS only, `rclone b2` native backend** per the transport convention's
 backend matrix. Object-level server-side encryption stays at the provider default; the
@@ -122,8 +126,10 @@ producer's own encryption is the control.
 
 ## Consequences
 
-- The offsite leg becomes implementable at $0 today and ≈$4.60/yr at full retention, and
-  ADR-047's unimplemented "mirror offsite" claim acquires a named destination.
+- The offsite leg becomes implementable at $0 today and ≈$4.60/yr at full retention
+  (corrected 2026-11-26: at 11.3 GB no design is free; ≈$6.70/yr at full retention — see
+  *Correction*), and ADR-047's unimplemented "mirror offsite" claim acquires a named
+  destination.
 - The mirror cannot be tested end-to-end until the human mints the mirror key (d3). Until
   then the transport harness exists and is proven offline, and nothing claims coverage.
 - **A region change is a re-mirror**, not a setting. This is why the choice is recorded here
@@ -141,11 +147,13 @@ producer's own encryption is the control.
   **This overrides the survey's own ordering on purpose, and says so.**
   `docs/research/offsite-destination-roi.md` §3.1 and §7.1 name R2 as the 0–10 GiB winner and
   §8 concludes "R2 free tier for the canonical set, B2 as the paid escalation at 10 GiB"; at
-  today's 7.6 GiB that ladder would pick R2. Two things the survey costed but did not weigh
-  tip it: at 65 GB of retained history both are billable and B2 is roughly half the price,
-  and R2's append-only credential needs a token-minting step whose short TTL must be renewed
-  inside an unattended job — one more thing that can expire silently, which is the exact
-  failure class this design exists to remove.
+  today's 7.6 GiB that ladder would pick R2. (2026-11-26: the payload measured ≈10.5 GiB =
+  11.3 GB, above both free tiers; the conclusion below is unaffected — see *Correction*.)
+  Two things the survey costed but did not weigh tip it: at 65 GB of retained history
+  (2026-11-26: 90.2 GB) both are billable and B2 is roughly half the price, and R2's
+  append-only credential needs a token-minting step whose short TTL must be renewed inside an
+  unattended job — one more thing that can expire silently, which is the exact failure class
+  this design exists to remove.
 - **Hetzner Storage Box** — cheapest credible bulk offsite (€2.03/TB at 20 TB) and append-only
   via an SSH forced command. Rejected at current size: €3.20/mo floor against $0.63. Revisit
   above ~500 GiB, where its ladder dominates.
@@ -177,3 +185,43 @@ producer's own encryption is the control.
 - Backblaze, *Introduction to the S3-Compatible API* — single region per account, `s3.<region>.backblazeb2.com`
 - rclone docs — `--immutable` semantics, exit codes, `b2` backend
 - `docs/research/offsite-destination-roi.md` — the price curves and the ruled-out field
+
+## Correction (2026-11-26)
+
+The payload this ADR was decided on was an understatement. Measured **inside RustFS** on
+2026-11-26 with `du -sh /data/athanor-backups/*`, `athanor-backups` holds **≈10.5 GiB**
+(≈11.3 GB decimal), not the 7.6 GiB (8.2 GB) used in the Context and in d5:
+
+| Prefix | Size |
+| --- | --- |
+| `forgejo` | 4.4 G |
+| `miniflux` | 4.1 G |
+| `ente` | 2.0 G |
+| `velero` | 43 M |
+| `longhorn` | 12 M |
+| `openbao` | 2.5 M |
+| `headscale` | 16 K |
+| **total** | **≈10.5 GiB** |
+
+Recomputed with d5's own formula, `S × (N + 1)`, at `S = 10.5 GiB` and `N = 7`: the
+destination peak is **84.0 GiB = 90.2 GB**, of which **80.2 GB** sits above the 10 GB free
+tier — **≈$0.56/mo, ≈$6.70/yr** at $6.95/TB-mo (`80.2 ÷ 1000 × $6.95 = $0.557`, `× 12`),
+against the ≈$0.38/mo, ≈$4.60/yr this ADR states. `docs/conventions/backup-classes.md` §6
+carries the same corrected arithmetic, table included.
+
+**No decision changes.** d1–d6 stand as written, including N=7 and B2 over R2; only the
+figures move. Two consequences of the correction are worth naming rather than leaving a
+reader to derive them:
+
+- The corrected figure removes the one place where the wrong number flattered the design: at
+  11.3 GB the payload **no longer fits a single 10 GB tier even as one mutable copy** (over by
+  1.3 GB), so "$0 today" is not true of any design. It remains far cheaper than every
+  alternative the survey costed, and it remains a shape the transport convention forbids
+  (T5), because one mutable copy loses the previous good one.
+- d5's "under five dollars a year" is now **≈$6.70/yr** — single-digit dollars, so the
+  window's justification stands. The reasoning that sets the window — detection latency, not
+  overwrite risk — is untouched by the size correction.
+
+The prose above is left as the record of what was decided on what evidence (ADR-053; a
+superseding figure is a dated note, not a silent edit). The decisions, their consequences and
+the credential design are all unaffected.

@@ -54,6 +54,15 @@ is never the answer for a pinned client (§4).
   (`infrastructure/controllers/core/security/cert-manager/base/security/certificates/certificate-internal.yaml:13-20`).
   Any new cluster-internal `Certificate` must be checked against its role's `max_ttl`
   the same way.
+- **Consumer-side lookahead must nest inside `duration − renewBefore`.** A
+  webhook (or any client) that exits when the serving cert is invalid at
+  `now + lookahead` loops forever when `lookahead` exceeds the leaf lifetime
+  minus the renew margin: ESO's chart default `lookaheadInterval` (empty =
+  2160h) against ≤30d `k8s-webhooks` leaves exited at every 5m check — 673
+  silent Completed/0 restarts (`odd/tasks/extra-fallout.md` T2, PR #1018,
+  TIL `2026-11-26-eso-webhook-cert-lookahead-loop.md`). Pin the consumer's
+  lookahead under the role's effective `duration − renewBefore` (here 168h
+  inside the 10d window), never the other way around.
 - **The intermediate expires in ~2.5 years.** Consumers trust the root (that is why the
   root is 10 years and the intermediate is not), so rotating the intermediate is a
   re-trust event for anything still pinning only the old chain. Plan it as a ceremony

@@ -39,10 +39,10 @@ tildá uno por uno → formato `.zip` → "Exportar una vez".
 **Cómo sabés que funcionó:** el `.zip` bajó, se abre, y adentro está el manifest con el inventario de
 lo que pediste.
 
-**5. Fotos de Google a tu servidor.** Clic: importá el Takeout con `immich-go` antes de tocar nada en
+**5. Fotos de Google a tu servidor.** Clic: importá el Takeout a tu **Ente self-hosted** (el importador de la app de escritorio o de la CLI oficial de Ente; confirmá el importador exacto en la doc de Ente antes de empezar) antes de tocar nada en
 Google.
 **No:** no importes sin los `.json` al lado del archivo — sin eso perdés fechas, álbumes y descripción.
-**Cómo sabés que funcionó:** la cantidad de fotos del Takeout y la de Immich coinciden (contá, no
+**Cómo sabés que funcionó:** la cantidad de fotos del Takeout y la que reporta tu Ente self-hosted coinciden (contá, no
 mires).
 
 **6. Apple.** Clic: `privacy.apple.com` → "Obtener una copia de tus datos", y/o
@@ -188,7 +188,7 @@ con fecha.
 >   una) y bloquea el automation con chequeos de dispositivo y límites de uso.
 > - Un bot que lo hiciera tendría que guardar tus credenciales y tu segundo factor: cambiás un problema
 >   de privacidad por uno peor.
-> - Lo que sí se automatiza es **exportar e inventariar** (`immich-go`, `icloud_photos_downloader`,
+> - Lo que sí se automatiza es **exportar e inventariar** (el importador de Ente, `icloud_photos_downloader`,
 >   Takeout, parseo de los JSON, listas de apps conectadas). El clic final es tuyo, y tiene que serlo:
 >   es el único paso que no tiene vuelta.
 

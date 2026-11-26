@@ -174,6 +174,7 @@ transport convention's formula, not with a payload figure. That convention requi
 prefixes (T5), which means the peak at the destination is `S × (N + 1)` for a source of size
 `S` and `N` retained prefixes, the `+1` being the run being written. `S = 7.6 GiB`
 (`= 8.2 GB`; vendors quote decimal GB, and a nominal 10 GB tier holds 9.31 GiB):
+
 | Design | `N` | Peak at the destination | One 10 GB tier? | Paid overage on B2 ($6.95/TB-mo) |
 | --- | --- | --- | --- | --- |
 | one mutable copy (today's shape) | 0 | 8.2 GB | **fits**, 1.8 GB headroom | $0 — and T5 rejects this design, because the next run overwrites the last good copy |

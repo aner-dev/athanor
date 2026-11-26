@@ -154,11 +154,11 @@ spec:
               # Middle tier, same shape as lidarr's manager envelope: idle
               # manager today, a real comic-library scan after the gates.
               # Tune from VictoriaMetrics after imports actually run.
-              # Pequeno CPU / Mediano memory per
-              # docs/conventions/hardware-limits.md: 200m = 2.5% of the
-              # workload CPU budget, 512Mi <2% of the RAM budget.
+              # CPU request re-sized from the measured 7d p95 (T3 of
+              # odd/tasks/cpu-request-rightsizing.md); memory keeps the Mediano
+              # tier (512Mi <2% of the RAM budget). requests-only change.
               requests:
-                cpu: 200m
+                cpu: 100m # p95 3.4m over 7d (measured 2026-11-26); 100m = S2 floor for an always-on HTTP app
                 memory: 512Mi
               limits:
                 cpu: 2000m

@@ -70,16 +70,102 @@ Request vs usage at diagnosis (mCPU, `kubectl top` instant):
 ## Tasks
 
 - T1 [ ] S1-S6 — this document as commit 1. Route: inline.
-- T2 [ ] S2 — measure p95 CPU per workload over 7 days (house MetricsQL, per the
+- T2 [x] S2 — measure p95 CPU per workload over 7 days (house MetricsQL, per the
   `observability-query` skill) and record the table in this document. Route: inline.
-- T3 [ ] S1-S4 — application slice: `chaptarr`, `valhalla`, `romm`,
-  `forgejo-runner`, and the twelve `media` apps sitting at a flat 200m. Target
-  `~1000m` freed. Route: worker; one commit.
+- T3 [x] S1-S4 — application slice: `chaptarr` 500m→100m, `valhalla` 500m→100m,
+  `forgejo-runner` 300m→150m, and `radarr`/`lidarr`/`mylar3`/`librarr`/`komga`
+  200m→100m. **1450m freed**, node at 86.8% of allocatable. Route: worker; one
+  commit.
 - T4 [ ] S2-S5 — platform slice: `instance-manager`, `vmsingle`, `vmagent`, `velero`,
   `node-agent`. Route: worker; own commit.
 - T5 [ ] S1-S6 — by-effect gate on the live cluster: Prowlarr Running, requests
   under 90%, no new `Evicted`. Route: inline.
 - T6 [ ] — PR, body from `.forgejo/PULL_REQUEST_TEMPLATE.md`, L1→L4 evidence green.
+
+## Measurements — T2 (p95 CPU, 7 days)
+
+Backend: house metrics plane `vmsingle-athanor-metrics-db` (ns `victoriametrics`),
+reached through `kubectl -n victoriametrics port-forward svc/vmsingle-athanor-metrics-db 8429:8428`
+and queried on `http://127.0.0.1:8429` (`svc:8428` is an alias of the container's
+8429; endpoint row is `proven-live 2026-11-07` in
+`.agents/skills/observability-query/references/endpoints.md`). No auth in-cluster.
+Instant query, `GET /api/v1/query`. Measured 2026-11-26, window `[7d]`, subquery step `5m`.
+
+Query shape — one query covering every workload, aggregated to pod level:
+
+```promql
+quantile_over_time(0.95,
+  (sum by (namespace,pod) (
+     rate(container_cpu_usage_seconds_total{
+       job="kubelet-cadvisor", container!="",
+       namespace=~"media|routing|forgejo-runner"}[5m])))[7d:5m])
+```
+
+`job="kubelet-cadvisor"` + `container!=""` is load-bearing, not decoration: the plane
+also stores `job="kubelet-resource"`, whose `container=""` series is the pod-level
+cgroup total, so summing across both jobs double-counts every pod and invents a
+phantom sandbox consumer (measured on `forgejo-runner-6cdff6b8bf-svfdx`: 63.5m of
+cadvisor main+sampler against 65.4m of kubelet-resource for the same cgroup).
+
+Replicas roll (11 pods for a 1-replica app over the week), so "p95 max" is the p95 of
+the single busiest pod in the window — the value one replica can actually reach — and
+"p95 median" is what a stable replica sits at. `kubectl -n <ns> top pod` is shown only
+as a same-minute cross-check, never as the p95.
+
+| workload | ns | pods in window | p95 max | p95 median | `top pod` cross-check |
+| --- | --- | --- | --- | --- | --- |
+| `chaptarr` | media | 12 | 20.0m | 2.3m | 2m |
+| `valhalla` | routing | 10 | 13.9m | 1.4m | 2m |
+| `romm` | media | 11 | 265.2m | 33.7m | 10m |
+| `forgejo-runner` | forgejo-runner | 11 | 130.7m | 100.0m | 1m |
+| `radarr` | media | 11 | 17.6m | 1.5m | 1m |
+| `lidarr` | media | 11 | 15.7m | 1.4m | 1m |
+| `bazarr` | media | 10 | 62.9m | 1.5m | 1m |
+| `prowlarr` | media | 10 | 13.5m | 5.9m | 5m |
+| `mylar3` | media | 8 | 3.4m | 2.9m | 4m |
+| `librarr` | media | 2 | 0.1m | 0.1m | 1m |
+| `komga` | media | 11 | 74.6m | 1.8m | 2m |
+| `soularr` | media | 10 | 0.8m | 0.7m | 1m |
+| `slskd` | media | 10 | 25.9m | 7.5m | 6m |
+| `qui` | media | 10 | 4.9m | 4.3m | 4m |
+| `tankarr` | media | 0 | — | — | no pod |
+| `beets` | media | 0 | — | — | no pod |
+
+No series and no live pod for `tankarr` and `beets` (0 series matched
+`container_cpu_usage_seconds_total{pod=~"<name>-.*"}` over the whole window): both are
+CronJob-class short-lived pods, so there is no p95 to quote and no instant reading
+either — they fall back to the **S2 50m CronJob floor**, stated as a floor, never as a
+measurement. (`beets` currently authors 100m in `apps/media/beets/base/cronjob.yaml`;
+`tankarr` authors its resources inside the private `tankarr-oci-chart`, not in this repo.)
+
+### Applied (T3) — `max(floor, round_up(p95, 50m))`
+
+| workload | file | request | limit | decision |
+| --- | --- | --- | --- | --- |
+| `chaptarr` | `apps/media/chaptarr/base/helm-release.yaml` | 500m → 100m | 1000m (unchanged) | p95 20.0m, 100m floor |
+| `valhalla` | `apps/routing/base/helm-release.yaml` | 500m → 100m | 4 (unchanged) | p95 13.9m, 100m floor |
+| `forgejo-runner` | `apps/forgejo-runner/base/helm-release.yaml` | 300m → 150m | 1000m (unchanged) | p95 130.7m → round up 150m |
+| `radarr` | `apps/media/radarr/base/helm-release.yaml` | 200m → 100m | 2000m (unchanged) | p95 17.6m, 100m floor |
+| `lidarr` | `apps/media/lidarr/base/helm-release.yaml` | 200m → 100m | 2000m (unchanged) | p95 15.7m, 100m floor |
+| `mylar3` | `apps/media/mylar3/base/helm-release.yaml` | 200m → 100m | 2000m (unchanged) | p95 3.4m, 100m floor |
+| `librarr` | `apps/media/librarr/base/helm-release.yaml` | 200m → 100m | 1000m (unchanged) | p95 0.1m, 100m floor |
+| `komga` | `apps/media/komga/base/helm-release.yaml` | 200m → 100m | 500m (unchanged) | p95 74.6m → 100m |
+| `romm` | — | 300m (unchanged) | 1500m | p95 265.2m → 300m: already at target |
+| `bazarr` | — | 100m (unchanged) | 1000m | p95 62.9m → 100m: already at target |
+| `prowlarr` | — | 100m (unchanged) | 500m | floor already holds |
+| `slskd`, `qui` | — | 100m (unchanged) | 1000m | floor already holds |
+| `soularr` | — | 50m (unchanged) | 500m | non-HTTP poller at the 50m floor |
+
+Every changed line carries `# p95 <value>m over 7d (measured 2026-11-26)` (S4) and stays
+strictly under its limit, so QoS stays Burstable (S3). Freed: **1450m** of requests
+(400 `chaptarr` + 400 `valhalla` + 150 `forgejo-runner` + 500 across
+radarr/lidarr/mylar3/librarr/komga). Before, `kubectl describe node athanor-node-01`
+reported **11860m (98%)** of requests against 12000m allocatable — within 10m of this
+plan's 11850m baseline, so the baseline still holds. After: **10410m = 86.8%** of
+allocatable, which clears S1 (<90%) and leaves 1390m of headroom for rollout churn
+plus the 200m Prowlarr-sized pod. Recount the sum over `Running`+`Pending` pods only —
+finished CronJob pods (69 of them here) still carry `requests` and inflate the naive
+total to 12470m.
 
 ## Log
 

@@ -187,13 +187,14 @@ spec:
                 drop: ["ALL"]
             resources:
               # Pequeno tier per docs/conventions/hardware-limits.md: idle Go
-              # binary, no 48h history (pod never scheduled); requests 200m =
-              # 2.5% of workload CPU budget, 256Mi <1% of RAM budget. Limits
-              # unchanged (1000m/1024Mi absorb import bursts); requests-only
-              # change affects scheduling alone, never runtime. Revisit to
-              # Mediano only with p95 evidence (odd/tasks/resource-management.md).
+              # binary, 256Mi <1% of RAM budget. Limits unchanged
+              # (1000m/1024Mi absorb import bursts); requests-only change affects
+              # scheduling alone, never runtime.
+              # The p95 evidence this block asked for now exists (T3 of
+              # odd/tasks/cpu-request-rightsizing.md): the 200m first pass was a
+              # placeholder because the pod had never been scheduled.
               requests:
-                cpu: 200m
+                cpu: 100m # p95 0.1m over 7d (measured 2026-11-26); 100m = S2 floor for an always-on HTTP app
                 memory: 256Mi
               limits:
                 cpu: 1000m

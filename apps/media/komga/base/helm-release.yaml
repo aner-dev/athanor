@@ -140,11 +140,13 @@ spec:
                 drop: ["ALL"]
             resources:
               # Pequeño tier, exactly as docs/conventions/hardware-limits.md
-              # defines it (200m/256Mi requests, 500m/512Mi limits) — a JVM
+              # defines it (256Mi requests, 500m/512Mi limits) — a JVM
               # web reader over a local filesystem, no transcoding.
-              # Verify after 48h of real load before moving a single number.
+              # CPU request re-sized from the measured 7d p95 (T3 of
+              # odd/tasks/cpu-request-rightsizing.md); memory and both limits
+              # keep the Pequeño values.
               requests:
-                cpu: 200m # Ver docs/conventions/hardware-limits.md: Pequeño, 2.5% of 8000m disponible
+                cpu: 100m # p95 74.6m over 7d (measured 2026-11-26), rounded up to 100m = S2 floor for an always-on HTTP app
                 memory: 256Mi # Ver docs/conventions/hardware-limits.md: <1% de 28GB disponible
               limits:
                 cpu: 500m # Ver docs/conventions/hardware-limits.md: 6.25% de 8000m disponible

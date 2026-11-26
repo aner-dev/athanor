@@ -133,7 +133,10 @@ spec:
               # liveness is the daemon process itself exiting non-zero.
             resources:
               requests:
-                cpu: 300m # See docs/conventions/hardware-limits.md: capacity 2, lightweight daemon
+                # 300m -> 150m: p95 130.7m over 7d (measured 2026-11-26) is the
+                # busiest of the 11 replicas that served this window, rounded up
+                # to the next 50m (T3 of odd/tasks/cpu-request-rightsizing.md).
+                cpu: 150m
                 memory: 384Mi # Jobs run outside the pod via podman socket
               limits:
                 cpu: 1000m

@@ -1,4 +1,35 @@
 #!/usr/bin/env bash
+# =============================================================================
+# SUPERSEDED COPY — editing THIS file changes no observable verdict.
+#
+# The watchdog that actually runs is
+#   infrastructure/controllers/core/networking/cilium/base/arp-watchdog.sh
+# (configMapGenerator ships it with CronJob kube-system/arp-watchdog). It
+# discovers VIPs AND ports from the API and decides on a TCP handshake, because
+# ARP from the lease holder's own host is structurally deaf here: in a
+# single-node cluster our own broadcast never re-enters eth0 ingress, so the
+# BPF responder cannot answer it (measured 2026-10-30: laptop hears 5/5 ANSWER,
+# the node hears 0/5, L4/L7 green throughout). This copy is the pre-2026-10-30
+# ARP-only version with four hardcoded VIPs; its verdict is ARP-vantage and
+# must never be used to judge a VIP. Open decision: converge or delete
+# (docs/guides/cilium-l2-watchdog.md §3, §6).
+#
+# VIP ownership MEASURED 2026-11-26 (pool 192.168.100.240-.254, every IP a
+# Service carrying athanor.io/l2-announced=true; ports = that Service's
+# spec.ports, which is what the deployed watchdog probes):
+#   .240  kube-system/cilium-gateway-external-gateway   80,443
+#   .241  kube-system/cilium-gateway-internal-gateway   80,443,2222,9444
+#   .242  blocky/blocky                                 53,4000
+#   .243  forgejo/forgejo-forgejo-ssh                   2222
+#   .244  headscale-system/headscale-plaintext           80
+#   .245  headscale-system/headscale-haproxy            443
+#   .246  simplex/smp                                    443,5223 (both -> 5223)
+#   .247  simplex/xftp                                   8443
+# A VIP is dark only when NONE of its owning ports answers TCP. .246 is owned
+# and answered :443 on the day this note was written; its 2026-11-26 DARK
+# window was a real relay outage (no ready endpoints), not a stale expectation
+# — see docs/til/2026-11-26-dark-vip-needs-a-second-probe.md.
+# =============================================================================
 # Synthetic ARP Watchdog for Cilium L2 Announcer
 # Detects silent L2 announcer (ARP responder not answering) and alerts via ntfy
 #
@@ -18,7 +49,17 @@ DEFAULT_VIPS=(
 )
 
 INTERFACE="${INTERFACE:-eth0}"
-NTFY_TOPIC="${NTFY_TOPIC:-athanor-ci}"
+# SUPERSEDED: this file is NOT what the cluster runs. The live watchdog is
+# infrastructure/controllers/core/networking/cilium/base/arp-watchdog.sh, mounted
+# by the arp-watchdog CronJob via configMapGenerator (measured 2026-11-26: nothing
+# in the repository references this path any more). Editing here changes no
+# observable behaviour. It is kept only as history.
+#
+# Its default ntfy topic is deliberately NOT a human topic: this script still
+# carries the old ARP-vantage verdict that the live one demoted to context only
+# (a single-node self-probe cannot hear replies, so ARP "failures" here are
+# expected), and it would page a real topic on a by-design false positive.
+NTFY_TOPIC="${NTFY_TOPIC:-inert-selftest}"
 NTFY_SERVER="${NTFY_SERVER:-https://ntfy.athanor.local}"
 TIMEOUT="${TIMEOUT:-5}"
 ALERT_COOLDOWN="${ALERT_COOLDOWN:-300}"  # 5 minutes between alerts for same VIP
@@ -148,7 +189,11 @@ main() {
 
     for vip in "${VIPS[@]}"; do
         if ! check_vip "$vip"; then
-            ((failed++))
+            # «((failed++))» is NOT used: as an arithmetic command it returns 1
+            # while failed is still 0, and `set -e` then aborts main after the
+            # FIRST dark VIP (measured 2026-11-26: only .240 was reported, no
+            # RESULT line, three VIPs silently unprobed).
+            failed=$((failed + 1))
         else
             echo "OK: $vip responds to ARP"
         fi

@@ -12,7 +12,7 @@ One file per surprise. Small, dated, searchable. If it grows into a decision, it
 
 ## Index
 
-- 2026-11-26-log-pipeline-silent-empty.md
+- 2026-11-26-dark-vip-needs-a-second-probe.md
 - 2026-11-26-kubeconform-stdin-bundle-is-flaky.md
 - 2026-11-26-cfs-quota-throttling-is-a-burst-artifact.md
 - 2026-11-26-cilium-egress-gateway-cannot-aim-at-a-pod.md

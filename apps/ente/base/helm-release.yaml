@@ -82,8 +82,10 @@ spec:
                 value: "true"
               # Owner onboarding runs with registration open; the human flips
               # this to true after signup + recovery key (S5/T5).
+              # Closed: the owner account exists (T5). Reopening is a one-line
+              # change back to "false" if a second account is ever needed.
               - name: ENTE_INTERNAL_DISABLE_REGISTRATION
-                value: "false"
+                value: "true"
               # Secret material is injected per key; no envFrom and no inline
               # credentials (ADR-088).
               - name: ENTE_DB_PASSWORD

@@ -163,7 +163,21 @@ spec:
           sampling_percentage: 10
       exporters:
         otlphttp/victorialogs:
-          endpoint: http://victorialogs-victoria-logs-single-server.victorialogs.svc.cluster.local:9428/insert/opentelemetry/v1/logs
+          # Service host, not the chart's rendered default name: the chart runs
+          # with fullnameOverride `vlogs`, so the live headless Service is
+          # `vlogs-server`. The previous value
+          # (`victorialogs-victoria-logs-single-server`) resolved to nothing, and
+          # the effect was total and silent: `query=*` over 7d answered 200 with
+          # an empty body and `vl_storage_rows` was 0 for every tier. Two
+          # defects were stacked here - `odd/tasks/otel-collector-exporter-paths.md`
+          # had already recorded that the repo host did not exist (2026-11-09,
+          # parked as a storage-volume decision), and the VictoriaLogs Service
+          # was then renamed to `vlogs-server` (22h old at the time of writing),
+          # which invalidated the correction that note proposed.
+          # `odd/tasks/simplex-observability.md` S1 takes the parked decision.
+          # Verified against the live object, not the chart:
+          # `kubectl -n victorialogs get svc` -> vlogs-server:9428.
+          endpoint: http://vlogs-server.victorialogs.svc.cluster.local:9428/insert/opentelemetry/v1/logs
           retry_on_failure:
             enabled: true
         otlphttp/vmsingle:

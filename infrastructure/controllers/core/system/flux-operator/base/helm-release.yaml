@@ -17,6 +17,31 @@ spec:
   upgrade:
     crds: Skip
 
+  # T3 (odd/tasks/synthetic-probe-blindness.md): the operator pod is a blackbox
+  # probe target, and blackbox-cnp's egress lane matches the TARGET POD on
+  # `athanor.io/scrape-target` in {pod,service}. This chart exposes no podLabels
+  # knob (values.yaml 0.54/0.55: only `commonLabels`, which the templates render
+  # into Service metadata too - the wrong plane for a pod label). Pod-only
+  # injection via postRenderers, same mold as
+  # infrastructure/controllers/core/storage/longhorn/base/helm-release.yaml and
+  # apps/forgejo/base/helm-release.yaml (ADR-022).
+  postRenderers:
+    - kustomize:
+        patches:
+          - target:
+              kind: Deployment
+              name: flux-system-flux-operator
+            patch: |
+              apiVersion: apps/v1
+              kind: Deployment
+              metadata:
+                name: flux-system-flux-operator
+              spec:
+                template:
+                  metadata:
+                    labels:
+                      athanor.io/scrape-target: "pod"
+
   # -- Helm Values --
   values:
     # -- CRDs --

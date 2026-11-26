@@ -26,6 +26,9 @@ spec:
   postRenderers:
     - kustomize:
         patches:
+          # T3 synthetic-probe-blindness: longhorn-ui also needs the label blackbox-cnp's
+          # egress lane matches (the chart has no podLabels knob; this patch is where
+          # longhorn-ui pod labels already live).
           - target:
               kind: Deployment
               name: longhorn-ui
@@ -39,6 +42,7 @@ spec:
                   metadata:
                     labels:
                       athanor.io/gateway: "internal"
+                      athanor.io/scrape-target: "pod"
           # S3 substrate (2026-10-29): longhorn-manager pods run the backupstore
           # engine binary (S3 dial-out to RustFS :9000). The rustfs-s3 egress +
           # ingress contracts require pod label requires-s3 (ns s3-client alone

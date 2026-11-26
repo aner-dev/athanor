@@ -128,6 +128,11 @@ spec:
           - path: /app/cache
 
     defaultPodOptions:
+      # T3 synthetic-probe-blindness: blackbox-cnp's egress lane matches this pod
+      # label only; a target without it is a 5 s policy drop (measured 2026-11-26).
+      labels:
+        athanor.io/scrape-target: "pod"
+
       # Security Hardening
       automountServiceAccountToken: false # Blocky doesn't talk to the Kubernetes API
       enableServiceLinks: false # Disables K8s environment variables injection for every Service

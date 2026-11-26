@@ -94,6 +94,14 @@ spec:
                 drop:
                   - ALL
     defaultPodOptions:
+      # T3 synthetic-probe-blindness (class a): blackbox egress (`blackbox-cnp`)
+      # selects the destination POD on `athanor.io/scrape-target`, not the
+      # Service label. The namespace half (`athanor.io/metrics-scrape: "true"`
+      # in base/common/namespace.yaml) was already present, so the packet was
+      # admitted by `ccnp-metrics-target-ingress` and still dropped on egress:
+      # `x402-facilitator-testnet:8080` read 0 in 4.5 s against a healthy pod.
+      labels:
+        athanor.io/scrape-target: "pod"
       imagePullSecrets:
         - name: x402-facilitator-testnet-config
       securityContext:

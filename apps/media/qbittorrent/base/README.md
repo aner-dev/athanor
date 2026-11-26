@@ -36,14 +36,14 @@ Health is `GET /` on the WebUI port (HTTP 401 challenge maps to "alive").
 
 ## Observability
 
-No `/metrics` endpoint exists (qBit has no Prometheus surface), but this
-workload DOES carry a real blackbox target: the Service is labelled
-`athanor.io/probe: blackbox`, the pod `athanor.io/scrape-target: pod`, and the
-cluster-wide `blackbox-discovery-probe` selects it. That probe is admitted by
-`ccnp-metrics-target-ingress` only because the `media` namespace carries
-`athanor.io/metrics-scrape: "true"` — the label is family state, and the
-migration had to preserve it or the probe would have gone network-dead while
-still shipping.
+No `/metrics` endpoint exists (qBit has no Prometheus surface). This workload is
+`replicas: 0` (frozen pre-VPN) and its Service carries **no** `athanor.io/probe:
+blackbox` label: the label was retired 2026-11-26 because it made the
+cluster-wide discovery probes publish two `probe_success = 0` series for a
+Service with no endpoints. The pod keeps `athanor.io/scrape-target: pod`, the
+destination half of the probe path, admitted by `ccnp-metrics-target-ingress`
+only because the `media` namespace carries `athanor.io/metrics-scrape: "true"`.
+Re-adding the Service label is a serving-pod change, not a labelling one.
 
 ## Storage and backup
 

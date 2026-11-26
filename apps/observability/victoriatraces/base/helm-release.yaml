@@ -11,6 +11,27 @@ spec:
     name: victoriatraces-oci-chart
     namespace: flux-system
 
+  # T3 synthetic-probe-blindness: the chart has no podLabels knob (same family
+  # as victoria-logs-single — top-level extraLabels does not reach the pod
+  # template). Label lands via postRenderer on the StatefulSet pod template
+  # only (longhorn mold).
+  postRenderers:
+    - kustomize:
+        patches:
+          - target:
+              kind: StatefulSet
+              name: victoriatraces
+            patch: |-
+              apiVersion: apps/v1
+              kind: StatefulSet
+              metadata:
+                name: victoriatraces
+              spec:
+                template:
+                  metadata:
+                    labels:
+                      athanor.io/scrape-target: "pod"
+
   # -- Helm Values (victoria-traces-single 0.1.12) --
   values:
     server:

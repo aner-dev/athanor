@@ -17,12 +17,15 @@ spec:
   interval: 30s
   scrapeTimeout: 5s
   honorTimestamps: true
+  # STATIC target, not `role: service`: service discovery makes vmagent build the
+  # probe target as a URL (`http://<svc>:<port>/`) and the tcp_connect prober
+  # rejects that shape locally in ~65 microseconds — measured 2026-11-26 against
+  # the exporter directly. With the correct `host:port` shape the target
+  # answers 0 in 5 s (policy drop, not a dead endpoint), so the shape fix is
+  # necessary but not sufficient: the egress lane opens in T3.
   targets:
-    kubernetes:
-      - role: service
-        namespaceSelector:
-          matchNames:
-            - "external-secrets"
-        selector:
-          matchLabels:
-            app.kubernetes.io/name: "external-secrets"
+    staticConfig:
+      targets:
+        - "external-secrets-external-secrets-metrics.external-secrets.svc:8080"
+      labels:
+        service: "external-secrets"

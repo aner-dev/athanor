@@ -230,8 +230,9 @@ One direction proves the rule is loaded. Only both prove the probe discriminates
 
 | Duration | Means |
 |----------|-------|
-| tens of microseconds (~0.00007) | the connect died **locally**: a policy drop, or a target the prober could not parse. No packet left the pod. |
-| milliseconds | a real handshake attempt: reachability, TLS, or a slow/absent endpoint. |
+| tens of microseconds (~0.00007) | the connect died **locally**: a target the prober could not parse. No packet left the pod. |
+| ~1–4 milliseconds, status 0 | DNS resolved, TCP failed fast: nothing listening, no endpoints — or a policy reject. Check `probe_http_status_code`: 0 = never answered; 400/403/404 = reached, wrong expectation (right lane, wrong question). |
+| 5.0 s timeout (= scrapeTimeout) | packet left blackbox, no answer: a **policy drop** (egress/ingress lane), not a dead endpoint. Every one of these targets had a Running pod behind a live Service when measured 2026-11-26. |
 
 Measured 2026-11-26 on the same healthy target: `smp.simplex.svc:5223` → **1**, and
 `http://smp.simplex.svc:5223/` (the shape `role: service` builds for a `tcp_connect`
@@ -246,15 +247,16 @@ Service discovery hands the target to blackbox as a URL (`http://<svc>:<port>/`)
 Use `targets.staticConfig` with an explicit `host:port`, and keep the module honest:
 `http_2xx` wants a URL, `tcp_connect` wants a socket.
 
-### The debt this section was written from
+### The debt this section was written from — closed 2026-11-26
 
-Measured 2026-11-26, live: **45 of 54 probe series read 0**, all with the
-microsecond fingerprint. `blackbox-forgejo`, `blackbox-ntfy`, the two simplex
-relays and `ente-api` answered 1 — the ones whose lanes exist. Nothing alerted,
-because every synthetic down rule keys on `up` (the probe *running*), not on
-`probe_success` (the probe *answering truthfully*). Two rules now cover the second
-half, in `synthetic-probe-rule.yaml` group `synthetic.coverage`:
-`athanor:synthetic_probes_blind:count` records the census, and
-`SyntheticProbeBecameBlind` fires only on the transition — a probe that answered 1
-within 24h and answers 0 for 15m — so the historical debt does not page anyone on
-its first evaluation.
+Measured 2026-11-26, live: **45 of 54 probe series read 0**. Closed the same day to
+**3 of 47** by `odd/tasks/synthetic-probe-blindness.md` (one commit per namespace,
+every series proven in both directions): missing pod `athanor.io/scrape-target`
+labels (blackbox egress key), three missing namespace `metrics-scrape` labels,
+unparseable `role: service` shapes for `tcp_connect`/`dns_udp`, wrong expectations
+(http on TLS ports, GET / on metrics-only roots, S3 auth), and retired dead weight
+(qbittorrent `replicas: 0`, orphan flux-operator Service, unanswerable ports).
+The remaining 3 are recorded, not fixed: `blackbox-auth-vip` (intentional retirement
+watcher, own rule) and the two `personal-site` twins (target `ImagePullBackOff`,
+probe truthful). `SyntheticProbeBlindDebt` (`blind count > 3 for 30m`) guards the
+census; `SyntheticProbeBecameBlind` guards the transition.

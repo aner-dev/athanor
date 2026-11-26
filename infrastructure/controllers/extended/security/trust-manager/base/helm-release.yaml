@@ -101,6 +101,10 @@ spec:
       podLabels:
         athanor.io/role: operator
         athanor.io/network-zone: infra
+        # T3 synthetic-probe-blindness: blackbox egress (blackbox-cnp) only
+        # reaches pods carrying athanor.io/scrape-target; without it the
+        # probe is 0 in 5 s (policy drop) against a healthy target.
+        athanor.io/scrape-target: "pod"
 
       webhook:
         hostNetwork: false

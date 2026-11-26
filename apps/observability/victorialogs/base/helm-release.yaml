@@ -11,6 +11,28 @@ spec:
     name: victoria-logs-single-oci-chart
     namespace: flux-system
 
+  # T3 synthetic-probe-blindness: the chart has no podLabels knob (top-level
+  # extraLabels does not reach the pod template — helm template verified
+  # 2026-11-26). Blackbox egress only reaches pods carrying
+  # athanor.io/scrape-target, so the label lands via postRenderer on the
+  # StatefulSet pod template only (longhorn mold).
+  postRenderers:
+    - kustomize:
+        patches:
+          - target:
+              kind: StatefulSet
+              name: vlogs-server
+            patch: |-
+              apiVersion: apps/v1
+              kind: StatefulSet
+              metadata:
+                name: vlogs-server
+              spec:
+                template:
+                  metadata:
+                    labels:
+                      athanor.io/scrape-target: "pod"
+
   # -- Helm Values (victoria-logs-single 0.13.9) --
   values:
     # fullnameOverride: the default release-based name

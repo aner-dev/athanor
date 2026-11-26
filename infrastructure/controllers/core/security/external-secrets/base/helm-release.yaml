@@ -87,6 +87,9 @@ spec:
       app.kubernetes.io/component: "controller"
       athanor.io/component: "controller"
       athanor.io/role: "secrets-operator"
+      # T3 synthetic-probe-blindness: blackbox-cnp's egress lane matches this pod
+      # label only; without it the probe is 0 in 5 s against a healthy pod.
+      athanor.io/scrape-target: "pod"
     podAnnotations:
       # Promtail / Vector log parsing hints or localized security context documentation
       athanor.io/logs-pipeline: json-structured

@@ -89,15 +89,19 @@ spec:
             preferred_ip_protocol: "ip4"
         # dns_udp drives the blocky resolver probe. The operator renders the
         # probe target as the Service address (ClusterIP:53), so query_name
-        # is what the resolver is asked for; the cluster DNS name is the
-        # meaningful question for a filtering resolver.
+        # is what the resolver is asked for. It MUST be a name blocky serves:
+        # blocky NXDOMAINs kubernetes.default.svc.cluster.local by design
+        # (special-use domain filtering, EDE 17) — measured 2026-11-26, lane
+        # open but probe 0 with 0 answer RRs. athanor.local is blocky's customDNS
+        # zone (NOERROR + answer, fully local, deterministic): it proves the
+        # resolver and its custom zone, without depending on Quad9/upstream.
         dns_udp:
           prober: dns
           timeout: 5s
           dns:
             transport_protocol: "udp"
             preferred_ip_protocol: "ip4"
-            query_name: "kubernetes.default.svc.cluster.local"
+            query_name: "athanor.local"
         # The identity-plane retirement watcher (feat/authelia). It answers ONE
         # question: does pod-originated traffic to the internal Gateway VIP
         # COMPLETE? Today it does not (docs/research/

@@ -46,6 +46,10 @@ spec:
         athanor.io/role: "vault"
         athanor.io/log-format: "json"
         athanor.io/gateway: "internal" # Attached directly to the Pod template metadata (required for the openbao UI)
+        # T3 synthetic-probe-blindness: blackbox-cnp's egress lane matches this pod
+        # label only; without it blackbox-openbao :8200 answers 0 in a 5 s timeout
+        # against a healthy active pod.
+        athanor.io/scrape-target: "pod"
 
       # --- AUTOMATED UNSEAL ENVIRONMENT BINDING ---
       # BAO_TOKEN feeds the transit seal (openbao.org/docs/configuration/seal/transit:

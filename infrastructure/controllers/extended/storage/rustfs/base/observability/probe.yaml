@@ -9,7 +9,11 @@ metadata:
     athanor.io/probe: blackbox
 spec:
   jobName: "blackbox-rustfs"
-  module: http_2xx
+  module: tcp_connect # S3 answers 403 to every unauthenticated GET / (measured
+  # on all four targets: reachable, enforcing auth). No 2xx exists without
+  # credentials, so http_2xx can never be 1 here. tcp_connect asserts the
+  # honest question — the serving path accepts connections — same mold as the
+  # cnpg webhook and flux controller fixes.
   vmProberSpec:
     url: blackbox-exporter.blackbox-exporter.svc.cluster.local:9115
     scheme: http
@@ -17,12 +21,16 @@ spec:
   interval: 30s
   scrapeTimeout: 5s
   honorTimestamps: true
+  # STATIC targets: service discovery builds one http:// URL per port, and the
+  # S3 API (:9000) and console (:9001) both need auth for any 2xx. Static
+  # host:port pairs keep the four real listeners covered without pretending
+  # http_2xx could pass.
   targets:
-    kubernetes:
-      - role: service
-        namespaceSelector:
-          matchNames:
-            - "rustfs"
-        selector:
-          matchLabels:
-            app.kubernetes.io/name: "rustfs"
+    staticConfig:
+      targets:
+        - "rustfs.rustfs.svc:9000"
+        - "rustfs-console.rustfs.svc:9001"
+        - "rustfs-svc.rustfs.svc:9000"
+        - "rustfs-svc.rustfs.svc:9001"
+      labels:
+        service: "rustfs"

@@ -88,9 +88,11 @@ spec:
       seccompProfile:
         type: RuntimeDefault
     # Tier Pequeño (docs/conventions/hardware-limits.md: agent per nodo).
+    # CPU request 200m → 100m: p99 3.5m over 48h (measured 2026-11-26); 100m is
+    # the floor, the 500m limit is unchanged so a telemetry burst stays bounded.
     resources:
       requests:
-        cpu: 200m
+        cpu: 100m  # p99 3.5m over 48h (measured 2026-11-26); 100m floor
         memory: 256Mi
       limits:
         cpu: 500m

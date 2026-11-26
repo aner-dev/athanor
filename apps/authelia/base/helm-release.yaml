@@ -76,9 +76,13 @@ spec:
       # latency-sensitive web frontends (apps/headplane, apps/media) — throttling
       # the identity plane is worse than a short burst. Memory limit follows the
       # tier: 512Mi.
+      # CPU request 200m → 100m: p99 0.2m over 48h (measured 2026-11-26), so the
+      # 200m tier figure was ~1000x the measured tail. 100m is the request floor
+      # (never request == limit), and the CPU ceiling stays deliberately absent
+      # for the reason above.
       resources:
         requests:
-          cpu: 200m  # hardware-limits.md: Pequeño = 200m (2.5% of the 8 allocatable hilos)
+          cpu: 100m  # p99 0.2m over 48h (measured 2026-11-26); 100m floor, no CPU limit
           memory: 256Mi  # hardware-limits.md: Pequeño = 256Mi (<1% of the 28GB allocatable)
         limits:
           memory: 512Mi  # hardware-limits.md: Pequeño = 512Mi (<2% of the 28GB allocatable)

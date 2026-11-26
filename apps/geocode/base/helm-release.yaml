@@ -136,14 +136,14 @@ spec:
                   periodSeconds: 15
                   timeoutSeconds: 5
                   failureThreshold: 3
-            # Pequeno CPU (docs/conventions/hardware-limits.md: 48h avg 23m
-            # CPU 2026-11-25, 21x bajo el request; 200m = 2.5% del budget,
-            # ~8x headroom. Memoria intacta 3Gi (import picos + PG buffers).
-            # Limits intactos (4/10Gi cubren el import). Solo requests-CPU:
-            # scheduling, nunca runtime (odd/tasks/resource-management.md).
+            # Pequeno CPU (docs/conventions/hardware-limits.md: request-CPU
+            # 200m→100m medido sobre p99, no p95). Memoria intacta 3Gi (import
+            # picos + PG buffers). Limits intactos (4/10Gi cubren el import).
+            # Solo requests-CPU: scheduling, nunca runtime
+            # (odd/tasks/resource-management.md).
             resources:
               requests:
-                cpu: 200m
+                cpu: 100m  # p99 43.8m over 48h (measured 2026-11-26); 100m floor
                 memory: 3Gi
               # NOT the cause of the rank-26 restarts: those were the startup
               # probe budget killing the import at exactly 30 min (exitCode 137

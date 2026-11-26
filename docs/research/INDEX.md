@@ -27,6 +27,7 @@ Read in timeline order. Verdict: a single-node cordon broke CoreDNS/CSI, a Ciliu
 
 | Date | Doc | One line |
 | ---- | --- | -------- |
+| 2026-11-26 | [postmortem-2026-11-26-cilium-kill-dns-csi-cascade](postmortem-2026-11-26-cilium-kill-dns-csi-cascade.md) | Cilium agent kill → eBPF service map gone → DNS ClusterIP refused → Longhorn CSI fatal → cluster-wide mount failure. **Third occurrence** of the 11-23 chain; the cordon trap behind it is now fixed with a regression probe. |
 | 2026-11-23 | [postmortem-2026-11-23-romm-restore-drill](postmortem-2026-11-23-romm-restore-drill.md) | Cordon → CoreDNS/CSI outage → Cilium S3 ingress denial → Longhorn scheduled-space and drill sequencing blockers; protected snapshots and PVCs untouched. |
 | 2026-11-23 | [2026-11-23-platform-and-gitops-fixes](2026-11-23-platform-and-gitops-fixes.md) | Issue → fix → PR → proof map for PRs 820/821/822/827/829/831/834/839, protected objects and remaining blockers. |
 | 2026-11-23 | [harness-analysis-2026-11-23](harness-analysis-2026-11-23.md) | ODD continuity worked; verifier admission, helper probes, CI status, credential ceremonies and delivery size need sharper declarations. |

@@ -29,6 +29,13 @@ spec:
     barmanObjectStore:
       destinationPath: "s3://athanor-backups/miniflux/converged/"
       endpointURL: "http://rustfs.rustfs.svc.cluster.local:9000"
+      # `docs/conventions/kinds/cluster.md:18` — WAL compression is optional
+      # tuning, not a lane change. Measured 2026-11-26: 53.4 MB of WAL in 4.5 h,
+      # of which `wal_fpi` accounted for essentially all of it (6,700 full-page
+      # images), so the bytes compress well and pay no recovery-window cost.
+      wal:
+        compression: gzip
+        maxParallel: 2
       s3Credentials:
         accessKeyId:
           name: miniflux-backup
@@ -36,6 +43,14 @@ spec:
         secretAccessKey:
           name: miniflux-backup
           key: s3_secret_key
+
+  # Checkpointing: `wal_fpi` dominates this database's WAL (see the backup
+  # comment below), and FPI volume is proportional to checkpoint frequency.
+  # 5m -> 15m cuts it roughly in three and costs no recovery window — only a
+  # longer crash-recovery replay, bounded by the same 15 minutes.
+  postgresql:
+    parameters:
+      checkpoint_timeout: "15min"
 
   inheritedMetadata:
     labels:

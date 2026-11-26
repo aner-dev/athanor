@@ -18,6 +18,7 @@ on one line. Engram mirror topic is noted where one exists (recovery path:
 | [agentic-contador-harness-reconciliation](agentic-contador-harness-reconciliation.md) | Engram/PKM/homelab/sysadmin reconciliation: self-service accountant goal, what exists, and the licensed-act boundary |
 | [cilium-issues-index](cilium-issues-index.md) | Every Cilium issue touched: live FQDN state, open upstream with local verdicts, ruled-out one-liners, decoders |
 | [rss-domain-taxonomy](rss-domain-taxonomy.md) | RSS domain taxonomy, source lanes, YouTube caveats and config-as-code feed reconcile model |
+| [simplex-relay-workload-analysis](simplex-relay-workload-analysis.md) | Measured footprint of the SimpleX relay pair (`smp-server` + `xftp-server` v7.1.0): ~58 MB RSS and ~0 idle CPU for both, the sizing that fits the node's 240m request headroom, storage classes, the once-ever init ceremony, and three measured configuration traps (`--disable-web`, the 443 binds under non-root, the password embedded in the server address) |
 
 ## Incident chain: ROMM restore drill and platform cascade (2026-11-23)
 

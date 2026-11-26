@@ -36,6 +36,10 @@ resources:
   - rules/platform-substrate-rule.yaml
   - rules/synthetic-probe-rule.yaml
   - rules/plane-coverage-rule.yaml
+  # ODD datapath-alerting T2: the datapath/storage container-health plane
+  # (Cilium and Longhorn agents in kube-system|longhorn-system). Rule test:
+  # tests/observability/rules/datapath-container-health.test.yaml.
+  - rules/datapath-container-health-rule.yaml
   # ODD slo-portfolio-availability T2/T3: Sloth-generated SLO VMRule (see slos/README.md).
   # S4: vmalert discovers this file via the athanor.io/rule label the generator stamps.
   - rules/slo-portfolio-site.yaml

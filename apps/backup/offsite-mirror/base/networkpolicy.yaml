@@ -1,0 +1,46 @@
+apiVersion: "cilium.io/v2"
+kind: CiliumNetworkPolicy
+metadata:
+  name: offsite-mirror-cnp
+  namespace: offsite-mirror
+spec:
+  description: >-
+    Egress-only isolation for the offsite mirror CronJob: cluster DNS, and
+    Backblaze B2 over TLS 443 only (the native b2 API auth host plus the
+    account's own cluster host, which is `f00N.backblazeb2.com` and cannot be
+    named statically). No ingress: the job is never served. The source is the
+    RustFS data volume mounted as a filesystem, so this pod opens no in-cluster
+    S3 connection and needs no `athanor.io/s3-client` lane. Provisional shape —
+    `design-cilium-policy` owns narrowing it (FQDN → verified endpoint) once a
+    first run has produced Hubble evidence.
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: "offsite-mirror"
+  ingress:
+    # Default-deny: a CronJob that serves nothing accepts nothing.
+    - fromEndpoints:
+        - matchLabels:
+            "reserved:none": ""
+  egress:
+    # 1. Cluster DNS (also granted cluster-wide by ccnp-global-dns-egress; the
+    # explicit rule keeps this policy readable on its own).
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: "kube-system"
+            k8s:k8s-app: "kube-dns"
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: UDP
+            - port: "53"
+              protocol: TCP
+    # 2. Backblaze B2, HTTPS only. `api.backblazeb2.com` is the authorization
+    # endpoint; downloads/uploads go to the account-specific cluster host, hence
+    # the wildcard. B2 speaks TLS on 443 exclusively, so no other port is opened.
+    - toFQDNs:
+        - matchName: "api.backblazeb2.com"
+        - matchPattern: "*.backblazeb2.com"
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP

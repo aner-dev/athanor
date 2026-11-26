@@ -39,6 +39,16 @@ spec:
         - ports:
             - port: "8443"
               protocol: TCP
+    # The 443 alias of the SMP listener: contact links carry no port, so the
+    # client dials 443. Same daemon, same TLS, same pin - only the entrypoint
+    # changes.
+    - fromEntities:
+        - world
+        - host
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
     # Observability scrape. Without this rule the TCP probe is dropped by the
     # default-deny and SimplexRelayDown fires forever against a healthy relay —
     # a false positive is worse than no alert. Zone peer, not app-pinned: the

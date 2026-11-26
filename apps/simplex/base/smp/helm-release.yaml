@@ -198,6 +198,17 @@ spec:
             port: 5223
             targetPort: 5223
             protocol: TCP
+          # 443 as a SECOND name for the same TLS listener. Every SimpleX
+          # client builds its contact links as https://<host>/a#<id> with NO
+          # port, i.e. it assumes the SMP endpoint answers on 443 - that is how
+          # smp19.simplex.im is reachable and why a link pointing at our :5223
+          # relay is rejected as an invalid address. Measured 2026-11-26: the
+          # app refuses both our address and our one-time invitation while
+          # accepting a public relay's, and the only difference is the port.
+          web:
+            port: 443
+            targetPort: 5223
+            protocol: TCP
     # app-template 5.3.0: persistence lives at values top level.
     # TWO claims, no subPath. A subPath on a fresh PVC is the defect the
     # verifier caught: the kubelet creates the missing directory as root:root,

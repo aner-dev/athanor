@@ -127,8 +127,15 @@ spec:
       main:
         controller: ntfy
         type: ClusterIP
-        labels:
-          athanor.io/probe: blackbox
+        # NO `athanor.io/probe: blackbox` here (retired 2026-11-26). The probe
+        # lane key on a Service is the discovery contract for URL-building
+        # probes (`blackbox-discovery-probe`, `blackbox-global-http-2xx`), and
+        # those build ONE target per port: `http://<svc>:8443/` for this
+        # Service's TLS-only port, which the `http_2xx` module answers 400 to.
+        # That series was blind by construction, and a label whose only effect
+        # is a permanently-0 series is a lie. The two real probes are static and
+        # named (base/observability/probe.yaml on :8080, probe-tls.yaml on
+        # :8443, scrape-contract §7), so nothing needs this label any more.
         ports:
           http:
             port: 8080
@@ -177,11 +184,15 @@ spec:
 
     defaultPodOptions:
       # Blackbox probe egress (`blackbox-cnp`) selects the destination POD by
-      # `athanor.io/scrape-target` (ADR-042), not the Service label. The ntfy
-      # Service carries `athanor.io/probe: blackbox` and the VMProbe targets
-      # it, but the packet lands on this pod; without the pod label the probe
-      # times out. Ingress to the pod is already covered cluster-wide by
-      # `ccnp-metrics-target-ingress` via the namespace's metrics-scrape label.
+      # `athanor.io/scrape-target` (ADR-042), not by the Service. The two static
+      # VMProbes (base/observability/probe.yaml on :8080, probe-tls.yaml on
+      # :8443) dial `ntfy.ntfy.svc` and the packet lands on this pod; without
+      # the pod label the probe is policy-dropped. Ingress to the pod is already
+      # covered cluster-wide by `ccnp-metrics-target-ingress` via the
+      # namespace's metrics-scrape label. The Service's old
+      # `athanor.io/probe: blackbox` label is retired (see the service block),
+      # so this pod label is now the only half of the probe path that lives
+      # here.
       labels:
         athanor.io/scrape-target: "pod"
 

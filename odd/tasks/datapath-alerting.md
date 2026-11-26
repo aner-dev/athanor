@@ -107,3 +107,117 @@ agente de datapath... un hueco de observabilidad concreto y barato de cerrar").
   Rule test: `tests/observability/rules/datapath-container-health.test.yaml`, five cases (boot storm
   stays silent; CLBO pages with its reason; restarts beyond the budget page; one restart stays
   silent; both CSI containers alert separately).
+- **L6** (T5 calibration fix, 2026-11-26 — the graces were derived from the wrong path):
+  **The defect: a valid rule, silently suppressing.** The rule written in T2/T3 shipped with
+  `grace 7200s` on `DatapathContainerCrashLooping` and `10800s` on
+  `DatapathContainerRestartingRepeatedly`. It was loaded, vmalert reported `health=ok`, and it
+  fired on **nothing**. At `2026-11-22T12:10:00Z` the node had been up 2317s (38m) while
+  `longhorn-csi-plugin` had been crash-looping for ~70 minutes and `restarts > 3` was already true
+  (`sum by (namespace, pod, container) (increase(...[1h:1m])) = 9`): the query returned
+  `status=success, n=0`, and `ifnot (grace)` was the only thing hiding it. Both real incidents
+  (11-22 and 11-26) were inside the 2h/3h windows and produced no page in any channel.
+  **Root cause of the calibration, not of the rule.** The grace had been sized from the WORST
+  observed storm — the longest continuous `CrashLoopBackOff` was 70m (11-22) and the last storm
+  restart landed 79m after boot — which encodes "an outage is normal for up to two hours". But
+  that storm *was* the incident: 11-22 was a cordoned boot with the CSI plugin looping
+  (`docs/research/postmortem-2026-11-26-cordon-csi-outage.md`). A pathological path may not size
+  the window in which failures stay quiet.
+  **The control-case measurement that fixes the budget.** The healthy path is the 2026-11-24
+  control boot: node **not** cordoned, `longhorn-csi-plugin` ready **6 minutes** after boot,
+  nothing failed (postmortem §3, three boots, one variable). Grace = **900s (15m)** on the
+  crash-loop arm: 2.5x the healthy path — tight enough to page on a 70-minute loop, loose enough to
+  ignore the first minutes of a normal boot. The two arms carry **different** graces for a measured
+  reason: at boot+15m the restart arm's 1h `increase()` window still contains the boot-storm
+  restarts, so at `grace=900` it pages on the healthy 11-24 boot (measured: it fired on
+  `cilium-agent` and `cilium-operator` while the node was healthy). Grace = **1800s (30m)** on the
+  restart arm covers that rate window without covering the incident. Consequence worth naming: the
+  real observation is at boot+38m, the page lands at boot+40m, because 30m grace + 10m `for:` is
+  the arm's own latency — the test pins both edges instead of pretending otherwise.
+  **Real data, six cells** (both final expressions verbatim, `svc/vmsingle-athanor-metrics-db`,
+  `time()` = the stated instant). Expectation was 11-22 both, 11-24 silent, 11-26 both; every cell
+  agreed:
+
+  | timestamp (UTC) | `DatapathContainerCrashLooping` (900s) | `DatapathContainerRestartingRepeatedly` (1800s) |
+  | --- | --- | --- |
+  | 2026-11-22T12:10:00Z | **fires, n=2** — `longhorn-csi-plugin`, `longhorn-manager` | **fires, n=6** — `cilium-agent`, `cilium-operator`, `hubble-relay`, `longhorn-csi-plugin`, `longhorn-manager`, `node-driver-registrar` |
+  | 2026-11-24T12:00:00Z | silent, n=0 | silent, n=0 |
+  | 2026-11-26T12:10:00Z | **fires, n=1** — `node-driver-registrar` | **fires, n=5** — `cilium-agent`, `hubble-relay`, `longhorn-csi-plugin`, `longhorn-manager`, `node-driver-registrar` |
+
+  **Residual, measured, reported instead of tuned away.** The six required cells agreed, but the
+  control boot was probed further and the restart arm does not stay silent there: at
+  `2026-11-24T12:15:00Z` (node up **2606s** — the same healthy boot, 900s later than the 12:00Z
+  cell) the arm-2 expression **fires on `cilium-agent` and `cilium-operator`**, because the trailing
+  hour still holds 6 and 8 storm restarts respectively (`sum by (container) (increase(...[1h:1m]))`).
+  The 30-minute grace therefore **delays** that page, it does not remove it. It is defensible as S4
+  written — "restarting beyond the expected one per boot" is literally true, the 7-day cadence for
+  `cilium-agent` is 1 per boot — and it bounds the constant from above: 7200/10800 suppress the real
+  incidents, and no grace makes a 6-restart boot look like a 1-restart boot. What it means for the
+  operator is concrete: a boot like 11-24's pages once, ~40 minutes in, on the restart arm only.
+  Deciding whether that page is wanted (a 6-restart `cilium-agent` hour is worth knowing about) is a
+  separate call; the test suite encodes the shape rather than hiding it.
+  **The tests now encode the control, not only the storm.**
+  `tests/observability/rules/datapath-container-health.test.yaml` marks its first case
+  `HEALTHY-BOOT CONTROL`: the 11-24 boot, nothing in `CrashLoopBackOff`, the plane's one expected
+  restart, asserted at boot+20m — outside the 15m crash-loop grace and inside the 30m restart grace.
+  With the incident cases at boot+38m/40m it brackets the budget from both sides; the pair
+  (silent at boot+38m, firing at boot+40m) pins the restart arm to `(1680s, 1800s]`, so neither the
+  shipped 10800 nor the 900 it was first measured against can come back silently.
+  **Harness finding the old file got wrong.** vmalert-tool does **not** evaluate `time()` against
+  the wall clock; in the committed image (`vmalert-tool:latest`) `time() == 946684800 + eval_time`
+  (2000-01-01T00:00:00Z base, verified by recording `time()` at `eval_time: 4m` → `946685040`). L5's
+  comment claimed a real wall clock, which is why the tests could only express "far inside" and "far
+  outside" the grace (`1` / `9999999999`) and never "boot + 38m" — exactly the gap that let the
+  defective constants pass green. Pinning the boot to the clock base makes `elapsed == eval_time`, so
+  every case now sits at a stated distance from boot.
+  **Proof.** RED first: with the graces temporarily reverted to 7200/10800 the suite failed with
+  `got:[]` on `DatapathContainerCrashLooping` at `time: 38m0s` and on
+  `DatapathContainerRestartingRepeatedly` at `time: 40m0s` — the production symptom reproduced as a
+  test failure. Restored to 900/1800: `tests/observability/run-rule-tests.sh` → both files `SUCCESS`,
+  "all rule tests passed". `scripts/check-vmrules.sh` → `0 NEW, 0 stale`, exit 0.
+  `scripts/validate-kustomize.sh` → `PASS: 295 | FAIL: 0 | SKIP (empty): 4`.
+- **L7** (T5 follow-up, operator decision, 2026-11-26 — the rate arm is removed):
+  **Decision.** `DatapathContainerRestartingRepeatedly` is **deleted** from the VMRule. This is a
+  deliberate reduction in coverage, not an oversight. The surviving arm is
+  `DatapathContainerCrashLooping`, unchanged from its T5 calibration: grace **900s**, `for: 10m`,
+  payload naming namespace/pod/container/`last_reason`.
+  **Why: the input metric cannot separate a healthy boot from an outage.** Arm 2 was measured on the
+  healthy 2026-11-24 control boot and it pages there, later than the 12:00Z cell: at
+  `2026-11-24T12:15:00Z` (node up 2606s, no cordon, nothing failed) the expression returns
+  `cilium-agent` and `cilium-operator`. Raising the grace from 900 to 1800 only moved that page
+  ~15 minutes. The measurement that settles it is **not** about this rule's aggregation (operator,
+  verbatim): at `2026-11-24T12:15:00Z` for `cilium-agent` there is exactly **one** series
+  (`instance=10.42.58.240:8080`), its value is **6**, `increase` over `[1h:1m]` is **6**, and
+  `resets` is **0**. One series means sum-vs-max is irrelevant, so the counter genuinely grows by 6
+  inside the hour of a boot that other derived measurements treat as a single restart. No grace
+  turns a 6-restart boot into a 1-restart boot, and a page that fires on a healthy boot is muted
+  within a week — the exact outcome S4 exists to prevent. Fewer, explainable rules beat one more
+  rule and a page nobody trusts.
+  **Coverage after this change, stated plainly.** This rule pages on **CrashLoopBackOff only**
+  (sustained 10m, outside the 15-minute post-boot grace). Both real incidents — 2026-11-22T12:10Z and
+  2026-11-26T12:10Z — are CrashLoopBackOff and both still fire. A container that keeps restarting
+  *without* ever entering CrashLoopBackOff is **not paged** by this rule; that blind spot is the
+  accepted price of removing arm 2, and it is why the open question below is a gate rather than a
+  curiosity. L6's arm-2 rows (the "n=6" / "n=5" cells and the 7200/10800 comparison) describe a rule
+  that no longer exists; its arm-1 rows stand.
+  **Open question, unanswered on purpose.** Why does `kube_pod_container_status_restarts_total` grow
+  by **6** in the hour of the 2026-11-24 boot, when other derived measurements treat that boot as a
+  single restart (L5's 7-day cadence is 1 per boot for `cilium-agent`; L4 counts the 8 restarts as
+  8 daily reboots)? Candidate explanations are *not* recorded here because none was tested: this
+  needs its own investigation (per-pod series over the boot hour, kube-state-metrics pod identity and
+  `_created` values, whether the metric counts CRI container re-creations inside one pod rather than
+  process restarts) before any rate-based alert is reintroduced. Whoever brings a rate arm back must
+  answer this first, and must keep the `sum by (namespace, pod, container)` **before** `increase()`
+  ordering recorded in the rule header.
+  **Re-proof after the removal.** RED first: with the grace temporarily restored to 7200 the runner
+  fails on the arm-1 incident case — `alertname: DatapathContainerCrashLooping, time: 38m0s`,
+  `exp:[1]`, `got:[]` — and only that assertion. Restored to 900:
+  `tests/observability/run-rule-tests.sh` → both files `SUCCESS`, "all rule tests passed".
+  Real data, the surviving expression verbatim against vmsingle:
+  `2026-11-22T12:10:00Z` fires n=2 (`longhorn-csi-plugin`, `longhorn-manager`),
+  `2026-11-24T12:00:00Z` silent n=0 (node up 1706s, inside the grace),
+  `2026-11-24T12:15:00Z` silent n=0 (node up 2606s, past the grace, nothing in CrashLoopBackOff —
+  this is the control that removed arm 2, and it is silent on the surviving arm),
+  `2026-11-26T12:10:00Z` fires n=1 (`node-driver-registrar`).
+  Test file: five cases, the healthy-boot control first, every assertion on the one surviving arm.
+  `scripts/check-vmrules.sh` → `0 NEW, 0 stale`, exit 0. `scripts/validate-kustomize.sh` →
+  `PASS: 295 | FAIL: 0 | SKIP (empty): 4`.

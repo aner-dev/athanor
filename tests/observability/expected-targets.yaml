@@ -322,6 +322,22 @@ jobs:
     tier: synthetic
     required: true
     notes: "healthy today"
+  - job: blackbox-simplex-smp
+    target: probe/simplex/simplex-smp-probe
+    kind: probe
+    namespace: simplex
+    source: apps/simplex/base/observability/probe-smp.yaml
+    tier: synthetic
+    required: true
+    notes: "tcp_connect against the SMP VIP Service. staticConfig, never role: service: the service-discovery shape hands blackbox http://svc:port/ and tcp_connect scores that 0 in ~70us (measured 2026-11-26). Proven both directions: scale the Deployment to 0 -> probe_success 0 and the down alert fires; restore -> 1 and it resolves."
+  - job: blackbox-simplex-xftp
+    target: probe/simplex/simplex-xftp-probe
+    kind: probe
+    namespace: simplex
+    source: apps/simplex/base/observability/probe-xftp.yaml
+    tier: synthetic
+    required: true
+    notes: "same shape and same proof as blackbox-simplex-smp, for the file relay on 8443"
   - job: blackbox-flux
     target: probe/flux-system/flux-control-plane-probe
     kind: probe

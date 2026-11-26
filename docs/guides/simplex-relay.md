@@ -116,7 +116,32 @@ learns message contents, which are end-to-end encrypted by the client.
 | Client cannot connect although the pod is Ready | client is off the tailnet, or its tailnet is down | the relay is tailnet-only by decision (ADR-153) |
 | Second `init` created a new fingerprint | someone deleted `smp-server.ini` but kept the volume | re-onboard every client; then add a marker so it does not happen again |
 
-## 8. What is deliberately absent
+## 8. Observability, pillar by pillar
+
+`docs/conventions/scrape-contract.md` section 7 owns the probe mechanics; this table is the
+per-pillar verdict for **this** workload, and every row is a measurement rather than an
+intention.
+
+| Pillar | Verdict | Proof | Reversal condition |
+|--------|---------|-------|--------------------|
+| Metrics (application) | **N/A** | Neither daemon exposes a metrics endpoint: `/proc/net/tcp6` inside each pod shows `smp` listening on **5223 only** and `xftp` on **8443 only**. There is nothing to scrape, so no `VMServiceScrape` exists to be forgotten. | upstream adds a metrics listener; then a `scrape-service.yaml` + an inventory row |
+| Metrics (synthetic) | **wired** | `probe_success{job=~"blackbox-simplex-.*"}` = **2**, and proven in both directions: scaling the Deployment to 0 turns it to 0 for the pair and fires `SimplexRelayDown` within 300 s; restoring it returns 1 and resolves the alert by 360 s. | if a probe reads 0 while the pods are Ready, read `probe_duration_seconds` first (microseconds = local reject, not reachability) |
+| Logs | **automatic (Tier 1), pipeline repaired in this lane** | The OTel Collector DaemonSet reads `/var/log/pods/*/*/*.log` cluster-wide and needs nothing from the workload, so the relay's container logs flow with no manifest and no sidecar. What did *not* work: the collector's VictoriaLogs exporter addressed a Service that does not exist, so VictoriaLogs held **0 rows for 7 days** cluster-wide while answering `200` with an empty body. Repaired here; the proof by effect is `namespace:simplex` rows in VictoriaLogs after the merge. | if the query returns nothing again, check the exporter host against `kubectl -n victorialogs get svc` before touching the workload |
+| Traces | **N/A** | The stack accepts OTLP on the collector (4317/4318, cluster-wide CNP), but there are **zero OTLP emitters** in the whole cluster: neither Haskell daemon carries an OTel SDK and neither HelmRelease sets an OTLP endpoint. A trace pillar with nothing to trace is packaging, not observability. | upstream ships OTLP, or a sidecar/proxy is chosen deliberately |
+| Alerts | **wired** | `simplex.alerts` (house group shape) carries `SimplexRelayDown` (critical, 3 m, with an `absent()` arm) and `SimplexRelayFlapping` (warning, 10 m); the two `up`-based rules live with the synthetic plane in `synthetic-probe-rule.yaml`. Both directions proven as above. | — |
+| Dashboard | **wired** | Grafana `uid: simplex-relay`, eight panels: reachability, round-trip duration, probe `up`, pods ready, restarts, working set against the measured 28.7/29.6 MB, firing alerts, and the fleet-wide blind-probe census. Every metric family was queried against VMSingle before it was drawn. | — |
+
+### The one thing this workload taught the plane
+
+Proving this relay's alerts took four fixes in a row, and each one appeared as the same
+symptom: `probe_success = 0` against a healthy relay. The four layers are now written down
+(`scrape-contract.md` section 7) along with the fingerprint that tells them apart. While
+writing that section, the census it produced was worse than the incident: **45 of 54 probe
+series in the cluster read 0**, all with microsecond durations, all silent because every
+down rule keys on `up`. That debt is its own program; this lane records it as a series
+(`athanor:synthetic_probes_blind:count`) and alerts on the transition instead of the total.
+
+## 9. What is deliberately absent
 
 `expire_messages_days` keeps the upstream 21-day default, the web/static site is disabled, no
 metrics endpoint is exposed (log-based alerting only), and no HTTPRoute exists. Do not add any

@@ -18,11 +18,13 @@ spec:
       fullnameOverride: smp
     defaultPodOptions:
       priorityClassName: app-ephemeral
-      # Scrape opt-in at the POD level (defaultPodOptions.labels IS the pod: `ccnp-metrics-target-ingress` selects on
-      # `athanor.io/scrape-target`, and the namespace-level `metrics-scrape` key
-      # is dead (its consumers use the wrong variant). Without this label the
-      # TCP probe is allowed to leave blackbox and denied at the target, so
-      # probe_success stays 0 against a perfectly healthy relay — measured.
+      # Scrape opt-in at the POD level: `ccnp-metrics-target-ingress` selects the
+      # NAMESPACE on `athanor.io/metrics-scrape: "true"` and the scraper's egress
+      # matches this POD key on `athanor.io/scrape-target`. Both halves are
+      # required - with either one missing the probe is dropped or denied and
+      # probe_success stays 0 against a perfectly healthy relay (measured
+      # 2026-11-26, four layers deep). The earlier claim here that the
+      # namespace-level key was dead was wrong: it is the ingress half.
       labels:
         athanor.io/scrape-target: "pod"
       securityContext:

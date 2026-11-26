@@ -11,7 +11,7 @@ metadata:
     role: alert-rules
 spec:
   groups:
-    - name: simplex-relay-health
+    - name: simplex.alerts
       interval: 30s
       labels:
         alertgroup: apps

@@ -12,6 +12,7 @@ kind: Kustomization
 
 resources:
   # --- LIVE ---
+  - ./backup/offsite-mirror/production/ # 2026-11-26: ADR-154 offsite leg; payload converged, key minted without deleteFiles
   - ./forgejo/production/
   # Adopted 2026-10-17: the runner ran from a hand-applied HelmRelease whose
   # values had drifted, so git never reached the cluster (RUN-1 in

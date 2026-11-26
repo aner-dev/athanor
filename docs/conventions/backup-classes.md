@@ -34,7 +34,7 @@ leg is mandatory, and **which mechanism owns it**. Mechanisms are the closed set
 
 | Id | Class | Holds | Exemplars | Size (measured) | RPO / RTO | Offsite leg | Mechanism that owns it |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| **C1** | **Machine / cluster DR** | API objects, PVC filesystem bytes, Longhorn volume blocks, CNPG base backups + WAL, raft snapshots as *objects* | `infrastructure/controllers/extended/storage/velero/base/schedules/`, `apps/forgejo/base/storage/scheduled-backup.yaml`, Longhorn `defaultBackupStore` `s3://athanor-backups/longhorn` | **7.6 GiB** — the whole `athanor-backups` bucket, measured 2026-11-26 | ≤ 24 h (Velero/CNPG) · ≤ 7 d for Longhorn-only volume bytes · RTO ≤ 4 h | **mandatory** | Velero `Schedule` (Kopia FSB) · CNPG `ScheduledBackup` · Longhorn `RecurringJob` `backup` |
+| **C1** | **Machine / cluster DR** | API objects, PVC filesystem bytes, Longhorn volume blocks, CNPG base backups + WAL, raft snapshots as *objects* | `infrastructure/controllers/extended/storage/velero/base/schedules/`, `apps/forgejo/base/storage/scheduled-backup.yaml`, Longhorn `defaultBackupStore` `s3://athanor-backups/longhorn` | **10.5 GiB** — the whole `athanor-backups` bucket, measured 2026-11-26 with `du -sh /data/athanor-backups/*` inside RustFS: `forgejo` 4.4 G, `miniflux` 4.1 G, `ente` 2.0 G, `velero` 43 M, `longhorn` 12 M, `openbao` 2.5 M, `headscale` 16 K | ≤ 24 h (Velero/CNPG) · ≤ 7 d for Longhorn-only volume bytes · RTO ≤ 4 h | **mandatory** | Velero `Schedule` (Kopia FSB) · CNPG `ScheduledBackup` · Longhorn `RecurringJob` `backup` |
 | **C2** | **Canonical personal** | phone photos and videos, documents, calendar + contacts, bookmarks, the *curation* of every library (watchlists, series state), save-states and BIOS | `apps/ente/base/storage/`, `apps/radicale/base/configmap.yaml`, `apps/media/mylar3/base/helm-release.yaml`, `apps/media/base/storage/recurring-jobs.yaml` | today sub-GiB of owned files (`mylar3` `/config` **264 KB**, `komga` 101 MiB, `chaptarr` 110 MiB); photo ceiling **100 GB** (Ente owner quota) | ≤ 24 h · RTO ≤ 4 h | **mandatory** — two silos, §5 | `app-native-export` (Ente = Museum S3 + Postgres Barman, three pieces) and `file-offsite` (`kopia-velero`) for the small owned files |
 | **C3** | **Library / bulk media** | movies, TV, anime, music, books, comics, manga, audiobooks, games, and the torrent staging that produces them | `/data/media/*`, `/data/torrents/*` on the shared media volume (`apps/media/base/`); `media/qbittorrent-data` | 60 GiB provisioned today, **250 GiB** envelope (arr-stack storage strategy) | n/a — re-acquired, days to weeks | **forbidden**, except its `irreplaceable` sub-class (§2.1) | Longhorn `RecurringJob` snapshot (rollback only, `backup-lanes.md` R3); the *index* of the library rides `media-canonical-daily` as C2 |
 | **C4** | **Identity and secrets** | OpenBao raft + KV + PKI, the Vaultwarden vault, SOPS/age material, host-plane keystore, GPG/SSH keys, recovery codes, and every E2EE master/recovery key whose loss makes a ciphertext copy unreadable | `openbao/data-openbao-openbao-0` (312 MiB actual / 15 GiB prov), `openbao/openbao-transit-pvc` (49 MiB), `infrastructure/controllers/core/security/openbao/base/storage/openbao-cronjob-scheduled-backup.yaml` | **0.36 GiB** measured; host keystore unmeasured | ≤ 24 h (raft snapshot 10:00, ADR-151) · RTO ≤ 1 h | **mandatory + air-gapped** | `app-native-export` only — `bao operator raft snapshot save`. Deliberately **not** Velero (ADR-151; `backup-lanes.md` R2) |
@@ -154,7 +154,7 @@ two different budgets:
 
 | Class | Offsite leg | What it consumes | Today | At its ceiling |
 | --- | --- | --- | --- | --- |
-| **C1** machine / cluster DR | mandatory | the provider mirror of `athanor-backups` (dated prefixes), `T#` transport | **7.6 GiB** — the bucket total, shared with C4 and C5 | `S × (N + 1)` with `S` = the bucket, §6 below |
+| **C1** machine / cluster DR | mandatory | the provider mirror of `athanor-backups` (dated prefixes), `T#` transport | **10.5 GiB** — the bucket total, shared with C4 and C5 | `S × (N + 1)` with `S` = the bucket, §6 below |
 | **C2** photos | mandatory | **the hosted ente.io tier, $0** — not the object-store budget (§5) | ≈ 0 GiB | 10 GB of a 100 GB library |
 | **C2** owned files, indexes, curation | mandatory | the same provider mirror (Velero FSB already writes into the bucket) | < 1 GiB, inside the bucket | ~2 GiB |
 | **C4** identity and secrets | mandatory + air-gapped | the same provider mirror (the raft snapshot lands in `athanor-backups/openbao/`) plus an offline copy | 0.36 GiB, already inside the bucket | unchanged |
@@ -163,23 +163,29 @@ two different budgets:
 | **C6** derived | forbidden | nothing — the recipe, not the output | 0 | 0 |
 | **C7** ephemeral | forbidden | nothing, on purpose | 0 | 0 |
 
-**Offsite-mandatory object-store total: one bucket, 7.6 GiB.** The class split *inside* that
-bucket is not measured (U1 in §8), which is why the ceiling is computed from the bucket total:
-it is an upper bound that cannot be too low. The photo subset contributes **0 GiB** to it,
-because its silo is the hosted tier — the correction that changes this arithmetic from
-"photos are the expensive class" to "photos are the free class".
+**Offsite-mandatory object-store total: one bucket, 10.5 GiB** (measured 2026-11-26 with
+`du -sh /data/athanor-backups/*` inside RustFS; breakdown in §2 C1). The class split *inside*
+that bucket is an inference rather than a per-class measurement (U1 in §8), which is why the
+ceiling is computed from the bucket total: it is an upper bound that cannot be too low. The
+photo subset contributes **0 GiB** to it, because its silo is the hosted tier — the correction
+that changes this arithmetic from "photos are the expensive class" to "photos are the free
+class".
 
 The ceiling is **one bucket, and a bucket is one dataset** — so it is measured with the
 transport convention's formula, not with a payload figure. That convention requires dated
 prefixes (T5), which means the peak at the destination is `S × (N + 1)` for a source of size
-`S` and `N` retained prefixes, the `+1` being the run being written. `S = 7.6 GiB`
-(`= 8.2 GB`; vendors quote decimal GB, and a nominal 10 GB tier holds 9.31 GiB):
+`S` and `N` retained prefixes, the `+1` being the run being written. `S = 10.5 GiB`
+(`= 11.3 GB`; vendors quote decimal GB, and a nominal 10 GB tier holds 9.31 GiB), measured
+2026-11-26 inside RustFS with `du -sh /data/athanor-backups/*`:
 
 | Design | `N` | Peak at the destination | One 10 GB tier? | Paid overage on B2 ($6.95/TB-mo) |
 | --- | --- | --- | --- | --- |
-| one mutable copy (today's shape) | 0 | 8.2 GB | **fits**, 1.8 GB headroom | $0 — and T5 rejects this design, because the next run overwrites the last good copy |
-| yesterday + today | 1 | 16.3 GB | over by 6.3 GB | ≈ $0.04/mo, ≈ **$0.53/yr** |
-| 7 retained days | 7 | 65.3 GB | over by 55.3 GB | ≈ $0.38/mo, ≈ $4.60/yr |
+| one mutable copy (today's shape) | 0 | 11.3 GB | over by 1.3 GB | ≈ $0.01/mo, ≈ $0.11/yr — and T5 rejects this design, because the next run overwrites the last good copy |
+| yesterday + today | 1 | 22.5 GB | over by 12.5 GB | ≈ $0.09/mo, ≈ **$1.05/yr** |
+| 7 retained days | 7 | 90.2 GB | over by 80.2 GB | ≈ $0.56/mo, ≈ $6.70/yr |
+
+The `N = 7` row worked out: `10.5 GiB × 8 = 84.0 GiB = 90.2 GB` peak; `90.2 − 10 = 80.2 GB`
+billable; `80.2 ÷ 1000 × $6.95 = $0.557/mo`, `× 12 = $6.69/yr`, rounded to ≈$6.70.
 
 For contrast, the class that is *forbidden* offsite would dominate any tier: the C3 library
 envelope is 250 GiB = 268 GB, i.e. **27 ×** one free tier, and seven stacked tiers would
@@ -187,16 +193,17 @@ still be short. That contrast is the whole reason the class list exists.
 
 ### 6.1 The punchline
 
-The offsite-mandatory total fits one free tier **only in the design this repo forbids** (one
-mutable copy, no dated prefix, T5), and overflows it at the smallest retention worth having.
-Both regimes end in the same verdict:
+The offsite-mandatory total no longer fits one free tier **in any design**: at 10.5 GiB it
+overflows in the best case, as a single mutable copy. Both regimes end in the same verdict:
 
-- **It fits** (single mutable copy) ⇒ a second stacked 10 GB tier has nothing to put on it,
-  and the copy that fits is the one that loses the previous good one. Stacking buys nothing.
-- **It does not fit** (any dated-prefix retention) ⇒ the overflow is **6.3 GB, about fifty
-  cents a year**, and it cannot be sharded away: the unit is one bucket, and splitting one
-  dataset across providers is what B6 forbids. Stacking is not a cheaper answer; it is an
-  unavailable one.
+- **The single mutable copy does not fit either** (over by 1.3 GB, ≈ eleven cents a year) ⇒
+  the shape that once fitted for free is now billable as well, and it is still the shape T5
+  forbids, because it loses the previous good copy. A second stacked 10 GB tier would cover
+  the byte, but only by splitting one bucket across two providers, which is what B6 forbids.
+  Stacking is not a cheaper answer; it is an unavailable one.
+- **It does not fit** (any dated-prefix retention) ⇒ the overflow is **80.2 GB, about six
+  dollars and seventy cents a year**, and it cannot be sharded away: the unit is one bucket,
+  and splitting one dataset across providers is what B6 forbids.
 
 Paying cents is not the compromise here; stacking is. And the class that would have made the
 free tier genuinely insufficient — a 100 GB photo library — now costs $0 through a silo that
@@ -225,7 +232,7 @@ not:
 
 | Free tier | Class that would fit | Verdict |
 | --- | --- | --- |
-| any object store, 10 GB | **C1 + C4 + C5** are *one bucket* (7.6 GiB, 8.2 GB) | fits as a single mutable copy, nothing left over — and a second tier cannot take part of it without splitting one dataset (B6) |
+| any object store, 10 GB | **C1 + C4 + C5** are *one bucket* (10.5 GiB, 11.3 GB) | over the ceiling even as a single mutable copy (11.3 GB against 10 GB) — and a second tier cannot take part of it without splitting one dataset (B6) |
 | any object store, 10 GB | **C4** alone (0.36 GiB) | legal by class, dominated: its bytes already ride the C1 bucket mirror; splitting them creates two mirrors and two alerts for 0.36 GiB |
 | any object store, 10 GB | **C5** alone (5.2 GiB) | same — Barman and the Longhorn repo backup already land in the bucket, so a separate C5 leg duplicates them rather than moving them |
 | **ente.io, 10 GB** | **C2** photo subset | **taken.** $0, a different transport, and the only tier that is a class home rather than a shard |
@@ -235,8 +242,8 @@ not:
 **Verdict: not worth it at this cluster's size**, for two independent reasons. The *legal*
 sharding surface is class-level, and every class that needs object-store offsite writes into
 one bucket — so the only legal unit is the bucket, and the bucket cannot be split. And the
-money is absurd: a dated-prefix design overflows one tier by 6.3 GB, which B2 bills at about
-**$0.53 a year**; a second 10 GB tier would cost a credential mint, a remote definition, a
+money is absurd: a dated-prefix design overflows one tier by 80.2 GB, which B2 bills at about
+**$6.70 a year**; a second 10 GB tier would cost a credential mint, a remote definition, a
 freshness alert and one more silent-stop failure mode to save it. The one class with a real
 free-tier case — photos — is already served by a vendor whose tier is a genuine home rather
 than a shard.
@@ -245,9 +252,11 @@ than a shard.
 
 Recorded so no reader mistakes this page for a measurement of everything:
 
-1. **U1 — the class split inside `athanor-backups` is unmeasured.** The 7.6 GiB is the bucket
-   total; the C1/C4/C5 proportions are not. Every ceiling above therefore uses the total as an
-   upper bound. Measuring it is a census task, not a docs task.
+1. **U1 — the class split inside `athanor-backups` is an inference, not a measurement.** The
+   10.5 GiB is the bucket total, and since 2026-11-26 it carries a per-prefix breakdown (§2
+   C1), but which prefix belongs to C1, C4 and C5 is read from the writing workload rather
+   than measured per class. Every ceiling above therefore uses the total as an upper bound.
+   Closing it is a census task, not a docs task.
 2. **U2 — the hosted Ente plan's actual terms.** Only the owner's statement (10 GB, free
    forever) is recorded; ceilings, retention and export terms must be confirmed at signup.
 3. **U3 — the host-plane keystore and host paths (C4, C2) have no measured size.** ADR-111's

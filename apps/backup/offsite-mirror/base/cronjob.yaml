@@ -1,0 +1,237 @@
+# offsite-mirror — the first working offsite leg: `athanor-backups` → Backblaze B2.
+#
+# Spec: odd/tasks/offsite-mirror.md (S3 credential shape, S4 the job).
+# Binding rules: docs/conventions/cloud-storage-transport.md (T1-T12).
+# Destination + key custody: docs/adr/154-backblaze-b2-as-offsite-destination.md.
+# Procedure: .agents/skills/rclone-transport/SKILL.md.
+#
+# vehicle: raw (ADR-113 / docs/conventions/chart-vehicle.md "raw ONLY for the
+# CronJob/static-route class with a recorded reason"). The reason, recorded
+# here and in base/README.md: this workload is one `batch/v1` CronJob running
+# the repo's transport wrapper, it needs no Service, no ingress, no PVC of its
+# own (it borrows the existing `rustfs-data` claim read-only) and no
+# release-managed object — app-template would add a HelmRelease and an OCI
+# digest pin for a pod spec that is already the whole workload.
+#
+# Retention of dated prefixes, N=7 (ADR-154 d5):
+#   The destination keeps the last 7 `YYYY-MM-DD/` prefixes. This manifest does
+#   NOT prune them, and it must not: executing retention needs the pruner key,
+#   which per ADR-154 d3 NEVER enters the cluster (the mirror key has no
+#   `deleteFiles`), and the wrapper refuses `delete`/`purge`/`sync`/`cleanup`
+#   in code (T11). Pruning is a human operation with the human-held pruner key,
+#   outside the cluster — "a provider-side lifecycle rule or a console action",
+#   which ADR-154 d4 narrows to the deliberate, reviewed human run.
+#   Peak at the destination is `S × (N + 1)` = 8 × ≈10.5 GiB ≈ 84 GiB
+#   (backup-classes.md §6 carries the same arithmetic).
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: offsite-mirror
+  namespace: offsite-mirror
+spec:
+  # Daily at 17:00 UTC, after every producer this leg carries has written:
+  # Forgejo CNPG `ScheduledBackup` 10:00, Velero `file-daily` 14:30 and
+  # `media-canonical-daily` 14:45, Longhorn recurring jobs 03:00 (and the
+  # weekly backup Sunday 04:00). One run per day keeps RPO ≤ 24 h (C1) and
+  # costs one new dated prefix per day.
+  schedule: "0 17 * * *"
+  timeZone: "Etc/UTC"
+  # A second copy while the first is still writing would race on the same
+  # prefix; Forbid turns overlap into a skipped run instead of a torn one.
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 600
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      # One retry, then stop. A persistent failure (revoked key, wrong bucket,
+      # refused verb) must surface as a red Job — not disappear into an endless
+      # retry loop, and not be retried with a fresh dated prefix each attempt.
+      backoffLimit: 1
+      # 11 GiB at ~5 MB/s ≈ 40 min; a 20 Mbit/s upstream ≈ 80 min. Four hours
+      # is a ceiling that no healthy run reaches and that still bounds a hung
+      # transfer (rclone's own `--max-transfer` bounds bytes, not wall time).
+      activeDeadlineSeconds: 14400
+      template:
+        metadata:
+          # The cnp endpointSelector keys off this label — without it the job
+          # pod matches no policy and the cluster-wide default-deny
+          # (ccnp-global-zero-trust-baseline) drops every packet, so the run
+          # fails on DNS alone.
+          labels:
+            app.kubernetes.io/name: "offsite-mirror"
+        spec:
+          serviceAccountName: default
+          automountServiceAccountToken: false
+          restartPolicy: Never
+          # The official image runs as UID 0 (its config declares no `User`);
+          # an unattended transfer has no reason to be root. 65534 with an
+          # fsGroup keeps the emptyDir scratch writable and matches the
+          # restricted PSS profile of the namespace.
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65534
+            runAsGroup: 65534
+            fsGroup: 65534
+            seccompProfile:
+              type: RuntimeDefault
+          initContainers:
+            # WHY two images: scripts/cloud-transport.sh is bash (arrays,
+            # `${@:2}`), and the official rclone image is Alpine with busybox
+            # ash only — no bash. So the mirror runs in the official bash
+            # image and the *official rclone binary* is seeded into it from
+            # the digest-pinned rclone image: the enforcement wrapper and the
+            # transport binary both come from a pinned, official source, and
+            # the rclone binary is a statically linked Go executable (verified
+            # 2026-11-26: `file` on it reports "statically linked"), so copying
+            # it across images is safe.
+            - name: seed-rclone
+              image: docker.io/rclone/rclone:1.76.0@sha256:7cbeec24a44f206067597c0368be4de90ae19a64d5113c7d1938bd737a81e466
+              imagePullPolicy: IfNotPresent
+              command: ["/bin/sh", "-c"]
+              args:
+                - cp /usr/local/bin/rclone /tools/rclone && chmod 0755 /tools/rclone
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: ["ALL"]
+              resources:
+                # Nano: a single file copy of a 61 MB binary and exit.
+                requests:
+                  cpu: 10m
+                  memory: 32Mi
+                limits:
+                  cpu: 100m
+                  memory: 64Mi
+              volumeMounts:
+                - name: tools
+                  mountPath: /tools
+          containers:
+            - name: mirror
+              # The wrapper is bash: the runtime image must provide it. Pinned
+              # by digest, and it already ships the CA bundle rclone needs for
+              # TLS to B2 (/etc/ssl/certs/ca-certificates.crt), so no cert
+              # volume is added. Digest read 2026-11-26 with
+              # `crane digest docker.io/library/bash:5.2`.
+              image: docker.io/library/bash:5.2@sha256:2cf7ddaf5f6369c16a0359e3bd48e54ada211a2e4e90d87532ad2958d642bdd5
+              imagePullPolicy: IfNotPresent
+              command: ["/usr/local/bin/bash", "-c"]
+              args:
+                # T4/T5: the wrapper injects `--immutable`, `--error-on-no-transfer`
+                # and `--ask-password=false` (never removable here), and the verb
+                # allowlist refuses everything destructive — `sync` included
+                # (T11). Exit 9 = nothing transferred = a failure, by design:
+                # a mistyped source path otherwise exits 0 and reads as success.
+                # The dated prefix is created per run (T5): no `current/`
+                # pointer, so a bad run can never overwrite the last good copy.
+                - |
+                  set -euo pipefail
+                  prefix="$(date -u +%Y-%m-%d)"
+                  exec /etc/cloud-transport/cloud-transport.sh copy \
+                    /data/athanor-backups \
+                    "athanor_b2:athanor-offsite-backups/${prefix}/"
+              env:
+                # rclone must resolve from the seeded copy, and bash from the
+                # image's own /usr/local/bin.
+                - name: PATH
+                  value: "/tools:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+                - name: HOME
+                  value: "/tmp"
+                - name: XDG_CACHE_HOME
+                  value: "/tmp/cache"
+                # T10: no credential in a file, an argv or a commit — the
+                # remote is configured from ENVIRONMENT VARIABLES projected by
+                # ESO (ADR-088), never from an rclone.conf in git. The remote
+                # name is letters+digits+underscore only on purpose: rclone
+                # upper-cases the name and does NOT translate `-`/`.` to `_`.
+                - name: RCLONE_CONFIG_ATHANOR_B2_TYPE
+                  value: "b2"
+                # ADR-154 d4: `--b2-hard-delete` is banned, so a delete hides a
+                # version instead of destroying it. Declared explicitly so the
+                # intent survives a rclone default change.
+                - name: RCLONE_CONFIG_ATHANOR_B2_HARD_DELETE
+                  value: "false"
+                - name: RCLONE_CONFIG_ATHANOR_B2_ACCOUNT
+                  valueFrom:
+                    secretKeyRef:
+                      name: offsite-mirror-backup
+                      key: keyID
+                - name: RCLONE_CONFIG_ATHANOR_B2_KEY
+                  valueFrom:
+                    secretKeyRef:
+                      name: offsite-mirror-backup
+                      key: appKey
+                # The wrapper's `--config` target. It lives in a WRITABLE
+                # emptyDir because rclone rewrites this file when it persists a
+                # refreshed B2 auth token, and it does that with a
+                # write-temp-then-rename — which fails on a read-only mount and
+                # on a single-file Secret mount. Credentials are NOT in here
+                # (they arrive as the RCLONE_CONFIG_* variables above); the file
+                # holds at most a cached token.
+                - name: CLOUD_TRANSPORT_CONFIG
+                  value: "/config/rclone/rclone.conf"
+                # Hard ceiling on bytes moved by one run (S4), enforced by
+                # rclone's `--max-transfer` through the wrapper. At N=7 the
+                # full payload is ≈10.5 GiB, so 20G is ~2× a full first copy:
+                # a run that exceeds it is not a normal delta and must stop
+                # with exit 8 rather than spend the month's bytes.
+                - name: CLOUD_TRANSPORT_MAX_TRANSFER
+                  value: "20G"
+              securityContext:
+                readOnlyRootFilesystem: true
+                allowPrivilegeEscalation: false
+                capabilities:
+                  drop: ["ALL"]
+              resources:
+                # "Pequeño" per docs/conventions/hardware-limits.md: an
+                # unattended batch transfer (200m/256Mi request, 0.5 GiB cap).
+                # Refine against recorded p99 after the first measured runs.
+                requests:
+                  cpu: 200m
+                  memory: 256Mi
+                limits:
+                  cpu: 500m
+                  memory: 512Mi
+              volumeMounts:
+                # The source: the RustFS data volume, read-only. `athanor-backups`
+                # is a directory inside it (measured 2026-11-26 with
+                # `du -sh /data/athanor-backups/*` inside RustFS, 10.5 GiB total —
+                # backup-classes.md §2 C1). RWO on a single node allows this
+                # second reader; the flag that matters here is `readOnly: true`,
+                # because the mirror has no business writing the source.
+                - name: data
+                  mountPath: /data
+                  readOnly: true
+                # The wrapper, generated from scripts/cloud-transport.sh (the
+                # SSOT) — never copied into this tree.
+                - name: script
+                  mountPath: /etc/cloud-transport
+                  readOnly: true
+                - name: tools
+                  mountPath: /tools
+                  readOnly: true
+                - name: config
+                  mountPath: /config/rclone
+                - name: tmp
+                  mountPath: /tmp
+          volumes:
+            - name: data
+              persistentVolumeClaim:
+                claimName: rustfs-data
+                readOnly: true
+            - name: script
+              configMap:
+                # Generated from ../../../../scripts/cloud-transport.sh by that
+                # directory's kustomization (disableNameSuffixHash) — see the
+                # kustomization.yaml note: the generator lives outside this
+                # shape on purpose, so a byte-identical copy of the enforcement
+                # wrapper never exists in the tree.
+                name: cloud-transport-script
+                defaultMode: 0555
+            - name: tools
+              emptyDir: {}
+            - name: config
+              emptyDir: {}
+            - name: tmp
+              emptyDir: {}

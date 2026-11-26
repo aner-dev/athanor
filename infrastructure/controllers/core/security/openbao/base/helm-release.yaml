@@ -86,13 +86,18 @@ spec:
 
       # -- Resource Management --
       # Pequeño tier (docs/conventions/hardware-limits.md: 200m = 2.5% of 8000m, 256Mi = 0.89% of 28Gi).
+      # El request-CPU queda DELIBERADAMENTE en 200m: openbao es el path de
+      # auth/SSO, su p99 28.9m over 48h (measured 2026-11-26) dice que 100m
+      # alcanzaria, pero el request NO es donde esta el problema. El cambio es
+      # el LIMIT 500m→1000m: openbao sale throttled en 5.65% de los periodos
+      # CFS contra el quota de 500m. Memoria intacta 256Mi/512Mi.
       resources:
         requests:
           memory: "256Mi"
           cpu: "200m"
         limits:
           memory: "512Mi"
-          cpu: "500m"
+          cpu: "1000m"  # 500m→1000m: 5.65% de periodos CFS throttled al quota viejo
       authDelegator:
         enabled: true
       ingress:

@@ -138,9 +138,12 @@ spec:
                   timeoutSeconds: 3
                   failureThreshold: 3
             # docs/conventions/hardware-limits.md, "Pequeño" web service.
+            # CPU request 200m → 100m: p99 0.1m over 48h (measured 2026-11-26);
+            # 100m is the floor. The CPU limit stays absent (latency-sensitive)
+            # and the 512Mi memory limit is untouched.
             resources:
               requests:
-                cpu: 200m
+                cpu: 100m  # p99 0.1m over 48h (measured 2026-11-26); 100m floor
                 memory: 256Mi
               limits:
                 memory: 512Mi

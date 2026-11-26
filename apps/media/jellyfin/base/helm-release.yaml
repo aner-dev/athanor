@@ -315,15 +315,15 @@ spec:
             resources:
               # Requests = idle footprint + first-scan headroom; limits = the
               # transcode burst ceiling. Direct play is the intended path (a
-              # Roku plays H.264/AAC 1080p as-is, no CPU), so the request stays
-              # in the Pequeño/Mediano band from
-              # docs/conventions/hardware-limits.md; the 2000m limit is the
+              # Roku plays H.264/AAC 1080p as-is, no CPU), so the CPU request is
+              # 100m from p99 5.6m over 48h (measured 2026-11-26) — the floor,
+              # not the old Pequeño/Mediano tier figure. The 2000m limit is the
               # Grande tier's CPU ceiling and exists as a guard so one
               # transcode storm cannot starve the single node. Tune from
               # VictoriaMetrics (container_cpu_usage_seconds / RSS) after real
               # playback — never from a guess here.
               requests:
-                cpu: 200m
+                cpu: 100m  # p99 5.6m over 48h (measured 2026-11-26); 100m floor
                 memory: 512Mi
               limits:
                 cpu: 2000m

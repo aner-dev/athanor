@@ -197,3 +197,21 @@ spec:
           annotations:
             summary: "Synthetic probe of the VictoriaMetrics operator is not running"
             description: "The blackbox probe job \"blackbox-victoriametrics\" reports no successful scrape for more than 10 minutes. The synthetic coverage of the VictoriaMetrics operator is blind."
+        - alert: SyntheticSimplexSmpProbeDown
+          expr: up{job="blackbox-simplex-smp"} == 0 or absent(up{job="blackbox-simplex-smp"})
+          for: 10m
+          labels:
+            severity: warning
+            job: "blackbox-simplex-smp"
+          annotations:
+            summary: "Synthetic probe of the SimpleX SMP relay is not running"
+            description: "The blackbox probe job \"blackbox-simplex-smp\" reports no successful scrape for more than 10 minutes. The synthetic coverage of the SMP message relay is blind - `probe_success` cannot report a healthy relay when the probe behind it is not running, and that failure is silent without this rule."
+        - alert: SyntheticSimplexXftpProbeDown
+          expr: up{job="blackbox-simplex-xftp"} == 0 or absent(up{job="blackbox-simplex-xftp"})
+          for: 10m
+          labels:
+            severity: warning
+            job: "blackbox-simplex-xftp"
+          annotations:
+            summary: "Synthetic probe of the SimpleX XFTP relay is not running"
+            description: "The blackbox probe job \"blackbox-simplex-xftp\" reports no successful scrape for more than 10 minutes. The synthetic coverage of the XFTP file relay is blind."

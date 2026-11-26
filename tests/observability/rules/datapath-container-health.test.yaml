@@ -1,0 +1,205 @@
+# Unit tests for the datapath/storage container-health alerts.
+#
+# rule_crd: infrastructure/controllers/extended/observability/victoriametrics/base/observability/rules/datapath-container-health-rule.yaml
+#
+# Rule under test: group `datapath.container.rules` of the CRD named above
+# (odd/tasks/datapath-alerting.md, specs S1-S6). The `rule_crd:` header above is
+# what `tests/observability/run-rule-tests.sh` reads to decide which VMRule to
+# extract; without it the runner would extract plane-coverage-rule.yaml and
+# every alertname below would be unknown to the tool.
+#
+# Runner: `tests/observability/run-rule-tests.sh` (extracts `.spec.groups` from
+# the VMRule and runs vmalert-tool against it; this file declares the scratch
+# name `rules.yaml`).
+#
+# WHAT THESE TESTS EXIST TO PREVENT
+#   The 2026-11-26 incident: a datapath agent died and NOTHING fired - not for
+#   the container, not for the pods stuck in `PodInitializing` behind it. The
+#   fix cannot be "alert on any restart", because this cluster is powered off
+#   and on every day and the boot kills ~40 containers cluster-wide with
+#   `reason=Unknown` (8 boots in 7 days, L4). A rule that pages on a restart
+#   pages every morning and is muted within a week (S4).
+#
+#   The daily-boot case below is therefore the load-bearing test: the plane
+#   really does restart up to 9 times inside the boot hour (measured
+#   `longhorn-csi-plugin`, 2026-11-22 and 2026-11-26), so "restarts > 1" would
+#   page every morning. The rule excludes a bounded post-boot window instead
+#   and pages on what happens OUTSIDE it - which the 7-day baseline says is
+#   nothing at all (0 restarts/hour for the whole plane).
+#
+# CLOCK: vmalert-tool evaluates with the REAL wall clock (`time()`), and
+# `eval_time` only positions the input series. Both boot states are therefore
+# expressed as absolute sentinels, not calendar dates:
+#   - `node_boot_time_seconds: 9999999999` -> `time() - boot` is NEGATIVE, so
+#     `time() - boot < 7200` is true whatever the calendar says: INSIDE the
+#     post-boot grace window (the boot storm case).
+#   - `node_boot_time_seconds: 1` -> `time() - boot` is ~1.79e9, never < 7200:
+#     OUTSIDE the grace window (steady state).
+# The grace expressions are the only clock-dependent part of the rule, so this
+# pair pins them without pinning a date.
+#
+# vmalert-tool exports the rule group's own labels with an `exported_` prefix
+# (the runner passes --disableAlertgroupLabel), so `alertgroup` arrives here as
+# `exported_alertgroup`. That is a harness quirk, not something the production
+# rule does.
+rule_files:
+  - rules.yaml
+evaluation_interval: 1m
+tests:
+  # ------------------------------------------------------------------ S4 (a)
+  # THE DAILY BOOT STORM: a plane container crash-loops for the first ~40
+  # minutes after boot, restarts 9 times inside the boot hour, and recovers.
+  # This is the expected morning, not a failure: it must NOT page.
+  # Values are the measured 2026-11-26 boot: 9 restarts in the first hour,
+  # `reason=Unknown`, container back in CrashLoopBackOff for 30 minutes.
+  - name: the daily boot storm restarts and crash-loops the plane without paging
+    interval: 1m
+    input_series:
+      - series: 'node_boot_time_seconds{node="athanor-node-01"}'
+        values: '9999999999+0x120'
+      - series: 'kube_pod_container_status_waiting_reason{namespace="longhorn-system",pod="longhorn-csi-plugin-lb2sj",container="longhorn-csi-plugin",reason="CrashLoopBackOff"}'
+        values: '1x120'
+      - series: 'kube_pod_container_status_restarts_total{namespace="longhorn-system",pod="longhorn-csi-plugin-lb2sj",container="longhorn-csi-plugin"}'
+        values: '0+9x60'
+      - series: 'kube_pod_container_status_last_terminated_reason{namespace="longhorn-system",pod="longhorn-csi-plugin-lb2sj",container="longhorn-csi-plugin",reason="Unknown"}'
+        values: '1x120'
+    alert_rule_test:
+      - eval_time: 45m
+        alertname: DatapathContainerCrashLooping
+        exp_alerts: []
+      - eval_time: 45m
+        alertname: DatapathContainerRestartingRepeatedly
+        exp_alerts: []
+
+  # ------------------------------------------------------------------ S1, S2
+  # THE FAILURE THAT MUST PAGE: the same container is still in
+  # CrashLoopBackOff long after the boot window, and the payload says WHY
+  # (reason=OOMKilled) so the reader does not have to open the cluster - the
+  # 2026-11-26 page said nothing about `reason=Unknown, exitCode=255`.
+  - name: a container crash-looping outside the boot window pages with its reason
+    interval: 1m
+    input_series:
+      - series: 'node_boot_time_seconds{node="athanor-node-01"}'
+        values: '1+0x120'
+      - series: 'kube_pod_container_status_waiting_reason{namespace="kube-system",pod="cilium-d62r8",container="cilium-agent",reason="CrashLoopBackOff"}'
+        values: '1x120'
+      - series: 'kube_pod_container_status_last_terminated_reason{namespace="kube-system",pod="cilium-d62r8",container="cilium-agent",reason="OOMKilled"}'
+        values: '1x120'
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: DatapathContainerCrashLooping
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              namespace: kube-system
+              pod: cilium-d62r8
+              container: cilium-agent
+              last_reason: OOMKilled
+              exported_alertgroup: infrastructure
+            exp_annotations:
+              summary: "cilium-agent in kube-system/cilium-d62r8 is stuck in CrashLoopBackOff"
+              description: "reason=CrashLoopBackOff, last termination reason=OOMKilled. The cilium-agent container of pod cilium-d62r8 in namespace kube-system has not started successfully for more than 10 minutes outside the post-boot grace window. A datapath or storage agent in this state leaves pod networking, CNI plumbing or volume attach broken for every workload on the node."
+      # No restart series was supplied: the restart arm must not fire from the
+      # crash-loop alone, or every long-lived failure pages twice.
+      - eval_time: 30m
+        alertname: DatapathContainerRestartingRepeatedly
+        exp_alerts: []
+
+  # ------------------------------------------------------------------ S4 (b)
+  # THE SECOND ARM: no CrashLoopBackOff (the container keeps starting), but it
+  # restarts more often than the daily boot can explain. 5 restarts in an hour
+  # outside the grace window; the 7-day baseline for this plane outside the
+  # boot window is 0.
+  - name: restarts beyond the boot budget outside the grace window page
+    interval: 1m
+    input_series:
+      - series: 'node_boot_time_seconds{node="athanor-node-01"}'
+        values: '1+0x120'
+      - series: 'kube_pod_container_status_restarts_total{namespace="longhorn-system",pod="longhorn-manager-8j6wm",container="longhorn-manager"}'
+        values: '0x5 1x5 2x5 3x5 4x5 5x5 6x5 7x5 8x5 9x5 10x5 11x5 12x5'
+      - series: 'kube_pod_container_status_last_terminated_reason{namespace="longhorn-system",pod="longhorn-manager-8j6wm",container="longhorn-manager",reason="Error"}'
+        values: '1x120'
+    alert_rule_test:
+      - eval_time: 50m
+        alertname: DatapathContainerRestartingRepeatedly
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              namespace: longhorn-system
+              pod: longhorn-manager-8j6wm
+              container: longhorn-manager
+              last_reason: Error
+              exported_alertgroup: infrastructure
+            exp_annotations:
+              summary: "longhorn-manager in longhorn-system/longhorn-manager-8j6wm restarted more than 3 times in an hour"
+              description: "last termination reason=Error. longhorn-manager in namespace longhorn-system pod longhorn-manager-8j6wm restarted more than 3 times in the last hour and the daily boot cannot explain it: the boot storm ends within 79 minutes of boot (measured over 8 boots) and is excluded by a 2 hour post-boot grace, plus the 1 hour rate window. Outside the storm this plane has restarted 0 times per hour for 7 days."
+      # The container is never in CrashLoopBackOff in this case, so the
+      # crash-loop arm must stay silent.
+      - eval_time: 50m
+        alertname: DatapathContainerCrashLooping
+        exp_alerts: []
+
+  # ------------------------------------------------------------- S1 (one pod)
+  # THE CSI FAILURE CHAIN, and the accepted cost of covering it: the pod that
+  # breaks volume attach fails on TWO containers (the plugin and the node driver
+  # registrar that waits on `/csi/csi.sock`), so one pod event raises TWO alerts.
+  # There is no dedupe by design - this case pins both facts so a future reader
+  # does not "fix" the duplication by dropping node-driver-registrar.
+  - name: both containers of the CSI pod are covered and each raises its own alert
+    interval: 1m
+    input_series:
+      - series: 'node_boot_time_seconds{node="athanor-node-01"}'
+        values: '1+0x120'
+      - series: 'kube_pod_container_status_waiting_reason{namespace="longhorn-system",pod="longhorn-csi-plugin-lb2sj",container="longhorn-csi-plugin",reason="CrashLoopBackOff"}'
+        values: '1x120'
+      - series: 'kube_pod_container_status_waiting_reason{namespace="longhorn-system",pod="longhorn-csi-plugin-lb2sj",container="node-driver-registrar",reason="CrashLoopBackOff"}'
+        values: '1x120'
+      - series: 'kube_pod_container_status_last_terminated_reason{namespace="longhorn-system",pod="longhorn-csi-plugin-lb2sj",container="longhorn-csi-plugin",reason="Error"}'
+        values: '1x120'
+      - series: 'kube_pod_container_status_last_terminated_reason{namespace="longhorn-system",pod="longhorn-csi-plugin-lb2sj",container="node-driver-registrar",reason="Error"}'
+        values: '1x120'
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: DatapathContainerCrashLooping
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              namespace: longhorn-system
+              pod: longhorn-csi-plugin-lb2sj
+              container: longhorn-csi-plugin
+              last_reason: Error
+              exported_alertgroup: infrastructure
+            exp_annotations:
+              summary: "longhorn-csi-plugin in longhorn-system/longhorn-csi-plugin-lb2sj is stuck in CrashLoopBackOff"
+              description: "reason=CrashLoopBackOff, last termination reason=Error. The longhorn-csi-plugin container of pod longhorn-csi-plugin-lb2sj in namespace longhorn-system has not started successfully for more than 10 minutes outside the post-boot grace window. A datapath or storage agent in this state leaves pod networking, CNI plumbing or volume attach broken for every workload on the node."
+          - exp_labels:
+              severity: critical
+              namespace: longhorn-system
+              pod: longhorn-csi-plugin-lb2sj
+              container: node-driver-registrar
+              last_reason: Error
+              exported_alertgroup: infrastructure
+            exp_annotations:
+              summary: "node-driver-registrar in longhorn-system/longhorn-csi-plugin-lb2sj is stuck in CrashLoopBackOff"
+              description: "reason=CrashLoopBackOff, last termination reason=Error. The node-driver-registrar container of pod longhorn-csi-plugin-lb2sj in namespace longhorn-system has not started successfully for more than 10 minutes outside the post-boot grace window. A datapath or storage agent in this state leaves pod networking, CNI plumbing or volume attach broken for every workload on the node."
+
+  # ------------------------------------------------------------- S4 boundary
+  # ONE restart outside the grace window is not persistent failure: it is a
+  # rollout, a config reload or a kubelet quirk. Restarting "beyond the
+  # expected one per boot" starts at four.
+  - name: a single restart outside the grace window stays silent
+    interval: 1m
+    input_series:
+      - series: 'node_boot_time_seconds{node="athanor-node-01"}'
+        values: '1+0x120'
+      - series: 'kube_pod_container_status_restarts_total{namespace="kube-system",pod="cilium-operator-75cbb6d94b-jmmfj",container="cilium-operator"}'
+        values: '0x60 1x60'
+      - series: 'kube_pod_container_status_last_terminated_reason{namespace="kube-system",pod="cilium-operator-75cbb6d94b-jmmfj",container="cilium-operator",reason="Error"}'
+        values: '1x120'
+    alert_rule_test:
+      - eval_time: 55m
+        alertname: DatapathContainerRestartingRepeatedly
+        exp_alerts: []
+      - eval_time: 55m
+        alertname: DatapathContainerCrashLooping
+        exp_alerts: []

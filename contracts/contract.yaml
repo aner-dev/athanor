@@ -1029,23 +1029,6 @@ contract:ceremony; the agent never reads, writes or prints them."
         - VM backup CronJob (RustFS S3 configuration)
       notes: Opaque config file; converge refuses to regenerate it.
 
-    # --- ddns-updater -----------------------------------------------------
-    - namespace: ddns-updater
-      path: k8s/ddns-updater/ddns-updater
-      responsibility: secrets
-      target:
-        secretName: ddns-updater-secrets
-        keys:
-          api_token: api-token
-      properties:
-        - name: api_token
-          generator: external:DESEC_API_TOKEN
-          rotationClass: external
-          rotationOwner: desec
-      consumers:
-        - ExternalSecret ddns-updater-secrets (CronJob deSEC PUT token)
-      notes: deSEC API token for the portfolio A-record updater; provider-side rotation precedes converge --rotate.
-
       # --- personal-site ----------------------------------------------------
     - namespace: personal-site
       path: k8s/personal-site/registry-pull

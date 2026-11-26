@@ -12,6 +12,11 @@ resources:
   - xftp/helm-release.yaml
   - networking/cnp.yaml
   - networking/external-secret.yaml
+  # Neither daemon exposes metrics, so observability is a TCP probe plus a rule
+  # (the N/A reasoning is recorded in the workload analysis, section 6).
+  - observability/probe-smp.yaml
+  - observability/probe-xftp.yaml
+  - observability/alert-rules.yaml
 
 labels:
   - includeSelectors: false

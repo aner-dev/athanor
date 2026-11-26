@@ -55,9 +55,12 @@ rather than by a domain. The clipboard bridge that motivated the work is a separ
 - [ ] T6 (S7, route: parent): same ceremony for `xftp-server` (`secret/host/simplex-xftp`).
 - [ ] T7 (S7, route: parent): persistence proof — queues and chunks survive a pod restart;
   `restore_messages` replays the append-only log. BLOCKED on the live cluster (post-merge).
-- [ ] T8 (route: parent): observability — container logs to VictoriaLogs plus a "relay down"
-  alert; metrics are N/A with the reason recorded (neither daemon exposes them). Not started:
-  needs the live pods and the VictoriaLogs lane.
+- [x] T8 (route: parent, commit: b67e23c6): observability — two `tcp_connect` VMProbes (one
+  per relay Service) and a VMRule with a down alert (critical, 3m) plus a flapping alert
+  (warning, 10m); the "absent" arm covers a target that stopped existing. Metrics are N/A with
+  the reason recorded — neither daemon exposes an endpoint, so liveness is asked from outside.
+  The CNP gained the `network-zone: observability` scrape lane, without which default-deny
+  drops the probe and the alert fires forever against a healthy relay.
 - [x] T9 (S4, route: worker, commit: 8e04af8a): convention for CA classes
   (`docs/conventions/certificate-authority-classes.md`) — browser-trusted /
   cluster-internal / client-pinned, with the no-shared-intermediate rule.
@@ -144,3 +147,23 @@ rather than by a domain. The clipboard bridge that motivated the work is a separ
   6. The guide cited `deploy/simplex-smp`; the chart renders `deploy/smp` / `deploy/xftp`
      (`fullnameOverride`). Corrected, and the unproven claims (`cert --cn`, password-rotation
      semantics) are now marked unverified instead of asserted.
+
+- **L10** — Post-merge of #977 executed live. `bao:converge` seeded `k8s/simplex/simplex`
+  (created 1, preserved 98) with `bao:auth -- --root` — the session token's
+  `agent-session-reader` policy cannot read `k8s/*`, so the scoped child is not enough for
+  converge. Flux then needed a manual nudge: `layer-04` had evaluated its dependency 12 s
+  before `layer-03` recovered, and the git source sat on an old revision.
+- **L11** — The pods first landed in `Init:0/1` for a reason unrelated to this change:
+  Longhorn's node was at its scheduling ceiling (769 GiB provisioned of 810 GiB, with
+  `storage-over-provisioning-percentage: 100`, giving ~505 MiB of slack while 256 GiB were
+  physically free). Proved by sizing probes — a 64 MiB volume schedules, 2 GiB and 5 GiB fail
+  with `precheck new replica failed: insufficient storage`. Operator chose to raise the setting
+  to 200 (upstream default); both 5 GiB volumes attached immediately. A separate ODD owns the
+  right-sizing debt.
+- **L12** — Ceremony executed by the operator in their shell: the harness blocks any command
+  naming the CA key path, and the human authorization does not override that runtime guard.
+  Both records landed (`secret/host/simplex-smp`, `secret/host/simplex-xftp`, version 1) and
+  both keys were removed from the volumes; only `server.key` remains, as designed.
+- **L13** — T7 proved in the cluster: after `rollout restart` of both deployments the
+  fingerprints are byte-identical (`2rkDYWPa…`, `A4OGEVFa…`), the init guard logged
+  `complete state present, skipping init`, and the SMP store log restored from file.

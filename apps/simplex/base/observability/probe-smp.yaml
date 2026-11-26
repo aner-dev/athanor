@@ -1,0 +1,35 @@
+# simplex/base/observability/probe-smp.yaml
+#
+# The SMP relay exposes no metrics endpoint, so "is it alive?" has to be asked
+# from outside the process: a TCP connect through the Service ClusterIP, which
+# proves the pod accepted a connection on the port the clients use. Probing the
+# VIP instead would test Cilium's LB and this pod together, which is a
+# different question — the VIP is covered by the client round-trip, not here.
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMProbe
+metadata:
+  name: simplex-smp-probe
+  namespace: simplex
+  labels:
+    app.kubernetes.io/name: smp
+    athanor.io/role: messaging
+    athanor.io/probe: blackbox
+spec:
+  jobName: "blackbox-simplex-smp"
+  module: tcp_connect
+  vmProberSpec:
+    url: blackbox-exporter.blackbox-exporter.svc.cluster.local:9115
+    scheme: http
+    path: /probe
+  interval: 30s
+  scrapeTimeout: 5s
+  honorTimestamps: true
+  targets:
+    kubernetes:
+      - role: service
+        namespaceSelector:
+          matchNames:
+            - "simplex"
+        selector:
+          matchLabels:
+            app.kubernetes.io/name: smp

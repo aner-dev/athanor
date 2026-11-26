@@ -39,3 +39,17 @@ spec:
         - ports:
             - port: "8443"
               protocol: TCP
+    # Observability scrape. Without this rule the TCP probe is dropped by the
+    # default-deny and SimplexRelayDown fires forever against a healthy relay —
+    # a false positive is worse than no alert. Zone peer, not app-pinned: the
+    # scraper is replaced without relabelling every policy (the linkding and
+    # headscale scraper lanes).
+    - fromEndpoints:
+        - matchLabels:
+            io.cilium.k8s.namespace.labels.athanor.io/network-zone: "observability"
+      toPorts:
+        - ports:
+            - port: "5223"
+              protocol: TCP
+            - port: "8443"
+              protocol: TCP

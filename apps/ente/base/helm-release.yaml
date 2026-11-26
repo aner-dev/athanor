@@ -80,6 +80,14 @@ spec:
                 value: "false"
               - name: ENTE_S3_USE_PATH_STYLE_URLS
                 value: "true"
+              # Museum verifies the object it just stored with a server-side Head
+              # against the same endpoint it hands to clients, so it needs the
+              # house CA in its trust store — otherwise the file record fails with
+              # OBJECT_SIZE_FETCH_FAILED / x509 signed by unknown authority even
+              # though the client's PUT succeeded. Same bundle and mount path as
+              # the other internal-TLS consumers.
+              - name: SSL_CERT_FILE
+                value: "/etc/trust-manager/bundles/athanor-homelab-root-ca/ca.crt"
               # Owner onboarding runs with registration open; the human flips
               # this to true after signup + recovery key (S5/T5).
               # Closed: the owner account exists (T5). Reopening is a one-line
@@ -219,6 +227,14 @@ spec:
         type: emptyDir
         globalMounts:
           - path: /tmp
+      # CA bundle projected by trust-manager into this namespace (see the
+      # trust.athanor.io/root-ca label in ../namespace.yaml). Read-only.
+      trust-manager-root-ca:
+        type: secret
+        name: athanor-homelab-root-ca-bundle
+        globalMounts:
+          - path: /etc/trust-manager/bundles/athanor-homelab-root-ca
+            readOnly: true
 
     # No Gateway API keys, Cilium values, VM-native scrape objects, passthrough
     # documents, inline credential material or identity resources live here.

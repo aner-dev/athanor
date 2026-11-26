@@ -8,10 +8,18 @@
 # vehicle: raw (ADR-113 / docs/conventions/chart-vehicle.md "raw ONLY for the
 # CronJob/static-route class with a recorded reason"). The reason, recorded
 # here and in base/README.md: this workload is one `batch/v1` CronJob running
-# the repo's transport wrapper, it needs no Service, no ingress, no PVC of its
-# own (it borrows the existing `rustfs-data` claim read-only) and no
+# the repo's transport wrapper, it needs no Service, no ingress, no PVC and no
 # release-managed object — app-template would add a HelmRelease and an OCI
 # digest pin for a pod spec that is already the whole workload.
+#
+# THE SOURCE IS THE S3 API, NOT THE DATA VOLUME. The first version mounted the
+# `rustfs-data` PVC read-only; the 2026-11-26 first run never scheduled
+# (`persistentvolumeclaim "rustfs-data" not found`) because a PVC is namespaced
+# and that claim lives in namespace `rustfs`. That error was only half of it:
+# a filesystem copy of RustFS's data directory moves its on-disk layout (data
+# plus metadata sidecars), not the bucket's objects, so it was not restorable
+# through the same API every producer writes with. Both halves, and why the
+# design was replaced instead of repaired, are in base/README.md.
 #
 # Retention of dated prefixes, N=7 (ADR-154 d5):
 #   The destination keeps the last 7 `YYYY-MM-DD/` prefixes. This manifest does
@@ -60,6 +68,16 @@ spec:
           # fails on DNS alone.
           labels:
             app.kubernetes.io/name: "offsite-mirror"
+            # Client half of the RustFS S3 AND (ADR-052 two-layer boundary):
+            # `ccnp-rustfs-s3-access` grants :9000 egress only to a pod whose
+            # namespace carries `athanor.io/s3-client: "true"` (namespace.yaml)
+            # AND whose pod carries this label. It is not only about egress:
+            # rustfs-policy's ingress is default-deny for cluster peers (it
+            # admits ingress/world/host), and `ccnp-rustfs-s3-ingress-contract`
+            # admits a *cluster client* on the same pair. Without this label the
+            # pod resolves DNS, passes its own egress rule, and is dropped at the
+            # server with no useful symptom.
+            athanor.io/requires-s3: "true"
         spec:
           serviceAccountName: default
           automountServiceAccountToken: false
@@ -129,7 +147,7 @@ spec:
                   set -euo pipefail
                   prefix="$(date -u +%Y-%m-%d)"
                   exec /etc/cloud-transport/cloud-transport.sh copy \
-                    /data/athanor-backups \
+                    rustfs:athanor-backups \
                     "athanor_b2:athanor-offsite-backups/${prefix}/"
               env:
                 # rclone must resolve from the seeded copy, and bash from the
@@ -162,6 +180,57 @@ spec:
                     secretKeyRef:
                       name: offsite-mirror-backup
                       key: appKey
+                # ---- source remote: the in-cluster RustFS S3 API ----
+                # Same pattern as the destination (T10): the remote lives in
+                # the ENVIRONMENT, never in an rclone.conf in git. Name is
+                # `rustfs` — letters only, because rclone upper-cases a remote
+                # name and does NOT turn `-`/`.` into `_`.
+                - name: RCLONE_CONFIG_RUSTFS_TYPE
+                  value: "s3"
+                # `Other` is rclone's generic S3 provider: RustFS serves the S3
+                # subset but is not AWS, Minio, or one of the named clouds.
+                - name: RCLONE_CONFIG_RUSTFS_PROVIDER
+                  value: "Other"
+                # Plain HTTP inside the cluster (docs/conventions/rustfs-ops.md
+                # "Canonical Endpoint"): the alias Service pinned by the repo,
+                # never a public name. This is why the pod's CNP opens :9000 and
+                # the Bash image needs no extra CA for this leg — only B2 does.
+                - name: RCLONE_CONFIG_RUSTFS_ENDPOINT
+                  value: "http://rustfs.rustfs.svc.cluster.local:9000"
+                # Region is always us-east-1 on this endpoint, and path-style
+                # addressing is required (rustfs-ops.md). Both declared rather
+                # than left to a provider default that differs per backend.
+                - name: RCLONE_CONFIG_RUSTFS_REGION
+                  value: "us-east-1"
+                - name: RCLONE_CONFIG_RUSTFS_FORCE_PATH_STYLE
+                  value: "true"
+                # A canned ACL is written only when rclone puts an object. This
+                # remote is read-only on this leg (the copy direction is
+                # rustfs -> athanor_b2), so no `x-amz-acl` header is ever sent
+                # and RustFS's ACL handling is NOT exercised or proven here
+                # (that would need a write probe, which this leg must never do).
+                # It is declared as `private` — rclone's own S3 default — so the
+                # value cannot drift with a rclone default change if a future leg
+                # ever writes to this remote.
+                - name: RCLONE_CONFIG_RUSTFS_ACL
+                  value: "private"
+                # The RustFS key pair, projected by ESO from the payload the
+                # cluster already uses (contract.yaml: k8s/rustfs/rustfs,
+                # `access_key` / `secret_key`). No new contract entry is
+                # invented here. NOTE: that payload is RustFS's own pair, i.e.
+                # broader than this mirror needs — a bucket-scoped read-only key
+                # would be the least-privilege shape and needs a contract entry
+                # outside this workload's surface (recorded in base/README.md).
+                - name: RCLONE_CONFIG_RUSTFS_ACCESS_KEY_ID
+                  valueFrom:
+                    secretKeyRef:
+                      name: offsite-mirror-backup
+                      key: rustfsAccessKey
+                - name: RCLONE_CONFIG_RUSTFS_SECRET_ACCESS_KEY
+                  valueFrom:
+                    secretKeyRef:
+                      name: offsite-mirror-backup
+                      key: rustfsSecretKey
                 # The wrapper's `--config` target. It lives in a WRITABLE
                 # emptyDir because rclone rewrites this file when it persists a
                 # refreshed B2 auth token, and it does that with a
@@ -194,15 +263,9 @@ spec:
                   cpu: 500m
                   memory: 512Mi
               volumeMounts:
-                # The source: the RustFS data volume, read-only. `athanor-backups`
-                # is a directory inside it (measured 2026-11-26 with
-                # `du -sh /data/athanor-backups/*` inside RustFS, 10.5 GiB total —
-                # backup-classes.md §2 C1). RWO on a single node allows this
-                # second reader; the flag that matters here is `readOnly: true`,
-                # because the mirror has no business writing the source.
-                - name: data
-                  mountPath: /data
-                  readOnly: true
+                # No source mount: the source is the RustFS S3 API, reached over
+                # the network with the `rustfs` remote. Nothing on this pod's
+                # filesystem holds the payload.
                 # The wrapper, generated from scripts/cloud-transport.sh (the
                 # SSOT) — never copied into this tree.
                 - name: script
@@ -216,10 +279,6 @@ spec:
                 - name: tmp
                   mountPath: /tmp
           volumes:
-            - name: data
-              persistentVolumeClaim:
-                claimName: rustfs-data
-                readOnly: true
             - name: script
               configMap:
                 # Generated from ../../../../scripts/cloud-transport.sh by that

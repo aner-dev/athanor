@@ -141,7 +141,17 @@ Barman alone is not the gate. The drill needs a named owner and date.
 6. Web SPA with no `ENTE_API_ORIGIN`: the image's entrypoint rewrites
    `ENTE_API_ORIGIN_PLACEHOLDER` with `$ENTE_API_ORIGIN`, so unset collapses the
    API base URL to an empty string. The controller itself is gone (defect 7).
-7. Browser client adopted under `restricted` while the image needs root: the pod
+7. `random:hex32` for `key_encryption`/`key_hash`: Museum boots, then the first
+   signup dies with `invalid key length` (32 hex chars decode to 24 bytes; Ente
+   wants base64 of 32). Use `random:b64-32` or write 44-char base64 directly.
+8. Trusting "resend code": it posts `/users/ott` without `purpose`, orphaning the
+   OTT the signup verification needs (`410 no active OTT`). Resubmit the form.
+9. Trusting the client's server setting across restarts: the desktop override is
+   lost. `email already registered` = hosted, `User is not registered` 404 =
+   ours, a code by email = hosted (no SMTP here).
+10. Reading `curl -I /` as an outage: Museum has no `/` route. Health is `/ping`,
+   and the probe answers it continuously — check `probe_success{job="ente-api"}`.
+11. Browser client adopted under `restricted` while the image needs root: the pod
    never started (`container has runAsNonRoot and image will run as root`). The
    PC client is the desktop app; a browser build is a dependency change.
 

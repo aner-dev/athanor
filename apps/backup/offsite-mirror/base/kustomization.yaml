@@ -10,6 +10,13 @@ resources:
   - namespace.yaml
   - networkpolicy.yaml
   - cronjob.yaml
+  # The B2 leg's transport: an in-namespace gost forward proxy (ADR-122 d2,
+  # form 1). It is the only release-managed object in this tree; the CronJob
+  # stays raw on purpose (cronjob.yaml, `# vehicle: raw`). Without it the
+  # mirror pod has no admissible peer for Backblaze B2 — the `toFQDNs` lane it
+  # used to carry never matched a packet (base/README.md, "Two first-run
+  # signatures").
+  - helm-release-gost.yaml
   # security: the ExternalSecret stays OUT of resources until the contract
   # ceremony converges (same shape as apps/radicale/base). The payload
   # k8s/offsite-mirror/offsite-mirror does not exist in OpenBao yet: including

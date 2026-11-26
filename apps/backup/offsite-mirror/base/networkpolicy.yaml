@@ -6,13 +6,19 @@ metadata:
 spec:
   description: >-
     Egress-only isolation for the offsite mirror CronJob: cluster DNS, the
-    in-cluster RustFS S3 API on 9000 (the source remote), and Backblaze B2 over
-    TLS 443 (the native b2 API auth host plus the account's own cluster host,
-    which is `f00N.backblazeb2.com` and cannot be named statically). No ingress:
+    in-cluster RustFS S3 API on 9000 (the source remote), and the in-namespace
+    gost forward proxy on 8888 that carries the Backblaze B2 leg. No ingress:
     the job is never served. The source moved from a mounted data volume to the
     S3 API on 2026-11-26, which is why the :9000 peer exists at all.
-    Provisional shape — `design-cilium-policy` owns narrowing it (FQDN →
-    verified endpoint) once a first run has produced Hubble evidence.
+    The former third rule was a `toFQDNs` peer for `api.backblazeb2.com` plus
+    `*.backblazeb2.com`. It never carried a packet, and the first real run died
+    `connect: no route to host` — the fingerprint
+    `.agents/skills/cilium-datapath-debug/SKILL.md` lists as "Instant
+    unreachable / EHOSTUNREACH with DNS resolving → rung 4b before rung 4".
+    Removed per ADR-122 d1 ("`toFQDNs` is not an admissible
+    egress peer form on this cluster") rather than widened, because the peer set
+    of rclone's native `b2` backend is not statically enumerable. base/README.md
+    "Two first-run signatures" carries the full trace.
   endpointSelector:
     matchLabels:
       app.kubernetes.io/name: "offsite-mirror"
@@ -59,12 +65,107 @@ spec:
         - ports:
             - port: "9000"
               protocol: TCP
-    # 3. Backblaze B2, HTTPS only. `api.backblazeb2.com` is the authorization
-    # endpoint; downloads/uploads go to the account-specific cluster host, hence
-    # the wildcard. B2 speaks TLS on 443 exclusively, so no other port is opened.
-    - toFQDNs:
-        - matchName: "api.backblazeb2.com"
-        - matchPattern: "*.backblazeb2.com"
+    # 3. The B2 leg's transport: the in-namespace gost forward proxy, one
+    #    endpoint and one port. ADR-122 d2.1 ("in-cluster forward proxy — the
+    #    default for a workload that must reach an external HTTP(S) API") and
+    #    its precedent `apps/miniflux/base/networking/cnp.yaml` rule 2; the
+    #    proxy's own CNP (below, second document) owns the world lane, so this
+    #    pod — the one holding a write-capable B2 key — keeps an enumerable
+    #    peer set.
+    #
+    #    WHY NOT `toFQDNs`: the run of 2026-11-26 21:44 ended
+    #      `CRITICAL: Failed to create file system for "athanor_b2:…": failed
+    #       to authorize account: … dial tcp 149.137.142.15:443: connect: no
+    #       route to host`
+    #    with DNS resolving (an IP is in the error). An instant EHOSTUNREACH
+    #    with a resolved address is this cluster's policy deny, not a routing
+    #    fault: `policyDenyResponse: icmp`
+    #    (infrastructure/controllers/core/networking/cilium/base/helm-release.yaml)
+    #    answers a deny with ICMP, so hubble `--verdict DROPPED` stays empty and
+    #    `cilium-dbg monitor --type drop` shows nothing
+    #    (docs/til/2026-11-12-policy-deny-icmp-vs-no-route.md). Ground truth is
+    #    `Policy verdict: egress, action deny, match none`. The deny happened
+    #    because a `toFQDNs` peer only matches IPs learned by the DNS proxy, and
+    #    on this cluster that proxy never sees a query: `policy_l7_total
+    #    {proxy_type="fqdn",received}=0` with selectors loaded, `fqdn cache
+    #    list` empty, no `-> proxy port` decoration on the `:53` flow
+    #    (docs/til/2026-11-15-dns-proxy-engage.md). Ten merged lanes here are
+    #    inert in exactly this way. Adding `rules.dns` is not the remedy either:
+    #    it was measured to take the whole cluster's DNS down
+    #    (tests/scripts/test-ccnp-dns-l7-absent.sh is the standing GATE).
+    #
+    #    WHY THE FQDN SET COULD NOT SIMPLY BE COMPLETED: the `b2` backend
+    #    contacts (a) `api.backblazeb2.com` for `b2_authorize_account`; (b) the
+    #    account's cluster API host *returned by* that call — recorded in
+    #    scripts/backblaze-mint-key.sh as `api00N.backblazeb2.com` for this
+    #    account (EU Central, region `eu-central-003`); (c) the upload endpoint
+    #    from a per-request `b2_get_upload_url`, which rclone never derives and
+    #    no manifest can name in advance. A rule that has to be edited whenever
+    #    the provider hands back a different upload host is not a policy, and a
+    #    denial would keep reading as "no route to host" — the exact trap this
+    #    comment exists to close. So the pod routes through the proxy and never
+    #    resolves a Backblaze name at all.
+    #
+    #    Source: rclone `b2` backend docs (rclone.org/b2 — `--b2-endpoint`
+    #    default `https://api.backblazeb2.com`, authorization then uses the
+    #    returned `apiUrl`/`uploadUrl`) and the B2 API docs for
+    #    `b2_authorize_account` / `b2_get_upload_url`.
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: "offsite-mirror"
+            app.kubernetes.io/name: "offsite-mirror-gost"
+      toPorts:
+        - ports:
+            - port: "8888"
+              protocol: TCP
+---
+# The forward proxy itself (helm-release-gost.yaml). Two rules, and the second
+# one is the whole reason this object exists: the proxied traffic comes out
+# under the PROXY's identity, so the destination set stops being a per-run
+# surprise and the credential-holding pod above keeps one narrow peer.
+#
+# Mold: apps/miniflux/base/networking/cnp-gost.yaml (same vehicle, same chart,
+# same digest, same shape), and apps/media/gost/base/networking/cnp.yaml for the
+# world lane's reasoning. ADR-122 d2.1: "One `toEndpoints` peer on the proxy
+# port, the destination set enumerated once in the proxy's own policy."
+apiVersion: "cilium.io/v2"
+kind: CiliumNetworkPolicy
+metadata:
+  name: offsite-mirror-gost-cnp
+  namespace: offsite-mirror
+spec:
+  description: >-
+    HTTP CONNECT proxy for the offsite mirror: ingress only from the mirror pod
+    on :8888; egress to world :443 is this workload's single world path.
+    DNS is inherited from ccnp-global-dns-egress (ADR-037) — no per-workload DNS
+    lane, and no `toFQDNs` peer: the proxy resolves names itself, which is the
+    point (the Cilium DNS/FQDN path is mute on this datapath, ADR-122).
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: "offsite-mirror-gost"
+  ingress:
+    # Reciprocal half of rule 3 above: both ends must allow. Gate C short lane
+    # (singleton namespace peer) ANDed with the client's app label (Tier 0), so
+    # the proxy cannot be reached by anything else in the namespace.
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: "offsite-mirror"
+            app.kubernetes.io/name: "offsite-mirror"
+      toPorts:
+        - ports:
+            - port: "8888"
+              protocol: TCP
+  egress:
+    # The proxied B2 traffic. Arbitrary public IPs on the web ports are the
+    # proxy's job description — it holds no key, no volume and no payload — and
+    # the client behind it keeps the one-peer lane above. **443 only**: the
+    # `b2` backend speaks TLS exclusively (rclone's `b2` `endpoint` default is
+    # `https://api.backblazeb2.com` and every host the API hands back is
+    # https), so :80 is deliberately NOT opened — the two precedents
+    # (miniflux-gost, media/gost) carry :80 for plaintext fetchers, and this
+    # leg has none. Add it only with a measured need.
+    - toEntities:
+        - world
       toPorts:
         - ports:
             - port: "443"

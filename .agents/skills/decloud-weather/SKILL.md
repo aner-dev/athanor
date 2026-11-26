@@ -24,7 +24,7 @@ build-from-source en este lane. Decisión registrada en
 
 ## HOW molds (citar, no duplicar)
 
-- Egress CNP `apps/ddns-updater/base/networkpolicy.yaml:31-37`,
-  enumerable-host-set `apps/media/beets/base/networking/cnp.yaml:48-54`.
+- Egress CNP con host-set enumerable `apps/media/beets/base/networking/cnp.yaml:48-54`
+  (el molde de ddns-updater que esta linea citaba ya no existe en este repo, 2026-11-26).
 - `toFQDNs *` = ONE-label failure: `apps/portfolio-site/base/networking/cnp-cloudflared.yaml`.
 - Gost peer `apps/media/gost/base/networking/cnp.yaml:18-21` (media-only hoy).

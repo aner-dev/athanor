@@ -126,8 +126,21 @@ spec:
             args:
               - start
             # `start` reads the queue password from the ini, not from the
-            # environment: this env is deliberately absent here so a rotation
-            # cannot look like it took effect.
+            # environment: no password env is provided here on purpose, so a
+            # rotation cannot look like it took effect.
+            #
+            # Colour control only - this is not configuration. The daemon writes
+            # ANSI escape prefixes (\u001b[0;1;32m) into its log stream and
+            # VictoriaLogs stores them verbatim, so every collected line begins
+            # with garbage. NO_COLOR is the cross-language convention; TERM=dumb
+            # is what ansi-terminal-style libraries check before emitting them.
+            # Verified by effect (2026-11-26): restart, then read a fresh line
+            # back from VictoriaLogs and look for the escape byte.
+            env:
+              - name: NO_COLOR
+                value: "1"
+              - name: TERM
+                value: dumb
             ports:
               - name: smp
                 containerPort: 5223

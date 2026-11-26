@@ -17,16 +17,16 @@ spec:
   interval: 30s
   scrapeTimeout: 5s
   honorTimestamps: true
+  # STATIC target with an explicit /metrics path. GET / on the operator :8080
+  # answers 404 (metrics only) — measured from the blackbox netns, lane open.
+  # :9443 is the TLS admission-webhook port (400 on plain HTTP, no GET
+  # semantics), retired here with reason instead of probed wrongly: the
+  # operator's process health is subsumed by the /metrics 200. role:service
+  # can express neither the path nor the scheme split, so both halves are
+  # static/dropped rather than discovered.
   targets:
-    kubernetes:
-      - role: service
-        namespaceSelector:
-          matchNames:
-            - victoriametrics
-        selector:
-          matchLabels:
-            # B3/T3.6: no Service in this namespace carries the probe lane
-            # label, so this probe resolved zero targets. The operator Service
-            # is the one thing here worth probing - it is the component that
-            # reconciles every scrape object in the plane.
-            app.kubernetes.io/name: victoria-metrics-operator
+    staticConfig:
+      targets:
+        - "http://victoriametrics.victoriametrics.svc:8080/metrics"
+      labels:
+        service: "victoriametrics"

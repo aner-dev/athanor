@@ -30,10 +30,17 @@ cluster-wide (`ccnp-global-zero-trust-baseline`): unlabeled needs stay denied, s
   `io.cilium.k8s.namespace.labels.*` for category matches. Banned: `namespaceSelector`
   (nonexistent in CNP API), `io.kubernetes.pod.namespace.labels.*` (matches zero endpoint
   labels live), bare `pod.namespace` (deprecated; pin `k8s:`).
-- **Namespace-lane scraping is BLOCKED, not prescribed.** Both live consumers of
-  `metrics-scrape` (`ccnp-infra-observability-baseline`, blackbox CNP) use the dead key variant,
-  so setting the label currently grants nothing. Prescribe pod-level `athanor.io/scrape-target`
-  instead; on audits, flag `metrics-scrape` as dead-key until its consumers are fixed.
+- **Namespace-lane scraping is a REAL gate, and it is one of two.** `ccnp-metrics-target-ingress`
+  selects the namespace on the canonical long form
+  (`io.cilium.k8s.namespace.labels.athanor.io/metrics-scrape: "true"`); measured 2026-11-26, a
+  pod whose namespace lacks it gets its scrape dropped locally in ~0.1 ms, while the same pod
+  with it scrapes clean. The pod-level `athanor.io/scrape-target: pod` is the OTHER half — the
+  scraper's egress rule matches pods on it — so a namespace needs **both**: the namespace label
+  for ingress, the pod label for the scraper's egress. Setting only one is the trap that cost a
+  full cycle: the probe read 0 against a healthy workload with no message anywhere.
+  (An earlier revision of this bullet called the key dead and the canvas pod-only; that was
+  wrong for `ccnp-metrics-target-ingress` — `ccnp-infra-observability-baseline` may still use a
+  dead variant, and an audit must check each consumer's selector rather than trust this list.)
 - **Delegate CNP authoring.** Never write Cilium policies here. Hand labels + peer list to
   `design-cilium-policy`.
 

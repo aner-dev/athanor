@@ -55,12 +55,14 @@ rather than by a domain. The clipboard bridge that motivated the work is a separ
 - [ ] T6 (S7, route: parent): same ceremony for `xftp-server` (`secret/host/simplex-xftp`).
 - [ ] T7 (S7, route: parent): persistence proof — queues and chunks survive a pod restart;
   `restore_messages` replays the append-only log. BLOCKED on the live cluster (post-merge).
-- [x] T8 (route: parent, commit: b67e23c6): observability — two `tcp_connect` VMProbes (one
-  per relay Service) and a VMRule with a down alert (critical, 3m) plus a flapping alert
-  (warning, 10m); the "absent" arm covers a target that stopped existing. Metrics are N/A with
-  the reason recorded — neither daemon exposes an endpoint, so liveness is asked from outside.
-  The CNP gained the `network-zone: observability` scrape lane, without which default-deny
-  drops the probe and the alert fires forever against a healthy relay.
+- [x] T8 (route: parent, commits: b67e23c6, #986, #988, #989, #990): observability — two
+  `tcp_connect` VMProbes (one per relay) and a VMRule with a down alert (critical, 3m) plus a
+  flapping alert (warning, 10m). The alert was proven, not declared: scaling `smp` to 0 turned
+  `probe_success` to 1 for the pair and `ALERTS{alertname="SimplexRelayDown"}` to `firing`
+  within 300 s; restoring it resolved to 0 by T+360 s. It took FOUR fixes to get there, each one
+  found by measuring a deeper layer instead of trusting the previous green (L14).
+  Metrics remain N/A with the reason recorded: neither daemon exposes an endpoint, so liveness
+  is asked from outside.
 - [x] T9 (S4, route: worker, commit: 8e04af8a): convention for CA classes
   (`docs/conventions/certificate-authority-classes.md`) — browser-trusted /
   cluster-internal / client-pinned, with the no-shared-intermediate rule.
@@ -167,3 +169,29 @@ rather than by a domain. The clipboard bridge that motivated the work is a separ
 - **L13** — T7 proved in the cluster: after `rollout restart` of both deployments the
   fingerprints are byte-identical (`2rkDYWPa…`, `A4OGEVFa…`), the init guard logged
   `complete state present, skipping init`, and the SMP store log restored from file.
+
+- **L14** — The scrape gate has **four independent layers**, and each one produced the identical
+  symptom (`probe_success = 0` against a healthy relay) while every local gate passed:
+  1. the CNP had no ingress lane for the observability zone;
+  2. the pods lacked `athanor.io/scrape-target: pod` (the scraper's **egress** selector);
+  3. the namespace lacked `athanor.io/metrics-scrape: "true"` (`ccnp-metrics-target-ingress`'
+     **ingress** selector — a different label, on a different plane);
+  4. `role: service` makes vmagent hand the probe target to blackbox as a URL
+     (`http://svc:port/`), which `tcp_connect` rejects in ~70 µs while the identical
+     `host:port` succeeds — so both probes now use `staticConfig`.
+  The diagnostic that separated them: `probe_duration_seconds ≈ 0.00007` means the connect dies
+  locally (policy or parse), never a timeout (reachability).
+- **L15** — Alert proven by effect, both directions: scale `smp` to 0 → `probe_success` 2→1 and
+  `firing` 0→1 by T+300 s; scale back to 1 → probes 2 by T+120 s, `firing` 1→0 by T+360 s.
+  Fingerprint unchanged across yet another restart (`2rkDYWPa…`).
+- **L16** — Two findings outside this lane, prepared in the closeout commit: the existing
+  `blackbox-hubble-relay` probe is a **silent false negative** (same `role: service` +
+  `tcp_connect` defect; its pod is Ready while the probe reads 0, and that pod carries 65
+  restarts that nothing was watching), and `.agents/skills/namespace-contract/SKILL.md` claimed
+  `metrics-scrape` "currently grants nothing" — false for `ccnp-metrics-target-ingress`, which
+  reads the canonical long form and does gate the ingress.
+- **L17** — Four consecutive kill-test attempts failed for reasons that were all in the
+  *measuring harness*, never in the system: a `case` pattern missing the closing bracket, two
+  `python -c` one-liners with broken quote escaping, and a port-forward that never established
+  (baseline read empty while the metric was provably 2). The repo's own doctrine predicted this
+  class; the working recipe is a health-checked tunnel plus `rg` on the raw JSON.

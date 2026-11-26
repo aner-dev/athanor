@@ -54,17 +54,24 @@ rather than by a domain. The clipboard bridge that motivated the work is a separ
   `secret/host/simplex-smp`, deletion from the volume) is post-merge single-writer work.
 - [ ] T6 (S7, route: parent): same ceremony for `xftp-server` (`secret/host/simplex-xftp`).
 - [ ] T7 (S7, route: parent): persistence proof — queues and chunks survive a pod restart;
-  `restore_messages` replays the append-only log.
-- [ ] T8 (route: parent): observability — container logs to VictoriaLogs plus a "relay
-  down" alert; metrics are N/A with the reason recorded (neither daemon exposes them).
-- [ ] T9 (S4, route: parent): convention for CA classes (browser-trusted /
-  cluster-internal / client-pinned) — the OpenBao PKI plane has no ADR today.
-- [ ] T10 (S5, route: parent): convention for raw-TCP exposure on a VIP — the gap
-  `docs/conventions/lb-over-nodeport.md` left open.
-- [ ] T11 (S1, S5, route: parent): `docs/guides/simplex-relay.md` + ADR for the dedicated
-  CA and the tailnet-only exposure.
-- [ ] T12 (S5, route: parent): activation line in `apps/kustomization.yaml`, gates L1-L4,
-  CNP validation in the k3d lane.
+  `restore_messages` replays the append-only log. BLOCKED on the live cluster (post-merge).
+- [ ] T8 (route: parent): observability — container logs to VictoriaLogs plus a "relay down"
+  alert; metrics are N/A with the reason recorded (neither daemon exposes them). Not started:
+  needs the live pods and the VictoriaLogs lane.
+- [x] T9 (S4, route: worker, commit: 8e04af8a): convention for CA classes
+  (`docs/conventions/certificate-authority-classes.md`) — browser-trusted /
+  cluster-internal / client-pinned, with the no-shared-intermediate rule.
+- [x] T10 (S5, route: worker, commit: 8e04af8a): convention for raw-TCP exposure on a VIP
+  (`docs/conventions/raw-tcp-vip-exposure.md`) — closes the naming gap left by
+  `lb-over-nodeport.md`.
+- [x] T11 (S1, S5, route: worker + parent, commit: 8e04af8a): `docs/guides/simplex-relay.md`
+  (ceremony, onboarding, rotation, failure modes) and ADR-153 (dedicated CA, one VIP per relay,
+  no DNS name).
+- [ ] T12 (S5, route: parent): activation line landed and L1-L4 gates verified locally —
+  `validate-kustomize` PASS 295/0, `validate-kubeconform` 5/5 valid, `validate-secrets-contract`
+  PASS, `check-adr` PASS, `check-namespaces` PASS, `check-base-integrity` PASS. Still open:
+  `cilium-dbg preflight validate-cnp` + `cilium connectivity test` in the k3d lane (no cluster
+  in this session).
 - [ ] T13 (all, route: human + parent): acceptance by effect — text phone<->desktop, an
   image through the own XFTP, both surviving a restart, and a firing "relay down" alert.
   BLOCKED on the live ceremony, which is post-merge single-writer work.

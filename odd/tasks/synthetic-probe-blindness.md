@@ -1,5 +1,10 @@
 # Synthetic probe blindness — 45 of 54 probes read 0
 
+> CLOSED 2026-11-26: 45 blind -> 3 (auth-vip intentional + personal-site x2
+> target-down truthful), 54 -> 47 total series. Every other series repaired
+> (lane opened, target corrected) or retired with reason, each proven in both
+> directions. Commits: obs/probe-blindness lane, one per namespace.
+
 The synthetic plane is 83 % blind and has been for as long as nobody measured it. This is the
 program that closes it. Discovered while proving the simplex relay's alerts
 (`odd/tasks/simplex-observability.md`); recorded here because it does not belong in that lane.
@@ -36,16 +41,27 @@ and `ntfy:8080`, `blackbox-ntfy` on 8080, `blackbox-probe-standard` on the same 
       egress lane, (b) missing ingress label, (c) wrong target shape, or (d) target genuinely
       gone — a probe of a deleted Service must be removed, not "fixed". Commit: f
       → census below (## Census T1, 2026-11-26 17:56Z), committed as T1.
-- [ ] T2 Repair class (c) first: `module: tcp_connect` with `role: service` must become a
+- [x] T2 Repair class (c) first: `module: tcp_connect` with `role: service` must become a
       `staticConfig` `host:port`. Four probes still carry it: cert-manager, external-secrets,
       trust-manager (×2 targets), stakater-reloader. Commit: f
-- [ ] T3 Open the egress/ingress lanes for the rest, one commit per namespace, each proven by
+      → done: + blocky dns_udp + cnpg webhook (tcp) + flux controllers (tcp) +
+      rustfs (tcp); cnpg flipped 0->1 on shape alone (member lane existed).
+- [x] T3 Open the egress/ingress lanes for the rest, one commit per namespace, each proven by
       `probe_success` flipping 0 → 1 from the blackbox netns before and after. Commit: f
-- [ ] T4 For every probe retired instead of repaired, delete both the VMProbe and its inventory
+      → done, 12 commits. Mechanism: pod athanor.io/scrape-target (blackbox egress
+      key); (b) personal-site/portfolio-site ns labels; flux ns label owned by the
+      FluxInstance patch (instance reverts live labels); cilium-operator needed
+      toEntities:host + /metrics path.
+- [x] T4 For every probe retired instead of repaired, delete both the VMProbe and its inventory
       row in `tests/observability/expected-targets.yaml` — a row for a probe that no longer
       exists is a second contract breach. Commit: f
-- [ ] T5 Raise the promotion condition for `SyntheticProbeBecameBlind`: once the debt is zero,
+      → done: qbit label (replicas:0), blocky :4000, openbao :8201, vmetrics :9443,
+      ntfy http :8443 (replaced by ntfy-tls job), flux dead-svc instances; inverse
+      breach closed (rows+rules for vlogs/vtraces/flux-operator/ntfy-tls).
+- [x] T5 Raise the promotion condition for `SyntheticProbeBecameBlind`: once the debt is zero,
       the blindness count itself deserves an alert threshold. Commit: f
+      → done: SyntheticProbeBlindDebt (blind count > 3 for 30m; 3 = auth-vip +
+      2 personal-site truthful). Transition alert kept.
 
 ## Census T1 (2026-11-26 17:56Z, live VMSingle `vmsingle-athanor-metrics-db:8428`)
 
@@ -119,3 +135,17 @@ blindness is this program.
   `docs/conventions/scrape-contract.md` section 7; the operator's brief for the parent lane was
   "observability de Simplex chat server tiene que ser óptima documentada e integrada a todo el
   observability stack del cluster".
+- **L2.** T1 census committed 2026-11-26 (lane obs/probe-blindness): 54/45 re-measured
+  live, three fingerprints (65us shape-reject / 1-4ms fast-refuse+400s / 5s policy drop),
+  per-series class table above. Corrections found while executing: flux-operator dead
+  Service (d-partial, narrowed), qbittorrent replicas:0 (d, label retired), flux-system
+  + personal-site + portfolio-site ns labels (b, the only three), ntfy :8443 TLS-only
+  (c, new ntfy-tls job), blocky dns query_name NXDOMAIN by design (module fix).
+- **L3.** Closed 2026-11-26: blind 45 -> 3, total 54 -> 47. Remaining: blackbox-auth-vip
+  (intentional retirement watcher) + personal-site x2 (target ImagePullBackOff 7h+,
+  probe truthful — registry lane). One commit per namespace + plane commits (T4
+  inventory/rules, T5 BlindDebt alert > 3 for 30m, §7 number). Flux layers 02/03/05
+  suspended + FluxInstance reconcile paused during verification; resume + merge order
+  recorded in the PR. EXTRA (human lane, not fixed): hubble-relay 65 restarts
+  Completed/0, external-secrets-webhook 64x restarts, personal-site image pull failure,
+  unknown manager "app" reverting the cnpg VMProbe live at 19:16Z.

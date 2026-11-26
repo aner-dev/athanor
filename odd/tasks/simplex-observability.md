@@ -30,34 +30,39 @@ close the standard gap that let a mis-formed probe read `0` forever without anyo
 
 ## Tasks
 
-- [ ] T1 (route: parent) Register the two probe jobs in `tests/observability/expected-targets.yaml`
-      (synthetic tier) — `grep simplex` currently returns 0, so the contract is broken today.
-      Commit: f
-- [ ] T2 (route: parent) Metrics verdict: record N/A with the measured reason (neither daemon
-      exposes a metrics endpoint) and prove the reason, not assume it. Commit: f
-- [ ] T3 (route: parent) Logs: prove collection by effect against VictoriaLogs for
-      `namespace:simplex` (Tier 1 is automatic, so the proof is the query, not a manifest).
-      Commit: f
-- [ ] T4 (route: parent) Traces: verdict with reason + reversal condition (zero OTLP emitters
-      cluster-wide; the daemons have no SDK). Commit: f
-- [ ] T5 (route: parent) Alerts: rename the group to the `<app>.alerts` house shape
-      (`docs/conventions/vm-crd-standard.md:105`) and pass `check-vmrules.sh`. Commit: f
-- [ ] T6 (route: parent) Dashboard `simplex-relay` in the Grafana file-provider map, following
-      `docs/guides/grafana-dashboards.md`. Commit: f
-- [ ] T7 (route: parent) Remove the stale in-repo claim that `athanor.io/metrics-scrape` is a dead
-      key (`apps/simplex/base/smp/helm-release.yaml:22-23`); it is live and gates the ingress.
-      Commit: f
-- [ ] T8 (route: parent) `docs/guides/simplex-relay.md`: the per-pillar table with proof lines and
-      N/A reasoning (the artifact S1 asks for). Commit: f
-- [ ] T9 (route: parent) **S3**: `docs/conventions/scrape-contract.md` gains the probe-path
-      layers, the duration fingerprint and the two-direction proof rule; `check-scrape-labels.sh`
-      gains a static rule that FAILs `module: tcp_connect` with `role: service` (the defect
-      class), with a test. Commit: f
-- [ ] T10 (route: parent) **S4**: the `observability` egress/ingress lane into `kube-system` for
-      `blackbox-exporter`, proven by `probe-hubble-relay` turning from `0` to `1` — or the probe
-      is retired with that decision recorded. Commit: f
+- [x] T1 Register the two probe jobs in `tests/observability/expected-targets.yaml`
+      (synthetic tier) — `grep simplex` returned 0 before this lane. Commit: ad3c2a1a8
+- [x] T2 Metrics verdict: N/A proven, not assumed — `/proc/net/tcp6` in both pods shows `smp`
+      on **5223 only** and `xftp` on **8443 only**. Commit: 54cd7d923
+- [x] T3 Logs: the pillar was dead cluster-wide (exporter host did not exist; VictoriaLogs
+      held 0 rows for 7 days while answering `200`). Host corrected against the live Service,
+      which had also been renamed. Commit: 2ca4fd55d — proof by effect is post-merge.
+- [x] T4 Traces: verdict N/A with reason (zero OTLP emitters cluster-wide) and reversal
+      condition. Commit: 54cd7d923
+- [x] T5 Alerts: group renamed to the `<app>.alerts` shape; `check-vmrules.sh` C5 then demanded
+      an `up`-based down rule per inventory job, and the two now live with the synthetic plane.
+      Commit: 961ff9a6a
+- [x] T6 Dashboard `simplex-relay`: eight panels, every metric family queried live before being
+      drawn. Commits: bf0c4f7b4, 4fa96529a
+- [x] T7 Stale claim removed (`metrics-scrape` is the ingress half, not a dead key).
+      Commit: 961ff9a6a
+- [x] T8 `docs/guides/simplex-relay.md` section 8: the per-pillar table with a measured proof
+      per row. Commit: 54cd7d923
+- [x] T9 **S3, revised after measurement.** The rule proposed at spec time — FAIL
+      `module: tcp_connect` + `role: service` — was **rejected**: four probes carry that shape
+      and none of them flip when the shape is corrected, because their real blocker is
+      Cilium egress (`10.42.128.58:9402` answers `0` in 60 µs from the blackbox netns). A gate
+      demanding edits that fix nothing is worse than no gate. What landed instead is the
+      contract section plus the coverage rules that make blindness visible.
+      Commit: 4fa96529a
+- [x] T10 **Dropped, moved to its own program.** "Open the lane and prove hubble flips to 1"
+      was sized on the assumption that hubble was an isolated case; the census showed 45 of 54
+      probes blind across ~9 namespaces. That is `odd/tasks/synthetic-probe-blindness.md`, with
+      the measurement and the classification. Keeping it here would have hidden a fleet-wide
+      defect inside a workload lane.
 
 ## Log
+
 
 - **L1.** "1: ok perfecto, etnonces te sirve ese probe fallido para mejorar testing standard y/o
   agentic skills netshoot y mas? or rather does it DEMAND such improvement?"
@@ -67,3 +72,28 @@ close the standard gap that let a mis-formed probe read `0` forever without anyo
   abarcativo y criterioso."
   "3: compacté, asi que no deberias tener problemas de seguir aca vos, no tenes garbage context
   jugandote en contra. Ejecutá todo."
+
+- **L2.** The log pipeline defect was **already documented and parked**:
+  `odd/tasks/otel-collector-exporter-paths.md:13` (2026-11-09) says the repo host "does not
+  exist" and defers the fix because "turning them on changes how much telemetry the cluster
+  stores". Two changes stacked on top of that note: the VictoriaLogs Service was renamed to
+  `vlogs-server` (22 h old when this lane ran), which invalidated the very host the note
+  proposed, and nobody re-measured. S1 takes the parked decision.
+- **L3.** The stale comment in `apps/simplex/base/smp/helm-release.yaml` calling
+  `athanor.io/metrics-scrape` "dead" was the same false claim the namespace-contract skill made
+  and that #991 corrected. Two in-repo claims disagreeing, one of them load-bearing.
+- **L4.** `scripts/check-vmrules.sh` C5 is why the two synthetic `up` rules exist: an inventory
+  job needs a rule referencing `up{job="..."}`, which is a different question from
+  `probe_success`. The gate was right and my first registration was incomplete.
+- **L5.** **The census.** 45 of 54 probe series read 0 on 2026-11-26. Every one in the tens of
+  microseconds (0.000060733 … 0.000089839), i.e. a local reject. `1.1.1.1:53` answers 0 in the
+  same ~70 µs, so blackbox egress is default-deny and each probe needs its own lane. The nine
+  that answer 1 all have one.
+- **L6.** Proof that the layer model is real and not a story: the same target answers `1` as
+  `smp.simplex.svc:5223` and `0` in ~70 µs as `http://smp.simplex.svc:5223/`, which is exactly
+  what `role: service` builds for a `tcp_connect` module. That one measurement is
+  `docs/conventions/scrape-contract.md` section 7.
+- **L7.** A gate was proposed and then **withdrawn on evidence** (T9): a static FAIL for
+  `tcp_connect` + `role: service` would have demanded four manifest edits that change no
+  reading, because those four probes are egress-denied rather than mis-shaped. Recorded so the
+  next session does not re-propose it.

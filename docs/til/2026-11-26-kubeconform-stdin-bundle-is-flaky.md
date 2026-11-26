@@ -1,14 +1,14 @@
-# `validate-kubeconform.sh` is red half the time on a byte-identical tree
+# `validate-kubeconform.sh` was red on a byte-identical tree — and the cause was not stdin
 
 ## Context
 
-`scripts/validate-kubeconform.sh` is one of the L1–L4 checks every PR body must
-quote, so a red run reads as "this change broke a manifest". During a values-only
-slice it exited 1 while `validate-kustomize.sh` passed 4/4 on the same tree.
+`scripts/validate-kubeconform.sh` is one of the L1–L4 checks every PR body must quote, so a red
+run reads as "this change broke a manifest". During a values-only slice it exited 1 while
+`validate-kustomize.sh` passed on the same tree.
 
 ## Surprise
 
-The failure is not in the manifests. It reproduces on the **unmodified base**:
+The failure was not in the manifests. It reproduced on the **unmodified base**:
 
 ```
 stdin - ConfigMap jellyfin-plugin-seed failed validation:
@@ -16,28 +16,52 @@ stdin - ConfigMap jellyfin-plugin-seed failed validation:
   yaml: line 418: did not find expected key
 ```
 
-Two independent causes stack up:
+and it always named **jellyfin** resources, while the script's own second phase — which validates
+each overlay separately — reported `FAIL overlays: 0 | PASS overlays: 293`. Everything passed on
+its own; only the concatenation failed.
 
-1. The script pipes the whole bundle into kubeconform's **stdin**
-   (`kubeconform … < "$BUNDLE"`) instead of passing it as a file argument.
-2. The bundle is assembled from a `find` traversal whose **order is not sorted**,
-   so document order changes between runs.
+The first write-up of this TIL said the fix was "sort the `find` traversal and pass the bundle as
+a file argument instead of stdin". **Both halves were wrong, and the second one was measurably
+wrong**: passing the same concatenation as a file argument changes nothing, because it is the
+*concatenation*, not stdin, that a line-based splitter cannot survive. Sorting does not remove the
+failure either — it only makes it deterministic, which for a gate people quote is worse than a
+flake.
 
-The `jellyfin-plugin-seed` ConfigMap carries a ~7,547-line base64 blob; when the
-unsorted traversal lands it across a stream boundary, the YAML stream gets cut at
-an arbitrary line and the parse fails. Proven by feeding a **byte-identical** base
-bundle to the same kubeconform: the stdin path failed 5 of 8 runs (at lines 361,
-245, 653, 194), while the file-argument path passed 4 of 4 with the same
-`Valid: 2528, Errors: 0`.
+## The actual mechanism
+
+The script joined all 293 rendered overlays into one stream with `\n---\n` between them and handed
+that stream to kubeconform, whose scanner splits documents **line by line**. `jellyfin-plugin-seed`
+carries a ~7,500-line blob inside a block scalar; wherever the previous document ends up relative
+to that blob, the split lands in the middle of a document, and the resulting parse error is then
+reported against whatever documents FOLLOW the cut. That is why the blamed resources were jellyfin
+while the culprit was a boundary, and why the blamed line moved between runs (418, 361, 245, 653,
+194) with an unchanged tree.
+
+`yq eval-all` parses both bundles without complaint: the stream is valid YAML. The bug is in the
+**naive document splitter**, not in the YAML.
+
+## The fix that landed
+
+One file per overlay, validated in a **single** kubeconform invocation
+(`kubeconform "${FLAGS[@]}" "${files[@]}"`). Each document tree stays intact, attribution is exact
+per file, and there is no cross-overlay boundary to cut. Same cost as before: one kubeconform
+process, 293 files instead of one.
+
+```
+before: Summary: 2757 resources … Valid: 2530, Invalid: 0, Errors: 4   → FAIL
+after:  Summary: 2757 resources in 293 files - Valid: 2534, Invalid: 0, Errors: 0 → PASS
+scoped (apps/media), unchanged either way: Valid: 401, Errors: 0 → PASS 81 overlays
+five consecutive full runs: exit 0, identical output
+```
 
 ## What to do next time
 
-- A red `validate-kubeconform.sh` on a tree you did not touch is **not evidence**.
-  Re-run it with the bundle passed as a file argument before believing it, and say
-  which path you used.
-- The fix is two lines in the script: sort the `find` traversal, and pass
-  `"$BUNDLE"` as an argument rather than redirecting it into stdin. Until that
-  lands, every PR in the repo inherits a ~50% chance of a non-reproducible red.
-- Prefer file arguments over stdin for any validator fed a generated multi-document
-  bundle. Stdin hides document boundaries from both the YAML parser and the reader
-  of the error message.
+- A red `validate-kubeconform.sh` on a tree you did not touch is still **not evidence** — but now
+  it is not expected either. Five consecutive runs are green on an unchanged tree.
+- When two phases of one validator disagree, **the phase that isolates is right and the phase that
+  aggregates is suspect**. `FAIL overlays: 0` next to `Errors: 4` is a contradiction, not a nuance.
+- Never hand a generated multi-document bundle of *unrelated* renders to a line-based splitter.
+  Files, one per source. Stdin was a red herring; the aggregation was the defect.
+- Passing a file argument instead of stdin is still better hygiene (it names the file in errors and
+  keeps boundaries visible) — it just was not the fix here. Say which one you changed, and prove it
+  by effect rather than by reading the code.

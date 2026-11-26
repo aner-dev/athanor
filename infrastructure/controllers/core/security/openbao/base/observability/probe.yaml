@@ -18,17 +18,14 @@ spec:
   interval: 30s
   scrapeTimeout: 5s
   honorTimestamps: true
+  # STATIC target: :8200 (API, GET / answers 200) is the health signal. :8201 is
+  # the Raft/cluster port — it accepts TCP (measured 1 from the blackbox
+  # netns) but has no HTTP semantics (http_2xx: status 0), and one probe has
+  # one module, so it is retired here with reason instead of probed wrongly.
+  # (Same mold as blocky :4000 and ntfy http :8443.)
   targets:
-    kubernetes:
-      - role: service
-        namespaceSelector:
-          matchNames:
-            - "openbao"
-        selector:
-          matchLabels:
-            app.kubernetes.io/name: openbao
-            # B3/T3.6: the live Services carry app.kubernetes.io/component=server
-            # (`openbao-routing` matches nothing). The role selector still pins
-            # the ACTIVE router Service.
-            app.kubernetes.io/component: "server"
-            athanor.io/role: "vault-active-router"
+    staticConfig:
+      targets:
+        - "http://openbao-openbao-active.openbao.svc:8200/"
+      labels:
+        service: "openbao-openbao-active"

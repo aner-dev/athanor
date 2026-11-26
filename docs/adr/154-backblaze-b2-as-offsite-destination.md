@@ -77,12 +77,28 @@ A master key, or a mirror key that carries `deleteFiles`, voids the entire desig
 harness would still refuse `rclone delete` in code, but a compromised workload would call
 the API directly. This is the single most important line in this ADR.
 
-**d4 — No Object Lock, and no lifecycle delete rules.**
+**d4 — Object Lock is disabled. Append-only is carried by the credential, not by the provider.**
 
-Compliance-mode retention cannot be disabled once enabled, and it would forbid the pruning
-this design performs deliberately. Append-only is carried by d3 plus dated prefixes, not by
-provider-side immutability. A lifecycle delete rule is rejected for the same reason the
-harness refuses `sync`: an automatic deletion nobody reviews. This is narrower than
+Verified against Backblaze's Object Lock documentation (2026-11-26): both modes exist
+("you can configure Object Lock retention settings in either *governance* or *compliance*
+mode"), the bucket-level toggle is one-way ("after you enable Object Lock on a bucket, you
+cannot disable this setting"), and retention can be extended but never cut ("you cannot use
+it to shorten the lock").
+
+| Option | Verdict | Why |
+| --- | --- | --- |
+| **Compliance mode** | rejected | nobody can shorten it — not the owner, not the provider. An irreversible commitment made against yourself, inside a leg that exists precisely so it can be left |
+| **Governance mode** | rejected | bypassable by an identity holding the bypass capability, so it only stops an adversary who *already* holds the human-held pruner key — while still making the bucket permanently un-unlockable |
+| **No Object Lock** | **adopted** | the append-only property already holds three ways: the mirror key has no `deleteFiles`, the pruner key never enters the cluster, and the transport wrapper refuses 31 destructive verbs in code |
+
+**What is done instead, and what it costs.** `--b2-hard-delete` is banned, so a delete hides
+a version rather than destroying it and B2's own version history provides an undo window that
+*is* revocable — unlike a lock. No lifecycle delete rule is configured, because an automatic
+deletion nobody reviews is the failure this design exists to remove; the pruner key prunes
+expired dated prefixes deliberately, by a human. The tradeoff is stated rather than hidden:
+an adversary who obtains the human-held pruner key can destroy history. That adversary is
+weighed against a permanent, irreversible bucket-level commitment, and the commitment is the
+worse of the two for a destination whose value is that it can be left. This is narrower than
 `docs/conventions/cloud-storage-transport.md` **T11**, which offers "a provider-side
 lifecycle rule or a console action" as the sanctioned human deletion path — here retention
 prunes expired dated prefixes with the pruner key (d3), which is T11's human-operation half

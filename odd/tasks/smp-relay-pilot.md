@@ -20,11 +20,16 @@ rather than by a domain. The clipboard bridge that motivated the work is a separ
   plane. Signing SMP with the Athanor `pki_int` is REJECTED: a shared root degrades the
   client pin from "this exact relay" to "signed by my PKI", and rotating the 2.5y
   intermediate would strand every client.
-- **S5** — Exposure is tailnet-only: VIP `192.168.100.246`, raw TCP, **no DNS name**.
-  `https://smp.athanor.local` is rejected for three separate reasons: SMP is not HTTP
-  (`smp://<fingerprint>@host:port`), `*.athanor.local` resolves only on-LAN (ADR-146:40
-  keeps `override_local_dns: false`), and any path through Envoy breaks the pin
-  (`websecure:443` terminates TLS; `TLS`+`Passthrough` still traverses Envoy).
+- **S5** — Exposure is tailnet-only: static VIPs, raw TCP, **no DNS name**. `192.168.100.246`
+  serves SMP on `5223`; `192.168.100.247` serves XFTP on `8443`. An `https://smp.athanor.local`
+  front is rejected for two decisive reasons, not three: SMP is not HTTP (the client address
+  shape is `smp://<fingerprint>:<password>@host:port`), and any path through Envoy terminates
+  TLS and breaks the pin (`websecure:443` terminates at the internal gateway; `TLS` +
+  `Passthrough` still traverses Envoy per TIL 2026-10-17). A name is not impossible — ADR-146
+  does give the tailnet split DNS for `*.athanor.local` with `override_local_dns: false`, so
+  the client is not hijacked — but the wildcard points at `.241` (the gateway), and a name
+  that resolves only while the subnet router and split DNS agree adds a dependency for zero
+  gain when the address must carry the fingerprint anyway.
 - **S6** — The clipboard bridge (host-plane `wl-paste`/`wl-copy` against the CLI's
   WebSocket API) is a SEPARATE future lane. SimpleX has no clipboard sync; this feature
   delivers the relay as a verified transport only.
@@ -34,19 +39,20 @@ rather than by a domain. The clipboard bridge that motivated the work is a separ
 
 ## Tasks
 
-- [ ] T1 (S1-S7, route: parent, commit: this file): feature document as the lane's first commit.
-- [ ] T2 (S7, route: parent): measure idle footprint of both daemons and the node's request
-  headroom before sizing; record numbers in `docs/research/simplex-relay-workload-analysis.md`.
-- [ ] T3 (S5, route: parent): author `apps/simplex/` — namespace, two HelmReleases
-  (`smp`, `xftp`) for independent lifecycle, Services on `.246`, PVCs on
-  `longhorn-strict-local`, CNP L4 (`fromEntities: world, host` per the forgejo `.243:2222`
-  mold — no `rules.http` anywhere).
-- [ ] T4 (S4, route: parent): contract proposal for the SMP queue-creation password
-  (`contract:apply --dry-run`, human approves the diff, then converge + audit).
-- [ ] T5 (S4, S7, route: parent, HIGH RISK item 1+3): `init`-once ceremony with an
-  idempotency guard; capture the fingerprint; `ca.key` to the OpenBao host plane. The pod
-  never sees the key.
-- [ ] T6 (S7, route: parent): same ceremony for `xftp-server` (second CA, same mold).
+- [x] T1 (S1-S7, route: parent, commit: 8d1ef5e5): feature document as the lane's first commit.
+- [x] T2 (S7, route: parent, commit: 7b5b7992): idle footprint measured (28.7 MB / 29.6 MB RSS,
+  six threads each, ~0 idle CPU) and the node's request headroom recorded —
+  `docs/research/simplex-relay-workload-analysis.md`.
+- [ ] T3 (S5, route: worker): `apps/simplex/` authored — namespace, two app-template
+  HelmReleases, one VIP per relay, PVCs, L4 CNP, ExternalSecret, production overlay and the
+  activation line. Verified: kustomize build OK, kubeconform 5/5 valid, and both daemons proof-
+  started as uid 1000 on a read-only rootfs.
+- [ ] T4 (S4, route: parent): contract payload `k8s/simplex/simplex` added as FORMA with
+  `rotationClass: manual`; offline contract gate PASS. `bao:converge` is the post-approval step.
+- [ ] T5 (S4, S7, route: parent, HIGH RISK item 1+3): `init`-once ceremony — authored as the
+  initContainer guard; the live ceremony (fingerprint capture, `ca.key` export to
+  `secret/host/simplex-smp`, deletion from the volume) is post-merge single-writer work.
+- [ ] T6 (S7, route: parent): same ceremony for `xftp-server` (`secret/host/simplex-xftp`).
 - [ ] T7 (S7, route: parent): persistence proof — queues and chunks survive a pod restart;
   `restore_messages` replays the append-only log.
 - [ ] T8 (route: parent): observability — container logs to VictoriaLogs plus a "relay
@@ -98,3 +104,12 @@ rather than by a domain. The clipboard bridge that motivated the work is a separ
 - **L6** — Decision, exposure (delegated to the orchestrator after reading the tailscale
   standard): tailnet-only VIP, no DNS name. Escape hatch (raw-TCP frontend on the VPS edge)
   stays a separate future lane gated on T13 evidence.
+- **L7** — Implementation decision: **one VIP per relay** (`.246` SMP, `.247` XFTP) instead of
+  two ports on `.246`. Sharing one requested IP across two Services leans on LB IPAM share
+  semantics and on two L2 announcements of the same address, unproven in this cluster; the
+  pool is free above `.245`. ADR-153 and the guide were corrected in the same lane.
+- **L8** — Correction from the docs writer, accepted: "`*.athanor.local` resolves only
+  on-LAN" was too strong. ADR-146 does add tailnet split DNS with
+  `override_local_dns: false`; what is load-bearing is the wildcard pointing at the gateway
+  (`.241`) plus the subnet-router dependency. S5 was rewritten accordingly; the decision did
+  not change.

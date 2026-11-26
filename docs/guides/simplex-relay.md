@@ -116,6 +116,14 @@ learns message contents, which are end-to-end encrypted by the client.
 | Client cannot connect although the pod is Ready | client is off the tailnet, or its tailnet is down | the relay is tailnet-only by decision (ADR-153) |
 | Second `init` created a new fingerprint | someone deleted `smp-server.ini` but kept the volume | re-onboard every client; then add a marker so it does not happen again |
 
+- **The phone says the XFTP connection test failed, and the network is innocent.** Check the
+  daemon's own log before touching the client: `withFile: does not exist` under
+  `/var/opt/simplex-xftp/files` means the file directory is missing. `xftp-server init -p` records
+  the path in the ini but does not create the directory, so every upload dies at the first write
+  while TLS, the certificate pin and the auth all succeeded. Measured 2026-11-26 from a real client
+  attempt: `Transport.hs:207 receiveFile error`. The init guard now creates it idempotently,
+  before the completeness check, so it also runs on a restart with complete state.
+
 ## 8. Observability, pillar by pillar
 
 `docs/conventions/scrape-contract.md` section 7 owns the probe mechanics; this table is the

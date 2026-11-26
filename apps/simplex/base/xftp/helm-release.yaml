@@ -69,6 +69,17 @@ spec:
               - |
                 set -eu
                 E=/etc/opt/simplex-xftp
+                # The daemon does NOT create its file directory; `init -p` only
+                # records the path in the ini. The first upload then dies with
+                # `Transport.hs:207 receiveFile error: ... withFile: does not exist`
+                # while the client's connection test already reached the server,
+                # authenticated and passed the certificate pin - measured
+                # 2026-11-26, and it reads as a network failure from the app.
+                # Idempotent, and deliberately BEFORE the completeness check so
+                # it also runs on a restart whose state is already complete.
+                F=/var/opt/simplex-xftp/files
+                [ -d "$F" ] || mkdir -p "$F"
+                [ -d "$F" ] || { echo "init-once: cannot create the file directory $F" >&2; exit 1; }
                 if [ -s "$E/file-server.ini" ] && [ -s "$E/ca.crt" ] && [ -s "$E/server.crt" ] && [ -s "$E/server.key" ]; then
                   echo "init-once: complete state present, skipping init"
                   exit 0

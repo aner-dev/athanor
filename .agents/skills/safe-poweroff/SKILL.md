@@ -51,7 +51,9 @@ operation per run.
 3. Execute only under the explicit token: reboot uses `--drain --execute`
    (host up) plus `doas reboot`; shutdown uses `--drain --poweroff`; the systemd
    hook uses `--quiesce-only --execute`. Without the token, stop after step 2.
-4. Verify post-boot: node `Ready`, `kubectl uncordon athanor-node-01`, volumes
+4. Verify post-boot: node `Ready` with `spec.unschedulable` absent (the single-node
+   default cordons nothing; a cordoned shutdown — `--cordon` or a multi-node cluster —
+   owes an explicit `kubectl uncordon`), volumes
    attached/healthy, faulted count compared with the `$HOME` baseline, class
    labels/jobs/snapshots intact. Record command + observed output.
 

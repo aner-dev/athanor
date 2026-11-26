@@ -82,8 +82,21 @@ strip_sops() {
   '
 }
 
-BUNDLE="$(mktemp)"
-trap 'rm -f "$BUNDLE"' EXIT
+# One file per overlay, validated in a SINGLE kubeconform call.
+#
+# Why not one concatenated bundle (the previous shape): kubeconform splits a
+# stream with its own line-based scanner, so a document containing `---` inside
+# a block scalar (a shell script or embedded YAML in a ConfigMap) is cut in half
+# and the damage is reported against whatever documents happen to FOLLOW it.
+# That is why the failures named jellyfin resources while every overlay passed
+# on its own (`FAIL overlays: 0 | PASS overlays: 293`), and why the blamed
+# resources changed with the find() order. Passing the same concatenation as a
+# FILE argument does not help either: it is the concatenation, not stdin, that a
+# line-based splitter cannot survive. Separate files keep every document tree
+# intact and give exact attribution for free, in one kubeconform invocation.
+BUNDLE_DIR="$(mktemp -d)"
+trap 'rm -rf "$BUNDLE_DIR"' EXIT
+BUNDLE_FILES=()
 
 RENDERED=()
 BUILD_FAILED=0
@@ -97,9 +110,9 @@ while IFS= read -r -d '' kust; do
     continue
   fi
   if out="$(kustomize build "$dir" 2>/dev/null)"; then
-    [ "$FIRST" = "1" ] || printf '\n---\n' >> "$BUNDLE"
-    FIRST=0
-    printf '%s\n' "$out" | strip_sops >> "$BUNDLE"
+    f="$BUNDLE_DIR/$(printf '%03d' "${#RENDERED[@]}")-$(printf '%s' "$dir" | tr '/' '_').yaml"
+    printf '%s\n' "$out" | strip_sops > "$f"
+    BUNDLE_FILES+=("$f")
     RENDERED+=("$dir")
   else
     echo "SKIP (kustomize build fails, see layer 2): $dir"
@@ -108,9 +121,9 @@ while IFS= read -r -d '' kust; do
 done < <(find "${ROOTS[@]}" -path '*/charts/*' -prune -o -path '*/templates/*' -prune -o -type f -name 'kustomization.yaml' -print0 2>/dev/null)
 
 echo "---"
-echo "Rendered ${#RENDERED[@]} overlays into one bundle."
+echo "Rendered ${#RENDERED[@]} overlays, one file each."
 
-if kubeconform "${KUBECONFORM_FLAGS[@]}" < "$BUNDLE"; then
+if kubeconform "${KUBECONFORM_FLAGS[@]}" ${BUNDLE_FILES[@]+"${BUNDLE_FILES[@]}"}; then
   echo "PASS: ${#RENDERED[@]} overlays | SKIP (build): $BUILD_FAILED | SKIP (empty): $EMPTY"
   exit 0
 fi

@@ -65,10 +65,16 @@ spec:
           - mountPath: /target
             name: plugins
     # Server resources
-    # Mediano tier (docs/conventions/hardware-limits.md: 500m = 6.25% of 8000m, 512Mi = 1.79% of 28Gi).
+    # Mediano tier says 500m (docs/conventions/hardware-limits.md). DELIBERATE
+    # DEPARTURE, measured: the live replica's 7d p95 is 36m, and the one replica
+    # that ever held a full core (1020m p95, a restore window) drew its burst
+    # from the limit, not from its reservation. A request is a scheduling claim,
+    # so 500m bought nothing and cost the node a quarter of a core it could not
+    # lend to anyone else. Limit stays 1000m, so restore throughput is unchanged.
+    # p95 36.0m over 7d (measured 2026-11-26)
     resources:
       requests:
-        cpu: 500m
+        cpu: 100m
         memory: 512Mi
       limits:
         cpu: 1000m
@@ -87,10 +93,15 @@ spec:
     # Kopia data movement needs the node-agent DaemonSet (tarballs-only without it)
     deployNodeAgent: true
     nodeAgent:
-      # Mediano tier (docs/conventions/hardware-limits.md: 500m = 6.25% of 8000m, 512Mi = 1.79% of 28Gi).
+      # Mediano tier says 500m (docs/conventions/hardware-limits.md). DELIBERATE
+      # DEPARTURE: five replicas measured at 0-1m p95 over 7d — a DaemonSet whose
+      # work is Kopia data movement (I/O bound), so the reservation only ever
+      # reserved idleness. Memory keeps the 512Mi tier; the 1000m limit is intact
+      # so a data-mover burst is still absorbed.
+      # p95 1.0m over 7d (measured 2026-11-26)
       resources:
         requests:
-          cpu: 500m
+          cpu: 100m
           memory: 512Mi
         limits:
           cpu: 1000m

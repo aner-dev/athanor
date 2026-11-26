@@ -262,3 +262,17 @@ in this slice — another lane owns Velero — so neither is counted in the 1560
 - L4 (decision): platform plane ships separately (S5). `instance-manager` alone holds
   1440m of requests and resizing it means touching Longhorn's instance-manager
   reservation — a storage-plane change must be revertable without the app slice.
+- L5 (user decision, 2026-11-26): include `velero` and `node-agent` in this lane after
+  all — "incluirlos ahora, son la mejor relación". They were excluded while another
+  session owned Velero; no PR and no dirty file of that lane existed at the time of
+  the decision, and the merge order forces the question.
+- L6 (measured, T4b): `node-agent` is 0–1m p95 across five replicas — Kopia data
+  movement is I/O bound, so the reservation only reserved idleness. `velero` server
+  is 36m p95 on the live replica; one historical replica held **1020m p95** during a
+  restore window, which is the one number that keeps the 1000m **limit** intact while
+  the request moves to the floor. Requests buy scheduling, limits buy burst: cutting
+  the request changes throughput for nobody and gives the node back a core.
+- L7 (`capacity-review.yaml` is report-only): the Mediano-tier reference in the values
+  comments is a convention, and the capacity jobs are `continue-on-error: true`
+  signals, not gates — so the departure is recorded in the file rather than fought
+  with the checker.

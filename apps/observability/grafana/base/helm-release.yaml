@@ -234,6 +234,139 @@ spec:
               ]
             }
 
+        simplex-relay:
+          json: |
+            {
+              "title": "Simplex relay (SMP + XFTP)",
+              "uid": "simplex-relay",
+              "tags": ["simplex", "relay", "synthetic"],
+              "timezone": "browser",
+              "schemaVersion": 39,
+              "version": 1,
+              "time": {"from": "now-6h", "to": "now"},
+              "templating": {
+                "list": [
+                  {
+                    "name": "datasource",
+                    "type": "datasource",
+                    "query": "prometheus",
+                    "current": {
+                      "selected": true,
+                      "text": "VictoriaMetrics",
+                      "value": "VictoriaMetrics"
+                    }
+                  }
+                ]
+              },
+              "panels": [
+                {
+                  "title": "Relay reachable (probe_success)",
+                  "description": "tcp_connect against the two VIP Services: smp on 5223, xftp on 8443. A drop here with the pod still Ready means the probe path broke, not the relay.",
+                  "type": "timeseries",
+                  "datasource": {"type": "prometheus", "uid": "${datasource}"},
+                  "gridPos": {"h": 8, "w": 12, "x": 0, "y": 0},
+                  "targets": [
+                    {
+                      "refId": "A",
+                      "expr": "probe_success{job=~\"blackbox-simplex-.*\"}",
+                      "legendFormat": "{{ job }}",
+                      "datasource": {"type": "prometheus", "uid": "${datasource}"}
+                    }
+                  ]
+                },
+                {
+                  "title": "Probe round-trip (probe_duration_seconds)",
+                  "description": "The panel that catches a lying probe. A value in the tens of microseconds (~0.00007) is a local reject - policy drop or an unparseable target - never real reachability. A real TCP handshake over the tailnet lands in the milliseconds.",
+                  "type": "timeseries",
+                  "datasource": {"type": "prometheus", "uid": "${datasource}"},
+                  "gridPos": {"h": 8, "w": 12, "x": 12, "y": 0},
+                  "targets": [
+                    {
+                      "refId": "A",
+                      "expr": "probe_duration_seconds{job=~\"blackbox-simplex-.*\"}",
+                      "legendFormat": "{{ job }}",
+                      "datasource": {"type": "prometheus", "uid": "${datasource}"}
+                    }
+                  ]
+                },
+                {
+                  "title": "Probe itself is being scraped (up)",
+                  "description": "Whether the blackbox probe job runs at all. Distinct from probe_success: a probe that never fires is a silent hole, and only up/absent can see it.",
+                  "type": "timeseries",
+                  "datasource": {"type": "prometheus", "uid": "${datasource}"},
+                  "gridPos": {"h": 6, "w": 8, "x": 0, "y": 8},
+                  "targets": [
+                    {
+                      "refId": "A",
+                      "expr": "up{job=~\"blackbox-simplex-.*\"}",
+                      "legendFormat": "{{ job }}",
+                      "datasource": {"type": "prometheus", "uid": "${datasource}"}
+                    }
+                  ]
+                },
+                {
+                  "title": "Pods ready",
+                  "description": "kube-state-metrics readiness for the simplex namespace. The relay is stateless in the Deployment sense; a restart costs no identity because the fingerprint and the store live on the data claim.",
+                  "type": "timeseries",
+                  "datasource": {"type": "prometheus", "uid": "${datasource}"},
+                  "gridPos": {"h": 6, "w": 8, "x": 8, "y": 8},
+                  "targets": [
+                    {
+                      "refId": "A",
+                      "expr": "kube_pod_status_ready{namespace=\"simplex\",condition=\"true\"}",
+                      "legendFormat": "{{ pod }}",
+                      "datasource": {"type": "prometheus", "uid": "${datasource}"}
+                    }
+                  ]
+                },
+                {
+                  "title": "Container restarts",
+                  "description": "A restart is harmless for identity, not for availability: every reconnect costs clients a session retry. A rising counter with probe_success at 1 is a workload to look at, not an outage.",
+                  "type": "timeseries",
+                  "datasource": {"type": "prometheus", "uid": "${datasource}"},
+                  "gridPos": {"h": 6, "w": 8, "x": 16, "y": 8},
+                  "targets": [
+                    {
+                      "refId": "A",
+                      "expr": "kube_pod_container_status_restarts_total{namespace=\"simplex\"}",
+                      "legendFormat": "{{ pod }}",
+                      "datasource": {"type": "prometheus", "uid": "${datasource}"}
+                    }
+                  ]
+                },
+                {
+                  "title": "Memory working set (28.7 MB / 29.6 MB measured)",
+                  "description": "Both daemons are tiny: measured at 28.7 MB RSS for smp and 29.6 MB for xftp (docs/research/simplex-relay-workload-analysis.md). A working set an order of magnitude above that is a leak, not normal variation.",
+                  "type": "timeseries",
+                  "datasource": {"type": "prometheus", "uid": "${datasource}"},
+                  "gridPos": {"h": 7, "w": 12, "x": 0, "y": 14},
+                  "targets": [
+                    {
+                      "refId": "A",
+                      "expr": "container_memory_working_set_bytes{namespace=\"simplex\",container=~\"smp|xftp\"}",
+                      "legendFormat": "{{ container }}",
+                      "datasource": {"type": "prometheus", "uid": "${datasource}"}
+                    }
+                  ]
+                },
+                {
+                  "title": "Firing alerts",
+                  "description": "SimplexRelayDown, SimplexRelayFlapping and the two synthetic probe rules. Proven in both directions on 2026-11-26: scaling smp to 0 fires SimplexRelayDown within 300s and restoring it resolves the alert by 360s.",
+                  "type": "timeseries",
+                  "datasource": {"type": "prometheus", "uid": "${datasource}"},
+                  "gridPos": {"h": 7, "w": 12, "x": 12, "y": 14},
+                  "targets": [
+                    {
+                      "refId": "A",
+                      "expr": "ALERTS{alertname=~\"Simplex.*|SyntheticSimplex.*\",alertstate=\"firing\"}",
+                      "legendFormat": "{{ alertname }}",
+                      "datasource": {"type": "prometheus", "uid": "${datasource}"}
+                    }
+                  ]
+                }
+              ]
+            }
+
         llm-usage:
           json: |
             {

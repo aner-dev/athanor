@@ -23,7 +23,7 @@ spec:
       # is dead (its consumers use the wrong variant). Without this label the
       # TCP probe is allowed to leave blackbox and denied at the target, so
       # probe_success stays 0 against a perfectly healthy relay — measured.
-      podLabels:
+      labels:
         athanor.io/scrape-target: "pod"
       securityContext:
         runAsNonRoot: true

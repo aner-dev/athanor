@@ -65,6 +65,8 @@ A DB PITR point must be consistent with the S3 object generation it references. 
 5. write the procedure and its observed outputs down — an undocumented drill does not pass the gate.
 
 The drill needs a named owner and date; both are human-owned and still open (feature doc T6).
+The executable procedure, with the commands and the verdict table for each stage, is
+[ente-restore-drill.md](ente-restore-drill.md).
 
 ## Checklist
 

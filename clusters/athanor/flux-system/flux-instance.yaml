@@ -45,6 +45,12 @@ spec:
       # the Namespace itself with the SAME label media/forgejo-runner/grafana
       # carry; the existing Bundle selector then targets flux-system without
       # a global catch-all or a second Bundle (whose Secret name would differ).
+      # T3 synthetic-probe-blindness: the instance OWNS this Namespace object
+      # (manager=flux-operator; a live kubectl label is reverted on the next
+      # reconcile), and both halves of the probe path key on it — the CCNP
+      # ingress lane and the blackbox egress lane select namespaces on
+      # metrics-scrape=true. base/namespace.yaml declares it but never lands
+      # live; this patch is the durable owner.
       - patch: |-
           apiVersion: v1
           kind: Namespace
@@ -52,6 +58,7 @@ spec:
             name: flux-system
             labels:
               trust.athanor.io/root-ca: "true"
+              athanor.io/metrics-scrape: "true"
         target:
           kind: Namespace
           name: flux-system
@@ -101,6 +108,37 @@ spec:
         target:
           kind: Deployment
           name: source-controller
+      # T3 synthetic-probe-blindness: blackbox egress (blackbox-cnp) only
+      # reaches pods carrying athanor.io/scrape-target. These two controllers
+      # are FluxInstance-owned, not part of the flux-operator chart, so the
+      # label cannot come from chart values — it lands via instance patch,
+      # pod template only (never the Deployment selector, never the Service).
+      - patch: |-
+          apiVersion: apps/v1
+          kind: Deployment
+          metadata:
+            name: notification-controller
+          spec:
+            template:
+              metadata:
+                labels:
+                  athanor.io/scrape-target: "pod"
+        target:
+          kind: Deployment
+          name: notification-controller
+      - patch: |-
+          apiVersion: apps/v1
+          kind: Deployment
+          metadata:
+            name: webhook-receiver
+          spec:
+            template:
+              metadata:
+                labels:
+                  athanor.io/scrape-target: "pod"
+        target:
+          kind: Deployment
+          name: webhook-receiver
   storage:
     class: "local-path"
     size: "5Gi" # 5 Gigabytes is more than enough for a homelab cache envelope

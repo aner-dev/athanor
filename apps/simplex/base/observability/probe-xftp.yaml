@@ -22,12 +22,14 @@ spec:
   interval: 30s
   scrapeTimeout: 5s
   honorTimestamps: true
+  # STATIC target, not `role: service`: service discovery makes vmagent
+  # build the probe target as a URL (`http://<svc>:<port>/`), and the
+  # tcp_connect prober returns 0 for that shape in ~70 microseconds while
+  # the identical probe with `host:port` returns 1 — measured against the
+  # exporter directly. The Service name is stable, so static is not a loss.
   targets:
-    kubernetes:
-      - role: service
-        namespaceSelector:
-          matchNames:
-            - "simplex"
-        selector:
-          matchLabels:
-            app.kubernetes.io/name: xftp
+    staticConfig:
+      targets:
+        - "xftp.simplex.svc:8443"
+      labels:
+        service: "xftp"

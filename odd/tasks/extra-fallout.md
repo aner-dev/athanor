@@ -18,8 +18,28 @@ OUT OF SCOPE (deferred by operator — touch nothing there).
 ## Tasks
 
 - T1 → S1: diagnose hubble-relay restarts (scout A, read-only). Route: explore.
+  VERDICT 2026-11-26 (proven live): kubelet probe-kill on boot-correlated
+  NOT_SERVING (relay health gates on peer connectivity; agent/CoreDNS absent
+  on cordoned boots → 70s startup / 120s liveness budgets → SIGTERM → clean
+  exit 0, ~2.5min/cycle, 8-12/boot, 0/h otherwise). Post-merge rollout reset
+  the counter (current pod 0 restarts, Ready). NO MANIFEST CHANGE: widening
+  probe budgets only delays an unwinnable wait (no peers = nothing to serve)
+  and touches core-CNI liveness semantics with no regression test — closed
+  with written reason; datapath-container-health-rule already watches it.
 - T2 → S2: diagnose eso-webhook restarts (scout B, read-only). Route: explore.
+  VERDICT 2026-11-26 (proven live): chart-default lookahead 2160h vs ≤30d
+  leaves → `certs are not valid at now + lookahead` at EVERY 5m check →
+  Completed/0 → 673 restarts Nov 24-26 (pod age Nov 20, 5m/cycle math exact).
+  No renewal can satisfy a 90d lookahead with 30d leaves — permanent until the
+  knob moves. FIX: webhook.lookaheadInterval=168h (inside the 10d renew
+  window) + ExternalSecretsWebhookRestartLoop alert (the generic >3/15m rule
+  sits exactly at a 5m loop's rate and never paged).
 - T3 → S3: identify manager `app` + VMProbe fight (scout C, read-only). Route: explore.
+  VERDICT 2026-11-26 (proven live, --show-managed-fields): `app` owns ONLY
+  f:status (vm-operator status writer, distroless /app UA); kustomize-controller
+  owns all of f:spec; live spec == repo spec. NO FIGHT. The 19:16Z flip is
+  unattributed (no audit log — declared unknown); fix = §6 ownership row in
+  vm-crd-standard.md so the next forensics read is instant.
 - T4 → S1-S3: fix per diagnosis (workers, disjoint surfaces, one commit per area).
 - T5 → S1-S3: verify by effect live + gates + PR.
 

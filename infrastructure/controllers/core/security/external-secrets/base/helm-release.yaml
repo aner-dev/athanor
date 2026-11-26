@@ -145,6 +145,16 @@ spec:
       priorityClassName: "infra-operations"
       failurePolicy: Ignore
 
+      # -- Lookahead for the serving-cert validity check (chart default "" =
+      # 2160h). The k8s-webhooks role issues <=30d leaves, so the default
+      # exits the pod at EVERY 5m check once the leaf has <90d left: 673
+      # Completed/0 restarts Nov 24-26 2026 (`certs are not valid at now +
+      # lookahead`, leaf exp 2026-12-15). 168h sits inside cert-manager's
+      # renew window (duration/3 = 10d, renewal 2026-12-05), so a healthy
+      # renewal never trips it; a slipped one restarts the pod LOUDLY and
+      # pages via ExternalSecretsWebhookRestartLoop instead of looping silent.
+      lookaheadInterval: "168h"
+
       podLabels:
         app.kubernetes.io/component: "webhook"
         athanor.io/role: "mutating-webhook"

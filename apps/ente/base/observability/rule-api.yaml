@@ -1,0 +1,104 @@
+# Alerts for the Ente API's client path (probe-api.yaml, job `ente-api`).
+#
+# PROVISIONAL SEVERITY — read before changing anything here. This is the first
+# probe in this repo that measures a Gateway hop FROM A POD (DNS -> internal
+# Gateway :443 -> HTTPRoute -> Service ente:8080 -> Museum -> CNPG), so its
+# expected steady state is a measurement that does not exist yet. Every rule in
+# this group is `warning` on purpose: severity is promoted to `critical` only
+# after the first green `probe_success{job="ente-api"} == 1` is observed on the
+# live cluster, together with the blackbox egress lane to the Gateway VIP. A
+# path whose green has never been seen must not page as if it were proven.
+# Alert names are unique repo-wide (C4); group/routing shape follows the house
+# app lanes (apps/forgejo/base/observability/rule.yaml,
+# apps/observability/ntfy/base/observability/alerts-rules.yaml).
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMRule
+metadata:
+  name: ente-api-rules
+  namespace: ente
+  labels:
+    app.kubernetes.io/name: "ente"
+    athanor.io/rule: "true"
+spec:
+  groups:
+    - name: ente.api.alerts
+      interval: 30s
+      labels:
+        # Closed enum (scripts/vmrules.py C3): apps. Without it the alerts have
+        # no routing at all.
+        alertgroup: apps
+      rules:
+        # The path a client takes is failing. `absent()` is not decoration: a
+        # vanished probe series would make a bare `== 0` silently green
+        # (docs/conventions/scrape-contract.md §5, B5).
+        - alert: EnteApiProbeFailed
+          expr: |
+            probe_success{job="ente-api"} == 0 or absent(probe_success{job="ente-api"})
+          for: 5m
+          labels:
+            # PROVISIONAL: warning until the first green measurement; promote
+            # to critical only then.
+            severity: warning
+          annotations:
+            summary: "Ente API client path is failing (https://ente-api.athanor.local/ping)"
+            description: >-
+              probe_success{job="ente-api"} has been 0 (or absent) for more than
+              5m. The probe dials https://ente-api.athanor.local/ping, so this
+              covers DNS (Blocky wildcard -> 192.168.100.241), the internal
+              Gateway TLS listener, the ente-api HTTPRoute, Service ente:8080,
+              Museum and its CNPG dependency. /ping answering anything other
+              than 200 {"message":"pong"} means the Android clients cannot sign
+              in, upload or read photos. First check whether the failure is
+              policy (blackbox egress lane to the Gateway VIP 192.168.100.241:443)
+              or path: the same probe from the host
+              (`curl -sS -o /dev/null -w '%{http_code}' https://ente-api.athanor.local/ping`)
+              separates the two.
+
+        # The watcher itself. C5 (scripts/vmrules.py) requires a rule that
+        # references up{job="ente-api"} for every required inventory job, and
+        # C1/C2 require this exact shape: `up == 0` PLUS the absent() arm for
+        # the same job PLUS a static labels.job, because the absent branch
+        # otherwise fires with no identity. This is NOT "the path is down" —
+        # it means the probe stopped being run/reported, so nobody would see
+        # EnteApiProbeFailed fire.
+        - alert: EnteApiProbeWatcherDown
+          expr: |
+            up{job="ente-api"} == 0 or absent(up{job="ente-api"})
+          for: 10m
+          labels:
+            severity: warning
+            job: "ente-api"
+          annotations:
+            summary: "The Ente API probe watcher is not running"
+            description: >-
+              The VMProbe job "ente-api" reports no successful scrape for more
+              than 10m, so the client path of the Ente API is unmeasured. The
+              probe object, its static target, the blackbox module http_2xx or
+              the vmagent -> blackbox scrape is broken. A missing probe job is a
+              different fault from a red probe: EnteApiProbeFailed cannot fire
+              when this series is gone, which is why this arm exists.
+
+        # TLS expiry of the internal Gateway listener that serves the route.
+        # probe_ssl_earliest_cert_expiry is emitted by the blackbox HTTP prober
+        # once the handshake succeeds, so this rule is silent while the path is
+        # down (EnteApiProbeFailed covers that case) — it only speaks about a
+        # certificate it actually saw.
+        - alert: EnteApiCertExpiring
+          expr: |
+            probe_ssl_earliest_cert_expiry{job="ente-api"} - time() < 14 * 24 * 3600
+          for: 1h
+          labels:
+            # PROVISIONAL: warning until the first green measurement; promote
+            # to critical only then.
+            severity: warning
+          annotations:
+            summary: "The Ente API TLS certificate expires in less than 14 days"
+            description: >-
+              The certificate presented by the internal Gateway for
+              https://ente-api.athanor.local expires in under 14 days
+              ({{ $value }} seconds of remaining validity). It is the shared
+              internal wildcard certificate (secret
+              athanor-internal-wildcard-tls, cert-manager), so other
+              *.athanor.local routes expire with it. Check
+              `kubectl -n kube-system get certificate` and cert-manager renewal
+              before it reaches the client.

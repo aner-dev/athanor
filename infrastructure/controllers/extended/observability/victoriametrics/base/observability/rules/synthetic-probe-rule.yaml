@@ -260,17 +260,29 @@ spec:
       # `up` catches a probe that stops RUNNING, and these two catch a probe that
       # keeps running while its answer stops meaning anything.
       #
-      # Measured 2026-11-26: 45 of 54 probe series read 0, every one of them with
-      # probe_duration_seconds in the tens of microseconds - a local reject
-      # (default-deny egress, or an unparseable target), never a slow or flaky
-      # endpoint. The 45 were invisible by construction: their down rules key on
-      # `up`, which stays 1 while the probe runs and lies.
+      # Measured 2026-11-26: 45 of 54 probe series read 0. Three fingerprints,
+      # not one: ~65us = the prober rejecting an unparseable target shape
+      # (role:service URL into tcp_connect/dns_udp); ~1-4ms = fast refuse or
+      # a reached-but-wrong expectation (status 400/403/404); 5.0s timeout =
+      # policy drop with a healthy target behind it. Closed to 3 by
+      # odd/tasks/synthetic-probe-blindness.md (lanes + honest shapes; the
+      # remaining 3 are recorded there, not fixed). The 45 were invisible by
+      # construction: their down rules key on `up`, which stays 1 while the
+      # probe runs and lies.
       #
       # The alert below deliberately does NOT fire for that historical debt - a
       # rule that would page 45 times on its first evaluation is a rule nobody
       # keeps. It fires on the transition that matters: a probe that answered 1
       # at some point in the last 24h and now answers 0 for 15m. That is the
       # regression this lane is about.
+      #
+      # T5 (odd/tasks/synthetic-probe-blindness.md, 2026-11-26): the debt is
+      # closed, 45 -> 3, so the count itself gets a threshold. The 3 known are
+      # blackbox-auth-vip (intentional retirement watcher, own rule) + the 2
+      # personal-site twins (target ImagePullBackOff, probe truthful — registry
+      # lane, not blindness). > 3 for 30m means a NEW blind series: a fresh
+      # defect or a newly-down target. The 30m burn-in tolerates reconcile
+      # flapping (measured: flux-system ns label fights pre-merge).
       interval: 60s
       labels:
         alertgroup: observability
@@ -286,4 +298,12 @@ spec:
             severity: warning
           annotations:
             summary: "Synthetic probe {{ $labels.job }} went blind"
-            description: "The probe \"{{ $labels.job }}\" answered 1 within the last 24h and has answered 0 for more than 15 minutes against {{ $labels.instance }}. Check probe_duration_seconds first: tens of microseconds means a local reject (Cilium egress deny, or a target the prober cannot parse), milliseconds mean a real endpoint problem. docs/conventions/scrape-contract.md section 7 has the four layers."
+            description: "The probe \"{{ $labels.job }}\" answered 1 within the last 24h and has answered 0 for more than 15 minutes against {{ $labels.instance }}. Check probe_duration_seconds first: ~65us = unparseable target shape, ~1-4ms = fast refuse or wrong expectation (check status code: 0 = refused, 400/403/404 = reached, wrong question), 5s timeout = policy drop (lane). docs/conventions/scrape-contract.md section 7 has the four layers."
+        - alert: SyntheticProbeBlindDebt
+          expr: athanor:synthetic_probes_blind:count > 3
+          for: 30m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Synthetic blindness debt above the known baseline ({{ $value }} blind)"
+            description: "The census counts {{ $value }} blind probe series, above the 3 known: blackbox-auth-vip (intentional retirement watcher) + 2 personal-site twins (target ImagePullBackOff, probe truthful). A 4th blind series is a NEW defect or a newly-down target — classify it per scrape-contract.md section 7 (a/b/c/d). Debt closed 45 -> 3 by odd/tasks/synthetic-probe-blindness.md."

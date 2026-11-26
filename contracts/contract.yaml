@@ -897,6 +897,33 @@ via contract:ceremony; agent never reads, writes or prints them."
         - OpenBao scheduled-backup CronJob (openbao namespace)
       notes: Projection of the rustfs record; same properties, second target Secret.
 
+    # --- simplex ---------------------------------------------------------
+    - namespace: simplex
+      path: k8s/simplex/simplex
+      responsibility: secrets
+      target:
+        secretName: simplex-secrets
+        keys:
+          queue_password: queue_password
+      properties:
+        # Gates queue creation on the SMP relay. rotationClass is `manual`, not
+        # `generated`: the effective value is captured inside the generated
+        # smp-server.ini on the PVC at init, so converging a new value here
+        # does NOT change the running server (and deleting the ini to re-init
+        # would change the CA fingerprint and strand every client). Rotating
+        # means editing the ini in place, then restarting the pod.
+        - name: queue_password
+          generator: random:hex32
+          rotationClass: manual
+          rotationOwner: operator
+      consumers:
+        - simplex-smp initContainer (init-once) and the running smp-server
+      notes: >-
+        FORMA only. The CA private key of either relay NEVER enters OpenBao's
+        k8s/ tree nor the cluster: smp-server/xftp-server generate it at init and
+        the ceremony exports it to the host plane, then deletes it from the
+        volume (docs/conventions/certificate-authority-classes.md, ADR-153).
+
     # --- slskd -----------------------------------------------------------
     - namespace: media
       path: k8s/media/slskd

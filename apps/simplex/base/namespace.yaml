@@ -1,0 +1,17 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: simplex
+  labels:
+    # Apps zone: no Gateway attachment label on purpose. The relay pair is raw
+    # TCP on a VIP (odd/tasks/smp-relay-pilot.md S5) — any HTTPRoute/Envoy lane
+    # would terminate TLS and break the client-pinned fingerprint.
+    athanor.io/network-zone: "apps"
+    reloader.stakater.com/auto: "true"
+    pod-security.kubernetes.io/enforce: "restricted"
+    pod-security.kubernetes.io/enforce-version: "latest"
+    pod-security.kubernetes.io/warn: "restricted"
+    pod-security.kubernetes.io/warn-version: "latest"
+  annotations:
+    athanor.io/owner: "aner"
+    athanor.io/docs-reference: "odd/tasks/smp-relay-pilot.md T3"

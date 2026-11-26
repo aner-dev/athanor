@@ -322,6 +322,14 @@ jobs:
     tier: synthetic
     required: true
     notes: "healthy today"
+  - job: blackbox-ntfy-tls
+    target: probe/ntfy/ntfy-tls-probe
+    kind: probe
+    namespace: ntfy
+    source: apps/observability/ntfy/base/observability/probe-tls.yaml
+    tier: synthetic
+    required: true
+    notes: "the TLS half of the ntfy lane, split out of blackbox-ntfy on 2026-11-26: :8443 is TLS-only, so http_2xx read 400 there forever and poisoned the shared job. module http_2xx_internal_tls against a static https target; blackbox-ntfy keeps the plaintext availability signal (scrape-contract section 7)"
   - job: blackbox-simplex-smp
     target: probe/simplex/simplex-smp-probe
     kind: probe
@@ -370,6 +378,22 @@ jobs:
     tier: synthetic
     required: true
     notes: "T3.6: now targets the chart-owned operator Service instead of a lane label no Service carries"
+  - job: blackbox-victorialogs
+    target: probe/victorialogs/victorialogs-probe
+    kind: probe
+    namespace: victorialogs
+    source: apps/observability/victorialogs/base/observability/probe.yaml
+    tier: synthetic
+    required: true
+    notes: "T1 census 2026-11-26: the probe, its Service and its pod were all live while the job had neither an inventory row nor a down rule - the inverse breach of the same contract (a probe that reads 0 is repaired or retired, never left unwatched). http_2xx over role service discovery against the victoria-logs-single Service"
+  - job: blackbox-victoriatraces
+    target: probe/victoriatraces/victoriatraces-probe
+    kind: probe
+    namespace: victoriatraces
+    source: apps/observability/victoriatraces/base/observability/probe.yaml
+    tier: synthetic
+    required: true
+    notes: "T1 census 2026-11-26: same inverse breach as blackbox-victorialogs - live VMProbe, no inventory row, no down rule. http_2xx over role service discovery against the vt-single Service"
   - job: blackbox-probe-standard
     target: probe/victoriametrics/general-http-prober
     kind: probe

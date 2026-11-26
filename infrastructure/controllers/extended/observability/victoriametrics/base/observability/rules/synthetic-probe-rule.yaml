@@ -24,13 +24,17 @@ metadata:
 spec:
   groups:
     - name: synthetic.probe.rules
-      # 30s -> 60s (odd/tasks/vmsingle-queue.md T2/S3): the 17 rules below are
+      # 30s -> 60s (odd/tasks/vmsingle-queue.md T2/S3): the 24 rules below are
       # the single biggest family of `up{job="blackbox-*"} == 0 or
       # absent(...)` queries in the plane, and every one of them carries
-      # `for: 10m`. At 30s they were 17 queries per half minute into a
-      # 2-slot query engine; at 60s they are 17 per minute, with detection
-      # moving by at most 30s inside a 10m burn-in. The absent() arm is
-      # untouched - coverage is the arm plus the `for:`, not the tick rate.
+      # `for: 10m`. At a 30s interval each rule was evaluated twice a minute
+      # into a 2-slot query engine; at 60s once, with detection moving by at
+      # most 30s inside a 10m burn-in. The absent() arm is untouched - coverage
+      # is the arm plus the `for:`, not the tick rate.
+      # The family grew after that measurement was taken: flux-operator (the one
+      # C5 the baseline used to carry), plus the victorialogs / victoriatraces /
+      # ntfy-tls probes that had no down rule at all while their jobs ran blind
+      # (odd/tasks/synthetic-probe-blindness.md T4/T5 groundwork).
       interval: 60s
       labels:
         alertgroup: observability
@@ -89,6 +93,15 @@ spec:
           annotations:
             summary: "Synthetic probe of the Flux control plane is not running"
             description: "The blackbox probe job \"blackbox-flux\" reports no successful scrape for more than 10 minutes. The synthetic coverage of the Flux control plane is blind."
+        - alert: SyntheticFluxOperatorProbeDown
+          expr: up{job="blackbox-flux-operator"} == 0 or absent(up{job="blackbox-flux-operator"})
+          for: 10m
+          labels:
+            severity: warning
+            job: "blackbox-flux-operator"
+          annotations:
+            summary: "Synthetic probe of the Flux operator is not running"
+            description: "The blackbox probe job \"blackbox-flux-operator\" reports no successful scrape for more than 10 minutes. The synthetic coverage of the Flux operator is blind."
         - alert: SyntheticForgejoProbeDown
           expr: up{job="blackbox-forgejo"} == 0 or absent(up{job="blackbox-forgejo"})
           for: 10m
@@ -143,6 +156,15 @@ spec:
           annotations:
             summary: "Synthetic probe of the ntfy server is not running"
             description: "The blackbox probe job \"blackbox-ntfy\" reports no successful scrape for more than 10 minutes. The synthetic coverage of the ntfy server is blind."
+        - alert: SyntheticNtfyTlsProbeDown
+          expr: up{job="blackbox-ntfy-tls"} == 0 or absent(up{job="blackbox-ntfy-tls"})
+          for: 10m
+          labels:
+            severity: warning
+            job: "blackbox-ntfy-tls"
+          annotations:
+            summary: "Synthetic probe of the ntfy TLS listener is not running"
+            description: "The blackbox probe job \"blackbox-ntfy-tls\" reports no successful scrape for more than 10 minutes. The synthetic coverage of the ntfy TLS listener is blind."
         - alert: SyntheticOpenbaoProbeDown
           expr: up{job="blackbox-openbao"} == 0 or absent(up{job="blackbox-openbao"})
           for: 10m
@@ -197,6 +219,24 @@ spec:
           annotations:
             summary: "Synthetic probe of the VictoriaMetrics operator is not running"
             description: "The blackbox probe job \"blackbox-victoriametrics\" reports no successful scrape for more than 10 minutes. The synthetic coverage of the VictoriaMetrics operator is blind."
+        - alert: SyntheticVictorialogsProbeDown
+          expr: up{job="blackbox-victorialogs"} == 0 or absent(up{job="blackbox-victorialogs"})
+          for: 10m
+          labels:
+            severity: warning
+            job: "blackbox-victorialogs"
+          annotations:
+            summary: "Synthetic probe of the VictoriaLogs server is not running"
+            description: "The blackbox probe job \"blackbox-victorialogs\" reports no successful scrape for more than 10 minutes. The synthetic coverage of the VictoriaLogs server is blind."
+        - alert: SyntheticVictoriatracesProbeDown
+          expr: up{job="blackbox-victoriatraces"} == 0 or absent(up{job="blackbox-victoriatraces"})
+          for: 10m
+          labels:
+            severity: warning
+            job: "blackbox-victoriatraces"
+          annotations:
+            summary: "Synthetic probe of the VictoriaTraces server is not running"
+            description: "The blackbox probe job \"blackbox-victoriatraces\" reports no successful scrape for more than 10 minutes. The synthetic coverage of the VictoriaTraces server is blind."
         - alert: SyntheticSimplexSmpProbeDown
           expr: up{job="blackbox-simplex-smp"} == 0 or absent(up{job="blackbox-simplex-smp"})
           for: 10m

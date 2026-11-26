@@ -97,3 +97,17 @@ close the standard gap that let a mis-formed probe read `0` forever without anyo
   `tcp_connect` + `role: service` would have demanded four manifest edits that change no
   reading, because those four probes are egress-denied rather than mis-shaped. Recorded so the
   next session does not re-propose it.
+- **L8.** The logs pillar had **three** defects, each hidden by the one before: (1) the exporter
+  host did not exist (#995); (2) with the host fixed the endpoint still carried the full path that
+  `otlphttp` appends `/v1/logs` to, so VictoriaLogs saw **zero** insert requests (#998); (3) with
+  the path fixed the collector still produced nothing, because it runs as `uid/gid 65532` and
+  `/var/log/pods` is `drwxr-x--- root root`.
+- **L9.** The blocking line was an **explicit repo decision with a false premise**: the
+  `podSecurityContext` comment read "PSS restricted (namespaces enforce) ... filelog only needs
+  world-read bits on `/var/log/pods`". Measured: the namespace enforces **privileged**, and there
+  are no world bits. Two in-repo claims, both wrong, one load-bearing.
+- **L10.** Decision taken by the operator: keep `runAsNonRoot` and add
+  `supplementalGroups: [0]`, recorded as **ADR-096 Amendment 2026-11-26** with the rejected
+  alternatives (run as root; accept no logs). Proven before touching the DaemonSet with two
+  throwaway pods on the same hostPath: without the group `TRAVERSE: denied`; with it, a real
+  authelia log line. The pods were deleted after the measurement.

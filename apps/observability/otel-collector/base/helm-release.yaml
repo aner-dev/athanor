@@ -65,19 +65,27 @@ spec:
         - apiGroups: ["apps"]
           resources: ["replicasets"]
           verbs: ["get", "list", "watch"]
-    # PSS restricted (namespaces enforce): chart 0.177.0 renders
-    # .Values.podSecurityContext / .Values.securityContext verbatim into
-    # the DaemonSet pod template (templates/_pod.tpl else-branch: the
-    # profiling and storeCheckpoints overrides are both off, so custom
-    # values pass through untouched). runAsNonRoot is mandatory for
-    # restricted; non-root is viable here because storeCheckpoints is off
-    # (the chart ties the root user to checkpoint writes) and filelog
-    # only needs world-read bits on /var/log/pods.
+    # PSS posture: this namespace enforces `privileged`, not `restricted` (the
+    # earlier comment here claimed restricted and was wrong - `kubectl get ns
+    # otel-collector` is the measurement). The chart renders
+    # .Values.podSecurityContext / .Values.securityContext verbatim into the
+    # DaemonSet pod template (templates/_pod.tpl else-branch: profiling and
+    # storeCheckpoints are both off, so custom values pass through untouched).
+    #
+    # Non-root is kept anyway, as defence in depth - but it is NOT sufficient by
+    # itself: /var/log/pods on the node is `drwxr-x--- root root` (0750), so a
+    # uid-65532 process cannot traverse it and the file_log receiver produces
+    # nothing at all. `supplementalGroups: [0]` supplies the group read bit the
+    # filesystem actually grants. Measured 2026-11-26 with two throwaway pods on
+    # the same hostPath: without the group -> `TRAVERSE: denied`; with it -> a
+    # real container log line. Rationale and rejected alternatives: ADR-096,
+    # Amendment 2026-11-26.
     podSecurityContext:
       runAsNonRoot: true
       runAsUser: 65532
       runAsGroup: 65532
       fsGroup: 65532
+      supplementalGroups: [0]
       seccompProfile:
         type: RuntimeDefault
     securityContext:

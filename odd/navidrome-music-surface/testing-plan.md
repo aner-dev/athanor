@@ -85,7 +85,12 @@ What actually holds, measured on the merged tip:
 - With the lane declared `live`: `probes: 7 | PASS 4 | SKIP 3 | FAIL 0`, so the live-observable half is green.
 - Undeclared (`none`): `probes: 7 | PASS 2 | SKIP 5 | FAIL 0`.
 - The three remaining `SKIP`s are exactly the k3d probes — P4 cnp-connectivity, P5 storage, P7 secrets — and the checker is explicit that `live` never satisfies them.
-- Closing them needs a disposable k3d cluster with Flux bootstrapped, i.e. the `k3d-local-dev` lane. Not run: the host reported 27 GB total with 21 GB in use and 5 GB available at the time, and a Cilium+Flux bootstrap on that headroom risks pressuring the node that runs the homelab. Recorded as a resource decision, not skipped silently.
+- Closing them needs the `k3d-local-dev` lane. **Attempted and refused at its own preflight**, 2026-11-25:
+  - Memory was NOT the blocker on the retry: 27.9 GB total, 13.8 GB in use, 14.1 GB available, swap 0 of 12 GB.
+  - `k3d` reaches a runtime only with `DOCKER_HOST=unix://$XDG_RUNTIME_DIR/podman/podman.sock`; without it, it looks for a `/var/run/docker.sock` that does not exist on this host.
+  - The refusal is `cgroup`: `/sys/fs/cgroup` is not writable from this user, and `k3d:up` stops rather than risk `k3d`'s silent rollback.
+  - Unblocking it is a **host-root prerequisite** — delegate a cgroup leaf to the user, or run the loop against a rootful podman socket. Privileged host commands stay human-executed here, so this plan records the gate instead of working around it.
+  - Nothing was created: `k3d cluster list` was empty before and after the attempt, so no orphan cluster or volume is owed.
 - No envelope probe fails. The pair is `accepted + INCOMPLETE`, and the missing half is a **lane declaration**, which is this feature's own gap and not another owner's debt.
 
 The contract improvements this feature was previously accused of breaking landed long before its window: `968a0ccd1` (testnet secrets) and `efde6c245` (review blockers on PR 886) among others.

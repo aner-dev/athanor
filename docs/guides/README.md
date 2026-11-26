@@ -36,6 +36,7 @@ Day-to-day runbooks and references:
 - [GitHub credentials runbook](github-credentials-runbook.md) (provision, rotate, revoke the three credential classes)
 - [Network reference and IPAM](homelab-networking.md) (Cilium + Gateway API foundation, zero-trust HOW, honest appendix, mesh future)
 - [GOST egress proxy](gost-egress-proxy-human-guide.md) (human guide: media-only forward proxy, stable consumer interface, verification, rollback, and the gates that remain)
+- [ARR egress proxy granularity](arr-egress-proxy-granularity.md) (which app may leave through the proxy, which may not, env var vs in-app scope, and what a VPN does or does not buy)
 - [X402 operations](x402-operations.md) (testnet-only facilitator health, RPC failover, signer rotation, reconciliation and explicit non-goals)
 - [X402 payment workflow](x402-payment-workflow.md) (receiver vs signer vs payer, testnet caps, Rabby Mobile handoff and OWS API boundaries)
 - [Gateway backends hierarchy](gateway-backends-hierarchy.md) (every hostname → gateway → service:port, and why the layers are shaped that way)

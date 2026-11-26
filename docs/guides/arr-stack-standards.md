@@ -29,6 +29,7 @@ Mapa de lectura terminológica: `docs/guides/arr-stack-vocabulary.md` (puntero a
 - Boundary: **Prowlarr NO syncea download clients** (wiki `prowlarr/settings#applications`). qBit se configura en cada Radarr/Sonarr/Lidarr. Esperar grab end-to-end de `feat/prowlarr` es error de slice.
 - `Full Sync` hace a Prowlarr SSOT y choca con config-as-code posterior (Recyclarr/Guide-Sync). Decidir antes de click-ops.
 - Criterio de selección: `docs/guides/torrent-provider-criteria.md` (firewall de 5 gates + scoring). Ningún provider se admite sin un `coverage-gap` con nombre, y los dominios salen solo de la `indexer-definition`.
+- Egress: qué app puede salir por `gost` y cuál no (`qbittorrent` no lee env y el CONNECT no lleva DHT/µTP), env var vs proxy in-app vs proxy por indexer, y por qué el VPN no va en todo el stack: `docs/guides/arr-egress-proxy-granularity.md`. Gate = lookup `200` desde el pod **y** línea `CONNECT` en el log del proxy, con el RED medido antes.
 
 ## L3a pelis & series (feat/radarr, Sonarr fase 2)
 - Hardlinks + atomic moves default, mismo FS obligatorio; Remote Path Mapping es "DUMB search/replace" y rara vez needed en containers — si lo necesitás, divergieron los mount roots (regresión decisión 2).

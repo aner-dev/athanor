@@ -12,6 +12,7 @@ One file per surprise. Small, dated, searchable. If it grows into a decision, it
 
 ## Index
 
+- 2026-11-26-cilium-egress-gateway-cannot-aim-at-a-pod.md
 - 2026-11-25-false-clean-search.md
 - 2026-11-23-longhorn-wffc-restore-drill.md
 - 2026-11-23-cilium-identity-allowlist.md

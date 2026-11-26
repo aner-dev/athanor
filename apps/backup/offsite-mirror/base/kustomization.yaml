@@ -36,6 +36,17 @@ resources:
   # identical clone in this directory would be a drift source, not the wrapper.
   - ../../../../scripts
 
+# The namespace is declared here, not only in namespace.yaml. Every manifest in
+# this base carries `namespace: offsite-mirror` explicitly EXCEPT the ConfigMap
+# generated from the scripts/ kustomize root, which cannot carry one by
+# construction: it is a separate root (see scripts/kustomization.yaml) and
+# nothing in it is namespaced. Without this line the WHOLE apps layer fails to
+# apply with `ConfigMap/cloud-transport-script namespace not specified`, and the
+# failure stayed invisible while layer-05-apps was suspended (measured
+# 2026-11-26, found while unsuspending it). Kustomize injects this into every
+# resource it builds, including the one from the nested root.
+namespace: offsite-mirror
+
 # ADR-045: non-env identity labels live ONLY here, never in the manifests.
 labels:
   - includeSelectors: false # <- for immutable selectors gotcha

@@ -7,10 +7,22 @@
 #
 # vehicle: raw (ADR-113 / docs/conventions/chart-vehicle.md "raw ONLY for the
 # CronJob/static-route class with a recorded reason"). The reason, recorded
-# here and in base/README.md: this workload is one `batch/v1` CronJob running
-# the repo's transport wrapper, it needs no Service, no ingress, no PVC and no
-# release-managed object — app-template would add a HelmRelease and an OCI
-# digest pin for a pod spec that is already the whole workload.
+# here and in base/README.md: this CronJob runs the repo's transport wrapper,
+# it needs no Service, no ingress and no PVC — app-template would add a
+# HelmRelease and an OCI digest pin for a pod spec that is already the whole
+# workload.
+#
+# THE B2 LEG RIDES AN IN-NAMESPACE FORWARD PROXY (the one release-managed
+# object in this tree, `helm-release-gost.yaml`). `toFQDNs` has no working
+# vehicle on this cluster — ADR-122 d1, measured `policy_l7_total{proxy_type=
+# "fqdn",received}=0` with 34 selectors loaded and an empty `fqdn cache list`
+# — so the FQDN peer this manifest used to declare never matched a packet and
+# the first real run died `no route to host` (see base/README.md, "Two first-
+# run signatures"). ADR-122 d2 ranks the in-cluster forward proxy FIRST, and this
+# namespace gets its own instance for the same reason `miniflux` runs
+# `miniflux-gost`: the `media` proxy admits namespace `media` only.
+# `HTTP(S)_PROXY` below points the mirror container at it and `NO_PROXY`
+# keeps the in-cluster legs (RustFS, the proxy's own Service name) direct.
 #
 # THE SOURCE IS THE S3 API, NOT THE DATA VOLUME. The first version mounted the
 # `rustfs-data` PVC read-only; the 2026-11-26 first run never scheduled
@@ -115,13 +127,26 @@ spec:
                 capabilities:
                   drop: ["ALL"]
               resources:
-                # Nano: a single file copy of a 61 MB binary and exit.
+                # SEEDING A ~58 MiB FILE NEEDS MORE THAN 64Mi. Run 2
+                # (2026-11-26) died `Init:OOMKilled`: `cp` reads the rclone
+                # 1.76.0 binary (≈61 MB decimal ≈ 58 MiB, the size recorded in
+                # this file when the seeder was written) and writes it into the
+                # `tools` emptyDir, and the dirty page cache backing that write
+                # is charged to this container's cgroup — so peak ≈ binary size
+                # + `cp`'s buffer + ash RSS (~2 MiB). 64Mi was below the file
+                # alone; the copy never completed.
+                #   request 64Mi ≈ the measured footprint (so the scheduler
+                #     reserves what it really uses), limit 128Mi = 2.2× the
+                #     58 MiB write, which is also the Nano class ceiling in
+                #     docs/conventions/hardware-limits.md (50m/64Mi ->
+                #     100m/128Mi). No privileged bit and no writable rootfs is
+                #     needed: the only write target is the mounted emptyDir.
                 requests:
                   cpu: 10m
-                  memory: 32Mi
+                  memory: 64Mi
                 limits:
                   cpu: 100m
-                  memory: 64Mi
+                  memory: 128Mi
               volumeMounts:
                 - name: tools
                   mountPath: /tools
@@ -158,6 +183,21 @@ spec:
                   value: "/tmp"
                 - name: XDG_CACHE_HOME
                   value: "/tmp/cache"
+                # ---- the B2 leg's transport: an in-namespace gost forward
+                # proxy (ADR-122 d2.1; `helm-release-gost.yaml`). rclone is Go,
+                # so `http.ProxyFromEnvironment` reads the UPPERCASE trio; the
+                # `b2` backend then CONNECTs to `api.backblazeb2.com` and to
+                # whatever cluster/upload host the B2 API hands back, so the
+                # pod needs no FQDN peer and never resolves a Backblaze name —
+                # the proxy resolves it. NO_PROXY is load-bearing, not tidiness:
+                # without it the RustFS source leg (`http://rustfs.rustfs.svc…`)
+                # would also be tunnelled through the proxy and die at the CNP.
+                - name: HTTP_PROXY
+                  value: "http://offsite-mirror-gost.offsite-mirror.svc.cluster.local:8888"
+                - name: HTTPS_PROXY
+                  value: "http://offsite-mirror-gost.offsite-mirror.svc.cluster.local:8888"
+                - name: NO_PROXY
+                  value: "localhost,127.0.0.1,10.42.0.0/16,10.43.0.0/16,.svc,.local"
                 # T10: no credential in a file, an argv or a commit — the
                 # remote is configured from ENVIRONMENT VARIABLES projected by
                 # ESO (ADR-088), never from an rclone.conf in git. The remote

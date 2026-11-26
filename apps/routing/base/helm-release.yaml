@@ -95,17 +95,22 @@ spec:
                   periodSeconds: 15
                   timeoutSeconds: 5
                   failureThreshold: 3
-            # Mediano CPU + Grande mem per docs/conventions/hardware-limits.md:
-            # 500m = 6.25% of the 8000m CPU budget, 1Gi = 3.6% of the 28Gi RAM
-            # budget. The limits below are the build-time ceiling, not a tier.
+            # Grande mem per docs/conventions/hardware-limits.md: 1Gi = 3.6% of
+            # the 28Gi RAM budget. The limits below are the build-time ceiling,
+            # not a tier.
+            # CPU request re-sized 500m -> 100m from the measured 7d p95 (T3 of
+            # odd/tasks/cpu-request-rightsizing.md). The graph build runs only on
+            # a cold /custom_files (force_rebuild: "False" below), so serve-time
+            # p95 is what sizes the request; the 4-CPU limit still absorbs a
+            # rebuild, at the cost of a slower build if the node is contended.
             resources:
               requests:
-                cpu: 500m
+                cpu: 100m # p95 13.9m over 7d (measured 2026-11-26); 100m = S2 floor for an always-on HTTP app
                 memory: 1Gi
               # The graph build peaks well above serve-time usage; 8Gi is the
               # working ceiling for a country extract at server_threads=3.
               limits:
-                cpu: "4"
+                cpu: "4" # build ceiling, untouched by the request re-size above
                 memory: 8Gi
             # No capability drops: the scripted entrypoint chowns /custom_files
             # and runs the builder as root. Measured on the geocode plane — a

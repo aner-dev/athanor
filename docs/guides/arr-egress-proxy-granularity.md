@@ -130,7 +130,36 @@ It does not change the rest, and two of them can get worse:
 - **Geo cuts both ways.** Leaving an AR exit unlocks trackers that geo-fence AR
   in, and can lock out others that geo-fence it out.
 
-## 7. Verification by effect
+## 7. Where the tunnel ends — the qBittorrent boundary
+
+The VPN's job is the **transport identity of the swarm**, and it stops the moment
+the bytes are on disk. Everything after that is filesystem and LAN: import,
+rename, hardlink, transcode, playback. None of it gains anything from a tunnel,
+and a tunnel in that path only costs throughput.
+
+Three boundaries are easy to get wrong:
+
+- **(a) The `.torrent` fetch belongs to the download client, not the indexer.**
+  Prowlarr searches on clearnet and hands qBittorrent a URL or a magnet; the
+  client performs the GET inside its own network namespace. On a private tracker
+  the passkey travels in that URL and the tracker compares the announce IP with
+  the fetch IP — so an indexer that downloads the `.torrent` itself, while the
+  client announces through the tunnel, buys the account an **IP mismatch** flag.
+- **(b) Inbound is what keeps the account alive.** Seeding needs a port the
+  provider forwards into the client's namespace. Without it connectability
+  drops, ratio suffers, and hit-and-run rules get expensive. That makes port
+  forwarding a **selection criterion for the VPN**, not a setting inside it.
+- **(c) The tunnel covers who fetched, not what you do with it afterwards.** A
+  publicly exposed Jellyfin, a subtitle lookup by title hash, a watch-history
+  sync — all leave from the residential address. Correct by design, and worth
+  stating explicitly so nobody mistakes it for anonymity.
+
+Corollary for the matrix in §4: `qbittorrent` is the only row where the answer is
+"tunnel or nothing". Every other row asks whether the app can *reach* the
+internet, and a forward proxy answers that. qBittorrent asks whether it can *be*
+someone on a peer network — and only a tunnel changes that.
+
+## 8. Verification by effect
 
 The gate is a pair, not a single green light:
 
@@ -141,7 +170,7 @@ A green "Test All Indexers" after a change proves the proxy works; it does not
 prove the change was needed. Record the RED first — the whole argument for
 touching egress is causality, and causality needs a before.
 
-## 8. Known traps, collected
+## 9. Known traps, collected
 
 - `NO_PROXY` and CIDR: see §3 — use the hostname form.
 - `Lidarr#5354` ("proxy bypass for local addresses is non-functional") is

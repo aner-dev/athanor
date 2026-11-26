@@ -1,0 +1,180 @@
+# datapath-container-health-rule.yaml
+#
+# ODD datapath-alerting T2/T3 (specs S1-S5 of odd/tasks/datapath-alerting.md).
+#
+# WHY THE PLATFORM TREE AND NOT THE CILIUM TREE
+#   The plane this rule watches spans TWO namespaces and two ownership lanes:
+#   the Cilium agents in `kube-system` and the storage agents in
+#   `longhorn-system`. A file under cilium/base/ that alerts on
+#   `longhorn-csi-plugin` would make the networking layer the owner of the
+#   storage layer's failure, and the next person would have no reason to look
+#   there. Neither workload owns the plane as a whole, so the rule lives with
+#   the plane that evaluates it (vmalert, in the victoriametrics tree), next to
+#   the other plane-level rule files in this directory.
+#
+# THE METRICS (T1/S6: proven against vmsingle BEFORE this file was written,
+# 2026-11-26, 7d window, kube-state-metrics scraped by vmagent)
+#   kube_pod_container_status_last_terminated_reason   57 series  labels: namespace, pod, container, reason
+#   kube_pod_container_status_restarts_total          175 series  labels: namespace, pod, container (+ instance)
+#   kube_pod_container_status_waiting_reason            2 series  labels: namespace, pod, container, reason
+#   All three exist under exactly those names; no rename was needed.
+#
+#   `kube_pod_container_status_restarts_total` carries an `instance` label that
+#   is the kube-state-metrics POD IP, and kube-state-metrics is recreated on
+#   every boot: the repo accumulated 10 distinct instance values in 7 days.
+#   That is why this rule aggregates `sum by (namespace, pod, container)`
+#   BEFORE `increase()` (a subquery). Breaking that order inflates the count by
+#   extrapolating single-sample stale segments - measured on cilium-envoy,
+#   which is 1 restart per boot and 8 over 7 days: the wrong order reports 25
+#   for a 6h window, this order reports 2.
+#
+# THE NUMBERS BEHIND S4/T3 (measured, 7d, 2026-11-19 .. 2026-11-26)
+#   boots:                  changes(node_boot_time_seconds[7d]) = 8  (~08:30 local)
+#   restart cadence per boot, inside the boot hour:
+#     cilium-agent        1      cilium-envoy    1      cilium-operator  1-2
+#     longhorn-csi-plugin up to 9 (9 on 11-22, 11-25, 11-26)
+#     longhorn-manager    up to 8
+#     hubble-relay        up to 12
+#     node-driver-registrar up to 9 (same pod as longhorn-csi-plugin)
+#   the boot storm is a BOUNDED event: the longest continuous CrashLoopBackOff
+#   any plane container held after a boot was 70m (longhorn-csi-plugin,
+#   2026-11-22), and the last restart of that storm landed 79m after boot
+#   (longhorn-manager 75m, hubble-relay 74m on the same day).
+#   OUTSIDE the post-boot window the same plane restarted 0 times per hour over
+#   7 days at every 5m evaluation point (one 3/h outlier: a cilium-operator pod
+#   that lived 6h during a rollout).
+#
+#   So "a restart per boot" is TRUE for cilium-agent and FALSE for the storage
+#   plane, and a rule thresholded at "more than one restart" (the literal
+#   reading of S4) would page every single morning. The boot window is excluded
+#   by construction instead, and the thresholds stay tight:
+#     - grace 2h  for the crash-loop arm: 41m of margin over the worst storm.
+#     - grace 3h  for the restart arm: 2h of storm plus the 1h rate window, so
+#       the window being evaluated can never contain storm restarts.
+#     - CLBO sustained 10m / restarts > 3 per hour, outside those windows.
+#
+#   Both graces are expressed as `time() - max(node_boot_time_seconds)`. The
+#   suppression is on the ALERT, not on the data, and if node_boot_time_seconds
+#   ever disappears `ifnot` keeps the alert arms (they fail OPEN - noisy - and
+#   never silent). S5 still holds: this rule reads kube-state-metrics and
+#   node-exporter, never the datapath agent that failed and never its victim
+#   pods.
+#
+# THE COVERED CONTAINERS (S1 minimum plus one deliberate addition)
+#   S1 names six: cilium-agent, cilium-envoy, cilium-operator, hubble-relay,
+#   longhorn-csi-plugin, longhorn-manager. `node-driver-registrar` is added on
+#   purpose: it is the second half of the CSI failure chain (it is what times
+#   out with `context deadline exceeded` waiting on `/csi/csi.sock`), and it
+#   lives in the longhorn-csi-plugin pod, so a pod-level failure can surface on
+#   either container.
+#
+#   CONSEQUENCE, ACCEPTED: `node-driver-registrar` and `longhorn-csi-plugin`
+#   are two containers of ONE pod, so a single pod restart can raise TWO
+#   alerts. There is no dedupe here - alertmanager groups them by
+#   `alertname|namespace|job`, and the two alertnames differ, so the operator may
+#   see both. That is a deliberate trade: a dedupe layer is more machinery than
+#   this lane's blind spot is worth, and "two alerts for one restart" is a far
+#   smaller cost than "the registrar died and nothing said so".
+#
+# S2 NARROWING (recorded as L5 in odd/tasks/datapath-alerting.md)
+#   The payload names namespace, pod, container and `last_reason`. The exit CODE
+#   is not in it: `kube_pod_container_status_last_terminated_exitcode` carries
+#   the code as that metric's VALUE, not as a label, and MetricsQL can only
+#   attach a literal string via `label_set()`. Rather than invent a value, the
+#   code is dropped and the reason (`OOMKilled` / `Error` / `Unknown`) - which
+#   is what separates the three failure classes - carries the payload.
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMRule
+metadata:
+  name: datapath-container-health
+  namespace: victoriametrics
+  labels:
+    athanor.io/rule: "true"
+    athanor.io/environment: production
+    athanor.io/criticality: tier-1
+    athanor.io/network-zone: observability
+spec:
+  groups:
+    - name: datapath.container.rules
+      interval: 60s
+      # S3: `infrastructure` is an explicitly routed alertgroup
+      # (alerts-manager-ntfy.yaml route 2 -> ntfy-system); severity critical
+      # additionally matches route 1 -> ntfy-critical. No new transport and no
+      # new topic: the page rides the existing ntfy receiver convention.
+      labels:
+        alertgroup: infrastructure
+      rules:
+        # S1 + S2 + S4: the container cannot start. `last_reason` is attached
+        # from kube_pod_container_status_last_terminated_reason so the page says
+        # WHY (OOMKilled / Error / Unknown) - the 2026-11-26 incident produced
+        # `reason=Unknown, exitCode=255` and no channel said so. See the S2
+        # narrowing in the header for why the exit code itself is not attached.
+        - alert: DatapathContainerCrashLooping
+          expr: |
+            WITH (
+              term = label_copy(
+                kube_pod_container_status_last_terminated_reason{
+                  namespace=~"kube-system|longhorn-system",
+                  container=~"cilium-agent|cilium-envoy|cilium-operator|hubble-relay|longhorn-csi-plugin|longhorn-manager|node-driver-registrar"
+                },
+                "reason", "last_reason"
+              ),
+              termr = max by (namespace, pod, container, last_reason) (term),
+              clbo = max by (namespace, pod, container) (
+                kube_pod_container_status_waiting_reason{
+                  reason="CrashLoopBackOff",
+                  namespace=~"kube-system|longhorn-system",
+                  container=~"cilium-agent|cilium-envoy|cilium-operator|hubble-relay|longhorn-csi-plugin|longhorn-manager|node-driver-registrar"
+                }
+              ),
+              grace = (time() - max(node_boot_time_seconds)) < 7200
+            )
+            (clbo * on (namespace, pod, container) group_left (last_reason) termr)
+            ifnot (grace)
+          for: 10m
+          labels:
+            severity: critical
+          annotations:
+            summary: "{{ $labels.container }} in {{ $labels.namespace }}/{{ $labels.pod }} is stuck in CrashLoopBackOff"
+            description: "reason=CrashLoopBackOff, last termination reason={{ $labels.last_reason }}. The {{ $labels.container }} container of pod {{ $labels.pod }} in namespace {{ $labels.namespace }} has not started successfully for more than 10 minutes outside the post-boot grace window. A datapath or storage agent in this state leaves pod networking, CNI plumbing or volume attach broken for every workload on the node."
+
+        # S1 + S4 second arm: the container keeps starting, but it restarts more
+        # often than the daily boot can explain. The boot budget is measured
+        # (up to 9 restarts inside the boot hour for longhorn-csi-plugin and
+        # node-driver-registrar), so the comparison is against what the plane
+        # does OUTSIDE the boot window: 0 restarts/hour over 7 days.
+        # `restarts > 3` is applied BEFORE the label join on purpose - joining
+        # first would multiply the count by the reason series' value and make
+        # the threshold meaningless.
+        - alert: DatapathContainerRestartingRepeatedly
+          expr: |
+            WITH (
+              term = label_copy(
+                kube_pod_container_status_last_terminated_reason{
+                  namespace=~"kube-system|longhorn-system",
+                  container=~"cilium-agent|cilium-envoy|cilium-operator|hubble-relay|longhorn-csi-plugin|longhorn-manager|node-driver-registrar"
+                },
+                "reason", "last_reason"
+              ),
+              termr = max by (namespace, pod, container, last_reason) (term),
+              restarts = sum by (namespace, pod, container) (
+                increase((
+                  sum by (namespace, pod, container) (
+                    kube_pod_container_status_restarts_total{
+                      namespace=~"kube-system|longhorn-system",
+                      container=~"cilium-agent|cilium-envoy|cilium-operator|hubble-relay|longhorn-csi-plugin|longhorn-manager|node-driver-registrar"
+                    }
+                  )
+                )[1h:1m])
+              ),
+              grace = (time() - max(node_boot_time_seconds)) < 10800
+            )
+            (restarts > 3)
+            * on (namespace, pod, container) group_left (last_reason) termr
+            ifnot (grace)
+          for: 10m
+          labels:
+            severity: critical
+          annotations:
+            summary: "{{ $labels.container }} in {{ $labels.namespace }}/{{ $labels.pod }} restarted more than 3 times in an hour"
+            description: "last termination reason={{ $labels.last_reason }}. {{ $labels.container }} in namespace {{ $labels.namespace }} pod {{ $labels.pod }} restarted more than 3 times in the last hour and the daily boot cannot explain it: the boot storm ends within 79 minutes of boot (measured over 8 boots) and is excluded by a 2 hour post-boot grace, plus the 1 hour rate window. Outside the storm this plane has restarted 0 times per hour for 7 days."

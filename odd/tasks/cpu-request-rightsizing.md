@@ -69,7 +69,7 @@ Request vs usage at diagnosis (mCPU, `kubectl top` instant):
 
 ## Tasks
 
-- T1 [ ] S1-S6 — this document as commit 1. Route: inline.
+- T1 [x] S1-S6 — this document as commit 1 (`c45c1db7`). Route: inline.
 - T2 [x] S2 — measure p95 CPU per workload over 7 days (house MetricsQL, per the
   `observability-query` skill) and record the table in this document. Route: inline.
 - T3 [x] S1-S4 — application slice: `chaptarr` 500m→100m, `valhalla` 500m→100m,
@@ -82,9 +82,29 @@ Request vs usage at diagnosis (mCPU, `kubectl top` instant):
   lane is actively working on Velero, so their 500m + 500m stays untouched here.
   **1560m freed**, node at 85.8% of allocatable from the live 11860m baseline.
   Route: worker; own commit.
-- T5 [ ] S1-S6 — by-effect gate on the live cluster: Prowlarr Running, requests
-  under 90%, no new `Evicted`. Route: inline.
-- T6 [ ] — PR, body from `.forgejo/PULL_REQUEST_TEMPLATE.md`, L1→L4 evidence green.
+- T5 [x] S1-S6 — by-effect gate, measured on the live cluster 2026-11-26 10:58
+  (baseline captured 10:37, before any reconcile):
+
+  | criterion | baseline | after | verdict |
+  | --- | --- | --- | --- |
+  | S1 node CPU requests | 11850m (98%) | **8950m (74%)**, 3050m free | PASS |
+  | S6 `prowlarr` | `ContainerCreating` | `Running`, ready, 0 restarts | PASS |
+  | S6 `Evicted` events | 0 | 0 | PASS |
+  | S6 `OOMKilled` in `media` | 0 | 0 | PASS |
+  | new `Pending` pods | — | none (only pre-existing `personal-site` ImagePullBackOff) | PASS |
+
+  **2900m actually freed, not the 3810m the three commits nominalise.** The gap is
+  `instance-manager`: the live Setting CR reads `{"v1":"4","v2":"4"}` but the pod
+  still requests 1440m, because Longhorn applies `guaranteedInstanceManagerCPU`
+  when it *recreates* the instance-manager, not when the setting changes. The
+  remaining 960m arrives at that pod's next recreation (chart upgrade or any event
+  that recreates it). Deliberately not forced: deleting a data-plane pod to collect
+  a scheduling number is the wrong trade. Data-plane sanity after the reservation
+  drop: 35 volumes `healthy`, 38 `unknown` (detached), **0 degraded, 0 faulted**.
+  Route: inline.
+- T6 [x] — two PRs: #974 (docs) and #975 (values, 4 commits: app plane, platform
+  plane, velero/node-agent, lane doc). Both merged and the merge proven by ancestry
+  (`938a2ebdd` is an ancestor of `forgejo/main`), not by the merge call's exit code.
 
 ## Measurements — T2 (p95 CPU, 7 days)
 

@@ -28,7 +28,7 @@ Read in timeline order. Verdict: a single-node cordon broke CoreDNS/CSI, a Ciliu
 
 | Date | Doc | One line |
 | ---- | --- | -------- |
-| 2026-11-26 | [postmortem-2026-11-26-daily-reboot-csi-cascade](postmortem-2026-11-26-daily-reboot-csi-cascade.md) | **Corrects the first version**: the trigger is the daily poweroff (8 boots in 7d), not a phantom agent kill. ~40 containers die together, the service map rebuilds, DNS ClusterIP is refused, Longhorn CSI goes fatal and crash-loops up to 70m, so every PVC mount fails. Third occurrence of the 11-23 chain; cordon trap fixed. |
+| 2026-11-26 | [postmortem-2026-11-26-cordon-csi-outage](postmortem-2026-11-26-cordon-csi-outage.md) | **Twice corrected, now settled**: the node came up cordoned (safeoff `--drain`), nothing scheduled, CoreDNS sat `Pending` 30 min, DNS had no answer, Longhorn CSI went fatal and every PVC mount failed. Control case: the 11-24 boot without a cordon was fine. Fixed by the cordon change; node-local DNS explicitly withdrawn as a recommendation. |
 | 2026-11-23 | [postmortem-2026-11-23-romm-restore-drill](postmortem-2026-11-23-romm-restore-drill.md) | Cordon → CoreDNS/CSI outage → Cilium S3 ingress denial → Longhorn scheduled-space and drill sequencing blockers; protected snapshots and PVCs untouched. |
 | 2026-11-23 | [2026-11-23-platform-and-gitops-fixes](2026-11-23-platform-and-gitops-fixes.md) | Issue → fix → PR → proof map for PRs 820/821/822/827/829/831/834/839, protected objects and remaining blockers. |
 | 2026-11-23 | [harness-analysis-2026-11-23](harness-analysis-2026-11-23.md) | ODD continuity worked; verifier admission, helper probes, CI status, credential ceremonies and delivery size need sharper declarations. |

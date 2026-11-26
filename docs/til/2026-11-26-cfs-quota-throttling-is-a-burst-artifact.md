@@ -35,6 +35,33 @@ produced numbers *larger than the window* — 852482s inside 48h — because pod
 recycle across ReplicaSet revisions and the sum spans containers. Those numbers
 are unusable as magnitudes; only their zero/non-zero reading survives.
 
+### The follow-up that killed the obvious fix
+
+The obvious response to "5.65% of periods throttled" is to raise the quota. It
+was raised — `openbao` from 500m to 1000m — and the ratio did not move:
+
+| | before | after doubling the quota |
+| --- | --- | --- |
+| `openbao` quota | 500m | 1000m |
+| `openbao` periods throttled | 5.65% | **6.35%** |
+| `forgejo` quota | 1000m | 1000m (**unchanged**) |
+| `forgejo` periods throttled | 12.18% | **4.87%** |
+
+The quota doubled and nothing improved; the ratio halved on a workload whose
+quota nobody touched. The ratio tracks the workload's phase and its pod lifetime,
+not its ceiling.
+
+What does quantify the damage is seconds lost per throttled period:
+
+| | ms lost per throttled period | share of wall time |
+| --- | --- | --- |
+| `openbao` | 9.9ms | ~0.06% |
+| `forgejo` | 72–122ms | ~0.35% |
+
+Both are rounding errors. The limit was reverted to 500m, and the reason is
+recorded in the values file: a plausible-but-wrong change left in the tree
+poisons whoever reads it next.
+
 ## What to do next time
 
 - Read throttling as `rate(container_cpu_cfs_throttled_periods_total) /

@@ -87,6 +87,15 @@ spec:
                 drop:
                   - ALL
     defaultPodOptions:
+      # T3 synthetic-probe-blindness (class a): blackbox egress (`blackbox-cnp`)
+      # selects the destination POD on `athanor.io/scrape-target`, not the
+      # Service label. The Service carries `athanor.io/probe: blackbox` and the
+      # discovery VMProbes target it, but the packet lands here — without this
+      # pod label the probe times out in ~5 s against a healthy target.
+      # Ingress to the pod is the NAMESPACE half, `athanor.io/metrics-scrape`
+      # in namespace.yaml (`ccnp-metrics-target-ingress`). Both are required.
+      labels:
+        athanor.io/scrape-target: "pod"
       imagePullSecrets:
         - name: personal-site-secrets
       securityContext:

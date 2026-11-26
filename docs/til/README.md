@@ -12,6 +12,7 @@ One file per surprise. Small, dated, searchable. If it grows into a decision, it
 
 ## Index
 
+- 2026-11-26-transport-per-job.md
 - 2026-11-26-restarts-total-counts-boots-not-restarts.md
 - 2026-11-26-dark-vip-needs-a-second-probe.md
 - 2026-11-26-kubeconform-stdin-bundle-is-flaky.md

@@ -4,7 +4,8 @@ Status: PARKED (operator decision 2026-11-25). Not abandoned: every claim below
 was measured, and the re-entry conditions are explicit (§7). Supersedes nothing;
 complements `postmortem-2026-11-15-datapath-handoff.md` (§8: the hand-off is
 still the hole) and the live trackers `odd/tasks/fqdn-blackhole-probe.md`,
-`odd/tasks/pilot/fqdn-redirect-repro.md` (merged), `odd/tasks/dns-handoff-guard.md`.
+`odd/tasks/pilot-fqdn-redirect-repro.md` (merged — the lane's own log; its measurements
+live in `odd/pilot-fqdn-redirect-repro/REPORT.md`), `odd/tasks/dns-handoff-guard.md`.
 
 ## 1. What was proven, piece by piece (prod, read-only unless noted)
 

@@ -52,7 +52,6 @@ resources:
   - ./suggest/production/ # feat/photon-suggest: prefix autosuggest (Photon embedded over the Nominatim DB)
   - ./routing/production/ # ADR-132 phase 2b: Valhalla routing and isochrones
   - ./observability/ntfy/production/
-  - ./ddns-updater/production/ # T1(d): portfolio A-record drift updater (CronJob, no ingress)
   - ./renovate/production/ # feat/renovate-adoption: adopted (T7 config + ceremony complete, R-H6 verify-by-effect pending post-merge)
   # Stub (renders empty):
   # - ./quartz-website/production/ # not-adopted stub (resources: [])

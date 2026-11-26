@@ -3,3 +3,5 @@ kind: Kustomization
 
 resources:
   - scrape-service.yaml
+  - probe-api.yaml
+  - rule-api.yaml

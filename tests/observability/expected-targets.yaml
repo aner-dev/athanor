@@ -370,6 +370,14 @@ jobs:
     tier: synthetic
     required: true
     notes: "feat/authelia: the retirement condition of the identity-plane TLS bridge, measured - static target on the internal Gateway VIP 192.168.100.241 with Host/SNI auth.athanor.local (module auth_vip_tls_host). Red is the expected state today; the positive rule AuthVipHandoffWorking reads the flip"
+  - job: ente-api
+    target: probe/ente/ente-api-probe
+    kind: probe
+    namespace: ente
+    source: apps/ente/base/observability/probe-api.yaml
+    tier: synthetic
+    required: true
+    notes: "T6 CLIENT path: static target https://ente-api.athanor.local/ping (DNS -> internal Gateway :443 -> ente-api HTTPRoute -> Service ente:8080 -> Museum -> CNPG). /ping is the healthy route; / answers 404 by design. First Gateway-hop probe from a pod: severity is provisional (warning) until the first green measurement, and it needs the blackbox egress lane to the Gateway VIP 192.168.100.241:443"
   - job: blackbox-global-http-2xx
     target: probe/blackbox-exporter/global-internal-http-probe
     kind: probe

@@ -224,23 +224,48 @@ def launch_pi(*, pi_bin: str, pkm_root: Path, identifier: str, prompt: str) -> i
 
 
 def _dir_snapshot(directory: Path) -> dict[str, tuple[int, int]] | None:
-    """Fingerprint the files directly inside a directory, or None if the
-    directory cannot be read. Used to detect whether a Pi session left an
-    artifact behind: only enforced where the stub directory exists."""
+    """Fingerprint every file under a directory, recursively.
+
+    Returns None when the directory cannot be read: the caller then skips
+    verification instead of treating an unreadable root as proof of
+    nothing-happened. Keys are repo-style relative paths so renames and
+    moves inside the tree count as change.
+    """
     try:
-        entries = list(directory.iterdir())
+        files = sorted(
+            f for f in directory.rglob("*") if f.is_file()
+        )
     except OSError:
         return None
     snapshot: dict[str, tuple[int, int]] = {}
-    for entry in entries:
-        if not entry.is_file():
-            continue
+    for entry in files:
         try:
             stat = entry.stat()
         except OSError:
             continue
-        snapshot[entry.name] = (stat.st_mtime_ns, stat.st_size)
+        snapshot[str(entry.relative_to(directory))] = (
+            stat.st_mtime_ns,
+            stat.st_size,
+        )
     return snapshot
+
+
+def _watch_dir(pkm_root: Path, stub_ref: str) -> Path | None:
+    """Directory whose change proves a session did vault work.
+
+    Vault precedent writes integrated notes next to the capture inbox
+    (`001 - captura/`), not necessarily inside the stub's own folder, so
+    the whole capture tree is watched when it exists. Falls back to the
+    stub's own directory; None when neither is readable.
+    """
+    capture = pkm_root / "001 - captura"
+    if capture.is_dir():
+        return capture
+    parent = Path(stub_ref).parent
+    if str(parent) in (".", ""):
+        return None
+    candidate = pkm_root / parent
+    return candidate if candidate.is_dir() else None
 
 
 def process_events(
@@ -350,8 +375,8 @@ def process_events(
 
             assert pi_bin is not None
             prompt = PROMPT_TEMPLATE.format(stub_ref=stub_ref, raw_ref=raw_ref)
-            stub_dir = pkm_root / Path(stub_ref).parent
-            before = _dir_snapshot(stub_dir)
+            watch_dir = _watch_dir(pkm_root, stub_ref)
+            before = _dir_snapshot(watch_dir) if watch_dir is not None else None
             exit_code = launch_pi(
                 pi_bin=pi_bin,
                 pkm_root=pkm_root,
@@ -362,7 +387,11 @@ def process_events(
                 # Offset stays before this line: the event is retried next pass.
                 log_line(identifier, "failed", exit_code=exit_code)
                 return False
-            after = _dir_snapshot(stub_dir)
+            after = (
+                _dir_snapshot(watch_dir)
+                if watch_dir is not None
+                else None
+            )
             if before is not None and after == before:
                 # The session exited 0 but left nothing behind (silent drop):
                 # retain the event instead of recording a phantom dispatch.
